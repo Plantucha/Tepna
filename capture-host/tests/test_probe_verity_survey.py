@@ -1420,3 +1420,11 @@ def test_the_recording_link_goes_to_the_asked_address_on_the_asked_adapter(monke
     monkeypatch.setattr(psv, "BleakClient", mk)
     _run(psv.phase_record("AA:BB", "hci1", PPG, 0.01, {}))
     assert seen == {"addr": "AA:BB", "kw": {"bluez": {"adapter": "hci1"}}}
+
+
+@pytest.mark.parametrize("dis,match", [({}, None), ({"model": b""}, None), ({"model": b"INW9Z"}, False)])
+def test_U35_3_PLANT_a_model_that_did_not_answer_is_not_a_different_unit(monkeypatch, dis, match):
+    _patch_link(monkeypatch, _Verity(dis=dis))
+    out = {}
+    _run(psv.phase_identity("AA:BB", None, out))
+    assert out["identity"]["fcc_id_matches_model"] is match

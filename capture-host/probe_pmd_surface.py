@@ -395,11 +395,15 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
 
     The refusal is the signal to reconnect: once the Verity answers one control-point write with a
     GATT-layer error, every subsequent write on that link gets the same answer, so continuing on it
-    collects nothing but identical error strings. `out` is updated as we go, so a run killed by an
+    collects nothing but identical error strings. A command refused on two links in succession is the cause
+    itself: it goes into `commands_refused` and the plan goes on, or it takes every link that is left and
+    no later command is sent. `out` is updated as we go, so a run killed by an
     outer timeout still hands over everything collected up to that moment."""
     rows: list = []
     transcript: list = []
     refused: list = []
+    skipped: list = []
+    last_refused = None
     i = 0
     for link in range(max_links):
         if i >= len(plan):
@@ -416,6 +420,11 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
                 before = len(cp.errors)
                 reply = await cp.send(cmd)
                 if len(cp.errors) > before:
+                    if last_refused == i:
+                        skipped.append({"name": name, "label": label, "mode": mode, "cmd": cmd.hex()})
+                        i += 1
+                    else:
+                        last_refused = i
                     break  # link has gone deaf — take a new one
                 rows.append((name, label, mode, reply))
                 i += 1
@@ -426,10 +435,13 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
                     "transcript": transcript,
                     "gatt_refused": refused,
                     "links_used": link + 1,
-                    "commands_completed": f"{i}/{len(plan)}",
+                    "commands_completed": f"{len(rows)}/{len(plan)}",
+                    "commands_refused": skipped,
                     "control_point": fold_replies(rows),
                 }
             )
+    if i < len(plan):
+        out.setdefault("sweep_note", f"{max_links} links used, {len(plan) - i} commands never sent")
     # Identity LAST, on its OWN link. It is the least important thing here and the most destructive to
     # ask for: reading the Device Information Service is what dropped the link in the very first run.
     # Isolating it means a firmware string can never again cost a control-point answer, and gating it on
@@ -551,6 +563,18 @@ async def clock_experiment(address: str, adapter: str | None, meas: int = pmd.AC
     return out
 
 
+# Two reads a few seconds apart differ by the link time and the drift. A set that takes effect moves the
+# stamp by far more, because it corrects a zone or a date.
+CLOCK_MOVED_S = 90.0
+
+
+def _stamp_error_s(block: dict) -> float:
+    """Sample stamp minus host UTC, in s. The host goes on between the two reads, so the ERROR of the stamp
+    shows a set and the stamp itself does not: a minute that rolled over read as a clock that moved."""
+    stamp, host = (_dt.datetime.fromisoformat(block[k]) for k in ("device_stamps", "host_utc"))
+    return (stamp - host).total_seconds()
+
+
 def _clock_conclusion(obs: dict) -> str:
     """Turn the before/after pair into the sentence the brief needs."""
     if str(obs.get("set_local_time_ack", "")).startswith("REFUSED"):
@@ -561,7 +585,6 @@ def _clock_conclusion(obs: dict) -> str:
             "SET_LOCAL_TIME was accepted, but no sample stamp came back afterwards — inconclusive "
             "about the stamping clock"
         )
-    moved = before.get("device_stamps") and after["device_stamps"][:16] != before["device_stamps"][:16]
     if after.get("device_reports") and "DISAGREES" in after["verdict"]:
         return (
             "SET_LOCAL_TIME is ACCEPTED and GET_LOCAL_TIME echoes it, but the PMD SAMPLE clock does "
@@ -569,15 +592,15 @@ def _clock_conclusion(obs: dict) -> str:
             "clock back is not evidence; only a sample stamp is."
         )
     if not before.get("device_stamps"):
-        # ∅ ABSENCE-SURVEY afc88001716a: `moved` is None here, and falling through published "sample clock
-        # unchanged" — a before/after comparison that was never performed.
+        # ∅ ABSENCE-SURVEY afc88001716a: falling through published "sample clock unchanged" — a before/after
+        # comparison that was never performed.
         return (
             "SET_LOCAL_TIME was accepted, but no sample stamp was read BEFORE it — there is nothing to "
             "compare against, inconclusive about the stamping clock"
         )
-    if moved:
+    if abs(_stamp_error_s(after) - _stamp_error_s(before)) > CLOCK_MOVED_S:
         return "SET_LOCAL_TIME is accepted AND the sample clock followed it — device time is settable"
-    return f"SET_LOCAL_TIME accepted; sample clock unchanged. {after['verdict']}"
+    return f"SET_LOCAL_TIME accepted; sample clock unchanged within {CLOCK_MOVED_S:g} s. {after['verdict']}"
 
 
 # Whatever the current run has collected. Module-level so an exception on the way out still has

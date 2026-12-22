@@ -185,9 +185,10 @@ def test_the_measured_case_concludes_the_sample_clock_did_not_follow():
 def test_a_sample_clock_that_did_move_is_reported_as_settable():
     out = {
         "set_local_time_ack": "accepted",
-        "before": {"device_stamps": "2026-08-03T00:09:56"},
+        "before": {"device_stamps": "2026-08-03T00:09:56", "host_utc": "2026-08-03T00:09:56"},
         "after": {
             "device_stamps": "2026-08-02T20:10:19",
+            "host_utc": "2026-08-03T00:10:19",
             "device_reports": None,
             "verdict": "device STAMPS LOCAL CIVIL time",
         },
@@ -198,8 +199,13 @@ def test_a_sample_clock_that_did_move_is_reported_as_settable():
 def test_an_unmoved_clock_falls_through_to_the_observed_verdict():
     out = {
         "set_local_time_ack": "accepted",
-        "before": {"device_stamps": "2026-08-03T00:10:19"},
-        "after": {"device_stamps": "2026-08-03T00:10:19", "device_reports": None, "verdict": "device STAMPS UTC"},
+        "before": {"device_stamps": "2026-08-03T00:10:19", "host_utc": "2026-08-03T00:10:19"},
+        "after": {
+            "device_stamps": "2026-08-03T00:10:19",
+            "host_utc": "2026-08-03T00:10:19",
+            "device_reports": None,
+            "verdict": "device STAMPS UTC",
+        },
     }
     got = probe._clock_conclusion(out)
     assert "unchanged" in got and "STAMPS UTC" in got
@@ -894,6 +900,7 @@ def test_a_sweep_that_never_progresses_gives_up_after_its_link_budget(monkeypatc
     assert rows == []
     assert out["commands_completed"] == "0/4"
     assert out["links_used"] == 3
+    assert out["sweep_note"] == "3 links used, 3 commands never sent"
 
 
 def test_only_the_first_frame_is_kept_as_the_sample_stamp(monkeypatch):
@@ -1111,3 +1118,66 @@ def test_a_MISSING_before_or_after_block_reads_as_empty_not_a_crash():
 def test_a_device_that_AGREES_does_not_reach_the_disagreement_sentence():
     got = probe._clock_conclusion({"after": {"device_stamps": [1], "device_reports": True, "verdict": "AGREES"}})
     assert "BEFORE" in got and "does not follow" not in got
+
+
+# ── U35-1: the clock conclusion compares the error of the stamp, not the stamp ─────────────────────────
+def _clock_obs(stamp_shift_s, host_shift_s):
+    """A device right at 00:09:50, read again `host_shift_s` later with its stamp moved by `stamp_shift_s`."""
+    t0 = _dt.datetime(2026, 8, 3, 0, 9, 50)
+    host = t0 + _dt.timedelta(seconds=host_shift_s)
+    stamp = host + _dt.timedelta(seconds=stamp_shift_s)
+    return {
+        "set_local_time_ack": "accepted",
+        "before": {"device_stamps": t0.isoformat(), "host_utc": t0.isoformat()},
+        "after": {"device_stamps": stamp.isoformat(), "host_utc": host.isoformat(), "verdict": "v"},
+    }
+
+
+@pytest.mark.parametrize("host_shift_s", [5, 30, 300])
+def test_U35_1_PLANT_a_minute_that_rolls_over_is_not_a_clock_that_moved(host_shift_s):
+    assert probe._clock_conclusion(_clock_obs(0, host_shift_s)) == (
+        "SET_LOCAL_TIME accepted; sample clock unchanged within 90 s. v"
+    )
+
+
+@pytest.mark.parametrize("shift,moved", [(7200, True), (-7200, True), (90.5, True), (-90.5, True), (90, False)])
+def test_U35_1_a_set_that_moves_the_stamp_against_the_host_is_settable(shift, moved):
+    assert ("settable" in probe._clock_conclusion(_clock_obs(shift, 30))) is moved
+
+
+# ── U35-2: a command that is refused on two links in succession does not stop the sweep ────────────────
+class _Picky(_FakeClient):
+    """Refuses some commands on every link and then goes deaf on that link; answers each other command."""
+
+    def __init__(self, bad):
+        super().__init__([b"\xf0\x05\x00"] * 9)
+        self.bad = bad
+
+    async def write_gatt_char(self, char, data, response=False):
+        if bytes(data) in self.bad:
+            self.refuse_after = 0
+        await super().write_gatt_char(char, data, response)
+
+
+@pytest.mark.parametrize("bad", [(0,), (1,), (3,), (0, 1), (1, 3)])
+def test_U35_2_PLANT_a_refused_command_does_not_cost_the_later_ones(monkeypatch, bad):
+    plan = probe.plan_sweep([])
+    _patch_scan(monkeypatch, ["dev"] * 12)
+    monkeypatch.setattr(probe, "BleakClient", lambda dev, **kw: _Picky([plan[i][3] for i in bad]))
+    out: dict = {}
+    rows = _run(probe.execute_plan("AA:BB", None, plan, out))
+    assert [r[0] for r in rows] == [p[0] for i, p in enumerate(plan) if i not in bad]
+    assert out["commands_refused"] == [
+        {"name": plan[i][0], "label": plan[i][1], "mode": plan[i][2], "cmd": plan[i][3].hex()} for i in bad
+    ]
+    assert out["commands_completed"] == f"{4 - len(bad)}/4"
+    assert "sweep_note" not in out
+
+
+def test_U35_2_a_command_refused_on_one_link_only_is_not_called_refused(monkeypatch):
+    made = iter([_FakeClient([b"\xf0\x05\x00"], refuse_after=1), _FakeClient([b"\xf0\x06\x00"] * 9)])
+    _patch_scan(monkeypatch, ["dev"] * 3)
+    monkeypatch.setattr(probe, "BleakClient", lambda dev, **kw: next(made))
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
+    assert (out["commands_refused"], out["commands_completed"]) == ([], "4/4")
