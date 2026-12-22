@@ -8813,6 +8813,23 @@
        a record too short for the robust median (`sdnnRobust` null) simply does not get the test,
        because an absent comparand is not evidence of good shape. */
     const hrvShapeViolation = hrvShapeViolates(td.rmssd, sdnnRobust);
+    /* A SHORT RECORD GETS THIS TEST TOO (#18394). `buildEpochs` keeps a partial last epoch with 5
+       or more intervals, so a fragment of a few minutes still has a `sdnnRobust`. The owner's fragment was
+       flagged here; the defect was that no surface read the flag. A record with fewer intervals
+       has no comparand and no test. Measured on synthetic finger twins: a flat 175 s noise trace
+       still gives the detector about 190 peaks, so that case did not occur. */
+    /* NO PULSE CONTACT REFUSES (#18394, decisions #18401/#18403). A finger record whose whole-record
+       perfusion index sits under the "poor contact" band of `perfusionBand` (ppgdex-profile.js) has
+       no pulse under the sensor: the beats the detector found there are noise, so the whole-record
+       HRV and rate are a DISCONTINUITY of signal, not reduced coverage — `null` + a named reason.
+       ONE limit for the chip and the verdict, so they cannot disagree. FINGER SITE ONLY: on the rig
+       every finger-off O2Ring fragment read under the band and every worn finger record far above
+       it, while worn wrist records read under it with real beats — the two indices have different
+       scales, so the wrist keeps its annotation. An unmeasured index (`null`) is no evidence of
+       absent contact and refuses nothing. */
+    const PPG_NO_CONTACT_PI = 0.4;
+    const _recPI = perfWindow();
+    const hrvRefusal = rec.site === 'finger' && _recPI != null && _recPI < PPG_NO_CONTACT_PI ? 'no-pulse-contact' : null;
     /* §∅ — BOTH ABSENCES HAVE THEIR OWN ARM. `null < 60` and `null > 20` coerce to `0 < 60` and
        `0 > 20`: the first answered `true` by accident over a record that scored nothing, the second
        CLEARED a record whose interval series was never built. Neither verdict rested on a measurement,
@@ -8862,7 +8879,12 @@
     const hrvOmittedOf = spansOmit.length || null;
     const hrvOmittedIntervals = hrvOmittedOf == null ? null : nOmitKept;
     const hrvOmittedPct = hrvOmittedOf == null ? null : r1((100 * nOmitKept) / hrvOmittedOf);
-    const hrvLowConfidence = hrvOmitRefusal || analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
+    const hrvLowConfidence = !!hrvRefusal || hrvOmitRefusal || analyzablePct == null || analyzablePct < 60 || correctionRate == null || correctionRate > 20 || hrvShapeViolation;
+    /* #18394 — the refusal outranks the chain below, as the shape arm does there. It sits in its
+       own declaration so the chain stays the one block its suite drives from source. */
+    const hrvVerdictReason = hrvRefusal
+      ? 'no pulse contact — the finger perfusion index sits under the poor-contact band (' + PPG_NO_CONTACT_PI + ' %), so the detected beats are noise → whole-record HRV and rate refused (null)'
+      : null;
     const hrvLowConfidenceReason = hrvShapeViolation
       ? 'interval-shape violation — rMSSD ' +
         r1(td.rmssd) +
@@ -9095,23 +9117,27 @@
       /* S2 · the cause rides beside the count, so a consumer that reads `nBeats 0` can tell the
          three states apart without the reason ladders above. It rides only where the count is 0. */
       ...(noBeatCause ? { nBeatsReason: noBeatCause } : {}),
-      hr: td.hr,
-      dispHr,
+      /* #18394 — a finger record with no pulse contact refuses its whole-record HRV and rate: every
+         field below that rests on the noise beats is `null`, and `hrvRefusal` names why (§∅). The
+         per-epoch series keeps its own verdicts. */
+      hrvRefusal,
+      hr: hrvRefusal ? null : td.hr,
+      dispHr: hrvRefusal ? null : dispHr,
       dispHrWindow,
       dispHrBasis,
       dispHrAcceptedBeats,
       dispHrEpochs,
-      dispRm: td.rmssd,
-      dispSd: td.sdnn,
-      dispPn: td.pnn50,
-      meanRR: td.meanRR,
-      sdnn: td.sdnn,
-      rmssd: td.rmssd,
-      pnn50: td.pnn50,
-      lnRMSSD: td.lnRMSSD,
-      triIdx: td.triIdx,
+      dispRm: hrvRefusal ? null : td.rmssd,
+      dispSd: hrvRefusal ? null : td.sdnn,
+      dispPn: hrvRefusal ? null : td.pnn50,
+      meanRR: hrvRefusal ? null : td.meanRR,
+      sdnn: hrvRefusal ? null : td.sdnn,
+      rmssd: hrvRefusal ? null : td.rmssd,
+      pnn50: hrvRefusal ? null : td.pnn50,
+      lnRMSSD: hrvRefusal ? null : td.lnRMSSD,
+      triIdx: hrvRefusal ? null : td.triIdx,
       sdnnIndex,
-      sdnnRobust,
+      sdnnRobust: hrvRefusal ? null : sdnnRobust,
       sdnnRobustNEpochs,
       // DA-IV §1 — which pool produced sdnnRobust: the quality gate, or the ungated fallback.
       sdnnRobustBasis,
@@ -9134,7 +9160,7 @@
       // F10 — present ONLY when the span refusal fired, so a refused null is told apart from a
       // too-short one; absent otherwise (no committed fixture moves for an inert key).
       ...(_cvhr.reason ? { cvhrReason: _cvhr.reason } : {}),
-      sd2Robust,
+      sd2Robust: hrvRefusal ? null : sd2Robust,
       lfRobust,
       hfRobust,
       vlfRobust,
@@ -9156,10 +9182,10 @@
       ...(_pConfWhy ? { ppiConfReason: _pConfWhy } : {}), // F10 + seam — see the beatConfidence call
       ...(_pConfCue ? { ppiConfCue: _pConfCue } : {}), // the trust map exists and its quality cue could not calibrate
       poincareNN: nn,
-      sd1: poin ? poin.sd1 : null,
-      sd2: poin ? poin.sd2 : null,
-      sd1sd2: poin ? poin.sd1sd2 : null,
-      ellArea: poin ? poin.ellArea : null,
+      sd1: hrvRefusal ? null : poin ? poin.sd1 : null,
+      sd2: hrvRefusal ? null : poin ? poin.sd2 : null,
+      sd1sd2: hrvRefusal ? null : poin ? poin.sd1sd2 : null,
+      ellArea: hrvRefusal ? null : poin ? poin.ellArea : null,
       freq,
       pav,
       /* The three registry ids, flat, as every other KPI of this object is. `null` travels as it is. */
@@ -9182,8 +9208,12 @@
       ...(motion.hasData ? { nBeatsScored, nBeatsMotionUncovered } : {}),
       cleanBeatPct,
       cleanBeatPctReason,
-      analyzablePct,
-      analyzablePctReason,
+      /* #18394 · finding 5 — `analyzablePct` multiplies the clean-beat share by the SAMPLE coverage and
+         reads no perfusion, so a finger-off fragment of clean-looking noise beats read a high
+         "% analyzable" beside "poor contact". Under the no-contact refusal no share of the record is
+         analyzable: `null` with the refusal's reason, never a number over noise beats (§∅). */
+      analyzablePct: hrvRefusal ? null : analyzablePct,
+      analyzablePctReason: hrvRefusal ? 'no pulse contact — the finger perfusion index sits under the poor-contact band, so no beat of the record is analyzable' : analyzablePctReason,
       // §∅ raw span sets, per optical channel — projected into the export's `quality.pinnedCoverage`.
       pinnedSpanSets: rec.spans || null,
       /* THE PINNED-RUNS CROSS-CHECK VERDICT, carried through because this reshape drops whatever it
@@ -9366,7 +9396,7 @@
          exist before this change. */
       nPinSpanIntervals,
       hrvLowConfidence,
-      hrvLowConfidenceReason,
+      hrvLowConfidenceReason: hrvVerdictReason || hrvLowConfidenceReason,
       /* ∅ The excluded share of the kept interval series, with the population it came from. A
          reader tells "no span was excluded" (0 over a real series) from "there was no series to
          exclude from" (null) without reading another field. */
