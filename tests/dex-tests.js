@@ -136544,10 +136544,19 @@
           );
         }
         var tb = gExp.consensus && gExp.consensus.blocks && gExp.consensus.blocks[0];
+        /* The three-cornered hat resolves on this night, but 22 shared epochs do not separate its two
+           loudest legs: OxyDex 3.60 and PpgDex 3.47 bpm. Until 2026-12-22 this leg asked for OxyDex as the
+           culprit, which was the largest sigma and nothing more. The largest leg stays visible in
+           `loudest`; no leg gets the blame. */
         T.ok(
-          'HR-hat fires on the staggered co-recorded night — culprit OxyDex, reconciled HR, ρ from motion',
-          !!(tb && tb.tchHR && tb.tchHR.ok && tb.tchHR.culprit === 'OxyDex' && tb.hrReconciled != null && tb.tchHR.n >= 12 && tb.tchHR.method === 'correlated-external'),
-          tb && tb.tchHR ? 'culprit=' + tb.tchHR.culprit + ' n=' + tb.tchHR.n + ' method=' + tb.tchHR.method + ' ρ=' + tb.tchHR.rho + ' hrRec=' + tb.hrReconciled : 'no tchHR'
+          'HR-hat fires on the staggered co-recorded night — reconciled HR, ρ from motion',
+          !!(tb && tb.tchHR && tb.tchHR.ok && tb.hrReconciled != null && tb.tchHR.n >= 12 && tb.tchHR.method === 'correlated-external'),
+          tb && tb.tchHR ? 'n=' + tb.tchHR.n + ' method=' + tb.tchHR.method + ' ρ=' + tb.tchHR.rho + ' hrRec=' + tb.hrReconciled : 'no tchHR'
+        );
+        T.eq(
+          'HR-hat on the staggered night names the loudest leg, and no culprit while two legs do not separate',
+          tb && tb.tchHR ? JSON.stringify([tb.tchHR.loudest, tb.tchHR.culprit, tb.tchHR.culpritReason, tb.tchHR.separation && tb.tchHR.separation.from]) : 'no tchHR',
+          JSON.stringify(['OxyDex', null, 'sigmas-not-separable', 'PpgDex'])
         );
       })();
     });
