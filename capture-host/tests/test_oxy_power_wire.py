@@ -469,3 +469,31 @@ def test_the_presence_loop_sleeps_for_the_policy_interval_not_the_window(monkeyp
     monkeypatch.setattr(oxy_presence, "witness_summary", lambda ch: "")
     _run(capture._presence_scan_loop(addresses=[RING], window_s=10.0, scan=scan, sleep=sleep, mono=lambda: 100.0))
     assert slept == [oxy_power.SCAN_LOW.interval_s]
+
+
+def test_a_manual_pull_during_a_cooldown_runs_and_the_power_axis_records_it(tmp_path, monkeypatch):
+    """§24 — "manual pull during cooldown → runs" and "`illegal_skipped == 0` over the night", through the
+    real monitor path (`pull_oxyii_session` with its default `manual` trigger). The pull ran on the base
+    code too, but the engine skipped CONNECTING and DISCONNECTING as illegal edges out of COOLDOWN."""
+    import pull_session
+
+    _quiet_pull_env(monkeypatch)
+    f = tmp_path / "Wellue_O2Ring-S_S1_20260905_STORED.dat"
+    f.write_bytes(b"x" * 7)
+
+    async def fake_pull(address, out_dir, **kw):
+        return [str(f)]
+
+    monkeypatch.setattr(pull_session, "pull", fake_pull)
+    pw = capture._power_for("Ring", RING)
+    pw.note_cooldown(1e12, "restart storm hold")
+    pw.drain()
+    r = _run(capture.pull_oxyii_session(_ring(), str(tmp_path)))
+    assert r["ok"] is True and r["new_files"] == [f.name], "the operator's pull runs inside a cooldown"
+    assert pw.counters.illegal_skipped == 0
+    S = oxy_power.PowerState
+    walked = [t.new for t in pw.drain()]
+    assert walked == [S.RADIO_IDLE, S.CONNECTING, S.HARVESTING, S.DISCONNECTING, S.RADIO_IDLE]
+    assert capture.STATUS["power"]["Ring"]["last_attempt"]["trigger"] == "manual"
+    assert pw.cache.cooldown_until == 1e12, "the override does not end the cooldown"
+    assert not pw.attempt_allowed(capture._time.monotonic()).allowed
