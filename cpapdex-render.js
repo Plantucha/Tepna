@@ -157,6 +157,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
        L2, batch 137 F1, F2). A lane of only non-finite cells is not an empty lane, and a lane this
        reader cannot pair to the mask is neither. */
     'pressure-lane-no-finite-sample': 'the pressure lane holds cells and no number, so no mask-on time was measured',
+    'pressure-out-of-range': 'the pressure lane holds values that no therapy reaches, so its scale is wrong and nothing was read from it',
     'leak-lane-no-finite-sample': 'the leak channel holds cells and no number, so no leak was measured',
     'leak-cadence-unpaired': 'the leak channel runs at an unstated cadence, so no sample pairs with the mask',
     'too-few-pressure-samples': 'one mask-on sample, so the spread is not estimable',

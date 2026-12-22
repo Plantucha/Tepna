@@ -1146,6 +1146,31 @@
     }
     return null;
   }
+  /* ∅ A PRESSURE NO THERAPY REACHES IS A WRONG SCALE, NOT A PRESSURE. The reader scales each sample
+     by the range the header declares, and a finite wrong range gives finite wrong samples: a lane of
+     900 cmH2O published a median pressure. The test reads the SAMPLES and never the declared range,
+     because some writers declare the range as a scale, wider than any sample, and that calibration
+     is correct. 100 cmH2O is a ceiling chosen here: two times the widest range in the 25-file EDF
+     corpus (0 to 50). It separates a wrong factor from a therapy pressure and it is not a clinical
+     limit, so a wrong factor of two can stay under it.
+     One sample past the ceiling refuses the whole lane, because one factor scaled every sample. The
+     refused lane is a copy of NaN cells, the shape the reader gives an uncalibrated lane, so each
+     reader below already refuses it; `refused` carries the reason. The caller's record keeps its data. */
+  var _CP_PRESS_CEIL_CMH2O = 100;
+  function _pressureLane(ch) {
+    if (!ch || !ch.data) return ch;
+    for (var i = 0; i < ch.data.length; i++) {
+      if (isFinite(ch.data[i]) && Math.abs(ch.data[i]) > _CP_PRESS_CEIL_CMH2O) {
+        var out = Object.assign({}, ch);
+        out.data = new Float32Array(ch.data.length).fill(NaN);
+        out.calibrated = false;
+        out._scale = null;
+        out.refused = 'pressure-out-of-range';
+        return out;
+      }
+    }
+    return ch;
+  }
   /* ∅ A BLANK UNIT IS NOT L/min (Tern batch 111 A2). `ch.dim || ''` failed the `/\/s/` test for an
      ABSENT unit, so the lane fell through to the L/min arm: a 0.5 L/s lane published `medianLeak
      0.5` where the stated lane publishes `30`, `largeLeakPct 0` where it publishes `100`, and the
@@ -1820,12 +1845,12 @@
     var hasRecords = nRecords != null && isFinite(nRecords) && nRecords > 0;
 
     // ── PLD detail channels (0.5 Hz) ──
-    var pressCh = chan(set.PLD, 'Press') || chan(set.PLD, 'MaskPress');
-    var eprCh = chan(set.PLD, 'EprPress');
+    var pressCh = _pressureLane(chan(set.PLD, 'Press') || chan(set.PLD, 'MaskPress'));
+    var eprCh = _pressureLane(chan(set.PLD, 'EprPress'));
     // Expiratory pressure channel for EPAP95: a dedicated EPAP lane (true bilevel/BiPAP)
     // if the device writes one, else the AirSense EPR-relieved expiratory pressure.
     // On a fixed-CPAP machine with no EPR this equals delivered pressure (epap95≈p95).
-    var epapCh = chan(set.PLD, 'EPAP') || eprCh;
+    var epapCh = _pressureLane(chan(set.PLD, 'EPAP')) || eprCh;
     var leakCh = chan(set.PLD, 'Leak');
     var leak = leakToLpm(leakCh);
     var leakUnitWhy = leakUnitReason(leakCh);
@@ -1854,12 +1879,14 @@
     var pressureSource = pressCh ? 'PLD' : null;
     var brpRateAbsent = false;
     if (!pressCh) {
-      var brpPress = chan(set.BRP, 'Press') || chan(set.BRP, 'MaskPress');
+      var brpPress = _pressureLane(chan(set.BRP, 'Press') || chan(set.BRP, 'MaskPress'));
       if (brpPress && brpPress.data && brpPress.data.length) {
         pressCh = _decimateMean(brpPress, 0.5);
         // a decimation that could not name its source rate is not a usable lane, and not a 0.5 Hz one
-        if (pressCh) pressureSource = 'BRP';
-        else brpRateAbsent = true;
+        if (pressCh) {
+          pressureSource = 'BRP';
+          pressCh.refused = brpPress.refused;
+        } else brpRateAbsent = true;
       }
     }
     /* ∅ THE RATE IS A PRECONDITION, NOT A DEFAULT. `pressCh.fs` is `null` whenever the header's
@@ -1885,6 +1912,8 @@
     for (var pf = 0; pf < pressure.length; pf++) if (isFinite(pressure[pf])) nFinitePress++;
     var hasPressureSample = !!pressureSource && nFinitePress > 0;
     var pressureLaneUnusable = !!pressureSource && pressure.length > 0 && nFinitePress === 0;
+    // which fact made it unusable: samples past the ceiling, or a lane that held no number at all
+    var pressureLaneWhy = !pressureLaneUnusable ? null : pressCh.refused || 'pressure-lane-no-finite-sample';
 
     /* mask-on = a FINITE delivered pressure above 0 (Tern batch 172 F1). `Infinity > 0` passed the
        bare criterion, so a lane scaled out of range by its own header read as mask-on for every
@@ -1936,7 +1965,7 @@
         : hasPressureSample
           ? null
           : pressureLaneUnusable
-            ? 'pressure-lane-no-finite-sample'
+            ? pressureLaneWhy
             : hasRecords
               ? 'empty-pressure-lane'
               : 'no-records';
@@ -1994,7 +2023,8 @@
     if (eprCh && pressCh) {
       var nn = Math.min(eprCh.data.length, pressCh.data.length),
         diffs = [];
-      for (var e = 0; e < nn; e++) if (pressCh.data[e] > 0) diffs.push(pressCh.data[e] - eprCh.data[e]);
+      // ∅ an expiratory lane with no number in it gives no difference, and not a NaN median
+      for (var e = 0; e < nn; e++) if (pressCh.data[e] > 0 && isFinite(eprCh.data[e])) diffs.push(pressCh.data[e] - eprCh.data[e]);
       eprDelta = diffs.length ? +_p(diffs, 50).toFixed(1) : null;
     }
     var pressIqr = _iqr(pressureMaskOn); // still the reported `pressureRange` — an honest spread stat
@@ -2002,7 +2032,7 @@
     // Minutes-scale envelope + a dead-band that returns null rather than guessing.
     var modeCls = classifyMode(pressureMaskOn, fs);
     var mode = modeCls.mode;
-    var epapMaskOn = epapCh ? _filterBy(epapCh.data, maskOn) : [];
+    var epapMaskOn = epapCh ? _finite(_filterBy(epapCh.data, maskOn)) : [];
     var epap95 = epapMaskOn.length ? +_p(epapMaskOn, 95).toFixed(2) : null; // bilevel EPAP / EPR expiratory P95
 
     // ── ventilation, flow-limitation, snore ──
@@ -2101,7 +2131,7 @@
             : hasPressureSample
               ? 'therapy-never-started'
               : pressureLaneUnusable
-                ? 'pressure-lane-no-finite-sample'
+                ? pressureLaneWhy
                 : hasRecords
                   ? 'empty-pressure-lane'
                   : 'no-records',
@@ -2121,7 +2151,7 @@
           ? 'pressure-source-brp'
           : // ∅ Tern batch 172 F1 — the lane fact before the mask, as `usageReason` above orders them.
             pressureLaneUnusable
-            ? 'pressure-lane-no-finite-sample'
+            ? pressureLaneWhy
             : 'no-mask-on-pressure-sample',
       // the EPR-immune, minutes-scale spread the mode call is actually made on (§F2). Surfaced so a
       // consumer can see WHY mode is CPAP/APAP/null instead of trusting a bare label.
@@ -2311,7 +2341,7 @@
     if (pressureMaskOn.length === 1) metrics.pressureRangeReason = 'too-few-pressure-samples';
     /* ∅ Tern batch 172 F1 — the three pressure fields are null here, so the panel carries the lane
        token beside them rather than leaving `maskOnReason` to explain a pressure it never read. */
-    if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = 'pressure-lane-no-finite-sample';
+    if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = pressureLaneWhy;
     /* ∅ A ventilation lane of mask-on cells with no finite value names itself. Conditional, so a
        measured session's export does not move. */
     if (rrMaskOnAll.length && !rrMaskOn.length) metrics.respRateReason = 'resp-rate-lane-no-finite-sample';
@@ -2431,6 +2461,7 @@
         /* ∅ Tern batch 172 F1 — the pressure LANE fault, which an empty pooled slice cannot answer:
            a lane of cells with no number reads the same as a mask that never came on. */
         pressureLaneNoFinite: pressureLaneUnusable,
+        pressureLaneWhy: pressureLaneWhy,
         // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `cpapSignalQuality` alone, so no light export carries it.
         sq: cpSqCensus(set, durSec)
       }
@@ -2771,6 +2802,7 @@
     // ∅ Tern batch 200 (244 M2) — the same token pool for the periodic-breathing share.
     var pbTokens = {};
     var pressNoFiniteSessions = 0;
+    var pressLaneTokens = {};
     /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
        from the night's duration. `totHours` stays the night's USAGE, which every session carries
        whether or not a scorer looked at it. */
@@ -2852,7 +2884,10 @@
         leakTokens[p.leakReason || (p.leakLane ? 'no-mask-on-leak-sample' : 'no-leak-lane')] = 1;
       }
       if (p.pressureMaskOn && p.pressureMaskOn.length) pressSessions++;
-      if (p.pressureLaneNoFinite) pressNoFiniteSessions++;
+      if (p.pressureLaneNoFinite) {
+        pressNoFiniteSessions++;
+        pressLaneTokens[p.pressureLaneWhy || 'pressure-lane-no-finite-sample'] = 1;
+      }
       if (p.pressureLane) pressLanes++;
       if (p.pressureLane === 'BRP') brpLanes++;
       /* §3a — a session with no CSL lane leaves the PB DENOMINATOR, it does not merely add
@@ -3145,7 +3180,7 @@
     /* ∅ Tern batch 172 F1 — the pooled twin: the three pressure fields are null, so the panel
        carries the lane token and the count of sessions that met it. */
     if (!P.length && pressNoFiniteSessions) {
-      night.pressureRangeReason = 'pressure-lane-no-finite-sample';
+      night.pressureRangeReason = _cpTokenPick(Object.keys(pressLaneTokens));
       night.pressureNoFiniteSessions = pressNoFiniteSessions;
     }
     return night;

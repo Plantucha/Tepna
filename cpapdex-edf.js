@@ -84,8 +84,11 @@
     return { t0Ms: t0Ms, dateAnchorMs: dateAnchorMs, offsetMin: null };
   }
 
-  /* Absolute floating tMs of one sample. recDurMs = record duration in ms. */
+  /* Absolute floating tMs of one sample. recDurMs = record duration in ms.
+     ∅ `null + 5000` is 5000: an absent anchor gave a small number that reads as a time in 1970. A
+     rate of 0 gave Infinity. Each term has to be a number, and the rate has to be positive. */
   function sampleTMs(t0Ms, recordIndex, recDurMs, sampleIndex, fs) {
+    if (![t0Ms, recordIndex, recDurMs, sampleIndex, fs].every(Number.isFinite) || fs <= 0) return null;
     return t0Ms + recordIndex * recDurMs + sampleIndex * (1000 / fs);
   }
 
@@ -665,8 +668,11 @@
      legitimate overflow, so the escape sits above the range check; and the round-trip cannot stand in
      for the range check, because minute 99 rolls the HOUR and leaves the date alone. */
   function _mkTMs(Y, M, D, h, mi, se, ms) {
-    se = se || 0;
-    ms = ms || 0;
+    // an omitted second is 0; a NaN second is not (`NaN || 0` is 0)
+    se = se == null ? 0 : se;
+    ms = ms == null ? 0 : ms;
+    // every range test below is FALSE for NaN, so a non-finite hour passed them and `Date.UTC` gave NaN
+    if (![Y, M, D, h, mi, se, ms].every(Number.isFinite)) return null;
     var day0 = Date.UTC(Y, M - 1, D),
       dd = new Date(day0);
     if (dd.getUTCFullYear() !== Y || dd.getUTCMonth() !== M - 1 || dd.getUTCDate() !== D) return null;

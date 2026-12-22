@@ -6543,6 +6543,74 @@
       T.eq('F1 · …and the mask-on latency says the same thing (it said therapy-never-started)', (np.metrics || {}).maskOnLatencyReason, 'pressure-lane-no-finite-sample');
       T.eq('F1 · CONTROL · the paired set above still publishes its therapy hours', paired.usageHours, 0.083);
 
+      /* PRS-1 · a header with a wrong finite range scales the lane to pressures no therapy reaches. */
+      var flat = function (v, k) {
+        return Array.from({ length: k || 300 }, function () {
+          return v;
+        });
+      };
+      var presSet = function (signals, brp) {
+        var f = { clock: { t0Ms: T0 }, recordsRead: 10, recDurSec: 60, numRecords: 10, truncated: false, signals: signals };
+        return brp ? { BRP: f } : { PLD: f };
+      };
+      var P1 = 'PRS-1 · ';
+      var hugeSet = presSet({ 'Press.2s': sig(flat(900), 0.5, 'cmH2O'), 'EprPress.2s': sig(flat(8), 0.5, 'cmH2O') });
+      var huge = C.buildSessionFromEdf(hugeSet, { fname: 'PRS' });
+      var hm = huge.metrics || {};
+      T.eq(P1 + 'a lane of 900 cmH2O publishes no pressure', JSON.stringify([hm.medianPressure, hm.p95Pressure, hm.pressureRange, hm.eprDelta]), JSON.stringify([null, null, null, null]));
+      T.eq(P1 + '…and no therapy hours, because the zero of a wrong scale is not known', huge.usageHours, null);
+      T.eq(P1 + '…and each reason names the range', [hm.usageReason, hm.maskOnReason, hm.maskOnLatencyReason, hm.pressureRangeReason].join(), Array(4).fill('pressure-out-of-range').join());
+      T.eq(P1 + "…and the caller's record keeps its samples", hugeSet.PLD.signals['Press.2s'].data[0], 900);
+      T.eq(
+        P1 + 'one sample past the ceiling refuses the lane, because one factor scaled each sample',
+        (C.buildSessionFromEdf(presSet({ 'Press.2s': sig(flat(10, 299).concat([101]), 0.5, 'cmH2O') }), { fname: 'PRS' }).metrics || {}).usageReason,
+        'pressure-out-of-range'
+      );
+      T.eq(
+        P1 + 'a large negative sample refuses it too',
+        (C.buildSessionFromEdf(presSet({ 'Press.2s': sig(flat(10, 299).concat([-101]), 0.5, 'cmH2O') }), { fname: 'PRS' }).metrics || {}).usageReason,
+        'pressure-out-of-range'
+      );
+      var wide = sig(flat(10), 0.5, 'cmH2O');
+      wide.physMin = -3276.8;
+      wide.physMax = 3276.7;
+      var wm = C.buildSessionFromEdf(presSet({ 'Press.2s': wide }), { fname: 'PRS' });
+      T.eq(P1 + 'CONTROL · a wide declared range over therapy samples keeps the pressure', (wm.metrics || {}).medianPressure, 10);
+      T.eq(P1 + 'CONTROL · …and the therapy hours, with no reason', JSON.stringify([wm.usageHours > 0, (wm.metrics || {}).usageReason == null]), '[true,true]');
+      T.eq(P1 + 'CONTROL · a sample AT the ceiling stays', (C.buildSessionFromEdf(presSet({ 'Press.2s': sig(flat(100), 0.5, 'cmH2O') }), { fname: 'PRS' }).metrics || {}).medianPressure, 100);
+      var brpBad = C.buildSessionFromEdf(presSet({ 'Press.40ms': sig(flat(900, 2500), 25, 'cmH2O') }, true), { fname: 'PRS' });
+      T.eq(P1 + 'the BRP fallback lane takes the same test', (brpBad.metrics || {}).usageReason, 'pressure-out-of-range');
+      T.eq(P1 + '…and publishes no therapy hours', brpBad.usageHours, null);
+      var eprBad = C.buildSessionFromEdf(presSet({ 'Press.2s': sig(flat(10), 0.5, 'cmH2O'), 'EprPress.2s': sig(flat(900), 0.5, 'cmH2O') }), { fname: 'PRS' });
+      T.eq(
+        P1 + 'a wrong expiratory lane gives no EPR delta and no EPAP, and never NaN',
+        JSON.stringify([Object.is((eprBad.metrics || {}).eprDelta, null), Object.is((eprBad.metrics || {}).epap95, null)]),
+        '[true,true]'
+      );
+      T.eq(P1 + '…and the delivered pressure beside it stays', (eprBad.metrics || {}).medianPressure, 10);
+      var epapBad = C.buildSessionFromEdf(presSet({ 'Press.2s': sig(flat(10), 0.5, 'cmH2O'), 'EPAP.2s': sig(flat(900), 0.5, 'cmH2O'), 'EprPress.2s': sig(flat(7), 0.5, 'cmH2O') }), { fname: 'PRS' });
+      T.eq(P1 + 'a wrong EPAP lane is refused and the EPR lane does not stand in for it', (epapBad.metrics || {}).epap95, null);
+      T.eq(P1 + 'the night carries the range reason', C.nightMetrics([huge]).pressureRangeReason, 'pressure-out-of-range');
+      T.eq(P1 + 'a night of two different lane faults says mixed', C.nightMetrics([huge, np]).pressureRangeReason, 'mixed-absences');
+      T.eq(P1 + '…and counts both sessions', C.nightMetrics([huge, np]).pressureNoFiniteSessions, 2);
+
+      /* EDF-T · the two stamp helpers of the shared reader. */
+      var ET = 'EDF-T · ';
+      var Ed = env.CpapEdf;
+      T.eq(ET + 'an absent anchor gives no sample time (it gave 5000 before)', Ed.sampleTMs(null, 0, 60000, 5, 1), null);
+      T.eq(ET + 'a rate of 0 gives none (it gave Infinity before)', Ed.sampleTMs(T0, 0, 60000, 5, 0), null);
+      T.eq(ET + 'an absent rate gives none', Ed.sampleTMs(T0, 0, 60000, 5, null), null);
+      T.eq(ET + 'CONTROL · a present anchor keeps its arithmetic', Ed.sampleTMs(T0, 2, 60000, 5, 2), T0 + 122500);
+      [
+        ['hour', [2026, 6, 1, NaN, 0, 0, 0]],
+        ['minute', [2026, 6, 1, 1, NaN, 0, 0]],
+        ['second', [2026, 6, 1, 1, 0, NaN, 0]],
+        ['millisecond', [2026, 6, 1, 1, 0, 0, NaN]]
+      ].forEach(function (c) {
+        T.eq(ET + 'a NaN ' + c[0] + ' is refused', Ed.stampMk.apply(null, c[1]), null);
+      });
+      T.eq(ET + 'CONTROL · an omitted second and millisecond still read as 0', Ed.stampMk(2026, 6, 1, 1, 2), Date.UTC(2026, 5, 1, 1, 2));
+
       /* L2 · an IQR over one sample is exactly 0, which reads as a measured spread. */
       var one = C.computeMetrics(C.prepare({ t0Ms: T0, fs: 1, pressure: Float32Array.from([8]), leak: null }));
       T.eq('L2 · one mask-on pressure sample publishes no spread (it read 0 before)', one.pressureRange, null);
@@ -6567,7 +6635,7 @@
 
       var rndSrc = (env.sources || {})['cpapdex-render.js'];
       if (rndSrc) {
-        ['pressure-lane-no-finite-sample', 'leak-lane-no-finite-sample', 'leak-cadence-unpaired', 'too-few-pressure-samples'].forEach(function (tok) {
+        ['pressure-lane-no-finite-sample', 'pressure-out-of-range', 'leak-lane-no-finite-sample', 'leak-cadence-unpaired', 'too-few-pressure-samples'].forEach(function (tok) {
           T.ok('the reader has words for `' + tok + '`', new RegExp("'" + tok + "': '").test(rndSrc), 'the token prints bare');
         });
         T.ok('the pressure tile draws the refused spread with its reason', /metricTile\('pressureRange',[\s\S]{0,160}?pressureRangeReason/.test(rndSrc), 'the tile drops the reason');
