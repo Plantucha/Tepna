@@ -1633,7 +1633,53 @@
       ep,
       i,
       j;
-    var anyStage = false;
+    var anyStage = false,
+      runs = [],
+      baseOf = {};
+    /* ONE SPINDLE IS ONE DETECTION, AND IT BELONGS TO THE EPOCH OF ITS ONSET (Swift F11). The search
+       was bounded by the epoch before, so a spindle across a boundary was judged as two halves: both
+       counted, or a half under the floor was lost. The runs are now collected over a stretch of
+       adjacent eligible epochs, and judged when the stretch ends. A short dip merges, also across a
+       boundary. A run is kept only when one sample passes the HIGH threshold of the epoch that
+       sample lies in, and the width lands in the duration window. A run that starts or ends at the
+       edge of the stretch keeps only the part inside it, because no baseline exists beyond. */
+    function flushRuns() {
+      var merged = [],
+        q;
+      for (q = 0; q < runs.length; q++) {
+        if (merged.length && runs[q][0] - merged[merged.length - 1][1] <= mergeN) merged[merged.length - 1][1] = runs[q][1];
+        else merged.push(runs[q]);
+      }
+      runs = [];
+      for (q = 0; q < merged.length; q++) {
+        var a = merged[q][0],
+          b = merged[q][1],
+          w2 = b - a;
+        if (w2 < minN || w2 > maxN) continue;
+        var ratio = 0,
+          holed = false;
+        for (j = a; j < b; j++) ratio = Math.max(ratio, env[j] / baseOf[Math.floor(j / spe)]);
+        for (j = Math.max(0, a - guard); j < Math.min(sig.length, b + guard); j++) {
+          if (mask[j]) {
+            holed = true;
+            break;
+          }
+        }
+        if (ratio <= SPINDLE.hiMult) continue;
+        if (holed) {
+          out.population.excludedByHole++;
+          continue;
+        }
+        var on = Math.floor(a / spe);
+        out.spindles.push({
+          atSec: +(a / fs).toFixed(3),
+          durSec: +(w2 / fs).toFixed(3),
+          peakRatio: +ratio.toFixed(2),
+          epoch: on,
+          stage: hypnogram[on].stage
+        });
+      }
+    }
     for (ep = 0; ep < hypnogram.length; ep++) {
       var st = hypnogram[ep] ? hypnogram[ep].stage : null;
       if (st) anyStage = true;
@@ -1677,58 +1723,19 @@
       if (rm) for (i = 0; i < rm.length; i++) if (rm[i]) maskedN++;
       coveredN += to - from - maskedN;
       stageCoveredN[st] += to - from - maskedN;
-      var hi = SPINDLE.hiMult * base,
-        lo = SPINDLE.loMult * base;
-      /* Runs above the LOW threshold, merged across a short dip, then kept only when one sample
-         inside the run passes the HIGH threshold and the width lands in the duration window. */
-      var runs = [],
-        inRun = false,
-        s0 = 0;
+      /* Runs above the LOW threshold of the epoch each sample lies in. An eligible epoch beside this
+         one continues the search, so a run can cross the boundary between them. */
+      baseOf[ep] = base;
+      var lo = SPINDLE.loMult * base;
+      if (!(baseOf[ep - 1] > 0)) flushRuns();
       for (i = from; i < to; i++) {
-        if (env[i] > lo) {
-          if (!inRun) {
-            inRun = true;
-            s0 = i;
-          }
-        } else if (inRun) {
-          inRun = false;
-          runs.push([s0, i]);
-        }
-      }
-      if (inRun) runs.push([s0, to]);
-      var merged = [];
-      for (i = 0; i < runs.length; i++) {
-        if (merged.length && runs[i][0] - merged[merged.length - 1][1] <= mergeN) merged[merged.length - 1][1] = runs[i][1];
-        else merged.push([runs[i][0], runs[i][1]]);
-      }
-      for (i = 0; i < merged.length; i++) {
-        var a = merged[i][0],
-          b = merged[i][1],
-          w2 = b - a;
-        if (w2 < minN || w2 > maxN) continue;
-        var peak = 0,
-          holed = false;
-        for (j = a; j < b; j++) if (env[j] > peak) peak = env[j];
-        for (j = Math.max(0, a - guard); j < Math.min(sig.length, b + guard); j++) {
-          if (mask[j]) {
-            holed = true;
-            break;
-          }
-        }
-        if (peak <= hi) continue;
-        if (holed) {
-          out.population.excludedByHole++;
-          continue;
-        }
-        out.spindles.push({
-          atSec: +(a / fs).toFixed(3),
-          durSec: +(w2 / fs).toFixed(3),
-          peakRatio: +(peak / base).toFixed(2),
-          epoch: ep,
-          stage: st
-        });
+        if (!(env[i] > lo)) continue;
+        var last = runs.length ? runs[runs.length - 1] : null;
+        if (last && last[1] === i) last[1] = i + 1;
+        else runs.push([i, i + 1]);
       }
     }
+    flushRuns();
     out.population.detections = out.spindles.length;
     out.population.eligibleMin = +((out.population.eligibleEpochs * EPOCH_SEC) / 60).toFixed(2);
     out.population.coveredMin = +(coveredN / fs / 60).toFixed(2);

@@ -55552,6 +55552,49 @@
       T.ok('the sample rate does not change the total by 1 %', Math.max.apply(null, totals) / Math.min.apply(null, totals) < 1.01, totals.join(' '));
     });
 
+    /* Swift F11 — the run search stopped at each 30 s edge, so one spindle across the edge gave two halves:
+       two detections, or none when a half was under the 0.4 s floor. */
+    group('EEGDex counts a spindle across an epoch edge one time, in the epoch of its onset', 'eegdex-dsp \u00b7 spindles \u00b7 known-answer', function (T) {
+      var D = env.EEGDSP;
+      if (!(D && typeof D.detectSpindles === 'function')) {
+        T.skip('EEGDSP.detectSpindles available', 'eegdex-dsp not wired in this lane');
+        return;
+      }
+      var FS = 128;
+      // a steady 13.5 Hz background of 1 and one burst of 8 that starts at `at` and lasts `dur` seconds
+      function night(at, dur) {
+        var n = 90 * FS,
+          sig = new Float64Array(n);
+        for (var i = 0; i < n; i++) sig[i] = (i / FS >= at && i / FS < at + dur ? 8 : 1) * Math.sin((2 * Math.PI * 13.5 * i) / FS);
+        return sig;
+      }
+      function run(at, dur, stages) {
+        return D.detectSpindles(
+          night(at, dur),
+          FS,
+          stages.map(function (x) {
+            return { stage: x };
+          })
+        );
+      }
+      var N2 = ['light', 'light', 'light'];
+      var mid = run(14.5, 1, N2),
+        edge = run(29.5, 1, N2);
+      T.eq('CONTROL \u00b7 one burst inside an epoch is one detection', mid.spindles.length, 1);
+      T.eq('one burst across the edge is one detection', edge.spindles.length, 1, JSON.stringify(edge.spindles));
+      T.eq('it belongs to the epoch of its onset', edge.spindles[0] && edge.spindles[0].epoch, 0);
+      T.approx('it has the length of the same burst in mid-epoch', edge.spindles[0] && edge.spindles[0].durSec, mid.spindles[0] && mid.spindles[0].durSec, 0.05, '');
+      T.eq('a 0.5 s burst across the edge is kept, although each half is under the floor', run(29.75, 0.5, N2).spindles.length, 1);
+      T.eq('a 4 s burst across the edge is over the limit, and its two halves are not two spindles', run(28, 4, N2).spindles.length, 0);
+      T.eq('CONTROL \u00b7 a 4 s burst in mid-epoch is over the limit too', run(13, 4, N2).spindles.length, 0);
+      var two = run(29.5, 1, ['light', 'deep', 'light']);
+      T.eq('light to deep: one detection, counted in the stage of its onset', JSON.stringify([two.spindles.length, two.spindles[0] && two.spindles[0].stage]), '[1,"light"]');
+      T.eq('\u2026and the deep rate stays zero over its own minutes', two.byStage.deep, 0);
+      var wake = run(29.5, 1, ['light', 'wake', 'light']);
+      T.eq('light to wake: the part inside the staged epoch stays one detection', wake.spindles.length, 1);
+      T.ok('\u2026and it ends at the edge', !!wake.spindles[0] && wake.spindles[0].atSec + wake.spindles[0].durSec <= 30.001, JSON.stringify(wake.spindles));
+    });
+
     group('The five EEGDex band shares are independent medians and say so', 'eegdex · bands · known-answer', function (T) {
       var D = env.EEGDSP;
       if (!D) {
