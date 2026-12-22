@@ -61278,11 +61278,13 @@
        different owners, and the pin keeps them apart:
          1 · SELECTION — the profile scan in `treatment-response-analysis.js`, pure generator, no
              detector, deterministic, ~100 ms. Replayed HERE, every run.
-         2 · SURVIVAL — the real detectors in a worker realm; `measureFromResults` drops a patient on
+         2 · PRESENCE — `cohort-gen.js` withholds each node of a night at 5 %, and one withheld night
+             excludes the patient. Pure generator, replayed HERE in ~4 s.
+         3 · SURVIVAL — the real detectors in a worker realm; `measureFromResults` drops a patient on
              any gap or non-finite value. Not replayable here (it is the 838 s cut) — so what is
              checked is that the CODE is the code the counts were measured under.
-       So a moved yield is attributable: selection moved ⇒ the generator; selection held and the
-       closure moved ⇒ the detectors. That is the question the residue row left open, and a single
+       So a moved yield is attributable: selection or presence moved ⇒ the generator; both held and
+       the closure moved ⇒ the detectors. That is the question the residue row left open, and a single
        committed count could not have answered it.
 
        ⚠️ THE FAILURE IS THE FEATURE. A detector edit reds this group AT the edit rather than at the
@@ -61369,6 +61371,30 @@
         'ANTI-VACUITY · selection FILLS the target, so the counts are the generator and not the cap',
         sel.filledTarget === true && sel.txCandidates === pin.config.nSubj && sel.seedsScanned < pin.config.seedCap,
         JSON.stringify(sel)
+      );
+
+      /* ── STAGE 2 · PRESENCE. The pin blamed the detectors for all 667 / 661 exclusions, and the
+         generator had withheld a night of every one of those patients. ─────────────────────────── */
+      T.eq(
+        'PRESENCE is unchanged — the candidates with both nodes on every night',
+        JSON.stringify([sel.txComplete, sel.flatComplete]),
+        JSON.stringify([pin.generator.txComplete, pin.generator.flatComplete]),
+        'the generator withholds a different set of nights now, so the pinned yield is no longer evidence'
+      );
+      T.ok(
+        'ANTI-VACUITY · some candidates are complete and some are not',
+        sel.txComplete > 0 && sel.txComplete < sel.txCandidates && sel.flatComplete > 0 && sel.flatComplete < sel.flatCandidates,
+        JSON.stringify(sel)
+      );
+      T.ok(
+        'no yield is above the complete candidates, because the page excludes each incomplete patient',
+        pin.yield.nIntervention <= sel.txComplete && pin.yield.nFlatControl <= sel.flatComplete,
+        JSON.stringify([pin.yield, sel])
+      );
+      T.eq(
+        'the exclusions are split by owner, and the two parts are the whole',
+        JSON.stringify([pin.yield.txWithheld, pin.yield.txDetectorSkipped, pin.yield.flatWithheld, pin.yield.flatDetectorSkipped]),
+        JSON.stringify([sel.txCandidates - sel.txComplete, sel.txComplete - pin.yield.nIntervention, sel.flatCandidates - sel.flatComplete, sel.flatComplete - pin.yield.nFlatControl])
       );
 
       /* ── THE REPLAY IS STILL THE PAGE'S OWN RULE ─────────────────────────────────────────────── */
