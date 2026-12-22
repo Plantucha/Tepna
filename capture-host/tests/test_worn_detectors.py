@@ -727,3 +727,40 @@ def test_muse_votes_absent_leave_the_combiner_as_it_was():
 
 def test_muse_detectors_map_to_two_independent_sources():
     assert telemetry.independent_sources(["muse-electrodes", "muse-light-level"]) == ["device-eeg", "optical-level"]
+
+
+# ── the light vote alone calls no Muse removal (board #19525, U32-2) ────────────────────────────────
+def test_muse_the_light_waits_while_three_electrodes_are_loud():
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS):
+        _muse_block(w, loud=3, mean=13000.0)
+    assert [v[:2] for v in w.votes()] == [("muse-electrodes", None), ("muse-light-level", None)]
+    worn, why = _muse_verdict(w)
+    assert worn is None and "3 of 4 electrodes loud" in why
+    assert "dark in all 12 blocks, held back because the electrode vote abstains" in why
+
+
+def test_muse_the_light_waits_when_the_last_block_holds_too_few_electrode_samples():
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS - 1):
+        _muse_block(w, loud=4, mean=13000.0)
+    _muse_block(w, loud=4, mean=13000.0, n_eeg=telemetry.MUSE_EEG_MIN_N - 1)
+    worn, why = _muse_verdict(w)
+    assert worn is None and "held back because the electrode vote abstains" in why
+    assert f"under {telemetry.MUSE_EEG_MIN_N} samples" in why
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS - 1):
+        _muse_block(w, loud=4, mean=13000.0)
+        assert _muse_verdict(w)[0] is None, "the thin block is still one of the last 12"
+    _muse_block(w, loud=4, mean=13000.0)
+    assert _muse_verdict(w)[0] is False
+
+
+def test_muse_a_session_with_no_electrode_sample_leaves_the_light_to_vote_alone():
+    w = telemetry.MuseWearWindow()
+    for _ in range(telemetry.MUSE_OFFHEAD_BLOCKS):
+        for _ in range(telemetry.MUSE_OPTICS_MIN_N):
+            w.add_optics([13000.0] * 4)
+        assert w.close_block() == (None, True)
+    assert w.votes()[1] == ("muse-light-level", False, None)
+    worn, why = _muse_verdict(w)
+    assert worn is False and f"under {telemetry.MUSE_EEG_MIN_N} samples" in why
