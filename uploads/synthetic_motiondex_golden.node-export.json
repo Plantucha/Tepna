@@ -68,8 +68,8 @@
   "motion": {
     "streams": {
       "acc": 3120,
-      "gyro": 0,
-      "mag": 0,
+      "gyro": null,
+      "mag": null,
       "chestAcc": 3120
     },
     "ingest": {
