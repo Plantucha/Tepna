@@ -53,7 +53,6 @@
  * ════════════════════════════════════════════════════════════════════════ */
 
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
@@ -443,7 +442,10 @@ function sa2Nights(seen, CpapEdf) {
 function ringSpo2(dir, night) {
   const p = path.join(dir, night, `OxyDex_${night}.node-export.json`);
   if (!fs.existsSync(p)) return null;
-  const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+  return ringSpo2Of(JSON.parse(fs.readFileSync(p, 'utf8')));
+}
+
+function ringSpo2Of(d) {
   const ts = d.timeseries && d.timeseries.spo2;
   if (!ts || !ts.values || !ts.values.length) return null;
   return { hz: ts.hz || 1, t0Ms: startOrNull(d.recording && d.recording.startEpochMs), values: ts.values };
@@ -637,15 +639,9 @@ function selftest() {
   ok('…and names the subtree it could not enter', sa2Unread.length === 1 && /^\/r\/b: EACCES/.test(sa2Unread[0]), JSON.stringify(sa2Unread));
 
   // ── ∅ an absent start stamp is null, and the offset over it is null too
-  const tmpRing = fs.mkdtempSync(path.join(os.tmpdir(), 'sa2-ring-'));
-  const ringWith = (recording) => {
-    fs.mkdirSync(path.join(tmpRing, 'n'), { recursive: true });
-    fs.writeFileSync(path.join(tmpRing, 'n', 'OxyDex_n.node-export.json'), JSON.stringify({ recording, timeseries: { spo2: { hz: 1, values: [96] } } }));
-    return ringSpo2(tmpRing, 'n').t0Ms;
-  };
+  const ringWith = (recording) => ringSpo2Of({ recording, timeseries: { spo2: { hz: 1, values: [96] } } }).t0Ms;
   ok('a ring export with no start stamp keeps null, never 0', ringWith({ startEpochMs: null }) === null && ringWith(undefined) === null);
   ok('…and a real start stamp passes unchanged', ringWith({ startEpochMs: 1780000000000 }) === 1780000000000);
-  fs.rmSync(tmpRing, { recursive: true });
   ok('the offset is null when either start has no stamp', stampOffsetSec(1780000000000, null) === null && stampOffsetSec(null, 1780000000000) === null);
   ok('…and two equal stamps give a real offset of 0', stampOffsetSec(1780000000000, 1780000000000) === 0 && stampOffsetSec(1780000060000, 1780000000000) === 60);
 
