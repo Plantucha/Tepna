@@ -1,7 +1,7 @@
 # tepna-capture — night_edf.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 #
-# A night folder's raw ECG and PPG streams → one EDF+D file per stream file. Sleep-scoring and signal
+# A night folder's raw ECG, PPG and EEG streams → one EDF+D file per stream file. Sleep-scoring and signal
 # tools (EDFbrowser, MNE, YASA) read EDF+; none of them reads the Polar-Sensor-Logger text layout.
 #
 # EDF has no null, so three rules carry the house contracts into it:
@@ -21,6 +21,16 @@
 #    fewer than three distinct record stamps is refused: it carries no second clock to read.
 #    Measured on one real night: per-second anchors let BLE arrival jitter move onsets by up to 129 ms.
 #
+# EEG comes from the Muse Athena raw packets (`_RAW.txt`), because the recorder writes no decoded EEG file:
+#
+# 4. RAW COUNTS, NO UNIT. The volts of one count are not measured (MUSE-ATHENA-PROTOCOL brief §4). The
+#    physical values are the 14-bit counts, the dimension field is blank, and an annotation says so.
+# 5. THE PACKET HEADER GIVES THE DEVICE TIME, not the file's device column. That column unwraps a 0.268 s
+#    fold and aliases across a silence. The header holds the whole time, so a silence keeps its length.
+#    A stream can start on packets with a stale header. Those records form a run too short to export.
+# 6. A LOST RECORD ENDS A RUN. The record index steps by 1 (modulo 256, which is 2 s), so a hole shorter
+#    than 2 s is counted in samples; a longer one is a device-time gap and is counted once.
+#
 # Run it off the capture box or in daytime: it reads every row of every stream (no heavy job while a
 # night records). It writes only under --out, never into the night folder.
 from __future__ import annotations
@@ -37,6 +47,7 @@ import sys
 from array import array
 from collections import Counter
 
+import muse_athena as muse
 import runs_sidecar
 
 AXIS_WIN = 21  # as `CK_AXIS_WIN` in clock.js — running-median width in anchors, odd so the median is a sample
@@ -46,7 +57,14 @@ RECORD_S = 1  # one-second data records: every supported rate is a whole number 
 STEP_TOL = 1.5  # a device step longer than 1.5 sample periods per elapsed row is a gap
 PSL_HEAD = ("Phone timestamp", "sensor timestamp [ns]")
 CLOCK_COLUMNS = frozenset({"timestamp [ms]"})  # H10 ECG: device time in ms, derived from the ns column, not a signal
-STREAMS = ("ECG", "PPG")
+STREAMS = ("ECG", "PPG", "EEG")
+SIGNAL = {"RAW": "EEG"}  # the file kind whose signal has another name
+MUSE_HEAD = ["Phone timestamp", "sensor timestamp [ns]", "counter", "bytes", "hex"]
+EEG_RATE = 256  # 128 records a second of 2 samples (MUSE-ATHENA-PROTOCOL brief §2.4)
+EEG_NS = 1_000_000_000 // EEG_RATE
+INDEX_NS = 2_000_000_000  # 256 records: past this step the record index no longer counts the loss
+MAX_FOLDS = 1 << 34  # header times from here on do not fit the 64-bit device axis: a damaged header
+RAW_COUNTS = "raw counts, the unit is not measured"
 MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
 
 _STAMP = re.compile(r"(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?$")
@@ -121,6 +139,80 @@ def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
                     col.append(v)
             st.rows += 1
     return st
+
+
+def _muse_row(line: str) -> tuple[int, muse.Packet] | str:
+    """(host_ms, packet) of one raw row, or the reason of its refusal."""
+    f = line.split(";")
+    if len(f) != len(MUSE_HEAD):
+        return "row"
+    host = floating_ms(f[0])
+    try:
+        pkt, why = muse.tokenise(bytes.fromhex(f[4]))
+    except ValueError:
+        return "row"
+    if host is None:
+        return "row"
+    return why or "row" if pkt is None else (host, pkt)
+
+
+def eeg_names() -> list[str]:
+    """The electrodes in packing order, short enough for the 16 characters of an EDF label. A channel
+    that is not identified keeps its wire number."""
+    known = [n.replace("left-", "L ").replace("right-", "R ") for n in muse.EEG_ELECTRODES]
+    return known + [f"ch {i}" for i in range(len(known), muse.EEG_CHANNELS)]
+
+
+def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]] | None:
+    """The EEG samples of a Muse raw-packet file, the packet tally, and the positions of the samples that
+    follow a SEAMS row (`seams` holds packet rows). None when the header is not that layout."""
+    st = Stream(eeg_names(), "h")
+    tally: Counter = Counter(rows=0)
+    breaks: set[int] = set()
+    seam = False
+    last: tuple[int, int] | None = None  # (index, device ns) of the last record
+    with open(path, encoding="utf-8") as fh:
+        if [h.strip() for h in fh.readline().split(";")] != MUSE_HEAD:
+            return None
+        for line in fh:
+            if line.startswith("#"):
+                continue
+            seam = seam or tally["rows"] in seams
+            tally["rows"] += 1
+            got = _muse_row(line)
+            if isinstance(got, str):
+                tally[f"refused-{got}"] += 1
+                continue
+            host, pkt = got
+            folds = int.from_bytes(pkt.header[1:6], "little")
+            for rec in pkt.records:
+                samples = muse.eeg_samples(rec)
+                if samples is None:
+                    continue
+                if not 0 < folds < MAX_FOLDS:
+                    tally["no-device-time"] += 1
+                    continue
+                now = (rec.index, folds * muse.WRAP_NS + muse.signed_tick(rec.tick) * muse.NS_PER_TICK)
+                if now == last:
+                    tally["repeated"] += 1
+                    continue
+                if last is not None:
+                    if 0 < now[1] - last[1] < INDEX_NS:
+                        st.rows += muse.lost_between(last[0], now[0]) * muse.EEG_SAMPLES
+                    else:
+                        tally["device-time-gap"] += 1
+                last = now
+                if seam:
+                    breaks.add(st.rows)
+                    seam = False
+                for back, sample in zip((EEG_NS, 0), samples):  # the record tick is its last sample
+                    st.pos.append(st.rows)
+                    st.host_ms.append(host)
+                    st.dev_ns.append(now[1] - back)
+                    for col, v in zip(st.values, sample):
+                        col.append(v)
+                    st.rows += 1
+    return st, tally, breaks
 
 
 def split_runs(pos, dev_ns, rate: int, seams: set[int]) -> list[tuple[int, int]]:
@@ -334,6 +426,10 @@ def export_file(path: str, out_dir: str) -> dict:
     name = os.path.basename(path)
     entry: dict = {"source": name, "edf": None, "refused": None}
     m = _NAME.match(name)
+    base = path[: -len(".txt")]
+    seams = read_seams(base + "SEAMS.txt")
+    if m is not None and m.group("kind") in SIGNAL:
+        return _export_eeg(path, out_dir, entry, m, base, seams)
     st = read_stream(path)
     if m is None or st is None:
         entry["refused"] = "empty" if os.path.getsize(path) == 0 else "not-psl-layout"
@@ -341,12 +437,44 @@ def export_file(path: str, out_dir: str) -> dict:
     if len(set(st.dev_ns)) < MIN_ANCHORS:
         entry["refused"] = "no-device-clock"  # one constant device stamp (O2Ring writes 0): no second clock
         return entry
-    base = path[: -len(".txt")]
     rate = read_rate(base)
     if rate is None:
         entry["refused"] = "rate-unknown"
         return entry
-    runs = split_runs(st.pos, st.dev_ns, rate, read_seams(base + "SEAMS.txt"))
+    fault = runs_sidecar.fault(base + "RUNS.txt", st.rows)
+    return _export_stream(st, out_dir, entry, m, base, rate, seams, fault)
+
+
+def _export_eeg(path: str, out_dir: str, entry: dict, m: re.Match, base: str, seams: set[int]) -> dict:
+    """The EEG of one Muse raw-packet file."""
+    got = read_muse_eeg(path, seams)
+    if got is None:
+        entry["refused"] = "empty" if os.path.getsize(path) == 0 else "not-muse-raw"
+        return entry
+    st, tally, breaks = got
+    entry["packets"] = dict(sorted(tally.items()))
+    if not st.rows:
+        entry["refused"] = "no-eeg-record"  # a preset without EEG, or no packet that reads
+        return entry
+    entry["unit"] = RAW_COUNTS
+    fault = runs_sidecar.counter_fault(base + "RUNS.txt", tally["rows"])
+    return _export_stream(st, out_dir, entry, m, base, EEG_RATE, breaks, fault, [RAW_COUNTS])
+
+
+def _export_stream(
+    st: Stream,
+    out_dir: str,
+    entry: dict,
+    m: re.Match,
+    base: str,
+    rate: int,
+    seams: set[int],
+    fault: str | None,
+    notes_at_start=(),
+) -> dict:
+    """The records of one parsed stream → its EDF+D file, and the rest of the manifest entry."""
+    kind = SIGNAL.get(m.group("kind"), m.group("kind"))
+    runs = split_runs(st.pos, st.dev_ns, rate, seams)
     spr = rate * RECORD_S
     starts, onsets, dropped = plan_records(st, runs, spr)
     dropped["absent-row"] = st.rows - len(st.pos)
@@ -355,13 +483,12 @@ def export_file(path: str, out_dir: str) -> dict:
         entry["refused"] = "no-whole-record"
         return entry
     notes, counts = runs_annotations(base + "RUNS.txt", st, starts, onsets, spr, rate)
-    file_notes = [f"runs-{k} n={counts[k]}" for k in ("unplaced", "unreadable") if counts[k]]
-    fault = runs_sidecar.fault(base + "RUNS.txt", st.rows)
+    file_notes = [*notes_at_start] + [f"runs-{k} n={counts[k]}" for k in ("unplaced", "unreadable") if counts[k]]
     if fault:
         file_notes.append(f"runs-sidecar {fault}")
-    out = os.path.join(out_dir, name[: -len(".txt")] + ".edf")
+    out = os.path.join(out_dir, os.path.basename(base)[: -len(m.group("kind"))] + kind + ".edf")
     try:
-        quanta = write_edf(out, st, m.group("kind"), m.group("model"), rate, starts, onsets, notes, file_notes)
+        quanta = write_edf(out, st, kind, m.group("model"), rate, starts, onsets, notes, file_notes)
     except ValueError as exc:
         entry["refused"] = f"header-field: {exc}"
         return entry
@@ -371,9 +498,11 @@ def export_file(path: str, out_dir: str) -> dict:
 
 
 def export_night(night: str, out_dir: str, kinds=STREAMS) -> dict:
-    """Every ECG/PPG stream file of one night folder → EDF+D files and NIGHT-EDF.json under out_dir."""
+    """Every ECG, PPG and EEG stream file of one night folder → EDF+D files and NIGHT-EDF.json under out_dir."""
     os.makedirs(out_dir, exist_ok=True)
-    names = sorted(n for n in os.listdir(night) if (m := _NAME.match(n)) and m.group("kind") in kinds)
+    names = sorted(
+        n for n in os.listdir(night) if (m := _NAME.match(n)) and SIGNAL.get(m.group("kind"), m.group("kind")) in kinds
+    )
     manifest = {
         "schema": "tepna.night-edf/1",
         "night": os.path.basename(os.path.normpath(night)),
@@ -385,7 +514,7 @@ def export_night(night: str, out_dir: str, kinds=STREAMS) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Export a night's ECG and PPG streams as EDF+D files.")
+    ap = argparse.ArgumentParser(description="Export a night's ECG, PPG and EEG streams as EDF+D files.")
     ap.add_argument("night", help="the night folder")
     ap.add_argument("--out", required=True, help="the output folder (never the night folder)")
     ap.add_argument("--streams", default=",".join(STREAMS), help="stream kinds, comma-separated")
