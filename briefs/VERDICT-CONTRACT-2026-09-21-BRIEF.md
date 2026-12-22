@@ -67,7 +67,9 @@ core — whichever the tool already has), of exactly this shape:
   the examined-nothing shape, refused at the type level.
 - **`criterion`** names the rule, its threshold, unit and direction (`lte | gte | eq | within`), and it
   must have been written BEFORE the measurement (memory `pre-state-the-threshold`); a tool that computes
-  the threshold from the data it judges emits `status: UNKNOWN` with that as the reason.
+  the threshold from the data it judges emits `status: UNKNOWN` with that as the reason. A gate with no
+  pre-stated band writes `threshold: null` and a non-empty `thresholdReason` (added 2026-12-22). A null
+  threshold is legal only under `UNKNOWN`, `NOT_RUN` and `NOT_APPLICABLE`, which judge nothing.
 - **`result`** carries the measured quantities the criterion was applied to, at the precision the
   criterion uses, beside full precision where rounding matters (`{ "median": 0.45, "medianFull": 0.4512 }`
   — the published-precision rule from `PUBLISHED-NUMBER-PROVENANCE` §8).

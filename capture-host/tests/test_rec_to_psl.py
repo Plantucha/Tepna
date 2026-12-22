@@ -91,7 +91,7 @@ def test_tlv_parsing_stops_at_the_first_unknown_setting_id():
 
 
 def test_frames_are_found_and_are_all_one_stream(tmp_path):
-    res = r2p.convert(_write(tmp_path, _build()))
+    res = r2p.convert(_write(tmp_path, _build()), tz_offset_min=0)
     assert res["n_frames"] == 3
     assert res["meas"] == "acc"
 
@@ -105,7 +105,7 @@ def test_no_anchor_means_no_frames_rather_than_a_wild_search():
 def test_frames_outside_the_recording_window_are_rejected(tmp_path):
     data = bytearray(_build(nframes=2))
     data += _acc_frame(_ns(_dt.datetime(2033, 5, 1)))  # a spurious far-future match
-    res = r2p.convert(_write(tmp_path, bytes(data)))
+    res = r2p.convert(_write(tmp_path, bytes(data)), tz_offset_min=0)
     assert res["n_frames"] == 2, "a timestamp outside the 24 h window must not be accepted"
 
 
@@ -115,13 +115,13 @@ def test_frames_outside_the_recording_window_are_rejected(tmp_path):
 def test_the_two_trailing_bytes_do_not_cost_the_frame(tmp_path):
     """With pad=2 the naive slice (to the next frame's offset) hands the decoder 2 extra bytes. Every
     sample must still be recovered — this is the bug that turned 283 s of PPG into 0.55 s."""
-    res = r2p.convert(_write(tmp_path, _build(nframes=3, n=5, pad=2)))
+    res = r2p.convert(_write(tmp_path, _build(nframes=3, n=5, pad=2)), tz_offset_min=0)
     assert len(res["rows"]) == 15, f"expected 3x5 samples, got {len(res['rows'])}"
     assert not res["warnings"]
 
 
 def test_a_record_with_no_padding_also_decodes(tmp_path):
-    res = r2p.convert(_write(tmp_path, _build(nframes=2, n=4, pad=0)))
+    res = r2p.convert(_write(tmp_path, _build(nframes=2, n=4, pad=0)), tz_offset_min=0)
     assert len(res["rows"]) == 8
 
 
@@ -130,20 +130,20 @@ def test_an_undecodable_frame_is_reported_not_silently_dropped(tmp_path, monkeyp
         raise ValueError("frame_type 0x7f not decoded")
 
     monkeypatch.setattr(r2p.pmd, "decode_frame", boom)
-    res = r2p.convert(_write(tmp_path, _build(nframes=2)))
+    res = r2p.convert(_write(tmp_path, _build(nframes=2)), tz_offset_min=0)
     assert res["rows"] == []
     assert len(res["warnings"]) == 2 and "not decoded" in res["warnings"][0]
 
 
 def test_a_frame_that_decodes_to_nothing_counts_as_a_gap(tmp_path, monkeypatch):
     monkeypatch.setattr(r2p.pmd, "decode_frame", lambda *a, **k: (pmd.ACC, []))
-    res = r2p.convert(_write(tmp_path, _build(nframes=3)))
+    res = r2p.convert(_write(tmp_path, _build(nframes=3)), tz_offset_min=0)
     assert res["rows"] == []
     assert any("treated as gaps" in w for w in res["warnings"])
 
 
 def test_a_file_with_no_frames_says_so(tmp_path):
-    res = r2p.convert(_write(tmp_path, _header()))
+    res = r2p.convert(_write(tmp_path, _header()), tz_offset_min=0)
     assert res["rows"] == [] and "no PMD frames" in res["warnings"][0]
 
 
@@ -162,7 +162,7 @@ def test_the_offset_is_applied_to_every_row(tmp_path):
 def test_timing_comes_from_sensor_ns_not_from_a_frame_index(tmp_path):
     """Cadence varies with stream bandwidth (PPG ~944 ms, ACC ~2.4 s) because the device batches by
     BYTES. A consumer that assumed even spacing would mis-time every frame after the first."""
-    res = r2p.convert(_write(tmp_path, _build(nframes=3, gap_ms=2400)))
+    res = r2p.convert(_write(tmp_path, _build(nframes=3, gap_ms=2400)), tz_offset_min=0)
     ns = [row[1] for row in res["rows"]]
     assert ns == sorted(ns)
     assert (ns[-1] - ns[0]) / 1e9 > 4.0, "frames must be placed by their own stamps"
@@ -173,7 +173,7 @@ def test_timing_comes_from_sensor_ns_not_from_a_frame_index(tmp_path):
 
 def test_the_psl_header_matches_the_stream(tmp_path):
     src = _write(tmp_path, _build())
-    res = r2p.convert(src)
+    res = r2p.convert(src, tz_offset_min=0)
     dest = str(tmp_path / "out.txt")
     n = r2p.write_psl(res, dest)
     lines = open(dest).read().splitlines()
@@ -330,14 +330,28 @@ def test_main_writes_the_file_and_declares_the_timebase(tmp_path, capsys):
     assert open(out).read().count("\n") == 16
 
 
-def test_main_declares_utc_when_no_offset_is_given(tmp_path, capsys):
-    assert r2p.main([_write(tmp_path, _build()), "-o", str(tmp_path / "o.txt")]) == 0
+def test_the_offset_has_no_default_so_utc_is_never_written_unasked(tmp_path, capsys):
+    """A `.REC` holds only UTC and the first PSL column is floating local time. A default would shift
+    a night by the zone offset with no word from the caller, so both entry points refuse."""
+    rec = _write(tmp_path, _build())
+    out = tmp_path / "o.txt"
+    with pytest.raises(SystemExit) as e:
+        r2p.main([rec, "-o", str(out)])
+    assert e.value.code == 2
+    assert "--tz-offset-min" in capsys.readouterr().err
+    assert not out.exists(), "a refused run writes no rows"
+    with pytest.raises(TypeError, match="tz_offset_min"):
+        r2p.convert(rec)
+
+
+def test_main_declares_utc_when_the_caller_states_zero(tmp_path, capsys):
+    assert r2p.main([_write(tmp_path, _build()), "-o", str(tmp_path / "o.txt"), "--tz-offset-min", "0"]) == 0
     assert "UTC (device stamps, unshifted)" in capsys.readouterr().out
 
 
 def test_main_writes_a_report_when_asked(tmp_path, capsys):
     rp = str(tmp_path / "r.json")
-    r2p.main([_write(tmp_path, _build()), "-o", str(tmp_path / "o.txt"), "--json", rp])
+    r2p.main([_write(tmp_path, _build()), "-o", str(tmp_path / "o.txt"), "--json", rp, "--tz-offset-min", "0"])
     capsys.readouterr()
     import json
 
@@ -345,7 +359,7 @@ def test_main_writes_a_report_when_asked(tmp_path, capsys):
 
 
 def test_main_exits_nonzero_when_nothing_decoded(tmp_path, capsys):
-    assert r2p.main([_write(tmp_path, _header()), "-o", str(tmp_path / "o.txt")]) == 1
+    assert r2p.main([_write(tmp_path, _header()), "-o", str(tmp_path / "o.txt"), "--tz-offset-min", "0"]) == 1
     capsys.readouterr()
 
 
@@ -360,7 +374,7 @@ def test_a_stamp_that_parses_as_text_but_not_as_a_date_yields_no_anchor(tmp_path
     "no frames" rather than raise."""
     bad = bytearray(_build())
     bad[0x11 : 0x11 + 19] = b"not-a-date---------"
-    res = r2p.convert(_write(tmp_path, bytes(bad)))
+    res = r2p.convert(_write(tmp_path, bytes(bad)), tz_offset_min=0)
     assert res["n_frames"] == 0 and "no PMD frames" in res["warnings"][0]
 
 
@@ -369,7 +383,7 @@ def test_convert_on_a_file_whose_stamp_is_unreadable_bytes(tmp_path):
     skipped entirely rather than raising inside it."""
     bad = bytearray(_build())
     bad[0x11 : 0x11 + 6] = b"\xff\xfe\xfd\xfc\xfb\xfa"
-    res = r2p.convert(_write(tmp_path, bytes(bad)))
+    res = r2p.convert(_write(tmp_path, bytes(bad)), tz_offset_min=0)
     assert res["header"]["stamp_utc"] is None
     assert res["n_frames"] == 0
 
@@ -415,7 +429,7 @@ def _gyro_frame(ns, vals):
 
 
 def test_R1_every_row_is_stamped_from_the_device_clock_in_2026_with_the_shift_added(tmp_path):
-    res = r2p.convert(_write(tmp_path, _build(nframes=1)))
+    res = r2p.convert(_write(tmp_path, _build(nframes=1)), tz_offset_min=0)
     stamps = [r[0] for r in res["rows"]]
     assert stamps[-1] == _dt.datetime(2026, 8, 3, 12, 1, 22), "the last sample IS the frame stamp"
     assert stamps[0] == _dt.datetime(2026, 8, 3, 12, 1, 21, 923077), "four 1/52 s steps earlier"
@@ -426,14 +440,14 @@ def test_R1_every_row_is_stamped_from_the_device_clock_in_2026_with_the_shift_ad
 
 
 def test_R3_the_header_rate_sets_the_sample_spacing_and_the_stream_default_is_only_a_fallback(tmp_path):
-    ns = [r[1] for r in r2p.convert(_write(tmp_path, _build(nframes=1)))["rows"]]
+    ns = [r[1] for r in r2p.convert(_write(tmp_path, _build(nframes=1)), tz_offset_min=0)["rows"]]
     assert [b - a for a, b in zip(ns, ns[1:])] == [19230769, 19230770, 19230769, 19230769], (
         "1/52 s, not the ACC default"
     )
     # a header with no rate falls back to the stream's own nominal rate
     bare = bytearray(_build(nframes=1))
     bare[0x26:0x2A] = bytes([0x7F, 0x00, 0x00, 0x00])  # the rate TLV becomes an unknown id, so none is read
-    res = r2p.convert(_write(tmp_path, bytes(bare), "B.REC"))
+    res = r2p.convert(_write(tmp_path, bytes(bare), "B.REC"), tz_offset_min=0)
     assert res["header"]["fs"] is None
     nom = pmd.SAMPLE_HZ[pmd.ACC]
     got = [r[1] for r in res["rows"]]
@@ -445,7 +459,7 @@ def test_R2_the_spacing_of_a_frame_follows_the_previous_frame_stamp(tmp_path):
     the nominal 19.23 ms, so the second frame is back-timed by 19.5 ms and not by the nominal step."""
     t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
     data = _header(rate=52, res=16, ch=3) + _acc_frame(_ns(t0)) + _acc_frame(_ns(t0) + 97_500_000)
-    rows = r2p.convert(_write(tmp_path, data))["rows"]
+    rows = r2p.convert(_write(tmp_path, data), tz_offset_min=0)["rows"]
     second = [r[1] for r in rows[5:]]
     assert [b - a for a, b in zip(second, second[1:])] == [19_500_000] * 4
     first = [r[1] for r in rows[:5]]
@@ -456,12 +470,13 @@ def test_R2_the_gyro_scale_comes_from_the_header_range_and_resolution(tmp_path):
     hdr = _header(rate=52, res=16, ch=3) + bytes([0x02, 0x01]) + struct.pack("<H", 500)
     t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
     data = hdr + _gyro_frame(_ns(t0), [(16384, -16384, 1)] * 5)
-    res = r2p.convert(_write(tmp_path, data, "G.REC"))
+    res = r2p.convert(_write(tmp_path, data, "G.REC"), tz_offset_min=0)
     assert res["meas"] == "gyro"
     assert res["rows"][0][2] == (250.0, -250.0, 500 / 32768), "500 dps over 2^15 counts, per axis"
     # no range setting: the stream's own default range applies
     res2 = r2p.convert(
-        _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5), "G2.REC")
+        _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5), "G2.REC"),
+        tz_offset_min=0,
     )
     assert res2["rows"][0][2][0] == 2000 * 16384 / 32768
 
@@ -471,11 +486,11 @@ def test_R2b_the_report_names_the_FACTOR_and_WHERE_IT_CAME_FROM(tmp_path):
     rule and the range it used. The factor alone cannot say whether the device reported that range."""
     t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
     hdr = _header(rate=52, res=16, ch=3) + bytes([0x02, 0x01]) + struct.pack("<H", 500)
-    res = r2p.convert(_write(tmp_path, hdr + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5), "G3.REC"))
+    res = r2p.convert(_write(tmp_path, hdr + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5), "G3.REC"), tz_offset_min=0)
     assert res["scale"] == 500 / 32768
     assert res["scale_source"] == "device-reported: range=500 dps, resolution=16 bits"
     bare = _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, 0, 0)] * 5)
-    res2 = r2p.convert(_write(tmp_path, bare, "G4.REC"))
+    res2 = r2p.convert(_write(tmp_path, bare, "G4.REC"), tz_offset_min=0)
     assert res2["scale"] == 2000 / 32768
     assert "fixed table for range" in res2["scale_source"], res2["scale_source"]
 
@@ -519,7 +534,7 @@ def test_R2d_the_RECORD_BOUNDARY_SWEEP_tries_every_trim_in_order(tmp_path, monke
     record as a refusal, and the warning would blame the data."""
     data = _build(nframes=1)
     seen = _decoder_spy(monkeypatch, refusals=9)
-    out = r2p.convert(_write(tmp_path, data, "A2.REC"))
+    out = r2p.convert(_write(tmp_path, data, "A2.REC"), tz_offset_min=0)
     widest = seen[0]["len"]
     assert [c["len"] for c in seen] == [widest, widest - 1, widest - 2, widest - 3]
     assert out["rows"] == [] and len(out["warnings"]) == 1
@@ -531,14 +546,14 @@ def test_R2e_EVERY_frame_that_decoded_to_nothing_is_counted_and_never_just_one(t
     would report three lost frames as one, and the night would read as nearly whole."""
     data = _build(nframes=3)
     seen = _decoder_spy(monkeypatch, samples=())
-    out = r2p.convert(_write(tmp_path, data, "A3.REC"))
+    out = r2p.convert(_write(tmp_path, data, "A3.REC"), tz_offset_min=0)
     assert len(seen) == 3, seen
     assert out["rows"] == []
     assert out["warnings"] == ["3 frame(s) decoded to nothing (treated as gaps, not filled)"]
 
 
 def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_order(tmp_path):
-    res = r2p.convert(_write(tmp_path, _build(nframes=1)))
+    res = r2p.convert(_write(tmp_path, _build(nframes=1)), tz_offset_min=0)
     dest = str(tmp_path / "o.txt")
     r2p.write_psl(res, dest)
     lines = open(dest).read().splitlines()
@@ -547,7 +562,8 @@ def test_R6_the_written_rows_carry_the_decoded_values_as_text_in_psl_column_orde
     # a scaled (float) value is written to whole units, never as a repr; no range setting means the default 2000 dps
     t0 = _dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2)
     g = r2p.convert(
-        _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, -16384, 1)] * 5), "G.REC")
+        _write(tmp_path, _header(rate=52, res=16, ch=3) + _gyro_frame(_ns(t0), [(16384, -16384, 1)] * 5), "G.REC"),
+        tz_offset_min=0,
     )
     gd = str(tmp_path / "g.txt")
     r2p.write_psl(g, gd)
@@ -582,14 +598,14 @@ def test_R4_a_delta_frame_with_up_to_four_stray_trailing_bytes_still_decodes_who
     converter then trims one byte at a time. Four stray bytes need three trims and leave one, which is
     too short to be a header. Each frame is 5 samples; 0xab (171) is a delta size past the 16-bit reference."""
     data = _delta_file(_delta_acc_frame(_ns(_T0), pad=pad), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=pad))
-    res = r2p.convert(_write(tmp_path, data))
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
     assert len(res["rows"]) == 10
     assert res["warnings"] == []
 
 
 def test_R4_five_stray_trailing_bytes_are_one_more_than_the_trims_can_remove_and_say_so(tmp_path):
     data = _delta_file(_delta_acc_frame(_ns(_T0)), _delta_acc_frame(_ns(_T0) + 100_000_000, pad=5))
-    res = r2p.convert(_write(tmp_path, data))
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
     assert len(res["rows"]) == 5, "the first frame only: the padded frame is a gap, not a guess"
     assert len(res["warnings"]) == 1
     assert res["warnings"][0].startswith("frame 1 @0x")
@@ -606,7 +622,7 @@ def test_R5_a_frame_cut_inside_its_reference_sample_is_counted_as_a_gap_and_the_
         _delta_acc_frame(a + 2_400_000_000, keep=3),
         _delta_acc_frame(a + 2_499_000_000),
     )
-    res = r2p.convert(_write(tmp_path, data))
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
     assert len(res["rows"]) == 10, "frames A and C, five samples each"
     assert res["warnings"] == ["1 frame(s) decoded to nothing (treated as gaps, not filled)"]
     c = [r[1] for r in res["rows"][5:]]
@@ -615,7 +631,7 @@ def test_R5_a_frame_cut_inside_its_reference_sample_is_counted_as_a_gap_and_the_
 
 def test_R5_a_block_shorter_than_its_header_says_is_named_by_frame_and_offset_not_counted_as_nothing(tmp_path):
     data = _delta_file(_delta_acc_frame(_ns(_T0)), _delta_acc_frame(_ns(_T0) + 100_000_000, cut=3))
-    res = r2p.convert(_write(tmp_path, data))
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
     assert len(res["rows"]) == 5
     assert len(res["warnings"]) == 1
     assert res["warnings"][0].startswith("frame 1 @0x")
@@ -626,7 +642,7 @@ def test_R7_main_reports_the_span_and_the_delivered_rate_of_the_rows_it_wrote(tm
     """Three 5-sample frames 2.4 s apart: the first row sits 76.923 ms before the first frame stamp, so
     the span is 4.8 + 0.076923 = 4.88 s over 14 intervals = 2.87 Hz."""
     rec = _write(tmp_path, _build(nframes=3))
-    assert r2p.main([rec]) == 0
+    assert r2p.main([rec, "--tz-offset-min", "0"]) == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["n_samples"] == 15
     assert rep["span_sec"] == 4.88
@@ -637,7 +653,7 @@ def test_R7_main_reports_the_span_and_the_delivered_rate_of_the_rows_it_wrote(tm
 
 def test_R7_a_single_row_has_a_zero_span_and_no_delivered_rate_rather_than_a_division(tmp_path, capsys):
     data = _header(rate=52, res=16, ch=3) + _acc_frame(_ns(_T0), n=1)
-    assert r2p.main([_write(tmp_path, data)]) == 0
+    assert r2p.main([_write(tmp_path, data), "--tz-offset-min", "0"]) == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["n_samples"] == 1
     assert rep["span_sec"] == 0.0
@@ -646,19 +662,19 @@ def test_R7_a_single_row_has_a_zero_span_and_no_delivered_rate_rather_than_a_div
 
 def test_R8_the_default_output_sits_beside_the_rec_with_a_txt_suffix_and_an_explicit_out_wins(tmp_path, capsys):
     rec = _write(tmp_path, _build(nframes=1), "night.v2.REC")
-    assert r2p.main([rec]) == 0
+    assert r2p.main([rec, "--tz-offset-min", "0"]) == 0
     rep = json.loads(capsys.readouterr().out)
     stamp = rep["first_row"][:19].replace("-", "").replace("T", "").replace(":", "")
     assert rep["out"] == str(tmp_path / f"night.v2_{stamp}_ACC.txt")
     assert os.path.exists(rep["out"])
     other = str(tmp_path / "chosen.psl")
-    assert r2p.main([rec, "--out", other]) == 0
+    assert r2p.main([rec, "--out", other, "--tz-offset-min", "0"]) == 0
     assert json.loads(capsys.readouterr().out)["out"] == other
     assert os.path.exists(other)
 
 
 def test_R8_a_rec_with_no_rows_reports_no_output_and_exits_one(tmp_path, capsys):
-    assert r2p.main([_write(tmp_path, b"\x00" * 64)]) == 1
+    assert r2p.main([_write(tmp_path, b"\x00" * 64), "--tz-offset-min", "0"]) == 1
     rep = json.loads(capsys.readouterr().out)
     assert rep["out"] is None
     assert rep["n_samples"] == 0
@@ -682,13 +698,13 @@ def test_WXT13_the_default_name_carries_the_start_anchor_and_an_unanchored_out_i
     """Shrike 859 S3: the default file name holds `_YYYYMMDDHHMMSS_<TAG>`, so the night tree places it.
     An explicit name without one still writes, and the report says the tree cannot place it."""
     rec = _write(tmp_path, _build(nframes=1), "PPG.REC")
-    assert r2p.main([rec]) == 0
+    assert r2p.main([rec, "--tz-offset-min", "0"]) == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["session_anchor"] is not None
     assert f"_{rep['session_anchor']}_ACC.txt" in os.path.basename(rep["out"])
     assert rep["session_anchor"] == rep["first_row"][:19].replace("-", "").replace(":", "").replace("T", "")
     assert not any("carries no" in w for w in rep["warnings"])
-    assert r2p.main([rec, "-o", str(tmp_path / "plain.txt")]) == 0
+    assert r2p.main([rec, "-o", str(tmp_path / "plain.txt"), "--tz-offset-min", "0"]) == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["session_anchor"] is None
     assert any("plain.txt carries no _YYYYMMDDHHMMSS_<TAG> start stamp" in w for w in rep["warnings"])
@@ -696,7 +712,7 @@ def test_WXT13_the_default_name_carries_the_start_anchor_and_an_unanchored_out_i
 
 def test_WXT13_the_report_says_the_host_column_was_never_measured_and_what_a_stamp_is(tmp_path, capsys):
     """Shrike 859 F1 + S2: the first column is the device clock, and a PPI beat carries its frame stamp."""
-    assert r2p.main([_write(tmp_path, _build()), "-o", str(tmp_path / "o.txt")]) == 0
+    assert r2p.main([_write(tmp_path, _build()), "-o", str(tmp_path / "o.txt"), "--tz-offset-min", "0"]) == 0
     rep = json.loads(capsys.readouterr().out)
     assert rep["host_column"] == r2p.HOST_COLUMN and "never measured" in rep["host_column"]
     assert rep["stamp_source"] == "sample device stamp"
@@ -720,7 +736,7 @@ def test_WXT13_the_help_names_the_tool_and_every_option(capsys):
 
 def test_WXT13_the_offset_reaches_the_rows_and_the_report_names_the_stream(tmp_path, capsys):
     rec = _write(tmp_path, _build(nframes=1))
-    assert r2p.main([rec, "-o", str(tmp_path / "u.txt")]) == 0
+    assert r2p.main([rec, "-o", str(tmp_path / "u.txt"), "--tz-offset-min", "0"]) == 0
     utc = json.loads(capsys.readouterr().out)
     assert r2p.main([rec, "-o", str(tmp_path / "l.txt"), "--tz-offset-min", "-240"]) == 0
     printed = capsys.readouterr().out
@@ -735,5 +751,5 @@ def test_WXT13_the_offset_reaches_the_rows_and_the_report_names_the_stream(tmp_p
 def test_WXT13_the_report_takes_the_stamp_source_from_the_decoded_stream(tmp_path, capsys, monkeypatch):
     ppi = {"file": "P.REC", "header": {}, "n_frames": 0, "rows": [], "warnings": [], "meas": pmd.MEAS_NAME[pmd.PPI]}
     monkeypatch.setattr(r2p, "convert", lambda path, tz: ppi)
-    assert r2p.main([str(tmp_path / "P.REC")]) == 1
+    assert r2p.main([str(tmp_path / "P.REC"), "--tz-offset-min", "0"]) == 1
     assert "shared by every beat" in json.loads(capsys.readouterr().out)["stamp_source"]

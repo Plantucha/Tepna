@@ -13,6 +13,8 @@ Contract: `CLAUDE.md` §🧾 and `briefs/VERDICT-CONTRACT-2026-09-21-BRIEF.md`. 
 - `checked + excluded = eligible`. `PASS` over `checked: 0` or with empty `evidence` is invalid. Every
   non-`PASS` carries a `reason`.
 - `criterion` is **pre-stated**. A threshold derived from the data it judges is `UNKNOWN`.
+- With no pre-stated band, write `threshold: null` and a `thresholdReason`, never a number. This is legal under
+  `UNKNOWN`, `NOT_RUN` and `NOT_APPLICABLE` only.
 - `producedBy.commit` is a 7–40 hex sha, or null with a `commitReason`.
 - **Register it**: add the tool to `tools/verdict-adoption.json` as `decides`/`adopted` with an
   `emits.cmd`, or `verify:verdict-adoption` reds. Give the tool a `--verdict-sample` flag that prints

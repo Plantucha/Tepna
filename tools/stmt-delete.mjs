@@ -446,7 +446,7 @@ export function gateVerdict({ file, subjects, pseudoTested, inconclusive, baseli
     population: { checked: inert ? 0 : subjects, eligible: subjects, excluded: inert ? subjects : 0 },
     criterion:
       known === null
-        ? { name: 'pseudo_tested_statement_verdict_per_statement', threshold: 0, unit: 'statements', direction: 'eq' }
+        ? { name: 'newly_pseudo_tested_statements_vs_baseline', threshold: null, thresholdReason: 'no baseline count is committed', unit: 'statements', direction: 'lte' }
         : { name: 'newly_pseudo_tested_statements_vs_baseline', threshold: known, unit: 'statements', direction: 'lte' },
     result: inert ? null : { pseudoTestedStatements: pseudoTested, inconclusive: inconclusive, subjects: subjects, invalidRate: subjects ? Number((inconclusive / subjects).toFixed(4)) : null },
     evidence: ['tools/stmt-delete.mjs', file || 'no file named'],

@@ -19,7 +19,8 @@ atomically. The rules that matter most are the ones that refuse the examined-not
   · `producedBy.commit` is a 7–40 hex sha, or null WITH a `commitReason` (absence says why).
   · `criterion` names the rule, threshold, unit and direction, and it was written before the
     measurement (memory `pre-state-the-threshold`) — the builders in nightqc.py carry theirs as
-    module constants for exactly that reason.
+    module constants for exactly that reason. A null threshold is legal only under a status that
+    judges nothing (`BANDLESS_STATUSES`), and it owes a `thresholdReason`.
 
 `at` is a REAL UTC instant — provenance of the run, not a floating recording time — so the Clock
 Contract's floating rule does not apply here, and this docstring says so as §1 asks.
@@ -38,6 +39,8 @@ import build_id
 SCHEMA = "tepna.verdict/1"
 STATUSES = ("PASS", "FAIL", "SHORTFALL", "UNDERPOWERED", "NOT_RUN", "NOT_APPLICABLE", "UNKNOWN")
 DIRECTIONS = ("lte", "gte", "eq", "within")
+#: The statuses that judge nothing, so a null threshold is legal under them — `verdict.js BANDLESS_STATUSES`.
+BANDLESS_STATUSES = ("UNKNOWN", "NOT_RUN", "NOT_APPLICABLE")
 SCOPES = ("internal", "publishable")
 CONTRIBUTION_METHODS = ("leave-one-out", "analytic", "decomposition")
 #: How far a share may sit from |delta| / sum of |delta| — `verdict.js SHARE_TOL`.
@@ -151,6 +154,28 @@ def unknown(*, gate: str, criterion: dict, evidence: list, tool: str, exc: BaseE
     )
 
 
+def _check_threshold(crit: dict, status: str) -> None:
+    """Refuse a criterion whose threshold is no test. A null threshold is a stated absence: it is legal
+    only under a status that judges nothing, and it carries its reason (§∅)."""
+    thr = crit["threshold"]
+    if thr is None and status in BANDLESS_STATUSES:
+        why = crit.get("thresholdReason")
+        if not isinstance(why, str) or not why.strip():
+            raise ValueError("a null criterion.threshold must carry a non-empty criterion.thresholdReason")
+        return
+    if "thresholdReason" in crit:
+        raise ValueError(f"criterion.thresholdReason explains a null threshold under {BANDLESS_STATUSES} only")
+    if crit["direction"] == "within":
+        if not (
+            isinstance(thr, list)
+            and len(thr) == 2
+            and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in thr)
+        ):
+            raise ValueError("criterion.threshold for 'within' must be a [lo, hi] pair")
+    elif not isinstance(thr, (int, float)) or isinstance(thr, bool):
+        raise ValueError("criterion.threshold must be a finite number")
+
+
 def validate(obj: dict) -> None:
     """Refuse anything that is not exactly the contract. Mirrors verdict.js."""
     if not isinstance(obj, dict) or obj.get("schema") != SCHEMA:
@@ -169,22 +194,13 @@ def validate(obj: dict) -> None:
     if pop["checked"] + pop["excluded"] != pop["eligible"]:
         raise ValueError("population: checked + excluded must equal eligible")
     crit = obj.get("criterion")
-    if not isinstance(crit, dict) or set(crit) != {"name", "threshold", "unit", "direction"}:
+    if not isinstance(crit, dict) or set(crit) - {"thresholdReason"} != {"name", "threshold", "unit", "direction"}:
         raise ValueError("criterion must be exactly {name, threshold, unit, direction}")
     if crit["direction"] not in DIRECTIONS:
         raise ValueError(f"criterion.direction {crit['direction']!r} is not one of {DIRECTIONS}")
     if not isinstance(crit["name"], str) or not crit["name"] or not isinstance(crit["unit"], str):
         raise ValueError("criterion.name must be a non-empty string and criterion.unit a string")
-    thr = crit["threshold"]
-    if crit["direction"] == "within":
-        if not (
-            isinstance(thr, list)
-            and len(thr) == 2
-            and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in thr)
-        ):
-            raise ValueError("criterion.threshold for 'within' must be a [lo, hi] pair")
-    elif not isinstance(thr, (int, float)) or isinstance(thr, bool):
-        raise ValueError("criterion.threshold must be a finite number")
+    _check_threshold(crit, st)
     if obj.get("result") is not None and not isinstance(obj["result"], dict):
         raise ValueError("result must be an object of measured quantities, or null")
     ev = obj.get("evidence")
