@@ -166,6 +166,10 @@
     if (best == null) return { key: ks[0], basis: 'first', why: 'no night has a drift statistic yet — the earliest by date', stat: null, ms: null };
     return { key: best, basis: 'worst-drift', why: 'the widest ' + bestName + ' of ' + ks.length + ' nights, at ' + bestMs.toFixed(0) + ' ms', stat: bestStat, ms: bestMs };
   }
+  /* `ok` must read `false`: a leg that publishes no `ok` did not say no (back-compat). */
+  function axisRefused(ax) {
+    return !!ax && ax.ok === false && ax.timingSource !== 'host';
+  }
   function verdict(ov, cp, sc, ax) {
     if (!ov || ov.min <= 0) return { tier: 'no', label: 'NO OVERLAP', why: null };
     if (ax && ax.independent === false)
@@ -206,6 +210,23 @@
           quantizedShare: ax.quantizedShare == null ? null : ax.quantizedShare,
           reason:
             'the device axis was constructed from a sample index and an assumed rate, and no host anchors were usable — the recording carries no timing, so a beat-lag is a rate-error difference rather than a PTT'
+        }
+      };
+    /* A REFUSED AXIS IS NOT A PASS. `{ok:false, reason, timingSource:'device'}` carries no `independent`
+       member and is not `'none'`, so it went through both checks above and the night was graded on a leg
+       that rides its own crystal. A refusal with source `'host'` stays legal, for the reason above. */
+    if (axisRefused(ax))
+      return {
+        tier: 'no',
+        label: 'AXIS REFUSED',
+        why: {
+          axisOk: false,
+          timingSource: ax.timingSource == null ? null : ax.timingSource,
+          axisReason: ax.reason == null ? null : ax.reason,
+          reason:
+            'the clock check refused the time axis of one device (' +
+            (ax.reason == null ? 'it gave no reason' : ax.reason) +
+            '), so that device runs on its own crystal and a beat-lag against the other one is not certified as a PTT'
         }
       };
     if (!cp || !cp.ok) return { tier: 'no', label: 'NOT COUPLED', why: null };
@@ -317,15 +338,19 @@
       ppgPerMin: ppgMin,
       reason: short
         ? 'the two recordings share ' + (isFinite(sc.overlapMin) ? Math.max(0, sc.overlapMin).toFixed(1) : '—') + ' min, below the ' + SC_MIN_OVERLAP_MIN + '-min floor a night verdict needs'
-        : 'the two legs count different beat rates — ECG ' +
-          (ecgMin == null ? '—' : ecgMin.toFixed(1)) +
-          '/min vs PPG ' +
-          (ppgMin == null ? '—' : ppgMin.toFixed(1)) +
-          '/min, ' +
-          pct +
-          ' % apart against a ' +
-          (SC_RATE_TOL * 100).toFixed(0) +
-          ' % tolerance — so they are not counting the same heartbeats, and a lag between them is not certified as a PTT'
+        : pct == null
+          ? 'the beat rate of ' +
+            (ecgMin == null && ppgMin == null ? 'both legs' : ecgMin == null ? 'the ECG leg' : ppgMin == null ? 'the PPG leg' : 'the pair') +
+            ' could not be measured, so nothing shows that the two legs count the same heartbeats'
+          : 'the two legs count different beat rates — ECG ' +
+            (ecgMin == null ? '—' : ecgMin.toFixed(1)) +
+            '/min vs PPG ' +
+            (ppgMin == null ? '—' : ppgMin.toFixed(1)) +
+            '/min, ' +
+            pct +
+            ' % apart against a ' +
+            (SC_RATE_TOL * 100).toFixed(0) +
+            ' % tolerance — so they are not counting the same heartbeats, and a lag between them is not certified as a PTT'
     };
   }
 
@@ -479,6 +504,7 @@
     });
     if (!xs.length) return null;
     for (var i = 0; i < xs.length; i++) if (xs[i].timingSource === 'none') return xs[i];
+    for (var k = 0; k < xs.length; k++) if (axisRefused(xs[k])) return xs[k];
     for (var j = 0; j < xs.length; j++) if (xs[j].independent === false) return xs[j];
     return xs[0];
   }
