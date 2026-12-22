@@ -167,6 +167,78 @@ def test_sighting_inside_a_backoff_does_not_reset_strikes():
     assert pw.state is S.ERROR_BACKOFF
 
 
+def _retry_later(pw, now):
+    """Past any backoff: the gate allows again, and the strikes are kept."""
+    assert pw.attempt_allowed(now).allowed and pw.state is S.RADIO_IDLE
+
+
+def _live_drop(pw, now):
+    pw.note_link(L.CONNECTING, "live connect", now)
+    pw.note_link(L.DISCONNECTED, "live drop", now)
+
+
+@pytest.mark.parametrize("between", [_retry_later, _live_drop])
+def test_a_ring_that_never_left_keeps_its_strikes_between_failures(between):
+    """Board #19180. An ended backoff and a live drop leave the ring undetected, and it is no new ring."""
+    pw, _ = _pw()
+    _detected(pw)
+    cooldowns, now = 0, 10.0
+    for _ in range(12):
+        _fail(pw, now)
+        cooldowns += pw.state is S.COOLDOWN
+        now += 100_000.0
+        between(pw, now)
+        pw.note_presence("pres_present", now)
+    assert cooldowns == 4 and pw.cache.generation == 1
+
+
+def test_a_ring_that_went_away_and_came_back_is_new_and_starts_with_no_strike():
+    pw, _ = _pw()
+    _detected(pw)
+    _fail(pw, 10.0)
+    pw.note_presence("pres_absent", 5_000.0)
+    assert pw.state is S.ERROR_BACKOFF and pw.cache.retry_count == 1, "an absence pardons nothing by itself"
+    _retry_later(pw, 10_000.0)
+    pw.note_presence("pres_present", 10_001.0)
+    assert pw.cache.generation == 2 and pw.cache.retry_count == 0
+    # One absence is one appearance.
+    _fail(pw, 10_010.0)
+    _retry_later(pw, 20_000.0)
+    pw.note_presence("pres_present", 20_001.0)
+    assert pw.cache.generation == 2 and pw.cache.retry_count == 1
+
+
+@pytest.mark.parametrize("quiet_s, generation", [(89.0, 1), (90.0, 2)])
+@pytest.mark.parametrize("held", [(), (L.CONNECTED,), (L.CONNECTED, L.LIVE)])
+def test_the_silence_of_a_link_is_no_absence_until_a_full_window_after_it(held, quiet_s, generation):
+    """A linked ring does not advertise, so the presence axis reads ABSENT through a long link."""
+    pw, clock = _pw()
+    _detected(pw)
+    for link in (L.CONNECTING, *held):
+        pw.note_link(link, "s", 10.0)
+    pw.note_presence("pres_absent", 500.0)
+    assert pw.state in P.LINKED
+    clock["t"] = 1_000.0
+    pw.note_link(L.DISCONNECTED, "drop", 1_000.0)
+    clock["t"] = 1_050.0  # a later step that leaves no link does not move the end of the link
+    pw.note_link(L.SHUTTING_DOWN, "s", 1_050.0)
+    pw.note_presence("pres_absent", 1_000.0 + quiet_s)
+    pw.note_presence("pres_present", 2_000.0)
+    assert pw.cache.generation == generation
+
+
+def test_a_harvest_is_a_link_too():
+    pw, _ = _pw()
+    _detected(pw)
+    pw.attempt_started("charger", 10.0)
+    assert pw.state in P.LINKED
+    pw.note_presence("pres_absent", 500.0)
+    pw.attempt_finished(600.0, ok=False, failure=F.TIMEOUT)
+    _retry_later(pw, 100_000.0)
+    pw.note_presence("pres_present", 100_001.0)
+    assert pw.cache.generation == 1 and pw.cache.retry_count == 1
+
+
 def test_presence_without_a_prior_scan_window_still_walks_idle_scan_detected():
     """A presence observation arriving in RADIO_IDLE (the fold ran before the window was noted) must
     not be an illegal edge — it passes through PASSIVE_SCAN."""

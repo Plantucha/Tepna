@@ -1228,6 +1228,50 @@ def test_no_reading_in_the_zone_range_is_no_witnessed_start():
     assert C.device_zone(one, [CIV0 - 855 * 60]) == absent
 
 
+def test_a_foreign_start_near_the_grid_never_outvotes_or_replaces_the_last_measured_zone():
+    """Board #19180. A start 17 h before the session reads as UTC+13, and it is near the grid."""
+    one = ["20261128_010457_BRP.edf"]
+    foreign = DEV0 - 17 * 3600 - 20.0
+    ok = {"zoneMin": -240, "reason": None, "stamps": 1, "residualS": 0.0}
+    assert C.device_zone(one, [DEV0, foreign], prior_min=-240) == ok
+    refused = {"zoneMin": None, "reason": "device-zone-off-prior", "stamps": 0, "residualS": None}
+    assert C.device_zone(one, [foreign], prior_min=-240) == refused
+    # No zone was measured before the night: the rule stays as it was.
+    assert C.device_zone(one, [DEV0, foreign])["reason"] == "device-zone-ambiguous"
+    assert C.device_zone(one, [foreign])["zoneMin"] == 780
+    assert C.device_zone(one, [foreign], prior_min=0) == refused, "UTC is a measured zone"
+    # A prior changes no refusal that comes before it.
+    assert C.device_zone(one, [], prior_min=-240)["reason"] == "no-witnessed-session-start"
+    assert C.device_zone(one, [DEV0 + 7 * 60], prior_min=-240)["reason"] == "device-zone-off-grid"
+
+
+def test_a_clock_change_of_one_hour_is_inside_the_prior_and_a_quarter_more_is_not():
+    one = ["20261128_010457_BRP.edf"]
+    for prior in (-300, -240, -180):
+        assert C.device_zone(one, ON, prior_min=prior)["zoneMin"] == -240, prior
+    for prior in (-315, -165):
+        assert C.device_zone(one, ON, prior_min=prior)["reason"] == "device-zone-off-prior", prior
+
+
+def test_a_zone_far_from_the_prior_needs_two_sessions():
+    """A clock set anew moves every later night. Two sessions say so, and one alone does not."""
+    two = ["20261128_010457_BRP.edf", "20261128_040457_BRP.edf"]
+    both = [DEV0, DEV0 + 3 * 3600]
+    assert C.device_zone(two, both, prior_min=540)["zoneMin"] == -240
+    # Two files of one session and one start: two stamps support the zone, and one session does.
+    near = ["20261128_010457_CSL.edf", "20261128_010506_BRP.edf"]
+    assert C.device_zone(near, ON, prior_min=540)["reason"] == "device-zone-off-prior"
+    # A mask put back on within two tolerances is one session. The limit is exclusive.
+    one = ["20261128_010457_BRP.edf"]
+    apart = [DEV0 - C.ZONE_TOL_S, DEV0 + C.ZONE_TOL_S]
+    assert C.device_zone(one, apart, prior_min=540)["reason"] == "device-zone-off-prior"
+    pair = ["20261128_010457_CSL.edf", "20261128_010458_BRP.edf"]
+    apart = [DEV0 - C.ZONE_TOL_S, DEV0 + 1.0 + C.ZONE_TOL_S]
+    assert C.device_zone(pair, apart, prior_min=540)["zoneMin"] == -240
+    # A zone near the prior wins, whatever the far one holds.
+    assert C.device_zone(two, both + [DEV0 - 13 * 3600], prior_min=540)["zoneMin"] == 540
+
+
 def test_two_sessions_in_one_night_agree_on_the_zone_their_own_starts_give():
     two = ["20261128_010457_BRP.edf", "20261128_040457_BRP.edf"]  # a second session 3 h later
     # Each stamp also pairs with the other session's start, 3 h off: on the grid, and outvoted.
@@ -1315,6 +1359,39 @@ def test_the_writer_measures_a_box_whose_cpap_clock_was_set_to_UTC_plus_9(tmp_pa
     doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME), encoding="utf-8").read())
     assert doc["deviceZoneMin"] == 540 and doc["deviceZoneAsExpected"] is False
     assert doc["offsetSec"] == AHEAD_S
+
+
+def _zone_file(dest, night, text):
+    d = os.path.join(dest, "DATALOG", night)
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, C.FILENAME), "w", encoding="utf-8") as fh:
+        fh.write(text)
+
+
+def test_the_prior_zone_is_the_newest_measured_one_before_the_night(tmp_path):
+    datalog = str(tmp_path / "DATALOG")
+    texts = {"20261120": '{"deviceZoneMin": -300}', "20261121": '{"deviceZoneMin": -240}'}
+    # None of these states a zone: a refusal, a boolean, a list, a torn file and an absent one.
+    texts |= {"20261122": '{"deviceZoneMin": null}', "20261123": '{"deviceZoneMin": true}'}
+    texts |= {"20261124": "[]", "20261125": "{"}
+    for n, text in texts.items():
+        _zone_file(str(tmp_path), n, text)
+    _zone_file(str(tmp_path), "20261128", '{"deviceZoneMin": 540}')
+    nights = sorted(texts) + ["20261126", NIGHT, "20261128"]
+    assert C._prior_zone(datalog, nights, NIGHT) == -240
+    assert C._prior_zone(datalog, nights, "20261121") == -300, "the night itself is not before itself"
+    assert C._prior_zone(datalog, nights, "20261120") is None
+
+
+def test_the_writer_holds_a_night_against_the_zone_of_the_night_before(tmp_path):
+    foreign = _journal(DEV0 - 17 * 3600 - 20.0 - AHEAD_S)
+    a = _anchors(DEV0 - 18 * 3600, DEV1 + 16 * 3600)
+    dest, clock, caps, jrnl = _box(tmp_path, anchors=a, journal=foreign)
+    _zone_file(dest, "20261126", '{"deviceZoneMin": -240}')
+    assert C.write_companions(dest, clock, caps, jrnl) >= 1
+    doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME), encoding="utf-8").read())
+    assert doc["deviceZoneMin"] is None and doc["deviceZoneReason"] == "device-zone-off-prior"
+    assert doc["offsetSec"] is None
 
 
 def test_the_writer_writes_the_refusal_of_a_night_nobody_saw_start_and_leaves_it(tmp_path):

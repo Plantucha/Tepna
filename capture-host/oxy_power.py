@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 import oxy_lifecycle
+import oxy_presence
 from cpap_acq import FailureClass
 
 AXIS = "power"  # the OXYLIFE.csv `axis` column value; blank = LINK, "rec" = RECORDING, "power" = this
@@ -144,6 +145,8 @@ RADIO_ON: frozenset[PowerState] = frozenset(
 )
 # Link states: the ones a `harvest_request` must never preempt (§16) are a strict subset.
 LINK_HELD: frozenset[PowerState] = frozenset({_S.CONNECTED_IDLE, _S.ACTIVE_CAPTURE, _S.HARVESTING})
+# A ring that takes or holds a link does not advertise, so its silence there is no absence.
+LINKED: frozenset[PowerState] = LINK_HELD | {_S.CONNECTING}
 
 
 class InvalidTransition(RuntimeError):
@@ -365,7 +368,7 @@ class RingCache:
     first_seen: float | None = None
     last_seen: float | None = None
     last_state_change: float | None = None
-    # bumps on every ABSENT→PRESENT edge: "the same ring, a new appearance" — the opportunity id §12 needs
+    # bumps on the first sighting and on every ABSENT→PRESENT edge: "the same ring, a new appearance" — the opportunity id §12 needs
     generation: int = 0
     last_rec_state: str | None = None
     last_worn: bool | None = None
@@ -426,6 +429,8 @@ class RingPower:
         self._pending: list = []  # journal rows awaiting a writer (drain())
         self._link_since: float | None = None
         self._open_attempt: Attempt | None = None
+        self._went_away = False  # observed ABSENT since the last appearance
+        self._link_ended: float | None = None  # when the last link state was left
 
     # ── the machine ─────────────────────────────────────────────────────────────────────────────
     def can(self, new: PowerState) -> bool:
@@ -447,6 +452,8 @@ class RingPower:
             failure=failure,
             axis=AXIS,
         )
+        if self.state in LINKED and new not in LINKED:
+            self._link_ended = now
         self.state = new
         self.cache.last_state_change = now
         self.counters.transitions += 1
@@ -490,21 +497,32 @@ class RingPower:
     def note_presence(self, pres_state: str, now: float) -> None:
         """`pres_state` is `oxy_presence.OxyPresState.value` — the presence axis is consumed, never
         re-derived here. PRESENT → DEVICE_DETECTED (a new appearance bumps `generation`);
-        ABSENT → back to PASSIVE_SCAN; UNKNOWN changes NOTHING (a blind scanner is not an absence)."""
+        ABSENT → back to PASSIVE_SCAN; UNKNOWN changes NOTHING (a blind scanner is not an absence).
+
+        A NEW appearance follows an observed absence, or it is the first sighting. The power state cannot
+        tell: a live drop and an ended backoff both leave the ring undetected although it never left, and
+        each one then pardoned the strikes (board #19180). A ring in a link does not advertise, so the
+        silence of a link reads ABSENT too. An absence therefore counts only when the ring was silent for
+        the full absence window AFTER the link ended."""
         c = self.cache
         if pres_state == "pres_present":
             if c.first_seen is None:
                 c.first_seen = now
             if self.state in (_S.RADIO_IDLE, _S.PASSIVE_SCAN, _S.RESOURCE_WAIT, _S.DISCONNECTING):
-                # a NEW appearance: the ring was not being tracked as detected. Inside a link, a
-                # backoff or a cooldown the sighting is just `last_seen` — no generation, no reset.
-                c.generation += 1
-                c.retry_count = 0  # a fresh appearance is a fresh opportunity (§12)
+                # Inside a link, a backoff or a cooldown the sighting is just `last_seen`.
+                if self._went_away:
+                    c.retry_count = 0  # a fresh appearance is a fresh opportunity (§12)
+                if self._went_away or c.generation == 0:
+                    c.generation += 1
+                self._went_away = False
                 if self.state is _S.RADIO_IDLE:
                     self._try(_S.PASSIVE_SCAN, "presence observer window")
                 self._try(_S.DEVICE_DETECTED, f"ring present (generation {c.generation})")
             c.last_seen = now
         elif pres_state == "pres_absent":
+            quiet = self._link_ended is None or now - self._link_ended >= oxy_presence.ABSENT_AFTER_S
+            if self.state not in LINKED and quiet:
+                self._went_away = True
             if self.state in (_S.DEVICE_DETECTED, _S.HARVEST_CANDIDATE):
                 self._try(_S.PASSIVE_SCAN, "ring absent")
 
