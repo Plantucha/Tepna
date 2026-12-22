@@ -3626,10 +3626,8 @@ def clipped_share(block: dict) -> float | None:
     clipped = [r for r in rows if isinstance(r, dict) and r.get("rule") == "clip" and type(r.get("n_samples")) is int]
     if len(clipped) != regions:
         return None
-    per_channel: dict = {}
-    for r in clipped:
-        per_channel[r.get("stream")] = per_channel.get(r.get("stream"), 0) + r["n_samples"]
-    return max(per_channel.values()) / total
+    channels = {r.get("stream") for r in clipped}
+    return max(sum(r["n_samples"] for r in clipped if r.get("stream") == ch) for ch in channels) / total
 
 
 def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
