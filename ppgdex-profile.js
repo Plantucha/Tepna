@@ -281,7 +281,8 @@
       // §∅: no score is computed, so no tier is claimed. Before, a null score fell through every
       // threshold to "Strained · prioritise rest", a verdict about a measurement that does not exist.
       color = 'none';
-      tier = 'No score · too few clean pulses for an rMSSD';
+      // #18394 — the refusal names its own cause; "too few clean pulses" was wrong for noise beats.
+      tier = r.hrvRefusal === 'no-pulse-contact' ? 'No score · no pulse contact on the sensor' : 'No score · too few clean pulses for an rMSSD';
     } else if (score >= 55) {
       color = 'good';
       tier = 'Primed · strong autonomic reserve';
@@ -294,6 +295,13 @@
     } else {
       color = 'bad';
       tier = 'Strained · prioritise rest';
+    }
+    /* #18394 — ONE VERDICT. The DSP's `hrvLowConfidence` already said the whole-record HRV was
+       unreliable, and the hero still printed "Primed" in the good colour over it. A low-confidence
+       score keeps its number and loses its colour, and the tier says why it is not a verdict. */
+    if (score != null && r.hrvLowConfidence) {
+      color = 'none';
+      tier = 'Low confidence · ' + tier;
     }
     const css = color === 'none' ? 'var(--text2)' : color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
     const ratio = Number.isFinite(r.dispRm) ? r.dispRm / r.expRmssd : null;
@@ -341,7 +349,9 @@
     }
     chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' ? 'warn' : pb.sev}">Perfusion · ${pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
-    chips += `<div class="readiness-zone-chip ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)} analyzable</div>`;
+    chips += r.hrvRefusal
+      ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
+      : `<div class="readiness-zone-chip ${pctCls(r.analyzablePct, 90, 75)}">${pctTxt(r.analyzablePct)} analyzable</div>`;
     if (r.cpapInUse === true) chips += `<div class="readiness-zone-chip neutral">⊕ on CPAP therapy</div>`;
     else if (r.cpapInUse === false) chips += `<div class="readiness-zone-chip neutral">no CPAP</div>`;
     wrap.classList.add('show');
@@ -410,7 +420,12 @@
     host.innerHTML =
       `<div class="proj-card ${sev}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
-      `<span class="proj-badge proj-good">validated</span></div>` +
+      /* #18394 — the card badge reads the DSP verdict: `validated` claimed an rMSSD measured over noise. */
+      (r.hrvRefusal
+        ? `<span class="proj-badge">refused · no pulse contact</span></div>`
+        : r.hrvLowConfidence
+          ? `<span class="proj-badge proj-warn">low confidence</span></div>`
+          : `<span class="proj-badge proj-good">validated</span></div>`) +
       `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
       f('SDNN', 'norm 50–100 ms', sd, 'ms', sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +

@@ -25745,7 +25745,7 @@
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       T.ok('ppgdex-app.js is readable in this lane', !!app, 'not in env.sources');
       T.ok('the app carries ONE absent-percentage vocabulary (dash value, neutral grade)', /const pctAbsent = /.test(app) && /const pctTxt = /.test(app) && /const pctCls = /.test(app));
-      T.ok('the Analyzable KPI reads it', /l: '% Analyzable', v: pctTxt\(r\.analyzablePct\)/.test(app) && /s: pctCls\(r\.analyzablePct, 90, 75\)/.test(app));
+      T.ok('the Analyzable KPI reads it', /l: '% Analyzable',\s*v: pctTxt\(r\.analyzablePct\)/.test(app) && /s: pctCls\(r\.analyzablePct, 90, 75\)/.test(app));
       T.ok('both quality-card stats read it', /q-val \$\{pctCls\(r\.analyzablePct, 90, 75\)\}/.test(app) && /q-val \$\{pctCls\(r\.cleanBeatPct, 85, 65\)\}/.test(app));
       T.ok('both metrics-table rows read it', /pctCls\(r\.analyzablePct, 90, 75\)\]/.test(app) && /pctCls\(r\.cleanBeatPct, 85, 65\)\]/.test(app));
       T.ok('the session switcher reads it', /const q = pctCls\(s\.analyzablePct, 90, 75\)/.test(app) && /pctTxt\(s\.analyzablePct\)/.test(app));
@@ -83686,6 +83686,119 @@
       T.ok('an alternating series really does put rMSSD above its own SDNN', tdAlt.rmssd > tdAlt.sdnn, 'rmssd ' + tdAlt.rmssd.toFixed(1) + ' vs sdnn ' + tdAlt.sdnn.toFixed(1));
       T.ok('…and a physiological series does not', tdSm.rmssd < tdSm.sdnn, 'rmssd ' + tdSm.rmssd.toFixed(1) + ' vs sdnn ' + tdSm.sdnn.toFixed(1));
       T.ok('the predicate agrees with both', Dv.hrvShapeViolates(tdAlt.rmssd, tdAlt.sdnn) === true && Dv.hrvShapeViolates(tdSm.rmssd, tdSm.sdnn) === false);
+    });
+
+    /* ════ #18394 · a short finger fragment reads its own verdict ════
+       The owner's case (described, never replayed): a short finger-off fragment opened with a
+       strong readiness score: no surface read the shape flag of the DSP, and nothing read the
+       perfusion index. Every twin here is synthetic: 175 s of a 125 Hz
+       single-channel pleth. */
+    group('PpgDex short finger fragment — the shape test and the no-contact refusal (#18394)', 'ppgdex-dsp · ppgdex-shape · no-pulse-contact', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
+        T.skip('PPGDSP.parsePPG + analyze reachable', 'not loaded');
+        return;
+      }
+      var FS = 125,
+        DUR = 175;
+      function finger(beats, amp) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0'],
+          bi = 0,
+          seed = 12345;
+        for (var k = 0; k < DUR * FS; k++) {
+          var tt = k / FS;
+          while (bi + 1 < beats.length && beats[bi + 1] <= tt) bi++;
+          var dt = beats.length && beats[bi] <= tt ? tt - beats[bi] : 9;
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          var v = 128 + amp * Math.exp(-Math.pow((dt - 0.12) / 0.06, 2)) + (seed / 2147483648 - 0.5) * 0.1;
+          var ms = Math.round(k * 8),
+            s = Math.floor(ms / 1000);
+          rows.push(
+            '2026-07-18T02:' +
+              String(14 + Math.floor(s / 60)).padStart(2, '0') +
+              ':' +
+              String(s % 60).padStart(2, '0') +
+              '.' +
+              String(ms % 1000).padStart(3, '0') +
+              ';' +
+              (900351534233872000 + k * 8000000) +
+              ';' +
+              v.toFixed(2)
+          );
+        }
+        return P.analyze(P.parsePPG(rows.join('\n')));
+      }
+      function train(next) {
+        var b = [],
+          tb = 0.5;
+        for (var i = 0; tb < DUR - 1; i++) {
+          b.push(tb);
+          tb += next(i);
+        }
+        return b;
+      }
+      var alt = finger(
+        train(function (i) {
+          return i % 2 ? 0.95 : 0.75;
+        }),
+        60
+      );
+      var phys = finger(
+        train(function (i) {
+          return 0.9 + 0.06 * Math.sin((2 * Math.PI * i) / 20); // a slow sinus swing, so successive differences stay small
+        }),
+        60
+      );
+      var off = finger([], 0);
+      T.ok('ANTI-VACUITY · all three twins parse as finger records', alt.site === 'finger' && phys.site === 'finger' && off.site === 'finger', [alt.site, phys.site, off.site].join('|'));
+      /* A 175 s record still opens ONE partial epoch, so `sdnnRobust` exists and the robust shape
+         test answers it. The owner's fragment was that case: the DSP said low confidence, and no
+         surface read it. */
+      T.ok(
+        'ANTI-VACUITY · the alternating twin measured an rMSSD over its sdnnRobust',
+        Number.isFinite(alt.rmssd) && alt.sdnnRobust != null && alt.rmssd > alt.sdnnRobust,
+        'rmssd ' + alt.rmssd + ' sdnnRobust ' + alt.sdnnRobust
+      );
+      T.ok(
+        'the alternating twin is low confidence with the shape reason',
+        alt.hrvLowConfidence === true && /^interval-shape violation/.test(alt.hrvLowConfidenceReason || ''),
+        alt.hrvLowConfidenceReason
+      );
+      T.ok('…and it ANNOTATES: the values stay and no refusal is named', alt.hrvRefusal === null && Number.isFinite(alt.dispRm), 'refusal ' + alt.hrvRefusal + ' dispRm ' + alt.dispRm);
+      T.ok(
+        'the physiological control takes no shape reason',
+        Number.isFinite(phys.rmssd) && !/interval-shape/.test(phys.hrvLowConfidenceReason || ''),
+        'rmssd ' + phys.rmssd + ' sdnn ' + phys.sdnn + ' · ' + phys.hrvLowConfidenceReason
+      );
+      T.ok('ANTI-VACUITY · the contact twins read a perfusion index far over the band', alt.perfusionIndex > 0.4 && phys.perfusionIndex > 0.4, alt.perfusionIndex + ' / ' + phys.perfusionIndex);
+      T.ok('ANTI-VACUITY · the finger-off twin reads a perfusion index under the band, not null', off.perfusionIndex != null && off.perfusionIndex < 0.4, String(off.perfusionIndex));
+      T.eq('the finger-off twin REFUSES with a named reason', off.hrvRefusal, 'no-pulse-contact');
+      T.ok(
+        '…every whole-record HRV and rate field is null, never a number over noise (§∅)',
+        [off.hr, off.dispHr, off.dispRm, off.dispSd, off.dispPn, off.rmssd, off.sdnn, off.pnn50, off.meanRR, off.sd1, off.sd2].every(function (v) {
+          return v === null;
+        }),
+        JSON.stringify([off.hr, off.dispHr, off.dispRm, off.dispSd, off.rmssd, off.sdnn])
+      );
+      T.ok(
+        '…analyzable is null with the refusal as its reason, so no share stands beside "poor contact"',
+        off.analyzablePct === null && /no pulse contact/.test(off.analyzablePctReason || ''),
+        off.analyzablePct + ' · ' + off.analyzablePctReason
+      );
+      T.ok('…and the confidence verdict says the same', off.hrvLowConfidence === true && /^no pulse contact/.test(off.hrvLowConfidenceReason || ''), off.hrvLowConfidenceReason);
+      T.ok('the contact twins name no refusal', alt.hrvRefusal === null && phys.hrvRefusal === null);
+      /* WRIST KEEPS ITS ANNOTATION (#18403): a worn wrist record can read under 0.4 % with real beats,
+         because the wrist index has another scale. Three LEDs over a -650000 ambient pedestal put
+         this twin's index far under the band with a clean pulse. */
+      var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var k = 0; k < 600 * 100; k++) {
+        var tw = k / 100,
+          vw = Math.exp(-Math.pow(((tw % 1) - 0.15) / 0.07, 2)) * 1500 - 300;
+        rows.push('2026-06-27T23:00:00.000;' + Math.round(k * 1e7) + ';' + Math.round(vw) + ';' + Math.round(vw * 0.98) + ';' + Math.round(vw * 1.02) + ';-650000');
+      }
+      var wr = P.analyze(P.parsePPG(rows.join('\n')));
+      T.ok('ANTI-VACUITY · the wrist twin is a wrist record under the band', wr.site !== 'finger' && wr.perfusionIndex != null && wr.perfusionIndex < 0.4, wr.site + ' pi ' + wr.perfusionIndex);
+      T.ok('the wrist twin refuses nothing and keeps its pulses', wr.hrvRefusal === null && wr.nPulses > 100, 'refusal ' + wr.hrvRefusal + ' pulses ' + wr.nPulses);
     });
 
     group('PpgDex finger site — single-channel parse, honest agreement, sentinel gaps (O2RING-FINGER-SITE)', 'ppgdex-dsp · ppgdex-registry', function (T) {
@@ -142875,7 +142988,9 @@
       T.ok('the bench card no longer grades against an unqualified prior', /const exp = r\.ageEntered \? r\.expRmssd : 30;/.test(profSrc), 'bench band still reads the prior');
       T.ok(
         'the app rMSSD tile guards its age-norm label AND its grade',
-        /sub: r\.ageEntered && r\.expRmssd \? 'age norm ~'/.test(appSrc) && /s: !Number\.isFinite\(r\.rmssd\) \? 'neutral' : r\.ageEntered && r\.expRmssd \?/.test(appSrc),
+        // #18394 — the verdict sub and the low-confidence grade sit in front of the same two guards.
+        /sub: hrvVerdictSub \|\| \(r\.ageEntered && r\.expRmssd \? 'age norm ~'/.test(appSrc) &&
+          /s: !Number\.isFinite\(r\.rmssd\) \|\| r\.hrvLowConfidence \? 'neutral' : r\.ageEntered && r\.expRmssd \?/.test(appSrc),
         'rMSSD tile unguarded'
       );
       T.ok('the app Pulse-HR tile guards its age-norm label', /sub: r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc), 'Pulse HR tile unguarded');
@@ -176088,7 +176203,7 @@
 
       /* A6 :611 — the HRV-score ladder. Mutant: `>= 45` → `> 45`. Scores are integers, so 45 is an
          ordinary value and not a measure-zero one; the top tier's floor moves up by a whole point. */
-      var a6 = site('A6', /\{ l: 'HRV Score',[^\n]*? s: (r\.hrvScore == null \? 'neutral' : r\.hrvScore >= 45 \? 'ok' : r\.hrvScore >= 33 \? 'warn' : 'bad') \}/, 'r');
+      var a6 = site('A6', /l: 'HRV Score',[\s\S]*?s: (r\.hrvScore == null \|\| r\.hrvLowConfidence \? 'neutral' : r\.hrvScore >= 45 \? 'ok' : r\.hrvScore >= 33 \? 'warn' : 'bad')\s*\}/, 'r');
       T.ok(
         '🔴 A6 · an HRV score of exactly 45 is OK — the floor is inclusive and scores are integers',
         a6.all(function (f) {
