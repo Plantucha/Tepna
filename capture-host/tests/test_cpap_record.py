@@ -11,7 +11,7 @@ CHANNELS = {"6": ("cpap_flow", "Flow", "L/s"), "7": ("cpap_pressure", "Pressure"
 
 
 def _batch(start, iv, flow=(0.1, 0.2), press=(5.0, 5.1), stream_id=1):
-    b = {"startTime": start, "streamId": stream_id, "channels": {"6": list(flow), "7": list(press)}}
+    b = {"start_time": start, "stream_id": stream_id, "channels": {"6": list(flow), "7": list(press)}}
     if iv is not None:
         b["interval_ms"] = iv
     return b
@@ -221,9 +221,9 @@ def test_an_absent_channels_field_persists_as_null_not_an_empty_sample_set(tmp_p
     p = tmp_path / "s.jsonl"
     s = _sink(p)
     s.open(CHANNELS, 25.0)
-    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:00.000Z"})
-    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:01.000Z", "channels": None})
-    s.on_batch({"streamId": "x", "startTime": "2026-12-13T22:00:02.000Z", "channels": {}})
+    s.on_batch({"stream_id": "x", "start_time": "2026-12-13T22:00:00.000Z"})
+    s.on_batch({"stream_id": "x", "start_time": "2026-12-13T22:00:01.000Z", "channels": None})
+    s.on_batch({"stream_id": "x", "start_time": "2026-12-13T22:00:02.000Z", "channels": {}})
     s.close()
     rows = _lines(p)[1:]
     assert rows[0]["samples"] is None

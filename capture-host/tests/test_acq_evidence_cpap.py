@@ -286,7 +286,7 @@ def test_acq_facts_reports_a_clean_close(tmp_path):
         str(p), device_id="AS11-01", session_id="s1", provenance={}, wall=lambda: "2026-08-25T00:00:00Z"
     )
     sink.open({}, 25.0)
-    sink.on_batch({"streamId": 1, "channels": {"PatientFlow": [1.0]}})
+    sink.on_batch({"stream_id": 1, "channels": {"PatientFlow": [1.0]}})
     sink.close()
     f = sink.acq_facts()
     assert f["closed"] is True and f["records"] == 1 and f["size"] > 0
@@ -1039,8 +1039,8 @@ def test_the_raw_sink_captures_the_FIRST_batch_stamp_and_keeps_it(tmp_path):
     sink.open({}, 25.0)
     try:
         assert sink.acq_facts()["first_device_start"] is None, "nothing streamed yet ⇒ absent, not a date"
-        sink.on_batch({"streamId": 1, "startTime": "2026-08-23T01:30:28.730Z", "channels": {}})
-        sink.on_batch({"streamId": 1, "startTime": "2026-08-23T05:59:59.000Z", "channels": {}})
+        sink.on_batch({"stream_id": 1, "start_time": "2026-08-23T01:30:28.730Z", "channels": {}})
+        sink.on_batch({"stream_id": 1, "start_time": "2026-08-23T05:59:59.000Z", "channels": {}})
     finally:
         sink.close()
     assert sink.acq_facts()["first_device_start"] == "2026-08-23T01:30:28.730Z", "FIRST, not last"
@@ -1405,7 +1405,7 @@ def test_a_record_that_holds_BOTH_stamps_names_BOTH_clocks():
 
 
 def test_a_record_the_device_never_stamped_names_the_HOST_alone():
-    """`_first_device_start` stays None only when NO batch carried a `startTime` — the device never
+    """`_first_device_start` stays None only when NO batch carried a `start_time` — the device never
     stamped anything, so there is no second clock to compare against."""
     assert cpap.clock_status_for(_facts()) == ae.CLOCK_HOST_ONLY
 
