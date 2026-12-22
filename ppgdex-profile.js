@@ -196,6 +196,12 @@
     const d = lnrm - 3.4;
     return base * (1 + Math.max(-0.08, Math.min(0.08, d * 0.1)));
   }
+  /* The refusal bound of `ecgdex-profile.js`, for the same map: it saturates at 75.9 ms, so an rMSSD
+     that only artifact can give still read "Primed". The score is then absent, with a reason (§∅). */
+  const HRV_SCORE_RMSSD_MAX = 250;
+  function hrvScoreInRange(rm) {
+    return rm > 0 && rm <= HRV_SCORE_RMSSD_MAX;
+  }
   function hrvScore(rm) {
     return Math.round(Math.max(0, Math.min(100, 1.494 * rm - 13.37)));
   }
@@ -264,7 +270,8 @@
       vo2adj: vo2a,
       vo2gt: p.vo2gt > 0 ? p.vo2gt : null,
       cpapInUse: p.cpap,
-      hrvScore: rmOk ? hrvScore(r.dispRm) : null,
+      hrvScore: rmOk && hrvScoreInRange(r.dispRm) ? hrvScore(r.dispRm) : null,
+      hrvScoreReason: rmOk && !hrvScoreInRange(r.dispRm) ? 'rmssd-out-of-range' : null,
       expRmssd: expectedRmssd(p.age),
       expRHR: expectedRHR(p.age),
       // The ONE field every age-relative surface reads (task 07). Published beside the two priors it
@@ -295,7 +302,12 @@
       // threshold to "Strained · prioritise rest", a verdict about a measurement that does not exist.
       color = 'none';
       // #18394 — the refusal names its own cause; "too few clean pulses" was wrong for noise beats.
-      tier = r.hrvRefusal === 'no-pulse-contact' ? 'No score · no pulse contact on the sensor' : 'No score · too few clean pulses for an rMSSD';
+      tier =
+        r.hrvRefusal === 'no-pulse-contact'
+          ? 'No score · no pulse contact on the sensor'
+          : r.hrvScoreReason === 'rmssd-out-of-range'
+            ? 'No score · rMSSD is outside the range of the score (0 to ' + HRV_SCORE_RMSSD_MAX + ' ms)'
+            : 'No score · too few clean pulses for an rMSSD';
     } else if (score >= 55) {
       color = 'good';
       tier = 'Primed · strong autonomic reserve';
