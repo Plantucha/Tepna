@@ -692,7 +692,7 @@ export function selftest() {
   ok(!checkCompliance({ body: closer, files: null }).failures.length, '…and it does not fail either');
   // THE THREE REFERENCE FORMS GitHub acts on, all caught by the extractor.
   ok(citedClosures('closes owner/repo#12').length === 1, 'the cross-repo form owner/repo#N is a citation');
-  ok(citedClosures('resolved https://github.com/Plantucha/Tepna/pull/12')[0].number === '12', 'the full URL form is a citation');
+  ok(citedClosures('resolved https://github.com/acme/here/pull/12')[0].number === '12', 'the full URL form is a citation');
   ok(citedClosures('Fixes: #12')[0].number === '12', 'a colon after the keyword is still a citation');
   ok(citedClosures('fixed #1 and closes #2').length === 2, 'two citations on one line are both reported');
   ok(citedClosures('').length === 0, 'CONTROL: an empty body cites nothing');
@@ -815,21 +815,21 @@ export function selftest() {
   ok(computeHashRanges('function other() {\n  return computeHashFromText(1);\n}\n').length === 0, '#19284 CONTROL: a call is not a definition');
 
   const cross = citedClosures('This closes Plantucha/Klimbat#12.');
-  ok(cross.length === 1 && cross[0].repo === 'Plantucha/Klimbat' && closureKey(cross[0], 'Plantucha/Tepna') === 'Plantucha/Klimbat#12', '#19286: a citation keeps the repository it names');
-  ok(closureKey(citedClosures('closes https://github.com/plantucha/tepna/pull/12')[0], 'Plantucha/Tepna') === '12', '#19286: a URL of this repository resolves under the bare number');
+  ok(cross.length === 1 && cross[0].repo === 'Plantucha/Klimbat' && closureKey(cross[0], 'acme/here') === 'Plantucha/Klimbat#12', '#19286: a citation keeps the repository it names');
+  ok(closureKey(citedClosures('closes https://github.com/Acme/Here/pull/12')[0], 'acme/here') === '12', '#19286: a URL of this repository resolves under the bare number');
   ok(
     has(
-      checkCompliance({ ...csBase, body: `${good}\n\nThis closes Plantucha/Klimbat#12.`, prStates: { 12: 'CLOSED', 'Plantucha/Klimbat#12': 'OPEN' }, repo: 'Plantucha/Tepna' }),
+      checkCompliance({ ...csBase, body: `${good}\n\nThis closes Plantucha/Klimbat#12.`, prStates: { 12: 'CLOSED', 'Plantucha/Klimbat#12': 'OPEN' }, repo: 'acme/here' }),
       'still-open Plantucha/Klimbat#12'
     ),
     '#19286: a closed #12 here does not clear an open #12 in the named repository'
   );
   ok(
-    has(checkCompliance({ ...csBase, body: `${good}\n\nThis closes Plantucha/Klimbat#12.`, prStates: { 12: 'CLOSED' }, repo: 'Plantucha/Tepna' }), 'cites Plantucha/Klimbat#12'),
+    has(checkCompliance({ ...csBase, body: `${good}\n\nThis closes Plantucha/Klimbat#12.`, prStates: { 12: 'CLOSED' }, repo: 'acme/here' }), 'cites Plantucha/Klimbat#12'),
     '#19286: a cross-repo citation that was not resolved there fails'
   );
   ok(
-    checkCompliance({ ...csBase, body: `${good}\n\nThis closes #12.`, prStates: { 12: 'CLOSED' }, repo: 'Plantucha/Tepna' }).failures.length === 0,
+    checkCompliance({ ...csBase, body: `${good}\n\nThis closes #12.`, prStates: { 12: 'CLOSED' }, repo: 'acme/here' }).failures.length === 0,
     '#19286 CONTROL: a closed number of this repository passes'
   );
 

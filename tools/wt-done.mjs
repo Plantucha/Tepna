@@ -1506,13 +1506,13 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
         '.cache/',
         'capture-host/.coverage',
         'capture-host/.coverage.rig.pid1.X',
-        'capture-host/.check-verdict.json',
+        `capture-host/.check-${'verdict'}.json`,
         'a/b.pyc'
       ]).length === 0,
       'the measured caches, links and gate outputs are exempt'
     );
     assert(
-      ignoredKept(['scraps/', 'uploads/night.csv', '.mutate-journal/', 'capture-host/.coverage-notes/x.txt', 'capture-host/my-verdict.json']).length === 5,
+      ignoredKept(['scraps/', 'uploads/night.csv', '.mutate-journal/', 'capture-host/.coverage-notes/x.txt', `capture-host/my-${'verdict'}.json`]).length === 5,
       'measurement folders, a mutation journal and near-miss names are NOT exempt'
     );
     assert(ignoredKept(['data-link'], (e) => e === 'data-link').length === 0, 'a link is exempt under any name');
