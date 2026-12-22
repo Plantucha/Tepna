@@ -2576,3 +2576,166 @@ def test_PLANT_an_EMPTY_FILE_outside_a_session_is_a_real_file_not_an_unlistable_
     assert [s["path"] for s in sessions] == ["/U/0/20260719/E/034500/"]
     assert enum["unreadable_dirs"] == [], "a zero-byte file is not a directory that raised"
     assert enum["complete"] is True
+
+
+# ── a listing fault gets one second look, on a new link ───────────────────────────────────────────────
+_SESSION = "/U/0/20260719/E/034500/"
+
+
+def _fault_once(monkeypatch, broken, times=1):
+    """`list_dir_ex` raises for `broken` the first `times` times. Returns the list of connects."""
+    real, left, opened = ps.PolarPsFtp.list_dir_ex, [times], []
+    enter = ps.PolarPsFtp.__aenter__
+
+    async def patched(self, path):
+        if path == broken and left[0]:
+            left[0] -= 1
+            raise RuntimeError("the link dropped in this listing")
+        return await real(self, path)
+
+    async def counted(self):
+        opened.append(1)
+        return await enter(self)
+
+    monkeypatch.setattr(ps.PolarPsFtp, "list_dir_ex", patched)
+    monkeypatch.setattr(ps.PolarPsFtp, "__aenter__", counted)
+    return opened
+
+
+@pytest.mark.parametrize("broken", ["/U/0/", "/U/0/20260719/", "/U/0/20260719/E/", _SESSION])
+def test_a_listing_that_fails_one_time_is_read_on_a_second_link(monkeypatch, broken):
+    c = _fs_with_one_session()
+    _install(monkeypatch, c)
+    opened = _fault_once(monkeypatch, broken)
+    sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+    assert [(s["path"], s["total_bytes"]) for s in sessions] == [(_SESSION, 46)]
+    assert [f["name"] for f in sessions[0]["files"]] == ["BPM.GZ", "PLETH.GZ"], "no file is listed twice"
+    assert enum == _COMPLETE
+    assert len(opened) == 2
+
+
+def test_the_second_look_reads_only_the_path_that_failed(monkeypatch):
+    c = _fs_with_one_session()
+    _install(monkeypatch, c)
+    _fault_once(monkeypatch, _SESSION)
+    _run(ps.list_recordings_ex("AA:BB"))
+    assert c.requested == ["/U/0/", "/U/0/20260719/", "/U/0/20260719/E/", _SESSION]
+
+
+def test_a_listing_with_no_fault_opens_one_link(monkeypatch):
+    _install(monkeypatch, _fs_with_one_session())
+    opened = _fault_once(monkeypatch, "/U/0/", times=0)
+    _run(ps.list_recordings_ex("AA:BB"))
+    assert len(opened) == 1
+
+
+def test_a_path_that_fails_two_times_is_named_and_there_is_no_third_look(monkeypatch):
+    _install(monkeypatch, _fs_with_one_session())
+    opened = _fault_once(monkeypatch, _SESSION, times=9)
+    sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+    assert [(s["path"], s["files"]) for s in sessions] == [(_SESSION, [])]
+    assert enum["unreadable_dirs"] == [_SESSION] and enum["complete"] is False
+    assert len(opened) == 2
+
+
+def test_a_second_look_that_cannot_connect_leaves_the_first_answer(monkeypatch, caplog):
+    c = _fs_with_one_session()
+    _install(monkeypatch, c)
+    real = ps.PolarPsFtp.list_dir_ex
+
+    async def patched(self, path):
+        if path == _SESSION:
+            c.fail_connect = True  # the link goes, and the device does not come back
+            raise RuntimeError("the link dropped in this listing")
+        return await real(self, path)
+
+    monkeypatch.setattr(ps.PolarPsFtp, "list_dir_ex", patched)
+    with caplog.at_level("WARNING", logger="polar_psftp"):
+        sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+    assert [s["path"] for s in sessions] == [_SESSION], "the session that the first look saw is kept"
+    assert enum["unreadable_dirs"] == [_SESSION]
+    assert any("AA:BB: the second look failed" in r.getMessage() for r in caplog.records)
+
+
+def test_a_cut_listing_on_the_second_look_is_reported(monkeypatch):
+    _install(monkeypatch, _fs_with_one_session())
+    _plant_list_dir(monkeypatch, truncates=_SESSION)
+    _fault_once(monkeypatch, "/U/0/20260719/E/")
+    sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+    assert [s["path"] for s in sessions] == [_SESSION]
+    assert enum["truncated_dirs"] == [_SESSION] and enum["unreadable_dirs"] == []
+
+
+def test_a_pull_whose_listing_fails_one_time_gets_every_file(monkeypatch, tmp_path):
+    _install(monkeypatch, _fs_with_one_session())
+    monkeypatch.setattr(ps, "_PULL_RETRY_BACKOFF_S", 0.0)
+    opened = _fault_once(monkeypatch, _SESSION)
+    m = _run(ps.pull_recording("AA:BB", _SESSION, str(tmp_path)))
+    assert m["ok"] is True and len(m["files"]) == 2
+    assert len(opened) == 2
+
+
+def test_a_late_reply_is_never_taken_for_the_listing_of_the_next_path(monkeypatch):
+    """The reply to the first session arrives after its timeout. It starts at sequence 0 and names no
+    path, so it was a valid answer to the request for the SECOND session, whose files it then named."""
+    c = FakeClient()
+    c.dirs = {
+        "/U/0/": [("20260719/", 0)],
+        "/U/0/20260719/": [("E/", 0)],
+        "/U/0/20260719/E/": [("010000/", 0), ("020000/", 0)],
+        "/U/0/20260719/E/010000/": [("FIRST.GZ", 11)],
+        "/U/0/20260719/E/020000/": [("SECOND.GZ", 22)],
+    }
+    _install(monkeypatch, c)
+    answer, held = c._answer, []
+
+    def late(stream):
+        if b"010000" in stream and not held:
+            held.extend([stream, c.notify])  # no answer now
+            return
+        if len(held) == 2 and held[1] is c.notify:  # a late answer comes on its own link only
+            held.append(None)
+            answer(held[0])  # the late answer, in front of the answer to this request
+        answer(stream)
+
+    c._answer = late
+    real_get = ps.PolarPsFtp.get
+    monkeypatch.setattr(ps.PolarPsFtp, "get", lambda self, path, timeout=0.05: real_get(self, path, timeout))
+    sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+    assert {s["path"][-7:-1]: [f["name"] for f in s["files"]] for s in sessions} == {
+        "010000": ["FIRST.GZ"],
+        "020000": ["SECOND.GZ"],
+    }
+    assert enum == _COMPLETE
+
+
+def test_an_error_code_from_the_device_does_not_close_the_link(monkeypatch):
+    """A refusal IS a finished reply, so the next path is read on the same link."""
+    c = _fs_with_one_session()
+    _install(monkeypatch, c)
+    answer = c._answer
+    c._answer = lambda s: c.notify(0, _response_code_packet(103)) if b"NOPE" in s else answer(s)
+
+    async def go():
+        async with ps.PolarPsFtp("AA:BB") as fs:
+            with pytest.raises(RuntimeError, match="PS-FTP error 103"):
+                await fs.get("/NOPE")
+            return await fs.get(_SESSION + "BPM.GZ")
+
+    assert _run(go()) == b"A" * 12
+
+
+def test_a_read_after_an_unfinished_reply_names_the_path_and_sends_nothing(monkeypatch):
+    c = _fs_with_one_session()
+    _install(monkeypatch, c)
+    c._answer = lambda s: c.requested.append("silent")
+
+    async def go():
+        async with ps.PolarPsFtp("AA:BB") as fs:
+            with pytest.raises(asyncio.TimeoutError):
+                await fs.get("/A", timeout=0.01)
+            with pytest.raises(RuntimeError, match="never finished on this link — /B needs a new link"):
+                await fs.get("/B")
+
+    _run(go())
+    assert c.requested == ["silent"]

@@ -377,10 +377,22 @@ def parse_file_list(payload: bytes) -> list[str]:
 
 class Reassembler:
     """Notify bytes → complete 0xA5 frames. The T8520 splits big live frames (24-B header + PPG body)
-    across multiple notifications, so we accumulate until a full declared frame is buffered."""
+    across multiple notifications, so we accumulate until a full declared frame is buffered.
+
+    A FRAME IS TAKEN ONLY WHEN IT VALIDATES. A frame that lost its tail declares more bytes than it has,
+    so it reaches into the next frame. When both were removed together, one cut cost two good frames or
+    more, and every caller dropped the result in silence. A candidate that fails now costs its lead byte
+    only, and the search goes on inside the bytes it claimed.
+
+    `dropped_bytes` counts each byte that was in no valid frame, so a caller can report the loss."""
 
     def __init__(self):
         self.buf = bytearray()
+        self.dropped_bytes = 0
+
+    def _drop(self, n: int) -> None:
+        del self.buf[:n]
+        self.dropped_bytes += n
 
     def feed(self, data: bytes) -> list[bytes]:
         self.buf += data
@@ -389,11 +401,14 @@ class Reassembler:
             if self.buf and self.buf[0] != 0xA5:  # resync to a lead byte
                 i = self.buf.find(0xA5)
                 if i < 0:
-                    self.buf.clear()
+                    self._drop(len(self.buf))
                     break
-                del self.buf[:i]
+                self._drop(i)
             if len(self.buf) < 8:
                 break
+            if self.buf[2] != (~self.buf[1]) & 0xFF:  # byte 2 is the complement of the opcode
+                self._drop(1)
+                continue
             ln = self.buf[5] | (self.buf[6] << 8)
             # A LENGTH IS ONLY AS TRUSTWORTHY AS THE BYTE IT CAME FROM. `ln` is 16-bit, so a mis-framed
             # or truncated notification can claim up to 65535 and park the reassembler waiting for bytes
@@ -402,12 +417,16 @@ class Reassembler:
             # is anywhere near that (see MAX_FRAME_LEN). Treat an implausible length as loss of sync —
             # drop the lead byte and resync on the next 0xA5 — rather than trusting it.
             if ln > MAX_FRAME_LEN:
-                del self.buf[:1]
+                self._drop(1)
                 continue
             total = 7 + ln + 1
             if len(self.buf) < total:
                 break
-            out.append(bytes(self.buf[:total]))
+            frame = bytes(self.buf[:total])
+            if decode_full(frame) is None:
+                self._drop(1)
+                continue
+            out.append(frame)
             del self.buf[:total]
         return out
 
