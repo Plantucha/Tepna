@@ -7835,12 +7835,12 @@
       );
       T.ok(
         'and grades absence NEUTRAL rather than red, since a threshold test on null is false',
-        /v == null \? 'neutral'/.test(rnd) && /== null \? 'neutral' :/.test(ovw) && /== null \? '' :/.test(ovw),
+        /v == null \? 'neutral'/.test(rnd) && /== null \|\| hold \? 'neutral' :/.test(ovw) && /== null \|\| hold \? '' :/.test(ovw),
         'absence still falls through a grade ternary'
       );
       T.ok(
         'the overview hero says why no score stands, rather than scoring zero',
-        /_noScore/.test(ovw) && /not one continuous stretch/.test(ovw),
+        /_noScore/.test(ovw) && /pdNotScored\(r\.hrvReason\)/.test(ovw) && /not one continuous stretch/.test(rnd),
         'the readiness hero still renders a score over a refused record'
       );
     });
@@ -8079,7 +8079,7 @@
          inherits it. The keep-list is the rows a 54 s reading can still answer. */
       T.ok(
         'A2 · the short-reading gate neutralises every graded row it does not keep, and names itself',
-        /PX_SHORT_GRADES/.test(rnd) && /row\[4\] = 'neutral';/.test(rnd) && /row\[5\] = row\[5\] \+ ' · needs ≥5 min'/.test(rnd),
+        /PX_SHORT_GRADES/.test(rnd) && /row\[4\] = 'neutral';/.test(rnd) && /row\[5\] = row\[5\] \+ ' · ' \+ hold\.note;/.test(rnd) && /note: 'needs ≥5 min'/.test(rnd),
         'the gate was open-coded per row again, so the next row added to the table misses it'
       );
     });
@@ -176578,6 +176578,126 @@
             P.sb.lastResult.hrmaxRejected === false && P.sb.lastResult.hrmaxEff === 150,
             JSON.stringify({ rej: P.sb.lastResult.hrmaxRejected, eff: P.sb.lastResult.hrmaxEff })
           );
+
+          /* ── JAY-PULSE-1..4 (Tern #19311) ── the hero, the sidebar badge, the bench card and the KPI
+             tiles run here with the table, over the shipped render and overview files. */
+          var Q;
+          try {
+            Q = realm(
+              ['dex-escape.js', 'pulsedex-render.js', 'pulsedex-overview.js'],
+              { PulseDex: { _bare: pbare }, welltoryData: null },
+              // Each file is a module on the page; one scope here would collide on the imports both name.
+              {
+                'pulsedex-overview.js': [
+                  /[^]+/,
+                  function (m) {
+                    return '{' + m + '}';
+                  }
+                ]
+              }
+            );
+          } catch (e) {
+            T.ok('pulsedex-overview.js loads in a DOM-stub realm', false, String((e && e.stack) || e));
+          }
+          if (Q) {
+            var GOOD = {
+              mode: 'spot',
+              durMin: 30,
+              N: 1800,
+              nArtifact: 0,
+              artifactPct: 0,
+              nRemoved: 0,
+              coverage: 100,
+              health: 100,
+              hrv: 73,
+              dispRm: 58,
+              dispSd: 60,
+              dispHr: 60,
+              stress: 26,
+              respRate: 15
+            };
+            var page = function (o) {
+              Q.sb.__r = absent(Object.assign({}, GOOD, o));
+              Q.run('renderHeroPx(__r); renderHrvBenchPx(__r); renderKpiGridPx(__r); renderTable(__r)');
+              var e = Q.doc.els,
+                kpi = e.kpiGrid.innerHTML,
+                all = Q.sb.__summaryRows;
+              var tile = function (l) {
+                var m = new RegExp('class="kpi (\\w+)"><div class="kpi-label">[^]*?</div>').exec(kpi.slice(kpi.lastIndexOf('<div class="kpi ', kpi.indexOf(l + '</div>'))));
+                return m && m[1];
+              };
+              var row = function (l) {
+                return all.filter(function (x) {
+                  return x[0] === l;
+                })[0];
+              };
+              return {
+                hero: e.heroWrap.innerHTML,
+                side: e.srbNote.textContent,
+                kpi: kpi,
+                tile: tile,
+                row: row,
+                line: Q.run('typeof pdSignalLine === "function" ? pdSignalLine(__r) : ""')
+              };
+            };
+            var subs = function (h) {
+              return (h.match(/rs-val (\w+)/g) || []).join(' ');
+            };
+            var full = page({});
+            T.ok('PULSE-1 control · a 30 min reading keeps its tier in the hero and the sidebar', /Primed/.test(full.hero) && /Primed/.test(full.side), full.side);
+            T.eq('PULSE-1 control · …and its tiles and subscores keep their grades', [full.tile('Stress'), full.tile('rMSSD'), subs(full.hero)].join(' '), 'good good rs-val ok rs-val ok rs-val ok');
+            var brief = page({ durMin: 0.2, N: 12 });
+            T.ok(
+              'PULSE-1 · a 12-beat reading keeps its value and loses its tier',
+              brief.hero.indexOf('>73</div>') > 0 && !/Primed/.test(brief.hero) && /needs ≥5 min/.test(brief.hero),
+              brief.hero.slice(0, 400)
+            );
+            T.ok('PULSE-1 · the sidebar badge loses it too', !/Primed/.test(brief.side) && brief.side.length > 0, brief.side);
+            T.eq('PULSE-1 · every subscore is neutral', subs(brief.hero), 'rs-val neutral rs-val neutral rs-val neutral');
+            T.eq('PULSE-1 · the KPI tiles are neutral, and Coverage keeps its grade', [brief.tile('Stress'), brief.tile('HRV Score'), brief.tile('Coverage')].join(' '), 'neutral neutral good');
+            T.ok('PULSE-1 · a neutral tile names the reason', /needs ≥5 min/.test(brief.kpi));
+
+            // ── PULSE-2 · the printed limit is the graded limit ──
+            T.eq('PULSE-2 · stress 45 grades ok, 46 warn and 61 bad, in the table', [45, 46, 61].map((v) => page({ stress: v }).row('Stress est')[4]).join(' '), 'ok warn bad');
+            T.eq('PULSE-2 · …and in the tile', [45, 46, 61].map((v) => page({ stress: v }).tile('Stress')).join(' '), 'good warn bad');
+            T.eq('PULSE-2 · the cell prints that limit', full.row('Stress est')[3], '≤45');
+            T.eq(
+              'PULSE-2 · breath rates 11, 12, 20 and 21 against the printed ' + full.row('Resp Rate')[3],
+              [11, 12, 20, 21].map((v) => page({ respRate: v }).row('Resp Rate')[4]).join(' '),
+              'warn ok ok warn'
+            );
+            T.eq('PULSE-2 · …and in the tile', [11, 12, 20, 21].map((v) => page({ respRate: v }).tile('Resp Rate')).join(' '), 'warn good good warn');
+            T.eq('PULSE-2 · an absent breath rate stays neutral in both', [page({ respRate: null }).row('Resp Rate')[4], page({ respRate: null }).tile('Resp Rate')].join(' '), 'neutral neutral');
+
+            // ── PULSE-3 · a refusal names its own cause, and a corrected series earns no tier ──
+            var noteOf = function (why) {
+              return page({ hrv: null, hrvReason: why }).hero;
+            };
+            T.ok('PULSE-3 control · a clock seam is named as one', /A clock seam splits/.test(noteOf('clock-seam')));
+            T.ok(
+              'PULSE-3 · an ectopic run is not called a clock seam',
+              !/clock seam/.test(noteOf('ectopic-run')) && /could not be corrected/.test(noteOf('ectopic-run')),
+              noteOf('ectopic-run').slice(0, 400)
+            );
+            T.ok('PULSE-3 · neither is a constant series', !/clock seam/.test(noteOf('zero-variance')) && /no variability to score/.test(noteOf('zero-variance')));
+            T.ok('PULSE-3 · an unknown token is printed as itself', !/clock seam/.test(noteOf('some-token')) && /\(some-token\)/.test(noteOf('some-token')));
+            var noisy = page({ hrv: 100, artifactPct: 31.18, nArtifact: 1871, N: 6000, health: 38 });
+            T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 and earns no tier', noisy.hero.indexOf('>100</div>') > 0 && !/Primed/.test(noisy.hero + noisy.side), noisy.side);
+            T.eq('PULSE-3 · its rows are neutral, and Health still reports the fault', [noisy.row('HRV Score')[4], noisy.row('Artifacts')[4], noisy.row('Health')[4]].join(' '), 'neutral bad bad');
+            T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', /Primed/.test(page({ artifactPct: 20 }).hero) && !/Primed/.test(page({ artifactPct: 20.01 }).hero));
+            T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', /Primed/.test(page({ coverage: 60 }).hero) && !/Primed/.test(page({ coverage: 59.9 }).hero));
+
+            // ── PULSE-4 · removed rows are a loss, with or without a clock ──
+            T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');
+            T.eq('PULSE-4 control · …and Health is ok', full.row('Health')[4], 'ok');
+            var cut = page({ N: 4200, nRemoved: 1800, coverage: 70 });
+            T.eq('PULSE-4 · the status line names the removed rows and the coverage', cut.line, '1800 rows removed before the analysis (30.0%) · 70% coverage');
+            T.eq('PULSE-4 · Health takes the grade of the coverage row', [cut.row('Coverage')[4], cut.row('Health')[4]].join(' '), 'bad bad');
+            var noClock = page({ N: 4200, nRemoved: 1800, coverage: null });
+            T.eq('PULSE-4 · with no clock the removed rows still reach the line and Health', noClock.line + ' | ' + noClock.row('Health')[4], '1800 rows removed before the analysis (30.0%) | bad');
+            T.ok('PULSE-4 · the hero states the kept share beside its score', /Recording kept: 70 %/.test(cut.hero) && /Recording kept: 70 %/.test(noClock.hero) && !/Recording kept/.test(full.hero));
+            T.eq('PULSE-4 · an unmeasured removal count is not called clean (§∅)', page({ nRemoved: null, coverage: null }).line, 'no artifacts corrected');
+          }
         }
 
         /* ── motiondex-render.js ── R7 (empty-state guard) */

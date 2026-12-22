@@ -1378,7 +1378,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   document.getElementById('sidebarDataCard').style.display = 'block';
   document.getElementById('sidebarDataInfo').innerHTML =
     escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
-  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + (clean.nArt ? ' · ' + clean.nArt + ' artifacts corrected (' + clean.pct + '%)' : ' · clean signal'));
+  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + ' · ' + pdSignalLine(lastResult));
   progress(100, 'Done');
   setTimeout(() => {
     document.getElementById('prog').classList.remove('show');
