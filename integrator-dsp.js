@@ -381,6 +381,30 @@ function _nodeSeamChannel(json) {
   };
 }
 
+/* ONE READER FOR EVERY CLOCK FIELD A NODE DECLARES. Both adapters below call it. The envelope adapter
+   read these fields inline, and `adaptOxyDex` read none of them, so a real OxyDex export (which always
+   carries `nights`) lost its RTC reset, its declared offset and its seam reason here. `detectClockSkew`
+   then moved the other sensors to agree with a ring that had declared a clock defect.
+   These fields describe ONE recording. An export of several nights states them for none of its nights,
+   so each night gets null and a reason. `rtcResetSuspect` is null there, not false: nobody looked. */
+function _nodeClockFields(json, severalNights) {
+  if (severalNights) return { timingSource: null, rtcOffsetS: null, rtcVerifiedAtMs: null, rtcResetSuspect: null, seams: null, seamsReason: 'multi-night-export-states-no-clock-fields' };
+  var rec = (json && json.recording) || {},
+    seam = _nodeSeamChannel(json);
+  var fin = function (v) {
+    return v != null && isFinite(v) ? v : null;
+  };
+  return {
+    timingSource:
+      json && json.timingSource != null ? json.timingSource : (json && json.quality && json.quality.timingSource) || (json && json.hostAxis && json.hostAxis.timingSource) || rec.timingSource || null,
+    rtcOffsetS: fin(rec.rtcOffsetS),
+    rtcVerifiedAtMs: fin(rec.rtcVerifiedAtMs),
+    rtcResetSuspect: !!rec.rtcResetSuspect,
+    seams: seam.seams,
+    seamsReason: seam.seamsReason
+  };
+}
+
 /* ONE PREDICATE FOR BOTH ESTIMATORS BELOW. A positive count is the refusal; `0` and `null` are not,
    for the two different reasons `_nodeSeamChannel` states. Written once because a seam test that
    differs between the event estimator and the beat check would let a rec be refused by one observer
@@ -942,7 +966,7 @@ function adaptEnvelopeNode(json, node, filename) {
   if (_bis.ser) seriesOut.beatDiff = _bis.ser;
   if (_bis.reason) summary.beatDiffReason = _bis.reason;
   if (_bis.night) summary.beatIntervals = _bis.night;
-  var _seamCh = _nodeSeamChannel(json);
+  var _clk = _nodeClockFields(json, false);
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
   var _span =
@@ -976,10 +1000,7 @@ function adaptEnvelopeNode(json, node, filename) {
          on the whole trio corpus. The comment above cites `ppgdex-dsp.js:3333` for a top-level field;
          that line is `buildEpochs` today, so the reference drifted and the path was never re-checked
          against an actual export. */
-      timingSource:
-        json.timingSource != null
-          ? json.timingSource
-          : (json.quality && json.quality.timingSource) || (json.hostAxis && json.hostAxis.timingSource) || (json.recording && json.recording.timingSource) || null,
+      timingSource: _clk.timingSource,
       /* CPAP-CLOCK-CONSUMER §5: the clock alignment the node MEASURED and declared (CPAPDex, from the
          box's companion file). Carried verbatim; `runFusion` decides whether to apply it. An export
          without it reads null and takes rung 3, the fitted path, exactly as before. */
@@ -1024,13 +1045,13 @@ function adaptEnvelopeNode(json, node, filename) {
          offset is unmeasured by definition — the rec's placement is FLAGGED, never auto-shifted).
          Absent on every non-OxyDex node and on OxyDex nights that carried no sidecar — the rec keeps
          its historical shape and existing fixtures do not move. */
-      rtcOffsetS: json.recording && json.recording.rtcOffsetS != null && isFinite(json.recording.rtcOffsetS) ? json.recording.rtcOffsetS : null,
-      rtcVerifiedAtMs: json.recording && json.recording.rtcVerifiedAtMs != null && isFinite(json.recording.rtcVerifiedAtMs) ? json.recording.rtcVerifiedAtMs : null,
-      rtcResetSuspect: !!(json.recording && json.recording.rtcResetSuspect),
+      rtcOffsetS: _clk.rtcOffsetS,
+      rtcVerifiedAtMs: _clk.rtcVerifiedAtMs,
+      rtcResetSuspect: _clk.rtcResetSuspect,
       /* THE RECORDED-SEAM CHANNEL (see `_nodeSeamChannel` above). BOTH keys ride on every rec,
          measured or not, so no consumer downstream can read an absent key as a clean night. */
-      seams: _seamCh.seams,
-      seamsReason: _seamCh.seamsReason,
+      seams: _clk.seams,
+      seamsReason: _clk.seamsReason,
       /* §F6 — a SLIM beat array, so beat-level timing is reachable inside the fusion.
          P9 above dropped the whole `json` because keeping multi-MB timeseries alive per recording
          bloated multi-night batches, and that decision stands: this carries beat INSTANTS only, as a
@@ -1171,6 +1192,8 @@ function _hrSeries(json, node) {
     if (!h || !Array.isArray(h.values)) return { reason: 'no-hr-series-in-export' };
     if (!(h.hz > 0) || typeof t0 !== 'number' || !isFinite(t0)) return { reason: 'hr-series-has-no-clock' };
     var per = Math.round(epochSec * h.hz);
+    /* A cell must hold one sample. Below one sample in two cells `per` is 0, and the loop below never ends. */
+    if (per < 1) return { reason: 'hr-series-slower-than-one-cell' };
     for (var i = 0; i < h.values.length; i += per) {
       var ok = h.values.slice(i, i + per).filter(function (v) {
         return num(v) != null;
@@ -1548,6 +1571,7 @@ function adaptOxyDex(json, filename) {
       else _topNoNight++;
     });
   }
+  var _clk = _nodeClockFields(json, nights.length > 1);
   var recs = [];
   nights.forEach(function (n, ni) {
     if (!n || typeof n !== 'object') return;
@@ -1761,6 +1785,13 @@ function adaptOxyDex(json, filename) {
          a 2-segment night read as recordedFrac 1. A multi-night export declares no top-level block
          (oxydex-app.js `_aCov`), so the top-level read is single-night only. */
       coverage: n.coverage || (nights.length === 1 && json && !Array.isArray(json) && json.recording && json.recording.coverage) || null,
+      // The declared clock fields, on the single-night rule that `coverage` above follows.
+      timingSource: _clk.timingSource,
+      rtcOffsetS: _clk.rtcOffsetS,
+      rtcVerifiedAtMs: _clk.rtcVerifiedAtMs,
+      rtcResetSuspect: _clk.rtcResetSuspect,
+      seams: _clk.seams,
+      seamsReason: _clk.seamsReason,
       nEvents: events.length,
       /* ∅ A3 — the per-night envelope count first, then the file-level count the bucketed path
          measured. `perFile: true` says the number describes the FILE, so a reader and the warning
@@ -5979,14 +6010,48 @@ function fusePeriodicBreathing(recs) {
     .map(function (g) {
       // collapse to ONE observer per node (a node seen via two recordings in a night counts once;
       // keep the richer evidence) so nObservers is a DISTINCT-NODE count, never inflated.
-      var byNode = {};
+      /* AN OBSERVER THAT AGREES MUST HAVE BEEN THERE (board #18914 F4) — the rule that the dissenters
+         below already follow. A group needs only a common hour, so an ECG that started 4 h after the
+         only episode corroborated it. A record with an episode of its own is its own witness. A record
+         with none counts only when its span holds an episode of the group. An episode with
+         no stamp means unknown, and unknown keeps the observer. A record with no end is in no group. */
+      var stamps = /** @type {number[]} */ ([]);
       g.forEach(function (s) {
+        _eventsOfType(s.rec, ['periodic_breathing']).forEach(function (e) {
+          if (e.tMs != null && isFinite(e.tMs)) stamps.push(e.tMs);
+        });
+      });
+      var wasThere = function (rec) {
+        if (!stamps.length || _eventsOfType(rec, ['periodic_breathing']).length) return true;
+        return stamps.some(function (t) {
+          return t >= rec.t0Ms && t <= rec.endMs;
+        });
+      };
+      var byNode = {},
+        away = {};
+      g.forEach(function (s) {
+        if (!wasThere(s.rec)) {
+          away[s.obs.node] = { node: s.obs.node, channel: s.obs.channel, coverage: { startMs: s.rec.t0Ms, endMs: s.rec.endMs } };
+          return;
+        }
         var ex = byNode[s.obs.node];
         if (!ex || _pbRicher(s.obs, ex)) byNode[s.obs.node] = s.obs;
       });
       var obs = Object.keys(byNode).map(function (k) {
         return byNode[k];
       });
+      var notThere = Object.keys(away)
+        .filter(function (k) {
+          return !byNode[k];
+        })
+        .map(function (k) {
+          return away[k];
+        });
+      var awayNote = notThere
+        .map(function (o) {
+          return ' ' + o.node + ' (' + o.channel + ') recorded ' + fmtClock(o.coverage.startMs) + '–' + fmtClock(o.coverage.endMs) + ', with no episode in that time, so it is not counted.';
+        })
+        .join('');
       var t0 = Math.min.apply(
         null,
         g.map(function (s) {
@@ -6067,6 +6132,7 @@ function fusePeriodicBreathing(recs) {
           })
           .join('; ') +
         '. Tier-weighted (device-scored > cardiac CVHR > oximetry proxy); a cross-signal corroboration, not a scored Cheyne–Stokes index.' +
+        awayNote +
         dissentNote;
       return {
         t0Ms: t0,
@@ -6082,6 +6148,8 @@ function fusePeriodicBreathing(recs) {
            saw PB, which keeps every pre-2026-11-12 fixture note byte-identical. */
         dissenters: dissenters,
         nDissenters: dissenters.length,
+        // written only when a record was left out, so every other export keeps its bytes
+        ...(notThere.length ? { notCovering: notThere } : {}),
         note: note
       };
     })
@@ -7328,7 +7396,7 @@ function fitClockOffsetSegments(nightOffsets, opts) {
       ss += e * e;
     }
     var resRms = Math.sqrt(ss / n);
-    var ppm = slope * 1e6; // slope is sec/ms → ×1e6 = ppm
+    var ppm = PPM(slope, 1); // slope is seconds of offset for each ms, so the unit is the one of the step test above
     var ok = resRms <= C.FIT_RES_SEC && Math.abs(ppm) <= C.FIT_PPM_MAX;
     return {
       lo: lo,

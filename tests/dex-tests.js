@@ -30219,6 +30219,17 @@
       // ── (1) linear drift within one segment: anchors on days 0,2,4,6; unanchored day 3 must interpolate
       var lin = f([mk(0, -1320), mk(2, -1322), mk(3, null, false), mk(4, -1324), mk(6, -1326)]);
       T.eq('one segment for a clean linear drift', lin.segments.length, 1);
+      /* The rate was published 1000 times too small, so its limit could refuse nothing (board #18933 F6). */
+      var atPpm = function (ppm, opts) {
+        var q = [0, 1, 2, 3, 4, 5].map(function (i) {
+          return mk(i, -1320 + (i * DAY * ppm) / 1e9);
+        });
+        return f(q, opts).segments[0];
+      };
+      T.eq('a clock planted at 100 ppm reads 100 ppm', atPpm(100).ppm, 100);
+      T.eq('…and −50 ppm keeps its sign', atPpm(-50).ppm, -50);
+      T.eq('the rate limit refuses a rate above it', atPpm(190, { fitPpmMax: 100 }).ok, false);
+      T.eq('control · the same rate passes the limit of 200', atPpm(190).ok, true);
       T.ok('segment fit passes plausibility (residual small, ppm plausible)', lin.segments[0].ok, JSON.stringify(lin.segments[0]));
       var byDay = {};
       lin.nights.forEach(function (n) {
@@ -109370,6 +109381,116 @@
       T.ok('the fusion publishes the census with no condition guarding it', /seamCensus: skew\.seamCensus \|\| \[\]/.test(String(D.runFusion)));
     });
 
+    /* ════ A SIGNAL CORROBORATES ONLY WHAT IT RECORDED (board #18914 F4) ═══════════════════════════════ */
+    group('Periodic breathing: an observer that was not recording at the episode is not counted', 'integrator-dsp · coverage · §∅', function (T) {
+      var FPB = env.fusePeriodicBreathing;
+      if (typeof FPB !== 'function') {
+        T.ok('fusePeriodicBreathing present', false, 'export missing');
+        return;
+      }
+      var t0 = U(2026, 5, 10, 22, 0, 0),
+        H = 3600000;
+      var rec = function (node, from, to, summary, atH) {
+        return {
+          node: node,
+          t0Ms: t0 + from * H,
+          endMs: t0 + to * H,
+          dateUnknown: false,
+          summary: summary,
+          events: atH.map(function (h) {
+            return { impulse: 'periodic_breathing', tMs: t0 + h * H, node: node, conf: 0.6 };
+          })
+        };
+      };
+      var ring = rec('OxyDex', 0, 8, {}, [1]);
+      var ecg = function (from, to) {
+        return rec('ECGDex', from, to, { cvhrIndex: 6 }, []);
+      };
+      var blocks = function (recs) {
+        var r = FPB(recs);
+        return r && r.blocks ? r.blocks : [];
+      };
+      var there = blocks([ring, ecg(0, 8)]);
+      T.eq('control · an ECG over the episode corroborates it', there.length && there[0].nObservers, 2);
+      T.ok('control · …and the block holds no new key', !!there.length && !('notCovering' in there[0]));
+      T.eq('an ECG that starts 4 h after the only episode corroborates nothing', blocks([ring, ecg(5, 8)]).length, 0);
+      T.eq('an ECG that ends before the episode corroborates nothing', blocks([ring, ecg(0, 0.5)]).length, 0);
+      T.eq('one covered episode of two is enough', blocks([rec('OxyDex', 0, 8, {}, [1, 6]), ecg(5, 8)]).length, 1);
+      var undated = rec('OxyDex', 0, 8, { periodicBreathingPct: 3 }, []);
+      T.eq('∅ a night share with no dated episode is unknown, and the ECG is kept', blocks([undated, ecg(5, 8)]).length, 1);
+      var three = blocks([ring, rec('CPAPDex', 0, 8, {}, [1.2]), ecg(5, 8)])[0] || {};
+      T.eq(
+        'two witnesses stay two, and the ECG is named beside them',
+        JSON.stringify([three.nObservers, (three.observerNodes || []).slice().sort(), (three.notCovering || []).map((o) => o.node)]),
+        '[2,["CPAPDex","OxyDex"],["ECGDex"]]'
+      );
+      T.ok('…with its own hours in the note', /ECGDex \([^)]*\([^)]*\)\) recorded 03:00–06:00, with no episode in that time/.test(three.note || ''), three.note);
+    });
+
+    /* ════ THE OXYDEX ADAPTER READS THE SAME CLOCK FIELDS (board #18885 F1) ══════════════════════════
+       A real OxyDex export carries `nights`, so it goes through `adaptOxyDex`. That adapter read no
+       clock field, and every leg above sends an export without `nights`. The control is the same
+       recording block through the envelope adapter: the two must agree field by field. */
+    group('An OxyDex nights export keeps its declared clock fields at the fusion boundary', 'integrator-dsp · clock-contract · absence · §∅', function (T) {
+      var D = env.IntegratorDSP;
+      if (!(D && typeof D.normalizeFile === 'function' && typeof D.detectClockSkew === 'function')) {
+        T.skip('IntegratorDSP.normalizeFile / detectClockSkew unavailable — the OxyDex clock fields are unexamined');
+        return;
+      }
+      var t0 = U(2026, 5, 10, 22, 0, 0),
+        DAY = 86400000;
+      var night = function (at, date) {
+        return { date: date, t0Ms: at, stats: { durationMin: 480 } };
+      };
+      var exp = function (node, rec, nights) {
+        var e = {
+          schema: { name: 'ganglior.node-export', node: node, bus: 'ganglior' },
+          recording: Object.assign({ startEpochMs: t0 }, rec),
+          ganglior_events: [{ t: '23:00:00', tMs: t0 + 3600000, impulse: 'desat_event', node: node, conf: 0.9 }]
+        };
+        if (nights) e.nights = nights;
+        return e;
+      };
+      var recsOf = function (e) {
+        return D.normalizeFile(e, 'x.node-export.json').recs;
+      };
+      var say = function (r) {
+        return JSON.stringify([r.timingSource, r.rtcOffsetS, r.rtcVerifiedAtMs, r.rtcResetSuspect, r.seams, r.seamsReason]);
+      };
+      var one = [night(t0, '2026-06-10')];
+      var full = { timingSource: 'device+host-verified', rtcOffsetS: 600, rtcVerifiedAtMs: t0 + 5000, rtcResetSuspect: true, validity: { seams: 2, seamsReason: null } };
+      var ring = recsOf(exp('OxyDex', full, one));
+      T.eq('ANTI-VACUITY · the export gives one record', ring.length, 1);
+      T.eq('every declared clock field crosses', say(ring[0]), JSON.stringify(['device+host-verified', 600, t0 + 5000, true, 2, null]));
+      T.eq('…and equals what the envelope adapter reads from the same block', say(ring[0]), say(recsOf(exp('PulseDex', full))[0]));
+      T.eq(
+        'the reason that OxyDex writes today crosses with its null count',
+        say(recsOf(exp('OxyDex', { validity: { seams: null, seamsReason: 'no-seam-sidecar' } }, one))[0]),
+        JSON.stringify([null, null, null, false, null, 'no-seam-sidecar'])
+      );
+      T.eq('an export with no validity block says so', recsOf(exp('OxyDex', {}, one))[0].seamsReason, 'upstream-emitted-no-validity');
+
+      // the consumer: a declared reset takes the ring out of the clock fit, and a declared offset is a finding
+      var sources = function (rec) {
+        var sk = D.detectClockSkew(recsOf(exp('OxyDex', rec, one)).concat(recsOf(exp('PulseDex', {}))), {});
+        var src = function (x) {
+          return x.node + ':' + x.source;
+        };
+        return JSON.stringify([sk.vetoes.map(src), sk.findings.map(src)]);
+      };
+      T.eq('a declared reset vetoes the ring', sources({ rtcResetSuspect: true }), '[["OxyDex:rtc-reset-suspect"],[]]');
+      T.eq('a recorded seam vetoes the ring', sources({ validity: { seams: 1, seamsReason: null } }), '[["OxyDex:clock-seam"],[]]');
+      T.eq('a declared offset is a finding', sources({ timingSource: 'device+host-verified', rtcOffsetS: 600 }), '[[],["OxyDex:rtc-readback"]]');
+      T.eq('control · a clean ring raises nothing', sources({}), '[[],[]]');
+
+      // ∅ the block describes ONE recording, so several nights get null and a reason, never `false`
+      var two = recsOf(exp('OxyDex', full, [night(t0, '2026-06-10'), night(t0 + DAY, '2026-06-11')]));
+      T.eq('several nights: two records', two.length, 2);
+      two.forEach(function (r, i) {
+        T.eq('several nights: record ' + (i + 1) + ' states an unknown', say(r), JSON.stringify([null, null, null, null, null, 'multi-night-export-states-no-clock-fields']));
+      });
+    });
+
     /* ════ THE RTC ANALOGUE — A DECLARED RESET REFUSES THE BEAT FIT TOO (board #3989) ═════════════
        Found while closing lane 4 above, reported, and fixed here. `detectClockSkew` has vetoed a
        `rtcResetSuspect` rec from the event-pair estimator since FINISHED-WORK-IMPROVEMENTS §A 2b,
@@ -161894,6 +162015,15 @@
       T.eq('an old PAP export is named', why(mk('CPAPDex', { metrics: {} })), '[{"node":"CPAPDex","reason":"no-hr-series-in-export"}]');
       T.eq('a ring export with no series is named', why(ring(null)), '[{"node":"OxyDex","reason":"no-hr-series-in-export"}]');
       T.eq('a node that measures no heart rate is not listed', why(mk('MotionDex', { motion: {} })), '[]');
+      /* Below one sample in two cells the step of the loop was 0, and the page did not stop (board #18885 F2). */
+      var atHz = function (hz) {
+        return NF(
+          { schema: { name: 'ganglior.node-export', node: 'OxyDex' }, recording: { startEpochMs: t0 }, timeseries: { hr: { hz: hz, values: [60, 61, 62, 63] } }, ganglior_events: [] },
+          'slow.json'
+        ).recs[0];
+      };
+      T.eq('a series slower than one cell is refused by name', atHz(0.00333).summary.hrSeriesReason, 'hr-series-slower-than-one-cell');
+      T.eq('control · one sample in each cell is kept', atHz(0.0167).series.hr.pts.length, 4);
       T.eq(
         'an export of several nights gives no series',
         ring(sec(0), [
