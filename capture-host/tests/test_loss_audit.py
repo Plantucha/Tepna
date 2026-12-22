@@ -6128,3 +6128,14 @@ def test_a_device_alone_with_no_readable_stamp_refuses_with_a_reason_that_names_
     verdict.validate(o)
     assert o["population"]["checked"] == 0, o["population"]
     assert "Polar H10 0284" in o["reason"] and "no readable stamp" in o["reason"], o["reason"]
+
+
+def test_a_span_of_one_stamp_or_of_a_clock_that_steps_back_is_zero(tmp_path):
+    """One readable stamp is a measured span of zero, not one second and not null. A host clock that steps
+    back also reads zero, never a negative span."""
+    path = tmp_path / "Polar_H10_0284_20260920220000_HR.txt"
+    row = "Phone timestamp;HR [bpm]\n" + T0.isoformat() + ";62\n"
+    path.write_text(row)
+    assert loss_audit.stream_scan(str(path))["span"] == 0.0
+    path.write_text(row + (T0 - dt.timedelta(seconds=5)).isoformat() + ";62\n")
+    assert loss_audit.stream_scan(str(path))["span"] == 0.0
