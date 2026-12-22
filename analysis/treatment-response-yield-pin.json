@@ -25,8 +25,8 @@
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
-      "oxydex-profile.js": "f5eb30997e7c",
-      "oxydex-dsp.js": "e9ea00570531"
+      "oxydex-profile.js": "f7d3ee0c4b77",
+      "oxydex-dsp.js": "c790151bcc2a"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1025,11 +1025,25 @@
       "old": "49d13d405c48",
       "new": "e9ea00570531",
       "reason": "A comment only: the waveform SpO2 trend comment now names the arrival-tie stamps of the ring raw stream (board #18267). The page never calls the trend. The paper-scale rerun holds 233 tx / 239 flat, the same counts."
+    },
+    {
+      "date": "2026-12-22",
+      "file": "oxydex-profile.js",
+      "old": "f5eb30997e7c",
+      "new": "f7d3ee0c4b77",
+      "reason": "The VO2 max tier names the profile facts that nobody entered. The cohort page never calls it. The paper-scale rerun of 2026-12-22 holds 233 / 239."
+    },
+    {
+      "date": "2026-12-22",
+      "file": "oxydex-dsp.js",
+      "old": "e9ea00570531",
+      "new": "c790151bcc2a",
+      "reason": "A pattern label needs eight events, the VO2 tier names its assumed facts, and the readiness tier names its lowest part. No ODI input moves. The paper-scale rerun of 2026-12-22 holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-21T07:56:11.415Z",
+  "measuredAt": "2026-12-22T17:58:58.520Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "0c3a5817e"
+    "commit": "aabd0fd44"
   }
 }

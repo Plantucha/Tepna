@@ -76,6 +76,11 @@
           "zSaturated": false,
           "flag": null
         },
+        "refused": {
+          "n": 0,
+          "byReason": {},
+          "unexplained": 2
+        },
         "droppedItems": {
           "n": 2,
           "undated": 0,
@@ -131,6 +136,11 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
+        },
+        "refused": {
+          "n": 0,
+          "byReason": {},
+          "unexplained": 2
         },
         "droppedItems": {
           "n": 2,
@@ -237,6 +247,11 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
+        },
+        "refused": {
+          "n": 0,
+          "byReason": {},
+          "unexplained": 2
         },
         "droppedItems": {
           "n": 2,
@@ -394,6 +409,11 @@
           "zSaturated": false,
           "flag": null
         },
+        "refused": {
+          "n": 0,
+          "byReason": {},
+          "unexplained": 2
+        },
         "droppedItems": {
           "n": 2,
           "undated": 0,
@@ -450,6 +470,11 @@
           "zSaturated": false,
           "flag": null
         },
+        "refused": {
+          "n": 0,
+          "byReason": {},
+          "unexplained": 2
+        },
         "droppedItems": {
           "n": 2,
           "undated": 0,
@@ -505,6 +530,11 @@
           "zT0Ms": null,
           "zSaturated": false,
           "flag": null
+        },
+        "refused": {
+          "n": 0,
+          "byReason": {},
+          "unexplained": 2
         },
         "droppedItems": {
           "n": 2,
