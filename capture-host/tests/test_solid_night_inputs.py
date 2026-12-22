@@ -4461,17 +4461,50 @@ def test_a_SIDECAR_WHOSE_STREAM_IS_GONE_is_UNKNOWN_when_it_examined_samples(tmp_
     assert si.validity(str(tmp_path), "H10")["reason"].startswith("no waveform file"), "another device's loss"
 
 
-def test_a_SIDECAR_THAT_WAS_FED_NOTHING_is_NAMED_and_does_not_refuse_the_night(tmp_path):
+_FED_NOTHING = [
+    "# runs=0 errors=0 examined=0 channels=0\n",
+    "# final rule=clock-gap examined=0 rows=0 unexamined=0 backward=0 errors=0\n",
+    "# final rule=counter-gap examined=0 rows=0 unexamined=0 errors=0\n",
+]
+
+
+@pytest.mark.parametrize("last", _FED_NOTHING)
+def test_a_SIDECAR_THAT_WAS_FED_NOTHING_is_NAMED_and_does_not_refuse_the_night(tmp_path, last):
     """Nights before the #18903 fix hold ring sidecars whose empty stream was pruned: 50 on the mirror,
     2026-11-20 to 2026-12-22, all of them with `examined=0`. No sample is lost there."""
     _session(tmp_path, "20261004213000", rows=5)
     names = [f"Polar_VeritySense_0C301E3F_2026100412000{i}_SPO2RUNS.csv" for i in range(2)]
     for n in reversed(names):
-        (tmp_path / n).write_text(_OPEN + "# runs=0 errors=0 examined=0 channels=0\n")
+        (tmp_path / n).write_text(_OPEN + last * 2)
     assert si.validity(str(tmp_path), "VeritySense") == {
         "status": "PASS",
         "reason": f"1 waveform file(s) checked, 2 RUNS sidecar(s) of a writer that was fed nothing ({', '.join(names)})",
     }
+
+
+def test_the_FED_NOTHING_lines_are_the_ones_the_WRITERS_close_on(tmp_path):
+    """The first form of this test wrote a run-sidecar line into an SPO2RUNS file, a line no writer puts
+    there. The check then refused 19 of 19 archived nights that held such a file."""
+    w = si._wr
+    paths = [str(tmp_path / f"s{i}.txt") for i in range(3)]
+    sides = [w._RunSidecar(paths[0], "ppg", 30), w._ClockGapSidecar(paths[1], "spo2")]
+    for i, side in enumerate([*sides, w._CounterGapSidecar(paths[2], "pleth")]):
+        side.close()
+        text = open(side.path, encoding="utf-8").read()
+        assert text.endswith("\n" + _FED_NOTHING[i]), type(side).__name__
+        assert si._fed_nothing(side.path) is True
+
+
+@pytest.mark.parametrize("last", ["", "# final rule=clock-gap examined=0 rows=0 unexamined=0 backward=0 errors=0\n"])
+def test_a_GAP_SIDECAR_that_examined_SAMPLES_is_a_LOST_stream(tmp_path, last):
+    _session(tmp_path, "20261004213000", rows=5)
+    name = "Polar_VeritySense_0C301E3F_20261004120000_SPO2RUNS.csv"
+    fed = "# final rule=clock-gap examined=9 rows=0 unexamined=0 backward=0 errors=0\n"
+    for text in (last + fed, fed + last):
+        (tmp_path / name).write_text(_OPEN + text)
+        out = si.validity(str(tmp_path), "VeritySense")
+        assert out["status"] == "UNKNOWN"
+        assert out["reason"].startswith(f"1 RUNS sidecar(s) have no stream beside them ({name})")
 
 
 @pytest.mark.parametrize("backwards", [False, True])

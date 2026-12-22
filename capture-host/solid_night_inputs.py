@@ -339,6 +339,9 @@ _FINAL = re.compile(r"^# final stream=\S+ seams=(\d+) examined=(\d+)(?: failures
 _MIN_RUN = re.compile(r"\bmin_run=(\d+)\b")
 #: `_RunSidecar.close` writes this line once per writer, last. A resumed file holds one per episode.
 _RUNS_CLOSE = re.compile(r"^# runs=\d+ errors=(\d+) examined=(\d+) channels=(\d+)$")
+#: The count of ANY sidecar's last line. The clock-gap and counter-gap sidecars close on
+#: `# final rule=R examined=N rows=N unexamined=N ... errors=N`, which `_RUNS_CLOSE` does not match.
+_RUNS_EXAMINED = re.compile(r"^# .*\bexamined=(\d+)\b")
 #: A waveform written this recently has a writer that may still hold its sidecar open.
 SIDECAR_LIVE_S = 600.0
 _DECLARED_HZ = re.compile(r"@(\d+(?:\.\d+)?)Hz$")
@@ -1162,6 +1165,14 @@ def _unfinished_sidecar(waveform: str, runs: str) -> str | None:
     return None
 
 
+def _fed_nothing(runs: str) -> bool:
+    """Does this sidecar, of either form, say that each of its episodes examined no sample? One with no
+    last line says nothing, so it is not read as empty."""
+    with open(runs, encoding="utf-8", errors="replace") as fh:
+        counts = [int(m[1]) for m in map(_RUNS_EXAMINED.match, fh) if m]
+    return bool(counts) and not any(counts)
+
+
 def _lost_streams(night_dir: str, model: str) -> tuple[list[str], list[str]]:
     """RUNS sidecars of this model with no stream beside them: `(lost, unused)`, names sorted.
 
@@ -1175,9 +1186,7 @@ def _lost_streams(night_dir: str, model: str) -> tuple[list[str], list[str]]:
             stem, ext = os.path.splitext(runs)
             if not in_band(runs, band) or os.path.exists(stem[: -len("RUNS")] + ext):
                 continue
-            closes = _runs_closes(runs)
-            idle = bool(closes) and not any(c[1] for c in closes)
-            (unused if idle else lost).append(os.path.basename(runs))
+            (unused if _fed_nothing(runs) else lost).append(os.path.basename(runs))
     return sorted(lost), sorted(unused)
 
 
