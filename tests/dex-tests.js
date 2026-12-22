@@ -63476,6 +63476,10 @@
         hypnogram: function () {
           return '';
         },
+        /* The QTc grade and the correction cause are pure, so this page reads the real ones. */
+        qtcSev: (env.ECGUI || {}).qtcSev,
+        qtcShortNote: (env.ECGUI || {}).qtcShortNote,
+        correctionCause: (env.ECGUI || {}).correctionCause,
         medianBeatChart: function () {
           return '';
         },
@@ -104619,6 +104623,29 @@
       }
     );
 
+    group('ECGDex — a short QTc and a high correction rate each say why (residue 2026-12-01)', 'ecgdex-render · qtc · §∅', function (T) {
+      var U = env.ECGUI;
+      if (!U || typeof U.qtcSev !== 'function') {
+        T.skip('ECGUI.qtcSev available', 'not loaded');
+        return;
+      }
+      var grade = function (v) {
+        return U.qtcSev(v, 450, 470);
+      };
+      T.eq('the limit is inclusive and one ms over it is ok', [grade(300), grade(360), grade(361)].join(), 'warn,warn,ok');
+      T.eq('the upper limits hold', [grade(450), grade(451), grade(470), grade(471)].join(), 'ok,warn,warn,bad');
+      T.eq('with no second limit the grade stops at warn', U.qtcSev(600, 460), 'warn');
+      T.eq('an absent value has no grade', [grade(null), grade(undefined), grade(NaN)].join(), 'neutral,neutral,neutral');
+      T.eq('…and no note', U.qtcShortNote(null) + U.qtcShortNote(NaN) + U.qtcShortNote(361), '');
+      T.ok('the note is no diagnosis, and only the Bazett one names the slow-rate bias', /not a diagnosis$/.test(U.qtcShortNote(360)) && /slow heart rate/.test(U.qtcShortNote(360, true)));
+      var c = { correctionRate: 3, nCorrected: 9, nEctopyCorrected: 4, nLongShortCorrected: 2 };
+      T.eq('the three causes sum to the corrected count', U.correctionCause(c), 'Cause: 4 sudden jumps · 2 long-short pairs · 3 weak signal or outside 300–2000 ms');
+      T.eq('under 3 % there is no line', U.correctionCause(Object.assign({}, c, { correctionRate: 2.99 })), '');
+      T.eq('an absent count gives no line, never a 0', U.correctionCause(Object.assign({}, c, { nLongShortCorrected: null })), '');
+      T.eq('counts that disagree give no line', U.correctionCause(Object.assign({}, c, { nCorrected: 5 })), '');
+      T.eq('an absent rate gives no line', U.correctionCause({ correctionRate: null }) + U.correctionCause(null), '');
+    });
+
     group(
       'ECGDex page — an excluded epoch breaks the RRacc line, the review sentence is badged, the bus card shows no invented event, a saturated QRS says so (Tern batch 68, EC-R3)',
       'ecgdex-app · ecgdex-render · absence · §∅ · §🎫',
@@ -104900,6 +104927,39 @@
           };
           T.eq('full table · a saturated width names the saturation', tblNote(sat), SATNOTE);
           T.eq('full table · CONTROL keeps the plain note', tblNote(ctrl), 'Ventricular depolarisation width');
+          /* Residue 2026-12-01-ecgdex-short-qtc-and-high-correction-rate-carry-no-note — the QTc grade
+             had no lower limit, so 300 ms read `ok` on every surface. */
+          var qtRow = function (html, name) {
+            var i = html.indexOf('>' + name + '<');
+            return i < 0 ? '' : html.slice(i, html.indexOf('</tr>', i));
+          };
+          var withQt = function (b, f) {
+            return Object.assign({}, ctrl, { morph: Object.assign({}, ctrl.morph, { delin: Object.assign({}, dl, { qtcBazett: b, qtcFrid: f }) }) });
+          };
+          var tables = function (r) {
+            reset();
+            cap.renderMorph(r);
+            var iv = String(el('morphIntervals').innerHTML);
+            cap.renderTable(r);
+            var tb = String(el('tblBody').innerHTML);
+            return [iv, tb];
+          };
+          var shortQt = tables(withQt(300, 310)),
+            plainQt = tables(withQt(400, 395));
+          ['interval table', 'full table'].forEach(function (nm, k) {
+            ['QTc (Bazett)', 'QTc (Fridericia)'].forEach(function (lab) {
+              var sr = qtRow(shortQt[k], lab),
+                pr = qtRow(plainQt[k], lab);
+              T.ok(nm + ' · a short ' + lab + ' is graded warn and named short', /\bwarn\b/.test(sr) && sr.indexOf('short: at or below 360 ms') >= 0, sr.slice(0, 300));
+              T.ok(nm + ' · CONTROL a usual ' + lab + ' is ok with no short note', pr !== '' && !/\bwarn\b|\bbad\b/.test(pr) && pr.indexOf('short:') < 0, pr.slice(0, 300));
+            });
+          });
+          var corrRow = function (r) {
+            return qtRow(tables(Object.assign({}, ctrl, r))[1], 'Correction');
+          };
+          var hi = { correctionRate: 10, nCorrected: 100, nEctopyCorrected: 60, nLongShortCorrected: 10 };
+          T.ok('full table · a high correction rate states its cause', corrRow(hi).indexOf('60 sudden jumps · 10 long-short pairs · 30 weak signal') >= 0, corrRow(hi).slice(0, 300));
+          T.ok('full table · CONTROL a low rate states none', corrRow(Object.assign({}, hi, { correctionRate: 2.9 })).indexOf('Cause:') < 0);
         }
         var lbl = function (d) {
           var m = />(QRS [^<]*)</.exec(EU.medianBeatChart(BEAT, d));
