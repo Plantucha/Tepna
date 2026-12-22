@@ -2400,9 +2400,12 @@
   /* THE JUMP LIMIT of the 20 % test, chosen on nsrdb, mitdb and made-up records, then held once
      against slpdb by a stamped read (PASS). The limit is PD_JUMP_SCALE times the quartile deviation
      of the quiet beat-to-beat differences, over PD_JUMP_QUIET of them, and never above PD_JUMP_CAP
-     of the local median. A difference is quiet when neither of its two intervals fails the old rule. */
+     of the local median. A difference is quiet when neither of its two intervals fails the old rule.
+     A strong swing in a short record leaves too few quiet differences. The scale then comes from all
+     differences between two intervals in range, and from PD_JUMP_MIN of them at least (PDJ-1). */
   const PD_JUMP_SCALE = 7,
     PD_JUMP_QUIET = 91,
+    PD_JUMP_MIN = 30,
     PD_JUMP_CAP = 0.4;
   /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
   const _pdPct = (w, p) => {
@@ -2412,19 +2415,24 @@
     return w[lo] + (w[hi] - w[lo]) * (x - lo);
   };
   /** The per-beat jump limit. `d[i]` is vals[i] − vals[i−1], with d[0] = d[n] = 0. Null with fewer than
-   *  PD_JUMP_QUIET quiet differences: the caller then keeps the old rule.
+   *  PD_JUMP_MIN differences in range: the caller then keeps the old rule.
    *  @param {number[]} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @param {Uint8Array} hard 1 where the interval is out of range
    *  @returns {{d:Float64Array, th:Float64Array}|null} */
-  function _pdJumpLimit(v, f, m) {
+  function _pdJumpLimit(v, f, m, hard) {
     const n = v.length,
-      d = new Float64Array(n + 1),
-      g = [];
+      d = new Float64Array(n + 1);
+    let g = [];
     for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
     for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    if (g.length < PD_JUMP_QUIET) {
+      g = [];
+      for (let i = 1; i < n; i++) if (!hard[i] && !hard[i - 1] && isFinite(d[i])) g.push(i);
+      if (g.length < PD_JUMP_MIN) return null;
+    }
     const L = g.length;
-    if (L < PD_JUMP_QUIET) return null;
-    const H = PD_JUMP_QUIET >> 1,
-      w = new Float64Array(PD_JUMP_QUIET),
+    const H = Math.min(PD_JUMP_QUIET >> 1, L - 1), // the reflection below needs H < L
+      w = new Float64Array(2 * H + 1),
       q = new Float64Array(L);
     for (let j = 0; j < L; j++) {
       for (let k = -H; k <= H; k++) {
@@ -2518,9 +2526,9 @@
        Kestrel #18023, #18025). A person with strong rhythm changes moves 20 % from the local median in
        a smooth swing, and the old rule replaced those real beats. `_pdJumpLimit` takes the jump limit
        from the record's own quiet differences. An interval out of range is replaced as before. With
-       too few quiet differences the old rule applies. The RUN census below still reads `oldFlags`, so
+       fewer than PD_JUMP_MIN differences in range the old rule applies. The RUN census below still reads `oldFlags`, so
        a refusal of the old rule stays a refusal. */
-    const _jl = _pdJumpLimit(vals, oldFlags, meds);
+    const _jl = _pdJumpLimit(vals, oldFlags, meds, hard);
     for (let i = 0; i < n; i++) {
       if (!oldFlags[i]) continue;
       if (!hard[i] && _jl && Math.max(Math.abs(_jl.d[i]), Math.abs(_jl.d[i + 1])) <= _jl.th[i]) continue;
