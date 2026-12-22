@@ -119124,6 +119124,31 @@
          so `absent` moves and `checked`/`fail` do not — the caller decides severity from the STATUS
          string, which is why the label (not the counters) is the contract. Regrading it `reproducible`
          survived 053: the gate then claimed a fixture reproduced while uploads/ was never read. */
+      // An absent input makes the row a skip only when no present input changed (#19165). Both orders.
+      var IN1 = '1111000011112222',
+        IN2 = '3333000011112222';
+      var twoInputs = function (names, fhs) {
+        var ih = {};
+        names.forEach(function (n) {
+          ih[n] = IN1;
+        });
+        fhs['out.json'] = OUT;
+        return MG.gateBEvaluate({ 'out.json': { bundle: 'A.html', manifestHash: H, inputHashes: ih, outputHash: OUT } }, { 'A.html': H }, fhs);
+      };
+      [
+        ['a.csv', 'b.csv'],
+        ['b.csv', 'a.csv']
+      ].forEach(function (order) {
+        var r2 = twoInputs(order, { 'b.csv': IN2 });
+        T.ok(
+          'GATE B · a.csv absent and b.csv changed is input-drift, order ' + order.join(' '),
+          r2.results[0].status === 'input-drift' && r2.ok === false && r2.fail === 1 && r2.absent === 0,
+          JSON.stringify(r2.results[0])
+        );
+      });
+      var r2c = twoInputs(['a.csv', 'b.csv'], { 'b.csv': IN1 });
+      T.ok('GATE B · CONTROL · a.csv absent and b.csv unchanged stays a skip', r2c.results[0].status === 'input-absent' && r2c.fail === 0, JSON.stringify(r2c.results[0]));
+
       var bAbsent = MG.gateBEvaluate({ 'out.json': { bundle: 'A.html', manifestHash: H, inputHashes: {}, outputHash: OUT } }, { 'A.html': H }, {});
       T.eq('GATE B · an unreadable output is graded output-absent — never reproducible', bAbsent.results[0].status, 'output-absent');
       T.ok('GATE B · …counted as absent:1 and NOT as checked (a skip is not a verification)', bAbsent.absent === 1 && bAbsent.checked === 0, JSON.stringify(bAbsent));

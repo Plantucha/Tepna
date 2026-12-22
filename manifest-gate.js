@@ -386,26 +386,23 @@
             inNames = Object.keys(ih),
             bad = null,
             miss = null;
+          /* Read EVERY input. A changed file is a failure, also when a different input is absent. A loop
+             that stops at the first absent file lets the order of the list decide the verdict. */
           for (var i = 0; i < inNames.length; i++) {
             var f = inNames[i],
               now = fileHashes[f];
             if (now == null) {
-              miss = f;
-              break;
-            }
-            if (now !== ih[f]) {
-              bad = f;
-              break;
-            }
+              if (miss == null) miss = f;
+            } else if (now !== ih[f] && bad == null) bad = f;
           }
-          if (miss) {
-            status = 'input-absent';
-            detail = 'input ' + miss + ' not available';
-            absent++;
-          } else if (bad) {
+          if (bad) {
             status = 'input-drift';
             detail = 'input ' + bad + ' changed (' + fileHashes[bad] + ' \u2260 ' + ih[bad] + ')';
             fail++;
+          } else if (miss) {
+            status = 'input-absent';
+            detail = 'input ' + miss + ' not available';
+            absent++;
           } else {
             status = 'reproducible';
             detail = inNames.length + ' input(s) + output pinned @ ' + rec.manifestHash;
