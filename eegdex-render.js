@@ -358,6 +358,18 @@
     return own + ' · file ' + (src.sha16 || 'hash absent');
   }
 
+  /* THE POSITION INPUT, in words (row `2026-12-22-the-eeg-stage-net-reads-a-part-night-as-a-whole-night`).
+     The model reads one input that is no signal: the place of the epoch in the night, as `i / n` over
+     the epochs of the RECORDING (`eegdex-stage-model.js` `_rows`). The fit read whole nights. This node
+     cannot know that a recording is a part of a night, so it sets no limit of length and prints no
+     number: it says what the model assumed, on each night that a model staged. A given series and a
+     night with no model read no position, so they get no sentence. */
+  function positionNote(summary) {
+    var src = summary && summary.stageSource;
+    if (!src || src.kind !== 'model') return '';
+    return 'The model also reads the place of each epoch in the night, and it takes that place from this recording alone, from its first epoch to its last. The fit read whole nights. A recording of a part of a night is thus read as a whole night, and some of its epochs can get a different class than the whole night gives them.';
+  }
+
   function hypnoHtml(summary, truth) {
     var hyp = (summary && summary.hypnogram) || [];
     if (!hyp.length) return '<p class="eg-empty">No epochs to draw.</p>';
@@ -454,7 +466,8 @@
          series must see what it is not. */
       '<p class="chart-note">' +
       esc(
-        'What this series is not: it scores ONE EEG channel and it is not a polysomnogram score; the coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings; a frontal derivation recognises deep sleep less well than a central one; the model scores after the night and never during it; three of its own thresholds carry no citation this repository verified — the share of an epoch’s inputs that must be measured before a class is reported, and the widths of its short and long running means. No blind read has judged this port against an expert score, so every number taken from this series is graded experimental, and no agreement figure stands beside it.'
+        'What this series is not: it scores ONE EEG channel and it is not a polysomnogram score; the coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings; a frontal derivation recognises deep sleep less well than a central one; the model scores after the night and never during it; three of its own thresholds carry no citation this repository verified — the share of an epoch’s inputs that must be measured before a class is reported, and the widths of its short and long running means. No blind read has judged this port against an expert score, so every number taken from this series is graded experimental, and no agreement figure stands beside it.' +
+          (positionNote(summary) ? ' ' + positionNote(summary) : '')
       ) +
       '</p>' +
       tr
@@ -1631,6 +1644,7 @@
     SUMMARY_SLOTS: SUMMARY_SLOTS,
     hypnoHtml: hypnoHtml,
     modelLine: modelLine,
+    positionNote: positionNote,
     RELEASED: RELEASED,
     hypPer: hypPer,
     hypModal: hypModal,
