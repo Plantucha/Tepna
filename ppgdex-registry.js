@@ -206,7 +206,7 @@
       goodDirection: 'up',
       depth: 'advanced',
       evidence: 'measured',
-      cite: '3-LED optical consensus — % of kept beats where ≥2 of 3 photodiode channels place a systolic peak within ±50 ms (optical bSQI); direct quality statistic'
+      cite: '3-LED optical consensus — % of kept beats where ≥2 of 3 LED channels place a systolic peak within ±50 ms (optical bSQI); direct quality statistic'
     },
 
     ppiAgreementPct: {
