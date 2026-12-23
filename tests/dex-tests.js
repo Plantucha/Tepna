@@ -97915,6 +97915,7 @@
         // every hero number in the fleet now carries a badge
         var HEROES = [
           ['hrvdex-render.js', 'HRV Score'],
+          ['pulsedex-overview.js', 'rMSSD'],
           ['oxydex-render.js', 'Recovery Readiness'],
           ['cpapdex-render.js', 'residualAHI']
         ];
@@ -97923,16 +97924,6 @@
           if (!src) return;
           T.ok('§21 · ' + h[0] + ' badges its hero number (.ev-corner + evBadge)', /ev-corner/.test(src) && src.indexOf(h[1]) >= 0, 'hero still unbadged');
         });
-        /* The PulseDex card has no headline number since the HRV Score left (#19919, #20024). So it owes a
-           badge on each subscore, and a headline that comes back owes the row above again. */
-        var poHero = S['pulsedex-overview.js'];
-        if (poHero) {
-          T.ok(
-            '§21 · pulsedex-overview.js prints no headline number, and each subscore carries its badge',
-            !/class="readiness-score"/.test(poHero) && /class="rs-val [^"]*">\$\{evBadge\(s\.label\)\}/.test(poHero),
-            'a headline is back with no row in HEROES, or a subscore lost its badge'
-          );
-        }
         // the ladder is NEVER hand-typed into a status-hue pill
         ['hrvdex-render.js', 'pulsedex-overview.js', 'oxydex-render.js', 'cpapdex-render.js', 'glucodex-render.js', 'integrator-render.js'].forEach(function (f) {
           var src = S[f];
@@ -177874,14 +177865,20 @@
               return (h.match(/rs-val (\w+)/g) || []).join(' ');
             };
             var full = page({});
-            var RM = function (h) {
-              return (/rs-val (\w+)">[^]*?(\d+)<\/div><div class="rs-label">rMSSD</.exec(h) || []).slice(1).join(' ');
-            };
-            T.ok('PULSE-1 control · a 30 min reading prints its rMSSD with a grade, and no headline number', RM(full.hero) === 'ok 58' && !/readiness-score"/.test(full.hero), full.hero.slice(0, 400));
-            T.eq('PULSE-1 control · …and its tiles and subscores keep their grades', [full.tile('SDNN'), full.tile('rMSSD'), subs(full.hero)].join(' '), 'good good rs-val ok rs-val ok');
+            var BAND = /Reference band ≥35 ms/;
+            T.ok(
+              'PULSE-1 control · a 30 min reading prints its rMSSD and the reference band',
+              /readiness-score" style="color:var\(--status-ok\)">58 ms</.test(full.hero) && BAND.test(full.hero),
+              full.hero.slice(0, 400)
+            );
+            T.eq('PULSE-1 control · …and its tiles and subscore keep their grades', [full.tile('SDNN'), full.tile('rMSSD'), subs(full.hero)].join(' '), 'good good rs-val ok');
             var brief = page({ durMin: 0.2, N: 12 });
-            T.ok('PULSE-1 · a 12-beat reading keeps its value and loses its grade', RM(brief.hero) === 'neutral 58' && /needs ≥5 min/.test(brief.hero), brief.hero.slice(0, 400));
-            T.eq('PULSE-1 · every subscore is neutral', subs(brief.hero), 'rs-val neutral rs-val neutral');
+            T.ok(
+              'PULSE-1 · a 12-beat reading keeps its value and loses its band',
+              /color:var\(--text3\)">58 ms</.test(brief.hero) && !BAND.test(brief.hero) && /needs ≥5 min/.test(brief.hero),
+              brief.hero.slice(0, 400)
+            );
+            T.eq('PULSE-1 · every subscore is neutral', subs(brief.hero), 'rs-val neutral');
             T.eq('PULSE-1 · the KPI tiles are neutral, and Coverage keeps its grade', [brief.tile('SDNN'), brief.tile('rMSSD'), brief.tile('Coverage')].join(' '), 'neutral neutral good');
             T.ok('PULSE-1 · a neutral tile names the reason', /needs ≥5 min/.test(brief.kpi));
 
@@ -177899,8 +177896,12 @@
               T.ok('#19919 · the hero gives no advice for ' + c[0], p.hero.length > 200 && !ADVICE.test(p.hero), p.hero.slice(0, 500));
               T.ok('#19919 · …and the page names neither score', !/HRV Score|Stress</.test(p.hero + p.kpi) && !p.row('HRV Score') && !p.row('Stress est'));
             });
-            T.eq('#19919 · the hero grades the rMSSD with the limits of the table', [35, 34, 19].map((v) => RM(page({ dispRm: v }).hero)).join(' · '), 'ok 35 · warn 34 · bad 19');
-            T.eq('#19919 · a refused rMSSD prints no subscore', RM(page({ dispRm: null, hrvReason: 'clock-seam' }).hero), '');
+            T.eq(
+              '#19919 · the hero grades the rMSSD with the limits of the table',
+              [35, 34, 19].map((v) => /color:var\(--status-(\w+)\)/.exec(page({ dispRm: v }).hero)[1]).join(' '),
+              'ok caution concern'
+            );
+            T.ok('#19919 · the hero corner carries the badge of the metric it prints', /ev-corner">\$\{evBadge\('rMSSD'\)\}/.test((env.sources || {})['pulsedex-overview.js'] || ''));
             // Made-up intervals through the shipped compute(): the export holds neither value.
             var wave = [];
             for (var wi = 0; wi < 900; wi++) wave.push(950 + 45 * Math.sin(wi / 2.1));
@@ -178035,10 +178036,10 @@
             T.ok('PULSE-3 · neither is a constant series', !/clock seam/.test(noteOf('zero-variance')) && /no variability to report/.test(noteOf('zero-variance')));
             T.ok('PULSE-3 · an unknown token is printed as itself', !/clock seam/.test(noteOf('some-token')) && /\(some-token\)/.test(noteOf('some-token')));
             var noisy = page({ dispRm: 100, artifactPct: 31.18, nArtifact: 1871, N: 6000, health: 38 });
-            T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 ms and earns no grade', RM(noisy.hero) === 'neutral 100', noisy.hero.slice(0, 400));
+            T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 ms and earns no band', noisy.hero.indexOf('>100 ms</div>') > 0 && !BAND.test(noisy.hero), noisy.hero.slice(0, 400));
             T.eq('PULSE-3 · its rows are neutral, and Health still reports the fault', [noisy.row('rMSSD')[4], noisy.row('Artifacts')[4], noisy.row('Health')[4]].join(' '), 'neutral bad bad');
-            T.eq('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', [20, 20.01].map((v) => RM(page({ artifactPct: v }).hero)).join(' · '), 'ok 58 · neutral 58');
-            T.eq('PULSE-3 · a record kept at 60 % keeps its grade, 59.9 % does not', [60, 59.9].map((v) => RM(page({ coverage: v }).hero)).join(' · '), 'ok 58 · neutral 58');
+            T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', BAND.test(page({ artifactPct: 20 }).hero) && !BAND.test(page({ artifactPct: 20.01 }).hero));
+            T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', BAND.test(page({ coverage: 60 }).hero) && !BAND.test(page({ coverage: 59.9 }).hero));
 
             // ── PULSE-4 · removed rows are a loss, with or without a clock ──
             T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');
