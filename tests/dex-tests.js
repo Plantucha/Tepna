@@ -113314,10 +113314,10 @@
         return;
       }
       var A = function (path, size) {
-        return { status: 'A', path: path, size: size };
+        return { status: 'A', path: path, empty: size === null ? null : size === 0 };
       };
       var M = function (path) {
-        return { status: 'M', path: path, size: null };
+        return { status: 'M', path: path, empty: null };
       };
 
       // THE PLANT — the real shape, in miniature: the split leaves `Data` beside the bundle it broke off.
