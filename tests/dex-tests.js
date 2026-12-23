@@ -127095,9 +127095,9 @@
         );
       });
       /* A loss in each 10 s block (Tern #20296): no block is clean, so the median over the blocks cannot
-         remove it. `every` and `gone` are the losses in seconds; the clean host file has 0.1 s of jitter,
+         remove it. `every` and `gone` are the losses in seconds, `row` loses one row in each `row`; the clean host file has 0.1 s of jitter,
          one draw for each frame of 36 rows, which is how a strap sends them. */
-      var lossy = function (R, min, every, gone, host, jitter) {
+      var lossy = function (R, min, every, gone, host, jitter, row) {
         var a = 13,
           rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
           ep = [],
@@ -127109,6 +127109,7 @@
             late = (a / 4294967296) * jitter;
           }
           if (gone && sec % every >= every - gone) continue;
+          if (row && i % row === row - 1) continue;
           rows.push(new Date(T0 + Math.round((sec + late) * 1000)).toISOString().slice(0, 23) + ';' + (host ? '' : 800000000000000000n + BigInt(Math.round(sec * 1e9))) + ';' + (i % 3) + ';0;1000');
         }
         for (var e = 0; e < min; e += 5) ep.push({ tMin: e });
@@ -127118,10 +127119,11 @@
       [
         ['0.9 s lost in every 5 s, device clock', lossy(25.35, 60, 5, 0.9), 25.35, 0.01, 82],
         ['0.9 s lost in every 5 s, host stamps', lossy(25.35, 60, 5, 0.9, true), 25.35, 0.02, 82],
-        ['0.2 s lost in every 5 s, device clock', lossy(25.35, 60, 5, 0.2), 25.35, 0.01, 96]
+        ['0.2 s lost in every 5 s, device clock', lossy(25.35, 60, 5, 0.2), 25.35, 0.01, 96],
+        ['one row lost in each 30, device clock', lossy(25.35, 60, 0, 0, false, 0, 30), 25.35, 0.01, 96.7]
       ].forEach(function (c) {
         T.ok(c[0] + ' · the rate is the rate of the strap', Math.abs(c[1].fs - c[2]) <= c[3], c[1].fs);
-        T.ok(c[0] + ' · the covered share is the true one', c[1].cov && Math.abs(c[1].cov.observedPct - c[4]) <= 1, JSON.stringify(c[1].cov));
+        T.ok(c[0] + ' · the covered share is the true one', c[1].cov && Math.abs(c[1].cov.observedPct - c[4]) <= 0.3, JSON.stringify(c[1].cov));
       });
       var jit = lossy(202.77, 20, 0, 0, true, 0.1);
       T.ok('control · a clean 202.77 Hz file with jitter on its host stamps keeps its rate', Math.abs(jit.fs - 202.77) <= 0.5, jit.fs);

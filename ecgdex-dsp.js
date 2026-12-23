@@ -10258,10 +10258,11 @@
   }
 
   /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. The rate of a block is the
-     count of its kept steps divided by their sum (Tern #20296). A step above two median steps is a loss
-     and is left out: with a loss in most blocks, no median over the blocks can remove it. On host stamps
-     the arrival jitter alone makes such a step, so there a loss must also be longer than 0.5 s, and a
-     shorter loss on host stamps still lowers the rate. A stamp that steps back starts a new block, and
+     count of its kept steps divided by their sum (Tern #20296). A longer step is a loss and is left out:
+     with a loss in most blocks, no median over the blocks can remove it. On the device clock the limit
+     is 1.5 median steps, because one lost row makes a step of two (Tern #20318). On host stamps the
+     arrival jitter alone makes such steps, so there a loss is above two median steps and longer than
+     0.5 s, and a shorter loss on host stamps still lowers the rate. A stamp that steps back starts a new block, and
      a row with no stamp counts as a row. */
   function _accBlockRate(rows, onDevice) {
     var rates = [],
@@ -10278,7 +10279,7 @@
         .sort(function (a, b) {
           return a - b;
         });
-      var lim = 2 * per[per.length >> 1],
+      var lim = (onDevice ? 1.5 : 2) * per[per.length >> 1],
         count = 0,
         sum = 0;
       for (var k = 0; k < dt.length; k++) {
