@@ -317,7 +317,9 @@ RATCHET = {
     # or an equality against a string already proved non-empty. The ten encoding survivors the same diff
     # reported are NOT here: they are killed by one subprocess test that runs the module under
     # `-X warn_default_encoding -W error::EncodingWarning -X utf8=0` with `LC_ALL=C`.
-    "nightcheck.py": 4,
+    # 4 → 2 on 2026-12-22: `check_update_restart` keeps `links` and `idle` in a record for each
+    # update run, so the two initialisers that two rows named are gone and those rows excused nothing.
+    "nightcheck.py": 2,
     "nights_index.py": 6,
     "oxy_inventory.py": 4,
     "oxy_transfer.py": 1,

@@ -87,9 +87,13 @@ MARK_OFFLINE_OP = "offline-recording op"
 MARK_H10_TIMEOUT = "link error: TimeoutError"
 MARK_UPDATE = "tepna-update.sh"
 MARK_UPDATE_LINKS = "BLE links:"
-MARK_UPDATE_IDLE = "box is idle"
+# THE FULL SENTENCE (board #19510, U31-1). The deferral line of the update path ends with "until the
+# box is idle", so the three words alone matched the opposite decision.
+MARK_UPDATE_IDLE = "box is idle — restarting the daemon"
 RE_RTC_PUSH = re.compile(r"RTC pushed to host (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)")
 RE_UPDATE_RESTART = re.compile(r"tepna-update\.sh\[\d+\]: daemon restarted on (\w+)")
+RE_UPDATE_RUN = re.compile(r"tepna-update\.sh\[(\d+)\]: ")
+RE_OCCURRENCE = re.compile(r"\(occurrence (\d+) of this condition this run\)")
 RE_WATCHDOG_FIX = re.compile(r"(\S+) FIXING \(silent stream: (.*)\) — restart")
 RE_JOURNAL_LINE = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d+)[+-]\d{2}:?\d{2} \S+ (.*)")
 
@@ -749,27 +753,35 @@ def check_watchdog_false_restart(
 def check_update_restart(system: Sequence[Row]) -> Check:
     """8 · The auto-update path restarts the daemon in worn hours only when nobody wears a device.
 
-    A restart preceded by `box is idle` does not count: the update path saw no link and no recording,
-    which is the deferral working. Reading the links line alone made check 8 FAIL falsely on
-    2026-11-01, twice (§4 finding 3)."""
+    A restart preceded by `box is idle — restarting the daemon` does not count: the update path saw no
+    link and no recording, which is the deferral working. Reading the links line alone made check 8
+    FAIL falsely on 2026-11-01, twice (§4 finding 3).
+
+    EACH UPDATE RUN HAS ITS OWN LINES (board #19510, U31-1). The two facts stayed set from one run to
+    the next, so a line of a tick at 22:35 excused a forced restart at 23:30. A restart now reads the
+    lines of its own run only. The process number in the journal tag names the run."""
     lines, restarts, worn = [], 0, 0
-    links: str | None = None
-    idle = False
+    runs: dict[str, dict[str, Any]] = {}
     for t, m in system:
-        if MARK_UPDATE in m and MARK_UPDATE_LINKS in m:
-            links = m.split("]: ", 1)[-1]
-        if MARK_UPDATE in m and MARK_UPDATE_IDLE in m:
-            idle = True
+        tag = RE_UPDATE_RUN.search(m)
+        if not tag:
+            continue
+        run = runs.setdefault(tag.group(1), {"links": None, "idle": False})
+        if MARK_UPDATE_LINKS in m:
+            run["links"] = m[tag.end() :]
+        if MARK_UPDATE_IDLE in m:
+            run["idle"] = True
         found = RE_UPDATE_RESTART.search(m)
         if not found:
             continue
+        links, idle = run["links"], run["idle"]
         restarts += 1
         charger = bool(links and "charger" in links)
         in_worn_hours = t.hour >= UPDATE_WORN_FROM_HOUR or t.hour < UPDATE_WORN_TO_HOUR
         worn += int(in_worn_hours and not charger and not idle)
         why_line = links or ("box is idle: no link and no recording" if idle else "no links line")
         lines.append(f"- {t:%H:%M:%S} restart on `{found.group(1)[:9]}` · {why_line}")
-        links, idle = None, False
+        del runs[tag.group(1)]
     if not restarts:
         status, why = "NOT_APPLICABLE", "no auto-update restart in the window"
     elif worn:
@@ -792,21 +804,73 @@ def check_update_restart(system: Sequence[Row]) -> Check:
     ), lines or ["- no auto-update restart in the window"]
 
 
-def check_h10_connect_rate(capture: Sequence[Row], devices: Sequence[Device], hours: int) -> Check:
-    """9 · Fewer than 20 H10 connect timeouts in each clock hour (owner addition)."""
+def _logged_before(n: int) -> int:
+    """The occurrence number of the line that the daemon wrote before the line with number `n`.
+
+    `capture._log_link_error` writes the occurrences 1 to 9, then 25, 50, 75, then each 100. The
+    answer is the largest of those numbers below `n`, and 0 when there is none."""
+    return max((k for k in (*range(10), 25, 50, 75, *range(100, n, 100)) if k < n), default=0)
+
+
+def check_h10_connect_rate(
+    capture: Sequence[Row], devices: Sequence[Device], hours: int, system: Sequence[Row] = ()
+) -> Check:
+    """9 · Fewer than 20 H10 connect timeouts in each clock hour (owner addition).
+
+    A LINE IS NOT ONE TIMEOUT (board #19510, U31-2). The daemon writes the occurrences 1 to 9, then
+    25, 50, 75, then each 100, so a count of lines stops at 13 for the first 100 timeouts and the limit
+    of 20 was out of reach. Each line carries its occurrence number, and the number says how many
+    timeouts came with no line before it. Those go to the hour of the line when the line before it
+    is in the same hour. If it is not, no hour can take them. A run that reached occurrence 9 ends
+    with a line at 9 or above, and more timeouts with no line can follow that line. The count of
+    such a run is a lower bound, so the check gives UNKNOWN when no hour reached the limit. The number
+    starts at 1 again after a daemon restart, and the rule holds for each run.
+
+    A WINDOW WITH NO LINE IS NOT A WINDOW WITH NO TIMEOUT (board #20017). The number counts from the
+    daemon start, and that start can be before the window. A run that is past occurrence 9 writes no
+    line for as many as 99 timeouts. Only a line of the run that holds the window start says where its
+    number is. That run ends at the first daemon start of `system`. When it wrote no line, the check
+    gives UNKNOWN."""
     address = address_of(devices, "H10")
     # A Counter, not a dict with a 0 default: this is an accumulator over lines the journal HAS, and an
     # hour that appears in no line is absent from the result rather than a counted zero (§∅).
     per_hour: collections.Counter[str] = collections.Counter()
+    not_placed, lower_bound = 0, False
+    hits: list[tuple[str, int]] = []
+    first_start = min((t for t, m in system if MARK_DAEMON_START in m), default=None)
+    start_known = False
     for t, m in capture:
-        if MARK_H10_TIMEOUT in m and address and address in m.upper():
-            per_hour[t.strftime("%m-%d %H:00")] += 1
+        if not (MARK_H10_TIMEOUT in m and address and address in m.upper()):
+            continue
+        start_known = start_known or first_start is None or t < first_start
+        found = RE_OCCURRENCE.search(m)
+        hits.append((t.strftime("%m-%d %H:00"), int(found.group(1) if found else "1")))
+    # Each line with the line before it. The first line has none.
+    for last, (hour, n) in zip([None, *hits], hits):
+        before = _logged_before(n)
+        per_hour[hour] += 1
+        if last == (hour, before):
+            per_hour[hour] += n - before - 1
+        else:
+            not_placed += n - before - 1
+        lower_bound = lower_bound or n >= 9
     lines = [f"- {k}: {v}" for k, v in sorted(per_hour.items())]
+    if not_placed:
+        lines.append(f"- {not_placed} timeout(s) with no line and no known hour")
+    if lower_bound:
+        lines.append("- a run reached occurrence 9, so its count is a lower bound")
+    if address and not start_known:
+        lines.append("- the run at the window start wrote no H10 timeout line, so its count is not known")
     over = [k for k, v in per_hour.items() if v >= H10_TIMEOUT_PER_HOUR]
+    worst = max(per_hour.values(), default=0)
     if not address:
         status, why = "NOT_APPLICABLE", "no H10 address in the config, so no line can be attributed to it"
     elif over:
         status, why = "FAIL", f"{len(over)} hour(s) at or above {H10_TIMEOUT_PER_HOUR}"
+    elif lower_bound:
+        status, why = "UNKNOWN", "the journal holds fewer lines than timeouts, so the count is a lower bound"
+    elif not start_known:
+        status, why = "UNKNOWN", "the run at the window start wrote no line, so its count is not known"
     else:
         status, why = "PASS", None
     return _verdict(
@@ -821,9 +885,12 @@ def check_h10_connect_rate(capture: Sequence[Row], devices: Sequence[Device], ho
             "direction": "lte",
         },
         {
-            "total": sum(per_hour.values()),
-            "worst_hour": max(per_hour.values(), default=0),
+            "total": sum(per_hour.values()) + not_placed,
+            "worst_hour": worst,
             "hours_over": len(over),
+            "not_placed": not_placed,
+            "lower_bound": lower_bound,
+            "start_known": start_known,
         },
         why,
     ), lines or ["- no H10 connect timeout in the window"]
@@ -854,7 +921,7 @@ NEEDS = (
     (),
     ("watchdog log", "capture journal", "config"),
     ("system journal",),
-    ("capture journal", "config"),
+    ("capture journal", "system journal", "config"),
 )
 
 
@@ -880,7 +947,7 @@ def run(inputs: Inputs) -> list[Check]:
         check_coverage_census(inputs.files, inputs.devices),
         check_watchdog_false_restart(inputs.watchdog, inputs.capture, inputs.devices, inputs.t0, inputs.t1),
         check_update_restart(inputs.system),
-        check_h10_connect_rate(inputs.capture, inputs.devices, hours),
+        check_h10_connect_rate(inputs.capture, inputs.devices, hours, inputs.system),
     ]
     return [not_run_over_unread(c, needs, inputs.unread) for c, needs in zip(checks, NEEDS, strict=True)]
 
