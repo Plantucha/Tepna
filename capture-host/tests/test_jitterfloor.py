@@ -569,7 +569,7 @@ def test_a_night_of_zero_gaps_only_reports_no_claimable_floor(tmp_path, capsys):
     assert out["streams"] == {} and out["floor"] is None
     assert jf.main([str(tmp_path)]) == 1
     said = capsys.readouterr().out
-    assert "no positive host gap" in said and "no floor claimable" in said
+    assert "under 99 measured (positive) host gaps" in said and "no floor claimable" in said
 
 
 def test_one_zero_gap_does_not_stop_a_night_from_scoring(tmp_path):
@@ -971,6 +971,16 @@ def test_a_TIE_on_n_frames_KEEPS_THE_SESSION_ALREADY_HELD(tmp_path):
     _write_night(both, "b", b_lines)
     kept = jf.night_floor(both)["streams"]["Polar H10 X|ecg"]
     assert kept["jitter_ms"] == first["jitter_ms"], kept
+
+
+def test_the_file_with_more_MEASURED_gaps_wins_over_the_file_with_more_frames(tmp_path):
+    """Heron #20078. File `a` has 300 frames, but each pair of frames shares one host stamp, so it holds
+    149 measured gaps. File `b` has 200 frames and 199 measured gaps."""
+    paired = [_row(_stamp((i // 2) * 1.0), "Polar H10 X", "ecg", int(i * 0.5e9)) for i in range(300)]
+    _write_night(tmp_path, "a", paired)
+    _write_night(tmp_path, "b", _tie_stream("Polar H10 X", (3, -3), n=200))
+    kept = jf.night_floor(tmp_path)["streams"]["Polar H10 X|ecg"]
+    assert (kept["n_frames"], kept["n_measured"]) == (200, 199)
 
 
 def test_a_TIE_on_jitter_KEEPS_THE_FLOOR_ALREADY_HELD(tmp_path):

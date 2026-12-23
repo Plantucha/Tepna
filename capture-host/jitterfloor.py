@@ -367,9 +367,10 @@ def night_floor(night_dir: Path) -> dict:
         for key, rows in parse_pmdarrival(csv, offset_sec=_off, zone=_zone).items():
             r = stream_jitter(rows)
             if r is not None:
-                # a device+meas may span several session files; keep the best-sampled record
+                # a device+meas may span several session files; keep the record with the most MEASURED
+                # gaps. A long file of batches holds many frames and few gaps (Heron #20078).
                 prev = per_stream.get(key)
-                if prev is None or r["n_frames"] > prev["n_frames"]:
+                if prev is None or r["n_measured"] > prev["n_measured"]:
                     per_stream[key] = r
     floor = None
     for key, r in per_stream.items():
@@ -389,8 +390,8 @@ def main(argv: list[str]) -> int:
         return 0
     if result["floor"] is None:
         print(
-            "no stream yielded a jitter record — under %d frames, or no positive host gap to "
-            "fold; no floor claimable for this night" % MIN_FRAMES
+            "no stream yielded a jitter record — each has under %d frames or under %d measured "
+            "(positive) host gaps; no floor claimable for this night" % (MIN_FRAMES, MIN_FRAMES - 1)
         )
         return 1
     f = result["floor"]
