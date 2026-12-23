@@ -93775,6 +93775,154 @@
             _odSrc2 ? 'source present' : 'absent'
           );
 
+          /* ── OverDex page notes (board #20954 OV-3 to OV-6, ruling #20964) ─────────────────────────
+             Four places where the page hid what the run knew. Each helper is lifted from the shipped
+             source and EXECUTED on made-up input; the call sites are held by position. */
+          var _odFn = function (name) {
+            var s = _odSrc2 ? _liftFn(_odSrc2, name) : null;
+            if (!s) return null;
+            try {
+              return new Function('return (' + s + ');')();
+            } catch (_e) {
+              return null;
+            }
+          };
+          var _runSrc = _odSrc2 ? _liftFn(_odSrc2, 'runAndFuse') || '' : '';
+          T.ok('OV · overdex-app.js carries runAndFuse()', _runSrc.length > 0, _runSrc.length + ' chars lifted');
+
+          /* OV-6 · the apnea tile: a dash carries its reason, and a refused rate is a dash, not 0.0 */
+          var _tile = _odFn('apneaTileText');
+          T.ok('OV-6 · overdex-app.js carries apneaTileText()', typeof _tile === 'function', typeof _tile);
+          if (typeof _tile === 'function') {
+            var _t1 = _tile({ confirmedAHI: 7.5, confirmedAHIReportable: true, total: { desat: 40 } });
+            T.ok('OV-6 · a reportable index prints its number in amber with no reason', _t1.value === '7.5' && _t1.sub === '' && _t1.cls === 'amber', JSON.stringify(_t1));
+            var _t2 = _tile({ confirmedAHI: null, confirmedAHIReportable: false, confirmedAHIReason: 'no-overlap' });
+            T.ok('OV-6 · no overlap prints a dash and says so', _t2.value === '—' && _t2.sub === 'no recorded overlap to score' && _t2.cls === 'muted', JSON.stringify(_t2));
+            var _t3 = _tile({ confirmedAHI: null, confirmedAHIReportable: false, confirmedAHIReason: 'no-surge-population', total: { desat: 12 } });
+            T.ok('OV-6 · no surge population prints a dash and says so', _t3.value === '—' && _t3.sub === 'no autonomic surge in the overlap', JSON.stringify(_t3));
+            var _t4 = _tile({ confirmedAHI: null, confirmedAHIReportable: false, confirmedAHIReason: null });
+            T.ok('OV-6 · an index that is absent with no reason still says that it is not scored', _t4.value === '—' && _t4.sub === 'not scored', JSON.stringify(_t4));
+            var _t4b = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 0 } });
+            T.ok('OV-6 · a measured 0 over no desaturation keeps its number and says why', _t4b.value === '0.0' && _t4b.sub === 'no desaturation in the overlap', JSON.stringify(_t4b));
+            var _t4c = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 5 } });
+            T.ok('OV-6 · …and with desaturations present it borrows no reason', _t4c.value === '0.0' && _t4c.sub === '', JSON.stringify(_t4c));
+            var _t5 = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, confirmedAHIReason: null, total: { desat: 15 }, nullModel: { belowChance: true, expectedConfirmed: 0 } });
+            T.ok(
+              'OV-6 · a rate below chance prints a dash, never 0.0, with the expected count',
+              _t5.value === '—' && /below chance/.test(_t5.sub) && /expected 0 per night/.test(_t5.sub) && /not asserted/.test(_t5.sub),
+              JSON.stringify(_t5)
+            );
+            var _t6 = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 15 }, nullModel: { belowChance: true } });
+            T.ok(
+              'OV-6 · a null model with no expected count names the count as absent, not as a number',
+              _t6.value === '—' && /below chance/.test(_t6.sub) && !/expected \d/.test(_t6.sub),
+              JSON.stringify(_t6)
+            );
+            var _t7 = _tile(null);
+            T.ok('OV-6 · an absent apnea block prints a dash with a reason', _t7.value === '—' && _t7.sub.length > 0 && _t7.cls === 'muted', JSON.stringify(_t7));
+            T.ok('OV-6 · the tile is drawn from the helper', /apneaTileText\(ap\)/.test(_odSrc2) && !/apIdx\.toFixed/.test(_odSrc2), 'the old inline tile must be gone');
+          }
+
+          /* OV-5 · each run starts clean, and a host failure is named before the frame test */
+          var _clear = _odFn('clearRunState');
+          T.ok('OV-5 · overdex-app.js carries clearRunState()', typeof _clear === 'function', typeof _clear);
+          if (typeof _clear === 'function') {
+            var _its = [
+              { klass: 'raw', relPath: 'a.csv', runNote: 'unusable frame: old', computed: { x: 1 }, frame: { usable: false }, valid: { ok: false } },
+              { klass: 'ambiguous', relPath: 'b.csv', resolvedTo: { signalType: 'rr' }, skipped: false, runNote: 'run error: old' },
+              { klass: 'export', relPath: 'c.json', json: { node: 'OxyDex' } }
+            ];
+            _clear(_its);
+            T.ok(
+              'OV-5 · the note, the computed export, the frame and the validity of the last run are gone',
+              _its.every(function (x) {
+                return x.runNote == null && x.computed == null && x.frame == null && x.valid == null;
+              }),
+              JSON.stringify(_its)
+            );
+            T.ok(
+              'OV-5 · the routing of each file stays',
+              _its[0].klass === 'raw' && _its[1].resolvedTo.signalType === 'rr' && _its[1].skipped === false && _its[2].json.node === 'OxyDex' && _its[2].relPath === 'c.json',
+              JSON.stringify(_its)
+            );
+            var _iClear = _runSrc.indexOf('clearRunState(ITEMS)');
+            T.ok(
+              'OV-5 · runAndFuse clears the run state before it boots a host',
+              _iClear > 0 && _iClear < _runSrc.indexOf('ORCH.bootHosts('),
+              'clear=' + _iClear + ' boot=' + _runSrc.indexOf('ORCH.bootHosts(')
+            );
+          }
+          var _hostNote = _odFn('hostNote');
+          T.ok('OV-5 · overdex-app.js carries hostNote()', typeof _hostNote === 'function', typeof _hostNote);
+          if (typeof _hostNote === 'function') {
+            T.eq('OV-5 · a failed host is named with its error', _hostNote('rr', { rr: 'boot timeout' }), 'rr compute host unavailable: boot timeout');
+            T.eq('OV-5 · a host that booted gives no note', _hostNote('rr', { spo2: 'boot timeout' }), '');
+            T.eq('OV-5 · no failure table gives no note', _hostNote('rr', null), '');
+            var _iHost = _runSrc.indexOf('hostNote(sigType, hostFail)');
+            var _iAdapt = _runSrc.indexOf('REG.runAdapter(');
+            T.ok('OV-5 · the host failure is read before the first adapter runs', _iHost > 0 && _iAdapt > _iHost, 'hostNote=' + _iHost + ' runAdapter=' + _iAdapt);
+            /* The position alone lets a mutant drop the skip, and the adapter then overwrites the note.
+               The shipped block runs here inside a one-pass loop: a failed host must leave the loop body. */
+            var _hA = _runSrc.indexOf('var _hn = hostNote(');
+            var _hB = _runSrc.indexOf('var ctx = ', _hA);
+            var _hBlock = _hA > 0 && _hB > _hA ? _runSrc.slice(_hA, _hB) : null;
+            var _hRun = null;
+            if (_hBlock) {
+              try {
+                _hRun = new Function('hostNote', 'sigType', 'hostFail', 'it', 'var reached = false; for (var k = 0; k < 1; k++) { ' + _hBlock + ' reached = true; } return reached;');
+              } catch (_e) {
+                _hRun = null;
+              }
+            }
+            T.ok('OV-5 · the host block is extractable and evaluates', typeof _hRun === 'function', _hBlock == null ? 'markers absent' : _hBlock.length + ' chars');
+            if (typeof _hRun === 'function') {
+              var _hIt = { relPath: 'a.txt' };
+              T.eq('OV-5 · a file whose host failed does not reach its adapter', _hRun(_hostNote, 'rr', { rr: 'boot timeout' }, _hIt), false);
+              T.eq('OV-5 · …and its row names the host', _hIt.runNote, 'rr compute host unavailable: boot timeout');
+              var _hIt2 = { relPath: 'b.txt' };
+              T.eq('OV-5 · a file whose host booted goes on to its adapter with no note', [_hRun(_hostNote, 'rr', {}, _hIt2), _hIt2.runNote === undefined], [true, true]);
+            }
+          }
+
+          /* OV-3 · a failed host does not discard an export that is ready */
+          var _hostLine = _odFn('hostFailLine');
+          T.ok('OV-3 · overdex-app.js carries hostFailLine()', typeof _hostLine === 'function', typeof _hostLine);
+          if (typeof _hostLine === 'function') {
+            T.eq('OV-3 · each failed host is named with its error', _hostLine({ rr: 'boot timeout', spo2: 'no frame' }), 'compute host failed: rr (boot timeout); spo2 (no frame)');
+            T.eq('OV-3 · no failed host gives no text', _hostLine({}), '');
+            var _iBoot = _runSrc.indexOf('ORCH.bootHosts(');
+            var _iRoute = _runSrc.indexOf("setStatus('routing");
+            var _between = _iBoot > 0 && _iRoute > _iBoot ? _runSrc.slice(_iBoot, _iRoute) : null;
+            T.ok(
+              'OV-3 · the run does not stop between the host boot and the routing',
+              _between != null && !/\breturn\b\s*;/.test(_between),
+              _between == null ? 'markers absent' : 'no return in ' + _between.length + ' chars'
+            );
+            T.ok(
+              'OV-3 · the two end statuses each name the failed hosts',
+              (_runSrc.slice(_iRoute > 0 ? _iRoute : 0).match(/hostFailLine\(hostFail\)/g) || []).length >= 2,
+              'the nothing-fusible status and the fused status'
+            );
+          }
+
+          /* OV-4 · the ambiguous row prints what its run said */
+          var _detail = _odFn('runDetail');
+          T.ok('OV-4 · overdex-app.js carries runDetail()', typeof _detail === 'function', typeof _detail);
+          if (typeof _detail === 'function') {
+            var _escT = function (s) {
+              return String(s).replace(/</g, '&lt;');
+            };
+            var _sumT = function () {
+              return 'made-up summary';
+            };
+            var _d1 = _detail({ runNote: 'unusable frame: a<b', computed: { x: 1 } }, _escT, _sumT);
+            T.ok('OV-4 · a run note prints as a warning, escaped, and wins over the summary', /class="warn"/.test(_d1) && _d1.indexOf('a&lt;b') > 0 && _d1.indexOf('made-up summary') < 0, _d1);
+            var _d2 = _detail({ computed: { x: 1 } }, _escT, _sumT);
+            T.ok('OV-4 · a computed export prints its summary', /class="ok"/.test(_d2) && _d2.indexOf('made-up summary') > 0, _d2);
+            T.eq('OV-4 · a file that did not run prints nothing', _detail({}, _escT, _sumT), '');
+            T.ok('OV-4 · the ambiguous row calls it', /ambiguousControl\(it\)\s*\+\s*runDetail\(it,/.test(_odSrc2), 'ambiguousControl(it) + runDetail(it, …)');
+          }
+
           /* ── DEEP-AUDIT-II §10.4 · the app must RELEASE what the recording took ────────────────────
              `ECGDSP.planCompanionGraft` is a pure function and is well gated (12 assertions). The half
              that was blind is the APP's obligation to write `remaining` back: mutation-checked, dropping
@@ -149233,16 +149381,25 @@
       var emitArm = cut(OA, 'if (frame && frame.usable && valid.ok && ORCH.canEmit(sigType)) {', '\n        }\n      } catch (e) {');
       var nothingFusible = cut(OA, '    if (!exports.length) {', '\n    // ── feed the Integrator');
       var pill = cut(OA, "    setStatus(\n      'fused ' +", '\n    );');
-      T.ok('F1 · the three shipped blocks were extracted by anchor (emit arm, empty guard, done pill)', !!(emitArm && nothingFusible && pill), 'an anchor moved — re-read overdex-app.js');
-      if (emitArm && nothingFusible && pill) {
+      /* The two status blocks call `hostFailLine` since board #20954 OV-3. The helper is cut from the
+         shipped source and put in front of each block; `hostFail` is the new LAST parameter, so the
+         older calls below read as a run with no failed host. */
+      var hostLineBody = cut(OA, '  function hostFailLine(hostFail) {', '\n  }\n');
+      var hostLineSrc = hostLineBody ? hostLineBody + '\n  }' : null;
+      T.ok(
+        'F1 · the three shipped blocks were extracted by anchor (emit arm, empty guard, done pill)',
+        !!(emitArm && nothingFusible && pill && hostLineSrc),
+        'an anchor moved — re-read overdex-app.js'
+      );
+      if (emitArm && nothingFusible && pill && hostLineSrc) {
         var runEmit, runGuard, runPill;
         try {
           // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
           runEmit = new Function('ORCH', 'frame', 'valid', 'it', 'sigType', 'hostFail', 'exports', 'noExport', emitArm + '\nreturn { exports: exports, noExport: noExport, it: it };');
           // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
-          runGuard = new Function('exports', 'noExport', 'setStatus', 'renderManifest', 'renderFusion', nothingFusible);
+          runGuard = new Function('exports', 'noExport', 'setStatus', 'renderManifest', 'renderFusion', 'hostFail', hostLineSrc + '\n' + nothingFusible);
           // biome-ignore lint/security/noGlobalEval: the shipped page block is the subject under test
-          runPill = new Function('RECS', 'FUSION', 'noExport', 'setStatus', pill + '\n    );');
+          runPill = new Function('RECS', 'FUSION', 'noExport', 'setStatus', 'hostFail', hostLineSrc + '\n' + pill + '\n    );');
         } catch (e) {
           T.ok('F1 · the extracted blocks evaluate', false, String(e && e.message));
         }
@@ -149322,6 +149479,28 @@
           runPill([1], { findings: [] }, ['e.txt'], say);
           T.eq('F1 · a run with one refusal counts it beside the recordings', said[0], 'fused 1 recording · 0 findings · 1 file(s) measured nothing');
           T.eq('F1 · …and the pill is still the done tone, because the fusion did run', said[1], 'done');
+
+          /* OV-3 (board #20954) · a failed host is named in each end status, and it ends no run */
+          runPill([1, 2], { findings: [1] }, [], say, { rr: 'boot timeout' });
+          T.eq('OV-3 · a fusion of ready exports names the host that failed', said[0], 'fused 2 recordings · 1 finding · compute host failed: rr (boot timeout)');
+          runGuard(
+            [],
+            [],
+            say,
+            function () {},
+            function () {},
+            { rr: 'boot timeout', spo2: 'no frame' }
+          );
+          T.eq('OV-3 · with nothing to fuse the status names each failed host, not a wrong drop', said[0], 'compute host failed: rr (boot timeout); spo2 (no frame) · nothing fusible');
+          runGuard(
+            [],
+            ['a.txt'],
+            say,
+            function () {},
+            function () {},
+            { rr: 'boot timeout' }
+          );
+          T.ok('OV-3 · …and a file that measured nothing is still counted beside it', /^compute host failed: rr \(boot timeout\) · 1 file\(s\) ran/.test(String(said[0])), String(said[0]));
         }
       }
 
@@ -179972,49 +180151,55 @@
         T.eq('A1 · CONTROL · an ordinary stamp still formats from getUTC*', fmtClock(Date.UTC(2026, 5, 10, 22, 7)), '2026-06-10 22:07');
       }
 
-      /* A2 :777 — the confirmed-AHI tile. Mutant: `ap.confirmedAHI != null` → truthiness. An AHI of
-         0.0 is the BEST possible night and an ordinary one on CPAP; the mutant prints it as "—"
-         and drops the null-model line with it. */
-      var a2 = site('A2', /var apIdx = (ap && ap\.confirmedAHI != null \? ap\.confirmedAHI : null);/, 'ap');
+      /* A2 — the confirmed-AHI tile. Mutant: `ap.confirmedAHI == null` → falsiness. An AHI of 0.0
+         is a measured index, and the mutant prints it as an index that was not scored. The tile is
+         one helper since board #20954 OV-6, so the legs drive `apneaTileText` as shipped. */
+      var a2 = site('A2', / {2}(function apneaTileText\(ap\) \{[\s\S]*?\n {2}\})\n/, '');
+      var a2f = function (f) {
+        return f();
+      };
       T.ok(
         '🔴 A2 · a confirmed AHI of 0.0 is a MEASUREMENT, not an absence',
         a2.all(function (f) {
-          return f({ confirmedAHI: 0 }) === 0;
+          return a2f(f)({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 3 } }).value === '0.0';
         }),
-        JSON.stringify({ got: a2.one({ confirmedAHI: 0 }) })
+        JSON.stringify({ got: a2.n ? a2f(a2.one)({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 3 } }) : null })
       );
       T.ok(
-        'A2 · CONTROL · a measured 4.1 passes through, and a missing field is still null',
+        'A2 · CONTROL · a measured 4.1 passes through, and a missing field is still a dash',
         a2.all(function (f) {
-          return f({ confirmedAHI: 4.1 }) === 4.1 && f({}) === null && f(null) === null;
+          return a2f(f)({ confirmedAHI: 4.1, confirmedAHIReportable: true }).value === '4.1' && a2f(f)({}).value === '—' && a2f(f)(null).value === '—';
         }),
         'the guard still refuses an absent apnea block'
       );
 
-      /* A3 :793 — the below-chance caveat. Mutant: drop the `apNull && apNull.belowChance` terms,
-         so EVERY non-reportable index prints "below chance" whether its null model says so or not.
-         The distinguishing input is a non-reportable index whose null model does NOT. */
-      var a3 = site('A3', /\n {6}(apIdx != null && !apReportable && apNull && apNull\.belowChance \? '[^\n]+ : '')\n/, 'apIdx,apReportable,apNull');
+      /* A3 — the below-chance caveat. Mutant: drop the `nm && nm.belowChance` test, so EVERY
+         non-reportable index prints "below chance" whether its null model says so or not. The
+         distinguishing input is a non-reportable index whose null model does NOT. */
+      var a3in = function (idx, reportable, nm) {
+        return { confirmedAHI: idx, confirmedAHIReportable: reportable, nullModel: nm, total: { desat: 9 } };
+      };
       T.ok(
         '🔴 A3 · a non-reportable index whose null model is ABOVE chance prints no below-chance caveat',
-        a3.all(function (f) {
-          return f(3.2, false, { belowChance: false, expectedConfirmed: 2 }) === '';
+        a2.all(function (f) {
+          var r = a2f(f)(a3in(3.2, false, { belowChance: false, expectedConfirmed: 2 }));
+          return r.sub === '' && r.value === '3.2';
         }),
-        JSON.stringify({ got: a3.one(3.2, false, { belowChance: false, expectedConfirmed: 2 }) })
+        JSON.stringify({ got: a2.n ? a2f(a2.one)(a3in(3.2, false, { belowChance: false, expectedConfirmed: 2 })) : null })
       );
       T.ok(
         'A3 · CONTROL · when the null model DOES say below chance, the caveat is printed with its expectation',
-        a3.all(function (f) {
-          return f(3.2, false, { belowChance: true, expectedConfirmed: 2 }).indexOf('below chance · expected 2 per night') === 0;
+        a2.all(function (f) {
+          return a2f(f)(a3in(3.2, false, { belowChance: true, expectedConfirmed: 2 })).sub.indexOf('below chance · expected 2 per night') === 0;
         }),
-        JSON.stringify({ got: a3.one(3.2, false, { belowChance: true, expectedConfirmed: 2 }) })
+        JSON.stringify({ got: a2.n ? a2f(a2.one)(a3in(3.2, false, { belowChance: true, expectedConfirmed: 2 })) : null })
       );
       T.ok(
-        'A3 · CONTROL · a REPORTABLE index carries no caveat, and an absent index none either',
-        a3.all(function (f) {
-          return f(3.2, true, { belowChance: true }) === '' && f(null, false, { belowChance: true }) === '';
+        'A3 · CONTROL · a REPORTABLE index carries no caveat, and an absent index carries no below-chance one',
+        a2.all(function (f) {
+          return a2f(f)(a3in(3.2, true, { belowChance: true })).sub === '' && !/below chance/.test(a2f(f)(a3in(null, false, { belowChance: true })).sub);
         }),
-        'the first two terms still gate the sentence'
+        'the reportable test and the absent test come before the caveat'
       );
 
       /* A4 :818 — a matched-pair finding's confidence. Mutant: `f.conf == null` → truthiness. A

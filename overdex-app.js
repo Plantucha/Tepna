@@ -81,6 +81,71 @@
      folder name, so a bare " closed the attribute with no angle bracket involved. The canonical
      escaper covers & < > " ' — keeping this a one-line alias means every call site in this file is
      covered at once, and a future second escaper cannot drift from the first. */
+  /* ── WHAT THE RUN KNEW, THE PAGE SAYS (board #20954 OV-3 to OV-6, ruling #20964) ──────────────
+     Four pure helpers. Each one answers a place where the page hid a fact that the run held.
+
+     `clearRunState` — a note of the LAST run stayed on its row. A file that failed on the first
+     press and ran on the second showed "fused 3 recordings" above and the old failure on its row.
+     Each press now starts with no note, no computed export, no frame and no validity. The routing
+     of a file (its class, its confirmed vendor, its skip) is the reader's own work and stays. */
+  function clearRunState(items) {
+    (items || []).forEach(function (it) {
+      if (!it) return;
+      it.runNote = null;
+      it.computed = null;
+      it.frame = null;
+      it.valid = null;
+    });
+  }
+  /* `hostNote` — the frame test came first, so a file whose host did not boot was blamed on its
+     parser ("no parseRRInput in scope"). The host is the cause; it is named before an adapter runs. */
+  function hostNote(sigType, hostFail) {
+    return hostFail && hostFail[sigType] ? sigType + ' compute host unavailable: ' + hostFail[sigType] : '';
+  }
+  /* `hostFailLine` — when EVERY needed host failed, the run returned, and two node-exports that
+     needed no host went unfused. The run now goes on, and each end status carries this line. */
+  function hostFailLine(hostFail) {
+    var failed = Object.keys(hostFail || {});
+    if (!failed.length) return '';
+    return (
+      'compute host failed: ' +
+      failed
+        .map(function (t) {
+          return t + ' (' + hostFail[t] + ')';
+        })
+        .join('; ')
+    );
+  }
+  /* `runDetail` — the raw row printed its run note and the ambiguous row did not, so a confirmed
+     vendor whose file then failed showed only the two candidates. One helper serves both rows. */
+  function runDetail(it, escFn, summaryFn) {
+    if (it && it.runNote) return ' <span class="warn">· ' + escFn(it.runNote) + '</span>';
+    if (it && it.computed) return ' <span class="ok">· ' + escFn(summaryFn(it.computed)) + '</span>';
+    return '';
+  }
+  /* `apneaTileText` — ∅ the tile printed a bare dash for a refused index, and "0.0" for a rate
+     that the null model calls below chance, where the Integrator prints a dash with the reason. A
+     dash never stands alone. The reasons are those of `_ahiText` in integrator-render.js, which
+     this page does not carry. A non-reportable index that the null model does NOT call below
+     chance keeps its number and gets no borrowed caveat (mutation legs A2 and A3). */
+  function apneaTileText(ap) {
+    if (!ap) return { value: '—', sub: 'no apnea fusion on this run', cls: 'muted' };
+    if (ap.confirmedAHI == null || !isFinite(ap.confirmedAHI)) {
+      var r = ap.confirmedAHIReason;
+      return { value: '—', sub: r === 'no-overlap' ? 'no recorded overlap to score' : r === 'no-surge-population' ? 'no autonomic surge in the overlap' : 'not scored', cls: 'muted' };
+    }
+    var shown = Number(ap.confirmedAHI).toFixed(1);
+    if (ap.confirmedAHIReportable) return { value: shown, sub: '', cls: 'amber' };
+    var nm = ap.nullModel;
+    if (nm && nm.belowChance)
+      return {
+        value: '—',
+        sub: 'below chance · ' + (nm.expectedConfirmed != null ? 'expected ' + nm.expectedConfirmed + ' per night' : 'expected count not published') + ' · not asserted',
+        cls: 'muted'
+      };
+    return { value: shown, sub: ap.total && ap.total.desat === 0 ? 'no desaturation in the overlap' : '', cls: 'muted' };
+  }
+
   /* ── A CORRECTION APPLIED WITHOUT A FINDING (2026-12-01; CROSS-DEVICE-CLOCK-SKEW §3.1) ─────────
      The banner fires on `cs.findings`, which only the PAIRWISE detector writes. The POOLED path in
      `runFusion` can still shift an undisciplined node (`cs.applied`, source 'pooled') when the
@@ -550,6 +615,7 @@
     // co-load which is demonstrably present in the src.html, and the run continued while the file
     // vanished from exports[]. The needed hosts are now derived from what was actually dropped, so a
     // signal the orchestrator advertises via canEmit() is a signal it has really booted.
+    clearRunState(ITEMS);
     var needTypes = [];
     ITEMS.forEach(function (it) {
       var st = it.klass === 'raw' ? it.signalType : it.klass === 'ambiguous' && it.resolvedTo ? it.resolvedTo.signalType : null;
@@ -564,21 +630,11 @@
         if (b.ok) wins[b.type] = b.win;
         else hostFail[b.type] = b.error;
       });
-      // A failed host is reported against the files that needed it (below), NOT as a whole-run abort:
-      // one unavailable node must not discard the other signals in a mixed drop.
+      /* A failed host is reported against the files that needed it (below), NOT as a whole-run abort:
+         one unavailable node must not discard the other signals in a mixed drop. That held for one
+         failed host of two and not for ALL of them: the run returned here, and node-exports that
+         need no host went unfused (OV-3). The run goes on; each end status names the failed hosts. */
       var failed = Object.keys(hostFail);
-      if (failed.length === needTypes.length) {
-        setStatus(
-          'compute host failed: ' +
-            failed
-              .map(function (t) {
-                return t + ' (' + hostFail[t] + ')';
-              })
-              .join('; '),
-          'bad'
-        );
-        return;
-      }
       if (failed.length) setStatus(failed.length + ' host(s) unavailable — continuing with the rest', 'run');
     }
     setStatus('routing → running nodes → fusing…', 'run');
@@ -602,6 +658,11 @@
         } else if (it.klass === 'raw' || (it.klass === 'ambiguous' && it.resolvedTo)) {
           var adapter = it.klass === 'raw' ? it.adapter : it.resolvedTo.adapter;
           var sigType = it.klass === 'raw' ? it.signalType : it.resolvedTo.signalType;
+          var _hn = hostNote(sigType, hostFail);
+          if (_hn) {
+            it.runNote = _hn;
+            continue;
+          }
           var ctx = { files: [it.relPath] };
           // parse helpers the adapters need, taken from the host actually booted for this signal
           if (sigType === 'rr' && wins.rr) ctx.parseRRInput = wins.rr.parseRRInput;
@@ -716,14 +777,7 @@
               noExport.push(it.relPath);
             }
           } else {
-            it.runNote =
-              frame && !frame.usable
-                ? 'unusable frame: ' + (frame.reason || '?')
-                : valid && !valid.ok
-                  ? valid.errors.join('; ')
-                  : hostFail[sigType]
-                    ? sigType + ' compute host unavailable: ' + hostFail[sigType]
-                    : 'no compute path for ' + sigType;
+            it.runNote = frame && !frame.usable ? 'unusable frame: ' + (frame.reason || '?') : valid && !valid.ok ? valid.errors.join('; ') : 'no compute path for ' + sigType;
           }
         }
       } catch (e) {
@@ -732,10 +786,14 @@
     }
 
     if (!exports.length) {
+      var _hfNone = hostFailLine(hostFail);
       setStatus(
-        noExport.length
-          ? noExport.length + ' file(s) ran and their node compute answered no export — nothing fusible: ' + noExport.slice(0, 3).join(', ') + (noExport.length > 3 ? ', …' : '')
-          : 'nothing fusible — drop raw RR / O2Ring files or node-export JSON',
+        (_hfNone ? _hfNone + ' · ' : '') +
+          (noExport.length
+            ? noExport.length + ' file(s) ran and their node compute answered no export — nothing fusible: ' + noExport.slice(0, 3).join(', ') + (noExport.length > 3 ? ', …' : '')
+            : _hfNone
+              ? 'nothing fusible'
+              : 'nothing fusible — drop raw RR / O2Ring files or node-export JSON'),
         'bad'
       );
       renderManifest();
@@ -775,7 +833,8 @@
         FUSION.findings.length +
         ' finding' +
         (FUSION.findings.length === 1 ? '' : 's') +
-        (noExport.length ? ' · ' + noExport.length + ' file(s) measured nothing' : ''),
+        (noExport.length ? ' · ' + noExport.length + ' file(s) measured nothing' : '') +
+        (hostFailLine(hostFail) ? ' · ' + hostFailLine(hostFail) : ''),
       'done'
     );
   }
@@ -838,12 +897,12 @@
             esc(it.signalType) +
             '</span> ' +
             nodeLabel(it.node) +
-            (it.runNote ? ' <span class="warn">· ' + esc(it.runNote) + '</span>' : it.computed ? ' <span class="ok">· ' + esc(_computedDetail(it.computed)) + '</span>' : '') +
+            runDetail(it, esc, _computedDetail) +
             (it.frame && it.frame.provenance && it.frame.provenance.warnings && it.frame.provenance.warnings.length
               ? ' <span class="warn">· ' + esc(it.frame.provenance.warnings.join(' · ')) + '</span>'
               : '');
         else if (k === 'export') right = '<b>' + esc(it.node) + '</b> <span class="muted">' + (it.nRecs > 1 ? it.nRecs + ' recs' : '1 rec') + '</span>';
-        else if (k === 'ambiguous') right = ambiguousControl(it);
+        else if (k === 'ambiguous') right = ambiguousControl(it) + runDetail(it, esc, _computedDetail);
         else right = '<span class="muted">' + esc(it.note || '') + '</span>';
         html += '<div class="row">' + sealBadge(it) + '<span class="path">' + esc(it.relPath) + '</span><span class="rt">' + right + '</span></div>';
       });
@@ -1016,8 +1075,6 @@
       return f.belowChance;
     }).length;
 
-    var apIdx = ap && ap.confirmedAHI != null ? ap.confirmedAHI : null;
-    var apReportable = ap && ap.confirmedAHIReportable;
     var html =
       '<div class="fhead"><span class="eyebrow">fused result · Ganglior</span>' +
       '<h2>One folder in, one fused picture out</h2>' +
@@ -1027,13 +1084,8 @@
     html += stat('recordings fused', recs ? recs.length : nodes.length);
     html += stat('overlap, ≥2 nodes', w.overlapUnionMin != null ? w.overlapUnionMin + ' min' : '—');
     html += stat('cross-signal findings', fusion.findings.length, fusion.findings.length > nBelow ? 'teal' : 'muted', nBelow ? nBelow + ' at or below chance, not asserted' : '');
-    var apNull = ap && ap.nullModel;
-    html += stat(
-      'confirmed apnea idx',
-      apIdx == null ? '—' : apIdx.toFixed(1),
-      apReportable ? 'amber' : 'muted',
-      apIdx != null && !apReportable && apNull && apNull.belowChance ? 'below chance · expected ' + apNull.expectedConfirmed + ' per night · not asserted' : ''
-    );
+    var apTile = apneaTileText(ap);
+    html += stat('confirmed apnea idx', apTile.value, apTile.cls, apTile.sub);
     html += '</div>';
 
     /* CROSS-DEVICE-CLOCK-SKEW §3.1 on the Nights-page path: OverDex read no `clockSkew` at all, so a
