@@ -3935,7 +3935,7 @@
     /** @type {any} */ (out)._hasRange = motionHasRange(floor, qOf(0.95));
     for (const m of rawMot) {
       if (m.act == null) continue;
-      out.set(m.tMin.toFixed(1), +Math.max(0, Math.min(100, ((m.act - floor) / span) * 100)).toFixed(1));
+      out.set(m.tMin.toFixed(1), Math.max(0, Math.min(100, ((m.act - floor) / span) * 100))); // the export rounds it
     }
     return out;
   }
@@ -7624,7 +7624,11 @@
   /* INTEGRATOR-COMPARATORS A4 — THE MOTION VOTE HAS ONE RULE, and the export carries the answer. The
      Integrator compares this vote with the stage sources of the night, so it reads the vote and holds no
      copy of the two limits. `idx` is the motion index of the epoch, 0 to 100 on the scale of the night.
-     Between the limits the accelerometer declines to vote, and that is not a vote for sleep. */
+     Between the limits the accelerometer declines to vote, and that is not a vote for sleep.
+     The rule reads the index BEFORE rounding in the two places, the consensus of the node and the export.
+     A rounded 4.96 is 5.0 and 20.04 is 20.0, and each one then loses its vote.
+     The index puts the median of the night at 0 and the 95th percentile at 100. So the vote RANKS the windows
+     of one night: from about 5 % to 50 % of them read wake on every night that votes, and no share of it is time awake. */
   const MOTION_VOTE_WAKE = 20;
   const MOTION_VOTE_STILL = 5;
   const MOTION_VOTE_LABEL = { wake: 'Wake (motion)', ambiguous: 'Ambiguous', sleep: 'Sleep (still)' };
@@ -12747,7 +12751,7 @@
                spans no interval. */
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
             shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
-            motionIndex: _mot == null ? null : _mot,
+            motionIndex: _mot == null ? null : +_mot.toFixed(1),
             // Present only where absent strap rows cost this epoch its motion value.
             ...(_mot == null && _ax && _ax.motionCoverage && _ax.motionCoverage.refused.indexOf(e.tMin) >= 0 ? { motionIndexReason: _ax.motionCoverage.reason } : {}),
             ...epochMotionVote(_mot, _ax && _ax.motionVoteReason),

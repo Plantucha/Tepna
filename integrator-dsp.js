@@ -5232,7 +5232,11 @@ function _clsCells(ser, phaseMs, classOf) {
     });
 }
 /* Agreement beyond chance (Cohen's kappa) stands beside the plain share. A night is mostly sleep, so two sources
-   that both say "asleep" all night agree often and show nothing. Kappa refuses when either source names one class. */
+   that both say "asleep" all night agree often and show nothing. Kappa refuses when either source names one class.
+   Below 48 shared windows (4 h) it stands with a flag, and the card says "few windows". Two made-up sources, each correct in 90 % of the windows of a night
+   with 10 % wake, have a true kappa of 0.39. From 12 windows, 5 % to 95 % of the draws lie between -0.14 and 1.00, and
+   from 48 windows between 0.08 and 0.65 (review of A4, 20,000 draws for each count). The share keeps the floor of 12. */
+var CLS_KAPPA_FEW = 48;
 function _clsPair(a, b) {
   var byK = {},
     n = 0,
@@ -5264,6 +5268,7 @@ function _clsPair(a, b) {
     reason: few ? 'too-few-windows' : null,
     kappa: few || one ? null : +((same / n - pe) / (1 - pe)).toFixed(2),
     kappaReason: few ? 'too-few-windows' : one ? 'one-class-only' : null,
+    kappaFew: few || one ? null : n < CLS_KAPPA_FEW,
     table: Object.keys(table).map(function (key) {
       var p = key.split('|');
       return { a: p[0], b: p[1], n: table[key] };
@@ -5360,22 +5365,27 @@ function compareSleepSources(recs) {
           })
         : null;
   });
-  // The windows that every present source scored, and the share of them where all sources say the same.
+  /* The windows that every present source scored, and the share of them where all sources say the same. The chest
+     motion vote stays out: it ranks the windows of one night (accMotionVote in ecgdex-dsp.js), so its count of wake
+     windows is not time awake, and it would set a ceiling on this share. Its pairs stay. */
+  var states = g.src.filter(function (s) {
+    return s.id !== 'chest-motion';
+  });
   var seen = {};
-  g.src.forEach(function (s) {
+  states.forEach(function (s) {
     s.two.forEach(function (c) {
       if (c.cls != null) (seen[c.k] = seen[c.k] || []).push(c.cls);
     });
   });
   var full = Object.keys(seen).filter(function (k) {
-      return seen[k].length === g.src.length;
+      return seen[k].length === states.length;
     }),
     one = full.filter(function (k) {
       return seen[k].every(function (c) {
         return c === seen[k][0];
       });
     }),
-    enough = g.src.length > 1 && full.length >= RESP_PAIR_MIN;
+    enough = states.length > 1 && full.length >= RESP_PAIR_MIN;
   return {
     cellSec: CLS_CELL_MS / 1000,
     pairMin: RESP_PAIR_MIN,
@@ -5386,11 +5396,14 @@ function compareSleepSources(recs) {
     pairs: _clsPairs(g.src, 'two'),
     stagePairs: _clsPairs(g.src, 'three'),
     together: {
-      sources: g.src.length,
+      sources: states.length,
+      ids: states.map(function (s) {
+        return s.id;
+      }),
       n: full.length,
       same: one.length,
       pct: enough ? +((100 * one.length) / full.length).toFixed(1) : null,
-      reason: enough ? null : g.src.length > 1 ? 'too-few-windows' : 'one-source'
+      reason: enough ? null : states.length > 1 ? 'too-few-windows' : 'one-source'
     }
   };
 }

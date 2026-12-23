@@ -2437,7 +2437,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'ecg-network': { evidence: 'experimental', cite: 'ECGDex: the built-in stage network over the beat series.' },
     'eeg-network': { evidence: 'experimental', cite: 'EEGDex: the built-in stage network over the EEG.' },
     ring: { evidence: 'heuristic', cite: 'OxyDex: motion and pulse rate, two states. It reads still wake as asleep.' },
-    'chest-motion': { evidence: 'heuristic', cite: 'ECGDex: the motion of the chest accelerometer votes wake or still. It is not a sleep stager.' },
+    'chest-motion': { evidence: 'heuristic', cite: 'ECGDex: the motion of the chest accelerometer votes wake or still. The vote ranks the windows of one night. It is not a sleep stager.' },
     'ecg-posture': { evidence: 'experimental', cite: 'ECGDex: gravity direction on the chest strap. The posture name is a convention.' },
     'motion-posture': { evidence: 'experimental', cite: 'MotionDex: gravity direction on the accelerometer. The posture name is a convention.' }
   };
@@ -2613,7 +2613,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             '</td><td class="mono">' +
             esc(p.agreePct == null ? '\u2014 ' + _clsWhy(p.reason) : p.agreePct + ' %') +
             '</td><td class="mono">' +
-            esc(p.kappa == null ? '\u2014 ' + _clsWhy(p.kappaReason) : p.kappa.toFixed(2)) +
+            esc(p.kappa == null ? '\u2014 ' + _clsWhy(p.kappaReason) : p.kappa.toFixed(2) + (p.kappaFew ? ' (few windows)' : '')) +
             '</td><td class="mono">' +
             esc(p.n) +
             '</td></tr>'
@@ -2634,26 +2634,29 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       (t.pct == null
         ? ''
         : '<p class="fc-note">' +
-          _evBadge(
-            CLS_EV,
-            _clsWeakest(
-              c.sources.map(function (s) {
-                return s.id;
+          _evBadge(CLS_EV, _clsWeakest(t.ids)) +
+          esc(
+            t.ids
+              .map(function (id) {
+                return CLS_NAME[id];
               })
-            )
+              .join(', ')
           ) +
-          'All ' +
-          esc(t.sources) +
-          ' sources give the same answer in ' +
+          ' give the same answer in ' +
           esc(t.pct) +
           ' % of the ' +
           esc(t.n) +
-          ' windows that all of them scored.</p>') +
+          ' windows that all of them scored. The chest motion vote is not in this share.</p>') +
       '<h4>Asleep or awake over the night, 5-minute windows</h4>' +
       _clsSourceLegend(c.sources) +
       _clsLanes(c.sources, CLS_ORDER.sleep, c.cellSec, 'Asleep or awake over the night, one lane for each source') +
-      '<p class="fc-note">A night is mostly sleep, so two sources can agree often by chance. The \u03BA value takes that chance out: 0 is chance, and 1 is full agreement.</p>' +
+      '<p class="fc-note">A night is mostly sleep, so two sources can agree often by chance. The \u03BA value takes that chance out: 0 is chance, and 1 is full agreement. Below 48 shared windows (4 h) the table says "few windows", because the value can then change much by chance.</p>' +
       '<p class="fc-note">No source here is a sleep laboratory. Agreement does not show that a source is right. The ring and the motion vote both read still wake as sleep.</p>' +
+      (c.sources.some(function (s) {
+        return s.id === 'chest-motion';
+      })
+        ? '<p class="fc-note">The chest motion vote marks the windows that move most in this night. From about 5 % to 50 % of the windows read awake on every night, so its count is not time awake. A window between the two limits has no vote, so its pairs hold only the windows with a clear vote.</p>'
+        : '') +
       '</div>'
     );
   }
