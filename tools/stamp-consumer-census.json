@@ -38,6 +38,14 @@
       "readBy": "Magpie",
       "note": "Three reads of one filename stamp: the band probe at 386 builds its own `230000` field from a folder date, 506 converts `_wr.file_stamp`'s field through `floating_stamp_s`, and 2010 hands the same field to `strptime`, which raises on a calendar day `Date.UTC` would roll. The owner bounds the run and states the plausible year, so every one is anchored."
     },
+    "capture-host/stitch_31d.py": {
+      "reads": [
+        "time"
+      ],
+      "anchored": true,
+      "readBy": "Avocet",
+      "note": "READ 2026-12-22 (Avocet), the day the owner call entered the file. `_find_inputs` hands each whole basename to `writers.file_start_stamp` and sorts the files of a night by the start instant it returns. The owner anchors the stamp from the right and reads both name layouts. The value stays its 14-digit text: the module converts nothing and writes nothing from it. A name with no stamp sorts first. The row stamps in `_row_stamp` are a separate read and never touch a filename."
+    },
     "capture-host/timeline.py": {
       "reads": [
         "time"
