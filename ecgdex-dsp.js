@@ -3136,7 +3136,7 @@
       hrB = _bandResp(hrU, FS);
     // 3) respiration rate measured DIRECTLY from the EDR band (dominant period via
     // autocorrelation), not echoed from the Lomb hint. Center the phase analysis on it.
-    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10, 0.75);
+    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10, edrU);
     /* 🔴 REFUSE, DO NOT SUBSTITUTE (FOLLOWUPS §1.10, from §1.5's adjudication). This read
          `edrPeriod ? 60/edrPeriod : (respHint in 6..24 ? respHint : 15)`
        — two substitutions stacked behind a surfaced number, neither marked. The second is a bare
@@ -6393,7 +6393,7 @@
     };
   }
 
-  function _autocorrPeriod(x, fs, loSec, hiSec, thirdLimit) {
+  function _autocorrPeriod(x, fs, loSec, hiSec, beforeFilter) {
     // classic pitch-detection: autocorrelate, skip to the first negative-going zero
     // crossing (past the central lobe), then take the lag of the largest peak. Avoids
     // locking onto half-period sidelobes that fooled a naive global-max search.
@@ -6458,23 +6458,36 @@
        the first peak, so a chain of steps cannot lower it. A division of an integer lag rounds, so
        the test reads the neighbours of the rounded lag also. A step counts only when the lag gets
        smaller, so the loop always ends.
-       THE STEP TO ONE THIRD IS FOR THE ECG AMPLITUDE ONLY (Heron #20025, Tern #20029). The band
-       filter reduces a breath near 0.1 Hz much more than its third harmonic, so a slow breath with a
-       strong third harmonic can read three times its rate. The caller gives `thirdLimit`, the part of
-       the first peak that one third must pass; without it there is no step to one third. The chest
-       acceleration gives none. The ECG amplitude gives 0.75: on synthetic beats a true third read
-       0.76 to 1.00 of the peak.
-       KNOWN LIMIT: 0.75 does not remove the fault. Of 9 slow rates, 3 stay wrong at a third harmonic
-       of 0.6 of the breath amplitude, and 6 at 0.8. */
-    const top = best;
+       THE STEP TO ONE THIRD IS FOR THE ECG AMPLITUDE ONLY (Heron #20025, Tern #20029, #20120). The
+       band filter reduces a breath near 0.1 Hz much more than its third harmonic, so after the filter
+       a slow breath with a strong third harmonic looks like a fast breath. Before the filter it does
+       not. So the caller gives `beforeFilter`, the same series before the filter, and one third must
+       pass two tests. After the filter it is above 0.75 of the first peak: on synthetic beats a true
+       third read 0.76 to 1.00. Before the filter it is positive, and above 0.5 of the value at the
+       lag of the first peak. Without `beforeFilter` there is no step to one third; the chest
+       acceleration gives none.
+       KNOWN LIMIT: a slow amplitude drift lifts both values before the filter, so the second test can
+       pass wrongly. With a drift of 3 times the breath at a period of 90 s, made-up slow breaths with
+       a third harmonic of 0.8 still read wrong in 12 of 72 cases. */
+    const top = best,
+      topLag = bestLag;
+    const thirdHolds = (at) => {
+      if (!beforeFilter || !(ac[at] > 0.75 * top)) return false;
+      const m = beforeFilter.length;
+      let one = 0,
+        first = 0;
+      for (let i = 0; i + at < m; i++) one += beforeFilter[i] * beforeFilter[i + at];
+      for (let i = 0; i + topLag < m; i++) first += beforeFilter[i] * beforeFilter[i + topLag];
+      return one > 0 && one > 0.5 * first;
+    };
     for (let again = true; again; ) {
       again = false;
-      for (const k of thirdLimit == null ? [2] : [2, 3]) {
+      for (const k of [2, 3]) {
         const c = Math.round(bestLag / k);
         if (c < start || c > maxL) continue;
         let at = c;
         for (const l of [c - 1, c + 1]) if (l >= start && l <= maxL && ac[l] > ac[at]) at = l;
-        if (!(at < bestLag && ac[at] > (k === 3 ? thirdLimit : 0.5) * top)) continue;
+        if (at >= bestLag || !(k === 3 ? thirdHolds(at) : ac[at] > 0.5 * top)) continue;
         best = ac[at];
         bestLag = at;
         again = true;
