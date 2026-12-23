@@ -15,7 +15,8 @@
 #    reader fit a LINE through the offsets, which §7 forbids. So each stream carries two ClockOffset
 #    chunks of exactly 0, which say "already on the common clock" and leave that fit nothing to move.
 # 3. VALIDITY TRAVELS in a Markers stream beside each signal stream: one marker at each run start, and
-#    one at each span of the RUNS sidecar.
+#    one at each span of the RUNS sidecar. A sidecar that does not account for its stream gives a marker
+#    `runs-sidecar <fault>` (runs_sidecar.py).
 #
 # ⚠ A reader that de-jitters (pyxdf and EEGLAB do by default) refits a regular stream and can smear a
 # short gap. Load with `pyxdf.load_xdf(path, dejitter_timestamps=False)` to get the stamps as written.
@@ -36,6 +37,7 @@ from collections import Counter
 from typing import NamedTuple
 
 import night_edf as E
+import runs_sidecar
 from muse_athena import MOTION_HZ
 
 STREAMS = ("ECG", "PPG", "ACC", "GYRO", "MAG", "MOTION")
@@ -175,6 +177,7 @@ def load_stream(path: str) -> tuple[dict, Loaded | None]:
         return entry, None
     notes, counts = E.runs_annotations(base + "RUNS.txt", st, idx, t_ms, 1, rate)
     entry["runs_sidecar"] = dict(sorted(counts.items()))
+    entry["runs_fault"] = runs_sidecar.fault(base + "RUNS.txt", st.rows)
     whole = all(is_int32(col) for col in st.values)
     return entry, Loaded(st, m.group("model"), kind, rate, whole, idx, t_ms, kept, notes, counts)
 
@@ -188,6 +191,8 @@ def export_stream(path: str, fh, sid: int) -> dict:
         return entry
     name, st, kind, rate, idx, t_ms, counts = entry["source"], s.st, s.kind, s.rate, s.idx, s.t_ms, s.counts
     marks = [(t_ms[0], f"runs-{k} n={counts[k]}") for k in ("unplaced", "unreadable") if counts[k]]
+    if entry["runs_fault"]:
+        marks.append((t_ms[0], f"runs-sidecar {entry['runs_fault']}"))
     marks += [(t_ms[first], f"run-start samples={n}") for first, n in s.kept]
     marks += [(on, f"{label} duration_s={dur:.4f}") for _j, on, dur, label in s.notes]
     marks.sort(key=lambda mk: mk[0])

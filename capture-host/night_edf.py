@@ -13,6 +13,7 @@
 # 2. VALIDITY TRAVELS. Each span of the stream's RUNS sidecar becomes an EDF+ annotation over the same
 #    samples (`first_index`, `n_samples` are data-row positions in the stream file), so a stuck run stays
 #    marked in the export. A span whose index is ABSENT is counted and named at the file start.
+#    So is a sidecar that does not account for its stream (runs_sidecar.py).
 # 3. THE HOST AXIS GOVERNS THE RATE (Clock Contract §7). Device stamps place the samples inside a run.
 #    A record's onset is its first sample's device time plus the host-minus-device offset read off an
 #    axis: one anchor a minute (the median of that minute's per-record offsets), a RUNNING MEDIAN of
@@ -35,6 +36,8 @@ import struct
 import sys
 from array import array
 from collections import Counter
+
+import runs_sidecar
 
 AXIS_WIN = 21  # as `CK_AXIS_WIN` in clock.js — running-median width in anchors, odd so the median is a sample
 MIN_ANCHORS = 3  # Clock Contract §7: refuse an axis below three anchors
@@ -353,13 +356,16 @@ def export_file(path: str, out_dir: str) -> dict:
         return entry
     notes, counts = runs_annotations(base + "RUNS.txt", st, starts, onsets, spr, rate)
     file_notes = [f"runs-{k} n={counts[k]}" for k in ("unplaced", "unreadable") if counts[k]]
+    fault = runs_sidecar.fault(base + "RUNS.txt", st.rows)
+    if fault:
+        file_notes.append(f"runs-sidecar {fault}")
     out = os.path.join(out_dir, name[: -len(".txt")] + ".edf")
     try:
         quanta = write_edf(out, st, m.group("kind"), m.group("model"), rate, starts, onsets, notes, file_notes)
     except ValueError as exc:
         entry["refused"] = f"header-field: {exc}"
         return entry
-    entry.update(edf=os.path.basename(out), runs_sidecar=dict(sorted(counts.items())))
+    entry.update(edf=os.path.basename(out), runs_sidecar=dict(sorted(counts.items())), runs_fault=fault)
     entry["lossy"] = {n: q for n, q in zip(st.names, quanta) if q != 1.0}
     return entry
 

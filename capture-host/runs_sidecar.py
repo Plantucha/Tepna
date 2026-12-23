@@ -1,0 +1,43 @@
+# tepna-capture — runs_sidecar.py
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+#
+# Does a RUNS sidecar account for its stream? One rule for the night check and for every exporter, so
+# "examined, and nothing found" never reads the same as "never examined" (CLAUDE.md §∅).
+from __future__ import annotations
+
+import os
+import re
+
+#: `_RunSidecar.close` writes this line once per writer, last. A resumed file holds one per episode.
+_CLOSE = re.compile(rb"^# runs=\d+ errors=(\d+) examined=(\d+) channels=(\d+)$")
+
+
+def closes(path: str) -> list[tuple[int, int, int]]:
+    """Every close line of a RUNS sidecar as `(errors, examined, channels)`; empty when it has none."""
+    with open(path, "rb") as fh:  # bytes: a damaged row must not stop the read, and the line is ASCII
+        found = [_CLOSE.match(line) for line in fh]
+    return [(int(m[1]), int(m[2]), int(m[3])) for m in found if m]
+
+
+def fault(path: str, rows: int | None) -> str | None:
+    """Why this sidecar does not account for a stream of `rows` data rows, or None when it does.
+
+      · `absent`         — there is no sidecar, so nothing says that the stream was examined;
+      · `no-close-line`  — a killed writer leaves the header and loses the spans in its buffer;
+      · `errors=E examined=N of M` — each error is a span row that never landed. `examined`, summed
+        over the episodes, must equal rows x channels: a file whose first episode was killed and then
+        resumed carries a close line, and only the count shows the episode that has none. M reads
+        `unknown` when `rows` is None: the rows of the stream could not be counted.
+
+    Measured on the mirror, nights 2026-11-20 to 2026-12-22: 354 stream/sidecar pairs of the streams the
+    night check reads, 0 without a close line and 0 where the counts differ."""
+    if not os.path.exists(path):
+        return "absent"
+    found = closes(path)
+    if not found:
+        return "no-close-line"
+    errors, examined = sum(c[0] for c in found), sum(c[1] for c in found)
+    owed = None if rows is None else rows * max(c[2] for c in found)
+    if not errors and examined == owed:
+        return None
+    return f"errors={errors} examined={examined} of {'unknown' if owed is None else owed}"
