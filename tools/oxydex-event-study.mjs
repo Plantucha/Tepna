@@ -422,7 +422,11 @@ export function judgeMetric(a, read, gates, role = 'primary') {
   if (gates.includes('S') && !(a.stats.positives >= RULE.CLASS_FLOOR && a.stats.negatives >= RULE.CLASS_FLOOR))
     return no('UNKNOWN', 'gate S: ' + a.stats.positives + ' positive and ' + a.stats.negatives + ' negative records, the floor is ' + RULE.CLASS_FLOOR + ' of each');
   /* One value on each record gives no order of nights. That is a named outcome, and not "no gain". */
-  if (a.distinct.est < 2) return { status: 'FAIL', missed: [], refShare, outcome: 'no-answer', reason: 'the index did not answer: it has one value on each record' };
+  /* No order of nights is no rank correlation, so each gate that reads one is missed. The FAIL then holds its missed gates. */
+  if (a.distinct.est < 2) {
+    const unread = gates.split('').filter((g) => g in GATE_INTERVAL);
+    return { status: 'FAIL', missed: unread, refShare, outcome: 'no-answer', reason: 'the index did not answer: it has one value on each record, gate(s) missed: ' + unread.join(', ') };
+  }
   if (a.distinct.ref < 2) return no('UNKNOWN', 'the reference has one value on each record');
   for (const [g, k] of Object.entries(GATE_INTERVAL)) {
     if (gates.includes(g) && !a.ci[k]) return no('UNKNOWN', 'no interval for ' + k + ': ' + a.droppedDraws[k] + ' draws gave no value, the limit is ' + 100 * RULE.DRAW_DROP_MAX + ' % of the draws');
@@ -1080,7 +1084,11 @@ export function selftest() {
     flatA.stats,
     flatA.droppedDraws
   ]);
-  ok('and its outcome is "the index did not answer", not no-gain', flatJ.outcome === 'no-answer' && /did not answer/.test(flatJ.reason), flatJ);
+  ok(
+    'and its outcome is "the index did not answer", not no-gain',
+    flatJ.outcome === 'no-answer' && /did not answer/.test(flatJ.reason) && flatJ.status === 'FAIL' && flatJ.missed.join() === 'R,C',
+    flatJ
+  );
   /* 12 records, 2 with a value over 0: about 9 % of the draws hold only zeros */
   const mostZero = agreement(
     Array.from({ length: 12 }, (_, i) => ({ ref: 1 + i, cmp: 12 - i, est: i > 9 ? i : 0 })),
