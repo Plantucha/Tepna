@@ -231,7 +231,7 @@ export function classify(commit) {
  * commit in the same PR that removes it — the history keeps the cause, the tree shows nothing. This
  * judges the COMMIT, so the shape is refused where it is introduced rather than where it is noticed.
  *
- * @param {{subject: string, files: Array<{status: string, path: string, size: (number|null)}>}} commit
+ * @param {{subject: string, files: Array<{status: string, path: string, empty: (boolean|null)}>}} commit
  * @returns {{verdict: string, reason: string, rootAdds: number, emptyRootAdds: Array<string>}}
  *
  * verdict is one of:
@@ -250,11 +250,11 @@ export function classifyRootAdd(commit) {
     return { verdict: 'not-applicable', reason: 'adds no top-level file', rootAdds: 0, emptyRootAdds: [] };
   }
 
-  /* `size === null` means the I/O layer could not read the blob (a dangling or rewritten object).
+  /* `empty === null` means that the I/O layer had no blob id for the path (a submodule link, for one).
      It is NOT treated as zero: a detector that cannot measure must not convict — §∅, absence is not
      a value. Such a commit reads 'unmeasured' below, never 'clean', and the reason names the path. */
-  const unreadable = rootAdds.filter((f) => f.size == null).map((f) => f.path);
-  const empty = rootAdds.filter((f) => f.size === 0).map((f) => f.path);
+  const unreadable = rootAdds.filter((f) => f.empty == null).map((f) => f.path);
+  const empty = rootAdds.filter((f) => f.empty === true).map((f) => f.path);
 
   /* AN UNREAD SIZE IS NOT A CLEAN ONE (Tern batch 109 A6). The summary line counts `clean` as "every
      top-level add carries bytes", so a commit with an unread blob reads `unmeasured`, never `clean`. */
@@ -294,22 +294,10 @@ const git = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 6
 /** Read one commit into the shape `classify` expects. */
 export function readCommit(sha) {
   const subject = git(['log', '-1', '--format=%s', sha]).trim();
-  /* `-z` (Tern batch 109 A6): without it git QUOTES a path that holds a special byte, and the quoted
-     form went to `cat-file` as the blob name, which failed, so the size read null. */
-  const files = parseNameStatusZ(git(['show', '--name-status', '-z', '--format=', '-m', '--first-parent', sha]));
-  for (const f of files) {
-    const path = f.path;
-    /* SIZE only for top-level adds — the only files `classifyRootAdd` can convict, and a blob read per
-       file over all history would be the expensive way to learn nothing. `null` on an unreadable blob,
-       never 0: a detector that cannot measure must not convict (§∅). */
-    if (f.status.startsWith('A') && !path.includes('/')) {
-      try {
-        f.size = Number(git(['cat-file', '-s', `${sha}:${path}`]).trim());
-      } catch {
-        f.size = null;
-      }
-    }
-  }
+  /* The raw form carries the blob id of each path, and the id of a 0-byte blob is one fixed value. So
+     the scan learns "empty" from the tree alone and opens no old file. A clone without old blobs
+     (`filter: blob:none`) answers as a full one does. `-z` keeps a path with a special byte as it is. */
+  const files = parseRawZ(git(['show', '--raw', '--no-abbrev', '-z', '--format=', '-m', '--first-parent', sha]), emptyBlobId());
   const commit = { sha, subject, files };
   /* A4: read the version on both sides only for a commit that removes a changeset, the only kind a
      release can be. `undefined` when either side cannot be read: the pure core then keeps its rule. */
@@ -326,23 +314,34 @@ export function readCommit(sha) {
   return commit;
 }
 
-/** Parse `git show --name-status -z` into [{status, path, from?, size}]. R and C rows carry two paths. */
-export function parseNameStatusZ(out) {
+/** The id of the 0-byte blob, from git itself, so a repository with another hash gives its own. */
+let emptyId = null;
+function emptyBlobId() {
+  emptyId ??= execFileSync('git', ['hash-object', '-t', 'blob', '--stdin'], { input: '', encoding: 'utf8' }).trim();
+  return emptyId;
+}
+
+/**
+ * Parse `git show --raw --no-abbrev -z` into [{status, path, from?, empty}]. R and C rows carry two paths.
+ * `empty` is null when the entry is no blob: a submodule link (mode 160000) or a removed path (id of zeros).
+ */
+export function parseRawZ(out, emptyBlob) {
   const tok = String(out).split('\0');
   const files = [];
   for (let i = 0; i < tok.length; ) {
-    const status = tok[i].trim();
-    if (!status) {
+    const m = /^\s*:(\d{6}) (\d{6}) ([0-9a-f]+) ([0-9a-f]+) ([A-Z]\d*)$/.exec(tok[i]);
+    if (!m) {
+      if (tok[i].trim()) throw new Error(`a raw diff entry that this reader does not know: ${JSON.stringify(tok[i].slice(0, 80))}`);
       i += 1;
       continue;
     }
-    if (/^[RC]/.test(status)) {
-      if (i + 2 < tok.length) files.push({ status, from: tok[i + 1], path: tok[i + 2], size: null });
-      i += 3;
-    } else {
-      if (i + 1 < tok.length) files.push({ status, path: tok[i + 1], size: null });
-      i += 2;
-    }
+    const [, , mode, , id, status] = m;
+    const empty = mode === '160000' || /^0+$/.test(id) ? null : id === emptyBlob;
+    const two = /^[RC]/.test(status);
+    const last = i + (two ? 2 : 1);
+    if (last >= tok.length) throw new Error(`a raw diff entry with no path: ${tok[i].trim()}`);
+    files.push(two ? { status, from: tok[i + 1], path: tok[i + 2], empty } : { status, path: tok[i + 1], empty });
+    i = last + 1;
   }
   return files;
 }
@@ -376,8 +375,8 @@ export function selftest() {
     ran += 1;
     if (!cond) fail.push(what);
   };
-  const A = (path, size) => ({ status: 'A', path, size });
-  const M = (path) => ({ status: 'M', path, size: null });
+  const A = (path, size) => ({ status: 'A', path, empty: size === null ? null : size === 0 });
+  const M = (path) => ({ status: 'M', path, empty: null });
 
   // 1 · THE PLANT. The real shape: an unquoted `Data Unifier.html` splits, so a 0-byte `Data` is added
   //     at the root beside the modified bundle. This is 6a2bf810 and d0e67d0c in miniature.
@@ -446,7 +445,7 @@ export function selftest() {
   /* 6 · THE FIRST DETECTOR. `classify()` had no leg: the live history scan was its only witness, and a
      shape the history never held could not red it (Shrike MUT commit-shape :171). A release needs BOTH
      halves, so each half alone must still convict. */
-  const D = (path) => ({ status: 'D', path, size: null });
+  const D = (path) => ({ status: 'D', path, empty: null });
   const bump = LEDGER.map((p) => M(p));
   ok(classify({ subject: 'release: v1.2.3', files: [D('changes/a.md'), ...bump] }).verdict === 'release', 'classify · changesets only plus a full version bump is a release');
   ok(
@@ -472,7 +471,7 @@ export function selftest() {
 
   /* ── Tern batch 109 CS-2 ── */
   {
-    const D = (path) => ({ status: 'D', path, size: null });
+    const D = (path) => ({ status: 'D', path, empty: null });
     const ledger = LEDGER.map((p) => M(p));
     ok(/no range/.test(bareRangeRefusal(['--range']) || '') && /no range/.test(bareRangeRefusal(['--range', '']) || ''), 'a bare or empty --range refuses, never a scan of all history');
     const bareRun = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--json', '--range'], { encoding: 'utf8' });
@@ -488,18 +487,41 @@ export function selftest() {
     ok(still.verdict === 'FLAGGED' && /did not/.test(still.reason), 'A4 · a touched ledger with an unmoved version is FLAGGED and says so');
     ok(classify({ subject: 'release: v9', versionBumped: true, files: [D('changes/x.md'), ...ledger] }).verdict === 'release', 'A4 CONTROL · a moved version is a release');
     // A5 · a rename out of changes/ removes a changeset.
-    const ren = { status: 'R100', from: 'changes/x.md', path: 'docs/x.md', size: null };
+    const ren = { status: 'R100', from: 'changes/x.md', path: 'docs/x.md', empty: null };
     ok(classify({ subject: 'x', files: [ren] }).verdict === 'FLAGGED', 'A5 · a changeset renamed out of changes/ joins the population, and is not clean');
     ok(
-      classify({ subject: 'x', files: [{ status: 'R100', from: 'changes/x.md', path: 'changes/y.md', size: null }] }).verdict === 'not-applicable',
+      classify({ subject: 'x', files: [{ status: 'R100', from: 'changes/x.md', path: 'changes/y.md', empty: null }] }).verdict === 'not-applicable',
       'A5 CONTROL · a rename inside changes/ removes no changeset'
     );
     // A6 · -z parsing keeps a special path verbatim, and an unread size is not clean.
-    const z = parseNameStatusZ('\nA\0Data Unifier.html\0R087\0changes/a.md\0docs/a.md\0M\0caf\u00e9.md\0');
+    const E = 'e'.repeat(40);
+    const X = 'a'.repeat(40);
+    const O = '0'.repeat(40);
+    const z = parseRawZ(
+      `\n:000000 100644 ${O} ${X} A\0Data Unifier.html\0:100644 100644 ${X} ${X} R087\0changes/a.md\0docs/a.md\0:100644 100644 ${X} ${X} M\0caf\u00e9.md\0:000000 100644 ${O} ${E} A\0Data\0:000000 160000 ${O} ${X} A\0sub\0:100644 000000 ${E} ${O} D\0gone\0`,
+      E
+    );
     ok(
-      z.length === 3 && z[0].path === 'Data Unifier.html' && z[1].from === 'changes/a.md' && z[1].path === 'docs/a.md' && z[2].path === 'caf\u00e9.md',
+      z.length === 6 && z[0].path === 'Data Unifier.html' && z[1].from === 'changes/a.md' && z[1].path === 'docs/a.md' && z[2].path === 'caf\u00e9.md',
       'A6 · -z output parses to verbatim paths, with both sides of a rename'
     );
+    ok(z.map((f) => f.status).join(' ') === 'A R087 M A A D', 'each raw entry keeps its status');
+    ok(z.map((f) => String(f.empty)).join(' ') === 'false false false true null null', 'the blob id tells an empty file; a submodule link and a removed path have no answer');
+    ok(classifyRootAdd({ subject: 'x', files: z }).emptyRootAdds.join() === 'Data', 'the parsed entry of a 0-byte file convicts by name');
+    ok(parseRawZ('', E).length === 0, 'an empty commit has no entries');
+    for (const [bad, why] of [
+      ['A\0x.md\0', 'the older name-status form'],
+      [`:000000 100644 ${O} ${X} A\0`.slice(0, -1), 'an entry with no path']
+    ]) {
+      let threw = false;
+      try {
+        parseRawZ(bad, E);
+      } catch {
+        threw = true;
+      }
+      ok(threw, `the reader stops on ${why}, and never reads it as no change`);
+    }
+    ok(emptyBlobId() === 'e69de29bb2d1d6434b8b29ae775ad8c2e48c5391' || emptyBlobId().length === 64, 'git names the id of the 0-byte blob');
     ok(classifyRootAdd({ subject: 'x', files: [A('README.md', null)] }).verdict === 'unmeasured', 'A6 · a top-level add with no size read is UNMEASURED, never clean');
     ok(classifyRootAdd({ subject: 'x', files: [A('README.md', 12)] }).verdict === 'clean', 'A6 CONTROL · a measured non-empty add is clean');
   }
