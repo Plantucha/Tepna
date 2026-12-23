@@ -1694,6 +1694,33 @@ def test_run_oxyii_reports_the_ppg_frame_ledger_at_session_end(tmp_path, monkeyp
     assert "PPG frames —" in msg, "the counted half of the report must reach the log"
     assert "quantization — not lost frames" in msg
     assert "declared" in msg and "truncated" in msg
+    assert "in no valid frame" not in msg, "a clean link reports no lost byte"
+
+
+def test_run_oxyii_reports_the_bytes_that_were_in_no_valid_frame(tmp_path, monkeypatch, caplog):
+    """A cut frame left no trace: the decoder refused it and nothing counted it. The second reply here
+    loses its tail, so the session names the bytes, and the replies after it are all kept."""
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    sent = []
+
+    def reply():
+        hdr = bytearray(24)
+        hdr[6], hdr[8], hdr[10], hdr[13] = 96, 55, 1, 90
+        hdr[0:4] = (900 + len(sent)).to_bytes(4, "little")
+        frame = oxyii.encode(oxyii.OP_LIVE, bytes(hdr) + (60).to_bytes(2, "little") + bytes(range(60)))
+        sent.append(frame[:-20] if len(sent) == 1 else frame)
+        return sent[-1]
+
+    c = FakeGattClient()
+    c.on_live = lambda data: c.notify(0, reply()) if data[1] == oxyii.OP_LIVE else None
+    _inject_connect_scan(monkeypatch, c)
+    _stop_after(monkeypatch, 9)
+    caplog.set_level(logging.INFO)
+    _run(capture.run_oxyii(_o2dev(name="Ring", streams=["spo2", "ppg"]), str(tmp_path)))
+    assert len(sent) >= 4, "frames after the cut one must reach the reader"
+    assert f"Ring: {len(sent[1])} byte(s) from the ring were in no valid frame" in caplog.text
 
 
 def test_E11_the_ring_writes_ONE_ARRIVAL_ROW_PER_PPG_FRAME_on_the_shared_axis(tmp_path, monkeypatch):

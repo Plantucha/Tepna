@@ -251,6 +251,20 @@ def test_the_dirty_check_measures_the_TREE_not_the_ref(box):
     assert r.returncode == 1 and "uncommitted" in r.stderr
 
 
+@pytest.mark.parametrize("age_h, named", [(None, False), (1, False), (23, False), (25, True), (2900, True)])
+def test_a_git_lock_older_than_one_day_is_named_and_stays(box, age_h, named):
+    """Git skips its clean-up with no message while this lock exists, so the store grows."""
+    lock = box["repo"] / ".git" / "gc.pid.lock"
+    if age_h is not None:
+        lock.write_text("")
+        at = time.time() - age_h * 3600
+        os.utime(lock, (at, at))
+    r = _run(box)
+    assert r.returncode == 0, r.stderr
+    assert (f"WARN: {lock} is older than one day" in r.stderr) is named
+    assert lock.exists() is (age_h is not None)
+
+
 def test_a_checkout_on_another_branch_is_refused(box):
     _git(box["repo"], "checkout", "-q", "-b", "experiment")
     r = _run(box)

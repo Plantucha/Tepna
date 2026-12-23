@@ -92,6 +92,7 @@ def assemble_live(
     rows_lost: int | None = None,
     flush_failures: int | None = None,
     sibling_artifacts: "list[str] | None" = None,
+    ended: str | None = None,
 ) -> ae.AcquisitionEvidence:
     """Normalize ONE live Polar stream artifact into an `AcquisitionEvidence`.
 
@@ -195,6 +196,8 @@ def assemble_live(
             "rows_lost": rows_lost,
             "flush_failures": flush_failures,
             "stopped_cleanly": stopped_cleanly,
+            # why the session ended (`session_end`), None from a caller that does not say
+            "ended": ended,
             "negotiated_hz": negotiated_hz,
             # see the docstring: ownership, never an acquisition claim. The primary is dropped because
             # the envelope around this key already names it as `artifact_path`.

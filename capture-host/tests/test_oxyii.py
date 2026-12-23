@@ -1125,3 +1125,73 @@ def test_get_info_the_rtc_year_window_is_2000_to_2255_INCLUSIVE(year, month, day
     rtc = oxyii.parse_get_info(bytes(p))["rtc"]
     assert (rtc is not None) is has_rtc
     assert rtc is None or (rtc["year"], rtc["month"], rtc["day"]) == (year, month, day)
+
+
+# ── a frame is taken only when it validates ───────────────────────────────────────────────────────────
+
+
+def _twelve_frames():
+    """Frames of the live shape. Byte i of frame k differs per frame, and 0xA5 occurs inside payloads."""
+    return [oxyii.encode(oxyii.OP_LIVE, bytes((k * 37 + i * 11) % 256 for i in range(144)), seq=k) for k in range(12)]
+
+
+@pytest.mark.parametrize("cut", [1, 2, 7, 8, 40, 100, 143, 144, 145, 149, 150, 151])
+def test_one_cut_frame_costs_that_frame_only(cut):
+    """The cut frame still declares its full length, so it reaches into the next frame. Taking both away
+    cost two frames or more. Each notification here is one frame, as on the link."""
+    frames = _twelve_frames()
+    r = oxyii.Reassembler()
+    got = []
+    for k, f in enumerate(frames):
+        got += r.feed(f[:-cut] if k == 4 else f)
+    assert got == frames[:4] + frames[5:]
+    assert r.dropped_bytes == len(frames[4]) - cut, "each byte of the cut frame is counted, and no other"
+
+
+def test_no_cut_drops_nothing():
+    frames = _twelve_frames()
+    r = oxyii.Reassembler()
+    assert r.feed(b"".join(frames)) == frames
+    assert r.dropped_bytes == 0
+
+
+def test_a_false_lead_byte_with_a_long_length_does_not_hold_the_frames_after_it():
+    """Junk that starts with 0xA5 and declares 2000 bytes is under MAX_FRAME_LEN, so the length test lets
+    it through. Byte 2 is not the complement of byte 1, so it is no header."""
+    junk = bytes([0xA5, 0x04, 0x00, 0x00, 0x00, 0xD0, 0x07])
+    frames = _twelve_frames()
+    r = oxyii.Reassembler()
+    assert r.feed(junk + b"".join(frames)) == frames
+    assert r.dropped_bytes == 7
+
+
+def test_junk_with_no_lead_byte_is_counted():
+    r = oxyii.Reassembler()
+    assert r.feed(b"\x00\x11\x22") == []
+    assert r.feed(b"\x33\x44" + oxyii.encode(oxyii.OP_LIVE, b"\x01")) == [oxyii.encode(oxyii.OP_LIVE, b"\x01")]
+    assert r.dropped_bytes == 5
+
+
+def test_an_implausible_length_drops_one_byte_and_the_frame_after_it_is_kept():
+    head = bytes([0xA5, 0x04, 0xFB, 0x00, 0x00, 0xFF, 0xFF])
+    good = oxyii.encode(oxyii.OP_LIVE, b"\x01\x02")
+    r = oxyii.Reassembler()
+    assert r.feed(head + good) == [good]
+    assert r.dropped_bytes == 7
+
+
+# ── the reassembler drops one byte at a time ─────────────────────────────────────────────────────────
+@pytest.mark.parametrize("payload", [b"\x01" * 9, b""], ids=["implausible length", "wrong checksum"])
+def test_a_false_lead_byte_directly_before_a_frame_costs_one_byte(payload):
+    """The byte 0xA5 stands directly in front of a frame, and the opcode of the frame makes the two look
+    like one header. The bytes of the frame then stand in the length field. Two bytes dropped lose the
+    true lead byte, and a loop that stops leaves the frame in the buffer until the next notification."""
+    good = oxyii.encode(0x5A, payload)
+    r = oxyii.Reassembler()
+    assert r.feed(b"\xa5" + good) == [good]
+    assert r.dropped_bytes == 1 and len(r.buf) == 0
+
+
+def test_a_byte_next_to_the_lead_byte_is_dropped_at_once():
+    r = oxyii.Reassembler()
+    assert r.feed(b"\xa6") == [] and (r.dropped_bytes, len(r.buf)) == (1, 0)

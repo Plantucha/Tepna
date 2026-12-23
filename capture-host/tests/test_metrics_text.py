@@ -95,10 +95,10 @@ tepna_loop_stalls 2
 # HELP tepna_loop_ticks Event-loop ticks since the daemon started.
 # TYPE tepna_loop_ticks gauge
 tepna_loop_ticks 100
-# HELP tepna_storage_free_gigabytes Free space on the captures volume, GB.
+# HELP tepna_storage_free_gigabytes Free space on the captures volume, GiB (1024^3 bytes).
 # TYPE tepna_storage_free_gigabytes gauge
 tepna_storage_free_gigabytes 36.5
-# HELP tepna_storage_total_gigabytes Size of the captures volume, GB.
+# HELP tepna_storage_total_gigabytes Size of the captures volume, GiB (1024^3 bytes).
 # TYPE tepna_storage_total_gigabytes gauge
 tepna_storage_total_gigabytes 232.2
 # HELP tepna_storage_low 1 when free space is below the retention floor.

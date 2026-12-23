@@ -169,10 +169,11 @@ class _FakeFs:
     """Stands in for PolarPsFtp: records the ops, answers a scripted status."""
 
     calls: list = []
+    links: list = []
     status = (True, "RR_INTERVAL")
 
     def __init__(self, address, adapter=None):
-        pass
+        _FakeFs.links.append((address, adapter))
 
     async def __aenter__(self):
         return self
@@ -194,6 +195,7 @@ class _FakeFs:
 @pytest.fixture()
 def fake_fs(monkeypatch):
     _FakeFs.calls = []
+    _FakeFs.links = []
     _FakeFs.status = (True, "RR_INTERVAL")
     monkeypatch.setattr(ps, "PolarPsFtp", _FakeFs)
     return _FakeFs
@@ -215,7 +217,56 @@ def test_control_stop_reads_back_too(fake_fs):
     fake_fs.status = (False, None)
     out = _run(ps.recording_control("AA", "stop"))
     assert fake_fs.calls == [("stop",), ("status",)]
-    assert out == {"recording_on": False, "sample_data_identifier": None, "readback": True}
+    assert out == {
+        "recording_on": False,
+        "sample_data_identifier": None,
+        "readback": True,
+        "write_answered": True,
+    }
+
+
+@pytest.mark.parametrize("action", ["start", "stop"])
+def test_control_a_write_with_no_answer_is_read_back_on_a_new_link(fake_fs, monkeypatch, caplog, action):
+    """The device accepts the write and its answer does not arrive. The caller learned `TimeoutError`
+    only, so a recording that nobody knew of held the one slot of the H10."""
+    links = []
+
+    async def enter(self):
+        links.append(self)
+        return self
+
+    async def silent(self, *a, **kw):
+        fake_fs.calls.append((action, links.index(self)))
+        raise asyncio.TimeoutError
+
+    async def status(self):
+        fake_fs.calls.append(("status", links.index(self)))
+        return action == "start", None
+
+    monkeypatch.setattr(fake_fs, "__aenter__", enter)
+    monkeypatch.setattr(fake_fs, f"{action}_recording", silent)
+    monkeypatch.setattr(fake_fs, "recording_status", status)
+    with caplog.at_level("WARNING", logger="polar_psftp"):
+        out = _run(ps.recording_control("AA", action, adapter="hci7"))
+    assert fake_fs.calls == [(action, 0), ("status", 1)], "one write, and the status on the second link"
+    assert fake_fs.links == [("AA", "hci7")] * 2, "the two links go to the same device through the same radio"
+    assert out == {
+        "recording_on": action == "start",
+        "sample_data_identifier": None,
+        "readback": True,
+        "write_answered": False,
+    }
+    assert any(f"AA: no answer to the recording {action}" in r.getMessage() for r in caplog.records)
+
+
+def test_control_a_refusal_by_the_device_goes_up_and_reads_nothing_back(fake_fs, monkeypatch):
+    async def refuse(self, *a, **kw):
+        raise RuntimeError("PS-FTP error 201")
+
+    monkeypatch.setattr(fake_fs, "start_recording", refuse)
+    with pytest.raises(RuntimeError, match="PS-FTP error 201"):
+        _run(ps.recording_control("AA", "start"))
+    assert fake_fs.calls == []
 
 
 def test_control_refuses_an_unknown_action_before_any_op(fake_fs):

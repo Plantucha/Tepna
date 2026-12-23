@@ -127,8 +127,10 @@ def _day(start_ms, *, session=True):
     return _m(2, _f(2, start_ms) + _f(4, 479) + sess)
 
 
-def _spool(tmp_path, rounds):
-    """A spool store on disk: `rounds` is a list of (filename, bytes or None for an absent file)."""
+def _spool(tmp_path, rounds, kinds=()):
+    """A spool store on disk: `rounds` is a list of (filename, bytes or None for an absent file).
+    `kinds` maps a filename to its spool type, or to None for a row that predates the field."""
+    kinds = dict(kinds)
     root = tmp_path / "spool"
     (root / "committed").mkdir(parents=True)
     with open(root / "cpap_spool_ledger.jsonl", "w") as fh:
@@ -137,6 +139,10 @@ def _spool(tmp_path, rounds):
                 (root / "committed" / name).write_bytes(raw)
             # the row's cursor is the BLOCK start, the same for every round of one block
             row = {"file": name, "spool_type": "Summary", "committed_cursor": "20261003", "round": i}
+            if name in kinds:
+                row["spool_type"] = kinds[name]
+            if row["spool_type"] is None:
+                del row["spool_type"]
             fh.write(json.dumps(row) + "\n")
     return str(root)
 
@@ -519,3 +525,27 @@ def test_a_record_with_no_session_does_not_end_the_round(tmp_path):
     """A record with no session is skipped; the records after it in the same round still count."""
     root = _spool(tmp_path, [("r0.bin", _day(NOON, session=False) + _day(NOON + 86400000))])
     assert ad.decoded_spool_days(root) == ["2026-10-04"]
+
+
+def test_a_round_of_another_spool_type_names_no_night(tmp_path):
+    """One ledger holds every spool type. The other rounds are other messages: read as Summary, one of
+    them gave a night the device never listed, and an absent one hid the whole inventory."""
+    root = _spool(
+        tmp_path,
+        [("s.bin", _day(NOON)), ("u.bin", _day(NOON + 86400000)), ("gone.bin", None)],
+        kinds={"u.bin": "UsageEvents-TherapyStatusEvents", "gone.bin": "RespiratoryEvents-TherapyEvents"},
+    )
+    assert ad.spool_nights(root) == (["2026-10-03"], True)
+
+
+def test_a_row_with_no_spool_type_is_a_summary_round(tmp_path):
+    """The rows from before the field existed. `cpap_spool.last_committed_cursor` reads them the same way."""
+    root = _spool(tmp_path, [("old.bin", _day(NOON))], kinds={"old.bin": None})
+    assert ad.spool_nights(root) == (["2026-10-03"], True)
+
+
+def test_a_summary_round_with_bytes_outside_the_schema_is_not_consulted(tmp_path):
+    """A night can stand in the bytes that nobody read, so the list is partial (§∅)."""
+    root = _spool(tmp_path, [("r0.bin", _day(NOON) + _f(99, 1))])
+    assert ad.decoded_spool_days(root) is None
+    assert ad.spool_nights(root) == ([], False)

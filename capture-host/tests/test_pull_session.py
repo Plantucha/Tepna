@@ -1338,6 +1338,46 @@ def test_probe_discards_a_frame_that_does_not_decode(monkeypatch, capsys):
     assert "NO non-live reply" in capsys.readouterr().out
 
 
+def _refuse_op(monkeypatch, op):
+    """The decoder answers None for each frame of `op`. The reassembler drops a damaged frame itself, so
+    the wire can no longer show a caller that answer; the decoder still states it as a possible one."""
+    real = oxyii.decode
+    refused = []
+
+    def decode(frame):
+        if frame[1] == op:
+            refused.append(frame)
+            return None
+        return real(frame)
+
+    monkeypatch.setattr(oxyii, "decode", decode)
+    return refused
+
+
+def test_probe_leaves_out_a_frame_that_the_decoder_refuses(monkeypatch, capsys):
+    """The frame itself is good here, so only the guard of the caller can leave it out."""
+    refused = _refuse_op(monkeypatch, oxyii.OP_PPG_FILE_LIST)
+    _probe_ble(monkeypatch, _ProbeRing(reply=b"\x01"))
+    assert _run(pull_session.probe_ppg_list("AA:BB:CC:DD:E0:10")) == []
+    assert len(refused) == 1 and "NO non-live reply" in capsys.readouterr().out
+
+
+def test_a_pull_leaves_out_a_frame_that_the_decoder_refuses(tmp_path, monkeypatch):
+    """One live frame in front of each reply. The decoder refuses it, and the pull still ends whole."""
+
+    class _Chatty(FakeRing):
+        async def write_gatt_char(self, char, frame, response=None):
+            self.notify(0, oxyii.encode(oxyii.OP_LIVE, b"\x00"))
+            await super().write_gatt_char(char, frame, response=response)
+
+    refused = _refuse_op(monkeypatch, oxyii.OP_LIVE)
+    ring = _Chatty(["20260719010000"], b"\x01\x03" + b"y" * 90)
+    _install(monkeypatch, ring)
+    got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
+    assert len(got) == 1 and len(_dat(tmp_path)) == 1
+    assert len(refused) == len(ring.writes)
+
+
 def test_probe_ADAPTER_PIN_actually_reaches_the_scanner_and_the_client(monkeypatch):
     """🔴 THE SURVIVOR THAT MATTERED. Dropping `**kw` from `BleakClient(...)` — which deletes the
     adapter pin outright — passed all five earlier probe tests, because they observed the OUTPUT and

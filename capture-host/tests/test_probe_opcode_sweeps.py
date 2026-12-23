@@ -347,7 +347,7 @@ def test_oxyii_skips_every_known_op():
 
 
 class _RingClient:
-    def __init__(self, responders=(), live=b"\xa5\x04\xfb\x01\x00\x02\x00\x11\x22\x00"):
+    def __init__(self, responders=(), live=oxs.oxyii.encode(oxs.oxyii.OP_LIVE, b"\x11\x22", flag=1)):
         self.responders, self.live, self.writes, self._cb = set(responders), live, [], None
         self.is_connected = True
 

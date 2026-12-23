@@ -132,6 +132,8 @@ class EventRecorder:
         self.record_error: str | None = None  # class name of the LAST sidecar write error; None if none
         self.record_errors = 0  # notifications that did not reach the sidecar
         self.zle_value: int | None = None  # last _ZLE value seen; None until one arrives
+        self.zle_first_value: int | None = None  # the level of the FIRST report, which is no edge
+        self.zle_rising_edges = 0  # more than one, or one after a first level of 1, is a mask pause
         self.zle_rising_host: float | None = None  # FIRST rising edge (data begins)
         self.zle_falling_host: float | None = None  # LAST falling edge (data ends)
         self.zle_rising_report: str | None = None
@@ -182,13 +184,17 @@ class EventRecorder:
     def _note_zle(self, value: int, host_epoch: float, report_time) -> None:
         prev = self.zle_value
         self.zle_value = value
+        if prev is None:
+            self.zle_first_value = value
         if prev is None or prev == value:
             # The first value is a LEVEL, not an edge: a session that starts with _ZLE already 1 has no
             # rising edge to report, and fabricating one at subscribe time would be a stamp nobody took.
             return
         self.zle_edges += 1
-        if value == 1 and self.zle_rising_host is None:
-            self.zle_rising_host, self.zle_rising_report = host_epoch, report_time
+        if value == 1:
+            self.zle_rising_edges += 1
+            if self.zle_rising_host is None:
+                self.zle_rising_host, self.zle_rising_report = host_epoch, report_time
         elif value == 0:
             self.zle_falling_host, self.zle_falling_report = host_epoch, report_time
 
@@ -230,8 +236,13 @@ class EventRecorder:
     def snapshot(self) -> dict:
         """The witness record that rides the gap-accounting line and the acquisition envelope. Every
         absent measurement is None — a delta over a missing edge is not 0 seconds of disagreement."""
-        start_host, start_source = self._witness(self.zle_rising_host, WITNESS_START_FALLBACK, self.status_first)
-        stop_host, stop_source = self._witness(self.zle_falling_host, WITNESS_STOP_FALLBACK, self.status_last)
+        # An edge is a boundary only when the level agrees. A session that opened at level 1 began before
+        # its first rising edge, and that edge ends a mask pause. A session that ended at level 1 had no
+        # stop edge, and its last falling edge opens a pause. The therapy rows answer in both cases.
+        rising = self.zle_rising_host if self.zle_first_value == 0 else None
+        falling = self.zle_falling_host if self.zle_value == 0 else None
+        start_host, start_source = self._witness(rising, WITNESS_START_FALLBACK, self.status_first)
+        stop_host, stop_source = self._witness(falling, WITNESS_STOP_FALLBACK, self.status_last)
         return {
             "events_subscribe": self.subscribe_status,
             "events_notifications": self.notifications,
@@ -241,7 +252,9 @@ class EventRecorder:
             # E-1 (Tern batch 25). The last `_ZLE` level, None when no report arrived. Without it a
             # night with one `_ZLE = 1` report and a night with no report both read `zle_edges: 0`.
             "zle_value": self.zle_value,
+            "zle_first_value": self.zle_first_value,
             "zle_edges": self.zle_edges,
+            "zle_rising_edges": self.zle_rising_edges,
             "zle_rising_host": self.zle_rising_host,
             "zle_falling_host": self.zle_falling_host,
             "zle_rising_report": self.zle_rising_report,

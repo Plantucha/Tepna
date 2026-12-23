@@ -38,6 +38,7 @@ import bisect
 import collections
 import csv
 import datetime as _dt
+import functools
 import glob
 import itertools
 import json
@@ -47,6 +48,7 @@ import re
 import statistics
 import subprocess
 
+import capture_axis as _axis
 import nightqc
 import nights_index as _ni
 import oxyii as _ox
@@ -1470,6 +1472,18 @@ def sample_completeness(night_dir: str) -> dict:
     }
 
 
+def absorbed_spans(night_dir: str) -> list:
+    """The clock shifts that the capture axis absorbed in this recording, from its host-clock logs."""
+    texts = []
+    for p in _recording_glob(night_dir, _ni.HOST_CLOCK, membership=False):
+        try:
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                texts.append(fh.read())
+        except OSError:
+            continue  # one unreadable log costs its own rows, as one unreadable fragment does below
+    return _axis.spans(texts)
+
+
 def boundary_gap(prev: dict, nxt: dict) -> tuple | None:
     """The gap BETWEEN two consecutive fragments, judged the way an in-file gap is — or None if there is none.
 
@@ -2580,6 +2594,14 @@ def audit_night(
 
     else:
         window = (day - _dt.timedelta(hours=6), day + _dt.timedelta(hours=30))
+    # The gap stamps are on the capture axis and the journal is on civil time. A clock change inside a
+    # session puts them one hour apart, so on such a night the readers get the journal on the capture axis.
+    absorbed = absorbed_spans(night_dir)
+    if absorbed and window:
+        run = _axis.journal_runner(absorbed, subprocess.run)
+        journal, clock_events, job_spans, probe_armed = (
+            functools.partial(f, run=run) for f in (journal, clock_events, job_spans, probe_armed)
+        )
     out: dict = {"night": night, "devices": {}, "journal": "read" if day else NO_ANCHOR}
     # SOLID-NIGHT §A5's record set, read ONCE for the night and written beside it. `journal: "read"` above
     # is a status; this is the evidence. `None` (journalctl unavailable) is kept DISTINCT from `[]` (read,
@@ -2701,7 +2723,7 @@ def audit_night(
         cut = scans[0][1]["cut"]
         n_boundary = 0
         for (_pn, pv), (_nn, nx) in zip(scans, scans[1:]):
-            b = boundary_gap(pv, nx)
+            b = boundary_gap(pv, {**nx, "first": _axis.next_first(pv["last"], nx["first"], absorbed)})
             if b is None:
                 continue
             if b[0] == "delay":
