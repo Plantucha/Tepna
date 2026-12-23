@@ -146,6 +146,27 @@ def test_the_anchor_scan_accepts_a_NEGATIVE_device_count(tmp_path):
     assert _resume_anchor(tmp_path, "2026-08-19T21:00:00.000;-5;0.0;5\n") == -5
 
 
+def test_the_anchor_scan_skips_a_HEADER_line_even_when_its_second_field_is_a_number(tmp_path):
+    """A second header line in the body starts with `Phone`, in that case, and is never a data row. With
+    another word in its place (`phone`, `PHONE`, a padded one) the scan took 7 as the anchor."""
+    body = "Phone timestamp;7;x\n2026-08-19T21:00:00.000;1000000000;0.0;5\n"
+    assert _resume_anchor(tmp_path, body) == 1_000_000_000
+
+
+def test_the_anchor_scan_strips_only_the_NEWLINE_from_the_end_of_a_row(tmp_path):
+    """A two-field row whose device field ends in a letter is not a number, so it is no anchor. A strip
+    of more than the newline read `7X` as 7."""
+    body = "2026-08-19T21:00:00.000;7X\n2026-08-19T21:00:00.000;1000000000;0.0;5\n"
+    assert _resume_anchor(tmp_path, body) == 1_000_000_000
+
+
+def test_the_anchor_scan_strips_only_the_SIGN_from_the_front_of_the_device_field(tmp_path):
+    """`X7` is not a number. A strip of more than the sign passed the digit test, and `int("X7")` then
+    ended the writer with a ValueError."""
+    body = "2026-08-19T21:00:00.000;X7;0.0;5\n2026-08-19T21:00:00.000;1000000000;0.0;5\n"
+    assert _resume_anchor(tmp_path, body) == 1_000_000_000
+
+
 def test_an_unreadable_anchor_is_LOGGED_naming_the_file(tmp_path, monkeypatch, caplog):
     """mutants 186-188: the warning's path argument dropped or replaced. A column left empty for the rest of
     a night must say which file, or nobody can find it."""

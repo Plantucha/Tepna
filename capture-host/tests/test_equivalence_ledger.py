@@ -372,7 +372,9 @@ RATCHET = {
     # 98 -> 97 in the same change: `_t.seek(-1, 2)` to `seek(+1, 2)` is no longer equivalent. With one
     # reader the probe byte decides the COST, and a hand plant fails
     # test_a_clean_tail_costs_one_byte_of_reading by name: a clean file then reads a block.
-    "writers.py": 97,
+    # 97 -> 98 (2026-12-23, PR 8561): one entry more. The CI run of 986a795a4 listed `rstrip("XX\\nXX")` on
+    # the header line of the arrival sidecar. The line is read for its `;` count alone.
+    "writers.py": 98,
 }
 
 
