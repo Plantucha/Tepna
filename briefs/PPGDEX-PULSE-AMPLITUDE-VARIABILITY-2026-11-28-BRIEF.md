@@ -286,8 +286,9 @@ A `*-dsp.js` change in a spine-carrying bundle:
 - [x] PpgDex surfaces only LF%, HF% and LF/HF; no absolute power reaches a surface.
 - [x] The new ids are `experimental` in `ppgdex-registry.js`, the `*_DEFS` projection agrees, and
       every surfaced number carries a badge.
-- [ ] The caution of §4 prints beside the metric, and the guide carries author, year, journal and DOI
-      with the source comment in code.
+- [x] The caution of §4 prints beside the metric, and the guide carries author, year, journal and DOI
+      with the source comment in code. (Read on main 2026-12-23: `ppgdex-app.js` prints `pavCaution`.
+      The guide and `ppgdex-dsp.js` hold the source.)
 - [x] Check A and Check B each emit one `tepna.verdict/1` object with its population and window, and
       the result is reported as it came.
 - [x] The gates of §6 pass, and the PR carries no build output. (The browser suite gave no verdict on
