@@ -9469,7 +9469,8 @@
       // §2 — WHY the confidence dropped, as a field rather than a substring of the reason. Coverage
       // and shape call for different consumer responses: a sparse night can still be down-weighted
       // and pooled, an alternating one must be discarded outright.
-      hrvShapeViolation,
+      // ∅ On a refused record the intervals are noise, so their shape says nothing: null, not judged.
+      hrvShapeViolation: hrvRefusal ? null : hrvShapeViolation,
       motion,
       motionRejectedPct,
       motionRejectedPctReason,
@@ -11408,7 +11409,8 @@
           keptIntervals: nz(r.hrvKeptIntervals),
           omittedPct: nz(r.hrvOmittedPct),
           // \u00a72 \u2014 additive: absent on every clean night, so no existing export moves.
-          ...(r.hrvShapeViolation ? { shapeViolation: true } : {}),
+          // On a record with no pulse contact the key is null: nobody judged the shape of noise.
+          ...(r.hrvRefusal ? { shapeViolation: null } : r.hrvShapeViolation ? { shapeViolation: true } : {}),
           windowNote:
             'sdnn/rmssd are whole-record (single-site PPG); per-5-min values live in epochs[]. Directly comparable to another node\u2019s wholeRecord SDNN/RMSSD. hr is the DISPLAY rate instead: the 5-min epoch median on a record over 90 min, the whole-record rate below that. hrWindow names which one this export carries, and wholeRecordHR is the cross-node HR axis.',
           sdnnNote:
