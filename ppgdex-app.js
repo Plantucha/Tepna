@@ -728,7 +728,7 @@ import { PPGUI } from './ppgdex-render.js';
         v: Number.isFinite(r.rmssd) ? r.rmssd + 'ms' : '—',
         /* `r.expRmssd` answers a number for EVERY profile, because `getProfile` clamps an absent age to 42
            — so this tile called 39 ms "age norm" over an age nobody entered, and graded against it. The
-           honest `≥30 good` arm is the one that could never render. It renders when no age was entered. */
+           honest `≥30 good` arm was the one that could never render. */
         /* The sub-line and the colour are the one rule of `PPGProfile.rmssdGrade` (Jay, #20193 item 1):
            the flat `≥30 good` arm is removed, and a value above 250 ms takes no colour. */
         sub: hrvVerdictSub || rmG.text,

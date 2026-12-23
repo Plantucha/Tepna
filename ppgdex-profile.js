@@ -276,7 +276,7 @@
   /* ONE RULE for the grade of the rMSSD, read by the hero, its age note, the sidebar badge, the bench
      card and the KPI tile (review of Jay, board #20193). The only grade is the value against the age
      norm. Each arm before it names why there is none: no value, a short record, low confidence, a
-     value above `RMSSD_GRADE_MAX_MS`, no entered age. `grade` is 'good' | 'warn' | 'bad' | null, and
+     value of 0 or less, a value above `RMSSD_GRADE_MAX_MS`, no entered age. `grade` is 'good' | 'warn' | 'bad' | null, and
      `reason` is null only beside a grade. */
   function rmssdGrade(r, rm) {
     const none = (reason, text) => ({ grade: null, reason, text });
@@ -284,6 +284,9 @@
     const hold = gradeHold(r);
     if (hold) return none('short-record', hold);
     if (r.hrvLowConfidence) return none('low-confidence', 'low confidence');
+    /* A value of 0 or less is a record of equal intervals, or a fault. It is not a measured low
+       value, so it takes no grade (Grebe #21053 item 3, Tern #21065). */
+    if (rm <= 0) return none('not-positive', 'not above 0 ms');
     if (rm > RMSSD_GRADE_MAX_MS) return none('above-limit', 'above ' + RMSSD_GRADE_MAX_MS + ' ms');
     if (!r.ageEntered || !Number.isFinite(r.expRmssd)) return none('no-age', 'no age norm');
     return { grade: rm >= r.expRmssd ? 'good' : rm > r.expRmssd * 0.7 ? 'warn' : 'bad', reason: null, text: 'age norm ~' + r.expRmssd };
@@ -419,6 +422,7 @@
       tier = r.hrvRefusal === 'no-pulse-contact' ? 'No rMSSD · no pulse contact on the sensor' : 'No rMSSD · too few clean pulses';
     } else if (hold) tier = 'Not graded · this record ' + hold;
     else if (r.hrvLowConfidence) tier = 'Low confidence · the whole-record HRV is not reliable';
+    else if (rg.reason === 'not-positive') tier = 'Not graded · rMSSD is not above 0 ms';
     else if (rg.reason === 'above-limit') tier = 'Not graded · rMSSD is above ' + RMSSD_GRADE_MAX_MS + ' ms';
     else if (rg.grade == null) tier = 'ms · not compared with an age norm';
     else {
@@ -545,8 +549,9 @@
     const benchHold = gradeHold(r);
     /* SD1 IS rMSSD DIVIDED BY √2 (Heron and Lark, board #20138, #20140). The two Poincaré axes take
        no colour where the rMSSD takes none, and an absent axis takes none beside its dash: `null >= 20`
-       is false, so the dash was red. */
-    const axisHold = !!benchHold || !!r.hrvLowConfidence;
+       is false, so the dash was red. The test is the grade of the one rule, so no entered age and a
+       value above the limit also take the colour of the axes (Grebe #21053 item 2). */
+    const axisHold = benchGrade == null;
     const rmOk = Number.isFinite(rm);
     const rmGraded = rmOk && !benchHold && !r.hrvLowConfidence;
     const sdG = sdnnGrade(r);
@@ -590,7 +595,7 @@
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
-      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). ${r.ageEntered ? '' : 'Bench bands use a flat 30 ms because no age is entered. '}The reference-grade autonomic summary.</div>` +
+      `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). ${r.ageEntered ? '' : 'The rMSSD and the two Poincaré axes take no colour because no age is entered. '}The reference-grade autonomic summary.</div>` +
       `</div>`;
   }
 

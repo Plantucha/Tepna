@@ -66298,7 +66298,9 @@
         pin('hero · a held record takes no tier word', pSrc, /\} else if \(hold\) tier = 'Not graded · this record ' \+ hold;/g);
         pin('hero · the SDNN subscore reads the SDNN hold', pSrc, /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' :/g);
         pin('bench card · the rMSSD grade needs no hold and no flag', pSrc, /const rmGraded = rmOk && !benchHold && !r\.hrvLowConfidence;/g);
-        pin('bench card · the two axes read one hold', pSrc, /const axisHold = !!benchHold \|\| !!r\.hrvLowConfidence;/g);
+        pin('bench card · the two axes read the grade of the one rule', pSrc, /const axisHold = benchGrade == null;/g);
+        T.eq('bench card · no sentence names a flat 30 ms limit', (pSrc.match(/flat 30 ms because/g) || []).length, 0);
+        T.eq('bench card · the sentence for no entered age names no colour', (pSrc.match(/take no colour because no age is entered/g) || []).length, 1);
         pin('bench card · SD1 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd1 == null \? 'neutral' : sd1 >= 20/g);
         pin('bench card · SD2 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd2 == null \? 'neutral' : sd2 >= 40/g);
         pin('tiles · the rMSSD tile is neutral where the one rule gives no grade', aSrc, /s: rmG\.grade == null \? 'neutral' : rmG\.grade === 'good' \? 'ok' : rmG\.grade\n/g);
@@ -78714,6 +78716,10 @@
         T.eq('a record under 5 min gives no grade', gr({ tier: 'ultra-short' }, 60), 'null|short-record');
         T.eq('low confidence gives no grade', gr({ hrvLowConfidence: true }, 60), 'null|low-confidence');
         T.eq('an absent rMSSD gives no grade, and null is not 0', gr(null, null), 'null|no-rmssd');
+        T.eq('0 ms takes no grade, and the reason names it', gr(null, 0), 'null|not-positive');
+        T.eq('a negative value takes no grade', gr(null, -5), 'null|not-positive');
+        T.eq('0.1 ms takes a grade', gr(null, 0.1), 'bad|null');
+        T.eq('0 ms with no entered age names the value first', gr({ ageEntered: false }, 0), 'null|not-positive');
         T.eq('a short record is named before the limit', gr({ tier: 'ultra-short' }, 400), 'null|short-record');
         T.eq('CONTROL · the value at the norm is good', gr(null, 40), 'good|null');
         T.eq('CONTROL · a value above 0.7 of the norm is warn', gr(null, 29), 'warn|null');
@@ -78805,20 +78811,38 @@
             note: (/readiness-note">([^]*?)<span/.exec(hero) || [])[1],
             side: els.srbScore ? els.srbScore.style.vars['--srb-color'] : undefined,
             card: (/<div class="proj-card ([^"]*)"/.exec(bench) || [])[1],
-            val: (/<div class="proj-value ([^"]*)"/.exec(bench) || [])[1]
+            val: (/<div class="proj-value ([^"]*)"/.exec(bench) || [])[1],
+            sd1: (/SD1 <span[^>]*>[^<]*<\/span><\/span><span class="pf-val cv-([a-z]*)"/.exec(bench) || [])[1],
+            sd2: (/SD2 <span[^>]*>[^<]*<\/span><\/span><span class="pf-val cv-([a-z]*)"/.exec(bench) || [])[1],
+            flat: /flat 30 ms/.test(bench),
+            noColour: /take no colour because no age is entered/.test(bench)
           };
         };
         var hi = null,
           ok = null,
-          noAge = null;
+          noAge = null,
+          zero = null;
+        var ax = { sd1: 35, sd2: 60 };
         try {
-          hi = page(300);
-          ok = page(50);
-          noAge = page(20, { ageEntered: false });
+          hi = page(300, ax);
+          ok = page(50, ax);
+          noAge = page(20, Object.assign({ ageEntered: false }, ax));
+          zero = page(0, ax);
         } catch (e) {
           T.ok('the profile module renders one page in a realm', false, String(e && e.stack).slice(0, 300));
         }
-        if (hi && ok && noAge) {
+        if (hi && ok && noAge && zero) {
+          /* Grebe #21053, Tern #21065 — the two axes follow the grade of the rMSSD, a value of 0 takes
+             no grade, and no sentence names the removed flat limit. */
+          T.eq('CONTROL · the two axes take a colour beside a graded rMSSD', ok.sd1 + '|' + ok.sd2, 'good|good');
+          T.eq('300 ms · the two axes take no colour', hi.sd1 + '|' + hi.sd2, 'neutral|neutral');
+          T.eq('no entered age · the two axes take no colour', noAge.sd1 + '|' + noAge.sd2, 'neutral|neutral');
+          T.eq('no entered age · the card names no flat limit, and says why there is no colour', noAge.flat + '|' + noAge.noColour, 'false|true');
+          T.eq('an entered age · the card has no sentence about the age', ok.flat + '|' + ok.noColour, 'false|false');
+          T.eq('0 ms · the hero takes the neutral colour', zero.color, 'var(--text2)');
+          T.eq('0 ms · the hero line names the value', zero.tier, 'Not graded · rMSSD is not above 0 ms');
+          T.eq('0 ms · the bench card and the two axes take no colour', zero.card + '|' + zero.val + '|' + zero.sd1 + '|' + zero.sd2, '||neutral|neutral');
+          T.ok('0 ms · the age note says that the value is not above 0 ms', !!zero.note && zero.note.indexOf('not above 0 ms') > 0, String(zero.note));
           T.eq('300 ms · the hero takes the neutral colour', hi.color, 'var(--text2)');
           T.eq('300 ms · the hero line names the limit', hi.tier, 'Not graded · rMSSD is above 250 ms');
           T.eq('300 ms · the sidebar badge takes the same neutral colour', hi.side, 'var(--text2)');
