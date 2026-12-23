@@ -157,7 +157,8 @@ export function verdictObject(j, scored, { commit, commitReason, at } = {}) {
     scope: 'internal',
     population: { checked: scored, eligible: SET.records, excluded: SET.records - scored },
     criterion: { name: 'lines of the pre-statement that the median of the epoch rates misses (A, B, W, C, R, D)', threshold: 0, unit: 'lines', direction: 'lte' },
-    result: j.status === 'NOT_RUN' ? null : { missed: j.missed.length, lines: j.missed },
+    /* Only PASS and FAIL judged the lines. For each other status the count of missed lines is absent, not 0. */
+    result: j.status === 'PASS' || j.status === 'FAIL' ? { missed: j.missed.length, lines: j.missed } : null,
     evidence: [TOOL, PRE],
     reason: j.reason,
     tool: TOOL,
@@ -205,20 +206,35 @@ function readHeader(path) {
   }
 }
 
-/** One record through the belts and the shipped pulse path. No figure leaves this function by name. */
-export function scoreRecord(ctx, rec) {
+export const PULSE_THREW = 'pulse-path-threw';
+/**
+ * One record through the belts and the shipped pulse path. No figure leaves this function by name.
+ * `rec.pleth` is the pulse channel, `null`, or a function that reads it. `estimate` is the shipped
+ * analysis; the self-test replaces it. A throw of the belt path leaves this function, and the record
+ * then has no reference. A throw of the pulse path does not: the record keeps its belt rate and is a
+ * row with no rate, so line A counts it as a record with no answer.
+ */
+export function scoreRecord(ctx, rec, estimate = ppgEstimates) {
   const dur = Math.min(...rec.belts.map((b) => b.data.length / b.fs)),
     ref = recordReference(rec.belts[0], rec.belts[1], dur),
     row = { ref: ref.rate, shipped: null, fresh: null, epochsWithRate: null, why: null };
-  if (!rec.pleth) row.why = 'no-pulse-channel';
-  else if (!rec.pleth.data.every(Number.isFinite)) row.why = 'absent-samples';
-  else {
-    const est = ppgEstimates(ctx, rec.pleth.data, rec.pleth.fs),
-      m = epochMedian(est.epochs);
-    row.shipped = est.ppgRespRate;
-    row.fresh = m.rate;
-    row.epochsWithRate = m.n;
-    row.why = m.reason;
+  try {
+    const pleth = typeof rec.pleth === 'function' ? rec.pleth() : rec.pleth;
+    if (!pleth) row.why = 'no-pulse-channel';
+    else if (!pleth.data.every(Number.isFinite)) row.why = 'absent-samples';
+    else {
+      const est = estimate(ctx, pleth.data, pleth.fs),
+        m = epochMedian(est.epochs);
+      row.shipped = est.ppgRespRate;
+      row.fresh = m.rate;
+      row.epochsWithRate = m.n;
+      row.why = m.reason;
+    }
+  } catch {
+    row.shipped = null;
+    row.fresh = null;
+    row.epochsWithRate = null;
+    row.why = PULSE_THREW;
   }
   return row;
 }
@@ -244,9 +260,10 @@ export function runRound(dir, { limit = Infinity, log = () => {} } = {}) {
     const t0 = Date.now();
     try {
       const ch = (s) => edfChannel(buf, hd, s);
-      rows.push(scoreRecord(ctx, { belts: [ch(t), ch(a)], pleth: g ? ch(g) : null }));
+      rows.push(scoreRecord(ctx, { belts: [ch(t), ch(a)], pleth: g ? () => ch(g) : null }));
     } catch (e) {
-      const k = 'threw: ' + String(e && e.message).slice(0, 60);
+      /* Only the belt path can throw here. The record has no reference, so it is no row. */
+      const k = 'the belt path threw: ' + String(e && e.message).slice(0, 60);
       refused[k] = (refused[k] || 0) + 1; // absence-ok: a tally starts at zero for a key not yet counted, never a measured value
     }
     log('isleeps ' + found + ': ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
@@ -341,6 +358,34 @@ export function selftest() {
     { fresh: null, epochsWithRate: 3 }
   ]);
   ok(de.atBandEnd.count === 2 && de.atBandEnd.records === 3 && de.epochsWithRate.least === 3 && de.epochsWithRate.largest === 90, 'the description counts the band ends and the epochs');
+  const vu = verdictObject(jg, 90),
+    vp = verdictObject(judgeRound(better.slice(0, MIN_RECORDS - 1), { B: 200 }), MIN_RECORDS - 1),
+    vf = verdictObject(jf, 90);
+  ok(vu.status === 'UNKNOWN' && vu.result === null && vp.status === 'UNDERPOWERED' && vp.result === null, 'a status that judged no line has no result, never 0 missed lines');
+  ok(vf.status === 'FAIL' && vf.result.missed === jf.missed.length && verdictObject(jp, 90).result.missed === 0, 'PASS and FAIL hold the count of missed lines');
+  const belt = (hz) => ({ fs: 10, data: Float64Array.from({ length: 10 * 3600 }, (_, i) => Math.sin((2 * Math.PI * hz * i) / 10)) }),
+    belts = [belt(0.25), belt(0.25)],
+    pulse = { fs: 10, data: new Float64Array(100) },
+    est = () => ({ ppgRespRate: 14, epochs: ep(Array(12).fill(15)) }),
+    boom = () => {
+      throw new Error('made-up');
+    };
+  const r0 = scoreRecord(null, { belts, pleth: pulse }, est),
+    r1 = scoreRecord(null, { belts, pleth: pulse }, boom),
+    r2 = scoreRecord(null, { belts, pleth: boom }, est);
+  ok(r0.ref != null && r0.fresh === 15 && r0.shipped === 14 && r0.why === null, 'a made-up record gives its belt rate and the two rates');
+  ok(r1.ref === r0.ref && r1.fresh === null && r1.shipped === null && r1.why === PULSE_THREW, 'a pulse path that throws gives a row with the belt rate and no rate');
+  ok(r2.ref === r0.ref && r2.fresh === null && r2.why === PULSE_THREW, 'a pulse channel that can not be read gives a row with no rate');
+  ok(scoreRecord(null, { belts, pleth: () => pulse }, est).fresh === 15, 'a pulse channel given as a function is read');
+  let beltThrew = false;
+  try {
+    scoreRecord(null, { belts: [belts[0], null], pleth: pulse }, est);
+  } catch {
+    beltThrew = true;
+  }
+  ok(beltThrew, 'a belt path that throws leaves the function, so the record is no row');
+  const holed = agreement([...better.slice(0, 80).map((r) => ({ ref: r.ref, est: r.fresh })), ...Array.from({ length: 10 }, () => ({ ref: r0.ref, est: r1.fresh }))], SEED, 100);
+  ok(holed.withReference === 90 && holed.n === 80 && Math.abs(holed.answeredPct - (100 * 80) / 90) < 1e-9, 'line A counts a row with no rate as a record with no answer');
   const v = verdictSample();
   ok(v.schema === 'tepna.verdict/1' && v.gate === 'breathing-rate-round2' && v.population.checked + v.population.excluded === v.population.eligible, 'the sample verdict has the contract shape');
   console.log(fail ? `✗ ${fail} failed of ${ran}` : `all ${ran} selftests passed`);
@@ -421,6 +466,7 @@ function main(argv) {
     console.log('breathing-rate-round2 · the median of the epoch rates of PpgDex against two effort belts (br/min)');
     console.log(JSON.stringify(counts, null, 1));
     printAgreement('respRateEpochMedian on isleeps', j.fresh);
+    console.log('  records with no reference because the belt path threw (not in line A): ' + Object.values(res.refused).reduce((s, n) => s + n, 0));
     console.log('  lines A, B, W, C, R missed: ' + (j.missed.filter((m) => m !== 'D').join(', ') || 'none'));
     console.log('\nline D: ' + j.d.n + ' records with a belt rate and the two rates. No shipped rate: ' + j.d.noShipped + '. No new rate: ' + j.d.noFresh + '.');
     console.log('  mean of d ' + f2(j.d.mean) + rng(j.d.ci) + ', ' + (j.d.ok ? 'met' : 'not met'));
