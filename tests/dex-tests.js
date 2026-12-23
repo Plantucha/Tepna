@@ -166097,19 +166097,91 @@
       );
       T.eq('∅ a window with under 60 % of its pairs says so', String(thin.pts[4].absMs) + ' ' + thin.pts[4].reason, 'null too-few-pairs');
 
-      // the Malik gate replaced each fifth interval: 300 ms off, and flagged
+      // the Malik gate replaced three intervals of five: 300 ms off, and flagged, so a mask that is not read moves the median
       var bad = nn.map(function (v, i) {
-        return i % 5 === 2 ? v + 300 : v;
+        return i % 5 < 3 ? v + 300 : v;
       });
       var flags = nn.map(function (_, i) {
-        return i % 5 === 2 ? 1 : 0;
+        return i % 5 < 3 ? 1 : 0;
       });
       var masked = F(rec(firmware(4), { nn: bad, nnCorrected: flags }));
       T.eq('a replaced interval gets no pair', col(masked, 'nPair'), col(masked, 'nSelf'));
-      T.ok('and it leaves the count of measured intervals', masked.pts[1].nSelf < plus.pts[1].nSelf * 0.85);
+      T.eq(
+        'and each window counts exactly the intervals with no flag',
+        col(masked, 'nSelf'),
+        epochs
+          .map(function (e) {
+            return tt.filter(function (v, i) {
+              return i > 0 && !flags[i] && v >= e.startSec && v < e.startSec + 300;
+            }).length;
+          })
+          .join()
+      );
       T.eq('so the difference does not move', col(masked, 'diffMs'), six(-4));
       T.eq('an interval over a dropout is masked in the same way', col(F(rec(firmware(4), { nn: bad, nnSpansGap: flags })), 'nPair'), col(masked, 'nPair'));
       T.eq('∅ no firmware row, or no stamp on any row, gives no comparison', String(F(rec([]))) + F(rec([{ tsMs: null, rr: 900 }])) + F(rec(null)), 'nullnullnull');
+
+      // a minute with 8 measured intervals is under the floor of 10 pairs, and a minute with 12 is over it
+      var keep = function (per) {
+        var seen = {};
+        return F(
+          rec(firmware(4), {
+            nnCorrected: nn.map(function (_, i) {
+              var m = Math.floor(tt[i] / 60);
+              if (m < 5 || m > 9) return 0;
+              seen[m] = (seen[m] || 0) + 1;
+              return seen[m] > 20 && seen[m] <= 20 + per ? 0 : 1;
+            })
+          })
+        ).pts[1];
+      };
+      T.eq('∅ eight measured intervals in each minute give no match', [keep(8).nSelf, keep(8).nPair, keep(8).absMs, keep(8).reason].join(' '), '40 0  too-few-pairs');
+      T.eq('twelve in each minute give one', [keep(12).nSelf, keep(12).nPair, keep(12).absMs].join(' '), '60 60 4');
+      var blind = F(
+        rec(firmware(4), {
+          nn: nn.map(function (v, i) {
+            return tt[i] >= 600 && tt[i] < 900 ? NaN : v;
+          })
+        })
+      );
+      T.eq('∅ a window with firmware rows and no measured interval says so', blind.pts[2].reason + ' ' + (blind.pts[2].nDev > 250), 'no-measured-interval true');
+
+      /* THE FLOOR: the same fit against the beats of 5 minutes before and after */
+      T.ok(
+        'each window has a floor, and it is far above the true difference',
+        plus.pts.every(function (p) {
+          return p.wrongAbsMs > 12;
+        }),
+        col(plus, 'wrongAbsMs')
+      );
+      var calm = nn.map(function (v) {
+        return 950 + Math.round((v - 950) / 15);
+      });
+      var quiet = F(
+        rec(
+          firmware(4).map(function (d, i) {
+            return { tsMs: d.tsMs, rr: calm[i] + 4 };
+          }),
+          { nn: calm }
+        )
+      );
+      T.ok(
+        'on a steady heart the fit can take a wrong match, so the difference is 4 ms or less',
+        quiet.pts.every(function (p) {
+          return p.absMs >= 3 && p.absMs <= 4;
+        }),
+        col(quiet, 'absMs')
+      );
+      T.ok(
+        'but other beats give a difference of the same size, and the floor shows it',
+        quiet.pts.every(function (p) {
+          return p.wrongAbsMs != null && p.wrongAbsMs <= 5;
+        }),
+        col(quiet, 'wrongAbsMs')
+      );
+      var short = F(rec(firmware(4), { epochs: epochs.slice(0, 1), deviceRR: firmware(4).slice(0, 300) }));
+      T.eq('∅ a recording with no rows 5 minutes away has no floor', short.pts[0].absMs + ' ' + short.pts[0].wrongAbsMs, '4 null');
+      T.eq('∅ a window with no difference has no floor', String(hole.pts[2].wrongAbsMs), 'null');
 
       // a mask that is absent, or that has another length, cannot say which interval is a measurement
       [
@@ -166135,7 +166207,7 @@
       T.eq(
         '∅ a refused epoch keeps its place, with no value and its own reason',
         JSON.stringify(seam.pts[3]),
-        JSON.stringify({ tMs: t0 + 900000, nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, reason: 'clock-seam' })
+        JSON.stringify({ tMs: t0 + 900000, nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, wrongAbsMs: null, reason: 'clock-seam' })
       );
       T.eq('and the other five keep their value', seam.pts.length + ' ' + col(seam, 'absMs'), '6 4,4,4,null,4,4');
       var both = F(
@@ -166217,6 +166289,12 @@
       T.eq('∅ an export from before the series', why(val(null)), 'no-interval-series-in-export');
       T.eq('∅ a series with no date', why(val({ epochSec: 300, pts: [{ tMs: null, absMs: 4 }] })), 'no-dated-interval-window');
       T.eq('∅ a series where each window refused', why(val({ epochSec: 300, pts: [{ tMs: t0, absMs: null, diffMs: null, reason: 'too-few-pairs' }] })), 'too-few-pairs');
+      T.eq('∅ a window that gives no reason is counted as one', row({ epochSec: 300, pts: [{ tMs: t0, absMs: null }] }), '0 1 {"no-reason":1} no-reason');
+      var part = F(rec(firmware(4)));
+      part.pts[5].wrongAbsMs = null;
+      var partRow = D.compareBeatIntervals([file(val(part))]).records[0];
+      T.eq('the record counts the windows that have a floor', [partRow.nWrong, partRow.scored, partRow.wrongAbsMs > 12].join(' '), '5 6 true');
+      T.eq('∅ an export from before the floor has none', D.compareBeatIntervals([file(val({ epochSec: 300, pts: [{ tMs: t0, absMs: 4, diffMs: 4 }] }))]).records[0].wrongAbsMs, null);
       T.eq('no ECG record gives no comparison', D.compareBeatIntervals([{ node: 'OxyDex' }]), null);
       var fused = D.runFusion([file(val(step))], {});
       T.eq('the fusion result carries the comparison', fused.beatIntervals.records[0].medianAbsMs, 4);
@@ -166228,7 +166306,7 @@
 
       var R = env.IntegratorRender;
       if (!R || typeof R.beatIntervalHtml !== 'function') {
-        T.skip('the card of the beat intervals', 'IntegratorRender not co-loaded in this runner');
+        T.ok('the card of the beat intervals is loaded', false, 'IntegratorRender.beatIntervalHtml is absent');
         return;
       }
       var html = R.beatIntervalHtml(fused.beatIntervals);
@@ -166236,13 +166314,23 @@
       T.ok('the card names the refused window', html.indexOf('1 \u00D7 the firmware wrote no interval') > 0);
       var gone = R.beatIntervalHtml(D.compareBeatIntervals([file(null)]));
       T.ok('∅ with no firmware file the card gives the reason and no graph', gone.indexOf('no firmware interval file') > 0 && gone.indexOf('<svg') < 0 && gone.indexOf('<table') < 0);
-      T.ok('∅ a row with no value has no badge', R.beatIntervalHtml(D.compareBeatIntervals([file(val(null))])).split('class="ev').length === html.split('class="ev').length - 5);
-      T.ok('no ECG record: an empty state', R.beatIntervalHtml(null).indexOf('<svg') < 0);
+      T.ok('∅ a row with no value has no badge', R.beatIntervalHtml(D.compareBeatIntervals([file(val(null))])).split('class="ev').length === html.split('class="ev').length - 6);
+      T.ok('no ECG record: an empty state with its text', R.beatIntervalHtml(null).indexOf('No beat inter') > 0 && R.beatIntervalHtml(null).indexOf('<svg') < 0);
+      T.ok('the axis of a size starts at 0', html.indexOf('text-anchor="end">0<') > 0 && html.indexOf('text-anchor="end">-') < 0);
+      var partHtml = R.beatIntervalHtml(D.compareBeatIntervals([file(val(part))]));
+      T.ok(
+        'the card prints the floor, the windows behind it and what it means',
+        partHtml.indexOf('The same fit against other beats') > 0 && partHtml.indexOf('(5 of 6 windows)') > 0 && partHtml.indexOf('shows no agreement') > 0
+      );
+      var noFloor = R.beatIntervalHtml(D.compareBeatIntervals([file(val(short))]));
+      T.ok('∅ with no floor the card says that it cannot give one', noFloor.indexOf('cannot say what a wrong match gives') > 0 && noFloor.indexOf('null ms') < 0);
       T.ok('a reason from a file is escaped', R.beatIntervalHtml(D.compareBeatIntervals([file(val({ epochSec: 300, pts: [{ tMs: t0, absMs: null, reason: '<b>x' }] }))])).indexOf('<b>x') < 0);
       var seamHtml = R.beatIntervalHtml(D.compareBeatIntervals([file(val(seam))]));
       T.ok('the card counts the refused window and says why', seamHtml.indexOf('5 of 6') > 0 && seamHtml.indexOf('1 \u00D7 the clock of the recording jumps') > 0);
       var row1 = String((env.sources || {})['ecgdex-registry.js'] || '').match(/\n    absMs: \{[\s\S]*?evidence: '([a-z]+)'/);
       T.eq('the tier of the fitted difference is experimental, in the registry and on the card', [row1 && row1[1], R.BI_EV.ECGDex.evidence].join(), 'experimental,experimental');
+      var row2 = String((env.sources || {})['ecgdex-registry.js'] || '').match(/\n    wrongAbsMs: \{[\s\S]*?evidence: '([a-z]+)'/);
+      T.eq('the floor has the tier of the card', row2 && row2[1], R.BI_EV.ECGDex.evidence);
       T.eq('the whole-record figures use no match and stay measured', R.BI_EV.night.evidence, 'measured');
       var discs = function (label) {
         return (html.match(new RegExp('<tr><td[^>]*>((?!</tr>).)*' + label)) || [''])[0].match(/ev-[a-z]+/g) || [];
