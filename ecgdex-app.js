@@ -471,7 +471,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
-      setLoad('acc', '✅ ' + out.length.toLocaleString() + ' ACC @ ' + fs + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded');
+      setLoad(
+        'acc',
+        '✅ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
+      );
       if (RESULT) {
         RESULT.deviceACC = DEVICE_ACC;
         RESULT.accFs = ACC_FS;
@@ -1650,7 +1653,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (a.motionSeries && a.motionSeries.length >= 3) {
       const span = a.durMin;
       motionChart =
-        `<div class="mini-h" style="margin-top:14px">Motion / movement trace <span class="mini-sub">de-gravitated accel · ${a.nSamples.toLocaleString()} samples @ ${a.accFs} Hz${surgeMin.length ? ' · red ticks = CVHR clusters' : ''}</span></div>` +
+        `<div class="mini-h" style="margin-top:14px">Motion / movement trace <span class="mini-sub">de-gravitated accel · ${a.nSamples.toLocaleString()} samples @ ${_fsReadable(a.accFs)} Hz${surgeMin.length ? ' · red ticks = CVHR clusters' : ''}</span></div>` +
         UI.lineChart(a.motionSeries, UI.COLORS.purple, {
           W: 680,
           H: 140,
@@ -1998,7 +2001,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          detector that looked. "No walking detected" and "a still / sleep recording" are both
          measurements; at `lowfs` the count is null and the card says UNMEASURED instead. */
       const unmeasured = !!(g && g.reason === 'lowfs');
-      const reason = unmeasured ? `ACC sampled at ${g.accFs} Hz — gait needs ≥ 7 Hz to resolve the 0.5–3.5 Hz step band. ` : '';
+      const reason = unmeasured ? `ACC sampled at ${_fsReadable(g.accFs)} Hz — gait needs ≥ 7 Hz to resolve the 0.5–3.5 Hz step band. ` : '';
       const tail = unmeasured
         ? 'Step count and gait are unmeasured for this recording, not zero.'
         : g && g.totalSteps
