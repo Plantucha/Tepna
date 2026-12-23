@@ -6971,5 +6971,41 @@
       "probe": "tests/test_wifi_join.py::test_a_non_string_password_on_a_secured_network_is_refused_never_a_crash gives the same refusal for both stand-ins.",
       "why": "The stand-in reaches only the checks below it. `\"\"` and `\"XXXX\"` are both not 64 hex digits, both printable ASCII, and both shorter than MIN_PSK_LEN (8), so each gives the one sentence `a Wi-Fi password is at least 8 characters`."
     }
+  ],
+  "adapter_hci.py": [
+    {
+      "brief": "U24 audit repairs (PR 8548, board #20330)",
+      "class": "no-distinguishing-input",
+      "function": "_runs",
+      "key": "- times = at_ms if at_ms is not None else [0.0] * len(flags) | + times = at_ms if at_ms is not None else [1.0] * len(flags)",
+      "probe": "Planted the mutant by hand on a scratch copy and ran tests/test_adapter_hci.py: 57 passed, the same as the tree with no plant. The sibling plant `isolated = cur == 1` in the same run failed test_an_isolated_miss_before_a_hole_is_still_counted_after_the_hole by name, so the run can fail. Run 2026-12-23 on the rig. Osprey planted the same line and saw it survive (board #20330).",
+      "why": "A PROOF over the reads of `times`. The function reads it in two places only: `times[i] - last_ms` and `last_ms = times[i]`. The subtraction runs only when `cur` is not zero, and `cur` is not zero only after an earlier False set `last_ms = times[j]`. So each value read is a difference of two members of the list. With no `at_ms` each member is the same constant, and the difference is 0.0 for each constant."
+    },
+    {
+      "brief": "U24 audit repairs (PR 8548, board #20330)",
+      "class": "no-distinguishing-input",
+      "function": "_runs",
+      "key": "- last_ms = 0.0 | + last_ms = None",
+      "probe": "Planted the mutant by hand on a scratch copy and ran tests/test_adapter_hci.py: 57 passed, the same as the tree with no plant. The sibling plant `isolated = cur == 1` in the same run failed test_an_isolated_miss_before_a_hole_is_still_counted_after_the_hole by name, so the run can fail. Run 2026-12-23 on the rig. Osprey planted the same line and saw it survive (board #20330).",
+      "why": "A PROOF that the first value is never read. The one read is `times[i] - last_ms`, behind `cur and`. `cur` starts at 0 and only `cur += 1` raises it, one line after `last_ms = times[i]` in the same branch. So each read comes after a write, and the value from before the loop reaches no expression. With `None` the subtraction would raise, and no input reaches it."
+    },
+    {
+      "brief": "U24 audit repairs (PR 8548, board #20330)",
+      "class": "no-distinguishing-input",
+      "function": "_runs",
+      "key": "- last_ms = 0.0 | + last_ms = 1.0",
+      "probe": "Planted the mutant by hand on a scratch copy and ran tests/test_adapter_hci.py: 57 passed, the same as the tree with no plant. The sibling plant `isolated = cur == 1` in the same run failed test_an_isolated_miss_before_a_hole_is_still_counted_after_the_hole by name, so the run can fail. Run 2026-12-23 on the rig. Osprey planted the same line and saw it survive (board #20330).",
+      "why": "The same proof as the `None` twin of this line: `cur and` guards the one read of `last_ms`, and `cur` is not zero only after `last_ms = times[i]` ran. The value from before the loop reaches no expression."
+    }
+  ],
+  "seal_audit.py": [
+    {
+      "brief": "U24 audit repairs (PR 8548, board #20330)",
+      "class": "no-distinguishing-input",
+      "function": "run",
+      "key": "- saved = {} # a first run, or a state file nobody can read: every seal reads as new, which is the truth | + saved = None # a first run, or a state file nobody can read: every seal reads as new, which is the truth",
+      "probe": "Planted the mutant by hand on a scratch copy and ran tests/test_seal_audit.py: 74 passed, the same as the tree with no plant. A control plant on the next statement (`saved = None` under `if not isinstance(saved, dict)`) failed test_a_state_file_of_a_wrong_shape_reads_every_seal_as_new by name, so the run can fail. Run 2026-12-23 on the rig.",
+      "why": "A PROOF from the next statement. Directly after the `try` block the code runs `if not isinstance(saved, dict): saved = {}`, with no read of `saved` between the two. `None` is no dict, so that statement gives `{}`, the value the original line gave. The guard came with PR 8548 for valid JSON of a wrong shape, and it made the value in the `except` branch free."
+    }
   ]
 }

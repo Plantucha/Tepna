@@ -135,6 +135,14 @@ def test_runs_counts_the_longest_false_run_and_isolated_misses_skipping_none():
     assert H._runs([True, False]) == (1, 1, 1), "a trailing single miss is isolated"
 
 
+def test_an_isolated_miss_before_a_hole_is_still_counted_after_the_hole():
+    """Osprey #20330 S1. One miss, an answer, one miss, then a hole and one more miss: three isolated
+    misses. A count that the hole sets, where it must add, forgets the miss that closed before the
+    hole and gives 2."""
+    at = [0, 60_000, 120_000, 120_000 + H.RUN_BREAK_MS + 1]
+    assert H._runs([False, True, False, False], at) == (1, 3, 3)
+
+
 def test_every_probe_answered_is_PASS_over_every_radio():
     v = ok(
         H.verdict_object(

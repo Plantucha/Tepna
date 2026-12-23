@@ -467,6 +467,18 @@ def test_listened_windows_after_the_failed_ones_still_reach_ABSENT():
     assert back[A].unheard_s == 0.0, "a sighting starts the count again"
 
 
+def test_a_failed_window_after_a_good_one_counts_from_that_good_window():
+    """Osprey #20330 S2. The scans are failed, empty, empty, failed, empty. The test clock moves 3 s
+    for each round. The first failed window has no window before it and adds nothing. The second one
+    comes 3 s after a good window, so 3 s are not listened. A good window that does not record its
+    time lets that failed window count from the first one, 9 s back."""
+    _present_at_2()
+    err = RuntimeError("adapter busy")
+    _run_loop_from_state([err, {}, {}, err, {}], addresses=(A,), start_mono=10.0)
+    got = capture._PRESENCE[A]
+    assert got.unheard_s == 3.0, got
+
+
 def test_a_failed_window_gives_a_ring_with_no_sighting_no_figure():
     out = _run_loop([RuntimeError("adapter busy"), RuntimeError("adapter busy")])
     assert out[A].state is S.UNKNOWN and out[A].unheard_s == 0.0 and out[A].last_seen is None

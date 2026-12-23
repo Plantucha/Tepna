@@ -368,11 +368,17 @@ def arming(cfg: dict) -> Arming:
     raw = harvest_raw(cfg)
     if raw is not None and not isinstance(raw, dict):
         # `presence_harvest: true` raised AttributeError in the daemon start (board #19406, U24 N3).
+        # A falsy value (`false`, `0`, `[]`) is a person who wanted OFF: the reason must not tell them
+        # to turn it on (board #20330 S3). It stays OFF and names the form that states OFF.
+        hint = (
+            "(write `presence_harvest: {enabled: true}`)"
+            if raw
+            else "(it stays off; the mapping form of off is `presence_harvest: {enabled: false}`)"
+        )
         return Arming(
             False,
             False,
-            f"o2ring.presence_harvest is a {type(raw).__name__}, not a mapping -> OFF "
-            "(write `presence_harvest: {enabled: true}`)",
+            f"o2ring.presence_harvest is a {type(raw).__name__}, not a mapping -> OFF {hint}",
         )
     pcfg = harvest_cfg(cfg)
     if not pcfg.get("enabled"):

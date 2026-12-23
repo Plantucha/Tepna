@@ -229,6 +229,19 @@ def test_a_presence_harvest_that_is_no_mapping_is_OFF_with_its_type_named():
         a = P.arming(cfg)
         assert a.enabled is False and a.armed is False
         assert f"is a {type(bad).__name__}, not a mapping" in a.reason
+        assert "{enabled: true}" in a.reason, "a truthy value wanted ON: the reason gives the form"
+        assert P.harvest_raw(cfg) is bad and P.harvest_cfg(cfg) == {}
+
+
+def test_a_falsy_value_of_a_wrong_shape_is_OFF_and_is_not_told_to_turn_it_on():
+    """Osprey #20330 S3. `presence_harvest: false` is a person who wanted OFF. The value stays OFF with
+    its type named, and the reason gives the mapping form of OFF, never the form that arms."""
+    for bad in (False, 0, [], ""):
+        cfg = {"o2ring": {"presence_harvest": bad}}
+        a = P.arming(cfg)
+        assert a.enabled is False and a.armed is False
+        assert f"is a {type(bad).__name__}, not a mapping" in a.reason
+        assert "{enabled: false}" in a.reason and "enabled: true" not in a.reason
         assert P.harvest_raw(cfg) is bad and P.harvest_cfg(cfg) == {}
 
 
@@ -238,3 +251,33 @@ def test_the_one_reader_of_the_block():
     assert P.harvest_raw({}) is None and P.harvest_cfg({}) == {}
     assert P.harvest_raw({"o2ring": None}) is None and P.harvest_cfg({"o2ring": ["x"]}) == {}
     assert P.harvest_cfg({"o2ring": {}}) == {}
+
+
+# ── the survivors of the CI mutation run on 39a594251: each returned field is read by one test ───────
+def test_the_armed_reading_is_enabled_and_armed_with_its_reason():
+    a = P.arming({"o2ring": {"presence_harvest": {"enabled": True, P.COEXISTENCE_KEY: True}}})
+    assert a.enabled is True and a.armed is True
+    assert a.reason == "armed: enabled and coexistence verified"
+
+
+def test_a_first_sighting_under_the_debounce_keeps_its_time():
+    got = P.observe(None, seen_at=7.0, now=7.0, min_sightings=2)
+    assert (got.state, got.sightings, got.last_seen) == (S.UNKNOWN, 1, 7.0)
+
+
+def test_no_sighting_now_and_none_before_counts_zero_sightings():
+    got = P.observe(None, seen_at=None, now=5.0)
+    assert got.sightings is not None
+    assert (got.state, got.sightings, got.last_seen) == (S.UNKNOWN, 0, None)
+
+
+def test_ABSENT_keeps_the_time_of_the_last_sighting_and_counts_zero():
+    prev = P.Presence(S.PRESENT, 2, 10.0, "seen")
+    got = P.observe(prev, seen_at=None, now=10.0 + P.ABSENT_AFTER_S)
+    assert (got.state, got.sightings, got.last_seen) == (S.ABSENT, 0, 10.0)
+
+
+def test_a_tolerated_gap_keeps_the_sighting_count():
+    prev = P.Presence(S.PRESENT, 2, 10.0, "seen")
+    got = P.observe(prev, seen_at=None, now=11.0)
+    assert (got.state, got.sightings, got.last_seen) == (S.PRESENT, 2, 10.0)
