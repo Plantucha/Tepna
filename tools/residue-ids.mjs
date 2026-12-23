@@ -580,6 +580,58 @@ export function verdict(baseText, headText, tipText) {
   return { collisions, mutated, added, landed, unparsed: unparsedRows(headText), malformed: rowShape(headText).malformed };
 }
 
+/* ── A CLOSURE NAMES A CHANGE THAT EXISTS, AND A CLOSED ROW STAYS CLOSED ─────────────────────────────
+   Row 2026-12-22-residue-closure-number-is-not-held-against-a-merged-pr. A row closed as `fixed #99999999`
+   passed both `verdict` and `rowShape`, because each reads the FORM of the state cell. And a closed row
+   that went back to `OPEN` passed, although the ledger is append-and-close.
+
+   Measured 2026-12-23 over the 1691 first-parent commits that touched the ledger: 1437 closures, and one
+   move back to `OPEN`, from `answered #3726`. That state says a question got a reply, so it can return to
+   open work. `fixed`, `→ brief` and `withdrawn` never did, so for those three a second look is a NEW row.
+   Of 1582 rows that read `fixed #N`, 1581 name a PR whose squash commit is in the log.
+
+   Only the rows this branch CHANGED are held, so the one old row does not red an unrelated branch. */
+const FIXED_STATE = /^fixed #(\d+)$/;
+
+/** Pure. The PR numbers that a list of commit subjects lands: `… (#N)` of a squash, and the queue's `Merge of PR N`. */
+export function landedPrs(subjects) {
+  const out = new Set();
+  for (const s of subjects) {
+    const m = /\(#(\d+)\)\s*$/.exec(s) || /^Merge of PR (\d+)\s*$/.exec(s);
+    if (m) out.add(m[1]);
+  }
+  return out;
+}
+
+/** Pure. The PR that a CI run judges, read from `refs/pull/<N>/merge`, or null outside such a run. */
+export const ownPr = (ref) => (/^refs\/pull\/(\d+)\//.exec(String(ref ?? '')) || [])[1] ?? null;
+
+/**
+ * Pure. The rows of `headText` whose state this branch set, held against the PRs that exist.
+ * @param {string} baseText ledger at the merge base
+ * @param {string} headText ledger on this branch
+ * @param {Set<string>} landed PR numbers with a commit in the history (`landedPrs`)
+ * @param {string|null} own the PR under judgement: it can close its own row before it merges
+ * @returns {{unlanded: string[], reopened: string[], closed: number}}
+ */
+export function closureProblems(baseText, headText, landed, own) {
+  const before = new Map(parseRows(baseText).map((r) => [r.id, r.state]));
+  const unlanded = [];
+  const reopened = [];
+  let closed = 0;
+  for (const r of parseRows(headText)) {
+    const was = before.get(r.id);
+    if (was === r.state) continue;
+    if (r.state === 'OPEN' && was !== undefined && !/^answered\b/.test(was))
+      reopened.push(`${r.id} — was \`${was}\` and reads OPEN again (a closed row stays closed; log a new row that names this key)`);
+    const m = FIXED_STATE.exec(r.state);
+    if (!m) continue;
+    closed++;
+    if (!landed.has(m[1]) && m[1] !== own) unlanded.push(`${r.id} — closed as \`fixed #${m[1]}\`, and no commit in the history lands PR ${m[1]}`);
+  }
+  return { unlanded, reopened, closed };
+}
+
 /* ── THE PICKUP HALF: the list a session sizes work from must come from the REF ───────────────────
    Row 2026-10-20-the-primary-checkouts-ledger-read-is-eleven-commits-stale. A session picks a unit by
    reading `briefs/RESIDUE.md` in the shared primary checkout. That file sits at branch `main`, which
@@ -1820,15 +1872,21 @@ function main() {
 
   const comparison = describeComparison(base, mergeBase, headText);
   const v = verdict(baseText, headText, tipText);
+  /* BOTH LOGS. The tip holds the PR that merged after this branch started. HEAD holds the members of a queue
+     batch, which have no commit on the base yet. A shallow clone was refused above, so neither log is cut. */
+  const landed = landedPrs(git(['log', '--format=%s', base, 'HEAD']).split('\n'));
+  const c = closureProblems(baseText, headText, landed, ownPr(process.env.GITHUB_REF));
   const problems = [
     ...v.collisions,
     ...v.mutated,
+    ...c.reopened,
+    ...c.unlanded,
     ...v.unparsed.map((u) => `${LEDGER_PATH}:${u.line} — \`${u.cell}\` attempts a residue key this reader cannot parse, so every check below would have SKIPPED the row`),
     ...v.malformed.map((m) => `${LEDGER_PATH}: malformed row — ${m}`)
   ];
 
   if (asJson) {
-    process.stdout.write(`${JSON.stringify({ ...v, comparison }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ ...v, closures: c, comparison }, null, 2)}\n`);
   } else if (problems.length) {
     process.stderr.write(`residue-ids: ${problems.length} problem(s) against ${base}\n`);
     for (const p of problems) process.stderr.write(`  ✗ ${p}\n`);
@@ -1849,6 +1907,11 @@ function main() {
       process.stderr.write('  and the row then stays in the file while every check here skips it silently. Rename\n');
       process.stderr.write('  the key. This gate used to print `ok` over exactly that commit.\n');
     }
+    if (c.unlanded.length) {
+      process.stderr.write('\n  `fixed #N` names a MERGED PR. Read the number back from `gh pr view`, never from memory.\n');
+      process.stderr.write('  If the PR is not merged yet, leave the row OPEN and put `Residue-fixed: <key>` in its body.\n');
+      process.stderr.write('  If the PR merged after this branch started, fetch the base ref and run this again.\n');
+    }
     if (v.malformed.length) {
       process.stderr.write('\n  A row is a key plus SIX cells between seven unescaped pipes: logged date, a backticked\n');
       process.stderr.write('  source (*-BRIEF.md, repo path or #PR), defect, evidence and a state from the vocabulary\n');
@@ -1856,7 +1919,7 @@ function main() {
       process.stderr.write('  inside a cell as \\|. This is docs-ledger check8b, read by the same parser.\n');
     }
   } else {
-    process.stdout.write(`residue-ids: ok — ${v.added.length} row(s) added, none colliding, none mutated\n`);
+    process.stdout.write(`residue-ids: ok — ${v.added.length} row(s) added, none colliding, none mutated, ${c.closed} closed against a landed PR\n`);
     /* ── WHAT THIS `ok` DOES NOT COVER ──────────────────────────────────────────────────────────
        Row 2026-11-16-a-malformed-residue-source-cell-is-caught-only-by-the-full-suite. This gate
        now reads the row SHAPE as well as identity and state: `verdict` runs check8b's own parser
@@ -2687,6 +2750,71 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const json = spawnSync(process.execPath, [path.join(scratch, 'tools', 'residue-ids.mjs'), '--base', 'HEAD', '--json'], { cwd: scratch, encoding: 'utf8' });
       const parsed = JSON.parse(json.stdout);
       assert(parsed.comparison.headCommit === head && parsed.comparison.worktree.newKeys.join() === C, 'BLACK BOX: the JSON carries the comparison and the skipped key');
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  }
+
+  /* A CLOSURE NAMES A CHANGE THAT EXISTS. The plants are the two that passed before: a PR number nobody
+     used, and a closed row that went back to `OPEN`. The controls are the closures the ledger does hold. */
+  {
+    const st = (s) => row(B, 'd', s);
+    const held = landedPrs(['fix(x): a thing (#4028)', 'Merge of PR 4031', 'docs: see #4040 for the reason', 'fix: reverts (#4041) by hand', '']);
+    assert([...held].join() === '4028,4031', 'a PR lands by the end of a squash subject or by a queue merge, and a mention lands nothing');
+    const close = (was, now, own = null) => closureProblems([row(A), st(was)].join('\n'), [row(A), st(now)].join('\n'), held, own);
+    let c = close('OPEN', 'fixed #99999999');
+    assert(c.unlanded.length === 1 && c.unlanded[0].startsWith(B) && c.closed === 1, 'a closure by a PR that no commit lands FIRES');
+    assert(close('OPEN', 'fixed #4040').unlanded.length === 1, 'a closure by a PR that a subject only mentions FIRES');
+    assert(close('OPEN', 'fixed #402').unlanded.length === 1, 'a prefix of a landed number is not that number');
+    c = close('OPEN', 'fixed #4028');
+    assert(c.unlanded.length === 0 && c.reopened.length === 0 && c.closed === 1, 'a closure by a landed PR is clean and counted');
+    assert(close('OPEN', 'fixed #4031').unlanded.length === 0, 'a closure by a member of the queue batch is clean');
+    assert(close('OPEN', 'fixed #4999', '4999').unlanded.length === 0, 'a PR can close its own row before it merges');
+    assert(close('OPEN', 'fixed #4998', '4999').unlanded.length === 1, 'the number of another PR is not the own number');
+    c = close('fixed #99999999', 'fixed #99999999');
+    assert(c.unlanded.length === 0 && c.closed === 0, 'a row this branch did not change is not judged');
+    c = closureProblems(row(A), [row(A), st('fixed #99999999')].join('\n'), held, null);
+    assert(c.unlanded.length === 1, 'a row that arrives closed is held too');
+    assert(close('fixed #4028', 'fixed #99999999').unlanded.length === 1, 'a repair of a closure is held to the same rule');
+    for (const was of ['fixed #4028', 'withdrawn 2026-09-02-alpha', '→ `X-BRIEF.md`']) assert(close(was, 'OPEN').reopened.length === 1, `a row that reads \`${was}\` and goes back to OPEN FIRES`);
+    assert(close('answered #3726', 'OPEN').reopened.length === 0, 'an answered row can return to open work');
+    assert(closureProblems(row(A), [row(A), st('OPEN')].join('\n'), held, null).reopened.length === 0, 'a new OPEN row is not a reopening');
+    assert(ownPr('refs/pull/8519/merge') === '8519' && ownPr('refs/heads/main') === null && ownPr(undefined) === null, 'the own PR comes from the ref of a pull request run only');
+  }
+
+  /* The same rule through the COMMAND, because the legs above call the function and a dropped call site
+     leaves them green. */
+  {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const scratch = mkdtempSync(path.join(os.tmpdir(), 'residue-ids-closure-'));
+    try {
+      mkdirSync(path.join(scratch, 'tools'));
+      mkdirSync(path.join(scratch, 'briefs'));
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+        copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
+      copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
+      const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
+      const commit = (text, subject) => {
+        writeFileSync(path.join(scratch, 'briefs', 'RESIDUE.md'), `${text}\n`);
+        g('add', 'briefs/RESIDUE.md');
+        g('commit', '-qm', subject);
+      };
+      const run = (ref) => {
+        const env = { ...process.env, GITHUB_REF: ref };
+        return spawnSync(process.execPath, [path.join(scratch, 'tools', 'residue-ids.mjs'), '--base', 'HEAD~1'], { cwd: scratch, encoding: 'utf8', env });
+      };
+      g('init', '-q');
+      commit(row(A), 'fix: the first change (#41)');
+      commit(row(A, 'd', 'fixed #41'), 'close by a landed PR');
+      let r = run('');
+      assert(r.status === 0 && /1 closed against a landed PR/.test(r.stdout), `BLACK BOX: a closure by a landed PR passes (exit ${r.status}: ${r.stderr})`);
+      commit(row(A), 'open it again');
+      r = run('');
+      assert(r.status === 1 && /reads OPEN again/.test(r.stderr) && /log a new row/.test(r.stderr), 'BLACK BOX: a reopened row fails and says what to do');
+      commit(row(A, 'd', 'fixed #42'), 'close by a PR that does not exist');
+      r = run('');
+      assert(r.status === 1 && /no commit in the history lands PR 42/.test(r.stderr) && /Read the number back/.test(r.stderr), 'BLACK BOX: a closure by an unknown PR fails and says what to do');
+      assert(run('refs/pull/42/merge').status === 0, 'BLACK BOX: the PR under judgement can close its own row');
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
