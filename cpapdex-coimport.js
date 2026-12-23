@@ -498,17 +498,10 @@
       concordance = null,
       concNote = null;
     if (oxi && oxi.odi != null && ahi != null && oxi.overlapPct != null && oxi.overlapPct >= MIN_CONCORD_OVERLAP_PCT) {
-      var ratio = oxi.odi > 0 ? ahi / oxi.odi : ahi > 0 ? Infinity : 1;
-      if (ratio >= 0.7 && ratio <= 1.5) {
-        concordance = 'concordant';
-        concNote = 'scored apneas track the borrowed desaturations — coherent obstructive picture';
-      } else if (ratio > 1.5) {
-        concordance = 'ahi-led';
-        concNote = 'AHI exceeds external ODI — events without deep desats (central / brief / well-oxygenated)';
-      } else {
-        concordance = 'odi-led';
-        concNote = 'external desats exceed scored apneas — non-apneic hypoxemia or leak-masked scoring';
-      }
+      // CPAP-L3 — one verdict for the native and the borrowed pair. The peer export states no count.
+      var v = global.CpapFusion.ahiOdiVerdict(ahi, oxi.odi, null);
+      concordance = v.verdict;
+      concNote = v.note + ' (borrowed oximetry)';
     } else if (oxi && oxi.odi != null && ahi != null) {
       /* §∅ — the two numbers are real and the comparison is not. Say which, and say how much of the
          night the borrowed record actually covers, so a reader can tell "nothing shared" from a

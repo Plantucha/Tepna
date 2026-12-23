@@ -799,13 +799,16 @@
   }
 
   /* compliancePct — % of nights meeting ≥4 h usage (CMS-style adherence) over the
-   loaded window. Separate from the per-metric trends (it's an aggregate count). */
+   last 30 calendar nights. Separate from the per-metric trends (it's an aggregate count). */
   function compliancePct(nights, thresholdH) {
     thresholdH = thresholdH == null ? 4 : thresholdH;
     if (!nights || !nights.length) return null;
     var ok = 0,
       scored = 0;
-    nights.forEach(function (n) {
+    // CPAP-L2 — the same 30 calendar nights `buildLongitudinal` reads; whole list without the DSP.
+    var dsp = global && global.CpapDsp;
+    var win = dsp && dsp.complianceWindow ? dsp.complianceWindow(nights).nights : nights;
+    win.forEach(function (n) {
       /* ∅ An absent usage datum is not a night of no therapy: it leaves BOTH sides of the
        ratio. The fallback here used to make such a night a scored night below the line. */
       var h = nightUsageHours(n);
@@ -907,6 +910,57 @@
 
     cps.sort(function (a, b) {
       return a.k - b.k;
+    });
+    /* CPAP-L6 — A DRIFT IS NOT A STEP. Both guards above compare a split with ONE flat level, and a
+       ramp always beats that, so a slow drift came back as one or two dated steps. Each point now has
+       to beat a straight line over its two adjacent segments. The test is local, so a staircase of
+       real steps keeps each of them. The weakest point goes first and its neighbours are re-tested. */
+    function lineCost(lo, hi) {
+      var sl = [];
+      for (var p = lo; p < hi; p++) for (var q = p + 1; q < hi; q++) if (xs[q] !== xs[p]) sl.push((vals[q] - vals[p]) / (xs[q] - xs[p]));
+      var m = sl.length ? med(sl, 0, sl.length) : 0;
+      var res = [];
+      for (var r = lo; r < hi; r++) res.push(vals[r] - m * xs[r]);
+      return l1cost(res, 0, res.length);
+    }
+    function edge(i) {
+      return i < 0 ? 0 : i >= cps.length ? n : cps[i].k;
+    }
+    for (;;) {
+      var worst = 0,
+        worstI = -1;
+      for (var w = 0; w < cps.length; w++) {
+        var lo0 = edge(w - 1),
+          hi0 = edge(w + 1);
+        var gain = lineCost(lo0, hi0) - (l1cost(vals, lo0, cps[w].k) + l1cost(vals, cps[w].k, hi0));
+        if (gain <= worst) {
+          worst = gain;
+          worstI = w;
+        }
+      }
+      if (worstI < 0) break;
+      cps.splice(worstI, 1);
+    }
+    /* CPAP-L6 — MINLEN bounds the EVIDENCE, not the date. A step in the last nights was dated MINLEN
+       nights before the end. With the two levels known, the date is the split within ±MINLEN that
+       costs least against them. */
+    var levels = cps.map(function (cp, i) {
+      return { b: med(vals, edge(i - 1), cp.k), a: med(vals, cp.k, edge(i + 1)) };
+    });
+    levels.forEach(function (L, i) {
+      var lo1 = Math.max(edge(i - 1) + 1, cps[i].k - MINLEN),
+        hi1 = Math.min(edge(i + 1) - 1, cps[i].k + MINLEN),
+        bestC = Infinity,
+        bestAt = cps[i].k;
+      for (var k1 = lo1; k1 <= hi1; k1++) {
+        var c1 = 0;
+        for (var t1 = lo1; t1 < hi1; t1++) c1 += Math.abs(vals[t1] - (t1 < k1 ? L.b : L.a));
+        if (c1 < bestC) {
+          bestC = c1;
+          bestAt = k1;
+        }
+      }
+      cps[i].k = bestAt;
     });
     // DEEP-AUDIT-II §6.1 — recompute before/after from the FINAL segment boundaries, NOT from each
     // recursion's [lo,hi]. Binary segmentation nests: the top split stored `after = med(k1, n)`, a
