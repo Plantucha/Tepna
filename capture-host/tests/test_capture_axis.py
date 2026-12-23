@@ -130,6 +130,18 @@ def test_the_daemon_start_is_the_last_line_on_the_old_axis():
     assert [ln[11:19] for ln in got.split("\n")] == ["04:00:00", "06:45:00", "05:45:30"]
 
 
+def test_a_start_in_the_second_of_the_last_row_does_not_end_the_span():
+    # The row of 06:44:00 states the shift, so the old axis holds in that second.
+    got = capture_axis.journal_text(
+        text(
+            "2030-11-03T05:44:00-05:00 systemd: Starting tepna-capture",
+            "2030-11-03T05:45:30-05:00 box a: the same axis",
+        ),
+        [FALL],
+    )
+    assert [ln[11:19] for ln in got.split("\n")] == ["06:44:00", "06:45:30"]
+
+
 def test_a_small_clock_step_does_not_need_an_offset_change():
     step = capture_axis.Span(at("11-03T00:10:00"), at("11-03T00:20:00"), dt.timedelta(seconds=-899))
     zone = step._replace(shift=dt.timedelta(seconds=-900))
@@ -278,3 +290,20 @@ def test_an_unreadable_clock_log_costs_its_own_rows(tmp_path, monkeypatch):
     (d / "Tepna_20301102230000_CLOCK.csv").mkdir()
     (d / "Tepna_20301103000001_CLOCK.csv").write_bytes(b"\xff" + ("\n" + HEAD + "\n").encode())
     assert loss_audit.absorbed_spans(str(night)) == [FALL]
+
+
+def test_a_clock_log_of_an_earlier_start_is_read_as_utf_8(tmp_path, monkeypatch):
+    """The process can start before the evening of the night, and its log carries the time of that start.
+    The name is then outside the band of the night, and the log still states the shift."""
+    night = _night(tmp_path, monkeypatch, "", log=False)
+    row = "2030-11-03T06:44:00;ok;-3600.0;2030-11-03T02:00:01"
+    (night / "Tepna_20301102080000_CLOCK.csv").write_text(f"{HEAD}\n{row}\n")
+    seen = []
+
+    def spy(path, **kw):
+        seen.append(kw)
+        return open(path, **kw)
+
+    monkeypatch.setattr(loss_audit, "open", spy, raising=False)
+    assert loss_audit.absorbed_spans(str(night)) == [FALL]
+    assert seen == [{"encoding": "utf-8", "errors": "replace"}]

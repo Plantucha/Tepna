@@ -169,10 +169,11 @@ class _FakeFs:
     """Stands in for PolarPsFtp: records the ops, answers a scripted status."""
 
     calls: list = []
+    links: list = []
     status = (True, "RR_INTERVAL")
 
     def __init__(self, address, adapter=None):
-        pass
+        _FakeFs.links.append((address, adapter))
 
     async def __aenter__(self):
         return self
@@ -194,6 +195,7 @@ class _FakeFs:
 @pytest.fixture()
 def fake_fs(monkeypatch):
     _FakeFs.calls = []
+    _FakeFs.links = []
     _FakeFs.status = (True, "RR_INTERVAL")
     monkeypatch.setattr(ps, "PolarPsFtp", _FakeFs)
     return _FakeFs
@@ -245,8 +247,9 @@ def test_control_a_write_with_no_answer_is_read_back_on_a_new_link(fake_fs, monk
     monkeypatch.setattr(fake_fs, f"{action}_recording", silent)
     monkeypatch.setattr(fake_fs, "recording_status", status)
     with caplog.at_level("WARNING", logger="polar_psftp"):
-        out = _run(ps.recording_control("AA", action))
+        out = _run(ps.recording_control("AA", action, adapter="hci7"))
     assert fake_fs.calls == [(action, 0), ("status", 1)], "one write, and the status on the second link"
+    assert fake_fs.links == [("AA", "hci7")] * 2, "the two links go to the same device through the same radio"
     assert out == {
         "recording_on": action == "start",
         "sample_data_identifier": None,

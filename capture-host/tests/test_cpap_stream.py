@@ -3737,3 +3737,11 @@ def test_a_start_that_fails_keeps_its_own_error_when_the_link_also_fails_to_clos
     _run(go())
     said = [r for r in caplog.records if "did not close after a start that failed" in r.getMessage()]
     assert len(said) == 1 and said[0].levelno == logging.WARNING and "adapter gone" in str(said[0].exc_info[1])
+
+
+def test_each_resource_that_does_not_close_is_counted():
+    class Stuck:
+        def close(self):
+            raise OSError("made up")
+
+    assert CS._close_each([Stuck(), Stuck(), Stuck()]) == 3

@@ -841,7 +841,7 @@ async def pull_recording(
     async def _once():
         nonlocal looks
         looks += 1
-        m = {"files": [], "new_files": [], "short": [], "total_bytes": 0, "unreadable_dirs": [], "truncated_dirs": []}
+        m = {"files": [], "new_files": [], "short": [], "total_bytes": 0}
         async with PolarPsFtp(address, adapter) as fs:
             # A LISTING THAT DID NOT ANSWER IS NOT AN EMPTY DIRECTORY. `walk` yields (path, -1, False)
             # for a directory whose listing RAISED, and records a TRUNCATED one in `fs.truncated_dirs`

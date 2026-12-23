@@ -398,12 +398,11 @@ class Reassembler:
         self.buf += data
         out: list[bytes] = []
         while True:
-            if self.buf and self.buf[0] != 0xA5:  # resync to a lead byte
-                i = self.buf.find(0xA5)
-                if i < 0:
-                    self._drop(len(self.buf))
-                    break
-                self._drop(i)
+            i = self.buf.find(0xA5)  # resync to a lead byte; 0 when the buffer starts with one
+            if i < 0:
+                self._drop(len(self.buf))
+                break
+            self._drop(i)
             if len(self.buf) < 8:
                 break
             if self.buf[2] != (~self.buf[1]) & 0xFF:  # byte 2 is the complement of the opcode

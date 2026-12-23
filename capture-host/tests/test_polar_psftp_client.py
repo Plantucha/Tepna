@@ -2739,3 +2739,97 @@ def test_a_read_after_an_unfinished_reply_names_the_path_and_sends_nothing(monke
 
     _run(asyncio.wait_for(go(), timeout=2.0))
     assert c.requested == ["silent"]
+
+
+def test_the_second_look_is_one_bounded_attempt_and_says_so(monkeypatch, caplog):
+    _install(monkeypatch, _fs_with_one_session())
+    _fault_once(monkeypatch, _SESSION)
+    real, seen = ps._with_retry, []
+
+    async def spy(factory, **kw):
+        seen.append(kw)
+        return await real(factory, **kw)
+
+    monkeypatch.setattr(ps, "_with_retry", spy)
+    with caplog.at_level("INFO", logger="polar_psftp"):
+        _run(ps.list_recordings_ex("AA:BB"))
+    bound = {"per_attempt_timeout": ps._LIST_ATTEMPT_TIMEOUT_S}
+    assert seen == [bound, {"attempts": 1, **bound}]
+    said = [r.getMessage() for r in caplog.records if "second look" in r.getMessage()]
+    assert said == ["PS-FTP AA:BB: 1 path(s) did not list — one second look on a new link"]
+
+
+def test_a_second_look_that_fails_names_its_error(monkeypatch, caplog):
+    _install(monkeypatch, _fs_with_one_session())
+    _fault_once(monkeypatch, _SESSION)
+    real, calls = ps._with_retry, []
+
+    async def once_only(factory, **kw):
+        calls.append(kw)
+        if len(calls) == 2:
+            raise OSError("the radio is off")
+        return await real(factory, **kw)
+
+    monkeypatch.setattr(ps, "_with_retry", once_only)
+    with caplog.at_level("WARNING", logger="polar_psftp"):
+        _run(ps.list_recordings_ex("AA:BB"))
+    assert any(r.getMessage().endswith("the second look failed: OSError('the radio is off')") for r in caplog.records)
+
+
+def test_the_second_look_keeps_an_empty_file_and_a_cut_of_the_first_one(monkeypatch):
+    """The first look found an empty file and one cut listing. The second look answers for the path that
+    failed, and it does not remove what the first one found."""
+    c = FakeClient()
+    c.dirs = {
+        "/U/0/": [("20260719/", 0)],
+        "/U/0/20260719/": [("E/", 0)],
+        "/U/0/20260719/E/": [("010000/", 0), ("020000/", 0)],
+        "/U/0/20260719/E/010000/": [("EMPTY.GZ", 0)],
+        "/U/0/20260719/E/020000/": [("FULL.GZ", 22)],
+    }
+    _install(monkeypatch, c)
+    _plant_list_dir(monkeypatch, truncates="/U/0/20260719/E/010000/")
+    _fault_once(monkeypatch, "/U/0/20260719/E/020000/")
+    sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+    assert [f["name"] for s in sessions for f in s["files"]] == ["EMPTY.GZ", "FULL.GZ"]
+    assert enum["truncated_dirs"] == ["/U/0/20260719/E/010000/"] and enum["unreadable_dirs"] == []
+
+
+def test_the_first_look_of_a_pull_raises_with_the_count(monkeypatch, tmp_path):
+    _install(monkeypatch, _fs_with_one_session())
+    _fault_once(monkeypatch, _SESSION)
+
+    async def one_look(factory, **_kw):
+        return await factory()
+
+    monkeypatch.setattr(ps, "_with_retry", one_look)
+    with pytest.raises(RuntimeError, match=r"^1 path\(s\) did not list$"):
+        _run(ps.pull_recording("AA:BB", _SESSION, str(tmp_path)))
+
+
+def test_a_reply_is_open_only_between_a_request_and_its_answer(monkeypatch):
+    _install(monkeypatch, _fs_with_one_session())
+
+    async def go():
+        async with ps.PolarPsFtp("AA:BB") as fs:
+            seen = [fs._reply_open]
+            await fs.get("/U/0/")
+            return seen + [fs._reply_open]
+
+    assert _run(go()) == [False, False]
+
+
+def test_a_reply_that_ends_in_an_error_is_closed(monkeypatch):
+    class _Refuses(FakeClient):
+        def _answer(self, stream):
+            self.notify(0, bytes([0x00, 103, 0]))
+
+    _install(monkeypatch, _Refuses())
+
+    async def go():
+        async with ps.PolarPsFtp("AA:BB") as fs:
+            with pytest.raises(RuntimeError):
+                await fs.get("/U/0/")
+            return fs._reply_open
+
+    assert _run(go()) is False

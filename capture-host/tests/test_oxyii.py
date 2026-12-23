@@ -1178,3 +1178,20 @@ def test_an_implausible_length_drops_one_byte_and_the_frame_after_it_is_kept():
     r = oxyii.Reassembler()
     assert r.feed(head + good) == [good]
     assert r.dropped_bytes == 7
+
+
+# ── the reassembler drops one byte at a time ─────────────────────────────────────────────────────────
+@pytest.mark.parametrize("payload", [b"\x01" * 9, b""], ids=["implausible length", "wrong checksum"])
+def test_a_false_lead_byte_directly_before_a_frame_costs_one_byte(payload):
+    """The byte 0xA5 stands directly in front of a frame, and the opcode of the frame makes the two look
+    like one header. The bytes of the frame then stand in the length field. Two bytes dropped lose the
+    true lead byte, and a loop that stops leaves the frame in the buffer until the next notification."""
+    good = oxyii.encode(0x5A, payload)
+    r = oxyii.Reassembler()
+    assert r.feed(b"\xa5" + good) == [good]
+    assert r.dropped_bytes == 1 and len(r.buf) == 0
+
+
+def test_a_byte_next_to_the_lead_byte_is_dropped_at_once():
+    r = oxyii.Reassembler()
+    assert r.feed(b"\xa6") == [] and (r.dropped_bytes, len(r.buf)) == (1, 0)

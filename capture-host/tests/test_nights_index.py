@@ -3505,3 +3505,21 @@ def test_a_load_and_a_save_hold_the_same_lock_for_their_whole_length(tmp_path, m
     assert not ni._cache_lock.locked(), "each one gives the lock back"
     ni._cache_load(captures)  # loaded already: no second read, and the lock is free again
     assert len(held) == 3 and not ni._cache_lock.locked()
+
+
+def test_the_cache_is_read_as_utf_8_and_a_list_in_it_is_an_empty_cache(tmp_path, monkeypatch):
+    captures = tmp_path / "captures"
+    captures.mkdir()
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / ni._CACHE_NAME).write_text("[1, 2]")
+    seen = []
+
+    def spy(path, **kw):
+        seen.append(kw)
+        return open(path, **kw)
+
+    monkeypatch.setattr(ni, "open", spy, raising=False)
+    monkeypatch.setattr(ni, "_cache", {"old": 1})
+    monkeypatch.setattr(ni, "_cache_loaded_from", None)
+    ni._cache_load(str(captures))
+    assert ni._cache == {} and seen == [{"encoding": "utf-8"}]

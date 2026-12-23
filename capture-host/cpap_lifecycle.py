@@ -106,7 +106,7 @@ class LiveLifecycle:
         stays `connected`, and the reader of the file concludes that the process died."""
         if self._now.state is AcqState.LIVE_INTERRUPTED:
             return
-        if not self._now.can(AcqState.DISCONNECTED) and self._now.can(AcqState.ERROR):
+        if self._now.can(AcqState.ERROR):  # no state can move to `error` and to `disconnected`
             self._record(self._now.fail(FailureClass.RECOVERABLE_ERROR, "closed before ready"))
         self._to(AcqState.DISCONNECTED, "link closed")
 
