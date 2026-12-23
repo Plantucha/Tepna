@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "171c9e361118"
+      "pulsedex-dsp.js": "879c3388c295"
     }
   },
   "yield": {
@@ -1053,11 +1053,18 @@
       "old": "962ec916ea8b",
       "new": "e72a971aa6ca",
       "reason": "computeIEI counts the crossed holes in a plain counter, a night with no pulse has no divergence count, minute stamps give no holes, and a step that is not a whole second keeps the length of the night. The paper-scale rerun of this code on 2026-12-23 gave 233 tx / 239 flat, so the counts did not change."
+    },
+    {
+      "date": "2026-12-23",
+      "file": "pulsedex-dsp.js",
+      "old": "171c9e361118",
+      "new": "879c3388c295",
+      "reason": "The HRV Score, Stress and the two values that read Stress leave, and the periodic-breathing index reads windows. The paper-scale rerun of 2026-12-23, on the tree with this file and the new oxydex-dsp.js together, holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-23T03:10:20.345Z",
+  "measuredAt": "2026-12-23T12:58:42.819Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "0f583122a"
+    "commit": "b19d138a4"
   }
 }
