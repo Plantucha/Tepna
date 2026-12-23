@@ -91093,7 +91093,8 @@
         T.ok(c[0] + ' → both indices absent', !Number.isFinite(c[1].d_cvi) && !Number.isFinite(c[1].d_csi), 'cvi=' + c[1].d_cvi + ' csi=' + c[1].d_csi);
       });
       T.ok('an absent mean RR does not remove the two indices', Number.isFinite(one(40, 50, null).d_cvi) && Number.isFinite(one(40, 50, null).d_csi));
-      T.eq('an SDNN above the plausible band flags both', [one(40, 700, 1000).d_cvi_flagged, one(40, 700, 1000).d_csi_flagged].join(), 'true,true');
+      T.eq('an SDNN above the plausible band flags the pair', one(40, 700, 1000).d_cvi_flagged, true);
+      T.ok('…with one flag, so no d_csi_flagged column', !('d_csi_flagged' in one(40, 700, 1000)));
 
       /* The bands 4.4/4.1 and 0.25/0.4 belonged to the old numbers, and the DFA bands belong to a real
          exponent. No surface may grade on them: not a tile, a table cell or a chart line. */
@@ -92009,8 +92010,7 @@
       var EXPECT_EXACT = [
         ['d_all_night', false],
         ['d_otr_sat', false],
-        ['d_csi_flagged', false], // F5: surfaced dispersion-guard verdict (mirrors d_si_flagged)
-        ['d_cvi_flagged', false], // F5: ditto — under the dispersion band the flag carries signal
+        ['d_cvi_flagged', false], // F5: the dispersion-guard verdict of the CVI and the CSI (mirrors d_si_flagged)
         ['d_si_flagged', false],
         ['d_si_ms', true],
         /* ∅ — THESE THREE MOVED, and the pin is why that is visible. This group runs on the
@@ -92095,7 +92095,8 @@
          Each digest moved by the difference of the two pairs. The two columns now stay when the mean RR is
          absent, and they go when the SDNN or the rMSSD is absent. */
       // 74 → 75: `d_hrv_momentum_dir`, the tested direction of the momentum slope (JAY-HRV-3).
-      T.eq('computeDerived produces 75 derived columns', produced.length, 75);
+      // 75 → 74 (Tern #20481 T1): d_csi_flagged was a copy of d_cvi_flagged, so one flag stays.
+      T.eq('computeDerived produces 74 derived columns', produced.length, 74);
     });
 
     group('HRVDex recovery debt — a window with no measured ARI day is absent, not 0 (residue 2026-11-08)', 'hrvdex-dsp · absence · known-answer', function (T) {
@@ -93098,15 +93099,11 @@
       T.ok('MxDMn 9 ms · d_mxdmn_meanrr ≈ 0.0102, not 1000× high', near(mx.d_mxdmn_meanrr, 0.009 / 0.88, 0.0005), 'd_mxdmn_meanrr = ' + mx.d_mxdmn_meanrr);
       T.eq('…and MxDMn does not reach d_csi, which reads the Poincaré axes', mx.d_csi, mk({}).d_csi);
       T.ok('MxDMn 9 ms · d_si ≈ 1813 — extreme stress reads extreme, not "ok"', near(mx.d_si, 31 / (2 * 0.95 * 0.009), 1), 'd_si = ' + mx.d_si);
-      T.ok('…and 9 ms is real, so the Baevsky flag does not fire', mx.d_si_flagged === false && mx.d_csi_flagged === false, JSON.stringify({ si: mx.d_si_flagged, csi: mx.d_csi_flagged }));
+      T.ok('…and 9 ms is real, so the Baevsky flag does not fire', mx.d_si_flagged === false, 'd_si_flagged = ' + mx.d_si_flagged);
 
       // Flags exist, are surfaced, and FIRE on the genuinely implausible (rMSSD 700 ms > 0.5 s band).
       var normal = mk({});
-      T.ok(
-        'normal row · d_cvi_flagged and d_csi_flagged are surfaced and false',
-        normal.d_cvi_flagged === false && normal.d_csi_flagged === false,
-        JSON.stringify({ cvi: normal.d_cvi_flagged, csi: normal.d_csi_flagged })
-      );
+      T.ok('normal row · d_cvi_flagged is surfaced and false', normal.d_cvi_flagged === false, 'd_cvi_flagged = ' + normal.d_cvi_flagged);
       var absurd = mk({ _rmssd: 700 });
       T.ok('rMSSD 700 ms (past the dispersion band) fires d_cvi_flagged', absurd.d_cvi_flagged === true, 'd_cvi_flagged = ' + absurd.d_cvi_flagged);
 
@@ -184875,6 +184872,11 @@
           };
           T.ok('HR-3 F2 · a flagged row with no d_si raises no Baevsky unit alert', alertsFor({ d_si: NaN, d_si_flagged: true, _date: d0 }).indexOf('surfaced, not trusted') < 0);
           T.ok('CONTROL · a flagged row WITH a finite d_si still raises it', alertsFor({ d_si: 300, d_si_flagged: true, _date: d0 }).indexOf('surfaced, not trusted') >= 0);
+          /* Tern #20481 T1: the CVI and CSI flag has a reader, and an absent CVI raises nothing. */
+          var cviAlert = 'CVI and CSI surfaced, not trusted';
+          T.ok('T1 · a flagged row WITH a finite d_cvi raises the CVI and CSI alert', alertsFor({ d_cvi: 5.6, d_csi: 24, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) >= 0);
+          T.ok('T1 · a flagged row with no d_cvi raises none', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) < 0);
+          T.ok('CONTROL · an unflagged finite d_cvi raises none', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: false, _date: d0 }).indexOf(cviAlert) < 0);
           H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
           H.run('renderHrvBench(__rec)');
           var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {

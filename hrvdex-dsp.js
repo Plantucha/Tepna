@@ -1297,8 +1297,8 @@
       const _toMs = _ellipse && !_rmsQ.assumedMs ? 1000 : 1;
       r.d_cvi = _ellipse ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
       r.d_csi = _ellipse ? r.d_sd2 / r.d_sd1 : NaN;
+      // One verdict for the pair: the CVI and the CSI read the same two operands.
       r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged));
-      r.d_csi_flagged = r.d_cvi_flagged;
 
       // ── Autonomic Balance Score ──
       r.d_abs = _all(r._sns, r._psns) && r._sns + r._psns > 0 ? (r._psns - r._sns) / (r._psns + r._sns) : NaN;

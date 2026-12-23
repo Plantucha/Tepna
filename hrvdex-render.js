@@ -996,6 +996,13 @@ function renderAlerts(rows) {
       msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; SI/CSI agree with a seconds-unit file).`
     });
   }
+  /* The dispersion guard also flags an absent operand, so the alert asks for a finite CVI. */
+  if (r.d_cvi_flagged && Number.isFinite(r.d_cvi))
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: `<strong>CVI and CSI surfaced, not trusted</strong> — rMSSD or SDNN fell outside the plausible range after unit normalization. Both indices are shown but may be mis-scaled by the source file.`
+    });
   if (r.d_vlf_pct > 50)
     alerts.push({
       type: 'yellow',
