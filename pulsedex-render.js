@@ -618,7 +618,7 @@ function renderTable(r) {
     ]
   ];
   /* A2 (Tern batch 69) — ONE GATE, NOT FIFTEEN CALL SITES. A 54 s spot reading published fourteen
-     concern grades: every variability row, every Welltory-style estimate and the two ANS bars read
+     concern grades: every variability row, every internal estimate and the two ANS bars read
      their norm as if the record met it, and only SDNN carried the short-record gate. The norms below
      are stated for 5-min records, so a shorter one earns NO grade — the value still prints, and the
      note names the gate. The rows in the keep list grade honestly on any length: a timestamp, the
