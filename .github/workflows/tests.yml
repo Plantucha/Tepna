@@ -167,6 +167,13 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
+      # A check that compares with the base reads old contents, and many read a git that failed as "absent at
+      # the base". This step brings those contents, and it is a red when git cannot (board #20303).
+      - name: The file contents of the base, for the checks that compare with it
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash tools/fetch-compared-trees.sh origin/main "$PR_BASE_SHA" "$PR_HEAD_SHA"
       - uses: actions/setup-node@v7
         with:
           node-version: '20'

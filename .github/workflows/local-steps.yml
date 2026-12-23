@@ -93,6 +93,10 @@ jobs:
         with:
           fetch-depth: 0            # `gate:subject` and the residue gates read git history
           filter: blob:none         # …without the old file contents, which was most of a 79 s checkout
+      # A check that compares with the base reads old contents, and many read a git that failed as "absent at
+      # the base". This step brings those contents, and it is a red when git cannot (board #20303).
+      - name: The file contents of the base, for the checks that compare with it
+        run: bash tools/fetch-compared-trees.sh
       - uses: actions/setup-node@v7
         with:
           node-version: '20'

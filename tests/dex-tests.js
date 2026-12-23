@@ -122866,8 +122866,6 @@
         var fs = env.nodeFs,
           dir = env.repoRoot + '/.github/workflows';
         var HEAVY = {
-          'tests.yml#static': 'commit-shape and the residue checks read old file contents over the whole history',
-          'local-steps.yml#local-steps': 'commit-shape and the residue checks read old file contents over the whole history',
           'capture-host-ci.yml#mutation-diff': 'the gate copies the tree for its mutants',
           'capture-host-ci.yml#mutation-lines': 'the gate copies the tree for its mutants'
         };
@@ -122927,6 +122925,20 @@
             return out;
           }, []);
         };
+        /* `static` and `local-steps` run about 60 checks, and many read a `git show` that failed as "absent at
+           the base". So the step that brings the contents of the base stands before the first check. */
+        var fetchFirst = function (f, name) {
+          var body = fs
+            .readFileSync(dir + '/' + f, 'utf8')
+            .replace(/^\s*#.*\n/gm, '')
+            .split(new RegExp('^  ' + name + ':', 'm'))[1]
+            .split(/^ {2}[\w-]+:/m)[0];
+          return (body.match(/^\s*(?:- )?run: .*$/gm) || []).map(function (l) {
+            return l.replace(/^\s*(?:- )?run: /, '');
+          })[0];
+        };
+        T.eq('static brings the contents of the base before its first check', fetchFirst('tests.yml', 'static'), 'bash tools/fetch-compared-trees.sh origin/main "$PR_BASE_SHA" "$PR_HEAD_SHA"');
+        T.eq('local-steps brings the contents of the base before its first check', fetchFirst('local-steps.yml', 'local-steps'), 'bash tools/fetch-compared-trees.sh');
         T.eq('CONTROL · a diff in the step before is no guard', guarded('- run: |\n  git diff --name-only "origin/$BASE"...HEAD > /dev/null\n- run: npx biome ci --changed\n'), [false]);
         T.eq('the changed-files run of Biome stands behind a git diff that can fail', guarded(fs.readFileSync(dir + '/format.yml', 'utf8')), [true]);
       }
