@@ -14,7 +14,7 @@
      · PpgDex — SYNTH.renderPPG → PPGDSP.analyze.rmssd            (optical pulse @176 Hz)
    and emits the window's ground-truth RR as a bare-number list (rrText) so the main
    thread can score it through the REAL PulseDex in its own realm:
-     · PulseDex — parseRRInput → artifactClean → rmssd            (RR text; the reference)
+     · PulseDex — parseRRInput → beatMetrics → rmssd              (RR text; the reference)
    PulseDex reads the true RR, so it is the reference; ECG carries 130 Hz sampling +
    Pan-Tompkins detection; PPG additionally carries pulse-arrival-time jitter + 176 Hz
    + optical detection. Differences therefore isolate sampling/detector vs PAT jitter.
