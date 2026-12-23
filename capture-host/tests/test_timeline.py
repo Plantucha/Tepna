@@ -11,6 +11,8 @@ died" and both of its false-positive modes were found on real data before they w
 import datetime as dt
 import datetime as _dt
 
+import pytest
+
 import timeline
 from tests._srcscan import split_segment
 
@@ -621,6 +623,127 @@ def test_the_window_includes_the_last_sessions_own_duration(tmp_path):
     assert pct <= 100.0, f"coverage exceeded 100 % ({pct} %) — the window lost the last session"
     assert round(out["t1"] - out["t0"]) == 27000, "22:00 -> 23:30 + 6 h"
     assert pct == 93.3, "25200 s covered of a 27000 s window"
+
+
+def _clockless(path, end_after_sec):
+    """Blank both clocks of a real capture file, so its rows and the configured rate are all that is left,
+    and let its mtime say that the session closed `end_after_sec` after it began."""
+    lines = path.read_text().splitlines()
+    ns_at = lines[0].split(";").index("sensor timestamp [ns]")
+    out = [lines[0]]
+    for ln in lines[1:]:
+        cells = ln.split(";")
+        cells[0] = cells[ns_at] = ""
+        out.append(";".join(cells))
+    path.write_text("\n".join(out) + "\n")
+    start = dt.datetime.strptime(path.name.split("_")[3], "%Y%m%d%H%M%S").timestamp()
+    _os.utime(path, (start + end_after_sec, start + end_after_sec))
+
+
+def test_a_file_placed_by_its_row_count_is_inside_the_window_too(tmp_path):
+    """One extent rule for the bar and the window. The bar of a file with no clock is `rows / fs`; the
+    window read the two clocks only, so it stopped at the mtime and the coverage passed 100 %."""
+    p = _capture_file(tmp_path, "20260710220000", "ecg", 130 * 600, 130)
+    _clockless(p, 60)
+    out = _build(str(tmp_path), [_dev(["ecg"], rates={"ecg": 130})], buckets=10)
+    ecg = out["devices"][0]["streams"]["ecg"]
+    assert ecg["covered_sec"] == 600
+    assert round(out["t1"] - out["t0"]) == 600, "the window holds the whole bar"
+    assert ecg["coverage_pct"] == 100.0
+    assert ecg["states"] == ["captured"] * 10
+    # The count of files with no length reads the rate of this stream, so a rate that states one counts none.
+    assert ecg["coverage_unmeasured"] == 0
+
+
+def test_the_extent_rule_and_what_it_refuses():
+    f = {"rows": 500}
+    assert timeline._extent_sec({**f, "span_sec": 7.0, "host_span_sec": 8.0}, 50) == 7.0
+    assert timeline._extent_sec({**f, "host_span_sec": 8.0}, 50) == 8.0
+    assert timeline._extent_sec(f, 50) == 10.0
+    assert timeline._extent_sec(f, 0) is None, "no clock and no rate states no length"
+    assert timeline._extent_sec({"rows": 0}, 50) is None, "no rows is no length, not a length of zero"
+    # One row has a span of 0.0 on each clock. That is not a length, so the next basis answers.
+    assert timeline._extent_sec({**f, "span_sec": 0.0, "host_span_sec": 8.0}, 50) == 8.0
+    assert timeline._extent_sec({**f, "span_sec": 0.0, "host_span_sec": 0.0}, 50) == 10.0
+    assert timeline._extent_sec({**f, "span_sec": 0.0, "host_span_sec": 0.0}, 0) is None
+
+
+def test_the_window_and_the_card_read_the_same_bars(tmp_path, monkeypatch):
+    """Each stream of each device gets its bars one time. A second call with other arguments is how the
+    coverage passed 100 %, so the card must draw the result that set the window."""
+    p = _capture_file(tmp_path, "20260710220000", "ecg", 130 * 600, 130)
+    _clockless(p, 60)
+    calls = []
+    real = timeline.stream_intervals
+
+    def counted(files, device_id, tag, fs, offset_sec=0.0):
+        calls.append((tuple(sorted(tag)), fs))
+        return real(files, device_id, tag, fs, offset_sec=offset_sec)
+
+    monkeypatch.setattr(timeline, "stream_intervals", counted)
+    out = _build(str(tmp_path), [_dev(["ecg", "acc"], rates={"ecg": 130, "acc": 50})], buckets=10)
+    assert len(calls) == 2 and len({t for t, _fs in calls}) == 2, calls
+    assert out["devices"][0]["streams"]["ecg"]["coverage_pct"] == 100.0
+
+
+def test_two_devices_with_one_stream_name_keep_their_own_bars(tmp_path):
+    """The bars belong to a device AND a stream. Keyed on the stream alone, the second device would draw
+    the recording of the first."""
+    _capture_file(tmp_path, "20260710220000", "ecg", 130 * 60, 130)
+    silent = _dev(["ecg"])
+    silent["name"], silent["device_id"] = "second strap", "0000000B"
+    out = _build(str(tmp_path), [_dev(["ecg"]), silent], buckets=4)
+    assert [d["streams"]["ecg"]["covered_sec"] for d in out["devices"]] == [60, 0]
+
+
+def test_a_night_shorter_than_one_second_is_measured_against_one_second(tmp_path):
+    """The window is one second wide at least. So 65 rows at 130 Hz cover half of it."""
+    _capture_file(tmp_path, "20260710220000", "ecg", 65, 130)
+    out = _build(str(tmp_path), [_dev(["ecg"], rates={"ecg": 130})], buckets=4)
+    assert out["t1"] - out["t0"] == 1.0
+    assert 49.0 <= out["devices"][0]["streams"]["ecg"]["coverage_pct"] <= 50.0
+
+
+@pytest.mark.parametrize("streams", [["ecg"], ["ppg"]])
+def test_a_file_that_states_no_length_does_not_stretch_the_window(tmp_path, streams):
+    """No clock, and no rate that belongs to it: its row count is not a number of seconds. The first case
+    is a stream that nobody configured, the second a configured stream without a rate."""
+    _capture_file(tmp_path, "20260710220000", "ecg", 130 * 60, 130)
+    p = _capture_file(tmp_path, "20260710220000", "ppg", 5000, 55)
+    _clockless(p, 30)
+    dev = _dev(streams)
+    dev["vendor"], dev["model"] = "Nobody", "Unknown"
+    out = _build(str(tmp_path), [dev], buckets=4)
+    assert round(out["t1"] - out["t0"]) == 60
+
+
+def test_a_clocked_file_of_a_stream_nobody_configured_still_sets_the_window(tmp_path):
+    """The window is the night's, not the configuration's: a stream that left the config still ran."""
+    _capture_file(tmp_path, "20260710220000", "ecg", 130 * 60, 130)
+    p = _capture_file(tmp_path, "20260710220000", "acc", 50 * 240, 50)
+    start = dt.datetime(2026, 7, 10, 22).timestamp()
+    _os.utime(p, (start + 30, start + 30))
+    out = _build(str(tmp_path), [_dev(["ecg"])], buckets=4)
+    assert round(out["t1"] - out["t0"]) == 240
+    assert out["devices"][0]["streams"]["ecg"]["coverage_pct"] == 25.0
+
+
+def test_two_overlapping_files_count_each_bucket_second_once():
+    """Two files of one stream that hold the same 40 % of a bucket hold 40 % of it, not 80 %."""
+    twice = [(0.0, 4.0), (0.0, 4.0)]
+    assert timeline.bucket_stream(twice, 0.0, 10.0, 1) == ["degraded"]
+    assert timeline.covered_seconds(twice) == 4.0
+    assert timeline.covered_seconds([(0.0, 4.0), (1.0, 2.0)]) == 4.0, "a file inside another does not end it early"
+    # Partly overlapping, unsorted, and one inside another: the union is 0-5 of 10.
+    assert timeline.bucket_stream([(3.0, 5.0), (0.0, 4.0), (1.0, 2.0)], 0.0, 10.0, 1) == ["degraded"]
+    # Disjoint stretches still add: 0-4 and 6-10 are 80 % of the bucket.
+    assert timeline.bucket_stream([(6.0, 10.0), (0.0, 4.0)], 0.0, 10.0, 1) == ["captured"]
+
+
+def test_two_files_that_touch_are_one_stretch():
+    """The second file starts at the instant the first one ends. That is one stretch with no gap."""
+    assert timeline._merged([(5.0, 9.0), (0.0, 5.0)]) == [(0.0, 9.0)]
+    assert timeline._merged([(0.0, 4.0), (5.0, 9.0)]) == [(0.0, 4.0), (5.0, 9.0)]
 
 
 def test_an_old_night_is_measured_by_its_own_clock_not_todays_configured_rate(tmp_path):

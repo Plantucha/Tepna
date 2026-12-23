@@ -341,8 +341,9 @@ _TL_CANARIES = [
         "test_the_device_clock_still_wins_when_the_file_carries_one",
     ),
     (
-        'dur = f.get("span_sec") or f.get("host_span_sec")',
-        'dur = f.get("host_span_sec") or f.get("span_sec")',
+        # ⚠️ RE-ANCHORED 2026-12-22 when the order moved into `_extent_sec`, the one rule the window reads too.
+        'return f.get("span_sec") or f.get("host_span_sec")',
+        'return f.get("host_span_sec") or f.get("span_sec")',
         "duration preference order swapped",
         "test_the_device_clock_still_wins_when_the_file_carries_one",
     ),
@@ -516,6 +517,17 @@ def test_the_night_name_is_the_folder_basename_with_a_trailing_slash_stripped(tm
     assert timeline.build(str(d) + "/", _DEV)["night"] == "2026-07-25", "a trailing slash emptied the name"
 
 
+def test_only_the_slash_is_stripped_from_the_night_name(tmp_path):
+    """The strip takes a slash and no letter. A folder whose name ends in a letter keeps that letter,
+    for a night with data and for an empty one."""
+    d = _night(tmp_path, name="2026-07-25-X")
+    assert timeline.build(str(d) + "/", _DEV)["night"] == "2026-07-25-X"
+    empty = tmp_path / "EMPTY-X"
+    empty.mkdir()
+    out = timeline.build(str(empty) + "/", _DEV)
+    assert out["buckets"] == 0 and out["night"] == "EMPTY-X"
+
+
 def test_the_writer_offset_keeps_its_own_fields_AND_gains_the_frame(tmp_path):
     """Kills five mutants on the `writer_offset` line — `frame=None`, `dict(frame=…)` without `_off`,
     `dict(_off, )` without the frame, and the two that swap the frame's words. `frame` is how a reader
@@ -527,8 +539,8 @@ def test_the_writer_offset_keeps_its_own_fields_AND_gains_the_frame(tmp_path):
 
 
 def test_a_degenerate_window_is_widened_by_exactly_one_second(tmp_path):
-    """Kills `t1 = t0 + 1` → `t0 - 1` and → `t0 + 2`, and `if t1 <= t0` → `<`. A night whose only file
-    carries a single row has t1 == t0; the window is nudged forward so the buckets exist at all.
+    """Kills `t0 + 1` → `t0 - 1` and → `t0 + 2`. A night whose only file carries a single row lasts one
+    sample, `1 / fs`; the window is one second wide at least, so the buckets exist at all.
     Backwards would invert it, and two seconds would misreport the span."""
     d = _night(tmp_path, rows=1)
     out = timeline.build(str(d), _DEV)

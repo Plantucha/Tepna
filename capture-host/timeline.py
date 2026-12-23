@@ -62,6 +62,26 @@ _file_device_id = writers.file_device_id
 # capture_filename writes `{vendor}_{model}_{device_id}_{stamp}_{TAG}.{ext}`. Vendor and model may
 # themselves contain underscores ("O2Ring-S", and a model could be renamed to anything), so the id is
 # not a fixed field index — but it is ALWAYS the token immediately before the 14-digit stamp.
+def _merged(intervals: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The union of the intervals, sorted and disjoint. Two files of one stream can overlap, and each
+    second they share is one second of the night — for the total and for each bucket."""
+    out: list[tuple[float, float]] = []
+    for s, e in sorted(intervals):
+        if out and s <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], e))
+        else:
+            out.append((s, e))
+    return out
+
+
+def _extent_sec(f: dict, fs: float) -> float | None:
+    """How long one file runs, or None when nothing states it. THE ONE RULE: a bar and the window that
+    holds the bar must read the same extent, or the covered time runs past the window.
+
+    A span of 0.0 is the span of one row. It states no length, so the next basis answers."""
+    return f.get("span_sec") or f.get("host_span_sec") or (f["rows"] / fs if fs > 0 else None) or None
+
+
 def covered_seconds(intervals: list[tuple[float, float]]) -> float:
     """Total wall time the intervals cover, counting OVERLAP ONCE.
 
@@ -70,13 +90,7 @@ def covered_seconds(intervals: list[tuple[float, float]]) -> float:
     actually ran at — and it also happens whenever two session files for one stream genuinely overlap.
     A '104.8 % captured' badge is not a number anyone can act on.
     """
-    merged: list[list[float]] = []
-    for s, e in sorted(intervals):
-        if merged and s <= merged[-1][1]:
-            merged[-1][1] = max(merged[-1][1], e)
-        else:
-            merged.append([s, e])
-    return sum(e - s for s, e in merged)
+    return sum(e - s for s, e in _merged(intervals))
 
 
 def _stamp_ms(name: str) -> float | None:
@@ -124,10 +138,9 @@ def stream_intervals(
 ) -> list[tuple[float, float]]:
     """[(start_s, end_s)] this stream was writing, from session files alone.
 
-    Duration is the file's OWN recorded span (`span_sec`, from its device-clock column) when it has one,
-    `rows / fs` next, and the host-stamp span only where a stream has neither — never the file's mtime,
-    which for a killed or still-open session is when the last flush landed rather than where the data
-    ends. `_placed` holds that order and is shared with `unmeasurable_files`.
+    `_extent_sec` states the duration and its order — never the file's mtime, which for a killed or
+    still-open session is when the last flush landed rather than where the data ends. `_placed` applies
+    it and is shared with `unmeasurable_files`.
 
     Preferring the file's own clock is what makes an OLD night measurable (CAPTURE-HOST-DEEP-AUDIT §A4c):
     `fs` is the rate configured TODAY, and a rate that has been re-negotiated or corrected since the night
@@ -191,7 +204,7 @@ def _placed_from(files: list[dict], device_id, tag: str | tuple[str, ...], fs: f
     two callers so the start and the duration are decided in the same place — the reason this helper
     exists at all.
 
-    The duration rule lives here, in preference order:
+    `_extent_sec` holds the duration rule. Its preference order, and the reason for each place:
       1. `span_sec` — the file's OWN device clock, era-correct because the device wrote it.
       2. `host_span_sec` — the file's own FIRST-TO-LAST HOST STAMP, also era-correct.
       3. `rows / fs` — today's configured rate, and last because it is the only one that can be wrong
@@ -231,8 +244,7 @@ def _placed_from(files: list[dict], device_id, tag: str | tuple[str, ...], fs: f
         # The stamp is floating; `offset_sec` raises it into the frame the caller's window is in. 0.0 (the
         # default) means "already one frame", which is what every synthetic file list in the suite is.
         t0 += 0.0 if offset_sec is None else offset_sec
-        dur = f.get("span_sec") or f.get("host_span_sec") or (f["rows"] / fs if fs > 0 else None)
-        yield (t0, dur or None, src)
+        yield (t0, _extent_sec(f, fs), src)
 
 
 def bucket_stream(intervals: list[tuple[float, float]], t0: float, t1: float, n: int) -> list[str]:
@@ -245,23 +257,20 @@ def bucket_stream(intervals: list[tuple[float, float]], t0: float, t1: float, n:
     if n <= 0 or t1 <= t0:
         return []
     width = (t1 - t0) / n
+    # Merged first: two files that overlap hold one stretch of the night, not two. Added as they came,
+    # a pair that both covered the same 40 % of a bucket read as 80 % and painted it `captured`.
+    spans = _merged(intervals)
     out = []
     for i in range(n):
         b0, b1 = t0 + i * width, t0 + (i + 1) * width
         covered = 0.0
-        # ⚠️ `continue`, NOT `break`. The early exit assumed the intervals arrive sorted by start —
-        # true of the one production caller (`stream_intervals` returns `sorted(...)`) and stated
-        # nowhere, so the signature accepted input it answered wrongly. Measured: the same data as
-        # [(5,10), (0,5)] over [0,10) in 2 buckets gave ['idle', 'captured'] unsorted against
-        # ['captured', 'captured'] sorted — a bucket the intervals DO cover reported as `idle`, which
-        # is the one state that reads as a FINDING rather than a miss, and the same failure mode as
-        # the ring's ACCRAW. An unsorted list is now answered correctly instead of quickly; the early
-        # exit was never measured to matter, and a wrong answer is not worth an unmeasured optimisation.
-        for s, e in intervals:
+        # The early exit needs the intervals in order. `_merged` gives that order, so a caller may pass
+        # any order: an unsorted list once reported a covered bucket as `idle`.
+        for s, e in spans:
             if e <= b0:
                 continue
             if s >= b1:
-                continue
+                break
             covered += min(e, b1) - max(s, b0)
         frac = covered / width if width else 0.0
         out.append("captured" if frac >= DEGRADED_BELOW else ("degraded" if frac > 0.02 else "idle"))
@@ -628,6 +637,9 @@ def build(
     _seams = sorted({t for d in dirs for t in nightqc.daemon_starts(d, offset_sec=_offset)["stamps"]})
     sessions = nightqc.merge_sessions(data, starts=_seams, offset_sec=_offset) if data else []
     spans: list[float] = []
+    # WHAT THE CARD DRAWS, decided one time: the window below and the card at the end read the same bars.
+    # Two copies of this call could drift apart, and the coverage would pass 100 % again.
+    bars: dict[tuple[int, str], list[tuple[float, float]]] = {}
     if sessions:
         # ONE RULE, ONE CALL SITE — `nightqc.judged_session` holds the reasoning and the measurement.
         # This used to pick the latest-ENDING session while `summarize` picked the substantive one, and
@@ -650,9 +662,19 @@ def build(
             # is not (the third mechanism, and the one that reaches 196.7 % on real corpus).
             # `host_span_sec` counts here for the same reason: a file whose extent we know must not
             # leave the window stopping at its START, whichever clock stated the extent.
-            _ext = f.get("span_sec") or f.get("host_span_sec")
+            _ext = _extent_sec(f, 0)
             if _ext:
                 spans.append(s + _ext)
+        # ...and the end of each BAR. A file with no clock of its own is drawn from `rows / fs`, and the
+        # rate belongs to the configured stream. Left out, such a file ran past the window and its
+        # coverage read above 100 %.
+        for i, d in enumerate(devices):
+            for name in d.get("streams") or []:
+                fs = nightqc._expected_hz(d, name) or 0
+                bars[i, name] = stream_intervals(
+                    data, writers.device_ids(d), nightqc.stream_file_tags(name), fs, offset_sec=_offset
+                )
+                spans.extend(end for _start, end in bars[i, name])
     else:
         for v in link.values():
             if v:  # pragma: no branch — read_link_samples only creates a key by appending to it, so
@@ -660,13 +682,14 @@ def build(
                 spans.append(v[-1][0])  # no value here is ever the empty list
     if not spans:
         return {"night": os.path.basename(night_dir.rstrip("/")), "buckets": 0, "devices": []}
-    t0, t1 = min(spans), max(spans)
-    if t1 <= t0:
-        t1 = t0 + 1
+    # At least one second wide, so the buckets exist at all: a night of one row is a few milliseconds.
+    # A night shorter than 1 s is measured against that second, so a file of 0.5 s covers 50 % of it.
+    t0 = min(spans)
+    t1 = max(*spans, t0 + 1)
     wedged = wedge_buckets(link, t0, t1, buckets)
 
     out_devs = []
-    for d in devices:
+    for i, d in enumerate(devices):
         did, addr = d.get("device_id"), d.get("address")
         # Address, current name, and any name the device has been called before — a rename does
         # not make the earlier half of the night somebody else's radio.
@@ -676,7 +699,7 @@ def build(
         for s in d.get("streams") or []:
             fs = nightqc._expected_hz(d, s) or 0
             ids = writers.device_ids(d)
-            iv = stream_intervals(data, ids, nightqc.stream_file_tags(s), fs, offset_sec=_offset)
+            iv = bars.get((i, s), [])  # empty where no session was judged: nothing recorded, no bar
             st = apply_link_states(bucket_stream(iv, t0, t1, buckets), conn, wedged)
             covered = covered_seconds(iv)
             # ∅ — A PERCENTAGE OF NOTHING IS NOT ZERO PERCENT. `_expected_hz` returns None for a stream
