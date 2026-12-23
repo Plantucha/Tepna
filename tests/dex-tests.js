@@ -179970,6 +179970,8 @@
           '8 scored recordings under a minimum of 9 are underpowered',
           'an interval over persons is wider than an interval over their recordings',
           'two recordings of one person are refused',
+          'question 2 names each recording that left, with its reason',
+          'a fail with an upper limit of 0.30 or more says that the study did not show it',
           'the stage kappa reads Wake as wake and each other stage as sleep',
           'the largest kappa of the margins of 20/5/10/15 is 0.8',
           'three known wake blocks: each moving epoch votes wake',

@@ -304,6 +304,14 @@ export function judgeQ3(share) {
   return 'not decided';
 }
 
+/* The sentence of the registry citation for question 2. A fail says "does not rank" only when the
+   whole interval is below the pass line. Each other fail did not show a rank, and that is all. */
+export function citationQ2(result, hi) {
+  if (result === 'pass') return null;
+  if (result === 'fail') return hi != null && hi < GATES.q2.pass ? 'the rate does not rank nights' : 'the study did not show that the rate ranks nights';
+  return 'the study did not decide if the rate ranks nights';
+}
+
 /* ── question 1 over a set of recordings ────────────────────────────────────────────────────── */
 const cells = (t) => t.a + t.b + t.c + t.d;
 export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, personOf = null } = {}) {
@@ -331,6 +339,7 @@ export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, person
     lo: ci.lo,
     hi: ci.hi,
     ciReason: ci.reason,
+    draws: ci.used,
     sens: pooled.sens ?? null,
     spec: pooled.spec ?? null,
     epochs: pooled.n,
@@ -344,8 +353,10 @@ export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, person
    scored wake share of the night held. The raw correlation and the two correlations with the wake
    share are figures. */
 export function scoreQ2(nights, { minRecordings = GATES.q2.minRecordings, personOf = null } = {}) {
-  const rows = nights.filter((n) => !n.refused && n.rate != null && n.stageKappa != null && n.wakeShare != null);
-  const none = { n: rows.length, minRecordings, rho: null, lo: null, hi: null, rawRho: null, rateVsWake: null, kappaVsWake: null };
+  const whyLeft = (n) => n.refused || (n.rate == null ? 'no consensus rate' : n.stageKappa == null ? 'no kappa of the stage' : n.wakeShare == null ? 'no wake share' : null);
+  const rows = nights.filter((n) => whyLeft(n) == null);
+  const left = nights.filter((n) => whyLeft(n) != null).map((n) => ({ id: n.id, why: whyLeft(n) }));
+  const none = { eligible: nights.length, n: rows.length, left, draws: 0, minRecordings, rho: null, lo: null, hi: null, rawRho: null, rateVsWake: null, kappaVsWake: null };
   if (rows.length < 3) return { ...none, result: 'not run', reason: 'fewer than three recordings have a rate, a stage kappa and a wake share' };
   const col = (pick, k) => pick.map((r) => r[k]);
   const stat = (pick) => partialSpearman(col(pick, 'rate'), col(pick, 'stageKappa'), col(pick, 'wakeShare'));
@@ -353,7 +364,10 @@ export function scoreQ2(nights, { minRecordings = GATES.q2.minRecordings, person
   const ci = bootstrap(rows, stat, BOOT_DRAWS, BOOT_SEED, personOf);
   const judged = judgeQ2(rho, ci.lo, ci.hi);
   return {
+    eligible: nights.length,
     n: rows.length,
+    left,
+    draws: ci.used,
     minRecordings,
     rho,
     lo: ci.lo,
@@ -668,6 +682,30 @@ export function selftest() {
     String(partialSpearman([1, 2, 3, 4], [2, 1, 4, 3], [2, 1, 3, 4]))
   );
   ok('12 recordings under the minimum of 50 are underpowered', scoreQ2(Array.from({ length: 12 }, (_, i) => ({ rate: i, stageKappa: i, wakeShare: zs[i] }))).result === 'underpowered');
+  ok(
+    'each question prints its count of used draws: one draw of 2,000 gave no value in the set of 12',
+    q1.draws === BOOT_DRAWS && q2.draws === 1999 && q2c.draws === BOOT_DRAWS,
+    `${q1.draws} ${q2.draws}`
+  );
+  const q2l = scoreQ2([
+    { id: 'a', refused: 'made-up refusal' },
+    { id: 'b', refused: null, rate: null, stageKappa: 0.2, wakeShare: 0.1 },
+    { id: 'c', refused: null, rate: 60, stageKappa: null, wakeShare: 0.1 },
+    { id: 'd', refused: null, rate: 60, stageKappa: 0.2, wakeShare: null },
+    { id: 'e', refused: null, rate: 60, stageKappa: 0.2, wakeShare: 0.1 }
+  ]);
+  ok(
+    'question 2 names each recording that left, with its reason',
+    q2l.eligible === 5 && q2l.n === 1 && q2l.left.map((l) => l.id + ':' + l.why).join('|') === 'a:made-up refusal|b:no consensus rate|c:no kappa of the stage|d:no wake share',
+    JSON.stringify(q2l.left)
+  );
+  ok('…and the recordings that left plus the ones that stay are all of them', q2c.left.length + q2c.n === q2c.eligible && q2c.left.length === 0);
+  ok('a fail with an upper limit below 0.30 says that the rate does not rank nights', citationQ2('fail', 0.29) === 'the rate does not rank nights');
+  ok('a fail with an upper limit of 0.30 or more says that the study did not show it', /did not show/.test(citationQ2('fail', 0.3)) && /did not show/.test(citationQ2('fail', 0.52)));
+  ok(
+    'no fail and no pass says that the study did not decide',
+    /did not decide/.test(citationQ2('not decided', 0.2)) && /did not decide/.test(citationQ2('underpowered', 0.1)) && citationQ2('pass', 0.7) === null
+  );
   ok(
     'a recording with no wake share does not count',
     scoreQ2([
