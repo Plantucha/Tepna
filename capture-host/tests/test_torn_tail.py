@@ -8,6 +8,7 @@ import ast
 import asyncio
 import builtins
 import datetime as dt
+import json
 import os
 import pathlib
 import types
@@ -412,6 +413,46 @@ def test_a_journal_of_json_lines_keeps_the_row_that_follows_a_torn_one(tmp_path,
     path.write_bytes(whole[:-3])
     append(root)
     assert path.read_bytes() == whole[:-3] + b"\n" + whole
+
+
+@pytest.mark.parametrize(
+    "module, make",
+    [(as11_clock, as11_clock.ClockSidecar), (cpap_shadow_runner, cpap_shadow_runner.SessionSidecar)],
+    ids=["clock", "session"],
+)
+def test_a_sidecar_keeps_its_path_and_never_translates_a_newline(tmp_path, monkeypatch, module, make):
+    """The torn-tail rule looks for one byte, so the file must end its lines with that byte on each system."""
+    asked = []
+
+    def spy(path, mode, **kw):
+        asked.append((path, mode, kw))
+        return open(path, mode, **kw)
+
+    monkeypatch.setattr(module, "open", spy, raising=False)
+    path = str(tmp_path / "s.csv")
+    side = make(path)
+    side._fh.close()
+    assert side.path == path
+    assert asked == [(path, "a", {"buffering": 1, "newline": "\n"})]
+
+
+def test_the_quality_report_keeps_its_two_space_layout(tmp_path):
+    qc = tmp_path / "qc.json"
+    cpap_inventory_adapter.write_reports(
+        {"ok": False, "reason": "no-spool"}, qc_path=str(qc), journal_path=str(tmp_path / "j.jsonl")
+    )
+    text = qc.read_text()
+    assert text == json.dumps(json.loads(text), indent=2)
+    assert text.startswith('{\n  "')
+
+
+def test_a_probe_row_that_cannot_be_written_names_its_file_and_its_cause(tmp_path):
+    said = []
+    log = types.SimpleNamespace(warning=lambda *a, **kw: said.append((a, kw)))
+    assert adapter_hci.append_rows(str(tmp_path / "absent"), ["r"], log=log) is False
+    ((args, kw),) = said
+    assert args[0] % args[1:] == "could not append ADAPTERHCI.csv — the probe still happened"
+    assert kw == {"exc_info": True}
 
 
 def test_a_harvest_job_written_after_a_torn_one_is_the_job_that_a_restart_reads(tmp_path):
