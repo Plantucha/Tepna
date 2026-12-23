@@ -58,6 +58,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # need real history: a shallow clone has no merge-base to compute against
+          # File NAMES only, so each commit and no file content. The full checkout was 91 s of a 96 s
+          # job (2026-12-23), and it was the cost that killed the three attempts named above.
+          sparse-checkout: /.github/
+          sparse-checkout-cone-mode: false
 
       - name: Has a guarded file moved on main since this branch left it?
         env:

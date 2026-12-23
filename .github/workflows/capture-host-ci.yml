@@ -141,6 +141,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          # File NAMES, and the files that `relevance.sh` opens. Each commit, and no other content.
+          # The full checkout was 53 s of a 57 s job (2026-12-23), and the test legs wait for it.
+          sparse-checkout: |
+            /capture-host/tools/
+            /capture-host/tests/test_check_script.py
+          sparse-checkout-cone-mode: false
       - id: filter
         env:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
@@ -721,6 +727,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0   # dependency-review needs both endpoints of the PR diff
+          filter: blob:none   # the history without its file contents; git fetches the few it needs
       - uses: actions/setup-python@v7
         with:
           python-version: '3.13'

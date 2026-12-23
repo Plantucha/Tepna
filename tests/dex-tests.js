@@ -115700,6 +115700,68 @@
       }
     });
 
+    group('Full-history checkout — a job that reads no old file content does not fetch it', 'ci · light-checkout', function (T) {
+      /* The history of this repository holds 938 MB, and 24 MB of that is commits and trees (2026-12-23).
+         Six jobs of each push fetched the 938 MB, 50 to 93 s each, and read file names or one diff. A
+         checkout with `fetch-depth: 0` names a `filter` or a `sparse-checkout`, or it stands in this list. */
+      if (!env.nodeFs || !env.repoRoot) T.skip('env.nodeFs + env.repoRoot provided to the runner', 'Node-lane only — the browser lane cannot read .github/workflows');
+      else {
+        var fs = env.nodeFs,
+          dir = env.repoRoot + '/.github/workflows';
+        var HEAVY = {
+          'tests.yml#static': 'commit-shape and the residue checks read old file contents over the whole history',
+          'local-steps.yml#local-steps': 'commit-shape and the residue checks read old file contents over the whole history',
+          'capture-host-ci.yml#mutation-diff': 'the gate copies the tree for its mutants',
+          'capture-host-ci.yml#mutation-lines': 'the gate copies the tree for its mutants'
+        };
+        /* One entry for each full-history checkout: the job, and if the checkout is light. */
+        var full = function (text) {
+          var out = [],
+            name = null,
+            cur = null;
+          var close = function () {
+            if (cur && cur.full) out.push([name, cur.light]);
+            cur = null;
+          };
+          text.split('\n').forEach(function (l) {
+            if (/^\s*#/.test(l)) return;
+            var j = /^ {2}([\w-]+):\s*(#.*)?$/.exec(l);
+            if (j || /^\s*- /.test(l)) close();
+            if (j) name = j[1];
+            if (/uses:\s*actions\/checkout@/.test(l)) cur = { full: false, light: false };
+            if (cur && /^\s*fetch-depth:\s*0\b/.test(l)) cur.full = true;
+            if (cur && /^\s*(filter:\s*blob:none|sparse-checkout:\s*\S)/.test(l)) cur.light = true;
+          });
+          close();
+          return out;
+        };
+        var job = function (extra) {
+          return '  t:\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0  # why\n' + extra + '      - run: x\n';
+        };
+        T.eq('CONTROL · a full checkout with no filter is heavy', full(job('')), [['t', false]]);
+        T.eq('CONTROL · a filter makes it light', full(job('          filter: blob:none\n')), [['t', true]]);
+        T.eq('CONTROL · a sparse checkout makes it light', full(job('          sparse-checkout: |\n            /a/\n')), [['t', true]]);
+        T.eq('CONTROL · a filter in a comment does not count', full(job('          # filter: blob:none\n')), [['t', false]]);
+        T.eq('CONTROL · a filter of the next step does not count', full(job('') + '          filter: blob:none\n'), [['t', false]]);
+        T.eq('CONTROL · a checkout with no depth is not a full one', full('  t:\n      - uses: actions/checkout@v7\n      - run: x\n'), []);
+        var seen = 0,
+          heavy = [];
+        fs.readdirSync(dir)
+          .filter(function (f) {
+            return /\.yml$/.test(f);
+          })
+          .sort()
+          .forEach(function (f) {
+            full(fs.readFileSync(dir + '/' + f, 'utf8')).forEach(function (r) {
+              seen += 1;
+              if (!r[1]) heavy.push(f + '#' + r[0]);
+            });
+          });
+        T.ok('ANTI-VACUITY · the workflows hold ten or more full-history checkouts', seen >= 10, String(seen));
+        T.eq('each heavy checkout stands in the list, and the list names no other job', heavy.sort().join('\n'), Object.keys(HEAVY).sort().join('\n'));
+      }
+    });
+
     group('Rebase-safe — the union-merge blind spot has a detector, with BOTH controls', 'tools · rebase-safe-union', function (T) {
       /* `rebase-safe`'s whole model is CONFLICT-driven: it enumerates `--diff-filter=U` and its contract
          is "conflict in ANY other path → STOP". A `merge=union` path NEVER conflicts — the driver keeps
