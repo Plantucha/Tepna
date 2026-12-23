@@ -67,21 +67,21 @@ eq(
 );
 const twoFrag = mergeEcg([ecg(1_000_000, 1300), ecg(1_060_000, 1300)], sink());
 eq(twoFrag.int16.length, 2600, 'the samples of both fragments are kept');
-same(twoFrag.gaps, [{ idx: 1300, ms: 50_000 }], 'the inter-fragment silence is one gap at the first sample after it');
+same(twoFrag.gaps, [{ idx: 1300, ms: 50_000 + 1000 / 130 }], 'the inter-fragment silence is one gap at the first sample after it');
 eq(twoFrag.durSec, 20, 'and `durSec` counts SAMPLES, so it does not absorb the silence');
 eq(twoFrag.t0Ms, 1_000_000, 'the merged record starts at the earliest fragment');
 same(twoFrag.overlaps, [], 'two fragments that do not overlap record no overlap');
 eq(twoFrag.blankingSpans, undefined, 'no fragment carried a sidecar → no field, so the night keeps today’s record shape');
 
 // Order on the command line is not the night's order: the merge sorts by t0Ms.
-same(mergeEcg([ecg(1_060_000, 1300), ecg(1_000_000, 1300)], sink()).gaps, [{ idx: 1300, ms: 50_000 }], 'fragments handed over out of order are sorted by t0Ms first');
+same(mergeEcg([ecg(1_060_000, 1300), ecg(1_000_000, 1300)], sink()).gaps, [{ idx: 1300, ms: 50_000 + 1000 / 130 }], 'fragments handed over out of order are sorted by t0Ms first');
 
 // A gap INSIDE a fragment moves by the fragment's offset, so both kinds land on one axis.
 same(
   mergeEcg([ecg(0, 1300, { gaps: [{ idx: 650, ms: 400 }] }), ecg(20_000, 1300, { gaps: [{ idx: 10, ms: 900 }] })], sink()).gaps,
   [
     { idx: 650, ms: 400 },
-    { idx: 1300, ms: 20_000 - (10_000 + 400 - 1000 / 130) }, // the first fragment ends after its own hole
+    { idx: 1300, ms: 20_000 - (10_000 + 400 - 1000 / 130) + 1000 / 130 }, // the first fragment ends after its own hole
     { idx: 1310, ms: 900 }
   ],
   'an in-fragment gap is rebased by the samples ahead of it'
@@ -94,9 +94,28 @@ same(
   const m3 = mergeEcg(parts, sink());
   const step = 1000 / m3.fs;
   const startMs = (i) => m3.t0Ms + i * step + m3.gaps.filter((g) => g.idx <= i).reduce((t, g) => t + Math.max(0, g.ms - step), 0);
-  ok(Math.abs(startMs(1300) - 90_000) < 20, 'the second fragment starts at its own wall-clock time, after a hole in the first');
-  ok(Math.abs(startMs(2600) - 140_000) < 20, 'and the third one also, after a hole in each fragment before it');
+  ok(Math.abs(startMs(1300) - 90_000) < 0.01, 'the second fragment starts at its own wall-clock time, after a hole in the first');
+  ok(Math.abs(startMs(2600) - 140_000) < 0.01, 'and the third one also, after a hole in each fragment before it');
   same(m3.overlaps, [], 'and no overlap is reported');
+}
+/* ∅ A hole with no finite length: the join after it stays, and the merged list does not hold the hole. */
+for (const bad of [Number.NaN, null, undefined]) {
+  const s = sink();
+  const m = mergeEcg([ecg(0, 1300, { gaps: [{ idx: 650, ms: bad }] }), ecg(90_000, 1300)], s);
+  same(m.gaps, [{ idx: 1300, ms: 80_000 + 1000 / 130 }], `a hole of ${bad} ms is left out, and the join gap after it stays`);
+  eq(s.lines.filter((l) => l.includes('1 hole(s) with no finite length')).length, 1, `and one warning counts it (${bad})`);
+}
+/* THE ERROR OF A JOIN MUST NOT ADD UP: 61 fragments of 10 s, each 5 s apart, with no hole inside. */
+{
+  const many = mergeEcg(
+    Array.from({ length: 61 }, (_, i) => ecg(i * 15_000, 1300)),
+    sink()
+  );
+  const step = 1000 / many.fs;
+  const lastMs = many.t0Ms + 60 * 1300 * step + many.gaps.reduce((t, g) => t + Math.max(0, g.ms - step), 0);
+  eq(many.gaps.length, 60, 'each join with a silence is one gap');
+  ok(Math.abs(lastMs - 900_000) < 0.01, 'after 60 joins the last fragment still starts at its own stamp');
+  same(mergeEcg([ecg(0, 1300), ecg(10_000, 1300)], sink()).gaps, [], 'a join with no silence adds no gap');
 }
 /* A start inside the last fragment's true extent is an overlap. The samples alone would call it a gap. */
 {
