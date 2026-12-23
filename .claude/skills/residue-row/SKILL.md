@@ -27,6 +27,11 @@ Rules: `CLAUDE.md` §📌. Shape and vocabulary are gate-checked (`tools/residue
   RESIDUE-only draft PR that writes `fixed #<your PR>` in that row's state cell. It edits a row only
   if the row reads exactly `OPEN` on main, and it keeps one closure PR in flight. A key that you only
   mention in prose closes nothing. A typo is reported once on the landing page and closes nothing.
+- **A closure states which of the row's named sites it measured.** Write it in the PR body beside the
+  `Residue-fixed:` line. Measured 2026-12-22 (Jay, board #19547 item 3): a PR closed 239 rows since
+  2026-11-22, and 57 of them name two or more source files as `file:line`. For 38 of the 57, the closing
+  commit left a named file unchanged. The 38 are not 38 live defects, because a fix in one file can
+  repair the other site. The reader cannot tell the two cases apart without the statement.
 
 ## Measured
 
