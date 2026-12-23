@@ -12,7 +12,7 @@
 # `planted()` runs that revert inside the suite.
 #
 # 🔴 IT NEVER WRITES A TRACKED FILE, AND THE REASON IS THE SUITE'S OWN INVARIANT. CI runs
-# `pytest -q -n 4` and `check.sh` runs `-n auto`, and the CI step states the suite is worker-safe. A
+# `pytest -q -n 4` and `check.sh` runs `-n auto` (at most 8), and the CI step states the suite is worker-safe. A
 # helper that wrote a module in place would break that: a second worker imports whatever is on disk,
 # so one worker's plant decides another worker's result. A crash between the write and the restore
 # would also leave the planted text in the tree. And a line executed from planted text is recorded

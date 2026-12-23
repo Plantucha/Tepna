@@ -3454,3 +3454,72 @@ def test_the_breathing_rate_column_needs_the_strap_and_both_files_of_the_card(tm
     _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
     os.rename(os.path.join(card, "20260919_220000_BRP.edf"), os.path.join(card, "20260919_220000_PLD.edf"))
     assert ni.night_entry(root, day)["Breathing rate"] is False  # no flow file
+
+
+# ── two requests, two threads (Dipper U21-2) ────────────────────────────────────────────────────────────
+
+
+def test_a_save_survives_an_entry_that_another_thread_adds_while_it_writes(tmp_path, monkeypatch):
+    """`index_nights` runs in a worker thread for each request, and the encoder walks the entries in Python.
+    The made-up encoder adds one entry in the middle of the walk, so the test needs no thread and no luck."""
+    ni._cache.clear()
+    ni._cache.update({f"f{i}": {"key": "k", "stats": None} for i in range(3)})
+    real = ni.json.dump
+
+    def dump(obj, fh):
+        for i, _ in enumerate(obj):
+            if i == 1:
+                ni._cache["added"] = {"key": "k", "stats": None}
+        real(obj, fh)
+
+    monkeypatch.setattr(ni.json, "dump", dump)
+    captures = str(tmp_path / "captures")
+    ni._cache_save(captures)
+    assert set(json.loads(open(ni._cache_path(captures)).read())) == {"f0", "f1", "f2"}
+    monkeypatch.undo()
+    ni._cache_save(captures)
+    assert "added" in json.loads(open(ni._cache_path(captures)).read()), "the next save carries the late entry"
+    ni._cache.clear()
+
+
+def test_a_load_and_a_save_hold_the_same_lock_for_their_whole_length(tmp_path, monkeypatch):
+    """Two saves use one temporary file, so the second must not open it before the first has renamed it."""
+    held = []
+    real_open, real_replace = open, ni.os.replace
+
+    def spy_open(*a, **kw):
+        held.append(("open", ni._cache_lock.locked()))
+        return real_open(*a, **kw)
+
+    def spy_replace(*a):
+        held.append(("replace", ni._cache_lock.locked()))
+        return real_replace(*a)
+
+    monkeypatch.setattr(ni, "open", spy_open, raising=False)
+    monkeypatch.setattr(ni.os, "replace", spy_replace)
+    monkeypatch.setattr(ni, "_cache_loaded_from", None)
+    captures = str(tmp_path / "captures")
+    ni._cache_save(captures)
+    ni._cache_load(captures)
+    assert held == [("open", True), ("replace", True), ("open", True)]
+    assert not ni._cache_lock.locked(), "each one gives the lock back"
+    ni._cache_load(captures)  # loaded already: no second read, and the lock is free again
+    assert len(held) == 3 and not ni._cache_lock.locked()
+
+
+def test_the_cache_is_read_as_utf_8_and_a_list_in_it_is_an_empty_cache(tmp_path, monkeypatch):
+    captures = tmp_path / "captures"
+    captures.mkdir()
+    (tmp_path / "run").mkdir()
+    (tmp_path / "run" / ni._CACHE_NAME).write_text("[1, 2]")
+    seen = []
+
+    def spy(path, **kw):
+        seen.append(kw)
+        return open(path, **kw)
+
+    monkeypatch.setattr(ni, "open", spy, raising=False)
+    monkeypatch.setattr(ni, "_cache", {"old": 1})
+    monkeypatch.setattr(ni, "_cache_loaded_from", None)
+    ni._cache_load(str(captures))
+    assert ni._cache == {} and seen == [{"encoding": "utf-8"}]

@@ -171,7 +171,11 @@ run_gate "shellcheck" "$SC" --severity=style "${sh_files[@]}"
 # 2026-09-09: serial 15m52s, `-n 4` 8m37s, same 6833 tests and the same coverage table — pytest-cov
 # combines the workers' data itself. A venv without the plugin still runs the identical gate serially
 # rather than failing on an unknown flag: absence of a speed-up is not absence of a gate.
-XDIST=(); "$PY" -c 'import xdist' 2>/dev/null && XDIST=(-n auto)
+# At most 8 workers. `-n auto` starts one for each core, 24 on the rig. On 2026-12-22 the rig held several
+# gates at a load of 100 to 173, and three runs lost tests to the per-test bound with no defect in the code.
+# `--maxprocesses` caps `auto`, so a box with fewer cores starts fewer workers.
+PYTEST_MAX_WORKERS="${PYTEST_MAX_WORKERS:-8}"
+XDIST=(); "$PY" -c 'import xdist' 2>/dev/null && XDIST=(-n auto --maxprocesses="$PYTEST_MAX_WORKERS")
 # ⚠️ THE SAME "when present" SHAPE AS XDIST, WITH THE OPPOSITE HONESTY REQUIREMENT. A venv without
 # xdist runs the identical gate slower, so silence there is true. A venv without pytest-timeout runs
 # it WITH NO BOUND — absence of the plugin is absence of a guard, not absence of a speed-up — so the

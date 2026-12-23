@@ -138,6 +138,58 @@ def test_an_outer_field_that_is_no_archived_signal_is_refused():
         R.decode_round(_f(18, 4))
 
 
+def _record(*fields):
+    return _m(18, _f(1, 1) + _m(2, b"".join(fields)))
+
+
+_WHOLE = (_f(1, 160), _f(2, T0), _f(3, T0 + 11 * 160), _m(4, _block(WAVE)))
+
+
+def test_the_whole_record_of_the_next_tests_decodes():
+    assert R.decode_round(_record(*_WHOLE)) == R.decode_round(_outer(18, T0, 160, WAVE))
+
+
+@pytest.mark.parametrize("n", [1, 2, 3, 4])
+def test_a_record_field_that_is_absent_or_of_another_type_is_named(n):
+    kind = 2 if n == 4 else 0
+    named = f"^the record holds no field {n} of wire type {kind}$"
+    with pytest.raises(R.BadBlock, match=named):
+        R.decode_round(_record(*_WHOLE[: n - 1], *_WHOLE[n:]))
+    other = _f(4, 7) if n == 4 else _m(n, b"ab")
+    with pytest.raises(R.BadBlock, match=named):
+        R.decode_round(_record(*_WHOLE[: n - 1], other, *_WHOLE[n:]))
+
+
+@pytest.mark.parametrize("wrapper", [_f(1, 1), _f(1, 1) + _f(2, 9)])
+def test_a_wrapper_with_no_record_is_named(wrapper):
+    with pytest.raises(R.BadBlock, match="^the wrapper holds no field 2 of wire type 2$"):
+        R.decode_round(_m(18, wrapper))
+
+
+def test_an_interval_of_zero_is_refused():
+    with pytest.raises(R.BadBlock, match="^the sample interval is 0 ms$"):
+        R.decode_round(_record(_f(1, 0), *_WHOLE[1:]))
+
+
+def test_a_scale_past_the_float_range_is_refused():
+    with pytest.raises(R.BadBlock, match="^the scale 2e400 is out of range$"):
+        R.decode_round(_outer(18, T0, 160, WAVE, (2, 400, -100, 150, 8, 2)))
+
+
+def test_no_damaged_byte_raises_an_error_that_the_reader_does_not_name():
+    """Each byte of a round, set to each of 16 values. `read_blocks` names two error classes and reads on;
+    any other class ends the archive file of the whole night."""
+    raw = _outer(18, T0, 160, WAVE)
+    named = 0
+    for i in range(len(raw)):
+        for b in range(0, 256, 17):
+            try:
+                R.decode_round(raw[:i] + bytes([b]) + raw[i + 1 :])
+            except (R.BadBlock, R.spool.TruncatedRound):
+                named += 1
+    assert named > len(raw)
+
+
 def _store(root, rounds):
     (root / "committed").mkdir(parents=True)
     rows = []

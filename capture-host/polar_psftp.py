@@ -350,6 +350,8 @@ class PolarPsFtp:
         self._kw = {"bluez": {"adapter": adapter}} if adapter else {}
         self._client: BleakClient | None = None
         self._q: asyncio.Queue = asyncio.Queue()
+        # True while a reply is not finished. See `get`.
+        self._reply_open = False
         self._frame_mtu = 20
         # Directories whose listing came back CUT SHORT. A walk cannot simply raise — the mirror is
         # resumable and a partial pass beats none — but it must not report a subset as the whole, so
@@ -411,6 +413,7 @@ class PolarPsFtp:
 
     async def _read_response(self, timeout: float) -> bytes:
         seq, out, expect_next = _Seq(), bytearray(), 0
+        self._reply_open = True  # stays True on a timeout, a lost packet or a loss of sync
         while True:
             pkt = await asyncio.wait_for(self._q.get(), timeout=timeout)
             b0 = pkt[0]
@@ -423,17 +426,26 @@ class PolarPsFtp:
                 raise RuntimeError("PS-FTP stream out of sync")
             expect_next = 1
             if status == 0x00:  # ERROR_OR_RESPONSE
+                self._reply_open = False  # the device answered, with an error or without one
                 err = (pkt[1] | (pkt[2] << 8)) if len(pkt) >= 3 else 0
                 if err == 0:
                     return bytes(out)
                 raise RuntimeError(f"PS-FTP error {err}")
             out += pkt[1:]
             if status == 0x01:  # LAST
+                self._reply_open = False
                 return bytes(out)
             # MORE -> continue
 
     async def get(self, path: str, timeout: float = 60.0) -> bytes:
+        """Read one path. Refuses when an earlier reply on this link never finished.
+
+        A reply carries no path and no request number, and each reply starts at sequence 0. After a
+        timeout the late reply is therefore a valid answer to the NEXT request: the listing of one
+        session would be stored under the path of another. A new link has an empty queue."""
         assert self._client is not None  # only reachable inside the `async with`, which connects first
+        if self._reply_open:
+            raise RuntimeError(f"an earlier PS-FTP reply never finished on this link — {path} needs a new link")
         for pkt in _build_request_packets(_encode_operation(GET, path), self._frame_mtu):
             await self._client.write_gatt_char(MTU_CHAR, pkt, response=False)
         return await self._read_response(timeout)
@@ -654,7 +666,7 @@ def _session_descend(full: str) -> bool:
 async def recording_control(
     address: str, action: str, sample_type: int = SAMPLE_TYPE_RR_INTERVAL, adapter: str | None = None
 ) -> dict:
-    """One connection, one recording op, and — after any WRITE — a status READBACK in the same session.
+    """One recording op, and — after any WRITE — a status READBACK.
 
     `action` ∈ status | start | stop. The readback is the point, not a nicety: a write that timed out
     may still have taken effect on the device, so the wrapper's answer is what the device now REPORTS,
@@ -664,22 +676,36 @@ async def recording_control(
     raised error so the refusal code is visible rather than flattened into False.
 
     NO retry, deliberately — `_with_retry` is for reads. Blindly re-sending a START that may have
-    landed converts "unknown outcome" into "two claims and no knowledge"; the caller re-runs `status`
-    instead."""
+    landed converts "unknown outcome" into "two claims and no knowledge".
+
+    A WRITE WITH NO ANSWER IS STILL READ BACK. The timeout used to go up before the status query, so a
+    START that the device accepted was reported as an error, and the one recording slot of the H10 stayed
+    in use with nobody told. The status read then uses a NEW link, because on the old one the late answer
+    to the write would be taken for the status. `write_answered` says which case this was. When the new
+    link fails as well, that error goes up: the state of the device is then not known."""
 
     async def _once():
         async with PolarPsFtp(address, adapter) as fs:
             if action == "status":
                 on, ident = await fs.recording_status()
                 return {"recording_on": on, "sample_data_identifier": ident}
-            if action == "start":
-                await fs.start_recording(sample_type)
-            elif action == "stop":
-                await fs.stop_recording()
-            else:
+            if action not in ("start", "stop"):
                 raise ValueError(f"unknown recording action: {action!r} (status|start|stop)")
-            on, ident = await fs.recording_status()
-            return {"recording_on": on, "sample_data_identifier": ident, "readback": True}
+            try:
+                if action == "start":
+                    await fs.start_recording(sample_type)
+                else:
+                    await fs.stop_recording()
+            except asyncio.TimeoutError:
+                answered = False
+            else:
+                answered = True
+                on, ident = await fs.recording_status()
+        if not answered:
+            log.warning("PS-FTP %s: no answer to the recording %s — reading the status on a new link", address, action)
+            async with PolarPsFtp(address, adapter) as fs:
+                on, ident = await fs.recording_status()
+        return {"recording_on": on, "sample_data_identifier": ident, "readback": True, "write_answered": answered}
 
     return await _once()
 
@@ -702,30 +728,46 @@ async def list_recordings_ex(address: str, adapter: str | None = None) -> tuple[
     block at its verdict reads "a positive verdict is published only over answered reads". This is
     the same rule one level up, where the walk decides which sessions exist at all."""
 
-    async def _once():
+    async def _once(paths=(USER_ROOT,)):
         async with PolarPsFtp(address, adapter) as fs:
             rows = []
             t0 = time.monotonic()
-            async for r in fs.walk(descend=_session_descend):
-                rows.append(r)
-                # Progress, because the alternative is what actually happened on 2026-08-02: the op ran
-                # for the full 300 s watchdog and was killed having logged NOTHING, so "device busy",
-                # "tree too large" and "link wedged" were indistinguishable after the fact. A hang must
-                # name where it hung.
-                if len(rows) % 25 == 0:
-                    log.info(
-                        "PS-FTP %s: walked %d entries in %.0fs (last: %s)",
-                        address,
-                        len(rows),
-                        time.monotonic() - t0,
-                        r[0],
-                    )
+            for path in paths:
+                async for r in fs.walk(path, descend=_session_descend):
+                    rows.append(r)
+                    # Progress, because the alternative is what actually happened on 2026-08-02: the op
+                    # ran for the full 300 s watchdog and was killed having logged NOTHING, so "device
+                    # busy", "tree too large" and "link wedged" were indistinguishable after the fact. A
+                    # hang must name where it hung.
+                    if len(rows) % 25 == 0:
+                        log.info(
+                            "PS-FTP %s: walked %d entries in %.0fs (last: %s)",
+                            address,
+                            len(rows),
+                            time.monotonic() - t0,
+                            r[0],
+                        )
             log.info("PS-FTP %s: walk complete — %d entries in %.1fs", address, len(rows), time.monotonic() - t0)
             # The cut is read INSIDE the context manager, because `fs` does not outlive it. A retry
             # replaces both halves together, so the counts always describe the attempt that answered.
             return rows, list(fs.truncated_dirs)
 
     rows, truncated_dirs = await _with_retry(_once, per_attempt_timeout=_LIST_ATTEMPT_TIMEOUT_S)
+    # ONE SECOND LOOK AT THE PATHS THAT DID NOT LIST. `walk` turns a listing fault into a -1 row, so
+    # `_with_retry` saw no exception and a link that dropped in the walk got one attempt only. The
+    # second look walks those paths alone, on a new link. When it fails too, the first answer stands.
+    failed = [full for full, size, _is_dir in rows if size < 0]
+    if failed:
+        log.info("PS-FTP %s: %d path(s) did not list — one second look on a new link", address, len(failed))
+        try:
+            more, cut = await _with_retry(
+                lambda: _once(failed), attempts=1, per_attempt_timeout=_LIST_ATTEMPT_TIMEOUT_S
+            )
+        except Exception as e:
+            log.warning("PS-FTP %s: the second look failed: %r", address, e)
+        else:
+            rows = [row for row in rows if row[1] >= 0] + more
+            truncated_dirs += cut
     # a session dir = a time-folder (6 digits) directly under an E/ or R/ segment
     sessions: dict[str, dict] = {}
     unreadable_dirs: list[str] = []
@@ -794,9 +836,12 @@ async def pull_recording(
         session += "/"
     os.makedirs(out_dir, exist_ok=True)
     manifest = {"session": session, "out_dir": out_dir, "files": [], "total_bytes": 0}
+    looks = 0
 
     async def _once():
-        m = {"files": [], "new_files": [], "short": [], "total_bytes": 0, "unreadable_dirs": [], "truncated_dirs": []}
+        nonlocal looks
+        looks += 1
+        m = {"files": [], "new_files": [], "short": [], "total_bytes": 0}
         async with PolarPsFtp(address, adapter) as fs:
             # A LISTING THAT DID NOT ANSWER IS NOT AN EMPTY DIRECTORY. `walk` yields (path, -1, False)
             # for a directory whose listing RAISED, and records a TRUNCATED one in `fs.truncated_dirs`
@@ -805,6 +850,10 @@ async def pull_recording(
             walked = [(f, s) async for f, s, is_dir in fs.walk(session) if not is_dir]
             files = [(f, s) for f, s in walked if s >= 0]
             m["unreadable_dirs"] = [f for f, s in walked if s < 0]
+            # `walk` hides a listing fault from `_with_retry`, so the first one is raised here, before
+            # a file is read. A path that fails again is named in the manifest and the rest is pulled.
+            if m["unreadable_dirs"] and looks == 1:
+                raise RuntimeError(f"{len(m['unreadable_dirs'])} path(s) did not list")
             # ∅ N3-2 (2026-11-15) — THE SUM IS REPORTED AS MEASURED, zero included. The `or 1` here
             # published a one-byte total for a session of nothing but empty files, and the consumers
             # then divided 0 by 1 and drew 0 % — the very "stuck at half" class the mutant-45 test was

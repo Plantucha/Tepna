@@ -150,6 +150,19 @@ class TherapyEndSink:
         return None
 
 
+def _close_each(resources) -> int:
+    """Close each resource in its own guard, and return the number that failed. One failure is logged by
+    class name with its traceback, and it does not stop the close of the resources after it."""
+    failed = 0
+    for r in resources:
+        try:
+            r.close()
+        except Exception:  # noqa: BLE001 — the end of a session must reach each of its steps
+            failed += 1
+            _log.exception("CPAP %s did not close — its last file can be incomplete", type(r).__name__)
+    return failed
+
+
 async def stream_to_bus(
     bus,
     write,
@@ -214,8 +227,12 @@ async def stream_to_bus(
         bus.register(key, label, unit, fs, chans=1)
     counters = GapCounters()  # P3 gap accounting: frame classification + sink-write failures
     sinks = list(extra_sinks or ())
-    for s in sinks:
-        s.open(channels, fs)
+    for n, s in enumerate(sinks):
+        try:
+            s.open(channels, fs)
+        except BaseException:
+            _close_each(sinks[:n])  # the pump has not begun, so its own `finally` cannot close these
+            raise
     delivered = 0
     clean = False  # set True only if the batch loop ends without raising
     observed_ms = None  # §2 — the device's OWN interval, authoritative once seen
@@ -315,8 +332,10 @@ async def stream_to_bus(
         # completeness reflects what actually happened instead of assuming every session ended well.
         clean = True
     finally:
-        for s in sinks:
-            s.close()
+        # A sink that does not close can hold a file with no final record, so it counts as a sink error and
+        # the line below becomes a WARNING. The steps after it must still run: without `note_end` the
+        # tracker keeps the old clock, and the next night opens with a stall that did not occur.
+        counters.sink_errors += _close_each(sinks)
         if continuity is not None:
             # THE STALL WRITER. `stalls` was declared with a spec citation and no detector behind it,
             # so `lost_coverage_missing` named it on every session and completeness could never read
@@ -330,7 +349,7 @@ async def stream_to_bus(
             # the stop delta is on the line; then the recorder closes with the sinks.
             events.mark_trigger("stop")
             _summary = {**_summary, **events.snapshot()}
-            events.close()
+            _close_each([events])
         if continuity is not None:
             # The verdict for THIS session was fixed on its first frame; snapshot it before `note_end`
             # arms the next. It rides the gap-accounting line because that line is the only acquisition
@@ -640,6 +659,23 @@ class LiveStreamController:
                     "app? The AS11 allows one BLE link at a time.",
                 }
             return {"ok": False, "error": f"{name}: {e}"}
+        try:
+            return self._launch(creds, write, recv_frame, disconnect, sample_interval_ms)
+        except Exception:
+            # No task exists yet, so nothing else owns this link: `_busy()` reads False, and the next start
+            # replaces the stored `disconnect`. The AS11 allows one link, so a link that stays open here
+            # declines each later user of the CPAP.
+            self._disconnect = self._stop = None
+            _close_each(self._session_sinks)
+            try:
+                await disconnect()
+            except Exception:  # noqa: BLE001 — the error of the start is the one to report
+                _log.warning("CPAP link did not close after a start that failed", exc_info=True)
+            raise
+
+    def _launch(self, creds, write, recv_frame, disconnect, sample_interval_ms):
+        """Build the session on an open link and start its pump. If a step raises, `_start` closes the link."""
+        self._session_sinks = []
         self._disconnect = disconnect
         self._stop = asyncio.Event()
         kw = {"channels": self._channels, "should_stop": self._stop}
@@ -667,14 +703,15 @@ class LiveStreamController:
         # see the kwarg. The pump writes every sink BEFORE the bus push (INV9), so order here is only the
         # order among sinks, not durable-vs-bus.
         _factories = [f for f in (self._raw_record_factory, self._edf_sink_factory) if f is not None]
-        _sinks = [f() for f in _factories]
         # Remember THIS session's SINKS across the stop (see __init__): both the raw record and the
         # EDF — a discarded false start must leave no orphan, and the raw record is an orphan too when
         # the session it records was never a session. The PATHS are resolved when ASKED, not here:
         # neither sink can answer this question yet (the EDF has no dated name until its first batch,
         # which the pump below has not produced), so asking now is exactly how the old snapshot came
         # back `[None]`.
-        self._session_sinks = _sinks
+        _sinks = self._session_sinks
+        for f in _factories:
+            _sinks.append(f())  # one at a time, so a factory that raises leaves the earlier sink in the list
         self._therapy_end_sink = None
         # ACTING (therapy-end auto-stop). LAST in the list on purpose: the sinks ahead of it persist this
         # batch BEFORE it can set `should_stop`, so the batch that triggers the stop is still written. It

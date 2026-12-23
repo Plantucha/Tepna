@@ -83,17 +83,32 @@ def decode_block(block: bytes, count: int) -> tuple[list[int], list[int]]:
     return params, out
 
 
+def _message(buf: bytes, need: dict[int, int], where: str) -> dict:
+    """`{field: value}` of one message level. Each field of `need` (field -> wire type) must be there."""
+    got = {f: (wt, v) for f, wt, v, _n in spool.walk(buf)}
+    for f, wt in need.items():
+        if f not in got or got[f][0] != wt:
+            raise BadBlock(f"{where} holds no field {f} of wire type {wt}")
+    return {f: v for f, (_wt, v) in got.items()}
+
+
 def decode_round(raw: bytes) -> list[dict]:
     """The blocks of one committed round, in stored order. A field that is not an archived signal is
-    refused by name: a dropped block would read as a gap in the night."""
+    refused by name: a dropped block would read as a gap in the night. A damaged round raises `BadBlock`
+    or `spool.TruncatedRound` and nothing else, because a caller names those two and reads on."""
     out = []
     for fn, wt, wrapper, _size in spool.walk(raw):
         if fn not in SIGNALS or wt != 2:
             raise BadBlock(f"outer field {fn} is not an archived signal")
-        record = {f: v for f, _wt, v, _n in spool.walk({f: v for f, _wt, v, _n in spool.walk(wrapper)}[2])}
+        record = _message(_message(wrapper, {2: 2}, "the wrapper")[2], {1: 0, 2: 0, 3: 0, 4: 2}, "the record")
         step, start, end = record[1], record[2], record[3]
+        if step == 0:
+            raise BadBlock("the sample interval is 0 ms")
         params, samples = decode_block(record[4], (end - start) // step + 1)
-        scale = params[0] * 10.0 ** params[1]
+        try:
+            scale = params[0] * 10.0 ** params[1]
+        except OverflowError:
+            raise BadBlock(f"the scale {params[0]}e{params[1]} is out of range") from None
         out.append(
             {
                 "signal": SIGNALS[fn][0],
