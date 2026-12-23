@@ -194,7 +194,11 @@
         } else {
           row.rmssd = pr.score.rmssd;
           row.t0Pulse = pr.score.t0Ms;
-          row.checks.push(['rMSSD in band', pr.score.rmssd != null && pr.score.rmssd >= TOL.rmssdMin && pr.score.rmssd <= TOL.rmssdMax, pr.score.rmssd != null ? pr.score.rmssd + ' ms' : 'n/a']);
+          row.checks.push([
+            'rMSSD in band',
+            pr.score.rmssd != null && pr.score.rmssd >= TOL.rmssdMin && pr.score.rmssd <= TOL.rmssdMax,
+            pr.score.rmssd != null ? pr.score.rmssd + ' ms' : 'n/a (' + (pr.score.hrvReason || 'no reason given') + ')'
+          ]);
           row.checks.push(['RR t0 matches truth', pr.score.t0Ms != null && Math.abs(pr.score.t0Ms - gt.t0Ms) <= TOL.t0DriftMsMax, pr.score.t0Ms != null ? pr.score.t0Ms - gt.t0Ms + 'ms' : 'n/a']);
         }
       } else row.checks.push(['PulseDex file present', false, 'missing']);
