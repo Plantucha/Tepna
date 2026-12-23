@@ -2831,8 +2831,8 @@ function selftest() {
     eq(read('flag'), [...ARGV_SPEC.boolean].sort().join(' '), 'argv: the flags that the entry reads are the listed ones');
     eq(read('val'), [...ARGV_SPEC.valued].sort().join(' '), 'argv: the valued flags that the entry reads are the listed ones');
     const gate = (...a) => {
-      const g = argvGate(a, (p) => p === '/w');
-      return g.help ? 'help' : (g.reason ?? 'pass');
+      const known = checkArgv(a, ARGV_SPEC);
+      return known.ok ? (badFlagValue(a, (p) => p === '/w') ?? 'pass') : known.reason;
     };
     const usageFlags = [...new Set([...USAGE.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1]))].sort().join(' ');
     eq(
@@ -2856,7 +2856,6 @@ function selftest() {
     );
     eq(calls.length, 2, 'argv: the unit file calls the walker two times');
     for (const c of calls) eq(gate(...c), 'pass', `argv: the unit file call passes: ${c.join(' ')}`);
-    eq(gate('--dry', '--help'), 'help', 'argv: --help wins over each other token');
     for (const [bad, names] of [
       [['--cap', 'many'], '--cap'],
       [['--cap', '1.5'], '--cap'],
@@ -2876,8 +2875,8 @@ function selftest() {
       eq(r.status, 2, `argv: ${bad.join(' ')} stops the program with exit 2`);
       eq(r.stdout, '', `argv: ${bad.join(' ')} starts no pass`);
     }
-    const h = start('--help');
-    eq(h.status, 0, 'argv: --help exits 0');
+    const h = start('--dry', '--help');
+    eq(h.status, 0, 'argv: --help exits 0, beside an unknown flag also');
     eq(h.stdout, `${USAGE}\n`, 'argv: --help prints the usage and nothing else');
   }
   console.log(`all ${ran} selftests passed`);
@@ -2902,36 +2901,33 @@ const USAGE = `pr-walker.mjs — one LIVE pass over the open pull requests, unle
   --help                print this text`;
 
 /**
- * What the command line asks for, before any act: `help`, a refusal with its reason, or neither.
+ * The reason a flag VALUE is not legal, or null. The flags themselves pass `refuseUnknownArgvOrExit` first.
  * A cap that is not a number compares false with each count, and a bad interval gives a loop with no
  * wait, so both stop here. `isDir` is a parameter so that a test needs no directory.
  */
-export function argvGate(argv, isDir) {
-  if (argv.includes('--help')) return { help: true, reason: null };
-  const known = checkArgv(argv, ARGV_SPEC);
-  if (!known.ok) return { help: false, reason: known.reason };
+export function badFlagValue(argv, isDir) {
   const at = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : null);
   const cap = at('--cap');
-  if (cap !== null && !/^\d+$/.test(cap)) return { help: false, reason: `--cap needs a whole number, and got ${JSON.stringify(cap)}` };
+  if (cap !== null && !/^\d+$/.test(cap)) return `--cap needs a whole number, and got ${JSON.stringify(cap)}`;
   const iv = at('--interval-s');
-  if (iv !== null && !/^[1-9]\d*$/.test(iv)) return { help: false, reason: `--interval-s needs a whole number of seconds above 0, and got ${JSON.stringify(iv)}` };
+  if (iv !== null && !/^[1-9]\d*$/.test(iv)) return `--interval-s needs a whole number of seconds above 0, and got ${JSON.stringify(iv)}`;
   const wt = at('--worktree');
-  if (wt !== null && !isDir(wt)) return { help: false, reason: `--worktree is not a directory: ${wt}` };
-  return { help: false, reason: null };
+  if (wt !== null && !isDir(wt)) return `--worktree is not a directory: ${wt}`;
+  return null;
 }
 
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
   /* BEFORE ANY ACT. The default of this tool is a live pass, so a flag that nobody read, `--help` for one,
      started a second pass beside the timer's. */
-  const gate = argvGate(argv, (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() === true);
-  if (gate.help) {
+  if (argv.includes('--help')) {
     console.log(USAGE);
     process.exit(0);
   }
   refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pr-walker.mjs' });
-  if (gate.reason) {
-    console.error(`pr-walker.mjs: ${gate.reason}`);
+  const badValue = badFlagValue(argv, (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() === true);
+  if (badValue) {
+    console.error(`pr-walker.mjs: ${badValue}`);
     process.exit(2);
   }
   const flag = (n) => argv.includes(n);
