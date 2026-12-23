@@ -78671,6 +78671,37 @@
     /* Board #19859 · THE RECORD BREATHING RATE IS THE MEDIAN OF THE EPOCH RATES. The four known
        answers are those of the self-test of the study tool. The export legs replace the epoch list
        of one real analysis, so the builder that the app calls decides each answer. */
+    group('PpgDex — the removed HRV Score leaves an absent key, and the rMSSD headline has a colour limit (#19919)', 'ppgdex-profile · ppgdex-dsp · hrvdex-dsp · absence · removal', function (T) {
+      var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+      if (!B || typeof B._envToSeed !== 'function') T.skip('HRVDex reads the absent key as null', 'HRVDex._envToSeed not loaded');
+      else {
+        var envOf = function (pers) {
+          var e = {
+            schema: { name: 'ganglior.node-export', node: 'PpgDex' },
+            recording: { startEpochMs: Date.UTC(2026, 0, 2, 22, 0, 0), durationMin: 420, beats: 21000 },
+            hrv: { time: { hr: 61, rmssd: 44, sdnn: 96 } }
+          };
+          if (pers) e.personalization = pers;
+          return B._envToSeed(e);
+        };
+        var gone = envOf({ restingHR: 61 });
+        T.ok('ANTI-VACUITY · the envelope seeds a row', !!gone && gone._rmssd === 44, JSON.stringify(gone && gone._rmssd));
+        T.eq('HRVDex reads the absent key as null, never 0', gone && gone._hrv, null);
+        T.eq('…and an envelope with no personalization block reads null too', (envOf(null) || {})._hrv, null);
+        T.eq('CONTROL · an old export that holds the key still seeds its value', (envOf({ ansReadinessScore: 68 }) || {})._hrv, 68);
+      }
+      var dsp = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      T.ok('the DSP source is readable', dsp.length > 2000, String(dsp.length));
+      T.eq('the export block writes no ansReadinessScore key', (dsp.match(/ansReadinessScore\s*:/g) || []).length, 0);
+      var prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.ok('the limit is one named constant of 250 ms', /const RMSSD_GRADE_MAX_MS = 250;/.test(prof), 'constant missing');
+      T.ok(
+        'the limit arm stands before the two arms of the age, so an entered age gives no colour above it',
+        /else if \(rm > RMSSD_GRADE_MAX_MS\) tier = [^;]+;\s*else if \(!r\.ageEntered\)/.test(prof),
+        'the arm order changed'
+      );
+    });
+
     group('PpgDex — the record breathing rate is the median of the epoch rates (#19859)', 'ppgdex-dsp · spectral · known-answer', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.epochRespMedian !== 'function') {

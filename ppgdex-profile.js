@@ -196,6 +196,10 @@
     const d = lnrm - 3.4;
     return base * (1 + Math.max(-0.08, Math.min(0.08, d * 0.1)));
   }
+  /* NO COLOUR ABOVE 250 ms (board #19982, #20153). The removed score held this limit: an rMSSD that
+     only artifact gives took the best grade. The value stays on the page and takes no colour, also
+     with an entered age. */
+  const RMSSD_GRADE_MAX_MS = 250;
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
   }
@@ -397,6 +401,7 @@
       tier = r.hrvRefusal === 'no-pulse-contact' ? 'No rMSSD · no pulse contact on the sensor' : 'No rMSSD · too few clean pulses';
     } else if (hold) tier = 'Not graded · this record ' + hold;
     else if (r.hrvLowConfidence) tier = 'Low confidence · the whole-record HRV is not reliable';
+    else if (rm > RMSSD_GRADE_MAX_MS) tier = 'Not graded · rMSSD is above ' + RMSSD_GRADE_MAX_MS + ' ms';
     else if (!r.ageEntered) tier = 'ms · not compared with an age norm';
     else {
       color = rm >= r.expRmssd ? 'good' : rm > r.expRmssd * 0.7 ? 'warn' : 'bad';
