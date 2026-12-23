@@ -195,7 +195,13 @@ CI.
       only name it in a text. Four tools keep the tracked folder on purpose: `trio-cache-audit`,
       `fold-generation` and `trio-eligible-nights` judge the copy in git, and `trio-batch` writes it.
       The two items below change those four.
-- [ ] `tools/systemd/tepna-trio-fold.service` writes the fold to the NAS, not to a commit. Its
-      `ExecStartPost` refuses when `uploads/trio` is untracked, so it must change before the next step.
+- [ ] `tools/systemd/tepna-trio-fold.service` writes the fold to the NAS, not to a commit.
+      **BUILT 2026-12-22 (Heron), not installed.** The unit folds into `FOLD_OUT`, a folder outside each
+      checkout. `tools/trio-to-nas.mjs --folder` then copies that folder to a write-once snapshot
+      `fold-<digest>` and moves `LATEST.json`. Unchanged files become hard links. The pointer does not move
+      when the folder holds fewer nights than the last snapshot.
+
+      Before the install, `fold.env` on the rig needs `FOLD_OUT`, and the old folds go there first. The
+      header of the unit gives the commands. This box closes after one good tick on the rig.
 - [ ] `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.
       History keeps the old blobs; a history rewrite is a separate owner decision.

@@ -4114,7 +4114,7 @@
      "--verdict-sample"
     ]
    },
-   "note": "the TRIO-OUT-OF-GIT copy (owner ruling 2026-11-29, local NAS only): criterion nas_sha256_mismatches lte 0 over every file of uploads/trio at one commit, each counted only after it is READ BACK from the NAS snapshot. A snapshot is write-once; a differing file is a FAIL and is never overwritten. An empty NAS parent reads as an unmounted share and is NOT_RUN, exit 2."
+   "note": "the TRIO-OUT-OF-GIT copy (owner ruling 2026-11-29, local NAS only): criterion nas_sha256_mismatches lte 0 over every file of uploads/trio at one commit, each counted only after it is READ BACK from the NAS snapshot. A snapshot is write-once; a differing file is a FAIL and is never overwritten. An empty NAS parent reads as an unmounted share and is NOT_RUN, exit 2. `--folder` judges the output folder of the nightly fold by the same criterion, and `LATEST.json` moves only after a complete copy that lost no night."
   },
   "tools/trio-eligible-nights.mjs": {
    "bin": "decides",
