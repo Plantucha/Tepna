@@ -47,6 +47,19 @@
  *       no new match, so no removed mark can turn an FP into a TP.
  *   g · An EDF with one signal gives that signal. An EDF with more signals gives the one label that
  *       holds the site of the PDF (C3 or CZ); none or two is a refusal.
+ *   h · A closed file gets its size and no digest. The text asks for the digest of each unpacked
+ *       file, and it also closes some of these files. The closed list wins (Tern #21571).
+ *
+ * THE REPAIRS OF TERN #21571 (each one has a leg in the self-test)
+ *   F1 · `--run` prints the full report on each run; `--json` prints it with no plain lines.
+ *   F2 · The report carries the credit, the name of the set, the licence name and the first lines.
+ *   F3 · `--run` starts the self-test first; a red leg refuses. The legs go to no stdout.
+ *   F4 · `--unpack` checks the stamp files first.
+ *   F5 · A first line that starts with a digit, a sign or a point is data, never a header.
+ *   F6 · The overlap limit and the tie order use a tolerance of 1e-9.
+ *   F7 · A refusal of `--run` prints a NOT_RUN verdict with the reason.
+ *   F8 · Each excerpt reports `noBaselineEpochs`, `shortEpochs` and the `truncated` flag of the EDF.
+ *   F9 · `--unpack` refuses a target inside the archive directory before it writes.
  */
 import { readFileSync, existsSync, lstatSync, readdirSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -99,6 +112,7 @@ export const L5_MIN_MARKS = 5;
 export const SEED = 20261223;
 export const BOOT = 2000;
 export const SHORT_MARK_SEC = 0.4;
+export const IOU_EPS = 1e-9;
 
 /* ── refusals ────────────────────────────────────────────────────────────────────────────────── */
 class Refusal extends Error {
@@ -208,8 +222,9 @@ export function downloadCheck(dir, table = SET_FILES) {
 /* ── the files of the set ────────────────────────────────────────────────────────────────────── */
 /**
  * PURE. A marks file: start and duration in seconds (PDF p. 20). The first line that is not blank can
- * be a header. Each other line holds two finite numbers and a duration above 0, else a refusal.
+ * be a header, unless it starts with a digit, a sign or a point (F5). Each other line holds two finite numbers and a duration above 0, else a refusal.
  */
+const DATA_START_RE = /^[-+.\d]/;
 export function parseMarks(text) {
   const marks = [];
   let first = true;
@@ -219,7 +234,7 @@ export function parseMarks(text) {
     const parts = line.split(/[\s,;]+/);
     const nums = parts.map(Number);
     const numeric = parts.length >= 2 && nums.slice(0, 2).every((x) => Number.isFinite(x));
-    if (first && !numeric) {
+    if (first && !numeric && !DATA_START_RE.test(line)) {
       first = false;
       continue;
     }
@@ -240,7 +255,7 @@ export function parseHypnogram(text) {
   for (const raw of String(text).split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    if (first && !INT_RE.test(line)) {
+    if (first && !INT_RE.test(line) && !DATA_START_RE.test(line)) {
       first = false;
       continue;
     }
@@ -360,17 +375,18 @@ export function iou(a, b) {
 
 /**
  * PURE. The greedy match. All pairs with an overlap of `thr` or more, largest first; a tie goes to
- * the earlier start of the detection, then to the earlier mark.
+ * the earlier start of the detection, then to the earlier mark. Both the limit and the tie read the
+ * overlap with a tolerance of IOU_EPS, so an overlap of exactly 0.20 on a grid passes (F6).
  */
 export function matchEvents(dets, marks, thr = IOU) {
   const pairs = [];
   for (let i = 0; i < dets.length; i++) {
     for (let j = 0; j < marks.length; j++) {
       const o = iou(dets[i], marks[j]);
-      if (o >= thr) pairs.push({ i, j, o });
+      if (o >= thr - IOU_EPS) pairs.push({ i, j, o });
     }
   }
-  pairs.sort((p, q) => q.o - p.o || dets[p.i].s - dets[q.i].s || p.i - q.i || marks[p.j].s - marks[q.j].s || p.j - q.j);
+  pairs.sort((p, q) => (Math.abs(q.o - p.o) > IOU_EPS ? q.o - p.o : 0) || dets[p.i].s - dets[q.i].s || p.i - q.i || marks[p.j].s - marks[q.j].s || p.j - q.j);
   const di = new Set(),
     mj = new Set(),
     taken = [];
@@ -599,6 +615,10 @@ export function runStudy(realm, excerpts) {
       reason1: run1.reason,
       dets1: run1.dets.length,
       excludedByHole1: run1.population ? run1.population.excludedByHole : null,
+      noBaselineEpochs1: run1.population && run1.population.noBaselineEpochs != null ? run1.population.noBaselineEpochs : null,
+      shortEpochs1: run1.population && run1.population.shortEpochs != null ? run1.population.shortEpochs : null,
+      channel: ex.channel == null ? null : ex.channel,
+      truncated: typeof ex.truncated === 'boolean' ? ex.truncated : null,
       cell1: null,
       extra: {},
       ref2: null,
@@ -717,6 +737,10 @@ function describe(run, checked) {
       shorterThan04: r.ref1.shorterThan04,
       dets1: r.dets1,
       excludedByHole1: r.excludedByHole1,
+      noBaselineEpochs1: r.noBaselineEpochs1,
+      shortEpochs1: r.shortEpochs1,
+      channel: r.channel,
+      truncated: r.truncated,
       reason1: r.reason1,
       f1: r.cell1 ? pooled([r.cell1]).f1 : null,
       tp: r.cell1 ? r.cell1.tp : null,
@@ -784,11 +808,11 @@ function realm() {
   return REALM;
 }
 
-export function selftest() {
+export function selftest({ log = (line) => console.log(line) } = {}) {
   let bad = 0,
     all = 0;
   const ok = (name, cond) => {
-    console.log((cond ? '✓ ' : '✗ ') + name);
+    log((cond ? '✓ ' : '✗ ') + name);
     all++;
     if (!cond) bad++;
   };
@@ -951,19 +975,89 @@ export function selftest() {
     )
   );
   ok('study: 8 made-up excerpts of 10 bursts are UNDERPOWERED under 200 marks', j.status === 'UNDERPOWERED' && j.checked === 8 && j.marks1 === 80);
-  const vs = verdictSample();
+  const jp = sampleJudgement();
+  const vs = verdictSample(jp);
   ok('study: 8 made-up excerpts of 30 bursts at the three rates PASS every line', vs.status === 'PASS' && vs.population.checked === 8 && vs.population.eligible === 8);
   const vn = verdictObject(judge(null), { commit: null, commitReason: 'self-test', at: '2026-12-23T00:00:00Z' });
   ok('verdict: NOT_RUN has no checked excerpt and a reason', vn.status === 'NOT_RUN' && vn.population.checked === 0 && typeof vn.reason === 'string');
 
-  console.log(bad ? `✗ ${bad} of ${all} selftests failed` : `all ${all} selftests passed`);
+  /* the repairs of Tern #21571 */
+  const NOPE = '/nonexistent-prist-selftest';
+  const quiet = () => 0;
+  const plain = runReal(NOPE + '/a', NOPE + '/b', false, { selftestFn: quiet });
+  const plainRep = plain.out.length === 2 ? JSON.parse(plain.out[1]) : null;
+  ok('F1: the plain form of --run prints the full report after its lines', !!plainRep && !!plainRep.judgement && !!plainRep.firstLines && plain.out[0].startsWith('Prist'));
+  const rep = report(jp, vs);
+  ok(
+    'F2: the report carries the credit, the name of the set, the licence name and the first lines',
+    rep.credit === CREDIT &&
+      rep.set === SET_NAME &&
+      /CC BY-NC-ND 3\.0/.test(rep.licence) &&
+      Array.isArray(rep.firstLines.linesThatPassOnlyWithTheRemoval) &&
+      rep.firstLines.jackknifeLimit.t === T_TABLE[8] &&
+      Array.isArray(rep.firstLines.excerptsThatStopAt1000Sec)
+  );
+  const red = runReal(NOPE + '/a', NOPE + '/b', true, {
+    selftestFn: ({ log }) => {
+      log('✗ a made-up red leg');
+      return 1;
+    }
+  });
+  ok(
+    'F3: a red self-test refuses the run, and its legs stay off stdout',
+    red.code === 2 && /^selftest-red/.test(red.refusal) && !red.out.some((l) => l.includes('✗ a made-up red leg\n') || l === '✗ a made-up red leg')
+  );
+  ok(
+    'F4: --unpack checks the stamp files first',
+    refusedWith(() => unpack(NOPE + '/a', NOPE + '/b', { prePath: NOPE + '/no-such-text.md' }), 'stamp-text-absent')
+  );
+  ok(
+    'F5: a first line that starts with a digit is data, never a header',
+    refusedWith(() => parseMarks('12.5s 0.8\n20 1\n'), 'marks-line-unreadable') &&
+      refusedWith(() => parseHypnogram('2.0\n2\n2\n'), 'hypnogram-code-unknown') &&
+      parseMarks('Start Duration\n20 1\n').length === 1
+  );
+  ok('F6: an overlap of exactly 0.20 on a 5 ms grid passes the limit', matchEvents([{ s: 0, e: 0.1 }], [{ s: 0, e: 0.02 }]).tp === 1);
+  ok(
+    'F6: an equal overlap on a 5 ms grid goes to the earlier detection',
+    matchEvents(
+      [
+        { s: 0.995, e: 1.02 },
+        { s: 1, e: 1.025 }
+      ],
+      [{ s: 1, e: 1.02 }]
+    ).taken[0].i === 0
+  );
+  const nr = runReal(NOPE + '/a', NOPE + '/b', true, { selftestFn: quiet });
+  const nrRep = nr.out.length === 1 ? JSON.parse(nr.out[0]) : null;
+  ok(
+    'F7: a refused run prints a NOT_RUN verdict with the reason',
+    nr.code === 2 && !!nrRep && nrRep.verdict.status === 'NOT_RUN' && /^refused: /.test(nrRep.verdict.reason) && nrRep.verdict.population.eligible === 8
+  );
+  const zx = synthExcerpt(7, { sec: 300, bursts: [40, 200], marks2: null });
+  zx.sig.fill(0, 60 * zx.fs, 90 * zx.fs);
+  const zr = judge(runStudy(rlm, [zx])).description.perExcerpt[0];
+  ok('F8: each excerpt reports noBaselineEpochs, shortEpochs and the truncated flag', zr.noBaselineEpochs1 >= 1 && typeof zr.shortEpochs1 === 'number' && 'truncated' in zr && zr.truncated === null);
+  ok(
+    'F9: --unpack refuses a target inside the archive directory before it writes',
+    refusedWith(() => unpack(NOPE + '/a', NOPE + '/a/set'), 'unpack-target-inside-the-archive-dir')
+  );
+
+  log(bad ? `✗ ${bad} of ${all} selftests failed` : `all ${all} selftests passed`);
   return bad ? 1 : 0;
 }
 
 const BURSTS30 = Array.from({ length: 30 }, (_, i) => 30 + i * 55);
-export function verdictSample() {
-  const exs = EXCERPTS.map((n) => synthExcerpt(n, { fs: RATE[n], sec: 1800, bursts: BURSTS30 }));
-  return verdictObject(judge(runStudy(realm(), exs)), {
+function sampleJudgement() {
+  return judge(
+    runStudy(
+      realm(),
+      EXCERPTS.map((n) => synthExcerpt(n, { fs: RATE[n], sec: 1800, bursts: BURSTS30 }))
+    )
+  );
+}
+export function verdictSample(j = sampleJudgement()) {
+  return verdictObject(j, {
     commit: null,
     commitReason: '--verdict-sample: made-up excerpts, no code identity claimed',
     at: '2026-12-23T00:00:00Z'
@@ -994,13 +1088,16 @@ function walk(dir) {
   return out;
 }
 
-export function unpack(archiveDir, to) {
+export function unpack(archiveDir, to, { prePath = join(ROOT, PRE) } = {}) {
+  const st = stampCheck(prePath);
+  if (st) refuse(st, 'before the unpack');
   for (const p of [archiveDir, to]) if (closedPath(p)) refuse(closedPath(p), p);
-  const pre = downloadCheck(archiveDir);
-  if (pre) refuse(pre, 'before the unpack');
   if (!isAbsolute(to)) refuse('unpack-target-not-absolute', to);
+  if (archiveDir && (resolve(to) === resolve(archiveDir) || resolve(to).startsWith(resolve(archiveDir) + '/'))) refuse('unpack-target-inside-the-archive-dir', to);
   if (existsSync(to)) refuse('unpack-target-exists', to);
   if (insideGitWorkTree(dirname(to))) refuse('unpack-target-inside-a-repository', to);
+  const pre = downloadCheck(archiveDir);
+  if (pre) refuse(pre, 'before the unpack');
   mkdirSync(to, { mode: 0o700 });
   const r = spawnSync('unrar', ['x', '-idq', '-o-', '-y', join(archiveDir, ARCHIVE), to + '/'], { encoding: 'utf8' });
   if (r.status !== 0) refuse('unpack-failed', 'unrar exit ' + r.status);
@@ -1077,6 +1174,7 @@ export function readSet(setDir) {
       n,
       fs: res.fs,
       channel,
+      truncated: typeof edf.truncated === 'boolean' ? edf.truncated : null,
       sig: res.samples,
       codes: parseHypnogram(hy.toString('utf8')),
       marks1: m1 ? parseMarks(m1.toString('utf8')) : null,
@@ -1088,12 +1186,34 @@ export function readSet(setDir) {
 
 /* ── the report ──────────────────────────────────────────────────────────────────────────────── */
 const f4 = (x) => (x == null ? 'null' : x.toFixed(4));
+export const SET_NAME = 'DREAMS Sleep Spindles Database';
+export const LICENCE = 'Creative Commons Attribution-NonCommercial-NoDerivs 3.0 Unported (CC BY-NC-ND 3.0)';
+export const CREDIT = 'University of Mons, TCTS Laboratory (Stéphanie Devuyst, Thierry Dutoit), and Université Libre de Bruxelles, CHU de Charleroi Sleep Laboratory (Myriam Kerkhofs)';
+
+/** PURE. The facts that the text puts in the first lines of the result (F2). */
+export function firstLines(j) {
+  const d = j.description || null;
+  const st = d ? d.spanTest1 : null;
+  const t = j.lines ? j.lines.L1.t : null;
+  return {
+    status: j.status,
+    reason: j.reason || null,
+    linesThatPassOnlyWithTheRemoval: j.onlyWithRemoval || [],
+    spanOfReference1: st ? st.span : null,
+    excerptsThatStopAt1000Sec: st ? (st.span === SPAN_TEST_SEC ? (d.perExcerpt || []).filter((r) => r.span1Sec === SPAN_TEST_SEC).map((r) => r.id) : st.stopAt1000Only) : [],
+    jackknifeLimit: j.lines ? { rule: 'lower = pooled - t * SE, jackknife over the checked excerpts', m: j.checked, t } : null
+  };
+}
+
 export function render(j) {
   const out = [];
+  const fl = firstLines(j);
   out.push(`Prist — the EEGDex spindle counts against expert marks · status ${j.status}`);
   if (j.reason) out.push(`reason: ${j.reason}`);
-  if (j.onlyWithRemoval && j.onlyWithRemoval.length) out.push(`⚠ these lines pass only with the removal of step 5: ${j.onlyWithRemoval.join(', ')}`);
-  out.push(`excerpts: ${j.checked} checked of ${j.eligible}; marks of reference 1 on the checked spans: ${j.marks1}`);
+  if (fl.linesThatPassOnlyWithTheRemoval.length) out.push(`⚠ these lines pass only with the removal of step 5: ${fl.linesThatPassOnlyWithTheRemoval.join(', ')}`);
+  out.push(`span of reference 1: ${fl.spanOfReference1 == null ? 'none' : fl.spanOfReference1}; excerpts that stop at 1,000 s: ${fl.excerptsThatStopAt1000Sec.join(', ') || 'none'}`);
+  if (fl.jackknifeLimit) out.push(`jackknife limit: ${fl.jackknifeLimit.rule}; m ${fl.jackknifeLimit.m}, t ${fl.jackknifeLimit.t}`);
+  out.push(`excerpts: ${j.checked} checked of ${j.eligible}; marks of reference 1 on the checked spans: ${j.marks1 == null ? 'none read' : j.marks1}`);
   if (j.lines) {
     for (const k of ['L1', 'L2', 'L3']) {
       const l = j.lines[k];
@@ -1103,43 +1223,73 @@ export function render(j) {
     const l5 = j.lines.L5;
     out.push(`L5 median ratio: ${f4(l5.median)} · leave-one-out ${f4(l5.looMin)} to ${f4(l5.looMax)} · ${l5.pass ? 'PASS' : 'FAIL'} · excerpts under 5 marks ${l5.fewerThan5}`);
   }
-  out.push(
-    'Data: DREAMS Sleep Spindles Database, University of Mons, TCTS Laboratory (Stéphanie Devuyst, Thierry Dutoit), and Université Libre de Bruxelles, CHU de Charleroi Sleep Laboratory (Myriam Kerkhofs). CC BY-NC-ND 3.0.'
-  );
+  out.push(`Data: ${SET_NAME}, ${CREDIT}. Licence: ${LICENCE}.`);
   return out.join('\n');
+}
+
+/** PURE. The full report of one run, the same in both forms (F1, F2). */
+export function report(j, v, extra = {}) {
+  return {
+    set: SET_NAME,
+    credit: CREDIT,
+    licence: LICENCE,
+    firstLines: firstLines(j),
+    pre: { path: PRE, sha256: PRE_SHA256 },
+    code: { path: DSP_FILE, commit: DSP_COMMIT, sha256: DSP_SHA256 },
+    ...extra,
+    judgement: j,
+    verdict: v
+  };
 }
 
 /* ── the command line ────────────────────────────────────────────────────────────────────────── */
 const VALUED = ['--archive-dir', '--set', '--to'];
 const BOOLEAN = ['--selftest', '--verdict-sample', '--unpack', '--run', '--json'];
 
-function runReal(archiveDir, setDir, json) {
-  const st = stampCheck(join(ROOT, PRE));
-  if (st) refuse(st);
-  const cc = codeCheck(join(ROOT, DSP_FILE), { gitRoot: ROOT });
-  if (cc) refuse(cc);
-  const pre = downloadCheck(archiveDir);
-  if (pre) refuse(pre, 'before the read');
-  const set = readSet(setDir);
-  const j = judge(runStudy(realm(), set.excerpts));
-  const post = downloadCheck(archiveDir);
-  if (post) refuse(post, 'after the read');
-  const v = verdictObject(j);
-  if (json) {
-    const report = {
-      pre: { path: PRE, sha256: PRE_SHA256 },
-      code: { path: DSP_FILE, commit: DSP_COMMIT, sha256: DSP_SHA256 },
+/** The NOT_RUN judgement of a refused run: no excerpt checked, the refusal as the reason (F7). */
+export function notRun(reason) {
+  return { status: 'NOT_RUN', reason: 'refused: ' + reason, eligible: EXCERPTS.length, checked: 0, marks1: null, lines: null };
+}
+
+/**
+ * One real run. Returns `{ code, out }`, the exit code and the stdout lines, so the self-test can
+ * read a refusal with no set (F7). The self-test runs first, with its legs off stdout (F3).
+ */
+export function runReal(archiveDir, setDir, json, { selftestFn = selftest, prePath = join(ROOT, PRE) } = {}) {
+  const out = [];
+  const emit = (j, extra) => {
+    const v = verdictObject(j);
+    const rep = report(j, v, extra);
+    if (!json) out.push(render(j));
+    out.push(JSON.stringify(rep, null, 2));
+    return v;
+  };
+  try {
+    const legs = [];
+    if (selftestFn({ log: (line) => legs.push(line) }) !== 0) refuse('selftest-red', legs.filter((l) => l.startsWith('✗')).join('; '));
+    const st = stampCheck(prePath);
+    if (st) refuse(st);
+    const cc = codeCheck(join(ROOT, DSP_FILE), { gitRoot: ROOT });
+    if (cc) refuse(cc);
+    const pre = downloadCheck(archiveDir);
+    if (pre) refuse(pre, 'before the read');
+    const set = readSet(setDir);
+    const j = judge(runStudy(realm(), set.excerpts));
+    const post = downloadCheck(archiveDir);
+    if (post) refuse(post, 'after the read');
+    const v = emit(j, {
       reader: { path: 'cpapdex-edf.js', sha256: sha256(readFileSync(join(ROOT, 'cpapdex-edf.js'))) },
       channels: Object.fromEntries(set.excerpts.map((e) => [e.n, e.channel])),
       readFiles: set.digests,
       closedFilesNotOpened: set.closed,
-      otherFilesNotRead: set.other,
-      judgement: j,
-      verdict: v
-    };
-    console.log(JSON.stringify(report, null, 2));
-  } else console.log(render(j) + '\n' + JSON.stringify(v));
-  return exitFor(v.status);
+      otherFilesNotRead: set.other
+    });
+    return { code: exitFor(v.status), out };
+  } catch (e) {
+    if (!(e instanceof Refusal)) throw e;
+    emit(notRun(e.message), {});
+    return { code: 2, out, refusal: e.message };
+  }
 }
 
 function main(argv) {
@@ -1163,7 +1313,10 @@ function main(argv) {
     }
     if (has('--run')) {
       if (!val('--archive-dir') || !val('--set')) refuse('usage', '--run needs --archive-dir and --set');
-      return runReal(val('--archive-dir'), val('--set'), has('--json'));
+      const r = runReal(val('--archive-dir'), val('--set'), has('--json'));
+      for (const line of r.out) console.log(line);
+      if (r.refusal) console.error(TOOL + ': refused: ' + r.refusal);
+      return r.code;
     }
   } catch (e) {
     if (!(e instanceof Refusal)) throw e;
