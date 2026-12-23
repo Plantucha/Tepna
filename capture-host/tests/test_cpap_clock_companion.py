@@ -93,6 +93,46 @@ def test_an_OPEN_window_writes_nothing_yet():
     )
 
 
+LONG = {EDFS[0]: 8 * 3600.0, EDFS[1]: 8 * 3600.0}  # one session of 8 h, past the 6 h pad of its start
+
+
+def _doc_long(anchors, spans=LONG, onsets=ON):
+    return C.night_companion(NIGHT, EDFS, anchors, [], onset_readings=onsets, edf_spans=spans)
+
+
+def test_the_window_of_a_LONG_session_reaches_past_its_END():
+    """The end of the later file is DEV1 + 8 h, so the window closes 1 h after that and not at 6 h."""
+    doc = _doc_long(_anchors(DEV0 - 3600, DEV1 + 12 * 3600))
+    assert doc["windowDeviceEpochS"] == [DEV0 - 6 * 3600, DEV1 + 9 * 3600]
+
+
+def test_a_night_with_anchors_only_AFTER_a_long_session_gets_its_offset():
+    """The detector takes no anchor while the machine streams. The box came up during this night, so its
+    first anchors stand after the therapy: at 6 h past the start the window held none of them."""
+    doc = _doc_long(_anchors(DEV1 + 8 * 3600 + 60, DEV1 + 12 * 3600))
+    assert doc["offsetSec"] == AHEAD_S and doc["reason"] is None
+
+
+def test_a_long_session_waits_for_an_anchor_past_its_own_window():
+    before = _anchors(DEV0 - 3600, DEV0)
+    hi = DEV1 + 9 * 3600
+    assert _doc_long(before + [(hi - 1 - AHEAD_S, hi - 1)]) is None
+    assert _doc_long(before + [(hi - AHEAD_S, hi)]) is not None
+
+
+def test_a_night_with_no_zone_waits_for_the_end_of_the_LONG_session_too():
+    """No zone: the latest end that any zone gives is the end at UTC−12, so the wait is 12 h longer."""
+    hi = (DEV1 - 240 * 60) + 9 * 3600 + 12 * 3600
+    assert _doc_long([(hi - 1 - AHEAD_S, hi - 1)], onsets=[]) is None
+    assert _doc_long([(hi - AHEAD_S, hi)], onsets=[])["deviceZoneMin"] is None
+
+
+def test_a_SHORT_session_keeps_the_pad_of_its_start_and_an_UNREAD_span_moves_nothing():
+    around = _anchors(DEV0 - 3600, DEV1 + 12 * 3600)
+    for spans in (SPANS, None, {}, {EDFS[0]: 8 * 3600.0, EDFS[1]: None}):
+        assert _doc_long(around, spans=spans)["windowDeviceEpochS"][1] == DEV1 + 6 * 3600, spans
+
+
 def test_a_closed_window_with_no_anchors_inside_is_NULL_with_a_reason_never_zero():
     far = [(DEV1 + 30 * 3600 - AHEAD_S, DEV1 + 30 * 3600)]
     doc = C.night_companion(NIGHT, EDFS, far, [], onset_readings=ON)
@@ -361,6 +401,17 @@ def test_edf_span_s_is_NONE_for_an_absent_short_torn_or_negative_header(tmp_path
     assert C.edf_span_s(str(p)) is None
     p.write_bytes(_edf_head(b"-1", b"60"))
     assert C.edf_span_s(str(p)) is None
+
+
+def test_edf_span_s_is_NONE_for_a_span_that_no_night_has(tmp_path):
+    """A broken duration field gave a span of a week, or no number at all. The window then ended after every
+    anchor of the night, so the companion waited for ever."""
+    p = tmp_path / "a.edf"
+    for dur in (b"nan", b"inf", b"1441"):
+        p.write_bytes(_edf_head(b"60", dur))
+        assert C.edf_span_s(str(p)) is None, dur
+    p.write_bytes(_edf_head(b"60", b"1440"))
+    assert C.edf_span_s(str(p)) == 86400.0, "one whole day still reads"
 
 
 def test_WXT13_edf_span_s_is_NONE_for_a_header_over_a_short_body(tmp_path):

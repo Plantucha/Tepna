@@ -1022,3 +1022,21 @@ def test_a_change_logged_after_a_torn_line_stays_readable(tmp_path):
     lines = open(p, "rb").read().split(b"\n")
     assert len(lines) == 3 and lines[0] == torn and lines[2] == b""
     assert json.loads(lines[1])["changes"]
+
+
+def test_the_outbox_is_the_outbox_however_the_config_spells_it(tmp_path):
+    """With a trailing slash the outbox was audited a second time as an archive. A seal with no write-time
+    record then read `unreferenced`, and the night read UNKNOWN in place of PASS."""
+    cfg, sp = _box(tmp_path)
+    ob = os.path.dirname(sp)
+    os.remove(sp + ".verdict.json")
+    link = tmp_path / "also-the-outbox"
+    link.symlink_to(ob)
+    plain = SA.run(cfg)[0]["status"]
+    for spelled in (ob + "/", ob.replace("/outbox", "//outbox"), ob + "/.", str(link)):
+        cfg["seal"]["audit_dirs"] = [spelled]
+        o, _ = SA.run(cfg)
+        assert (o["status"], o["population"]["checked"]) == (plain, 1), spelled
+        assert SA.absent_dirs([spelled], ob) == {}
+    other = tmp_path / "nas"
+    assert not SA.is_outbox(str(other), ob)

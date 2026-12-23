@@ -36,7 +36,7 @@ contract; this table is a projection of it.
 | `hostZoneStartMin`, `hostZoneEndMin` | The box zone at the host instant of the first EDF start and of the last EDF end (start + the header span). The end is `null` when an EDF header gives no span. |
 | `crossesZoneChange`, `hostZoneReason` | `true` when the two ends differ, `null` when the end is unread. The reason is `clock-seam`, `edf-span-unread` or `host-zone-unstated` when `hostZoneMin` is `null`. |
 | `hostZoneStated`, `hostZoneSource` | TZ-4. The first is `true` when the night itself stated a zone. The second names the arm that resolved it: `stated`, `configured`, `absent`, `no-sidecar`, `zone-changed`, `zone-unloadable` or `no-night-folder`. |
-| `windowDeviceEpochS` | `[lo, hi]`, the anchor window on the device axis: the first EDF start − 6 h to the last EDF start + 6 h. |
+| `windowDeviceEpochS` | `[lo, hi]`, the anchor window on the device axis: the first EDF start − 6 h to the last EDF start + 6 h, or to the last EDF end + 1 h where that is later. |
 | `anchors`, `spanS`, `measuredAtMs` | The evidence: anchor count, host span of the anchors, host time of the last anchor (floating ms). The stamp is floating in the zone the night states, and `null` when none does (TZ-4). |
 | `hostSync` | `{rows, absoluteOkRows, held, references, stratumMax, rootDispersionMsMax, absorbedUnknownRows}` from the box's own clock log over the anchor span in real host seconds, or `null`. `absorbedUnknownRows` counts the rows with no `capture_absorbed_sec` value. |
 | `hostSyncReason` | `no-host-clock-rows` when `hostSync` is `null`. |
