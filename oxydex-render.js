@@ -1216,7 +1216,7 @@ function renderAll() {
       var rTier = last.karv ? last.karv.readinessTier : last.stab ? last.stab.grade : '';
       var rNote = last.karv ? last.karv.trainingNote || '' : '';
       var rName = last.karv || !last.stab ? 'Recovery Readiness' : 'Stability Score · no readiness block';
-      var oRate = last.odi4 ? last.odi4.rate : null;
+      var oRate = _oxyHeadOdi(last);
       // ∅ a refused index has no band, so the hero keeps the neutral ink and says so.
       var oBand = _oxyOdiBand(oRate);
       var oCls = oBand === 'good' ? 'var(--status-ok)' : oBand === 'warn' ? 'var(--status-caution)' : oBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
@@ -4759,6 +4759,12 @@ function renderResearchMetrics(n) {
    which quantity is being tested for absence. */
 function nzv(v, suffix) {
   return v == null ? '—' : v + (suffix || '');
+}
+/* The one ODI-4 value of the hero, the sidebar badge and the phone header. An index that is not a
+   finite number is absent. A measured 0 stays 0. */
+function _oxyHeadOdi(night) {
+  var r = night && night.odi4 ? night.odi4.rate : null;
+  return typeof r === 'number' && isFinite(r) ? r : null;
 }
 /* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
    events an hour or more. An absent index has no band. */

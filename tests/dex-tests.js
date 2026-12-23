@@ -177948,16 +177948,16 @@
           T.skip('OxyDex.src.html is readable', 'env.srcHtml carries no OxyDex.src.html — wire it in BOTH runners');
           return;
         }
-        // The band is in the render file, because the hero reads it too. The other helpers are in the shell.
+        // The value and the band are in the render file, because the hero reads them too. The duration helper is in the shell.
         function slice(name) {
-          var src = name === '_oxyOdiBand' ? (env.sources || {})['oxydex-render.js'] || '' : shell;
+          var src = name !== '_oxyFmtDurMin' ? (env.sources || {})['oxydex-render.js'] || '' : shell;
           var head = '\nfunction ' + name + '(';
           var i = src.indexOf(head);
           var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
           T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
           return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
         }
-        T.ok('the shell keeps no second copy of the band', !/function _oxyOdiBand\(|< 15 \? 'warn'/.test(shell));
+        T.ok('the shell keeps no second copy of the value or the band', !/function _oxy(OdiBand|HeadOdi)\(|< 15 \? 'warn'/.test(shell));
         var F = new Function(['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + '\nreturn {s:_oxyHeadOdi,b:_oxyOdiBand,d:_oxyFmtDurMin};')();
         if (typeof F.s !== 'function' || typeof F.d !== 'function') {
           T.ok('both shell helpers sliced and evaluated', false, 'typeof s=' + typeof F.s + ' d=' + typeof F.d);
@@ -178090,9 +178090,10 @@
         b = a < 0 ? -1 : OX.indexOf("      try {\n        if (typeof oxyHeroBenchCard === 'function')", a);
       T.ok('the hero block of OxyDex sliced', a >= 0 && b > a);
       if (a >= 0 && b > a) {
-        var bandAt = OX.indexOf('\nfunction _oxyOdiBand('),
-          band = bandAt < 0 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandAt) + 3);
-        T.ok('the band function of the hero sliced', band.length > 60);
+        var bandAt = OX.indexOf('\nfunction _oxyHeadOdi('),
+          bandEnd = OX.indexOf('\nfunction _oxyOdiBand(', bandAt),
+          band = bandAt < 0 || bandEnd < 0 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandEnd) + 3);
+        T.ok('the value and band functions of the hero sliced', band.length > 60 && band.length < 1200);
         var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', band + "var html = '';\n" + OX.slice(a, b) + '\n}\nreturn html;');
         var paint = function (n) {
           return hero(
@@ -178141,6 +178142,15 @@
           'OxyDex · a refused index prints the em-dash, the reason and the neutral ink',
           /readiness-score">—</.test(refused) && refused.indexOf('not scored on this night') >= 0 && refused.indexOf('--readiness-color:var(--text3)') >= 0,
           refused.slice(0, 400)
+        );
+        T.eq(
+          'OxyDex · an index that is not a finite number paints the same hero as a refused one',
+          [NaN, Infinity, undefined]
+            .map(function (v) {
+              return paint({ date: '2026-11-01', stats: {}, odi4: { rate: v }, karv: karv }) === refused;
+            })
+            .join(' '),
+          'true true true'
         );
         var zero = paint({ date: '2026-11-01', stats: {}, odi4: { rate: 0 } });
         T.ok('OxyDex · CONTROL · a measured 0 prints 0 in the good ink', /readiness-score">0</.test(zero) && zero.indexOf('--readiness-color:var(--status-ok)') >= 0, zero.slice(0, 400));
