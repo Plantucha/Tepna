@@ -1339,3 +1339,27 @@ def test_a_row_stamp_reads_the_two_formats_and_nothing_else():
 
 def test_a_known_overlap_stands_beside_an_unknown_end():
     assert stitch_31d._overlaps("2026-12-01T01", [None, "2026-12-01T02"]) is True
+
+
+def test_run_verdict_does_not_check_a_solid_night_that_gave_no_row(tmp_path):
+    """Three nights: rows, a header alone, FAIL. One is checked, and two are excluded."""
+    captures, stitched = str(tmp_path / "c"), str(tmp_path / "s")
+    _make_night(captures, "2026-12-01", "PASS", {"Polar_H10_x_HR.txt": HR_HEADER + HR_ROWS_A})
+    _make_night(captures, "2026-12-02", "PASS", {"Polar_H10_x_HR.txt": HR_HEADER})
+    _make_night(captures, "2026-12-03", "FAIL")
+    stitch_31d.stitch_31d(captures, stitched)
+    with open(os.path.join(stitched, "STITCH-VERDICT.json")) as fh:
+        v = json.load(fh)
+    assert v["status"] == "PASS"
+    assert v["population"] == {"checked": 1, "eligible": 3, "excluded": 2}
+
+
+def test_run_verdict_is_not_run_when_each_solid_night_lost_every_file(tmp_path):
+    captures, stitched = str(tmp_path / "c"), str(tmp_path / "s")
+    _make_night(captures, "2026-12-01", "PASS", {"Polar_H10_x_HR.txt": HR_HEADER})
+    stitch_31d.stitch_31d(captures, stitched)
+    with open(os.path.join(stitched, "STITCH-VERDICT.json")) as fh:
+        v = json.load(fh)
+    assert v["status"] == "NOT_RUN"
+    assert v["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
+    assert v["reason"] == "no night with a PASS solid-night verdict gave a data row, so nothing was stitched"
