@@ -151459,7 +151459,11 @@
       // ── COH-L2 · the worker and the cohort page hand the episode starts to the runner ──
       var wsrc = read('cohort-worker.js'),
         hpage = read('analysis-src/cohort-harness.html.src');
-      T.ok('the worker and the cohort page are readable', !!(wsrc && hpage));
+      /* The browser lane has no `fs`, and SOURCE_FILES carries neither file. The leg declares the
+         lane, as CW-1 does, and the pin in `tests/expected-skips.json` reds when the lane starts to
+         serve them. The Node lane reads both from disk, so each leg below runs there. */
+      if (!(wsrc && hpage)) T.skip('the worker and the cohort page are readable', 'not readable in the browser lane');
+      else T.ok('the worker and the cohort page are readable', true, wsrc.length + ' and ' + hpage.length + ' bytes');
       if (wsrc && hpage) {
         T.ok(
           'COH-L2 · the worker score carries the start of each episode, null when not measured',
