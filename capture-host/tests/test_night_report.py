@@ -686,35 +686,82 @@ def test_the_night_ends_at_noon_to_the_microsecond(first):
     assert nr._audit_of(first, ["nightly-20261222-1159.verdict.txt", *names]) == "nightly-20261222-1159.verdict.txt"
 
 
-def test_the_newest_night_is_the_newest_folder_with_a_recording(tmp_path):
+def _nights(root, *names):
+    for n in names:
+        (root / n).mkdir()
+        (root / n / f"Tepna_HOST_{n.replace('-', '')}000000_LINK.csv").write_text("x")
+
+
+def test_the_newest_folder_is_the_night_when_it_holds_a_recording(tmp_path):
     root = str(tmp_path)
     assert nr.newest_night(root) is None
     assert nr.newest_night(str(tmp_path / "absent")) is None
-    for d in ("2026-12-20", "2026-12-21", "2026-12-22", "sniffer", "2026-12-99x"):
-        (tmp_path / d).mkdir()
+    _nights(tmp_path, "2026-12-20", "2026-12-21", "2026-12-22")
+    (tmp_path / "sniffer").mkdir()
+    (tmp_path / "2026-12-99x").mkdir()
     (tmp_path / "2026-12-29").write_text("a file, and no folder")
     assert nr.newest_night(root) == "2026-12-22", "with no recording in any folder the newest one stands"
-    _sensor_file(tmp_path / "2026-12-20", "220000", "20261220")
     _sensor_file(tmp_path / "2026-12-21", "223000", "20261221")
-    (tmp_path / "2026-12-22" / "Tepna_HOST_20261222000000_LINK.csv").write_text("x")
     assert nr.newest_night(root) == "2026-12-21", "the folder that midnight opened holds the logs of the host only"
     _sensor_file(tmp_path / "2026-12-22", "001000", "20261222")
-    assert nr.newest_night(root) == "2026-12-22"
+    assert nr.newest_night(root) == "2026-12-22", "a file of 00:10 is a recording of the newest folder"
 
 
-def test_a_folder_that_cannot_be_listed_shows_no_recording(tmp_path, monkeypatch):
-    for d in ("2026-12-21", "2026-12-22"):
-        (tmp_path / d).mkdir()
+def test_the_report_goes_back_ONE_day_and_no_further(tmp_path):
+    """A night that recorded nothing must read as one. An older night under "last night" would hide it."""
+    _nights(tmp_path, "2026-12-18", "2026-12-20", "2026-12-21")
+    _sensor_file(tmp_path / "2026-12-18", "223000", "20261218")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-21"
+    _sensor_file(tmp_path / "2026-12-20", "120000", "20261220")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-20", "12:00 is the first minute of an evening"
+    _nights(tmp_path, "2026-12-22")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-22", "the folder of the day before has no recording"
+    _nights(tmp_path, "2026-12-30")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-30", "the day before has no folder"
+
+
+def test_the_end_of_an_older_night_is_not_last_night(tmp_path):
+    """The strap file of 00:10 is the end of the night before. Its folder has no recording of the evening."""
+    _nights(tmp_path, "2026-12-21", "2026-12-22")
+    for at in ("115959", "001000"):
+        _sensor_file(tmp_path / "2026-12-21", at, "20261221")
+        assert nr.newest_night(str(tmp_path)) == "2026-12-22"
+
+
+def test_the_day_before_is_a_calendar_day(tmp_path):
+    _nights(tmp_path, "2026-12-31", "2027-01-01")
+    _sensor_file(tmp_path / "2026-12-31", "223000", "20261231")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-31"
+    _nights(tmp_path, "2027-02-31")
+    assert nr.newest_night(str(tmp_path)) == "2027-02-31", "a name that is no date has no day before it"
+
+
+@pytest.mark.parametrize("blocked, night", [("2026-12-22", "2026-12-21"), ("2026-12-21", "2026-12-22")])
+def test_a_folder_that_cannot_be_listed_shows_no_recording(tmp_path, monkeypatch, blocked, night):
+    _nights(tmp_path, "2026-12-21", "2026-12-22")
+    _sensor_file(tmp_path / "2026-12-21", "223000", "20261221")
     real = nr._first_recording
 
-    def first(folder, night):
-        if night == "2026-12-22":
+    def refuse(folder, name):
+        if name == blocked:
             raise PermissionError(folder)
-        return real(folder, night)
+        return real(folder, name)
 
-    monkeypatch.setattr(nr, "_first_recording", first)
-    _sensor_file(tmp_path / "2026-12-21", "223000", "20261221")
-    assert nr.newest_night(str(tmp_path)) == "2026-12-21"
+    monkeypatch.setattr(nr, "_first_recording", refuse)
+    assert nr.newest_night(str(tmp_path)) == night
+
+
+def test_an_audit_that_did_not_look_does_not_hide_one_that_did(tmp_path):
+    first = dt.datetime(2026, 12, 21, 22, 30)
+    absent, bad, good = (
+        "nightly-20261222-0300.absent.verdict.txt",
+        "nightly-20261222-0400.pcap.verdict.txt",
+        "nightly-20261222-0500.pcap.verdict.txt",
+    )
+    assert nr._audit_of(first, [good, bad, absent]) == bad, "a failed audit stays in front of a later good one"
+    assert nr._audit_of(first, [absent, good]) == good
+    later = "nightly-20261222-0600.absent.verdict.txt"
+    assert nr._audit_of(first, [later, absent]) == absent, "the first one, when none of the night did look"
 
 
 def test_the_command_prints_the_newest_night_and_writes_nothing(tmp_path, capsys):

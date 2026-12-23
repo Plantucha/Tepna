@@ -393,24 +393,34 @@ _NIGHT_DIR = re.compile(r"2\d{3}-[01]\d-[0-3]\d")
 
 
 def newest_night(captures_root: str) -> str | None:
-    """The night that the report names when nobody states one: the newest dated folder with a recording.
+    """The night that the report names when nobody states one. None: no dated folder.
 
-    The daemon opens the folder of the new date at midnight for its own logs. After a night that starts
-    at 22:30 with no new sensor file, that folder holds `Tepna_` files only, and a report on it would say
-    `unknown` for a night that has its recording and its audit one folder back. With no recording in any
-    folder the newest folder stands, so a box that records nothing still says so. None: no dated folder."""
+    The newest dated folder is the answer. The daemon opens the folder of the new date at midnight for its
+    own logs, so after a night that starts at 22:30 with no new sensor file that folder holds `Tepna_`
+    files only. The answer is then the folder of ONE CALENDAR DAY BEFORE, if its first recording starts at
+    or after 12:00. No older folder can answer: a report on it, under the title "last night", would hide a
+    night that recorded nothing."""
     try:
-        names = sorted((n for n in os.listdir(captures_root) if _NIGHT_DIR.fullmatch(n)), reverse=True)
+        names = [n for n in os.listdir(captures_root) if _NIGHT_DIR.fullmatch(n)]
     except OSError:
         return None
-    nights = [n for n in names if os.path.isdir(os.path.join(captures_root, n))]
-    for n in nights:
-        try:
-            if _first_recording(os.path.join(captures_root, n), n) is not None:
-                return n
-        except OSError:  # a folder that cannot be listed shows no recording
-            continue
-    return nights[0] if nights else None
+    newest = max((n for n in names if os.path.isdir(os.path.join(captures_root, n))), default=None)
+    if newest is None or _start_of(captures_root, newest) is not None:
+        return newest
+    try:
+        before = (_dt.date.fromisoformat(newest) - _dt.timedelta(days=1)).isoformat()
+    except ValueError:  # a folder name that is no calendar day has no day before it
+        return newest
+    start = _start_of(captures_root, before)
+    return before if start is not None and start.hour >= 12 else newest
+
+
+def _start_of(captures_root: str, night: str) -> _dt.datetime | None:
+    """`_first_recording` of one dated folder. A folder that nobody can list shows no recording."""
+    try:
+        return _first_recording(os.path.join(captures_root, night), night)
+    except OSError:
+        return None
 
 
 def _audit_of(first: _dt.datetime | None, names) -> str | None:
@@ -421,7 +431,10 @@ def _audit_of(first: _dt.datetime | None, names) -> str | None:
     The newest verdict in the folder can be the air of another night. The audit with the date of the
     folder can be too: a night that starts at 22:30 is audited at 03:00 of the NEXT date, and the audit
     of its own date ran 19 h before it. With no audit in the night the answer is None, so the report says
-    `unknown`: the clean air of another night is not the clean air of this one."""
+    `unknown`: the clean air of another night is not the clean air of this one.
+
+    A name with `.absent.` says that no instrument looked. It is the answer only when no audit of the
+    night did look. A failed audit is a look, so it stays in front of a later good one."""
     if first is None:
         return None
     noon = first.replace(hour=12, minute=0, second=0, microsecond=0)
@@ -436,8 +449,8 @@ def _audit_of(first: _dt.datetime | None, names) -> str | None:
         except ValueError:  # a minute that no clock has: the name states no start, so it is no audit
             continue
         if first <= at < end:
-            found.append((at, name))
-    return min(found)[1] if found else None
+            found.append((".absent." in name, at, name))
+    return min(found)[2] if found else None
 
 
 def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -> dict:
