@@ -65010,7 +65010,8 @@
         var a = ((2 * Math.PI * br) / 60) * t;
         return Math.sin(a) + (h || 0) * Math.sin(3 * a + (ph || 0));
       };
-      var read = function (sec, hr, br, h, ph, noise) {
+      // `drift` is the period in seconds of a slow amplitude drift of 3 times the breath.
+      var read = function (sec, hr, br, h, ph, noise, drift) {
         var st = (hr * 1009 + br * 31 + sec) >>> 0;
         var u = function () {
           st = (Math.imul(st, 1664525) + 1013904223) >>> 0;
@@ -65027,7 +65028,7 @@
           prev = null;
         while (t < sec - 1) {
           var i = Math.round(t * FS);
-          x[i] = 1000 * (1 + 0.1 * breath(t, br, h, ph) + 0.02 * (noise || 1) * g());
+          x[i] = 1000 * (1 + 0.1 * breath(t, br, h, ph) + (drift ? 0.3 * Math.sin((2 * Math.PI * t) / drift) : 0) + 0.02 * (noise || 1) * g());
           idx.push(i);
           tt.push(t - 0.5);
           nn.push(prev === null ? 60000 / hr : (t - prev) * 1000);
@@ -65068,6 +65069,7 @@
       };
       var ecgOff = [],
         noisyOff = [],
+        driftOff = [],
         chestOff = [],
         slow = 0;
       [6, 6.5, 7, 7.5].forEach(function (br) {
@@ -65079,6 +65081,10 @@
               c = chest(br, h, ph);
             if (e == null || Math.abs(e - br) >= 1.5) ecgOff.push(br + '/' + h + '/' + ph + '→' + e);
             if (noisy == null || Math.abs(noisy - br) >= 1.5) noisyOff.push(br + '/' + h + '/' + ph + '→' + noisy);
+            [45, 90].forEach(function (d) {
+              var w = read(300, 60, br, h, ph, 4, d);
+              if (w == null || Math.abs(w - br) >= 1.5) driftOff.push(br + '/' + h + '/' + ph + '/' + d + 's→' + w);
+            });
             if (c == null || Math.abs(c - br) >= 1.5) chestOff.push(br + '/' + h + '/' + ph + '→' + c);
           });
         });
@@ -65086,6 +65092,7 @@
       T.eq('ANTI-VACUITY · the slow grid holds records', slow, 36);
       T.eq('ECG amplitude · a third harmonic up to 0.8 does not triple a slow breath', ecgOff.join(' '), '');
       T.eq('ECG amplitude with noise · a third harmonic up to 0.8 does not triple a slow breath (Tern #20120)', noisyOff.join(' '), '');
+      T.eq('ECG amplitude with a slow drift · a third harmonic up to 0.8 does not triple a slow breath (Tern #20131)', driftOff.join(' '), '');
       T.approx('ECG amplitude with noise · a pure breath of 18 still reads 18 (was 6)', read(300, 47, 18, 0, 0, 4), 18, 1.5);
       T.eq('chest acceleration · a third harmonic up to 0.8 does not triple a slow breath', chestOff.join(' '), '');
       T.approx('chest acceleration · 18 breaths a minute still read 18', chest(18, 0, 0), 18, 1.5);

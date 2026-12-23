@@ -3136,7 +3136,7 @@
       hrB = _bandResp(hrU, FS);
     // 3) respiration rate measured DIRECTLY from the EDR band (dominant period via
     // autocorrelation), not echoed from the Lomb hint. Center the phase analysis on it.
-    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10, edrU);
+    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10, _detrendMov(edrU, Math.round(12 * FS)));
     /* 🔴 REFUSE, DO NOT SUBSTITUTE (FOLLOWUPS §1.10, from §1.5's adjudication). This read
          `edrPeriod ? 60/edrPeriod : (respHint in 6..24 ? respHint : 15)`
        — two substitutions stacked behind a surfaced number, neither marked. The second is a bare
@@ -6461,14 +6461,14 @@
        THE STEP TO ONE THIRD IS FOR THE ECG AMPLITUDE ONLY (Heron #20025, Tern #20029, #20120). The
        band filter reduces a breath near 0.1 Hz much more than its third harmonic, so after the filter
        a slow breath with a strong third harmonic looks like a fast breath. Before the filter it does
-       not. So the caller gives `beforeFilter`, the same series before the filter, and one third must
+       not. So the caller gives `beforeFilter`, the same series before that filter, and one third must
        pass two tests. After the filter it is above 0.75 of the first peak: on synthetic beats a true
        third read 0.76 to 1.00. Before the filter it is positive, and above 0.5 of the value at the
        lag of the first peak. Without `beforeFilter` there is no step to one third; the chest
        acceleration gives none.
-       KNOWN LIMIT: a slow amplitude drift lifts both values before the filter, so the second test can
-       pass wrongly. With a drift of 3 times the breath at a period of 90 s, made-up slow breaths with
-       a third harmonic of 0.8 still read wrong in 12 of 72 cases. */
+       A slow amplitude drift lifts both values of the second test, so it can pass wrongly. The caller
+       removes a moving mean of 12 s first (Tern #20131). That window holds one breath of 6 a minute,
+       and it removes a drift of 45 s and longer. */
     const top = best,
       topLag = bestLag;
     const thirdHolds = (at) => {
