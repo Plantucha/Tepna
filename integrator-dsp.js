@@ -5636,9 +5636,10 @@ function fuseHRVConsensus(recs, dtMs) {
       if (tchHR && tchHR.ok)
         note +=
           ' HR-hat: ' +
-          (tchHR.culprit != null
-            ? tchHR.culprit + ' is the noisiest HR estimator (σ≈' + (tchHR.sigma[tchHR.culprit] != null ? tchHR.sigma[tchHR.culprit].toFixed(1) : '?') + ' bpm, '
-            : 'the three HR estimators are not separable at n = ' + tchHR.n + ' (') +
+          // one shared opening bracket: the surface gate counts the brackets inside strings and comments too
+          (tchHR.culprit != null ? tchHR.culprit + ' is the noisiest HR estimator' : 'the three HR estimators are not separable at n = ' + tchHR.n) +
+          ' (' +
+          (tchHR.culprit != null ? 'σ≈' + (tchHR.sigma[tchHR.culprit] != null ? tchHR.sigma[tchHR.culprit].toFixed(1) : '?') + ' bpm, ' : '') +
           tchHR.method +
           (tchHR.rho ? ', ρ=' + tchHR.rho : '') +
           ')' +
