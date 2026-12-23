@@ -130,7 +130,9 @@ lower depth, or removal.
 5. Study 2, after the owner confirms the rank. **Read on 2026-12-19.** `edrResp` of ECGDex met all
    five gates, so its rule proposes `emerging`. The PpgDex `respRate` missed two gates and stays
    `experimental`. `rraccRate`, `edrAgreement` and `edrDisagree` have no open set. The result is
-   `pre-statements/2026-12-19-breathing-rate-study.result.md`.
+   `pre-statements/2026-12-19-breathing-rate-study.result.md`. Round 2 tested a different estimator for
+   PpgDex, the median of the epoch rates. It met its lines on 2026-12-23 (#8524), and the grade does not
+   change. `briefs/DEX-STUDY-SERIES-2026-12-22-BRIEF.md` holds the next step.
 
 ## Acceptance
 

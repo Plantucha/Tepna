@@ -23,11 +23,11 @@ your task needs.
 ## ⚡ At a glance — live surfaces (open these first)
 
 **Here for the product, not the source tree?** These are the live HTML pages a reader actually wants
-first — this index maps the ~60 *markdown* docs; the block below surfaces the *HTML*. Open any directly.
+first — this index maps the *markdown* docs; the block below surfaces the *HTML*. Open any directly.
 
 - **Front door:** [`index.html`](index.html) — the landing / device picker.
 - **Per-node technical references** (what each Dex measures · every metric evidence-graded):
-  [OxyDex](OxyDex%20Reference.html) · [PpgDex](PpgDex%20Reference.html) · [PulseDex](PulseDex%20Reference.html) · [ECGDex](ECGDex%20Reference.html) · [HRVDex](HRVDex%20Reference.html) · [GlucoDex](GlucoDex%20Reference.html) · [CPAPDex](CPAPDex%20Reference.html)
+  [OxyDex](OxyDex%20Reference.html) · [PpgDex](PpgDex%20Reference.html) · [PulseDex](PulseDex%20Reference.html) · [ECGDex](ECGDex%20Reference.html) · [HRVDex](HRVDex%20Reference.html) · [GlucoDex](GlucoDex%20Reference.html) · [CPAPDex](CPAPDex%20Reference.html) · [MotionDex](MotionDex%20Reference.html) · [EEGDex](EEGDex%20Reference.html)
 - **Architecture & science:** [`Architecture.html`](Architecture.html) · [`Science.html`](Science.html) · [How It's Wired — the Dex Suite](wiring/How%20It's%20Wired%20-%20the%20Dex%20Suite.html)
 - **Papers:** [`papers/papers.html`](papers/papers.html) — working preprints, each regenerated from its tool.
 
@@ -575,8 +575,8 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 
 ## 📦 Releases, versioning & compliance (IEC 62304 / ISO 13485-aligned)
 
-> One suite **SemVer** (canonical in `suite.manifest.json` `version`) is the release identity. The
-> current tree is **1.0.0** (`CONTROLLED-RELEASES-2026-07-05`). *Alignment, not conformance* — Tepna
+> One suite **SemVer** (canonical in `suite.manifest.json` `version`) is the release identity. That
+> file and `CHANGELOG.md` hold the current version. The first release was 1.0.0 (`CONTROLLED-RELEASES-2026-07-05`). *Alignment, not conformance* — Tepna
 > remains "Not a medical device"; every compliance doc carries that disclaimer.
 
 | Doc | What it is | Role |
