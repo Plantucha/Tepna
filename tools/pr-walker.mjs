@@ -2830,15 +2830,55 @@ function selftest() {
     const read = (fn) => [...new Set([...entry.matchAll(new RegExp(`\\b${fn}\\('(--[a-z-]+)'`, 'g'))].map((m) => m[1]))].sort().join(' ');
     eq(read('flag'), [...ARGV_SPEC.boolean].sort().join(' '), 'argv: the flags that the entry reads are the listed ones');
     eq(read('val'), [...ARGV_SPEC.valued].sort().join(' '), 'argv: the valued flags that the entry reads are the listed ones');
-    eq(checkArgv(['--worktree', '/w', '--dry-run'], ARGV_SPEC).ok, true, 'argv: the call of the timer passes');
+    const gate = (...a) => {
+      const g = argvGate(a, (p) => p === '/w');
+      return g.help ? 'help' : (g.reason ?? 'pass');
+    };
+    const usageFlags = [...new Set([...USAGE.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1]))].sort().join(' ');
+    eq(
+      usageFlags,
+      [...ARGV_SPEC.boolean, ...ARGV_SPEC.valued, '--help']
+        .filter((f) => f !== '--interval-s')
+        .sort()
+        .join(' '),
+      'argv: the usage names each flag'
+    );
+    eq(gate('--worktree', '/w'), 'pass', 'argv: the call of the timer passes');
+    eq(gate('--clean-worktree', '--worktree', '/w'), 'pass', 'argv: the first step of the timer unit passes');
+    eq(gate('--worktree', '/w', '--loop', '--interval-s', '90', '--cap', '0'), 'pass', 'argv: legal values pass, a cap of 0 also');
+    /* The command lines of the unit file itself, so a stricter guard cannot stop the timer. */
+    const unit = readFileSync(new URL('./systemd/tepna-pr-walker.service', import.meta.url), 'utf8');
+    const calls = [...unit.matchAll(/^Exec\w+=.*?node tools\/pr-walker\.mjs((?: (?:--[a-z-]+|"\$PWD"|%h\/[\w-]+))*)/gm)].map((m) =>
+      m[1]
+        .trim()
+        .split(' ')
+        .map((t) => (t.startsWith('--') ? t : '/w'))
+    );
+    eq(calls.length, 2, 'argv: the unit file calls the walker two times');
+    for (const c of calls) eq(gate(...c), 'pass', `argv: the unit file call passes: ${c.join(' ')}`);
+    eq(gate('--dry', '--help'), 'help', 'argv: --help wins over each other token');
+    for (const [bad, names] of [
+      [['--cap', 'many'], '--cap'],
+      [['--cap', '1.5'], '--cap'],
+      [['--cap'], '--cap'],
+      [['--interval-s', '0'], '--interval-s'],
+      [['--interval-s', '9s'], '--interval-s'],
+      [['--worktree', '/other'], '--worktree'],
+      [['--worktree'], '--worktree']
+    ])
+      eq(gate(...bad).startsWith(names), true, `argv: ${bad.join(' ')} is refused by name`);
     /* An empty PATH and an empty home: without the refusal the child finds no git and no gh, so a broken
        guard fails this leg and starts no live pass. */
     const env = { PATH: '/nonexistent', HOME: '/nonexistent' };
-    for (const bad of ['--help', '--dry', '-n', 'status']) {
-      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--worktree', '/nonexistent', '--dry-run', bad], { encoding: 'utf8', timeout: 60000, env });
-      eq(r.status, 2, `argv: ${bad} stops the program with exit 2`);
-      eq(r.stdout, '', `argv: ${bad} starts no pass`);
+    const start = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--worktree', tmpdir(), '--dry-run', ...a], { encoding: 'utf8', timeout: 60000, env });
+    for (const bad of [['--dry'], ['-n'], ['status'], ['--cap', 'many']]) {
+      const r = start(...bad);
+      eq(r.status, 2, `argv: ${bad.join(' ')} stops the program with exit 2`);
+      eq(r.stdout, '', `argv: ${bad.join(' ')} starts no pass`);
     }
+    const h = start('--help');
+    eq(h.status, 0, 'argv: --help exits 0');
+    eq(h.stdout, `${USAGE}\n`, 'argv: --help prints the usage and nothing else');
   }
   console.log(`all ${ran} selftests passed`);
 }
@@ -2849,11 +2889,51 @@ const ARGV_SPEC = {
   boolean: ['--selftest', '--print-install', '--build-first', '--clean-worktree', '--dry-run', '--json', '--loop']
 };
 
+const USAGE = `pr-walker.mjs — one LIVE pass over the open pull requests, unless a flag below says otherwise
+  --dry-run             print the plan and act on nothing
+  --json                print the pass as JSON
+  --loop                repeat the pass, with --interval-s <seconds> between two passes (default 90)
+  --worktree <dir>      the worktree that the walker owns (default: the current directory)
+  --cap <count>         the count of pull requests that can be out of draft (default ${CAP})
+  --clean-worktree      restore the generated paths that a rebase rebuilt in the worktree
+  --build-first         one build of main in the worktree
+  --print-install       print the install commands of the timer
+  --selftest            run the selftest
+  --help                print this text`;
+
+/**
+ * What the command line asks for, before any act: `help`, a refusal with its reason, or neither.
+ * A cap that is not a number compares false with each count, and a bad interval gives a loop with no
+ * wait, so both stop here. `isDir` is a parameter so that a test needs no directory.
+ */
+export function argvGate(argv, isDir) {
+  if (argv.includes('--help')) return { help: true, reason: null };
+  const known = checkArgv(argv, ARGV_SPEC);
+  if (!known.ok) return { help: false, reason: known.reason };
+  const at = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : null);
+  const cap = at('--cap');
+  if (cap !== null && !/^\d+$/.test(cap)) return { help: false, reason: `--cap needs a whole number, and got ${JSON.stringify(cap)}` };
+  const iv = at('--interval-s');
+  if (iv !== null && !/^[1-9]\d*$/.test(iv)) return { help: false, reason: `--interval-s needs a whole number of seconds above 0, and got ${JSON.stringify(iv)}` };
+  const wt = at('--worktree');
+  if (wt !== null && !isDir(wt)) return { help: false, reason: `--worktree is not a directory: ${wt}` };
+  return { help: false, reason: null };
+}
+
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
   /* BEFORE ANY ACT. The default of this tool is a live pass, so a flag that nobody read, `--help` for one,
      started a second pass beside the timer's. */
+  const gate = argvGate(argv, (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() === true);
+  if (gate.help) {
+    console.log(USAGE);
+    process.exit(0);
+  }
   refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pr-walker.mjs' });
+  if (gate.reason) {
+    console.error(`pr-walker.mjs: ${gate.reason}`);
+    process.exit(2);
+  }
   const flag = (n) => argv.includes(n);
   const val = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
   if (flag('--selftest')) selftest();
