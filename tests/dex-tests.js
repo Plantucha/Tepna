@@ -151705,7 +151705,10 @@
       var head = slice('run() head', "    $('run').disabled = true;", '    setProg(0);');
       var tail = slice('run() tail', '    /* ANNOTATE the finished run', '      $(id).disabled = !WIN.length;\n    });');
       var lit = slice('RESULT literal', '    RESULT = {\n', '      pairs: {}\n    };');
-      if (!head || !tail || !lit) return;
+      var refusal = slice('refusal reader', '  function pulseRefusal(pr) {', '\n  }\n');
+      var tally = slice('refusal tally', '  function countByReason(wins) {', '\n  }\n');
+      var push = slice('window record', '      WIN.push({', '});');
+      if (!head || !tail || !lit || !refusal || !tally || !push) return;
       function el() {
         return { style: {}, disabled: false, value: '60' };
       }
@@ -151739,12 +151742,36 @@
         '[{"t":"cancelled — partial · 0 windows · 1 job(s) FAILED and contributed no sample — first: x","c":"idle"}]'
       );
 
-      function driveResult(errors) {
-        return new Function('RESULT', 'targetN', 'WIN', 'JOB_ERRORS', lit + '\nreturn RESULT;')({}, 60, [{}, {}], errors);
+      function driveResult(errors, wins) {
+        return new Function('RESULT', 'targetN', 'WIN', 'JOB_ERRORS', tally + lit + '\nreturn RESULT;')({}, 60, wins || [{}, {}], errors);
       }
       var r2 = driveResult(['no-night-start', 'boom']);
       T.eq('the export carries the patients asked for, the windows and the failures', JSON.stringify([r2.nPatients, r2.nWindows, r2.jobErrors, r2.jobErrorFirst]), '[60,2,2,"no-night-start"]');
       T.eq('CONTROL · a clean run exports 0 and a null cause', JSON.stringify([driveResult([]).jobErrors, driveResult([]).jobErrorFirst]), '[0,null]');
+      /* A window that PulseDex refuses leaves two of the three pairs. The page records why, from the reply of
+         the frame, and the export counts the windows by that reason. */
+      function windowOf(pr, pulse) {
+        return new Function('WIN', 'r', 'pr', 'pulse', refusal + push + '\nreturn WIN[0];')([], {}, pr, pulse);
+      }
+      var wins = [
+        windowOf({ score: { rmssd: 31, hrvReason: null } }, 31),
+        windowOf({ score: { rmssd: null, hrvReason: 'ectopic-run' } }, null),
+        windowOf({ score: { rmssd: null, hrvReason: 'ectopic-run' } }, null),
+        windowOf({ score: { rmssd: null } }, null),
+        windowOf({ error: 'boom' }, null),
+        windowOf(null, null)
+      ];
+      T.eq(
+        'each refused window keeps the reason of its reply, and a scored window has none',
+        JSON.stringify(
+          wins.map(function (w) {
+            return w.pulseReason;
+          })
+        ),
+        '[null,"ectopic-run","ectopic-run","no-reason-given","error","no-reply"]'
+      );
+      T.eq('the export counts the refused windows by reason', JSON.stringify(driveResult([], wins).pulseRefusedByReason), '{"ectopic-run":2,"no-reason-given":1,"error":1,"no-reply":1}');
+      T.eq('CONTROL · a run with no refusal exports an empty count', JSON.stringify(driveResult([]).pulseRefusedByReason), '{}');
 
       var kept = new Function('$', 'setStatus', 'setProg', 'WIN', 'CANCEL', 'JOB_ERRORS', 'targetN', head + '\nreturn [WIN.length, JOB_ERRORS.length, CANCEL, targetN];')(
         el,
@@ -183660,6 +183687,26 @@
       T.eq('no event at all states the empty population', JSON.stringify(CR.truthFloorOf([])), JSON.stringify({ floor: 96, nDepth: 0, nEvents: 0 }));
       T.eq('a non-array argument is the empty population too', JSON.stringify(CR.truthFloorOf(null)), JSON.stringify({ floor: 96, nDepth: 0, nEvents: 0 }));
       T.ok('a 0 % depth is still a measurement and still reaches the floor', CR.truthFloorOf([{ desatPct: 0 }]).nDepth === 1, 'nDepth=' + CR.truthFloorOf([{ desatPct: 0 }]).nDepth);
+    });
+
+    group('cohort-regression · a refused rMSSD fails its check with the reason of the refusal', 'cohort-regression · known-answer · §∅', function (T) {
+      var src = (env.sources || {})['cohort-regression.js'] || '';
+      if (!src) {
+        T.skip('cohort-regression.js readable', 'env.sources entry absent in this lane');
+        return;
+      }
+      var from = src.lastIndexOf('row.checks.push([', src.indexOf("'rMSSD in band'")),
+        to = src.indexOf(']);', from);
+      T.ok('the rMSSD check resolves', from > 0 && to > from, from + '..' + to);
+      if (!(from > 0 && to > from)) return;
+      function check(score) {
+        var row = { checks: [] };
+        new Function('row', 'pr', 'TOL', src.slice(from, to + 3))(row, { score: score }, { rmssdMin: 5, rmssdMax: 120 });
+        return JSON.stringify(row.checks[0]);
+      }
+      T.eq('a refused night names the reason', check({ rmssd: null, hrvReason: 'ectopic-run' }), '["rMSSD in band",false,"n/a (ectopic-run)"]');
+      T.eq('a null with no reason says so', check({ rmssd: null }), '["rMSSD in band",false,"n/a (no reason given)"]');
+      T.eq('CONTROL · a scored night prints its value', check({ rmssd: 40, hrvReason: null }), '["rMSSD in band",true,"40 ms"]');
     });
 
     group('CGA-1A · the cohort calibration caption names the nights in its pool', 'cohort-regression · source-parity', function (T) {
