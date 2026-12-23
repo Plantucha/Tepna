@@ -1195,3 +1195,14 @@ def test_a_false_lead_byte_directly_before_a_frame_costs_one_byte(payload):
 def test_a_byte_next_to_the_lead_byte_is_dropped_at_once():
     r = oxyii.Reassembler()
     assert r.feed(b"\xa6") == [] and (r.dropped_bytes, len(r.buf)) == (1, 0)
+
+
+@pytest.mark.parametrize("cut", [0, 1, 30, 151])
+def test_a_frame_cut_at_the_end_of_the_session_is_counted(cut):
+    """No later bytes push the cut frame out of the buffer, so `dropped_bytes` alone reads 0."""
+    good, last = _twelve_frames()[:2]
+    r = oxyii.Reassembler()
+    assert r.feed(b"\xa6" + good) == [good]
+    assert len(r.feed(last[: len(last) - cut])) == (1 if cut == 0 else 0)
+    assert r.dropped_bytes == 1
+    assert r.lost_at_end() == 1 + (0 if cut == 0 else len(last) - cut)

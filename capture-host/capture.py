@@ -1094,7 +1094,9 @@ class O2PpgFrameLedger:
         self.restarts = 0  # the ring began a new recording session — a span discontinuity
         self.declared = 0  # SUM of the count the device declared, every frame
         self.delivered = 0  # SUM of the samples that actually arrived, every frame
-        self.truncated = 0  # SUM of declared-minus-delivered where the frame came up short
+        # SUM of declared-minus-delivered where the frame came up short. A frame that fails its check does
+        # not reach this ledger: `oxyii.Reassembler.lost_at_end()` holds the count of those bytes.
+        self.truncated = 0
         self._prev = None  # previous frame's session second
 
     @property
@@ -4600,6 +4602,7 @@ async def run_polar(dev: dict, root: str):
         drop_for_power = False  # not-worn long enough that we dropped the link to save battery
         stalled = False  # started streams went silent behind a live link — re-negotiate
         errored = False  # an exception ended the session: the envelope must not read it as clean
+        cancelled = False  # Forget, a second Remember or the daemon stop ended the runner
         # Declared HERE, outside the try, because both readers live outside the block that sets it: the
         # link-hold loop and the reconnect-delay below. (It was first declared next to `stream_fs` inside
         # the connected session — an UnboundLocalError on every device that never reached the PMD path.)
@@ -5927,6 +5930,9 @@ async def run_polar(dev: dict, root: str):
                             _NOT_WORN_RECHECK_S,
                         )
                         break
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
         except Exception as e:
             errored = True
             # An OPTIONAL backup device (config `optional: true`) is KNOWN but not expected to join — a
@@ -5970,6 +5976,7 @@ async def run_polar(dev: dict, root: str):
             # The reason, read before anything below can wait: a pause or a recovery can end meanwhile.
             ended = session_end.session_end(
                 daemon_stop=_STOP.is_set(),
+                cancelled=cancelled,
                 charging=charging_hold,
                 not_worn=drop_for_power,
                 stalled=stalled,
@@ -7889,6 +7896,7 @@ async def run_oxyii(dev: dict, root: str):
         # session-seconds, and a RESUMED reconnect keeps that span continuous.
         ppg_led = ppg_led_cell
         stalled = False  # link held but no frames decoded — reconnect
+        storm_held = False  # the host dropped the link for the restart-storm hold
         # BOTH per EPISODE, and both declared HERE rather than inside the connected block: an absent
         # ring raises at connect, and the barren check below runs after the `finally` — reading a name
         # bound only on the happy path is the unbound-local bug the writer list above already records.
@@ -7901,6 +7909,7 @@ async def run_oxyii(dev: dict, root: str):
         # a device we cannot read at all. Named separately so the journal and the retry both say so.
         auth_stop: "list[str | None]" = [None]
         errored = False  # an exception ended the session: the envelope must not read it as clean
+        cancelled = False  # Forget, a second Remember or the daemon stop ended the runner
         # WHY the episode's failure class is a variable and not read off the exception below: the
         # DISCONNECTED row is emitted in the `finally`, and Python UNBINDS an `except … as e` name at
         # the end of its clause — so a later reader who "just passes `e`" down there gets a NameError,
@@ -8338,6 +8347,7 @@ async def run_oxyii(dev: dict, root: str):
                         _set(
                             name, last_error=f"restart storm — leaving the ring alone for {_storm_hit[0] / 60:.0f} min"
                         )
+                        storm_held = True
                         break
                     if _rtc_due[0]:
                         _rtc_due[0] = False
@@ -8375,6 +8385,7 @@ async def run_oxyii(dev: dict, root: str):
                             )
                         except Exception as e:
                             log.warning("%s: live-frame poll failed (%r) — dropping the link to re-establish", name, e)
+                            errored = True  # the write failed: a link that left looks the same from here
                             break
                     # ASK FOR THE RAW BUFFER on the same cadence, and only when it is being captured.
                     # Failure here must NOT drop the link the way a failed vitals poll does: this stream
@@ -8518,6 +8529,9 @@ async def run_oxyii(dev: dict, root: str):
                             "%s: no decoded frames for %.0fs behind a live link — dropping it", name, _STREAM_STALL_S
                         )
                         break
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
         except Exception as e:
             errored = True
             _set(name, connected=False, last_error=repr(e))
@@ -8558,7 +8572,9 @@ async def run_oxyii(dev: dict, root: str):
             # The reason for the envelope, read before the link state below changes.
             ended = session_end.session_end(
                 daemon_stop=_STOP.is_set(),
+                cancelled=cancelled,
                 stalled=stalled,
+                storm_hold=storm_held,
                 error=errored,
                 adapter_recover=_RECOVER.is_set(),
                 paused=_OXYII_PAUSE.is_set(),
@@ -8641,11 +8657,11 @@ async def run_oxyii(dev: dict, root: str):
                         _l.truncated,
                     )
                 # The bytes that were in no valid frame. A cut frame used to vanish here without a count.
-                if reasm.dropped_bytes:
+                if reasm.lost_at_end():
                     log.warning(
                         "%s: %d byte(s) from the ring were in no valid frame (cut or damaged on the link)",
                         name,
-                        reasm.dropped_bytes,
+                        reasm.lost_at_end(),
                     )
             # DISCARD HEADER-ONLY FILES, exactly as run_polar does. Writers are opened before the ring is
             # known to be streaming, so every session that ends without data leaves a file containing
@@ -9402,9 +9418,20 @@ async def sync_device_time(address: str) -> dict:
 
     import polar_psftp  # runtime-only (pulls bleak) — keeps `import capture` stdlib-clean for CI
 
+    async def _set_and_read(fs):
+        await fs.set_local_time(with_system_time=not is_h10)
+        after = host_at_read = None
+        if not is_h10:
+            try:
+                after = await fs.get_local_time()
+                host_at_read = _utcnow()  # UTC: device clocks are set in UTC. Sampled AT the read so
+            except Exception:  # is clock error and not BLE round-trip latency
+                log.debug("%s: GET_LOCAL_TIME (after) failed", address, exc_info=True)  # `after` stays None
+        return after, host_at_read
+
     async def _op():
+        before = None
         async with polar_psftp.PolarPsFtp(address, adapter=await adapter_hci()) as fs:
-            before = after = None
             if not is_h10:  # H10 implements neither GET_LOCAL_TIME nor
                 try:  # SET_SYSTEM_TIME (error 201 NOT_IMPLEMENTED)
                     before = await fs.get_local_time()
@@ -9412,15 +9439,13 @@ async def sync_device_time(address: str) -> dict:
                     # `before` stays None and the caller reports the read as ABSENT rather than as a zero
                     # offset. Losing the REASON is what this line buys back.
                     log.debug("%s: GET_LOCAL_TIME (before) failed", address, exc_info=True)
-            await fs.set_local_time(with_system_time=not is_h10)
-            host_at_read = None
-            if not is_h10:
-                try:
-                    after = await fs.get_local_time()
-                    host_at_read = _utcnow()  # UTC: device clocks are set in UTC. Sampled AT the read so
-                except Exception:  # is clock error and not BLE round-trip latency
-                    log.debug("%s: GET_LOCAL_TIME (after) failed", address, exc_info=True)  # `after` stays None
-            return before, after, host_at_read
+            if not fs.reply_open:
+                return before, *await _set_and_read(fs)
+        # The reply to the read can still come, and this link would take it as the answer to the set. The
+        # read is a diagnostic, so its loss must not cost the set: a new link has an empty queue.
+        log.info("%s: no answer to the clock read — the clock set uses a new link", address)
+        async with polar_psftp.PolarPsFtp(address, adapter=await adapter_hci()) as fs:
+            return before, *await _set_and_read(fs)
 
     # `presence_check_s` ONLY here — the automatic sync is the caller that runs unattended on a loop and
     # therefore the one that must not spend the global lock proving a device is absent. The monitor's
@@ -9430,6 +9455,11 @@ async def sync_device_time(address: str) -> dict:
     )
     host = host_at_read or _utcnow()
     skew = (after - host).total_seconds() if after else None
+    note = None
+    if after is None and is_h10:
+        note = "device does not implement GET_LOCAL_TIME — verify via sensor_ns"
+    elif after is None:  # the device has the read, so a lost read-back is no missing feature
+        note = "the read-back failed — nothing confirms the set; verify via sensor_ns"
     log.info(
         "%s: device clock %s -> %s (host %s, skew %s)",
         address,
@@ -9442,7 +9472,7 @@ async def sync_device_time(address: str) -> dict:
         "ok": True,
         "address": address,
         "readback": after is not None,
-        "note": None if after else "device does not implement GET_LOCAL_TIME — verify via sensor_ns",
+        "note": note,
         "before": before.isoformat() if before else None,
         "after": after.isoformat() if after else None,
         "host": host.isoformat(),

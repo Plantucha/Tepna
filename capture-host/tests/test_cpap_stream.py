@@ -3662,6 +3662,40 @@ def test_a_sink_that_fails_to_close_does_not_stop_the_end_of_the_session(caplog)
     assert tracker.stalls == 0
 
 
+@pytest.mark.parametrize(
+    ("part", "step", "said", "lost"),
+    [
+        ("events", "mark_trigger", "the stop mark of the events", None),
+        ("events", "snapshot", "the events snapshot", "events_subscribe"),
+        ("continuity", "snapshot", "the continuity snapshot", "continuity_status"),
+    ],
+)
+def test_an_end_step_that_fails_does_not_stop_the_steps_after_it(caplog, monkeypatch, part, step, said, lost):
+    import cpap_continuity
+
+    def fail(*_a):
+        raise RuntimeError("made up")
+
+    def fail_at_stop(which):
+        if which == "stop":
+            raise RuntimeError("made up")
+
+    tracker, events = cpap_continuity.ContinuityTracker(), _EndEvents()
+    ended = []
+    note_end = tracker.note_end
+    monkeypatch.setattr(tracker, "note_end", lambda *, clean: (ended.append(clean), note_end(clean=clean)))
+    target = events if part == "events" else tracker
+    monkeypatch.setattr(target, step, fail_at_stop if step == "mark_trigger" else fail)
+    with caplog.at_level(logging.INFO, logger="tepna.cpap"):
+        assert _one_session(tracker, "2026-01-10", [], events) == 2, "the pump keeps its result"
+    assert events.closes == 1 and ended == [True], "the recorder closed, and the tracker knows the end"
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert [r.args[0] for r in errors] == [said] and errors[0].exc_info
+    line = next(r for r in caplog.records if "gap accounting" in r.getMessage()).getMessage()
+    for field in ("events_subscribe", "continuity_status"):
+        assert (f"'{field}'" in line) == (field != lost), "only the step that failed gives no field"
+
+
 def test_CONTROL_a_session_whose_sinks_close_counts_no_error(caplog):
     import cpap_continuity
 
