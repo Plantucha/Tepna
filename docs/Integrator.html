@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="68ea8624ac00" data-compute-hash="263b04ff9652"><head>
+<html lang="en" data-manifest-hash="65e5954fa95b" data-compute-hash="100c64006d61"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HDxs7RhTU8fkT3/XRXXM0AEyaBb+el558pzMV8GHOYs=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Q6LR4vO6+S+gMBPfCuZa2HjeBbQ1Sbqct26eu3eA71I=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-UYw2oDl4d1tjEJ8RTcl6mCkrxye4idBBggJVCGNNzzE=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-K/sQoRzzDAWCAfDPfAj+vjy+2VP5dzz3V1HxKRBF0Do=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-YRjQLp3AKcTFvAeo27kqg8jD9t+aNFxOL6Sus9B17kc=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mj+wIRSJ1LaWYCWTCzqmLe7Jdc9KnkogrjsF55GcxvA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.14.0</title>
@@ -2964,7 +2964,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       <div class="drop-zone" id="dropZone">
         <div class="dz-icon">⤓</div>
         <div class="dz-title">Drop 2 or more -Dex JSON exports</div>
-        <div class="dz-sub">ECGDex · OxyDex · GlucoDex · PulseDex · HRVDex — full node-export or slim event-stream</div>
+        <div class="dz-sub">ECGDex · PpgDex · PulseDex · HRVDex · OxyDex · CPAPDex · GlucoDex · MotionDex — full node-export or slim event-stream</div>
         <div class="dz-actions">
           <button class="btn btn-blue" type="button" data-act="clickEl" data-target="fileInput">Choose files…</button>
           <button class="btn" id="loadSamples" type="button">Load bundled samples</button>
@@ -5817,6 +5817,92 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     return a !== b && a !== c && b !== c;
   }
 
+  /* ── IS ONE SENSOR WORSE THAN ANOTHER, OR IS THE GAP A DRAW? (Swift F15) ────────────────────────
+     Three sensors with equal error always give a largest σ², so the argmax alone named one of them the
+     faulty one in each case. The gap between two sensors has an exact form that needs no σ² at all:
+     Var(X−C) − Var(Y−C) is the covariance of (X−Y) and (X+Y−2C). It is zero when X and Y have equal
+     error variance, also under one shared correlation between the errors. So the question is whether
+     those two series are uncorrelated.
+     The correlation is taken on RANKS, because one spike must not decide it. Its degrees of freedom use
+     the EFFECTIVE number of epochs, because the errors of neighbour epochs are alike: at a lag-1
+     correlation of 0.8 the plain count names a culprit among equals in one case of five.
+     Returns the two-sided p, or null when the series cannot carry the test. */
+  function _tP(r, df) {
+    // Student's t, as its finite series for whole degrees of freedom
+    var s = Math.min(1, Math.abs(r)),
+      c2 = 1 - s * s,
+      odd = df % 2 === 1,
+      term = odd ? Math.sqrt(c2) : 1,
+      sum = 0;
+    for (var k = odd ? 3 : 2; k <= df; k += 2) {
+      sum += term;
+      term *= (c2 * (k - 1)) / k;
+    }
+    return Math.max(0, Math.min(1, 1 - (odd ? (2 / Math.PI) * (Math.asin(s) + s * sum) : s * sum)));
+  }
+  function _ranks(x) {
+    var o = x
+        .map(function (v, i) {
+          return { v: v, i: i };
+        })
+        .sort(function (a, b) {
+          return a.v - b.v;
+        }),
+      out = new Array(x.length),
+      i = 0;
+    while (i < o.length) {
+      var j = i;
+      while (j + 1 < o.length && o[j + 1].v === o[i].v) j++;
+      for (var k = i; k <= j; k++) out[o[k].i] = (i + j) / 2; // equal values share the middle rank
+      i = j + 1;
+    }
+    return out;
+  }
+  function _corr(x, y, lag) {
+    var n = x.length,
+      mx = 0,
+      my = 0,
+      sxy = 0,
+      sxx = 0,
+      syy = 0,
+      i;
+    for (i = 0; i < n; i++) {
+      mx += x[i];
+      my += y[i];
+    }
+    mx /= n; // one division, so that a constant series has a spread of exactly 0
+    my /= n;
+    for (i = 0; i < n; i++) {
+      sxx += (x[i] - mx) * (x[i] - mx);
+      syy += (y[i] - my) * (y[i] - my);
+      if (i >= lag) sxy += (x[i] - mx) * (y[i - lag] - my);
+    }
+    return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : null;
+  }
+  function varianceGapP(X, Y, C) {
+    var d = [],
+      s = [];
+    for (var i = 0; i < X.length; i++) {
+      if (typeof X[i] !== 'number' || typeof Y[i] !== 'number' || typeof C[i] !== 'number' || !isFinite(X[i] + Y[i] + C[i])) continue;
+      d.push(X[i] - Y[i]);
+      s.push(X[i] + Y[i] - 2 * C[i]);
+    }
+    var n = d.length;
+    if (n < 4) return null;
+    d = _ranks(d);
+    s = _ranks(s);
+    var r = _corr(d, s, 0);
+    if (r == null) return null;
+    // a short series reads its own lag-1 correlation low, by about (1 + 4ρ)/n
+    var lift = function (q) {
+      return Math.min(0.97, Math.max(0, q + (1 + 4 * q) / n));
+    };
+    var both = lift(_corr(d, d, 1)) * lift(_corr(s, s, 1)),
+      nEff = (n * (1 - both)) / (1 + both);
+    return { p: _tP(r, Math.max(1, Math.floor(nEff) - 2)), n: n, nEff: +nEff.toFixed(1) };
+  }
+  var SEPARABLE_P = 0.05;
+
   function threeCorneredHat(seriesA, seriesB, seriesC, opts) {
     opts = opts || {};
     var labels = opts.labels || ['A', 'B', 'C'];
@@ -5906,9 +5992,41 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     Object.keys(sigma2).forEach(function (k) {
       sigma[k] = Math.sqrt(sigma2[k]);
     });
-    var weights = inverseVarianceWeights(sigma2);
-    var culprit = _argmax(sigma2);
-
+    /* The auto min-ρ search stops at the first ρ that fits, and that fit puts a corner at σ ≈ 0. Such a
+       corner is not a perfect sensor. Its σ is not resolved. */
+    var loudest = _argmax(sigma2);
+    var unresolved =
+      method === 'correlated'
+        ? labels.filter(function (k) {
+            return sigma2[k] <= 1e-3 * sigma2[loudest];
+          })
+        : [];
+    /* The largest σ² names a culprit only when it is separate from BOTH other sensors. The second alone is
+       not enough: the auto-ρ fit can push a loud sensor to σ ≈ 0, and the quiet one then reads as second.
+       With two equally loud sensors and 24 epochs, that named one of the two in 19 % of the nights. */
+    var bySeries = {};
+    bySeries[labels[0]] = seriesA;
+    bySeries[labels[1]] = seriesB;
+    bySeries[labels[2]] = seriesC;
+    var order = labels.slice().sort(function (x, y) {
+      return x === loudest ? -1 : y === loudest ? 1 : sigma2[y] - sigma2[x];
+    });
+    var toSecond = varianceGapP(bySeries[loudest], bySeries[order[1]], bySeries[order[2]]),
+      toSmallest = varianceGapP(bySeries[loudest], bySeries[order[2]], bySeries[order[1]]);
+    // the closer of the two decides; a series that cannot carry the test names nobody
+    var closerIsSecond = !toSecond || (toSmallest && toSecond.p >= toSmallest.p),
+      closer = closerIsSecond ? toSecond : toSmallest,
+      separation = toSecond && toSmallest ? { from: order[closerIsSecond ? 1 : 2], p: closer.p, n: closer.n, nEff: closer.nEff } : null;
+    var culprit = separation && separation.p < SEPARABLE_P ? loudest : null;
+    /* The weights leave "equal" for a culprit, or when the largest is separate from the smallest. That pair
+       is the widest of three, so its limit is a third. An unresolved σ ≈ 0 must not earn the top weight:
+       without a culprit the weights stay equal, and with one that corner takes the σ² of the second. */
+    var weighted = culprit != null || (!unresolved.length && !!toSmallest && toSmallest.p < SEPARABLE_P / 3);
+    var forWeights = {};
+    labels.forEach(function (k) {
+      forWeights[k] = !weighted ? 1 : unresolved.indexOf(k) >= 0 ? sigma2[order[1]] : sigma2[k];
+    });
+    var weights = inverseVarianceWeights(forWeights);
     return {
       ok: true,
       method: method,
@@ -5922,7 +6040,13 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       sigma2: sigma2,
       sigma: sigma,
       weights: weights,
+      /* null when the largest σ² is not separate from both others; `loudest` always holds the argmax. */
       culprit: culprit,
+      culpritReason: culprit == null ? 'sigmas-not-separable' : null,
+      loudest: loudest,
+      separation: separation,
+      weightsBasis: weighted ? 'inverse-variance' : 'equal',
+      unresolved: unresolved,
       diffVar: { AB: Vab, AC: Vac, BC: Vbc },
       caveat:
         'TCH estimates precision (instability), not trueness — a bias shared by all three sensors is invisible. Positive common-mode noise also biases classic without going negative; supply opts.rho to remove a co-motion correlation you can estimate externally.'
@@ -6168,6 +6292,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     screenTriplet: screenTriplet,
     pearson: pearson,
     inverseVarianceWeights: inverseVarianceWeights,
+    varianceGapP: varianceGapP,
     pairDiffVar: pairDiffVar,
     classic: classic,
     correlated: correlated,
@@ -6175,7 +6300,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     allanTriplet: allanTriplet,
     variance: variance,
     mean: mean,
-    VERSION: '1.2.0'
+    VERSION: '1.3.0'
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
@@ -8588,6 +8713,30 @@ function _nodeSeamChannel(json) {
   };
 }
 
+/* ONE READER FOR EVERY CLOCK FIELD A NODE DECLARES. Both adapters below call it. The envelope adapter
+   read these fields inline, and `adaptOxyDex` read none of them, so a real OxyDex export (which always
+   carries `nights`) lost its RTC reset, its declared offset and its seam reason here. `detectClockSkew`
+   then moved the other sensors to agree with a ring that had declared a clock defect.
+   These fields describe ONE recording. An export of several nights states them for none of its nights,
+   so each night gets null and a reason. `rtcResetSuspect` is null there, not false: nobody looked. */
+function _nodeClockFields(json, severalNights) {
+  if (severalNights) return { timingSource: null, rtcOffsetS: null, rtcVerifiedAtMs: null, rtcResetSuspect: null, seams: null, seamsReason: 'multi-night-export-states-no-clock-fields' };
+  var rec = (json && json.recording) || {},
+    seam = _nodeSeamChannel(json);
+  var fin = function (v) {
+    return v != null && isFinite(v) ? v : null;
+  };
+  return {
+    timingSource:
+      json && json.timingSource != null ? json.timingSource : (json && json.quality && json.quality.timingSource) || (json && json.hostAxis && json.hostAxis.timingSource) || rec.timingSource || null,
+    rtcOffsetS: fin(rec.rtcOffsetS),
+    rtcVerifiedAtMs: fin(rec.rtcVerifiedAtMs),
+    rtcResetSuspect: !!rec.rtcResetSuspect,
+    seams: seam.seams,
+    seamsReason: seam.seamsReason
+  };
+}
+
 /* ONE PREDICATE FOR BOTH ESTIMATORS BELOW. A positive count is the refusal; `0` and `null` are not,
    for the two different reasons `_nodeSeamChannel` states. Written once because a seam test that
    differs between the event estimator and the beat check would let a rec be refused by one observer
@@ -9149,7 +9298,7 @@ function adaptEnvelopeNode(json, node, filename) {
   if (_bis.ser) seriesOut.beatDiff = _bis.ser;
   if (_bis.reason) summary.beatDiffReason = _bis.reason;
   if (_bis.night) summary.beatIntervals = _bis.night;
-  var _seamCh = _nodeSeamChannel(json);
+  var _clk = _nodeClockFields(json, false);
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
   var _span =
@@ -9183,10 +9332,7 @@ function adaptEnvelopeNode(json, node, filename) {
          on the whole trio corpus. The comment above cites `ppgdex-dsp.js:3333` for a top-level field;
          that line is `buildEpochs` today, so the reference drifted and the path was never re-checked
          against an actual export. */
-      timingSource:
-        json.timingSource != null
-          ? json.timingSource
-          : (json.quality && json.quality.timingSource) || (json.hostAxis && json.hostAxis.timingSource) || (json.recording && json.recording.timingSource) || null,
+      timingSource: _clk.timingSource,
       /* CPAP-CLOCK-CONSUMER §5: the clock alignment the node MEASURED and declared (CPAPDex, from the
          box's companion file). Carried verbatim; `runFusion` decides whether to apply it. An export
          without it reads null and takes rung 3, the fitted path, exactly as before. */
@@ -9231,13 +9377,13 @@ function adaptEnvelopeNode(json, node, filename) {
          offset is unmeasured by definition — the rec's placement is FLAGGED, never auto-shifted).
          Absent on every non-OxyDex node and on OxyDex nights that carried no sidecar — the rec keeps
          its historical shape and existing fixtures do not move. */
-      rtcOffsetS: json.recording && json.recording.rtcOffsetS != null && isFinite(json.recording.rtcOffsetS) ? json.recording.rtcOffsetS : null,
-      rtcVerifiedAtMs: json.recording && json.recording.rtcVerifiedAtMs != null && isFinite(json.recording.rtcVerifiedAtMs) ? json.recording.rtcVerifiedAtMs : null,
-      rtcResetSuspect: !!(json.recording && json.recording.rtcResetSuspect),
+      rtcOffsetS: _clk.rtcOffsetS,
+      rtcVerifiedAtMs: _clk.rtcVerifiedAtMs,
+      rtcResetSuspect: _clk.rtcResetSuspect,
       /* THE RECORDED-SEAM CHANNEL (see `_nodeSeamChannel` above). BOTH keys ride on every rec,
          measured or not, so no consumer downstream can read an absent key as a clean night. */
-      seams: _seamCh.seams,
-      seamsReason: _seamCh.seamsReason,
+      seams: _clk.seams,
+      seamsReason: _clk.seamsReason,
       /* §F6 — a SLIM beat array, so beat-level timing is reachable inside the fusion.
          P9 above dropped the whole `json` because keeping multi-MB timeseries alive per recording
          bloated multi-night batches, and that decision stands: this carries beat INSTANTS only, as a
@@ -9378,6 +9524,8 @@ function _hrSeries(json, node) {
     if (!h || !Array.isArray(h.values)) return { reason: 'no-hr-series-in-export' };
     if (!(h.hz > 0) || typeof t0 !== 'number' || !isFinite(t0)) return { reason: 'hr-series-has-no-clock' };
     var per = Math.round(epochSec * h.hz);
+    /* A cell must hold one sample. Below one sample in two cells `per` is 0, and the loop below never ends. */
+    if (per < 1) return { reason: 'hr-series-slower-than-one-cell' };
     for (var i = 0; i < h.values.length; i += per) {
       var ok = h.values.slice(i, i + per).filter(function (v) {
         return num(v) != null;
@@ -9755,6 +9903,7 @@ function adaptOxyDex(json, filename) {
       else _topNoNight++;
     });
   }
+  var _clk = _nodeClockFields(json, nights.length > 1);
   var recs = [];
   nights.forEach(function (n, ni) {
     if (!n || typeof n !== 'object') return;
@@ -9968,6 +10117,13 @@ function adaptOxyDex(json, filename) {
          a 2-segment night read as recordedFrac 1. A multi-night export declares no top-level block
          (oxydex-app.js `_aCov`), so the top-level read is single-night only. */
       coverage: n.coverage || (nights.length === 1 && json && !Array.isArray(json) && json.recording && json.recording.coverage) || null,
+      // The declared clock fields, on the single-night rule that `coverage` above follows.
+      timingSource: _clk.timingSource,
+      rtcOffsetS: _clk.rtcOffsetS,
+      rtcVerifiedAtMs: _clk.rtcVerifiedAtMs,
+      rtcResetSuspect: _clk.rtcResetSuspect,
+      seams: _clk.seams,
+      seamsReason: _clk.seamsReason,
       nEvents: events.length,
       /* ∅ A3 — the per-night envelope count first, then the file-level count the bucketed path
          measured. `perFile: true` says the number describes the FILE, so a reader and the warning
@@ -12417,7 +12573,8 @@ function _tchHat(like, ptsFn, metric) {
     .sort(function (a, b) {
       return b.v - a.v;
     });
-  var _quiet = _s2sorted.slice(1); // drop the loudest (the culprit)
+  // drop the culprit; with no culprit there is no "loud one and two quiet ones" to describe
+  var _quiet = r.culprit != null ? _s2sorted.slice(1) : [];
   r.quietSensors = _quiet.map(function (x) {
     return x.k;
   });
@@ -13798,14 +13955,23 @@ function fuseHRVConsensus(recs, dtMs) {
           axisCaveats[0].axis +
           '), so part of any SDNN agreement or divergence here is the site, not the sensors. PpgDex measured the forehead beat-to-beat spread 1 to 18 % above a chest ECG over the same beats, on 7 recordings of one wearer.';
       if (tch && tch.ok)
-        note += ' TCH: ' + tch.culprit + ' carries the largest error variance (σ²≈' + Math.round(tch.sigma2[tch.culprit]) + ' ms², ' + tch.method + ') — down-weight it in the reconciled value.';
+        note +=
+          tch.culprit != null
+            ? ' TCH: ' +
+              tch.culprit +
+              ' carries the largest error variance (σ²≈' +
+              (tch.sigma2[tch.culprit] >= 10 ? Math.round(tch.sigma2[tch.culprit]) : +tch.sigma2[tch.culprit].toPrecision(2)) +
+              ' ms², ' +
+              tch.method +
+              ') — down-weight it in the reconciled value.'
+            : ' TCH: the three sensors are not separable at n = ' + tch.n + ', so it names no noisiest one.';
       if (tchHR && tchHR.ok)
         note +=
           ' HR-hat: ' +
-          tchHR.culprit +
-          ' is the noisiest HR estimator (σ≈' +
-          (tchHR.sigma[tchHR.culprit] != null ? tchHR.sigma[tchHR.culprit].toFixed(1) : '?') +
-          ' bpm, ' +
+          // one shared opening bracket: the surface gate counts the brackets inside strings and comments too
+          (tchHR.culprit != null ? tchHR.culprit + ' is the noisiest HR estimator' : 'the three HR estimators are not separable at n = ' + tchHR.n) +
+          ' (' +
+          (tchHR.culprit != null ? 'σ≈' + (tchHR.sigma[tchHR.culprit] != null ? tchHR.sigma[tchHR.culprit].toFixed(1) : '?') + ' bpm, ' : '') +
           tchHR.method +
           (tchHR.rho ? ', ρ=' + tchHR.rho : '') +
           ')' +
@@ -14147,6 +14313,24 @@ function _pbRicher(cand, held) {
   var hi = typeof held.cvhrIndex === 'number' && isFinite(held.cvhrIndex) ? held.cvhrIndex : null;
   return ci != null && (hi == null || ci > hi);
 }
+/* The PLACED periodic-breathing episodes of one record, and whether it holds one with no place.
+   OxyDex stamps the start of an episode and writes its length in `meta.windowSec`; with no length the
+   episode is its start alone. CPAPDex writes ONE event for the whole night: `meta.totalSec` is the
+   total of the night and its stamp is the start of the record, so that stamp places no episode. */
+function _pbEpisodes(rec) {
+  var placed = /** @type {{ startMs: number, endMs: number }[]} */ ([]),
+    unplaced = false;
+  _eventsOfType(rec, ['periodic_breathing']).forEach(function (e) {
+    var m = e.meta || {};
+    if (e.tMs == null || !isFinite(e.tMs) || m.totalSec != null) {
+      unplaced = true;
+      return;
+    }
+    var len = typeof m.windowSec === 'number' && m.windowSec > 0 && isFinite(m.windowSec) ? m.windowSec * 1000 : 0;
+    placed.push({ startMs: e.tMs, endMs: e.tMs + len });
+  });
+  return { placed: placed, unplaced: unplaced };
+}
 function fusePeriodicBreathing(recs) {
   var pool = (recs || []).filter(function (r) {
     return !r.dateUnknown;
@@ -14177,14 +14361,49 @@ function fusePeriodicBreathing(recs) {
     .map(function (g) {
       // collapse to ONE observer per node (a node seen via two recordings in a night counts once;
       // keep the richer evidence) so nObservers is a DISTINCT-NODE count, never inflated.
-      var byNode = {};
+      /* AN OBSERVER THAT AGREES MUST HAVE BEEN THERE (board #18914 F4) — the rule that the dissenters
+         below already follow. A group needs only a common hour, so an ECG that started 4 h after the
+         only episode corroborated it. A record with an episode of its own is its own witness. A record
+         with none counts only when its span shares time with an episode of the group. An episode with
+         no place means unknown, and unknown keeps the observer. A record with no end is in no group. */
+      var episodes = /** @type {{ startMs: number, endMs: number }[]} */ ([]),
+        unplaced = false;
       g.forEach(function (s) {
+        var ep = _pbEpisodes(s.rec);
+        episodes = episodes.concat(ep.placed);
+        if (ep.unplaced) unplaced = true;
+      });
+      var wasThere = function (rec) {
+        if (unplaced || !episodes.length || _eventsOfType(rec, ['periodic_breathing']).length) return true;
+        return episodes.some(function (ep) {
+          return ep.endMs >= rec.t0Ms && ep.startMs <= rec.endMs;
+        });
+      };
+      var byNode = {},
+        away = {};
+      g.forEach(function (s) {
+        if (!wasThere(s.rec)) {
+          away[s.obs.node] = { node: s.obs.node, channel: s.obs.channel, coverage: { startMs: s.rec.t0Ms, endMs: s.rec.endMs } };
+          return;
+        }
         var ex = byNode[s.obs.node];
         if (!ex || _pbRicher(s.obs, ex)) byNode[s.obs.node] = s.obs;
       });
       var obs = Object.keys(byNode).map(function (k) {
         return byNode[k];
       });
+      var notThere = Object.keys(away)
+        .filter(function (k) {
+          return !byNode[k];
+        })
+        .map(function (k) {
+          return away[k];
+        });
+      var awayNote = notThere
+        .map(function (o) {
+          return ' ' + o.node + ' (' + o.channel + ') recorded ' + fmtClock(o.coverage.startMs) + '–' + fmtClock(o.coverage.endMs) + ', with no episode in that time, so it is not counted.';
+        })
+        .join('');
       var t0 = Math.min.apply(
         null,
         g.map(function (s) {
@@ -14193,13 +14412,12 @@ function fusePeriodicBreathing(recs) {
       );
       if (!isFinite(t0)) t0 = null;
       /* The earliest PB EPISODE in this group, which is the instant a dissenter has to cover for its
-         zero to mean anything. An episode with no stamp leaves this null, and then the coverage
+         zero to mean anything. An episode with no place leaves this null, and then the coverage
          relation reads null — unknown — never a silent true. */
       var firstEpisodeMs = null;
       g.forEach(function (s2) {
-        _eventsOfType(s2.rec, ['periodic_breathing']).forEach(function (e) {
-          if (e.tMs == null || !isFinite(e.tMs)) return;
-          if (firstEpisodeMs === null || e.tMs < firstEpisodeMs) firstEpisodeMs = e.tMs;
+        _pbEpisodes(s2.rec).placed.forEach(function (ep) {
+          if (firstEpisodeMs === null || ep.startMs < firstEpisodeMs) firstEpisodeMs = ep.startMs;
         });
       });
       var dissenters = dissentPool
@@ -14227,7 +14445,7 @@ function fusePeriodicBreathing(recs) {
           if (d.coverage) head += ' (' + d.coverage.clock + ')';
           if (d.coversFirstEpisode === true) return head + ' and covered the first episode — the device DISSENTS; reconcile before trusting this corroboration.';
           if (d.coversFirstEpisode === false) return head + ', which begins after the first episode at ' + fmtClock(d.firstEpisodeMs) + ', so it cannot refute it.';
-          return head + ', and no episode carries a stamp, so whether it covered them is unknown.';
+          return head + ', and no episode has a known place, so whether it covered them is unknown.';
         })
         .join('');
       var conf = combineConf(
@@ -14265,6 +14483,7 @@ function fusePeriodicBreathing(recs) {
           })
           .join('; ') +
         '. Tier-weighted (device-scored > cardiac CVHR > oximetry proxy); a cross-signal corroboration, not a scored Cheyne–Stokes index.' +
+        awayNote +
         dissentNote;
       return {
         t0Ms: t0,
@@ -14280,6 +14499,8 @@ function fusePeriodicBreathing(recs) {
            saw PB, which keeps every pre-2026-11-12 fixture note byte-identical. */
         dissenters: dissenters,
         nDissenters: dissenters.length,
+        // written only when a record was left out, so every other export keeps its bytes
+        ...(notThere.length ? { notCovering: notThere } : {}),
         note: note
       };
     })
@@ -15526,7 +15747,7 @@ function fitClockOffsetSegments(nightOffsets, opts) {
       ss += e * e;
     }
     var resRms = Math.sqrt(ss / n);
-    var ppm = slope * 1e6; // slope is sec/ms → ×1e6 = ppm
+    var ppm = PPM(slope, 1); // slope is seconds of offset for each ms, so the unit is the one of the step test above
     var ok = resRms <= C.FIT_RES_SEC && Math.abs(ppm) <= C.FIT_PPM_MAX;
     return {
       lo: lo,
@@ -18502,7 +18723,11 @@ window.IntegratorDSP = {
        weight is absent like an unmeasured coverage: `weightAbsent` true and `lowQuality` null. */
     const measuredAny = items.map((x) => !metricsDef.length || metricsDef.some((m) => _safe(m.get(x.it)) != null));
     const wAbsent = wRaw.map((w, i) => w == null || !isFinite(w) || !measuredAny[i]);
-    const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
+    /* The floor belongs to a node that weighs by coverage. When `coverageWeighted` is false no item
+       has a share, so an absent weight fits as 1 and only the flag marks it (#18925): five rows at
+       40 with a count and five at 80 without one gave a mean of 41.9 for a true 60. */
+    const absentW = coverageWeighted ? W_FLOOR : 1;
+    const weights = wRaw.map((w, i) => (wAbsent[i] ? absentW : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
     /* ── per-metric weight (Tern batch 77 A4) ──
@@ -18599,7 +18824,7 @@ window.IntegratorDSP = {
         const zSat = !!(M.baseline && M.baseline.zSaturated);
         const zTxt = zSat ? (z > 0 ? '≥ +' : '≤ −') + Math.abs(z) : (z > 0 ? '+' : '') + z;
         /* A2 — the baseline holds the PRIOR items, `n − 1`, never `n` (`baseline.window` says so). */
-        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-night baseline` });
+        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-${opts.unit || 'session'} baseline` });
       }
       if (M.change && M.change.significant)
         cand.push({
@@ -18818,8 +19043,9 @@ window.IntegratorDSP = {
       const mn = env.metrics[id].n;
       if (mn != null && env.window) E(mn <= env.window.count, `metric "${id}" n ${mn} > window.count ${env.window.count}`);
     });
+    const absentWant = env.window && env.window.coverageWeighted === false ? 1 : _round(W_FLOOR, 3);
     ser.forEach((it, i) => {
-      if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      if (it.weightAbsent === true) E(it.weight === absentWant, `series[${i}] weightAbsent but weight ${it.weight} ≠ ${absentWant === 1 ? 'the uniform weight' : 'W_FLOOR'} ${absentWant}`);
     });
     ser.forEach((it, i) => {
       (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
@@ -22136,8 +22362,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         '<div class="hero-h1">' +
         _fmtMin(ov) +
         ' of overlap across ' +
-        dated.length +
-        ' recordings' +
+        _recordingCount(dated.length, w) +
         geom +
         '</div>' +
         '<div class="hero-sub">Cross-validation enabled. Fusion rules run only inside overlap windows; every finding lists its source events.</div>' +
@@ -22210,6 +22435,32 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
 
   /* ── KPI strip ───────────────────────────────────────────────────────── */
+  /* The gap is device minus confirmed, so it carries a sign. Central and non-desaturating events can only
+     make the device figure the LARGER one, so that reason belongs to a positive gap alone (Swift F17). */
+  function _apneaGapText(aa) {
+    var g = aa.residualGap;
+    if (g == null) return { kpi: '', sentence: 'has no gap to the device AHI: the difference was not computed.' };
+    if (g > 0)
+      return {
+        kpi: ', +' + g + ' central/non-desat',
+        sentence: 'sits below the device AHI by ' + g + '/h — expected, since firmware AHI also counts central and non-desaturating events that carry no desat→surge signature.'
+      };
+    if (g === 0) return { kpi: ', equal to the device', sentence: 'equals the device AHI.' };
+    return {
+      kpi: ', ' + -g + '/h above the device',
+      sentence:
+        'is above the device AHI by ' +
+        -g +
+        '/h — ' +
+        (aa.agreement === 'consistent' ? 'inside the 20 % margin that this page accepts.' : 'the confirmed index EXCEEDS device scoring — review for a scoring conflict or clock offset.')
+    };
+  }
+  /* The overlap minutes come from the recordings that share time. The excluded ones are named below the
+     headline, so the headline does not count them in. */
+  function _recordingCount(n, w) {
+    var out = ((w && w.nodesExcluded) || []).length + ((w && w.nodesEndUnknown) || []).length;
+    return (out > 0 ? n - out + ' of ' : '') + n + ' recordings';
+  }
   function renderKPIs(fusion) {
     var strip = $('kpiStrip');
     if (!strip) return;
@@ -22232,7 +22483,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, _at.why != null ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
       if (a.apneaAuthority) {
         var aa = a.apneaAuthority;
-        var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h, +' + aa.residualGap + ' central/non-desat' : aa.node + ' firmware-scored';
+        var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi : aa.node + ' firmware-scored';
         k.push(kpi('Device-scored AHI', aa.ahi, aaSub, aa.ahi > 15 ? 'warn' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
       }
       /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
@@ -22861,14 +23112,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (comp.hypopnea != null) compBits.push('hypopnea ' + comp.hypopnea);
         var recon =
           aa.confirmedIndex != null
-            ? 'The confirmed index (' +
-              aa.confirmedIndex +
-              '/h, desaturating obstructive events) sits below the device AHI by ' +
-              aa.residualGap +
-              '/h — ' +
-              (aa.agreement === 'consistent'
-                ? 'expected, since firmware AHI also counts central and non-desaturating events that carry no desat→surge signature.'
-                : 'the confirmed index EXCEEDS device scoring — review for a scoring conflict or clock offset.')
+            ? 'The confirmed index (' + aa.confirmedIndex + '/h, desaturating obstructive events) ' + _apneaGapText(aa).sentence
             : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
                  three things, and the reader is told which: nothing overlapped, nothing could confirm,
                  or the figure did not clear the chance null and is withheld from the reconciliation. */
@@ -23175,8 +23419,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      read as an average of four values when it averaged three. Pure and exported, so the card text is
      pinned with no DOM. An unreported count draws no phrase at all, rather than a fabricated
      "over N of N"; an empty exclusion list draws none either. */
-  function reconciledSub(rm) {
-    var out = 'inverse-variance weighted';
+  function reconciledSub(rm, t) {
+    // the hat gives equal weights when it cannot tell the sensors apart
+    var out = t && t.weightsBasis === 'equal' ? 'equal weights, the sensors are not separable' : 'inverse-variance weighted';
     if (!rm) return out;
     if (rm.weightedMeanN != null && rm.weightedMeanOf != null) out += ', over ' + rm.weightedMeanN + ' of ' + rm.weightedMeanOf + ' sources';
     if (rm.weightedMeanExcluded && rm.weightedMeanExcluded.length)
@@ -23233,17 +23478,17 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           D.nodeColor(base) +
           '"></i></span>' +
           '<span class="tch-val mono">\u03C3\u2009' +
-          (sig[k] != null ? sig[k].toFixed(1) : '\u2014') +
+          (t.unresolved && t.unresolved.indexOf(k) >= 0 ? 'not resolved' : sig[k] != null ? sig[k].toFixed(1) : '\u2014') +
           '</span></div>'
         );
       })
       .join('');
     var wm = isHR
       ? b.hrReconciled != null
-        ? '<div class="tch-recon">Reconciled HR <b class="mono">' + b.hrReconciled + ' bpm</b> <span class="tch-recon-sub">inverse-variance weighted</span></div>'
+        ? '<div class="tch-recon">Reconciled HR <b class="mono">' + b.hrReconciled + ' bpm</b> <span class="tch-recon-sub">' + reconciledSub(null, t) + '</span></div>'
         : ''
       : b.rmssd && b.rmssd.weightedMean != null
-        ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">' + reconciledSub(b.rmssd) + '</span></div>'
+        ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">' + reconciledSub(b.rmssd, t) + '</span></div>'
         : '';
     return '<div class="tch-block">' + rows + '</div>' + wm + tchGridNote(t) + tchTauSpark(b, which);
   }
@@ -23352,20 +23597,21 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       '</svg></div>'
     );
   }
+  // two significant digits below 10: a good heart-rate sensor has σ² well under 1 bpm², and that is not 0
+  function _sig2(v) {
+    return v >= 10 ? Math.round(v) : +v.toPrecision(2);
+  }
   function tchNote(b, which) {
     var isHR = which === 'hr',
       t = isHR ? b.tchHR : b.tch;
     if (!t) return '';
     var u = isHR ? 'bpm' : 'ms';
-    var s2 = Math.round(t.sigma2[t.culprit]),
-      nn = Object.keys(t.sigma2).length;
+    var nn = Object.keys(t.sigma2).length;
     return (
-      t.culprit +
-      ' carries the largest error variance (\u03C3\u00B2\u2248' +
-      s2 +
-      ' ' +
-      u +
-      '\u00B2) across ' +
+      (t.culprit != null
+        ? t.culprit + ' carries the largest error variance (\u03C3\u00B2\u2248' + _sig2(t.sigma2[t.culprit]) + ' ' + u + '\u00B2)'
+        : 'The three sensors are not separable at n = ' + t.n + ': the sensor with the largest error variance is not separate from both others, so no sensor is named') +
+      ' across ' +
       nn +
       ' co-recorded sites over ' +
       t.n +
@@ -23810,6 +24056,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'no-oximeter-pulse': 'no oximeter on the PAP machine gave a pulse',
     'multi-night-export-has-no-series': 'an export of several nights has no pulse series. Export one night.',
     'hr-series-has-no-clock': 'the heart rate series states no clock',
+    'hr-series-slower-than-one-cell': 'the heart rate series has less than one sample in two minutes',
     'no-dated-hr-window': 'no dated window has a heart rate',
     'too-few-pairs': 'too few common windows for a bias',
     'no-common-window': 'no common window'
@@ -24039,6 +24286,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     hrvConsensusTone,
     hrvConsensusBig,
     reconciledSub,
+    tchBars,
+    tchNote,
+    apneaGapText: _apneaGapText,
+    recordingCount: _recordingCount,
     tchGridNote,
     respCompareHtml,
     hrCompareHtml,

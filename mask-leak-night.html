@@ -6649,6 +6649,35 @@ body.fn-page .kpis.wide {
     return +((n * sxy - sx * sy) / den).toFixed(3);
   }
 
+  /* CPAP-L2 — the nights of the last 30 CALENDAR nights, ending at the last loaded one. A night runs
+     noon to noon, so a start at 23:50 and one at 00:10 the next evening are two nights and not three.
+     A night with no stamp has no place in a window: it is left out where any night is dated, and a
+     list with no dated night is returned whole with a null calendar span. */
+  var COMPLIANCE_WINDOW_D = 30;
+  function complianceWindow(nights) {
+    var DAY = 86400000;
+    var day = function (n) {
+      return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
+    };
+    var lastD = null,
+      firstD = null;
+    nights.forEach(function (n) {
+      var d = day(n);
+      if (d == null) return;
+      if (lastD == null || d > lastD) lastD = d;
+      if (firstD == null || d < firstD) firstD = d;
+    });
+    if (lastD == null || firstD == null) return { nights: nights, calendarNights: null, recordedNights: null };
+    var from = Math.max(firstD, lastD - COMPLIANCE_WINDOW_D + 1),
+      seen = {};
+    var inWin = nights.filter(function (n) {
+      var d = day(n);
+      if (d == null || d < from) return false;
+      seen[d] = true;
+      return true;
+    });
+    return { nights: inWin, calendarNights: lastD - from + 1, recordedNights: Object.keys(seen).length };
+  }
   /* Multi-night longitudinal roll-up (OxyDex-style). Accepts an array of night
    objects (buildNight outputs) OR lightweight {therapyHours} stubs (back-compat).
    Returns:
@@ -6700,10 +6729,15 @@ body.fn-page .kpis.wide {
      one night below the 4 h line. Reduced coverage ANNOTATES (CLAUDE.md §∅): the percentage
      publishes the population it scored, and it refuses with its own token when it scored
      nothing. `cpapdex-cross.js compliancePct` carries the same shape. */
-    var scored = nights.filter(function (n) {
+    /* CPAP-L2 — THE 30-DAY FIGURE READS 30 DAYS. It read every loaded night, so a good first month and
+       a good last month gave one number. A night with no file is not a night of zero hours, and this
+       node cannot tell it from a night nobody exported, so the ratio stays over the recorded nights
+       and the calendar span travels beside it. */
+    var cw = complianceWindow(nights);
+    var scored = cw.nights.filter(function (n) {
       return usageH(n) != null;
     }).length;
-    var qualifying = nights.filter(function (n) {
+    var qualifying = cw.nights.filter(function (n) {
       var h = usageH(n);
       return h != null && h >= 4;
     }).length;
@@ -6810,6 +6844,9 @@ body.fn-page .kpis.wide {
     return {
       compliancePct: compliancePct,
       complianceNights: scored,
+      complianceQualifyingNights: qualifying,
+      complianceCalendarNights: cw.calendarNights,
+      complianceRecordedNights: cw.recordedNights,
       complianceReason: scored ? null : 'no-usage-datum',
       nights: nights.length,
       usageTrend7d: usageTrend7d,
@@ -7040,14 +7077,43 @@ body.fn-page .kpis.wide {
    are detected with a trailing-baseline ODI-3 detector, then SELF-GATED before
    ODI: artifact desats are excluded and never emitted downstream.
    ════════════════════════════════════════════════════════════════════════ */
-  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 180, COVERAGE_FLOOR: 0.5 };
+  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 300, BASE_PCT: 0.9, COVERAGE_FLOOR: 0.5 };
   function _spo2Valid(v) {
     return v != null && isFinite(v) && v >= OXI.SPO2_MIN && v <= OXI.SPO2_MAX;
+  }
+  /* CPAP-L1 — THE REFERENCE IS A ROBUST CEILING, NOT THE HIGHEST SAMPLE. The maximum of the trailing
+     window let ONE sample above the level set the reference for the whole window, and each later
+     sample at the normal level then read as a 3 % fall: 96 % with ±1 jitter and one 99 each 30 min
+     published ODI 11.75 over a night where nothing fell. The trailing p90 of 300 s is the ceiling
+     OxyDex already uses (`oxydex-util.js` computeCeilingBaselineArr). A dip sits in the low tail and
+     a short upward blip in the top tenth, so neither moves it. Missing samples take no part.
+     Returns one ceiling per index over the samples BEFORE it, `null` where the window holds none. */
+  function _spo2Ceiling(spo2) {
+    var n = spo2.length,
+      W = OXI.BASE_WIN,
+      out = new Array(n),
+      win = []; // the valid samples of the window, ascending
+    function at(v) {
+      var a = 0,
+        b = win.length;
+      while (a < b) {
+        var m = (a + b) >> 1;
+        if (win[m] < v) a = m + 1;
+        else b = m;
+      }
+      return a;
+    }
+    for (var i = 0; i < n; i++) {
+      if (i > 0 && _spo2Valid(spo2[i - 1])) win.splice(at(spo2[i - 1]), 0, spo2[i - 1]);
+      if (i > W && _spo2Valid(spo2[i - W - 1])) win.splice(at(spo2[i - W - 1]), 1);
+      out[i] = win.length ? win[Math.ceil(OXI.BASE_PCT * win.length) - 1] : null;
+    }
+    return out;
   }
   function detectDesats(spo2, drop, spanSec) {
     drop = drop || OXI.DROP;
     var n = spo2.length,
-      W = OXI.BASE_WIN,
+      ceil = _spo2Ceiling(spo2),
       events = [];
     var inEv = false,
       st = 0,
@@ -7100,20 +7166,14 @@ body.fn-page .kpis.wide {
         close(i);
         continue;
       } // missing breaks any event
-      var bmax = -Infinity,
-        lo = Math.max(0, i - W);
-      for (var j = lo; j < i; j++) {
-        var v = spo2[j];
-        if (_spo2Valid(v) && v > bmax) bmax = v;
-      }
-      if (bmax === -Infinity) bmax = spo2[i];
-      if (spo2[i] <= bmax - drop) {
+      var ref = ceil[i] == null ? spo2[i] : ceil[i]; // no sample before it: it is its own reference
+      if (spo2[i] <= ref - drop) {
         if (!inEv) {
           inEv = true;
           st = i;
           nad = spo2[i];
           nadIdx = i;
-          base = bmax;
+          base = ref;
         } else if (spo2[i] < nad) {
           nad = spo2[i];
           nadIdx = i;
@@ -7125,7 +7185,19 @@ body.fn-page .kpis.wide {
     close(n);
     return events;
   }
+  /* CPAP-L7 — THE LANE READS ITS OWN FILE'S CLOCK AND LENGTH. `durSec` is the THERAPY file's length:
+     a 2 h SA2 file beside a 4 h therapy file halved its ODI, and a desaturation was stamped from the
+     therapy start although the oximeter file states its own. `durSec` stays as the fallback for a
+     file that states no length, and `spanBasis` then says so. */
+  function _sa2SpanSec(sa2) {
+    var rec = sa2 && sa2.recDurSec,
+      nRec = sa2 && sa2.recordsRead;
+    return rec > 0 && isFinite(rec) && nRec > 0 && isFinite(nRec) ? rec * nRec : null;
+  }
   function oximetryLane(sa2, durSec) {
+    var ownSpan = _sa2SpanSec(sa2);
+    if (ownSpan != null) durSec = ownSpan;
+    var ownT0 = sa2 && sa2.clock && typeof sa2.clock.t0Ms === 'number' && isFinite(sa2.clock.t0Ms) ? sa2.clock.t0Ms : null;
     var spo2Ch = chan(sa2, 'SpO2'),
       pulseCh = chan(sa2, 'Pulse');
     /* API sweep F053 — no channel examined nothing, so its coverage is null. A channel that exists and
@@ -7201,6 +7273,10 @@ body.fn-page .kpis.wide {
       coverage: +coverage.toFixed(3),
       odi: hours > 0 ? +(real.length / hours).toFixed(2) : null,
       odiReason: spanOk ? null : 'no-session-duration',
+      // Which file each of the lane's two time facts came from; `t0Ms` is null when SA2 states none.
+      spanBasis: ownSpan != null ? 'sa2-file' : spanOk ? 'therapy-file' : null,
+      t0Ms: ownT0,
+      t0Reason: ownT0 == null ? 'sa2-clock-absent-session-start-used' : null,
       desatCount: real.length,
       artifactCount: artifactCount,
       // The lane's OWN denominators, so a night that pools several sessions can weight them
@@ -7243,8 +7319,26 @@ body.fn-page .kpis.wide {
     // running mean via prefix sums
     var breaths = 0,
       lastSign = 0,
-      inspSamp = 0,
-      expSamp = 0;
+      prevOnset = -1, // the last onset with no mask-off or non-finite sample since
+      ieRatios = [];
+    /* CPAP-L4 — I:E IS TIMED PER BREATH. The former ratio counted samples above +noise over samples
+       below −noise, so the slow end of an expiration sat inside the band and in NEITHER count: a true
+       0.50 read 0.68 to 0.89. One breath is one onset to the next. Its zero is its OWN mean flow,
+       because the ±4 s baseline does not span a whole number of breaths. Inspiration is the run above
+       that zero that holds the breath's peak, expiration is the rest, and the figure is the median. */
+    function timeBreath(from, to) {
+      var zero = (ps[to] - ps[from]) / (to - from) + noise / 10,
+        pk = from;
+      for (var q = from; q < to; q++) if (flow[q] > flow[pk]) pk = q;
+      if (!(flow[pk] > zero)) return;
+      var a0 = pk,
+        b0 = pk;
+      while (a0 > 0 && flow[a0 - 1] > zero) a0--;
+      while (b0 < to && flow[b0] > zero) b0++;
+      var ti = b0 - a0,
+        te = to - from - ti;
+      if (ti > 0 && te > 0) ieRatios.push(ti / te);
+    }
     /* ∅ A LANE'S LENGTH IS NOT A SAMPLE (Tern batch 111 A1). The guard above tests `data.length`,
        and the floor below averaged EVERY cell, so a lane whose cells are all NaN — what `readEDF`
        writes for an uncalibrated signal — gave a NaN floor, every comparison read false, and the
@@ -7287,11 +7381,13 @@ body.fn-page .kpis.wide {
         var mi = Math.min(mOn.length - 1, Math.floor(i * mRatio));
         if (!mOn[mi]) {
           lastSign = 0;
+          prevOnset = -1; // a cut breath has no measured length
           continue;
         }
       }
       if (!isFinite(flow[i])) {
         lastSign = 0;
+        prevOnset = -1;
         continue;
       }
       var lo = Math.max(0, i - W),
@@ -7299,19 +7395,20 @@ body.fn-page .kpis.wide {
       var nBase = pc[hi] - pc[lo];
       if (!nBase) {
         lastSign = 0;
+        prevOnset = -1;
         continue;
       }
       var base = (ps[hi] - ps[lo]) / nBase;
       var d = flow[i] - base;
       if (d > noise) {
-        inspSamp++;
         if (lastSign <= 0 && (lastCrossIdx < 0 || i - lastCrossIdx >= minBreathSamp)) {
           breaths++;
+          if (prevOnset >= 0) timeBreath(prevOnset, i);
+          prevOnset = i;
           lastCrossIdx = i;
         }
         lastSign = 1;
       } else if (d < -noise) {
-        expSamp++;
         lastSign = -1;
       }
     }
@@ -7340,7 +7437,7 @@ body.fn-page .kpis.wide {
         : onSec > 0
           ? null
           : 'mask never on — no measured time to divide by';
-    var ieRatio = expSamp > 0 ? +(inspSamp / expSamp).toFixed(2) : null;
+    var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
        beside it. A fully finite lane carries no share, so its export does not move. */
@@ -7377,6 +7474,25 @@ body.fn-page .kpis.wide {
       default:
         return null; // Unclassified / timekeeping (leak / mask-off / clock TALs)
     }
+  }
+  /* ∅ JAY-CPAP-1 — A TEXT THAT THE CLASSIFIER DOES NOT KNOW IS COUNTED. It fell out of the events with
+     no trace, so a new device label read as a quiet night. "Recording starts" is the device's own
+     timekeeping text and is on each normal night, so it is not counted. No lane gives `null`. */
+  function unknownAnnotations(lanes) {
+    var seen = false,
+      n = 0,
+      texts = [];
+    lanes.forEach(function (list) {
+      if (!list) return;
+      seen = true;
+      list.forEach(function (a) {
+        var t = String((a && a.text) || '').trim();
+        if (!t || a.class !== 'Unclassified' || /^recording starts$/i.test(t)) return;
+        n++;
+        if (texts.indexOf(t) < 0) texts.push(t);
+      });
+    });
+    return { n: seen ? n : null, texts: texts.sort() };
   }
   // EVE annotations (absolute tMs) → session-relative events {type,timeSec,durSec,class}
   function eveEvents(annotations, sessionT0Ms) {
@@ -7672,6 +7788,7 @@ body.fn-page .kpis.wide {
 
     // ── events from EVE; PB span from CSL ──
     var eveAll = eveEvents(set.EVE && set.EVE.annotations, t0Ms);
+    var unknownAnn = unknownAnnotations([set.EVE && set.EVE.annotations, set.CSL && set.CSL.annotations]);
     /* The mask-on runs in wall-clock ms, hoisted here because the event partition below reads them
        and the session object republishes the same array. */
     var maskOnSpans = _cpMaskOnSpans(maskOn, fs, t0Ms);
@@ -7869,6 +7986,8 @@ body.fn-page .kpis.wide {
          the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: nEventsOffMaskOn,
       nEventsUnplaced: nEventsUnplaced,
+      nAnnotationsUnknown: unknownAnn.n,
+      annotationsUnknownTexts: unknownAnn.texts,
       /* ∅ The reason a consumer reads beside the four nulls above. An absent lane, an
          unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
          THREE different absences, so each names itself. */
@@ -8072,6 +8191,11 @@ body.fn-page .kpis.wide {
       oximetry: oxi,
       events: events,
       pbSec: pbSec,
+      // CPAP-L5 — WHERE each span sits, so the event writer stamps the span and not the session.
+      pbSpans: pbParts.intervals.map(function (iv) {
+        return { onsetSec: iv.a, durSec: iv.b - iv.a };
+      }),
+      pbSecUnplaced: pbParts.secUnplaced,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
          reads [] there, and the row printed "0 events" for a night nobody scored. An EVE file
@@ -8099,6 +8223,8 @@ body.fn-page .kpis.wide {
         nRE: aCount('RE'),
         // Tern batch 191 S3 — the dropped count travels, so the night can state it too.
         nEventsOffMaskOn: nEventsOffMaskOn,
+        nAnnotationsUnknown: unknownAnn.n,
+        annotationsUnknownTexts: unknownAnn.texts,
         pbSec: pbSec,
         /* ∅ Tern batch 200 (244 M2) — the night recomputes the share, so both halves travel: the
            clipped numerator and the mask-on denominator the session divided by. `null` on either
@@ -8527,6 +8653,9 @@ body.fn-page .kpis.wide {
     var breathTokens = {};
     /* Tern batch 191 S3 — the night sums what the sessions dropped, and only over the sessions that
        could answer. No session with a known set of runs leaves the sum `null`, never 0. */
+    var annUnknown = 0,
+      annKnown = 0,
+      annTexts = [];
     var offMaskEvents = 0,
       offMaskKnown = 0;
     pools.forEach(function (p) {
@@ -8562,6 +8691,13 @@ body.fn-page .kpis.wide {
         }
       }
       if (p.eveObserved) eveLanes++;
+      if (p.nAnnotationsUnknown != null && isFinite(p.nAnnotationsUnknown)) {
+        annUnknown += p.nAnnotationsUnknown;
+        annKnown++;
+        (p.annotationsUnknownTexts || []).forEach(function (t) {
+          if (annTexts.indexOf(t) < 0) annTexts.push(t);
+        });
+      }
       if (p.nEventsOffMaskOn != null && isFinite(p.nEventsOffMaskOn)) {
         offMaskEvents += p.nEventsOffMaskOn;
         offMaskKnown++;
@@ -8679,6 +8815,8 @@ body.fn-page .kpis.wide {
          population that could place them. A night where no session knew its runs says so. */
       nEventsOffMaskOn: offMaskKnown ? offMaskEvents : null,
       nEventsOffMaskOnSessions: offMaskKnown,
+      nAnnotationsUnknown: annKnown ? annUnknown : null,
+      annotationsUnknownTexts: annTexts.sort(),
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
@@ -10137,6 +10275,7 @@ body.fn-page .kpis.wide {
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
+    complianceWindow: complianceWindow,
     eveEvents: eveEvents,
     eveClassToType: eveClassToType,
     periodicBreathingSec: periodicBreathingSec,
