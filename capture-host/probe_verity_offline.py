@@ -266,7 +266,12 @@ async def run(address: str, adapter: str | None, meas: int, force: bool, seconds
             )
         finally:
             # Always. Even on an exception, even on a timeout — see the header.
-            stopped = await _stop_and_read(cp, meas, out)
+            # A link error of this STOP stays here. Raised, it would replace the error that is already on
+            # its way out, and a defect of this file would read as a link that failed.
+            try:
+                stopped = await _stop_and_read(cp, meas, out)
+            except _LINK_ERRORS as exc:
+                out["error"] = f"the link failed: {type(exc).__name__}: {exc}"
     except _LINK_ERRORS as exc:
         # The report survives the link: `start_ack` is what the operator needs to know what was started.
         out["error"] = f"the link failed: {type(exc).__name__}: {exc}"

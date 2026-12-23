@@ -35,6 +35,12 @@ def _status(**states):
 _MEAS = {v: k for k, v in pmd.MEAS_NAME.items()}
 
 
+@pytest.fixture(autouse=True)
+def _short_reply_timeout(monkeypatch):
+    """A fake that has no more answers makes the probe wait. Six real seconds for each took minutes."""
+    monkeypatch.setattr(probe, "CP_REPLY_TIMEOUT_S", 0.05)
+
+
 class _FakeClient:
     """A PMD control point that answers from a scripted queue and records what was written."""
 
@@ -857,6 +863,22 @@ def test_U36_3_PLANT_a_link_drop_after_the_start_keeps_the_report_and_stops_on_a
     assert out["stop_on_new_link"] == [{"stop_ack": "ok", "status_after": {"acc": "none"}}]
     # the same device and the same radio, and no fourth link
     assert dev.opened == [(seen["advertised"], {"adapter": "hci1"})] * 2
+
+
+def test_U36_3_a_defect_keeps_its_exception_when_the_last_stop_fails_too(monkeypatch):
+    """Heron, board #20081: the link error of the STOP replaced the first exception."""
+    dev, real, calls = _Verity(links=("drop", "ok")), probe._ack_status, []
+
+    def ack(reply):
+        calls.append(reply)
+        if len(calls) == 2:  # the answer of the START
+            raise ValueError("a defect")
+        return real(reply)
+
+    monkeypatch.setattr(probe, "_ack_status", ack)
+    with pytest.raises(ValueError, match="a defect"):
+        _forced(monkeypatch, dev)
+    assert dev.connected == [1, 2] and dev.recording is False, "the device is stopped on a new link first"
 
 
 def test_U36_3_a_new_link_that_fails_is_tried_again_and_each_try_is_published(monkeypatch):

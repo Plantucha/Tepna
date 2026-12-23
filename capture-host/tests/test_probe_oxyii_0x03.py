@@ -1286,6 +1286,91 @@ def test_u36_1_a_late_reply_does_not_move_the_rate():
     assert (s["rate_unsaturated_hz"], s["replies_missed"], s["pairs_left_out_for_loss"]) == (125.0, 1, 2)
 
 
+def _held(rate, every, seed, hold=1.0, n=3000):
+    """Replies every 0.2 s from a source of `rate`. About each `every` s the link holds the replies for
+    `hold` s and then gives them together, a few ms apart. No record is lost."""
+    rnd = random.Random(seed)
+    starts, t = [], rnd.random() * every
+    while t < n * 0.2:
+        starts.append(t)
+        t += every * (0.5 + rnd.random())
+    rows, last, total = [], -1.0, 0
+    for i in range(n):
+        due = i * 0.2
+        at = max([due] + [s + hold for s in starts if s <= due < s + hold])
+        last = max(at, last + 0.002)
+        upto = int(rate * due)
+        rows.append({"t": last, "count": upto - total, "markers": 0, "isolated": 0})
+        total = upto
+    return rows
+
+
+@pytest.mark.parametrize("rate", [112.9, 125.0])
+@pytest.mark.parametrize("every", [60.0, 30.0, 10.0])
+def test_u36_1_replies_that_arrive_together_do_not_move_the_rate(rate, every):
+    """Heron, board #20081: one held second gives one long pair and up to five short ones."""
+    for seed in range(20):
+        v = probe.verdict_object(probe.summarise(_held(rate, every, seed)))
+        assert (v["status"], v["result"]["matched_hz"]) == ("PASS", [rate]), (seed, v["result"]["rate_unsaturated_hz"])
+        assert abs(v["result"]["rate_unsaturated_hz"] - rate) < 0.5
+
+
+def test_u36_1_a_gap_of_k_periods_takes_out_k_pairs_and_a_later_gap_keeps_the_larger_debt():
+    """A gap of 5.3 periods: the long pair and five after it. A second, smaller gap inside them does not
+    make the debt smaller."""
+    rows = _s([25] * 80)
+    for r in rows[30:]:
+        r["t"] += 0.86  # 5.3 periods from the reply before
+    s = probe.summarise(rows)
+    assert (s["replies_missed"], s["pairs_left_out_for_loss"]) == (1, 6)
+    for r in rows[32:]:
+        r["t"] += 0.15  # 1.75 periods, while four pairs are still owed
+    s = probe.summarise(rows)
+    assert (s["replies_missed"], s["pairs_left_out_for_loss"]) == (2, 7)
+
+
+def test_u36_1_a_truncated_reply_in_a_short_gap_still_takes_out_the_pair_after_it():
+    rows = _s([25] * 60)
+    rows[30]["t"], rows[31]["t"], rows[30]["count"] = 5.85, 5.9, None  # 0.1 s from reply 29 to reply 31
+    for r in rows[32:]:
+        r["t"] -= 0.3  # the replies after it keep their period
+    assert probe.summarise(rows)["pairs_left_out_for_loss"] == 2
+
+
+def test_u36_1_a_poll_period_of_zero_keeps_no_pair_after_a_loss():
+    """More than half of the replies share one stamp, so no period exists to count the gap with."""
+    rows = [{"t": t, "count": 25, "markers": 0, "isolated": 0} for t in (0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0)]
+    s = probe.summarise(rows)
+    assert (s["reply_period_s"], s["rate_unsaturated_hz"], s["pairs_left_out_for_loss"]) == (0.0, None, 3)
+
+
+@pytest.mark.parametrize("polls,refused", [(None, False), (100, False), (101, True)])
+def test_u36_1_a_run_that_answers_under_60_percent_of_its_polls_measures_no_rate(polls, refused):
+    s = probe.summarise(_s([25] * 60))
+    s["polls_sent"] = polls
+    v = probe.verdict_object(s)
+    if refused:
+        want = (
+            "60 replies to 101 polls, minimum 60%: below that the loss hides in the poll period and the rate "
+            "is not measured"
+        )
+        assert (v["status"], v["reason"]) == ("UNDERPOWERED", want)
+        assert probe.verdict(s) == [
+            f"VERDICT: too many polls got no reply — {want}.",
+            "  Move the ring closer and re-run.",
+        ]
+    else:
+        assert v["status"] == "PASS" and probe.verdict(s)[0].startswith("VERDICT: unsaturated rate 125.0 Hz")
+
+
+def test_u36_1_each_second_reply_lost_is_underpowered_and_not_a_rate():
+    """The loss is invisible in the intervals: 62.5 Hz and no missed reply. Only the polls show it."""
+    s = probe.summarise(_s([25] * 300)[::2])
+    s["polls_sent"] = 300
+    assert (s["rate_unsaturated_hz"], s["replies_missed"]) == (62.5, 0)
+    assert probe.verdict_object(s)["status"] == "UNDERPOWERED"
+
+
 def test_u36_1_a_truncated_reply_is_a_loss_and_a_reply_of_zero_records_is_not():
     truncated = _s([25] * 60)
     truncated[30]["count"] = None

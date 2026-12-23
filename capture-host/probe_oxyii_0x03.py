@@ -43,6 +43,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import statistics
 import struct
 import time
@@ -239,13 +240,19 @@ def summarise(samples: list[dict], cap: int = REC_CAP) -> dict:
     # saturated reply is also untrustworthy.
     #
     # A pair across a lost reply goes out too: its interval stays and its records are gone, and 10 % of
-    # lost replies moved a 125 Hz source onto the 112.9 Hz candidate. The pair AFTER it goes out as well.
-    # A reply that is only LATE gives one long interval and then one short one, and to drop the long one
-    # alone would move the rate up.
+    # lost replies moved a 125 Hz source onto the 112.9 Hz candidate. The pairs AFTER it go out as well.
+    # Replies that are only LATE give one long interval and then short ones: a gap of k periods can release
+    # k replies together, which makes k - 1 short pairs. To keep those would move the rate up. k rounds UP,
+    # because a gap of 5.3 periods still releases a sixth reply early.
     num = den = 0.0
-    left_out, after_loss = 0, False
+    left_out, owed = 0, 0  # owed: pairs that a gap before them still takes out
     for (a, na), (b, nb) in zip(kept, kept[1:]):
-        lossy, after_loss = nb > na or after_loss, nb > na
+        lossy = nb > na
+        if lossy:
+            late = math.ceil((b["t"] - a["t"]) / period) - 1 if period else len(kept)
+            owed = max(owed, late, 1)
+        elif owed:
+            lossy, owed = True, owed - 1
         if a["count"] >= cap or b["count"] >= cap:
             continue
         if lossy:
@@ -291,6 +298,9 @@ RATE_BAND = 0.02
 # One poll period of timing error at the ends of the span must stay inside the band: 0.2 s at 5 Hz is 2 %
 # of 10 s. Below it one pair decided between the candidates.
 MIN_UNSATURATED_SPAN_S = 10.0
+# The poll period is the median interval between replies. When about half of the replies are lost, the
+# median is two periods, no interval looks long and the loss is invisible. The polls sent still show it.
+MIN_REPLY_SHARE = 0.6
 VERDICT_CRITERION = {"name": "rate_within_candidate", "threshold": RATE_BAND, "unit": "fraction", "direction": "lte"}
 
 
@@ -302,6 +312,17 @@ def _no_rate_reason(s: dict) -> str:
         f"replies pinned at the {s['cap']}-record cap"
         + (f", and {lost} pairs lay beside a lost reply" if lost else "")
         + " — this run measured the polling, not the device"
+    )
+
+
+def _few_replies(s: dict) -> str | None:
+    """The refusal text when too many polls got no reply, else None. Only a live run counts its polls."""
+    polls = s.get("polls_sent")
+    if polls is None or s["replies"] >= MIN_REPLY_SHARE * polls:
+        return None
+    return (
+        f"{s['replies']} replies to {polls} polls, minimum {MIN_REPLY_SHARE:.0%}: below that the loss hides "
+        "in the poll period and the rate is not measured"
     )
 
 
@@ -387,7 +408,7 @@ def verdict_object(s: dict) -> dict:
             reason=f"{s['replies_with_records']} reply with records, minimum 2: one reply makes no "
             "interval, so this run measured no rate — run the probe longer",
         )
-    refusal = _no_rate_reason(s) if r is None else _short_span(s)
+    refusal = _no_rate_reason(s) if r is None else _few_replies(s) or _short_span(s)
     if r is None or refusal:
         return VD.make(
             gate=VERDICT_GATE,
@@ -445,6 +466,9 @@ def verdict(s: dict) -> list[str]:
             f"  {s['saturated_replies']}/{s['replies_with_records']} replies pinned at {s['cap']}."
             "  Poll faster (--hz) and re-run; this run measures the POLLING, not the device.",
         ]
+    few = _few_replies(s)
+    if few:
+        return [f"VERDICT: too many polls got no reply — {few}.", "  Move the ring closer and re-run."]
     short = _short_span(s)
     if short:
         return [f"VERDICT: too short to decide — {short}.", "  Run the probe longer (--seconds) and re-run."]
