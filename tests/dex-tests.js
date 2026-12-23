@@ -151466,6 +151466,12 @@
           /hypoStartMs: r\.nocturnalHypo\s*\? r\.nocturnalHypo\.map\(/.test(wsrc) && /return e\.startMs;\s*\}\)\s*: null/.test(wsrc)
         );
         T.ok('COH-L2 · the cohort page score does the same', hpage.indexOf('hypoStartMs: r.nocturnalHypo ? r.nocturnalHypo.map(function (e) { return e.startMs; }) : null,') >= 0);
+        T.ok(
+          '§∅ · the cohort page counts the episodes as the worker does: null when the list was not measured (Osprey #20018)',
+          hpage.indexOf('nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null,') >= 0 &&
+            wsrc.indexOf('nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null,') >= 0 &&
+            !/nHypo: \(r\.nocturnalHypo \|\| \[\]\)\.length/.test(hpage)
+        );
       }
     });
 
