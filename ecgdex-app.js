@@ -727,6 +727,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     });
   }
 
+  /* The class of the stability trend, for the tile, the pill and the table row. The class is a grade in
+     words, and one of them names a glycemic risk, so a record that doubts its own beats prints none
+     (Tern #21070). The slopes, the arrow and the series stay. The export keeps `classification`,
+     because it carries the low-confidence mark too. */
+  function stabilityWords(r) {
+    const hs = r.hrvStab;
+    if (r.hrvLowConfidence) return { tile: '/h · low confidence', text: 'Not graded · low confidence' };
+    return { tile: hs.severity === 'good' ? 'stabilizing/h' : hs.severity === 'bad' ? 'rising/h' : 'flat/h', text: hs.classification };
+  }
+
   function renderKPI(r) {
     /* ANS Age KPI tile REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, external-review WP-A):
      discredited population-regression-as-age, already nulled in the node-export + deleted from the
@@ -792,7 +802,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       personalized.push({
         l: 'HRV Stability',
         v: (hs.sigma_lnRMSSD_slope > 0 ? '+' : '') + hs.sigma_lnRMSSD_slope,
-        sub: hs.severity === 'good' ? 'stabilizing/h' : hs.severity === 'bad' ? 'rising/h' : 'flat/h',
+        sub: stabilityWords(r).tile,
         s: hs.severity
       });
     }
@@ -1469,7 +1479,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         `<div class="mini-h">${evBadge('bσ(ln RMSSD)')}bσ(ln RMSSD) — within-window instability across the night <span class="mini-sub">slope ${slopeArrow} ${hs.sigma_lnRMSSD_slope}/h over ${hs.nWindows} windows</span></div>` +
         UI.lineChart(pts, sevColor, { W: 680, H: 150, xfmt: (x) => x.toFixed(1) + 'h', yfmt: (y) => y.toFixed(2) }) +
         `<div class="gang-summary" style="margin-top:10px">
-           <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}">${evBadge('HRV stability')}<b>${hs.classification}</b></div>
+           <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}">${evBadge('HRV stability')}<b>${stabilityWords(r).text}</b></div>
            <div class="gang-pill">${evBadge('bσ(ln RMSSD)')}bσ slope <b>${hs.sigma_lnRMSSD_slope}</b>/h</div>
            <div class="gang-pill">${evBadge('bs²(ln RMSSD)')}bs² slope <b>${hs.var_lnRMSSD_slope}</b>/h</div>
            ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct == null ? `${esc.perHourThirds.join(' → ')} /h by thirds` : `${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night`}</div>` : ''}
@@ -2379,7 +2389,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             ['— Dynamic HRV (Li/Kiyono) —', '', '', '', 'neutral', 'nocturnal ln(RMSSD) trend → glycemic-risk signal'],
             ['bσ(ln RMSSD)', r.hrvStab.sigma_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window instability trend (key metric, |d|>1.1)'],
             ['bs²(ln RMSSD)', r.hrvStab.var_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window variance trend (same finding)'],
-            ['HRV stability', r.hrvStab.classification, '—', 'stabilizing', r.hrvStab.severity, 'Decreasing=favourable · increasing=risk'],
+            ['HRV stability', stabilityWords(r).text, '—', 'stabilizing', r.hrvStab.severity, 'Decreasing=favourable · increasing=risk'],
             ...(r.surgeEsc
               ? [
                   [

@@ -1591,7 +1591,11 @@
      stays. The count takes the sign and not the product, or a few large early beats decide for the whole
      record (Tern #20634). The limit of 0, as many pairs with one sign as with two, is our own choice.
      A known limit: an irregular rhythm in which each interval is close to the one before it can also
-     pass as a swing. In made-up records with a correlation of 0.8, about one in four did (Tern #20634). */
+     pass as a swing. In made-up records with a correlation of 0.8, about one in four did (Tern #20634).
+     The same rhythm in a longer record leaves enough quiet differences, so this test does not run. The
+     limit comes from those differences, and none of 200 such records of 200 intervals got the mark.
+     The test has an edge at 4 beats for each breath: there the two signs come equally often, so a
+     swing that fast keeps the old rule (Lark #21067). */
   const EC_JUMP_SCALE = 7,
     EC_JUMP_QUIET = 91,
     EC_JUMP_MIN = 30,

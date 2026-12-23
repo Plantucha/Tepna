@@ -106789,7 +106789,10 @@
         var MARK = "  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);";
         T.ok('ANTI-VACUITY · the IIFE tail this group hooks is where it was', body.indexOf(MARK) >= 0);
         if (body.indexOf(MARK) < 0) return;
-        body = body.replace(MARK, '  __cap.renderKPI = renderKPI; __cap.renderQuality = renderQuality; __cap.renderTable = renderTable; __cap.hrStat = hrStat;\n' + MARK);
+        body = body.replace(
+          MARK,
+          '  __cap.renderKPI = renderKPI; __cap.renderQuality = renderQuality; __cap.renderTable = renderTable; __cap.hrStat = hrStat; __cap.renderSleep = renderSleep;\n' + MARK
+        );
         var noop = function () {};
         var els = {};
         var mkEl = function () {
@@ -107103,6 +107106,51 @@
           'neutral',
           ''
         ]);
+        /* Tern #21070 — the class of the stability trend is a grade in words, and it names a glycemic risk. */
+        var stabPage = function (sev, cls, slope, low) {
+          var rr = Object.assign({}, ctrl, {
+            hrvLowConfidence: low,
+            hrvLowConfidenceReason: low ? 'R' : null,
+            hrvStab: {
+              nWindows: 12,
+              sigma_lnRMSSD_slope: slope,
+              var_lnRMSSD_slope: slope / 2,
+              mean_lnRMSSD_slope: 0,
+              classification: cls,
+              severity: sev,
+              series: [
+                { tMin: 0, lnSD: 0.2 },
+                { tMin: 60, lnSD: 0.2 + slope },
+                { tMin: 120, lnSD: 0.2 + 2 * slope }
+              ]
+            }
+          });
+          var t = tile(kpi(rr), 'HRV Stability') || [],
+            row = rowOf(rr, 'HRV stability') || [];
+          cap.renderSleep(rr);
+          var card = String(el('stabilityBody').innerHTML);
+          return {
+            words: [t[2], (/<span class="ev">b<\/span><b>([^<]*)<\/b>/.exec(card) || [])[1], row[1]],
+            slopes: [t[1], (/slope ([^<]*)\/h over/.exec(card) || [])[1]]
+          };
+        };
+        var none = ['/h · low confidence', 'Not graded · low confidence', 'Not graded · low confidence'],
+          RISE = 'Rising instability — persistent autonomic instability (glycemic-risk signal)',
+          FALL = 'Decreasing — stabilizing autonomic control (favourable)';
+        var up = stabPage('bad', RISE, 0.05, true),
+          down = stabPage('good', FALL, -0.05, true);
+        T.eq('stability · a doubted record with a rising slope names no class in the three places', up.words, none);
+        T.eq('stability · …and with a falling slope', down.words, none);
+        T.eq(
+          'stability · the slopes and the arrow stay',
+          [up.slopes, down.slopes],
+          [
+            ['+0.05', '↗ 0.05'],
+            ['-0.05', '↘ -0.05']
+          ]
+        );
+        T.eq('CONTROL · stability · a clean record with a rising slope names its class', stabPage('bad', RISE, 0.05, false).words, ['rising/h', RISE, RISE]);
+        T.eq('CONTROL · stability · …and with a falling slope', stabPage('good', FALL, -0.05, false).words, ['stabilizing/h', FALL, FALL]);
         T.eq('page at 45 ms in a record too short · no place has a colour', rmPage(45, true, { tier: 'ultra-short' }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         /* #20332 M1 · the hero and the bench card graded an SDNN from above 35 ms and the tile from 30 ms,
            so 32 ms was red in two places and amber in the third. */
