@@ -1554,12 +1554,12 @@ def test_a_counter_gap_file_that_cannot_open_counts_one_error_and_takes_no_step(
 
 
 def test_a_counter_gap_file_of_one_byte_is_resumed_and_gets_no_header(tmp_path):
-    """The file's own size decides resume: one byte already there means append, never truncate."""
-    (tmp_path / "r_MUSERUNS.txt").write_text("x")
+    """The file's own lines decide resume: the shortest whole line, one newline, means append."""
+    (tmp_path / "r_MUSERUNS.txt").write_text("\n")
     sc = writers._CounterGapSidecar(str(tmp_path / "r_MUSE.txt"), "muse")
     sc.close()
     text = (tmp_path / "r_MUSERUNS.txt").read_text()
-    assert text.startswith("x# final rule=counter-gap ") and "# stream=" not in text
+    assert text.startswith("\n# final rule=counter-gap ") and "# stream=" not in text
 
 
 def test_an_EMPTY_counter_gap_file_is_NOT_a_resume_and_gets_its_header(tmp_path):
@@ -1799,15 +1799,15 @@ def test_the_sidecar_NAME_takes_the_LAST_extension_and_a_dotless_stream_keeps_it
 
 
 def test_a_sidecar_that_already_holds_ONE_BYTE_is_a_resume_and_is_never_re_headered(tmp_path):
-    """The file's own SIZE answers the resume question, and every size above zero answers it the same
-    way. A crash between the open and the 64 KB flush leaves a short file; truncating it would throw
-    away the rows it did get. One byte is a resume, and a resumed file states its rule once."""
+    """The file's own LINES answer the resume question: one whole line is a resume, and a resumed file
+    states its rule once. The first form of this test wrote `x`, a torn row, and asked that the next line
+    fuse with it (#20011). `test_torn_tail.py` holds the torn case for each sidecar."""
     runs = tmp_path / "R_PPGRUNS.txt"
-    runs.write_text("x")  # one byte, no newline — the shortest non-empty file there is
+    runs.write_text("\n")  # the shortest file that holds a whole line
     sc = _RunSidecar(str(tmp_path / "R_PPG.txt"), "ppg1", T_STUCK)
     sc.close()
     txt = runs.read_text()
-    assert txt.startswith("x"), f"the byte that was there is gone, so the open was w, not a: {txt[:40]!r}"
+    assert txt.startswith("\n"), f"the byte that was there is gone, so the open was w, not a: {txt[:40]!r}"
     assert "rule=stuck" not in txt, "a second header: the resumed file was read as a fresh one"
     assert txt.rstrip().endswith("channels=0"), txt[-60:]
 
@@ -2458,25 +2458,61 @@ def test_the_window_histogram_counts_each_run_once(tmp_path):
     assert "ratio=2.6 top2=2,3 share=0.984" in verdicts[0]
 
 
-def test_a_merge_reads_the_before_window_from_where_the_span_actually_sits(tmp_path):
-    """`before` is captured when a run REACHES `min_run`, never earlier. A span that gets there only
-    by merging sits `own_before` samples deep in the deque, and a long span pushes the 375 samples
-    before it out of a bounded deque — so the honest before-side is `unavailable`. Capturing from
-    the first component instead publishes `varied` over a window this sidecar no longer holds."""
+@pytest.mark.parametrize("second", [200, 400, 700, 2000])
+def test_a_merged_span_keeps_the_window_that_PRECEDES_it_however_long_it_grows(tmp_path, second):
+    """The samples before a span are at hand when the first interruption comes, and the class is taken
+    there. This test asked for `unavailable` until 2026-12-22, on the reason that the deque no longer
+    held the window. A span that reaches `min_run` with no interruption also outlives its window in the
+    deque, and it publishes the class it took in time. One marker sample is no reason to deny a window
+    that this sidecar examined (board #18904)."""
     sc = _RunSidecar(str(tmp_path / "DQ_PPG.txt"), "ppg1", T_STUCK, frozenset({156}))
     i = 0
     for k in range(500):
         sc.feed("channel 0", 300 + k % 25, _phone(i))
         i += 1
-    i = _ck_feed(sc, 7, 50, i)  # short of min_run on its own, so nothing captures `before` yet
+    i = _ck_feed(sc, 7, 50, i)  # short of min_run on its own
     i = _ck_feed(sc, 156, 1, i)
-    i = _ck_feed(sc, 7, 400, i)  # 450 own samples, against a deque of 775
+    i = _ck_feed(sc, 7, second, i)
     i = _ck_feed(sc, 50, 400, i)
     sc.close()
     span = [r for r in _rows(sc.path) if r[2] == "7"]
     assert sc.errors == 0 and len(span) == 1
-    assert span[0][4] == "451"
-    assert span[0][8] == "unavailable/flat"
+    assert span[0][4] == str(51 + second)
+    assert span[0][8] == "varied/flat"
+
+
+def test_a_merged_span_with_too_few_samples_before_it_is_still_unavailable(tmp_path):
+    """The control: one sample short of a window before the span, so there was no window to examine."""
+    sc = _RunSidecar(str(tmp_path / "DS_PPG.txt"), "ppg1", T_STUCK, frozenset({156}))
+    i = 0
+    for k in range(BRACKET_WINDOW - 1):
+        sc.feed("channel 0", 300 + k % 25, _phone(i))
+        i += 1
+    i = _ck_feed(sc, 7, 50, i)
+    i = _ck_feed(sc, 156, 1, i)
+    i = _ck_feed(sc, 7, 400, i)
+    i = _ck_feed(sc, 50, 400, i)
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "7"]
+    assert len(span) == 1 and span[0][8] == "unavailable/flat"
+
+
+def test_a_merged_span_OF_an_annotation_value_puts_nothing_of_its_own_in_the_deque(tmp_path):
+    """Two declared annotation values. The span is of one and the interruption is the other, so the deque
+    ends with the one window of signal before the span, and no sample of the span is subtracted."""
+    sc = _RunSidecar(str(tmp_path / "TW_PPG.txt"), "ppg1", T_STUCK, frozenset({156, 157}))
+    i = 0
+    for k in range(BRACKET_WINDOW):
+        sc.feed("channel 0", 300 + k % 25, _phone(i))
+        i += 1
+    i = _ck_feed(sc, 156, 50, i)
+    i = _ck_feed(sc, 157, 1, i)
+    i = _ck_feed(sc, 156, 400, i)
+    i = _ck_feed(sc, 400, 400, i)
+    sc.close()
+    span = [r for r in _rows(sc.path) if r[2] == "156"]
+    assert sc.errors == 0 and len(span) == 1
+    assert span[0][4] == "451" and span[0][8] == "varied/flat"
 
 
 def test_a_span_OF_an_annotation_value_reads_the_window_that_ENDS_the_deque(tmp_path):

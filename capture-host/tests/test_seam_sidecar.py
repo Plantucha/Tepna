@@ -603,16 +603,16 @@ def test_a_ZERO_BYTE_sidecar_still_gets_its_header(tmp_path):
 
 
 def test_a_ONE_BYTE_sidecar_resumes_and_keeps_that_byte(tmp_path):
-    """`getsize(path) > 0`, not `> 1`. One byte is bytes, so the file resumes and is never truncated.
+    """The smallest file that holds a whole line is one newline, so the file resumes and keeps it.
 
-    Reading the bound as `> 1` opens "w" on a file that holds a row, which discards it."""
+    One byte with NO newline is a torn row, and `tests/test_torn_tail.py` pins that such a file starts again."""
     sc = _sc(tmp_path)
     with open(sc.path, "w") as fh:
-        fh.write("x")
+        fh.write("\n")
     sc.feed(T0, 1_000_000_000)
     sc.close()
     body = open(sc.path).read()
-    assert body.startswith("x")
+    assert body.startswith("\n")
     assert "rule=clock-seam" not in body
 
 
