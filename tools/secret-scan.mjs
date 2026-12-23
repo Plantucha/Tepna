@@ -163,6 +163,18 @@ export function scannerArgs({ walk, range = null, cfg, report, target }) {
   return walk === 'diff' ? ['git', '--log-opts=' + range, ...tail] : ['dir', ...tail];
 }
 
+/* THE SCANNER READS A GIT THAT FAILED AS A CLEAN RANGE. In a clone without file contents, `git log -p`
+   fetches each content that it prints. When a fetch fails, gitleaks 8.30.1 logs the `fatal` line and
+   exits 0 with an empty report (measured 2026-12-23, board #20303). A git WARNING is not a failure. */
+/** The first error line of git in the scanner's log, or null. */
+export function scannerGitError(log) {
+  for (const raw of String(log || '').split('\n')) {
+    const m = /\bERR\b.*?\[git\] ((?:fatal|error): .*)$/.exec(raw.replace(/\x1b\[[0-9;]*m/g, '').trimEnd());
+    if (m) return m[1];
+  }
+  return null;
+}
+
 /** What the filter removed, stated rather than silent. */
 export function droppedNote(dropped) {
   const files = new Set(dropped.map((f) => f.file)).size;
@@ -411,7 +423,12 @@ function main() {
       refuse('no merge base between `' + base + '` and HEAD', commit);
     }
     commits = Number(git(['rev-list', '--count', mb + '..HEAD']));
-    blindSpots = diffBlindSpots(git(['log', '--numstat', '--format=', '--no-merges', mb + '..HEAD']), git(['rev-list', '--merges', '--count', mb + '..HEAD']));
+    /* This walk also fetches the contents that the scanner reads, in a clone that has none. */
+    try {
+      blindSpots = diffBlindSpots(git(['log', '--numstat', '--format=', '--no-merges', mb + '..HEAD']), git(['rev-list', '--merges', '--count', mb + '..HEAD']));
+    } catch {
+      refuse('git could not read the contents of the commits since ' + mb.slice(0, 9), commit);
+    }
     /* A PASS over zero commits is invalid under the verdict contract: nothing was examined. */
     if (commits === 0) {
       const v = verdictFor({ findings: [], commits: 0, privateTerms: null, commit, status: 'NOT_RUN', reason: 'HEAD adds no commits over ' + base });
@@ -443,7 +460,9 @@ function main() {
     });
     scanLog = (r.stderr || '') + (r.stdout || '');
     /* 0 = clean, 3 = findings (our exit code); anything else is the scanner failing. */
+    const gitError = walk === 'diff' ? scannerGitError(scanLog) : null;
     if (r.status !== 0 && r.status !== 3) failure = 'the scanner exited ' + r.status + ' without a verdict';
+    else if (gitError) failure = 'git failed under the scanner, so the scan did not read the whole range';
     else
       try {
         findings = findingsFrom(JSON.parse(readFileSync(report, 'utf8')));
@@ -561,15 +580,16 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
     const stub = join(d, 'stub.mjs');
     writeFileSync(
       stub,
-      "#!/usr/bin/env node\nimport { writeFileSync as w } from 'node:fs';\nconst a = process.argv.slice(2);\nif (a[0] === 'version') { console.log('stub 0.0.0'); process.exit(0); }\nw(a[a.indexOf('--report-path') + 1], '[]');\n",
+      "#!/usr/bin/env node\nimport { writeFileSync as w } from 'node:fs';\nconst a = process.argv.slice(2);\nif (a[0] === 'version') { console.log('stub 0.0.0'); process.exit(0); }\nif (process.env.STUB_GIT_ERROR) console.error(process.env.STUB_GIT_ERROR);\nw(a[a.indexOf('--report-path') + 1], '[]');\n",
       { mode: 0o755 }
     );
-    const run = (...extra) =>
+    const runWith = (gitError, ...extra) =>
       spawnSync(process.execPath, [join(ROOT, SELF), '--base', 'HEAD~1', ...extra], {
         cwd: ROOT,
         encoding: 'utf8',
-        env: { ...process.env, GITLEAKS: stub, GITHUB_STEP_SUMMARY: '' }
+        env: { ...process.env, GITLEAKS: stub, GITHUB_STEP_SUMMARY: '', STUB_GIT_ERROR: gitError }
       });
+    const run = (...extra) => runWith('', ...extra);
     const quiet = run('--json');
     const loud = run();
     let parsed = null;
@@ -582,6 +602,9 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
     if (!parsed || parsed.status === 'NOT_RUN') {
       console.log('  · the prose case examined nothing: ' + ((parsed && parsed.reason) || 'stdout did not parse'));
     } else {
+      /* The scanner exits 0 with an empty report and names the git failure in its log only. */
+      const broken = runWith('1:24AM ERR [git] fatal: could not fetch d136b8f from promisor remote', '--json');
+      ck('an exit 0 over a git that failed is a refusal', [broken.status, JSON.parse(broken.stdout).status], [2, 'NOT_RUN']);
       ck('the ordinary run still explains itself on stdout', loud.stdout.trim().split('\n').length, 2);
       ck('and --json drops exactly that one line', quiet.stdout.trim().split('\n').length, 1);
     }
@@ -688,6 +711,13 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
     ['abc1234', true]
   );
 
+  const esc = String.fromCharCode(27);
+  const gitLine = esc + '[90m1:24AM' + esc + '[0m ' + esc + '[31mERR' + esc + '[0m ' + esc + '[1m[git] fatal: could not fetch d136b8f from promisor remote' + esc + '[0m';
+  ck('a git that failed under the scanner is named', scannerGitError('INF start\n' + gitLine + '\nINF 0 commits scanned.'), 'fatal: could not fetch d136b8f from promisor remote');
+  ck('CONTROL · a git warning is not a failure', scannerGitError('1:24AM ERR [git] warning: exhaustive rename detection was skipped'), null);
+  ck('CONTROL · a file name that holds the words is not a failure', scannerGitError('1:24AM TRC skipping binary file path="[git] fatal: x"'), null);
+  ck('CONTROL · an empty log holds no failure', scannerGitError(''), null);
+
   /* The end-to-end case needs the binary. CI's selftest loop has none, so this half is optional. */
   const bin = process.env.GITLEAKS || 'gitleaks';
   if (spawnSync(bin, ['version']).status === 0) {
@@ -763,6 +793,20 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
       );
       const ev = verdictFor({ findings: split.kept, commits: 0, privateTerms: 'configured', commit: null, walk: 'tree', walked: new Set(list.split('\n')).size, dropped: split.dropped });
       ck('end to end: the verdict counts the walked set and states the drop', [ev.result.findings, ev.result.droppedFindings, ev.result.droppedFiles], [3, 3, 1]);
+      /* A clone without file contents, whose remote is then absent: the real log line, and the exit 0. */
+      const lite = join(cfgDir, 'lite');
+      const gone = join(cfgDir, 'gone');
+      g('config', 'uploadpack.allowFilter', 'true');
+      execFileSync('git', ['clone', '-q', '--no-local', '--filter=blob:none', 'file://' + repo, lite], { stdio: 'ignore' });
+      const drep = join(cfgDir, 'lite.json');
+      const scanLite = () => spawnSync(bin, scannerArgs({ walk: 'diff', range: 'HEAD~1..HEAD', cfg, report: drep, target: lite }), { encoding: 'utf8' });
+      execFileSync('git', ['-C', lite, 'remote', 'set-url', 'origin', 'file://' + gone]);
+      const cut = scanLite();
+      ck('end to end: a failed fetch is an exit 0 with no finding', [cut.status, JSON.parse(readFileSync(drep, 'utf8')).length], [0, 0]);
+      ck('end to end: the log of that scan names the git failure', /^fatal: /.test(String(scannerGitError(cut.stderr + cut.stdout))), true);
+      execFileSync('git', ['-C', lite, 'remote', 'set-url', 'origin', 'file://' + repo]);
+      const whole = scanLite();
+      ck('end to end CONTROL: with the remote present the light clone gives the findings', [whole.status, scannerGitError(whole.stderr + whole.stdout)], [3, null]);
       rmSync(cfgDir, { recursive: true, force: true });
     } finally {
       rmSync(repo, { recursive: true, force: true });

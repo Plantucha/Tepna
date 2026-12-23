@@ -47,6 +47,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0            # full history so Biome can diff changed files vs the base branch
+          filter: blob:none         # …without the old file contents; the diff below fetches the few it needs
       - uses: actions/setup-node@v7
         with:
           node-version: '20'
@@ -59,6 +60,10 @@ jobs:
         run: |
           BASE="${{ github.base_ref || 'main' }}"
           git fetch --no-tags origin "$BASE"
+          # Biome asks git for the changed files, and it reads a git that failed as "0 files", exit 0.
+          # This is the same diff first. It fetches the old contents that rename detection reads, and
+          # it stops the step when git cannot get them (board #20303).
+          git diff --name-only "origin/$BASE"...HEAD > /dev/null
           npx @biomejs/biome ci --changed --since="origin/$BASE" --no-errors-on-unmatched
       # push to main / manual → the WHOLE-TREE format + lint gate. Since ARCHITECTURE-DEBT-REDUCTION §P4
       # reflowed the whole tree and retired the biome.json formatter-override list, whole-tree FORMAT is
