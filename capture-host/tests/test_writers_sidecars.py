@@ -1704,16 +1704,16 @@ def test_a_zero_byte_companion_is_not_a_resume(tmp_path):
 
 
 def test_a_one_byte_companion_counts_as_a_resume(tmp_path):
-    """The boundary from above, and the reason the guard reads SIZE rather than a byte count. Any file
-    with content is somebody's data, so the companion appends to it and never writes over it."""
+    """The boundary from above: the shortest file with a whole line. A whole line is somebody's data, so
+    the companion appends to it and never writes over it. A torn row alone is not a line (#20011)."""
     p = tmp_path / "onebyte_SPO2.csv"
     runs = tmp_path / "onebyte_SPO2RUNS.csv"
-    runs.write_bytes(b"x")
+    runs.write_bytes(b"\n")
     w = Spo2CsvWriter(str(p), fsync=False)
     w.write(WHEN, 96, 58, 0)
     w.close()
     text = runs.read_text()
-    assert text.startswith("x"), f"the byte already on the file survives: {text!r}"
+    assert text.startswith("\n"), f"the byte already on the file survives: {text!r}"
     assert "# stream=spo2 rule=clock-gap" not in text, f"a resume writes no second header: {text!r}"
 
 

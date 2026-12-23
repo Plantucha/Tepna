@@ -677,7 +677,10 @@ def sample_night(night: str) -> list[dict]:
         f"{SAMPLE_BASE}_ECGSEAMS.txt",
         f"# pmd stream=ecg negotiated=yes rate=2 offered=2\n# final stream=ecg seams=0 examined={SAMPLE_ROWS}\n",
     )
-    put(f"{SAMPLE_BASE}_ECGRUNS.txt", "# stream=ecg rule=stuck min_run=30\n")
+    put(
+        f"{SAMPLE_BASE}_ECGRUNS.txt",
+        f"# stream=ecg rule=stuck min_run=30\n# runs=0 errors=0 examined={SAMPLE_ROWS} channels=1\n",
+    )
     put(
         _inputs.LOSS_AUDIT_NAME,
         json.dumps(

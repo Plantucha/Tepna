@@ -154,19 +154,19 @@ def test_an_ABSENT_reading_still_dates_the_file(tmp_path):
 # and no leg observed.
 
 
-def test_ANY_byte_already_in_the_file_is_a_RESUME(tmp_path):
+def test_ONE_whole_line_already_in_the_file_is_a_RESUME(tmp_path):
     """A file that holds data is appended to, never truncated — #2166 cost one writer exactly that
-    way, and the pruners read `resumed` before `os.remove`. The bound is ANY byte, because the
-    question a resume answers is whether an earlier episode's rows are in there."""
+    way, and the pruners read `resumed` before they discard. The bound is one whole LINE: a torn last
+    row is cut first, as every stream writer does, because an append would fuse two readings."""
     p = tmp_path / "Viatom_O2Ring_O2-1_20261021031500_SPO2.csv"
-    p.write_text("x")
+    p.write_text("x\ntorn")
     wr = writers.Spo2CsvWriter(str(p), fsync=False)
     try:
         assert wr.resumed is True
         assert wr._fh.mode == "a", "a resumed file is appended to"
     finally:
         wr.close()
-    assert p.read_text().startswith("x"), "the byte that made this a resume has to survive the open"
+    assert p.read_text() == "x\n", "the line that made this a resume survives, and the torn one does not"
 
 
 def test_an_EMPTY_file_is_NOT_a_resume_and_still_gets_its_header(tmp_path):

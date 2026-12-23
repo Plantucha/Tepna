@@ -469,3 +469,58 @@ def test_run_viatom_keeps_a_RESUMED_spo2_that_this_episode_left_empty(tmp_path, 
     with open(spo2, newline="\n") as fh:
         assert fh.read() == _RING_SEED_SPO2
     assert any("keeping RESUMED" in r.getMessage() and os.path.basename(spo2) in r.getMessage() for r in caplog.records)
+
+
+@pytest.mark.parametrize("proto", ["oxyii", "viatom"])
+def test_a_ring_episode_with_no_reading_leaves_NO_SPO2_FILE_AND_NO_COMPANION(tmp_path, monkeypatch, proto):
+    """Board #18903. The pruner removed the header-only CSV and left `_SPO2RUNS.csv`, which said
+    "examined, no gap" about a recording that does not exist. 18 of 25 on the box had no stream."""
+    import capture
+    import test_capture_runners as T
+
+    async def bonded(*a, **k):
+        return True
+
+    monkeypatch.setattr(capture.bonding, "ensure_bonded", bonded)
+    monkeypatch.setattr(capture, "_now", lambda: _FIXED)
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    opened = []
+    real = writers.Spo2CsvWriter
+    monkeypatch.setattr(capture, "Spo2CsvWriter", lambda p: opened.append(p) or real(p))
+    client = T.FakeGattClient()
+    if proto == "oxyii":
+        dev, run = T._o2dev(streams=["spo2"]), capture.run_oxyii
+        T._inject_connect_scan(monkeypatch, client)
+        T._stop_after(monkeypatch, 4)
+    else:
+        dev, run = T._viatom_dev(), capture.run_viatom
+        client.services = [T._ViatomService()]
+        T._inject_connect(monkeypatch, client)
+        T._stop_after(monkeypatch, 1)
+    _run(run(dev, str(tmp_path)))
+    assert opened, "the episode never opened a writer, so an empty directory would prove nothing"
+    left = [f for _d, _s, fs in os.walk(tmp_path) for f in fs if "SPO2" in f]
+    assert left == []
+
+
+def test_discard_removes_the_csv_and_its_companion_and_LOGS_a_file_that_will_not_go(tmp_path, monkeypatch, caplog):
+    p = str(tmp_path / "X_SPO2.csv")
+    w = writers.Spo2CsvWriter(p, fsync=False)
+    assert w.paths == [p, str(tmp_path / "X_SPO2RUNS.csv")]
+    real = os.remove
+
+    def stuck(path):
+        if path == p:
+            raise PermissionError("held")
+        real(path)
+
+    monkeypatch.setattr(writers.os, "remove", stuck)
+    with caplog.at_level("DEBUG", logger=writers._log.name):
+        w.discard()
+    assert w._fh.closed
+    assert os.listdir(tmp_path) == ["X_SPO2.csv"], "one stuck file must not keep the other"
+    assert [(r.getMessage(), bool(r.exc_info)) for r in caplog.records] == [
+        ("could not discard the header-only X_SPO2.csv", True)
+    ]

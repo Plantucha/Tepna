@@ -44,6 +44,7 @@ from typing import Iterable, TextIO, cast
 # rule takes them as a parameter so it never carries a marker literal. `oxyii` imports nothing local,
 # so this is not a cycle.
 import oxyii as _oxyii
+import torn_tail
 
 # The headband's motion layout and its field count live with the decoder, not here. The header columns
 # below are BUILT from `MOTION_LABELS`, so a column name and a decoded field cannot drift apart — the
@@ -1354,7 +1355,7 @@ class _SeamSidecar:
             # night's H10 ECGSEAMS carried no header while the Verity's did.
             # Detected HERE and not in __init__ because open time is the only moment the answer is
             # knowable: the file may be created between construction and the first sample.
-            resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0
+            resumed = torn_tail.cut_torn_tail(self.path)  # a torn last row must not fuse with the next one
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
                 # The file reproduces itself: a consumer reads the bound that PRODUCED these rows
@@ -1603,8 +1604,8 @@ class _RunSidecar:
         # before the 64 KB buffer flushed leaves exactly that — and the inherited `True` then opens
         # "a" and skips the header, leaving a sidecar that never states its own rule. Two different
         # files; only this one's size answers the question about this one.
-        resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0
         try:
+            resumed = torn_tail.cut_torn_tail(self.path)  # the next line can be the close line, so it must not fuse
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
                 # The comment carries the RULE, so a reader never has to infer it from the rows —
@@ -1748,22 +1749,12 @@ class _RunSidecar:
         if held is not None and self._gap.get(channel) is not None and held[0] == run[0]:
             # The held value RESUMED across a short interruption -> ONE span. `n` counts the whole
             # span INCLUDING the interrupting samples, because the span is what was not measured,
-            # not a tally of samples at one value.
+            # not a tally of samples at one value. `before` belongs to the START of the span, and the
+            # branch below took it when the first interruption came.
             gap = self._gap.pop(channel)
-            # WHERE THE SPAN SITS IN THE DEQUE is the sum of its COMPONENTS' own samples, never `n`.
-            # `_note_sample` drops every annotation value, so an interruption adds to `n` samples the
-            # deque never held. A second merge counted through `n` subtracted those samples twice, and
-            # the window then sat `gapsum` samples early or read `unavailable`.
-            own_before = held[7] + run[7]
             held[2] += gap[2] + run[2]
-            held[7] += run[7]
             held[4] = run[4]
             held[5] = run[5]  # the span inherits the last component's fate
-            if held[6] is None and held[2] >= self.min_run:
-                # Reportable only by merging — neither component reached min_run on its own, so `before`
-                # was never captured. The deque still ends with both components' samples (the gap's
-                # annotation values were never appended), so the samples before the span are at hand.
-                held[6] = self._before_from_recent(channel, own_before)
             self._merges[channel] = self._merges.get(channel, 0) + 1
             return
         if (
@@ -1775,6 +1766,12 @@ class _RunSidecar:
             # A short run of a DECLARED ANNOTATION value: hold it as a candidate interruption, pending
             # the next run. Anything else — including a short run of ordinary signal — is a real
             # measurement and is never merged over.
+            if held[6] is None:
+                # THE LAST MOMENT THE SAMPLES BEFORE THE SPAN ARE SURELY AT HAND. The held run is short
+                # (it did not reach min_run), and the deque ends with its own samples, index 7, because
+                # it takes no annotation value. A merge can make the span reportable later, and a long
+                # second component has pushed those samples out of the deque by then (board #18904).
+                held[6] = self._before_from_recent(channel, held[7])
             self._gap[channel] = run
             return
         if held is not None:
@@ -2043,8 +2040,8 @@ class _CounterGapSidecar(_RunSidecar):
         self.errors = 0  # swallowed exceptions, named on the final line
         self.steps = 0  # counter steps examined
         self.unexamined = 0  # frames with no previous trusted counter to step from
-        resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0  # the file's own size decides
         try:
+            resumed = torn_tail.cut_torn_tail(self.path)  # the file's own lines decide
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
                 basis = COUNTER_GAP_BASIS.get(stream, "packet-counter")
@@ -2125,8 +2122,8 @@ class _ClockGapSidecar(_RunSidecar):
         self.unexamined = 0  # rows with no previous stamp to step from (the first row, a resume)
         self.backward = 0  # a stamp earlier than the one before it: never a gap, and never nothing
         self._prev_ms: float | None = None
-        resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0  # the file's own size decides
         try:
+            resumed = torn_tail.cut_torn_tail(self.path)  # the file's own lines decide
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
                 self._fh.write(
@@ -2277,16 +2274,7 @@ class StreamWriter:
         # same fact. A torn tail (no trailing newline — the write the crash interrupted) is truncated
         # back to the last complete line BEFORE opening in append mode: appending after a torn row
         # would fuse two rows into an unparseable one (§3.5).
-        self.resumed = False
-        if os.path.exists(path) and os.path.getsize(path) > 0:
-            with open(path, "rb+") as _t:
-                _t.seek(-1, 2)
-                if _t.read(1) != b"\n":
-                    _t.seek(0)
-                    _data = _t.read()
-                    _cut = _data.rfind(b"\n")
-                    _t.truncate(_cut + 1 if _cut >= 0 else 0)
-            self.resumed = os.path.getsize(path) > 0
+        self.resumed = torn_tail.cut_torn_tail(path)
         self._fh = open(path, "a" if self.resumed else "w", buffering=1 << 20, newline="\n")
         # O2RING-ADAPTIVE-TIMEBASE Stage 3b: stamp the per-capture RATE decision into the O2Ring optical
         # files as a `# timebase=…` comment BEFORE the header — the same header-comment shape
@@ -2316,7 +2304,7 @@ class StreamWriter:
             if rr_path == path:  # path lacks the "_HR." token — never collide with it
                 base, dot, ext = path.rpartition(".")
                 rr_path = f"{base}_RR.{ext}" if dot else path + "_RR"
-            _rr_resume = self.resumed and os.path.exists(rr_path) and os.path.getsize(rr_path) > 0
+            _rr_resume = self.resumed and torn_tail.cut_torn_tail(rr_path)
             self._rr_fh = open(rr_path, "a" if _rr_resume else "w", buffering=1 << 20, newline="\n")
             if not _rr_resume:
                 self._rr_fh.write(self.HEADERS["rr"] + "\n")
@@ -2339,10 +2327,10 @@ class StreamWriter:
             try:
                 with open(path, "r", newline="\n") as _r:
                     for _ln in _r:
-                        if _ln.startswith("#") or _ln.startswith("Phone"):
+                        if _ln.startswith("#"):
                             continue
-                        _c = _ln.rstrip("\n").split(";")
-                        if len(_c) > 1 and _c[1].strip().lstrip("-").isdigit():
+                        _c = _ln.split(";")  # the header has no number in column 1, so it is no anchor
+                        if len(_c) > 1 and _c[1].strip().removeprefix("-").isdigit():
                             self._first_ns = int(_c[1])
                             break
             except OSError:
@@ -2372,6 +2360,7 @@ class StreamWriter:
         elif stream in COUNTER_GAP_STREAMS:
             self._runs = _CounterGapSidecar(path, stream)
         self._prev_counter: int | None = None  # counter-gap streams: the last frame's counter
+        self._record_open = False  # motion stream: this record has not stepped the counter sidecar yet
         self._gravity_noted = False  # the motion stream notes its gravity reading ONCE per session
         self._prev_phone: _dt.datetime | None = None
         # §1.4: seams are emitted where the clocks ARRIVE. Every device-clocked writer already
@@ -2531,17 +2520,24 @@ class StreamWriter:
         runs.count_step(phone, self._prev_counter, counter, dur_ms)
         self._prev_counter, self._prev_phone = counter, phone
 
-    def write_muse_motion(self, phone: _dt.datetime, sensor_ns: int | None, index: int | None, values) -> None:
+    def write_muse_motion(
+        self, phone: _dt.datetime, sensor_ns: int | None, index: int | None, values, first: bool = True
+    ) -> None:
         """One decoded motion sample: six channels in WIRE ORDER, in raw counts, with BOTH clocks.
 
         `index` is the record's per-tag index (brief §2.3), which the counter-gap sidecar steps on: a
         step that is not +1 is a gap, and the gap is written there rather than as a zero sample (§∅).
+        `first` marks the first sample of a record. The index counts RECORDS and every sample of one
+        record carries it, so the sidecar steps ONE time per record, at its first sample that lands. A
+        step per sample wrote a false `counter-repeat` row for two samples of each three (board #18902).
         A sample too short for a column leaves that column EMPTY — a zero is a legal accelerometer
         reading, so it can never stand for a field the decoder did not produce.
 
         The gravity reading goes to the sidecar, ONCE, at the first sample of the session. It says
         what the first field triple measured at one instant; it is not a verdict on the night, and it
         never gates the recording. The axes are therefore FOUND by gravity and NAMED nowhere."""
+        if first:
+            self._record_open = True
         self._seams.feed(phone, sensor_ns)
         cols = ["" if i >= len(values) else str(values[i]) for i in range(len(_muse.MOTION_LABELS))]
         landed = self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{';'.join(cols)}\n", phone)
@@ -2552,9 +2548,11 @@ class StreamWriter:
         if not landed:
             return
         runs = cast(_CounterGapSidecar, self._runs)  # a `musemotion` writer always builds one
-        dur_ms = None if self._prev_phone is None else (phone - self._prev_phone).total_seconds() * 1000.0
-        runs.count_step(phone, self._prev_counter, index, dur_ms)
-        self._prev_counter, self._prev_phone = index, phone
+        if self._record_open:
+            self._record_open = False
+            dur_ms = None if self._prev_phone is None else (phone - self._prev_phone).total_seconds() * 1000.0
+            runs.count_step(phone, self._prev_counter, index, dur_ms)
+            self._prev_counter, self._prev_phone = index, phone
         if not self._gravity_noted:
             self._gravity_noted = True
             norm = _muse.accel_norm_g(tuple(values))
@@ -2718,12 +2716,7 @@ class StreamWriter:
         """Close and unlink everything this writer owns. The teardown path for a session that produced
         nothing but headers — use this rather than removing `path`, which cannot see the sibling."""
         self.close()
-        for p in self.paths:
-            try:
-                os.remove(p)
-            except OSError:
-                pass  # a header-only file we could not unlink stays on disk carrying 0 rows:
-                # inert, and failing the teardown over it would be worse
+        _unlink_owned(self.paths)
 
     def close(self) -> None:
         try:
@@ -2841,8 +2834,9 @@ class OxyFrameLogWriter:
         # RESUME-AWARE (2026-09-12): a resumed file-set reopens the SAME path, so opening "w"
         # would truncate the very file it is resuming onto — #2166 already cost one writer that
         # way. Self-detecting like StreamWriter: a non-empty file means resume, append, and do
-        # not re-emit the header.
-        _resumed = os.path.exists(path) and os.path.getsize(path) > 0
+        # not re-emit the header. A torn last row goes first, as it does there: an append would fuse
+        # two rows into one.
+        _resumed = torn_tail.cut_torn_tail(path)
         # EXPOSED (2026-09-12): the teardown pruners consult `resumed` before `os.remove` — a resumed
         # file holds EARLIER episodes' rows that this writer's `rows` cannot see, and two files of a
         # live ring session were deleted tonight because only StreamWriter carried the attribute.
@@ -3559,8 +3553,9 @@ class RingClockLogWriter:
         # RESUME-AWARE (2026-09-12): a resumed file-set reopens the SAME path, so opening "w"
         # would truncate the very file it is resuming onto — #2166 already cost one writer that
         # way. Self-detecting like StreamWriter: a non-empty file means resume, append, and do
-        # not re-emit the header.
-        _resumed = os.path.exists(path) and os.path.getsize(path) > 0
+        # not re-emit the header. A torn last row goes first, as it does there: an append would fuse
+        # two rows into one.
+        _resumed = torn_tail.cut_torn_tail(path)
         # EXPOSED (2026-09-12): the teardown pruners consult `resumed` before `os.remove` — a resumed
         # file holds EARLIER episodes' rows that this writer's `rows` cannot see, and two files of a
         # live ring session were deleted tonight because only StreamWriter carried the attribute.
@@ -4031,16 +4026,7 @@ class PmdArrivalLogWriter:
         self._health = _FlushHealth(path)
         # CAPTURE-FILESET-RESUME: a resumed set reuses this sidecar's name too — append, keep the header.
         # Torn-tail handling matches StreamWriter's (§3.5).
-        _resume = False
-        if os.path.exists(path) and os.path.getsize(path) > 0:
-            with open(path, "rb+") as _t:
-                _t.seek(-1, 2)
-                if _t.read(1) != b"\n":
-                    _t.seek(0)
-                    _d = _t.read()
-                    _c = _d.rfind(b"\n")
-                    _t.truncate(_c + 1 if _c >= 0 else 0)
-            _resume = os.path.getsize(path) > 0
+        _resume = torn_tail.cut_torn_tail(path)
         self._fh = open(path, "a" if _resume else "w", buffering=1 << 16, newline="\n")
         # ── `first_sample_idx` — THE RING'S OWN FRAME POSITION, APPENDED 2026-10-04 (E11) ───────────
         # The Polars stamp every packet with a device clock, so `first_sensor_ns` IS their frame
@@ -4063,7 +4049,7 @@ class PmdArrivalLogWriter:
         if _resume:
             try:
                 with open(path, "r", encoding="utf-8", errors="replace") as _h:
-                    self._cols = (_h.readline() or "").rstrip("\n").count(";") + 1
+                    self._cols = _h.readline().count(";") + 1
             except OSError:
                 self._cols = 6  # unreadable header: assume the older, narrower shape and never widen it
         else:
@@ -4162,6 +4148,16 @@ class PmdArrivalLogWriter:
         return self._health.fsync_max_ms
 
 
+def _unlink_owned(paths: list[str]) -> None:
+    """Remove the files of a discarded writer. A header-only file that will not go stays on disk with 0
+    rows: inert, and to fail the teardown over it would be worse. It is logged, so it is not silent."""
+    for p in paths:
+        try:
+            os.remove(p)
+        except OSError:
+            _log.debug("could not discard the header-only %s", os.path.basename(p), exc_info=True)
+
+
 class Spo2CsvWriter:
     """ViHealth-layout SpO2 CSV — `Time,Oxygen Level,Pulse Rate,Motion` with `HH:MM:SS DD/MM/YYYY`
     stamps, the exact shape OxyDex's oxydex-spo2 adapter reads (Clock Contract §2.4 vendor regex parses
@@ -4173,8 +4169,9 @@ class Spo2CsvWriter:
         # RESUME-AWARE (2026-09-12): a resumed file-set reopens the SAME path, so opening "w"
         # would truncate the very file it is resuming onto — #2166 already cost one writer that
         # way. Self-detecting like StreamWriter: a non-empty file means resume, append, and do
-        # not re-emit the header.
-        _resumed = os.path.exists(path) and os.path.getsize(path) > 0
+        # not re-emit the header. A torn last row goes first, as it does there: an append would fuse
+        # two rows into one.
+        _resumed = torn_tail.cut_torn_tail(path)
         # EXPOSED (2026-09-12): the teardown pruners consult `resumed` before `os.remove` — a resumed
         # file holds EARLIER episodes' rows that this writer's `rows` cannot see, and two files of a
         # live ring session were deleted tonight because only StreamWriter carried the attribute.
@@ -4275,6 +4272,18 @@ class Spo2CsvWriter:
         the last row by every stall inside the episode. A row the health object could not persist
         does not move it, for the reason it does not move `first_row_ms`."""
         return self._last_row_ms
+
+    @property
+    def paths(self) -> list[str]:
+        """EVERY file this writer owns: the CSV and its validity companion (`StreamWriter.paths`)."""
+        return [self.path, self._runs.path]
+
+    def discard(self) -> None:
+        """Close and unlink everything this writer owns, for a session that recorded no row. To remove
+        `path` alone left a `_SPO2RUNS.csv` that said "examined, no gap" about a recording that does not
+        exist (board #18903: 18 of 25 such files over 8 nights had no stream)."""
+        self.close()
+        _unlink_owned(self.paths)
 
     def close(self) -> None:
         self._runs.close()  # the companion's final line states what it examined, even over an empty file
