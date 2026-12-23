@@ -65005,7 +65005,12 @@
       }
       // Beats at a known heart rate, with an R amplitude and an RR swing at a known breathing rate. A grid, because one pair can miss the defect.
       var FS = 130;
-      var read = function (sec, hr, br) {
+      // `h` is the third harmonic as a part of the breath amplitude, and `ph` is its phase.
+      var breath = function (t, br, h, ph) {
+        var a = ((2 * Math.PI * br) / 60) * t;
+        return Math.sin(a) + (h || 0) * Math.sin(3 * a + (ph || 0));
+      };
+      var read = function (sec, hr, br, h, ph) {
         var st = (hr * 1009 + br * 31 + sec) >>> 0;
         var u = function () {
           st = (Math.imul(st, 1664525) + 1013904223) >>> 0;
@@ -65022,7 +65027,7 @@
           prev = null;
         while (t < sec - 1) {
           var i = Math.round(t * FS);
-          x[i] = 1000 * (1 + 0.1 * Math.sin(((2 * Math.PI * br) / 60) * t) + 0.02 * g());
+          x[i] = 1000 * (1 + 0.1 * breath(t, br, h, ph) + 0.02 * g());
           idx.push(i);
           tt.push(t - 0.5);
           nn.push(prev === null ? 60000 / hr : (t - prev) * 1000);
@@ -65054,6 +65059,31 @@
         }),
         true
       );
+      /* A slow breath with a strong third harmonic (Heron #20025). The band filter reduces the breath
+         more than the harmonic, so a low limit for one third reads three times the rate. */
+      var chest = function (br, h, ph) {
+        var a = [];
+        for (var i = 0; i < 180 * 25; i++) a.push({ x: 20 * breath(i / 25, br, h, ph), y: 0, z: 1000 });
+        return D.accAnalyze(a, 25, null, 180).respRate;
+      };
+      var ecgOff = [],
+        chestOff = [],
+        slow = 0;
+      [6, 6.5, 7, 7.5].forEach(function (br) {
+        [0.35, 0.45, 0.6].forEach(function (h) {
+          [0, 2, 4].forEach(function (ph) {
+            slow++;
+            var e = read(300, 60, br, h, ph),
+              c = chest(br, h, ph);
+            if (e == null || Math.abs(e - br) >= 1.5) ecgOff.push(br + '/' + h + '/' + ph + '→' + e);
+            if (c == null || Math.abs(c - br) >= 1.5) chestOff.push(br + '/' + h + '/' + ph + '→' + c);
+          });
+        });
+      });
+      T.eq('ANTI-VACUITY · the slow grid holds records', slow, 36);
+      T.eq('ECG amplitude · a third harmonic up to 0.6 does not triple a slow breath', ecgOff.join(' '), '');
+      T.eq('chest acceleration · a third harmonic up to 0.6 does not triple a slow breath', chestOff.join(' '), '');
+      T.approx('chest acceleration · 18 breaths a minute still read 18', chest(18, 0, 0), 18, 1.5);
     });
 
     group('EDR respiration autocorr window 2.5–10 s is real — deep-scout §EP-rest', 'ecgdex-dsp · crc · known-answer', function (T) {

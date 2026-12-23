@@ -3136,7 +3136,7 @@
       hrB = _bandResp(hrU, FS);
     // 3) respiration rate measured DIRECTLY from the EDR band (dominant period via
     // autocorrelation), not echoed from the Lomb hint. Center the phase analysis on it.
-    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10);
+    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10, 0.75);
     /* 🔴 REFUSE, DO NOT SUBSTITUTE (FOLLOWUPS §1.10, from §1.5's adjudication). This read
          `edrPeriod ? 60/edrPeriod : (respHint in 6..24 ? respHint : 15)`
        — two substitutions stacked behind a surfaced number, neither marked. The second is a bare
@@ -6393,7 +6393,7 @@
     };
   }
 
-  function _autocorrPeriod(x, fs, loSec, hiSec) {
+  function _autocorrPeriod(x, fs, loSec, hiSec, thirdLimit) {
     // classic pitch-detection: autocorrelate, skip to the first negative-going zero
     // crossing (past the central lobe), then take the lag of the largest peak. Avoids
     // locking onto half-period sidelobes that fooled a naive global-max search.
@@ -6456,17 +6456,25 @@
        half cannot repair a third, or a peak at four periods. So the search tries one half, then one
        third, and repeats until neither holds a peak above half of the FIRST peak. The limit stays on
        the first peak, so a chain of steps cannot lower it. A division of an integer lag rounds, so
-       the test reads the neighbours of the rounded lag also. On synthetic beats a true third read
-       0.76 to 1.00 of the peak and a false third 0.38 or less. */
+       the test reads the neighbours of the rounded lag also. A step counts only when the lag gets
+       smaller, so the loop always ends.
+       THE STEP TO ONE THIRD IS FOR THE ECG AMPLITUDE ONLY (Heron #20025, Tern #20029). The band
+       filter reduces a breath near 0.1 Hz much more than its third harmonic, so a slow breath with a
+       strong third harmonic can read three times its rate. The caller gives `thirdLimit`, the part of
+       the first peak that one third must pass; without it there is no step to one third. The chest
+       acceleration gives none. The ECG amplitude gives 0.75: on synthetic beats a true third read
+       0.76 to 1.00 of the peak.
+       KNOWN LIMIT: 0.75 does not remove the fault. Of 9 slow rates, 3 stay wrong at a third harmonic
+       of 0.6 of the breath amplitude, and 6 at 0.8. */
     const top = best;
     for (let again = true; again; ) {
       again = false;
-      for (const k of [2, 3]) {
+      for (const k of thirdLimit == null ? [2] : [2, 3]) {
         const c = Math.round(bestLag / k);
         if (c < start || c > maxL) continue;
         let at = c;
         for (const l of [c - 1, c + 1]) if (l >= start && l <= maxL && ac[l] > ac[at]) at = l;
-        if (!(ac[at] > 0.5 * top)) continue;
+        if (!(at < bestLag && ac[at] > (k === 3 ? thirdLimit : 0.5) * top)) continue;
         best = ac[at];
         bestLag = at;
         again = true;
