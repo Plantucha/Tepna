@@ -182,6 +182,15 @@
       cite: 'Planicka 2026, Lapat 0.2.1, doi:10.5281/zenodo.25362340 — max(0, expm1(c0 + c1·log1p(odi3uRate))). Estimates the 3 %-or-arousal index, and reads high against a 4 % index. Reads high in the mild bands and low at 30 per hour or more. Fitted and tested on clinic oximeters, not on a ring'
     },
     cvhrIndex: { label: 'CVHR index', unit: '/hr', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Cyclical-variation-of-HR index (Hayano)' },
+    // The export key `newMetrics.sleepWake`. CLS_EV in integrator-render.js holds a copy of the tier.
+    sleepWake: {
+      label: 'Asleep / Awake',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'advanced',
+      evidence: 'heuristic',
+      cite: 'Motion and pulse rate, two states for each 30 s epoch. It reads still, quiet wake as asleep, so it counts too much sleep. Not sleep staging.'
+    },
     sleepEff: { label: 'Sleep Eff', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Motion-derived sleep efficiency — actigraphy proxy, not EEG' },
     spo2Drift: { label: 'SpO₂ drift', unit: '%/night', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: '7-day rolling chronic-drift indicator' },
     hrSpikes: { label: 'HR Spikes', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Autonomic-arousal surrogate from HR rises' },

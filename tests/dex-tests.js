@@ -167709,6 +167709,17 @@
         'every named source has a badge tier',
         c.sources.concat(pc.sources).every((s) => R.CLS_EV[s.id] && R.CLS_EV[s.id].evidence)
       );
+      // the Integrator page carries no node registry, so its copy of each tier is held to the row of the node
+      [
+        ['ecg-network', 'ecgdex-registry.js', 'stageNet', 'experimental'],
+        ['chest-motion', 'ecgdex-registry.js', 'motionVote', 'heuristic'],
+        ['ecg-posture', 'ecgdex-registry.js', 'accPosture', 'experimental'],
+        ['ring', 'oxydex-registry.js', 'sleepWake', 'heuristic'],
+        ['motion-posture', 'motiondex-registry.js', 'supineFrac', 'experimental']
+      ].forEach(function (c) {
+        var m = String((env.sources || {})[c[1]] || '').match(new RegExp('\\n    ' + c[2] + ": \\{[\\s\\S]*?evidence: '([a-z]+)'"));
+        T.eq('the tier of ' + c[0] + ' is the one of its registry row', [m && m[1], R.CLS_EV[c[0]].evidence].join(), c[3] + ',' + c[3]);
+      });
     });
 
     /* INTEGRATOR-COMPARATORS A2 — four heart rates that this test chose, through the real adapters. */
