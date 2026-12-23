@@ -4,7 +4,7 @@
    ECGDex · PERSONALIZATION  (ecgdex-profile.js)
    ────────────────────────────────────────────────────────────────────────
    The same user-profile + hero system as PulseDex, tuned for ECGDex:
-     · ANS Readiness hero (HRV score + subscores + age-relative note)
+     · rMSSD hero (rMSSD headline + subscores + age-relative note)
      · Validated HRV bench (RMSSD/SDNN/SD1/SD2/pNN50), with the experimental QTc, in the secondary hero slot
      · Apnea-risk readout from the CVHR index (overnight)
      · VO₂max (Uth–Sørensen, HRV-adjusted, altitude-corrected) + body-comp
@@ -388,7 +388,7 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  HERO — ANS Readiness (HRV) + subscores + age-relative note
+  //  HERO — rMSSD + subscores + age-relative note
   // ════════════════════════════════════════════════════════════════════════
   function renderHero(r) {
     const wrap = $('heroWrap');

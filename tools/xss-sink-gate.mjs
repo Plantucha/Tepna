@@ -352,6 +352,12 @@ export const ALLOW = [
       "the sidebar readiness chip, read when this diff gave it the badge the hero already carried. `score` is tested against null and its value is never written into the markup. evBadge() returns MetricRegistry.badge() markup over the static registry key 'HRV Score', and that helper escapes its own attributes. The rest of the statement is the literal 'Readiness'."
   },
   {
+    file: 'ecgdex-profile.js',
+    match: "srbLabel.innerHTML = (typeof evBadge === 'function' ? evBadge('rMSSD') : '') + 'rMSSD'",
+    reason:
+      "the label of the ECGDex sidebar chip, read when the HRV Score left and rMSSD became the headline. The string holds two constants: evBadge() returns MetricRegistry.badge() markup over the static registry key 'rMSSD', and the text after it is a literal. No value of a record or of a file enters it."
+  },
+  {
     file: 'integrator-render.js',
     match: "box.innerHTML = emptyState('\u25a6', 'No timeline yet', _sub)",
     reason:
