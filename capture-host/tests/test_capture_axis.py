@@ -47,8 +47,44 @@ def test_two_logs_give_one_span_and_two_shifts_come_in_time_order():
     early = HEAD + "\n" + row.format("03:00:00", "-3600.0", "02:00:01")
     assert capture_axis.spans([late, early]) == [
         FALL,
-        (at("11-03T08:00:00"), at("11-03T09:00:00"), dt.timedelta(seconds=-5)),
+        (at("11-03T08:00:00"), at("11-03T09:00:00"), dt.timedelta(seconds=-5), 0),
     ]
+
+
+ROW = "2030-11-03T{};ok;{};2030-11-03T{}"
+
+
+@pytest.mark.parametrize(
+    "between, runs",
+    [
+        ([], [0, 0]),  # one process, two steps
+        (["2030-11-03T03:10:00;ok;;"], [0, 0]),  # an empty cell does not state zero
+        (["2030-11-03T03:10:00;ok;0.0;"], [0, 1]),  # a new process, or an axis that went back to civil time
+        (["2030-11-03T03:10:00;ok;0.0;", "2030-11-03T03:12:00;ok;0.0;"], [0, 1]),
+    ],
+)
+@pytest.mark.parametrize("next_log", [False, True])
+def test_a_row_that_states_zero_starts_a_new_run(between, runs, next_log):
+    """A log of the next date has its own header. The header alone does not start a run."""
+    first = [HEAD, "2030-11-03T01:00:00;ok;0.0;", ROW.format("03:00:00", "-3600.0", "02:00:01")]
+    second = [*between, ROW.format("06:00:00", "-5", "03:20:00")]
+    logs = ["\n".join(first), "\n".join([HEAD, *second])] if next_log else ["\n".join([*first, *second])]
+    assert [(sp.shift.total_seconds(), sp.run) for sp in capture_axis.spans(logs)] == [
+        (-3600.0, runs[0]),
+        (-5.0, runs[1]),
+    ]
+
+
+def test_each_new_process_gets_its_own_run():
+    zero = "2030-11-03T{};ok;0.0;"
+    rows = [
+        ROW.format("03:00:00", "-3600.0", "02:00:01"),
+        zero.format("03:10:00"),
+        ROW.format("04:00:00", "-5", "03:20:00"),
+        zero.format("04:10:00"),
+        ROW.format("06:00:00", "-7", "04:20:00"),
+    ]
+    assert [sp.run for sp in capture_axis.spans(["\n".join([HEAD, *rows])])] == [0, 1, 2]
 
 
 @pytest.mark.parametrize(
@@ -212,6 +248,135 @@ def test_a_file_with_no_stamp_stays_absent():
 def test_the_second_span_applies_to_its_own_boundary():
     late = capture_axis.Span(at("11-03T08:00:00"), at("11-03T09:00:00"), dt.timedelta(seconds=-5))
     assert capture_axis.next_first(at("11-03T08:30:00"), at("11-03T08:29:58"), [FALL, late]) == at("11-03T08:30:03")
+
+
+#: One process, two steps: the wall clock falls back, and two hours later it goes back 5 s more.
+STEP_1 = capture_axis.Span(at("11-03T02:00:01"), at("11-03T04:00:00"), -HOUR)
+STEP_2 = capture_axis.Span(at("11-03T04:01:10"), at("11-03T06:44:00"), -HOUR - dt.timedelta(seconds=5))
+
+
+@pytest.mark.parametrize(
+    "last, first, want",
+    [
+        ("11-03T04:01:50", "11-03T04:02:30", "11-03T04:02:30"),  # the same process, across the second step
+        ("11-03T04:01:00", "11-03T04:01:30", "11-03T04:01:30"),
+        ("11-03T04:01:50", "11-03T03:01:50", "11-03T04:01:55"),  # a restart: two spans hold `last`
+        ("11-03T06:45:00", "11-03T06:47:00", "11-03T07:47:05"),  # after each span
+        ("11-03T07:00:00", "11-03T06:00:00", "11-03T06:00:00"),  # no span holds `last`
+        ("11-03T04:01:50", "11-03T04:01:50", "11-03T04:01:50"),  # the stamp of `last` itself
+    ],
+)
+def test_a_second_clock_step_does_not_look_like_a_new_process(last, first, want):
+    assert capture_axis.next_first(at(last), at(first), [STEP_1, STEP_2]) == at(want)
+
+
+def test_a_span_holds_its_own_first_stamp():
+    """More than one poll lies between the two spans here, so the first span does not hold the stamp."""
+    late = STEP_2._replace(since=at("11-03T04:10:00"))
+    assert capture_axis.next_first(at("11-03T02:10:00"), late.since, [STEP_1, late]) == late.since
+
+
+#: The old process falls back one hour. A new process starts, and its own wall clock goes back 5 s.
+OLD = capture_axis.Span(at("11-03T02:00:01"), at("11-03T03:00:00"), -HOUR, 0)
+NEW = capture_axis.Span(at("11-03T03:20:00"), at("11-03T06:00:00"), dt.timedelta(seconds=-5), 1)
+
+
+@pytest.mark.parametrize(
+    "last, first, want",
+    [
+        ("11-03T02:59:00", "11-03T03:30:00", "11-03T04:29:55"),  # in the span of the new process
+        ("11-03T02:59:00", "11-03T03:10:00", "11-03T04:10:00"),  # the new process, before its own step
+        ("11-03T02:59:00", "11-03T06:30:00", "11-03T07:30:00"),  # after each span
+        ("11-03T02:59:00", "11-03T03:01:00", "11-03T03:01:00"),  # the poll after the old span still holds it
+        ("11-03T02:59:00", "11-03T02:30:00", "11-03T03:30:00"),  # it goes back, so the old span does not apply
+        ("11-03T03:40:00", "11-03T03:41:00", "11-03T03:41:00"),  # two files of the new process
+    ],
+)
+def test_a_step_in_a_new_process_does_not_look_like_the_old_axis(last, first, want):
+    assert capture_axis.next_first(at(last), at(first), [OLD, NEW]) == at(want)
+
+
+def _log(*rows):
+    return "\n".join([HEAD, *(ROW.format(*r) if len(r) == 3 else r[0] for r in rows)])
+
+
+FELL = _log(["2030-11-03T01:59:00;ok;0.0;"], ("02:01:00", "-3600.0", "02:00:01"), ("02:59:00", "-3600.0", "02:00:01"))
+STEP_5 = [("03:21:00", "-5.0", "03:20:00"), ("06:00:00", "-5.0", "03:20:00")]
+
+
+@pytest.mark.parametrize(
+    "logs, last, first, want",
+    [
+        # a restart after the fall-back, then a small step
+        ([FELL, _log(["2030-11-03T03:05:00;ok;0.0;"], *STEP_5)], "02:59:00", "03:30:00", "04:29:55"),
+        # a restart soon after the fall-back, then a small step: the two spans lie on top of each other
+        (
+            [
+                _log(("02:01:00", "-3600.0", "02:00:01"), ("03:00:00", "-3600.0", "02:00:01")),
+                _log(
+                    ["2030-11-03T02:05:00;ok;0.0;"], ("02:11:00", "-5.0", "02:10:00"), ("06:00:00", "-5.0", "02:10:00")
+                ),
+            ],
+            "02:59:00",
+            "02:20:00",
+            "03:19:55",
+        ),
+        # the same logs, and `first` does not go back: the stamps cannot tell, so the later span applies
+        (
+            [
+                _log(("02:01:00", "-3600.0", "02:00:01"), ("03:00:00", "-3600.0", "02:00:01")),
+                _log(
+                    ["2030-11-03T02:05:00;ok;0.0;"], ("02:11:00", "-5.0", "02:10:00"), ("06:00:00", "-5.0", "02:10:00")
+                ),
+            ],
+            "02:59:00",
+            "03:10:00",
+            "03:10:00",
+        ),
+        # a restart, and no second step
+        ([FELL, _log(["2030-11-03T03:05:00;ok;0.0;"])], "02:59:00", "03:30:00", "04:30:00"),
+        # one process, and the fall-back comes first
+        (
+            [_log(("02:01:00", "-3600.0", "02:00:01"), ("04:01:00", "-3605.0", "04:00:30"))],
+            "03:59:00",
+            "04:02:30",
+            "04:02:30",
+        ),
+        # one process, and the small step comes first
+        (
+            [_log(("01:01:00", "-5.0", "01:00:30"), ("02:01:00", "-3605.0", "02:00:30"))],
+            "01:59:00",
+            "02:03:00",
+            "02:03:00",
+        ),
+        # the same process, and its log rolls to a new file between the two steps
+        (
+            [
+                _log(("01:01:00", "-5.0", "01:00:30")),
+                _log(["2030-11-03T01:30:00;ok;-5.0;"], ("02:01:00", "-3605.0", "02:00:30")),
+            ],
+            "01:02:00",
+            "02:03:00",
+            "02:03:00",
+        ),
+        # a first row that is absent or not readable proves no new process, so `first` stays as it is
+        ([FELL, _log(*STEP_5)], "02:59:00", "03:30:00", "03:30:00"),
+        ([FELL, _log(["2030-11-03T03:05:00;ok;?;"], *STEP_5)], "02:59:00", "03:30:00", "03:30:00"),
+    ],
+)
+def test_the_clock_logs_say_if_the_next_file_is_from_a_new_process(logs, last, first, want):
+    held = capture_axis.next_first(at("11-03T" + last), at("11-03T" + first), capture_axis.spans(logs))
+    assert held == at("11-03T" + want)
+
+
+def test_a_first_stamp_that_goes_back_takes_the_shift_of_its_own_process():
+    """The new process starts in the repeated hour and steps there, so its span starts before `last`."""
+    new = capture_axis.Span(at("11-03T02:20:00"), at("11-03T06:00:00"), dt.timedelta(seconds=-5), 1)
+    old = capture_axis.Span(at("11-03T02:00:01"), at("11-03T03:00:00"), -HOUR, 0)
+    held = capture_axis.next_first(at("11-03T02:10:00"), at("11-03T02:05:00"), [old, new])
+    assert held == at("11-03T03:05:00")
+    late = capture_axis.Span(at("11-03T03:04:00"), at("11-03T06:00:00"), dt.timedelta(seconds=-7), 1)
+    assert capture_axis.next_first(at("11-03T02:10:00"), at("11-03T03:05:00"), [old, new, late]) == at("11-03T04:04:53")
 
 
 # ── the audit of a whole night ──────────────────────────────────────────────────────────────────────

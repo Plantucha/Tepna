@@ -127,9 +127,12 @@ class _FakeBleak:
 
     def __init__(self):
         self.writes: list[bytes] = []
+        self.calls: list[tuple] = []
 
-    async def write_gatt_char(self, char, pkt, response=False):
+    # `response` defaults to None, so a call that drops the word reads apart from one that says False.
+    async def write_gatt_char(self, char, pkt, response=None):
         self.writes.append(bytes(pkt))
+        self.calls.append((char, response))
 
 
 def test_the_client_methods_frame_the_wire_and_parse_the_reply(monkeypatch):
@@ -160,6 +163,22 @@ def test_the_client_methods_frame_the_wire_and_parse_the_reply(monkeypatch):
     _run(fs.stop_recording())
     stream = b"".join(p[1:] for p in fake.writes)
     assert stream == ps._encode_query_header(ps.REQUEST_STOP_RECORDING, recording=True)
+    assert set(fake.calls) == {(ps.MTU_CHAR, False)}, "each packet goes to the MTU characteristic, with no response"
+
+
+def test_a_recording_query_waits_20_s_for_its_reply_unless_the_caller_says(monkeypatch):
+    fs = ps.PolarPsFtp("00:11:22:33:44:55")
+    fs._client = _FakeBleak()
+    waits = []
+
+    async def reply(timeout):
+        waits.append(timeout)
+        return b""
+
+    monkeypatch.setattr(fs, "_read_response", reply)
+    _run(fs._recording_query(ps.REQUEST_RECORDING_STATUS))
+    _run(fs._recording_query(ps.REQUEST_RECORDING_STATUS, timeout=3.0))
+    assert waits == [20.0, 3.0]
 
 
 # ── recording_control — the readback discipline ─────────────────────────────────────────────────────

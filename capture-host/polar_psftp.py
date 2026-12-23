@@ -437,15 +437,25 @@ class PolarPsFtp:
                 return bytes(out)
             # MORE -> continue
 
-    async def get(self, path: str, timeout: float = 60.0) -> bytes:
-        """Read one path. Refuses when an earlier reply on this link never finished.
+    @property
+    def reply_open(self) -> bool:
+        """True when a reply on this link did not finish, so this link refuses each new request."""
+        return self._reply_open
+
+    def _refuse_open_reply(self, what: str) -> None:
+        """Refuse a new request when an earlier reply on this link never finished.
 
         A reply carries no path and no request number, and each reply starts at sequence 0. After a
         timeout the late reply is therefore a valid answer to the NEXT request: the listing of one
-        session would be stored under the path of another. A new link has an empty queue."""
-        assert self._client is not None  # only reachable inside the `async with`, which connects first
+        session would be stored under the path of another, or read as a recording status. A new link has
+        an empty queue."""
         if self._reply_open:
-            raise RuntimeError(f"an earlier PS-FTP reply never finished on this link — {path} needs a new link")
+            raise RuntimeError(f"an earlier PS-FTP reply never finished on this link — {what} needs a new link")
+
+    async def get(self, path: str, timeout: float = 60.0) -> bytes:
+        """Read one path. See `_refuse_open_reply` for the one refusal."""
+        assert self._client is not None  # only reachable inside the `async with`, which connects first
+        self._refuse_open_reply(path)
         for pkt in _build_request_packets(_encode_operation(GET, path), self._frame_mtu):
             await self._client.write_gatt_char(MTU_CHAR, pkt, response=False)
         return await self._read_response(timeout)
@@ -463,6 +473,7 @@ class PolarPsFtp:
         """Send a PS-FTP QUERY. Restricted to the time ids (see _ALLOWED_QUERIES) — this is the ONLY
         write this module performs; everything else is strictly read-only."""
         assert self._client is not None  # only reachable inside the `async with`, which connects first
+        self._refuse_open_reply(f"query {query_id}")
         for pkt in _build_query_packets(query_id, params, self._frame_mtu):
             await self._client.write_gatt_char(MTU_CHAR, pkt, response=False)
         return await self._read_response(timeout)
@@ -530,6 +541,7 @@ class PolarPsFtp:
         client = self._client
         if client is None:
             raise RuntimeError("not connected — recording queries need an open PS-FTP session")
+        self._refuse_open_reply(f"recording query {query_id}")
         for pkt in _build_query_packets(query_id, params, self._frame_mtu, recording=True):
             await client.write_gatt_char(MTU_CHAR, pkt, response=False)
         return await self._read_response(timeout)
