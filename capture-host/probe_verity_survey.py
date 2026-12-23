@@ -259,12 +259,14 @@ def _settings(reply):
 
 async def phase_identity(address, adapter, out):
     async def body(c, _cp):
-        got = {}
+        got: dict[str, Any] = {}
+        unread = set()
         for name, uuid in DIS.items():
             try:
                 got[name] = bytes(await c.read_gatt_char(uuid)).decode().strip("\x00").strip()
             except Exception as exc:  # noqa: BLE001
                 got[name] = f"unavailable ({type(exc).__name__})"
+                unread.add(name)
         try:
             got["battery_pct"] = (await c.read_gatt_char(BATTERY))[0]
         except Exception as exc:  # noqa: BLE001
@@ -272,7 +274,8 @@ async def phase_identity(address, adapter, out):
         # Polar puts the FCC ID in the model field; a mismatch means a different unit than this report
         # claims to describe. Public filing: fccid.io/INW4J (Polar Electro Oy, granted 2021-02-10).
         got["fcc_id_expected"] = EXPECTED_FCC_ID
-        got["fcc_id_matches_model"] = got.get("model") == EXPECTED_FCC_ID
+        # ∅ A read that failed says nothing about the unit: None, never "a different unit".
+        got["fcc_id_matches_model"] = None if "model" in unread or not got["model"] else got["model"] == EXPECTED_FCC_ID
         return got
 
     out["identity"] = await _with_link(address, adapter, body)
