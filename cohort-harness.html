@@ -24391,8 +24391,6 @@ const GlucoDex = window.GlucoDex;
       };
       var score = {
         cv: r.cv, mean: r.mean, gmi: r.gmi, nHypo: (r.nocturnalHypo || []).length,
-        // COH-L2 — the start of each episode, so the runner matches it to a truth night in time. ∅ null = not measured.
-        hypoStartMs: r.nocturnalHypo ? r.nocturnalHypo.map(function (e) { return e.startMs; }) : null,
         dawnSurge: dawnSurge, nReadings: r.nReadings, durDays: r.durDays,
       };
       return { envelope: envelope, score: score };

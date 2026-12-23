@@ -151401,7 +151401,7 @@
 
       // ── COH-L2 · the worker and the cohort page hand the episode starts to the runner ──
       var wsrc = read('cohort-worker.js'),
-        hpage = read('cohort-harness.html');
+        hpage = read('analysis-src/cohort-harness.html.src');
       T.ok('the worker and the cohort page are readable', !!(wsrc && hpage));
       if (wsrc && hpage) {
         T.ok(
