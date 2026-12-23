@@ -1486,6 +1486,11 @@ def test_the_count_after_a_gap_keeps_the_24_hours_of_the_file_and_its_one_type()
     assert _after([1], tail=_frame(ACC, ns, payload=b"")) == [], "another type is payload, not a frame"
 
 
+def test_a_stamp_that_goes_back_in_time_is_not_a_frame():
+    assert _after([1, 2, 3, 500, 200, 499]) == [500.0]
+    assert _after([1, 200, 200, 201]) == [200.0, 201.0], "the same stamp again is not a later one"
+
+
 def test_a_cut_frame_at_the_end_of_the_file_is_not_counted():
     anchor, (ns,) = _frames_at([200])
     assert _after([1], tail=_frame(PPG, ns, payload=b"")[:-1]) == []

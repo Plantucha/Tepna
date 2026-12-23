@@ -522,16 +522,21 @@ def frames_after_a_gap(b: bytes, anchor: _dt.datetime, frames: list) -> list[int
 
     The chain of that function compares each stamp with the last one it took. After such a gap no later
     stamp is close enough, so the span and the frame count describe the part before the gap only. A hit
-    here has the same type, a stamp inside the 24 h of the file, and a place behind the last frame."""
+    here has the same type, a stamp inside the 24 h of the file, and a place behind the last frame. It is
+    also later than the hit before it, because a recording does not go back in time.
+
+    The count is an ESTIMATE: payload bytes can look like a later stamp."""
     last = frames[-1]
+    floor = last["sensor_ns"] + 60e9
     hi = int((anchor - POLAR_EPOCH).total_seconds() * 1e9) - int(60e9) + int(24 * 3600 * 1e9)
     meas = b[last["offset"]]
     out = []
     for i in range(last["offset"] + 10, len(b) - 9):
         if b[i] == meas:
             ns = struct.unpack_from("<Q", b, i + 1)[0]
-            if last["sensor_ns"] + 60e9 <= ns < hi:
+            if floor <= ns < hi:
                 out.append(ns)
+                floor = ns + 1
     return out
 
 

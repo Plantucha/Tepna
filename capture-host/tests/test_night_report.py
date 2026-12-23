@@ -640,14 +640,25 @@ def test_a_folder_that_holds_two_nights_takes_the_audit_of_the_evening_one(tmp_p
     assert _audited(tmp_path, "2026-09-24", before, at_eve) == "pass", "11:59:59 is the night before"
 
 
-def test_a_night_with_no_audit_in_the_24_h_after_its_start_reads_unknown(tmp_path):
+def test_a_night_with_no_audit_before_its_noon_reads_unknown(tmp_path):
     """Neither the clean air of the night before nor that of the night after is the air of this one."""
     audits = {"20260910-0300": "OK", "20260911-2230": "OK", "20260912-0300": "OK"}
     assert _audited(tmp_path, "2026-09-10", [("2026-09-10", "223000")], audits) == "unknown"
     edges = {"20260914-2230": "OK"}
     assert _audited(tmp_path, "2026-09-14", [("2026-09-14", "223000")], edges) == "pass", "at the start itself"
-    last = {"20260917-2229": "OK"}
-    assert _audited(tmp_path, "2026-09-16", [("2026-09-16", "223000")], last) == "pass", "one minute inside 24 h"
+    last = {"20260917-1159": "OK"}
+    assert _audited(tmp_path, "2026-09-16", [("2026-09-16", "223000")], last) == "pass", "one minute before the noon"
+    past = {"20260919-1200": "OK"}
+    assert _audited(tmp_path, "2026-09-18", [("2026-09-18", "223000")], past) == "unknown", "the noon ends the night"
+
+
+def test_a_night_with_a_morning_start_does_not_take_the_audit_of_the_next_night(tmp_path):
+    """The audit of 03:00 ran before these starts, and the one of the next date belongs to the next night."""
+    audits = {f"202609{day}-0300": "OK" for day in range(10, 18)}
+    assert _audited(tmp_path, "2026-09-10", [("2026-09-10", "033000")], audits) == "unknown"
+    assert _audited(tmp_path, "2026-09-12", [("2026-09-12", "115900")], audits) == "unknown"
+    assert _audited(tmp_path, "2026-09-14", [("2026-09-14", "025000")], audits) == "pass"
+    assert _audited(tmp_path, "2026-09-16", [("2026-09-16", "120000")], audits) == "pass", "12:00 starts a night"
 
 
 def test_the_first_SENSOR_file_starts_the_night_and_not_a_file_of_the_host(tmp_path):
@@ -675,6 +686,8 @@ def test_only_a_verdict_file_with_a_readable_start_is_an_audit(tmp_path):
         "zz-nightly-20260910-0100.pcap.verdict.txt",
         "nightly-20260910-0100.pcap.verdict.txt.bak",
         "nightly-20260910-2560.pcap.verdict.txt",
+        "nightly-20260910-0100.unverdict.txt",
+        "nightly-20260910-0100.x.notaverdict.txt",
         "manual.verdict.txt",
     ):
         sniff.joinpath(name).write_text("AIR AUDIT: FAILED\n")
@@ -683,3 +696,6 @@ def test_only_a_verdict_file_with_a_readable_start_is_an_audit(tmp_path):
     sniff.joinpath("nightly-20260910-0300.pcap.verdict.txt").write_text("AIR AUDIT: OK\n")
     got = nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"]
     assert got == "pass", "the FIRST audit after the start, in time order"
+    sniff.joinpath("nightly-20260910-0200.verdict.txt").write_text("AIR AUDIT: FAILED\n")
+    got = nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"]
+    assert got == "fail", "a name with no part before `verdict` is an audit too"

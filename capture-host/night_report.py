@@ -363,7 +363,7 @@ def _read_clamps(folder: Path) -> list[str]:
 
 
 #: The verdict file of one air audit (`tepna-sniff.sh`), and the local civil minute at which it started.
-_AUDIT = re.compile(r"nightly-(\d{8}-\d{4})\..*verdict\.txt")
+_AUDIT = re.compile(r"nightly-(\d{8}-\d{4})\.(?:.*\.)?verdict\.txt")
 
 
 def _first_recording(folder: str, night: str) -> _dt.datetime | None:
@@ -391,14 +391,17 @@ def _first_recording(folder: str, night: str) -> _dt.datetime | None:
 
 def _audit_of(first: _dt.datetime | None, names) -> str | None:
     """The verdict file of THE AIR AUDIT OF THIS NIGHT: the first audit that starts at or after `first`
-    and less than 24 h after it. PURE.
+    and before the noon that ends the night. PURE. `_first_recording` counts a night from noon to noon, and
+    a limit of 24 h would give a night that starts at 03:30 the audit of the next night.
 
     The newest verdict in the folder can be the air of another night. The audit with the date of the
     folder can be too: a night that starts at 22:30 is audited at 03:00 of the NEXT date, and the audit
-    of its own date ran 19 h before it. With no audit in the 24 h the answer is None, so the report says
+    of its own date ran 19 h before it. With no audit in the night the answer is None, so the report says
     `unknown`: the clean air of another night is not the clean air of this one."""
     if first is None:
         return None
+    noon = first.replace(hour=12, minute=0, second=0, microsecond=0)
+    end = noon if first < noon else noon + _dt.timedelta(days=1)
     found = []
     for name in names:
         m = _AUDIT.fullmatch(name)
@@ -408,7 +411,7 @@ def _audit_of(first: _dt.datetime | None, names) -> str | None:
             at = _dt.datetime.strptime(m.group(1), "%Y%m%d-%H%M")  # noqa: DTZ007 - local civil on both sides
         except ValueError:  # a minute that no clock has: the name states no start, so it is no audit
             continue
-        if first <= at < first + _dt.timedelta(hours=24):
+        if first <= at < end:
             found.append((at, name))
     return min(found)[1] if found else None
 
