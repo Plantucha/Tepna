@@ -262,6 +262,14 @@
     return global.EEGDSP && typeof global.EEGDSP.fmtClock === 'function' ? global.EEGDSP.fmtClock(tMs) : '—';
   }
 
+  /* The start of a RECORDING carries its date: two nights that begin at 23:10 are not one night. The
+     floating `tMs` reads back through UTC only (§🔒.5). An absent start stays one dash, with no date. */
+  function startStamp(tMs) {
+    if (!Number.isFinite(tMs)) return '—';
+    var c = clock(tMs);
+    return new Date(tMs).toISOString().slice(0, 10) + (c === '—' ? '' : ' ' + c);
+  }
+
   /* ── THE HYPNOGRAM ────────────────────────────────────────────────────────────────────────────
      One column per epoch, at that class's depth. An epoch with no class is HATCHED at full height
      rather than drawn at some class's height: §∅, an absence has no depth, and a column drawn at
@@ -578,7 +586,7 @@
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
     out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', '');
-    out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');
+    out += row('Start', startStamp(summary.t0Ms), summary.t0Reason || '');
     for (i = 0; i < REFUSAL_ORDER.length; i++) {
       k = REFUSAL_ORDER[i];
       r = ref[k];
