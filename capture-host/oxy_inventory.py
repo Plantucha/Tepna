@@ -36,6 +36,8 @@ import json
 import os
 import time
 
+import torn_tail
+
 # The four states a recording moves through. Ordered: a later state never silently regresses to an
 # earlier one without a row saying so, which is what makes the JSONL an audit rather than a cache.
 DISCOVERED = "DISCOVERED"  # the ring listed it; we may have no bytes at all
@@ -171,14 +173,8 @@ def append_row(ledger_path: str, row: dict) -> None:
     # newline before it appends, which is right for a CSV stream that a strict parser reads. This file
     # is the history and its reader is tolerant by design, so the torn bytes stay on disk to be read
     # by a human. The probe is BINARY because the last byte is the question, not the last character.
-    torn = False
-    if os.path.exists(ledger_path) and os.path.getsize(ledger_path) > 0:
-        with open(ledger_path, "rb") as probe:
-            probe.seek(-1, os.SEEK_END)
-            torn = probe.read(1) != b"\n"
+    torn_tail.end_torn_line(ledger_path)
     with open(ledger_path, "a", encoding="utf-8") as fh:
-        if torn:
-            fh.write("\n")
         fh.write(json.dumps(row, sort_keys=True) + "\n")
         # The barrier, for the same reason `oxy_transfer` fsyncs the .dat before it adopts it. A row
         # that reached the OS survives a kill of this process; it does not survive the box losing

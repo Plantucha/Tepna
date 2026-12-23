@@ -50,6 +50,8 @@ import math
 import os
 import time
 
+import torn_tail
+
 __all__ = [
     "EVENT_DATA_IDS_DEFAULT",
     "WITNESS_START_FALLBACK",
@@ -148,6 +150,7 @@ class EventRecorder:
         self._fh = None
         if path:
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+            torn_tail.end_torn_line(path)
             self._fh = open(path, "a", encoding="utf-8")
 
     # ── the pump calls these ────────────────────────────────────────────────────────────────────

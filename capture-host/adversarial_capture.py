@@ -55,6 +55,7 @@ import sys
 from collections import defaultdict
 
 import polar_pmd as pmd
+import torn_tail
 
 SCHEMA = "tepna.injection-truth/1"
 DEFAULT_ROOT = "/srv/tepna-adversarial"
@@ -158,6 +159,7 @@ class TruthWriter:
     def __init__(self, path: str, plan: Plan, started: _dt.datetime):
         self.path = path
         self.rows = 0
+        torn_tail.end_torn_line(path)
         self._fh = open(path, "a", encoding="utf-8")
         self._emit(
             {

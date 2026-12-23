@@ -52,6 +52,7 @@ import os
 import sys as _sys
 
 import seal_anchor as _anchor
+import torn_tail
 import verdict as _verdict
 
 TOOL = "capture-host/seal_audit.py"
@@ -407,7 +408,9 @@ def run(cfg: dict, *, now: _dt.datetime | None = None, commit: str | None = None
     # change again. The verdict goes first because it is the state of this run whatever else fails.
     _verdict.write(os.path.join(out_dir, "latest.verdict.json"), obj)
     if moved:
-        with open(os.path.join(out_dir, "log.jsonl"), "ab") as fh:
+        log_path = os.path.join(out_dir, "log.jsonl")
+        torn_tail.end_torn_line(log_path)
+        with open(log_path, "ab") as fh:
             fh.write(
                 (json.dumps({"at": at, "status": obj["status"], "changes": moved}, sort_keys=True) + "\n").encode()
             )

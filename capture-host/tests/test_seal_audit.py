@@ -1008,3 +1008,17 @@ def test_a_state_file_of_a_wrong_shape_reads_every_seal_as_new(tmp_path, stored)
         fh.write(stored.replace("SEAL", seal))
     obj, moved = SA.run(cfg)
     assert obj["status"] == "PASS" and [(m["seal"], m["event"]) for m in moved] == [(seal, "new")]
+
+
+def test_a_change_logged_after_a_torn_line_stays_readable(tmp_path):
+    """A power loss leaves half of a line. The next change must not fuse with it, or the log loses the two."""
+    cfg, sp = _box(tmp_path)
+    SA.run(cfg, commit="abc1234")
+    p = os.path.join(cfg["root"], "seal-audit", "log.jsonl")
+    torn = open(p, "rb").read()[:-5]
+    open(p, "wb").write(torn)
+    _flip(sp)
+    SA.run(cfg, commit="abc1234")
+    lines = open(p, "rb").read().split(b"\n")
+    assert len(lines) == 3 and lines[0] == torn and lines[2] == b""
+    assert json.loads(lines[1])["changes"]

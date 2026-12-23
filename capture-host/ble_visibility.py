@@ -31,6 +31,8 @@ import json
 import sys
 from statistics import median
 
+import torn_tail
+
 RECORD_VERSION = 1
 
 #: What a failed scan records when its exception carried no message.
@@ -63,6 +65,7 @@ def make_record(when: str, scans: dict, targets: list[str]) -> dict:
 
 
 def append_record(path: str, record: dict) -> None:
+    torn_tail.end_torn_line(path)
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(record, sort_keys=True) + "\n")
 

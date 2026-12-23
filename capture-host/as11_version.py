@@ -23,10 +23,10 @@ from __future__ import annotations
 import asyncio
 import datetime as _dt
 import logging
-import os
 import re
 
 import as11_pull
+import torn_tail
 
 log = logging.getLogger("tepna.as11_version")
 
@@ -73,7 +73,7 @@ class VersionLog:
         self.path = path
         self._get = get_version
         self._next_s: float | None = None
-        fresh = not os.path.exists(path) or os.path.getsize(path) == 0
+        fresh = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with the next one
         self._fh = open(path, "ab", buffering=0)
         if fresh:
             self._fh.write((HEADER + "\n").encode())
