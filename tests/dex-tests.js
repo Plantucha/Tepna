@@ -166168,6 +166168,14 @@
       );
       var shared = night.map((r, k) => ({ tMs: T0 + Math.floor(k / 4) * 160, x: r.x, y: r.y, z: r.z }));
       T.eq('four rows on each stamp: the stamps are present and do not go forward', JSON.stringify(rateOf(shared, 900)), '[null,null,null,"chest-stamps-not-increasing"]');
+      [1, 2, 3].forEach(function (hz) {
+        var slow = Array.from({ length: 900 * hz }, (_, k) => ({ tMs: T0 + (k * 1000) / hz, x: 0, y: 0, z: 1000 + sine(15)(k / hz) }));
+        T.eq(hz + ' rows in each second, all with a stamp: the rate is refused by name', JSON.stringify(rateOf(slow, 900)), '[null,null,null,"chest-rate-too-low"]');
+      });
+      [5, 8].forEach(function (hz) {
+        var enough = Array.from({ length: 900 * hz }, (_, k) => ({ tMs: T0 + (k * 1000) / hz, x: 0, y: 0, z: 1000 + sine(15)(k / hz) }));
+        T.approx('CONTROL · ' + hz + ' rows in each second keep the rate', MD.respiratoryEffort(enough, T0, 900, 'mg').rateBrpm, 15, 0.5);
+      });
       var quick = night.slice(0, 2000).map((r, k) => ({ tMs: T0 + k * 5, x: r.x, y: r.y, z: r.z }));
       T.eq('10 s at 200 Hz is too short, not unstamped', JSON.stringify(rateOf(quick, 10)), '[null,null,null,"span-shorter-than-window"]');
 
@@ -166199,7 +166207,7 @@
       T.eq('…and its coverage is absent, not 0', JSON.stringify([partOut.rateCoverage, partOut.rateCoverageReason]), '[null,"no-recorded-window"]');
       T.approx('CONTROL · the same night with no holes keeps its rate', MD.respiratoryEffort(night, T0, 900, 'mg').rateBrpm, 15, 0.5);
       [env.sources['motiondex-render.js'], env.sources['integrator-render.js']].forEach(function (src, k) {
-        ['too-few-chest-rows', 'chest-stamps-absent', 'chest-stamps-not-increasing', 'span-shorter-than-window', 'no-recorded-window'].forEach(function (tok) {
+        ['too-few-chest-rows', 'chest-stamps-absent', 'chest-stamps-not-increasing', 'chest-rate-too-low', 'span-shorter-than-window', 'no-recorded-window'].forEach(function (tok) {
           T.ok((k ? 'Integrator' : 'MotionDex') + ' has words for ' + tok, String(src).indexOf("'" + tok + "': '") >= 0);
         });
       });

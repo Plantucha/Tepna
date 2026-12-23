@@ -52,6 +52,7 @@
     'too-few-chest-rows': 'the chest recording has too few rows',
     'chest-stamps-absent': 'too few chest rows have a time stamp',
     'chest-stamps-not-increasing': 'the chest time stamps do not go forward',
+    'chest-rate-too-low': 'the chest recording has fewer than 4 rows in each second',
     'span-shorter-than-window': 'the chest recording is shorter than one minute',
     'no-recorded-window': 'no minute of the chest recording is complete enough'
   };

@@ -2554,8 +2554,9 @@
     var dm = median(d);
     if (!isFinite(dm) || dm <= 0) return { reason: 'chest-stamps-not-increasing' };
     var fsNative = 1 / dm;
-    // too few stamps are left for the anti-alias filter: its corner must stay under half the native rate
-    if (absent && fsNative / 2 <= RR_AA_HZ) return { reason: 'chest-stamps-absent' };
+    /* The corner of the anti-alias filter must not pass half the native rate. Above it the filter folds the
+       band: 1 or 2 rows in each second read a breath of 15 /min as 30 (board #20307). */
+    if (fsNative / 2 < RR_AA_HZ) return { reason: absent ? 'chest-stamps-absent' : 'chest-rate-too-low' };
     var dur = tSec[n - 1] - tSec[0];
     var nOut = Math.floor(dur * RR_FS) + 1;
     if (nOut < 64) return { reason: 'span-shorter-than-window' };
