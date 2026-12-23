@@ -13707,8 +13707,10 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     # A value that is no hour REFUSES by name. `keep_running` restarts a task that raises, so a null or
     # a word here was a crash loop with an alert at each restart, and no alert named the key.
     at_hour, why = cpap_spool_caller.harvest_hour(ccfg)
-    if at_hour is None:
-        STATUS["cpap"] = {"enabled": True, "state": "error", "at_hour": None, "detail": why}
+    limits, why_limits = cpap_spool_caller.harvest_limits(ccfg)
+    why = why or why_limits
+    if at_hour is None or limits is None:
+        STATUS["cpap"] = {"enabled": True, "state": "error", "at_hour": at_hour, "detail": why}
         log.error("cpap: harvest NOT started — %s", why)
         if notifier is not None:
             await notifier.send(
@@ -13725,9 +13727,7 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     # Same rule as the manual pull in `webmon.py`: a destination off the box root is the mounted-share
     # case, and `dest_requires_mount` states that expectation for a share mounted inside the root.
     require_mount = bool(ccfg.get("dest_requires_mount")) or cpap_harvest.escapes_root(root, dest)
-    max_run = float(ccfg.get("max_run_sec", 5400))
-    timeout = float(ccfg.get("timeout_sec", 20))
-    retries = int(ccfg.get("retries", 5))
+    max_run, timeout, retries = limits["max_run_sec"], limits["timeout_sec"], limits["retries"]
     # WU9 step 2, and it ships FALSE. Brief section 11 keeps the arming of the chain with the owner on
     # the first morning, because an armed chain delays a card read by up to the 30-minute bound. With
     # the knob off this loop behaves exactly as it did.

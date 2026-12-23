@@ -34,6 +34,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import sys
 
@@ -113,6 +114,35 @@ def harvest_hour(ccfg: dict) -> "tuple[int | None, str]":
     if not 0 <= hour <= 23:
         return None, f"cpap.at_hour={hour} is not an hour 0-23"
     return hour, ""
+
+
+# The three limits of a card read, each with the value that applies when the config states none.
+HARVEST_LIMITS = {"max_run_sec": 5400.0, "timeout_sec": 20.0, "retries": 5}
+
+
+def harvest_limits(ccfg: dict) -> "tuple[dict | None, str]":
+    """`max_run_sec`, `timeout_sec` and `retries` as `(values, "")`, or `(None, why)`. PURE.
+
+    A bare `float` or `int` raised on a word or a null and did not name the key. `keep_running` starts
+    the task again, so one such word was a crash loop. `inf` is no limit, and `nan` compares false with
+    each clock, so neither bounds a run. The client makes one attempt for `retries: 0`."""
+    out: dict = {}
+    for key, default in HARVEST_LIMITS.items():
+        raw = ccfg.get(key, default)
+        if key == "retries":
+            count = whole_hour(raw)
+            if count is None or count < 0:
+                return None, f"cpap.{key}={raw!r} is not a whole number of 0 or more"
+            out[key] = count
+            continue
+        try:
+            seconds = math.nan if isinstance(raw, bool) else float(raw)
+        except (TypeError, ValueError, OverflowError):
+            seconds = math.nan
+        if not (math.isfinite(seconds) and seconds > 0):
+            return None, f"cpap.{key}={raw!r} is not a number of seconds above 0"
+        out[key] = seconds
+    return out, ""
 
 
 def harvest_window(ccfg: dict) -> "frozenset[int]":

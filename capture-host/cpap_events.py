@@ -76,6 +76,12 @@ WITNESS_START_FALLBACK = ("TherapyStart", "MaskOn")
 WITNESS_STOP_FALLBACK = ("TherapyStop", "MaskOff")
 
 
+# A first rising edge this long after the `TherapyStart` row ends a mask pause and is no start. The
+# recorder that opens in a pause sees level 0 first, exactly as one that opens before the therapy does.
+# The limit is a choice, because no count of the usual lag exists. `zle_start_lag_s` records it.
+ZLE_START_LAG_MAX_S = 60.0
+
+
 def _finite_number(value) -> bool:
     """A real, finite number. A JSON decoder yields NaN and Infinity by default, and neither is a value
     the device measured, so the row carries None (absence) and the sidecar keeps the raw text."""
@@ -244,6 +250,9 @@ class EventRecorder:
         # stop edge, and its last falling edge opens a pause. The therapy rows answer in both cases.
         rising = self.zle_rising_host if self.zle_first_value == 0 else None
         falling = self.zle_falling_host if self.zle_value == 0 else None
+        start_lag = self._delta(self.status_first.get(WITNESS_START_FALLBACK[0]), rising)
+        if start_lag is not None and start_lag > ZLE_START_LAG_MAX_S:
+            rising = None  # the edge that ends a pause; `zle_start_lag_s` below names the conflict
         start_host, start_source = self._witness(rising, WITNESS_START_FALLBACK, self.status_first)
         stop_host, stop_source = self._witness(falling, WITNESS_STOP_FALLBACK, self.status_last)
         return {
@@ -258,6 +267,7 @@ class EventRecorder:
             "zle_first_value": self.zle_first_value,
             "zle_edges": self.zle_edges,
             "zle_rising_edges": self.zle_rising_edges,
+            "zle_start_lag_s": start_lag,  # first rising edge minus the TherapyStart row
             "zle_rising_host": self.zle_rising_host,
             "zle_falling_host": self.zle_falling_host,
             "zle_rising_report": self.zle_rising_report,

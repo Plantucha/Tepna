@@ -194,6 +194,10 @@ async def _http_post(url: str, payload: dict, headers: dict | None = None) -> bo
 # because the phone has no filter (ruling (c)).
 TIER_PAGE = "page"
 TIER_BOARD = "board"
+# An alert that did not arrive told nobody, so its repeat window does not run. The next try waits this
+# long instead, because a caller repeats at each poll and a dead webhook holds each try to its timeout.
+FAILED_ALERT_RETRY_SEC = 300.0
+
 OFFLINE_PAGE_SEC = 1800  # the 30-minute bar: one sensor absent this long may page
 PAGE_CLUSTER_DEVICES = 3  # …or this many configured devices absent inside the cluster window
 PAGE_CLUSTER_WINDOW_SEC = 900  # the 15-minute cluster window
@@ -544,7 +548,7 @@ class Notifier:
             if last is not None and (now - last) < dedupe_sec:
                 self.suppressed += 1  # counted: a suppressed alert is not a delivered one
                 return False  # too soon — suppress the repeat
-            self._last[key] = now
+            self._last[key] = now  # before the post, so a second caller cannot send the same alert meanwhile
         self.last_title = title
         try:
             if self.context:
@@ -569,6 +573,7 @@ class Notifier:
             elif board:
                 self.board_failed += 1
             self.last_error = f"{type(e).__name__}: {e}"
+            self._reopen_after_failure(key, dedupe_sec, now)
             return False
         if not ok:
             _log.warning("alert %r rejected by %s (non-2xx)", title, route)
@@ -578,6 +583,7 @@ class Notifier:
             elif board:
                 self.board_failed += 1
             self.last_error = "rejected by the webhook (non-2xx)"
+            self._reopen_after_failure(key, dedupe_sec, now)
             return False
         # LOGGED AT INFO ON SUCCESS TOO. Absence of a failure line is not evidence of delivery — that
         # asymmetry is what made 32 alerts unaccountable.
@@ -621,6 +627,14 @@ class Notifier:
                 if ok is not None:
                     _log.warning("alert email %d of %d rejected (non-2xx)", i, len(self.emails))
                 self.email_failed += 1
+
+    def _reopen_after_failure(self, key: "str | None", dedupe_sec: float, now: "float | None") -> None:
+        """Let the repeat of an alert that did not arrive through after FAILED_ALERT_RETRY_SEC.
+
+        Only the stamp of THIS attempt moves. A `reset`, a `configure` or a newer send during the post
+        has already decided what the next occurrence does."""
+        if now is not None and key is not None and dedupe_sec > FAILED_ALERT_RETRY_SEC and self._last.get(key) == now:
+            self._last[key] = now - dedupe_sec + FAILED_ALERT_RETRY_SEC
 
     def reset(self, key: str) -> None:
         """Forget a dedupe key so the NEXT occurrence alerts immediately (call when a sensor recovers)."""
