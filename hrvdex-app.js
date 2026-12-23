@@ -603,7 +603,7 @@ function exportCSV() {
   // carries first-night + Nd span, not a single misleading export-click HHMM (EXPORT-HYGIENE-FOLLOWUPS §1).
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
   const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? Math.round((Math.max.apply(null, _tms) - Math.min.apply(null, _tms)) / 864e5) : null;
+  const _aSpan = DexExport.seriesDays(_tms);
   const blob = new Blob([csvDoc(out)], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -641,7 +641,7 @@ function exportJSONL() {
   // per-measurement ARRAY (multi-day window) → 'series'; span-aware name like the CSV view.
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
   const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? Math.round((Math.max.apply(null, _tms) - Math.min.apply(null, _tms)) / 864e5) : null;
+  const _aSpan = DexExport.seriesDays(_tms);
   const blob = new Blob([JSON.stringify(lines, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
