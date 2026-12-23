@@ -57,6 +57,7 @@ import { CFD_FRAC, fractionAmplitudeIndex, halfAmplitudeIndex } from './pat-fidu
 import { isCliEntry } from './argv-guard.mjs';
 import { snapshotNights, populationVerdict, notANight, coverageIdentity } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 /* ── THE VALIDITY SIDECAR RIDES WITH THE STREAM ─────────────────────────────────────────────
    Row 2026-11-02-no-caller-hands-the-shared-pat-foot-extractor-its-sidecar: the foot extractor has
@@ -80,7 +81,7 @@ const arg = (k, d) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 const JSON_OUT = argv.includes('--json');
-const DIR = arg('--dir', 'uploads/trio');
+const DIR = arg('--dir', trioFoldDir(ROOT));
 const ONLY = arg('--night', null);
 const N_SURR = +arg('--surrogates', 100);
 

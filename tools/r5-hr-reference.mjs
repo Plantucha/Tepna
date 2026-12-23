@@ -52,9 +52,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { NIGHT_RE, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
-const TRIO = `${REPO}/uploads/trio`;
+const TRIO = trioFoldDir(REPO);
 export const CORNERS = ['ECGDex', 'PpgDex', 'OxyDex'];
 export const GATE_BPM = 10;
 
@@ -239,6 +241,7 @@ function report(label, s) {
 }
 
 function main() {
+  const popBefore = snapshotNights(TRIO);
   const entries = readdirSync(TRIO, { withFileTypes: true });
   const offered = nightDirs(entries);
   const data = align(offered.map((n) => loadNight(TRIO, n)));
@@ -247,6 +250,11 @@ function main() {
     `nights: ${offered.length} offered (${entries.length - offered.length} other entries) · ${data.complete} with all three corners · ${skips.length ? `skipped: ${skips.join(', ')}` : 'none skipped'}`
   );
   console.log(`epochs: ${data.E.length} on a key all three corners hold · ${data.collapsed} collapsed onto a held 5-min key · ${data.unkeyed} with no key`);
+  /* The population of the walk, before the empty-run exit: a run with no common epoch still walked it. */
+  const population = populationVerdict(popBefore, snapshotNights(TRIO), { tool: 'tools/r5-hr-reference.mjs', evidence: ['tools/r5-hr-reference.mjs'] });
+  const populationRule = ruleLine(population);
+  if (populationRule) console.log(populationRule);
+  console.log('POPULATION ' + JSON.stringify(population));
   if (!data.E.length) {
     console.error('✗ r5-hr-reference: no epoch holds all three corners, so no bias and no σ exist to report');
     process.exitCode = 2;
@@ -356,12 +364,37 @@ export function selftest() {
   return fail === 0;
 }
 
+/** The verdict object over a made-up snapshot of three nights, for the adoption gate. It reads no fold. */
+export function verdictSample() {
+  const at = '2026-10-25T00:00:00Z';
+  const nights = ['2026-06-11', '2026-06-12', '2026-06-13'];
+  const snap = {
+    ok: true,
+    root: 'uploads/trio',
+    reason: null,
+    n: nights.length,
+    nights,
+    digest: null,
+    maxCtimeMs: null,
+    at,
+    rule: String(NIGHT_RE),
+    ruleIsDefault: true,
+    rejectedNightShaped: [],
+    admittedNonNight: []
+  };
+  return populationVerdict(snap, snap, { tool: 'tools/r5-hr-reference.mjs', at, evidence: ['tools/r5-hr-reference.mjs'] });
+}
+
 if (isCliEntry(import.meta.url)) {
   const args = process.argv.slice(2);
-  const bad = args.find((a) => a !== '--selftest');
+  const bad = args.find((a) => a !== '--selftest' && a !== '--verdict-sample');
   if (bad !== undefined) {
-    console.error(`✗ r5-hr-reference: unknown flag ${bad} (it accepts --selftest only)`);
+    console.error(`✗ r5-hr-reference: unknown flag ${bad} (it accepts --selftest and --verdict-sample)`);
     process.exit(2);
+  }
+  if (args.includes('--verdict-sample')) {
+    console.log(JSON.stringify(verdictSample()));
+    process.exit(0);
   }
   if (args.includes('--selftest')) process.exit(selftest() ? 0 : 1);
   main();

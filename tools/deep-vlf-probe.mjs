@@ -58,6 +58,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { eraCoverage, eraCoverageLine, eraOfNights } from './fold-generation.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -71,7 +72,7 @@ function opt(flag, def) {
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
 const SHIFT_PROFILE = argv.includes('--shift-profile');
-const DIR = opt('--dir', join(ROOT, 'uploads', 'trio'));
+const DIR = opt('--dir', trioFoldDir(ROOT));
 /* The vigil capture host runs ONE daemon that actively `clock_synced` all three devices per session
    (see the per-device stamp in its status.json). Nights before it are three free-running device
    clocks with no sync — the confound §10 parked on. The boundary is a capture-side fact, not a

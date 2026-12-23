@@ -33,6 +33,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { NIGHT_RE, populationVerdict, producedByOf, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 // ESM-MIGRATION: shed cpapdex-dsp.js's top-level export/import via the single classicify source before
 // vm-loading (else "Unexpected token 'export'"). build-core.js is required relative to THIS tool (not
@@ -45,7 +46,7 @@ const DexBuild = createRequire(import.meta.url)('./build-core.js');
    is not a fix (ENGINE-VERIFICATION §0), and gated now by `tools · source-scan · portability`. */
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/tch-reference-validation.mjs';
-const TRIO = path.join(REPO, 'uploads', 'trio');
+const TRIO = trioFoldDir(REPO);
 
 /* Before the absent-input refusal below, which exits 2 on a volume that is not mounted: the
    adoption gate runs this command in CI, where neither volume exists. */

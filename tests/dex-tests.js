@@ -34923,7 +34923,7 @@
          `repo-corpus` member of the unwired set — so its execution leg below is the sample alone. */
       T.ok(
         'rho-overlap-power walks a root inside the checkout that no flag re-points',
-        /const TRIO = path\.join\(ROOT, 'uploads\/trio'\)/.test(TT['tools/rho-overlap-power.mjs']),
+        /const TRIO = trioFoldDir\(ROOT\);/.test(TT['tools/rho-overlap-power.mjs']),
         'absent — the repo-corpus claim is what keeps it off the empty-root leg'
       );
       var probe = env.probeToolArgv;

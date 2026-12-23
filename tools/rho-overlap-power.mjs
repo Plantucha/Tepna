@@ -37,10 +37,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/rho-overlap-power.mjs';
 const EV = [TOOL, 'tools/corpus-scope-core.mjs'];
-const TRIO = path.join(ROOT, 'uploads/trio');
+const TRIO = trioFoldDir(ROOT);
 /* ── THE POPULATION THIS CURVE IS MEASURED OVER ──────────────────────────────────────────────
    Row 2026-10-21-forty-one-corpus-enumerators-report-no-population. The header line said
    `nights N, pairs M`, which is a count of what the run USED and says nothing about what the root

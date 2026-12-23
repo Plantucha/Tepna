@@ -42,6 +42,7 @@ import { isCliEntry } from './argv-guard.mjs';
 import { STAMP_OUTPUT_OWED, corpusBlock, corpusIdentity, repoRelative, stampFields } from './fold-generation.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
 import { undeclaredVerdict } from './verdict-undeclared.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const KEYS = ['h10', 'verity', 'o2'];
@@ -273,7 +274,7 @@ function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--selftest')) return selftest();
   const i = argv.indexOf('--dir');
-  const dir = i >= 0 && argv[i + 1] ? argv[i + 1] : join(ROOT, 'uploads', 'trio');
+  const dir = i >= 0 && argv[i + 1] ? argv[i + 1] : trioFoldDir(ROOT);
   const asJson = argv.includes('--json');
   /* ── THE POPULATION THESE THREE ESTIMATORS ARE COMPUTED OVER ──────────────────────────────
      Row 2026-10-21-forty-one-corpus-enumerators-report-no-population. The headline printed

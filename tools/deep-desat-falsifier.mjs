@@ -44,6 +44,7 @@ import { createRequire } from 'node:module';
 import { gitShort } from './verdict-emit.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { eraCoverage, eraCoverageLine, eraOfNights } from './fold-generation.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -58,7 +59,7 @@ function opt(flag, def) {
 }
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
-const DIR = opt('--dir', join(ROOT, 'uploads', 'trio'));
+const DIR = opt('--dir', trioFoldDir(ROOT));
 /* --cpap <exports.json> — output of `node tools/cpap-corpus.mjs --root <SD>/DATALOG --out <file>`.
    Supplies device-scored residual AHI per night, which is the x-axis DEEP-STAGE-DESAT-CONFOUND §3
    could not test on: ODI-4 across the trio corpus runs 0.4→5.2 with EVERY night in the normal band,

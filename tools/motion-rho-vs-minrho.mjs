@@ -47,6 +47,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -57,7 +58,7 @@ const arg = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
-const TRIO = path.resolve(ROOT, arg('--trio', 'uploads/trio'));
+const TRIO = path.resolve(ROOT, arg('--trio', trioFoldDir(ROOT)));
 
 /* THE TOOL'S OWN PATTERN STAYS THE ACCEPT TEST and rides into the primitive, which then reports what
    that rule refused and what it swallowed against NIGHT_RE over the same listing. */

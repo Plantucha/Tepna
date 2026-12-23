@@ -92,8 +92,14 @@ const STR_LITERAL = /'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`/g;
 /** Does this RAW expression name a corpus-shaped path segment in one of its string literals? PURE.
  *
  * Only the literals are tested, not the whole expression: an identifier called `uploadsDir` names
- * nothing, and a comment is gone from the argument span by construction. */
+ * nothing, and a comment is gone from the argument span by construction.
+ *
+ * ONE CALL COUNTS AS A LITERAL. `trioFoldDir` (`tools/trio-dir.mjs`) answers with the folder of the trio
+ * folds, so a tool that asks it holds no path segment of its own. Without this line each tool that moved
+ * to the resolver read as `repo-tree`, which clears a walk over captured nights. */
+const FOLD_RESOLVER = /\btrioFoldDir\s*\(/;
 export function corpusShapedPath(raw) {
+  if (FOLD_RESOLVER.test(String(raw || ''))) return true;
   for (const m of String(raw || '').matchAll(STR_LITERAL)) {
     if (CORPUS_SEGMENT.test(m[1] ?? m[2] ?? m[3] ?? '')) return true;
   }
@@ -924,21 +930,20 @@ export const POPULATION_EXCLUSIONS = {
    expression alone, and a guess in either direction would be a verdict over an unexamined path.
    They group into two kinds, not four special cases. (`release.mjs` left on 2026-10-31: it entered
    the population only through a `\d{4}-\d{2}-\d{2}` header regex in its README audit, and the
-   generated release paragraph retired that regex. It reads no corpus.)
+   generated release paragraph retired that regex. It reads no corpus. `r5-hr-reference.mjs` left on
+   2026-12-22: it asks `trioFoldDir` for its root, so the scan reads it, and it states its population.)
 
      board.mjs            a HOME-DIRECTORY store (`path.join(homedir(), '.npm', '_npx')`,
      fleet-turns.mjs      `join(homedir(), …)` for the transcripts) — neither the repo tree nor a
                           path any flag supplies, and the ladder has no rung for it.
      sigma-corpus-headless.mjs  a WORKLIST walk — `readdirSync(stack.pop())`, whose origin is
-     r5-hr-reference.mjs        whatever was pushed; and a TEMPLATE literal root, whose body the
-                                mask blanks (`${REPO}/uploads/trio` reads as an empty backtick
-                                pair). Both are real corpus reads that the scan cannot prove. */
+     corpus-archive-parity.mjs  whatever was pushed. Both are real corpus reads that the scan
+                                cannot prove. */
 export const UNDECIDED_CORPUS = {
   'board.mjs': 'a home-directory store under homedir(), neither repo tree nor a flag-supplied path',
   'corpus-archive-parity.mjs': 'a worklist walk over stack.pop() from --corpus and --archive; stat only, and its own verdict reports the file set it saw (paired, unpaired, excluded)',
   'fleet-turns.mjs': 'a home-directory transcript store under homedir()',
-  'sigma-corpus-headless.mjs': 'a worklist walk over stack.pop(), whose origin is whatever was pushed',
-  'r5-hr-reference.mjs': 'a template-literal root; the mask blanks the body, so the expression reads empty'
+  'sigma-corpus-headless.mjs': 'a worklist walk over stack.pop(), whose origin is whatever was pushed'
 };
 
 /* ── THE NAMED SET: corpus enumerators that report no population ───────────────────────────────
@@ -1370,6 +1375,7 @@ function selftest() {
     ],
     /* THE RUNG THIS UNIT ADDED, in the two spellings the corpus wears in a join. */
     ['a repo-rooted path under a corpus directory is not a clearance', "const ROOT = join(HERE, '..');\nreaddirSync(path.join(ROOT, 'uploads/trio'));", 'repo-corpus'],
+    ['the resolver of the folds is a corpus path without a literal', "const ROOT = join(HERE, '..');\nreaddirSync(trioFoldDir(ROOT));", 'repo-corpus'],
     ['one segment per literal reads the same', "const ROOT = join(HERE, '..');\nreaddirSync(join(ROOT, 'uploads', 'trio'));", 'repo-corpus'],
     ['a run-time read still outranks the corpus rung', "const DIR = process.argv[2];\nreaddirSync(join(DIR, 'uploads'));", 'enumerates'],
     ['and so does an abstention', "readdirSync(join(ROOT, 'uploads/trio'));\nreaddirSync(mystery);", 'undecidable'],

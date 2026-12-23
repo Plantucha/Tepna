@@ -56,6 +56,11 @@ habits keep working unchanged:
 | `/srv/data/tepna-corpus/smoketest-captures/` | the 42-night capture-host tree (was `/srv/data/tepna-smoketest-captures`) |
 | `/srv/data/tepna-corpus/workshop-imports/` | data rescued from the `~/tepna-smoketest` workshop (`cpap-card/`, `ecg-corpus-nights/`, dex exports) |
 
+**The trio folds have their own variable.** `TEPNA_TRIO_DIR` names a folder that holds the night folders
+of the folds, such as one snapshot of `tools/trio-to-nas.mjs`. It must be an absolute path. The study
+tools ask `tools/trio-dir.mjs` for it, and their `--dir` or `--trio` flag still wins. Without the
+variable they read `uploads/trio` of the checkout.
+
 **Symlinks left at the old places** (all resolve into the corpus): the primary checkout's
 `uploads/<untracked paths>` (391 paths — the ~136 git-**tracked** files remain real files, so git
 sees no change), `/srv/data/Tepna/uploads`, `/srv/data/tepna-smoketest-captures`,

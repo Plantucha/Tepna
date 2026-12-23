@@ -56,6 +56,7 @@ import { isCliEntry } from './argv-guard.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,7 +66,7 @@ const arg = (n, d) => {
   const i = process.argv.indexOf('--' + n);
   return i > 0 && process.argv[i + 1] ? process.argv[i + 1] : d;
 };
-const DIR = arg('dir', 'uploads/trio');
+const DIR = arg('dir', trioFoldDir(ROOT));
 const ONLY = arg('night', null);
 const WINDOW_MIN = Number(arg('window', 120));
 const N_SURR = Number(arg('surrogates', 50));

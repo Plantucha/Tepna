@@ -53,6 +53,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { NIGHT_RE, snapshotNights, populationVerdict, ruleLine, gitCommitOf } from './corpus-scope-core.mjs';
 import { collapseHome } from './home-paths.mjs';
 import { corpusSearch, formatCorpusSearch } from './regen-goldens-core.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
 /* §∅: the `_PPGRUNS.txt` sidecar beside a fragment carries the blanking the samples cannot state —
@@ -360,7 +361,7 @@ export function verdictObject(rowsIn, { eligible, excluded, excludedNights = [],
    errno. A single night directory that will not read is reduced coverage: NAMED and counted, never
    folded into "this night has nothing". */
 export function foldedRingNights(uploads = CORPUS.dir) {
-  const trio = join(uploads, 'trio');
+  const trio = trioFoldDir(ROOT, { fallback: join(uploads, 'trio') });
   const out = [];
   const unreadable = [];
   for (const n of readdirSync(trio)

@@ -47,6 +47,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { eraCoverage, eraCoverageLine, eraOfNights } from './fold-generation.mjs';
 import { coverageIdentity, gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const req = createRequire(import.meta.url);
 /* DERIVE the root from this file, never `process.cwd()` (the PR #686 class, gate-enforced): a tool run
@@ -128,7 +129,7 @@ const O2RING_CSV = /^O2Ring.*\.csv$/;
 const CSV_UNIT = 'O2Ring CSV files';
 const TOOL = 'tools/oxy-hr-bias.mjs';
 const EV = [TOOL, 'tools/corpus-scope-core.mjs'];
-const TRIO = path.join(UP, 'trio');
+const TRIO = trioFoldDir(ROOT, { fallback: path.join(UP, 'trio') });
 /* A NAMED LISTER IS THE RULE: `snapshotEntries` publishes `rule: null` for an inline arrow, which
    would state that nobody chose the rule this run applied. */
 function listO2RingCsv(root) {
