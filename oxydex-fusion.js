@@ -194,7 +194,7 @@ function oxyHeroBenchCard(n, ecg) {
     headUnit = '%·min/h';
     headLbl = 'hypoxic burden';
     /* §∅ — `null < 5` is TRUE, so an unmeasured burden graded 'proj-good'. */
-    sev = hb.rate == null ? '' : hb.rate < 5 ? 'proj-good' : hb.rate < 25 ? 'proj-warn' : 'proj-bad';
+    sev = ''; // OXY-L6: no published band exists for the fixed-94 % area, so the headline carries no colour
   } else if (od4 && od4.rate != null) {
     headVal = od4.rate;
     headUnit = '/hr';
@@ -206,7 +206,7 @@ function oxyHeroBenchCard(n, ecg) {
     headLbl = 'ODI-3';
     sev = od3.rate < 5 ? 'proj-good' : od3.rate < 15 ? 'proj-warn' : 'proj-bad';
   }
-  var vc = sev === 'proj-good' ? 'var(--green)' : sev === 'proj-warn' ? 'var(--amber)' : 'var(--red)';
+  var vc = sev === 'proj-good' ? 'var(--green)' : sev === 'proj-warn' ? 'var(--amber)' : sev === 'proj-bad' ? 'var(--red)' : 'var(--text)';
   var _ev = function (l) {
     return typeof evBadge === 'function' ? evBadge(l) : '';
   };
@@ -941,16 +941,16 @@ function buildFullMetricsTable(n) {
   r('Min SpO₂', _oxyFmt(s.minSpo2), '%', '≥88', _oxySev(90, 85, s.minSpo2), 'Lowest sample');
   r('Max SpO₂', _oxyFmt(s.maxSpo2), '%', '—');
   r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '<1.5', _oxySev(1, 1.5, s.spo2Std, true), 'Signal stability');
-  r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '<10', _oxySev(5, 10, s.t95pct, true), 'Fraction of night below 95%');
+  r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '<10', _oxySev(5, 10, s.t95pct, true), 'Share of measured SpO₂ time below 95%');
   r('T90 (time <90%)', _oxyFmt(s.t90pct, 2), '%', '<1', _oxySev(0.5, 1, s.t90pct, true), 'Clinically watched threshold');
 
   // ── Desaturation index ──
   sec('Desaturation Index (ODI)');
   if (n.odi4) {
-    r('ODI-4', _oxyFmt(n.odi4.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi4.rate, true), n.odi4.count + ' events ≥4% drop');
+    r('ODI-4', _oxyFmt(n.odi4.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi4.rate, true), n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop');
   }
   if (n.odi3) {
-    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi3.rate, true), n.odi3.count + ' events ≥3% drop');
+    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi3.rate, true), n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop');
   }
   if (n.hb) {
     /* A NOTE IS NOT A THRESHOLD (residue 2026-11-11). `n.hb` is the area under SpO₂ 94 %, which is

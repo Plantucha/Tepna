@@ -8794,6 +8794,480 @@
       }
     });
 
+    group('∅ OXY-L1 · a row is not a second: a ring that stores one reading each 2-4 s keeps its event rate', 'oxydex-dsp · cadence · absence', function (T) {
+      var _oc = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OC = (_oc && _oc._bare) || _oc;
+      if (!OC || typeof OC.processNight !== 'function' || typeof OC.oxyCadenceRefusal !== 'function') {
+        T.ok('OxyDex.processNight and oxyCadenceRefusal are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* 4 h, one 50 s dip of 6 points in each 360 s: true ODI-4 is 10 /h. `hole` drops [from, to) seconds. */
+      var mk = function (stepS, hole) {
+        var rows = [];
+        for (var s = 0; s < 14400; s += stepS) {
+          if (hole && s >= hole[0] && s < hole[1]) continue;
+          var p = s % 360;
+          var v = p >= 100 && p < 120 ? 96 - (6 * (p - 100)) / 20 : p >= 120 && p < 130 ? 90 : p >= 130 && p < 150 ? 90 + (6 * (p - 130)) / 20 : 96;
+          rows.push({ tMs: t0 + s * 1000, t: new Date(t0 + s * 1000), spo2: Math.round(v), hr: 60 + (s % 5 === 0 ? 1 : 0), motion: 0 });
+        }
+        return rows;
+      };
+      var one = OC.processNight(mk(1), 'one.csv');
+      T.ok('CONTROL · the 1 Hz night finds the planted 10 /h', Math.abs(one.odi4.rate - 10) <= 0.3, String(one.odi4.rate));
+      T.eq(
+        'CONTROL · the 1 Hz night publishes no cadence field and no flag',
+        [
+          one.stats.cadenceMs === undefined,
+          one.flags.some(function (f) {
+            return /^CADENCE_HELD/.test(f.code);
+          })
+        ],
+        [true, false]
+      );
+      T.ok(
+        'CONTROL · the 1 Hz night keeps its sample-to-sample metrics',
+        one.hrAdv.rmssd != null && one.poincare != null && one.hrv.sdsdReason == null,
+        JSON.stringify([one.hrAdv.rmssd, one.hrv.sdsdReason])
+      );
+      [2, 4].forEach(function (st) {
+        var n = OC.processNight(mk(st), 'slow.csv');
+        T.ok(st + ' s · ODI-4 is within 0.3 /h of the 1 Hz night', Math.abs(n.odi4.rate - one.odi4.rate) <= 0.3, n.odi4.rate + ' against ' + one.odi4.rate);
+        T.eq(
+          st + ' s · the file cadence is published on the night, on CT, and as a flag',
+          [
+            n.stats.cadenceMs,
+            n.ctPrec.ctCadenceMs,
+            n.flags.filter(function (f) {
+              return f.code === 'CADENCE_HELD(' + st + 's)';
+            }).length
+          ],
+          [st * 1000, st * 1000, 1]
+        );
+        T.eq(
+          st + ' s · the successive-difference metrics are null with the reason',
+          [n.hrv.rmssd, n.hrv.sdsd, n.hrv.pnn3, n.hrAdv.rmssd, n.hrv.sdsdReason],
+          [null, null, null, null, 'cadence-not-1hz']
+        );
+        T.eq(st + ' s · and so are the other sample-to-sample measures', [n.dfa, n.hrEnt, n.hrFreq, n.poincare, n.rmssdArc, n.hrAsym], [null, null, null, null, null, null]);
+      });
+      /* A HOLE STAYS A HOLE: 20 min dropped from a 2 s file must not be filled by the hold. */
+      var h1 = OC.processNight(mk(1, [5000, 6200]), 'h1.csv'),
+        h2 = OC.processNight(mk(2, [5000, 6200]), 'h2.csv');
+      T.ok('a 20 min hole is not filled · the 2 s night has the row count of the 1 Hz night, within one step', Math.abs(h2.stats.n - h1.stats.n) <= 2, h2.stats.n + ' against ' + h1.stats.n);
+      /* THE BOUND · 4 s is held, 5 s is refused by name. */
+      T.eq('4 s is accepted and 1 s is accepted', [OC.oxyCadenceRefusal(mk(4)), OC.oxyCadenceRefusal(mk(1))], [null, null]);
+      T.ok('5 s is refused, and the reason holds the step', /^cadence-too-coarse: one reading each 5 s/.test(OC.oxyCadenceRefusal(mk(5)) || ''), String(OC.oxyCadenceRefusal(mk(5))));
+      var threw = null;
+      try {
+        OC.processNight(mk(5), 'coarse.csv');
+      } catch (e) {
+        threw = e.message;
+      }
+      T.ok('processNight refuses the 5 s night and builds none', /^cadence-too-coarse/.test(threw || ''), String(threw));
+      /* MINUTE STAMPS · sixty rows on one stamp have a median step of 0, so nothing is claimed about them. */
+      var minute = mk(1).map(function (r) {
+        var m = Math.floor(r.tMs / 60000) * 60000;
+        return Object.assign({}, r, { tMs: m, t: new Date(m) });
+      });
+      T.eq('a file with minute stamps is neither held nor refused', [OC.oxyCadenceRefusal(minute), OC.processNight(minute, 'min.csv').stats.cadenceMs === undefined], [null, true]);
+      /* A minute change on such a file is not a hole, so the interval metrics and the run census match the 1 Hz night. */
+      var mn = OC.processNight(minute, 'min.csv');
+      T.ok('CONTROL · the 1 Hz night has intervals and a run of one value', one.iei.ieiN > 30 && one.stats.spo2RunLongestSec > 60, JSON.stringify([one.iei.ieiN, one.stats.spo2RunLongestSec]));
+      T.eq(
+        'minute stamps · intervals, their mean, and the pairs across a hole are those of the 1 Hz night',
+        [mn.iei.ieiN, mn.iei.ieiMeanSec, mn.iei.ieiAcrossHole, mn.breathI.biCV, mn.breathI.biN, mn.breathI.biAcrossHole],
+        [one.iei.ieiN, one.iei.ieiMeanSec, 0, one.breathI.biCV, one.breathI.biN, 0]
+      );
+      T.ok(
+        'minute stamps · the longest run is that of the 1 Hz night, within one stamp',
+        Math.abs(mn.stats.spo2RunLongestSec - one.stats.spo2RunLongestSec) < 60,
+        mn.stats.spo2RunLongestSec + ' against ' + one.stats.spo2RunLongestSec
+      );
+      /* THE STUCK-SENSOR TRIPWIRE still sees a frozen column behind minute stamps: one hour, one value, no hole. */
+      var frozen = mk(1)
+        .slice(0, 3600)
+        .map(function (r) {
+          var m = Math.floor(r.tMs / 60000) * 60000;
+          return Object.assign({}, r, { tMs: m, t: new Date(m), spo2: 96, hr: 62, motion: 0 });
+        });
+      var fz = OC.processNight(frozen, 'frozen.csv').stats;
+      T.eq('minute stamps · one frozen hour is one run and a stuck column', [fz.spo2RunLongestSec, fz.spo2ColumnStuck], [3540, true]);
+      /* A STEP THAT IS NOT A WHOLE SECOND · the held night keeps its length, so a rate keeps its divisor. */
+      [1.5, 2.5, 3.5].forEach(function (st) {
+        var n = OC.processNight(mk(st), 'part.csv');
+        T.ok(st + ' s · the held night has the length of the 1 Hz night', Math.abs(n.stats.n - one.stats.n) <= 3, n.stats.n + ' against ' + one.stats.n);
+        T.ok(st + ' s · ODI-4 is within 0.3 /h of the 1 Hz night', Math.abs(n.odi4.rate - one.odi4.rate) <= 0.3, n.odi4.rate + ' against ' + one.odi4.rate);
+      });
+      /* THE PARSER'S OWN FACTS survive the grid: they hang on the array and not on a row. */
+      var tagged = mk(2);
+      /** @type {any} */ (tagged).rowsDropped = 7;
+      var plain = OC.processNight(mk(2), 'a.csv'),
+        kept = OC.processNight(tagged, 'b.csv');
+      T.ok(
+        'an array-attached parser fact reaches the night',
+        JSON.stringify(kept.stats) !== JSON.stringify(plain.stats) || JSON.stringify(kept.rowsDropped) !== JSON.stringify(plain.rowsDropped),
+        JSON.stringify([kept.rowsDropped, kept.stats.rowsDropped])
+      );
+    });
+
+    group('OXY · one night, repackaged, gives one answer: start time, absent rows, missing rows', 'oxydex-dsp · metamorphic · absence', function (T) {
+      var _om = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OM = (_om && _om._bare) || _om;
+      if (!OM || typeof OM.processNight !== 'function') {
+        T.ok('OxyDex.processNight is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* 4 h, one 50 s dip in each 360 s. `mode` removes 30 min: as rows with no reading, or as no rows.
+         The slow-cadence package is held by the OXY-L1 group. */
+      var build = function (t0, mode) {
+        var rows = [];
+        for (var s = 0; s < 14400; s++) {
+          var out = s >= 7200 && s < 9000;
+          if (out && mode === 'missing') continue;
+          var p = s % 360,
+            v = p >= 100 && p < 120 ? 96 - (6 * (p - 100)) / 20 : p >= 120 && p < 130 ? 90 : p >= 130 && p < 150 ? 90 + (6 * (p - 130)) / 20 : 96,
+            gone = out && mode === 'absent';
+          rows.push({ tMs: t0 + s * 1000, t: new Date(t0 + s * 1000), spo2: gone ? null : Math.round(v), hr: gone ? null : 60 + (s % 5 === 0 ? 1 : 0), motion: 0 });
+        }
+        return rows;
+      };
+      /* The rates and levels a reader takes from the night. Each must be MEASURED, so an all-null night
+         cannot pass by agreement. The two interval metrics drop a pair across the hole (OXY-L2). */
+      var READ = {
+        'iei.ieiMeanSec': function (n) {
+          return n.iei.ieiMeanSec;
+        },
+        'iei.ieiCV': function (n) {
+          return n.iei.ieiCV;
+        },
+        'breathI.biCV': function (n) {
+          return n.breathI.biCV;
+        },
+        spo2RunLongestSec: function (n) {
+          return n.stats.spo2RunLongestSec;
+        },
+        'odi4.rate': function (n) {
+          return n.odi4.rate;
+        },
+        'odi3.rate': function (n) {
+          return n.odi3.rate;
+        },
+        'hb.rate': function (n) {
+          return n.hb.rate;
+        },
+        hypLoad: function (n) {
+          return n.hypLoad.hypoxicLoad;
+        },
+        sbii: function (n) {
+          return n.sbii.sbii;
+        },
+        desSev: function (n) {
+          return n.desSev.desSev;
+        },
+        meanSpo2: function (n) {
+          return n.stats.meanSpo2;
+        },
+        minSpo2: function (n) {
+          return n.stats.minSpo2;
+        },
+        'estimated AHI': function (n) {
+          return n.ahiEst.ahiODI4;
+        },
+        'mean HR': function (n) {
+          return n.stats.meanHr;
+        }
+      };
+      var t22 = Date.UTC(2026, 5, 13, 22, 0, 0);
+      var base = OM.processNight(build(t22), 'base.csv');
+      var moved = function (n) {
+        return Object.keys(READ)
+          .map(function (k) {
+            var a = READ[k](base),
+              b = READ[k](n);
+            if (typeof a !== 'number' || !isFinite(a)) return k + ': the base night has no value';
+            return typeof b === 'number' && Math.abs(b - a) <= 0.15 * Math.abs(a) ? null : k + ': ' + a + ' → ' + b;
+          })
+          .filter(Boolean)
+          .join(' · ');
+      };
+      T.eq('CONTROL · the night against itself moves nothing, and each value is measured', moved(base), '');
+      T.ok(
+        'CONTROL · the check can fail: a night with every second dip removed is reported',
+        /odi4\.rate/.test(
+          moved(
+            OM.processNight(
+              build(t22).map(function (r, s) {
+                return s % 720 < 360 ? Object.assign({}, r, { spo2: 96 }) : r;
+              }),
+              'half.csv'
+            )
+          )
+        )
+      );
+      T.eq('another start hour and date moves none of the values', moved(OM.processNight(build(Date.UTC(2026, 11, 30, 23, 40, 0)), 'b.csv')), '');
+      T.eq('30 min of rows with no reading moves none of the values', moved(OM.processNight(build(t22, 'absent'), 'c.csv')), '');
+      T.eq('30 min missing from the file moves none of the values', moved(OM.processNight(build(t22, 'missing'), 'd.csv')), '');
+    });
+
+    group('∅ OXY-L2 · an interval across a hole is not an interval between two events', 'oxydex-dsp · desaturation · absence', function (T) {
+      var _oi = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OI = (_oi && _oi._bare) || _oi;
+      if (!OI || typeof OI.computeIEI !== 'function' || typeof OI.computeBreathingIrregularity !== 'function') {
+        T.ok('OxyDex.computeIEI and computeBreathingIrregularity are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* `dips` dips, one each 360 s. `holes` are [from, to) in seconds; `mode` leaves rows with no reading
+         ('absent') or takes the rows out ('missing'). */
+      var mk = function (dips, holes, mode) {
+        var rows = [];
+        for (var s = 0; s < dips * 360; s++) {
+          var out = (holes || []).some(function (h) {
+            return s >= h[0] && s < h[1];
+          });
+          if (out && mode === 'missing') continue;
+          var p = s % 360,
+            v = p >= 100 && p < 120 ? 96 - (6 * (p - 100)) / 20 : p >= 120 && p < 130 ? 90 : p >= 130 && p < 150 ? 90 + (6 * (p - 130)) / 20 : 96;
+          rows.push({ tMs: t0 + s * 1000, t: new Date(t0 + s * 1000), spo2: out ? null : Math.round(v), hr: 60 + (s % 5 === 0 ? 1 : 0), motion: 0 });
+        }
+        return rows;
+      };
+      var night = function (dips, holes, mode) {
+        return OI.processNight(mk(dips, holes, mode), 'l2.csv');
+      };
+      var full = night(20);
+      T.eq('CONTROL · a whole night of 20 dips uses 19 pairs in both metrics and drops none', [full.iei.ieiN, full.iei.ieiAcrossHole, full.breathI.biN, full.breathI.biAcrossHole], [19, 0, 19, 0]);
+      T.eq('CONTROL · …and the even breathing reads Regular', [full.iei.ieiLabel, full.breathI.biLabel], ['Regular (PB/CS pattern)', 'Regular']);
+      ['absent', 'missing'].forEach(function (mode) {
+        var n = night(20, [[3600, 5400]], mode);
+        T.eq(mode + ' · a 30 min hole takes 5 dips; the pair across it is dropped and counted', [n.iei.ieiN, n.iei.ieiAcrossHole, n.breathI.biN, n.breathI.biAcrossHole], [13, 1, 13, 1]);
+        T.eq(
+          mode + ' · …and the mean, the spread and the words are those of the whole night',
+          [n.iei.ieiMeanSec, n.iei.ieiCV, n.iei.ieiLabel, n.breathI.biCV, n.breathI.biLabel],
+          [full.iei.ieiMeanSec, full.iei.ieiCV, full.iei.ieiLabel, full.breathI.biCV, full.breathI.biLabel]
+        );
+        /* The edge: 10 s can hide an event, 9 s cannot. Both holes sit in the flat part between two dips. */
+        var nine = night(20, [[3630, 3639]], mode),
+          ten = night(20, [[3630, 3640]], mode);
+        T.eq(mode + ' · a hole of 9 s keeps the pair, a hole of 10 s drops it', [nine.iei.ieiAcrossHole, nine.breathI.biAcrossHole, ten.iei.ieiAcrossHole, ten.breathI.biAcrossHole], [0, 0, 1, 1]);
+        T.eq(mode + ' · …and across 9 s the interval keeps its true length on the stamps', nine.iei.ieiMeanSec, full.iei.ieiMeanSec);
+        /* Four dips with a hole in each space between two: no interval is left, and the report says why. */
+        var none = night(
+          4,
+          [
+            [200, 260],
+            [560, 620],
+            [920, 980]
+          ],
+          mode
+        );
+        T.eq(
+          mode + ' · with a hole in each space there is no interval, no word, and a reason',
+          [none.iei.ieiMeanSec, none.iei.ieiLabel, none.iei.ieiAcrossHole, none.iei.ieiReason, none.breathI.biCV, none.breathI.biLabel, none.breathI.biReason],
+          [null, null, 3, 'intervals-span-absent-spo2', null, null, 'intervals-span-absent-spo2']
+        );
+        var single = night(
+          4,
+          [
+            [200, 260],
+            [560, 620]
+          ],
+          mode
+        );
+        T.eq(
+          mode + ' · one interval has a mean and no spread, so it never reads Regular',
+          [single.iei.ieiN, single.iei.ieiMeanSec, single.iei.ieiSDsec, single.iei.ieiCV, single.iei.ieiLabel, single.breathI.biCV, single.breathI.biLabel],
+          [1, full.iei.ieiMeanSec, null, null, 'Too few events for a label (1 of 8)', null, null]
+        );
+        T.eq(mode + ' · the longest run of one SpO₂ value does not continue across the hole', n.stats.spo2RunLongestSec <= full.stats.spo2RunLongestSec, true);
+      });
+      var stored = OI.computeIEI({
+        events: [
+          { startIdx: 0, duration: 10 },
+          { startIdx: 100, duration: 10 },
+          { startIdx: 200, duration: 10 }
+        ]
+      });
+      T.eq('events with no rows · the count of dropped pairs is null, because no row names a hole', [stored.ieiN, stored.ieiMeanSec, stored.ieiAcrossHole], [2, 90, null]);
+    });
+
+    group('∅ JAY-OXY-3 and 4 · a channel that was not measured gives no count, no time and no word', 'oxydex-dsp · absence · empty-channel', function (T) {
+      var _oj = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OJ = (_oj && _oj._bare) || _oj;
+      if (!OJ || typeof OJ.processNight !== 'function') {
+        T.ok('OxyDex.processNight is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* 2 h with one 6-point dip of 50 s each 600 s, with ramps: a fall in one second is a probe artefact.
+         `drop` names the channel that holds no reading. */
+      var dip = function (p) {
+        return Math.round(p >= 300 && p < 320 ? 96 - (6 * (p - 300)) / 20 : p >= 320 && p < 330 ? 90 : p >= 330 && p < 350 ? 90 + (6 * (p - 330)) / 20 : 96);
+      };
+      var mk = function (drop) {
+        var rows = [];
+        for (var s = 0; s < 7200; s++) {
+          var p = s % 600;
+          var r = { tMs: t0 + s * 1000, t: new Date(t0 + s * 1000), spo2: dip(p), hr: 58 + (s % 7 === 0 ? 1 : 0), motion: 0 };
+          if (drop) r[drop] = null;
+          rows.push(r);
+        }
+        return rows;
+      };
+      var both = OJ.processNight(mk(null), 'both.csv');
+      var noS = OJ.processNight(mk('spo2'), 'no-spo2.csv');
+      var noH = OJ.processNight(mk('hr'), 'no-hr.csv');
+      var cts = ['ct90s', 'ct89s', 'ct88s', 'ct85s', 'ct80s', 'ct90m', 'ct89m', 'ct88m', 'ct85m', 'ct90n', 'ct80n'];
+      var pick = function (n) {
+        return cts.map(function (k) {
+          return n.ctPrec[k];
+        });
+      };
+      T.ok('ANTI-VACUITY · the three nights came back', !!(both && noS && noH && both.ctPrec && noS.ctPrec), '');
+      T.ok(
+        'no SpO₂ · each time below a threshold is null',
+        pick(noS).every(function (v) {
+          return v === null;
+        }),
+        JSON.stringify(pick(noS))
+      );
+      T.eq('no SpO₂ · …and CT94 too', [noS.ct94.ct94Sec, noS.ct94.ct94Pct], [null, null]);
+      T.eq('no SpO₂ · SBII has no value and no quintile', noS.sbii, { sbii: null, sbiiQ: null });
+      T.eq('no SpO₂ · Hypoxic Load refuses and names the cause', [noS.hypLoad.hypoxicLoad, noS.hypLoad.hlReason], [null, 'spo2-not-measured']);
+      T.ok(
+        'no SpO₂ · a stability score over under half of the scale has no word',
+        noS.stab.score != null && noS.stab.wMeasured < 0.5 && noS.stab.grade === null && noS.stab.gradeClass === 'neutral',
+        JSON.stringify(noS.stab)
+      );
+      T.eq('no SpO₂ · CONTROL · the measured pulse keeps its spike list', Array.isArray(noS.spikes), true);
+      T.eq('no pulse · the spike list is null, not empty', noH.spikes, null);
+      T.eq('no pulse · …and the count that left it is null', noH.stats.artifactSpikesRemoved, null);
+      T.eq('no pulse · the arousal index does not count the desaturations alone', noH.cross.autoArousalIdx, null);
+      T.eq('no pulse · coupling and fragmentation are null, with a reason', [noH.comp.couplingScore, noH.comp.sfi, noH.comp.sfiReason], [null, null, 'pulse-not-measured']);
+      T.ok('no pulse · CONTROL · the desaturations are still counted', noH.odi4.count > 0 && noH.odi4.count === both.odi4.count, noH.odi4.count + ' / ' + both.odi4.count);
+      T.ok(
+        'CONTROL · a night with both channels keeps a measured zero as a zero',
+        both.ctPrec.ct80s === 0 &&
+          both.ctPrec.ct89s === 0 &&
+          Array.isArray(both.spikes) &&
+          both.spikes.length === 0 &&
+          both.cross.autoArousalIdx != null &&
+          both.stab.grade != null &&
+          both.sbii.sbii > 0,
+        JSON.stringify([both.ctPrec.ct80s, both.spikes, both.cross.autoArousalIdx, both.stab.grade, both.sbii])
+      );
+    });
+
+    group('OXY-L3 to L6 · a long desaturation keeps its length, and no uncited band paints a value', 'oxydex-dsp · oxydex-render · desaturation · absence', function (T) {
+      var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OL = (_ol && _ol._bare) || _ol;
+      if (!OL || typeof OL.detectDesatEvents !== 'function' || typeof OL.computeLCSP !== 'function') {
+        T.ok('OxyDex.detectDesatEvents and computeLCSP are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* 96 %, a 30 s fall to 85 % at 1800 s, a plateau of P seconds, a 30 s rise. */
+      var night = function (P, edit) {
+        var a = [];
+        for (var s = 0; s < 7200; s++) {
+          var x = s - 1800;
+          a.push(x < 0 || x >= 60 + P ? 96 : x < 30 ? Math.round(96 - (11 * x) / 30) : x < 30 + P ? 85 : Math.round(85 + (11 * (x - 30 - P)) / 30));
+        }
+        if (edit) edit(a);
+        return a;
+      };
+      var ev = function (a, opts) {
+        return OL.detectDesatEvents(a, opts || { dropPct: 4, exitPct: 4 });
+      };
+      var dur = function (a, opts) {
+        return ev(a, opts).map(function (e) {
+          return e.durationSec;
+        });
+      };
+      var d60 = dur(night(60))[0];
+      T.eq('CONTROL · a 60 s plateau is one event', dur(night(60)).length, 1);
+      T.eq(
+        'L3 · each longer plateau adds exactly its own seconds, on the simple close',
+        [300, 600, 2400].map(function (P) {
+          return dur(night(P)).join() - d60;
+        }),
+        [240, 540, 2340]
+      );
+      var h = { dropPct: 4 };
+      T.eq(
+        'L3 · and on the hysteresis close',
+        [300, 600, 2400].map(function (P) {
+          return dur(night(P), h).join() - dur(night(60), h)[0];
+        }),
+        [240, 540, 2340]
+      );
+      /* A NEW LEVEL · the signal falls to 90 % and never returns: not one event of hours. */
+      var step = ev(
+        night(0, function (a) {
+          for (var s = 1800; s < a.length; s++) a[s] = Math.max(90, 96 - Math.floor((s - 1800) / 10));
+        })
+      );
+      T.ok(
+        'L3 · a step that never returns is one event of under 300 s',
+        step.length === 1 && step[0].durationSec < 300,
+        JSON.stringify(
+          step.map(function (e) {
+            return e.durationSec;
+          })
+        )
+      );
+      /* NOTHING IS SWALLOWED · 5 further dips of 6 % on the plateau stay 5 further events. */
+      var dips = ev(
+        night(2400, function (a) {
+          for (var k = 0; k < 5; k++) for (var s = 0; s < 20; s++) a[2300 + 350 * k + s] = 79;
+        })
+      );
+      T.eq('L3 · dips on the plateau keep their own events', dips.length, 6);
+      /* AN ABSENCE LONGER THAN THE WINDOW · nobody saw the plateau continue. */
+      var hole = ev(
+        night(2400, function (a) {
+          for (var s = 2200; s < 2600; s++) a[s] = null;
+        })
+      );
+      T.ok('L3 · 400 absent seconds stop the extension', hole[0].durationSec < 300, String(hole[0].durationSec));
+      var small = ev(
+        night(2400, function (a) {
+          for (var s = 2200; s < 2230; s++) a[s] = null;
+        })
+      );
+      T.eq('L3 · 30 absent seconds do not, and they are counted out of the duration', [small.length, small[0].missingSec, small[0].durationSec + 30 - d60], [1, 30, 2340]);
+
+      /* L5 */
+      var still = function (n, holeAt) {
+        var r = [];
+        for (var i = 0; i < n; i++) r.push({ tMs: (i + (holeAt && i >= holeAt ? 7200 : 0)) * 1000, spo2: 96, hr: 60, motion: 0 });
+        return r;
+      };
+      var l10 = OL.computeLCSP(still(600)),
+        l100 = OL.computeLCSP(still(6000)),
+        lh = OL.computeLCSP(still(6000, 3000));
+      T.eq(
+        'L5 · ten still minutes in a record of ten carry no label, and the reason',
+        [l10.lcspMin, l10.lcspLabel, l10.lcspLabelReason, l10.lcspRecordMin],
+        [10, null, 'record-shorter-than-band', 10]
+      );
+      T.eq('L5 CONTROL · 100 still minutes keep their label and gain no field', [l100.lcspLabel, l100.lcspLabelReason === undefined], ['Good (≥90min)', true]);
+      T.eq('L5 · a still run ends at a 2 h hole in the stamps', lh.lcspSec, 3000);
+
+      var fsrc = (env.sources || {})['oxydex-fusion.js'];
+      if (fsrc != null)
+        T.ok('L6 · an ungraded headline is drawn in the text colour, never in red', /sev === 'proj-bad' \? 'var\(--red\)' : 'var\(--text\)'/.test(fsrc), 'the headline colour falls through to red');
+      /* L4 · L6 — the source legs: no colour ladder over either value is left on any surface. */
+      ['oxydex-render.js', 'oxydex-fusion.js', 'oxydex-dsp.js'].forEach(function (f) {
+        var src = (env.sources || {})[f];
+        if (src == null) {
+          T.skip(f + ' source available', f + ' is not in env.sources, so its source leg cannot run');
+          return;
+        }
+        T.eq('L4 · L6 · ' + f + ' grades neither Hypoxic Load nor the burden for display', (src.match(/(hypoxicLoad|hb\.rate|hb\.total) < \d+ \? '/g) || []).length, 0);
+      });
+    });
+
     group('∅ clock-seam tripwire — the two call sites, with a clean control beside each', 'clock · clock-seam · oxydex-dsp · pulsedex-dsp · absence', function (T) {
       var _od2 = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OD = (_od2 && _od2._bare) || _od2;
@@ -11482,12 +11956,14 @@
 
       /* ── L2888 · `ssi < 0.5` (cmp < → <=) in computeSympSurge ────────────────────────────────────
          `ssi` is `+(…).toFixed(3)`, so 0.500 is an exactly representable value the index really
-         reaches. `<=` moves the Low/Moderate line onto it. One measured term (AAI alone) makes the
-         basis 0.2 and the index equal to the term, so the boundary is reached exactly. */
-      var ss = OE.computeSympSurge(null, null, { autoArousalIdx: 2.5 }, null, 8);
+         reaches. `<=` moves the Low/Moderate line onto it. The word needs half of the weights, so the
+         night has two terms: 40 spikes in 8 h (half of full scale, weight 0.4) and the AAI (weight 0.2).
+         An AAI of 2.5 is also half of its scale, so the index is on the boundary exactly. */
+      var forty = new Array(40).fill({});
+      var ss = OE.computeSympSurge(null, forty, { autoArousalIdx: 2.5 }, null, 8);
       T.eq('L2888 · ssi EXACTLY 0.500 is Moderate — the Low band is ssi < 0.5, open at the top', ss && ss.ssiLabel, 'Moderate');
       T.eq('L2888 · …and the index itself is the exact boundary value', ss && ss.ssi, 0.5);
-      var ssC = OE.computeSympSurge(null, null, { autoArousalIdx: 2.495 }, null, 8);
+      var ssC = OE.computeSympSurge(null, forty, { autoArousalIdx: 2.485 }, null, 8);
       T.eq('L2888 · CONTROL one thousandth below the boundary IS Low, so the pair pins 0.500 itself', ssC && ssC.ssiLabel, 'Low');
 
       /* ── L3366 · `recoveryIndex > 1.5` (cmp > → >=) in computeSmartSummary ───────────────────────
@@ -28185,6 +28661,114 @@
       // The duration convention is NOT the defect — pinned so the closed premise cannot re-open.
       T.eq('the duration convention is identical in both paths (the premise that did NOT reproduce)', mid[0].durationSec + '/' + eof[0].durationSec, '10/10');
       T.eq('CONTROL · a 9-sample terminal dip is still rejected by a 10 s gate', det(series(891, 9, 900), OPTS).length, 0);
+    });
+
+    group('OxyDex — both legs of a desaturation share one end level, and a run is judged by its length (plant-backed)', 'oxydex-dsp · absence · desat · plant', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!B || typeof B.computeDesatAsymmetry !== 'function') {
+        T.skip('OxyDex._bare.computeDesatAsymmetry reachable', 'not wired in this lane');
+        return;
+      }
+      function rows(spo2, hr) {
+        return spo2.map(function (v, i) {
+          return { spo2: v, hr: hr ? hr[i] : 60 };
+        });
+      }
+      function level(v, len) {
+        var a = [];
+        for (var i = 0; i < len; i++) a.push(v);
+        return a;
+      }
+      // A straight fall of 97 → 91 in `f` seconds and a straight rise in `r` seconds.
+      function dip(f, r) {
+        var a = [];
+        for (var i = 1; i <= f; i++) a.push(97 - (6 * i) / f);
+        for (var j = 1; j <= r; j++) a.push(91 + (6 * j) / r);
+        return a;
+      }
+      function asym(f, r) {
+        var s = level(97, 300);
+        for (var k = 0; k < 9; k++) s = s.concat(dip(f, r), level(97, 300));
+        return B.computeDesatAsymmetry(B.computeDesatSlopes(rows(s)));
+      }
+      // RED ON MAIN: 3.0, "Abrupt (obstructive)" — the fall was timed from the opening threshold.
+      var even = asym(20, 20);
+      T.ok('a 20 s fall with a 20 s rise is near 1 and reads Symmetric', even.desatAsym > 0.8 && even.desatAsym < 1.25 && even.asymLabel === 'Symmetric', JSON.stringify(even));
+      var slow = asym(30, 15);
+      T.ok('a 30 s fall with a 15 s rise reads Gradual', slow.desatAsym < 0.7 && slow.asymLabel === 'Gradual', JSON.stringify(slow));
+      var fast = asym(15, 30);
+      T.ok('a 15 s fall with a 30 s rise reads Abrupt', fast.desatAsym > 1.5 && fast.asymLabel === 'Abrupt', JSON.stringify(fast));
+
+      var OPTS = { dropPct: 4, hystPct: 2, minSec: 5 };
+      var det = B.detectDesatEvents;
+      var full = level(97, 300).concat(dip(20, 20), level(97, 300));
+      var ev = det(full, OPTS)[0];
+      // CONTROL — passes on main: the start index is what ODI, duration and hypoxic load read.
+      T.eq('CONTROL · the event still starts at the opening threshold', full[ev.startIdx] <= 93 && full[ev.startIdx - 1] > 93, true);
+      T.eq('the fall is measured from the last sample at the closing level', ev.dipSlope, -0.3);
+      T.eq('…and no absence is named', ev.dipSlopeReason, null);
+
+      // §∅: an absent sample between the closing level and the start hides where the fall began.
+      var holed = full.slice();
+      holed[ev.startIdx - 2] = null;
+      var he = det(holed, OPTS)[0];
+      T.eq('a hole in the fall gives no dip slope', he.dipSlope, null);
+      T.eq('…and names why', he.dipSlopeReason, 'absent-sample-before-the-event');
+      T.eq('CONTROL · that event keeps its recovery slope', typeof he.recSlope, 'number');
+
+      // The mean counts the falls it measured, and no measured fall gives no mean and no ratio.
+      var two = full.concat(dip(20, 20), level(97, 300));
+      two[ev.startIdx - 2] = null;
+      var ms = B.computeDesatSlopes(rows(two));
+      T.eq('the mean dip slope reads the one measured fall of two', ms.meanDipSlopeN + '/' + ms.meanRecSlopeN, '1/2');
+      T.eq('…and is that fall, not half of it', ms.meanDipSlope, -0.3);
+      var none = B.computeDesatSlopes(rows(holed));
+      T.eq('no measured fall → no mean', none.meanDipSlope + '/' + none.meanDipSlopeN, 'null/0');
+      T.eq('…and no asymmetry, where Math.abs(null) would read 0 and "Gradual"', B.computeDesatAsymmetry(none), null);
+      T.eq('a night with no event counts 0 falls', B.computeDesatSlopes(rows(level(97, 600))).meanDipSlopeN, 0);
+
+      // The baseline rises between two events, so the second closing level (96) is not met after the first event.
+      // Its fall then starts where the first event ended (95 at 320), never before that event (97 at 299).
+      var chain = level(97, 300).concat(level(91, 20), level(95, 30), level(91, 20), level(97, 100));
+      var ce = det(chain, { dropPct: 4, hystPct: 2, minSec: 5, blArr: level(97, 340).concat(level(98, 130)) });
+      T.eq('ANTI-VACUITY · the chain holds two events', ce.length, 2);
+      T.eq('the second fall starts where the first event ended', ce[1].dipSlope, +((91 - 95) / 30).toFixed(3));
+
+      // A record that starts below the closing level never showed the start of the fall.
+      var late = det(level(94, 20).concat(level(90, 20), level(97, 100)), { dropPct: 4, hystPct: 2, minSec: 5, blArr: level(97, 140) });
+      T.eq('ANTI-VACUITY · that record holds one event', late.length, 1);
+      T.eq('a fall already under way at the start gives no dip slope', late[0].dipSlope, null);
+      T.eq('…and names why', late[0].dipSlopeReason, 'record-started-in-the-fall');
+
+      // ── run labels: LENGTH, not count ──
+      var wake = level(95, 14400);
+      function hrWith(starts, len) {
+        var h = [];
+        for (var i = 0; i < 14400; i++) h.push(60 + (i % 2));
+        starts.forEach(function (s0) {
+          for (var i = s0; i < s0 + len; i++) h[i] = 60;
+        });
+        return h;
+      }
+      var many = [];
+      for (var q = 0; q < 12; q++) many.push(600 + q * 900);
+      var usual = B.computeHRFlatlines(rows(wake, hrWith(many, 50)));
+      // RED ON MAIN: 12 usual runs read "Frequent (firmware artifact)" and one frozen hour read "Occasional".
+      T.eq('12 runs of 50 s are a usual night', usual.flatlineCount + ' ' + usual.flatlineLabel, '12 Occasional');
+      T.eq('one frozen hour is not "Occasional"', B.computeHRFlatlines(rows(wake, hrWith([3600], 3600))).flatlineLabel, 'Long (possible firmware artifact)');
+
+      function ceil(starts, len, n) {
+        var a = level(95, n);
+        starts.forEach(function (s0) {
+          for (var i = s0; i < s0 + len; i++) a[i] = 99;
+        });
+        return B.computeSpO2Ceiling(rows(a)).ceilingLabel;
+      }
+      T.eq('six runs of 5 s are not a sensor lift', ceil([100, 200, 300, 400, 500, 600], 5, 14400), 'Occasional');
+      T.eq('one run of 5,340 s is', ceil([3600], 5340, 14400), 'Sensor lift possible');
+      T.eq('a run of 700 s in a long night is, at 4.9 % of the record', ceil([3600], 700, 14400), 'Sensor lift possible');
+      T.eq('many short runs that fill 20 % of the record are', ceil([100, 400, 700, 1000, 1300, 1600], 120, 3600), 'Sensor lift possible');
+      T.eq('CONTROL · no run is None', ceil([], 0, 3600), 'None');
     });
 
     group('§∅ · OxyDex — meanRecSlope averages the MEASURED recoveries and says how many (plant-backed)', 'oxydex-dsp · absence · desat · plant', function (T) {
@@ -45975,6 +46559,18 @@
         null
       );
       T.eq('and no decoupling share is read out of a hole', decoup && decoup.spo2HrDecouplingPct, null);
+      /* Grebe #19314 F1 — a pulse that RISES while SpO₂ falls is the normal answer. It read 100 % decoupled. */
+      var tri = function (lo, up) {
+        return function (i) {
+          var p = i % 240,
+            f = p < 120 ? p / 120 : (240 - p) / 120;
+          return up ? lo + f * 10 : lo + 10 - f * 10;
+        };
+      };
+      var inverse = B.computeRollingMetrics(mk(3600, tri(87, false), tri(60, true)), null, null, null, null),
+        together = B.computeRollingMetrics(mk(3600, tri(87, false), tri(60, false)), null, null, null, null);
+      T.eq('F1 · the pulse rises as SpO₂ falls: 0 % decoupled', inverse && inverse.spo2HrDecouplingPct, 0);
+      T.eq('F1 · the pulse falls with SpO₂: 100 % decoupled', together && together.spo2HrDecouplingPct, 100);
       var decelCtl = B.computeRollingMetrics(
         mk(3600, flat96, function (i) {
           /* 39 STRICTLY decreasing seconds. An equal pair breaks the run as surely as a hole does,
@@ -94757,18 +95353,6 @@
           ]
         ],
         [
-          'hypLoad',
-          'hypLoad.hypoxicLoad',
-          [
-            [0.4, 0],
-            [0.5, 2],
-            [1.9, 2],
-            [2, 5],
-            [4.9, 5],
-            [5, 9]
-          ]
-        ],
-        [
           'ahiLapatA2a',
           'ahiEst.ahiLapatA2a',
           [
@@ -94812,8 +95396,7 @@
             [0.3, 2],
             [0.79, 2],
             [0.8, 5],
-            [1.49, 5],
-            [1.5, 8]
+            [1, 5] // the ceiling: each term stops at 1, so no band lies above it
           ]
         ],
         [
@@ -94882,8 +95465,8 @@
          from counting nested brackets and this leg failed loudly rather than passing on a wrong premise. */
       T.ok(
         'ANTI-VACUITY · the threshold table is intact (an empty one silently raises no assertions)',
-        TABLE.length >= 20,
-        'rows=' + TABLE.length + ' (expected ≥ 20 — each row raises several assertions; 20 rows ⇒ 174)'
+        TABLE.length >= 19,
+        'rows=' + TABLE.length + ' (expected ≥ 19 — each row raises several assertions; 19 rows ⇒ 168)'
       );
       var r, c, i, j, set, patch;
       for (i = 0; i < TABLE.length; i++) {
@@ -94895,6 +95478,11 @@
           T.eq(r[0] + ' @ ' + c[0] + ' scores ' + c[1], scoreOf(r[0], patch), c[1]);
         }
       }
+
+      /* OXY-L4: Hypoxic Load has no band with a source, so it is not ranked at any value. */
+      [0, 0.5, 5, 50].forEach(function (v) {
+        T.eq('hypLoad @ ' + v + ' is not ranked (no sourced band)', scoreOf('hypLoad', setter('hypLoad.hypoxicLoad')(v)), '(metric hypLoad absent)');
+      });
 
       /* THE EITHER/OR ITSELF is a branch, and it is the reason the row above needs `noArch`. */
       T.eq('with sleepArch present, WASO comes from sleepArch (minutes)', scoreOf('waso', setter('sleepArch.wasoMin')(40)), 8);
@@ -95201,7 +95789,9 @@
       //    ways, so the mutants needed inputs that reach the clause itself.
       T.eq('a slopes OBJECT with a null recovery leg still refuses — null, not NaN asymmetry', B.computeDesatAsymmetry({ meanDipSlope: -2, meanRecSlope: null }), null);
       out = B.computeDesatAsymmetry({ meanDipSlope: -3, meanRecSlope: 1.5, meanRecSlopeN: 8 });
-      T.eq('dip 3x recovery reads asym 2, labelled obstructive', JSON.stringify(out), '{"desatAsym":2,"asymLabel":"Abrupt (obstructive)","asymN":8}');
+      T.eq('a dip rate of twice the recovery rate reads asym 2, and the label names no cause', JSON.stringify(out), '{"desatAsym":2,"asymLabel":"Abrupt","asymN":8}');
+      out = B.computeDesatAsymmetry({ meanDipSlope: -3, meanDipSlopeN: 7, meanRecSlope: 1.5, meanRecSlopeN: 8 });
+      T.eq('…and 7 measured falls are too few for a label, whatever the count of the recoveries', JSON.stringify(out), '{"desatAsym":2,"asymLabel":"Too few events for a label (7 of 8)","asymN":7}');
       T.eq('buildEpochSeries(null rows) is an empty grid, not a crash', JSON.stringify(O.buildEpochSeries(null, 0)), '[]');
       T.eq('…and a missing t0Ms refuses the grid too — epochs need the anchor', JSON.stringify(O.buildEpochSeries([{ tMs: 0, hr: 60 }], null)), '[]');
 
@@ -95835,7 +96425,7 @@
           'smoothVals',
           'sanitizeFname',
           // oxydex-profile.js owns the altitude shift; 0 is its sea-level answer
-          'function upSpo2Adj() { return 0; }\n' +
+          'function upSpo2Adj() { return 0; }\nvar UP = {};\n' +
             src +
             '\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxySleepGradeMin: oxySleepGradeMin, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
         )(
@@ -96067,6 +96657,26 @@
         'MSX-25 · CONTROL · an empty spike list still says that none was detected',
         /No autonomic arousal events detected/.test(M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0))
       );
+      /* JAY-OXY-1, 2 and 4 — a real night with one empty channel, drawn by the real builder. */
+      var _jr = env.OxyDex && env.OxyDex._bare;
+      if (_jr && typeof _jr.processNight === 'function') {
+        var jt0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+        var jn = function (drop) {
+          var rows = [];
+          for (var q = 0; q < 7200; q++) {
+            var jrow = { tMs: jt0 + q * 1000, t: new Date(jt0 + q * 1000), spo2: q % 600 >= 300 && q % 600 < 340 ? 89 : 96, hr: 58 + (q % 7 === 0 ? 1 : 0), motion: 0 };
+            jrow[drop] = null;
+            rows.push(jrow);
+          }
+          return M.nightDetail(_jr.processNight(rows, drop + '.csv'), 0);
+        };
+        var hNoS = jn('spo2');
+        var hNoH = jn('hr');
+        T.ok('JAY-OXY-1 · a night with no SpO₂ draws its other traces and no error', !/Traces error/.test(hNoS) && /Pulse rate/.test(hNoS), (hNoS.match(/Traces error[^<]*/) || ['no pulse trace'])[0]);
+        T.ok('JAY-OXY-3 · …and each CT card says that SpO₂ was not measured', (hNoS.match(/SpO₂ not measured/g) || []).length === 4 && !/>nullmin</.test(hNoS), '');
+        T.ok('JAY-OXY-4 · a night with no pulse says so, and claims no quiet night', /The pulse was not measured/.test(hNoH) && !/No autonomic arousal events detected/.test(hNoH), '');
+      } else T.ok('OxyDex.processNight is reachable for the drawn legs', false, 'not loaded');
+      T.ok('JAY-OXY-2 · the T90 card names the measured SpO₂ time as its base', src.indexOf('of measured SpO₂ time &lt; 90%') > 0 && src.indexOf('of recording &lt; 90%') < 0, '');
       var kpiClass = function (night, label) {
         var h = M.renderSmartSummary(Object.assign({ date: '2026-11-01', stats: { meanSpo2: 96 }, summary: { overallScore: null, impression: '', top5: [] } }, night));
         var at = h.indexOf(label);
@@ -103457,6 +104067,16 @@
         T.ok('HR Range · …on the value cell too', /class="m-val "/.test(noMin), noMin.slice(-120));
         var noMax = hrCard(st(48, undefined)) || '';
         T.eq('HR Range · with the high end absent the card is neutral', (/^<div class="metric metric-primary ([a-z]*)"/.exec(noMax) || [])[1], '');
+
+        // ── PB Diverge: a count that was not made is not a count of 0 ──
+        function pbCard(count) {
+          var h = M.nightDetail({ date: '2026-11-01', stats: st(48, 90), spikes: [], cross: { divergeCount: count, divergePct: null } }, 0);
+          var i = h.indexOf('PB Diverge');
+          if (i < 0) return '';
+          return h.slice(h.lastIndexOf('<div class="metric ', i), h.indexOf('m-unit', i));
+        }
+        T.ok('PB Diverge · an absent count is an em dash with no grade', /m-val ">—</.test(pbCard(null)), pbCard(null));
+        T.ok('CONTROL · PB Diverge · a count of 0 prints 0 and grades good', /m-val good">0</.test(pbCard(0)), pbCard(0));
       }
     );
 
@@ -118992,8 +119612,8 @@
         T.eq('the RMSSD denominator `rmssd_ss / (n - 1)` is gone', (src.match(/rmssd_ss \/ \(n - 1\)/g) || []).length, 0);
         T.ok(
           'all three sites read the shared pair counter',
-          (src.match(/_hrSuccessivePairs\(/g) || []).length >= 4,
-          'the file names it ' + String((src.match(/_hrSuccessivePairs\(/g) || []).length) + ' time(s), with one declaration'
+          (src.match(/= (?:_hrSuccessivePairs|_hrPairsOf)\(/g) || []).length >= 3 && /return _hrSuccessivePairs\(/.test(src),
+          'the file assigns from it, directly or through `_hrPairsOf`, ' + String((src.match(/= (?:_hrSuccessivePairs|_hrPairsOf)\(/g) || []).length) + ' time(s)'
         );
       }
     });
@@ -168408,7 +169028,12 @@
       var ssiP = B.computeSympSurge(null, [], { autoArousalIdx: 5 }, null, 1);
       T.eq('B3 · spikes searched (none) + AAI 5, post-dip unmeasured ⇒ renormalised over 0.6', JSON.stringify(ssiP && [ssiP.ssi, ssiP.ssiBasis]), '[0.333,0.6]');
       var ssiF = B.computeSympSurge(null, [{}, {}], { autoArousalIdx: 5 }, { postDipHrResponse: 5 }, 1);
-      T.eq('B3 · every term measured ⇒ the plain weighted sum it always was, and basis 1 published', JSON.stringify(ssiF && [ssiF.ssi, ssiF.ssiBasis]), '[1.2,1]');
+      T.eq('B3 · every term measured ⇒ the plain weighted sum, and basis 1 published', JSON.stringify(ssiF && [ssiF.ssi, ssiF.ssiBasis]), '[0.48,1]');
+      // Grebe #19314 F2 — each term stops at 1, so 4 spikes/h is not the top of the scale
+      var ssiG = B.computeSympSurge(null, new Array(4).fill({}), { autoArousalIdx: 4 }, { postDipHrResponse: 0 }, 1);
+      T.eq('F2 · 4 spikes/h, no post-dip answer and AAI 4 read 0.32 Low (it read 1.76 High)', JSON.stringify(ssiG && [ssiG.ssi, ssiG.ssiLabel]), '[0.32,"Low"]');
+      var ssiM = B.computeSympSurge(null, new Array(90).fill({}), { autoArousalIdx: 60 }, { postDipHrResponse: 40 }, 1);
+      T.eq('F2 · three terms past full scale give exactly 1', JSON.stringify(ssiM && [ssiM.ssi, ssiM.ssiLabel]), '[1,"Moderate"]');
       // 186f04d40bcd — a still row with no HR is not a heart-rate sample
       var hv = B.computeHRV(
         mkRows(400, function (r, i) {
@@ -183716,6 +184341,17 @@
       );
       T.eq('F011 · the divergence share over no episode reads null', cx.divergePct, null);
       T.ok('F011 · …and names why', !!cx.divergePctReason, JSON.stringify(cx.divergePctReason));
+      /* With no pulse there is no spike list: no count, no share, and the reason names the pulse. */
+      var oscRows = rowsOf(600, function (i, t) {
+        return { t: t, spo2: 96, hr: null, motion: 0 };
+      });
+      var cxOf = function (spikes) {
+        var c = O.computeCrossSignal(oscRows, { episodeCount: 5 }, spikes, null, 600 / 3600);
+        return [c.divergeCount, c.divergePct, c.divergePctReason];
+      };
+      T.eq('no pulse · the divergent episodes have no count, no share and the reason no pulse', cxOf(null), [null, null, 'no pulse']);
+      T.eq('CONTROL · an empty spike list leaves all five episodes unmatched', cxOf([]), [5, 100, undefined]);
+      T.eq('CONTROL · three spikes match all five', cxOf([{}, {}, {}]), [0, 0, undefined]);
     });
 
     group('PPGDex ∅ — refusals, unscored beats and absent clocks stay visible (API sweep B9)', 'ppgdex-dsp · known-answer · API sweep B9', function (T) {
