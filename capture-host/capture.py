@@ -11740,19 +11740,20 @@ async def alert_poller(cfg: dict, notifier: "alerts.Notifier"):
             saved_key = key
 
 
-def _qc_hour(qcfg: dict, key: str, default: int) -> int:
-    """`qc.<key>` as an hour. A negative number is off, and so is a value that is no hour (-1).
+def _qc_hour(qcfg: dict, key: str, default: int) -> "tuple[int, str]":
+    """`qc.<key>` as `(hour, "")`. A negative number is off. A value that is no hour gives `(-1, why)`.
 
     A bare `int` raised on a null or a word, and that ended `qc_poller`: the missing-stream alert went
-    with the digest. It also read `true` as 1. A refused value turns its own job off and names its key."""
+    with the digest. It also read `true` as 1. A refused value turns its own job off and names its key.
+    The log line was the only sign of that (board #20863), so the caller gets the reason and sends it."""
     import cpap_spool_caller
 
     raw = qcfg.get(key, default)
     hour = cpap_spool_caller.whole_hour(raw)
     if hour is None or hour > 23:
         log.warning("qc: %s OFF — qc.%s=%r is not an hour 0-23", key, key, raw)
-        return -1
-    return hour
+        return -1, f"qc.{key}={raw!r} is not an hour 0-23"
+    return hour, ""
 
 
 def qc_digest_due(now, digest_hour: int, last_sent_date) -> bool:
@@ -12080,10 +12081,19 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
     # hour makes every test that reaches this poller with a notifier TIME-OF-DAY DEPENDENT, and that
     # is measured, not theoretical: the same commit ran green locally before 09:00 EDT and red in CI
     # at ≥09:00 UTC. A default whose test outcome depends on the wall clock is a flake generator.
-    digest_hour = _qc_hour(qcfg, "digest_hour", -1)
+    digest_hour, digest_why = _qc_hour(qcfg, "digest_hour", -1)
     # Its own hour and its own once-a-day key, so enabling the digest does not silently also
     # decide when baselines rebuild — and disabling the digest does not disable them.
-    baseline_hour = _qc_hour(qcfg, "baseline_hour", 11)
+    baseline_hour, baseline_why = _qc_hour(qcfg, "baseline_hour", 11)
+    # A refused hour stops its job, and before this the journal alone said so: old baselines gave no
+    # sign. One alert at each start names each refused key. `Notifier.send` holds its own errors.
+    refused = [why for why in (digest_why, baseline_why) if why]
+    if refused and notifier is not None:
+        await notifier.send(
+            "Tepna: a QC hour is refused",
+            f"{'; '.join(refused)}. Each named job is off until its hour is corrected.",
+            key="qc-hour-refused",
+        )
     baseline_built_date = None
     # A CONNECTED SENSOR THAT HAS STOPPED SENDING. Much shorter grace than alert_after: this is not
     # "the night has not started yet", it is "the link is up and the bytes are not coming". Every PMD

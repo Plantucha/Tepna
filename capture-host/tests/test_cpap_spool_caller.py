@@ -866,6 +866,13 @@ def test_a_harvest_hour_outside_the_day_names_its_key(bad):
     assert C.spool_arming(cfg)["why"] == f"cpap.at_hour={bad} is not an hour 0-23"
 
 
+@pytest.mark.parametrize("bad,shown", [("-1", "'-1'"), ("24", "'24'"), (1e30, "1e+30")])
+def test_a_harvest_hour_outside_the_day_prints_the_value_as_the_config_states_it(bad, shown):
+    """The reason printed the converted number: a string lost its quotes and 1e30 became 31 digits
+    (board #20863). The other reason of this reader prints the stated value, and so does this one."""
+    assert C.harvest_hour({"at_hour": bad}) == (None, f"cpap.at_hour={shown} is not an hour 0-23")
+
+
 def test_the_harvest_window_is_two_hours_and_wraps_midnight():
     assert C.harvest_window({"enabled": True}) == frozenset({13, 14})
     assert C.harvest_window({"enabled": True, "at_hour": 23}) == frozenset({23, 0})

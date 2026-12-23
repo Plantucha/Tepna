@@ -112,7 +112,7 @@ def harvest_hour(ccfg: dict) -> "tuple[int | None, str]":
     if hour is None:
         return None, f"cpap.at_hour={raw!r} is not a whole number"
     if not 0 <= hour <= 23:
-        return None, f"cpap.at_hour={hour} is not an hour 0-23"
+        return None, f"cpap.at_hour={raw!r} is not an hour 0-23"
     return hour, ""
 
 
