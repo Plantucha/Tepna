@@ -177,8 +177,13 @@
             ' better after a shift of about ' +
             min +
             (f.offsetSec > 0 ? ' later' : ' earlier')
-          : '⏱ The clock of ' + f.nodes.join(' or ') + ' can be wrong' + (files.length ? ' (' + files.join(', ') + ')' : '') + '. The two heart rates agree better after a shift of about ' + min) +
-        '. The fusion moved nothing. Check the clock of the device, and read the event pairs of this night with care.'
+          : '⏱ The clock of ' +
+            f.nodes.join(' or ') +
+            ' can be wrong' +
+            (files.length ? ' (' + files.join(', ') + ')' : '') +
+            (f.nodes.length > 2 ? '. ' + f.nodes[0] + ' has a measured clock, and the other devices agree with each other. The heart rates agree better' : '. The two heart rates agree better') +
+            ' after a shift of about ' +
+            min) + '. The fusion moved nothing. Check the clock of the device, and read the event pairs of this night with care.'
       );
     });
   }

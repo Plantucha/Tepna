@@ -31086,8 +31086,8 @@
       var fus = RF([mk('ECGDex', 0), mk('OxyDex', 40), mk('PpgDex', 0)], {});
       T.eq('the search moves nothing', JSON.stringify([fus.clockSkew.applied.length, fus.clockSkew.refused.length]), '[0,0]');
       // J3 · the box measured this clock, so it is a partner that can name another node, and it is never named.
-      var meas = function (late) {
-        var m = mk('OxyDex', late);
+      var meas = function (late, o) {
+        var m = mk('OxyDex', late, o);
         m.events = [{ tMs: t0, impulse: 'movement', conf: 0.9 }];
         m.clockAlignment = { rungLevel: 1, shiftMs: 0 };
         return m;
@@ -31095,10 +31095,41 @@
       T.eq('a measured clock names the late node of a pair', filesOf(search([mk('ECGDex', 40), meas(0)])), '[["ECGDex",["ECGDex.json"],-2400]]');
       T.ok('…and the row says that both were read', search([mk('ECGDex', 40), meas(0)]).pairs[0].reason === null);
       T.eq('a measured clock names each late node of three', filesOf(search([mk('ECGDex', 40), meas(0), mk('PpgDex', 80)])), '[["ECGDex",["ECGDex.json"],-2400],["PpgDex",["PpgDex.json"],-4800]]');
-      T.ok(
-        'a measured clock is never the suspect',
-        search([mk('ECGDex', 0), meas(40), mk('PpgDex', 0)]).findings.every((f) => f.node !== 'OxyDex')
+      // T1 · one wrong measurement and two late devices have one shape, so the page names no culprit.
+      T.eq(
+        'a measured clock against two devices that agree: one finding, and it blames no single device',
+        JSON.stringify(search([mk('ECGDex', 0), meas(40), mk('PpgDex', 0)]).findings),
+        JSON.stringify([{ node: null, nodes: ['OxyDex', 'ECGDex', 'PpgDex'], files: ['OxyDex.json', 'ECGDex.json', 'PpgDex.json'], offsetSec: -2400 }])
       );
+      T.eq(
+        'two late files of one device are one device, so a measured clock still names it',
+        filesOf(search([meas(0, { min: 700 }), mk('ECGDex', 40, { min: 330, tag: '-a' }), mk('ECGDex', 40, { from: 370, min: 700, tag: '-b' })])),
+        '[["ECGDex",["ECGDex-a.json","ECGDex-b.json"],-2400]]'
+      );
+      T.eq(
+        'two devices that never ran together, with two shifts against a measured clock, are two late clocks',
+        filesOf(search([meas(0, { min: 700 }), mk('ECGDex', 40, { min: 330 }), mk('PpgDex', -40, { from: 370, min: 700 })])),
+        '[["ECGDex",["ECGDex.json"],-2400],["PpgDex",["PpgDex.json"],2400]]'
+      );
+      // K1 · the box measured the first file only. The second one has no event, so the fusion does not refuse the node.
+      var part = function (extra) {
+        return search([meas(0, { min: 200, tag: '-a' }), mk('OxyDex', 40, { from: 200, min: 600, tag: '-b' }), mk('ECGDex', 0, { min: 600 })].concat(extra || []));
+      };
+      T.eq('a file with no measurement does not borrow the mark of its node, so a pair names no culprit', filesOf(part()), '[[null,["ECGDex.json","OxyDex-b.json"],2400]]');
+      T.eq('…and with a third node the late file is named', filesOf(part([mk('PpgDex', 0, { min: 600 })])), '[["OxyDex",["OxyDex-b.json"],-2400]]');
+      // K2 · a node that never shares a window with the late file has no evidence about it.
+      T.eq(
+        'a device that did not run beside the late file does not remove its name',
+        filesOf(search([mk('ECGDex', 0, { min: 700 }), mk('PpgDex', 0, { min: 700 }), mk('OxyDex', 40, { from: 350, min: 700 }), mk('PulseDex', 0, { min: 280 })])),
+        '[["OxyDex",["OxyDex.json"],-2400]]'
+      );
+      T.eq(
+        'a device with too few windows beside the late file leaves the question open, so no single name',
+        search([mk('ECGDex', 0, { min: 700 }), mk('PpgDex', 0, { min: 700 }), mk('OxyDex', 40, { from: 300, min: 700 }), mk('PulseDex', 0, { min: 500 })]).findings.every((f) => f.node === null),
+        true
+      );
+      // K3 · one reason for the night only when each row has it.
+      T.eq('rows with two reasons give a reason of their own', search([mk('ECGDex', 0), mk('OxyDex', 0, { min: 100 }), mk('PpgDex', 0, { flat: true })]).reason, 'no-pair-could-be-searched');
       // J4 · the cells are made one time. The count of full reads of a fine series must not grow with the 49 steps.
       var fine = function (node, late) {
         var x = mk(node, 0),
@@ -98178,13 +98209,15 @@
                 rateSearch: {
                   findings: [
                     { node: 'OxyDex', nodes: ['ECGDex', 'OxyDex'], files: ['ring-b.csv'], offsetSec: -2400 },
-                    { node: null, nodes: ['ECGDex', 'PpgDex'], offsetSec: 600 }
+                    { node: null, nodes: ['ECGDex', 'PpgDex'], offsetSec: 600 },
+                    { node: null, nodes: ['OxyDex', 'ECGDex', 'PpgDex'], files: [], offsetSec: -2400 }
                   ]
                 }
               });
               T.ok(
                 'clock search · ' + pair[0] + ' names one clock, or both of a pair, and says that nothing moved',
-                _sl.length === 2 &&
+                _sl.length === 3 &&
+                  /OxyDex or ECGDex or PpgDex can be wrong\. OxyDex has a measured clock, and the other devices agree/.test(_sl[2]) &&
                   /clock of OxyDex can be wrong in ring-b\.csv\. Its heart rate fits ECGDex better/.test(_sl[0]) &&
                   /40 min earlier\. The fusion moved nothing/.test(_sl[0]) &&
                   /ECGDex or PpgDex/.test(_sl[1]) &&
