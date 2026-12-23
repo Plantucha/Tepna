@@ -109,6 +109,7 @@ export function mergeEcg(recs, opts) {
   const overlaps = [];
   const resyncRows = [];
   let idx = 0,
+    unmeasured = 0,
     prevEndMs = null;
   for (const r of recs) {
     if (prevEndMs != null) {
@@ -124,8 +125,12 @@ export function mergeEcg(recs, opts) {
          dead time. Under last-before it was credited to the beat immediately BEFORE the hole too —
          one sample, 7.7 ms at 130 Hz, immaterial against hour-scale segments (which is why it went
          unnoticed) but wrong in the direction that inflates elapsed time. */
-      if (d > 0)
-        gaps.push({ idx, ms: d }); // the real off-link silence
+      /* A GAP HOLDS ONE NORMAL STEP, as `parseECGText` writes it: the time from one sample to the next.
+         The beat clock takes that step off each gap again, so a silence with no step in it moved every
+         later beat one sample early, at each join. */
+      if (d > 0) {
+        gaps.push({ idx, ms: d + 1000 / fs });
+      }
       /* d < 0 = this session starts BEFORE the previous one is predicted to end: either the two
          overlap in wall-clock, or `fs` over-states the previous fragment's duration. Samples are
          concatenated contiguously, so the merged timeline is longer than reality by |d| and there is
@@ -133,9 +138,14 @@ export function mergeEcg(recs, opts) {
          boundaries on 2026-07-26, and the 2026-07-16..29 corpus) does not stand: it predates the
          2026-12-22 end-of-fragment fix below, and a hole inside a fragment could then hide an overlap.
          If this fires, the merge is lying about elapsed time and the fold should be treated as suspect. */
-      else if (d < 0) overlaps.push({ idx, ms: d });
+      if (d < 0) overlaps.push({ idx, ms: d });
     }
-    for (const g of r.gaps || []) gaps.push({ idx: g.idx + idx, ms: g.ms });
+    /* ∅ A HOLE WITH NO FINITE LENGTH IS NOT A GAP. One NaN made the end of its fragment NaN, so the next
+       join wrote neither a gap nor an overlap. It is counted and left out: the beat clock adds each `ms`,
+       and it cannot add this one. The next fragment still starts at its own stamp. */
+    const holes = (r.gaps || []).filter((g) => Number.isFinite(g.ms));
+    unmeasured += (r.gaps || []).length - holes.length;
+    for (const g of holes) gaps.push({ idx: g.idx + idx, ms: g.ms });
     /* A mid-file clock resync (DEEP-AUDIT-VI F1) is a property of the NIGHT, not of the fragment it
        happened in — two of the three poisoned nights (08-23, 08-27) are multi-fragment, and without
        this line their folded exports carried no `recording.clockResyncs` while the single-fragment
@@ -148,9 +158,10 @@ export function mergeEcg(recs, opts) {
        gap (`ms` less one step), so a join gap measured from the samples alone counts that dead time a
        second time and moves every later beat late by it. */
     const stepMs = 1000 / fs;
-    const deadMs = (r.gaps || []).reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
+    const deadMs = holes.reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
     prevEndMs = r.t0Ms + (r.int16.length / fs) * 1000 + deadMs;
   }
+  if (unmeasured) warn(`  ⚠ ECG merge: ${unmeasured} hole(s) with no finite length left out — a beat after one, in the same fragment, can stand early`);
   if (overlaps.length)
     warn(`  ⚠ ECG merge: ${overlaps.length} negative session boundary(ies), total ${(overlaps.reduce((a, o) => a + o.ms, 0) / 1000).toFixed(2)} s — merged elapsed time is OVER-stated by that much`);
   /* The `_ECGRUNS.txt` blanking spans of every fragment, on the merged sample axis
