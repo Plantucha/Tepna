@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 
 from cpap_detect import LEAK_REFUSED, extract_fields, extract_leak
 from cpap_supervisor import Decision, Observation
@@ -28,6 +27,7 @@ from cpap_supervisor import Decision, Observation
 import as11_clock
 import as11_cipher
 import as11_pull
+import torn_tail
 
 __all__ = ["poll_cycle", "run_shadow_loop", "SessionSidecar", "POLL_ITEMS", "LEAK_ITEMS"]
 
@@ -318,7 +318,7 @@ class SessionSidecar:
         # APPEND + line-buffered, never truncating "w" at 64 KB — see the identical note on
         # as11_clock.ClockSidecar. A daemon restart must not cost the night's decisions, and a
         # decision row must reach disk when it is made, not when 64 KB has accumulated.
-        fresh = not os.path.exists(path) or os.path.getsize(path) == 0
+        fresh = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with the next one
         self._fh = open(path, "a", buffering=1, newline="\n")
         if fresh:
             self._fh.write(";".join(Decision.ROW_FIELDS) + "\n")

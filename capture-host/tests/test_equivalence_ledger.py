@@ -254,6 +254,8 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # that is gone. `tests/test_torn_tail.py` counts the bytes read and the truncate calls.
 # writers.py goes 94 -> 90 (#8523): the resume read-back no longer strips a newline that `split` and
 # `count` never needed, so four entries lost the line that they excused.
+# writers.py goes 90 -> 87 on 2026-12-23: the worn log and the ring lifecycle log call `torn_tail` too, so
+# the three entries over their `resumed = False` lines named code that is gone.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -376,7 +378,7 @@ RATCHET = {
     # `wh[n] = wh.get(n, 0) + 1` in `_RunSidecar._emit`, survived as `- 1` and as `+ 2`.
     # `_decide` is its only reader and reads it only as ratios, so a UNIFORM scale on every
     # count cancels in each one. The shift mutant `wh.get(n, 1) + 1` is killed by a test here.
-    "writers.py": 90,
+    "writers.py": 87,
 }
 
 
