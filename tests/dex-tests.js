@@ -5902,7 +5902,11 @@
         return acc(i % 8 < 2 ? T0 + i * 100 : null, 1000 + 100 * Math.sin(2 * Math.PI * (i / 300)), 0, 0);
       });
       var unstampedOut = M.respiratoryEffort(unstamped, T0, 60, 'mg');
-      T.eq('three crossings over rows with no stamp are not a rate', JSON.stringify([unstampedOut.rateBrpm, unstampedOut.nBreaths, unstampedOut.respRateMethod, unstampedOut.respRateReason]), '[null,null,null,"resample-failed"]');
+      T.eq(
+        'three crossings over rows with no stamp are not a rate',
+        JSON.stringify([unstampedOut.rateBrpm, unstampedOut.nBreaths, unstampedOut.respRateMethod, unstampedOut.respRateReason]),
+        '[null,null,null,"resample-failed"]'
+      );
       T.eq('…and its rate series is empty, with no coverage', JSON.stringify([unstampedOut.rateSeries, unstampedOut.rateCoverage, unstampedOut.rateCoverageReason]), '[[],null,"no-rate-series"]');
 
       /* 7 · chestEffortMeasure:1873 — an epoch holding fewer than three samples has no amplitude. */
