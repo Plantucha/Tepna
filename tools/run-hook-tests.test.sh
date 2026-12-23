@@ -20,8 +20,8 @@ leg() { # leg <name> <wanted exit> <needle> ; reads $out and $rc
 
 echo 'echo alpha-text' >"$d/a.sh"
 echo 'echo beta-text; exit 3' >"$d/b.sh"
-echo 'kill -9 "$PPID"; sleep 5' >"$d/k.sh"
-echo 'echo "home=$(ls -A "$HOME" | wc -l)"; touch "$HOME/mark"' >"$d/h.sh"
+echo "kill -9 \"\$PPID\"; sleep 5" >"$d/k.sh"
+echo "echo \"home=\$(ls -A \"\$HOME\" | wc -l)\"; touch \"\$HOME/mark\"" >"$d/h.sh"
 
 out="$(bash "$run" "$d/a.sh" 2>&1)"; rc=$?
 leg "a green test gives exit 0 and the count" 0 "1 of 1 hook tests passed"
