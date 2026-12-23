@@ -1873,7 +1873,9 @@ function main() {
   const comparison = describeComparison(base, mergeBase, headText);
   const v = verdict(baseText, headText, tipText);
   /* BOTH LOGS. The tip holds the PR that merged after this branch started. HEAD holds the members of a queue
-     batch, which have no commit on the base yet. A shallow clone was refused above, so neither log is cut. */
+     batch, which have no commit on the base yet. A shallow clone was refused above, so neither log is cut.
+     A KNOWN LIMIT: a commit of the branch itself with a subject that ends in `(#N)` also counts as landed,
+     because a batch member has the same form. */
   const landed = landedPrs(git(['log', '--format=%s', base, 'HEAD']).split('\n'));
   const c = closureProblems(baseText, headText, landed, ownPr(process.env.GITHUB_REF));
   const problems = [
@@ -2779,7 +2781,10 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     for (const was of ['fixed #4028', 'withdrawn 2026-09-02-alpha', '→ `X-BRIEF.md`']) assert(close(was, 'OPEN').reopened.length === 1, `a row that reads \`${was}\` and goes back to OPEN FIRES`);
     assert(close('answered #3726', 'OPEN').reopened.length === 0, 'an answered row can return to open work');
     assert(closureProblems(row(A), [row(A), st('OPEN')].join('\n'), held, null).reopened.length === 0, 'a new OPEN row is not a reopening');
-    assert(ownPr('refs/pull/8519/merge') === '8519' && ownPr('refs/heads/main') === null && ownPr(undefined) === null, 'the own PR comes from the ref of a pull request run only');
+    assert(
+      ownPr('refs/pull/8519/merge') === '8519' && ownPr('refs/heads/main') === null && ownPr('refs/heads/refs/pull/8519/x') === null && ownPr(undefined) === null,
+      'the own PR comes from the ref of a pull request run only'
+    );
   }
 
   /* The same rule through the COMMAND, because the legs above call the function and a dropped call site
@@ -2799,9 +2804,9 @@ if (IS_CLI && process.argv.includes('--selftest')) {
         g('add', 'briefs/RESIDUE.md');
         g('commit', '-qm', subject);
       };
-      const run = (ref) => {
+      const run = (ref, base = 'HEAD~1') => {
         const env = { ...process.env, GITHUB_REF: ref };
-        return spawnSync(process.execPath, [path.join(scratch, 'tools', 'residue-ids.mjs'), '--base', 'HEAD~1'], { cwd: scratch, encoding: 'utf8', env });
+        return spawnSync(process.execPath, [path.join(scratch, 'tools', 'residue-ids.mjs'), '--base', base], { cwd: scratch, encoding: 'utf8', env });
       };
       g('init', '-q');
       commit(row(A), 'fix: the first change (#41)');
@@ -2815,6 +2820,20 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       r = run('');
       assert(r.status === 1 && /no commit in the history lands PR 42/.test(r.stderr) && /Read the number back/.test(r.stderr), 'BLACK BOX: a closure by an unknown PR fails and says what to do');
       assert(run('refs/pull/42/merge').status === 0, 'BLACK BOX: the PR under judgement can close its own row');
+      /* THE TWO LOGS, ONE LEG EACH. PR 43 is on the tip only, and PR 44 is on HEAD only. */
+      commit(row(A), 'the fork point');
+      g('branch', 'fork');
+      g('checkout', '-q', '-b', 'tip');
+      g('commit', '-q', '--allow-empty', '-m', 'fix: it merged after the branch started (#43)');
+      g('checkout', '-q', '-b', 'work', 'fork');
+      commit(row(A, 'd', 'fixed #43'), 'close by the PR on the tip');
+      r = run('', 'tip');
+      assert(r.status === 0, `BLACK BOX: a PR that only the tip holds has landed (exit ${r.status}: ${r.stderr})`);
+      g('checkout', '-q', '-b', 'batch', 'fork');
+      g('commit', '-q', '--allow-empty', '-m', 'Merge of PR 44');
+      commit(row(A, 'd', 'fixed #44'), 'close by a member of the batch');
+      r = run('', 'fork');
+      assert(r.status === 0, `BLACK BOX: a PR that only HEAD holds has landed (exit ${r.status}: ${r.stderr})`);
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
