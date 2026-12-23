@@ -134,8 +134,12 @@
       var r = ap.confirmedAHIReason;
       return { value: '—', sub: r === 'no-overlap' ? 'no recorded overlap to score' : r === 'no-surge-population' ? 'no autonomic surge in the overlap' : 'not scored', cls: 'muted' };
     }
-    var shown = Number(ap.confirmedAHI).toFixed(1);
-    if (ap.confirmedAHIReportable) return { value: shown, sub: '', cls: 'amber' };
+    if (ap.confirmedAHIReportable) return { value: Number(ap.confirmedAHI).toFixed(1), sub: '', cls: 'amber' };
+    /* ONE RULE WITH THE INTEGRATOR (board #21000 §2): a rate that is not reportable prints a dash.
+       The desaturation count is read BEFORE the null model, because the fusion sets `belowChance`
+       for every count of 0 and the more exact reason was then never reached (board #20982, J1).
+       The last reason names no cause: the fusion gives none, and this page invents none. */
+    if (ap.total && ap.total.desat === 0) return { value: '—', sub: 'no desaturation in the overlap', cls: 'muted' };
     var nm = ap.nullModel;
     if (nm && nm.belowChance)
       return {
@@ -143,7 +147,7 @@
         sub: 'below chance · ' + (nm.expectedConfirmed != null ? 'expected ' + nm.expectedConfirmed + ' per night' : 'expected count not published') + ' · not asserted',
         cls: 'muted'
       };
-    return { value: shown, sub: ap.total && ap.total.desat === 0 ? 'no desaturation in the overlap' : '', cls: 'muted' };
+    return { value: '—', sub: 'the fusion does not report this rate', cls: 'muted' };
   }
 
   /* ── A CORRECTION APPLIED WITHOUT A FINDING (2026-12-01; CROSS-DEVICE-CLOCK-SKEW §3.1) ─────────
@@ -151,22 +155,32 @@
      `runFusion` can still shift an undisciplined node (`cs.applied`, source 'pooled') when the
      pairwise pass names nobody: on the 2026-11-22 night the CPAP moved −82.4 min because its ECG
      pair peak (3.34) missed the pairwise floor (4), and no line on the page said so. A shift the
-     reader cannot see is what §3.1 forbids, so each applied node that no finding already names gets
-     one line: the offset, the estimator that produced it and its spread. Negative `offsetSec` moves
+     reader cannot see is what §3.1 forbids, so EACH applied node gets one line, also a node
+     that a finding names, because this page draws no finding banner (board #20954, OV-2). The line has: the offset, the estimator that produced it and its spread. Negative `offsetSec` moves
      the events EARLIER, so that device's clock runs AHEAD of the others. */
   function skewAppliedLines(cs) {
     var out = [];
     if (!cs || !cs.applied || !cs.applied.length) return out;
     var named = {};
     (cs.findings || []).forEach(function (f) {
-      if (f && f.node) named[f.node] = true;
+      if (f && f.node) named[f.node] = f;
     });
+    var _pairSpoke = (cs.findings && cs.findings.length) || (cs.unattributed && cs.unattributed.length);
     cs.applied.forEach(function (a) {
-      if (!a || !a.node || named[a.node] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
+      if (!a || !a.node || a.offsetSec == null || !isFinite(a.offsetSec)) return;
       var abs = Math.abs(a.offsetSec);
       var fit = cs.fits && cs.fits[a.node];
       var how = [(a.source || 'unstated') + ' fit', a.spreadSec != null && isFinite(a.spreadSec) ? 'spread ' + a.spreadSec + ' s' : 'spread unstated'];
       if (fit && fit.nChannels != null && fit.nNodes != null) how.push(fit.nChannels + ' channels on ' + fit.nNodes + ' nodes');
+      var f = named[a.node];
+      var pairSaid = !f
+        ? _pairSpoke
+          ? 'The pairwise check did not name this node.'
+          : 'The pairwise check named no node, so this line is the only notice of the correction.'
+        : 'The pairwise check named this node' +
+          (f.againstNodes && f.againstNodes.length ? ' against ' + f.againstNodes.join(' + ') : '') +
+          (f.peakOverFloor != null && isFinite(f.peakOverFloor) ? ' (evidence: ' + f.peakOverFloor + '× over chance)' : '') +
+          '.';
       out.push(
         '⏱ ' +
           a.node +
@@ -176,10 +190,80 @@
           (a.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
           ' the other nodes. The fusion moved its events by that amount before it compared anything (' +
           how.join(', ') +
-          '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
+          '). ' +
+          pairSaid +
+          ' Fix the device clock — this correction is fitted from the data, not authoritative.'
       );
     });
     return out;
+  }
+
+  /* ── TWO CLOCKS DISAGREE AND ONE PAIR CANNOT SAY WHICH IS WRONG (board #20964, OV-1) ────────────
+     `cs.unattributed` holds each skewed pair that names no node. Its line states the pair and says
+     whether other evidence moved one of the two; it never picks a side itself. */
+  function skewPairLines(cs, al) {
+    var moved = {};
+    ((al && al.applied) || []).forEach(function (m) {
+      if (m && m.node) moved[m.node] = 'measured';
+    });
+    ((cs && cs.applied) || []).forEach(function (m) {
+      if (m && m.node) moved[m.node] = m.source || 'unstated';
+    });
+    return ((cs && cs.unattributed) || []).map(function (p) {
+      var abs = Math.abs(p.lagSec);
+      var by = [p.a, p.b].filter(function (n) {
+        return Object.prototype.hasOwnProperty.call(moved, n);
+      });
+      return (
+        '⏱ The clocks of ' +
+        p.a +
+        ' and ' +
+        p.b +
+        ' disagree: ' +
+        p.a +
+        ' runs ' +
+        (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+        ' ' +
+        (p.lagSec > 0 ? 'BEHIND' : 'AHEAD OF') +
+        ' ' +
+        p.b +
+        ' (evidence: ' +
+        p.peakOverFloor +
+        '× over chance). One pair cannot show which clock is wrong, so this check moved no events.' +
+        by
+          .map(function (n) {
+            return ' Other evidence moved ' + n + ' (' + moved[n] + ').';
+          })
+          .join('')
+      );
+    });
+  }
+
+  /* ── A FINDING THAT MOVED NOTHING (board #20964, OV-1 rule 4) ───────────────────────────────────
+     `cs.notApplied` holds each pairwise finding that the fusion held back because the pooled fit
+     moved another node. This page draws no finding banner, so the held finding gets its own line:
+     the node, the size, the direction and the reason. Positive `offsetSec` reads BEHIND. */
+  function skewHeldLines(cs) {
+    return ((cs && cs.notApplied) || [])
+      .filter(function (n) {
+        return n && n.node && n.offsetSec != null && isFinite(n.offsetSec);
+      })
+      .map(function (n) {
+        var abs = Math.abs(n.offsetSec);
+        return (
+          '⏱ The pairwise check reads the clock of ' +
+          n.node +
+          ' as ' +
+          (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
+          ' ' +
+          (n.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
+          ' the other nodes. This finding was NOT applied' +
+          (n.movedNode ? ', because the pooled fit moved ' + n.movedNode : n.reason ? ' (' + n.reason + ')' : '') +
+          ', so the events of ' +
+          n.node +
+          ' did not move.'
+        );
+      });
   }
 
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
@@ -1090,9 +1174,11 @@
 
     /* CROSS-DEVICE-CLOCK-SKEW §3.1 on the Nights-page path: OverDex read no `clockSkew` at all, so a
        fitted correction moved a node with no word on this page. The lines come from the same helper
-       as the Integrator banner; a node a finding names is the Integrator's banner, not repeated here. */
+       as the Integrator banner. This page has no finding banner, so each applied node has its line here,
+       and so has each held finding and each pair of clocks that names no node (board #20954, OV-2). */
     var _cs = fusion.clockSkew || null;
-    var _skewLines = skewAppliedLines(_cs).concat(clockAlignmentLines(fusion.clockAlignment || null));
+    var _al = fusion.clockAlignment || null;
+    var _skewLines = skewAppliedLines(_cs).concat(skewHeldLines(_cs), skewPairLines(_cs, _al), clockAlignmentLines(_al));
     if (_skewLines.length) {
       html += '<div class="block"><div class="bt">Clock correction</div>';
       _skewLines.forEach(function (l) {

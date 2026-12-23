@@ -93691,7 +93691,11 @@
             );
             // Anti-vacuity: the line must not repeat a node the finding banner already names.
             var _dup = _apFn({ findings: [{ node: 'CPAPDex', offsetSec: -4946 }], applied: _pooled.applied });
-            T.eq('CDCS §3.1 · ' + pair[0] + ' · a node a finding names gets no second line', _dup.length, 0);
+            /* The Integrator banner already names that node. OverDex draws no banner, so its copy
+               prints the line and says that the pairwise check named the node (board #20954, OV-2). */
+            if (pair[0] === 'integrator-app.js') T.eq('CDCS §3.1 · ' + pair[0] + ' · a node a finding names gets no second line', _dup.length, 0);
+            else
+              T.ok('OV-2 · ' + pair[0] + ' · a node a finding names gets its ONE line here, because this page has no banner', _dup.length === 1 && /named this node/.test(_dup[0]), _dup.join(' | '));
             T.eq('CDCS §3.1 · ' + pair[0] + ' · nothing applied says nothing', _apFn({ findings: [], applied: [] }).length, 0);
             T.eq('CDCS §3.1 · ' + pair[0] + ' · an absent clockSkew block says nothing', _apFn(null).length, 0);
           });
@@ -93706,6 +93710,145 @@
             /skewAppliedLines\(_cs\)/.test(_odSrc) && /esc\(cardDate\(n\)\)/.test(_odSrc) && /clock-corrected/.test(_odSrc),
             _odSrc ? 'source present' : 'overdex-app.js not in env.sources'
           );
+
+          /* ── OV-2 (board #20954, #20964) · OVERDEX PRINTS EACH SHIFT, EACH HELD FINDING AND EACH PAIR ──
+             OverDex draws no finding banner. A node that a pairwise finding named moved with no size
+             and no direction on this page. Each helper is lifted from the shipped source and EXECUTED
+             on made-up `clockSkew` blocks. */
+          var _ov2 = function (name) {
+            var src = _odSrc ? _liftFn(_odSrc, name) : null;
+            if (!src) return null;
+            try {
+              return new Function('return (' + src + ');')();
+            } catch (_e) {
+              return null;
+            }
+          };
+          var _ovApplied = _ov2('skewAppliedLines');
+          var _ovPair = _ov2('skewPairLines');
+          var _ovHeld = _ov2('skewHeldLines');
+          T.ok('OV-2 · overdex-app.js carries skewAppliedLines, skewPairLines and skewHeldLines', !!_ovApplied && !!_ovPair && !!_ovHeld, [!!_ovApplied, !!_ovPair, !!_ovHeld].join(','));
+          if (_ovApplied && _ovPair && _ovHeld) {
+            var _named = {
+              findings: [{ node: 'ECGDex', offsetSec: -1800, againstNodes: ['OxyDex', 'PulseDex'], peakOverFloor: 12.2 }],
+              applied: [{ node: 'ECGDex', offsetSec: -1800, source: 'pairwise', spreadSec: 30 }],
+              unattributed: [],
+              notApplied: []
+            };
+            var _nl = _ovApplied(_named);
+            T.ok(
+              'OV-2 · a shift that a pairwise finding named prints node, size, direction, source and the partners',
+              _nl.length === 1 &&
+                /^⏱ ECGDex's internal clock runs 30\.0 min AHEAD OF the other nodes/.test(_nl[0]) &&
+                /pairwise fit, spread 30 s/.test(_nl[0]) &&
+                /The pairwise check named this node against OxyDex \+ PulseDex \(evidence: 12\.2× over chance\)\./.test(_nl[0]) &&
+                !/only notice/.test(_nl[0]) &&
+                !/did not name/.test(_nl[0]),
+              _nl.join(' | ')
+            );
+            var _bare = _ovApplied({ findings: [{ node: 'ECGDex', offsetSec: 600 }], applied: [{ node: 'ECGDex', offsetSec: 600, source: 'pairwise' }] });
+            T.ok(
+              'OV-2 · …and a finding with no partner list and no peak invents neither',
+              _bare.length === 1 && /BEHIND/.test(_bare[0]) && /The pairwise check named this node\. Fix/.test(_bare[0]),
+              _bare.join(' | ')
+            );
+            var _two = _ovApplied({
+              findings: [{ node: 'ECGDex', offsetSec: -1800, againstNodes: ['OxyDex'], peakOverFloor: 9 }],
+              applied: [
+                { node: 'ECGDex', offsetSec: -1800, source: 'pairwise', spreadSec: 30 },
+                { node: 'CPAPDex', offsetSec: -3600, source: 'pooled', spreadSec: 20 }
+              ]
+            });
+            T.ok(
+              'OV-2 · two applied nodes give two lines, and the node with no finding says that the check did not name it',
+              _two.length === 2 && /named this node/.test(_two[0]) && /^⏱ CPAPDex/.test(_two[1]) && /The pairwise check did not name this node\./.test(_two[1]) && !/only notice/.test(_two[1]),
+              _two.join(' | ')
+            );
+            var _spoke = _ovApplied({
+              findings: [],
+              unattributed: [{ a: 'OxyDex', b: 'CPAPDex', lagSec: 3630, peakOverFloor: 16.7, reason: 'one-pair-only' }],
+              applied: [{ node: 'CPAPDex', offsetSec: -3612.5, source: 'pooled', spreadSec: 55 }]
+            });
+            T.ok(
+              'OV-2 · when a pair is stated, the pooled line does not say that it is the only notice',
+              _spoke.length === 1 && /did not name this node/.test(_spoke[0]) && !/only notice/.test(_spoke[0]),
+              _spoke.join(' | ')
+            );
+            var _alone = _ovApplied({ findings: [], unattributed: [], applied: [{ node: 'CPAPDex', offsetSec: -3612.5, source: 'pooled', spreadSec: 55 }] });
+            T.ok(
+              'OV-2 · control · with no finding and no pair the pooled line IS the only notice',
+              _alone.length === 1 && /named no node, so this line is the only notice/.test(_alone[0]),
+              _alone.join(' | ')
+            );
+
+            var _un = { findings: [], applied: [], unattributed: [{ a: 'OxyDex', b: 'ECGDex', lagSec: 1800, peakOverFloor: 12.2, reason: 'one-pair-only' }] };
+            var _pl = _ovPair(_un, null);
+            T.ok(
+              'OV-2 · a pair that names no node prints one line with both nodes, the size, the direction and the evidence',
+              _pl.length === 1 &&
+                /^⏱ The clocks of OxyDex and ECGDex disagree: OxyDex runs 30\.0 min BEHIND ECGDex \(evidence: 12\.2× over chance\)\. One pair cannot show which clock is wrong, so this check moved no events\.$/.test(
+                  _pl[0]
+                ),
+              _pl.join(' | ')
+            );
+            var _pl2 = _ovPair({ unattributed: [{ a: 'OxyDex', b: 'ECGDex', lagSec: -45, peakOverFloor: 6 }] }, null);
+            T.ok('OV-2 · …a negative lag reads AHEAD OF, and a lag under one minute is in seconds', _pl2.length === 1 && /OxyDex runs 45 s AHEAD OF ECGDex/.test(_pl2[0]), _pl2.join(' | '));
+            var _pl3 = _ovPair(
+              { applied: [{ node: 'CPAPDex', offsetSec: -3600, source: 'pooled' }], unattributed: [{ a: 'OxyDex', b: 'CPAPDex', lagSec: 3630, peakOverFloor: 16.7 }] },
+              { applied: [{ node: 'OxyDex' }] }
+            );
+            T.ok(
+              'OV-2 · …and it names each node that other evidence moved, with the source',
+              _pl3.length === 1 && /Other evidence moved OxyDex \(measured\)\. Other evidence moved CPAPDex \(pooled\)\.$/.test(_pl3[0]),
+              _pl3.join(' | ')
+            );
+            T.eq('OV-2 · no pair, no line: null, an empty block and an empty list', _ovPair(null, null).length + _ovPair({}, null).length + _ovPair({ unattributed: [] }, null).length, 0);
+
+            var _hl = _ovHeld({ notApplied: [{ node: 'ECGDex', offsetSec: -1770, reason: 'pooled-fit-moved-another-node', movedNode: 'CPAPDex' }] });
+            T.ok(
+              'OV-2 · a held finding prints its node, size, direction and the node that the pooled fit moved',
+              _hl.length === 1 &&
+                /clock of ECGDex as 29\.5 min AHEAD OF the other nodes\. This finding was NOT applied, because the pooled fit moved CPAPDex, so the events of ECGDex did not move\.$/.test(_hl[0]),
+              _hl.join(' | ')
+            );
+            var _hl2 = _ovHeld({ notApplied: [{ node: 'ECGDex', offsetSec: 40, reason: 'made-up-reason' }] });
+            T.ok(
+              'OV-2 · …a held finding with no moved node prints its own reason token, and BEHIND for a positive offset',
+              _hl2.length === 1 && /40 s BEHIND/.test(_hl2[0]) && /NOT applied \(made-up-reason\), so/.test(_hl2[0]),
+              _hl2.join(' | ')
+            );
+            T.eq(
+              'OV-2 · an entry with no offset or no node prints nothing, and so does an absent list',
+              _ovHeld({ notApplied: [{ node: 'ECGDex', offsetSec: null }, { offsetSec: 30 }, null] }).length + _ovHeld(null).length + _ovHeld({}).length,
+              0
+            );
+            T.ok(
+              'OV-2 · the page draws the three helpers into the one clock block',
+              /skewAppliedLines\(_cs\)\.concat\(skewHeldLines\(_cs\), skewPairLines\(_cs, _al\), clockAlignmentLines\(_al\)\)/.test(_odSrc),
+              'the call site must join all four line lists'
+            );
+            /* The real fusion on this base: three nodes, ECGDex 30 min late. The finding names
+               ECGDex and the fusion moves it; before OV-2 the page printed no line for it. */
+            if (typeof env.runFusion === 'function') {
+              var _o0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+              var _orec = function (node, imp, sec) {
+                var ev = [];
+                for (var q = 0; q < 40; q++) ev.push({ tMs: _o0 + (q * 600 + ((q * q * 31) % 61) + sec) * 1000, t: '00:00:00', impulse: imp, node: node, conf: 0.8 });
+                return { node: node, label: node + '.json', t0Ms: ev[0].tMs, dateUnknown: false, events: ev };
+              };
+              var _of = env.runFusion([_orec('OxyDex', 'desat_event', 0), _orec('ECGDex', 'autonomic_surge', 1800), _orec('MotionDex', 'movement', 0)], { toleranceSec: 120 });
+              var _ol = _ovApplied(_of.clockSkew);
+              T.ok(
+                'OV-2 · runFusion: the node that the finding names and the fusion moves has its line',
+                _of.clockSkew.applied.length === 1 &&
+                  _of.clockSkew.applied[0].node === 'ECGDex' &&
+                  _ol.length === 1 &&
+                  /^⏱ ECGDex's internal clock runs 30\.0 min AHEAD OF/.test(_ol[0]) &&
+                  /named this node against/.test(_ol[0]),
+                JSON.stringify({ applied: _of.clockSkew.applied, lines: _ol })
+              );
+            } else T.ok('OV-2 · runFusion is in the test realm', false, 'env.runFusion absent');
+          }
 
           /* CPAP-CLOCK-CONSUMER §5 · the measured clock and its check reach both pages. Each copy of
              `clockAlignmentLines` is lifted from the shipped source and EXECUTED. */
@@ -93771,7 +93914,7 @@
           var _odSrc2 = _live((env.sources || {})['overdex-app.js']);
           T.ok(
             'CCC §5 · overdex-app.js renders the measured-clock lines and dates a measured node as shifted',
-            /clockAlignmentLines\(fusion\.clockAlignment/.test(_odSrc2) && /fusion\.clockAlignment && fusion\.clockAlignment\.applied/.test(_odSrc2),
+            /var _al = fusion\.clockAlignment \|\| null;/.test(_odSrc2) && /clockAlignmentLines\(_al\)/.test(_odSrc2) && /fusion\.clockAlignment && fusion\.clockAlignment\.applied/.test(_odSrc2),
             _odSrc2 ? 'source present' : 'absent'
           );
 
@@ -93802,10 +93945,50 @@
             T.ok('OV-6 · no surge population prints a dash and says so', _t3.value === '—' && _t3.sub === 'no autonomic surge in the overlap', JSON.stringify(_t3));
             var _t4 = _tile({ confirmedAHI: null, confirmedAHIReportable: false, confirmedAHIReason: null });
             T.ok('OV-6 · an index that is absent with no reason still says that it is not scored', _t4.value === '—' && _t4.sub === 'not scored', JSON.stringify(_t4));
-            var _t4b = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 0 } });
-            T.ok('OV-6 · a measured 0 over no desaturation keeps its number and says why', _t4b.value === '0.0' && _t4b.sub === 'no desaturation in the overlap', JSON.stringify(_t4b));
-            var _t4c = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 5 } });
-            T.ok('OV-6 · …and with desaturations present it borrows no reason', _t4c.value === '0.0' && _t4c.sub === '', JSON.stringify(_t4c));
+            /* Board #20982 J1 and #21000 §2. The fusion sets `belowChance` for each count of 0, so the
+               desaturation test must come first; and a rate that is not reportable prints a dash also
+               when no known reason is there, with a text that names no cause. */
+            var _t4b = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 0 }, nullModel: { belowChance: true, expectedConfirmed: 0 } });
+            T.ok(
+              'OV-6 J1 · no desaturation in the overlap is the reason, also when the null model says below chance',
+              _t4b.value === '—' && _t4b.sub === 'no desaturation in the overlap',
+              JSON.stringify(_t4b)
+            );
+            var _t4c = _tile({ confirmedAHI: 3.2, confirmedAHIReportable: false, total: { desat: 5 }, nullModel: { belowChance: false, expectedConfirmed: 2 } });
+            T.ok(
+              'OV-6 · a rate that is not reportable for no known reason prints a dash and invents no cause',
+              _t4c.value === '—' && _t4c.sub === 'the fusion does not report this rate' && _t4c.cls === 'muted',
+              JSON.stringify(_t4c)
+            );
+            var _t4d = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 5 } });
+            T.ok('OV-6 · …and the same for a 0 with desaturations and no null model', _t4d.value === '—' && _t4d.sub === 'the fusion does not report this rate', JSON.stringify(_t4d));
+            /* The case of Magpie, on the real `runFusion`: ten desaturations in the first 2 h, and the
+               ECG record starts at 3 h. The OxyDex record goes on to 8 h, so an overlap exists and holds no
+               desaturation. The clock correction is off, so no node moves. */
+            if (typeof env.runFusion === 'function') {
+              var _j0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+              var _jrec = function (node, imp, fromSec, n, stepSec) {
+                var ev = [];
+                for (var q = 0; q < n; q++) ev.push({ tMs: _j0 + (fromSec + q * stepSec + ((q * q * 31) % 61)) * 1000, t: '00:00:00', impulse: imp, node: node, conf: 0.8 });
+                return { node: node, label: node + '.json', t0Ms: ev[0].tMs, dateUnknown: false, events: ev };
+              };
+              var _jox = _jrec('OxyDex', 'desat_event', 0, 10, 700);
+              _jox.endMs = _j0 + 8 * 3600000;
+              var _jf = env.runFusion([_jox, _jrec('ECGDex', 'autonomic_surge', 10800, 10, 700)], { toleranceSec: 120, applyClockSkew: false });
+              var _jap = _jf && _jf.apnea;
+              var _jt = _tile(_jap);
+              T.ok(
+                'OV-6 J1 · runFusion: desaturations outside the overlap give a dash with "no desaturation in the overlap"',
+                !!_jap && _jap.total && _jap.total.desat === 0 && _jap.nullModel && _jap.nullModel.belowChance === true && _jt.value === '—' && _jt.sub === 'no desaturation in the overlap',
+                JSON.stringify({
+                  tile: _jt,
+                  ahi: _jap && _jap.confirmedAHI,
+                  desat: _jap && _jap.total && _jap.total.desat,
+                  below: _jap && _jap.nullModel && _jap.nullModel.belowChance,
+                  why: _jap && _jap.confirmedAHIReason
+                })
+              );
+            } else T.ok('OV-6 J1 · runFusion is in the test realm', false, 'env.runFusion absent');
             var _t5 = _tile({ confirmedAHI: 0, confirmedAHIReportable: false, confirmedAHIReason: null, total: { desat: 15 }, nullModel: { belowChance: true, expectedConfirmed: 0 } });
             T.ok(
               'OV-6 · a rate below chance prints a dash, never 0.0, with the expected count',
@@ -180153,7 +180336,10 @@
 
       /* A2 — the confirmed-AHI tile. Mutant: `ap.confirmedAHI == null` → falsiness. An AHI of 0.0
          is a measured index, and the mutant prints it as an index that was not scored. The tile is
-         one helper since board #20954 OV-6, so the legs drive `apneaTileText` as shipped. */
+         one helper since board #20954 OV-6, so the legs drive `apneaTileText` as shipped.
+         Board #21000 §2 changed the rule: a rate that is not reportable prints a dash. The value no
+         longer tells a measured 0 from an absent index, so the leg reads the REASON: a measured 0
+         gets the reason of its null model, and never "not scored". */
       var a2 = site('A2', / {2}(function apneaTileText\(ap\) \{[\s\S]*?\n {2}\})\n/, '');
       var a2f = function (f) {
         return f();
@@ -180161,14 +180347,15 @@
       T.ok(
         '🔴 A2 · a confirmed AHI of 0.0 is a MEASUREMENT, not an absence',
         a2.all(function (f) {
-          return a2f(f)({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 3 } }).value === '0.0';
+          var r = a2f(f)({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 3 }, nullModel: { belowChance: true, expectedConfirmed: 0 } });
+          return r.value === '—' && r.sub.indexOf('below chance · expected 0 per night') === 0 && !/not scored/.test(r.sub);
         }),
-        JSON.stringify({ got: a2.n ? a2f(a2.one)({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 3 } }) : null })
+        JSON.stringify({ got: a2.n ? a2f(a2.one)({ confirmedAHI: 0, confirmedAHIReportable: false, total: { desat: 3 }, nullModel: { belowChance: true, expectedConfirmed: 0 } }) : null })
       );
       T.ok(
         'A2 · CONTROL · a measured 4.1 passes through, and a missing field is still a dash',
         a2.all(function (f) {
-          return a2f(f)({ confirmedAHI: 4.1, confirmedAHIReportable: true }).value === '4.1' && a2f(f)({}).value === '—' && a2f(f)(null).value === '—';
+          return a2f(f)({ confirmedAHI: 4.1, confirmedAHIReportable: true }).value === '4.1' && a2f(f)({}).sub === 'not scored' && a2f(f)({}).value === '—' && a2f(f)(null).value === '—';
         }),
         'the guard still refuses an absent apnea block'
       );
@@ -180183,7 +180370,7 @@
         '🔴 A3 · a non-reportable index whose null model is ABOVE chance prints no below-chance caveat',
         a2.all(function (f) {
           var r = a2f(f)(a3in(3.2, false, { belowChance: false, expectedConfirmed: 2 }));
-          return r.sub === '' && r.value === '3.2';
+          return r.value === '—' && r.sub === 'the fusion does not report this rate' && !/below chance/.test(r.sub);
         }),
         JSON.stringify({ got: a2.n ? a2f(a2.one)(a3in(3.2, false, { belowChance: false, expectedConfirmed: 2 })) : null })
       );
