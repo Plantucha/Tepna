@@ -153750,7 +153750,8 @@
         ['gte', 8, 7.99, 8],
         ['eq', 0, 1, 0],
         ['within', [2, 4], 4.01, 4],
-        ['within', [2, 4], 1.99, 2]
+        ['within', [2, 4], 1.99, 2],
+        ['within', [5, 5], 5.01, 5]
       ].forEach(function (c) {
         fires(
           'PLANT 17 · a PASS at ' + c[2] + ' against ' + c[0] + ' ' + JSON.stringify(c[1]),
@@ -153830,7 +153831,7 @@
         },
         'producedBy.commit must be'
       );
-      T.eq('every plant was SEEN by the runner (anti-vacuity denominator)', seen, 45);
+      T.eq('every plant was SEEN by the runner (anti-vacuity denominator)', seen, 46);
       T.eq('make() fills the RESTRICTIVE scope when the producer gives none', V.make({ gate: 'g' }).scope, 'internal');
       // the states that read as green to a regex, each valid in its honest form
       var nr = V.validate(
