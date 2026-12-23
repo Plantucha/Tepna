@@ -216,10 +216,9 @@ export function pool(rows) {
 
 /* A null share was never measured, so it does not read as "fewer than 90 %". */
 function refusedNotes(pooled) {
-  const noShare = pooled.filesRefusedNoShare || 0;
-  const measured = (pooled.filesRefusedLowShare || 0) - noShare;
+  const { filesRefusedLowShare: low, filesRefusedNoShare: noShare } = pooled;
   const notes = [];
-  if (measured > 0) notes.push(`${measured} refused session file(s) hold ${MIN_MARKERS} ring markers or more with a foot on fewer than ${BANDS.matchedDevicePct[1]} % of them`);
+  if (low > noShare) notes.push(`${low - noShare} refused session file(s) hold ${MIN_MARKERS} ring markers or more with a foot on fewer than ${BANDS.matchedDevicePct[1]} % of them`);
   if (noShare > 0) notes.push(`${noShare} refused session file(s) hold ${MIN_MARKERS} ring markers or more, and no comparison was possible`);
   if (pooled.filesExcludedNoStart > 0) notes.push(`${pooled.filesExcludedNoStart} session file(s) with no start time are excluded, because they have no axis to compare on`);
   return notes;
@@ -462,6 +461,8 @@ if (IS_CLI) {
       });
       chk('a refused file whose feet could not be read is not a PASS', thrown.matchedDevicePct === null && withRefused(thrown).v.status === 'SHORTFALL');
       chk('…and its reason claims no share', /^12 refused session file\(s\) hold 300 ring markers or more, and no comparison was possible$/.test(withRefused(thrown).v.reason));
+      const mixed = good.concat({ ...refusedRow(3600, 5), night: 'n0' }, { ...refusedRow(3600, 5), night: 'n1' }, { ...thrown, night: 'n2' });
+      chk('a low share and an unknown share are counted apart', /^2 refused .* of them; 1 refused .* no comparison was possible$/.test(verdictObject(pool(mixed), mixed, {}).reason));
       const noStart = scoreNight({ parsePPG: () => ({ t0Ms: null, beatMarkerSec: Array(3600).fill(1) }) }, '', {
         ppgFootTimes: () => {
           throw new Error('PPG file carried no phone timestamp.');
