@@ -240,8 +240,8 @@ export function selfTest() {
    terminal, but a second "self-test: N/N ok" line in a log is exactly the kind of stray green a reader
    miscounts as the caller's. */
 /* ⚠️ THE FLAG IS `--selftest`, UNHYPHENATED, AND THAT IS LOAD-BEARING — `--self-test` is accepted only
-   as an alias. Both the CI step (`tests.yml`, "Analysis-tool selftests", a `grep -rln -- '--selftest'`
-   loop) and `tools/selftest-all.mjs` DISCOVER tools by that literal. This file originally spelled it
+   as an alias. Two listers DISCOVERED tools by that literal: a loop in the CI step of that day, and
+   `tools/selftest-all.mjs`, which is the only lister now. This file originally spelled it
    hyphenated and used `===`, so it matched neither discovery form and was silently NOT ENROLLED: 44
    tools ran, this one never did, and its absence was indistinguishable from it passing. The CI step's
    "refuse a run finding fewer than ten" floor cannot see it either — the floor was met by the other 44.
