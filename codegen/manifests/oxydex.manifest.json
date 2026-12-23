@@ -313,16 +313,16 @@
           "id": "dipSlope",
           "abbr": "DipSlope",
           "name": "Mean Desaturation Rate",
-          "fullName": "Mean rate of fall from baseline to nadir (%/s)",
+          "fullName": "Mean rate of fall from the last sample at the closing level to nadir (%/s)",
           "tier": "secondary",
           "unit": "%/s",
-          "formula": "mean((nadir − baseline) / (nadir_time − event_start))",
-          "formulaNote": "Steeper (more negative) = abrupt/obstructive. Gradual = central/hypoventilation.",
+          "formula": "mean((nadir − spo2_at_onset) / (nadir_time − onset)), onset = last sample at the closing level",
+          "formulaNote": "Steeper (more negative) = more abrupt. The slope names no cause.",
           "compute": { "fn": "stub", "note": "Requires per-event extraction" },
           "ranges": [
             { "max": -0.5, "label": "Gradual descent",           "class": "ok" },
             { "max": -1.5, "label": "Moderate",                  "class": "warn" },
-            { "max": null,  "label": "Abrupt — obstructive?",    "class": "bad" }
+            { "max": null,  "label": "Abrupt",    "class": "bad" }
           ]
         },
         {
@@ -574,12 +574,12 @@
           "tier": "secondary",
           "unit": "ratio",
           "formula": "|meanDipSlope| / |meanRecSlope|",
-          "formulaNote": ">1.5 = abrupt obstructive. <0.7 = gradual central/hypoventilation.",
+          "formulaNote": ">1.5 = the fall is faster than the recovery. <0.7 = the fall is slower. The bands are this suite's own and name no cause.",
           "compute": { "fn": "ratio", "args": ["dipSlope", "recSlope"] },
           "ranges": [
-            { "max": 0.7,  "label": "Gradual central — slow drop, fast rise",   "class": "warn" },
+            { "max": 0.7,  "label": "Gradual — slow drop, fast rise",   "class": "warn" },
             { "max": 1.5,  "label": "Symmetric — normal",                       "class": "ok" },
-            { "max": null,  "label": "Abrupt obstructive — fast drop, slow rise", "class": "bad" }
+            { "max": null,  "label": "Abrupt — fast drop, slow rise", "class": "bad" }
           ]
         },
         {
