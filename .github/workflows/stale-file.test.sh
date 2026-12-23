@@ -1,82 +1,105 @@
 #!/usr/bin/env bash
-# Verify the stale-file check's logic on a constructed collision — the case where git does NOT
-# conflict, which is the whole reason the check exists.
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 Michal Planicka
+#
+# The stale-file check, on repositories made here. The test runs the STEP OF THE WORKFLOW, cut out of
+# `stale-file.yml`. The first form of this test held a copy of the step, so a fault of the step was a
+# fault of the copy, and the copy printed its verdicts and always exited 0 (2026-12-23).
 set -uo pipefail
-rm -rf /tmp/stale-test && mkdir -p /tmp/stale-test && cd /tmp/stale-test || exit 1
-git init -q -b main && git config user.email t@t && git config user.name t
-mkdir -p briefs
-echo original > briefs/X-BRIEF.md; echo idx > DOCS-INDEX.md; echo code > app.js
-git add briefs/X-BRIEF.md DOCS-INDEX.md app.js; git commit -qm base
-
-# my branch: append at the END of the brief
-git checkout -qb feature
-printf 'original\n\nMY EDIT\n' > briefs/X-BRIEF.md
-git add briefs/X-BRIEF.md; git commit -qm "my edit"
-
-# main moves: a DIFFERENT part of the same brief, plus unrelated source churn
-git checkout -q main
-printf 'THEIR ANSWER\noriginal\n' > briefs/X-BRIEF.md
-echo code2 > app.js
-git add briefs/X-BRIEF.md app.js; git commit -qm "their answer + source churn"
-git checkout -q feature
-
-guard() { grep -E '^(briefs/.*\.md|DOCS-INDEX\.md)$' || true; }
-# The head is a parameter, as in the workflow: the PR head from the event, or the checkout.
-run_check() {
-  local head="${1:-HEAD}" base; base=$(git merge-base "$head" main)
-  git diff --name-only "$base" "$head" | sort -u > /tmp/mine.txt
-  git diff --name-only "$base" main   | sort -u > /tmp/theirs.txt
-  guard < /tmp/mine.txt   > /tmp/mg.txt
-  guard < /tmp/theirs.txt > /tmp/tg.txt
-  comm -12 /tmp/mg.txt /tmp/tg.txt
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+D="$(mktemp -d)" || exit 1
+trap 'rm -rf "$D"' EXIT
+export RUNNER_TEMP="$D/tmp" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+mkdir "$RUNNER_TEMP"
+bad=0 ran=0
+ck() { # <name> <got> <want>
+  ran=$((ran + 1))
+  if [ "$2" = "$3" ]; then echo "  ✓ $1"; else bad=$((bad + 1)); echo "  ✗ $1 — got '$2', want '$3'"; fi
 }
 
-echo "=== CASE A — the collision (PR and main both touched the brief) ==="
-echo "  PR guarded  : $(tr '\n' ' ' < /tmp/mine.txt 2>/dev/null)"
-A=$(run_check)
-echo "  PR guarded  : $(tr '\n' ' ' < /tmp/mg.txt)"
-echo "  main guarded: $(tr '\n' ' ' < /tmp/tg.txt)"
-echo "  OVERLAP     : '${A}'"
-echo "  verdict     : $([ -n "$A" ] && echo 'FAILS (correct)' || echo 'passes (WRONG)')"
-git merge --no-commit --no-ff main >/dev/null 2>&1 && M='CLEAN AUTO-MERGE — git would not have caught it' || M='conflict'
-git merge --abort 2>/dev/null
-echo "  git would   : $M"
+# The text of the one `run: |` block, without its indent.
+awk '/^        run: \|$/ {on = 1; next} on && /[^ ]/ && !/^          / {exit} on {print substr($0, 11)}' \
+  "$HERE/stale-file.yml" > "$D/step.sh"
+ck "the step was cut out of the workflow" "$(grep -c 'comm -12' "$D/step.sh")" 1
 
-echo
-echo "=== CASE B — source-only churn on main (must NOT fire) ==="
-# Branch from main's TIP so the brief has NOT moved since; then main gets source churn only.
-# (The first attempt branched from the original base, where the brief HAD moved — the check was
-#  right and the test was wrong. Recorded because a verifier that is wrong in the passing
-#  direction is the failure this whole check exists to catch.)
-git checkout -q -B feature2 main
-printf 'THEIR ANSWER\noriginal\n\nMY SECOND EDIT\n' > briefs/X-BRIEF.md
-git add briefs/X-BRIEF.md; git commit -qm "brief edit, no collision"
-git checkout -q main; echo code3 > app.js; git add app.js; git commit -qm "source churn only"
-git checkout -q feature2
-B=$(run_check)
-echo "  OVERLAP     : '${B}'"
-echo "  verdict     : $([ -z "$B" ] && echo 'passes (correct — source churn is git'"'"'s job)' || echo 'FAILS (WRONG)')"
+# One made-up GitHub (`hub`) and one runner clone (`work`) for each case.
+start() {
+  rm -rf "$D/hub" "$D/work"
+  git init -q -b main "$D/hub"
+  cd "$D/hub" || exit 1
+  git config user.email t@example.invalid; git config user.name t
+  git config uploadpack.allowFilter true
+  mkdir briefs
+  seq 1 40 > briefs/X-BRIEF.md; echo idx > DOCS-INDEX.md; echo code > app.js
+  git add briefs/X-BRIEF.md DOCS-INDEX.md app.js; git commit -qm base
+}
+edit() { # <file> <line of text>: put one line on top
+  printf '%s\n' "$2" | cat - "$1" > "$D/t"; cat "$D/t" > "$1"; git add "$1"; git commit -qm "$2"
+}
+REAL_GIT="$(command -v git)"
+fake_git() { # <verb> <exit code>: a git that answers one verb by itself
+  cat > "$D/git" <<X
+#!/bin/sh
+[ "\$1" = $1 ] && exit $2
+exec $REAL_GIT "\$@"
+X
+  chmod +x "$D/git"
+}
+# Run the step as the runner does (`bash -e`), with the PR head from the event. Prints the exit code.
+step() { # <PR head> [clone options]
+  local head="$1"; shift
+  git switch -q main
+  git clone -q --no-local "$@" "file://$D/hub" "$D/work" 2>/dev/null
+  if [ -n "${CUT:-}" ]; then
+    # A git that answers the fetch and cannot get a content: the promisor remote is gone.
+    git -C "$D/work" config remote.origin.promisor true
+    fake_git fetch 0; mv "$D/hub" "$D/gone"
+  fi
+  (cd "$D/work" && PATH="${CUT:+$D:}$PATH" BASE_REF=main PR_HEAD="$head" bash -e "$D/step.sh") > "$D/out" 2>&1
+  local rc=$?
+  if [ -n "${CUT:-}" ]; then mv "$D/gone" "$D/hub"; fi
+  echo "$rc"
+}
 
-echo
-echo "=== CASE C — already rebased onto main tip (must NOT fire) ==="
-git rebase -q main >/dev/null 2>&1
-C=$(run_check)
-echo "  OVERLAP     : '${C}'"
-echo "  verdict     : $([ -z "$C" ] && echo 'passes (correct — nothing moved since the new base)' || echo 'FAILS (WRONG)')"
+# A · the PR and main both changed the brief, in different places. Git merges that with no conflict.
+start; git switch -qc pr; echo "my edit" >> briefs/X-BRIEF.md; git add briefs/X-BRIEF.md; git commit -qm "my edit"
+PR=$(git rev-parse HEAD); git switch -q main; edit briefs/X-BRIEF.md "their answer"
+git merge -q --no-commit --no-ff pr > /dev/null 2>&1; ck "A · git itself sees no conflict" "$?" 0; git merge --abort
+ck "A · a brief that moved on main is a red" "$(step "$PR")" 1
+ck "A · the red names the brief" "$(grep -c '▸ briefs/X-BRIEF.md' "$D/out")" 1
 
-echo
-echo "=== CASE D — the runner checks out the MERGE commit (board #19390 F1) ==="
-# GitHub checks out refs/pull/N/merge: main's tip merged with the PR head. Read from that commit,
-# the merge base IS main's tip, so nothing on main reads as moved. The PR head must be the input.
-git switch -q main
-git switch -q -c feature3 "$(git rev-list --max-parents=0 HEAD)"
-printf 'original\n\nMY EDIT\n' > briefs/X-BRIEF.md
-git add briefs/X-BRIEF.md; git commit -qm "my edit, from the old base"
-PR_HEAD=$(git rev-parse HEAD)
-git switch -q --detach main
-git merge -q --no-ff -m "Merge the PR head into main" "$PR_HEAD" >/dev/null 2>&1 || echo "  (the merge did not apply: this case did not run)"
-D_OLD=$(run_check HEAD)
-D_NEW=$(run_check "$PR_HEAD")
-echo "  OVERLAP from the merge commit : '${D_OLD}'"
-echo "  OVERLAP from the PR head      : '${D_NEW}'"
-echo "  verdict     : $([ -z "$D_OLD" ] && [ -n "$D_NEW" ] && echo 'the PR head FAILS (correct), the merge commit passes (the old defect)' || echo 'WRONG')"
+# B · main changed source only. Source is the job of git.
+start; git switch -qc pr; edit briefs/X-BRIEF.md "my edit"; PR=$(git rev-parse HEAD)
+git switch -q main; edit app.js "churn"
+ck "B · source churn on main is not a red" "$(step "$PR")" 0
+
+# C · the PR stands on the tip of main.
+start; edit briefs/X-BRIEF.md "their answer"; git switch -qc pr; edit briefs/X-BRIEF.md "my edit"
+ck "C · a PR on the tip of main is not a red" "$(step "$(git rev-parse HEAD)")" 0
+
+# D · no PR head in the event: the step says so (board #19390 F1).
+start; git switch -qc pr; edit briefs/X-BRIEF.md "my edit"
+ck "D · an event with no PR head passes" "$(step '')" 0
+ck "D · and the step says that the checkout is the head" "$(grep -c '::notice::no PR head' "$D/out")" 1
+
+# E · the PR MOVED the brief, and main changed it. Rename detection prints the new name only (board #20303).
+start; git switch -qc pr; git mv briefs/X-BRIEF.md briefs/Y-BRIEF.md; edit briefs/Y-BRIEF.md "my edit"
+PR=$(git rev-parse HEAD); git switch -q main; edit briefs/X-BRIEF.md "their answer"
+ck "E · a moved brief that changed on main is a red" "$(step "$PR")" 1
+ck "E · the red names the old name" "$(grep -c '▸ briefs/X-BRIEF.md' "$D/out")" 1
+rm -rf "$D/work"
+CUT=1; ck "E · the same red in a clone with no file contents and no remote" "$(step "$PR" --filter=blob:none)" 1
+ck "E · and it names the old name" "$(grep -c '▸ briefs/X-BRIEF.md' "$D/out")" 1
+CUT=
+
+# F · git fails: a red, never "0 guarded files".
+rm -rf "$D/work"; git clone -q --no-local "file://$D/hub" "$D/work" 2>/dev/null
+for verb in fetch diff; do
+  fake_git "$verb" 128
+  (cd "$D/work" && PATH="$D:$PATH" BASE_REF=main PR_HEAD="$PR" bash -e "$D/step.sh") > "$D/out" 2>&1
+  ck "F · a git $verb that fails is a red" "$?" 1
+  ck "F · and the red says that nothing was compared" "$(grep -c '::error::.*nothing was compared' "$D/out")" 1
+done
+
+echo "stale-file step: $((ran - bad)) of $ran checks passed"
+[ "$bad" = 0 ]
