@@ -106506,6 +106506,26 @@
         T.eq('page at 45 ms with no age · no place has a colour', rmPage(45, false).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page at 45 ms with 30 % corrected beats · no place has a colour', rmPage(45, true, { correctionRate: 30 }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page at 45 ms in a record too short · no place has a colour', rmPage(45, true, { tier: 'ultra-short' }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
+        /* #20332 M1 · the hero and the bench card graded an SDNN from above 35 ms and the tile from 30 ms,
+           so 32 ms was red in two places and amber in the third. */
+        var sdPage = function (sd, tier) {
+          var over = { sdnn: sd, dispSd: sd, tier: tier || 'short', longRec: false };
+          rmPage(45, true, over);
+          var rr = Object.assign({}, ctrl, over);
+          return [
+            (tile(kpi(rr), 'SDNN') || [])[0],
+            (rowOf(rr, 'SDNN') || [])[0],
+            (/rs-val (\w+)">[^<]*<\/div><div class="rs-label">SDNN</.exec(profEl('heroWrap').innerHTML) || [])[1],
+            (/SDNN <span[^]*?pf-val cv-(\w+)"/.exec(profEl('heroBenchEcg').innerHTML) || [])[1]
+          ].join(' ');
+        };
+        T.eq(
+          '#20332 · SDNN has one limit pair on the tile, the row, the hero and the bench card',
+          [29.9, 30, 32, 49.9, 50].map((v) => sdPage(v)),
+          ['bad bad bad bad', 'warn warn warn warn', 'warn warn warn warn', 'warn warn warn warn', 'ok ok ok good']
+        );
+        T.eq('#20332 · a record that is too short gives an SDNN no colour in the four places', sdPage(32, 'ultra-short'), 'neutral neutral neutral neutral');
+        T.eq('#20332 · an absent SDNN is not a bad one, and the hero leaves it out', sdPage(null), 'neutral neutral  neutral');
         /* #20251 F4 · an rMSSD of 0 is a legal value and grades `bad`. Its logarithm does not exist, so
            the ln(rMSSD) row prints a dash, takes no class and names no age reference. */
         var pgZ = Object.assign({}, ctrl, { rmssd: 0, dispRm: 0, lnrmssd: null, tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 39 });
