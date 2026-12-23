@@ -66,8 +66,9 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { trackedUploadPath } from './regen-goldens-core.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { trackedUploadPath } from './regen-goldens-core.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 import { BEAT_CLEAN_SHARE, BEAT_MIN_PER_BIN, BIN_S, CLEAN_RUN_S, CONF_MIN, LATE_WEAR_S, OXY_MIN_PER_BIN, beatBins, oxyBins, settleEdges } from './edge-settle-core.mjs';
 import { coverageIdentity, gitCommitOf, notANight, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 
@@ -493,7 +494,7 @@ function main(argv) {
     return 0;
   }
   const at = argv.indexOf('--root');
-  const root = at >= 0 ? resolve(argv[at + 1]) : trackedUploadPath(ROOT, 'uploads/trio');
+  const root = at >= 0 ? resolve(argv[at + 1]) : trioFoldDir(ROOT, { flag: '--root', fallback: trackedUploadPath(ROOT, 'uploads/trio') });
   /* THE DENOMINATOR IS THE OFFER, NOT THE SURVIVORS. `scanned` below keeps only nights that gave at
      least one row, and every figure under it was divided by `scanned.length` — so a night directory
      the walk offered and the read could not score left the population entirely, and the tool could

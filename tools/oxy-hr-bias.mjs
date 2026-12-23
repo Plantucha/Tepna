@@ -47,6 +47,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { eraCoverage, eraCoverageLine, eraOfNights } from './fold-generation.mjs';
 import { coverageIdentity, gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
+import { trioFoldDir, trioFoldLabel } from './trio-dir.mjs';
 
 const req = createRequire(import.meta.url);
 /* DERIVE the root from this file, never `process.cwd()` (the PR #686 class, gate-enforced): a tool run
@@ -128,7 +129,7 @@ const O2RING_CSV = /^O2Ring.*\.csv$/;
 const CSV_UNIT = 'O2Ring CSV files';
 const TOOL = 'tools/oxy-hr-bias.mjs';
 const EV = [TOOL, 'tools/corpus-scope-core.mjs'];
-const TRIO = path.join(UP, 'trio');
+const TRIO = trioFoldDir(ROOT, { fallback: path.join(UP, 'trio') });
 /* A NAMED LISTER IS THE RULE: `snapshotEntries` publishes `rule: null` for an inline arrow, which
    would state that nobody chose the rule this run applied. */
 function listO2RingCsv(root) {
@@ -167,7 +168,7 @@ const leg2Nights = [];
 const POP = {
   files: { label: 'LEG 1 — O2Ring CSV files directly under the uploads root', open: null, close: fileSnap, key: 'file', reads: [{ leg: 'LEG 1', names: leg1Files }] },
   nights: {
-    label: 'LEGS 3 and 2 — night directories under uploads/trio',
+    label: `LEGS 3 and 2 — night directories under ${trioFoldLabel(TRIO)}`,
     open: null,
     close: nightSnap,
     key: 'night',
@@ -547,7 +548,7 @@ if (leg3Skip.unread || leg3Skip.short) {
 /* ── LEG 2 ─────────────────────────────────────────────────────────────────────────────────── */
 console.log('\n▸ LEG 2 — quantization or device?  (per-epoch OxyDex hr − ECGDex hr, folded trio corpus)\n');
 if (!fs.existsSync(TRIO)) {
-  console.log('   (uploads/trio/ absent — fold it with tools/trio-batch.mjs first)');
+  console.log(`   (${trioFoldLabel(TRIO)} absent — fold it with tools/trio-batch.mjs first)`);
   publishAndExit();
 }
 const epochs = (o) => (o.timeseries && o.timeseries.epochs) || [];

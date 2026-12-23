@@ -3237,6 +3237,18 @@
    },
    "note": "the mechanical check on a local-model lead (briefs/LOCAL-QWEN-SWEEPS-2026-11-22-BRIEF.md 3.3): drops a lead whose quote is not at its line, whose site no longer matches the lens at origin/main, or that a RESIDUE row names. A kept lead is a lead, never a finding."
   },
+  "tools/r5-hr-reference.mjs": {
+   "bin": "already-json",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/r5-hr-reference.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "it publishes the NIGHT POPULATION its figures were taken over: `populationVerdict` over a snapshot taken before the per-night walk and one taken after. It entered the population on 2026-12-22, when its root moved to `trioFoldDir` and the corpus scan could read it. `--verdict-sample` prints the object over a synthetic three-night snapshot, so the gate validates it without a fold."
+  },
   "tools/read-ref-drift.mjs": {
    "bin": "decides",
    "status": "adopted",

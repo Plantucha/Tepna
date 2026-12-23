@@ -46,6 +46,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { eraCoverage, eraCoverageLine, eraOfNights } from './fold-generation.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -56,7 +57,7 @@ const opt = (f, d) => {
 };
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
-const DIR = opt('--dir', join(ROOT, 'uploads', 'trio'));
+const DIR = opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
 const CPAP = opt('--cpap', null);
 
 /* ── stats ────────────────────────────────────────────────────────────────── */
