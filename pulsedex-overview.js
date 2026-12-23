@@ -191,6 +191,7 @@ const PX_T_975 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262
 const pxSlopeDirection = (pts, slope, mx, my, sxx) => {
   const tCrit = PX_T_975[pts.length - 3];
   if (tCrit === undefined || !Number.isFinite(slope)) return null;
+  // An absolute limit: it assumes values of size 1, such as ln(rMSSD).
   if (Math.abs(slope) * Math.sqrt(sxx) < 1e-9) return 0;
   const sse = pts.reduce((s, p) => s + (p.y - my - slope * (p.x - mx)) ** 2, 0);
   const se = Math.sqrt(sse / (pts.length - 2) / sxx);

@@ -1681,7 +1681,8 @@
     const mx = mean(x),
       my = mean(y);
     const sxx = x.reduce((s, xi) => s + (xi - mx) ** 2, 0);
-    // Equal readings leave a slope of rounding size, over a standard error of the same size.
+    // Equal readings leave a slope of rounding size, over a standard error of the same size. The limit
+    // is absolute, so it assumes values of size 1, such as ln(rMSSD). A series of size 1e-12 reads 0.
     if (Math.abs(slope) * Math.sqrt(sxx) < 1e-9) return 0;
     const sse = x.reduce((s, xi, i) => s + (y[i] - my - slope * (xi - mx)) ** 2, 0);
     const se = Math.sqrt(sse / (x.length - 2) / sxx);
