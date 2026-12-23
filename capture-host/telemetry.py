@@ -17,6 +17,7 @@ log = logging.getLogger("tepna.telemetry")
 # the daemon sees every frame, so this needs no root (unlike connection RSSI). Waveform streams are judged
 # by effective-vs-nominal Hz; slow/event streams (spo2/pr/ppi/rr ~1 Hz) can only be judged by silence.
 _RATE_WIN_S = 5.0  # trailing window the effective rate is measured over
+_GAP_KEEP = 512  # inter-push gaps kept a stream for the `observedGap` diagnostic
 _WEAK_FRAC = 0.7  # < 70 % of nominal Hz ⇒ WEAK (amber)
 _STALL_S = 6.0  # no sample for this long ⇒ STALL (red)
 #: The silence an INTERMITTENT stream is judged by, in place of `_STALL_S`. Deliberately the same figure
@@ -472,6 +473,7 @@ class MuseWearWindow:
         self._n = n_blocks
         self._hist: collections.deque = collections.deque(maxlen=n_blocks)
         self._saw_light = False  # any optical sample this session: False only for a preset with no optics
+        self._saw_eeg = False  # any electrode sample this session
         self._open()
 
     def _open(self) -> None:
@@ -482,6 +484,7 @@ class MuseWearWindow:
         self._o: list[list[float]] = [[] for _ in range(_MUSE_OPTICS)]
 
     def add_eeg(self, row) -> None:
+        self._saw_eeg = True
         for c in range(_MUSE_ELECTRODES):
             self._e[c].append(float(row[c]))
 
@@ -543,6 +546,15 @@ class MuseWearWindow:
         # session has carried no optical sample at all, which is a preset with no optics.
         if ev[0] is False and ov[0] is None and self._saw_light is True:
             ev = (None, "muse-electrodes abstains: 4 of 4 electrodes off, held back because the light vote abstains")
+        # THE SAME RULE FOR THE LIGHT VOTE (board #19525, U32-2). A lone light False was the verdict when
+        # the electrodes abstained: twelve dark blocks beside three loud electrodes, or beside a last block
+        # with too few electrode samples, read not worn on the light alone. The light decides alone only
+        # when the session has carried no electrode sample at all.
+        if ov[0] is False and ev[0] is None and self._saw_eeg is True:
+            ov = (
+                None,
+                f"muse-light-level abstains: dark in all {self._n} blocks, held back because the electrode vote abstains",
+            )
         return [("muse-electrodes", *ev), ("muse-light-level", *ov)]
 
 
@@ -1128,25 +1140,25 @@ class TelemetryBus:
         self._ever_pushed: set[str] = set()
         self._win: dict[str, collections.deque] = {}  # stream -> deque[(mono_ts, n_samples)] for rate calc
         self._last_mono: dict[str, float] = {}  # stream -> monotonic time of last push (stall calc)
+        self._gaps: dict[str, collections.deque] = {}  # stream -> the last `_GAP_KEEP` inter-push gaps, s
+        self._gap_restart: set[str] = set()  # streams declared again since their last push
         self._shape_err: dict[str, str] = {}  # stream -> "declared N, got M" (channel-count breach)
 
     def _observed_gap_s(self, stream: str) -> "dict | None":
         """The stream's OBSERVED inter-push gaps — a DIAGNOSTIC, never a threshold.
 
-        Read from the same bounded window `_stream_rate` keeps, so it costs no new state. It is published
+        Read from `_gaps`, the last `_GAP_KEEP` gaps between two pushes, which `push` keeps by COUNT.
+        It used to read the rate window `_win`, and that window drops each entry older than
+        `_RATE_WIN_S`: a push after a gap longer than 5 s left one entry, so no long gap was ever in it
+        and the largest gap this could publish was 5 s (board #19525, U32-1). It is published
         so a device whose behaviour drifts away from the pre-stated `quiet_s` is VISIBLE rather than
         absorbed by an adaptive bound: if these numbers stop matching the citation, the constant is wrong
         for this vintage and that is a finding, not something to silently track (memory:
-        `sidecar-params-vary-by-vintage`). None until two pushes have been seen — an empty window has not
-        measured a gap of zero."""
-        w = self._win.get(stream)
-        if not w or len(w) < 2:
+        `sidecar-params-vary-by-vintage`). None until two pushes have been seen — a stream with no gap
+        has not measured a gap of zero."""
+        gaps = sorted(self._gaps.get(stream) or ())
+        if not gaps:
             return None
-        ts = [t for t, _n, _d in list(w)]
-        # No `if not gaps` guard: past the `len(w) < 2` refusal above, `zip(ts, ts[1:])` yields at least
-        # one interval by construction, so such a guard is an unreachable branch — dead code AND an
-        # uncovered line, which is how this file's coverage floor reads a defensive reflex.
-        gaps = sorted(b - a for a, b in zip(ts, ts[1:]))
         k = int(round(0.99 * (len(gaps) - 1)))
         return {
             "n": len(gaps),
@@ -1276,6 +1288,11 @@ class TelemetryBus:
         fact about that opcode and not about health arithmetic — a generic sentence built from `quiet_s`
         can only say how OFTEN frames arrive, which is the smaller half of what an operator needs."""
         self._meta[key] = StreamMeta(key, label, unit, fs, chans, tuple(labels), device, quiet_s, quiet_why)
+        # THE TIME ACROSS A NEW CAPTURE IS NOT A GAP OF THE STREAM (board #20074). The ring stream has
+        # no `unregister`, so the first push after an absence of the device recorded the full absence
+        # as one gap, and that gap stayed the largest for `_GAP_KEEP` pushes. The first push after this
+        # call records no gap. `_last_mono` stays, because the stall check reads it.
+        self._gap_restart.add(key)
 
     def claim(self, key: str, device: str) -> None:
         """Name the configured device that owns an ALREADY-declared stream. For the `DEFAULT_META` keys
@@ -1293,6 +1310,7 @@ class TelemetryBus:
         self._ever_pushed.discard(key)
         self._win.pop(key, None)
         self._last_mono.pop(key, None)
+        self._gaps.pop(key, None)
         # `_shape_err` is deliberately NOT cleared: a breach recorded against this key is evidence about
         # the night, and an unregister/re-register cycle (which every reconnect performs) must not be
         # able to launder it away.
@@ -1358,6 +1376,10 @@ class TelemetryBus:
         ring.extend(rows)
         self._ever_pushed.add(stream)
         now = time.monotonic()  # link-health: track packets/sec vs nominal (no root)
+        prev_mono = self._last_mono.get(stream)
+        if prev_mono is not None and stream not in self._gap_restart:
+            self._gaps.setdefault(stream, collections.deque(maxlen=_GAP_KEEP)).append(now - prev_mono)
+        self._gap_restart.discard(stream)
         self._last_mono[stream] = now
         w = self._win.get(stream)
         if w is None:
