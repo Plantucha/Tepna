@@ -159,9 +159,16 @@
      every black-box-fed composite to heuristic) was considered and declined to avoid re-tiering ~6
      more cards + their guide entries + a cohesion re-sync for low marginal honesty gain. Revisit
      only if a future reader's confusion outweighs that cost. */
-    hrvScore: { label: 'HRV Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'HRVDex autonomic-readiness composite — internal' },
-    stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'HRV-derived stress score — composite' },
-    energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'HRV-derived energy score — composite' },
+    hrvScore: {
+      label: 'HRV Score',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'basic',
+      evidence: 'experimental',
+      cite: 'Read, not computed by HRVDex: the Welltory score from a file, or the readiness score of the node that wrote the import'
+    },
+    stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
+    energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
     coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HRV coherence — internal composite' },
     ansLoad: { label: 'ANS Load', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'heuristic', cite: 'Composite autonomic burden — internal' },
     /* ⚠️ NOT DORMANT — I MARKED IT DORMANT AND THE HONESTY GATE REFUTED ME (2026-10-10).

@@ -2270,7 +2270,11 @@
           var drawn = env.HrvKpiRows(week);
           T.eq('the strip draws the latest morning, not the evening row', env.HrvRowDay(drawn[drawn.length - 1]), '2026-06-07');
           T.eq('∅ a row with no date prints no date', env.HrvRowDay({ _date: null }), 'no date');
-          T.ok("the HRV Score tile prints the drawn row's day", /sub: hrvRowDay\(r\),\s*color: kgrade\(r\._hrv/.test(rsrcHs), 'the tile still prints a constant');
+          T.ok(
+            "the HRV Score tile prints the drawn row's day",
+            /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ hrvRowSource\(r\) : ''\),\s*color: kgrade\(r\._hrv/.test(rsrcHs),
+            'the tile still prints a constant'
+          );
           T.ok("no tile prints a constant 'Today' (ANTI-VACUITY)", !/sub: 'Today'/.test(rsrcHs), "a constant 'Today' survives");
         }
       }
@@ -75932,6 +75936,84 @@
         T.eq('…and its unmeasured NaN still prints the em dash', col.fmt(NaN), '<span class="pill pill-gray">—</span>');
         if (hc) T.eq('the column routes its cell through the helper', col.fmt(0), hc(0));
       }
+    });
+
+    group('HRVDex score source — the card and the trend name the source of each row', 'hrvdex-render · hrvdex-registry · provenance · known-answer', function (T) {
+      var src = (env.sources || {})['hrvdex-render.js'] || '';
+      var a = src.indexOf('const HRV_FILE_SOURCE = '),
+        b = a >= 0 ? src.indexOf('\nfunction hrvRowDay(r) {', a) : -1;
+      T.ok('the source helpers are sliceable out of the render', a >= 0 && b > a, 'a=' + a + ' b=' + b);
+      if (!(a >= 0 && b > a)) return;
+      var H = new Function('rgba', src.slice(a, b) + '\nreturn { src: hrvRowSource, same: hrvSameSource, series: hrvSeriesBySource };')(function (n) {
+        return n;
+      });
+      var file = function (v) {
+        return { _upNode: null, _upReason: 'no-upstream-export', _hrv: v };
+      };
+      var node = function (n, v) {
+        return { _upNode: n, _upReason: null, _hrv: v };
+      };
+      T.eq('a vendor file row names the vendor', H.src(file(50)), 'Welltory file');
+      T.eq('an import row names its node', H.src(node('ECGDex', 50)), 'ECGDex');
+      T.eq('a row with no recorded source borrows no name', H.src({ _hrv: 50, _upReason: 'upstream-unknown' }), 'source not recorded');
+      T.eq('an absent row borrows no name', H.src(null), 'source not recorded');
+      T.eq('a node name brings no markup into the card', H.src(node('<img src=x>', 1)), 'img srcx');
+      T.eq('a node name of markup characters only is not a name', H.src(node('<>', 1)), 'source not recorded');
+      T.eq('two rows of one node are one source', H.same(node('ECGDex', 1), node('ECGDex', 2)), true);
+      T.eq('a file row and an import row are two sources', H.same(file(1), node('ECGDex', 2)), false);
+
+      var seen = [];
+      var smoothFn = function (arr) {
+        seen.push(arr.slice());
+        return arr;
+      };
+      var out = H.series({ label: 'HRV Score', fill: false }, [node('ECGDex', 80), file(40), { _gap: true, _hrv: NaN }, node('ECGDex', 82), file(42)], '_hrv', smoothFn);
+      T.eq(
+        'two sources draw two lines, the vendor first',
+        out
+          .map(function (s) {
+            return s.label;
+          })
+          .join('|'),
+        'HRV Score · Welltory file|HRV Score · ECGDex'
+      );
+      T.eq('the vendor line holds the vendor rows only', JSON.stringify(out[0].data), '[null,40,null,null,42]');
+      T.eq('the node line holds the node rows only', JSON.stringify(out[1].data), '[80,null,null,82,null]');
+      T.ok('the two lines do not share a colour', out[0].borderColor !== out[1].borderColor, out[0].borderColor);
+      T.eq('each source is smoothed alone', JSON.stringify(seen), '[[null,40,null,null,42],[80,null,null,82,null]]');
+      T.eq(
+        'one source draws one named line (control)',
+        H.series({ label: 'HRV Score' }, [file(1), file(2)], '_hrv', smoothFn)
+          .map(function (s) {
+            return s.label;
+          })
+          .join('|'),
+        'HRV Score · Welltory file'
+      );
+      var none = H.series({ label: 'HRV Score' }, [node('PulseDex', null)], '_hrv', smoothFn);
+      T.eq('no score draws one empty line and names no source', JSON.stringify(none), '[{"label":"HRV Score","data":[null]}]');
+
+      /* The call sites: a helper that no surface calls names nothing. */
+      T.ok('the hero names the source beside its label', /ANS Readiness\$\{score != null \? ' · ' \+ hrvRowSource\(r\) : ''\}<\/div>/.test(src));
+      T.ok('the sidebar chip names the source', /srbNote\.textContent = score != null \? tier \+ ' · ' \+ hrvRowSource\(r\) : tier;/.test(src));
+      T.ok('the HRV Score tile names the source', /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ hrvRowSource\(r\) : ''\)/.test(src));
+      T.ok('the HRV Score tile draws no change between two sources', /delta: prev && hrvSameSource\(r, prev\) \? kdelta\(r\._hrv, prev\._hrv/.test(src));
+      T.ok('the trend draws the score by source', /mkChart\('ch_hrv_sdnn', labs, \[\s*\.\.\.hrvSeriesBySource\(\{ label: 'HRV Score'/.test(src));
+      ['_stress', '_energy'].forEach(function (k) {
+        T.ok('the ' + k + ' tile names the source', src.indexOf('sub: r.' + k + ' != null ? hrvRowSource(r) : ') > 0);
+      });
+
+      var R = env.HrvRegistry;
+      if (!R || !R.REGISTRY) {
+        T.skip('HrvRegistry available', 'the node registry is not wired into this lane');
+        return;
+      }
+      ['hrvScore', 'stress', 'energy'].forEach(function (k) {
+        T.ok('the ' + k + ' cite names the vendor', /Welltory/.test(R.REGISTRY[k].cite), R.REGISTRY[k].cite);
+        T.ok('the ' + k + ' cite does not claim the computation', /not compute/.test(R.REGISTRY[k].cite) && !/composite|HRV-derived/.test(R.REGISTRY[k].cite), R.REGISTRY[k].cite);
+        T.eq('the ' + k + ' grade does not move', R.REGISTRY[k].evidence, 'experimental');
+      });
+      T.ok('the hrvScore cite names the node of an import', /node that wrote the import/.test(R.REGISTRY.hrvScore.cite), R.REGISTRY.hrvScore.cite);
     });
 
     group('HRVDex trend chart — a day with no session is a gap on the day axis (§∅)', 'hrvdex-render', function (T) {
@@ -154261,7 +154343,7 @@
         T.eq('CONTROL · a measured 0 is a reading and still yields a delta', kd(0, 10, 1), '-10.0');
         T.eq('CONTROL · a measured 0 on the night before yields one too', kd(10, 0, 0), '10');
       }
-      T.eq('all five delta cells route through kdelta', (src.match(/delta: prev \? kdelta\(/g) || []).length, 5);
+      T.eq('all five delta cells route through kdelta', (src.match(/delta: prev (?:&& hrvSameSource\(r, prev\) )?\? kdelta\(/g) || []).length, 5);
       T.ok('no delta cell subtracts behind the prev guard alone', !/delta: prev \? \(r\._/.test(src), 'an unguarded subtraction is back');
 
       // row 64f6cbb7d28f — the pattern heatmap cell title
