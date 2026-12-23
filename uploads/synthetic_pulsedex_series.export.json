@@ -268,106 +268,6 @@
         "undatedKept": 0,
         "orderBasis": "date"
       },
-      "stress": {
-        "label": "Stress",
-        "unit": "",
-        "goodDirection": "down",
-        "evidence": "experimental",
-        "cite": null,
-        "n": 2,
-        "central": {
-          "mean": 51.5,
-          "sd": 7.8,
-          "median": 51.5,
-          "iqr": 5.5,
-          "min": 46,
-          "max": 57,
-          "cv": 15.1
-        },
-        "trend": {
-          "slopePerIndex": 11,
-          "slopePerDay": 9.98,
-          "slopePerRecording": null,
-          "slopeBasis": "day",
-          "r2": 1,
-          "r2date": 1,
-          "mannKendall": {
-            "tau": null,
-            "p": null
-          },
-          "label": "insufficient",
-          "dirDisagree": null
-        },
-        "change": null,
-        "baseline": {
-          "window": null,
-          "mean": null,
-          "sd": null,
-          "zLatest": null,
-          "zItem": null,
-          "zT0Ms": null,
-          "zSaturated": false,
-          "flag": null
-        },
-        "droppedItems": {
-          "n": 0,
-          "undated": 0,
-          "tMs": [],
-          "dates": []
-        },
-        "undatedKept": 0,
-        "orderBasis": "date"
-      },
-      "hrvScore": {
-        "label": "HRV Score",
-        "unit": "",
-        "goodDirection": "up",
-        "evidence": "experimental",
-        "cite": null,
-        "n": 2,
-        "central": {
-          "mean": 34,
-          "sd": 24,
-          "median": 34,
-          "iqr": 17,
-          "min": 17,
-          "max": 51,
-          "cv": 70.7
-        },
-        "trend": {
-          "slopePerIndex": -34,
-          "slopePerDay": -30.85,
-          "slopePerRecording": null,
-          "slopeBasis": "day",
-          "r2": 1,
-          "r2date": 1,
-          "mannKendall": {
-            "tau": null,
-            "p": null
-          },
-          "label": "insufficient",
-          "dirDisagree": null
-        },
-        "change": null,
-        "baseline": {
-          "window": null,
-          "mean": null,
-          "sd": null,
-          "zLatest": null,
-          "zItem": null,
-          "zT0Ms": null,
-          "zSaturated": false,
-          "flag": null
-        },
-        "droppedItems": {
-          "n": 0,
-          "undated": 0,
-          "tMs": [],
-          "dates": []
-        },
-        "undatedKept": 0,
-        "orderBasis": "date"
-      },
       "dfaAlpha1": {
         "label": "DFA α1",
         "unit": "",
@@ -560,9 +460,7 @@
         "weight": 1,
         "lowQuality": false,
         "values": {
-          "lnRMSSD": 3.768,
-          "stress": 46,
-          "hrvScore": 51
+          "lnRMSSD": 3.768
         }
       },
       {
@@ -572,9 +470,7 @@
         "weight": 1,
         "lowQuality": false,
         "values": {
-          "lnRMSSD": 3.005,
-          "stress": 57,
-          "hrvScore": 17
+          "lnRMSSD": 3.005
         }
       }
     ],
@@ -685,8 +581,6 @@
       "specWindows": 1,
       "specBasis": "whole-record",
       "specSpanSec": 1800.5,
-      "stress": 46,
-      "hrv": 51,
       "energy": 36,
       "focus": 44,
       "coherence": 92,
@@ -845,8 +739,6 @@
       "specWindows": 1,
       "specBasis": "whole-record",
       "specSpanSec": 1800.4,
-      "stress": 57,
-      "hrv": 17,
       "energy": 55,
       "focus": 81,
       "coherence": 14,

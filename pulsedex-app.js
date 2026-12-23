@@ -36,8 +36,6 @@ const {
   lnR,
   nu,
   ansBalance,
-  stressEst,
-  hrvEst,
   energyEst,
   focusEst,
   cohEst,
@@ -46,7 +44,6 @@ const {
   periodicBreathingIndex,
   siCalc,
   efcIdx,
-  crsIdx,
   absIdx,
   dfaAlpha1,
   dfaAlpha2,
@@ -1011,22 +1008,18 @@ function calculate() {
   /* The composites refuse on the SAME refusal, mirroring `pulsedex-dsp.js`. `cRm`/`cSd` are null
      exactly when the variability metrics refused: on a long recording they hold the surviving window
      medians and survive a seam, and on a short one they ARE the refused whole-record pair. Feeding a
-     null into the estimators fabricates rather than failing — `stressEst` returns 100 as the
-     1.2295*null term vanishes into its clamp, `hrvEst` returns 0, `energyEst` 1, `focusEst` 0,
+     null into the estimators fabricates rather than failing — `energyEst` returns 1, `focusEst` 0 and
      `cohEst` NaN. The composite is null and `hrvReason` below names why. */
   const _hrvRefused = cRm == null || cSd == null;
   /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF EVERY SCORE SCALE. A series with no
      dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. Each
-     estimator then returns the end of its own range: `stressEst` 100, `hrvEst` 0, `energyEst` 1,
-     `focusEst` 0, `cohEst` 0. A reader sees maximal stress and no readiness, which describes the
-     scale's endpoint rather than the heart. The five scores refuse under their own name, and
+     estimator then returns the end of its own range: `energyEst` 1, `focusEst` 0, `cohEst` 0.
+     That describes the scale's endpoint rather than the heart. The three scores refuse under their own name, and
      `scoreReason` carries it to the banner. The variability rows above KEEP the measured zero, which
      is a real answer about a real series (§∅: a measured zero keeps its grade). */
   const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
   const _scoreRefused = _hrvRefused || _constantTrain;
-  const stress = _scoreRefused ? null : stressEst(cSd, cRm),
-    hrv = _scoreRefused ? null : hrvEst(cSd, cRm, cPn),
-    energy = _scoreRefused ? null : energyEst(cSd, cRm),
+  const energy = _scoreRefused ? null : energyEst(cSd, cRm),
     focus = _scoreRefused ? null : focusEst(cSd, cRm),
     coh = _scoreRefused ? null : cohEst(cRm, cSd);
   const satP = ans.psns >= 100,
@@ -1094,20 +1087,18 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const vo2b = alt.vo2base;
   const vo2a = lnrm == null || vo2b == null ? null : +vo2Adj(vo2b, lnrm).toFixed(1);
   const efc = _scoreRefused ? null : +efcIdx(energy, focus, coh).toFixed(1);
-  const crs = _r1(crsIdx(coh, cRm, cPn, stress), 4);
   const absV = _r1(absIdx(ans.psns, ans.sns), 3);
   /* `fe` divides by `ans.sns + 1`, and `null + 1 === 1` — so an absent sympathetic estimate silently
      became a divisor of 1 and `fe` came out equal to `focus`, a real-looking number derived from a
      measurement that does not exist (DA-V §2.6 F16, same family as absIdx above). */
-  const sfg = _scoreRefused ? null : stress - focus,
-    fe = _scoreRefused || ans.sns == null || !isFinite(ans.sns) ? null : +(focus / (ans.sns + 1)).toFixed(3);
+  const fe = _scoreRefused || ans.sns == null || !isFinite(ans.sns) ? null : +(focus / (ans.sns + 1)).toFixed(3);
   // PNS Efficiency = rMSSD/(SDNN·pNN50-fraction) — divide by the pNN50 FRACTION (cPn/100),
   // matching HRVDex's reference formula (hrvdex-dsp.js d_pns_eff). Omitting the /100 rendered
   // values 100× too small (0.0140 vs HRVDex's 1.3955 on identical RR truth). Guard mirrors
   // HRVDex: null below pNN50<1% (denominator collapse) or non-positive SDNN.
   const pnse = cPn >= 1 && cSd > 0 ? +(cRm / (cSd * (cPn / 100))).toFixed(4) : null;
   const otr = ans.psns && cPn ? +((ans.sns / ans.psns) * (100 / cPn)).toFixed(2) : null;
-  const rsa = +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2);
+  const rsa = sp.hf == null || !(cMeanRR > 0) ? null : +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2); // §∅ — a refused HF or mean interval gives no proxy, never 0
 
   progress(70, 'Advanced / research metrics…');
   /* A3 (Tern batch 69) — THE REFUSAL COVERS EVERY FIGURE OVER THE REFUSED SERIES. The whole-record
@@ -1265,8 +1256,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        number that says so stayed inside the function. The window road publishes the MEDIAN window
        span, which is the span each admitted band median was drawn over. */
     specSpanSec: sp.spanSec,
-    stress,
-    hrv,
     energy,
     focus,
     coherence: coh,
@@ -1298,9 +1287,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     altFactor, // `altitudeVO2` rounds the published factor; a second rounding here is how the roads drifted
     pb,
     efc,
-    crs,
     abs: absV,
-    sfg: _r1(sfg, 1),
     fe,
     pnse,
     otr,
@@ -1378,7 +1365,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   document.getElementById('sidebarDataCard').style.display = 'block';
   document.getElementById('sidebarDataInfo').innerHTML =
     escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
-  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + (clean.nArt ? ' · ' + clean.nArt + ' artifacts corrected (' + clean.pct + '%)' : ' · clean signal'));
+  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + ' · ' + pdSignalLine(lastResult));
   progress(100, 'Done');
   setTimeout(() => {
     document.getElementById('prog').classList.remove('show');
