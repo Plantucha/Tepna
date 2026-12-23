@@ -251,7 +251,7 @@
      → { kind, open, end, attrs: [{ name, value, quote, at, to }] }; `at` and `to` are offsets in `open`,
      `value` is null for a name with no value, and `end` is the index after the `>`. */
   function readTag(html, start) {
-    var head = /^<([a-z][^\s/>]*)/i.exec(html.slice(start, start + 64));
+    var head = /^<\/?([a-z][^\s/>]*)/i.exec(html.slice(start, start + 64));
     var attrRe = /[\s/]*(?:(>)|([^\s/>=][^\s/>=]*|=[^\s/>=]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>][^\s>]*)))?)/g;
     var attrs = [],
       m;
@@ -288,35 +288,46 @@
   function refuseOpenQuote(tag) {
     for (var i = 0; i < tag.attrs.length; i++) if (/["'=<]/.test(tag.attrs[i].name)) throw new Error('build: ' + tag.open + ' has a quote that does not close');
   }
-  /* Each other element. Its open tag is read, so a `<!--` or a `<script` inside one of its values is no markup.
-     The text of a <title> or a <textarea> is no markup in HTML, but it is markup inside an <svg>. This reader
-     keeps no parent, so such a text that holds a comment or one of the three tags stops the build. */
-  function skipOther(html, start) {
-    var tag = readTag(html, start);
+  /* Each other tag, also an end tag. It is read to its end, so a `<!--` or a `<script` inside one of its values
+     is no markup. A browser reads the content of TEXT_ELEMENT_RE as text and ends it at the first end tag. The
+     builder reads that text ALONE first: a comment, a quote or a script that does not close there stops the
+     build, because it would hide the live tags after the end tag. The text of a <title> or a <textarea> is markup
+     inside an <svg>. This reader keeps no parent, so a comment or one of the three tags there stops the build. */
+  var TEXT_ELEMENT_RE = /^(?:title|textarea|noscript|iframe|xmp|noembed|noframes|plaintext)$/;
+  function skipOther(html, tag, isEnd) {
     refuseOpenQuote(tag);
-    if (tag.kind !== 'title' && tag.kind !== 'textarea') return tag.end;
+    if (isEnd || !TEXT_ELEMENT_RE.test(tag.kind)) return tag.end;
     var text = html.slice(tag.end).split(new RegExp('</' + tag.kind + '[\\s/>]', 'i'))[0];
-    if (/<(?:!--|(?:script|style|link)[\s/>])/i.test(text)) throw new Error('build: the text of ' + tag.open + ' holds markup \u2014 a browser reads it as text or as a tag, by the parent');
+    if (/^t/.test(tag.kind) && /<(?:!--|(?:script|style|link)[\s/>])/i.test(text))
+      throw new Error('build: the text of ' + tag.open + ' holds markup \u2014 a browser reads it as text or as a tag, by the parent');
+    try {
+      eachTag(text, function () {});
+    } catch (e) {
+      throw new Error('build: the text of ' + tag.open + ' ends at the first end tag, and a part of it does not close there \u2014 ' + e.message);
+    }
     return tag.end;
   }
   /* Each <script>, <style> and <link> of the source, in order. A script or style tag also carries `body` and
      `close`, the index after its end tag. The scan continues after that end tag, so a tag inside a string
      of app code is never read, and it steps over a comment. A browser also ends a comment at `<!-->`,
      `<!--->` and `--!>`, and a tag after one of them is live. The tag name ends at a space, a `/` or a
-     `>`, so `<style-guide>` is no style. */
+     `>`, so `<style-guide>` is no style.
+     It reads each other tag to its end (`skipOther`), because `<!--` starts a comment only in plain content.
+     A `<![` section stops the build. */
   function eachTag(html, visit) {
-    var tagRe = /<!--(?:-?>|[\s\S]*?--!?>)|<!--|<[a-z][^\s/>]*/gi,
+    var markRe = /<!--(?:-?>|[\s\S]*?--!?>)|<!--|<!\[|<[!?][^>]*>|<\/?[a-z]/gi,
       m;
-    for (m = tagRe.exec(html); m !== null; m = tagRe.exec(html)) {
+    for (m = markRe.exec(html); m !== null; m = markRe.exec(html)) {
       if (m[0] === '<!--') throw new Error('build: the comment at ' + m.index + ' does not close \u2014 a browser reads no tag after it');
-      if (m[0].charAt(1) === '!') continue;
-      if (!/^<(?:script|style|link)$/i.test(m[0])) {
-        tagRe.lastIndex = skipOther(html, m.index);
-        continue;
-      }
+      if (m[0] === '<![') throw new Error('build: a "<![" section at ' + m.index + ' is not read \u2014 it can hide a tag');
+      if (/^<[!?]/.test(m[0])) continue;
       var tag = readTag(html, m.index);
       tag.start = m.index;
       tag.close = tag.end;
+      if (m[0].charAt(1) === '/' || !/^(?:script|style|link)$/.test(tag.kind)) {
+        markRe.lastIndex = skipOther(html, tag, m[0].charAt(1) === '/');
+        continue;
+      }
       if (tag.kind !== 'link') {
         var cm = html.slice(tag.end).match(new RegExp('</' + tag.kind + '\\s*>', 'i'));
         if (!cm) throw new Error('build: unterminated <' + tag.kind + '> element at ' + tag.start);
@@ -325,7 +336,7 @@
         if (tag.kind === 'script') refuseNestedScript(tag.open, tag.body);
       }
       visit(tag);
-      tagRe.lastIndex = tag.close;
+      markRe.lastIndex = tag.close;
     }
   }
 
@@ -596,11 +607,14 @@
       throw new Error('build: the hash reader takes ' + hashed.length + ' blocks and a browser reads ' + live + ' \u2014 a comment or a text holds a block with data-inline-src');
   }
 
-  /* THE PAGE IS ONE FILE. A reference to a second file can also sit inside a block that the builder did
+  /* THE PAGE HOLDS ALL OF ITS CODE AND STYLE. A reference to a second file can also sit inside a block that the builder did
      inline, or in a link that it keeps: an `@import` or a `url()` in CSS, an `import()` in a script, a
      module script with its own body, a preload. This reads the OUTPUT, so it sees each block.
-     A link stays only with a kind that loads no code and no style. An unknown kind stops the build.
-     THE LIMITS. The script test is a pattern and no parser. It finds `import(` and `import ("x")`, also in
+     A link stays only with a kind that loads no code and no style, or with no kind: a browser loads
+     nothing for that one. An unknown kind stops the build.
+     THE LIMITS. It reads the script, style and link tags only. An `<img>`, an `<iframe>`, an `<object>`,
+     an `<embed>`, an SVG `<use>`, a `style="…"` attribute, a refresh in a `<meta>` and an icon can each
+     name a second file, and none of them stops the build. The script test is a pattern and no parser. It finds `import(` and `import ("x")`, also in
      a comment or a string, and it leaves `import (x)` with a space alone, because a comment can say that.
      It does not read `new Worker`, `importScripts` or `fetch`. The CSS test does not read `image-set()`
      with a plain string, or an escaped `@import`. */

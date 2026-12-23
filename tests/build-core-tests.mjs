@@ -229,6 +229,49 @@ async function main() {
     ok(quote.err.includes('<p title="a><script src="x.js">') || quote.err.includes('a quote that does not close'), 'a quote with no end in another tag stops the build', quote.html);
     const css = run(shell('<script src="x.js">', '<link rel="stylesheet" href="s.css">'), { 'x.js': 'var x=1;', 's.css': 'p::before{content:"<!--<script "}' });
     ok(css.html.includes('content:"<!--<script "}</style>'), 'a style body has no script state, so that text in it builds', css.err);
+    /* `<!--` is text inside an attribute value, so the tag after it is live and is read as such. */
+    const wraps = [
+      ['<div title="<!--">x</div>', '<i title="-->">y</i>'],
+      ["<div title='<!--'>x</div>", '<!-- b -->'],
+      ['</div title="<!--">', '<!-- b -->'],
+      ['<!doctype html "<!--">', '<!-- b -->'],
+      ['<?a <!-- >', '<!-- b -->']
+    ];
+    for (const [before, after] of wraps) {
+      const at = JSON.stringify(before);
+      ok(run(shell(before + '<script src="x.js"></scr' + 'ipt>' + after)).html.includes('>var x=1;</scr' + 'ipt>'), 'a script after ' + at + ' is inlined');
+      ok(run(shell(before + '<script>var z=1;</scr' + 'ipt>' + after)).html.includes('data-inline-src="inline:script:0"'), 'an inline script after ' + at + ' gets a name');
+      ok(run(shell(before + '<script src="https://a.invalid/x.js"></scr' + 'ipt>' + after)).err !== '', 'a remote script after ' + at + ' stops the build');
+      ok(run(shell(before + '<link rel="stylesheet" href="https://a.invalid/x.css">' + after)).err !== '', 'a remote style after ' + at + ' stops the build');
+    }
+    /* The content of these elements is text, or markup in an SVG title: a comment start there stops the build. */
+    for (const el of ['title', 'TITLE', 'textarea', 'noscript', 'iframe', 'xmp', 'noembed', 'noframes', 'plaintext']) {
+      const r = run(shell('<' + el + '><!--</' + el + '><script src="x.js"></scr' + 'ipt><p>--></p>'));
+      ok(/holds markup|does not close there/.test(r.err), 'a comment start inside <' + el + '> stops the build', r.err || r.html);
+      const plain = run(shell('<' + el + '>a</' + el + '><!-- b --><script src="x.js"></scr' + 'ipt>'));
+      ok(plain.html.includes('>var x=1;</scr' + 'ipt>'), 'a comment after </' + el + '> is a comment', plain.err);
+    }
+    /* The text of these elements ends at the FIRST end tag, so a comment or a quote that runs over it hides a live script. */
+    const live = '<script>live()' + END;
+    for (const el of ['noscript', 'iframe', 'xmp', 'noembed', 'noframes', 'title', 'textarea']) {
+      for (const [open, shut] of [
+        ['<!-- x ', ' -->'],
+        ["<b a='", "'>"],
+        ['</b a="', '">'],
+        ['<b a=', '>']
+      ]) {
+        const r = run(shell('<' + el + '>' + open + '</' + el + '>' + live + shut));
+        if (open === '<b a=') ok(r.err !== '' || r.html.includes('data-inline-src="inline:script:0">live()'), 'a value with no quote hides no script after </' + el + '>', r.html);
+        else ok(/holds markup|does not close there/.test(r.err), 'text that runs over </' + el + '> stops the build: ' + JSON.stringify(open), r.err || r.html);
+      }
+      const whole = run(shell('<' + el + '><b a="x">y</b></' + el + '>' + live));
+      ok(whole.html.includes('data-inline-src="inline:script:0">live()'), 'CONTROL · a script after a whole <' + el + '> text gets a name', whole.err);
+    }
+    const kept = run(shell('<noscript><!-- a --><p>Scripts are off.</p></noscript>' + live));
+    ok(kept.html.includes('<noscript><!-- a --><p>') && kept.html.includes('inline:script:0'), 'CONTROL · a comment that closes inside <noscript> builds', kept.err);
+    ok(run(shell('<svg><title><script src="https://a.invalid/x.js"></scr' + 'ipt></title></svg>')).err !== '', 'a remote script inside an SVG title stops the build');
+    ok(/section/.test(run(shell('<svg><![CDATA[ > <!-- ]]></svg><script src="x.js"></scr' + 'ipt><p>--></p>')).err), 'a CDATA section stops the build');
+    for (const link of ['<link href="x.png">', '<link rel="" href="x.png">']) ok(run(shell(link)).html.includes(link), link + ' has no kind and stays as it is');
     /* ONE READER of the open tag. Each form below went through a pattern on the raw tag: the reference stayed
        in the output, the wrong file went in, or a legal page stopped the build. */
     const SRC = 'data-inline-src="x.js"';
