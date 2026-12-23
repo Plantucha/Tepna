@@ -974,10 +974,12 @@ body[data-mode="advanced"] .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="research"]  { display:block !important; }
 
-/* chart-wrap cards use block layout — same override so they participate in chart-grid cleanly */
+/* A chart card is a flex column at each depth (`.chart-wrap{display:flex!important}` below). That rule
+   comes later with the same weight as the hide rule above, so a tagged card needs its own hide rule. */
+.chart-wrap[data-tier="secondary"], .chart-wrap[data-tier="research"] { display:none !important; }
 body[data-mode="advanced"] .chart-wrap[data-tier="secondary"],
 body[data-mode="research"]  .chart-wrap[data-tier="secondary"],
-body[data-mode="research"]  .chart-wrap[data-tier="research"]  { display:block !important; }
+body[data-mode="research"]  .chart-wrap[data-tier="research"]  { display:flex !important; }
 /* the Readiness block of the hero is a centred column; the pill of a night row is inline */
 body[data-mode="advanced"] .readiness-lower[data-tier="secondary"],
 body[data-mode="research"]  .readiness-lower[data-tier="secondary"],
@@ -4071,6 +4073,12 @@ function _oxyFmtDurMin(m) {
   var mm = Math.round(m % 60);
   return Math.floor(m / 60) + 'h' + (mm < 10 ? '0' : '') + mm + 'm';
 }
+/* The shell's own setter. The block below called `safeSet`, a helper that no file defines, so the
+   first line threw, `catch(_se) {}` hid it, and the sidebar and the phone header never got a value. */
+function _oxySetEl(id, prop, value) {
+  var el = document.getElementById(id);
+  if (el) el[prop] = value;
+}
 var _origRenderAll = renderAll;
 renderAll = function() {
   try { _origRenderAll(); } catch(e) { throw e; }
@@ -4080,16 +4088,16 @@ renderAll = function() {
       // nights sorted DESC above; [0] = most recent
       var last = nights[0];
       var lastDate = last.date || '';
-      safeSet('sidebarStatus','textContent','Data Loaded');
-      safeSet('sidebarInfo','innerHTML', nights.length + ' night' + (nights.length>1?'s':'') + ' · 75+ metrics<br>Last: ' + escHTML(lastDate));
-      safeSet('topbarSub','textContent','Overnight Analysis · ' + nights.length + ' session' + (nights.length>1?'s':'') + ' · ' + lastDate);
+      _oxySetEl('sidebarStatus','textContent','Data Loaded');
+      _oxySetEl('sidebarInfo','innerHTML', nights.length + ' night' + (nights.length>1?'s':'') + ' · 75+ metrics<br>Last: ' + escHTML(lastDate));
+      _oxySetEl('topbarSub','textContent','Overnight Analysis · ' + nights.length + ' session' + (nights.length>1?'s':'') + ' · ' + lastDate);
       // ODI-4 badge (sidebar + mobile sticky header)
       var _odi = _oxyHeadOdi(last);
       var _odiBand = _oxyOdiBand(_odi);
       var _odiCol = _odiBand === 'good' ? 'var(--status-ok)' : _odiBand === 'warn' ? 'var(--status-caution)' : _odiBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
       var _odiLabel = (typeof evBadge === 'function' ? evBadge('ODI-4') : '') + 'ODI-4 /h';
-      safeSet('srbLabel','innerHTML', _odiLabel);
-      safeSet('mshLabel','innerHTML', _odiLabel);
+      _oxySetEl('srbLabel','innerHTML', _odiLabel);
+      _oxySetEl('mshLabel','innerHTML', _odiLabel);
       var rbEl = document.getElementById('sidebarReadinessBadge');
       var scoreEl = document.getElementById('srbScore');
       var noteEl  = document.getElementById('srbNote');
@@ -4112,7 +4120,7 @@ renderAll = function() {
       var mshSpo2  = document.getElementById('mshSpo2');
       var mshRmssd = document.getElementById('mshRmssd');
       var mshSleep = document.getElementById('mshSleep');
-      if(mshSpo2  && last.stats)  mshSpo2.textContent  = (last.stats.meanSpo2||'—') + '%';
+      if(mshSpo2  && last.stats)  mshSpo2.textContent  = last.stats.meanSpo2 == null ? '—' : last.stats.meanSpo2 + '%';
       if(mshRmssd && last.hrv)    mshRmssd.textContent = (last.hrv.rmssd||'—');
       if(mshSleep && last.stats)  mshSleep.textContent = _oxyFmtDurMin(last.stats.durationMin);
     }
@@ -4120,6 +4128,9 @@ renderAll = function() {
   // Re-apply mode state to newly rendered night rows + accordions
   if (window.syncAccordions) syncAccordions();
 };
+/* The engine draws through the hook that `oxydex-render.js` set, and that hook held the function from
+   before this override. So the engine gets the override too, or a loaded file never reaches it. */
+if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ renderAll: renderAll });
 
 // ── Mobile nav scroll-to-section (Section 7 / 13) ───────────────
 function mobileNavTo(sectionId, btn) {

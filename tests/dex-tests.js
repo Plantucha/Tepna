@@ -177897,6 +177897,54 @@
         T.eq('ABS-OX-1 · an absent index has no band', F.b(null), null);
         T.eq('ABS-OX-1 · the bands change at 5 and at 15', [0, 4.9, 5, 14.9, 15].map(F.b).join(' '), 'good good warn warn bad');
 
+        // ── the block that paints the two surfaces, executed over a stub page ────────────────────
+        var pa = shell.indexOf('\nfunction _oxySetEl('),
+          pb = pa < 0 ? -1 : shell.indexOf('// ── Mobile nav scroll-to-section', pa);
+        T.ok('the paint block sliced', pa >= 0 && pb > pa);
+        if (pa >= 0 && pb > pa) {
+          var pels = {},
+            hooked = null;
+          var pdoc = {
+            getElementById: function (id) {
+              return (pels[id] = pels[id] || { textContent: '', innerHTML: '', className: '', style: {}, classList: { add: function () {}, remove: function () {} } });
+            }
+          };
+          var pwin = {
+            OxyDex: {
+              setHooks: function (h) {
+                hooked = h.renderAll;
+              }
+            }
+          };
+          var store = {};
+          new Function('renderAll', 'allNights', 'document', 'window', 'evBadge', 'escHTML', ['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + shell.slice(pa, pb))(
+            function () {},
+            store,
+            pdoc,
+            pwin,
+            function (l) {
+              return '[' + l + ']';
+            },
+            String
+          );
+          T.eq('the engine hook gets the override, so a loaded file reaches the shell', typeof hooked, 'function');
+          if (typeof hooked === 'function') {
+            store.a = { date: '2026-11-01', odi4: { rate: 7.2 }, stats: { meanSpo2: 95.5, durationMin: 466 }, hrv: { rmssd: 31 } };
+            hooked();
+            T.eq('the sidebar and the phone header print the ODI-4', pels.srbScore.textContent + ' ' + pels.mshScore.textContent, '7.2 7.2');
+            T.eq('…with its disc', pels.srbLabel.innerHTML, '[ODI-4]ODI-4 /h');
+            T.eq('…and the status, SpO₂ and Sleep text', [pels.sidebarStatus.textContent, pels.mshSpo2.textContent, pels.mshSleep.textContent].join(' '), 'Data Loaded 95.5% 7h46m');
+            store.b = { date: '2026-11-02', odi4: { rate: null }, stats: { meanSpo2: null, durationMin: null } };
+            hooked();
+            T.eq(
+              'a later night with no index prints em-dashes, not the value of the night before',
+              [pels.srbScore.textContent, pels.mshScore.textContent, pels.mshSpo2.textContent].join(' '),
+              '— — —'
+            );
+            T.eq('…and the note says why', pels.srbNote.textContent, 'Not scored · 2026-11-02');
+          }
+        }
+
         // ── ABS-OX-2 · the unmeasured duration the DSP writes (`_durBad`) ─────────────────────
         T.eq('ABS-OX-2 · an unmeasured duration is named, never printed as 0h00m', F.d(null), '—');
         T.eq('ABS-OX-2 · …and so is undefined', F.d(undefined), '—');
@@ -178001,6 +178049,10 @@
         var stab = paint({ date: '2026-11-01', stats: {}, odi4: { rate: 3 }, stab: { score: 64, grade: 'Fair' } });
         T.ok('OxyDex · with no readiness block, the Advanced block names the Stability Score', /readiness-lower.*\[Sleep Stability\]Stability Score · no readiness block.*64%/.test(stab), stab);
       }
+      T.ok(
+        'OxyDex · a tagged chart card has its own hide rule, because `.chart-wrap` is flex !important',
+        /\.chart-wrap\[data-tier="secondary"\], \.chart-wrap\[data-tier="research"\] \{ display:none !important; \}/.test((env.srcHtml || {})['OxyDex.src.html'] || '')
+      );
       T.ok('OxyDex · the trend chart of Readiness is Advanced', OX.indexOf('id="sec-karv" data-tier="secondary"') > 0);
       T.ok('OxyDex · the pill of a night row is Advanced', /nr-readiness-pill ' \+ stsCls\(readCls\) \+ '" data-tier="secondary"/.test(OX));
       T.ok('OxyDex · the training-zone section is Advanced', /<div class="sec-section" data-tier="secondary">';\s*html \+= '<div class="sec-label">🏋️ Next-Day Training Zones/.test(OX));
@@ -178078,7 +178130,8 @@
         T.eq('GlucoDex · the tile prints the index', tile({ gri: 27.4 }).v, 27.4);
         T.eq('GlucoDex · a measured 0 stays 0', tile({ gri: 0 }).v, 0);
         T.eq('GlucoDex · an absent index prints the em-dash', tile({ gri: null }).v, '—');
-        T.ok('GlucoDex · the tile states its two limits', /adults on insulin/.test(tile({ gri: 1 }).sub) && /no outcome study/.test(tile({ gri: 1 }).sub), tile({ gri: 1 }).sub);
+        T.ok('GlucoDex · the tile states the population of the fit', /adults on insulin/.test(tile({ gri: 1 }).sub), tile({ gri: 1 }).sub);
+        T.ok('GlucoDex · …and it does not deny the outcome study that exists (doi 10.1111/dom.15068)', !/no outcome study/i.test(GA));
         T.eq('GlucoDex · the tile gives no severity', tile({ gri: 80 }).s, 'neutral');
       }
       T.ok('GlucoDex · no tile shows the Stability Score', !/\{ l: 'Stability Score'/.test(GA));

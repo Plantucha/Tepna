@@ -575,10 +575,9 @@ import './glucodex-profile.js';
     const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
-      /* The GRI tile states its two limits: the authors fitted the index to the ratings of traces of
-         adults on insulin, and no outcome study supports it yet. So the tile gives the number with no
-         severity colour. The Stability Score moved to the Full Metrics Table (owner ruling 2026-12-23). */
-      { l: 'GRI', v: r.gri == null ? '—' : r.gri, sub: '0–100, lower is better · fitted to adults on insulin · no outcome study yet', s: 'neutral' },
+      /* The GRI tile states its limit: the authors fitted the index to the ratings of traces of adults
+         on insulin. So the tile gives the number with no severity colour. The Stability Score moved to the Full Metrics Table (owner ruling 2026-12-23). */
+      { l: 'GRI', v: r.gri == null ? '—' : r.gri, sub: '0–100, lower is better · fitted to adults on insulin', s: 'neutral' },
       {
         l: gmiLabel(r),
         v: UI.pctText(r.gmi),
