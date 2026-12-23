@@ -83,8 +83,20 @@ def _device_iso(host_s, ahead_s):
     return datetime.datetime.fromtimestamp(host_s + ahead_s, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+_SLEEPS = {"n": 0}
+SLEEP_CAP = 50
+
+
+@pytest.fixture(autouse=True)
+def _fresh_sleep_count():
+    _SLEEPS["n"] = 0
+
+
 async def _no_sleep(_s):
-    return None
+    """No wait. It also bounds the read loop: a loop that does not stop at its count fails here,
+    where an unbounded loop would only run until the time cap of the gate."""
+    _SLEEPS["n"] += 1
+    assert _SLEEPS["n"] <= SLEEP_CAP, "run_clock did not stop at its count"
 
 
 def test_run_clock_collects_anchors_and_reports_offset():
@@ -250,6 +262,7 @@ def test_run_clock_journals_the_row_in_UTC_and_hands_every_seam_its_own_argument
         return _device_iso(BASE, 1260)  # the device runs 21 min fast, as the header's example does
 
     async def sleep(interval):
+        assert "slept" not in seen, "a count of 1 is one read and one wait"
         seen["slept"] = interval
 
     def make_sidecar(path):

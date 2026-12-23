@@ -138,9 +138,8 @@ def _frames_of(b: bytes, meas: int, lo: int, hi: int) -> list[tuple[int, int, in
     frame follows the held one in less than 60 s, the two are accepted together. One held frame with
     no witness is not accepted, because a payload byte gives the same shape by chance."""
     found: list[tuple[int, int, int]] = []
-    prev = None
-    held = None
-    for i in range(0, max(0, len(b) - 10)):
+    prev = held = None
+    for i in range(len(b) - 10):
         if b[i] != meas:
             continue
         ns = struct.unpack_from("<Q", b, i + 1)[0]

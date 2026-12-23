@@ -22,6 +22,11 @@ def test_night_key_accepts_the_shapes_that_actually_occur():
     assert ci.night_key("2026-08-27 22:14") == "20260827"
 
 
+def test_a_14_digit_run_with_a_bad_clock_does_not_end_the_search():
+    """The run is passed over, and the whole run of 8 after it still gives the night."""
+    assert ci.night_key("20260827996100_20260828") == "20260828"
+
+
 def test_a_DIGIT_BEARING_PREFIX_does_not_corrupt_the_night():
     """⚠️ REGRESSION PAIR — each half alone is satisfied by a version that breaks the other, which is
     exactly what happened.
