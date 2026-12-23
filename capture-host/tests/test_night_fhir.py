@@ -172,3 +172,13 @@ def test_a_second_export_never_adds_its_lines_to_the_first(tmp_path):
     F.export_night(str(d), str(tmp_path / "out"), 0, "stated")
     with pytest.raises(FileExistsError):
         F.export_night(str(d), str(tmp_path / "out"), 0, "stated")
+
+
+def test_another_zone_offset_gives_other_identifiers(tmp_path):
+    # The same file with a corrected offset holds other times, so a server must not take it for the old resources.
+    d = night(tmp_path, ["22:00:00 02/01/2026,97,58,0"], offsets=())
+    ids = [
+        {r["id"] for r in run(d, tmp_path / m, "--utc-offset-min", m)[1]["Observation.oxygen-saturation.ndjson"]}
+        for m in ("0", "60")
+    ]
+    assert len(ids[0]) == len(ids[1]) == 1 and not ids[0] & ids[1]
