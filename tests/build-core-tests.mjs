@@ -201,6 +201,34 @@ async function main() {
       const r = run(shell(el + '<script src="x.js">'));
       ok(r.html.includes(el + '<script data-inline-src="x.js">var x=1;' + END), 'a custom element is no script and no style: ' + JSON.stringify(el), r.err || r.html);
     }
+    /* THE EXTRACTOR AGAINST THE BROWSER. The hash reader is a pattern: it knows no comment and no string. A
+       block that only the hash reader sees put a second text under one name, and the page hash moved. */
+    const named = (n, body) => '<script data-inline-src="' + n + '">' + body + END;
+    for (const [src, says, assets] of [
+      [shell('<script src="x.js">', '<!-- ' + named('x.js', 'var x=2;') + ' -->'), 'takes 2 blocks and a browser reads 1'],
+      [shell('<script src="x.js">', '<!-- ' + named('x.js', 'var x=1;') + ' -->'), 'takes 2 blocks and a browser reads 1'],
+      [shell('<script src="x.js">', '<!-- <style data-inline-src="s.css">p{}</style> -->'), 'takes 2 blocks and a browser reads 1'],
+      [shell('<script src="x.js">', '<!-- <script data-inline-src="x.js"> -->'), 'no hash covers it'],
+      [shell('<script src="x.js">') + '<link rel="stylesheet" href="s.css">', 'no hash covers it', { 'x.js': 'var t=\'<style data-inline-src="q">\';', 's.css': 'p{color:red}' }]
+    ]) {
+      const r = run(src, assets);
+      ok(r.err.includes(says), 'a block that only the hash reader sees stops the build: ' + JSON.stringify(src), r.err || 'built');
+    }
+    const plain = run(shell('<script src="x.js">', '<!-- <script>var x=2;' + END + ' -->'));
+    ok(plain.html.includes('>var x=1;' + END), 'CONTROL · a comment that holds a script with no block name builds', plain.err);
+    /* A VALUE OF ANOTHER TAG is no markup, and the text of a title or a textarea has two readings. */
+    for (const el of ['<meta name="d" content="a <!-- b">', "<p title='<script src=y.js>'></p>", '<i x="-->"></i>', '<title>a < b</title>', '<TEXTAREA>a</TEXTAREA >']) {
+      const r = run(shell(el + '<script src="x.js">'));
+      ok(r.html.includes(el + '<script data-inline-src="x.js">var x=1;' + END), 'a value or a text of another tag is not read as a tag: ' + JSON.stringify(el), r.err || r.html);
+    }
+    for (const el of ['<title>a <!-- b</title>', '<textarea><script src="x.js">' + END + '</textarea>', '<svg><title><link rel="stylesheet" href="s.css"></title></svg>']) {
+      const r = run(shell('<script src="x.js">', el));
+      ok(r.err.includes('holds markup'), 'markup in the text of a title or a textarea stops the build: ' + JSON.stringify(el), r.err || 'built');
+    }
+    const quote = run(shell('<p title="a><script src="x.js">'));
+    ok(quote.err.includes('<p title="a><script src="x.js">') || quote.err.includes('a quote that does not close'), 'a quote with no end in another tag stops the build', quote.html);
+    const css = run(shell('<script src="x.js">', '<link rel="stylesheet" href="s.css">'), { 'x.js': 'var x=1;', 's.css': 'p::before{content:"<!--<script "}' });
+    ok(css.html.includes('content:"<!--<script "}</style>'), 'a style body has no script state, so that text in it builds', css.err);
     /* ONE READER of the open tag. Each form below went through a pattern on the raw tag: the reference stayed
        in the output, the wrong file went in, or a legal page stopped the build. */
     const SRC = 'data-inline-src="x.js"';

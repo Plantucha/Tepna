@@ -285,17 +285,35 @@
   function refuseNestedScript(name, text) {
     if (/<!(?=--)(?:(?!-->)[\s\S])*?<script[\s/>]/i.test(text)) throw new Error('build: ' + name + ' holds "<!--" and then "<script" \u2014 a browser does not end the block at the next end tag');
   }
+  function refuseOpenQuote(tag) {
+    for (var i = 0; i < tag.attrs.length; i++) if (/["'=<]/.test(tag.attrs[i].name)) throw new Error('build: ' + tag.open + ' has a quote that does not close');
+  }
+  /* Each other element. Its open tag is read, so a `<!--` or a `<script` inside one of its values is no markup.
+     The text of a <title> or a <textarea> is no markup in HTML, but it is markup inside an <svg>. This reader
+     keeps no parent, so such a text that holds a comment or one of the three tags stops the build. */
+  function skipOther(html, start) {
+    var tag = readTag(html, start);
+    refuseOpenQuote(tag);
+    if (tag.kind !== 'title' && tag.kind !== 'textarea') return tag.end;
+    var text = html.slice(tag.end).split(new RegExp('</' + tag.kind + '[\\s/>]', 'i'))[0];
+    if (/<(?:!--|(?:script|style|link)[\s/>])/i.test(text)) throw new Error('build: the text of ' + tag.open + ' holds markup \u2014 a browser reads it as text or as a tag, by the parent');
+    return tag.end;
+  }
   /* Each <script>, <style> and <link> of the source, in order. A script or style tag also carries `body` and
      `close`, the index after its end tag. The scan continues after that end tag, so a tag inside a string
      of app code is never read, and it steps over a comment. A browser also ends a comment at `<!-->`,
      `<!--->` and `--!>`, and a tag after one of them is live. The tag name ends at a space, a `/` or a
      `>`, so `<style-guide>` is no style. */
   function eachTag(html, visit) {
-    var tagRe = /<!--(?:-?>|[\s\S]*?--!?>)|<!--|<(?:script|style|link)(?=[\s/>])/gi,
+    var tagRe = /<!--(?:-?>|[\s\S]*?--!?>)|<!--|<[a-z][^\s/>]*/gi,
       m;
     for (m = tagRe.exec(html); m !== null; m = tagRe.exec(html)) {
       if (m[0] === '<!--') throw new Error('build: the comment at ' + m.index + ' does not close \u2014 a browser reads no tag after it');
       if (m[0].charAt(1) === '!') continue;
+      if (!/^<(?:script|style|link)$/i.test(m[0])) {
+        tagRe.lastIndex = skipOther(html, m.index);
+        continue;
+      }
       var tag = readTag(html, m.index);
       tag.start = m.index;
       tag.close = tag.end;
@@ -448,6 +466,9 @@
   function assertSafe(name, text) {
     if (/<\/script[\s/>]/i.test(text)) throw new Error('build: "' + name + '" contains a </script> terminator — cannot inline verbatim (brief A.2 step 2). Escape as <\\/script>.');
     if (/<\/style[\s/>]/i.test(text)) throw new Error('build: "' + name + '" contains a </style> terminator — cannot inline verbatim (brief A.2 step 2).');
+  }
+  function assertSafeScript(name, text) {
+    assertSafe(name, text);
     refuseNestedScript('"' + name + '"', text);
   }
 
@@ -538,8 +559,8 @@
      inside an `<svg>` takes its file from `href` or `xlink:href`, and the readers here know `src` only. */
   function refuseAmbiguous(tag) {
     var seen = {};
+    refuseOpenQuote(tag);
     tag.attrs.forEach(function (a) {
-      if (/["'=<]/.test(a.name)) throw new Error('build: ' + tag.open + ' has a quote that does not close');
       if (Object.prototype.hasOwnProperty.call(seen, a.name)) throw new Error('build: ' + tag.open + ' has two "' + a.name + '" attributes');
       seen[a.name] = true;
       if (tag.kind === 'script' && (a.name === 'href' || a.name === 'xlink:href')) refuseUnread(tag, 'src');
@@ -556,12 +577,23 @@
       if (tag.kind !== 'link' && (inName || inValue)) throw new Error('build: ' + tag.open + ' carries the text "data-inline-src" \u2014 the hash reader takes the block name from it');
     });
   }
-  /* The output, read by the EXTRACTOR and not by the reader above: a script or style tag that the extractor
-     does not take out carries code that no hash covers. */
+  /* The output, read by the EXTRACTOR and by the reader above. The two must take the same blocks, name by name
+     and text by text. A script or style tag that the extractor does not take carries code that no hash
+     covers. The extractor knows no comment and no string, so it can also take a block that no browser runs,
+     and one name then has two texts. */
   function refuseUnhashed(html) {
-    eachTag(html.replace(INLINE_SCRIPT_RE, '').replace(INLINE_STYLE_RE, ''), function (tag) {
-      if (tag.kind !== 'link' || isStylesheet(tag)) throw new Error('build: ' + tag.open + ' stays in the output, and no hash covers it');
+    var hashed = plainInlineAssets(html),
+      live = 0;
+    eachTag(html, function (tag) {
+      var own = attrOf(tag, 'data-inline-src');
+      var covered = function (a) {
+        return !!own && a.name === own.value && a.text === tag.body;
+      };
+      if (tag.kind === 'link' ? isStylesheet(tag) : !hashed.some(covered)) throw new Error('build: ' + tag.open + ' stays in the output, and no hash covers it');
+      if (tag.kind !== 'link') live++;
     });
+    if (hashed.length !== live)
+      throw new Error('build: the hash reader takes ' + hashed.length + ' blocks and a browser reads ' + live + ' \u2014 a comment or a text holds a block with data-inline-src');
   }
 
   function build(opts) {
@@ -609,13 +641,13 @@
           var ref = plainRef(srcAttr);
           if (!ref) refuseUnread(tag, 'src'); // another spelling, or a source that is not local
           if (!(ref in assets)) throw new Error('build: missing asset text for script "' + ref + '"');
-          assertSafe(ref, assets[ref]);
+          assertSafeScript(ref, assets[ref]);
           var rest = openTag.slice(0, srcAttr.at) + openTag.slice(srcAttr.to);
           out += rest.replace(/^<script/i, '<script data-inline-src="' + ref + '"') + assets[ref] + '</script>';
           assetNames.push(ref);
         } else {
           var nm = 'inline:script:' + ci++;
-          assertSafe(nm, body);
+          assertSafeScript(nm, body);
           out += openTag.replace(/^<script/i, '<script data-inline-src="' + nm + '"') + body + '</script>';
           assetNames.push(nm);
         }
