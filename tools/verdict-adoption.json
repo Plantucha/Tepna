@@ -4234,6 +4234,11 @@
      "--verdict-sample"
     ]
    }
+  },
+  "tools/merge-base.mjs": {
+   "bin": "word-only",
+   "status": "exempt",
+   "reason": "selftest assertion printer \u2014 the machine-readable result is the exit code and the `all N selftests passed` line that selftest-all parses; not a verdict about data"
   }
  }
 }
