@@ -61479,14 +61479,43 @@
             var one = inUnit(2, 3, 4, 0.42, 0, 0, u);
             T.ok('pairwise · unit ' + u + ' · the one-root triple solves', one.ok === true, one.reason || 'ok');
             T.approx('pairwise · unit ' + u + ' · σ is in the unit of the caller (a)', one.a / u, 2, 1e-6);
+            T.approx('pairwise · unit ' + u + ' · σ is in the unit of the caller (b)', one.b / u, 3, 1e-6);
             T.approx('pairwise · unit ' + u + ' · σ is in the unit of the caller (c)', one.c / u, 4, 1e-6);
+            // Each number of a refusal is in the unit of the caller too: every σ of every root, and its text.
+            T.ok(
+              'pairwise · unit ' + u + ' · each root reproduces the variance of the caller',
+              (two.roots || []).length > 1 &&
+                two.roots.every(function (r) {
+                  return Math.abs((r.a * r.a + r.b * r.b - 2 * 0.6 * r.a * r.b) / (u * u) - (1.5 * 1.5 + 1.5 * 1.5 - 2 * 0.6 * 1.5 * 1.5)) < 1e-6;
+                }),
+              JSON.stringify(two.roots)
+            );
+            T.ok(
+              'pairwise · unit ' + u + ' · the reason quotes the same roots',
+              (two.roots || []).every(function (r) {
+                return [r.a, r.b, r.c].every(function (q) {
+                  return two.reason.indexOf(q >= 0.01 ? q.toFixed(4) : q.toPrecision(5)) >= 0;
+                });
+              }),
+              two.reason
+            );
             T.approx('pairwise · unit ' + u + ' · the classic σ is in the unit of the caller', one.classic.c / u, Math.sqrt((20 + 25 - (13 - 2 * 0.42 * 6)) / 2), 1e-6);
+            T.approx('pairwise · unit ' + u + ' · …its a', one.classic.a / u, Math.sqrt((13 - 2 * 0.42 * 6 + 20 - 25) / 2), 1e-6);
+            T.approx('pairwise · unit ' + u + ' · …its b', one.classic.b / u, Math.sqrt((13 - 2 * 0.42 * 6 + 25 - 20) / 2), 1e-6);
             T.ok('pairwise · unit ' + u + ' · the residual is in the squared unit of the caller', one.residual < 1e-6 * u * u, one.residual);
           });
           // Zero variances came back `ok: true` with σ = 5e-7, the place where the descent stopped.
           var zero = S.tchSigmasPairwiseFromVars(0, 0, 0, { bc: 0.2 });
           T.eq('pairwise · three zero variances give no σ', zero.ok, false);
           T.ok('pairwise · …and the reason names them', /variance is 0/.test(zero.reason), zero.reason);
+          // The residual in the text of a refused descent is in the squared unit of the caller.
+          var resOf = function (u) {
+            var no = S.tchSigmasPairwiseFromVars(0.5 * u * u, u * u, 9 * u * u, { ab: 0.3, bc: 0.7 });
+            return Number((/residual ([0-9.e+-]+)/.exec(no.reason || '') || [])[1]);
+          };
+          T.ok('pairwise · the quoted residual scales with the unit', resOf(1) > 0 && Math.abs(resOf(1024) / resOf(1) / (1024 * 1024) - 1) < 0.02, resOf(1) + ' and ' + resOf(1024));
+          var tiny = S.tchSigmasPairwiseFromVars(5e-324, 5e-324, 5e-324, { bc: 0.2 });
+          T.ok('pairwise · variances below the range of the scale are refused by name', tiny.ok === false && /too small/.test(tiny.reason), tiny.reason);
           [NaN, Infinity].forEach(function (q) {
             var no = S.tchSigmasPairwiseFromVars(q, 4, 4, { bc: 0.2 });
             T.ok('pairwise · a pair variance of ' + q + ' is refused by name', no.ok === false && /not a finite number/.test(no.reason), no.reason);

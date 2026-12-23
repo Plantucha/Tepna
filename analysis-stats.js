@@ -351,11 +351,12 @@
     return { pairs: per, nearest: nearest };
   }
 
-  // The power of 4 that puts the largest of three variances in [16, 64). null when the largest is 0 or not finite.
+  // The power of 4 that puts the largest of three variances in [16, 64). null when the largest is 0 or not finite,
+  // or so small (below about 1e-322) that the factor itself is 0.
   function _hatUnit(vAB, vAC, vBC) {
     var m = Math.max(Math.abs(vAB), Math.abs(vAC), Math.abs(vBC));
     if (!(m > 0) || !isFinite(m)) return null;
-    return Math.pow(4, Math.floor(Math.log2(m) / 2) - 2);
+    return Math.pow(4, Math.floor(Math.log2(m) / 2) - 2) || null;
   }
 
   function tchSigmasPairwiseFromVars(vAB, vAC, vBC, rho) {
@@ -391,7 +392,11 @@
       /* Three zero variances used to return the point where the descent stopped, a σ of 5e-7 that no
          sensor made. */
       var allZero = vAB === 0 && vAC === 0 && vBC === 0;
-      return { ok: false, reason: allZero ? 'each pair variance is 0 — no σ above 0 reproduces them' : 'a pair variance is not a finite number' };
+      var allFinite = isFinite(vAB) && isFinite(vAC) && isFinite(vBC);
+      return {
+        ok: false,
+        reason: allZero ? 'each pair variance is 0 — no σ above 0 reproduces them' : allFinite ? 'the pair variances are too small for this solver' : 'a pair variance is not a finite number'
+      };
     }
     var uS = Math.sqrt(uV),
       qAB = vAB / uV,
