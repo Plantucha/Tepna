@@ -3278,13 +3278,9 @@ def append_worn_decision(root, when, device, address, worn, why, trigger: str, v
         path = os.path.join(d, WORN_NAME)
         # APPEND, NEVER TRUNCATE — OxyLifeWriter's lesson, which cost a night's rows on every daemon
         # restart, and this daemon restarts 11-15 times a day. A non-empty file is continued, never
-        # re-headed; the emptiness test is the one the sibling writers use. There is no initialiser
-        # above the `try`: both of its branches assign, so one would be dead code, and a dead
-        # initialiser is a line no assertion can ever reach.
-        try:
-            resumed = os.path.getsize(path) > 0
-        except OSError:
-            resumed = False
+        # re-headed. A kill can leave a torn last row, so the shared rule cuts it first: this row
+        # must not fuse with it.
+        resumed = torn_tail.cut_torn_tail(path)
         with open(path, "a", newline="\n") as fh:
             if not resumed:
                 fh.write("Phone timestamp;device;address;worn;why;trigger;votes\n")
@@ -3369,7 +3365,7 @@ def append_clock_sync_event(
     path = ""
     try:
         path = os.path.join(night_dir(root, when), CLOCKSYNC_NAME)
-        fresh = not os.path.exists(path) or os.path.getsize(path) == 0
+        fresh = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with this one
         with open(path, "a", encoding="utf-8", newline="\n") as fh:
             if fresh:
                 fh.write(_CLOCKSYNC_HEADER)
@@ -3419,7 +3415,7 @@ def append_daemon_start(
     path = ""
     try:
         path = os.path.join(night_dir(root, when), STARTS_NAME)
-        fresh = not os.path.exists(path) or os.path.getsize(path) == 0
+        fresh = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with this one
         with open(path, "a", encoding="utf-8", newline="\n") as fh:
             if fresh:
                 fh.write(_STARTS_HEADER)
@@ -3489,7 +3485,7 @@ def append_pmd_negotiation(
         else:
             offered_s = ",".join(str(int(r)) for r in offered) or "none"
         path = os.path.join(night_dir(root, when), PMDNEG_NAME)
-        fresh = not os.path.exists(path) or os.path.getsize(path) == 0
+        fresh = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with this one
         with open(path, "a", encoding="utf-8", newline="\n") as fh:
             if fresh:
                 fh.write(_PMDNEG_HEADER)
@@ -3920,13 +3916,10 @@ class OxyLifeLogWriter:
         # begins at 05:55 — the night before it was gone. Every yield computed from these files
         # (residue rows 2026-09-06 / 2026-09-10 on ring connect attempts, and the round-3 drain stamp
         # on the power brief) was over that surviving fraction, not the night. `resumed` is the
-        # non-empty-file test the sibling writers use; a fresh or empty file gets the preamble + header,
+        # whole-line test the sibling writers use; a fresh or empty file gets the preamble + header,
         # an existing one is continued after its last row.
-        self.resumed = False
-        try:
-            self.resumed = os.path.getsize(path) > 0
-        except OSError:
-            self.resumed = False
+        # A kill can leave a torn last row, so the cut comes before the test.
+        self.resumed = torn_tail.cut_torn_tail(path)
         self._fh = open(path, "a" if self.resumed else "w", buffering=1 << 16, newline="\n")
         if not self.resumed:
             if device is not None:

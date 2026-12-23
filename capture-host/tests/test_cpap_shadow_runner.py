@@ -921,12 +921,12 @@ def test_a_sidecar_that_cannot_close_warns_that_its_tail_may_be_unwritten(tmp_pa
     assert rec[0].getMessage() == "cpap shadow decision log did not close cleanly — its tail may be unwritten"
 
 
-def test_a_sidecar_over_a_file_that_holds_any_bytes_writes_no_second_header(tmp_path):
+def test_a_sidecar_over_a_file_that_holds_one_whole_line_writes_no_second_header(tmp_path):
     p = tmp_path / "s.csv"
-    p.write_bytes(b"x")  # one byte: not empty, so not fresh
+    p.write_bytes(b"\n")  # one byte, and it ends a line: not fresh
     sc = R.SessionSidecar(str(p))
     sc.close()
-    assert p.read_bytes() == b"x"
+    assert p.read_bytes() == b"\n"
 
 
 def test_a_sidecar_over_an_empty_file_writes_the_header_and_ends_each_line_with_a_bare_newline(tmp_path):

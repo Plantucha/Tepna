@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import os
 
+import torn_tail
 import verdict as VD
 
 GATE = "adapter-hci"
@@ -110,7 +111,7 @@ def append_rows(root: str, rows: list[str], log=None) -> bool:
         return False
     try:
         path = os.path.join(root, FILE_NAME)
-        new = not os.path.exists(path)
+        new = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with the next one
         with open(path, "a", encoding="utf-8") as fh:
             if new:
                 fh.write(HEADER + "\n")
