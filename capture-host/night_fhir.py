@@ -22,6 +22,7 @@
 # Run it off the capture box or in daytime. It writes only under --out, never into the night folder.
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
@@ -83,16 +84,17 @@ def observations(mz: M.Measure, points, offset_min: int, series: str, shared: di
         }
 
 
-def add_lines(path: str, resources) -> None:
-    with open(path, "ab") as fh:
+def write_lines(path: str, resources) -> None:
+    with open(path, "wb") as fh:
         for r in resources:
             fh.write(json.dumps(r).encode() + b"\n")  # ensure_ascii: the bytes are ASCII
 
 
 def export_night(night: str, out_dir: str, offset_min: int, offset_from: str, subject: str = "01") -> dict:
     """The stream files of one night folder → NDJSON files and NIGHT-FHIR.json under out_dir."""
-    os.makedirs(out_dir)  # a second export must not add its lines to the first
+    os.makedirs(out_dir)  # a second export must not mix with the first
     files, devices = [], {}
+    parts: dict[str, list] = {}  # output file → the resources of each series: two source files can share one
     for name in sorted(os.listdir(night)):
         lay = M.layout_of(name)
         if lay is None:
@@ -114,16 +116,18 @@ def export_night(night: str, out_dir: str, offset_min: int, offset_from: str, su
                 devices[device] = model
                 series = M.series_id(path, mz, offset_min)
                 shared = fixed_part(mz, subject, device)
-                add_lines(os.path.join(out_dir, out), observations(mz, points, offset_min, series, shared))
+                parts.setdefault(out, []).append(observations(mz, points, offset_min, series, shared))
         if not any(s["file"] for s in entry["series"]):
             entry["refused"] = "no-reading"
     if devices:
-        add_lines(os.path.join(out_dir, "Patient.ndjson"), [{"resourceType": "Patient", "id": subject}])
+        parts["Patient.ndjson"] = [[{"resourceType": "Patient", "id": subject}]]
         named = [
             {"resourceType": "Device", "id": k, "deviceName": [{"name": v, "type": "model-name"}]}
             for k, v in sorted(devices.items())
         ]
-        add_lines(os.path.join(out_dir, "Device.ndjson"), named)
+        parts["Device.ndjson"] = [named]
+    for out, series_parts in parts.items():
+        write_lines(os.path.join(out_dir, out), itertools.chain.from_iterable(series_parts))
     return M.write_manifest(out_dir, "fhir", night, offset_min, offset_from, files)
 
 
