@@ -68,7 +68,7 @@ def test_a_symlink_into_production_is_refused_by_realpath_not_by_spelling(tmp_pa
 def _cfg(tmp_path, root="/srv/tepna"):
     p = tmp_path / "config.yaml"
     p.write_text(
-        f"root: {root}\ndevices: []\nalerts:\n  enabled: true\n  webhook_url: https://example.invalid/x\ncpap:\n  enabled: true\n"
+        f"root: {root}\ndevices:\n  - address: AA:BB:CC:DD:EE:01\nalerts:\n  enabled: true\n  webhook_url: https://example.invalid/x\ncpap:\n  enabled: true\n"
     )
     return str(p)
 
@@ -257,6 +257,14 @@ class _FakeClient:
         self.notify_args = (a, kw)
 
 
+async def _feed(client_class, address, n):
+    """One link of `n` ECG frames through the shim, as the daemon opens it: a new client for each link."""
+    c = client_class(address)
+    await c.start_notify(pmd.PMD_DATA, lambda s, d: None)
+    for i in range(n):
+        c.notifies[pmd.PMD_DATA](0, bytearray(frame(pmd.ECG, i)))
+
+
 def test_the_shim_wraps_only_the_pmd_data_char_of_a_targeted_device(tmp_path):
     plan = A.Plan(["AA:BB:CC:DD:EE:01"], offset_ns=500)
     truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
@@ -280,7 +288,7 @@ def test_the_shim_wraps_only_the_pmd_data_char_of_a_targeted_device(tmp_path):
     assert truth.rows == 1
 
 
-def test_the_shim_drops_frames_and_counts_frame_indices_per_client(tmp_path):
+def test_the_shim_drops_frames_and_counts_each_frame_one_time(tmp_path):
     plan = A.Plan(["AA:BB:CC:DD:EE:01"], drop_p=0.5, seed=11)
     truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
     Client = A.make_client_class(_FakeClient, plan, truth, lambda: NOW)
@@ -290,8 +298,10 @@ def test_the_shim_drops_frames_and_counts_frame_indices_per_client(tmp_path):
     for i in range(200):
         c.notifies[pmd.PMD_DATA.upper()](0, bytearray(frame(pmd.ECG, i)))
     truth.close()
-    expected_drops = sum(A.drop_decision(11, "AA:BB:CC:DD:EE:01", i, 0.5) for i in range(200))
-    assert len(delivered) == 200 - expected_drops and truth.rows == expected_drops and c._inj_index == 200
+    lost = [i for i in range(200) if A.drop_decision(11, "AA:BB:CC:DD:EE:01", i, 0.5)]
+    assert len(delivered) == 200 - len(lost) and truth.rows == len(lost)
+    rows = [json.loads(line) for line in (tmp_path / "t.jsonl").read_text().splitlines()]
+    assert [r["i"] for r in rows if r.get("action") == "drop"] == lost
 
 
 def test_a_device_object_with_an_address_attribute_is_targeted_by_that_address(tmp_path):
@@ -335,6 +345,7 @@ def test_run_writes_the_derived_config_and_truth_then_runs_capture_main_with_the
     async def fake_main():
         calls["argv"] = list(sys.argv)
         calls["client"] = fake_bleak.BleakClient
+        await _feed(fake_bleak.BleakClient, "AA:BB:CC:DD:EE:01", 50)
 
     fake_capture = types.SimpleNamespace(main=fake_main, _now=lambda: NOW)
     monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
@@ -528,6 +539,7 @@ def _fake_daemon(monkeypatch):
     async def fake_main():
         calls["argv"] = list(sys.argv)
         calls["client"] = fake_bleak.BleakClient
+        await _feed(fake_bleak.BleakClient, "AA:BB:CC:DD:EE:01", 50)
 
     monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
     monkeypatch.setitem(sys.modules, "capture", types.SimpleNamespace(main=fake_main, _now=lambda: NOW))
@@ -576,6 +588,7 @@ def test_a_second_night_into_a_root_that_already_exists_runs(tmp_path, monkeypat
     (root / "a-leftover-night.txt").write_text("x")
     argv = ["--config", _cfg(tmp_path), "--root", str(root), "--device", "AA:BB:CC:DD:EE:01", "--drop-p", "0.2"]
     assert A.run(argv) == 0
+    _fake_daemon(monkeypatch)  # a second night is a second process, so its client class is not wrapped twice
     assert A.run(argv) == 0
     truths = [f for f in os.listdir(root) if f.startswith("INJECTION-TRUTH-")]
     assert len(truths) >= 1 and (root / "a-leftover-night.txt").exists()
@@ -608,3 +621,296 @@ def test_the_loss_sequence_is_a_pinned_function_of_the_UPPER_cased_address(tmp_p
             if int.from_bytes(hashlib.sha256(f"7:AA:BB:CC:DD:EE:01:{i}".encode()).digest()[:8], "big") / 2**64 < 0.5
         ]
         assert got == want, addr
+
+
+# ── one frame index for each address, over all its links ───────────────────────────────────────────
+def test_a_second_link_goes_on_with_the_frame_index_of_the_first(tmp_path):
+    """The daemon makes a new client for each link. With the index in the client, two links gave two truth
+    rows for one key and lost the same frame numbers; one link of the same length gave neither."""
+    plan = A.Plan(["AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:02"], drop_p=0.3, seed=11)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    Client = A.make_client_class(_FakeClient, plan, truth, lambda: NOW)
+    asyncio.run(_feed(Client, "AA:BB:CC:DD:EE:01", 100))
+    asyncio.run(_feed(Client, "aa:bb:cc:dd:ee:01", 100))  # the same address in the other letter case
+    asyncio.run(_feed(Client, "AA:BB:CC:DD:EE:02", 40))
+    truth.close()
+    rows = [json.loads(x) for x in (tmp_path / "t.jsonl").read_text().splitlines()[1:]]
+    for address, n in (("AA:BB:CC:DD:EE:01", 200), ("AA:BB:CC:DD:EE:02", 40)):
+        assert [r["i"] for r in rows if r["address"] == address] == [
+            i for i in range(n) if A.drop_decision(11, address, i, 0.3)
+        ], address
+
+
+# ── the derived config holds no production place ───────────────────────────────────────────────────
+def test_no_path_of_the_daemon_leads_out_of_the_adversarial_root():
+    prod = {
+        "root": "/srv/tepna",
+        "alerts": {"enabled": True, "webhook_url": "https://x.invalid", "board_webhook_url": "https://y.invalid"},
+        "cpap": {
+            "enabled": True,
+            "dest_subdir": "captures/cpap",
+            "ble_stream": {"enabled": True, "edf_dir": "/srv/tepna/edf", "raw_record_dir": "~/raw"},
+            "spool_pull": {"enabled": True, "root": "/srv/tepna/spool"},
+            "wifi": {"ssid": "card"},
+        },
+        "qc": {"stitch_dir": "/mnt/derived/stitched", "keep": 3},
+        "archive": {"enabled": True, "dest": "/mnt/nas/tepna"},
+        "seal": {"enabled": True, "outbox": "/srv/tepna/outbox", "key_dir": "/srv/tepna/keys"},
+        "pmd_probe": {"path": "/srv/tepna/probe.jsonl"},
+        "heap": {"request_path": "captures/../../tepna/heap"},
+        "radio_clock": {"port": "/dev/ttyUSB0"},
+        "web": {"port": 8080},
+        "extra": [{"path": "/srv/tepna-adversarial-2/x"}, "/srv/tepna-adversarial/ok", "a..b", "/mnt/nas/x", ["~/y"]],
+    }
+    dropped = []
+    out = A.derive_config(prod, "/srv/tepna-adversarial", dropped)
+    assert out == {
+        "root": "/srv/tepna-adversarial",
+        "alerts": {"enabled": False, "webhook_url": "", "board_webhook_url": ""},
+        "cpap": {
+            "enabled": False,
+            "dest_subdir": "captures/cpap",
+            "ble_stream": {"enabled": False},
+            "spool_pull": {"enabled": False},
+            "wifi": {"ssid": "card"},
+        },
+        "qc": {"keep": 3},
+        "archive": {"enabled": False},
+        "seal": {"enabled": False},
+        "pmd_probe": {},
+        "heap": {},
+        "radio_clock": {"port": "/dev/ttyUSB0"},  # an input device, not a place a night writes to
+        "web": {"port": 8080},
+        "extra": [{}, "/srv/tepna-adversarial/ok", "a..b", []],
+    }
+    assert dropped == [
+        "cpap.ble_stream.edf_dir",
+        "cpap.ble_stream.raw_record_dir",
+        "cpap.spool_pull.root",
+        "qc.stitch_dir",
+        "archive.dest",
+        "seal.outbox",
+        "seal.key_dir",
+        "pmd_probe.path",
+        "heap.request_path",
+        "extra[0].path",
+        "extra[3]",
+        "extra[4][0]",
+    ]
+    assert prod["seal"]["enabled"] is True and prod["qc"]["stitch_dir"], "the config of the daemon does not change"
+
+
+def test_a_dry_run_names_each_path_it_does_not_use(tmp_path, capsys):
+    p = tmp_path / "c.yaml"
+    p.write_text("root: /srv/tepna\ndevices:\n  - address: AA:BB:CC:DD:EE:01\nqc:\n  stitch_dir: /mnt/stitched\n")
+    argv = ["--config", str(p), "--root", str(tmp_path / "adversarial"), "--device", "AA:BB:CC:DD:EE:01"]
+    A.build([*argv, "--drop-p", "0.1"])
+    assert "not used: qc.stitch_dir\n" in capsys.readouterr().err
+    p.write_text("devices:\n  - address: AA:BB:CC:DD:EE:01\nqc:\n  keep: 3\n")
+    A.build([*argv, "--drop-p", "0.1"])
+    assert capsys.readouterr().err == ""
+
+
+# ── a night with nothing injected is not a success ─────────────────────────────────────────────────
+def test_an_address_that_no_device_has_stops_before_the_night(tmp_path):
+    argv = ["--config", _cfg(tmp_path), "--root", str(tmp_path / "adversarial"), "--drop-p", "0.2"]
+    with pytest.raises(SystemExit) as e:
+        A.build([*argv, "--device", "AA:BB:CC:DD:EE:01", "--device", "AA:BB:CC:DD:EE:02"])
+    assert str(e.value.code).endswith("no device has the address AA:BB:CC:DD:EE:02")
+    assert A.unknown_devices({"devices": None}, A.Plan(["x"])) == ["X"]
+    assert A.unknown_devices({"devices": ["x", {"name": "no address"}, {"address": "x"}]}, A.Plan(["X"])) == []
+    for no_address in ({"name": "ring"}, {"address": None}, {"address": ""}):
+        assert A.unknown_devices({"devices": [no_address]}, A.Plan(["none"])) == ["NONE"]
+
+
+def test_a_night_with_no_truth_row_ends_with_its_own_exit_code(tmp_path, monkeypatch, capsys):
+    _fake_daemon(monkeypatch)
+    monkeypatch.setattr(sys.modules["capture"], "main", lambda: asyncio.sleep(0))  # no frame arrives
+    argv = ["--config", _cfg(tmp_path), "--root", str(tmp_path / "adversarial"), "--device", "AA:BB:CC:DD:EE:01"]
+    assert A.run([*argv, "--drop-p", "0.2"]) == A.EXIT_NOTHING_INJECTED == 4
+    got = capsys.readouterr()
+    assert "injected frames recorded: 0" in got.out and "NOTHING INJECTED" in got.err
+
+
+def test_no_probe_of_the_environment_reaches_the_daemon(tmp_path, monkeypatch):
+    """The frame probe of the strap and the probe of the ring also turn on from the environment, and each
+    writes to its own file. A path in the config that is relative goes to the working directory."""
+    _fake_daemon(monkeypatch)
+    monkeypatch.setenv("PMD_FRAME_PROBE", "/srv/tepna/probe.jsonl")
+    monkeypatch.setenv("OXYII_PPG_PROBE", "1")
+    # a real import of a stand-in that reads the environment AS IT LOADS, because the daemon does
+    monkeypatch.setitem(sys.modules, "_night_stand_in", sys.modules["capture"])
+    monkeypatch.delitem(sys.modules, "capture")
+    (tmp_path / "mods").mkdir()
+    (tmp_path / "mods" / "capture.py").write_text(
+        "import os\nfrom _night_stand_in import *\nfrom _night_stand_in import _now\n"
+        'SEEN = {k: os.environ.get(k) for k in ("PMD_FRAME_PROBE", "OXYII_PPG_PROBE")}\n'
+    )
+    monkeypatch.syspath_prepend(str(tmp_path / "mods"))
+    argv = ["--config", _cfg(tmp_path), "--root", str(tmp_path / "adversarial"), "--device", "AA:BB:CC:DD:EE:01"]
+    assert A.run([*argv, "--drop-p", "0.2"]) == 0
+    assert sys.modules["capture"].SEEN == {"PMD_FRAME_PROBE": None, "OXYII_PPG_PROBE": None}
+    for block, want in (({"path": "probe.jsonl", "max_frames": 5}, {"max_frames": 5}), (None, {})):
+        assert A.derive_config({"pmd_probe": block}, "/r")["pmd_probe"] == want
+
+
+# ── the command line, the written config and the printed lines ─────────────────────────────────────
+_ARGS = ["--device", "AA:BB:CC:DD:EE:01", "--drop-p", "0.2"]
+
+
+def _calls(monkeypatch, module, name, real):
+    """Put a recorder in front of one builtin of `module`, and return the list of its calls."""
+    seen = []
+
+    def spy(*a, **kw):
+        seen.append((a, kw))
+        return real(*a, **kw)
+
+    monkeypatch.setattr(module, name, spy, raising=False)
+    return seen
+
+
+def test_the_help_states_the_purpose_and_each_option(capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "400")  # argparse folds a long line inside a word at a hyphen
+    with pytest.raises(SystemExit) as stop:
+        A.build(["--help"])
+    assert stop.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    for said in (
+        "KNOWN-CLOCK injector: a capture run with a known perturbation, into a separate root",
+        "the daemon's config; its root is what this refuses",
+        f"adversarial output root (default {A.DEFAULT_ROOT}); must not overlap production",
+        "BLE address to perturb (repeatable; address only)",
+        "target 1: constant device-clock offset, ms (may be negative)",
+        "target 4: per-frame loss probability in [0, 1)",
+        "target 4: the loss sequence's seed",
+        "passed to capture.py --instance",
+        "refuse or print the plan and derived config; run nothing",
+    ):
+        assert said in text, said
+
+
+def test_the_config_defaults_to_the_one_beside_the_command_and_is_read_as_utf8(tmp_path, monkeypatch):
+    _cfg(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    opened = _calls(monkeypatch, A, "open", open)
+    plan, _root, _cfg_out, a = A.build([*_ARGS, "--root", str(tmp_path / "adversarial")])
+    assert opened == [(("config.yaml",), {"encoding": "utf-8"})]
+    assert plan.seed == 1 and a.instance is None
+
+
+def test_a_seed_that_is_not_a_whole_number_is_refused_by_the_command_line(tmp_path, capsys):
+    with pytest.raises(SystemExit) as stop:
+        A.build([*_ARGS, "--config", _cfg(tmp_path), "--seed", "x"])
+    assert stop.value.code == 2
+    assert "argument --seed: invalid int value" in capsys.readouterr().err
+
+
+def test_a_dry_run_prints_the_plan_with_one_space_of_indent(tmp_path, capsys):
+    root = str(tmp_path / "adversarial")
+    argv = [*_ARGS, "--config", _cfg(tmp_path), "--root", root]
+    plan, _root, cfg, _a = A.build(argv)
+    assert A.run([*argv, "--dry-run"]) == 0
+    assert capsys.readouterr().out == json.dumps({"root": root, "plan": plan.as_dict(), "config": cfg}, indent=1) + "\n"
+
+
+@pytest.mark.parametrize("fed", [50, 0])
+def test_a_run_names_its_files_in_utc_and_prints_each_line_at_once(tmp_path, monkeypatch, fed):
+    """The box runs in a local zone, so a stamp that ends in `Z` must not be its wall time. Each line is
+    flushed, because the night behind it lasts for hours and can be killed."""
+    import time
+    import types
+
+    import yaml
+
+    fake_bleak = types.SimpleNamespace(BleakClient=_FakeClient)
+
+    async def fake_main():
+        await _feed(fake_bleak.BleakClient, "AA:BB:CC:DD:EE:01", fed)
+
+    monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
+    monkeypatch.setitem(sys.modules, "capture", types.SimpleNamespace(main=fake_main, _now=lambda: NOW))
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    time.tzset()
+    try:
+        printed = _calls(monkeypatch, A, "print", lambda *a, **kw: None)
+        opened = _calls(monkeypatch, A, "open", open)
+        dumped = _calls(monkeypatch, yaml, "safe_dump", yaml.safe_dump)
+        root = str(tmp_path / "adversarial")
+        before = _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0)
+        code = A.run([*_ARGS, "--config", _cfg(tmp_path), "--root", root])
+        after = _dt.datetime.now(_dt.timezone.utc)
+    finally:
+        monkeypatch.delenv("TZ")
+        time.tzset()
+    truth, cfg = (os.path.join(root, f) for f in sorted(os.listdir(root)))
+    stamp = re.search(r"-(\d{8}T\d{6}Z)\.yaml$", cfg)[1]
+    at = _dt.datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=_dt.timezone.utc)
+    assert before <= at <= after
+    assert ((cfg, "w"), {"encoding": "utf-8"}) in opened
+    assert [kw for _a, kw in dumped] == [{"sort_keys": False}]
+    keys = [ln.split(":")[0] for ln in open(cfg).read().splitlines() if ln[:1].isalpha()]
+    assert keys == ["root", "devices", "alerts", "cpap"], "the order of the daemon's own config"
+    rows = len(open(truth).read().splitlines()) - 1
+    plan = json.dumps(A.Plan(["AA:BB:CC:DD:EE:01"], drop_p=0.2, seed=1).as_dict())
+    want = [
+        ((f"adversarial capture → {root}\n  plan  {plan}\n  truth {truth}",), {"flush": True}),
+        ((f"  injected frames recorded: {rows}",), {"flush": True}),
+    ]
+    if not fed:
+        nothing = "  NOTHING INJECTED: no frame of a planned device changed"
+        want.append(((nothing,), {"file": sys.stderr, "flush": True}))
+    assert printed == want
+    assert code == (0 if fed else A.EXIT_NOTHING_INJECTED)
+
+
+@pytest.mark.parametrize("root", ["/x", "/x/", "/dataX/"])
+def test_a_path_below_the_root_stays_however_the_root_ends(root):
+    assert not A._leads_outside(root.rstrip("/") + "/night", root)
+    assert A._leads_outside(root.rstrip("/") + "beside/night", root)
+
+
+@pytest.mark.parametrize(
+    ("path", "outside"),
+    [
+        ("/dev/ttyUSB0", False),
+        ("/dev/serial/by-id/x", False),
+        ("/dev/shmx", False),
+        ("/dev/shm", True),
+        ("/dev/shm/n", True),
+    ],
+)
+def test_a_device_node_stays_and_the_file_system_in_memory_does_not(path, outside):
+    assert A._leads_outside(path, "/srv/r") is outside
+    assert not A._leads_outside("/dev/shm/r/night", "/dev/shm/r"), "a root in memory is still the root"
+
+
+def test_each_enabled_goes_off_at_each_depth_and_no_block_gets_a_new_one():
+    copy = {"hour": 4, "inner": {"enabled": True}, "each": [{"enabled": True, "n": 1}, "x"]}
+    out = A.derive_config({"archive": {"copy": copy}, "cpap": {"copy": copy}, "seal": None}, "/r")
+    off = {"hour": 4, "inner": {"enabled": False}, "each": [{"enabled": False, "n": 1}, "x"]}
+    assert out["archive"] == out["cpap"] == {"copy": off, "enabled": False}
+    assert out["seal"] == {"enabled": False}
+
+
+def test_a_block_that_is_switched_off_keeps_its_other_keys():
+    cfg = {
+        "archive": {"enabled": True, "days": 3, "copy": {"enabled": True, "hour": 4}},
+        "seal": {"enabled": True, "every": 5},
+        "stitch": {"out": "/srv/elsewhere"},
+    }
+    out = A.derive_config(cfg, "/r")
+    assert out["archive"] == {"enabled": False, "days": 3, "copy": {"enabled": False, "hour": 4}}
+    assert out["seal"] == {"enabled": False, "every": 5}
+    assert out["stitch"] == {}, "an outside path goes out also when the caller asks for no list"
+
+
+def test_the_daemon_gets_the_sender_of_each_frame(tmp_path):
+    plan = A.Plan(["AA:BB:CC:DD:EE:01"], offset_ns=500)
+    truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
+    client = A.make_client_class(_FakeClient, plan, truth, lambda: NOW)("AA:BB:CC:DD:EE:01")
+    senders = []
+    asyncio.run(client.start_notify(pmd.PMD_DATA, lambda sender, _data: senders.append(sender)))
+    client.notifies[pmd.PMD_DATA](7, bytearray(frame(pmd.ECG, 100)))
+    truth.close()
+    assert senders == [7]
