@@ -151685,7 +151685,7 @@
       if (ch) {
         T.eq('§∅ · the within-patient hero is the WITHIN r, and refuses when there is none', ch.split("within ? fmtR(within.r) : '—'").length - 1, 1);
         T.ok('§∅ · …so the pooled r never stands under a within-patient label', ch.indexOf("fmtR(pooled.r),\n      'within-patient") < 0, 'the pooled r is the hero of a within-patient card');
-        T.eq('control · the pooled r still appears, in the sub-line that says `pooled`', ch.split("pooled ' + fmtR(pooled.r)").length - 1, 1);
+        T.eq('control · the pooled r still appears, in the sub-line that says `pooled`', ch.split("pooled ' + (pooled ? fmtR(pooled.r) : '—')").length - 1, 1);
       }
 
       /* ── NI-1 / NI-2 · the population the ICC saw is the population it reports ─────────────── */
