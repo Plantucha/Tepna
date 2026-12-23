@@ -3146,7 +3146,7 @@
             "divergenceMetric": "RMSSD",
             "divergencePct": 10,
             "divergenceReason": null,
-            "hrReconciled": 58.4,
+            "hrReconciled": 58.5,
             "hrStatMixed": true,
             "hrStats": [
               null,
@@ -3160,7 +3160,7 @@
               "ECGDex",
               "PpgDex"
             ],
-            "note": "Sources agree within 10% on wholeRecord HRV — reconciled autonomic state is reliable. Per metric: RMSSD 10%, SDNN 5%. HR-hat: OxyDex is the noisiest HR estimator (σ≈3.6 bpm, correlated-external, ρ=0.381); reconciled HR 58.4 bpm. ⚠ Its legs do NOT share one epoch statistic (ECGDex=undeclared, PpgDex=undeclared, OxyDex=undeclared), so part of this spread is the choice of statistic, not the sensors: median-rate sits ≈0.3 bpm below rate-of-mean on real RR. Do not read a per-device bias off it.",
+            "note": "Sources agree within 10% on wholeRecord HRV — reconciled autonomic state is reliable. Per metric: RMSSD 10%, SDNN 5%. HR-hat: the three HR estimators are not separable at n = 22 (correlated-external, ρ=0.381); reconciled HR 58.5 bpm. ⚠ Its legs do NOT share one epoch statistic (ECGDex=undeclared, PpgDex=undeclared, OxyDex=undeclared), so part of this spread is the choice of statistic, not the sensors: median-rate sits ≈0.3 bpm below rate-of-mean on real RR. Do not read a per-device bias off it.",
             "qc": "agreement",
             "rmssd": {
               "divergencePct": 10,
@@ -3267,7 +3267,8 @@
                 "PpgDex",
                 "OxyDex"
               ],
-              "culprit": "OxyDex",
+              "culprit": null,
+              "culpritReason": "sigmas-not-separable",
               "diffVar": {
                 "AB": 12.298119834710745,
                 "AC": 12.932644628099167,
@@ -3281,6 +3282,7 @@
                 "OxyDex": 58.9,
                 "PpgDex": 58.5
               },
+              "loudest": "OxyDex",
               "method": "correlated-external",
               "metric": "hr",
               "n": 22,
@@ -3288,11 +3290,8 @@
               "ok": true,
               "pseudo": true,
               "pseudoReason": "a corner declares no per-sample device timing — σ is a ranking, not a calibrated instability",
-              "quietOrderUncertain": true,
-              "quietSensors": [
-                "PpgDex",
-                "ECGDex"
-              ],
+              "quietOrderUncertain": false,
+              "quietSensors": [],
               "rho": 0.381,
               "rhoEstimate": {
                 "meanPairR": 0.356,
@@ -3304,6 +3303,12 @@
                 "value": 0.381,
                 "weightedPairR": 0.381
               },
+              "separation": {
+                "from": "PpgDex",
+                "n": 22,
+                "nEff": 22,
+                "p": 0.8280853610513091
+              },
               "sigma": {
                 "ECGDex": 2.7302015269776323,
                 "OxyDex": 3.6015881276631765,
@@ -3314,11 +3319,13 @@
                 "OxyDex": 12.971437041324345,
                 "PpgDex": 12.072672834761347
               },
+              "unresolved": [],
               "weights": {
-                "ECGDex": 0.4561888239425508,
-                "OxyDex": 0.2621476444925467,
-                "PpgDex": 0.28166353156490265
-              }
+                "ECGDex": 0.3333333333333333,
+                "OxyDex": 0.3333333333333333,
+                "PpgDex": 0.3333333333333333
+              },
+              "weightsBasis": "equal"
             },
             "tchHRHeldOut": null,
             "tchHRStatus": "ok",

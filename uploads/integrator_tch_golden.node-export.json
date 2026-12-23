@@ -88,11 +88,21 @@
             "OxyDex": 3.6015881276631765
           },
           "weights": {
-            "ECGDex": 0.4561888239425508,
-            "PpgDex": 0.28166353156490265,
-            "OxyDex": 0.2621476444925467
+            "ECGDex": 0.3333333333333333,
+            "PpgDex": 0.3333333333333333,
+            "OxyDex": 0.3333333333333333
           },
-          "culprit": "OxyDex",
+          "culprit": null,
+          "culpritReason": "sigmas-not-separable",
+          "loudest": "OxyDex",
+          "separation": {
+            "from": "PpgDex",
+            "p": 0.8280853610513091,
+            "n": 22,
+            "nEff": 22
+          },
+          "weightsBasis": "equal",
+          "unresolved": [],
           "diffVar": {
             "AB": 12.298119834710745,
             "AC": 12.932644628099167,
@@ -183,18 +193,15 @@
               40
             ]
           },
-          "quietSensors": [
-            "PpgDex",
-            "ECGDex"
-          ],
-          "quietOrderUncertain": true
+          "quietSensors": [],
+          "quietOrderUncertain": false
         },
         "tchHRStatus": "ok",
         "tchHRHeldOut": null,
-        "hrReconciled": 58.4,
+        "hrReconciled": 58.5,
         "qc": "agreement",
         "divergenceReason": null,
-        "note": "Sources agree within 10% on wholeRecord HRV — reconciled autonomic state is reliable. Per metric: RMSSD 10%, SDNN 5%. HR-hat: OxyDex is the noisiest HR estimator (σ≈3.6 bpm, correlated-external, ρ=0.381); reconciled HR 58.4 bpm. ⚠ Its legs do NOT share one epoch statistic (ECGDex=undeclared, PpgDex=undeclared, OxyDex=undeclared), so part of this spread is the choice of statistic, not the sensors: median-rate sits ≈0.3 bpm below rate-of-mean on real RR. Do not read a per-device bias off it."
+        "note": "Sources agree within 10% on wholeRecord HRV — reconciled autonomic state is reliable. Per metric: RMSSD 10%, SDNN 5%. HR-hat: the three HR estimators are not separable at n = 22 (correlated-external, ρ=0.381); reconciled HR 58.5 bpm. ⚠ Its legs do NOT share one epoch statistic (ECGDex=undeclared, PpgDex=undeclared, OxyDex=undeclared), so part of this spread is the choice of statistic, not the sensors: median-rate sits ≈0.3 bpm below rate-of-mean on real RR. Do not read a per-device bias off it."
       }
     ]
   }
