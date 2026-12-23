@@ -433,7 +433,8 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
                     control.append(cmd)
                     alive = True
                     continue
-                against[place] = against.get(place, 0) + alive
+                against.setdefault(place, 0)  # refused, and no refusal counted yet
+                against[place] += alive
                 if against[place] == 2:
                     skipped.append({"name": name, "label": label, "mode": mode, "cmd": cmd.hex()})
                 else:
