@@ -403,6 +403,17 @@ def test_edf_span_s_is_NONE_for_an_absent_short_torn_or_negative_header(tmp_path
     assert C.edf_span_s(str(p)) is None
 
 
+def test_edf_span_s_is_NONE_for_a_span_that_no_night_has(tmp_path):
+    """A broken duration field gave a span of a week, or no number at all. The window then ended after every
+    anchor of the night, so the companion waited for ever."""
+    p = tmp_path / "a.edf"
+    for dur in (b"nan", b"inf", b"1441"):
+        p.write_bytes(_edf_head(b"60", dur))
+        assert C.edf_span_s(str(p)) is None, dur
+    p.write_bytes(_edf_head(b"60", b"1440"))
+    assert C.edf_span_s(str(p)) == 86400.0, "one whole day still reads"
+
+
 def test_WXT13_edf_span_s_is_NONE_for_a_header_over_a_short_body(tmp_path):
     """Shrike 855 S2: a write cut after the header keeps a whole main header. The span is unread."""
     p = tmp_path / "a.edf"

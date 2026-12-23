@@ -169,6 +169,10 @@ def _window_end(names, zone_min: float, spans, pad_s: float) -> float:
     return last if end is None else max(last, end + END_PAD_S)
 
 
+# The longest span that one session file of one night can have.
+MAX_SPAN_S = 24 * 3600.0
+
+
 def edf_span_s(path: str) -> float | None:
     """`records × record duration` from the EDF header (`cpap_edf.read_span_file`), or None.
 
@@ -180,7 +184,9 @@ def edf_span_s(path: str) -> float | None:
         span = n * float(dur)
     except (OSError, ValueError):  # no file, a short or torn header: the span is unread, never a zero
         return None
-    return span if span >= 0 else None
+    # A span above one day, or one that is not a number, is a broken header and not a long session. Read as
+    # a length it moved the end of the window past every anchor, so the night waited for ever.
+    return span if 0 <= span <= MAX_SPAN_S else None
 
 
 def witnessed_onsets_s(journal_text, *, witness_s: float = ONSET_WITNESS_S) -> list[float]:

@@ -689,6 +689,7 @@ def test_a_failed_manual_pull_never_ends_a_longer_hold_sooner():
     pw.attempt_started("manual", 200.0)
     pw.attempt_finished(230.0, ok=False, failure=F.TIMEOUT)
     assert pw.state is S.COOLDOWN
+    assert pw.counters.cooldowns == 2, "the hold and the strike count one each, and the deadline stays"
     assert (pw.cache.cooldown_until, pw.cache.cooldown_reason) == (9000.0, "restart storm")
     assert not pw.attempt_allowed(8999.0).allowed
     # A hold that ends before the strike cooldown gives way to it.
