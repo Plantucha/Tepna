@@ -2122,7 +2122,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* The rMSSD row grades the whole record. `lnrmssd` is the log of the displayed rMSSD, so its row
        takes the class of that one. Both show the age reference, or a dash when there is none. */
     const _rmRow = rmGrade(r, r.rmssd);
-    const _lnRow = rmGrade(r, r.dispRm);
+    const _lnRow = r.lnrmssd == null ? { cls: 'neutral', tier: 'no value' } : rmGrade(r, r.dispRm);
     const _hasRef = !!(r.ageEntered && r.expRmssd > 0);
     const _rmRef = _hasRef ? '≥' + r.expRmssd : '—';
     const _lnRef = _hasRef ? '≥' + Math.log(r.expRmssd).toFixed(2) : '—';

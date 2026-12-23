@@ -106506,6 +106506,15 @@
         T.eq('page at 45 ms with no age · no place has a colour', rmPage(45, false).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page at 45 ms with 30 % corrected beats · no place has a colour', rmPage(45, true, { correctionRate: 30 }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page at 45 ms in a record too short · no place has a colour', rmPage(45, true, { tier: 'ultra-short' }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
+        /* #20251 F4 · an rMSSD of 0 is a legal value and grades `bad`. Its logarithm does not exist, so
+           the ln(rMSSD) row prints a dash, takes no class and names no age reference. */
+        var pgZ = Object.assign({}, ctrl, { rmssd: 0, dispRm: 0, lnrmssd: null, tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 39 });
+        T.eq('page at 0 ms · the rMSSD row grades it', (rowOf(pgZ, 'rMSSD') || []).slice(0, 2), ['bad', '0']);
+        T.eq(
+          'page at 0 ms · the ln(rMSSD) row has no value and no class',
+          [0, 1, 3].map((i) => (rowOf(pgZ, 'ln(rMSSD)') || [])[i]),
+          ['neutral', '—', 'Natural log of rMSSD · no value']
+        );
         var pg0 = rmPage(null, true);
         T.eq('page with no rMSSD · no place has a colour (∅, a null is not a bad value)', pg0.colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page with no rMSSD · each place prints a dash', pg0.value, ['—', '—', '—', '—']);
