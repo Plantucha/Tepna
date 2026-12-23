@@ -4827,7 +4827,8 @@
        14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
        such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
        only inside a TRAIN: CVHR_TRAIN troughs or more, each 25 to 120 s from the next one (the cycle
-       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train. */
+       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train.
+       The 4 troughs and the ratio of 1.5 are our own choice. No source gives them. */
     const CVHR_TRAIN = 4,
       CVHR_CYCLE_MIN_S = 25,
       CVHR_CYCLE_MAX_S = 120,
@@ -11537,7 +11538,7 @@
            condition as `cvhrHours` above and for the same reason — attached only when it applies, so a
            night with an index carries no field it does not need. */
         ...(_cvIdx == null && _cvWhy ? { cvhrReason: _cvWhy } : {}),
-        cvhrMethod: 'CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)',
+        cvhrMethod: 'CVHR events/h from finger PPI NN (rise of 14–46 s, or a faster rise in a train of 4 or more troughs 25–120 s apart; ports ECGDex detectCVHR)',
         cvhrTier: 'emerging'
       };
       /* PER-BEAT INTERVALS ON THE BUS (INTERVAL-SERIES-EXPORT).

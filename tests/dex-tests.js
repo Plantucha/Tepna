@@ -73818,6 +73818,14 @@
       T.eq('…with no interval corrected', slow.correctionRate, 0);
       T.ok('…and its longest interval stays in maxRR', slow.maxRR > 2050, String(slow.maxRR));
       T.eq('…and a steady rhythm is not a list of long intervals', slow.nLongRR, 0);
+      var flat = [];
+      for (var f0 = 0; f0 < 200; f0++) flat.push(2100);
+      var even = ecg(flat);
+      T.eq('a constant 2100 ms has no long interval, and its two ends are not one', even.nLongRR, 0);
+      T.eq('…and no corrected interval, ends included', even.nCorrected, 0);
+      var lateEnd = wave(1000, 30, 200);
+      lateEnd[199] = 2100;
+      T.eq('ANTI-VACUITY · a LAST interval of 2100 ms after intervals of 1000 ms is still a long one', ecg(lateEnd).nLongRR, 1);
       T.ok('RR 305 ± 15 is not clipped at 300 ms (it corrected 41 %)', ecg(wave(305, 15, 900)).correctionRate < 0.5, 'rate');
 
       var withPause = wave(1000, 30, 200),
@@ -73877,6 +73885,14 @@
         }).nBeats,
         rrV.length + 1
       );
+      // The T-wave rule has a cost, and these two legs hold where it starts for a beat of normal height.
+      function early(qs) {
+        return ecg(rrV, function (k) {
+          return ect[k] ? { r: 1000, qs: qs, t: -300 } : null;
+        }).nBeats;
+      }
+      T.eq('an early beat of normal height with a width (sigma) of 35 ms is kept', early(0.035), rrV.length + 1);
+      T.ok('KNOWN COST · at 45 ms most of the 25 early beats are lost as T waves', early(0.045) < rrV.length + 1 - 12, String(early(0.045)));
 
       function breath(depth) {
         return ecg(wave(1000, 30, 400), function (k, t) {
@@ -73933,7 +73949,49 @@
           }) <= 1,
           'counted'
         );
+        // Each limit of the train, from its two sides. A dip falls for 15 s and rises in 6 s.
+        var train = function (gaps) {
+          var at = [600];
+          gaps.forEach(function (g) {
+            at.push(at[at.length - 1] + g);
+          });
+          return run(function (t) {
+            for (var i = 0; i < at.length; i++) {
+              var x = t - at[i];
+              if (x >= -15 && x < 0) return 58 - (12 * (x + 15)) / 15;
+              if (x >= 0 && x < 6) return 46 + (22 * x) / 6;
+              if (x >= 6 && x < 16) return 68 - (x - 6);
+            }
+            return 58;
+          });
+        };
+        T.eq(d[0] + ' · 3 troughs are no train', train([60, 60]), 0);
+        T.eq(d[0] + ' · 4 troughs are a train', train([60, 60, 60]), 4);
+        T.eq(d[0] + ' · a cycle of 24 s is too short', train([24, 24, 24]), 0);
+        T.eq(d[0] + ' · a cycle of 26 s is not', train([26, 26, 26]), 4);
+        T.eq(d[0] + ' · a cycle of 119 s is not too long', train([119, 119, 119]), 4);
+        T.eq(d[0] + ' · a cycle of 122 s is', train([122, 122, 122]), 0);
+        T.eq(d[0] + ' · a cycle 1.5 times its neighbour stays in the train', train([60, 90, 60]), 4);
+        T.eq(d[0] + ' · a cycle 1.55 times its neighbour ends it', train([60, 93, 60]), 0);
       });
+
+      // The breathing rate from the chest accelerometer uses the same floor.
+      function chest(amp) {
+        var acc = [];
+        seed = 1;
+        for (var i = 0; i < 300 * 50; i++)
+          acc.push({
+            x: 20 + 3 * gauss() + amp * Math.sin((2 * Math.PI * 0.25 * i) / 50),
+            y: -30 + 3 * gauss(),
+            z: 1000 + 3 * gauss(),
+            tsMs: Date.UTC(2026, 0, 1, 23) + i * 20
+          });
+        return D.accAnalyze(acc, 50, Date.UTC(2026, 0, 1, 23), 300, []);
+      }
+      var idle = chest(0);
+      T.eq('accelerometer · sensor noise gives no breathing rate', idle.respRate, null);
+      T.ok('…and the refusal has a reason', /no 2\.5-10 s periodicity/.test(String(idle.respRateReason)), String(idle.respRateReason));
+      T.approx('ANTI-VACUITY · a chest movement of 2 mg at 15 /min reads 15', chest(2).respRate, 15, 0.5);
 
       function steps(amp, hz, sd) {
         var acc = [];
@@ -174234,7 +174292,7 @@
           })
         );
         T.eq('a steady 2500 ms rhythm reads 24 bpm', vs.devHR, 24);
-        T.ok('…and only the two ends, with fewer than 6 neighbours, are counted', vs.devEctopyCorrected <= 2, String(vs.devEctopyCorrected));
+        T.eq('…and no interval is counted as corrected, the two ends included', vs.devEctopyCorrected, 0);
       }
     });
 

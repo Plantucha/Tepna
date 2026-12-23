@@ -1633,7 +1633,9 @@
   }
   /** The physiological range of one interval, in ms. @param {number} v */
   const _rrInRange = (v) => v >= 300 && v <= 2000;
-  /** 1 where an interval outside that range agrees with the median of all its usable neighbours.
+  /** 1 where an interval outside that range agrees with the median of all its usable neighbours. Near an end
+   *  or a gap one side holds too few, so the search takes more from the other side, up to 10 slots away. The
+   *  nearest judged interval must not answer for it: a real pause can be the last interval of a record.
    *  @param {ArrayLike<number>} rr @param {number} thr the relative limit @param {(k:number)=>boolean} usable */
   function _steadyRhythm(rr, thr, usable) {
     const n = rr.length,
@@ -1642,9 +1644,11 @@
       if (_rrInRange(rr[k]) || !(rr[k] > 0) || !usable(k)) continue;
       const all = [];
       for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) if (j !== k && usable(j) && rr[j] > 0) all.push(rr[j]);
+      for (let d = 6; d <= 10 && all.length < EC_PAIR_MIN_NEIGHBOURS; d++) for (const j of [k - d, k + d]) if (j >= 0 && j < n && usable(j) && rr[j] > 0) all.push(rr[j]);
       if (all.length < EC_PAIR_MIN_NEIGHBOURS) continue;
       all.sort((a, b) => a - b);
-      const m = all[all.length >> 1];
+      const h = all.length >> 1,
+        m = all.length % 2 ? all[h] : (all[h - 1] + all[h]) / 2; // the middle of an even set: its upper half must not answer alone
       if (Math.abs(rr[k] - m) <= thr * m) out[k] = 1;
     }
     return out;
@@ -3570,7 +3574,8 @@
        14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
        such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
        only inside a TRAIN: CVHR_TRAIN troughs or more, each 25 to 120 s from the next one (the cycle
-       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train. */
+       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train.
+       The 4 troughs and the ratio of 1.5 are our own choice. No source gives them. */
     const CVHR_TRAIN = 4,
       CVHR_CYCLE_MIN_S = 25,
       CVHR_CYCLE_MAX_S = 120,
@@ -7206,7 +7211,7 @@
   // Feature 4 — step detection + gait on the NATIVE-fs de-gravitated magnitude
   /* THE FLOOR OF A STEP, in mg of the 0.5-3.5 Hz band. The limit was relative to the peaks of the signal
      itself, so sensor noise of 3 mg on a still chest gave 13 000 steps in 4 h. A walking step is 200 to
-     500 mg at the chest, and the noise is 1 to 10 mg. */
+     500 mg at the chest, and the noise is 1 to 10 mg. The floor of 25 mg is our own choice between the two. */
   const EC_STEP_FLOOR_MG = 25;
   function _gait(vm, fs, off) {
     const N = vm.length,

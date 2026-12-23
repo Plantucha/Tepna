@@ -389,7 +389,7 @@
     longestRR: {
       label: 'Longest interval',
       unit: 'ms',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'measured',
       cite: 'Longest single R-R interval over 2000 ms, as measured, before the clean series repairs it — direct. A pause, a missed beat or a short loss of contact gives the same interval'
