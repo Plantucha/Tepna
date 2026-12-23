@@ -1589,7 +1589,9 @@
      differences in a row have the same sign. In noise and in an irregular rhythm most pairs change sign,
      and the scale of all differences would then hide the beats that the 20 % rule replaces: the old rule
      stays. The count takes the sign and not the product, or a few large early beats decide for the whole
-     record (Tern #20634). The limit of 0, as many pairs with one sign as with two, is our own choice. */
+     record (Tern #20634). The limit of 0, as many pairs with one sign as with two, is our own choice.
+     A known limit: an irregular rhythm in which each interval is close to the one before it can also
+     pass as a swing. In made-up records with a correlation of 0.8, about one in four did (Tern #20634). */
   const EC_JUMP_SCALE = 7,
     EC_JUMP_QUIET = 91,
     EC_JUMP_MIN = 30,
