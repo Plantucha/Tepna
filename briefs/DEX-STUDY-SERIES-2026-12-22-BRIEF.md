@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-23 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. Neither study has a stamped pre-statement on main, and neither tool has read a real record. Round 2 of study 2 is read, #8524) · **Created:** 2026-12-22
+**Status:** IN-PROGRESS — 2026-12-23 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. The stamped pre-statement of Modrat is on main, #8593. Vrtet has none on main, and neither tool has read a real record. Round 2 of study 2 is read, #8524) · **Created:** 2026-12-22
 
 # The study series after studies 1 to 3: names, order, sessions and the home of each part
 
