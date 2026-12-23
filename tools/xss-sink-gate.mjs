@@ -406,6 +406,12 @@ export const ALLOW = [
       'the heart-rate comparator, read when INTEGRATOR-COMPARATORS A2 added it. hrCompareHtml assembles markup, so the sink cannot escape its argument. Inside it every string that a file can supply goes through esc(): the node name, the statistic, the reason tokens, the covered span, the bias and limit cells and each note. The mean rate and every coordinate print through toFixed, and the pair count is a length that the fusion computes. The hour labels are D.fmtClock over a number. The badge is MetricRegistry.badge() over literals in HR_EV, and D.nodeColor gives one of the literal colours of the DSP. So no file name and no other input string reaches the markup.'
   },
   {
+    file: 'integrator-render.js',
+    match: 'box.innerHTML = beatIntervalHtml(fusion && fusion.beatIntervals)',
+    reason:
+      'the beat-interval comparator, read when INTEGRATOR-COMPARATORS A3 added it. beatIntervalHtml assembles markup, so the sink cannot escape its argument. Inside it every string that a file can supply goes through esc(): the reason tokens, each table cell, the list of windows with no value and the node name in the legend. The row names are literals and pass esc() too. The adapter keeps finite numbers only, and they print through toFixed or inside an esc() cell. The graph writes coordinates through toFixed and its label is a literal in esc(). The badge is MetricRegistry.badge() over literals in BI_EV. So no file name and no other input string reaches the markup.'
+  },
+  {
     file: 'oxydex-render.js',
     match: 'el.innerHTML = oxyStageNetInner(n)',
     reason:

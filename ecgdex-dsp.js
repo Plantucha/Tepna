@@ -5945,6 +5945,76 @@
     }
     return bo == null ? null : { offset: bo, medianAbsMs: +bs.toFixed(2) };
   }
+  /* INTEGRATOR-COMPARATORS A3 — THE SAME COMPARISON OVER THE NIGHT, one point for each 5-minute epoch.
+     `alignFirmwareRR` fits one offset for the recording, so one lost beat slides every later pair. Here
+     each minute gets an offset of its own, among the device rows that the host received near it. A lost
+     beat then costs its own minute only.
+     The fit takes the offset with the smallest difference, so a printed difference is a LOWER bound.
+     An interval that the Malik gate replaced, or that spans a dropout, is not a measurement and gets no
+     pair. The device row keeps its raw value for the same reason.
+     ∅ An epoch with too few pairs has null differences and a reason, and it keeps both beat counts.
+     An epoch that the epoch engine refused keeps its place, with null values and the engine's reason.
+     A mask that is absent or has another length cannot say which intervals are measurements, so the
+     comparison refuses: `interval-mask-absent`. */
+  const RR_EPOCH_PIECE_SEC = 60;
+  const RR_EPOCH_PAD_MS = 8000; // the strap delivers a row about 2.5 s late, and the lag steps by seconds
+  const RR_EPOCH_CAP_MS = 100; // in the fit only: one wild pair must not choose the offset
+  const RR_EPOCH_MIN_SHARE = 0.6; // of the measured intervals of the minute, and of the epoch
+  function _rrPieceDiffs(self, dev) {
+    const need = Math.max(10, Math.ceil(RR_EPOCH_MIN_SHARE * self.filter((v) => v != null).length));
+    let best = null,
+      cost = Infinity;
+    for (let off = -self.length + 1; off < dev.length; off++) {
+      const d = [];
+      let c = 0;
+      for (let i = Math.max(0, -off); i < self.length && i + off < dev.length; i++) {
+        if (self[i] == null) continue;
+        const v = self[i] - dev[i + off];
+        d.push(v);
+        c += Math.min(RR_EPOCH_CAP_MS, Math.abs(v));
+      }
+      if (d.length < need || c / d.length >= cost) continue;
+      cost = c / d.length;
+      best = d;
+    }
+    return best;
+  }
+  function firmwareRREpochs(r) {
+    if (!r || r.t0Ms == null || !Array.isArray(r.epochs) || !r.deviceRR || !r.nn || !r.tt || r.tt.length !== r.nn.length) return null;
+    const dev = Array.from(r.deviceRR)
+      .filter((d) => d && Number.isFinite(d.tsMs) && Number.isFinite(d.rr))
+      .sort((a, b) => a.tsMs - b.tsMs);
+    if (!dev.length) return null;
+    const epochSec = 300;
+    const sampleMs = r.fs > 0 ? +(1000 / r.fs).toFixed(2) : null;
+    if ([r.nnCorrected, r.nnSpansGap].some((m) => !m || m.length !== r.nn.length)) return { epochSec, sampleMs, pts: [], reason: 'interval-mask-absent' };
+    const inside = (lo, hi) => dev.filter((d) => d.tsMs >= lo && d.tsMs < hi).map((d) => d.rr);
+    const mid = (a) => +median(a).toFixed(2);
+    const pts = r.epochs.map((e) => {
+      const tMs = ecgEpochMs(r, e);
+      let nSelf = 0,
+        d = [];
+      for (let s = e.startSec; s < e.startSec + epochSec; s += RR_EPOCH_PIECE_SEC) {
+        const self = [];
+        for (let i = 0; i < r.tt.length; i++) {
+          if (r.tt[i] < s || r.tt[i] >= s + RR_EPOCH_PIECE_SEC) continue;
+          // beat 0 has no interval of its own: the detector copies the next one into it
+          self.push(i === 0 || r.nnCorrected[i] || r.nnSpansGap[i] || !Number.isFinite(r.nn[i]) ? null : r.nn[i]);
+        }
+        nSelf += self.filter((v) => v != null).length;
+        const lo = r.t0Ms + s * 1000;
+        const got = _rrPieceDiffs(self, inside(lo - RR_EPOCH_PAD_MS, lo + RR_EPOCH_PIECE_SEC * 1000 + RR_EPOCH_PAD_MS));
+        if (got) d = d.concat(got);
+      }
+      const open = r.t0Ms + e.startSec * 1000;
+      const nDev = inside(open, open + epochSec * 1000).length;
+      const reason = !nDev && !nSelf ? 'no-interval-on-either-side' : !nDev ? 'no-firmware-interval' : !nSelf ? 'no-measured-interval' : d.length < RR_EPOCH_MIN_SHARE * nSelf ? 'too-few-pairs' : null;
+      return Object.assign({ tMs, nSelf, nDev, nPair: d.length, diffMs: reason ? null : mid(d), absMs: reason ? null : mid(d.map(Math.abs)) }, reason ? { reason } : {});
+    });
+    for (const e of r.epochsRefused || []) pts.push({ tMs: Math.round(r.t0Ms + e.tMin * 60000), nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, reason: e.reason });
+    pts.sort((a, b) => a.tMs - b.tMs);
+    return { epochSec, sampleMs, pts };
+  }
   function alignFirmwareRR(selfNN, deviceRR, opts) {
     /* THE RELATIVE TEST NEEDS AN ABSOLUTE FLOOR, or it calls sub-sample noise a defect. Two detectors
        reading the same ECG cannot disagree by less than the sampling interval in any meaningful sense —
@@ -8074,6 +8144,7 @@
     classifyMode,
     validateRR,
     alignFirmwareRR,
+    firmwareRREpochs,
     validateHR,
     /* §∅ — exported so the ORIGIN rule is pinnable. Reached only through `validateHR`, the
        fabricated origin is invisible: `validateHR` refuses below ten paired seconds and answers
@@ -12077,6 +12148,10 @@
       };
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record without beats carries no field rather than an empty
          array a consumer would read as "measured, and flat" — and so existing fixtures stay inert. */
+      /* INTEGRATOR-COMPARATORS A3 — the firmware comparison over the night. Rich only, and only beside a
+         `validation` block, so an export with no `_RR.txt` keeps its bytes. */
+      const _rrEp = out.validation ? firmwareRREpochs(r) : null;
+      if (_rrEp) out.validation.epochs = _rrEp;
       if (r.nn && r.nn.length && r.tt && r.tt.length === r.nn.length) {
         out.timeseries.rr = {
           doc: "Per-beat RR intervals from SELF-COMPUTED, sub-sample-refined Pan-Tompkins R-peaks, Malik-corrected (the same series the app's ⬇ RR button writes). tSec[i] is the beat time in seconds from startEpochMs; ms[i] is the interval ENDING at that beat. Beat times are EXPLICIT, never reconstructed by cumulative sum: a dropout would otherwise be closed silently and every later beat shifted. Device firmware RR is deliberately NOT this series — the H10 _HR.txt is smoothed and under-states variance.",

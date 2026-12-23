@@ -2308,6 +2308,89 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (box) box.innerHTML = hrCompareHtml(fusion && fusion.heartRate);
   }
 
+  /* ── INTEGRATOR-COMPARATORS A3: beat intervals of the chest strap ─────────
+     Two tiers. `ECGDex` grades each value that comes from the fitted match of the two interval series,
+     and `night` grades the whole-record figures, which use no match. The first is the tier of
+     `absMs` in ecgdex-registry.js, and a test holds the two together: this page does not carry
+     that registry. */
+  var BI_EV = {
+    ECGDex: { evidence: 'experimental', cite: 'Difference between the ECG and firmware beat intervals, each minute at the match with the smallest difference. No published method supports it.' },
+    night: { evidence: 'measured', cite: 'Beat intervals from the chest ECG, against the intervals that the strap firmware wrote.' }
+  };
+  var BI_WHY = {
+    'no-firmware-intervals': 'the ECG file came with no firmware interval file (_RR.txt)',
+    'no-finite-firmware-interval': 'the firmware file holds no usable interval',
+    'no-interval-series-in-export': 'the export has no intervals over the night. Export the night again.',
+    'no-dated-interval-window': 'the export gives no date for the window',
+    'no-window-in-export': 'the export holds no window',
+    'interval-mask-absent': 'the export does not say which ECG intervals are measured',
+    'windows-refused-for-different-reasons': 'the windows have different reasons, listed below',
+    'no-reason': 'the export gave no reason',
+    'no-interval-on-either-side': 'the ECG gave no measured interval, and the firmware wrote none',
+    'clock-seam': 'the clock of the recording jumps',
+    'blanking-run': 'the ECG signal is blank',
+    'no-beats': 'the ECG holds no beat',
+    'too-few-beats': 'the ECG holds too few beats',
+    'low-sqi': 'the ECG quality is too low',
+    'zero-span': 'the ECG holds a flat stretch of zeros',
+    'no-firmware-interval': 'the firmware wrote no interval',
+    'no-measured-interval': 'the ECG gave no measured interval',
+    'too-few-pairs': 'too few matched intervals'
+  };
+  function _biWhy(k) {
+    return BI_WHY[k] || k;
+  }
+  function _biRow(name, val, tier) {
+    return '<tr><td style="white-space:nowrap">' + (val == null ? '' : _evBadge(BI_EV, tier || 'ECGDex')) + esc(name) + '</td><td class="mono">' + esc(val == null ? '\u2014' : val) + '</td></tr>';
+  }
+  function _biRecord(b) {
+    var n = b.night || {},
+      ms = function (v) {
+        return v == null ? null : v.toFixed(1) + ' ms';
+      },
+      pct = function (v) {
+        return v == null ? null : _signed(v) + ' %';
+      };
+    var svg = b.scored
+      ? _rateNightSvg({ cellSec: b.cellSec, series: [{ node: b.node, cells: b.cells }] }, 'absMs', 'Typical difference between the ECG and firmware beat intervals over the night, in milliseconds')
+      : '';
+    var gone = Object.keys(b.refused).map(function (k) {
+      return b.refused[k] + ' \u00D7 ' + _biWhy(k);
+    });
+    return (
+      (b.reason ? '<p class="fc-note">No comparison over the night: ' + esc(_biWhy(b.reason)) + '</p>' : '') +
+      (b.night
+        ? '<div class="tl-scroll"><table class="data-table"><thead><tr><th>ECG against firmware</th><th>Value</th></tr></thead><tbody>' +
+          _biRow('Typical difference of one interval', ms(b.medianAbsMs)) +
+          _biRow('Worst 5-minute window', ms(b.worstAbsMs)) +
+          _biRow('Signed difference', b.medianDiffMs == null ? null : _signed(b.medianDiffMs) + ' ms') +
+          _biRow('Mean interval', pct(n.dMeanPct), 'night') +
+          _biRow('RMSSD', pct(n.dRmssdPct), 'night') +
+          _biRow('SDNN', pct(n.dSdnnPct), 'night') +
+          _biRow('Intervals, ECG and firmware', n.nSelf == null || n.nFirmware == null ? null : n.nSelf + ' and ' + n.nFirmware, 'night') +
+          _biRow('Windows compared', b.windows ? b.scored + ' of ' + b.windows : null, 'night') +
+          '</tbody></table></div>'
+        : '') +
+      (gone.length ? '<p class="fc-note">Windows with no value: ' + esc(gone.join('. ')) + '.</p>' : '') +
+      (svg ? '<h4>Typical difference over the night, 5-minute windows</h4>' + _respLegend([b.node], BI_EV) + svg : '') +
+      (n.sampleMs ? '<p class="fc-note">One ECG sample lasts ' + esc(n.sampleMs.toFixed(1)) + ' ms. A difference under one sample is not a disagreement.</p>' : '')
+    );
+  }
+  function beatIntervalHtml(c) {
+    if (!c || !c.records.length) return emptyState('\u2248', 'No beat intervals to compare', 'Load an ECGDex export of a chest strap night that includes its firmware interval file.');
+    return (
+      '<div class="chart-card pair-card">' +
+      c.records.map(_biRecord).join('') +
+      '<p class="fc-note">The firmware reads the same electrode as the ECG. Agreement shows that the two detectors find the same beats. It does not show that both are right.</p>' +
+      '<p class="fc-note">Each minute uses the match with the smallest difference, so the true difference can be larger.</p>' +
+      '</div>'
+    );
+  }
+  function renderBeatIntervals(fusion) {
+    var box = $('beatIntervals');
+    if (box) box.innerHTML = beatIntervalHtml(fusion && fusion.beatIntervals);
+  }
+
   function renderRespCompare(fusion) {
     var box = $('respCompare');
     if (box) box.innerHTML = respCompareHtml(fusion && fusion.respiration);
@@ -2322,6 +2405,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     renderTable(fusion);
     renderPairs(fusion);
     renderHrCompare(fusion);
+    renderBeatIntervals(fusion);
     renderRespCompare(fusion);
     renderWarnings(warns || []);
     var exb = $('exportBar');
@@ -2344,6 +2428,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     respCompareHtml,
     hrCompareHtml,
     HR_EV,
+    beatIntervalHtml,
+    BI_EV,
     respNightSvg,
     respBlandAltmanSvg,
     RESP_EV
