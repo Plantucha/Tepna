@@ -80,10 +80,10 @@
     <h2 class="sec-h">One nervous system, read end-to-end</h2>
     <p class="sec-d">The suite is an autonomic-nervous-system analogue. Each <b>-Dex node</b> is an afferent receptor sensing exactly one signal; <b>Ganglior</b> is the relay bus where exports converge; the <b>Integrator</b> is central integration; the read-out is the insight. Same arc a knee-jerk follows.</p>
     <div class="arc">
-      <div class="arcstep" style="--ac:var(--teal)"><span class="n">01</span><h4>Sense</h4><p>Seven single-signal receptors. Each transduces one thing well, overnight.</p><span class="w"><a href="How It's Wired - the Dex Suite.html">the -Dex nodes →</a></span></div>
+      <div class="arcstep" style="--ac:var(--teal)"><span class="n">01</span><h4>Sense</h4><p>Nine single-signal receptors. Each transduces one thing well, overnight.</p><span class="w"><a href="How It's Wired - the Dex Suite.html">the -Dex nodes →</a></span></div>
       <div class="arcstep" style="--ac:var(--blue)"><span class="n">02</span><h4>Relay</h4><p>Node exports converge as events on one shared bus, lined up by the clock.</p><span class="w">Ganglior · the bus</span></div>
       <div class="arcstep" style="--ac:var(--purple)"><span class="n">03</span><h4>Integrate</h4><p>Afferent signals become one coherent, longitudinal percept.</p><span class="w"><a href="How It's Wired - Integrator.html">the Integrator →</a></span></div>
-      <div class="arcstep" style="--ac:var(--green)"><span class="n">04</span><h4>Insight</h4><p>One daily read-out — what the autonomic system is doing, in plain words.</p><span class="w">ANS Intelligence</span></div>
+      <div class="arcstep" style="--ac:var(--green)"><span class="n">04</span><h4>Insight</h4><p>One daily read-out — what the autonomic system is doing, in plain words.</p><span class="w">Tepna</span></div>
     </div>
     <div class="callout frozen"><span class="ci">🧩</span><div><b>Nodes never import each other.</b> A user may own only one device, so every node is standalone. Cross-signal work happens <b>only</b> through the <code>ganglior.node-export</code> contract, consumed by the Integrator — never by reaching into another node's functions.</div></div>
   </section>
@@ -102,14 +102,14 @@
       <div class="down">▲ calls &nbsp;·&nbsp; <b>depends downhill</b></div>
       <div class="layer" style="--lc:var(--L-dsp)">
         <div class="layer-h"><b>DSP</b><span class="tag">per node</span><span class="rule">no UI · no DOM · no localStorage</span></div>
-        <p>One node's signal math: parsing, feature extraction, every metric. The domain expertise — complex, but only about its one signal. Runs headless in Node (the test suite essentially does). <code>parseTimestamp</code> is duplicated here per the Clock Contract, by design.</p>
+        <p>One node's signal math: parsing, feature extraction, every metric. The domain expertise — complex, but only about its one signal. Runs headless in Node (the test suite essentially does). <code>parseTimestamp</code> comes from the shared <code>clock.js</code>; PpgDex, GlucoDex and CPAPDex keep a node-local parser by design.</p>
         <div class="ff"><span>&lt;node&gt;-dsp.js</span><span>-morph.js</span><span>-edf.js</span><span>-profile.js</span><span>-cross.js</span></div>
       </div>
       <div class="down">▲ uses &nbsp;·&nbsp; the Integrator also consumes <b>exports</b>, never internals</div>
       <div class="layer" style="--lc:var(--L-core)">
         <div class="layer-h"><b>CORE</b><span class="tag">shared</span><span class="rule">zero device knowledge · depends on nothing</span></div>
         <p>The constitution every node obeys — stable by default, extended by adding new surface, never mutating old. No "oxygen" or "glucose" knowledge ever lives here. New CORE capability is a new field/method, not a changed one.</p>
-        <div class="ff"><span>kernel-constants.js</span><span>metric-registry.js</span><span>crossnight-envelope.js</span><span>ganglior-provenance.js</span></div>
+        <div class="ff"><span>kernel-constants.js</span><span>metric-registry.js</span><span>dex-export.js</span><span>clock.js</span><span>crossnight-envelope.js</span><span>ganglior-provenance.js</span></div>
       </div>
     </div>
   </section>
@@ -121,11 +121,11 @@
     <p class="sec-d">A <code>&lt;Node&gt;.src.html</code> references external <code>*.js</code> in dependency order, then bundles to a standalone <code>&lt;Node&gt;.html</code>. The load order <i>is</i> the downhill direction: CORE first, then DSP, then UI.</p>
     <div class="pattern">
 <span class="c">&lt;Node&gt;.src.html — loads in this order, bundles → &lt;Node&gt;.html</span><br>
-<span class="b">CORE (shared)</span>   ganglior-provenance · kernel-constants · metric-registry · crossnight-envelope<br>
+<span class="b">CORE (shared)</span>   kernel-constants · ganglior-provenance · metric-registry · crossnight-envelope · dex-export · clock (seven of the nine nodes)<br>
 <span class="b">CORE (node)</span>     &lt;node&gt;-registry.js          <span class="c">— this node's metric DATA (label·unit·depth·evidence·cite)</span><br>
 <span class="k">DSP</span>             &lt;node&gt;-dsp.js  (+ -morph / -edf / -profile)  <span class="c">— pure signal math</span><br>
 <span class="g">UI</span>              &lt;node&gt;-render.js            <span class="c">— charts, tables, badges</span><br>
-<span class="a">UI</span>              &lt;node&gt;-app.js               <span class="c">— ingest · pipeline · exports (loaded last)</span><br>
+<span class="a">UI</span>              &lt;node&gt;-app.js               <span class="c">— ingest · pipeline · exports</span><br>
 <span class="pu">FUSION</span>          &lt;node&gt;-cross.js / -fusion.js  <span class="c">— multi-night + Ganglior export</span><br>
 <span class="c">                ▼</span><br>
 emits  <span class="b">ganglior.node-export</span>  →  the Integrator fuses across nodes
@@ -139,8 +139,8 @@ emits  <span class="b">ganglior.node-export</span>  →  the Integrator fuses ac
     <h2 class="sec-h">Two gates make the contracts real</h2>
     <p class="sec-d">Durability comes from <b>enforced contracts</b>, not tidy code. Run both after any change — a red is a blocker, not a nitpick. The shared assertions in <code>tests/dex-tests.js</code> <b>are</b> the public contract; keep back-compat rather than editing an assertion to hide a break.</p>
     <div class="notes">
-      <div class="note good"><h4>Dex-Test-Suite.html<span class="tagi">behavior</span></h4><p>Loads the real modules + shared assertions and drives a live app bundle. Open it, wait ~3 s, the <code>#summary</code> pill must be all-green. CI mirror: <code>node tests/run-tests.mjs</code>. Run after any DSP/app/cross change and after re-bundling.</p></div>
-      <div class="note info"><h4>verify-provenance.html<span class="tagi">provenance</span></h4><p>Recomputes each bundle's <code>buildHash</code> and audits committed exports against it. Run after <b>re-bundling</b> — confirm no red mismatches. (A re-bundle changes the hash by design.)</p></div>
+      <div class="note good"><h4>Dex-Test-Suite.html<span class="tagi">behavior</span></h4><p>Loads the real modules + shared assertions and drives a live app bundle. A bare open runs the headless floor only, and that is not a pass. Open <code>Dex-Test-Suite.html?full</code> and wait until the group count stops. Then the <code>#summary</code> pill must be all-green. CI mirror: <code>node tests/run-tests.mjs</code>. Run after any DSP/app/cross change and after re-bundling.</p></div>
+      <div class="note info"><h4>verify-provenance.html<span class="tagi">provenance</span></h4><p>Recomputes each bundle's <code>manifestHash</code>, compares it with the ledger and checks the known-answer fixtures. Run after <b>re-bundling</b> and read <code>window.__provenanceOK</code>, not the page body. (A code change moves the hash by design.)</p></div>
       <div class="note warn"><h4>Edit inputs, not bundles<span class="tagi">build rule</span></h4><p>Change <code>*.js</code> + <code>&lt;Node&gt;.src.html</code>, <b>never</b> the bundled <code>&lt;Node&gt;.html</code>, then re-bundle via the inliner. 100% local, system fonts only, no CDN.</p></div>
       <div class="note lim"><h4>Clock Contract<span class="tagi">non-negotiable</span></h4><p>Floating <code>tMs = Date.UTC(...)</code>, read back with <code>getUTC*</code>. Parse vendor stamps by regex, never <code>new Date(str)</code>. A missing stamp is <code>null</code>, never <code>now()</code>.</p></div>
     </div>
@@ -154,13 +154,13 @@ emits  <span class="b">ganglior.node-export</span>  →  the Integrator fuses ac
     <table class="repo">
       <tr><td class="p">&lt;Node&gt;.html</td><td class="d">The shipped instrument — a frozen, hash-verifiable single file. Generated; don't hand-edit.</td></tr>
       <tr><td class="p">&lt;Node&gt;.src.html · &lt;node&gt;-*.js</td><td class="d">The editable source for each node (DSP / render / app / registry / …). This is what you change.</td></tr>
-      <tr><td class="p">kernel-constants · metric-registry · crossnight-envelope · ganglior-provenance</td><td class="d">The shared CORE every node loads — thresholds, badge logic, envelope shape, provenance stamp.</td></tr>
+      <tr><td class="p">kernel-constants · metric-registry · dex-export · clock · crossnight-envelope · ganglior-provenance</td><td class="d">The shared CORE — thresholds, badge logic, export contract, time parser, envelope shape, provenance stamp. <code>clock.js</code> is in seven of the nine nodes.</td></tr>
       <tr><td class="p">Integrator.* · integrator-*.js</td><td class="d">The fusion layer — consumes node exports, fuses same-night + longitudinal.</td></tr>
       <tr><td class="p">Dex-Test-Suite.html · verify-provenance.html · tests/</td><td class="d">The two gates + the shared assertions (the public contract).</td></tr>
       <tr><td class="p">synth-gen.* · cohort-*.js · cohort-*.html</td><td class="d">SynthGen + the validation harness — synthetic corpus and the real-DSP experiments.</td></tr>
       <tr><td class="p">*-analysis.html · papers/</td><td class="d">The analysis tools and the working-preprint series each tool feeds.</td></tr>
-      <tr><td class="p">CLAUDE.md · ARCHITECTURE-PRINCIPLES.md · LEXICON.md</td><td class="d">The constitution, the why, and the naming system. Read before the briefs.</td></tr>
-      <tr><td class="p">*-BRIEF.md · *-README.md</td><td class="d">Deep dives. Open the one a task points you to — not the on-ramp.</td></tr>
+      <tr><td class="p">CLAUDE.md · ARCHITECTURE-PRINCIPLES.md · docs/LEXICON.md</td><td class="d">The constitution, the why, and the naming system. Read before the briefs.</td></tr>
+      <tr><td class="p">briefs/*-BRIEF.md · *-README.md</td><td class="d">Deep dives. Open the one a task points you to — not the on-ramp.</td></tr>
     </table>
     <div class="callout clock"><span class="ci">🚦</span><div><b>The on-ramp is three files, not thirty:</b> this page, <a href="../CONTRIBUTING.md" style="color:var(--teal)">CONTRIBUTING.md</a>, and the <a href="How It's Wired - the Dex Suite.html" style="color:var(--teal)">wiring index</a>. Everything else is reference you reach for on demand.</div></div>
   </section>
@@ -179,7 +179,7 @@ emits  <span class="b">ganglior.node-export</span>  →  the Integrator fuses ac
       <a href="../CLAUDE.md">Constitution</a>
       <a href="../ARCHITECTURE-PRINCIPLES.md">Principles</a>
       <a href="../LEXICON.md">Lexicon</a>
-      <a href="../index.html">ANS Intelligence</a>
+      <a href="../index.html">Tepna</a>
     </div>
     <div class="fn"><b>Tepna</b> — a browser-native, 100%-local physiological analysis instrument framework. Receptors → relay → integration → insight.</div>
     <div class="disc">Not a medical device. For research and curiosity, not diagnosis.</div>
