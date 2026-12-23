@@ -717,13 +717,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
   /* A record that doubts its own beats grades nothing that rests on them. The value stays. The tiles
      of the signal (analyzable, correction, coverage) and of the rhythm keep their grade. */
-  const HRV_TILE = /^(Rest HR|VO₂max|HRV Stability|Mean HR|rMSSD|SDNN|DFA|RSA)/;
+  const HRV_TILE = /^(Rest HR|VO₂max|HRV Stability|Mean HR|rMSSD|SDNN|DFA|RSA|CR Coupling)/;
   function ungradeHrvRows(r, rows) {
     if (!r.hrvLowConfidence) return rows;
     let sec = '';
     return rows.map((row) => {
       if (/^— /.test(row[0])) sec = row[0];
-      return /^— (Personalised|Cardiac|Cardiorespiratory)/.test(sec) ? [...row.slice(0, 4), 'neutral', ...row.slice(5)] : row;
+      return /^— (Personalised|Cardiac|Cardiorespiratory|Dynamic HRV)/.test(sec) ? [...row.slice(0, 4), 'neutral', ...row.slice(5)] : row;
     });
   }
 
@@ -1125,10 +1125,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         pts.push({ x: ((rep * NB + i) / NB) * 360, y: curve[i] });
       }
     }
-    const ratioSev = rsaSev(c.rsaEfficiencyRatio) === 'ok' ? 'good' : 'neutral';
+    const ratioSev = !r.hrvLowConfidence && rsaSev(c.rsaEfficiencyRatio) === 'ok' ? 'good' : 'neutral';
     /* ∅ A refused PLV grades `neutral`, never `bad` — `null >= 0.5` and `null >= 0.3` are both
        false, and the red disc would be a judgement over a number no one measured. */
-    const plvSev = c.crcPLV == null ? 'neutral' : c.crcPLV >= 0.5 ? 'good' : c.crcPLV >= 0.3 ? 'warn' : 'bad';
+    const plvSev = c.crcPLV == null || r.hrvLowConfidence ? 'neutral' : c.crcPLV >= 0.5 ? 'good' : c.crcPLV >= 0.3 ? 'warn' : 'bad';
     const ratioCol = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[ratioSev];
     const plvCol = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[plvSev];
 
@@ -1461,7 +1461,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // Dynamic HRV stability (Li & Kiyono 2026)
     const hs = r.hrvStab;
     if (hs) {
-      const sevColor = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[hs.severity];
+      const sevColor = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[r.hrvLowConfidence ? 'neutral' : hs.severity];
       const pts = hs.series.map((p) => ({ x: p.tMin / 60, y: p.lnSD }));
       const slopeArrow = hs.sigma_lnRMSSD_slope > 0.015 ? '↗' : hs.sigma_lnRMSSD_slope < -0.015 ? '↘' : '→';
       const esc = r.surgeEsc;

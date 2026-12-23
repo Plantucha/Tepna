@@ -4736,6 +4736,52 @@
         var k = mk(v).nEctopyCorrected;
         T.ok(c.join('/') + ' (Hz/ms/beats): at most 2 % corrected', k <= 0.02 * v.length && _jumpOld20(v) > 0.15 * v.length, 'corrected ' + k + ', old rule ' + _jumpOld20(v));
       });
+      /* The short branch is for a swing only (Lark #20535, Tern #20540). Random intervals keep the old rule,
+         or a record of noise loses its low-confidence mark. The irregular rhythm is made up: mean 650 ms,
+         each interval independent, spread 25 %, as in atrial fibrillation. It gets the mark. */
+      var random = function (n, seed, of) {
+        var g = _jumpRng(seed),
+          v = [];
+        while (v.length < n) v.push(of(Math.sqrt(-2 * Math.log(g() + 1e-12)) * Math.cos(2 * Math.PI * g())));
+        return v;
+      };
+      var hiss = function (z) {
+          return 800 + 150 * z;
+        },
+        irregular = function (z) {
+          return Math.max(320, Math.min(1900, 650 * Math.exp(0.25 * z - 0.03)));
+        };
+      [
+        ['noise of 150 ms', hiss],
+        ['an irregular rhythm', irregular]
+      ].forEach(function (c) {
+        var kept = [1, 2, 3, 4, 5].filter(function (seed) {
+          return D.hrvConfidence(100, mk(random(100, seed, c[1])).correctionRate).low;
+        });
+        T.eq('100 intervals of ' + c[0] + ' read as low confidence, each of 5 records', kept.length, 5);
+      });
+      T.eq(
+        'CONTROL · 100 beats of a swing of 250 ms at 6 /min do not',
+        D.hrvConfidence(
+          100,
+          mk(
+            (function () {
+              var v = [],
+                t = 0;
+              for (var i = 0; i < 100; i++) {
+                v.push(1000 + 250 * Math.sin(0.2 * Math.PI * t));
+                t += v[i] / 1000;
+              }
+              return v;
+            })()
+          ).correctionRate
+        ).low,
+        false
+      );
+      /* The pair rule adds a mark or two of its own, so this reads the count and not the PulseDex flags. */
+      var many = random(800, 3, hiss),
+        nMany = mk(many).nEctopyCorrected;
+      T.ok('with 91 quiet differences the rule does not ask for a swing: 800 intervals of noise keep the jump test', nMany > 0 && nMany < 0.6 * _jumpOld20(many), nMany + ' of ' + _jumpOld20(many));
       /* 120 beats with an early beat and its pause in each 12: the scale from all differences still finds them. */
       var ep = [],
         gp = _jumpRng(9),
@@ -65308,7 +65354,7 @@
       if (body.indexOf(MARK) < 0) return;
       var CAPTURE =
         '  __cap.renderKPI = renderKPI; __cap.renderCRC = renderCRC; __cap.renderGanglior = renderGanglior; ' +
-        '__cap.renderRecSwitcher = renderRecSwitcher; __cap.renderTable = renderTable; ' +
+        '__cap.renderRecSwitcher = renderRecSwitcher; __cap.renderTable = renderTable; __cap.renderSleep = renderSleep; ' +
         '__cap.sc = sc; __cap.pv = pv; __cap.durTxt = durTxt; __cap.scLo = scLo; __cap.hrStat = hrStat; ' +
         '__cap.setRecs = function (o) { allRecordings = o; activeKey = Object.keys(o)[0]; RESULT = o[activeKey]; };\n';
       body = body.replace(MARK, CAPTURE + MARK);
@@ -65804,6 +65850,32 @@
       ['Rest HR', 'VO₂max Est', 'Mean HR', 'rMSSD', 'SDNN'].forEach(function (l) {
         T.eq('JAY-ECG-6 · low confidence: the ' + l + ' tile keeps its value and loses its grade', tone(nTiles, l), 'neutral');
       });
+      /* LARK-ECG2-3 · the coupling and the overnight trend rest on the same beats. */
+      var trend = { sigma_lnRMSSD_slope: 0.1, var_lnRMSSD_slope: 0.1, classification: 'Rising', severity: 'bad', series: [], nWindows: 4 };
+      var graded = Object.assign(baseR(), { crc: rBoth.crc, hrvStab: trend, surgeEsc: { perHourThirds: [1, 2, 3], escalationPct: 50, label: 'x' } });
+      var overnight = function (over) {
+        return ['bσ(ln RMSSD)', 'bs²(ln RMSSD)', 'HRV stability', 'Surge escalation', 'CRC PLV'].map(function (l) {
+          return (rowOf(Object.assign({}, graded, over), l) || [])[4];
+        });
+      };
+      T.eq('CONTROL · a clean night grades the trend, the surges and the coupling', overnight({}), ['bad', 'bad', 'bad', 'bad', 'ok']);
+      T.eq('LARK-ECG2-3 · low confidence: the five rows have no grade', overnight(noise), ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']);
+      T.eq(
+        'LARK-ECG2-3 · …and the CR Coupling tile has none',
+        [tone(tiles(Object.assign({}, graded)), 'CR Coupling'), tone(tiles(Object.assign({}, graded, noise)), 'CR Coupling')],
+        ['ok', 'neutral']
+      );
+      var crcColour = function (over) {
+        cap.renderCRC(Object.assign({}, graded, over));
+        return (String(el('crcBody').innerHTML).match(/border-color:(#\w+)/g) || []).join();
+      };
+      T.ok('CONTROL · the coupling card of a clean night is green', /#0f0/.test(crcColour({})), crcColour({}));
+      T.ok('LARK-ECG2-3 · …and of a doubted night is not', !/#0f0/.test(crcColour(noise)) && /#6F8096/.test(crcColour(noise)), crcColour(noise));
+      var trendColour = function (over) {
+        cap.renderSleep(Object.assign({}, graded, over, { longRec: false }));
+        return (String(el('stabilityBody').innerHTML).match(/border-color:(#\w+)/) || [])[1];
+      };
+      T.eq('LARK-ECG2-3 · the trend card: red on a clean night, dim on a doubted one', [trendColour({}), trendColour(noise)], ['#f00', '#6F8096']);
       T.eq('JAY-ECG-6 · …and the correction tile keeps its red', tone(nTiles, 'Correction'), 'bad');
       T.eq(
         'CONTROL · a clean night grades the mean HR on the tile and on the row',
