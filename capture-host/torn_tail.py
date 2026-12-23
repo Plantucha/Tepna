@@ -41,7 +41,7 @@ def cut_torn_tail(path: str) -> bool:
 def end_torn_line(path: str) -> None:
     """End a last line that has no newline, so that the next row does not fuse with it. No byte goes away."""
     if os.path.exists(path) and os.path.getsize(path) > 0:
-        with open(path, "rb+") as fh:
+        with open(path, "ab+") as fh:  # append mode: a row that a second writer adds meanwhile stays whole
             fh.seek(-1, os.SEEK_END)
             if fh.read() != b"\n":  # the last byte, which is all that is left
                 fh.write(b"\n")
