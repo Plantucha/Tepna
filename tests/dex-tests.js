@@ -31469,6 +31469,26 @@
       T.ok('the control night has a heart-rate hat', one.hat !== 'null', one.hat);
       T.eq('…and the hat of the moved night equals it', moved.hat, one.hat);
       T.eq("the caller's epochs keep their own clock", ppg.series.hrvEpochs[1].tMs, t0 + 5 * MIN - 2400000);
+
+      // 8 · what moves with the shift: an RTC readback measured the clock, so the heart rate moves too.
+      var pairsOf = (F) => JSON.stringify(((F.heartRate && F.heartRate.pairs) || []).map((p) => [p.a, p.b, p.n, p.maeBpm]));
+      var ring = mk('OxyDex', { eventSec: -2400, rateSec: -2400 });
+      ring.rtcOffsetS = 2400;
+      var rtc = RF([mk('ECGDex', {}), ring], { toleranceSec: 120 }),
+        oneClock = RF([mk('ECGDex', {}), mk('OxyDex', {})], { toleranceSec: 120 });
+      T.eq('a clock readback is applied on its own word', state(rtc.clockSkew), 'OxyDex rtc-readback  ');
+      T.eq('…and it moves the heart rate of the ring', pairsOf(rtc), pairsOf(oneClock));
+      T.ok('CONTROL · the night with one clock has a heart-rate pair', pairsOf(oneClock) !== '[]', pairsOf(oneClock));
+      // A pooled shift that no rate confirmed moves the events only. A rate with no shape cannot tell.
+      var loose = function (eventSec) {
+        var pap = mk('CPAPDex', { eventSec: eventSec });
+        pap.series.hr.pts.forEach((p, i) => (p.bpm = 60 + ((i * i * 7) % 11) / 5));
+        return RF(mates({}).concat(pap), { toleranceSec: 120 });
+      };
+      var off = loose(-2400);
+      T.eq('a pooled shift that the heart rate cannot judge applies and is not confirmed', state(off.clockSkew), 'CPAPDex pooled false heart-rate-cannot-tell');
+      T.eq('…and the heart rate of that device stays in place', pairsOf(off), pairsOf(loose(0)));
+      T.ok('CONTROL · that device has a heart-rate pair', /CPAPDex",80,/.test(pairsOf(off)), pairsOf(off));
     });
 
     /* CPAP-CLOCK-CONSUMER §5 (unit 3) — A MEASURED RUNG GOES FIRST, ONCE, AND THE FIT CHECKS IT.
