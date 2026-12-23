@@ -58,7 +58,7 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">oxydex-util.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">Tiny shared math / formatting helpers, loaded first so every later file can use them.</div>
+              <div class="fdesc">Tiny shared math / formatting helpers, loaded ahead of the other node files so each of them can use them.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">oxydex-profile.js</span><span class="ftag">DSP</span></div>
@@ -66,7 +66,11 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">oxydex-dsp.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">The whole analysis engine: CSV/JSONL parsing, artifact cleaning, and every metric tier — SpO₂, ODI, T90, hypoxic burden, pulse-HRV proxies, DFA/FFT/entropy, composites, VO₂max/BP.</div>
+              <div class="fdesc">The whole analysis engine: CSV/JSONL parsing, artifact cleaning, and every metric tier — SpO₂, ODI, T90, hypoxic burden, pulse-HRV proxies, DFA/FFT/entropy, composites, VO₂max.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">oxydex-stager.js</span><span class="ftag">DSP</span></div>
+              <div class="fdesc">Sleep stages from the one built-in network: the night’s 1 Hz SpO₂ and pulse series in, one stage per 30 s epoch out.</div>
             </div>
         </div>
       </div>
@@ -79,7 +83,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ganglior-provenance.js</span><span class="ftag">Core · shared</span></div>
-              <div class="fdesc">Loaded first — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
+              <div class="fdesc">Loaded ahead of the DSP — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">metric-registry.js</span><span class="ftag">Core · shared</span></div>
@@ -127,7 +131,7 @@
         </div>
       </div>
     </div>
-    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract.</b> OxyDex stamps every record as floating wall-clock <code>tMs</code> (local civil time encoded as if UTC) and reads it back with <code>getUTC*</code> — so the recording reads identically in any viewer’s timezone, and two devices recording the same minute land on the same <code>tMs</code>. <code>parseTimestamp</code> is duplicated locally by design.</div></div>
+    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract.</b> OxyDex stamps every record as floating wall-clock <code>tMs</code> (local civil time encoded as if UTC) and reads it back with <code>getUTC*</code> — so the recording reads identically in any viewer’s timezone, and two devices recording the same minute land on the same <code>tMs</code>. <code>parseTimestamp</code> comes from the shared <code>clock.js</code> (<code>DexClock</code>).</div></div>
   </section>
 
   <!-- 03 DATA FLOW -->
@@ -140,7 +144,7 @@
         <div class="pstep"><div><h4>Parse + stamp the clock</h4><p>Each row’s vendor timestamp is parsed by regex into a floating wall-clock <b>tMs</b> — never <code>new Date(str)</code> — so the night reads identically in any timezone.</p><div class="pf"><b>parseTimestamp() · O2Ring HH:MM:SS DD/MM/YYYY</b></div></div></div>
         <div class="pstep"><div><h4>Clean + compute</h4><p>Artifacts are masked, then the metric tiers are computed on the full cleaned series: SpO₂ stats, ODI-4, T90, hypoxic burden, pulse-HRV proxies, composites.</p><div class="pf"><b>oxydex-dsp.js → processNight()</b></div></div></div>
         <div class="pstep"><div><h4>Grade + render</h4><p>Render asks the registry for each metric’s depth tier and evidence grade, draws the readiness hero, KPI strip, SpO₂ trace and tables.</p><div class="pf"><b>oxydex-render.js + oxydex-registry.js</b></div></div></div>
-        <div class="pstep"><div><h4>Emit onto Ganglior</h4><p>Export a ganglior.node-export JSON — desaturation events with wall-clock t — for the Integrator to fuse with other nodes.</p><div class="pf"><b>oxydex-fusion.js → buildExport()</b></div></div></div>
+        <div class="pstep"><div><h4>Emit onto Ganglior</h4><p>Export a ganglior.node-export JSON — desaturation events with wall-clock t — for the Integrator to fuse with other nodes.</p><div class="pf"><b>oxydex-dsp.js → oxyBuildGangliorEvents()</b></div></div></div>
     </div>
   </section>
 
@@ -156,19 +160,19 @@
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-validated big"></span><b>Validated</b></span>
-          <span class="exs">ODI-4 (AASM) · T90 · hypoxic burden (Azarbarzin 2019)</span>
+          <span class="exs">ODI-4 (AASM) · ODI-3 · T90</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-emerging big"></span><b>Emerging</b></span>
-          <span class="exs">CVHR apnea screen · DFA α1 · mean-HR dip</span>
+          <span class="exs">CVHR index · DFA α1 · mean-HR dip · SBII</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
-          <span class="exs">NSI · sleep-stability · SBII — OxyDex internal composites</span>
+          <span class="exs">NSI · sleep-stability · hypoxic burden (fixed 94 % baseline)</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
-          <span class="exs">ANS-age · VO₂max estimate · BP projection</span>
+          <span class="exs">VO₂max estimate · REM and deep-sleep estimates</span>
         </div>
     </div>
   </section>

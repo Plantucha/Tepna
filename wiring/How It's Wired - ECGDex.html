@@ -61,12 +61,20 @@
               <div class="fdesc">The signal engine: 5–15 Hz band-pass → Pan–Tompkins R-peak detection → sub-sample refinement → per-beat SQI gate → full HRV suite + CVHR + ECG-derived respiration + sleep staging.</div>
             </div>
             <div class="fcard">
+              <div class="fc-top"><span class="fname">ecgdex-stage-features.js</span><span class="ftag">DSP</span></div>
+              <div class="fdesc">The feature blocks of the stage formula: a beat series and a chest effort series in, one row of columns per 30 s epoch out.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">ecgdex-stager.js</span><span class="ftag">DSP</span></div>
+              <div class="fdesc">Sleep stages from the built-in stage network: the night’s beat series in, one of four classes per 30 s epoch out.</div>
+            </div>
+            <div class="fcard">
               <div class="fc-top"><span class="fname">ecgdex-morph.js</span><span class="ftag">DSP</span></div>
               <div class="fdesc">The “second half” of single-lead ECG: median-beat template, QRS/QT/QTc/PR delineation, beat classification (PVC/PAC), ectopy burden, and an AF screen from RR irregularity.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ecgdex-profile.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">ANS readiness hero, projected ANS-age, apnea risk from CVHR, HRV-adjusted VO₂max. No BP fields — ECG alone has no pulse wave.</div>
+              <div class="fdesc">ANS readiness hero and HRV-adjusted VO₂max. No BP fields — ECG alone has no pulse wave.</div>
             </div>
         </div>
       </div>
@@ -79,7 +87,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ganglior-provenance.js</span><span class="ftag">Core · shared</span></div>
-              <div class="fdesc">Loaded first — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
+              <div class="fdesc">Loaded ahead of the DSP — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">metric-registry.js</span><span class="ftag">Core · shared</span></div>
@@ -123,7 +131,7 @@
         </div>
       </div>
     </div>
-    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract.</b> ECGDex stamps every record as floating wall-clock <code>tMs</code> (local civil time encoded as if UTC) and reads it back with <code>getUTC*</code> — so the recording reads identically in any viewer’s timezone, and two devices recording the same minute land on the same <code>tMs</code>. <code>parseTimestamp</code> is duplicated locally by design.</div></div>
+    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract.</b> ECGDex stamps every record as floating wall-clock <code>tMs</code> (local civil time encoded as if UTC) and reads it back with <code>getUTC*</code> — so the recording reads identically in any viewer’s timezone, and two devices recording the same minute land on the same <code>tMs</code>. <code>parseTimestamp</code> comes from the shared <code>clock.js</code> (<code>DexClock</code>).</div></div>
   </section>
 
   <!-- 03 DATA FLOW -->
@@ -133,7 +141,7 @@
     <p class="sec-d">The pipeline is the same shape across the suite: ingest → parse on the canonical clock → compute in DSP → grade &amp; render in UI → emit onto the bus. No number is computed in the render layer; it asks DSP for the value and the registry for how to show it.</p>
     <div class="pipe">
         <div class="pstep"><div><h4>Stream the recording</h4><p>Drop the Polar Sensor Logger ECG export (or generate a synthetic night). Samples are parsed off the main thread in a Web Worker so the UI stays live.</p><div class="pf"><b>ecgdex-app.js → Worker (Blob)</b></div></div></div>
-        <div class="pstep"><div><h4>Band-pass + detect beats</h4><p>A 5–15 Hz band-pass isolates the QRS energy; Pan–Tompkins finds R-peaks, then a parabolic vertex refines each to sub-sample precision.</p><div class="pf"><b>ecgdex-dsp.js → panTompkins()</b></div></div></div>
+        <div class="pstep"><div><h4>Band-pass + detect beats</h4><p>A 5–15 Hz band-pass isolates the QRS energy; Pan–Tompkins finds R-peaks, then a parabolic vertex refines each to sub-sample precision.</p><div class="pf"><b>ecgdex-dsp.js → detectPeaks()</b></div></div></div>
         <div class="pstep"><div><h4>Gate by signal quality</h4><p>A per-beat SQI gate (flatline, kurtosis, two-detector agreement, RR plausibility) excludes unreliable beats; correction rate and % analyzable are reported.</p><div class="pf"><b>SQI gate → NN interpolation</b></div></div></div>
         <div class="pstep"><div><h4>Compute HRV + morphology</h4><p>Clean RR drives the full HRV suite (time/Poincaré/Lomb–Scargle/DFA/SampEn); morph.js adds QT/QTc, ectopy and the AF screen.</p><div class="pf"><b>ecgdex-dsp.js + ecgdex-morph.js</b></div></div></div>
         <div class="pstep"><div><h4>Emit onto Ganglior</h4><p>Export autonomic-surge and arrhythmia events with absolute tMs — the corroboration other nodes (OxyDex, CPAPDex) borrow.</p><div class="pf"><b>ganglior.node-export</b></div></div></div>
@@ -148,23 +156,23 @@
     <div class="evladder">
         <div class="evrow">
           <span class="evname"><span class="ev ev-measured big"></span><b>Measured</b></span>
-          <span class="exs">Mean HR · step count · coverage · % analyzable · beat-correction % · SQI · ectopy count</span>
+          <span class="exs">Mean HR · step count · coverage · % analyzable · beat-correction % · SQI</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-validated big"></span><b>Validated</b></span>
-          <span class="exs">rMSSD · SDNN · ln rMSSD · QTc · SD1 · SD2 (gold-standard RR HRV)</span>
+          <span class="exs">rMSSD · SDNN · ln rMSSD · SD1 · SD2 (gold-standard RR HRV)</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-emerging big"></span><b>Emerging</b></span>
-          <span class="exs">CVHR apnea screen · EDR respiration · cardiorespiratory sleep staging · AF screen</span>
+          <span class="exs">CVHR index · EDR respiration · DFA α1 · cardiorespiratory coupling</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
-          <span class="exs">Composite autonomic indices — directional only</span>
+          <span class="exs">QTc · ectopy · AF screen · sleep staging — directional only</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
-          <span class="exs">ANS-age · VO₂max estimate</span>
+          <span class="exs">VO₂max estimate · expected rMSSD · stage consensus</span>
         </div>
     </div>
   </section>

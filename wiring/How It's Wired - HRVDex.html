@@ -58,11 +58,11 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">hrvdex-dsp.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">Shared state, Welltory CSV parsing, the derived-metric engine (computeDerived), stats helpers, row filtering and the cardiovascular research math (HTN pattern / CAMQ / MAP). No DOM.</div>
+              <div class="fdesc">Shared state, Welltory CSV parsing, the derived-metric engine (computeDerived), stats helpers, row filtering, the ECGDex node-export ingest and the cardiovascular research math (CAMQ). It draws nothing; a few helpers show and hide panels.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">hrvdex-profile.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">User profile in localStorage, data-driven inference, population & age norms and the ANS-age card.</div>
+              <div class="fdesc">User profile in localStorage, data-driven inference, population & age norms.</div>
             </div>
         </div>
       </div>
@@ -75,7 +75,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ganglior-provenance.js</span><span class="ftag">Core · shared</span></div>
-              <div class="fdesc">Loaded first — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
+              <div class="fdesc">Loaded ahead of the DSP — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">metric-registry.js</span><span class="ftag">Core · shared</span></div>
@@ -83,7 +83,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">hrvdex-registry.js</span><span class="ftag">Core</span></div>
-              <div class="fdesc">Per-metric DATA map. Core HRV measures grade validated; the many composites/projections grade lower. HRVDex has no cross helper.</div>
+              <div class="fdesc">Per-metric DATA map. Core HRV measures grade validated; the many composites/projections grade lower.</div>
             </div>
         </div>
       </div>
@@ -91,8 +91,12 @@
         <div class="flow-rail"><span class="lz">Render · UI</span><span class="spine"></span><span class="node-dot"></span><span class="spine"></span></div>
         <div class="flow-cards">
             <div class="fcard">
+              <div class="fc-top"><span class="fname">hrvdex-chart.js</span><span class="ftag">Render · UI</span></div>
+              <div class="fdesc">The node’s own dependency-free canvas chart engine — a drop-in for the slice of the Chart.js API that HRVDex uses.</div>
+            </div>
+            <div class="fcard">
               <div class="fc-top"><span class="fname">hrvdex-render.js</span><span class="ftag">Render · UI</span></div>
-              <div class="fdesc">All Chart.js + DOM rendering: window/tab/mode controls, readiness hero, KPIs, alerts, every chart, distributions, the metrics table and the cardiovascular panel.</div>
+              <div class="fdesc">All chart + DOM rendering: window/tab/mode controls, readiness hero, KPIs, alerts, every chart, distributions, the metrics table and the cardiovascular panel.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">hrvdex-chartbadges.js</span><span class="ftag">Render · UI</span></div>
@@ -105,12 +109,21 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">hrvdex-app.js</span><span class="ftag">App · glue</span></div>
-              <div class="fdesc">Loaded last: drag/drop + paste ingest, CSV/JSON exports, clear-all, progress, theme and startup profile load.</div>
+              <div class="fdesc">Loaded after the DSP and the render layer: drag/drop + paste ingest, CSV/JSON exports, clear-all, progress, theme and startup profile load.</div>
+            </div>
+        </div>
+      </div>
+      <div class="flow-row" style="--lc:var(--L-fusion)">
+        <div class="flow-rail"><span class="lz">Fusion · export</span><span class="spine"></span><span class="node-dot"></span><span class="spine"></span></div>
+        <div class="flow-cards">
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">hrvdex-cross.js</span><span class="ftag">Fusion · export</span></div>
+              <div class="fdesc">Cross-day trend / z-score / significance math — the suite cross helper — and the <code>ganglior.crossnight</code> envelope the Integrator reads.</div>
             </div>
         </div>
       </div>
     </div>
-    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract.</b> HRVDex stamps every record as floating wall-clock <code>tMs</code> (local civil time encoded as if UTC) and reads it back with <code>getUTC*</code> — so the recording reads identically in any viewer’s timezone, and two devices recording the same minute land on the same <code>tMs</code>. <code>parseTimestamp</code> is duplicated locally by design.</div></div>
+    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract.</b> HRVDex stamps every record as floating wall-clock <code>tMs</code> (local civil time encoded as if UTC) and reads it back with <code>getUTC*</code> — so the recording reads identically in any viewer’s timezone, and two devices recording the same minute land on the same <code>tMs</code>. <code>parseTimestamp</code> comes from the shared <code>clock.js</code> (<code>DexClock</code>).</div></div>
   </section>
 
   <!-- 03 DATA FLOW -->
@@ -121,7 +134,7 @@
     <div class="pipe">
         <div class="pstep"><div><h4>Load the Welltory CSV</h4><p>Drag, drop or paste the export. Each row is one day’s pre-computed HRV reading.</p><div class="pf"><b>hrvdex-app.js → processFile()</b></div></div></div>
         <div class="pstep"><div><h4>Parse + window</h4><p>Rows are stamped to floating tMs and filtered to the chosen window (e.g. 7 days). Display uses getUTC* so the same data reads identically anywhere.</p><div class="pf"><b>hrvdex-dsp.js → row filtering</b></div></div></div>
-        <div class="pstep"><div><h4>Derive metrics</h4><p>computeDerived() builds the readiness composite, age-norm framing and cardiovascular research views (HTN pattern, CAMQ, MAP) from the daily series.</p><div class="pf"><b>computeDerived()</b></div></div></div>
+        <div class="pstep"><div><h4>Derive metrics</h4><p>computeDerived() builds the readiness composite (the HRV Score), age-norm framing and the cardiovascular research view (CAMQ) from the daily series.</p><div class="pf"><b>computeDerived()</b></div></div></div>
         <div class="pstep"><div><h4>Render trends</h4><p>Charts, KPIs and the readiness hero are drawn; chartbadges overlays the evidence grade on each series.</p><div class="pf"><b>hrvdex-render.js + chartbadges.js</b></div></div></div>
         <div class="pstep"><div><h4>Export</h4><p>CSV/JSON export of the windowed series for downstream analysis or archival.</p><div class="pf"><b>hrvdex-app.js → exporters</b></div></div></div>
     </div>
@@ -133,9 +146,9 @@
     <h2 class="sec-h">The evidence ladder</h2>
     <p class="sec-d">Every metric HRVDex surfaces carries an <b>evidence grade</b> — a non-hue badge whose <b>fill is the confidence ladder</b>: solid bullseye for a raw reading, down to a dashed ring for a friendly estimate. A measurement and a projection must never look alike. Grades live in <code>hrvdex-registry.js</code>, the one source of truth.</p>
     <div class="evladder">
-        <div class="evrow empty">
+        <div class="evrow">
           <span class="evname"><span class="ev ev-measured big"></span><b>Measured</b></span>
-          <span class="exs">(none) — HRVDex ingests pre-computed summaries, not raw samples</span>
+          <span class="exs">Resting HR — read directly from the daily summary · the day counts beside each rolling value</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-validated big"></span><b>Validated</b></span>
@@ -143,15 +156,15 @@
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-emerging big"></span><b>Emerging</b></span>
-          <span class="exs">Readiness composite · age-norm framing</span>
+          <span class="exs">DFA α1 · spectral entropy · SDNN Z-score · rMSSD/SDNN ratio</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
-          <span class="exs">HTN pattern · CAMQ · MAP — cardiovascular research views</span>
+          <span class="exs">HRV Score (the readiness composite) · Stress · Energy · CAMQ</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
-          <span class="exs">ANS-age projection</span>
+          <span class="exs">VO₂max estimate · ANS Load · Restoration Index · Overtrain Risk</span>
         </div>
     </div>
   </section>
@@ -164,8 +177,8 @@
     <div class="notes">
         <div class="note lim"><h4>Trusts the upstream device<span class="tagi">limitation</span></h4><p>HRVDex ingests numbers Welltory already computed — it cannot re-derive HRV from raw beats. Its honesty depends on the source’s measurement quality. For raw RR, use PulseDex.</p></div>
         <div class="note info"><h4>Snapshots, not overnight<span class="tagi">note</span></h4><p>A 1-minute morning reading is a daily snapshot, not a continuous night. Trends are the value here, not any single day.</p></div>
-        <div class="note warn"><h4>Cardiovascular views are research<span class="tagi">caution</span></h4><p>HTN-pattern, CAMQ and MAP are <b>experimental</b> — exploratory, not screening or diagnostic tools.</p></div>
-        <div class="note good"><h4>No cross helper by design<span class="tagi">by design</span></h4><p>HRVDex is the one node without a -cross.js: its input is already a daily series, so longitudinal logic lives inline rather than in the shared multi-night helper.</p></div>
+        <div class="note warn"><h4>The cardiovascular view is research<span class="tagi">caution</span></h4><p>CAMQ is <b>experimental</b> — exploratory, not a screening or diagnostic tool.</p></div>
+        <div class="note good"><h4>Every day weighs the same<span class="tagi">by design</span></h4><p>hrvdex-cross.js runs the suite’s cross-night math over the daily series. A Welltory row carries no coverage figure, so the helper gives each day the same weight and says so in its envelope.</p></div>
     </div>
   </section>
 

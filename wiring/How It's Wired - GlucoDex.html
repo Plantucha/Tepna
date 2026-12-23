@@ -62,7 +62,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">glucodex-profile.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">Family profile tuned for CGM: Glycemic Stability hero, projected metabolic age, diabetes status / therapy / target override, and lab-A1c ground truth to validate GMI. Exposes window.GLUProfile.</div>
+              <div class="fdesc">Family profile tuned for CGM: Glycemic Stability hero, diabetes status / therapy / target override, and lab-A1c ground truth to validate GMI. Exposes window.GLUProfile.</div>
             </div>
         </div>
       </div>
@@ -75,7 +75,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ganglior-provenance.js</span><span class="ftag">Core · shared</span></div>
-              <div class="fdesc">Loaded first — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
+              <div class="fdesc">Loaded ahead of the DSP — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">metric-registry.js</span><span class="ftag">Core · shared</span></div>
@@ -83,7 +83,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">glucodex-registry.js</span><span class="ftag">Core</span></div>
-              <div class="fdesc">Per-metric DATA map; labels mirror the KPI grid + full metrics table. GlucoDex has no cross helper.</div>
+              <div class="fdesc">Per-metric DATA map; labels mirror the KPI grid + full metrics table.</div>
             </div>
         </div>
       </div>
@@ -102,6 +102,15 @@
             <div class="fcard">
               <div class="fc-top"><span class="fname">glucodex-app.js</span><span class="ftag">App · glue</span></div>
               <div class="fdesc">Glue + the FUSION engine: CGM ingest, pipeline, UI population, ingesting an ECGDex JSON into an autonomic-risk vector, the IR-risk band, and all exports.</div>
+            </div>
+        </div>
+      </div>
+      <div class="flow-row" style="--lc:var(--L-fusion)">
+        <div class="flow-rail"><span class="lz">Fusion · export</span><span class="spine"></span><span class="node-dot"></span><span class="spine"></span></div>
+        <div class="flow-cards">
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">glucodex-cross.js</span><span class="ftag">Fusion · export</span></div>
+              <div class="fdesc">Cross-day trend / z-score / significance math — the suite cross helper — and the <code>ganglior.crossnight</code> envelope the Integrator reads.</div>
             </div>
         </div>
       </div>
@@ -145,9 +154,9 @@
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
           <span class="exs">Autonomic↔glycemic fusion · IR-risk band</span>
         </div>
-        <div class="evrow">
+        <div class="evrow empty">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
-          <span class="exs">Projected metabolic age</span>
+          <span class="exs">(none currently surfaced)</span>
         </div>
     </div>
   </section>

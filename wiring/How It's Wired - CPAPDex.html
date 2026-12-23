@@ -75,7 +75,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ganglior-provenance.js</span><span class="ftag">Core · shared</span></div>
-              <div class="fdesc">Loaded first — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
+              <div class="fdesc">Loaded ahead of the DSP — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">metric-registry.js</span><span class="ftag">Core · shared</span></div>
@@ -105,7 +105,7 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">cpapdex-app.js</span><span class="ftag">App · glue</span></div>
-              <div class="fdesc">Loaded last: clusters a dropped AirSense file-set into sessions by filename timestamp, decodes → buildNight, paints the views, wires export. 100% local.</div>
+              <div class="fdesc">Loaded after the DSP, the render layer and the fusion files: clusters a dropped AirSense file-set into sessions by filename timestamp, decodes → buildNight, paints the views, wires export. 100% local.</div>
             </div>
         </div>
       </div>
@@ -152,11 +152,11 @@
     <div class="evladder">
         <div class="evrow">
           <span class="evname"><span class="ev ev-measured big"></span><b>Measured</b></span>
-          <span class="exs">Device-scored EVE/CSL event indices — the AirSense’s own apnea/hypopnea scoring</span>
+          <span class="exs">Device-scored EVE/CSL event indices — the AirSense’s own apnea/hypopnea scoring · residual AHI · 95th-percentile pressure · usage hours</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-validated big"></span><b>Validated</b></span>
-          <span class="exs">AHI · residual event index · 95th-percentile pressure · leak rate · compliance hours</span>
+          <span class="exs">30-day compliance · large-leak % · ODI and T90 from borrowed oximetry</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-emerging big"></span><b>Emerging</b></span>
@@ -166,9 +166,9 @@
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
           <span class="exs">Autonomic corroboration of device apneas (ECGDex co-import)</span>
         </div>
-        <div class="evrow empty">
+        <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
-          <span class="exs">(none currently surfaced)</span>
+          <span class="exs">Event confidence · event signal quality</span>
         </div>
     </div>
   </section>
@@ -193,7 +193,7 @@
     <div class="use">
       <div class="usecard"><div class="ui">📂</div><div><h4>Open the instrument</h4><p>CPAPDex is one self-contained file. Open <code>CPAPDex.html</code> in any browser — online, offline, or from <code>file://</code>. Nothing installs, nothing phones home.</p><a class="open" href="../CPAPDex.html">Open CPAPDex →</a></div></div>
       <div class="usecard"><div class="ui">📥</div><div><h4>Drop your recording</h4><p>Drag a ResMed AirSense export (edf / edf+ binary) onto the upload zone. It’s read in-browser and turned into metrics on your device alone.</p></div></div>
-      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the headline readiness and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
+      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the headline residual AHI and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
       <div class="usecard"><div class="ui">🔀</div><div><h4>Export onto Ganglior</h4><p>Export a <code>ganglior.node-export</code> JSON to feed the Integrator, or to upgrade a peer node’s read. Events carry a wall-clock <code>t</code>; consumers reconstruct absolute time from the recording start.</p><a class="open" href="../CPAPDex Reference.html">CPAPDex reference guide →</a></div></div>
       <div class="usecard"><div class="ui">🛠️</div><div><h4>If you’re changing it</h4><p>Edit the <code>cpapdex-*.js</code> files or <code>CPAPDex.src.html</code> — <b>never the bundled <code>CPAPDex.html</code></b> — then re-bundle. Run <code>Dex-Test-Suite.html</code> until all-green, and <code>verify-provenance.html</code> after re-bundling.</p></div></div>
     </div>
