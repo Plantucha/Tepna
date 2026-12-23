@@ -153,9 +153,14 @@
         )
       );
     });
-    // ── periodic breathing (CSL spans) — one event marking the night's PB burden ──
-    if (s.pbSec && s.pbSec > 0) {
-      var stPb = _stampAt(s.t0Ms, 0);
+    /* ── periodic breathing (CSL) — CPAP-L5: ONE EVENT PER SPAN, STAMPED AT ITS ONSET. One event per
+       session carried the session start, and a consumer compares nodes by that stamp. Seconds the
+       device scored with no onset have a length and no place, so they leave as one unplaced event. */
+    var pbList = (s.pbSpans || []).slice();
+    var pbLoose = s.pbSpans ? s.pbSecUnplaced : s.pbSec;
+    if (pbLoose > 0) pbList.push({ onsetSec: null, durSec: pbLoose });
+    pbList.forEach(function (sp) {
+      var stPb = _stampAt(s.t0Ms, sp.onsetSec);
       out.push(
         _stamped(
           {
@@ -165,18 +170,21 @@
             node: 'CPAPDex',
             conf: 0.8,
             sqi: sqi2,
-            meta: { totalSec: Math.round(s.pbSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
+            meta: { durSec: Math.round(sp.durSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
           },
           stPb
         )
       );
-    }
+    });
     // ── SA2 desats (only the ones NOT self-gated as artifact) ──
     var oxi = s.oximetry;
     if (oxi && oxi.available && oxi.events) {
       oxi.events.forEach(function (d) {
         if (d.artifact) return; // §4.4 — never emit a squeeze
-        var stD = _stampAt(s.t0Ms, d.nadirIdx != null ? d.nadirIdx : d.startIdx); // 1 Hz, so the index is seconds
+        /* CPAP-L7 — the oximeter file's own start, and the ELAPSED second of the nadir. With no clock
+           in that file the session start stands in, and the lane's `t0Reason` says so. An event that
+           carries no `nadirSec` key at all is a hand-built 1 Hz one, whose index is its second. */
+        var stD = _stampAt(oxi.t0Ms != null ? oxi.t0Ms : s.t0Ms, d.nadirSec !== undefined ? d.nadirSec : d.nadirIdx != null ? d.nadirIdx : d.startIdx);
         out.push(
           _stamped(
             {
@@ -217,6 +225,21 @@
     return out;
   }
 
+  /* CPAP-L3 — A RATIO OF TWO NEAR-ZERO RATES IS NOISE. One desaturation in 8 h over an AHI of 0 read
+     `odi-led` and warned of hypoxaemia; no event at all read "coherent obstructive picture". Both
+     rates under 5 per hour (the least AHI that is called abnormal) is `both-low`, and fewer than 10
+     events in all is `too-few-events`; neither is a warning. The counts are null when the caller has
+     only the rates. The ratio compares two RATES and no stamp, so the note says "agree in rate". */
+  var CONCORD_MIN_RATE = 5,
+    CONCORD_MIN_EVENTS = 10;
+  function ahiOdiVerdict(ahi, odi, nEvents) {
+    if (ahi < CONCORD_MIN_RATE && odi < CONCORD_MIN_RATE) return { verdict: 'both-low', note: 'both indices are low; no pattern to compare' };
+    if (nEvents != null && nEvents < CONCORD_MIN_EVENTS) return { verdict: 'too-few-events', note: 'only ' + nEvents + ' scored events and desaturations together; too few to compare the two rates' };
+    var ratio = odi > 0 ? ahi / odi : Infinity;
+    if (ratio >= 0.7 && ratio <= 1.5) return { verdict: 'concordant', note: 'scored apneas and desaturations agree in rate' };
+    if (ratio > 1.5) return { verdict: 'ahi-led', note: 'AHI exceeds ODI — events without deep desats (central / brief / well-oxygenated)' };
+    return { verdict: 'odi-led', note: 'desats exceed scored apneas — possible flow-limit / non-apneic hypoxemia, or a leak masking scoring' };
+  }
   /* ════════════════════════════════════════════════════════════════════════
    CROSS-METRICS — AHI↔ODI concordance + leak↔AHI ("treat the leak")
    ════════════════════════════════════════════════════════════════════════ */
@@ -235,6 +258,7 @@
     });
     var odi = null,
       t90 = null,
+      nDesat = 0,
       oxiAvailable = oxiSessions.length > 0;
     if (oxiAvailable) {
       var desats = 0,
@@ -252,6 +276,7 @@
           validSamp += o.validSamples;
         }
       });
+      nDesat = desats;
       if (oxiHours > 0) odi = +(desats / oxiHours).toFixed(2);
       if (validSamp > 0) t90 = +((below90 / validSamp) * 100).toFixed(2);
     }
@@ -259,17 +284,13 @@
     var concordance = null,
       concordanceNote = null;
     if (oxiAvailable && ahi != null && odi != null) {
-      var ratio = odi > 0 ? ahi / odi : ahi > 0 ? Infinity : 1;
-      if (ratio >= 0.7 && ratio <= 1.5) {
-        concordance = 'concordant';
-        concordanceNote = 'scored apneas track desaturations — coherent obstructive picture';
-      } else if (ratio > 1.5) {
-        concordance = 'ahi-led';
-        concordanceNote = 'AHI exceeds ODI — events without deep desats (central / brief / well-oxygenated)';
-      } else {
-        concordance = 'odi-led';
-        concordanceNote = 'desats exceed scored apneas — possible flow-limit / non-apneic hypoxemia, or a leak masking scoring';
-      }
+      var nScored = null;
+      (night.sessions || []).forEach(function (s) {
+        if (s._pool && s._pool.eveObserved && s._pool.nApnea != null) nScored = nScored == null ? s._pool.nApnea : nScored + s._pool.nApnea;
+      });
+      var v = ahiOdiVerdict(ahi, odi, nScored == null ? null : nScored + nDesat);
+      concordance = v.verdict;
+      concordanceNote = v.note;
     } else if (!oxiAvailable) {
       concordanceNote = 'no oximeter this night — AHI stands on the airflow scoring alone';
     } else if (ahi == null) {
@@ -489,6 +510,9 @@
              consumer's own warning there — do not read `artifactCount: 0` as "no artifacts" when
              the lane is absent — needs exactly this token to be readable. */
           pulseLane: o.pulseLane || null,
+          // CPAP-L7 — written only when a time fact did NOT come from the oximeter's own file.
+          ...(o.t0Reason ? { t0Reason: o.t0Reason } : {}),
+          ...(o.spanBasis === 'therapy-file' ? { spanBasis: o.spanBasis } : {}),
           selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
         };
       }),
@@ -584,10 +608,19 @@
   /* ════════════════════════════════════════════════════════════════════════
    FULL METRICS TABLE — 6 columns, evidence badge leads the metric-name cell
    ════════════════════════════════════════════════════════════════════════ */
-  function _sev(good, warn, val, lowerBetter) {
-    if (val == null || !isFinite(val)) return '';
-    if (lowerBetter) return val <= good ? 'ok' : val <= warn ? 'warn' : 'bad';
-    return val >= good ? 'ok' : val >= warn ? 'warn' : 'bad';
+  /* The one band table lives in the registry: the same cut grades this table, the hero and the tiles. */
+  function _band(id, val) {
+    var R = global.CpapRegistry,
+      b = R && R.bandOf ? R.bandOf(id, val) : 'neutral';
+    return b === 'neutral' ? '' : b;
+  }
+  function _bandRange(id) {
+    var R = global.CpapRegistry;
+    return (R && R.normalOf && R.normalOf(id)) || '—';
+  }
+  function _bandFmt(id, v, dec) {
+    var R = global.CpapRegistry;
+    return R && R.fmtBand ? R.fmtBand(id, v, dec) : _fmt(v, dec);
   }
   function _fmt(v, dec) {
     if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
@@ -626,10 +659,10 @@
     r(
       'usageHours',
       'Usage Hours',
-      _fmt(usageH, 2),
+      _bandFmt('usageHours', usageH, 2),
       'hr',
-      '≥4',
-      _sev(4, 2, usageH),
+      _bandRange('usageHours'),
+      _band('usageHours', usageH),
       (usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')) +
         (night.therapyHours != null ? ' · ' + _fmt(night.therapyHours, 2) + ' h recorded' : '')
     );
@@ -643,12 +676,28 @@
         : nm.usageHours != null && isFinite(nm.usageHours)
           ? _fmt(nm.usageHours, 2) + ' h mask-on'
           : 'scored span unstated';
-    r('residualAHI', 'Residual AHI', _fmt(nm.residualAHI, 2), '/hr', '<5', _sev(5, 15, nm.residualAHI, true), 'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan);
-    r('obstructiveIndex', 'Obstructive Index', _fmt(nm.obstructiveIndex, 2), '/hr', '<5', _sev(5, 15, nm.obstructiveIndex, true), 'OA / hr');
-    r('centralIndex', 'Central Apnea Index', _fmt(nm.centralIndex, 2), '/hr', '<5', _sev(5, 10, nm.centralIndex, true), 'CA / hr');
-    r('hypopneaIndex', 'Hypopnea Index', _fmt(nm.hypopneaIndex, 2), '/hr', '<5', _sev(5, 15, nm.hypopneaIndex, true), 'H / hr');
-    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '<5', _sev(5, 15, nm.reraIndex, true), 'Respiratory-effort arousals / hr');
-    r('periodicBreathingPct', 'Periodic Breathing', _fmt(nm.periodicBreathingPct, 2), '%', '<2', _sev(2, 10, nm.periodicBreathingPct, true), '% therapy in CSL Cheyne-Stokes/PB spans');
+    r(
+      'residualAHI',
+      'Residual AHI',
+      _bandFmt('residualAHI', nm.residualAHI, 2),
+      '/hr',
+      _bandRange('residualAHI'),
+      _band('residualAHI', nm.residualAHI),
+      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan
+    );
+    r('obstructiveIndex', 'Obstructive Index', _bandFmt('obstructiveIndex', nm.obstructiveIndex, 2), '/hr', _bandRange('obstructiveIndex'), _band('obstructiveIndex', nm.obstructiveIndex), 'OA / hr');
+    r('centralIndex', 'Central Apnea Index', _bandFmt('centralIndex', nm.centralIndex, 2), '/hr', _bandRange('centralIndex'), _band('centralIndex', nm.centralIndex), 'CA / hr');
+    r('hypopneaIndex', 'Hypopnea Index', _bandFmt('hypopneaIndex', nm.hypopneaIndex, 2), '/hr', _bandRange('hypopneaIndex'), _band('hypopneaIndex', nm.hypopneaIndex), 'H / hr');
+    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', 'Respiratory-effort arousals / hr');
+    r(
+      'periodicBreathingPct',
+      'Periodic Breathing',
+      _bandFmt('periodicBreathingPct', nm.periodicBreathingPct, 2),
+      '%',
+      _bandRange('periodicBreathingPct'),
+      _band('periodicBreathingPct', nm.periodicBreathingPct),
+      '% therapy in CSL Cheyne-Stokes/PB spans'
+    );
 
     sec('Pressure');
     // mode: the NIGHT-level, stability-guarded call (CPAP-REAL-CORPUS §F2) — null unless every
@@ -669,8 +718,8 @@
     r('eprDelta', 'EPR Delta', _fmt(m.eprDelta, 1), 'cmH₂O', '—', '', 'Median expiratory pressure relief (session 1)');
 
     sec('Leak');
-    r('medianLeak', 'Median Leak', _fmt(nm.medianLeak, 1), 'L/min', '<24', _sev(12, 24, nm.medianLeak, true), 'P50 mask leak (L/s→L/min)');
-    r('p95Leak', '95th-%ile Leak', _fmt(nm.p95Leak, 1), 'L/min', '<24', _sev(18, 24, nm.p95Leak, true), 'P95 mask leak');
+    r('medianLeak', 'Median Leak', _bandFmt('medianLeak', nm.medianLeak, 1), 'L/min', _bandRange('medianLeak'), _band('medianLeak', nm.medianLeak), 'P50 mask leak (L/s→L/min)');
+    r('p95Leak', '95th-%ile Leak', _bandFmt('p95Leak', nm.p95Leak, 1), 'L/min', _bandRange('p95Leak'), _band('p95Leak', nm.p95Leak), 'P95 mask leak');
     /* Shrike 2059 A3 · the share divides leak cells, so the note names the span they cover. */
     var _leakSpan =
       nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours)
@@ -678,11 +727,19 @@
         : nm.leakMaskOnHoursReason
           ? ' · span unmeasured: ' + _fmt(nm.leakMaskOnHoursReason)
           : ' · span unstated';
-    r('largeLeakPct', 'Large Leak %', _fmt(nm.largeLeakPct, 2), '%', '<5', _sev(2, 5, nm.largeLeakPct, true), '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan);
+    r(
+      'largeLeakPct',
+      'Large Leak %',
+      _bandFmt('largeLeakPct', nm.largeLeakPct, 2),
+      '%',
+      _bandRange('largeLeakPct'),
+      _band('largeLeakPct', nm.largeLeakPct),
+      '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan
+    );
     r('leakCV', 'Leak CV', _fmt(nm.leakCV, 1), '%', '—', '', 'Seal stability (SD/mean)');
 
     sec('Ventilation & Flow');
-    r('respRateMedian', 'Resp Rate', _fmt(m.respRateMedian, 1), '/min', '12–20', _sev(20, 24, m.respRateMedian, true), 'Device P50 respiratory rate');
+    r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', m.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', m.respRateMedian), 'Device P50 respiratory rate');
     r('breathRate', 'Breath Rate (flow-derived)', _fmt(m.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
     r('ieRatio', 'I:E Ratio', _fmt(m.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
     r('tidVolMedian', 'Tidal Volume', _fmt(m.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
@@ -695,23 +752,23 @@
       'Flow-Limited %',
       _fmt(m.flowLimitedPct, 1),
       '%',
-      '<10',
-      _sev(10, 25, m.flowLimitedPct, true),
+      '—',
+      '',
       m.flowLimitedPct == null && m.flowLimReason ? 'no share: ' + m.flowLimReason : '% therapy with flow-limitation >0.3'
     );
-    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '<5', _sev(5, 15, m.snorePct, true), m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
+    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '—', '', m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
 
     // ── Oximetry QC lane (only when an oximeter was connected) ──
     if (cross && cross.oximetryAvailable) {
       sec('Oximetry QC Lane (SA2 · self-gated)');
-      r('odi', 'ODI (3%)', _fmt(cross.odi, 2), '/hr', '<5', _sev(5, 15, cross.odi, true), 'Self-gated desaturation index — squeeze artifacts excluded');
-      r('t90Pct', 'T90', _fmt(cross.t90, 2), '%', '<1', _sev(1, 5, cross.t90, true), '% valid SpO₂ below 90%');
+      r('odi', 'ODI (3%)', _bandFmt('odi', cross.odi, 2), '/hr', _bandRange('odi'), _band('odi', cross.odi), 'Self-gated desaturation index — squeeze artifacts excluded');
+      r('t90Pct', 'T90', _bandFmt('t90Pct', cross.t90, 2), '%', _bandRange('t90Pct'), _band('t90Pct', cross.t90), '% valid SpO₂ below 90%');
       var oxiS = (night.sessions || []).filter(function (s) {
         return s.oximetry && s.oximetry.available;
       })[0];
       if (oxiS) {
-        r('spo2Nadir', 'SpO₂ Nadir', _fmt(oxiS.oximetry.spo2Nadir), '%', '≥88', _sev(90, 85, oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
-        r('spo2Mean', 'Mean SpO₂', _fmt(oxiS.oximetry.spo2Mean, 1), '%', '≥94', _sev(94, 92, oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
+        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
+        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
         r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
       }
     } else {
@@ -867,6 +924,7 @@
     LARGE_LEAK_LPM: LARGE_LEAK_LPM,
     fmtClockHMS: fmtClockHMS,
     cpapEvents: cpapEvents,
+    ahiOdiVerdict: ahiOdiVerdict,
     cpapCrossMetrics: cpapCrossMetrics,
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,

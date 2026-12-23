@@ -102,6 +102,8 @@
     "eveObservedSessions": 1,
     "nEventsOffMaskOn": 0,
     "nEventsOffMaskOnSessions": 1,
+    "nAnnotationsUnknown": 0,
+    "annotationsUnknownTexts": [],
     "residualAHIReason": null,
     "reraIndex": 6,
     "reraIndexReason": null,
@@ -158,7 +160,7 @@
     "breathRateUnpairedSessions": 0,
     "breathRateReason": null,
     "breathRateReasonSet": null,
-    "ieRatio": 1
+    "ieRatio": 0.96
   },
   "timeseries": {
     "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",
@@ -296,8 +298,8 @@
     "odi": 6,
     "t90": 0.83,
     "oximetryAvailable": true,
-    "concordance": "ahi-led",
-    "concordanceNote": "AHI exceeds ODI — events without deep desats (central / brief / well-oxygenated)",
+    "concordance": "too-few-events",
+    "concordanceNote": "only 5 scored events and desaturations together; too few to compare the two rates",
     "leakImpact": "leak-ok",
     "leakNote": "leak within validity threshold — AHI is trustworthy",
     "largeLeakPct": 0
@@ -327,14 +329,14 @@
   },
   "ganglior_events": [
     {
-      "t": "22:28:30",
-      "tMs": 1781303310000,
+      "t": "22:29:20",
+      "tMs": 1781303360000,
       "impulse": "periodic_breathing",
       "node": "CPAPDex",
       "conf": 0.8,
       "sqi": 1,
       "meta": {
-        "totalSec": 120,
+        "durSec": 120,
         "pct": 20,
         "source": "device-scored"
       }
@@ -423,7 +425,7 @@
   "crossNode": null,
   "reserved": {
     "doc": "Slots awaiting Integrator fusion; null until paired.",
-    "ahiOdiConcordance": "ahi-led",
+    "ahiOdiConcordance": "too-few-events",
     "oximetrySource": "CPAPDex-SA2 (peer of O2Ring)",
     "apneaAuthority": "device-scored (top tier)"
   },

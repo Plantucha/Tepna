@@ -578,6 +578,8 @@
     "eveObservedSessions": 1,
     "nEventsOffMaskOn": 0,
     "nEventsOffMaskOnSessions": 1,
+    "nAnnotationsUnknown": 0,
+    "annotationsUnknownTexts": [],
     "residualAHIReason": null,
     "reraIndex": 0.16,
     "reraIndexReason": null,
@@ -634,7 +636,7 @@
     "breathRateUnpairedSessions": 0,
     "breathRateReason": null,
     "breathRateReasonSet": null,
-    "ieRatio": 0.9
+    "ieRatio": 0.82
   },
   "timeseries": {
     "doc": "respRate: one median per minute of mask-on time, from the breathing-rate lane that the device wrote. n of `of` samples.",

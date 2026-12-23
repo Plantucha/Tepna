@@ -65,6 +65,8 @@
       "CPAPDex live-vs-SD comparator — scale/Bland-Altman, refusal-first, offset-as-finding :: CpapRender.comparatorPanel wired",
       "CPAPDex refusals — each absence names its own token, a measured lane stays silent (§∅) :: CpapRender refusal surfaces wired (renderKPIs · oximetryCard · ventCard · renderNight)",
       "CPAPDex renderHistory — longitudinal known-answer (FOLLOWUPS §2) :: CpapRender.renderHistory wired",
+      "CPAPDex · one band table grades the hero, the tiles, the table and the guide (GREBE-CPAP F1 to F3, JAY-CPAP-1 to 4) :: the night page legs",
+      "CPAPDex · one night, seven readings that were wrong (CPAP-L1 to L7) :: the history tile legs",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.cpapClinicalSummary",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.renderHistory",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.renderKPIs",

@@ -82806,7 +82806,7 @@
         T.ok('∅ the tile states the scored population when a night went unscored', /2 scored nights/.test(short), (/(\d+) scored nights/.exec(short) || [])[1]);
         T.ok('∅ …and the percentage is the one over those 2 nights, not over 3', /100<span class="kpi-u">%<\/span>/.test(short));
         var full = CR.renderHistory([mk(0, 7), mk(1, 5)]);
-        T.ok('CONTROL · a fully scored window keeps the plain subtitle', /≥4 h nights/.test(full) && !/scored nights/.test(full));
+        T.ok('CONTROL · a fully scored window names each night once', /≥4 h on 2 of 2 scored nights · 2 recorded of 2 calendar nights/.test(full));
       } else {
         T.skip('CpapRender.renderHistory', 'cpapdex-render.js not co-loaded in this runner');
       }
@@ -83633,8 +83633,8 @@
       if (!_fus) {
         T.skip('env.sources["cpapdex-fusion.js"]', 'source text not exposed in this runner');
       } else {
-        T.eq('fusion · the usage row draws the resolver', (_fus.match(/_fmt\(usageH, 2\)/g) || []).length, 1);
-        T.eq('fusion · …and grades the same figure', (_fus.match(/_sev\(4, 2, usageH\)/g) || []).length, 1);
+        T.eq('fusion · the usage row draws the resolver', (_fus.match(/_bandFmt\('usageHours', usageH, 2\)/g) || []).length, 1);
+        T.eq('fusion · …and grades the same figure', (_fus.match(/_band\('usageHours', usageH\)/g) || []).length, 1);
         T.eq('fusion · the low-usage flag thresholds the resolver', (_fus.match(/lowUsage: usageH == null \? null : usageH < 2/g) || []).length, 1);
         T.eq(
           'fusion · every envelope formatter sits under its own recorded label',
@@ -85010,6 +85010,333 @@
       CN.reset();
     });
 
+    /* ════ CPAPDex — the seven findings CPAP-L1 to L7 ════ */
+    group('CPAPDex · one night, seven readings that were wrong (CPAP-L1 to L7)', 'cpapdex-dsp · cpapdex-fusion · cpapdex-cross · cpapdex-render', function (T) {
+      var D = env.CpapDsp,
+        F = env.CpapFusion,
+        X = env.CPAPCross,
+        CR = env.CpapRender;
+      if (!D || !F || !X) {
+        T.skip('CPAPDex modules', 'not co-loaded in this runner');
+        return;
+      }
+      if (!CR) T.skip('the history tile legs', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
+      var T0 = Date.UTC(2026, 5, 12, 22, 0, 0),
+        DAY = 86400000;
+      function sig(n, fn, fs) {
+        var a = new Float32Array(n);
+        for (var i = 0; i < n; i++) a[i] = fn(i / fs);
+        return { data: a, fs: fs };
+      }
+      // a therapy file of `sec` beside an SA2 file that states its own start and length
+      function set(sec, spo2, o) {
+        o = o || {};
+        var so = o.saSec || sec;
+        var s = {
+          PLD: {
+            clock: { t0Ms: T0 },
+            recordsRead: sec / 60,
+            recDurSec: 60,
+            signals: {
+              'Press.2s': sig(
+                sec / 2,
+                function () {
+                  return 10;
+                },
+                0.5
+              )
+            }
+          },
+          SA2: {
+            clock: o.noClock ? null : { t0Ms: T0 + (o.shift || 0) * 1000 },
+            recordsRead: o.noSpan ? null : so / 60,
+            recDurSec: o.noSpan ? null : 60,
+            signals: {
+              'SpO2.1s': sig(so, spo2, 1),
+              'Pulse.1s': sig(
+                so,
+                function () {
+                  return 60;
+                },
+                1
+              )
+            }
+          },
+          EVE: { annotations: o.eve || [] }
+        };
+        if (o.csl) s.CSL = { annotations: o.csl };
+        return s;
+      }
+      function dip(period, depth) {
+        return function (t) {
+          var p = (t % period) - 60;
+          return p < 0 || p >= 50 ? 96 : Math.round(p < 20 ? 96 - (depth * p) / 20 : p < 30 ? 96 - depth : 96 - depth + (depth * (p - 30)) / 20);
+        };
+      }
+      var H4 = 4 * 3600;
+      function odi(fn) {
+        return D.buildSessionFromEdf(set(H4, fn)).oximetry.odi;
+      }
+
+      // L1 — an upward blip is not a fall
+      T.eq(
+        'L1 · 99 for 3 s each 10 min over a flat 96 is no desaturation',
+        odi(function (t) {
+          return t % 600 < 3 && t > 10 ? 99 : 96;
+        }),
+        0
+      );
+      T.eq(
+        'L1 · a 20 s ramp to 99 each 10 min is no desaturation',
+        odi(function (t) {
+          var p = t % 600;
+          return t > 10 && p < 20 ? Math.round(96 + 3 * (1 - Math.abs(p - 10) / 10)) : 96;
+        }),
+        0
+      );
+      T.eq(
+        'L1 · one sample of 100 each 170 s is no desaturation',
+        odi(function (t) {
+          return t % 170 === 0 && t ? 100 : 97;
+        }),
+        0
+      );
+      T.eq(
+        'L1 · a jittering 96 with one 99 each 30 min is no desaturation',
+        odi(function (t) {
+          var r = (t * 5) % 13;
+          return t % 1800 === 900 ? 99 : r === 0 ? 95 : r === 12 ? 97 : 96;
+        }),
+        0
+      );
+      var real = D.buildSessionFromEdf(set(H4, dip(360, 4))).oximetry;
+      T.eq('L1 · CONTROL · the 40 true 4 % dips are still 40', real.desatCount, 40);
+      T.eq(
+        'L1 · …and each keeps its depth',
+        real.events.every(function (e) {
+          return e.depth === 4;
+        }),
+        true
+      );
+
+      // L7 — the oximeter file's own clock and length
+      function firstDesat(o) {
+        var s = D.buildSessionFromEdf(set(H4, dip(600, 5), o));
+        var ev = F.cpapEvents({ sessions: [s] }).filter(function (e) {
+          return e.impulse === 'desat_event';
+        });
+        return { t: ev[0].tMs, ox: s.oximetry };
+      }
+      var at0 = firstDesat({}),
+        at45 = firstDesat({ shift: 45 });
+      T.eq('L7 · an SA2 file that starts 45 s later stamps its desaturation 45 s later', at45.t - at0.t, 45000);
+      var half = firstDesat({ saSec: 7200 }).ox;
+      T.eq('L7 · a 2 h SA2 file beside a 4 h therapy file is rated over its 2 h', JSON.stringify([half.odi, half.analyzedHours]), JSON.stringify([6, 2]));
+      var bare = firstDesat({ noClock: true, noSpan: true });
+      T.eq('L7 · with no SA2 clock the session start stands in', bare.t, at0.t);
+      T.eq('L7 · …and the lane says so', JSON.stringify([bare.ox.t0Reason, bare.ox.spanBasis]), JSON.stringify(['sa2-clock-absent-session-start-used', 'therapy-file']));
+      T.eq('L7 · CONTROL · a file that states both carries no reason', JSON.stringify([at0.ox.t0Reason, at0.ox.spanBasis]), JSON.stringify([null, 'sa2-file']));
+
+      // L2 — 30 calendar nights
+      function nights(list) {
+        return list.map(function (x) {
+          return { t0Ms: T0 + x[0] * DAY, metrics: { usageHours: x[1] }, sessions: [{}], nSessions: 1, therapyHours: x[1] };
+        });
+      }
+      function run60(a, b) {
+        var l = [];
+        for (var i = 0; i < 60; i++) l.push([i, i < 30 ? a : b]);
+        return nights(l);
+      }
+      var c3 = nights([
+          [0, 6],
+          [15, 6],
+          [29, 6]
+        ]),
+        lc3 = D.buildLongitudinal(c3);
+      T.eq('L2 · a good last month after a bad one is 100 %', D.buildLongitudinal(run60(2, 6)).compliancePct, 100);
+      T.eq('L2 · a bad last month after a good one is 0 %', D.buildLongitudinal(run60(6, 2)).compliancePct, 0);
+      T.eq('L2 · the cross-night twin reads the same window', JSON.stringify([X.compliancePct(run60(2, 6)), X.compliancePct(run60(6, 2))]), '[100,0]');
+      T.eq('L2 · three nights in a month state the month beside them', JSON.stringify([lc3.compliancePct, lc3.complianceRecordedNights, lc3.complianceCalendarNights]), '[100,3,30]');
+      if (CR) {
+        var tile = function (list) {
+          return (/kpi (\w+)"[^]*?30-Day Compliance/.exec(CR.renderHistory(list).replace(/^[^]*?Nights<\/div><\/div>/, '')) || [])[1];
+        };
+        var thin = CR.renderHistory(c3);
+        T.ok('L2 · …the tile prints both counts', /≥4 h on 3 of 3 scored nights · 3 recorded of 30 calendar nights/.test(thin));
+        T.eq('L2 · …and is not green', tile(c3), 'warn');
+        T.eq('L2 · CONTROL · a full good month is green', tile(run60(2, 6)), 'good');
+      }
+      T.eq(
+        'L2 · a start before midnight and one after it are two nights, not three',
+        D.complianceWindow([{ t0Ms: Date.UTC(2026, 5, 12, 23, 50) }, { t0Ms: Date.UTC(2026, 5, 14, 0, 10) }]).calendarNights,
+        2
+      );
+
+      // The 30-day AHI tile prints an AHI by the AHI bands (Rook P2, board #20784)
+      if (CR) {
+        var ahiTile = function (v) {
+          var l = nights([
+            [0, 6],
+            [1, 6]
+          ]);
+          l.forEach(function (n) {
+            n.metrics.residualAHI = v;
+          });
+          var h = CR.renderHistory(l);
+          return (/([\d.]+)<span class="kpi-u">±/.exec(h) || [])[1];
+        };
+        T.eq('F1 · the 30-day AHI mean never rounds onto an AHI edge', JSON.stringify([ahiTile(4.97), ahiTile(14.96)]), '["4.97","14.96"]');
+        T.eq('F1 · CONTROL · away from an edge it keeps one decimal', ahiTile(3.24), '3.2');
+      }
+
+      // L3 — near-zero rates are not compared
+      function v(a, o, n) {
+        return F.ahiOdiVerdict(a, o, n).verdict;
+      }
+      T.eq('L3 · one desaturation in 8 h over AHI 0 gives no warning', v(0, 0.13, 1), 'both-low');
+      T.eq('L3 · one event in 8 h with no desaturation gives no warning', v(0.13, 0, 1), 'both-low');
+      T.eq('L3 · nothing at all is not an obstructive picture', /obstructive/.test(F.ahiOdiVerdict(0, 0, 0).note), false);
+      T.eq('L3 · six events in half an hour are too few, and the note does not call them low', v(12, 0, 6), 'too-few-events');
+      T.eq('L3 · CONTROL · above the floor the three verdicts stand', JSON.stringify([v(10, 10, 160), v(20, 5, 200), v(2, 12, 112)]), JSON.stringify(['concordant', 'ahi-led', 'odi-led']));
+      T.eq('L3 · the note claims a rate and not a time match', /track/.test(F.ahiOdiVerdict(10, 10, 160).note), false);
+
+      // L5 — the span carries the stamp
+      var pb = function (csl) {
+        return F.cpapEvents({
+          sessions: [
+            D.buildSessionFromEdf(
+              set(
+                H4,
+                function () {
+                  return 96;
+                },
+                { csl: csl }
+              )
+            )
+          ]
+        }).filter(function (e) {
+          return e.impulse === 'periodic_breathing';
+        });
+      };
+      var two = pb([
+        { class: 'Cheyne-Stokes', boundary: 'start', onsetSec: 3600, durSec: 0 },
+        { class: 'Cheyne-Stokes', boundary: 'end', onsetSec: 5400, durSec: 0 },
+        { class: 'Cheyne-Stokes', onsetSec: 9000, durSec: 120 }
+      ]);
+      T.eq(
+        'L5 · two spans are two events, each at its onset with its own length',
+        JSON.stringify(
+          two.map(function (e) {
+            return [(e.tMs - T0) / 1000, e.t, e.meta.durSec];
+          })
+        ),
+        JSON.stringify([
+          [3600, '23:00:00', 1800],
+          [9000, '00:30:00', 120]
+        ])
+      );
+      var loose = pb([{ class: 'Cheyne-Stokes', onsetSec: null, durSec: 300 }]);
+      T.eq(
+        'L5 · a span with no onset has a length and no time',
+        JSON.stringify(
+          loose.map(function (e) {
+            return [e.tMs, e.tMsReason, e.meta.durSec];
+          })
+        ),
+        JSON.stringify([[null, 'no-event-offset', 300]])
+      );
+
+      // L6 — a drift is not a step
+      function cps(fn, n) {
+        var s = [];
+        for (var i = 0; i < (n || 30); i++) s.push({ x: i, t: T0 + i * DAY, v: fn(i) + (((i * 37) % 11) - 5) / 50 });
+        return X.pressureChangePoints(s, { metric: 'epap95' }).map(function (c) {
+          return c.nightIdx;
+        });
+      }
+      T.eq(
+        'L6 · a drift of 4 cmH₂O over 30 nights is no step',
+        JSON.stringify(
+          cps(function (i) {
+            return 5 + (4 * i) / 29;
+          })
+        ),
+        '[]'
+      );
+      T.eq(
+        'L6 · a drift of 2.5 cmH₂O over 30 nights is no step',
+        JSON.stringify(
+          cps(function (i) {
+            return 5 + (2.5 * i) / 29;
+          })
+        ),
+        '[]'
+      );
+      T.eq(
+        'L6 · CONTROL · a step in mid-series stays on its night',
+        JSON.stringify(
+          cps(function (i) {
+            return i < 15 ? 5 : 9;
+          })
+        ),
+        '[15]'
+      );
+      T.eq(
+        'L6 · a step four nights before the end is dated on its night',
+        JSON.stringify(
+          cps(function (i) {
+            return i < 26 ? 5 : 9;
+          })
+        ),
+        '[26]'
+      );
+      T.eq(
+        'L6 · CONTROL · two real steps the same way are both kept',
+        JSON.stringify(
+          cps(function (i) {
+            return i < 15 ? 5 : i < 30 ? 8 : 11;
+          }, 45)
+        ),
+        '[15,30]'
+      );
+      T.eq(
+        'L6 · a step in the first nights is not reported',
+        JSON.stringify(
+          cps(function (i) {
+            return i < 3 ? 5 : 9;
+          })
+        ),
+        '[]'
+      );
+
+      // L4 — inspiration over expiration, breath by breath
+      function ie(rate, ti, tau) {
+        var fs = 25,
+          sec = 600,
+          per = 60 / rate,
+          k = (2 * ti) / Math.PI / (tau * (1 - Math.exp(-(per - ti) / tau)));
+        var f = sig(
+          sec * fs,
+          function (t) {
+            var p = t % per;
+            return p < ti ? Math.sin((Math.PI * p) / ti) : -k * Math.exp(-(p - ti) / tau);
+          },
+          fs
+        );
+        return D.detectBreaths(f, sec, { maskOn: new Uint8Array(sec / 2).fill(1), maskFs: 0.5 }).ieRatio;
+      }
+      [
+        [15, 1.33, 0.6],
+        [15, 1.33, 0.4],
+        [12, 1.25, 0.5]
+      ].forEach(function (r) {
+        var truth = r[1] / (60 / r[0] - r[1]),
+          got = ie(r[0], r[1], r[2]);
+        T.ok('L4 · exponential expiration (tau ' + r[2] + ' s, ' + r[0] + ' /min) reads within 10 % of ' + truth.toFixed(2), Math.abs(got - truth) <= 0.1 * truth, String(got));
+      });
+    });
+
     group('CPAPDex co-import ∅ — no measured overlap is no AHI↔ODI verdict', 'cpapdex-coimport · absence · concordance', function (T) {
       var CN = env.CpapCoimport;
       if (!CN || typeof CN.crossNode !== 'function' || typeof CN.ingest !== 'function') {
@@ -85041,7 +85368,7 @@
          every transplant, only the ones with nothing shared). */
       var same = run(T0 + 1 * H);
       T.ok('control · an overlapping night still measures its overlap', !!(same && same.oximetry && same.oximetry.overlapPct >= 60), same && same.oximetry ? same.oximetry.overlapPct + ' %' : 'null');
-      T.eq('control · …and its verdict is unchanged (AHI 4 vs ODI 4)', same && same.concordance, 'concordant');
+      T.eq('control · …and it still gets a verdict (AHI 4 and ODI 4 are both low)', same && same.concordance, 'both-low');
       CN.reset();
     });
 
@@ -85085,7 +85412,7 @@
         !!(withEnd && withEnd.oximetry && withEnd.oximetry.overlapPct >= 60),
         withEnd && withEnd.oximetry ? withEnd.oximetry.overlapPct + ' %' : 'null'
       );
-      T.eq('control · …and its verdict is unchanged (AHI 4 vs ODI 4)', withEnd && withEnd.concordance, 'concordant');
+      T.eq('control · …and it still gets a verdict (AHI 4 and ODI 4 are both low)', withEnd && withEnd.concordance, 'both-low');
       CN.reset();
     });
 
@@ -85132,7 +85459,7 @@
         sessions: [{ t0Ms: TP, endMs: TP + 8 * H2, events: [] }]
       });
       T.ok('control · a measured night still reports its overlap', !!(sp && sp.oximetry && sp.oximetry.overlapPct >= 60), sp && sp.oximetry ? sp.oximetry.overlapPct + ' %' : 'null');
-      T.eq('control · …and its verdict is unchanged (AHI 4 vs ODI 4)', sp && sp.concordance, 'concordant');
+      T.eq('control · …and it still gets a verdict (AHI 4 and ODI 4 are both low)', sp && sp.concordance, 'both-low');
       /* CONTROL · `therapyHours` measures the end on its own, so a night with no session end still
          carries a denominator. The refusal must not take that night's share away. */
       var th = runWith({ t0Ms: TP, therapyHours: 8, metrics: { residualAHI: 4 }, sessions: [{ t0Ms: TP, events: [] }] });
@@ -140251,18 +140578,22 @@
         return mSev(CR.residualCard(night(m)));
       };
       var r12 = residualCardSevs({ residualAHI: 12, obstructiveIndex: 12, centralIndex: 12, hypopneaIndex: 12, reraIndex: 12, periodicBreathingPct: 12 });
-      T.eq('residualCard · at 12 /hr the central index is bad while obstructive/hypopnea/rera are warn (central band is 5,10 — not 5,15)', r12.join(','), 'warn,warn,bad,warn,warn,bad');
+      T.eq(
+        'residualCard · at 12 /hr the central index is bad while obstructive/hypopnea are warn (central band is 5,10 — not 5,15); RERA has no cut and no colour',
+        r12.join(','),
+        'warn,warn,bad,warn,neutral,bad'
+      );
       // …and the low end: 4 /hr is inside every band's "ok", so a band that started at 0 would show here.
       T.eq(
-        'residualCard · 4 /hr is ok on every index (the good edge is 5, not 0)',
+        'residualCard · 4 /hr is ok on every graded index (the good edge is 5, not 0)',
         residualCardSevs({ residualAHI: 4, obstructiveIndex: 4, centralIndex: 4, hypopneaIndex: 4, reraIndex: 4 }).slice(0, 5).join(','),
-        'ok,ok,ok,ok,ok'
+        'ok,ok,ok,ok,neutral'
       );
-      // the ok/warn edge is INCLUSIVE (`val <= good`) — 5 is still ok, 5.1 is warn. A <= → < slip lives
-      // entirely between these two assertions.
-      T.eq('residualCard · AHI exactly 5 is still ok (the edge is inclusive: val <= good)', residualCardSevs({ residualAHI: 5 })[0], 'ok');
+      // Each edge belongs to the worse band (JAY-CPAP-3): the hero read 5.00 as "Borderline" while this
+      // tile read it as ok. One side of 5 holds on every surface now.
+      T.eq('residualCard · AHI exactly 5 is warn: the text says <5, so 5 is outside it', residualCardSevs({ residualAHI: 5 })[0] + '/' + residualCardSevs({ residualAHI: 4.9 })[0], 'warn/ok');
       T.eq('residualCard · AHI 5.1 crosses to warn', residualCardSevs({ residualAHI: 5.1 })[0], 'warn');
-      T.eq('residualCard · AHI exactly 15 is still warn; 15.1 is bad', residualCardSevs({ residualAHI: 15 })[0] + '/' + residualCardSevs({ residualAHI: 15.1 })[0], 'warn/bad');
+      T.eq('residualCard · AHI 14.9 is still warn; 15 is bad', residualCardSevs({ residualAHI: 14.9 })[0] + '/' + residualCardSevs({ residualAHI: 15 })[0], 'warn/bad');
       // periodicBreathingPct is a PERCENT on a much tighter (2,10) band than the /hr indices
       T.eq(
         'residualCard · PB 3 % is warn (band 2,10) while an AHI of 3 would be ok — the two are not the same scale',
@@ -140293,11 +140624,11 @@
       T.eq('leakCard · largeLeak 3 % is warn (band 2,5) and leakCV carries no band at all (neutral)', lk[2] + '/' + lk[3], 'warn/neutral');
       T.eq('leakCard · largeLeak 6 % is bad — above the 5 % warn edge', mSev(CR.leakCard(night({ largeLeakPct: 6 })))[2], 'bad');
 
-      /* ── ventCard · flow limitation (10,25) vs snoring (5,15) on one shared input ─────────────────
-         8 % is ok as flow-limitation but already warn as snoring. Order: respRate · breathRate · ieRatio
-         · tidVol · minVent · flowLimitedPct · snorePct — only the last two are graded. */
-      var vt = mSev(CR.ventCard(night({ flowLimitedPct: 8, snorePct: 8 })));
-      T.eq('ventCard · 8 % is ok for flow-limitation but warn for snoring (10,25 vs 5,15)', vt[5] + '/' + vt[6], 'ok/warn');
+      /* ── ventCard · flow limitation and snoring have no colour (GREBE-CPAP F3) ─────────────────────
+         Their cuts (10,25 and 5,15) had no source and no surface stated them. Order: respRate ·
+         breathRate · ieRatio · tidVol · minVent · flowLimitedPct · snorePct. */
+      var vt = mSev(CR.ventCard(night({ flowLimitedPct: 80, snorePct: 80 })));
+      T.eq('ventCard · 80 % gives no colour for flow limitation and for snoring', vt[5] + '/' + vt[6], 'neutral/neutral');
       T.eq('ventCard · the five unbanded ventilation metrics stay neutral — no fabricated grading', vt.slice(0, 5).join(','), 'neutral,neutral,neutral,neutral,neutral');
       /* Re-aimed 2026-11-09 (residue 2026-11-08-cpapdex-night-cards-draw-session-one-metrics): the card
          now reads the pooled night, so a value present only on sessions[0] draws nothing. */
@@ -140417,12 +140748,12 @@
 
       /* the findings list — each threshold is a distinct clinical statement, and each is one comparison */
       T.ok(
-        'clinicalSummary · large-leak > 5 % raises the seal finding (a >= slip would fire at exactly 5)',
-        /Large-leak 6\.0%/.test(summary({ largeLeakPct: 6 }, 6)) && !/Large-leak/.test(summary({ largeLeakPct: 5 }, 6))
+        'clinicalSummary · large-leak from 5 % raises the seal finding, where the tile turns red; 4.9 does not',
+        /Large-leak 6\.0%/.test(summary({ largeLeakPct: 6 }, 6)) && !/Large-leak/.test(summary({ largeLeakPct: 4.9 }, 6))
       );
       T.ok(
-        'clinicalSummary · central index > 5 raises the treatment-emergent finding; exactly 5 does not',
-        /Central apnea index 6\.0/.test(summary({ centralIndex: 6 }, 6)) && !/Central apnea index/.test(summary({ centralIndex: 5 }, 6))
+        'clinicalSummary · central index from 5 raises the treatment-emergent finding; 4.9 does not',
+        /Central apnea index 6\.0/.test(summary({ centralIndex: 6 }, 6)) && !/Central apnea index/.test(summary({ centralIndex: 4.9 }, 6))
       );
       T.ok(
         'clinicalSummary · therapy < 4 h raises the adherence finding; exactly 4 h does not',
@@ -140475,8 +140806,8 @@
       };
       // renderKPIs · hero AHI (5,15). Wave 1 pinned 3→ok and 20→bad; both survive warn=0.
       T.eq(
-        'renderKPIs · hero AHI exactly 15 is warn, 15.1 is bad (the warn edge, not just the good one)',
-        kSev4(CR.renderKPIs({ metrics: { residualAHI: 15 }, therapyHours: 6, nSessions: 1 }))[0] + '/' + kSev4(CR.renderKPIs({ metrics: { residualAHI: 15.1 }, therapyHours: 6, nSessions: 1 }))[0],
+        'renderKPIs · hero AHI 14.9 is warn, 15 is bad (the warn edge, not just the good one)',
+        kSev4(CR.renderKPIs({ metrics: { residualAHI: 14.9 }, therapyHours: 6, nSessions: 1 }))[0] + '/' + kSev4(CR.renderKPIs({ metrics: { residualAHI: 15 }, therapyHours: 6, nSessions: 1 }))[0],
         'warn/bad'
       );
       // …and its higher-better neighbour's warn edge, which runs the other way.
@@ -140487,29 +140818,19 @@
       );
 
       // residualCard · central (5,10) — wave 1 pinned 12→bad, which survives warn=0.
-      T.eq(
-        "residualCard · central exactly 10 is warn, 10.1 is bad (the tighter band's far edge)",
-        residualCardSevs({ centralIndex: 10 })[2] + '/' + residualCardSevs({ centralIndex: 10.1 })[2],
-        'warn/bad'
-      );
+      T.eq("residualCard · central 9.9 is warn, 10 is bad (the tighter band's far edge)", residualCardSevs({ centralIndex: 9.9 })[2] + '/' + residualCardSevs({ centralIndex: 10 })[2], 'warn/bad');
 
       // leakCard · median (12,24) good edge and p95 (18,24) warn edge — different bands, one card.
       T.eq(
-        'leakCard · median leak exactly 12 is ok, 12.1 is warn (the good edge the 15 L/min case could not reach)',
-        mSev(CR.leakCard(night({ medianLeak: 12 })))[0] + '/' + mSev(CR.leakCard(night({ medianLeak: 12.1 })))[0],
+        'leakCard · median leak 11.9 is ok, 12 is warn (the good edge the 15 L/min case could not reach)',
+        mSev(CR.leakCard(night({ medianLeak: 11.9 })))[0] + '/' + mSev(CR.leakCard(night({ medianLeak: 12 })))[0],
         'ok/warn'
       );
       T.eq(
-        'leakCard · p95 leak exactly 24 is warn, 24.1 is bad — the two leak metrics SHARE this edge and differ on the other',
-        mSev(CR.leakCard(night({ p95Leak: 24 })))[1] + '/' + mSev(CR.leakCard(night({ p95Leak: 24.1 })))[1],
+        'leakCard · p95 leak 23.9 is warn, 24 is bad — the two leak metrics SHARE this edge and differ on the other',
+        mSev(CR.leakCard(night({ p95Leak: 23.9 })))[1] + '/' + mSev(CR.leakCard(night({ p95Leak: 24 })))[1],
         'warn/bad'
       );
-
-      // ventCard · flow limitation (10,25) warn edge, read out of the pooled night like the rest of the card.
-      var vSess = function (v) {
-        return mSev(CR.ventCard(night({ flowLimitedPct: v })))[5];
-      };
-      T.eq('ventCard · flow-limitation exactly 25 % is warn, 25.1 % is bad', vSess(25) + '/' + vSess(25.1), 'warn/bad');
 
       /* ── oximetryCard · UNASSERTED until now, and it is the card that grades hypoxia ──────────────
          Three bands and TWO polarities on one card: ODI and T90 are lower-better, SpO₂ nadir and mean
@@ -140524,8 +140845,8 @@
       var oSev = function (o) {
         return mSev(CR.oximetryCard(oxiNight(o)));
       };
-      T.eq('oximetryCard · ODI exactly 15 is warn, 15.1 is bad (lower-better)', oSev({ odi: 15 })[0] + '/' + oSev({ odi: 15.1 })[0], 'warn/bad');
-      T.eq('oximetryCard · T90 exactly 5 % is warn, 5.1 % is bad — a far tighter band than ODI on the same card', oSev({ t90Pct: 5 })[1] + '/' + oSev({ t90Pct: 5.1 })[1], 'warn/bad');
+      T.eq('oximetryCard · ODI 14.9 is warn, 15 is bad (lower-better)', oSev({ odi: 14.9 })[0] + '/' + oSev({ odi: 15 })[0], 'warn/bad');
+      T.eq('oximetryCard · T90 4.9 % is warn, 5 % is bad — a far tighter band than ODI on the same card', oSev({ t90Pct: 4.9 })[1] + '/' + oSev({ t90Pct: 5 })[1], 'warn/bad');
       T.eq('oximetryCard · SpO₂ nadir 85 is warn and 84.9 is bad — HIGHER-better, so the edge runs the other way', oSev({ spo2Nadir: 85 })[2] + '/' + oSev({ spo2Nadir: 84.9 })[2], 'warn/bad');
       T.eq(
         'oximetryCard · …and nadir 90 is ok, 89.9 warn — the polarity is pinned at BOTH ends (dropping `lower` inverts this)',
@@ -140570,8 +140891,8 @@
           return mSev(xCard(o));
         };
         T.ok('crossNodeCard · a borrowed-oximetry night renders four graded tiles', mSev(xCard(base)).length === 4, JSON.stringify(mSev(xCard(base))));
-        T.eq('crossNodeCard · borrowed ODI 15 is warn, 15.1 is bad — the SAME band the native card uses', withOxy('odi', 15)[0] + '/' + withOxy('odi', 15.1)[0], 'warn/bad');
-        T.eq('crossNodeCard · borrowed T90 5 % is warn, 5.1 % is bad', withOxy('t90', 5)[1] + '/' + withOxy('t90', 5.1)[1], 'warn/bad');
+        T.eq('crossNodeCard · borrowed ODI 14.9 is warn, 15 is bad — the SAME band the native card uses', withOxy('odi', 14.9)[0] + '/' + withOxy('odi', 15)[0], 'warn/bad');
+        T.eq('crossNodeCard · borrowed T90 4.9 % is warn, 5 % is bad', withOxy('t90', 4.9)[1] + '/' + withOxy('t90', 5)[1], 'warn/bad');
         T.eq('crossNodeCard · borrowed nadir 85 is warn, 84.9 is bad (higher-better, as on the native card)', withOxy('nadir', 85)[2] + '/' + withOxy('nadir', 84.9)[2], 'warn/bad');
         T.eq('crossNodeCard · borrowed mean 92 is warn, 91.9 is bad', withOxy('mean', 92)[3] + '/' + withOxy('mean', 91.9)[3], 'warn/bad');
         /* PARITY, asserted on ONE shared input rather than by re-listing the numbers: whatever the
@@ -140684,16 +141005,16 @@
           return a;
         };
         // 4 therapy hours, a DIFFERENT count per hour so each lands in a different colour band.
-        var nightC = { t0Ms: T0c, therapyHours: 4, sessions: [{ t0Ms: T0c, events: [].concat(evAt(0, 0), evAt(1, 1), evAt(2, 3), evAt(3, 9)) }] };
+        var nightC = { t0Ms: T0c, therapyHours: 4, sessions: [{ t0Ms: T0c, events: [].concat(evAt(0, 0), evAt(1, 4), evAt(2, 5), evAt(3, 15)) }] };
         var c1 = recCanvas(600);
         CR.drawAhiByHour(c1.cv, nightC);
         var bars = opsOf(c1, 'fillRect');
         T.eq('drawAhiByHour · one bar per therapy hour', bars.length, 4);
-        /* THE BAND COLOURS — the clinical point of the chart. 0 events grey, 1 green (v<=1), 3 amber
-           (v<=3), 9 red. Asserting the SEQUENCE pins all three edges at once, and a `<=`→`<` on
+        /* THE BAND COLOURS — the clinical point of the chart. 0 events grey, 4 green, 5 amber, 15 red: the
+           AHI ladder of the tile beside it. The old cuts 1 and 3 drew a night at 4.86 all red. Asserting the SEQUENCE pins all three edges at once, and a `<=`→`<` on
            either moves exactly one bar across a colour. */
         T.eq(
-          'drawAhiByHour · the hour bands are grey / green / amber / red for 0 / 1 / 3 / 9 events',
+          'drawAhiByHour · the hour bands are grey / green / amber / red for 0 / 4 / 5 / 15 events',
           bars
             .map(function (b) {
               return b.style;
@@ -141062,6 +141383,175 @@
      `renderNight` matters most, because it is the only route to `heroCard` (25 survivors) — the single
      largest surviving function and the node's headline clinical verdict. It is not on the export list, but
      `renderNight` is, and it is pure, so the hero's tier bands are drivable after all. */
+    group('CPAPDex · one band table grades the hero, the tiles, the table and the guide (GREBE-CPAP F1 to F3, JAY-CPAP-1 to 4)', 'cpapdex-registry · guide · bands', function (T) {
+      var R = env.CpapRegistry,
+        CR = env.CpapRender,
+        F = env.CpapFusion,
+        D = env.CpapDsp,
+        ED = env.CpapEdf;
+      if (!R || typeof R.bandOf !== 'function' || !F || !D || !ED) {
+        T.ok('the CPAPDex modules are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      if (!CR) T.skip('the night page legs', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
+      var ids = Object.keys(R.BANDS);
+      T.eq(
+        'each edge belongs to the band that its text names',
+        ids
+          .filter(function (id) {
+            return !R.BANDS[id].range;
+          })
+          .filter(function (id) {
+            var b = R.BANDS[id];
+            var got = [b.good - 0.01, b.good, b.warn - 0.01, b.warn].map(function (v) {
+              return R.bandOf(id, v);
+            });
+            return got.join() !== (b.high ? 'warn,ok,bad,warn' : 'ok,warn,warn,bad');
+          }),
+        []
+      );
+      T.eq(
+        'an absent value has no band',
+        ids.filter(function (id) {
+          return [null, undefined, NaN, '5'].some(function (v) {
+            return R.bandOf(id, v) !== 'neutral';
+          });
+        }),
+        []
+      );
+      T.eq(
+        'respiratory rate is graded on both sides, and 0 is not ok',
+        [0, 7.9, 8, 11.9, 12, 20, 20.1, 24, 24.1].map(function (v) {
+          return R.bandOf('respRateMedian', v);
+        }),
+        ['bad', 'bad', 'warn', 'warn', 'ok', 'ok', 'warn', 'warn', 'bad']
+      );
+      T.eq(
+        'a printed value stays in the band that it is graded in',
+        [
+          ['usageHours', 3.98, 1],
+          ['usageHours', 3.999, 2],
+          ['usageHours', 4, 1],
+          ['residualAHI', 4.96, 1],
+          ['residualAHI', 4.86, 1],
+          ['usageHours', null, 1]
+        ].map(function (a) {
+          return R.fmtBand(a[0], a[1], a[2]);
+        }),
+        ['3.98', '3.999', '4.0', '4.96', '4.9', '—']
+      );
+
+      var night = function (m, extra) {
+        var n = { metrics: Object.assign({ usageHours: 7 }, m), sessions: [{ metrics: m, events: [] }], therapyHours: 7, nSessions: 1, t0Ms: 0 };
+        for (var k in extra || {}) n[k] = extra[k];
+        return n;
+      };
+      var status = function (m, label) {
+        var h = F.cpapFullMetricsTable(night(m));
+        var row = h.split('<tr>').filter(function (r) {
+          return r.indexOf(label + '</td>') >= 0;
+        })[0];
+        var w = row && /pill-(green|yellow|red)/.exec(row);
+        return w ? w[1] : 'none';
+      };
+      if (CR) {
+        T.eq(
+          'an AHI has one grade in the table and one word in the hero',
+          [4.9, 5, 12, 17, 31].map(function (v) {
+            var h = CR.renderNight(night({ residualAHI: v }));
+            var w = /Residual AHI: ([a-z ]+) \(/.exec(h.replace(/&lt;/g, '<'));
+            return status({ residualAHI: v }, 'Residual AHI') + ' · ' + (w && w[1]);
+          }),
+          ['green · well controlled', 'yellow · mild residual events', 'yellow · mild residual events', 'red · moderate residual events', 'red · severe residual events']
+        );
+      }
+      T.eq(
+        'a metric with no source for a cut has no grade in the table',
+        ['RERA Index', 'Flow-Limited %', 'Snore %'].map(function (l) {
+          return status({ reraIndex: 40, flowLimitedPct: 80, snorePct: 80 }, l);
+        }),
+        ['none', 'none', 'none']
+      );
+      T.eq('a dead respiratory-rate channel is flagged', status({ respRateMedian: 0 }, 'Resp Rate'), 'red');
+      if (CR) {
+        T.ok(
+          'events outside the mask-on runs give that reason in the hero',
+          /No residual AHI: every scored event falls outside/.test(CR.renderNight(night({ residualAHI: null, residualAHIReason: 'events-outside-mask-on' })))
+        );
+      }
+
+      var build = function (texts) {
+        var set = D._synthEdfSet({}),
+          t0 = set.PLD.clock.t0Ms;
+        delete set.CSL;
+        set.EVE = texts && {
+          clock: { t0Ms: t0 },
+          recordsRead: 1,
+          recDurSec: 0,
+          signals: {},
+          annotations: texts.map(function (x, i) {
+            return { text: x, class: ED.classifyAnnotation(x), durSec: 12, onsetSec: 20 + i * 20, tMs: t0 + (20 + i * 20) * 1000 };
+          })
+        };
+        return D.buildSessionFromEdf(set, {});
+      };
+      var known = build(['Recording starts', 'Hypopnea']),
+        odd = build(['Recording starts', 'Large Leak', 'Hypopnea', '<b>New</b>', 'Large Leak']);
+      T.eq('a normal night has no unknown annotation', [known.metrics.nAnnotationsUnknown, known.metrics.annotationsUnknownTexts], [0, []]);
+      T.eq('an unknown text is counted and named', [odd.metrics.nAnnotationsUnknown, odd.metrics.annotationsUnknownTexts], [3, ['<b>New</b>', 'Large Leak']]);
+      T.eq('no event lane gives no count', build(null).metrics.nAnnotationsUnknown, null);
+      var nm = D.nightMetrics([odd, known]);
+      T.eq('the night pools the count and the texts', [nm.nAnnotationsUnknown, nm.annotationsUnknownTexts], [3, ['<b>New</b>', 'Large Leak']]);
+      if (CR) {
+        var page = CR.renderNight(night(nm));
+        T.ok('the page names the texts, escaped', page.indexOf('3 annotations have a text that CPAPDex does not know') > 0 && page.indexOf('&lt;b&gt;New') > 0 && page.indexOf('<b>New') < 0);
+      }
+
+      var src = (env.sources || {})['cpapdex-render.js'];
+      if (!src) T.skip('cpapdex-render.js readable', 'env.sources entry missing in this lane');
+      else T.eq('no surface keeps a ladder of its own', src.match(/\bsev\(|\bahi < \d+ \?|v <= 3 \?/g) || [], []);
+      var app = (env.sources || {})['cpapdex-app.js'];
+      if (!app) T.skip('cpapdex-app.js readable', 'env.sources entry missing in this lane');
+      else T.ok('an unreadable header date is named before a missing channel', /badClock\.length\s*\? 'no therapy session could be built: the header start date/.test(app));
+
+      var guide = (env.docs || {})['CPAPDex Reference.html'];
+      if (guide == null) T.skip('CPAPDex guide readable', 'env.docs entry missing in this lane');
+      else {
+        var cards = {
+          'Residual AHI': 'residualAHI',
+          'Central Apnea Index': 'centralIndex',
+          'Obstructive Index': 'obstructiveIndex',
+          'Hypopnea Index': 'hypopneaIndex',
+          'Periodic Breathing': 'periodicBreathingPct',
+          'Usage Hours': 'usageHours',
+          'Median Leak': 'medianLeak',
+          '95th-%ile Leak': 'p95Leak',
+          'Large Leak %': 'largeLeakPct',
+          T90: 't90Pct',
+          'Mean SpO&#x2082;': 'spo2Mean'
+        };
+        T.eq(
+          'the guide prints the first two edges of the table for each card',
+          Object.keys(cards).filter(function (nmc) {
+            var b = R.BANDS[cards[nmc]],
+              i = guide.indexOf('<span class="ma">' + nmc + '</span>');
+            if (i < 0) return true;
+            var t = guide.slice(guide.indexOf('Read</th>', i), guide.indexOf('</table>', i));
+            var c = (t.match(/<td>[^<]*<\/td>/g) || []).map(function (x) {
+              return x
+                .replace(/&#x202F;/g, '')
+                .replace(/&lt;/g, '<')
+                .replace(/&#x2265;/g, '≥')
+                .replace(/&#x2013;/g, '-')
+                .replace(/<\/?td>|%/g, '');
+            });
+            return !(c[0] === (b.high ? '≥' : '<') + b.good && c[1] === Math.min(b.good, b.warn) + '-' + Math.max(b.good, b.warn));
+          }),
+          []
+        );
+      }
+    });
+
     group('CPAPDex card surface II — hero, oximetry, sessions, stream (CLOCK-MUTATION-AUDIT §7.4)', 'cpapdex-render · render-harness · known-answer', function (T) {
       var CR = env.CpapRender;
       if (!CR || typeof CR.renderNight !== 'function' || typeof CR.oximetryCard !== 'function') {
@@ -141424,8 +141914,8 @@
         for (const m of h.matchAll(re)) o.push(m[1] || 'neutral');
         return o;
       };
-      T.eq('clinicalSummary · AHI exactly 5 is ok — the lower-better ok edge is inclusive (v <= good)', kvals(summ({ residualAHI: 5 }))[0], 'ok');
-      T.eq('clinicalSummary · AHI exactly 15 is warn — the warn edge is inclusive too', kvals(summ({ residualAHI: 15 }))[0], 'warn');
+      T.eq('clinicalSummary · AHI exactly 5 is warn, as on the hero', kvals(summ({ residualAHI: 5 }))[0], 'warn');
+      T.eq('clinicalSummary · AHI exactly 15 is bad, as on the hero', kvals(summ({ residualAHI: 15 }))[0], 'bad');
       T.eq('clinicalSummary · therapy exactly 4 h is ok — the higher-better ok edge is inclusive (v >= good)', kvals(summ({}, 4))[0], 'ok');
       T.eq('clinicalSummary · therapy exactly 2 h is warn — its warn edge is inclusive', kvals(summ({}, 2))[0], 'warn');
       T.eq('clinicalSummary · therapy 1.9 h is bad', kvals(summ({}, 1.9))[0], 'bad');
