@@ -3880,7 +3880,7 @@
           /value="skip"/.test(html(0)),
         html(0).slice(-500)
       );
-      T.ok('DU-1 · the card says that the page read nothing, and prints no payload row', /pick the adapter below; the page read nothing from it/.test(txt(0)) && !/intervals/.test(txt(0)), txt(0));
+      T.ok('DU-1 · the card says that no adapter read the file, and prints no payload row', /pick the adapter below; no adapter read it/.test(txt(0)) && !/intervals/.test(txt(0)), txt(0));
       T.ok('DU-1 · the card is amber, not a failure', /\bwarn\b/.test(st.cards[0].className) && !/unknown|bad/.test(st.cards[0].className), st.cards[0].className);
       T.eq('DU-1 · the status counts the file that waits', last().text, '1/2 → usable and valid SignalFrame · 1 ambiguous: pick the adapter');
       T.eq('DU-1 · and the status is amber', last().cls, 'pill warn');
@@ -3924,7 +3924,7 @@
         !/button class="emit"/.test(html(0)) && /set aside by the reader/.test(txt(0)) && /<option value="skip" selected>/.test(html(0)),
         txt(0)
       );
-      T.eq('DU-1 · a skipped file does not wait: the status counts one of two', last().text, '1/2 → usable and valid SignalFrame');
+      T.eq('DU-1 · a skipped file does not wait: the status counts it as set aside', last().text, '1/2 → usable and valid SignalFrame · 1 set aside by the reader');
       pick(0, '');
       T.ok('DU-1 · an empty pick waits again', /pick the adapter below/.test(txt(0)) && last().text === '1/2 → usable and valid SignalFrame · 1 ambiguous: pick the adapter', last().text);
       T.eq('DU-1 · neither a skip nor an empty pick ran an adapter', st.ran.length, ranBefore);
@@ -3932,8 +3932,8 @@
       T.eq('DU-1 · and no export left the page after them', st.downloads.length, 2);
 
       /* ── DU-2 · the download carries the name of its source file ──────────────────────────── */
-      T.eq('DU-2 · the download name starts with the source name, without its extension', st.downloads[0].name, 'coospo_polar_made_up_RR_' + c0.id + '_unified_ganglior.json');
-      T.eq('DU-2 · and names the adapter that read it', st.downloads[1].name, 'coospo_polar_made_up_RR_' + c1.id + '_unified_ganglior.json');
+      T.eq('DU-2 · the download name starts with the source name', st.downloads[0].name, 'coospo_polar_made_up_RR.txt_' + c0.id + '_unified_ganglior.json');
+      T.eq('DU-2 · and names the adapter that read it', st.downloads[1].name, 'coospo_polar_made_up_RR.txt_' + c1.id + '_unified_ganglior.json');
       st.downloads = [];
       DU.handleFiles([mk('made_up_one_RR.txt', rrText(300, POLAR)), mk('made up: two?_RR.txt', rrText(300, POLAR))]);
       click(0);
@@ -3941,10 +3941,45 @@
       T.eq(
         'DU-2 · two files of one vendor give two names',
         st.downloads.map((d) => d.name).join(' | '),
-        'made_up_one_RR_polar-rr_unified_ganglior.json | made_up_two_RR_polar-rr_unified_ganglior.json'
+        'made_up_one_RR.txt_polar-rr_unified_ganglior.json | made_up_two_RR.txt_polar-rr_unified_ganglior.json'
       );
+      /* Rook #21263 N1, N2 and N5. */
+      st.downloads = [];
+      var LONG = new Array(301).join('n') + '_RR.txt';
+      DU.handleFiles([
+        mk('made_up_one_RR.csv', rrText(300, POLAR)),
+        mk('made_up_one_RR.txt', rrText(300, POLAR)),
+        mk('2026-06-10 22.00_RR', rrText(300, POLAR)),
+        mk('2026-06-10 22.30_RR', rrText(300, POLAR)),
+        mk(LONG, rrText(300, POLAR))
+      ]);
+      [0, 1, 2, 3, 4].forEach(click);
+      T.eq('DU-2 N1 fixture · five exports left the page', st.downloads.length, 5);
+      T.eq(
+        'DU-2 N1 · one stem with two extensions gives two names',
+        st.downloads
+          .slice(0, 2)
+          .map((d) => d.name)
+          .join(' | '),
+        'made_up_one_RR.csv_polar-rr_unified_ganglior.json | made_up_one_RR.txt_polar-rr_unified_ganglior.json'
+      );
+      T.eq(
+        'DU-2 N1 · a tail that is not an extension stays',
+        st.downloads
+          .slice(2, 4)
+          .map((d) => d.name)
+          .join(' | '),
+        '2026-06-10_22.00_RR_polar-rr_unified_ganglior.json | 2026-06-10_22.30_RR_polar-rr_unified_ganglior.json'
+      );
+      T.eq('DU-2 N2 · a source name of 307 characters gives a stem of 120', st.downloads[4] && st.downloads[4].name, new Array(121).join('n') + '_polar-rr_unified_ganglior.json');
+      DU.handleFiles([mk(AMB, rrText(300, POLAR))]);
+      T.eq('DU-1 N5 fixture · the one file waits, and the status is amber', last().cls, 'pill warn');
+      pick(0, 'skip');
+      T.eq('DU-1 N5 · a drop that the reader set aside is not red', last().cls, 'pill idle');
+      T.eq('DU-1 N5 · and the status says who set it aside', last().text, '0/1 → usable and valid SignalFrame · 1 set aside by the reader');
 
       /* ── DU-3 · the count stands alone; the unit has its own row ──────────────────────────── */
+      DU.handleFiles([mk('made_up_one_RR.txt', rrText(300, POLAR))]);
       T.ok('DU-3 · the count row prints the count alone', /<span>intervals<\/span><b>300<\/b>/.test(html(0)), html(0).slice(0, 500));
       T.ok('DU-3 · the unit has its own row', /<span>unit of each value<\/span><b>ms<\/b>/.test(html(0)), html(0).slice(0, 600));
       T.ok('DU-3 · no row reads as 300 ms', !/300 ms/.test(txt(0)), txt(0));

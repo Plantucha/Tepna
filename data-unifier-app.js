@@ -88,7 +88,7 @@
         wins: wins,
         src: held,
         picked: null,
-        note: 'more than one adapter claims this file — pick the adapter below; the page read nothing from it'
+        note: 'more than one adapter claims this file — pick the adapter below; no adapter read it'
       };
     var use = held ? pick : r.best;
     var ctx = { files: [file.name] };
@@ -296,6 +296,11 @@
       return r.frame && r.frame.usable && r.valid.ok;
     }).length;
     var waiting = results.filter(isWaiting).length;
+    /* A file that the reader set aside did not fail (Rook #21263 N5): the line counts it, and a
+       drop that holds such files alone is not red. */
+    var aside = results.filter(function (r) {
+      return !!(r && r.skipped);
+    }).length;
     return {
       text:
         ok +
@@ -303,21 +308,25 @@
         results.length +
         ' → usable and valid SignalFrame' +
         (waiting ? ' · ' + waiting + ' ambiguous: pick the adapter' : '') +
+        (aside ? ' · ' + aside + ' set aside by the reader' : '') +
         (failedHosts.length ? ' · host(s) that did not boot: ' + failedHosts.join(', ') : ''),
-      cls: failedHosts.length ? 'bad' : waiting ? 'warn' : ok ? 'done' : 'bad'
+      cls: failedHosts.length ? 'bad' : waiting ? 'warn' : ok ? 'done' : aside === results.length ? 'idle' : 'bad'
     };
   }
 
   /* TWO FILES OF ONE VENDOR ARE TWO DOWNLOADS. The name held the adapter alone, so a second export
-     took the name of the first. It now starts with the name of the source file, without its
-     extension and without a character a file system refuses. */
+     took the name of the first. It now starts with the name of the source file, without a
+     character a file system refuses. The extension stays (Rook #21263 N1): `night1.csv` and
+     `night1.txt` are two sources, and a tail such as `22.30` is not an extension. The stem stops
+     at 120 characters (N2), because most file systems refuse a name above 255. */
   function exportName(res) {
     var adapter = (res.frame && res.frame.provenance && res.frame.provenance.adapter) || 'frame';
     var stem = String((res.file && res.file.name) || '')
-      .replace(/\.[A-Za-z0-9]{1,5}$/, '')
       .replace(/[\\/:*?"<>|\s]+/g, '_')
       .replace(/_+/g, '_')
-      .replace(/^[_.]+|_+$/g, '');
+      .replace(/^[_.]+/, '')
+      .slice(0, 120)
+      .replace(/_+$/, '');
     return (stem ? stem + '_' : '') + adapter + '_unified_ganglior.json';
   }
 
@@ -484,7 +493,7 @@
       }
       if (v === 'skip') {
         next.skipped = true;
-        next.note = 'set aside by the reader — the page read nothing from this file';
+        next.note = 'set aside by the reader — no adapter read this file';
       }
       _lastExports[i] = next;
       rerender(_lastExports);
