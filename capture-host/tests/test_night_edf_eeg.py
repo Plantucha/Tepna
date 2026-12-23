@@ -161,6 +161,27 @@ def test_a_loss_at_the_limit_of_the_index_is_a_time_gap_and_not_a_count(tmp_path
     assert N.split_runs(st.pos, st.dev_ns, 256, set()) == [(0, 2), (2, 4)]
 
 
+@pytest.mark.parametrize(
+    "index",
+    [
+        [100, 101, 0, 1],  # the index starts again: 154 records by the index, none by the clock
+        [100, 101, 101, 102],  # one index two times, at two times: 255 by the index
+        [100, 101, 103, 104],  # one record by the index, none by the clock
+    ],
+)
+def test_an_index_that_the_clock_denies_ends_the_run_and_claims_no_loss(tmp_path, index):
+    lines = [row(packet(i, *eeg_record(i, DEV0 + i * REC_NS, index=k)), i * REC_NS / 1e6) for i, k in enumerate(index)]
+    st, tally, breaks = read(tmp_path, lines)
+    assert st.rows == len(st.pos) == 8 and tally == {"rows": 4, "index-time-mismatch": 1}
+    assert breaks == {4} and N.split_runs(st.pos, st.dev_ns, 256, breaks) == [(0, 4), (4, 8)]
+
+
+def test_a_time_step_that_the_index_denies_claims_no_loss(tmp_path):
+    lines = recording([0, 1, 2, 3], hole=lambda i: 2 * REC_NS if i == 2 else 0)
+    st, tally, breaks = read(tmp_path, lines)
+    assert st.rows == 8 and tally == {"rows": 4, "index-time-mismatch": 1} and breaks == {4}
+
+
 def test_a_silence_keeps_its_length_in_the_onsets(tmp_path):
     # 30 s of silence is 111.76 folds: a tick that unwraps by itself would lose a part of it
     lines = recording(range(800), hole=lambda i: 30 * 10**9 if i == 400 else 0)

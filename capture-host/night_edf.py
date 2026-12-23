@@ -165,7 +165,7 @@ def eeg_names() -> list[str]:
 
 def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]] | None:
     """The EEG samples of a Muse raw-packet file, the packet tally, and the positions of the samples that
-    follow a SEAMS row (`seams` holds packet rows). None when the header is not that layout."""
+    follow a SEAMS row (`seams` holds packet rows) or a record whose index and time disagree. None when the header is not that layout."""
     st = Stream(eeg_names(), "h")
     tally: Counter = Counter(rows=0)
     breaks: set[int] = set()
@@ -197,10 +197,15 @@ def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]
                     tally["repeated"] += 1
                     continue
                 if last is not None:
-                    if 0 < now[1] - last[1] < INDEX_NS:
-                        st.rows += muse.lost_between(last[0], now[0]) * muse.EEG_SAMPLES
-                    else:
+                    step = now[1] - last[1]
+                    lost = muse.lost_between(last[0], now[0])
+                    if not 0 < step < INDEX_NS:
                         tally["device-time-gap"] += 1
+                    elif round(step / (muse.EEG_SAMPLES * EEG_NS)) == lost + 1:
+                        st.rows += lost * muse.EEG_SAMPLES
+                    else:  # the index and the clock disagree: the run ends, and no loss is claimed
+                        tally["index-time-mismatch"] += 1
+                        seam = True
                 last = now
                 if seam:
                     breaks.add(st.rows)
