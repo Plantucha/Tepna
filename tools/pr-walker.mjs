@@ -77,13 +77,13 @@
  *   node tools/pr-walker.mjs --clean-worktree    # restore the generated paths a rebase rebuilt here
  *   node tools/pr-walker.mjs --selftest
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isCliEntry } from './argv-guard.mjs';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { JUNIOR_SUFFIXES, NOTE_BIRDS, RIG_BIRDS, SUFFIX_BIRDS } from './fleet-names.mjs';
 import { REGEN_BRANCH_PREFIX } from './pr-compliance.mjs';
 import { classify as classifyPath, generatedSet, isBuildOutput, rebuildAdvice } from './rebase-safe.mjs';
@@ -2823,11 +2823,37 @@ function selftest() {
     eq(requiredContexts(broken).length, 0, 'required: a rule with no list is unreadable, so the mirror answers');
     eq(strictPolicy(broken), null, 'required: strict is null on an unreadable rule');
   }
+  {
+    /* The list and the reads must agree in each direction: a flag that is read and not listed cannot be used. */
+    const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const entry = src.slice(src.lastIndexOf('if (isCliEntry('));
+    const read = (fn) => [...new Set([...entry.matchAll(new RegExp(`\\b${fn}\\('(--[a-z-]+)'`, 'g'))].map((m) => m[1]))].sort().join(' ');
+    eq(read('flag'), [...ARGV_SPEC.boolean].sort().join(' '), 'argv: the flags that the entry reads are the listed ones');
+    eq(read('val'), [...ARGV_SPEC.valued].sort().join(' '), 'argv: the valued flags that the entry reads are the listed ones');
+    eq(checkArgv(['--worktree', '/w', '--dry-run'], ARGV_SPEC).ok, true, 'argv: the call of the timer passes');
+    /* An empty PATH and an empty home: without the refusal the child finds no git and no gh, so a broken
+       guard fails this leg and starts no live pass. */
+    const env = { PATH: '/nonexistent', HOME: '/nonexistent' };
+    for (const bad of ['--help', '--dry', '-n', 'status']) {
+      const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--worktree', '/nonexistent', '--dry-run', bad], { encoding: 'utf8', timeout: 60000, env });
+      eq(r.status, 2, `argv: ${bad} stops the program with exit 2`);
+      eq(r.stdout, '', `argv: ${bad} starts no pass`);
+    }
+  }
   console.log(`all ${ran} selftests passed`);
 }
 
+/** Each flag that the entry below reads. A token outside this list stops the tool with exit 2. */
+const ARGV_SPEC = {
+  valued: ['--worktree', '--cap', '--interval-s'],
+  boolean: ['--selftest', '--print-install', '--build-first', '--clean-worktree', '--dry-run', '--json', '--loop']
+};
+
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
+  /* BEFORE ANY ACT. The default of this tool is a live pass, so a flag that nobody read, `--help` for one,
+     started a second pass beside the timer's. */
+  refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pr-walker.mjs' });
   const flag = (n) => argv.includes(n);
   const val = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
   if (flag('--selftest')) selftest();
