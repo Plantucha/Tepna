@@ -155,7 +155,7 @@ export function voteNight(realm, { acc: rawAcc, fs, durSec, stages = null, t0Ms 
   const acc = grid.acc;
   const ex = realm.ECGDSP.accExtras(acc, fs, t0, durSec, epochs, st);
   if (!ex) return { refused: 'the shipped function returned no result', rows: [], epochs: epochs.length };
-  if (!ex.consensus) return { refused: `no consensus block${ex.offReason ? `: ${ex.offReason}` : ''}`, rows: [], epochs: epochs.length };
+  if (!ex.consensus) return { refused: `no consensus block${ex.offReason || ex.consensusReason ? `: ${ex.offReason || ex.consensusReason}` : ''}`, rows: [], epochs: epochs.length };
   const rows = ex.consensus.voteRows.map((r) => ({
     tMin: r.tMin,
     vote: r.vote === 'Wake (motion)' ? 'wake' : r.vote === 'Sleep (still)' ? 'sleep' : null,
@@ -512,17 +512,18 @@ export function verdictSample() {
 }
 
 /* ── made-up nights for the known-answer test ───────────────────────────────────────────────── */
-export function madeUpNight({ hours = 3, fs = 20, wakeEpochs = [], strongEpochs = [], noise = 0.002, gap = null, drop = null, seed = 1, gravity = [0, 0, 1] }) {
+export function madeUpNight({ hours = 3, fs = 20, wakeEpochs = [], strongEpochs = [], mildEpochs = [], noise = 0.002, gap = null, drop = null, seed = 1, gravity = [0, 0, 1] }) {
   const rnd = mulberry32(seed);
   const durSec = hours * 3600;
   const N = durSec * fs;
   const acc = new Array(N);
   const moving = new Set(wakeEpochs);
   const strong = new Set(strongEpochs);
+  const mild = new Set(mildEpochs);
   for (let i = 0; i < N; i++) {
     const t = i / fs;
     const e = Math.floor(t / EPOCH_SEC);
-    const amp = strong.has(e) ? 2.5 : moving.has(e) ? 0.25 : noise;
+    const amp = strong.has(e) ? 2.5 : moving.has(e) ? 0.25 : mild.has(e) ? 0.03 : noise;
     const inGap = gap && t >= gap[0] && t < gap[1];
     acc[i] = {
       tsMs: 1700000000000 + Math.round(t * 1000),
@@ -745,17 +746,22 @@ export function selftest() {
   const nS = madeUpNight({ wakeEpochs: wake, hours: 1 });
   nS.acc[0] = { ...nS.acc[0], tsMs: null };
   ok('a night with no start stamp is refused', /no stamp/.test(voteNight(realm, nS).refused || ''));
-  /* A night of noise only: the reference has one class, so kappa has no value. */
+  /* A night of noise only. The shipped scale is per night (median to 0, 95th percentile to 100), and it
+     once gave such a night wake votes on 11 of 36 epochs. The shipped function now refuses a night with
+     no movement range, so the tool scores no epoch of it and names the reason. */
   const nN = voteNight(realm, madeUpNight({ wakeEpochs: [], seed: 3 }));
-  const kN = kappa2(tableOf(nN.rows, referenceEpochs(labelsFor(3, []))));
-  ok('a night of noise with no wake in the reference has no kappa', kN.kappa === null && /one class/.test(kN.reason), String(kN.kappa));
-  /* The shipped scale is per night (median to 0, 95th percentile to 100), so a night with no motion
-     also gets wake votes: 11 of 36 epochs on this made-up night. The test pins that property. It sets
-     a floor under the false wake votes of a still night, and the read must not hide it. */
-  const amb = nN.rows.filter((r) => r.raw === 'Ambiguous');
-  ok('an Ambiguous vote of the shipped function is no vote', amb.length >= 1 && amb.every((r) => r.vote === null), String(amb.length));
-  const tN = tableOf(nN.rows, referenceEpochs(labelsFor(3, [])));
-  ok('…and the per-night scale gives a still night wake votes on 5 to 18 of its 36 epochs', tN.b >= 5 && tN.b <= 18 && tN.a === 0 && tN.d >= 10, JSON.stringify(tN));
+  ok(
+    'a night of noise gets no vote, and the refusal names the absent range',
+    /no-motion-range/.test(nN.refused || '') && nN.rows.length === 0 && nN.epochs === 36,
+    JSON.stringify([nN.refused, nN.rows.length, nN.epochs])
+  );
+  /* A night with movement under a reference with one class: kappa has no value. */
+  const nW = voteNight(realm, madeUpNight({ wakeEpochs: wake, mildEpochs: [20, 21, 22], seed: 3 }));
+  const tW = tableOf(nW.rows, referenceEpochs(labelsFor(3, [])));
+  const kW = kappa2(tW);
+  ok('a night with no wake in the reference has no kappa', kW.kappa === null && /one class/.test(kW.reason) && tW.b === wake.length && tW.a === 0, JSON.stringify([kW.kappa, kW.reason, tW]));
+  const amb = nW.rows.filter((r) => r.raw === 'Ambiguous');
+  ok('an Ambiguous vote of the shipped function is no vote', amb.length === 3 && amb.every((r) => r.vote === null), String(amb.length));
 
   // 6 · question 1 over recordings, with the interval
   const nights = [];

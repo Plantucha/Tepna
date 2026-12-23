@@ -71259,7 +71259,8 @@
            surfaces; the export note and the unrounded `sampleRateHz` now sit beside the builder.
            Counting each side separately is what keeps a surface that silently crossed the boundary
            from passing: a single total would absorb the move. */
-        T.eq('one delegating definition plus the two render surfaces call the formatter', (APP.match(/_fsReadable\(/g) || []).length, 3);
+        T.eq('one delegating definition plus the two ECG surfaces and the two ACC surfaces call the formatter', (APP.match(/_fsReadable\(/g) || []).length, 5);
+        T.eq('…and each ACC surface formats its rate', [/samples @ \$\{_fsReadable\(a\.accFs\)\} Hz/.test(APP), /ACC sampled at \$\{_fsReadable\(g\.accFs\)\} Hz/.test(APP)].join(' '), 'true true');
         T.ok('the app delegates the formatter rather than rounding again', APP.indexOf('return DSP.fsReadable(fs);') !== -1);
         T.ok('the context banner goes through it', APP.indexOf('${_fsReadable(r.fs)} Hz') !== -1);
         /* A REGEX, NOT A SUBSTRING: the row carries a second clause now (the rate's own source, Tern
@@ -82350,7 +82351,7 @@
       T.eq(
         'accExtras([],[]) returns the full shape with empty arrays and explicit nulls, not null',
         JSON.stringify(E.accExtras([], [])),
-        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"movementOnsets":[],"durMin":null}'
+        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"consensusReason":"no-ecg-start-stamp","gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"motionCoverage":null,"movementOnsets":[],"durMin":null}'
       );
 
       /* The drafted projection is `out[0]`; the PROPERTY claims "an empty array". Those differ —
@@ -127613,6 +127614,316 @@
       // stage ⇒ ≥2 conflicts; a raised idx>60 threshold drops the target to Ambiguous ⇒ fewer conflicts
       // and a falsely-higher agreement rate.
       T.ok('two genuinely-moving epochs conflict with the sleeping HRV stage (idx>20 gate)', ex.consensus.nConflict >= 2, 'nConflict=' + ex.consensus.nConflict);
+    });
+
+    /* ════ ECGDex motion — absent strap rows keep their place (Heron #20121 finding 5, Tern #20131) ════
+       Every reader turned a sample index into a time, so rows that the file does not hold moved each
+       later sample to an earlier epoch. The file text goes through the shipped parser here. */
+    group('ECGDex motion — absent strap rows do not move the later epochs (Tern #20131)', 'ecgdex-dsp', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.parseDeviceACC === 'function' && typeof D.accExtras === 'function' && typeof D.stampEpochPositions === 'function')) {
+        T.ok('ECGDSP.parseDeviceACC, accExtras and stampEpochPositions available', false);
+        return;
+      }
+      var FS = 10,
+        T0 = Date.UTC(2026, 0, 1, 22),
+        MIN = 180;
+      // Motion for 10 min from 15, 75 and 150 min; a chest breath of 15 a minute; the holes in minutes.
+      // `rate` is the true rate of the strap; with `lose`, 0.7 s of rows go missing in every 30 s.
+      // `read` is the rate the readers get; without it they get the rate of the parser.
+      var night = function (from, to, rate, lose, read) {
+        var R = rate || FS;
+        var a = 7,
+          rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
+          ep = [];
+        var rnd = function () {
+          a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+          return a / 4294967296 - 0.5;
+        };
+        for (var i = 0; i < MIN * 60 * R; i++) {
+          var m = i / R / 60,
+            amp = (m >= 15 && m < 25) || (m >= 75 && m < 85) || (m >= 150 && m < 160) ? 250 : 1.2,
+            z = 1000 + 20 * Math.sin((2 * Math.PI * i) / R / 4) + rnd() * amp,
+            x = rnd() * amp;
+          if (m >= from && m < to) continue;
+          if (lose && i % (30 * FS) >= 30 * FS - 7) continue;
+          rows.push(new Date(T0 + (i * 1000) / R).toISOString().slice(0, 23) + ';' + (800000000000000000n + BigInt(Math.round((i * 1e9) / R))) + ';' + x.toFixed(2) + ';0;' + z.toFixed(2));
+        }
+        for (var e = 0; e < MIN; e += 5) ep.push({ tMin: e });
+        var p = D.parseDeviceACC(rows.join('\n'));
+        if (read) p.accFs = read;
+        var ex = D.accExtras(p.acc, p.accFs, T0, MIN * 60, ep, []);
+        var pos = D.stampEpochPositions(ep, p.acc, p.accFs, T0, MIN * 60);
+        var an = D.accAnalyze(p.acc, p.accFs, T0, MIN * 60, ep);
+        var hot = [];
+        ex.motionByTMin.forEach(function (v, k) {
+          if (v >= 50) hot.push(+k);
+        });
+        return { ex: ex, pos: pos, an: an, hot: hot.join(' '), n: p.acc.length, fs: p.accFs };
+      };
+      var whole = night(0, 0),
+        ten = night(40, 50),
+        thirty = night(40, 70);
+      var WANT = '15 20 75 80 150 155';
+      T.eq('ANTI-VACUITY · the files hold the rows they must hold', [whole.n, ten.n, thirty.n, whole.fs].join(' '), '108000 102000 90000 10');
+      T.eq('control · no absent row', whole.hot, WANT);
+      T.eq('rows absent from 40 to 50 min · motion stays in its epochs (was 65 70 140 145)', ten.hot, WANT);
+      T.eq('rows absent from 40 to 70 min · motion stays in its epochs (was 45 50 120 125)', thirty.hot, WANT);
+      T.eq('an epoch with no rows has no value, never 0', [ten.ex.motionByTMin.has('40.0'), ten.ex.motionByTMin.has('45.0'), ten.ex.motionByTMin.has('175.0')].join(' '), 'false false true');
+      T.eq('…and the stream names those epochs, the cause and the covered share', JSON.stringify(ten.ex.motionCoverage), '{"observedPct":94.4,"refused":[40,45],"reason":"low-acc-coverage"}');
+      T.eq('control · a stream with no hole carries no coverage note', whole.ex.motionCoverage, null);
+      T.eq(
+        'the posture of an absent epoch is unknown with a reason, and the next one is measured',
+        [ten.pos[8].position, ten.pos[8].reason, ten.pos[9].reason, ten.pos[10].position, ten.pos[35].position].join(' '),
+        'unknown low-acc-coverage low-acc-coverage supine supine'
+      );
+      // The breathing spectrum and the step filter read the same samples: one NaN must not spread.
+      var late = ten.ex.rracc.filter(function (e) {
+        return e.tStartMin > 51 && e.tStartMin < 74;
+      });
+      T.eq('the 30 s breathing rates stop in the hole', ten.ex.rracc.filter((e) => e.tStartMin >= 40 && e.tStartMin < 50).length, 0);
+      T.ok('…and go on after it, at the true rate', late.length > 40 && late.every((e) => Math.abs(e.rr - 15) < 1), late.length + ' ' + JSON.stringify(late[0]));
+      T.ok('the step count is a number', Number.isFinite(ten.ex.gait.totalSteps), String(ten.ex.gait.totalSteps));
+      T.eq('the card keeps its posture and its breathing rate', [ten.an.posture, Math.round(ten.an.respRate)].join(' '), 'Supine 15');
+      T.ok('…and no motion point is NaN', ten.an.motionSeries.length > 0 && ten.an.motionSeries.every((p) => Number.isFinite(p.y)));
+      T.eq('the recorded minutes count rows, not the hole', [ten.ex.durMin, ten.an.durMin, ten.an.nSamples].join(' '), '170 170 102000');
+
+      /* Losses below the 1 s limit, and a true rate that is not the rate of the file (Tern #20159). */
+      var at = function (v) {
+        return [Math.round(v.ex.motionByTMin.get('145.0') / 10), Math.round(v.ex.motionByTMin.get('150.0') / 10)].join(' ');
+      };
+      var short = night(0, 0, FS, true),
+        slow = night(0, 0, 9.9, false, FS),
+        fast = night(0, 0, 10.1, false, FS),
+        near = night(0, 0, 9.98, false, FS);
+      T.eq('ANTI-VACUITY · the readers get 10 Hz for each file', [short.fs, slow.fs, fast.fs, near.fs, short.n].join(' '), '10 10 10 10 105480');
+      T.eq('360 losses of 0.7 s · motion of 150 min stays there', at(short) + ' | ' + short.hot, '0 10 | ' + WANT);
+      T.eq('a true rate of 9.9 Hz · motion of 150 min stays there', at(slow) + ' | ' + slow.hot, '0 10 | ' + WANT);
+      T.eq('a true rate of 10.1 Hz · motion of 150 min stays there', at(fast) + ' | ' + fast.hot, '0 10 | ' + WANT);
+      var sum = function (v) {
+        var c = v.ex.motionCoverage;
+        return c ? [c.rowsAdded, c.rowsLeftOut] : null;
+      };
+      // 7 rows are lost after the last stamp, and a rest of up to 1 s (10 rows) stays.
+      T.ok('the losses come back as added rows, none left out', sum(short) && Math.abs(sum(short)[0] - 2520) <= 17 && sum(short)[1] === 0, JSON.stringify(sum(short)));
+      T.ok('the slow rate adds rows, none left out', sum(slow) && Math.abs(sum(slow)[0] - 1080) <= 20 && sum(slow)[1] === 0, JSON.stringify(sum(slow)));
+      T.ok('the fast rate leaves rows out, none added', sum(fast) && sum(fast)[0] === 0 && Math.abs(sum(fast)[1] - 1080) <= 20, JSON.stringify(sum(fast)));
+      // The surface: the export states both counts, and only when this test acted.
+      var out = function (v) {
+        var r = { t0Ms: T0, durSec: MIN * 60, durMin: MIN, epochs: [{ tMin: 0 }, { tMin: 5 }], nn: [], tt: [], events: [], stages: [], _accEx: v.ex };
+        var ts = D.buildNodeExport(r, { rich: true }).timeseries;
+        return JSON.stringify([ts.motionObservedPct != null, ts.motionRowsAdded, ts.motionRowsLeftOut]);
+      };
+      T.eq('the export states the counts of a changed file', [out(short), out(fast)].join(' '), JSON.stringify([true].concat(sum(short))) + ' ' + JSON.stringify([true].concat(sum(fast))));
+      T.eq('control · the export of the 1 s hole and of a clean file states none', [out(ten), out(whole)].join(' '), '[true,null,null] [false,null,null]');
+      T.eq('control · a rate error below 30 s in the file adds no row and no note', near.ex.motionCoverage, null);
+      T.eq('control · the 1 s hole alone reports no sum', ten.ex.motionCoverage.rowsAdded, undefined);
+      // A clock that was set back by 5 min is no surplus of rows: none is left out.
+      var set = [];
+      for (var q = 0; q < 60 * 60 * FS; q++) set.push({ tsMs: T0 + q * 100 - (q >= 30 * 60 * FS ? 300000 : 0), x: 0, y: 0, z: 1000 });
+      T.eq('a stamp set back by 5 min leaves no row out', D.accExtras(set, FS, T0, 3600, [{ tMin: 0 }, { tMin: 55 }], []).motionCoverage, null);
+
+      /* The parser gives the rate of the stamps, not a whole number (Tern #20220). Motion runs from 50 to
+         55 min of an hour. With `host`, the file has no device counter, and its stamps are whole ms. */
+      var strap = function (R, min, lose, host) {
+        var a = 11,
+          rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
+          ep = [];
+        var rnd = function () {
+          a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+          return a / 4294967296 - 0.5;
+        };
+        for (var i = 0; i < min * 60 * R; i++) {
+          var sec = i / R,
+            amp = sec >= (min - 10) * 60 && sec < (min - 5) * 60 ? 250 : 1.2,
+            x = rnd() * amp,
+            z = 1000 + rnd() * amp;
+          if (lose && sec % 36 >= 35.28) continue;
+          rows.push(
+            new Date(T0 + Math.round(sec * 1000)).toISOString().slice(0, 23) + ';' + (host ? '' : 800000000000000000n + BigInt(Math.round(sec * 1e9))) + ';' + x.toFixed(2) + ';0;' + z.toFixed(2)
+          );
+        }
+        for (var e = 0; e < min; e += 5) ep.push({ tMin: e });
+        var p = D.parseDeviceACC(rows.join('\n')),
+          ex = D.accExtras(p.acc, p.accFs, T0, min * 60, ep, []),
+          v = function (m) {
+            return Math.round(ex.motionByTMin.get(m.toFixed(1)) / 10);
+          };
+        return { fs: p.accFs.toFixed(2), at: [v(min - 15), v(min - 10), v(min - 5)].join(' '), cov: ex.motionCoverage };
+      };
+      [
+        ['25.35 Hz', strap(25.35, 60), '25.35'],
+        ['50.71 Hz', strap(50.71, 60), '50.71'],
+        ['202.77 Hz', strap(202.77, 20), '202.77'],
+        ['25.35 Hz with host stamps only', strap(25.35, 60, false, true), '25.35']
+      ].forEach(function (c) {
+        T.ok(c[0] + ' · the parser gives the rate of the stamps', Math.abs(c[1].fs - c[2]) <= 0.01, c[1].fs);
+        T.eq(c[0] + ' · the motion stays in its epoch', c[1].at, '0 10 0');
+        T.eq(c[0] + ' · no row lost: the grid adds none and leaves out none', c[1].cov, null);
+      });
+      [
+        ['25.35 Hz', strap(25.35, 60, true), 25.35, 60],
+        ['50.71 Hz', strap(50.71, 60, true), 50.71, 60],
+        ['202.77 Hz', strap(202.77, 30, true), 202.77, 30]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' with a loss of 0.72 s in every 36 s · the losses do not lower the rate', Math.abs(c[1].fs - c[2]) <= 0.02, c[1].fs);
+        T.eq(c[0] + ' with losses · the motion stays in its epoch', c[1].at, '0 10 0');
+        T.ok(
+          c[0] + ' with losses · the lost rows come back and none is left out',
+          c[1].cov && Math.abs(c[1].cov.rowsAdded / c[2] - 1.2 * c[3]) < 2 && c[1].cov.rowsLeftOut === 0,
+          JSON.stringify(c[1].cov)
+        );
+      });
+      /* A loss in each 10 s block (Tern #20296): no block is clean, so the median over the blocks cannot
+         remove it. `every` and `gone` are the losses in seconds, `row` loses one row in each `row`; the clean host file has 0.1 s of jitter,
+         one draw for each frame of 36 rows, which is how a strap sends them. */
+      var lossy = function (R, min, every, gone, host, jitter, row) {
+        var a = 13,
+          rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
+          ep = [],
+          late = 0;
+        for (var i = 0; i < min * 60 * R; i++) {
+          var sec = i / R;
+          if (jitter && i % 36 === 0) {
+            a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+            late = (a / 4294967296) * jitter;
+          }
+          if (gone && sec % every >= every - gone) continue;
+          if (row && i % row === row - 1) continue;
+          rows.push(new Date(T0 + Math.round((sec + late) * 1000)).toISOString().slice(0, 23) + ';' + (host ? '' : 800000000000000000n + BigInt(Math.round(sec * 1e9))) + ';' + (i % 3) + ';0;1000');
+        }
+        for (var e = 0; e < min; e += 5) ep.push({ tMin: e });
+        var p = D.parseDeviceACC(rows.join('\n'));
+        return { fs: p.accFs, cov: D.accExtras(p.acc, p.accFs, T0, min * 60, ep, []).motionCoverage };
+      };
+      [
+        ['0.9 s lost in every 5 s, device clock', lossy(25.35, 60, 5, 0.9), 25.35, 0.01, 82],
+        ['0.9 s lost in every 5 s, host stamps', lossy(25.35, 60, 5, 0.9, true), 25.35, 0.02, 82],
+        ['0.2 s lost in every 5 s, device clock', lossy(25.35, 60, 5, 0.2), 25.35, 0.01, 96],
+        ['one row lost in each 30, device clock', lossy(25.35, 60, 0, 0, false, 0, 30), 25.35, 0.01, 96.7]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' · the rate is the rate of the strap', Math.abs(c[1].fs - c[2]) <= c[3], c[1].fs);
+        T.ok(c[0] + ' · the covered share is the true one', c[1].cov && Math.abs(c[1].cov.observedPct - c[4]) <= 0.3, JSON.stringify(c[1].cov));
+      });
+      var jit = lossy(202.77, 20, 0, 0, true, 0.1);
+      T.ok('control · a clean 202.77 Hz file with jitter on its host stamps keeps its rate', Math.abs(jit.fs - 202.77) <= 0.5, jit.fs);
+      T.eq('…and has no coverage note', jit.cov, null);
+      // A clock set back inside a block (Rook #20316): `back` seconds in every 5 s, on one of the two clocks.
+      var setBack = function (back, host) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < 30 * 60 * 25.35; i++) {
+          var sec = i / 25.35,
+            at = sec - back * Math.floor(sec / 5);
+          rows.push(new Date(T0 + Math.round(at * 1000)).toISOString().slice(0, 23) + ';' + (host ? '' : 800000000000000000n + BigInt(Math.round(at * 1e9))) + ';' + (i % 3) + ';0;1000');
+        }
+        var p = D.parseDeviceACC(rows.join('\n'));
+        return p.accFs;
+      };
+      [
+        ['1 s back in every 5 s, host stamps', setBack(1, true)],
+        ['0.2 s back in every 5 s, device clock', setBack(0.2, false)]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' · the rate stays the rate of the strap', Math.abs(c[1] - 25.35) <= 0.02, c[1]);
+      });
+      // The two edges get the same note as the middle, and the reason stands beside a refused epoch only.
+      var lateStart = night(0, 10),
+        earlyEnd = night(170, 180);
+      T.eq('a strap that starts 10 min late states its share', JSON.stringify(lateStart.ex.motionCoverage), '{"observedPct":94.4,"refused":[0,5],"reason":"low-acc-coverage"}');
+      T.eq('a strap that ends 10 min early states its share', JSON.stringify(earlyEnd.ex.motionCoverage), '{"observedPct":94.4,"refused":[170,175],"reason":"low-acc-coverage"}');
+      T.eq(
+        'losses that refuse no epoch give a share and no reason',
+        [short.ex.motionCoverage.refused.length, short.ex.motionCoverage.reason, short.ex.motionCoverage.observedPct].join(' '),
+        '0  97.7'
+      );
+    });
+
+    /* ════ ECGDex motion vote — a night with no movement range gives no vote (Tern #19855) ════
+       The index scales a night by its own median and 95th percentile. Over sensor noise alone both
+       sit on one level, and the vote read Wake in a third of the epochs. Made-up nights only:
+       3 h at 25 Hz, noise of 0.6 mg on each axis, a stage of Light in each epoch. */
+    group('ECGDex motion vote — no vote on a night with no movement range (Tern #19855)', 'ecgdex-dsp · ecgdex-app', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.accExtras === 'function' && typeof D.classifyMode === 'function')) {
+        T.ok('ECGDSP.accExtras and classifyMode available', false);
+        return;
+      }
+      var FS = 25,
+        T0 = Date.UTC(2026, 0, 1, 22),
+        EPS = 36;
+      var night = function (seed, moving, withStages) {
+        var a = seed;
+        var rnd = function () {
+          a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+          return a / 4294967296;
+        };
+        var acc = [],
+          ep = [],
+          st = [];
+        for (var i = 0; i < EPS * 300 * FS; i++) {
+          var amp = moving.indexOf(Math.floor(i / (300 * FS))) >= 0 ? 250 : 1.2;
+          acc.push({ tsMs: T0 + (i * 1000) / FS, x: (rnd() - 0.5) * amp, y: (rnd() - 0.5) * amp, z: 1000 + (rnd() - 0.5) * amp });
+        }
+        for (var e = 0; e < EPS; e++) {
+          ep.push({ tMin: e * 5 });
+          if (withStages !== false) st.push({ tMin: e * 5, stage: 'Light' });
+        }
+        return D.accExtras(acc, FS, T0, EPS * 300, ep, st);
+      };
+      var all = [];
+      for (var k = 0; k < EPS; k++) all.push(k);
+      var still = night(1, []),
+        moved = night(1, [4, 13, 22, 31]),
+        busy = night(1, all),
+        noStage = night(1, [4, 13, 22, 31], false);
+      T.eq('noise alone gives no vote, and names the cause', [still.consensus, still.consensusReason].join('|'), '|no-motion-range');
+      T.eq('…and so does motion in each epoch', [busy.consensus, busy.consensusReason].join('|'), '|no-motion-range');
+      T.eq(
+        'control · four moving epochs give four Wake votes',
+        moved.consensus &&
+          moved.consensus.voteRows
+            .filter((v) => v.vote === 'Wake (motion)')
+            .map((v) => v.tMin / 5)
+            .join(' '),
+        '4 13 22 31'
+      );
+      T.eq('control · a vote carries no reason', moved.consensusReason, null);
+      T.eq('a night with no stage names that, not the motion', [noStage.consensus, noStage.consensusReason].join('|'), '|no-stage-series');
+      T.ok('the motion index stays on a refused night', !!still.motionByTMin);
+
+      // R2 — the share leaves the mode with the vote, and no wake share alone makes a record ambulatory.
+      var mode = function (ex) {
+        return D.classifyMode(EPS * 300, T0, ex, true);
+      };
+      T.eq('a refused vote gives a null wake share', mode(still).activity.accWakePct, null);
+      T.eq('control · a vote gives its share', mode(moved).activity.accWakePct, 11);
+      var rows = all.map((e) => ({ tMin: e * 5, vote: 'Wake (motion)' }));
+      var onlyWake = mode({ gait: { walking: false }, consensus: { voteRows: rows } });
+      T.eq('a wake share of 100 % with no gait stays overnight', [onlyWake.activity.accWakePct, onlyWake.ambulatory, onlyWake.mode].join(' '), '100 false overnight');
+
+      // The card names the cause it has. The shipped function runs here on the shipped results.
+      var app = (env.sources || {})['ecgdex-app.js'];
+      if (!app) {
+        T.skip('the consensus card', 'ecgdex-app.js source not wired in this lane');
+        return;
+      }
+      var src = app.slice(app.indexOf('function _accCardConsensus'), app.indexOf('// Feature 4 card'));
+      var card = new Function('evBadge', '_fmtEpochClock', src + '; return _accCardConsensus;')(
+        function () {
+          return '';
+        },
+        function () {
+          return '';
+        }
+      );
+      T.ok(
+        'the card of a still night names the range, not the staging',
+        /No movement range/.test(card(still, {})) && !/review staging|No HRV staging/.test(card(still, {})),
+        card(still, {}).slice(0, 300)
+      );
+      T.ok('control · the card of a night with no stage names the stage series', /No HRV staging available/.test(card(noStage, {})));
+      T.ok('control · the card of a moved night prints its rate', card(moved, {}).indexOf(moved.consensus.rate + '%') > 0);
+      var far = D.accExtras([{ tsMs: null, x: 0, y: 0, z: 1000 }], FS, T0, 300, [], []);
+      T.ok('a stream with no place on the ECG clock is named as that', far == null || /Not aligned/.test(card(far, {})));
     });
 
     /* ════ 18b · §3a — an inertial GAP must not read as STILLNESS ════════════════════════════════
@@ -184221,7 +184532,8 @@
           'three known wake blocks: each moving epoch votes wake',
           'quiet wake lowers the sensitivity to 6 of 10',
           'an absent hour gives no vote for its 12 epochs',
-          'a night of noise with no wake in the reference has no kappa',
+          'a night of noise gets no vote, and the refusal names the absent range',
+          'a night with no wake in the reference has no kappa',
           'the tool finds the known rotation',
           'a set with one posture only gives a tie, and the tool refuses the map',
           'no scored recording gives NOT_RUN and a null result'
