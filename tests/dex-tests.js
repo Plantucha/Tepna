@@ -41860,7 +41860,7 @@
           'the call site does not pass measured seconds'
         );
         T.ok('the result carries cvhrDenomSec only when one was computed', /_cvhr\.denomSec\s*>\s*0\s*\?\s*\{\s*cvhrDenomSec/.test(src));
-        T.ok('the export attaches apnea.cvhrHours from it, only when the index exists', /cvhrIndex\s*!=\s*null\s*&&\s*r\.cvhrDenomSec\s*>\s*0\s*\?\s*\{\s*cvhrHours/.test(src));
+        T.ok('the export attaches apnea.cvhrHours from it, only when the index exists', /_cvIdx\s*!=\s*null\s*&&\s*r\.cvhrDenomSec\s*>\s*0\s*\?\s*\{\s*cvhrHours/.test(src));
       } else T.skip('ppgdex-dsp.js source in env.sources', 'not available in this runner');
 
       /* THE EXPORT LEG, EXECUTED — because no committed golden can carry it. Every PpgDex golden is a
@@ -41940,6 +41940,24 @@
              Integrator consumes), exactly as ECGDex's is — the common Ganglior stream never carried
              it and must stay byte-identical. Calling the plain builder here returned no apnea block
              at all, which is how this leg found its own first mistake. */
+          /* #19488 item 4 — the 900 s record is below the overnight tier, so its export refuses the
+             index by name and keeps the event count. The export leg below drives a 91-minute record. */
+          var xShort = Pd.buildNodeExport(rr2, { rich: true }) || {};
+          T.ok(
+            'export · a 15-minute record publishes NO index, and names the 90-minute tier (#19488 item 4)',
+            !!(xShort.apnea && xShort.apnea.cvhrIndex === null && /< 90 min/.test(String(xShort.apnea.cvhrReason)) && !('cvhrHours' in xShort.apnea)),
+            JSON.stringify(xShort.apnea && { i: xShort.apnea.cvhrIndex, why: xShort.apnea.cvhrReason, h: xShort.apnea.cvhrHours })
+          );
+          T.eq('export · …and the event count of that record stays', xShort.apnea && xShort.apnea.cvhrEvents, rr2.cvhrEvents);
+          /* Lark M2 (#20332): a record of 5399.9 s printed "record 90 min < 90 min". The length is
+             rounded DOWN to one decimal, so the text cannot name the limit as the length. */
+          var xEdge = Pd.buildNodeExport(Object.assign({}, rr2, { durSec: 5399.9 }), { rich: true }) || {};
+          T.ok(
+            'export · a record of 5399.9 s names 89.9 min, never "90 min < 90 min"',
+            !!(xEdge.apnea && xEdge.apnea.cvhrIndex === null && /^record 89\.9 min < 90 min/.test(String(xEdge.apnea.cvhrReason))),
+            String(xEdge.apnea && xEdge.apnea.cvhrReason)
+          );
+          rr2 = Pd.analyze(Pd.parsePPG(synth(5460), undefined), null);
           var xr = Pd.buildNodeExport(rr2, { rich: true }) || {};
           var xPlain = Pd.buildNodeExport(rr2, {}) || {};
           T.ok('export · the common (non-rich) Ganglior stream carries no apnea block — unchanged by this port', !('apnea' in xPlain));
@@ -64172,6 +64190,58 @@
       }
     );
 
+    group('PpgDex — the fiducial card claims the medians only, and a record with no beat prints its cause (#19528 L1, L3)', 'ppgdex-app · KPI items `PPI fiducials` and `Pulse HR`', (T) => {
+      const app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      if (!app.length) {
+        T.skip('ppgdex-app.js is readable', 'env.sources carries no ppgdex-app.js');
+        return;
+      }
+      const at = app.indexOf("l: 'PPI fiducials'");
+      T.ok('CONTROL · the fiducial card is in the app', at > 0);
+      T.ok('L1 · its sub-line starts with the claim it can keep', /sub:\s*'agreement of the medians · '/.test(app.slice(at, at + 700)), app.slice(at, at + 200));
+      const hr = app.indexOf("l: 'Pulse HR',");
+      const card = app.slice(hr, hr + 500);
+      T.ok('CONTROL · the pulse-rate card is in the app', hr > 0);
+      T.ok('L3 · with no rate, the card prints the cause that the DSP names', /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason :/.test(card), card);
+      T.ok("CONTROL · with a rate, the sub-line is as before ('mean' or the age norm)", /r\.ageEntered && r\.expRHR \? 'age norm ~' \+ r\.expRHR : 'mean'/.test(card));
+      // #19488 item 3 · one band table: each card literal equals the registry table.
+      const B = env.PpgRegistry && env.PpgRegistry.BANDS;
+      T.ok('item 3 · the registry publishes the band table', !!(B && B.hr && B.analyzablePct && B.correctionRate && B.rmssd && B.dfa1));
+      if (!B) return;
+      const has = (txt) => app.split(txt).length - 1;
+      T.eq('Pulse HR · the card grader reads the limits of the table', has('v < ' + B.hr.badBelow + " ? 'bad' : v <= " + B.hr.okHi + " ? 'ok' : v <= " + B.hr.warnHi + " ? 'warn' : 'bad'"), 1);
+      const nAn = (app.match(/pctCls\((?:r|s)\.analyzablePct, \d+, \d+\)/g) || []).length;
+      T.ok('CONTROL · the app grades % Analyzable at 4 sites', nAn === 4, 'n=' + nAn);
+      const anTail = '.analyzablePct, ' + B.analyzablePct.ok + ', ' + B.analyzablePct.warn + ')';
+      T.eq('% Analyzable · each site reads the limits of the table', has('pctCls(r' + anTail) + has('pctCls(s' + anTail), nAn);
+      const nCo = (app.match(/r\.correctionRate < \d+ \? 'ok' : r\.correctionRate < \d+ \? 'warn' : 'bad'/g) || []).length;
+      T.ok('CONTROL · the app grades the correction rate at 2 sites', nCo === 2, 'n=' + nCo);
+      T.eq(
+        'Correction · each site reads the limits of the table',
+        has('r.correctionRate < ' + B.correctionRate.okBelow + " ? 'ok' : r.correctionRate < " + B.correctionRate.warnBelow + " ? 'warn' : 'bad'"),
+        nCo
+      );
+      /* Lark M1 (#20332): SDNN had two limit pairs. One pair is in the table, and one function reads it. */
+      const SB = env.PPGProfile && env.PPGProfile.sdnnBand;
+      T.ok('SDNN · the table holds one pair, from 50 and from 30', !!(B.sdnn && B.sdnn.ok === 50 && B.sdnn.warn === 30 && B.sdnn.else === 'bad'), JSON.stringify(B.sdnn));
+      if (typeof SB !== 'function') T.ok('PPGProfile.sdnnBand is exported', false);
+      else {
+        T.eq('SDNN · 32 ms is warn, 50 ms is ok', [SB(32), SB(50)].join(','), 'warn,ok');
+        T.eq('SDNN · the two limits and the values beside them', [SB(49.9), SB(30), SB(29.9), SB(35)].join(','), 'warn,warn,bad,warn');
+        T.eq('SDNN · an absent value takes no grade, and null is not 0', [SB(null), SB(undefined), SB(NaN)].join(','), 'neutral,neutral,neutral');
+      }
+      const profS = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.eq('SDNN · the tile and the table row call the one function', has('window.PPGProfile.sdnnBand('), 2);
+      T.ok('SDNN · the hero subscore calls it', /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' : sdnnBand\(v\)\)/.test(profS), 'hero');
+      T.ok('SDNN · the bench card calls it', /sdHold \? 'neutral' : sdnnBand\(sd\) === 'ok' \? 'good' : sdnnBand\(sd\)/.test(profS), 'bench');
+      T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
+      T.ok('rMSSD · the card with no age reads the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')') >= 1);
+      const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
+      T.ok('CONTROL · the app grades DFA α1 at 2 sites', nDf === 2, 'n=' + nDf);
+      T.eq('DFA α1 · each site reads the range of the table', has('r.dfa1 >= ' + B.dfa1.okLo + ' && r.dfa1 <= ' + B.dfa1.okHi + " ? 'ok' : 'warn'"), nDf);
+      T.eq('REFUSAL · the limits of the old guide (85, 60) match no card', has('pctCls(r.analyzablePct, 85, 60)'), 0);
+    });
+
     /* ── INSUFFICIENT INPUT REFUSES; IT DOES NOT REPORT ZERO (Clock Contract §2.6) ──────────────
        §2.6 says a missing stamp must be visible, never fabricated. The PARSER honours that. The
        statistical and spectral paths never inherited it: below their minimum-N guards they returned
@@ -85708,6 +85778,19 @@
       T.ok('an alternating series really does put rMSSD above its own SDNN', tdAlt.rmssd > tdAlt.sdnn, 'rmssd ' + tdAlt.rmssd.toFixed(1) + ' vs sdnn ' + tdAlt.sdnn.toFixed(1));
       T.ok('…and a physiological series does not', tdSm.rmssd < tdSm.sdnn, 'rmssd ' + tdSm.rmssd.toFixed(1) + ' vs sdnn ' + tdSm.sdnn.toFixed(1));
       T.ok('the predicate agrees with both', Dv.hrvShapeViolates(tdAlt.rmssd, tdAlt.sdnn) === true && Dv.hrvShapeViolates(tdSm.rmssd, tdSm.sdnn) === false);
+      /* #19018 (Tern #19776) · THE REASON CLAIMED MORE THAN THE TEST KNOWS. Clean fast breathing at a
+         slow heart rate gives the same order, so the text names two causes and calls neither. */
+      var dspSrc18 = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      if (!dspSrc18.length) T.skip('ppgdex-dsp.js is readable', 'env.sources carries no ppgdex-dsp.js');
+      else {
+        var at18 = dspSrc18.indexOf("? 'interval-shape violation — rMSSD '");
+        var why18 = dspSrc18.slice(at18, at18 + 700);
+        T.ok('CONTROL · the reason of the flag is in the DSP', at18 > 0);
+        T.ok('the reason names the two causes', /detector errors that alternate short and long intervals, or fast breathing at a slow heart rate/.test(why18), why18.slice(0, 300));
+        T.ok('…and says that the test cannot tell which one', /This test cannot tell which one/.test(why18));
+        T.ok('REFUSAL · it no longer says that a heart cannot do it, or that it is an artifact', !/cannot do physiologically/.test(why18) && !/detector artifact, not autonomic tone/.test(why18));
+        T.ok('the predicate keeps two parameters: no second evidence decides the flag', /function hrvShapeViolates\(rmssdMs, sdnnRobustMs\) \{/.test(dspSrc18));
+      }
     });
 
     /* ════ #18394 · a short finger fragment reads its own verdict ════
@@ -145631,7 +145714,12 @@
           /s: !Number\.isFinite\(r\.rmssd\) \|\| r\.hrvLowConfidence \? 'neutral' : r\.ageEntered && r\.expRmssd \?/.test(appSrc),
         'rMSSD tile unguarded'
       );
-      T.ok('the app Pulse-HR tile guards its age-norm label', /sub: r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc), 'Pulse HR tile unguarded');
+      // #19528 L3 — the cause of a record with no beat sits in front of the same guard.
+      T.ok(
+        'the app Pulse-HR tile guards its age-norm label',
+        /sub: !Number\.isFinite\(r\.dispHr\) && r\.nBeatsReason \? r\.nBeatsReason : r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc),
+        'Pulse HR tile unguarded'
+      );
       T.ok('no card label still reads the age norm unguarded', !/sub: r\.expRHR \?|sub: r\.expRmssd \?/.test(appSrc), 'an unguarded age-norm label remains');
     });
 
