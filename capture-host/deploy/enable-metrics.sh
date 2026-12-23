@@ -17,8 +17,10 @@
 #      default listens on every address. The drop-in binds 127.0.0.1:9090 and sets the limits.
 #   4. The package, without its recommended node exporter, which listens on every address too.
 #   5. Grafana, only with --grafana. Ubuntu does not package it, so this adds the apt source of Grafana
-#      Labs. The key must match the fingerprint below, or nothing of Grafana is installed.
+#      Labs. The key must match the fingerprint below, or nothing of Grafana is installed. A pin limits
+#      that source to the one package `grafana`.
 #   6. Confirmation from Prometheus itself: `up{job="tepna"}` is 1.
+# --remove runs the same recording guard first, because a removal is a package step too.
 #
 # IT NEVER RESTARTS THE CAPTURE DAEMON, and it changes no file of the daemon. Nothing it installs
 # listens beyond loopback. Read it from another computer through a tunnel:
@@ -50,6 +52,7 @@ PY="${TEPNA_METRICS_PY:-$APP/.venv/bin/python}"
 CAPTURES="${TEPNA_METRICS_CAPTURES:-/srv/tepna/captures}"
 WAIT="${TEPNA_METRICS_WAIT:-60}"
 GUARD_MIN=15
+GUARD_NEEDS=("$PY" "$APP/deploy/seal_guard.py" "$CAPTURES")
 SRC="$APP/deploy/metrics"
 DAEMON=http://127.0.0.1:8760/metrics
 PROM=http://127.0.0.1:9090
@@ -66,15 +69,30 @@ PROM_DROPIN="$ETC/systemd/system/prometheus.service.d/tepna.conf"
 GRAF_DROPIN="$ETC/systemd/system/grafana-server.service.d/tepna.conf"
 GRAF_KEY="$ETC/apt/keyrings/grafana.asc"
 GRAF_LIST="$ETC/apt/sources.list.d/grafana.list"
+GRAF_PIN="$ETC/apt/preferences.d/tepna-grafana"
 GRAF_SOURCE="$ETC/grafana/provisioning/datasources/tepna.yaml"
 GRAF_PROVIDER="$ETC/grafana/provisioning/dashboards/tepna.yaml"
 GRAF_BOARD="$ETC/grafana/tepna/capture.json"
 
 say() { printf '\n\033[1m== %s\033[0m\n' "$*"; }
-die() { echo "  ✗ $*"; exit 4; }
+LEFT=""  # what a failure from here on leaves behind, and how to end that state
+die() { echo "  ✗ $*"; [ -z "$LEFT" ] || echo "  $LEFT"; exit 4; }
+present() { if [ -e "$1" ]; then echo "  ✓ $1"; else echo "  ✗ ABSENT: $1"; return 1; fi; }
+guard() {
+  local rc
+  "$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN"; rc=$?
+  [ "$rc" = 0 ] && return
+  echo "    Not proven quiet (exit $rc), so nothing was changed. Run it again after the night closes."
+  exit 5
+}
 put() { install -D -m 0644 "$1" "$2" || die "could not install $2"; echo "  ✓ $2"; }
 
 if [ "$REMOVE" = 1 ]; then
+  say "the recording guard — a removal is a package step too"
+  fail=0
+  for p in "${GUARD_NEEDS[@]}"; do present "$p" || fail=1; done
+  [ "$fail" = 0 ] || { echo "  The guard cannot look, so nothing was changed."; exit 3; }
+  guard
   say "remove — the services, the packages and every file this script installed"
   failed=0
   for u in grafana-server prometheus; do
@@ -90,7 +108,7 @@ if [ "$REMOVE" = 1 ]; then
   # The drop-in goes only after the package: without it, a service that still exists would listen on
   # every address at its next start.
   if [ "$failed" = 1 ]; then echo "  The configuration stays, so nothing left behind can listen beyond loopback."; exit 4; fi
-  rm -f "$PROM_CONF" "$PROM_DROPIN" "$GRAF_DROPIN" "$GRAF_KEY" "$GRAF_LIST" "$GRAF_SOURCE" "$GRAF_PROVIDER" "$GRAF_BOARD" \
+  rm -f "$PROM_CONF" "$PROM_DROPIN" "$GRAF_DROPIN" "$GRAF_KEY" "$GRAF_LIST" "$GRAF_PIN" "$GRAF_SOURCE" "$GRAF_PROVIDER" "$GRAF_BOARD" \
     || die "could not remove a configuration file"
   systemctl daemon-reload || die "daemon-reload failed"
   echo "  ✓ removed. The history stays in /var/lib/prometheus and /var/lib/grafana."
@@ -99,11 +117,9 @@ fi
 
 say "1/6  pre-flight — every input, named when it is absent"
 fail=0
-need=("$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$SRC/prometheus.yml" "$SRC/prometheus-dropin.conf")
-[ "$GRAFANA" = 1 ] && need+=("$SRC/grafana-dropin.conf" "$SRC/grafana-datasource.yaml" "$SRC/grafana-dashboards.yaml" "$SRC/grafana-dashboard.json")
-for p in "${need[@]}"; do
-  if [ -e "$p" ]; then echo "  ✓ $p"; else echo "  ✗ ABSENT: $p"; fail=1; fi
-done
+need=("${GUARD_NEEDS[@]}" "$SRC/prometheus.yml" "$SRC/prometheus-dropin.conf")
+[ "$GRAFANA" = 1 ] && need+=("$SRC/grafana-dropin.conf" "$SRC/grafana-apt-pin" "$SRC/grafana-datasource.yaml" "$SRC/grafana-dashboards.yaml" "$SRC/grafana-dashboard.json")
+for p in "${need[@]}"; do present "$p" || fail=1; done
 tools=(curl apt-get systemctl)
 [ "$GRAFANA" = 1 ] && tools+=(gpg)
 for c in "${tools[@]}"; do
@@ -117,11 +133,7 @@ esac
 [ "$fail" = 0 ] || { echo "  Nothing was changed."; exit 3; }
 
 say "2/6  the recording guard — no DEVICE-CAPTURE file changed in the last ${GUARD_MIN} min"
-"$PY" "$APP/deploy/seal_guard.py" "$CAPTURES" "$GUARD_MIN"; rc=$?
-if [ "$rc" != 0 ]; then
-  echo "    Not proven quiet (exit $rc), so nothing was changed. Run it again after the night closes."
-  exit 5
-fi
+guard
 
 if [ "$DRY" = 1 ]; then
   say "dry run — nothing below was done"
@@ -129,7 +141,7 @@ if [ "$DRY" = 1 ]; then
   echo "  would write   $PROM_DROPIN"
   echo "  would install prometheus from the Ubuntu archive"
   if [ "$GRAFANA" = 1 ]; then
-    for p in "$GRAF_KEY" "$GRAF_LIST" "$GRAF_DROPIN" "$GRAF_SOURCE" "$GRAF_PROVIDER" "$GRAF_BOARD"; do echo "  would write   $p"; done
+    for p in "$GRAF_KEY" "$GRAF_PIN" "$GRAF_LIST" "$GRAF_DROPIN" "$GRAF_SOURCE" "$GRAF_PROVIDER" "$GRAF_BOARD"; do echo "  would write   $p"; done
     echo "  would install grafana from apt.grafana.com"
   fi
   exit 0
@@ -156,7 +168,9 @@ else
   # Every primary key in the file must be the pinned one: apt trusts each key that the file holds.
   got=$(gpg --batch --show-keys --with-colons "$tmp" 2>/dev/null | awk -F: '$1=="pub"{p=1} p&&$1=="fpr"{print $10;p=0}')
   [ "$got" = "$GRAFANA_SIGNER" ] || die "the key is not the pinned key (got: ${got:-none}). Nothing of Grafana was installed."
+  LEFT="The apt source of Grafana stays on the box. A second run with --grafana completes it; --remove takes out Grafana and Prometheus."
   put "$tmp" "$GRAF_KEY"
+  put "$SRC/grafana-apt-pin" "$GRAF_PIN"
   mkdir -p "$(dirname "$GRAF_LIST")" || die "could not create the apt source folder"
   echo "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main" > "$GRAF_LIST" || die "could not write $GRAF_LIST"
   put "$SRC/grafana-dropin.conf" "$GRAF_DROPIN"

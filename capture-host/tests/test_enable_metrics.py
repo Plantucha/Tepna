@@ -24,6 +24,7 @@ FPR = "B53AE77BADB630A683046005963FA27710458545"
 PROM_FILES = {"prometheus/tepna.yml", "systemd/system/prometheus.service.d/tepna.conf"}
 GRAF_FILES = {
     "apt/keyrings/grafana.asc",
+    "apt/preferences.d/tepna-grafana",
     "apt/sources.list.d/grafana.list",
     "systemd/system/grafana-server.service.d/tepna.conf",
     "grafana/provisioning/datasources/tepna.yaml",
@@ -267,6 +268,9 @@ def _box_again(tmp_path, fails):
         **os.environ,
         "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}",
         "TEPNA_METRICS_ETC": str(tmp_path / "etc"),
+        "TEPNA_METRICS_APP": HERE,
+        "TEPNA_METRICS_PY": sys.executable,
+        "TEPNA_METRICS_CAPTURES": str(tmp_path / "captures"),
     }
 
 
@@ -274,6 +278,42 @@ def test_remove_on_a_box_without_the_packages(tmp_path):
     env = _box(tmp_path, fails="systemctl\\ cat*|dpkg*")
     assert _run(env, "--remove").returncode == 0
     assert _changes(tmp_path) == ["systemctl daemon-reload"]
+
+
+def test_a_removal_during_a_recording_changes_nothing(tmp_path):
+    env = _box(tmp_path)
+    assert _run(env, "--grafana").returncode == 0
+    (tmp_path / "calls.log").unlink()
+    (tmp_path / "captures" / "2026-01-02" / "H10_ECG.txt").write_text("fresh\n")
+    r = _run(env, "--remove")
+    assert r.returncode == 5, r.stdout + r.stderr
+    assert _files(tmp_path) == PROM_FILES | GRAF_FILES and _changes(tmp_path) == []
+
+
+@pytest.mark.parametrize("seam", ["TEPNA_METRICS_PY", "TEPNA_METRICS_CAPTURES"])
+def test_a_removal_whose_guard_cannot_look_is_refused_by_name(tmp_path, seam):
+    env = _box(tmp_path)
+    env[seam] = str(tmp_path / "nowhere")
+    r = _run(env, "--remove")
+    assert r.returncode == 3 and f"ABSENT: {tmp_path}/nowhere" in r.stdout
+    assert _changes(tmp_path) == []
+
+
+@pytest.mark.parametrize("fails, stays", [("*recommends\\ grafana", True), ("*recommends\\ prometheus", False)])
+def test_a_failed_grafana_install_says_that_its_source_stays(tmp_path, fails, stays):
+    r = _run(_box(tmp_path, fails=fails), "--grafana")
+    assert r.returncode == 4
+    assert ("The apt source of Grafana stays on the box" in r.stdout) is stays
+    assert ("apt/sources.list.d/grafana.list" in _files(tmp_path)) is stays
+
+
+def test_the_source_of_grafana_gives_one_package_only():
+    records = [r for r in _kit("grafana-apt-pin").split("\n\n") if r.strip()]
+    got = [dict(re.findall(r"^([A-Z][A-Za-z-]+): (.+)$", r, re.M)) for r in records]
+    assert [(r["Package"], r["Pin"], r["Pin-Priority"]) for r in got] == [
+        ("grafana", "origin apt.grafana.com", "500"),
+        ("*", "origin apt.grafana.com", "-1"),
+    ]
 
 
 def test_no_step_names_the_capture_daemon():
@@ -290,6 +330,8 @@ def test_each_service_listens_on_loopback_and_gives_way_to_capture():
     assert re.findall(r"--web\.listen-address=(\S+)", starts[1]) == ["127.0.0.1:9090"]
     assert "--config.file=/etc/prometheus/tepna.yml" in starts[1] and "--storage.tsdb.retention.size=" in starts[1]
     assert "Environment=GF_SERVER_HTTP_ADDR=127.0.0.1\n" in graf
+    assert "Environment=GF_SECURITY_DISABLE_GRAVATAR=true\n" in graf
+    assert "Environment=GF_SNAPSHOTS_EXTERNAL_ENABLED=false\n" in graf
     for conf in (prom, graf):
         assert "OOMScoreAdjust=500\n" in conf and re.search(r"^MemoryMax=\d+M$", conf, re.M)
 
