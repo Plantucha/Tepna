@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="adf43dbc7ba7" data-compute-hash="794110d8d5ff"><head>
+<html lang="en" data-manifest-hash="e19009eef18a" data-compute-hash="a93877084a39"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8lJuJBjfOgRFUHmdtBISLsaJ+5WZhgY+4+iTE2IRPTg=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JOzzMkQ5aQZDcmozw7kDN2Rwaaz+XKRv0stU2tDn7YU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hh1unEyebGDHQWof6WcuhUnC0mEoBmdH6jrqATYEXRY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nOK4/7SVI7FWN4SQONgphJ0DmHBSE3TZft8pBV1JvPA=' 'sha256-nXCFKdZN4ilfn0YPUhq371LoN9VXckeyxhp/8RDV+uk=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wkaMsulONSjShNTiS0r+fDnJbdXSFD391WA4ZIpATzI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6EDGirLpAVYeusYqnqNsKnWDA7y8BMdM9Cr/drpRKT8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MY4N4yYvjKO5H+nIZRDE+WrQcZl9XX0SVYVRtHXNdHc=' 'sha256-NMU9VqR07KWifuX0rge4kD7TJ2SU025SN8qWMhEwuR8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WpK+SiHVac2o9Sl+b9eqo9ir7dynLJUc8DoLPeeBSKU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dIJZs6OWUtr+NfHVJdAsM0lRmyNQM7c5tTMSyF2yqqg=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.14.0</title>
@@ -6332,8 +6332,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
                     Tri Index, all spectral power + LF/HF + nu, SD1/SD2/area, Baevsky SI
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
-     experimental : Welltory-style composites — HRV/Stress/Energy/Focus/Coherence scores,
-                    ANS SNS/PSNS, balances, EFC, CRS, ABS, OTR, recovery, HTN, health
+     experimental : Welltory-style composites — Energy/Focus/Coherence scores, rMSSD vs baseline,
+                    ANS SNS/PSNS, balances, EFC, ABS, OTR, health
      heuristic    : population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE pulsedex-render.js.
@@ -6484,7 +6484,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     },
     lf: { label: 'LF Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'LF power (Task Force 1996) · calibration corrected 2026-07-19 (§3.1)' },
     vlf: { label: 'VLF Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'VLF power (Task Force 1996) · calibration corrected 2026-07-19 (§3.1)' },
-    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
+    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'neutral', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
     hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     lfnu: { label: 'LF nu', unit: 'nu', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised LF power (Task Force 1996)' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-axis (≈ RMSSD/√2)' },
@@ -6523,25 +6523,26 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     pas: { label: 'PAS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in alternation segments' },
 
     /* ── EXPERIMENTAL — Welltory-style / PulseDex composites ───────────────── */
-    hrvScore: { label: 'HRV Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'PulseDex HRV composite score — Welltory-style, internal' },
-    stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'HRV-derived stress score — composite' },
     energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'HRV-derived energy score — composite' },
     focus: { label: 'Focus est', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HRV-derived focus score — composite' },
     coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'PulseDex-native coherence — internal composite' },
-    recovery: { label: 'Recovery', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'Recovery sub-score — composite' },
-    recovIndex: { label: 'Recov Index', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Autonomic recovery index — composite' },
+    rmssdVsBaseline: {
+      label: 'rMSSD vs baseline',
+      unit: '×',
+      goodDirection: 'up',
+      depth: 'basic',
+      evidence: 'experimental',
+      cite: 'rMSSD of this reading / mean rMSSD of the last 7 measurements in the loaded log'
+    },
     ansSns: { label: 'ANS SNS', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Sympathetic-activation score — composite' },
     ansPsns: { label: 'ANS PSNS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic-activation score — composite' },
     snsBal: { label: 'SNS bal', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'LF/HF-based sympathetic ratio — composite' },
     psnsBal: { label: 'PSNS bal', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HF/LF-based parasympathetic ratio — composite' },
-    abs: { label: 'ABS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
+    abs: { label: 'ABS', unit: '', goodDirection: 'neutral', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
     efc: { label: 'EFC Ready', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Energy×0.4 + Focus×0.3 + Coherence×0.3 — composite readiness' },
-    crs: { label: 'Cardiac CRS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: '(Coh·rMSSD·pNN50)/Stress×1000 — internal composite' },
-    sfg: { label: 'Stress-Focus', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Stress−Focus gap — composite' },
     fe: { label: 'Focus Effic', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Focus/(SNS+1) — composite' },
-    pnse: { label: 'PNS Effic', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'rMSSD/(SDNN·pNN50) — composite' },
+    pnse: { label: 'PNS Effic', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'rMSSD/(SDNN·pNN50) — composite' },
     otr: { label: 'OTR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Overtraining-risk proxy — composite' },
-    htn: { label: 'HTN Pattern', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Hypertensive-like ANS score — composite' },
     health: { label: 'Health', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Data-integrity health score (100 − 2×artifact%) — internal' },
 
     /* ── PRV↔HRV comparison card (pulsedex-app.js _cmpTile) — tiers added 2026-12-01, decision #10743 ──
@@ -6657,14 +6658,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        `evBadge(h, false)`. Six of its 23 headers resolved to nothing and drew no disc (row
        `2026-12-01-six-welltory-columns-have-no-pulsedex-registry-row`). The row reads the cause as six
        missing registry entries; that is wrong for all six. Every one of these metrics was already in
-       the registry — `stress`, `energy`, `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
-       own shorter labels ('Stress', 'ANS SNS', …), and Welltory writes its own longer header for the
+       the registry — `energy`, `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
+       own shorter labels ('Energy', 'ANS SNS', …), and Welltory writes its own longer header for the
        same quantity. So the gap is the header-to-id mapping, exactly as `'mean interval'` above, and
        an alias adds no tier: it points a rendered label at the entry that already owns it. The other
        two unbadged headers are 'Date' and 'Time', which `_META_DENY` denies on purpose.
        `fallback` is false at that call site, so an unmapped header drew NOTHING rather than a
-       fabricated `experimental` disc — the gap was visible and never a lie. Added 2026-12-01. */
-    'stress(hrv)': 'stress',
+       fabricated `experimental` disc — the gap was visible and never a lie. Added 2026-12-01.
+       'Stress(HRV)' and 'HRV Score' left on 2026-12-22 (#19919): the page does not show those columns. */
     'energy(hrv)': 'energy',
     'ans balance(sns)': 'ansSns',
     'ans balance(psns)': 'ansPsns',
@@ -6755,7 +6756,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     ials: 'ials',
     pss: 'pss',
     pas: 'pas',
-    'hrv score': 'hrvScore',
     bias: 'cmpBias',
     'limits of agreement': 'cmpLoA',
     'mean abs diff': 'cmpMad',
@@ -6764,14 +6764,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     'δ rmssd': 'cmpDRmssd',
     'rmssd ratio': 'cmpRmssdRatio',
     'transit-time variability': 'cmpPttv',
-    stress: 'stress',
-    'stress est': 'stress',
     energy: 'energy',
     'energy est': 'energy',
     'focus est': 'focus',
     coherence: 'coherence',
-    recovery: 'recovery',
-    'recov index': 'recovIndex',
+    'rmssd vs baseline': 'rmssdVsBaseline',
     'ans sns': 'ansSns',
     'ans psns': 'ansPsns',
     'sns bal': 'snsBal',
@@ -6779,12 +6776,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     abs: 'abs',
     'efc ready': 'efc',
     'efc readiness': 'efc',
-    'cardiac crs': 'crs',
-    'stress-focus': 'sfg',
     'focus effic': 'fe',
     'pns effic': 'pnse',
     otr: 'otr',
-    'htn pattern': 'htn',
     health: 'health',
     'vo₂max est': 'vo2',
     'vo2max est': 'vo2',
@@ -9064,9 +9058,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
   const PD_WHOLE_ON_SHORT =
-    'ln(rMSSD)|Baevsky SI|Stress est|HRV Score|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|Cardiac CRS|ABS|Stress-Focus|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Stress|Energy|SDNN Z|Recov Index'.split(
-      '|'
-    );
+    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split('|');
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -9309,22 +9301,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     };
   }
   // Welltory-style composite estimates — calibrated to 30+ Welltory readings (least-squares)
-  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. These five used to reach a number from nulls:
-     `stressEst(null, null)` read 107.68 and clamped to 100 (maximum stress), `hrvEst` 0, `energyEst`
+  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. These three used to reach a number from nulls: `energyEst`
      1, `focusEst` 0 because `Math.log(0)` is −Infinity, and `cohEst` NaN — or 100 over a zero SD,
      where `rm / 0` is Infinity. Each one is a published surface (`PulseDex._bare`), and a caller
      outside this file cannot tell a fabricated 100 from a measured one. Each guards the arguments it
-     READS, so `hrvEst` still answers from rMSSD alone. The two in-tree call sites keep their own
+     READS. The estimates of stress and of the HRV Score left on 2026-12-22 (#19919): each one was a
+     line on SDNN and rMSSD with no source. Do not bring them back. The two in-tree call sites keep their own
      `_hrvRefused` arm: it names the refusal in `hrvReason`, and the suite pins its shape. */
   const _estOk = (v) => typeof v === 'number' && isFinite(v);
-  function stressEst(sd, rm) {
-    if (!_estOk(sd) || !_estOk(rm)) return null;
-    return Math.round(Math.max(0, Math.min(100, 107.68 - 0.2525 * sd - 1.2295 * rm)));
-  } // R²=0.92 vs Welltory Stress(HRV)
-  function hrvEst(sd, rm, pn) {
-    if (!_estOk(rm)) return null;
-    return Math.round(Math.max(0, Math.min(100, 1.494 * rm - 13.37)));
-  } // calibrated to Welltory HRV Score: linear in rMSSD, R²=0.997
   function energyEst(sd, rm) {
     if (!_estOk(sd) || !_estOk(rm)) return null;
     return Math.round(Math.max(0, Math.min(100, 1.27 + 0.4314 * sd + 0.485 * rm)));
@@ -9389,62 +9373,88 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   // Periodic-breathing index from the RR tachogram: power concentration in the
   // 0.01–0.05 Hz band (30–100 s cycle) relative to total LF/VLF — the cyclic-HR
   // signature of high-altitude periodic breathing / Cheyne-Stokes.
-  function periodicBreathingIndex(a) {
-    const N = a.length;
-    if (N < 120) return null;
-    const t = [];
-    let acc = 0;
-    for (let i = 0; i < N; i++) {
-      t.push(acc / 1000);
-      acc += a[i];
+  /* PDJ-2 (Rook #18940) — THE INDEX IS READ IN 5-MINUTE WINDOWS. One spectrum of the full night, read at
+     48 frequencies, missed a cycle with a fixed period: its narrow line fell between two of them, and the
+     index fell from 1 at 1 h to 0.2 at 8 h. In a window of 300 s, a grid of 1/(2·span) misses no line. The
+     three bands share that grid, so the band power is always a part of the total. */
+  const PB_WIN_SEC = 300;
+  /** The band powers of one window: detrended, with a Hann taper. @param {number[]} v */
+  function _pbWindow(v) {
+    const n = v.length,
+      t = new Float64Array(n),
+      x = new Float64Array(n);
+    let span = 0;
+    for (let i = 0; i < n; i++) {
+      t[i] = span;
+      span += v[i] / 1000;
     }
-    const dt = linfit(t, a),
-      x = a.map((v, i) => v - (dt.slope * t[i] + dt.intercept));
-    const band = (lo, hi) => {
-      let p = 0;
-      const nf = 48,
-        df = (hi - lo) / (nf - 1);
-      for (let k = 0; k < nf; k++) {
-        const w = 2 * Math.PI * (lo + k * df);
-        let cs = 0,
-          ss = 0,
-          cc = 0,
-          sc2 = 0;
-        for (let i = 0; i < N; i++) {
-          const c = Math.cos(w * t[i]),
-            s = Math.sin(w * t[i]);
-          cs += x[i] * c;
-          ss += x[i] * s;
-          cc += c * c;
-          sc2 += s * s;
-        }
-        p += ((cs * cs) / (cc || 1) + (ss * ss) / (sc2 || 1)) * 0.5 * df;
-      } // ×df → integrated power, bands comparable
-      return p;
-    };
-    const pb = band(0.01, 0.05),
-      lf = band(0.04, 0.15),
-      tot = band(0.003, 0.4);
-    /* ∅ API sweep F039 — a series with no power in any band has no band fraction. `|| 1` made the
-       undefined fraction read 0, so the index refuses as it does below 120 intervals. */
-    if (!(tot > 0)) return null;
-    const frac = Math.min(1, pb / tot);
-    return { frac: +frac.toFixed(3), strong: frac > 0.4 && pb > lf }; // PB dominates the low band
+    const dt = linfit(Array.from(t), v);
+    for (let i = 0; i < n; i++) x[i] = (v[i] - (dt.slope * t[i] + dt.intercept)) * (0.5 - 0.5 * Math.cos((2 * Math.PI * t[i]) / span));
+    const df = 1 / (2 * span);
+    let pb = 0,
+      lf = 0,
+      tot = 0;
+    for (let k = Math.ceil(0.003 / df); k * df <= 0.4; k++) {
+      const f = k * df,
+        w = 2 * Math.PI * f;
+      let cs = 0,
+        ss = 0;
+      for (let i = 0; i < n; i++) {
+        cs += x[i] * Math.cos(w * t[i]);
+        ss += x[i] * Math.sin(w * t[i]);
+      }
+      const p = cs * cs + ss * ss;
+      tot += p;
+      if (f >= 0.01 && f <= 0.05) pb += p;
+      if (f >= 0.04 && f <= 0.15) lf += p;
+    }
+    return { pb, lf, tot };
+  }
+  /** `frac` is the median band share of the windows, `strongShare` the share of windows that the band
+   *  dominates. `strong` needs half of them. @param {number[]} a clean intervals, ms */
+  function periodicBreathingIndex(a) {
+    if (a.length < 120) return null;
+    const segs = [];
+    let seg = [],
+      sec = 0;
+    for (let i = 0; i < a.length; i++) {
+      seg.push(a[i]);
+      sec += a[i] / 1000;
+      if (sec >= PB_WIN_SEC) {
+        segs.push(seg);
+        seg = [];
+        sec = 0;
+      }
+    }
+    if (!segs.length) segs.push(seg); // a record below 5 min is one window
+    const fr = [];
+    let nStrong = 0;
+    for (const s of segs) {
+      const w = _pbWindow(s);
+      /* ∅ API sweep F039 — a window with no power in any band has no band fraction. A series with no
+         such window has no index, as it has none below 120 intervals. */
+      if (!(w.tot > 1e-9)) continue;
+      const f = w.pb / w.tot;
+      fr.push(f);
+      if (f > 0.4 && w.pb > w.lf) nStrong++;
+    }
+    if (!fr.length) return null;
+    fr.sort((x, y) => x - y);
+    const h = fr.length >> 1,
+      frac = fr.length % 2 ? fr[h] : (fr[h - 1] + fr[h]) / 2,
+      strongShare = nStrong / fr.length;
+    return { frac: +frac.toFixed(3), strong: strongShare >= 0.5, strongShare: +strongShare.toFixed(3), windows: fr.length };
   }
   /* AN UNCOMPUTABLE INDEX IS `null`, NEVER 0 (DEEP-AUDIT-V §2.6 F16 — bug class 3).
-     These three shared one shape: a divide-by-zero / absent-input guard whose fallback was `0`, and
-     for every one of them 0 is a MEANINGFUL point on the scale the renderer grades against. So
+     These two share one shape: a divide-by-zero / absent-input guard whose fallback was `0`, and
+     for each of them 0 is a MEANINGFUL point on the scale the renderer grades against. So
      "cannot be computed" arrived at the user as a confident reading, at the wrong end:
          siCalc  0  -> "Baevsky SI 0"  graded ok   (<150 is ok)
-         crsIdx  0  -> "Cardiac CRS 0" graded bad  (>0.05 is ok)
          absIdx  0  -> "ABS 0.000"     graded ok   — the EXACT CENTRE of its -1..+1 scale,
                                         i.e. "perfectly balanced", from no measurement at all
      `absIdx` is the sharpest: `ansBalance` DELIBERATELY returns {sns:null, psns:null} when the
      HF/LF estimate is unusable, and `null + null === 0` is falsy, so the honest null upstream was
-     converted straight back into a fabricated reading one line later.
-     Note `crsIdx`'s guard also fires on a REAL stress of 0 (maximum relaxation — `stressEst` clamps
-     to [0,100] and genuinely reaches it), which the old code mapped to the WORST grade. Null is
-     right there too: the ratio is undefined, not zero. */
+     converted straight back into a fabricated reading one line later. */
   function siCalc(amo, mo, mx) {
     return mo && mx ? amo / (2 * (mo / 1000) * (mx / 1000)) : null;
   } // Baevsky SI — Mo & MxDMn in SECONDS (Welltory units)
@@ -9454,9 +9464,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   // surfaced card). Do not reintroduce — the render rows, CSV columns and result fields are gone too.
   function efcIdx(en, fo, co) {
     return en * 0.4 + fo * 0.3 + co * 0.3;
-  }
-  function crsIdx(co, rm, pn, st) {
-    return st ? (co * rm * pn) / (st * 1000) : null; // see siCalc — undefined, not zero
   }
   function absIdx(ps, sn) {
     // Present-gate on the INPUTS, not on their sum: `null + null === 0` is falsy, which is exactly
@@ -11017,9 +11024,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   /* THE JUMP LIMIT of the 20 % test, chosen on nsrdb, mitdb and made-up records, then held once
      against slpdb by a stamped read (PASS). The limit is PD_JUMP_SCALE times the quartile deviation
      of the quiet beat-to-beat differences, over PD_JUMP_QUIET of them, and never above PD_JUMP_CAP
-     of the local median. A difference is quiet when neither of its two intervals fails the old rule. */
+     of the local median. A difference is quiet when neither of its two intervals fails the old rule.
+     A strong swing in a short record leaves too few quiet differences. The scale then comes from all
+     differences between two intervals in range, and from PD_JUMP_MIN of them at least (PDJ-1). */
   const PD_JUMP_SCALE = 7,
     PD_JUMP_QUIET = 91,
+    PD_JUMP_MIN = 30,
     PD_JUMP_CAP = 0.4;
   /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
   const _pdPct = (w, p) => {
@@ -11029,19 +11039,24 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     return w[lo] + (w[hi] - w[lo]) * (x - lo);
   };
   /** The per-beat jump limit. `d[i]` is vals[i] − vals[i−1], with d[0] = d[n] = 0. Null with fewer than
-   *  PD_JUMP_QUIET quiet differences: the caller then keeps the old rule.
+   *  PD_JUMP_MIN differences in range: the caller then keeps the old rule.
    *  @param {number[]} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @param {Uint8Array} hard 1 where the interval is out of range
    *  @returns {{d:Float64Array, th:Float64Array}|null} */
-  function _pdJumpLimit(v, f, m) {
+  function _pdJumpLimit(v, f, m, hard) {
     const n = v.length,
-      d = new Float64Array(n + 1),
-      g = [];
+      d = new Float64Array(n + 1);
+    let g = [];
     for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
     for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    if (g.length < PD_JUMP_QUIET) {
+      g = [];
+      for (let i = 1; i < n; i++) if (!hard[i] && !hard[i - 1] && isFinite(d[i])) g.push(i);
+      if (g.length < PD_JUMP_MIN) return null;
+    }
     const L = g.length;
-    if (L < PD_JUMP_QUIET) return null;
-    const H = PD_JUMP_QUIET >> 1,
-      w = new Float64Array(PD_JUMP_QUIET),
+    const H = Math.min(PD_JUMP_QUIET >> 1, L - 1), // the reflection below needs H < L
+      w = new Float64Array(2 * H + 1),
       q = new Float64Array(L);
     for (let j = 0; j < L; j++) {
       for (let k = -H; k <= H; k++) {
@@ -11135,9 +11150,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        Kestrel #18023, #18025). A person with strong rhythm changes moves 20 % from the local median in
        a smooth swing, and the old rule replaced those real beats. `_pdJumpLimit` takes the jump limit
        from the record's own quiet differences. An interval out of range is replaced as before. With
-       too few quiet differences the old rule applies. The RUN census below still reads `oldFlags`, so
+       fewer than PD_JUMP_MIN differences in range the old rule applies. The RUN census below still reads `oldFlags`, so
        a refusal of the old rule stays a refusal. */
-    const _jl = _pdJumpLimit(vals, oldFlags, meds);
+    const _jl = _pdJumpLimit(vals, oldFlags, meds, hard);
     for (let i = 0; i < n; i++) {
       if (!oldFlags[i]) continue;
       if (!hard[i] && _jl && Math.max(Math.abs(_jl.d[i]), Math.abs(_jl.d[i + 1])) <= _jl.th[i]) continue;
@@ -11859,8 +11874,13 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   // → timing/coverage → classify → whole-record + windowed HRV → spectrum →
   // composites. Returns a lastResult-shaped object (the fields pdBuildNodeExport
   // reads), or null if there aren't ≥10 usable beats. No DOM, no profile/VO₂.
-  function pdComputeResult(input) {
-    const f = _pdNormalizeRRInput(input);
+  /* COH-L1 (Lark #19298) — THE WHOLE-RECORD VARIABILITY RULE, in one body. It cleans the beats, takes
+     out the refused runs, skips each difference beside a removed or premature beat, and reads the
+     refusal verdict. `pdComputeResult` calls it, and so does the cohort worker, which wants
+     rMSSD and SDNN and not the windows or the spectra (about 20 times the cost). Each lane held a
+     shorter copy, clean then rMSSD, so one planted night read 139.3 ms there and 49.2 on the page.
+     It takes a normalised frame. Null below 10 beats. */
+  function _pdBeatFamily(f) {
     if (!f.vals || f.vals.length < 10) return null;
     const cleanR = artifactClean(f.vals);
     const a = cleanR.clean,
@@ -11882,7 +11902,54 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        `_hb`, so a premature beat cuts no stretch, no window and no pair census. */
     const _brkP = pdPrematureBreak(_brk, f.vals),
       _hbD = pdExcludeRuns(a, _brkP, cleanR.refusedRuns).brk;
+    /* ∅ CLOCK SEAM, THE RECORDED SEAMS AND THE CLEANER'S CONTAMINATION — ONE verdict, built by
+       the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
+       two-clock loop and its two bounds used to sit here, where the drop road could not reach them
+       (Tern batch 69 A1). */
+    /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
+    const _pdFlat = _pdFlatRunStats(a);
+    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
+    const _refuses = _drop.refuses;
+    return {
+      cleanR,
+      a,
+      N,
+      brk: _brk,
+      made: _made,
+      runEx: _runEx,
+      hv: _hv,
+      hb: _hb,
+      pairs: _pairs,
+      brkP: _brkP,
+      hbD: _hbD,
+      flat: _pdFlat,
+      drop: _drop,
+      meanRR: mean(a),
+      sdnn: _refuses ? null : std(_hv),
+      rmssd: _refuses ? null : rmssd(_hv, _hbD)
+    };
+  }
+  /* The same rule over any input `computeResult` takes, with the reason beside the values. */
+  function pdBeatMetrics(input) {
+    const f = _pdNormalizeRRInput(input);
+    const m = _pdBeatFamily(f);
+    if (!m) return null;
+    return {
+      nBeats: m.N,
+      artifactPct: m.cleanR.pct,
+      beatsExcluded: m.runEx.excludedBeats,
+      meanRR: m.meanRR,
+      sdnn: m.sdnn,
+      rmssd: m.rmssd,
+      hrvReason: m.drop.reason
+    };
+  }
 
+  function pdComputeResult(input) {
+    const f = _pdNormalizeRRInput(input);
+    const _fam = _pdBeatFamily(f);
+    if (!_fam) return null;
+    const { cleanR, a, N, brk: _brk, made: _made, runEx: _runEx, hv: _hv, hb: _hb, pairs: _pairs, brkP: _brkP, hbD: _hbD, flat: _pdFlat, drop: _drop } = _fam;
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
        RR. So `durSec` silently changed meaning between branches, and `coverage` was initialised to
@@ -11931,13 +11998,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     const mode = cls.mode;
     const longRec = mode === 'overnight' || mode === 'continuous';
 
-    /* ∅ CLOCK SEAM, THE RECORDED SEAMS AND THE CLEANER'S CONTAMINATION — ONE verdict, built by
-       the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
-       two-clock loop and its two bounds used to sit here, where the drop road could not reach them
-       (Tern batch 69 A1). */
-    /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
-    const _pdFlat = _pdFlatRunStats(a);
-    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
     const _pdZeroVar = _drop.zeroVariance === true;
     const _recordSplit = _drop.recordSplit;
     /* …AND THE SEAMS THE BOX RECORDED AT ARRIVAL, which the interval-vs-stamp cross-check above
@@ -11964,9 +12024,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        records paying for once. The VARIABILITY metrics are what span the seam, and those refuse —
        the same split PpgDex makes, where `_clockSeam` nulls the CVHR index with `reason:'clock-seam'`
        and leaves the rest of the record alone. */
-    const meanRR = mean(a),
-      sdnn = _pdRefuses ? null : std(_hv),
-      rm = _pdRefuses ? null : rmssd(_hv, _hbD),
+    const meanRR = _fam.meanRR,
+      sdnn = _fam.sdnn,
+      rm = _fam.rmssd,
       pn = _pdRefuses ? null : pnn50(_hv, _hbD),
       pn20 = _pdRefuses ? null : pnn20(_hv, _hbD),
       hra = _pdRefuses ? null : hraIndices(_hv, _hbD);
@@ -11975,7 +12035,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     let win = null,
       dispRm = rm,
       dispSd = sdnn,
-      dispPn = pn,
       repSeg = _hv,
       repBrk = _hb,
       repTMin = null,
@@ -11987,8 +12046,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk, brkD: _brkP });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
-          sdA = win.wins.map((w) => w.sdnn),
-          pnA = win.wins.map((w) => w.pnn);
+          sdA = win.wins.map((w) => w.sdnn);
         /* 142 F1 — THE WINDOW MEDIANS CANNOT REPAIR THIS ONE. The other three refusals drop the
            windows they describe, so a median over the windows that remain is a real measurement
            and §2e below is right to let it stand. A flat record has no such window: every window
@@ -12012,7 +12070,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
         const _pdNoMedian = _pdZeroVar || _pdDiscont;
         dispRm = _pdNoMedian ? null : _rmMedian;
         dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
-        dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
         let bi = 0,
           bd = Infinity;
         for (let i = 0; i < rmA.length; i++) {
@@ -12124,8 +12181,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
        number against its own note, and wiring `meanRR` disagrees with both siblings. A test group
        pins the convention, so a later session reads this note first. */
     const cSd = longRec ? dispSd : sdnn,
-      cRm = longRec ? dispRm : rm,
-      cPn = longRec ? dispPn : pn;
+      cRm = longRec ? dispRm : rm;
     /* §2e: the composites refuse on the SAME refusal, and `cRm == null` is the test because the
        window medians above can put a number back where the whole-record statistic refused. Two of the
        three refusal reasons carry into those medians and the third drops its own windows:
@@ -12136,14 +12192,11 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
            composites compute from the median over the windows the run did not touch. The earlier
            form kept those windows, and a median over them held intervals this file manufactured.
-       Feeding null into the estimators fabricates: stressEst → 100 (the
-       1.2295*null term vanishes into the clamp), hrvEst → 0, energyEst → 1, focusEst → 0,
+       Feeding null into the estimators fabricates: energyEst → 1, focusEst → 0,
        cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
        below) explains it. */
     const _hrvRefused = cRm == null || cSd == null;
-    const stress = _hrvRefused ? null : stressEst(cSd, cRm),
-      hrv = _hrvRefused ? null : hrvEst(cSd, cRm, cPn),
-      energy = _hrvRefused ? null : energyEst(cSd, cRm),
+    const energy = _hrvRefused ? null : energyEst(cSd, cRm),
       focus = _hrvRefused ? null : focusEst(cSd, cRm),
       coh = _hrvRefused ? null : cohEst(cRm, cSd);
     const sdsdv = sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
@@ -12319,8 +12372,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          number that says so stayed inside the function. The window road publishes the MEDIAN window
          span, which is the span each admitted band median was drawn over. */
       specSpanSec: sp.spanSec,
-      stress,
-      hrv,
       energy,
       focus,
       coherence: coh,
@@ -12370,10 +12421,12 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     };
   }
 
-  // Windowed vagal-withdrawal + sympathetic-stress events from a result object.
+  // Windowed vagal-withdrawal events from a result object.
   // Lifted verbatim from pulsedex-app.js exportGanglior so the app, the unifier and
   // OverDex emit a byte-identical event set (relative+absolute hrv_drop floor,
-  // stress_peak windows, and the short-reading single-event branch — §2 parity).
+  // and the short-reading single-event branch — §2 parity).
+  // `stress_peak` left with the Stress score (owner 2026-12-23, #19919): its test and its confidence
+  // read that score alone. An old export that holds the event still loads.
   /* EVC-1 (Shrike 288 F3) · AN EVENT NOBODY COULD PLACE IS COUNTED, NEVER DROPPED IN SILENCE.
      The whole body sat under `if (t0 != null)`, so a recording with `t0Source: 'none'` returned `[]`
      before it read the window list, and the export published that empty array with no count. An
@@ -12411,8 +12464,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
              then Infinity. */
           med = rms[Math.floor(rms.length / 2)];
         wins.forEach((w) => {
-          const tMs = t0 == null ? null : t0 + w.tMin * 60000,
-            st = stressEst(w.sdnn, w.rmssd);
+          const tMs = t0 == null ? null : t0 + w.tMin * 60000;
           if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25) {
             if (tMs == null) _wh['no-date-anchor']++;
             else
@@ -12425,36 +12477,9 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
                 meta: { rmssd: w.rmssd, medianRMSSD: +med.toFixed(1), hr: w.hr, position: null }
               });
           }
-          /* ∅ N1-34's sibling on the EVENT road. `w.sdnn` is nullable, and `stressEst(null, rmssd)`
-             used to answer 107.68 − 1.2295·rmssd — 76.9 at an rMSSD of 25 — so a window whose SDNN
-             refused published a `stress_peak` impulse onto the bus from one measured number and one
-             absent one. The estimator answers null now, and this road emits nothing. */
-          if (st != null && st >= 70) {
-            if (tMs == null) _wh['no-date-anchor']++;
-            else
-              ev.push({
-                tMs,
-                t: _pdClockS(tMs),
-                impulse: 'stress_peak',
-                node: 'PulseDex',
-                conf: +Math.max(0.4, Math.min(0.92, (st - 50) / 50)).toFixed(2),
-                meta: { stress: st, rmssd: w.rmssd, sdnn: w.sdnn, position: null }
-              });
-          }
         });
       } else if (r.rmssd != null) {
-        if (r.stress >= 70) {
-          if (t0 == null) _wh['no-date-anchor']++;
-          else
-            ev.push({
-              tMs: t0,
-              t: _pdClockS(t0),
-              impulse: 'stress_peak',
-              node: 'PulseDex',
-              conf: +Math.max(0.4, Math.min(0.92, (r.stress - 50) / 50)).toFixed(2),
-              meta: { stress: r.stress, rmssd: r.rmssd, position: null }
-            });
-        } else if (r.rmssd < 20) {
+        if (r.rmssd < 20) {
           if (t0 == null) _wh['no-date-anchor']++;
           else ev.push({ tMs: t0, t: _pdClockS(t0), impulse: 'hrv_drop', node: 'PulseDex', conf: 0.55, meta: { rmssd: r.rmssd, sdnn: r.sdnn, position: null } });
         }
@@ -12731,7 +12756,13 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
          rather than an empty array a consumer would read as "measured, and flat". */
       ...(_pdEpochs.length ? { timeseries: { epochs: _pdEpochs } } : {}),
       // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
-      summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal, artifactPct: r.artifactPct ?? null },
+      summary: {
+        energy: r.energy,
+        focus: r.focus,
+        snsBal: r.snsBal,
+        psnsBal: r.psnsBal,
+        artifactPct: r.artifactPct ?? null
+      },
       ganglior_events: ev,
       nEventsWithheld: _evWh.n,
       eventsWithheldByReason: _evWh.byReason,
@@ -12855,6 +12886,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     return pdBuildNodeExport(r, { provenance: opts.provenance !== undefined ? opts.provenance : null, kernel: opts.kernel || null, ingest: opts.ingest || undefined, generated: opts.generated });
   };
   PulseDex.computeResult = pdComputeResult;
+  PulseDex.beatMetrics = pdBeatMetrics; // COH-L1 — the whole-record rule alone, for the cohort lanes
   PulseDex.buildNodeExport = pdBuildNodeExport;
   PulseDex.buildSummaryExport = pdBuildSummaryExport;
   PulseDex.eventsFromResult = pdEventsFromResult;
@@ -12916,8 +12948,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     lfHf,
     nu,
     ansBalance,
-    stressEst,
-    hrvEst,
     energyEst,
     focusEst,
     cohEst,
@@ -12928,7 +12958,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     periodicBreathingIndex,
     siCalc,
     efcIdx,
-    crsIdx,
     absIdx,
     linfit,
     dfaAlpha1,
@@ -13163,7 +13192,7 @@ function seamContextNote(r) {
     parts.push(
       '∅ <b>The estimate scores refused</b> — <code>' +
         escapeHTML(String(r.scoreReason)) +
-        '</code>. The series holds no dispersion, and every estimate reads the end of its own scale there: stress 100, HRV 0, energy 1, focus 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
+        '</code>. The series holds no dispersion, and every estimate reads the end of its own scale there: energy 1, focus 0, coherence 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
     );
   const st = r.seamState;
   if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
@@ -13181,7 +13210,7 @@ function renderContext(r) {
   const el = document.getElementById('ctxBanner');
   let note = '';
   if (r.mode === 'exercise') note = '⚠ Non-stationary recording — time- and frequency-domain averages are unreliable here; watch the trajectory, not the mean.';
-  else if ((r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5)
+  else if (pdShortReading(r))
     note =
       '⚠ Short reading — the published norms are stated for 5-min records, so no row below carries a grade except the duration, the coverage, the artifact load and the rate. SDNN, rMSSD, pNN50, the Poincaré pair (SD1/SD2), VLF, DFA α1, SampEn and every estimate score need ≥5 min; each one names the gate in its note.';
   else if (r.longRec) note = 'Per-window medians are the representative "daily" value; whole-night figures are shown too and feed the long-recording indices (SDANN, SDNN-index).';
@@ -13351,12 +13380,121 @@ function renderANS(r) {
   document.getElementById('slANS').style.display = 'flex';
 }
 
+/* JAY-PULSE-1 · 257 F3 — ONE RULE SAYS WHEN A READING EARNS NO GRADE, and every surface reads it: the
+   hero, its two subscores, the bench card, the KPI tiles and the summary table.
+   The table alone knew the short-reading rule, so 12 beats printed "73 · Primed · Peak readiness" in
+   the hero. The value always stays; only the grade goes. The two quality cuts are the ones PpgDex
+   applies to its own HRV (`hrvLowConfidence`): over 20 % of beats corrected, or under 60 % kept. */
+const PD_HOLD_CORRECTED_PCT = 20;
+const PD_HOLD_KEPT_PCT = 60;
+function pdShortReading(r) {
+  return (r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5;
+}
+/* The share of the recording that reached the analysis: the wall-clock coverage where a clock gave
+   one, else the share of rows the parser kept. Null when neither was measured (§∅). */
+function pdKeptPct(r) {
+  if (Number.isFinite(r.coverage)) return r.coverage;
+  if (!Number.isFinite(r.nRemoved) || !(r.N > 0)) return null;
+  return +((100 * r.N) / (r.N + r.nRemoved)).toFixed(1);
+}
+function pdGradeHold(r) {
+  if (pdShortReading(r)) return { reason: 'short-reading', tier: 'Not graded · this reading is under 5 min', note: 'needs ≥5 min' };
+  if (Number.isFinite(r.artifactPct) && r.artifactPct > PD_HOLD_CORRECTED_PCT)
+    return { reason: 'corrected-share', tier: 'Not graded · ' + r.artifactPct + ' % of the beats are corrected', note: 'over ' + PD_HOLD_CORRECTED_PCT + ' % of beats corrected' };
+  const kept = pdKeptPct(r);
+  if (kept != null && kept < PD_HOLD_KEPT_PCT)
+    return { reason: 'low-coverage', tier: 'Not graded · ' + kept + ' % of the recording was kept', note: 'under ' + PD_HOLD_KEPT_PCT + ' % of the recording kept' };
+  return null;
+}
+/* 368 B1 — a refusal names ITS OWN cause. The tier did (PU-1) and the sentence below it did not: it
+   blamed a clock seam for every refusal, a constant series and an ectopic run included. */
+function pdNotScored(reason) {
+  if (reason === 'ectopic-run')
+    return {
+      tier: 'No value · runs of flagged beats hold too much of the recording',
+      note: 'Runs of beats that could not be corrected hold too much of this recording, so no whole-record variability stands.'
+    };
+  if (reason === 'zero-variance')
+    return { tier: 'No value · every interval in this reading is the same number', note: 'Every interval in this reading is the same number, so there is no variability to report.' };
+  if (reason === 'clock-seam')
+    return {
+      tier: 'No value · the recording is not one continuous stretch',
+      note: 'A clock seam splits this recording, so no whole-record variability stands. The 5-min windows clear of the seam keep their own values.'
+    };
+  if (reason === 'record-discontinuous')
+    return { tier: 'No value · the recording is not one continuous stretch', note: 'This recording is not one continuous stretch, so no whole-record variability stands.' };
+  return { tier: 'No value · ' + String(reason || 'no value was published'), note: 'No whole-record variability was published for this reading' + (reason ? ' (' + String(reason) + ').' : '.') };
+}
+/* JAY-PULSE-2 · #19413 — ONE LIMIT PAIR PER METRIC. The hero, the bench card, the tiles and the table
+   each held their own literals, so one value took two bands on one page: an SDNN of 32 ms was amber in
+   the table and red in the hero. Every surface grades here, and the table prints `norm` from here.
+   `up`: ok at or above the first limit, warn at or above the second. `down`: ok at or below the first.
+   `in`: ok inside the first pair, warn outside it (no worse band is claimed). */
+const PD_BANDS = {
+  sdnn: { dir: 'up', ok: 50, warn: 35 },
+  rmssd: { dir: 'up', ok: 35, warn: 20 },
+  pnn50: { dir: 'up', ok: 15, warn: 5 },
+  sdann: { dir: 'up', ok: 50, warn: 30 },
+  energy: { dir: 'up', ok: 60, warn: 40 },
+  coherence: { dir: 'up', ok: 50, warn: 30 },
+  efc: { dir: 'up', ok: 60, warn: 40 },
+  si: { dir: 'down', ok: 150, warn: 200 },
+  resp: { dir: 'in', ok: 12, warn: 20 },
+  lfhf: { dir: 'in', ok: 0.5, warn: 2 },
+  sd1sd2: { dir: 'in', ok: 0.25, warn: 0.5 }
+};
+function pdBand(id, v) {
+  const b = PD_BANDS[id];
+  if (v == null || !Number.isFinite(+v)) return 'neutral';
+  if (b.dir === 'in') return v >= b.ok && v <= b.warn ? 'ok' : 'warn';
+  if (b.dir === 'down') return v <= b.ok ? 'ok' : v <= b.warn ? 'warn' : 'bad';
+  return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : 'bad';
+}
+function pdNorm(id) {
+  const b = PD_BANDS[id];
+  return b.dir === 'in' ? b.ok + '–' + b.warn : (b.dir === 'down' ? '≤' : '≥') + b.ok;
+}
+/* The Autonomic Balance Score is two-sided: 0 is the balance point, and the tile graded every value
+   above 0 as good. */
+function pdAbsGrade(v) {
+  return v == null ? 'neutral' : Math.abs(v) <= 0.3 ? 'ok' : Math.abs(v) <= 0.6 ? 'warn' : 'bad';
+}
+function pdRespGrade(r) {
+  return r.respRate != null && r.pb && r.pb.strong ? 'warn' : pdBand('resp', r.respRate);
+}
+/* JAY-PULSE-4 — THE INTEGRITY VERDICT READS EVERY LOSS, not the corrected beats alone. A record that
+   lost 30 % of its rows before the cleaner read "clean signal" and "Health 100 OK". With no clock the
+   coverage is null, so the removed rows are the only trace of the loss. */
+function pdKeptGrade(r) {
+  const kept = pdKeptPct(r);
+  return kept == null ? 'neutral' : kept >= 95 ? 'ok' : kept >= 85 ? 'warn' : 'bad';
+}
+function pdIntegrityGrade(r) {
+  const art = !Number.isFinite(r.artifactPct) ? 'neutral' : r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad';
+  const rank = ['neutral', 'ok', 'warn', 'bad'];
+  const kept = pdKeptGrade(r);
+  return art === 'neutral' ? (kept === 'ok' ? 'neutral' : kept) : rank[Math.max(rank.indexOf(art), rank.indexOf(kept))];
+}
+function pdRemovedNote(r) {
+  if (!(r.nRemoved > 0)) return '';
+  return r.nRemoved + ' rows removed before the analysis' + (r.N > 0 ? ' (' + ((100 * r.nRemoved) / (r.N + r.nRemoved)).toFixed(1) + '%)' : '');
+}
+function pdSignalLine(r) {
+  const parts = [];
+  if (r.nRemoved > 0) parts.push(pdRemovedNote(r));
+  if (r.nArtifact > 0) parts.push(r.nArtifact + ' artifacts corrected (' + r.artifactPct + '%)');
+  if (Number.isFinite(r.coverage) && r.coverage < 95) parts.push(r.coverage + '% coverage');
+  // "Clean" is a claim about losses, so an unmeasured removal count does not support it (§∅).
+  if (!parts.length) parts.push(r.nArtifact === 0 && r.nRemoved === 0 ? 'clean signal' : 'no artifacts corrected');
+  return parts.join(' · ');
+}
+
 // ─── RENDER FULL TABLE ────────────────────────────────────────────────────────
 function renderTable(r) {
   const sc = (v, ok, warn) => (v == null ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   const hrStat = (v) => (v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad'); // low resting/sleep HR is GOOD
-  const short = (r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5;
-  const sdnnRange = r.longRec ? 'long-rec' : '≥50';
+  const hold = pdGradeHold(r);
+  const sdnnRange = r.longRec ? 'long-rec' : pdNorm('sdnn');
   /* F1 (Tern batch 151) — the window tally the trend caption prints, read here as well. The chart
      section hides below three published windows, and the caption hid with it, so a 54 s reading
      said `2 × 5-min windows` and named no refusal. The Duration row states the same tally whether
@@ -13373,7 +13511,7 @@ function renderTable(r) {
       '%',
       '≥95',
       r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'ok' : r.coverage >= 85 ? 'warn' : 'bad',
-      r.coverage == null ? 'No wall clock — coverage not measurable' : 'RR-sum vs wall-clock (dropped-beat check)'
+      (r.coverage == null ? 'No wall clock — coverage not measurable' : 'RR-sum vs wall-clock (dropped-beat check)') + (r.nRemoved > 0 ? ' · ' + pdRemovedNote(r) : '')
     ],
     [
       'Artifacts',
@@ -13387,13 +13525,13 @@ function renderTable(r) {
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
     ['HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Mean HR (lower at rest/sleep is better)'],
-    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : sc(r.sdnn, 50, 30), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
-    ['rMSSD', r.rmssd, 'ms', '≥30', sc(r.rmssd, 30, 20), 'Parasympathetic HRV'],
-    ['pNN50', r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), 'Beat-to-beat variability'],
+    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
+    ['rMSSD', r.rmssd, 'ms', pdNorm('rmssd'), pdBand('rmssd', r.rmssd), 'Parasympathetic HRV'],
+    ['pNN50', r.pnn50, '%', pdNorm('pnn50'), pdBand('pnn50', r.pnn50), 'Beat-to-beat variability'],
     ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs with |diff|>50ms'],
     ...(r.longRec
       ? [
-          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '≥50', r.sdann == null ? 'neutral' : sc(r.sdann, 50, 30), 'SD of 5-min mean-RR (long-recording index)'],
+          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', pdNorm('sdann'), pdBand('sdann', r.sdann), 'SD of 5-min mean-RR (long-recording index)'],
           ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '≥40', r.sdnnIdx == null ? 'neutral' : sc(r.sdnnIdx, 40, 25), 'Mean of 5-min SDNNs (long-recording index)']
         ]
       : []),
@@ -13432,24 +13570,15 @@ function renderTable(r) {
        why. The note names the source, as the Baevsky SI and DFA rows already do. A refused
        representative rMSSD gives a null here, which is the refusal travelling with its source. */
     ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')],
-    [
-      'Baevsky SI',
-      r.si != null ? r.si : '—',
-      'a.u.',
-      '<150',
-      r.si == null ? '' : r.si < 150 ? 'ok' : r.si < 200 ? 'warn' : 'bad',
-      'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' : '')
-    ],
+    ['Baevsky SI', r.si != null ? r.si : '—', 'a.u.', pdNorm('si'), pdBand('si', r.si), 'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' : '')],
     // SBP est / DBP est / HTN Pattern rows REMOVED 2026-06-22 (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴):
     // HRV→BP has no validity and these rendered unbadged after their registry entries were dropped.
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Stress est', r.stress, '0–100', '<50', r.stress == null ? 'neutral' : r.stress <= 45 ? 'ok' : r.stress <= 60 ? 'warn' : 'bad', 'Welltory-style estimate'],
-    ['HRV Score', r.hrv, '0–100', '>50', sc(r.hrv, 50, 35), 'Welltory-style estimate'],
-    ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', '>60', sc(r.energy, 60, 40), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
+    ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', pdNorm('energy'), pdBand('energy', r.energy), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
     ['Focus est', r.focus, '0–100', '>55', sc(r.focus, 55, 35), 'Welltory-style estimate'],
-    ['Coherence', r.coherence, '0–100', '>50', sc(r.coherence, 50, 30), 'Welltory-style estimate'],
+    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
       'ANS PSNS',
@@ -13461,10 +13590,8 @@ function renderTable(r) {
     ],
     ['SNS bal', _ansTxt(r.snsBal), 'ratio', '<1.5', 'neutral', 'LF/HF-based sympathetic ratio'],
     ['PSNS bal', _ansTxt(r.psnsBal), 'ratio', '>0.7', 'neutral', 'HF/LF-based parasympathetic'],
-    ['EFC Readiness', r.efc, '0–100', '>60', sc(r.efc, 60, 40), 'Energy×0.4+Focus×0.3+Coh×0.3'],
-    ['Cardiac CRS', r.crs != null ? r.crs : '—', 'a.u.', '>0.05', r.crs == null ? '' : r.crs >= 0.05 ? 'ok' : r.crs >= 0.02 ? 'warn' : 'bad', '(Coh·rMSSD·pNN50)/Stress×1000'],
-    ['ABS', r.abs != null ? r.abs : '—', '−1..+1', '~0', r.abs == null ? '' : Math.abs(r.abs) <= 0.3 ? 'ok' : Math.abs(r.abs) <= 0.6 ? 'warn' : 'bad', 'Autonomic Balance Score'],
-    ['Stress-Focus', r.sfg, 'pts', '≈0', r.sfg == null ? 'neutral' : Math.abs(r.sfg) <= 10 ? 'ok' : Math.abs(r.sfg) <= 25 ? 'warn' : 'bad', 'Stress−Focus gap'],
+    ['EFC Readiness', r.efc, '0–100', pdNorm('efc'), pdBand('efc', r.efc), 'Energy×0.4+Focus×0.3+Coh×0.3'],
+    ['ABS', r.abs != null ? r.abs : '—', '−1..+1', '~0', pdAbsGrade(r.abs), 'Autonomic Balance Score'],
     ['Focus Effic', r.fe, 'a.u.', '>0.3', sc(r.fe, 0.3, 0.15), 'Focus/(SNS+1)'],
     ['PNS Effic', r.pnse === null ? '—' : r.pnse, 'a.u.', '<4', r.pnse === null ? 'neutral' : r.pnse < 4 ? 'ok' : r.pnse < 7 ? 'warn' : 'bad', 'rMSSD/(SDNN·pNN50)'],
     ['OTR', r.otr === null ? '—' : r.otr, 'a.u.', '<8', r.otr === null ? 'neutral' : r.otr < 8 ? 'ok' : r.otr < 15 ? 'warn' : 'bad', 'Overtraining risk proxy'],
@@ -13474,8 +13601,8 @@ function renderTable(r) {
       'Resp Rate',
       r.respRate,
       'br/min',
-      '12–20',
-      r.pb && r.pb.strong ? 'warn' : r.respRate >= 10 && r.respRate <= 22 ? 'ok' : 'neutral',
+      pdNorm('resp'),
+      pdRespGrade(r),
       r.pb && r.pb.strong
         ? 'From HF spectral peak (RSA) — ⚠ periodic breathing detected: the dominant HR oscillation is sub-HF (PB/CSR), so this RSA-derived resp rate is unreliable'
         : 'From HF spectral peak (RSA frequency)'
@@ -13531,8 +13658,13 @@ function renderTable(r) {
       r.health,
       '0–100',
       '≥90 OK',
-      r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad',
-      'Real integrity = 100 − 2×artifact% (' + r.artifactPct + '% corrected, ' + (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') + ')'
+      pdIntegrityGrade(r),
+      'Real integrity = 100 − 2×artifact% (' +
+        r.artifactPct +
+        '% corrected, ' +
+        (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') +
+        (r.nRemoved > 0 ? ', ' + pdRemovedNote(r) : '') +
+        ')'
     ]
   ];
   /* A2 (Tern batch 69) — ONE GATE, NOT FIFTEEN CALL SITES. A 54 s spot reading published fourteen
@@ -13544,12 +13676,15 @@ function renderTable(r) {
      are properties of the series itself, not readings against a 5-min norm. One pass over the built
      rows covers every row a later unit adds, which is why it is not fifteen `insuf` calls. */
   const PX_SHORT_GRADES = ['DateTime', 'Recording', 'Duration', 'Coverage', 'Artifacts', 'N (beats)', 'Mean RR', 'Median RR', 'HR'];
-  if (short)
+  /* The same pass serves the two quality holds. There the Health row keeps its grade: it is the row
+     that reports the fault. */
+  if (hold)
     for (const row of rows) {
+      if (row[0] === 'Health' && hold.reason !== 'short-reading') continue;
       if (PX_SHORT_GRADES.indexOf(row[0]) !== -1) continue;
       if (!row[4] || row[4] === 'neutral') continue;
       row[4] = 'neutral';
-      row[5] = row[5] + ' · needs ≥5 min';
+      row[5] = row[5] + ' · ' + hold.note;
     }
   // MSX-32 — the excluded share stands beside each value that did not read every beat.
   for (const row of rows) if (row[1] != null && row[1] !== '—') row[5] += pdCutNote(r, row[0]);
@@ -13597,6 +13732,10 @@ const WT_COLS = [
   'VLF',
   'Health'
 ];
+// Columns of the vendor header that PulseDex does not compute. The CSV keeps the header with an empty
+// cell, and the preview table on the page leaves them out.
+const WT_NOT_OURS = ['Stress(HRV)', 'HRV Score'];
+const WT_VIEW_COLS = WT_COLS.filter((h) => !WT_NOT_OURS.includes(h));
 // Extra columns PulseDex measures that Welltory never exports (HRVDex reads by
 // header name and ignores unknown columns, so these ride along safely):
 const EXTRA_COLS = [
@@ -13635,13 +13774,13 @@ function wtRowObj(r) {
   return {
     Date: iso,
     Time: iso,
-    'Stress(HRV)': r.stress,
+    // 'Stress(HRV)' and 'HRV Score' stay empty: PulseDex has neither score (owner 2026-12-23, #19919).
+    // The header keeps them, because the page appends rows to a vendor log that has both columns.
     'Energy(HRV)': r.energy,
     Focus: r.focus,
     'ANS balance(SNS)': r.sns,
     'ANS balance(PSNS)': r.psns,
     'Coherence index': r.coherence,
-    'HRV Score': r.hrv,
     CV: r.expCv,
     'Measurement HR': useHr,
     'Mean RR': useRR,
@@ -13696,16 +13835,16 @@ function renderWTTable(r) {
   const baseHdr = welltoryData && welltoryData.header.length ? welltoryData.header : WT_COLS;
   // §🎫 — the header badges each column for both rows. fallback=false: a Welltory column with no
   // PulseDex registry row draws no disc, never a fabricated `experimental` one.
-  document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('');
-  const rawCols = WT_COLS.map((h) => (obj[h] === undefined || obj[h] === null ? '—' : obj[h]));
-  const wtCols = WT_COLS.map((h) => {
+  document.getElementById('wtHead').innerHTML = WT_VIEW_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('');
+  const rawCols = WT_VIEW_COLS.map((h) => (obj[h] === undefined || obj[h] === null ? '—' : obj[h]));
+  const wtCols = WT_VIEW_COLS.map((h) => {
     const i = baseHdr.indexOf(h);
     return wtRow && i >= 0 && wtRow[i] !== undefined && wtRow[i] !== '' ? wtRow[i] : '—';
   });
   document.getElementById('wtBody').innerHTML =
-    `<tr class="wt-row-label"><td colspan="${WT_COLS.length}">📊 PULSEDEX — this measurement${r.longRec ? ' (per-window medians)' : ''}</td></tr>` +
+    `<tr class="wt-row-label"><td colspan="${WT_VIEW_COLS.length}">📊 PULSEDEX — this measurement${r.longRec ? ' (per-window medians)' : ''}</td></tr>` +
     `<tr class="wt-row-raw">${rawCols.map((c) => `<td>${escapeHTML(c)}</td>`).join('')}</tr>` +
-    `<tr class="wt-row-label"><td colspan="${WT_COLS.length}">${escapeHTML(wtRefLabel(dateStr, !!wtRow))}</td></tr>` +
+    `<tr class="wt-row-label"><td colspan="${WT_VIEW_COLS.length}">${escapeHTML(wtRefLabel(dateStr, !!wtRow))}</td></tr>` +
     `<tr class="wt-row-wt">${wtCols.map((c) => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`;
   document.getElementById('wtWrap').classList.add('show');
   document.getElementById('slWT').style.display = 'flex';
@@ -13791,15 +13930,15 @@ function pulseReviewTimeline(events, t0Ms) {
   var CAP = 40,
     shown = evs.slice(0, CAP);
   var name = function (e) {
-    return e.impulse === 'stress_peak' ? 'Stress peak' : e.impulse === 'hrv_drop' ? 'HRV drop' : e.impulse || 'event';
+    return e.impulse === 'stress_peak' ? 'Stress peak (score removed)' : e.impulse === 'hrv_drop' ? 'HRV drop' : e.impulse || 'event';
   };
   /* 🎫 A8 (Tern batch 69) — THE DISC STATES THE TIER OF THE THING THE ROW REPORTS. Every row used to
      carry `evBadge('rMSSD')`, so a stress peak wore the tier of a metric it does not report, and the
      card's own KPI tiles disagreed with its timeline about what the same glyph means. Each impulse
-     names the metric its detector read: `hrv_drop` falls on a window rMSSD, `stress_peak` on the
-     composite stress estimate. An impulse this map does not know states NO tier, rather than
+     names the metric its detector read: `hrv_drop` falls on a window rMSSD. `stress_peak` stands only
+     in an old export, and its score is gone, so it states no tier. An impulse this map does not know states NO tier, rather than
      borrowing one — the same discipline a refusal reason takes. */
-  var evKey = { hrv_drop: 'rMSSD', stress_peak: 'Stress' };
+  var evKey = { hrv_drop: 'rMSSD' };
   var rowBadge = function (e) {
     var k = evKey[e.impulse];
     return k && typeof evBadge === 'function' ? evBadge(k) : '';
@@ -14040,6 +14179,17 @@ try {
 // live probes) resolve these as bare globals through window at call time. Mirrors
 // pulsedex-overview.js's existing "expose for inline handlers" block.
 Object.assign(window, {
+  pdGradeHold,
+  pdShortReading,
+  pdNotScored,
+  pdBand,
+  pdNorm,
+  pdAbsGrade,
+  pdRespGrade,
+  pdKeptPct,
+  pdKeptGrade,
+  pdIntegrityGrade,
+  pdSignalLine,
   evBadge,
   reRender,
   renderContext,
@@ -14078,10 +14228,9 @@ const _triCls = (g) => (g === 'ok' ? 'good' : g);
    concatenation hands it the STRING "null", which its own null test cannot catch. And a grade written as a bare
    comparison reads an absence as a BAND: `null < 150` is true, so a refused Baevsky SI graded
    GOOD, and an absent artifact share came out green as well. Measured over the seven unguarded
-   tiles: 2 green, 2 red, 3 amber, and `_kd` plus the explicit arms below return `neutral` for
-   all seven. `_kc` rises, `_kd` falls; both take the null first. */
+   tiles: 2 green, 2 red, 3 amber, and `pdBand`, `_kc` and the explicit arms below return
+   `neutral` for all seven. `pdBand` holds the limits; `_kc` is for a tile with none there. */
 const _kc = (v, good, warn) => (v == null ? 'neutral' : v > good ? 'good' : v > warn ? 'warn' : 'bad');
-const _kd = (v, good, warn) => (v == null ? 'neutral' : v < good ? 'good' : v < warn ? 'warn' : 'bad');
 const _kn = (v) => (v == null ? null : v + '');
 
 // ── profile inputs ───────────────────────────────────────────────────────────
@@ -14173,8 +14322,6 @@ function pxHistory() {
   const idx = (n) => H.indexOf(n);
   const iRm = idx('rMSSD'),
     iSd = idx('SDNN'),
-    iHrv = idx('HRV Score'),
-    iSt = idx('Stress(HRV)'),
     iEn = idx('Energy(HRV)'),
     iDt = idx('Date') >= 0 ? idx('Date') : idx('Time');
   // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row (DEEP-AUDIT-II
@@ -14198,8 +14345,6 @@ function pxHistory() {
         date: p ? new Date(p.tMs) : null,
         rmssd: parseFloat(r[iRm]),
         sdnn: parseFloat(r[iSd]),
-        hrv: parseFloat(r[iHrv]),
-        stress: parseFloat(r[iSt]),
         energy: parseFloat(r[iEn])
       };
     })
@@ -14243,12 +14388,6 @@ const pxSpanTxt = (rws) => {
   const d = pxSpanDays(rws);
   return d == null ? rws.length + ' meas' : d + 'd';
 };
-const pxMedian = (a) => {
-  if (!a.length) return 0;
-  const s = [...a].sort((x, y) => x - y),
-    n = s.length;
-  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
-};
 
 /* PX-3 (Tern batch 197 M2) — THE MOMENTUM FITS lnRMSSD AGAINST THE STAMP. It fitted against the row
    index after a filter, so the index stood for neither the night nor the day, and several rows in one
@@ -14274,71 +14413,57 @@ const pxMomentum = (rws) => {
   return { slopePerDay: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
 };
 
-// ── HERO: ANS Readiness ───────────────────────────────────────────────────────
+/* ONE RATIO, ONE NAME (owner 2026-12-23, #19919). The hero called it "Recovery" and the tile "Recov
+   Index", over two copies of the arithmetic. It is the rMSSD of this reading over the mean rMSSD of the
+   last 7 rows of the loaded log. With no log there is no baseline, so there is no value. The late/early
+   ratio of one recording is a different quantity, and it no longer stands under this name.
+   ∅ A row that measured no rMSSD is not a row of 0 ms: only the measured rows count, at least 3 of them,
+   and `short` names the count when a row dropped out. */
+const pxVsBaseline = (r, hist) => {
+  const r7 = hist ? hist.rows.slice(-7) : [];
+  const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
+  const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
+  if (r.dispRm == null || !(rm7m > 0)) return { rmssdVsBaseline: null, sub: 'needs 3 measurements in the log' };
+  return { rmssdVsBaseline: +(r.dispRm / rm7m).toFixed(2), sub: '>1.05 = above ' + pxSpanTxt(r7) + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '') };
+};
+const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
+
+// ── HERO: rMSSD ───────────────────────────────────────────────────────────────
+/* The hero showed the HRV Score and a training advice that read that score alone. The owner removed the
+   score (2026-12-23, #19919), so the advice has no input. The card shows the measured rMSSD, its badge and
+   its band, and it gives no advice. */
 function renderHeroPx(r) {
   const wrap = document.getElementById('heroWrap');
   if (!wrap || !r) return;
-  const score = r.hrv;
-  /* ∅ A refused whole record (`hrvReason`, `pulsedex-app.js`) leaves no HRV score, and the ladder
-     below read a null as its bottom rung. "Strained · Prioritise rest" is a VERDICT, and absence
-     earns none. */
-  const _noScore = score == null || !isFinite(score);
-  let color, tier;
-  if (_noScore) {
-    color = 'neutral';
-    /* The tier NAMES the fault, and the faults are different (PU-1): a clock reason means the
-       record is not one continuous stretch, `ectopic-run` means it is, but one run of beats in it
-       could not be corrected, and `zero-variance` (142 F1) means every interval is the same number.
-       A token this layer does not know falls through to the clock sentence no longer: the generic
-       line names the token and claims nothing about the record. */
-    tier =
-      r.hrvReason === 'ectopic-run'
-        ? 'Not scored · runs of flagged beats hold too much of the recording'
-        : r.hrvReason === 'zero-variance'
-          ? 'Not scored · every interval in this reading is the same number'
-          : r.hrvReason === 'clock-seam' || r.hrvReason === 'record-discontinuous'
-            ? 'Not scored · the recording is not one continuous stretch'
-            : 'Not scored · ' + String(r.hrvReason || 'no score was published');
-  } else if (score >= 55) {
-    color = 'good';
-    tier = 'Primed · Peak readiness';
-  } else if (score >= 45) {
-    color = 'good';
-    tier = 'Ready · Train as planned';
-  } else if (score >= 33) {
-    color = 'warn';
-    tier = 'Moderate · Keep it easy';
-  } else {
-    color = 'bad';
-    tier = 'Strained · Prioritise rest';
-  }
+  const rm = r.dispRm;
+  /* ∅ A refused whole record (`hrvReason`, `pulsedex-app.js`) has no rMSSD, and absence earns no band. */
+  const _noValue = rm == null || !isFinite(rm);
+  const hold = pdGradeHold(r);
+  const band = _noValue || hold ? 'neutral' : pdBand('rmssd', rm);
+  const color = band === 'ok' ? 'good' : band;
+  /* The tier NAMES the fault, and the faults are different (PU-1). `pdNotScored` owns both the tier
+     and the sentence under it, so the two cannot name different causes (368 B1). */
+  const refusal = _noValue ? pdNotScored(r.hrvReason) : null;
+  const tier = refusal ? refusal.tier : hold ? hold.tier : 'Reference band ' + pdNorm('rmssd') + ' ms';
   const cssColor = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text3)' : 'var(--status-concern)';
 
   const hist = pxHistory();
-  // recovery index = today's rMSSD vs the mean of the last 7 MEASUREMENTS, which need not span 7 days
-  let ari = null;
-  if (hist) {
-    const last7 = hist.rows.slice(-7).map((x) => x.rmssd);
-    if (last7.length >= 3 && r.dispRm != null) ari = +(r.dispRm / pxMean(last7)).toFixed(2);
-  }
+  const vsBase = pxVsBaseline(r, hist);
 
-  let note;
-  if (_noScore) note = 'A clock seam splits this recording, so no whole-record readiness score stands. The 5-min windows clear of the seam keep their own values.';
-  else if (score >= 55) note = 'Strong parasympathetic recovery — a green light for higher-intensity training.';
-  else if (score >= 45) note = 'Balanced autonomic state — proceed with your planned training load.';
-  else if (score >= 33) note = 'HRV is around or below baseline — favour easy aerobic work and recovery today.';
-  else note = 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
+  const note = refusal
+    ? refusal.note
+    : hold
+      ? 'The numbers stand, but the bands do not apply to this reading: ' + hold.note + '.'
+      : 'Beat-to-beat variability of this reading. Compare it with your own earlier readings, taken at the same time of day.';
 
   const subs = [
-    { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (v > 35 ? 'ok' : v > 20 ? 'warn' : 'bad') },
-    { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
-    { v: r.stress, fmt: (v) => v.toFixed(0), label: 'Stress', cls: (v) => (v < 45 ? 'ok' : v < 65 ? 'warn' : 'bad') },
-    { v: ari, fmt: (v) => v.toFixed(2), label: 'Recovery', cls: (v) => (v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad') }
+    { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => pdBand('sdnn', v) },
+    { v: vsBase.rmssdVsBaseline, fmt: (v) => v.toFixed(2), label: 'rMSSD vs baseline', cls: pxVsBaselineBand }
   ];
   let subsHtml = '';
   subs.forEach((s) => {
     if (s.v == null || isNaN(s.v)) return;
-    subsHtml += `<div class="readiness-subscore"><div class="rs-val ${s.cls(s.v)}">${evBadge(s.label)}${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+    subsHtml += `<div class="readiness-subscore"><div class="rs-val ${hold ? 'neutral' : s.cls(s.v)}">${evBadge(s.label)}${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
   });
 
   // trend chips from history
@@ -14352,12 +14477,13 @@ function renderHeroPx(r) {
       const t = mom > 0.002 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
       chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
     }
-    // recovery debt: measurements in the last 14 rows under baseline, over the span those rows cover
+    /* Measurements in the last 14 rows under 90 % of the mean of the whole log, over the span those rows
+       cover. The chip was "Recovery debt", a state that nobody measured (#20029 F6). */
     const last14 = hist.rows.slice(-14);
     const base = pxMean(hist.rows.map((x) => x.rmssd));
     const debt = last14.filter((x) => x.rmssd < base * 0.9).length;
     const dc = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
-    chips += `<div class="readiness-zone-chip ${dc}">Recovery debt ${debt}/${pxSpanTxt(last14)}</div>`;
+    chips += `<div class="readiness-zone-chip ${dc}">rMSSD under 90 % of the log mean ${debt}/${pxSpanTxt(last14)}</div>`;
   }
 
   const dateStr = r.t0Ms != null ? new Date(r.t0Ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
@@ -14365,36 +14491,27 @@ function renderHeroPx(r) {
   wrap.classList.add('show');
   wrap.innerHTML =
     `<div class="readiness-hero" style="--readiness-color:${escapeHTML(cssColor)}">` +
-    `<div class="readiness-hero-label">ANS Readiness</div>` +
+    `<div class="readiness-hero-label">rMSSD</div>` +
     (dateStr ? `<div class="readiness-date-badge">${escapeHTML(dateStr)} · ${escapeHTML(r.modeLabel || '')}</div>` : '') +
-    `<div class="readiness-score" style="color:${cssColor}">${score != null ? score.toFixed(0) : '—'}</div>` +
+    `<div class="readiness-score" style="color:${cssColor}">${_noValue ? '—' : rm.toFixed(0) + ' ms'}</div>` +
     `<div class="readiness-tier">${tier}</div>` +
     (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
     `<div class="readiness-note">${note}</div>` +
-    /* PZ-1 (257 F3) — THE SCORE STATES THE SHARE OF BEATS THE CLEANER WROTE. A score over a night
-       with a fifth of its beats corrected read exactly like a score over a clean night. The line
+    /* PZ-1 (257 F3) — THE HERO STATES THE SHARE OF BEATS THE CLEANER WROTE. A value over a night
+       with a fifth of its beats corrected read exactly like a value over a clean night. The line
        is absent when no step measured the share (§∅), and the registry disc sits before its label. */
     (typeof r.artifactPct === 'number' && isFinite(r.artifactPct)
       ? `<div class="readiness-note" data-pz1="artifact-share">${evBadge('Artifacts')} Corrected beats: ${escapeHTML(String(r.artifactPct))} %` +
         (typeof r.nArtifact === 'number' ? ` (${escapeHTML(String(r.nArtifact))} of ${escapeHTML(String(r.N != null ? r.N : '—'))})` : '') +
         `</div>`
       : '') +
+    /* JAY-PULSE-4 — a reduced coverage ANNOTATES the value (§∅), so the share that reached the analysis
+       stands beside it whenever the Coverage row does not grade it ok. */
+    (['warn', 'bad'].includes(pdKeptGrade(r)) ? `<div class="readiness-note" data-kept-share="1">${evBadge('Coverage')} Recording kept: ${pdKeptPct(r)} %</div>` : '') +
     (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
-    // DEEP-AUDIT §21 — the hero was the only unbadged number on the card (every subscore below it
-    // carries its tier). It is the HRV composite: registry-graded `experimental`.
-    `<span class="ev-corner">${evBadge('HRV Score')}</span>` +
+    // DEEP-AUDIT §21 — the hero number carries the disc of the metric it prints.
+    `<span class="ev-corner">${evBadge('rMSSD')}</span>` +
     `</div>`;
-
-  // sidebar badge mirror
-  const srbScore = document.getElementById('srbScore'),
-    srbNote = document.getElementById('srbNote'),
-    srb = document.getElementById('sidebarReadinessBadge');
-  if (srbScore) {
-    srbScore.textContent = score != null ? score.toFixed(0) : '—';
-    srbScore.style.setProperty('--srb-color', cssColor);
-  }
-  if (srbNote) srbNote.textContent = tier;
-  if (srb) srb.style.display = 'flex';
 }
 
 // ── PROJECTED ANS AGE + projected-BP card REMOVED 2026-06-21 (external-review WP-A):
@@ -14425,12 +14542,14 @@ function renderHrvBenchPx(r) {
     tri = r.triIdx;
   /* ∅ A refused rMSSD graded the whole card red. An ungraded card carries no status class at all,
      which is what absence looks like here — the `cv-neutral` value class does the same below. */
-  const sev = rm == null ? '' : rm >= 35 ? 'proj-good' : rm >= 20 ? 'proj-warn' : 'proj-bad';
-  const vc = rm == null ? '' : rm >= 35 ? 'proj-val-good' : rm >= 20 ? 'proj-val-warn' : 'proj-val-bad';
+  const hold = pdGradeHold(r);
+  const rmC = hold ? 'neutral' : _triCls(pdBand('rmssd', rm));
+  const sev = rmC === 'neutral' ? '' : 'proj-' + rmC;
+  const vc = rmC === 'neutral' ? '' : 'proj-val-' + rmC;
   const f = (lbl, sub, val, unit, cls) =>
     `<div class="proj-factor"><span>${evBadge(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-  const sdC = sd == null ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad';
-  const pnC = pn == null ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
+  const sdC = hold ? 'neutral' : _triCls(pdBand('sdnn', sd));
+  const pnC = hold ? 'neutral' : _triCls(pdBand('pnn50', pn));
   const st = (lbl, val, unit, cls) =>
     `<div class="proj-stat ps-${cls}"><span class="ps-label">${evBadge(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
   host.innerHTML =
@@ -14441,15 +14560,15 @@ function renderHrvBenchPx(r) {
     `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
     `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${evBadge('rMSSD')}rMSSD (vagal tone)</div></div>` +
     `<div class="proj-waterfall">` +
-    f('rMSSD', 'norm 20–50 ms', rm, 'ms', rm == null ? 'neutral' : rm >= 35 ? 'good' : rm >= 20 ? 'warn' : 'bad') +
-    f('SDNN', 'norm 50–100 ms', sd, 'ms', sdC) +
-    f('pNN50', 'norm ≥ 3 %', pn, '%', pnC) +
+    f('rMSSD', 'norm ' + pdNorm('rmssd') + ' ms', rm, 'ms', rmC) +
+    f('SDNN', 'norm ' + pdNorm('sdnn') + ' ms', sd, 'ms', sdC) +
+    f('pNN50', 'norm ' + pdNorm('pnn50') + ' %', pn, '%', pnC) +
     `</div>` +
     `<div class="proj-extra">` +
     st('Mean HR', hr != null && !isNaN(hr) ? Math.round(hr) : null, 'bpm', 'good') +
-    st('Tri Index', tri, '', _triCls(triIdxGrade(tri, r.triIdxSpanMin))) +
+    st('Tri Index', tri, '', hold ? 'neutral' : _triCls(triIdxGrade(tri, r.triIdxSpanMin))) +
     `</div>` +
-    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.${pdCutNote(r, 'Tri Index') && (r.longRec ? ' Tri Index' : ' HRV') + pdCutNote(r, 'Tri Index')}</div>` +
+    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.${hold ? ' Not graded: ' + hold.note + '.' : ''}${pdCutNote(r, 'Tri Index') && (r.longRec ? ' Tri Index' : ' HRV') + pdCutNote(r, 'Tri Index')}</div>` +
     `</div>`;
 }
 
@@ -14624,42 +14743,19 @@ function renderKpiGridPx(r) {
   if (!g || !r) return;
   const hist = pxHistory();
   const prev = hist ? hist.prev : null;
-  let ari = null,
-    ariSub = '>1.05 = above base',
-    sdz = null,
+  const vsBase = pxVsBaseline(r, hist);
+  let sdz = null,
     sdzSub = 'vs rolling baseline';
   if (hist) {
     const r7 = hist.rows.slice(-7);
     if (r7.length >= 3) {
       const r7txt = pxSpanTxt(r7);
-      /* ∅ A NIGHT THAT MEASURED NO rMSSD IS NOT A NIGHT OF 0 ms. `pulsedex-app.js` writes both
-         columns through `_r1`, which answers `null` for a value the night refused (a clock seam) or
-         never measured, and `pxMean` sums with `+`, where `null` is 0. ONE unmeasured night in the
-         last seven therefore pulled the baseline down about 14 % and inflated the ratio against it;
-         seven of them made the mean 0, and `dispRm / 0` is `Infinity`, which is not `null`, so the
-         intra-recording fallback below was skipped and the card graded `good` on `ari > 1`.
-         The baseline now counts only the nights that measured one, keeps the ≥ 3 floor it already
-         had, and NAMES the covered count beside the value when it is short — §∅, a reduced
-         COVERAGE annotates where a discontinuity refuses. */
-      const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
-      const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
-      ari = r.dispRm == null || !(rm7m > 0) ? null : +(r.dispRm / rm7m).toFixed(2);
-      ariSub = '>1.05 = above ' + r7txt + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '');
+      /* ∅ Only the rows that measured an SDNN count, at least 3, and the tile names the covered count
+         when a row dropped out (§∅: reduced COVERAGE annotates). `pxVsBaseline` does the same. */
       const sd7 = r7.map((x) => x.sdnn).filter(Number.isFinite);
       const sg = sd7.length >= 3 ? pxStd(sd7) : null;
       sdz = sg && r.dispSd != null ? +((r.dispSd - pxMean(sd7)) / sg).toFixed(2) : null;
       sdzSub = 'vs ' + r7txt + ' baseline' + (sd7.length < r7.length ? ' · n ' + sd7.length + ' of ' + r7.length : '');
-    }
-  }
-  // Intra-recording fallbacks so both always generate (esp. overnight, no log loaded)
-  if (ari == null && r.windows && r.windows.length >= 6) {
-    const w = r.windows,
-      t = Math.floor(w.length / 3);
-    const early = pxMedian(w.slice(0, t).map((x) => x.rmssd)),
-      late = pxMedian(w.slice(-t).map((x) => x.rmssd));
-    if (early > 0) {
-      ari = +(late / early).toFixed(2);
-      ariSub = 'late/early rMSSD';
     }
   }
   if (sdz == null) {
@@ -14674,45 +14770,52 @@ function renderKpiGridPx(r) {
      "vs prev" delta equal to the WHOLE current value, as if the earlier night had measured 0.
      `Number.isFinite` does not coerce. `cur` carries the same test for the same reason. */
   const D = (cur, key, inv) => (Number.isFinite(cur) && prev && Number.isFinite(prev[key]) ? { d: cur - prev[key], inv: !!inv } : null);
-  /* ∅ `_kc`, `_kd` and `_kn` live at module scope — one grader pair and one formatter. */
+  /* ∅ `_kc` and `_kn` live at module scope — one grader and one formatter. */
   const _kpn = r.longRec ? r.dispPn : r.pnn50;
   // MSX-32 — on a long record these three tiles print window medians, and those read no run window.
   const _kcut = (l) => (r.longRec && (l === 'SDNN' || l === 'rMSSD' || l === 'pNN50') ? '' : pdCutNote(r, l));
   const K = [
-    { l: 'HRV Score', v: r.hrv, s: 'vs prev', c: _kc(r.hrv, 45, 33), delta: D(r.hrv, 'hrv') },
-    { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _kc(r.dispSd, 50, 35), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
-    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.', c: _kc(r.dispRm, 35, 20), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
-    { l: 'Stress', v: r.stress, s: 'HRV score', c: r.stress == null ? 'neutral' : r.stress < 45 ? 'good' : r.stress < 65 ? 'warn' : 'bad', delta: D(r.stress, 'stress', 1) },
-    { l: 'Energy', v: r.energy, s: 'HRV score', c: _kc(r.energy, 55, 35), delta: D(r.energy, 'energy') },
-    { l: 'Baevsky SI', v: r.si, s: '<150 normal', c: _kd(r.si, 150, 250) },
-    { l: 'LF/HF', v: r.lfhf, s: '0.5–2.0 optimal', c: r.lfhf == null ? 'neutral' : r.lfhf > 0.4 && r.lfhf < 2.5 ? 'good' : 'warn' },
-    { l: 'Recov Index', v: ari != null ? ari : '—', s: ariSub, c: ari == null ? 'neutral' : ari > 1 ? 'good' : ari > 0.85 ? 'warn' : 'bad' },
-    { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _kc(r.coherence, 60, 30) },
+    { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _triCls(pdBand('sdnn', r.dispSd)), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
+    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.', c: _triCls(pdBand('rmssd', r.dispRm)), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
+    { l: 'Energy', v: r.energy, s: 'HRV score', c: _triCls(pdBand('energy', r.energy)), delta: D(r.energy, 'energy') },
+    { l: 'Baevsky SI', v: r.si, s: pdNorm('si') + ' normal', c: _triCls(pdBand('si', r.si)) },
+    { l: 'LF/HF', v: r.lfhf, s: pdNorm('lfhf') + ' optimal', c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)) },
+    { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
+    { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _triCls(pdBand('coherence', r.coherence)) },
     { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad' },
-    { l: 'SD1/SD2', v: r.sd1sd2, s: '0.25–0.5 typical', c: r.sd1sd2 == null ? 'neutral' : r.sd1sd2 > 0.2 && r.sd1sd2 < 0.5 ? 'good' : 'warn' },
+    { l: 'SD1/SD2', v: r.sd1sd2, s: pdNorm('sd1sd2') + ' typical', c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)) },
     { l: 'HF n.u.', v: r.hfnu, s: 'parasympathetic %', c: _kc(r.hfnu, 35, 20) },
     { l: 'VO₂max Est', v: r.vo2adj, s: 'ml/kg/min', c: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'good' : r.vo2adj >= 40 ? 'warn' : 'bad' },
     /* SBP Est / DBP Est rows REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from HRV. */
-    { l: 'ABS', v: r.abs, s: '−1=SNS +1=PSNS', c: _kc(r.abs, 0, -0.3) },
+    { l: 'ABS', v: r.abs, s: '−1=SNS +1=PSNS', c: _triCls(pdAbsGrade(r.abs)) },
     { l: 'Vagal Eff', v: vei, s: 'rMSSD/HR', c: _kc(vei, 0.55, 0.4) },
-    { l: 'EFC Ready', v: r.efc, s: 'readiness 0–100', c: _kc(r.efc, 60, 40) },
+    { l: 'EFC Ready', v: r.efc, s: 'readiness 0–100', c: _triCls(pdBand('efc', r.efc)) },
     { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, s: 'fractal scaling', c: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'good' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
     { l: 'SampEn', v: r.sampen == null ? '—' : r.sampen, s: 'complexity', c: r.sampen == null ? 'neutral' : r.sampen >= 1 ? 'good' : r.sampen >= 0.6 ? 'warn' : 'bad' },
     { l: 'Tri Index', v: r.triIdx, s: r.triIdxNorm === true ? 'geometric HRV' : 'geometric HRV · span < 20 min, ungraded', c: _triCls(triIdxGrade(r.triIdx, r.triIdxSpanMin)) },
     { l: 'Decel Cap', v: r.dc == null ? '—' : r.dc, s: 'ms · vagal', c: r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'good' : r.dc >= 2.5 ? 'warn' : 'bad', u: 'ms' },
-    { l: 'Resp Rate', v: r.respRate, s: 'br/min (RSA)', c: r.respRate == null ? 'neutral' : r.respRate >= 10 && r.respRate <= 20 ? 'good' : 'warn' },
-    { l: 'pNN50', v: _kn(_kpn), s: 'beat-pair %', c: _kpn == null ? 'neutral' : _kpn >= 15 ? 'good' : _kpn >= 5 ? 'warn' : 'bad', u: '%' },
+    { l: 'Resp Rate', v: r.respRate, s: 'br/min (RSA)', c: r.respRate == null ? 'neutral' : _triCls(pdRespGrade(r)) },
+    { l: 'pNN50', v: _kn(_kpn), s: 'beat-pair %', c: _triCls(pdBand('pnn50', _kpn)), u: '%' },
     { l: 'Coverage', v: _kn(r.coverage), s: 'data captured', c: r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'good' : r.coverage >= 85 ? 'warn' : 'bad', u: '%' },
     { l: 'Artifacts', v: _kn(r.artifactPct), s: 'corrected', c: r.artifactPct == null ? 'neutral' : r.artifactPct < 2 ? 'good' : r.artifactPct < 8 ? 'warn' : 'bad', u: '%' }
   ];
-  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'long-recording', c: r.sdann > 50 ? 'good' : r.sdann > 30 ? 'warn' : 'bad', u: 'ms' });
+  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'long-recording', c: _triCls(pdBand('sdann', r.sdann)), u: 'ms' });
+
+  // One pass over the built tiles, so a tile a later unit adds inherits the hold (the table's shape).
+  const hold = pdGradeHold(r);
+  if (hold)
+    for (const k of K) {
+      if (k.l === 'Coverage' || k.l === 'Artifacts') continue;
+      if (k.c !== 'neutral') k.s += ' · ' + hold.note;
+      k.c = 'neutral';
+    }
 
   g.innerHTML = K.map((k) => {
     let dH = '';
     if (k.delta) {
       const v = k.delta.d;
       const good = k.delta.inv ? v < 0 : v > 0;
-      const cls = Math.abs(v) < 0.05 ? 'neutral' : good ? 'up' : 'down';
+      const cls = hold || Math.abs(v) < 0.05 ? 'neutral' : good ? 'up' : 'down';
       const ar = Math.abs(v) < 0.05 ? '→' : v > 0 ? '↑' : '↓';
       dH = `<div class="kpi-delta ${cls}">${ar} ${Math.abs(v).toFixed(1)}${k.u || ''} vs prev</div>`;
     }
@@ -14854,7 +14957,7 @@ function toggleProfilePanel() {
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
-  PXKPI: { _kc, _kd, _kn, pxMomentum },
+  PXKPI: { _kc, _kn, pdBand, pxMomentum },
   onProfileInput,
   toggleProfilePanel,
   loadProfile,
@@ -15793,7 +15896,7 @@ Object.assign(window, {
   // pulsedex-registry.js) so the Integrator Longitudinal view BADGES the crossnight trend/coupling
   // cards (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a COVERAGE-MANDATE
   // gap). Tiers mirror the registry exactly: rMSSD/SDNN/ln rMSSD/Baevsky SI validated · Pulse HR
-  // measured · DFA α1 emerging · Stress/HRV Score experimental.
+  // measured · DFA α1 emerging.
   // REGISTRY-PROJECTION Phase 2 (array-node residue): hoisted to module scope + exported as PULSE_DEFS
   // below so `registry-defs-parity` can gate it against PULSE_REGISTRY. It was function-local, which is
   // why that gate could only ⊘ SKIP. Read-only here — CrossNightEnvelope.build never mutates it.
@@ -15802,8 +15905,6 @@ Object.assign(window, {
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (s) => s.dispSd },
     { id: 'lnRMSSD', label: 'ln rMSSD', unit: '', goodDirection: 'up', evidence: 'validated', get: (s) => s.lnrmssd },
     { id: 'hr', label: 'Pulse HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (s) => s.dispHr },
-    { id: 'stress', label: 'Stress', unit: '', goodDirection: 'down', evidence: 'experimental', get: (s) => s.stress },
-    { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (s) => s.hrv },
     { id: 'dfaAlpha1', label: 'DFA α1', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dfa1 },
     // MET-8b — the long-term exponent trends beside α1. A stored row from before it carries no `dfa2`.
     { id: 'dfaAlpha2', label: 'DFA α2', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => (s.dfa2 == null ? null : s.dfa2) },
@@ -18712,8 +18813,6 @@ const {
   lnR,
   nu,
   ansBalance,
-  stressEst,
-  hrvEst,
   energyEst,
   focusEst,
   cohEst,
@@ -18722,7 +18821,6 @@ const {
   periodicBreathingIndex,
   siCalc,
   efcIdx,
-  crsIdx,
   absIdx,
   dfaAlpha1,
   dfaAlpha2,
@@ -19687,22 +19785,18 @@ function calculate() {
   /* The composites refuse on the SAME refusal, mirroring `pulsedex-dsp.js`. `cRm`/`cSd` are null
      exactly when the variability metrics refused: on a long recording they hold the surviving window
      medians and survive a seam, and on a short one they ARE the refused whole-record pair. Feeding a
-     null into the estimators fabricates rather than failing — `stressEst` returns 100 as the
-     1.2295*null term vanishes into its clamp, `hrvEst` returns 0, `energyEst` 1, `focusEst` 0,
+     null into the estimators fabricates rather than failing — `energyEst` returns 1, `focusEst` 0 and
      `cohEst` NaN. The composite is null and `hrvReason` below names why. */
   const _hrvRefused = cRm == null || cSd == null;
   /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF EVERY SCORE SCALE. A series with no
      dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. Each
-     estimator then returns the end of its own range: `stressEst` 100, `hrvEst` 0, `energyEst` 1,
-     `focusEst` 0, `cohEst` 0. A reader sees maximal stress and no readiness, which describes the
-     scale's endpoint rather than the heart. The five scores refuse under their own name, and
+     estimator then returns the end of its own range: `energyEst` 1, `focusEst` 0, `cohEst` 0.
+     That describes the scale's endpoint rather than the heart. The three scores refuse under their own name, and
      `scoreReason` carries it to the banner. The variability rows above KEEP the measured zero, which
      is a real answer about a real series (§∅: a measured zero keeps its grade). */
   const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
   const _scoreRefused = _hrvRefused || _constantTrain;
-  const stress = _scoreRefused ? null : stressEst(cSd, cRm),
-    hrv = _scoreRefused ? null : hrvEst(cSd, cRm, cPn),
-    energy = _scoreRefused ? null : energyEst(cSd, cRm),
+  const energy = _scoreRefused ? null : energyEst(cSd, cRm),
     focus = _scoreRefused ? null : focusEst(cSd, cRm),
     coh = _scoreRefused ? null : cohEst(cRm, cSd);
   const satP = ans.psns >= 100,
@@ -19770,20 +19864,18 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const vo2b = alt.vo2base;
   const vo2a = lnrm == null || vo2b == null ? null : +vo2Adj(vo2b, lnrm).toFixed(1);
   const efc = _scoreRefused ? null : +efcIdx(energy, focus, coh).toFixed(1);
-  const crs = _r1(crsIdx(coh, cRm, cPn, stress), 4);
   const absV = _r1(absIdx(ans.psns, ans.sns), 3);
   /* `fe` divides by `ans.sns + 1`, and `null + 1 === 1` — so an absent sympathetic estimate silently
      became a divisor of 1 and `fe` came out equal to `focus`, a real-looking number derived from a
      measurement that does not exist (DA-V §2.6 F16, same family as absIdx above). */
-  const sfg = _scoreRefused ? null : stress - focus,
-    fe = _scoreRefused || ans.sns == null || !isFinite(ans.sns) ? null : +(focus / (ans.sns + 1)).toFixed(3);
+  const fe = _scoreRefused || ans.sns == null || !isFinite(ans.sns) ? null : +(focus / (ans.sns + 1)).toFixed(3);
   // PNS Efficiency = rMSSD/(SDNN·pNN50-fraction) — divide by the pNN50 FRACTION (cPn/100),
   // matching HRVDex's reference formula (hrvdex-dsp.js d_pns_eff). Omitting the /100 rendered
   // values 100× too small (0.0140 vs HRVDex's 1.3955 on identical RR truth). Guard mirrors
   // HRVDex: null below pNN50<1% (denominator collapse) or non-positive SDNN.
   const pnse = cPn >= 1 && cSd > 0 ? +(cRm / (cSd * (cPn / 100))).toFixed(4) : null;
   const otr = ans.psns && cPn ? +((ans.sns / ans.psns) * (100 / cPn)).toFixed(2) : null;
-  const rsa = +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2);
+  const rsa = sp.hf == null || !(cMeanRR > 0) ? null : +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2); // §∅ — a refused HF or mean interval gives no proxy, never 0
 
   progress(70, 'Advanced / research metrics…');
   /* A3 (Tern batch 69) — THE REFUSAL COVERS EVERY FIGURE OVER THE REFUSED SERIES. The whole-record
@@ -19941,8 +20033,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        number that says so stayed inside the function. The window road publishes the MEDIAN window
        span, which is the span each admitted band median was drawn over. */
     specSpanSec: sp.spanSec,
-    stress,
-    hrv,
     energy,
     focus,
     coherence: coh,
@@ -19974,9 +20064,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     altFactor, // `altitudeVO2` rounds the published factor; a second rounding here is how the roads drifted
     pb,
     efc,
-    crs,
     abs: absV,
-    sfg: _r1(sfg, 1),
     fe,
     pnse,
     otr,
@@ -20054,7 +20142,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   document.getElementById('sidebarDataCard').style.display = 'block';
   document.getElementById('sidebarDataInfo').innerHTML =
     escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
-  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + (clean.nArt ? ' · ' + clean.nArt + ' artifacts corrected (' + clean.pct + '%)' : ' · clean signal'));
+  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + ' · ' + pdSignalLine(lastResult));
   progress(100, 'Done');
   setTimeout(() => {
     document.getElementById('prog').classList.remove('show');

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="115f35864ec9" data-compute-hash="ca824305f023"><head>
+<html lang="en" data-manifest-hash="d6cd78e77255" data-compute-hash="8790d586c8a4"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-+nlRGV0ILVCtcnLDQysDJuqrJ4G0Lq+FDAMw0l9xkOE=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5PKh6lQMkyqRPlA89VBSqxHApaxmojfIQ1EBet0oghQ=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7FzEAxE+o66ABWcmKxukZRBbC8f7OodS1z+ZSkNGR54=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8lJuJBjfOgRFUHmdtBISLsaJ+5WZhgY+4+iTE2IRPTg=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MrEWJRI+vO1d6lYR5IgaVDhK2wNFLNnxbfRCaZlAHOI=' 'sha256-RrsR//tDBceSr5GgmL/qduKLV+U86gGXn5z1aRPV80o=' 'sha256-TQQvYaSbKxGUc++Ro47f+7Na1xNSjaVc8OUZDo4BNIk=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UYw2oDl4d1tjEJ8RTcl6mCkrxye4idBBggJVCGNNzzE=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-dAArCaC2V3bYYv8SzFPBcxgybOkn/Mn13k8eDI3tJ2U=' 'sha256-dhXeh7FeH0blkgi3JIW1UdHZgOEEBgeBPE/rnTcJKaA=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gHIiXBVmzUhQHMEn4Wu8kvqB4i2ZC7cGa4GdMGt9Nl8=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-+nlRGV0ILVCtcnLDQysDJuqrJ4G0Lq+FDAMw0l9xkOE=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5PKh6lQMkyqRPlA89VBSqxHApaxmojfIQ1EBet0oghQ=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7FzEAxE+o66ABWcmKxukZRBbC8f7OodS1z+ZSkNGR54=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-RrsR//tDBceSr5GgmL/qduKLV+U86gGXn5z1aRPV80o=' 'sha256-TQQvYaSbKxGUc++Ro47f+7Na1xNSjaVc8OUZDo4BNIk=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UYw2oDl4d1tjEJ8RTcl6mCkrxye4idBBggJVCGNNzzE=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gHIiXBVmzUhQHMEn4Wu8kvqB4i2ZC7cGa4GdMGt9Nl8=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -17254,7 +17254,7 @@ window.IntegratorDSP = {
          evidence of an RR stream. Without this veto a real H10 *_ACC.txt scored 0.6 here, won by default
          (nothing outranks it — unlike *_ECG.txt, which polar-h10-ecg outranks), and its Z-axis gravity
          rail (~973 mg) landed inside PulseDex's 300–2000 ms interval window: a gravity vector was
-         analyzed as a heart recording (HR 61.9 bpm, "overnight", stress 100, 36 stress_peak events).
+         analyzed as a heart recording (HR 61.9 bpm, "overnight", stress 100, 36 `stress_peak` events, which PulseDex no longer has).
          Veto by stream name AND by declared unit, so a renamed file is still refused. */
       if (/_(ACC|MAGN?|GYRO?|PPG|ECG)\b/i.test(name)) return 0;
       if (/\[\s*(mg|g|dps|uv|µv|nt|gauss)\s*\]/i.test(head)) return 0; // a declared NON-interval unit
@@ -38340,9 +38340,7 @@ __exports.HRVDex = window.HRVDex;
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
   const PD_WHOLE_ON_SHORT =
-    'ln(rMSSD)|Baevsky SI|Stress est|HRV Score|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|Cardiac CRS|ABS|Stress-Focus|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Stress|Energy|SDNN Z|Recov Index'.split(
-      '|'
-    );
+    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split('|');
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -38585,22 +38583,14 @@ __exports.HRVDex = window.HRVDex;
     };
   }
   // Welltory-style composite estimates — calibrated to 30+ Welltory readings (least-squares)
-  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. These five used to reach a number from nulls:
-     `stressEst(null, null)` read 107.68 and clamped to 100 (maximum stress), `hrvEst` 0, `energyEst`
+  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. These three used to reach a number from nulls: `energyEst`
      1, `focusEst` 0 because `Math.log(0)` is −Infinity, and `cohEst` NaN — or 100 over a zero SD,
      where `rm / 0` is Infinity. Each one is a published surface (`PulseDex._bare`), and a caller
      outside this file cannot tell a fabricated 100 from a measured one. Each guards the arguments it
-     READS, so `hrvEst` still answers from rMSSD alone. The two in-tree call sites keep their own
+     READS. The estimates of stress and of the HRV Score left on 2026-12-22 (#19919): each one was a
+     line on SDNN and rMSSD with no source. Do not bring them back. The two in-tree call sites keep their own
      `_hrvRefused` arm: it names the refusal in `hrvReason`, and the suite pins its shape. */
   const _estOk = (v) => typeof v === 'number' && isFinite(v);
-  function stressEst(sd, rm) {
-    if (!_estOk(sd) || !_estOk(rm)) return null;
-    return Math.round(Math.max(0, Math.min(100, 107.68 - 0.2525 * sd - 1.2295 * rm)));
-  } // R²=0.92 vs Welltory Stress(HRV)
-  function hrvEst(sd, rm, pn) {
-    if (!_estOk(rm)) return null;
-    return Math.round(Math.max(0, Math.min(100, 1.494 * rm - 13.37)));
-  } // calibrated to Welltory HRV Score: linear in rMSSD, R²=0.997
   function energyEst(sd, rm) {
     if (!_estOk(sd) || !_estOk(rm)) return null;
     return Math.round(Math.max(0, Math.min(100, 1.27 + 0.4314 * sd + 0.485 * rm)));
@@ -38665,62 +38655,88 @@ __exports.HRVDex = window.HRVDex;
   // Periodic-breathing index from the RR tachogram: power concentration in the
   // 0.01–0.05 Hz band (30–100 s cycle) relative to total LF/VLF — the cyclic-HR
   // signature of high-altitude periodic breathing / Cheyne-Stokes.
-  function periodicBreathingIndex(a) {
-    const N = a.length;
-    if (N < 120) return null;
-    const t = [];
-    let acc = 0;
-    for (let i = 0; i < N; i++) {
-      t.push(acc / 1000);
-      acc += a[i];
+  /* PDJ-2 (Rook #18940) — THE INDEX IS READ IN 5-MINUTE WINDOWS. One spectrum of the full night, read at
+     48 frequencies, missed a cycle with a fixed period: its narrow line fell between two of them, and the
+     index fell from 1 at 1 h to 0.2 at 8 h. In a window of 300 s, a grid of 1/(2·span) misses no line. The
+     three bands share that grid, so the band power is always a part of the total. */
+  const PB_WIN_SEC = 300;
+  /** The band powers of one window: detrended, with a Hann taper. @param {number[]} v */
+  function _pbWindow(v) {
+    const n = v.length,
+      t = new Float64Array(n),
+      x = new Float64Array(n);
+    let span = 0;
+    for (let i = 0; i < n; i++) {
+      t[i] = span;
+      span += v[i] / 1000;
     }
-    const dt = linfit(t, a),
-      x = a.map((v, i) => v - (dt.slope * t[i] + dt.intercept));
-    const band = (lo, hi) => {
-      let p = 0;
-      const nf = 48,
-        df = (hi - lo) / (nf - 1);
-      for (let k = 0; k < nf; k++) {
-        const w = 2 * Math.PI * (lo + k * df);
-        let cs = 0,
-          ss = 0,
-          cc = 0,
-          sc2 = 0;
-        for (let i = 0; i < N; i++) {
-          const c = Math.cos(w * t[i]),
-            s = Math.sin(w * t[i]);
-          cs += x[i] * c;
-          ss += x[i] * s;
-          cc += c * c;
-          sc2 += s * s;
-        }
-        p += ((cs * cs) / (cc || 1) + (ss * ss) / (sc2 || 1)) * 0.5 * df;
-      } // ×df → integrated power, bands comparable
-      return p;
-    };
-    const pb = band(0.01, 0.05),
-      lf = band(0.04, 0.15),
-      tot = band(0.003, 0.4);
-    /* ∅ API sweep F039 — a series with no power in any band has no band fraction. `|| 1` made the
-       undefined fraction read 0, so the index refuses as it does below 120 intervals. */
-    if (!(tot > 0)) return null;
-    const frac = Math.min(1, pb / tot);
-    return { frac: +frac.toFixed(3), strong: frac > 0.4 && pb > lf }; // PB dominates the low band
+    const dt = linfit(Array.from(t), v);
+    for (let i = 0; i < n; i++) x[i] = (v[i] - (dt.slope * t[i] + dt.intercept)) * (0.5 - 0.5 * Math.cos((2 * Math.PI * t[i]) / span));
+    const df = 1 / (2 * span);
+    let pb = 0,
+      lf = 0,
+      tot = 0;
+    for (let k = Math.ceil(0.003 / df); k * df <= 0.4; k++) {
+      const f = k * df,
+        w = 2 * Math.PI * f;
+      let cs = 0,
+        ss = 0;
+      for (let i = 0; i < n; i++) {
+        cs += x[i] * Math.cos(w * t[i]);
+        ss += x[i] * Math.sin(w * t[i]);
+      }
+      const p = cs * cs + ss * ss;
+      tot += p;
+      if (f >= 0.01 && f <= 0.05) pb += p;
+      if (f >= 0.04 && f <= 0.15) lf += p;
+    }
+    return { pb, lf, tot };
+  }
+  /** `frac` is the median band share of the windows, `strongShare` the share of windows that the band
+   *  dominates. `strong` needs half of them. @param {number[]} a clean intervals, ms */
+  function periodicBreathingIndex(a) {
+    if (a.length < 120) return null;
+    const segs = [];
+    let seg = [],
+      sec = 0;
+    for (let i = 0; i < a.length; i++) {
+      seg.push(a[i]);
+      sec += a[i] / 1000;
+      if (sec >= PB_WIN_SEC) {
+        segs.push(seg);
+        seg = [];
+        sec = 0;
+      }
+    }
+    if (!segs.length) segs.push(seg); // a record below 5 min is one window
+    const fr = [];
+    let nStrong = 0;
+    for (const s of segs) {
+      const w = _pbWindow(s);
+      /* ∅ API sweep F039 — a window with no power in any band has no band fraction. A series with no
+         such window has no index, as it has none below 120 intervals. */
+      if (!(w.tot > 1e-9)) continue;
+      const f = w.pb / w.tot;
+      fr.push(f);
+      if (f > 0.4 && w.pb > w.lf) nStrong++;
+    }
+    if (!fr.length) return null;
+    fr.sort((x, y) => x - y);
+    const h = fr.length >> 1,
+      frac = fr.length % 2 ? fr[h] : (fr[h - 1] + fr[h]) / 2,
+      strongShare = nStrong / fr.length;
+    return { frac: +frac.toFixed(3), strong: strongShare >= 0.5, strongShare: +strongShare.toFixed(3), windows: fr.length };
   }
   /* AN UNCOMPUTABLE INDEX IS `null`, NEVER 0 (DEEP-AUDIT-V §2.6 F16 — bug class 3).
-     These three shared one shape: a divide-by-zero / absent-input guard whose fallback was `0`, and
-     for every one of them 0 is a MEANINGFUL point on the scale the renderer grades against. So
+     These two share one shape: a divide-by-zero / absent-input guard whose fallback was `0`, and
+     for each of them 0 is a MEANINGFUL point on the scale the renderer grades against. So
      "cannot be computed" arrived at the user as a confident reading, at the wrong end:
          siCalc  0  -> "Baevsky SI 0"  graded ok   (<150 is ok)
-         crsIdx  0  -> "Cardiac CRS 0" graded bad  (>0.05 is ok)
          absIdx  0  -> "ABS 0.000"     graded ok   — the EXACT CENTRE of its -1..+1 scale,
                                         i.e. "perfectly balanced", from no measurement at all
      `absIdx` is the sharpest: `ansBalance` DELIBERATELY returns {sns:null, psns:null} when the
      HF/LF estimate is unusable, and `null + null === 0` is falsy, so the honest null upstream was
-     converted straight back into a fabricated reading one line later.
-     Note `crsIdx`'s guard also fires on a REAL stress of 0 (maximum relaxation — `stressEst` clamps
-     to [0,100] and genuinely reaches it), which the old code mapped to the WORST grade. Null is
-     right there too: the ratio is undefined, not zero. */
+     converted straight back into a fabricated reading one line later. */
   function siCalc(amo, mo, mx) {
     return mo && mx ? amo / (2 * (mo / 1000) * (mx / 1000)) : null;
   } // Baevsky SI — Mo & MxDMn in SECONDS (Welltory units)
@@ -38730,9 +38746,6 @@ __exports.HRVDex = window.HRVDex;
   // surfaced card). Do not reintroduce — the render rows, CSV columns and result fields are gone too.
   function efcIdx(en, fo, co) {
     return en * 0.4 + fo * 0.3 + co * 0.3;
-  }
-  function crsIdx(co, rm, pn, st) {
-    return st ? (co * rm * pn) / (st * 1000) : null; // see siCalc — undefined, not zero
   }
   function absIdx(ps, sn) {
     // Present-gate on the INPUTS, not on their sum: `null + null === 0` is falsy, which is exactly
@@ -40293,9 +40306,12 @@ __exports.HRVDex = window.HRVDex;
   /* THE JUMP LIMIT of the 20 % test, chosen on nsrdb, mitdb and made-up records, then held once
      against slpdb by a stamped read (PASS). The limit is PD_JUMP_SCALE times the quartile deviation
      of the quiet beat-to-beat differences, over PD_JUMP_QUIET of them, and never above PD_JUMP_CAP
-     of the local median. A difference is quiet when neither of its two intervals fails the old rule. */
+     of the local median. A difference is quiet when neither of its two intervals fails the old rule.
+     A strong swing in a short record leaves too few quiet differences. The scale then comes from all
+     differences between two intervals in range, and from PD_JUMP_MIN of them at least (PDJ-1). */
   const PD_JUMP_SCALE = 7,
     PD_JUMP_QUIET = 91,
+    PD_JUMP_MIN = 30,
     PD_JUMP_CAP = 0.4;
   /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
   const _pdPct = (w, p) => {
@@ -40305,19 +40321,24 @@ __exports.HRVDex = window.HRVDex;
     return w[lo] + (w[hi] - w[lo]) * (x - lo);
   };
   /** The per-beat jump limit. `d[i]` is vals[i] − vals[i−1], with d[0] = d[n] = 0. Null with fewer than
-   *  PD_JUMP_QUIET quiet differences: the caller then keeps the old rule.
+   *  PD_JUMP_MIN differences in range: the caller then keeps the old rule.
    *  @param {number[]} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
+   *  @param {Uint8Array} hard 1 where the interval is out of range
    *  @returns {{d:Float64Array, th:Float64Array}|null} */
-  function _pdJumpLimit(v, f, m) {
+  function _pdJumpLimit(v, f, m, hard) {
     const n = v.length,
-      d = new Float64Array(n + 1),
-      g = [];
+      d = new Float64Array(n + 1);
+    let g = [];
     for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
     for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    if (g.length < PD_JUMP_QUIET) {
+      g = [];
+      for (let i = 1; i < n; i++) if (!hard[i] && !hard[i - 1] && isFinite(d[i])) g.push(i);
+      if (g.length < PD_JUMP_MIN) return null;
+    }
     const L = g.length;
-    if (L < PD_JUMP_QUIET) return null;
-    const H = PD_JUMP_QUIET >> 1,
-      w = new Float64Array(PD_JUMP_QUIET),
+    const H = Math.min(PD_JUMP_QUIET >> 1, L - 1), // the reflection below needs H < L
+      w = new Float64Array(2 * H + 1),
       q = new Float64Array(L);
     for (let j = 0; j < L; j++) {
       for (let k = -H; k <= H; k++) {
@@ -40411,9 +40432,9 @@ __exports.HRVDex = window.HRVDex;
        Kestrel #18023, #18025). A person with strong rhythm changes moves 20 % from the local median in
        a smooth swing, and the old rule replaced those real beats. `_pdJumpLimit` takes the jump limit
        from the record's own quiet differences. An interval out of range is replaced as before. With
-       too few quiet differences the old rule applies. The RUN census below still reads `oldFlags`, so
+       fewer than PD_JUMP_MIN differences in range the old rule applies. The RUN census below still reads `oldFlags`, so
        a refusal of the old rule stays a refusal. */
-    const _jl = _pdJumpLimit(vals, oldFlags, meds);
+    const _jl = _pdJumpLimit(vals, oldFlags, meds, hard);
     for (let i = 0; i < n; i++) {
       if (!oldFlags[i]) continue;
       if (!hard[i] && _jl && Math.max(Math.abs(_jl.d[i]), Math.abs(_jl.d[i + 1])) <= _jl.th[i]) continue;
@@ -41135,8 +41156,13 @@ __exports.HRVDex = window.HRVDex;
   // → timing/coverage → classify → whole-record + windowed HRV → spectrum →
   // composites. Returns a lastResult-shaped object (the fields pdBuildNodeExport
   // reads), or null if there aren't ≥10 usable beats. No DOM, no profile/VO₂.
-  function pdComputeResult(input) {
-    const f = _pdNormalizeRRInput(input);
+  /* COH-L1 (Lark #19298) — THE WHOLE-RECORD VARIABILITY RULE, in one body. It cleans the beats, takes
+     out the refused runs, skips each difference beside a removed or premature beat, and reads the
+     refusal verdict. `pdComputeResult` calls it, and so does the cohort worker, which wants
+     rMSSD and SDNN and not the windows or the spectra (about 20 times the cost). Each lane held a
+     shorter copy, clean then rMSSD, so one planted night read 139.3 ms there and 49.2 on the page.
+     It takes a normalised frame. Null below 10 beats. */
+  function _pdBeatFamily(f) {
     if (!f.vals || f.vals.length < 10) return null;
     const cleanR = artifactClean(f.vals);
     const a = cleanR.clean,
@@ -41158,7 +41184,54 @@ __exports.HRVDex = window.HRVDex;
        `_hb`, so a premature beat cuts no stretch, no window and no pair census. */
     const _brkP = pdPrematureBreak(_brk, f.vals),
       _hbD = pdExcludeRuns(a, _brkP, cleanR.refusedRuns).brk;
+    /* ∅ CLOCK SEAM, THE RECORDED SEAMS AND THE CLEANER'S CONTAMINATION — ONE verdict, built by
+       the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
+       two-clock loop and its two bounds used to sit here, where the drop road could not reach them
+       (Tern batch 69 A1). */
+    /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
+    const _pdFlat = _pdFlatRunStats(a);
+    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
+    const _refuses = _drop.refuses;
+    return {
+      cleanR,
+      a,
+      N,
+      brk: _brk,
+      made: _made,
+      runEx: _runEx,
+      hv: _hv,
+      hb: _hb,
+      pairs: _pairs,
+      brkP: _brkP,
+      hbD: _hbD,
+      flat: _pdFlat,
+      drop: _drop,
+      meanRR: mean(a),
+      sdnn: _refuses ? null : std(_hv),
+      rmssd: _refuses ? null : rmssd(_hv, _hbD)
+    };
+  }
+  /* The same rule over any input `computeResult` takes, with the reason beside the values. */
+  function pdBeatMetrics(input) {
+    const f = _pdNormalizeRRInput(input);
+    const m = _pdBeatFamily(f);
+    if (!m) return null;
+    return {
+      nBeats: m.N,
+      artifactPct: m.cleanR.pct,
+      beatsExcluded: m.runEx.excludedBeats,
+      meanRR: m.meanRR,
+      sdnn: m.sdnn,
+      rmssd: m.rmssd,
+      hrvReason: m.drop.reason
+    };
+  }
 
+  function pdComputeResult(input) {
+    const f = _pdNormalizeRRInput(input);
+    const _fam = _pdBeatFamily(f);
+    if (!_fam) return null;
+    const { cleanR, a, N, brk: _brk, made: _made, runEx: _runEx, hv: _hv, hb: _hb, pairs: _pairs, brkP: _brkP, hbD: _hbD, flat: _pdFlat, drop: _drop } = _fam;
     /* ── ENVELOPE vs DATA (NODE-EXPORT-DURATION-SEMANTICS-FOLLOWUPS-II §1) ──────────────────────
        `beatTimes` has two branches: with timestamps it returns a wall SPAN, without them it cumulates
        RR. So `durSec` silently changed meaning between branches, and `coverage` was initialised to
@@ -41207,13 +41280,6 @@ __exports.HRVDex = window.HRVDex;
     const mode = cls.mode;
     const longRec = mode === 'overnight' || mode === 'continuous';
 
-    /* ∅ CLOCK SEAM, THE RECORDED SEAMS AND THE CLEANER'S CONTAMINATION — ONE verdict, built by
-       the one body both roads call (`pdDropVerdict`, beside the detectors it composes). The
-       two-clock loop and its two bounds used to sit here, where the drop road could not reach them
-       (Tern batch 69 A1). */
-    /* 142 F1 — the tripwire and the refusal, both read from the CLEANED series the metrics use. */
-    const _pdFlat = _pdFlatRunStats(a);
-    const _drop = pdDropVerdict(a, f.tsMs, f, { runRefuses: _runEx.refuses, zeroVariance: _pdZeroVariance(_hv) });
     const _pdZeroVar = _drop.zeroVariance === true;
     const _recordSplit = _drop.recordSplit;
     /* …AND THE SEAMS THE BOX RECORDED AT ARRIVAL, which the interval-vs-stamp cross-check above
@@ -41240,9 +41306,9 @@ __exports.HRVDex = window.HRVDex;
        records paying for once. The VARIABILITY metrics are what span the seam, and those refuse —
        the same split PpgDex makes, where `_clockSeam` nulls the CVHR index with `reason:'clock-seam'`
        and leaves the rest of the record alone. */
-    const meanRR = mean(a),
-      sdnn = _pdRefuses ? null : std(_hv),
-      rm = _pdRefuses ? null : rmssd(_hv, _hbD),
+    const meanRR = _fam.meanRR,
+      sdnn = _fam.sdnn,
+      rm = _fam.rmssd,
       pn = _pdRefuses ? null : pnn50(_hv, _hbD),
       pn20 = _pdRefuses ? null : pnn20(_hv, _hbD),
       hra = _pdRefuses ? null : hraIndices(_hv, _hbD);
@@ -41251,7 +41317,6 @@ __exports.HRVDex = window.HRVDex;
     let win = null,
       dispRm = rm,
       dispSd = sdnn,
-      dispPn = pn,
       repSeg = _hv,
       repBrk = _hb,
       repTMin = null,
@@ -41263,8 +41328,7 @@ __exports.HRVDex = window.HRVDex;
       win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk, brkD: _brkP });
       if (win.wins.length >= 3) {
         const rmA = win.wins.map((w) => w.rmssd),
-          sdA = win.wins.map((w) => w.sdnn),
-          pnA = win.wins.map((w) => w.pnn);
+          sdA = win.wins.map((w) => w.sdnn);
         /* 142 F1 — THE WINDOW MEDIANS CANNOT REPAIR THIS ONE. The other three refusals drop the
            windows they describe, so a median over the windows that remain is a real measurement
            and §2e below is right to let it stand. A flat record has no such window: every window
@@ -41288,7 +41352,6 @@ __exports.HRVDex = window.HRVDex;
         const _pdNoMedian = _pdZeroVar || _pdDiscont;
         dispRm = _pdNoMedian ? null : _rmMedian;
         dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
-        dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
         let bi = 0,
           bd = Infinity;
         for (let i = 0; i < rmA.length; i++) {
@@ -41400,8 +41463,7 @@ __exports.HRVDex = window.HRVDex;
        number against its own note, and wiring `meanRR` disagrees with both siblings. A test group
        pins the convention, so a later session reads this note first. */
     const cSd = longRec ? dispSd : sdnn,
-      cRm = longRec ? dispRm : rm,
-      cPn = longRec ? dispPn : pn;
+      cRm = longRec ? dispRm : rm;
     /* §2e: the composites refuse on the SAME refusal, and `cRm == null` is the test because the
        window medians above can put a number back where the whole-record statistic refused. Two of the
        three refusal reasons carry into those medians and the third drops its own windows:
@@ -41412,14 +41474,11 @@ __exports.HRVDex = window.HRVDex;
            (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
            composites compute from the median over the windows the run did not touch. The earlier
            form kept those windows, and a median over them held intervals this file manufactured.
-       Feeding null into the estimators fabricates: stressEst → 100 (the
-       1.2295*null term vanishes into the clamp), hrvEst → 0, energyEst → 1, focusEst → 0,
+       Feeding null into the estimators fabricates: energyEst → 1, focusEst → 0,
        cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
        below) explains it. */
     const _hrvRefused = cRm == null || cSd == null;
-    const stress = _hrvRefused ? null : stressEst(cSd, cRm),
-      hrv = _hrvRefused ? null : hrvEst(cSd, cRm, cPn),
-      energy = _hrvRefused ? null : energyEst(cSd, cRm),
+    const energy = _hrvRefused ? null : energyEst(cSd, cRm),
       focus = _hrvRefused ? null : focusEst(cSd, cRm),
       coh = _hrvRefused ? null : cohEst(cRm, cSd);
     const sdsdv = sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
@@ -41595,8 +41654,6 @@ __exports.HRVDex = window.HRVDex;
          number that says so stayed inside the function. The window road publishes the MEDIAN window
          span, which is the span each admitted band median was drawn over. */
       specSpanSec: sp.spanSec,
-      stress,
-      hrv,
       energy,
       focus,
       coherence: coh,
@@ -41646,10 +41703,12 @@ __exports.HRVDex = window.HRVDex;
     };
   }
 
-  // Windowed vagal-withdrawal + sympathetic-stress events from a result object.
+  // Windowed vagal-withdrawal events from a result object.
   // Lifted verbatim from pulsedex-app.js exportGanglior so the app, the unifier and
   // OverDex emit a byte-identical event set (relative+absolute hrv_drop floor,
-  // stress_peak windows, and the short-reading single-event branch — §2 parity).
+  // and the short-reading single-event branch — §2 parity).
+  // `stress_peak` left with the Stress score (owner 2026-12-23, #19919): its test and its confidence
+  // read that score alone. An old export that holds the event still loads.
   /* EVC-1 (Shrike 288 F3) · AN EVENT NOBODY COULD PLACE IS COUNTED, NEVER DROPPED IN SILENCE.
      The whole body sat under `if (t0 != null)`, so a recording with `t0Source: 'none'` returned `[]`
      before it read the window list, and the export published that empty array with no count. An
@@ -41687,8 +41746,7 @@ __exports.HRVDex = window.HRVDex;
              then Infinity. */
           med = rms[Math.floor(rms.length / 2)];
         wins.forEach((w) => {
-          const tMs = t0 == null ? null : t0 + w.tMin * 60000,
-            st = stressEst(w.sdnn, w.rmssd);
+          const tMs = t0 == null ? null : t0 + w.tMin * 60000;
           if (med > 0 && w.rmssd < 0.7 * med && w.rmssd < 25) {
             if (tMs == null) _wh['no-date-anchor']++;
             else
@@ -41701,36 +41759,9 @@ __exports.HRVDex = window.HRVDex;
                 meta: { rmssd: w.rmssd, medianRMSSD: +med.toFixed(1), hr: w.hr, position: null }
               });
           }
-          /* ∅ N1-34's sibling on the EVENT road. `w.sdnn` is nullable, and `stressEst(null, rmssd)`
-             used to answer 107.68 − 1.2295·rmssd — 76.9 at an rMSSD of 25 — so a window whose SDNN
-             refused published a `stress_peak` impulse onto the bus from one measured number and one
-             absent one. The estimator answers null now, and this road emits nothing. */
-          if (st != null && st >= 70) {
-            if (tMs == null) _wh['no-date-anchor']++;
-            else
-              ev.push({
-                tMs,
-                t: _pdClockS(tMs),
-                impulse: 'stress_peak',
-                node: 'PulseDex',
-                conf: +Math.max(0.4, Math.min(0.92, (st - 50) / 50)).toFixed(2),
-                meta: { stress: st, rmssd: w.rmssd, sdnn: w.sdnn, position: null }
-              });
-          }
         });
       } else if (r.rmssd != null) {
-        if (r.stress >= 70) {
-          if (t0 == null) _wh['no-date-anchor']++;
-          else
-            ev.push({
-              tMs: t0,
-              t: _pdClockS(t0),
-              impulse: 'stress_peak',
-              node: 'PulseDex',
-              conf: +Math.max(0.4, Math.min(0.92, (r.stress - 50) / 50)).toFixed(2),
-              meta: { stress: r.stress, rmssd: r.rmssd, position: null }
-            });
-        } else if (r.rmssd < 20) {
+        if (r.rmssd < 20) {
           if (t0 == null) _wh['no-date-anchor']++;
           else ev.push({ tMs: t0, t: _pdClockS(t0), impulse: 'hrv_drop', node: 'PulseDex', conf: 0.55, meta: { rmssd: r.rmssd, sdnn: r.sdnn, position: null } });
         }
@@ -42007,7 +42038,13 @@ __exports.HRVDex = window.HRVDex;
          rather than an empty array a consumer would read as "measured, and flat". */
       ...(_pdEpochs.length ? { timeseries: { epochs: _pdEpochs } } : {}),
       // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
-      summary: { stress: r.stress, hrvScore: r.hrv, energy: r.energy, focus: r.focus, snsBal: r.snsBal, psnsBal: r.psnsBal, artifactPct: r.artifactPct ?? null },
+      summary: {
+        energy: r.energy,
+        focus: r.focus,
+        snsBal: r.snsBal,
+        psnsBal: r.psnsBal,
+        artifactPct: r.artifactPct ?? null
+      },
       ganglior_events: ev,
       nEventsWithheld: _evWh.n,
       eventsWithheldByReason: _evWh.byReason,
@@ -42131,6 +42168,7 @@ __exports.HRVDex = window.HRVDex;
     return pdBuildNodeExport(r, { provenance: opts.provenance !== undefined ? opts.provenance : null, kernel: opts.kernel || null, ingest: opts.ingest || undefined, generated: opts.generated });
   };
   PulseDex.computeResult = pdComputeResult;
+  PulseDex.beatMetrics = pdBeatMetrics; // COH-L1 — the whole-record rule alone, for the cohort lanes
   PulseDex.buildNodeExport = pdBuildNodeExport;
   PulseDex.buildSummaryExport = pdBuildSummaryExport;
   PulseDex.eventsFromResult = pdEventsFromResult;
@@ -42192,8 +42230,6 @@ __exports.HRVDex = window.HRVDex;
     lfHf,
     nu,
     ansBalance,
-    stressEst,
-    hrvEst,
     energyEst,
     focusEst,
     cohEst,
@@ -42204,7 +42240,6 @@ __exports.HRVDex = window.HRVDex;
     periodicBreathingIndex,
     siCalc,
     efcIdx,
-    crsIdx,
     absIdx,
     linfit,
     dfaAlpha1,
@@ -50822,12 +50857,17 @@ __exports.GlucoDex = window.GlucoDex;
   //  loss is ≥ 5 samples (the host's 40 ms floor), while a healthy stream's steps are uniform to well
   //  under one period (Verity sensor-ns spread is ±370 ns on a 5.67 ms step), so nothing legitimate
   //  lands in between. O(n + beats) via a prefix count — no per-interval rescan.
-  /* MULTINIGHT-CORPUS-FINDINGS §2 — an interval series is ALTERNATING, not autonomic, when its
-     successive-difference dispersion exceeds its overall dispersion. Over a whole night that
-     ordering is impossible physiologically: rMSSD measures beat-to-beat change, sdnnRobust the
-     spread those beats live in, so rMSSD > sdnnRobust means consecutive intervals swing further
-     than the distribution they are drawn from — the signature of a detector emitting short/long
-     pairs (intermittent dicrotic-notch locking), not of a heart.
+  /* MULTINIGHT-CORPUS-FINDINGS §2 — the successive-difference dispersion of an interval series
+     exceeds its overall dispersion. rMSSD measures the beat-to-beat change, sdnnRobust the spread
+     those beats live in, so rMSSD > sdnnRobust means that consecutive intervals swing further than
+     the distribution they are drawn from.
+     #19018 (Tern #19037, #19776) — TWO CAUSES GIVE THIS ORDER, AND THE TEST CANNOT TELL WHICH. A
+     detector that emits short/long pairs (intermittent dicrotic-notch locking) gives it. Fast
+     breathing at a slow heart rate gives it too: clean synthetic records at 45 to 60 bpm with 15 to
+     20 breaths per minute read rMSSD above sdnnRobust with no detector error. The comment here said
+     that the order is impossible for a heart; that was wrong. The flag thus means "the short-term
+     value is not certain", and never "an artifact". A second LED does not decide it: noise that the
+     LEDs share reads as agreement (measured on synthetic records, #19776).
 
      Compared against `sdnnRobust` rather than `sdnn` on purpose: whole-record `sdnn` runs high on
      optical through SDANN/baseline-wander inflation, which would mask the very violation this
@@ -51368,6 +51408,7 @@ __exports.GlucoDex = window.GlucoDex;
     }
     return mask;
   }
+  const PPG_CVHR_MIN_REC_S = 90 * 60; // the overnight tier of `analyze`, the length the app note and the guide state
   function cvhrFromNN(nn, tt, activeSec, spansGap) {
     const N = nn.length;
     /* ── EVERY REFUSAL NAMES ITSELF, WITH THE QUANTITY AND THE BOUND (§∅, residue
@@ -55620,7 +55661,7 @@ __exports.GlucoDex = window.GlucoDex;
         r1(td.rmssd) +
         ' ms exceeds sdnnRobust ' +
         r1(sdnnRobust) +
-        ' ms, which a whole night cannot do physiologically; the interval series is alternating (detector artifact, not autonomic tone) → whole-record short-term HRV unusable; use per-5-min epochs[] and prefer a chest-ECG leg'
+        ' ms. Two causes give this order: detector errors that alternate short and long intervals, or fast breathing at a slow heart rate. This test cannot tell which one → the whole-record short-term HRV is not certain; use per-5-min epochs[] and prefer a chest-ECG leg'
       : analyzablePct == null
         ? cleanBeatPct == null
           ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
@@ -58152,14 +58193,23 @@ __exports.GlucoDex = window.GlucoDex;
       // is NOT an AHI and never becomes one: the Integrator corroborates it and NAMES the source; the
       // ONLY published AHI stays OxyDex's ahiEst (§3.1 (b) owner decision). cvhrIndex=0 = none detected
       // (a real reading, not "absent"), so it is emitted verbatim, never nulled to a sentinel.
+      /* #19488 item 4 — THE SCREEN NEEDS THE OVERNIGHT TIER, AND THE EXPORT NOW SAYS SO. The app note
+         and the guide state that the CVHR screen needs 90 min. The only floor was 120 s, so a
+         4-minute record sent `cvhrIndex: 0` to the Integrator, and 0 reads as "none found". Below
+         the tier the published index is null with the reason. `cvhrEvents` stays: it is a count
+         over the record and makes no claim per hour. `analyze` keeps its own index for the app. */
+      const _cvTier = r.durSec >= PPG_CVHR_MIN_REC_S;
+      const _cvIdx = _cvTier && r.cvhrIndex != null ? r.cvhrIndex : null;
+      const _cvWhy =
+        !_cvTier && r.cvhrIndex != null ? 'record ' + Math.floor(r.durSec / 6) / 10 + ' min < ' + PPG_CVHR_MIN_REC_S / 60 + ' min — the CVHR screen needs the overnight tier' : r.cvhrReason;
       out.apnea = {
-        cvhrIndex: r.cvhrIndex != null ? r.cvhrIndex : null,
+        cvhrIndex: _cvIdx,
         cvhrEvents: r.cvhrEvents != null ? r.cvhrEvents : null,
         /* WHICH HOURS the index divided by (F3 port) — attached only when the index was computed, so
            a refusal carries no basis it does not have. The Integrator reads this block from BOTH
            nodes; without the denominator a consumer cannot tell a 5 /h from a 40 % covered night
            apart from a 5 /h from a clean one. */
-        ...(r.cvhrIndex != null && r.cvhrDenomSec > 0 ? { cvhrHours: +(r.cvhrDenomSec / 3600).toFixed(2) } : {}),
+        ...(_cvIdx != null && r.cvhrDenomSec > 0 ? { cvhrHours: +(r.cvhrDenomSec / 3600).toFixed(2) } : {}),
         /* 🔴 AND WHY, WHEN THERE IS NO INDEX. Naming the guards is inert without this line: `analyze`
            carries `cvhrReason`, and this block — the one the Integrator actually reads
            (`json.apnea.cvhrIndex`) — did not forward it, so every refusal reached a consumer as a bare
@@ -58167,7 +58217,7 @@ __exports.GlucoDex = window.GlucoDex;
            index is null carried NO reason for that reason, not because the guard was silent. Same
            condition as `cvhrHours` above and for the same reason — attached only when it applies, so a
            night with an index carries no field it does not need. */
-        ...(r.cvhrIndex == null && r.cvhrReason ? { cvhrReason: r.cvhrReason } : {}),
+        ...(_cvIdx == null && _cvWhy ? { cvhrReason: _cvWhy } : {}),
         cvhrMethod: 'CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)',
         cvhrTier: 'emerging'
       };
@@ -83159,7 +83209,7 @@ __exports.CPAPDex = window.CPAPDex;
   // ── RR SignalFrame → ganglior.node-export via PulseDex's PUBLIC headless compute ──
   // Hand the normalized frame to PulseDex.compute() on the co-loaded host, which runs
   // PulseDex's real artifact-clean + windowed HRV + the full event windowing (hrv_drop
-  // + stress_peak + short branch) — the SAME path PulseDex.html's exportGanglior uses.
+  // + short branch) — the SAME path PulseDex.html's exportGanglior uses.
   function emitRRNodeExport(frame, pw) {
     var refused = _refusal(frame);
     if (refused) return refused;
@@ -83923,7 +83973,11 @@ __exports.CPAPDex = window.CPAPDex;
   /* Shares are a ratio of floats; the brief states the tolerance, so it lives here and not in a caller. */
   var SHARE_TOL = 1e-9;
   var SHA_RE = /^[0-9a-f]{7,40}$/;
-  var ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+  var ISO_UTC_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/;
+  /* A producer can add a field that explains (`axis`, `bands`, `census`), and such a field can hold a word of
+     the enum: `lastGood: "PASS"` is history. A field whose NAME states a result cannot, because a reader who
+     opens it reads a SECOND STATUS. These are the names, in lower case; the key is compared in any case. */
+  var RESULT_NAMES = ['verdict', 'outcome', 'state', 'result_status', 'overall'];
 
   function _isObj(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v);
@@ -83933,6 +83987,21 @@ __exports.CPAPDex = window.CPAPDex;
   }
   function _nonEmpty(s) {
     return typeof s === 'string' && s.trim().length > 0;
+  }
+
+  /* The pattern alone accepts month 99. `Date` rolls such a stamp or refuses it, so only a real one comes back
+     as it was written. */
+  function _isInstant(s) {
+    var m = ISO_UTC_RE.exec(typeof s === 'string' ? s : '');
+    if (!m) return false;
+    var d = new Date(m[1] + 'Z');
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 19) === m[1];
+  }
+  function _meets(value, cr) {
+    if (cr.direction === 'lte') return value <= cr.threshold;
+    if (cr.direction === 'gte') return value >= cr.threshold;
+    if (cr.direction === 'eq') return value === cr.threshold;
+    return value >= cr.threshold[0] && value <= cr.threshold[1];
   }
 
   /**
@@ -84067,6 +84136,13 @@ __exports.CPAPDex = window.CPAPDex;
       else push('status must be one of ' + STATUSES.join('|') + ', got ' + JSON.stringify(st) + ' (no eighth value, no synonyms)');
     }
 
+    // ── one status, in one place ─────────────────────────────────────────────────────────────
+    checked.push('one status');
+    Object.keys(obj).forEach(function (k) {
+      if ((RESULT_NAMES.indexOf(k.toLowerCase()) >= 0 || (k !== 'status' && k.toLowerCase() === 'status')) && typeof obj[k] === 'string' && STATUSES.indexOf(obj[k].trim().toUpperCase()) >= 0)
+        push('"' + k + '": ' + JSON.stringify(obj[k]) + ' is a second status — `status` is the only field that decides');
+    });
+
     // ── scope: internal | publishable — required; absence does not default (a verdict that has not
     //    said whether it may be quoted has not decided) ─────────────────────────────────────────
     checked.push('scope');
@@ -84087,6 +84163,7 @@ __exports.CPAPDex = window.CPAPDex;
 
     // ── criterion: named, pre-stated, with unit + direction ──────────────────────────────────
     var cr = obj.criterion;
+    var bandOk = false;
     if (!_isObj(cr)) push('criterion missing — the rule the verdict applied, written BEFORE the measurement');
     else {
       checked.push('criterion');
@@ -84098,7 +84175,11 @@ __exports.CPAPDex = window.CPAPDex;
         if (!_nonEmpty(cr.thresholdReason)) push('a null criterion.threshold must carry a non-empty criterion.thresholdReason');
       } else if (cr.direction === 'within') {
         if (!Array.isArray(cr.threshold) || cr.threshold.length !== 2 || !cr.threshold.every(Number.isFinite)) push('criterion.threshold for direction "within" must be a finite [lo, hi] pair');
-      } else if (typeof cr.threshold !== 'number' || !Number.isFinite(cr.threshold)) push('criterion.threshold must be a finite number, got ' + JSON.stringify(cr.threshold));
+        else if (cr.threshold[0] > cr.threshold[1])
+          push('criterion.threshold for direction "within" has its low limit ' + cr.threshold[0] + ' above its high limit ' + cr.threshold[1] + ', so no value can meet it');
+        else bandOk = true;
+      } else if (typeof cr.threshold === 'number' && Number.isFinite(cr.threshold)) bandOk = DIRECTIONS.indexOf(cr.direction) >= 0;
+      else push('criterion.threshold must be a finite number, got ' + JSON.stringify(cr.threshold));
       if (typeof cr.unit !== 'string') push('criterion.unit must be a string (use "" for a dimensionless count, never omit it)');
     }
 
@@ -84123,6 +84204,20 @@ __exports.CPAPDex = window.CPAPDex;
       if (!reasonOk) push('UNKNOWN requires reason — what could not be decided, and why');
     }
 
+    if ((st === 'PASS' || st === 'FAIL' || st === 'SHORTFALL') && _isObj(obj.result) && Object.keys(obj.result).length === 0) push(st + ' carries an empty result — it names no measured quantity');
+
+    /* ── the result against the criterion ─────────────────────────────────────────────────────
+       A result holds free names, so this leg can read it only when a producer names the judged quantity after
+       its criterion: `result[criterion.name]`. Then a PASS must hold a number there, and the number must meet
+       the threshold. Without that name the PASS stays a statement of the producer, and `checked` does not list
+       this leg. A FAIL is not held here: a gate can fail on a control while its main figure meets the line. */
+    if (st === 'PASS' && bandOk && _isObj(obj.result) && _nonEmpty(cr.name) && Object.prototype.hasOwnProperty.call(obj.result, cr.name)) {
+      checked.push('result against criterion');
+      var got = obj.result[cr.name];
+      if (typeof got !== 'number' || !Number.isFinite(got)) push('PASS holds ' + JSON.stringify(got) + ' at result.' + cr.name + ' — the judged quantity must be a finite number');
+      else if (!_meets(got, cr)) push('PASS contradicts its own criterion: result.' + cr.name + ' is ' + got + ', and the rule is ' + cr.direction + ' ' + JSON.stringify(cr.threshold));
+    }
+
     // ── contributions: OPTIONAL. A fused figure says which input moved it ───────────────────
     //    Absent from a verdict that attributes nothing, so no existing producer gains a leg: the
     //    `checked[]` denominator grows only for an object that carries the block.
@@ -84145,10 +84240,11 @@ __exports.CPAPDex = window.CPAPDex;
     if (!_isObj(pb)) push('producedBy missing — {tool, commit}');
     else {
       if (!_nonEmpty(pb.tool)) push('producedBy.tool must name the tool');
-      if (pb.commit !== null && !SHA_RE.test(String(pb.commit || ''))) push('producedBy.commit must be a 7–40 hex sha, or null with the reason in `commitReason` when the tree is not a checkout');
+      if (pb.commit !== null && !(typeof pb.commit === 'string' && SHA_RE.test(pb.commit)))
+        push('producedBy.commit must be a 7–40 hex sha, or null with the reason in `commitReason` when the tree is not a checkout');
       if (pb.commit === null && !_nonEmpty(pb.commitReason)) push('producedBy.commit is null without producedBy.commitReason (∅: say why)');
     }
-    if (!ISO_UTC_RE.test(String(obj.at || ''))) push('at must be a real UTC instant, ISO-8601 with Z — this is provenance of the RUN, not a floating recording time');
+    if (!_isInstant(obj.at)) push('at must be a real UTC instant, ISO-8601 with Z — this is provenance of the RUN, not a floating recording time');
 
     return { ok: errors.length === 0, errors: errors, checked: checked };
   }

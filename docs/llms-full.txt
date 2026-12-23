@@ -300,12 +300,15 @@ vendor file ─▶ [INGEST: detect + parse vendor format] ─▶ SignalFrame ─
                                                             clock-normed)                                  ganglior.node-export)
 ```
 
-- A **node** (one Dex) analyzes exactly one signal and never imports another node. Nodes converge ONLY
+- A **node** (one Dex) analyzes exactly one signal and does not import another node (one exception:
+  EEGDex loads `cpapdex-edf.js` to read an EDF header). Nodes converge ONLY
   through the **`ganglior.node-export`** JSON contract on the **Ganglior** bus.
 - The **Integrator** reads those exports and fuses them (HRV consensus, apnea/PB corroboration, …). It
   is a *consumer that sits on top* — delete it and every node still works.
-- **DSP/INGEST never touch the DOM.** A signal can come from many vendors; one **adapter** normalizes
-  one vendor format → one **`SignalFrame`**; DSP only ever sees a `SignalFrame`. New vendor = one new
+- **DSP/INGEST do not touch the DOM** (known exceptions: some `document.` lines in `oxydex-dsp.js` and
+  `hrvdex-dsp.js`). A signal can come from many vendors; one **adapter** normalizes
+  one vendor format → one **`SignalFrame`**; the DSP sees a `SignalFrame` (`motiondex-dsp.js` and
+  `eegdex-dsp.js` still parse their own files). New vendor = one new
   adapter file, not a node edit.
 
 The moat is the offline single-file build: every app is `<App>.src.html` + external `*.js`, bundled to
