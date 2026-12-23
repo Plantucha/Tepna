@@ -169,8 +169,9 @@
       .replace(/^["']|["']$/g, '');
     if (!s) return null;
     var m;
-    // 1. all-digits epoch (ms or s) — but not a 14-digit YYYYMMDDHHMMSS run (step 4b)
-    if (/^\d{10,13}$/.test(s)) return _ckNumEpoch(parseInt(s, 10));
+    // 1. all-digits epoch: 10 digits of seconds or 13 of milliseconds. A run of 12 digits is a compact
+    // stamp with no seconds: as an epoch, `202603010730` gives 1976. A run of 11 fits neither unit.
+    if (/^(?:\d{10}|\d{13})$/.test(s)) return _ckNumEpoch(parseInt(s, 10));
     // 2. ISO-8601 WITH explicit zone (Z or ±HH:MM): zone authoritative, re-express as local wall clock
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?\s*(Z|[+-]\d{2}:?\d{2})$/);
     if (m) {
@@ -531,6 +532,18 @@
      ~100 % concentrated when nothing interrupts it; one counter reset, a repeated stamp or a doubled
      delta drops a genuinely fabricated stream to 79 %. Do not raise this back toward 99 %. */
   var CK_AXIS_DRAWN_SHARE = 0.67;
+  /* A COUNTER WHOSE PERIOD IS NO WHOLE NUMBER OF NANOSECONDS has no single delta. `round(i × 1e9/130)`
+     gives two values 1 ns apart, and the subtraction in float milliseconds splits each of them again:
+     a pure counter at 130 Hz then reads a share as low as 0.24. So a second share counts the deltas on the
+     nanosecond grid, with the larger of the two adjacent values added to the top one. It has its own
+     limit, because the grid also joins values that a real clock keeps apart.
+     Measured over 1898 anchor axes of the parsers (nights to 2026-08-24, axes with 20 deltas or more):
+         chest strap and wrist optical (1771)  grid share  max  0.607
+         ring finger-optical            (127)  25 at 0.882 or more, 4 at 0.517 to 0.786, 98 below 0.50
+     and over 1284 arrival sidecars with a real clock: max 0.714. The first share finds 6 of those 25.
+     0.85 lies between 0.786 and 0.882. The 4 ring axes in the middle hold 28 to 62 deltas and stay
+     unjudged: too few deltas to tell a counter with resets from a clock. */
+  var CK_AXIS_DRAWN_GRID_SHARE = 0.85;
 
   function _ckMedian(v) {
     var s = v.slice().sort(function (a, b) {
@@ -812,6 +825,7 @@
     /* Is the DEVICE column a clock at all? (See CK_AXIS_DRAWN_SHARE.) Concentration of the device's
        own inter-sample deltas — computed from the anchors already in hand, no extra input. */
     var _dTally = Object.create(null),
+      _nsTally = Object.create(null),
       _dTotal = 0,
       _dTop = 0;
     for (var dq = 1; dq < n; dq++) {
@@ -819,9 +833,18 @@
       var dc = (_dTally[dk] = (_dTally[dk] || 0) + 1);
       _dTotal++;
       if (dc > _dTop) _dTop = dc;
+      var nk = Math.round((pts[dq].d - pts[dq - 1].d) * 1e6);
+      _nsTally[nk] = (_nsTally[nk] || 0) + 1;
+    }
+    var _nsTop = 0;
+    for (var gk in _nsTally) {
+      var gc = _nsTally[gk] + Math.max(_nsTally[+gk - 1] || 0, _nsTally[+gk + 1] || 0);
+      if (gc > _nsTop) _nsTop = gc;
     }
     var drawnShare = _dTotal > 0 ? _dTop / _dTotal : 0;
-    var deviceDrawn = _dTotal > 0 && drawnShare >= CK_AXIS_DRAWN_SHARE;
+    var drawnGridShare = _dTotal > 0 ? _nsTop / _dTotal : 0;
+    var _drawnByShare = drawnShare >= CK_AXIS_DRAWN_SHARE;
+    var deviceDrawn = _dTotal > 0 && (_drawnByShare || drawnGridShare >= CK_AXIS_DRAWN_GRID_SHARE);
     /* `deviceDrawn` is published ADDITIVELY and does NOT gate `independent` — the same discipline the
        spread flag itself shipped under ("ok and ppm are untouched, so every existing consumer behaves
        exactly as before"). Folding it in was tried and reverted: a SYNTHETIC fixture legitimately uses
@@ -1118,6 +1141,7 @@
       /* Published so the `independent` call is checkable rather than trusted — the same reason
          `spreadMs` is published beside it. */
       drawnShare: drawnShare,
+      drawnGridShare: drawnGridShare,
       deviceDrawn: deviceDrawn,
       inertReason: independent
         ? null
@@ -1126,9 +1150,9 @@
          answers "is the DEVICE column a clock". Both can be non-null; neither implies the other. */
       drawnReason: deviceDrawn
         ? 'device axis is DRAWN — ' +
-          (drawnShare * 100).toFixed(2) +
-          ' % of inter-sample deltas share one value (≥ ' +
-          (CK_AXIS_DRAWN_SHARE * 100).toFixed(0) +
+          ((_drawnByShare ? drawnShare : drawnGridShare) * 100).toFixed(2) +
+          (_drawnByShare ? ' % of inter-sample deltas share one value (≥ ' : ' % of inter-sample deltas share one value or its 1 ns neighbour (≥ ') +
+          ((_drawnByShare ? CK_AXIS_DRAWN_SHARE : CK_AXIS_DRAWN_GRID_SHARE) * 100).toFixed(0) +
           ' %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against'
         : null,
       /* Linear between anchors; FLAT outside them. Flat, not extrapolated: past the last anchor there

@@ -228,7 +228,7 @@
       .replace(/^["']|["']$/g, '');
     if (!s) return null;
     var m;
-    if (/^\d{10,13}$/.test(s)) return _ckNumEpoch(parseInt(s, 10));
+    if (/^(?:\d{10}|\d{13})$/.test(s)) return _ckNumEpoch(parseInt(s, 10));
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?\s*(Z|[+-]\d{2}:?\d{2})$/);
     if (m) {
       var of = m[8] === 'Z' ? 0 : _ckZoneMin(m[8]);
