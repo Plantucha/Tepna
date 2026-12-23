@@ -1,0 +1,962 @@
+#!/usr/bin/env node
+// Copyright 2026 Michal Planicka
+// SPDX-License-Identifier: Apache-2.0
+/*
+ * DOES THE MOTION VOTE OF ECGDex AGREE WITH A SLEEP LABORATORY? (study 6, Vrtet)
+ *
+ *   node tools/vrtet-score.mjs --selftest
+ *   node tools/vrtet-score.mjs --verdict-sample
+ *
+ * The scoring core of the Vrtet pre-statement, with its known-answer test on made-up input. It
+ * opens NO recording: the reader of the open sets is a later step, after the stamp.
+ *
+ * THREE RULES THAT THE TOOL KEEPS
+ *
+ *   1 · IT DOES NOT COPY THE RULE. Each vote comes from `ECGDSP.accExtras`, and each posture from
+ *       `MOTIONDSP.classifyGravity`, both loaded from the shipped source into a vm realm. The tool
+ *       holds no cut line of the vote and no cut line of the posture.
+ *   2 · AN ABSENT VALUE IS NOT A NUMBER. An epoch with no vote, a tie in the reference and a kappa
+ *       with one class in the reference are each `null` with a count or a reason.
+ *   3 · THE SPLIT READS THE FILE NAME ONLY. `splitByName` sorts base names as byte strings.
+ *
+ * The lines of the gates are the lines of the pre-statement. A change there changes them here in
+ * the same commit, before the stamp.
+ */
+import { readFileSync, existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { dirname, join, basename } from 'node:path';
+import vm from 'node:vm';
+import { mulberry32, spearman } from './af-screen-rhythm-study.mjs';
+import { makeVerdict } from './verdict-emit.mjs';
+import { exitFor } from './verdict-exit.mjs';
+import { isCliEntry } from './argv-guard.mjs';
+
+const require_ = createRequire(import.meta.url);
+const DexBuild = require_('./build-core.js');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const TOOL = 'tools/vrtet-score.mjs';
+
+/* ── the lines of the pre-statement ─────────────────────────────────────────────────────────── */
+export const EPOCH_SEC = 300;
+export const LABEL_SEC = 30;
+export const GATES = Object.freeze({
+  q1: { pass: 0.4, passLower: 0.2, fail: 0.2, failUpper: 0.4, votedShare: 0.5, coveredShare: 0.5, minRecordings: 50 },
+  q2: { pass: 0.3, passLower: 0, minRecordings: 50 },
+  q3: { pass: 0.9, fail: 0.75 }
+});
+export const SPLIT_COUNT = 93;
+export const SPLIT_STEP = 5;
+export const BOOT_DRAWS = 2000;
+export const BOOT_SEED = 20261222;
+
+/* ── the shipped code, in a realm ───────────────────────────────────────────────────────────── */
+export function makeRealm() {
+  const sandbox = {};
+  sandbox.window = sandbox;
+  sandbox.self = sandbox;
+  sandbox.globalThis = sandbox;
+  sandbox.console = console;
+  sandbox.setTimeout = setTimeout;
+  sandbox.clearTimeout = clearTimeout;
+  sandbox.__DEX_NAMESPACED__ = true;
+  const ctx = vm.createContext(sandbox);
+  for (const f of ['clock.js', 'kernel-constants.js', 'ecgdex-dsp.js', 'motiondex-dsp.js']) {
+    const p = join(ROOT, f);
+    if (!existsSync(p)) throw new Error('module not found: ' + f);
+    vm.runInContext(DexBuild.classicify(readFileSync(p, 'utf8')), ctx, { filename: f });
+  }
+  if (!ctx.ECGDSP || typeof ctx.ECGDSP.accExtras !== 'function') throw new Error('vrtet-score: ECGDSP.accExtras did not load');
+  if (!ctx.MOTIONDSP || typeof ctx.MOTIONDSP.classifyGravity !== 'function') throw new Error('vrtet-score: MOTIONDSP.classifyGravity did not load');
+  return ctx;
+}
+
+/* ── the split ──────────────────────────────────────────────────────────────────────────────── */
+export function splitByName(names, expect = SPLIT_COUNT, personOf = null) {
+  const base = names.map((n) => basename(String(n)));
+  if (new Set(base).size !== base.length) return { refused: 'two recordings have one base name' };
+  /* A person in the tuning part and in the test part makes the test part not new. The public page
+     gives one night for each person, so a second recording of a person is a refusal, not a case. */
+  if (personOf && new Set(base.map((b) => String(personOf(b)))).size !== base.length) return { refused: 'two recordings have one person' };
+  if (base.length !== expect) return { refused: `the count of recordings is ${base.length}, not ${expect}` };
+  const sorted = base.slice().sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  return {
+    refused: null,
+    tuning: sorted.filter((_, i) => i % SPLIT_STEP === 0),
+    test: sorted.filter((_, i) => i % SPLIT_STEP !== 0)
+  };
+}
+
+/* ── the reference ──────────────────────────────────────────────────────────────────────────────
+   `labels` holds one label for each 30 s: 'W', a sleep stage ('N1' 'N2' 'N3' 'R'), or null for a
+   label that the hypnogram does not have. An epoch is wake or sleep when MORE THAN HALF of its ten
+   labels say so. A tie and an epoch with too few labels have no reference. */
+const SLEEP_LABELS = new Set(['N1', 'N2', 'N3', 'R']);
+export function referenceEpochs(labels) {
+  const per = EPOCH_SEC / LABEL_SEC;
+  const out = [];
+  for (let e = 0; (e + 1) * per <= labels.length; e++) {
+    let w = 0;
+    let s = 0;
+    for (let i = e * per; i < (e + 1) * per; i++) {
+      if (labels[i] === 'W') w++;
+      else if (SLEEP_LABELS.has(labels[i])) s++;
+    }
+    out.push({ tMin: (e * EPOCH_SEC) / 60, ref: w > per / 2 ? 'wake' : s > per / 2 ? 'sleep' : null });
+  }
+  return out;
+}
+
+/* ── the vote of the shipped function ───────────────────────────────────────────────────────────
+   `accExtras` votes only on an epoch that has a stage of the heartbeat. The vote does not read the
+   stage, so question 1 gives each epoch a placeholder stage. Question 2 passes the true stages. */
+/* The span that enters the shipped function: from the first label to the end of the last full
+   5-minute epoch of the hypnogram. The vote scales by the median and the 95th percentile of its
+   input, so motion outside the scored night must not enter. */
+export function labelSpan(labelStartMs, labelCount) {
+  if (!Number.isFinite(labelStartMs)) return { refused: 'the hypnogram has no start time' };
+  const epochs = Math.floor(labelCount / (EPOCH_SEC / LABEL_SEC));
+  if (epochs < 1) return { refused: 'the hypnogram has no full epoch' };
+  return { refused: null, t0Ms: labelStartMs, durSec: epochs * EPOCH_SEC };
+}
+export const cutToSpan = (acc, t0Ms, durSec) => acc.filter((r) => Number.isFinite(r.tsMs) && r.tsMs >= t0Ms && r.tsMs < t0Ms + durSec * 1000);
+
+/* ONE GRID BY STAMP (board #20121, finding 1). The shipped function puts sample i at i / fs. A row
+   that is absent in the middle of a recording then moves each later epoch to an earlier time, and a
+   good vote can read as a bad one. This function puts each row in the slot of its own stamp. A slot
+   with no row holds NaN, which the shipped function reads as absent. */
+export function gridByStamp(acc, fs, t0Ms, durSec) {
+  const N = Math.round(durSec * fs);
+  const out = new Array(N);
+  let placed = 0,
+    outside = 0,
+    second = 0;
+  for (const r of acc) {
+    const i = Number.isFinite(r.tsMs) ? Math.round(((r.tsMs - t0Ms) * fs) / 1000) : -1;
+    if (i < 0 || i >= N) outside++;
+    else if (out[i]) second++;
+    else {
+      out[i] = r;
+      placed++;
+    }
+  }
+  for (let i = 0; i < N; i++) if (!out[i]) out[i] = { tsMs: t0Ms + (i * 1000) / fs, x: NaN, y: NaN, z: NaN };
+  return { acc: out, slots: N, placed, holes: N - placed, outside, second };
+}
+
+export function voteNight(realm, { acc: rawAcc, fs, durSec, stages = null, t0Ms = null }) {
+  const epochs = [];
+  for (let t = 0; t + EPOCH_SEC <= durSec; t += EPOCH_SEC) epochs.push({ tMin: t / 60 });
+  const st = stages || epochs.map((e) => ({ tMin: e.tMin, stage: 'N2' }));
+  const t0 = Number.isFinite(t0Ms) ? t0Ms : rawAcc.length && Number.isFinite(rawAcc[0].tsMs) ? rawAcc[0].tsMs : null;
+  if (t0 == null) return { refused: 'the first sample has no stamp', rows: [], epochs: epochs.length };
+  const grid = gridByStamp(rawAcc, fs, t0, durSec);
+  if (grid.placed === 0) return { refused: 'no sample has a stamp in the span', rows: [], epochs: epochs.length };
+  const acc = grid.acc;
+  const ex = realm.ECGDSP.accExtras(acc, fs, t0, durSec, epochs, st);
+  if (!ex) return { refused: 'the shipped function returned no result', rows: [], epochs: epochs.length };
+  if (!ex.consensus) return { refused: `no consensus block${ex.offReason ? `: ${ex.offReason}` : ''}`, rows: [], epochs: epochs.length };
+  const rows = ex.consensus.voteRows.map((r) => ({
+    tMin: r.tMin,
+    vote: r.vote === 'Wake (motion)' ? 'wake' : r.vote === 'Sleep (still)' ? 'sleep' : null,
+    raw: r.vote
+  }));
+  return { refused: null, rows, epochs: epochs.length, rate: ex.consensus.rate, grid: { slots: grid.slots, placed: grid.placed, holes: grid.holes, outside: grid.outside, second: grid.second } };
+}
+
+/* ── the 2 × 2 table and kappa ──────────────────────────────────────────────────────────────────
+   a: vote wake, ref wake · b: vote wake, ref sleep · c: vote sleep, ref wake · d: both sleep. */
+export function tableOf(voteRows, refRows) {
+  const refBy = new Map(refRows.map((r) => [r.tMin.toFixed(1), r.ref]));
+  const t = { a: 0, b: 0, c: 0, d: 0, abstained: 0, abstainedWake: 0, abstainedSleep: 0, noReference: 0, noVote: 0 };
+  const seen = new Set();
+  for (const v of voteRows) {
+    const key = v.tMin.toFixed(1);
+    seen.add(key);
+    const ref = refBy.get(key);
+    if (ref == null) t.noReference++;
+    else if (v.vote == null) {
+      t.abstained++;
+      ref === 'wake' ? t.abstainedWake++ : t.abstainedSleep++;
+    } else if (v.vote === 'wake') ref === 'wake' ? t.a++ : t.b++;
+    else ref === 'wake' ? t.c++ : t.d++;
+  }
+  for (const r of refRows) if (r.ref != null && !seen.has(r.tMin.toFixed(1))) t.noVote++;
+  return t;
+}
+const TABLE_KEYS = ['a', 'b', 'c', 'd', 'abstained', 'abstainedWake', 'abstainedSleep', 'noReference', 'noVote'];
+export const addTables = (ts) => {
+  const s = Object.fromEntries(TABLE_KEYS.map((k) => [k, 0]));
+  for (const t of ts) for (const k of TABLE_KEYS) s[k] += t[k];
+  return s;
+};
+/* The strict table: an epoch with a reference and no sure vote counts as a WRONG vote. */
+export const strictTable = (t) => ({ a: t.a, b: t.b + t.abstainedSleep, c: t.c + t.abstainedWake, d: t.d });
+/* The share of the epochs with a reference and a vote row where the vote is sure (not Ambiguous). */
+export const votedShare = (t) => {
+  const n = t.a + t.b + t.c + t.d;
+  return n + t.abstained > 0 ? n / (n + t.abstained) : null;
+};
+/* The share of the epochs with a reference that have a vote row of one of the three kinds. An epoch
+   with a reference and no vote row is an epoch that the vote did not cover (board #20121, finding 2). */
+export const coveredShare = (t) => {
+  const withRow = t.a + t.b + t.c + t.d + t.abstained;
+  return withRow + t.noVote > 0 ? withRow / (withRow + t.noVote) : null;
+};
+export function kappa2(t) {
+  const n = t.a + t.b + t.c + t.d;
+  if (n === 0) return { kappa: null, reason: 'no voted epoch with a reference', n };
+  const po = (t.a + t.d) / n;
+  const pe = ((t.a + t.b) * (t.a + t.c) + (t.c + t.d) * (t.b + t.d)) / (n * n);
+  const sens = t.a + t.c > 0 ? t.a / (t.a + t.c) : null;
+  const spec = t.b + t.d > 0 ? t.d / (t.b + t.d) : null;
+  /* A reference with one class gives po = pe for each vote, so the formula returns 0 (or 0/0). That 0
+     is not a measurement of agreement: there was no second class to agree on. */
+  if (t.a + t.c === 0 || t.b + t.d === 0) return { kappa: null, reason: 'the reference has one class only', n, sens, spec };
+  return { kappa: (po - pe) / (1 - pe), reason: null, n, sens, spec };
+}
+
+/* The largest kappa that the two marginal shares of a table allow. The shipped scale is per night, so
+   it fixes a part of the wake votes. A low kappa with a low ceiling comes from the scale, and a low
+   kappa with a high ceiling comes from wrong votes. */
+export function kappaMax(t) {
+  const n = t.a + t.b + t.c + t.d;
+  if (n === 0 || t.a + t.c === 0 || t.b + t.d === 0) return null;
+  const p = (t.a + t.b) / n;
+  const q = (t.a + t.c) / n;
+  const pe = p * q + (1 - p) * (1 - q);
+  return (Math.min(p, q) + Math.min(1 - p, 1 - q) - pe) / (1 - pe);
+}
+
+/* The kappa of the heartbeat stage: the stage of ECGDex in two classes ('Wake' is wake, each other
+   stage is sleep) against the reference, on EACH 5-minute epoch that has a stage and a reference. */
+export function stageKappa(stageRows, refRows) {
+  const rows = stageRows.filter((r) => typeof r.stage === 'string' && r.stage).map((r) => ({ tMin: r.tMin, vote: r.stage === 'Wake' ? 'wake' : 'sleep' }));
+  const t = tableOf(rows, refRows);
+  return { ...kappa2(t), table: t };
+}
+/* The scored wake share of a recording: wake epochs of the reference over its epochs with a class. */
+export function wakeShare(refRows) {
+  const w = refRows.filter((r) => r.ref === 'wake').length;
+  const n = w + refRows.filter((r) => r.ref === 'sleep').length;
+  return n ? w / n : null;
+}
+
+/* Median and quartiles (linear between the two nearest ranks). */
+export function quartiles(values) {
+  const v = values.filter((x) => x != null && Number.isFinite(x)).sort((x, y) => x - y);
+  if (!v.length) return { n: 0, q1: null, median: null, q3: null };
+  const at = (p) => {
+    const h = (v.length - 1) * p;
+    const lo = Math.floor(h);
+    return v[lo] + (h - lo) * (v[Math.min(v.length - 1, lo + 1)] - v[lo]);
+  };
+  return { n: v.length, q1: at(0.25), median: at(0.5), q3: at(0.75) };
+}
+
+/* The rank correlation of x and y with z held (first-order partial of three Spearman values). */
+export function partialSpearman(x, y, z) {
+  const rxy = spearman(x, y);
+  const rxz = spearman(x, z);
+  const ryz = spearman(y, z);
+  if (rxy == null || rxz == null || ryz == null) return null;
+  const den = (1 - rxz * rxz) * (1 - ryz * ryz);
+  return den > 1e-12 ? (rxy - rxz * ryz) / Math.sqrt(den) : null;
+}
+
+/* ── the interval: a percentile bootstrap over PERSONS ──────────────────────────────────────────
+   `personOf` gives the person of an item. Without it each item is its own person. One draw takes
+   persons with replacement, and each drawn person brings all the recordings of that person. */
+export function bootstrap(items, stat, draws = BOOT_DRAWS, seed = BOOT_SEED, personOf = null) {
+  /* `Map.groupBy` needs Node 21, and `package.json` allows Node 18. */
+  const byPerson = new Map();
+  if (personOf)
+    for (const it of items) {
+      const key = String(personOf(it));
+      if (!byPerson.has(key)) byPerson.set(key, []);
+      byPerson.get(key).push(it);
+    }
+  const groups = personOf ? [...byPerson.values()] : items.map((it) => [it]);
+  if (groups.length < 2) return { lo: null, hi: null, used: 0, reason: 'fewer than two persons' };
+  const rnd = mulberry32(seed);
+  const vals = [];
+  for (let k = 0; k < draws; k++) {
+    const pick = [];
+    for (let i = 0; i < groups.length; i++) pick.push(...groups[Math.floor(rnd() * groups.length)]);
+    const v = stat(pick);
+    if (v != null && Number.isFinite(v)) vals.push(v);
+  }
+  if (vals.length < draws / 2) return { lo: null, hi: null, used: vals.length, reason: 'under half of the draws gave a value' };
+  vals.sort((x, y) => x - y);
+  const q = (p) => vals[Math.min(vals.length - 1, Math.max(0, Math.floor(p * vals.length)))];
+  return { lo: q(0.025), hi: q(0.975), used: vals.length, reason: null };
+}
+
+/* ── the axis map ───────────────────────────────────────────────────────────────────────────────
+   The 24 rotations of a cube: each signed permutation of the axes with determinant +1. */
+export const ROTATIONS = (() => {
+  const out = [];
+  const perms = [
+    [0, 1, 2],
+    [0, 2, 1],
+    [1, 0, 2],
+    [1, 2, 0],
+    [2, 0, 1],
+    [2, 1, 0]
+  ];
+  const parity = [1, -1, -1, 1, 1, -1];
+  perms.forEach((p, pi) => {
+    for (const sx of [1, -1]) for (const sy of [1, -1]) for (const sz of [1, -1]) if (parity[pi] * sx * sy * sz === 1) out.push({ perm: p, sign: [sx, sy, sz] });
+  });
+  return out;
+})();
+export const rotate = (g, R) => [R.sign[0] * g[R.perm[0]], R.sign[1] * g[R.perm[1]], R.sign[2] * g[R.perm[2]]];
+export const rotationName = (R) => R.perm.map((p, i) => `${R.sign[i] < 0 ? '-' : '+'}${'xyz'[p]}`).join(' ');
+
+/* `rows`: { g: [x, y, z] in g, ref: a posture name or null }. */
+export function postureAgreement(realm, rows, R) {
+  let same = 0;
+  let n = 0;
+  for (const r of rows) {
+    if (r.ref == null || !r.g.every(Number.isFinite)) continue;
+    const v = rotate(r.g, R);
+    n++;
+    if (realm.MOTIONDSP.classifyGravity(v[0], v[1], v[2]) === r.ref) same++;
+  }
+  return { same, n, share: n ? same / n : null };
+}
+export function bestRotation(realm, rows) {
+  const all = ROTATIONS.map((R, i) => ({ i, name: rotationName(R), ...postureAgreement(realm, rows, R) }));
+  if (!all.some((r) => r.n > 0)) return { refused: 'no epoch has a posture reference and three axes', all };
+  const top = Math.max(...all.map((r) => r.share ?? -1));
+  const ties = all.filter((r) => r.share === top);
+  return { refused: ties.length > 1 ? `${ties.length} rotations give the same agreement` : null, best: ties[0], ties: ties.map((t) => t.name), all };
+}
+
+/* ── the gates ──────────────────────────────────────────────────────────────────────────────── */
+/* Pass and fail each read the point AND the interval. Each other result is 'not decided'.
+   THE FLOORS COME FIRST (board #20121, finding 3): a voted share or a covered share below its floor
+   gives 'underpowered', before pass and before fail. An absent share is below its floor. */
+export function judgeQ1(kappa, lo, hi, voted, covered) {
+  if (kappa == null) return 'not run';
+  if (!(voted >= GATES.q1.votedShare) || !(covered >= GATES.q1.coveredShare)) return 'underpowered';
+  if (kappa < GATES.q1.fail && hi != null && hi < GATES.q1.failUpper) return 'fail';
+  if (kappa >= GATES.q1.pass && lo != null && lo >= GATES.q1.passLower && voted != null && voted >= GATES.q1.votedShare) return 'pass';
+  return 'not decided';
+}
+/* A lower limit at or below 0 is a fail: the interval holds 0, or all of it is below 0. */
+export function judgeQ2(rho, lo, hi) {
+  if (rho == null || lo == null || hi == null) return 'not run';
+  if (lo <= 0) return 'fail';
+  if (rho >= GATES.q2.pass && lo > GATES.q2.passLower) return 'pass';
+  return 'not decided';
+}
+export function judgeQ3(share) {
+  if (share == null) return 'not run';
+  if (share >= GATES.q3.pass) return 'pass';
+  if (share < GATES.q3.fail) return 'fail';
+  return 'not decided';
+}
+
+/* The sentence of the registry citation for question 2. A fail says "does not rank" only when the
+   whole interval is below the pass line. Each other fail did not show a rank, and that is all. */
+export function citationQ2(result, hi) {
+  if (result === 'pass') return null;
+  if (result === 'fail') return hi != null && hi < GATES.q2.pass ? 'the rate does not rank nights' : 'the study did not show that the rate ranks nights';
+  return 'the study did not decide if the rate ranks nights';
+}
+
+/* ── question 1 over a set of recordings ────────────────────────────────────────────────────── */
+const cells = (t) => t.a + t.b + t.c + t.d;
+export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, personOf = null } = {}) {
+  /* A scored recording is not refused and has one voted epoch with a reference or more. */
+  const scored = nights.filter((n) => !n.refused && cells(n.table) > 0);
+  const sumT = addTables(scored.map((n) => n.table));
+  const pooled = kappa2(sumT);
+  const ci = bootstrap(scored, (pick) => kappa2(addTables(pick.map((n) => n.table))).kappa, BOOT_DRAWS, BOOT_SEED, personOf);
+  const strict = kappa2(strictTable(sumT));
+  const sum = (k) => sumT[k];
+  const voted = votedShare(sumT);
+  const each = scored.map((n) => kappa2(n.table).kappa);
+  const covered = coveredShare(sumT);
+  const judged = judgeQ1(pooled.kappa, ci.lo, ci.hi, voted, covered);
+  /* The order: no scored recording, then the floor of the count, then no kappa, then the floors of
+     the two shares, then fail and pass. */
+  const result = scored.length === 0 ? 'not run' : scored.length < minRecordings ? 'underpowered' : pooled.kappa == null ? 'unknown' : judged;
+  const pct = (v) => (v == null ? 'absent' : v.toFixed(3));
+  const underReason =
+    result !== 'underpowered'
+      ? null
+      : scored.length < minRecordings
+        ? `${scored.length} scored recordings, and the minimum of the pre-statement is ${minRecordings}`
+        : `voted share ${pct(voted)} against a floor of ${GATES.q1.votedShare}, covered share ${pct(covered)} against a floor of ${GATES.q1.coveredShare}`;
+  return {
+    minRecordings,
+    votedShare: voted,
+    coveredShare: covered,
+    underReason,
+    kappaStrict: strict.kappa,
+    kappaMax: kappaMax(sumT),
+    perRecording: { ...quartiles(each), noKappa: each.filter((k) => k == null).length, kappaMax: quartiles(scored.map((n) => kappaMax(n.table))) },
+    eligible: nights.length,
+    scored: scored.length,
+    refused: nights.filter((n) => n.refused || cells(n.table) === 0).map((n) => ({ id: n.id, why: n.refused || 'no voted epoch with a reference' })),
+    kappa: pooled.kappa,
+    kappaReason: pooled.reason,
+    lo: ci.lo,
+    hi: ci.hi,
+    ciReason: ci.reason,
+    draws: ci.used,
+    sens: pooled.sens ?? null,
+    spec: pooled.spec ?? null,
+    epochs: pooled.n,
+    abstained: sum('abstained'),
+    noReference: sum('noReference'),
+    noVote: sum('noVote'),
+    result
+  };
+}
+/* Question 2. The gate reads the PARTIAL rank correlation of the rate with the stage kappa, with the
+   scored wake share of the night held. The raw correlation and the two correlations with the wake
+   share are figures. */
+export function scoreQ2(nights, { minRecordings = GATES.q2.minRecordings, personOf = null } = {}) {
+  const whyLeft = (n) => n.refused || (n.rate == null ? 'no consensus rate' : n.stageKappa == null ? 'no kappa of the stage' : n.wakeShare == null ? 'no wake share' : null);
+  const rows = nights.filter((n) => whyLeft(n) == null);
+  const left = nights.filter((n) => whyLeft(n) != null).map((n) => ({ id: n.id, why: whyLeft(n) }));
+  const none = { eligible: nights.length, n: rows.length, left, draws: 0, minRecordings, rho: null, lo: null, hi: null, rawRho: null, rateVsWake: null, kappaVsWake: null };
+  if (rows.length < 3) return { ...none, result: 'not run', reason: 'fewer than three recordings have a rate, a stage kappa and a wake share' };
+  const col = (pick, k) => pick.map((r) => r[k]);
+  const stat = (pick) => partialSpearman(col(pick, 'rate'), col(pick, 'stageKappa'), col(pick, 'wakeShare'));
+  const rho = stat(rows);
+  const ci = bootstrap(rows, stat, BOOT_DRAWS, BOOT_SEED, personOf);
+  const judged = judgeQ2(rho, ci.lo, ci.hi);
+  return {
+    eligible: nights.length,
+    n: rows.length,
+    left,
+    draws: ci.used,
+    minRecordings,
+    rho,
+    lo: ci.lo,
+    hi: ci.hi,
+    rawRho: spearman(col(rows, 'rate'), col(rows, 'stageKappa')),
+    rateVsWake: spearman(col(rows, 'rate'), col(rows, 'wakeShare')),
+    kappaVsWake: spearman(col(rows, 'stageKappa'), col(rows, 'wakeShare')),
+    result: judged === 'not run' || rows.length >= minRecordings ? judged : 'underpowered',
+    reason: rho == null ? 'the partial correlation has no value' : ci.reason
+  };
+}
+
+/* ── the verdict ────────────────────────────────────────────────────────────────────────────── */
+export function verdictObject(q1, { commit, commitReason, at } = {}) {
+  const notRun = q1.result === 'not run';
+  const under = q1.result === 'underpowered';
+  /* The tool examined the recordings and could not compute a kappa. That is UNKNOWN with the reason;
+     NOT_RUN says that the tool examined nothing (board #20121, finding 4). */
+  const unknown = q1.result === 'unknown';
+  return makeVerdict({
+    gate: 'vrtet-score',
+    status: notRun ? 'NOT_RUN' : under ? 'UNDERPOWERED' : q1.result === 'pass' ? 'PASS' : q1.result === 'fail' ? 'FAIL' : 'UNKNOWN',
+    scope: 'internal',
+    population: { checked: notRun ? 0 : q1.scored, eligible: q1.eligible, excluded: notRun ? q1.eligible : q1.eligible - q1.scored },
+    criterion: { name: 'pooled kappa of the motion vote against laboratory wake and sleep (question 1)', threshold: GATES.q1.pass, unit: 'kappa', direction: 'gte' },
+    result: notRun
+      ? null
+      : {
+          kappa: q1.kappa,
+          lo: q1.lo,
+          hi: q1.hi,
+          sens: q1.sens,
+          spec: q1.spec,
+          epochs: q1.epochs,
+          abstained: q1.abstained,
+          votedShare: q1.votedShare ?? null,
+          coveredShare: q1.coveredShare ?? null,
+          kappaStrict: q1.kappaStrict ?? null,
+          kappaMax: q1.kappaMax ?? null
+        },
+    evidence: [TOOL],
+    reason: notRun
+      ? q1.kappaReason || 'no recording was scored'
+      : under
+        ? `question 1: ${q1.underReason || `${q1.scored} scored recordings, and the minimum of the pre-statement is ${q1.minRecordings}`}`
+        : q1.result === 'pass'
+          ? null
+          : unknown
+            ? `question 1: ${q1.scored} scored recordings and no kappa: ${q1.kappaReason}`
+            : `question 1: ${q1.result}`,
+    tool: TOOL,
+    commit,
+    commitReason,
+    at
+  });
+}
+export function verdictSample() {
+  const q1 = {
+    eligible: 74,
+    scored: 72,
+    minRecordings: 50,
+    result: 'not decided',
+    kappa: 0.31,
+    lo: 0.24,
+    hi: 0.38,
+    sens: 0.35,
+    spec: 0.95,
+    epochs: 6100,
+    abstained: 900,
+    votedShare: 0.87,
+    kappaStrict: 0.24,
+    kappaMax: 0.62
+  };
+  return verdictObject(q1, { commit: null, commitReason: '--verdict-sample: made-up summary, no code identity claimed', at: '2026-12-22T00:00:00Z' });
+}
+
+/* ── made-up nights for the known-answer test ───────────────────────────────────────────────── */
+export function madeUpNight({ hours = 3, fs = 20, wakeEpochs = [], strongEpochs = [], noise = 0.002, gap = null, drop = null, seed = 1, gravity = [0, 0, 1] }) {
+  const rnd = mulberry32(seed);
+  const durSec = hours * 3600;
+  const N = durSec * fs;
+  const acc = new Array(N);
+  const moving = new Set(wakeEpochs);
+  const strong = new Set(strongEpochs);
+  for (let i = 0; i < N; i++) {
+    const t = i / fs;
+    const e = Math.floor(t / EPOCH_SEC);
+    const amp = strong.has(e) ? 2.5 : moving.has(e) ? 0.25 : noise;
+    const inGap = gap && t >= gap[0] && t < gap[1];
+    acc[i] = {
+      tsMs: 1700000000000 + Math.round(t * 1000),
+      x: inGap ? NaN : gravity[0] + (rnd() - 0.5) * amp,
+      y: inGap ? NaN : gravity[1] + (rnd() - 0.5) * amp,
+      z: inGap ? NaN : gravity[2] + (rnd() - 0.5) * amp
+    };
+  }
+  /* `drop` removes the rows of a span: the file then holds no row there, and no NaN. */
+  return { acc: drop ? acc.filter((_, i) => i / fs < drop[0] || i / fs >= drop[1]) : acc, fs, durSec };
+}
+export const labelsFor = (hours, wakeEpochs) => {
+  const per = EPOCH_SEC / LABEL_SEC;
+  const w = new Set(wakeEpochs);
+  return Array.from({ length: (hours * 3600) / LABEL_SEC }, (_, i) => (w.has(Math.floor(i / per)) ? 'W' : 'N2'));
+};
+
+/* ── selftest ───────────────────────────────────────────────────────────────────────────────── */
+export function selftest() {
+  let pass = 0;
+  const fails = [];
+  const ok = (name, cond, detail = '') => {
+    if (cond) {
+      pass++;
+      console.log(`✓ ${name}`);
+    } else fails.push(`${name}${detail ? ` — ${detail}` : ''}`);
+  };
+  const near = (a, b, tol = 1e-9) => a != null && Math.abs(a - b) <= tol;
+
+  // 1 · the arithmetic, against hand values
+  const k1 = kappa2({ a: 20, b: 5, c: 10, d: 15 });
+  ok('kappa of 20/5/10/15 is 0.4', near(k1.kappa, 0.4), String(k1.kappa));
+  ok('sensitivity of that table is 20 of 30', near(k1.sens, 20 / 30));
+  ok('specificity of that table is 15 of 20', near(k1.spec, 0.75));
+  ok('a perfect table has kappa 1', near(kappa2({ a: 6, b: 0, c: 0, d: 30 }).kappa, 1));
+  ok('a table of chance has kappa 0', near(kappa2({ a: 5, b: 5, c: 5, d: 5 }).kappa, 0));
+  const k0 = kappa2({ a: 0, b: 0, c: 0, d: 36 });
+  ok('one class only gives null and a reason, never 0 or 1', k0.kappa === null && /one class/.test(k0.reason));
+  ok('an empty table gives null and a reason', kappa2({ a: 0, b: 0, c: 0, d: 0 }).kappa === null);
+  ok('a vote with one class against a reference with two classes has kappa 0, not null', kappa2({ a: 0, b: 0, c: 6, d: 30 }).kappa === 0);
+  ok('the largest kappa of the margins of 20/5/10/15 is 0.8', near(kappaMax({ a: 20, b: 5, c: 10, d: 15 }), 0.8), String(kappaMax({ a: 20, b: 5, c: 10, d: 15 })));
+  ok('…it is 1 when the two margins are the same, and 0 when the vote has one class', near(kappaMax({ a: 5, b: 5, c: 5, d: 5 }), 1) && near(kappaMax({ a: 0, b: 0, c: 6, d: 30 }), 0));
+  ok('…and it has no value when the reference has one class', kappaMax({ a: 0, b: 4, c: 0, d: 32 }) === null);
+  const qs = quartiles([5, 1, 3, 2, 4, null]);
+  ok('the quartiles of 1 to 5 are 2, 3 and 4, and a null is not a value', qs.n === 5 && qs.q1 === 2 && qs.median === 3 && qs.q3 === 4, JSON.stringify(qs));
+
+  const hand = tableOf(
+    [
+      { tMin: 0, vote: 'wake' },
+      { tMin: 5, vote: 'wake' },
+      { tMin: 10, vote: 'sleep' },
+      { tMin: 15, vote: 'sleep' },
+      { tMin: 20, vote: null },
+      { tMin: 25, vote: 'wake' }
+    ],
+    [
+      { tMin: 0, ref: 'wake' },
+      { tMin: 5, ref: 'sleep' },
+      { tMin: 10, ref: 'wake' },
+      { tMin: 15, ref: 'sleep' },
+      { tMin: 20, ref: 'sleep' },
+      { tMin: 25, ref: null },
+      { tMin: 30, ref: 'wake' }
+    ]
+  );
+  ok('a hand table puts one epoch in each cell', hand.a === 1 && hand.b === 1 && hand.c === 1 && hand.d === 1, JSON.stringify(hand));
+  ok('…an epoch with no vote is counted and gets no cell', hand.abstained === 1, JSON.stringify(hand));
+  ok('…a vote with no reference and a reference with no vote are each counted', hand.noReference === 1 && hand.noVote === 1, JSON.stringify(hand));
+  ok('…the voted share of the hand table is 4 of 5', near(votedShare(hand), 0.8), String(votedShare(hand)));
+  const st = strictTable({ a: 20, b: 5, c: 10, d: 15, abstained: 10, abstainedWake: 4, abstainedSleep: 6 });
+  ok('the strict table counts an epoch with no sure vote as a wrong vote', st.a === 20 && st.b === 11 && st.c === 14 && st.d === 15, JSON.stringify(st));
+  ok('…so the strict kappa is below the kappa of the sure votes', kappa2(st).kappa < 0.4 && near(kappa2(st).kappa, (35 / 60 - (31 * 34 + 29 * 26) / 3600) / (1 - (31 * 34 + 29 * 26) / 3600)));
+  const sum2 = addTables([hand, hand]);
+  ok('the sum of two tables keeps each count', sum2.a === 2 && sum2.abstained === 2 && sum2.abstainedSleep === 2 && sum2.noVote === 2, JSON.stringify(sum2));
+
+  // 2 · the reference
+  const per = EPOCH_SEC / LABEL_SEC;
+  const lab = [...Array(per).fill('W'), ...Array(5).fill('W'), ...Array(5).fill('N2'), ...Array(6).fill('N3'), ...Array(4).fill('W'), ...Array(8).fill(null), 'W', 'W'];
+  const ref = referenceEpochs(lab);
+  ok('ten wake labels give wake', ref[0].ref === 'wake');
+  ok('five wake and five sleep labels are a tie with no reference', ref[1].ref === null);
+  ok('six sleep labels of ten give sleep', ref[2].ref === 'sleep');
+  ok('two labels of ten give no reference', ref[3].ref === null);
+  ok(
+    'four wake, three sleep and three absent labels give no reference: the rule reads all ten',
+    referenceEpochs([...Array(4).fill('W'), ...Array(3).fill('N2'), ...Array(3).fill(null)])[0].ref === null
+  );
+  ok('a part epoch at the end is not an epoch', referenceEpochs([...lab, 'W', 'W']).length === 4);
+
+  // 3 · the split
+  const names = Array.from({ length: 93 }, (_, i) => `edfs/S${i + 1}_PSG.edf`);
+  const sp = splitByName(names);
+  ok('93 names give 19 for the map and 74 for the read', sp.tuning.length === 19 && sp.test.length === 74);
+  ok('the split sorts byte strings: S10 comes before S2', sp.tuning[0] === 'S10_PSG.edf' && !sp.tuning.includes('S2_PSG.edf'));
+  ok(
+    'the split does not depend on the order or the folder',
+    JSON.stringify(
+      splitByName(
+        names
+          .slice()
+          .reverse()
+          .map((n) => `x/${basename(n)}`)
+      ).tuning
+    ) === JSON.stringify(sp.tuning)
+  );
+  ok('92 names are refused', /92, not 93/.test(splitByName(names.slice(1)).refused || ''));
+  ok('a name that occurs two times is refused', /one base name/.test(splitByName([...names.slice(1), 'other/S5_PSG.edf']).refused || ''));
+  const person = (b) => b.replace(/_.*/, '');
+  ok('one recording for each person splits as before', JSON.stringify(splitByName(names, 93, person).tuning) === JSON.stringify(sp.tuning));
+  ok('two recordings of one person are refused', /one person/.test(splitByName([...names.slice(1), 'S5_second.edf'], 93, person).refused || ''));
+
+  // 4 · the gates
+  ok('kappa 0.45 with a lower limit of 0.25 and a voted share of 0.8 passes', judgeQ1(0.45, 0.25, 0.6, 0.8, 1) === 'pass');
+  ok('kappa 0.45 with a lower limit of 0.15 is not decided', judgeQ1(0.45, 0.15, 0.6, 0.8, 1) === 'not decided');
+  ok('kappa 0.45 with a voted share of 0.4 is underpowered', judgeQ1(0.45, 0.25, 0.6, 0.4, 1) === 'underpowered');
+  ok('kappa 0.45 with a covered share of 0.4 is underpowered', judgeQ1(0.45, 0.25, 0.6, 0.8, 0.4) === 'underpowered');
+  ok('kappa 0.45 with a covered share of exactly 0.5 passes', judgeQ1(0.45, 0.25, 0.6, 0.8, 0.5) === 'pass');
+  ok('a fail figure with a voted share of 0.05 is underpowered, not a fail', judgeQ1(0.1, 0.0, 0.3, 0.05, 1) === 'underpowered');
+  ok('a kappa with no share is underpowered', judgeQ1(0.45, 0.25, 0.6, null, null) === 'underpowered');
+  ok('kappa 0.45 with a voted share of exactly 0.5 passes', judgeQ1(0.45, 0.25, 0.6, 0.5, 1) === 'pass');
+  ok('kappa 0.30 is not decided', judgeQ1(0.3, 0.25, 0.35, 0.8, 1) === 'not decided');
+  ok('kappa 0.19 with an upper limit of 0.30 fails', judgeQ1(0.19, 0.1, 0.3, 0.8, 1) === 'fail');
+  ok('kappa 0.19 with an upper limit of 0.45 is not decided', judgeQ1(0.19, 0.05, 0.45, 0.8, 1) === 'not decided');
+  ok('kappa 0.19 with an upper limit of exactly 0.40 is not decided', judgeQ1(0.19, 0.05, 0.4, 0.8, 1) === 'not decided');
+  ok('no kappa is not run', judgeQ1(null, null, null, null, null) === 'not run');
+  ok('a correlation of 0.4 with an interval above 0 passes', judgeQ2(0.4, 0.05, 0.7) === 'pass');
+  ok('an interval that holds 0 fails', judgeQ2(0.4, -0.05, 0.7) === 'fail');
+  ok('a negative correlation with an interval below 0 fails', judgeQ2(-0.4, -0.6, -0.1) === 'fail');
+  ok('a lower limit of exactly 0 fails', judgeQ2(0.4, 0, 0.7) === 'fail');
+  ok('a correlation of 0.2 with an interval above 0 is not decided', judgeQ2(0.2, 0.02, 0.4) === 'not decided');
+  ok('90 % of the same posture passes, 80 % is not decided, 70 % fails', judgeQ3(0.9) === 'pass' && judgeQ3(0.8) === 'not decided' && judgeQ3(0.7) === 'fail');
+
+  // 5 · the shipped vote on made-up nights
+  const realm = makeRealm();
+  const wake = [3, 4, 15, 16, 30, 31];
+  const nA = voteNight(realm, madeUpNight({ wakeEpochs: wake }));
+  ok('the shipped function votes on a made-up night', nA.refused === null && nA.rows.length === 36, `${nA.refused} ${nA.rows.length}`);
+  const tA = tableOf(nA.rows, referenceEpochs(labelsFor(3, wake)));
+  ok('three known wake blocks: each moving epoch votes wake', tA.a === 6 && tA.c === 0, JSON.stringify(tA));
+  ok('…and no still epoch votes wake', tA.b === 0, JSON.stringify(tA));
+  ok('…so kappa is 1', near(kappa2(tA).kappa, 1));
+  /* The reference also calls four STILL epochs wake: quiet wake, which a motion vote cannot see. */
+  const tB = tableOf(nA.rows, referenceEpochs(labelsFor(3, [...wake, 8, 9, 20, 21])));
+  const kB = kappa2(tB);
+  const handPo = (tB.a + tB.d) / kB.n;
+  ok('quiet wake lowers the sensitivity to 6 of 10', tB.a === 6 && tB.c === 4 && near(kB.sens, 0.6), JSON.stringify(tB));
+  ok('…and kappa is below 1 and above 0.6', kB.kappa < 1 && kB.kappa > 0.6 && handPo < 1, String(kB.kappa));
+  /* An absent hour: the epochs with no sample get no vote, and the table counts them. */
+  const nG = voteNight(realm, madeUpNight({ wakeEpochs: wake, gap: [3600, 7200], seed: 2 }));
+  const tG = tableOf(nG.rows, referenceEpochs(labelsFor(3, wake)));
+  ok(
+    'an absent hour gives no vote for its 12 epochs',
+    nG.rows.filter((r) => r.tMin >= 60 && r.tMin < 120 && r.vote != null).length === 0,
+    JSON.stringify(nG.rows.filter((r) => r.tMin >= 60 && r.tMin < 120).slice(0, 2))
+  );
+  ok('…and the table counts them and gives them no cell', tG.noVote + tG.abstained >= 12 && tG.a + tG.b + tG.c + tG.d <= 24, JSON.stringify(tG));
+  /* ROWS THAT ARE ABSENT IN THE MIDDLE (board #20121, finding 1). The file holds no row for 10
+     minutes, and no NaN. Each row keeps the slot of its own stamp, so no later epoch moves. Without
+     the grid the same recording gave a kappa of 0.19. */
+  const wakeM = [3, 4, 15, 16, 30, 31];
+  const mid = madeUpNight({ wakeEpochs: wakeM, drop: [1500, 2100], seed: 5 });
+  const nM = voteNight(realm, mid);
+  const tM = tableOf(nM.rows, referenceEpochs(labelsFor(3, wakeM)));
+  ok('10 minutes of absent rows in the middle leave 12,000 empty slots', nM.grid.holes === 12000 && nM.grid.placed === mid.acc.length && nM.grid.second === 0, JSON.stringify(nM.grid));
+  ok('…and no later epoch moves: 6 wake epochs of 6, no false wake vote, kappa 1', tM.a === 6 && tM.b === 0 && tM.c === 0 && near(kappa2(tM).kappa, 1), JSON.stringify(tM));
+  ok('…and the 2 epochs of the hole have no sure vote', nM.rows.filter((r) => r.tMin >= 25 && r.tMin < 35 && r.vote != null).length === 0);
+  const gS = gridByStamp(
+    [
+      { tsMs: 1000, x: 1 },
+      { tsMs: 1050, x: 2 },
+      { tsMs: 1052, x: 3 },
+      { tsMs: 1200, x: 4 },
+      { tsMs: 900, x: 5 },
+      { tsMs: NaN, x: 6 },
+      { tsMs: 1250, x: 7 }
+    ],
+    20,
+    1000,
+    0.25
+  );
+  ok(
+    'the grid puts each row in the slot of its stamp, and counts the second row of a slot and the rows outside',
+    gS.slots === 5 &&
+      gS.acc[0].x === 1 &&
+      gS.acc[1].x === 2 &&
+      Number.isNaN(gS.acc[2].x) &&
+      Number.isNaN(gS.acc[3].x) &&
+      gS.acc[4].x === 4 &&
+      gS.placed === 3 &&
+      gS.holes === 2 &&
+      gS.second === 1 &&
+      gS.outside === 3,
+    JSON.stringify(gS)
+  );
+  /* The covered share (finding 2): 110 of 180 minutes hold no row, so 22 of 36 epochs have no vote. */
+  const far = madeUpNight({ wakeEpochs: [1, 2, 30, 31], drop: [1500, 8100], seed: 6 });
+  const tFar = tableOf(voteNight(realm, far).rows, referenceEpochs(labelsFor(3, [1, 2, 30, 31])));
+  ok('a recording with 110 of 180 minutes absent has a covered share of 14 of 36', near(coveredShare(tFar), 14 / 36) && tFar.noVote === 22, JSON.stringify(tFar));
+  ok('…and its voted share alone does not show the hole', votedShare(tFar) > 0.5, String(votedShare(tFar)));
+  /* The span. A made-up recording starts 30 minutes before the first label, with strong motion
+     in those 30 minutes. Only the span of the labels must enter the shipped function. */
+  const pre = madeUpNight({ hours: 3.5, strongEpochs: [0, 1, 2, 3, 4, 5], wakeEpochs: wake.map((e) => e + 6), seed: 5 });
+  const span = labelSpan(pre.acc[0].tsMs + 1800000, labelsFor(3, wake).length + 4);
+  ok('the span goes from the first label to the end of the last full epoch', span.refused === null && span.t0Ms === pre.acc[0].tsMs + 1800000 && span.durSec === 10800, JSON.stringify(span));
+  ok('a hypnogram with no start time is refused', /no start time/.test(labelSpan(null, 360).refused || '') && /no full epoch/.test(labelSpan(0, 9).refused || ''));
+  const cut = cutToSpan(pre.acc, span.t0Ms, span.durSec);
+  ok('the cut keeps the samples of the span only', cut.length === 10800 * pre.fs && cut[0].tsMs === span.t0Ms, String(cut.length));
+  const tCut = tableOf(voteNight(realm, { acc: cut, fs: pre.fs, durSec: span.durSec, t0Ms: span.t0Ms }).rows, referenceEpochs(labelsFor(3, wake)));
+  ok('with the span of the labels the six wake epochs vote wake', tCut.a === 6 && tCut.b === 0 && tCut.c === 0, JSON.stringify(tCut));
+  const full = voteNight(realm, pre)
+    .rows.filter((r) => r.tMin >= 30)
+    .map((r) => ({ ...r, tMin: r.tMin - 30 }));
+  const tFull = tableOf(full, referenceEpochs(labelsFor(3, wake)));
+  ok('with the full recording the strong motion before the labels moves the scale, and no wake vote stays', tFull.a === 0, JSON.stringify(tFull));
+  /* The grid stays on the first label when the first samples are absent. */
+  const late = voteNight(realm, { acc: cut.slice(600 * pre.fs), fs: pre.fs, durSec: span.durSec, t0Ms: span.t0Ms });
+  const tLate = tableOf(late.rows, referenceEpochs(labelsFor(3, wake)));
+  ok('absent samples at the start do not move the grid', tLate.a === 6 && tLate.b === 0 && tLate.noVote + tLate.abstained >= 2, JSON.stringify(tLate));
+  /* A night with no stamp is refused. */
+  const nS = madeUpNight({ wakeEpochs: wake, hours: 1 });
+  nS.acc[0] = { ...nS.acc[0], tsMs: null };
+  ok('a night with no start stamp is refused', /no stamp/.test(voteNight(realm, nS).refused || ''));
+  /* A night of noise only: the reference has one class, so kappa has no value. */
+  const nN = voteNight(realm, madeUpNight({ wakeEpochs: [], seed: 3 }));
+  const kN = kappa2(tableOf(nN.rows, referenceEpochs(labelsFor(3, []))));
+  ok('a night of noise with no wake in the reference has no kappa', kN.kappa === null && /one class/.test(kN.reason), String(kN.kappa));
+  /* The shipped scale is per night (median to 0, 95th percentile to 100), so a night with no motion
+     also gets wake votes: 11 of 36 epochs on this made-up night. The test pins that property. It sets
+     a floor under the false wake votes of a still night, and the read must not hide it. */
+  const amb = nN.rows.filter((r) => r.raw === 'Ambiguous');
+  ok('an Ambiguous vote of the shipped function is no vote', amb.length >= 1 && amb.every((r) => r.vote === null), String(amb.length));
+  const tN = tableOf(nN.rows, referenceEpochs(labelsFor(3, [])));
+  ok('…and the per-night scale gives a still night wake votes on 5 to 18 of its 36 epochs', tN.b >= 5 && tN.b <= 18 && tN.a === 0 && tN.d >= 10, JSON.stringify(tN));
+
+  // 6 · question 1 over recordings, with the interval
+  const nights = [];
+  for (let s = 0; s < 8; s++) {
+    const w = [2 + s, 3 + s, 20, 21, 28];
+    const v = voteNight(realm, madeUpNight({ wakeEpochs: w, seed: 10 + s }));
+    nights.push({ id: `n${s}`, refused: v.refused, table: tableOf(v.rows, referenceEpochs(labelsFor(3, s % 2 ? [...w, 10, 11] : w))) });
+  }
+  nights.push({ id: 'bad', refused: 'made-up refusal', table: null });
+  nights.push({ id: 'empty', refused: null, table: tableOf([], referenceEpochs(labelsFor(3, [2]))) });
+  const q1 = scoreQ1(nights, { minRecordings: 8 });
+  ok('question 1 counts 10 recordings, 8 scored and 2 not', q1.eligible === 10 && q1.scored === 8 && q1.refused.length === 2 && /no voted epoch/.test(q1.refused[1].why), JSON.stringify(q1.refused));
+  ok(
+    '…it gives the voted share, the strict kappa and the largest kappa of the margins',
+    q1.votedShare > 0.5 && q1.votedShare <= 1 && q1.kappaStrict <= q1.kappa && q1.kappaMax >= q1.kappa - 1e-9,
+    `${q1.votedShare} ${q1.kappaStrict} ${q1.kappaMax}`
+  );
+  ok(
+    '…and the median and the quartiles of the 8 recordings',
+    q1.perRecording.n === 8 && q1.perRecording.q1 <= q1.perRecording.median && q1.perRecording.median <= q1.perRecording.q3 && q1.perRecording.noKappa === 0,
+    JSON.stringify(q1.perRecording)
+  );
+  const q1u = scoreQ1(nights, { minRecordings: 9 });
+  ok('8 scored recordings under a minimum of 9 are underpowered', q1u.result === 'underpowered' && scoreQ1(nights).result === 'underpowered', q1u.result);
+  const vu = verdictObject(q1u, { commit: null, commitReason: 'selftest', at: '2026-12-22T00:00:00Z' });
+  ok('…and the verdict is UNDERPOWERED with the two counts', vu.status === 'UNDERPOWERED' && /8 scored/.test(vu.reason) && /is 9/.test(vu.reason), `${vu.status} ${vu.reason}`);
+  /* The floors of the two shares come before pass and fail (findings 2 and 3). */
+  const holed = Array.from({ length: 8 }, (_, i) => ({ id: `h${i}`, refused: null, table: tFar }));
+  const q1h = scoreQ1(holed, { minRecordings: 8 });
+  const vh = verdictObject(q1h, { commit: null, commitReason: 'selftest', at: '2026-12-22T00:00:00Z' });
+  ok('8 recordings with a covered share of 14 of 36 are underpowered', q1h.result === 'underpowered' && near(q1h.coveredShare, 14 / 36), `${q1h.result} ${q1h.coveredShare}`);
+  ok(
+    '…and the verdict is UNDERPOWERED and names the two shares and the two floors',
+    vh.status === 'UNDERPOWERED' && /covered share 0\.389 against a floor of 0\.5/.test(vh.reason) && /voted share/.test(vh.reason),
+    `${vh.status} ${vh.reason}`
+  );
+  /* A reference with one class (finding 4): the tool examined the recordings, so NOT_RUN is wrong. */
+  const oneClass = Array.from({ length: 60 }, (_, i) => ({
+    id: `o${i}`,
+    refused: null,
+    table: { a: 0, b: 2, c: 0, d: 30, abstained: 4, abstainedWake: 0, abstainedSleep: 4, noReference: 0, noVote: 0 }
+  }));
+  const q1o = scoreQ1(oneClass);
+  const vo = verdictObject(q1o, { commit: null, commitReason: 'selftest', at: '2026-12-22T00:00:00Z' });
+  ok('60 scored recordings with one class in the reference are unknown', q1o.result === 'unknown' && q1o.scored === 60 && q1o.kappa === null, q1o.result);
+  ok(
+    '…and the verdict is UNKNOWN with 60 checked and the reason',
+    vo.status === 'UNKNOWN' && vo.population.checked === 60 && vo.population.excluded === 0 && /one class/.test(vo.reason),
+    `${vo.status} ${JSON.stringify(vo.population)} ${vo.reason}`
+  );
+  /* The interval draws persons: two recordings of one person go together into a draw. */
+  const pair = [1, 2, 3, 4].flatMap((p) => [
+    { p, v: p },
+    { p, v: p }
+  ]);
+  const meanOf = (pick) => pick.reduce((s2, x) => s2 + x.v, 0) / pick.length;
+  const bRec = bootstrap(pair, meanOf, 2000, BOOT_SEED);
+  const bPer = bootstrap(pair, meanOf, 2000, BOOT_SEED, (x) => x.p);
+  ok('an interval over persons is wider than an interval over their recordings', bPer.hi - bPer.lo > bRec.hi - bRec.lo, `${bPer.lo}..${bPer.hi} ${bRec.lo}..${bRec.hi}`);
+  ok('…and one person only gives no interval', bootstrap(pair.slice(0, 2), meanOf, 2000, BOOT_SEED, (x) => x.p).lo === null);
+  ok('…its interval holds the pooled kappa', q1.lo <= q1.kappa && q1.kappa <= q1.hi, `${q1.lo} ${q1.kappa} ${q1.hi}`);
+  ok('…and the same seed gives the same interval', scoreQ1(nights).lo === q1.lo && scoreQ1(nights).hi === q1.hi);
+  ok('…and the made-up set passes', q1.result === 'pass', `${q1.result} ${q1.kappa} ${q1.lo}`);
+  const v1 = verdictObject(q1, { commit: null, commitReason: 'selftest', at: '2026-12-22T00:00:00Z' });
+  ok('the verdict has checked + excluded = eligible', v1.population.checked + v1.population.excluded === v1.population.eligible && v1.status === 'PASS');
+  ok(
+    'no scored recording gives NOT_RUN and a null result',
+    verdictObject(scoreQ1([{ id: 'x', refused: 'r', table: null }]), { commit: null, commitReason: 'selftest', at: '2026-12-22T00:00:00Z' }).status === 'NOT_RUN'
+  );
+
+  // 7 · question 2
+  /* The wake share is not related to the rate here, so the partial correlation stays high. */
+  const zs = [5, 11, 2, 8, 0, 9, 3, 10, 1, 7, 4, 6];
+  const q2 = scoreQ2(
+    Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, refused: null, rate: 50 + 3 * i, stageKappa: 0.1 + 0.05 * i, wakeShare: 0.05 + 0.02 * zs[i] })),
+    { minRecordings: 10 }
+  );
+  ok('a rate that ranks the stage kappa gives a correlation of 1 and a pass', near(q2.rho, 1, 1e-6) && near(q2.rawRho, 1) && q2.result === 'pass', `${q2.rho} ${q2.result}`);
+  /* The rate and the stage kappa each follow the wake share, with small noise that is not shared.
+     The raw correlation is high. With the wake share held, the interval holds 0. */
+  const rz = mulberry32(7);
+  const conf = Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, refused: null, wakeShare: i / 60, rate: i + (rz() - 0.5) * 8, stageKappa: i + (rz() - 0.5) * 8 }));
+  const q2c = scoreQ2(conf);
+  ok('a correlation that comes through the wake share alone is high raw', q2c.rawRho > 0.9, String(q2c.rawRho));
+  ok('…and it fails with the wake share held', q2c.rho < 0.5 && q2c.lo <= 0 && q2c.result === 'fail', `${q2c.rho} ${q2c.lo} ${q2c.hi} ${q2c.result}`);
+  ok(
+    'the partial correlation of a hand case is (0.6 - 0.8 × 0.8) / 0.36',
+    near(partialSpearman([1, 2, 3, 4], [2, 1, 4, 3], [2, 1, 3, 4]) ?? NaN, (0.6 - 0.64) / 0.36, 1e-9),
+    String(partialSpearman([1, 2, 3, 4], [2, 1, 4, 3], [2, 1, 3, 4]))
+  );
+  ok('12 recordings under the minimum of 50 are underpowered', scoreQ2(Array.from({ length: 12 }, (_, i) => ({ rate: i, stageKappa: i, wakeShare: zs[i] }))).result === 'underpowered');
+  ok(
+    'each question prints its count of used draws: one draw of 2,000 gave no value in the set of 12',
+    q1.draws === BOOT_DRAWS && q2.draws === 1999 && q2c.draws === BOOT_DRAWS,
+    `${q1.draws} ${q2.draws}`
+  );
+  const q2l = scoreQ2([
+    { id: 'a', refused: 'made-up refusal' },
+    { id: 'b', refused: null, rate: null, stageKappa: 0.2, wakeShare: 0.1 },
+    { id: 'c', refused: null, rate: 60, stageKappa: null, wakeShare: 0.1 },
+    { id: 'd', refused: null, rate: 60, stageKappa: 0.2, wakeShare: null },
+    { id: 'e', refused: null, rate: 60, stageKappa: 0.2, wakeShare: 0.1 }
+  ]);
+  ok(
+    'question 2 names each recording that left, with its reason',
+    q2l.eligible === 5 && q2l.n === 1 && q2l.left.map((l) => l.id + ':' + l.why).join('|') === 'a:made-up refusal|b:no consensus rate|c:no kappa of the stage|d:no wake share',
+    JSON.stringify(q2l.left)
+  );
+  ok('…and the recordings that left plus the ones that stay are all of them', q2c.left.length + q2c.n === q2c.eligible && q2c.left.length === 0);
+  ok('a fail with an upper limit below 0.30 says that the rate does not rank nights', citationQ2('fail', 0.29) === 'the rate does not rank nights');
+  ok('a fail with an upper limit of 0.30 or more says that the study did not show it', /did not show/.test(citationQ2('fail', 0.3)) && /did not show/.test(citationQ2('fail', 0.52)));
+  ok(
+    'no fail and no pass says that the study did not decide',
+    /did not decide/.test(citationQ2('not decided', 0.2)) && /did not decide/.test(citationQ2('underpowered', 0.1)) && citationQ2('pass', 0.7) === null
+  );
+  ok(
+    'a recording with no wake share does not count',
+    scoreQ2([
+      { rate: 1, stageKappa: 1, wakeShare: null },
+      { rate: 2, stageKappa: 2, wakeShare: 0.1 },
+      { rate: 3, stageKappa: 3, wakeShare: 0.2 }
+    ]).n === 2
+  );
+  /* The kappa of the heartbeat stage, in two classes, on each epoch with a stage and a reference. */
+  const sk = stageKappa(
+    [
+      { tMin: 0, stage: 'Wake' },
+      { tMin: 5, stage: 'Light' },
+      { tMin: 10, stage: 'REM' },
+      { tMin: 15, stage: 'Wake' },
+      { tMin: 20, stage: null },
+      { tMin: 25, stage: 'Deep' }
+    ],
+    [
+      { tMin: 0, ref: 'wake' },
+      { tMin: 5, ref: 'sleep' },
+      { tMin: 10, ref: 'wake' },
+      { tMin: 15, ref: 'sleep' },
+      { tMin: 20, ref: 'wake' },
+      { tMin: 25, ref: 'sleep' }
+    ]
+  );
+  ok('the stage kappa reads Wake as wake and each other stage as sleep', sk.table.a === 1 && sk.table.b === 1 && sk.table.c === 1 && sk.table.d === 2, JSON.stringify(sk.table));
+  ok('…an epoch with no stage is no epoch of it', sk.n === 5 && sk.table.noVote === 1 && near(sk.kappa, (0.6 - (2 * 2 + 3 * 3) / 25) / (1 - 13 / 25)), String(sk.kappa));
+  ok('the wake share reads the epochs with a class only', near(wakeShare([{ ref: 'wake' }, { ref: 'sleep' }, { ref: 'sleep' }, { ref: null }]), 1 / 3));
+  ok(
+    'two recordings do not run question 2',
+    scoreQ2([
+      { rate: 1, stageKappa: 1 },
+      { rate: 2, stageKappa: 2 }
+    ]).result === 'not run'
+  );
+
+  // 8 · the axis map
+  ok('there are 24 rotations, each one time', ROTATIONS.length === 24 && new Set(ROTATIONS.map(rotationName)).size === 24);
+  const postures = [
+    [0, 0, 1],
+    [0, 0, -1],
+    [-1, 0, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+    [0.3, 0.2, 0.93],
+    [-0.9, 0.3, 0.3]
+  ];
+  const named = postures.map((g) => ({ g, ref: realm.MOTIONDSP.classifyGravity(g[0], g[1], g[2]) }));
+  ok('the five postures of the shipped function occur in the made-up set', new Set(named.map((n) => n.ref)).size === 5, [...new Set(named.map((n) => n.ref))].join(','));
+  const R0 = ROTATIONS[13];
+  /* The recorder frame holds each vector under the inverse of R0, so R0 is the map to find. */
+  const inv = ROTATIONS.find((R) => postures.every((g) => rotate(rotate(g, R), R0).every((c, i) => near(c, g[i]))));
+  ok('each rotation has its inverse in the list', Boolean(inv));
+  const br = bestRotation(
+    realm,
+    named.map((n) => ({ g: rotate(n.g, inv), ref: n.ref }))
+  );
+  ok('the tool finds the known rotation', br.refused === null && br.best.name === rotationName(R0) && br.best.share === 1, `${br.refused} ${br.best && br.best.name} want ${rotationName(R0)}`);
+  ok('…and it states the agreement of each of the 24', br.all.length === 24 && br.all.every((r) => r.n === named.length));
+  ok('a set with one posture only gives a tie, and the tool refuses the map', /rotations give the same agreement/.test(bestRotation(realm, [{ g: [0, 0, 1], ref: 'supine' }]).refused || ''));
+  ok('a set with no reference is refused', /no epoch/.test(bestRotation(realm, [{ g: [0, 0, 1], ref: null }]).refused || ''));
+
+  return { pass, fails };
+}
+
+/* ── cli ────────────────────────────────────────────────────────────────────────────────────── */
+function main(argv) {
+  if (argv.includes('--selftest')) {
+    const r = selftest();
+    for (const f of r.fails) console.error(`✕ ${f}`);
+    console.log(r.fails.length ? `${r.fails.length} of ${r.pass + r.fails.length} selftests FAILED` : `all ${r.pass} selftests passed`);
+    return r.fails.length ? 1 : 0;
+  }
+  if (argv.includes('--verdict-sample')) {
+    console.log(JSON.stringify(verdictSample()));
+    return 0;
+  }
+  const v = verdictObject(
+    { eligible: 0, scored: 0, result: 'not run', kappaReason: 'this tool has no reader of a real set yet: the read waits for the stamp of the pre-statement' },
+    { commit: null, commitReason: 'no read', at: new Date().toISOString() }
+  );
+  console.log(JSON.stringify(v));
+  console.error('vrtet-score: no read. Use --selftest or --verdict-sample.');
+  return exitFor(v);
+}
+
+if (isCliEntry(import.meta.url)) process.exit(main(process.argv.slice(2)));

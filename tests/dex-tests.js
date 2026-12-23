@@ -180317,6 +180317,66 @@
       }
     );
 
+    /* Rook · study 6 (Vrtet) — the scoring core of the motion-vote study. Each night of the self-test is made up.
+       This group runs it, requires exit 0 and requires each named assertion to print as passed. */
+    group(
+      'Rook · Vrtet — the scoring tool proves its split, its reference, its kappa, its gates and its axis map on known answers',
+      'tools · verdict · vrtet-score · ecgdex-dsp · motiondex-dsp · known-answer',
+      function (T) {
+        var probe = env.probeToolArgv;
+        if (!probe) {
+          T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+          return;
+        }
+        var NAMES = [
+          'kappa of 20/5/10/15 is 0.4',
+          'one class only gives null and a reason, never 0 or 1',
+          'five wake and five sleep labels are a tie with no reference',
+          'the split sorts byte strings: S10 comes before S2',
+          '92 names are refused',
+          'kappa 0.45 with a lower limit of 0.15 is not decided',
+          'an interval that holds 0 fails',
+          'a negative correlation with an interval below 0 fails',
+          'kappa 0.45 with a voted share of 0.4 is underpowered',
+          'kappa 0.45 with a covered share of 0.4 is underpowered',
+          'a fail figure with a voted share of 0.05 is underpowered, not a fail',
+          'kappa 0.19 with an upper limit of 0.45 is not decided',
+          'the strict table counts an epoch with no sure vote as a wrong vote',
+          '…and it fails with the wake share held',
+          '8 scored recordings under a minimum of 9 are underpowered',
+          'an interval over persons is wider than an interval over their recordings',
+          'two recordings of one person are refused',
+          'with the span of the labels the six wake epochs vote wake',
+          'with the full recording the strong motion before the labels moves the scale, and no wake vote stays',
+          'a hypnogram with no start time is refused',
+          'absent samples at the start do not move the grid',
+          '10 minutes of absent rows in the middle leave 12,000 empty slots',
+          '…and no later epoch moves: 6 wake epochs of 6, no false wake vote, kappa 1',
+          'the grid puts each row in the slot of its stamp, and counts the second row of a slot and the rows outside',
+          'a recording with 110 of 180 minutes absent has a covered share of 14 of 36',
+          '8 recordings with a covered share of 14 of 36 are underpowered',
+          '60 scored recordings with one class in the reference are unknown',
+          '…and the verdict is UNKNOWN with 60 checked and the reason',
+          'question 2 names each recording that left, with its reason',
+          'a fail with an upper limit of 0.30 or more says that the study did not show it',
+          'the stage kappa reads Wake as wake and each other stage as sleep',
+          'the largest kappa of the margins of 20/5/10/15 is 0.8',
+          'three known wake blocks: each moving epoch votes wake',
+          'quiet wake lowers the sensitivity to 6 of 10',
+          'an absent hour gives no vote for its 12 epochs',
+          'a night of noise with no wake in the reference has no kappa',
+          'the tool finds the known rotation',
+          'a set with one posture only gives a tie, and the tool refuses the map',
+          'no scored recording gives NOT_RUN and a null result'
+        ];
+        var r = probe('tools/vrtet-score.mjs', ['--selftest'], { timeoutMs: 120000 });
+        T.eq('tools/vrtet-score.mjs --selftest exits 0', r.status, 0);
+        for (var i = 0; i < NAMES.length; i++) {
+          T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+        }
+      }
+    );
+
     /* Magpie · study 2 — the scoring tool of the breathing-rate study. The signals of the self-test are made up.
        This group runs it, requires exit 0 and requires each named assertion to print as passed. */
     group(
