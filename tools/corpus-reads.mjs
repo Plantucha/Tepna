@@ -915,7 +915,9 @@ export const POPULATION_EXCLUSIONS = {
   'paper-claim-markers.mjs':
     'the night-shaped regex masks an ISO date in paper PROSE, so a published year is not read as a published number; it enumerates papers/ and the analysis/published-numbers/ artifact names',
   'codex-export.mjs':
-    'it walks a git-archive export built to EXCLUDE the corpus, and it already publishes its own offer-vs-read population over that export; a second verdict there would name a repo-path unit as a corpus one'
+    'it walks a git-archive export built to EXCLUDE the corpus, and it already publishes its own offer-vs-read population over that export; a second verdict there would name a repo-path unit as a corpus one',
+  'prist-score.mjs':
+    'it walks one open set, the unpacked DREAMS spindle archive that --set names, and no captured night; the night-shaped string is the date of the download folder in a self-test path. Its tepna.verdict/1 population is excerpts checked of excerpts found, never nights covered'
 };
 
 /* ── THE FOUR THE TRACER STILL WILL NOT DECIDE ─────────────────────────────────────────────────

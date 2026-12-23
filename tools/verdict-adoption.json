@@ -1745,6 +1745,18 @@
    },
    "note": "emits one tepna.verdict/1 for gate `eeg-night-summary-study`: the count of primary night summaries of EEGDex (TST, SE, latencySleepMin, wasoMin) that do not agree with the summaries of a laboratory stage series of the same night. The shipped `EEGDSP.sleepArchitecture` reads the two series; the margins, the statistics and the rule are fixed in `pre-statements/2026-12-18-eeg-night-summary-study.md`, stamped before any read. Population = pairs scored of pairs in the pair file; no pair file is NOT_RUN, under 30 nights is UNDERPOWERED, and more than 5 % of refused pairs is UNKNOWN. The tool prints pooled figures only, gives no agreement of epochs, changes no code under test and writes no file. scope: internal."
   },
+  "tools/prist-score.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/prist-score.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for gate `prist-spindle-count`: the count of lines L1 (F1), L2 (recall), L3 (precision) and L5 (median ratio detections / marks) of the stamped Prist text that do not pass. The shipped `EEGDSP.detectSpindles` at the stamped digest reads each excerpt of the DREAMS Sleep Spindles Database; the reference is expert 1 and the lower ends are a delete-one jackknife with a fixed t table, all fixed in `pre-statements/2026-12-23-prist-spindle-count.md`, stamped before any read. Population = excerpts checked of the excerpts found; a refusal of the tool is NOT_RUN, fewer than 6 excerpts or 200 marks is UNDERPOWERED. The tool prints counts and statistics only, opens no closed file and writes no file but the one unpack into a new directory outside each repository. scope: internal."
+  },
   "tools/effort-event-window.mjs": {
    "bin": "decides",
    "status": "adopted",
