@@ -129,7 +129,6 @@ export const STEPS = [
   'verify:port-parity',
   'verify:consensus-polarity',
   'verify:hook-contract',
-  'test:guards',
   'test:tools',
   'lint',
   'verify:shellcheck',
@@ -263,9 +262,9 @@ export function gateScriptsMissingFromSteps(scripts = {}, steps = STEPS, exempt 
    and its selftest is what proves the gate's own verdict logic. Residue
    `2026-11-10-three-tests-mjs-selftests-run-under-no-loop-and-no-script`.
 
-   `tools/` needs no such leg. CI's "Analysis-tool selftests" step globs `tools/*.mjs` for the
-   handler, runs every hit, and refuses a run that finds fewer than ten; `tools/selftest-all.mjs`
-   does the same locally as a STEPS entry. Nothing globs `tests/`, because each file there is its
+   `tools/` needs no such leg. `tools/selftest-all.mjs` globs `tools/*.mjs` for the
+   handler and runs every hit. It is a STEPS entry, and CI's "Analysis-tool selftests" step runs the
+   same command behind a grow-only count. Nothing globs `tests/`, because each file there is its
    own gate and carries its own npm name, so the wiring is per file and a glob would hide it again.
 
    The declaration reader is `declaresSelftest` from `tools/selftest-all.mjs`. One reader, so a

@@ -307,58 +307,27 @@ jobs:
       # remembered to type the flag. All ten passed when finally run, so wiring them cost nothing
       # today and stops the next one rotting unnoticed. Discovered rather than listed, so a new tool
       # is covered the moment it grows the flag.
+      # ONE RUNNER, AND THE ONLY ONE IN CI. A shell loop stood here and ran the tools one after the
+      # other: 5.1 min of an 8.2 min job (2026-12-23). `local-steps.yml` ran the same tools again on each
+      # push through `test:tools`, in a median of 111 s. That second run is gone, and this step carries it.
+      # The runner starts one tool per processor, ends each at 120 s, and holds two rules that the loop
+      # did not: a tool that prints no assertion count must stand in UNPARSEABLE_RATCHET, and a run that
+      # examined nothing is not a pass.
+      # It needs the devDependencies, because flag-exit-scan and flag-exit-drive parse with acorn. The
+      # loop skipped those two on each push.
+      - name: Install dependencies (acorn, for two of the tool selftests)
+        run: npm ci
       - name: Analysis-tool selftests (planted-truth known answers)
         run: |
-          found=0; failed=0; skipped=0
-          # THE SELFTESTS RUN AT THE SAME TIME, one for each processor. The loop below then reads each
-          # result in name order. The serial pass was the longest step of this workflow: 5.1 min of an
-          # 8.2 min job (2026-12-23, 344 tools). `npm run test:tools` already runs these tools in
-          # parallel, so no tool here depends on running alone.
-          # Each tool writes its own log and its own exit code. An absent code reads 99, so a tool that
-          # was killed before it wrote one is a FAIL and never a pass.
-          logs=$(mktemp -d)
-          grep -rln -- '--selftest' tools/*.mjs | sort > "$logs/list"
-          xargs -a "$logs/list" -P "$(nproc)" -I{} \
-            sh -c 'l="$1/$(basename "$2")"; s=$(date +%s); node "$2" --selftest > "$l.log" 2>&1; echo "$? $(($(date +%s) - s))" > "$l.rc"' _ "$logs" {} ||
-            echo "xargs stopped with exit $?: each tool with no result fails below"
-          while read -r f; do
-            found=$((found+1))
-            log="$logs/$(basename "$f").log"
-            rc=99; secs='?'
-            if [ -s "${log%.log}.rc" ]; then read -r rc secs < "${log%.log}.rc"; fi
-            [ -e "$log" ] || echo '(the tool did not run)' > "$log"
-            printf '%-44s %4ss ' "$f" "$secs"
-            # A SELFTEST THAT EXAMINED NOTHING IS NOT A PASS (Muse #4269, T-4). A tool whose parser is
-            # an absent devDependency prints "0 leg(s) examined" and exits 2, the code for "it could
-            # not look" (Shrike 490.3). Exit 0 with that line is a FAIL: zero legs never read as green.
-            if [ "$rc" -eq 2 ] && grep -q '0 leg(s) examined' "$log"; then
-              skipped=$((skipped+1)); echo 'SKIP (0 legs examined, exit 2)'
-            elif [ "$rc" -eq 0 ] && ! grep -q '0 leg(s) examined' "$log"; then
-              echo 'PASS'
-            else
-              failed=$((failed+1)); echo "FAIL (exit $rc)"; sed 's/^/    | /' "$log"
-            fi
-          done < "$logs/list"
-          echo "--- $found tool selftest(s), $failed failed, $skipped examined nothing"
-          # CEILING on the skips: flag-exit-scan and flag-exit-drive need acorn, which this job does not
-          # install. A third tool that skips here is a new hole, not a pass.
-          MAX_SKIPPED=2
-          if [ "$skipped" -gt "$MAX_SKIPPED" ]; then
-            echo "selftest SKIPS rose: $skipped examined nothing, ceiling $MAX_SKIPPED"
-            exit 1
-          fi
-          # A tool quietly LOSING its --selftest must not read as success — which is what the old
-          # `-ge 10` could not do: it found 156 and asserted 10, so FIFTEEN TIMES the floor could
-          # vanish and the step still passed. Measured 2026-10-11. A floor that far below the
-          # population answers a question nobody asked.
-          # GROW-ONLY RATCHET instead: the count may rise and must never fall. Raise EXPECTED in the
-          # same PR that adds a selftest; a drop names a tool that lost its flag or became
-          # undiscoverable. Never lower it to make a run pass — lowering it records that a known
-          # harness stopped running.
-          # Raised from 156 to 343 on 2026-12-22 (board #19390 F3). The run on main printed 343 that day,
-          # so the floor had a slack of 187: 187 tools could lose the flag and the step stayed green.
-          # Raised to 344 on 2026-12-23, when the selftests began to run in parallel.
-          EXPECTED=344
+          # A tool quietly LOSING its --selftest must not read as success, so the count is a GROW-ONLY
+          # RATCHET. Raise EXPECTED in the same PR that adds a selftest. Never lower it to make a run
+          # pass: that records that a known harness stopped running.
+          # 340 here is the 344 of the shell loop. The loop counted each file that NAMES the flag. Four
+          # of those have no handler for it. Three (consensus-dissent-core, ppi-match and
+          # regen-goldens-core) run nothing, so they passed with no check. The fourth, eegdex-selftest,
+          # IS its own test and takes no flag, so this step runs it by name.
+          EXPECTED=340
+          found=$(node tools/selftest-all.mjs --list | wc -l)
           if [ "$found" -lt "$EXPECTED" ]; then
             echo "selftest count DROPPED: found $found, expected at least $EXPECTED"
             echo "a tool lost its --selftest, was deleted, or became undiscoverable to the lister"
@@ -367,7 +336,8 @@ jobs:
           if [ "$found" -gt "$EXPECTED" ]; then
             echo "NOTE: $found > EXPECTED=$EXPECTED — raise EXPECTED in tests.yml; a ratchet nobody tightens stops being one"
           fi
-          [ "$failed" -eq 0 ] || exit 1
+          node tools/eegdex-selftest.mjs
+          npm run -s test:tools
 
   # ── one aggregated status ──────────────────────────────────────────────────────────
   # Keeps a single stable check name (`test`) for branch protection, independent of the
