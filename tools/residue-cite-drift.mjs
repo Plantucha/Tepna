@@ -113,6 +113,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { mergeBaseOf, withMadeUpHistory } from './merge-base.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
 let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1211,6 +1212,39 @@ function selftest() {
     /^1 ledger line\(s\) at HEAD .*first: line 2/.test(skippedReason('x\n|2026-01-02-glued | a |', 'HEAD') || '') && skippedReason('prose', 'HEAD') === null
   );
 
+  /* THE WHOLE MODE, RUN IN A MADE-UP REPOSITORY, because the old side is chosen in `deltaMode` and no pure
+     function above sees that choice. The tool judges the checkout it stands in, so its imports go with it. */
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const toolFiles = {};
+  const carry = (name) => {
+    if (toolFiles[`tools/${name}`]) return;
+    const text = fs.readFileSync(path.join(here, name), 'utf8');
+    toolFiles[`tools/${name}`] = text;
+    for (const m of text.matchAll(/^import .* from '\.\/([\w.-]+)';$/gm)) carry(m[1]);
+  };
+  carry('residue-cite-drift.mjs');
+  const root = (f) => fs.readFileSync(path.join(here, '..', f), 'utf8');
+  const madeUpLedger = '| 2026-01-02-m | 2026-01-02 | `src` | `madeUpThing` is wrong at `made-up.js:1` | ev | OPEN |\n';
+  const deltaIn = (dir, ref) => {
+    try {
+      const out = execFileSync(process.execPath, ['tools/residue-cite-drift.mjs', '--delta', ref, '--json'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      return { code: 0, newRot: JSON.parse(out).newRot };
+    } catch (e) {
+      return { code: e.status, newRot: null, text: String(e.stdout || '') };
+    }
+  };
+  const start = (code) => ({ ...toolFiles, 'verdict.js': root('verdict.js'), 'package.json': root('package.json'), 'briefs/RESIDUE.md': madeUpLedger, 'made-up.js': code });
+  const ANCHORS = 'const madeUpThing = 1;\n';
+  const MOVED = 'const other = 1;\n';
+  withMadeUpHistory({ point: start(MOVED), main: { 'made-up.js': ANCHORS }, branch: { 'x.txt': 'x\n' } }, (dir, { tip, unrelated }) => {
+    check('delta: a citation main re-anchored is not rot of an older branch', deltaIn(dir, tip).newRot === 0);
+    const lone = deltaIn(dir, unrelated);
+    check('delta: no merge base exits 2 and says so, never a read of the tip', lone.code === 2 && lone.text.includes('no merge base'));
+  });
+  withMadeUpHistory({ point: start(ANCHORS), main: { 'y.txt': 'y\n' }, branch: { 'made-up.js': MOVED } }, (dir, { tip }) => {
+    check('CONTROL · delta: a citation the branch moves the code from under is still new rot', deltaIn(dir, tip).newRot === 1);
+  });
+
   if (fails.length) {
     console.log(fails.map((f) => '  ✗ ' + f).join('\n'));
     console.log(`${fails.length} failed of ${ran}`);
@@ -1291,14 +1325,18 @@ export function skippedReason(ledgerText, at = null) {
 /* Pure. The denominator of the delta. */
 export const eligibleCitations = (rows, isTracked) => rows.reduce((n, r) => n + citations(r.text, isTracked).length, 0);
 
-function deltaMode(base) {
+/* THE OLD SIDE IS THE BRANCH POINT, not the tip of the ref asked for. At the tip, a citation the base
+   re-anchored later reads as rot this branch made. */
+function deltaMode(asked) {
+  const base = mergeBaseOf(REPO, asked);
   const ref = 'HEAD';
   const notRun = (reason) => {
-    const v = verdictForDelta(null, commitSha(), { base, ref, notRun: reason });
+    const v = verdictForDelta(null, commitSha(), { base: base || asked, ref, notRun: reason });
     console.log(`residue-cite-drift (delta): ⏱ UNEXAMINED — ${reason}`);
     console.log(`\nVERDICT (tepna.verdict/1): ${JSON.stringify(v)}`);
     process.exit(exitFor(v.status, { couldNotLook: true }));
   };
+  if (!base) notRun(`${asked} gives no merge base with ${ref} — an unfetched ref, a shallow clone, or two unrelated histories`);
   const baseText = readLedgerAt(base);
   /* ∅ AN UNREADABLE BASE IS NOT AN EMPTY DELTA. Either absence would otherwise print `0 new rot` and
      exit 0, which is CLAUDE.md §4b's examined-nothing wearing this mode's name. */

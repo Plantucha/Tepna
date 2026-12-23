@@ -57,6 +57,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mergeBaseOf, withMadeUpHistory } from './merge-base.mjs';
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -295,6 +296,28 @@ export function readBaseline(root = ROOT) {
   return j.uninvoked && typeof j.uninvoked === 'object' ? j.uninvoked : {};
 }
 
+/**
+ * The baseline entries appended since HEAD left `ref`. The old side is the MERGE BASE: at the tip, an entry
+ * the base dropped later reads as one this branch appended.
+ *
+ * AN ABSENT COMMIT AND AN ABSENT FILE READ THE SAME THROUGH `git show`, and only the second is a legal
+ * green, so no merge base is `examined: false` (CLAUDE.md §4b, success reported about something never examined).
+ */
+export function growthSince(root, ref, uninvoked) {
+  const from = mergeBaseOf(root, ref);
+  if (!from) return { examined: false, growth: [] };
+  try {
+    const prior = JSON.parse(execFileSync('git', ['show', `${from}:${BASELINE_PATH}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return {
+      examined: true,
+      growth: baselineGrowth(prior.uninvoked || {}, uninvoked)
+    };
+  } catch {
+    /* ABSENT AT THE BASE IS NOT GROWTH — that is how this gate's own first commit passes. */
+    return { examined: true, growth: [] };
+  }
+}
+
 export function selftest() {
   let ran = 0;
   const fail = [];
@@ -370,6 +393,16 @@ export function selftest() {
     'the verdict states whether baseline growth was examined, so an unresolved --base is not a silent green'
   );
 
+  /* THE OLD SIDE IS THE BRANCH POINT. */
+  const list = (keys) => Object.fromEntries(keys.map((k) => [`papers/${k}.html`, 1]));
+  const baselineOf = (keys) => JSON.stringify({ uninvoked: list(keys) });
+  withMadeUpHistory({ point: { [BASELINE_PATH]: baselineOf(['a', 'b']) }, main: { [BASELINE_PATH]: baselineOf(['a']) }, branch: { 'x.txt': 'x' } }, (dir, { tip, unrelated }) => {
+    const older = growthSince(dir, tip, list(['a', 'b']));
+    ok(older.examined && older.growth.length === 0, 'an entry main dropped is not growth of an older branch');
+    ok(growthSince(dir, tip, list(['a', 'b', 'c'])).growth.length === 1, 'CONTROL: an entry the branch appends is still growth');
+    ok(growthSince(dir, unrelated, list(['a', 'b', 'c'])).examined === false, 'no merge base is unexamined growth, never a read of the tip');
+  });
+
   const line = fail.length ? `paper-reference-use selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -424,26 +457,10 @@ function main() {
   const bi = argv.indexOf('--base');
   if (bi !== -1 && argv[bi + 1]) {
     const ref = argv[bi + 1];
-    let resolved = true;
-    try {
-      execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], { cwd: ROOT, stdio: 'ignore' });
-    } catch {
-      resolved = false;
-    }
-    /* AN ABSENT REF AND AN ABSENT FILE READ THE SAME THROUGH `git show`, and only the second is a
-       legal green — CLAUDE.md §4b's family, success reported about something never examined. So the
-       two are separated, and a ref that does not resolve is REPORTED rather than counted as "no
-       growth". It does not red the gate: the census half still examined every paper. */
-    growthExamined = resolved;
-    if (!resolved) process.stderr.write(`· paper-reference-use: --base ${ref} does not resolve here, so baseline growth was NOT examined\n`);
-    else {
-      try {
-        const prior = JSON.parse(execFileSync('git', ['show', `${ref}:${BASELINE_PATH}`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
-        growth = baselineGrowth(prior.uninvoked || {}, readBaseline());
-      } catch {
-        /* ABSENT AT THE BASE IS NOT GROWTH — that is how this gate's own first commit passes. */
-      }
-    }
+    const since = growthSince(ROOT, ref, readBaseline());
+    growthExamined = since.examined;
+    growth = since.growth;
+    if (!growthExamined) process.stderr.write(`· paper-reference-use: --base ${ref} gives no merge base with HEAD, so baseline growth was NOT examined\n`);
   }
 
   const reasons = [];
