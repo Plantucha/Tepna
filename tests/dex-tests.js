@@ -75989,6 +75989,51 @@
       T.eq('the 0 that the first builds wrote on an import shows no vendor', stored({ _stress: 0, _energy: 0, _focus: 0, _sns: 0, _psns: 0, _coherence: 0 })._hrv, null);
       T.eq('an old row that names no source and holds no vendor column loses it', stored({})._hrv, null);
 
+      /* A PulseDex row in a Welltory log, per row (Tern #19940). */
+      var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score,Stress(HRV),Energy(HRV),Focus,ANS balance(SNS),ANS balance(PSNS),Coherence index,Recording mode,Duration min\n';
+      var VROW = '2026-06-20,07:00:00,58,1034,52,41,55,30,60,50,40,60,20,,\n',
+        PROW = '2026-06-21,07:00:00,57,1052,63,49,71,44,66,51,41,59,21,short,5\n';
+      var parse = function (csv) {
+        var out = env.HRVDex.parseRows(csv);
+        return Array.isArray(out) ? out : out.rows;
+      };
+      var log = parse(HEAD + PROW + VROW);
+      var by = function (list, rm) {
+        return list.filter(function (r) {
+          return r._rmssd === rm;
+        });
+      };
+      T.eq('a mixed log gives both rows (ANTI-VACUITY)', log.length, 2);
+      var v = by(log, 41)[0],
+        p = by(log, 49)[0];
+      T.eq('the vendor row of a mixed log keeps its score and stress', [v._upNode, v._upReason, v._hrv, v._stress].join('|'), '|no-upstream-export|55|30');
+      T.eq('the PulseDex row names its writer', [p._upNode, p._upReason].join('|'), 'PulseDex|upstream-emitted-no-validity');
+      T.eq('…and brings no vendor column', JSON.stringify([p._hrv, p._stress, p._energy, p._focus, p._sns, p._psns, p._coherence]), '[null,null,null,null,null,null,null]');
+      T.eq('…and keeps its measured columns', [p._hr, p._meanRR, p._sdnn, p._rmssd].join('|'), '57|1052|63|49');
+      ['short,', ',5'].forEach(function (cells) {
+        T.eq('one filled column names PulseDex: "' + cells + '"', parse(HEAD + PROW.replace('short,5', cells))[0]._upNode, 'PulseDex');
+      });
+      T.eq('two blank cells of spaces name no writer', parse(HEAD + VROW.replace(',,\n', ',  ,  \n'))[0]._upNode, null);
+
+      /* The stored case: the row that an older build stored as a vendor row, then a new import. */
+      var old = function () {
+        return B._rowFromSeed(Object.assign(B._seedFromRow(p), { _upNode: null, _upReason: 'no-upstream-export', _hrv: 71, _stress: 44, _energy: 66 }));
+      };
+      T.eq('the old store holds the PulseDex score as a vendor score (ANTI-VACUITY)', old()._hrv, 71);
+      var table = [B._rowFromSeed(B._seedFromRow(v)), old()];
+      var res = B._hrvMergeRows(table, parse(HEAD + PROW + VROW));
+      T.eq('a new import replaces the stored PulseDex row and adds no twin', JSON.stringify([table.length, res.added, res.dup, res.replaced]), '[2,0,1,1]');
+      T.eq('…and that row holds no score now', [by(table, 49).length, by(table, 49)[0]._upNode, by(table, 49)[0]._hrv].join('|'), '1|PulseDex|');
+      T.eq('…and the vendor row keeps its score', by(table, 41)[0]._hrv, 55);
+      T.eq('a second import changes nothing', JSON.stringify(B._hrvMergeRows(table, parse(HEAD + PROW + VROW))), '{"added":0,"dup":2,"replaced":0}');
+      var twin = [old(), parse(HEAD + PROW)[0]];
+      B._hrvMergeRows(twin, parse(HEAD + PROW));
+      T.eq('a stored twin pair becomes one row with no score', JSON.stringify([twin.length, twin[0]._upNode, twin[0]._hrv]), '[1,"PulseDex",null]');
+      var other = [B._rowFromSeed(Object.assign(B._seedFromRow(old()), { _rmssd: 48 }))];
+      B._hrvMergeRows(other, parse(HEAD + PROW));
+      T.eq('a stored row with other values stays (control)', JSON.stringify([other.length, other[0]._hrv]), '[2,71]');
+      T.eq('a vendor row never takes the place of a stored row (control)', JSON.stringify(B._hrvMergeRows([old()], [Object.assign(old(), { _stress: 9 })])), '{"added":1,"dup":0,"replaced":0}');
+
       /* The cross-night change, on both arms: the shared envelope and the legacy shape. */
       var xsrc = (env.sources || {})['hrvdex-cross.js'] || '',
         esrc = (env.sources || {})['crossnight-envelope.js'] || '';
@@ -145829,7 +145874,7 @@
       T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
       T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
       T.ok('…and the column census with it', /if\s*\(opts\.replace\)\s*\{[^{}]*\{[^{}]*\};\s*columnsAcc\s*=\s*\{ files: 0, columns: \{\} \}/.test(s));
-      T.ok('commitRows dedups against existing rows by _hrvSig', /new Set\(allRows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
+      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /new Set\(rows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
 

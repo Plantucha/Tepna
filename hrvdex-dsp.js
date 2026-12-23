@@ -454,6 +454,17 @@
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
       r._hrv = numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']);
+      /* A PULSEDEX ROW IN A WELLTORY LOG (Tern #19940). PulseDex appends its own line to the user's log and
+         writes its score and stress in the vendor's columns. It alone fills `Recording mode` and
+         `Duration min`, so a value in either one names the writer. The rule reads each row, because one
+         log holds the rows of both. The measured columns stay. */
+      if (r['Recording mode'] || r['Duration min']) {
+        r._upNode = 'PulseDex';
+        r._upReason = 'upstream-emitted-no-validity';
+        HRV_VENDOR_ONLY.concat('_hrv').forEach((k) => {
+          r[k] = null;
+        });
+      }
       r._cv = numOrNull(r['CV']);
       if (isFinite(r._tMs)) {
         rows.push(r);
@@ -604,7 +615,7 @@
   // on the full `_tMs` became a second row, and the baseline counted it twice. The minute key
   // collapses it. `_spanMin` joins the key, so a spot row never hides a whole-night row that shares
   // its minute and its values.
-  function _hrvSig(r) {
+  function _hrvMeasuredSig(r) {
     return [
       Math.floor(r._tMs / 60000),
       _hrvNum(r._spanMin),
@@ -615,9 +626,41 @@
       _hrvNum(r._pnn50),
       _hrvNum(r._hf),
       _hrvNum(r._lf),
-      _hrvNum(r._vlf),
-      _hrvNum(r._stress)
+      _hrvNum(r._vlf)
     ].join('|');
+  }
+  function _hrvSig(r) {
+    return _hrvMeasuredSig(r) + '|' + _hrvNum(r._stress);
+  }
+  /* Merges `add` into `rows` in place, and skips a row that is already there. A PulseDex row of a
+     Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
+     the key, so a new import of that log would keep the old row and add its twin. Thus a PulseDex row
+     takes the place of a stored row that names no node and holds the same measured values. */
+  function _hrvMergeRows(rows, add) {
+    const seen = new Set(rows.map(_hrvSig));
+    const out = { added: 0, dup: 0, replaced: 0 };
+    add.forEach((r) => {
+      if (r._upNode === 'PulseDex' && Number.isFinite(r._rmssd)) {
+        const key = _hrvMeasuredSig(r);
+        const at = rows.findIndex((x) => x._upNode == null && _hrvMeasuredSig(x) === key);
+        if (at >= 0) {
+          if (seen.has(_hrvSig(r)) && rows.some((x) => x._upNode != null && _hrvSig(x) === _hrvSig(r))) rows.splice(at, 1);
+          else rows[at] = r;
+          seen.add(_hrvSig(r));
+          out.replaced++;
+          return;
+        }
+      }
+      const sig = _hrvSig(r);
+      if (seen.has(sig)) {
+        out.dup++;
+        return;
+      }
+      seen.add(sig);
+      rows.push(r);
+      out.added++;
+    });
+    return out;
   }
   /* WHOSE SCORE IS IT? A row stored before the owner's ruling of 2026-12-23 can hold the readiness score
      of a node in `_hrv`. Only a vendor row keeps its score. A row stored before provenance travelled
@@ -768,19 +811,7 @@
         columnsAcc.columns[k] = held === undefined ? _colRider.columns[k] : held + _colRider.columns[k];
       }
     } else columnsAcc = null;
-    const seen = new Set(allRows.map(_hrvSig));
-    let added = 0,
-      dup = 0;
-    newRows.forEach((r) => {
-      const sig = _hrvSig(r);
-      if (seen.has(sig)) {
-        dup++;
-        return;
-      }
-      seen.add(sig);
-      allRows.push(r);
-      added++;
-    });
+    const { added, dup, replaced } = _hrvMergeRows(allRows, newRows);
     if (!allRows.length) {
       _ui.setStatus('⚠ No valid measurements found in that file.');
       return;
@@ -798,7 +829,7 @@
       // §1.11: the persist outcome is APPENDED, not overwritten. This line used to unconditionally
       // replace whatever persistHRVRows had just painted, so a full/disabled store produced a clean
       // "✅ Added N measurements" and the user believed their history was saved.
-      const note = _persistNote(_persisted);
+      const note = (replaced ? ' ' + replaced + ' stored PulseDex row(s) lost the score that HRVDex does not take from a node.' : '') + _persistNote(_persisted);
       if (opts.restored) {
         _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + note);
       } else {
@@ -2269,6 +2300,7 @@
     commitRows,
     _hrvRefreshChrome,
     _envToSeed,
+    _hrvMergeRows,
     ingestGangliorJSON,
     computeDerived,
     mean,
