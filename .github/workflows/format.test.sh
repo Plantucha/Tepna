@@ -112,5 +112,13 @@ git switch -q main; echo "// main" >> old.js; save old.js; git switch -q pr
 ck "F · a file that only main changed does not count" "$(run)" 0
 ck "F · and Biome read the file of the PR" "$(checked)" 1
 
+# G · `biome.json` excludes `docs/`. A bad script there is in the list, and Biome does not read it.
+start; mkdir docs; printf '%s\n' "$BAD" > docs/x.js; save docs/x.js
+ck "G · a bad script that biome.json excludes passes, also alone" "$(run)" 0
+ck "G · and Biome read no file" "$(checked)" 0
+git -C "$D/hub" switch -q pr; cd "$D/hub" || exit 1; printf '%s\n' "$GOOD" > new.js; save new.js
+ck "G · and it passes beside a good file" "$(run)" 0
+ck "G · and Biome read the good file only" "$(checked)" 1
+
 echo "format step: $((ran - bad)) of $ran checks passed"
 [ "$bad" = 0 ]

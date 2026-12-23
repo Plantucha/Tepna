@@ -307,8 +307,9 @@ export function suiteVersionAt(rev, run = git) {
 export function readCommit(sha) {
   const subject = git(['log', '-1', '--format=%s', sha]).trim();
   /* The raw form carries the blob id of each path, and the id of a 0-byte blob is one fixed value. So
-     the scan learns "empty" from the tree alone and opens no old file. A clone without old blobs
-     (`filter: blob:none`) answers as a full one does. `-z` keeps a path with a special byte as it is. */
+     the scan learns "empty" from the tree alone, and it asks for no blob to learn it. Git can still
+     open some old files, for example to find a rename, and a clone without old blobs
+     (`filter: blob:none`) brings those when git asks. The answer is the one of a full clone. `-z` keeps a path with a special byte as it is. */
   const files = parseRawZ(git(['show', '--raw', '--no-abbrev', '-z', '--format=', '-m', '--first-parent', sha]), emptyBlobId());
   const commit = { sha, subject, files };
   /* A4: read the version on both sides only for a commit that removes a changeset, the only kind a

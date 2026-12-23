@@ -319,8 +319,8 @@ jobs:
       # other: 5.1 min of an 8.2 min job (2026-12-23). `local-steps.yml` ran the same tools again on each
       # push through `test:tools`, in a median of 111 s. That second run is gone, and this step carries it.
       # The runner starts one tool per processor, ends each at 120 s, and holds two rules that the loop
-      # did not: a tool that prints no assertion count must stand in UNPARSEABLE_RATCHET, and a run that
-      # examined nothing is not a pass.
+      # did not: a tool that prints no assertion count must stand in UNPARSEABLE_RATCHET, and a summary
+      # that counts 0 is UNKNOWN in the verdict, with a warning line. That line does not make the step red.
       # It needs the devDependencies, because flag-exit-scan and flag-exit-drive parse with acorn. The
       # loop skipped those two on each push.
       - name: Install dependencies (acorn, for two of the tool selftests)
