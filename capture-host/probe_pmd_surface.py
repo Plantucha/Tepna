@@ -693,7 +693,7 @@ async def _sweep_phase(address: str, adapter: str | None, out: dict, extra_types
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Sweep the documented Polar PMD command surface (read-only)")
     ap.add_argument("--address", required=True)
-    ap.add_argument("--adapter", default=None)
+    ap.add_argument("--adapter")
     ap.add_argument(
         "--clock-experiment",
         action="store_true",
@@ -714,7 +714,7 @@ def main(argv=None) -> int:
         "more, and running them in one invocation spent the whole timeout on the "
         "sweep and never reached the clock — three windows in a row.",
     )
-    ap.add_argument("--json", dest="json_path", default=None, help="also write the full record here")
+    ap.add_argument("--json", dest="json_path", help="also write the full record here")
     a = ap.parse_args(argv)
     # A CRASH MUST STILL YIELD ITS TRANSCRIPT. Getting the link at all costs a daemon stop, so a run
     # that dies at reply 30 of 40 must hand over the 29 replies it did collect — the first attempt at

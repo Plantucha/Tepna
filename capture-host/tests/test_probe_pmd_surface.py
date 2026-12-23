@@ -20,6 +20,7 @@
 import contextlib
 import asyncio
 import datetime as _dt
+import json
 
 import pytest
 
@@ -864,6 +865,99 @@ def test_a_crash_still_hands_over_what_it_collected(monkeypatch, capsys):
     monkeypatch.setattr(probe, "run", boom)
     assert probe.main(["--address", "AA:BB"]) == 1
     assert "f00500" in capsys.readouterr().out
+
+
+def _record_run(monkeypatch, result=None):
+    """Replace `run` with a fake that keeps the exact call. `main` is the only reader of the flags, so a
+    flag that it drops or swaps shows only in this call."""
+    calls: list = []
+
+    async def fake(*a, **k):
+        calls.append((a, k))
+        return result if result is not None else {}
+
+    monkeypatch.setattr(probe, "run", fake)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "flags, call",
+    [
+        ([], (("AA:BB", None, False, False), {"do_sweep": True})),
+        (["--adapter", "hci1"], (("AA:BB", "hci1", False, False), {"do_sweep": True})),
+        (["--clock-experiment"], (("AA:BB", None, True, False), {"do_sweep": True})),
+        (["--clock-only"], (("AA:BB", None, True, False), {"do_sweep": False})),
+        (["--include-flag-bits"], (("AA:BB", None, False, True), {"do_sweep": True})),
+    ],
+)
+def test_each_flag_reaches_the_run_it_names(monkeypatch, capsys, flags, call):
+    calls = _record_run(monkeypatch)
+    assert probe.main(["--address", "AA:BB", *flags]) == 0
+    capsys.readouterr()
+    assert calls == [call]
+
+
+def test_a_run_with_no_address_is_refused_before_any_link(monkeypatch, capsys):
+    calls = _record_run(monkeypatch)
+    with pytest.raises(SystemExit) as stop:
+        probe.main([])
+    assert stop.value.code == 2
+    assert "--address" in capsys.readouterr().err
+    assert calls == []
+
+
+def test_the_help_names_what_each_flag_does_to_the_device(capsys):
+    """`--clock-experiment` WRITES to the device. The help is where an operator learns that first."""
+    with pytest.raises(SystemExit) as stop:
+        probe.main(["--help"])
+    assert stop.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    for part in (
+        "Sweep the documented Polar PMD command surface (read-only)",
+        "WRITES the device clock (and restores it)",
+        "also ask the documented READ ops",
+        "skip the sweep and run ONLY the clock experiment",
+        "also write the full record here",
+    ):
+        assert part in text
+
+
+def test_the_record_is_written_as_printed_and_keeps_a_value_json_cannot_hold(monkeypatch, capsys, tmp_path):
+    result = {"reply": {"raw": b"\xf0"}}
+    _record_run(monkeypatch, result)
+    path = tmp_path / "record.json"
+    assert probe.main(["--address", "AA:BB", "--json", str(path)]) == 0
+    text = '{\n  "reply": {\n    "raw": "b\'\\\\xf0\'"\n  }\n}\n'
+    assert capsys.readouterr().out == text
+    assert path.read_text() == text
+
+
+def test_a_crash_record_names_the_exception_and_the_partial_replies(monkeypatch, capsys):
+    probe.PARTIAL.clear()
+    probe.PARTIAL["transcript"] = [{"sent": "05"}]
+
+    async def boom(*a, **k):
+        raise RuntimeError("link died")
+
+    monkeypatch.setattr(probe, "run", boom)
+    assert probe.main(["--address", "AA:BB"]) == 1
+    record = json.loads(capsys.readouterr().out)
+    assert record == {"error": "RuntimeError: link died", "partial": {"transcript": [{"sent": "05"}]}}
+
+
+def test_a_device_that_refuses_every_link_costs_six_sweep_links_and_no_more(monkeypatch):
+    """Each link costs a daemon stop some of its window, so the default budget is a promise.
+    The last link of the seven is the identity read, which takes its own link after the sweep."""
+    links: list = []
+
+    def client(dev, **kw):
+        links.append(dev)
+        return _FakeClient(refuse_after=0)
+
+    _patch_scan(monkeypatch, ["dev"] * 20)
+    monkeypatch.setattr(probe, "BleakClient", client)
+    _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), {}))
+    assert len(links) == 6 + 1
 
 
 # ── the last three arms: exhaustion, a doubly-failed teardown, a second frame ────────────────────────
