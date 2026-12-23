@@ -248,7 +248,7 @@ _DMY_STAMP = re.compile(r"(\d\d:\d\d:\d\d) (\d\d)/(\d\d)/(\d{4})")
 
 def _row_stamp(line: str, delimiter: str) -> str | None:
     """The stamp of a row as sortable ISO text, or None when its first cell holds neither format."""
-    cell = line.split(delimiter, 1)[0].strip()
+    cell = line.partition(delimiter)[0].strip()
     if _ISO_STAMP.fullmatch(cell):
         return cell
     m = _DMY_STAMP.fullmatch(cell)
@@ -445,13 +445,13 @@ def stitch_tool(
                             elif header.split(fmt[0]) != fmt[1]:
                                 raise _LostFile("header-differs")
                             rows = 0
-                            first = last = ""
                             for line in fh:
                                 stripped = line.rstrip("\n")
                                 if stripped:
                                     out.write(stripped + "\n")
+                                    if rows == 0:
+                                        first = stripped
                                     rows += 1
-                                    first = first or stripped
                                     last = stripped
                             if rows == 0:
                                 raise _LostFile("no-rows")
