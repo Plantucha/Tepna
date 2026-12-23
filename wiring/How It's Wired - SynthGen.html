@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <!--
-  How It's Wired — SynthGen · GanglioR / the -Dex suite
+  How It's Wired — SynthGen · Tepna / the -Dex suite
   Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
   A reference doc. Loads no app code; ships no buildHash.
 -->
@@ -17,7 +17,7 @@
 
 <header class="rail">
   <div class="rail-in">
-    <a class="brand" href="How It's Wired - the Dex Suite.html"><svg class="brandmark" viewBox="0 0 100 100" aria-hidden="true" style="width:17px;height:17px;flex:none;filter:drop-shadow(0 0 5px rgba(61,224,208,.4))"><defs><linearGradient id="tgrad" x1="14" y1="10" x2="86" y2="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3DE0D0"/><stop offset=".58" stop-color="#58A6FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><g fill="none" stroke="url(#tgrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></g></svg>How it's wired <small>GanglioR</small></a>
+    <a class="brand" href="How It's Wired - the Dex Suite.html"><svg class="brandmark" viewBox="0 0 100 100" aria-hidden="true" style="width:17px;height:17px;flex:none;filter:drop-shadow(0 0 5px rgba(61,224,208,.4))"><defs><linearGradient id="tgrad" x1="14" y1="10" x2="86" y2="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3DE0D0"/><stop offset=".58" stop-color="#58A6FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><g fill="none" stroke="url(#tgrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></g></svg>How it's wired <small>Tepna</small></a>
     <nav class="rail-nodes"><a href="How It's Wired - the Dex Suite.html">◈ Nodes</a><a href="How It's Wired - Science Papers.html">Science Papers</a><a href="How It's Wired - SynthGen.html" class="cur">SynthGen</a><a href="How It's Wired - Experiments.html">Experiments</a></nav>
   </div>
 </header>
@@ -39,7 +39,7 @@
   <section class="sec">
     <div class="sec-num">01 — WHAT IT’S FOR</div>
     <h2 class="sec-h">Known ground truth for every node</h2>
-    <p class="sec-d">You cannot validate a detector against data whose truth you don’t know. SynthGen plants the events — apneas, desaturations, arousals, ectopic beats — then renders them into real file formats, so a node’s output can be scored against exactly what was planted.</p>
+    <p class="sec-d">You cannot validate a detector against data whose truth you don’t know. SynthGen plants the respiratory events (each with its desaturation depth) and the periodic breathing, then renders them into real file formats, so a node’s output can be scored against exactly what was planted. Arousals and ectopic beats are drawn into the signals too, but the ground-truth file does not list them.</p>
     <div class="callout clock"><span class="ci">🕒</span><div><b>One floating timeline, every device.</b> Because all nodes are rendered from the same master timeline on the same floating <code>tMs</code>, two synthetic devices that “recorded” the same minute land on the same timestamp — so cross-node fusion in the Integrator is exercised on data engineered to align.</div></div>
   </section>
   <section class="sec">
@@ -52,7 +52,7 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">synth-gen.js</span><span class="ftag">SYNTH engine</span></div>
-              <div class="fdesc">The deterministic generator: builds a night’s master event timeline and renders it into each device’s native format (OxyDex 1 Hz CSV, RR text, CGM CSV, Welltory HRV rows). Seeded mulberry32, no deps. Exposes window.SYNTH.</div>
+              <div class="fdesc">The deterministic generator: builds a night’s master event timeline and renders it into each device’s native format (OxyDex 1 Hz CSV, RR text, CGM CSV, Welltory HRV rows). It also holds the waveform renderers: 176 Hz PPG, 52 Hz ACC and GYRO, PPI, the marker file, the 130 Hz int16 µV ECG, and a walk set (RR + 26 Hz ACC). Seeded mulberry32, no deps. Exposes window.SYNTH.</div>
             </div>
         </div>
       </div>
@@ -79,7 +79,7 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">cohort-full.js</span><span class="ftag">FULL lane</span></div>
-              <div class="fdesc">Adds the heavy waveform renderers (176 Hz PPG, int16 µV ECG) on one representative window per patient — the ≤500 certification lane where the real morphology pipelines actually run.</div>
+              <div class="fdesc">Runs the heavy waveform lanes (176 Hz PPG, int16 µV ECG) on one representative window per patient, with the renderers of synth-gen.js — the ≤500 certification lane where the real morphology pipelines actually run.</div>
             </div>
         </div>
       </div>
@@ -93,13 +93,13 @@
         <div class="pstep"><div><h4>Define the night</h4><p>A seeded config fixes the subject and the night’s severity, event mix, artifact and missingness. The same seed always produces the same night.</p><div class="pf"><b>mulberry32(seed) → night cfg</b></div></div></div>
         <div class="pstep"><div><h4>Build the master timeline</h4><p>One timeline of physiological events — apneas, desats, arousals, beat-to-beat RR — is generated on floating tMs. This is the single source of truth for every device.</p><div class="pf"><b>SYNTH.buildRR / event timeline</b></div></div></div>
         <div class="pstep"><div><h4>Render per device</h4><p>The timeline is rendered into each node’s native format: OxyDex 1 Hz CSV, PulseDex RR text, GlucoDex CGM CSV, HRVDex Welltory rows — and in the FULL lane, PPG + ECG waveforms.</p><div class="pf"><b>SYNTH.render* (reused everywhere)</b></div></div></div>
-        <div class="pstep"><div><h4>Emit ground truth</h4><p>Alongside the device files, a ground_truth_nightN.json records what was actually planted — the answer key the test, cohort and regression gates score against.</p><div class="pf"><b>→ uploads/synthetic/ground_truth_nightN.json</b></div></div></div>
+        <div class="pstep"><div><h4>Emit ground truth</h4><p>Alongside the device files, a ground_truth_nightN.json records the planted respiratory events and the periodic breathing, plus the fields ahiTarget, cpap and glucEvent — the answer key the test, cohort and regression gates score against.</p><div class="pf"><b>→ uploads/synthetic/ground_truth_nightN.json</b></div></div></div>
     </div>
   </section>
   <section class="sec">
     <div class="sec-num">04 — ONE NIGHT, EVERY FORMAT</div>
     <h2 class="sec-h">What a single timeline becomes</h2>
-    <p class="sec-d">The same planted night, eight ways — each in the exact format the corresponding node ingests in production.</p>
+    <p class="sec-d">The same planted night, in six device formats plus the answer key — each device file in the exact format that its node ingests in production.</p>
     <div class="catlist">
       <div class="cat real"><div class="ct"><b>OxyDex — 1 Hz SpO₂/HR/motion CSV</b></div><p>The O2Ring-format overnight trace. Drives the real oxydex-dsp ODI-4 / T90 / hypoxic-burden detectors.</p></div>
       <div class="cat real"><div class="ct"><b>PulseDex — RR text</b></div><p>Beat-to-beat RR intervals from the master timeline — the genuine HRV input, identical beats the other nodes share.</p></div>
@@ -107,7 +107,7 @@
       <div class="cat real"><div class="ct"><b>HRVDex — Welltory summary rows</b></div><p>Pre-computed daily HRV summary rows, the format HRVDex ingests.</p></div>
       <div class="cat sim"><div class="ct"><b>PpgDex — 176 Hz PPG (FULL lane)</b></div><p>An optical waveform on one representative window, so the real PPG beat detection + morphology run, not just intervals.</p></div>
       <div class="cat sim"><div class="ct"><b>ECGDex — int16 µV ECG (FULL lane)</b></div><p>A raw µV ECG rendered from the same RR beats, so Pan–Tompkins and morphology execute on real samples.</p></div>
-      <div class="cat gate"><div class="ct"><b>ground_truth_nightN.json</b></div><p>The planted-event answer key — what every gate diffs the detectors against.</p></div>
+      <div class="cat gate"><div class="ct"><b>ground_truth_nightN.json</b></div><p>The planted-event answer key (respiratory events and periodic breathing, plus ahiTarget, cpap and glucEvent) — what every gate diffs the detectors against.</p></div>
     </div>
   </section>
   <section class="sec">
@@ -117,7 +117,7 @@
     <div class="notes">
         <div class="note warn"><h4>Synthetic ≠ real physiology<span class="tagi">caution</span></h4><p>The corpus is coherent and deterministic, not drawn from real patients. Real-data validation needs user-supplied PSG (NSRR/PhysioNet under DUA) — the synthetic lane is the scalable pre-check.</p></div>
         <div class="note info"><h4>FAST omits waveforms<span class="tagi">note</span></h4><p>The default 10k lane emits CSV + RR + CGM + HRV rows only. The 176 Hz PPG and int16 ECG live in the ≤500 FULL lane because the waveform pipelines are the runtime cost.</p></div>
-        <div class="note lim"><h4>ECG µV is rendered in the harness<span class="tagi">limitation</span></h4><p>The shipped ECGDSP couples its RR→PQRST renderer inside genSynthetic; rather than edit shipped DSP (which would trip the gates), cohort-full renders the µV waveform from the same master RR beats.</p></div>
+        <div class="note lim"><h4>ECG µV is rendered from the RR beats<span class="tagi">limitation</span></h4><p>The µV renderer is <code>renderECGInt16</code> in synth-gen.js, beside the other waveform renderers; cohort-full calls it. It renders the waveform from the same master RR beats, and the shipped ECGDSP is not edited.</p></div>
         <div class="note good"><h4>Deterministic by seed<span class="tagi">by design</span></h4><p>seed = patient index → byte-reproducible. The same corpus regenerates identically on any machine, which is what makes it a stable answer key for the gates.</p></div>
     </div>
   </section>
