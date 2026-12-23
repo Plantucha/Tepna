@@ -288,7 +288,7 @@ def test_the_shim_wraps_only_the_pmd_data_char_of_a_targeted_device(tmp_path):
     assert truth.rows == 1
 
 
-def test_the_shim_drops_frames_and_counts_frame_indices_per_client(tmp_path):
+def test_the_shim_drops_frames_and_counts_each_frame_one_time(tmp_path):
     plan = A.Plan(["AA:BB:CC:DD:EE:01"], drop_p=0.5, seed=11)
     truth = A.TruthWriter(str(tmp_path / "t.jsonl"), plan, NOW)
     Client = A.make_client_class(_FakeClient, plan, truth, lambda: NOW)
@@ -298,8 +298,10 @@ def test_the_shim_drops_frames_and_counts_frame_indices_per_client(tmp_path):
     for i in range(200):
         c.notifies[pmd.PMD_DATA.upper()](0, bytearray(frame(pmd.ECG, i)))
     truth.close()
-    expected_drops = sum(A.drop_decision(11, "AA:BB:CC:DD:EE:01", i, 0.5) for i in range(200))
-    assert len(delivered) == 200 - expected_drops and truth.rows == expected_drops
+    lost = [i for i in range(200) if A.drop_decision(11, "AA:BB:CC:DD:EE:01", i, 0.5)]
+    assert len(delivered) == 200 - len(lost) and truth.rows == len(lost)
+    rows = [json.loads(line) for line in (tmp_path / "t.jsonl").read_text().splitlines()]
+    assert [r["i"] for r in rows if r.get("action") == "drop"] == lost
 
 
 def test_a_device_object_with_an_address_attribute_is_targeted_by_that_address(tmp_path):
@@ -658,7 +660,7 @@ def test_no_path_of_the_daemon_leads_out_of_the_adversarial_root():
         "heap": {"request_path": "captures/../../tepna/heap"},
         "radio_clock": {"port": "/dev/ttyUSB0"},
         "web": {"port": 8080},
-        "extra": [{"path": "/srv/tepna-adversarial-2/x"}, "/srv/tepna-adversarial/ok", "a..b"],
+        "extra": [{"path": "/srv/tepna-adversarial-2/x"}, "/srv/tepna-adversarial/ok", "a..b", "/mnt/nas/x", ["~/y"]],
     }
     dropped = []
     out = A.derive_config(prod, "/srv/tepna-adversarial", dropped)
@@ -679,7 +681,7 @@ def test_no_path_of_the_daemon_leads_out_of_the_adversarial_root():
         "heap": {},
         "radio_clock": {"port": "/dev/ttyUSB0"},  # an input device, not a place a night writes to
         "web": {"port": 8080},
-        "extra": [{}, "/srv/tepna-adversarial/ok", "a..b"],
+        "extra": [{}, "/srv/tepna-adversarial/ok", "a..b", []],
     }
     assert dropped == [
         "cpap.ble_stream.edf_dir",
@@ -692,6 +694,8 @@ def test_no_path_of_the_daemon_leads_out_of_the_adversarial_root():
         "pmd_probe.path",
         "heap.request_path",
         "extra[0].path",
+        "extra[3]",
+        "extra[4][0]",
     ]
     assert prod["seal"]["enabled"] is True and prod["qc"]["stitch_dir"], "the config of the daemon does not change"
 
@@ -715,6 +719,8 @@ def test_an_address_that_no_device_has_stops_before_the_night(tmp_path):
     assert str(e.value.code).endswith("no device has the address AA:BB:CC:DD:EE:02")
     assert A.unknown_devices({"devices": None}, A.Plan(["x"])) == ["X"]
     assert A.unknown_devices({"devices": ["x", {"name": "no address"}, {"address": "x"}]}, A.Plan(["X"])) == []
+    for no_address in ({"name": "ring"}, {"address": None}, {"address": ""}):
+        assert A.unknown_devices({"devices": [no_address]}, A.Plan(["none"])) == ["NONE"]
 
 
 def test_a_night_with_no_truth_row_ends_with_its_own_exit_code(tmp_path, monkeypatch, capsys):
@@ -732,17 +738,18 @@ def test_no_probe_of_the_environment_reaches_the_daemon(tmp_path, monkeypatch):
     _fake_daemon(monkeypatch)
     monkeypatch.setenv("PMD_FRAME_PROBE", "/srv/tepna/probe.jsonl")
     monkeypatch.setenv("OXYII_PPG_PROBE", "1")
-    seen = {}
-    night = sys.modules["capture"].main
-
-    async def main():
-        seen.update({k: os.environ.get(k) for k in ("PMD_FRAME_PROBE", "OXYII_PPG_PROBE")})
-        await night()
-
-    monkeypatch.setattr(sys.modules["capture"], "main", main)
+    # a real import of a stand-in that reads the environment AS IT LOADS, because the daemon does
+    monkeypatch.setitem(sys.modules, "_night_stand_in", sys.modules["capture"])
+    monkeypatch.delitem(sys.modules, "capture")
+    (tmp_path / "mods").mkdir()
+    (tmp_path / "mods" / "capture.py").write_text(
+        "import os\nfrom _night_stand_in import *\nfrom _night_stand_in import _now\n"
+        'SEEN = {k: os.environ.get(k) for k in ("PMD_FRAME_PROBE", "OXYII_PPG_PROBE")}\n'
+    )
+    monkeypatch.syspath_prepend(str(tmp_path / "mods"))
     argv = ["--config", _cfg(tmp_path), "--root", str(tmp_path / "adversarial"), "--device", "AA:BB:CC:DD:EE:01"]
     assert A.run([*argv, "--drop-p", "0.2"]) == 0
-    assert seen == {"PMD_FRAME_PROBE": None, "OXYII_PPG_PROBE": None}
+    assert sys.modules["capture"].SEEN == {"PMD_FRAME_PROBE": None, "OXYII_PPG_PROBE": None}
     for block, want in (({"path": "probe.jsonl", "max_frames": 5}, {"max_frames": 5}), (None, {})):
         assert A.derive_config({"pmd_probe": block}, "/r")["pmd_probe"] == want
 
@@ -861,6 +868,29 @@ def test_a_run_names_its_files_in_utc_and_prints_each_line_at_once(tmp_path, mon
 def test_a_path_below_the_root_stays_however_the_root_ends(root):
     assert not A._leads_outside(root.rstrip("/") + "/night", root)
     assert A._leads_outside(root.rstrip("/") + "beside/night", root)
+
+
+@pytest.mark.parametrize(
+    ("path", "outside"),
+    [
+        ("/dev/ttyUSB0", False),
+        ("/dev/serial/by-id/x", False),
+        ("/dev/shmx", False),
+        ("/dev/shm", True),
+        ("/dev/shm/n", True),
+    ],
+)
+def test_a_device_node_stays_and_the_file_system_in_memory_does_not(path, outside):
+    assert A._leads_outside(path, "/srv/r") is outside
+    assert not A._leads_outside("/dev/shm/r/night", "/dev/shm/r"), "a root in memory is still the root"
+
+
+def test_each_enabled_goes_off_at_each_depth_and_no_block_gets_a_new_one():
+    copy = {"hour": 4, "inner": {"enabled": True}, "each": [{"enabled": True, "n": 1}, "x"]}
+    out = A.derive_config({"archive": {"copy": copy}, "cpap": {"copy": copy}, "seal": None}, "/r")
+    off = {"hour": 4, "inner": {"enabled": False}, "each": [{"enabled": False, "n": 1}, "x"]}
+    assert out["archive"] == out["cpap"] == {"copy": off, "enabled": False}
+    assert out["seal"] == {"enabled": False}
 
 
 def test_a_block_that_is_switched_off_keeps_its_other_keys():

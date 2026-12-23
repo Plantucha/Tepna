@@ -265,35 +265,46 @@ def make_client_class(base, plan: Plan, truth: TruthWriter, now):
 
 def _leads_outside(value: str, root: str) -> bool:
     """PURE. A path string that leads out of `root`: absolute and not below it, from a home directory, or
-    with a `..` part. A device node below `/dev` is an input and not a place that a night writes to."""
+    with a `..` part. A device node below `/dev` is an input and not a place that a night writes to, but
+    `/dev/shm` is a file system in memory, so it counts as outside."""
     if value.startswith("~") or ".." in value.split("/"):
         return True
     if not os.path.isabs(value):
         return False
     path = os.path.normpath(value)
-    return not any(path == r or path.startswith(r.rstrip("/") + "/") for r in (root, "/dev"))
+
+    def below(place: str) -> bool:
+        return path == place or path.startswith(place.rstrip("/") + "/")
+
+    return not below(root) and (below("/dev/shm") or not below("/dev"))
 
 
 def _drop_outside_paths(node, root: str, dropped: list[str], where: str = ""):
-    """Take each path that leads out of `root` out of a config tree, and name its key in `dropped`."""
+    """Take each path that leads out of `root` out of a config tree, and name its key in `dropped`. An item
+    of a list is named with its index in the list of the daemon."""
+
+    def stays(value, name: str) -> bool:
+        if isinstance(value, str) and _leads_outside(value, root):
+            dropped.append(name)
+            return False
+        return True
+
     if isinstance(node, dict):
-        kept = {}
-        for k, v in node.items():
-            name = f"{where}.{k}" if where else str(k)
-            if isinstance(v, str) and _leads_outside(v, root):
-                dropped.append(name)
-            else:
-                kept[k] = _drop_outside_paths(v, root, dropped, name)
-        return kept
+        named = {k: f"{where}.{k}" if where else str(k) for k in node}
+        return {k: _drop_outside_paths(v, root, dropped, named[k]) for k, v in node.items() if stays(v, named[k])}
     if isinstance(node, list):
-        return [_drop_outside_paths(v, root, dropped, f"{where}[{n}]") for n, v in enumerate(node)]
+        items = [(f"{where}[{n}]", v) for n, v in enumerate(node)]
+        return [_drop_outside_paths(v, root, dropped, name) for name, v in items if stays(v, name)]
     return node
 
 
-def _switched_off(block) -> dict:
-    """One config block with its own `enabled` and the `enabled` of each block in it set to False."""
-    out = {k: _switched_off(v) if isinstance(v, dict) and "enabled" in v else v for k, v in (block or {}).items()}
-    return {**out, "enabled": False}
+def _switched_off(node):
+    """A config tree with each `enabled` that it holds, at each depth, set to False."""
+    if isinstance(node, dict):
+        return {k: False if k == "enabled" else _switched_off(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_switched_off(v) for v in node]
+    return node
 
 
 def derive_config(cfg: dict, root: str, dropped: list[str] | None = None) -> dict:
@@ -308,10 +319,10 @@ def derive_config(cfg: dict, root: str, dropped: list[str] | None = None) -> dic
     out["alerts"] = {**(out.get("alerts") or {}), "enabled": False, "webhook_url": ""}
     if "board_webhook_url" in out["alerts"]:
         out["alerts"]["board_webhook_url"] = ""
-    out["cpap"] = _switched_off(out.get("cpap"))
+    out["cpap"] = {**_switched_off(out.get("cpap") or {}), "enabled": False}
     for block in ("archive", "seal"):
         if block in out:
-            out[block] = _switched_off(out[block])
+            out[block] = {**_switched_off(out[block] or {}), "enabled": False}
     if "pmd_probe" in out:  # the frame probe has no switch: a path is what turns it on
         out["pmd_probe"] = {k: v for k, v in (out["pmd_probe"] or {}).items() if k != "path"}
     return out
@@ -319,8 +330,8 @@ def derive_config(cfg: dict, root: str, dropped: list[str] | None = None) -> dic
 
 def unknown_devices(cfg: dict, plan: Plan) -> list[str]:
     """PURE. The planned addresses that no device of the config has. A typed error here gave a night with
-    no injected frame, and the run ended as a success."""
-    known = {str(d.get("address")).upper() for d in cfg.get("devices") or [] if isinstance(d, dict)}
+    no injected frame, and the run ended as a success. A device with no address is not one of them."""
+    known = {str(d["address"]).upper() for d in cfg.get("devices") or [] if isinstance(d, dict) and d.get("address")}
     return sorted(plan.devices - known)
 
 
