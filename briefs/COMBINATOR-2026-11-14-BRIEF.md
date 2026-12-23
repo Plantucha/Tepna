@@ -59,7 +59,7 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 | HRV | ECG, PPG | ECG is the measured corner |
 | apnea and hypopnea events | CPAP, SpO₂, HR | events, not a σ |
 | posture and movement | ACC (H10, Verity, O2Ring) | |
-| sleep stage | ECG today, EEG later | the EEG corner waits for EEGDex |
+| sleep stage | ECG today, EEG later | the EEG corner is not built: `tools/combinator.mjs` reads no EEG |
 
 ## 4 · Boundaries
 
@@ -79,7 +79,8 @@ reads raw streams. This brief depends on `SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.
 - [x] Phase 2: the same over the tri-device nights of the box, with σ by motion state. §7 and §8, 2026-12-19.
 - [x] Phase 3: PAT, HRV and events. HRV is built, §9, 2026-12-19. PAT is built, §10, 2026-12-21.
       Events go to the Integrator, §11, 2026-12-21.
-- [ ] Phase 4: the EEG corner, after EEGDex ships.
+- [ ] Phase 4: the EEG corner, after EEGDex ships. The bundle shipped on 2026-11-15 (#5043), so that
+      condition is met. `tools/combinator.mjs` reads no EEG yet.
 
 ## 6 · Questions that phase 1 answered
 
