@@ -78672,6 +78672,72 @@
     /* Board #19859 · THE RECORD BREATHING RATE IS THE MEDIAN OF THE EPOCH RATES. The four known
        answers are those of the self-test of the study tool. The export legs replace the epoch list
        of one real analysis, so the builder that the app calls decides each answer. */
+    /* Board #20164, ruling #20183 · THE PERFUSION INDEX FINDS ITS OWN LOST RUNS, WITH A LIMIT IN TIME.
+       The census of `envelopeAbsent` takes a held run at 200 samples, which is 3.6 s at 55 Hz. A lost
+       run of 2.6 s was in no census, so the step into it and out of it stayed in the index. Each
+       record here is made up. */
+    group('PpgDex — the perfusion index leaves out a lost run longer than 2 s at each sample rate (#20183)', 'ppgdex-dsp · absence · known-answer · §∅', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.heldTogether !== 'function') {
+        T.ok('PPGDSP.heldTogether is exported', false);
+        return;
+      }
+      var H = function (chs, minRun) {
+        return JSON.stringify(P.heldTogether(chs, minRun));
+      };
+      var a = [1, 2, 5, 5, 5, 5, 5, 7, 8, 8];
+      T.eq('a run longer than the limit is one inclusive pair', H([a], 4), '[[2,6]]');
+      T.eq('a run of exactly the limit stays', H([a], 5), '[]');
+      T.eq('two channels: the run is only where both hold', H([a, [1, 1, 1, 1, 1, 9, 9, 9, 9, 9]], 2), '[[2,4]]');
+      T.eq('a channel that moves each sample gives no run', H([a, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]], 1), '[]');
+      T.eq('a run that reaches the end of the record is reported', H([[3, 4, 9, 9, 9, 9]], 2), '[[2,5]]');
+      T.eq('a sample that is not finite ends the run', H([[5, 5, 5, NaN, NaN, NaN, NaN, 5]], 2), '[[0,2]]');
+      T.eq('channels of two lengths give no run, not a throw', H([a, [1, 2]], 2), '[]');
+      T.eq('no channel gives no run', H([], 2) + H(null, 2), '[][]');
+      T.eq('a limit that is absent gives no run', H([a], null) + H([a], 0), '[][]');
+
+      /* One file at `fs` with a moving baseline, so a pulse interval is not pinned. `lost` is
+         [fromSec, toSec]: each channel holds one value at 2 times its level there, as a sensor that
+         left the skin in room light does. A run of zeros is at the low rail, and the census of
+         `envelopeAbsent` already takes it at 2 s. A run above the range was in no census. */
+      var file = function (fs, secs, lost) {
+        var out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < Math.round(secs * fs); i++) {
+          var t = i / fs;
+          var ms = Math.round((i * 1000) / fs);
+          var ts = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + ms).toISOString().replace('T', ' ').slice(0, 23);
+          var ph = t % 1;
+          var w = Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2));
+          var v = Math.round(300000 - 3000 * w + 400 * Math.sin((2 * Math.PI * t) / 37) + ((i * 7919) % 13));
+          var gone = !!lost && t >= lost[0] && t < lost[1];
+          out.push(ts + ';' + ms * 1000000 + ';' + (gone ? '600000;612000;624000;1000' : v + ';' + Math.round(v * 1.02) + ';' + Math.round(v * 1.04) + ';' + (1000 + (i % 3))));
+        }
+        return out.join('\n');
+      };
+      var pi = function (fs, lost) {
+        var r = P.analyze(P.parsePPG(file(fs, 600, lost), undefined), null);
+        return r && r.perfusionIndex;
+      };
+      [55, 125].forEach(function (fs) {
+        var whole = pi(fs, null);
+        var run26 = pi(fs, [300, 302.6]);
+        var run19 = pi(fs, [300, 301.9]);
+        T.ok('ANTI-VACUITY · ' + fs + ' Hz · the whole record has an index above 0', Number.isFinite(whole) && whole > 0, String(whole));
+        T.ok(fs + ' Hz · a lost run of 2.6 s gives the index of the whole record', Number.isFinite(run26) && Math.abs(run26 - whole) <= 0.02, 'whole ' + whole + ' · with the run ' + run26);
+        /* THE LIMIT, STATED. A run of 1.9 s is under 2 s, so it stays in the sums and the index is
+           higher than that of the whole record. This leg holds the limit where it is. */
+        T.ok(fs + ' Hz · a held run of 1.9 s is under the limit and stays in the index', Number.isFinite(run19) && run19 > whole + 0.02, 'whole ' + whole + ' · with the run ' + run19);
+      });
+      var src = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+      T.ok(
+        'the limit of the window is in time: 2 s times the rate of the record',
+        /const minRun = Math\.round\(PI_ABSENT_MIN_SEC \* rec\.fs\);/.test(src) && /const PI_ABSENT_MIN_SEC = 2;/.test(src),
+        'the limit moved'
+      );
+      T.ok('the census limit in samples stays as it is', /const PIN_HELD_RUN = 200;/.test(src), 'PIN_HELD_RUN moved');
+      T.ok('the window reads every channel of the record', /heldTogether\(rec\.ch, minRun\)/.test(src), 'the call is gone');
+    });
+
     group('PpgDex — the removed HRV Score leaves an absent key, and the rMSSD headline has a colour limit (#19919)', 'ppgdex-profile · ppgdex-dsp · hrvdex-dsp · absence · removal', function (T) {
       var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
       if (!B || typeof B._envToSeed !== 'function') T.skip('HRVDex reads the absent key as null', 'HRVDex._envToSeed not loaded');

@@ -814,6 +814,29 @@
     return { spans, held: heldRuns(x, railHi), lo, hi, railLo, railHi, loQualifies, hiQualifies, eightBit, annotations: ann };
   }
 
+  /* THE RUNS WHERE EVERY CHANNEL HOLDS ITS VALUE TOGETHER, longer than `minRun` samples. The caller
+     gives the limit in TIME (`PI_ABSENT_MIN_SEC` × the rate of the record), so the limit is the same
+     2 s at 55 Hz and at 125 Hz. `heldRuns` has a limit in samples (`PIN_HELD_RUN`), which is 3.6 s
+     at 55 Hz, so a lost run of 2.6 s was in no census and stayed in the perfusion index (board
+     #20164, ruling #20183). A sample that is not finite on a channel ends the run on that channel.
+     Returns inclusive [first, last] pairs, as `envelopeAbsent` does. */
+  function heldTogether(chs, minRun) {
+    /** @type {Array<[number, number]>} */
+    const out = [];
+    if (!Array.isArray(chs) || !chs.length || !(minRun >= 1)) return out;
+    const n = chs[0].length;
+    for (const c of chs) if (!c || c.length !== n) return out;
+    let first = 0;
+    for (let i = 1; i <= n; i++) {
+      let same = i < n;
+      for (let c = 0; same && c < chs.length; c++) if (chs[c][i] !== chs[c][i - 1]) same = false;
+      if (same) continue;
+      if (i - first > minRun) out.push([first, i - 1]);
+      first = i;
+    }
+    return out;
+  }
+
   /* The runs of one value that are too long for a pulse, wherever the value sits. `ceiling` is the
      qualified top rail or null: a run there is a measurement at its bound (owner, 2026-09-18), so it
      is not reported here. */
@@ -8661,20 +8684,24 @@
        transient, and that is the margin here. No sidecar is needed; the census is of the samples. */
     const _envPI = raw.length === rec.n ? envelopeAbsent(rec.spans, rec.n) : null;
     let _piSkip = null;
-    if (_envPI && _envPI.spans && _envPI.spans.length) {
+    {
       const edge = Math.round((PI_EDGE_PERIODS * rec.fs) / PI_EDGE_CORNER_HZ);
-      _piSkip = new Uint8Array(raw.length);
       /* Only a run longer than the longest interval this node accepts as a pulse (`correctRR` keeps
          300 to 2000 ms) is a run with no pulse in it. A shorter run at the floor is the low part of
          one pulse wave, and it stays in the sums. */
       const minRun = Math.round(PI_ABSENT_MIN_SEC * rec.fs);
-      let any = false;
-      for (const sp of _envPI.spans) {
-        if (sp[1] - sp[0] + 1 <= minRun) continue;
-        _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
-        any = true;
+      /** @type {Array<[number, number]>} */
+      const lost = [];
+      if (_envPI && _envPI.spans) for (const sp of _envPI.spans) if (sp[1] - sp[0] + 1 > minRun) lost.push(sp);
+      /* THE WINDOW ALSO FINDS ITS OWN LOST RUNS. The census above takes a held run at 200 samples,
+         and the coverage of the export reads that census, so it stays as it is. Here the limit is
+         2 s in time, on all channels together: where no channel moved for longer than one pulse
+         interval can last, no pulse amplitude was measured. */
+      if (Array.isArray(rec.ch) && rec.ch.length && rec.ch[0].length === raw.length && minRun >= 1) for (const sp of heldTogether(rec.ch, minRun)) lost.push(sp);
+      if (lost.length) {
+        _piSkip = new Uint8Array(raw.length);
+        for (const sp of lost) _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
       }
-      if (!any) _piSkip = null;
     }
     const perfWindow = (t0Sec, t1Sec) => {
       const nSpan = Math.min(raw.length, bp.length);
@@ -10098,6 +10125,7 @@
 
   global.PPGDSP = {
     settleRecord,
+    heldTogether,
     parsePPG,
     /* ∅ Exported so the surge-confidence refusal is pinnable without a synthetic overnight run: its
        one caller cannot produce an absent amplitude. Additive; nothing else consumes it. */
