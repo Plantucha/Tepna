@@ -841,3 +841,36 @@ def test_a_bool_is_no_hour(bad):
     assert (a["armed"], a["why"]) == (False, f"cpap.spool_pull.at_hour={bad!r} is not a whole number")
     cfg = {"cpap": {"enabled": True, "at_hour": bad, "spool_pull": {"enabled": True, "at_hour": 3}}}
     assert C.spool_arming(cfg)["why"] == f"cpap.at_hour={bad!r} is not a whole number"
+
+
+# ── the harvest hour has one reader (board #20137) ──────────────────────────────────────────────────
+@pytest.mark.parametrize("raw,hour", [(0, 0), (13, 13), (23, 23), (9.0, 9), ("9", 9)])
+def test_a_harvest_hour_of_the_day_reads_as_that_hour(raw, hour):
+    got = C.harvest_hour({"at_hour": raw})
+    assert got == (hour, "") and type(got[0]) is int
+
+
+def test_a_harvest_with_no_hour_in_the_config_reads_13():
+    assert C.harvest_hour({}) == (13, "")
+
+
+@pytest.mark.parametrize("bad", [None, "noon", 13.7, True, False, float("inf"), float("nan")])
+def test_a_harvest_hour_that_is_no_whole_number_names_its_key(bad):
+    assert C.harvest_hour({"at_hour": bad}) == (None, f"cpap.at_hour={bad!r} is not a whole number")
+
+
+@pytest.mark.parametrize("bad", [-1, 24, 37])
+def test_a_harvest_hour_outside_the_day_names_its_key(bad):
+    assert C.harvest_hour({"at_hour": bad}) == (None, f"cpap.at_hour={bad} is not an hour 0-23")
+    cfg = {"cpap": {"enabled": True, "at_hour": bad, "spool_pull": {"enabled": True, "at_hour": 3}}}
+    assert C.spool_arming(cfg)["why"] == f"cpap.at_hour={bad} is not an hour 0-23"
+
+
+def test_the_harvest_window_is_two_hours_and_wraps_midnight():
+    assert C.harvest_window({"enabled": True}) == frozenset({13, 14})
+    assert C.harvest_window({"enabled": True, "at_hour": 23}) == frozenset({23, 0})
+
+
+@pytest.mark.parametrize("ccfg", [{}, {"enabled": False, "at_hour": 9}, {"enabled": True, "at_hour": 9.5}])
+def test_a_harvest_that_does_not_run_has_no_window(ccfg):
+    assert C.harvest_window(ccfg) == frozenset()
