@@ -213,7 +213,7 @@
     });
   }
 
-  /* A clock error that the event fit did not propose. Nothing moved, so the line says what to check. */
+  /* A clock error that the event fit did not propose. The search moves no record, so the line says what to check. */
   function rateSearchLines(cs) {
     var found = cs && cs.rateSearch;
     return ((found && found.findings) || []).map(function (f) {
@@ -240,7 +240,7 @@
             (files.length ? ' (' + files.join(', ') + ')' : '') +
             (f.nodes.length > 2 ? '. ' + f.nodes[0] + ' has a measured clock, and the other devices agree with each other. The heart rates agree better' : '. The two heart rates agree better') +
             ' after a shift of about ' +
-            min) + '. The fusion moved nothing. Check the clock of the device, and read the event pairs of this night with care.'
+            min) + '. The fusion made no move for this shift. Check the clock of the device, and read the event pairs of this night with care.'
       );
     });
   }
