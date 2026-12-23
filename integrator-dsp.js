@@ -1135,8 +1135,9 @@ function _beatIntervalSeries(json, node) {
     .map(function (p) {
       return { tMs: p.tMs, nSelf: num(p.nSelf), nDev: num(p.nDev), nPair: num(p.nPair), diffMs: num(p.diffMs), absMs: num(p.absMs), reason: p.reason || null };
     });
-  if (!pts.length) return { night: night, reason: 'no-dated-interval-window' };
-  return { night: night, ser: { epochSec: ep.epochSec, winSec: ep.epochSec, pts: pts } };
+  if (!ep.pts.length) return { night: night, reason: ep.reason || 'no-window-in-export' };
+  // A window with no date has no place on the graph, but it stays in the count of windows.
+  return { night: night, ser: { epochSec: ep.epochSec, winSec: ep.epochSec, pts: pts, undated: ep.pts.length - pts.length } };
 }
 
 /* INTEGRATOR-COMPARATORS A2 — THE HEART RATE OVER THE NIGHT, in the shape of `_respSeries`, for the four
@@ -5056,12 +5057,16 @@ function compareBeatIntervals(recs) {
         var why = p.reason || 'no-reason';
         refused[why] = (refused[why] || 0) + 1; // absence-ok: a tally of refusals
       });
+      if (ser && ser.undated) refused['no-dated-interval-window'] = ser.undated;
+      // The record takes the reason of its windows only when they all give the same one.
+      var whys = Object.keys(refused);
+      var noValue = sum.beatDiffReason || (whys.length === 1 ? whys[0] : whys.length ? 'windows-refused-for-different-reasons' : 'no-reason');
       return {
         node: r.node,
         startMs: r.dateUnknown || r.t0Ms == null ? null : r.t0Ms,
         night: sum.beatIntervals || null,
-        reason: abs.length ? null : sum.beatDiffReason || 'no-window-with-enough-pairs',
-        windows: pts.length,
+        reason: abs.length ? null : noValue,
+        windows: pts.length + (ser && ser.undated ? ser.undated : 0),
         scored: abs.length,
         refused: refused,
         medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
