@@ -39,6 +39,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { isCliEntry } from './argv-guard.mjs';
+import { requiredChecks } from './required-contexts.mjs';
 
 /* ── the pure core ──────────────────────────────────────────────────────────────────────────────
    `snap` is { state, mergeState, buckets, required, reported }:
@@ -243,13 +244,14 @@ function snapshot(pr) {
 /* Only a SUCCESSFUL read is cached. A failed read FAILS OPEN to [] for this poll only (unknown
    requirements must not manufacture a `stuck` verdict), and the next poll reads the ruleset again. */
 let _req = null;
-function requiredContexts() {
+const liveRules = () => {
+  const repo = JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner'])).nameWithOwner;
+  return JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
+};
+export function requiredContexts(rules = liveRules) {
   if (_req) return { list: _req, readable: true };
   try {
-    const repo = JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner'])).nameWithOwner;
-    const rules = JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
-    const rule = rules.find((r) => r.type === 'required_status_checks');
-    _req = rule ? rule.parameters.required_status_checks.map((c) => c.context) : [];
+    _req = requiredChecks(rules()).contexts;
     return { list: _req, readable: true };
   } catch {
     return { list: [], readable: false };
