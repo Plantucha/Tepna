@@ -4,7 +4,7 @@ type: fixed
 brief: none
 ---
 
-Four faults of capture-host have a repair, and each one hid a failure.
+Five faults of capture-host have a repair, and each one hid a failure.
 
 **An alert that did not arrive.** A failed post closed the repeat window of its alert, for up to hours. Now the next try waits 300 seconds. A delivered alert keeps its full window.
 
@@ -13,3 +13,5 @@ Four faults of capture-host have a repair, and each one hid a failure.
 **A torn header.** A crash can keep the comment line of a capture file and tear its column names. The resume now writes the names. Six kinds of file have the repair: the ring lifecycle log, the ring optical stream and four sidecars.
 
 **A CPAP recorder that starts during a mask pause.** The recorder named the end of that pause as the start of the therapy. When the flow signal starts more than 60 seconds after the therapy row, the therapy row is now the start. The new field `zle_start_lag_s` holds the distance. No count of the usual distance exists, so the limit of 60 seconds is a choice.
+
+**A clock log that did not open.** The loss audit skipped such a log, and a file boundary could then move by one hour. Now each boundary of that night has the reason `clock-log-unreadable` and no length. The night verdict counts these boundaries for each device, so its loss is a lower limit.
