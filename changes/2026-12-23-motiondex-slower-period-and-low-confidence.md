@@ -9,7 +9,7 @@ Slow breathing that is not a sine has a second harmonic. The band-pass removes t
 
 When the tracker ran and kept no window, the rate is null with the reason `low-confidence`. Before, a count of zero crossings replaced it. The card, the multi-night view and the Integrator name both reasons.
 
-A count of zero crossings is never the rate now. Before, it was the rate when the tracker could not run. Noise of 20 s to 59 s then gave 20 to 30 /min, and a strap that recorded 40 s of each minute gave a false 10 /min. The rate is now null. The reasons are `too-few-chest-rows`, `chest-stamps-absent`, `chest-stamps-not-increasing`, `span-shorter-than-window` and `no-recorded-window`.
+A count of zero crossings is never the rate now. Before, it was the rate when the tracker could not run. Noise of 20 s to 59 s then gave 20 to 30 /min. A strap that recorded 40 s of each minute gave a false 10 /min. The rate is now null. The reasons are `too-few-chest-rows`, `chest-stamps-absent`, `chest-stamps-not-increasing`, `span-shorter-than-window` and `no-recorded-window`.
 
 A chest row with no time stamp is left out, and the other rows keep the rate. Before, one such row stopped the tracker for the whole night.
 
