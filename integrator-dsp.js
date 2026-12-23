@@ -9709,10 +9709,10 @@ function auditNodeKernels(recs) {
    coverage segments, the compute span, the beat times and each series. A part left on the old axis
    makes one record hold two clocks: `recSegments` read an unmoved segment beside a moved window.
    `seams` is a count and `rtcVerifiedAtMs` is an instant of the verifying host, so both stay.
-   A FITTED shift passes `keepHeartRate`: the beats and the heart-rate and SpO2 series stay, and
-   `clockAxisKept` names each one that stayed. On the trio folds the heart rate contradicted most
-   pairwise fits, so a fit alone may not move a correct heart rate. Remove this argument when the fit
-   carries a heart-rate check. A measured shift moves the whole record. */
+   A FITTED shift that no rate confirmed passes `keepHeartRate`: the beats and the heart-rate and SpO2
+   series stay, and `clockAxisKept` names each one that stayed. On the trio folds the heart rate
+   contradicted most pairwise fits, so a fit alone may not move a correct heart rate. A measured shift
+   (an RTC readback is one) and a fit that `testClockShift` confirmed move the whole record. */
 function _shiftRec(r, shift, keepHeartRate) {
   var copy = {};
   for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
@@ -10101,7 +10101,7 @@ function runFusion(recs, opts) {
     recs = recs.map(function (r) {
       var f = r && byNode[r.node];
       if (!f || !r.events || !r.events.length) return r;
-      var copy = _shiftRec(r, f.offsetSec * 1000, true);
+      var copy = _shiftRec(r, f.offsetSec * 1000, f.confirmed !== true && f.source !== 'rtc-readback');
       /* `source` says WHICH estimator produced the number that moved this node's timestamps — a
          corrected value that does not say how it was corrected is the failure this line of work
          exists to stop, and 'pooled' vs 'pairwise' is now a real distinction. */
