@@ -22,16 +22,17 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 
 /**
- * The commit where HEAD of a checkout left `ref`, or `null` when git names none: an unknown ref, two
+ * The commit where `head` of a checkout left `ref`, or `null` when git names none: an unknown ref, two
  * histories with no common commit, or a clone too shallow to hold it.
  *
  * @param {string} root the checkout to ask
  * @param {string} ref the base ref a caller gave
+ * @param {string} [head] the commit being judged, when it is not HEAD
  * @returns {string|null} a full commit id, or null
  */
-export function mergeBaseOf(root, ref) {
+export function mergeBaseOf(root, ref, head = 'HEAD') {
   if (!ref || ref.startsWith('-')) return null;
-  const r = spawnSync('git', ['merge-base', 'HEAD', ref], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync('git', ['merge-base', head, ref], { cwd: root, encoding: 'utf8' });
   if (r.status !== 0) return null;
   return String(r.stdout || '').trim() || null;
 }
@@ -46,13 +47,13 @@ export function mergeBaseOf(root, ref) {
  */
 export function withMadeUpHistory({ point, main, branch }, fn) {
   const dir = mkdtempSync(join(tmpdir(), 'merge-base-'));
-  /* A hook exports GIT_DIR and GIT_INDEX_FILE, and with them these commits would land in the real repository. */
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  const held = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('GIT_')));
+  /* A hook exports GIT_DIR and GIT_INDEX_FILE, and with them these commits would land in the real repository.
+     They leave this process for the whole call, because the gate under test runs git too. */
+  const held = Object.entries(process.env).filter(([k]) => k.startsWith('GIT_'));
+  for (const [k] of held) delete process.env[k];
   const g = (...args) =>
     execFileSync('git', ['-c', 'user.name=selftest', '-c', 'user.email=selftest@invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], {
       cwd: dir,
-      env,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe']
     }).trim();
@@ -72,11 +73,9 @@ export function withMadeUpHistory({ point, main, branch }, fn) {
     const unrelated = g('commit-tree', 'main^{tree}', '-m', 'no parent');
     g('checkout', '-q', 'feat');
     commit(branch, 'branch work');
-    /* `fn` asks git about `dir`, in this process. A caller's `GIT_DIR` would answer for another repository. */
-    for (const k of Object.keys(held)) delete process.env[k];
     return fn(dir, { tip: 'main', unrelated });
   } finally {
-    Object.assign(process.env, held);
+    Object.assign(process.env, Object.fromEntries(held));
     rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -124,13 +123,14 @@ export function selftest() {
     ok(mergeBaseOf(dir, unrelated) === null, 'two histories with no common commit give null, never the tip');
     ok(mergeBaseOf(dir, 'no-such-ref') === null && mergeBaseOf(dir, '--all') === null && mergeBaseOf(dir, '') === null, 'an unknown ref, a flag and no ref give null');
   });
-  /* A git hook exports `GIT_DIR`. The made-up history must answer for itself, and the caller gets its value back. */
   const before = process.env.GIT_DIR;
-  process.env.GIT_DIR = join(tmpdir(), 'no-such-git-dir');
+  process.env.GIT_DIR = '/no/such/repository';
   try {
-    const hooked = withMadeUpHistory({ point: { 'a.txt': '1\n' }, main: { 'a.txt': '2\n' }, branch: { 'b.txt': '1\n' } }, (dir, { tip }) => mergeBaseOf(dir, tip));
-    ok(hooked !== null, 'a planted GIT_DIR does not reach the reads of a made-up history');
-    ok(process.env.GIT_DIR === join(tmpdir(), 'no-such-git-dir'), 'the GIT_DIR of the caller is there again after the call');
+    withMadeUpHistory({ point: { 'a.txt': '1\n' }, main: { 'a.txt': '2\n' }, branch: { 'b.txt': '1\n' } }, (dir, { tip }) => {
+      ok(mergeBaseOf(dir, tip) !== null, 'a GIT_DIR that a hook exports does not reach the made-up repository');
+      ok(mergeBaseOf(dir, 'HEAD', tip) === mergeBaseOf(dir, tip), 'a stated head is the commit that is judged');
+    });
+    ok(process.env.GIT_DIR === '/no/such/repository', 'the caller gets its GIT_DIR back');
   } finally {
     if (before === undefined) delete process.env.GIT_DIR;
     else process.env.GIT_DIR = before;
