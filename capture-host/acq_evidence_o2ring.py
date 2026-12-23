@@ -118,8 +118,8 @@ def assemble_dat(
         st = inventory_row.get("state")
         # ⚠️ The STATE WORD ALONE cannot carry this depth. COMMITTED says accepted into the night
         # tree; `classified` says what the classifier answered for these bytes. A size-complete pull
-        # whose Format-A trailer never parsed is committed DELIBERATELY (`pull_session`), so the pair
-        # COMMITTED + PARTIAL exists on disk, and "size+finalised" would then name a finalisation
+        # whose Format-A trailer never parsed is committed DELIBERATELY (`pull_session`) once a second
+        # transfer reads the same bytes, so the pair COMMITTED + PARTIAL exists on disk, and "size+finalised" would then name a finalisation
         # nobody saw. An ABSENT `classified` means no classifier ran for the row, which leaves the
         # reading of the two clean words untouched — absent, never "finalised" (§∅).
         cl = inventory_row.get("classified")

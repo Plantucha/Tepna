@@ -25,6 +25,7 @@ unsealed night stays as the evidence record; `outbox/` receives copies.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as _dt
 import hashlib
 import html
@@ -66,6 +67,9 @@ class SealBoxError(Exception):
 
 
 def _write_private_0600(path: str, data: bytes) -> None:
+    # A writer that was killed leaves its `.tmp`, and O_EXCL then refused each later write of this file.
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(path + ".tmp")
     fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "wb") as fh:

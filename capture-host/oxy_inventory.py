@@ -47,9 +47,9 @@ VERIFYING = "VERIFYING"  # bytes complete on disk, validation in flight
 VERIFIED = "VERIFIED"  # bytes on disk, trailer finalised, hash recorded
 # ⚠️ COMMITTED says ACCEPTED INTO THE NIGHT TREE. The row's `classified` field says what the
 # classifier found when it arrived there. The pull commits a size-complete file whose Format-A
-# trailer never parsed, and it does so deliberately: PARTIAL is the re-pull state, no retry counter
-# bounds a re-pull, and a session the ring never finalised would then cross the link on every pass
-# forever. So "verified AND accepted" described the happy path alone. `current()` is last-row-wins,
+# trailer never parsed once a SECOND transfer reads the same bytes: PARTIAL is the re-pull state, no
+# retry counter bounds a re-pull, and a session the ring never finalised would then cross the link on
+# every pass forever. The first transfer is held as `.part`, because one late reply gives that shape too. So "verified AND accepted" described the happy path alone. `current()` is last-row-wins,
 # so this row is the one a consumer reads — read `classified` beside it, never the state by itself.
 COMMITTED = "COMMITTED"  # accepted into the night tree (G1 does the atomic rename); see `classified`
 FAILED = "FAILED"  # a transfer attempt ended badly; `failure` says whether to retry

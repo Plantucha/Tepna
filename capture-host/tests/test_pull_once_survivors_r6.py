@@ -40,7 +40,7 @@ import oxy_lifecycle
 import pull_session
 
 from test_pull_once_survivors_p3 import _bound_data_waits
-from test_pull_session import FakeRing, _install, _run
+from test_pull_session import FakeRing, _install, _run, _fin
 
 ADDR = "AA:BB:CC:DD:E0:10"
 TS = "20260719010000"
@@ -70,7 +70,7 @@ def _pull(tmp_path, monkeypatch, blob, **kw):
 def test_the_COMMITTED_row_names_the_final_dat_not_the_part(tmp_path, monkeypatch):
     """Every row before COMMITTED points at the `.part`. COMMITTED is written after the atomic rename,
     so it is the one row that must point at the final path, and the restart planner reads it there."""
-    blob = b"\x01\x03" + b"c" * 90
+    blob = _fin(b"\x01\x03" + b"c" * 90)
     got = _pull(tmp_path, monkeypatch, blob)
 
     assert got == [_dat_path(tmp_path)], got
