@@ -403,31 +403,32 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
     transcript: list = []
     refused: list = []
     skipped: list = []
-    last_refused = None
-    i = 0
+    # The commands not yet settled, next one first. A list that only gets shorter ends each loop by itself;
+    # an index advanced by hand does not.
+    todo = list(plan)
+    refused_at = None  # len(todo) at the last refusal, which names one command
     for link in range(max_links):
-        if i >= len(plan):
+        if not todo:
             break
         dev = await _find(address)
         if dev is None:
-            out["sweep_note"] = f"device stopped advertising after {i}/{len(plan)} commands"
+            out["sweep_note"] = f"device stopped advertising after {len(plan) - len(todo)}/{len(plan)} commands"
             break
         async with _client(dev, adapter) as client:
             cp = Control(client)
             await cp.start()
-            while i < len(plan):
-                name, label, mode, cmd = plan[i]
+            for name, label, mode, cmd in tuple(todo):
                 before = len(cp.errors)
                 reply = await cp.send(cmd)
                 if len(cp.errors) > before:
-                    if last_refused == i:
+                    if refused_at == len(todo):
                         skipped.append({"name": name, "label": label, "mode": mode, "cmd": cmd.hex()})
-                        i += 1
+                        todo.pop(0)
                     else:
-                        last_refused = i
+                        refused_at = len(todo)
                     break  # link has gone deaf — take a new one
                 rows.append((name, label, mode, reply))
-                i += 1
+                todo.pop(0)
             transcript += cp.transcript
             refused += cp.errors
             out.update(
@@ -440,8 +441,8 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
                     "control_point": fold_replies(rows),
                 }
             )
-    if i < len(plan):
-        out.setdefault("sweep_note", f"{max_links} links used, {len(plan) - i} commands never sent")
+    if todo:
+        out.setdefault("sweep_note", f"{max_links} links used, {len(todo)} commands never sent")
     # Identity LAST, on its OWN link. It is the least important thing here and the most destructive to
     # ask for: reading the Device Information Service is what dropped the link in the very first run.
     # Isolating it means a firmware string can never again cost a control-point answer, and gating it on

@@ -407,6 +407,14 @@ def test_identity_reads_the_device_and_cross_checks_the_fcc_id(monkeypatch):
     assert out["identity"]["firmware_rev"] == "2.2.1"
     assert out["identity"]["battery_pct"] == 87
     assert out["identity"]["fcc_id_matches_model"] is True
+    assert out["identity"]["fcc_id_expected"] == psv.EXPECTED_FCC_ID
+
+
+def test_identity_strips_the_nul_padding_and_no_letter(monkeypatch):
+    _patch_link(monkeypatch, _Verity(dis={"model": b"XW4X\x00\x00"}))
+    out = {}
+    _run(psv.phase_identity("AA:BB", None, out))
+    assert out["identity"]["model"] == "XW4X"
 
 
 def test_a_missing_characteristic_is_recorded_not_fatal(monkeypatch):
