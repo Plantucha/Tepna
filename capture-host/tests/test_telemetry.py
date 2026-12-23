@@ -781,3 +781,39 @@ def test_an_unregistered_stream_starts_its_rate_and_its_active_mark_again(monkey
     push_after(1.0)
     row = {r["key"]: r for r in bus.meta()}["o2pletha"]
     assert row["active"] is True and row["effFs"] is None, "one push after the register spans no interval"
+
+
+# ── a stream declared again with no unregister (board #20074) ───────────────────────────────────────
+def _declare_again(bus):
+    bus.register("o2pletha", "Raw pleth A (O2Ring)", "raw", 0, chans=1, device="Ring", quiet_s=_QUIET)
+
+
+def test_an_absence_before_a_new_declaration_is_no_gap_of_the_stream(monkeypatch):
+    """The ring stream has no unregister. Its capture declares it again when the ring returns, and the
+    hours of the absence are not a gap between two pushes of one capture."""
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(2.0)
+    _declare_again(bus)
+    push_after(32400.0)
+    assert _observed(bus) == {"n": 1, "medianS": 2.0, "p99S": 2.0, "maxS": 2.0}
+
+
+def test_a_new_declaration_takes_the_gap_of_one_push_only(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    _declare_again(bus)
+    push_after(100.0)
+    assert _observed(bus) is None
+    push_after(5.0)
+    push_after(7.0)
+    assert _observed(bus) == {"n": 2, "medianS": 7.0, "p99S": 7.0, "maxS": 7.0}
+
+
+def test_a_declaration_of_one_stream_keeps_the_gap_of_another(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(0.0)
+    bus.register("acc_o2", "ACC (O2Ring)", "raw", 0, chans=3, device="Ring")
+    push_after(9.0)
+    assert _observed(bus) == {"n": 2, "medianS": 9.0, "p99S": 9.0, "maxS": 9.0}

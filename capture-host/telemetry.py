@@ -1141,6 +1141,7 @@ class TelemetryBus:
         self._win: dict[str, collections.deque] = {}  # stream -> deque[(mono_ts, n_samples)] for rate calc
         self._last_mono: dict[str, float] = {}  # stream -> monotonic time of last push (stall calc)
         self._gaps: dict[str, collections.deque] = {}  # stream -> the last `_GAP_KEEP` inter-push gaps, s
+        self._gap_restart: set[str] = set()  # streams declared again since their last push
         self._shape_err: dict[str, str] = {}  # stream -> "declared N, got M" (channel-count breach)
 
     def _observed_gap_s(self, stream: str) -> "dict | None":
@@ -1287,6 +1288,11 @@ class TelemetryBus:
         fact about that opcode and not about health arithmetic — a generic sentence built from `quiet_s`
         can only say how OFTEN frames arrive, which is the smaller half of what an operator needs."""
         self._meta[key] = StreamMeta(key, label, unit, fs, chans, tuple(labels), device, quiet_s, quiet_why)
+        # THE TIME ACROSS A NEW CAPTURE IS NOT A GAP OF THE STREAM (board #20074). The ring stream has
+        # no `unregister`, so the first push after an absence of the device recorded the full absence
+        # as one gap, and that gap stayed the largest for `_GAP_KEEP` pushes. The first push after this
+        # call records no gap. `_last_mono` stays, because the stall check reads it.
+        self._gap_restart.add(key)
 
     def claim(self, key: str, device: str) -> None:
         """Name the configured device that owns an ALREADY-declared stream. For the `DEFAULT_META` keys
@@ -1371,8 +1377,9 @@ class TelemetryBus:
         self._ever_pushed.add(stream)
         now = time.monotonic()  # link-health: track packets/sec vs nominal (no root)
         prev_mono = self._last_mono.get(stream)
-        if prev_mono is not None:
+        if prev_mono is not None and stream not in self._gap_restart:
             self._gaps.setdefault(stream, collections.deque(maxlen=_GAP_KEEP)).append(now - prev_mono)
+        self._gap_restart.discard(stream)
         self._last_mono[stream] = now
         w = self._win.get(stream)
         if w is None:
