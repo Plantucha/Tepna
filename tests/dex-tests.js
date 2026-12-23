@@ -44950,8 +44950,8 @@
     /* THE THRESHOLD WAS THE NIGHT'S OWN MEAN AND SD, SO ONE GET-UP HID EVERY OTHER MOVEMENT. The
        statistics now read cells clipped at the last threshold, a multiple of the median keeps a night
        without movement empty, and the caller gives a floor in its own unit. Inside the 30 s gap the
-       strongest candidate stands. Each leg runs both copies. */
-    group('Movement onsets: the threshold survives a get-up, and the strongest candidate stands', 'ecgdex-dsp · ppgdex-dsp · movement-onset-threshold', function (T) {
+       first candidate stands, as before. Each leg runs both copies. */
+    group('Movement onsets: the threshold survives a get-up, and the first candidate stands', 'ecgdex-dsp · ppgdex-dsp · movement-onset-threshold', function (T) {
       var P = env.PPGDSP,
         E = env.ECGDSP;
       var fns = [
@@ -45017,14 +45017,14 @@
         T.eq(who + 'the floor refuses a turn under it', at(put(night(0.01), turns), { floor: 1.5 }), '[]');
         T.eq(who + '…and keeps a turn over it', at(put(night(0.01), turns), { floor: 0.5 }), '[600,1800,4500,9000]');
         T.eq(
-          who + 'inside the 30 s gap the stronger candidate stands, also when it comes second',
+          who + 'inside the 30 s gap the first candidate stands, also when the second is stronger',
           at(
             put(night(0.01), [
               [1000, 2],
               [1010, 5]
             ])
           ),
-          '[1010]'
+          '[1000]'
         );
         T.eq(
           who + '…and equal candidates keep the earlier one',
@@ -45037,7 +45037,7 @@
           '[1000]'
         );
         T.eq(
-          who + 'a candidate that lost to a stronger one suppresses nothing, and the output is in time order',
+          who + 'a dropped candidate starts no gap of its own',
           at(
             put(night(0.01), [
               [1000, 3],
@@ -45048,19 +45048,31 @@
           ),
           '[1000,1040,3000]'
         );
-        /* A LOWER THRESHOLD REMOVES NO ONSET. That is what "strongest first" buys, by construction: the
-           candidates over the higher bar are taken before any weaker one. With "first wins", a weak
-           candidate that the lower bar admits pushes out the strong one behind it. */
+        /* A LOWER THRESHOLD CAN MOVE A MARK TO A WEAKER PEAK IN FRONT, so no leg says that a list at a
+           higher threshold is a part of the list at a lower one. What the rule does promise: a dropped
+           candidate always has an onset less than 30 s before it. */
         var crowd = night(0.01),
           size = night(1);
         for (var q = 40; q < n - 40; q += 30) if (size[q] < 0.5) crowd[q] = 0.1 + size[(q * 7) % n];
-        var low = on(crowd, dt, { floor: 0.15 }),
-          high = on(crowd, dt, { floor: 0.6 });
-        T.ok(who + 'the crowded night has onsets at both thresholds', high.length > 20 && low.length > high.length, high.length + ' / ' + low.length);
+        var all = on(crowd, dt, { floor: 0.15, minGapSec: 0 }),
+          kept = on(crowd, dt, { floor: 0.15 });
+        var dropped = all.filter(function (sec) {
+          return kept.indexOf(sec) === -1;
+        });
+        T.ok(who + 'the crowded night keeps some candidates and drops some', kept.length > 20 && dropped.length > 20, kept.length + ' / ' + dropped.length);
         T.eq(
-          who + 'each onset at the higher threshold is in the list at the lower one',
-          high.filter(function (sec) {
-            return low.indexOf(sec) === -1;
+          who + 'each dropped candidate has an onset less than 30 s before it',
+          dropped.filter(function (sec) {
+            return !kept.some(function (o) {
+              return o < sec && sec - o < 30;
+            });
+          }).length,
+          0
+        );
+        T.eq(
+          who + 'two onsets are never less than 30 s apart',
+          kept.filter(function (sec, i) {
+            return i > 0 && sec - kept[i - 1] < 30;
           }).length,
           0
         );

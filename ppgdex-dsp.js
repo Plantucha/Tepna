@@ -6016,7 +6016,8 @@
     seen.sort();
     if (nStat) thr = Math.max(thr, ONSET_MEDIAN_FACTOR * seen[nStat >> 1]);
     if (opts.floor != null) thr = Math.max(thr, opts.floor);
-    const found = [];
+    const out = [];
+    let last = -Infinity;
     let nRefused = 0;
     for (let c = 0; c < n; c++) {
       if (grid[c] < thr) continue;
@@ -6030,21 +6031,17 @@
         if (cov && k >= 0 && k < n && !cov[k]) windowKnown = false;
       }
       if (!isMax) continue;
-      /* A refusal must never SUPPRESS, so it runs before the 30 s gap test and never enters `found`.
+      /* A refusal must never SUPPRESS, so it runs before the 30 s gap test and leaves `last` alone.
          A candidate nobody can prove is not an onset, and it must not hide the next real one. */
       if (!windowKnown) {
         nRefused++;
         continue;
       }
-      found.push(c);
+      const sec = c * dtSec;
+      if (sec - last < minGapSec) continue;
+      out.push(sec);
+      last = sec;
     }
-    /* Inside the 30 s gap the STRONGEST candidate stands. With the first one kept, a weak movement hid
-       the strong one behind it, and the time of the fiducial moved to the weaker peak. Equal peaks
-       keep the earlier one. */
-    found.sort((a, b) => grid[b] - grid[a] || a - b);
-    const out = [];
-    for (const c of found) if (!out.some((s) => Math.abs(c * dtSec - s) < minGapSec)) out.push(c * dtSec);
-    out.sort((a, b) => a - b);
     /* Unconditional, and `null` when nobody looked — the same rule and the same reason as
        `_nonFiniteDropped` in this file. A reader must tell "no candidate was refused" from "this call
        carried no coverage", and a key that appears only when non-zero cannot. */
