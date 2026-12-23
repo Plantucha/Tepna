@@ -9163,7 +9163,7 @@
     var intervals = [];
     var durAbsent = 0;
     var holes = rows && rows.length ? _spo2HoleEnds(rows) : null;
-    var acrossHole = holes ? 0 : null;
+    var crossed = 0;
     for (var i = 1; i < events.length; i++) {
       var prevDur = desatDurSec(events[i - 1]);
       if (prevDur == null) {
@@ -9171,13 +9171,14 @@
         continue;
       }
       if (holes && _holeBetween(holes, events[i - 1].startIdx, events[i].startIdx)) {
-        acrossHole = (acrossHole || 0) + 1;
+        crossed++;
         continue;
       }
       var prevEnd = events[i - 1].endIdx != null ? events[i - 1].endIdx : events[i - 1].startIdx + prevDur;
       var gap = holes ? _rowSpanSec(rows, prevEnd, events[i].startIdx) : events[i].startIdx - (events[i - 1].startIdx + prevDur);
       if (gap > 0) intervals.push(gap);
     }
+    var acrossHole = holes ? crossed : null;
     // Every interval unmeasurable leaves no metric. When holes took them, the report says so.
     if (!intervals.length) {
       if (!acrossHole) return null;
