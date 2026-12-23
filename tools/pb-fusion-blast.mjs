@@ -47,6 +47,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
 import vm from 'node:vm';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -58,7 +59,7 @@ const opt = (f, d) => {
 };
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
-const DIR = opt('--dir', join(ROOT, 'uploads', 'trio'));
+const DIR = opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
 const CPAP = opt('--cpap', null);
 
 /* ── the Integrator realm ────────────────────────────────────────────────────────────────────

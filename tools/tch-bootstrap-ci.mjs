@@ -51,6 +51,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exitFor } from './verdict-exit.mjs';
 import { NIGHT_RE, populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /** The tool's own CLI over one root. A function, so a flag exit at module scope skips no spawn. */
@@ -65,7 +66,7 @@ const arg = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
-const TRIO = path.resolve(ROOT, arg('--trio', 'uploads/trio'));
+const TRIO = path.resolve(ROOT, arg('--trio', trioFoldDir(ROOT, { flag: '--trio' })));
 const TOOL = 'tools/tch-bootstrap-ci.mjs';
 const REPS = Number(arg('--reps', '2000'));
 const BLOCK = Number(arg('--block', '5'));

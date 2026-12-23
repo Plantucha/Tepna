@@ -34870,6 +34870,67 @@
        run makes. The sample lives in a `verdictSample` helper, which is the body `corpus-reads.mjs`
        blanks before it decides — the CONTROL legs below gut the real call and watch the class fall
        out of `reports`. ════ */
+    group('each study tool asks one resolver for the trio folds, and a wrong variable names itself', 'tools · corpus-reads · trio-dir', function (T) {
+      var TT = env.toolTexts;
+      if (!TT) {
+        if (typeof process !== 'undefined' && process && process.env != null) T.ok('env.toolTexts is wired in the node lane', false, 'absent — the scan examined nothing');
+        else T.skip('the trio folder scan', 'Node-lane only: it reads the tools tree');
+        return;
+      }
+      /* The flag that each tool reads its folder from, or null when it has none. A new study tool adds
+         its row here. */
+      var WANT = {
+        'tools/closure-tol-hac.mjs': '--trio',
+        'tools/deep-desat-falsifier.mjs': '--dir',
+        'tools/deep-flow-join.mjs': '--trio',
+        'tools/deep-vlf-probe.mjs': '--dir',
+        'tools/ecg-apnea-correlate.mjs': '--dir',
+        'tools/edge-settle.mjs': '--root',
+        'tools/eqc-run.mjs': '--trio',
+        'tools/motion-rho-vs-minrho.mjs': '--trio',
+        'tools/oxy-hr-bias.mjs': null,
+        'tools/pat-host-offset.mjs': '--dir',
+        'tools/pat-matchrate-strict.mjs': '--dir',
+        'tools/pb-agreement.mjs': '--dir',
+        'tools/pb-fusion-blast.mjs': '--dir',
+        'tools/r5-hr-reference.mjs': null,
+        'tools/rho-overlap-power.mjs': null,
+        'tools/ring-offset-census.mjs': null,
+        'tools/tch-bootstrap-ci.mjs': '--trio',
+        'tools/tch-minrho-corpus.mjs': '--trio',
+        'tools/tch-pooled-hat.mjs': '--dir',
+        'tools/tch-reference-validation.mjs': null
+      };
+      function callOf(text) {
+        var m = /\btrioFoldDir\((?:ROOT|REPO)([^;]*);/.exec(text || '');
+        if (!m) return undefined;
+        var f = /flag: '(--[a-z]+)'/.exec(m[1]);
+        return f ? f[1] : null;
+      }
+      Object.keys(WANT).forEach(function (rel) {
+        T.eq(rel + ' asks the resolver, and names the flag that it reads', callOf(TT[rel]), WANT[rel]);
+      });
+      var asks = Object.keys(TT)
+        .filter(function (rel) {
+          return rel !== 'tools/trio-dir.mjs' && rel !== 'tools/corpus-reads.mjs' && callOf(TT[rel]) !== undefined;
+        })
+        .sort();
+      T.eq('the tools that ask are the tools of the list', asks, Object.keys(WANT).sort());
+      ['tools/pat-host-offset.mjs', 'tools/pat-matchrate-strict.mjs'].forEach(function (rel) {
+        T.ok(
+          rel + ' asks only when it is the program that runs, because this suite imports it',
+          /const DIR = isCliEntry\(import\.meta\.url\) \?/.test(TT[rel] || ''),
+          'the import would read the variable'
+        );
+      });
+      T.eq('CONTROL · the old default is not a call', callOf("const DIR = opt('--dir', join(ROOT, 'uploads', 'trio'));"), undefined);
+      var probe = env.probeToolArgv;
+      if (!probe) {
+        T.skip('the runs with a wrong variable', 'they start a process; the node lane carries them');
+        return;
+      }
+      T.eq('trio-dir passes its own selftest', probe('tools/trio-dir.mjs', ['--selftest']).status, 0);
+    });
     group('the four trio-night readers publish the tree they walked, and exit on it', 'tools · corpus-reads · verdict-sample', function (T) {
       var TT = env.toolTexts;
       var CR = env.corpusReads;
@@ -34923,7 +34984,7 @@
          `repo-corpus` member of the unwired set — so its execution leg below is the sample alone. */
       T.ok(
         'rho-overlap-power walks a root inside the checkout that no flag re-points',
-        /const TRIO = path\.join\(ROOT, 'uploads\/trio'\)/.test(TT['tools/rho-overlap-power.mjs']),
+        /const TRIO = trioFoldDir\(ROOT\);/.test(TT['tools/rho-overlap-power.mjs']),
         'absent — the repo-corpus claim is what keeps it off the empty-root leg'
       );
       var probe = env.probeToolArgv;
