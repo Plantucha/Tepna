@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8cb20c6a458e" data-compute-hash="0e72e31bfe8c"><head>
+<html lang="en" data-manifest-hash="7f82d12f8d6a" data-compute-hash="a32b4451bba9"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/5js0a+/f5T24SeFo9YhAr0flRTF+/e+HRvMDFMY690=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-7FzEAxE+o66ABWcmKxukZRBbC8f7OodS1z+ZSkNGR54=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-8Z3ATe9a+7f0pvB12sdr3Gd4mjs7+rbhr7PbAPsTKZo=' 'sha256-8lJuJBjfOgRFUHmdtBISLsaJ+5WZhgY+4+iTE2IRPTg=' 'sha256-9FBC64Tt6HyObSja9EHrMFy+FypEeLWIa4gXX0Q+WnI=' 'sha256-9vZ8IVJPc7ziyGH/Z2xXZnwRycDnQcpgq0Z8BKsSRsI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-FDdxSKCvTxPrdo7cIHwmlEEkISbncd0qlfhpj6FrQlU=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MrEWJRI+vO1d6lYR5IgaVDhK2wNFLNnxbfRCaZlAHOI=' 'sha256-QUSXV4YANdovup8N3pgUf7L7dQaLVODQl86yLTLpOMk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-YPgXG/GZB0YXxPdHcIFovZe3lViZoTVVwqPHh/oITO8=' 'sha256-YdS6LNNuOPmoIT0U+PL2NC1RqbBTqISbKXIembetXQ8=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oW9mtGDZBcr1TXp/ISeJPyv2cLR2LoQFfJRAso5CpkI=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p1ddKhavX5J/Va1LpDl42eb10AjSquo26gj2XY8TpSE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wV/EclmKdKtBHNvP4fQzGreFDvz3VfiW0CUlx7O5Ims=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+nlRGV0ILVCtcnLDQysDJuqrJ4G0Lq+FDAMw0l9xkOE=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-/YBAsym0paZ+O53gXJNTUzHRs7QxShSUH8WvpthXSRQ=' 'sha256-1DxVIuZN0y74jdkgdbs8X1kcfwJd7DuwBN5UIWJZKQI=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5PKh6lQMkyqRPlA89VBSqxHApaxmojfIQ1EBet0oghQ=' 'sha256-7FzEAxE+o66ABWcmKxukZRBbC8f7OodS1z+ZSkNGR54=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8lJuJBjfOgRFUHmdtBISLsaJ+5WZhgY+4+iTE2IRPTg=' 'sha256-9FBC64Tt6HyObSja9EHrMFy+FypEeLWIa4gXX0Q+WnI=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-I5gOmc50P4HCePgcAUaZUB/KmAGYlWPqgFJQc4h7/C4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MrEWJRI+vO1d6lYR5IgaVDhK2wNFLNnxbfRCaZlAHOI=' 'sha256-TQQvYaSbKxGUc++Ro47f+7Na1xNSjaVc8OUZDo4BNIk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-YPgXG/GZB0YXxPdHcIFovZe3lViZoTVVwqPHh/oITO8=' 'sha256-biiHe0emfmUwcQd5Pyue/Fau47ELBDIFcEj5LYEobr8=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gHIiXBVmzUhQHMEn4Wu8kvqB4i2ZC7cGa4GdMGt9Nl8=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -453,6 +453,8 @@
   if (window.GangliorProvenance) return;
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
   var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
+  var _noted = new WeakSet(); // the File objects already recorded
+  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
   var _buildHash = null,
     _buildPromise = null;
 
@@ -594,11 +596,54 @@
   // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
   // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
   // written as null beside `origin` (Tern batch 85 L1, I3).
+  function _hashOf(key, content) {
+    var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
+    (_hashes[key] = _hashes[key] || []).push(h);
+    return h.p;
+  }
+  /* A second File object under a known key. It is a second input only when its content hash differs from
+     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
+     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
+  function _noteTwin(key, content) {
+    if (content == null) return;
+    var prior = (_hashes[key] || []).slice();
+    var first = _inputs[key];
+    var own = _hashOf(key, content);
+    var kind = typeof content === 'string' ? 'text' : 'bytes';
+    if (!prior.length || prior[0].kind !== kind) return;
+    var same = prior.filter(function (x) {
+      return x.kind === kind;
+    });
+    own.then(function (h) {
+      var i = 0;
+      var next = function () {
+        if (i < same.length) {
+          same[i++].p.then(function (q) {
+            if (h && q && q !== h) next();
+          });
+          return;
+        }
+        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
+        delete twin.sha256Reason;
+        _inputs[key + '|' + twin.sha256] = twin;
+      };
+      next();
+    });
+  }
   function noteInput(file, content, opts) {
     try {
       if (!file) return;
       var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
-      if (_inputs[key]) return;
+      /* One File is read more than once, by FileReader and by Blob.text(), and stays one input. Two File
+         objects with one name, size and modified time can be two files: a copy tool writes such pairs. */
+      if (typeof file === 'object') {
+        if (_noted.has(file)) return;
+        _noted.add(file);
+      }
+      if (_inputs[key]) {
+        _noteTwin(key, content);
+        return;
+      }
       var generated = !!opts && opts.origin === 'generated';
       var rec = {
         name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
@@ -613,7 +658,7 @@
         return;
       }
       rec.sha256Reason = 'pending';
-      sha256(content).then(function (h) {
+      _hashOf(key, content).then(function (h) {
         if (h) {
           rec.sha256 = h.slice(0, 16);
           delete rec.sha256Reason;
@@ -4299,12 +4344,16 @@
   var DISP_MS_THRESHOLD = 0.5;
   var DISP_MIN_S = 0.0005,
     DISP_MAX_S = 0.5;
+  /* From the threshold up to here a value is a possible one in either unit: 0.7 is a sub-millisecond
+     dispersion, or a max-min of 700 ms. The guard still reads it as milliseconds, and says so with `flagged`. */
+  var DISP_AMBIGUOUS_BELOW = 1;
 
   function asSecondsDispersion(v) {
     if (v == null || !isFinite(v)) return { valueS: null, assumedMs: false, flagged: true };
     var assumedMs = v >= DISP_MS_THRESHOLD;
     var valueS = assumedMs ? v / 1000 : v;
-    var flagged = !(valueS >= DISP_MIN_S && valueS <= DISP_MAX_S);
+    var ambiguous = assumedMs && v < DISP_AMBIGUOUS_BELOW;
+    var flagged = ambiguous || !(valueS >= DISP_MIN_S && valueS <= DISP_MAX_S);
     return { valueS: valueS, assumedMs: assumedMs, flagged: flagged };
   }
 
@@ -10988,6 +11037,17 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   }
 
   // Breathing Irregularity — CV of inter-nadir intervals
+  /* A SHAPE LABEL NEEDS A MINIMUM COUNT. Five labels below name the shape of a set of events, and each
+     one printed over three or four events. The floor is the count that a nadir trend already needs
+     (`NADIR_TREND_MIN_N`), stated here and not derived from the night. It is an engineering floor and
+     not a literature value. Its basis: events that fall at random give a `Regular` interval label in
+     11 % of draws at 3 intervals, in 4 % at 4, and in 0.1 % at 8 (40 000 draws of exponential
+     intervals, population SD, CV under 0.3). The number, its spread and its count still publish. */
+  var SHAPE_LABEL_MIN_N = 8;
+  function _shapeLabel(n, label) {
+    if (n != null && n >= SHAPE_LABEL_MIN_N) return label;
+    return 'Too few events for a label (' + (n == null ? 'count unknown' : n) + ' of ' + SHAPE_LABEL_MIN_N + ')';
+  }
   function computeBreathingIrregularity(desat, rows, blArr, odiDrop) {
     if (!rows || rows.length < 60) return null;
     var spo2 = rows.map(function (r) {
@@ -11015,7 +11075,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     );
     var biCV = iMean > 0 ? +((iSD / iMean) * 100).toFixed(1) : null;
     var label = biCV === null ? '—' : biCV < 30 ? 'Regular' : biCV < 60 ? 'Variable' : 'Irregular';
-    return { biCV: biCV, biLabel: label };
+    return { biCV: biCV, biLabel: biCV === null ? label : _shapeLabel(intervals.length, label), biN: intervals.length };
   }
 
   // OxyCrash — count of SpO2 drops >5% in <30s (rapid acute dips)
@@ -11091,7 +11151,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     if (!slopes || !slopes.meanRecSlope || slopes.meanRecSlope === 0) return null;
     var asym = +(Math.abs(slopes.meanDipSlope) / Math.abs(slopes.meanRecSlope)).toFixed(3);
     var label = asym > 1.5 ? 'Abrupt (obstructive)' : asym > 0.7 ? 'Symmetric' : 'Gradual (central)';
-    return { desatAsym: asym, asymLabel: label };
+    /* The recovery mean is the one over fewer events: a last event can end before it recovers. */
+    var asymN = slopes.meanRecSlopeN == null ? null : slopes.meanRecSlopeN;
+    return { desatAsym: asym, asymLabel: _shapeLabel(asymN, label), asymN: asymN };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -16225,7 +16287,13 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     ).toFixed(2);
     var min_ = +Math.min.apply(null, ratios).toFixed(2);
     var max_ = +Math.max.apply(null, ratios).toFixed(2);
-    return { o2hrEff: mean, o2hrEffMin: min_, o2hrEffMax: max_, o2hrEffN: ratios.length, o2hrEffLabel: mean < 0.3 ? 'Blunted arousal response' : mean < 0.8 ? 'Moderate' : 'Robust response' };
+    return {
+      o2hrEff: mean,
+      o2hrEffMin: min_,
+      o2hrEffMax: max_,
+      o2hrEffN: ratios.length,
+      o2hrEffLabel: _shapeLabel(ratios.length, mean < 0.3 ? 'Blunted arousal response' : mean < 0.8 ? 'Moderate' : 'Robust response')
+    };
   }
 
   // ── 10. Conditional SpO2 Mean (motion vs no-motion) ──────────────
@@ -16375,7 +16443,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       ieiMeanSec: +mean.toFixed(1),
       ieiSDsec: +sd.toFixed(1),
       ieiCV: cv,
-      ieiLabel: cv !== null && cv < 0.3 ? 'Regular (PB/CS pattern)' : cv !== null && cv > 0.8 ? 'Highly variable (OA/mixed)' : 'Moderate variability',
+      ieiLabel: _shapeLabel(intervals.length, cv !== null && cv < 0.3 ? 'Regular (PB/CS pattern)' : cv !== null && cv > 0.8 ? 'Highly variable (OA/mixed)' : 'Moderate variability'),
       // The population these three describe, and the intervals no duration placed on the clock.
       ieiN: intervals.length,
       ieiDurationAbsent: durAbsent
@@ -16411,7 +16479,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       recovSlopeMean: +mean.toFixed(3),
       recovSlopeSD: +sd.toFixed(3),
       recovSlopeCV: cv,
-      recovSlopeCVlabel: cv > 0.6 ? 'High variability (inconsistent arousal)' : cv > 0.3 ? 'Moderate' : 'Consistent arousal'
+      recovSlopeN: slopes.length,
+      recovSlopeCVlabel: _shapeLabel(slopes.length, cv > 0.6 ? 'High variability (inconsistent arousal)' : cv > 0.3 ? 'Moderate' : 'Consistent arousal')
     };
   }
 
@@ -16975,15 +17044,18 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     var vo2est = +(vo2raw + dfaAdj + rmssdAdj).toFixed(1);
 
     // ── Step 6: Population percentile — age & sex adjusted (ACSM norms) ─
-    var vo2Category, vo2Pct;
+    var vo2Category,
+      vo2Pct,
+      vo2Assumed = null; // the profile facts that nobody entered; null when no tier was read
     // upVO2category lives in oxydex-profile.js (a UI sibling); it IS loaded in the standalone
     // bundle (so this stays byte-identical there). Guard it so the headless compute() path —
     // co-loaded WITHOUT the profile module (signal-orchestrate §3) — doesn't throw; vo2Category
     // then stays null, harmless because the whole vo2est block is profile-coupled + strip-listed.
     var _vc = _ui.upVO2category(vo2est); // uses UP.age and UP.sex
     if (_vc) {
-      vo2Category = _vc.cat + ' (' + _vc.pct + ')';
+      vo2Category = _vc.label != null ? _vc.label : _vc.cat + ' (' + _vc.pct + ')';
       vo2Pct = _vc.pct;
+      vo2Assumed = _vc.assumed || null;
     } else {
       vo2Category = 'Unknown';
       vo2Pct = '—';
@@ -17017,6 +17089,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       vo2High: vo2High,
       vo2Category: vo2Category,
       vo2Pct: vo2Pct,
+      vo2Assumed: vo2Assumed,
       vo2Conf: conf,
       hrRest: hrRest,
       hrMax: hrMax,
@@ -17240,6 +17313,29 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       weightPresent: _rdWeight,
       weightTotal: 100
     };
+    /* WHAT DRIVES THE TIER. The tier word reads as advice, and nothing beside it said that it comes
+       from one night of an oximeter. This line names the parts that scored and the one that scored lowest. */
+    var _rdName = { rmssd: 'HRV from pulse rate', spo2: 'SpO₂', sleep: 'sleep estimate', hrFloor: 'HR floor', hrSlope: 'HR slope' };
+    var _rdLow = null;
+    for (var _rl = 0; _rl < _rdPresent.length; _rl++) {
+      var _rp1 = _rdPresent[_rl];
+      if (_rp1.w > 0 && (_rdLow == null || _rp1.v / _rp1.w < _rdLow.v / _rdLow.w)) _rdLow = _rp1;
+    }
+    var readinessDriver =
+      _rdLow == null
+        ? null
+        : 'Oximeter only · lowest part: ' +
+          _rdName[_rdLow.k] +
+          ' ' +
+          _rdLow.v +
+          ' of ' +
+          _rdLow.w +
+          ' · scored: ' +
+          _rdPresent
+            .map(function (p) {
+              return _rdName[p.k];
+            })
+            .join(', ');
     var readiness =
       _rdWeight === 0
         ? null
@@ -17288,10 +17384,11 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       zoneRec = 'z1_z2';
       trainingNote = 'Recovery or easy Zone 2 only. Prioritize sleep tonight.';
     } else {
-      readinessTier = 'Rest Day';
+      // A state, like the four tiers above it. An oximeter night cannot prescribe a day of rest.
+      readinessTier = 'Very low';
       readinessColor = 'bad';
       zoneRec = 'z1';
-      trainingNote = 'Rest or active recovery walk only. Training will deepen deficit.';
+      trainingNote = 'Lowest band of this score. Easy recovery work only, and let how you feel decide.';
     }
 
     // ── Recommended zones for tomorrow ───────────────────────────
@@ -17331,6 +17428,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       allZones: [zones.z1, zones.z2, zones.z3, zones.z4, zones.z5],
       readiness: readiness,
       readinessBasis: readinessBasis,
+      readinessDriver: readinessDriver,
       readinessTier: readinessTier,
       readinessColor: readinessColor,
       recZones: recZones,
@@ -20186,7 +20284,7 @@ __exports.OxyDex = window.OxyDex;
        crossNight(series, opts)      → MATH   → local per node (unchanged)
        CrossNightEnvelope.build(...) → SHAPE  → this file (shared)
 
-   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION }.
+   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION, WINDOW_UNITS, … }.
    Pure; no DOM; no deps.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -20204,6 +20302,9 @@ __exports.OxyDex = window.OxyDex;
      of trend that the test cannot measure. At n = 4 the extreme gives S = 6, z = 1.70, p = 0.089,
      which can pass. Below this n the trend label is `insufficient`. */
   const MK_MIN_N = 4;
+  /* What one item of a window can be, listed once. Every emitter in the suite states one of these, and
+     `validate` warns on any other word: a reader that groups windows by unit cannot place it. */
+  const WINDOW_UNITS = Object.freeze(['session', 'recording', 'night', 'day']);
 
   // ── Clock Contract — floating tMs rendered via getUTC* ──────────────────────
   function _p2(x) {
@@ -20224,7 +20325,7 @@ __exports.OxyDex = window.OxyDex;
 
    opts = {
      node, nodeVersion,                  // identity strings
-     unit,                               // "session" | "recording" | "night"
+     unit,                               // one of WINDOW_UNITS; absent reads "session"
      items,                              // [] of the node's per-item result objects, ANY order
      t0Of(item)        → floating tMs | null,
      weightOf(item)    → 0..1 | null   (coverage weight; `null` = UNMEASURED — see §∅ below.
@@ -20335,7 +20436,7 @@ __exports.OxyDex = window.OxyDex;
           zReason = 'no-dated-item';
         }
       }
-      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason, series);
       /* Additive, present only on a metric that carries its own weight: the count of the items in
          its series whose weight nobody measured. */
       if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
@@ -20445,26 +20546,44 @@ __exports.OxyDex = window.OxyDex;
      an item whose value is absent, and counts each non-empty string it returns. An absent item
      whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
      a refusal from a value the node never computed there.
-     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
-     getter publishes the bytes it published before (spec §4: an additive optional field). */
+     A definition with no `reason` can state no cause, so each of its absent items is `unexplained`.
+     It gets the block only when an item is absent: a fold of `count 3` and `n 2` then says that one
+     item left. A full series gets no block and keeps its bytes (spec §4: an additive field). */
   function _refusals(m, items) {
-    if (typeof m.reason !== 'function') return null;
+    const asks = typeof m.reason === 'function';
     const byReason = {};
     let n = 0,
       unexplained = 0;
     items.forEach((x) => {
       if (_safe(m.get(x.it)) != null) return;
-      const r = m.reason(x.it);
+      const r = asks ? m.reason(x.it) : null;
       if (typeof r === 'string' && r !== '') {
         byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
         n++;
       } else unexplained++;
     });
+    if (!asks && unexplained === 0) return null;
     return { n, byReason, unexplained };
   }
 
+  /* The two halves that `deltaFirstHalfToSecond` compares, as each engine's `bootstrapDeltaCI` cuts
+     them: the first and the last floor(n/2) of the points that HOLD the metric. An odd n leaves the
+     middle point in neither. Fourteen nights with seven values in the first week compare two parts of
+     that week, and the delta alone read as the change over the fortnight.
+     Null when the engine counted other points than these, because the cut is then not known. */
+  function _comparedHalves(points, n) {
+    if (!Array.isArray(points) || points.length !== n) return null;
+    const half = Math.floor(n / 2);
+    const span = (part) => {
+      const a = part[0].t,
+        b = part[part.length - 1].t;
+      return { n: part.length, firstT0Ms: a, lastT0Ms: b, firstDate: fmtDateUTC(a), lastDate: fmtDateUTC(b) };
+    };
+    return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st, refused, last, zSt, zReason) {
+  function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
     // A4 (Tern batch 76) — the baseline and its z may come from the dated-subject engine call.
     const zs = zSt || st;
@@ -20488,7 +20607,7 @@ __exports.OxyDex = window.OxyDex;
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       !undated && st.n != null && st.n >= 7 && st.deltaHalves != null
-        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) }
+        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)), compared: _comparedHalves(points, st.n) }
         : null;
     const out = {
       label: m.label,
@@ -20541,7 +20660,7 @@ __exports.OxyDex = window.OxyDex;
     if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
-    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
     if (refused) out.refused = refused;
     return out;
   }
@@ -20567,6 +20686,7 @@ __exports.OxyDex = window.OxyDex;
     E(s.version && s.version.split('.')[0] === '1', 'unsupported major version (expected 1.x)');
     E(typeof s.engineVersion === 'string', 'schema.engineVersion missing (cannot compare trends safely)');
     E(env.window && typeof env.window === 'object', 'window block missing');
+    if (env.window && typeof env.window === 'object') W(WINDOW_UNITS.indexOf(env.window.unit) >= 0, `window.unit "${env.window.unit}" is not one of ${WINDOW_UNITS.join(', ')}`);
     E(env.metrics && typeof env.metrics === 'object', 'metrics block missing');
     E(Array.isArray(env.series), 'series must be an array');
     // per-metric checks
@@ -20649,7 +20769,7 @@ __exports.OxyDex = window.OxyDex;
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="hrvdex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -20659,8 +20779,8 @@ __exports.OxyDex = window.OxyDex;
    ───────────────────────────────────────────────────────────────────────
    The HRVDex leg of residue `2026-11-08-three-nodes-emit-no-crossnight-export`:
    HRVDex, GlucoDex and MotionDex emitted no `ganglior.crossnight` envelope, so the
-   Integrator longitudinal layer read nothing from them. This file adds HRVDex.
-   GlucoDex and MotionDex stay open, and the row stays OPEN with them.
+   Integrator longitudinal layer read nothing from them. This file added HRVDex;
+   `glucodex-cross.js` and `motiondex-cross.js` added the other two. The row is closed.
 
    The math below is the suite's shared crossNight() engine, duplicated locally per
    node (suite convention — like parseTimestamp). This copy is BYTE-IDENTICAL to the
@@ -21197,8 +21317,8 @@ __exports.OxyDex = window.OxyDex;
    ───────────────────────────────────────────────────────────────────────
    The GlucoDex leg of residue `2026-11-08-three-nodes-emit-no-crossnight-export`:
    HRVDex, GlucoDex and MotionDex emitted no `ganglior.crossnight` envelope, so the
-   Integrator longitudinal layer read nothing from them. #4887 added HRVDex. This file
-   adds GlucoDex. MotionDex stays open, and the row stays OPEN with it.
+   Integrator longitudinal layer read nothing from them. #4887 added HRVDex, this file
+   added GlucoDex, and `motiondex-cross.js` added MotionDex. The row is closed.
 
    WHY GLUCODEX BEFORE MOTIONDEX. A GlucoDex item is one calendar DAY and `analyze()`
    already folds that series — `perDay(c)` writes it and the result carries it as
@@ -21233,12 +21353,8 @@ __exports.OxyDex = window.OxyDex;
    envelope's absent arm holds such a row at full weight, flags `weightAbsent`, and reads
    `lowQuality` as `null`, because an unknown coverage is not a low one.
 
-   `unit:'day'` extends the three values `crossnight-envelope.js` records in a comment
-   (session, recording, night). Nothing reads that field as a vocabulary — no gate
-   checks it and the Integrator's `.unit` reads are the METRIC unit — so this file does
-   not edit that comment, because `crossnight-envelope.js` is inlined in seven bundles
-   and a comment-only edit there moves every carrying bundle's `manifestHash` and
-   `computeHash`.
+   `unit:'day'` is one of the four words in `CrossNightEnvelope.WINDOW_UNITS`, and that
+   module's `validate` warns on any other.
 
    Exposes window.GluCross = { crossNight, crossNightBlock, ols, mannKendall,
    bootstrapDeltaCI, METRICS, GLU_DEFS }.
@@ -21816,8 +21932,8 @@ __exports.OxyDex = window.OxyDex;
    would be invented. Every item weighs 1 and `window.coverageWeighted` reads false. The
    flag says which it is.
 
-   `unit:'session'` is one of the three values `crossnight-envelope.js` records in a
-   comment (session, recording, night), and a MotionDex item is one loaded IMU session.
+   `unit:'session'` is one of the four words in `CrossNightEnvelope.WINDOW_UNITS`, and a
+   MotionDex item is one loaded IMU session.
 
    MOTIONDEX CARRIES `clock.js` (CLAUDE.md §✅ — one of the six clock bundles), so
    `DexClock` is defined in this bundle. Nothing below reaches it anyway: the engine is
@@ -22481,6 +22597,9 @@ __exports.OxyDex = window.OxyDex;
      imports that happened to carry a counter. */
   /** @type {{ total: number, short: number, stamp: number, fields: number } | null} */
   let droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
+  /* ∅ — the same accumulation for the metric columns a file does not carry (`_hrvColumnCensus`). */
+  /** @type {{ files: number, columns: { [name: string]: number } } | null} */
+  let columnsAcc = { files: 0, columns: {} };
   let windowDays = 7;
   let charts = {};
   // AGE is read dynamically inside computeDerived via _ui.getProfile().age
@@ -22723,9 +22842,66 @@ __exports.OxyDex = window.OxyDex;
     for (; k > n && !String(cells[k - 1]).trim(); k--);
     return k;
   }
+  /* THE COLUMN NAMES THIS READER KNOWS. The first list holds the measured metrics, one entry per
+     metric with its accepted names; the second holds the stamp, the vendor scores and their aliases. */
+  const HRV_METRIC_COLUMNS = [
+    ['Measurement HR', 'HR'],
+    ['Mean RR'],
+    ['SDNN'],
+    ['rMSSD'],
+    ['MxDMn'],
+    ['pNN50'],
+    ['AMo50'],
+    ['Mode', 'Mode RR'],
+    ['Total power', 'Total Power'],
+    ['HF'],
+    ['LF'],
+    ['VLF']
+  ];
+  const HRV_OTHER_COLUMNS = [
+    'Date',
+    'Time',
+    'Stress(HRV)',
+    'Stress',
+    'Energy(HRV)',
+    'Energy',
+    'Focus',
+    'ANS balance(SNS)',
+    'SNS',
+    'ANS balance(PSNS)',
+    'PSNS',
+    'Coherence index',
+    'Coherence',
+    'HRV Score',
+    'HRV',
+    'CV'
+  ];
+  /* A HEADER IS READ WITHOUT REGARD TO CASE. The reader found a column by its exact spelling, so a
+     file with the header `RMSSD` lost the column and every rMSSD in it read as absent. An exact
+     spelling wins: a second column that differs only in case keeps its own name. */
+  function _hrvCanonicalHeaders(raw) {
+    const known = /** @type {string[]} */ ([]).concat(...HRV_METRIC_COLUMNS, HRV_OTHER_COLUMNS);
+    const taken = new Set(raw.filter((h) => known.includes(h)));
+    return raw.map((h) => {
+      if (known.includes(h)) return h;
+      const name = known.find((k) => k.toLowerCase() === h.toLowerCase());
+      if (!name || taken.has(name)) return h;
+      taken.add(name);
+      return name;
+    });
+  }
+  /* ∅ — A FILE WITH NO SUCH COLUMN IS NOT A FILE OF BLANK CELLS. Both give a null metric, so the
+     export names each metric column the file did not carry. */
+  function _hrvColumnCensus(headers) {
+    const columns = /** @type {{ [name: string]: number }} */ ({});
+    HRV_METRIC_COLUMNS.forEach((names) => {
+      if (!names.some((k) => headers.includes(k))) columns[names[0]] = 1;
+    });
+    return { files: Object.keys(columns).length ? 1 : 0, columns };
+  }
   function _hrvParseSummaryRows(text) {
     const lines = text.trim().split('\n');
-    const headers = _hrvSplitCsv(lines[0]).map((h) => h.trim().replace(/\r/g, ''));
+    const headers = _hrvCanonicalHeaders(_hrvSplitCsv(lines[0]).map((h) => h.trim().replace(/\r/g, '')));
     const rows = [];
     // CLOCK CONTRACT §3 — resolve the file's date order ONCE, up front (DEEP-AUDIT-II §1.10).
     // `{ preferDMY: true }` alone is a PREFERENCE, not the lock: it only breaks genuinely ambiguous
@@ -22837,6 +23013,7 @@ __exports.OxyDex = window.OxyDex;
       }
     }
     /** @type {any} */ (rows).rowsDropped = _dropped;
+    /** @type {any} */ (rows).columnsAbsent = _hrvColumnCensus(headers);
     return rows;
   }
   function parseCSV(text, opts) {
@@ -23102,10 +23279,12 @@ __exports.OxyDex = window.OxyDex;
     opts = opts || {};
     // ∅ — read the rider BEFORE the filter below: `.filter()` returns a plain array and loses it (:219).
     const _rider = newRows && /** @type {any} */ (newRows).rowsDropped;
+    const _colRider = newRows && /** @type {any} */ (newRows).columnsAbsent;
     newRows = (newRows || []).filter((r) => isFinite(r._tMs));
     if (opts.replace) {
       allRows = [];
       droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
+      columnsAcc = { files: 0, columns: {} };
     }
     /* A member that is not a NUMBER is not a zero: a contribution with no counter, or a foreign
        rider shape, makes the whole sum unknown. No `|| 0` here — that is the defect, not the fix. */
@@ -23119,6 +23298,14 @@ __exports.OxyDex = window.OxyDex;
         droppedAcc = null;
       }
     }
+    // A contribution with no column census makes the sum unknown, in the same way.
+    if (columnsAcc && _colRider && typeof _colRider.files === 'number' && _colRider.columns) {
+      columnsAcc.files += _colRider.files;
+      for (const k of Object.keys(_colRider.columns)) {
+        const held = columnsAcc.columns[k];
+        columnsAcc.columns[k] = held === undefined ? _colRider.columns[k] : held + _colRider.columns[k];
+      }
+    } else columnsAcc = null;
     const seen = new Set(allRows.map(_hrvSig));
     let added = 0,
       dup = 0;
@@ -23139,6 +23326,7 @@ __exports.OxyDex = window.OxyDex;
     allRows.sort((a, b) => a._tMs - b._tMs);
     // ∅ — publish the accumulated count on the array the app hands to `hrvBuildNodeExport`.
     /** @type {any} */ (allRows).rowsDropped = droppedAcc;
+    /** @type {any} */ (allRows).columnsAbsent = columnsAcc;
     _ui.inferFromData(); // v2.9: infer profile first so computeDerived uses real age
     computeDerived();
     const _persisted = persistHRVRows(); // mirror the accumulated table so it survives reload
@@ -23152,7 +23340,8 @@ __exports.OxyDex = window.OxyDex;
       if (opts.restored) {
         _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + note);
       } else {
-        const skip = dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '';
+        const _cols = _colRider && _colRider.columns ? Object.keys(_colRider.columns) : [];
+        const skip = (dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '') + (_cols.length ? ' · no column for ' + _cols.join(', ') : '');
         _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
@@ -23702,8 +23891,7 @@ __exports.OxyDex = window.OxyDex;
       const vo2_win = _vo2win7.map((x) => x.d_vo2_hrv).filter((v) => !isNaN(v) && v > 0);
       r.d_vo2_roll7 = vo2_win.length >= 3 ? vo2_win.reduce((a, b) => a + b, 0) / vo2_win.length : NaN;
       r.d_vo2_roll7_n = vo2_win.length ? vo2_win.length : null;
-      // VO2max fitness category for age 49 male
-      // <35 Poor, 35-40 Fair, 41-44 Good, 45-49 Excellent, ≥50 Superior
+      // VO2max fitness category, from the age and sex band table in `calcVo2Cat` (hrvdex-profile.js).
       /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
          road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
          reason field of its own: the column is a string whose absent form is already '—', and the
@@ -24259,12 +24447,19 @@ __exports.OxyDex = window.OxyDex;
       .sort(function (a, b) {
         return a._tMs - b._tMs;
       });
+    /* ∅ — the cross-night block COUNTS an undated measurement (`window.undatedCount`), so it must
+       receive it. The dated list alone made that count 0 for each export. */
+    var undatedRows = (rows || [])
+      .filter(function (r) {
+        return r && !_hrvStamped(r);
+      })
+      .concat((rows && /** @type {any} */ (rows).undatedRows) || []);
     var t0 = dated.length ? dated[0]._tMs : null;
     var last = dated.length ? dated[dated.length - 1] : null;
     var ev = hrvEventsFromRows(dated);
     /* EVC-1 · the census reads the WHOLE row list, never the dated subset, because the undated rows
        are exactly the loss it reports. Both fields are unconditional. */
-    var evWh = hrvWithheldFromRows(rows);
+    var evWh = hrvWithheldFromRows(undatedRows);
     var BUS = 'ganglior';
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : typeof DexKernel !== 'undefined' && DexKernel ? { version: DexKernel.VERSION, hash: DexKernel.HASH } : null;
     var schema = {
@@ -24311,6 +24506,9 @@ __exports.OxyDex = window.OxyDex;
            nothing dropped" from "no counter on this path" unless the clean case says so, so a parse
            ships the object and a caller-supplied row array ships `null`. */
         rowsDropped: _parseDropped,
+        /* ∅ — the metric columns the read files did not carry: `files` counts the files with one or
+           more absent, `columns` counts the files per metric. `null` when no reader counted them. */
+        columnsAbsent: (rows && /** @type {any} */ (rows).columnsAbsent) || null,
         firstTMs: t0,
         lastTMs: last ? last._tMs : null,
         spanDays: t0 != null && last ? Math.round((last._tMs - t0) / 864e5) + 1 : null,
@@ -24435,7 +24633,7 @@ __exports.OxyDex = window.OxyDex;
          block at `nights.length >= 3` because that one feeds a UI card; this one is the bus export.
          A realm that co-loads this DSP without hrvdex-cross.js gets null — every bundle carrying
          the DSP loads the module, and tests/dex-tests.js holds that against the filesystem. */
-      crossNight: dated.length && root && root.HRVCross && root.CrossNightEnvelope ? root.HRVCross.crossNightBlock(dated) : null,
+      crossNight: dated.length && root && root.HRVCross && root.CrossNightEnvelope ? root.HRVCross.crossNightBlock(dated.concat(undatedRows)) : null,
       ganglior_events: ev,
       nEventsWithheld: evWh.n,
       eventsWithheldByReason: evWh.byReason,
@@ -24458,6 +24656,11 @@ __exports.OxyDex = window.OxyDex;
       });
       var _inRider = /** @type {any} */ (input).rowsDropped;
       /** @type {any} */ (_kept).rowsDropped = _kept.length === input.length && _inRider ? _inRider : null;
+      // The rows this filter removes travel beside the rows it keeps, so the export can count them.
+      /** @type {any} */ (_kept).undatedRows = input.filter(function (r) {
+        return r && typeof r === 'object' && !_hrvStamped(r);
+      });
+      /** @type {any} */ (_kept).columnsAbsent = /** @type {any} */ (input).columnsAbsent || null;
       return _kept;
     }
     if (input.samples != null) return _hrvRowsFromInput(input.samples);
@@ -24619,6 +24822,7 @@ __exports.OxyDex = window.OxyDex;
       /* ∅ — an outside assignment replaces the population, so the accumulated drop count no longer
          describes it. A count that belongs to a different population is worse than no count. */
       droppedAcc = null;
+      columnsAcc = null;
     }
   });
   Object.defineProperty(HRVDex, 'windowDays', {
@@ -31599,13 +31803,16 @@ __exports.PulseDex = window.PulseDex;
     const tIn = frame && Array.isArray(frame.tMs) ? frame.tMs : null;
     const vIn = frame && Array.isArray(frame.vMgdl) ? frame.vMgdl : null;
     // Not a parallel-array frame: this function examined nothing, so the count is null, never 0.
-    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null, nNonPositiveIn: null };
+    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null, nNonPositiveIn: null, nonPositiveDays: [] };
     const T = [],
       V = [];
     // Two arrays of different length have lost the pairing for the excess members. Those are absent
     // readings too, not a short record — count them rather than truncating in silence.
     let nAbsentIn = Math.abs(tIn.length - vIn.length);
     let nNonPositiveIn = 0;
+    /* The days that held a non-positive cell, in file order. A day of such cells only never reaches
+       `perDay`, so its refusal needs this list. */
+    const npDays = new Set();
     const n = Math.min(tIn.length, vIn.length);
     for (let i = 0; i < n; i++) {
       const t = tIn[i],
@@ -31617,13 +31824,14 @@ __exports.PulseDex = window.PulseDex;
       // A5 — a finite 0 or a negative concentration leaves here, under its own count
       if (!_gIsReading(v)) {
         nNonPositiveIn++;
+        npDays.add(dayKey(t));
         continue;
       }
       T.push(t);
       V.push(v);
     }
-    if (nAbsentIn === 0 && nNonPositiveIn === 0) return { frame: frame, nAbsentIn: 0, nNonPositiveIn: 0 };
-    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn, nNonPositiveIn: nNonPositiveIn };
+    if (nAbsentIn === 0 && nNonPositiveIn === 0) return { frame: frame, nAbsentIn: 0, nNonPositiveIn: 0, nonPositiveDays: [] };
+    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn, nNonPositiveIn: nNonPositiveIn, nonPositiveDays: Array.from(npDays) };
   }
 
   function analyze(parsed, progress, opts) {
@@ -31699,6 +31907,14 @@ __exports.PulseDex = window.PulseDex;
     const hourly = agp(c);
     const dailyRefusedDays = [];
     const daily = perDay(c, dailyRefusedDays);
+    /* A day whose every value is zero or below holds no reading. When it stands at an end of the record
+       the grid never covers it, so `perDay` cannot name it. It takes its refusal here, with n 0. */
+    for (const k of _ab.nonPositiveDays) {
+      if (daily.some((d) => d.day === k)) continue;
+      const seen = dailyRefusedDays.find((d) => d.day === k);
+      if (!seen) dailyRefusedDays.push({ day: k, n: 0, reason: 'no-positive-readings' });
+      else if (seen.n === 0 && seen.reason === 'under-6-readings') seen.reason = 'no-positive-readings';
+    }
     const dailyRefused = { count: dailyRefusedDays.length, days: dailyRefusedDays };
     // §∅ — a rate we never measured yields no day count either; NaN would read as a number downstream.
     const activeDays = c.activeMin == null ? null : c.activeMin / 1440;
@@ -58287,6 +58503,12 @@ __exports.ECGDex = window.ECGDex;
      the same device's two files and a second constant would eventually disagree with the first. */
   var MOTION_RESYNC_BOUND_MS = 60000;
   var MOTION_GAP_CEIL_MS = 86400000;
+  /* A COUNTER THAT LOSES TIME (`_mdCounterWatch`). The two clocks are compared over blocks of host
+     time, because Bluetooth delivers rows in bursts and one row pair says little. A block counts only
+     when the two clocks disagree by more than 5 % of it: `DexClock.hostAxis` accepts a rate up to that
+     bound (`CK_AXIS_MAX_PPM`) and corrects it, so a slower drift is the axis's work and not a loss. */
+  var MOTION_COUNTER_BLOCK_MS = 60000;
+  var MOTION_COUNTER_RATE_FRAC = 0.05;
   /* ANCHOR CADENCE for the host-disciplined axis (`_mdHostDiscipline`). 100 rows is ~3.8 s at 26 Hz
      and ~1.9 s at 52 Hz — the same cadence in TIME that ECGDex samples at (`AXIS_EVERY = 500`,
      "~3.8 s at 130 Hz"), which is the invariant that matters here: `hostAxis` smooths with a running
@@ -58986,6 +59208,51 @@ __exports.ECGDex = window.ECGDex;
     return out;
   }
 
+  /* THE DEVICE COUNTER AGAINST THE HOST, ROW BY ROW. The resync test in `parseSensorXYZ` reads one row
+     pair, so a counter that stands still while rows arrive never trips it: each pair disagrees by
+     milliseconds. The night then came out short, and every row of the lost stretch fell into one epoch.
+     `step` takes each row that carries both clocks, and `lostMs` is the host time the counter did not
+     count. One row pair that disagrees past the resync bound is a step of a clock and not a loss, so it
+     ends the block and adds nothing. A counter that stood still across a gap with no rows reads as such
+     a step, and this watch does not see it. */
+  function _mdCounterWatch() {
+    var h0 = null,
+      v0 = 0,
+      h = 0,
+      v = 0,
+      lost = 0;
+    function close() {
+      var host = h - h0,
+        gap = host - (v - v0);
+      if (Math.abs(gap) > MOTION_COUNTER_RATE_FRAC * Math.abs(host)) lost += gap;
+    }
+    return {
+      step: function (devMs, hostMs) {
+        if (h0 !== null) {
+          if (Math.abs(hostMs - h - (devMs - v)) > MOTION_RESYNC_BOUND_MS) {
+            close();
+            h0 = null;
+          } else if (hostMs - h0 >= MOTION_COUNTER_BLOCK_MS) {
+            close();
+            h0 = h;
+            v0 = v;
+          }
+        }
+        if (h0 === null) {
+          h0 = hostMs;
+          v0 = devMs;
+        }
+        h = hostMs;
+        v = devMs;
+      },
+      lostMs: function () {
+        if (h0 !== null) close();
+        h0 = null;
+        return lost;
+      }
+    };
+  }
+
   function parseSensorXYZ(text, opts) {
     var lines = String(text || '').split(/\r?\n/);
     var out = [];
@@ -58998,6 +59265,7 @@ __exports.ECGDex = window.ECGDex;
       segBaseNs = 0,
       prevRelNs = NaN;
     var resyncs = [];
+    var watch = _mdCounterWatch();
     var headerKind = null;
     var cols = null;
     var tailCols = xyzColsPinnedFromPrefix(lines);
@@ -59084,9 +59352,14 @@ __exports.ECGDex = window.ECGDex;
              and no fabricated duration (§2.6): an unmeasured gap stays visibly unmeasured. */
           if (prevNsB !== null) {
             var devDeltaMs = Number(b - prevNsB) / 1e6;
-            if (devDeltaMs > MOTION_RESYNC_BOUND_MS) {
-              var phoneDeltaMs = ts && ts.tMs != null && prevRowTMs != null ? Math.max(0, ts.tMs - prevRowTMs) : null;
-              if (phoneDeltaMs != null ? devDeltaMs - phoneDeltaMs > MOTION_RESYNC_BOUND_MS : devDeltaMs > MOTION_GAP_CEIL_MS) {
+            var hostDeltaMs = ts && ts.tMs != null && prevRowTMs != null ? ts.tMs - prevRowTMs : null;
+            /* THE SAME STEP, BACKWARDS. A counter that resets to its boot epoch lands before its own first
+               row, and every later row then sat at a negative position that each epoch loop skips. Rows
+               that arrived out of order move BOTH clocks back, so the host delta tells the two apart. */
+            var steppedBack = devDeltaMs < -MOTION_RESYNC_BOUND_MS && (hostDeltaMs == null || hostDeltaMs - devDeltaMs > MOTION_RESYNC_BOUND_MS);
+            if (steppedBack || devDeltaMs > MOTION_RESYNC_BOUND_MS) {
+              var phoneDeltaMs = hostDeltaMs == null ? null : Math.max(0, hostDeltaMs);
+              if (steppedBack || (phoneDeltaMs != null ? devDeltaMs - phoneDeltaMs > MOTION_RESYNC_BOUND_MS : devDeltaMs > MOTION_GAP_CEIL_MS)) {
                 /* RE-ANCHOR ON THE HOST, NOT BY SUBTRACTING THE STEP — ONE DEVICE CLOCK PER AXIS.
                    Imposing the phone delta alone would make the axis continuous but would carry the
                    PRE-SYNC segment's error forward as a constant, because the counter before the sync
@@ -59111,6 +59384,7 @@ __exports.ECGDex = window.ECGDex;
             }
           }
           prevNsB = b;
+          if (ts && ts.tMs != null) watch.step(Number(b - ns0) / 1e6, ts.tMs);
           relNs = segNs0 === null ? Number(b - ns0) : segBaseNs + Number(b - segNs0);
           prevRelNs = relNs;
         } catch {}
@@ -59131,6 +59405,11 @@ __exports.ECGDex = window.ECGDex;
     /* Present only when it happened, so every clean stream keeps today's bytes (§1.1). Each entry:
        { idx, deviceStepMs, phoneDeltaMs (null when the seam stamps did not parse) }. */
     if (resyncs.length) out._clockResyncs = resyncs;
+    /* Present only past the bound, on the same footing. Every reader of a span or an epoch grid asks
+       `_counterLost` and refuses by name (owner ruling 2026-09-17: a discontinuity refuses). The host
+       stamps do not take over: they arrive in packets, so a rate read off them would be wrong. */
+    var lostMs = Math.round(watch.lostMs());
+    if (lostMs > MOTION_RESYNC_BOUND_MS) out._counterLoss = { lostMs: lostMs, boundMs: MOTION_RESYNC_BOUND_MS };
     /* The device counter is disciplined by the host column HERE, before any consumer reads `relNs`
        (`relSecOf` is the only position in this node and it reads nothing else). See
        `_mdHostDiscipline` for what is consumed and what is refused. */
@@ -59305,6 +59584,10 @@ __exports.ECGDex = window.ECGDex;
     rows._hostAxis = ax;
   }
 
+  // The refusal every span and epoch grid of one stream shares (see `_mdCounterWatch`).
+  function _counterLost(rows) {
+    return !!(rows && rows._counterLoss);
+  }
   // The first wall-clock stamp of a stream — its base for anchoring the per-stream device counter.
   function streamBaseMs(rows) {
     if (rows) for (var i = 0; i < rows.length; i++) if (rows[i] && rows[i].tMs != null) return rows[i].tMs;
@@ -59373,19 +59656,54 @@ __exports.ECGDex = window.ECGDex;
      breath refractory), so an under-stated rate makes each window too SHORT in real time and moves
      the surfaced Effort amplitude, Movement index and Immobile time.
      `respResample` in this same file already measured it correctly; this is that, hoisted. */
-  function sampleHz(rows, t0Ms) {
-    if (rows.length < 3) return NaN;
-    var baseMs = streamBaseMs(rows);
+  /* THE RATE CAN CHANGE AFTER THE FIRST 4000 ROWS, about 150 s at 26 Hz, and the head alone never saw it.
+     Sixteen blocks spread over the rest are held against the head. While each agrees within 5 % the head
+     stands, so a stable stream keeps its bytes. When one disagrees, the answer is the median step over
+     blocks of equal size from start to end, and `lo`/`hi` name the two extreme rates. */
+  var MD_HZ_HEAD = 4000,
+    MD_HZ_BLOCKS = 16,
+    MD_HZ_BLOCK = 250,
+    MD_HZ_AGREE = 0.05;
+  function _mdSteps(rows, from, to, t0Ms, baseMs) {
     var d = [],
       prev = null;
-    for (var i = 0; i < Math.min(rows.length, 4000); i++) {
+    for (var i = from; i < to; i++) {
       var t = relSecOf(rows[i], t0Ms, baseMs);
       if (t == null) continue;
       if (prev != null && t > prev) d.push(t - prev);
       prev = t;
     }
-    var dm = median(d);
-    if (isFinite(dm) && dm > 0) return 1 / dm;
+    return d;
+  }
+  function sampleHzScan(rows, t0Ms) {
+    var n = rows.length,
+      baseMs = streamBaseMs(rows);
+    var dm = median(_mdSteps(rows, 0, Math.min(n, MD_HZ_HEAD), t0Ms, baseMs));
+    var head = isFinite(dm) && dm > 0 ? 1 / dm : NaN;
+    if (n < MD_HZ_HEAD + MD_HZ_BLOCKS * MD_HZ_BLOCK) return { hz: head, lo: null, hi: null };
+    var pool = _mdSteps(rows, 0, MD_HZ_BLOCK, t0Ms, baseMs),
+      lo = isFinite(head) ? head : Infinity,
+      hi = isFinite(head) ? head : -Infinity,
+      agree = isFinite(head);
+    for (var k = 0; k < MD_HZ_BLOCKS; k++) {
+      var from = MD_HZ_HEAD + Math.floor((k * (n - MD_HZ_HEAD - MD_HZ_BLOCK)) / (MD_HZ_BLOCKS - 1));
+      var d = _mdSteps(rows, from, from + MD_HZ_BLOCK, t0Ms, baseMs);
+      var m = median(d);
+      if (!(isFinite(m) && m > 0)) continue;
+      pool = pool.concat(d);
+      if (!(Math.abs(1 / m - head) <= MD_HZ_AGREE * head)) agree = false;
+      if (1 / m < lo) lo = 1 / m;
+      if (1 / m > hi) hi = 1 / m;
+    }
+    if (agree) return { hz: head, lo: null, hi: null };
+    var pm = median(pool);
+    return isFinite(pm) && pm > 0 ? { hz: 1 / pm, lo: lo, hi: hi } : { hz: NaN, lo: null, hi: null };
+  }
+  function sampleHz(rows, t0Ms) {
+    if (rows.length < 3) return NaN;
+    var baseMs = streamBaseMs(rows);
+    var hz = sampleHzScan(rows, t0Ms).hz;
+    if (isFinite(hz)) return hz;
     // LAST RESORT — no usable inter-sample deltas at all (unstamped rows). Span-based IS the defect
     // above, so it is reached only where the honest measurement is impossible.
     var a = relSecOf(rows[0], t0Ms, baseMs),
@@ -59507,6 +59825,7 @@ __exports.ECGDex = window.ECGDex;
        `supineFrac: 1`, `dwellFracReason: null`. A distribution needs a measured axis, and the
        refusal names why this one has none (§∅). The `covered === 0` refusal below is the sibling
        case — there the axis was measured and no epoch held a sample. */
+    if (_counterLost(accRows)) return { hasData: false, reason: 'counter-lost-time' };
     if (!(durSec > 0)) return { hasData: false, reason: 'duration-unknown' };
     /* MZ-1 — a gravity vector needs three measured axes. With one stuck, no epoch has a posture. */
     var stuckP = axisStuckRefusal(accRows, unit);
@@ -59604,6 +59923,7 @@ __exports.ECGDex = window.ECGDex;
        fabricated 30 s epoch, and the de-gravitation window was sized from a rate measured against
        that fabrication (see the `hz` line below). Measured: `durSec: null` beside `hz: 400` — the
        ROW COUNT published as a sample rate — and `immobileFrac: 1` over one epoch. */
+    if (_counterLost(accRows)) return { hasData: false, reason: 'counter-lost-time' };
     if (!(durSec > 0)) return { hasData: false, reason: 'duration-unknown' };
     /* MZ-1 — the activity count is a magnitude over three axes. With one stuck it undercounts, and
        an undercount reads as stillness. */
@@ -59611,6 +59931,7 @@ __exports.ECGDex = window.ECGDex;
     if (stuckA) return { hasData: false, reason: stuckA.reason, stuckAxes: stuckA.stuckAxes, medianG: stuckA.medianG };
     var baseMs = streamBaseMs(accRows); // §7.2 anchor
     var hz = sampleHz(accRows, t0Ms);
+    var hzScan = sampleHzScan(accRows, t0Ms);
     /* Reachable only over a MEASURED span now that the guard above refuses a zero one, so this
        divides a row count by real seconds rather than by `Math.max(1, 0)` — which is what published
        the row count as a sample rate. */
@@ -59922,6 +60243,8 @@ __exports.ECGDex = window.ECGDex;
          second spelling of one fact. */
       immobileFrac: _seam ? null : covered ? immobile / covered : null,
       ...(_seam ? { immobileFracReason: 'clock-seam' } : {}),
+      /* Present only when the rate changed inside the recording: one window length served every epoch. */
+      ...(hzScan.lo != null ? { hzRange: { lo: Math.round(hzScan.lo * 100) / 100, hi: Math.round(hzScan.hi * 100) / 100 } } : {}),
       /* The ROWS the box's seams landed on, so a consumer sees WHERE the refusal came from and not
          only that it fired. Present only when a sidecar placed one, so every stream without one
          keeps today's bytes. */
@@ -60655,6 +60978,7 @@ __exports.ECGDex = window.ECGDex;
     var confMin = RR_CONF_MIN;
     if (typeof opts.confMin === 'number' && isFinite(opts.confMin)) confMin = opts.confMin;
     if (!chestRows || chestRows.length < 400) return { hasData: false, reason: 'too-few-chest-rows' };
+    if (_counterLost(chestRows)) return { hasData: false, reason: 'counter-lost-time', medianBrpm: null, series: [], coverage: null, windowsTotal: 0, windowsUncovered: 0, method: null };
     /* §∅ — THE TRACKER'S PRIOR IS NOT A RATE, AT THIS LAYER EITHER. `respWindowSpectrum` returns a
        degenerate spectrum for a flat chest stream, the coverage mask calls that window RECORDED, and
        `respViterbi`'s transition prior then supplies a self-consistent ridge whose confidence clears
@@ -60872,6 +61196,7 @@ __exports.ECGDex = window.ECGDex;
   function respiratoryEffort(chestRows, t0Ms, durSec, unit) {
     if (!chestRows || chestRows.length < 30) return { hasData: false };
     if (!unit) return { hasData: false, reason: 'unit-unknown' };
+    if (_counterLost(chestRows)) return { hasData: false, reason: 'counter-lost-time' };
     var m = chestEffortMeasure(chestRows, t0Ms, durSec, unit);
     /* ∅ THE CHEST'S OWN SPAN IS THE FRAME — for the breath count, the rate and the epoch series alike.
        `durSec` is 0 when no stream could be timed and the chest's own span is the documented fallback,
@@ -61075,7 +61400,7 @@ __exports.ECGDex = window.ECGDex;
      is the same "read the last row that parses" rule `parsePPG` uses for `endEpochMs`. (2) When NO row
      resolves, return `null` — the honest absence — rather than a number nobody measured. */
   function durationOf(rows, t0Ms) {
-    if (!rows || rows.length < 2) return null;
+    if (!rows || rows.length < 2 || _counterLost(rows)) return null;
     var base = streamBaseMs(rows);
     for (var i = rows.length - 1; i >= 0; i--) {
       var t = relSecOf(rows[i], t0Ms, base);
@@ -61168,6 +61493,16 @@ __exports.ECGDex = window.ECGDex;
        That is published as null below. */
     var durMeasured = maxDuration([durationOf(acc, t0Ms), durationOf(chest, t0Ms), durationOf(gyro, t0Ms)]);
     var durSec = durMeasured == null ? 0 : durMeasured;
+    /** @type {{ stream: string, lostMs: number, boundMs: number }[]} */
+    var _lost = [];
+    [
+      { name: 'acc', rows: acc },
+      { name: 'chestAcc', rows: chest },
+      { name: 'gyro', rows: gyro },
+      { name: 'mag', rows: mag }
+    ].forEach(function (s) {
+      if (_counterLost(s.rows)) _lost.push({ stream: s.name, lostMs: s.rows._counterLoss.lostMs, boundMs: s.rows._counterLoss.boundMs });
+    });
 
     var position = bodyPosition(posSrc, t0Ms, durSec, posUnit);
     var activity = actigraphy(actiSrc, t0Ms, durSec, actiUnit);
@@ -61216,6 +61551,8 @@ __exports.ECGDex = window.ECGDex;
       hostAxis: _mdDomAx ? _mdPubAxis(_mdDomAx.rows._hostAxis) : null,
       exportAxis: _mdExportAxis(_mdDomAx),
       durSec: durMeasured == null ? null : Math.round(durMeasured),
+      // Present only when a counter lost time, so every other night keeps its bytes.
+      ...(_lost.length ? { counterLoss: _lost } : {}),
       /* MX-3 (Tern batch 187 F1) — whether the activity stream arrived with a USABLE run sidecar. The
          export reads it to tell a counted zero from a count nobody could make. */
       runsSidecar: _mdRunsSidecarState(actiSrc),
@@ -61545,9 +61882,10 @@ __exports.ECGDex = window.ECGDex;
       samples: n,
       stamps: stamps,
       stepSec: stepSec,
-      spanSec: first != null && !backwards ? prev - first : null,
-      expected: stepSec && !backwards ? Math.round((prev - first) / stepSec) + 1 : null,
+      spanSec: first != null && !backwards && !_counterLost(rows) ? prev - first : null,
+      expected: stepSec && !backwards && !_counterLost(rows) ? Math.round((prev - first) / stepSec) + 1 : null,
       backwards: backwards,
+      counterLost: _counterLost(rows),
       resyncs: rows._clockResyncs ? rows._clockResyncs.length : 0, // absence-ok: the parser hangs the list only when it found a step, so no list is a count of none
       recordedSeams: at.placed,
       flatSamples: flatSamples,
@@ -61662,7 +62000,7 @@ __exports.ECGDex = window.ECGDex;
       return _sqCell(pair.value == null ? NaN : pair.value, U.nodeSqi, pair.reason + ': the score of this node refused over this stream', { flags: mine.flags || [] });
     }
     function coverageCell(c) {
-      var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards;
+      var seam = c.resyncs > 0 || c.recordedSeams > 0 || c.backwards || c.counterLost;
       var ok = !seam && c.expected != null && c.expected > 1;
       return _sqCell(
         ok ? Math.min(100, (100 * c.stamps) / c.expected) : NaN,
@@ -61673,7 +62011,9 @@ __exports.ECGDex = window.ECGDex;
                 ? 'the device counter of this stream stepped ' + c.resyncs + ' time(s)'
                 : c.recordedSeams > 0
                   ? 'the box recorded ' + c.recordedSeams + ' clock jump(s) inside this stream'
-                  : 'the stamps of this stream run backwards') +
+                  : c.backwards
+                    ? 'the stamps of this stream run backwards'
+                    : 'the device counter of this stream stood still or ran slow while rows arrived') +
               ', so its envelope is not one continuous stretch'
           : 'too-short: this stream holds fewer than two stamps, so it has no envelope',
         { samples: c.samples, stamps: c.stamps, expected: c.expected, stepSec: c.stepSec, spanSec: c.spanSec, resyncs: c.resyncs, recordedSeams: c.recordedSeams }
@@ -61864,6 +62204,7 @@ __exports.ECGDex = window.ECGDex;
       recording: {
         startEpochMs: t0,
         durSec: summary.durSec,
+        ...(summary.counterLoss ? { counterLoss: summary.counterLoss, durSecReason: summary.durSec == null ? 'counter-lost-time' : null } : {}),
         /* ── THE SHARED TIMING BLOCK (DEVICE-TIME-HANDLING-2026-10-29-BRIEF U5) ────────────────────
            One shape on every node-export, built by one function (`dex-export.js timingBlock`, which
            carries the field list and the null discipline). Since U4 of the same brief MotionDex also
@@ -61879,13 +62220,15 @@ __exports.ECGDex = window.ECGDex;
            `recording.hostAxis.timingSource` cannot disagree. */
         timing:
           typeof DexExport !== 'undefined' && DexExport && DexExport.timingBlock
-            ? // The counter-step detector IS this node's seam instrument, so one array answers both
-              // counts — asserted here rather than inherited inside the shared builder.
+            ? // TWO INSTRUMENTS, TWO COUNTS. `resyncs` is the counter-step scan of the parser. `seams` is
+              // the count of the `…_ACCSEAMS.txt` sidecar, the one `recording.validity` publishes, so one
+              // export never states two seam counts. With no sidecar the count is null and says why.
               DexExport.timingBlock({
                 hostAxis: summary.hostAxis,
                 timingSource: summary.hostAxis ? summary.hostAxis.timingSource : undefined,
                 resyncs: summary.clockResyncs,
-                seams: summary.clockResyncs
+                seams: summary.seams ? summary.seams.seams : null,
+                seamsReason: summary.seams ? summary.seams.reason : null
               })
             : null
       },
@@ -62439,8 +62782,11 @@ __exports.MotionDex = window.MotionDex;
     return { t0Ms: t0Ms, dateAnchorMs: dateAnchorMs, offsetMin: null };
   }
 
-  /* Absolute floating tMs of one sample. recDurMs = record duration in ms. */
+  /* Absolute floating tMs of one sample. recDurMs = record duration in ms.
+     ∅ `null + 5000` is 5000: an absent anchor gave a small number that reads as a time in 1970. A
+     rate of 0 gave Infinity. Each term has to be a number, and the rate has to be positive. */
   function sampleTMs(t0Ms, recordIndex, recDurMs, sampleIndex, fs) {
+    if (![t0Ms, recordIndex, recDurMs, sampleIndex, fs].every(Number.isFinite) || fs <= 0) return null;
     return t0Ms + recordIndex * recDurMs + sampleIndex * (1000 / fs);
   }
 
@@ -63029,6 +63375,13 @@ __exports.MotionDex = window.MotionDex;
     if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59 || ms < 0 || ms > 999) return null;
     return Date.UTC(Y, M - 1, D, h, mi, se, ms);
   }
+  /* The exported door to `_mkTMs`, which stays the same text as its copies in the other nodes. Each range
+     test in there is FALSE for NaN, and `NaN || 0` is 0, so a part that did not parse gave a stamp. An
+     OMITTED second or millisecond is still 0. */
+  function stampMk(Y, M, D, h, mi, se, ms) {
+    if (![Y, M, D, h, mi, se == null ? 0 : se, ms == null ? 0 : ms].every(Number.isFinite)) return null;
+    return _mkTMs(Y, M, D, h, mi, se, ms);
+  }
   var _F4_RE = /^(\d{8})_(\d{6})_([A-Z0-9]+)\.edf$/i;
   function sessionStampOf(name) {
     var base =
@@ -63083,7 +63436,7 @@ __exports.MotionDex = window.MotionDex;
     sessionStampOf: sessionStampOf,
     // §2.7 — exposed so `cpapdex-app.js`, which this bundle inlines after this file, validates its
     // own filename stamp through THIS copy instead of opening a second one inside the same bundle.
-    stampMk: _mkTMs,
+    stampMk: stampMk,
     parseEdfClock: parseEdfClock,
     sampleTMs: sampleTMs,
     parseTAL: parseTAL,
@@ -64254,6 +64607,31 @@ __exports.MotionDex = window.MotionDex;
     }
     return null;
   }
+  /* ∅ A PRESSURE NO THERAPY REACHES IS A WRONG SCALE, NOT A PRESSURE. The reader scales each sample
+     by the range the header declares, and a finite wrong range gives finite wrong samples: a lane of
+     900 cmH2O published a median pressure. The test reads the SAMPLES and never the declared range,
+     because some writers declare the range as a scale, wider than any sample, and that calibration
+     is correct. 100 cmH2O is a ceiling chosen here: two times the widest range in the 25-file EDF
+     corpus (0 to 50). It separates a wrong factor from a therapy pressure and it is not a clinical
+     limit, so a wrong factor of two can stay under it.
+     One sample past the ceiling refuses the whole lane, because one factor scaled every sample. The
+     refused lane is a copy of NaN cells, the shape the reader gives an uncalibrated lane, so each
+     reader below already refuses it; `refused` carries the reason. The caller's record keeps its data. */
+  var _CP_PRESS_CEIL_CMH2O = 100;
+  function _pressureLane(ch) {
+    if (!ch || !ch.data) return ch;
+    for (var i = 0; i < ch.data.length; i++) {
+      if (isFinite(ch.data[i]) && Math.abs(ch.data[i]) > _CP_PRESS_CEIL_CMH2O) {
+        var out = Object.assign({}, ch);
+        out.data = new Float32Array(ch.data.length).fill(NaN);
+        out.calibrated = false;
+        out._scale = null;
+        out.refused = 'pressure-out-of-range';
+        return out;
+      }
+    }
+    return ch;
+  }
   /* ∅ A BLANK UNIT IS NOT L/min (Tern batch 111 A2). `ch.dim || ''` failed the `/\/s/` test for an
      ABSENT unit, so the lane fell through to the L/min arm: a 0.5 L/s lane published `medianLeak
      0.5` where the stated lane publishes `30`, `largeLeakPct 0` where it publishes `100`, and the
@@ -64928,12 +65306,12 @@ __exports.MotionDex = window.MotionDex;
     var hasRecords = nRecords != null && isFinite(nRecords) && nRecords > 0;
 
     // ── PLD detail channels (0.5 Hz) ──
-    var pressCh = chan(set.PLD, 'Press') || chan(set.PLD, 'MaskPress');
-    var eprCh = chan(set.PLD, 'EprPress');
+    var pressCh = _pressureLane(chan(set.PLD, 'Press') || chan(set.PLD, 'MaskPress'));
+    var eprCh = _pressureLane(chan(set.PLD, 'EprPress'));
     // Expiratory pressure channel for EPAP95: a dedicated EPAP lane (true bilevel/BiPAP)
     // if the device writes one, else the AirSense EPR-relieved expiratory pressure.
     // On a fixed-CPAP machine with no EPR this equals delivered pressure (epap95≈p95).
-    var epapCh = chan(set.PLD, 'EPAP') || eprCh;
+    var epapCh = _pressureLane(chan(set.PLD, 'EPAP')) || eprCh;
     var leakCh = chan(set.PLD, 'Leak');
     var leak = leakToLpm(leakCh);
     var leakUnitWhy = leakUnitReason(leakCh);
@@ -64962,12 +65340,14 @@ __exports.MotionDex = window.MotionDex;
     var pressureSource = pressCh ? 'PLD' : null;
     var brpRateAbsent = false;
     if (!pressCh) {
-      var brpPress = chan(set.BRP, 'Press') || chan(set.BRP, 'MaskPress');
+      var brpPress = _pressureLane(chan(set.BRP, 'Press') || chan(set.BRP, 'MaskPress'));
       if (brpPress && brpPress.data && brpPress.data.length) {
         pressCh = _decimateMean(brpPress, 0.5);
         // a decimation that could not name its source rate is not a usable lane, and not a 0.5 Hz one
-        if (pressCh) pressureSource = 'BRP';
-        else brpRateAbsent = true;
+        if (pressCh) {
+          pressureSource = 'BRP';
+          pressCh.refused = brpPress.refused;
+        } else brpRateAbsent = true;
       }
     }
     /* ∅ THE RATE IS A PRECONDITION, NOT A DEFAULT. `pressCh.fs` is `null` whenever the header's
@@ -64993,6 +65373,8 @@ __exports.MotionDex = window.MotionDex;
     for (var pf = 0; pf < pressure.length; pf++) if (isFinite(pressure[pf])) nFinitePress++;
     var hasPressureSample = !!pressureSource && nFinitePress > 0;
     var pressureLaneUnusable = !!pressureSource && pressure.length > 0 && nFinitePress === 0;
+    // which fact made it unusable: samples past the ceiling, or a lane that held no number at all
+    var pressureLaneWhy = !pressureLaneUnusable ? null : pressCh.refused || 'pressure-lane-no-finite-sample';
 
     /* mask-on = a FINITE delivered pressure above 0 (Tern batch 172 F1). `Infinity > 0` passed the
        bare criterion, so a lane scaled out of range by its own header read as mask-on for every
@@ -65044,7 +65426,7 @@ __exports.MotionDex = window.MotionDex;
         : hasPressureSample
           ? null
           : pressureLaneUnusable
-            ? 'pressure-lane-no-finite-sample'
+            ? pressureLaneWhy
             : hasRecords
               ? 'empty-pressure-lane'
               : 'no-records';
@@ -65102,7 +65484,8 @@ __exports.MotionDex = window.MotionDex;
     if (eprCh && pressCh) {
       var nn = Math.min(eprCh.data.length, pressCh.data.length),
         diffs = [];
-      for (var e = 0; e < nn; e++) if (pressCh.data[e] > 0) diffs.push(pressCh.data[e] - eprCh.data[e]);
+      // ∅ an expiratory lane with no number in it gives no difference, and not a NaN median
+      for (var e = 0; e < nn; e++) if (pressCh.data[e] > 0 && isFinite(eprCh.data[e])) diffs.push(pressCh.data[e] - eprCh.data[e]);
       eprDelta = diffs.length ? +_p(diffs, 50).toFixed(1) : null;
     }
     var pressIqr = _iqr(pressureMaskOn); // still the reported `pressureRange` — an honest spread stat
@@ -65110,7 +65493,7 @@ __exports.MotionDex = window.MotionDex;
     // Minutes-scale envelope + a dead-band that returns null rather than guessing.
     var modeCls = classifyMode(pressureMaskOn, fs);
     var mode = modeCls.mode;
-    var epapMaskOn = epapCh ? _filterBy(epapCh.data, maskOn) : [];
+    var epapMaskOn = epapCh ? _finite(_filterBy(epapCh.data, maskOn)) : [];
     var epap95 = epapMaskOn.length ? +_p(epapMaskOn, 95).toFixed(2) : null; // bilevel EPAP / EPR expiratory P95
 
     // ── ventilation, flow-limitation, snore ──
@@ -65209,7 +65592,7 @@ __exports.MotionDex = window.MotionDex;
             : hasPressureSample
               ? 'therapy-never-started'
               : pressureLaneUnusable
-                ? 'pressure-lane-no-finite-sample'
+                ? pressureLaneWhy
                 : hasRecords
                   ? 'empty-pressure-lane'
                   : 'no-records',
@@ -65229,7 +65612,7 @@ __exports.MotionDex = window.MotionDex;
           ? 'pressure-source-brp'
           : // ∅ Tern batch 172 F1 — the lane fact before the mask, as `usageReason` above orders them.
             pressureLaneUnusable
-            ? 'pressure-lane-no-finite-sample'
+            ? pressureLaneWhy
             : 'no-mask-on-pressure-sample',
       // the EPR-immune, minutes-scale spread the mode call is actually made on (§F2). Surfaced so a
       // consumer can see WHY mode is CPAP/APAP/null instead of trusting a bare label.
@@ -65419,7 +65802,7 @@ __exports.MotionDex = window.MotionDex;
     if (pressureMaskOn.length === 1) metrics.pressureRangeReason = 'too-few-pressure-samples';
     /* ∅ Tern batch 172 F1 — the three pressure fields are null here, so the panel carries the lane
        token beside them rather than leaving `maskOnReason` to explain a pressure it never read. */
-    if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = 'pressure-lane-no-finite-sample';
+    if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = pressureLaneWhy;
     /* ∅ A ventilation lane of mask-on cells with no finite value names itself. Conditional, so a
        measured session's export does not move. */
     if (rrMaskOnAll.length && !rrMaskOn.length) metrics.respRateReason = 'resp-rate-lane-no-finite-sample';
@@ -65539,6 +65922,7 @@ __exports.MotionDex = window.MotionDex;
         /* ∅ Tern batch 172 F1 — the pressure LANE fault, which an empty pooled slice cannot answer:
            a lane of cells with no number reads the same as a mask that never came on. */
         pressureLaneNoFinite: pressureLaneUnusable,
+        pressureLaneWhy: pressureLaneWhy,
         // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `cpapSignalQuality` alone, so no light export carries it.
         sq: cpSqCensus(set, durSec)
       }
@@ -65879,6 +66263,7 @@ __exports.MotionDex = window.MotionDex;
     // ∅ Tern batch 200 (244 M2) — the same token pool for the periodic-breathing share.
     var pbTokens = {};
     var pressNoFiniteSessions = 0;
+    var pressLaneTokens = {};
     /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
        from the night's duration. `totHours` stays the night's USAGE, which every session carries
        whether or not a scorer looked at it. */
@@ -65960,7 +66345,10 @@ __exports.MotionDex = window.MotionDex;
         leakTokens[p.leakReason || (p.leakLane ? 'no-mask-on-leak-sample' : 'no-leak-lane')] = 1;
       }
       if (p.pressureMaskOn && p.pressureMaskOn.length) pressSessions++;
-      if (p.pressureLaneNoFinite) pressNoFiniteSessions++;
+      if (p.pressureLaneNoFinite) {
+        pressNoFiniteSessions++;
+        pressLaneTokens[p.pressureLaneWhy || 'pressure-lane-no-finite-sample'] = 1;
+      }
       if (p.pressureLane) pressLanes++;
       if (p.pressureLane === 'BRP') brpLanes++;
       /* §3a — a session with no CSL lane leaves the PB DENOMINATOR, it does not merely add
@@ -66253,7 +66641,7 @@ __exports.MotionDex = window.MotionDex;
     /* ∅ Tern batch 172 F1 — the pooled twin: the three pressure fields are null, so the panel
        carries the lane token and the count of sessions that met it. */
     if (!P.length && pressNoFiniteSessions) {
-      night.pressureRangeReason = 'pressure-lane-no-finite-sample';
+      night.pressureRangeReason = _cpTokenPick(Object.keys(pressLaneTokens));
       night.pressureNoFiniteSessions = pressNoFiniteSessions;
     }
     return night;
