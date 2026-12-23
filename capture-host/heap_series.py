@@ -150,6 +150,8 @@ def series(doc) -> dict:
             "points": None,
             "rates": None,
             "rowsUnreadable": None,
+            "stopped": None,
+            "snapshotsPlanned": None,
             "reason": "the probe file carries no `rows` list, so nothing was read — which is not an empty series",
         }
     points = [p for p in (probe_point(r) for r in rows) if p is not None]
@@ -160,6 +162,11 @@ def series(doc) -> dict:
         "points": points,
         "rates": rates(points),
         "rowsUnreadable": len(rows) - len(points),
+        # The probe's own reason to end early. None says only that it did not stop ITSELF: compare `rows`
+        # with `snapshotsPlanned` to tell a full run from one that is open or that a daemon stop cut
+        # short. Both are None in a file older than the fields.
+        "stopped": doc.get("stopped"),
+        "snapshotsPlanned": doc.get("snapshots_planned"),
         "reason": None,
     }
 
@@ -183,6 +190,8 @@ def _no_series(file: dict) -> dict:
         "points": None,
         "rates": None,
         "rowsUnreadable": None,
+        "stopped": None,
+        "snapshotsPlanned": None,
         "reason": file["reason"],
         "file": file | {"lastRunTMs": None, "ageHours": None},
     }
