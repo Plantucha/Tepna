@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 · Copyright 2026 Michal Planicka -->
-**Status:** IN-PROGRESS (2026-12-22: the queue and every stage of §5 are live. One acceptance item is still open: the provenance fragment still conflicts, §6.) · **Created:** 2026-10-20
+**Status:** IN-PROGRESS (2026-12-22: the queue and every stage of §5 are live. One acceptance item is still open. The provenance fragment conflicted in the measurement of §6.2. Steps 1 to 4 of §6.4 landed after it, in #8445 and #8455, so a new measurement is owed.) · **Created:** 2026-10-20
 
 # GENERATED-OUT-OF-PRS — take the generated trees out of the PR diff, then batch the queue
 
@@ -133,7 +133,8 @@ starts CI on it. The exemption keys on Mergify's documented defaults.
 
 - [x] A PR that changes one `*-dsp.js` carries no generated path in its diff.
 - [ ] Two PRs that change one node merge in sequence with no conflict and no extra push. Measured on
-      2026-12-22 and not met: the provenance fragment conflicts (§6.2).
+      2026-12-22 and not met: the provenance fragment conflicts (§6.2). That measurement is older than the
+      repair of §6.4 (#8445 and #8455), so a new one is owed.
 - [x] GATE A and GATE B pass on `main` after the bot commit.
 - [x] The queue lands a batch of two or more PRs in one CI cycle (§6.1).
 - [x] `CLAUDE.md` §2c and §5 describe the new path. The owner edits `CLAUDE.md`.
@@ -236,6 +237,9 @@ Mergify tests each batch on one draft PR, and it names the merged PRs in the tit
 Each PR also runs its own checks before it enters the queue. The batch saves the second cycle, not the first.
 
 ### 6.2 · Item 2 is not met: the provenance fragment conflicts
+
+**2026-12-23:** this measurement landed in #8424, before #8445 and #8455 built steps 1 to 4 of §6.4. No
+measurement after the repair exists.
 
 A pair is two PRs that changed a source of the same node and merged one after the other. Both were open when
 the first one merged. A replay then merged the head of the second PR, as it was at that moment, into `main`
