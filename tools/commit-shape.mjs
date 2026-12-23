@@ -291,6 +291,18 @@ export function classifyRootAdd(commit) {
 
 const git = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
+/** The suite version at a commit. Null when the tree has no manifest or its text does not parse. Throws
+    when the tree names the manifest and git cannot give its content. */
+export function suiteVersionAt(rev, run = git) {
+  if (run(['ls-tree', '--name-only', rev, '--', 'suite.manifest.json']).trim() === '') return null;
+  const text = run(['cat-file', 'blob', `${rev}:suite.manifest.json`]);
+  try {
+    return JSON.parse(text).version ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Read one commit into the shape `classify` expects. */
 export function readCommit(sha) {
   const subject = git(['log', '-1', '--format=%s', sha]).trim();
@@ -300,16 +312,13 @@ export function readCommit(sha) {
   const files = parseRawZ(git(['show', '--raw', '--no-abbrev', '-z', '--format=', '-m', '--first-parent', sha]), emptyBlobId());
   const commit = { sha, subject, files };
   /* A4: read the version on both sides only for a commit that removes a changeset, the only kind a
-     release can be. `undefined` when either side cannot be read: the pure core then keeps its rule. */
+     release can be. `undefined` when a side has no manifest, or one that does not parse: the pure core
+     then keeps its rule. A manifest that the tree NAMES and git cannot give is another case: in a clone
+     without old contents it is a failed fetch, and the scan stops (board #20303). */
   if (files.some((f) => (f.status.startsWith('D') && f.path.startsWith('changes/')) || (f.status.startsWith('R') && String(f.from || '').startsWith('changes/')))) {
-    try {
-      const v = (rev) => JSON.parse(git(['show', `${rev}:suite.manifest.json`])).version;
-      const before = v(`${sha}^`);
-      const after = v(sha);
-      if (before != null && after != null) commit.versionBumped = before !== after;
-    } catch {
-      /* unreadable on either side: not measured, so not decided */
-    }
+    const before = suiteVersionAt(`${sha}^`);
+    const after = suiteVersionAt(sha);
+    if (before != null && after != null) commit.versionBumped = before !== after;
   }
   return commit;
 }
@@ -455,6 +464,25 @@ export function selftest() {
   ok(classify({ subject: 'chore', files: [D('changes/a.md')] }).verdict === 'FLAGGED', 'classify · changesets deleted with no version bump convict');
   ok(classify({ subject: 'rescue: WIP snapshot', files: [D('changes/a.md'), D('tools/x.mjs')] }).verdict === 'exempt', 'classify · a declared rescue: is exempt');
   ok(classify({ subject: 'chore', files: [M('tools/x.mjs')] }).verdict === 'not-applicable', 'CONTROL · classify · a commit that deletes no changeset is not-applicable');
+
+  /* THE VERSION READ. A manifest that is absent is no version. One that the tree names and git cannot
+     give is a failed fetch, and a scan that read it as absent would drop the rule with no word. */
+  const fake = (tree, blob) => (args) => {
+    const out = args[0] === 'ls-tree' ? tree : blob;
+    if (out === null) throw new Error('could not fetch');
+    return out;
+  };
+  const M_NAME = 'suite.manifest.json\n';
+  ok(suiteVersionAt('x', fake(M_NAME, '{"version":"1.2.3"}')) === '1.2.3', 'version read · the manifest gives its version');
+  ok(suiteVersionAt('x', fake('', null)) === null, 'version read · a tree with no manifest gives null, and no content is read');
+  ok(suiteVersionAt('x', fake(M_NAME, 'not json')) === null, 'version read · a text that does not parse gives null');
+  let stopped = false;
+  try {
+    suiteVersionAt('x', fake(M_NAME, null));
+  } catch {
+    stopped = true;
+  }
+  ok(stopped, 'version read · a content that git cannot give stops the scan');
 
   /* THE ARM A PULL REQUEST RANGE ALWAYS TAKES. No commit deletes a changeset, so there is nothing to
      classify: the verdict says the rule does not bind, and it still BUILDS. */
