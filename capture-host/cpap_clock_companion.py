@@ -68,6 +68,7 @@ import datetime as _dt
 import glob
 import json
 import os
+import pathlib
 import re
 from zoneinfo import ZoneInfo
 
@@ -568,8 +569,7 @@ def _prior_zone(datalog: str, nights, night: str) -> int | None:
     """The device zone of the newest night BEFORE `night` whose companion measured one, or None."""
     for n in reversed([n for n in nights if n < night]):
         try:
-            with open(os.path.join(datalog, n, FILENAME), "rb") as fh:  # json reads the encoding
-                zone = json.load(fh).get("deviceZoneMin")
+            zone = json.loads(pathlib.Path(datalog, n, FILENAME).read_bytes()).get("deviceZoneMin")
         except (OSError, ValueError, AttributeError):  # no companion, or not one: it states no zone
             continue
         if isinstance(zone, int) and not isinstance(zone, bool):
