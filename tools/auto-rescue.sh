@@ -27,7 +27,9 @@
 #
 #   tools/auto-rescue.sh [<checkout>] [--keep N] [--dry-run]
 #
-# Exit: 0 snapshotted or nothing to do · 2 not a usable checkout.
+# Exit: 0 snapshotted or nothing to do · 2 not a usable checkout, or a snapshot that was owed and
+# failed (status, stage, write-tree, commit-tree, update-ref). A run that saved nothing must not read
+# as a good run: a timer shows only this code.
 
 set -uo pipefail
 
@@ -39,7 +41,7 @@ for a in "$@"; do
     --dry-run|-n) DRY=1 ;;
     --keep) KEEP=next ;;
     --keep=*) KEEP="${a#--keep=}" ;;
-    -h|--help) sed -n '3,30p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,32p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) if [ "$KEEP" = next ]; then KEEP="$a"; else DIR="$a"; fi ;;
   esac
 done
@@ -55,7 +57,9 @@ for f in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD; do
   [ -e "$GITDIR/$f" ] && { echo "auto-rescue: SKIP — operation in progress ($f)"; exit 0; }
 done
 
-DIRT="$(g status --porcelain | wc -l | tr -d ' ')"
+# Read the status before counting it: a pipe into `wc` turns a failed read into "0 paths, clean".
+PORCELAIN="$(g status --porcelain 2>/dev/null)" || { echo "auto-rescue: git status failed — nothing written"; exit 2; }
+DIRT="$(printf '%s' "$PORCELAIN" | grep -c '')"
 if [ "$DIRT" = "0" ]; then
   [ "$DRY" = 1 ] && echo "auto-rescue: tree clean — nothing to snapshot"
   exit 0
@@ -78,9 +82,9 @@ cp "$GITDIR/index" "$IDX" 2>/dev/null || : # a missing index is fine; add -A reb
 
 if ! GIT_INDEX_FILE="$IDX" git -C "$DIR" add -A 2>/dev/null; then
   echo "auto-rescue: could not stage into the temp index — nothing written"
-  exit 0
+  exit 2
 fi
-TREE="$(GIT_INDEX_FILE="$IDX" git -C "$DIR" write-tree 2>/dev/null)" || { echo "auto-rescue: write-tree failed"; exit 0; }
+TREE="$(GIT_INDEX_FILE="$IDX" git -C "$DIR" write-tree 2>/dev/null)" || { echo "auto-rescue: write-tree failed — nothing written"; exit 2; }
 
 # Identical tree to the previous snapshot ⇒ nothing changed; do not mint a ref per hour forever.
 PREV="$(g for-each-ref --sort=-refname --format='%(objectname)' --count=1 'refs/rescue/*' 2>/dev/null)"
@@ -89,8 +93,8 @@ if [ -n "$PREV" ] && [ "$(g rev-parse "$PREV^{tree}" 2>/dev/null)" = "$TREE" ]; 
 fi
 
 C="$(g commit-tree "$TREE" -p "$HEAD_SHA" -m "auto-rescue: $DIRT uncommitted path(s) in $DIR at $STAMP" 2>/dev/null)" \
-  || { echo "auto-rescue: commit-tree failed"; exit 0; }
-g update-ref "$REF" "$C"
+  || { echo "auto-rescue: commit-tree failed — nothing written"; exit 2; }
+g update-ref "$REF" "$C" 2>/dev/null || { echo "auto-rescue: update-ref failed — nothing written"; exit 2; }
 echo "auto-rescue: snapshotted $DIRT path(s) -> $REF (${C:0:9})"
 
 # Prune oldest beyond KEEP. Refs only — the objects stay until gc, and gc will not drop anything a
