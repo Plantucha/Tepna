@@ -467,6 +467,18 @@
     });
   }
 
+  /* A bundle carries every script and stylesheet it needs, so a reference that stays in the output is a
+     fault: the page asks the network for it, and each hash covers an empty body instead of the code. The
+     reader above accepts `src="…"` only. HTML also permits single quotes, no quotes and space around
+     `=`. Each quoted value goes first, so text inside a value never reads as an attribute; the leading
+     separator keeps `data-src` out. */
+  function hasAttr(openTag, name) {
+    return new RegExp('[\\s"\'/]' + name + '\\s*=', 'i').test(openTag.replace(/"[^"]*"|'[^']*'/g, '""'));
+  }
+  function refuseUnread(openTag, name) {
+    throw new Error('build: ' + openTag + ' is not inlined \u2014 write a local path as ' + name + '="\u2026"');
+  }
+
   function build(opts) {
     opts = opts || {};
     var src = opts.srcHtml,
@@ -494,16 +506,18 @@
 
       if (kind === 'link') {
         // void element
-        var rel = (openTag.match(/\brel="([^"]*)"/i) || [])[1] || '';
-        var href = (openTag.match(/\bhref="([^"]*)"/i) || [])[1] || '';
+        var rel = (openTag.match(/\srel="([^"]*)"/i) || [])[1] || '';
+        var href = (openTag.match(/\shref="([^"]*)"/i) || [])[1] || '';
         if (/(^|\s)stylesheet(\s|$)/i.test(rel) && isLocalRef(href)) {
           if (!(href in assets)) throw new Error('build: missing asset text for stylesheet "' + href + '"');
           assertSafe(href, assets[href]);
           out += '<style data-inline-src="' + href + '">' + assets[href] + '</style>';
           assetNames.push(href);
         } else {
+          // icon / preload stay verbatim; a stylesheet in any spelling must have been inlined above
+          if (/[\s"'/]rel\s*=\s*(?:"[^"]*|'[^']*|[^\s"'>]*)\bstylesheet\b/i.test(openTag)) refuseUnread(openTag, 'href');
           out += openTag;
-        } // icon / preload / non-local
+        }
         i = gt + 1;
         tagRe.lastIndex = i;
         continue;
@@ -518,14 +532,14 @@
         closeEnd = gt + 1 + cm.index + cm[0].length;
 
       if (kind === 'script') {
-        var srcAttr = (openTag.match(/\bsrc="([^"]*)"/i) || [])[1];
+        var srcAttr = (openTag.match(/\ssrc="([^"]*)"/i) || [])[1];
         if (srcAttr && isLocalRef(srcAttr)) {
           if (!(srcAttr in assets)) throw new Error('build: missing asset text for script "' + srcAttr + '"');
           assertSafe(srcAttr, assets[srcAttr]);
           out += openTag.replace(/\s+src="[^"]*"/i, '').replace(/^<script/i, '<script data-inline-src="' + srcAttr + '"') + assets[srcAttr] + '</script>';
           assetNames.push(srcAttr);
-        } else if (srcAttr) {
-          out += src.slice(start, closeEnd); // non-local src (CDN/data): verbatim
+        } else if (hasAttr(openTag, 'src')) {
+          refuseUnread(openTag, 'src'); // another spelling, or a source that is not local
         } else {
           var nm = 'inline:script:' + ci++;
           assertSafe(nm, body);
