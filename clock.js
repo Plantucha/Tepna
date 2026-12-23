@@ -834,11 +834,11 @@
       _dTotal++;
       if (dc > _dTop) _dTop = dc;
       var nk = Math.round((pts[dq].d - pts[dq - 1].d) * 1e6);
-      _nsTally[nk] = (_nsTally[nk] || 0) + 1;
+      _nsTally[nk] = (_nsTally[nk] || 0) + 1; // absence-ok: a count starts at zero
     }
     var _nsTop = 0;
     for (var gk in _nsTally) {
-      var gc = _nsTally[gk] + Math.max(_nsTally[+gk - 1] || 0, _nsTally[+gk + 1] || 0);
+      var gc = _nsTally[gk] + Math.max(_nsTally[+gk - 1] || 0, _nsTally[+gk + 1] || 0); // absence-ok: an unseen delta has the count zero
       if (gc > _nsTop) _nsTop = gc;
     }
     var drawnShare = _dTotal > 0 ? _dTop / _dTotal : 0;
