@@ -20,7 +20,7 @@
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
      experimental : Welltory-style composites — Energy/Focus/Coherence scores, rMSSD vs baseline,
-                    ANS SNS/PSNS, balances, EFC, CRS, ABS, OTR, health
+                    ANS SNS/PSNS, balances, EFC, ABS, OTR, health
      heuristic    : population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE pulsedex-render.js.
@@ -227,8 +227,6 @@
     psnsBal: { label: 'PSNS bal', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HF/LF-based parasympathetic ratio — composite' },
     abs: { label: 'ABS', unit: '', goodDirection: 'neutral', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
     efc: { label: 'EFC Ready', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Energy×0.4 + Focus×0.3 + Coherence×0.3 — composite readiness' },
-    crs: { label: 'Cardiac CRS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: '(Coh·rMSSD·pNN50)/Stress×1000 — internal composite' },
-    sfg: { label: 'Stress-Focus', unit: '', goodDirection: 'neutral', depth: 'research', evidence: 'experimental', cite: 'Stress−Focus gap — composite' },
     fe: { label: 'Focus Effic', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Focus/(SNS+1) — composite' },
     pnse: { label: 'PNS Effic', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'rMSSD/(SDNN·pNN50) — composite' },
     otr: { label: 'OTR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Overtraining-risk proxy — composite' },
@@ -465,8 +463,6 @@
     abs: 'abs',
     'efc ready': 'efc',
     'efc readiness': 'efc',
-    'cardiac crs': 'crs',
-    'stress-focus': 'sfg',
     'focus effic': 'fe',
     'pns effic': 'pnse',
     otr: 'otr',

@@ -218,10 +218,10 @@ const pxVsBaseline = (r, hist) => {
 };
 const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
 
-// ── HERO: rMSSD ───────────────────────────────────────────────────────────────
+// ── HERO: HRV of this reading ───────────────────────────────────────────────────────────────
 /* The hero showed the HRV Score and a training advice that read that score alone. The owner removed the
-   score (2026-12-23, #19919), so the advice has no input. The card shows the measured rMSSD, its badge and
-   its band, and it gives no advice. */
+   score (2026-12-23, #19919), so the advice has no input. The card has no headline
+   number now. It shows the measured subscores with their badges, and it gives no advice. */
 function renderHeroPx(r) {
   const wrap = document.getElementById('heroWrap');
   if (!wrap || !r) return;
@@ -229,13 +229,10 @@ function renderHeroPx(r) {
   /* ∅ A refused whole record (`hrvReason`, `pulsedex-app.js`) has no rMSSD, and absence earns no band. */
   const _noValue = rm == null || !isFinite(rm);
   const hold = pdGradeHold(r);
-  const band = _noValue || hold ? 'neutral' : pdBand('rmssd', rm);
-  const color = band === 'ok' ? 'good' : band;
   /* The tier NAMES the fault, and the faults are different (PU-1). `pdNotScored` owns both the tier
      and the sentence under it, so the two cannot name different causes (368 B1). */
   const refusal = _noValue ? pdNotScored(r.hrvReason) : null;
-  const tier = refusal ? refusal.tier : hold ? hold.tier : 'Reference band ' + pdNorm('rmssd') + ' ms';
-  const cssColor = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text3)' : 'var(--status-concern)';
+  const tier = refusal ? refusal.tier : hold ? hold.tier : '';
 
   const hist = pxHistory();
   const vsBase = pxVsBaseline(r, hist);
@@ -247,6 +244,7 @@ function renderHeroPx(r) {
       : 'Beat-to-beat variability of this reading. Compare it with your own earlier readings, taken at the same time of day.';
 
   const subs = [
+    { v: _noValue ? null : rm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => pdBand('rmssd', v) },
     { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => pdBand('sdnn', v) },
     { v: vsBase.v, fmt: (v) => v.toFixed(2), label: 'rMSSD vs baseline', cls: pxVsBaselineBand }
   ];
@@ -279,11 +277,10 @@ function renderHeroPx(r) {
 
   wrap.classList.add('show');
   wrap.innerHTML =
-    `<div class="readiness-hero" style="--readiness-color:${escapeHTML(cssColor)}">` +
-    `<div class="readiness-hero-label">rMSSD</div>` +
+    `<div class="readiness-hero" style="--readiness-color:var(--text3)">` +
+    `<div class="readiness-hero-label">HRV of this reading</div>` +
     (dateStr ? `<div class="readiness-date-badge">${escapeHTML(dateStr)} · ${escapeHTML(r.modeLabel || '')}</div>` : '') +
-    `<div class="readiness-score" style="color:${cssColor}">${_noValue ? '—' : rm.toFixed(0) + ' ms'}</div>` +
-    `<div class="readiness-tier">${tier}</div>` +
+    (tier ? `<div class="readiness-tier">${tier}</div>` : '') +
     (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
     `<div class="readiness-note">${note}</div>` +
     /* PZ-1 (257 F3) — THE HERO STATES THE SHARE OF BEATS THE CLEANER WROTE. A value over a night
@@ -298,8 +295,6 @@ function renderHeroPx(r) {
        stands beside it whenever the Coverage row does not grade it ok. */
     (['warn', 'bad'].includes(pdKeptGrade(r)) ? `<div class="readiness-note" data-kept-share="1">${evBadge('Coverage')} Recording kept: ${pdKeptPct(r)} %</div>` : '') +
     (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
-    // DEEP-AUDIT §21 — the hero number carries the disc of the metric it prints.
-    `<span class="ev-corner">${evBadge('rMSSD')}</span>` +
     `</div>`;
 }
 

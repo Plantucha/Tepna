@@ -417,9 +417,7 @@
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
   const PD_WHOLE_ON_SHORT =
-    'ln(rMSSD)|Baevsky SI|Stress est|HRV Score|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|Cardiac CRS|ABS|Stress-Focus|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Stress|Energy|SDNN Z|Recov Index'.split(
-      '|'
-    );
+    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split('|');
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -662,18 +660,14 @@
     };
   }
   // Welltory-style composite estimates — calibrated to 30+ Welltory readings (least-squares)
-  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. These five used to reach a number from nulls:
-     `stressEst(null, null)` read 107.68 and clamped to 100 (maximum stress), `hrvEst` 0, `energyEst`
+  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. These three used to reach a number from nulls: `energyEst`
      1, `focusEst` 0 because `Math.log(0)` is −Infinity, and `cohEst` NaN — or 100 over a zero SD,
      where `rm / 0` is Infinity. Each one is a published surface (`PulseDex._bare`), and a caller
      outside this file cannot tell a fabricated 100 from a measured one. Each guards the arguments it
-     READS, so `hrvEst` still answers from rMSSD alone. The two in-tree call sites keep their own
+     READS. The estimates of stress and of the HRV Score left on 2026-12-22 (#19919): each one was a
+     line on SDNN and rMSSD with no source. Do not bring them back. The two in-tree call sites keep their own
      `_hrvRefused` arm: it names the refusal in `hrvReason`, and the suite pins its shape. */
   const _estOk = (v) => typeof v === 'number' && isFinite(v);
-  function stressEst(sd, rm) {
-    if (!_estOk(sd) || !_estOk(rm)) return null;
-    return Math.round(Math.max(0, Math.min(100, 107.68 - 0.2525 * sd - 1.2295 * rm)));
-  } // R²=0.92 vs Welltory Stress(HRV)
   function energyEst(sd, rm) {
     if (!_estOk(sd) || !_estOk(rm)) return null;
     return Math.round(Math.max(0, Math.min(100, 1.27 + 0.4314 * sd + 0.485 * rm)));
@@ -811,19 +805,15 @@
     return { frac: +frac.toFixed(3), strong: strongShare >= 0.5, strongShare: +strongShare.toFixed(3), windows: fr.length };
   }
   /* AN UNCOMPUTABLE INDEX IS `null`, NEVER 0 (DEEP-AUDIT-V §2.6 F16 — bug class 3).
-     These three shared one shape: a divide-by-zero / absent-input guard whose fallback was `0`, and
-     for every one of them 0 is a MEANINGFUL point on the scale the renderer grades against. So
+     These two share one shape: a divide-by-zero / absent-input guard whose fallback was `0`, and
+     for each of them 0 is a MEANINGFUL point on the scale the renderer grades against. So
      "cannot be computed" arrived at the user as a confident reading, at the wrong end:
          siCalc  0  -> "Baevsky SI 0"  graded ok   (<150 is ok)
-         crsIdx  0  -> "Cardiac CRS 0" graded bad  (>0.05 is ok)
          absIdx  0  -> "ABS 0.000"     graded ok   — the EXACT CENTRE of its -1..+1 scale,
                                         i.e. "perfectly balanced", from no measurement at all
      `absIdx` is the sharpest: `ansBalance` DELIBERATELY returns {sns:null, psns:null} when the
      HF/LF estimate is unusable, and `null + null === 0` is falsy, so the honest null upstream was
-     converted straight back into a fabricated reading one line later.
-     Note `crsIdx`'s guard also fires on a REAL stress of 0 (maximum relaxation — `stressEst` clamps
-     to [0,100] and genuinely reaches it), which the old code mapped to the WORST grade. Null is
-     right there too: the ratio is undefined, not zero. */
+     converted straight back into a fabricated reading one line later. */
   function siCalc(amo, mo, mx) {
     return mo && mx ? amo / (2 * (mo / 1000) * (mx / 1000)) : null;
   } // Baevsky SI — Mo & MxDMn in SECONDS (Welltory units)
@@ -833,9 +823,6 @@
   // surfaced card). Do not reintroduce — the render rows, CSV columns and result fields are gone too.
   function efcIdx(en, fo, co) {
     return en * 0.4 + fo * 0.3 + co * 0.3;
-  }
-  function crsIdx(co, rm, pn, st) {
-    return st ? (co * rm * pn) / (st * 1000) : null; // see siCalc — undefined, not zero
   }
   function absIdx(ps, sn) {
     // Present-gate on the INPUTS, not on their sum: `null + null === 0` is falsy, which is exactly
@@ -3564,8 +3551,7 @@
            (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
            composites compute from the median over the windows the run did not touch. The earlier
            form kept those windows, and a median over them held intervals this file manufactured.
-       Feeding null into the estimators fabricates: stressEst → 100 (the
-       1.2295*null term vanishes into the clamp), hrvEst → 0, energyEst → 1, focusEst → 0,
+       Feeding null into the estimators fabricates: energyEst → 1, focusEst → 0,
        cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
        below) explains it. */
     const _hrvRefused = cRm == null || cSd == null;
@@ -4321,7 +4307,6 @@
     lfHf,
     nu,
     ansBalance,
-    stressEst,
     energyEst,
     focusEst,
     cohEst,
@@ -4332,7 +4317,6 @@
     periodicBreathingIndex,
     siCalc,
     efcIdx,
-    crsIdx,
     absIdx,
     linfit,
     dfaAlpha1,
