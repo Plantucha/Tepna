@@ -242,3 +242,11 @@ def test_the_age_is_read_against_the_wall_clock_when_no_reference_is_given(tmp_p
     f.write_text(json.dumps({"rows": [_row(at=_dt.datetime.now().isoformat(timespec="seconds"))]}))
     out = heap_series.read_heap_series(str(f))
     assert out["file"]["ageHours"] is not None and abs(out["file"]["ageHours"]) < 0.1
+
+
+def test_the_series_carries_why_a_run_ended_early():
+    """A short series and a run that stopped itself look the same without this. An older file never said."""
+    halt = {"at": "2026-12-23T01:00:00", "reason": "capture-stalls", "limit": 3, "stalls": {"ring": 3}}
+    assert heap_series.series({"rows": [], "stopped": halt})["stopped"] == halt
+    assert heap_series.series({"rows": []})["stopped"] is None
+    assert heap_series.series({})["stopped"] is None

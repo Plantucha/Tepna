@@ -49,7 +49,7 @@ def _capture_is_live(monkeypatch, grow=0):
     `grow` allocates inside the interval, which is what the growth plant needs."""
     capture.STATUS["recording"] = True
 
-    async def no_wait(_s, poll_s=10.0):
+    async def no_wait(_s, poll_s=10.0, until=None):
         if grow:
             _GROWN.extend([[i, i + 1] for i in range(grow)])
         return False, True
@@ -275,7 +275,7 @@ def test_a_stop_MID_window_still_stops_tracing_and_disarms(tmp_path, monkeypatch
     _capture_is_live(monkeypatch)
     calls = {"n": 0}
 
-    async def stop_on_second(_s, poll_s=10.0):
+    async def stop_on_second(_s, poll_s=10.0, until=None):
         calls["n"] += 1
         return calls["n"] > 1, True
 
@@ -701,3 +701,113 @@ def test_PLANT_heap_probe_RETURNS_without_tracing_when_no_request_is_present(tmp
     _run(capture.heap_probe({"heap_probe": {"enabled": True}}, str(tmp_path)))
     assert tracemalloc.is_tracing() == was_tracing, "an unrequested start must not begin tracing"
     assert not list(tmp_path.glob("heap-probe.json")), "and it must write no report"
+
+
+# ── THE SELF-STOP — the probe yields to the night at the third capture stall ──────────────────────
+# Tracing raised the loop stalls 19-fold on the one night that measured it, and a run lasts hours with
+# nobody watching. These pin that it ends itself, that only stalls of the TRACED window count, and that
+# the report says why it is short.
+
+
+def _stall(device, n=1):
+    for _ in range(n):
+        capture.blestats.retried(device, "stalled")
+
+
+@pytest.fixture
+def _no_retries():
+    capture.blestats.reset()
+    yield
+    capture.blestats.reset()
+
+
+def _probe_with_stalls(tmp_path, monkeypatch, per_interval, snapshots=4):
+    """Run the probe over a REAL `_sleep_watching_capture`. `per_interval[i]` lists the devices that stall
+    in the first poll of interval i. Returns the report and the number of polls slept."""
+    capture.STATUS["recording"] = True
+    polls = {"n": 0}
+    arm = {"done": False}
+
+    async def poll(_s):
+        if not arm["done"]:  # the start_after wait, before tracing
+            arm["done"] = True
+            return False
+        i, at = divmod(polls["n"], 6)  # 60 s intervals over 10 s polls
+        polls["n"] += 1
+        if at == 0 and i < len(per_interval):
+            for dev in per_interval[i]:
+                _stall(dev)
+        return False
+
+    monkeypatch.setattr(capture, "_stop_or_sleep", poll)
+    (tmp_path / "heap-probe.request").write_text("t")
+    cfg = {"heap_probe": {"enabled": True, "start_after_min": 0, "interval_min": 1, "snapshots": snapshots}}
+    _run(capture.heap_probe(cfg, str(tmp_path)))
+    return json.loads((tmp_path / "captures" / capture.HEAP_PROBE_NAME).read_text()), polls["n"]
+
+
+def test_the_probe_STOPS_at_the_third_capture_stall(tmp_path, monkeypatch, caplog, _no_retries):
+    """One stall in interval 1, two more in interval 2: one row was taken, and the run ends in the first
+    poll of interval 2 rather than at its end. Tracing is off, and the report names the reason."""
+    was = tracemalloc.is_tracing()
+    with caplog.at_level("WARNING"):
+        out, polls = _probe_with_stalls(tmp_path, monkeypatch, [["ring"], ["ring", "strap"]])
+    assert len(out["rows"]) == 1, "the row taken before the stop stays"
+    assert polls == 7, "six polls of interval 1, then one: the stop does not wait for the snapshot"
+    at = out["stopped"].pop("at")
+    assert capture._dt.datetime.fromisoformat(at), "the stop carries a stamp"
+    assert out["stopped"] == {"reason": "capture-stalls", "limit": 3, "stalls": {"ring": 2, "strap": 1}}
+    assert "STOPPED at 3 capture stall(s)" in caplog.text and "1 of 4 snapshot(s)" in caplog.text
+    assert tracemalloc.is_tracing() == was and capture.gc_snapshot()["installed"] is False
+
+
+def test_two_stalls_do_not_stop_it(tmp_path, monkeypatch, _no_retries):
+    out, _ = _probe_with_stalls(tmp_path, monkeypatch, [["ring"], ["ring"]], snapshots=3)
+    assert len(out["rows"]) == 3 and out["stopped"] is None
+
+
+def test_a_stall_BEFORE_tracing_does_not_count(tmp_path, monkeypatch, _no_retries):
+    """The counter runs from the start of the daemon. An evening with nine stalls must not end a run that
+    has seen none, and those nine must not appear in the record of the run that did end."""
+    _stall("ring", 9)
+    out, _ = _probe_with_stalls(tmp_path, monkeypatch, [["ring", "ring"]], snapshots=2)
+    assert len(out["rows"]) == 2 and out["stopped"] is None
+    (tmp_path / "b").mkdir()
+    out, _ = _probe_with_stalls(tmp_path / "b", monkeypatch, [["strap"] * 3], snapshots=2)
+    assert out["rows"] == [] and out["stopped"]["stalls"] == {"strap": 3}, "ring had none in this window"
+
+
+def test_only_a_STALL_counts_and_no_other_wait(_no_retries):
+    """A device on its charger or off the finger retries all night by design."""
+    for why in ("charging", "not_worn", "backoff"):
+        for _ in range(5):
+            capture.blestats.retried("ring", why)
+    assert capture.stalled_waits() == {} and capture.heap_stall_stop({}) is None
+
+
+def test_the_counter_is_fed_by_the_wait_the_runners_take(monkeypatch, _no_retries):
+    """The word `stalled` is spelled at the runners' call sites, and the probe reads that word back."""
+
+    async def at_once(_s):
+        return None
+
+    monkeypatch.setattr(capture.asyncio, "sleep", at_once)
+    _run(capture._retry_sleep("ring", capture._STALL_RECONNECT_S, "stalled", 0))
+    assert capture.stalled_waits() == {"ring": 1}
+    src = capture.__loader__.get_source("capture")
+    assert src.count('_STALL_RECONNECT_S, "stalled", attempt)') == 4, "each of the four runners names its stall"
+
+
+def test_the_sleep_without_an_until_runs_its_whole_length(monkeypatch):
+    polls = []
+
+    async def poll(s):
+        polls.append(s)
+        return False
+
+    monkeypatch.setattr(capture, "_stop_or_sleep", poll)
+    capture.STATUS["recording"] = True
+    assert _run(capture._sleep_watching_capture(25.0)) == (False, True) and polls == [10.0, 10.0, 5.0]
+    polls.clear()
+    assert _run(capture._sleep_watching_capture(25.0, until=lambda: len(polls) == 2)) == (False, True)
+    assert polls == [10.0, 10.0], "it ends within one poll of the condition"

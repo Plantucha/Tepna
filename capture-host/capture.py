@@ -15689,6 +15689,41 @@ def heap_report_row(
     }
 
 
+#: The probe stops tracing at this many capture stalls. A STALL here is a session that the stall watchdog
+#: tore down because its streams went silent: the wait `_retry_sleep` publishes as `stalled`. It is NOT
+#: `loop_monitor`'s 100 ms count. Tracing alone raised that one to 737 in 116 min, so it reaches three
+#: in the first minute of every run and would stop each run before its first row.
+_HEAP_STALL_LIMIT = 3
+
+
+def stalled_waits() -> dict[str, int]:
+    """Per device, how many times a runner re-negotiated after a stall since the daemon started. It reads
+    the counter `_retry_sleep` already feeds, so the four runners need no second one."""
+    return {dev: why["stalled"] for dev, why in blestats.snapshot()["retries"].items() if "stalled" in why}
+
+
+def heap_stall_stop(base: dict[str, int]) -> dict | None:
+    """The reason to stop tracing NOW, or None. `base` is `stalled_waits()` from before tracing began, so
+    a stall of the evening does not count against the probe. The counts are per device: three stalls of
+    one unworn strap and one stall each of three devices stop the probe alike, and the record tells the
+    two apart."""
+    since = {dev: n - base.get(dev, 0) for dev, n in stalled_waits().items() if n > base.get(dev, 0)}
+    if sum(since.values()) < _HEAP_STALL_LIMIT:
+        return None
+    return {"reason": "capture-stalls", "limit": _HEAP_STALL_LIMIT, "stalls": since}
+
+
+def _write_heap_report(path: str, rows: list, stopped: dict | None) -> None:
+    """The whole report, atomically. `stopped` is None for a run that is still open or ran to its end."""
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w") as _f:
+            json.dump({"schema": "tepna.heap-probe/1", "rows": rows, "stopped": stopped}, _f, indent=2)
+        os.replace(path + ".tmp", path)  # atomic — Wren reads this while the window is open
+    except Exception as _e:  # noqa: BLE001 — evidence never takes capture down
+        log.warning("heap probe: could not write %s: %r", path, _e)
+
+
 async def heap_probe(cfg: dict, root: str):
     """WHAT ACCUMULATES: tracemalloc, armed on demand, comparing two snapshots an hour apart.
 
@@ -15713,7 +15748,10 @@ async def heap_probe(cfg: dict, root: str):
     therefore inflated — they indicate, they do not measure. The count does not have that problem.
 
     OFF by default; arming is the owner's restart. Every snapshot is written as it is taken rather than
-    at the end, so a daemon that restarts mid-window leaves the rows it did reach instead of nothing."""
+    at the end, so a daemon that restarts mid-window leaves the rows it did reach instead of nothing.
+
+    IT ENDS ITSELF at the third capture stall (`_HEAP_STALL_LIMIT`), within one 10 s poll, and the report
+    carries `stopped` with the count per device. A run lasts hours and nobody watches it."""
     hcfg = cfg.get("heap_probe") or {}
     # The literal is WRITTEN OUT, not left implicit, so the schema scan can compare it against
     # `settings_schema.SETTINGS["heap_probe.enabled"]`. It had to be dropped when that scan was keyed on
@@ -15770,6 +15808,7 @@ async def heap_probe(cfg: dict, root: str):
         log.info("heap probe: request gone before tracing (%s); tracemalloc stays off", req)
         return
     log.info("heap probe: request consumed (%s) — this run is one-shot", req)
+    stall_base = stalled_waits()  # BEFORE tracing: only a stall of the traced window counts
     already = tracemalloc.is_tracing()
     if not already:
         tracemalloc.start(1)  # ONE frame: the allocation site is the container
@@ -15780,11 +15819,28 @@ async def heap_probe(cfg: dict, root: str):
     _census = DecodeCensus()
     _census.install()
     log.info("heap probe: tracing (gc pass timer armed=%s, tracemalloc was already on=%s)", armed, already)
-    rows, prev = [], None
+    rows: list[dict] = []
+    prev = None
     try:
         for i in range(snapshots):
-            stopped, covered = await _sleep_watching_capture(interval_s)
+            stopped, covered = await _sleep_watching_capture(
+                interval_s, until=lambda: heap_stall_stop(stall_base) is not None
+            )
             if stopped:
+                return
+            # THE PROBE YIELDS TO THE NIGHT. Its cost lands on the loop every stream shares, so it ends at
+            # the third capture stall whether or not it caused them. It takes no last snapshot: a snapshot
+            # holds the loop, and the loop is what the streams need back. The rows so far stay.
+            halt = heap_stall_stop(stall_base)
+            if halt is not None:
+                _write_heap_report(path, rows, {"at": _now().isoformat(timespec="seconds"), **halt})
+                log.warning(
+                    "heap probe: STOPPED at %d capture stall(s) %s — %d of %d snapshot(s) taken, no re-arm",
+                    sum(halt["stalls"].values()),
+                    halt["stalls"],
+                    len(rows),
+                    snapshots,
+                )
                 return
             snap = tracemalloc.take_snapshot()
             traced, peak = tracemalloc.get_traced_memory()
@@ -15804,13 +15860,7 @@ async def heap_probe(cfg: dict, root: str):
                     live_streams=_live_streams(),
                 )
             )
-            try:
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path + ".tmp", "w") as _f:
-                    json.dump({"schema": "tepna.heap-probe/1", "rows": rows}, _f, indent=2)
-                os.replace(path + ".tmp", path)  # atomic — Wren reads this while the window is open
-            except Exception as _e:  # noqa: BLE001 — evidence never takes capture down
-                log.warning("heap probe: could not write %s: %r", path, _e)
+            _write_heap_report(path, rows, None)
             log.info(
                 "heap probe: snapshot %d/%d — %.1f MB traced, %d gc-tracked objects, %d growth rows",
                 i + 1,
@@ -15846,12 +15896,14 @@ async def _await_first_capture(poll_s: float = 10.0) -> bool:
     return True
 
 
-async def _sleep_watching_capture(seconds: float, poll_s: float = 10.0):
+async def _sleep_watching_capture(seconds: float, poll_s: float = 10.0, until=None):
     """Sleep an interval in chunks, reporting `(stopped, saw_capture)`.
 
     Sleeping the whole interval in one call would leave the row unable to say whether anything streamed
     during it — and an interval with no capture produces an empty growth diff that reads exactly like a
-    clean one. Chunked, the row can carry `covered_capture` and decline to be read as a measurement."""
+    clean one. Chunked, the row can carry `covered_capture` and decline to be read as a measurement.
+
+    `until` ends the sleep early, within one `poll_s`, when it returns true. The caller asks again why."""
     saw = bool(STATUS.get("recording"))
     remaining = seconds
     while remaining > 0:
@@ -15860,6 +15912,8 @@ async def _sleep_watching_capture(seconds: float, poll_s: float = 10.0):
             return True, saw
         remaining -= step
         saw = saw or bool(STATUS.get("recording"))
+        if until is not None and until():
+            break
     return False, saw
 
 

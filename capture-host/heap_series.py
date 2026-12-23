@@ -150,6 +150,7 @@ def series(doc) -> dict:
             "points": None,
             "rates": None,
             "rowsUnreadable": None,
+            "stopped": None,
             "reason": "the probe file carries no `rows` list, so nothing was read — which is not an empty series",
         }
     points = [p for p in (probe_point(r) for r in rows) if p is not None]
@@ -160,6 +161,9 @@ def series(doc) -> dict:
         "points": points,
         "rates": rates(points),
         "rowsUnreadable": len(rows) - len(points),
+        # Why the run ended before its last snapshot, as the probe recorded it. None for a run that is
+        # still open, ran to its end, or predates the field.
+        "stopped": doc.get("stopped"),
         "reason": None,
     }
 
@@ -183,6 +187,7 @@ def _no_series(file: dict) -> dict:
         "points": None,
         "rates": None,
         "rowsUnreadable": None,
+        "stopped": None,
         "reason": file["reason"],
         "file": file | {"lastRunTMs": None, "ageHours": None},
     }

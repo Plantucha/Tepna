@@ -775,7 +775,11 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 387 → 388 on 2026-12-23 (a lost clock read does not cost the clock set, board #21296): the closure
     # `_set_and_read` in `sync_device_time`, because two links can now run it. +1, the whole delta.
     # `tests/test_capture_runners.py` drives both. `moduleFunctionsAtDeclaration` stays where it is.
-    assert n == 388, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 388 → 391 on 2026-12-23 (the heap probe ends itself at the third capture stall, board #21406):
+    # `stalled_waits`, `heap_stall_stop` and `_write_heap_report`, which `tests/test_heap_probe.py` drives
+    # directly and through the probe. +3, the whole delta. `moduleFunctionsAtDeclaration` stays where it
+    # is, per the note above.
+    assert n == 391, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():
