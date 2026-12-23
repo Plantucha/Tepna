@@ -1131,7 +1131,7 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="mi"><span class="ma">IEI</span><span class="mf">Inter-Event Interval (mean / SD)</span></div>
     <span class="mt tr">Research</span>
   </div>
-  <p class="md">Mean and standard deviation of the QUIET interval between consecutive desaturation events (seconds) &#x2014; measured from the end of one event to the start of the next, so it excludes the events&rsquo; own durations and is <em>not</em> a nadir-to-nadir cycle length. Regular IEI (low SD) with a period matching the clinical CS range (40&#x2013;90 s) supports a periodic breathing pattern. Highly variable IEI favours obstructive fragmentation.</p>
+  <p class="md">Mean and standard deviation of the QUIET interval between consecutive desaturation events (seconds) &#x2014; measured from the end of one event to the start of the next, so it excludes the events&rsquo; own durations and is <em>not</em> a nadir-to-nadir cycle length. Regular IEI (low SD) with a period matching the clinical CS range (40&#x2013;90 s) supports a periodic breathing pattern. Highly variable IEI favours obstructive fragmentation. The page gives a pattern label only from 8 of these values; below that it shows the count.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">IEI_i = start_i &#x2212; (start_{i&#x2212;1} + duration_{i&#x2212;1})&#x000A;mean/SD over all positive intervals&#x000A;NB a cycle length would include the event durations; this does not, so compare it with the clinical CS range only with that in mind</div>
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>IEI SD (s)</th><th>Pattern</th></tr><tr class="ok"><td>< 15</td><td class="nr">Regular spacing &#x2014; PB/CS pattern</td></tr><tr class="wn"><td>15 &#x2013; 40</td><td class="nr">Semi-regular</td></tr><tr class="bd"><td>> 40</td><td class="nr">Irregular &#x2014; obstructive or mixed</td></tr></table></div>
@@ -1151,7 +1151,7 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="mi"><span class="ma">Desaturation Asymmetry</span><span class="mf">Dip&#x2013;Recovery Slope Ratio</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">Ratio of absolute mean dip slope to absolute mean recovery slope. Values &gt;1.5 indicate the SpO&#x2082; falls faster than it recovers &#x2014; characteristic of abrupt obstructive apneas. Values &lt;0.7 indicate slow descent with rapid recovery &#x2014; more consistent with central/hypoventilation events.</p>
+  <p class="md">Ratio of absolute mean dip slope to absolute mean recovery slope. Values &gt;1.5 indicate the SpO&#x2082; falls faster than it recovers &#x2014; characteristic of abrupt obstructive apneas. Values &lt;0.7 indicate slow descent with rapid recovery &#x2014; more consistent with central/hypoventilation events. The page gives a pattern label only from 8 of these values; below that it shows the count.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">DesatAsym = |meanDipSlope| / |meanRecSlope|</div>
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>Asymmetry</th><th>Pattern</th></tr><tr class="bd"><td>> 1.5</td><td class="nr">Abrupt obstructive &#x2014; fast drop, slow rise</td></tr><tr class="ok"><td>0.7 &#x2013; 1.5</td><td class="nr">Symmetric &#x2014; normal</td></tr><tr class="wn"><td>< 0.7</td><td class="nr">Gradual central &#x2014; slow drop, fast rise</td></tr></table></div>
@@ -1686,7 +1686,7 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="mi"><span class="ma">Breathing Irregularity CV (biCV)</span><span class="mf">CV of Inter-Nadir Intervals</span></div>
     <span class="mt tr">Research</span>
   </div>
-  <p class="md">Coefficient of variation of the inter-nadir interval series (see IEI above), expressed as a percentage. Identical source data as Recovery CV &#x2014; presented here in the sleep section as a sleep-breathing regularity summary. Low biCV with IEI in the CS range is the strongest pattern indicator for Cheyne&#x2013;Stokes.</p>
+  <p class="md">Coefficient of variation of the inter-nadir interval series (see IEI above), expressed as a percentage. Identical source data as Recovery CV &#x2014; presented here in the sleep section as a sleep-breathing regularity summary. Low biCV with IEI in the CS range is the strongest pattern indicator for Cheyne&#x2013;Stokes. The page gives a pattern label only from 8 of these values; below that it shows the count.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">biCV = SD(IEI) / mean(IEI) &times; 100</div>
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>biCV (%)</th><th>Pattern</th></tr><tr class="ok"><td>< 30</td><td class="nr">Regular &#x2014; cyclic PB/CS</td></tr><tr class="wn"><td>30 &#x2013; 60</td><td class="nr">Variable</td></tr><tr class="bd"><td>> 60</td><td class="nr">Irregular &#x2014; obstructive dominant</td></tr></table></div>

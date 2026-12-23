@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e16b2e0ab2ad" data-compute-hash="845c5c1bc704">
+<html lang="en" data-manifest-hash="c91ba7652f0f" data-compute-hash="94ac149147ec">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9spMQjSBkC1BFM8+7dVK9WFBX4MxGEagitud/af6csY=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-CcT3egOu7pQ9KlF6YnmRrgEcYoTUcql6uekC2pZCjIc=' 'sha256-FpK+UPofRzWQsjw6RAx9BeT4UnRBHJlWp1uwNwqmXwk=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IF5hIovyksgvyA5bkHai7Pnjb2Z+8l41i/qwhB8Z1KQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-wV/EclmKdKtBHNvP4fQzGreFDvz3VfiW0CUlx7O5Ims=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+nlRGV0ILVCtcnLDQysDJuqrJ4G0Lq+FDAMw0l9xkOE=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7kXKQeFE7Xmbe87rAjpgqq0zxx/8lX1bhdtsI9k8934=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FpK+UPofRzWQsjw6RAx9BeT4UnRBHJlWp1uwNwqmXwk=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LPt8z0s6xdkal55OBDP6zAT12/1an6mPGaT04BdvIhg=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dqoE/z4SSy1clK+mfNgcc34pcYX2FW8/ESGQNFMQDC4=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v3.13.0</title>
@@ -262,6 +262,20 @@
   --content-max: 1300px;
   --grid-max:    1500px;
 
+  /* ── Status: HUE AND GLYPH, never hue alone (DESIGN-TOKENS §2) ──
+     The glyph is part of each token's meaning, and no two states share one. */
+  --st-ok:    var(--green);            /* ✓ complete or passed */
+  --st-part:  var(--amber);            /* ◐ partial */
+  --st-low:   var(--red);              /* ✕ short or failed */
+  --st-rec:   var(--teal);             /* ● present, coverage not measured */
+  --st-unk:   var(--text3);            /* ? not measured yet */
+  --st-hatch: rgba(255,255,255,.10);   /* – absent: hatched, never an empty bar that reads as 0 */
+  --st-track: rgba(255,255,255,.07);   /* the empty track of a bar */
+  --st-hover: rgba(61,224,208,.06);
+  --bar-h:    8px;
+  --cell-r:   8px;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   /* ── Spec aliases ── */
   --bg-main:          var(--bg);
   --bg-surface:       var(--surface);
@@ -297,6 +311,11 @@ body.light {
   --dim:       #44586E;
   --glow-teal: rgba(61,224,208,.18);
   --glow-blue: rgba(88,166,255,.14);
+  /* --st-unk is set again here: an alias declared on :root keeps the dark --text3. */
+  --st-unk:    var(--text3);
+  --st-hatch:  rgba(0,0,0,.10);
+  --st-track:  rgba(0,0,0,.08);
+  --st-hover:  rgba(14,158,145,.08);
 }
 
 
@@ -3616,6 +3635,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   if (window.GangliorProvenance) return;
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
   var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
+  var _noted = new WeakSet(); // the File objects already recorded
+  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
   var _buildHash = null,
     _buildPromise = null;
 
@@ -3757,11 +3778,54 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
   // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
   // written as null beside `origin` (Tern batch 85 L1, I3).
+  function _hashOf(key, content) {
+    var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
+    (_hashes[key] = _hashes[key] || []).push(h);
+    return h.p;
+  }
+  /* A second File object under a known key. It is a second input only when its content hash differs from
+     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
+     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
+  function _noteTwin(key, content) {
+    if (content == null) return;
+    var prior = (_hashes[key] || []).slice();
+    var first = _inputs[key];
+    var own = _hashOf(key, content);
+    var kind = typeof content === 'string' ? 'text' : 'bytes';
+    if (!prior.length || prior[0].kind !== kind) return;
+    var same = prior.filter(function (x) {
+      return x.kind === kind;
+    });
+    own.then(function (h) {
+      var i = 0;
+      var next = function () {
+        if (i < same.length) {
+          same[i++].p.then(function (q) {
+            if (h && q && q !== h) next();
+          });
+          return;
+        }
+        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
+        delete twin.sha256Reason;
+        _inputs[key + '|' + twin.sha256] = twin;
+      };
+      next();
+    });
+  }
   function noteInput(file, content, opts) {
     try {
       if (!file) return;
       var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
-      if (_inputs[key]) return;
+      /* One File is read more than once, by FileReader and by Blob.text(), and stays one input. Two File
+         objects with one name, size and modified time can be two files: a copy tool writes such pairs. */
+      if (typeof file === 'object') {
+        if (_noted.has(file)) return;
+        _noted.add(file);
+      }
+      if (_inputs[key]) {
+        _noteTwin(key, content);
+        return;
+      }
       var generated = !!opts && opts.origin === 'generated';
       var rec = {
         name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
@@ -3776,7 +3840,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         return;
       }
       rec.sha256Reason = 'pending';
-      sha256(content).then(function (h) {
+      _hashOf(key, content).then(function (h) {
         if (h) {
           rec.sha256 = h.slice(0, 16);
           delete rec.sha256Reason;
@@ -5131,9 +5195,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     };
     var clean = [],
       open = [];
+    /* A segment this writer cannot place is counted in `nRefused`. Skipped in silence, one usable part
+       beside one unusable part read null, and a reader takes null as a contiguous record. */
+    var nRefused = 0;
     for (var i = 0; i < segs.length; i++) {
       var s = segs[i];
-      if (!s) continue;
+      if (!s) {
+        nRefused++;
+        continue;
+      }
       var a, b;
       if (Array.isArray(s)) {
         a = s[0];
@@ -5143,7 +5213,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         b = _num(s.endMs) ? s.endMs : _num(s.durSec) && _num(a) ? a + s.durSec * 1000 : null;
       }
       // A segment with no start is not a segment.
-      if (!_num(a)) continue;
+      if (!_num(a)) {
+        nRefused++;
+        continue;
+      }
       // No end at all: the length is unknown. Keep the start as a point (see above).
       if (!_num(b)) {
         open.push(a);
@@ -5151,7 +5224,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
       // A zero/negative-length CLOSED segment is a point the caller measured as empty. It cannot
       // create overlap, and dropping it matches recSegments' own treatment of a zero length.
-      if (!(b > a)) continue;
+      if (!(b > a)) {
+        nRefused++;
+        continue;
+      }
       clean.push([a, b]);
     }
     clean.sort(function (x, y) {
@@ -5179,7 +5255,20 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       if (!inside && points[points.length - 1] !== open[o]) points.push(open[o]);
     }
     // No hole to declare ⇒ no claim to make (see above). One closed segment alone is contiguous.
-    if (merged.length + points.length < 2) return null;
+    // A refused segment is a hole this writer knows of, so the claim stands on fewer than two parts.
+    if (merged.length + points.length < 2 && !nRefused) return null;
+    if (!merged.length && !points.length) {
+      return {
+        kind: 'sparse',
+        spanSec: null,
+        segments: [],
+        recordedSec: null,
+        nWithDuration: 0,
+        n: 0,
+        nRefused: nRefused,
+        source: opts.source != null ? opts.source : null
+      };
+    }
     /** @type {Array<{ startMs: number, durSec: (number|null), _end: number }>} */
     var out = [];
     for (var q = 0; q < merged.length; q++) {
@@ -5203,7 +5292,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var spanSec = Math.round((lastMs - firstMs) / 1000),
       recordedSec = merged.length ? Math.round(recordedMs / 1000) : null;
     if (recordedSec != null && lastMs - firstMs > recordedMs && spanSec <= recordedSec) spanSec = recordedSec + 1;
-    return {
+    var block = {
       kind: 'sparse',
       spanSec: spanSec,
       segments: out.map(function (sg) {
@@ -5217,6 +5306,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       // What OPENED the holes, for a reader deciding whether to trust them. Free-form, node-supplied.
       source: opts.source != null ? opts.source : null
     };
+    // Additive: present only when a segment was refused.
+    if (nRefused) block.nRefused = nRefused;
+    return block;
   }
 
   // stripped while KEEPING: the full clinical summary (nights[]/recordings[]/… + ganglior_events[] +
@@ -5820,7 +5912,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
-      goodDirection: r.goodDirection || r.good || 'up',
+      goodDirection: r.goodDirection != null ? r.goodDirection : r.good != null ? r.good : 'up', // '' = no good direction, declared
       depth: _declared(id, 'depth', r.depth, DEPTHS.indexOf(r.depth) >= 0, 'advanced'),
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
@@ -8021,8 +8113,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     duration: { label: 'Active duration', unit: 'days', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Total active recording span — direct' },
     compression: { label: 'Compression flagged', unit: 'min', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Positional nocturnal artifact minutes — direct, held out of TBR' },
     dataConf: { label: 'Data confidence', unit: '×', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Recording data-quality confidence — direct' },
-    nocHypo: { label: 'Nocturnal hypo', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nocturnal <70 mg/dL episodes — direct detection' },
-    excursions: { label: 'Excursions', unit: '', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Slope-detected excursion count — direct' },
+    nocHypo: { label: 'Nocturnal hypo', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nocturnal <70 mg/dL episodes — direct detection' },
+    excursions: { label: 'Excursions', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Slope-detected excursion count — direct' },
     /* MET-1 — THE POSTPRANDIAL RESPONSE AND THE AGP BANDS NOW LEAVE THE NODE, SO THEY OWE A GRADE.
        `glucodex-dsp.js postprandial()` and `agp()` computed these on every record and the export
        published them ungraded, which renders a number with no badge (CLAUDE.md §🎫). Each id names
@@ -8448,7 +8540,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
        crossNight(series, opts)      → MATH   → local per node (unchanged)
        CrossNightEnvelope.build(...) → SHAPE  → this file (shared)
 
-   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION }.
+   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION, WINDOW_UNITS, … }.
    Pure; no DOM; no deps.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -8466,6 +8558,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      of trend that the test cannot measure. At n = 4 the extreme gives S = 6, z = 1.70, p = 0.089,
      which can pass. Below this n the trend label is `insufficient`. */
   const MK_MIN_N = 4;
+  /* What one item of a window can be, listed once. Every emitter in the suite states one of these, and
+     `validate` warns on any other word: a reader that groups windows by unit cannot place it. */
+  const WINDOW_UNITS = Object.freeze(['session', 'recording', 'night', 'day']);
 
   // ── Clock Contract — floating tMs rendered via getUTC* ──────────────────────
   function _p2(x) {
@@ -8486,7 +8581,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
    opts = {
      node, nodeVersion,                  // identity strings
-     unit,                               // "session" | "recording" | "night"
+     unit,                               // one of WINDOW_UNITS; absent reads "session"
      items,                              // [] of the node's per-item result objects, ANY order
      t0Of(item)        → floating tMs | null,
      weightOf(item)    → 0..1 | null   (coverage weight; `null` = UNMEASURED — see §∅ below.
@@ -8597,7 +8692,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
           zReason = 'no-dated-item';
         }
       }
-      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason, series);
       /* Additive, present only on a metric that carries its own weight: the count of the items in
          its series whose weight nobody measured. */
       if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
@@ -8707,26 +8802,44 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
      an item whose value is absent, and counts each non-empty string it returns. An absent item
      whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
      a refusal from a value the node never computed there.
-     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
-     getter publishes the bytes it published before (spec §4: an additive optional field). */
+     A definition with no `reason` can state no cause, so each of its absent items is `unexplained`.
+     It gets the block only when an item is absent: a fold of `count 3` and `n 2` then says that one
+     item left. A full series gets no block and keeps its bytes (spec §4: an additive field). */
   function _refusals(m, items) {
-    if (typeof m.reason !== 'function') return null;
+    const asks = typeof m.reason === 'function';
     const byReason = {};
     let n = 0,
       unexplained = 0;
     items.forEach((x) => {
       if (_safe(m.get(x.it)) != null) return;
-      const r = m.reason(x.it);
+      const r = asks ? m.reason(x.it) : null;
       if (typeof r === 'string' && r !== '') {
         byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
         n++;
       } else unexplained++;
     });
+    if (!asks && unexplained === 0) return null;
     return { n, byReason, unexplained };
   }
 
+  /* The two halves that `deltaFirstHalfToSecond` compares, as each engine's `bootstrapDeltaCI` cuts
+     them: the first and the last floor(n/2) of the points that HOLD the metric. An odd n leaves the
+     middle point in neither. Fourteen nights with seven values in the first week compare two parts of
+     that week, and the delta alone read as the change over the fortnight.
+     Null when the engine counted other points than these, because the cut is then not known. */
+  function _comparedHalves(points, n) {
+    if (!Array.isArray(points) || points.length !== n) return null;
+    const half = Math.floor(n / 2);
+    const span = (part) => {
+      const a = part[0].t,
+        b = part[part.length - 1].t;
+      return { n: part.length, firstT0Ms: a, lastT0Ms: b, firstDate: fmtDateUTC(a), lastDate: fmtDateUTC(b) };
+    };
+    return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st, refused, last, zSt, zReason) {
+  function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
     // A4 (Tern batch 76) — the baseline and its z may come from the dated-subject engine call.
     const zs = zSt || st;
@@ -8750,7 +8863,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       !undated && st.n != null && st.n >= 7 && st.deltaHalves != null
-        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) }
+        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)), compared: _comparedHalves(points, st.n) }
         : null;
     const out = {
       label: m.label,
@@ -8803,7 +8916,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
-    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
     if (refused) out.refused = refused;
     return out;
   }
@@ -8829,6 +8942,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     E(s.version && s.version.split('.')[0] === '1', 'unsupported major version (expected 1.x)');
     E(typeof s.engineVersion === 'string', 'schema.engineVersion missing (cannot compare trends safely)');
     E(env.window && typeof env.window === 'object', 'window block missing');
+    if (env.window && typeof env.window === 'object') W(WINDOW_UNITS.indexOf(env.window.unit) >= 0, `window.unit "${env.window.unit}" is not one of ${WINDOW_UNITS.join(', ')}`);
     E(env.metrics && typeof env.metrics === 'object', 'metrics block missing');
     E(Array.isArray(env.series), 'series must be an array');
     // per-metric checks
@@ -8911,7 +9025,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="glucodex-cross.js">/* ═════════════════════════════════════════════════════════════════════════
@@ -8921,8 +9035,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
    ───────────────────────────────────────────────────────────────────────
    The GlucoDex leg of residue `2026-11-08-three-nodes-emit-no-crossnight-export`:
    HRVDex, GlucoDex and MotionDex emitted no `ganglior.crossnight` envelope, so the
-   Integrator longitudinal layer read nothing from them. #4887 added HRVDex. This file
-   adds GlucoDex. MotionDex stays open, and the row stays OPEN with it.
+   Integrator longitudinal layer read nothing from them. #4887 added HRVDex, this file
+   added GlucoDex, and `motiondex-cross.js` added MotionDex. The row is closed.
 
    WHY GLUCODEX BEFORE MOTIONDEX. A GlucoDex item is one calendar DAY and `analyze()`
    already folds that series — `perDay(c)` writes it and the result carries it as
@@ -8957,12 +9071,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
    envelope's absent arm holds such a row at full weight, flags `weightAbsent`, and reads
    `lowQuality` as `null`, because an unknown coverage is not a low one.
 
-   `unit:'day'` extends the three values `crossnight-envelope.js` records in a comment
-   (session, recording, night). Nothing reads that field as a vocabulary — no gate
-   checks it and the Integrator's `.unit` reads are the METRIC unit — so this file does
-   not edit that comment, because `crossnight-envelope.js` is inlined in seven bundles
-   and a comment-only edit there moves every carrying bundle's `manifestHash` and
-   `computeHash`.
+   `unit:'day'` is one of the four words in `CrossNightEnvelope.WINDOW_UNITS`, and that
+   module's `validate` warns on any other.
 
    Exposes window.GluCross = { crossNight, crossNightBlock, ols, mannKendall,
    bootstrapDeltaCI, METRICS, GLU_DEFS }.
@@ -13138,13 +13248,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     const tIn = frame && Array.isArray(frame.tMs) ? frame.tMs : null;
     const vIn = frame && Array.isArray(frame.vMgdl) ? frame.vMgdl : null;
     // Not a parallel-array frame: this function examined nothing, so the count is null, never 0.
-    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null, nNonPositiveIn: null };
+    if (!tIn || !vIn) return { frame: frame, nAbsentIn: null, nNonPositiveIn: null, nonPositiveDays: [] };
     const T = [],
       V = [];
     // Two arrays of different length have lost the pairing for the excess members. Those are absent
     // readings too, not a short record — count them rather than truncating in silence.
     let nAbsentIn = Math.abs(tIn.length - vIn.length);
     let nNonPositiveIn = 0;
+    /* The days that held a non-positive cell, in file order. A day of such cells only never reaches
+       `perDay`, so its refusal needs this list. */
+    const npDays = new Set();
     const n = Math.min(tIn.length, vIn.length);
     for (let i = 0; i < n; i++) {
       const t = tIn[i],
@@ -13156,13 +13269,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       // A5 — a finite 0 or a negative concentration leaves here, under its own count
       if (!_gIsReading(v)) {
         nNonPositiveIn++;
+        npDays.add(dayKey(t));
         continue;
       }
       T.push(t);
       V.push(v);
     }
-    if (nAbsentIn === 0 && nNonPositiveIn === 0) return { frame: frame, nAbsentIn: 0, nNonPositiveIn: 0 };
-    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn, nNonPositiveIn: nNonPositiveIn };
+    if (nAbsentIn === 0 && nNonPositiveIn === 0) return { frame: frame, nAbsentIn: 0, nNonPositiveIn: 0, nonPositiveDays: [] };
+    return { frame: { ...frame, tMs: T, vMgdl: V }, nAbsentIn: nAbsentIn, nNonPositiveIn: nNonPositiveIn, nonPositiveDays: Array.from(npDays) };
   }
 
   function analyze(parsed, progress, opts) {
@@ -13238,6 +13352,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     const hourly = agp(c);
     const dailyRefusedDays = [];
     const daily = perDay(c, dailyRefusedDays);
+    /* A day whose every value is zero or below holds no reading. When it stands at an end of the record
+       the grid never covers it, so `perDay` cannot name it. It takes its refusal here, with n 0. */
+    for (const k of _ab.nonPositiveDays) {
+      if (daily.some((d) => d.day === k)) continue;
+      const seen = dailyRefusedDays.find((d) => d.day === k);
+      if (!seen) dailyRefusedDays.push({ day: k, n: 0, reason: 'no-positive-readings' });
+      else if (seen.n === 0 && seen.reason === 'under-6-readings') seen.reason = 'no-positive-readings';
+    }
     const dailyRefused = { count: dailyRefusedDays.length, days: dailyRefusedDays };
     // §∅ — a rate we never measured yields no day count either; NaN would read as a number downstream.
     const activeDays = c.activeMin == null ? null : c.activeMin / 1440;
@@ -15138,7 +15260,8 @@ window.evBadge = evBadge;
   const REFUSED_WHY = {
     'clock-seam': 'the civil clock repeated or skipped an hour inside this day, so the day is not one continuous stretch',
     'under-6-readings': 'the day holds fewer measured readings than the 6 a day row needs',
-    'no-tir': 'the day holds readings, and no time-in-range share could be taken over them'
+    'no-tir': 'the day holds readings, and no time-in-range share could be taken over them',
+    'no-positive-readings': 'every value of the day is zero or below, and no such value is a glucose reading'
   };
   function refusedWhy(reason) {
     return REFUSED_WHY[reason] || 'the node refused the day and named the reason ' + _esc(String(reason));

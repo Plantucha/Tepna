@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0bee6eab0577" data-compute-hash="0f8dc927b0c2">
+<html lang="en" data-manifest-hash="a5e71b0e42a4" data-compute-hash="faa8abe1dac4">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-9FBC64Tt6HyObSja9EHrMFy+FypEeLWIa4gXX0Q+WnI=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MhHGtJz2EtL3MA5aFd6jSIYyqSV4ePPNew/vZtmDeIk=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-b5rXq8fwYDdoPCQFzJRQD+eKDInHn2gLS9zzhXji4sc=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fpepp30V+nnlR9jbNmJ5QYTuH0oKJspNJX3UkUUaQGI=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-ujgqquLmLNd3u2jxcsMOjZLkrIIqCL+sryRdeEkydwI=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9FBC64Tt6HyObSja9EHrMFy+FypEeLWIa4gXX0Q+WnI=' 'sha256-A3ba15NwnddmN8jHrdyem3FeStOjK6JtUlhdMXCwX00=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-i6nS8ZQ9ycQ2e/iZgY9u0C0JmyB3GvZQBl+f9hk9Pus=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nEb3HA4pfysDssSfGn35URGWntGJlCPs5K51EM07sBk=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.13.0</title>
@@ -262,6 +262,20 @@
   --content-max: 1300px;
   --grid-max:    1500px;
 
+  /* ── Status: HUE AND GLYPH, never hue alone (DESIGN-TOKENS §2) ──
+     The glyph is part of each token's meaning, and no two states share one. */
+  --st-ok:    var(--green);            /* ✓ complete or passed */
+  --st-part:  var(--amber);            /* ◐ partial */
+  --st-low:   var(--red);              /* ✕ short or failed */
+  --st-rec:   var(--teal);             /* ● present, coverage not measured */
+  --st-unk:   var(--text3);            /* ? not measured yet */
+  --st-hatch: rgba(255,255,255,.10);   /* – absent: hatched, never an empty bar that reads as 0 */
+  --st-track: rgba(255,255,255,.07);   /* the empty track of a bar */
+  --st-hover: rgba(61,224,208,.06);
+  --bar-h:    8px;
+  --cell-r:   8px;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   /* ── Spec aliases ── */
   --bg-main:          var(--bg);
   --bg-surface:       var(--surface);
@@ -297,6 +311,11 @@ body.light {
   --dim:       #44586E;
   --glow-teal: rgba(61,224,208,.18);
   --glow-blue: rgba(88,166,255,.14);
+  /* --st-unk is set again here: an alias declared on :root keeps the dark --text3. */
+  --st-unk:    var(--text3);
+  --st-hatch:  rgba(0,0,0,.10);
+  --st-track:  rgba(0,0,0,.08);
+  --st-hover:  rgba(14,158,145,.08);
 }
 
 
@@ -3819,6 +3838,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   if (window.GangliorProvenance) return;
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
   var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
+  var _noted = new WeakSet(); // the File objects already recorded
+  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
   var _buildHash = null,
     _buildPromise = null;
 
@@ -3960,11 +3981,54 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
   // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
   // written as null beside `origin` (Tern batch 85 L1, I3).
+  function _hashOf(key, content) {
+    var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
+    (_hashes[key] = _hashes[key] || []).push(h);
+    return h.p;
+  }
+  /* A second File object under a known key. It is a second input only when its content hash differs from
+     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
+     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
+  function _noteTwin(key, content) {
+    if (content == null) return;
+    var prior = (_hashes[key] || []).slice();
+    var first = _inputs[key];
+    var own = _hashOf(key, content);
+    var kind = typeof content === 'string' ? 'text' : 'bytes';
+    if (!prior.length || prior[0].kind !== kind) return;
+    var same = prior.filter(function (x) {
+      return x.kind === kind;
+    });
+    own.then(function (h) {
+      var i = 0;
+      var next = function () {
+        if (i < same.length) {
+          same[i++].p.then(function (q) {
+            if (h && q && q !== h) next();
+          });
+          return;
+        }
+        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
+        delete twin.sha256Reason;
+        _inputs[key + '|' + twin.sha256] = twin;
+      };
+      next();
+    });
+  }
   function noteInput(file, content, opts) {
     try {
       if (!file) return;
       var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
-      if (_inputs[key]) return;
+      /* One File is read more than once, by FileReader and by Blob.text(), and stays one input. Two File
+         objects with one name, size and modified time can be two files: a copy tool writes such pairs. */
+      if (typeof file === 'object') {
+        if (_noted.has(file)) return;
+        _noted.add(file);
+      }
+      if (_inputs[key]) {
+        _noteTwin(key, content);
+        return;
+      }
       var generated = !!opts && opts.origin === 'generated';
       var rec = {
         name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
@@ -3979,7 +4043,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         return;
       }
       rec.sha256Reason = 'pending';
-      sha256(content).then(function (h) {
+      _hashOf(key, content).then(function (h) {
         if (h) {
           rec.sha256 = h.slice(0, 16);
           delete rec.sha256Reason;
@@ -5334,9 +5398,15 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     };
     var clean = [],
       open = [];
+    /* A segment this writer cannot place is counted in `nRefused`. Skipped in silence, one usable part
+       beside one unusable part read null, and a reader takes null as a contiguous record. */
+    var nRefused = 0;
     for (var i = 0; i < segs.length; i++) {
       var s = segs[i];
-      if (!s) continue;
+      if (!s) {
+        nRefused++;
+        continue;
+      }
       var a, b;
       if (Array.isArray(s)) {
         a = s[0];
@@ -5346,7 +5416,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         b = _num(s.endMs) ? s.endMs : _num(s.durSec) && _num(a) ? a + s.durSec * 1000 : null;
       }
       // A segment with no start is not a segment.
-      if (!_num(a)) continue;
+      if (!_num(a)) {
+        nRefused++;
+        continue;
+      }
       // No end at all: the length is unknown. Keep the start as a point (see above).
       if (!_num(b)) {
         open.push(a);
@@ -5354,7 +5427,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       }
       // A zero/negative-length CLOSED segment is a point the caller measured as empty. It cannot
       // create overlap, and dropping it matches recSegments' own treatment of a zero length.
-      if (!(b > a)) continue;
+      if (!(b > a)) {
+        nRefused++;
+        continue;
+      }
       clean.push([a, b]);
     }
     clean.sort(function (x, y) {
@@ -5382,7 +5458,20 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       if (!inside && points[points.length - 1] !== open[o]) points.push(open[o]);
     }
     // No hole to declare ⇒ no claim to make (see above). One closed segment alone is contiguous.
-    if (merged.length + points.length < 2) return null;
+    // A refused segment is a hole this writer knows of, so the claim stands on fewer than two parts.
+    if (merged.length + points.length < 2 && !nRefused) return null;
+    if (!merged.length && !points.length) {
+      return {
+        kind: 'sparse',
+        spanSec: null,
+        segments: [],
+        recordedSec: null,
+        nWithDuration: 0,
+        n: 0,
+        nRefused: nRefused,
+        source: opts.source != null ? opts.source : null
+      };
+    }
     /** @type {Array<{ startMs: number, durSec: (number|null), _end: number }>} */
     var out = [];
     for (var q = 0; q < merged.length; q++) {
@@ -5406,7 +5495,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     var spanSec = Math.round((lastMs - firstMs) / 1000),
       recordedSec = merged.length ? Math.round(recordedMs / 1000) : null;
     if (recordedSec != null && lastMs - firstMs > recordedMs && spanSec <= recordedSec) spanSec = recordedSec + 1;
-    return {
+    var block = {
       kind: 'sparse',
       spanSec: spanSec,
       segments: out.map(function (sg) {
@@ -5420,6 +5509,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       // What OPENED the holes, for a reader deciding whether to trust them. Free-form, node-supplied.
       source: opts.source != null ? opts.source : null
     };
+    // Additive: present only when a segment was refused.
+    if (nRefused) block.nRefused = nRefused;
+    return block;
   }
 
   // stripped while KEEPING: the full clinical summary (nights[]/recordings[]/… + ganglior_events[] +
@@ -6023,7 +6115,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
-      goodDirection: r.goodDirection || r.good || 'up',
+      goodDirection: r.goodDirection != null ? r.goodDirection : r.good != null ? r.good : 'up', // '' = no good direction, declared
       depth: _declared(id, 'depth', r.depth, DEPTHS.indexOf(r.depth) >= 0, 'advanced'),
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
@@ -8132,14 +8224,14 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
     /* ── MEASURED — direct sensor reading / raw statistic of the signal ─────── */
     hr: { label: 'Mean HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'measured', cite: 'Mean heart rate — direct from detected R-peaks' },
-    steps: { label: 'Total steps', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Accelerometer step count — direct' },
+    steps: { label: 'Total steps', unit: 'count', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Accelerometer step count — direct' },
     analyzable: { label: '% Analyzable', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of the recording that is analyzable — direct coverage' },
     coverage: { label: 'Coverage', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'On-body recording coverage — direct' },
     correctionRate: { label: 'Correction', unit: '%', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Beats corrected during cleaning — direct quality statistic' },
     meanSQI: { label: 'Mean SQI', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Mean signal-quality index — direct per-beat quality' },
     ectopy: {
       label: 'Ectopy',
-      unit: '',
+      unit: 'count',
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
@@ -28037,8 +28129,41 @@ window.evBadge = evBadge;
     SQ_DRIFT_SERIES = SQTable.SQ_DRIFT_SERIES,
     SQ_LEDGER_ID = SQTable.SQ_LEDGER_ID;
 
+  /* THE QTc GRADE HAS A LOWER LIMIT. Every surface tested the upper limits only, so a QTc of 300 ms
+     read `ok`. The 2022 ESC guideline (Zeppenfeld K et al., Eur Heart J 2022;43:3997-4126,
+     doi:10.1093/eurheartj/ehac262) diagnoses short QT syndrome at a QTc of 360 ms or less WITH a
+     mutation, a family history or a survived arrhythmia, and considers it at 320 ms or less without
+     one. One lead cannot see those findings, so the short side stops at `warn`. An absent value has no
+     grade. One function serves the KPI, both tables and the profile card. */
+  const QTC_SHORT_MS = 360;
+  function qtcSev(v, warnOver, badOver) {
+    if (typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    if (badOver != null && v > badOver) return 'bad';
+    return v > warnOver || v <= QTC_SHORT_MS ? 'warn' : 'ok';
+  }
+  function qtcShortNote(v, bazett) {
+    if (typeof v !== 'number' || !isFinite(v) || v > QTC_SHORT_MS) return '';
+    return ' · short: at or below ' + QTC_SHORT_MS + ' ms (ESC 2022), not a diagnosis' + (bazett ? '; Bazett reads low at a slow heart rate, so compare Fridericia' : '');
+  }
+  /* The cause of a correction rate that is not graded `ok` (3 % or more). The first two counts come
+     from the interval filter. The rest failed the signal-quality floor or the 300-2000 ms range, and
+     the engine does not separate those two. Any absent count gives no line, never a 0. */
+  function correctionCause(r) {
+    if (!r || typeof r.correctionRate !== 'number' || !(r.correctionRate >= 3)) return '';
+    const all = r.nCorrected,
+      jump = r.nEctopyCorrected,
+      pair = r.nLongShortCorrected;
+    if (![all, jump, pair].every((x) => typeof x === 'number' && isFinite(x))) return '';
+    const rest = all - jump - pair;
+    if (rest < 0) return '';
+    return 'Cause: ' + jump + ' sudden jumps · ' + pair + ' long-short pairs · ' + rest + ' weak signal or outside 300–2000 ms';
+  }
+
   global.ECGUI = {
     ECGScope,
+    qtcSev,
+    qtcShortNote,
+    correctionCause,
     beatMarkLabel,
     epochSeries,
     lineChart,
@@ -29784,6 +29909,10 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       altFactor: altF,
       vo2base: vo2b,
       vo2adj: vo2a,
+      /* ∅ The estimate is HRmax / resting HR. With no entered HRmax and no entered age, its HRmax is
+         the one of the population prior (age 42), so the figure describes nobody in particular. The
+         number stays in the export beside `assumedDefaults`; a card draws it only when this is true. */
+      vo2Personal: hrmaxValid || ageEnteredIn(p),
       vo2gt: p.vo2gt > 0 ? p.vo2gt : null,
       hrvScore: hrvScore(r.dispRm),
       /* ∅ — A PRIOR IS NOT AN ENTERED AGE (residue 2026-11-16-the-profile-card-grades-against-a-
@@ -29803,7 +29932,8 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     if (DP()) {
       try {
         var _det = {
-          vo2: vo2a,
+          /* An estimate over an assumed age is not a detection of this person. */
+          vo2: r.vo2Personal ? vo2a : null,
           hrRest: autoRHR,
           /* PFN-1 (Shrike 345 B2) · the note names the population of the p5. */
           _note: r.longRec ? 'ECGDex overnight · resting HR from nocturnal floor (p5 of ' + hrFloorN + ' measured epoch HRs, + 8 awake)' : 'ECGDex strip · resting HR measured awake'
@@ -29987,7 +30117,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
-      st('QTc', qtc, 'ms', qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'good') +
+      st('QTc', qtc, 'ms', global.ECGUI.qtcSev(qtc, 450, 470).replace('ok', 'good')) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996). QTc (Bazett) stands beside it as an experimental value: no test holds its QT against expert marks yet.</div>` +
       `</div>`;
@@ -30130,7 +30260,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
        crossNight(series, opts)      → MATH   → local per node (unchanged)
        CrossNightEnvelope.build(...) → SHAPE  → this file (shared)
 
-   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION }.
+   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION, WINDOW_UNITS, … }.
    Pure; no DOM; no deps.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -30148,6 +30278,9 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
      of trend that the test cannot measure. At n = 4 the extreme gives S = 6, z = 1.70, p = 0.089,
      which can pass. Below this n the trend label is `insufficient`. */
   const MK_MIN_N = 4;
+  /* What one item of a window can be, listed once. Every emitter in the suite states one of these, and
+     `validate` warns on any other word: a reader that groups windows by unit cannot place it. */
+  const WINDOW_UNITS = Object.freeze(['session', 'recording', 'night', 'day']);
 
   // ── Clock Contract — floating tMs rendered via getUTC* ──────────────────────
   function _p2(x) {
@@ -30168,7 +30301,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
 
    opts = {
      node, nodeVersion,                  // identity strings
-     unit,                               // "session" | "recording" | "night"
+     unit,                               // one of WINDOW_UNITS; absent reads "session"
      items,                              // [] of the node's per-item result objects, ANY order
      t0Of(item)        → floating tMs | null,
      weightOf(item)    → 0..1 | null   (coverage weight; `null` = UNMEASURED — see §∅ below.
@@ -30279,7 +30412,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
           zReason = 'no-dated-item';
         }
       }
-      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason, series);
       /* Additive, present only on a metric that carries its own weight: the count of the items in
          its series whose weight nobody measured. */
       if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
@@ -30389,26 +30522,44 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
      an item whose value is absent, and counts each non-empty string it returns. An absent item
      whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
      a refusal from a value the node never computed there.
-     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
-     getter publishes the bytes it published before (spec §4: an additive optional field). */
+     A definition with no `reason` can state no cause, so each of its absent items is `unexplained`.
+     It gets the block only when an item is absent: a fold of `count 3` and `n 2` then says that one
+     item left. A full series gets no block and keeps its bytes (spec §4: an additive field). */
   function _refusals(m, items) {
-    if (typeof m.reason !== 'function') return null;
+    const asks = typeof m.reason === 'function';
     const byReason = {};
     let n = 0,
       unexplained = 0;
     items.forEach((x) => {
       if (_safe(m.get(x.it)) != null) return;
-      const r = m.reason(x.it);
+      const r = asks ? m.reason(x.it) : null;
       if (typeof r === 'string' && r !== '') {
         byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
         n++;
       } else unexplained++;
     });
+    if (!asks && unexplained === 0) return null;
     return { n, byReason, unexplained };
   }
 
+  /* The two halves that `deltaFirstHalfToSecond` compares, as each engine's `bootstrapDeltaCI` cuts
+     them: the first and the last floor(n/2) of the points that HOLD the metric. An odd n leaves the
+     middle point in neither. Fourteen nights with seven values in the first week compare two parts of
+     that week, and the delta alone read as the change over the fortnight.
+     Null when the engine counted other points than these, because the cut is then not known. */
+  function _comparedHalves(points, n) {
+    if (!Array.isArray(points) || points.length !== n) return null;
+    const half = Math.floor(n / 2);
+    const span = (part) => {
+      const a = part[0].t,
+        b = part[part.length - 1].t;
+      return { n: part.length, firstT0Ms: a, lastT0Ms: b, firstDate: fmtDateUTC(a), lastDate: fmtDateUTC(b) };
+    };
+    return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st, refused, last, zSt, zReason) {
+  function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
     // A4 (Tern batch 76) — the baseline and its z may come from the dated-subject engine call.
     const zs = zSt || st;
@@ -30432,7 +30583,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       !undated && st.n != null && st.n >= 7 && st.deltaHalves != null
-        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) }
+        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)), compared: _comparedHalves(points, st.n) }
         : null;
     const out = {
       label: m.label,
@@ -30485,7 +30636,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
-    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
     if (refused) out.refused = refused;
     return out;
   }
@@ -30511,6 +30662,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     E(s.version && s.version.split('.')[0] === '1', 'unsupported major version (expected 1.x)');
     E(typeof s.engineVersion === 'string', 'schema.engineVersion missing (cannot compare trends safely)');
     E(env.window && typeof env.window === 'object', 'window block missing');
+    if (env.window && typeof env.window === 'object') W(WINDOW_UNITS.indexOf(env.window.unit) >= 0, `window.unit "${env.window.unit}" is not one of ${WINDOW_UNITS.join(', ')}`);
     E(env.metrics && typeof env.metrics === 'object', 'metrics block missing');
     E(Array.isArray(env.series), 'series must be an array');
     // per-metric checks
@@ -30593,7 +30745,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="ecgdex-cross.js">/* ════════════════════════════════════════════════════════════════════════
@@ -32552,7 +32704,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'awake est',
         s: !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad'
       },
-      { l: 'VO₂max Est', v: r.vo2adj != null ? r.vo2adj : '—', sub: 'ml/kg/min · HR-ratio', s: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad' }
+      {
+        l: 'VO₂max Est',
+        v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
+        sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' : 'enter your age or HRmax',
+        s: !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+      }
     ];
     /* 'Apnea Risk' + 'Est. AHI' KPIs RETIRED 2026-07-31 (ECGDEX-CARDIOPULMONARY-COUPLING §10) — both
        were `cvhrIndex` under AHI's name, units and cut-points, and §9 measured that index against
@@ -32572,8 +32729,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       personalized.push({
         l: 'QTc',
         v: qtc == null ? '—' : qtc,
-        sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'ms · Bazett',
-        s: qtc == null ? 'neutral' : qtc > 470 ? 'bad' : qtc > 450 ? 'warn' : 'ok'
+        sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'ms · Bazett' + (UI.qtcShortNote(qtc) ? ' · short' : ''),
+        s: UI.qtcSev(qtc, 450, 470)
       });
       const af = r.morph.af.verdict;
       personalized.push({
@@ -32725,7 +32882,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     <div class="q-grid">
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${sc(r.analyzablePct, 90, 75)}">${pv(r.analyzablePct, '%')}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × coverage</div></div>
       <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min beat span'}${r.fileSpanMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ` · ${r.fileSpanMin} min file, ${r.uncoveredEdgeMin} min with no beat` : ''}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
-      <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} of ${r.nBeats.toLocaleString()}${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}</div></div>
+      <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} of ${r.nBeats.toLocaleString()}${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}${UI.correctionCause(r) ? '<br>' + UI.correctionCause(r) : ''}</div></div>
       <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
     </div>
     ${r.lowCoverage ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low coverage:</b> ${_covShortfall(r)} All metrics describe the usable signal only; duration and tier use active time, not the raw span.</div>` : ''}
@@ -33025,7 +33182,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // intervals + AF
     const cell = (l, v, u, nr, sev, note) =>
       `<tr><td style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${typeof evBadge === 'function' ? evBadge(l) : ''}${l}</td><td class="${sev}">${v == null ? '—' : v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td><td style="color:var(--text3);font-family:Inter,sans-serif;font-size:11px">${note}</td></tr>`;
-    const qtcSev = !delinOK || d.qtcBazett == null ? 'neutral' : d.qtcBazett > 470 ? 'bad' : d.qtcBazett > 450 ? 'warn' : 'ok';
+    const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, 450, 470);
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
     const prSev = !delinOK || d.pr == null ? 'neutral' : d.pr > 220 ? 'warn' : d.pr < 120 ? 'warn' : 'ok';
     const afColor = { 'no-af': 'ok', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
@@ -33034,8 +33191,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
       ${cell('QT', d.qt, 'ms', '—', 'neutral', 'Q-onset → T-end (slope)' + qtWhyNote(d))}
-      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT' + qtWhyNote(d))}
-      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&lt;450', !delinOK || d.qtcFrid == null ? 'neutral' : d.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased' + qtWhyNote(d))}
+      ${cell('QTc (Bazett)', d.qtcBazett, 'ms', '&gt;360, &lt;450 M / &lt;460 F', qtcSev, 'Rate-corrected QT' + UI.qtcShortNote(d.qtcBazett, true) + qtWhyNote(d))}
+      ${cell('QTc (Fridericia)', d.qtcFrid, 'ms', '&gt;360, &lt;450', !delinOK ? 'neutral' : UI.qtcSev(d.qtcFrid, 460), 'Less rate-biased' + UI.qtcShortNote(d.qtcFrid) + qtWhyNote(d))}
       ${cell('PR', d.pr, 'ms', '120–200', prSev, d.pPresent ? 'P-onset → QRS-onset' : 'P-wave not resolved @130 Hz')}
       ${cell('ST level', d.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline')}`
       : `<tr><td colspan="5" style="color:var(--text3);font-family:Inter,sans-serif;padding:14px">Intervals withheld — no valid median beat (insufficient clean, aligned normal beats).</td></tr>`;
@@ -33950,7 +34107,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ],
       ['Beats (NN)', r.nBeats, 'beats', '—', 'neutral', 'After SQI gate + interpolation'],
       ['Analyzable', r.analyzablePct == null ? '—' : r.analyzablePct, '%', '≥90', sc(r.analyzablePct, 90, 75), '% night above SQI threshold'],
-      ['Correction', r.correctionRate == null ? '—' : r.correctionRate, '%', '<3', scLo(r.correctionRate, 3, 8), 'Beats interpolated'],
+      ['Correction', r.correctionRate == null ? '—' : r.correctionRate, '%', '<3', scLo(r.correctionRate, 3, 8), 'Beats interpolated' + (UI.correctionCause(r) ? ' · ' + UI.correctionCause(r) : '')],
       ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), '→ Ganglior conf'],
       ['— Personalised —', '', '', '', 'neutral', 'derived against your profile (age ' + (r.profile ? r.profile.age : '—') + ')'],
       [
@@ -33975,13 +34132,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Expected rMSSD', r.ageEntered ? r.expRmssd : '—', 'ms', r.ageEntered ? 'age norm' : '—', 'neutral', r.ageEntered ? 'Age-typical rMSSD for comparison' : 'population default, age not entered'],
       [
         'VO₂max base',
-        r.vo2base == null ? '—' : r.vo2base,
+        !r.vo2Personal || r.vo2base == null ? '—' : r.vo2base,
         'ml/kg/min',
         '—',
         'neutral',
-        'Uth–Sørensen HRmax/HRrest' + (r.altFactor == null ? ' · alt unknown (no elevation entered)' : r.altFactor < 1 ? ' · alt ×' + r.altFactor : '')
+        (r.vo2Personal ? '' : 'enter your age or HRmax · ') +
+          'Uth–Sørensen HRmax/HRrest' +
+          (r.altFactor == null ? ' · alt unknown (no elevation entered)' : r.altFactor < 1 ? ' · alt ×' + r.altFactor : '')
       ],
-      ['VO₂max adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '≥40', r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad', 'HRV-adjusted estimate'],
+      [
+        'VO₂max adj',
+        !r.vo2Personal || r.vo2adj == null ? '—' : r.vo2adj,
+        'ml/kg/min',
+        '≥40',
+        !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad',
+        r.vo2Personal ? 'HRV-adjusted estimate' : 'enter your age or HRmax'
+      ],
       ...(r.vo2gt ? [['VO₂max GT', r.vo2gt, 'ml/kg/min', 'lab', 'neutral', 'Your entered ground truth']] : []),
       /* 'Apnea risk' + 'Est. AHI' rows retired 2026-07-31 (§10). The target column ('<5', 'Minimal')
          was the giveaway: those are AHI's clinical cut-points applied to a CVHR index that does not
@@ -34011,11 +34177,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     'QTc (Bazett)',
                     D.qtcBazett == null ? '—' : D.qtcBazett,
                     'ms',
-                    '<450M/460F',
-                    D.qtcBazett == null ? 'neutral' : D.qtcBazett > 470 ? 'bad' : D.qtcBazett > 450 ? 'warn' : 'ok',
-                    'Rate-corrected QT' + qtWhyNote(D)
+                    '>360, <450M/460F',
+                    UI.qtcSev(D.qtcBazett, 450, 470),
+                    'Rate-corrected QT' + UI.qtcShortNote(D.qtcBazett, true) + qtWhyNote(D)
                   ],
-                  ['QTc (Fridericia)', D.qtcFrid == null ? '—' : D.qtcFrid, 'ms', '<450', D.qtcFrid == null ? 'neutral' : D.qtcFrid > 460 ? 'warn' : 'ok', 'Less rate-biased' + qtWhyNote(D)],
+                  ['QTc (Fridericia)', D.qtcFrid == null ? '—' : D.qtcFrid, 'ms', '>360, <450', UI.qtcSev(D.qtcFrid, 460), 'Less rate-biased' + UI.qtcShortNote(D.qtcFrid) + qtWhyNote(D)],
                   [
                     'PR interval',
                     D.pr == null ? '—' : D.pr,

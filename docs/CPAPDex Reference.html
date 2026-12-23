@@ -536,11 +536,11 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Breath Count</span><span class="mf">Zero-Crossing Breaths on 25 Hz Flow</span></div><span class="mt tr">Research</span></div>
   <p class="md">Total breaths CPAPDex detected from the raw flow waveform &#x2014; the basis for the flow-derived rate and a data-completeness check.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Breath Count = positive zero-crossings of detrended 25 Hz flow</div></div><div class="no-norm-note">Basis for Breath Rate; read together.</div>
-<span class="ev-corner ev-validated" title="Validated &#x2014; Zero-crossing breaths on detrended 25 Hz flow"></span></div>
+<span class="ev-corner ev-emerging" title="Emerging &#x2014; Zero-crossing breaths on detrended 25 Hz flow, no external reference compares the count"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Breath Rate</span><span class="mf">Flow-Derived Respiratory Rate</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Breaths per minute from CPAPDex&#x2019;s own flow detection &#x2014; an independent cross-check against the machine&#x2019;s reported respiratory rate. Close agreement validates both.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Breath Rate = Breath Count / therapy minutes</div></div><div class="nt-wrap"><table class="nt"><tr><th>vs device RR</th><th>Read</th></tr><tr class="ok"><td>within &#xB1;1</td><td class="nr">Detectors agree</td></tr><tr class="wn"><td>&gt;&#x202F;&#xB1;2</td><td class="nr">Inspect flow quality</td></tr></table></div>
-<span class="ev-corner ev-validated" title="Validated &#x2014; Flow-derived breath rate, cross-checks device resp rate"></span></div>
+  <p class="md">Breaths per minute from CPAPDex&#x2019;s own flow detection &#x2014; to read beside the machine&#x2019;s reported respiratory rate. Both read the same flow, so close agreement shows consistency and does not validate either.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Breath Rate = Breath Count / therapy minutes</div></div><div class="nt-wrap"><table class="nt"><tr><th>vs device RR</th><th>Read</th></tr><tr class="ok"><td>within &#xB1;1</td><td class="nr">Detectors agree</td></tr><tr class="wn"><td>&gt;&#x202F;&#xB1;2</td><td class="nr">Inspect flow quality</td></tr></table></div>
+<span class="ev-corner ev-emerging" title="Emerging &#x2014; Flow-derived breath rate, compared with the device rate only"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">I:E Ratio</span><span class="mf">Inspiratory:Expiratory Time Ratio</span></div><span class="mt tr">Research</span></div>
   <p class="md">Ratio of inspiratory to expiratory flow time per breath. Shifts can reflect airway resistance or expiratory effort; method-dependent.</p><div class="fb"><div class="fl">Formula</div><div class="ft">I:E = inspiratory flow time / expiratory flow time</div></div><div class="no-norm-note">Typical ~1:2 at rest; relative, method-dependent.</div>
@@ -640,8 +640,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <tbody>
     <tr><td class="fmt-m">Residual AHI / CAI / OAI / HI / RERA / PB</td><td><span style="color:var(--teal)">&#x25CF; Device-scored (ingested)</span></td><td>Machine firmware EVE/CSL scoring &#x2014; AASM scoring conventions</td></tr>
     <tr><td class="fmt-m">Pressure, leak, EPR, RR, TV, MV, snore, SpO&#x2082;/pulse</td><td><span style="color:var(--teal)">&#x25CF; Direct measurement</span></td><td>Direct PLD / SA2 channel statistics</td></tr>
-    <tr><td class="fmt-m">30-day compliance; Large Leak %; ODI / T90; flow-derived breath rate</td><td><span style="color:var(--teal)">&#x25CF; Literature / standard</span></td><td>CMS NCD 240.4; ResMed 24 L/min spec; AASM oximetry</td></tr>
-    <tr><td class="fmt-m">Flow limitation, Flow-Limited %, I:E ratio</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Device-derived / method-dependent</td></tr>
+    <tr><td class="fmt-m">30-day compliance; Large Leak %; ODI / T90</td><td><span style="color:var(--teal)">&#x25CF; Literature / standard</span></td><td>CMS NCD 240.4; ResMed 24 L/min spec; AASM oximetry</td></tr>
+    <tr><td class="fmt-m">Flow limitation, Flow-Limited %, I:E ratio, flow-derived breath rate</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Device-derived / method-dependent</td></tr>
     <tr><td class="fmt-m">Leak CV; MinVent stability; Snore&#x2194;Pressure</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental composite</span></td><td>CPAPDex internal composites; no independent validation</td></tr>
   </tbody>
 </table></div>

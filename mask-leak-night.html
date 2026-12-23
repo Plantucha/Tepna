@@ -133,6 +133,20 @@
   --content-max: 1300px;
   --grid-max:    1500px;
 
+  /* ── Status: HUE AND GLYPH, never hue alone (DESIGN-TOKENS §2) ──
+     The glyph is part of each token's meaning, and no two states share one. */
+  --st-ok:    var(--green);            /* ✓ complete or passed */
+  --st-part:  var(--amber);            /* ◐ partial */
+  --st-low:   var(--red);              /* ✕ short or failed */
+  --st-rec:   var(--teal);             /* ● present, coverage not measured */
+  --st-unk:   var(--text3);            /* ? not measured yet */
+  --st-hatch: rgba(255,255,255,.10);   /* – absent: hatched, never an empty bar that reads as 0 */
+  --st-track: rgba(255,255,255,.07);   /* the empty track of a bar */
+  --st-hover: rgba(61,224,208,.06);
+  --bar-h:    8px;
+  --cell-r:   8px;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   /* ── Spec aliases ── */
   --bg-main:          var(--bg);
   --bg-surface:       var(--surface);
@@ -168,6 +182,11 @@ body.light {
   --dim:       #44586E;
   --glow-teal: rgba(61,224,208,.18);
   --glow-blue: rgba(88,166,255,.14);
+  /* --st-unk is set again here: an alias declared on :root keeps the dark --text3. */
+  --st-unk:    var(--text3);
+  --st-hatch:  rgba(0,0,0,.10);
+  --st-track:  rgba(0,0,0,.08);
+  --st-hover:  rgba(14,158,145,.08);
 }
 
 
@@ -4310,7 +4329,7 @@ body.fn-page .kpis.wide {
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
-      goodDirection: r.goodDirection || r.good || 'up',
+      goodDirection: r.goodDirection != null ? r.goodDirection : r.good != null ? r.good : 'up', // '' = no good direction, declared
       depth: _declared(id, 'depth', r.depth, DEPTHS.indexOf(r.depth) >= 0, 'advanced'),
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
@@ -4583,6 +4602,10 @@ body.fn-page .kpis.wide {
   /* THE closed enum — exactly seven, stated once. Asserted as an equality by the gate group. */
   var STATUSES = ['PASS', 'FAIL', 'SHORTFALL', 'UNDERPOWERED', 'NOT_RUN', 'NOT_APPLICABLE', 'UNKNOWN'];
   var DIRECTIONS = ['lte', 'gte', 'eq', 'within'];
+  /* THE STATUSES THAT JUDGE NOTHING. A null `criterion.threshold` is legal under these three only, and it
+     owes a `thresholdReason`. A gate with no pre-stated band used to have to name a number here, and the
+     number then read as a met or a failed test beside a status that says nobody tested (§∅). */
+  var BANDLESS_STATUSES = ['UNKNOWN', 'NOT_RUN', 'NOT_APPLICABLE'];
   /* P5 rides in the object: only a `publishable` verdict may be quoted outside the repo. Two values, closed. */
   var SCOPES = ['internal', 'publishable'];
   /* The closed method set for `contributions` (VERDICT-CONTRIBUTIONS-2026-10-04 §1), pre-stated per
@@ -4761,7 +4784,11 @@ body.fn-page .kpis.wide {
       checked.push('criterion');
       if (!_nonEmpty(cr.name)) push('criterion.name must be a non-empty string');
       if (DIRECTIONS.indexOf(cr.direction) < 0) push('criterion.direction must be one of ' + DIRECTIONS.join('|') + ', got ' + JSON.stringify(cr.direction));
-      if (cr.direction === 'within') {
+      var bandless = cr.threshold === null && BANDLESS_STATUSES.indexOf(st) >= 0;
+      if (cr.thresholdReason !== undefined && !bandless) push('criterion.thresholdReason explains a null threshold under ' + BANDLESS_STATUSES.join('|') + ' only');
+      if (bandless) {
+        if (!_nonEmpty(cr.thresholdReason)) push('a null criterion.threshold must carry a non-empty criterion.thresholdReason');
+      } else if (cr.direction === 'within') {
         if (!Array.isArray(cr.threshold) || cr.threshold.length !== 2 || !cr.threshold.every(Number.isFinite)) push('criterion.threshold for direction "within" must be a finite [lo, hi] pair');
       } else if (typeof cr.threshold !== 'number' || !Number.isFinite(cr.threshold)) push('criterion.threshold must be a finite number, got ' + JSON.stringify(cr.threshold));
       if (typeof cr.unit !== 'string') push('criterion.unit must be a string (use "" for a dimensionless count, never omit it)');
@@ -4847,6 +4874,7 @@ body.fn-page .kpis.wide {
     STATUSES: STATUSES.slice(),
     SCOPES: SCOPES.slice(),
     DIRECTIONS: DIRECTIONS.slice(),
+    BANDLESS_STATUSES: BANDLESS_STATUSES.slice(),
     CONTRIBUTION_METHODS: CONTRIBUTION_METHODS.slice(),
     SHARE_TOL: SHARE_TOL,
     validate: validate,
@@ -4944,8 +4972,11 @@ body.fn-page .kpis.wide {
     return { t0Ms: t0Ms, dateAnchorMs: dateAnchorMs, offsetMin: null };
   }
 
-  /* Absolute floating tMs of one sample. recDurMs = record duration in ms. */
+  /* Absolute floating tMs of one sample. recDurMs = record duration in ms.
+     ∅ `null + 5000` is 5000: an absent anchor gave a small number that reads as a time in 1970. A
+     rate of 0 gave Infinity. Each term has to be a number, and the rate has to be positive. */
   function sampleTMs(t0Ms, recordIndex, recDurMs, sampleIndex, fs) {
+    if (![t0Ms, recordIndex, recDurMs, sampleIndex, fs].every(Number.isFinite) || fs <= 0) return null;
     return t0Ms + recordIndex * recDurMs + sampleIndex * (1000 / fs);
   }
 
@@ -5534,6 +5565,13 @@ body.fn-page .kpis.wide {
     if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59 || ms < 0 || ms > 999) return null;
     return Date.UTC(Y, M - 1, D, h, mi, se, ms);
   }
+  /* The exported door to `_mkTMs`, which stays the same text as its copies in the other nodes. Each range
+     test in there is FALSE for NaN, and `NaN || 0` is 0, so a part that did not parse gave a stamp. An
+     OMITTED second or millisecond is still 0. */
+  function stampMk(Y, M, D, h, mi, se, ms) {
+    if (![Y, M, D, h, mi, se == null ? 0 : se, ms == null ? 0 : ms].every(Number.isFinite)) return null;
+    return _mkTMs(Y, M, D, h, mi, se, ms);
+  }
   var _F4_RE = /^(\d{8})_(\d{6})_([A-Z0-9]+)\.edf$/i;
   function sessionStampOf(name) {
     var base =
@@ -5588,7 +5626,7 @@ body.fn-page .kpis.wide {
     sessionStampOf: sessionStampOf,
     // §2.7 — exposed so `cpapdex-app.js`, which this bundle inlines after this file, validates its
     // own filename stamp through THIS copy instead of opening a second one inside the same bundle.
-    stampMk: _mkTMs,
+    stampMk: stampMk,
     parseEdfClock: parseEdfClock,
     sampleTMs: sampleTMs,
     parseTAL: parseTAL,
@@ -6760,6 +6798,31 @@ body.fn-page .kpis.wide {
     }
     return null;
   }
+  /* ∅ A PRESSURE NO THERAPY REACHES IS A WRONG SCALE, NOT A PRESSURE. The reader scales each sample
+     by the range the header declares, and a finite wrong range gives finite wrong samples: a lane of
+     900 cmH2O published a median pressure. The test reads the SAMPLES and never the declared range,
+     because some writers declare the range as a scale, wider than any sample, and that calibration
+     is correct. 100 cmH2O is a ceiling chosen here: two times the widest range in the 25-file EDF
+     corpus (0 to 50). It separates a wrong factor from a therapy pressure and it is not a clinical
+     limit, so a wrong factor of two can stay under it.
+     One sample past the ceiling refuses the whole lane, because one factor scaled every sample. The
+     refused lane is a copy of NaN cells, the shape the reader gives an uncalibrated lane, so each
+     reader below already refuses it; `refused` carries the reason. The caller's record keeps its data. */
+  var _CP_PRESS_CEIL_CMH2O = 100;
+  function _pressureLane(ch) {
+    if (!ch || !ch.data) return ch;
+    for (var i = 0; i < ch.data.length; i++) {
+      if (isFinite(ch.data[i]) && Math.abs(ch.data[i]) > _CP_PRESS_CEIL_CMH2O) {
+        var out = Object.assign({}, ch);
+        out.data = new Float32Array(ch.data.length).fill(NaN);
+        out.calibrated = false;
+        out._scale = null;
+        out.refused = 'pressure-out-of-range';
+        return out;
+      }
+    }
+    return ch;
+  }
   /* ∅ A BLANK UNIT IS NOT L/min (Tern batch 111 A2). `ch.dim || ''` failed the `/\/s/` test for an
      ABSENT unit, so the lane fell through to the L/min arm: a 0.5 L/s lane published `medianLeak
      0.5` where the stated lane publishes `30`, `largeLeakPct 0` where it publishes `100`, and the
@@ -7434,12 +7497,12 @@ body.fn-page .kpis.wide {
     var hasRecords = nRecords != null && isFinite(nRecords) && nRecords > 0;
 
     // ── PLD detail channels (0.5 Hz) ──
-    var pressCh = chan(set.PLD, 'Press') || chan(set.PLD, 'MaskPress');
-    var eprCh = chan(set.PLD, 'EprPress');
+    var pressCh = _pressureLane(chan(set.PLD, 'Press') || chan(set.PLD, 'MaskPress'));
+    var eprCh = _pressureLane(chan(set.PLD, 'EprPress'));
     // Expiratory pressure channel for EPAP95: a dedicated EPAP lane (true bilevel/BiPAP)
     // if the device writes one, else the AirSense EPR-relieved expiratory pressure.
     // On a fixed-CPAP machine with no EPR this equals delivered pressure (epap95≈p95).
-    var epapCh = chan(set.PLD, 'EPAP') || eprCh;
+    var epapCh = _pressureLane(chan(set.PLD, 'EPAP')) || eprCh;
     var leakCh = chan(set.PLD, 'Leak');
     var leak = leakToLpm(leakCh);
     var leakUnitWhy = leakUnitReason(leakCh);
@@ -7468,12 +7531,14 @@ body.fn-page .kpis.wide {
     var pressureSource = pressCh ? 'PLD' : null;
     var brpRateAbsent = false;
     if (!pressCh) {
-      var brpPress = chan(set.BRP, 'Press') || chan(set.BRP, 'MaskPress');
+      var brpPress = _pressureLane(chan(set.BRP, 'Press') || chan(set.BRP, 'MaskPress'));
       if (brpPress && brpPress.data && brpPress.data.length) {
         pressCh = _decimateMean(brpPress, 0.5);
         // a decimation that could not name its source rate is not a usable lane, and not a 0.5 Hz one
-        if (pressCh) pressureSource = 'BRP';
-        else brpRateAbsent = true;
+        if (pressCh) {
+          pressureSource = 'BRP';
+          pressCh.refused = brpPress.refused;
+        } else brpRateAbsent = true;
       }
     }
     /* ∅ THE RATE IS A PRECONDITION, NOT A DEFAULT. `pressCh.fs` is `null` whenever the header's
@@ -7499,6 +7564,8 @@ body.fn-page .kpis.wide {
     for (var pf = 0; pf < pressure.length; pf++) if (isFinite(pressure[pf])) nFinitePress++;
     var hasPressureSample = !!pressureSource && nFinitePress > 0;
     var pressureLaneUnusable = !!pressureSource && pressure.length > 0 && nFinitePress === 0;
+    // which fact made it unusable: samples past the ceiling, or a lane that held no number at all
+    var pressureLaneWhy = !pressureLaneUnusable ? null : pressCh.refused || 'pressure-lane-no-finite-sample';
 
     /* mask-on = a FINITE delivered pressure above 0 (Tern batch 172 F1). `Infinity > 0` passed the
        bare criterion, so a lane scaled out of range by its own header read as mask-on for every
@@ -7550,7 +7617,7 @@ body.fn-page .kpis.wide {
         : hasPressureSample
           ? null
           : pressureLaneUnusable
-            ? 'pressure-lane-no-finite-sample'
+            ? pressureLaneWhy
             : hasRecords
               ? 'empty-pressure-lane'
               : 'no-records';
@@ -7608,7 +7675,8 @@ body.fn-page .kpis.wide {
     if (eprCh && pressCh) {
       var nn = Math.min(eprCh.data.length, pressCh.data.length),
         diffs = [];
-      for (var e = 0; e < nn; e++) if (pressCh.data[e] > 0) diffs.push(pressCh.data[e] - eprCh.data[e]);
+      // ∅ an expiratory lane with no number in it gives no difference, and not a NaN median
+      for (var e = 0; e < nn; e++) if (pressCh.data[e] > 0 && isFinite(eprCh.data[e])) diffs.push(pressCh.data[e] - eprCh.data[e]);
       eprDelta = diffs.length ? +_p(diffs, 50).toFixed(1) : null;
     }
     var pressIqr = _iqr(pressureMaskOn); // still the reported `pressureRange` — an honest spread stat
@@ -7616,7 +7684,7 @@ body.fn-page .kpis.wide {
     // Minutes-scale envelope + a dead-band that returns null rather than guessing.
     var modeCls = classifyMode(pressureMaskOn, fs);
     var mode = modeCls.mode;
-    var epapMaskOn = epapCh ? _filterBy(epapCh.data, maskOn) : [];
+    var epapMaskOn = epapCh ? _finite(_filterBy(epapCh.data, maskOn)) : [];
     var epap95 = epapMaskOn.length ? +_p(epapMaskOn, 95).toFixed(2) : null; // bilevel EPAP / EPR expiratory P95
 
     // ── ventilation, flow-limitation, snore ──
@@ -7715,7 +7783,7 @@ body.fn-page .kpis.wide {
             : hasPressureSample
               ? 'therapy-never-started'
               : pressureLaneUnusable
-                ? 'pressure-lane-no-finite-sample'
+                ? pressureLaneWhy
                 : hasRecords
                   ? 'empty-pressure-lane'
                   : 'no-records',
@@ -7735,7 +7803,7 @@ body.fn-page .kpis.wide {
           ? 'pressure-source-brp'
           : // ∅ Tern batch 172 F1 — the lane fact before the mask, as `usageReason` above orders them.
             pressureLaneUnusable
-            ? 'pressure-lane-no-finite-sample'
+            ? pressureLaneWhy
             : 'no-mask-on-pressure-sample',
       // the EPR-immune, minutes-scale spread the mode call is actually made on (§F2). Surfaced so a
       // consumer can see WHY mode is CPAP/APAP/null instead of trusting a bare label.
@@ -7925,7 +7993,7 @@ body.fn-page .kpis.wide {
     if (pressureMaskOn.length === 1) metrics.pressureRangeReason = 'too-few-pressure-samples';
     /* ∅ Tern batch 172 F1 — the three pressure fields are null here, so the panel carries the lane
        token beside them rather than leaving `maskOnReason` to explain a pressure it never read. */
-    if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = 'pressure-lane-no-finite-sample';
+    if (!pressureMaskOn.length && pressureLaneUnusable) metrics.pressureRangeReason = pressureLaneWhy;
     /* ∅ A ventilation lane of mask-on cells with no finite value names itself. Conditional, so a
        measured session's export does not move. */
     if (rrMaskOnAll.length && !rrMaskOn.length) metrics.respRateReason = 'resp-rate-lane-no-finite-sample';
@@ -8045,6 +8113,7 @@ body.fn-page .kpis.wide {
         /* ∅ Tern batch 172 F1 — the pressure LANE fault, which an empty pooled slice cannot answer:
            a lane of cells with no number reads the same as a mask that never came on. */
         pressureLaneNoFinite: pressureLaneUnusable,
+        pressureLaneWhy: pressureLaneWhy,
         // SIGNAL-QUALITY-TABLE-2026-11-14 §7 — read by `cpapSignalQuality` alone, so no light export carries it.
         sq: cpSqCensus(set, durSec)
       }
@@ -8385,6 +8454,7 @@ body.fn-page .kpis.wide {
     // ∅ Tern batch 200 (244 M2) — the same token pool for the periodic-breathing share.
     var pbTokens = {};
     var pressNoFiniteSessions = 0;
+    var pressLaneTokens = {};
     /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
        from the night's duration. `totHours` stays the night's USAGE, which every session carries
        whether or not a scorer looked at it. */
@@ -8466,7 +8536,10 @@ body.fn-page .kpis.wide {
         leakTokens[p.leakReason || (p.leakLane ? 'no-mask-on-leak-sample' : 'no-leak-lane')] = 1;
       }
       if (p.pressureMaskOn && p.pressureMaskOn.length) pressSessions++;
-      if (p.pressureLaneNoFinite) pressNoFiniteSessions++;
+      if (p.pressureLaneNoFinite) {
+        pressNoFiniteSessions++;
+        pressLaneTokens[p.pressureLaneWhy || 'pressure-lane-no-finite-sample'] = 1;
+      }
       if (p.pressureLane) pressLanes++;
       if (p.pressureLane === 'BRP') brpLanes++;
       /* §3a — a session with no CSL lane leaves the PB DENOMINATOR, it does not merely add
@@ -8759,7 +8832,7 @@ body.fn-page .kpis.wide {
     /* ∅ Tern batch 172 F1 — the pooled twin: the three pressure fields are null, so the panel
        carries the lane token and the count of sessions that met it. */
     if (!P.length && pressNoFiniteSessions) {
-      night.pressureRangeReason = 'pressure-lane-no-finite-sample';
+      night.pressureRangeReason = _cpTokenPick(Object.keys(pressLaneTokens));
       night.pressureNoFiniteSessions = pressNoFiniteSessions;
     }
     return night;
