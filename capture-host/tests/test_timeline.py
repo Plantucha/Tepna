@@ -651,6 +651,8 @@ def test_a_file_placed_by_its_row_count_is_inside_the_window_too(tmp_path):
     assert round(out["t1"] - out["t0"]) == 600, "the window holds the whole bar"
     assert ecg["coverage_pct"] == 100.0
     assert ecg["states"] == ["captured"] * 10
+    # The count of files with no length reads the rate of this stream, so a rate that states one counts none.
+    assert ecg["coverage_unmeasured"] == 0
 
 
 def test_the_extent_rule_and_what_it_refuses():
