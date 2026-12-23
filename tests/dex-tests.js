@@ -179943,6 +179943,41 @@
       }
     );
 
+    /* Rook · study 6 (Vrtet) — the scoring core of the motion-vote study. Each night of the self-test is made up.
+       This group runs it, requires exit 0 and requires each named assertion to print as passed. */
+    group(
+      'Rook · Vrtet — the scoring tool proves its split, its reference, its kappa, its gates and its axis map on known answers',
+      'tools · verdict · vrtet-score · ecgdex-dsp · motiondex-dsp · known-answer',
+      function (T) {
+        var probe = env.probeToolArgv;
+        if (!probe) {
+          T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+          return;
+        }
+        var NAMES = [
+          'kappa of 20/5/10/15 is 0.4',
+          'one class only gives null and a reason, never 0 or 1',
+          'five wake and five sleep labels are a tie with no reference',
+          'the split sorts byte strings: S10 comes before S2',
+          '92 names are refused',
+          'kappa 0.45 with a lower limit of 0.15 is not decided',
+          'an interval that holds 0 fails',
+          'three known wake blocks: each moving epoch votes wake',
+          'quiet wake lowers the sensitivity to 6 of 10',
+          'an absent hour gives no vote for its 12 epochs',
+          'a night of noise with no wake in the reference has no kappa',
+          'the tool finds the known rotation',
+          'a set with one posture only gives a tie, and the tool refuses the map',
+          'no scored recording gives NOT_RUN and a null result'
+        ];
+        var r = probe('tools/vrtet-score.mjs', ['--selftest'], { timeoutMs: 120000 });
+        T.eq('tools/vrtet-score.mjs --selftest exits 0', r.status, 0);
+        for (var i = 0; i < NAMES.length; i++) {
+          T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+        }
+      }
+    );
+
     /* Magpie · study 2 — the scoring tool of the breathing-rate study. The signals of the self-test are made up.
        This group runs it, requires exit 0 and requires each named assertion to print as passed. */
     group(

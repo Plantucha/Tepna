@@ -4012,6 +4012,18 @@
     ]
    }
   },
+  "tools/vrtet-score.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/vrtet-score.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for gate `vrtet-score`: the pooled kappa of the shipped motion vote of ECGDex against laboratory wake and sleep (question 1 of study 6, Vrtet). Population = recordings scored of recordings in the test part, so a refused recording is excluded and counted. A kappa between the fail line and the pass line reads UNKNOWN with the reason `not decided`; no recording scored is NOT_RUN. The tool has no reader of a real set yet, changes no code under test and writes no file. scope: internal."
+  },
   "tools/wearable-sync.mjs": {
    "bin": "decides",
    "status": "adopted",
