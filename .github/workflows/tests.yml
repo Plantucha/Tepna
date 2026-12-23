@@ -159,9 +159,12 @@ jobs:
     steps:
       # fetch-depth: 0 is LOAD-BEARING for the commit-shape scan below — on the default
       # shallow clone it would see one commit, find nothing, and report green forever.
+      # `filter: blob:none` keeps every commit and every tree, and leaves out the old file contents. Git
+      # fetches the few old files that a step reads. The full checkout was 64 s of this job (2026-12-23).
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version: '20'
