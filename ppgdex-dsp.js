@@ -4143,12 +4143,17 @@
   //  loss is ≥ 5 samples (the host's 40 ms floor), while a healthy stream's steps are uniform to well
   //  under one period (Verity sensor-ns spread is ±370 ns on a 5.67 ms step), so nothing legitimate
   //  lands in between. O(n + beats) via a prefix count — no per-interval rescan.
-  /* MULTINIGHT-CORPUS-FINDINGS §2 — an interval series is ALTERNATING, not autonomic, when its
-     successive-difference dispersion exceeds its overall dispersion. Over a whole night that
-     ordering is impossible physiologically: rMSSD measures beat-to-beat change, sdnnRobust the
-     spread those beats live in, so rMSSD > sdnnRobust means consecutive intervals swing further
-     than the distribution they are drawn from — the signature of a detector emitting short/long
-     pairs (intermittent dicrotic-notch locking), not of a heart.
+  /* MULTINIGHT-CORPUS-FINDINGS §2 — the successive-difference dispersion of an interval series
+     exceeds its overall dispersion. rMSSD measures the beat-to-beat change, sdnnRobust the spread
+     those beats live in, so rMSSD > sdnnRobust means that consecutive intervals swing further than
+     the distribution they are drawn from.
+     #19018 (Tern #19037, #19776) — TWO CAUSES GIVE THIS ORDER, AND THE TEST CANNOT TELL WHICH. A
+     detector that emits short/long pairs (intermittent dicrotic-notch locking) gives it. Fast
+     breathing at a slow heart rate gives it too: clean synthetic records at 45 to 60 bpm with 15 to
+     20 breaths per minute read rMSSD above sdnnRobust with no detector error. The comment here said
+     that the order is impossible for a heart; that was wrong. The flag thus means "the short-term
+     value is not certain", and never "an artifact". A second LED does not decide it: noise that the
+     LEDs share reads as agreement (measured on synthetic records, #19776).
 
      Compared against `sdnnRobust` rather than `sdnn` on purpose: whole-record `sdnn` runs high on
      optical through SDANN/baseline-wander inflation, which would mask the very violation this
@@ -4689,6 +4694,7 @@
     }
     return mask;
   }
+  const PPG_CVHR_MIN_REC_S = 90 * 60; // the overnight tier of `analyze`, the length the app note and the guide state
   function cvhrFromNN(nn, tt, activeSec, spansGap) {
     const N = nn.length;
     /* ── EVERY REFUSAL NAMES ITSELF, WITH THE QUANTITY AND THE BOUND (§∅, residue
@@ -8941,7 +8947,7 @@
         r1(td.rmssd) +
         ' ms exceeds sdnnRobust ' +
         r1(sdnnRobust) +
-        ' ms, which a whole night cannot do physiologically; the interval series is alternating (detector artifact, not autonomic tone) → whole-record short-term HRV unusable; use per-5-min epochs[] and prefer a chest-ECG leg'
+        ' ms. Two causes give this order: detector errors that alternate short and long intervals, or fast breathing at a slow heart rate. This test cannot tell which one → the whole-record short-term HRV is not certain; use per-5-min epochs[] and prefer a chest-ECG leg'
       : analyzablePct == null
         ? cleanBeatPct == null
           ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
@@ -11473,14 +11479,22 @@
       // is NOT an AHI and never becomes one: the Integrator corroborates it and NAMES the source; the
       // ONLY published AHI stays OxyDex's ahiEst (§3.1 (b) owner decision). cvhrIndex=0 = none detected
       // (a real reading, not "absent"), so it is emitted verbatim, never nulled to a sentinel.
+      /* #19488 item 4 — THE SCREEN NEEDS THE OVERNIGHT TIER, AND THE EXPORT NOW SAYS SO. The app note
+         and the guide state that the CVHR screen needs 90 min. The only floor was 120 s, so a
+         4-minute record sent `cvhrIndex: 0` to the Integrator, and 0 reads as "none found". Below
+         the tier the published index is null with the reason. `cvhrEvents` stays: it is a count
+         over the record and makes no claim per hour. `analyze` keeps its own index for the app. */
+      const _cvTier = r.durSec >= PPG_CVHR_MIN_REC_S;
+      const _cvIdx = _cvTier && r.cvhrIndex != null ? r.cvhrIndex : null;
+      const _cvWhy = !_cvTier && r.cvhrIndex != null ? 'record ' + r1(r.durSec / 60) + ' min < ' + PPG_CVHR_MIN_REC_S / 60 + ' min — the CVHR screen needs the overnight tier' : r.cvhrReason;
       out.apnea = {
-        cvhrIndex: r.cvhrIndex != null ? r.cvhrIndex : null,
+        cvhrIndex: _cvIdx,
         cvhrEvents: r.cvhrEvents != null ? r.cvhrEvents : null,
         /* WHICH HOURS the index divided by (F3 port) — attached only when the index was computed, so
            a refusal carries no basis it does not have. The Integrator reads this block from BOTH
            nodes; without the denominator a consumer cannot tell a 5 /h from a 40 % covered night
            apart from a 5 /h from a clean one. */
-        ...(r.cvhrIndex != null && r.cvhrDenomSec > 0 ? { cvhrHours: +(r.cvhrDenomSec / 3600).toFixed(2) } : {}),
+        ...(_cvIdx != null && r.cvhrDenomSec > 0 ? { cvhrHours: +(r.cvhrDenomSec / 3600).toFixed(2) } : {}),
         /* 🔴 AND WHY, WHEN THERE IS NO INDEX. Naming the guards is inert without this line: `analyze`
            carries `cvhrReason`, and this block — the one the Integrator actually reads
            (`json.apnea.cvhrIndex`) — did not forward it, so every refusal reached a consumer as a bare
@@ -11488,7 +11502,7 @@
            index is null carried NO reason for that reason, not because the guard was silent. Same
            condition as `cvhrHours` above and for the same reason — attached only when it applies, so a
            night with an index carries no field it does not need. */
-        ...(r.cvhrIndex == null && r.cvhrReason ? { cvhrReason: r.cvhrReason } : {}),
+        ...(_cvIdx == null && _cvWhy ? { cvhrReason: _cvWhy } : {}),
         cvhrMethod: 'CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)',
         cvhrTier: 'emerging'
       };

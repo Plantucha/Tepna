@@ -714,7 +714,8 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
-        sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'mean',
+        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash. */
+        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'mean',
         s: Number.isFinite(r.dispHr) ? hrStat(r.dispHr) : 'neutral'
       },
       {
@@ -793,7 +794,12 @@ import { PPGUI } from './ppgdex-render.js';
       items.push({
         l: 'PPI fiducials',
         v: r.ppiAgreementPct + '%',
-        sub: (r.ppiSpine ? r.ppiSpine + ' spine' : 'foot vs peak') + (r.ppiCorrFootPct != null && r.ppiCorrPeakPct != null ? ' · ' + r.ppiCorrFootPct + '/' + r.ppiCorrPeakPct + '% fixed' : ''),
+        /* #19528 L1 — the number is a ratio of two MEDIANS (foot intervals against peak intervals).
+           It reads 99 when the peak moves 40 ms beat to beat, so it makes no claim about each beat. */
+        sub:
+          'agreement of the medians · ' +
+          (r.ppiSpine ? r.ppiSpine + ' spine' : 'foot vs peak') +
+          (r.ppiCorrFootPct != null && r.ppiCorrPeakPct != null ? ' · ' + r.ppiCorrFootPct + '/' + r.ppiCorrPeakPct + '% fixed' : ''),
         /* Thresholds mirror ECGDex's self-vs-device bands (within-a-few-% = good). Two fiducials on
            the SAME beats should agree far better than two devices do; anything under 90 % means the
            optical waveform is ambiguous enough that foot and peak found different beats. */
