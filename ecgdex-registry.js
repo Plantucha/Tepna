@@ -265,6 +265,7 @@
       label: 'Beat interval difference, ECG against other firmware beats',
       unit: 'ms',
       depth: 'research',
+      goodDirection: 'neutral',
       evidence: 'experimental',
       cite: 'The fit of the beat interval difference, against firmware intervals from 5 minutes before and after. Those are other beats, so this is the value that a wrong match gives.'
     },
