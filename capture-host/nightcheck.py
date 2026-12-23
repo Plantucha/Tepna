@@ -807,12 +807,9 @@ def check_update_restart(system: Sequence[Row]) -> Check:
 def _logged_before(n: int) -> int:
     """The occurrence number of the line that the daemon wrote before the line with number `n`.
 
-    `capture._log_link_error` writes the occurrences 1 to 9, then 25, 50, 75, then each 100."""
-    if n < 10:
-        return n - 1
-    if n == 25:
-        return 9
-    return n - 25 if n <= 100 else n - 100
+    `capture._log_link_error` writes the occurrences 1 to 9, then 25, 50, 75, then each 100. The
+    answer is the largest of those numbers below `n`, and 0 when there is none."""
+    return max((k for k in (*range(10), 25, 50, 75, *range(100, n, 100)) if k < n), default=0)
 
 
 def check_h10_connect_rate(capture: Sequence[Row], devices: Sequence[Device], hours: int) -> Check:
@@ -831,13 +828,14 @@ def check_h10_connect_rate(capture: Sequence[Row], devices: Sequence[Device], ho
     # hour that appears in no line is absent from the result rather than a counted zero (§∅).
     per_hour: collections.Counter[str] = collections.Counter()
     not_placed, lower_bound = 0, False
-    last: tuple[str, int] | None = None
+    hits: list[tuple[str, int]] = []
     for t, m in capture:
         if not (MARK_H10_TIMEOUT in m and address and address in m.upper()):
             continue
         found = RE_OCCURRENCE.search(m)
-        n = int(found.group(1)) if found else 1
-        hour = t.strftime("%m-%d %H:00")
+        hits.append((t.strftime("%m-%d %H:00"), int(found.group(1) if found else "1")))
+    # Each line with the line before it. The first line has none.
+    for last, (hour, n) in zip([None, *hits], hits):
         before = _logged_before(n)
         per_hour[hour] += 1
         if last == (hour, before):
@@ -845,7 +843,6 @@ def check_h10_connect_rate(capture: Sequence[Row], devices: Sequence[Device], ho
         else:
             not_placed += n - before - 1
         lower_bound = lower_bound or n >= 9
-        last = (hour, n)
     lines = [f"- {k}: {v}" for k, v in sorted(per_hour.items())]
     if not_placed:
         lines.append(f"- {not_placed} timeout(s) with no line and no known hour")

@@ -1686,6 +1686,8 @@ def _timeouts(numbers_at):
 
 def test_the_line_before_each_occurrence_number_follows_the_rule_of_the_daemon():
     pairs = {1: 0, 2: 1, 9: 8, 25: 9, 50: 25, 75: 50, 100: 75, 200: 100, 300: 200}
+    # a number that the daemon does not write has the largest written number below it
+    pairs.update({0: 0, 10: 9, 24: 9, 26: 25, 51: 50, 76: 75, 99: 75, 101: 100, 201: 200})
     assert {n: nc._logged_before(n) for n in pairs} == pairs
 
 
@@ -1730,6 +1732,25 @@ def test_check9_reads_a_second_run_after_a_daemon_restart_from_one_again():
     v, _ = _timeouts([*((at(23, i), i) for i in range(1, 9)), *((at(23, 20 + i), i) for i in range(1, 4))])
     assert v["status"] == "PASS"
     assert v["result"] == {**NO_HIDDEN, "total": 11, "worst_hour": 11, "hours_over": 0}
+
+
+def test_check9_reads_the_timeout_lines_after_a_line_that_is_no_timeout():
+    rows = [
+        (at(23, 0), "capture: started"),
+        (at(23, 1), f"H10 AA:BB:CC:DD:EE:02 {nc.MARK_H10_TIMEOUT}"),
+    ]
+    v, lines = nc.check_h10_connect_rate(rows, DEVICES, 13)
+    assert v["status"] == "PASS"
+    assert v["result"] == {**NO_HIDDEN, "total": 1, "worst_hour": 1, "hours_over": 0}
+    assert lines == [f"- {at(23, 0):%m-%d} 23:00: 1"]
+
+
+def test_check9_adds_the_timeouts_that_no_hour_can_take():
+    """15 before the line at 25, and 24 before the line at 50 in the next hour."""
+    v, lines = _timeouts([(at(22, 10), 25), (at(23, 10), 50)])
+    assert v["status"] == "UNKNOWN"
+    assert v["result"] == {"total": 41, "worst_hour": 1, "hours_over": 0, "not_placed": 39, "lower_bound": True}
+    assert "- 39 timeout(s) with no line and no known hour" in lines
 
 
 def test_check9_keeps_unknown_when_a_later_run_is_short():
