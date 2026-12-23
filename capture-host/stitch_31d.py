@@ -9,8 +9,10 @@ marker rows — never zero-filled. A zero is measured data; a gap is absent data
 and the two must never be confused (absence contract).
 
 Each tool gets:
-  - one concatenated file per input type (header from first file, data rows appended)
-  - a MANIFEST.json listing contributing nights and null-gap nights
+  - one concatenated file per input type (header from first file, data rows appended),
+    from EVERY matching file of a night in start order: a reconnect starts a new file
+  - a MANIFEST.json listing contributing nights and null-gap nights, each file read with
+    its row count and its leading `#` lines, and each loss with its reason
 
 The stitched output feeds the server-side 31-day compute; the browser never
 sees the raw multi-GB concatenation.
@@ -22,7 +24,11 @@ import contextlib
 import fnmatch
 import json
 import os
+import re
+from bisect import bisect_left
 from typing import Any
+
+import writers
 
 TOOL = "capture-host/stitch_31d.py"
 VERDICT_NAME = "SOLID-VERDICT.json"
@@ -235,16 +241,47 @@ def solid_nights(captures_dir: str, max_nights: int = 31) -> list[str]:
     return solid[-max_nights:]
 
 
-def _find_input(night_dir: str, pattern: str) -> str | None:
-    """Find the first file in `night_dir` matching `pattern`, or None."""
-    try:
-        names = sorted(os.listdir(night_dir))
-    except OSError:
+#: The first cell of a row: `YYYY-MM-DDTHH:MM:SS[.mmm]`, or the O2Ring CSV's `HH:MM:SS DD/MM/YYYY`.
+_ISO_STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?")
+_DMY_STAMP = re.compile(r"(\d\d:\d\d:\d\d) (\d\d)/(\d\d)/(\d{4})")
+
+
+def _row_stamp(line: str, delimiter: str) -> str | None:
+    """The stamp of a row as sortable ISO text, or None when its first cell holds neither format."""
+    cell = line.partition(delimiter)[0].strip()
+    if _ISO_STAMP.fullmatch(cell):
+        return cell
+    m = _DMY_STAMP.fullmatch(cell)
+    return f"{m[4]}-{m[3]}-{m[2]}T{m[1]}" if m else None
+
+
+def _overlaps(first: str | None, ended: list[str | None]) -> bool | None:
+    """True when a file starts before the latest end of the files before it. None = a stamp was not readable."""
+    if not ended:
+        return False
+    if first is None:
         return None
-    for name in names:
-        if fnmatch.fnmatch(name, pattern):
-            return os.path.join(night_dir, name)
-    return None
+    known = [end for end in ended if end is not None]
+    if any(first < end for end in known):
+        return True
+    return False if len(known) == len(ended) else None
+
+
+def _find_inputs(night_dir: str, pattern: str) -> list[str]:
+    """Every file in `night_dir` matching `pattern`, in the order of the start stamp in the name.
+
+    Name order alone sorts by device identity first, so a night with a replaced strap came out of time
+    order (Lark #20013 L4). `writers.file_start_stamp` reads the two stamp layouts, the 14 digits of this
+    host and the split form of Polar Sensor Logger, and gives one form (Tern #20045). A name with no
+    stamp goes first, and names decide a tie.
+
+    U26-1 (Dipper #19455): this returned the first match only. A night with a reconnect holds one file
+    for each connection, so the rest of the night was dropped while the manifest said it contributed."""
+    try:
+        names = sorted(os.listdir(night_dir), key=lambda n: (writers.file_start_stamp(n) or "", n))
+    except OSError:
+        return []
+    return [os.path.join(night_dir, name) for name in names if fnmatch.fnmatch(name, pattern)]
 
 
 def _detect_delimiter(header: str) -> str:
@@ -267,23 +304,26 @@ def _gap_row(ncols: int, delimiter: str, night: str) -> str:
 KEY_NAME = "STITCH-KEY.json"
 
 
-def _sources(captures_dir: str, patterns: tuple[str, ...], nights: list[str]) -> dict[str, list]:
-    """`{pattern: [[night, name, size, mtime_ns] | [night, None, None, None], ...]}` — what a stitch would read.
+def _sources(
+    captures_dir: str, patterns: tuple[str, ...], nights: list[str], not_solid: tuple[str, ...] = ()
+) -> dict[str, list]:
+    """`{pattern: [[night, [[name, size, mtime_ns], ...]] | [night, None], ...]}` — what a stitch would read.
 
-    Stats only, never the data, so a skipped stitch costs a directory listing per night."""
+    `[night, None]` is a night without a PASS verdict: it is a gap whatever files it holds. A file that
+    is gone before its stat carries a null size and time. Stats only, never the data, so a skipped
+    stitch costs a directory listing per night."""
     out: dict[str, list] = {}
     for pattern in patterns:
-        rows: list = []
+        rows: list = [[night, None] for night in not_solid]
         for night in nights:
-            src = _find_input(os.path.join(captures_dir, night), pattern)
-            try:
-                st = os.stat(src) if src is not None else None
-            except OSError:
-                st = None
-            if st is None or src is None:
-                rows.append([night, None, None, None])
-            else:
-                rows.append([night, os.path.basename(src), st.st_size, st.st_mtime_ns])
+            files: list = []
+            for src in _find_inputs(os.path.join(captures_dir, night), pattern):
+                try:
+                    st = os.stat(src)
+                    files.append([os.path.basename(src), st.st_size, st.st_mtime_ns])
+                except OSError:
+                    files.append([os.path.basename(src), None, None])
+            rows.append([night, files])
         out[pattern] = rows
     return out
 
@@ -304,27 +344,59 @@ def _stored(tool_dir: str, sources: dict[str, list], patterns: tuple[str, ...]) 
     return manifest if isinstance(manifest, dict) else None
 
 
+class _LostFile(Exception):
+    """A file that gives no rows to the stitch. The argument is the reason the manifest states."""
+
+
+def _read_header(fh: Any) -> tuple[list[str], str]:
+    """`(comments, header)` of an open stream: the leading `#` lines, then the column-name line.
+
+    The ring PPG opens with `# timebase=…` BEFORE its column names (`writers.py`). Read as the header,
+    that line left the stitched file with no column names on line 0 and with one column-name line
+    among the data of every night."""
+    comments: list[str] = []
+    for line in iter(fh.readline, ""):
+        if not line.startswith("#"):
+            return comments, line.rstrip("\n")
+        comments.append(line.rstrip("\n"))
+    raise _LostFile("empty")
+
+
 def stitch_tool(
     captures_dir: str,
     tool_dir: str,
     patterns: tuple[str, ...],
     nights: list[str],
+    not_solid: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Stitch one tool's inputs across `nights` into `tool_dir`.
 
     Returns the manifest dict. For each input pattern, writes one concatenated
     file: header from the first contributing night's file, data rows appended
-    in chronological night order. Nights with no matching file get a null gap
-    marker row instead of data.
+    in chronological night order, every matching file of a night in start order.
+    Nights with no matching file get a null gap marker row instead of data, and
+    so does each night of `not_solid` (the nights without a PASS verdict).
+
+    A file that is lost while its night still contributes gets a gap row at its place, and the
+    manifest's `lost` names the file and the reason: `no-file`, `not-solid`, `empty`, `no-rows`
+    (column names and no data), `unreadable` or `header-differs`. Rows under another header would be read as the wrong columns, so a file
+    whose column names differ from the first header is a gap and never data. The FIRST file that
+    gives rows sets that header for the whole window, also when it is the odd one: each later file is
+    then `header-differs`, and `lost` names them all.
+
+    `mixed_identity` names each night whose files come from more than one device identity. Its rows are
+    in start order, but they are not one stream. `overlaps` of a file is True when its first row is earlier
+    than the last row of a file before it in that night, so the rows step back in time there. It is
+    None when a stamp could not be read.
 
     🔴 STREAMED, ONE LINE AT A TIME. This read every row of 31 nights into one list before writing:
     the H10 ECG output alone is 2.8 GB of text, so the child's peak was several times that. On vigil
     2026-10-19 that peak swapped the capture daemon out, and its event loop stalled 15.7, 25.1 and
     25.4 s. Each output is written to a temporary name and renamed when complete, so a reader never
-    sees half a file. A night that fails mid-read is cut back to where it started and becomes a gap.
+    sees half a file. A file that fails mid-read is cut back to where it started and becomes a gap.
     """
     os.makedirs(tool_dir, exist_ok=True)
-    sources = _sources(captures_dir, patterns, nights)
+    sources = _sources(captures_dir, patterns, nights, not_solid)
     stored = _stored(tool_dir, sources, patterns)
     if stored is not None:
         return stored
@@ -334,6 +406,7 @@ def stitch_tool(
     manifest: dict[str, Any] = {
         "tool": TOOL,
         "nights": nights,
+        "not_solid": list(not_solid),
         "inputs": {},
     }
 
@@ -344,46 +417,79 @@ def stitch_tool(
         tmp_path = out_path + ".tmp"
         contributing: list[str] = []
         gaps: list[str] = []
-        # (delimiter, column count), set with the first header; a gap row needs both.
-        fmt: tuple[str, int] | None = None
+        files: list[dict[str, Any]] = []
+        lost: list[dict[str, Any]] = []
+        # (delimiter, column names), set with the first header; a gap row needs both.
+        fmt: tuple[str, list[str]] | None = None
 
         with open(tmp_path, "w", encoding="utf-8") as out:
-            for night in nights:
-                night_dir = os.path.join(captures_dir, night)
-                src = _find_input(night_dir, pattern)
-                mark, held = out.tell(), fmt
-                try:
-                    if src is None:
-                        raise FileNotFoundError  # caught below; only its type is read
-                    with open(src, encoding="utf-8", errors="replace") as fh:
-                        first = fh.readline()
-                        if not first:
-                            raise EOFError  # caught below; only its type is read
-                        if fmt is None:
-                            header = first.rstrip("\n")
-                            delimiter = _detect_delimiter(header)
-                            fmt = (delimiter, len(header.split(delimiter)))
-                            out.write(header + "\n")
-                        for line in fh:
-                            stripped = line.rstrip("\n")
-                            if stripped:
-                                out.write(stripped + "\n")
-                except (OSError, EOFError):
-                    out.seek(mark)
-                    out.truncate()
-                    fmt = held  # a header this night wrote went with it
-                    gaps.append(night)
-                    # Gap row needs column count; use the header's if known.
-                    if fmt is not None:
-                        out.write(_gap_row(fmt[1], fmt[0], night))
-                    continue
-                contributing.append(night)
+            for night in sorted([*nights, *not_solid]):
+                found: list[str | None] = []
+                absent = "not-solid"
+                if night not in not_solid:
+                    found.extend(_find_inputs(os.path.join(captures_dir, night), pattern))
+                    absent = "no-file"
+                before = len(files)
+                ended: list[str | None] = []  # the last stamp of each file of this night
+                for src in found or [None]:
+                    mark, held = out.tell(), fmt
+                    try:
+                        if src is None:
+                            raise _LostFile(absent)
+                        with open(src, encoding="utf-8", errors="replace") as fh:
+                            comments, header = _read_header(fh)
+                            if fmt is None:
+                                delimiter = _detect_delimiter(header)
+                                fmt = (delimiter, header.split(delimiter))
+                                out.write(header + "\n")
+                            elif header.split(fmt[0]) != fmt[1]:
+                                raise _LostFile("header-differs")
+                            rows = 0
+                            for line in fh:
+                                stripped = line.rstrip("\n")
+                                if stripped:
+                                    out.write(stripped + "\n")
+                                    if rows == 0:
+                                        first = stripped
+                                    rows += 1
+                                    last = stripped
+                            if rows == 0:
+                                raise _LostFile("no-rows")
+                    except (OSError, _LostFile) as exc:
+                        out.seek(mark)
+                        out.truncate()
+                        fmt = held  # a header this file wrote went with it
+                        reason = "unreadable" if isinstance(exc, OSError) else str(exc)
+                        lost.append({"night": night, "file": src and os.path.basename(src), "reason": reason})
+                        # Gap row needs column count; use the header's if known.
+                        if fmt is not None:
+                            out.write(_gap_row(len(fmt[1]), fmt[0], night))
+                        continue
+                    files.append(
+                        {
+                            "night": night,
+                            "file": os.path.basename(src),
+                            "rows": rows,
+                            "comments": comments,
+                            "overlaps": _overlaps(_row_stamp(first, fmt[0]), ended),
+                        }
+                    )
+                    ended.append(_row_stamp(last, fmt[0]))
+                (contributing if len(files) > before else gaps).append(night)
         os.replace(tmp_path, out_path)
 
+        ids: dict[str, set[str]] = {}
+        for entry in files:
+            identity = writers.file_device_id(entry["file"])
+            if identity is not None:  # a name with no identity field claims none
+                ids.setdefault(entry["night"], set()).add(identity)
         manifest["inputs"][pattern] = {
             "output": out_name,
             "contributing": contributing,
             "gaps": gaps,
+            "files": files,
+            "lost": lost,
+            "mixed_identity": {night: sorted(found_ids) for night, found_ids in ids.items() if len(found_ids) > 1},
         }
 
     _write_json(key_path, {"sources": sources, "manifest": manifest})
@@ -401,7 +507,12 @@ def stitch_31d(
     `<stitched_dir>/<tool>/` with a MANIFEST.json beside the concatenated files.
     """
     nights = solid_nights(captures_dir, max_nights)
-    left_out = len(_night_dirs(captures_dir)) - len(nights)
+    every = _night_dirs(captures_dir)
+    left_out = len(every) - len(nights)
+    # A night without a PASS inside the window is a gap in it. One before the first solid night or
+    # after the last is outside the window: tonight's directory has no verdict yet and is not a gap.
+    window = every[bisect_left(every, nights[0]) : bisect_left(every, nights[-1])] if nights else []
+    not_solid = tuple(n for n in window if n not in nights)
     os.makedirs(stitched_dir, exist_ok=True)
     # WXT-13 (Shrike 845 F1): THE LAST RUN'S VERDICT GOES FIRST. A tool that raises inside the loop
     # below leaves some tools new and some old, and a verdict from the run before would vouch for that
@@ -418,7 +529,7 @@ def stitch_31d(
     manifests: dict[str, dict[str, Any]] = {}
     for tool, patterns in TOOLS.items():
         tool_dir = os.path.join(stitched_dir, tool)
-        manifest = stitch_tool(captures_dir, tool_dir, patterns, nights)
+        manifest = stitch_tool(captures_dir, tool_dir, patterns, nights, not_solid)
         manifest_path = os.path.join(tool_dir, MANIFEST_NAME)
         _write_json(manifest_path, manifest, indent=2)
         # SIDECARS.json beside MANIFEST.json: per-night clock offsets and
