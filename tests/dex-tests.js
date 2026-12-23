@@ -131651,6 +131651,19 @@
       // ── 1 · ROUND-TRIP (single-record: the object itself is the element) ──
       var res = PD.loadOwnExport(envlp);
       T.ok('pulseLoadOwnExport(own export) → ok + reviewMode', !!(res && res.ok === true && res.reviewMode === true), res ? 'ok=' + res.ok + ' reason=' + (res.reason || '—') : 'no result');
+      /* #20245 F1 · the two removed summary fields. An export of an older version still carries them, and
+         the reload keeps them as they came. A new export has neither. */
+      var oldExp = JSON.parse(JSON.stringify(pristine));
+      oldExp.summary = Object.assign({}, oldExp.summary, { energy: 37, focus: 57 });
+      var resOld = PD.loadOwnExport(oldExp);
+      T.ok('#20245 · an old export with `energy` and `focus` still loads', !!(resOld && resOld.ok === true && resOld.reviewMode === true), resOld ? 'reason=' + (resOld.reason || '—') : 'no result');
+      var oldSum = (resOld && resOld.elements && resOld.elements[0] && resOld.elements[0].summary) || {};
+      T.eq('#20245 · …and the reload shows the stored values unchanged', [oldSum.energy, oldSum.focus], [37, 57]);
+      T.eq(
+        '#20245 · CONTROL · a new export has neither field',
+        ['energy', 'focus'].filter((k) => k in (pristine.summary || {})),
+        []
+      );
       /* ∅ §6 · THE ORDER, EXAMINED BEHAVIOURALLY. An event this path cannot place sorts LAST on
          reload, never ahead of a stamped one. The former `((a && a.tMs) || 0)` key read it as
          1970-01-01, so an unplaceable event LED the reloaded timeline. The list arrives OUT of order,
