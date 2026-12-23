@@ -150740,8 +150740,11 @@
       T.eq('supplied counts every row handed in', r2.supplied, 1);
       T.ok('the collision is reported, not swallowed', Array.isArray(r2.collisions) && r2.collisions.length === 1, 'a night was overwritten with no record of it');
       if (r2.collisions && r2.collisions[0]) {
-        T.eq('the collision names the night that was LOST', r2.collisions[0].lostT0Ms, Date.UTC(2026, 5, 27, 23, 30));
-        T.eq('and names the file it came from', r2.collisions[0].lostSrc, 'night-a.json');
+        // XL-1 (Tern #19680): the later start stays, whatever the order, so the reading left out is the
+        // 00:01 one of the second file. Before the ruling the last write won, and 23:30 was lost.
+        T.eq('the collision names the reading that was left out', r2.collisions[0].lostT0Ms, Date.UTC(2026, 5, 27, 0, 1));
+        T.eq('and names the file it came from', r2.collisions[0].lostSrc, 'night-b.json');
+        T.eq('and the later start is the one that stays', L.seriesFor('OxyDex', 'spo2Mean', true)[0].v, 96);
       }
       L.clear();
 
@@ -150785,6 +150788,157 @@
       T.eq('an unweighted producer raises no absence flag', uwS[0].weightAbsent, false);
       T.eq('and its weight is not fabricated as 1 in the store', uwS[0].w, null);
       L.clear();
+    });
+
+    /* Tern #19680 (findings Jay #19668): the store keeps one reading for each node and date. The view
+       now says how many it left out, how many had no date, and does not call a weight unknown where the
+       node weighs nothing. All input is made up. */
+    group('Integrator longitudinal — a day of several readings states its counts (XL-1, XL-2, XL-3)', 'integrator-longitudinal · xl', function (T) {
+      var L = env.IntegratorLong;
+      if (!(L && typeof L.ingest === 'function' && typeof L._corCard === 'function')) {
+        T.ok('IntegratorLong present', false, 'not loaded');
+        return;
+      }
+      var at = function (d, h) {
+        return Date.UTC(2026, 5, d, h, 0);
+      };
+      var item = function (d, h, v, more) {
+        return Object.assign({ t0Ms: at(d, h), date: '2026-06-' + String(d).padStart(2, '0'), values: v == null ? {} : { rmssd: v } }, more || {});
+      };
+      var file = function (series, win, node) {
+        return { schema: { name: 'ganglior.crossnight', node: node || 'HRVDex' }, window: win, metrics: { rmssd: { label: 'RMSSD', unit: 'ms' } }, series: series };
+      };
+      var REC = { unit: 'recording', coverageWeighted: false };
+      var pt = function (syn) {
+        return L.seriesFor('HRVDex', 'rmssd', true)[syn || 0];
+      };
+
+      // ── XL-1 · which reading stays, and the count
+      var three = [item(1, 7, 40), item(1, 12, 50), item(1, 21, 60)];
+      var orders = [
+        [0, 1, 2],
+        [2, 1, 0],
+        [1, 2, 0]
+      ];
+      orders.forEach(function (o) {
+        L.clear();
+        var name = o.join('');
+        var r = L.ingest(
+          file(
+            o.map(function (i) {
+              return three[i];
+            }),
+            REC
+          ),
+          'day.json'
+        );
+        T.eq('XL-1 · file order ' + name + ' · the latest start stays', pt().v, 60);
+        T.eq('XL-1 · file order ' + name + ' · two readings are counted as left out', pt().dropped, 2);
+        T.eq('XL-1 · file order ' + name + ' · the import names both', r.collisions.length, 2);
+        T.eq('XL-1 · file order ' + name + ' · and none of them is the one that stays', r.collisions.map((c) => c.lostT0Ms).indexOf(at(1, 21)), -1);
+      });
+      var again = L.ingest(file(three, REC), 'day.json');
+      T.eq('XL-1 · a second import of the same file does not raise the count', pt().dropped, 2);
+      T.eq('XL-1 · and it names no new loss', again.collisions.length, 0);
+      T.eq('XL-1 · the row carries the unit of its block', pt().unit, 'recording');
+      L.ingest(file([item(1, 23, 70)], REC), 'late.json');
+      T.eq('XL-1 · a fourth reading from another file raises the count to three', pt().dropped, 3);
+      T.eq('XL-1 · and the later start takes the row', pt().v, 70);
+      L.ingest(file([item(1, 23, 71)], REC), 'late-2.json');
+      T.eq('XL-1 · the same start imported again takes the newest value', pt().v, 71);
+      T.eq('XL-1 · and is not another reading', pt().dropped, 3);
+      L.clear();
+      L.ingest(file([item(1, 7, 40), item(2, 7, 41)], REC), 'two-days.json');
+      T.eq('CONTROL · one reading on each date leaves nothing out', pt().dropped, 0);
+
+      // a reading with no start is counted inside its own file
+      var noStart = { t0Ms: null, date: '2026-06-01', values: { rmssd: 30 } };
+      L.clear();
+      L.ingest(file([item(1, 7, 40), noStart], REC), 'mixed.json');
+      T.eq('XL-1 · a reading with a start stays over one with none', pt().v, 40);
+      T.eq('XL-1 · and the one with no start is counted', pt().dropped, 1);
+      L.ingest(file([item(1, 7, 40), noStart], REC), 'mixed.json');
+      T.eq('XL-1 · once, on a second import too', pt().dropped, 1);
+
+      L.ingest(file([item(1, 7, 40)], REC), 'alone.json');
+      T.eq('XL-1 · and a later file with one reading does not lower the stored count', pt().dropped, 1);
+
+      // a generated row and a real one are not two readings of one day
+      L.clear();
+      var fake = file([item(1, 21, 99)], REC);
+      fake.schema.synthetic = true;
+      L.ingest(fake, 'generated.json');
+      L.ingest(file([item(1, 7, 40)], REC), 'real.json');
+      T.eq('XL-1 · a generated row does not hold its place against a real one', pt().v, 40);
+      T.eq('XL-1 · and it is not counted as a reading left out', pt().dropped, 0);
+
+      // ── XL-2 · items with no date
+      L.clear();
+      var und = L.ingest(file([item(1, 7, 40), { values: { rmssd: 1 } }, { t0Ms: null, date: null, values: {} }], REC), 'undated.json');
+      T.eq('XL-2 · the import counts the items with no date', und.undated, 2);
+      T.eq('XL-2 · and supplies the one that has a date', und.supplied, 1);
+      T.eq('XL-2 · and states the unit', und.units.join(','), 'recording');
+      T.eq('CONTROL · a file in which all items have a date counts none', L.ingest(file([item(2, 7, 40)], REC), 'dated.json').undated, 0);
+
+      // ── XL-3 · an absent weight
+      var flagged = [item(1, 7, 40, { weight: 0.05, weightAbsent: true }), item(2, 7, 41, { weight: 0.05, weightAbsent: true })];
+      var absentUnder = function (win) {
+        L.clear();
+        L.ingest(file(flagged, win), 'w.json');
+        return L.seriesFor('HRVDex', 'rmssd', true).filter((p) => p.weightAbsent).length;
+      };
+      T.eq('XL-3 · coverageWeighted false: no point is called unknown', absentUnder(REC), 0);
+      T.eq('CONTROL · coverageWeighted true: both points stay unknown', absentUnder({ unit: 'day', coverageWeighted: true }), 2);
+      T.eq('CONTROL · a block with no declaration keeps the present reading', absentUnder(undefined), 2);
+
+      // ── the page
+      var G = env.realmGlobal || globalThis;
+      var doc = G.document,
+        ls = G.localStorage,
+        KEY = 'ganglior_long_includeSynth';
+      var hadOwn = Object.prototype.hasOwnProperty.call(doc, 'getElementById'),
+        origGet = doc.getElementById,
+        prevPref = ls.getItem(KEY);
+      var body = { innerHTML: '' },
+        bar = { innerHTML: '' };
+      var page = function () {
+        L.render();
+        return body.innerHTML;
+      };
+      try {
+        doc.getElementById = function (id) {
+          if (id === 'longBody') return body;
+          if (id === 'longStoreBar') return bar;
+          return origGet.call(doc, id);
+        };
+        ls.removeItem(KEY);
+        L.clear();
+        L.ingest(file(three.concat([item(2, 7, 41, { weight: 0.05, weightAbsent: true }), item(3, 7, 42), item(4, 7, 44)]), REC), 'page.json');
+        var html = page();
+        T.ok('XL-1 · the trend card prints the count in the unit of the block', html.indexOf('2 other recordings on the same dates left out') >= 0);
+        T.ok('XL-1 · the grid names it on its day', html.indexOf(' · 2 other recordings left out') >= 0);
+        T.ok('XL-3 · the grid does not call the coverage of an unweighted node unknown', html.indexOf(' · coverage unknown') < 0);
+        T.ok('XL-3 · and the card counts no flagged point', html.indexOf('floor-weighted/low-quality') < 0);
+        L.ingest(file([item(1, 12, 90), item(2, 6, 80), item(3, 6, 85), item(4, 6, 70)], { unit: 'night', coverageWeighted: true }, 'OxyDex'), 'other.json');
+        var cc = L.crossCorrelations(4, true);
+        T.eq('XL-1 · a pair counts the shared day that holds more readings', cc.length ? cc[0].droppedDays : null, 1);
+        T.ok('XL-1 · and its card prints the count', !!cc.length && L._corCard(cc[0]).indexOf('1 day(s) with other readings left out') >= 0);
+        L.clear();
+        L.ingest(file([item(1, 7, 40, { weight: 0.05, weightAbsent: true }), item(2, 7, 41), item(3, 7, 42)], { unit: 'day', coverageWeighted: true }), 'day.json');
+        html = page();
+        T.ok('CONTROL · a weighted node keeps "coverage unknown" on its grid', html.indexOf(' · coverage unknown') >= 0);
+        T.ok('CONTROL · and keeps its flagged count', html.indexOf('1 floor-weighted/low-quality') >= 0);
+        T.ok('CONTROL · a card with one reading on each date prints no count', html.indexOf('on the same dates left out') < 0);
+      } finally {
+        if (hadOwn) doc.getElementById = origGet;
+        else delete doc.getElementById;
+        if (prevPref == null) ls.removeItem(KEY);
+        else ls.setItem(KEY, prevPref);
+      }
+      L.clear();
+
+      var app = env.sources && env.sources['integrator-app.js'];
+      T.ok('XL-2 · the import line of the app reads the count', !!app && app.indexOf('if (li.undated)') >= 0, app ? '' : 'integrator-app.js is not readable in this lane');
     });
 
     group('Integrator longitudinal — synthetic filter', 'integrator-longitudinal', function (T) {
