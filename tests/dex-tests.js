@@ -30211,6 +30211,27 @@
       T.ok('…AHEAD OF for the other direction', /OxyDex runs 30\.0 min AHEAD OF ECGDex/.test(pairLines(fuse([oxy(0), ecg(-1800)]).clockSkew, null)[0]));
       T.ok('…and names a node that other evidence moved', /Other evidence moved CPAPDex \(pooled\)\./.test(pairLines(fit.clockSkew, null)[0]), pairLines(fit.clockSkew, null)[0]);
       T.ok('…or a measured shift moved', /Other evidence moved OxyDex \(measured\)\./.test(pairLines(fuse([oxy(0), ecg(1800)]).clockSkew, { applied: [{ node: 'OxyDex' }] })[0]));
+      /* T1 (#21000) — two records of one node: both entries stay in the output, and the page prints one line. */
+      T.eq('two records of one node leave two entries in the output', twice.clockSkew.unattributed.length, 2);
+      var lt = pairLines(twice.clockSkew, null, 120);
+      T.ok('…and one line, with one lag, when the lags agree', lt.length === 1 && lt[0].match(/BEHIND/g).length === 1 && /30\.\d min BEHIND ECGDex/.test(lt[0]), lt.join(' | '));
+      var entry = function (a, b, lagSec, peak) {
+        return { a: a, b: b, lagSec: lagSec, peakOverFloor: peak, reason: 'one-pair-only' };
+      };
+      var split = pairLines({ unattributed: [entry('OxyDex', 'ECGDex', 1800, 5), entry('OxyDex', 'ECGDex', 2700, 6)] }, null, 120);
+      T.ok(
+        'lags that do not agree stand in one line, each with its evidence',
+        split.length === 1 && /30\.0 min BEHIND ECGDex \(evidence: 5× over chance\) in one record pair, and 45\.0 min BEHIND ECGDex \(evidence: 6× over chance\) in another\./.test(split[0]),
+        split.join(' | ')
+      );
+      var edge = [entry('OxyDex', 'ECGDex', 1800, 5), entry('ECGDex', 'OxyDex', -1920, 6)];
+      T.ok(
+        'a difference of exactly the tolerance agrees, the other order of the nodes is read, and the best evidence speaks',
+        /runs 32\.0 min BEHIND ECGDex \(evidence: 6×/.test(pairLines({ unattributed: edge }, null, 120)[0]),
+        pairLines({ unattributed: edge }, null, 120).join(' | ')
+      );
+      T.ok('…and a smaller tolerance reads the same two as no agreement', /in another/.test(pairLines({ unattributed: edge }, null, 60)[0]));
+      T.eq('two different pairs keep two lines', pairLines({ unattributed: [entry('A', 'B', 600, 5), entry('C', 'D', 600, 5)] }, null, 120).length, 2);
       T.eq('no pair, no line', pairLines(same.clockSkew, null).length + pairLines(null, null).length, 0);
       T.ok(
         'the pooled line does not say it is the only notice when the pair line is there',
