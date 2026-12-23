@@ -148,7 +148,7 @@ function seamContextNote(r) {
     parts.push(
       '∅ <b>The estimate scores refused</b> — <code>' +
         escapeHTML(String(r.scoreReason)) +
-        '</code>. The series holds no dispersion, and every estimate reads the end of its own scale there: stress 100, HRV 0, energy 1, focus 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
+        '</code>. The series holds no dispersion, and every estimate reads the end of its own scale there: energy 1, focus 0, coherence 0. The variability rows above keep the measured zero, which is a real answer about a real series.'
     );
   const st = r.seamState;
   if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
@@ -166,7 +166,7 @@ function renderContext(r) {
   const el = document.getElementById('ctxBanner');
   let note = '';
   if (r.mode === 'exercise') note = '⚠ Non-stationary recording — time- and frequency-domain averages are unreliable here; watch the trajectory, not the mean.';
-  else if ((r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5)
+  else if (pdShortReading(r))
     note =
       '⚠ Short reading — the published norms are stated for 5-min records, so no row below carries a grade except the duration, the coverage, the artifact load and the rate. SDNN, rMSSD, pNN50, the Poincaré pair (SD1/SD2), VLF, DFA α1, SampEn and every estimate score need ≥5 min; each one names the gate in its note.';
   else if (r.longRec) note = 'Per-window medians are the representative "daily" value; whole-night figures are shown too and feed the long-recording indices (SDANN, SDNN-index).';
@@ -336,12 +336,121 @@ function renderANS(r) {
   document.getElementById('slANS').style.display = 'flex';
 }
 
+/* JAY-PULSE-1 · 257 F3 — ONE RULE SAYS WHEN A READING EARNS NO GRADE, and every surface reads it: the
+   hero, its two subscores, the bench card, the KPI tiles and the summary table.
+   The table alone knew the short-reading rule, so 12 beats printed "73 · Primed · Peak readiness" in
+   the hero. The value always stays; only the grade goes. The two quality cuts are the ones PpgDex
+   applies to its own HRV (`hrvLowConfidence`): over 20 % of beats corrected, or under 60 % kept. */
+const PD_HOLD_CORRECTED_PCT = 20;
+const PD_HOLD_KEPT_PCT = 60;
+function pdShortReading(r) {
+  return (r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5;
+}
+/* The share of the recording that reached the analysis: the wall-clock coverage where a clock gave
+   one, else the share of rows the parser kept. Null when neither was measured (§∅). */
+function pdKeptPct(r) {
+  if (Number.isFinite(r.coverage)) return r.coverage;
+  if (!Number.isFinite(r.nRemoved) || !(r.N > 0)) return null;
+  return +((100 * r.N) / (r.N + r.nRemoved)).toFixed(1);
+}
+function pdGradeHold(r) {
+  if (pdShortReading(r)) return { reason: 'short-reading', tier: 'Not graded · this reading is under 5 min', note: 'needs ≥5 min' };
+  if (Number.isFinite(r.artifactPct) && r.artifactPct > PD_HOLD_CORRECTED_PCT)
+    return { reason: 'corrected-share', tier: 'Not graded · ' + r.artifactPct + ' % of the beats are corrected', note: 'over ' + PD_HOLD_CORRECTED_PCT + ' % of beats corrected' };
+  const kept = pdKeptPct(r);
+  if (kept != null && kept < PD_HOLD_KEPT_PCT)
+    return { reason: 'low-coverage', tier: 'Not graded · ' + kept + ' % of the recording was kept', note: 'under ' + PD_HOLD_KEPT_PCT + ' % of the recording kept' };
+  return null;
+}
+/* 368 B1 — a refusal names ITS OWN cause. The tier did (PU-1) and the sentence below it did not: it
+   blamed a clock seam for every refusal, a constant series and an ectopic run included. */
+function pdNotScored(reason) {
+  if (reason === 'ectopic-run')
+    return {
+      tier: 'No value · runs of flagged beats hold too much of the recording',
+      note: 'Runs of beats that could not be corrected hold too much of this recording, so no whole-record variability stands.'
+    };
+  if (reason === 'zero-variance')
+    return { tier: 'No value · every interval in this reading is the same number', note: 'Every interval in this reading is the same number, so there is no variability to report.' };
+  if (reason === 'clock-seam')
+    return {
+      tier: 'No value · the recording is not one continuous stretch',
+      note: 'A clock seam splits this recording, so no whole-record variability stands. The 5-min windows clear of the seam keep their own values.'
+    };
+  if (reason === 'record-discontinuous')
+    return { tier: 'No value · the recording is not one continuous stretch', note: 'This recording is not one continuous stretch, so no whole-record variability stands.' };
+  return { tier: 'No value · ' + String(reason || 'no value was published'), note: 'No whole-record variability was published for this reading' + (reason ? ' (' + String(reason) + ').' : '.') };
+}
+/* JAY-PULSE-2 · #19413 — ONE LIMIT PAIR PER METRIC. The hero, the bench card, the tiles and the table
+   each held their own literals, so one value took two bands on one page: an SDNN of 32 ms was amber in
+   the table and red in the hero. Every surface grades here, and the table prints `norm` from here.
+   `up`: ok at or above the first limit, warn at or above the second. `down`: ok at or below the first.
+   `in`: ok inside the first pair, warn outside it (no worse band is claimed). */
+const PD_BANDS = {
+  sdnn: { dir: 'up', ok: 50, warn: 35 },
+  rmssd: { dir: 'up', ok: 35, warn: 20 },
+  pnn50: { dir: 'up', ok: 15, warn: 5 },
+  sdann: { dir: 'up', ok: 50, warn: 30 },
+  energy: { dir: 'up', ok: 60, warn: 40 },
+  coherence: { dir: 'up', ok: 50, warn: 30 },
+  efc: { dir: 'up', ok: 60, warn: 40 },
+  si: { dir: 'down', ok: 150, warn: 200 },
+  resp: { dir: 'in', ok: 12, warn: 20 },
+  lfhf: { dir: 'in', ok: 0.5, warn: 2 },
+  sd1sd2: { dir: 'in', ok: 0.25, warn: 0.5 }
+};
+function pdBand(id, v) {
+  const b = PD_BANDS[id];
+  if (v == null || !Number.isFinite(+v)) return 'neutral';
+  if (b.dir === 'in') return v >= b.ok && v <= b.warn ? 'ok' : 'warn';
+  if (b.dir === 'down') return v <= b.ok ? 'ok' : v <= b.warn ? 'warn' : 'bad';
+  return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : 'bad';
+}
+function pdNorm(id) {
+  const b = PD_BANDS[id];
+  return b.dir === 'in' ? b.ok + '–' + b.warn : (b.dir === 'down' ? '≤' : '≥') + b.ok;
+}
+/* The Autonomic Balance Score is two-sided: 0 is the balance point, and the tile graded every value
+   above 0 as good. */
+function pdAbsGrade(v) {
+  return v == null ? 'neutral' : Math.abs(v) <= 0.3 ? 'ok' : Math.abs(v) <= 0.6 ? 'warn' : 'bad';
+}
+function pdRespGrade(r) {
+  return r.respRate != null && r.pb && r.pb.strong ? 'warn' : pdBand('resp', r.respRate);
+}
+/* JAY-PULSE-4 — THE INTEGRITY VERDICT READS EVERY LOSS, not the corrected beats alone. A record that
+   lost 30 % of its rows before the cleaner read "clean signal" and "Health 100 OK". With no clock the
+   coverage is null, so the removed rows are the only trace of the loss. */
+function pdKeptGrade(r) {
+  const kept = pdKeptPct(r);
+  return kept == null ? 'neutral' : kept >= 95 ? 'ok' : kept >= 85 ? 'warn' : 'bad';
+}
+function pdIntegrityGrade(r) {
+  const art = !Number.isFinite(r.artifactPct) ? 'neutral' : r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad';
+  const rank = ['neutral', 'ok', 'warn', 'bad'];
+  const kept = pdKeptGrade(r);
+  return art === 'neutral' ? (kept === 'ok' ? 'neutral' : kept) : rank[Math.max(rank.indexOf(art), rank.indexOf(kept))];
+}
+function pdRemovedNote(r) {
+  if (!(r.nRemoved > 0)) return '';
+  return r.nRemoved + ' rows removed before the analysis' + (r.N > 0 ? ' (' + ((100 * r.nRemoved) / (r.N + r.nRemoved)).toFixed(1) + '%)' : '');
+}
+function pdSignalLine(r) {
+  const parts = [];
+  if (r.nRemoved > 0) parts.push(pdRemovedNote(r));
+  if (r.nArtifact > 0) parts.push(r.nArtifact + ' artifacts corrected (' + r.artifactPct + '%)');
+  if (Number.isFinite(r.coverage) && r.coverage < 95) parts.push(r.coverage + '% coverage');
+  // "Clean" is a claim about losses, so an unmeasured removal count does not support it (§∅).
+  if (!parts.length) parts.push(r.nArtifact === 0 && r.nRemoved === 0 ? 'clean signal' : 'no artifacts corrected');
+  return parts.join(' · ');
+}
+
 // ─── RENDER FULL TABLE ────────────────────────────────────────────────────────
 function renderTable(r) {
   const sc = (v, ok, warn) => (v == null ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   const hrStat = (v) => (v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad'); // low resting/sleep HR is GOOD
-  const short = (r.mode === 'morning' || r.mode === 'spot') && r.durMin < 5;
-  const sdnnRange = r.longRec ? 'long-rec' : '≥50';
+  const hold = pdGradeHold(r);
+  const sdnnRange = r.longRec ? 'long-rec' : pdNorm('sdnn');
   /* F1 (Tern batch 151) — the window tally the trend caption prints, read here as well. The chart
      section hides below three published windows, and the caption hid with it, so a 54 s reading
      said `2 × 5-min windows` and named no refusal. The Duration row states the same tally whether
@@ -358,7 +467,7 @@ function renderTable(r) {
       '%',
       '≥95',
       r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'ok' : r.coverage >= 85 ? 'warn' : 'bad',
-      r.coverage == null ? 'No wall clock — coverage not measurable' : 'RR-sum vs wall-clock (dropped-beat check)'
+      (r.coverage == null ? 'No wall clock — coverage not measurable' : 'RR-sum vs wall-clock (dropped-beat check)') + (r.nRemoved > 0 ? ' · ' + pdRemovedNote(r) : '')
     ],
     [
       'Artifacts',
@@ -372,13 +481,13 @@ function renderTable(r) {
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
     ['HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Mean HR (lower at rest/sleep is better)'],
-    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : sc(r.sdnn, 50, 30), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
-    ['rMSSD', r.rmssd, 'ms', '≥30', sc(r.rmssd, 30, 20), 'Parasympathetic HRV'],
-    ['pNN50', r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), 'Beat-to-beat variability'],
+    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
+    ['rMSSD', r.rmssd, 'ms', pdNorm('rmssd'), pdBand('rmssd', r.rmssd), 'Parasympathetic HRV'],
+    ['pNN50', r.pnn50, '%', pdNorm('pnn50'), pdBand('pnn50', r.pnn50), 'Beat-to-beat variability'],
     ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs with |diff|>50ms'],
     ...(r.longRec
       ? [
-          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '≥50', r.sdann == null ? 'neutral' : sc(r.sdann, 50, 30), 'SD of 5-min mean-RR (long-recording index)'],
+          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', pdNorm('sdann'), pdBand('sdann', r.sdann), 'SD of 5-min mean-RR (long-recording index)'],
           ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '≥40', r.sdnnIdx == null ? 'neutral' : sc(r.sdnnIdx, 40, 25), 'Mean of 5-min SDNNs (long-recording index)']
         ]
       : []),
@@ -417,24 +526,15 @@ function renderTable(r) {
        why. The note names the source, as the Baevsky SI and DFA rows already do. A refused
        representative rMSSD gives a null here, which is the refusal travelling with its source. */
     ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')],
-    [
-      'Baevsky SI',
-      r.si != null ? r.si : '—',
-      'a.u.',
-      '<150',
-      r.si == null ? '' : r.si < 150 ? 'ok' : r.si < 200 ? 'warn' : 'bad',
-      'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' : '')
-    ],
+    ['Baevsky SI', r.si != null ? r.si : '—', 'a.u.', pdNorm('si'), pdBand('si', r.si), 'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' : '')],
     // SBP est / DBP est / HTN Pattern rows REMOVED 2026-06-22 (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴):
     // HRV→BP has no validity and these rendered unbadged after their registry entries were dropped.
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Stress est', r.stress, '0–100', '<50', r.stress == null ? 'neutral' : r.stress <= 45 ? 'ok' : r.stress <= 60 ? 'warn' : 'bad', 'Welltory-style estimate'],
-    ['HRV Score', r.hrv, '0–100', '>50', sc(r.hrv, 50, 35), 'Welltory-style estimate'],
-    ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', '>60', sc(r.energy, 60, 40), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
+    ['Energy est', r.satE ? '100 (max)' : r.energy, '0–100', pdNorm('energy'), pdBand('energy', r.energy), 'Welltory-style estimate' + (r.satE ? ' · saturated (off-scale)' : '')],
     ['Focus est', r.focus, '0–100', '>55', sc(r.focus, 55, 35), 'Welltory-style estimate'],
-    ['Coherence', r.coherence, '0–100', '>50', sc(r.coherence, 50, 30), 'Welltory-style estimate'],
+    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
       'ANS PSNS',
@@ -446,10 +546,8 @@ function renderTable(r) {
     ],
     ['SNS bal', _ansTxt(r.snsBal), 'ratio', '<1.5', 'neutral', 'LF/HF-based sympathetic ratio'],
     ['PSNS bal', _ansTxt(r.psnsBal), 'ratio', '>0.7', 'neutral', 'HF/LF-based parasympathetic'],
-    ['EFC Readiness', r.efc, '0–100', '>60', sc(r.efc, 60, 40), 'Energy×0.4+Focus×0.3+Coh×0.3'],
-    ['Cardiac CRS', r.crs != null ? r.crs : '—', 'a.u.', '>0.05', r.crs == null ? '' : r.crs >= 0.05 ? 'ok' : r.crs >= 0.02 ? 'warn' : 'bad', '(Coh·rMSSD·pNN50)/Stress×1000'],
-    ['ABS', r.abs != null ? r.abs : '—', '−1..+1', '~0', r.abs == null ? '' : Math.abs(r.abs) <= 0.3 ? 'ok' : Math.abs(r.abs) <= 0.6 ? 'warn' : 'bad', 'Autonomic Balance Score'],
-    ['Stress-Focus', r.sfg, 'pts', '≈0', r.sfg == null ? 'neutral' : Math.abs(r.sfg) <= 10 ? 'ok' : Math.abs(r.sfg) <= 25 ? 'warn' : 'bad', 'Stress−Focus gap'],
+    ['EFC Readiness', r.efc, '0–100', pdNorm('efc'), pdBand('efc', r.efc), 'Energy×0.4+Focus×0.3+Coh×0.3'],
+    ['ABS', r.abs != null ? r.abs : '—', '−1..+1', '~0', pdAbsGrade(r.abs), 'Autonomic Balance Score'],
     ['Focus Effic', r.fe, 'a.u.', '>0.3', sc(r.fe, 0.3, 0.15), 'Focus/(SNS+1)'],
     ['PNS Effic', r.pnse === null ? '—' : r.pnse, 'a.u.', '<4', r.pnse === null ? 'neutral' : r.pnse < 4 ? 'ok' : r.pnse < 7 ? 'warn' : 'bad', 'rMSSD/(SDNN·pNN50)'],
     ['OTR', r.otr === null ? '—' : r.otr, 'a.u.', '<8', r.otr === null ? 'neutral' : r.otr < 8 ? 'ok' : r.otr < 15 ? 'warn' : 'bad', 'Overtraining risk proxy'],
@@ -459,8 +557,8 @@ function renderTable(r) {
       'Resp Rate',
       r.respRate,
       'br/min',
-      '12–20',
-      r.pb && r.pb.strong ? 'warn' : r.respRate >= 10 && r.respRate <= 22 ? 'ok' : 'neutral',
+      pdNorm('resp'),
+      pdRespGrade(r),
       r.pb && r.pb.strong
         ? 'From HF spectral peak (RSA) — ⚠ periodic breathing detected: the dominant HR oscillation is sub-HF (PB/CSR), so this RSA-derived resp rate is unreliable'
         : 'From HF spectral peak (RSA frequency)'
@@ -516,8 +614,13 @@ function renderTable(r) {
       r.health,
       '0–100',
       '≥90 OK',
-      r.artifactPct < 2 ? 'ok' : r.artifactPct < 8 ? 'warn' : 'bad',
-      'Real integrity = 100 − 2×artifact% (' + r.artifactPct + '% corrected, ' + (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') + ')'
+      pdIntegrityGrade(r),
+      'Real integrity = 100 − 2×artifact% (' +
+        r.artifactPct +
+        '% corrected, ' +
+        (r.coverage == null ? 'coverage not measurable' : r.coverage + '% coverage') +
+        (r.nRemoved > 0 ? ', ' + pdRemovedNote(r) : '') +
+        ')'
     ]
   ];
   /* A2 (Tern batch 69) — ONE GATE, NOT FIFTEEN CALL SITES. A 54 s spot reading published fourteen
@@ -529,12 +632,15 @@ function renderTable(r) {
      are properties of the series itself, not readings against a 5-min norm. One pass over the built
      rows covers every row a later unit adds, which is why it is not fifteen `insuf` calls. */
   const PX_SHORT_GRADES = ['DateTime', 'Recording', 'Duration', 'Coverage', 'Artifacts', 'N (beats)', 'Mean RR', 'Median RR', 'HR'];
-  if (short)
+  /* The same pass serves the two quality holds. There the Health row keeps its grade: it is the row
+     that reports the fault. */
+  if (hold)
     for (const row of rows) {
+      if (row[0] === 'Health' && hold.reason !== 'short-reading') continue;
       if (PX_SHORT_GRADES.indexOf(row[0]) !== -1) continue;
       if (!row[4] || row[4] === 'neutral') continue;
       row[4] = 'neutral';
-      row[5] = row[5] + ' · needs ≥5 min';
+      row[5] = row[5] + ' · ' + hold.note;
     }
   // MSX-32 — the excluded share stands beside each value that did not read every beat.
   for (const row of rows) if (row[1] != null && row[1] !== '—') row[5] += pdCutNote(r, row[0]);
@@ -582,6 +688,10 @@ const WT_COLS = [
   'VLF',
   'Health'
 ];
+// Columns of the vendor header that PulseDex does not compute. The CSV keeps the header with an empty
+// cell, and the preview table on the page leaves them out.
+const WT_NOT_OURS = ['Stress(HRV)', 'HRV Score'];
+const WT_VIEW_COLS = WT_COLS.filter((h) => !WT_NOT_OURS.includes(h));
 // Extra columns PulseDex measures that Welltory never exports (HRVDex reads by
 // header name and ignores unknown columns, so these ride along safely):
 const EXTRA_COLS = [
@@ -620,13 +730,13 @@ function wtRowObj(r) {
   return {
     Date: iso,
     Time: iso,
-    'Stress(HRV)': r.stress,
+    // 'Stress(HRV)' and 'HRV Score' stay empty: PulseDex has neither score (owner 2026-12-23, #19919).
+    // The header keeps them, because the page appends rows to a vendor log that has both columns.
     'Energy(HRV)': r.energy,
     Focus: r.focus,
     'ANS balance(SNS)': r.sns,
     'ANS balance(PSNS)': r.psns,
     'Coherence index': r.coherence,
-    'HRV Score': r.hrv,
     CV: r.expCv,
     'Measurement HR': useHr,
     'Mean RR': useRR,
@@ -681,16 +791,16 @@ function renderWTTable(r) {
   const baseHdr = welltoryData && welltoryData.header.length ? welltoryData.header : WT_COLS;
   // §🎫 — the header badges each column for both rows. fallback=false: a Welltory column with no
   // PulseDex registry row draws no disc, never a fabricated `experimental` one.
-  document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('');
-  const rawCols = WT_COLS.map((h) => (obj[h] === undefined || obj[h] === null ? '—' : obj[h]));
-  const wtCols = WT_COLS.map((h) => {
+  document.getElementById('wtHead').innerHTML = WT_VIEW_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('');
+  const rawCols = WT_VIEW_COLS.map((h) => (obj[h] === undefined || obj[h] === null ? '—' : obj[h]));
+  const wtCols = WT_VIEW_COLS.map((h) => {
     const i = baseHdr.indexOf(h);
     return wtRow && i >= 0 && wtRow[i] !== undefined && wtRow[i] !== '' ? wtRow[i] : '—';
   });
   document.getElementById('wtBody').innerHTML =
-    `<tr class="wt-row-label"><td colspan="${WT_COLS.length}">📊 PULSEDEX — this measurement${r.longRec ? ' (per-window medians)' : ''}</td></tr>` +
+    `<tr class="wt-row-label"><td colspan="${WT_VIEW_COLS.length}">📊 PULSEDEX — this measurement${r.longRec ? ' (per-window medians)' : ''}</td></tr>` +
     `<tr class="wt-row-raw">${rawCols.map((c) => `<td>${escapeHTML(c)}</td>`).join('')}</tr>` +
-    `<tr class="wt-row-label"><td colspan="${WT_COLS.length}">${escapeHTML(wtRefLabel(dateStr, !!wtRow))}</td></tr>` +
+    `<tr class="wt-row-label"><td colspan="${WT_VIEW_COLS.length}">${escapeHTML(wtRefLabel(dateStr, !!wtRow))}</td></tr>` +
     `<tr class="wt-row-wt">${wtCols.map((c) => `<td>${escapeHTML(c)}</td>`).join('')}</tr>`;
   document.getElementById('wtWrap').classList.add('show');
   document.getElementById('slWT').style.display = 'flex';
@@ -776,15 +886,15 @@ function pulseReviewTimeline(events, t0Ms) {
   var CAP = 40,
     shown = evs.slice(0, CAP);
   var name = function (e) {
-    return e.impulse === 'stress_peak' ? 'Stress peak' : e.impulse === 'hrv_drop' ? 'HRV drop' : e.impulse || 'event';
+    return e.impulse === 'stress_peak' ? 'Stress peak (score removed)' : e.impulse === 'hrv_drop' ? 'HRV drop' : e.impulse || 'event';
   };
   /* 🎫 A8 (Tern batch 69) — THE DISC STATES THE TIER OF THE THING THE ROW REPORTS. Every row used to
      carry `evBadge('rMSSD')`, so a stress peak wore the tier of a metric it does not report, and the
      card's own KPI tiles disagreed with its timeline about what the same glyph means. Each impulse
-     names the metric its detector read: `hrv_drop` falls on a window rMSSD, `stress_peak` on the
-     composite stress estimate. An impulse this map does not know states NO tier, rather than
+     names the metric its detector read: `hrv_drop` falls on a window rMSSD. `stress_peak` stands only
+     in an old export, and its score is gone, so it states no tier. An impulse this map does not know states NO tier, rather than
      borrowing one — the same discipline a refusal reason takes. */
-  var evKey = { hrv_drop: 'rMSSD', stress_peak: 'Stress' };
+  var evKey = { hrv_drop: 'rMSSD' };
   var rowBadge = function (e) {
     var k = evKey[e.impulse];
     return k && typeof evBadge === 'function' ? evBadge(k) : '';
@@ -1025,6 +1135,17 @@ try {
 // live probes) resolve these as bare globals through window at call time. Mirrors
 // pulsedex-overview.js's existing "expose for inline handlers" block.
 Object.assign(window, {
+  pdGradeHold,
+  pdShortReading,
+  pdNotScored,
+  pdBand,
+  pdNorm,
+  pdAbsGrade,
+  pdRespGrade,
+  pdKeptPct,
+  pdKeptGrade,
+  pdIntegrityGrade,
+  pdSignalLine,
   evBadge,
   reRender,
   renderContext,

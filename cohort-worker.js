@@ -220,33 +220,27 @@ function runPulse(nt) {
   var parsed = PulseDex._bare.parseRRInput(nt.files.rrText || '');
   var vals = parsed.vals || [];
   if (vals.length < 20) return null;
-  var cl = PulseDex._bare.artifactClean(vals);
-  var clean = cl.clean;
-  var meanRR =
-    clean.reduce(function (s, v) {
-      return s + v;
-    }, 0) / clean.length;
-  var rm = PulseDex._bare.rmssd(clean),
-    sd = PulseDex._bare.std(clean);
-  var durMin =
-    parsed.tsMs && parsed.tsMs.length
-      ? (parsed.tsMs[parsed.tsMs.length - 1] - parsed.tsMs[0]) / 60000
-      : clean.reduce(function (s, v) {
-          return s + v;
-        }, 0) / 60000;
+  /* COH-L1 — the whole-record rule is PulseDex's own (`beatMetrics`): the clean, the run exclusion,
+     the premature-beat skip and the refusals. A refused night keeps its row, with null values and
+     the reason. This file holds no copy of the rule. */
+  var m = PulseDex.beatMetrics(parsed);
+  if (!m) return null;
+  var durMin = parsed.tsMs && parsed.tsMs.length ? (parsed.tsMs[parsed.tsMs.length - 1] - parsed.tsMs[0]) / 60000 : (m.meanRR * m.nBeats) / 60000;
+  var rm1 = m.rmssd == null ? null : +m.rmssd.toFixed(1),
+    sd1 = m.sdnn == null ? null : +m.sdnn.toFixed(1);
   return {
     envelope: {
       schema: { name: 'ganglior.node-export', node: 'PulseDex' },
       bus: 'ganglior',
-      recording: { startEpochMs: parsed.t0Ms, durationMin: +durMin.toFixed(1), offsetMin: parsed.offsetMin },
-      hrv: { time: { rmssd: +rm.toFixed(1), sdnn: +sd.toFixed(1), meanRR: +meanRR.toFixed(1) } },
-      quality: { analyzablePct: +(100 * (1 - cl.pct / 100)).toFixed(1) },
+      recording: { startEpochMs: parsed.t0Ms, durationMin: +durMin.toFixed(1), offsetMin: parsed.offsetMin, hrvReason: m.hrvReason }, // the key the page exports
+      hrv: { time: { rmssd: rm1, sdnn: sd1, meanRR: +m.meanRR.toFixed(1) } },
+      quality: { analyzablePct: +(100 * (1 - m.artifactPct / 100)).toFixed(1) },
       kernel: kern()
       /* ∅ No `ganglior_events` key. This worker never runs the PulseDex event detection, and an empty
          list says that a detector ran and found nothing. The Integrator reads an absent key as the
          channel `absent`, with no count. */
     },
-    score: { n: nt.n, target: nt.cfg.rmssd, rmssd: +rm.toFixed(1), sdnn: +sd.toFixed(1), nBeats: vals.length, artifactPct: cl.pct, durationMin: +durMin.toFixed(1), t0Ms: parsed.t0Ms }
+    score: { n: nt.n, target: nt.cfg.rmssd, rmssd: rm1, sdnn: sd1, hrvReason: m.hrvReason, nBeats: vals.length, artifactPct: m.artifactPct, durationMin: +durMin.toFixed(1), t0Ms: parsed.t0Ms }
   };
 }
 

@@ -102,8 +102,6 @@
   "specWindows": 1,
   "specBasis": "whole-record",
   "specSpanSec": 1800.5,
-  "stress": 46,
-  "hrv": 51,
   "energy": 36,
   "focus": 44,
   "coherence": 92,
