@@ -243,23 +243,100 @@
     return !!p && !/^(?:[a-z]+:)?\/\//i.test(p) && !/^data:/i.test(p) && !/^#/.test(p);
   }
 
+  /* ── THE ONE TAG READER. Each rule for `src`, `href`, `rel` and `type` reads the attribute list that this
+     function returns, and no rule matches a pattern against the raw tag. A pattern for each spelling let
+     the next spelling through: a `>` inside a quoted value ended the tag early, and `src="…"` inside a
+     single-quoted value read as a source. It reads the HTML attribute syntax: a value in double quotes, in
+     single quotes or with no quotes, a name with no value, and space around `=`.
+     → { kind, open, end, attrs: [{ name, value, quote, at, to }] }; `at` and `to` are offsets in `open`,
+     `value` is null for a name with no value, and `end` is the index after the `>`. */
+  function readTag(html, start) {
+    var head = /^<([a-z][^\s/>]*)/i.exec(html.slice(start, start + 64));
+    var attrRe = /[\s/]*(?:(>)|([^\s/>=][^\s/>=]*|=[^\s/>=]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>][^\s>]*)))?)/g;
+    var attrs = [],
+      m;
+    attrRe.lastIndex = start + head[0].length;
+    for (m = attrRe.exec(html); m !== null; m = attrRe.exec(html)) {
+      if (m[1]) return { kind: head[1].toLowerCase(), open: html.slice(start, attrRe.lastIndex), end: attrRe.lastIndex, attrs: attrs };
+      var quote = m[3] != null ? '"' : m[4] != null ? "'" : '';
+      var value = m[3] != null ? m[3] : m[4] != null ? m[4] : m[5] != null ? m[5] : null;
+      attrs.push({ name: m[2].toLowerCase(), value: value, quote: quote, at: m.index - start, to: attrRe.lastIndex - start });
+    }
+    throw new Error('build: unterminated <' + head[1].toLowerCase() + '> open tag at ' + start);
+  }
+  function attrOf(tag, name) {
+    for (var i = 0; i < tag.attrs.length; i++) if (tag.attrs[i].name === name) return tag.attrs[i];
+    return null;
+  }
+  // The one accepted spelling of a reference: a local path in double quotes. → the path, or null.
+  function plainRef(attr) {
+    return attr && attr.quote === '"' && isLocalRef(attr.value) ? attr.value : null;
+  }
+  function isStylesheet(tag) {
+    var rel = attrOf(tag, 'rel');
+    return tag.kind === 'link' && !!rel && /(^|\s)stylesheet(\s|$)/i.test(rel.value || '');
+  }
+  function isModule(tag) {
+    var type = attrOf(tag, 'type');
+    return !!type && /^\s*module\s*$/i.test(type.value || '');
+  }
+  /* `<!--` and then `<script` in a script body: a browser steps over the next end tag, so the block runs on
+     past the text that each reader here hashes. A `-->` between the two closes that state. */
+  function refuseNestedScript(name, text) {
+    if (/<!(?=--)(?:(?!-->)[\s\S])*?<script[\s/>]/i.test(text)) throw new Error('build: ' + name + ' holds "<!--" and then "<script" \u2014 a browser does not end the block at the next end tag');
+  }
+  function refuseOpenQuote(tag) {
+    for (var i = 0; i < tag.attrs.length; i++) if (/["'=<]/.test(tag.attrs[i].name)) throw new Error('build: ' + tag.open + ' has a quote that does not close');
+  }
+  /* Each other element. Its open tag is read, so a `<!--` or a `<script` inside one of its values is no markup.
+     The text of a <title> or a <textarea> is no markup in HTML, but it is markup inside an <svg>. This reader
+     keeps no parent, so such a text that holds a comment or one of the three tags stops the build. */
+  function skipOther(html, start) {
+    var tag = readTag(html, start);
+    refuseOpenQuote(tag);
+    if (tag.kind !== 'title' && tag.kind !== 'textarea') return tag.end;
+    var text = html.slice(tag.end).split(new RegExp('</' + tag.kind + '[\\s/>]', 'i'))[0];
+    if (/<(?:!--|(?:script|style|link)[\s/>])/i.test(text)) throw new Error('build: the text of ' + tag.open + ' holds markup \u2014 a browser reads it as text or as a tag, by the parent');
+    return tag.end;
+  }
+  /* Each <script>, <style> and <link> of the source, in order. A script or style tag also carries `body` and
+     `close`, the index after its end tag. The scan continues after that end tag, so a tag inside a string
+     of app code is never read, and it steps over a comment. A browser also ends a comment at `<!-->`,
+     `<!--->` and `--!>`, and a tag after one of them is live. The tag name ends at a space, a `/` or a
+     `>`, so `<style-guide>` is no style. */
+  function eachTag(html, visit) {
+    var tagRe = /<!--(?:-?>|[\s\S]*?--!?>)|<!--|<[a-z][^\s/>]*/gi,
+      m;
+    for (m = tagRe.exec(html); m !== null; m = tagRe.exec(html)) {
+      if (m[0] === '<!--') throw new Error('build: the comment at ' + m.index + ' does not close \u2014 a browser reads no tag after it');
+      if (m[0].charAt(1) === '!') continue;
+      if (!/^<(?:script|style|link)$/i.test(m[0])) {
+        tagRe.lastIndex = skipOther(html, m.index);
+        continue;
+      }
+      var tag = readTag(html, m.index);
+      tag.start = m.index;
+      tag.close = tag.end;
+      if (tag.kind !== 'link') {
+        var cm = html.slice(tag.end).match(new RegExp('</' + tag.kind + '\\s*>', 'i'));
+        if (!cm) throw new Error('build: unterminated <' + tag.kind + '> element at ' + tag.start);
+        tag.body = html.slice(tag.end, tag.end + cm.index);
+        tag.close = tag.end + cm.index + cm[0].length;
+        if (tag.kind === 'script') refuseNestedScript(tag.open, tag.body);
+      }
+      visit(tag);
+      tagRe.lastIndex = tag.close;
+    }
+  }
+
   function scanRefs(srcHtml) {
     var scripts = [],
-      styles = [],
-      m;
-    var sre = /<script\b([^>]*?)\bsrc="([^"]+)"([^>]*)>\s*<\/script>/gi;
-    while ((m = sre.exec(srcHtml)) !== null) {
-      if (isLocalRef(m[2])) scripts.push(m[2]);
-    }
-    var lre = /<link\b([^>]*)>/gi,
-      tag;
-    while ((tag = lre.exec(srcHtml)) !== null) {
-      var attrs = tag[1] || '';
-      if (/\brel="stylesheet"/i.test(attrs)) {
-        var hm = attrs.match(/\bhref="([^"]+)"/i);
-        if (hm && isLocalRef(hm[1])) styles.push(hm[1]);
-      }
-    }
+      styles = [];
+    eachTag(srcHtml, function (tag) {
+      var ref = plainRef(attrOf(tag, tag.kind === 'script' ? 'src' : 'href'));
+      if (ref && tag.kind === 'script') scripts.push(ref);
+      if (ref && isStylesheet(tag)) styles.push(ref);
+    });
     return { scripts: scripts, styles: styles };
   }
 
@@ -280,11 +357,7 @@
   var ESM_IMPORT_SIDE = /^[ \t]*import[ \t]*['"]\.\/([^'"]+)['"];?[ \t]*$/gm;
   var ESM_EXPORT_CONST = /^[ \t]*export[ \t]+const[ \t]+([A-Za-z_$][\w$]*)[ \t]*=/gm;
   var ESM_EXPORT_BRACE = /^[ \t]*export[ \t]*\{[ \t]*([^}]*?)[ \t]*\};?[ \t]*$/gm;
-  var ESM_SCRIPT_SRC_RE = /<script\b([^>]*?)\bsrc="([^"]+)"([^>]*)>\s*<\/script>/gi;
 
-  function esmIsModuleTag(pre, post) {
-    return /\btype="module"/i.test((pre || '') + ' ' + (post || ''));
-  }
   function esmDepsOf(text) {
     var deps = {},
       m;
@@ -354,9 +427,15 @@
   // classic, and attach the entry trigger (all graph roots) to the LAST module in source order.
   function esmBundle(srcHtml, assets) {
     var mods = [],
-      m;
-    ESM_SCRIPT_SRC_RE.lastIndex = 0;
-    for (m = ESM_SCRIPT_SRC_RE.exec(srcHtml); m !== null; m = ESM_SCRIPT_SRC_RE.exec(srcHtml)) if (esmIsModuleTag(m[1], m[3]) && isLocalRef(m[2])) mods.push(m[2]);
+      html = '',
+      from = 0;
+    eachTag(srcHtml, function (tag) {
+      var ref = tag.kind === 'script' && isModule(tag) ? plainRef(attrOf(tag, 'src')) : null;
+      if (!ref) return;
+      mods.push(ref);
+      html += srcHtml.slice(from, tag.start) + '<script src="' + ref + '"></script>';
+      from = tag.close;
+    });
     if (!mods.length) return { srcHtml: srcHtml, assets: assets };
     var imported = {};
     for (var i = 0; i < mods.length; i++) {
@@ -371,10 +450,7 @@
     var out = {};
     for (var k in assets) if (Object.prototype.hasOwnProperty.call(assets, k)) out[k] = assets[k];
     for (var a = 0; a < mods.length; a++) out[mods[a]] = esmWrap(mods[a], assets[mods[a]], mods[a] === last ? roots : null);
-    var html = srcHtml.replace(ESM_SCRIPT_SRC_RE, function (full, pre, src, post) {
-      return esmIsModuleTag(pre, post) && isLocalRef(src) ? '<script src="' + src + '"></script>' : full;
-    });
-    return { srcHtml: html, assets: out };
+    return { srcHtml: html + srcHtml.slice(from), assets: out };
   }
 
   /* ── The build ──────────────────────────────────────────────────────────────────────────────
@@ -390,6 +466,10 @@
   function assertSafe(name, text) {
     if (/<\/script[\s/>]/i.test(text)) throw new Error('build: "' + name + '" contains a </script> terminator — cannot inline verbatim (brief A.2 step 2). Escape as <\\/script>.');
     if (/<\/style[\s/>]/i.test(text)) throw new Error('build: "' + name + '" contains a </style> terminator — cannot inline verbatim (brief A.2 step 2).');
+  }
+  function assertSafeScript(name, text) {
+    assertSafe(name, text);
+    refuseNestedScript('"' + name + '"', text);
   }
 
   /* SINGLE forward pass over the ORIGINAL srcHtml. Each <script>/<style>/<link> in the SOURCE is
@@ -469,14 +549,51 @@
 
   /* A bundle carries every script and stylesheet it needs, so a reference that stays in the output is a
      fault: the page asks the network for it, and each hash covers an empty body instead of the code. The
-     reader above accepts `src="…"` only. HTML also permits single quotes, no quotes and space around
-     `=`. Each quoted value goes first, so text inside a value never reads as an attribute; the leading
-     separator keeps `data-src` out. */
-  function hasAttr(openTag, name) {
-    return new RegExp('[\\s"\'/]' + name + '\\s*=', 'i').test(openTag.replace(/"[^"]*"|'[^']*'/g, '""'));
+     builder accepts one spelling, a local path in double quotes, and stops on each other one. */
+  function refuseUnread(tag, name) {
+    throw new Error('build: ' + tag.open + ' is not inlined \u2014 write a local path as ' + name + '="\u2026"');
   }
-  function refuseUnread(openTag, name) {
-    throw new Error('build: ' + openTag + ' is not inlined \u2014 write a local path as ' + name + '="\u2026"');
+  /* A tag that a browser and the hash reader read in two ways stops the build. A browser keeps the FIRST of
+     two attributes with one name. The extractor above, and its copy in manifest-gate.js, end a script or
+     style tag at its first `>`, so a `>` inside a value would put markup into the hashed body. A script
+     inside an `<svg>` takes its file from `href` or `xlink:href`, and the readers here know `src` only. */
+  function refuseAmbiguous(tag) {
+    var seen = {};
+    refuseOpenQuote(tag);
+    tag.attrs.forEach(function (a) {
+      if (Object.prototype.hasOwnProperty.call(seen, a.name)) throw new Error('build: ' + tag.open + ' has two "' + a.name + '" attributes');
+      seen[a.name] = true;
+      if (tag.kind === 'script' && (a.name === 'href' || a.name === 'xlink:href')) refuseUnread(tag, 'src');
+      if (tag.kind !== 'link' && a.value && a.value.indexOf('>') >= 0) throw new Error('build: ' + tag.open + ' has a ">" inside a value \u2014 the hash reader ends the tag there');
+    });
+  }
+  /* The builder writes `data-inline-src` as the FIRST attribute of a block, and the extractor above keeps the
+     LAST one that it finds in the tag. So that text in the source, as a name or inside a value, puts another
+     name on the hashed block. A style block of the source can carry its own name, and it goes out verbatim. */
+  function refuseOwnName(tag) {
+    tag.attrs.forEach(function (a) {
+      var inName = a.name.indexOf('data-inline-src') >= 0 && !(tag.kind === 'style' && a.name === 'data-inline-src');
+      var inValue = /data-inline-src/i.test(a.value || '');
+      if (tag.kind !== 'link' && (inName || inValue)) throw new Error('build: ' + tag.open + ' carries the text "data-inline-src" \u2014 the hash reader takes the block name from it');
+    });
+  }
+  /* The output, read by the EXTRACTOR and by the reader above. The two must take the same blocks, name by name
+     and text by text. A script or style tag that the extractor does not take carries code that no hash
+     covers. The extractor knows no comment and no string, so it can also take a block that no browser runs,
+     and one name then has two texts. */
+  function refuseUnhashed(html) {
+    var hashed = plainInlineAssets(html),
+      live = 0;
+    eachTag(html, function (tag) {
+      var own = attrOf(tag, 'data-inline-src');
+      var covered = function (a) {
+        return !!own && a.name === own.value && a.text === tag.body;
+      };
+      if (tag.kind === 'link' ? isStylesheet(tag) : !hashed.some(covered)) throw new Error('build: ' + tag.open + ' stays in the output, and no hash covers it');
+      if (tag.kind !== 'link') live++;
+    });
+    if (hashed.length !== live)
+      throw new Error('build: the hash reader takes ' + hashed.length + ' blocks and a browser reads ' + live + ' \u2014 a comment or a text holds a block with data-inline-src');
   }
 
   function build(opts) {
@@ -494,73 +611,57 @@
       si = 0,
       ci = 0,
       assetNames = [];
-    var tagRe = /<(script|style|link)\b/gi,
-      m;
-    while ((m = tagRe.exec(src)) !== null) {
-      var start = m.index,
-        kind = m[1].toLowerCase();
+    eachTag(src, function (tag) {
+      var start = tag.start,
+        body = tag.body,
+        openTag = tag.open;
+      refuseAmbiguous(tag);
+      refuseOwnName(tag);
       out += src.slice(i, start); // verbatim up to the tag
-      var gt = src.indexOf('>', start);
-      if (gt < 0) throw new Error('build: unterminated <' + kind + '> open tag at ' + start);
-      var openTag = src.slice(start, gt + 1);
+      i = tag.close;
 
-      if (kind === 'link') {
-        // void element
-        var rel = (openTag.match(/\srel="([^"]*)"/i) || [])[1] || '';
-        var href = (openTag.match(/\shref="([^"]*)"/i) || [])[1] || '';
-        if (/(^|\s)stylesheet(\s|$)/i.test(rel) && isLocalRef(href)) {
-          if (!(href in assets)) throw new Error('build: missing asset text for stylesheet "' + href + '"');
-          assertSafe(href, assets[href]);
-          out += '<style data-inline-src="' + href + '">' + assets[href] + '</style>';
-          assetNames.push(href);
-        } else {
-          // icon / preload stay verbatim; a stylesheet in any spelling must have been inlined above
-          if (/[\s"'/]rel\s*=\s*(?:"[^"]*|'[^']*|[^\s"'>]*)\bstylesheet\b/i.test(openTag)) refuseUnread(openTag, 'href');
+      if (tag.kind === 'link') {
+        // icon / preload stay verbatim; a stylesheet is inlined, or it stops the build
+        if (!isStylesheet(tag)) {
           out += openTag;
+          return;
         }
-        i = gt + 1;
-        tagRe.lastIndex = i;
-        continue;
+        var href = plainRef(attrOf(tag, 'href'));
+        if (!href) refuseUnread(tag, 'href');
+        if (!(href in assets)) throw new Error('build: missing asset text for stylesheet "' + href + '"');
+        assertSafe(href, assets[href]);
+        out += '<style data-inline-src="' + href + '">' + assets[href] + '</style>';
+        assetNames.push(href);
+        return;
       }
 
-      // script | style: find the matching close from just past the open tag
-      var closeRe = new RegExp('</' + kind + '\\s*>', 'i');
-      var tail = src.slice(gt + 1),
-        cm = tail.match(closeRe);
-      if (!cm) throw new Error('build: unterminated <' + kind + '> element at ' + start);
-      var body = tail.slice(0, cm.index),
-        closeEnd = gt + 1 + cm.index + cm[0].length;
-
-      if (kind === 'script') {
-        var srcAttr = (openTag.match(/\ssrc="([^"]*)"/i) || [])[1];
-        if (srcAttr && isLocalRef(srcAttr)) {
-          if (!(srcAttr in assets)) throw new Error('build: missing asset text for script "' + srcAttr + '"');
-          assertSafe(srcAttr, assets[srcAttr]);
-          out += openTag.replace(/\s+src="[^"]*"/i, '').replace(/^<script/i, '<script data-inline-src="' + srcAttr + '"') + assets[srcAttr] + '</script>';
-          assetNames.push(srcAttr);
-        } else if (hasAttr(openTag, 'src')) {
-          refuseUnread(openTag, 'src'); // another spelling, or a source that is not local
+      if (tag.kind === 'script') {
+        var srcAttr = attrOf(tag, 'src');
+        if (srcAttr) {
+          var ref = plainRef(srcAttr);
+          if (!ref) refuseUnread(tag, 'src'); // another spelling, or a source that is not local
+          if (!(ref in assets)) throw new Error('build: missing asset text for script "' + ref + '"');
+          assertSafeScript(ref, assets[ref]);
+          var rest = openTag.slice(0, srcAttr.at) + openTag.slice(srcAttr.to);
+          out += rest.replace(/^<script/i, '<script data-inline-src="' + ref + '"') + assets[ref] + '</script>';
+          assetNames.push(ref);
         } else {
           var nm = 'inline:script:' + ci++;
-          assertSafe(nm, body);
+          assertSafeScript(nm, body);
           out += openTag.replace(/^<script/i, '<script data-inline-src="' + nm + '"') + body + '</script>';
           assetNames.push(nm);
         }
+      } else if (attrOf(tag, 'data-inline-src')) {
+        out += src.slice(start, tag.close);
       } else {
-        // style
-        if (/\bdata-inline-src=/i.test(openTag)) {
-          out += src.slice(start, closeEnd);
-        } else {
-          var snm = 'inline:style:' + si++;
-          assertSafe(snm, body);
-          out += openTag.replace(/^<style/i, '<style data-inline-src="' + snm + '"') + body + '</style>';
-          assetNames.push(snm);
-        }
+        var snm = 'inline:style:' + si++;
+        assertSafe(snm, body);
+        out += openTag.replace(/^<style/i, '<style data-inline-src="' + snm + '"') + body + '</style>';
+        assetNames.push(snm);
       }
-      i = closeEnd;
-      tagRe.lastIndex = i;
-    }
+    });
     out += src.slice(i);
+    refuseUnhashed(out);
     out = applyScriptHashes(out); // CSP strict script-src: fill __DEX_SCRIPT_HASHES__ (no-op if absent)
     out = projectVersion(out, opts.suiteVersion); // §📦 — outside every inline block, manifestHash-invariant
     var mh = manifestHashFromInline(out);
@@ -577,6 +678,11 @@
     isPlainInline: isPlainInline,
     manifestHashFromInline: manifestHashFromInline,
     scanRefs: scanRefs,
+    eachTag: eachTag,
+    attrOf: attrOf,
+    isStylesheet: isStylesheet,
+    refuseUnread: refuseUnread,
+    refuseAmbiguous: refuseAmbiguous,
     esmBundle: esmBundle,
     classicify: classicify,
     build: build,

@@ -138,9 +138,9 @@ async function main() {
   {
     const shell = (tag, head) => '<html><head>' + (head || '') + '</head><body>' + (tag ? tag + '</scr' + 'ipt>' : '') + '</body></html>';
     const assets = { 'x.js': 'var x=1;', 's.css': 'p{color:red}' };
-    const run = (srcHtml) => {
+    const run = (srcHtml, more) => {
       try {
-        return { html: DexBuild.build({ srcHtml, assets }).html, err: '' };
+        return { html: DexBuild.build({ srcHtml, assets: { ...assets, ...more } }).html, err: '' };
       } catch (e) {
         return { html: '', err: String(e.message) };
       }
@@ -148,12 +148,16 @@ async function main() {
     for (const tag of [
       "<script src='x.js'>",
       '<script src=x.js>',
-      '<script src = "x.js">',
       '<script defer\nsrc=x.js>',
+      '<script src>',
       '<script id="a"src=x.js>',
       '<script type="module" src=\'x.js\'>',
       '<script src="">',
-      '<script src="https://example.org/x.js">'
+      '<script src="https://example.org/x.js">',
+      // the script of an <svg>
+      '<script href="x.js">',
+      '<script xlink:href="https://example.org/x.js">',
+      '<script XLINK:HREF="x.js" src="x.js">'
     ]) {
       const r = run(shell(tag));
       ok(r.err.includes('is not inlined') && r.err.includes(tag), 'a script reference that is not inlined stops the build: ' + JSON.stringify(tag), r.err || 'built');
@@ -162,7 +166,7 @@ async function main() {
       "<link rel='stylesheet' href='s.css'>",
       '<link rel=stylesheet href=s.css>',
       '<link rel="stylesheet" href=s.css>',
-      '<link rel = "stylesheet" href="s.css">',
+      '<link rel="stylesheet">',
       '<link rel="stylesheet" href="https://example.org/s.css">'
     ]) {
       const r = run(shell('', link));
@@ -171,11 +175,120 @@ async function main() {
     // CONTROLS — the accepted form, and text that only looks like a reference
     const good = run(shell('<script defer src="x.js">', '<link rel="stylesheet" href="s.css">'));
     ok(good.html.includes('var x=1;') && good.html.includes('p{color:red}'), 'the double-quoted form is inlined', good.err);
-    for (const tag of ['<script data-src="x.js">', '<script data-note=" src=x.js">', "<script data-note=' src=x.js'>"]) {
+    /* The text after each of these is live in a browser, so a script there is a script of the page. */
+    for (const comment of ['<!-- a -->', '<!---->', '<!-->', '<!--->', '<!-- a --!>']) {
+      const live = run(shell(comment + '<script src="x.js">'));
+      ok(live.html.includes('>var x=1;</scr' + 'ipt>'), 'a script after the comment ' + JSON.stringify(comment) + ' is inlined', live.err || live.html);
+      const far = run(shell(comment + '<script src="https://a.invalid/x.js">') + '<!-- b -->');
+      ok(far.err !== '', 'a remote script after the comment ' + JSON.stringify(comment) + ' stops the build', far.html);
+    }
+    /* THE END OF A BLOCK, as a browser reads it. After `<!--` and `<script` in a body the browser steps over one
+       end tag, and a comment with no end hides each tag after it. The builder hashed or inlined other text. */
+    const END = '</scr' + 'ipt>';
+    for (const body of ['<!--<script>a()', '<!-- b --><!--\n<SCRIPT/', '<!-->-- <!-- <script ']) {
+      const own = run(shell('<script>' + body));
+      ok(own.err.includes('holds "<!--" and then "<script"'), 'an inline body that a browser does not end stops the build: ' + JSON.stringify(body), own.err || own.html);
+      const file = run(shell('<script src="x.js">'), { 'x.js': 'var t=`' + body + '`;' });
+      ok(file.err.includes('"x.js" holds'), 'a file that a browser does not end stops the build: ' + JSON.stringify(body), file.err || file.html);
+    }
+    for (const body of ['<!-- b --><script>', '<!--><script>', '<!---><script>', '<script><!--', '<!--<scripted>', '<! --<script>']) {
+      const r = run(shell('<script>' + body));
+      ok(r.html.includes('>' + body + END), 'a body that ends at its end tag goes out verbatim: ' + JSON.stringify(body), r.err || r.html);
+    }
+    const open = run(shell('', '<!-- a ') + '<script src="x.js">' + END);
+    ok(open.err.includes('does not close'), 'a comment with no end stops the build', open.html);
+    for (const el of ['<script-x></script-x>', '<style-x></style-x>']) {
+      const r = run(shell(el + '<script src="x.js">'));
+      ok(r.html.includes(el + '<script data-inline-src="x.js">var x=1;' + END), 'a custom element is no script and no style: ' + JSON.stringify(el), r.err || r.html);
+    }
+    /* THE EXTRACTOR AGAINST THE BROWSER. The hash reader is a pattern: it knows no comment and no string. A
+       block that only the hash reader sees put a second text under one name, and the page hash moved. */
+    const named = (n, body) => '<script data-inline-src="' + n + '">' + body + END;
+    for (const [src, says, assets] of [
+      [shell('<script src="x.js">', '<!-- ' + named('x.js', 'var x=2;') + ' -->'), 'takes 2 blocks and a browser reads 1'],
+      [shell('<script src="x.js">', '<!-- ' + named('x.js', 'var x=1;') + ' -->'), 'takes 2 blocks and a browser reads 1'],
+      [shell('<script src="x.js">', '<!-- <style data-inline-src="s.css">p{}</style> -->'), 'takes 2 blocks and a browser reads 1'],
+      [shell('<script src="x.js">', '<!-- <script data-inline-src="x.js"> -->'), 'no hash covers it'],
+      [shell('<script src="x.js">') + '<link rel="stylesheet" href="s.css">', 'no hash covers it', { 'x.js': 'var t=\'<style data-inline-src="q">\';', 's.css': 'p{color:red}' }]
+    ]) {
+      const r = run(src, assets);
+      ok(r.err.includes(says), 'a block that only the hash reader sees stops the build: ' + JSON.stringify(src), r.err || 'built');
+    }
+    const plain = run(shell('<script src="x.js">', '<!-- <script>var x=2;' + END + ' -->'));
+    ok(plain.html.includes('>var x=1;' + END), 'CONTROL · a comment that holds a script with no block name builds', plain.err);
+    /* A VALUE OF ANOTHER TAG is no markup, and the text of a title or a textarea has two readings. */
+    for (const el of ['<meta name="d" content="a <!-- b">', "<p title='<script src=y.js>'></p>", '<i x="-->"></i>', '<title>a < b</title>', '<TEXTAREA>a</TEXTAREA >']) {
+      const r = run(shell(el + '<script src="x.js">'));
+      ok(r.html.includes(el + '<script data-inline-src="x.js">var x=1;' + END), 'a value or a text of another tag is not read as a tag: ' + JSON.stringify(el), r.err || r.html);
+    }
+    for (const el of ['<title>a <!-- b</title>', '<textarea><script src="x.js">' + END + '</textarea>', '<svg><title><link rel="stylesheet" href="s.css"></title></svg>']) {
+      const r = run(shell('<script src="x.js">', el));
+      ok(r.err.includes('holds markup'), 'markup in the text of a title or a textarea stops the build: ' + JSON.stringify(el), r.err || 'built');
+    }
+    const quote = run(shell('<p title="a><script src="x.js">'));
+    ok(quote.err.includes('<p title="a><script src="x.js">') || quote.err.includes('a quote that does not close'), 'a quote with no end in another tag stops the build', quote.html);
+    const css = run(shell('<script src="x.js">', '<link rel="stylesheet" href="s.css">'), { 'x.js': 'var x=1;', 's.css': 'p::before{content:"<!--<script "}' });
+    ok(css.html.includes('content:"<!--<script "}</style>'), 'a style body has no script state, so that text in it builds', css.err);
+    /* ONE READER of the open tag. Each form below went through a pattern on the raw tag: the reference stayed
+       in the output, the wrong file went in, or a legal page stopped the build. */
+    const SRC = 'data-inline-src="x.js"';
+    for (const tag of ['<script src = "x.js">', '<script SRC="x.js">', '<script data-note=\' src="y.js"\' src="x.js">']) {
+      const r = run(shell(tag));
+      ok(r.html.includes(SRC) && r.html.includes('>var x=1;</scr' + 'ipt>'), 'a local path in double quotes is inlined: ' + JSON.stringify(tag), r.err || r.html);
+    }
+    for (const link of [
+      '<link rel = "stylesheet" href="s.css">',
+      '<link rel=\'stylesheet\' href="s.css">',
+      '<link title="a>b" rel="stylesheet" href="s.css">',
+      '<link rel="preload stylesheet" href="s.css">'
+    ]) {
+      const r = run(shell('', link));
+      ok(r.html.includes('<style data-inline-src="s.css">p{color:red}</style>') && !r.html.includes('<link'), 'a stylesheet link is inlined: ' + JSON.stringify(link), r.err || r.html);
+    }
+    for (const [tag, says] of [
+      ['<script data-x="a>b" src="x.js">', '">" inside a value'],
+      ['<script src="x.js" data-x="a>b">', '">" inside a value'],
+      ['<script data-x="a>b">', '">" inside a value'],
+      ['<script src=\'x.js\' src="old.js">', 'two "src" attributes'],
+      ['<script data-x="a src="x.js">', 'a quote that does not close'],
+      ['<script src="x.js" data-inline-src="y.js">', 'the text "data-inline-src"'],
+      ['<script data-inline-src="y.js">', 'the text "data-inline-src"'],
+      ['<script src="x.js" x-data-inline-src="y.js">', 'the text "data-inline-src"'],
+      ['<script src="x.js" data-note=\' DATA-INLINE-SRC="y.js"\'>', 'the text "data-inline-src"']
+    ]) {
+      const r = run(shell(tag));
+      ok(r.err.includes(says) && r.err.includes(tag), 'a tag with two readings stops the build: ' + JSON.stringify(tag), r.err || 'built');
+    }
+    {
+      const r = run("<style data-inline-src='k'>p{}</style>");
+      ok(r.err.includes('no hash covers it'), 'a style block that the hash reader does not see stops the build', r.err || 'built');
+      const note = run('<style data-note=\' data-inline-src="k"\'>p{}</style>');
+      ok(note.err.includes('the text "data-inline-src"'), 'a style tag with that text inside a value stops the build', note.err || 'built');
+      const own = '<style data-inline-src="k">p{}</style>';
+      ok(run(own).html.includes(own), 'CONTROL · a style block with its own name goes out verbatim', run(own).err);
+      const body = 'var x=1;\nvar t="<script src=\'y.js\'>";';
+      const str = run(shell('<script>' + body));
+      ok(str.html.includes(body), 'CONTROL · a tag inside a string of app code is not read as a tag', str.err);
+      const refs = DexBuild.scanRefs(shell('<script data-note=\' src="y.js"\' src = "x.js">', '<link title="a>b" rel=stylesheet href="s.css"><style-guide></style-guide>'));
+      ok(refs.scripts.join() === 'x.js' && refs.styles.join() === 's.css', 'scanRefs names the files that the build inlines', JSON.stringify(refs));
+      for (const tag of ['<script type=\'module\' src="x.js">', '<script type=module src="x.js">', '<script src="x.js" type="module">', '<script src="x.js" type=" MODULE ">']) {
+        const m = run(shell(tag));
+        ok(m.html.includes(SRC + '>(function(){') && !m.html.includes('type='), 'a module is wrapped in each spelling of its type: ' + JSON.stringify(tag), m.err || m.html);
+      }
+    }
+    for (const tag of ['<script data-src="x.js">', '<script data-note=" src=x.js">', "<script data-note=' src=x.js'>", '<script data-note=\' src="x.js"\'>']) {
       const r = run(shell(tag));
       ok(r.html.includes('data-inline-src="inline:script:0"'), 'an inline block is not a reference: ' + JSON.stringify(tag), r.err);
     }
-    for (const link of ['<link rel="icon" href="stylesheet.png">', '<link rel=icon href=stylesheet.png>', '<link data-rel="stylesheet" rel="icon" href="a.png">']) {
+    for (const link of [
+      '<link rel="icon" href="stylesheet.png">',
+      '<link rel=icon href=stylesheet.png>',
+      '<link data-rel="stylesheet" rel="icon" href="a.png">',
+      '<link rel="icon" href="a.png" title="see rel=stylesheet">',
+      '<link-card></link-card>',
+      "<!-- <script src='old.js'></script> <link rel=stylesheet href=o.css> -->",
+      '<style-guide></style-guide>'
+    ]) {
       const r = run(shell('', link));
       ok(r.html.includes(link), 'a link of another kind stays verbatim: ' + JSON.stringify(link), r.err);
     }

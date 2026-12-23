@@ -212,32 +212,25 @@ function shimBlock(workerFiles) {
 
 // ── inline one <script src> / re-fill one data-inline-src block from the current file ────────
 function inlineScripts(html) {
-  // external src → data-inline-src (skip anything already inline)
-  html = html.replace(/<script\b([^>]*?)\bsrc="([^"]+)"([^>]*)><\/script>/gi, (full, pre, src, post) => {
-    if (/\bdata-inline-src=/i.test(pre + post)) return full; // already an inline block's label
-    if (/^(https?:)?\/\//i.test(src) || /^data:/i.test(src)) return full; // external URL / data: — leave
-    if (!exists(src)) return full; // unknown sibling — leave (surfaces as a real 404, not our concern)
-    return '<script data-inline-src="' + src + '">\n' + readJs(src) + '\n</script>';
+  /* THE TAG READER OF build-core, not a pattern for each spelling here: four patterns read the raw tag, so a
+     single-quoted path, a link with `href` before `rel` or a `>` inside a value stayed in the artifact with
+     no report. A block that is already inline is filled again from its file, so a second run is a no-op. */
+  let out = '';
+  let from = 0;
+  DexBuild.eachTag(html, (tag) => {
+    const style = tag.kind !== 'script';
+    const attr = DexBuild.attrOf(tag, 'data-inline-src') || (tag.kind === 'script' ? DexBuild.attrOf(tag, 'src') : DexBuild.isStylesheet(tag) ? DexBuild.attrOf(tag, 'href') : null);
+    if (attr || !style) DexBuild.refuseAmbiguous(tag);
+    if (!attr) return; // an inline block with no name, or a link of another kind
+    const name = attr.value || '';
+    if (/^(https?:)?\/\//i.test(name) || /^data:/i.test(name)) return; // external URL / data: — leave
+    if (attr.quote !== '"' || !name) DexBuild.refuseUnread(tag, attr.name);
+    if (name === '__file-local-workers' || !exists(name)) return; // our own worker shim, or an unknown sibling (a real 404)
+    const el = style ? 'style' : 'script';
+    out += html.slice(from, tag.start) + '<' + el + ' data-inline-src="' + name + '">\n' + (style ? readFile(name) : readJs(name)) + '\n</' + el + '>';
+    from = tag.close;
   });
-  // re-fill existing inline blocks (idempotent regen) — but NOT our own worker shim
-  html = html.replace(/<script\b[^>]*\bdata-inline-src="([^"]+)"[^>]*>[\s\S]*?<\/script>/gi, (full, name) => {
-    if (name === '__file-local-workers') return full; // handled separately
-    if (!exists(name)) return full;
-    return '<script data-inline-src="' + name + '">\n' + readJs(name) + '\n</script>';
-  });
-  // <link rel="stylesheet" href="x.css"> → <style data-inline-src="x.css"> (the build-core convention), and
-  // re-fill existing inline style blocks. A tool that links the design system must CARRY it: linked, it opens
-  // unstyled from a download (file://) and 404s on the box, which serves no loose CSS for the analysis tools.
-  html = html.replace(/<link\b([^>]*?)\brel="stylesheet"([^>]*?)\bhref="([^"]+)"([^>]*)>/gi, (full, a, b, href) => {
-    if (/^(https?:)?\/\//i.test(href) || /^data:/i.test(href)) return full; // external URL — leave
-    if (!exists(href)) return full; // unknown sibling — leave (surfaces as a real 404, not our concern)
-    return '<style data-inline-src="' + href + '">\n' + readFile(href) + '\n</style>';
-  });
-  html = html.replace(/<style\b[^>]*\bdata-inline-src="([^"]+)"[^>]*>[\s\S]*?<\/style>/gi, (full, name) => {
-    if (!exists(name)) return full;
-    return '<style data-inline-src="' + name + '">\n' + readFile(name) + '\n</style>';
-  });
-  return html;
+  return out + html.slice(from);
 }
 
 /* A FRESH REGEX PER READ. Both the rewrite below and the audit's L4 leg read this pattern, and a
@@ -509,6 +502,47 @@ function selftest() {
   ok(rwAbsent.html.includes("new Worker('no-such-worker-psx2d.js')"), 'rewrite · the literal stays in the page, where the L4 leg reads it');
   const rwReal = rewriteWorkers(page(block('t.js', "new Worker('cohort-worker.js');")));
   ok(rwReal.workers.length === 1 && rwReal.unresolved.length === 0, 'rewrite · CONTROL: a worker the tree does hold is rewritten and counts as resolved');
+
+  /* THE INLINER, on files that the tree holds. Each reference form is read, or it stops the run. */
+  const inl = (tag) => {
+    try {
+      return inlineScripts(page(tag));
+    } catch (e) {
+      return String(e.message);
+    }
+  };
+  const end = '</scr' + 'ipt>';
+  const js = '<script data-inline-src="cohort-worker.js">\n' + readJs('cohort-worker.js') + '\n' + end;
+  const css = '<style data-inline-src="dex-badges.css">\n' + readFile('dex-badges.css') + '\n</style>';
+  for (const tag of ['<script src="cohort-worker.js">', '<script defer src = "cohort-worker.js">', '<script data-inline-src="cohort-worker.js">old'])
+    ok(inl(tag + end) === page(js), 'inline · read and filled: ' + tag);
+  for (const tag of [
+    '<link rel="stylesheet" href="dex-badges.css">',
+    '<link href="dex-badges.css" rel=stylesheet>',
+    '<link title="a>b" rel="stylesheet" href="dex-badges.css">',
+    '<style data-inline-src="dex-badges.css">old</style>'
+  ])
+    ok(inl(tag) === page(css), 'inline · read and filled: ' + tag);
+  ok(inlineScripts(page(js + css)) === page(js + css), 'inline · a second run changes nothing');
+  for (const tag of [
+    "<script src='cohort-worker.js'>" + end,
+    '<script src=cohort-worker.js>' + end,
+    '<link rel="stylesheet" href=dex-badges.css>',
+    '<script src>' + end,
+    '<script href="cohort-worker.js">' + end
+  ])
+    ok(/is not inlined/.test(inl(tag)), 'inline · another spelling stops the run: ' + tag);
+  ok(/holds "<!--"/.test(inl('<script>var t = "<!--<script>";' + end)), 'inline · a body that a browser does not end stops the run');
+  ok(/does not close/.test(inl('<!-- <script src="cohort-worker.js">' + end)), 'inline · a comment with no end stops the run');
+  ok(/two "src" attributes/.test(inl('<script src="a.js" src="cohort-worker.js">' + end)), 'inline · two sources in one tag stop the run');
+  for (const tag of [
+    '<script src="https://example.org/x.js">' + end,
+    '<script src="no-such-file-psx2d.js">' + end,
+    '<script>var t = "<script src=\'x.js\'>";' + end,
+    "<!-- <script src='x.js'> -->",
+    '<link rel="icon" href="a.png">'
+  ])
+    ok(inl(tag) === page(tag), 'inline · CONTROL: left as it is: ' + tag);
 
   /* The verdict is part of the contract, so build one of each reachable status here. */
   for (const st of ['PASS', 'FAIL', 'NOT_RUN', 'SHORTFALL']) {
