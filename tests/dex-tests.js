@@ -152021,6 +152021,51 @@
       T.eq('🔴 §∅ · a term that one patient alone sets has no SE, no p and no interval', [fT.se[2], fT.dfTerm[2], fT.t[2], fT.p[2], fT.ci[2]], [null, null, null, null, null]);
       T.eq('🔴 …and the fit names the reason of that term only', [fT.inferenceReason, fT.termReason], [null, [null, null, 'one-cluster-term', null]]);
       T.ok('…its coefficient stands, and the other terms keep their test', Number.isFinite(fT.beta[2]) && fT.p[1] > 0 && fT.p[3] > 0, fT.beta[2] + ' · ' + fT.p.join(' '));
+      // One patient of 240 nights beside 6 patients of one night. The marker of that patient keeps
+      // 240/246 = 0.976 of its variance, so this leg holds the limit of 0.99 (Ibis #20687).
+      var rL = S.seededRng(31),
+        yL = [],
+        XL = [],
+        iL = [];
+      for (var gL = 0; gL < 7; gL++) {
+        for (var kL = 0; kL < (gL ? 1 : 240); kL++) {
+          yL.push(40 + rL() * 5);
+          XL.push([1, gL ? 0 : 1]);
+          iL.push(gL);
+        }
+      }
+      T.eq('§∅ · a term that keeps 0.976 of its variance is refused too', S.olsFit(yL, XL, { clusters: iL }).termReason, [null, 'one-cluster-term']);
+      // A column far from zero: rounding moves the df out of 1 to 12, the only range that 12 patients can give.
+      var dfOf = function (off, far) {
+        var f = S.olsFit(
+          yT,
+          XT.map(function (row, i) {
+            return [1, off + (far && i >= 4 && i < 8 ? far : row[1]) + 0.01 * (i % 4), row[2], row[3]];
+          }),
+          { clusters: idT }
+        );
+        return [f.termReason[1], f.dfTerm[1], f.p[1]];
+      };
+      T.eq('§∅ · an offset of 1e7 leaves no df, so the term has no test and says why', dfOf(1e7, 0), ['term-df-out-of-range', null, null]);
+      T.eq('…and one patient 1e6 away gives the same answer', dfOf(0, 1e6), ['term-df-out-of-range', null, null]);
+      // The other side of the range: without the check this fit gives a df of 1645 for 12 patients.
+      var rH = S.seededRng(43),
+        yH = [],
+        XH = [],
+        iH = [];
+      for (var gH = 0; gH < 12; gH++) {
+        var oH = rH() * 9,
+          xH = rH() * 3;
+        for (var kH = 0; kH < 4; kH++) {
+          yH.push(40 + oH + rH() * 5);
+          XH.push([1, 1e6 + xH]);
+          iH.push(gH);
+        }
+      }
+      var fH = S.olsFit(yH, XH, { clusters: iH });
+      T.eq('§∅ · a df above the number of patients is no df', [fH.termReason[1], fH.dfTerm[1], fH.p[1]], ['term-df-out-of-range', null, null]);
+      var dfNear = dfOf(0, 0);
+      T.ok('…the same column near zero keeps its test', dfNear[0] === null && dfNear[1] >= 1 && dfNear[1] <= 12 && dfNear[2] > 0, dfNear.join(' '));
       var within = 0;
       for (var hT = 0; hT < 40; hT++) {
         var yW = [],
@@ -152161,6 +152206,7 @@
       if (hsrc && csrc && osrc) {
         T.ok('STAT-L1 · the confound page fits with the patient of each night', /olsFit\(ys, X, \{\s*clusters:/.test(hsrc));
         T.ok('…and an interaction with no test prints the reason of that term', hsrc.indexOf('inferenceWhy(fit.termReason[3])') >= 0 && hsrc.indexOf("reason === 'one-cluster-term'") >= 0);
+        T.ok('…and each row of the table prints the reason of its own term', hsrc.indexOf('inferenceWhy(fit.termReason[j])') >= 0 && hsrc.indexOf("reason === 'term-df-out-of-range'") >= 0);
         T.ok('…and its caption prints the patients beside the nights', hsrc.indexOf('nights of') >= 0 && hsrc.indexOf('nClusters') >= 0);
         T.eq('STAT-L2 · the coupling page takes its three pooled intervals from the patient bootstrap', csrc.split('AnalysisStats.pearsonClusterCI(').length - 1, 3);
         T.ok('…and its within-patient r passes the patient count', /pearson\(winG, winM, \{\s*groups: winPatients\s*\}\)/.test(csrc));

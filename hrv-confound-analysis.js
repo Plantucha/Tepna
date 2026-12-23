@@ -404,9 +404,11 @@
         ? 'too few patients for a standard error by patient.'
         : reason === 'one-cluster-term'
           ? 'one patient alone sets a part of this term, so its spread between patients has no estimate.'
-          : reason === 'cluster-id-absent' || reason === 'cluster-ids-mismatch'
-            ? 'a night carries no patient id, so no standard error by patient exists.'
-            : 'no standard error by patient (' + (reason || 'no reason given') + ').';
+          : reason === 'term-df-out-of-range'
+            ? 'the arithmetic gives no usable number of independent patients for this term.'
+            : reason === 'cluster-id-absent' || reason === 'cluster-ids-mismatch'
+              ? 'a night carries no patient id, so no standard error by patient exists.'
+              : 'no standard error by patient (' + (reason || 'no reason given') + ').';
   }
   /* PRF-1 (Shrike 339) · a patient with no profile age has no place on an age axis. JavaScript reads a
      null age as 0 in a mean, a design column and a reference line, so every age term runs over the
@@ -474,6 +476,7 @@
           (j === 3 ? ' style="color:var(--amber)"' : '') +
           '><td>' +
           labels4[j] +
+          (fit.termReason[j] ? '<div class="muted" style="font-size:11px">not tested: ' + inferenceWhy(fit.termReason[j]) + '</div>' : '') +
           '</td>' +
           '<td class="num">' +
           fit.beta[j].toFixed(3) +

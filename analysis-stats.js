@@ -1909,7 +1909,12 @@
      §∅ — `tr1` is the mean of the variance estimate under the working model, in units of σ², and CR2
      makes it equal to B[a][a]. A cluster that fixes a direction of the fit by itself leaves a residual
      of zero there, so the estimate loses that part. What stays is too small, or it is rounding only.
-     A term that keeps under 0.99 of its variance thus has no SE, and `why` names it. */
+     A term that keeps under 0.99 of its variance thus has no SE, and `why` names it. The limit is our
+     choice: a term that many clusters set keeps 1.000.
+     The df is (Σλ)²/Σλ² over at most one weight λ ≥ 0 for each cluster, so it is from 1 to the number of
+     clusters. `tr2` is a difference of large sums, and a column far from zero can lose all its digits
+     there. A df out of that range is thus rounding, and the term has no test. A caller centres its
+     columns: a rounding error that stays in the range is not visible here. */
   function clusterSE(y, Xrows, beta, B, ids) {
     var n = Xrows.length,
       p = beta.length,
@@ -2014,9 +2019,16 @@
         why.push('one-cluster-term');
         continue;
       }
+      var dfa = (tr1 * tr1) / tr2;
+      if (!(dfa >= 1 - 1e-6 && dfa <= G + 1e-6)) {
+        se.push(null);
+        df.push(null);
+        why.push('term-df-out-of-range');
+        continue;
+      }
       why.push(null);
       se.push(V[a][a] >= 0 ? Math.sqrt(V[a][a]) : null);
-      df.push(tr2 > 0 ? (tr1 * tr1) / tr2 : null);
+      df.push(dfa);
     }
     return { se: se, df: df, why: why, nClusters: G };
   }
