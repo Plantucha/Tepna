@@ -1571,6 +1571,62 @@ def test_main_applies_the_o2ring_grid_overrides_and_the_implicit_ppg_migration(t
     assert loaded["streams"] == ["spo2", "ppg"], "the implicit 125 Hz pleth is made explicit at boot"
 
 
+def test_main_stamps_its_start_row_before_the_first_runner_can_open_a_file(tmp_path, monkeypatch):
+    """A runner opens files. The STARTS row used to take its stamp about 1 s later, after the build probe,
+    so a file opened in between carried a stamp before its own daemon start (board #18976). The clock here
+    moves when the runner first runs, so a stamp taken after that is visible."""
+    import yaml as _yaml
+
+    dev = {
+        "name": "Strap",
+        "vendor": "Polar",
+        "model": "H10",
+        "device_id": "TEST0001",
+        "address": "AA:BB:CC:DD:EE:01",
+        "streams": ["ecg"],
+    }
+    cfgp = tmp_path / "config.yaml"
+    cfgp.write_text(_yaml.safe_dump({"root": str(tmp_path), "devices": [dev], "web": {"enabled": False}}))
+    before, after = _dt.datetime(2026, 9, 10, 22, 0, 0), _dt.datetime(2026, 9, 10, 22, 0, 9)
+    ran, rows = [], []
+
+    async def _runner(*a, **k):
+        ran.append(1)
+
+    async def _n(*a, **k):
+        return None
+
+    for r in (
+        "status_loop",
+        "adapter_watchdog",
+        "rssi_poller",
+        "clock_watchdog",
+        "host_clock_poller",
+        "storage_poller",
+        "alert_poller",
+        "qc_poller",
+        "archive_poller",
+        "autopull_poller",
+        "cpap_poller",
+        "charger_pull_poller",
+        "sd_watchdog",
+        "startup_defense_check",
+    ):
+        monkeypatch.setattr(capture, r, _n)
+    monkeypatch.setattr(capture, "run_polar", _runner)
+    monkeypatch.setattr(capture, "_now", lambda: after if ran else before)
+
+    def _row(root, at, **k):
+        rows.append((at, bool(ran)))
+        capture._STOP.set()  # not sooner: a stop that is already set keeps the runner from its first step
+
+    monkeypatch.setattr(capture, "append_daemon_start", _row)
+    monkeypatch.setattr(sys, "argv", ["capture.py", "--config", str(cfgp)])
+
+    _run(capture.main())
+    assert rows == [(before, True)], "the row is written after the runner ran, with the stamp from before it"
+
+
 def test_main_skips_a_device_that_cannot_be_named_in_a_filename(tmp_path, monkeypatch, caplog):
     """FOLLOWUPS-II §F1, the second of two gates. Capturing a device with no vendor/model emits
     `__<id>_..._STREAM.txt`, which is how a hot-Remember of an unrecognised sensor produced files nothing

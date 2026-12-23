@@ -2071,7 +2071,11 @@ def daemon_starts(night_dir: str, files: list[dict] | None = None, offset_sec: f
     # moved with the READER's zone: the same night counted a different number of restarts "inside
     # capture" in New York than in Tokyo.
     shift = 0.0 if offset_sec is None else offset_sec
-    stamps = [t + shift for t in stamps]
+    # AT THE RESOLUTION OF A FILE STAMP, which is a whole second, cut down. A run that starts at .796 and
+    # opens a file in the same second gives that file a stamp BEFORE its own start (board #18976), so a
+    # start is cut to its second too, before the shift. A file of that second then belongs to the run
+    # that the row starts, and `a < t` states the same rule for a start inside a file.
+    stamps = [math.floor(t) + shift for t in stamps]
     spans = [
         iv[:2]
         for iv in (
@@ -2079,7 +2083,7 @@ def daemon_starts(night_dir: str, files: list[dict] | None = None, offset_sec: f
         )
         if iv is not None
     ]
-    inside = sum(1 for t in stamps if any(a <= t <= b for a, b in spans))
+    inside = sum(1 for t in stamps if any(a < t <= b for a, b in spans))
     return {"starts": len(stamps), "inside_capture": inside, "stamps": sorted(stamps)}
 
 
