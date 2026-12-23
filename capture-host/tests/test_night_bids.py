@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import night_bids as B  # noqa: E402
 import pytest  # noqa: E402
-from tests.test_night_edf import BASE, night, rows  # noqa: E402
+from tests.test_night_edf import BASE, FAULTS, night, rows  # noqa: E402
 from tests.test_night_xdf import ACC, XYZ  # noqa: E402
 
 SES = "sub-01_ses-20260102"
@@ -214,3 +214,12 @@ def test_main(tmp_path, capsys, monkeypatch):
     assert B.main([str(d), "--out", o]) == 2
     assert capsys.readouterr().err == "night_bids: the session exists already: sub-01/ses-20260102\n"
     assert B.main([str(d), "--out", o, "--subject", "7b"]) == 0
+
+
+@pytest.mark.parametrize("kw, fault", [*FAULTS, ({}, None)])
+def test_a_sidecar_that_does_not_account_for_its_stream_is_named_beside_its_samples(tmp_path, kw, fault):
+    f = B.export_night(str(night(tmp_path, rows(35), **kw)), str(tmp_path / "o"))["files"][0]
+    (name,) = f["runs_written"]
+    side = js(tmp_path / "o" / "sub-01" / "ses-20260102" / "beh" / f"{name}_physio.json")
+    assert f["runs_fault"] == fault and side.get("FlaggedSpansFault") == fault
+    assert ("FlaggedSpansFault" in side) is (fault is not None)
