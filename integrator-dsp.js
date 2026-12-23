@@ -1165,7 +1165,6 @@ function _beatIntervalSeries(json, node) {
         diffMs: num(p.diffMs),
         absMs: num(p.absMs),
         wrongAbsMs: num(p.wrongAbsMs),
-        nWrongPair: num(p.nWrongPair),
         reason: p.reason || null
       };
     });
