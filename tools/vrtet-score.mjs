@@ -161,15 +161,15 @@ export function tableOf(voteRows, refRows) {
 const TABLE_KEYS = ['a', 'b', 'c', 'd', 'abstained', 'abstainedWake', 'abstainedSleep', 'noReference', 'noVote'];
 export const addTables = (ts) => {
   const s = Object.fromEntries(TABLE_KEYS.map((k) => [k, 0]));
-  for (const t of ts) for (const k of TABLE_KEYS) s[k] += t[k] || 0;
+  for (const t of ts) for (const k of TABLE_KEYS) s[k] += t[k];
   return s;
 };
 /* The strict table: an epoch with a reference and no sure vote counts as a WRONG vote. */
-export const strictTable = (t) => ({ a: t.a, b: t.b + (t.abstainedSleep || 0), c: t.c + (t.abstainedWake || 0), d: t.d });
+export const strictTable = (t) => ({ a: t.a, b: t.b + t.abstainedSleep, c: t.c + t.abstainedWake, d: t.d });
 /* The share of the epochs with a reference and a vote row where the vote is sure (not Ambiguous). */
 export const votedShare = (t) => {
   const n = t.a + t.b + t.c + t.d;
-  return n + (t.abstained || 0) > 0 ? n / (n + (t.abstained || 0)) : null;
+  return n + t.abstained > 0 ? n / (n + t.abstained) : null;
 };
 export function kappa2(t) {
   const n = t.a + t.b + t.c + t.d;
@@ -236,7 +236,15 @@ export function partialSpearman(x, y, z) {
    `personOf` gives the person of an item. Without it each item is its own person. One draw takes
    persons with replacement, and each drawn person brings all the recordings of that person. */
 export function bootstrap(items, stat, draws = BOOT_DRAWS, seed = BOOT_SEED, personOf = null) {
-  const groups = personOf ? [...Map.groupBy(items, (it) => String(personOf(it))).values()] : items.map((it) => [it]);
+  /* `Map.groupBy` needs Node 21, and `package.json` allows Node 18. */
+  const byPerson = new Map();
+  if (personOf)
+    for (const it of items) {
+      const key = String(personOf(it));
+      if (!byPerson.has(key)) byPerson.set(key, []);
+      byPerson.get(key).push(it);
+    }
+  const groups = personOf ? [...byPerson.values()] : items.map((it) => [it]);
   if (groups.length < 2) return { lo: null, hi: null, used: 0, reason: 'fewer than two persons' };
   const rnd = mulberry32(seed);
   const vals = [];
