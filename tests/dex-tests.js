@@ -151297,19 +151297,304 @@
         if (ha >= 0) {
           var hb = rsrc.indexOf('\n  }\n', ha);
           var body2 = rsrc.slice(ha, hb + 5);
-          function recall(nHypo, truthNights) {
+          /* COH-L2 (board #19442): the recall is matched by night. Each truth night is 8 h long and
+             the nights are one day apart; `starts` holds the detected episode starts. */
+          var H = 3600000,
+            D = 24 * H;
+          function recallRun(starts, kinds, opts) {
             var gt = { nights: [] };
-            for (var i = 0; i < truthNights; i++) gt.nights.push({ gluc: 'hypo' });
-            return new Function('glucoScore', 'gt', 'flags', body2 + '\nreturn hypoRecall;')({ nHypo: nHypo, cv: 40 }, gt, []);
+            for (var i = 0; i < kinds.length; i++) {
+              var nn = { gluc: kinds[i], t0Ms: 22 * H + i * D, durSec: 8 * 3600 };
+              if (opts && opts.unplaced === i) nn.t0Ms = null;
+              gt.nights.push(nn);
+            }
+            return new Function('glucoScore', 'gt', 'flags', body2 + '\nreturn { recall: hypoRecall, off: hypoOffNight };')(
+              { hypoStartMs: starts, nHypo: starts ? starts.length : null, cv: 40 },
+              gt,
+              []
+            );
           }
-          T.eq('§∅ · a NULL flag count is absent — never a recall of 0', recall(null, 4), null);
-          T.eq('control · a MEASURED zero is a real recall of 0', recall(0, 4), 0);
-          T.eq('control · two of four hypo nights found is 0.5', recall(2, 4), 0.5);
-          T.eq('control · the recall is capped at 1', recall(9, 4), 1);
-          T.eq('§∅ · no hypo night in the truth leaves the recall unmeasurable', recall(0, 0), null);
+          var at = function (night, hour) {
+            return 22 * H + night * D + hour * H;
+          };
+          var K4 = ['hypo', 'ok', 'hypo', 'ok'];
+          T.eq('§∅ · a NULL episode list is absent — never a recall of 0', recallRun(null, K4), { recall: null, off: null });
+          T.eq('control · a MEASURED empty list is a real recall of 0', recallRun([], K4), { recall: 0, off: 0 });
+          T.eq('control · one of two hypo nights found is 0.5', recallRun([at(0, 3)], K4), { recall: 0.5, off: 0 });
+          T.eq('🔴 COH-L2 · a missed truth night with an alarm on a different night is 0, and the alarm is counted', recallRun([at(1, 3)], ['hypo', 'ok']), { recall: 0, off: 1 });
+          T.eq(
+            'COH-L2 · nine episodes in one hypo night are one night found — no cap is needed',
+            recallRun(
+              [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (k) {
+                return at(0, k / 2);
+              }),
+              K4
+            ),
+            { recall: 0.5, off: 0 }
+          );
+          T.eq('COH-L2 · an episode 20 min before the night belongs to the night', recallRun([at(0, -1 / 3)], ['hypo']), { recall: 1, off: 0 });
+          T.eq('…and one 40 min before it does not', recallRun([at(0, -2 / 3)], ['hypo']), { recall: 0, off: 1 });
+          T.eq('§∅ · no hypo night in the truth leaves the recall unmeasurable, and the alarms are still counted', recallRun([at(0, 3)], ['ok', 'ok']), { recall: null, off: 1 });
+          T.eq('§∅ · a truth night with no window leaves the denominator; it is not a miss', recallRun([at(1, 2)], ['hypo', 'hypo'], { unplaced: 0 }), { recall: 1, off: 0 });
         }
         T.ok('§∅ · an absent recall stays out of the quantiles', rsrc.indexOf('if(r.gluco.hypoRecall!=null) hypoRecallArr.push(r.gluco.hypoRecall);') >= 0);
+        T.ok('COH-L2 · the off-night count is null until one patient measured it', rsrc.indexOf('if(r.gluco.hypoOffNight!=null) hypoOffNightSum=(hypoOffNightSum||0)+r.gluco.hypoOffNight;') >= 0);
         T.ok('…and the table prints an em dash for a null quantile set', rsrc.indexOf("c.glucoHypoRecall? c.glucoHypoRecall.median:'—'") >= 0);
+      }
+    });
+
+    /* ══ STAT-L1 · STAT-L2 · STAT-L3 · STAT-L4 (board #19458 item 2) ═══════════════════════════
+       The study pages counted nights where the unit of sampling is the patient, and read every
+       test off the normal curve at any size. Each leg below holds one of those repairs. The
+       night-matched recall of COH-L2 has its legs in ANL-1 above, beside the block they slice. */
+    group('STAT-L · the study pages count patients, and a small fit reads the t curve (§∅)', 'analysis · cluster · t curve · bootstrap · cohort · §∅', function (T) {
+      var S = dexAnalysisStats(env).S;
+      T.ok('AnalysisStats carries the new helpers', !!(S && S.tP && S.tCrit && S.pearsonClusterCI && S.seededRng));
+      if (!(S && S.tP && S.pearsonClusterCI)) return;
+      function read(name) {
+        var s = (env.sources && env.sources[name]) || '';
+        if (!s && typeof require === 'function') {
+          try {
+            s = require('fs').readFileSync(name, 'utf8');
+          } catch {}
+        }
+        return s;
+      }
+
+      // ── STAT-L4 · the t curve. Known answers from the printed two-sided 5 % table. ──
+      T.approx('tCrit(1) = 12.7062', S.tCrit(1), 12.7062, 1e-4);
+      T.approx('tCrit(2) = 4.30265', S.tCrit(2), 4.30265, 1e-5);
+      T.approx('tCrit(10) = 2.22814', S.tCrit(10), 2.22814, 1e-5);
+      T.approx('tCrit(30) = 2.04227', S.tCrit(30), 2.04227, 1e-5);
+      T.approx('…and a very large df reaches the normal 1.95996', S.tCrit(1e7), 1.95996, 1e-4);
+      T.approx('tCrit(5, 0.01) = 4.03214', S.tCrit(5, 0.01), 4.03214, 1e-5);
+      T.approx('tP(2, 10) = 0.073388', S.tP(2, 10), 0.073388, 1e-6);
+      T.approx('tP is two-sided: the sign does not matter', S.tP(-2, 10), S.tP(2, 10), 1e-15);
+      T.approx('round trip · tP(tCrit(2.5), 2.5) = 0.05 at a fractional df', S.tP(S.tCrit(2.5), 2.5), 0.05, 1e-10);
+      T.eq('§∅ · no degrees of freedom is no curve', [S.tP(2, null), S.tP(2, 0), S.tCrit(0), S.tCrit(null)], [null, null, null, null]);
+      var Xs = [
+          [1, 0, 1],
+          [1, 1, 0],
+          [1, 2, 1],
+          [1, 3, 0],
+          [1, 4, 1],
+          [1, 5, 0]
+        ],
+        ys = [1.2, 2.9, 5.3, 6.8, 9.1, 11.2],
+        fs = S.olsFit(ys, Xs);
+      T.eq('a plain fit says its basis is the row', [fs.seBasis, fs.nClusters, fs.dfTerm], ['row', null, null]);
+      T.approx('🔴 STAT-L4 · df 3: the interval is 3.18245 standard errors wide, not 1.96', (fs.ci[1][1] - fs.beta[1]) / fs.se[1], 3.18245, 1e-4);
+      T.approx('…and p is the t tail at df 3', fs.p[1], S.tP(fs.t[1], 3), 1e-15);
+      T.ok('…which is larger than the normal tail', fs.p[1] > S.tP(fs.t[1], 1e7), fs.p[1] + ' vs ' + S.tP(fs.t[1], 1e7));
+
+      // ── STAT-L1 · standard error by cluster. Known answer: a mean over balanced clusters. ──
+      var yc = [],
+        Xc = [],
+        ids = [],
+        means = [];
+      for (var g = 0; g < 8; g++) {
+        var mu = 50 + ((g * 7) % 5) * 3 - g;
+        var sum = 0;
+        for (var j = 0; j < 4; j++) {
+          var v = mu + ((j * 3 + g) % 4) - 1.5;
+          yc.push(v);
+          Xc.push([1]);
+          ids.push('p' + g);
+          sum += v;
+        }
+        means.push(sum / 4);
+      }
+      var gm =
+          means.reduce(function (a, b) {
+            return a + b;
+          }, 0) / 8,
+        sdm = Math.sqrt(
+          means.reduce(function (a, b) {
+            return a + (b - gm) * (b - gm);
+          }, 0) / 7
+        );
+      var fc = S.olsFit(yc, Xc, { clusters: ids }),
+        fr = S.olsFit(yc, Xc);
+      T.eq('STAT-L1 · the fit names its basis and the cluster count', [fc.seBasis, fc.nClusters, fc.inferenceReason], ['cluster', 8, null]);
+      T.approx('🔴 STAT-L1 · the SE of a mean over 8 balanced patients is sd(patient means)/√8', fc.se[0], sdm / Math.sqrt(8), 1e-9);
+      T.approx('…with 7 degrees of freedom, not 31', fc.dfTerm[0], 7, 1e-6);
+      T.approx('…and the interval reads tCrit(7)', (fc.ci[0][1] - fc.beta[0]) / fc.se[0], S.tCrit(7), 1e-6);
+      T.ok('…which is wider than the interval that counts 32 rows', fc.se[0] > 2 * fr.se[0], fc.se[0] + ' vs ' + fr.se[0]);
+      T.approx('the coefficient itself does not move', fc.beta[0], fr.beta[0], 1e-12);
+      T.eq('the caller’s rows are counted as before', [fc.n, fc.df], [32, 31]);
+      // one row for each cluster: the cluster path must agree with itself when ids are numbers
+      var fn = S.olsFit(yc, Xc, {
+        clusters: ids.map(function (s) {
+          return +s.slice(1);
+        })
+      });
+      T.approx('a numeric id gives the same answer as a string id', fn.se[0], fc.se[0], 1e-12);
+      // refusals
+      var bad = S.olsFit(yc, Xc, { clusters: ids.slice(1) });
+      T.eq(
+        '§∅ · an id list of the wrong length refuses the inference and says why',
+        [bad.inferenceReason, bad.se[0], bad.p[0], bad.ci[0], bad.seBasis],
+        ['cluster-ids-mismatch', null, null, null, 'cluster']
+      );
+      T.approx('…and the coefficient stands', bad.beta[0], fr.beta[0], 1e-12);
+      var holed = ids.slice();
+      holed[5] = null;
+      T.eq('§∅ · one absent id refuses — a null is not a patient', S.olsFit(yc, Xc, { clusters: holed }).inferenceReason, 'cluster-id-absent');
+      var nanIds = ids.slice();
+      nanIds[5] = NaN;
+      nanIds[6] = NaN;
+      var fNaN = S.olsFit(yc, Xc, { clusters: nanIds });
+      T.eq('§∅ · a NaN id refuses too — the rows with no id are not one patient (Osprey #20018)', [fNaN.inferenceReason, fNaN.nClusters, fNaN.se[0]], ['cluster-id-absent', null, null]);
+      var two = ids.map(function (s, i) {
+        return i < 16 ? 'a' : 'b';
+      });
+      var f2 = S.olsFit(yc, Xc, { clusters: two });
+      T.eq('§∅ · two patients cannot carry a one-term fit, and the count that refused is on the record', [f2.inferenceReason, f2.se[0], f2.nClusters], ['too-few-clusters', null, 2]);
+
+      // ── STAT-L2 · the correlation interval ──
+      var px = [],
+        py = [],
+        pid = [];
+      var rr = S.seededRng(7);
+      for (var q = 0; q < 14; q++) {
+        var off = (rr() - 0.5) * 20;
+        for (var w = 0; w < 5; w++) {
+          var xx = off + (rr() - 0.5) * 4;
+          px.push(xx);
+          py.push(0.6 * xx + (rr() - 0.5) * 6);
+          pid.push(q);
+        }
+      }
+      var c1 = S.pearsonClusterCI(px, py, pid, { seed: 1 }),
+        c2 = S.pearsonClusterCI(px, py, pid, { seed: 1 }),
+        c3 = S.pearsonClusterCI(px, py, pid, { seed: 2 }),
+        plain = S.pearsonCI(px, py);
+      T.eq('STAT-L2 · the interval names its basis, its patients, its draws and its seed', [c1.ciBasis, c1.nClusters, c1.n, c1.B, c1.seed, c1.ciReason], ['cluster-bootstrap', 14, 70, 2000, 1, null]);
+      T.approx('the point estimate is the pooled r', c1.r, plain.r, 1e-12);
+      T.eq('🔴 STAT-L2 · the same seed gives the same interval', [c1.lo, c1.hi], [c2.lo, c2.hi]);
+      T.ok('control · a different seed gives a different interval', c3.lo !== c1.lo || c3.hi !== c1.hi);
+      T.ok('the interval holds its estimate', c1.lo < c1.r && c1.r < c1.hi, c1.lo + ' … ' + c1.hi);
+      T.ok('…and is wider than the interval that counts 70 rows', c1.hi - c1.lo > plain.hi - plain.lo, c1.hi - c1.lo + ' vs ' + (plain.hi - plain.lo));
+      var few = S.pearsonClusterCI(px.slice(0, 45), py.slice(0, 45), pid.slice(0, 45), { seed: 1 });
+      T.eq(
+        '§∅ · nine patients are below the floor of ' + S.PEARSON_CLUSTER_MIN + ': r stays, the interval is null with a reason',
+        [few.lo, few.hi, few.ciReason, few.nClusters, few.r != null],
+        [null, null, 'too-few-clusters', 9, true]
+      );
+      var pid2 = pid.slice();
+      pid2[3] = null;
+      T.eq('§∅ · an absent patient id refuses the interval', S.pearsonClusterCI(px, py, pid2).ciReason, 'cluster-id-absent');
+      T.eq('§∅ · an id list of the wrong length refuses the interval', S.pearsonClusterCI(px, py, pid.slice(1)).ciReason, 'cluster-ids-mismatch');
+      /* Osprey #20018 items 1 to 4: four inputs that gave a number where a refusal was owed. */
+      var pidNaN = pid.slice();
+      for (var qn = 0; qn < 5; qn++) pidNaN[qn] = NaN;
+      var cNaN = S.pearsonClusterCI(px, py, pidNaN, { seed: 1 });
+      T.eq('§∅ · a NaN patient id is an absent id, never one more patient', [cNaN.ciReason, cNaN.nClusters, cNaN.lo], ['cluster-id-absent', null, null]);
+      var pidE = pid.slice();
+      pidE[3] = '';
+      T.eq('§∅ · …and so is an empty id', S.pearsonClusterCI(px, py, pidE).ciReason, 'cluster-id-absent');
+      T.eq('the id test: null, undefined, NaN and an empty string are absent; 0 and a name are ids', [null, undefined, NaN, '', 0, 'p0', 7].map(S.clusterIdAbsent), [
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false
+      ]);
+      var oneDraw = S.pearsonClusterCI(px, py, pid, { B: 1 }),
+        lowDraw = S.pearsonClusterCI(px, py, pid, { B: S.PEARSON_DRAWS_MIN - 1 }),
+        minDraw = S.pearsonClusterCI(px, py, pid, { B: S.PEARSON_DRAWS_MIN }),
+        halfDraw = S.pearsonClusterCI(px, py, pid, { B: 500.5 });
+      T.eq('§∅ · one draw is no interval: null with a reason that names the draws', [oneDraw.lo, oneDraw.hi, oneDraw.ciReason, oneDraw.B, oneDraw.r != null], [null, null, 'too-few-draws', 1, true]);
+      T.eq(
+        '…the floor is ' + S.PEARSON_DRAWS_MIN + ' draws: one under it refuses, the floor itself gives an interval',
+        [lowDraw.ciReason, minDraw.ciReason, minDraw.lo != null, minDraw.B],
+        ['too-few-draws', null, true, 200]
+      );
+      T.eq('…and a draw count that is no whole number refuses', [halfDraw.ciReason, S.pearsonClusterCI(px, py, pid, { B: 0 }).ciReason], ['too-few-draws', 'too-few-draws']);
+      var pxNull = px.slice(),
+        pyNaN = py.slice();
+      pxNull[2] = null;
+      pyNaN[9] = NaN;
+      var vA = S.pearsonClusterCI(pxNull, py, pid),
+        vB = S.pearsonClusterCI(px, pyNaN, pid);
+      T.eq('§∅ · a null x is no 0: no r, no interval, and the reason names the absent value', [vA.r, vA.lo, vA.hi, vA.ciReason, vA.n], [null, null, null, 'value-absent', 70]);
+      T.eq('§∅ · a NaN y refuses under the same name, not as degenerate resamples', [vB.r, vB.ciReason], [null, 'value-absent']);
+      // within-patient r: the centring spent one mean for each patient
+      var wg = S.pearsonCI(px, py, { groups: 14 });
+      var zw = 0.5 * Math.log((1 + wg.r) / (1 - wg.r)),
+        sew = 1 / Math.sqrt(70 - 14 - 2);
+      T.approx('🔴 STAT-L2 · a within-patient interval has n − patients − 2 behind it', wg.hi, Math.tanh(zw + 1.96 * sew), 1e-9);
+      T.eq('…and says how many patients it removed', wg.nGroups, 14);
+      T.ok('…so it is wider than the interval over n − 3', wg.hi - wg.lo > plain.hi - plain.lo);
+      var tight = S.pearsonCI(px.slice(0, 16), py.slice(0, 16), { groups: 14 });
+      T.eq('§∅ · 16 rows of 14 patients leave nothing: the interval is null with a reason', [tight.lo, tight.hi, tight.ciReason], [null, null, 'too-few-rows']);
+      var badG = [-5, 0, 2.5, '14'].map(function (g) {
+        var o = S.pearsonCI(px, py, { groups: g });
+        return [o.lo, o.hi, o.ciReason, o.r === plain.r];
+      });
+      T.eq(
+        '§∅ · a group count that is no whole number from 1 up gives the r and no interval',
+        badG,
+        [-5, 0, 2.5, '14'].map(function () {
+          return [null, null, 'groups-out-of-range', true];
+        })
+      );
+      T.eq(
+        '…and 1 group and n − 3 groups are inside the range',
+        [S.pearsonCI(px, py, { groups: 1 }).ciReason, S.pearsonCI(px, py, { groups: 67 }).ciReason, S.pearsonCI(px, py, { groups: 68 }).ciReason],
+        [null, null, 'too-few-rows']
+      );
+      var ga = S.seededRng(1),
+        gb = S.seededRng(1);
+      T.eq('the seeded generator is the same sequence each time', [ga(), ga(), ga()], [gb(), gb(), gb()]);
+
+      // ── the pages call the helpers ──
+      var hsrc = read('hrv-confound-analysis.js'),
+        csrc = read('cgm-hrv-coupling-analysis.js'),
+        osrc = read('odi-bias-analysis.js');
+      T.ok('the three page sources are readable', !!(hsrc && csrc && osrc));
+      if (hsrc && csrc && osrc) {
+        T.ok('STAT-L1 · the confound page fits with the patient of each night', /olsFit\(ys, X, \{\s*clusters:/.test(hsrc));
+        T.ok('…and its caption prints the patients beside the nights', hsrc.indexOf('nights of') >= 0 && hsrc.indexOf('nClusters') >= 0);
+        T.eq('STAT-L2 · the coupling page takes its three pooled intervals from the patient bootstrap', csrc.split('AnalysisStats.pearsonClusterCI(').length - 1, 3);
+        T.ok('…and its within-patient r passes the patient count', /pearson\(winG, winM, \{\s*groups: winPatients\s*\}\)/.test(csrc));
+        T.ok('🔴 STAT-L3 · the bias page draws with replacement', osrc.indexOf('function sampleWithReplace(') >= 0 && osrc.indexOf('sampleNoReplace') < 0);
+        T.ok('…from a seeded generator, never Math.random', osrc.indexOf('AnalysisStats.seededRng(BOOT_SEED)') >= 0 && !/Math\.random\(\)/.test(osrc.slice(osrc.indexOf('function runBootstrap'))));
+        var sw = osrc.indexOf('function sampleWithReplace(');
+        var swFn = new Function('POOL', 'return (' + osrc.slice(sw, osrc.indexOf('\n  }\n', sw) + 4) + ')')(new Array(200));
+        var draw = swFn(200, S.seededRng(1)),
+          seen = {};
+        for (var d = 0; d < draw.length; d++) seen[draw[d]] = 1;
+        T.eq('STAT-L3 · a draw is as long as the cohort', draw.length, 200);
+        T.ok('…and repeats rows, as a draw with replacement must', Object.keys(seen).length < 200 && Object.keys(seen).length > 100, Object.keys(seen).length + ' distinct of 200');
+      }
+
+      // ── COH-L2 · the worker and the cohort page hand the episode starts to the runner ──
+      var wsrc = read('cohort-worker.js'),
+        hpage = read('analysis-src/cohort-harness.html.src');
+      /* The browser lane has no `fs`, and SOURCE_FILES carries neither file. The leg declares the
+         lane, as CW-1 does, and the pin in `tests/expected-skips.json` reds when the lane starts to
+         serve them. The Node lane reads both from disk, so each leg below runs there. */
+      if (!(wsrc && hpage)) T.skip('the worker and the cohort page are readable', 'not readable in the browser lane');
+      else T.ok('the worker and the cohort page are readable', true, wsrc.length + ' and ' + hpage.length + ' bytes');
+      if (wsrc && hpage) {
+        T.ok(
+          'COH-L2 · the worker score carries the start of each episode, null when not measured',
+          /hypoStartMs: r\.nocturnalHypo\s*\? r\.nocturnalHypo\.map\(/.test(wsrc) && /return e\.startMs;\s*\}\)\s*: null/.test(wsrc)
+        );
+        T.ok('COH-L2 · the cohort page score does the same', hpage.indexOf('hypoStartMs: r.nocturnalHypo ? r.nocturnalHypo.map(function (e) { return e.startMs; }) : null,') >= 0);
+        T.ok(
+          '§∅ · the cohort page counts the episodes as the worker does: null when the list was not measured (Osprey #20018)',
+          hpage.indexOf('nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null,') >= 0 &&
+            wsrc.indexOf('nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null,') >= 0 &&
+            !/nHypo: \(r\.nocturnalHypo \|\| \[\]\)\.length/.test(hpage)
+        );
+        T.ok(
+          '§∅ · …and its export keeps the null of a list that was not measured, as the worker does (Tern #20104)',
+          hpage.indexOf('nocturnalHypo: r.nocturnalHypo ? r.nocturnalHypo.map(') >= 0 && hpage.indexOf('(r.nocturnalHypo || [])') < 0 && wsrc.indexOf('(r.nocturnalHypo || [])') < 0
+        );
       }
     });
 
@@ -151586,7 +151871,7 @@
       if (ch) {
         T.eq('§∅ · the within-patient hero is the WITHIN r, and refuses when there is none', ch.split("within ? fmtR(within.r) : '—'").length - 1, 1);
         T.ok('§∅ · …so the pooled r never stands under a within-patient label', ch.indexOf("fmtR(pooled.r),\n      'within-patient") < 0, 'the pooled r is the hero of a within-patient card');
-        T.eq('control · the pooled r still appears, in the sub-line that says `pooled`', ch.split("pooled ' + fmtR(pooled.r)").length - 1, 1);
+        T.eq('control · the pooled r still appears, in the sub-line that says `pooled`', ch.split("pooled ' + (pooled ? fmtR(pooled.r) : '—')").length - 1, 1);
       }
 
       /* ── NI-1 / NI-2 · the population the ICC saw is the population it reports ─────────────── */
