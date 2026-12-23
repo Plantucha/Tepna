@@ -56,7 +56,7 @@ that depth, so each CI job also downloads it. Today the main pack is 1.91 GiB.
 - **49 tools** under `tools/` read it by path (`git grep -l uploads/trio -- 'tools/*.mjs'`).
 - **CI:** `verify:trio-cache` (`tools/trio-cache-audit.mjs`) audits every stamped night.
   The four `test:trio-*` suites read no file under it.
-- **The Integrator demo** fetches two synthetic exports from `uploads/trio/2026-06-12/`
+- **The Integrator demo** fetches two exports of a recorded night from `uploads/trio/2026-06-12/`
   (`integrator-app.js:486`). The gate "Demo-inputs" in `tests/dex-tests.js` requires a tracked path.
 - **Published numbers:** six `analysis/published-numbers/tch-pooled-hat-*.json` files cite folds by
   path. A reader of the public repository reproduces them from the committed folds.
@@ -73,7 +73,8 @@ writes into `uploads/trio`, and `.gitignore` then ignores that path again.
 - **Growth in main:** stops. A fold changes one line in the pin file.
 - **CI:** `verify:trio-cache` runs the fetch first, at depth 1. That download is one fold (632 MB before
   compression), and not the full history.
-- **The demo:** the synthetic 2026-06-12 night stays in main under a new path. It is 2 files.
+- **The demo:** it reads a made-up night that is already in main. The recorded 2026-06-12 night leaves
+  with the other folds.
 - **Published numbers:** they cite a data commit through the pin. That is stronger than a path, because
   a path changes meaning at each re-fold.
 - **Cost:** one new repository (the owner creates it), one fetch tool, a change to the fold unit, and
@@ -181,8 +182,10 @@ CI.
 - [x] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
       **DONE, checked 2026-12-22 (Heron).** The tool already does the first one. Over a folder with no
       fold it prints `NOT_RUN` with exit 0, and its reason names the folder.
-- [ ] The demo night (`uploads/trio/2026-06-12/`, 2 synthetic files) moves to a tracked path, and
-      `integrator-app.js:486` and the "Demo-inputs" gate follow.
+- [x] The Integrator demo reads no trio fold, and the "Demo-inputs" gate holds that.
+      **DONE 2026-12-22 (Heron).** This brief called the two files of 2026-06-12 synthetic. They are the
+      folds of a recorded night, so they do not move. The demo now reads the committed ECG and SpO2 pair
+      of one made-up night. The gate refuses a demo input that is not a made-up file.
 - [x] The study tools read one resolver that can point at the NAS snapshot.
       **DONE 2026-12-22 (Heron).** The resolver is `tools/trio-dir.mjs`, because `tools/corpus-reads.mjs`
       is a scan of the tools and gives no path. `TEPNA_TRIO_DIR` names the snapshot folder. Without it,
