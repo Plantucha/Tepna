@@ -183586,7 +183586,8 @@
           'three known wake blocks: each moving epoch votes wake',
           'quiet wake lowers the sensitivity to 6 of 10',
           'an absent hour gives no vote for its 12 epochs',
-          'a night of noise with no wake in the reference has no kappa',
+          'a night of noise gets no vote, and the refusal names the absent range',
+          'a night with no wake in the reference has no kappa',
           'the tool finds the known rotation',
           'a set with one posture only gives a tie, and the tool refuses the map',
           'no scored recording gives NOT_RUN and a null result'
