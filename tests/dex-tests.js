@@ -78668,6 +78668,83 @@
       }
     });
 
+    /* Board #19859 · THE RECORD BREATHING RATE IS THE MEDIAN OF THE EPOCH RATES. The four known
+       answers are those of the self-test of the study tool. The export legs replace the epoch list
+       of one real analysis, so the builder that the app calls decides each answer. */
+    group('PpgDex — the record breathing rate is the median of the epoch rates (#19859)', 'ppgdex-dsp · spectral · known-answer', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.epochRespMedian !== 'function') {
+        T.ok('PPGDSP.epochRespMedian is exported', false);
+        return;
+      }
+      var ep = function (a) {
+        return a.map(function (v) {
+          return { respRate: v };
+        });
+      };
+      var fill = function (n, v) {
+        var o = [];
+        for (var i = 0; i < n; i++) o.push(v);
+        return o;
+      };
+      var base = [14, 15, 16, 14, 15, 16, 14, 15, 16, 14, 15];
+      var twelve = P.epochRespMedian(ep(base.concat([30])));
+      T.eq('12 epochs with a rate give their median, and one wild epoch does not move it', JSON.stringify(twelve), '{"rate":15,"n":12,"reason":null}');
+      var eleven = P.epochRespMedian(ep(base.concat([null, null])));
+      T.eq('11 epochs with a rate and 2 without give no rate, the count 11 and the reason', JSON.stringify(eleven), '{"rate":null,"n":11,"reason":"under-12-epochs-with-a-rate"}');
+      T.eq('an even count gives the mean of the two middle rates', P.epochRespMedian(ep(fill(12, 10).concat(fill(12, 20)))).rate, 15);
+      T.eq(
+        'no epoch gives no rate and the count 0, never a zero rate',
+        JSON.stringify(
+          [P.epochRespMedian([]), P.epochRespMedian(null)].map(function (m) {
+            return [m.rate, m.n, m.reason];
+          })
+        ),
+        '[[null,0,"under-12-epochs-with-a-rate"],[null,0,"under-12-epochs-with-a-rate"]]'
+      );
+      T.eq('an epoch with no rate is not a zero: 12 rates of 18 beside 30 absent ones give 18', P.epochRespMedian(ep(fill(30, null).concat(fill(12, 18)))).rate, 18);
+      T.eq('a NaN, a string and an absent value are not rates', P.epochRespMedian(ep(fill(11, 15).concat([NaN, '15', undefined]))).n, 11);
+      T.eq('the floor is 12', P.PPG_RESP_MIN_EPOCHS, 12);
+
+      // the export: the same builder the app calls, over a real analysis with a replaced epoch list
+      var eq = env.equiv && env.equiv.ppgdex_rich;
+      if (!eq || !eq.input || typeof P.buildNodeExport !== 'function') {
+        T.skip('the rich PpgDex input is loaded', 'env.equiv.ppgdex_rich missing in this lane');
+        return;
+      }
+      var r = P.analyze(P.parsePPG(eq.input, undefined), null);
+      T.ok('ANTI-VACUITY · the analysis placed an epoch to copy', !!(r && Array.isArray(r.epochs) && r.epochs.length > 0), r && r.epochs ? String(r.epochs.length) : 'no epochs');
+      if (!r || !r.epochs || !r.epochs.length) return;
+      var withRates = function (rates) {
+        var c = Object.assign({}, r);
+        c.epochs = rates.map(function (v) {
+          return Object.assign({}, r.epochs[0], { respRate: v });
+        });
+        return P.buildNodeExport(c, { rich: true }).hrv.frequency;
+      };
+      var whole = P.buildNodeExport(r, { rich: true }).hrv.frequency.wholeRecordRespRate;
+      var hi = withRates(base.concat([30, 15.004]));
+      T.eq('export · 13 epoch rates publish their median, to 2 decimals', hi.respRate, 15);
+      T.eq('export · …with the count of epochs behind it', hi.respRateEpochs, 13);
+      T.eq('export · …and a method that names the epoch median', hi.respRateMethod, 'RSA (median of the 5-min epoch HF peaks)');
+      T.ok('export · …and no reason beside a rate', !('respRateReason' in hi), JSON.stringify(hi.respRateReason));
+      var lo = withRates(base);
+      T.eq('export · REFUSAL · 11 epoch rates publish no rate', lo.respRate, null);
+      T.eq('export · …the reason names the floor', lo.respRateReason, 'under-12-epochs-with-a-rate');
+      T.eq('export · …the count says how many epochs had a rate', lo.respRateEpochs, 11);
+      T.eq('export · …and no method is claimed for a rate that is absent', lo.respRateMethod, null);
+      T.eq('export · the whole-record peak keeps its own key and does not follow the epochs', JSON.stringify([hi.wholeRecordRespRate, lo.wholeRecordRespRate]), JSON.stringify([whole, whole]));
+      T.ok('export · the published rate is not the whole-record peak under a new name', withRates(fill(12, 9.5)).respRate === 9.5 && whole !== 9.5, 'whole ' + whole);
+      // the Integrator files the new method in the RSA family, as it did the old one
+      var src = (env.sources && env.sources['integrator-dsp.js']) || '';
+      var fam = /if \(\/([^/]+)\/\.test\(t\)\) return 'RSA';/.exec(src);
+      T.ok(
+        'the method string of the node is in the RSA family of the fusion',
+        !!fam && new RegExp(fam[1]).test('RSA (median of the 5-min epoch HF peaks)'.toLowerCase()),
+        fam ? fam[1] : 'family rule not found'
+      );
+    });
+
     /* SIGNAL-QUALITY-TABLE unit 3 — THE SECOND ADOPTER (§7.4). The pilot's two groups pin the spine
        itself; this one pins what an adopter owes. The rich gate, because a table inside the light
        export moves every byte a user downloads. The ten facts of BOTH columns, because a column that
