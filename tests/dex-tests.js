@@ -126935,6 +126935,74 @@
       T.ok('two genuinely-moving epochs conflict with the sleeping HRV stage (idx>20 gate)', ex.consensus.nConflict >= 2, 'nConflict=' + ex.consensus.nConflict);
     });
 
+    /* ════ ECGDex motion — absent strap rows keep their place (Heron #20121 finding 5, Tern #20131) ════
+       Every reader turned a sample index into a time, so rows that the file does not hold moved each
+       later sample to an earlier epoch. The file text goes through the shipped parser here. */
+    group('ECGDex motion — absent strap rows do not move the later epochs (Tern #20131)', 'ecgdex-dsp', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.parseDeviceACC === 'function' && typeof D.accExtras === 'function' && typeof D.stampEpochPositions === 'function')) {
+        T.ok('ECGDSP.parseDeviceACC, accExtras and stampEpochPositions available', false);
+        return;
+      }
+      var FS = 10,
+        T0 = Date.UTC(2026, 0, 1, 22),
+        MIN = 180;
+      // Motion for 10 min from 15, 75 and 150 min; a chest breath of 15 a minute; the holes in minutes.
+      var night = function (from, to) {
+        var a = 7,
+          rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
+          ep = [];
+        var rnd = function () {
+          a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+          return a / 4294967296 - 0.5;
+        };
+        for (var i = 0; i < MIN * 60 * FS; i++) {
+          var m = i / FS / 60,
+            amp = (m >= 15 && m < 25) || (m >= 75 && m < 85) || (m >= 150 && m < 160) ? 250 : 1.2,
+            z = 1000 + 20 * Math.sin((2 * Math.PI * i) / FS / 4) + rnd() * amp,
+            x = rnd() * amp;
+          if (m >= from && m < to) continue;
+          rows.push(new Date(T0 + (i * 1000) / FS).toISOString().slice(0, 23) + ';' + (800000000000000000n + BigInt((i * 1e9) / FS)) + ';' + x.toFixed(2) + ';0;' + z.toFixed(2));
+        }
+        for (var e = 0; e < MIN; e += 5) ep.push({ tMin: e });
+        var p = D.parseDeviceACC(rows.join('\n'));
+        var ex = D.accExtras(p.acc, p.accFs, T0, MIN * 60, ep, []);
+        var pos = D.stampEpochPositions(ep, p.acc, p.accFs, T0, MIN * 60);
+        var an = D.accAnalyze(p.acc, p.accFs, T0, MIN * 60, ep);
+        var hot = [];
+        ex.motionByTMin.forEach(function (v, k) {
+          if (v >= 50) hot.push(+k);
+        });
+        return { ex: ex, pos: pos, an: an, hot: hot.join(' '), n: p.acc.length, fs: p.accFs };
+      };
+      var whole = night(0, 0),
+        ten = night(40, 50),
+        thirty = night(40, 70);
+      var WANT = '15 20 75 80 150 155';
+      T.eq('ANTI-VACUITY · the files hold the rows they must hold', [whole.n, ten.n, thirty.n, whole.fs].join(' '), '108000 102000 90000 10');
+      T.eq('control · no absent row', whole.hot, WANT);
+      T.eq('rows absent from 40 to 50 min · motion stays in its epochs (was 65 70 140 145)', ten.hot, WANT);
+      T.eq('rows absent from 40 to 70 min · motion stays in its epochs (was 45 50 120 125)', thirty.hot, WANT);
+      T.eq('an epoch with no rows has no value, never 0', [ten.ex.motionByTMin.has('40.0'), ten.ex.motionByTMin.has('45.0'), ten.ex.motionByTMin.has('175.0')].join(' '), 'false false true');
+      T.eq('…and the stream names those epochs, the cause and the covered share', JSON.stringify(ten.ex.motionCoverage), '{"observedPct":94.4,"refused":[40,45],"reason":"low-acc-coverage"}');
+      T.eq('control · a stream with no hole carries no coverage note', whole.ex.motionCoverage, null);
+      T.eq(
+        'the posture of an absent epoch is unknown with a reason, and the next one is measured',
+        [ten.pos[8].position, ten.pos[8].reason, ten.pos[9].reason, ten.pos[10].position, ten.pos[35].position].join(' '),
+        'unknown low-acc-coverage low-acc-coverage supine supine'
+      );
+      // The breathing spectrum and the step filter read the same samples: one NaN must not spread.
+      var late = ten.ex.rracc.filter(function (e) {
+        return e.tStartMin > 51 && e.tStartMin < 74;
+      });
+      T.eq('the 30 s breathing rates stop in the hole', ten.ex.rracc.filter((e) => e.tStartMin >= 40 && e.tStartMin < 50).length, 0);
+      T.ok('…and go on after it, at the true rate', late.length > 40 && late.every((e) => Math.abs(e.rr - 15) < 1), late.length + ' ' + JSON.stringify(late[0]));
+      T.ok('the step count is a number', Number.isFinite(ten.ex.gait.totalSteps), String(ten.ex.gait.totalSteps));
+      T.eq('the card keeps its posture and its breathing rate', [ten.an.posture, Math.round(ten.an.respRate)].join(' '), 'Supine 15');
+      T.ok('…and no motion point is NaN', ten.an.motionSeries.length > 0 && ten.an.motionSeries.every((p) => Number.isFinite(p.y)));
+      T.eq('the recorded minutes count rows, not the hole', [ten.ex.durMin, ten.an.durMin, ten.an.nSamples].join(' '), '170 170 102000');
+    });
+
     /* ════ ECGDex motion vote — a night with no movement range gives no vote (Tern #19855) ════
        The index scales a night by its own median and 95th percentile. Over sensor noise alone both
        sit on one level, and the vote read Wake in a third of the epochs. Made-up nights only:
