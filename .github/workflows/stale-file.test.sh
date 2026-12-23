@@ -101,5 +101,14 @@ for verb in fetch diff; do
   ck "F · and the red says that nothing was compared" "$(grep -c '::error::.*nothing was compared' "$D/out")" 1
 done
 
+# G · a name that git quotes by default, and a name with a space (board #20391).
+for f in "briefs/ŻÓŁW-BRIEF.md" "briefs/TWO WORDS-BRIEF.md"; do
+  start; git mv briefs/X-BRIEF.md "$f"; git commit -qm name
+  git switch -qc pr; edit "$f" "my edit"; PR=$(git rev-parse HEAD)
+  git switch -q main; edit "$f" "their answer"
+  ck "G · a moved brief is a red: $f" "$(step "$PR")" 1
+  ck "G · the red names it and its commit" "$(grep -cE "▸ $f|their answer" "$D/out")" 2
+done
+
 echo "stale-file step: $((ran - bad)) of $ran checks passed"
 [ "$bad" = 0 ]

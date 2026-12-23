@@ -70,6 +70,8 @@ jobs:
         run: |
           set -uo pipefail
           T="${RUNNER_TEMP:-/tmp}"
+          # Git quotes a name with a letter outside ASCII, and the quote hid the brief from `guard` below.
+          git config core.quotePath false
           git fetch -q origin "$BASE_REF" || {
             echo "::error::git could not fetch $BASE_REF, so nothing was compared"; exit 1; }
 
@@ -114,11 +116,11 @@ jobs:
           echo "::error::written against text that is no longer there, and the merge will NOT conflict."
           echo ""
           echo "Stale in this PR:"
-          for f in $overlap; do
+          while IFS= read -r f; do
             echo ""
             echo "  ▸ $f"
             git log --no-merges --format='      %h %s' "$base".."origin/$BASE_REF" -- "$f" | head -10
-          done
+          done <<< "$overlap"
           echo ""
           echo "Fix: read those commits — they may already answer what you are about to say —"
           echo "then rebase so your edit lands ON TOP of them rather than instead of them:"
