@@ -549,15 +549,17 @@ export function snapshot() {
   /* The newest `MERGED_WINDOW` merges carry the `Residue-fixed:` declarations; null (never []) when
      unreadable, so a failed read plans no closure instead of reading as "nothing merged". */
   let merged = null;
+  let older = null;
   try {
     const all = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_SCAN), '--json', 'number,body,mergedAt,headRefName']));
     mainMovedAtMs = newestMergeMs(all);
-    const m = newestMerges(all, MERGED_WINDOW);
-    merged = m.map((x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) }));
+    const m = newestMerges(all, MERGED_SCAN).map((x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) }));
+    merged = m.slice(0, MERGED_WINDOW);
+    older = m.slice(MERGED_WINDOW); // for `mergesToClose` only: no wake may read an old merge
   } catch {
     mainMovedAtMs = null;
   }
-  return { prs, required: requiredContexts(), mainMovedAtMs, merged, queueBot: queueBot(), strict: strictPolicy() };
+  return { prs, required: requiredContexts(), mainMovedAtMs, merged, older, queueBot: queueBot(), strict: strictPolicy() };
 }
 
 /* Which bot merges: 'kodiak' while `.kodiak.toml` is on main, 'none' on a 404, 'unknown' on any
@@ -1609,6 +1611,28 @@ export function closureWaitsOn(rows) {
   return (rows || []).find((r) => r && !r.draft && r.state === 'pending' && !(r.branch || '').startsWith(CLOSE_BRANCH_PREFIX)) || null;
 }
 
+/* A CLOSURE THAT WAITS MUST NOT LEAVE THE WINDOW WHILE IT WAITS. `closureWaitsOn` holds a closure as
+   long as any ready PR has checks in progress, and that can last a whole day: on 2026-12-23 four closures
+   waited more than 5 h, and the 30 newest merges spanned 6.1 h. A key that leaves the window is lost, and its
+   row stays OPEN. So a pass remembers each closure that it planned and did not write
+   (`state.closeWaiting`), and these two read it.
+   `mergesToClose` adds the declaring merges that are now past the window. A merge outside `MERGED_SCAN`
+   is still lost. */
+export function mergesToClose(merged, older, waiting) {
+  const held = new Set(Object.values(waiting || {}));
+  return [...(merged || []), ...(older || []).filter((m) => held.has(m.number))];
+}
+/* What the next pass must remember: the closures of this plan, the declared keys whose row is not on main
+   yet, and the earlier ones. A row can arrive a day after its fix, so an absent row waits here too. A key
+   leaves when its outcome is final (`pr:` or `note:`), or when its merge is past `MERGED_SCAN`. A
+   `failed:` key stays, because its retry waits an hour. */
+export function waitingAfter(waiting, plan, done, readable) {
+  const seen = new Set((readable || []).map((m) => m.number));
+  const all = { ...(waiting || {}) };
+  for (const c of [...plan.close, ...plan.absent]) all[c.key] = c.number;
+  return Object.fromEntries(Object.entries(all).filter(([k, n]) => seen.has(n) && !/^(pr|note):/.test((done || {})[k] || '')));
+}
+
 export function planClosures(merged, residueText, done, nowMs, retryMin = 60) {
   const states = residueStates(residueText);
   const close = [];
@@ -1697,7 +1721,7 @@ export function pass(opts) {
     led = null;
   }
   if (snap.merged && led) {
-    const pc = planClosures(snap.merged, led, state.closed, now);
+    const pc = planClosures(mergesToClose(snap.merged, snap.older, state.closeWaiting), led, state.closed, now);
     for (const n of pc.notes) {
       resLines.push(`RESIDUE #${n.number} declared ${n.key}: ${n.why} — nothing closed`);
       if (!opts.dryRun) state.closed[n.key] = `note:${n.why}`;
@@ -1720,6 +1744,7 @@ export function pass(opts) {
         resLines.push(`RESIDUE closure ${pc.close.map((c) => c.key).join(', ')} → ${cr.result}`);
       }
     }
+    if (!opts.dryRun) state.closeWaiting = waitingAfter(state.closeWaiting, pc, state.closed, [...snap.merged, ...(snap.older || [])]);
   } else resLines.push(`RESIDUE closures not planned: ${!snap.merged ? 'merged PRs unreadable' : 'main ledger unreadable'}`);
   /* Regeneration: once per new main sha, with one walker regeneration PR in flight. */
   state.regen ||= {};
@@ -2035,6 +2060,42 @@ function selftest() {
     const decl = residueDeclLines(`Residue-fixed: none. Not ${K}.\n\n\`\`\`\nResidue-fixed: ${K2}\n\`\`\``);
     eq(decl.length, 1, 'the line that closes nothing is still reported as a declaration, and the fenced line is not');
     eq(decl[0].keys.length, 0, 'and it reads no key');
+  }
+  {
+    /* A closure that waits stays readable after its merge leaves the window. Each step is one pass. */
+    const K = '2020-01-07-a-row-that-waits';
+    const L = '2020-01-08-a-row-that-arrives-late';
+    const row = (k, st) => `| ${k} | 2020-01-07 | \`x\` | d | e | ${st} |\n`;
+    const pr = (number, key) => ({ number, body: key ? `Residue-fixed: ${key}` : '' });
+    const fresh = [pr(900), pr(901)];
+    const pass = (merged, older, led, st, waits) => {
+      const pc = planClosures(mergesToClose(merged, older, st.waiting), led, st.done, 1e12);
+      for (const x of pc.notes) st.done[x.key] = `note:${x.why}`;
+      for (const x of pc.absent) st.done[x.key] = 'absent:no such row on main@0';
+      if (!waits) for (const x of pc.close) st.done[x.key] = 'pr:77';
+      st.waiting = waitingAfter(st.waiting, pc, st.done, [...merged, ...older]);
+      return pc.close.map((x) => `${x.key}#${x.number}`).join();
+    };
+    const st = { waiting: undefined, done: {} };
+    eq(pass([pr(7, K)], [], row(K, 'OPEN'), st, true), `${K}#7`, 'pass 1 plans the closure, and it waits');
+    eq(pass(fresh, [pr(7, K), pr(8, L)], row(K, 'OPEN'), st, true), `${K}#7`, 'pass 2 still plans it, with its merge past the window');
+    eq(st.waiting[L], undefined, 'an old merge that no pass planned is not picked up');
+    eq(planClosures(mergesToClose(fresh, [pr(7, K)], {}), row(K, 'OPEN'), {}, 1e12).close.length, 0, 'CONTROL: with no memory the same pass loses it');
+    st.done[K] = `failed:x@${1e12 - 1000}`;
+    eq(pass(fresh, [pr(7, K)], row(K, 'OPEN'), st, true), '', 'a failed closure waits for its hour');
+    eq(st.waiting[K], 7, 'and the memory keeps it for the retry');
+    st.done[K] = 'failed:x@0';
+    eq(pass(fresh, [pr(7, K)], row(K, 'OPEN'), st, false), `${K}#7`, 'the retry writes it');
+    eq(JSON.stringify(st.waiting), '{}', 'a written closure leaves the memory');
+    const late = { waiting: {}, done: {} };
+    eq(pass([pr(8, L)], [], '', late, true), '', 'a row that is not on main yet closes nothing');
+    eq(pass(fresh, [pr(8, L)], row(L, 'OPEN'), late, false), `${L}#8`, 'and it closes when the row arrives after the window moved');
+    const byHand = { waiting: { [K]: 7 }, done: {} };
+    eq(pass(fresh, [pr(7, K)], row(K, 'fixed #7'), byHand, true) + JSON.stringify(byHand.waiting), '{}', 'a row that a hand closed leaves the memory');
+    eq(JSON.stringify(waitingAfter({ [K]: 7 }, { close: [], absent: [] }, {}, fresh)), '{}', 'a merge past the scan leaves the memory');
+    const src = readFileSync(new URL(import.meta.url), 'utf8');
+    eq(src.split('planClosures(' + 'mergesToClose(snap.merged, snap.older, state.closeWaiting), led').length, 2, 'the pass plans over the memory');
+    eq(src.split('if (!opts.dryRun) ' + 'state.closeWaiting = waitingAfter(').length, 2, 'the pass writes the memory, and a dry run does not');
   }
   eq(classify(mk({ labels: [HOLD_LABEL] }), req).state, 'held', 'held');
   eq(classify(mk({ mergeState: 'DIRTY' }), req).state, 'conflict', 'conflict');
