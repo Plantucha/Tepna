@@ -2457,10 +2457,16 @@ function selftest() {
     } catch {}
     rmSync(pidFile, { force: true });
     eq(grandchild, 'gone', 'WLK-3 · the stop also ends the child of the child');
-    /* The control: a process that nobody stopped reads as alive when the wait ends. */
+    /* The control: a process that nobody stopped reads as alive when the wait ends. A process that did not
+       start has no number, and a question about no number also reads as alive, so ask for the number first. */
     const living = spawn('sleep', ['60'], { stdio: 'ignore' });
+    living.on('error', () => {});
     try {
+      eq(Number.isInteger(living.pid), true, 'WLK-3 · the control process started');
       eq(stateAfter(living.pid, 100), 'alive', 'WLK-3 · …and a process that still runs reads as alive');
+      /* This test never returns to the event loop, so nothing reads the exit and the child stays a zombie. */
+      living.kill('SIGKILL');
+      eq(stateAfter(living.pid, 10000), 'gone', 'WLK-3 · …and a stopped process that nobody read yet has ended');
     } finally {
       living.kill('SIGKILL');
     }
