@@ -104,7 +104,7 @@
       return;
     }
     if (c.inputs.length < 2) push('contributions.inputs lists ' + c.inputs.length + ' input(s) — a figure with one input has nothing to attribute and carries NO block, so a block needs at least 2');
-    var seen = {};
+    var seen = Object.create(null); // no inherited name: a key `constructor` is not a second listing (board #21122)
     var unknown = 0;
     var sumAbs = 0;
     var sumShare = 0;

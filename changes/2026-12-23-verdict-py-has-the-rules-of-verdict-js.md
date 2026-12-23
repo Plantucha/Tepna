@@ -16,4 +16,4 @@ The Python verdict check on the capture box now has the rules of `verdict.js`.
 
 One list of made-up objects, `capture-host/tests/vectors/verdict-cases.json`, holds the two checks to the same answer. A test in each lane reads it.
 
-The Python check now accepts a key that the contract does not name in `population`, `criterion` and `producedBy`. `verdict.js` accepts such a key too. The Python check also accepts a count written as `1.0`. `verdict.js` now refuses a run instant in year 0000.
+The Python check now accepts a key that the contract does not name in `population`, `criterion` and `producedBy`. `verdict.js` accepts such a key too. The Python check also accepts a count written as `1.0`. `verdict.js` now refuses a run instant in year 0000. It no longer refuses a contribution key such as `constructor` as a key listed twice.
