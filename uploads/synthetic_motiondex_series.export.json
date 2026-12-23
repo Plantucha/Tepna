@@ -244,23 +244,23 @@
         "goodDirection": "down",
         "evidence": "emerging",
         "cite": null,
-        "n": 2,
+        "n": 1,
         "central": {
-          "mean": 12.8,
-          "sd": 3.3,
-          "median": 12.8,
-          "iqr": 2.3,
-          "min": 10.5,
-          "max": 15.1,
-          "cv": 25.4
+          "mean": 15.1,
+          "sd": null,
+          "median": null,
+          "iqr": null,
+          "min": null,
+          "max": null,
+          "cv": null
         },
         "trend": {
-          "slopePerIndex": -4.6,
-          "slopePerDay": -4.6,
+          "slopePerIndex": null,
+          "slopePerDay": null,
           "slopePerRecording": null,
-          "slopeBasis": "day",
-          "r2": 1,
-          "r2date": 1,
+          "slopeBasis": null,
+          "r2": null,
+          "r2date": null,
           "mannKendall": {
             "tau": null,
             "p": null
@@ -279,11 +279,22 @@
           "zSaturated": false,
           "flag": null
         },
+        "refused": {
+          "n": 1,
+          "byReason": {
+            "low-confidence": 1
+          },
+          "unexplained": 0
+        },
         "droppedItems": {
-          "n": 0,
+          "n": 1,
           "undated": 0,
-          "tMs": [],
-          "dates": []
+          "tMs": [
+            1781215200000
+          ],
+          "dates": [
+            "2026-06-11"
+          ]
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -317,8 +328,7 @@
           "movementIndex": 0,
           "immobileFrac": 100,
           "sqiConf": 0.97,
-          "supineFrac": 100,
-          "respRate": 10.5
+          "supineFrac": 100
         },
         "metricWeights": {
           "supineFrac": 1
@@ -772,9 +782,9 @@
         "blankedEpochs": null,
         "blankedEpochsReason": "no-runs-sidecar",
         "constantMagnitudeEpochs": 0,
-        "respRateBrpm": 10.5,
-        "respRateMethod": "acc-zero-crossing",
-        "respRateReason": null,
+        "respRateBrpm": null,
+        "respRateMethod": null,
+        "respRateReason": "low-confidence",
         "effortSeries": [
           {
             "tMs": 1781215200000,
@@ -839,7 +849,23 @@
         ],
         "effortCadenceSec": 10,
         "effortFloorG": 0.006,
-        "respRateSeries": [],
+        "respRateSeries": [
+          {
+            "tMs": 1781215200000,
+            "brpm": null,
+            "conf": 0.274
+          },
+          {
+            "tMs": 1781215230000,
+            "brpm": null,
+            "conf": 0.268
+          },
+          {
+            "tMs": 1781215260000,
+            "brpm": null,
+            "conf": 0.278
+          }
+        ],
         "respRateEpochSec": 30,
         "respRateWindowSec": 60,
         "sqi": 0.97,

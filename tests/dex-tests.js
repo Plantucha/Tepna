@@ -5898,6 +5898,16 @@
       });
       var gappyOut = M.respiratoryEffort(gappy, T0, 60, 'mg');
       T.eq('two legacy breaths with no spectral window are not a measured effort', gappyOut.hasData, false);
+      var unstamped = mk(600, function (i) {
+        return acc(i % 8 < 2 ? T0 + i * 100 : null, 1000 + 100 * Math.sin(2 * Math.PI * (i / 300)), 0, 0);
+      });
+      var unstampedOut = M.respiratoryEffort(unstamped, T0, 60, 'mg');
+      T.eq(
+        'three crossings over rows with no stamp are not a rate',
+        JSON.stringify([unstampedOut.rateBrpm, unstampedOut.nBreaths, unstampedOut.respRateMethod, unstampedOut.respRateReason]),
+        '[null,null,null,"chest-stamps-absent"]'
+      );
+      T.eq('…and its rate series is empty, with no coverage', JSON.stringify([unstampedOut.rateSeries, unstampedOut.rateCoverage, unstampedOut.rateCoverageReason]), '[[],null,"no-rate-series"]');
 
       /* 7 · chestEffortMeasure:1873 — an epoch holding fewer than three samples has no amplitude. */
       var sparse = mk(200, function (i) {
@@ -5913,7 +5923,8 @@
       var fast = mk(6000, function (i) {
         return acc(T0 + i * 10, 1000 + 100 * (i % 100 < 50 ? 1 : -1), 0, 0);
       });
-      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').nBreaths, 30);
+      /* The count reads from the legacy rate: the tracker refuses 60 /min, and a refused rate publishes no breath count. */
+      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').rateBrpmLegacy, 30);
 
       /* 9 · compute:2347 — nobody looked is NULL resyncs, never zero. */
       T.eq('a compute with no stream reports clockResyncs as unknown', M.compute({}).clockResyncs, null);
@@ -166753,7 +166764,7 @@
         r.series.forEach(function (w, k) {
           if (w.brpm != null) at.push(k);
         });
-        return { r: r, at: at, judged: at.length + r.windowsAperiodic };
+        return { r: r, at: at, judged: at.length + r.windowsAperiodic + r.windowsSlower };
       }
       function until(sec, f) {
         return function (t) {
@@ -166792,6 +166803,165 @@
       T.approx('recording rule: …at the planted rate', above.r.medianBrpm, 15, 0.5, String(above.r.medianBrpm));
       T.ok('recording rule: a share just under a third', below.r.windowsWithheld > 0.3 * below.judged && below.r.windowsWithheld < below.judged / 3, below.r.windowsWithheld + ' of ' + below.judged);
       T.eq('recording rule: …with no run of 14 keeps none', below.at.length, 0);
+
+      // Board #19971 finding 1 · slow breathing that is not a sine. The band-pass removes the breath and keeps
+      // its second harmonic, so 6 /min read 12, with a ridge and an autocorrelation that agreed.
+      function shaped(brpm, second) {
+        return function (t) {
+          return sine(brpm)(t) + second * sine(2 * brpm)(t);
+        };
+      }
+      var slowerSeen = 0;
+      [6, 7, 8, 9].forEach(function (b) {
+        [0.2, 0.5].forEach(function (h) {
+          var e = MD.respiratoryEffort(chest(600, 1, shaped(b, h)), T0, 600, 'mg');
+          slowerSeen += e.respRateReason === 'slower-period' ? 1 : 0;
+          T.eq(b + ' /min with a second harmonic of ' + h * 100 + ' % has no rate, not two times the rate', JSON.stringify([e.rateBrpm, e.nBreaths, e.respRateMethod]), '[null,null,null]');
+          T.ok('…and the reason is one of the two period refusals', e.respRateReason === 'slower-period' || e.respRateReason === 'no-periodicity', String(e.respRateReason));
+        });
+      });
+      T.ok('at least one of these needs the slower-period gate', slowerSeen > 0, slowerSeen + ' of 8');
+      var old = MD.respiratoryRate(chest(600, 1, shaped(6, 0.5)), T0, 'mg', { periodMin: 0 });
+      T.approx('with the gates off, 6 /min reads 12: the defect that the gate removes', old.medianBrpm, 12, 0.5);
+      // the cost side: the same shape in the band keeps its rate and loses no window to the new gate
+      [11, 14, 18, 22].forEach(function (b) {
+        var e = MD.respiratoryRate(chest(600, 1, shaped(b, 0.5)), T0, 'mg');
+        T.approx(b + ' /min with a second harmonic of 50 % keeps its rate', e.medianBrpm, b, 1);
+        T.eq('…and no window goes to the slower-period gate', e.windowsSlower, 0);
+      });
+
+      // Board #19971 finding 2 · an estimator that ran and kept no window has no rate from zero crossings.
+      // A recording of 60 s has one window, and the tracker abstains on it by confidence alone.
+      // Noise can repeat by chance, so a rate of the tracker itself is allowed here. A zero-crossing rate is not.
+      var lowConf = 0,
+        standIn = 0;
+      for (var ns = 1; ns <= 20; ns++) {
+        // uniform noise on one axis: a source of its own for each seed
+        var ustate = ns * 7919;
+        var one = chest(60, 0, function () {
+          ustate = (ustate * 16807) % 2147483647;
+          return 20 * (ustate / 2147483647 - 0.5);
+        });
+        var sh = MD.respiratoryEffort(one, T0, 60, 'mg');
+        if (sh.respRateMethod !== 'acc-spectral-viterbi' && (sh.rateBrpm != null || sh.nBreaths != null)) standIn++;
+        if (sh.respRateReason === 'low-confidence') lowConf++;
+      }
+      T.eq('noise of 60 s, 20 seeds: no zero-crossing rate stands in for a refused one', standIn, 0);
+      T.ok('the low-confidence reason occurred', lowConf > 0, lowConf + ' of 20');
+
+      // Board #20271 finding 1 · a row with no stamp is left out, and each cause of a refusal has its own name.
+      function unstampedAt(rows, absent) {
+        return rows.map(function (r, k) {
+          return { tMs: absent(k) ? null : r.tMs, x: r.x, y: r.y, z: r.z };
+        });
+      }
+      function rateOf(rows, sec) {
+        var e = MD.respiratoryEffort(rows, T0, sec, 'mg');
+        return [e.rateBrpm, e.nBreaths, e.respRateMethod, e.respRateReason];
+      }
+      var night = chest(900, 1, sine(15)),
+        lastRow = night.length - 1;
+      [
+        ['one row in the middle', (k) => k === 9000],
+        ['the first row', (k) => k === 0],
+        ['the last row', (k) => k === lastRow],
+        ['each second row', (k) => k % 2 === 1],
+        ['a block of 5 min', (k) => k >= 7500 && k < 15000]
+      ].forEach(function (c) {
+        var e = MD.respiratoryEffort(unstampedAt(night, c[1]), T0, 900, 'mg');
+        T.approx(c[0] + ' with no stamp: the night keeps its rate', e.rateBrpm, 15, 0.5, String(e.respRateReason));
+      });
+      var holed = MD.respiratoryRate(
+        unstampedAt(night, (k) => k >= 7500 && k < 15000),
+        T0,
+        'mg'
+      );
+      T.ok('…and the windows in the block are not recording', holed.windowsUncovered >= 8, 'uncovered=' + holed.windowsUncovered);
+      T.eq(
+        'one stamp in ten is too few for the filter: refused by name',
+        JSON.stringify(
+          rateOf(
+            unstampedAt(night, (k) => k % 10 !== 0),
+            900
+          )
+        ),
+        '[null,null,null,"chest-stamps-absent"]'
+      );
+      var shared = night.map((r, k) => ({ tMs: T0 + Math.floor(k / 4) * 160, x: r.x, y: r.y, z: r.z }));
+      T.eq('four rows on each stamp: the stamps are present and do not go forward', JSON.stringify(rateOf(shared, 900)), '[null,null,null,"chest-stamps-not-increasing"]');
+      [1, 2, 3].forEach(function (hz) {
+        var slow = Array.from({ length: 900 * hz }, (_, k) => ({ tMs: T0 + (k * 1000) / hz, x: 0, y: 0, z: 1000 + sine(15)(k / hz) }));
+        T.eq(hz + ' rows in each second, all with a stamp: the rate is refused by name', JSON.stringify(rateOf(slow, 900)), '[null,null,null,"chest-rate-too-low"]');
+      });
+      [5, 8].forEach(function (hz) {
+        var enough = Array.from({ length: 900 * hz }, (_, k) => ({ tMs: T0 + (k * 1000) / hz, x: 0, y: 0, z: 1000 + sine(15)(k / hz) }));
+        T.approx('CONTROL · ' + hz + ' rows in each second keep the rate', MD.respiratoryEffort(enough, T0, 900, 'mg').rateBrpm, 15, 0.5);
+      });
+      // Board #20826 · the row rate is the median of the whole stream, and it names the true cause.
+      function twoRates(hz1, sec1, hz2, sec2) {
+        var rows = [];
+        for (var k = 0; k < hz1 * sec1; k++) rows.push(k / hz1);
+        for (k = 0; k < hz2 * sec2; k++) rows.push(sec1 + k / hz2);
+        return rows.map((t) => ({ tMs: T0 + t * 1000, x: 0, y: 0, z: 1000 + sine(15)(t) }));
+      }
+      var slowStart = MD.respiratoryRate(twoRates(2, 1200, 25, 3600), T0, 'mg');
+      T.approx('2 rows/s for 20 min, then 25 rows/s for 1 h: the fast hour keeps its rate', slowStart.medianBrpm, 15, 0.5, String(slowStart.reason));
+      T.eq('…and the slow windows are not recording', JSON.stringify([slowStart.windowsUncovered, slowStart.windowsTotal]), '[40,159]');
+      T.eq('8 rows/s for 10 min, then 2 rows/s for 1 h: refused by name', JSON.stringify(rateOf(twoRates(8, 600, 2, 3600), 4200)), '[null,null,null,"chest-rate-too-low"]');
+      var two = twoRates(2, 900, 1, 0);
+      [
+        ['one row with no stamp at 2 rows/s', two, (k) => k === 900, 'chest-rate-too-low'],
+        ['half of the rows in one block with no stamp at 2 rows/s', two, (k) => k >= 450 && k < 1350, 'chest-rate-too-low'],
+        ['each second row with no stamp at 2 rows/s', two, (k) => k % 2 === 1, 'chest-rate-too-low'],
+        ['each second row with no stamp at 6 rows/s', twoRates(6, 900, 1, 0), (k) => k % 2 === 1, 'chest-stamps-absent']
+      ].forEach(function (c) {
+        T.eq(c[0] + ': the reason is the true cause', rateOf(unstampedAt(c[1], c[2]), 900)[3], c[3]);
+      });
+      var why = env.MOTIONUI && env.MOTIONUI.respAbsenceWhy;
+      if (!why) T.skip('the absence words of the card', 'motiondex-render.js is not wired in this lane');
+      else {
+        T.eq('no effort object, and one with no reason, say that there is no chest stream', JSON.stringify([why(null), why({ hasData: false })]), '["no chest ACC","no chest ACC"]');
+        T.eq('a lost counter is named', why({ hasData: false, reason: 'counter-lost-time' }), 'the sensor counter lost part of the recording');
+        T.eq('an unknown unit is named', why({ hasData: false, reason: 'unit-unknown' }), 'ACC unit unknown');
+        T.eq('a token with no words prints itself', why({ hasData: true, respRateReason: 'a-new-token' }), 'a-new-token');
+      }
+      var quick = night.slice(0, 2000).map((r, k) => ({ tMs: T0 + k * 5, x: r.x, y: r.y, z: r.z }));
+      T.eq('10 s at 200 Hz is too short, not unstamped', JSON.stringify(rateOf(quick, 10)), '[null,null,null,"span-shorter-than-window"]');
+
+      // Board #20271 finding 2 · a count of crossings is never the rate, also when the tracker could not run.
+      [20, 30, 45, 59].forEach(function (sec) {
+        var few = MD.respiratoryEffort(
+          chest(sec, 5, () => 0),
+          T0,
+          sec,
+          'mg'
+        );
+        T.ok('noise of ' + sec + ' s crosses zero 3 times or more', few.rateBrpmLegacy > 0 && few.hasData, String(few.rateBrpmLegacy));
+        T.eq('noise of ' + sec + ' s has no rate', JSON.stringify([few.rateBrpm, few.nBreaths, few.respRateMethod]), '[null,null,null]');
+        T.eq('…and the reason is the short span', few.respRateReason, 'span-shorter-than-window');
+      });
+      T.eq(
+        'noise of 15 s has too few rows',
+        JSON.stringify(
+          rateOf(
+            chest(15, 5, () => 0),
+            15
+          )
+        ),
+        '[null,null,null,"too-few-chest-rows"]'
+      );
+      var part = night.filter((r) => (r.tMs - T0) % 60000 < 40000),
+        partOut = MD.respiratoryEffort(part, T0, 900, 'mg');
+      T.eq('40 s recorded of each minute: no window is recorded, so there is no rate', JSON.stringify(rateOf(part, 900)), '[null,null,null,"no-recorded-window"]');
+      T.eq('…and its coverage is absent, not 0', JSON.stringify([partOut.rateCoverage, partOut.rateCoverageReason]), '[null,"no-recorded-window"]');
+      T.approx('CONTROL · the same night with no holes keeps its rate', MD.respiratoryEffort(night, T0, 900, 'mg').rateBrpm, 15, 0.5);
+      [env.sources['motiondex-render.js'], env.sources['integrator-render.js']].forEach(function (src, k) {
+        ['too-few-chest-rows', 'chest-stamps-absent', 'chest-stamps-not-increasing', 'chest-rate-too-low', 'span-shorter-than-window', 'no-recorded-window', 'no-windows', 'counter-lost-time'].forEach(
+          function (tok) {
+            T.ok((k ? 'Integrator' : 'MotionDex') + ' has words for ' + tok, String(src).indexOf("'" + tok + "': '") >= 0);
+          }
+        );
+      });
 
       // F7 · a pause of 3 min inside a night that breathes
       var pause = MD.respiratoryRate(
