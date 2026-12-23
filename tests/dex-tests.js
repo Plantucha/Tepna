@@ -167857,6 +167857,16 @@
         T.eq('an unknown unit is named', why({ hasData: false, reason: 'unit-unknown' }), 'ACC unit unknown');
         T.eq('a token with no words prints itself', why({ hasData: true, respRateReason: 'a-new-token' }), 'a-new-token');
       }
+      // Exactly 4 is the limit: the corner is then half the native rate, and the rate is still correct (board #20492).
+      var four = Array.from({ length: 3600 }, (_, k) => ({ tMs: T0 + k * 250, x: 0, y: 0, z: 1000 + sine(15)(k / 4) }));
+      T.approx('4 rows in each second, all with a stamp, keep the rate', MD.respiratoryEffort(four, T0, 900, 'mg').rateBrpm, 15, 0.5);
+      var fourHole = MD.respiratoryEffort(
+        unstampedAt(four, (k) => k === 1500),
+        T0,
+        900,
+        'mg'
+      );
+      T.approx('…and one row with no stamp does not refuse them', fourHole.rateBrpm, 15, 0.5, String(fourHole.respRateReason));
       var quick = night.slice(0, 2000).map((r, k) => ({ tMs: T0 + k * 5, x: r.x, y: r.y, z: r.z }));
       T.eq('10 s at 200 Hz is too short, not unstamped', JSON.stringify(rateOf(quick, 10)), '[null,null,null,"span-shorter-than-window"]');
 
