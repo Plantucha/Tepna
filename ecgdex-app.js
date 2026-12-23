@@ -471,7 +471,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
-      setLoad('acc', '✅ ' + out.length.toLocaleString() + ' ACC @ ' + fs + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded');
+      setLoad(
+        'acc',
+        '✅ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
+      );
       if (RESULT) {
         RESULT.deviceACC = DEVICE_ACC;
         RESULT.accFs = ACC_FS;
@@ -1650,7 +1653,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (a.motionSeries && a.motionSeries.length >= 3) {
       const span = a.durMin;
       motionChart =
-        `<div class="mini-h" style="margin-top:14px">Motion / movement trace <span class="mini-sub">de-gravitated accel · ${a.nSamples.toLocaleString()} samples @ ${a.accFs} Hz${surgeMin.length ? ' · red ticks = CVHR clusters' : ''}</span></div>` +
+        `<div class="mini-h" style="margin-top:14px">Motion / movement trace <span class="mini-sub">de-gravitated accel · ${a.nSamples.toLocaleString()} samples @ ${_fsReadable(a.accFs)} Hz${surgeMin.length ? ' · red ticks = CVHR clusters' : ''}</span></div>` +
         UI.lineChart(a.motionSeries, UI.COLORS.purple, {
           W: 680,
           H: 140,
@@ -1953,7 +1956,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const co = ex.consensus;
     let body;
     if (!co) {
-      body = `<div class="q-note"><span class="pill pill-gray">No HRV staging available</span> Sleep-stage consensus needs the stage series of the built-in network, which unlocks on overnight (≥ 90 min) recordings.</div>`;
+      /* The card names the cause it has. It named a missing stage series for every absence, also for a
+         night whose stages were there and whose accelerometer showed no movement range. */
+      const why = {
+        'no-motion-range': [
+          'No movement range',
+          'Too few 5-minute epochs of this night moved, or most of them did. The accelerometer cannot tell a moving epoch from a still one, so it gives no vote. That says nothing against the stage series.'
+        ],
+        'no-motion-data': ['No motion data', 'No 5-minute epoch holds enough accelerometer samples to vote.'],
+        'too-few-votes': ['Too few votes', 'Fewer than three epochs hold both a stage and a clear motion vote.']
+      }[ex.consensusReason];
+      if (why) body = `<div class="q-note"><span class="pill pill-gray">${why[0]}</span> ${why[1]}</div>`;
+      else if (ex.off == null) body = `<div class="q-note"><span class="pill pill-gray">Not aligned</span> The accelerometer stream has no place on the ECG clock, so no epoch can be compared.</div>`;
+      else
+        body = `<div class="q-note"><span class="pill pill-gray">No HRV staging available</span> Sleep-stage consensus needs the stage series of the built-in network, which unlocks on overnight (≥ 90 min) recordings.</div>`;
     } else {
       const pill =
         co.rate >= 85
@@ -1974,7 +1990,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return `<section class="section-card" data-tier="secondary" id="accStagingCard">
     <div class="section-card-title">${evBadge('Sleep-Stage Consensus (ACC Motion Vote)')}Sleep-Stage Consensus (ACC Motion Vote)</div>
     ${body}
-    <div class="q-note" style="margin-top:8px">Per-epoch ACC motion (vector-magnitude SD, normalised 0–100) votes Wake (&gt; 20) / Ambiguous (5–20) / Sleep (&lt; 5) and is cross-checked against the HRV + EDR stage. Conflicts may indicate PLMS, brief arousals without a sustained HR change, or sensor shift.</div>
+    <div class="q-note" style="margin-top:8px">Per-epoch ACC motion (vector-magnitude SD, normalised 0–100) votes Wake (&gt; 20) / Ambiguous (5–20) / Sleep (&lt; 5) and is cross-checked against the HRV + EDR stage. A night with too small a movement range gets no vote. Conflicts may indicate PLMS, brief arousals without a sustained HR change, or sensor shift.</div>
   </section>`;
   }
   // Feature 4 card
@@ -1985,7 +2001,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          detector that looked. "No walking detected" and "a still / sleep recording" are both
          measurements; at `lowfs` the count is null and the card says UNMEASURED instead. */
       const unmeasured = !!(g && g.reason === 'lowfs');
-      const reason = unmeasured ? `ACC sampled at ${g.accFs} Hz — gait needs ≥ 7 Hz to resolve the 0.5–3.5 Hz step band. ` : '';
+      const reason = unmeasured ? `ACC sampled at ${_fsReadable(g.accFs)} Hz — gait needs ≥ 7 Hz to resolve the 0.5–3.5 Hz step band. ` : '';
       const tail = unmeasured
         ? 'Step count and gait are unmeasured for this recording, not zero.'
         : g && g.totalSteps
