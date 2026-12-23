@@ -1448,3 +1448,44 @@ def test_the_identity_phase_looks_for_the_named_device(monkeypatch):
     monkeypatch.setattr(psv, "_with_link", link)
     _run(psv.phase_identity("AA:BB", "hci1", {}))
     assert asked == [("AA:BB", "hci1")]
+
+
+def _after(offsets_s, tail=b""):
+    """The stamps left out behind a gap, for frames with no payload at these seconds, then `tail`."""
+    anchor, stamps = _frames_at(offsets_s)
+    b = _rec_header(STAMP) + b"".join(_frame(PPG, ns, payload=b"") for ns in stamps) + tail
+    got = psv.frames_after_a_gap(b, anchor, psv.find_rec_frames(b, anchor))
+    return [round((ns - _ns(anchor)) / 1e9, 3) for ns in got]
+
+
+def test_a_recording_with_a_long_gap_counts_the_frames_that_follow_it(tmp_path):
+    """The chain stops at a gap of 60 s or more, so a span with no word on it described half a file."""
+    anchor, stamps = _frames_at([1, 2, 3, 124, 125])
+    p = tmp_path / "PPG.REC"
+    p.write_bytes(_rec_header(STAMP) + b"".join(_frame(PPG, ns) for ns in stamps))
+    got = psv.decode_rec(str(p))
+    assert (got["n_frames"], got["span_sec"]) == (3, 2.0)
+    assert (got["frames_after_gap"], got["gap_sec"]) == (2, 121.0)
+
+
+def test_a_recording_with_no_long_gap_says_that_it_left_out_no_frame(tmp_path):
+    got = psv.decode_rec(_rec_file(tmp_path))
+    assert got["frames_after_gap"] == 0
+    assert "gap_sec" not in got
+
+
+def test_a_frame_follows_a_gap_from_sixty_seconds_on():
+    assert _after([1, 60.999]) == [], "the chain took it"
+    assert _after([1, 61]) == [61.0]
+
+
+def test_the_count_after_a_gap_keeps_the_24_hours_of_the_file_and_its_one_type():
+    hi = 24 * 3600 - 60
+    assert _after([1, hi - 1, hi]) == [hi - 1], "the edge itself is outside, as in the chain"
+    anchor, (ns,) = _frames_at([200])
+    assert _after([1], tail=_frame(ACC, ns, payload=b"")) == [], "another type is payload, not a frame"
+
+
+def test_a_cut_frame_at_the_end_of_the_file_is_not_counted():
+    anchor, (ns,) = _frames_at([200])
+    assert _after([1], tail=_frame(PPG, ns, payload=b"")[:-1]) == []

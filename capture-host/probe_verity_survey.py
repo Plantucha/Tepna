@@ -517,6 +517,24 @@ def find_rec_frames(b: bytes, anchor: _dt.datetime | None) -> list:
     return best
 
 
+def frames_after_a_gap(b: bytes, anchor: _dt.datetime, frames: list) -> list[int]:
+    """The stamps of the frames that `find_rec_frames` left out because they follow a gap of 60 s or more.
+
+    The chain of that function compares each stamp with the last one it took. After such a gap no later
+    stamp is close enough, so the span and the frame count describe the part before the gap only. A hit
+    here has the same type, a stamp inside the 24 h of the file, and a place behind the last frame."""
+    last = frames[-1]
+    hi = int((anchor - POLAR_EPOCH).total_seconds() * 1e9) - int(60e9) + int(24 * 3600 * 1e9)
+    meas = b[last["offset"]]
+    out = []
+    for i in range(last["offset"] + 10, len(b) - 9):
+        if b[i] == meas:
+            ns = struct.unpack_from("<Q", b, i + 1)[0]
+            if last["sensor_ns"] + 60e9 <= ns < hi:
+                out.append(ns)
+    return out
+
+
 def decode_rec(path: str, expected_start_utc: _dt.datetime | None = None) -> dict:
     """Decode a Polar `.REC` container.
 
@@ -555,6 +573,10 @@ def decode_rec(path: str, expected_start_utc: _dt.datetime | None = None) -> dic
         got["last_frame_utc"] = (POLAR_EPOCH + _dt.timedelta(microseconds=f1["sensor_ns"] / 1000)).isoformat()
         got["span_sec"] = round((f1["sensor_ns"] - f0["sensor_ns"]) / 1e9, 2)
         got["frame_types"] = sorted({f["frame_type"] for f in frames})
+        after = frames_after_a_gap(b, anchor, frames)
+        got["frames_after_gap"] = len(after)
+        if after:
+            got["gap_sec"] = round((after[0] - f1["sensor_ns"]) / 1e9, 2)
         if len(frames) > 1:
             got["median_frame_gap_ms"] = _median(
                 [(y["sensor_ns"] - x["sensor_ns"]) / 1e6 for x, y in zip(frames, frames[1:])]
