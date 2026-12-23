@@ -218,10 +218,23 @@
     var found = cs && cs.rateSearch;
     return ((found && found.findings) || []).map(function (f) {
       var min = Math.round(Math.abs(f.offsetSec) / 60) + ' min';
+      // A clock error belongs to a file, so the line names the file too.
+      var files = (f.files || []).filter(Boolean);
+      var others = (f.nodes || []).filter(function (n) {
+        return n !== f.node;
+      });
       return (
         (f.node
-          ? '⏱ The clock of ' + f.node + ' can be wrong. Its heart rate fits each other device better after a shift of about ' + min + (f.offsetSec > 0 ? ' later' : ' earlier')
-          : '⏱ The clock of ' + f.nodes.join(' or ') + ' can be wrong. The two heart rates agree better after a shift of about ' + min) +
+          ? '⏱ The clock of ' +
+            f.node +
+            ' can be wrong' +
+            (files.length ? ' in ' + files.join(' and ') : '') +
+            '. Its heart rate fits ' +
+            (others.length ? others.join(' and ') : 'each other device') +
+            ' better after a shift of about ' +
+            min +
+            (f.offsetSec > 0 ? ' later' : ' earlier')
+          : '⏱ The clock of ' + f.nodes.join(' or ') + ' can be wrong' + (files.length ? ' (' + files.join(', ') + ')' : '') + '. The two heart rates agree better after a shift of about ' + min) +
         '. The fusion moved nothing. Check the clock of the device, and read the event pairs of this night with care.'
       );
     });

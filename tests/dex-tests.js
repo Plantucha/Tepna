@@ -31391,7 +31391,7 @@
         o = o || {};
         var pts = [];
         for (var m = o.from || 0; m < (o.min || 420); m += 5) {
-          var v = 60 + 6 * Math.sin(m / 17) + 3.6 * Math.sin(m / 41 + 1);
+          var v = o.flat || m >= o.flatFrom ? 60 : 60 + 6 * Math.sin(m / 17) + 3.6 * Math.sin(m / 41 + 1);
           if (o.other) v = 60 + 6 * Math.sin(m / 7.3 + 2);
           if (o.slow) v = 60 + 6 * Math.sin(m / 60);
           if (o.part) v = 60 + 6 * Math.sin(m / o.part);
@@ -31400,7 +31400,7 @@
         }
         return {
           node: node,
-          file: node + '.json',
+          file: node + (o.tag || '') + '.json',
           t0Ms: t0 + lateMin * MIN,
           endMs: t0 + (lateMin + 420) * MIN,
           dateUnknown: !!o.undated,
@@ -31416,7 +31416,7 @@
       T.eq(
         'three nodes: the late one is named, once, with the shift that corrects it',
         JSON.stringify(f1.findings),
-        JSON.stringify([{ node: 'OxyDex', nodes: ['ECGDex', 'OxyDex', 'PpgDex'], offsetSec: -2400 }])
+        JSON.stringify([{ node: 'OxyDex', nodes: ['ECGDex', 'OxyDex', 'PpgDex'], files: ['OxyDex.json'], offsetSec: -2400 }])
       );
       var f2 = search([mk('ECGDex', 40), mk('OxyDex', 0), mk('PpgDex', 0)]);
       T.eq('the sign and the name follow the node, not the order of the names', JSON.stringify([f2.findings[0].node, f2.findings[0].offsetSec, f2.findings.length]), '["ECGDex",-2400,1]');
@@ -31426,7 +31426,7 @@
       T.eq(
         'two nodes: the pair is reported, no clock is blamed, and the shift belongs to the first node',
         JSON.stringify(two.findings),
-        JSON.stringify([{ node: null, nodes: ['ECGDex', 'OxyDex'], offsetSec: 2400 }])
+        JSON.stringify([{ node: null, nodes: ['ECGDex', 'OxyDex'], files: ['ECGDex.json', 'OxyDex.json'], offsetSec: 2400 }])
       );
       var split = search([mk('ECGDex', 0), mk('OxyDex', 40), mk('PpgDex', 80)]);
       T.ok(
@@ -31462,7 +31462,7 @@
       var apart = search([mk('OxyDex', 40, { both: true }), mk('ECGDex', 0, { part: 17 }), mk('PpgDex', 0, { part: 9 })]);
       T.ok('two nodes that do not agree with each other cannot blame the third', apart.findings.length === 2 && apart.findings.every((f) => f.node === null), JSON.stringify(apart));
       // The clock jumps in the night: one partner sees the first part, and the other sees the second part.
-      var jump = search([mk('OxyDex', 20, { jump: 20 }), mk('ECGDex', 0, { min: 240 }), mk('PpgDex', 0, { from: 180 })]);
+      var jump = search([mk('OxyDex', 20, { jump: 20 }), mk('ECGDex', 0, { min: 290 }), mk('PpgDex', 0, { from: 130 })]);
       T.ok(
         'two different shifts are not one clock error, so no single shift is named',
         jump.findings.length === 2 && jump.findings.every((f) => f.node === null) && jump.findings[0].offsetSec !== jump.findings[1].offsetSec,
@@ -31471,13 +31471,109 @@
       var none = search([mk('ECGDex', 0), mk('OxyDex', 40, { none: true })]);
       T.eq('one heart rate: nothing was compared, and the reason says so', JSON.stringify([none.findings.length, none.pairs.length, none.reason]), '[0,0,"no-two-heart-rates-to-compare"]');
       T.eq('a node with no date is not searched', search([mk('ECGDex', 0), mk('OxyDex', 40, { undated: true })]).reason, 'no-two-heart-rates-to-compare');
-      T.eq('under 12 shared windows is not a test', search([mk('ECGDex', 0), mk('OxyDex', 0, { min: 55 })]).pairs.length, 0);
+      // J1 · the best of 49 steps on a short overlap is chance, so the search needs 48 shared windows.
+      var short = search([mk('ECGDex', 0), mk('OxyDex', 0, { from: 100, min: 335 })]);
+      T.eq(
+        '47 shared windows: the pair has a row with its reason, and no shift',
+        JSON.stringify([short.findings.length, short.pairs[0].windowsBefore, short.pairs[0].offsetSec, short.pairs[0].reason, short.reason]),
+        '[0,47,null,"overlap-too-short-to-search","overlap-too-short-to-search"]'
+      );
+      var enough = search([mk('ECGDex', 0), mk('OxyDex', 0, { from: 100, min: 340 })]);
+      T.eq('48 shared windows: the pair is searched', JSON.stringify([enough.pairs[0].windowsBefore, enough.pairs[0].offsetSec, enough.pairs[0].reason, enough.reason]), '[48,0,null,null]');
+      var leaves = search([mk('ECGDex', 0), mk('OxyDex', -40, { from: 200, min: 600 })]);
+      T.eq(
+        'a shift that leaves under 48 shared windows has no reading, so it is no finding',
+        JSON.stringify([leaves.pairs[0].windowsBefore, leaves.pairs[0].reason, leaves.findings.length]),
+        '[52,null,0]'
+      );
+      T.eq('a planted error on a short overlap gives no finding', search([mk('ECGDex', 0), mk('OxyDex', 40, { from: 100, min: 220 })]).findings.length, 0);
+      T.eq(
+        'two nights with no window in common are not a pair, and the reason says so',
+        JSON.stringify([search([mk('ECGDex', 0), mk('OxyDex', 1440)])].map((x) => [x.pairs.length, x.reason])[0]),
+        '[0,"no-common-window"]'
+      );
+      T.eq(
+        'a flat heart rate has no correlation, and the row says so',
+        search([mk('ECGDex', 0), mk('OxyDex', 0, { flat: true })])
+          .pairs.map((p) => p.reason + ' ' + p.rBefore)
+          .join(),
+        'a-heart-rate-is-flat null'
+      );
+      T.eq(
+        'a rate that is flat at no shift only has no first correlation, so no shift can be better',
+        search([mk('ECGDex', 0), mk('OxyDex', 0, { from: -100, min: 300, flatFrom: 0 })])
+          .pairs.map((p) => p.reason + ' ' + p.offsetSec)
+          .join(),
+        'a-heart-rate-is-flat null'
+      );
+      // J2 · a clock error belongs to a file. The long file with a correct clock does not hide the short one.
+      var fileA = mk('OxyDex', 0, { min: 370, tag: '-a' }),
+        fileB = mk('OxyDex', 40, { from: 370, min: 700, tag: '-b' });
+      var filesOf = function (x) {
+        return JSON.stringify(x.findings.map((f) => [f.node, f.files, f.offsetSec]));
+      };
+      var twoFiles = search([mk('ECGDex', 0, { min: 700 }), fileA, fileB]);
+      T.eq('two files of one node: each has a row with its file name', twoFiles.pairs.map((p) => p.files[1] + ' ' + p.offsetSec).join(), 'OxyDex-a.json 0,OxyDex-b.json 2400');
+      T.eq('…and the late file gives a finding', filesOf(twoFiles), '[[null,["ECGDex.json","OxyDex-b.json"],2400]]');
+      T.eq(
+        'with a third node, the late file is named and the correct file is not',
+        filesOf(search([mk('ECGDex', 0, { min: 700 }), fileA, fileB, mk('PpgDex', 0, { min: 700 })])),
+        '[["OxyDex",["OxyDex-b.json"],-2400]]'
+      );
+      T.eq(
+        'two files with one shift are one finding',
+        filesOf(search([mk('ECGDex', 0, { min: 700 }), mk('OxyDex', 40, { min: 330, tag: '-a' }), fileB, mk('PpgDex', 0, { min: 700 })])),
+        '[["OxyDex",["OxyDex-a.json","OxyDex-b.json"],-2400]]'
+      );
+      // J5 · the rule needs a reading between the partners, and it holds for four nodes.
+      var gap = search([mk('OxyDex', 40, { min: 700 }), mk('ECGDex', 0, { min: 370 }), mk('PpgDex', 0, { from: 340, min: 700 })]);
+      T.ok(
+        'two partners with too few windows between them cannot blame the third',
+        gap.findings.length === 2 && gap.findings.every((f) => f.node === null) && gap.pairs.filter((p) => p.reason).length === 1,
+        JSON.stringify(gap)
+      );
+      T.eq(
+        'four nodes: the late one is named one time',
+        JSON.stringify(search([mk('ECGDex', 0), mk('OxyDex', 0), mk('PpgDex', 40), mk('PulseDex', 0)]).findings.map((f) => [f.node, f.nodes.length, f.offsetSec])),
+        '[["PpgDex",4,-2400]]'
+      );
       var fus = RF([mk('ECGDex', 0), mk('OxyDex', 40), mk('PpgDex', 0)], {});
       T.eq('the search moves nothing', JSON.stringify([fus.clockSkew.applied.length, fus.clockSkew.refused.length]), '[0,0]');
-      var meas = mk('OxyDex', 40);
-      meas.events = [{ tMs: t0, impulse: 'movement', conf: 0.9 }];
-      meas.clockAlignment = { rungLevel: 1, shiftMs: 0 };
-      T.eq('a node with a measured clock stays out of the search', search([mk('ECGDex', 0), meas, mk('PpgDex', 0)]).findings.length, 0);
+      // J3 · the box measured this clock, so it is a partner that can name another node, and it is never named.
+      var meas = function (late) {
+        var m = mk('OxyDex', late);
+        m.events = [{ tMs: t0, impulse: 'movement', conf: 0.9 }];
+        m.clockAlignment = { rungLevel: 1, shiftMs: 0 };
+        return m;
+      };
+      T.eq('a measured clock names the late node of a pair', filesOf(search([mk('ECGDex', 40), meas(0)])), '[["ECGDex",["ECGDex.json"],-2400]]');
+      T.ok('…and the row says that both were read', search([mk('ECGDex', 40), meas(0)]).pairs[0].reason === null);
+      T.eq('a measured clock names each late node of three', filesOf(search([mk('ECGDex', 40), meas(0), mk('PpgDex', 80)])), '[["ECGDex",["ECGDex.json"],-2400],["PpgDex",["PpgDex.json"],-4800]]');
+      T.ok(
+        'a measured clock is never the suspect',
+        search([mk('ECGDex', 0), meas(40), mk('PpgDex', 0)]).findings.every((f) => f.node !== 'OxyDex')
+      );
+      // J4 · the cells are made one time. The count of full reads of a fine series must not grow with the 49 steps.
+      var fine = function (node, late) {
+        var x = mk(node, 0),
+          pts = [];
+        for (var m = 0; m < 420; m++) pts.push({ tMs: t0 + (m + late) * MIN, bpm: +(60 + 6 * Math.sin(m / 17) + 3.6 * Math.sin(m / 41 + 1)).toFixed(2) });
+        var reads = 0;
+        pts.forEach = function (fn) {
+          reads++;
+          return Array.prototype.forEach.call(this, fn);
+        };
+        x.series.hr = { winSec: 60, epochSec: 60, pts: pts };
+        x.reads = function () {
+          return reads;
+        };
+        return x;
+      };
+      var fa = fine('ECGDex', 0),
+        fb = fine('OxyDex', 40),
+        ff = search([fa, fb]);
+      T.eq('a fine series gives the same shift', JSON.stringify(ff.findings.map((f) => f.offsetSec)), '[2400]');
+      T.ok('…and each cell is made a few times, not one time for each step', fa.reads() + fb.reads() < 1200, fa.reads() + ' + ' + fb.reads());
     });
 
     /* CLOCK-SHIFT VETO — THE EVENT FIT PROPOSES, AN INDEPENDENT RATE DECIDES. On real nights the pairwise fit
@@ -31536,6 +31632,18 @@
       T.eq('…and nothing is refused', yes.refused.length, 0);
       T.eq('…because each partner confirms it', ((yes.applied[0] || {}).rateTests || []).map((x) => x.partner + ' ' + x.says).join(), 'ECGDex confirms,OxyDex confirms');
       T.eq('the finding stays, so the banner names the node', yes.findings.length, 1);
+      T.eq('a node with a proposed shift stays out of the search, because the veto tests it', yes.rateSearch.pairs.map((p) => p.nodes.join('|')).join(), 'ECGDex|OxyDex');
+      // The pooled fit alone proposes this one: no pair of nodes shares enough events for the pairwise fit.
+      var half = function (r, odd) {
+        r.events = r.events.filter((e, i) => i % 2 === odd);
+        return r;
+      };
+      var pool = run([half(mk('ECGDex', {}), 0), half(mk('OxyDex', {}), 1), mk('CPAPDex', { eventSec: -600, rateSec: -600 })]);
+      T.eq(
+        'a node that only the pooled fit proposes stays out of the search too',
+        JSON.stringify([pool.findings.length, pool.fits.CPAPDex.confident, pool.rateSearch.pairs.map((p) => p.nodes.join('|'))]),
+        '[0,true,["ECGDex|OxyDex"]]'
+      );
 
       // 2 · a false shift: the events moved, the heart rate did not.
       var no = run(pair().concat(mk('PpgDex', { eventSec: -2400 })));
@@ -98958,7 +99066,7 @@
               var _sl = _rsFn({
                 rateSearch: {
                   findings: [
-                    { node: 'OxyDex', nodes: [], offsetSec: -2400 },
+                    { node: 'OxyDex', nodes: ['ECGDex', 'OxyDex'], files: ['ring-b.csv'], offsetSec: -2400 },
                     { node: null, nodes: ['ECGDex', 'PpgDex'], offsetSec: 600 }
                   ]
                 }
@@ -98966,7 +99074,7 @@
               T.ok(
                 'clock search · ' + pair[0] + ' names one clock, or both of a pair, and says that nothing moved',
                 _sl.length === 2 &&
-                  /clock of OxyDex can/.test(_sl[0]) &&
+                  /clock of OxyDex can be wrong in ring-b\.csv\. Its heart rate fits ECGDex better/.test(_sl[0]) &&
                   /40 min earlier\. The fusion moved nothing/.test(_sl[0]) &&
                   /ECGDex or PpgDex/.test(_sl[1]) &&
                   /10 min\. The fusion/.test(_sl[1]),
