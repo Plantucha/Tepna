@@ -49,7 +49,11 @@
     'no-periodicity': 'no periodic breathing in the measured band',
     'slower-period': 'the chest movement repeats more slowly than the measured band',
     'low-confidence': 'the tracker was not sure of a rate in any window',
-    'resample-failed': 'too few chest rows have a usable time stamp'
+    'too-few-chest-rows': 'the chest recording has too few rows',
+    'chest-stamps-absent': 'too few chest rows have a time stamp',
+    'chest-stamps-not-increasing': 'the chest time stamps do not go forward',
+    'span-shorter-than-window': 'the chest recording is shorter than one minute',
+    'no-recorded-window': 'no minute of the chest recording is complete enough'
   };
   // The words of one reason token. A token without words prints itself.
   function respWhyWords(token) {

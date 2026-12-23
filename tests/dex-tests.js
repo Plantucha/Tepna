@@ -5905,7 +5905,7 @@
       T.eq(
         'three crossings over rows with no stamp are not a rate',
         JSON.stringify([unstampedOut.rateBrpm, unstampedOut.nBreaths, unstampedOut.respRateMethod, unstampedOut.respRateReason]),
-        '[null,null,null,"resample-failed"]'
+        '[null,null,null,"chest-stamps-absent"]'
       );
       T.eq('…and its rate series is empty, with no coverage', JSON.stringify([unstampedOut.rateSeries, unstampedOut.rateCoverage, unstampedOut.rateCoverageReason]), '[[],null,"no-rate-series"]');
 
@@ -166127,6 +166127,82 @@
       }
       T.eq('noise of 60 s, 20 seeds: no zero-crossing rate stands in for a refused one', standIn, 0);
       T.ok('the low-confidence reason occurred', lowConf > 0, lowConf + ' of 20');
+
+      // Board #20271 finding 1 · a row with no stamp is left out, and each cause of a refusal has its own name.
+      function unstampedAt(rows, absent) {
+        return rows.map(function (r, k) {
+          return { tMs: absent(k) ? null : r.tMs, x: r.x, y: r.y, z: r.z };
+        });
+      }
+      function rateOf(rows, sec) {
+        var e = MD.respiratoryEffort(rows, T0, sec, 'mg');
+        return [e.rateBrpm, e.nBreaths, e.respRateMethod, e.respRateReason];
+      }
+      var night = chest(900, 1, sine(15)),
+        lastRow = night.length - 1;
+      [
+        ['one row in the middle', (k) => k === 9000],
+        ['the first row', (k) => k === 0],
+        ['the last row', (k) => k === lastRow],
+        ['each second row', (k) => k % 2 === 1],
+        ['a block of 5 min', (k) => k >= 7500 && k < 15000]
+      ].forEach(function (c) {
+        var e = MD.respiratoryEffort(unstampedAt(night, c[1]), T0, 900, 'mg');
+        T.approx(c[0] + ' with no stamp: the night keeps its rate', e.rateBrpm, 15, 0.5, String(e.respRateReason));
+      });
+      var holed = MD.respiratoryRate(
+        unstampedAt(night, (k) => k >= 7500 && k < 15000),
+        T0,
+        'mg'
+      );
+      T.ok('…and the windows in the block are not recording', holed.windowsUncovered >= 8, 'uncovered=' + holed.windowsUncovered);
+      T.eq(
+        'one stamp in ten is too few for the filter: refused by name',
+        JSON.stringify(
+          rateOf(
+            unstampedAt(night, (k) => k % 10 !== 0),
+            900
+          )
+        ),
+        '[null,null,null,"chest-stamps-absent"]'
+      );
+      var shared = night.map((r, k) => ({ tMs: T0 + Math.floor(k / 4) * 160, x: r.x, y: r.y, z: r.z }));
+      T.eq('four rows on each stamp: the stamps are present and do not go forward', JSON.stringify(rateOf(shared, 900)), '[null,null,null,"chest-stamps-not-increasing"]');
+      var quick = night.slice(0, 2000).map((r, k) => ({ tMs: T0 + k * 5, x: r.x, y: r.y, z: r.z }));
+      T.eq('10 s at 200 Hz is too short, not unstamped', JSON.stringify(rateOf(quick, 10)), '[null,null,null,"span-shorter-than-window"]');
+
+      // Board #20271 finding 2 · a count of crossings is never the rate, also when the tracker could not run.
+      [20, 30, 45, 59].forEach(function (sec) {
+        var few = MD.respiratoryEffort(
+          chest(sec, 5, () => 0),
+          T0,
+          sec,
+          'mg'
+        );
+        T.ok('noise of ' + sec + ' s crosses zero 3 times or more', few.rateBrpmLegacy > 0 && few.hasData, String(few.rateBrpmLegacy));
+        T.eq('noise of ' + sec + ' s has no rate', JSON.stringify([few.rateBrpm, few.nBreaths, few.respRateMethod]), '[null,null,null]');
+        T.eq('…and the reason is the short span', few.respRateReason, 'span-shorter-than-window');
+      });
+      T.eq(
+        'noise of 15 s has too few rows',
+        JSON.stringify(
+          rateOf(
+            chest(15, 5, () => 0),
+            15
+          )
+        ),
+        '[null,null,null,"too-few-chest-rows"]'
+      );
+      var part = night.filter((r) => (r.tMs - T0) % 60000 < 40000),
+        partOut = MD.respiratoryEffort(part, T0, 900, 'mg');
+      T.eq('40 s recorded of each minute: no window is recorded, so there is no rate', JSON.stringify(rateOf(part, 900)), '[null,null,null,"no-recorded-window"]');
+      T.eq('…and its coverage is absent, not 0', JSON.stringify([partOut.rateCoverage, partOut.rateCoverageReason]), '[null,"no-recorded-window"]');
+      T.approx('CONTROL · the same night with no holes keeps its rate', MD.respiratoryEffort(night, T0, 900, 'mg').rateBrpm, 15, 0.5);
+      [env.sources['motiondex-render.js'], env.sources['integrator-render.js']].forEach(function (src, k) {
+        ['too-few-chest-rows', 'chest-stamps-absent', 'chest-stamps-not-increasing', 'span-shorter-than-window', 'no-recorded-window'].forEach(function (tok) {
+          T.ok((k ? 'Integrator' : 'MotionDex') + ' has words for ' + tok, String(src).indexOf("'" + tok + "': '") >= 0);
+        });
+      });
 
       // F7 · a pause of 3 min inside a night that breathes
       var pause = MD.respiratoryRate(

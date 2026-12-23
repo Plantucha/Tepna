@@ -2329,7 +2329,8 @@
   // point interpolated across it is marked uncovered; a window leaning on more than (1 − MIN) of them
   // is not measured at all. A rate is a measurement of a recording, not of a straight line drawn
   // through the place a recording should have been.
-  var RR_GAP_NATIVE_PERIODS = 4,
+  var RR_ROWS_MIN = 400, // chest rows, under this there is no rate
+    RR_GAP_NATIVE_PERIODS = 4,
     RR_MIN_WIN_COVERAGE = 0.8,
     ACT_MIN_EPOCH_COVERAGE = RR_MIN_WIN_COVERAGE;
   /* An epoch count is a sum over samples, so it follows the sample rate: the same night at half the rate
@@ -2341,6 +2342,7 @@
      A clock step moves one row; a shuffled file moves many. */
   var ACT_DISORDER_SHARE = 0.01;
   var RR_FS = 5.0; // Hz — analysis rate after decimation
+  var RR_AA_HZ = 0.8 * (RR_FS / 2); // corner of the anti-alias low-pass before the decimation
   var RR_BAND_LO = 0.13,
     RR_BAND_HI = 0.5; // respiratory band-pass (Hz)
   var RR_F_LO = 0.1,
@@ -2403,9 +2405,6 @@
      less. Breathing at 6 and 7 /min that read as double gave 0.88 or more in 95 % of its windows. */
   var RR_WIDE_LO = 0.08, // Hz
     RR_SLOWER_MARGIN = 0.6;
-
-  // the reasons of an estimator that ran; the zero-crossing rate does not stand in for any of them
-  var RR_REFUSALS = ['no-periodicity', 'slower-period', 'low-confidence', 'resample-failed'];
 
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
@@ -2532,23 +2531,34 @@
   // Resample the chest stream onto a uniform RR_FS grid, anti-aliased at the NATIVE rate.
   // The native rate is MEASURED (median inter-sample interval), never assumed: the H10 ACC
   // runs ~25.3–25.4 Hz on 49/50 corpus nights but 202.9 Hz on one, and the Verity ~25.8 Hz.
-  function respResample(rows, unit, t0Ms, baseMs) {
-    var n = rows.length,
+  // → { xyz, fsNative, t0Sec, covered }, or { reason } when there is no grid to resample onto.
+  function respResample(allRows, unit, t0Ms, baseMs) {
+    /* A ROW WITH NO STAMP HAS NO PLACE ON THE GRID, SO IT IS LEFT OUT (board #20271). One such row used to
+       remove the rate of the whole night. A long block of them leaves a hole between two stamped rows, and
+       the coverage mask below marks that hole as it marks a sensor that was off. */
+    var rows = [],
+      stamps = [],
       i;
-    var tSec = new Float64Array(n);
-    for (i = 0; i < n; i++) {
-      var ts = relSecOf(rows[i], t0Ms, baseMs);
-      if (ts == null) return null;
-      tSec[i] = ts;
+    for (i = 0; i < allRows.length; i++) {
+      var ts = relSecOf(allRows[i], t0Ms, baseMs);
+      if (ts == null || !isFinite(ts)) continue;
+      rows.push(allRows[i]);
+      stamps.push(ts);
     }
+    var n = rows.length,
+      absent = allRows.length - n;
+    if (absent && n < RR_ROWS_MIN) return { reason: 'chest-stamps-absent' };
+    var tSec = Float64Array.from(stamps);
     var d = [];
     for (i = 1; i < Math.min(n, 4000); i++) d.push(tSec[i] - tSec[i - 1]);
     var dm = median(d);
-    if (!isFinite(dm) || dm <= 0) return null;
+    if (!isFinite(dm) || dm <= 0) return { reason: 'chest-stamps-not-increasing' };
     var fsNative = 1 / dm;
+    // too few stamps are left for the anti-alias filter: its corner must stay under half the native rate
+    if (absent && fsNative / 2 <= RR_AA_HZ) return { reason: 'chest-stamps-absent' };
     var dur = tSec[n - 1] - tSec[0];
     var nOut = Math.floor(dur * RR_FS) + 1;
-    if (nOut < 64) return null;
+    if (nOut < 64) return { reason: 'span-shorter-than-window' };
     /* COVERAGE MASK (DEEP-AUDIT-III §4.2). The interpolation below fills every grid point from the
        two nearest real samples, so a multi-minute sensor-off hole becomes a smooth synthetic LINE
        rather than a hole — and `respWindowSpectrum` normalises in-band power to sum 1, discarding
@@ -2573,7 +2583,7 @@
        point that leans on a blanked sample is NOT covered, exactly as a sensor-off hole is not.
        Spans merge first: the cursor walk below is only correct over disjoint intervals, and the
        writer emits one row per CHANNEL, so x/y/z spans of one event arrive overlapping. */
-    var _bsRaw = rows._blankSpans;
+    var _bsRaw = allRows._blankSpans;
     if (_bsRaw && _bsRaw.length) {
       var _bs = [];
       for (var bq = 0; bq < _bsRaw.length; bq++) {
@@ -2602,7 +2612,7 @@
         if (_k + 1 >= 0 && _k + 1 < nOut) covered[_k + 1] = 0;
       }
     }
-    var aa = butterSOS(6, 0.8 * (RR_FS / 2), fsNative, 'low');
+    var aa = butterSOS(6, RR_AA_HZ, fsNative, 'low');
     var axes = ['x', 'y', 'z'],
       out = [];
     for (var a = 0; a < 3; a++) {
@@ -2846,7 +2856,7 @@
     if (typeof opts.confMin === 'number' && isFinite(opts.confMin)) confMin = opts.confMin;
     var periodMin = RR_PERIOD_MIN;
     if (typeof opts.periodMin === 'number' && isFinite(opts.periodMin)) periodMin = opts.periodMin;
-    if (!chestRows || chestRows.length < 400) return { hasData: false, reason: 'too-few-chest-rows' };
+    if (!chestRows || chestRows.length < RR_ROWS_MIN) return { hasData: false, reason: 'too-few-chest-rows' };
     if (_counterLost(chestRows)) return { hasData: false, reason: 'counter-lost-time', medianBrpm: null, series: [], coverage: null, windowsTotal: 0, windowsUncovered: 0, method: null };
     /* §∅ — THE TRACKER'S PRIOR IS NOT A RATE, AT THIS LAYER EITHER. `respWindowSpectrum` returns a
        degenerate spectrum for a flat chest stream, the coverage mask calls that window RECORDED, and
@@ -2864,7 +2874,7 @@
     }
     var baseMs = streamBaseMs(chestRows);
     var rs = respResample(chestRows, unit, t0Ms, baseMs);
-    if (!rs) return { hasData: false, reason: 'resample-failed' };
+    if (rs.reason) return { hasData: false, reason: rs.reason };
     var chans = [respBandpass(rs.xyz[0]), respBandpass(rs.xyz[1]), respBandpass(rs.xyz[2])];
     // the slower-period gate runs only behind the periodicity gate, so one option turns both off
     var wide =
@@ -2963,9 +2973,12 @@
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
     /* The token of an estimator that ran and kept no window. The larger count names it. With neither count, each
-       recorded window was under the confidence floor. With no recorded window the estimator could not run. */
+       recorded window was under the confidence floor. */
     var noRate = null;
-    if (!kept.length && recordedWindows > 0) noRate = nSlower > nAperiodic ? 'slower-period' : nAperiodic ? 'no-periodicity' : 'low-confidence';
+    if (!kept.length) {
+      if (recordedWindows === 0) noRate = 'no-recorded-window';
+      else noRate = nSlower > nAperiodic ? 'slower-period' : nAperiodic ? 'no-periodicity' : 'low-confidence';
+    }
     return {
       hasData: kept.length > 0,
       ...(noRate ? { reason: noRate } : {}),
@@ -3159,14 +3172,14 @@
     // Same field, better number: on 26 corpus nights the zero-crossing rate scored
     // MAE 3.59 brpm against CPAP-flow truth (worse than a constant 1.50); the
     // spectral estimate scores 1.01. The zero-crossing count is RETAINED as
-    // `nBreaths` for back-compat and as the effort-waveform sanity check, but it is
-    // no longer the reported rate. Falls back to the legacy rate if the spectral
-    // path cannot run (a span shorter than one window).
+    // `nBreaths` beside a tracked rate, as the effort-waveform sanity check, and
+    // `rateBrpmLegacy` holds its rate as a diagnostic. It is never the reported rate:
+    // noise crosses zero too, so 20 s to 59 s of noise gave 20 to 30 /min (board #20271).
     var spec = respiratoryRate(chestRows, t0Ms, unit, { effortMeasure: m });
     var legacyRate = null;
     if (isFinite(rate)) legacyRate = Math.round(rate * 10) / 10;
-    var outRate = legacyRate;
-    var method = 'acc-zero-crossing';
+    var outRate = null;
+    var method = null;
 
     /* ── §∅ — A RATE OVER A SIGNAL WITH NO RESPIRATORY EFFORT IS THE TRACKER'S PRIOR ──────────────
        `respiratoryRate` feeds a FLAT likelihood for an UNCOVERED window, so the Viterbi transition
@@ -3199,10 +3212,9 @@
       method = null;
       rateReason = 'no-respiratory-effort';
     }
-    /* A count of crossings is not a rate when the estimator ran and refused: noise crosses zero 18 times a
-       minute. Nor is it one when too few rows have a stamp (`resample-failed`). A span shorter than one
-       window is the one case where it still stands in. */
-    var refused = !noEffort && RR_REFUSALS.indexOf(spec.reason) >= 0;
+    /* The tracker gave no rate, so there is no rate. The reason is the tracker's own: it could not run
+       (too few rows, no usable stamps, a span under one window), it recorded no window, or it refused each. */
+    var refused = !noEffort && outRate == null;
     if (refused) {
       outRate = null;
       method = null;
