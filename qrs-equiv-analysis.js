@@ -281,7 +281,7 @@
       var r = raw[i];
       var pr = await callPdx(r.rrText);
       var pulse = pr && pr.score && pr.score.rmssd != null && isFinite(pr.score.rmssd) ? pr.score.rmssd : null;
-      WIN.push({ ahi: r.ahi, cpap: r.cpap, nBeats: r.nBeats, pulse: pulse, ecg: r.ecgRmssd, ppg: r.ppgRmssd });
+      WIN.push({ ahi: r.ahi, cpap: r.cpap, nBeats: r.nBeats, pulse: pulse, pulseReason: pulse == null ? pulseRefusal(pr) : null, ecg: r.ecgRmssd, ppg: r.ppgRmssd });
       setProg(0.6 + (0.4 * (i + 1)) / raw.length);
       if (i % 4 === 0) {
         setStatus('PulseDex ' + (i + 1) + '/' + raw.length, 'run');
@@ -303,6 +303,21 @@
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
       $(id).disabled = !WIN.length;
     });
+  }
+
+  /* A window with no PulseDex rMSSD leaves both pairs that need it, and `nWindows` still counts it. So each
+     such window keeps the reason, and the result counts them by reason. */
+  function pulseRefusal(pr) {
+    if (!pr) return 'no-reply';
+    if (pr.error) return 'error';
+    return (pr.score && pr.score.hrvReason) || 'no-reason-given';
+  }
+  function countByReason(wins) {
+    var out = {};
+    wins.forEach(function (w) {
+      if (w.pulseReason) out[w.pulseReason] = (out[w.pulseReason] || 0) + 1; // absence-ok: a tally starts at zero
+    });
+    return out;
   }
 
   // ── analyze ──
@@ -392,6 +407,7 @@
       generated: new Date().toISOString(),
       nPatients: targetN,
       nWindows: WIN.length,
+      pulseRefusedByReason: countByReason(WIN),
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       framing:
