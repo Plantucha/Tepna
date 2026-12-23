@@ -108,6 +108,22 @@
     const h = b.length >> 1;
     return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2;
   }
+  /* THE RECORD BREATHING RATE IS THE MEDIAN OF THE EPOCH RATES (board #19859). The whole-record HF
+     peak was the published rate. One spectrum over a night puts the peak where the power of the whole
+     night is highest, and a slow drift or a block of bad beats moves it. Against two effort belts on
+     81 finger-clip recordings the median of the 5-min epoch rates had a bias of -0.45 br/min and
+     91.4 % within 2, where the whole-record peak had -1.19 and 79.0 %
+     (`pre-statements/2026-12-22-ppgdex-resp-rate-round-2.result.md`). The set was not new to the
+     idea, so the result supports this change and no higher grade.
+     An epoch with no rate is not a zero: it leaves the list. Fewer than 12 epochs with a rate give
+     `null` and a named reason, never a median of a few windows. The 12 is the window floor of the
+     reference of that study, and no record fitted it. `n` travels beside the value. */
+  const PPG_RESP_MIN_EPOCHS = 12;
+  const PPG_RESP_NO_RATE = 'under-12-epochs-with-a-rate';
+  function epochRespMedian(epochs) {
+    const rates = (Array.isArray(epochs) ? epochs : []).map((e) => (e ? e.respRate : null)).filter((v) => Number.isFinite(v));
+    return rates.length >= PPG_RESP_MIN_EPOCHS ? { rate: median(rates), n: rates.length, reason: null } : { rate: null, n: rates.length, reason: PPG_RESP_NO_RATE };
+  }
   function quantile(a, q) {
     if (!a.length) return NaN;
     const b = a.slice().sort((x, y) => x - y);
@@ -10093,6 +10109,8 @@
     distinctChannelIdx,
     intervalsSpanningTimeGap,
     hrvShapeViolates,
+    epochRespMedian,
+    PPG_RESP_MIN_EPOCHS,
     gapBeats,
     pickChannel,
     harmonicOutlierRefIdx,
@@ -11597,6 +11615,7 @@
          explicit wholeRecord* keys — labelled, not silently mixed in. */
         frequency: (function () {
           const epochScale = r.lfRobust != null && r.hfRobust != null;
+          const _rm = epochRespMedian(r.epochs);
           return {
             vlf: epochScale ? nz(r.vlfRobust) : nz(fq.vlf),
             lf: epochScale ? nz(r.lfRobust) : nz(fq.lf),
@@ -11621,15 +11640,20 @@
                consumer side 2026-09-02 and gated. Left standing rather than deleted because a producer
                asserting its consumer is wired is the failure worth seeing: nothing here could have
                detected it, since the claim is about a file this one does not read.
-               WHOLE-RECORD deliberately, not the epoch median: respiration is being reported as ONE
-               number for the recording, and `fq` is the whole-record spectrum — the same scale ECGDex
-               reports its `respRate` on, which is what makes the two comparable in the fusion. The
-               epoch-scale values ride on `timeseries.epochs[].resp`, the name ECGDex uses there. */
-            respRate: nz(fq.respRate),
-            respRateMethod: fq && fq.respRate != null ? 'RSA (HF-peak of RR spectrum)' : null,
-            /* MET-2 · the cause beside a null rate. `r.freq` is null when `lombScargle` refused under 8
-               kept intervals, so the record had no spectrum to take a peak from. */
-            ...(fq.respRate == null ? { respRateReason: r.freq ? fq.respRateReason || null : 'fewer-than-8-intervals' } : {}),
+               🔴 CHANGED 2026-12-22 (board #19859) — this key was the whole-record HF peak, "deliberately,
+               not the epoch median", so that it sat on the scale of the ECGDex rate. A study against two
+               effort belts then measured the two estimators, and the median of the epoch rates was the
+               better one (see `epochRespMedian`). `respRate` is now that median. The whole-record peak
+               stays under `wholeRecordRespRate`, labelled, as the whole-record bands do. `respRateEpochs`
+               is the count of epochs behind the median, present beside a rate and beside a null. */
+            respRate: _rm.rate == null ? null : r2(_rm.rate),
+            respRateMethod: _rm.rate != null ? 'RSA (median of the 5-min epoch HF peaks)' : null,
+            respRateEpochs: _rm.n,
+            ...(_rm.rate == null ? { respRateReason: _rm.reason } : {}),
+            wholeRecordRespRate: nz(fq.respRate),
+            /* MET-2 · the cause beside a null whole-record rate. `r.freq` is null when `lombScargle`
+               refused under 8 kept intervals, so the record had no spectrum to take a peak from. */
+            ...(fq.respRate == null ? { wholeRecordRespRateReason: r.freq ? fq.respRateReason || null : 'fewer-than-8-intervals' } : {}),
             /* F1 · THE SUPPORT BEHIND THE WHOLE-RECORD RATE. `spanSec` runs first beat to last, so a
                night whose beats stop for an hour published that hour as support. The covered span and
                the largest beatless stretch travel beside the rate, which keeps its value because
