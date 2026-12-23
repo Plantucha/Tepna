@@ -1955,8 +1955,13 @@
      §∅ — `tr1` is the mean of the variance estimate under the working model, in units of σ², and CR2
      makes it equal to B[a][a]. A cluster that fixes a direction of the fit by itself leaves a residual
      of zero there, so the estimate loses that part. What stays is too small, or it is rounding only.
-     A term that keeps under 0.99 of its variance thus has no SE, and `why` names it. The limit is our
-     choice: a term that many clusters set keeps 1.000.
+     A term that lies along such a direction has no estimate without that cluster, so it has no SE and `why`
+     names it. `alone` is the largest share of the variance of a term along one such direction. The share
+     alone does not decide: a marker of one patient with 600 of 606 nights loses 0.0099 only, and the spread
+     between patients is unknown all the same. Rounding gives a share below 1e-21 on centred columns, and
+     200,000 nights of one patient still give 3e-5, so the limit is 1e-12.
+     A column 1e3 or more from zero can blur the eigenvalue of 1, and `alone` then reads 0. The range of the
+     df below refuses those terms: 0 of 15,000 made-up fits at 1e3 to 1e7 gave one a test.
      The df is (Σλ)²/Σλ² over at most one weight λ ≥ 0 for each cluster, so it is from 1 to the number of
      clusters. `tr2` is a difference of large sums, and a column far from zero can lose all its digits
      there. A df out of that range is thus rounding, and the term has no test. A caller centres its
@@ -1990,7 +1995,8 @@
       Wt = [],
       sd = new Array(p).fill(0),
       sd2 = new Array(p).fill(0),
-      sdq = new Array(p).fill(0);
+      sdq = new Array(p).fill(0),
+      alone = new Array(p).fill(0);
     for (a = 0; a < p; a++) {
       W.push(new Array(p).fill(0));
       var wa = [];
@@ -2016,6 +2022,14 @@
       // S = B^½ M B^½ has its eigenvalues in [0, 1]; one at 1 is a cluster that fixes a direction
       // of the fit by itself, and that direction takes the pseudo-inverse.
       var eS = symEig(matMul(matMul(Bh, M), Bh));
+      for (k = 0; k < p; k++) {
+        if (1 - eS.vals[k] > 1e-10) continue;
+        for (c = 0; c < p; c++) {
+          var along = 0;
+          for (r = 0; r < p; r++) along += Bh[r][c] * eS.vecs[r][k];
+          alone[c] = Math.max(alone[c], (along * along) / B[c][c]);
+        }
+      }
       var F = eigCompose(eS, function (l) {
           return 1 - l > 1e-10 ? 1 / Math.sqrt(1 - l) : 0;
         }),
@@ -2059,7 +2073,7 @@
         for (b2 = 0; b2 < p; b2++) trSq += BW[i][b2] * BW[b2][i];
       }
       var tr2 = sd2[a] - 2 * sdq[a] + trSq;
-      if (!(tr1 >= 0.99 * B[a][a])) {
+      if (alone[a] > 1e-12) {
         se.push(null);
         df.push(null);
         why.push('one-cluster-term');

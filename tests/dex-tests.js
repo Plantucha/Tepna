@@ -152106,7 +152106,7 @@
       T.eq('🔴 …and the fit names the reason of that term only', [fT.inferenceReason, fT.termReason], [null, [null, null, 'one-cluster-term', null]]);
       T.ok('…its coefficient stands, and the other terms keep their test', Number.isFinite(fT.beta[2]) && fT.p[1] > 0 && fT.p[3] > 0, fT.beta[2] + ' · ' + fT.p.join(' '));
       // One patient of 240 nights beside 6 patients of one night. The marker of that patient keeps
-      // 240/246 = 0.976 of its variance, so this leg holds the limit of 0.99 (Ibis #20687).
+      // 240/246 = 0.976 of its variance, so a limit of one half on that share lets it pass (Ibis #20687).
       var rL = S.seededRng(31),
         yL = [],
         XL = [],
@@ -152119,6 +152119,42 @@
         }
       }
       T.eq('§∅ · a term that keeps 0.976 of its variance is refused too', S.olsFit(yL, XL, { clusters: iL }).termReason, [null, 'one-cluster-term']);
+      // The same marker with 700 nights loses 0.0085 of its variance only. A share cannot decide this: no
+      // other patient carries the term, so the spread between patients is as unknown as before (Rook #21003).
+      var bigN = function (nights) {
+        var yB = [],
+          XB = [],
+          iB = [];
+        for (var gB = 0; gB < 7; gB++) {
+          var oB = rL() * 9;
+          for (var kB = 0; kB < (gB ? 1 : nights); kB++) {
+            yB.push(40 + oB + rL() * 5);
+            XB.push([1, gB ? 0 : 1]);
+            iB.push(gB);
+          }
+        }
+        var fB = S.olsFit(yB, XB, { clusters: iB });
+        return [fB.termReason, fB.se[1], fB.p[1]];
+      };
+      T.eq('🔴 §∅ · a patient with 700 of 706 nights sets the term alone too', bigN(700), [[null, 'one-cluster-term'], null, null]);
+      T.eq('…and so does a patient with 20000 nights', bigN(20000), [[null, 'one-cluster-term'], null, null]);
+      // A column 1e4 from zero blurs the eigenvalue of 1. The range of the df then refuses the marker.
+      var blurred = 0;
+      for (var qB = 0; qB < 40; qB++) {
+        var yQ = [],
+          XQ = [],
+          iQ = [];
+        for (var gQ = 0; gQ < 8; gQ++) {
+          var xQ = rL() * 9;
+          for (var kQ = 0; kQ < 4; kQ++) {
+            yQ.push(rL());
+            XQ.push([1, 1e4 + xQ + 0.01 * kQ, gQ ? 0 : 1]);
+            iQ.push(gQ);
+          }
+        }
+        if (S.olsFit(yQ, XQ, { clusters: iQ }).p[2] == null) blurred++;
+      }
+      T.eq('§∅ · the marker has no test beside a column far from zero, in 40 of 40 fits', blurred, 40);
       // A column far from zero: rounding moves the df out of 1 to 12, the only range that 12 patients can give.
       var dfOf = function (off, far) {
         var f = S.olsFit(
