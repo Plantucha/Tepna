@@ -1585,11 +1585,11 @@
      EC_JUMP_CAP of the local median. A difference is quiet when neither of its two intervals fails
      the old rule. A strong swing in a short record leaves too few quiet differences. The scale then
      comes from all differences between two intervals in range, and from EC_JUMP_MIN of them at least.
-     This short branch is only for a swing. In a slow swing a rise follows a rise, so the product of two
-     differences in a row is positive on average. In noise and in an irregular rhythm it is negative, and
-     the scale of all differences would then hide the beats that the 20 % rule replaces: the old rule
-     stays. The limit of 0 is our own choice. In made-up records of 100 intervals (board #20540) the lag-1
-     correlation was near -0.5 for noise, 0.8 for a swing at 6 /min and 0.13 for one at 15 /min. */
+     This short branch is only for a swing. In a slow swing a rise follows a rise, so most pairs of
+     differences in a row have the same sign. In noise and in an irregular rhythm most pairs change sign,
+     and the scale of all differences would then hide the beats that the 20 % rule replaces: the old rule
+     stays. The count takes the sign and not the product, or a few large early beats decide for the whole
+     record (Tern #20634). The limit of 0, as many pairs with one sign as with two, is our own choice. */
   const EC_JUMP_SCALE = 7,
     EC_JUMP_QUIET = 91,
     EC_JUMP_MIN = 30,
@@ -1616,7 +1616,7 @@
       for (let i = 1; i < n; i++) if (!hard[i] && !hard[i - 1] && isFinite(d[i])) g.push(i);
       if (g.length < EC_JUMP_MIN) return null;
       let runs = 0;
-      for (let j = 1; j < g.length; j++) if (g[j] === g[j - 1] + 1) runs += d[g[j]] * d[g[j - 1]];
+      for (let j = 1; j < g.length; j++) if (g[j] === g[j - 1] + 1) runs += Math.sign(d[g[j]] * d[g[j - 1]]);
       if (!(runs > 0)) return null;
     }
     const L = g.length;

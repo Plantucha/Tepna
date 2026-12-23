@@ -4778,6 +4778,39 @@
         ).low,
         false
       );
+      /* The rule counts signs, so a few large early beats do not decide for the record (Tern #20634). */
+      [1, 2, 3, 4, 5].forEach(function (seed) {
+        var g = _jumpRng(seed),
+          sway = [],
+          fast = [],
+          t = 0,
+          i;
+        for (i = 0; i < 100; i++) {
+          sway.push(1000 + 250 * Math.sin(0.2 * Math.PI * t) + (g() - 0.5) * 40);
+          t += sway[i] / 1000;
+          fast.push((i % 12 >= 8 ? 550 : 900) + (g() - 0.5) * 40);
+        }
+        var early = [10, 30, 50, 70, 90];
+        early.forEach(function (k) {
+          sway[k] *= 0.65;
+          sway[k + 1] *= 1.3;
+        });
+        var a = mk(sway);
+        T.ok(
+          'a slow swing with 5 early beats in 100 loses the early beats and keeps the swing, record ' + seed,
+          early.every(function (k) {
+            return a.corrected[k] === 1;
+          }) &&
+            a.correctionRate <= 15 &&
+            _jumpOld20(sway) > 50,
+          a.correctionRate + ' %, old rule ' + _jumpOld20(sway)
+        );
+        T.eq(
+          'runs of 4 fast beats are no swing: the old rule stays and the record has the mark, record ' + seed,
+          [mk(fast).nEctopyCorrected, D.hrvConfidence(100, mk(fast).correctionRate).low],
+          [_jumpOld20(fast), true]
+        );
+      });
       /* The pair rule adds a mark or two of its own, so this reads the count and not the PulseDex flags. */
       var many = random(800, 3, hiss),
         nMany = mk(many).nEctopyCorrected;
