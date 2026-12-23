@@ -390,6 +390,10 @@ class Reassembler:
         self.buf = bytearray()
         self.dropped_bytes = 0
 
+    def lost_at_end(self) -> int:
+        """The bytes in no valid frame when no more data comes. A frame cut at the end stays in `buf`."""
+        return self.dropped_bytes + len(self.buf)
+
     def _drop(self, n: int) -> None:
         del self.buf[:n]
         self.dropped_bytes += n

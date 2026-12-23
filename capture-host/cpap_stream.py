@@ -163,6 +163,16 @@ def _close_each(resources) -> int:
     return failed
 
 
+def _end_step(what: str, step) -> dict:
+    """Run one end step of a session in its own guard, and return the fields that it gives to the line.
+    A step that fails gives no field, so the line does not state a value that nobody read."""
+    try:
+        return step() or {}
+    except Exception:  # noqa: BLE001 — the end of a session must reach each of its steps
+        _log.exception("CPAP session end: %s failed — its fields are not in the line", what)
+        return {}
+
+
 async def stream_to_bus(
     bus,
     write,
@@ -347,15 +357,15 @@ async def stream_to_bus(
         if events is not None:
             # The trigger's stop is the pump ending — however it ended. Recorded before the snapshot so
             # the stop delta is on the line; then the recorder closes with the sinks.
-            events.mark_trigger("stop")
-            _summary = {**_summary, **events.snapshot()}
+            _end_step("the stop mark of the events", lambda: events.mark_trigger("stop"))
+            _summary = {**_summary, **_end_step("the events snapshot", events.snapshot)}
             _close_each([events])
         if continuity is not None:
             # The verdict for THIS session was fixed on its first frame; snapshot it before `note_end`
             # arms the next. It rides the gap-accounting line because that line is the only acquisition
             # surface live on a box with `raw_record_dir` unset — which is the production box today
             # (measured 2026-09-18: raw_record_factory None ⇒ acq_evidence_out None ⇒ no envelope).
-            _summary = {**_summary, **continuity.snapshot()}
+            _summary = {**_summary, **_end_step("the continuity snapshot", continuity.snapshot)}
             continuity.note_end(clean=clean)
         # A measured stall is known loss, so it raises the line to WARNING like the other categories.
         if counters.total_lost or counters.sink_errors or counters.foreign_stream or counters.stalls:

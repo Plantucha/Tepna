@@ -5,6 +5,8 @@
 The live envelopes read each ending as clean unless the daemon was stopping. A stream that fell silent
 at 02:00 thus gave a file named COMPLETE. The drives below run the real session loops on fake devices."""
 
+import asyncio
+import contextlib
 import json
 
 import pytest
@@ -15,9 +17,11 @@ import session_end as S
     "flags, want",
     [
         ({"daemon_stop": True}, ("daemon-stop", False)),
+        ({"cancelled": True}, ("cancelled", False)),
         ({"charging": True}, ("charging", True)),
         ({"not_worn": True}, ("not-worn", True)),
         ({"stalled": True}, ("stalled", False)),
+        ({"storm_hold": True}, ("storm-hold", False)),
         ({"error": True}, ("error", None)),
         ({"adapter_recover": True}, ("adapter-recover", False)),
         ({"paused": True}, ("paused", False)),
@@ -30,7 +34,8 @@ def test_each_reason_has_its_own_verdict(flags, want):
 
 def test_the_first_reason_wins_in_the_order_of_the_table():
     """Each flag set together with every later one still names the earlier reason."""
-    flags = ["daemon_stop", "charging", "not_worn", "stalled", "error", "adapter_recover", "paused"]
+    flags = ["daemon_stop", "cancelled", "charging", "not_worn", "stalled", "storm_hold", "error"]
+    flags += ["adapter_recover", "paused"]
     for i, name in enumerate(flags):
         later = {f: f in flags[i:] for f in flags}
         assert S.session_end(**later)[0] == name.replace("_", "-")
@@ -74,7 +79,8 @@ def _polar(monkeypatch, tmp_path, step):
     dev = T._pdev()
     _drive(monkeypatch, capture, "H10", lambda n: step(capture, client, clock, dev))
     try:
-        T._run(capture.run_polar(dev, str(tmp_path)))
+        with contextlib.suppress(asyncio.CancelledError):
+            T._run(capture.run_polar(dev, str(tmp_path)))
     finally:
         capture._POLAR_PAUSED.discard(dev["address"])
         capture._RECOVER.clear()
@@ -101,7 +107,8 @@ def _ring(monkeypatch, tmp_path, step):
     dev = T._o2dev()
     _drive(monkeypatch, capture, "Ring", lambda n: None if replies else step(capture, client, clock, dev))
     try:
-        T._run(capture.run_oxyii(dev, str(tmp_path)))
+        with contextlib.suppress(asyncio.CancelledError):
+            T._run(capture.run_oxyii(dev, str(tmp_path)))
     finally:
         capture._OXYII_PAUSE.clear()
         capture._RECOVER.clear()
@@ -124,6 +131,16 @@ def _raises(_capture, _client, _clock, _dev):
     raise OSError("the write failed")
 
 
+def _cancelled(_capture, _client, _clock, _dev):
+    """What `register_runner` and `unregister_runner` do to a task that sleeps."""
+    raise asyncio.CancelledError
+
+
+def _cancelled_at_the_daemon_stop(capture, _client, _clock, _dev):
+    capture._STOP.set()
+    raise asyncio.CancelledError
+
+
 def _recovery(capture, _client, _clock, _dev):
     capture._RECOVER.set()
 
@@ -142,6 +159,8 @@ def _pull(capture, _client, _clock, dev):
         (_daemon_stop, ("daemon-stop", False, "PARTIAL")),
         (_link_drops, ("link-lost", None, "UNKNOWN")),
         (_raises, ("error", None, "UNKNOWN")),
+        (_cancelled, ("cancelled", False, "PARTIAL")),
+        (_cancelled_at_the_daemon_stop, ("daemon-stop", False, "PARTIAL")),
         (_recovery, ("adapter-recover", False, "PARTIAL")),
         (_pull, ("paused", False, "PARTIAL")),
     ],
@@ -158,3 +177,46 @@ def test_a_strap_that_nobody_wears_ends_a_COMPLETE_file(tmp_path, monkeypatch):
 
     monkeypatch.setattr(capture, "should_drop_not_worn", lambda *_a, **_k: True)
     assert _polar(monkeypatch, tmp_path, lambda *_a: None) == ("not-worn", True, "COMPLETE")
+
+
+@pytest.mark.sets_capture_events
+def test_the_hold_after_a_restart_storm_cuts_the_recording_of_the_ring(tmp_path, monkeypatch):
+    """The host drops the link here, so the envelope must not read as a link that was lost."""
+    import test_capture_runners as T
+    from capture import oxyii
+
+    T._clear_storm_state()
+
+    def storm(capture, client, _clock, _dev):
+        polls = {"n": 0}
+
+        def reply(data):
+            if data[1] == oxyii.OP_LIVE:
+                polls["n"] += 1
+                client.notify(0, T._o2ring_live_reply(duration=900 * (polls["n"] % 2)))
+
+        if capture.STATUS["devices"]["Ring"]["connected"]:
+            client.on_live = client.on_live if getattr(client, "storms", False) else reply
+            client.storms = True
+        else:
+            capture._STOP.set()  # the session is over, and the runner waits for the end of the hold
+
+    try:
+        assert _ring(monkeypatch, tmp_path, storm) == ("storm-hold", False, "PARTIAL")
+    finally:
+        T._clear_storm_state()
+
+
+@pytest.mark.sets_capture_events
+def test_a_live_poll_that_fails_ends_the_recording_with_an_error(tmp_path, monkeypatch):
+    """The link still reads as connected, so the host cannot tell a ring that left from a bad write."""
+    from capture import oxyii
+
+    def refuse(_capture, client, _clock, _dev):
+        def reply(data):
+            if data[1] == oxyii.OP_LIVE:
+                raise OSError("the write failed")
+
+        client.on_live = reply
+
+    assert _ring(monkeypatch, tmp_path, refuse) == ("error", None, "UNKNOWN")

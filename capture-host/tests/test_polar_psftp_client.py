@@ -2833,3 +2833,33 @@ def test_a_reply_that_ends_in_an_error_is_closed(monkeypatch):
             return fs._reply_open
 
     assert _run(go()) is False
+
+
+@pytest.mark.parametrize(
+    "ask, what",
+    [
+        (lambda fs: fs.get("/U/0/"), "/U/0/"),
+        (lambda fs: fs.query(ps.GET_LOCAL_TIME), f"query {ps.GET_LOCAL_TIME}"),
+        (lambda fs: fs.recording_status(), "recording query "),
+    ],
+    ids=["get", "query", "recording query"],
+)
+def test_no_request_goes_out_while_an_earlier_reply_is_open(monkeypatch, ask, what):
+    """The late reply of the first request is a valid answer to the next one, of each kind."""
+    _install(monkeypatch, _fs_with_one_session())
+
+    async def go():
+        async with ps.PolarPsFtp("AA:BB") as fs:
+            sent = []
+
+            async def write(*a, **kw):
+                sent.append(a)
+
+            fs._client.write_gatt_char = write
+            fs._reply_open = True
+            with pytest.raises(RuntimeError, match="an earlier PS-FTP reply never finished on this link") as e:
+                await ask(fs)
+            return sent, str(e.value)
+
+    sent, msg = _run(go())
+    assert sent == [] and f" — {what}" in msg and msg.endswith(" needs a new link")
