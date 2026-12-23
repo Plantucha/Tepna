@@ -1735,7 +1735,7 @@
       cap.renderTable(rT);
       var th = els.tblBody.innerHTML;
       var at = th.indexOf('Dawn phenomenon');
-      var seg = at < 0 ? '' : th.slice(at, th.indexOf('</tr>', at));
+      var seg = at < 0 ? '' : th.slice(at, th.indexOf('</div>', at));
       T.ok('an unmeasured dawn row is neutral, not a green “Good”', seg.indexOf('\u2705 Good') < 0 && seg.indexOf('\u2014') >= 0, 'row=' + JSON.stringify(seg.slice(0, 240)));
       var rT2 = fixture();
       rT2.dawn = { present: false, medianDelta: 5, days: [{ delta: 5 }] };
@@ -63959,6 +63959,22 @@
       T.eq('a stored review with the old key draws the same quality table', U.qualityHtml(oldRes) === qh, true);
       T.ok('a summary with no spectrum says so instead of drawing an empty bar', U.bandHtml({}).indexOf('No spectrum in this summary') >= 0);
       T.ok('nothing analyzed renders as nothing analyzed', U.qualityHtml(null).indexOf('Nothing analyzed') >= 0);
+      /* Two nights that begin at one clock time in two years printed ONE start text. */
+      var startOf = function (t0Ms) {
+        var h = U.qualityHtml({ nEpochs: 1, t0Ms: t0Ms, t0Reason: t0Ms == null ? 'no-start-stamp' : null, quality: { nEpochs: 1 } }),
+          at = h.indexOf('Start</');
+        return at < 0
+          ? null
+          : h
+              .slice(at + 5, h.indexOf('</div>', at))
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+      };
+      T.eq('the start row carries the date beside the clock', startOf(Date.UTC(2025, 10, 9, 23, 10, 5)), '2025-11-09 23:10:05');
+      T.eq('…so the same clock time one year later is a different start', startOf(Date.UTC(2026, 10, 9, 23, 10, 5)), '2026-11-09 23:10:05');
+      T.eq('CONTROL · an absent start keeps its dash and its reason, and gets no date', startOf(null), '— no-start-stamp');
+      T.eq('…and a start that is not a number is absent too', startOf(NaN), '—');
       /* `renderSummary` is the only function here that touches the DOM. In this lane
          `document.getElementById` returns null and every fill no-ops, so this leg is a THROW test:
          it is what makes a reference error in the writer red instead of a console line. */
