@@ -4791,8 +4791,8 @@
         return Object.assign({}, rec, o);
       };
       T.eq('a value that read the cut series states the share', P.pdCutNote(rec, 'rMSSD'), ' · 1.67 % of beats left out');
-      T.eq('a composite of a short record states it too', P.pdCutNote(rec, 'Stress est'), ' · 1.67 % of beats left out');
-      T.eq('…and a composite of a long record reads window medians, so it states nothing', P.pdCutNote(with_({ longRec: true }), 'Stress est'), '');
+      T.eq('a composite of a short record states it too', P.pdCutNote(rec, 'Coherence'), ' · 1.67 % of beats left out');
+      T.eq('…and a composite of a long record reads window medians, so it states nothing', P.pdCutNote(with_({ longRec: true }), 'Coherence'), '');
       T.eq('the mean rate reads every beat, so it states nothing', P.pdCutNote(rec, 'Mean RR'), '');
       T.eq('a refused record has no value to annotate', P.pdCutNote(with_({ hrvReason: 'ectopic-run' }), 'rMSSD'), '');
       T.eq('a record with no cut states nothing', P.pdCutNote(with_({ beatsExcluded: 0 }), 'rMSSD'), '');
@@ -7973,14 +7973,13 @@
       );
       T.ok(
         'nothing calls `.toFixed` on a value that can now be null',
-        !/\+\s*(sdnn|rm|pn|dispSd|dispRm|dispPn|sfg|efc|vo2a)\.toFixed/.test(app),
+        !/\+\s*(sdnn|rm|pn|dispSd|dispRm|dispPn|efc|vo2a)\.toFixed/.test(app),
         'an unguarded toFixed throws on the refusal instead of publishing it'
       );
       T.ok(
         'the composites refuse together, because an estimator over two nulls answers a number and `cohEst` returns NaN',
         /_hrvRefused = cRm == null \|\| cSd == null/.test(app) &&
           /_scoreRefused = _hrvRefused \|\| _constantTrain/.test(app) &&
-          /_scoreRefused \? null : stressEst/.test(app) &&
           /_scoreRefused \? null : cohEst/.test(app) &&
           /_scoreRefused \? null : \+efcIdx/.test(app),
         'a composite still reads a refused input'
@@ -9812,14 +9811,12 @@
         T.ok('CONTROL · and its peak keeps a frequency and a band', spRsa.peakHz > 0 && typeof spRsa.peakBand === 'string', JSON.stringify({ hz: spRsa.peakHz, band: spRsa.peakBand }));
 
         // ── N1-35 · the published estimators answer null, and still answer numbers ─────
-        T.eq('stressEst over two absent inputs is null, never the clamped 100', P.stressEst(null, null), null);
         T.eq('energyEst over two absent inputs is null, never 1', P.energyEst(null, null), null);
         T.eq('focusEst over a zero SDNN is null, because zero has no logarithm', P.focusEst(0, 30), null);
         T.eq('cohEst over a zero SDNN is null, never the 100 that Infinity clamps to', P.cohEst(30, 0), null);
         T.eq('cohEst over two absent inputs is null, never NaN', P.cohEst(null, null), null);
         T.eq('nu over a zero band total is null, never 0 nu', P.nu(0, 0), null);
         T.eq('lfHf over a zero HF is null, never 0', P.lfHf(120, 0), null);
-        T.eq('CONTROL · stressEst keeps its calibrated answer over real summary HRV', P.stressEst(50, 30), 58);
         T.eq('CONTROL · energyEst keeps its answer', P.energyEst(50, 30), 37);
         T.eq('CONTROL · focusEst keeps its answer', P.focusEst(50, 30), 57);
         T.eq('CONTROL · cohEst keeps its answer', P.cohEst(30, 50), 42);
@@ -69198,8 +69195,8 @@
 
     group('PulseDex indices that cannot be computed report null, not a graded 0 (DA-V §2.6)', 'pulsedex-dsp · fabricated-absence · regression', function (T) {
       var D = env.PulseDex && (env.PulseDex._bare || env.PulseDex);
-      if (!(D && typeof D.absIdx === 'function' && typeof D.crsIdx === 'function' && typeof D.siCalc === 'function')) {
-        T.skip('PulseDex absIdx/crsIdx/siCalc exposed', 'pulsedex-dsp not wired in this lane');
+      if (!(D && typeof D.absIdx === 'function' && typeof D.siCalc === 'function')) {
+        T.skip('PulseDex absIdx/siCalc exposed', 'pulsedex-dsp not wired in this lane');
         return;
       }
       // THE UPSTREAM NULL IS REAL — assert it, or the rest tests a case that cannot arise.
@@ -69207,11 +69204,9 @@
       T.ok('ansBalance still refuses an unusable HF/LF estimate', ans.sns === null && ans.psns === null, 'sns=' + ans.sns + ' psns=' + ans.psns);
       T.eq('F16 · absIdx on those nulls is null, NOT the centre of its scale', D.absIdx(ans.psns, ans.sns), null);
       T.eq('F16 · …and null+null===0 no longer sneaks through the sum-guard', D.absIdx(null, null), null);
-      T.eq('F16 · crsIdx with an undefined ratio is null, not the worst grade', D.crsIdx(50, 30, 10, 0), null);
       T.eq('F16 · siCalc with no Mo/MxDMn is null, not a healthy-looking 0', D.siCalc(50, 0, 0), null);
       // THE CONTROLS — the fix must not abolish the metrics, only make absence honest.
       T.ok('control · absIdx still computes on real inputs', Math.abs(D.absIdx(0.7, 0.2) - 0.5556) < 0.001, D.absIdx(0.7, 0.2));
-      T.ok('control · crsIdx still computes', Math.abs(D.crsIdx(50, 30, 10, 20) - 0.75) < 1e-9, D.crsIdx(50, 30, 10, 20));
       T.ok('control · siCalc still computes', Math.abs(D.siCalc(50, 900, 200) - 138.9) < 0.1, D.siCalc(50, 900, 200));
       // A genuine ZERO is a measurement and must survive as one — the fix must not null it.
       /* A genuine 0 is a MEASUREMENT and must survive as one — the whole point is to separate "balanced"
@@ -180104,20 +180099,14 @@
               return (h.match(/rs-val (\w+)/g) || []).join(' ');
             };
             var full = page({});
-            var BAND = /Reference band ≥35 ms/;
-            T.ok(
-              'PULSE-1 control · a 30 min reading prints its rMSSD and the reference band',
-              /readiness-score" style="color:var\(--status-ok\)">58 ms</.test(full.hero) && BAND.test(full.hero),
-              full.hero.slice(0, 400)
-            );
-            T.eq('PULSE-1 control · …and its tiles and subscore keep their grades', [full.tile('SDNN'), full.tile('rMSSD'), subs(full.hero)].join(' '), 'good good rs-val ok');
+            var RM = function (h) {
+              return (/rs-val (\w+)">[^]*?(\d+)<\/div><div class="rs-label">rMSSD</.exec(h) || []).slice(1).join(' ');
+            };
+            T.ok('PULSE-1 control · a 30 min reading prints its rMSSD with a grade, and no headline number', RM(full.hero) === 'ok 58' && !/readiness-score"/.test(full.hero), full.hero.slice(0, 400));
+            T.eq('PULSE-1 control · …and its tiles and subscores keep their grades', [full.tile('SDNN'), full.tile('rMSSD'), subs(full.hero)].join(' '), 'good good rs-val ok rs-val ok');
             var brief = page({ durMin: 0.2, N: 12 });
-            T.ok(
-              'PULSE-1 · a 12-beat reading keeps its value and loses its band',
-              /color:var\(--text3\)">58 ms</.test(brief.hero) && !BAND.test(brief.hero) && /needs ≥5 min/.test(brief.hero),
-              brief.hero.slice(0, 400)
-            );
-            T.eq('PULSE-1 · every subscore is neutral', subs(brief.hero), 'rs-val neutral');
+            T.ok('PULSE-1 · a 12-beat reading keeps its value and loses its grade', RM(brief.hero) === 'neutral 58' && /needs ≥5 min/.test(brief.hero), brief.hero.slice(0, 400));
+            T.eq('PULSE-1 · every subscore is neutral', subs(brief.hero), 'rs-val neutral rs-val neutral');
             T.eq('PULSE-1 · the KPI tiles are neutral, and Coverage keeps its grade', [brief.tile('SDNN'), brief.tile('rMSSD'), brief.tile('Coverage')].join(' '), 'neutral neutral good');
             T.ok('PULSE-1 · a neutral tile names the reason', /needs ≥5 min/.test(brief.kpi));
 
@@ -180135,12 +180124,8 @@
               T.ok('#19919 · the hero gives no advice for ' + c[0], p.hero.length > 200 && !ADVICE.test(p.hero), p.hero.slice(0, 500));
               T.ok('#19919 · …and the page names neither score', !/HRV Score|Stress</.test(p.hero + p.kpi) && !p.row('HRV Score') && !p.row('Stress est'));
             });
-            T.eq(
-              '#19919 · the hero grades the rMSSD with the limits of the table',
-              [35, 34, 19].map((v) => /color:var\(--status-(\w+)\)/.exec(page({ dispRm: v }).hero)[1]).join(' '),
-              'ok caution concern'
-            );
-            T.ok('#19919 · the hero corner carries the badge of the metric it prints', /ev-corner">\$\{evBadge\('rMSSD'\)\}/.test((env.sources || {})['pulsedex-overview.js'] || ''));
+            T.eq('#19919 · the hero grades the rMSSD with the limits of the table', [35, 34, 19].map((v) => RM(page({ dispRm: v }).hero)).join(' · '), 'ok 35 · warn 34 · bad 19');
+            T.eq('#19919 · a refused rMSSD prints no subscore', RM(page({ dispRm: null, hrvReason: 'clock-seam' }).hero), '');
             // Made-up intervals through the shipped compute(): the export holds neither value.
             var wave = [];
             for (var wi = 0; wi < 900; wi++) wave.push(950 + 45 * Math.sin(wi / 2.1));
@@ -180170,6 +180155,17 @@
             };
             var r7 = withLog([40, 40, 40], { dispRm: 58 });
             T.eq('#19919 · the hero and the tile print one ratio under one name', [ratio(r7), r7.tile('rMSSD vs baseline'), /1\.45/.test(r7.kpi)].join(' '), '1.45 good true');
+            /* #20014 F5 — the note follows the LABEL, so a renamed tile lost it with no error. */
+            var CUT = { dispRm: 58, hrvReason: null, beatsExcluded: 20, ectopicRuns: { runSharePct: 1.67 } };
+            var baseTile = function (p) {
+              var i = p.kpi.indexOf('rMSSD vs baseline</div>');
+              return i < 0 ? 'no tile' : /1\.67 % of beats left out/.test(p.kpi.slice(i).split('<div class="kpi ')[0]);
+            };
+            T.eq(
+              '#20014 F5 · the baseline tile of a short record states the beats left out, and a long or uncut record states nothing',
+              [baseTile(withLog([40, 40, 40], CUT)), baseTile(withLog([40, 40, 40], Object.assign({ longRec: true }, CUT))), baseTile(r7)].join(' '),
+              'true false false'
+            );
             T.ok('#19919 · a vendor log with both scores puts neither on the page', !/HRV Score|Stress</.test(r7.hero + r7.kpi));
             T.eq('#19919 · two measured rows are no baseline', [ratio(withLog([40, 40, ''])), withLog([40, 40, '']).tile('rMSSD vs baseline')].join(' '), 'none neutral');
             var windows = [];
@@ -180242,7 +180238,6 @@
                 .join(' ');
             };
             T.eq('#19393 F4 · PNS Effic grades best when low, and the registry says down', gradeAt('pnse', 'PNS Effic', [2, 5, 9]) + ' · ' + dirOf('pnse'), 'ok warn bad · down');
-            T.eq('#19393 F4 · Stress-Focus grades best at 0, and the registry says neutral', gradeAt('sfg', 'Stress-Focus', [-40, 0, 40]) + ' · ' + dirOf('sfg'), 'bad ok bad · neutral');
             T.eq('#19393 F4 · ABS and LF/HF have a two-sided target, and the registry says neutral', dirOf('abs') + ' ' + dirOf('lfhf'), 'neutral neutral');
             T.eq('#19393 F5 · the retired HTN pattern has no registry entry', dirOf('htn'), 'no entry');
 
@@ -180259,10 +180254,10 @@
             T.ok('PULSE-3 · neither is a constant series', !/clock seam/.test(noteOf('zero-variance')) && /no variability to report/.test(noteOf('zero-variance')));
             T.ok('PULSE-3 · an unknown token is printed as itself', !/clock seam/.test(noteOf('some-token')) && /\(some-token\)/.test(noteOf('some-token')));
             var noisy = page({ dispRm: 100, artifactPct: 31.18, nArtifact: 1871, N: 6000, health: 38 });
-            T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 ms and earns no band', noisy.hero.indexOf('>100 ms</div>') > 0 && !BAND.test(noisy.hero), noisy.hero.slice(0, 400));
+            T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 ms and earns no grade', RM(noisy.hero) === 'neutral 100', noisy.hero.slice(0, 400));
             T.eq('PULSE-3 · its rows are neutral, and Health still reports the fault', [noisy.row('rMSSD')[4], noisy.row('Artifacts')[4], noisy.row('Health')[4]].join(' '), 'neutral bad bad');
-            T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', BAND.test(page({ artifactPct: 20 }).hero) && !BAND.test(page({ artifactPct: 20.01 }).hero));
-            T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', BAND.test(page({ coverage: 60 }).hero) && !BAND.test(page({ coverage: 59.9 }).hero));
+            T.eq('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', [20, 20.01].map((v) => RM(page({ artifactPct: v }).hero)).join(' · '), 'ok 58 · neutral 58');
+            T.eq('PULSE-3 · a record kept at 60 % keeps its grade, 59.9 % does not', [60, 59.9].map((v) => RM(page({ coverage: v }).hero)).join(' · '), 'ok 58 · neutral 58');
 
             // ── PULSE-4 · removed rows are a loss, with or without a clock ──
             T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');
