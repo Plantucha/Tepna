@@ -164,7 +164,7 @@
   
   <div class="co co-w">
     <span class="co-ic">&#x26A0;&#xFE0F;</span>
-    <div><strong>Important:</strong> EEGDex is a scaffold, not a shipped node — as of 2026-09-20 a DSP module and its selftest exist, but no EEGDex app, bundle or hand-authored registry is built, and the adapter layer routes EEG files to an EEGDSP that resolves to undefined in every shipped bundle. This guide documents the manifest's intended metrics, not measured behaviour. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG. Contact quality gates every downstream metric.</div>
+    <div><strong>Important:</strong> EEGDex is a shipped node: the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute three metrics of this guide (% Contact, FAA and Calm), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.</div>
   </div>
 
   
@@ -267,7 +267,7 @@
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">mean(all-channel contact ≥ threshold)</div>
+      <div class="ft">Not computed (reason: no-contact-sidecar). Intended formula: mean(all-channel contact ≥ threshold)</div>
       
     </div>
     
@@ -285,7 +285,7 @@
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">1 − artifactRejectedFraction</div>
+      <div class="ft">100 × epochs with a stage / all epochs. The number is the share of epochs with a stage. It is not the share left after artifact rejection.</div>
       
     </div>
     
@@ -549,7 +549,7 @@
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">ln(αAF8) − ln(αAF7)</div>
+      <div class="ft">Not computed (reason: single-channel-ingest). Intended formula: ln(αAF8) − ln(αAF7)</div>
       
     </div>
     
@@ -567,7 +567,7 @@
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">weighted blend of α/θ, β suppression, and stability</div>
+      <div class="ft">Not computed (reason: depends-on-refused-inputs). Intended: a weighted blend of α/θ, β suppression, and stability, with no weights defined</div>
       
     </div>
     
