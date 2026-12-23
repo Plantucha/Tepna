@@ -92,7 +92,10 @@ def spans(texts) -> list[Span]:
     then leaves a stamp in its spans as it is.
 
     Limit: two opposite steps in one open recording can add up to exactly zero. That row also ends the run,
-    although the axis did not move. No such log is known."""
+    although the axis did not move. No such log is known.
+
+    Limit: the run numbers follow the order of `texts`, and the caller sorts by file name. A name holds the
+    capture stamp, so a restart in the repeated hour can put the new log before the old one."""
     found: dict[tuple[_dt.datetime, _dt.timedelta], _dt.datetime] = {}
     run_of: dict[tuple[_dt.datetime, _dt.timedelta], int] = {}
     run = 0
@@ -182,12 +185,16 @@ def next_first(last: _dt.datetime | None, first: _dt.datetime | None, absorbed: 
     outside each span. Then the shift of `last` takes it to the axis of the file before it.
 
     Where two spans hold a stamp, the later one applies. After a fall-back and a restart, the old run and
-    the new one can both hold `first`. The two readings are possible there, and `first` stays as it is."""
+    the new one can both hold `first`. The two readings are possible there, and `first` stays as it is.
+    They can also both hold `last`. A `first` that goes back shows that `last` is in the older run. With a
+    `first` that does not go back, the stamps cannot tell, and the later span applies."""
     if last is None or first is None:
         return first
     held = [sp for sp in absorbed if sp.since <= last <= sp.until]
     if not held:
         return first
+    if first < last:  # a new process wrote `first`, so `last` is in the older run
+        held = [sp for sp in held if sp.run == min(h.run for h in held)]
     there = [sp for sp in absorbed if sp.since <= first <= sp.until]
     if first >= last and any(sp.run == held[-1].run for sp in there):
         return first
