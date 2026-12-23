@@ -15707,7 +15707,9 @@ def heap_stall_stop(base: dict[str, int]) -> dict | None:
     a stall of the evening does not count against the probe. The counts are per device: three stalls of
     one unworn strap and one stall each of three devices stop the probe alike, and the record tells the
     two apart."""
-    since = {dev: n - base.get(dev, 0) for dev, n in stalled_waits().items() if n > base.get(dev, 0)}
+    # A device with no stall before the trace is not in `base`: its count there is zero, and `Counter` says
+    # so. The subtraction keeps only the devices that stalled since.
+    since = dict(collections.Counter(stalled_waits()) - collections.Counter(base))
     if sum(since.values()) < _HEAP_STALL_LIMIT:
         return None
     return {"reason": "capture-stalls", "limit": _HEAP_STALL_LIMIT, "stalls": since}
