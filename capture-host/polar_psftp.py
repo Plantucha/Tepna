@@ -437,6 +437,11 @@ class PolarPsFtp:
                 return bytes(out)
             # MORE -> continue
 
+    @property
+    def reply_open(self) -> bool:
+        """True when a reply on this link did not finish, so this link refuses each new request."""
+        return self._reply_open
+
     def _refuse_open_reply(self, what: str) -> None:
         """Refuse a new request when an earlier reply on this link never finished.
 

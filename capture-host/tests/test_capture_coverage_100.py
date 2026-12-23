@@ -1954,6 +1954,8 @@ def test_the_h10_clock_set_skips_the_reads_its_firmware_does_not_implement(monke
     calls = []
 
     class _Fs:
+        reply_open = False
+
         async def __aenter__(self):
             return self
 

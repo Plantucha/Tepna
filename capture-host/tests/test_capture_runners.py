@@ -3097,6 +3097,8 @@ def test_sync_device_time_non_h10_readback_failures(monkeypatch):
     capture.STATUS["devices"]["Verity"] = {"address": "AA:BB"}
 
     class _FS:
+        reply_open = False  # the device answered each time, with an error
+
         async def __aenter__(self):
             return self
 
@@ -3122,6 +3124,67 @@ def test_sync_device_time_non_h10_readback_failures(monkeypatch):
     monkeypatch.setattr(capture, "_device_on_air", _on_air)
     r = _run(capture.sync_device_time("AA:BB"))
     assert r["ok"] is True and r["readback"] is False  # neither read-back succeeded, but the set did
+
+
+@pytest.mark.parametrize(("read_is_lost", "links"), [(True, 2), (False, 1)])
+def test_a_lost_clock_read_does_not_cost_the_clock_set(monkeypatch, read_is_lost, links):
+    """The read before the set is a diagnostic. After a timeout its late reply would stand as the answer
+    to the set, so the link refuses the set (Avocet, board #21296). The set then takes a new link."""
+    import datetime as _dt
+    import types
+
+    import polar_psftp
+
+    capture._CFG.clear()
+    capture._CFG.update({"devices": [{"address": "AA:BB", "name": "Verity", "model": "Verity Sense"}]})
+    capture.STATUS["devices"]["Verity"] = {"address": "AA:BB"}
+    opened, sent = [], []
+
+    async def reply(self, _timeout):
+        """The read loop: a lost reply leaves the link open, as the real one does."""
+        self._reply_open = True
+        if read_is_lost and len(sent) == 1:
+            raise TimeoutError("made up")
+        self._reply_open = False
+        return polar_psftp.encode_set_local_time(_dt.datetime(2026, 1, 10, 3, 0), 0)
+
+    async def enter(self):
+        opened.append(self)
+        self._frame_mtu = 20
+
+        async def write(_char, _pkt, response):
+            pass
+
+        self._client = types.SimpleNamespace(write_gatt_char=write)
+        return self
+
+    async def leave(self, *_a):
+        self._client = None
+        return False
+
+    def packets(query_id, _params, _mtu):
+        sent.append((len(opened), query_id))
+        return [b"one"]
+
+    monkeypatch.setattr(polar_psftp.PolarPsFtp, "__aenter__", enter)
+    monkeypatch.setattr(polar_psftp.PolarPsFtp, "__aexit__", leave)
+    monkeypatch.setattr(polar_psftp.PolarPsFtp, "_read_response", reply)
+    monkeypatch.setattr(polar_psftp, "_build_query_packets", packets)
+
+    async def hci():
+        return "hci0"
+
+    async def on_air(_a, _b):
+        return True
+
+    monkeypatch.setattr(capture, "adapter_hci", hci)
+    monkeypatch.setattr(capture, "_device_on_air", on_air)
+    r = _run(capture.sync_device_time("AA:BB"))
+    q = polar_psftp
+    order = [q.GET_LOCAL_TIME, q.SET_LOCAL_TIME, q.SET_SYSTEM_TIME, q.GET_LOCAL_TIME]
+    assert [s[1] for s in sent] == order, "one read, the two sets, and the read-back"
+    assert [s[0] for s in sent] == [1, links, links, links] and len(opened) == links
+    assert r["ok"] is True and r["readback"] is True
 
 
 # ── adapter_watchdog: skip-while-paused, info error, healthy-again, disconnect error, cycle cap ─────────

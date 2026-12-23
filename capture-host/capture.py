@@ -9402,9 +9402,20 @@ async def sync_device_time(address: str) -> dict:
 
     import polar_psftp  # runtime-only (pulls bleak) — keeps `import capture` stdlib-clean for CI
 
+    async def _set_and_read(fs):
+        await fs.set_local_time(with_system_time=not is_h10)
+        after = host_at_read = None
+        if not is_h10:
+            try:
+                after = await fs.get_local_time()
+                host_at_read = _utcnow()  # UTC: device clocks are set in UTC. Sampled AT the read so
+            except Exception:  # is clock error and not BLE round-trip latency
+                log.debug("%s: GET_LOCAL_TIME (after) failed", address, exc_info=True)  # `after` stays None
+        return after, host_at_read
+
     async def _op():
+        before = None
         async with polar_psftp.PolarPsFtp(address, adapter=await adapter_hci()) as fs:
-            before = after = None
             if not is_h10:  # H10 implements neither GET_LOCAL_TIME nor
                 try:  # SET_SYSTEM_TIME (error 201 NOT_IMPLEMENTED)
                     before = await fs.get_local_time()
@@ -9412,15 +9423,13 @@ async def sync_device_time(address: str) -> dict:
                     # `before` stays None and the caller reports the read as ABSENT rather than as a zero
                     # offset. Losing the REASON is what this line buys back.
                     log.debug("%s: GET_LOCAL_TIME (before) failed", address, exc_info=True)
-            await fs.set_local_time(with_system_time=not is_h10)
-            host_at_read = None
-            if not is_h10:
-                try:
-                    after = await fs.get_local_time()
-                    host_at_read = _utcnow()  # UTC: device clocks are set in UTC. Sampled AT the read so
-                except Exception:  # is clock error and not BLE round-trip latency
-                    log.debug("%s: GET_LOCAL_TIME (after) failed", address, exc_info=True)  # `after` stays None
-            return before, after, host_at_read
+            if not fs.reply_open:
+                return before, *await _set_and_read(fs)
+        # The reply to the read can still come, and this link would take it as the answer to the set. The
+        # read is a diagnostic, so its loss must not cost the set: a new link has an empty queue.
+        log.info("%s: no answer to the clock read — the clock set uses a new link", address)
+        async with polar_psftp.PolarPsFtp(address, adapter=await adapter_hci()) as fs:
+            return before, *await _set_and_read(fs)
 
     # `presence_check_s` ONLY here — the automatic sync is the caller that runs unattended on a loop and
     # therefore the one that must not spend the global lock proving a device is absent. The monitor's
