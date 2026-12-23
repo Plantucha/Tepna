@@ -77,7 +77,7 @@
  *   node tools/pr-walker.mjs --clean-worktree    # restore the generated paths a rebase rebuilt here
  *   node tools/pr-walker.mjs --selftest
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
@@ -2415,6 +2415,21 @@ function selftest() {
     eq(ranRebase, false, 'WLK-1 · a save that fails starts no rebase');
     eq(doneS.find((d) => d.op === 'rebase').result, 'failed: disk full', 'WLK-1 · …and the row names the failed save');
     /* WLK-3 · a real child that does not end, with a grandchild below it. */
+    /* `timeout` returns when its own child ends. The kernel can still hold the grandchild for a moment, and
+       then hold it as a zombie until its new parent reads the exit. One question at once read `alive` in CI on
+       three pull requests (board #20047), so this asks again until the limit. A zombie has ended. */
+    const stateAfter = (pid, limitMs) => {
+      for (const end = Date.now() + limitMs; ; ) {
+        try {
+          process.kill(pid, 0);
+          if (/^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, 'utf8'))) return 'gone';
+        } catch (e) {
+          if (e.code === 'ESRCH') return 'gone';
+        }
+        if (Date.now() >= end) return 'alive';
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      }
+    };
     eq(REBASE_LIMIT_S < 20 * 60, true, 'WLK-3 · the limit of the earn step is below the 20 min of the unit');
     eq(runLimited('sh', ['-c', 'echo hi'], 5), 'hi\n', 'WLK-3 · a command that ends in time returns its output');
     let plain = null;
@@ -2438,16 +2453,17 @@ function selftest() {
     eq(stepResult('rebase-safe', late), 'stopped:rebase-safe: ✕ TIME LIMIT — -c did not end in 1 s', 'WLK-3 · the stop reads as a `stopped:` line that names the step');
     let grandchild = 'unread';
     try {
-      const pid = Number(readFileSync(pidFile, 'utf8').trim());
-      try {
-        process.kill(pid, 0);
-        grandchild = 'alive';
-      } catch {
-        grandchild = 'gone';
-      }
+      grandchild = stateAfter(Number(readFileSync(pidFile, 'utf8').trim()), 10000);
     } catch {}
     rmSync(pidFile, { force: true });
     eq(grandchild, 'gone', 'WLK-3 · the stop also ends the child of the child');
+    /* The control: a process that nobody stopped reads as alive when the wait ends. */
+    const living = spawn('sleep', ['60'], { stdio: 'ignore' });
+    try {
+      eq(stateAfter(living.pid, 100), 'alive', 'WLK-3 · …and a process that still runs reads as alive');
+    } finally {
+      living.kill('SIGKILL');
+    }
   }
   {
     /* A re-run that THROWS still spends the head's one re-run, so the next pass alerts, not retries. */
