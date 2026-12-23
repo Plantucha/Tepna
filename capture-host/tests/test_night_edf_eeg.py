@@ -39,7 +39,7 @@ def eeg_record(i, dev_ns, index=None):
 
 
 def packet(counter, folds, *records):
-    body = bytes([counter % 256, 0]) + folds.to_bytes(5, "little") + b"\x00" + b"".join(records)
+    body = bytes([counter % 256, 0]) + folds.to_bytes(5, "little") + b"\x5a" + b"".join(records)
     return bytes([len(body) + 1]) + body
 
 
@@ -153,8 +153,12 @@ def test_a_loss_at_the_limit_of_the_index_is_a_time_gap_and_not_a_count(tmp_path
     # the tick is cut to 100 ns, so 256 records read as just under 2 s: 255 lost, the most the index can say
     st, tally, _b = read(tmp_path, recording([0, 256]))
     assert st.rows == 4 + 255 * 2 and tally == {"rows": 2}
-    st, tally, _b = read(tmp_path, recording([0, 256], hole=lambda i: 200 if i else 0))
-    assert st.rows == 4 and tally == {"rows": 2, "device-time-gap": 1}
+    st, tally, breaks = read(tmp_path, recording([0, 256], hole=lambda i: REC_NS if i else 0))
+    assert st.rows == 4 and tally == {"rows": 2, "device-time-gap": 1} and breaks == {2}
+    # 256 records by the clock and 5 by the index: inside the range of the index, so the index is wrong
+    lines = [row(packet(i, *eeg_record(i, DEV0 + i * 256 * REC_NS, index=k)), i * 2000) for i, k in enumerate([0, 5])]
+    st, tally, breaks = read(tmp_path, lines)
+    assert st.rows == 4 and tally == {"rows": 2, "index-time-mismatch": 1} and breaks == {2}
     back = recording([0, 1], hole=lambda i: -10 * REC_NS if i else 0)
     st, tally, _b = read(tmp_path, back)
     assert st.rows == 4 and tally == {"rows": 2, "device-time-gap": 1}
@@ -174,6 +178,22 @@ def test_an_index_that_the_clock_denies_ends_the_run_and_claims_no_loss(tmp_path
     st, tally, breaks = read(tmp_path, lines)
     assert st.rows == len(st.pos) == 8 and tally == {"rows": 4, "index-time-mismatch": 1}
     assert breaks == {4} and N.split_runs(st.pos, st.dev_ns, 256, breaks) == [(0, 4), (4, 8)]
+
+
+def test_each_time_step_without_an_account_is_counted(tmp_path):
+    # record 1 has the time of record 0, then two silences of 3 s
+    hole = {1: -REC_NS, 2: 3 * 10**9, 3: 3 * 10**9}
+    st, tally, breaks = read(tmp_path, recording(range(4), hole=lambda i: hole.get(i, 0)))
+    assert st.rows == 8 and tally == {"rows": 4, "device-time-gap": 3} and breaks == {2, 4, 6}
+
+
+def test_a_record_that_is_not_read_does_not_hide_the_next_one(tmp_path):
+    motion = bytes([muse.TAG_MOTION, 0, 0, 0, 0]) + bytes(36)
+    (folds, a), (_f, b), (_g, c) = (eeg_record(i, DEV0 + 10 * REC_NS + i * REC_NS) for i in range(3))
+    st, tally, breaks = read(tmp_path, [row(packet(0, folds, motion, a, a, a, b), 0), row(packet(1, folds, c), 8)])
+    assert list(st.pos) == list(range(6)) and tally == {"rows": 2, "repeated": 2} and breaks == set()
+    st, tally, _b = read(tmp_path, [row(packet(0, 0, a, b), 0)])
+    assert st.rows == 0 and tally == {"rows": 1, "no-device-time": 2}
 
 
 def test_a_time_step_that_the_index_denies_claims_no_loss(tmp_path):

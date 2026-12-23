@@ -62,7 +62,7 @@ SIGNAL = {"RAW": "EEG"}  # the file kind whose signal has another name
 MUSE_HEAD = ["Phone timestamp", "sensor timestamp [ns]", "counter", "bytes", "hex"]
 EEG_RATE = 256  # 128 records a second of 2 samples (MUSE-ATHENA-PROTOCOL brief §2.4)
 EEG_NS = 1_000_000_000 // EEG_RATE
-INDEX_NS = 2_000_000_000  # 256 records: past this step the record index no longer counts the loss
+INDEX_RECORDS = 256  # the record index comes round here: past this step it no longer counts the loss
 MAX_FOLDS = 1 << 34  # header times from here on do not fit the 64-bit device axis: a damaged header
 RAW_COUNTS = "raw counts, the unit is not measured"
 MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC")
@@ -164,12 +164,12 @@ def eeg_names() -> list[str]:
 
 
 def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]] | None:
-    """The EEG samples of a Muse raw-packet file, the packet tally, and the positions of the samples that
-    follow a SEAMS row (`seams` holds packet rows) or a record whose index and time disagree. None when the header is not that layout."""
+    """The EEG samples of a Muse raw-packet file, the packet tally, and the positions where a
+    run ends: at a SEAMS row (`seams` holds packet rows), and at a time step that the record index does
+    not account for. None when the header is not that layout."""
     st = Stream(eeg_names(), "h")
     tally: Counter = Counter(rows=0)
     breaks: set[int] = set()
-    seam = False
     last: tuple[int, int] | None = None  # (index, device ns) of the last record
     with open(path, encoding="utf-8") as fh:
         if [h.strip() for h in fh.readline().split(";")] != MUSE_HEAD:
@@ -177,7 +177,8 @@ def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]
         for line in fh:
             if line.startswith("#"):
                 continue
-            seam = seam or tally["rows"] in seams
+            if tally["rows"] in seams:
+                breaks.add(st.rows)
             tally["rows"] += 1
             got = _muse_row(line)
             if isinstance(got, str):
@@ -197,19 +198,15 @@ def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]
                     tally["repeated"] += 1
                     continue
                 if last is not None:
-                    step = now[1] - last[1]
+                    step = round((now[1] - last[1]) / (muse.EEG_SAMPLES * EEG_NS))  # in records
                     lost = muse.lost_between(last[0], now[0])
-                    if not 0 < step < INDEX_NS:
-                        tally["device-time-gap"] += 1
-                    elif round(step / (muse.EEG_SAMPLES * EEG_NS)) == lost + 1:
+                    if step == lost + 1:
                         st.rows += lost * muse.EEG_SAMPLES
                     else:  # the index and the clock disagree: the run ends, and no loss is claimed
-                        tally["index-time-mismatch"] += 1
-                        seam = True
+                        breaks.add(st.rows)
+                        inside = 0 < step <= INDEX_RECORDS
+                        tally["index-time-mismatch" if inside else "device-time-gap"] += 1
                 last = now
-                if seam:
-                    breaks.add(st.rows)
-                    seam = False
                 for back, sample in zip((EEG_NS, 0), samples):  # the record tick is its last sample
                     st.pos.append(st.rows)
                     st.host_ms.append(host)
