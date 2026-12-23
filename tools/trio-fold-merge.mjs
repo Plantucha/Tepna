@@ -109,6 +109,7 @@ export function mergeEcg(recs, opts) {
   const overlaps = [];
   const resyncRows = [];
   let idx = 0,
+    unmeasured = 0,
     prevEndMs = null;
   for (const r of recs) {
     if (prevEndMs != null) {
@@ -139,7 +140,12 @@ export function mergeEcg(recs, opts) {
          If this fires, the merge is lying about elapsed time and the fold should be treated as suspect. */
       if (d < 0) overlaps.push({ idx, ms: d });
     }
-    for (const g of r.gaps || []) gaps.push({ idx: g.idx + idx, ms: g.ms });
+    /* ∅ A HOLE WITH NO FINITE LENGTH IS NOT A GAP. One NaN made the end of its fragment NaN, so the next
+       join wrote neither a gap nor an overlap. It is counted and left out: the beat clock adds each `ms`,
+       and it cannot add this one. The next fragment still starts at its own stamp. */
+    const holes = (r.gaps || []).filter((g) => Number.isFinite(g.ms));
+    unmeasured += (r.gaps || []).length - holes.length;
+    for (const g of holes) gaps.push({ idx: g.idx + idx, ms: g.ms });
     /* A mid-file clock resync (DEEP-AUDIT-VI F1) is a property of the NIGHT, not of the fragment it
        happened in — two of the three poisoned nights (08-23, 08-27) are multi-fragment, and without
        this line their folded exports carried no `recording.clockResyncs` while the single-fragment
@@ -152,9 +158,10 @@ export function mergeEcg(recs, opts) {
        gap (`ms` less one step), so a join gap measured from the samples alone counts that dead time a
        second time and moves every later beat late by it. */
     const stepMs = 1000 / fs;
-    const deadMs = (r.gaps || []).reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
+    const deadMs = holes.reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
     prevEndMs = r.t0Ms + (r.int16.length / fs) * 1000 + deadMs;
   }
+  if (unmeasured) warn(`  ⚠ ECG merge: ${unmeasured} hole(s) with no finite length left out — a beat after one, in the same fragment, can stand early`);
   if (overlaps.length)
     warn(`  ⚠ ECG merge: ${overlaps.length} negative session boundary(ies), total ${(overlaps.reduce((a, o) => a + o.ms, 0) / 1000).toFixed(2)} s — merged elapsed time is OVER-stated by that much`);
   /* The `_ECGRUNS.txt` blanking spans of every fragment, on the merged sample axis

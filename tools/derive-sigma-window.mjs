@@ -245,7 +245,8 @@ if (ecg.length) {
     process.exit(2);
   }
   if (erecs.length > 1) {
-    const gapMs = (rec.gaps || []).reduce((t, g) => t + (g.ms > 0 ? g.ms : 0), 0);
+    // each gap holds one normal step, which is not silence
+    const gapMs = (rec.gaps || []).reduce((t, g) => t + Math.max(0, g.ms - 1000 / rec.fs), 0);
     console.log(`[ECG] ${erecs.length} part(s) folded on parsed records · ${(rec.gaps || []).length} gap(s), ${(gapMs / 1000).toFixed(1)} s of real off-link silence`);
   }
   if (rec.blankingSpansReason) console.log(`[ECG] blanking: no span was placed — ${rec.blankingSpansReason}`);

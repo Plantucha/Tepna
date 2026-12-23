@@ -98,6 +98,13 @@ same(
   ok(Math.abs(startMs(2600) - 140_000) < 0.01, 'and the third one also, after a hole in each fragment before it');
   same(m3.overlaps, [], 'and no overlap is reported');
 }
+/* ∅ A hole with no finite length: the join after it stays, and the merged list does not hold the hole. */
+for (const bad of [Number.NaN, null, undefined]) {
+  const s = sink();
+  const m = mergeEcg([ecg(0, 1300, { gaps: [{ idx: 650, ms: bad }] }), ecg(90_000, 1300)], s);
+  same(m.gaps, [{ idx: 1300, ms: 80_000 + 1000 / 130 }], `a hole of ${bad} ms is left out, and the join gap after it stays`);
+  eq(s.lines.filter((l) => l.includes('1 hole(s) with no finite length')).length, 1, `and one warning counts it (${bad})`);
+}
 /* THE ERROR OF A JOIN MUST NOT ADD UP: 61 fragments of 10 s, each 5 s apart, with no hole inside. */
 {
   const many = mergeEcg(
