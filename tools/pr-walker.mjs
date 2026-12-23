@@ -78,7 +78,23 @@
  *   node tools/pr-walker.mjs --selftest
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  ftruncateSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statfsSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+  writeSync
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -533,15 +549,17 @@ export function snapshot() {
   /* The newest `MERGED_WINDOW` merges carry the `Residue-fixed:` declarations; null (never []) when
      unreadable, so a failed read plans no closure instead of reading as "nothing merged". */
   let merged = null;
+  let older = null;
   try {
     const all = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_SCAN), '--json', 'number,body,mergedAt,headRefName']));
     mainMovedAtMs = newestMergeMs(all);
-    const m = newestMerges(all, MERGED_WINDOW);
-    merged = m.map((x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) }));
+    const row = (x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) });
+    merged = newestMerges(all, MERGED_WINDOW).map(row);
+    older = newestMerges(all, MERGED_SCAN).slice(MERGED_WINDOW).map(row); // for `mergesToClose` only: no wake may read an old merge
   } catch {
     mainMovedAtMs = null;
   }
-  return { prs, required: requiredContexts(), mainMovedAtMs, merged, queueBot: queueBot(), strict: strictPolicy() };
+  return { prs, required: requiredContexts(), mainMovedAtMs, merged, older, queueBot: queueBot(), strict: strictPolicy() };
 }
 
 /* Which bot merges: 'kodiak' while `.kodiak.toml` is on main, 'none' on a 404, 'unknown' on any
@@ -577,6 +595,41 @@ function queueBot() {
 
 const STATE_DIR = path.join(homedir(), '.local', 'state', 'tepna', 'pr-walker');
 const STATE_FILE = path.join(STATE_DIR, 'state.json');
+/* ONE LIVE PASS AT A TIME. systemd keeps one pass of the unit, but nothing stopped a pass by hand beside it
+   (residue 2026-12-23-pr-walker-has-no-lock-against-a-second-live-pass). Both read one state file and act
+   on one list of pull requests, so the second can undraft, rebase or push what the first is halfway through. */
+const LOCK_FILE = path.join(STATE_DIR, 'live.lock');
+export const LOCK_BUSY = 75;
+
+/** True when this call can act: a live pass, a loop, or the restore of the worktree. In the order of the entry. */
+export function needsLock(argv) {
+  if (['--selftest', '--print-install', '--build-first'].some((f) => argv.includes(f))) return false;
+  return argv.includes('--clean-worktree') || !argv.includes('--dry-run');
+}
+
+/**
+ * Take the kernel lock on `file`, or say why not: `{ fd }`, or `{ code, why }` with code 75 for a lock that
+ * another pass holds and 2 for a lock that could not be tried. `flock(1)` locks the open file that it gets as
+ * descriptor 3, and this process shares that open file, so the lock lives as long as this process and no
+ * longer. A killed pass thus leaves no stale lock. Node opens files close-on-exec: no child keeps the lock.
+ * The limit of that: after a `kill -9` of a pass by hand, a git child that still runs works on with no lock.
+ * systemd ends the whole control group, so a pass of the timer has no such child.
+ */
+export function takeLock(file, note, flockBin = 'flock') {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const fd = openSync(file, 'a');
+  const r = spawnSync(flockBin, ['-n', '-E', String(LOCK_BUSY), '3'], { stdio: ['ignore', 'ignore', 'pipe', fd], encoding: 'utf8', timeout: 20000 });
+  if (r.status === 0) {
+    ftruncateSync(fd);
+    writeSync(fd, `${note}\n`);
+    return { fd };
+  }
+  closeSync(fd);
+  if (r.status === LOCK_BUSY) return { code: LOCK_BUSY, why: `another live pass holds ${file} (${readFileSync(file, 'utf8').trim() || 'it left no note'})` };
+  const cause = r.error?.message || (r.stderr || '').trim() || `flock ended with ${r.status ?? r.signal}`;
+  return { code: 2, why: `the lock ${file} could not be tried: ${cause}` };
+}
+
 const BOARD_DIR = path.join(homedir(), '.local', 'share', 'tepna', 'board');
 
 function loadState() {
@@ -1398,6 +1451,24 @@ export function blockedPage(pre, atMs) {
   ].join('\n')}\n`;
 }
 
+/* ── A HELD LOCK SPEAKS TOO ────────────────────────────────────────────────────────────────────
+   A pass of the timer ends after 20 minutes, and a pass by hand has no limit. One that hangs keeps the
+   lock, so each tick stops with 75 and no pass writes `landing.md`. The refused call then writes the page.
+   It stays silent when the holder is young, and when the page is fresh: a `--loop` holds the lock for
+   hours and writes the page at each pass. A time that nobody could read is `null` and counts as old. */
+export const HELD_MIN = 20;
+export function heldPage(why, heldSinceMs, pageMs, nowMs) {
+  const old = (ms) => ms == null || nowMs - ms > HELD_MIN * 60000;
+  if (!old(heldSinceMs) || !old(pageMs)) return null;
+  const since = heldSinceMs == null ? 'a time that nobody could read' : new Date(heldSinceMs).toISOString();
+  return `${[
+    `pr-walker BLOCKED ${new Date(nowMs).toISOString()} · no pass ran, so this page reports NO PR state`,
+    `one process holds the lock since ${since} — nothing is readied, rebased or merged while it does`,
+    `ALERT walker-blocked: ${why}`,
+    'cure: look at that process, and end it if it hangs; the next tick then runs'
+  ].join('\n')}\n`;
+}
+
 /* ── THE JOURNAL SAYS EACH THING ONCE ──────────────────────────────────────────────────────────
    Measured 2026-11-07 over 6 h of `journalctl --user -u tepna-pr-walker.service`: 221 passes wrote
    1878 lines, and the same alert for #4503 stood in 29 of them, #4526 in 22. Every bird that reads
@@ -1540,6 +1611,28 @@ export function closureWaitsOn(rows) {
   return (rows || []).find((r) => r && !r.draft && r.state === 'pending' && !(r.branch || '').startsWith(CLOSE_BRANCH_PREFIX)) || null;
 }
 
+/* A CLOSURE THAT WAITS MUST NOT LEAVE THE WINDOW WHILE IT WAITS. `closureWaitsOn` holds a closure as
+   long as any ready PR has checks in progress, and that can last a whole day: on 2026-12-23 four closures
+   waited more than 5 h, and the 30 newest merges spanned 6.1 h. A key that leaves the window is lost, and its
+   row stays OPEN. So a pass remembers each closure that it planned and did not write
+   (`state.closeWaiting`), and these two read it.
+   `mergesToClose` adds the declaring merges that are now past the window. A merge outside `MERGED_SCAN`
+   is still lost. */
+export function mergesToClose(merged, older, waiting) {
+  const held = new Set(Object.values(waiting || {}));
+  return [...(merged || []), ...(older || []).filter((m) => held.has(m.number))];
+}
+/* What the next pass must remember: the closures of this plan, the declared keys whose row is not on main
+   yet, and the earlier ones. A row can arrive a day after its fix, so an absent row waits here too. A key
+   leaves when its outcome is final (`pr:` or `note:`), or when its merge is past `MERGED_SCAN`. A
+   `failed:` key stays, because its retry waits an hour. */
+export function waitingAfter(waiting, plan, done, readable) {
+  const seen = new Set((readable || []).map((m) => m.number));
+  const all = { ...(waiting || {}) };
+  for (const c of [...plan.close, ...plan.absent]) all[c.key] = c.number;
+  return Object.fromEntries(Object.entries(all).filter(([k, n]) => seen.has(n) && !/^(pr|note):/.test((done || {})[k] || '')));
+}
+
 export function planClosures(merged, residueText, done, nowMs, retryMin = 60) {
   const states = residueStates(residueText);
   const close = [];
@@ -1628,7 +1721,7 @@ export function pass(opts) {
     led = null;
   }
   if (snap.merged && led) {
-    const pc = planClosures(snap.merged, led, state.closed, now);
+    const pc = planClosures(mergesToClose(snap.merged, snap.older, state.closeWaiting), led, state.closed, now);
     for (const n of pc.notes) {
       resLines.push(`RESIDUE #${n.number} declared ${n.key}: ${n.why} — nothing closed`);
       if (!opts.dryRun) state.closed[n.key] = `note:${n.why}`;
@@ -1651,6 +1744,7 @@ export function pass(opts) {
         resLines.push(`RESIDUE closure ${pc.close.map((c) => c.key).join(', ')} → ${cr.result}`);
       }
     }
+    if (!opts.dryRun) state.closeWaiting = waitingAfter(state.closeWaiting, pc, state.closed, [...snap.merged, ...(snap.older || [])]);
   } else resLines.push(`RESIDUE closures not planned: ${!snap.merged ? 'merged PRs unreadable' : 'main ledger unreadable'}`);
   /* Regeneration: once per new main sha, with one walker regeneration PR in flight. */
   state.regen ||= {};
@@ -1966,6 +2060,42 @@ function selftest() {
     const decl = residueDeclLines(`Residue-fixed: none. Not ${K}.\n\n\`\`\`\nResidue-fixed: ${K2}\n\`\`\``);
     eq(decl.length, 1, 'the line that closes nothing is still reported as a declaration, and the fenced line is not');
     eq(decl[0].keys.length, 0, 'and it reads no key');
+  }
+  {
+    /* A closure that waits stays readable after its merge leaves the window. Each step is one pass. */
+    const K = '2020-01-07-a-row-that-waits';
+    const L = '2020-01-08-a-row-that-arrives-late';
+    const row = (k, st) => `| ${k} | 2020-01-07 | \`x\` | d | e | ${st} |\n`;
+    const pr = (number, key) => ({ number, body: key ? `Residue-fixed: ${key}` : '' });
+    const fresh = [pr(900), pr(901)];
+    const pass = (merged, older, led, st, waits) => {
+      const pc = planClosures(mergesToClose(merged, older, st.waiting), led, st.done, 1e12);
+      for (const x of pc.notes) st.done[x.key] = `note:${x.why}`;
+      for (const x of pc.absent) st.done[x.key] = 'absent:no such row on main@0';
+      if (!waits) for (const x of pc.close) st.done[x.key] = 'pr:77';
+      st.waiting = waitingAfter(st.waiting, pc, st.done, [...merged, ...older]);
+      return pc.close.map((x) => `${x.key}#${x.number}`).join();
+    };
+    const st = { waiting: undefined, done: {} };
+    eq(pass([pr(7, K)], [], row(K, 'OPEN'), st, true), `${K}#7`, 'pass 1 plans the closure, and it waits');
+    eq(pass(fresh, [pr(7, K), pr(8, L)], row(K, 'OPEN'), st, true), `${K}#7`, 'pass 2 still plans it, with its merge past the window');
+    eq(st.waiting[L], undefined, 'an old merge that no pass planned is not picked up');
+    eq(planClosures(mergesToClose(fresh, [pr(7, K)], {}), row(K, 'OPEN'), {}, 1e12).close.length, 0, 'CONTROL: with no memory the same pass loses it');
+    st.done[K] = `failed:x@${1e12 - 1000}`;
+    eq(pass(fresh, [pr(7, K)], row(K, 'OPEN'), st, true), '', 'a failed closure waits for its hour');
+    eq(st.waiting[K], 7, 'and the memory keeps it for the retry');
+    st.done[K] = 'failed:x@0';
+    eq(pass(fresh, [pr(7, K)], row(K, 'OPEN'), st, false), `${K}#7`, 'the retry writes it');
+    eq(JSON.stringify(st.waiting), '{}', 'a written closure leaves the memory');
+    const late = { waiting: {}, done: {} };
+    eq(pass([pr(8, L)], [], '', late, true), '', 'a row that is not on main yet closes nothing');
+    eq(pass(fresh, [pr(8, L)], row(L, 'OPEN'), late, false), `${L}#8`, 'and it closes when the row arrives after the window moved');
+    const byHand = { waiting: { [K]: 7 }, done: {} };
+    eq(pass(fresh, [pr(7, K)], row(K, 'fixed #7'), byHand, true) + JSON.stringify(byHand.waiting), '{}', 'a row that a hand closed leaves the memory');
+    eq(JSON.stringify(waitingAfter({ [K]: 7 }, { close: [], absent: [] }, {}, fresh)), '{}', 'a merge past the scan leaves the memory');
+    const src = readFileSync(new URL(import.meta.url), 'utf8');
+    eq(src.split('planClosures(' + 'mergesToClose(snap.merged, snap.older, state.closeWaiting), led').length, 2, 'the pass plans over the memory');
+    eq(src.split('if (!opts.dryRun) ' + 'state.closeWaiting = waitingAfter(').length, 2, 'the pass writes the memory, and a dry run does not');
   }
   eq(classify(mk({ labels: [HOLD_LABEL] }), req).state, 'held', 'held');
   eq(classify(mk({ mergeState: 'DIRTY' }), req).state, 'conflict', 'conflict');
@@ -2879,6 +3009,100 @@ function selftest() {
     eq(h.status, 0, 'argv: --help exits 0, beside an unknown flag also');
     eq(h.stdout, `${USAGE}\n`, 'argv: --help prints the usage and nothing else');
   }
+
+  /* THE LOCK. A second process must be refused while this one holds the file, and a killed holder must
+     leave nothing behind. The program itself is started with a HOME of its own and with no `gh` to run. */
+  {
+    const dir = mkdtempSync(path.join(tmpdir(), 'pr-walker-lock-'));
+    const file = path.join(dir, 'state', 'live.lock');
+    const modes = [
+      [[], true],
+      [['--worktree', '/w'], true],
+      [['--loop'], true],
+      [['--json'], true],
+      [['--clean-worktree', '--worktree', '/w'], true],
+      [['--clean-worktree', '--dry-run'], true],
+      [['--dry-run'], false],
+      [['--dry-run', '--loop'], false],
+      [['--build-first'], false],
+      [['--selftest'], false],
+      [['--print-install'], false]
+    ];
+    for (const [a, want] of modes) eq(needsLock(a), want, `lock: ${a.join(' ') || 'no flag'} ${want ? 'takes' : 'does not take'} the lock`);
+
+    const first = takeLock(file, 'pid 1, the first pass');
+    eq(typeof first.fd, 'number', 'lock: the first pass gets the lock');
+    const second = takeLock(file, 'pid 2, the second pass');
+    eq(second.code, LOCK_BUSY, 'lock: a second pass is refused with exit 75');
+    eq(second.why, `another live pass holds ${file} (pid 1, the first pass)`, 'lock: the refusal names the holder');
+    closeSync(first.fd);
+    const third = takeLock(file, 'pid 3');
+    eq(typeof third.fd, 'number', 'lock: a lock that was let go can be taken again');
+    eq(readFileSync(file, 'utf8'), 'pid 3\n', 'lock: the note is the note of the holder only');
+    closeSync(third.fd);
+    const none = takeLock(file, 'pid 4', path.join(dir, 'no-such-flock'));
+    eq(none.code, 2, 'lock: with no flock program the pass does not start');
+    eq(/could not be tried: .*ENOENT/.test(none.why), true, 'lock: and the reason names the cause');
+
+    /* The entry itself, against a holder in this process. */
+    const home = path.join(dir, 'home');
+    const live = path.join(home, '.local', 'state', 'tepna', 'pr-walker', 'live.lock');
+    const bin = path.join(dir, 'bin');
+    mkdirSync(bin, { recursive: true });
+    const flockAt = (process.env.PATH || '')
+      .split(':')
+      .map((d) => path.join(d, 'flock'))
+      .find((f) => existsSync(f));
+    symlinkSync(flockAt, path.join(bin, 'flock'));
+    const run = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--worktree', dir, ...a], { encoding: 'utf8', timeout: 60000, env: { PATH: bin, HOME: home } });
+    const held = takeLock(live, 'pid 5, by hand');
+    for (const a of [[], ['--clean-worktree'], ['--loop']]) {
+      const r = run(...a);
+      eq(r.status, LOCK_BUSY, `lock: the program stops with 75 beside a live pass: ${a.join(' ') || 'no flag'}`);
+      eq(r.stderr.trim(), `pr-walker: no pass starts: another live pass holds ${live} (pid 5, by hand)`, 'lock: and says who holds it');
+      eq(r.stdout, '', 'lock: and does nothing else');
+    }
+    /* The page of a lock that stands. The lock file takes its time from the moment that the holder wrote its note. */
+    const landing = path.join(home, '.local', 'share', 'tepna', 'board', 'landing.md');
+    eq(existsSync(landing), false, 'lock: a young holder leaves the board page alone');
+    const ago = (min) => new Date(Date.now() - min * 60000);
+    utimesSync(live, ago(HELD_MIN + 5), ago(HELD_MIN + 5));
+    const stuck = run('--clean-worktree');
+    eq(stuck.status, LOCK_BUSY, 'lock: an old holder still refuses with 75');
+    eq(/^ALERT walker-blocked: another live pass holds .*pid 5, by hand/m.test(existsSync(landing) ? readFileSync(landing, 'utf8') : ''), true, 'lock: and the board page names it');
+    writeFileSync(landing, 'a fresh page of the loop\n');
+    run('--clean-worktree');
+    eq(readFileSync(landing, 'utf8'), 'a fresh page of the loop\n', 'lock: a holder that writes the page keeps it');
+    utimesSync(landing, ago(HELD_MIN + 1), ago(HELD_MIN + 1));
+    run('--clean-worktree');
+    eq(/BLOCKED/.test(readFileSync(landing, 'utf8')), true, 'lock: and loses it when its page is old');
+    const T0 = Date.UTC(2026, 11, 23, 9, 0);
+    eq(heldPage('w', T0, null, T0 + HELD_MIN * 60000), null, 'lock: at the limit there is no page yet');
+    eq(/since 2026-12-23T09:00:00.000Z/.test(heldPage('w', T0, null, T0 + HELD_MIN * 60000 + 1)), true, 'lock: past the limit the page gives the start');
+    eq(/a time that nobody could read/.test(heldPage('w', null, null, T0)), true, 'lock: an absent start time is named, never a date');
+    eq(run('--dry-run').status === LOCK_BUSY, false, 'lock: a dry run beside a live pass is not refused');
+    closeSync(held.fd);
+    eq(run().status === LOCK_BUSY, false, 'lock: with the lock free the program goes past it');
+    eq(/^pid \d+, since \d{4}-/.test(readFileSync(live, 'utf8')), true, 'lock: and leaves its own note');
+    /* The pre-step of the unit, with a stand-in `node` that ends with each code and a `git` that leaves a mark. */
+    const pre = /^ExecStartPre=\/bin\/sh -c '(.*)'$/m.exec(readFileSync(new URL('./systemd/tepna-pr-walker.service', import.meta.url), 'utf8'))[1];
+    for (const [code, exit, detached] of [
+      [0, 0, true],
+      [1, 0, true],
+      [LOCK_BUSY, LOCK_BUSY, false]
+    ]) {
+      const mark = path.join(dir, `detached-${code}`);
+      writeFileSync(path.join(bin, 'node'), `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 });
+      writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$*" > '${mark}'\n`, { mode: 0o755 });
+      const r = spawnSync('/bin/sh', ['-c', pre], { encoding: 'utf8', timeout: 60000, env: { PATH: bin }, cwd: dir });
+      eq(r.status, exit, `lock: the pre-step of the unit ends with ${exit} when the restore ends with ${code}`);
+      eq(existsSync(mark), detached, `lock: and it ${detached ? 'moves' : 'does not move'} the checkout`);
+    }
+    const after = takeLock(live, 'pid 6');
+    eq(typeof after.fd, 'number', 'lock: a program that ended keeps no lock');
+    closeSync(after.fd);
+    rmSync(dir, { recursive: true, force: true });
+  }
   console.log(`all ${ran} selftests passed`);
 }
 
@@ -2889,6 +3113,7 @@ const ARGV_SPEC = {
 };
 
 const USAGE = `pr-walker.mjs — one LIVE pass over the open pull requests, unless a flag below says otherwise
+  One live pass runs at a time. A second one stops with exit 75 and names the first.
   --dry-run             print the plan and act on nothing
   --json                print the pass as JSON
   --loop                repeat the pass, with --interval-s <seconds> between two passes (default 90)
@@ -2929,6 +3154,23 @@ if (isCliEntry(import.meta.url)) {
   if (badValue) {
     console.error(`pr-walker.mjs: ${badValue}`);
     process.exit(2);
+  }
+  if (needsLock(argv)) {
+    const lock = takeLock(LOCK_FILE, `pid ${process.pid}, since ${new Date().toISOString()}, in ${process.cwd()}`);
+    if (lock.why) {
+      console.error(`pr-walker: no pass starts: ${lock.why}`);
+      if (lock.code === LOCK_BUSY) {
+        const page = path.join(BOARD_DIR, 'landing.md');
+        const at = (f) => statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? null;
+        const text = heldPage(lock.why, at(LOCK_FILE), at(page), Date.now());
+        if (text) {
+          mkdirSync(BOARD_DIR, { recursive: true });
+          writeFileSync(page, text);
+          console.error('pr-walker: the board now says the queue is blocked');
+        }
+      }
+      process.exit(lock.code);
+    }
   }
   const flag = (n) => argv.includes(n);
   const val = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
