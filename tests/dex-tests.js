@@ -2074,7 +2074,7 @@
       var cv = run([at(1, 8, { _meanRR: 880 }), at(2, 8, { _meanRR: 0.88 }), at(3, 8, { _sdnn: 0 })]);
       T.approx('Mean RR in ms: CV 5.68 %', cv[0].d_cv_calc, 5.6818, 1e-3);
       T.approx('Mean RR in seconds gives the same CV', cv[1].d_cv_calc, 5.6818, 1e-3);
-      T.eq('an SDNN of 0 ms gives a CV of 0 %', cv[2].d_cv_calc, 0);
+      T.ok('an SDNN of 0 is absent, so it gives no CV', Number.isNaN(cv[2].d_cv_calc), String(cv[2].d_cv_calc));
 
       // #18899 · calendar span
       if (typeof H.buildNodeExport === 'function') {
@@ -87901,6 +87901,54 @@
       T.ok('the SDNN z alert prints its count', /personal rolling baseline\$\{hrvCountNote\(r\.d_sdnn7_n, 'day', 7\)\}/.test(rnd));
     });
 
+    /* Tern #20309, B1 — over 2 to 4 earlier days the SD is so uncertain that a stable day falls below
+       −1.5 too often. Below 5 days the z keeps its value and its count, and it has no grade. Each leg
+       lifts the shipped expression of one place and runs it at 4 and at 5 days, with z at −2. */
+    group('HRVDex SDNN Z — no colour and no alert below 5 earlier days, on each of the four places (Tern #20309)', 'hrvdex-render · known-answer · absence', function (T) {
+      var rnd = (env.sources && env.sources['hrvdex-render.js']) || '';
+      if (!rnd) {
+        T.skip('hrvdex-render.js readable as source', 'env.sources entry absent in this lane');
+        return;
+      }
+      var fnSrc = /\nconst SDNN_Z_MIN_DAYS = [^\n]*\nfunction hrvSdnnZGraded\(r\) \{[\s\S]*?\n\}\n/.exec(rnd);
+      var tile = /sub: hrvBaselineSub\(r\.d_sdnn7_n\),\n\s*color: ([^\n]+),\n/.exec(rnd);
+      var alert = /\n  if \(([^\n]+)\)\n    alerts\.push\(\{\n[^\n]*\n[^\n]*\n[^\n]*SDNN Z-score/.exec(rnd);
+      var fill = /label: 'SDNN Z-score',\n[^\n]*\n[^\n]*\n\s*backgroundColor: ([^\n]+),\n/.exec(rnd);
+      var col = /\n  (\{ key: 'd_sdnn_z', [^\n]+\})[,\n]/.exec(rnd);
+      var rawSite = /\n\s*const raw = ([^\n]+);\n/.exec(rnd);
+      T.ok('ANTI-VACUITY · the function and the four places are visible', !!(fnSrc && tile && alert && fill && col && rawSite), [fnSrc, tile, alert, fill, col, rawSite].map(Boolean).join());
+      if (!(fnSrc && tile && alert && fill && col && rawSite)) return;
+      var kgrade = function (v, pick) {
+        return Number.isFinite(v) ? pick(v) : 'neutral';
+      };
+      var hrvFillFor = function (v, pick) {
+        return Number.isFinite(v) ? pick(v) : 'absent';
+      };
+      var rgba = function (hue) {
+        return hue;
+      };
+      var fmt2 = function (v) {
+        return v.toFixed(2);
+      };
+      var graded = new Function(fnSrc[0] + ' return hrvSdnnZGraded;')();
+      var tileColor = new Function('hrvSdnnZGraded', 'kgrade', 'r', 'return (' + tile[1] + ');');
+      var alertOn = new Function('hrvSdnnZGraded', 'r', 'return (' + alert[1] + ');');
+      var fillOf = new Function('hrvSdnnZGraded', 'hrvFillFor', 'rgba', 'rows', 'return (' + fill[1] + ');');
+      var column = new Function('hrvSdnnZGraded', 'fmt2', 'return (' + col[1] + ');')(graded, fmt2);
+      var rawOf = new Function('c', 'r', 'shown', 'return (' + rawSite[1] + ');');
+      var at = function (n, z) {
+        var r = { d_sdnn_z: z, d_sdnn7_n: n };
+        var raw = rawOf(column, r, z);
+        return [tileColor(graded, kgrade, r), alertOn(graded, r), fillOf(graded, hrvFillFor, rgba, [r])[0], Number.isFinite(raw) ? column.color(raw) : 'none'].join(' ');
+      };
+      T.eq('4 days, z −2: tile, alert, chart and table have no grade', at(4, -2), 'neutral false absent none');
+      T.eq('5 days, z −2: each of the four grades it', at(5, -2), 'bad true red red');
+      T.eq('no count: no grade', at(null, -2), 'neutral false absent none');
+      T.eq('an absent z has no grade at 7 days', at(7, NaN), 'neutral false absent none');
+      T.eq('CONTROL · 7 days, z 0 is good with no alert', at(7, 0), 'good false blue green');
+      T.eq('the table still prints the value at 4 days', column.fmt(-2), '-2.00');
+    });
+
     group('DMY file-lock is threaded, not just preferred (DEEP-AUDIT-II §1.10)', 'hrvdex-dsp · pulsedex-overview · integrator-dsp · clock', function (T) {
       // A Welltory-shaped export spanning 12 -> 13 June: the 06/12 rows are AMBIGUOUS (both fields <= 12)
       // while 13/06 is not. A per-row decision reads the first as 6 Dec and the second as 13 Jun.
@@ -89484,8 +89532,8 @@
          was a finite 0 over a band power of 0, so their sums moved by the same 4.0. */
       /* 73 → 74 (#18897): d_ari_n, the baseline days behind the Recovery Index. Each digest below gained
          it as 3, and d_sdnn7_n fell from 4 to 3 because it now counts the days before the row, so each
-         sum moved by 2. The `_rmssd` digest has no d_ari_n. The `_sdnn` digest has no d_sdnn7_n, and it
-         gained d_cv_calc at 0, because an SDNN of 0 ms is a legal reading (#18898). */
+         sum moved by 2. The `_rmssd` digest has no d_ari_n. The `_sdnn` digest has no d_sdnn7_n and no
+         d_cv_calc, because an SDNN of 0 ms is absent (#18898, #20370). */
       T.eq('computeDerived still produces 74 derived columns', produced.length, 74);
     });
 
@@ -90104,7 +90152,7 @@
         ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         /* d_sd2 joins this set (2026-11-25): SDNN 0 beside a non-zero rMSSD gives a negative SD2²,
            an impossible pair, and the clamp to 0 that published a measured SD2 of 0 is gone. */
-        ['_sdnn', 'd_bap d_cai d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_sdnn', 'd_bap d_cai d_cv_calc d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
           'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
@@ -90178,7 +90226,7 @@
       var DIGESTS = [
         ['_hr', '56/1559.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
         ['_meanRR', '52/532.765117'],
-        ['_sdnn', '50/1429.72241'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_sdnn', '49/1429.72241'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
         ['_rmssd', '45/1422.531966'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
         ['_mxdmn', '57/1509.777829'],
         ['_pnn50', '57/1996.119145'],

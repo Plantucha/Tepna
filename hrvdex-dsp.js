@@ -1101,11 +1101,12 @@
       const _hasSubj = r._stress > 0 && r._energy > 0 && r._focus > 0 && r._coherence > 0 && r._sns > 0 && r._psns > 0;
       // Time-domain
       /* Both operands go through the unit guard that the other readers of `_meanRR` use (#18898): a
-         `Mean RR` in seconds gave a CV of 5682 %. An SDNN of 0 ms is a legal reading and gives 0 %. */
+         `Mean RR` in seconds gave a CV of 5682 %. An SDNN of 0 is absent here, as in
+         `_hasSdnn`, so it gives no CV. */
       const _cvU = typeof DexUnits !== 'undefined' && DexUnits ? DexUnits : null;
       const _cvRR = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR).valueS : r._meanRR / 1000;
       const _cvSd = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn).valueS : r._sdnn / 1000;
-      r.d_cv_calc = Number.isFinite(r._sdnn) && r._sdnn >= 0 && r._meanRR > 0 && _cvRR > 0 ? (_cvSd / _cvRR) * 100 : NaN;
+      r.d_cv_calc = r._sdnn > 0 && r._meanRR > 0 && _cvRR > 0 ? (_cvSd / _cvRR) * 100 : NaN;
       r.d_rmssd_sdnn = _all(r._rmssd, r._sdnn) && r._sdnn ? r._rmssd / r._sdnn : NaN;
       r.d_se_div = _hasSubj ? Math.abs(r._stress - r._energy) : NaN;
       r.d_lnrmssd = r._rmssd > 0 ? Math.log(r._rmssd) : NaN;
