@@ -136,20 +136,45 @@ export const MIN_RATE_BLOCKS = 5;
 export const MAX_RATE_DIFF = 0.05;
 export const rateDiff = (fsMeasured, fsStated) => (Number.isFinite(fsMeasured) && Number.isFinite(fsStated) && fsStated > 0 ? Math.abs(fsMeasured - fsStated) / fsStated : null);
 /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. It is the rule of the shipped
-   parser (`_accBlockRate` in ecgdex-dsp.js, which the node does not export), written again here. A
-   stamp that steps back starts a new block, and a row with no stamp counts as a row. */
-export function blockRate(rows) {
+   parser (`_accBlockRate` in ecgdex-dsp.js at e003921d2, which the node does not export), written
+   again here. The rate of a block is the count of its kept steps divided by their sum. A step above
+   two median steps of the block is a loss, and the rule leaves it out. On host stamps (`onDevice`
+   false) such a step must also be longer than 0.5 s, because the jitter of arrival makes long steps.
+   A stamp that steps back starts a new block, and a row with no stamp counts as a row. */
+export const HOST_LOSS_FLOOR_MS = 500;
+export function blockRate(rows, onDevice = false) {
   const rates = [];
-  let i0 = -1;
+  const floorMs = onDevice ? 0 : HOST_LOSS_FLOOR_MS;
+  let dt = [],
+    n = [],
+    t0 = null,
+    prev = -1;
+  const close = () => {
+    const per = dt.map((d, k) => d / n[k]).sort((a, b) => a - b);
+    const lim = 2 * per[per.length >> 1];
+    let count = 0,
+      sum = 0;
+    for (const [k, d] of dt.entries()) {
+      if (lim > 0 && d > floorMs && d / n[k] > lim) continue;
+      count += n[k];
+      sum += d;
+    }
+    if (sum > 0) rates.push((count * 1000) / sum);
+  };
   for (const [i, r] of rows.entries()) {
     const t = r.tsMs;
     if (!Number.isFinite(t)) continue;
-    if (i0 >= 0 && t >= rows[i0].tsMs) {
-      const span = t - rows[i0].tsMs;
-      if (span < 10000) continue;
-      rates.push(((i - i0) * 1000) / span);
+    if (t0 != null && t >= t0) {
+      dt.push(t - rows[prev].tsMs);
+      n.push(i - prev);
+      prev = i;
+      if (t - t0 < 10000) continue;
+      close();
     }
-    i0 = i;
+    t0 = t;
+    prev = i;
+    dt = [];
+    n = [];
   }
   if (rates.length < MIN_RATE_BLOCKS) return null;
   rates.sort((a, b) => a - b);
@@ -188,9 +213,10 @@ export function gridByStamp(acc, fs, t0Ms, durSec) {
   return { acc: out, slots: N, placed, holes: N - placed, outside, second, moved, secondShare: placed + second > 0 ? second / (placed + second) : null };
 }
 
-export function voteNight(realm, { acc: rawAcc, fs: fsStated, durSec, stages = null, t0Ms = null }) {
-  /* The rate comes from the stamps, as in the shipped parser. The stated rate serves under 5 blocks. */
-  const fsMeasured = blockRate(rawAcc);
+export function voteNight(realm, { acc: rawAcc, fs: fsStated, durSec, stages = null, t0Ms = null, onDevice = false }) {
+  /* The rate comes from the stamps, as in the shipped parser. The stated rate serves under 5 blocks.
+     `onDevice` is true only when each row has the stamp of the clock of the recorder. */
+  const fsMeasured = blockRate(rawAcc, onDevice);
   const fs = fsMeasured ?? fsStated;
   const fsDiff = rateDiff(fsMeasured, fsStated);
   const epochs = [];
@@ -226,7 +252,8 @@ export function voteNight(realm, { acc: rawAcc, fs: fsStated, durSec, stages = n
     fsStated,
     fsMeasured,
     fsDiff,
-    fs
+    fs,
+    onDevice
   };
   if (!ex.consensus && ex.consensusReason === 'no-motion-range') {
     /* The night has no movement range, so the shipped function gives no vote (board #19855). Each epoch
@@ -898,7 +925,7 @@ export function selftest() {
   const kW = kappa2(tW);
   ok('a night with no wake in the reference has no kappa', kW.kappa === null && /one class/.test(kW.reason) && tW.b === wake.length && tW.a === 0, JSON.stringify([kW.kappa, kW.reason, tW]));
 
-  /* The rate comes from the stamps (the head fd5594cac of the node branch). */
+  /* The rate comes from the stamps (the head e003921d2 of the node branch). */
   const odd = (fsTrue) => {
     const base = madeUpNight({ wakeEpochs: wakeM, seed: 5, fs: 1 });
     const rnd = mulberry32(5);
@@ -938,6 +965,38 @@ export function selftest() {
     'the rate of the tool is the rate of the parser of the node on the same rows',
     parsed25 != null && near(parsed25.accFs ?? parsed25.fs, blockRate(o25.acc), 1e-9),
     `${parsed25 && (parsed25.accFs ?? parsed25.fs)} ${blockRate(o25.acc)}`
+  );
+  /* Losses at equal steps (board #20296): 0.9 s or 0.2 s absent in each 5 s. */
+  const lossy = (lostMs) => o25.acc.filter((r) => (r.tsMs - 1700000000000) % 5000 >= lostMs);
+  const parsedLoss = realm.ECGDSP.parseDeviceACC(accText(lossy(900)), {});
+  ok(
+    '…also with 0.9 s lost in each 5 s, on the clock of the device',
+    near(parsedLoss.accFs ?? parsedLoss.fs, blockRate(lossy(900), true), 1e-9),
+    `${parsedLoss.accFs ?? parsedLoss.fs} ${blockRate(lossy(900), true)}`
+  );
+  ok(
+    'with 0.9 s lost in each 5 s the rate stays 25.35 on each clock',
+    near(blockRate(lossy(900), true), 25.35, 0.02) && near(blockRate(lossy(900), false), 25.35, 0.02),
+    `${blockRate(lossy(900), true)} ${blockRate(lossy(900), false)}`
+  );
+  ok(
+    'with 0.2 s lost in each 5 s the rate stays 25.35 on the clock of the device, and on host stamps it is lower',
+    near(blockRate(lossy(200), true), 25.35, 0.02) && blockRate(lossy(200), false) < 25,
+    `${blockRate(lossy(200), true)} ${blockRate(lossy(200), false)}`
+  );
+  const nLoss = voteNight(realm, { acc: lossy(900), fs: 25, durSec: o25.durSec, t0Ms: 1700000000000 });
+  const tLoss = tableOf(nLoss.rows, referenceEpochs(labelsFor(3, wakeM)));
+  ok(
+    'a night with 0.9 s lost in each 5 s is not refused, and its 6 wake epochs stay',
+    nLoss.refused === null && tLoss.a === 6 && tLoss.b === 0 && tLoss.c === 0,
+    `${nLoss.refused} ${JSON.stringify(tLoss)}`
+  );
+  /* On host stamps the rate of this night is 24.35, and its rows then find full slots. */
+  const byClock = (onDevice) => voteNight(realm, { acc: lossy(200), fs: 25, durSec: o25.durSec, t0Ms: 1700000000000, onDevice });
+  ok(
+    'the night takes the rule of its clock',
+    byClock(true).refused === null && near(byClock(true).grid.fsMeasured, 25.35, 0.02) && /the rate of 24\.\d\d Hz/.test(byClock(false).refused || ''),
+    `${byClock(true).refused} | ${byClock(false).refused}`
   );
   /* The two rates must agree within 5 % (finding 2). */
   ok(
