@@ -12,6 +12,7 @@ silently produce empty output — while the wire cipher itself is validated live
 import asyncio
 import base64
 import collections
+import itertools
 import json
 
 import as11_link as L
@@ -34,6 +35,12 @@ def _unseal(wire):
 
 def _run(coro):
     return asyncio.run(coro)
+
+
+@pytest.fixture(autouse=True)
+def _spool_ids_from_14():
+    """Each test starts the spool id count at 14, so the first round of a test sends 14 and 15."""
+    P._SPOOL_RPC_IDS = itertools.count(14)
 
 
 class FakeAS11:
@@ -405,7 +412,7 @@ def test_pull_spool_continues_across_rounds():
         [
             _enc({"id": 14, "result": {"spoolId": 5}}),
             _frag(0, b"R1", "SPOOL_COMPLETE_MORE_DATA_PENDING", next_dt="2026-05-01T00:00:00.000Z"),
-            _enc({"id": 14, "result": {"spoolId": 5}}),
+            _enc({"id": 16, "result": {"spoolId": 5}}),  # round 2 has its own id
             _frag(0, b"R2", "SPOOL_COMPLETE_NO_MORE_DATA"),
         ]
     )
@@ -423,9 +430,9 @@ def test_pull_spool_runs_exactly_the_rounds_the_device_reports():
         [
             _enc({"id": 14, "result": {"spoolId": 5}}),
             _pending(b"R1"),
-            _enc({"id": 14, "result": {"spoolId": 5}}),
+            _enc({"id": 16, "result": {"spoolId": 5}}),
             _pending(b"R2"),
-            _enc({"id": 14, "result": {"spoolId": 5}}),
+            _enc({"id": 18, "result": {"spoolId": 5}}),
             _frag(0, b"R3", "SPOOL_COMPLETE_NO_MORE_DATA"),
         ]
     )
@@ -437,8 +444,8 @@ def test_pull_spool_bounds_runaway_rounds_at_exactly_max_rounds():
     # frames: the correct loop consumes all 3 then raises; an off-by-one that would run a 4th finds an
     # empty transport and errors instead — so the boundary is pinned, not just "raised eventually".
     frames = []
-    for _ in range(3):
-        frames.append(_enc({"id": 14, "result": {"spoolId": 5}}))
+    for rnd in range(3):
+        frames.append(_enc({"id": 14 + 2 * rnd, "result": {"spoolId": 5}}))
         frames.append(_pending(b"x"))
     dev = FakeAS11(frames)
     with pytest.raises(P.As11Error, match="exceeded"):
@@ -450,8 +457,8 @@ def test_pull_spool_default_cap_stops_at_exactly_64_rounds():
     # all 64 then raises; a default of 65 would reach for a 65th round, find the transport empty, and
     # error instead — so this pins the default bound behaviourally (no max_rounds passed).
     frames = []
-    for _ in range(64):
-        frames.append(_enc({"id": 14, "result": {"spoolId": 5}}))
+    for rnd in range(64):
+        frames.append(_enc({"id": 14 + 2 * rnd, "result": {"spoolId": 5}}))
         frames.append(_pending(b"x"))
     dev = FakeAS11(frames)
     with pytest.raises(P.As11Error, match="exceeded"):
@@ -932,3 +939,99 @@ def test_a_key_rejection_is_not_a_refusal_either():
     """The two codes are different faults with different remedies (re-pair vs. nothing)."""
     assert not P.is_invalid_object(P.As11Error("RPC 10 failed: code -11005 VerificationFailure"))
     assert P.fault_kind(P.As11Error("RPC 17 failed: code -11201 InvalidObject")) is None
+
+
+# ── one id for each spool request, and the reader of each fragment (board #19366, U23-2) ─────────────
+def _sent_ids(dev):
+    return [json.loads(L.fig_unframe(w)[1])["id"] for w in dev.written]
+
+
+def test_each_spool_request_gets_its_own_id():
+    frames = []
+    for start, pull in ((14, 15), (16, 17)):
+        frames += [
+            _enc({"id": start, "result": {"spoolId": 5}}),
+            _enc({"id": pull, "result": {"spoolId": 5}}),
+            _frag(0, b"x", "SPOOL_COMPLETE_NO_MORE_DATA"),
+        ]
+    dev = FakeAS11(frames)
+    for _ in range(2):
+        _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT))
+    assert _sent_ids(dev) == [14, 15, 16, 17], "four requests, four ids"
+
+
+def test_the_shipped_count_starts_above_each_fixed_id_of_the_module():
+    # No reload of the module here: a reload makes a second `As11Error` class, and each later test that
+    # compares the class of an error then reads the wrong one.
+    assert P.SPOOL_RPC_ID_FIRST == 100
+
+
+def test_a_late_reply_of_an_earlier_round_is_not_the_reply_of_this_round():
+    """Round 1 stopped on a timeout and its StartSpool reply (id 14, reader 7) arrives in round 2.
+    With one id for each round, round 2 took reader 7 and committed its bytes under the new type."""
+    P._SPOOL_RPC_IDS = itertools.count(16)  # round 1 used 14 and 15
+    dev = FakeAS11(
+        [
+            _enc({"id": 14, "result": {"spoolId": 7}}),  # the late reply of round 1
+            _enc({"id": 16, "result": {"spoolId": 5}}),
+            _frag(0, b"mine", "SPOOL_COMPLETE_NO_MORE_DATA"),
+        ]
+    )
+    body, _more, _nxt = _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT))
+    assert body == b"mine"
+    pull = json.loads(L.fig_unframe(dev.written[1])[1])
+    assert pull["params"]["spoolId"] == 5, "the round pulls the reader that its own request opened"
+
+
+def test_an_explicit_id_pair_is_sent_as_given():
+    dev = FakeAS11([_enc({"id": 31, "result": {"spoolId": 5}}), _frag(0, b"x", "SPOOL_COMPLETE_NO_MORE_DATA")])
+    _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT, start_id=31, pull_id=32))
+    assert _sent_ids(dev) == [31, 32]
+    assert next(P._SPOOL_RPC_IDS) == 14, "an explicit pair takes no id from the count"
+
+
+def _frag_of(spool_id, seq, data, status):
+    p = {"seq": seq, "status": status, "data": base64.b64encode(data).decode()}
+    if spool_id is not None:
+        p["spoolId"] = spool_id
+    return _enc({"jsonrpc": "2.0", "method": "SpoolFragment", "params": p})
+
+
+def test_a_fragment_of_a_different_reader_is_skipped():
+    dev = FakeAS11(
+        [
+            _enc({"id": 14, "result": {"spoolId": 5}}),
+            _frag_of(7, 0, b"FOREIGN", "SPOOL_COMPLETE_NO_MORE_DATA"),  # the end of an earlier reader
+            _frag_of(5, 0, b"mine", "SPOOL_COMPLETE_NO_MORE_DATA"),
+        ]
+    )
+    body, _more, _nxt = _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT))
+    assert body == b"mine"
+
+
+def test_a_fragment_that_names_no_reader_is_read_as_before():
+    dev = FakeAS11(
+        [_enc({"id": 14, "result": {"spoolId": 5}}), _frag_of(None, 0, b"plain", "SPOOL_COMPLETE_NO_MORE_DATA")]
+    )
+    body, _more, _nxt = _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT))
+    assert body == b"plain"
+
+
+# ── the id of a fragment is compared as text (board #20068) ──────────────────────────────────────────
+def _text_id_frag(spool_id):
+    p = {
+        "spoolId": spool_id,
+        "seq": 0,
+        "status": "SPOOL_COMPLETE_NO_MORE_DATA",
+        "data": base64.b64encode(b"x").decode(),
+    }
+    return _enc({"jsonrpc": "2.0", "method": "SpoolFragment", "params": p})
+
+
+@pytest.mark.parametrize("opened, named", [(5, "5"), ("5", 5)])
+def test_a_fragment_of_this_reader_is_read_when_one_id_is_text_and_one_is_a_number(opened, named):
+    dev = FakeAS11([_enc({"id": 14, "result": {"spoolId": opened}}), _text_id_frag(named)])
+    got = _run(
+        P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT, start_id=14, pull_id=15)
+    )
+    assert got[0] == b"x" and got[1] is False

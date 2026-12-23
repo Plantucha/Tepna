@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 
 import base64
+import itertools
 import json
 import re as _re
 
@@ -166,9 +167,18 @@ async def get_items(write, recv_frame, seal, unseal, names, *, rpc_id=17):
 # Terminal spool statuses (rpc_protocol.md §SpoolFragment).
 _ROUND_DONE = ("SPOOL_COMPLETE_MORE_DATA_PENDING", "SPOOL_COMPLETE_NO_MORE_DATA")
 
+# ONE ID FOR EACH SPOOL REQUEST (board #19366, U23-2). Each round used the ids 14 and 15. A round that
+# stopped on a timeout left its StartSpool reply on the link, and the next round on the same link read
+# that reply as its own, because the id was equal. It then pulled the reader of the earlier type and
+# committed those bytes under the later type. A reply whose id belongs to no open request is skipped by
+# `_await_result`, so a different id for each request is the full repair for the reply. The count starts
+# above each fixed id of this module (10 to 18).
+SPOOL_RPC_ID_FIRST = 100
+_SPOOL_RPC_IDS = itertools.count(SPOOL_RPC_ID_FIRST)
+
 
 async def pull_spool_round(
-    write, recv_frame, seal, unseal, spool_type, from_dt, *, start_id=14, pull_id=15, max_spool_size=None
+    write, recv_frame, seal, unseal, spool_type, from_dt, *, start_id=None, pull_id=None, max_spool_size=None
 ):
     """Pull ONE spool round. Returns (data_bytes, more_pending, next_from_dt).
 
@@ -176,7 +186,15 @@ async def pull_spool_round(
     reader; PullSpoolFragments drives SpoolFragment notifications whose Base64 `data` is reassembled
     until a terminal status. The data-carrying fragments MUST arrive as the run `0 … n-1`; anything
     else raises rather than joining, so a lost notification can never commit a short body.
+
+    `start_id` and `pull_id` default to a new id for each request (see `_SPOOL_RPC_IDS`). A fragment that
+    names a `spoolId` other than the reader this round opened belongs to a different round, and it is
+    skipped. A fragment that names no `spoolId` is read as before.
     """
+    if start_id is None:
+        start_id = next(_SPOOL_RPC_IDS)
+    if pull_id is None:
+        pull_id = next(_SPOOL_RPC_IDS)
     # `max_spool_size` reaches the wire from the box config (WU8). `None` keeps `as11_link`'s own
     # shipped number, which is the single place that holds one.
     await _send_enc(write, seal, L.start_spool(spool_type, from_dt, max_spool_size=max_spool_size, rpc_id=start_id))
@@ -212,6 +230,11 @@ async def pull_spool_round(
         if msg.get("method") != "SpoolFragment":
             continue  # the PullSpoolFragments {spoolId} echo, a HeartBeat, etc.
         p = msg["params"]
+        # The two ids are compared as text (board #20068). No record in the repo shows the type of
+        # `spoolId` in a fragment, and a text id never equals a number id in Python. A device that
+        # sent one would have each of its fragments skipped, and the pull would stop on a timeout.
+        if str(p.get("spoolId", spool_id)) != str(spool_id):
+            continue  # a fragment of a reader that this round did not open
         status = p["status"]
         if status == "ERROR_DATA_UNAVAILABLE":
             raise As11Error(f"spool {spool_type}: data unavailable")

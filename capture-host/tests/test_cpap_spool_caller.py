@@ -738,3 +738,106 @@ def test_a_caller_that_names_no_identity_writes_NULL_not_a_made_up_unit():
 
     _run(_cycle(_Link(), sync=_sync))
     assert seen["device"] is None and seen["session"] is None, seen
+
+
+# ── a value that is no number is a refusal that names the flag (board #19366, N2) ────────────────────
+@pytest.mark.parametrize("key", ["at_hour", "window_h"])
+@pytest.mark.parametrize("bad", [None, "ten", [10]])
+def test_an_hour_that_is_no_number_refuses_and_names_the_flag(key, bad):
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, key: bad}}})
+    assert a == {
+        "armed": False,
+        "why": f"cpap.spool_pull.{key}={bad!r} is not a whole number",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+def test_a_number_in_a_string_arms_as_before():
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": "9", "window_h": "3"}}})
+    assert a == {"armed": True, "why": "", "at_hour": 9, "window_h": 3}
+
+
+# ── the edges of the arming rule (the mutation run of this change) ───────────────────────────────
+def _armed(at_hour, window_h, harvest_at=None):
+    """The arming of one spool window. `harvest_at` enables the Wi-Fi harvest at that hour."""
+    cpap = {} if harvest_at is None else {"enabled": True, "at_hour": harvest_at}
+    return C.spool_arming({"cpap": {**cpap, "spool_pull": {"enabled": True, "at_hour": at_hour, "window_h": window_h}}})
+
+
+@pytest.mark.parametrize("hour", [0, 23])
+def test_the_first_and_the_last_hour_of_the_day_arm(hour):
+    assert _armed(hour, 1) == {"armed": True, "why": "", "at_hour": hour, "window_h": 1}
+
+
+def test_an_hour_below_zero_refuses():
+    a = _armed(-1, 1)
+    assert a["armed"] is False and a["why"] == "cpap.spool_pull.at_hour=-1 is not an hour 0-23"
+
+
+def test_a_window_of_one_hour_arms():
+    assert _armed(9, 1) == {"armed": True, "why": "", "at_hour": 9, "window_h": 1}
+
+
+def test_the_harvest_hour_of_the_config_is_the_hour_the_rule_reads():
+    """A harvest at 05 is not the default 13. The spool window at 05 collides, and the one at 13 does not."""
+    a = _armed(5, 1, harvest_at=5)
+    assert a["armed"] is False and "at hour(s) 05 " in a["why"]
+    assert _armed(13, 1, harvest_at=5)["armed"] is True
+
+
+def test_the_harvest_window_is_two_hours_long():
+    a = _armed(14, 1, harvest_at=13)
+    assert a["armed"] is False and "at hour(s) 14 " in a["why"]
+    assert _armed(15, 1, harvest_at=13) == {"armed": True, "why": "", "at_hour": 15, "window_h": 1}
+
+
+# ── an hour is a whole number or a refusal (board #20068) ────────────────────────────────────────────
+@pytest.mark.parametrize("key", ["at_hour", "window_h"])
+@pytest.mark.parametrize("bad", [float("inf"), 9.7, -0.5])
+def test_an_infinite_hour_or_an_hour_with_a_fraction_refuses_and_names_the_flag(key, bad):
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, key: bad}}})
+    assert a == {
+        "armed": False,
+        "why": f"cpap.spool_pull.{key}={bad!r} is not a whole number",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+def test_a_float_hour_with_no_fraction_arms_at_that_hour():
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": 9.0, "window_h": 3.0}}})
+    assert a == {"armed": True, "why": "", "at_hour": 9, "window_h": 3}
+    assert type(a["at_hour"]) is int and type(a["window_h"]) is int
+
+
+def test_a_text_hour_of_digits_arms_as_before():
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": "9"}}})
+    assert a["armed"] is True and a["at_hour"] == 9
+
+
+@pytest.mark.parametrize("bad", [None, "noon", 12.5, float("inf")])
+def test_a_harvest_hour_that_is_no_whole_number_refuses_and_names_its_flag(bad):
+    cfg = {"cpap": {"enabled": True, "at_hour": bad, "spool_pull": {"enabled": True, "at_hour": 3}}}
+    assert C.spool_arming(cfg) == {
+        "armed": False,
+        "why": f"cpap.at_hour={bad!r} is not a whole number",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+def test_a_harvest_with_no_stated_hour_is_checked_at_hour_13():
+    spool = {"enabled": True, "at_hour": 13, "window_h": 1}
+    clash = C.spool_arming({"cpap": {"enabled": True, "spool_pull": spool}})
+    assert clash["armed"] is False and "overlaps the Wi-Fi harvest window at hour(s) 13" in clash["why"]
+    assert C.spool_arming({"cpap": {"enabled": True, "spool_pull": {**spool, "at_hour": 9}}})["armed"] is True
+
+
+@pytest.mark.parametrize("bad", [True, False])
+def test_a_bool_is_no_hour(bad):
+    """`true` is 1 for `int`, so the pull was armed at hour 1 (board #20104)."""
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": bad}}})
+    assert (a["armed"], a["why"]) == (False, f"cpap.spool_pull.at_hour={bad!r} is not a whole number")
+    cfg = {"cpap": {"enabled": True, "at_hour": bad, "spool_pull": {"enabled": True, "at_hour": 3}}}
+    assert C.spool_arming(cfg)["why"] == f"cpap.at_hour={bad!r} is not a whole number"

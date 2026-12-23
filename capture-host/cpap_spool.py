@@ -172,12 +172,15 @@ def committed_rows(rows: list[dict]) -> list[dict]:
     #     before it and pulls that round again.
     #   * P-2 · `round`, when present, must be a dict. `_row_key` reads `row.get("round", {}).get(...)`, and
     #     on a list or a str that second `.get` stops with an AttributeError.
+    #   * `round_seq` must be an int (board #19366, N3). `sync_spool` adds 1 to the last one, and a str
+    #     or a null there stopped each pass with a TypeError. A bool is an int in Python and is no count.
     return [
         r
         for r in rows
         if isinstance(r, dict)
         and isinstance(r.get("committed_cursor"), str)
-        and "round_seq" in r
+        and isinstance(r.get("round_seq"), int)
+        and not isinstance(r.get("round_seq"), bool)
         and isinstance(r.get("round", {}), dict)
     ]
 

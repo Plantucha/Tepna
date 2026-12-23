@@ -11,6 +11,7 @@ import os
 import tempfile
 
 import capture
+import pytest
 import spool_marker
 
 ARMED = {"cpap": {"spool_pull": {"enabled": True}}}
@@ -968,3 +969,54 @@ def test_the_wiring_reads_the_serial_PER_PULL(tmp_path, monkeypatch):
     ident = {"FlowGenerator": {"IdentificationProfiles": {"Product": {"SerialNumber": "SN-9"}}}}
     (d / "Identification.json").write_text(json.dumps(ident))
     assert device_of() == "SN-9"
+
+
+# ── the window pull waits for the Summary record (board #19366, U23-1) ───────────────────────────────
+def test_a_window_pull_waits_out_the_delay_after_a_therapy_end():
+    """The therapy ended 200 s ago and the window is open. The pull at the next minute read the device
+    before it wrote the Summary record, and it then cleared the trigger for the pull that would wait."""
+    calls, states = _drive(hour=10, end_mono=800.0, after_therapy_s=300.0, ticks=3)
+    assert calls == [], "200 s is inside the 300 s that the device needs"
+    assert capture._CPAP_THERAPY_END["mono"] == 800.0, "a deferral keeps the trigger"
+    assert states[-1] == {
+        "state": "waiting",
+        "detail": "the window pull waits for the Summary record after the therapy end",
+    }
+
+
+def test_the_deferred_window_pull_keeps_the_day(tmp_path):
+    marker = str(tmp_path / "M.txt")
+    _drive(hour=10, end_mono=800.0, after_therapy_s=300.0, ticks=2, marker_path=marker)
+    assert not os.path.exists(marker), "no attempt, so no day on record"
+    calls, _ = _drive(hour=10, end_mono=700.0, after_therapy_s=300.0, ticks=1, marker_path=marker)
+    assert len(calls) == 1, "at 300 s the window pull runs"
+    assert capture._CPAP_THERAPY_END["mono"] is None, "and it consumes the trigger"
+
+
+def test_the_window_pull_waits_the_default_when_the_post_therapy_pull_is_off():
+    calls, _ = _drive(hour=10, end_mono=800.0, after_therapy_s=None, ticks=2)
+    assert calls == [], "the device needs the time, with or without the post-therapy pull"
+    calls, _ = _drive(hour=10, end_mono=700.0, after_therapy_s=None, ticks=1)
+    assert len(calls) == 1
+
+
+def test_a_window_pull_with_no_therapy_end_does_not_wait():
+    calls, _ = _drive(hour=10, end_mono=None, after_therapy_s=300.0, ticks=1)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "end_mono, after_s, now_mono, early",
+    [
+        (None, 300.0, 1000.0, False),
+        (800.0, 300.0, 1000.0, True),
+        (700.0, 300.0, 1000.0, False),  # the limit: 300 s is sufficient, as for the post-therapy pull
+        (700.5, 300.0, 1000.0, True),
+        (701.0, None, 1000.0, True),  # the default 300 s
+        (700.0, None, 1000.0, False),
+        (900.0, 60.0, 1000.0, False),  # the configured wait, not the default
+        (950.0, 60.0, 1000.0, True),
+    ],
+)
+def test_window_pull_too_early(end_mono, after_s, now_mono, early):
+    assert capture._window_pull_too_early(end_mono, after_s, now_mono) is early
