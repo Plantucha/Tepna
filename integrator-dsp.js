@@ -5580,19 +5580,23 @@ function _rateCorr(serA, serB, spec) {
   return { n: n, r: saa > 1e-9 && sbb > 1e-9 ? sab / Math.sqrt(saa * sbb) : null };
 }
 /* The shift that the rate itself likes best, in steps of one window. "Better than no shift" is not "right": a
-   wrong shift of 54 min also improves a clock that is 40 min wrong. At the end of the range the true best can
-   lie outside it, so `edge` says that the search found no answer. */
+   wrong shift of 54 min also improves a clock that is 40 min wrong. The true best can lie outside the steps that
+   have a reading. The range ends at 120 min, and two records with a short overlap end it before that. So `edge`
+   is true when a step beside the best has no reading, and it says that the search found no answer. */
 function _ownBestShift(serA, serB, spec) {
-  var best = /** @type {any} */ (null);
+  var best = /** @type {any} */ (null),
+    read = /** @type {any} */ ({});
   for (var s = -SHIFT_SEARCH_SEC; s <= SHIFT_SEARCH_SEC; s += SHIFT_STEP_SEC) {
     var r = _rateCorr(_movedSeries(serA, s * 1000), serB, spec).r;
     if (r == null) continue;
+    read[s] = true;
     if (!best || r > best.r || (r === best.r && Math.abs(s) < Math.abs(best.sec))) best = { sec: s, r: r };
   }
-  return best ? { sec: best.sec, edge: Math.abs(best.sec) === SHIFT_SEARCH_SEC } : null;
+  return best ? { sec: best.sec, edge: !read[best.sec - SHIFT_STEP_SEC] || !read[best.sec + SHIFT_STEP_SEC] } : null;
 }
 /* Each record of `node` against each partner record, before and after `offsetSec`. `skip` holds the nodes that
-   have a proposed shift of their own, because two moving clocks cannot test each other. */
+   have a proposed shift of their own, because two moving clocks cannot test each other. A partner with a clock
+   reset or a recorded seam cannot judge either: `detectClockSkew` leaves the same records out of the fit. */
 function testClockShift(recs, node, offsetSec, skip) {
   var tests = /** @type {any[]} */ ([]);
   var usable = function (r) {
@@ -5601,7 +5605,7 @@ function testClockShift(recs, node, offsetSec, skip) {
   (recs || []).forEach(function (r) {
     if (!usable(r) || r.node !== node) return;
     recs.forEach(function (o) {
-      if (!usable(o) || o.node === node || (skip && skip[o.node])) return;
+      if (!usable(o) || o.node === node || (skip && skip[o.node]) || o.rtcResetSuspect === true || _recHasRecordedSeam(o)) return;
       [
         { key: 'hr', spec: HR_SPEC },
         { key: 'resp', spec: RESP_SPEC }

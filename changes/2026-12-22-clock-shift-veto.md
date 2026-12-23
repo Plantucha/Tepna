@@ -10,3 +10,5 @@ The Integrator no longer moves the events of a device on the word of the event f
 The page names each shift that it did not apply, with the reason. It also says that the events of two devices can stand on different clocks. The export holds each refused shift with its tests.
 
 A shift that a rate confirmed moves the whole record, and so does a shift from a clock readback of the ring. A pooled shift that no rate confirmed moves the events only, and the heart rate stays on its own clock.
+
+A recording with a clock reset or a recorded seam does not judge a shift of another device. A best shift with no reading beside it confirms nothing, because two recordings with a short overlap can end the search too early.

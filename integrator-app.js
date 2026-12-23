@@ -61,8 +61,9 @@
     }
     /* The one line a reader needs when NOTHING came back: the pass ran, it refused, and the quiet
        above is refusal rather than agreement. Only when no finding survived, because a night with
-       both a finding and a veto already shows the reader that the pass spoke. */
-    if (vetoes.length && !(cs.findings && cs.findings.length) && !(cs.unattributed && cs.unattributed.length)) {
+       both a finding and a veto already shows the reader that the pass spoke. A refused shift is a
+       finding of the pass too, and `skewRefusedLines` names it. */
+    if (vetoes.length && !(cs.findings && cs.findings.length) && !(cs.unattributed && cs.unattributed.length) && !(cs.refused && cs.refused.length)) {
       out.push('\u23f1 The clock-skew pass compared nothing after excluding ' + vetoes.length + ' recording(s), so the absence of a correction above is NOT agreement between the clocks.');
     }
     return out;
@@ -108,10 +109,13 @@
     cs.applied.forEach(function (a) {
       if (!a || !a.node || a.confirmed !== false) return;
       var why = {
-        'nothing-can-test-the-shift': 'no breathing rate on this night can test it',
+        'nothing-can-test-the-shift': 'this check found no pair of rates that it can use',
+        'heart-rate-cannot-tell': 'the heart rates cannot decide',
+        'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+        'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
         'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size'
       };
-      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || 'the breathing rates cannot decide') + '.');
+      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || a.notConfirmedReason || 'no reason stated') + '.');
     });
     return out;
   }
@@ -192,7 +196,7 @@
       'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size',
       'heart-rate-cannot-tell': 'the heart rates cannot decide',
       'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
-      'nothing-can-test-the-shift': 'no heart rate or breathing rate on this night can test it'
+      'nothing-can-test-the-shift': 'this check found no pair of rates that it can use'
     };
     return ((cs && cs.refused) || []).map(function (r) {
       var abs = Math.abs(r.offsetSec);
