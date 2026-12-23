@@ -48,7 +48,7 @@ def fault(path: str, rows: int | None) -> str | None:
 def counter_fault(path: str, rows: int) -> str | None:
     """`fault` for the packet-counter sidecar of a raw file of `rows` packets, in the same words. That form
     counts packets, and the first packet of an episode has no packet before it: it is `unexamined`, and it
-    is accounted for. Held on 52 of 52 archived files, nights 2026-12-01 to 2026-12-22."""
+    is accounted for. Held on 52 of 52 archived files, nights 2026-12-01 to 2026-12-23."""
     if not os.path.exists(path):
         return "absent"
     with open(path, "rb") as fh:
