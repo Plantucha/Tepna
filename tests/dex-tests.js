@@ -150051,6 +150051,33 @@
 
       var app = env.sources && env.sources['integrator-app.js'];
       T.ok('XL-2 · the import line of the app reads the count', !!app && app.indexOf('if (li.undated)') >= 0, app ? '' : 'integrator-app.js is not readable in this lane');
+      /* The shipped `ingestJSON` runs here on the real store, so each line is read as the page prints it. */
+      if (app) {
+        var from = app.indexOf('  function ingestJSON(');
+        var body = app.slice(from, app.indexOf('\n  }\n', from) + 4);
+        var stubD = {
+          normalizeFile: function () {
+            return { recs: [], warnings: [] };
+          }
+        };
+        var importLines = function (json) {
+          var w = [];
+          new Function('WARN', 'D', 'L', 'RECS', 'window', 'CrossNightEnvelope', 'var _longDirty = false;\n' + body + '\nreturn ingestJSON;')(w, stubD, L, [], {}, undefined)(json, 'day.json');
+          return w.join('\n');
+        };
+        L.clear();
+        var first = importLines(file([item(1, 12, 50)], REC));
+        T.ok('XL-1 · the page · a first import absorbs one row', /absorbed 1 day-summary row /.test(first) && !/nothing changed/.test(first), first);
+        var earlier = importLines(file([item(1, 7, 40)], REC));
+        T.eq('XL-1 · the page · an earlier reading raises the left-out count', pt().dropped, 1);
+        T.ok('XL-1 · the page · …so its import does not say that nothing changed', !/nothing changed/.test(earlier) && /1 reading\(s\) left out/.test(earlier), earlier);
+        var repeat = importLines(file([item(1, 7, 40)], REC));
+        T.ok('XL-1 · the page · the same earlier reading again says that nothing changed', /absorbed 0 day-summary rows/.test(repeat) && /so nothing changed\./.test(repeat), repeat);
+        T.eq('XL-1 · the page · …and the count stays', pt().dropped, 1);
+        var noDate = importLines(file([{ t0Ms: null, date: null, values: { rmssd: 44 } }], REC));
+        T.ok('XL-2 · the page · an item with no date is named', /1 recording has no usable date/.test(noDate), noDate);
+        L.clear();
+      }
     });
 
     group('Integrator longitudinal — synthetic filter', 'integrator-longitudinal', function (T) {
