@@ -74,6 +74,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { dropCallerGitEnv } from './git-env.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
@@ -342,6 +343,7 @@ export function runFolder({ folder, dest = DEFAULT_DEST, allowFewer = false }) {
   }
   let eligible = manifest.files.length;
   const nights = manifest.source.nights;
+  const before = snapshotNights(folder);
   if (!nights.length) return stop('NOT_RUN', 'the fold folder holds no stamped night, so there is nothing to copy', eligible);
   const why = nasReady(dest);
   if (why) return stop('NOT_RUN', why, eligible);
@@ -363,6 +365,11 @@ export function runFolder({ folder, dest = DEFAULT_DEST, allowFewer = false }) {
     const latest = { schema: LATEST_SCHEMA, snapshot: manifest.snapshot, nights: nights.length, files: eligible, manifestSha256: sha256(manifestText(manifest)) };
     writeOnce(join(dest, 'LATEST.json'), Buffer.from(JSON.stringify(latest, null, 1) + '\n'));
   }
+  /* The nights this run walked, held against the folder as it is now: a fold that runs during the copy shows here. */
+  const population = populationVerdict(before, snapshotNights(folder), { tool: 'tools/trio-to-nas.mjs', evidence: ['tools/trio-to-nas.mjs'] });
+  const rule = ruleLine(population);
+  if (rule) lines.push(rule);
+  lines.push(`POPULATION ${JSON.stringify(population)}`);
   const result = {
     snapshot: join(dest, manifest.snapshot),
     nights: nights.length,
@@ -553,6 +560,8 @@ function selftest() {
     const f1 = go();
     ok(f1.exit === 0 && f1.verdict.result.written === 4 && f1.verdict.result.nights === 2, 'folder: first copy writes each file');
     const snap1 = latest().snapshot;
+    const pop1 = JSON.parse(f1.lines.find((l) => l.startsWith('POPULATION ')).slice(11));
+    ok(pop1.status === 'PASS' && pop1.population.eligible === 2, 'folder: the run reports the nights that it walked');
     ok(f1.verdict.evidence[1] === join(fdest, snap1, 'MANIFEST.json') && latest().nights === 2 && existsSync(join(fdest, snap1, 'MANIFEST.json')), 'folder: LATEST.json names the snapshot');
     ok(!readFileSync(join(fdest, snap1, 'MANIFEST.json'), 'utf8').includes(base), 'folder: the manifest names no host path');
     const f2 = go();
