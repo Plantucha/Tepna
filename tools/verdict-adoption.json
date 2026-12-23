@@ -2144,6 +2144,18 @@
    },
    "note": "FUSION-REPORTS 2b. It reads the published files of each night, and it compares the last 28 days of four figures with the 28 days before. PASS means that each figure has a comparison. SHORTFALL names each figure that has none. A figure that moved is a finding in the result and no status. `--verdict-sample` decides over planted nights with one step and one short figure, and it reads SHORTFALL."
   },
+  "tools/oxydex-event-study.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/oxydex-event-study.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for each family of OxyDex event indices on each primary set (gate `oxydex-event-study-<family>-<set>`): the count of pre-stated gates that the shipped hypoxic burden, periodic-breathing index, Cheyne-Stokes score and clustering index miss against the event scoring of a sleep laboratory. The method is in the pre-statement of the study; the tool opens no record before that text holds its stamps. Population = records scored of records expected, so a partial set reads UNKNOWN and never PASS. The sample reads made-up numbers. The tool changes no code under test and writes no file. scope: internal."
+  },
   "tools/timing-disruptors.mjs": {
    "bin": "decides",
    "status": "adopted",
