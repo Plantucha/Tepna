@@ -806,7 +806,7 @@ def test_a_session_states_its_clamped_samples_in_the_log_and_beside_the_file(tmp
     said = [r.getMessage() for r in caplog.records if "EDF ra" in r.getMessage()]
     assert said == [
         "CPAP EDF sink: a batch holds 2 flow and 1 pressure sample(s) outside the EDF range — the file carries "
-        "the rail value for each; the raw record keeps the true one",
+        "the rail value for each; a raw record, if the box keeps one, holds the true one",
         "CPAP EDF sink: 3 flow and 4 pressure of 75 sample(s) sit at the EDF rail, not at their true value",
     ]
 
@@ -833,3 +833,76 @@ def test_the_count_reads_the_SCALED_flow_not_the_raw_unit(tmp_path):
     sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True, flow_to_lps=lambda v: v / 60.0)
     _run(sink, 2, flow=60.0)
     assert (sink.clamped_flow, sink.clamped_press) == (0, 0)
+
+
+# ── the two channels stay one length ─────────────────────────────────────────────────────────────────
+
+
+def _pair_batch(flow, press):
+    return {
+        "start_time": "2026-08-23T22:15:03.000Z",
+        "interval_ms": 40,
+        "channels": {"PatientFlow": flow, "MaskPressure": press},
+    }
+
+
+def _pair_sink(tmp_path):
+    import cpap_edf_writer as W
+
+    sink = W.EdfSink(str(tmp_path / "x"), "SER")
+    sink.open({}, 25.0)
+    return sink
+
+
+def _pair_signals(sink):
+    import cpap_edf
+
+    with open(sink.path, "rb") as fh:
+        return cpap_edf.read_edf(fh.read()).signals
+
+
+@pytest.mark.parametrize("n_flow, n_press", [(50, 45), (45, 50)])
+def test_a_batch_of_two_lengths_is_skipped_for_both_channels(tmp_path, caplog, n_flow, n_press):
+    """Case A of the finding: the short channel ran 5 samples early for the rest of the night."""
+    sink, clean = _pair_sink(tmp_path / "a"), _pair_sink(tmp_path / "b")
+    good = _pair_batch([0.1] * 50, [5.0] * 50)
+    late = _pair_batch([0.4] * 50, [9.0] * 50)
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        for b in (good, _pair_batch([0.2] * n_flow, [7.0] * n_press), late):
+            sink.on_batch(b)
+        for b in (good, late):
+            clean.on_batch(b)
+        sink.close()
+        clean.close()
+    assert (sink.unpaired_batches, clean.unpaired_batches) == (1, 0)
+    assert [r.getMessage() for r in caplog.records] == [
+        f"CPAP EDF sink: a batch carried {n_flow} flow and {n_press} pressure samples — skipped for both so the "
+        "channels stay aligned (1 unpaired batch(es) so far)"
+    ]
+    assert [s.samples for s in _pair_signals(sink)] == [s.samples for s in _pair_signals(clean)]
+
+
+@pytest.mark.parametrize("longer", ["_flow_dig", "_press_dig"])
+def test_close_writes_the_paired_part_when_the_totals_differ(tmp_path, caplog, longer):
+    """Case B: `build_brp` refused the two lengths, so the session had no final file. 1500 samples are one
+    record, so the extra samples cross a record edge."""
+    sink = _pair_sink(tmp_path)
+    sink.on_batch(_pair_batch([0.1] * 1500, [5.0] * 1500))
+    getattr(sink, longer).extend([1] * 7)
+    with caplog.at_level(logging.ERROR, logger="tepna.cpap"):
+        sink.close()
+    flow, press = (1507, 1500) if longer == "_flow_dig" else (1500, 1507)
+    assert [r.getMessage() for r in caplog.records] == [
+        f"CPAP EDF sink: the session holds {flow} flow and {press} pressure samples — the file carries the first "
+        "1500 of each, and the rest has no pair"
+    ]
+    assert os.listdir(os.path.dirname(sink.path)) == [os.path.basename(sink.path)], "no .part stays behind"
+    assert [len(s.samples) for s in _pair_signals(sink)[:2]] == [1500, 1500]
+
+
+def test_close_writes_no_file_when_no_sample_has_a_pair(tmp_path):
+    sink = _pair_sink(tmp_path)
+    sink.on_batch(_pair_batch([], []))
+    sink._press_dig.append(1)
+    sink.close()
+    assert not os.path.exists(sink.path)

@@ -272,7 +272,7 @@ RATCHET = {
     "cpap_clock_companion.py": 6,
     "cpap_continuity.py": 1,
     "cpap_edf.py": 0,
-    "cpap_edf_writer.py": 7,
+    "cpap_edf_writer.py": 6,
     # cpap_ingest.py is NEW at 1 on 2026-11-09 (residue
     # 2026-11-08-cpap-transport-overflow-has-no-live-writer): nulling `GapCounters.overflow` put
     # `BoundedIngestQueue.offer` in the gate's scope, which surfaced `> self.max_depth` ->

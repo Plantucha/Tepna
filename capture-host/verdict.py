@@ -162,6 +162,20 @@ def unknown(*, gate: str, criterion: dict, evidence: list, tool: str, exc: BaseE
     )
 
 
+def _is_finite(x) -> bool:
+    """A number that JSON can carry. A bool is no number here, and NaN and the infinities have no token."""
+    return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x)
+
+
+def _non_finite_at(x, at: str) -> str | None:
+    """The path of the first NaN or infinity inside `x`, or None. `json.dump` writes such a value as the
+    bare token `NaN` or `Infinity`, and `JSON.parse` then refuses the whole file."""
+    if isinstance(x, float) and not math.isfinite(x):
+        return at
+    items = x.items() if isinstance(x, dict) else enumerate(x) if isinstance(x, (list, tuple)) else ()
+    return next((hit for k, v in items if (hit := _non_finite_at(v, f"{at}.{k}"))), None)
+
+
 def _check_threshold(crit: dict, status: str) -> None:
     """Refuse a criterion whose threshold is no test. A null threshold is a stated absence: it is legal
     only under a status that judges nothing, and it carries its reason (§∅)."""
@@ -174,13 +188,9 @@ def _check_threshold(crit: dict, status: str) -> None:
     if "thresholdReason" in crit:
         raise ValueError(f"criterion.thresholdReason explains a null threshold under {BANDLESS_STATUSES} only")
     if crit["direction"] == "within":
-        if not (
-            isinstance(thr, list)
-            and len(thr) == 2
-            and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in thr)
-        ):
-            raise ValueError("criterion.threshold for 'within' must be a [lo, hi] pair")
-    elif not isinstance(thr, (int, float)) or isinstance(thr, bool):
+        if not (isinstance(thr, list) and len(thr) == 2 and all(_is_finite(x) for x in thr)):
+            raise ValueError("criterion.threshold for 'within' must be a finite [lo, hi] pair")
+    elif not _is_finite(thr):
         raise ValueError("criterion.threshold must be a finite number")
 
 
@@ -211,6 +221,8 @@ def validate(obj: dict) -> None:
     _check_threshold(crit, st)
     if obj.get("result") is not None and not isinstance(obj["result"], dict):
         raise ValueError("result must be an object of measured quantities, or null")
+    if (bad := _non_finite_at(obj.get("result"), "result")) is not None:
+        raise ValueError(f"{bad} is not a finite number: an unmeasured quantity is null, with its reason")
     ev = obj.get("evidence")
     if not isinstance(ev, list) or not all(isinstance(e, str) and e for e in ev):
         raise ValueError("evidence must be a list of non-empty strings")
@@ -280,7 +292,7 @@ def _validate_contributions(c) -> None:
         if d is None:
             if not isinstance(i.get("reason"), str) or not i["reason"]:
                 raise ValueError(f"contributions input {i['key']!r} carries delta: null with no reason")
-        elif not isinstance(d, (int, float)) or isinstance(d, bool) or not math.isfinite(d):
+        elif not _is_finite(d):
             raise ValueError(f"contributions input {i['key']!r}: delta must be a finite number, or null with a reason")
     want = _shares([i["delta"] for i in inputs])
     if None in want:
