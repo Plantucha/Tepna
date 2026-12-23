@@ -110,11 +110,22 @@ export function referenceEpochs(labels) {
 /* ── the vote of the shipped function ───────────────────────────────────────────────────────────
    `accExtras` votes only on an epoch that has a stage of the heartbeat. The vote does not read the
    stage, so question 1 gives each epoch a placeholder stage. Question 2 passes the true stages. */
-export function voteNight(realm, { acc, fs, durSec, stages = null }) {
+/* The span that enters the shipped function: from the first label to the end of the last full
+   5-minute epoch of the hypnogram. The vote scales by the median and the 95th percentile of its
+   input, so motion outside the scored night must not enter. */
+export function labelSpan(labelStartMs, labelCount) {
+  if (!Number.isFinite(labelStartMs)) return { refused: 'the hypnogram has no start time' };
+  const epochs = Math.floor(labelCount / (EPOCH_SEC / LABEL_SEC));
+  if (epochs < 1) return { refused: 'the hypnogram has no full epoch' };
+  return { refused: null, t0Ms: labelStartMs, durSec: epochs * EPOCH_SEC };
+}
+export const cutToSpan = (acc, t0Ms, durSec) => acc.filter((r) => Number.isFinite(r.tsMs) && r.tsMs >= t0Ms && r.tsMs < t0Ms + durSec * 1000);
+
+export function voteNight(realm, { acc, fs, durSec, stages = null, t0Ms = null }) {
   const epochs = [];
   for (let t = 0; t + EPOCH_SEC <= durSec; t += EPOCH_SEC) epochs.push({ tMin: t / 60 });
   const st = stages || epochs.map((e) => ({ tMin: e.tMin, stage: 'N2' }));
-  const t0 = acc.length && Number.isFinite(acc[0].tsMs) ? acc[0].tsMs : null;
+  const t0 = Number.isFinite(t0Ms) ? t0Ms : acc.length && Number.isFinite(acc[0].tsMs) ? acc[0].tsMs : null;
   if (t0 == null) return { refused: 'the first sample has no stamp', rows: [], epochs: epochs.length };
   const ex = realm.ECGDSP.accExtras(acc, fs, t0, durSec, epochs, st);
   if (!ex) return { refused: 'the shipped function returned no result', rows: [], epochs: epochs.length };
@@ -439,16 +450,17 @@ export function verdictSample() {
 }
 
 /* ── made-up nights for the known-answer test ───────────────────────────────────────────────── */
-export function madeUpNight({ hours = 3, fs = 20, wakeEpochs = [], noise = 0.002, gap = null, seed = 1, gravity = [0, 0, 1] }) {
+export function madeUpNight({ hours = 3, fs = 20, wakeEpochs = [], strongEpochs = [], noise = 0.002, gap = null, seed = 1, gravity = [0, 0, 1] }) {
   const rnd = mulberry32(seed);
   const durSec = hours * 3600;
   const N = durSec * fs;
   const acc = new Array(N);
   const moving = new Set(wakeEpochs);
+  const strong = new Set(strongEpochs);
   for (let i = 0; i < N; i++) {
     const t = i / fs;
     const e = Math.floor(t / EPOCH_SEC);
-    const amp = moving.has(e) ? 0.25 : noise;
+    const amp = strong.has(e) ? 2.5 : moving.has(e) ? 0.25 : noise;
     const inGap = gap && t >= gap[0] && t < gap[1];
     acc[i] = {
       tsMs: 1700000000000 + Math.round(t * 1000),
@@ -600,6 +612,25 @@ export function selftest() {
     JSON.stringify(nG.rows.filter((r) => r.tMin >= 60 && r.tMin < 120).slice(0, 2))
   );
   ok('…and the table counts them and gives them no cell', tG.noVote + tG.abstained >= 12 && tG.a + tG.b + tG.c + tG.d <= 24, JSON.stringify(tG));
+  /* The span. A made-up recording starts 30 minutes before the first label, with strong motion
+     in those 30 minutes. Only the span of the labels must enter the shipped function. */
+  const pre = madeUpNight({ hours: 3.5, strongEpochs: [0, 1, 2, 3, 4, 5], wakeEpochs: wake.map((e) => e + 6), seed: 5 });
+  const span = labelSpan(pre.acc[0].tsMs + 1800000, labelsFor(3, wake).length + 4);
+  ok('the span goes from the first label to the end of the last full epoch', span.refused === null && span.t0Ms === pre.acc[0].tsMs + 1800000 && span.durSec === 10800, JSON.stringify(span));
+  ok('a hypnogram with no start time is refused', /no start time/.test(labelSpan(null, 360).refused || '') && /no full epoch/.test(labelSpan(0, 9).refused || ''));
+  const cut = cutToSpan(pre.acc, span.t0Ms, span.durSec);
+  ok('the cut keeps the samples of the span only', cut.length === 10800 * pre.fs && cut[0].tsMs === span.t0Ms, String(cut.length));
+  const tCut = tableOf(voteNight(realm, { acc: cut, fs: pre.fs, durSec: span.durSec, t0Ms: span.t0Ms }).rows, referenceEpochs(labelsFor(3, wake)));
+  ok('with the span of the labels the six wake epochs vote wake', tCut.a === 6 && tCut.b === 0 && tCut.c === 0, JSON.stringify(tCut));
+  const full = voteNight(realm, pre)
+    .rows.filter((r) => r.tMin >= 30)
+    .map((r) => ({ ...r, tMin: r.tMin - 30 }));
+  const tFull = tableOf(full, referenceEpochs(labelsFor(3, wake)));
+  ok('with the full recording the strong motion before the labels moves the scale, and wake votes are lost', tFull.a < 6, JSON.stringify(tFull));
+  /* The grid stays on the first label when the first samples are absent. */
+  const late = voteNight(realm, { acc: cut.slice(600 * pre.fs), fs: pre.fs, durSec: span.durSec, t0Ms: span.t0Ms });
+  const tLate = tableOf(late.rows, referenceEpochs(labelsFor(3, wake)));
+  ok('absent samples at the start do not move the grid', tLate.a === 6 && tLate.b === 0 && tLate.noVote + tLate.abstained >= 2, JSON.stringify(tLate));
   /* A night with no stamp is refused. */
   const nS = madeUpNight({ wakeEpochs: wake, hours: 1 });
   nS.acc[0] = { ...nS.acc[0], tsMs: null };
