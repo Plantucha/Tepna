@@ -730,11 +730,17 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* The class of the stability trend, for the tile, the pill and the table row. The class is a grade in
      words, and one of them names a glycemic risk, so a record that doubts its own beats prints none
      (Tern #21070). The slopes, the arrow and the series stay. The export keeps `classification`,
-     because it carries the low-confidence mark too. */
+     because it carries the low-confidence mark too. `surge` is the verdict on the surge density, for
+     the card note and its table row, under the same rule (Tern #21181). */
   function stabilityWords(r) {
-    const hs = r.hrvStab;
-    if (r.hrvLowConfidence) return { tile: '/h · low confidence', text: 'Not graded · low confidence' };
-    return { tile: hs.severity === 'good' ? 'stabilizing/h' : hs.severity === 'bad' ? 'rising/h' : 'flat/h', text: hs.classification };
+    const hs = r.hrvStab || {},
+      none = 'Not graded · low confidence';
+    if (r.hrvLowConfidence) return { tile: '/h · low confidence', text: none, surge: none };
+    return {
+      tile: hs.severity === 'good' ? 'stabilizing/h' : hs.severity === 'bad' ? 'rising/h' : 'flat/h',
+      text: hs.classification,
+      surge: r.surgeEsc ? r.surgeEsc.label : null
+    };
   }
 
   function renderKPI(r) {
@@ -1484,7 +1490,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
            <div class="gang-pill">${evBadge('bs²(ln RMSSD)')}bs² slope <b>${hs.var_lnRMSSD_slope}</b>/h</div>
            ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct == null ? `${esc.perHourThirds.join(' → ')} /h by thirds` : `${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night`}</div>` : ''}
          </div>
-         <div class="q-note" style="margin-top:8px">The within-night <b>trend</b> of ln(RMSSD) instability — not its mean — tracks glucose metabolism (Cohen's |d| &gt; 1.1). <b>Decreasing</b> overnight = progressive autonomic stabilization (favourable); <b>increasing</b> = persistent instability, a glycemic-risk signal. ${esc ? esc.label + '.' : ''} Informational — feeds the future GlucoDex node, not a diagnosis. <span style="opacity:.7">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
+         <div class="q-note" style="margin-top:8px">The within-night <b>trend</b> of ln(RMSSD) instability — not its mean — tracks glucose metabolism (Cohen's |d| &gt; 1.1). <b>Decreasing</b> overnight = progressive autonomic stabilization (favourable); <b>increasing</b> = persistent instability, a glycemic-risk signal. ${esc ? (r.hrvLowConfidence ? 'Surge density: ' : '') + stabilityWords(r).surge + '.' : ''} Informational — feeds the future GlucoDex node, not a diagnosis. <span style="opacity:.7">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
       $('stabilityCard').style.display = 'block';
     } else $('stabilityCard').style.display = 'none';
   }
@@ -2398,7 +2404,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     '%',
                     '<-20',
                     r.surgeEsc.escalationPct == null ? 'neutral' : r.surgeEsc.escalationPct > 40 ? 'bad' : r.surgeEsc.escalationPct < -20 ? 'ok' : 'warn',
-                    r.surgeEsc.label
+                    stabilityWords(r).surge
                   ]
                 ]
               : [])

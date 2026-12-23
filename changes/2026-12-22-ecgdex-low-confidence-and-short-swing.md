@@ -4,7 +4,7 @@ type: fixed
 brief: none
 ---
 
-ECGDex marks a record as low confidence when less than 60 % of it is usable, or when ECGDex replaced more than 20 % of its intervals. The HRV values stay, without a grade, and the hero states the reason. HRV Stability keeps its slopes, and it prints no class and no risk sentence for such a record. The export carries the same mark.
+ECGDex marks a record as low confidence when less than 60 % of it is usable, or when ECGDex replaced more than 20 % of its intervals. The HRV values stay, without a grade, and the hero states the reason. HRV Stability keeps its slopes, and it prints no class and no risk sentence for such a record. The verdict on the surge density is also absent there. The export carries the same mark.
 
 One signal dropout no longer fails the strap comparison. ECGDex keeps the beats of a strong slow breathing swing in a record of 2 to 5 minutes. The strap series now follows the same rule. A short record of noise or of an irregular rhythm keeps the old rule, so it can still get the mark. An irregular rhythm that changes slowly from beat to beat can still pass as a swing. In a longer record, such a rhythm can pass with no mark.
 

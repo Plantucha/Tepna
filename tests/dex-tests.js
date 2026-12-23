@@ -107151,6 +107151,31 @@
         );
         T.eq('CONTROL · stability · a clean record with a rising slope names its class', stabPage('bad', RISE, 0.05, false).words, ['rising/h', RISE, RISE]);
         T.eq('CONTROL · stability · …and with a falling slope', stabPage('good', FALL, -0.05, false).words, ['stabilizing/h', FALL, FALL]);
+        /* Lark #21142 R1 — the label of the surge density is a verdict too, under the card and in the row. */
+        var surgeAt = function (pct, label, low) {
+          var rr = Object.assign({}, ctrl, {
+            hrvLowConfidence: low,
+            hrvLowConfidenceReason: low ? 'R' : null,
+            hrvStab: { nWindows: 12, sigma_lnRMSSD_slope: 0, var_lnRMSSD_slope: 0, mean_lnRMSSD_slope: 0, classification: 'C', severity: 'warn', series: [] },
+            surgeEsc: { perHourThirds: [2, 3, 4], escalationPct: pct, label: label }
+          });
+          cap.renderSleep(rr);
+          var card = String(el('stabilityBody').innerHTML),
+            row;
+          cap.renderTable(rr);
+          // The structured rows, which the tidy CSV also reads: the range cell of this row holds a `<`.
+          row =
+            (win.__summaryRows || []).filter(function (x) {
+              return x[0] === 'Surge escalation';
+            })[0] || [];
+          return [(/glycemic-risk signal\. (.*?)\. Informational/.exec(card) || [])[1], row[5], /surge density ([^<]*)</.test(card) && RegExp.$1, row[1]];
+        };
+        var RISES = 'Surge density escalates overnight — instability signature',
+          EASES = 'Surge density eases overnight',
+          NONE = 'Not graded · low confidence';
+        T.eq('surge · a doubted record names no verdict in the note or the row, and keeps its figure', surgeAt(100, RISES, true), ['Surge density: ' + NONE, NONE, '+100% late-night', 100]);
+        T.eq('surge · …also when the density falls', surgeAt(-50, EASES, true), ['Surge density: ' + NONE, NONE, '-50% late-night', -50]);
+        T.eq('CONTROL · surge · a clean record names its verdict in both places', surgeAt(100, RISES, false), [RISES, RISES, '+100% late-night', 100]);
         T.eq('page at 45 ms in a record too short · no place has a colour', rmPage(45, true, { tier: 'ultra-short' }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         /* #20332 M1 · the hero and the bench card graded an SDNN from above 35 ms and the tile from 30 ms,
            so 32 ms was red in two places and amber in the third. */
