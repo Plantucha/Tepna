@@ -3,7 +3,7 @@ name: biome
 # BIOME-FORMATTER — Biome, CHECK-ONLY. The `biome` status check (this workflow) is the SOLE format + lint
 # gate; ESLint was fully RETIRED (.eslintrc + the npx eslint script + the old lint.yml shim all deleted;
 # `npm run lint` = biome). Two event modes, BOTH now enforce whole-tree-consistent format + the lint floor:
-#   • PR            → CHANGED-FILES-ONLY format + lint (`biome ci --changed`) — fast per-PR gate.
+#   • PR            → CHANGED-FILES-ONLY format + lint (`biome ci -- <files>`) — fast per-PR gate.
 #   • push / manual → WHOLE-TREE format + lint (`biome ci`). As of ARCHITECTURE-DEBT-REDUCTION §P4 the whole
 #                     tree is Biome-formatted and the biome.json formatter-override list is RETIRED, so the
 #                     on-push sweep is now `biome ci` (format + lint), not the old `biome lint`-only floor.
@@ -46,25 +46,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0            # full history so Biome can diff changed files vs the base branch
+          fetch-depth: 0            # full history, so git can list the changed files against the base branch
           filter: blob:none         # …without the old file contents; the diff below fetches the few it needs
       - uses: actions/setup-node@v7
         with:
           node-version: '20'
       - name: Install pinned Biome (devDependency; ships nothing)
         run: npm ci
-      # PR → format + lint on the CHANGED *.js/*.mjs only (the §B2-safe --changed gate: never demands a
+      # PR → format + lint on the CHANGED *.js/*.mjs only (the §B2-safe changed-files gate: never demands a
       # legacy file be reformatted just because a sibling PR touched it).
       - name: Biome format + lint-floor check — changed files (PR)
         if: github.event_name == 'pull_request'
         run: |
           BASE="${{ github.base_ref || 'main' }}"
           git fetch --no-tags origin "$BASE"
-          # Biome asks git for the changed files, and it reads a git that failed as "0 files", exit 0.
-          # This is the same diff first. It fetches the old contents that rename detection reads, and
-          # it stops the step when git cannot get them (board #20303).
-          git diff --name-only "origin/$BASE"...HEAD > /dev/null
-          npx @biomejs/biome ci --changed --since="origin/$BASE" --no-errors-on-unmatched
+          # Biome gets the list and does not ask git itself. `--changed` reads a git that failed as "0 files",
+          # exit 0 (board #20303). Here a git that failed stops the step. Biome skips each file that
+          # `biome.json` does not name, so the list holds all kinds of file.
+          git diff -z --name-only --diff-filter=d "origin/$BASE"...HEAD > "$RUNNER_TEMP/changed-files"
+          xargs -0 -r npx @biomejs/biome ci --no-errors-on-unmatched -- < "$RUNNER_TEMP/changed-files"
       # push to main / manual → the WHOLE-TREE format + lint gate. Since ARCHITECTURE-DEBT-REDUCTION §P4
       # reflowed the whole tree and retired the biome.json formatter-override list, whole-tree FORMAT is
       # now 0 errors (it was the override list that used to force this to lint-only). So the on-push sweep

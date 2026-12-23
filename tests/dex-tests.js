@@ -115743,30 +115743,31 @@
         T.eq('CONTROL · a filter of the next step does not count', full(job('') + '          filter: blob:none\n'), [['t', false]]);
         T.eq('CONTROL · a checkout with no depth is not a full one', full('  t:\n      - uses: actions/checkout@v7\n      - run: x\n'), []);
         var seen = 0,
-          heavy = [];
-        fs.readdirSync(dir)
-          .filter(function (f) {
-            return /\.yml$/.test(f);
-          })
-          .sort()
-          .forEach(function (f) {
-            full(fs.readFileSync(dir + '/' + f, 'utf8')).forEach(function (r) {
-              seen += 1;
-              if (!r[1]) heavy.push(f + '#' + r[0]);
-            });
+          heavy = [],
+          yml = fs
+            .readdirSync(dir)
+            .filter(function (f) {
+              return /\.yml$/.test(f);
+            })
+            .sort();
+        yml.forEach(function (f) {
+          full(fs.readFileSync(dir + '/' + f, 'utf8')).forEach(function (r) {
+            seen += 1;
+            if (!r[1]) heavy.push(f + '#' + r[0]);
           });
+        });
         T.ok('ANTI-VACUITY · the workflows hold ten or more full-history checkouts', seen >= 10, String(seen));
         T.eq('each heavy checkout stands in the list, and the list names no other job', heavy.sort().join('\n'), Object.keys(HEAVY).sort().join('\n'));
         /* A light clone gets an old content from the network at the time of the read. Biome reads a git that
-           failed as "0 files" and exits 0, so a `git diff` in the same step fails first. The two other
-           readers hold their legs in `stale-file.test.sh` and in the selftest of `secret-scan.mjs`. */
-        var guarded = function (text) {
-          return text.split(/^\s*- (?=name:|uses:|run:)/m).reduce(function (out, step) {
-            var code = step.replace(/^\s*#.*$/gm, ''),
-              at = code.search(/biome ci --changed/);
-            if (at >= 0) out.push(/^\s*git diff --name-only "origin\/\$BASE"\.\.\.HEAD > \/dev\/null$/m.test(code.slice(0, at)));
-            return out;
-          }, []);
+           failed as "0 files" and exits 0, so no workflow lets Biome ask git. The step itself runs in
+           `format.test.sh`. */
+        var asksGit = function (text) {
+          return text
+            .replace(/^\s*#.*$/gm, '')
+            .split('\n')
+            .filter(function (l) {
+              return /\bbiome\b.*\s--(changed|staged|since)\b/.test(l);
+            }).length;
         };
         /* `static` and `local-steps` run about 60 checks, and many read a `git show` that failed as "absent at
            the base". So the step that brings the contents of the base stands before the first check. */
@@ -115782,8 +115783,17 @@
         };
         T.eq('static brings the contents of the base before its first check', fetchFirst('tests.yml', 'static'), 'bash tools/fetch-compared-trees.sh origin/main "$PR_BASE_SHA" "$PR_HEAD_SHA"');
         T.eq('local-steps brings the contents of the base before its first check', fetchFirst('local-steps.yml', 'local-steps'), 'bash tools/fetch-compared-trees.sh');
-        T.eq('CONTROL · a diff in the step before is no guard', guarded('- run: |\n  git diff --name-only "origin/$BASE"...HEAD > /dev/null\n- run: npx biome ci --changed\n'), [false]);
-        T.eq('the changed-files run of Biome stands behind a git diff that can fail', guarded(fs.readFileSync(dir + '/format.yml', 'utf8')), [true]);
+        T.eq('CONTROL · a run that asks git is seen, and a comment is not', asksGit('  run: npx @biomejs/biome ci --changed --since=x\n  # biome ci --changed\n'), 1);
+        T.eq('the format step names Biome', /\bbiome ci\b/.test(fs.readFileSync(dir + '/format.yml', 'utf8')), true);
+        T.eq(
+          'no workflow lets Biome ask git for its file list',
+          yml
+            .filter(function (f) {
+              return asksGit(fs.readFileSync(dir + '/' + f, 'utf8'));
+            })
+            .join(','),
+          ''
+        );
       }
     });
 
