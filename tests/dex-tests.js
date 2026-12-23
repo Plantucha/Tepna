@@ -127178,6 +127178,23 @@
       var jit = lossy(202.77, 20, 0, 0, true, 0.1);
       T.ok('control · a clean 202.77 Hz file with jitter on its host stamps keeps its rate', Math.abs(jit.fs - 202.77) <= 0.5, jit.fs);
       T.eq('…and has no coverage note', jit.cov, null);
+      // A clock set back inside a block (Rook #20316): `back` seconds in every 5 s, on one of the two clocks.
+      var setBack = function (back, host) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < 30 * 60 * 25.35; i++) {
+          var sec = i / 25.35,
+            at = sec - back * Math.floor(sec / 5);
+          rows.push(new Date(T0 + Math.round(at * 1000)).toISOString().slice(0, 23) + ';' + (host ? '' : 800000000000000000n + BigInt(Math.round(at * 1e9))) + ';' + (i % 3) + ';0;1000');
+        }
+        var p = D.parseDeviceACC(rows.join('\n'));
+        return p.accFs;
+      };
+      [
+        ['1 s back in every 5 s, host stamps', setBack(1, true)],
+        ['0.2 s back in every 5 s, device clock', setBack(0.2, false)]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' · the rate stays the rate of the strap', Math.abs(c[1] - 25.35) <= 0.02, c[1]);
+      });
       // The two edges get the same note as the middle, and the reason stands beside a refused epoch only.
       var lateStart = night(0, 10),
         earlyEnd = night(170, 180);

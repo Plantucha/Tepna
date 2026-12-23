@@ -10262,8 +10262,10 @@
      with a loss in most blocks, no median over the blocks can remove it. On the device clock the limit
      is 1.5 median steps, because one lost row makes a step of two (Tern #20318). On host stamps the
      arrival jitter alone makes such steps, so there a loss is above two median steps and longer than
-     0.5 s, and a shorter loss on host stamps still lowers the rate. A stamp that steps back starts a new block, and
-     a row with no stamp counts as a row. */
+     0.5 s, and a shorter loss on host stamps still lowers the rate. A step back makes the sum smaller
+     and the rate larger, so it is left out above the same floor. Below 0.5 s on host stamps it stays:
+     it is one half of the jitter, and without it a clean 202.77 Hz file reads 185. A stamp before the
+     start of its block starts a new block, and a row with no stamp counts as a row. */
   function _accBlockRate(rows, onDevice) {
     var rates = [],
       floorMs = onDevice ? 0 : 500,
@@ -10283,7 +10285,7 @@
         count = 0,
         sum = 0;
       for (var k = 0; k < dt.length; k++) {
-        if (lim > 0 && dt[k] > floorMs && dt[k] / n[k] > lim) continue;
+        if (dt[k] < 0 ? -dt[k] > floorMs : lim > 0 && dt[k] > floorMs && dt[k] / n[k] > lim) continue;
         count += n[k];
         sum += dt[k];
       }
