@@ -413,3 +413,6 @@ def test_a_shortfall_yields_to_a_FAIL_and_wins_over_an_UNKNOWN():
 def test_a_status_the_table_does_not_name_is_never_green(monkeypatch):
     monkeypatch.setattr(C, "child_status", lambda name, rc, obj: ("A_NEW_WORD", "said so"))
     assert C.aggregate({"ruff": 0})["reason"] == "a child left the run undecided — ruff: said so"
+    # two such children stand in one reason, one separator between them
+    both = C.aggregate({"ruff": 0, "pytest": 0})["reason"]
+    assert both == "a child left the run undecided — ruff: said so; pytest: said so"
