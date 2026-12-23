@@ -31439,6 +31439,34 @@
       var atEdge = ((edge.refused[0] || {}).rateTests || [])[0] || {};
       T.ok('…and the test did read better after it', atEdge.rAfter >= 0.5 && atEdge.rAfter - atEdge.rBefore >= 0.1, JSON.stringify(atEdge));
 
+      // 5e · a short overlap ends the search before 120 min. PpgDex starts at minute 360 and ECGDex ends at 400.
+      // The heart rate stands 60 min early and the events propose 40, so step 40 is the last one with 12 windows.
+      var late = mk('PpgDex', { eventSec: -2400 });
+      late.series.hr.pts = [];
+      for (var lm = 360; lm < 600; lm += 5) late.series.hr.pts.push({ tMs: t0 + (lm - 60) * MIN, bpm: wave(lm, 60, 6) });
+      var lap = run([mk('ECGDex', {}), mk('OxyDex', { rate: false }), late]);
+      var lapTest = ((lap.refused[0] || lap.applied[0] || {}).rateTests || [])[0] || {};
+      T.eq('a short overlap: the proposed step is the last one with a reading', lapTest.windowsAfter + ' ' + lapTest.ownBestSec, '12 2400');
+      T.ok('…and the test did read better after it', lapTest.rAfter >= 0.5 && lapTest.rAfter - lapTest.rBefore >= 0.1, JSON.stringify(lapTest));
+      T.eq('…so it confirms nothing', lap.applied.length + ' ' + (lap.refused[0] || {}).reason, '0 heart-rate-cannot-tell');
+      T.eq('CONTROL · a long overlap still confirms a true shift', yes.applied[0].confirmed, true);
+
+      // 5f · a clock with a reset or a recorded seam does not judge. The fit leaves the same records out.
+      [
+        ['a clock reset', { rtcResetSuspect: true }],
+        ['a recorded seam', { seams: 2 }]
+      ].forEach(function (mark) {
+        var bad = function (rateSec) {
+          return Object.assign(mk('OxyDex', { rateSec: rateSec }), mark[1]);
+        };
+        // The events of PpgDex are 40 min early and its heart rate is correct. The bad ring agrees with the events.
+        var liar = run([mk('ECGDex', { rate: false }), bad(2400), mk('CPAPDex', { rate: false }), mk('PpgDex', { eventSec: -2400 })]);
+        T.eq(mark[0] + ' cannot confirm a false shift', liar.applied.length + ' ' + (liar.refused[0] || {}).reason, '0 nothing-can-test-the-shift');
+        // PpgDex is 40 min early in both. The bad ring is 40 min early too, so it speaks against the true shift.
+        var against = run([mk('ECGDex', {}), bad(-2400), mk('CPAPDex', { rate: false }), mk('PpgDex', { eventSec: -2400, rateSec: -2400 })]);
+        T.eq(mark[0] + ' cannot refuse a true shift', JSON.stringify(against.applied.map((a) => [a.node, a.offsetSec, a.confirmed])), '[["PpgDex",2400,true]]');
+      });
+
       // 6 · a CPAP machine has no heart rate. The pooled fit applies until a breathing rate contradicts it.
       var mates = function (o) {
         return ['ECGDex', 'OxyDex'].map((n) => mk(n, o));
@@ -98717,6 +98745,15 @@
               _unk.length === 1 && _unk[0].indexOf('OxyDex') >= 0 && _unk[0].indexOf('GlucoDex') >= 0,
               _unk.join(' | ')
             );
+            /* A refused shift leaves `findings`, but the pass did compare. Its own line names it. */
+            var _vetoOne = { findings: [], vetoes: [{ node: 'OxyDex', reason: 'clock-seam', seams: 2 }] };
+            var _said = function (cs) {
+              return _silFn(cs).filter(function (l) {
+                return /compared nothing/.test(l);
+              }).length;
+            };
+            T.eq('clock-shift veto · CONTROL · a veto with no finding says that the pass compared nothing', _said(_vetoOne), 1);
+            T.eq('clock-shift veto · …and not beside a refused shift', _said(Object.assign({ refused: [{ node: 'PpgDex', offsetSec: 2400 }] }, _vetoOne)), 0);
             T.eq('D17 · an absent clockSkew block throws nothing and says nothing', _silFn(null).length, 0);
             T.eq('D17 · …and a block with no keys at all behaves the same', _silFn({}).length, 0);
           }
@@ -98761,6 +98798,13 @@
                 _rl.length === 1 && /OxyDex/.test(_rl[0]) && /27\.5 min later/.test(_rl[0]) && /did not apply it: the heart rates/.test(_rl[0]) && /different clocks/.test(_rl[0]),
                 _rl.join(' | ')
               );
+              /* A node can hold a breathing rate that the rule does not read, so no line says "no rate". */
+              var _un = _rfFn({ refused: [{ node: 'PpgDex', offsetSec: 2400, source: 'pairwise', reason: 'nothing-can-test-the-shift' }] });
+              T.ok(
+                'clock-shift veto · ' + pair[0] + ' · an untested shift does not claim that the night has no rate',
+                /no pair of rates that it can use/.test(_un[0]) && !/on this night can test/.test(_un[0]),
+                _un[0]
+              );
               T.eq('clock-shift veto · ' + pair[0] + ' · nothing refused says nothing', _rfFn({ refused: [] }).length + _rfFn(null).length, 0);
             }
             if (typeof _apFn !== 'function') return;
@@ -98781,8 +98825,19 @@
             });
             T.ok(
               'clock-shift veto · ' + pair[0] + ' · an applied shift that nothing confirmed says so, also beside a finding',
-              _nc.length === 1 && /CPAPDex is applied but not confirmed: no breathing rate/.test(_nc[0]),
+              _nc.length === 1 && /CPAPDex is applied but not confirmed: this check found no pair of rates/.test(_nc[0]),
               _nc.join(' | ')
+            );
+            var _whyNot = function (reason) {
+              return _apFn({ findings: [{ node: 'CPAPDex' }], applied: [{ node: 'CPAPDex', offsetSec: -2400, source: 'pooled', confirmed: false, notConfirmedReason: reason }] })[0];
+            };
+            T.ok(
+              'clock-shift veto · ' + pair[0] + ' · the line names the rate that made the test',
+              /not confirmed: the heart rates cannot decide\.$/.test(_whyNot('heart-rate-cannot-tell')) &&
+                /not confirmed: the heart rates agree best/.test(_whyNot('heart-rate-finds-another-shift')) &&
+                /not confirmed: the breathing rates cannot decide\.$/.test(_whyNot('breathing-rate-cannot-tell')) &&
+                /not confirmed: the breathing rates agree best/.test(_whyNot('breathing-rate-finds-another-shift')),
+              _whyNot('heart-rate-cannot-tell') + ' | ' + _whyNot('heart-rate-finds-another-shift')
             );
             T.eq(
               'clock-shift veto · ' + pair[0] + ' · a confirmed shift adds no such line',

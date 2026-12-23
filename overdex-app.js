@@ -118,10 +118,13 @@
     cs.applied.forEach(function (a) {
       if (!a || !a.node || a.confirmed !== false) return;
       var why = {
-        'nothing-can-test-the-shift': 'no breathing rate on this night can test it',
+        'nothing-can-test-the-shift': 'this check found no pair of rates that it can use',
+        'heart-rate-cannot-tell': 'the heart rates cannot decide',
+        'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
+        'heart-rate-finds-another-shift': 'the heart rates agree best after a shift of another size',
         'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size'
       };
-      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || 'the breathing rates cannot decide') + '.');
+      out.push('⚠ The clock shift of ' + a.node + ' is applied but not confirmed: ' + (why[a.notConfirmedReason] || a.notConfirmedReason || 'no reason stated') + '.');
     });
     return out;
   }
@@ -136,7 +139,7 @@
       'breathing-rate-finds-another-shift': 'the breathing rates agree best after a shift of another size',
       'heart-rate-cannot-tell': 'the heart rates cannot decide',
       'breathing-rate-cannot-tell': 'the breathing rates cannot decide',
-      'nothing-can-test-the-shift': 'no heart rate or breathing rate on this night can test it'
+      'nothing-can-test-the-shift': 'this check found no pair of rates that it can use'
     };
     return ((cs && cs.refused) || []).map(function (r) {
       var abs = Math.abs(r.offsetSec);
