@@ -30,7 +30,7 @@ import oxyii
 import pull_session
 
 from test_oxyii import _fmt_a_file
-from test_pull_session import FakeRing, _install, _run
+from test_pull_session import FakeRing, _install, _run, _fin
 
 ADDR = "AA:BB:CC:DD:E0:10"
 TS = "20260720010000"
@@ -185,7 +185,7 @@ def test_a_progress_line_at_the_last_byte_reads_100_percent_and_flushes(tmp_path
     byte, and that update must read 100 % — the percentage is `100 * off // size`, and at off == size
     any other factor shows the operator a number that is not a percentage."""
     size = 512 * 40
-    blob = b"\x01\x03" + b"q" * (size - 2)
+    blob = _fin(b"\x01\x03" + b"q" * (size - 2))
     ring = FakeRing([TS], blob, chunk=512)
     _install(monkeypatch, ring)
     _bound_data_waits(monkeypatch)

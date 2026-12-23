@@ -209,7 +209,7 @@ def validate(t: dict) -> dict:
 
     if proto != "local":
         host = str(t.get("host") or "").strip()
-        if not _HOST_RE.match(host):
+        if not _HOST_RE.fullmatch(host):
             raise StorageError(f"invalid host {host!r} — a hostname, IPv4, or [IPv6]")
         out["host"] = host
         # `Any`, because it comes out of parsed config: the `except (TypeError, ValueError)` below is
@@ -226,7 +226,7 @@ def validate(t: dict) -> dict:
     user = t.get("user")
     if user not in (None, ""):
         user = str(user).strip()
-        if not _USER_RE.match(user):
+        if not _USER_RE.fullmatch(user):
             raise StorageError(f"invalid user {user!r}")
         out["user"] = user
 
@@ -286,7 +286,7 @@ def validate_schedule(s: dict | None) -> dict:
     out: dict[str, str | int] = {"mode": mode}
     if mode == "daily":
         at = str(s.get("at") or "").strip()
-        if not _TIME_RE.match(at):
+        if not _TIME_RE.fullmatch(at):
             raise StorageError("schedule.at must be HH:MM (24h, local time)")
         out["at"] = at
         try:
@@ -434,16 +434,18 @@ def mount_unit(target: dict) -> dict:
             f"emit a root-installed unit for {mp}"
         )
     unit_name = mp.strip("/").replace("-", "\\x2d").replace("/", "-") + ".mount"
-    host, share = target.get("host", ""), target.get("share", "")
+    if proto == "local":
+        raise StorageError("a local path needs no mount unit")
     # `host` and `share` reach the unit body and the iscsiadm/nvme steps, and this text is pasted as
-    # root — so they are re-checked here for the same reason the mountpoint is.
-    if host and not _HOST_RE.match(str(host)):
+    # root — so they are re-checked here for the same reason the mountpoint is. An absent one is refused
+    # too: a unit with `What=:/vol` installs, and then fails at each boot.
+    host = str(target.get("host") or "")
+    if not _HOST_RE.fullmatch(host):
         raise StorageError(f"invalid host {host!r}")
-    if share:
-        # Per-protocol, exactly as `validate` splits it: an NFS export is an absolute PATH, everything
-        # else is a share/IQN/NQN name. Applying the name rule to all of them would reject every legal
-        # NFS target — an over-correction that breaks the working case to guard the broken one.
-        share = _abs_path(share, "share") if proto == "nfs" else _share_name(share, "share")
+    # Per-protocol, exactly as `validate` splits it: an NFS export is an absolute PATH, everything
+    # else is a share/IQN/NQN name. Applying the name rule to all of them would reject every legal
+    # NFS target — an over-correction that breaks the working case to guard the broken one.
+    share = _abs_path(target.get("share"), "share") if proto == "nfs" else _share_name(target.get("share"), "share")
     opts = target.get("options") or ""
     cred = target.get("credentials_file")
 
@@ -457,8 +459,6 @@ def mount_unit(target: dict) -> dict:
             default_opts += f",credentials={cred}"
         else:
             default_opts += ",guest"
-    elif proto == "local":
-        raise StorageError("a local path needs no mount unit")
     else:
         # iSCSI / NVMe-oF expose a BLOCK DEVICE. Logging in and formatting it is a one-time operator
         # act; only the resulting filesystem is mountable, so the unit is emitted against a stable
@@ -609,17 +609,23 @@ async def push_night(src: str, target: dict, timeout: float = 1800.0, *, only: t
     return {
         "ok": True,
         "verified": False,
-        "detail": f"copied, but re-check still lists {len(pending)} item(s) — not confirmed",
+        "detail": f"copied, but re-check still lists {len(pending)} item(s) — not confirmed: "
+        + "; ".join(ln.strip() for ln in pending[:3]),
     }
 
 
 def _pending_items(dry_run_out: str) -> list[str]:
     """The itemized lines of an rsync `--dry-run --itemize-changes` that name something still to
-    transfer — rsync's own summary chatter stripped. Empty ⇒ the remote matches the source."""
+    transfer — rsync's own summary chatter stripped. Empty ⇒ the remote matches the source.
+
+    A `.d` line is a folder that the remote HOLDS and whose time or mode differs. No file waits behind it:
+    the `.archived` marker moves the time of its own night folder after each push. A folder that the remote
+    does not hold reads `cd`, and it still counts."""
     return [
         ln
         for ln in dry_run_out.splitlines()
-        if ln.strip() and not ln.startswith(("sending", "sent ", "total size", "cannot delete", "created directory"))
+        if ln.strip()
+        and not ln.startswith(("sending", "sent ", "total size", "cannot delete", "created directory", ".d"))
     ]
 
 

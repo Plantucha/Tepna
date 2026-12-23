@@ -23,7 +23,7 @@ import pytest
 import oxyii
 import pull_session
 
-from test_pull_session import FakeRing, _dat, _install, _run
+from test_pull_session import FakeRing, _dat, _install, _run, _fin
 
 
 def _spy_sleeps(monkeypatch):
@@ -173,7 +173,7 @@ def test_the_skip_reasons_name_the_session_they_are_about(tmp_path, monkeypatch,
 
 
 def test_an_already_present_session_names_itself_and_why_it_is_skipped(tmp_path, monkeypatch, capsys):
-    blob = b"\x01\x03" + b"z" * 90
+    blob = _fin(b"\x01\x03" + b"z" * 90)
     ring = FakeRing(["20260720010000"], blob)
     _install(monkeypatch, ring)
     _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
@@ -333,7 +333,7 @@ def test_the_partial_still_carries_its_sidecar(tmp_path, monkeypatch):
 def test_a_COMPLETE_pull_still_lands_at_the_final_path(tmp_path, monkeypatch):
     """The control. Renaming on completion must not break the ordinary case — and no `.part` may
     survive a good pull, or the next run would find litter it cannot explain."""
-    blob = b"\x01\x03" + bytes(3000)
+    blob = _fin(b"\x01\x03" + bytes(3000))
     _install(monkeypatch, FakeRing(["20260720010000"], blob, chunk=512))
     saved = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     dats = list(tmp_path.rglob("*.dat"))
@@ -415,7 +415,7 @@ def _no_space_for_sidecars(monkeypatch):
 
 def test_a_RAISING_sidecar_write_still_reports_the_committed_bytes(tmp_path, monkeypatch):
     """The row's own failure mode. The .dat is committed and returned; only the sidecar is missing."""
-    blob = b"\x01\x03" + bytes(3000)
+    blob = _fin(b"\x01\x03" + bytes(3000))
     _install(monkeypatch, FakeRing(["20260720010000"], blob, chunk=512))
     _no_space_for_sidecars(monkeypatch)
     saved = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))

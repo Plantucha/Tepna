@@ -26,7 +26,7 @@ import pull_session
 
 from test_oxyii import _fmt_a_file
 from test_pull_once_survivors_p3 import _bound_data_waits, _spy_prints
-from test_pull_session import FakeRing, _install, _run
+from test_pull_session import FakeRing, _install, _run, _fin
 
 ADDR = "AA:BB:CC:DD:E0:10"
 TS = "20260719010000"
@@ -154,7 +154,7 @@ def test_an_envelope_fault_is_reported_and_flushed(tmp_path, monkeypatch):
 
 # ── the outcome line ────────────────────────────────────────────────────────────────────────────────
 def test_a_complete_pull_ends_with_the_lowercase_saved_line(tmp_path, monkeypatch):
-    blob = b"\x01\x03" + b"z" * 90
+    blob = _fin(b"\x01\x03" + b"z" * 90)
     _install(monkeypatch, FakeRing([TS], blob))
     _bound_data_waits(monkeypatch)
     calls = _spy_prints(monkeypatch)
