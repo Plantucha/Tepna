@@ -213,8 +213,8 @@ const pxVsBaseline = (r, hist) => {
   const r7 = hist ? hist.rows.slice(-7) : [];
   const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
   const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
-  if (r.dispRm == null || !(rm7m > 0)) return { v: null, sub: 'needs 3 measurements in the log' };
-  return { v: +(r.dispRm / rm7m).toFixed(2), sub: '>1.05 = above ' + pxSpanTxt(r7) + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '') };
+  if (r.dispRm == null || !(rm7m > 0)) return { rmssdVsBaseline: null, sub: 'needs 3 measurements in the log' };
+  return { rmssdVsBaseline: +(r.dispRm / rm7m).toFixed(2), sub: '>1.05 = above ' + pxSpanTxt(r7) + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '') };
 };
 const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
 
@@ -246,7 +246,7 @@ function renderHeroPx(r) {
   const subs = [
     { v: _noValue ? null : rm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => pdBand('rmssd', v) },
     { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => pdBand('sdnn', v) },
-    { v: vsBase.v, fmt: (v) => v.toFixed(2), label: 'rMSSD vs baseline', cls: pxVsBaselineBand }
+    { v: vsBase.rmssdVsBaseline, fmt: (v) => v.toFixed(2), label: 'rMSSD vs baseline', cls: pxVsBaselineBand }
   ];
   let subsHtml = '';
   subs.forEach((s) => {
@@ -564,7 +564,7 @@ function renderKpiGridPx(r) {
     { l: 'Energy', v: r.energy, s: 'HRV score', c: _triCls(pdBand('energy', r.energy)), delta: D(r.energy, 'energy') },
     { l: 'Baevsky SI', v: r.si, s: pdNorm('si') + ' normal', c: _triCls(pdBand('si', r.si)) },
     { l: 'LF/HF', v: r.lfhf, s: pdNorm('lfhf') + ' optimal', c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)) },
-    { l: 'rMSSD vs baseline', v: vsBase.v != null ? vsBase.v : '—', s: vsBase.sub, c: _triCls(pxVsBaselineBand(vsBase.v)) },
+    { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
     { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _triCls(pdBand('coherence', r.coherence)) },
     { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad' },
     { l: 'SD1/SD2', v: r.sd1sd2, s: pdNorm('sd1sd2') + ' typical', c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)) },
