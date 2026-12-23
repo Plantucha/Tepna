@@ -4,4 +4,7 @@ type: fixed
 brief: none
 ---
 
-PulseDex: the hero chip "rMSSD under 90 % of the log mean" has no colour now. Its limits of 3 and 7 measurements had no source. The chip keeps its count and shows a badge now. The badge names the count.
+PulseDex: the two chips under the hero have no colour now, because their limits had no source.
+
+- The chip "rMSSD under 90 % of the log mean" keeps its count and shows a badge now. The badge names the count.
+- The trend chip shows the slope of ln rMSSD in percent per day, with its own badge. The arrow and the words "HRV trending up", "HRV holding steady" and "HRV trending down" left: day-to-day noise alone could cause them.

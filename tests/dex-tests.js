@@ -8521,7 +8521,7 @@
         { tMs: T0 + 10 * D, rmssd: 55 }
       ];
       var mo = K.pxMomentum(rows);
-      T.ok('PX-3 M2 · the stamp fit reads the 10-day rise', mo && mo.slopePerDay > 0.002, 'slope=' + (mo && mo.slopePerDay));
+      T.ok('PX-3 M2 · the stamp fit reads the 10-day rise', mo && mo.lnRmssdSlope > 0.002, 'slope=' + (mo && mo.lnRmssdSlope));
       T.eq('PX-3 M2 · it states its count and span', mo && [mo.n, mo.spanDays], [5, 11]);
       T.eq('PX-3 M2 · an unstamped row leaves the fit', K.pxMomentum(rows.concat([{ tMs: NaN, rmssd: 10 }])).n, 5);
       T.eq('PX-3 M2 · four rows at one stamp have no slope', K.pxMomentum([0, 1, 2, 3].map((k) => ({ tMs: T0, rmssd: 40 + k }))), null);
@@ -177990,15 +177990,29 @@
               }),
               ['readiness-zone-chip true 1', 'readiness-zone-chip true 3', 'readiness-zone-chip true 7']
             );
+            // #20450 · a rise, no slope and a fall had a green, an amber and a red chip with an arrow and a phrase.
+            var slopeChip = function (v) {
+              var m = /<div class="([^"]*)"><span class="ev[^>]*>[^<]*<\/span>ln rMSSD slope ([+−]?)[\d.]+ % per day · (\d+) meas\//.exec(withLog(v, { dispRm: 58 }).hero);
+              return m ? m.slice(1).join('/') : 'no chip';
+            };
+            T.eq(
+              '#20450 · the slope chip has a badge and its signed number, and no colour class',
+              [slopeChip([40, 50, 60, 70]), slopeChip([50, 50, 50, 50]), slopeChip([70, 60, 50, 40])],
+              ['readiness-zone-chip/+/4', 'readiness-zone-chip//4', 'readiness-zone-chip/−/4']
+            );
+            T.ok('#20450 · the hero has no trend phrase and no arrow', !/HRV trending|HRV holding|[↗→↘]/.test(withLog([40, 50, 60, 70], { dispRm: 58 }).hero));
             var ovSrc = (env.sources || {})['pulsedex-overview.js'] || '';
             T.eq(
-              '#20450 · the count chip asks for its own registry entry, and the entry names the quantity',
-              [['rMSSD under log mean', 'count of the last 14 measurements under 90 % of the mean rMSSD of the loaded log']].map(function (c) {
+              '#20450 · each chip asks for its own registry entry, and the entry names the quantity',
+              [
+                ['rMSSD under log mean', 'count of the last 14 measurements under 90 % of the mean rMSSD of the loaded log'],
+                ['ln rMSSD slope', 'least-squares slope of ln rMSSD on the time stamps of the last 14 measurements']
+              ].map(function (c) {
                 var id = env.PulseRegistry.idForLabel(c[0]);
                 var e = env.PULSE_REGISTRY[id] || {};
                 return [ovSrc.indexOf("evBadge('" + c[0] + "')") > 0, e.evidence, String(e.cite).indexOf(c[1]) === 0].join(' ');
               }),
-              ['true experimental true']
+              ['true experimental true', 'true experimental true']
             );
             T.ok('#19919 · a vendor log with both scores puts neither on the page', !/HRV Score|Stress</.test(r7.hero + r7.kpi));
             T.eq('#19919 · two measured rows are no baseline', [ratio(withLog([40, 40, ''])), withLog([40, 40, '']).tile('rMSSD vs baseline')].join(' '), 'none neutral');

@@ -181,7 +181,7 @@ const pxSpanTxt = (rws) => {
    index after a filter, so the index stood for neither the night nor the day, and several rows in one
    night counted as several days. The fit now reads each row's own `tMs` in days. A row with no stamp,
    or with no finite lnRMSSD, leaves the fit. Under 4 placed rows, or over a span of 0, there is no
-   slope, so the answer is null. The chip prints the count and the span beside its arrow. */
+   slope, so the answer is null. The chip prints the count and the span beside the slope. */
 const pxMomentum = (rws) => {
   const pts = [];
   for (const r of rws || []) {
@@ -198,7 +198,13 @@ const pxMomentum = (rws) => {
     de += (p.x - mx) ** 2;
   }
   if (!(de > 0)) return null;
-  return { slopePerDay: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
+  return { lnRmssdSlope: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
+};
+/* A slope of a natural log per day is a relative change per day, printed in percent with its sign. A slope
+   that rounds to 0.0 has no sign. */
+const pxSlopeTxt = (slope) => {
+  const p = Math.round(slope * 1000) / 10;
+  return (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toFixed(1) + ' % per day';
 };
 
 /* ONE RATIO, ONE NAME (owner 2026-12-22, #19919). The hero called it "Recovery" and the tile "Recov
@@ -258,13 +264,9 @@ function renderHeroPx(r) {
   let chips = '';
   if (hist && hist.rows.length >= 4) {
     const mo = pxMomentum(hist.rows.slice(-14));
-    if (mo) {
-      const mom = mo.slopePerDay;
-      const c = mom > 0.002 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
-      const a = mom > 0.002 ? '↗' : mom > -0.01 ? '→' : '↘';
-      const t = mom > 0.002 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
-      chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
-    }
+    /* The slope is a number, not a verdict. The limits 0.002 and −0.01 had no source, and noise alone passed
+       them, so the arrow, the colour and the three phrases left (#20450). */
+    if (mo) chips += `<div class="readiness-zone-chip">${evBadge('ln rMSSD slope')}ln rMSSD slope ${pxSlopeTxt(mo.lnRmssdSlope)} · ${mo.n} meas/${mo.spanDays}d</div>`;
     /* Measurements in the last 14 rows under 90 % of the mean of the whole log, over the span those rows
        cover. The chip was "Recovery debt", a state that nobody measured (#20029 F6). It has no colour:
        the limits of 3 and 7 had no source, so a green chip was a claim with no support (#20131). */

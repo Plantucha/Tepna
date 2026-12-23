@@ -227,6 +227,14 @@
       evidence: 'experimental',
       cite: 'count of the last 14 measurements under 90 % of the mean rMSSD of the loaded log'
     },
+    lnRmssdSlope: {
+      label: 'ln rMSSD slope',
+      unit: '%/day',
+      goodDirection: 'neutral',
+      depth: 'basic',
+      evidence: 'experimental',
+      cite: 'least-squares slope of ln rMSSD on the time stamps of the last 14 measurements in the loaded log'
+    },
     ansSns: { label: 'ANS SNS', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Sympathetic-activation score — composite' },
     ansPsns: { label: 'ANS PSNS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic-activation score — composite' },
     snsBal: { label: 'SNS bal', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'LF/HF-based sympathetic ratio — composite' },
@@ -458,6 +466,7 @@
     coherence: 'coherence',
     'rmssd vs baseline': 'rmssdVsBaseline',
     'rmssd under log mean': 'rmssdUnderLogMean',
+    'ln rmssd slope': 'lnRmssdSlope',
     'ans sns': 'ansSns',
     'ans psns': 'ansPsns',
     'sns bal': 'snsBal',
