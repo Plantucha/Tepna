@@ -714,7 +714,8 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
-        sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'mean',
+        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash. */
+        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'mean',
         s: Number.isFinite(r.dispHr) ? hrStat(r.dispHr) : 'neutral'
       },
       {
@@ -736,7 +737,7 @@ import { PPGUI } from './ppgdex-render.js';
         l: 'SDNN',
         v: Number.isFinite(sdV) ? sdV + 'ms' : '—',
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        s: sdG.hold ? 'neutral' : sc(sdV, 50, 30)
+        s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
       { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
       {
@@ -793,7 +794,12 @@ import { PPGUI } from './ppgdex-render.js';
       items.push({
         l: 'PPI fiducials',
         v: r.ppiAgreementPct + '%',
-        sub: (r.ppiSpine ? r.ppiSpine + ' spine' : 'foot vs peak') + (r.ppiCorrFootPct != null && r.ppiCorrPeakPct != null ? ' · ' + r.ppiCorrFootPct + '/' + r.ppiCorrPeakPct + '% fixed' : ''),
+        /* #19528 L1 — the number is a ratio of two MEDIANS (foot intervals against peak intervals).
+           It reads 99 when the peak moves 40 ms beat to beat, so it makes no claim about each beat. */
+        sub:
+          'agreement of the medians · ' +
+          (r.ppiSpine ? r.ppiSpine + ' spine' : 'foot vs peak') +
+          (r.ppiCorrFootPct != null && r.ppiCorrPeakPct != null ? ' · ' + r.ppiCorrFootPct + '/' + r.ppiCorrPeakPct + '% fixed' : ''),
         /* Thresholds mirror ECGDex's self-vs-device bands (within-a-few-% = good). Two fiducials on
            the SAME beats should agree far better than two devices do; anything under 90 % means the
            optical waveform is ambiguous enough that foot and peak found different beats. */
@@ -1288,7 +1294,7 @@ import { PPGUI } from './ppgdex-render.js';
         r.sdnnRobust != null ? r.sdnnRobust : r.sdnn,
         'ms',
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        sdG.hold ? '' : sc(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn, 50, 30)
+        sdG.hold ? '' : window.PPGProfile.sdnnBand(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn)
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
          this row printed a pill for the same number. */

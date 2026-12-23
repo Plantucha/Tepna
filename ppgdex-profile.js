@@ -267,6 +267,15 @@
   function gradeHold(r) {
     return r && r.tier === 'ultra-short' ? 'needs ≥5 min' : null;
   }
+  /* ONE LIMIT PAIR FOR SDNN, from the band table of the registry. The hero, the bench card, the KPI
+     tile and the table row call this. An absent value or an absent table gives 'neutral': no grade
+     is better than a grade from a limit that this file would have to repeat. */
+  function sdnnBand(v) {
+    const reg = global.PpgRegistry;
+    const b = reg && reg.BANDS ? reg.BANDS.sdnn : null;
+    if (!b || !Number.isFinite(v)) return 'neutral';
+    return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : b.else;
+  }
   /* THE SDNN GRADE READS THE BASIS THE DSP PUBLISHES. `sdnnRobustBasis` is 'ungated-fallback' when
      fewer than 3 epochs pass the motion and LED gates, and then the median runs over every epoch.
      When rMSSD is refused on the same beats, or the record carries the low-confidence flag, the SDNN
@@ -421,7 +430,7 @@
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
       { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (hold || r.hrvLowConfidence || !r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
-      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
+      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
@@ -542,7 +551,7 @@
             : `<span class="proj-badge proj-good">validated</span></div>`) +
       `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
-      f('SDNN', sdHold || 'norm 50–100 ms', sd, 'ms', sdHold ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +
+      f('SDNN', sdHold || 'norm 50–100 ms', sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
       f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', axisHold || sd1 == null ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
       f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
       `</div>` +
@@ -659,6 +668,6 @@
     }
   }
 
-  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand, rateBad, restingHold, gradeHold, sdnnGrade, settleCut, durText };
+  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand, rateBad, restingHold, gradeHold, sdnnGrade, sdnnBand, settleCut, durText };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
