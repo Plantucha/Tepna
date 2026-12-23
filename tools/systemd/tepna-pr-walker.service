@@ -28,6 +28,8 @@
 #
 # EXIT 75 IS A LIVE PASS BY HAND. The walker takes one lock, so a tick beside such a pass is refused. The
 # pre-step then stops the tick before the detach, because that pass can work in this same checkout.
+# One gap stays: the restore ends, and its lock ends with it, before the detach of the next line. Start a
+# pass by hand from a checkout of its own, and that gap moves no file of it.
 [Unit]
 Description=Tepna — PR walker: ready, rerun, rebase, update, merge (one pass)
 Documentation=https://github.com/Plantucha/Tepna/blob/main/tools/pr-walker.mjs

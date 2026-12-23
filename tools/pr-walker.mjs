@@ -78,7 +78,23 @@
  *   node tools/pr-walker.mjs --selftest
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { closeSync, existsSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  ftruncateSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statfsSync,
+  statSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+  writeSync
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -594,6 +610,8 @@ export function needsLock(argv) {
  * another pass holds and 2 for a lock that could not be tried. `flock(1)` locks the open file that it gets as
  * descriptor 3, and this process shares that open file, so the lock lives as long as this process and no
  * longer. A killed pass thus leaves no stale lock. Node opens files close-on-exec: no child keeps the lock.
+ * The limit of that: after a `kill -9` of a pass by hand, a git child that still runs works on with no lock.
+ * systemd ends the whole control group, so a pass of the timer has no such child.
  */
 export function takeLock(file, note, flockBin = 'flock') {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -1428,6 +1446,24 @@ export function blockedPage(pre, atMs) {
     `the precondition refused ${pre.count} time(s) since ${new Date(pre.firstMs).toISOString()} — nothing is readied, rebased or merged while it stands`,
     `ALERT walker-blocked: ${pre.refusal}`,
     'cure: resolve the path(s) named above in the checkout the unit passes to --worktree, then run one pass by hand'
+  ].join('\n')}\n`;
+}
+
+/* ── A HELD LOCK SPEAKS TOO ────────────────────────────────────────────────────────────────────
+   A pass of the timer ends after 20 minutes, and a pass by hand has no limit. One that hangs keeps the
+   lock, so each tick stops with 75 and no pass writes `landing.md`. The refused call then writes the page.
+   It stays silent when the holder is young, and when the page is fresh: a `--loop` holds the lock for
+   hours and writes the page at each pass. A time that nobody could read is `null` and counts as old. */
+export const HELD_MIN = 20;
+export function heldPage(why, heldSinceMs, pageMs, nowMs) {
+  const old = (ms) => ms == null || nowMs - ms > HELD_MIN * 60000;
+  if (!old(heldSinceMs) || !old(pageMs)) return null;
+  const since = heldSinceMs == null ? 'a time that nobody could read' : new Date(heldSinceMs).toISOString();
+  return `${[
+    `pr-walker BLOCKED ${new Date(nowMs).toISOString()} · no pass ran, so this page reports NO PR state`,
+    `one process holds the lock since ${since} — nothing is readied, rebased or merged while it does`,
+    `ALERT walker-blocked: ${why}`,
+    'cure: look at that process, and end it if it hangs; the next tick then runs'
   ].join('\n')}\n`;
 }
 
@@ -2965,6 +3001,24 @@ function selftest() {
       eq(r.stderr.trim(), `pr-walker: no pass starts: another live pass holds ${live} (pid 5, by hand)`, 'lock: and says who holds it');
       eq(r.stdout, '', 'lock: and does nothing else');
     }
+    /* The page of a lock that stands. The lock file takes its time from the moment that the holder wrote its note. */
+    const landing = path.join(home, '.local', 'share', 'tepna', 'board', 'landing.md');
+    eq(existsSync(landing), false, 'lock: a young holder leaves the board page alone');
+    const ago = (min) => new Date(Date.now() - min * 60000);
+    utimesSync(live, ago(HELD_MIN + 5), ago(HELD_MIN + 5));
+    const stuck = run('--clean-worktree');
+    eq(stuck.status, LOCK_BUSY, 'lock: an old holder still refuses with 75');
+    eq(/^ALERT walker-blocked: another live pass holds .*pid 5, by hand/m.test(existsSync(landing) ? readFileSync(landing, 'utf8') : ''), true, 'lock: and the board page names it');
+    writeFileSync(landing, 'a fresh page of the loop\n');
+    run('--clean-worktree');
+    eq(readFileSync(landing, 'utf8'), 'a fresh page of the loop\n', 'lock: a holder that writes the page keeps it');
+    utimesSync(landing, ago(HELD_MIN + 1), ago(HELD_MIN + 1));
+    run('--clean-worktree');
+    eq(/BLOCKED/.test(readFileSync(landing, 'utf8')), true, 'lock: and loses it when its page is old');
+    const T0 = Date.UTC(2026, 11, 23, 9, 0);
+    eq(heldPage('w', T0, null, T0 + HELD_MIN * 60000), null, 'lock: at the limit there is no page yet');
+    eq(/since 2026-12-23T09:00:00.000Z/.test(heldPage('w', T0, null, T0 + HELD_MIN * 60000 + 1)), true, 'lock: past the limit the page gives the start');
+    eq(/a time that nobody could read/.test(heldPage('w', null, null, T0)), true, 'lock: an absent start time is named, never a date');
     eq(run('--dry-run').status === LOCK_BUSY, false, 'lock: a dry run beside a live pass is not refused');
     closeSync(held.fd);
     eq(run().status === LOCK_BUSY, false, 'lock: with the lock free the program goes past it');
@@ -3044,6 +3098,16 @@ if (isCliEntry(import.meta.url)) {
     const lock = takeLock(LOCK_FILE, `pid ${process.pid}, since ${new Date().toISOString()}, in ${process.cwd()}`);
     if (lock.why) {
       console.error(`pr-walker: no pass starts: ${lock.why}`);
+      if (lock.code === LOCK_BUSY) {
+        const page = path.join(BOARD_DIR, 'landing.md');
+        const at = (f) => statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? null;
+        const text = heldPage(lock.why, at(LOCK_FILE), at(page), Date.now());
+        if (text) {
+          mkdirSync(BOARD_DIR, { recursive: true });
+          writeFileSync(page, text);
+          console.error('pr-walker: the board now says the queue is blocked');
+        }
+      }
       process.exit(lock.code);
     }
   }
