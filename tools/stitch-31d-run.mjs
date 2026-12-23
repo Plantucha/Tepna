@@ -44,9 +44,9 @@ const STITCHED_DEFAULT = '/srv/tepna/stitched';
 const CAPTURES_DEFAULT = '/srv/tepna/captures';
 const GAP_MARKER = '#GAP';
 const QUIET_SEC = 1800; // no file writes in captures/ for 30 min = quiet
-/* THE SIX REFUSAL REASONS A NIGHT CAN CARRY, declared so `gaps_by_status` publishes a zero for
+/* THE SEVEN REFUSAL REASONS A NIGHT CAN CARRY, declared so `gaps_by_status` publishes a zero for
    every reason this run met no night for (report 441 A1). */
-const GAP_STATUSES = ['gap', 'no-rows', 'parse-error', 'verity-no-hr', 'clock-unusable', 'no-overlap'];
+const GAP_STATUSES = ['gap', 'no-rows', 'parse-error', 'verity-no-hr', 'shared-seconds', 'clock-unusable', 'no-overlap'];
 
 /* ══ THE VERITY CORNER IS DERIVED, NEVER READ OFF A COLUMN ══════════════════════════════
    CLAUDE.md "Honest HR": the Verity onboard `_HR.txt` is all-zero and `_PPI.txt` is often
@@ -393,6 +393,7 @@ function findNightInputs(nightDir, pattern) {
 
 // The two reasons of a file that holds no row: only a header, or nothing at all.
 const NO_ROW_REASONS = ['no rows', 'empty'];
+const ALL_SHARED = 'each second is in two or more files'; // the files are good, and no second is left (Finch #21569)
 
 /* One corner of one night, from all its files. A file that gives no pair is LOST under its reason, and
    the corner refuses only when each file is lost. `files` rides the night's entry, so a part night is
@@ -426,7 +427,8 @@ function readCorner(paths, readFile) {
   }
   const pairs = kept.flatMap((own) => own.filter((p) => holders.get(secondOf(p[0])) === 1));
   for (const n of holders.values()) if (n > 1) files.shared_s++;
-  const error = files.read ? null : [...new Set(files.lost.map((l) => l.reason))].join('; ');
+  const lostReasons = [...new Set(files.lost.map((l) => l.reason))].join('; ');
+  const error = pairs.length ? null : files.read ? ALL_SHARED : lostReasons;
   return { pairs, files, error };
 }
 
@@ -499,10 +501,12 @@ function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
     // The two summary corners first: they are a column read, and the Verity derivation is not.
     if (hp.error || op.error) {
       /* A file with no row is not a malformed file, so the two have a status each. A malformed corner
-         names the night when the two corners differ. */
-      const malformed = [hp.error, op.error].find((e) => e && !e.split('; ').every((x) => NO_ROW_REASONS.includes(x)));
-      entry.status = malformed ? 'parse-error' : 'no-rows';
-      entry.error = malformed || hp.error || op.error;
+         names the night when the two corners differ. A corner with good files and no second left has a
+         third status, and it names the night only when no other corner has an error. */
+      const errors = [hp.error, op.error].filter((e) => e && e !== ALL_SHARED);
+      const malformed = errors.find((e) => !e.split('; ').every((x) => NO_ROW_REASONS.includes(x)));
+      entry.status = malformed ? 'parse-error' : errors.length ? 'no-rows' : 'shared-seconds';
+      entry.error = malformed || errors[0] || ALL_SHARED;
       perNight.push(entry);
       continue;
     }
@@ -513,7 +517,7 @@ function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
       /* A DERIVATION THAT REFUSED, NOT A COLUMN THAT WAS MISSING. The two were one status, so a
          Verity stage failure read as a malformed file and the reason was the h10 leg's or the o2
          leg's by precedence. */
-      entry.status = 'verity-no-hr';
+      entry.status = vp.error === ALL_SHARED ? 'shared-seconds' : 'verity-no-hr';
       entry.error = vp.error;
       perNight.push(entry);
       continue;
@@ -953,7 +957,10 @@ async function selftest() {
   mkdirSync(join(sdM, '3corner'), { recursive: true });
   mkdirSync(ndM, { recursive: true });
   const pats = { hr: 'Polar_H10_*_HR.txt', ppg: 'Polar_VeritySense_*_PPG.txt', o2: 'Wellue_O2Ring-S_*_SPO2.csv' };
-  writeFileSync(join(sdM, '3corner', 'MANIFEST.json'), JSON.stringify({ nights: ['2026-10-16', '2026-10-17'], inputs: { [pats.hr]: {}, [pats.ppg]: {}, [pats.o2]: {} } }) + '\n');
+  writeFileSync(
+    join(sdM, '3corner', 'MANIFEST.json'),
+    JSON.stringify({ nights: ['2026-10-16', '2026-10-17', '2026-10-18', '2026-10-19', '2026-10-20'], inputs: { [pats.hr]: {}, [pats.ppg]: {}, [pats.o2]: {} } }) + '\n'
+  );
   const secRows = (min, row) => Array.from({ length: SSECS }, (_, i) => row(new Date(Date.UTC(2026, 9, 16, 23, min, 8 + i)).toISOString().slice(0, 19), i)).join('\n');
   const hrRow = (iso, i) => `${iso}.000;${66 + (i % 3)}`;
   const o2Row = (iso, i) => `${iso.replace('T', ' ')},${66 + (i % 2)}`;
@@ -982,6 +989,22 @@ async function selftest() {
   for (const [f, text] of [...Object.entries(nightFiles), ['Polar_H10_C_20261016231028_HR.txt', `Phone timestamp;HR [bpm];\n${twin}\n`]]) {
     writeFileSync(join(ndS, f), text);
     utimesSync(join(ndS, f), staleSec, staleSec);
+  }
+  /* Three nights of one connection. In the first the HR file is there twice, in the second the PPG file is.
+     The third is the first with an O2 file that holds only its header. */
+  const oneConnection = Object.entries(nightFiles).filter(([f]) => f.includes('231008'));
+  const copyOf = (part) => oneConnection.filter(([f]) => f.includes(part)).map(([f, text]) => [f.replace('231008', '231009'), text]);
+  const noO2Row = oneConnection.map(([f, text]) => [f, f.includes('SPO2') ? 'Time,Pulse Rate\n' : text]);
+  for (const [night, files] of [
+    ['2026-10-18', [...oneConnection, ...copyOf('_HR.txt')]],
+    ['2026-10-19', [...oneConnection, ...copyOf('_PPG.txt')]],
+    ['2026-10-20', [...noO2Row, ...copyOf('_HR.txt')]]
+  ]) {
+    mkdirSync(join(cdM, night), { recursive: true });
+    for (const [f, text] of files) {
+      writeFileSync(join(cdM, night, f), text);
+      utimesSync(join(cdM, night, f), staleSec, staleSec);
+    }
   }
   const names = (l) => l.map((p) => p.slice(ndM.length + 1));
   ok(
@@ -1013,6 +1036,12 @@ async function selftest() {
     !!(eS && eS.status === 'ok' && eS.files.h10.shared_s === 30 && eS.overlap_s < eM.overlap_s && eS.overlap_s >= eM.overlap_s - 30) && rM.n_nights_with_overlaps === 1,
     JSON.stringify(eS && [eS.status, eS.files.h10, eS.overlap_s, eM.overlap_s, rM.n_nights_with_overlaps])
   );
+  const nightM = (night) => ((rM && rM.nights) || []).find((e) => e.night === night) || {};
+  const isShared = (e, corner) => e.status === 'shared-seconds' && e.error === ALL_SHARED && e.files[corner].read === 2 && e.files[corner].shared_s > 0;
+  ok('68 a night with each HR second in two files names the files, not the clock', isShared(nightM('2026-10-18'), 'h10'), JSON.stringify(nightM('2026-10-18')));
+  ok('69 a night with each Verity second in two files does so too', isShared(nightM('2026-10-19'), 'verity'), JSON.stringify(nightM('2026-10-19')));
+  ok('70 a corner with no row names the night, beside a corner with no second left', nightM('2026-10-20').status === 'no-rows', JSON.stringify(nightM('2026-10-20')));
+  ok('71 the run counts the two nights by that name', !!(rM && rM.gaps_by_status['shared-seconds'] === 2 && rM.gaps_by_status['no-overlap'] === 0), JSON.stringify(rM && rM.gaps_by_status));
   const byFile = {
     a: [
       [1000, 1],
