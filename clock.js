@@ -537,7 +537,11 @@
      a pure counter at 130 Hz then reads a share as low as 0.24. So a second share counts the deltas on the
      nanosecond grid, with the larger of the two adjacent values added to the top one. It has its own
      limit, because the grid also joins values that a real clock keeps apart.
-     Measured over 1898 anchor axes of the parsers (nights to 2026-08-24, axes with 20 deltas or more):
+     THE SOURCE: two runs of 2026-12-22 on the archive of the capture box, nights to 2026-08-24. One gave
+     each ECG, PPG and ACC export of 0.5 to 30 MB (1911 files) to `parseECG`, `parsePPG` and
+     `parseSensorXYZ` and read the anchors that reached `hostAxis`. The other read the arrival sidecars
+     (streams with 50 deltas or more). The two scripts were scratch files and are not in the repository.
+     Measured over 1898 anchor axes of the parsers (axes with 20 deltas or more):
          chest strap and wrist optical (1771)  grid share  max  0.607
          ring finger-optical            (127)  25 at 0.882 or more, 4 at 0.517 to 0.786, 98 below 0.50
      and over 1284 arrival sidecars with a real clock: max 0.714. The first share finds 6 of those 25.
