@@ -779,8 +779,8 @@ def test_an_unanswered_bond_query_gives_no_pairing_instruction(monkeypatch):
 class _Verity:
     """A device that keeps its recording state across links, as the real one does.
 
-    `link(n)` names what the n-th link does: "ok", "drop" (each write fails while it records) or "dead"
-    (the connect fails). `mute_stops` STOP commands get no answer and have no effect."""
+    `link(n)` names what the n-th link does: "ok", "drop" (each write fails while it records),
+    "drop-stop" (only the STOP fails while it records) or "dead" (the connect fails). `mute_stops` STOP commands get no answer and have no effect."""
 
     def __init__(self, links=("ok",), mute_stops=0, deaf_status=False, drop_exc=None, bad_exit=False):
         self.links, self.mute_stops, self.deaf_status = links, mute_stops, deaf_status
@@ -816,6 +816,8 @@ class _VerityLink:
     async def write_gatt_char(self, _char, data, response=False):
         d = self.dev
         if self.mode == "drop" and d.recording:
+            raise d.drop_exc
+        if self.mode == "drop-stop" and d.recording and data[0] == 0x03:
             raise d.drop_exc
         d.writes.append((self.n, bytes(data)))
         op, meas = data[0], data[1] & 0x3F if len(data) > 1 else None
@@ -879,6 +881,15 @@ def test_U36_3_a_defect_keeps_its_exception_when_the_last_stop_fails_too(monkeyp
     with pytest.raises(ValueError, match="a defect"):
         _forced(monkeypatch, dev)
     assert dev.connected == [1, 2] and dev.recording is False, "the device is stopped on a new link first"
+
+
+def test_U36_3_a_link_that_fails_only_at_the_last_STOP_names_its_error(monkeypatch):
+    """No earlier error exists here, so the text of this STOP is the only record of the link loss."""
+    dev = _Verity(links=("drop-stop", "ok"))
+    out, _ = _forced(monkeypatch, dev)
+    assert out["start_ack"] == "ok" and out["verdict"]
+    assert out["error"] == "the link failed: BleakError: Not connected"
+    assert dev.connected == [1, 2] and out["recording_at_end"] is False
 
 
 def test_U36_3_a_new_link_that_fails_is_tried_again_and_each_try_is_published(monkeypatch):
