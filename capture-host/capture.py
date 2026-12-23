@@ -4601,6 +4601,7 @@ async def run_polar(dev: dict, root: str):
         drop_for_power = False  # not-worn long enough that we dropped the link to save battery
         stalled = False  # started streams went silent behind a live link — re-negotiate
         errored = False  # an exception ended the session: the envelope must not read it as clean
+        cancelled = False  # Forget, a second Remember or the daemon stop ended the runner
         # Declared HERE, outside the try, because both readers live outside the block that sets it: the
         # link-hold loop and the reconnect-delay below. (It was first declared next to `stream_fs` inside
         # the connected session — an UnboundLocalError on every device that never reached the PMD path.)
@@ -5928,6 +5929,9 @@ async def run_polar(dev: dict, root: str):
                             _NOT_WORN_RECHECK_S,
                         )
                         break
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
         except Exception as e:
             errored = True
             # An OPTIONAL backup device (config `optional: true`) is KNOWN but not expected to join — a
@@ -5971,6 +5975,7 @@ async def run_polar(dev: dict, root: str):
             # The reason, read before anything below can wait: a pause or a recovery can end meanwhile.
             ended = session_end.session_end(
                 daemon_stop=_STOP.is_set(),
+                cancelled=cancelled,
                 charging=charging_hold,
                 not_worn=drop_for_power,
                 stalled=stalled,
@@ -7889,6 +7894,7 @@ async def run_oxyii(dev: dict, root: str):
         # session-seconds, and a RESUMED reconnect keeps that span continuous.
         ppg_led = ppg_led_cell
         stalled = False  # link held but no frames decoded — reconnect
+        storm_held = False  # the host dropped the link for the restart-storm hold
         # BOTH per EPISODE, and both declared HERE rather than inside the connected block: an absent
         # ring raises at connect, and the barren check below runs after the `finally` — reading a name
         # bound only on the happy path is the unbound-local bug the writer list above already records.
@@ -7901,6 +7907,7 @@ async def run_oxyii(dev: dict, root: str):
         # a device we cannot read at all. Named separately so the journal and the retry both say so.
         auth_stop: "list[str | None]" = [None]
         errored = False  # an exception ended the session: the envelope must not read it as clean
+        cancelled = False  # Forget, a second Remember or the daemon stop ended the runner
         # WHY the episode's failure class is a variable and not read off the exception below: the
         # DISCONNECTED row is emitted in the `finally`, and Python UNBINDS an `except … as e` name at
         # the end of its clause — so a later reader who "just passes `e`" down there gets a NameError,
@@ -8338,6 +8345,7 @@ async def run_oxyii(dev: dict, root: str):
                         _set(
                             name, last_error=f"restart storm — leaving the ring alone for {_storm_hit[0] / 60:.0f} min"
                         )
+                        storm_held = True
                         break
                     if _rtc_due[0]:
                         _rtc_due[0] = False
@@ -8375,6 +8383,7 @@ async def run_oxyii(dev: dict, root: str):
                             )
                         except Exception as e:
                             log.warning("%s: live-frame poll failed (%r) — dropping the link to re-establish", name, e)
+                            errored = True  # the write failed: a link that left looks the same from here
                             break
                     # ASK FOR THE RAW BUFFER on the same cadence, and only when it is being captured.
                     # Failure here must NOT drop the link the way a failed vitals poll does: this stream
@@ -8518,6 +8527,9 @@ async def run_oxyii(dev: dict, root: str):
                             "%s: no decoded frames for %.0fs behind a live link — dropping it", name, _STREAM_STALL_S
                         )
                         break
+        except asyncio.CancelledError:
+            cancelled = True
+            raise
         except Exception as e:
             errored = True
             _set(name, connected=False, last_error=repr(e))
@@ -8558,7 +8570,9 @@ async def run_oxyii(dev: dict, root: str):
             # The reason for the envelope, read before the link state below changes.
             ended = session_end.session_end(
                 daemon_stop=_STOP.is_set(),
+                cancelled=cancelled,
                 stalled=stalled,
+                storm_hold=storm_held,
                 error=errored,
                 adapter_recover=_RECOVER.is_set(),
                 paused=_OXYII_PAUSE.is_set(),
