@@ -1486,7 +1486,7 @@ def test_a_pull_leaves_out_a_frame_that_the_decoder_refuses(tmp_path, monkeypatc
             await super().write_gatt_char(char, frame, response=response)
 
     refused = _refuse_op(monkeypatch, oxyii.OP_LIVE)
-    ring = _Chatty(["20260719010000"], b"\x01\x03" + b"y" * 90)
+    ring = _Chatty(["20260719010000"], _fin(b"\x01\x03" + b"y" * 90))
     _install(monkeypatch, ring)
     got = _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
     assert len(got) == 1 and len(_dat(tmp_path)) == 1
