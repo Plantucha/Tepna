@@ -118,8 +118,11 @@
      An epoch with no rate is not a zero: it leaves the list. Fewer than 12 epochs with a rate give
      `null` and a named reason, never a median of a few windows. The 12 is a choice: it is the window
      floor of the reference of that study, no record of the study was below it, and no measurement
-     set it. `n` travels beside the value, and `of` is the count of placed epochs, with a rate or
-     with none, so a reader sees how many epochs the median left out (Lark S1, board #20325). */
+     set it. `n` travels beside the value, and `of` is the count of the epochs that exist, with a
+     rate or with none, so a reader sees how many of them the median left out (Lark S1, board
+     #20325). A 5-min window with fewer than 5 beats makes no epoch, so a dropout is in neither
+     count. The lost time of a dropout is in `recording.coverage` of the export, as `recordedSec`
+     against `spanSec` (Lark R1, board #20588). */
   const PPG_RESP_MIN_EPOCHS = 12;
   const PPG_RESP_NO_RATE = 'under-12-epochs-with-a-rate';
   function epochRespMedian(epochs) {
@@ -11649,8 +11652,10 @@
                effort belts then measured the two estimators, and the median of the epoch rates was the
                better one (see `epochRespMedian`). `respRate` is now that median. The whole-record peak
                stays under `wholeRecordRespRate`, labelled, as the whole-record bands do. `respRateEpochs`
-               is the count of epochs behind the median, and `respRateEpochsOf` is the count of placed
-               epochs. The two are present beside a rate and beside a null. */
+               is the count of epochs behind the median, and `respRateEpochsOf` is the count of the epochs
+               that exist. The two are present beside a rate and beside a null. A window that a
+               dropout emptied makes no epoch and is in neither count: `recording.coverage` holds
+               that lost time (board #20588). */
             respRate: _rm.rate == null ? null : r2(_rm.rate),
             respRateMethod: _rm.rate != null ? 'RSA (median of the 5-min epoch HF peaks)' : null,
             respRateEpochs: _rm.n,
