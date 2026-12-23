@@ -147,7 +147,12 @@ export const rateDiff = (fsMeasured, fsStated) => (Number.isFinite(fsMeasured) &
    refusal here, because it is more than 5 % from each stated rate of the pre-statement.
    THE CLOCK HAS NO DEFAULT (board #20371, finding 1). The flag selects the limit and the floor, so a
    caller states it for each recording. It is true only when each row holds a stamp that the recorder
-   wrote. The node reads the same fact from the rows (`allOnDevice`). */
+   wrote. The node reads the same fact from the rows (`allOnDevice`).
+   THE NODE HAS A SECOND CONDITION (board #20428, note 1). When the rows also hold host stamps, the node
+   asks for no step between the two clocks: more than 60 s between two rows is a step
+   (`ECG_RESYNC_BOUND_MS`). With one step the node keeps the host stamp of each row. The tool gets one
+   stamp for each row and cannot compare two clocks. So for such a recording the reader gives the host
+   stamps and states `onDevice: false`. */
 export const HOST_LOSS_FLOOR_MS = 500;
 export function blockRate(rows, onDevice) {
   if (typeof onDevice !== 'boolean') throw new TypeError('blockRate: state the clock of the rows, onDevice true or false');
@@ -1127,7 +1132,11 @@ export function selftest() {
     q1s.scored === 8 && q1s.shareRecordings === 10 && near(q1s.kappa, q1.kappa) && near(q1s.votedShare, cellsQ1 / (cellsQ1 + q1.abstained + 36)) && q1s.votedShare < q1.votedShare,
     `${q1s.scored} ${q1s.shareRecordings} ${q1s.votedShare} ${q1.votedShare}`
   );
-  ok('question 1 counts 10 recordings, 8 scored and 2 not', q1.eligible === 10 && q1.scored === 8 && q1.refused.length + q1.notScored.length === 2, JSON.stringify([q1.refused, q1.notScored]));
+  ok(
+    'question 1 counts 10 recordings, 8 scored and 2 not',
+    q1.eligible === 10 && q1.scored === 8 && q1.refused.length === 1 && q1.refused[0].id === 'bad' && q1.notScored.length === 1 && q1.notScored[0].id === 'empty',
+    JSON.stringify([q1.refused, q1.notScored])
+  );
   ok(
     '…it gives the voted share, the strict kappa and the largest kappa of the margins',
     q1.votedShare > 0.5 && q1.votedShare <= 1 && q1.kappaStrict <= q1.kappa && q1.kappaMax >= q1.kappa - 1e-9,
