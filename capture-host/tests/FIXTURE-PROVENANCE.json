@@ -1117,6 +1117,12 @@
       "source": "TESTBOX0 seal vectors, test keys and plants",
       "sha256": null
     },
+    "vectors/verdict-cases.json": {
+      "class": "synthetic",
+      "kind": "constructed-objects",
+      "source": "made-up tepna.verdict/1 objects for verdict.py and verdict.js, written for this test; each ISO stamp is an invented run instant; no captured byte",
+      "sha256": null
+    },
     "wire/polar-h10-fw5.0.0.json": {
       "class": "captured",
       "kind": "device-protocol",

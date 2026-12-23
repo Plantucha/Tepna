@@ -595,6 +595,11 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_verdict_parity.py": {
+   "bin": "test",
+   "status": "exempt",
+   "since": "2026-12-23"
+  },
   "capture-host/tests/test_verdict_wave2.py": {
    "bin": "test",
    "status": "exempt"

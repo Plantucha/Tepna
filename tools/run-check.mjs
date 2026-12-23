@@ -151,6 +151,7 @@ export const STEPS = [
   'test:trio-fold-merge',
   'test:trio-fold-flush',
   'test:read-lines-bounded',
+  'test:verdict-parity',
   'test:release-readme-stamp',
   'test:seqnet-port',
   'test:make-eeg-stage-net',

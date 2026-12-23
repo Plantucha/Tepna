@@ -172,7 +172,7 @@ _BAD_PRODUCER = "producedBy must be {tool, commit[, commitReason]}"
             "producedBy.commit is null without a commitReason (say why)",
         ),
         ({"producedBy": {"tool": "x", "commit": "main"}}, "producedBy.commit is a 7–40 hex sha or null"),
-        ({"at": "2026-09-21T00:00:00+02:00"}, "at must be a UTC instant ending in Z"),
+        ({"at": "2026-09-21T00:00:00+02:00"}, "at must be a real UTC instant, ISO-8601 with Z"),
     ],
 )
 def test_each_refusal_says_which_rule_the_object_broke(fields, message):
