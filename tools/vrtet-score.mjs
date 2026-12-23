@@ -124,7 +124,11 @@ export const cutToSpan = (acc, t0Ms, durSec) => acc.filter((r) => Number.isFinit
 /* ONE GRID BY STAMP (board #20121, finding 1). The shipped function puts sample i at i / fs. A row
    that is absent in the middle of a recording then moves each later epoch to an earlier time, and a
    good vote can read as a bad one. This function puts each row in the slot of its own stamp. A slot
-   with no row holds NaN, which the shipped function reads as absent. */
+   with no row holds NaN, which the shipped function reads as absent.
+   A ROW THAT FINDS A FULL SLOT IS LOST (board #20217, finding 3). Stamps with jitter put two rows in
+   one slot and leave the next slot empty: at 0.1 s of jitter and 25 Hz, half of the rows left. The
+   tool states the share of such rows, and above MAX_SECOND_SHARE it refuses the recording. */
+export const MAX_SECOND_SHARE = 0.01;
 export function gridByStamp(acc, fs, t0Ms, durSec) {
   const N = Math.round(durSec * fs);
   const out = new Array(N);
@@ -141,7 +145,7 @@ export function gridByStamp(acc, fs, t0Ms, durSec) {
     }
   }
   for (let i = 0; i < N; i++) if (!out[i]) out[i] = { tsMs: t0Ms + (i * 1000) / fs, x: NaN, y: NaN, z: NaN };
-  return { acc: out, slots: N, placed, holes: N - placed, outside, second };
+  return { acc: out, slots: N, placed, holes: N - placed, outside, second, secondShare: placed + second > 0 ? second / (placed + second) : null };
 }
 
 export function voteNight(realm, { acc: rawAcc, fs, durSec, stages = null, t0Ms = null }) {
@@ -152,6 +156,12 @@ export function voteNight(realm, { acc: rawAcc, fs, durSec, stages = null, t0Ms 
   if (t0 == null) return { refused: 'the first sample has no stamp', rows: [], epochs: epochs.length };
   const grid = gridByStamp(rawAcc, fs, t0, durSec);
   if (grid.placed === 0) return { refused: 'no sample has a stamp in the span', rows: [], epochs: epochs.length };
+  if (grid.secondShare > MAX_SECOND_SHARE)
+    return {
+      refused: `${grid.second} of ${grid.placed + grid.second} rows in the span found a full slot (share ${grid.secondShare.toFixed(4)}, limit ${MAX_SECOND_SHARE}): the stamps do not follow the stated rate`,
+      rows: [],
+      epochs: epochs.length
+    };
   const acc = grid.acc;
   const ex = realm.ECGDSP.accExtras(acc, fs, t0, durSec, epochs, st);
   if (!ex) return { refused: 'the shipped function returned no result', rows: [], epochs: epochs.length };
@@ -161,7 +171,13 @@ export function voteNight(realm, { acc: rawAcc, fs, durSec, stages = null, t0Ms 
     vote: r.vote === 'Wake (motion)' ? 'wake' : r.vote === 'Sleep (still)' ? 'sleep' : null,
     raw: r.vote
   }));
-  return { refused: null, rows, epochs: epochs.length, rate: ex.consensus.rate, grid: { slots: grid.slots, placed: grid.placed, holes: grid.holes, outside: grid.outside, second: grid.second } };
+  return {
+    refused: null,
+    rows,
+    epochs: epochs.length,
+    rate: ex.consensus.rate,
+    grid: { slots: grid.slots, placed: grid.placed, holes: grid.holes, outside: grid.outside, second: grid.second, secondShare: grid.secondShare }
+  };
 }
 
 /* ── the 2 × 2 table and kappa ──────────────────────────────────────────────────────────────────
@@ -690,6 +706,28 @@ export function selftest() {
   ok('10 minutes of absent rows in the middle leave 12,000 empty slots', nM.grid.holes === 12000 && nM.grid.placed === mid.acc.length && nM.grid.second === 0, JSON.stringify(nM.grid));
   ok('…and no later epoch moves: 6 wake epochs of 6, no false wake vote, kappa 1', tM.a === 6 && tM.b === 0 && tM.c === 0 && near(kappa2(tM).kappa, 1), JSON.stringify(tM));
   ok('…and the 2 epochs of the hole have no sure vote', nM.rows.filter((r) => r.tMin >= 25 && r.tMin < 35 && r.vote != null).length === 0);
+  /* Stamps with jitter (board #20217, finding 3). Half of the rows find a full slot, and the tool refuses. */
+  const jit = madeUpNight({ wakeEpochs: wakeM, seed: 5 });
+  const rj = mulberry32(9);
+  let lastJ = -Infinity;
+  jit.acc = jit.acc.map((r) => {
+    lastJ = Math.max(lastJ, r.tsMs + Math.round((rj() - 0.5) * 200));
+    return { ...r, tsMs: lastJ };
+  });
+  const nJ = voteNight(realm, jit);
+  ok('stamps with a jitter of 0.1 s are refused: too many rows find a full slot', /found a full slot/.test(nJ.refused || '') && nJ.rows.length === 0, String(nJ.refused));
+  /* A share at the limit passes: 1 row of 100 has the stamp of the row before it, in the first 10 minutes. */
+  const few = madeUpNight({ wakeEpochs: wakeM, seed: 5 });
+  const nDup = Math.floor(few.acc.length * MAX_SECOND_SHARE);
+  for (let k = 0; k < nDup; k++) few.acc[k * 5 + 1] = { ...few.acc[k * 5 + 1], tsMs: few.acc[k * 5].tsMs };
+  const nF = voteNight(realm, few);
+  ok(
+    'a share of rows in a full slot at the limit of 0.01 is not refused',
+    nF.refused === null && nF.grid.second === nDup && nF.grid.secondShare <= MAX_SECOND_SHARE,
+    JSON.stringify(nF.grid || nF.refused)
+  );
+  few.acc[nDup * 5 + 1] = { ...few.acc[nDup * 5 + 1], tsMs: few.acc[nDup * 5].tsMs };
+  ok('…and one more such row is refused', /found a full slot/.test(voteNight(realm, few).refused || ''));
   const gS = gridByStamp(
     [
       { tsMs: 1000, x: 1 },
