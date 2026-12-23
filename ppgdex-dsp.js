@@ -46,7 +46,7 @@
     if (!s) return null;
     let m;
     // 1 — numeric epoch
-    if (/^\d{10,13}$/.test(s)) {
+    if (/^(?:\d{10}|\d{13})$/.test(s)) {
       let x = parseInt(s, 10);
       if (x < 1e11) x *= 1000;
       if (x < 1e11 || x > 4e12) return null;
