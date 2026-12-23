@@ -259,3 +259,23 @@ def test_the_series_carries_the_planned_count_and_never_a_guess(tmp_path):
     assert heap_series.series({"rows": [_row()]})["snapshotsPlanned"] is None
     assert heap_series.series({})["snapshotsPlanned"] is None
     assert heap_series.read_heap_series(str(tmp_path / "absent.json"))["snapshotsPlanned"] is None
+
+
+def test_a_file_nobody_could_read_gives_the_whole_shape_of_a_series(tmp_path):
+    """A consumer looks each key up, so a renamed key reads as an absent figure on this path alone."""
+    path = str(tmp_path / "absent.json")
+    out = heap_series.read_heap_series(path)
+    reason = out["file"]["reason"]
+    assert reason.startswith("no probe file at this path")
+    assert out == {
+        "schema": heap_series.SCHEMA,
+        "shapes": heap_series.SHAPES,
+        "points": None,
+        "rates": None,
+        "rowsUnreadable": None,
+        "stopped": None,
+        "snapshotsPlanned": None,
+        "reason": reason,
+        "file": {"state": "absent", "path": path, "reason": reason, "lastRunTMs": None, "ageHours": None},
+    }
+    assert set(heap_series.series({})) == set(out) - {"file"}
