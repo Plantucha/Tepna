@@ -1016,6 +1016,15 @@ def test_a_finalized_download_classifies_VERIFIED_before_committing(tmp_path, mo
     assert states == [inv.DISCOVERED, inv.DOWNLOADING, inv.VERIFYING, inv.VERIFIED, inv.COMMITTED], states
 
 
+def test_the_no_trailer_warning_leaves_the_buffer_when_it_is_written(tmp_path, monkeypatch):
+    """As for the history warning: the next line can be the next session, minutes of BLE away."""
+    _install(monkeypatch, FakeRing(["20260719010000"], b"\x01\x03" + b"y" * 90))
+    spy = _FlushSpy()
+    monkeypatch.setattr(sys, "stdout", spy)
+    _run(pull_session._pull_once("AA:BB:CC:DD:E0:10", str(tmp_path), "all", 0, None, "0000"))
+    assert any(b.endswith("The next pull reads it again.\n") for b in spy.at_flush)
+
+
 def test_the_COMMITTED_row_a_CONSUMER_READS_says_whether_the_trailer_PARSED(tmp_path, monkeypatch):
     """🔴 `current()` is LAST-ROW-WINS, so the row a consumer reads is the COMMITTED one, and the
     classifier's verdict sits one position back on a PARTIAL row that nothing re-reads. A size-complete

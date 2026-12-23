@@ -434,16 +434,18 @@ def mount_unit(target: dict) -> dict:
             f"emit a root-installed unit for {mp}"
         )
     unit_name = mp.strip("/").replace("-", "\\x2d").replace("/", "-") + ".mount"
-    host, share = target.get("host", ""), target.get("share", "")
+    if proto == "local":
+        raise StorageError("a local path needs no mount unit")
     # `host` and `share` reach the unit body and the iscsiadm/nvme steps, and this text is pasted as
-    # root — so they are re-checked here for the same reason the mountpoint is.
-    if host and not _HOST_RE.fullmatch(str(host)):
+    # root — so they are re-checked here for the same reason the mountpoint is. An absent one is refused
+    # too: a unit with `What=:/vol` installs, and then fails at each boot.
+    host = str(target.get("host") or "")
+    if not _HOST_RE.fullmatch(host):
         raise StorageError(f"invalid host {host!r}")
-    if share:
-        # Per-protocol, exactly as `validate` splits it: an NFS export is an absolute PATH, everything
-        # else is a share/IQN/NQN name. Applying the name rule to all of them would reject every legal
-        # NFS target — an over-correction that breaks the working case to guard the broken one.
-        share = _abs_path(share, "share") if proto == "nfs" else _share_name(share, "share")
+    # Per-protocol, exactly as `validate` splits it: an NFS export is an absolute PATH, everything
+    # else is a share/IQN/NQN name. Applying the name rule to all of them would reject every legal
+    # NFS target — an over-correction that breaks the working case to guard the broken one.
+    share = _abs_path(target.get("share"), "share") if proto == "nfs" else _share_name(target.get("share"), "share")
     opts = target.get("options") or ""
     cred = target.get("credentials_file")
 
@@ -457,8 +459,6 @@ def mount_unit(target: dict) -> dict:
             default_opts += f",credentials={cred}"
         else:
             default_opts += ",guest"
-    elif proto == "local":
-        raise StorageError("a local path needs no mount unit")
     else:
         # iSCSI / NVMe-oF expose a BLOCK DEVICE. Logging in and formatting it is a one-time operator
         # act; only the resulting filesystem is mountable, so the unit is emitted against a stable
