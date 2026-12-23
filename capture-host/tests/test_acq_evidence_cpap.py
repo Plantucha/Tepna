@@ -1641,3 +1641,16 @@ def test_an_ABSENT_stalls_count_already_named_by_the_coverage_list_is_named_once
     c = _counters(stalls=None, lost_coverage_missing=["overflow", "stalls"])
     ev = cpap.assemble_live(_facts(), counters=c, stopped_cleanly=True)
     assert ev.provenance["unmeasured_loss"] == ["overflow", "stalls"]
+
+
+def test_the_spool_assembler_keeps_a_given_session_and_names_each_absent_input():
+    """Three survivors of the CI mutation run on 08aca050c. A given session id wins over the id of the
+    last row. An absent clock offset is the unknown offset, and an absent device state is UNKNOWN:
+    neither is None."""
+    assert cpap.assemble_spool([_row()], session_id="given-session").session_id == "given-session"
+    ev = cpap.assemble_spool([_row()])
+    assert ev.clock_offset == cpap.ae.ClockOffset.unknown() and ev.clock_offset is not None
+    assert ev.device_state == cpap.ae.UNKNOWN
+    off = cpap.ae.ClockOffset(1.5, 2.0, "host", "GetDateTime")
+    ev = cpap.assemble_spool([_row()], clock_offset=off, device_state="IDLE")
+    assert ev.clock_offset is off and ev.device_state == "IDLE"
