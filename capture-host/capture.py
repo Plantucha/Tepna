@@ -9439,6 +9439,11 @@ async def sync_device_time(address: str) -> dict:
     )
     host = host_at_read or _utcnow()
     skew = (after - host).total_seconds() if after else None
+    note = None
+    if after is None and is_h10:
+        note = "device does not implement GET_LOCAL_TIME — verify via sensor_ns"
+    elif after is None:  # the device has the read, so a lost read-back is no missing feature
+        note = "the read-back failed — nothing confirms the set; verify via sensor_ns"
     log.info(
         "%s: device clock %s -> %s (host %s, skew %s)",
         address,
@@ -9451,7 +9456,7 @@ async def sync_device_time(address: str) -> dict:
         "ok": True,
         "address": address,
         "readback": after is not None,
-        "note": None if after else "device does not implement GET_LOCAL_TIME — verify via sensor_ns",
+        "note": note,
         "before": before.isoformat() if before else None,
         "after": after.isoformat() if after else None,
         "host": host.isoformat(),

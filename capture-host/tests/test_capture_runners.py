@@ -3126,10 +3126,11 @@ def test_sync_device_time_non_h10_readback_failures(monkeypatch):
     assert r["ok"] is True and r["readback"] is False  # neither read-back succeeded, but the set did
 
 
-@pytest.mark.parametrize(("read_is_lost", "links"), [(True, 2), (False, 1)])
-def test_a_lost_clock_read_does_not_cost_the_clock_set(monkeypatch, read_is_lost, links):
+@pytest.mark.parametrize(("lost", "links"), [(1, 2), (None, 1), (4, 1)])
+def test_a_lost_clock_read_does_not_cost_the_clock_set(monkeypatch, lost, links):
     """The read before the set is a diagnostic. After a timeout its late reply would stand as the answer
-    to the set, so the link refuses the set (Avocet, board #21296). The set then takes a new link."""
+    to the set, so the link refuses the set (Avocet, board #21296). The set then takes a new link.
+    `lost` is the number of the query whose reply never comes: 1 is that read, and 4 is the read-back."""
     import datetime as _dt
     import types
 
@@ -3143,7 +3144,7 @@ def test_a_lost_clock_read_does_not_cost_the_clock_set(monkeypatch, read_is_lost
     async def reply(self, _timeout):
         """The read loop: a lost reply leaves the link open, as the real one does."""
         self._reply_open = True
-        if read_is_lost and len(sent) == 1:
+        if len(sent) == lost:
             raise TimeoutError("made up")
         self._reply_open = False
         return polar_psftp.encode_set_local_time(_dt.datetime(2026, 1, 10, 3, 0), 0)
@@ -3184,7 +3185,9 @@ def test_a_lost_clock_read_does_not_cost_the_clock_set(monkeypatch, read_is_lost
     order = [q.GET_LOCAL_TIME, q.SET_LOCAL_TIME, q.SET_SYSTEM_TIME, q.GET_LOCAL_TIME]
     assert [s[1] for s in sent] == order, "one read, the two sets, and the read-back"
     assert [s[0] for s in sent] == [1, links, links, links] and len(opened) == links
-    assert r["ok"] is True and r["readback"] is True
+    assert r["ok"] is True and r["readback"] is (lost != 4)
+    # The device has the read, so a lost read-back is not a missing feature.
+    assert r["note"] == ("the read-back failed — nothing confirms the set; verify via sensor_ns" if lost == 4 else None)
 
 
 # ── adapter_watchdog: skip-while-paused, info error, healthy-again, disconnect error, cycle cap ─────────
