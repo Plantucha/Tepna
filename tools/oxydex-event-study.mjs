@@ -50,7 +50,7 @@ const DexBuild = require_('./build-core.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TOOL = 'tools/oxydex-event-study.mjs';
 /** The stamp gives the file its date. Until then this name matches no file, and each run on data refuses. */
-export const PRE = 'pre-statements/DATE-PENDING-oxydex-event-indices-study.md';
+export const PRE = 'pre-statements/2026-12-23-oxydex-event-indices-study.md';
 
 export const SEED = 20261222;
 export const BOOT = 2000;
@@ -1164,7 +1164,7 @@ export function selftest() {
     sample.population
   );
   ok('no stamp, no data: the tool refuses', stampRefusal('/r', (f) => !f.endsWith('.sectigo.tsr')) !== null && stampRefusal('/r', () => true) === null);
-  ok('the name of the pre-statement waits for the stamp, so each run on data refuses', stampRefusal() !== null);
+  ok('the pre-statement and its two stamps are in the repo, so the tool does not refuse', stampRefusal() === null);
 
   /* the rules of a set, on made-up rows */
   const rowOf = (k, o = {}) => ({
