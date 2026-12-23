@@ -341,7 +341,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
         <div class="qj-metrics"><a href="#hrv-time" class="qm">SDNN</a><a href="#hrv-time" class="qm">rMSSD</a><a href="#hrv-time" class="qm">pNN50</a><a href="#hrv-time" class="qm">SDANN</a><a href="#hrv-time" class="qm">Tri Index</a><a href="#hrv-freq" class="qm">LF/HF</a><a href="#hrv-freq" class="qm">HF/LF/VLF</a><a href="#poincare" class="qm">SD1/SD2</a><a href="#poincare" class="qm">Baevsky SI</a><a href="#nonlinear" class="qm">DFA &#x3B1;1</a><a href="#nonlinear" class="qm">SampEn</a><a href="#nonlinear" class="qm">Decel/Accel Cap</a><a href="#nonlinear" class="qm">PIP/IALS/PSS/PAS</a></div></div>
       <div class="qj-group" data-group="der"><div class="qj-group-header"><span class="qj-dot" style="background:var(--orange)"></span>Derived</div>
         <div class="qj-links"><a href="#composites" class="qj-sec">Composites</a><a href="#projections" class="qj-sec">Projections</a></div>
-        <div class="qj-metrics"><a href="#composites" class="qm">HRV Score</a><a href="#composites" class="qm">Stress</a><a href="#composites" class="qm">Energy</a><a href="#composites" class="qm">Recovery</a><a href="#composites" class="qm">ANS SNS/PSNS</a><a href="#projections" class="qm">VO&#x2082;max</a></div></div>
+        <div class="qj-metrics"><a href="#composites" class="qm">rMSSD vs baseline</a><a href="#composites" class="qm">Energy</a><a href="#composites" class="qm">ANS SNS/PSNS</a><a href="#projections" class="qm">VO&#x2082;max</a></div></div>
       <div class="qj-group" data-group="prov"><div class="qj-group-header"><span class="qj-dot" style="background:var(--blue)"></span>Provenance</div>
         <div class="qj-links"><a href="#validation-matrix" class="qj-sec">Validation Matrix</a><a href="#refs-map" class="qj-sec">Citation Map</a><a href="#formula-provenance" class="qj-sec">Formula Provenance</a><a href="#limitations" class="qj-sec">Limitations</a></div>
         <div class="qj-metrics"><a href="#validation-matrix" class="qm">Lit. vs experimental</a><a href="#formula-provenance" class="qm">Formula sources</a><a href="#limitations" class="qm">Caveats</a></div></div>
@@ -592,25 +592,13 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="co co-w"><span class="co-ic">&#x26A0;&#xFE0F;</span><div><strong>All internal composites.</strong> The scores below blend the validated HRV measures above, in the spirit of consumer HRV apps. They have no external validation &#x2014; read them as relative trends against your own history, never as clinical values.</div></div>
 <div class="mg">
 <div class="mc">
-  <div class="mh"><div class="mi"><span class="ma">HRV Score</span><span class="mf">Autonomic-Readiness Composite</span></div><span class="mt tc">Core</span></div>
-  <p class="md">A 0&#x2013;100 readiness headline. It is a fitted line on rMSSD of this record only. No baseline enters it.</p><div class="fb"><div class="fl">Formula</div><div class="ft">HRV Score = clamp(1.494 &#xD7; rMSSD &#x2212; 13.37, 0, 100)</div></div><div class="no-norm-note">Internal fitted line &#x2014; directional. Not relative to a baseline.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; PulseDex HRV composite score &#x2014; Welltory-style, internal"></span></div>
-<div class="mc">
-  <div class="mh"><div class="mi"><span class="ma">Stress</span><span class="mf">HRV-Derived Stress</span></div><span class="mt tc">Core</span></div>
-  <p class="md">An inverse-HRV stress estimate &#x2014; rises as variability falls. It reads SDNN and rMSSD of this record only.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Stress = clamp(107.68 &#x2212; 0.2525 &#xD7; SDNN &#x2212; 1.2295 &#xD7; rMSSD, 0, 100)</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; HRV-derived stress score &#x2014; composite"></span></div>
+  <div class="mh"><div class="mi"><span class="ma">rMSSD vs baseline</span><span class="mf">Reading Against Your Own Log</span></div><span class="mt tc">Core</span></div>
+  <p class="md">The rMSSD of this reading against the mean rMSSD of the last 7 measurements in the loaded log. It needs 3 measured rows or more. With fewer rows there is no value.</p><div class="fb"><div class="fl">Formula</div><div class="ft">ratio = rMSSD / mean(rMSSD of the last 7 log rows)</div></div><div class="no-norm-note">1.00 is your own mean. The ratio shows a direction and gives no advice.</div>
+<span class="ev-corner ev-experimental" title="Experimental &#x2014; rMSSD of this reading / mean rMSSD of the last 7 measurements in the loaded log"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Energy</span><span class="mf">HRV-Derived Energy</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">An energy/activation estimate. It is a fitted line on SDNN and rMSSD of this record only.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Energy = clamp(1.27 + 0.4314 &#xD7; SDNN + 0.485 &#xD7; rMSSD, 0, 100)</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; HRV-derived energy score &#x2014; composite"></span></div>
-<div class="mc">
-  <div class="mh"><div class="mi"><span class="ma">Recovery</span><span class="mf">Recovery Sub-Score</span></div><span class="mt tc">Core</span></div>
-  <p class="md">How recovered the autonomic system looks versus baseline.</p><div class="fb"><div class="fl">Method</div><div class="ft">rMSSD vs trailing baseline</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; Recovery sub-score &#x2014; composite"></span></div>
-<div class="mc" data-tier="secondary">
-  <div class="mh"><div class="mi"><span class="ma">Recov Index</span><span class="mf">Autonomic Recovery Index</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">A recovery index relative to the personal baseline.</p><div class="fb"><div class="fl">Method</div><div class="ft">ARI = today HRV / baseline HRV</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; Autonomic recovery index &#x2014; composite"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Coherence</span><span class="mf">HRV Coherence</span></div><span class="mt tr">Research</span></div>
   <p class="md">The ratio of short-term variability to total variability. It is not a spectral measure, and it reads no spectrum.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Coherence = min(100, 70 &#xD7; rMSSD / SDNN)</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
@@ -700,7 +688,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">LF/HF/VLF, LF/HF, nu, total power</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Task Force 1996; Lomb&#x2013;Scargle for uneven RR</td></tr>
     <tr><td class="fmt-m">SD1/SD2, ellipse area, Baevsky SI</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Brennan 2001; Baevsky</td></tr>
     <tr><td class="fmt-m">DFA &#x3B1;1, SampEn, decel/accel cap, fragmentation</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Peng 1995; Richman 2000; Bauer 2006; Costa 2017</td></tr>
-    <tr><td class="fmt-m">HRV/Stress/Energy/readiness composites</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental composite</span></td><td>PulseDex internal blends; no independent validation</td></tr>
+    <tr><td class="fmt-m">Energy, focus, coherence and ANS composites</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental composite</span></td><td>PulseDex internal blends; no independent validation</td></tr>
     <tr><td class="fmt-m">VO&#x2082;max (population proxy)</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Population-derived</span></td><td>Population projections / regressions; not measurements</td></tr>
   </tbody>
 </table></div>
@@ -709,7 +697,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <table class="nt" style="max-width:640px">
     <thead><tr><th>Tier</th><th>Meaning</th><th>Examples</th></tr></thead>
     <tbody>
-      <tr><td><strong style="color:var(--teal)">Core</strong></td><td>Headline, universally interpretable</td><td>Pulse HR, Coverage, HRV Score, Stress</td></tr>
+      <tr><td><strong style="color:var(--teal)">Core</strong></td><td>Headline, universally interpretable</td><td>Pulse HR, Coverage, rMSSD vs baseline</td></tr>
       <tr><td><strong style="color:var(--blue)">Advanced</strong></td><td>Established support, fuller analysis</td><td>SDNN, rMSSD, LF/HF, Baevsky SI</td></tr>
       <tr><td><strong style="color:var(--purple)">Research</strong></td><td>Exploratory / emerging / composites</td><td>DFA, fragmentation, ANS ratios, projections</td></tr>
     </tbody>
@@ -732,7 +720,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">PIP / IALS / PSS / PAS fragmentation</td><td class="nr">Costa 2017</td><td>Fragmentation</td></tr>
     <tr><td class="fmt-m">Lomb&#x2013;Scargle spectral estimation</td><td class="nr">Lomb 1976 / Scargle 1982</td><td>Spectral</td></tr>
     <tr><td class="fmt-m">VO&#x2082;max (HR-ratio)</td><td class="nr">Uth&#x2013;S&#xF8;rensen 2004</td><td>Projection</td></tr>
-    <tr><td class="fmt-m">HRV/Stress/readiness composites</td><td class="nr">PulseDex internal &#x2014; no external source</td><td>Internal</td></tr>
+    <tr><td class="fmt-m">Energy, focus, coherence and ANS composites</td><td class="nr">PulseDex internal &#x2014; no external source</td><td>Internal</td></tr>
   </tbody>
 </table></div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
@@ -770,7 +758,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   </div>
   <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 16px">
     <div style="font-weight:700;color:var(--text2);margin-bottom:6px;font-size:13px">&#x1F4CA; Algorithmic</div>
-    <ul style="margin:0;padding-left:18px;color:var(--text3);font-size:12.5px;line-height:1.7"><li>Readiness/stress/energy scores are internal composites</li><li>VO&#x2082;max is a population proxies, not measurements</li><li>Normative bands are general, not personally calibrated</li><li>Heavy correction attenuates HRV &#x2014; check Artifacts %</li></ul>
+    <ul style="margin:0;padding-left:18px;color:var(--text3);font-size:12.5px;line-height:1.7"><li>Energy, focus, coherence and ANS scores are internal composites</li><li>VO&#x2082;max is a population proxies, not measurements</li><li>Normative bands are general, not personally calibrated</li><li>Heavy correction attenuates HRV &#x2014; check Artifacts %</li></ul>
   </div>
   <div style="background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 16px">
     <div style="font-weight:700;color:var(--text2);margin-bottom:6px;font-size:13px">&#x2696;&#xFE0F; Regulatory</div>
@@ -795,7 +783,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <tr><td class="fmt-m">Heart-rate fragmentation (PIP / IALS / PSS / PAS)</td><td class="nr">Costa MD, Davis RB, Goldberger AL. <em>Heart rate fragmentation: a new approach to the analysis of cardiac interbeat interval dynamics.</em> Front Physiol. 2017;8:255. doi: <a href="https://doi.org/10.3389/fphys.2017.00255" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.3389/fphys.2017.00255</a></td><td>Fragmentation</td></tr>
     <tr><td class="fmt-m">Lomb&#x2013;Scargle periodogram (uneven RR)</td><td class="nr">Lomb NR. <em>Least-squares frequency analysis of unequally spaced data.</em> Astrophys Space Sci. 1976;39(2):447&#x2013;62. doi: <a href="https://doi.org/10.1007/BF00648343" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1007/BF00648343</a></td><td>Spectral</td></tr>
     <tr><td class="fmt-m">VO&#x2082;max (HR-ratio method)</td><td class="nr">Uth N, S&#xF8;rensen H, Overgaard K, Pedersen PK. <em>Estimation of VO&#x2082;max from the ratio between HRmax and HRrest.</em> Eur J Appl Physiol. 2004;91(1):111&#x2013;115. doi: <a href="https://doi.org/10.1007/s00421-003-0988-y" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1007/s00421-003-0988-y</a></td><td>Projection</td></tr>
-    <tr><td class="fmt-m">HRV / Stress / Energy / readiness scores</td><td class="nr">PulseDex internal composites &#x2014; no external source. Directional only.</td><td>Internal</td></tr>
+    <tr><td class="fmt-m">Energy, focus, coherence and ANS scores</td><td class="nr">PulseDex internal composites &#x2014; no external source. Directional only.</td><td>Internal</td></tr>
   </tbody>
 </table></div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>

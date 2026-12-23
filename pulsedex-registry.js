@@ -19,8 +19,8 @@
                     Tri Index, all spectral power + LF/HF + nu, SD1/SD2/area, Baevsky SI
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
-     experimental : Welltory-style composites — HRV/Stress/Energy/Focus/Coherence scores,
-                    ANS SNS/PSNS, balances, EFC, CRS, ABS, OTR, recovery, HTN, health
+     experimental : Welltory-style composites — Energy/Focus/Coherence scores, rMSSD vs baseline,
+                    ANS SNS/PSNS, balances, EFC, CRS, ABS, OTR, health
      heuristic    : population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE pulsedex-render.js.
@@ -171,7 +171,7 @@
     },
     lf: { label: 'LF Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'LF power (Task Force 1996) · calibration corrected 2026-07-19 (§3.1)' },
     vlf: { label: 'VLF Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'VLF power (Task Force 1996) · calibration corrected 2026-07-19 (§3.1)' },
-    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
+    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'neutral', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
     hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     lfnu: { label: 'LF nu', unit: 'nu', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised LF power (Task Force 1996)' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-axis (≈ RMSSD/√2)' },
@@ -210,25 +210,28 @@
     pas: { label: 'PAS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in alternation segments' },
 
     /* ── EXPERIMENTAL — Welltory-style / PulseDex composites ───────────────── */
-    hrvScore: { label: 'HRV Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'PulseDex HRV composite score — Welltory-style, internal' },
-    stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'HRV-derived stress score — composite' },
     energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'HRV-derived energy score — composite' },
     focus: { label: 'Focus est', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HRV-derived focus score — composite' },
     coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'PulseDex-native coherence — internal composite' },
-    recovery: { label: 'Recovery', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'Recovery sub-score — composite' },
-    recovIndex: { label: 'Recov Index', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Autonomic recovery index — composite' },
+    rmssdVsBaseline: {
+      label: 'rMSSD vs baseline',
+      unit: '×',
+      goodDirection: 'up',
+      depth: 'basic',
+      evidence: 'experimental',
+      cite: 'rMSSD of this reading / mean rMSSD of the last 7 measurements in the loaded log'
+    },
     ansSns: { label: 'ANS SNS', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Sympathetic-activation score — composite' },
     ansPsns: { label: 'ANS PSNS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic-activation score — composite' },
     snsBal: { label: 'SNS bal', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'LF/HF-based sympathetic ratio — composite' },
     psnsBal: { label: 'PSNS bal', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HF/LF-based parasympathetic ratio — composite' },
-    abs: { label: 'ABS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
+    abs: { label: 'ABS', unit: '', goodDirection: 'neutral', depth: 'research', evidence: 'experimental', cite: 'Autonomic Balance Score — composite' },
     efc: { label: 'EFC Ready', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Energy×0.4 + Focus×0.3 + Coherence×0.3 — composite readiness' },
     crs: { label: 'Cardiac CRS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: '(Coh·rMSSD·pNN50)/Stress×1000 — internal composite' },
-    sfg: { label: 'Stress-Focus', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Stress−Focus gap — composite' },
+    sfg: { label: 'Stress-Focus', unit: '', goodDirection: 'neutral', depth: 'research', evidence: 'experimental', cite: 'Stress−Focus gap — composite' },
     fe: { label: 'Focus Effic', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Focus/(SNS+1) — composite' },
-    pnse: { label: 'PNS Effic', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'rMSSD/(SDNN·pNN50) — composite' },
+    pnse: { label: 'PNS Effic', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'rMSSD/(SDNN·pNN50) — composite' },
     otr: { label: 'OTR', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Overtraining-risk proxy — composite' },
-    htn: { label: 'HTN Pattern', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Hypertensive-like ANS score — composite' },
     health: { label: 'Health', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Data-integrity health score (100 − 2×artifact%) — internal' },
 
     /* ── PRV↔HRV comparison card (pulsedex-app.js _cmpTile) — tiers added 2026-12-01, decision #10743 ──
@@ -344,14 +347,14 @@
        `evBadge(h, false)`. Six of its 23 headers resolved to nothing and drew no disc (row
        `2026-12-01-six-welltory-columns-have-no-pulsedex-registry-row`). The row reads the cause as six
        missing registry entries; that is wrong for all six. Every one of these metrics was already in
-       the registry — `stress`, `energy`, `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
-       own shorter labels ('Stress', 'ANS SNS', …), and Welltory writes its own longer header for the
+       the registry — `energy`, `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
+       own shorter labels ('Energy', 'ANS SNS', …), and Welltory writes its own longer header for the
        same quantity. So the gap is the header-to-id mapping, exactly as `'mean interval'` above, and
        an alias adds no tier: it points a rendered label at the entry that already owns it. The other
        two unbadged headers are 'Date' and 'Time', which `_META_DENY` denies on purpose.
        `fallback` is false at that call site, so an unmapped header drew NOTHING rather than a
-       fabricated `experimental` disc — the gap was visible and never a lie. Added 2026-12-01. */
-    'stress(hrv)': 'stress',
+       fabricated `experimental` disc — the gap was visible and never a lie. Added 2026-12-01.
+       'Stress(HRV)' and 'HRV Score' left on 2026-12-22 (#19919): the page does not show those columns. */
     'energy(hrv)': 'energy',
     'ans balance(sns)': 'ansSns',
     'ans balance(psns)': 'ansPsns',
@@ -442,7 +445,6 @@
     ials: 'ials',
     pss: 'pss',
     pas: 'pas',
-    'hrv score': 'hrvScore',
     bias: 'cmpBias',
     'limits of agreement': 'cmpLoA',
     'mean abs diff': 'cmpMad',
@@ -451,14 +453,11 @@
     'δ rmssd': 'cmpDRmssd',
     'rmssd ratio': 'cmpRmssdRatio',
     'transit-time variability': 'cmpPttv',
-    stress: 'stress',
-    'stress est': 'stress',
     energy: 'energy',
     'energy est': 'energy',
     'focus est': 'focus',
     coherence: 'coherence',
-    recovery: 'recovery',
-    'recov index': 'recovIndex',
+    'rmssd vs baseline': 'rmssdVsBaseline',
     'ans sns': 'ansSns',
     'ans psns': 'ansPsns',
     'sns bal': 'snsBal',
@@ -471,7 +470,6 @@
     'focus effic': 'fe',
     'pns effic': 'pnse',
     otr: 'otr',
-    'htn pattern': 'htn',
     health: 'health',
     'vo₂max est': 'vo2',
     'vo2max est': 'vo2',

@@ -157,7 +157,7 @@
   // ── RR SignalFrame → ganglior.node-export via PulseDex's PUBLIC headless compute ──
   // Hand the normalized frame to PulseDex.compute() on the co-loaded host, which runs
   // PulseDex's real artifact-clean + windowed HRV + the full event windowing (hrv_drop
-  // + stress_peak + short branch) — the SAME path PulseDex.html's exportGanglior uses.
+  // + short branch) — the SAME path PulseDex.html's exportGanglior uses.
   function emitRRNodeExport(frame, pw) {
     var refused = _refusal(frame);
     if (refused) return refused;

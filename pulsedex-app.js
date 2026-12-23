@@ -37,7 +37,6 @@ const {
   nu,
   ansBalance,
   stressEst,
-  hrvEst,
   energyEst,
   focusEst,
   cohEst,
@@ -1025,7 +1024,6 @@ function calculate() {
   const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
   const _scoreRefused = _hrvRefused || _constantTrain;
   const stress = _scoreRefused ? null : stressEst(cSd, cRm),
-    hrv = _scoreRefused ? null : hrvEst(cSd, cRm, cPn),
     energy = _scoreRefused ? null : energyEst(cSd, cRm),
     focus = _scoreRefused ? null : focusEst(cSd, cRm),
     coh = _scoreRefused ? null : cohEst(cRm, cSd);
@@ -1107,7 +1105,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   // HRVDex: null below pNN50<1% (denominator collapse) or non-positive SDNN.
   const pnse = cPn >= 1 && cSd > 0 ? +(cRm / (cSd * (cPn / 100))).toFixed(4) : null;
   const otr = ans.psns && cPn ? +((ans.sns / ans.psns) * (100 / cPn)).toFixed(2) : null;
-  const rsa = +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2);
+  const rsa = sp.hf == null || !(cMeanRR > 0) ? null : +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2); // §∅ — a refused HF or mean interval gives no proxy, never 0
 
   progress(70, 'Advanced / research metrics…');
   /* A3 (Tern batch 69) — THE REFUSAL COVERS EVERY FIGURE OVER THE REFUSED SERIES. The whole-record
@@ -1265,8 +1263,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        number that says so stayed inside the function. The window road publishes the MEDIAN window
        span, which is the span each admitted band median was drawn over. */
     specSpanSec: sp.spanSec,
-    stress,
-    hrv,
     energy,
     focus,
     coherence: coh,
@@ -1378,7 +1374,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   document.getElementById('sidebarDataCard').style.display = 'block';
   document.getElementById('sidebarDataInfo').innerHTML =
     escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
-  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + (clean.nArt ? ' · ' + clean.nArt + ' artifacts corrected (' + clean.pct + '%)' : ' · clean signal'));
+  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + ' · ' + pdSignalLine(lastResult));
   progress(100, 'Done');
   setTimeout(() => {
     document.getElementById('prog').classList.remove('show');
