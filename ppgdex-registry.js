@@ -219,7 +219,7 @@
     },
 
     /* ── VALIDATED — established HRV from pulse-peak intervals ──────────────── */
-    rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
+    rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
     /* The Allan-deviation slope of the disagreement between our beat detector and the device firmware's.
        EMERGING, not validated: overlapping Allan deviation is itself a standard, cited instrument

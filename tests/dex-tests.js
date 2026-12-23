@@ -78695,11 +78695,149 @@
       T.eq('the export block writes no ansReadinessScore key', (dsp.match(/ansReadinessScore\s*:/g) || []).length, 0);
       var prof = (env.sources && env.sources['ppgdex-profile.js']) || '';
       T.ok('the limit is one named constant of 250 ms', /const RMSSD_GRADE_MAX_MS = 250;/.test(prof), 'constant missing');
+      /* Review of Jay (#20193): ONE function gives the grade or the named reason, and each surface
+         calls it. These legs call the function at the limit, so the limit has a known answer. */
+      var G = env.PPGProfile && env.PPGProfile.rmssdGrade;
+      if (typeof G !== 'function') T.ok('PPGProfile.rmssdGrade is exported', false);
+      else {
+        var rec = function (o) {
+          return Object.assign({ tier: 'short', hrvLowConfidence: false, ageEntered: true, expRmssd: 40 }, o || {});
+        };
+        var gr = function (o, rm) {
+          var g = G(rec(o), rm);
+          return g.grade + '|' + g.reason;
+        };
+        T.eq('250 ms with an entered age takes the grade of the age norm', gr(null, 250), 'good|null');
+        T.eq('251 ms with an entered age takes no grade, and the reason names the limit', gr(null, 251), 'null|above-limit');
+        T.eq('400 ms with an entered age takes no grade', gr(null, 400), 'null|above-limit');
+        T.eq('no entered age gives no grade at 60 ms', gr({ ageEntered: false }, 60), 'null|no-age');
+        T.eq('no entered age gives no grade at 10 ms, so no flat limit colours it', gr({ ageEntered: false }, 10), 'null|no-age');
+        T.eq('a record under 5 min gives no grade', gr({ tier: 'ultra-short' }, 60), 'null|short-record');
+        T.eq('low confidence gives no grade', gr({ hrvLowConfidence: true }, 60), 'null|low-confidence');
+        T.eq('an absent rMSSD gives no grade, and null is not 0', gr(null, null), 'null|no-rmssd');
+        T.eq('a short record is named before the limit', gr({ tier: 'ultra-short' }, 400), 'null|short-record');
+        T.eq('CONTROL · the value at the norm is good', gr(null, 40), 'good|null');
+        T.eq('CONTROL · a value above 0.7 of the norm is warn', gr(null, 29), 'warn|null');
+        T.eq('CONTROL · a value at 0.7 of the norm is bad', gr(null, 28), 'bad|null');
+        T.eq('the text of a grade names the age norm', G(rec(), 40).text, 'age norm ~40');
+        T.eq('the text of the limit names 250 ms', G(rec(), 251).text, 'above 250 ms');
+      }
+      var appS = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('the app source is readable', appS.length > 2000, String(appS.length));
+      T.eq('the hero, the bench card and the age note read the one function', (prof.match(/= rmssdGrade\(r, rm\)/g) || []).length, 2);
       T.ok(
-        'the limit arm stands before the two arms of the age, so an entered age gives no colour above it',
-        /else if \(rm > RMSSD_GRADE_MAX_MS\) tier = [^;]+;\s*else if \(!r\.ageEntered\)/.test(prof),
-        'the arm order changed'
+        'the age note takes no word of the norm when there is no grade',
+        /else if \(rg\.grade == null\)\s*(?:\/\*[\s\S]*?\*\/\s*)?ageNote = `rMSSD \$\{r\.dispRm\} ms is not compared/.test(prof),
+        'the note arm is missing'
       );
+      T.eq('the tile and the table row read the one function', (appS.match(/window\.PPGProfile\.rmssdGrade\(r, r\.rmssd\)/g) || []).length, 2);
+      T.eq('no surface of the app holds a flat 30 ms grade of the rMSSD', (appS.match(/sc\(r\.rmssd, 30, 20\)/g) || []).length, 0);
+      T.eq('no surface of the profile holds a flat 30 ms norm', (prof.match(/r\.ageEntered \? r\.expRmssd : 30/g) || []).length, 0);
+      /* ONE PAGE AT 300 ms (Tern #20220). The profile module runs in its own realm with a made-up
+         record. The hero, the sidebar badge, the age note and the bench card must all show no grade. */
+      var fsR = null,
+        vmR = null;
+      try {
+        fsR = require('fs');
+        vmR = require('vm');
+      } catch (_) {}
+      if (!fsR || !vmR) T.skip('one page at 300 ms', 'Node-lane only');
+      else {
+        var page = function (rm, over) {
+          var els = {};
+          var mk = function (id) {
+            var e = {
+              id: id,
+              innerHTML: '',
+              textContent: '',
+              className: '',
+              style: {
+                vars: {},
+                setProperty: function (k, v) {
+                  this.vars[k] = v;
+                }
+              },
+              children: []
+            };
+            e.classList = { add: function () {}, remove: function () {}, toggle: function () {} };
+            e.appendChild = function (c) {
+              if (c && c.id) els[c.id] = c;
+              return c;
+            };
+            return e;
+          };
+          var doc = {
+            getElementById: function (id) {
+              return els[id] || (els[id] = mk(id));
+            },
+            createElement: mk
+          };
+          var sb = { document: doc, console: console };
+          sb.window = sb;
+          sb.global = sb;
+          vmR.createContext(sb);
+          vmR.runInContext(fsR.readFileSync(require('path').resolve('ppgdex-profile.js'), 'utf8'), sb, { filename: 'ppgdex-profile.js' });
+          var base = {
+            profile: { age: 40 },
+            ageEntered: true,
+            expRmssd: 40,
+            expRHR: 62,
+            tier: 'short',
+            hrvLowConfidence: false,
+            dispRm: rm,
+            rmssd: rm,
+            dispSd: 60,
+            rhrEff: 60,
+            perfusionIndex: 1.2,
+            site: 'wrist'
+          };
+          var rec = new Proxy(Object.assign(base, over || {}), {
+            get: function (t, k) {
+              return k in t ? t[k] : typeof k === 'symbol' ? undefined : null;
+            }
+          });
+          sb.__rec = rec;
+          vmR.runInContext('PPGProfile.renderHero(__rec); if (typeof PPGProfile.renderHrvBench === "function") PPGProfile.renderHrvBench(__rec);', sb);
+          var hero = String(els.heroWrap ? els.heroWrap.innerHTML : '');
+          var bench = String(els.heroBenchPpg ? els.heroBenchPpg.innerHTML : '');
+          return {
+            color: (/--readiness-color:([^"]+)"/.exec(hero) || [])[1],
+            tier: (/readiness-tier">([^<]*)</.exec(hero) || [])[1],
+            note: (/readiness-note">([^]*?)<span/.exec(hero) || [])[1],
+            side: els.srbScore ? els.srbScore.style.vars['--srb-color'] : undefined,
+            card: (/<div class="proj-card ([^"]*)"/.exec(bench) || [])[1],
+            val: (/<div class="proj-value ([^"]*)"/.exec(bench) || [])[1]
+          };
+        };
+        var hi = null,
+          ok = null,
+          noAge = null;
+        try {
+          hi = page(300);
+          ok = page(50);
+          noAge = page(20, { ageEntered: false });
+        } catch (e) {
+          T.ok('the profile module renders one page in a realm', false, String(e && e.stack).slice(0, 300));
+        }
+        if (hi && ok && noAge) {
+          T.eq('300 ms · the hero takes the neutral colour', hi.color, 'var(--text2)');
+          T.eq('300 ms · the hero line names the limit', hi.tier, 'Not graded · rMSSD is above 250 ms');
+          T.eq('300 ms · the sidebar badge takes the same neutral colour', hi.side, 'var(--text2)');
+          T.ok(
+            '300 ms · the age note calls the value neither above nor favourable',
+            !!hi.note && hi.note.indexOf('not compared') > 0 && !/favourable|<b>above<\/b>|typical<\/b>/.test(hi.note),
+            String(hi.note)
+          );
+          T.ok('300 ms · the age note names the limit', !!hi.note && hi.note.indexOf('above 250 ms') > 0, String(hi.note));
+          T.eq('300 ms · the bench card takes no class', hi.card, '');
+          T.eq('300 ms · the bench value takes no class', hi.val, '');
+          T.eq('CONTROL · 50 ms against a norm of 40 ms is green on the hero', ok.color, 'var(--status-ok)');
+          T.eq('CONTROL · …and on the bench card', ok.card + '|' + ok.val, 'proj-good|proj-val-good');
+          T.ok('CONTROL · …and the note compares it with the age', !!ok.note && ok.note.indexOf('<b>above</b>') > 0, String(ok.note));
+          T.eq('no entered age · 20 ms takes no red on the hero', noAge.color, 'var(--text2)');
+          T.eq('no entered age · 20 ms takes no red on the bench card', noAge.card + '|' + noAge.val, '|');
+        }
+      }
     });
 
     group('PpgDex — the record breathing rate is the median of the epoch rates (#19859)', 'ppgdex-dsp · spectral · known-answer', function (T) {
@@ -152058,7 +152196,8 @@
       T.eq('the graded Pulse HR subscore falls to the neutral class when the age is a prior', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length, 1);
       T.ok(
         'the rMSSD headline takes no colour when the age is a prior',
-        /else if \(!r\.ageEntered\) tier = 'ms · not compared with an age norm';\s*else \{\s*color = rm >= r\.expRmssd \? 'good' : rm > r\.expRmssd \* 0\.7 \? 'warn' : 'bad';/.test(profSrc),
+        /else if \(rg\.grade == null\) tier = 'ms · not compared with an age norm';\s*else \{\s*color = rg\.grade;/.test(profSrc) &&
+          /if \(!r\.ageEntered \|\| !Number\.isFinite\(r\.expRmssd\)\) return none\('no-age'/.test(profSrc),
         'the headline colour is not behind the age arm'
       );
       T.ok(
@@ -152066,12 +152205,15 @@
         (profSrc.match(/population prior · age not entered/g) || []).length === 2,
         'derived-norm disclosure missing'
       );
-      T.ok('the bench card no longer grades against an unqualified prior', /const exp = r\.ageEntered \? r\.expRmssd : 30;/.test(profSrc), 'bench band still reads the prior');
+      T.ok(
+        'the bench card no longer grades against an unqualified prior',
+        /const benchGrade = rmssdGrade\(r, rm\)\.grade;/.test(profSrc) && !/const exp = /.test(profSrc),
+        'bench band still reads the prior'
+      );
       T.ok(
         'the app rMSSD tile guards its age-norm label AND its grade',
         // #18394 — the verdict sub and the low-confidence grade sit in front of the same two guards.
-        /sub: hrvVerdictSub \|\| \(r\.ageEntered && r\.expRmssd \? 'age norm ~'/.test(appSrc) &&
-          /s: !Number\.isFinite\(r\.rmssd\) \|\| r\.hrvLowConfidence \? 'neutral' : r\.ageEntered && r\.expRmssd \?/.test(appSrc),
+        /sub: hrvVerdictSub \|\| rmG\.text,\s*s: rmG\.grade == null \? 'neutral' :/.test(appSrc) && !/sc\(r\.rmssd, 30, 20\)/.test(appSrc),
         'rMSSD tile unguarded'
       );
       // #19528 L3 — the cause of a record with no beat sits in front of the same guard.

@@ -703,6 +703,7 @@ import { PPGUI } from './ppgdex-render.js';
        5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
     const hold = window.PPGProfile.gradeHold(r);
+    const rmG = window.PPGProfile.rmssdGrade(r, r.rmssd);
     const sdG = window.PPGProfile.sdnnGrade(r);
     const sdV = window.PPGProfile.sdnnShown(r);
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
@@ -729,8 +730,10 @@ import { PPGUI } from './ppgdex-render.js';
         /* `r.expRmssd` answers a number for EVERY profile, because `getProfile` clamps an absent age to 42
            — so this tile called 39 ms "age norm" over an age nobody entered, and graded against it. The
            honest `≥30 good` arm is the one that could never render. It renders when no age was entered. */
-        sub: hrvVerdictSub || (r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good'),
-        s: !Number.isFinite(r.rmssd) || r.hrvLowConfidence ? 'neutral' : r.ageEntered && r.expRmssd ? (r.rmssd >= r.expRmssd ? 'ok' : r.rmssd > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.rmssd, 30, 20)
+        /* The sub-line and the colour are the one rule of `PPGProfile.rmssdGrade` (Jay, #20193 item 1):
+           the flat `≥30 good` arm is removed, and a value above 250 ms takes no colour. */
+        sub: hrvVerdictSub || rmG.text,
+        s: rmG.grade == null ? 'neutral' : rmG.grade === 'good' ? 'ok' : rmG.grade
       },
       {
         l: 'SDNN',
@@ -746,8 +749,6 @@ import { PPGUI } from './ppgdex-render.js';
         s: pctClsDown(r.motionRejectedPct, 10, 30)
       }
     ];
-    // `gradeHold`: under 5 min the score and the rMSSD keep their values and take no grade.
-    if (hold) for (const it of items) if (it.l === 'rMSSD') it.s = 'neutral';
     if (r.morph) {
       items.push({ l: 'Rise time', v: r.morph.riseTimeMs == null ? '—' : r.morph.riseTimeMs + 'ms', sub: 'foot→systolic', s: 'neutral' });
       /* §∅ — THREE STATES, NOT TWO. `dicroticNotchPresent` reads true for a measured notch, false
@@ -1287,6 +1288,7 @@ import { PPGUI } from './ppgdex-render.js';
     const fq = r.freq || {};
     const us = r.tier === 'ultra-short';
     const hold = window.PPGProfile.gradeHold(r);
+    const rmG = window.PPGProfile.rmssdGrade(r, r.rmssd);
     const sdG = window.PPGProfile.sdnnGrade(r);
     const cut = window.PPGProfile.settleCut(r);
     let html = `<table class="data-table"><thead><tr><th>Metric</th><th>Value</th><th>Unit</th><th>Status</th><th>Note</th></tr></thead><tbody>`;
@@ -1318,8 +1320,8 @@ import { PPGUI } from './ppgdex-render.js';
         sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
-         this row printed a pill for the same number. */
-      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ≥30 good' + (hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''), hold || r.hrvLowConfidence ? '' : sc(r.rmssd, 30, 20)],
+         this row printed a pill for the same number. The pill is the one rule of `rmssdGrade` (#20193). */
+      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ' + rmG.text, rmG.grade == null ? '' : rmG.grade === 'good' ? 'ok' : rmG.grade],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']

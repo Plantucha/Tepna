@@ -271,6 +271,22 @@
     if (!b || !Number.isFinite(v)) return 'neutral';
     return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : b.else;
   }
+
+  /* ONE RULE for the grade of the rMSSD, read by the hero, its age note, the sidebar badge, the bench
+     card and the KPI tile (review of Jay, board #20193). The only grade is the value against the age
+     norm. Each arm before it names why there is none: no value, a short record, low confidence, a
+     value above `RMSSD_GRADE_MAX_MS`, no entered age. `grade` is 'good' | 'warn' | 'bad' | null, and
+     `reason` is null only beside a grade. */
+  function rmssdGrade(r, rm) {
+    const none = (reason, text) => ({ grade: null, reason, text });
+    if (!r || !Number.isFinite(rm)) return none('no-rmssd', 'no rMSSD');
+    const hold = gradeHold(r);
+    if (hold) return none('short-record', hold);
+    if (r.hrvLowConfidence) return none('low-confidence', 'low confidence');
+    if (rm > RMSSD_GRADE_MAX_MS) return none('above-limit', 'above ' + RMSSD_GRADE_MAX_MS + ' ms');
+    if (!r.ageEntered || !Number.isFinite(r.expRmssd)) return none('no-age', 'no age norm');
+    return { grade: rm >= r.expRmssd ? 'good' : rm > r.expRmssd * 0.7 ? 'warn' : 'bad', reason: null, text: 'age norm ~' + r.expRmssd };
+  }
   /* THE SDNN GRADE READS THE BASIS THE DSP PUBLISHES. `sdnnRobustBasis` is 'ungated-fallback' when
      fewer than 3 epochs pass the motion and LED gates, and then the median runs over every epoch.
      When rMSSD is refused on the same beats, or the record carries the low-confidence flag, the SDNN
@@ -394,6 +410,7 @@
     const p = r.profile;
     const rm = Number.isFinite(r.dispRm) ? r.dispRm : null;
     const hold = gradeHold(r);
+    const rg = rmssdGrade(r, rm);
     let color = 'none',
       tier;
     if (rm == null) {
@@ -401,10 +418,10 @@
       tier = r.hrvRefusal === 'no-pulse-contact' ? 'No rMSSD · no pulse contact on the sensor' : 'No rMSSD · too few clean pulses';
     } else if (hold) tier = 'Not graded · this record ' + hold;
     else if (r.hrvLowConfidence) tier = 'Low confidence · the whole-record HRV is not reliable';
-    else if (rm > RMSSD_GRADE_MAX_MS) tier = 'Not graded · rMSSD is above ' + RMSSD_GRADE_MAX_MS + ' ms';
-    else if (!r.ageEntered) tier = 'ms · not compared with an age norm';
+    else if (rg.reason === 'above-limit') tier = 'Not graded · rMSSD is above ' + RMSSD_GRADE_MAX_MS + ' ms';
+    else if (rg.grade == null) tier = 'ms · not compared with an age norm';
     else {
-      color = rm >= r.expRmssd ? 'good' : rm > r.expRmssd * 0.7 ? 'warn' : 'bad';
+      color = rg.grade;
       tier = 'ms · against ~' + r.expRmssd + ' ms typical for age ' + p.age;
     }
     const sdG = sdnnGrade(r);
@@ -423,6 +440,9 @@
            age to unlock the comparison" promised a comparison that has no input. */
         (ratio == null ? '' : ' Enter your age in the profile to unlock the comparison.');
     } else if (ratio == null) ageNote = `This session has no rMSSD, so it is not compared with the ~${r.expRmssd} ms typical for age ${p.age}.`;
+    else if (rg.grade == null)
+      /* The note takes no word of the age norm when the hero takes no colour (Jay, #20193 item 3). */
+      ageNote = `rMSSD ${r.dispRm} ms is not compared with the ~${r.expRmssd} ms typical for age ${p.age}: ${rg.reason === 'short-record' ? 'this record ' + rg.text : rg.reason === 'low-confidence' ? 'the whole-record HRV has low confidence' : 'the value is ' + rg.text}.`;
     else if (ratio >= 1.15) ageNote = `rMSSD ${r.dispRm} ms is <b>above</b> the ~${r.expRmssd} ms typical for age ${p.age} — favourable parasympathetic tone.`;
     else if (ratio >= 0.85) ageNote = `rMSSD ${r.dispRm} ms is <b>about typical</b> for age ${p.age} (~${r.expRmssd} ms expected).`;
     else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age} — watch recovery &amp; load.`;
@@ -512,9 +532,9 @@
       sd2 = r.sd2,
       pn = r.dispPn,
       pi = r.perfusionIndex;
-    // No entered age means no personal band: the flat 30 ms arm that the clamp made dead is the honest
-    // fallback here, and the subline below says so (the `|| 30` never fired while age always resolved).
-    const exp = r.ageEntered ? r.expRmssd : 30;
+    // The colour of the card is the one rule of `rmssdGrade`: no entered age and a value above the
+    // limit give no colour, as on the hero. The flat 30 ms arm is removed (Jay, #20193 item 2).
+    const benchGrade = rmssdGrade(r, rm).grade;
     /* ∅ AN UNMEASURED rMSSD IS NOT A BAD ONE — the ecgdex-profile.js twin of this card carries
        the long form. `dispRm` is `null` when no successive PPI pair was measured, `null >= exp` and
        `NaN >= exp` are both false, and the card was graded `proj-bad` in red while its own value
@@ -531,8 +551,8 @@
     const sdG = sdnnGrade(r);
     const sdHold = sdG.hold;
     const sdSub = [sdG.basis, sdHold || 'norm 50–100 ms'].filter(Boolean).join(' · ');
-    const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
-    const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
+    const sev = !rmOk ? '' : benchGrade ? 'proj-' + benchGrade : '';
+    const vc = !rmOk ? '' : benchGrade ? 'proj-val-' + benchGrade : '';
     const sevShown = rmGraded ? sev : '';
     const vcShown = rmGraded ? vc : '';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
@@ -685,10 +705,12 @@
     getProfile,
     personalize,
     renderHero,
+    renderHrvBench,
     perfusionBand,
     rateBad,
     restingHold,
     gradeHold,
+    rmssdGrade,
     sdnnGrade,
     sdnnShown,
     sdnnBand,
