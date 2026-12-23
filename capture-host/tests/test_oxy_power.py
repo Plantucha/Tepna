@@ -675,3 +675,30 @@ def test_an_attempt_records_its_owner_and_names_each_edge_it_takes():
         (S.RADIO_IDLE, "cooldown kept — attempt started anyway (manual)"),
         (S.CONNECTING, "harvest connect (manual)"),
     ]
+
+
+def test_a_failed_manual_pull_never_ends_a_longer_hold_sooner():
+    """A storm hold can reach past the strike cooldown. A failed pull inside it wrote its own deadline over
+    the hold, so the automatic pollers could wake inside the time that the hold declared silent."""
+    pw, _ = _pw()
+    _detected(pw)
+    for _ in range(2):
+        pw.cache.backoff_until = None
+        _fail(pw, 100.0)
+    pw.note_cooldown(9000.0, "restart storm")
+    pw.attempt_started("manual", 200.0)
+    pw.attempt_finished(230.0, ok=False, failure=F.TIMEOUT)
+    assert pw.state is S.COOLDOWN
+    assert (pw.cache.cooldown_until, pw.cache.cooldown_reason) == (9000.0, "restart storm")
+    assert not pw.attempt_allowed(8999.0).allowed
+    # A hold that ends before the strike cooldown gives way to it.
+    pw.note_cooldown(300.0, "restart storm")
+    pw.attempt_started("manual", 240.0)
+    pw.attempt_finished(250.0, ok=False, failure=F.TIMEOUT)
+    assert pw.cache.cooldown_until == pytest.approx(250.0 + P.STRIKE_COOLDOWN_S)
+    assert "strikes" in pw.cache.cooldown_reason
+    # A hold with no reason keeps its deadline and takes the words of the strike.
+    pw.cache.cooldown_until, pw.cache.cooldown_reason = 9000.0, None
+    pw.attempt_started("manual", 260.0)
+    pw.attempt_finished(270.0, ok=False, failure=F.TIMEOUT)
+    assert pw.cache.cooldown_until == 9000.0 and "strikes" in pw.cache.cooldown_reason

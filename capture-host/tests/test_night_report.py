@@ -605,3 +605,22 @@ def test_the_report_reads_the_file_that_the_sink_writes(tmp_path):
     sink._write_clamp_sidecar()
     assert text[0][0] == "a_BRP_CLAMP.txt"
     assert nr.clamp_line([text[0][1]]) == "cpap edf rail: 5 flow and 1 pressure sample(s) clamped"
+
+
+def test_read_night_takes_the_air_audit_of_its_own_date_and_never_another_nights(tmp_path):
+    """A report for an older night showed the newest audit of the folder, so a clean night read `fail` from
+    an audit that ran two days later. A night with no audit of its own reads `unknown`."""
+    sniff = tmp_path / "sniffer"
+    sniff.mkdir()
+    for day, tail in (("10", "OK"), ("12", "FAILED")):
+        for stamp in ("0300", "0412"):
+            word = tail if stamp == "0412" else "NOT RUN"
+            sniff.joinpath(f"nightly-202609{day}-{stamp}.pcap.verdict.txt").write_text(f"AIR AUDIT: {word}\n")
+    # A file of that date that is no verdict, and a verdict whose name states no start, are not read.
+    sniff.joinpath("nightly-20260910-0500.pcap").write_text("AIR AUDIT: FAILED\n")
+    sniff.joinpath("zz-manual.verdict.txt").write_text("AIR AUDIT: FAILED\n")
+    seen = {}
+    for night in ("2026-09-10", "2026-09-11", "2026-09-12"):
+        (tmp_path / night).mkdir()
+        seen[night] = nr.read_night(str(tmp_path), night, str(sniff))["sniffer"]
+    assert seen == {"2026-09-10": "pass", "2026-09-11": "unknown", "2026-09-12": "fail"}

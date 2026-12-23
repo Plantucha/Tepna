@@ -369,7 +369,11 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
     verdict = None
     if sniffer_dir:
         try:
-            names = sorted(n for n in os.listdir(sniffer_dir) if n.endswith(".verdict.txt"))
+            # THE AIR AUDIT OF THIS NIGHT, never the newest one in the folder. The sniffer names a verdict by
+            # its own start, and a night folder holds what started on its date, so the two dates are equal. A
+            # night with no audit of its date reads `unknown`: another night's clean air is not its clean air.
+            stem = "nightly-" + night.replace("-", "") + "-"
+            names = sorted(n for n in os.listdir(sniffer_dir) if n.startswith(stem) and n.endswith(".verdict.txt"))
             if names:
                 with open(os.path.join(sniffer_dir, names[-1]), encoding="utf-8") as fh:
                     verdict = fh.read()

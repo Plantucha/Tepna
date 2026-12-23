@@ -586,7 +586,8 @@ class RingPower:
         if self.state is _S.COOLDOWN:
             # §24 "manual pull during cooldown → runs": the operator's pull is ungated (§3.2), and
             # COOLDOWN → CONNECTING is illegal by design (§2), so leave through RADIO_IDLE. The deadline
-            # is KEPT — an override, not a pardon: the automatic pollers stay silent until it passes.
+            # is KEPT — an override, not a pardon: the automatic pollers stay silent until it passes. If this
+            # attempt fails too, `attempt_finished` can move the deadline later, and never sooner.
             self._try(_S.RADIO_IDLE, f"cooldown kept — attempt started anyway ({trigger})")
         if self.can(_S.HARVEST_CANDIDATE):
             self._try(_S.HARVEST_CANDIDATE, f"harvest trigger: {trigger}")
@@ -626,11 +627,15 @@ class RingPower:
         c.last_failure_at, c.last_failure = now, failure
         c.retry_count += 1
         if c.retry_count >= MAX_ATTEMPTS:
-            self._cooldown(
+            # A pull that fails INSIDE a cooldown is a new failure, so the silence starts again from it. It
+            # never ends sooner: a storm hold can reach past this strike, and that later deadline stays.
+            until, reason = (
                 now + STRIKE_COOLDOWN_S,
                 f"{MAX_ATTEMPTS} strikes ({failure.label if failure else 'unknown'})",
-                failure=failure,
             )
+            if c.cooldown_until is not None and c.cooldown_until > until:
+                until, reason = c.cooldown_until, c.cooldown_reason or reason
+            self._cooldown(until, reason, failure=failure)
         else:
             pause = backoff_for(failure, c.retry_count)
             c.backoff_until = now + pause
