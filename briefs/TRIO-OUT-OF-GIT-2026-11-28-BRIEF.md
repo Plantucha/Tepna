@@ -178,7 +178,9 @@ CI.
       present from an earlier run that stopped. The repo manifest did not change. **Re-checked 03:43Z
       (Crane, rig)** with `--verify`: PASS, 923 of 923 match, 0 mismatches, 0 absent, at
       `/mnt/nas/tepna-corpus/trio-folds/5d44b3b33123`.
-- [ ] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
+- [x] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
+      **DONE, checked 2026-12-22 (Heron).** The tool already does the first one. Over a folder with no
+      fold it prints `NOT_RUN` with exit 0, and its reason names the folder.
 - [ ] The demo night (`uploads/trio/2026-06-12/`, 2 synthetic files) moves to a tracked path, and
       `integrator-app.js:486` and the "Demo-inputs" gate follow.
 - [x] The study tools read one resolver that can point at the NAS snapshot.
