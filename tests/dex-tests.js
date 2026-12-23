@@ -69273,7 +69273,7 @@
       T.ok('a null Recovery index no longer PASSES the strong-recovery gate', !/ari\s*==\s*null\s*\|\|\s*ari\s*>=\s*1/.test(rnd), 'the permissive `(ari == null || ari >= 1)` is still present');
       /* …and the replacement demands the measurement positively, rather than merely dropping the
          null-check (which would let an absent ari throw or coerce). */
-      T.ok('…it requires a MEASURED index instead', /ari\s*!=\s*null\s*&&\s*ari\s*>=\s*1/.test(rnd), 'expected `ari != null && ari >= 1`');
+      T.ok('…it requires a MEASURED index in the green band instead', /hrvGrade\(\s*'d_ari',\s*ari\s*\)\s*===\s*'good'/.test(rnd), 'expected the band table to grade the index');
       /* The fall-through must still exist, or the fix trades a false green for a missing note. */
       /* Shrike A1 (2026-12-02) hoisted the whole note ladder out of `renderHero` into `hrvHeroNote`,
          so the fall-through now RETURNS the balanced note instead of assigning it. The contract this
@@ -90516,7 +90516,11 @@
       // The band table and its readers, which the tile, the chart and the table call by name.
       var bandSrc = /\nconst HRV_BANDS = [\s\S]*?\nconst hrvGradeFill = [^\n]*\n/.exec(rnd);
       var rawSite = /\n\s*const raw = ([^\n]+);\n/.exec(rnd);
-      T.ok('ANTI-VACUITY · the function and the four places are visible', !!(fnSrc && tile && alert && fill && col && rawSite && bandSrc), [fnSrc, tile, alert, fill, col, rawSite, bandSrc].map(Boolean).join());
+      T.ok(
+        'ANTI-VACUITY · the function and the four places are visible',
+        !!(fnSrc && tile && alert && fill && col && rawSite && bandSrc),
+        [fnSrc, tile, alert, fill, col, rawSite, bandSrc].map(Boolean).join()
+      );
       if (!(fnSrc && tile && alert && fill && col && rawSite && bandSrc)) return;
       var hrvFillFor = function (v, pick) {
         return Number.isFinite(v) ? pick(v) : 'absent';
@@ -90529,7 +90533,7 @@
       };
       var graded = new Function(fnSrc[0] + ' return hrvSdnnZGraded;')();
       var tileColor = new Function('hrvSdnnZGraded', 'r', bandSrc[0] + ' return (' + tile[1] + ');');
-      var alertOn = new Function('hrvSdnnZGraded', 'r', 'return (' + alert[1] + ');');
+      var alertOn = new Function('hrvSdnnZGraded', 'r', bandSrc[0] + ' return (' + alert[1] + ');');
       var fillOf = new Function('hrvSdnnZGraded', 'hrvFillFor', 'rgba', 'rows', bandSrc[0] + ' return (' + fill[1] + ');');
       var column = new Function('hrvSdnnZGraded', 'fmt2', bandSrc[0] + ' return (' + col[1] + ');')(graded, fmt2);
       var rawOf = new Function('c', 'r', 'shown', 'return (' + rawSite[1] + ');');
@@ -185717,6 +185721,32 @@
           T.ok('ARI · an index of 0.82 with the line low raises the alert', ari(0.82, 'low').indexOf(ariLow) >= 0);
           T.ok('ARI · an index of 1.2 with no line raises no green line', ari(1.2, null).indexOf(ariHigh) < 0);
           T.ok('ARI · an index of 1.2 with the line high raises the green line', ari(1.2, 'high').indexOf(ariHigh) >= 0);
+          /* Tern #20481 B1: an alert on a banded metric fires at the value that prints, as its tile does. */
+          var firesAt = function (label, rec) {
+            return alertsFor(Object.assign({ _date: d0 }, rec)).indexOf(label) >= 0;
+          };
+          var zDays = function (z, n) {
+            return { d_sdnn_z: z, d_sdnn7_n: n };
+          };
+          [
+            ['VLF 50.04 prints 50.0', 'of total power', { d_vlf_pct: 50.04 }, false],
+            ['VLF 50.06 prints 50.1', 'of total power', { d_vlf_pct: 50.06 }, true],
+            ['SI 249.4 prints 249', 'Baevsky SI 249', { d_si: 249.4 }, false],
+            ['SI 249.6 prints 250', 'Baevsky SI 250', { d_si: 249.6 }, true],
+            ['SI 250.4 prints 250', 'Baevsky SI 250', { d_si: 250.4 }, true],
+            ['SDNN Z -1.498 prints -1.50', 'SDNN Z-score -1.50', zDays(-1.498, 6), true],
+            ['SDNN Z -1.49', 'SDNN Z-score', zDays(-1.49, 6), false],
+            ['SDNN Z -3 with 4 earlier days has no grade', 'SDNN Z-score', zDays(-3, 4), false],
+            ['Energy 55.04 prints 55', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.04 }, false],
+            ['Energy 55.06 prints 55.1', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.06 }, true],
+            ['an absent SI', 'Baevsky SI', { d_si: NaN }, false],
+            ['an absent VLF', 'of total power', { d_vlf_pct: NaN }, false],
+            ['an absent Recovery Index', 'Recovery Index', { d_ari: NaN }, false],
+            ['an absent SDNN Z', 'SDNN Z-score', zDays(NaN, 6), false]
+          ].forEach(function (c) {
+            T.eq('B1 · ' + c[0] + (c[3] ? ' → alert' : ' → no alert'), firesAt(c[1], c[2]), c[3]);
+          });
+          T.eq('B2 · the strong-recovery note needs the green Recovery band', H.run("[1, 1.01].map(function (a) { return hrvHeroNote(60, a).split(' ')[0]; }).join()"), 'Balanced,Strong');
           H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
           H.run('renderHrvBench(__rec)');
           var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {

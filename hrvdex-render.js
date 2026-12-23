@@ -348,7 +348,7 @@ function hrvHeroNote(score, ari, reason) {
   if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${reason}) and published no value. The blanks below are a refusal, not a measurement.`;
   if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
   const band = hrvGrade('_hrv', score);
-  if (score >= HRV_BANDS._hrv.top && ari != null && ari >= 1) return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
+  if (score >= HRV_BANDS._hrv.top && hrvGrade('d_ari', ari) === 'good') return 'Strong parasympathetic recovery — a green light for higher-intensity training.';
   if (band === 'good') return 'Balanced autonomic state — proceed with your planned training load.';
   if (band === 'warn') return `The HRV score is in the moderate band (${HRV_BANDS._hrv.warn}–${HRV_BANDS._hrv.good}) — favour easy aerobic work and recovery.`;
   return 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
@@ -1080,11 +1080,12 @@ function renderAlerts(rows) {
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
     alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy')}Low Energy ${r._energy}</strong> — Energy below 30. Recovery priority day.` });
-  if (Number.isFinite(r.d_si) && r.d_si > 250)
+  // An alert on a banded metric fires on the grade, so it agrees with the tile at the printed value.
+  if (hrvGrade('d_si', r.d_si) === 'bad')
     alerts.push({
       type: 'red',
       icon: '⚠️',
-      msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — Stress Index exceeds 250. Elevated autonomic load.`
+      msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — Stress Index is ${HRV_BANDS.d_si.warn} or more. Elevated autonomic load.`
     });
   // Baevsky unit guard (DexUnits.guardBaevsky) — surface ms-vs-s normalization instead of silently scaling (-III §1)
   if (r.d_si_flagged && Number.isFinite(r.d_si))
@@ -1127,7 +1128,7 @@ function renderAlerts(rows) {
       msg: `<strong>${_both ? 'No CVI and no CV%' : 'No CV%'} for this row</strong> — ${_both ? 'rMSSD and SDNN are both' : 'SDNN is'} under 0.5, and the mean RR is in milliseconds. The unit is thus not settled.${_both ? ' The CSI is a ratio and does not depend on it.' : ''}`
     });
   }
-  if (r.d_vlf_pct > 50)
+  if (hrvGrade('d_vlf_pct', r.d_vlf_pct) === 'bad')
     alerts.push({
       type: 'yellow',
       icon: '🌊',
@@ -1141,13 +1142,13 @@ function renderAlerts(rows) {
       icon: '📉',
       msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}. Rest day indicated.`
     });
-  if (hrvSdnnZGraded(r) < -1.5)
+  if (hrvGrade('d_sdnn_z', hrvSdnnZGraded(r)) === 'bad')
     alerts.push({
       type: 'yellow',
       icon: '📊',
-      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN more than 1.5 SD below personal rolling baseline${hrvCountNote(r.d_sdnn7_n, 'day', 7)}.`
+      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN ${-HRV_BANDS.d_sdnn_z.warn} SD or more below personal rolling baseline${hrvCountNote(r.d_sdnn7_n, 'day', 7)}.`
     });
-  if (r._coherence > 70 && r._energy > 55)
+  if (r._coherence > 70 && hrvGrade('_energy', r._energy) === 'good')
     alerts.push({
       type: 'green',
       icon: '✅',
