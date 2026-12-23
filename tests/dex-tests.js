@@ -4021,6 +4021,7 @@
         };
         var n = 0;
         var win = {
+          DexExport: env.DexExport,
           exportName: function (o) {
             st.named.push(o);
             return 'series.json';
@@ -4148,7 +4149,7 @@
       s6b.F.ingest([{ name: 'a_ACC.csv' }]);
       s6b.F.ingest([{ name: 'a_ACC.csv' }]);
       s6b.F.exportJSON();
-      T.ok('A6 control · two sessions build the series wrapper with a 2-day span', s6b.series === 2 && s6b.named[0].spanDays === 2, JSON.stringify([s6b.series, s6b.named]));
+      T.ok('A6 control · two sessions that start 2 days apart name a 3-day span', s6b.series === 2 && s6b.named[0].spanDays === 3, JSON.stringify([s6b.series, s6b.named]));
 
       /* A7 · :229 — a NaN first/last stamp gives a null span, not a NaN-day one. */
       var s7 = mk({ 'a_ACC.csv': 'x' }, [NaN, NaN]);
@@ -20964,6 +20965,29 @@
       };
       T.eq('17 of 20 deltas on the pair is drawn', JSON.stringify([onPair(17).drawnGridShare, onPair(17).deviceDrawn]), '[0.85,true]');
       T.eq('16 of 20 deltas on the pair is not', JSON.stringify([onPair(16).drawnGridShare, onPair(16).deviceDrawn]), '[0.8,false]');
+
+      /* THE LENGTH: the measured table holds axes with 20 deltas or more. The first share has no such floor. */
+      var pure130 = function (n, rowsApart, originNs) {
+        return axisOf(function (i) {
+          return (originNs || 0) + Math.round((i * rowsApart * 1e9) / 130);
+        }, n);
+      };
+      // One anchor for each 10,000 rows, so 20 anchors span enough time for a rate.
+      var short = pure130(20, 1e4),
+        long = pure130(21, 1e4);
+      T.eq('a counter with 19 deltas is not judged on the grid', JSON.stringify([short.ok, short.drawnGridShare, short.deviceDrawn, short.drawnReason]), '[true,1,false,null]');
+      T.eq('…and with 20 it is drawn', JSON.stringify([long.drawnGridShare, long.deviceDrawn]), '[1,true]');
+      var even = axisOf(function (i) {
+        return i * 8e10;
+      }, 6);
+      T.eq('…while the first share still finds a counter with 5 deltas', JSON.stringify([even.drawnShare, even.deviceDrawn]), '[1,true]');
+
+      /* THE ORIGIN: at 8.5e11 ms a float step is 122 ns, so the 1 ns grid cannot join the deltas. The
+         limit is stated at the constant. These legs hold it, so a wider grid must change both. */
+      var late = pure130(4000, 1, 8.5e17);
+      T.ok('LIMIT · the same counter from an origin of 8.5e11 ms is not found', late.ok === true && late.deviceDrawn === false && late.drawnGridShare < 0.7, 'grid ' + late.drawnGridShare);
+      var early = pure130(4000, 1, 1e15);
+      T.ok('…and from 1e9 ms it is', early.deviceDrawn === true, 'grid ' + early.drawnGridShare);
     });
 
     group('parseTimestamp · a run of 11 or 12 digits is no epoch', 'clock · parser · absence', function (T) {
@@ -87244,12 +87268,13 @@
          `clock.js`'s own discriminator (>= 67 % of inter-anchor deltas sharing one value) — which is
          true of this generator and of every synthetic fixture, and it moves `timingSource` to `host`.
          The legs that mean to exercise a REAL crystal plant a deterministic per-sample wobble so the
-         deltas scatter the way a real one's do. */
+         deltas scatter the way a real one's do. The wobble is QUADRATIC in the row. A linear one gives
+         anchors that are 100 rows apart the same step nine times in ten, and that is a drawn counter. */
       function accText(o) {
         o = o || {};
         var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
         for (var i = 0; i < N; i++) {
-          var jit = o.jitNs ? ((i * 2654435761) % 1000) * (o.jitNs / 1000) : 0;
+          var jit = o.jitNs ? ((i * i * 7919) % 1009) * (o.jitNs / 1000) : 0;
           var devNs = NS0 + i * STEP_NS + jit + (o.stepAt != null && i >= o.stepAt ? o.stepNs : 0);
           var hostMs = T0 + Math.round(((i * STEP_NS) / 1e6) * (1 + (o.ppm || 0) / 1e6));
           out.push((o.noStamp ? 'n/a' : iso(hostMs)) + ';' + String(devNs) + ';257;12;964');
@@ -87446,7 +87471,7 @@
         var n = o.n || 3000;
         var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
         for (var i = 0; i < n; i++) {
-          var jit = o.jitNs ? ((i * 2654435761) % 1000) * (o.jitNs / 1000) : 0;
+          var jit = o.jitNs ? ((i * i * 7919) % 1009) * (o.jitNs / 1000) : 0;
           var devNs = o.flat ? NS0 : NS0 + i * STEP_NS + jit;
           var hostMs = T0 + Math.round(((i * STEP_NS) / 1e6) * (1 + (o.ppm || 0) / 1e6));
           out.push(iso(hostMs) + ';' + String(devNs) + ';257;12;964');
@@ -167887,18 +167912,21 @@
       T.eq('a window with no end gives null', X.windowDays(at(1, 22), null), null);
       T.eq('a window with no start gives null', X.windowDays(NaN, at(1, 22)), null);
       var src = env.sources || {};
-      /* THE CALLERS. HRVDex keeps its own count of calendar days, so it is not in this list. */
+      /* THE CALLERS. HRVDex keeps its own count of calendar days (`_calendarSpanDays`), because its rows
+         are short readings and not nights. Its own group holds that count, so it is not in this list. */
       [
         ['ecgdex-app.js', /DexExport\.seriesDays\(/g, 1],
         ['oxydex-app.js', /DexExport\.seriesDays\(/g, 2],
         ['ppgdex-app.js', /DexExport\.seriesDays\(/g, 1],
         ['pulsedex-app.js', /DexExport\.seriesDays\(/g, 1],
         ['cpapdex-app.js', /DexExport\.seriesDays\(/g, 1],
-        ['integrator-app.js', /DexExport\.windowDays\(/g, 2]
+        ['integrator-app.js', /DexExport\.windowDays\(/g, 2],
+        ['motiondex-app.js', /DexExport\.seriesDays\(/g, 1],
+        ['overdex-app.js', /DexExport\.windowDays\(/g, 1]
       ].forEach(function (c) {
         var text = src[c[0]] || '';
         T.eq(c[0] + ' · each multi-day name takes the count from the helper', (text.match(c[1]) || []).length, c[2]);
-        T.ok(c[0] + ' · no span is hand-rolled', text.length > 0 && !/[sS]pan\w* = [^\n]*Math\.round\([^\n]*\/ 864e5\)/.test(text));
+        T.ok(c[0] + ' · no span is hand-rolled', text.length > 0 && !/[sS]pan\w* = [^\n]*Math\.round\([^\n]*\/ (?:864e5|86400000)\)/.test(text));
       });
     });
 
@@ -194362,29 +194390,30 @@
         'the filter still keeps the list to measured shares'
       );
 
-      /* A7 :912 — the export window span. Mutant: the two `!= null` guards weakened to truthiness,
-         so a window with no end yields a NaN `spanDays` in the filename instead of "undated". */
-      var a7 = site('A7', /var span = (ws != null && we != null \? Math\.round\(\(we - ws\) \/ 864e5\) : null);/, 'ws,we');
+      /* A7 :912 — the export window span. The count comes from the shared helper, so the site must hand
+         it both ends as they are: a window with no end is then "undated", never a NaN span. */
+      var XD = env.DexExport;
+      var a7 = site('A7', /var span = (DexExport\.windowDays\(ws, we\));/, 'ws,we,DexExport');
       T.ok(
         '🔴 A7 · a window with no END is undated — never a NaN span',
         a7.all(function (f) {
-          return f(17e11, null) === null && f(null, 17e11) === null;
+          return f(17e11, null, XD) === null && f(null, 17e11, XD) === null;
         }),
-        JSON.stringify({ lo: a7.one(17e11, null), hi: a7.one(null, 17e11) })
+        JSON.stringify({ lo: a7.one(17e11, null, XD), hi: a7.one(null, 17e11, XD) })
       );
       T.ok(
         '🔴 A7 · ...and a window that STARTS at the epoch still measures its span',
         a7.all(function (f) {
-          return f(0, 2 * 864e5) === 2;
+          return f(0, 2 * 864e5, XD) === 2;
         }),
-        JSON.stringify({ got: a7.one(0, 2 * 864e5) })
+        JSON.stringify({ got: a7.one(0, 2 * 864e5, XD) })
       );
       T.ok(
         'A7 · CONTROL · an ordinary window rounds to whole days',
         a7.all(function (f) {
-          return f(17e11, 17e11 + 3 * 864e5) === 3;
+          return f(17e11, 17e11 + 3 * 864e5, XD) === 3;
         }),
-        JSON.stringify({ got: a7.one(17e11, 17e11 + 3 * 864e5) })
+        JSON.stringify({ got: a7.one(17e11, 17e11 + 3 * 864e5, XD) })
       );
 
       /* A8 :252 — the seal/unseal replay guard. Mutant: `>` → `>=`, which re-applies the SAME

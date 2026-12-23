@@ -1275,7 +1275,7 @@
         // No window start → 'undated' (honest). DEEP-AUDIT §17.
         var ws = FUSION && FUSION.window.startMs != null ? FUSION.window.startMs : null;
         var we = FUSION && FUSION.window.endMs != null ? FUSION.window.endMs : null;
-        var span = ws != null && we != null ? Math.round((we - ws) / 864e5) : null;
+        var span = DexExport.windowDays(ws, we);
         download(exportName({ node: 'OverDex', t0Ms: ws, kind: 'summary', ext: 'json', spanDays: span }), FUSED_EXPORT);
       });
   }
