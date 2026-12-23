@@ -451,6 +451,18 @@ def test_a_record_too_short_for_a_nordic_header_is_counted_and_witnesses_nothing
     assert "  no crc claim    : 3 (2 not classified)" in ble_sniff.format_report(s)
 
 
+def test_an_unknown_verdict_keeps_the_two_counts_of_the_followed_device():
+    """The counts are the only pointer to the PHY or to a link that never opened. The causes stay out,
+    because a record that nothing classified can also be a CONNECT_IND or an advertisement."""
+    s = ble_sniff.summarise(_pcap(_adv(0x0), _adv(0x0), _connect_ind(PHONE_WIRE, RESMED_WIRE), b"\x00" * 3), RESMED)
+    assert s["unclassified"] == 1
+    reason = ble_sniff.verdict_object(s, "x.pcap")["reason"]
+    assert f"hold 1 CONNECT_IND(s) for {RESMED} and 2 advertisement(s) of it." in reason
+    assert "did not track it" not in reason and "nothing connected" not in reason
+    bare = ble_sniff.summarise(_pcap(_adv(0x0), b"\x00" * 3))
+    assert "CONNECT_IND" not in ble_sniff.verdict_object(bare, "x.pcap")["reason"]
+
+
 def test_a_witness_stands_beside_a_record_that_nothing_classified():
     s = ble_sniff.summarise(_pcap(_nordic(b"\xde\xad" * 8), b"\x00" * 3))
     assert (s["data_channel"], s["unclassified"]) == (1, 1)

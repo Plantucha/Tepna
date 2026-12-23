@@ -320,12 +320,19 @@ def _verdict(s: dict) -> list[str]:
     if s["data_channel"]:
         return ["VERDICT: %d data-channel packet(s) — a connection WAS followed; GATT is present." % s["data_channel"]]
     if s["unclassified"]:
-        return [
+        lines = [
             "VERDICT: UNKNOWN — 0 data-channel packets in the records that this tool can classify.",
             "  %d record(s) carry no CRC claim and no advertising address. Each one can be a data packet"
             % s["unclassified"],
             "  from another tool or another sniffer version, so a followed connection is not excluded.",
         ]
+        if s["follow"]:
+            # The two counts, and no cause: an unread record can also be a CONNECT_IND or an advertisement.
+            lines.append(
+                "  The records that it can classify hold %d CONNECT_IND(s) for %s and %d advertisement(s) of it."
+                % (s["follow_connects"], s["follow"], s["follow_adv_packets"])
+            )
+        return lines
     lines = ["VERDICT: 0 data-channel packets — NO connection was followed, so there is no GATT here."]
     if s["follow"]:
         if s["follow_connects"]:
