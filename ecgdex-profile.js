@@ -463,8 +463,8 @@
     /* The "Apnea risk · <category>" chip was the most directive surface of all — it put a severity
        colour and an OSA category on the hero. Removed with `apneaRisk` (§10); the CVHR/h subscore
        carries the measured quantity instead. */
-    // Signal-quality is a DATA-QUALITY indicator, not a readiness chip — pin it to the
-    // hero's top-right corner instead of mixing it into the training-recommendation chips.
+    // Signal quality describes the DATA, not the HRV, so it stands in the hero's top-right corner
+    // and not between the chips.
     const qCls = r.analyzablePct >= 90 ? 'ok' : r.analyzablePct >= 75 ? 'warn' : 'bad';
     const qualBadge = `<div class="readiness-quality-badge ${qCls}" title="Signal quality — % of the record above the per-beat SQI threshold">📡 ${r.analyzablePct}% analyzable</div>`;
 
