@@ -48795,6 +48795,29 @@
       };
       var Z = { n: 3, zLatest: 3.0, baselineMean: 1, baselineSd: 0.5, mean: 2, sd: 1, cv: 50, trendLabel: 'stable' };
 
+      /* The default floor and an explicit one. The flag is strict: a coverage AT the floor is not low. */
+      var lowAt = function (extra) {
+        var o = {
+          weightOf: function (it) {
+            return it.w;
+          }
+        };
+        Object.keys(extra || {}).forEach(function (k) {
+          o[k] = extra[k];
+        });
+        var items = [0.49, 0.499, 0.5, 0.51].map(function (w, i) {
+          return { t0Ms: d(i + 1), v: 1, w: w };
+        });
+        return B(items, Z, o)
+          .series.map(function (r) {
+            return r.lowQuality;
+          })
+          .join(' ');
+      };
+      T.eq('floor · with no option, a coverage under 50 % is low and 50 % is not', lowAt(), 'true true false false');
+      T.eq('floor · CONTROL · an explicit floor of 51 moves the flag', lowAt({ qualityFloorPct: 51 }), 'true true true false');
+      T.eq('floor · CONTROL · an explicit floor of 0 flags no item', lowAt({ qualityFloorPct: 0 }), 'false false false false');
+
       /* A1 · the newest item holds no value, so the z describes item 2, not item 3. */
       var a1 = B(
         [
