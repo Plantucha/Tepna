@@ -81,11 +81,29 @@ same(
   mergeEcg([ecg(0, 1300, { gaps: [{ idx: 650, ms: 400 }] }), ecg(20_000, 1300, { gaps: [{ idx: 10, ms: 900 }] })], sink()).gaps,
   [
     { idx: 650, ms: 400 },
-    { idx: 1300, ms: 10_000 },
+    { idx: 1300, ms: 20_000 - (10_000 + 400 - 1000 / 130) }, // the first fragment ends after its own hole
     { idx: 1310, ms: 900 }
   ],
   'an in-fragment gap is rebased by the samples ahead of it'
 );
+
+/* THE JOIN GAP HOLDS ONLY THE TIME BETWEEN THE FRAGMENTS. Three fragments, two of them with a long hole
+   inside. The check walks the gaps as the beat clock does, and asks where each fragment starts. */
+{
+  const parts = [ecg(0, 1300, { gaps: [{ idx: 650, ms: 60_000 }] }), ecg(90_000, 1300, { gaps: [{ idx: 200, ms: 30_000 }] }), ecg(140_000, 1300)];
+  const m3 = mergeEcg(parts, sink());
+  const step = 1000 / m3.fs;
+  const startMs = (i) => m3.t0Ms + i * step + m3.gaps.filter((g) => g.idx <= i).reduce((t, g) => t + Math.max(0, g.ms - step), 0);
+  ok(Math.abs(startMs(1300) - 90_000) < 20, 'the second fragment starts at its own wall-clock time, after a hole in the first');
+  ok(Math.abs(startMs(2600) - 140_000) < 20, 'and the third one also, after a hole in each fragment before it');
+  same(m3.overlaps, [], 'and no overlap is reported');
+}
+/* A start inside the last fragment's true extent is an overlap. The samples alone would call it a gap. */
+{
+  const hid = mergeEcg([ecg(0, 1300, { gaps: [{ idx: 650, ms: 60_000 }] }), ecg(30_000, 1300)], sink());
+  eq(hid.overlaps.length, 1, 'a fragment that starts before the previous one ends is an overlap, with the hole counted');
+  eq(hid.gaps.length, 1, 'and only the hole inside the first fragment is a gap');
+}
 
 /* THE RATE IS THE LONGEST FRAGMENT'S, not the first one's: a 5 s reconnect stub carries the raw
    crystal while the 7 h fragment carries the host-axis correction, and sample index → duration is
