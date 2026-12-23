@@ -102,7 +102,7 @@ def spool_arming(cfg: dict) -> dict:
     check. `settings_schema.SETTINGS` is an explicit dotted-key allowlist and `describe()` reads its
     defaults from that table (`each entry's dflt`), so how a key is read in `capture.py` has no
     bearing on it either way. The claim is inert, and it is recorded here rather than propagated."""
-    scfg = (cfg.get("cpap", {}) or {}).get("spool_pull", {}) or {}
+    scfg = (cfg.get("cpap") or {}).get("spool_pull") or {}
     if not scfg.get("enabled"):
         return {
             "armed": False,
@@ -141,7 +141,7 @@ def spool_arming(cfg: dict) -> dict:
             "at_hour": None,
             "window_h": None,
         }
-    ccfg = cfg.get("cpap", {}) or {}
+    ccfg = cfg.get("cpap") or {}
     # Only when the harvest is ENABLED can it contend. A disabled harvest's at_hour is a dormant
     # number, and refusing against it would block a legitimate config for a job that never runs.
     if ccfg.get("enabled"):
