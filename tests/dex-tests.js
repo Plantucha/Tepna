@@ -61133,6 +61133,255 @@
           T.ok('AnalysisStats.tchBlockBootstrapCI exported', false, 'F16 kernel missing');
         }
 
+        /* ── HAT-1 … HAT-7 (Tern rulings, 2026-12-22) — each leg is the synthetic input of its finding ── */
+        (function () {
+          var hatRand = function (seed) {
+            var st = seed >>> 0;
+            return function () {
+              st = (st + 0x6d2b79f5) >>> 0;
+              var t = st;
+              t = Math.imul(t ^ (t >>> 15), t | 1);
+              t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+              return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+          };
+          var hatGauss = function (r) {
+            return function () {
+              var u = 0;
+              for (var gi = 0; gi < 12; gi++) u += r();
+              return u - 6;
+            };
+          };
+          var near = function (x, y, tol) {
+            return typeof x === 'number' && Math.abs(x - y) <= tol;
+          };
+          // HAT-1 · whole-bpm series: more than half of the seconds sit on the median range, so the MAD is 0.
+          var g1 = hatGauss(hatRand(11)),
+            qH = [],
+            qV = [],
+            qO = [],
+            qOnes = [],
+            hi1;
+          for (hi1 = 0; hi1 < 3600; hi1++) {
+            var base1 = 60 + 5 * Math.sin(hi1 / 200);
+            qH.push(Math.round(base1 + 0.15 * g1()));
+            qV.push(Math.round(base1 + 0.2 * g1()));
+            qO.push(Math.round(base1 + 0.25 * g1()));
+            qOnes.push(1);
+          }
+          var qClassic = S.tchSigmas(qH, qV, qO),
+            qFused = S.tchSigmasFused(qH, qV, qO, qOnes, qOnes, qOnes);
+          T.ok(
+            'HAT-1 · on whole-bpm series the fused hat with weights of 1 stays near the classic hat, never three nulls',
+            near(qFused.h10, qClassic.h10, 0.02) && near(qFused.verity, qClassic.verity, 0.02) && near(qFused.o2, qClassic.o2, 0.02),
+            JSON.stringify([qFused.h10, qFused.verity, qFused.o2, qClassic.h10, qClassic.verity, qClassic.o2])
+          );
+          // …and the weight still protects: 1 % of the seconds of the third series read 30 bpm too high.
+          var qO2 = qO.slice();
+          for (hi1 = 50; hi1 < 3600; hi1 += 100) qO2[hi1] += 30;
+          var qFused2 = S.tchSigmasFused(qH, qV, qO2, qOnes, qOnes, qOnes),
+            qClassic2 = S.tchSigmas(qH, qV, qO2);
+          T.ok(
+            'HAT-1 · the zero-MAD scale keeps the protection: 1 % of wrong seconds does not move the fused o2 corner',
+            near(qFused2.o2, qClassic.o2, 0.05) && qClassic2.o2 > 2,
+            JSON.stringify([qFused2.o2, qClassic2.o2])
+          );
+
+          // HAT-7 · one second that a series did not measure leaves the two hats and is counted.
+          var fH = [],
+            fV = [],
+            fO = [],
+            g7 = hatGauss(hatRand(12));
+          for (hi1 = 0; hi1 < 3600; hi1++) {
+            var base7 = 60 + 5 * Math.sin(hi1 / 200);
+            fH.push(base7 + 0.5 * g7());
+            fV.push(base7 + 1.0 * g7());
+            fO.push(base7 + 1.5 * g7());
+          }
+          var fNull = fH.slice(),
+            fNaN = fH.slice();
+          fNull[100] = null;
+          fNaN[100] = NaN;
+          var cNull = S.tchSigmas(fNull, fV, fO),
+            uNaN = S.tchSigmasFused(fNaN, fV, fO, qOnes, qOnes, qOnes),
+            cClean = S.tchSigmas(fH, fV, fO);
+          T.ok('HAT-7 · a null second is not a second of 0 bpm: the classic h10 corner stays near its clean value', near(cNull.h10, cClean.h10, 0.01), cNull.h10 + ' vs ' + cClean.h10);
+          T.eq('HAT-7 · the classic hat counts the excluded second', JSON.stringify([cNull.n, cNull.excluded]), JSON.stringify([3599, { nonFiniteSample: 1 }]));
+          T.ok(
+            'HAT-7 · one NaN second does not turn the fused hat to three nulls',
+            near(uNaN.h10, cClean.h10, 0.02) && uNaN.verity != null && uNaN.o2 != null,
+            JSON.stringify([uNaN.h10, uNaN.verity, uNaN.o2])
+          );
+          T.eq('HAT-7 · the fused hat counts it too', JSON.stringify([uNaN.n, uNaN.excluded]), JSON.stringify([3599, { nonFiniteSample: 1 }]));
+          T.eq('HAT-7 · a clean input excludes none', JSON.stringify([cClean.n, cClean.excluded]), JSON.stringify([3600, { nonFiniteSample: 0 }]));
+          T.eq('HAT-7 · nCornerHat refuses a negative pair variance by name', S.nCornerHat({ 'a|b': -5, 'a|c': 3, 'b|c': 4 }, ['a', 'b', 'c']).reason, 'pair-variance-negative');
+          T.eq('HAT-7 · …and names the pair', JSON.stringify(S.nCornerHat({ 'a|b': -5, 'a|c': 3, 'b|c': 4 }, ['a', 'b', 'c']).negativePairs), '["a|b"]');
+          T.eq('HAT-7 · nCornerHat refuses two corners with one name', S.nCornerHat({ 'a|a': 1, 'a|c': 3 }, ['a', 'a', 'c']).reason, 'duplicate-corner-name');
+
+          // HAT-2 · a corner with no point gets no interval, whatever B is.
+          var bA = [],
+            bB = [],
+            bC = [],
+            g2 = hatGauss(hatRand(5));
+          for (hi1 = 0; hi1 < 1200; hi1++) {
+            bA.push(60 + 0.05 * g2());
+            bB.push(60 + 2 * g2());
+            bC.push(60 + 2 * g2());
+          }
+          var bPoint = S.tchSigmas(bA, bB, bC),
+            bCI = S.tchBlockBootstrapCI(bA, bB, bC, { B: 1000, blockS: 60, rand: hatRand(9) });
+          T.ok('HAT-2 · the planted corner has no point (the leg tests nothing when this fails)', bPoint.h10 === null && bPoint.verity > 1, JSON.stringify([bPoint.h10, bPoint.verity]));
+          T.eq('HAT-2 · a refused point gives no interval at B = 1000', bCI.h10, null);
+          T.eq('HAT-2 · …and the reason names it', bCI.reasons.h10, 'point-refused');
+          T.eq('HAT-2 · each other corner carries its kept count beside B', JSON.stringify([bCI.verity.kept, bCI.o2.kept, bCI.B, bCI.reasons.verity]), '[1000,1000,1000,null]');
+
+          // HAT-3 · an absent variance has a status that names the absence.
+          var stAbs = S.patHatCornerStatus({ chest: null, finger: NaN, ankle: undefined }, { chest: { lo: -1, hi: 4 }, finger: { lo: -1, hi: 4 }, ankle: { lo: NaN, hi: NaN } });
+          T.eq('HAT-3 · null, NaN and undefined variances all read absent', JSON.stringify([stAbs.chest.status, stAbs.finger.status, stAbs.ankle.status]), '["absent","absent","absent"]');
+          T.eq('HAT-3 · with the reason, and no σ of 0', JSON.stringify(stAbs.chest), '{"status":"absent","reason":"variance-absent"}');
+          T.eq('HAT-3 · a measured 0 stays solved', S.patHatCornerStatus({ chest: 0, finger: 1, ankle: 1 }, null).chest.status, 'solved');
+
+          // HAT-4 · a window with no time is not a pair.
+          var g4 = hatGauss(hatRand(3)),
+            w4 = [];
+          for (hi1 = 0; hi1 < 40; hi1++) w4.push({ t: hi1 % 2 ? undefined : hi1 * 300000, ab: 200 + 5 * g4(), ac: 300 + 5 * g4(), bc: 100 + 5 * g4() });
+          var d4 = S.patDifferencedHat(w4, 300000, { B: 50 });
+          T.eq(
+            'HAT-4 · windows with an undefined t pair with nothing',
+            JSON.stringify([d4.ok, d4.n, d4.excludedPairs]),
+            JSON.stringify([false, 0, { stepMismatch: 0, nonFiniteLeg: 0, noTime: 39, n: 39 }])
+          );
+
+          // HAT-5 · an empty cell is no confidence and no SQI.
+          var p5 = S.parseDerivedHr('tMs;hr;sqiMean;c\n1000;60;;\n2000;61; ; \n3000;62;0.8;0.9\n');
+          T.eq('HAT-5 · empty `c` cells store nothing; the measured one stays', JSON.stringify(Array.from(p5.c)), '[[3000,0.9]]');
+          T.eq('HAT-5 · an empty `sqiMean` cell is not an SQI of 0', p5.sqi, 0.8);
+          T.eq('HAT-5 · a `c` column of empty cells is not a confidence series', S.parseDerivedHr('tMs;hr;sqiMean;c\n1000;60;0.7;\n2000;61;0.7;\n').hasConf, false);
+          T.eq('HAT-5 · a measured confidence of 0 stays 0', JSON.stringify(Array.from(S.parseDerivedHr('tMs;hr;sqiMean;c\n1000;60;0.7;0\n').c)), '[[1000,0]]');
+
+          // HAT-6 · each refusal of the pairwise solve has its own reason.
+          var r6 = function (rho) {
+            return S.tchSigmasPairwiseFromVars(13, 20, 25, rho);
+          };
+          T.eq('HAT-6 · ρ below −1 is refused by name', JSON.stringify([r6({ ab: -1.7 }).ok, r6({ ab: -1.7 }).code, r6({ ab: -1.7 }).pair]), '[false,"rho-out-of-range","ab"]');
+          T.eq('HAT-6 · a NaN ρ is not the 0 of independence', r6({ bc: NaN }).code, 'rho-out-of-range');
+          T.eq('HAT-6 · a ρ that is not a number is refused the same way', r6({ ac: 'x' }).code, 'rho-out-of-range');
+          var r6ok = r6({ ab: null });
+          T.ok('HAT-6 · an OMITTED ρ stays 0 and solves the classic triple', r6ok.ok === true && near(r6ok.a, 2, 1e-6) && near(r6ok.b, 3, 1e-6) && near(r6ok.c, 4, 1e-6), JSON.stringify(r6ok));
+          T.eq('HAT-6 · ρ = 1 is inside the range, so the range test does not refuse it', r6({ ab: 1 }).code === 'rho-out-of-range', false);
+          var r6v = S.tchSigmasPairwiseFromVars(NaN, 20, 25, { ab: 0.2 });
+          T.eq('HAT-6 · an absent variance is refused as absent, never as "no consistent σ triple"', JSON.stringify([r6v.ok, r6v.code, r6v.pair]), '[false,"pair-variance-absent","ab"]');
+
+          // HAT-7 · the pairwise hat takes the same rule (review of Swift, board #20008 F2).
+          var pwClean = S.tchSigmasPairwise(fH, fV, fO),
+            pwNull = S.tchSigmasPairwise(fNull, fV, fO),
+            pwNaN = S.tchSigmasPairwise(fNaN, fV, fO);
+          T.ok('🔴 HAT-7 · pairwise: a null second is not a second of 0 bpm', pwNull.ok === true && near(pwNull.a, pwClean.a, 0.01), JSON.stringify([pwNull.a, pwClean.a]));
+          T.eq(
+            '🔴 HAT-7 · pairwise: one NaN second does not refuse the triple, and it is counted',
+            JSON.stringify([pwNaN.ok, pwNaN.n, pwNaN.excluded]),
+            JSON.stringify([true, 3599, { nonFiniteSample: 1 }])
+          );
+          T.eq('HAT-7 · pairwise: a clean input excludes none', JSON.stringify([pwClean.n, pwClean.excluded]), JSON.stringify([3600, { nonFiniteSample: 0 }]));
+
+          // HAT-7 · the worker twins RUN here, cut from the worker source (board #20008 F1 and F4).
+          var hatWk = env.sources && env.sources['sensor-trio-worker.js'];
+          T.ok('HAT-7 · the worker source is readable in this lane', !!hatWk, 'sensor-trio-worker.js not in env.sources — list it in BOTH lanes');
+          if (hatWk) {
+            var cutFn = function (name) {
+              var at = hatWk.indexOf('\nfunction ' + name + '('),
+                end = at < 0 ? -1 : hatWk.indexOf('\n}\n', at);
+              return at < 0 || end < 0 ? null : hatWk.slice(at, end + 3);
+            };
+            var wkNames = ['seed', 'rnd', 'pct', 'variance', 'threeCorneredHat', '_finiteSecondsF', '_consensusTrustF', 'tchSigmas', 'blockCI', '_finiteRowsN', 'cornerPairVars', 'hatN', 'bootCIN'],
+              wkParts = wkNames.map(cutFn);
+            T.eq('HAT-7 · the worker functions are found in the source', wkParts.filter(Boolean).length, wkNames.length);
+            if (wkParts.every(Boolean)) {
+              var WK = new Function(
+                'K',
+                "var _s = 1, self = { AnalysisStats: K }, CLASSIC_SET = 'h10,verity,o2', DKEYS = ['o2', 'h10', 'verity'];\n" +
+                  wkParts.join('\n') +
+                  '\nreturn { fs: _finiteSecondsF, rows: _finiteRowsN, pv: cornerPairVars, trust: _consensusTrustF, sig: tchSigmas, blockCI: blockCI, bootCIN: bootCIN, seed: seed };'
+              )(S);
+              var wf = WK.fs(fNull, fV, fO, [qOnes]);
+              T.eq('HAT-7 · worker `_finiteSecondsF` cuts the null second and counts it', JSON.stringify([wf.n, wf.excluded, wf.hh.length, wf.extra[0].length]), '[3599,1,3599,3599]');
+              var wfc = WK.fs(fH, fV, fO, []);
+              T.ok('HAT-7 · worker `_finiteSecondsF` passes a clean input through untouched', wfc.hh === fH && wfc.excluded === 0);
+              var f4 = fO.map(function (v, i4) {
+                  return v + 0.25 * Math.cos(i4);
+                }),
+                names4 = ['h10', 'verity', 'o2', 'forehead'];
+              var rClean = WK.rows([fH, fV, fO, f4]),
+                rNull = WK.rows([fNull, fV, fO, f4]),
+                rNaN = WK.rows([
+                  fH,
+                  fV,
+                  fO,
+                  f4.map(function (v, i4) {
+                    return i4 === 7 ? NaN : v;
+                  })
+                ]);
+              T.ok('HAT-7 · worker N-corner rows: a clean input passes through untouched', rClean.excluded === 0 && rClean.series[0] === fH);
+              T.eq('🔴 HAT-7 · worker N-corner rows: a null second leaves each corner and is counted', JSON.stringify([rNull.n, rNull.excluded, rNull.series[3].length]), '[3599,1,3599]');
+              T.eq('HAT-7 · worker N-corner rows: a NaN second in the fourth corner is counted too', JSON.stringify([rNaN.n, rNaN.excluded]), '[3599,1]');
+              var pvClean = WK.pv(rClean.series, names4),
+                pvNull = WK.pv(rNull.series, names4),
+                pvRaw = WK.pv([fNull, fV, fO, f4], names4);
+              T.ok(
+                '🔴 HAT-7 · worker pair variance: the cut null second keeps h10|verity near its clean value',
+                near(pvNull['h10|verity'], pvClean['h10|verity'], 0.01),
+                JSON.stringify([pvNull['h10|verity'], pvClean['h10|verity']])
+              );
+              T.ok('HAT-7 · …and without the cut that one second moves it by more than 0.5 bpm²', pvRaw['h10|verity'] - pvClean['h10|verity'] > 0.5, String(pvRaw['h10|verity']));
+              // HAT-1 · the worker twin of the zero-MAD scale: 60 ranges of 0, 39 of 1, one of 20.
+              var tH = [],
+                tO = [];
+              for (var ti = 0; ti < 100; ti++) {
+                tH.push(60);
+                tO.push(ti < 60 ? 60 : ti < 99 ? 61 : 80);
+              }
+              var tw = WK.trust(tH, tH, tO, 4.685);
+              T.ok(
+                '🔴 HAT-1 · worker `_consensusTrustF`: a zero MAD does not give weight 0 to a second one grid step off',
+                tw[0] === 1 && tw[70] > 0.5 && tw[99] === 0,
+                JSON.stringify([tw[0], tw[70], tw[99]])
+              );
+              // HAT-2 · the worker twins of the bootstrap: H10 is the base, Verity and O2 err in opposite
+              // directions, so the H10 point is refused. The first seed with a refused point is the input.
+              var bH, bV, bO, wPoint;
+              for (var bs = 1; bs <= 40; bs++) {
+                var bg = hatGauss(hatRand(100 + bs));
+                bH = [];
+                bV = [];
+                bO = [];
+                for (var bi = 0; bi < 600; bi++) {
+                  var be = bg();
+                  bH.push(60 + 0.18 * bg());
+                  bV.push(60 + be + 0.3 * bg());
+                  bO.push(60 - 0.04 * be + 0.3 * bg());
+                }
+                wPoint = WK.sig(bH, bV, bO);
+                if (wPoint.h10 == null && wPoint.verity != null) break;
+              }
+              T.ok('HAT-2 · the input holds a refused H10 point and a Verity point', wPoint.h10 == null && wPoint.verity != null, JSON.stringify([wPoint.h10, wPoint.verity]));
+              WK.seed(7);
+              var wb = WK.blockCI(bH, bV, bO, 200);
+              T.ok(
+                '🔴 HAT-2 · worker `blockCI`: a refused point has no interval, and the other corner carries `kept`',
+                wb.h10 === null && !!wb.verity && wb.verity.kept >= 20 && wb.verity.kept <= 200,
+                JSON.stringify(wb)
+              );
+              WK.seed(7);
+              var wn = WK.bootCIN([bH, bV, bO], ['h10', 'verity', 'o2'], 200, 30);
+              T.ok('🔴 HAT-2 · worker `bootCIN`: the same', wn.h10 === null && !!wn.verity && wn.verity.kept >= 20, JSON.stringify(wn));
+              T.ok(
+                'HAT-7 · worker `hatN` cuts the rows before the pair variances and passes the kept count',
+                /var fr = _finiteRowsN\(series\);\s*var pv = cornerPairVars\(fr\.series, names\);\s*var hat = K\.nCornerHat\(pv, names, \{ windows: fr\.n,/.test(hatWk)
+              );
+            }
+          }
+        })();
+
         /* ── PAIRWISE-ρ hat (TCH-REFERENCE-VALIDATION R2) ────────────────────────────────────────
            Classic TCH assumes mutually independent corners. For a respiration triplet that is
            measurably false — ECG-RSA and PPG-RSA read the same modulation, ρ = 0.42 against the
