@@ -77,6 +77,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0          # both endpoints of the PR diff must be present
+          # This job reads file NAMES, so it needs each commit and no file content. The full checkout
+          # was 93 s of a 98 s job (2026-12-23), and each other job of this workflow waits for it.
+          # `sparse-checkout` makes the action fetch with `blob:none`: 24 MB in place of 938 MB.
+          sparse-checkout: /.github/
+          sparse-checkout-cone-mode: false
       - id: filter
         env:
           PR_DRAFT: ${{ github.event.pull_request.draft }}

@@ -58,6 +58,10 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # need real history: a shallow clone has no merge-base to compute against
+          # File NAMES only, so each commit and no file content. The full checkout was 91 s of a 96 s
+          # job (2026-12-23), and it was the cost that killed the three attempts named above.
+          sparse-checkout: /.github/
+          sparse-checkout-cone-mode: false
 
       - name: Has a guarded file moved on main since this branch left it?
         env:
@@ -65,7 +69,9 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -uo pipefail
-          git fetch -q origin "$BASE_REF"
+          T="${RUNNER_TEMP:-/tmp}"
+          git fetch -q origin "$BASE_REF" || {
+            echo "::error::git could not fetch $BASE_REF, so nothing was compared"; exit 1; }
 
           # THE HEAD OF THE PR, NEVER THE CHECKOUT (board #19390 F1). On `pull_request` the checkout is
           # the merge commit `refs/pull/N/merge`, and its first parent is the tip of the base branch.
@@ -82,20 +88,25 @@ jobs:
             echo "::notice::no merge-base against origin/$BASE_REF — nothing to compare"; exit 0; }
 
           # Files THIS PR touches, and files that landed on the base branch since we forked.
-          git diff --name-only "$base" "$head"                 | sort -u > /tmp/mine.txt
-          git diff --name-only "$base" "origin/$BASE_REF"      | sort -u > /tmp/theirs.txt
+          # `--no-renames`: rename detection prints the new name only, so a PR that moved a brief hid
+          # the old name, and an edit of that brief on the base branch met nothing (board #20303).
+          # It also reads file contents, and this checkout has none. A diff that fails is a red and
+          # not an empty list: an empty list reads as "nothing moved".
+          git diff --no-renames --name-only "$base" "$head" > "$T/mine.txt" &&
+            git diff --no-renames --name-only "$base" "origin/$BASE_REF" > "$T/theirs.txt" || {
+            echo "::error::git could not list the changed files, so nothing was compared"; exit 1; }
 
           # GUARDED SET — prose where a clean auto-merge is the danger. Kept identical to
           # .claude/hooks/guard-stale-brief.sh; if one changes, change both.
           guard() { grep -E '^(briefs/.*\.md|DOCS-INDEX\.md)$' || true; }
-          guard < /tmp/mine.txt   > /tmp/mine-g.txt
-          guard < /tmp/theirs.txt > /tmp/theirs-g.txt
+          guard < "$T/mine.txt"   | sort -u > "$T/mine-g.txt"
+          guard < "$T/theirs.txt" | sort -u > "$T/theirs-g.txt"
 
-          overlap="$(comm -12 /tmp/mine-g.txt /tmp/theirs-g.txt)"
+          overlap="$(comm -12 "$T/mine-g.txt" "$T/theirs-g.txt")"
 
           if [ -z "$overlap" ]; then
             echo "✓ no guarded file in this PR has moved on $BASE_REF since the branch point"
-            echo "  (PR touches $(wc -l < /tmp/mine-g.txt) guarded file(s); $(wc -l < /tmp/theirs-g.txt) moved on $BASE_REF)"
+            echo "  (PR touches $(wc -l < "$T/mine-g.txt") guarded file(s); $(wc -l < "$T/theirs-g.txt") moved on $BASE_REF)"
             exit 0
           fi
 
