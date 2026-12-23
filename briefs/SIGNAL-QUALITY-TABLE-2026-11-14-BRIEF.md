@@ -142,7 +142,9 @@ A burst needs many frames per edge. This needs one.
 
 **The box writes these rows (2026-12-23, Heron, read-only).** The clock logs from 2026-12-19 to 2026-12-22 hold 202
 `phase` rows, and each one carries its round trip. The round trip is 100 ms or less in 158 rows, and the longest is
-286 ms. The design assumed 250 ms. I counted rows only, and I computed no rate.
+286 ms. The design in `capture-host/capture.py` assumed a trip of 250 ms, and only for its simulated precision. The
+band of one read is 1 s plus the trip that its row holds. So the longest trip makes the band of that one read 36 ms
+wider than the assumption, and it makes no read wrong. I counted rows only, and I computed no rate.
 
 This is capture-host work in Heron's lane, and a deploy to vigil stays owner-authorized. OxyDex
 reads `_RTCLOG.csv` for the drift cell since 2026-12-19 (§7.6).
