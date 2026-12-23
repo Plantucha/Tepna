@@ -10,5 +10,3 @@ PulseDex can add its own row to a Welltory log. HRVDex read that row as a vendor
 The cross-night change of the HRV Score reads vendor rows only. The export counts the scores that it left out, in `importScoresExcluded`.
 
 The hero card, the sidebar, the tiles and the trend now name the Welltory file as the source of the score. The notes for HRV Score, Stress and Energy said that HRVDex computes them. It reads them, and the notes and the guide now say so. The evidence grades do not change.
-
-The HRVDex registry gives one good direction to LF/HF, SVI, Spec.Asym and LFnu. The four are functions of one ratio, and they disagreed. No page reads that field for them today, so no colour changes.
