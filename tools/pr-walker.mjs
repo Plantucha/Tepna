@@ -77,16 +77,17 @@
  *   node tools/pr-walker.mjs --clean-worktree    # restore the generated paths a rebase rebuilt here
  *   node tools/pr-walker.mjs --selftest
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isCliEntry } from './argv-guard.mjs';
+import { checkArgv, isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { JUNIOR_SUFFIXES, NOTE_BIRDS, RIG_BIRDS, SUFFIX_BIRDS } from './fleet-names.mjs';
 import { REGEN_BRANCH_PREFIX } from './pr-compliance.mjs';
 import { classify as classifyPath, generatedSet, isBuildOutput, rebuildAdvice } from './rebase-safe.mjs';
+import { requiredChecks } from './required-contexts.mjs';
 
 const ManifestGate = createRequire(import.meta.url)('../manifest-gate.js');
 
@@ -475,25 +476,23 @@ export function plan(classified, state, ctx) {
 const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], ...opts });
 const gh = (args, opts) => sh('gh', args, opts);
 
-function requiredRule() {
+const liveRules = () => {
   const repo = gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
-  const rules = JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
-  return rules.find((x) => x.type === 'required_status_checks');
-}
+  return JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
+};
 
-export function requiredContexts() {
+export function requiredContexts(rules = liveRules) {
   try {
-    return (requiredRule()?.parameters?.required_status_checks || []).map((c) => c.context);
+    return requiredChecks(rules()).contexts;
   } catch {
     return [];
   }
 }
 
 /* true or false from the ruleset; null when unreadable, which plan() reads as strict. */
-export function strictPolicy() {
+export function strictPolicy(rules = liveRules) {
   try {
-    const v = requiredRule()?.parameters?.strict_required_status_checks_policy;
-    return typeof v === 'boolean' ? v : null;
+    return requiredChecks(rules()).strict;
   } catch {
     return null;
   }
@@ -2415,6 +2414,21 @@ function selftest() {
     eq(ranRebase, false, 'WLK-1 · a save that fails starts no rebase');
     eq(doneS.find((d) => d.op === 'rebase').result, 'failed: disk full', 'WLK-1 · …and the row names the failed save');
     /* WLK-3 · a real child that does not end, with a grandchild below it. */
+    /* `timeout` returns when its own child ends. The kernel can still hold the grandchild for a moment, and
+       then hold it as a zombie until its new parent reads the exit. One question at once read `alive` in CI on
+       three pull requests (board #20047), so this asks again until the limit. A zombie has ended. */
+    const stateAfter = (pid, limitMs) => {
+      for (const end = Date.now() + limitMs; ; ) {
+        try {
+          process.kill(pid, 0);
+          if (/^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, 'utf8'))) return 'gone';
+        } catch (e) {
+          if (e.code === 'ESRCH') return 'gone';
+        }
+        if (Date.now() >= end) return 'alive';
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+      }
+    };
     eq(REBASE_LIMIT_S < 20 * 60, true, 'WLK-3 · the limit of the earn step is below the 20 min of the unit');
     eq(runLimited('sh', ['-c', 'echo hi'], 5), 'hi\n', 'WLK-3 · a command that ends in time returns its output');
     let plain = null;
@@ -2438,16 +2452,23 @@ function selftest() {
     eq(stepResult('rebase-safe', late), 'stopped:rebase-safe: ✕ TIME LIMIT — -c did not end in 1 s', 'WLK-3 · the stop reads as a `stopped:` line that names the step');
     let grandchild = 'unread';
     try {
-      const pid = Number(readFileSync(pidFile, 'utf8').trim());
-      try {
-        process.kill(pid, 0);
-        grandchild = 'alive';
-      } catch {
-        grandchild = 'gone';
-      }
+      grandchild = stateAfter(Number(readFileSync(pidFile, 'utf8').trim()), 10000);
     } catch {}
     rmSync(pidFile, { force: true });
     eq(grandchild, 'gone', 'WLK-3 · the stop also ends the child of the child');
+    /* The control: a process that nobody stopped reads as alive when the wait ends. A process that did not
+       start has no number, and a question about no number also reads as alive, so ask for the number first. */
+    const living = spawn('sleep', ['60'], { stdio: 'ignore' });
+    living.on('error', () => {});
+    try {
+      eq(Number.isInteger(living.pid), true, 'WLK-3 · the control process started');
+      eq(stateAfter(living.pid, 100), 'alive', 'WLK-3 · …and a process that still runs reads as alive');
+      /* This test never returns to the event loop, so nothing reads the exit and the child stays a zombie. */
+      living.kill('SIGKILL');
+      eq(stateAfter(living.pid, 10000), 'gone', 'WLK-3 · …and a stopped process that nobody read yet has ended');
+    } finally {
+      living.kill('SIGKILL');
+    }
   }
   {
     /* A re-run that THROWS still spends the head's one re-run, so the next pass alerts, not retries. */
@@ -2774,11 +2795,141 @@ function selftest() {
     eq(ownerNoteText(on[0]).startsWith('#11 needs you (red) on head abc123456'), true, 'note: the text names the PR, kind and head');
     eq(classify({ number: 1, bird: 'heron', checks: [] }, []).bird, 'heron', 'note: classify keeps the author');
   }
+  {
+    /* Two rulesets on one branch give two rules. The walker holds a PR on the checks of both. */
+    const rule = (names, strict) => ({
+      type: 'required_status_checks',
+      parameters: { required_status_checks: names.map((context) => ({ context })), ...(strict === undefined ? {} : { strict_required_status_checks_policy: strict }) }
+    });
+    const two = () => [rule(['test', 'biome'], false), { type: 'deletion' }, rule(['biome', 'secret-scan'], true)];
+    eq(requiredContexts(two).join(','), 'test,biome,secret-scan', 'required: the contexts of both rules are read, each one time');
+    eq(strictPolicy(two), true, 'required: one strict rule makes the branch strict');
+    eq(
+      strictPolicy(() => two().reverse()),
+      true,
+      'required: the order of the rules does not decide strict'
+    );
+    eq(
+      strictPolicy(() => [rule(['test'], false)]),
+      false,
+      'required: a stated false stays false'
+    );
+    eq(
+      strictPolicy(() => [rule(['test'])]),
+      null,
+      'required: a policy that no rule states is null'
+    );
+    const broken = () => [rule(['test'], false), { type: 'required_status_checks' }];
+    eq(requiredContexts(broken).length, 0, 'required: a rule with no list is unreadable, so the mirror answers');
+    eq(strictPolicy(broken), null, 'required: strict is null on an unreadable rule');
+  }
+  {
+    /* The list and the reads must agree in each direction: a flag that is read and not listed cannot be used. */
+    const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+    const entry = src.slice(src.lastIndexOf('if (isCliEntry('));
+    const read = (fn) => [...new Set([...entry.matchAll(new RegExp(`\\b${fn}\\('(--[a-z-]+)'`, 'g'))].map((m) => m[1]))].sort().join(' ');
+    eq(read('flag'), [...ARGV_SPEC.boolean].sort().join(' '), 'argv: the flags that the entry reads are the listed ones');
+    eq(read('val'), [...ARGV_SPEC.valued].sort().join(' '), 'argv: the valued flags that the entry reads are the listed ones');
+    const gate = (...a) => {
+      const known = checkArgv(a, ARGV_SPEC);
+      return known.ok ? (badFlagValue(a, (p) => p === '/w') ?? 'pass') : known.reason;
+    };
+    const usageFlags = [...new Set([...USAGE.matchAll(/^ {2}(--[a-z-]+)/gm)].map((m) => m[1]))].sort().join(' ');
+    eq(
+      usageFlags,
+      [...ARGV_SPEC.boolean, ...ARGV_SPEC.valued, '--help']
+        .filter((f) => f !== '--interval-s')
+        .sort()
+        .join(' '),
+      'argv: the usage names each flag'
+    );
+    eq(gate('--worktree', '/w'), 'pass', 'argv: the call of the timer passes');
+    eq(gate('--clean-worktree', '--worktree', '/w'), 'pass', 'argv: the first step of the timer unit passes');
+    eq(gate('--worktree', '/w', '--loop', '--interval-s', '90', '--cap', '0'), 'pass', 'argv: legal values pass, a cap of 0 also');
+    /* The command lines of the unit file itself, so a stricter guard cannot stop the timer. */
+    const unit = readFileSync(new URL('./systemd/tepna-pr-walker.service', import.meta.url), 'utf8');
+    const calls = [...unit.matchAll(/^Exec\w+=.*?node tools\/pr-walker\.mjs((?: (?:--[a-z-]+|"\$PWD"|%h\/[\w-]+))*)/gm)].map((m) =>
+      m[1]
+        .trim()
+        .split(' ')
+        .map((t) => (t.startsWith('--') ? t : '/w'))
+    );
+    eq(calls.length, 2, 'argv: the unit file calls the walker two times');
+    for (const c of calls) eq(gate(...c), 'pass', `argv: the unit file call passes: ${c.join(' ')}`);
+    for (const [bad, names] of [
+      [['--cap', 'many'], '--cap'],
+      [['--cap', '1.5'], '--cap'],
+      [['--cap'], '--cap'],
+      [['--interval-s', '0'], '--interval-s'],
+      [['--interval-s', '9s'], '--interval-s'],
+      [['--worktree', '/other'], '--worktree'],
+      [['--worktree'], '--worktree']
+    ])
+      eq(gate(...bad).startsWith(names), true, `argv: ${bad.join(' ')} is refused by name`);
+    /* An empty PATH and an empty home: without the refusal the child finds no git and no gh, so a broken
+       guard fails this leg and starts no live pass. */
+    const env = { PATH: '/nonexistent', HOME: '/nonexistent' };
+    const start = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--worktree', tmpdir(), '--dry-run', ...a], { encoding: 'utf8', timeout: 60000, env });
+    for (const bad of [['--dry'], ['-n'], ['status'], ['--cap', 'many']]) {
+      const r = start(...bad);
+      eq(r.status, 2, `argv: ${bad.join(' ')} stops the program with exit 2`);
+      eq(r.stdout, '', `argv: ${bad.join(' ')} starts no pass`);
+    }
+    const h = start('--dry', '--help');
+    eq(h.status, 0, 'argv: --help exits 0, beside an unknown flag also');
+    eq(h.stdout, `${USAGE}\n`, 'argv: --help prints the usage and nothing else');
+  }
   console.log(`all ${ran} selftests passed`);
+}
+
+/** Each flag that the entry below reads. A token outside this list stops the tool with exit 2. */
+const ARGV_SPEC = {
+  valued: ['--worktree', '--cap', '--interval-s'],
+  boolean: ['--selftest', '--print-install', '--build-first', '--clean-worktree', '--dry-run', '--json', '--loop']
+};
+
+const USAGE = `pr-walker.mjs — one LIVE pass over the open pull requests, unless a flag below says otherwise
+  --dry-run             print the plan and act on nothing
+  --json                print the pass as JSON
+  --loop                repeat the pass, with --interval-s <seconds> between two passes (default 90)
+  --worktree <dir>      the worktree that the walker owns (default: the current directory)
+  --cap <count>         the count of pull requests that can be out of draft (default ${CAP})
+  --clean-worktree      restore the generated paths that a rebase rebuilt in the worktree
+  --build-first         one build of main in the worktree
+  --print-install       print the install commands of the timer
+  --selftest            run the selftest
+  --help                print this text`;
+
+/**
+ * The reason a flag VALUE is not legal, or null. The flags themselves pass `refuseUnknownArgvOrExit` first.
+ * A cap that is not a number compares false with each count, and a bad interval gives a loop with no
+ * wait, so both stop here. `isDir` is a parameter so that a test needs no directory.
+ */
+export function badFlagValue(argv, isDir) {
+  const at = (n) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : null);
+  const cap = at('--cap');
+  if (cap !== null && !/^\d+$/.test(cap)) return `--cap needs a whole number, and got ${JSON.stringify(cap)}`;
+  const iv = at('--interval-s');
+  if (iv !== null && !/^[1-9]\d*$/.test(iv)) return `--interval-s needs a whole number of seconds above 0, and got ${JSON.stringify(iv)}`;
+  const wt = at('--worktree');
+  if (wt !== null && !isDir(wt)) return `--worktree is not a directory: ${wt}`;
+  return null;
 }
 
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
+  /* BEFORE ANY ACT. The default of this tool is a live pass, so a flag that nobody read, `--help` for one,
+     started a second pass beside the timer's. */
+  if (argv.includes('--help')) {
+    console.log(USAGE);
+    process.exit(0);
+  }
+  refuseUnknownArgvOrExit(argv, ARGV_SPEC, { tool: 'pr-walker.mjs' });
+  const badValue = badFlagValue(argv, (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() === true);
+  if (badValue) {
+    console.error(`pr-walker.mjs: ${badValue}`);
+    process.exit(2);
+  }
   const flag = (n) => argv.includes(n);
   const val = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
   if (flag('--selftest')) selftest();

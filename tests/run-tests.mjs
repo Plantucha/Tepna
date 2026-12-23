@@ -44,7 +44,7 @@ import {
    import resolved — measured 2026-10-20. An unguarded entry takes this SUITE down, loudly, which is
    the right failure for a module whose exported surface other tools now depend on. */
 import { extractVerdicts as prExtractVerdicts, QUEUE_BRANCH_PREFIX as PC_QUEUE_BRANCH_PREFIX, queueBatch as pcQueueBatch } from '../tools/pr-compliance.mjs';
-import { decide as landDecide } from '../tools/land-pr.mjs';
+import { decide as landDecide, requiredContexts as landRequired } from '../tools/land-pr.mjs';
 import { corpusSearch, ownedListing as regenOwnedListing } from '../tools/regen-goldens-core.mjs';
 import {
   classify as qdClassify,
@@ -66,7 +66,8 @@ import {
   IDLE_MIN as QD_IDLE_MIN,
   STARVED_MIN as QD_STARVED_MIN,
   UNEXPANDED_MIN as QD_UNEXPANDED_MIN,
-  STALE_QUEUED_H as QD_STALE_QUEUED_H
+  STALE_QUEUED_H as QD_STALE_QUEUED_H,
+  requiredContexts as qdRequired
 } from '../tools/queue-doctor.mjs';
 import {
   classify as pwClassify,
@@ -4281,6 +4282,8 @@ async function main() {
        so the browser lane SKIPs. No `gh`, no network, no clock — decide() is a pure function. */
     landDecide: landDecide,
     qdClassify: qdClassify,
+    qdRequired: qdRequired,
+    landRequired: landRequired,
     qdPick: qdPick,
     qdClassifyAll: qdClassifyAll,
     qdReportExit: qdReportExit,
