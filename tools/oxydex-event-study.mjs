@@ -617,7 +617,7 @@ export function rmlScoring(text) {
       start = Number(a.Start),
       len = Number(a.Duration);
     if (a.Family !== 'Respiratory' || !Number.isFinite(start) || !Number.isFinite(len)) continue;
-    const type = typeOf(RML_TYPES, a.Type || ''),
+    const type = typeOf(RML_TYPES, (a.Type || '').replace(/[^A-Za-z]/g, '')),
       e = { type, startSec: start, endSec: start + len };
     if (type === 'pb') pb.push(e);
     else if (type) events.push(e);
@@ -659,18 +659,29 @@ function joinSignal(parts) {
   return { data: x, fs: parts[0].fs };
 }
 
+/*
+ * The layout is that of the set's own README: `V3/APNEA_EDF/<recording>/` holds the hour files and
+ * `V3/APNEA_RML/<recording>.rml` holds the scoring of the medical team. `APNEA_RML_clean` is that
+ * scoring after an automatic rejection of apnoeas, for 194 recordings; the tool does not read it,
+ * because it is not the scoring of the laboratory. `V1` and `V2` are not read.
+ */
 function* psgAudioRecords(dir) {
-  for (const r of joinHours(findFiles(dir, /\.edf$/i))) {
+  const base = existsSync(join(dir, 'V3')) ? join(dir, 'V3') : dir,
+    edfDir = join(base, 'APNEA_EDF'),
+    rmlDir = join(base, 'APNEA_RML');
+  if (!existsSync(edfDir) || !existsSync(rmlDir)) return;
+  for (const r of joinHours(findFiles(edfDir, /\.edf$/i))) {
+    const rml = join(rmlDir, basename(r.key) + '.rml');
     yield {
       load() {
         if (!r.complete) return { why: 'an hour file is absent' };
-        if (!existsSync(r.key + '.rml')) return { why: 'no scoring file' };
+        if (!existsSync(rml)) return { why: 'no scoring file' };
         const parts = r.files.map(edfOximetry),
           bad = parts.find((p) => p.why),
           spo2 = bad ? null : joinSignal(parts.map((p) => p.spo2));
         if (bad) return { why: bad.why };
         if (!spo2) return { why: 'the hour files do not share one rate' };
-        return { spo2, pulse: joinSignal(parts.map((p) => p.pulse)), ...rmlScoring(readFileSync(r.key + '.rml', 'utf8')) };
+        return { spo2, pulse: joinSignal(parts.map((p) => p.pulse)), ...rmlScoring(readFileSync(rml, 'utf8')) };
       }
     };
   }
@@ -982,7 +993,7 @@ export function selftest() {
   );
   const rml = rmlScoring(
     '<UserStaging><NeuroAdultAASMStaging><Stage Type="Wake" Start="0" /><Stage Type="NonREM2" Start="300" /></NeuroAdultAASMStaging></UserStaging>' +
-      '<Event Family="Respiratory" Type="ObstructiveApnea" Start="400.5" Duration="20"></Event><Event Family="Respiratory" Type="Hypopnea" Start="500" Duration="30" />' +
+      '<Event Family="Respiratory" Type="Obstructive Apnea" Start="400.5" Duration="20"></Event><Event Family="Respiratory" Type="Hypopnea" Start="500" Duration="30" />' +
       '<Event Family="Respiratory" Type="PeriodicRespiration" Start="600" Duration="900" /><Event Family="Neuro" Type="Arousal" Start="1" Duration="3" /><Event Family="Respiratory" Type="Snore" Start="2" Duration="1" />'
   );
   ok(
@@ -1065,19 +1076,25 @@ export function selftest() {
       }
     }
     /* psg-audio: one recording of six hour files, and one recording with an absent hour */
-    mkdirSync(join(dir, 'pa'));
+    const pa = join(dir, 'pa', 'V3');
+    for (const d of ['APNEA_EDF/rec1', 'APNEA_EDF/rec2', 'APNEA_RML', 'APNEA_RML_clean']) mkdirSync(join(pa, d), { recursive: true });
+    mkdirSync(join(dir, 'pa', 'V1', 'APNEA_EDF', 'rec9'), { recursive: true });
     for (let h = 0; h < 6; h++) {
       const cut = (x) => ({ data: up(x.subarray(h * 3600, (h + 1) * 3600)), fs });
-      writeEdf(join(dir, 'pa', 'rec1[00' + (h + 1) + '].edf'), [
+      writeEdf(join(pa, 'APNEA_EDF', 'rec1', 'rec1[00' + (h + 1) + '].edf'), [
         { label: 'Mic', ...cut(new Float64Array(6 * 3600)) },
         { label: 'SpO2', ...cut(pbNight.x) },
         { label: 'PulseRate', ...cut(new Float64Array(6 * 3600).fill(60)) }
       ]);
-      if (h !== 1) writeEdf(join(dir, 'pa', 'rec2[00' + (h + 1) + '].edf'), [{ label: 'SpO2', ...cut(pbNight.x) }]);
+      if (h !== 1) writeEdf(join(pa, 'APNEA_EDF', 'rec2', 'rec2[00' + (h + 1) + '].edf'), [{ label: 'SpO2', ...cut(pbNight.x) }]);
+      if (h === 0) writeEdf(join(dir, 'pa', 'V1', 'APNEA_EDF', 'rec9', 'rec9[001].edf'), [{ label: 'SpO2', ...cut(pbNight.x) }]);
     }
-    const rmlText = '<Stage Type="NonREM2" Start="0" /><Event Family="Respiratory" Type="CheyneStokesRespiration" Start="14400" Duration="3600" />';
-    writeFileSync(join(dir, 'pa', 'rec1.rml'), rmlText);
-    writeFileSync(join(dir, 'pa', 'rec2.rml'), rmlText);
+    const rmlText = '<Stage Type="NonREM2" Start="0" /><Event Family="Respiratory" Type="Cheyne Stokes Respiration" Start="14400" Duration="3600" />';
+    writeFileSync(join(pa, 'APNEA_RML', 'rec1.rml'), rmlText);
+    writeFileSync(join(pa, 'APNEA_RML', 'rec2.rml'), rmlText);
+    /* decoys: a scoring with no episode in the folder that the tool must not read, and a recording in `V1` */
+    writeFileSync(join(pa, 'APNEA_RML_clean', 'rec1.rml'), '<Stage Type="NonREM2" Start="0" />');
+    writeFileSync(join(dir, 'pa', 'V1', 'APNEA_EDF', 'rec9', 'rec9.rml'), rmlText);
     /* ucddb: one record with the planted dips and a clock that starts at 22:00:00 */
     mkdirSync(join(dir, 'uc'));
     writeEdf(join(dir, 'uc', 'ucddb002.rec'), [{ label: 'SpO2', data: up(night.x), fs }]);
