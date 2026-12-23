@@ -153,7 +153,11 @@ async function main() {
       '<script id="a"src=x.js>',
       '<script type="module" src=\'x.js\'>',
       '<script src="">',
-      '<script src="https://example.org/x.js">'
+      '<script src="https://example.org/x.js">',
+      // the script of an <svg>
+      '<script href="x.js">',
+      '<script xlink:href="https://example.org/x.js">',
+      '<script XLINK:HREF="x.js" src="x.js">'
     ]) {
       const r = run(shell(tag));
       ok(r.err.includes('is not inlined') && r.err.includes(tag), 'a script reference that is not inlined stops the build: ' + JSON.stringify(tag), r.err || 'built');

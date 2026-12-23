@@ -220,8 +220,8 @@ function inlineScripts(html) {
   DexBuild.eachTag(html, (tag) => {
     const style = tag.kind !== 'script';
     const attr = DexBuild.attrOf(tag, 'data-inline-src') || (tag.kind === 'script' ? DexBuild.attrOf(tag, 'src') : DexBuild.isStylesheet(tag) ? DexBuild.attrOf(tag, 'href') : null);
+    if (attr || !style) DexBuild.refuseAmbiguous(tag);
     if (!attr) return; // an inline block with no name, or a link of another kind
-    DexBuild.refuseAmbiguous(tag);
     const name = attr.value || '';
     if (/^(https?:)?\/\//i.test(name) || /^data:/i.test(name)) return; // external URL / data: — leave
     if (attr.quote !== '"' || !name) DexBuild.refuseUnread(tag, attr.name);
@@ -524,7 +524,13 @@ function selftest() {
   ])
     ok(inl(tag) === page(css), 'inline · read and filled: ' + tag);
   ok(inlineScripts(page(js + css)) === page(js + css), 'inline · a second run changes nothing');
-  for (const tag of ["<script src='cohort-worker.js'>" + end, '<script src=cohort-worker.js>' + end, '<link rel="stylesheet" href=dex-badges.css>', '<script src>' + end])
+  for (const tag of [
+    "<script src='cohort-worker.js'>" + end,
+    '<script src=cohort-worker.js>' + end,
+    '<link rel="stylesheet" href=dex-badges.css>',
+    '<script src>' + end,
+    '<script href="cohort-worker.js">' + end
+  ])
     ok(/is not inlined/.test(inl(tag)), 'inline · another spelling stops the run: ' + tag);
   ok(/two "src" attributes/.test(inl('<script src="a.js" src="cohort-worker.js">' + end)), 'inline · two sources in one tag stop the run');
   for (const tag of [

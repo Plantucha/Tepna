@@ -526,13 +526,15 @@
   }
   /* A tag that a browser and the hash reader read in two ways stops the build. A browser keeps the FIRST of
      two attributes with one name. The extractor above, and its copy in manifest-gate.js, end a script or
-     style tag at its first `>`, so a `>` inside a value would put markup into the hashed body. */
+     style tag at its first `>`, so a `>` inside a value would put markup into the hashed body. A script
+     inside an `<svg>` takes its file from `href` or `xlink:href`, and the readers here know `src` only. */
   function refuseAmbiguous(tag) {
     var seen = {};
     tag.attrs.forEach(function (a) {
       if (/["'=<]/.test(a.name)) throw new Error('build: ' + tag.open + ' has a quote that does not close');
       if (Object.prototype.hasOwnProperty.call(seen, a.name)) throw new Error('build: ' + tag.open + ' has two "' + a.name + '" attributes');
       seen[a.name] = true;
+      if (tag.kind === 'script' && (a.name === 'href' || a.name === 'xlink:href')) refuseUnread(tag, 'src');
       if (tag.kind !== 'link' && a.value && a.value.indexOf('>') >= 0) throw new Error('build: ' + tag.open + ' has a ">" inside a value \u2014 the hash reader ends the tag there');
     });
   }
