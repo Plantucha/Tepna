@@ -487,6 +487,13 @@
       "verifiedOn": "2026-12-12",
       "resolver": "api.crossref.org (author-time, by hand for glucodex-dsp.js and glucodex-registry.js, unit MET-4)"
     },
+    "10.1111/dom.15068": {
+      "firstAuthor": "Wang",
+      "year": "2023",
+      "container": "Diabetes, Obesity and Metabolism",
+      "verifiedOn": "2026-12-23",
+      "resolver": "pubmed.ncbi.nlm.nih.gov, PMID 37353345 (author-time, by hand for GlucoDex Reference.html, unit grb8)"
+    },
     "10.2337/dc17-1600": {
       "firstAuthor": "Danne",
       "year": "2017",
