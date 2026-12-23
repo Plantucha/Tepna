@@ -213,14 +213,16 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
 # the 262-vs-12 over-count above), and so are the records with no CRC claim and no advertising address.
 # Everything else was classified. A capture that classified no record examined nothing: NOT_RUN, never
 # a FAIL that reads like "the ring was silent". That holds for an empty capture AND for one whose every
-# record failed CRC, because both reach `checked: 0` (Shrike BS-1, 2026-11-28).
+# record failed CRC, because both reach `checked: 0` (Shrike BS-1, 2026-11-28). With no data packet and
+# at least one record that nothing could classify, the answer is UNKNOWN: that record can be the witness.
 VERDICT_GATE = "ble-sniff-follow"
 VERDICT_CRITERION = {"name": "data_channel_packets", "threshold": 1, "unit": "packets", "direction": "gte"}
 
 
 def verdict_object(s: dict, path: str = "<capture>") -> dict:
     """PURE over `summarise()`'s dict: PASS a link was followed · FAIL no data channel (the prose
-    `_verdict` lines are the reason, joined) · NOT_RUN the capture classified zero records."""
+    `_verdict` lines are the reason, joined) · UNKNOWN no data channel, and records that nothing could
+    classify · NOT_RUN the capture classified zero records."""
     result = {
         k: s[k]
         for k in (
@@ -256,7 +258,7 @@ def verdict_object(s: dict, path: str = "<capture>") -> dict:
             tool="capture-host/ble_sniff.py",
         )
     lines = _verdict(s)
-    status = "PASS" if s["data_channel"] else "FAIL"
+    status = "PASS" if s["data_channel"] else "UNKNOWN" if s["unclassified"] else "FAIL"
     return VD.make(
         gate=VERDICT_GATE,
         status=status,
@@ -317,11 +319,14 @@ def _verdict(s: dict) -> list[str]:
     """The headline. Says what is absent, and why, rather than omitting it."""
     if s["data_channel"]:
         return ["VERDICT: %d data-channel packet(s) — a connection WAS followed; GATT is present." % s["data_channel"]]
-    lines = ["VERDICT: 0 data-channel packets — NO connection was followed, so there is no GATT here."]
     if s["unclassified"]:
-        lines.append(
-            "  %d record(s) carry no CRC claim and no advertising address, so they witness nothing." % s["unclassified"]
-        )
+        return [
+            "VERDICT: UNKNOWN — 0 data-channel packets in the records that this tool can classify.",
+            "  %d record(s) carry no CRC claim and no advertising address. Each one can be a data packet"
+            % s["unclassified"],
+            "  from another tool or another sniffer version, so a followed connection is not excluded.",
+        ]
+    lines = ["VERDICT: 0 data-channel packets — NO connection was followed, so there is no GATT here."]
     if s["follow"]:
         if s["follow_connects"]:
             lines.append(

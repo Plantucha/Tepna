@@ -443,11 +443,25 @@ def test_a_record_too_short_for_a_nordic_header_is_counted_and_witnesses_nothing
     assert (s["total"], s["crc_bad"], s["data_channel"], s["adv_channel"]) == (3, 0, 0, 1)
     assert (s["no_crc_claim"], s["unclassified"]) == (3, 2), "an advertising address still classifies a record"
     v = ble_sniff.verdict_object(s, "x.pcap")
-    assert v["status"] == "FAIL"
+    assert v["status"] == "UNKNOWN", "2 records that nothing classified cannot show that no link was followed"
     assert v["population"] == {"checked": 1, "eligible": 3, "excluded": 2}
     assert (v["result"]["no_crc_claim"], v["result"]["unclassified"]) == (3, 2)
     assert "2 record(s) carry no CRC claim and no advertising address" in v["reason"]
+    assert "NO connection was followed" not in v["reason"]
     assert "  no crc claim    : 3 (2 not classified)" in ble_sniff.format_report(s)
+
+
+def test_a_witness_stands_beside_a_record_that_nothing_classified():
+    s = ble_sniff.summarise(_pcap(_nordic(b"\xde\xad" * 8), b"\x00" * 3))
+    assert (s["data_channel"], s["unclassified"]) == (1, 1)
+    assert ble_sniff.verdict_object(s, "x.pcap")["status"] == "PASS"
+
+
+def test_a_claimless_ADVERTISING_record_leaves_the_FAIL():
+    """The tool classified it, so nothing in the capture can be the witness."""
+    s = ble_sniff.summarise(_pcap(_adv(0x0)))
+    assert (s["no_crc_claim"], s["unclassified"]) == (1, 0)
+    assert ble_sniff.verdict_object(s, "x.pcap")["status"] == "FAIL"
 
 
 def test_a_good_crc_record_makes_no_claimless_count():
