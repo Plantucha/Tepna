@@ -78689,9 +78689,9 @@
       };
       var base = [14, 15, 16, 14, 15, 16, 14, 15, 16, 14, 15];
       var twelve = P.epochRespMedian(ep(base.concat([30])));
-      T.eq('12 epochs with a rate give their median, and one wild epoch does not move it', JSON.stringify(twelve), '{"rate":15,"n":12,"reason":null}');
+      T.eq('12 epochs with a rate give their median, and one wild epoch does not move it', JSON.stringify(twelve), '{"rate":15,"n":12,"of":12,"reason":null}');
       var eleven = P.epochRespMedian(ep(base.concat([null, null])));
-      T.eq('11 epochs with a rate and 2 without give no rate, the count 11 and the reason', JSON.stringify(eleven), '{"rate":null,"n":11,"reason":"under-12-epochs-with-a-rate"}');
+      T.eq('11 epochs with a rate and 2 without give no rate, the count 11 and the reason', JSON.stringify(eleven), '{"rate":null,"n":11,"of":13,"reason":"under-12-epochs-with-a-rate"}');
       T.eq('an even count gives the mean of the two middle rates', P.epochRespMedian(ep(fill(12, 10).concat(fill(12, 20)))).rate, 15);
       T.eq(
         'no epoch gives no rate and the count 0, never a zero rate',
@@ -78704,6 +78704,17 @@
       );
       T.eq('an epoch with no rate is not a zero: 12 rates of 18 beside 30 absent ones give 18', P.epochRespMedian(ep(fill(30, null).concat(fill(12, 18)))).rate, 18);
       T.eq('a NaN, a string and an absent value are not rates', P.epochRespMedian(ep(fill(11, 15).concat([NaN, '15', undefined]))).n, 11);
+      T.eq(
+        'the count of placed epochs travels beside a rate: 12 rates in 42 epochs (#20325 S1)',
+        JSON.stringify([P.epochRespMedian(ep(fill(30, null).concat(fill(12, 18)))).n, P.epochRespMedian(ep(fill(30, null).concat(fill(12, 18)))).of]),
+        '[12,42]'
+      );
+      T.eq(
+        '…and beside a null: 11 rates in 14 epochs',
+        JSON.stringify([P.epochRespMedian(ep(fill(11, 15).concat([NaN, '15', undefined]))).rate, P.epochRespMedian(ep(fill(11, 15).concat([NaN, '15', undefined]))).of]),
+        '[null,14]'
+      );
+      T.eq('no list has no placed epoch: the count is 0', JSON.stringify([P.epochRespMedian([]).of, P.epochRespMedian(null).of]), '[0,0]');
       T.eq('the floor is 12', P.PPG_RESP_MIN_EPOCHS, 12);
 
       // the export: the same builder the app calls, over a real analysis with a replaced epoch list
@@ -78733,6 +78744,11 @@
       T.eq('export · …the reason names the floor', lo.respRateReason, 'under-12-epochs-with-a-rate');
       T.eq('export · …the count says how many epochs had a rate', lo.respRateEpochs, 11);
       T.eq('export · …and no method is claimed for a rate that is absent', lo.respRateMethod, null);
+      var hiOf = withRates(base.concat([30, 15.004, null, null, null]));
+      T.eq('export · the count of placed epochs is beside a rate: 13 of 16 (#20325 S1)', JSON.stringify([hiOf.respRate, hiOf.respRateEpochs, hiOf.respRateEpochsOf]), '[15,13,16]');
+      var loOf = withRates(base.concat([null, null]));
+      T.eq('export · …and beside a null: 11 of 13', JSON.stringify([loOf.respRate, loOf.respRateEpochs, loOf.respRateEpochsOf]), '[null,11,13]');
+      T.eq('export · …and it equals the count with a rate when each epoch has one', hi.respRateEpochsOf, 13);
       T.eq('export · the whole-record peak keeps its own key and does not follow the epochs', JSON.stringify([hi.wholeRecordRespRate, lo.wholeRecordRespRate]), JSON.stringify([whole, whole]));
       T.ok('export · the published rate is not the whole-record peak under a new name', withRates(fill(12, 9.5)).respRate === 9.5 && whole !== 9.5, 'whole ' + whole);
       // the Integrator files the new method in the RSA family, as it did the old one

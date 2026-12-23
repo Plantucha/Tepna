@@ -570,7 +570,7 @@
       goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Respiration rate as the median of the HF peaks of the 5-min pulse-interval spectra (RSA, Lomb–Scargle); null under 12 epochs with a rate. Against two effort belts on 81 finger-clip recordings it read 0.45 br/min too low on average, with 91.4 % within 2. Those recordings were not new to the method, and no other PPG site was tested'
+      cite: 'Respiration rate as the median of the HF peaks of the 5-min pulse-interval spectra (RSA, Lomb–Scargle); null under 12 epochs with a rate. The floor of 12 is a choice, and no measurement set it. Against two effort belts on 81 finger-clip night recordings it read 0.45 br/min too low on average, with 91.4 % within 2. Those recordings were not new to the method, and no other PPG site was tested'
     },
     /* PPGV — the variability of the pulse AMPLITUDE, not of the interval. `experimental`: the source
        validated finger PPG in a clinical cohort, and no site this node reads is in it. `neutral`:
