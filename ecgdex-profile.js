@@ -253,9 +253,9 @@
   }
   /* The one grade of an SDNN on this page: from 50 ms ok, from 30 ms warn. The hero, the bench card, the
      tile and the table row call it. The limits are display conventions with no source. An absent SDNN or a
-     record that is too short has no grade (§∅). */
+     record under 5 min, or with no known length, has no grade (§∅). */
   function sdnnGrade(sd, r) {
-    if (!Number.isFinite(sd) || r.tier === 'ultra-short') return 'neutral';
+    if (!Number.isFinite(sd) || r.tier === 'ultra-short' || r.tier === 'insufficient') return 'neutral';
     return sd >= 50 ? 'ok' : sd >= 30 ? 'warn' : 'bad';
   }
   // age-expected rMSSD (ms) — declines ~with age (Umetani 1998 / Nunan 2010 trend)

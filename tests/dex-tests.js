@@ -106508,8 +106508,8 @@
         T.eq('page at 45 ms in a record too short · no place has a colour', rmPage(45, true, { tier: 'ultra-short' }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         /* #20332 M1 · the hero and the bench card graded an SDNN from above 35 ms and the tile from 30 ms,
            so 32 ms was red in two places and amber in the third. */
-        var sdPage = function (sd, tier) {
-          var over = { sdnn: sd, dispSd: sd, tier: tier || 'short', longRec: false };
+        var sdPage = function (sd, tier, longRec) {
+          var over = { sdnn: sd, dispSd: sd, tier: tier || 'short', longRec: !!longRec };
           rmPage(45, true, over);
           var rr = Object.assign({}, ctrl, over);
           return [
@@ -106525,6 +106525,8 @@
           ['bad bad bad bad', 'warn warn warn warn', 'warn warn warn warn', 'warn warn warn warn', 'ok ok ok good']
         );
         T.eq('#20332 · a record that is too short gives an SDNN no colour in the four places', sdPage(32, 'ultra-short'), 'neutral neutral neutral neutral');
+        T.eq('#20465 · a record under 2 min, or with no known length, gives it none either', sdPage(32, 'insufficient'), 'neutral neutral neutral neutral');
+        T.eq('#20465 · in a whole night the row has no colour and the tile keeps its class', sdPage(50, 'full', true).split(' ').slice(0, 2), ['ok', 'neutral']);
         T.eq('#20332 · an absent SDNN is not a bad one, and the hero leaves it out', sdPage(null), 'neutral neutral  neutral');
         /* #20251 F4 · an rMSSD of 0 is a legal value and grades `bad`. Its logarithm does not exist, so
            the ln(rMSSD) row prints a dash, takes no class and names no age reference. */
