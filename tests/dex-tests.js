@@ -75995,7 +75995,7 @@
 
       var R = env.HrvRegistry;
       if (R && R.REGISTRY) {
-        ['hrvScore', 'stress', 'energy'].forEach(function (k) {
+        ['hrvScore', 'stress', 'energy', 'coherence'].forEach(function (k) {
           T.eq('the ' + k + ' cite names the vendor and claims no computation', R.REGISTRY[k].cite, 'Vendor score, read from the Welltory file — HRVDex does not compute it');
           T.eq('the ' + k + ' grade does not move', R.REGISTRY[k].evidence, 'experimental');
         });
@@ -76077,6 +76077,14 @@
       T.eq('a stored row with other values stays (control)', JSON.stringify([other.length, other[0]._hrv]), '[2,71]');
       T.eq('a vendor row never takes the place of a stored row (control)', JSON.stringify(B._hrvMergeRows([old()], [Object.assign(old(), { _stress: 9 })])), '{"added":1,"dup":0,"replaced":0}');
 
+      /* #20370 S2: the export writes the tier of the registry beside the vendor scores. */
+      if (R && R.REGISTRY && typeof B.hrvBuildNodeExport === 'function') {
+        var comps = B.hrvBuildNodeExport(parse(HEAD + VROW), {}).measurements[0].composites;
+        ['stress', 'energy', 'coherence', 'hrvScore'].forEach(function (k) {
+          T.eq('the export gives ' + k + ' the tier of the registry', [comps[k] > 0, comps.meta.tier].join('|'), 'true|' + R.REGISTRY[k].evidence);
+        });
+      } else T.skip('HrvRegistry and the export builder available', 'one of the two is not wired into this lane');
+
       /* The cross-night change, on both arms: the shared envelope and the legacy shape. */
       var xsrc = (env.sources || {})['hrvdex-cross.js'] || '',
         esrc = (env.sources || {})['crossnight-envelope.js'] || '';
@@ -76108,6 +76116,36 @@
         T.eq(arm + ' · a vendor-only list leaves out none', only.hrvScore.importScoresExcluded, 0);
         T.eq(arm + ' · the rMSSD keeps each imported row (control)', both.rmssd.n, 8);
         T.eq(arm + ' · no other metric carries the count', 'importScoresExcluded' in both.rmssd, false);
+
+        /* #20370 S1: the same count through the three real paths. The rows above are made by hand and
+           still hold the score that every ingest nulls, so they cannot see a count that reads 0. */
+        var countOf = function (rows) {
+          var h = w.HRVCross.crossNightBlock(rows).metrics.hrvScore;
+          return [h.n, h.importScoresExcluded].join('|');
+        };
+        var again = function (r) {
+          return B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r))));
+        };
+        var parsed = parse(HEAD + PROW + VROW);
+        T.eq(arm + ' · the parser: one vendor score read, one PulseDex score counted', countOf(parsed), '1|1');
+        T.eq(arm + ' · …and the store keeps the count', countOf(parsed.map(again)), '1|1');
+        T.eq(arm + ' · the restore: an old stored score is counted', countOf([stored({ _upNode: 'ECGDex' }), stored({ tMs: t0 + day, _upReason: 'no-upstream-export' })]), '1|1');
+        T.eq(arm + ' · …and a second restore keeps the count', countOf([again(stored({ _upNode: 'ECGDex' }))]), '0|1');
+        T.eq(arm + ' · a stored row that names no source and shows no vendor is counted', countOf([stored({})]), '0|1');
+        T.eq(arm + ' · a stored import that held no score is not counted', countOf([stored({ _upNode: 'ECGDex', _hrv: null })]), '0|0');
+        T.eq(arm + ' · a PulseDex row with a blank score is not counted', countOf(parse(HEAD + PROW.replace(',71,', ',,'))), '0|0');
+        var envRow = function (pers) {
+          return B._rowFromSeed(
+            B._envToSeed({
+              schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+              recording: { startEpochMs: t0, durationMin: 420, beats: 21000 },
+              hrv: { time: { rmssd: 44 } },
+              personalization: pers
+            })
+          );
+        };
+        T.eq(arm + ' · the import: the score of an old export is counted', countOf([envRow({ ansReadinessScore: 68 })]), '0|1');
+        T.eq(arm + ' · …and an export with no score is not', countOf([envRow({}), envRow(undefined)]), '0|0');
       });
     });
 
@@ -136909,8 +136947,13 @@
         )
       );
       T.ok(
-        'vendor composites tagged heuristic/derived ONLY when present (no tier upgrade)',
-        !!(envlp.measurements[1].composites && envlp.measurements[1].composites.meta && envlp.measurements[1].composites.meta.tier === 'heuristic' && envlp.measurements[1].composites.stress === 40) &&
+        'vendor composites tagged experimental/derived ONLY when present (the registry tier)',
+        !!(
+          envlp.measurements[1].composites &&
+          envlp.measurements[1].composites.meta &&
+          envlp.measurements[1].composites.meta.tier === 'experimental' &&
+          envlp.measurements[1].composites.stress === 40
+        ) &&
           envlp.measurements[0].composites === undefined &&
           envlp.measurements[2].composites === undefined
       );

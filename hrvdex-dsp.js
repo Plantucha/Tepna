@@ -461,6 +461,7 @@
       if (r['Recording mode'] || r['Duration min']) {
         r._upNode = 'PulseDex';
         r._upReason = 'upstream-emitted-no-validity';
+        if (r._hrv != null) r._scoreReason = HRV_SCORE_REASONS[0];
         HRV_VENDOR_ONLY.concat('_hrv').forEach((k) => {
           r[k] = null;
         });
@@ -570,11 +571,16 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
   const HRV_PNN50_REASONS = ['epoch-pnn50-beside-whole-record-rmssd'];
+  /* PRE-STATED AND CLOSED. The source rule left out a score that the row or the export HELD, because
+     nothing shows that the vendor gave it. The three refusal sites (the parser, the restore and the
+     envelope import) write this reason where they null the score, and `hrvdex-cross.js` counts it. The
+     null alone cannot be counted: a row that never held a score reads the same (#20370 S1). */
+  const HRV_SCORE_REASONS = ['score-source-not-vendor'];
   /* A row persisted before provenance travelled cannot say whether its upstream annotated anything.
      `'no-upstream-export'` would assert it came from a summary table, which is a claim about a file
      nobody read; this fourth term claims nothing (§∅). */
@@ -717,7 +723,10 @@
       r[k] = s[k] == null ? null : s[k];
     });
     if (r._upValidity == null && r._upReason == null) r._upReason = HRV_PROV_UNKNOWN;
-    if (!_hrvVendorRow(r)) r._hrv = null;
+    if (r._hrv != null && !_hrvVendorRow(r)) {
+      r._hrv = null;
+      r._scoreReason = HRV_SCORE_REASONS[0];
+    }
     return r;
   }
   // → { ok:true } · { capped:<kept>, total:<n> } · { failed:true }
@@ -1017,8 +1026,9 @@
       _coherence: null,
       /* The owner removed the readiness score of the nodes (2026-12-23). An old export still holds
          `personalization.ansReadinessScore`, on a scale that is not the vendor's, so no key of an
-         envelope reaches `_hrv`. */
+         envelope reaches `_hrv`. The reason states that the export held one. */
       _hrv: null,
+      _scoreReason: /** @type {string | null} */ (n((env.personalization || {}).ansReadinessScore) == null ? null : HRV_SCORE_REASONS[0]),
       _cv: n(tm.cv),
       /* Beside the values, never inside them: `null` means the numbers stand. A row refused here
          carries the reason through storage (HRV_PROV_FIELDS) and onto the export, so a consumer
@@ -2081,7 +2091,7 @@
       // SELF-INGEST enrich (D2 path b, 2026-07-04): the per-measurement table — the whole HRVDex clinical
       // value — now travels so a reloaded export renders the HRV dashboard. Transparent fields stay null when
       // absent; SD1/SD2 derived from rMSSD/SDNN (same formula as computeDerived); vendor black-box composites
-      // ride under composites.meta{derived,tier:'heuristic'} ONLY when present (>0) — NO tier upgrade on reload.
+      // ride under composites.meta{derived,tier:'experimental'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
         /* ∅ HI-2 (Tern batch 184 F2): ONE ANSWER ON BOTH SURFACES. A 0 ms rMSSD or SDNN is a legal
            reading (report 194), and the row derives SD1 and SD2 from it. The export required a
@@ -2135,7 +2145,8 @@
         if (r._coherence > 0) comp.coherence = r._coherence;
         if (r._hrv > 0) comp.hrvScore = r._hrv;
         if (Object.keys(comp).length) {
-          comp.meta = { derived: true, tier: 'heuristic' };
+          // The tier that `hrvdex-registry.js` gives the vendor scores; the suite holds the two equal.
+          comp.meta = { derived: true, tier: 'experimental' };
           m.composites = comp;
         }
         return m;

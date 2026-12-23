@@ -498,7 +498,9 @@
       row.droppedItems = dropped;
       /* A score that the source rule left out is a value that exists, so it has its own count beside
          `droppedItems.n`, which holds it too. 0 states that the rule looked and left out no score. */
-      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter((r) => _isImport(r) && _v(r._hrv) != null).length;
+      /* The ingest nulls the score before a row reaches this block, so it leaves `_scoreReason` behind.
+         A row that still holds a score beside an import field counts too. */
+      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter((r) => !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null))).length;
       row.undatedKept = undatedKept;
       row.orderBasis = undatedKept ? 'arrival' : 'date';
     }
