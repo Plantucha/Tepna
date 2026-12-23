@@ -145,16 +145,18 @@ export function scoreNight(PPGDSP, ppgText, opts = {}) {
      own `relSec` grid. My first version passed them straight into the comparator and every night
      refused `no-own-beats` or would have paired nothing — so the feet are brought onto `relSec` here,
      which is the axis the markers live on and the only one on which the two are comparable. */
+  /* No start time means no axis to compare on, which says nothing about the detector (Tern #20183). The
+     check stands before the foot extractor, because that throws on the same absence. */
+  if (rec.t0Ms == null) return refuse('no-t0', null);
   let ft;
   try {
     ft = opts.footTimes || (opts.ppgFootTimes || ppgFootTimes)(ppgText, opts.runsText);
   } catch (e) {
-    // `ppgFootTimes` throws when the file carries no phone timestamp — same discipline as above.
+    // A file with no phone time stopped above, so what throws here is not known and counts as low.
     return refuse('no-own-beats: ' + String((e && e.message) || e).slice(0, 90), null);
   }
   const times = ft && ft.times;
   if (!times || !times.length) return refuse('no-own-beats', 0);
-  if (rec.t0Ms == null) return refuse('no-t0', null);
   const footSec = Array.from(times, (ms) => (ms - rec.t0Ms) / 1000).filter((v) => Number.isFinite(v));
   if (!footSec.length) return refuse('no-own-beats', 0);
   const v = PPGDSP.validateBeats(footSec, Array.from(rec.beatMarkerSec), { fs: O2_ADC_HZ });
@@ -180,8 +182,10 @@ export function pool(rows) {
   const ok = rows.filter((r) => r.ok);
   /* A refused file left the pool in silence, so 12 good files hid 12 files of 3600 markers with 5 feet
      (Heron #20098). The floor is the pair floor of the DSP: a shorter file cannot reach 300 pairs, so
-     its refusal says nothing about the detector (Tern #20104). A null share counts as low. */
-  const refused = rows.filter((r) => !r.ok && r.nDevice >= MIN_MARKERS);
+     its refusal says nothing about the detector (Tern #20104). A null share counts as low, except for a
+     file with no start time, which is counted apart. */
+  const noAxis = rows.filter((r) => r.reason === 'no-t0');
+  const refused = rows.filter((r) => !r.ok && r.reason !== 'no-t0' && r.nDevice >= MIN_MARKERS);
   const low = (r) => !(r.matchedDevicePct >= BANDS.matchedDevicePct[1]);
   /* ⚠️ A SESSION FILE IS NOT A NIGHT, and the first version of this pooled them as if it were. The ring
      writes one `_PPG.txt` per BLE session, so a single night yields many files — the 4-night subset this
@@ -204,8 +208,21 @@ export function pool(rows) {
     filesLowDeviceShare: ok.concat(refused).filter(low).length,
     filesRefusedWithMarkers: refused.length,
     filesRefusedLowShare: refused.filter(low).length,
+    filesRefusedNoShare: refused.filter((r) => r.matchedDevicePct == null).length,
+    filesExcludedNoStart: noAxis.length,
     filesPer: Object.fromEntries(KEYS.map((k) => [k, col(k).length]))
   };
+}
+
+/* A null share was never measured, so it does not read as "fewer than 90 %". */
+function refusedNotes(pooled) {
+  const noShare = pooled.filesRefusedNoShare || 0;
+  const measured = (pooled.filesRefusedLowShare || 0) - noShare;
+  const notes = [];
+  if (measured > 0) notes.push(`${measured} refused session file(s) hold ${MIN_MARKERS} ring markers or more with a foot on fewer than ${BANDS.matchedDevicePct[1]} % of them`);
+  if (noShare > 0) notes.push(`${noShare} refused session file(s) hold ${MIN_MARKERS} ring markers or more, and no comparison was possible`);
+  if (pooled.filesExcludedNoStart > 0) notes.push(`${pooled.filesExcludedNoStart} session file(s) with no start time are excluded, because they have no axis to compare on`);
+  return notes;
 }
 
 export function verdictObject(pooled, rows, meta = {}) {
@@ -266,13 +283,12 @@ export function verdictObject(pooled, rows, meta = {}) {
         );
       if (pooled.matchedPct < BANDS.matchedPct[0]) missed.push(`pooled matched share ${pooled.matchedPct.toFixed(1)} % is below ${BANDS.matchedPct[0]} %`);
       if (pooled.matchedDevicePct < BANDS.matchedDevicePct[0]) missed.push(`pooled share of ring markers with a foot ${pooled.matchedDevicePct.toFixed(1)} % is below ${BANDS.matchedDevicePct[0]} %`);
-      if (pooled.filesRefusedLowShare > 0)
-        missed.push(
-          `${pooled.filesRefusedLowShare} refused session file(s) hold ${MIN_MARKERS} ring markers or more with a foot on fewer than ${BANDS.matchedDevicePct[1]} % of them, so the medians do not cover them`
-        );
-      status = missed.length ? 'SHORTFALL' : 'PASS';
+      status = missed.length || pooled.filesRefusedLowShare > 0 ? 'SHORTFALL' : 'PASS';
       reason = missed.length ? missed.join('; ') : null;
     }
+    /* Each status but PASS names the refused files: a run in which the detector found nothing read as a
+       small corpus (Heron #20180). A PASS carries no reason, so there the counts stand in `result`. */
+    if (status !== 'PASS') reason = [reason, ...refusedNotes(pooled)].filter(Boolean).join('; ');
     if (!(status === 'UNDERPOWERED' && !Number.isFinite(head))) result = pooled;
   }
   return {
@@ -431,7 +447,6 @@ if (IS_CLI) {
         ['5 feet for 3600 markers', refusedRow(3600, 5), 0.14],
         ['no foot at all', refusedRow(3600, 0, []), 0],
         ['only feet with no finite time', refusedRow(3600, 0, [NaN]), 0],
-        ['no start time, so the share is null', refusedRow(3600, 0, [1000], null), null],
         ['exactly the floor of markers', refusedRow(MIN_MARKERS, 5), 1.67]
       ]) {
         const { p, v } = withRefused(row);
@@ -446,6 +461,25 @@ if (IS_CLI) {
         }
       });
       chk('a refused file whose feet could not be read is not a PASS', thrown.matchedDevicePct === null && withRefused(thrown).v.status === 'SHORTFALL');
+      chk('…and its reason claims no share', /^12 refused session file\(s\) hold 300 ring markers or more, and no comparison was possible$/.test(withRefused(thrown).v.reason));
+      const noStart = scoreNight({ parsePPG: () => ({ t0Ms: null, beatMarkerSec: Array(3600).fill(1) }) }, '', {
+        ppgFootTimes: () => {
+          throw new Error('PPG file carried no phone timestamp.');
+        }
+      });
+      const ns = withRefused(noStart);
+      chk(
+        'a file with no start time is excluded, counted and does not stop a PASS',
+        noStart.reason === 'no-t0' && ns.v.status === 'PASS' && ns.v.reason === null && ns.v.result.filesExcludedNoStart === 12 && ns.p.filesRefusedLowShare === 0
+      );
+      chk('…and any other status names it', /; 12 session file\(s\) with no start time are excluded/.test(verdictObject({ ...ns.p, ppiDeltaMedianMs: 44 }, good, {}).reason));
+      /* The two rows of #20180: fewer than 10 good nights, and 12 nights with 5 feet for 3600 markers. */
+      const five = Array.from({ length: 12 }, (_, i) => ({ ...refusedRow(3600, 5), night: 'r' + i }));
+      const allLost = verdictObject(pool(five), five, {});
+      chk('no good night and 12 refused files names the 12', allLost.status === 'UNDERPOWERED' && allLost.result === null && /; 12 refused session file/.test(allLost.reason));
+      const nine = good.slice(0, 9).concat(five);
+      const few = verdictObject(pool(nine), nine, {});
+      chk('9 good nights and 12 refused files names the 12', few.status === 'UNDERPOWERED' && few.result.filesRefusedLowShare === 12 && /; 12 refused session file/.test(few.reason));
       const short = withRefused(refusedRow(8, 8));
       const under = withRefused(refusedRow(MIN_MARKERS - 1, 5));
       chk(
