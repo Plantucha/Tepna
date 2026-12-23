@@ -33,6 +33,9 @@ from statistics import median
 
 RECORD_VERSION = 1
 
+#: What a failed scan records when its exception carried no message.
+NO_ERROR_TEXT = "the scan failed and gave no error text"
+
 
 def make_record(when: str, scans: dict, targets: list[str]) -> dict:
     """One scan round -> one record.
@@ -45,8 +48,10 @@ def make_record(when: str, scans: dict, targets: list[str]) -> dict:
     adapters: dict[str, dict] = {}
     for adapter, result in sorted(scans.items()):
         error = result.get("error")
-        if error:
-            adapters[adapter] = {"error": error, "devices_seen": None, "targets": {}}
+        # U27-2 (Dipper #19466): `str(asyncio.TimeoutError())` is the EMPTY string, so the truth of `error`
+        # recorded a failed scan as one that completed and saw 0 devices.
+        if error is not None:
+            adapters[adapter] = {"error": error or NO_ERROR_TEXT, "devices_seen": None, "targets": {}}
             continue
         seen = {mac.upper(): rssi for mac, rssi in result.get("devices", {}).items()}
         adapters[adapter] = {
@@ -126,7 +131,7 @@ def visibility(records: list[dict], target: str) -> dict:
             st = stats.setdefault(
                 adapter, {"scans_ok": 0, "scans_failed": 0, "seen": 0, "rssi": [], "devices_seen": []}
             )
-            if info.get("error"):
+            if info.get("error") is not None:  # "" is a failure too: see `make_record`
                 st["scans_failed"] += 1
                 continue
             st["scans_ok"] += 1
