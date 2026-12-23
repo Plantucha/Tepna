@@ -3617,6 +3617,38 @@
     return acc && acc._accFsSource ? acc._accFsSource : null;
   }
 
+  /* ∅ ABSENT ROWS KEEP THEIR PLACE (Heron #20121 finding 5, Tern #20131). Every reader below turns a
+     sample INDEX into a time through the rate, so rows that the strap file does not hold moved each
+     later sample to an earlier epoch: a file with no rows from 40 to 50 min put motion of 75 min at
+     65 min, and the last epochs of the night read no motion. This lays the rows on one grid by their
+     stamps. A step of more than 1 s between two rows is a hole, and NaN rows fill it, never 0. A
+     shorter step stays as it is: a host stamp carries arrival jitter of up to about 0.2 s, and a
+     grid that followed the jitter would add rows that no device lost.
+     A stream with no hole comes back as the SAME array, so nothing moves on it. Hole rows carry no
+     stamp, so a second call finds no hole and changes nothing. A step past the longest span this node
+     accepts is no hole in a night: the rows after it have no place, and they are not laid out. */
+  const ACC_HOLE_MS = 1000;
+  const _ACC_HOLE_ROW = Object.freeze({ tsMs: null, x: NaN, y: NaN, z: NaN });
+  function _accGrid(acc, fs) {
+    if (!acc || !(fs > 0)) return acc;
+    const minMs = Math.max(ACC_HOLE_MS, 3000 / fs);
+    let out = null;
+    for (let i = 1; i < acc.length; i++) {
+      const a = acc[i - 1].tsMs,
+        b = acc[i].tsMs;
+      if (Number.isFinite(a) && Number.isFinite(b) && b - a > minMs) {
+        if (!out) {
+          out = acc.slice(0, i);
+          for (const k of ['_blankSpans', '_accFsSource']) if (acc[k] !== undefined) out[k] = acc[k];
+        }
+        if (b - a > CVHR_MAX_SPAN_S * 1000) break;
+        for (let n = Math.round(((b - a) * fs) / 1000) - 1; n > 0; n--) out.push(_ACC_HOLE_ROW);
+      }
+      if (out) out.push(acc[i]);
+    }
+    return out || acc;
+  }
+
   function epochMotion(deviceACC, accFs, ecgT0Ms, durSec, epochs, accFsSource) {
     /* ∅ — every window below is seconds-per-sample arithmetic, so this function spends the RATE as a
        TIMEBASE. A rate the parser assumed is not a timebase: `fs * 30` would read 120 fabricated
@@ -3626,6 +3658,7 @@
     if (accFsSource === 'assumed') return null;
     const fs = accFs || 4;
     if (!deviceACC || !epochs || !epochs.length || deviceACC.length < fs * 30) return null;
+    deviceACC = _accGrid(deviceACC, fs);
     const N = deviceACC.length;
     const vm = new Float64Array(N);
     for (let i = 0; i < N; i++) vm[i] = Math.hypot(deviceACC[i].x, deviceACC[i].y, deviceACC[i].z);
@@ -6604,6 +6637,7 @@
       });
       return epochs.map((e) => ({ tMin: e.tMin, position: 'unknown', reason: why }));
     }
+    deviceACC = _accGrid(deviceACC, fs);
     const xs = deviceACC.map((d) => d.x),
       ys = deviceACC.map((d) => d.y),
       zs = deviceACC.map((d) => d.z);
@@ -6628,6 +6662,7 @@
         ey = [],
         ez = [];
       for (let i = s0; i < s1; i++) {
+        if (!Number.isFinite(xs[i])) continue; // a hole of `_accGrid`
         ex.push(xs[i]);
         ey.push(ys[i]);
         ez.push(zs[i]);
@@ -6667,6 +6702,8 @@
     if (accFsSource === 'assumed') return null;
     const fs = accFs || 4;
     if (!deviceACC || deviceACC.length < fs * 30) return null;
+    const nRows = deviceACC.length;
+    deviceACC = _accGrid(deviceACC, fs);
     const xs = deviceACC.map((d) => d.x),
       ys = deviceACC.map((d) => d.y),
       zs = deviceACC.map((d) => d.z);
@@ -6679,7 +6716,8 @@
     const _placed = _pl.offSec != null;
     const off = _placed ? _pl.offSec : 0;
     // posture — robust gravity vector (per-axis median) → body position + tilt
-    const overall = _posture(median(xs), median(ys), median(zs));
+    const _seen = (a) => a.filter(Number.isFinite);
+    const overall = _posture(median(_seen(xs)), median(_seen(ys)), median(_seen(zs)));
     // respiration: breathing is only cleanly visible when STILL, so locate the quietest
     // ~2-min window (lowest motion) and estimate the dominant respiratory period there.
     const winN = Math.min(vm.length, Math.round(Math.min(durSec, 120) * fs));
@@ -6745,13 +6783,14 @@
       let m = 0,
         c = 0;
       for (let i = i0; i < Math.min(vm.length, i1); i++) {
+        if (!Number.isFinite(vm[i])) continue; // a hole of `_accGrid`
         m += vm[i];
         c++;
       }
       if (!c) continue;
       const mn = m / c;
       let v = 0;
-      for (let i = i0; i < Math.min(vm.length, i1); i++) v += (vm[i] - mn) ** 2;
+      for (let i = i0; i < Math.min(vm.length, i1); i++) if (Number.isFinite(vm[i])) v += (vm[i] - mn) ** 2;
       motionSeries.push({ x: +(((b + 0.5) * binSec - off) / 60).toFixed(2), y: +Math.sqrt(v / c).toFixed(1) });
     }
     const mvVals = motionSeries.map((p) => p.y),
@@ -6768,6 +6807,7 @@
           ez = [],
           seg = [];
         for (let i = Math.max(0, s0); i < Math.min(vm.length, s1); i++) {
+          if (!Number.isFinite(vm[i])) continue;
           seg.push(vm[i]);
           ex.push(xs[i]);
           ey.push(ys[i]);
@@ -6818,8 +6858,8 @@
       activityMedian: _placed && actMed != null ? +actMed.toFixed(1) : null,
       ...(_placed && actMed == null ? { activityMedianReason: 'no epoch held 30 s of motion samples' } : {}),
       highMotionEpochs: _placed ? highMotion : null,
-      nSamples: deviceACC.length,
-      durMin: +(deviceACC.length / fs / 60).toFixed(1)
+      nSamples: nRows,
+      durMin: +(nRows / fs / 60).toFixed(1)
     };
   }
 
@@ -6943,9 +6983,14 @@
     for (let i = 0; i < N; i++) {
       const a = Math.max(0, i - half),
         b = Math.min(N, i + half + 1);
-      let s = 0;
-      for (let k = a; k < b; k++) s += wr[k];
-      d[i] = wr[i] - s / (b - a);
+      let s = 0,
+        c = 0;
+      for (let k = a; k < b; k++) {
+        if (!Number.isFinite(wr[k])) continue; // a hole of `_accGrid`
+        s += wr[k];
+        c++;
+      }
+      d[i] = wr[i] - s / c;
     }
     const epochLen = Math.round(30 * wfs);
     if (epochLen < 8 || N < epochLen) return [];
@@ -6963,6 +7008,8 @@
       let mu = 0;
       for (let i = 0; i < epochLen; i++) mu += d[s0 + i];
       mu /= epochLen;
+      /* A spectrum needs one continuous stretch, so 30 s that hold a hole give no rate. */
+      if (!Number.isFinite(mu)) continue;
       for (let i = 0; i < epochLen; i++) {
         const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (epochLen - 1));
         re[i] = (d[s0 + i] - mu) * w;
@@ -7017,12 +7064,20 @@
     const win = Math.max(1, Math.round(30 * fs)),
       half = win >> 1,
       ps = new Float64Array(N + 1),
+      pn = new Float64Array(N + 1),
       V = new Float64Array(N);
-    for (let i = 0; i < N; i++) ps[i + 1] = ps[i] + vm[i];
+    /* A hole of `_accGrid` enters neither the baseline nor the filter: one NaN would stay in the
+       recursive filter to the end of the night. It reads 0 there, which is "at the baseline", and
+       no peak inside a hole counts as a step. */
+    for (let i = 0; i < N; i++) {
+      const seen = Number.isFinite(vm[i]);
+      ps[i + 1] = ps[i] + (seen ? vm[i] : 0);
+      pn[i + 1] = pn[i] + (seen ? 1 : 0);
+    }
     for (let i = 0; i < N; i++) {
       const a = Math.max(0, i - half),
         b = Math.min(N, i + half + 1);
-      V[i] = vm[i] - (ps[b] - ps[a]) / (b - a);
+      V[i] = Number.isFinite(vm[i]) ? vm[i] - (ps[b] - ps[a]) / (pn[b] - pn[a]) : 0;
     }
     const F = _biquadBand(V, fs, Math.sqrt(0.5 * 3.5), 3.0);
     const minGap = Math.round(0.25 * fs),
@@ -7031,7 +7086,7 @@
     let lastPk = -1e9;
     const recent = [];
     for (let i = 1; i < N - 1; i++) {
-      if (F[i] > F[i - 1] && F[i] >= F[i + 1]) {
+      if (Number.isFinite(vm[i]) && F[i] > F[i - 1] && F[i] >= F[i + 1]) {
         const rms = recent.length ? Math.sqrt(recent.reduce((s, v) => s + v * v, 0) / recent.length) : 0,
           thr = 0.6 * rms;
         if (F[i] > thr && i - lastPk >= minGap) {
@@ -7204,6 +7259,8 @@
     let motionByTMin = null;
     const fs = accFs || 4;
     if (!deviceACC || deviceACC.length < fs * 30) return null;
+    const nRows = deviceACC.length;
+    deviceACC = _accGrid(deviceACC, fs);
     const N = deviceACC.length,
       xs = deviceACC.map((d) => d.x),
       ys = deviceACC.map((d) => d.y),
@@ -7311,6 +7368,24 @@
        network's, and a realm that does not load the network holds no stage. A motion observation
        does not depend on that, so the index is taken here, for every epoch the ACC observed. */
     if (epochs && epochs.length) motionByTMin = epochMotion(deviceACC, fs, ecgT0Ms, durSec, epochs);
+    /* REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17). Present only when the stream has a hole,
+       so a file with no hole keeps its bytes. `refused` names the epochs that too few rows reached. */
+    let motionCoverage = null;
+    if (N > nRows && epochs && epochs.length) {
+      const refused = [];
+      let seen = 0,
+        want = 0;
+      for (const e of epochs) {
+        const s0 = Math.round((e.tMin * 60 - off) * fs),
+          s1 = Math.round((e.tMin * 60 + 300 - off) * fs);
+        let c = 0;
+        for (let i = Math.max(0, s0); i < Math.min(N, s1); i++) if (Number.isFinite(vm[i])) c++;
+        seen += c;
+        want += s1 - s0;
+        if (!motionByTMin || !motionByTMin.has(e.tMin.toFixed(1))) refused.push(e.tMin);
+      }
+      motionCoverage = { observedPct: +((100 * seen) / want).toFixed(1), refused, reason: 'low-acc-coverage' };
+    }
 
     // ── Feature 3: sleep-stage consensus (ACC motion vote vs the stage series) ──
     let consensus = null;
@@ -7426,8 +7501,9 @@
       offReason: _pl.reason,
       accFs: fs,
       motionByTMin: _placed ? motionByTMin : null,
+      motionCoverage: _placed ? motionCoverage : null,
       movementOnsets: _placed ? movementOnsets : [],
-      durMin: +(N / fs / 60).toFixed(1)
+      durMin: +(nRows / fs / 60).toFixed(1)
     };
   }
 
@@ -12123,6 +12199,8 @@
          PPI) and exported none of them, which is why its alignment work has been fighting +/-45 s
          plateaus. */
       out.timeseries = {
+        // The share of the night that the strap rows cover. Present only when rows are absent inside the stream.
+        ...(r._accEx && r._accEx.motionCoverage ? { motionObservedPct: r._accEx.motionCoverage.observedPct } : {}),
         doc: 'Per-5-min-epoch aggregates — the primary cross-node feed (posture rides on epochs[].position; motionIndex = chest-ACC activity, night-normalised median→0 p95→100, null where the ACC did not observe that epoch; vlf·lf·hf·totalPower are absolute band powers in ms² on ONE scale, mirroring the night-level frequency block, so tp = vlf+lf+hf holds per epoch and a consumer can form VLF/LF or normalized units without a collapsed denominator — lfhf alone cannot see the VLF band where CVHR lives).',
         // §D2: the internal epoch already carried `resp` (ls.respRate) — this map dropped it, so no
         // per-epoch respiration ever reached the bus. It is the per-epoch series any cross-node
@@ -12190,6 +12268,8 @@
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
             shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
             motionIndex: _mot == null ? null : _mot,
+            // Present only where absent strap rows cost this epoch its motion value.
+            ...(_mot == null && _ax && _ax.motionCoverage && _ax.motionCoverage.refused.indexOf(e.tMin) >= 0 ? { motionIndexReason: _ax.motionCoverage.reason } : {}),
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately
                from the internal one and a field added only to the builder never leaves the node —
