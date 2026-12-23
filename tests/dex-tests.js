@@ -64825,13 +64825,27 @@
         JSON.stringify(ref3)
       );
       var P = env.ECGProfile;
-      if (P && typeof P.hrvScore === 'function') {
-        T.eq('hrvScore(60) is the calibrated 76', P.hrvScore(60), 76);
-        T.eq('hrvScore(250) is still scored (the bound is inclusive)', P.hrvScore(250), 100);
-        T.eq('hrvScore(10608.5) — the 2026-09-21 value — REFUSES (null), it does not read Primed', P.hrvScore(10608.5), null);
-        T.eq('hrvScore(251) refuses: outside the calibrated range', P.hrvScore(251), null);
-        T.eq('hrvScore(NaN) refuses', P.hrvScore(NaN), null);
-      } else T.skip('ECGProfile.hrvScore exported', 'not loaded');
+      if (P && typeof P.rmssdHero === 'function') {
+        T.eq('#19924 · ECGProfile has no HRV Score to call', typeof P.hrvScore, 'undefined');
+        T.eq('#19924 · the hero value is the measured rMSSD, against the age reference', P.rmssdHero(58, 40, true), { value: 58, cls: 'ok', tier: 'Age reference ~40 ms' });
+        T.eq(
+          '#19924 · the three colours at 40, 39, 29, 28 and 27 ms against 40 ms',
+          [40, 39, 29, 28, 27].map((v) => P.rmssdHero(v, 40, true).cls),
+          ['ok', 'warn', 'warn', 'bad', 'bad']
+        );
+        T.eq('#19924 · with no entered age the value stays and has no colour', P.rmssdHero(58, 40, false), { value: 58, cls: 'neutral', tier: 'Not graded · no age entered' });
+        T.eq('#19924 · 250 ms has a grade (the limit is inclusive)', P.rmssdHero(250, 40, true).cls, 'ok');
+        T.eq('#19924 · 10608.5 ms (the 2026-09-21 value) stays on the page and has no grade', P.rmssdHero(10608.5, 40, true), {
+          value: 10608.5,
+          cls: 'neutral',
+          tier: 'Not graded · rMSSD above 250 ms'
+        });
+        T.eq(
+          '#19924 · an absent rMSSD is an absent value, never 0',
+          [null, undefined, NaN].map((v) => P.rmssdHero(v, 40, true).value),
+          [null, null, null]
+        );
+      } else T.ok('ECGProfile.rmssdHero is exported', false, 'not loaded');
     });
 
     group('ECGDex cvhrIndex divides by OBSERVED time — a dropout no longer halves the index (DEEP-AUDIT-VI F3)', 'ecgdex-dsp · cvhr · denominator', function (T) {
@@ -134897,6 +134911,11 @@
       // ── 1 · ROUND-TRIP (single-record) ──
       var res = ED.loadOwnExport(JSON.parse(JSON.stringify(pristine)));
       T.ok('ecgLoadOwnExport(own export) → ok + reviewMode', !!(res && res.ok === true && res.reviewMode === true), res ? 'reason=' + (res.reason || '—') : 'no result');
+      /* #19924 · the export field of the removed HRV Score. An export of an older version still carries it. */
+      var oldExp = JSON.parse(JSON.stringify(pristine));
+      oldExp.personalization = Object.assign({}, oldExp.personalization, { ansReadinessScore: 68 });
+      var resOld = ED.loadOwnExport(oldExp);
+      T.ok('#19924 · an old export with `ansReadinessScore` still loads', !!(resOld && resOld.ok === true && resOld.reviewMode === true), resOld ? 'reason=' + (resOld.reason || '—') : 'no result');
       /* ∅ §6 · THE ORDER, EXAMINED BEHAVIOURALLY. An event this path cannot place sorts LAST on
          reload, never ahead of a stamped one. The former `((a && a.tMs) || 0)` key read it as
          1970-01-01, so an unplaceable event LED the reloaded timeline. The list arrives OUT of order,
@@ -147199,7 +147218,7 @@
       T.eq('ECG · sea-level altitude factor is 1', a.altFactor, 1);
       T.approx('ECG · VO₂max base = 15.3·HRmax/RHR (Uth–Sørensen 2004)', a.vo2base, 50.1, 0.05);
       T.approx('ECG · VO₂max HRV-adjusted (rMSSD ≈ age-median ⇒ ~unchanged)', a.vo2adj, 51.5, 0.05);
-      T.eq('ECG · HRV score = 1.494·rMSSD − 13.37 (rMSSD 40)', a.hrvScore, 46);
+      T.eq('ECG · personalize publishes no HRV Score (#19924)', 'hrvScore' in a, false);
       T.eq('ECG · age-expected rMSSD (age 40)', a.expRmssd, 40);
       T.eq('ECG · age-expected resting HR (age 40)', a.expRHR, 61);
       T.ok('ECG · no apnea-risk CATEGORY is derived, on any record (retired §10)', a.apneaRisk === undefined);
@@ -147497,7 +147516,9 @@
         /const ageEnteredIn = \(p\) => !!\(p\._origins && \(p\._origins\.age === 'you' \|\| p\._origins\.age === 'detected'\)\);/.test(profSrc),
         'predicate shape moved'
       );
-      T.eq('both hero subscores route to neutral over an unentered age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 2);
+      /* The rMSSD subscore became the hero value (#19924), and `rmssdHero` holds its guard. */
+      T.eq('the resting-HR subscore routes to neutral over an unentered age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 1);
+      T.ok('and the hero reads its grade from `rmssdHero` with the same guard', /const hero = rmssdHero\(r\.dispRm, r\.expRmssd, r\.ageEntered\);/.test(profSrc), 'hero grade guard missing');
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
       T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc), 'label guard missing');
       T.eq('both Rest-HR grades read neutral otherwise (KPI + table row)', (appSrc.match(/!r\.rhrEff \|\| !r\.ageEntered \? 'neutral'/g) || []).length, 2);

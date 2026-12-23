@@ -673,7 +673,6 @@
     /* ANS Age REMOVED 2026-06-21 (external-review WP-A). VO₂ + HR-derived sleep
      staging DEMOTED to research depth (never hero/KPI): cardiorespiratory
      staging is not EEG-validated. See DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
-    hrvScore: { label: 'HRV Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'heuristic', cite: 'Autonomic-readiness composite (rMSSD-calibrated) — directional only' },
     restingHR: { label: 'Resting HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'heuristic', cite: 'Nocturnal-floor resting-HR estimate — population-anchored' },
     expRmssd: { label: 'Expected rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'heuristic', cite: 'Age-typical rMSSD for comparison — population norm' },
     vo2base: { label: 'VO₂max base', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Uth–Sørensen HRmax/HRrest estimate — population proxy, not CPET' },
@@ -878,7 +877,6 @@
     'bσ(ln rmssd)': 'sigmaLnRmssd',
     'bs²(ln rmssd)': 'varLnRmssd',
     'surge escalation': 'surgeEsc',
-    'hrv score': 'hrvScore',
     'resting hr': 'restingHR',
     'rest hr': 'restingHR',
     'expected rmssd': 'expRmssd',

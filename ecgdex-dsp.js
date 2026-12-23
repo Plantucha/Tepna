@@ -7912,7 +7912,6 @@
             note: 'null = the user supplied this field, so no default was needed. A non-null value here is NOT a measurement of this person.'
           };
         })(),
-        ansReadinessScore: r.hrvScore ?? null,
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); key kept null for node-export back-compat (consumers tolerate null). */,
         restingHR: r.rhrEff ?? null,
         restingHRNocturnalFloor: r.hrFloor ?? null,

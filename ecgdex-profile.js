@@ -229,17 +229,19 @@
   // 2026-06-21, PulseDex R1) and already nulled in the node-export. The ansAge() composite + all
   // three ECGDex surfaces (KPI tile, full-metrics row, profile lbl_ecgAge annotation) are deleted.
   // Do not reinstate.
-  // HRV score — Welltory-calibrated, linear in rMSSD (family-consistent)
-  /* CALIBRATED RANGE, and a REFUSAL outside it (§∅ one layer up: a score computable from broken input
-     carries no information). The linear map saturates at 100 for rm ≥ 75.9 ms, so every input above
-     that reads "Primed" — including 10,608.5 ms, which is what it read on 2026-09-21 when the epoch
-     median carried 176 gap-straddling intervals (fixed in ecgdex-dsp epochEngine). Nothing sinus rhythm
-     produces exceeds HRV_SCORE_RMSSD_MAX; past it the input is artifact, or an arrhythmia this map was
-     never fitted to, and the honest score is none. A refusal bound, not a clamp (§🔒 §7's rule). */
-  var HRV_SCORE_RMSSD_MAX = 250;
-  function hrvScore(rm) {
-    if (!Number.isFinite(rm) || rm <= 0 || rm > HRV_SCORE_RMSSD_MAX) return null;
-    return Math.round(Math.max(0, Math.min(100, 1.494 * rm - 13.37)));
+  /* HRV Score REMOVED 2026-12-22 (owner, #19924): a fitted line on rMSSD with no source. Do not bring
+     it back. The hero shows rMSSD.
+     The limit below GRADES nothing above it: sinus rhythm gives no rMSSD over 250 ms, so past it the
+     input is artifact or an arrhythmia. The value stays on the page with no colour (10,608.5 ms read
+     as the best grade on 2026-09-21). */
+  const RMSSD_GRADE_MAX_MS = 250;
+  /* The one grade of the hero rMSSD, read against the age reference. Pure, so a test can call it.
+     No entered age means no reference, and no reference means no colour (§∅). */
+  function rmssdHero(rm, expRmssd, ageEntered) {
+    if (!Number.isFinite(rm)) return { value: null, cls: 'neutral', tier: 'No value for rMSSD' };
+    if (rm > RMSSD_GRADE_MAX_MS) return { value: rm, cls: 'neutral', tier: 'Not graded · rMSSD above ' + RMSSD_GRADE_MAX_MS + ' ms' };
+    if (!ageEntered || !(expRmssd > 0)) return { value: rm, cls: 'neutral', tier: 'Not graded · no age entered' };
+    return { value: rm, cls: rm >= expRmssd ? 'ok' : rm > expRmssd * 0.7 ? 'warn' : 'bad', tier: 'Age reference ~' + expRmssd + ' ms' };
   }
   // age-expected rMSSD (ms) — declines ~with age (Umetani 1998 / Nunan 2010 trend)
   function expectedRmssd(age) {
@@ -353,7 +355,6 @@
          number stays in the export beside `assumedDefaults`; a card draws it only when this is true. */
       vo2Personal: hrmaxValid || ageEnteredIn(p),
       vo2gt: p.vo2gt > 0 ? p.vo2gt : null,
-      hrvScore: hrvScore(r.dispRm),
       /* ∅ — A PRIOR IS NOT AN ENTERED AGE (residue 2026-11-16-the-profile-card-grades-against-a-
          prior-only-the-export-discloses). `getProfile` clamps an absent age to 42, so `expectedRmssd`
          and `expectedRHR` always answer a number, and every card below graded the reader against age
@@ -392,26 +393,10 @@
   function renderHero(r) {
     const wrap = $('heroWrap');
     if (!wrap) return;
-    const score = r.hrvScore,
-      p = r.profile;
-    let color, tier;
-    if (score == null) {
-      color = 'warn';
-      tier = 'Not scored · rMSSD outside the calibrated range (0–' + HRV_SCORE_RMSSD_MAX + ' ms)';
-    } else if (score >= 55) {
-      color = 'good';
-      tier = 'Primed · strong autonomic reserve';
-    } else if (score >= 45) {
-      color = 'good';
-      tier = 'Ready · balanced autonomic state';
-    } else if (score >= 33) {
-      color = 'warn';
-      tier = 'Moderate · recovery favoured';
-    } else {
-      color = 'bad';
-      tier = 'Strained · prioritise rest';
-    }
-    const css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
+    const p = r.profile;
+    const hero = rmssdHero(r.dispRm, r.expRmssd, r.ageEntered);
+    const css = hero.cls === 'ok' ? 'var(--status-ok)' : hero.cls === 'warn' ? 'var(--status-caution)' : hero.cls === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
+    const shown = hero.value == null ? '—' : hero.value.toFixed(0) + ' ms';
 
     // age-relative HRV note — the personalization payoff, and ONLY over an age the user entered (§∅).
     // An absent age is the population 42 (getProfile clamps it), so the sentence called that 42 "your
@@ -421,9 +406,10 @@
     let ageNote = 'No age entered, so this card shows no age-relative HRV comparison.';
     if (r.ageEntered) {
       const ratio = r.dispRm / r.expRmssd;
-      if (ratio >= 1.15) ageNote = `rMSSD ${r.dispRm} ms is <b>above</b> the ~${r.expRmssd} ms typical for age ${p.age} — favourable parasympathetic tone.`;
+      if (hero.cls === 'neutral') ageNote = hero.tier + '.';
+      else if (ratio >= 1.15) ageNote = `rMSSD ${r.dispRm} ms is <b>above</b> the ~${r.expRmssd} ms typical for age ${p.age}.`;
       else if (ratio >= 0.85) ageNote = `rMSSD ${r.dispRm} ms is <b>about typical</b> for age ${p.age} (~${r.expRmssd} ms expected).`;
-      else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age} — watch recovery & load.`;
+      else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age}.`;
     }
     /* The apnea clauses that stood here ("flags moderate sleep-apnea risk", "therapy isn't fully
        controlling events") were all gated on `apneaRisk.sev`, i.e. on CVHR crossing AHI's
@@ -432,7 +418,6 @@
        corpus licenses. `cvhrIndex` still renders as itself in the subscore below. */
 
     const subs = [
-      { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: r.ageEntered ? (v) => (v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') : () => 'neutral' },
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
       /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
          the epochs behind it; an entered or awake-measured value needs no such count. */
@@ -479,10 +464,10 @@
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
       qualBadge +
-      `<div class="readiness-hero-label">ANS Readiness</div>` +
+      `<div class="readiness-hero-label">${typeof evBadge === 'function' ? evBadge('rMSSD') : ''}rMSSD</div>` +
       `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h overnight' : r.durMin + ' min'}</div>` +
-      `<div class="readiness-score" style="color:${css}">${score == null ? '—' : score}</div>` +
-      `<div class="readiness-tier">${tier}</div>` +
+      `<div class="readiness-score" style="color:${css}">${shown}</div>` +
+      `<div class="readiness-tier">${hero.tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
       `<div class="readiness-note">${ageNote}</div>` +
       (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
@@ -493,10 +478,12 @@
       srbNote = $('srbNote'),
       srb = $('sidebarReadinessBadge');
     if (srbScore) {
-      srbScore.textContent = score;
+      srbScore.textContent = shown;
       srbScore.style.setProperty('--srb-color', css);
     }
-    if (srbNote) srbNote.textContent = tier.split(' · ')[0];
+    if (srbNote) srbNote.textContent = hero.tier.split(' · ')[0];
+    const srbLabel = $('srbLabel');
+    if (srbLabel) srbLabel.innerHTML = (typeof evBadge === 'function' ? evBadge('rMSSD') : '') + 'rMSSD';
     if (srb) srb.style.display = 'flex';
   }
 
@@ -677,6 +664,6 @@
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, hrvScore, hrvTrend };
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, rmssdHero, hrvTrend };
   Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle });
 })(window);

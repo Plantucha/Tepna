@@ -218,7 +218,6 @@
       "source": "population norm (NHANES age×sex; Tanaka HRmax) — the value the analysis ran on",
       "note": "null = the user supplied this field, so no default was needed. A non-null value here is NOT a measurement of this person."
     },
-    "ansReadinessScore": null,
     "ansAge": null,
     "restingHR": null,
     "restingHRNocturnalFloor": null,
