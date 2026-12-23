@@ -79,7 +79,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -317,8 +317,9 @@ export function mergifyDequeued(title) {
 }
 
 /* ONE REBASE PER PASS. `rebase-safe --earn` can run the full suite through verify-fixtures (measured
-   ~8 min), and the unit's TimeoutStartSec is 20 min, so two earns in one pass could kill the pass
-   mid-push. A second conflicting PR is left unplanned, not marked: `state.rebased` stays empty for its
+   ~8 min on 2026-11; over 20 min under load on 2026-12-22), and the unit's TimeoutStartSec is 20 min,
+   so two earns in one pass could kill the pass mid-push. The earn step has its own limit,
+   `REBASE_LIMIT_S`. A second conflicting PR is left unplanned, not marked: `state.rebased` stays empty for its
    head, so the next pass (90 s on) plans it. */
 function planRebase(r, state, actions, alerts, why) {
   const st = (state.rebased || {})[r.headSha];
@@ -788,6 +789,29 @@ export function regenAndGate(nodes, run) {
   return `regen-ok: ${nodes.join(', ')}`;
 }
 
+/* WLK-3 · THE REBASE HAS ITS OWN LIMIT, BELOW THE UNIT'S. Measured 2026-12-22 (board #19745): five
+   passes in a row stopped on the unit's 20 min with `rebase-safe --earn` open, and a stopped pass
+   reports nothing. `timeout` puts the command in its own process group and signals the group, so the
+   suite below `verify-fixtures` stops with it. A stop reads as a `✕` line, which `stepResult` keeps. */
+export const REBASE_LIMIT_S = 12 * 60;
+export function runLimited(cmd, args, limitS, opts = {}) {
+  try {
+    return sh('timeout', ['--kill-after=5', String(limitS), cmd, ...args], opts);
+  } catch (e) {
+    if (e && (e.status === 124 || e.status === 137)) {
+      const stop = new Error(`✕ TIME LIMIT — ${path.basename(String(args[0] || cmd))} did not end in ${limitS} s`);
+      stop.stderr = stop.message;
+      stop.timedOut = true;
+      throw stop;
+    }
+    throw e;
+  }
+}
+
+/* WLK-1 · the mark a head carries while its rebase runs. A pass that the unit stops leaves this mark,
+   so the next pass alerts `hand-rebase` and does not start the same rebase again. */
+export const REBASE_STARTED = 'started: the pass did not report an end';
+
 function rebaseBranch(a, wt) {
   const g = (...args) => sh('git', args, { cwd: wt });
   if (!wt || !existsSync(path.join(wt, '.git'))) return 'no-worktree';
@@ -805,7 +829,7 @@ function rebaseBranch(a, wt) {
     if (g('rev-parse', 'HEAD').trim() !== a.headSha) return 'moved';
     const own = g('diff', '--name-only', `origin/main...origin/${a.branch}`).split('\n');
     step = 'rebase-safe';
-    sh('node', ['tools/rebase-safe.mjs', '--earn'], { cwd: wt });
+    runLimited('node', ['tools/rebase-safe.mjs', '--earn'], REBASE_LIMIT_S, { cwd: wt });
     step = 'regen';
     const nodes = regenNodesFor(own);
     const rg = regenAndGate(nodes, (c, args) => sh(c, args, { cwd: wt }));
@@ -1211,7 +1235,13 @@ export function act(actions, state, opts) {
   const done = [];
   /* `opts.gh` stands in for the GitHub CLI in the selftest only. */
   const run = opts.gh || gh;
-  for (const a of actions) {
+  /* `opts.rebase` and `opts.save` stand in for the rebase and the state file in the selftest only. */
+  const rebase = opts.rebase || rebaseBranch;
+  /* WLK-2 · THE REBASE RUNS LAST. `plan` sorts by PR number, so a long rebase ran before the `ready`
+     of each PR with a higher number (#19745: `rebase #8472 | ready #8480 | ready #8481`). A stop
+     then costs only the rebase. The rows come back in this order. */
+  const ordered = [...actions.filter((a) => a.op !== 'rebase'), ...actions.filter((a) => a.op === 'rebase')];
+  for (const a of ordered) {
     let result = 'ok';
     try {
       if (opts.dryRun) result = 'dry-run';
@@ -1228,7 +1258,13 @@ export function act(actions, state, opts) {
         state.reruns[a.headSha] = (state.reruns[a.headSha] || 0) + 1;
         for (const id of a.runIds) run(['run', 'rerun', id]);
       } else if (a.op === 'rebase') {
-        result = rebaseBranch(a, opts.worktree);
+        /* WLK-1 · THE MARK IS ON DISK BEFORE THE REBASE STARTS. The result used to reach the file
+           only after `act` returned, so a stopped pass left no mark and the next pass started the
+           same rebase (five times on one PR, 2026-12-22). A save that fails starts no rebase. */
+        state.rebased ||= {};
+        state.rebased[a.headSha] = REBASE_STARTED;
+        if (opts.save) opts.save(state);
+        result = rebase(a, opts.worktree);
         state.rebased[a.headSha] = result;
       } else if (a.op === 'update') run(['pr', 'update-branch', String(a.number)]);
       else if (a.op === 'requeue') {
@@ -1421,18 +1457,53 @@ export const RESIDUE_FIXED_RE = /^[ \t>*_`-]*Residue-fixed:[ \t]*(.+?)[ \t*_`]*$
 export const RESIDUE_DECL_LINE_RE = /^[ \t>*_`-]*Residue-fixed:[ \t]*(.*?)[ \t*_`]*$/;
 export const RESIDUE_KEY_RE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*$/;
 export const CLOSE_BRANCH_PREFIX = 'claude/residue-close-walker-';
+/* THE LINES OF A BODY THAT ARE NOT INSIDE A CODE FENCE. A fence quotes text, and a quoted declaration
+   is an example. A fence opens on a line that starts with three or more backticks or tildes, and the
+   same mark with at least that length closes it. */
+export function linesOutsideFences(body) {
+  const out = [];
+  let fence = null;
+  for (const line of String(body || '').split(/\r?\n/)) {
+    const m = /^[ \t>]*(`{3,}|~{3,})/.exec(line);
+    if (fence) {
+      if (m && m[1][0] === fence[0] && m[1].length >= fence.length && /^[ \t>]*[`~]+[ \t]*$/.test(line)) fence = null;
+      continue;
+    }
+    if (m && !/^[ \t>]*(`{3,})[^`]*`/.test(line)) {
+      fence = m[1];
+      continue;
+    }
+    out.push(line);
+  }
+  return out;
+}
+/* A DECLARATION CLOSES A ROW ONLY WHEN EACH WORD AFTER THE COLON IS A KEY (board #19317 F2, Tern
+   #19382). The older reader took each key-shaped word on the line, so `Residue-fixed: none. Not
+   <key>, that row stays open.` closed the row that the line said was open, and so did `<key> (leg 1
+   only)`. A line that holds one word that is not a key now closes nothing, and
+   `tools/residue-promises.mjs` reports it as a declaration that no mechanism can reach. Measured by
+   Tern on the live bodies: the strict rule keeps 39 of 39 declaration lines. */
 export function parseResidueFixed(body) {
   const keys = [];
-  for (const m of String(body || '').matchAll(RESIDUE_FIXED_RE))
-    for (const k of m[1].split(/[\s,]+/).map((s) => s.replace(/`/g, '').trim())) if (RESIDUE_KEY_RE.test(k) && !keys.includes(k)) keys.push(k);
+  for (const line of linesOutsideFences(body)) {
+    const m = RESIDUE_DECL_LINE_RE.exec(line);
+    if (!m) continue;
+    const words = m[1]
+      .split(/[\s,]+/)
+      .map((w) => w.replace(/`/g, '').trim())
+      .filter(Boolean);
+    if (!words.length || !words.every((w) => RESIDUE_KEY_RE.test(w))) continue;
+    for (const k of words) if (!keys.includes(k)) keys.push(k);
+  }
   return keys;
 }
 /* Every line a body MEANT as a declaration, with the keys that read out of it. A line whose keys come
    back empty names a row that no mechanism can reach, and the parser above drops it in silence.
-   `tools/residue-promises.mjs` reports that line instead. */
+   `tools/residue-promises.mjs` reports that line instead. A line inside a code fence is a quotation,
+   so it is not a declaration here either. */
 export function residueDeclLines(body) {
   const out = [];
-  for (const line of String(body || '').split(/\r?\n/)) {
+  for (const line of linesOutsideFences(body)) {
     const m = RESIDUE_DECL_LINE_RE.exec(line);
     if (m) out.push({ line: line.trim(), keys: parseResidueFixed(line) });
   }
@@ -1544,7 +1615,7 @@ export function pass(opts) {
     else delete state.firstPending[r.number];
   }
   const planned = plan(rows, state, { nowMs: now, mainMovedAtMs: snap.mainMovedAtMs, cap: opts.cap || CAP, queueBot: snap.queueBot, strict: snap.strict });
-  const done = act(planned.actions, state, { ...opts, at: new Date(now).toISOString() });
+  const done = act(planned.actions, state, { ...opts, at: new Date(now).toISOString(), save: opts.dryRun ? null : saveState });
   if (!opts.dryRun) saveState(state);
   const drift = fallbackDrift(snap.required);
   /* Residue closures: plan from the merged bodies against main's ledger, act only when no walker
@@ -1877,6 +1948,26 @@ function selftest() {
     if (a !== b) throw new Error(`${m}: ${a} !== ${b}`);
   };
   eq(classify(mk({}), req).state, 'green', 'green draft');
+  /* ── A DECLARATION THAT SAYS "NOT" CLOSES NOTHING (board #19317 F2). Each plant closed a row on main. ── */
+  {
+    const K = '2026-01-03-open-reachable';
+    const K2 = '2026-01-04-second-row';
+    const n = (body) => parseResidueFixed(body).length;
+    eq(n(`Residue-fixed: ${K}`), 1, 'CONTROL: a plain declaration names its key');
+    eq(n(`Residue-fixed: ${K}, ${K2}`), 2, 'CONTROL: two keys with a comma');
+    eq(n(`Residue-fixed: \`${K}\` \`${K2}\``), 2, 'CONTROL: two keys in backticks');
+    eq(n(`**Residue-fixed: ${K}**`), 1, 'CONTROL: a bold whole-line declaration');
+    eq(n(`Residue-fixed: none. Not ${K}, that row stays open.`), 0, 'a line that says the row is NOT fixed closes nothing');
+    eq(n(`Residue-fixed: ${K} (leg 1 only; leg 2 stays open)`), 0, 'a key with a condition after it closes nothing');
+    eq(n(`Residue-fixed: ${K} and ${K2}`), 0, 'a word between two keys closes nothing');
+    eq(n(`Text.\n\n\`\`\`\nResidue-fixed: ${K}\n\`\`\`\n`), 0, 'a declaration inside a code fence is a quotation');
+    eq(n(`~~~text\nResidue-fixed: ${K}\n~~~\n\nResidue-fixed: ${K2}`), 1, 'the declaration after a closed fence is read');
+    eq(parseResidueFixed(`\`\`\`\nResidue-fixed: ${K}\n\`\`\`\nResidue-fixed: ${K2}`)[0], K2, 'and it is the key outside the fence');
+    eq(n(`Use \`\`\`x\`\`\` here.\nResidue-fixed: ${K}`), 1, 'a code span of three backticks on one line opens no fence');
+    const decl = residueDeclLines(`Residue-fixed: none. Not ${K}.\n\n\`\`\`\nResidue-fixed: ${K2}\n\`\`\``);
+    eq(decl.length, 1, 'the line that closes nothing is still reported as a declaration, and the fenced line is not');
+    eq(decl[0].keys.length, 0, 'and it reads no key');
+  }
   eq(classify(mk({ labels: [HOLD_LABEL] }), req).state, 'held', 'held');
   eq(classify(mk({ mergeState: 'DIRTY' }), req).state, 'conflict', 'conflict');
   eq(classify(mk({ checks: [{ name: 'test', bucket: 'fail', link: 'https://github.com/x/y/actions/runs/42/job/7' }, G[1]] }), req).runIds[0], '42', 'run id');
@@ -2252,6 +2343,112 @@ function selftest() {
     eq(rebuildMayPush(v), want, `"${v}" ${want ? 'lets' : 'stops'} the push`);
   const c8 = fakeGit([' M OxyDex.html'], [' M OxyDex.html']);
   eq(commitRebuild(c8, GEN), 'still-dirty: 1 path(s) survived the commit', 'a commit that left the path dirty says so rather than reading committed');
+  {
+    /* WLK-1 to WLK-3 (board #19745). On main each plant below passed: a stopped pass left no mark,
+       the rebase ran before each later `ready`, and the earn step had no limit of its own. */
+    const dirtySha = 'd'.repeat(40);
+    const rowsW = [
+      classify(mk({ number: 2, isDraft: false, mergeState: 'DIRTY', headSha: dirtySha }), req),
+      classify(mk({ number: 5, headSha: '5'.repeat(40) }), req),
+      classify(mk({ number: 6, headSha: '6'.repeat(40) }), req)
+    ];
+    const ctxW = { nowMs: 0, mainMovedAtMs: 0, cap: 8 };
+    const stW = { reruns: {}, rebased: {} };
+    const pW = plan(rowsW, stW, ctxW);
+    eq(pW.actions.map((a) => `${a.op} #${a.number}`).join(' | '), 'rebase #2 | ready #5 | ready #6', 'WLK-2 · the plan still lists the rebase first, by PR number');
+    const order = [];
+    const saved = [];
+    const ghW = (args) => order.push(args.slice(0, 3).join(' '));
+    const doneW = act(pW.actions, stW, {
+      gh: ghW,
+      at: '2026-12-22T00:00:00Z',
+      save: (s) => saved.push(JSON.stringify(s)),
+      rebase: (a) => {
+        order.push(`rebase ${a.number}`);
+        return `pushed:${'e'.repeat(40)}`;
+      }
+    });
+    eq(order.filter((o) => /^(pr ready|rebase)/.test(o)).join(' | '), 'pr ready 5 | pr ready 6 | rebase 2', 'WLK-2 · each `ready` runs before the rebase');
+    eq(doneW.map((d) => d.op).join(','), 'ready,ready,rebase', 'WLK-2 · the rows come back in the order they ran');
+    eq(saved.length, 1, 'WLK-1 · the state is saved one time before the rebase');
+    eq(JSON.parse(saved[0]).rebased[dirtySha], REBASE_STARTED, 'WLK-1 · the saved state holds the mark of the head before the rebase starts');
+    eq(stW.rebased[dirtySha], `pushed:${'e'.repeat(40)}`, 'WLK-1 · a rebase that ends replaces the mark with its result');
+    /* A rebase that NEVER RETURNS is a pass that the unit stops: the file holds what the save wrote. */
+    const afterStop = plan(rowsW, JSON.parse(saved[0]), ctxW);
+    eq(afterStop.actions.map((a) => `${a.op} #${a.number}`).join(' | '), 'ready #5 | ready #6', 'WLK-1 · after a stopped pass the next plan starts no second rebase of that head');
+    eq(afterStop.alerts.filter((a) => a.kind === 'hand-rebase' && a.number === 2).length, 1, 'WLK-1 · …and it alerts hand-rebase for that head');
+    eq(
+      afterStop.alerts.find((a) => a.kind === 'hand-rebase').why.startsWith('rebase started: the pass did not report an end on ddddddddd'),
+      true,
+      'WLK-1 · the alert says the pass did not report an end'
+    );
+    /* A rebase that THROWS. */
+    const stT = { reruns: {}, rebased: {} };
+    const savedT = [];
+    const orderT = [];
+    const doneT = act(plan(rowsW, stT, ctxW).actions, stT, {
+      gh: (args) => orderT.push(args.slice(0, 3).join(' ')),
+      at: '2026-12-22T00:00:00Z',
+      save: (s) => savedT.push(JSON.stringify(s)),
+      rebase: () => {
+        throw new Error('the worktree is gone');
+      }
+    });
+    eq(JSON.parse(savedT[0]).rebased[dirtySha], REBASE_STARTED, 'WLK-1 · a rebase that throws leaves a saved mark');
+    eq(stT.rebased[dirtySha], REBASE_STARTED, 'WLK-1 · …and the mark stays in the state the pass saves at its end');
+    eq(doneT.find((d) => d.op === 'rebase').result, 'failed: the worktree is gone', 'WLK-1 · the row of a thrown rebase names the failure');
+    eq(orderT.filter((o) => o.startsWith('pr ready')).length, 2, 'WLK-2 · a rebase that throws costs no `ready`');
+    /* A save that fails starts no rebase. */
+    let ranRebase = false;
+    const stS = { reruns: {}, rebased: {} };
+    const doneS = act(plan(rowsW, stS, ctxW).actions, stS, {
+      gh: () => {},
+      at: '2026-12-22T00:00:00Z',
+      save: () => {
+        throw new Error('disk full');
+      },
+      rebase: () => {
+        ranRebase = true;
+        return 'pushed:x';
+      }
+    });
+    eq(ranRebase, false, 'WLK-1 · a save that fails starts no rebase');
+    eq(doneS.find((d) => d.op === 'rebase').result, 'failed: disk full', 'WLK-1 · …and the row names the failed save');
+    /* WLK-3 · a real child that does not end, with a grandchild below it. */
+    eq(REBASE_LIMIT_S < 20 * 60, true, 'WLK-3 · the limit of the earn step is below the 20 min of the unit');
+    eq(runLimited('sh', ['-c', 'echo hi'], 5), 'hi\n', 'WLK-3 · a command that ends in time returns its output');
+    let plain = null;
+    try {
+      runLimited('sh', ['-c', 'echo "✕ SOURCE CONFLICT" >&2; exit 3'], 5);
+    } catch (e) {
+      plain = e;
+    }
+    eq(`${plain && plain.status}:${Boolean(plain && plain.timedOut)}`, '3:false', 'WLK-3 · a command that fails in time keeps its own exit code');
+    eq(stepResult('rebase-safe', plain), 'stopped:rebase-safe: ✕ SOURCE CONFLICT', 'WLK-3 · …and its own verdict line');
+    const pidFile = path.join(tmpdir(), `pr-walker-limit-${process.pid}.pid`);
+    let late = null;
+    const t0 = Date.now();
+    try {
+      runLimited('sh', ['-c', `sleep 60 & echo $! > "${pidFile}"; wait`], 1);
+    } catch (e) {
+      late = e;
+    }
+    eq(Boolean(late && late.timedOut), true, 'WLK-3 · a command that does not end is stopped at the limit');
+    eq(Date.now() - t0 < 20000, true, 'WLK-3 · …and the stop comes at the limit, not at the end of the command');
+    eq(stepResult('rebase-safe', late), 'stopped:rebase-safe: ✕ TIME LIMIT — -c did not end in 1 s', 'WLK-3 · the stop reads as a `stopped:` line that names the step');
+    let grandchild = 'unread';
+    try {
+      const pid = Number(readFileSync(pidFile, 'utf8').trim());
+      try {
+        process.kill(pid, 0);
+        grandchild = 'alive';
+      } catch {
+        grandchild = 'gone';
+      }
+    } catch {}
+    rmSync(pidFile, { force: true });
+    eq(grandchild, 'gone', 'WLK-3 · the stop also ends the child of the child');
+  }
   {
     /* A re-run that THROWS still spends the head's one re-run, so the next pass alerts, not retries. */
     const sha = 'f'.repeat(40);
