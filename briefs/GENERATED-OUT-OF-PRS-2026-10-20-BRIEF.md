@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: Apache-2.0 · Copyright 2026 Michal Planicka -->
-**Status:** IN-PROGRESS (2026-12-22: the queue and every stage of §5 are live. One acceptance item is still open. The provenance fragment conflicted in the measurement of §6.2. Steps 1 to 4 of §6.4 landed after it, in #8445 and #8455, so a new measurement is owed.) · **Created:** 2026-10-20
+**Status:** IN-PROGRESS (2026-12-22: the queue and every stage of §5 are live. One acceptance item is still open. The provenance fragment conflicted in the measurement of §6.2. Steps 1 to 4 of §6.4 landed after it, in #8445 and #8455. On 2026-12-23, one pair after them still conflicts (§6.2). Both PRs still carried the identity values. Step 5 of §6.4 is open.) · **Created:** 2026-10-20
 
 # GENERATED-OUT-OF-PRS — take the generated trees out of the PR diff, then batch the queue
 
@@ -134,7 +134,7 @@ starts CI on it. The exemption keys on Mergify's documented defaults.
 - [x] A PR that changes one `*-dsp.js` carries no generated path in its diff.
 - [ ] Two PRs that change one node merge in sequence with no conflict and no extra push. Measured on
       2026-12-22 and not met: the provenance fragment conflicts (§6.2). That measurement is older than the
-      repair of §6.4 (#8445 and #8455), so a new one is owed.
+      repair of §6.4 (#8445 and #8455). One pair after the repair, on 2026-12-23, is not met either (§6.2).
 - [x] GATE A and GATE B pass on `main` after the bot commit.
 - [x] The queue lands a batch of two or more PRs in one CI cycle (§6.1).
 - [x] `CLAUDE.md` §2c and §5 describe the new path. The owner edits `CLAUDE.md`.
@@ -238,8 +238,20 @@ Each PR also runs its own checks before it enters the queue. The batch saves the
 
 ### 6.2 · Item 2 is not met: the provenance fragment conflicts
 
-**2026-12-23:** this measurement landed in #8424, before #8445 and #8455 built steps 1 to 4 of §6.4. No
-measurement after the repair exists.
+**2026-12-23:** this measurement landed in #8424, before #8445 and #8455 built steps 1 to 4 of §6.4.
+
+**One pair after the repair (Plover, 2026-12-23).** #8573 merged as `bef66c930` while #8554 was open at
+`a4c874f9f`. Both branches start from `72c7a4c5d`, which holds #8455. The replay with `git merge-tree` gives:
+
+- Eight files conflict: `provenance/PpgDex.json` and seven PpgDex fixtures. No source, test or brief conflicts.
+- In the seven fixtures, each line in conflict is a `manifestHash` or a `computeHash` of the `code` block. In the
+  fragment, the values that differ are `manifestHash` and `verifiedUnder`.
+- So no known answer conflicts. The two PRs still carried the identity values that §6.4 lets a PR leave out.
+
+This is one pair, and not a rate. It shows that steps 1 to 4 permit the repair and do not cause it. Step 5 asks
+each author for it, and `verifiedUnder` still needs the answer of §6.4.
+
+The measurement before the repair:
 
 A pair is two PRs that changed a source of the same node and merged one after the other. Both were open when
 the first one merged. A replay then merged the head of the second PR, as it was at that moment, into `main`
