@@ -273,6 +273,18 @@ def _no_pacing_delay(monkeypatch):
     monkeypatch.setattr(probe.asyncio, "sleep", quick)
 
 
+@pytest.fixture(autouse=True)
+def _short_reply_wait(monkeypatch):
+    """A fake with no more answers makes `send` wait its real 6 s. A mutant that sends commands again meets
+    that wait many times, so mutmut called it a timeout and no test judged it."""
+    real = asyncio.wait_for
+
+    async def short(aw, timeout):
+        return await real(aw, min(timeout, 0.02))
+
+    monkeypatch.setattr(probe.asyncio, "wait_for", short)
+
+
 def test_a_reply_is_paired_with_its_command():
     c = _FakeClient([b"\xf0\x05\x00"])
     cp = probe.Control(c)
