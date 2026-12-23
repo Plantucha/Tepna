@@ -216,6 +216,15 @@
   function ageEntered(p) {
     return !!(p && p._origins && (p._origins.age === 'you' || p._origins.age === 'detected'));
   }
+  /* The covered span of the perfusion index, for the tile. The index leaves out each lost run and
+     the filter edge beside it. Where a second or more left the sums, the tile says how much of the
+     record the index read. A record with no loss gets no text. */
+  function perfCoverText(r) {
+    const c = r ? r.perfusionIndexCoveredSec : null;
+    const sp = r ? r.perfusionIndexSpanSec : null;
+    if (!Number.isFinite(c) || !Number.isFinite(sp) || sp - c < 1) return '';
+    return ' · ' + Math.round(c) + ' of ' + Math.round(sp) + ' s';
+  }
   /* ONE band table for the hero chip, the KPI tile and the morphology row: the one that
      `PpgDex Reference.html` publishes for this metric (2 strong, 0.5-2 weak, under 0.5 very weak).
      The chip read 4 / 1 / 0.4 here, which no source gives, so one index graded two ways on one page.
@@ -713,6 +722,7 @@
     renderHero,
     renderHrvBench,
     perfusionBand,
+    perfCoverText,
     rateBad,
     restingHold,
     gradeHold,

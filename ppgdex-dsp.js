@@ -8739,6 +8739,20 @@
       return dc > 0 ? r2((100 * Math.sqrt(v / acN)) / dc) : null;
     };
 
+    /* THE COVERED SPAN OF THE INDEX (board #20346, Tern #20370). The index leaves out each lost run
+       and the filter edge beside it, and no other field showed that loss: with 300 of 600 s lost,
+       `analyzablePct` read 100. `spanSec` is the length the window read, and `coveredSec` is the
+       part that stayed in the sums. Reduced coverage annotates: the value stays, and the two
+       numbers are beside it, also beside a null. */
+    const perfCover = () => {
+      const nSpan = Math.min(raw.length, bp.length);
+      if (!(rec.fs > 0) || nSpan < 2) return { spanSec: null, coveredSec: null };
+      let n = 0;
+      for (let i = 0; i < nSpan; i++) if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) n++;
+      return { spanSec: Math.round((10 * nSpan) / rec.fs) / 10, coveredSec: Math.round((10 * n) / rec.fs) / 10 };
+    };
+    const _piCover = perfCover();
+
     P(80, 'Epochs…');
     const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit, rec.epochGrid);
     /* MET-10a · THE NIGHT'S PERFUSION-INDEX DISTRIBUTION. The 5th, 50th and 95th percentiles of the
@@ -9737,6 +9751,8 @@
       morph,
       morphReason,
       perfusionIndex: perfWindow(),
+      perfusionIndexSpanSec: _piCover.spanSec,
+      perfusionIndexCoveredSec: _piCover.coveredSec,
       // MET-10a · the per-epoch perfusion-index percentiles, their population and the null's cause
       piP5Pct: piPercentileReason ? null : _piQ(0.05),
       piP50Pct: piPercentileReason ? null : _piQ(0.5),

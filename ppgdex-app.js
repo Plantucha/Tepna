@@ -740,7 +740,7 @@ import { PPGUI } from './ppgdex-render.js';
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
-      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
+      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: (pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact') + window.PPGProfile.perfCoverText(r), s: pb.sev },
       {
         l: 'Motion-rejected',
         v: pctTxt(r.motionRejectedPct),

@@ -78718,6 +78718,30 @@
         var r = P.analyze(P.parsePPG(file(fs, 600, lost), undefined), null);
         return r && r.perfusionIndex;
       };
+      var cover = function (fs, lost) {
+        var r = P.analyze(P.parsePPG(file(fs, 600, lost), undefined), null);
+        return [r.perfusionIndexSpanSec, r.perfusionIndexCoveredSec];
+      };
+      /* THE COVERED SPAN (#20346, #20370). A lost run of 2.6 s leaves the sums with 6 s of filter
+         edge on each side: 14.6 s. A run of 300 s leaves 312 s. The value stays and the span says so.
+         The rates are 50 and 125 Hz, because the stamps of this file are whole ms: 20 ms and 8 ms
+         are exact, and 18.18 ms is not, so the node reads the 55 Hz file as 55.56 Hz. */
+      [50, 125].forEach(function (fs) {
+        var w = cover(fs, null);
+        var c26 = cover(fs, [300, 302.6]);
+        var c300 = cover(fs, [150, 450]);
+        T.ok(fs + ' Hz · a record with no loss is covered in full', Number.isFinite(w[0]) && Math.abs(w[0] - 600) <= 0.1 && w[1] === w[0], JSON.stringify(w));
+        T.ok(fs + ' Hz · a lost run of 2.6 s leaves 14.6 s out of the covered span', Math.abs(c26[0] - 600) <= 0.1 && Math.abs(c26[0] - c26[1] - 14.6) <= 0.1, JSON.stringify(c26));
+        T.ok(fs + ' Hz · a lost run of 300 s leaves 312 s out of the covered span', Math.abs(c300[0] - c300[1] - 312) <= 0.1, JSON.stringify(c300));
+      });
+      var CT = env.PPGProfile && env.PPGProfile.perfCoverText;
+      if (typeof CT !== 'function') T.skip('the tile text of the covered span', 'PPGProfile.perfCoverText not loaded');
+      else {
+        T.eq('tile · a record with a loss names the covered part', CT({ perfusionIndexSpanSec: 600, perfusionIndexCoveredSec: 585.4 }), ' · 585 of 600 s');
+        T.eq('tile · a record with no loss gets no text', CT({ perfusionIndexSpanSec: 600, perfusionIndexCoveredSec: 600 }), '');
+        T.eq('tile · an absent span gets no text, not a zero', CT({ perfusionIndexSpanSec: null, perfusionIndexCoveredSec: null }) + CT({}) + CT(null), '');
+      }
+      T.ok('the tile reads the covered span', /window\.PPGProfile\.perfCoverText\(r\)/.test((env.sources && env.sources['ppgdex-app.js']) || ''), 'the call is gone');
       [55, 125].forEach(function (fs) {
         var whole = pi(fs, null);
         var run26 = pi(fs, [300, 302.6]);
