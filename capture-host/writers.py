@@ -1072,6 +1072,28 @@ def _last_row_clocks(path: str, tail_bytes: int = 4096) -> "tuple[int, float] | 
 _SCAN_HEAD = 1 << 16  # bytes of head read in one go, where every non-row line lives
 _SCAN_BLOCK = 1 << 20  # bytes per block of the rest of the file
 _SCAN_MAX_BLOCKS = 1 << 14  # 16 GiB of blocks, past any stream file this writer produces in a night
+_TORN_BLOCK = 1 << 16  # bytes per step back from the end, when a resume looks for the last complete line
+
+
+def _cut_torn_tail(_t) -> None:
+    """Truncate `_t` (binary, read and write, not empty) back to its last complete line.
+
+    A last byte that is no newline is the write that a crash interrupted. The reader steps back from
+    the end one block at a time until a block holds a newline, so it keeps one block in memory. The
+    earlier form read the whole file on the notify path: 259 MB and 291 ms for a file of 256 MB
+    (residue 2026-12-22-capture-writers-resume-reads-the-whole-torn-file). A file with no newline at
+    all holds no complete line and is cut to nothing."""
+    size = _t.seek(0, 2)
+    _t.seek(-1, 2)
+    if _t.read(1) != b"\n":
+        for end in range(size, 0, -_TORN_BLOCK):
+            start = max(0, end - _TORN_BLOCK)
+            _t.seek(start)
+            cut = _t.read(end - start).rfind(b"\n")
+            if cut >= 0:
+                _t.truncate(start + cut + 1)
+                return
+        _t.truncate(0)
 
 
 def _existing_rows(path: str) -> "int | None":
@@ -2280,12 +2302,7 @@ class StreamWriter:
         self.resumed = False
         if os.path.exists(path) and os.path.getsize(path) > 0:
             with open(path, "rb+") as _t:
-                _t.seek(-1, 2)
-                if _t.read(1) != b"\n":
-                    _t.seek(0)
-                    _data = _t.read()
-                    _cut = _data.rfind(b"\n")
-                    _t.truncate(_cut + 1 if _cut >= 0 else 0)
+                _cut_torn_tail(_t)
             self.resumed = os.path.getsize(path) > 0
         self._fh = open(path, "a" if self.resumed else "w", buffering=1 << 20, newline="\n")
         # O2RING-ADAPTIVE-TIMEBASE Stage 3b: stamp the per-capture RATE decision into the O2Ring optical
@@ -4034,12 +4051,7 @@ class PmdArrivalLogWriter:
         _resume = False
         if os.path.exists(path) and os.path.getsize(path) > 0:
             with open(path, "rb+") as _t:
-                _t.seek(-1, 2)
-                if _t.read(1) != b"\n":
-                    _t.seek(0)
-                    _d = _t.read()
-                    _c = _d.rfind(b"\n")
-                    _t.truncate(_c + 1 if _c >= 0 else 0)
+                _cut_torn_tail(_t)
             _resume = os.path.getsize(path) > 0
         self._fh = open(path, "a" if _resume else "w", buffering=1 << 16, newline="\n")
         # ── `first_sample_idx` — THE RING'S OWN FRAME POSITION, APPENDED 2026-10-04 (E11) ───────────

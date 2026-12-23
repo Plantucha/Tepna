@@ -365,7 +365,14 @@ RATCHET = {
     # `wh[n] = wh.get(n, 0) + 1` in `_RunSidecar._emit`, survived as `- 1` and as `+ 2`.
     # `_decide` is its only reader and reads it only as ratios, so a UNIFORM scale on every
     # count cancels in each one. The shift mutant `wh.get(n, 1) + 1` is killed by a test here.
-    "writers.py": 100,
+    # writers.py goes 100 -> 98 on 2026-12-23 (residue 2026-12-22-capture-writers-resume-reads-the-
+    # whole-torn-file): the two resume sites lost their own `truncate(_cut + 1 if _cut >= 0 else 0)`
+    # line to `_cut_torn_tail`, so the two `(...) or True` entries name text the module no longer
+    # holds. They were not refuted: no generator can emit them again. The new line is under test.
+    # 98 -> 97 in the same change: `_t.seek(-1, 2)` to `seek(+1, 2)` is no longer equivalent. With one
+    # reader the probe byte decides the COST, and a hand plant fails
+    # test_a_clean_tail_costs_one_byte_of_reading by name: a clean file then reads a block.
+    "writers.py": 97,
 }
 
 

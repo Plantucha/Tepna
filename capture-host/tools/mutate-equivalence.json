@@ -5653,20 +5653,6 @@
       "why": "`read(None)` reads to EOF, which from one byte before EOF is that one byte. Same proof as `read(2)`."
     },
     {
-      "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the ring's PPG frames onto the shared arrival sidecar)",
-      "class": "no-distinguishing-input",
-      "key": "- _t.seek(-1, 2) | + _t.seek(+1, 2)",
-      "probe": "MEASURED 2026-10-04: planted `seek(+1, 2)` and ran the writer suite — all pass, including the newline-only file (size 1, must stay a resume), the clean 6- and 7-column resumes, and the three torn-tail fixtures. The mutant does strictly MORE work for the same result.",
-      "why": "`seek(1, 2)` lands one byte PAST the end, so the read returns `b\"\"`, which is `!= b\"\\n\"`, so the mutant always takes the truncate path. That path truncates to `rfind(b\"\\n\") + 1` — and for a file that genuinely ends in a newline that offset IS the file length, so the truncation is a no-op. Every file therefore ends in the same state: cleanly-terminated files are untouched, torn files are cut identically."
-    },
-    {
-      "brief": "briefs/NIGHT-0928-ERRORS-2026-09-29-BRIEF.md row E11 (the ring's PPG frames onto the shared arrival sidecar)",
-      "class": "no-distinguishing-input",
-      "key": "- _t.truncate(_c + 1 if _c >= 0 else 0) | + _t.truncate(_c + 1 if (_c >= 0) or True else 0)",
-      "probe": "PROVEN arithmetically and checked 2026-10-04 on the no-newline fixture: both arms truncate to 0.",
-      "why": "Forcing the true arm is harmless because the false arm computes the SAME NUMBER: `_c` is `rfind`'s result, which is -1 exactly when there is no newline, and `-1 + 1 == 0` is the false arm's value. The conditional is defensive clarity, not a branch with two outcomes."
-    },
-    {
       "brief": "night-0928 row E11 (the ring's PPG frames onto the shared arrival sidecar)",
       "class": "no-distinguishing-input",
       "key": "- _resume = False | + _resume = None",
@@ -5693,12 +5679,6 @@
       "key": "- self._cols = (_h.readline() or \"\").rstrip(\"\\n\").count(\";\") + 1 | + self._cols = (_h.readline() or \"\").rstrip(None).count(\";\") + 1",
       "probe": "MEASURED 2026-10-04: planted each form and ran the whole writer suite, including `test_the_width_is_COUNTED_from_the_header_not_assumed`, which pins 1, 6, 7 and 8 columns — identical counts throughout. ⚠️ THE SAME MUTATION WAS REFUTED ELSEWHERE AND THE DIFFERENCE IS THE CONSUMER: #3243 deleted solid_night_inputs.py's `rstrip(\"\\\\n\")` -> `lstrip(\"\\\\n\")` entry because that cell is string-COMPARED to \"ok\", so a surviving newline skipped the row. Here the only consumer is `count(\";\")`. A refutation does not transfer between call sites just because the mutation is identical, and this entry exists partly to say so beside the key. ⚠️ AND VERIFIED AGAINST THE CLAIM, under the owner's 2026-10-04 ruling that Codex sizes survivors and the Claude session verifies: `codex exec --sandbox read-only` was asked for ONE distinguishing input or a precise argument that none exists, and answered 'No such input' for both, citing writers.py:3057 and the `_cols >= 7` consumer at :3080 — the same argument reached here independently. Because both claims are 'no input exists', one input proves nothing, so the verification is a probe over the adversarial SPACE: 1300 candidate first lines (every CORES x leading/trailing whitespace x with/without a trailing newline, where the whitespace set covers everything `rstrip(None)` touches and `rstrip(\"\\n\")` does not — space, tab, \\v, \\f, \\r, U+00A0, U+2009 — plus the empty line, the bare newline and None). 0 disagreements on `_cols`. Codex corroborated; it did not establish.",
       "why": "A STRUCTURAL PROOF, not a sampling — but filed under `no-distinguishing-input`, because `mutation_diff.EXCUSING` is exactly two words and `equivalent` is not one of them: this gate buckets an `equivalent` entry as a REAL GAP. (The four existing `equivalent` entries are all JS, read by the mutate.mjs sibling, where it marks an upgrade FROM this class. Same file, two consumers, different vocabularies.) The whole of the stripped string's use is `count(\";\")`, and whitespace at either end cannot contain or hide a semicolon — so the count, and therefore `_cols`, is invariant. `rstrip(None)` strips every kind of trailing whitespace rather than just the newline, which is a superset of what the original removes and still touches no semicolon. A `readline()` result holds at most ONE newline and only in final position, which is what makes this a structural proof rather than a sampling."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- _t.truncate(_cut + 1 if _cut >= 0 else 0) | + _t.truncate(_cut + 1 if (_cut >= 0) or True else 0)",
-      "probe": "a battery of 29 writer sessions through the ORIGINAL and the MUTATED module (each loaded from its own copy, bytecode off): ecg / acc / ppg / hr x fresh, resumed, resumed after a CRLF rewrite, torn tail with no newline, torn tail whose only newline is byte 0, resumed after a `#` comment row, and a stuck-value run (the run sidecar), plus an HR beside a stale RR; every file left on disk compared by SHA-256 with resumed / _first_ns / _rel_anchor_lost / _axis_labels / paths — identical on all 29 (Wren, 2026-10-04, absence drain 2b)",
-      "why": "the false arm runs only for _cut == -1, where the true arm computes -1 + 1 == 0 — the same number."
     },
     {
       "class": "no-distinguishing-input",
