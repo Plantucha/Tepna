@@ -351,6 +351,23 @@
 
   function tchSigmasPairwiseFromVars(vAB, vAC, vBC, rho) {
     rho = rho || {};
+    /* HAT-6 · EACH REFUSAL HAS ITS OWN REASON. An absent variance ran Newton on NaN and came back as
+       "admits no consistent σ triple", which is a statement about a triple nobody had. A ρ of −1.7
+       solved, and a ρ of NaN became the 0 of independence. An OMITTED ρ stays 0: that is the
+       default of the function. A ρ that is present must be a number in −1 to 1. */
+    var vIn = { ab: vAB, ac: vAC, bc: vBC },
+      pk = ['ab', 'ac', 'bc'],
+      pi;
+    for (pi = 0; pi < 3; pi++) {
+      var vv0 = vIn[pk[pi]];
+      if (typeof vv0 !== 'number' || !Number.isFinite(vv0))
+        return { ok: false, reason: 'pair-variance-absent — the ' + pk[pi] + ' variance is not a finite number', code: 'pair-variance-absent', pair: pk[pi] };
+    }
+    for (pi = 0; pi < 3; pi++) {
+      var r0 = rho[pk[pi]];
+      if (r0 == null) continue;
+      if (typeof r0 !== 'number' || !(r0 >= -1 && r0 <= 1)) return { ok: false, reason: 'rho-out-of-range — rho.' + pk[pi] + ' is not a number in -1 to 1', code: 'rho-out-of-range', pair: pk[pi] };
+    }
     var rAB = rho.ab || 0,
       rAC = rho.ac || 0,
       rBC = rho.bc || 0;
@@ -526,6 +543,10 @@
      `sqi` is the first finite `sqiMean` (the Verity file's per-window SQI the sigma page displays);
      for a header without `sqiMean` it falls back to a numeric third column in [0,1] — the exact
      legacy read — so a pre-2026-09-26 file yields the same value it always did. */
+  // A cell as a number, and NaN for an empty or blank one: `+''` is 0, and an empty cell is not a 0.
+  function _cellNum(cell) {
+    return cell == null || String(cell).trim() === '' ? NaN : +cell;
+  }
   function parseDerivedHr(text, opts) {
     opts = opts || {};
     var hrMin = opts.hrMin == null ? 30 : opts.hrMin,
@@ -552,14 +573,17 @@
       var sec = Math.floor(ms / 1000) * 1000;
       hr.set(sec, h);
       if (iC >= 0) {
-        var v = +cc[iC];
+        /* ∅ HAT-5 · the same `+''` trap as the stamp cell above: an EMPTY confidence cell read as a
+           measured confidence of 0. An empty cell is no confidence, so it stores nothing, and
+           `hasConf` then needs one measured value. */
+        var v = _cellNum(cc[iC]);
         if (isFinite(v) && v >= 0 && v <= 1) {
           c.set(sec, v);
           nConf++;
         }
       }
       if (sqi == null) {
-        var q = iQ >= 0 ? +cc[iQ] : iC < 0 ? +cc[2] : NaN;
+        var q = iQ >= 0 ? _cellNum(cc[iQ]) : iC < 0 ? _cellNum(cc[2]) : NaN;
         if (isFinite(q) && q >= 0 && q <= 1) sqi = q;
       }
     }
@@ -626,14 +650,27 @@
         if (s[kk] != null && isFinite(s[kk])) acc[kk].push(s[kk]);
       }
     }
-    var out = { estimator: fused ? 'fused' : 'classic' };
+    /* HAT-2 · THE INTERVAL FOLLOWS THE POINT, AND SAYS HOW MANY REPLICATES MADE IT. A replicate
+       whose corner is refused leaves that corner's list, so the interval is conditioned on a real σ.
+       When the POINT itself is refused, the few replicates that kept the corner still gave an
+       interval once B was large enough: planted σ 0.05 / 2 / 2 read no point and 0.065 to 0.352 at
+       B = 1000, from 4 % of the replicates, and null at B = 200. So a refused point gives no
+       interval and `reasons` names why, and each interval carries `kept` beside `B`. */
+    var point = fused ? tchSigmasFused(hh, vv, oo, cH, cV, cO) : tchSigmas(hh, vv, oo);
+    var out = { estimator: fused ? 'fused' : 'classic', B: B, reasons: { h10: null, verity: null, o2: null } };
     var keys2 = ['h10', 'verity', 'o2'];
     for (var ko = 0; ko < 3; ko++) {
       var kn = keys2[ko];
       var a = acc[kn].sort(function (p1, p2) {
         return p1 - p2;
       });
-      out[kn] = a.length >= 20 ? { lo: q(a, 0.025), hi: q(a, 0.975) } : null;
+      if (point[kn] == null) {
+        out[kn] = null;
+        out.reasons[kn] = 'point-refused';
+      } else if (a.length < 20) {
+        out[kn] = null;
+        out.reasons[kn] = 'fewer-than-20-replicates';
+      } else out[kn] = { lo: q(a, 0.025), hi: q(a, 0.975), kept: a.length };
     }
     return out;
   }
@@ -739,7 +776,11 @@
       var c = PAT_CORNERS[k],
         v = variance[c],
         iv = ci && ci[c];
-      if (v >= 0) {
+      /* ∅ HAT-3 · an ABSENT variance had a status. `null >= 0` is true, so null read `solved` with
+         σ 0, and NaN fell through to `underpowered`. A corner that nobody solved names that. */
+      if (typeof v !== 'number' || !Number.isFinite(v)) {
+        out[c] = { status: 'absent', reason: 'variance-absent' };
+      } else if (v >= 0) {
         out[c] = { status: 'solved', sigma: Math.sqrt(v), sigmaCI: iv ? [Math.sqrt(Math.max(iv.lo, 0)), Math.sqrt(Math.max(iv.hi, 0))] : null };
       } else if (!iv || iv.hi >= 0) {
         out[c] = { status: 'underpowered', boundMs: iv ? Math.sqrt(iv.hi) : null };
@@ -814,7 +855,7 @@
        excluded pairs travel beside `n` with the reason that excluded them. This is reduced coverage
        and it annotates, because each surviving pair still spans one window step (owner ruling
        2026-09-17). */
-    var excluded = { stepMismatch: 0, nonFiniteLeg: 0 };
+    var excluded = { stepMismatch: 0, nonFiniteLeg: 0, noTime: 0 };
     /* ∅ `isFinite(null)` is TRUE, because null coerces to 0, so a null leg would pass a bare
        `isFinite` guard and read as a measured 0 ms difference. The type test comes first. */
     var fin = function (x) {
@@ -824,6 +865,12 @@
       return fin(w0.ab) && fin(w0.ac) && fin(w0.bc) && fin(w1.ab) && fin(w1.ac) && fin(w1.bc);
     };
     for (var i = 0; i + 1 < win.length; i++) {
+      /* ∅ HAT-4 · a window with NO TIME was a pair. `NaN > x` is false, so an undefined `t` passed
+         the step test below and the pair counted as adjacent. A pair needs two measured times. */
+      if (!fin(win[i].t) || !fin(win[i + 1].t)) {
+        excluded.noTime++;
+        continue;
+      }
       if (Math.abs(win[i + 1].t - win[i].t - stepMs) > 1e-6 * stepMs) {
         excluded.stepMismatch++;
         continue;
@@ -836,7 +883,7 @@
       dac.push((win[i + 1].ac - win[i].ac) * r2);
       dbc.push((win[i + 1].bc - win[i].bc) * r2);
     }
-    excluded.n = excluded.stepMismatch + excluded.nonFiniteLeg;
+    excluded.n = excluded.stepMismatch + excluded.nonFiniteLeg + excluded.noTime;
     if (dab.length < minPairs) return { ok: false, reason: dab.length + ' adjacent window pairs (< ' + minPairs + ')', n: dab.length, excludedPairs: excluded };
     var v = _patSolve(dab, dac, dbc),
       ci = patHatBootstrapCI(dab, dac, dbc, opts),
@@ -930,6 +977,8 @@
       return r;
     }
     if (N < 3) return fail('fewer-than-three-corners');
+    /* HAT-7 · two corners with ONE name read one pair twice and solved two unknowns as three. */
+    for (i = 0; i < N; i++) for (j = i + 1; j < N; j++) if (names[i] === names[j]) return fail('duplicate-corner-name', { duplicate: names[i] });
     if (o.windows != null && o.windows < minWin) return fail('fewer-than-' + minWin + '-windows', { windows: o.windows });
     var pair = {},
       absent = [],
@@ -958,6 +1007,11 @@
       }
     }
     if (absent.length) return fail('pair-variance-absent', { absentPairs: absent, pair: pair });
+    /* HAT-7 · a pair variance below 0 is not a variance. The solve took it and returned corners. */
+    var negative = keys.filter(function (kk) {
+      return pair[kk] < 0;
+    });
+    if (negative.length) return fail('pair-variance-negative', { negativePairs: negative, pair: pair });
     var XtX = [],
       Xty = new Array(N).fill(0);
     for (a = 0; a < N; a++) XtX.push(new Array(N).fill(0));
@@ -1023,6 +1077,37 @@
     };
   }
 
+  /* ∅ HAT-7 · A SECOND THAT ONE SERIES DID NOT MEASURE IS NOT A SECOND OF 0 bpm. `null - x` is `-x`,
+     so one null in a series of 3,600 moved a σ of 0.5 to 1.15, and one NaN turned the fused hat to
+     three nulls with no reason. A second needs three finite numbers. The others leave the hat, and
+     the count of them travels in the result as `excluded.nonFiniteSample` beside `n`. This is
+     reduced coverage, so it annotates (owner ruling 2026-09-17). `extra` arrays (the confidences)
+     are cut in lockstep. With no such second the input arrays pass through untouched. */
+  function _finiteSeconds(hh, vv, oo, extra) {
+    var n = hh.length,
+      bad = 0,
+      i,
+      e;
+    var ok = function (x) {
+      return typeof x === 'number' && Number.isFinite(x);
+    };
+    for (i = 0; i < n; i++) if (!(ok(hh[i]) && ok(vv[i]) && ok(oo[i]))) bad++;
+    if (!bad) return { hh: hh, vv: vv, oo: oo, extra: extra, n: n, excluded: 0 };
+    var H = [],
+      V = [],
+      O = [],
+      X = extra.map(function (a) {
+        return a ? [] : a;
+      });
+    for (i = 0; i < n; i++) {
+      if (!(ok(hh[i]) && ok(vv[i]) && ok(oo[i]))) continue;
+      H.push(hh[i]);
+      V.push(vv[i]);
+      O.push(oo[i]);
+      for (e = 0; e < extra.length; e++) if (extra[e]) X[e].push(extra[e][i]);
+    }
+    return { hh: H, vv: V, oo: O, extra: X, n: H.length, excluded: bad };
+  }
   function tchSigmasPairwise(hh, vv, oo, rho) {
     var dHV = [],
       dHO = [],
@@ -1037,6 +1122,10 @@
 
   // Per-triple three-cornered-hat σ kernel. A=H10(ECG), B=Verity(PPG), C=O2Ring(pulse).
   function tchSigmas(hh, vv, oo) {
+    var fs = _finiteSeconds(hh, vv, oo, []);
+    hh = fs.hh;
+    vv = fs.vv;
+    oo = fs.oo;
     var dHV = [],
       dHO = [],
       dVO = [];
@@ -1052,6 +1141,8 @@
       o2: cv.c > 0 ? Math.sqrt(cv.c) : null,
       negVar: { h10: cv.a <= 0 ? cv.a : null, verity: cv.b <= 0 ? cv.b : null, o2: cv.c <= 0 ? cv.c : null },
       neg: cv.a <= 0 || cv.b <= 0 || cv.c <= 0,
+      n: fs.n,
+      excluded: { nonFiniteSample: fs.excluded },
       dHV: dHV,
       dHO: dHO,
       dVO: dVO
@@ -1098,7 +1189,19 @@
         .sort(function (a, b) {
           return a - b;
         }),
-      rMad = 1.4826 * (ad[ad.length >> 1] || 0) || 1e-9;
+      rMad = 1.4826 * (ad[ad.length >> 1] || 0);
+    /* HAT-1 · A ZERO MAD IS NOT A ZERO SPREAD. Three series on a coarse grid (whole bpm) put more
+       than half of the seconds on the median range, so the MAD is 0, the scale fell to 1e-9 and each
+       second above the median got weight 0: the "gentle floor" removed up to half of the night. The
+       mean absolute deviation is not 0 there, and 1.2533 × it estimates the same σ under a normal
+       law. Weight 1 at a zero MAD was tested and rejected (Tern, 2026-12-22): it removes the
+       protection the weight exists for. */
+    if (!(rMad > 0)) {
+      var sAd = 0;
+      for (i = 0; i < n; i++) sAd += ad[i];
+      rMad = n ? (1.2533 * sAd) / n : 0;
+    }
+    if (!(rMad > 0)) rMad = 1e-9; // every range equal: z is 0 at each second, so each weight is 1
     var w = new Array(n);
     for (i = 0; i < n; i++) {
       var z = (range[i] - rMed) / rMad;
@@ -1242,6 +1345,13 @@
   }
 
   function tchSigmasFused(hh, vv, oo, cH, cV, cO) {
+    var fs = _finiteSeconds(hh, vv, oo, [cH, cV, cO]);
+    hh = fs.hh;
+    vv = fs.vv;
+    oo = fs.oo;
+    cH = fs.extra[0];
+    cV = fs.extra[1];
+    cO = fs.extra[2];
     var n = hh.length,
       dHV = [],
       dHO = [],
@@ -1282,6 +1392,8 @@
         negVar: { h10: null, verity: null, o2: null },
         neg: null,
         reason: 'no-weighted-pairs',
+        n: fs.n,
+        excluded: { nonFiniteSample: fs.excluded },
         dHV: dHV,
         dHO: dHO,
         dVO: dVO
@@ -1294,6 +1406,8 @@
       o2: cv.c > 0 ? Math.sqrt(cv.c) : null,
       negVar: { h10: cv.a <= 0 ? cv.a : null, verity: cv.b <= 0 ? cv.b : null, o2: cv.c <= 0 ? cv.c : null },
       neg: cv.a <= 0 || cv.b <= 0 || cv.c <= 0,
+      n: fs.n,
+      excluded: { nonFiniteSample: fs.excluded },
       dHV: dHV,
       dHO: dHO,
       dVO: dVO
