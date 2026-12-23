@@ -379,7 +379,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">30-Day Compliance</span><span class="mf">Nights Meeting &#x2265; 4 h Usage</span></div><span class="mt tc">Core</span></div>
   <p class="md">Percentage of nights in the trailing 30 days with at least 4 hours of use &#x2014; the adherence figure insurers and clinicians track. A night that carries no usage datum was never scored, so it leaves both sides of the ratio and the tile states how many nights the percentage covers.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Compliance = nights(&#x2265;4 h) / nights_scored &#xD7; 100</div></div><div class="nt-wrap"><table class="nt"><tr><th>Compliance</th><th>Read</th></tr><tr class="bd"><td>&lt;&#x202F;50%</td><td class="nr">Poor</td></tr><tr class="wn"><td>50&#x2013;70%</td><td class="nr">Below CMS threshold</td></tr><tr class="ok"><td>70&#x2013;85%</td><td class="nr">Adequate</td></tr><tr class="ok"><td>&gt;&#x202F;85%</td><td class="nr">Excellent</td></tr></table></div>
-<span class="ev-corner ev-validated" title="Validated &#x2014; Nights &#x2265;4 h / 30 d. CMS PAP adherence: &#x2265;4 h on &#x2265;70% of nights across any 90-day window"></span></div>
+<span class="ev-corner ev-validated" title="Validated &#x2014; Nights &#x2265;4 h / nights with a usage datum, over a 30 d window. CMS PAP adherence: &#x2265;4 h on &#x2265;70% of nights across any 90-day window"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Mask-On Latency</span><span class="mf">Time to First Delivered Pressure</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Minutes from recording start to the first pressure sample above zero &#x2014; how long the mask sat unused before therapy began. No stability test applies: a short pressure blip before therapy sets the latency.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Mask-On Latency = first_index(pressure &gt; 0) &#xD7; sample period (s) / 60</div></div><div class="nt-wrap"><table class="nt"><tr><th>Latency (min)</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;30</td><td class="nr">Normal</td></tr><tr class="wn"><td>30&#x2013;60</td><td class="nr">Delayed</td></tr><tr class="cr"><td>&gt;&#x202F;60</td><td class="nr">Prolonged</td></tr></table></div>
@@ -401,8 +401,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-measured" title="Measured &#x2014; P95 delivered pressure, direct PLD channel"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Pressure Range</span><span class="mf">IQR of Delivered Pressure</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Interquartile spread of delivered pressure &#x2014; how much an auto-titrating machine moved through the night.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Pressure Range = P75 &#x2212; P25 ( pressure[maskOn] )</div></div><div class="nt-wrap"><table class="nt"><tr><th>IQR (cmH&#x2082;O)</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;2</td><td class="nr">Very stable</td></tr><tr class="ok"><td>2&#x2013;4</td><td class="nr">Normal APAP variability</td></tr><tr class="wn"><td>4&#x2013;7</td><td class="nr">Wide &#x2014; positional?</td></tr><tr class="bd"><td>&gt;&#x202F;7</td><td class="nr">Excessive</td></tr></table></div>
-<span class="ev-corner ev-measured" title="Measured &#x2014; IQR (P75&#x2212;P25) of delivered pressure, auto-titration spread"></span></div>
+  <p class="md">Interquartile spread of delivered pressure over mask-on time. The number includes the breath-to-breath swing of expiratory pressure relief (EPR). With EPR on, that swing dominates the number, so the number is not the spread of auto-titration. A different registry entry isolates titration: <code>pressureEnvIqr</code>, the IQR across 5-minute P90 windows of pressure.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Pressure Range = P75 &#x2212; P25 ( pressure[maskOn] )</div></div><div class="nt-wrap"><table class="nt"><tr><th>IQR (cmH&#x2082;O)</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;2</td><td class="nr">Narrow</td></tr><tr class="ok"><td>2&#x2013;4</td><td class="nr">Moderate</td></tr><tr class="wn"><td>4&#x2013;7</td><td class="nr">Wide</td></tr><tr class="bd"><td>&gt;&#x202F;7</td><td class="nr">Very wide</td></tr></table></div><div class="fn">The bands grade the size of the spread only. They name no cause, because EPR swing and titration both widen the number.</div>
+<span class="ev-corner ev-measured" title="Measured &#x2014; IQR (P75&#x2212;P25) of delivered pressure &#x2014; includes EPR breath-to-breath swing"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">EPR Delta</span><span class="mf">Expiratory Pressure Relief Depth</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Median drop from inspiratory to expiratory pressure &#x2014; how much the machine eases pressure on exhale for comfort.</p><div class="fb"><div class="fl">Formula</div><div class="ft">EPR Delta = median( Pressure &#x2212; EprPress )</div></div><div class="no-norm-note">0 means EPR is off; higher = more relief (typically 1&#x2013;3 cmH&#x2082;O).</div>
@@ -437,8 +437,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-measured" title="Measured &#x2014; H/usage h, device-scored EVE"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">RERA Index</span><span class="mf">Respiratory Effort&#x2013;Related Arousals per Hour</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Arousals from increased respiratory effort that fall short of an apnea/hypopnea, per hour. Estimated from flow-limitation shape; not all machines report it.</p><div class="fb"><div class="fl">Formula</div><div class="ft">RERA Index = RERA_count / Usage Hours</div></div><div class="no-norm-note">Softer scoring; read directionally alongside flow limitation.</div>
-<span class="ev-corner ev-measured" title="Measured &#x2014; RERA/usage h, device-scored EVE (softer scoring); estimated from flow-limitation shape, not all machines report it"></span></div>
+  <p class="md">Arousals from increased respiratory effort that fall short of an apnea/hypopnea, per hour. The device scores each event, and ResMed writes it in the EVE file as &#x201C;Arousal&#x201D;. CPAPDex counts these events. It does not estimate them from the shape of the flow. Not all machines report the event.</p><div class="fb"><div class="fl">Formula</div><div class="ft">RERA Index = RERA_count / Usage Hours</div></div><div class="no-norm-note">Device-scored; no band table. Read it together with flow limitation.</div>
+<span class="ev-corner ev-measured" title="Measured &#x2014; RERA/usage h &#x2014; device-scored EVE annotations (ResMed writes them as &quot;Arousal&quot;); the STR.edf RIN counts the same events. Not all machines report it"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Periodic Breathing</span><span class="mf">% Therapy in Cheyne&#x2013;Stokes / PB</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Share of therapy time scored as Cheyne&#x2013;Stokes respiration or periodic breathing (waxing&#x2013;waning crescendo&#x2013;decrescendo airflow), from the CSL annotation stream.</p><div class="fb"><div class="fl">Formula</div><div class="ft">PB % = CSL CS/PB span time / therapy time &#xD7; 100</div></div><div class="nt-wrap"><table class="nt"><tr><th>PB %</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;2%</td><td class="nr">Negligible</td></tr><tr class="wn"><td>2&#x2013;10%</td><td class="nr">Present</td></tr><tr class="cr"><td>&gt;&#x202F;10%</td><td class="nr">Marked &#x2014; review (cardiac?)</td></tr></table></div>
@@ -613,21 +613,21 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 </div>
 
 <div class="rs" id="pipeline">
-<div class="sh"><div class="si sig">&#x1F50C;</div><div><div class="st">Pipeline &amp; Data Provenance</div><div class="sd">How a ResMed therapy log becomes the numbers above</div></div></div>
+<div class="sh"><div class="si sig">&#x1F50C;</div><div><div class="st">Pipeline &amp; Data Provenance</div><div class="sd">How a ResMed therapy log becomes the numbers above &#x2014; process steps, not metrics, so these cards carry no evidence badge</div></div></div>
 <div class="co co-i"><span class="co-ic">&#x2139;&#xFE0F;</span><div><strong>Input format.</strong> CPAPDex reads the machine&#x2019;s on-card <strong>EDF / EDF+</strong> files &#x2014; <code>BRP</code> (25&#x202F;Hz raw flow), <code>PLD</code> (~0.5&#x202F;Hz pressure / leak / RR / TV / MV / snore / flow-limitation), <code>SA2</code> (1&#x202F;Hz SpO&#x2082; / pulse when an oximeter is attached), and the <code>EVE</code> / <code>CSL</code> annotation streams that carry firmware-scored events. Nothing else in the suite reads EDF.</div></div>
 <div class="mg">
 <div class="mc" data-kind="pipeline">
   <div class="mh"><div class="mi"><span class="ma">EDF / EVE / CSL</span><span class="mf">Binary Decode &amp; Event Annotations</span></div><span class="mt tc">Core</span></div>
   <p class="md">CPAPDex decodes the EDF header (labels, sample rates, physical scaling) and each signal&#x2019;s records, then parses the EVE/CSL annotation TALs into classed events with absolute timestamps. Physical units are validated on decode.</p><div class="fb"><div class="fl">Method</div><div class="ft">header &#x2192; signals &#x2192; EVE/CSL TAL parse &#x2192; classed events</div></div><div class="no-norm-note">Decode integrity check; pressure in cmH&#x2082;O, leak in L/min validated.</div>
-<span class="ev-corner ev-measured" title="Measured &#x2014; EDF/EDF+ binary decode and EVE/CSL annotation parse"></span></div>
+</div>
 <div class="mc" data-kind="pipeline">
   <div class="mh"><div class="mi"><span class="ma">Clock &amp; Sessions</span><span class="mf">One Night, Multiple Sessions</span></div><span class="mt tc">Core</span></div>
   <p class="md">The EDF start date/time maps to a floating wall-clock anchor per the Clock Contract (read back with UTC getters so displayed time is viewer-timezone-independent). A night can contain multiple sessions separated by an off-mask gap &#x2014; CPAPDex stitches them while preserving the gap.</p><div class="fb"><div class="fl">Method</div><div class="ft">t0Ms = Date.UTC(startdate, starttime); sessions stitched on off-mask gap</div></div><div class="no-norm-note">One night = N sessions; gaps preserved, not merged away.</div>
-<span class="ev-corner ev-measured" title="Measured &#x2014; EDF startdate/starttime &#x2192; floating t0Ms; sessions stitched with off-mask gaps"></span></div>
+</div>
 <div class="mc" data-kind="pipeline">
   <div class="mh"><div class="mi"><span class="ma">Oximeter Self-Gate</span><span class="mf">Perfusion / Plausibility Pre-Filter</span></div><span class="mt tc">Core</span></div>
   <p class="md">On the SA2 lane, CPAPDex applies the same self-gate as OxyDex before counting desaturations &#x2014; rejecting perfusion-collapse and edge artifacts so a squeeze-artifact dip never inflates the ODI. Missing samples surface as gaps, never fabricated.</p><div class="fb"><div class="fl">Method</div><div class="ft">gate desats on perfusion + edge-collapse plausibility before ODI</div></div><div class="no-norm-note">Mirrors the OxyDex self-gate; absence stays visible.</div>
-<span class="ev-corner ev-measured" title="Measured &#x2014; oximeter perfusion/plausibility self-gate before ODI scoring"></span></div>
+</div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
 </div>
@@ -655,6 +655,32 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       <tr><td><strong style="color:var(--purple)">Research</strong></td><td>Exploratory / emerging / composites</td><td>RERA, EPAP95, Leak CV, MinVent stability, I:E</td></tr>
     </tbody>
   </table>
+</div>
+<div style="margin-top:16px">
+  <div style="font-size:11px;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--text4);margin-bottom:8px">Registry entries with no card</div>
+  <p style="font-size:12px;color:var(--text4);margin:0 0 12px;line-height:1.6;">The CPAPDex registry holds 17 entries that have no card in this guide. The table gives the key, the label, the grade, the depth and the basis of each entry, as the registry states them. The registry also holds the 11 signal-quality rows. They are the same rows in each node that draws the table, and the Glossary describes them one time: <a href="Glossary.html#quality-rows" style="color:var(--teal);text-decoration:none">Signal-quality rows</a>.</p>
+  <div class="nt-wrap"><table class="nt">
+    <thead><tr><th>Key</th><th>Label</th><th>Grade</th><th>Depth</th><th>Basis (registry)</th></tr></thead>
+    <tbody>
+    <tr><td class="fmt-m">deviceMode</td><td>Device Mode</td><td>Measured</td><td>Core</td><td>Therapy mode DECLARED by the device (STR.edf OPERATING_MODE) &#x2014; ground truth vs the inferred classifyMode</td></tr>
+    <tr><td class="fmt-m">deviceRera</td><td>Device RERA (/hr)</td><td>Measured</td><td>Advanced</td><td>Respiratory-effort-related arousals per hour &#x2014; the device daily summary (STR.edf RIN). The same device events, read from the EVE annotations, give reraIndex</td></tr>
+    <tr><td class="fmt-m">deviceCsr</td><td>Device CSR (%)</td><td>Measured</td><td>Advanced</td><td>Cheyne-Stokes respiration scored by the device, as a share of therapy time (STR.edf CSR minutes / Duration minutes) &#x2014; a cross-check on CPAPDex&#x2019;s own CSR</td></tr>
+    <tr><td class="fmt-m">deviceCsrMin</td><td>Device CSR Time (min)</td><td>Measured</td><td>Advanced</td><td>Minutes of Cheyne-Stokes respiration scored by the device for the day (STR.edf CSR, as written)</td></tr>
+    <tr><td class="fmt-m">recordedHours</td><td>Recorded hours (hr)</td><td>Measured</td><td>Advanced</td><td>Sum of the session wall spans &#x2014; direct recording stat. Not mask-on time: usageHours holds that</td></tr>
+    <tr><td class="fmt-m">pressureEnvIqr</td><td>Pressure Envelope (cmH&#x2082;O)</td><td>Measured</td><td>Research</td><td>IQR across 5-min P90 windows of delivered pressure &#x2014; the EPR-immune, minutes-scale spread the CPAP-vs-APAP mode call is made on (CPAP-REAL-CORPUS &#xA7;F2)</td></tr>
+    <tr><td class="fmt-m">deviceEvents</td><td>Device events</td><td>Measured</td><td>Advanced</td><td>Count of the events in the device EVE lane &#x2014; firmware-scored, a direct read of the file</td></tr>
+    <tr><td class="fmt-m">rmssd</td><td>RMSSD (ms)</td><td>Validated</td><td>Research</td><td>Cross-node display of ECGDex rMSSD &#x2014; tier inherited from ECG_REGISTRY.rmssd (validated). CPAPDex does not compute it.</td></tr>
+    <tr><td class="fmt-m">peerOverlap</td><td>Peer overlap (%)</td><td>Measured</td><td>Research</td><td>Share of the therapy night that the peer recording covers &#x2014; direct arithmetic on the two clock windows.</td></tr>
+    <tr><td class="fmt-m">apneaSurgeMatch</td><td>Apnea-surge match (%)</td><td>Emerging</td><td>Research</td><td>Share of device-scored apneas with an ECGDex autonomic surge inside the shared gate. Takes the weaker tier of its two inputs: ECG_REGISTRY.cvhrIndex (emerging).</td></tr>
+    <tr><td class="fmt-m">cvhrIndex</td><td>CVHR Index (/hr)</td><td>Emerging</td><td>Research</td><td>Cross-node display of ECGDex CVHR index &#x2014; tier inherited from ECG_REGISTRY.cvhrIndex (emerging). Cyclic variation, NOT an apnea count.</td></tr>
+    <tr><td class="fmt-m">respRateSd</td><td>Resp-rate SD (br/min)</td><td>Emerging</td><td>Research</td><td>Cross-node display of the dispersion of ECGDex resp rate &#x2014; tier inherited from ECG_REGISTRY.respRate (emerging).</td></tr>
+    <tr><td class="fmt-m">plvDrop</td><td>Coupling drop</td><td>Emerging</td><td>Research</td><td>Cross-node display of ECGDex cardioresp phase-lock loss &#x2014; tier inherited from ECG_REGISTRY.crcPLV (emerging).</td></tr>
+    <tr><td class="fmt-m">nights</td><td>Nights (count)</td><td>Measured</td><td>Core</td><td>Count of recordings folded into the multi-night view &#x2014; directly observed, same class as ECG_REGISTRY.couplets (measured).</td></tr>
+    <tr><td class="fmt-m">eventConf</td><td>Event confidence</td><td>Heuristic</td><td>Research</td><td>Weight this node assigns to an event, 0 to 1 &#x2014; set by rule, not fitted to scored events</td></tr>
+    <tr><td class="fmt-m">eventSqi</td><td>Event signal quality</td><td>Heuristic</td><td>Research</td><td>1 minus the large-leak share of the session &#x2014; a rule on the leak channel, not a validated quality score</td></tr>
+    <tr><td class="fmt-m">clockOffsetNight</td><td>AS11 Clock Offset (min)</td><td>Measured</td><td>Advanced</td><td>The device-clock offset of the night, read against the capture box clock from the companion Tepna_CPAPCLOCK.json (CpapDsp.clockAlignment). Rung 1 is held on the box reference; rung 2 is host-relative, and the night header states which.</td></tr>
+    </tbody>
+  </table></div>
 </div>
 <a href="#quick-jump" class="sec-back">&#x2191; back to index</a>
 </div>
