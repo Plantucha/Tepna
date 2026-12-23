@@ -44,9 +44,9 @@ const STITCHED_DEFAULT = '/srv/tepna/stitched';
 const CAPTURES_DEFAULT = '/srv/tepna/captures';
 const GAP_MARKER = '#GAP';
 const QUIET_SEC = 1800; // no file writes in captures/ for 30 min = quiet
-/* THE FIVE REFUSAL REASONS A NIGHT CAN CARRY, declared so `gaps_by_status` publishes a zero for
+/* THE SIX REFUSAL REASONS A NIGHT CAN CARRY, declared so `gaps_by_status` publishes a zero for
    every reason this run met no night for (report 441 A1). */
-const GAP_STATUSES = ['gap', 'parse-error', 'verity-no-hr', 'clock-unusable', 'no-overlap'];
+const GAP_STATUSES = ['gap', 'no-rows', 'parse-error', 'verity-no-hr', 'clock-unusable', 'no-overlap'];
 
 /* ══ THE VERITY CORNER IS DERIVED, NEVER READ OFF A COLUMN ══════════════════════════════
    CLAUDE.md "Honest HR": the Verity onboard `_HR.txt` is all-zero and `_PPI.txt` is often
@@ -231,7 +231,8 @@ function parseStitched(path, tsCol, valCol, delimiter) {
     return { pairs, gaps, error: 'unreadable' };
   }
   const lines = text.split('\n');
-  if (!lines.length) return { pairs, gaps, error: 'empty' };
+  // `''.split` gives one empty line, so a length test never found the empty file.
+  if (lines.every((l) => !l.trim() || l.startsWith('#'))) return { pairs, gaps, error: 'empty' };
   /* A raw night file can start with `# timebase=…` lines. The stitched output holds none before its
      header, and the raw file that the per-night path reads does (board #20028). */
   let h = 0;
@@ -283,7 +284,7 @@ function applyClock(pairs, skewSec) {
 function toPerSecond(pairs) {
   const map = new Map();
   for (const [ts, v] of pairs) {
-    const s = Math.floor(ts / 1000);
+    const s = secondOf(ts);
     if (!map.has(s)) map.set(s, []);
     map.get(s).push(v);
   }
@@ -390,12 +391,22 @@ function findNightInputs(nightDir, pattern) {
     .map((e) => join(nightDir, e));
 }
 
+// The two reasons of a file that holds no row: only a header, or nothing at all.
+const NO_ROW_REASONS = ['no rows', 'empty'];
+
 /* One corner of one night, from all its files. A file that gives no pair is LOST under its reason, and
    the corner refuses only when each file is lost. `files` rides the night's entry, so a part night is
-   visible. `overlaps` names a file that starts before the end of an earlier one. */
+   visible. `overlaps` names a file that starts in or before the last second of an earlier one.
+
+   TWO FILES THAT SHARE A SECOND DO NOT SAY WHICH ONE IS RIGHT (Tern #20540 F). `toPerSecond` took the
+   mean of the two, and that mean is not a measurement. Such a second is absent from the corner,
+   `shared_s` counts it, and the seconds that one file holds stay. */
+const secondOf = (ts) => Math.floor(ts / 1000);
+
 function readCorner(paths, readFile) {
-  const pairs = [];
-  const files = { found: paths.length, read: 0, lost: [], overlaps: [] };
+  const files = { found: paths.length, read: 0, lost: [], overlaps: [], shared_s: 0 };
+  const kept = [];
+  const holders = new Map(); // second → how many files hold it
   let end = -Infinity;
   for (const path of paths) {
     const got = readFile(path);
@@ -404,19 +415,23 @@ function readCorner(paths, readFile) {
       files.lost.push({ file: basename(path), reason });
       continue;
     }
-    if (got.pairs[0][0] < end) files.overlaps.push(basename(path));
-    for (const p of got.pairs) {
-      pairs.push(p);
-      if (p[0] > end) end = p[0];
+    if (secondOf(got.pairs[0][0]) <= end) files.overlaps.push(basename(path));
+    const seconds = new Set(got.pairs.map((p) => secondOf(p[0])));
+    for (const s of seconds) {
+      holders.set(s, (holders.get(s) || 0) + 1); // absence-ok: tally — a second with no key was held by no file yet
+      if (s > end) end = s;
     }
+    kept.push(got.pairs);
     files.read++;
   }
+  const pairs = kept.flatMap((own) => own.filter((p) => holders.get(secondOf(p[0])) === 1));
+  for (const n of holders.values()) if (n > 1) files.shared_s++;
   const error = files.read ? null : [...new Set(files.lost.map((l) => l.reason))].join('; ');
   return { pairs, files, error };
 }
 
 function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
-  const validity = {}; // the four sidecar states, tallied across the nights this run reads
+  const validity = {}; // the four sidecar states, one count for each PPG file that this run reads, so a night with a reconnect adds two
   const result = {
     tool: '3corner',
     at: new Date().toISOString(),
@@ -483,8 +498,11 @@ function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
     entry.files = { h10: hp.files, o2: op.files };
     // The two summary corners first: they are a column read, and the Verity derivation is not.
     if (hp.error || op.error) {
-      entry.status = 'parse-error';
-      entry.error = hp.error || op.error;
+      /* A file with no row is not a malformed file, so the two have a status each. A malformed corner
+         names the night when the two corners differ. */
+      const malformed = [hp.error, op.error].find((e) => e && !e.split('; ').every((x) => NO_ROW_REASONS.includes(x)));
+      entry.status = malformed ? 'parse-error' : 'no-rows';
+      entry.error = malformed || hp.error || op.error;
       perNight.push(entry);
       continue;
     }
@@ -560,6 +578,7 @@ function run3CornerPerNight(toolDir, manifest, sidecars, capturesDir) {
   }
   /* A scored night can stand on a part of its files. Counted over the SCORED nights, beside them. */
   result.n_nights_with_lost_files = ok.filter((e) => Object.values(e.files).some((f) => f.lost.length)).length;
+  result.n_nights_with_overlaps = ok.filter((e) => Object.values(e.files).some((f) => f.overlaps.length)).length;
   result.n_uncorrected_axis = ok.filter((e) => e.clock && e.clock.uncorrected.length).length;
   result.uncorrected_by_corner = { h10: 0, verity: 0, o2: 0 };
   for (const e of ok) for (const k of (e.clock && e.clock.uncorrected) || []) result.uncorrected_by_corner[k]++;
@@ -871,7 +890,7 @@ async function selftest() {
   writeFileSync(
     join(sdG, '3corner', 'MANIFEST.json'),
     JSON.stringify({
-      nights: ['2026-10-01', '2026-10-02'],
+      nights: ['2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04', '2026-10-05'],
       inputs: { 'Polar_H10_*_HR.txt': {}, 'Polar_VeritySense_*_PPG.txt': {}, 'O2Ring-S_*_SPO2.csv': {} }
     }) + '\n'
   );
@@ -879,7 +898,20 @@ async function selftest() {
     ['2026-10-01', 'unrelated.txt', 'x\n'],
     ['2026-10-02', 'Polar_H10_x_HR.txt', 'Phone timestamp;no such column;\n'],
     ['2026-10-02', 'Polar_VeritySense_x_PPG.txt', 'Phone timestamp;channel 0;\n'],
-    ['2026-10-02', 'O2Ring-S_x_SPO2.csv', 'Time,Pulse Rate\n2026-10-02 23:10:08,61\n']
+    ['2026-10-02', 'O2Ring-S_x_SPO2.csv', 'Time,Pulse Rate\n2026-10-02 23:10:08,61\n'],
+    // Tern #20540 F3: night 3 has one HR file with a header and one with nothing. Night 4 has a malformed
+    // O2 file beside an HR file with no row. Night 5 has the two kinds in one corner.
+    ['2026-10-03', 'Polar_H10_x_HR.txt', 'Phone timestamp;HR [bpm];\n'],
+    ['2026-10-03', 'Polar_H10_y_HR.txt', ''],
+    ['2026-10-03', 'Polar_VeritySense_x_PPG.txt', 'Phone timestamp;channel 0;\n'],
+    ['2026-10-03', 'O2Ring-S_x_SPO2.csv', 'Time,Pulse Rate\n2026-10-03 23:10:08,61\n'],
+    ['2026-10-04', 'Polar_H10_x_HR.txt', 'Phone timestamp;HR [bpm];\n'],
+    ['2026-10-04', 'Polar_VeritySense_x_PPG.txt', 'Phone timestamp;channel 0;\n'],
+    ['2026-10-04', 'O2Ring-S_x_SPO2.csv', 'Time,no such column\n2026-10-04 23:10:08,61\n'],
+    ['2026-10-05', 'Polar_H10_x_HR.txt', 'Phone timestamp;HR [bpm];\n'],
+    ['2026-10-05', 'Polar_H10_y_HR.txt', 'Phone timestamp;no such column;\n'],
+    ['2026-10-05', 'Polar_VeritySense_x_PPG.txt', 'Phone timestamp;channel 0;\n'],
+    ['2026-10-05', 'O2Ring-S_x_SPO2.csv', 'Time,Pulse Rate\n2026-10-05 23:10:08,61\n']
   ];
   const staleSec = Date.now() / 1000 - QUIET_SEC * 4;
   for (const [nd, f, text] of gapFiles) {
@@ -897,9 +929,13 @@ async function selftest() {
   ok('45 ANTI-VACUITY · the gap child ran and wrote a result, so the legs below read a real run', !!rG, `exit ${cG.status}`);
   ok(
     '46 every refusal reason is counted by name, beside the one word `n_gaps` folded them into',
-    !!(rG && rG.n_gaps === 2 && rG.gaps_by_status && rG.gaps_by_status.gap === 1 && rG.gaps_by_status['parse-error'] === 1),
+    !!(rG && rG.n_gaps === 5 && rG.gaps_by_status && rG.gaps_by_status.gap === 1 && rG.gaps_by_status['parse-error'] === 3 && rG.gaps_by_status['no-rows'] === 1),
     JSON.stringify(rG && rG.gaps_by_status)
   );
+  const statusOf = (night) => ((rG && rG.nights) || []).filter((e) => e.night === night).map((e) => `${e.status}: ${e.error}`)[0];
+  ok('64 a corner whose files hold no row reads `no-rows`, not `parse-error`', /^no-rows: (no rows; empty|empty; no rows)$/.test(statusOf('2026-10-03')), statusOf('2026-10-03'));
+  ok('67 one malformed file in a corner is enough for `parse-error`', /^parse-error: /.test(statusOf('2026-10-05')), statusOf('2026-10-05'));
+  ok('65 a malformed corner names the night, beside a corner with no row', /^parse-error: columns not found/.test(statusOf('2026-10-04')), statusOf('2026-10-04'));
   ok(
     '47 CONTROL · the per-reason counts sum to `n_gaps`, so no reason hides inside the word',
     !!(rG && rG.n_gaps === Object.values(rG.gaps_by_status || {}).reduce((a, b) => a + b, 0)),
@@ -917,7 +953,7 @@ async function selftest() {
   mkdirSync(join(sdM, '3corner'), { recursive: true });
   mkdirSync(ndM, { recursive: true });
   const pats = { hr: 'Polar_H10_*_HR.txt', ppg: 'Polar_VeritySense_*_PPG.txt', o2: 'Wellue_O2Ring-S_*_SPO2.csv' };
-  writeFileSync(join(sdM, '3corner', 'MANIFEST.json'), JSON.stringify({ nights: ['2026-10-16'], inputs: { [pats.hr]: {}, [pats.ppg]: {}, [pats.o2]: {} } }) + '\n');
+  writeFileSync(join(sdM, '3corner', 'MANIFEST.json'), JSON.stringify({ nights: ['2026-10-16', '2026-10-17'], inputs: { [pats.hr]: {}, [pats.ppg]: {}, [pats.o2]: {} } }) + '\n');
   const secRows = (min, row) => Array.from({ length: SSECS }, (_, i) => row(new Date(Date.UTC(2026, 9, 16, 23, min, 8 + i)).toISOString().slice(0, 19), i)).join('\n');
   const hrRow = (iso, i) => `${iso}.000;${66 + (i % 3)}`;
   const o2Row = (iso, i) => `${iso.replace('T', ' ')},${66 + (i % 2)}`;
@@ -934,6 +970,18 @@ async function selftest() {
   for (const [f, text] of Object.entries(nightFiles)) {
     writeFileSync(join(ndM, f), text);
     utimesSync(join(ndM, f), staleSec, staleSec);
+  }
+  /* The second night holds the same files and one more HR file, which repeats 30 s of the first with
+     another pulse. */
+  const ndS = join(cdM, '2026-10-17');
+  mkdirSync(ndS, { recursive: true });
+  const twin = secRows(10, (iso) => `${iso}.000;180`)
+    .split('\n')
+    .slice(20, 50)
+    .join('\n');
+  for (const [f, text] of [...Object.entries(nightFiles), ['Polar_H10_C_20261016231028_HR.txt', `Phone timestamp;HR [bpm];\n${twin}\n`]]) {
+    writeFileSync(join(ndS, f), text);
+    utimesSync(join(ndS, f), staleSec, staleSec);
   }
   const names = (l) => l.map((p) => p.slice(ndM.length + 1));
   ok(
@@ -956,8 +1004,14 @@ async function selftest() {
     '58 the entry counts the files, names the lost one with its reason, and the run counts the night',
     !!(eM && eM.files && eM.files.h10.found === 3 && eM.files.h10.read === 2 && eM.files.verity.read === 2 && eM.files.o2.read === 2) &&
       JSON.stringify(eM.files.h10.lost) === JSON.stringify([{ file: 'Polar_H10_A_20261016_231500_HR.txt', reason: 'no rows' }]) &&
-      rM.n_nights_with_lost_files === 1,
+      rM.n_nights_with_lost_files === 2,
     JSON.stringify(eM && eM.files)
+  );
+  const eS = rM && rM.nights && rM.nights[1];
+  ok(
+    '66 a night with two HR files over 30 s is scored without those seconds, and the run counts it',
+    !!(eS && eS.status === 'ok' && eS.files.h10.shared_s === 30 && eS.overlap_s < eM.overlap_s && eS.overlap_s >= eM.overlap_s - 30) && rM.n_nights_with_overlaps === 1,
+    JSON.stringify(eS && [eS.status, eS.files.h10, eS.overlap_s, eM.overlap_s, rM.n_nights_with_overlaps])
   );
   const byFile = {
     a: [
@@ -970,10 +1024,21 @@ async function selftest() {
     e: [[6000, 1]]
   };
   const corner = readCorner(['/n/a', '/n/b', '/n/c', '/n/d', '/n/e'], (p) => ({ pairs: byFile[p.slice(3)] }));
+  ok('59 a file that starts in or before the last second of an earlier one is named', JSON.stringify(corner.files.overlaps) === '["b","c","e"]' && corner.error === null, JSON.stringify(corner.files));
   ok(
-    '59 a file that starts before the end of an earlier one is named, and one that starts at the end is not',
-    JSON.stringify(corner.files.overlaps) === '["c","e"]' && corner.pairs.length === 5 && corner.error === null
+    '61 a second that two files hold is absent and counted, and each other second stays',
+    JSON.stringify(corner.pairs) === '[[1000,1],[5000,1],[6000,1]]' && corner.files.shared_s === 1,
+    JSON.stringify(corner)
   );
+  const next = readCorner(['/n/a', '/n/f'], (p) => ({ pairs: p === '/n/f' ? [[10000, 1]] : byFile.a }));
+  ok('62 CONTROL · a file that starts in the next second is no overlap and loses nothing', next.files.overlaps.length === 0 && next.files.shared_s === 0 && next.pairs.length === 3);
+  const oneFile = readCorner(['/n/g'], () => ({
+    pairs: [
+      [1000, 1],
+      [1500, 3]
+    ]
+  }));
+  ok('63 CONTROL · two values of one file in one second stay', oneFile.pairs.length === 2 && oneFile.files.shared_s === 0);
   const allLost = readCorner(['/n/a', '/n/b'], () => ({ pairs: [], error: 'unreadable' }));
   ok('60 a corner refuses when each file is lost, and says the reason once', allLost.error === 'unreadable' && allLost.files.read === 0 && allLost.files.lost.length === 2);
 
