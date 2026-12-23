@@ -2189,9 +2189,20 @@ const APP_COVERAGE = [
   { name:'GlucoDex', file:'GlucoDex.html', hash:'#demo', waitMs:5500, labels:['CV','GMI','range','glucose'], minNums:15, prep:null, exportBar:{ want:['JSON','CSV'] },
     review:{ node:'GlucoDex', card:'glucoReviewCard' } },
   /* EXPORT-PATH-UNREACHABLE §8 — MotionDex had NO render-coverage leg: its bundle was never booted in
-     the rig, which is precisely how a permanently `display:none` export bar survived from birth. #demo
-     runs the deterministic synthetic (motiondex-app.js runDemo), same pattern as GlucoDex. */
-  { name:'MotionDex', file:'MotionDex.html', hash:'#demo', waitMs:4500, labels:['supine','respirat','immobile','movement'], minNums:8, prep:null,
+     the rig, which is precisely how a permanently `display:none` export bar survived from birth. The
+     demo is not a night and arms no export (Swift F18), so the leg presses Demo first, reads the bar,
+     and then drops two generated Polar files through the real file path. */
+  { name:'MotionDex', file:'MotionDex.html', waitMs:4500, labels:['supine','respirat','immobile','movement'], minNums:8,
+    prep:(doc,win)=>{
+      const bar=doc.getElementById('exportBar'), gen=win.MOTIONDSP.genSynthetic;
+      doc.getElementById('mxDemo').click();
+      win.__mxDemoBar={ drawn:/^Demo/.test(doc.getElementById('mxStatus').textContent), display:win.getComputedStyle(bar).display };
+      return injectFiles(win,doc,'mxInput',[
+        {name:'Polar_Sense_VERITY-01_20260610_220000_ACC.txt',text:gen({ sec:300, hz:26, brpm:15, seed:7 })},
+        {name:'Polar_H10_H10-01_20260610_220000_ACC.txt',text:gen({ sec:300, hz:26, brpm:15, seed:21 })}]); },
+    extraProbe:async (g,win,doc,add)=>{
+      const d=win.__mxDemoBar||{};
+      add(g, 'the demo alone arms no export', d.drawn===true && d.display==='none', JSON.stringify(d)); },
     exportBar:{ want:['JSON'] }, profileProbe:false, minChars:600 },
   { name:'PpgDex', file:'PpgDex.html', waitMs:6500, labels:['rMSSD','SDNN','pulse','HRV'], minNums:12, exportBar:{ want:['JSON','CSV'] },
     review:{ node:'PpgDex', card:'ppgReviewCard' },

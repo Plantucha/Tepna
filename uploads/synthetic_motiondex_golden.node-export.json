@@ -68,8 +68,8 @@
   "motion": {
     "streams": {
       "acc": 3120,
-      "gyro": 0,
-      "mag": 0,
+      "gyro": null,
+      "mag": null,
       "chestAcc": 3120
     },
     "ingest": {
@@ -164,67 +164,67 @@
     "effortSeries": [
       {
         "tMs": 1781128800000,
-        "amp": 0.0109,
+        "amp": 0.0153,
         "present": true
       },
       {
         "tMs": 1781128810000,
-        "amp": 0.0106,
+        "amp": 0.0155,
         "present": true
       },
       {
         "tMs": 1781128820000,
-        "amp": 0.0105,
+        "amp": 0.0154,
         "present": true
       },
       {
         "tMs": 1781128830000,
-        "amp": 0.0108,
+        "amp": 0.0157,
         "present": true
       },
       {
         "tMs": 1781128840000,
-        "amp": 0.0106,
+        "amp": 0.0154,
         "present": true
       },
       {
         "tMs": 1781128850000,
-        "amp": 0.0107,
+        "amp": 0.0156,
         "present": true
       },
       {
         "tMs": 1781128860000,
-        "amp": 0.0107,
+        "amp": 0.0156,
         "present": true
       },
       {
         "tMs": 1781128870000,
-        "amp": 0.0107,
+        "amp": 0.0157,
         "present": true
       },
       {
         "tMs": 1781128880000,
-        "amp": 0.0105,
+        "amp": 0.0154,
         "present": true
       },
       {
         "tMs": 1781128890000,
-        "amp": 0.0106,
+        "amp": 0.0156,
         "present": true
       },
       {
         "tMs": 1781128900000,
-        "amp": 0.0108,
+        "amp": 0.0158,
         "present": true
       },
       {
         "tMs": 1781128910000,
-        "amp": 0.0072,
+        "amp": 0.0154,
         "present": true
       }
     ],
     "effortCadenceSec": 10,
-    "effortFloorG": 0.004,
+    "effortFloorG": 0.006,
     "respRateSeries": [
       {
         "tMs": 1781128800000,
