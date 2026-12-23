@@ -367,7 +367,12 @@ _AUDIT = re.compile(r"nightly-(\d{8}-\d{4})\..*verdict\.txt")
 
 
 def _first_recording(folder: str, night: str) -> _dt.datetime | None:
-    """The start of the first sensor file in the folder of `night`, local civil time, or None.
+    """The start of the night that the folder of `night` names, local civil time, or None: the first
+    sensor file at or after 12:00, and with none the first sensor file of the folder.
+
+    A folder can hold two nights. A strap that connects again at 00:10 puts a file in the folder of the
+    new date, and the next evening puts its files there too. `as11_version` counts a night from noon to
+    noon for the same reason.
 
     A `Tepna_…` file does not count: the daemon opens its own logs at midnight, worn or not. A stamp of
     another date does not count either, because `writers.night_dir` names the folder by the start date."""
@@ -380,7 +385,8 @@ def _first_recording(folder: str, night: str) -> _dt.datetime | None:
             starts.append(_dt.datetime.strptime(stamp, "%Y%m%d%H%M%S"))  # noqa: DTZ007 - local civil on both sides
         except ValueError:  # an impossible hour: no stamp, so no start
             continue
-    return min(starts, default=None)
+    evening = [at for at in starts if at.hour >= 12]
+    return min(evening or starts, default=None)
 
 
 def _audit_of(first: _dt.datetime | None, names) -> str | None:

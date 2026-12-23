@@ -627,6 +627,19 @@ def test_a_night_that_starts_after_midnight_takes_the_audit_of_its_own_date(tmp_
     assert _audited(tmp_path, "2026-09-10", starts, audits) == "pass"
 
 
+def test_a_folder_that_holds_two_nights_takes_the_audit_of_the_evening_one(tmp_path):
+    """A strap that connects again at 00:10 files the end of one night under the date of the next one."""
+    both = [("2026-09-10", "001000"), ("2026-09-10", "223000")]
+    audits = {"20260910-0300": "FAILED", "20260911-0300": "OK"}
+    assert _audited(tmp_path, "2026-09-10", both, audits) == "pass"
+    noon = [("2026-09-20", "001000"), ("2026-09-20", "120000"), ("2026-09-20", "223000")]
+    at_noon = {"20260920-0300": "FAILED", "20260920-1200": "OK", "20260921-0300": "FAILED"}
+    assert _audited(tmp_path, "2026-09-20", noon, at_noon) == "pass", "12:00 itself starts the new night"
+    before = [("2026-09-24", "001000"), ("2026-09-24", "115959"), ("2026-09-24", "223000")]
+    at_eve = {"20260924-0300": "FAILED", "20260924-1200": "FAILED", "20260925-0300": "OK"}
+    assert _audited(tmp_path, "2026-09-24", before, at_eve) == "pass", "11:59:59 is the night before"
+
+
 def test_a_night_with_no_audit_in_the_24_h_after_its_start_reads_unknown(tmp_path):
     """Neither the clean air of the night before nor that of the night after is the air of this one."""
     audits = {"20260910-0300": "OK", "20260911-2230": "OK", "20260912-0300": "OK"}
