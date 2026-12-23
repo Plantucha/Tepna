@@ -30293,6 +30293,58 @@
           pairLines({ unattributed: [Object.assign({}, weakEntry, { b: 'CPAPDex' })], applied: [{ node: 'CPAPDex', source: 'pooled' }] }, null, 120)[0]
         )
       );
+      /* R1 (Petrel #21164) — the fit reads the two records of the entry, so the order of the files does
+         not matter. The ring has two records of 20 events, and ECGDex has all 40. The events
+         are irregular: the events of `base` come each 600 s, so a wrong lag also matches them. */
+      var all40 = made(3, 40),
+        h1 = all40.slice(0, 20),
+        h2 = all40.slice(20);
+      var twoRings = function (s1, s2) {
+        var one = oxy(s1, h1),
+          two = oxy(s2, h2);
+        return [
+          ['first record first', fuse([one, two, ecg(0, all40)])],
+          ['second record first', fuse([two, one, ecg(0, all40)])],
+          ['ECGDex first', fuse([ecg(0, all40), one, two])]
+        ];
+      };
+      var agrees = function (f) {
+        return f.clockSkew.unattributed.map(function (u) {
+          /* The lag is on a grid of 30 s, so the legs read it to the nearest 5 min. */
+          return Math.round((u.a === 'OxyDex' ? u.lagSec : -u.lagSec) / 300) * 5 + ' min:' + u.fitAgrees;
+        });
+      };
+      twoRings(-1800, 0).forEach(function (c) {
+        T.eq('one late record and one correct record of a node, ' + c[0] + ': the fit confirms the late one', agrees(c[1]), ['30 min:true']);
+        var line = pairLines(c[1].clockSkew, null, 120).join(' | ');
+        T.ok('…and the page gives its size', /(29|30)\.\d min/.test(line) && !/too few or too weak/.test(line), line);
+      });
+      twoRings(-1800, -3600).forEach(function (c) {
+        T.eq('two records with two delays, ' + c[0] + ': each lag has its own fit', agrees(c[1]).sort(), ['30 min:true', '60 min:true']);
+        var line = pairLines(c[1].clockSkew, null, 120);
+        T.ok('…and one line gives the two sizes', line.length === 1 && /in one record pair, and .* in another/.test(line[0]), line.join(' | '));
+      });
+      /* Two records of 5 events: on each of these nights only one side of the pair has a confident fit. */
+      [
+        [34, 'the first record of the entry'],
+        [1, 'the second record of the entry']
+      ].forEach(function (c) {
+        var ten = made(c[0], 10);
+        var f5 = fuse([oxy(-1800, ten.slice(0, 5)), oxy(0, ten.slice(5)), ecg(0, ten)]);
+        T.eq('the fit of ' + c[1] + ' alone confirms the pair', agrees(f5), ['30 min:true']);
+      });
+      T.eq(
+        'each entry has the place of its two records, and not only their nodes',
+        twoRings(-1800, 0).map(function (c) {
+          var u = c[1].clockSkew.unattributed[0];
+          return [u.aRec, u.bRec].join('-');
+        }),
+        ['0-2', '1-2', '0-1']
+      );
+      var undated = oxy(0, h2);
+      undated.dateUnknown = true;
+      var past = fuse([undated, oxy(-1800, h1), ecg(0, all40)]).clockSkew.unattributed;
+      T.eq('a record with no date in front does not move the places, and the fit still confirms', [past.length, past[0].aRec, past[0].bRec, past[0].fitAgrees], [1, 1, 2, true]);
       /* P5 (Petrel #21029) — two records of one node are not two clocks that disagree. */
       var self = fuse([oxy(0), oxy(1800)]);
       T.eq('two records of one node, 30 min apart: the pair is skewed (control)', self.clockSkew.pairs[0].skewed, true);
