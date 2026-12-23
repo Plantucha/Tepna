@@ -1,7 +1,7 @@
 ---
 bump: patch
 type: fixed
-brief: RESIDUE.md
+brief: none
 ---
 
 ECGDex and PulseDex scale the ULF power by the span of the record, not by the sum of the spectrum. A steady cycle of 120 s sat past the last grid point. The ULF figure then read up to 629 ms² for a true 0. A record with sparse 60 s bins read about half of its true ULF. A record with no finite interval now gives `null` with a reason, not 0.
