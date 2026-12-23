@@ -250,3 +250,12 @@ def test_the_series_carries_why_a_run_ended_early():
     assert heap_series.series({"rows": [], "stopped": halt})["stopped"] == halt
     assert heap_series.series({"rows": []})["stopped"] is None
     assert heap_series.series({})["stopped"] is None
+
+
+def test_the_series_carries_the_planned_count_and_never_a_guess(tmp_path):
+    """Rows short of the plan with no `stopped` is an open run or a daemon stop. An older file never said
+    how many it planned, and a file nobody could read did not either: each is None, not the row count."""
+    assert heap_series.series({"rows": [_row()], "snapshots_planned": 4})["snapshotsPlanned"] == 4
+    assert heap_series.series({"rows": [_row()]})["snapshotsPlanned"] is None
+    assert heap_series.series({})["snapshotsPlanned"] is None
+    assert heap_series.read_heap_series(str(tmp_path / "absent.json"))["snapshotsPlanned"] is None

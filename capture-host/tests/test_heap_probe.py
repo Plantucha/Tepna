@@ -285,6 +285,10 @@ def test_a_stop_MID_window_still_stops_tracing_and_disarms(tmp_path, monkeypatch
     import tracemalloc
 
     assert not tracemalloc.is_tracing() and capture.gc_snapshot()["installed"] is False
+    # The probe did not stop itself, so `stopped` is None as it is for a full run. The planned count is
+    # what tells a reader that this one was cut short.
+    out = json.loads((tmp_path / "captures" / capture.HEAP_PROBE_NAME).read_text())
+    assert (len(out["rows"]), out["snapshots_planned"], out["stopped"]) == (1, 3, None)
 
 
 def test_tracing_started_by_SOMEONE_ELSE_is_left_running(tmp_path, monkeypatch):
@@ -753,6 +757,7 @@ def test_the_probe_STOPS_at_the_third_capture_stall(tmp_path, monkeypatch, caplo
     with caplog.at_level("WARNING"):
         out, polls = _probe_with_stalls(tmp_path, monkeypatch, [["ring"], ["ring", "strap"]])
     assert len(out["rows"]) == 1, "the row taken before the stop stays"
+    assert out["snapshots_planned"] == 4
     assert polls == 7, "six polls of interval 1, then one: the stop does not wait for the snapshot"
     at = out["stopped"].pop("at")
     assert capture._dt.datetime.fromisoformat(at), "the stop carries a stamp"
@@ -763,7 +768,7 @@ def test_the_probe_STOPS_at_the_third_capture_stall(tmp_path, monkeypatch, caplo
 
 def test_two_stalls_do_not_stop_it(tmp_path, monkeypatch, _no_retries):
     out, _ = _probe_with_stalls(tmp_path, monkeypatch, [["ring"], ["ring"]], snapshots=3)
-    assert len(out["rows"]) == 3 and out["stopped"] is None
+    assert len(out["rows"]) == out["snapshots_planned"] == 3 and out["stopped"] is None
 
 
 def test_a_stall_BEFORE_tracing_does_not_count(tmp_path, monkeypatch, _no_retries):

@@ -15713,12 +15713,15 @@ def heap_stall_stop(base: dict[str, int]) -> dict | None:
     return {"reason": "capture-stalls", "limit": _HEAP_STALL_LIMIT, "stalls": since}
 
 
-def _write_heap_report(path: str, rows: list, stopped: dict | None) -> None:
-    """The whole report, atomically. `stopped` is None for a run that is still open or ran to its end."""
+def _write_heap_report(path: str, rows: list, planned: int, stopped: dict | None) -> None:
+    """The whole report, atomically. `stopped` is None unless the probe stopped ITSELF. `planned` is the
+    number of snapshots the run was to take: fewer rows than that, with no `stopped`, is a run that is
+    still open or that the daemon's end cut short, and only an equal count is a full run."""
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path + ".tmp", "w") as _f:
-            json.dump({"schema": "tepna.heap-probe/1", "rows": rows, "stopped": stopped}, _f, indent=2)
+            doc = {"schema": "tepna.heap-probe/1", "snapshots_planned": planned, "rows": rows, "stopped": stopped}
+            json.dump(doc, _f, indent=2)
         os.replace(path + ".tmp", path)  # atomic — Wren reads this while the window is open
     except Exception as _e:  # noqa: BLE001 — evidence never takes capture down
         log.warning("heap probe: could not write %s: %r", path, _e)
@@ -15833,7 +15836,7 @@ async def heap_probe(cfg: dict, root: str):
             # holds the loop, and the loop is what the streams need back. The rows so far stay.
             halt = heap_stall_stop(stall_base)
             if halt is not None:
-                _write_heap_report(path, rows, {"at": _now().isoformat(timespec="seconds"), **halt})
+                _write_heap_report(path, rows, snapshots, {"at": _now().isoformat(timespec="seconds"), **halt})
                 log.warning(
                     "heap probe: STOPPED at %d capture stall(s) %s — %d of %d snapshot(s) taken, no re-arm",
                     sum(halt["stalls"].values()),
@@ -15860,7 +15863,7 @@ async def heap_probe(cfg: dict, root: str):
                     live_streams=_live_streams(),
                 )
             )
-            _write_heap_report(path, rows, None)
+            _write_heap_report(path, rows, snapshots, None)
             log.info(
                 "heap probe: snapshot %d/%d — %.1f MB traced, %d gc-tracked objects, %d growth rows",
                 i + 1,
