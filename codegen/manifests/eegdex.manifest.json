@@ -7,7 +7,7 @@
   "accentHex": "#B98AFF",
   "version": "0.1.0",
   "description": "Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.",
-  "warning": "EEGDex is a shipped node: the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute three metrics of this guide (% Contact, FAA and Calm), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.",
+  "warning": "EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute three metrics of this guide (% Contact, FAA and Calm), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.",
 
   "dataModel": {
     "fields": {
