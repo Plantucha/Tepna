@@ -745,7 +745,7 @@
        is the count the interval rests on; `n` stays the count of rows. */
     var pat = p.nClusters != null ? p.nClusters : p.nGroups != null ? p.nGroups : null;
     return {
-      r: +p.r.toFixed(3),
+      r: p.r == null ? null : +p.r.toFixed(3), // §∅ — an absent input value leaves no r (`value-absent`)
       n: p.n,
       nPatients: pat,
       ci: p.lo != null && p.hi != null ? [+p.lo.toFixed(3), +p.hi.toFixed(3)] : null,

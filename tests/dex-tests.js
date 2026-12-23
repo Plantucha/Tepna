@@ -151325,6 +151325,11 @@
       var holed = ids.slice();
       holed[5] = null;
       T.eq('§∅ · one absent id refuses — a null is not a patient', S.olsFit(yc, Xc, { clusters: holed }).inferenceReason, 'cluster-id-absent');
+      var nanIds = ids.slice();
+      nanIds[5] = NaN;
+      nanIds[6] = NaN;
+      var fNaN = S.olsFit(yc, Xc, { clusters: nanIds });
+      T.eq('§∅ · a NaN id refuses too — the rows with no id are not one patient (Osprey #20018)', [fNaN.inferenceReason, fNaN.nClusters, fNaN.se[0]], ['cluster-id-absent', null, null]);
       var two = ids.map(function (s, i) {
         return i < 16 ? 'a' : 'b';
       });
@@ -151365,6 +151370,42 @@
       pid2[3] = null;
       T.eq('§∅ · an absent patient id refuses the interval', S.pearsonClusterCI(px, py, pid2).ciReason, 'cluster-id-absent');
       T.eq('§∅ · an id list of the wrong length refuses the interval', S.pearsonClusterCI(px, py, pid.slice(1)).ciReason, 'cluster-ids-mismatch');
+      /* Osprey #20018 items 1 to 4: four inputs that gave a number where a refusal was owed. */
+      var pidNaN = pid.slice();
+      for (var qn = 0; qn < 5; qn++) pidNaN[qn] = NaN;
+      var cNaN = S.pearsonClusterCI(px, py, pidNaN, { seed: 1 });
+      T.eq('§∅ · a NaN patient id is an absent id, never one more patient', [cNaN.ciReason, cNaN.nClusters, cNaN.lo], ['cluster-id-absent', null, null]);
+      var pidE = pid.slice();
+      pidE[3] = '';
+      T.eq('§∅ · …and so is an empty id', S.pearsonClusterCI(px, py, pidE).ciReason, 'cluster-id-absent');
+      T.eq('the id test: null, undefined, NaN and an empty string are absent; 0 and a name are ids', [null, undefined, NaN, '', 0, 'p0', 7].map(S.clusterIdAbsent), [
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false
+      ]);
+      var oneDraw = S.pearsonClusterCI(px, py, pid, { B: 1 }),
+        lowDraw = S.pearsonClusterCI(px, py, pid, { B: S.PEARSON_DRAWS_MIN - 1 }),
+        minDraw = S.pearsonClusterCI(px, py, pid, { B: S.PEARSON_DRAWS_MIN }),
+        halfDraw = S.pearsonClusterCI(px, py, pid, { B: 500.5 });
+      T.eq('§∅ · one draw is no interval: null with a reason that names the draws', [oneDraw.lo, oneDraw.hi, oneDraw.ciReason, oneDraw.B, oneDraw.r != null], [null, null, 'too-few-draws', 1, true]);
+      T.eq(
+        '…the floor is ' + S.PEARSON_DRAWS_MIN + ' draws: one under it refuses, the floor itself gives an interval',
+        [lowDraw.ciReason, minDraw.ciReason, minDraw.lo != null, minDraw.B],
+        ['too-few-draws', null, true, 200]
+      );
+      T.eq('…and a draw count that is no whole number refuses', [halfDraw.ciReason, S.pearsonClusterCI(px, py, pid, { B: 0 }).ciReason], ['too-few-draws', 'too-few-draws']);
+      var pxNull = px.slice(),
+        pyNaN = py.slice();
+      pxNull[2] = null;
+      pyNaN[9] = NaN;
+      var vA = S.pearsonClusterCI(pxNull, py, pid),
+        vB = S.pearsonClusterCI(px, pyNaN, pid);
+      T.eq('§∅ · a null x is no 0: no r, no interval, and the reason names the absent value', [vA.r, vA.lo, vA.hi, vA.ciReason, vA.n], [null, null, null, 'value-absent', 70]);
+      T.eq('§∅ · a NaN y refuses under the same name, not as degenerate resamples', [vB.r, vB.ciReason], [null, 'value-absent']);
       // within-patient r: the centring spent one mean for each patient
       var wg = S.pearsonCI(px, py, { groups: 14 });
       var zw = 0.5 * Math.log((1 + wg.r) / (1 - wg.r)),
@@ -151374,6 +151415,22 @@
       T.ok('…so it is wider than the interval over n − 3', wg.hi - wg.lo > plain.hi - plain.lo);
       var tight = S.pearsonCI(px.slice(0, 16), py.slice(0, 16), { groups: 14 });
       T.eq('§∅ · 16 rows of 14 patients leave nothing: the interval is null with a reason', [tight.lo, tight.hi, tight.ciReason], [null, null, 'too-few-rows']);
+      var badG = [-5, 0, 2.5, '14'].map(function (g) {
+        var o = S.pearsonCI(px, py, { groups: g });
+        return [o.lo, o.hi, o.ciReason, o.r === plain.r];
+      });
+      T.eq(
+        '§∅ · a group count that is no whole number from 1 up gives the r and no interval',
+        badG,
+        [-5, 0, 2.5, '14'].map(function () {
+          return [null, null, 'groups-out-of-range', true];
+        })
+      );
+      T.eq(
+        '…and 1 group and n − 3 groups are inside the range',
+        [S.pearsonCI(px, py, { groups: 1 }).ciReason, S.pearsonCI(px, py, { groups: 67 }).ciReason, S.pearsonCI(px, py, { groups: 68 }).ciReason],
+        [null, null, 'too-few-rows']
+      );
       var ga = S.seededRng(1),
         gb = S.seededRng(1);
       T.eq('the seeded generator is the same sequence each time', [ga(), ga(), ga()], [gb(), gb(), gb()]);

@@ -383,7 +383,7 @@
   /* A checkpoint written before the rows held the patient cannot give a standard error by patient,
      so it is not resumed: the run starts again. */
   function ptsHaveIds(pts) {
-    for (var i = 0; i < pts.length; i++) if (!pts[i] || pts[i].id == null) return false;
+    for (var i = 0; i < pts.length; i++) if (!pts[i] || AnalysisStats.clusterIdAbsent(pts[i].id)) return false;
     return true;
   }
   function sevOf(a) {

@@ -1410,15 +1410,18 @@
     var z = Math.atanh(r),
       k = opts && opts.groups != null ? opts.groups : null;
     if (k != null) {
-      var dfz = n - k - 2,
-        seG = dfz >= 1 ? 1 / Math.sqrt(dfz) : null;
+      /* A group count that is no whole number from 1 up is no count of means: with −5 the interval
+         came out NARROWER than the plain one (Osprey #20018 item 3). The r stands, the interval is null. */
+      var kOk = Math.floor(k) === k && k >= 1,
+        dfz = kOk ? n - k - 2 : null,
+        seG = kOk && dfz >= 1 ? 1 / Math.sqrt(dfz) : null;
       return {
         r: r,
         n: n,
         nGroups: k,
         lo: seG == null ? null : Math.tanh(z - 1.96 * seG),
         hi: seG == null ? null : Math.tanh(z + 1.96 * seG),
-        ciReason: seG == null ? 'too-few-rows' : null,
+        ciReason: !kOk ? 'groups-out-of-range' : seG == null ? 'too-few-rows' : null,
         slope: sxy / sxx,
         mx: mx,
         my: my
@@ -1445,7 +1448,24 @@
      `opts.seed` (default 1) are in the result. Under `PEARSON_CLUSTER_MIN` clusters the r stands
      and the interval is null with `ciReason`: a percentile of so few distinct draws is no interval. */
   var PEARSON_CLUSTER_MIN = 10;
+  /* Under this many draws the 2.5th percentile is one of the lowest five values, and one draw gives
+     an interval of width zero (Osprey #20018 item 2). */
+  var PEARSON_DRAWS_MIN = 200;
+  /* §∅ — a cluster id that names nobody. `NaN == null` is false, so eight rows with a NaN id counted
+     as ONE patient (Osprey #20018 item 1). An empty string names nobody either. */
+  function clusterIdAbsent(v) {
+    return v == null || v === '' || (typeof v === 'number' && !isFinite(v));
+  }
   function pearsonClusterCI(xs, ys, ids, opts) {
+    /* §∅ — an absent x or y is no 0. The cluster sums below would take `null` as 0, and a NaN ended
+       as `degenerate-resamples`, a borrowed reason (Osprey #20018 item 4). No r either: the pooled
+       r would hold the same 0. */
+    if (ys && xs.length === ys.length && xs.length >= 3) {
+      for (var f = 0; f < xs.length; f++) {
+        if (typeof xs[f] !== 'number' || !isFinite(xs[f]) || typeof ys[f] !== 'number' || !isFinite(ys[f]))
+          return { r: null, n: xs.length, nClusters: null, lo: null, hi: null, ciBasis: 'cluster-bootstrap', ciReason: 'value-absent', B: null, seed: null, slope: null, mx: null, my: null };
+      }
+    }
     var base = pearsonCI(xs, ys);
     if (!base) return null;
     var out = { r: base.r, n: base.n, nClusters: null, lo: null, hi: null, ciBasis: 'cluster-bootstrap', ciReason: null, B: null, seed: null, slope: base.slope, mx: base.mx, my: base.my };
@@ -1456,7 +1476,7 @@
     var map = new Map(),
       i;
     for (i = 0; i < xs.length; i++) {
-      if (ids[i] == null) {
+      if (clusterIdAbsent(ids[i])) {
         out.ciReason = 'cluster-id-absent';
         return out;
       }
@@ -1479,9 +1499,14 @@
       out.ciReason = 'too-few-clusters';
       return out;
     }
-    var B = opts && opts.B ? opts.B : 2000,
-      seed = opts && opts.seed != null ? opts.seed : 1,
-      rnd = seededRng(seed),
+    var B = opts && opts.B != null ? opts.B : 2000,
+      seed = opts && opts.seed != null ? opts.seed : 1;
+    if (!(Math.floor(B) === B && B >= PEARSON_DRAWS_MIN)) {
+      out.B = B;
+      out.ciReason = 'too-few-draws';
+      return out;
+    }
+    var rnd = seededRng(seed),
       rs = [];
     for (var b = 0; b < B; b++) {
       var t = [0, 0, 0, 0, 0, 0];
@@ -1767,7 +1792,7 @@
     if (!ids || ids.length !== n) return { reason: 'cluster-ids-mismatch' };
     var groups = new Map();
     for (i = 0; i < n; i++) {
-      if (ids[i] == null) return { reason: 'cluster-id-absent' };
+      if (clusterIdAbsent(ids[i])) return { reason: 'cluster-id-absent' };
       var g = groups.get(ids[i]);
       if (!g) {
         g = [];
@@ -2123,6 +2148,8 @@
     pearsonCI: pearsonCI,
     pearsonClusterCI: pearsonClusterCI,
     PEARSON_CLUSTER_MIN: PEARSON_CLUSTER_MIN,
+    PEARSON_DRAWS_MIN: PEARSON_DRAWS_MIN,
+    clusterIdAbsent: clusterIdAbsent,
     seededRng: seededRng,
     partialCorr: partialCorr,
     // regression
