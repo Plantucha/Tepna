@@ -37,7 +37,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 
@@ -94,6 +94,9 @@ class Presence:
     sightings: int
     last_seen: float | None
     reason: str
+    # Seconds since `last_seen` in which NO window listened (a failed scan). They are not silence of
+    # the ring, so `observe` takes them out of the quiet time (board #19406, U24-3).
+    unheard_s: float = 0.0
 
 
 def is_expected_ring(addr: str | None, configured: str | None) -> bool:
@@ -145,12 +148,27 @@ def observe(
         # Nothing seen and nothing ever seen. This is NOT absence: with no prior sighting there is no
         # window to have elapsed, so the honest answer is that we do not know.
         return Presence(_P.UNKNOWN, 0, None, "no advertisement yet — no observation to report")
-    quiet = now - prev.last_seen
+    quiet = now - prev.last_seen - prev.unheard_s
     if quiet >= absent_after_s:
-        return Presence(_P.ABSENT, 0, prev.last_seen, f"silent {quiet:.0f}s ≥ {absent_after_s:.0f}s")
+        return Presence(_P.ABSENT, 0, prev.last_seen, f"silent {quiet:.0f}s ≥ {absent_after_s:.0f}s", prev.unheard_s)
     return Presence(
-        prev.state, prev.sightings, prev.last_seen, f"silent {quiet:.0f}s < {absent_after_s:.0f}s — tolerating the gap"
+        prev.state,
+        prev.sightings,
+        prev.last_seen,
+        f"silent {quiet:.0f}s < {absent_after_s:.0f}s — tolerating the gap",
+        prev.unheard_s,
     )
+
+
+def not_listened(prev: Presence, seconds: float) -> Presence:
+    """`prev` after `seconds` in which no window listened. PURE.
+
+    Silence comes only from a window that listened. A failed scan heard neither the ring nor its
+    absence, so its time must not count toward `absent_after_s`. An observation with no sighting has
+    no quiet time to correct and comes back unchanged."""
+    if prev.last_seen is None:
+        return prev
+    return replace(prev, unheard_s=prev.unheard_s + max(0.0, seconds))
 
 
 # ── §6 / §11 / §12 · THE CONNECTION BUDGET ───────────────────────────────────────────────────────────
@@ -322,6 +340,21 @@ def passive_refusal(exc: object) -> str | None:
     return "passive"
 
 
+def harvest_raw(cfg: dict):
+    """The value under `o2ring.presence_harvest` as the config holds it; None when absent. PURE."""
+    ocfg = cfg.get("o2ring")
+    return ocfg.get("presence_harvest") if isinstance(ocfg, dict) else None
+
+
+def harvest_cfg(cfg: dict) -> dict:
+    """The `o2ring.presence_harvest` mapping, or `{}` when it is absent or is no mapping. PURE.
+
+    ONE reader for the three places that need the block, so a value of a wrong shape cannot raise in
+    one of them after `arming` has already named it."""
+    raw = harvest_raw(cfg)
+    return raw if isinstance(raw, dict) else {}
+
+
 def arming(cfg: dict) -> Arming:
     """Read `o2ring.presence_harvest` — default OFF, NEVER inherited (§21). PURE.
 
@@ -332,7 +365,22 @@ def arming(cfg: dict) -> Arming:
     🔴 It always returns a reason, armed or not. `autopull_arming` exists because a path had never
     armed and NOTHING SAID SO — 0 `armed` lines against 312 poller lines — and no gate can observe a
     line that was never printed."""
-    pcfg = (cfg.get("o2ring", {}) or {}).get("presence_harvest", {}) or {}
+    raw = harvest_raw(cfg)
+    if raw is not None and not isinstance(raw, dict):
+        # `presence_harvest: true` raised AttributeError in the daemon start (board #19406, U24 N3).
+        # A falsy value (`false`, `0`, `[]`) is a person who wanted OFF: the reason must not tell them
+        # to turn it on (board #20330 S3). It stays OFF and names the form that states OFF.
+        hint = (
+            "(write `presence_harvest: {enabled: true}`)"
+            if raw
+            else "(it stays off; the mapping form of off is `presence_harvest: {enabled: false}`)"
+        )
+        return Arming(
+            False,
+            False,
+            f"o2ring.presence_harvest is a {type(raw).__name__}, not a mapping -> OFF {hint}",
+        )
+    pcfg = harvest_cfg(cfg)
     if not pcfg.get("enabled"):
         return Arming(
             False,

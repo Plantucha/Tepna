@@ -972,3 +972,39 @@ def test_an_archive_copy_of_a_recordless_outbox_seal_is_UNREFERENCED(tmp_path):
     open(sp + ".verdict.json", "wb").write(rec)
     states, why = SA.audit(os.path.dirname(sp), [str(arch)], key_dir=kd)
     assert why is None and states[cp]["state"] == "verified" and states[cp]["how"] == "hash"
+
+
+# ── the state is written last (board #19406, U24-2) ─────────────────────────────────────────────────
+def _audit_file(cfg, name):
+    return os.path.join(cfg["root"], SA.AUDIT_DIR, name)
+
+
+def test_a_run_that_cannot_write_its_log_keeps_the_old_state_and_reports_again(tmp_path):
+    cfg, seal = _box(tmp_path)
+    assert SA.run(cfg)[0]["status"] == "PASS"
+    _flip(seal)
+    log = _audit_file(cfg, "log.jsonl")
+    os.remove(log)
+    os.mkdir(log)  # the append now raises
+    with pytest.raises(OSError):
+        SA.run(cfg)
+    state = json.load(open(_audit_file(cfg, "state.json")))
+    assert state["seals"][seal]["state"] == "verified", "the refusal must not be in the state before its report"
+    assert json.load(open(_audit_file(cfg, "latest.verdict.json")))["status"] == "FAIL"
+    os.rmdir(log)
+    obj, moved = SA.run(cfg)
+    assert obj["status"] == "FAIL"
+    assert [(m["event"], m["state"]) for m in moved] == [("changed", "refused")]
+    assert [c["seal"] for c in _log(cfg)[-1]["changes"]] == [seal]
+    assert json.load(open(_audit_file(cfg, "state.json")))["seals"][seal]["state"] == "refused"
+    assert SA.run(cfg)[1] == [], "reported one time, then the state holds it"
+
+
+@pytest.mark.parametrize("stored", ["[]", '"text"', '{"seals": []}', '{"seals": {"SEAL": "text"}}'])
+def test_a_state_file_of_a_wrong_shape_reads_every_seal_as_new(tmp_path, stored):
+    cfg, seal = _box(tmp_path)
+    os.makedirs(os.path.join(cfg["root"], SA.AUDIT_DIR), exist_ok=True)
+    with open(_audit_file(cfg, "state.json"), "w") as fh:
+        fh.write(stored.replace("SEAL", seal))
+    obj, moved = SA.run(cfg)
+    assert obj["status"] == "PASS" and [(m["seal"], m["event"]) for m in moved] == [(seal, "new")]
