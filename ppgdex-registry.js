@@ -915,7 +915,10 @@
     /* SDNN had two limit pairs: from 50 and from 30 on the tile and the table, above 50 and above 35
        on the hero and the bench card. One pair now, read by `PPGProfile.sdnnBand` (Lark M1, #20332). */
     sdnn: { label: 'SDNN', unit: 'ms', ok: 50, warn: 30, else: 'bad' },
-    rmssd: { label: 'rMSSD', unit: 'ms', ok: 30, warn: 20, else: 'bad', withAge: 'ok at the age-expected value, warn above 0.7 of it' },
+    /* The rMSSD has NO flat limit. Its only grade is the value against the age norm, in
+       `PPGProfile.rmssdGrade`; with no entered age it takes no grade. The pair 30 and 20 stood here
+       until the HRV Score left the page, and after that no line read it (Tern #20964). */
+    rmssd: { label: 'rMSSD', unit: 'ms', else: 'bad', withAge: 'ok at the age-expected value, warn above 0.7 of it' },
     dfa1: { label: 'DFA α1', unit: '', okLo: 0.9, okHi: 1.2, else: 'warn' }
   };
   global.PPG_REGISTRY = PPG_REGISTRY;

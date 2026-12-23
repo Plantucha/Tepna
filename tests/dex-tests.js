@@ -66458,7 +66458,8 @@
         T.eq('SDNN · the page picks the value at no other place', has('r.sdnnRobust != null ? r.sdnnRobust : r.sdnn'), 0);
       }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
-      T.eq('rMSSD · no site of the app grades it against a flat limit', has('sc(r.rmssd') + has('r.rmssd >= ' + B.rmssd.ok), 0);
+      T.eq('rMSSD · no site of the app grades it against a flat limit', has('sc(r.rmssd') + (app.match(/r\.rmssd >=? \d/g) || []).length, 0);
+      T.eq('rMSSD · the band table states no flat limit, only the rule of the age norm', [String(B.rmssd.ok), String(B.rmssd.warn), typeof B.rmssd.withAge].join(), 'undefined,undefined,string');
       const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
       T.ok('CONTROL · the app grades DFA α1 at 2 sites', nDf === 2, 'n=' + nDf);
       T.eq('DFA α1 · each site reads the range of the table', has('r.dfa1 >= ' + B.dfa1.okLo + ' && r.dfa1 <= ' + B.dfa1.okHi + " ? 'ok' : 'warn'"), nDf);
