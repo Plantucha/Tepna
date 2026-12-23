@@ -16,6 +16,7 @@ import asyncio
 import datetime as _dt
 import os
 import pathlib
+import re
 
 import pytest
 
@@ -577,6 +578,33 @@ def test_read_state_stamps_the_timebase_decision(monkeypatch):
     assert st["trust"] == "disciplined", "the age limits the RATE; absolute trust keeps its own rule"
 
 
+def test_an_unreadable_chrony_ref_time_is_named_in_the_reason(monkeypatch):
+    """chrony answered, and its time did not parse. The check did not run, so the reason must say so."""
+    bad = re.sub(r"(?m)^(Ref time[^:]*:).*$", r"\1 ???", CHRONY_TRACKING)
+    assert bad != CHRONY_TRACKING
+
+    async def via_chrony(*args, timeout=4.0):
+        if "show-timesync" in args:
+            return 0, ""
+        return (0, bad) if args[0] == "chronyc" else (0, "NTP=yes\nNTPSynchronized=yes\n")
+
+    monkeypatch.setattr(hc, "_run", via_chrony)
+    st = _run(hc.read_state())
+    assert st["time_source"] == "chrony"
+    assert st["reference_age_s"] is None
+    d = hc.timebase_decision(st)
+    assert d["timebase"] == "host-disciplined"
+    assert "reference age n/a" in d["reason"]
+
+
+def test_the_age_bar_is_three_polls_of_the_clock_helper():
+    """The bar and the helper's default poll live in two files; one lost poll must not cost a file its axis."""
+    helper = (pathlib.Path(__file__).resolve().parent.parent / "tepna-clock.sh").read_text(encoding="utf-8")
+    m = re.search(r'maxpoll="\$\{1:-(\d+)\}"', helper)
+    assert m, "the default poll of the helper moved"
+    assert hc.TIMEBASE_MAX_REFERENCE_AGE_S == 3 * int(m.group(1))
+
+
 def test_the_reference_age_counts_whole_seconds_and_keeps_its_sign():
     now = _dt.datetime(2026, 7, 26, 1, 7, 19, 999999, tzinfo=_dt.timezone.utc)
     assert hc.reference_age_s("2026-07-26T01:07:19Z", now) == 0, "the same second is 0, whatever the fraction"
@@ -595,14 +623,16 @@ def test_the_clock_of_the_age_is_utc():
 def test_timebase_refuses_an_old_reference_and_one_from_the_future():
     """A reference that stopped days ago left the same stratum and the same skew, and the host kept the rate."""
     limit = hc.TIMEBASE_MAX_REFERENCE_AGE_S
-    assert limit == 3600
+    assert limit == 6144, "three polls at the longest default poll of the clock helper"
     for age in (None, 0, 16, limit):
         d = hc.timebase_decision({**_disc(1, 0.35), "reference_age_s": age})
         assert d["timebase"] == "host-disciplined", (age, d)
+        want = ", reference age n/a" if age is None else ""
+        assert d["reason"] == f"stratum-1 reference, skew 0.35 ppm{want} — host rate trusted", (age, d)
     old = hc.timebase_decision({**_disc(1, 0.35), "reference_age_s": limit + 1})
     assert old == {
         "timebase": "device-crystal",
-        "reason": "the last reference update is 3601 s old, above the 3600 s bar — device crystal",
+        "reason": "the last reference update is 6145 s old, above the 6144 s bar — device crystal",
     }
     ahead = hc.timebase_decision({**_disc(1, 0.35), "reference_age_s": -1})
     assert ahead == {

@@ -37,11 +37,13 @@ TIMEBASE_MAX_STRATUM = 1
 # (timesyncd, or chrony not yet settled) ⇒ decided on stratum alone — a stratum-1 source is rate-accurate
 # by construction, so its absence is not held against it.
 TIMEBASE_MAX_SKEW_PPM = 1.0
-# The oldest reference update that still earns the host RATE. The longest default poll of chrony is 1024 s,
-# so one hour is three polls with no accepted update. After that the box runs on its own oscillator, and
-# the skew that chrony reports is the bound of an old measurement. An absent age (timesyncd) is not held
-# against the source, the same rule as an absent skew. The absolute-time trust does not read this limit.
-TIMEBASE_MAX_REFERENCE_AGE_S = 3600
+# The oldest reference update that still earns the host RATE: three polls with no accepted update, at the
+# longest poll that this box sets by default (2048 s, `tepna-clock.sh ntp`; the default of chrony itself is
+# 1024 s). After that the box runs on its own oscillator, and the skew that chrony reports is the bound of
+# an old measurement. An operator who sets a longer poll can thus lose the host rate between two polls,
+# which falls to the safe floor. An absent age is not held against the source, the same rule as an absent
+# skew, and the reason names it. The absolute-time trust does not read this limit.
+TIMEBASE_MAX_REFERENCE_AGE_S = 3 * 2048
 # systemd reports `Ignored=yes` when it received a reply but REFUSED it (root distance too large, etc).
 # A refused packet is not a sync, no matter how healthy the rest of the line looks.
 
@@ -314,7 +316,10 @@ def timebase_decision(state: dict) -> dict:
         }
     return {
         "timebase": "host-disciplined",
-        "reason": (f"stratum-{st} reference, skew {'n/a' if skew is None else str(skew) + ' ppm'} — host rate trusted"),
+        "reason": (
+            f"stratum-{st} reference, skew {'n/a' if skew is None else str(skew) + ' ppm'}"
+            f"{', reference age n/a' if age is None else ''} — host rate trusted"
+        ),
     }
 
 
