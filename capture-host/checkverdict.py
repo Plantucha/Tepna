@@ -51,7 +51,8 @@ provenance rule protects is kept rather than waived: the external tool that can 
 and that abort is exactly what exit 2 carries (NO_COUNT ⇒ UNKNOWN, never FAIL). A conviction (exit 1)
 therefore always rests on a count mypy actually printed.
 
-Aggregation is §3d's precedence, not a vote: FAIL > UNKNOWN > PASS, and `checked = 0` is NOT_RUN. The
+Aggregation is §3d's precedence, not a vote: FAIL > SHORTFALL > UNKNOWN > PASS, and
+`checked = 0` is NOT_RUN. The
 advisory legs (mypy · devfloors; `format` left the set on 2026-10-05 and blocks now) are NOT in the
 population — they cannot fail the run — and ride along in `result.advisory` as the `advisory-state`
 tokens `check.sh` already prints. mypy keeps its advisory ROW and its token: the blocking child
@@ -130,8 +131,8 @@ def _object_status(name: str, rc: int, obj: dict | None) -> tuple[str, str]:
         return "UNKNOWN", f"exit {rc} — its object is not a valid tepna.verdict/1 ({e})"
     if obj["gate"] != ADOPTED_OURS[name]:
         return "UNKNOWN", f"exit {rc} — the object is gate {obj['gate']!r}, not {ADOPTED_OURS[name]!r}"
-    if obj["status"] == "PASS" and rc != 0:
-        return "UNKNOWN", f"exit {rc} contradicts its own PASS object"
+    if obj["status"] in ("PASS", "NOT_APPLICABLE") and rc != 0:
+        return "UNKNOWN", f"exit {rc} contradicts its own {obj['status']} object"
     return obj["status"], f"exit {rc} — its own object: {obj['status']}"
 
 
@@ -159,22 +160,30 @@ def child_status(name: str, rc: int, obj: dict | None = None) -> tuple[str, str]
 def aggregate(
     children: dict[str, int], advisory: dict[str, str] | None = None, objects: dict[str, dict | None] | None = None
 ) -> dict:
-    """§3d over `{child: exit code}` (and `objects`, the adopted children's own objects): FAIL > UNKNOWN >
-    PASS; NOT_RUN children are excluded and make the run UNKNOWN (no invocation of check.sh declares an
+    """§3d over `{child: exit code}` (and `objects`, the adopted children's own objects): FAIL >
+    SHORTFALL > UNKNOWN (UNDERPOWERED reads the same) > PASS; a NOT_APPLICABLE child is checked and not
+    binding, so it never blocks a PASS and `result.notApplicable` names it; NOT_RUN children are excluded and make the run UNKNOWN (no invocation of check.sh declares an
     exclusion); no child examined ⇒ NOT_RUN. PURE."""
     objs = objects or {}
     rows = {name: child_status(name, rc, objs.get(name)) for name, rc in children.items()}
     statuses = {name: st for name, (st, _) in rows.items()}
     not_run = [n for n, st in statuses.items() if st == "NOT_RUN"]
     failed = [n for n, st in statuses.items() if st == "FAIL"]
-    unknown = [n for n, st in statuses.items() if st == "UNKNOWN"]
+    shortfall = [n for n, st in statuses.items() if st == "SHORTFALL"]
+    not_applicable = [n for n, st in statuses.items() if st == "NOT_APPLICABLE"]
+    # U27-1 (Dipper #19466): `verdict.py` permits seven statuses, and lists of FAIL, UNKNOWN and NOT_RUN let
+    # SHORTFALL and UNDERPOWERED fall through to PASS. The table of §3d places each one, and a status that
+    # it does not name counts as undecided, so a new word can never read green here.
+    unknown = [n for n in statuses if statuses[n] not in ("PASS", "FAIL", "NOT_RUN", "SHORTFALL", "NOT_APPLICABLE")]
     n = len(children)
     pop = {"checked": n - len(not_run), "eligible": n, "excluded": len(not_run)}
     result = {
         "children": n,
         "pass": sum(1 for st in statuses.values() if st == "PASS"),
         "fail": len(failed),
+        "shortfall": len(shortfall),
         "unknown": len(unknown),
+        "notApplicable": not_applicable,
         "notRun": len(not_run),
         "firstFailure": failed[0] if failed else None,
         "exitCodes": dict(children),
@@ -204,6 +213,17 @@ def aggregate(
             evidence=ev,
             tool=TOOL,
             reason=f"{len(failed)} of {n} children failed — {detail(failed)}",
+        )
+    if shortfall:
+        return VD.make(
+            gate=GATE,
+            status="SHORTFALL",
+            population=pop,
+            criterion=CRITERION,
+            result=result,
+            evidence=ev,
+            tool=TOOL,
+            reason=f"{len(shortfall)} of {n} children fell short — {detail(shortfall)}",
         )
     if unknown or not_run:
         return VD.make(
