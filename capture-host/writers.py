@@ -1355,7 +1355,7 @@ class _SeamSidecar:
             # night's H10 ECGSEAMS carried no header while the Verity's did.
             # Detected HERE and not in __init__ because open time is the only moment the answer is
             # knowable: the file may be created between construction and the first sample.
-            resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0
+            resumed = torn_tail.cut_torn_tail(self.path)  # a torn last row must not fuse with the next one
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
                 # The file reproduces itself: a consumer reads the bound that PRODUCED these rows
@@ -1604,8 +1604,8 @@ class _RunSidecar:
         # before the 64 KB buffer flushed leaves exactly that — and the inherited `True` then opens
         # "a" and skips the header, leaving a sidecar that never states its own rule. Two different
         # files; only this one's size answers the question about this one.
-        resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0
         try:
+            resumed = torn_tail.cut_torn_tail(self.path)  # the next line can be the close line, so it must not fuse
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
                 # The comment carries the RULE, so a reader never has to infer it from the rows —
@@ -2040,8 +2040,8 @@ class _CounterGapSidecar(_RunSidecar):
         self.errors = 0  # swallowed exceptions, named on the final line
         self.steps = 0  # counter steps examined
         self.unexamined = 0  # frames with no previous trusted counter to step from
-        resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0  # the file's own size decides
         try:
+            resumed = torn_tail.cut_torn_tail(self.path)  # the file's own lines decide
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
                 basis = COUNTER_GAP_BASIS.get(stream, "packet-counter")
@@ -2122,8 +2122,8 @@ class _ClockGapSidecar(_RunSidecar):
         self.unexamined = 0  # rows with no previous stamp to step from (the first row, a resume)
         self.backward = 0  # a stamp earlier than the one before it: never a gap, and never nothing
         self._prev_ms: float | None = None
-        resumed = os.path.exists(self.path) and os.path.getsize(self.path) > 0  # the file's own size decides
         try:
+            resumed = torn_tail.cut_torn_tail(self.path)  # the file's own lines decide
             self._fh = open(self.path, "a" if resumed else "w", buffering=1 << 16, newline="\n")
             if not resumed:
                 self._fh.write(
@@ -2304,7 +2304,7 @@ class StreamWriter:
             if rr_path == path:  # path lacks the "_HR." token — never collide with it
                 base, dot, ext = path.rpartition(".")
                 rr_path = f"{base}_RR.{ext}" if dot else path + "_RR"
-            _rr_resume = self.resumed and os.path.exists(rr_path) and os.path.getsize(rr_path) > 0
+            _rr_resume = self.resumed and torn_tail.cut_torn_tail(rr_path)
             self._rr_fh = open(rr_path, "a" if _rr_resume else "w", buffering=1 << 20, newline="\n")
             if not _rr_resume:
                 self._rr_fh.write(self.HEADERS["rr"] + "\n")

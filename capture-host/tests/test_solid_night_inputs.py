@@ -4446,18 +4446,43 @@ def test_a_SESSION_ON_THE_AIR_owes_no_close_line_yet(tmp_path, monkeypatch):
     assert "has no close line" in si.validity(str(tmp_path), "VeritySense")["reason"]
 
 
+def test_a_REPORTED_ERROR_refuses_a_session_that_is_still_ON_THE_AIR(tmp_path, monkeypatch):
+    """A later episode only adds to the error sum, so no wait clears it (#20011). A count that differs can
+    be the old close line of a resumed file, and a missing close line can still come: both wait."""
+    monkeypatch.setattr(si, "SIDECAR_LIVE_S", 1e9)
+    _session(tmp_path, "20261004190825", rows=5)
+    head = _OPEN + "# runs=0 errors=0 examined=2 channels=1\n"
+    assert _judge(tmp_path, head)["status"] == "PASS"
+    assert _judge(tmp_path, head + "# runs=0 errors=3 examined=3 channels=1\n") == {
+        "status": "UNKNOWN",
+        "reason": f"`{_PPG_BASE}RUNS.txt` reports errors=3, so spans can be missing from it",
+    }
+    rows = si._wr._existing_rows
+    monkeypatch.setattr(si._wr, "_existing_rows", lambda path: None if "213000" in path else rows(path))
+    assert _judge(tmp_path, head)["status"] == "PASS", "rows that cannot be counted now can be counted later"
+
+
 def test_a_SIDECAR_WHOSE_STREAM_IS_GONE_is_UNKNOWN_when_it_examined_samples(tmp_path):
     """#18903, the reader half. The band starts from the streams, so a lost stream was not seen at all."""
     _session(tmp_path, "20261004213000", rows=5)
     gone = _session(tmp_path, "20261004190825", rows=5)
     gone.unlink()
     raw = tmp_path / "Polar_VeritySense_0C301E3F_20261004120000_PPIRUNS.csv"
-    raw.write_text(_OPEN)  # no close line: it cannot say that it examined nothing
-    assert si.validity(str(tmp_path), "VeritySense") == {
-        "status": "UNKNOWN",
-        "reason": f"2 RUNS sidecar(s) have no stream beside them ({raw.name}, {gone.name[:-4]}RUNS.txt) — "
-        "the samples they examined are not in this night",
-    }
+    raw.write_text(_OPEN)  # no close line: it states no count, so it does not say that a sample is gone
+    lost = (
+        f"1 RUNS sidecar(s) have no stream beside them ({gone.name[:-4]}RUNS.txt) — "
+        "the samples they examined are not in this night"
+    )
+    unstated = (
+        f"1 RUNS sidecar(s) have no stream beside them and state no count ({raw.name}) — "
+        "whether samples are lost is not known"
+    )
+    out = si.validity(str(tmp_path), "VeritySense")
+    assert out == {"status": "UNKNOWN", "reason": f"{lost}; {unstated}"}
+    raw.write_text("")  # a 0-byte orphan says no more than one with a header alone
+    assert si.validity(str(tmp_path), "VeritySense") == out
+    (tmp_path / f"{gone.name[:-4]}RUNS.txt").unlink()
+    assert si.validity(str(tmp_path), "VeritySense") == {"status": "UNKNOWN", "reason": unstated}
     assert si.validity(str(tmp_path), "H10")["reason"].startswith("no waveform file"), "another device's loss"
 
 
@@ -4492,7 +4517,7 @@ def test_the_FED_NOTHING_lines_are_the_ones_the_WRITERS_close_on(tmp_path):
         side.close()
         text = open(side.path, encoding="utf-8").read()
         assert text.endswith("\n" + _FED_NOTHING[i]), type(side).__name__
-        assert si._fed_nothing(side.path) is True
+        assert si._samples_fed(side.path) == 0
 
 
 @pytest.mark.parametrize("last", ["", "# final rule=clock-gap examined=0 rows=0 unexamined=0 backward=0 errors=0\n"])
@@ -4505,13 +4530,16 @@ def test_a_GAP_SIDECAR_that_examined_SAMPLES_is_a_LOST_stream(tmp_path, last):
         out = si.validity(str(tmp_path), "VeritySense")
         assert out["status"] == "UNKNOWN"
         assert out["reason"].startswith(f"1 RUNS sidecar(s) have no stream beside them ({name})")
+    (tmp_path / name).write_text(_OPEN + fed + fed)
+    assert si._samples_fed(str(tmp_path / name)) == 18, "the count is over every episode"
 
 
 @pytest.mark.parametrize("backwards", [False, True])
 def test_the_NAMES_IN_THE_REASON_do_not_depend_on_the_order_of_the_DISK(tmp_path, monkeypatch, backwards):
     real = si.glob.glob
     monkeypatch.setattr(si.glob, "glob", lambda p: sorted(real(p), reverse=backwards))
-    for closes in ("", "# runs=0 errors=0 examined=0 channels=0\n"):  # lost, then unused
+    for count in ("", 7, 0):  # unstated, then lost, then unused
+        closes = "" if count == "" else f"# runs=0 errors=0 examined={count} channels=1\n"
         names = [f"Polar_VeritySense_0C301E3F_2026100412000{i}_SPO2RUNS.csv" for i in range(3)]
         for n in names:
             (tmp_path / n).write_text(_OPEN + closes)

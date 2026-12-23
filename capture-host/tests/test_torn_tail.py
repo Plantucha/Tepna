@@ -1,14 +1,16 @@
 # tepna-capture — tests/test_torn_tail.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 #
-# THE RESUME RULE, IN ONE PLACE. Six writers append to a file an earlier process left behind. The rule
+# THE RESUME RULE, IN ONE PLACE. Eleven writers append to a file an earlier process left behind. The rule
 # is one function, so its byte positions are pinned here, and the writers' own suites pin that they call it.
 
 import builtins
+import datetime as dt
 
 import pytest
 
 import torn_tail
+import writers
 from torn_tail import BLOCK, cut_torn_tail
 
 
@@ -104,3 +106,64 @@ def test_a_HEALTHY_tail_is_never_truncated(tmp_path, monkeypatch):
     p = tmp_path / "ok.txt"
     p.write_bytes(b"a\nb\n")
     assert _counted(monkeypatch, p) == [("read", 4)]
+
+
+# ── each sidecar of a stream resumes by the same rule (#20011) ───────────────────────────────────────
+_AT = dt.datetime(2026, 10, 4, 21, 30, 0)
+
+
+def _seams(d):
+    side = writers._SeamSidecar(str(d / "s_ECG.txt"), "ecg")
+    side.feed(_AT, 1_000_000_000)
+    return side
+
+
+_SIDECARS = [
+    pytest.param(_seams, "s_ECGSEAMS.txt", "# final stream=ecg ", id="seams"),
+    pytest.param(
+        lambda d: writers._RunSidecar(str(d / "s_PPG.txt"), "ppg", 30), "s_PPGRUNS.txt", "# runs=0 ", id="stuck"
+    ),
+    pytest.param(
+        lambda d: writers._CounterGapSidecar(str(d / "s_MUSE.txt"), "muse"),
+        "s_MUSERUNS.txt",
+        "# final rule=counter-gap ",
+        id="counter-gap",
+    ),
+    pytest.param(
+        lambda d: writers._ClockGapSidecar(str(d / "s_SPO2.csv"), "spo2"),
+        "s_SPO2RUNS.csv",
+        "# final rule=clock-gap ",
+        id="clock-gap",
+    ),
+]
+
+
+@pytest.mark.parametrize("make, name, last", _SIDECARS)
+def test_a_SIDECAR_resumes_after_its_last_whole_line(tmp_path, make, name, last):
+    """The next line of a sidecar can be its close line. Fused with a torn row, no reader finds it."""
+    (tmp_path / name).write_text("# head\nrow;1\nrow;2;to")
+    make(tmp_path).close()
+    lines = (tmp_path / name).read_text().splitlines()
+    assert lines[:2] == ["# head", "row;1"]
+    assert lines[-1].startswith(last)
+    assert not any("row;2" in line for line in lines), lines  # a resumed seam file states its axis again
+
+
+@pytest.mark.parametrize("make, name, last", _SIDECARS)
+def test_a_SIDECAR_that_holds_only_a_torn_row_starts_again_with_its_header(tmp_path, make, name, last):
+    (tmp_path / name).write_text("# hea")
+    make(tmp_path).close()
+    lines = (tmp_path / name).read_text().splitlines()
+    assert lines[0].startswith("# stream=") and lines[-1].startswith(last)
+
+
+def test_the_RR_sibling_resumes_after_its_last_whole_line(tmp_path):
+    hr, rr = tmp_path / "s_HR.txt", tmp_path / "s_RR.txt"
+    hr.write_text("head\nrow;1\n")
+    rr.write_text("head\nrow;1\nrow;2;to")
+    writers.StreamWriter(str(hr), "hr").close()
+    assert rr.read_text() == "head\nrow;1\n"
+    # a fresh HR file starts a fresh sibling, whatever an older sibling holds
+    hr.unlink()
+    writers.StreamWriter(str(hr), "hr").close()
+    assert rr.read_text() == writers.StreamWriter.HEADERS["rr"] + "\n"

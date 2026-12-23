@@ -1554,12 +1554,12 @@ def test_a_counter_gap_file_that_cannot_open_counts_one_error_and_takes_no_step(
 
 
 def test_a_counter_gap_file_of_one_byte_is_resumed_and_gets_no_header(tmp_path):
-    """The file's own size decides resume: one byte already there means append, never truncate."""
-    (tmp_path / "r_MUSERUNS.txt").write_text("x")
+    """The file's own lines decide resume: the shortest whole line, one newline, means append."""
+    (tmp_path / "r_MUSERUNS.txt").write_text("\n")
     sc = writers._CounterGapSidecar(str(tmp_path / "r_MUSE.txt"), "muse")
     sc.close()
     text = (tmp_path / "r_MUSERUNS.txt").read_text()
-    assert text.startswith("x# final rule=counter-gap ") and "# stream=" not in text
+    assert text.startswith("\n# final rule=counter-gap ") and "# stream=" not in text
 
 
 def test_an_EMPTY_counter_gap_file_is_NOT_a_resume_and_gets_its_header(tmp_path):
@@ -1799,15 +1799,15 @@ def test_the_sidecar_NAME_takes_the_LAST_extension_and_a_dotless_stream_keeps_it
 
 
 def test_a_sidecar_that_already_holds_ONE_BYTE_is_a_resume_and_is_never_re_headered(tmp_path):
-    """The file's own SIZE answers the resume question, and every size above zero answers it the same
-    way. A crash between the open and the 64 KB flush leaves a short file; truncating it would throw
-    away the rows it did get. One byte is a resume, and a resumed file states its rule once."""
+    """The file's own LINES answer the resume question: one whole line is a resume, and a resumed file
+    states its rule once. The first form of this test wrote `x`, a torn row, and asked that the next line
+    fuse with it (#20011). `test_torn_tail.py` holds the torn case for each sidecar."""
     runs = tmp_path / "R_PPGRUNS.txt"
-    runs.write_text("x")  # one byte, no newline — the shortest non-empty file there is
+    runs.write_text("\n")  # the shortest file that holds a whole line
     sc = _RunSidecar(str(tmp_path / "R_PPG.txt"), "ppg1", T_STUCK)
     sc.close()
     txt = runs.read_text()
-    assert txt.startswith("x"), f"the byte that was there is gone, so the open was w, not a: {txt[:40]!r}"
+    assert txt.startswith("\n"), f"the byte that was there is gone, so the open was w, not a: {txt[:40]!r}"
     assert "rule=stuck" not in txt, "a second header: the resumed file was read as a fresh one"
     assert txt.rstrip().endswith("channels=0"), txt[-60:]
 
