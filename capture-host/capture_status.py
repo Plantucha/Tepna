@@ -95,7 +95,11 @@ def render(state: dict) -> str:
 
     cpap = state.get("cpap")
     if cpap:
-        body.append(f"  CPAP: {cpap.get('state')} (enabled={cpap.get('enabled')}, SD harvest {cpap.get('at_hour')}:00)")
+        # A refused `cpap.at_hour` publishes no hour. Say so: "None:00" reads as a time.
+        hour = cpap.get("at_hour")
+        when = "hour not stated" if hour is None else f"{hour}:00"
+        why = f" — {cpap['detail']}" if cpap.get("state") == "error" and cpap.get("detail") else ""
+        body.append(f"  CPAP: {cpap.get('state')} (enabled={cpap.get('enabled')}, SD harvest {when}){why}")
 
     return header + "\n" + "\n".join(body)
 
