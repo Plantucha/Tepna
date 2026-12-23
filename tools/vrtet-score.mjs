@@ -129,26 +129,60 @@ export const cutToSpan = (acc, t0Ms, durSec) => acc.filter((r) => Number.isFinit
    one slot and leave the next slot empty: at 0.1 s of jitter and 25 Hz, half of the rows left. The
    tool states the share of such rows, and above MAX_SECOND_SHARE it refuses the recording. */
 export const MAX_SECOND_SHARE = 0.01;
+export const MIN_RATE_BLOCKS = 5;
+/* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. It is the rule of the shipped
+   parser (`_accBlockRate` in ecgdex-dsp.js, which the node does not export), written again here. A
+   stamp that steps back starts a new block, and a row with no stamp counts as a row. */
+export function blockRate(rows) {
+  const rates = [];
+  let i0 = -1;
+  for (const [i, r] of rows.entries()) {
+    const t = r.tsMs;
+    if (!Number.isFinite(t)) continue;
+    if (i0 >= 0 && t >= rows[i0].tsMs) {
+      const span = t - rows[i0].tsMs;
+      if (span < 10000) continue;
+      rates.push(((i - i0) * 1000) / span);
+    }
+    i0 = i;
+  }
+  if (rates.length < MIN_RATE_BLOCKS) return null;
+  rates.sort((a, b) => a - b);
+  return rates[rates.length >> 1];
+}
+
 export function gridByStamp(acc, fs, t0Ms, durSec) {
   const N = Math.round(durSec * fs);
   const out = new Array(N);
+  /* A stamp is a whole number of ms. A row within 1 ms of the edge of its slot can belong to the next
+     slot, so it takes that slot when its own is full and that one is empty. */
+  const edge = 0.5 - fs / 1000;
   let placed = 0,
     outside = 0,
-    second = 0;
+    second = 0,
+    moved = 0;
   for (const r of acc) {
-    const i = Number.isFinite(r.tsMs) ? Math.round(((r.tsMs - t0Ms) * fs) / 1000) : -1;
-    if (i < 0 || i >= N) outside++;
-    else if (out[i]) second++;
-    else {
+    const pos = Number.isFinite(r.tsMs) ? ((r.tsMs - t0Ms) * fs) / 1000 : -1;
+    const i = Math.round(pos);
+    const j = pos - i >= edge ? i + 1 : i - pos >= edge ? i - 1 : -1;
+    if (pos < 0 || i < 0 || i >= N) outside++;
+    else if (!out[i]) {
       out[i] = r;
       placed++;
-    }
+    } else if (j >= 0 && j < N && !out[j]) {
+      out[j] = r;
+      placed++;
+      moved++;
+    } else second++;
   }
   for (let i = 0; i < N; i++) if (!out[i]) out[i] = { tsMs: t0Ms + (i * 1000) / fs, x: NaN, y: NaN, z: NaN };
-  return { acc: out, slots: N, placed, holes: N - placed, outside, second, secondShare: placed + second > 0 ? second / (placed + second) : null };
+  return { acc: out, slots: N, placed, holes: N - placed, outside, second, moved, secondShare: placed + second > 0 ? second / (placed + second) : null };
 }
 
-export function voteNight(realm, { acc: rawAcc, fs, durSec, stages = null, t0Ms = null }) {
+export function voteNight(realm, { acc: rawAcc, fs: fsStated, durSec, stages = null, t0Ms = null }) {
+  /* The rate comes from the stamps, as in the shipped parser. The stated rate serves under 5 blocks. */
+  const fsMeasured = blockRate(rawAcc);
+  const fs = fsMeasured ?? fsStated;
   const epochs = [];
   for (let t = 0; t + EPOCH_SEC <= durSec; t += EPOCH_SEC) epochs.push({ tMin: t / 60 });
   const st = stages || epochs.map((e) => ({ tMin: e.tMin, stage: 'N2' }));
@@ -158,14 +192,31 @@ export function voteNight(realm, { acc: rawAcc, fs, durSec, stages = null, t0Ms 
   if (grid.placed === 0) return { refused: 'no sample has a stamp in the span', rows: [], epochs: epochs.length };
   if (grid.secondShare > MAX_SECOND_SHARE)
     return {
-      refused: `${grid.second} of ${grid.placed + grid.second} rows in the span found a full slot (share ${grid.secondShare.toFixed(4)}, limit ${MAX_SECOND_SHARE}): the stamps do not follow the stated rate`,
+      refused: `${grid.second} of ${grid.placed + grid.second} rows in the span found a full slot (share ${grid.secondShare.toFixed(4)}, limit ${MAX_SECOND_SHARE}): the stamps do not follow the rate of ${fs.toFixed(2)} Hz`,
       rows: [],
       epochs: epochs.length
     };
   const acc = grid.acc;
   const ex = realm.ECGDSP.accExtras(acc, fs, t0, durSec, epochs, st);
   if (!ex) return { refused: 'the shipped function returned no result', rows: [], epochs: epochs.length };
-  if (!ex.consensus) return { refused: `no consensus block${ex.offReason || ex.consensusReason ? `: ${ex.offReason || ex.consensusReason}` : ''}`, rows: [], epochs: epochs.length };
+  const gridOut = { slots: grid.slots, placed: grid.placed, holes: grid.holes, outside: grid.outside, second: grid.second, moved: grid.moved, secondShare: grid.secondShare, fsStated, fsMeasured, fs };
+  if (!ex.consensus && ex.consensusReason === 'no-motion-range') {
+    /* The night has no movement range, so the shipped function gives no vote (board #19855). Each epoch
+       with more than 30 s of samples is covered and has no vote; an epoch with fewer has no row. */
+    const rows = [];
+    for (const e of epochs) {
+      const s0 = Math.round(e.tMin * 60 * fs),
+        s1 = Math.round((e.tMin * 60 + EPOCH_SEC) * fs);
+      let c = 0;
+      for (const r of acc.slice(Math.max(0, s0), Math.min(acc.length, s1))) if (Number.isFinite(r.x) && Number.isFinite(r.y) && Number.isFinite(r.z)) c++;
+      if (c > fs * 30) rows.push({ tMin: e.tMin, vote: null, raw: 'no-motion-range' });
+    }
+    return { refused: null, rows, epochs: epochs.length, rate: null, cause: 'no-motion-range', grid: gridOut };
+  }
+  if (!ex.consensus) {
+    const why = ex.consensusReason || ex.offReason;
+    return { refused: `no consensus block${why ? `: ${why}` : ''}`, rows: [], epochs: epochs.length };
+  }
   const rows = ex.consensus.voteRows.map((r) => ({
     tMin: r.tMin,
     vote: r.vote === 'Wake (motion)' ? 'wake' : r.vote === 'Sleep (still)' ? 'sleep' : null,
@@ -176,7 +227,8 @@ export function voteNight(realm, { acc: rawAcc, fs, durSec, stages = null, t0Ms 
     rows,
     epochs: epochs.length,
     rate: ex.consensus.rate,
-    grid: { slots: grid.slots, placed: grid.placed, holes: grid.holes, outside: grid.outside, second: grid.second, secondShare: grid.secondShare }
+    cause: null,
+    grid: gridOut
   };
 }
 
@@ -391,10 +443,12 @@ export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, person
   const pooled = kappa2(sumT);
   const ci = bootstrap(scored, (pick) => kappa2(addTables(pick.map((n) => n.table))).kappa, BOOT_DRAWS, BOOT_SEED, personOf);
   const strict = kappa2(strictTable(sumT));
-  const sum = (k) => sumT[k];
-  const voted = votedShare(sumT);
+  /* The two shares read each recording that is not refused. A night with no movement range has no
+     voted epoch, and its epochs count in the shares as covered with no vote. */
+  const shareT = addTables(nights.filter((n) => !n.refused && n.table).map((n) => n.table));
+  const voted = votedShare(shareT);
   const each = scored.map((n) => kappa2(n.table).kappa);
-  const covered = coveredShare(sumT);
+  const covered = coveredShare(shareT);
   const judged = judgeQ1(pooled.kappa, ci.lo, ci.hi, voted, covered);
   /* The order: no scored recording, then the floor of the count, then no kappa, then the floors of
      the two shares, then fail and pass. */
@@ -426,9 +480,10 @@ export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, person
     sens: pooled.sens ?? null,
     spec: pooled.spec ?? null,
     epochs: pooled.n,
-    abstained: sum('abstained'),
-    noReference: sum('noReference'),
-    noVote: sum('noVote'),
+    abstained: shareT.abstained,
+    noReference: shareT.noReference,
+    noVote: shareT.noVote,
+    shareRecordings: nights.filter((n) => !n.refused && n.table).length,
     result
   };
 }
@@ -784,22 +839,56 @@ export function selftest() {
   const nS = madeUpNight({ wakeEpochs: wake, hours: 1 });
   nS.acc[0] = { ...nS.acc[0], tsMs: null };
   ok('a night with no start stamp is refused', /no stamp/.test(voteNight(realm, nS).refused || ''));
-  /* A night of noise only. The shipped scale is per night (median to 0, 95th percentile to 100), and it
-     once gave such a night wake votes on 11 of 36 epochs. The shipped function now refuses a night with
-     no movement range, so the tool scores no epoch of it and names the reason. */
+  /* A night of noise only has no movement range. The shipped function gives no vote there (board
+     #19855), and the tool reads each epoch with samples as covered with no vote. */
   const nN = voteNight(realm, madeUpNight({ wakeEpochs: [], seed: 3 }));
-  ok(
-    'a night of noise gets no vote, and the refusal names the absent range',
-    /no-motion-range/.test(nN.refused || '') && nN.rows.length === 0 && nN.epochs === 36,
-    JSON.stringify([nN.refused, nN.rows.length, nN.epochs])
-  );
+  const tN = tableOf(nN.rows, referenceEpochs(labelsFor(3, [])));
+  ok('a night of noise is not refused, and its cause is no-motion-range', nN.refused === null && nN.cause === 'no-motion-range' && nN.rate === null, `${nN.refused} ${nN.cause}`);
+  ok('…each of its 36 epochs is covered and has no vote', nN.rows.length === 36 && tN.abstained === 36 && tN.noVote === 0 && tN.a + tN.b + tN.c + tN.d === 0, JSON.stringify(tN));
+  ok('…and it has no kappa', kappa2(tN).kappa === null, String(kappa2(tN).kappa));
+  /* The same night with no row from 60 to 120 min: the 12 epochs of the hole have no row. */
+  const nNh = voteNight(realm, madeUpNight({ wakeEpochs: [], seed: 3, drop: [3600, 7200] }));
+  const tNh = tableOf(nNh.rows, referenceEpochs(labelsFor(3, [])));
+  ok('a night of noise with 60 minutes absent has 24 covered epochs and 12 with no row', nNh.cause === 'no-motion-range' && tNh.abstained === 24 && tNh.noVote === 12, JSON.stringify(tNh));
+  /* Two epochs with strong motion lift the scale, so the four moving epochs get the middle vote. */
+  const ambRows = voteNight(realm, madeUpNight({ wakeEpochs: [3, 4, 15, 16], strongEpochs: [30, 31], seed: 7 })).rows.filter((r) => r.raw === 'Ambiguous');
+  ok('an Ambiguous vote of the shipped function is no vote', ambRows.length === 4 && ambRows.every((r) => r.vote === null), String(ambRows.length));
   /* A night with movement under a reference with one class: kappa has no value. */
   const nW = voteNight(realm, madeUpNight({ wakeEpochs: wake, mildEpochs: [20, 21, 22], seed: 3 }));
   const tW = tableOf(nW.rows, referenceEpochs(labelsFor(3, [])));
   const kW = kappa2(tW);
   ok('a night with no wake in the reference has no kappa', kW.kappa === null && /one class/.test(kW.reason) && tW.b === wake.length && tW.a === 0, JSON.stringify([kW.kappa, kW.reason, tW]));
-  const amb = nW.rows.filter((r) => r.raw === 'Ambiguous');
-  ok('an Ambiguous vote of the shipped function is no vote', amb.length === 3 && amb.every((r) => r.vote === null), String(amb.length));
+
+  /* The rate comes from the stamps (the head fd5594cac of the node branch). */
+  const odd = (fsTrue) => {
+    const base = madeUpNight({ wakeEpochs: wakeM, seed: 5, fs: 1 });
+    const rnd = mulberry32(5);
+    const w = new Set(wakeM);
+    const acc = Array.from({ length: Math.round(base.durSec * fsTrue) }, (_, i) => {
+      const t = i / fsTrue;
+      const amp = w.has(Math.floor(t / EPOCH_SEC)) ? 0.25 : 0.002;
+      return { tsMs: 1700000000000 + Math.round(t * 1000), x: (rnd() - 0.5) * amp, y: (rnd() - 0.5) * amp, z: 1 + (rnd() - 0.5) * amp };
+    });
+    return { acc, durSec: base.durSec };
+  };
+  const o25 = odd(25.35);
+  const n25 = voteNight(realm, { ...o25, fs: 25 });
+  const t25 = tableOf(n25.rows, referenceEpochs(labelsFor(3, wakeM)));
+  ok(
+    'a night at 25.35 Hz with a stated rate of 25 is not refused: the rate comes from the stamps',
+    n25.refused === null && near(n25.grid.fsMeasured, 25.35, 0.02) && n25.grid.fsStated === 25,
+    JSON.stringify(n25.grid || n25.refused)
+  );
+  ok('…and its motion stays in its epochs: 6 wake epochs of 6 and no false wake vote', t25.a === 6 && t25.b === 0 && t25.c === 0, JSON.stringify(t25));
+  ok('…and a grid at the stated rate of 25 leaves more than 1 row of 100 with no slot', gridByStamp(o25.acc, 25, 1700000000000, o25.durSec).secondShare > MAX_SECOND_SHARE);
+  const o50 = odd(50.71);
+  const n50 = voteNight(realm, { ...o50, fs: 50 });
+  ok(
+    'a night at 50.71 Hz is not refused: a row within 1 ms of the edge takes the empty next slot',
+    n50.refused === null && n50.grid.moved > 0 && n50.grid.second <= 20,
+    JSON.stringify(n50.grid || n50.refused)
+  );
+  ok('under 5 blocks of 10 s the stamps give no rate, and the stated rate serves', blockRate(o25.acc.slice(0, 1200)) === null && blockRate(o25.acc.slice(0, 1600)) !== null);
 
   // 6 · question 1 over recordings, with the interval
   const nights = [];
@@ -811,6 +900,14 @@ export function selftest() {
   nights.push({ id: 'bad', refused: 'made-up refusal', table: null });
   nights.push({ id: 'empty', refused: null, table: tableOf([], referenceEpochs(labelsFor(3, [2]))) });
   const q1 = scoreQ1(nights, { minRecordings: 8 });
+  /* A night with no movement range is not scored, and its 36 epochs lower the voted share. */
+  const q1s = scoreQ1([...nights, { id: 'still', refused: null, table: tN }], { minRecordings: 8 });
+  const cellsQ1 = q1.epochs;
+  ok(
+    'a night with no movement range is not scored, and the voted share counts its 36 epochs',
+    q1s.scored === 8 && q1s.shareRecordings === 10 && near(q1s.kappa, q1.kappa) && near(q1s.votedShare, cellsQ1 / (cellsQ1 + q1.abstained + 36)) && q1s.votedShare < q1.votedShare,
+    `${q1s.scored} ${q1s.shareRecordings} ${q1s.votedShare} ${q1.votedShare}`
+  );
   ok('question 1 counts 10 recordings, 8 scored and 2 not', q1.eligible === 10 && q1.scored === 8 && q1.refused.length === 2 && /no voted epoch/.test(q1.refused[1].why), JSON.stringify(q1.refused));
   ok(
     '…it gives the voted share, the strict kappa and the largest kappa of the margins',
