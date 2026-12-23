@@ -468,7 +468,7 @@ import { PPGUI } from './ppgdex-render.js';
       ' pulses · ' +
       // #18394 — a refused or absent rate prints a dash, never "null bpm" (§∅).
       (Number.isFinite(r.dispHr) ? evBadge('Pulse HR') + r.dispHr + ' bpm · ' : 'pulse rate — · ') +
-      (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : (r.durSec / 60).toFixed(1) + ' min') +
+      (window.PPGProfile.settleCut(r) ? window.PPGProfile.durText(r) : r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : (r.durSec / 60).toFixed(1) + ' min') +
       '<br>' +
       (r.hrvRefusal === 'no-pulse-contact'
         ? 'not analyzable — no pulse contact on the sensor'
@@ -487,7 +487,7 @@ import { PPGUI } from './ppgdex-render.js';
       return (m > 0 ? m + 'm ' : '') + sec.toFixed(span < 8 ? 2 : 0) + 's';
     };
     $('scopeReadout').innerHTML =
-      `<span>window <b>${fmt(s0)} – ${fmt(s1)}</b></span><span>span ${span < 60 ? span.toFixed(span < 8 ? 2 : 0) + ' s' : (span / 60).toFixed(1) + ' min'}</span><span>${(N / fs / 60).toFixed(1)} min total</span>`;
+      `<span>window <b>${fmt(s0)} – ${fmt(s1)}</b></span><span>span ${span < 60 ? span.toFixed(span < 8 ? 2 : 0) + ' s' : (span / 60).toFixed(1) + ' min'}</span><span>${(N / fs / 60).toFixed(1)} min analysed</span>`;
   }
 
   /* ∅ — AN ABSENT METRIC IS UNGRADED, NOT THE WORST GRADE. Both helpers answer a band from a number
@@ -500,6 +500,7 @@ import { PPGUI } from './ppgdex-render.js';
      colour and nothing else. This is why `pctAbsent` above spells the same idea as `v == null ||
      !isFinite(v)`: an absence has to be named, never coerced. */
   const sc = (v, ok, warn) => (!Number.isFinite(v) ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
+  // The two 'bad' limits, 40 and 100, are also `PPGProfile.rateBad`; a test holds the pair together.
   const hrStat = (v) => (!Number.isFinite(v) ? 'neutral' : v < 40 ? 'bad' : v <= 90 ? 'ok' : v <= 100 ? 'warn' : 'bad');
   /* §∅ — AN UNMEASURED PERCENTAGE IS A DASH AND A NEUTRAL GRADE, NEVER "0 %" AND "bad".
      `ppgdex-dsp.js` publishes `cleanBeatPct` and `analyzablePct` as `null` when the detector placed no
@@ -673,7 +674,7 @@ import { PPGUI } from './ppgdex-render.js';
       notes = '<div class="ctx-note">Overnight — per-epoch medians representative; CVHR apnea screen from the PPI bradycardia-rebound signature is unlocked at this length.</div>';
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${{ ['ultra-short']: 'Spot / ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier]} recording</div>
-      <div class="ctx-why">${r.durMin} min · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'no reference channel' : 'ch' + r.channel + (r.channelReason ? ' (best SNR, refused by the vote)' : ' (best SNR)')} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
+      <div class="ctx-why">${window.PPGProfile.durText(r)} · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'no reference channel' : 'ch' + r.channel + (r.channelReason ? ' (best SNR, refused by the vote)' : ' (best SNR)')} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
       <div class="ctx-conf ${tierColor}">${r.tierMsg}</div></div>${notes}${siteControlHtml(r)}`;
     $('ctxBanner').style.display = 'flex';
     const sel = $('siteDecl');
@@ -693,7 +694,13 @@ import { PPGUI } from './ppgdex-render.js';
        bands moving onto the number, and no new cut point is invented here. The table itself is
        `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
     const pb = window.PPGProfile.perfusionBand(r.perfusionIndex, r.site);
-    const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : null;
+    /* ONE RULE PER GRADE, held in `ppgdex-profile.js` and read here and on the hero: a record under
+       5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
+       and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
+    const hold = window.PPGProfile.gradeHold(r);
+    const sdG = window.PPGProfile.sdnnGrade(r);
+    const sdV = r.sdnnRobust != null ? r.sdnnRobust : r.sdnn;
+    const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
       /* #18394 — ONE VERDICT with the hero and the bench card: a refused record names the refusal, and a
@@ -713,8 +720,8 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' : 'enter your age or HRmax',
-        s: !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+        sub: !r.vo2Personal ? 'enter your age or HRmax' : r.rhrBasis === 'session-mean' ? 'from the session mean · ' + r.rhrHoldReason : 'ml/kg/min · HR-ratio',
+        s: !r.vo2Personal || r.vo2adj == null || r.rhrBasis === 'session-mean' ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
       },
       {
         l: 'rMSSD',
@@ -727,9 +734,9 @@ import { PPGUI } from './ppgdex-render.js';
       },
       {
         l: 'SDNN',
-        v: Number.isFinite(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn) ? (r.sdnnRobust != null ? r.sdnnRobust : r.sdnn) + 'ms' : '—',
-        sub: r.tier === 'ultra-short' ? 'needs ≥5min' : r.sdnnRobust != null ? 'robust · per-5-min median' : '≥50 good',
-        s: r.tier === 'ultra-short' ? 'neutral' : sc(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn, 50, 30)
+        v: Number.isFinite(sdV) ? sdV + 'ms' : '—',
+        sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
+        s: sdG.hold ? 'neutral' : sc(sdV, 50, 30)
       },
       { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
       {
@@ -739,6 +746,8 @@ import { PPGUI } from './ppgdex-render.js';
         s: pctClsDown(r.motionRejectedPct, 10, 30)
       }
     ];
+    // `gradeHold`: under 5 min the score and the rMSSD keep their values and take no grade.
+    if (hold) for (const it of items) if (it.l === 'HRV Score' || it.l === 'rMSSD') it.s = 'neutral';
     if (r.morph) {
       items.push({ l: 'Rise time', v: r.morph.riseTimeMs == null ? '—' : r.morph.riseTimeMs + 'ms', sub: 'foot→systolic', s: 'neutral' });
       /* §∅ — THREE STATES, NOT TWO. `dicroticNotchPresent` reads true for a measured notch, false
@@ -769,7 +778,7 @@ import { PPGUI } from './ppgdex-render.js';
         s: r.correctionRate == null ? 'neutral' : r.correctionRate < 5 ? 'ok' : r.correctionRate < 12 ? 'warn' : 'bad'
       },
       { l: 'Mean SQI', v: sqiTxt(r), sub: sqiAbsent(r) ? 'no beats detected' : '0–1 · conf', s: sqiCls(r, 0.7, 0.5) },
-      { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn' }
+      { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null || hold || r.hrvLowConfidence ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn' }
     );
     /* PPI SELF-VALIDATION — the PpgDex analogue of ECGDex's self-RR-vs-device-RR check.
        ECGDex can validate against firmware: the H10 writes its own RR and the app tabulates
@@ -880,7 +889,7 @@ import { PPGUI } from './ppgdex-render.js';
     const pcOk = (v) => v != null && isFinite(v);
     const pcv = (v) => (pcOk(v) ? `<b>${v}</b>` : pcDash);
     const pcArea = r.ellArea == null || !isFinite(r.ellArea) ? pcDash : `<b>${r.ellArea.toLocaleString()}</b>`;
-    const pcNN = r.poincareNN || r.nn || [];
+    const pcNN = (r.poincareNN || r.nn || []).filter((v) => v != null);
     $('poincareBody').innerHTML = UI.poincare(r.poincareNN || r.nn, r.sd1, r.sd2);
     $('poincareStats').innerHTML =
       `${evBadge('SD1')}SD1 ${pcv(r.sd1)} ms · ${evBadge('SD2')}SD2 ${pcv(r.sd2)} ms · ${evBadge('SD1/SD2')}SD1/SD2 ${pcv(r.sd1sd2)} · area ${pcArea} ms²` +
@@ -1250,10 +1259,20 @@ import { PPGUI } from './ppgdex-render.js';
         .join('');
     const fq = r.freq || {};
     const us = r.tier === 'ultra-short';
+    const hold = window.PPGProfile.gradeHold(r);
+    const sdG = window.PPGProfile.sdnnGrade(r);
+    const cut = window.PPGProfile.settleCut(r);
     let html = `<table class="data-table"><thead><tr><th>Metric</th><th>Value</th><th>Unit</th><th>Status</th><th>Note</th></tr></thead><tbody>`;
     html += sec('Recording', [
-      ['Start (wall clock)', f.fmtDateTime(r.t0Ms), '', 'floating tMs · getUTC*'],
-      ['Duration', r.durMin, 'min', r.tier, us ? 'warn' : 'ok'],
+      [
+        'Start (wall clock)',
+        f.fmtDateTime(r.t0Ms),
+        '',
+        'floating tMs · getUTC*' + (cut && cut.startSec > 0 ? ' · the file start; the analysed span starts ' + +(cut.startSec / 60).toFixed(1) + ' min later' : '')
+      ],
+      /* The value is the analysed span. When the edge-settle floor cut the record, the note names the
+         recorded span, so no reader takes 21.2 min for the length of a 30 min file. */
+      ['Duration', r.durMin, 'min', r.tier + (cut ? ' · ' + window.PPGProfile.durText(r) + ' (edge-settle cut)' : ''), us ? 'warn' : 'ok'],
       ['Sample rate', r.fs, 'Hz', 'median ns delta'],
       /* F1 — THE REASON IS PUBLISHED, SO NO SURFACE INVENTS ITS OWN. `channelReason` now names a
          second refusal beside the unscored one: a rank whose column the beat vote refuses. A row
@@ -1268,10 +1287,12 @@ import { PPGUI } from './ppgdex-render.js';
         'SDNN',
         r.sdnnRobust != null ? r.sdnnRobust : r.sdnn,
         'ms',
-        us ? 'needs ≥5 min' : r.sdnnRobust != null ? 'robust · per-5-min median' : '≥50 good',
-        us ? '' : sc(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn, 50, 30)
+        sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
+        sdG.hold ? '' : sc(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn, 50, 30)
       ],
-      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ≥30 good', sc(r.rmssd, 30, 20)],
+      /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
+         this row printed a pill for the same number. */
+      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ≥30 good' + (hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''), hold || r.hrvLowConfidence ? '' : sc(r.rmssd, 30, 20)],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
@@ -1304,7 +1325,7 @@ import { PPGUI } from './ppgdex-render.js';
       html += `<tr><td colspan="5" class="dim" id="pavCaution">${pv.caution}</td></tr>`;
     }
     html += sec('Nonlinear', [
-      ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
+      ['DFA α1', r.dfa1, '', '0.9–1.2 healthy', r.dfa1 == null || hold || r.hrvLowConfidence ? '' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : 'warn'],
       ['SampEn', r.sampen, '', 'complexity']
     ]);
     const morphPb = window.PPGProfile.perfusionBand(r.morph ? r.morph.perfusionIndexPct : null, r.site);
@@ -1392,7 +1413,7 @@ import { PPGUI } from './ppgdex-render.js';
           const q = pctCls(s.analyzablePct, 90, 75);
           return `<button class="sess-item ${active ? 'active' : ''}" data-key="${key}">
       <div class="si-top"><span class="si-date">${DSP.fmtDateTime(s.t0Ms)}${sensorTag(s)}</span><span class="si-q ${q}">${pctTxt(s.analyzablePct)}</span></div>
-      <div class="si-sub">${numTxt(s.durMin)} min · ${numTxt(s.dispHr)} bpm · rMSSD ${numTxt(s.rmssd)}</div></button>`;
+      <div class="si-sub">${s.durMin == null ? numTxt(s.durMin) + ' min' : window.PPGProfile.durText(s)} · ${numTxt(s.dispHr)} bpm · rMSSD ${numTxt(s.rmssd)}</div></button>`;
         })
         .join('');
     wrap.querySelectorAll('.sess-item').forEach((btn) =>

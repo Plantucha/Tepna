@@ -63016,6 +63016,271 @@
       T.eq('🔴 the refused pair states no value on either key: no SD2 and no area', JSON.stringify([out.sd2, out.ellArea, out.reason]), '[null,null,"sd2-below-published-precision"]');
     });
 
+    group('PpgDex — SD2 and the sequence metrics leave out the intervals that span lost time (Swift F19)', 'poincare · sequenceRuns: the SDNN population', (T) => {
+      const P = env.PPGDSP;
+      const N = 1200;
+      const base = Array.from({ length: N }, (_, i) => 1000 + 45 * Math.sin((2 * Math.PI * i) / 200) + 25 * Math.sin((2 * Math.PI * i) / 4.3));
+      const none = P.poincare(base, null, null, new Array(N).fill(false));
+      T.eq('an omit mask that names nothing changes no output', JSON.stringify(none), JSON.stringify(P.poincare(base)));
+      const adj = new Array(N).fill(true);
+      for (const [gaps, gapMs] of [
+        [4, 1800],
+        [40, 1800],
+        [40, 1300]
+      ]) {
+        const nn = base.slice();
+        const omit = new Array(N).fill(false);
+        for (let k = 0; k < gaps; k++) {
+          const i = Math.floor(((k + 0.5) * N) / gaps);
+          nn[i] = gapMs;
+          omit[i] = true;
+        }
+        const clean = omit.map((o) => !o);
+        const td = P.timeDomain(nn, clean, omit, adj);
+        const pc = P.poincare(nn, clean, adj, omit);
+        const want = Math.sqrt(2 * td.sdnn ** 2 - pc.sd1 ** 2);
+        T.ok(`🔴 ${gaps} intervals of ${gapMs} ms: SD2 is the SD2 of the SDNN beside it`, Math.abs(pc.sd2 - want) < 0.2, `sd2 ${pc.sd2} want ${want}`);
+        T.ok(`${gaps} intervals of ${gapMs} ms: SD2 stays within 3 % of the gapless series`, Math.abs(pc.sd2 / none.sd2 - 1) < 0.03, `${pc.sd2} vs ${none.sd2}`);
+        T.eq(`${gaps} intervals of ${gapMs} ms: the omit mask alone also stops their pairs from reaching SD1`, P.poincare(nn, null, null, omit).sd1, pc.sd1);
+      }
+      T.eq('no mask is one run', JSON.stringify(P.sequenceRuns(5, null, null)), '[[0,5]]');
+      T.eq('a dropped interval cuts, and loses nothing', JSON.stringify(P.sequenceRuns(5, [true, true, false, true, true], null)), '[[0,2],[2,5]]');
+      T.eq('🔴 a gap-spanning interval is in no run', JSON.stringify(P.sequenceRuns(5, null, [false, false, true, false, false])), '[[0,2],[3,5]]');
+      T.eq('one at each end shortens the run', JSON.stringify(P.sequenceRuns(5, null, [true, false, false, false, true])), '[[1,4]]');
+      T.eq('all of them leaves no run', JSON.stringify(P.sequenceRuns(2, null, [true, true])), '[]');
+    });
+
+    group(
+      'PpgDex — a short record, a session mean and refused beats take no grade, and a lost run leaves the perfusion index (Jay PPG-1 to PPG-5)',
+      'ppgdex-profile · gradeHold · restingHold · sdnnGrade · durText; ppgdex-dsp · perfWindow',
+      (T) => {
+        const PF = env.PPGProfile;
+        const DPr = env.DexProfile;
+        const ready = !!(PF && typeof PF.gradeHold === 'function' && DPr && typeof DPr._setStore === 'function');
+        T.ok('PPGProfile publishes the four rules, and the shared store is in this lane', ready);
+        if (!ready) return;
+        // PPG-1 · the grade of a record under 5 min
+        T.eq('a record under 5 min takes no grade, and the note names the floor', PF.gradeHold({ tier: 'ultra-short' }), 'needs ≥5 min');
+        T.eq('CONTROL · a 5 min record is graded', PF.gradeHold({ tier: 'short' }), null);
+        T.eq('CONTROL · an overnight record is graded', PF.gradeHold({ tier: 'overnight' }), null);
+        // PPG-2 · the session mean as a resting rate
+        const ok = { durSec: 600, dispHr: 60, dispRm: 32, hrvLowConfidence: false, tier: 'short' };
+        T.eq('CONTROL · 10 min, 60 bpm, no flag: the record may stand in for a resting rate', PF.restingHold(ok), null);
+        T.ok('a 3 s record may not', /under 5 min/.test(String(PF.restingHold(Object.assign({}, ok, { durSec: 3 })))));
+        T.ok('a record with no duration may not: an absent duration is not 5 min', /under 5 min/.test(String(PF.restingHold({ dispHr: 60 }))));
+        T.ok('a low-confidence record may not', /low-confidence/.test(String(PF.restingHold(Object.assign({}, ok, { hrvLowConfidence: true })))));
+        T.ok('a record at 180 bpm may not', /outside 40 to 100/.test(String(PF.restingHold(Object.assign({}, ok, { dispHr: 180 })))));
+        T.ok('a record at 31 bpm may not', /outside 40 to 100/.test(String(PF.restingHold(Object.assign({}, ok, { dispHr: 31 })))));
+        const appSrc = (env.sources && env.sources['ppgdex-app.js']) || '';
+        T.ok('the app grades a rate "bad" at the same two limits', /v < 40 \? 'bad' : v <= 90 \? 'ok' : v <= 100 \? 'warn' : 'bad'/.test(appSrc));
+        T.eq('the two limits are inside the range', JSON.stringify([PF.rateBad(40), PF.rateBad(100), PF.rateBad(39.9), PF.rateBad(100.1), PF.rateBad(null)]), '[false,false,true,true,false]');
+        const mem = {};
+        DPr._setStore({ getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => void (mem[k] = String(v)), removeItem: (k) => void delete mem[k] });
+        const realSet = DPr.setDetected;
+        const realPre = DPr.prefillFrom;
+        const calls = [];
+        DPr.setDetected = (m) => void calls.push(['set', m.hrRest]);
+        DPr.prefillFrom = (m) => void calls.push(['pre', m.hrRest]);
+        let a, b, c, d;
+        try {
+          a = PF.personalize(Object.assign({}, ok));
+          const afterOk = calls.length;
+          T.eq('CONTROL · the 10 min record publishes its rate to the detected tier and to the saved profile', JSON.stringify(calls), '[["set",60],["pre",60]]');
+          b = PF.personalize(Object.assign({}, ok, { dispHr: 180 }));
+          c = PF.personalize(Object.assign({}, ok, { durSec: 3, tier: 'ultra-short', dispHr: 58 }));
+          d = PF.personalize(Object.assign({}, ok, { hrvLowConfidence: true, dispHr: 48 }));
+          T.eq('the 180 bpm record, the 3 s record and the low-confidence record publish nothing', calls.length, afterOk);
+        } finally {
+          DPr.setDetected = realSet;
+          DPr.prefillFrom = realPre;
+        }
+        T.eq(
+          'the surfaces can tell the three: the basis is the session mean',
+          JSON.stringify([a.rhrBasis, b.rhrBasis, c.rhrBasis, d.rhrBasis]),
+          '["record","session-mean","session-mean","session-mean"]'
+        );
+        T.eq('the value stays beside the reason', JSON.stringify([b.autoRHR, c.autoRHR, d.autoRHR]), '[180,58,48]');
+        T.ok('each held record names its reason, and the clean one names none', a.rhrHoldReason === null && !!b.rhrHoldReason && !!c.rhrHoldReason && !!d.rhrHoldReason);
+        // PPG-3 · the SDNN grade reads the published basis
+        const sd = (o) => PF.sdnnGrade(Object.assign({ tier: 'short', sdnnRobust: 125.2, sdnnRobustBasis: 'ungated-fallback', rmssd: 32, hrvLowConfidence: false }, o));
+        T.eq('CONTROL · ungated epochs with an rMSSD and no flag keep the grade', sd({}).hold, null);
+        T.ok('...and the caption does not call ungated epochs robust', !/robust/.test(sd({}).basis) && /not quality-gated/.test(sd({}).basis));
+        T.ok('CONTROL · gated epochs keep the word', /^robust/.test(sd({ sdnnRobustBasis: 'gated' }).basis));
+        T.ok('ungated epochs with the rMSSD refused take no grade', /no rMSSD/.test(String(sd({ rmssd: null }).hold)));
+        T.eq('CONTROL · gated epochs with the rMSSD refused keep the grade: the gate examined those beats', sd({ rmssd: null, sdnnRobustBasis: 'gated' }).hold, null);
+        T.ok('the low-confidence flag removes the grade with an rMSSD present', /low confidence/.test(String(sd({ hrvLowConfidence: true }).hold)));
+        T.eq('a record under 5 min keeps its older note', sd({ tier: 'ultra-short' }).hold, 'needs ≥5 min');
+        // PPG-4b · the held runs move with the rail spans under the edge-settle cut (Heron, #20138)
+        if (typeof env.PPGDSP.settleRecord !== 'function') T.skip('the held runs move under the cut', 'PPGDSP.settleRecord not exported');
+        else {
+          const fsS = 10,
+            nS = 30 * 60 * fsS;
+          const relS = new Float64Array(nS);
+          for (let i = 0; i < nS; i++) relS[i] = i / fsS;
+          const run = (first, n) => ({ first: first, n: n, end: 'lo' });
+          const recS = {
+            n: nS,
+            fs: fsS,
+            durSec: (nS - 1) / fsS,
+            site: 'wrist',
+            relSec: relS,
+            ch: [new Float64Array(nS)],
+            amb: null,
+            gap: null,
+            spans: [{ spans: [run(9000, 3000)], held: [run(9000, 3000), run(0, 600), run(2000, 1500), run(17900, 100)] }]
+          };
+          const cutS = env.PPGDSP.settleRecord(recS, null);
+          if (!cutS.settle || !cutS.settle.applied) T.skip('the held runs move under the cut', 'the edge-settle cut did not apply: ' + JSON.stringify(cutS.settle && cutS.settle.reason));
+          else {
+            const off = Math.round(cutS.settle.startSec * fsS);
+            const setS = cutS.spans[0];
+            T.ok('ANTI-VACUITY · the cut removed samples at the start', off > 0 && cutS.n < nS, JSON.stringify([off, cutS.n]));
+            T.eq('the rail span moves by the cut', JSON.stringify([setS.spans[0].first, setS.spans[0].n]), JSON.stringify([9000 - off, 3000]));
+            T.eq('the held run moves by the same count', JSON.stringify([setS.held[0].first, setS.held[0].n]), JSON.stringify([9000 - off, 3000]));
+            T.ok('a held run before the cut leaves the list, and one after it leaves too', setS.held.length === (off < 3500 ? 2 : 1), JSON.stringify(setS.held));
+            if (off > 2000 && off < 3500) T.eq('a held run across the cut keeps only its part inside', JSON.stringify([setS.held[1].first, setS.held[1].n]), JSON.stringify([0, 3500 - off]));
+            T.eq('the source record keeps its own runs', recS.spans[0].held[0].first, 9000);
+          }
+        }
+        // PPG-5 · the duration names the cut
+        const cut = { durMin: 21.2, durSec: 1270, settle: { applied: true, startSec: 270, endSec: 1540, recordedDurSec: 1800 } };
+        T.eq('a cut record reads the analysed span of the recorded span', PF.durText(cut), '21.2 of 30 min analysed');
+        T.eq('...in hours when the file is long', PF.durText({ durMin: 111.2, durSec: 6670, settle: { applied: true, startSec: 270, endSec: 6940, recordedDurSec: 7200 } }), '1.9 of 2.0 h analysed');
+        T.eq('CONTROL · a record with no cut reads as before', PF.durText({ durMin: 10, durSec: 600, settle: { applied: false, recordedDurSec: 600 } }), '10 min');
+        T.eq('CONTROL · a record with no settle block reads as before', PF.durText({ durMin: 120, durSec: 7200 }), '2.0 h');
+        T.eq('the start of the analysed span is published for the table note', PF.settleCut(cut).startSec, 270);
+        // PPG-4 · the perfusion index leaves out a lost run and the filter edge beside it
+        const P = env.PPGDSP;
+        const file = (secs, deadFromSec) => {
+          const fs = 55;
+          const out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+          for (let i = 0; i < Math.round(secs * fs); i++) {
+            const ms = Math.round((i * 1000) / fs);
+            const ts = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + ms).toISOString().replace('T', ' ').slice(0, 23);
+            const ph = (i / fs) % 1;
+            const w = Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2));
+            const v = deadFromSec == null || i / fs < deadFromSec ? 300000 - 3000 * w : 0;
+            out.push(ts + ';' + ms * 1000000 + ';' + Math.round(v) + ';' + Math.round(v * 1.02) + ';' + Math.round(v * 1.04) + ';' + (v ? 1000 : 0));
+          }
+          return out.join('\n');
+        };
+        const full = P.analyze(P.parsePPG(file(600, null), undefined), null);
+        const half = P.analyze(P.parsePPG(file(600, 300), undefined), null);
+        T.ok(
+          'ANTI-VACUITY · the half-lost record still has a beat train and half an envelope',
+          half.nBeats > 200 && half.coveragePct > 45 && half.coveragePct < 55,
+          'nBeats=' + half.nBeats + ' cov=' + half.coveragePct
+        );
+        T.ok('CONTROL · the whole record has a finite perfusion index', Number.isFinite(full.perfusionIndex) && full.perfusionIndex > 0, 'pi=' + full.perfusionIndex);
+        T.ok(
+          'the same pulse with a lost second half reads the same perfusion index (it read about tenfold)',
+          Math.abs(half.perfusionIndex - full.perfusionIndex) <= 0.1 * full.perfusionIndex,
+          'half=' + half.perfusionIndex + ' full=' + full.perfusionIndex
+        );
+        /* ── Review legs (Lark #20140, Heron #20138; Tern #20159) ─────────────────────────────── */
+        // S1 · the F19 wiring through `analyze`, on a record with one lost run in the middle
+        const fileMid = (secs, a, b, dropRows) => {
+          const fs = 55;
+          const out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+          let acc = 0;
+          for (let i = 0; i < Math.round(secs * fs); i++) {
+            const ms = Math.round((i * 1000) / fs);
+            const ts = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + ms).toISOString().replace('T', ' ').slice(0, 23);
+            const tS = i / fs;
+            if (dropRows && tS >= a && tS < b) {
+              acc += 1 / fs;
+              continue;
+            }
+            /* The pulse period changes slowly, so SD2 is far above SD1 and a wrong SDNN shows. */
+            acc += 1 / (fs * (1 + 0.05 * Math.sin((2 * Math.PI * tS) / 97)));
+            const ph = acc % 1;
+            const w = Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2));
+            /* A slow wave and a small fixed dither keep the level off one value between pulses: a flat
+               top reads as a pinned run, and each interval then leaves the HRV. */
+            const v = !dropRows && tS >= a && tS < b ? 0 : 300000 - 3000 * w + 400 * Math.sin((2 * Math.PI * tS) / 4.1) + (((i * 7919) % 13) - 6);
+            out.push(ts + ';' + ms * 1000000 + ';' + Math.round(v) + ';' + Math.round(v * 1.02) + ';' + Math.round(v * 1.04) + ';' + (v ? 1000 : 0));
+          }
+          return out.join('\n');
+        };
+        const mid = P.analyze(P.parsePPG(fileMid(600, 300, 330), undefined), null);
+        const whole = P.analyze(P.parsePPG(fileMid(600, -1, -1), undefined), null);
+        const nullsOf = (r) => (Array.isArray(r.poincareNN) ? r.poincareNN.filter((v) => v == null).length : -1);
+        T.ok(
+          'ANTI-VACUITY · the record with the lost run has beats on both sides',
+          mid.nBeats > 300 && mid.coveragePct > 90 && mid.coveragePct < 97,
+          'nBeats=' + mid.nBeats + ' cov=' + mid.coveragePct
+        );
+        T.eq('CONTROL · a whole record draws each interval', nullsOf(whole), 0);
+        /* A run of 30 s has no kept interval across it: the beat filter removes that interval. A hole of
+           0.3 s in the rows sits inside one kept interval, and that interval is the declined one. */
+        const pinned = P.analyze(P.parsePPG(fileMid(600, 300.5, 300.8, true), undefined), null);
+        T.ok(
+          'the drawn intervals hold a null for the interval with the hole in the rows',
+          nullsOf(pinned) >= 1 && nullsOf(pinned) <= 3,
+          'nulls=' + nullsOf(pinned) + ' omitted=' + pinned.hrvOmittedIntervals
+        );
+        T.ok(
+          'SD2 of the record with the hole in the rows keeps its identity with the SDNN of the same intervals',
+          Number.isFinite(pinned.sd2) && Math.abs(pinned.sd2 * pinned.sd2 - (2 * pinned.sdnn * pinned.sdnn - pinned.sd1 * pinned.sd1)) <= 0.05 * pinned.sd2 * pinned.sd2,
+          JSON.stringify([pinned.sd1, pinned.sd2, pinned.sdnn])
+        );
+        T.ok('the declined interval cuts the sequence metrics', pinned.sampenSegments >= 2 || !!pinned.sampenReason, JSON.stringify([pinned.sampenSegments, pinned.sampenReason]));
+        T.ok(
+          'SD2 of the record with the lost run stays near SD2 of the whole record',
+          Number.isFinite(mid.sd2) && Number.isFinite(whole.sd2) && Math.abs(mid.sd2 - whole.sd2) <= 0.25 * whole.sd2,
+          'mid=' + mid.sd2 + ' whole=' + whole.sd2
+        );
+        T.ok(
+          'SD2 keeps its identity with the SDNN of the same intervals (SD2² = 2·SDNN² − SD1²)',
+          Number.isFinite(mid.sdnn) && Math.abs(mid.sd2 * mid.sd2 - (2 * mid.sdnn * mid.sdnn - mid.sd1 * mid.sd1)) <= 0.05 * mid.sd2 * mid.sd2,
+          JSON.stringify([mid.sd1, mid.sd2, mid.sdnn])
+        );
+        T.ok(
+          'the sequence metrics name the cut: two segments or a reason',
+          mid.sampenSegments >= 2 || !!mid.sampenReason,
+          JSON.stringify([mid.sampenSegments, mid.sampenReason, mid.dfa1Segments, mid.dfa1Reason])
+        );
+        T.ok('CONTROL · the whole record names no cut', whole.sampenSegments == null && whole.sampenReason == null, JSON.stringify([whole.sampenSegments, whole.sampenReason]));
+        /* S5 · a short lost run leaves the index. The skip reads the census of `envelopeAbsent`, and
+           a held run enters that census at 200 samples (`PIN_HELD_RUN`), which is 3.6 s at 55 Hz. */
+        const shortLoss = P.analyze(P.parsePPG(fileMid(600, 300, 304), undefined), null);
+        T.ok(
+          'a lost run of 4 s leaves the perfusion index of the whole record',
+          Math.abs(shortLoss.perfusionIndex - whole.perfusionIndex) <= 0.1 * whole.perfusionIndex,
+          'short=' + shortLoss.perfusionIndex + ' whole=' + whole.perfusionIndex
+        );
+        // S5 · the limit of 300 s of `restingHold`, beside the tier rule
+        const rest = (sec) => PF.restingHold({ durSec: sec, dispHr: 58, hrvLowConfidence: false });
+        T.eq('299 s is under 5 min, and 300 s is not', JSON.stringify([rest(299), rest(300)]), '["record under 5 min",null]');
+        // S2, S3 · each surface reads the one rule; pinned on the shipped source
+        const pSrc = (env.sources && env.sources['ppgdex-profile.js']) || '';
+        const aSrc = (env.sources && env.sources['ppgdex-app.js']) || '';
+        const dSrc = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+        T.ok('the three sources are readable', pSrc.length > 2000 && aSrc.length > 2000 && dSrc.length > 2000);
+        const pin = (name, src, re) => T.eq(name, (src.match(re) || []).length, 1);
+        pin('hero · a held record takes no tier word', pSrc, /if \(score != null && hold\) \{\s*color = 'none';\s*tier = 'Not graded · this record ' \+ hold;/g);
+        pin('hero · the SDNN subscore reads the SDNN hold', pSrc, /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' :/g);
+        pin('bench card · the rMSSD grade needs no hold and no flag', pSrc, /const rmGraded = rmOk && !benchHold && !r\.hrvLowConfidence;/g);
+        pin('bench card · the two axes read one hold', pSrc, /const axisHold = !!benchHold \|\| !!r\.hrvLowConfidence;/g);
+        pin('bench card · SD1 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd1 == null \? 'neutral' : sd1 >= 20/g);
+        pin('bench card · SD2 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd2 == null \? 'neutral' : sd2 >= 40/g);
+        pin('tiles · a held record turns the HRV tiles neutral', aSrc, /if \(hold\) for \(const it of items\) if \(it\.l === 'HRV Score' \|\| it\.l === 'rMSSD'\) it\.s = 'neutral';/g);
+        pin('tile · a VO₂max from a session mean takes no grade', aSrc, /s: !r\.vo2Personal \|\| r\.vo2adj == null \|\| r\.rhrBasis === 'session-mean' \? 'neutral' :/g);
+        pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
+        pin('table · the rMSSD row takes no pill under the hold or the flag', aSrc, /hold \|\| r\.hrvLowConfidence \? '' : sc\(r\.rmssd, 30, 20\)\]/g);
+        pin('table · the DFA α1 row takes no pill under the hold or the flag', aSrc, /r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? '' :/g);
+        // S4 · one pair draws no cloud. The draw lives in the browser lane, so the leg pins its source.
+        const rSrc = (env.sources && env.sources['ppgdex-render.js']) || '';
+        T.ok('the render source is readable', rSrc.length > 2000, String(rSrc.length));
+        pin('Poincaré draw · under 2 pairs draws no cloud', rSrc, /if \(xs\.length < 2\) return '';/g);
+        pin(
+          'export · the coverage unit names the analysed span after a cut',
+          dSrc,
+          /r\.settle && r\.settle\.applied \? '% of the analysed span \(the edge-settle cut is outside it\)' : '% of the recorded envelope'/g
+        );
+      }
+    );
+
     /* ── INSUFFICIENT INPUT REFUSES; IT DOES NOT REPORT ZERO (Clock Contract §2.6) ──────────────
        §2.6 says a missing stamp must be visible, never fabricated. The PARSER honours that. The
        statistical and spectral paths never inherited it: below their minimum-N guards they returned
@@ -140893,9 +141158,12 @@
       if (typeof Pp !== 'string') return;
 
       var pc = Pp;
-      T.ok('the kept series is cut where a dropped interval sits, and the first interval is vacuous', /if\s*\(j === nn\.length \|\| adj\[j\] === false\)\s*\{/.test(pc));
+      T.ok('the kept series is cut where a dropped interval sits, and the first interval is vacuous', /if \(j < n && !out && !\(adj && adj\[j\] === false\)\) continue;/.test(pc));
       T.ok('DFA alpha-1 goes through the segmented estimator, not the whole-record one', /const _dfaSeg = nn\.length \? dfaAlpha1Segmented\(nn, _seqRuns\) : null;/.test(pc));
-      T.ok('sample entropy likewise, with the tolerance scaled to the series it was handed', /const _seSeg = nn\.length \? sampEnSegmented\(nn, _seqRuns, 2, 0\.2 \* std\(nn\)\) : null;/.test(pc));
+      T.ok(
+        'sample entropy likewise, with the tolerance scaled to the series it was handed',
+        /const _seSeg = nn\.length \? sampEnSegmented\(nn, _seqRuns, 2, 0\.2 \* std\(nn\.filter\(\(_, i\) => !spansOmit\[i\]\)\)\) : null;/.test(pc)
+      );
       T.ok('the whole-record refusal is GONE — one drop no longer nulls the night (27 of 27 corpus nights carry one)', pc.indexOf('hasSequenceGap') === -1);
     });
 
@@ -144224,11 +144492,17 @@
       var detOf = function (age) {
         P._setStore(mk());
         if (age) P.setManual('age', age);
-        px();
+        /* A record of 10 min: under 5 min the node holds the resting rate and hands on nothing
+           (`restingHold`, Jay PPG-2), so the bare `px()` record cannot drive this leg. */
+        PF.personalize({ dispHr: 55, dispRm: 40, dispSd: 45, durSec: 600 });
         return P.getDetected().vo2;
       };
       T.eq('no estimate over an assumed age is handed to the other nodes as detected', detOf(null), null);
       T.ok('CONTROL · an estimate over an entered age is', detOf(30) > 0, String(detOf(30)));
+      P._setStore(mk());
+      P.setManual('age', 30);
+      px();
+      T.ok('a record with no stated duration hands on no detection at all', P.getDetected().vo2 == null && P.getDetected().hrRest == null, JSON.stringify(P.getDetected()));
 
       // ── 3 · legacy / headless — `_origins: null` behaves as the `pop` case ────────────────────
       var realm = env.realmGlobal || (typeof globalThis !== 'undefined' ? globalThis : null);
@@ -181664,6 +181938,9 @@
       }
       T.eq('two intervals make one pair, and one pair is no cloud', PU.poincare([800, 820], null, null), '');
       T.ok('three intervals make two pairs and draw', PU.poincare([800, 820, 810], null, null).indexOf('<svg') >= 0, 'no svg');
+      const cloud = (nn) => (PU.poincare(nn, null, null).match(/<circle/g) || []).length;
+      T.eq('🔴 a declined (null) interval draws neither of its two pairs (Swift F19)', cloud([800, 820, null, 810, 805]), 2);
+      T.eq('declined intervals that leave no pair draw no cloud', PU.poincare([800, null, 810], null, null), '');
     });
 
     /* ════ PFN-1 — FOUR PROFILE SURFACES NAME THE POPULATION BEHIND THE NUMBER ════
