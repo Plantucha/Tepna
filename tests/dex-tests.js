@@ -34917,7 +34917,11 @@
         .sort();
       T.eq('the tools that ask are the tools of the list', asks, Object.keys(WANT).sort());
       ['tools/pat-host-offset.mjs', 'tools/pat-matchrate-strict.mjs'].forEach(function (rel) {
-        T.ok(rel + ' asks only when it is the program that runs, because this suite imports it', /const DIR = isCliEntry\(import\.meta\.url\) \?/.test(TT[rel] || ''), 'the import would read the variable');
+        T.ok(
+          rel + ' asks only when it is the program that runs, because this suite imports it',
+          /const DIR = isCliEntry\(import\.meta\.url\) \?/.test(TT[rel] || ''),
+          'the import would read the variable'
+        );
       });
       T.eq('CONTROL · the old default is not a call', callOf("const DIR = opt('--dir', join(ROOT, 'uploads', 'trio'));"), undefined);
       var probe = env.probeToolArgv;
