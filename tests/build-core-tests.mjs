@@ -292,6 +292,79 @@ async function main() {
       const r = run(shell('', link));
       ok(r.html.includes(link), 'a link of another kind stays verbatim: ' + JSON.stringify(link), r.err);
     }
+    /* A REFERENCE TO A SECOND FILE inside a block or in a link that stays. Each of these built, and the page
+       then asked for a file that the bundle does not hold. */
+    const one = 'needs a second file';
+    for (const link of [
+      '<link rel="preload" href="x.js" as="script">',
+      '<link rel="modulepreload" href="x.js">',
+      '<link rel="PREFETCH" href="x.js">',
+      '<link rel="icon preload" href="x.js">',
+      '<link rel="preconnect" href="https://a.invalid">'
+    ]) {
+      const r = run(shell('', link));
+      ok(r.err.includes(one) && r.err.includes(link), 'a link that loads a file stops the build: ' + JSON.stringify(link), r.err || 'built');
+    }
+    for (const css of [
+      '@import "y.css";',
+      '@import url(y.css);',
+      "@IMPORT'y.css';",
+      '/* a */@import "y.css";',
+      'p{color:red}@import url("https://a.invalid/y.css");',
+      'p{background:url(y.png)}',
+      'p{background:url( "y.png" )}',
+      "p{background:URL('../y.png')}",
+      '@font-face{src:url(//a.invalid/y.woff2)}',
+      '@font-face{src:url(https://a.invalid/y.woff2)}',
+      'p{background:url(databank.png)}',
+      'p{content:"it\\"s"}q{background:url(y.png)}'
+    ]) {
+      const r = run(shell('', '<style>' + css + '</style>'));
+      ok(r.err.includes(one) && r.err.includes('"inline:style:0"'), 'a style that loads a file stops the build: ' + JSON.stringify(css), r.err || 'built');
+    }
+    for (const css of [
+      '/* no CDN @import. url(y.png) */p{color:red}',
+      'p::after{content:"@import url(y.png)"}',
+      "p::after{content:'a\\'@import'}",
+      'p{background:url("data:image/svg+xml,%3Csvg%3E")}',
+      'p{background:url(data:image/png;base64,AA==)}',
+      'p{fill:url(#grad)}',
+      '@import-note{}',
+      'p{background:url()}'
+    ]) {
+      const r = run(shell('', '<style>' + css + '</style>'));
+      ok(r.html.includes(css), 'a style that loads no file is built: ' + JSON.stringify(css), r.err);
+    }
+    for (const js of ['import("./y.js");', "x=1;import('./y.js')", 'const y = await import (`./y.js`);', 'p.then(()=>import(name))']) {
+      const r = run(shell('<script>' + js));
+      ok(r.err.includes(one) && r.err.includes('"inline:script:0"'), 'a script that imports a file stops the build: ' + JSON.stringify(js), r.err || 'built');
+    }
+    for (const js of ['/* the next import (A3) */var a=1;', 'db.import("x");', 'reimport("x");', '$import("x");', 'var imported=1;']) {
+      const r = run(shell('<script>' + js));
+      ok(r.html.includes(js), 'a script that imports no file is built: ' + JSON.stringify(js), r.err);
+    }
+    for (const type of ['type="module"', 'type=module', 'type=" MODULE "']) {
+      const r = run(shell('<script ' + type + '>import "./y.js";'));
+      ok(r.err.includes(one) && r.err.includes(type), 'a module script with its own body stops the build: ' + type, r.err || 'built');
+    }
+    {
+      let named = '';
+      try {
+        DexBuild.build({ srcHtml: shell('<script src="x.js">', '<link rel="stylesheet" href="s.css">'), assets: { 'x.js': 'var x=1;', 's.css': '@import "y.css";' } });
+      } catch (e) {
+        named = String(e.message);
+      }
+      ok(named.includes('"s.css" has @import "y.css"'), 'the refusal names the file and the reference', named || 'built');
+    }
+    for (const link of [
+      '<link rel="canonical" href="https://a.invalid/x">',
+      '<link rel="shortcut icon" href="data:,">',
+      '<link rel="Shortcut  ICON" href="data:,">',
+      '<link rel=" icon " href="data:,">'
+    ]) {
+      const r = run(shell('', link));
+      ok(r.html.includes(link), 'a link that loads no code and no style stays: ' + JSON.stringify(link), r.err);
+    }
   }
   /* ── roadmap §3 projectCodeIdentity — the version stamp's sibling, same invariance, same decoy ──
      The emitter reads `data-manifest-hash` / `data-compute-hash` off <html>; the stamp must therefore be

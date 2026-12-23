@@ -596,6 +596,49 @@
       throw new Error('build: the hash reader takes ' + hashed.length + ' blocks and a browser reads ' + live + ' \u2014 a comment or a text holds a block with data-inline-src');
   }
 
+  /* THE PAGE IS ONE FILE. A reference to a second file can also sit inside a block that the builder did
+     inline, or in a link that it keeps: an `@import` or a `url()` in CSS, an `import()` in a script, a
+     module script with its own body, a preload. This reads the OUTPUT, so it sees each block.
+     A link stays only with a kind that loads no code and no style. An unknown kind stops the build.
+     THE LIMITS. The script test is a pattern and no parser. It finds `import(` and `import ("x")`, also in
+     a comment or a string, and it leaves `import (x)` with a space alone, because a comment can say that.
+     It does not read `new Worker`, `importScripts` or `fetch`. The CSS test does not read `image-set()`
+     with a plain string, or an escaped `@import`. */
+  var LINK_KINDS_KEPT = ['icon', 'shortcut', 'canonical', 'license', 'author', 'help'];
+  var CSS_TOKEN_RE = /\/\*[\s\S]*?(?:\*\/|$)|url\(\s*(?:"([^"]*)"|'([^']*)'|([^\s"')]*))\s*\)|"(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|@import(?![\w-])/gi;
+  function secondFileOfCss(text) {
+    var m;
+    CSS_TOKEN_RE.lastIndex = 0;
+    for (m = CSS_TOKEN_RE.exec(text); m !== null; m = CSS_TOKEN_RE.exec(text)) {
+      if (m[0].charAt(0) === '@') return text.slice(m.index, m.index + 60);
+      if (!/^url/i.test(m[0])) continue; // a comment or a string
+      var path = m[1] != null ? m[1] : m[2] != null ? m[2] : m[3];
+      if (path && !/^(?:data:|#)/i.test(path)) return m[0].slice(0, 60);
+    }
+    return null;
+  }
+  function secondFileOfScript(tag) {
+    if (isModule(tag) || attrOf(tag, 'src')) return tag.open;
+    var m = /(?:^|[^.\w$])(import(?:\(|\s+\(\s*["'`])[^\n]{0,40})/.exec(tag.body);
+    return m ? m[1] : null;
+  }
+  function secondFileOfLink(tag) {
+    var rel = attrOf(tag, 'rel');
+    var kinds = ((rel && rel.value) || '').toLowerCase().split(/\s+/).filter(Boolean);
+    var kept = kinds.every(function (k) {
+      return LINK_KINDS_KEPT.indexOf(k) >= 0;
+    });
+    return kept ? null : tag.open;
+  }
+  function refuseSecondFile(html) {
+    eachTag(html, function (tag) {
+      var found = tag.kind === 'link' ? secondFileOfLink(tag) : tag.kind === 'style' ? secondFileOfCss(tag.body) : secondFileOfScript(tag);
+      if (!found) return;
+      var name = attrOf(tag, 'data-inline-src');
+      throw new Error('build: ' + (name ? '"' + name.value + '" has ' : '') + found + ' \u2014 the page then needs a second file');
+    });
+  }
+
   function build(opts) {
     opts = opts || {};
     var src = opts.srcHtml,
@@ -621,7 +664,7 @@
       i = tag.close;
 
       if (tag.kind === 'link') {
-        // icon / preload stay verbatim; a stylesheet is inlined, or it stops the build
+        // an icon stays verbatim (`refuseSecondFile` stops a preload); a stylesheet is inlined, or it stops the build
         if (!isStylesheet(tag)) {
           out += openTag;
           return;
@@ -662,6 +705,7 @@
     });
     out += src.slice(i);
     refuseUnhashed(out);
+    refuseSecondFile(out);
     out = applyScriptHashes(out); // CSP strict script-src: fill __DEX_SCRIPT_HASHES__ (no-op if absent)
     out = projectVersion(out, opts.suiteVersion); // §📦 — outside every inline block, manifestHash-invariant
     var mh = manifestHashFromInline(out);
@@ -683,6 +727,7 @@
     isStylesheet: isStylesheet,
     refuseUnread: refuseUnread,
     refuseAmbiguous: refuseAmbiguous,
+    refuseSecondFile: refuseSecondFile,
     esmBundle: esmBundle,
     classicify: classicify,
     build: build,
