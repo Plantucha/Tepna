@@ -403,7 +403,7 @@ function exportCSV() {
         // DA-V §2.3 F22 — a null crcIdx (recording too short to correlate) must export as EMPTY, not
         // as the string "null" and not as a 0 a spreadsheet would happily average.
         '  Cardiorespiratory Coupling (r),' + (n.cross.crcIdx != null ? n.cross.crcIdx : ''),
-        '  PB-HR Divergent Episodes,' + n.cross.divergeCount,
+        '  PB-HR Divergent Episodes,' + (n.cross.divergeCount != null ? n.cross.divergeCount : ''),
         '  Divergence %,' + (n.cross.divergePct != null ? n.cross.divergePct : '')
       );
     }
@@ -438,7 +438,7 @@ function exportCSV() {
       lines.push('', 'COMPOSITE', '  Nocturnal Stress Index,' + n.comp.nsi, '  Desat-Arousal Coupling %,' + n.comp.couplingScore, '  Sleep Fragmentation Index,' + n.comp.sfi);
     }
     if (n.sbii) {
-      lines.push('', 'SBII (Hui 2024)', '  SBII (%\u00B2\u00B7min/hr),' + n.sbii.sbii, '  SBII Quintile,' + n.sbii.sbiiQ);
+      lines.push('', 'SBII (Hui 2024)', '  SBII (%\u00B2\u00B7min/hr),' + csvNum(n.sbii.sbii), '  SBII Quintile,' + (n.sbii.sbiiQ || ''));
     }
     if (n.pred3p && n.pred3p.pred3p != null) {
       lines.push('', 'PRED3P (Hui 2024)', '  pRED-3p (%),' + n.pred3p.pred3p, '  pRED-3p Quintile,' + n.pred3p.pred3pQ);
@@ -450,18 +450,18 @@ function exportCSV() {
       lines.push(
         '',
         'CT THRESHOLDS (seconds)',
-        '  CT<90 (s),' + n.ctPrec.ct90s,
-        '  CT<89 (s),' + n.ctPrec.ct89s,
-        '  CT<88 (s),' + n.ctPrec.ct88s,
-        '  CT<85 (s),' + n.ctPrec.ct85s,
-        '  CT<90 (min),' + n.ctPrec.ct90m,
-        '  CT<89 (min),' + n.ctPrec.ct89m,
-        '  CT<88 (min),' + n.ctPrec.ct88m,
-        '  CT<85 (min),' + n.ctPrec.ct85m
+        '  CT<90 (s),' + csvNum(n.ctPrec.ct90s),
+        '  CT<89 (s),' + csvNum(n.ctPrec.ct89s),
+        '  CT<88 (s),' + csvNum(n.ctPrec.ct88s),
+        '  CT<85 (s),' + csvNum(n.ctPrec.ct85s),
+        '  CT<90 (min),' + csvNum(n.ctPrec.ct90m),
+        '  CT<89 (min),' + csvNum(n.ctPrec.ct89m),
+        '  CT<88 (min),' + csvNum(n.ctPrec.ct88m),
+        '  CT<85 (min),' + csvNum(n.ctPrec.ct85m)
       );
     }
     if (n.ct94) {
-      lines.push('', 'CT<94 THRESHOLD', '  CT<94 (s),' + n.ct94.ct94Sec, '  CT<94 (%),' + n.ct94.ct94Pct);
+      lines.push('', 'CT<94 THRESHOLD', '  CT<94 (s),' + csvNum(n.ct94.ct94Sec), '  CT<94 (%),' + csvNum(n.ct94.ct94Pct));
     }
     if (n.slopes) {
       var sl = n.slopes;
@@ -609,13 +609,13 @@ function exportCSV() {
       lines.push('  SpO2 SampEn,' + n.spo2Ent.spo2SampEn, '  SpO2 SampEn Label,' + n.spo2Ent.spo2EnLabel);
     }
     if (n.ssi) {
-      lines.push('  Sympathetic Surge Index,' + n.ssi.ssi, '  SSI Label,' + n.ssi.ssiLabel);
+      lines.push('  Sympathetic Surge Index,' + csvNum(n.ssi.ssi), '  SSI Label,' + (n.ssi.ssiLabel || ''));
     }
     if (n.circHR) {
       lines.push('', 'CIRCADIAN HR', '  Amplitude (bpm),' + n.circHR.circAmplitude, '  HR Nadir Hour,' + n.circHR.circNadirHour);
     }
     if (n.hypLoad) {
-      lines.push('', 'HYPOXIC LOAD (Azarbarzin 2019)', '  Hypoxic Load,' + n.hypLoad.hypoxicLoad, '  HL Label,' + n.hypLoad.hlLabel);
+      lines.push('', 'HYPOXIC LOAD (Azarbarzin 2019)', '  Hypoxic Load,' + csvNum(n.hypLoad.hypoxicLoad), '  HL Label,' + (n.hypLoad.hlLabel || n.hypLoad.hlLabelReason || ''));
     }
     var _hasCI = n.vagal || n.recIdx || n.sleepP || n.breathI || n.oxyCrash || n.hrnDip || n.desatAsym;
     if (_hasCI) {
@@ -631,7 +631,7 @@ function exportCSV() {
       lines.push('  Sleep Pressure Index,' + n.sleepP.spi, '  SPI Label,' + n.sleepP.spiLabel);
     }
     if (n.breathI) {
-      lines.push('  Breathing Irregularity CV (%),' + n.breathI.biCV, '  BI Label,' + n.breathI.biLabel);
+      lines.push('  Breathing Irregularity CV (%),' + csvNum(n.breathI.biCV), '  BI Label,' + (n.breathI.biLabel || n.breathI.biReason || ''));
     }
     if (n.oxyCrash) {
       lines.push('  OxyCrash Count,' + n.oxyCrash.oxyCrashCount, '  OxyCrash Rate (/hr),' + n.oxyCrash.oxyCrashRate);
