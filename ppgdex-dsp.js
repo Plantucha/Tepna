@@ -116,13 +116,17 @@
      (`pre-statements/2026-12-22-ppgdex-resp-rate-round-2.result.md`). The set was not new to the
      idea, so the result supports this change and no higher grade.
      An epoch with no rate is not a zero: it leaves the list. Fewer than 12 epochs with a rate give
-     `null` and a named reason, never a median of a few windows. The 12 is the window floor of the
-     reference of that study, and no record fitted it. `n` travels beside the value. */
+     `null` and a named reason, never a median of a few windows. The 12 is a choice: it is the window
+     floor of the reference of that study, no record of the study was below it, and no measurement
+     set it. `n` travels beside the value, and `of` is the count of placed epochs, with a rate or
+     with none, so a reader sees how many epochs the median left out (Lark S1, board #20325). */
   const PPG_RESP_MIN_EPOCHS = 12;
   const PPG_RESP_NO_RATE = 'under-12-epochs-with-a-rate';
   function epochRespMedian(epochs) {
-    const rates = (Array.isArray(epochs) ? epochs : []).map((e) => (e ? e.respRate : null)).filter((v) => Number.isFinite(v));
-    return rates.length >= PPG_RESP_MIN_EPOCHS ? { rate: median(rates), n: rates.length, reason: null } : { rate: null, n: rates.length, reason: PPG_RESP_NO_RATE };
+    const list = Array.isArray(epochs) ? epochs : [];
+    const rates = list.map((e) => (e ? e.respRate : null)).filter((v) => Number.isFinite(v));
+    const ok = rates.length >= PPG_RESP_MIN_EPOCHS;
+    return { rate: ok ? median(rates) : null, n: rates.length, of: list.length, reason: ok ? null : PPG_RESP_NO_RATE };
   }
   function quantile(a, q) {
     if (!a.length) return NaN;
@@ -11645,10 +11649,12 @@
                effort belts then measured the two estimators, and the median of the epoch rates was the
                better one (see `epochRespMedian`). `respRate` is now that median. The whole-record peak
                stays under `wholeRecordRespRate`, labelled, as the whole-record bands do. `respRateEpochs`
-               is the count of epochs behind the median, present beside a rate and beside a null. */
+               is the count of epochs behind the median, and `respRateEpochsOf` is the count of placed
+               epochs. The two are present beside a rate and beside a null. */
             respRate: _rm.rate == null ? null : r2(_rm.rate),
             respRateMethod: _rm.rate != null ? 'RSA (median of the 5-min epoch HF peaks)' : null,
             respRateEpochs: _rm.n,
+            respRateEpochsOf: _rm.of,
             ...(_rm.rate == null ? { respRateReason: _rm.reason } : {}),
             wholeRecordRespRate: nz(fq.respRate),
             /* MET-2 · the cause beside a null whole-record rate. `r.freq` is null when `lombScargle`
