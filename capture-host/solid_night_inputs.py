@@ -50,6 +50,7 @@ import json
 import math
 import os
 import re
+import time as _time
 from typing import Any, cast
 
 import nights_index as _ni
@@ -336,6 +337,13 @@ _FINAL = re.compile(r"^# final stream=\S+ seams=(\d+) examined=(\d+)(?: failures
 # carries only two. An absent field is NULL, never a zero (CLAUDE.md §∅): it says the writer did
 # not report, which is not the same claim as "no write was lost".
 _MIN_RUN = re.compile(r"\bmin_run=(\d+)\b")
+#: `_RunSidecar.close` writes this line once per writer, last. A resumed file holds one per episode.
+_RUNS_CLOSE = re.compile(rb"^# runs=\d+ errors=(\d+) examined=(\d+) channels=(\d+)$")
+#: The count of ANY sidecar's last line. The clock-gap and counter-gap sidecars close on
+#: `# final rule=R examined=N rows=N unexamined=N ... errors=N`, which `_RUNS_CLOSE` does not match.
+_RUNS_EXAMINED = re.compile(rb"^# .*\bexamined=(\d+)\b")
+#: A waveform written this recently has a writer that may still hold its sidecar open.
+SIDECAR_LIVE_S = 600.0
 _DECLARED_HZ = re.compile(r"@(\d+(?:\.\d+)?)Hz$")
 # The rate came from the NAME of the signal, not from a record of what the device and host agreed. A
 # named constant because `completeness` branches on it: matching the prose would break the moment the
@@ -1126,6 +1134,68 @@ def _sidecar_unflushed(waveform: str) -> bool:
         return False  # absent, or unstattable: not this function's case
 
 
+def _runs_closes(runs: str) -> list[tuple[int, int, int]]:
+    """Every close line of a RUNS sidecar as `(errors, examined, channels)`; empty when it has none."""
+    with open(runs, "rb") as fh:  # bytes: a damaged row must not stop the read, and the line is ASCII
+        found = [_RUNS_CLOSE.match(line) for line in fh]
+    return [(int(m[1]), int(m[2]), int(m[3])) for m in found if m]
+
+
+def _unfinished_sidecar(waveform: str, runs: str) -> tuple[str, bool] | None:
+    """Why this sidecar does not account for its waveform, or None when it does: `(fault, final)`.
+
+    Three facts, all published on the close line. It must EXIST: a killed writer leaves the header and
+    loses the spans in its buffer. It must report no `errors`: each one is a span row that never landed.
+    And `examined`, summed over the episodes, must equal rows x channels: a file whose first episode was
+    killed and then resumed carries a close line, and only the count shows the episode that has none.
+    Measured on the mirror, nights 2026-11-20 to 2026-12-22: 354 waveform/sidecar pairs of the streams
+    this band reads, 0 without a close line and 0 where the counts differ.
+
+    `final` says that a writer still on the air cannot clear the fault. A reported error stays reported,
+    because a later episode only adds to the sum. The other three can go when that writer closes."""
+    closes = _runs_closes(runs)
+    if not closes:
+        return "has no close line, so its examination did not finish", False
+    errors = sum(c[0] for c in closes)
+    if errors:
+        return f"reports errors={errors}, so spans can be missing from it", True
+    rows = _wr._existing_rows(waveform)
+    if rows is None:
+        return "cannot be checked, because the rows of its waveform cannot be counted", False
+    examined, owed = sum(c[1] for c in closes), rows * max(c[2] for c in closes)
+    if examined != owed:
+        return f"examined {examined} samples and its waveform holds {owed}", False
+    return None
+
+
+def _samples_fed(runs: str) -> int | None:
+    """The samples that this sidecar, of either form, says it examined, over all its episodes. None when it
+    has no last line: such a file states no count, and that is not a count of zero."""
+    with open(runs, "rb") as fh:
+        counts = [int(m[1]) for m in map(_RUNS_EXAMINED.match, fh) if m]
+    return sum(counts) if counts else None
+
+
+def _lost_streams(night_dir: str, model: str) -> tuple[list[str], list[str], list[str]]:
+    """RUNS sidecars of this model with no stream beside them: `(lost, unstated, unused)`, names sorted.
+
+    `lost` examined samples, so they went through a file that is not here. `unstated` gives no count, so
+    whether a sample is gone is not known. `unused` closed on `examined=0`: the writer was opened, was fed
+    nothing, and its empty stream was pruned."""
+    lost: list[str] = []
+    unstated: list[str] = []
+    unused: list[str] = []
+    band = band_of(night_dir)
+    for d in _scope_dirs(night_dir):
+        for runs in glob.glob(os.path.join(d, f"{MODELS[model]['prefix']}*RUNS.*")):
+            stem, ext = os.path.splitext(runs)
+            if not in_band(runs, band) or os.path.exists(stem[: -len("RUNS")] + ext):
+                continue
+            fed = _samples_fed(runs)
+            (unstated if fed is None else lost if fed else unused).append(os.path.basename(runs))
+    return sorted(lost), sorted(unstated), sorted(unused)
+
+
 def validity(night_dir: str, model: str) -> dict:
     """§3.4 validity (A4): every waveform file carries its RUNS sidecar with its OWN `min_run=`.
 
@@ -1153,6 +1223,21 @@ def validity(night_dir: str, model: str) -> dict:
     the exclusion off the sidecar instead would sweep in the 2642 absent-sidecar nights, which are the
     historical majority and exactly what this band exists to refuse."""
     files = [f for w in MODELS[model]["waveforms"] for f in stream_files(night_dir, model, w)]
+    # A SIDECAR WHOSE STREAM IS GONE is invisible to the loop below, which starts from the streams.
+    lost, unstated, unused = _lost_streams(night_dir, model)
+    gone = []
+    if lost:
+        gone.append(
+            f"{len(lost)} RUNS sidecar(s) have no stream beside them ({', '.join(lost)}) — "
+            "the samples they examined are not in this night"
+        )
+    if unstated:
+        gone.append(
+            f"{len(unstated)} RUNS sidecar(s) have no stream beside them and state no count "
+            f"({', '.join(unstated)}) — whether samples are lost is not known"
+        )
+    if gone:
+        return _decision("UNKNOWN", "; ".join(gone))
     if not files:
         return _decision("UNKNOWN", "no waveform file this night, so no sidecar could be checked")
     states = {f: row_state(f) for f in files}
@@ -1189,15 +1274,33 @@ def validity(night_dir: str, model: str) -> dict:
             f"no waveform file this night is judgeable yet: {len(empty)} empty session(s), "
             f"{len(writing)} still being written",
         )
+    unclosed = []
     for f in checked:
         runs = f[: -len(".txt")] + "RUNS.txt"
+        name = os.path.basename(runs)
         try:
             with open(runs, encoding="utf-8", errors="replace") as fh:
                 header = fh.readline()
         except OSError:
-            return _decision("UNKNOWN", f"`{os.path.basename(runs)}` absent — absences not examined (#2950)")
+            return _decision("UNKNOWN", f"`{name}` absent — absences not examined (#2950)")
         if not _MIN_RUN.search(header):
-            return _decision("UNKNOWN", f"`{os.path.basename(runs)}` publishes no min_run — its blind floor is unknown")
+            return _decision("UNKNOWN", f"`{name}` publishes no min_run — its blind floor is unknown")
+        fault = _unfinished_sidecar(f, runs)
+        if fault is None:
+            continue
+        # The close line lands when the writer closes, so a session on the air owes none yet. An error
+        # that an earlier episode reported is final, so a fresh waveform does not excuse it.
+        text, final = fault
+        if final or _time.time() - os.path.getmtime(f) >= SIDECAR_LIVE_S:
+            return _decision("UNKNOWN", f"`{name}` {text}")
+        unclosed.append(os.path.basename(f))
+    judged = len(checked) - len(unclosed)
+    if not judged:
+        return _decision(
+            "UNKNOWN",
+            f"no waveform file this night is judgeable yet: {len(empty)} empty session(s), "
+            f"{len(writing) + len(unclosed)} still being written",
+        )
     aside = []
     if empty:
         aside.append(
@@ -1209,8 +1312,15 @@ def validity(night_dir: str, model: str) -> dict:
             f"{len(writing)} not yet judgeable, still being written ({', '.join(sorted(writing))}) — "
             "the RUNS header is in the writer's buffer, not absent"
         )
+    if unclosed:
+        aside.append(
+            f"{len(unclosed)} not yet judgeable, still being written ({', '.join(sorted(unclosed))}) — "
+            "the RUNS close line comes when the writer closes"
+        )
+    if unused:
+        aside.append(f"{len(unused)} RUNS sidecar(s) of a writer that was fed nothing ({', '.join(unused)})")
     if aside:
-        return _decision("PASS", f"{len(checked)} waveform file(s) checked, " + "; ".join(aside))
+        return _decision("PASS", f"{judged} waveform file(s) checked, " + "; ".join(aside))
     return _decision("PASS")
 
 

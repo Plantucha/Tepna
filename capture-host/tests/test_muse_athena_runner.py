@@ -485,6 +485,23 @@ def test_PLANT_the_first_motion_record_opens_a_motion_card_six_channels_at_52_hz
     assert all(len(r) == M.MOTION_CHANNELS for r in rows)
 
 
+def test_the_runner_marks_the_FIRST_sample_of_each_motion_record_and_no_other(tmp_path, monkeypatch):
+    """The sidecar steps one time per record, and only the runner knows where a record begins."""
+    seen = []
+    real = writers.StreamWriter.write_muse_motion
+
+    def spy(self, phone, ns, index, values, first=True):
+        seen.append((index, first))
+        real(self, phone, ns, index, values, first=first)
+
+    monkeypatch.setattr(writers.StreamWriter, "write_muse_motion", spy)
+    _live_session(monkeypatch, [_motion(1, 1000, index=4), _motion(2, 577923, index=5)])
+    asyncio.run(capture.run_muse_athena(_dev(), str(tmp_path)))
+    assert seen == [(i, k == 0) for i in (4, 5) for k in range(M.MOTION_SAMPLES)]
+    runs = open(_files(tmp_path, "*_MOTIONRUNS.txt")[0]).read()
+    assert "examined=1 rows=0 unexamined=1 errors=0" in runs
+
+
 def test_PLANT_the_decoded_motion_stream_reaches_its_own_file_beside_the_raw_frames(tmp_path, monkeypatch):
     """The gap this closed: tag 0x47 decoded and no call site read it, so motion reached the raw frame
     file and NO decoded stream. One row per sample, both clocks, the wire-order header."""
