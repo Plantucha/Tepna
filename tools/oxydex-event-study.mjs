@@ -86,6 +86,7 @@ export const RULE = Object.freeze({
   PB_SET_RECORDS: 20, // a set scores periodic breathing when this many records hold a scored episode
   CLASS_FLOOR: 20, // gate S needs this many positive records and this many negative records
   D_MIN_EVENTS: 20, // family D needs this many scored events and this many detected nadirs
+  DRAW_DROP_MAX: 0.01, // an interval exists only when at most this share of its draws gave no value
   H_ABSENT_SHARE: 0.1 // H has no reference above this share of events with no baseline, or of absent window seconds
 });
 
@@ -326,7 +327,8 @@ function point(rows, opt) {
         ref
       )
     };
-  out.gain = out.rho - out.rhoOdi4;
+  /* An absent correlation is not a correlation of 0: `null - x` is a number in this language. */
+  out.gain = out.rho == null || out.rhoOdi4 == null ? null : out.rho - out.rhoOdi4;
   if (opt.screen != null) {
     const yes = ref.map((v) => v >= opt.screen);
     out.auc = auc(est, yes);
@@ -364,15 +366,21 @@ export function agreement(pairs, opt = {}, seed = SEED, B = BOOT) {
       draws[k].push(v);
     }
   }
-  const ci = {};
-  for (const [k, v] of Object.entries(draws)) {
-    v.sort((x, y) => x - y);
-    ci[k] = [v[Math.floor(0.025 * (v.length - 1))], v[Math.ceil(0.975 * (v.length - 1))]];
+  /* Paired draws: one draw of records gives the index, `odi4` and the gain. The interval is the percentile one.
+     A draw with no value for a key is left out and counted. The dropped draws are not a random part of
+     the draws, so above the stated share the key has no interval. */
+  const stats = point(rows, opt),
+    ci = {},
+    droppedDraws = {};
+  for (const k of CI_KEYS.filter((key) => key in stats)) {
+    const v = draws[k] ? draws[k].sort((x, y) => x - y) : [];
+    droppedDraws[k] = B - v.length;
+    ci[k] = droppedDraws[k] / B > RULE.DRAW_DROP_MAX ? null : [v[Math.floor(0.025 * (v.length - 1))], v[Math.ceil(0.975 * (v.length - 1))]];
   }
-  /* Paired draws: one draw of records gives the index, `odi4` and the gain. The interval is the percentile one. */
-  const zeros = { ref: rows.filter((r) => r.ref === 0).length, est: rows.filter((r) => r.est === 0).length };
-  const noAreaDraws = opt.screen != null ? B - (draws.auc ? draws.auc.length : 0) : null;
-  return { ...out, zeros, noAreaDraws, stats: point(rows, opt), ci };
+  const zeros = { ref: rows.filter((r) => r.ref === 0).length, est: rows.filter((r) => r.est === 0).length },
+    distinct = { ref: new Set(rows.map((r) => r.ref)).size, est: new Set(rows.map((r) => r.est)).size };
+  const noAreaDraws = opt.screen != null ? droppedDraws.auc : null;
+  return { ...out, zeros, distinct, droppedDraws, noAreaDraws, stats, ci };
 }
 
 /* ── the gates ───────────────────────────────────────────────────────────────────────────────── */
@@ -413,11 +421,20 @@ export function judgeMetric(a, read, gates, role = 'primary') {
   if (refShare < MIN_REFERENCE_SHARE) return no('UNKNOWN', 'a reference exists on ' + refShare.toFixed(0) + ' % of records');
   if (gates.includes('S') && !(a.stats.positives >= RULE.CLASS_FLOOR && a.stats.negatives >= RULE.CLASS_FLOOR))
     return no('UNKNOWN', 'gate S: ' + a.stats.positives + ' positive and ' + a.stats.negatives + ' negative records, the floor is ' + RULE.CLASS_FLOOR + ' of each');
+  /* One value on each record gives no order of nights. That is a named outcome, and not "no gain". */
+  if (a.distinct.est < 2) return { status: 'FAIL', missed: [], refShare, outcome: 'no-answer', reason: 'the index did not answer: it has one value on each record' };
+  if (a.distinct.ref < 2) return no('UNKNOWN', 'the reference has one value on each record');
+  for (const [g, k] of Object.entries(GATE_INTERVAL)) {
+    if (gates.includes(g) && !a.ci[k]) return no('UNKNOWN', 'no interval for ' + k + ': ' + a.droppedDraws[k] + ' draws gave no value, the limit is ' + 100 * RULE.DRAW_DROP_MAX + ' % of the draws');
+  }
   const missed = gates.split('').filter((g) => !GATES[g].ok(a));
   /* A missed gate C is no proof of no gain. `no-gain` needs the upper limit of the gain under the stated small value. */
   const outcome = !missed.length ? 'met' : missed.includes('C') && upper(a, 'gain') != null && upper(a, 'gain') < RULE.GAIN_SMALL ? 'no-gain' : 'not-met';
   return { status: missed.length ? 'FAIL' : 'PASS', missed, refShare, outcome, reason: missed.length ? 'gate(s) missed: ' + missed.join(', ') : null };
 }
+
+/** The interval that each gate reads. Gate A and gate L read none. */
+const GATE_INTERVAL = Object.freeze({ R: 'rho', C: 'gain', S: 'auc' });
 
 /**
  * Pure: the one grade proposal of a metric, from its outcome on each primary set. `list` holds
@@ -432,6 +449,7 @@ export function proposeAcrossSets(list) {
   if (kinds.length > 1) return out(null, 'not decided: the primary sets disagree');
   if (kinds[0] === 'met') return out('emerging', 'each gate is met on each primary set that decides');
   if (kinds[0] === 'no-gain') return out('heuristic', 'the gain over odi4 has an upper limit under ' + RULE.GAIN_SMALL + ' on each primary set that decides');
+  if (kinds[0] === 'no-answer') return out(null, 'the index did not answer; the grade stays');
   return out(null, 'a gate is missed; the grade stays');
 }
 
@@ -480,9 +498,10 @@ export function summarize(set, res, seed = SEED, B = BOOT) {
     withEpisode = rows.filter((r) => r.scoredPb > 0).length,
     scoresPb = withEpisode >= RULE.PB_SET_RECORDS,
     inD = (r) => r.scoredEvents >= RULE.D_MIN_EVENTS && r.est.nadirs != null && r.est.nadirs >= RULE.D_MIN_EVENTS,
-    refOf = { H: (r) => r.ref.burden, P: (r) => (scoresPb ? r.ref.pbMinPerHour : r.ref.centralPerHour), D: (r) => (inD(r) ? r.ref.lateShare : null) },
+    refOf = { H: (r) => r.ref.burden, P: (r) => (scoresPb ? r.ref.pbMinPerHour : r.ref.centralPerHour), D: (r) => (r.scoredEvents >= RULE.D_MIN_EVENTS ? r.ref.lateShare : null) },
     optOf = { H: {}, P: { screen: scoresPb ? REF.PB_SCREEN : REF.CENTRAL_SCREEN }, D: { limits: true } };
-  const pairs = (family, field) => rows.map((r) => ({ ref: refOf[family](r), est: r.est[field], cmp: r.est.odi4 }));
+  /* Family D: gate A reads each record with enough scored events. An index over too few nadirs is no answer there. */
+  const pairs = (family, field) => rows.map((r) => ({ ref: refOf[family](r), est: family === 'D' && !inD(r) ? null : r.est[field], cmp: r.est.odi4 }));
   const metrics = METRICS.map((m) => {
     const a = agreement(pairs(m.family, m.field), optOf[m.family], seed, B);
     return { ...m, set, a, j: judgeMetric(a, rows.length, m.gates, role) };
@@ -1053,6 +1072,34 @@ export function selftest() {
   );
   ok('the result prints the count of records at 0 on each side', z.zeros.ref === 3 && z.zeros.est === 2, z.zeros);
   ok('tied values get the mean rank', near(spearman([1, 1, 2], [1, 1, 2]), 1, 1e-12) && near(spearman([0, 0, 0, 5], [0, 0, 0, 9]), 1, 1e-12));
+  /* an absent correlation is not 0 */
+  const flatIdx = madeUpPairs(70, 'good').map((q) => ({ ...q, est: 0 })),
+    flatA = agreement(flatIdx, {}, SEED, 200),
+    flatJ = judgeMetric(flatA, 70, 'ARC');
+  ok('an index with one value on each record has no correlation and no gain', flatA.stats.rho === null && flatA.stats.gain === null && flatA.droppedDraws.gain === 200 && flatA.ci.gain === null, [
+    flatA.stats,
+    flatA.droppedDraws
+  ]);
+  ok('and its outcome is "the index did not answer", not no-gain', flatJ.outcome === 'no-answer' && /did not answer/.test(flatJ.reason), flatJ);
+  /* 12 records, 2 with a value over 0: about 9 % of the draws hold only zeros */
+  const mostZero = agreement(
+    Array.from({ length: 12 }, (_, i) => ({ ref: 1 + i, cmp: 12 - i, est: i > 9 ? i : 0 })),
+    {},
+    SEED,
+    400
+  );
+  ok(
+    'a draw with one index value gives no gain, and the tool counts it for each key',
+    mostZero.droppedDraws.gain > 4 && mostZero.droppedDraws.gain === mostZero.droppedDraws.rho && mostZero.droppedDraws.rhoOdi4 === 0,
+    mostZero.droppedDraws
+  );
+  ok(
+    'above 1 % of dropped draws the key has no interval, and a key with no dropped draw keeps it',
+    mostZero.ci.gain === null && mostZero.ci.rho === null && Array.isArray(mostZero.ci.rhoOdi4),
+    mostZero.ci
+  );
+  const noCi = judgeMetric({ ...agreement(madeUpPairs(70, 'good'), {}, SEED, 100), ci: { rho: [0.5, 0.9], gain: null }, droppedDraws: { rho: 0, gain: 9 } }, 70, 'ARC');
+  ok('a gate with no interval gives UNKNOWN and no outcome', noCi.status === 'UNKNOWN' && noCi.outcome === null && /no interval for gain: 9 draws/.test(noCi.reason), noCi);
   const J = (outcome) => ({ outcome }),
     across = (a, b) =>
       proposeAcrossSets([
@@ -1063,6 +1110,10 @@ export function selftest() {
   ok('the gates met on each primary set: emerging', across('met', 'met').proposal === 'emerging');
   ok('the gates met on one primary set of two: not decided, no proposal', across('met', 'not-met').proposal === null && /not decided/.test(across('met', 'not-met').reason));
   ok('no gain on each primary set: heuristic, and on one of two: no proposal', across('no-gain', 'no-gain').proposal === 'heuristic' && across('no-gain', 'not-met').proposal === null);
+  ok(
+    'an index that did not answer on each primary set: no proposal, with that name',
+    across('no-answer', 'no-answer').proposal === null && /did not answer/.test(across('no-answer', 'no-answer').reason)
+  );
   ok('a primary set that does not decide leaves the answer to the other, and a secondary set never decides', across('met', null).proposal === 'emerging' && across(null, null).proposal === null);
   ok('an index 0.01 from the reference share meets gate L, and the bias reads 0.01', GATES.L.ok(limits) && near(limits.stats.bias, 0.01, 1e-9), limits.stats);
   const spread = agreement(
@@ -1139,8 +1190,13 @@ export function selftest() {
   );
   const dSet = setOf(Array.from({ length: 40 }, (_, k) => rowOf(k, k < 5 ? { scoredEvents: 19 } : k < 8 ? { est: { ...rowOf(k).est, nadirs: 19 } } : {})));
   ok(
-    'family D reads only the records with 20 scored events and 20 detected nadirs, and counts the rest',
-    dSet.familyD.entered === 32 && dSet.familyD.fewScoredEvents === 5 && dSet.familyD.fewDetectedNadirs === 3 && dSet.metrics.find((m) => m.family === 'D').a.withReference === 32,
+    'family D: gate A reads each record with 20 scored events, and the statistics read those with 20 detected nadirs also',
+    dSet.familyD.entered === 32 &&
+      dSet.familyD.fewScoredEvents === 5 &&
+      dSet.familyD.fewDetectedNadirs === 3 &&
+      dSet.metrics.find((m) => m.family === 'D').a.withReference === 35 &&
+      dSet.metrics.find((m) => m.family === 'D').a.n === 32 &&
+      near(dSet.metrics.find((m) => m.family === 'D').a.answeredPct, (100 * 32) / 35, 1e-9),
     dSet.familyD
   );
   ok('family D has no gate C', METRICS.find((m) => m.family === 'D').gates === 'ARL');
@@ -1411,7 +1467,18 @@ function main(argv) {
       console.log('\n' + s.set + ' (' + s.role + ') · reference of periodic breathing: ' + s.periodicReference);
       for (const m of s.metrics) {
         console.log(
-          m.metric + ': ' + JSON.stringify({ withReference: m.a.withReference, n: m.a.n, answeredPct: m.a.answeredPct, zeros: m.a.zeros, noAreaDraws: m.a.noAreaDraws, stats: m.a.stats, ci: m.a.ci })
+          m.metric +
+            ': ' +
+            JSON.stringify({
+              withReference: m.a.withReference,
+              n: m.a.n,
+              answeredPct: m.a.answeredPct,
+              zeros: m.a.zeros,
+              distinct: m.a.distinct,
+              droppedDraws: m.a.droppedDraws,
+              stats: m.a.stats,
+              ci: m.a.ci
+            })
         );
         console.log('  ' + m.j.status + (m.j.reason ? ', ' + m.j.reason : '') + '. Outcome on this set: ' + (m.j.outcome || 'none'));
       }
