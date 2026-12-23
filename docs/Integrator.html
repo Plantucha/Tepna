@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="6688498dca99" data-compute-hash="754313cb306d"><head>
+<html lang="en" data-manifest-hash="cd66dd2a03c5" data-compute-hash="263b04ff9652"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,10 +9,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-86H4OH/ez5BoM2Q0HFH4EmJNmbwAtYt1v48/Gg6H1pM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Q6LR4vO6+S+gMBPfCuZa2HjeBbQ1Sbqct26eu3eA71I=' 'sha256-QzLZ01hz9InR7Xk0gt3i+SUpokSJCmWgFkXvQBsPCEE=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GHBTiBwd1XIZUbTE22b/705FKGYAQjCiBNNnr2Fr7UQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Q6LR4vO6+S+gMBPfCuZa2HjeBbQ1Sbqct26eu3eA71I=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-UYw2oDl4d1tjEJ8RTcl6mCkrxye4idBBggJVCGNNzzE=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>Integrator · Fusion Layer · v3.13.0</title>
+<title>Integrator · Fusion Layer · v3.14.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -2929,7 +2929,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   <aside class="sidebar">
     <div class="logo">
       <div class="logo-badge" style="background:linear-gradient(135deg,#3DE0D0,#58A6FF);display:flex;align-items:center;justify-content:center;font-weight:800;color:#041014;"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
-      <div><div class="logo-title">Integrator</div><div class="logo-sub">v3.13.0 · Fusion Layer · Ganglior</div></div>
+      <div><div class="logo-title">Integrator</div><div class="logo-sub">v3.14.0 · Fusion Layer · Ganglior</div></div>
     </div>
     <hr class="sidebar-logo-rule">
     <nav>
@@ -3035,6 +3035,10 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       <div class="section-block">
         <h3>Heart rate, source by source</h3>
         <div id="hrCompare"></div>
+      </div>
+      <div class="section-block">
+        <h3>Beat intervals, ECG against strap firmware</h3>
+        <div id="beatIntervals"></div>
       </div>
       <div class="section-block">
         <h3>Breathing rate, source by source</h3>
@@ -9141,6 +9145,10 @@ function adaptEnvelopeNode(json, node, filename) {
   var _hrs = _hrSeries(json, node);
   if (_hrs.ser) seriesOut.hr = _hrs.ser;
   else if (_hrs.reason) summary.hrSeriesReason = _hrs.reason;
+  var _bis = _beatIntervalSeries(json, node);
+  if (_bis.ser) seriesOut.beatDiff = _bis.ser;
+  if (_bis.reason) summary.beatDiffReason = _bis.reason;
+  if (_bis.night) summary.beatIntervals = _bis.night;
   var _seamCh = _nodeSeamChannel(json);
   /* The settled span and the grid the node computed on. Null on an export that predates the floor. */
   var _jr = json.recording || {};
@@ -9302,6 +9310,41 @@ function _respSeries(json, node) {
   })
     ? { epochSec: epochSec, winSec: winSec, pts: pts }
     : null;
+}
+
+/* INTEGRATOR-COMPARATORS A3 — THE BEAT INTERVALS OF THE CHEST STRAP, computed from the ECG against the
+   ones its firmware wrote. ECGDex pairs them, because an export holds no firmware interval; this reads
+   what ECGDex stated and derives no agreement of its own. A record with no comparison says why. */
+function _beatIntervalSeries(json, node) {
+  if (node !== 'ECGDex') return {};
+  var v = json.validation;
+  if (!v || v.source !== 'device-rr') return { reason: 'no-firmware-intervals' };
+  var num = function (x) {
+    return typeof x === 'number' && isFinite(x) ? x : null;
+  };
+  var al = v.alignment || {};
+  var night = {
+    nSelf: num(v.beatsCompared),
+    nFirmware: num(v.nDevice),
+    dMeanPct: num(v.dMeanPct),
+    dRmssdPct: num(v.dRMSSDPct),
+    dSdnnPct: num(v.dSDNNPct),
+    sampleMs: num(al.sampleMs)
+  };
+  if (v.devReason) return { reason: 'no-finite-firmware-interval' };
+  var ep = v.epochs;
+  if (!ep || !Array.isArray(ep.pts) || !(ep.epochSec > 0)) return { night: night, reason: 'no-interval-series-in-export' };
+  if (night.sampleMs == null) night.sampleMs = num(ep.sampleMs);
+  var pts = ep.pts
+    .filter(function (p) {
+      return p && num(p.tMs) != null;
+    })
+    .map(function (p) {
+      return { tMs: p.tMs, nSelf: num(p.nSelf), nDev: num(p.nDev), nPair: num(p.nPair), diffMs: num(p.diffMs), absMs: num(p.absMs), reason: p.reason || null };
+    });
+  if (!ep.pts.length) return { night: night, reason: ep.reason || 'no-window-in-export' };
+  // A window with no date has no place on the graph, but it stays in the count of windows.
+  return { night: night, ser: { epochSec: ep.epochSec, winSec: ep.epochSec, pts: pts, undated: ep.pts.length - pts.length } };
 }
 
 /* INTEGRATOR-COMPARATORS A2 — THE HEART RATE OVER THE NIGHT, in the shape of `_respSeries`, for the four
@@ -13191,6 +13234,56 @@ function fuseRespirationRate(recs) {
           ovPairs +
           ' source pairs are proven to overlap. They may describe different stretches of the night.')
   };
+}
+
+/* INTEGRATOR-COMPARATORS A3 — one row for each ECG record. No reference: the firmware runs its own
+   detector on the same lead, so a small difference is agreement and not accuracy. */
+function compareBeatIntervals(recs) {
+  var rows = (recs || [])
+    .filter(function (r) {
+      return r && r.node === 'ECGDex';
+    })
+    .map(function (r) {
+      var sum = r.summary || {},
+        ser = (r.series && r.series.beatDiff) || null,
+        pts = ser ? ser.pts : [];
+      var of = function (key) {
+        return pts
+          .map(function (p) {
+            return p[key];
+          })
+          .filter(function (v) {
+            return v != null;
+          });
+      };
+      var abs = of('absMs'),
+        diff = of('diffMs');
+      var refused = /** @type {Record<string, number>} */ ({});
+      pts.forEach(function (p) {
+        if (p.absMs != null) return;
+        var why = p.reason || 'no-reason';
+        refused[why] = (refused[why] || 0) + 1; // absence-ok: a tally of refusals
+      });
+      if (ser && ser.undated) refused['no-dated-interval-window'] = ser.undated;
+      // The record takes the reason of its windows only when they all give the same one.
+      var whys = Object.keys(refused);
+      var noValue = sum.beatDiffReason || (whys.length === 1 ? whys[0] : whys.length ? 'windows-refused-for-different-reasons' : 'no-reason');
+      return {
+        node: r.node,
+        startMs: r.dateUnknown || r.t0Ms == null ? null : r.t0Ms,
+        night: sum.beatIntervals || null,
+        reason: abs.length ? null : noValue,
+        windows: pts.length + (ser && ser.undated ? ser.undated : 0),
+        scored: abs.length,
+        refused: refused,
+        medianDiffMs: diff.length ? +median(diff).toFixed(2) : null,
+        medianAbsMs: abs.length ? +median(abs).toFixed(2) : null,
+        worstAbsMs: abs.length ? Math.max.apply(null, abs) : null,
+        cellSec: ser ? ser.epochSec : null,
+        cells: pts
+      };
+    });
+  return rows.length ? { records: rows } : null;
 }
 
 /* INTEGRATOR-COMPARATORS A2 — THE HEART RATE, SOURCE BY SOURCE. No source here is a reference: each one
@@ -17207,8 +17300,11 @@ function _shiftRec(r, shift, keepHeartRate) {
        nodes, so it moves with the events on each path or it pairs the wrong minutes. */
     copy.series = Object.assign({}, copy.series, { resp: Object.assign({}, copy.series.resp, { pts: _movedRows(copy.series.resp.pts, 'tMs') }) });
   }
+  /* INTEGRATOR-COMPARATORS A3, A4 — these series ride the clock of the beats. A measured shift moves
+     them. A fitted shift does not, by the rule for the heart rate. */
+  var _comparatorSeries = ['beatDiff'];
   if (keepHeartRate) {
-    var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].filter(function (k4) {
+    var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].concat(_comparatorSeries).filter(function (k4) {
       return copy.series && copy.series[k4] != null;
     });
     if (copy.beats && copy.beats.tMs) kept.unshift('beats');
@@ -17228,6 +17324,10 @@ function _shiftRec(r, shift, keepHeartRate) {
     if (Array.isArray(copy.series.hrvEpochs)) copy.series.hrvEpochs = _movedRows(copy.series.hrvEpochs, 'tMs');
     if (copy.series.hr && Array.isArray(copy.series.hr.pts)) copy.series.hr = Object.assign({}, copy.series.hr, { pts: _movedRows(copy.series.hr.pts, 'tMs') });
     if (copy.series.spo2) copy.series.spo2 = _moved(copy.series.spo2, ['t0Ms']);
+    _comparatorSeries.forEach(function (k5) {
+      var ser = copy.series[k5];
+      if (ser && Array.isArray(ser.pts)) copy.series[k5] = Object.assign({}, ser, { pts: _movedRows(ser.pts, 'tMs') });
+    });
   }
   return copy;
 }
@@ -17677,6 +17777,8 @@ function runFusion(recs, opts) {
   var respiration = fuseRespirationRate(recs);
   // INTEGRATOR-COMPARATORS A2 — every pair of heart-rate sources, null below 2 sources.
   var heartRate = fuseHeartRate(recs);
+  // INTEGRATOR-COMPARATORS A3 — the chest strap against its own firmware, null with no ECG record.
+  var beatIntervals = compareBeatIntervals(recs);
   // §Phase 2 — no overlap gate: a whole-record HR comparison between two summaries on the same bus.
   var pulseCrossCheck = fusePulseCrossCheck(recs);
   var hrvResource = fuseHrvResource(recs);
@@ -17909,6 +18011,7 @@ function runFusion(recs, opts) {
     hrvMotionGate: hrvMotionGate,
     respiration: respiration,
     heartRate: heartRate,
+    beatIntervals: beatIntervals,
     pulseCrossCheck: pulseCrossCheck,
     hrvResource: hrvResource,
     cvhrCorroboration: cvhrCorroboration,
@@ -18031,6 +18134,7 @@ function buildFusionExport(recs, fusion) {
     respiration: fusion.respiration || null,
     // INTEGRATOR-COMPARATORS A2 — each heart-rate source over the night, and each pair with its limits.
     heartRate: fusion.heartRate || null,
+    beatIntervals: fusion.beatIntervals || null,
     periodicBreathing: fusion.periodicBreathing || null,
     deviceScoredAHI: (fusion.apnea && fusion.apnea.apneaAuthority) || null,
     findings: fusion.findings.map(function (f) {
@@ -18262,6 +18366,7 @@ window.IntegratorDSP = {
   fuseRespirationRate,
   respirationNight,
   fuseHeartRate,
+  compareBeatIntervals,
   fusePulseCrossCheck,
   fuseHrvResource,
   fuseCvhrCorroboration,
@@ -23379,6 +23484,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* The words of the reason tokens. A token this map does not hold prints itself. */
   var RESP_WHY = {
     'no-resp-rate-in-export': 'the export states no breathing rate',
+    'no-periodicity': 'the chest movement holds no periodic breathing in the measured band',
+    'no-respiratory-effort': 'the chest shows no breathing movement',
     'no-rate-series-in-export': 'the export has one rate for the night and no series. Export the night again.',
     'no-reference': 'No PAP rate is on this night, so no source has a reference.',
     'reference-has-no-series': 'The PAP export has one rate for the night and no series. Export the night again to compare over time.',
@@ -23806,6 +23913,89 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (box) box.innerHTML = hrCompareHtml(fusion && fusion.heartRate);
   }
 
+  /* ── INTEGRATOR-COMPARATORS A3: beat intervals of the chest strap ─────────
+     Two tiers. `ECGDex` grades each value that comes from the fitted match of the two interval series,
+     and `night` grades the whole-record figures, which use no match. The first is the tier of
+     `absMs` in ecgdex-registry.js, and a test holds the two together: this page does not carry
+     that registry. */
+  var BI_EV = {
+    ECGDex: { evidence: 'experimental', cite: 'Difference between the ECG and firmware beat intervals, each minute at the match with the smallest difference. No published method supports it.' },
+    night: { evidence: 'measured', cite: 'Beat intervals from the chest ECG, against the intervals that the strap firmware wrote.' }
+  };
+  var BI_WHY = {
+    'no-firmware-intervals': 'the ECG file came with no firmware interval file (_RR.txt)',
+    'no-finite-firmware-interval': 'the firmware file holds no usable interval',
+    'no-interval-series-in-export': 'the export has no intervals over the night. Export the night again.',
+    'no-dated-interval-window': 'the export gives no date for the window',
+    'no-window-in-export': 'the export holds no window',
+    'interval-mask-absent': 'the export does not say which ECG intervals are measured',
+    'windows-refused-for-different-reasons': 'the windows have different reasons, listed below',
+    'no-reason': 'the export gave no reason',
+    'no-interval-on-either-side': 'the ECG gave no measured interval, and the firmware wrote none',
+    'clock-seam': 'the clock of the recording jumps',
+    'blanking-run': 'the ECG signal is blank',
+    'no-beats': 'the ECG holds no beat',
+    'too-few-beats': 'the ECG holds too few beats',
+    'low-sqi': 'the ECG quality is too low',
+    'zero-span': 'the ECG holds a flat stretch of zeros',
+    'no-firmware-interval': 'the firmware wrote no interval',
+    'no-measured-interval': 'the ECG gave no measured interval',
+    'too-few-pairs': 'too few matched intervals'
+  };
+  function _biWhy(k) {
+    return BI_WHY[k] || k;
+  }
+  function _biRow(name, val, tier) {
+    return '<tr><td style="white-space:nowrap">' + (val == null ? '' : _evBadge(BI_EV, tier || 'ECGDex')) + esc(name) + '</td><td class="mono">' + esc(val == null ? '\u2014' : val) + '</td></tr>';
+  }
+  function _biRecord(b) {
+    var n = b.night || {},
+      ms = function (v) {
+        return v == null ? null : v.toFixed(1) + ' ms';
+      },
+      pct = function (v) {
+        return v == null ? null : _signed(v) + ' %';
+      };
+    var svg = b.scored
+      ? _rateNightSvg({ cellSec: b.cellSec, series: [{ node: b.node, cells: b.cells }] }, 'absMs', 'Typical difference between the ECG and firmware beat intervals over the night, in milliseconds')
+      : '';
+    var gone = Object.keys(b.refused).map(function (k) {
+      return b.refused[k] + ' \u00D7 ' + _biWhy(k);
+    });
+    return (
+      (b.reason ? '<p class="fc-note">No comparison over the night: ' + esc(_biWhy(b.reason)) + '</p>' : '') +
+      (b.night
+        ? '<div class="tl-scroll"><table class="data-table"><thead><tr><th>ECG against firmware</th><th>Value</th></tr></thead><tbody>' +
+          _biRow('Typical difference of one interval', ms(b.medianAbsMs)) +
+          _biRow('Worst 5-minute window', ms(b.worstAbsMs)) +
+          _biRow('Signed difference', b.medianDiffMs == null ? null : _signed(b.medianDiffMs) + ' ms') +
+          _biRow('Mean interval', pct(n.dMeanPct), 'night') +
+          _biRow('RMSSD', pct(n.dRmssdPct), 'night') +
+          _biRow('SDNN', pct(n.dSdnnPct), 'night') +
+          _biRow('Intervals, ECG and firmware', n.nSelf == null || n.nFirmware == null ? null : n.nSelf + ' and ' + n.nFirmware, 'night') +
+          _biRow('Windows compared', b.windows ? b.scored + ' of ' + b.windows : null, 'night') +
+          '</tbody></table></div>'
+        : '') +
+      (gone.length ? '<p class="fc-note">Windows with no value: ' + esc(gone.join('. ')) + '.</p>' : '') +
+      (svg ? '<h4>Typical difference over the night, 5-minute windows</h4>' + _respLegend([b.node], BI_EV) + svg : '') +
+      (n.sampleMs ? '<p class="fc-note">One ECG sample lasts ' + esc(n.sampleMs.toFixed(1)) + ' ms. A difference under one sample is not a disagreement.</p>' : '')
+    );
+  }
+  function beatIntervalHtml(c) {
+    if (!c || !c.records.length) return emptyState('\u2248', 'No beat intervals to compare', 'Load an ECGDex export of a chest strap night that includes its firmware interval file.');
+    return (
+      '<div class="chart-card pair-card">' +
+      c.records.map(_biRecord).join('') +
+      '<p class="fc-note">The firmware reads the same electrode as the ECG. Agreement shows that the two detectors find the same beats. It does not show that both are right.</p>' +
+      '<p class="fc-note">Each minute uses the match with the smallest difference, so the true difference can be larger.</p>' +
+      '</div>'
+    );
+  }
+  function renderBeatIntervals(fusion) {
+    var box = $('beatIntervals');
+    if (box) box.innerHTML = beatIntervalHtml(fusion && fusion.beatIntervals);
+  }
+
   function renderRespCompare(fusion) {
     var box = $('respCompare');
     if (box) box.innerHTML = respCompareHtml(fusion && fusion.respiration);
@@ -23820,6 +24010,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     renderTable(fusion);
     renderPairs(fusion);
     renderHrCompare(fusion);
+    renderBeatIntervals(fusion);
     renderRespCompare(fusion);
     renderWarnings(warns || []);
     var exb = $('exportBar');
@@ -23842,6 +24033,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     respCompareHtml,
     hrCompareHtml,
     HR_EV,
+    beatIntervalHtml,
+    BI_EV,
     respNightSvg,
     respBlandAltmanSvg,
     RESP_EV
@@ -25163,5 +25356,5 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 </script>
 <script data-inline-src="inline:script:0">try{ if(window.DexForget) DexForget.ensureControl(document.getElementById('dexForgetSlot')); }catch(e){}</script>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.13.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.14.0</div>
 </body></html>

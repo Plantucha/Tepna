@@ -11782,7 +11782,12 @@ const CPAPDex = window.CPAPDex;
     var noCover = covered === 0;
     var frac = {};
     for (var k = 0; k < POSITIONS.length; k++) frac[POSITIONS[k]] = noCover ? null : dwell[POSITIONS[k]] / covered;
-    var supineFrac = frac.supine;
+    /* A SHARE OF KNOWN POSTURES NEEDS ONE (Jay MOT-1). A strap that is off, noise, or a stream in the
+       wrong unit classifies every covered epoch `unknown`. `frac.supine` is then 0 of N, and the KPI
+       drew `Supine time 0%`, the best answer it can give. `dwellFrac` stays: `unknown 1` is measured.
+       With some known epochs the share stays over the covered ones and `unknownFrac` goes beside it. */
+    var noPosture = !noCover && dwell.unknown === covered;
+    var supineFrac = noPosture ? null : frac.supine;
     return {
       hasData: true,
       epochSec: epoch,
@@ -11793,6 +11798,8 @@ const CPAPDex = window.CPAPDex;
       lowCoverageEpochs: nLowCovPos,
       dwellFrac: frac,
       supineFrac: supineFrac,
+      supineFracReason: noCover ? 'no-covered-epoch' : noPosture ? 'no-known-posture' : null,
+      unknownFrac: frac.unknown,
       dwellFracReason: noCover ? 'no-covered-epoch' : null
     };
   }
@@ -11800,6 +11807,11 @@ const CPAPDex = window.CPAPDex;
   // ════════════════════════════════════════════════════════════════════════
   //  ACTIGRAPHY — de-gravitated activity counts + movement / immobility epochs
   // ════════════════════════════════════════════════════════════════════════
+  /* A row under this magnitude holds no gravity, and a share of such rows over this limit reads as a
+     sensor that is off. `actigraphy` and `motionSQI` share both. */
+  var SENSOR_OFF_G = 0.05,
+    SENSOR_OFF_SHARE = 0.2,
+    SENSOR_OFF_MIN_KEPT = 0.5;
   function actigraphy(accRows, t0Ms, durSec, unit) {
     if (!accRows || accRows.length < 10) return { hasData: false };
     if (!unit) return { hasData: false, reason: 'unit-unknown' };
@@ -11852,6 +11864,23 @@ const CPAPDex = window.CPAPDex;
     var aLo = new Float64Array(nE).fill(Infinity),
       aHi = new Float64Array(nE).fill(-Infinity);
     var MOVE_G = 0.02; // ~20 mg dynamic threshold
+    /* ∅ SENSOR OFF (Tern ruling #19565) · a row under SENSOR_OFF_G holds no gravity, so no worn device
+       wrote it. Such a row has no dynamic-g, so an epoch of them scored `moving:false`, immobile. An
+       epoch with more than SENSOR_OFF_SHARE of these rows leaves the covered set. Both limits are the
+       ones `motionSQI` reads for its `sensor-off` flag.
+       The 1 s moving average mixes an off row into its neighbours, and the step reads as movement. So
+       `offDrop` also marks each row within one average window of an off row. A marked row enters no
+       count, no mean and no window. It still counts in `seen`, because the device recorded it. */
+    var offRows = new Uint32Array(nE),
+      kept = new Uint32Array(nE),
+      offDrop = new Uint8Array(accRows.length);
+    for (var od = 0, offLo = -Infinity, offHi = Infinity; od < accRows.length; od++) {
+      var oh = accRows.length - 1 - od;
+      if (mags[od] < SENSOR_OFF_G) offLo = od;
+      if (mags[oh] < SENSOR_OFF_G) offHi = oh;
+      if (od - offLo <= w) offDrop[od] = 1;
+      if (offHi - oh <= w) offDrop[oh] = 1;
+    }
     var prevS = null,
       nBack = 0; // rows that step back in time
     /* MET-3 · THE THREE RAW-MAGNITUDE STATISTICS other actigraphy tools publish, over the SAME covered
@@ -11901,13 +11930,17 @@ const CPAPDex = window.CPAPDex;
       if (s < 0) continue;
       var idx = Math.min(nE - 1, Math.floor(s / epoch));
       seen[idx]++;
-      var wi = Math.min(nW - 1, Math.floor(s / MAD_WIN_SEC));
-      wOf[i] = wi;
-      wEp[wi] = idx;
-      wSum[wi] += mags[i];
-      wN[wi]++;
-      magSum[idx] += mags[i];
-      if (mags[i] > 1) enmoSum[idx] += mags[i] - 1;
+      if (mags[i] < SENSOR_OFF_G) offRows[idx]++;
+      if (!offDrop[i]) {
+        kept[idx]++;
+        var wi = Math.min(nW - 1, Math.floor(s / MAD_WIN_SEC));
+        wOf[i] = wi;
+        wEp[wi] = idx;
+        wSum[wi] += mags[i];
+        wN[wi]++;
+        magSum[idx] += mags[i];
+        if (mags[i] > 1) enmoSum[idx] += mags[i] - 1;
+      }
       var bi = Math.floor(s / NW_BLOCK_SEC);
       if (bi < nB) {
         bkN[bi]++;
@@ -11930,7 +11963,7 @@ const CPAPDex = window.CPAPDex;
       if (s < aLo[idx]) aLo[idx] = s;
       if (s > aHi[idx]) aHi[idx] = s;
       var dyn = Math.abs(mags[i] - base[i]);
-      if (dyn > MOVE_G) counts[idx] += dyn;
+      if (dyn > MOVE_G && !offDrop[i]) counts[idx] += dyn;
     }
     for (i = 0; i < accRows.length; i++) if (wOf[i] >= 0) wAbs[wOf[i]] += Math.abs(mags[i] - wSum[wOf[i]] / wN[wOf[i]]);
     /* the parser hangs the seam list on the row array itself (`out._clockResyncs`, :289), so the
@@ -11985,6 +12018,7 @@ const CPAPDex = window.CPAPDex;
       covered = 0,
       nLowCovEpochs = 0,
       nConstEpochs = 0,
+      nOffEpochs = 0,
       total = 0;
     var okEp = new Uint8Array(nE),
       recEp = new Uint8Array(nE),
@@ -12016,6 +12050,13 @@ const CPAPDex = window.CPAPDex;
         continue;
       }
       recEp[e] = 1; // MET-7a · recorded and not blanked: a non-wear block may stand on it
+      /* The second arm: off rows spread through the epoch mark most of its rows, and the count of a
+         minority of the rows is not the count of the epoch. */
+      if (offRows[e] && (offRows[e] / seen[e] > SENSOR_OFF_SHARE || kept[e] < SENSOR_OFF_MIN_KEPT * seen[e])) {
+        nOffEpochs++;
+        epochs.push({ tStartMs: tEp, count: null, moving: null, reason: 'sensor-off' });
+        continue;
+      }
       if (constRefOk && runLen[e] / seen[e] >= CONST_RUN_SHARE) {
         // WORN-LOOKING noise is absent here: the device reported one value, so stillness is unmeasured.
         nConstEpochs++;
@@ -12024,10 +12065,10 @@ const CPAPDex = window.CPAPDex;
       }
       covered++;
       okEp[e] = 1;
-      covSamples += seen[e];
+      covSamples += kept[e];
       enmoTot += enmoSum[e];
       magTot += magSum[e];
-      counts[e] *= (ACT_REF_HZ * epoch) / seen[e];
+      counts[e] *= (ACT_REF_HZ * epoch) / kept[e];
       var moving = counts[e] > 1.0; // Σ dynamic-g of a full 30 s epoch at ACT_REF_HZ
       if (!moving) immobile++;
       total += counts[e];
@@ -12062,7 +12103,7 @@ const CPAPDex = window.CPAPDex;
       if (sdAx >= 2 || rgAx >= 2) nwBlocks++;
     }
     var nwReason = _seam ? 'clock-seam' : nB === 0 ? 'span-below-block' : nwJudged === 0 ? 'no-complete-block' : null;
-    var circ = circadianNonparametric(okEp, seen, enmoSum, t0Ms, nE, epoch, _seam);
+    var circ = circadianNonparametric(okEp, kept, enmoSum, t0Ms, nE, epoch, _seam);
     var madTot = 0,
       madWins = 0;
     for (var wj = 0; wj < nW; wj++) {
@@ -12092,7 +12133,7 @@ const CPAPDex = window.CPAPDex;
     }
     /* ∅ A file with its rows out of time order reads a false rate from the steps that run forward, so every
        epoch fails the coverage floor. `no-covered-epoch` then hides the cause, so the reason names it. */
-    var noCoverReason = nBack >= ACT_DISORDER_SHARE * accRows.length ? 'rows-out-of-time-order' : 'no-covered-epoch';
+    var noCoverReason = nBack >= ACT_DISORDER_SHARE * accRows.length ? 'rows-out-of-time-order' : nOffEpochs > nLowCovEpochs + nBlankEpochs + nConstEpochs ? 'sensor-off' : 'no-covered-epoch';
     return {
       hasData: true,
       epochSec: epoch,
@@ -12105,6 +12146,8 @@ const CPAPDex = window.CPAPDex;
       totalCountsReason: covered ? null : noCoverReason,
       lowCoverageEpochs: nLowCovEpochs,
       constantMagnitudeEpochs: nConstEpochs,
+      /* Present only when the sensor-off rule refused an epoch, so every other night keeps its bytes. */
+      ...(nOffEpochs ? { sensorOffEpochs: nOffEpochs } : {}),
       /* ── §∅ REFUSE-VS-ANNOTATE (CLAUDE.md §∅, owner ruling 2026-09-17) ──────────────────────
          "A DISCONTINUITY refuses; reduced COVERAGE annotates. The line is whether the window still
          describes ONE continuous stretch of signal."
@@ -12126,7 +12169,7 @@ const CPAPDex = window.CPAPDex;
          The reason string is `clock-seam` VERBATIM, the spelling PpgDex established (#2600). Never a
          second spelling of one fact. */
       immobileFrac: _seam ? null : covered ? immobile / covered : null,
-      ...(_seam ? { immobileFracReason: 'clock-seam' } : {}),
+      ...(_seam ? { immobileFracReason: 'clock-seam' } : !covered && nOffEpochs ? { immobileFracReason: noCoverReason } : {}),
       /* Present only when the rate changed inside the recording: one window length served every epoch. */
       ...(hzScan.lo != null ? { hzRange: { lo: Math.round(hzScan.lo * 100) / 100, hi: Math.round(hzScan.hi * 100) / 100 } } : {}),
       /* The ROWS the box's seams landed on, so a consumer sees WHERE the refusal came from and not
@@ -12470,6 +12513,35 @@ const CPAPDex = window.CPAPDex;
      other user's data AND breaks the synthetic known-answer test (15 brpm reads 15.7).
      Callers who have re-derived it for their own subject pass `opts.biasBrpm`. */
   var RR_CONF_MIN = 0.28; // abstain below this — abstention is the largest accuracy lever
+  /* THE PERIODICITY GATE (board #18968 F7 and F8). The confidence above holds the zero-crossing blend, so it
+     measures agreement of the tracker with itself: white noise with no breathing published 97 % of its
+     windows, at 18 /min. The gate reads the autocorrelation of the band-passed signal, which no blend
+     touches. Two conditions, and a window that fails either has no rate.
+     1. The first peak clears RR_PERIOD_MIN. The floor is the p95 of 708 windows of synthetic noise with no
+        breathing (white 5 mg and red 2 mg; the larger of the two).
+     2. The rate of that peak agrees with the ridge. Below about 9 /min the taper has removed the breathing
+        power, and the ridge read 17 to 19 there while the peak read the planted rate.
+     NOT MEASURED: the share of real windows that this refuses. Synthetic 15 /min breathing at 5 mg with
+     20 % jitter keeps 92 %. `opts.periodMin: 0` turns the gate off, for the run that measures it. */
+  var RR_PERIOD_MIN = 0.272,
+    RR_PERIOD_AGREE_BRPM = 2,
+    RR_PERIOD_SHARE = 1 / 3, // the largest share in 240 noise recordings of 30 min was under this
+    RR_RUN_MIN = 14; // 7.5 min of breath with no gap: 1100 red-noise nights of 8 h held one run of 13 and none longer
+
+  /* The windows with a rate, in runs. A window with no rate ends a run, and so does a step between neighbours
+     of more than RR_PERIOD_AGREE_BRPM. */
+  function respRuns(series) {
+    var runs = [],
+      prev = null;
+    series.forEach(function (w) {
+      if (w.brpm != null) {
+        if (prev == null || Math.abs(w.brpm - prev) > RR_PERIOD_AGREE_BRPM) runs.push([]);
+        runs[runs.length - 1].push(w);
+      }
+      prev = w.brpm;
+    });
+    return runs;
+  }
 
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
@@ -12801,6 +12873,40 @@ const CPAPDex = window.CPAPDex;
     return S;
   }
 
+  /* First peak of the autocorrelation of one window, over lags of 36 to 6 /min → { height, brpm }.
+     The three axes add by power, so the axis that breathes leads. Height 0 means no peak. */
+  function respPeriodicity(chans, i0, nWin) {
+    var lo = Math.floor((60 * RR_FS) / 36),
+      hi = Math.ceil((60 * RR_FS) / 6);
+    var r = new Float64Array(hi + 2),
+      L,
+      i;
+    for (var c = 0; c < chans.length; c++) {
+      /* A turn in bed is a step of up to 2 g, and its transient outweighs a minute of breathing. Each sample
+         is held to 2 times the median size, which no sine reaches (its peak is 1.41 times). */
+      var x = chans[c].slice(i0, i0 + nWin),
+        cap = 2 * median(Array.from(x, Math.abs)),
+        mu = 0;
+      for (i = 0; i < nWin; i++) mu += x[i] = Math.max(-cap, Math.min(cap, x[i]));
+      mu /= nWin;
+      for (L = 0; L < r.length; L++) {
+        var acc = 0;
+        for (i = 0; i < nWin - L; i++) acc += (x[i] - mu) * (x[i + L] - mu);
+        r[L] += acc / (nWin - L);
+      }
+    }
+    if (!(r[0] > 0)) return { height: 0, brpm: null };
+    // past the first zero crossing: before it, the curve only falls away from lag 0
+    for (L = 1; L <= hi && r[L] > 0; L++);
+    for (L = Math.max(L, lo); L <= hi; L++) {
+      if (r[L] > 0 && r[L] >= r[L - 1] && r[L] > r[L + 1]) {
+        var d = r[L - 1] - 2 * r[L] + r[L + 1];
+        return { height: r[L] / r[0], brpm: (60 * RR_FS) / (L + (d ? (0.5 * (r[L - 1] - r[L + 1])) / d : 0)) };
+      }
+    }
+    return { height: 0, brpm: null };
+  }
+
   // Viterbi ridge track: maximise Σ log S[t,f] − (Δbrpm)²/(2σ²).
   function respViterbi(specs, grid, bias) {
     var W = specs.length,
@@ -12861,6 +12967,8 @@ const CPAPDex = window.CPAPDex;
     if (typeof opts.biasBrpm === 'number' && isFinite(opts.biasBrpm)) bias = opts.biasBrpm;
     var confMin = RR_CONF_MIN;
     if (typeof opts.confMin === 'number' && isFinite(opts.confMin)) confMin = opts.confMin;
+    var periodMin = RR_PERIOD_MIN;
+    if (typeof opts.periodMin === 'number' && isFinite(opts.periodMin)) periodMin = opts.periodMin;
     if (!chestRows || chestRows.length < 400) return { hasData: false, reason: 'too-few-chest-rows' };
     if (_counterLost(chestRows)) return { hasData: false, reason: 'counter-lost-time', medianBrpm: null, series: [], coverage: null, windowsTotal: 0, windowsUncovered: 0, method: null };
     /* §∅ — THE TRACKER'S PRIOR IS NOT A RATE, AT THIS LAYER EITHER. `respWindowSpectrum` returns a
@@ -12917,7 +13025,8 @@ const CPAPDex = window.CPAPDex;
     var v = respViterbi(specs, grid, bias);
     var series = [],
       kept = [],
-      nUncovered = 0;
+      nUncovered = 0,
+      nAperiodic = 0;
     for (i = 0; i < v.rr.length; i++) {
       var tEp = null;
       if (t0Ms != null) tEp = t0Ms + Math.round((rs.t0Sec + starts[i] / RR_FS) * 1000);
@@ -12927,19 +13036,49 @@ const CPAPDex = window.CPAPDex;
       // failed to produce a rate.
       var covOk = winCov[i] >= RR_MIN_WIN_COVERAGE;
       if (!covOk) nUncovered++;
+      var aperiodic = false;
       if (covOk && v.conf[i] >= confMin) {
-        brpm = Math.round(v.rr[i] * 10) / 10;
-        kept.push(brpm);
+        // the ridge without the caller's bias, because the peak carries none
+        var per = periodMin > 0 ? respPeriodicity(chans, starts[i], nWin) : null;
+        aperiodic = !!per && !(per.height > periodMin && Math.abs(per.brpm - (v.rr[i] - bias)) <= RR_PERIOD_AGREE_BRPM);
+        if (aperiodic) nAperiodic++;
+        else {
+          brpm = Math.round(v.rr[i] * 10) / 10;
+          kept.push(brpm);
+        }
       }
       /* ∅ a window that was not recorded has NO confidence, and 0 is a measured one: the tracker's
          weakest answer over a signal it saw (Muse hunt C-F12). `covered:false` names the absence. */
-      series.push({ tMs: tEp, brpm: brpm, conf: covOk ? Math.round(v.conf[i] * 1e3) / 1e3 : null, covered: covOk });
+      series.push({ tMs: tEp, brpm: brpm, conf: covOk ? Math.round(v.conf[i] * 1e3) / 1e3 : null, covered: covOk, ...(aperiodic ? { reason: 'no-periodicity' } : {}) });
+    }
+    /* ONE LUCKY WINDOW IS NOT A NIGHT. The floor lets 6 to 10 % of noise windows pass when the signal is on
+       one axis, so 97 % of such recordings held one window or more and published its rate as the rate of
+       the night. A window keeps its rate in one of two cases (Tern ruling #20132):
+       1. more than RR_PERIOD_SHARE of the judged windows pass;
+       2. it is in a run of RR_RUN_MIN or more passing windows, and neighbours in the run differ by
+          RR_PERIOD_AGREE_BRPM or less. Breathing in a small part of a recording is reduced coverage, and
+          reduced coverage annotates.
+       A window that passed in neither case cannot be told from the noise that passes. */
+    var nWithheld = 0;
+    if (periodMin > 0 && kept.length && kept.length <= RR_PERIOD_SHARE * (kept.length + nAperiodic)) {
+      kept = [];
+      respRuns(series).forEach(function (run) {
+        run.forEach(function (w) {
+          if (run.length >= RR_RUN_MIN) return kept.push(w.brpm);
+          w.brpm = null;
+          w.reason = 'no-periodicity';
+          nWithheld++;
+        });
+      });
+      nAperiodic += nWithheld;
     }
     var med = null;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
     return {
       hasData: kept.length > 0,
+      // the token of an estimator that ran, and found breathing in no window
+      ...(!kept.length && nAperiodic ? { reason: 'no-periodicity' } : {}),
       epochSec: RR_HOP_SEC,
       series: series,
       medianBrpm: med == null ? null : Math.round(med * 10) / 10,
@@ -12953,6 +13092,8 @@ const CPAPDex = window.CPAPDex;
       coverage: recordedWindows > 0 ? kept.length / recordedWindows : null,
       coverageReason: recordedWindows > 0 ? null : 'no-recorded-window',
       windowsUncovered: nUncovered,
+      windowsAperiodic: nAperiodic,
+      windowsWithheld: nWithheld, // passed the floor, in a recording where too few did and in no run
       windowsTotal: series.length,
       biasApplied: bias,
       method: 'acc-spectral-viterbi'
@@ -12961,12 +13102,36 @@ const CPAPDex = window.CPAPDex;
 
   // ════════════════════════════════════════════════════════════════════════
   //  RESPIRATORY EFFORT — chest-ACC thoraco-abdominal effort (Ryser et al. 2022 [R22])
-  //  band-limit ~0.1–0.6 Hz (remove <0.1 Hz gravity/drift via a 10 s MA, remove
-  //  >0.6 Hz cardiac/motion via a ~1.5 s MA), count breaths on the residual.
+  //  band-limit ~0.1–0.6 Hz (remove <0.1 Hz gravity/drift via two 8 s MAs, remove
+  //  >0.6 Hz cardiac/motion via a zero-phase low-pass), count breaths on the residual.
   // ════════════════════════════════════════════════════════════════════════
   // effort-series contract (predesigned for the Integrator apnea-typing fusion, §1.1):
   var EFFORT_CAD_SEC = 10; // epoch cadence (s) — fine enough to resolve a single ~10–30 s desat window
-  var EFFORT_FLOOR_G = 0.004; // RMS threshold (g) for effort PRESENT vs flat — experimental, uncalibrated (Ryser'22 scale)
+  /* THE EFFORT BAND IS FLAT (board #18968 F9). The cardiac filter was a 1.5 s moving average, which is not
+     flat: a 10 mg chest motion read 8.1 mg at 8 /min, 4.8 at 15, 3.1 at 25 and 0.7 at 36, so one motion was
+     "effort" in slow breathing and "no effort" in fast breathing. The drift filter is two moving averages, not
+     an infinite filter, because a posture step then ends after EFFORT_DRIFT_SEC and cannot fill a pause. */
+  var EFFORT_DRIFT_SEC = 8,
+    EFFORT_LP_HZ = 0.8;
+  /* RMS threshold (g) for effort PRESENT vs flat — experimental, uncalibrated (Ryser'22 scale).
+     It was 0.004 behind the old filter, whose gain at 15 to 20 /min was 0.68. 0.004 / 0.68 = 0.006 asks for
+     the SAME chest motion at those rates, so the verdict moves only where the old filter was wrong. */
+  var EFFORT_FLOOR_G = 0.006;
+  /* Centred moving average whose window shortens at both ends. `movavg` copies its input over the last half
+     window, so the band read 0 there and the low-pass rang through it: three extra breaths per recording. */
+  function centredMean(arr, w) {
+    var n = arr.length,
+      half = w >> 1,
+      sum = new Float64Array(n + 1),
+      out = new Float64Array(n);
+    for (var i = 0; i < n; i++) sum[i + 1] = sum[i] + arr[i];
+    for (i = 0; i < n; i++) {
+      var a = Math.max(0, i - half),
+        b = Math.min(n, i + half + 1);
+      out[i] = (sum[b] - sum[a]) / (b - a);
+    }
+    return out;
+  }
   /* The chest-effort BAND MEASURE, shared by the summary and the ridge tracker. It was inline in
      `respiratoryEffort`; both layers now read ONE copy, so the absence criterion cannot differ
      between the summary a consumer sees and the estimator an analysis tool calls directly. */
@@ -12984,14 +13149,16 @@ const CPAPDex = window.CPAPDex;
     if (!isFinite(hz) || hz <= 0) hz = chestRows.length / Math.max(1, chestDurSec);
     // use the axis with the largest respiratory-band variance (AP motion dominates effort)
     var axes = ['x', 'y', 'z'];
+    var effortLp = butterSOS(4, Math.min(EFFORT_LP_HZ, 0.45 * hz), hz, 'low');
     var best = null;
     for (var a = 0; a < 3; a++) {
       var raw = new Float32Array(chestRows.length);
       for (var i = 0; i < chestRows.length; i++) raw[i] = toG(chestRows[i][axes[a]], unit);
-      var lo = movavg(raw, Math.max(3, Math.round(hz * 10))); // drift/gravity
-      var band = new Float32Array(raw.length);
+      var wLo = Math.max(3, Math.round(hz * EFFORT_DRIFT_SEC));
+      var lo = centredMean(centredMean(raw, wLo), wLo); // drift/gravity
+      var band = new Float64Array(raw.length);
       for (i = 0; i < raw.length; i++) band[i] = raw[i] - lo[i];
-      var sm = movavg(band, Math.max(3, Math.round(hz * 1.5))); // de-noise cardiac
+      var sm = sosfiltfilt(band, effortLp); // cardiac
       var v = 0,
         mu = mean(sm);
       for (i = 0; i < sm.length; i++) v += (sm[i] - mu) * (sm[i] - mu);
@@ -13141,15 +13308,25 @@ const CPAPDex = window.CPAPDex;
       method = null;
       rateReason = 'no-respiratory-effort';
     }
+    /* The zero-crossing rate is the fallback of an estimator that could not run. This one ran, and it found no
+       periodic breathing, so a count of crossings is not a rate either: noise crosses zero 18 times a minute. */
+    var aperiodic = !noEffort && spec.reason === 'no-periodicity';
+    if (aperiodic) {
+      outRate = null;
+      method = null;
+      rateReason = 'no-periodicity';
+    }
 
     /* §∅ THE RATE'S COVERAGE IS ABSENT WHEN THERE IS NO RATE TO COVER. This published 0 both when the
        estimator never ran and when its series was discarded as the tracker's prior — beside a
        `rateBrpm` the legacy zero-crossing path still reported. Measured on the gapped chest stream
        above: `rateBrpm: 0.3`, `rateCoverage: 0`, `respRateReason: null`. Null travels with the
-       node's own token, so the pair cannot separate again. */
+       node's own token, so the pair cannot separate again.
+       A 0 IS CORRECT IN ONE CASE, `no-periodicity`: the windows were recorded and judged, and not one gave a
+       rate. That is a measured 0 of N, so it stays beside the null rate. */
     var rateCov = null,
       rateCovReason = null;
-    if (spec.hasData && !noEffort) {
+    if ((spec.hasData || aperiodic) && !noEffort) {
       if (spec.coverage != null) rateCov = Math.round(spec.coverage * 1e3) / 1e3;
       else rateCovReason = spec.coverageReason || 'no-recorded-window';
     } else rateCovReason = noEffort ? 'no-respiratory-effort' : 'no-rate-series';
@@ -13157,13 +13334,14 @@ const CPAPDex = window.CPAPDex;
       hasData: (spec.hasData && outRate != null) || (breaths >= 3 && isFinite(rate)),
       hz: hz,
       rateBrpm: outRate,
-      nBreaths: breaths,
+      // a count of the crossings of noise is not a count of breaths
+      nBreaths: aperiodic ? null : breaths,
       amplitudeG: Math.round(rms * 1e4) / 1e4,
       series: series,
       cadenceSec: EFFORT_CAD_SEC,
       floorG: EFFORT_FLOOR_G,
       // ── added 2026-07-21 (additive; every field above is unchanged) ──
-      rateSeries: spec.hasData && !noEffort ? spec.series : [],
+      rateSeries: (spec.hasData || aperiodic) && !noEffort ? spec.series : [],
       rateEpochSec: RR_HOP_SEC,
       rateCoverage: rateCov,
       rateCoverageReason: rateCovReason,
@@ -13208,7 +13386,7 @@ const CPAPDex = window.CPAPDex;
       var m = Math.sqrt(gx * gx + gy * gy + gz * gz);
       if (m > 7.5) clip++; // >7.5 g → clip / impact-range (ACC full-scale abuse)
       if (last != null && Math.abs(m - last) < 1e-4) flat++;
-      if (m < 0.05) staticN++; // near-zero → sensor off / detached
+      if (m < SENSOR_OFF_G) staticN++; // near-zero → sensor off / detached
       last = m;
     }
     var clipFrac = clip / n,
@@ -13216,7 +13394,7 @@ const CPAPDex = window.CPAPDex;
       offFrac = staticN / n;
     if (clipFrac > 0.02) flags.push('clip');
     if (flatFrac > 0.5) flags.push('flatline');
-    if (offFrac > 0.2) flags.push('sensor-off');
+    if (offFrac > SENSOR_OFF_SHARE) flags.push('sensor-off');
     var conf = clamp(1 - clipFrac * 5 - flatFrac - offFrac * 2, 0, 1);
     return { conf: Math.round(conf * 100) / 100, flags: flags, clipFrac: clipFrac, flatFrac: flatFrac, offFrac: offFrac };
   }
@@ -13441,10 +13619,11 @@ const CPAPDex = window.CPAPDex;
          export reads it to tell a counted zero from a count nobody could make. */
       runsSidecar: _mdRunsSidecarState(actiSrc),
       streams: {
-        acc: acc ? acc.length : 0,
-        gyro: gyro ? gyro.length : 0,
-        mag: mag ? mag.length : 0,
-        chestAcc: chest ? chest.length : 0
+        // ∅ a stream that did not arrive has no row count (Jay MOT-2); 0 is a file that held no row
+        acc: acc ? acc.length : null,
+        gyro: gyro ? gyro.length : null,
+        mag: mag ? mag.length : null,
+        chestAcc: chest ? chest.length : null
       },
       /* THE ROWS THE PARSER DROPPED, per stream, beside the rows it kept. A stream the parser never saw
          (an array built by a caller) carries no counters, and that is `null`, never a zero: a zero would
@@ -14120,6 +14299,8 @@ const CPAPDex = window.CPAPDex;
         streams: summary.streams,
         ingest: summary.ingest,
         supineFrac: summary.position ? summary.position.supineFrac : null,
+        // present only on a refused share, so a measured night keeps its bytes
+        ...(summary.position && summary.position.supineFracReason ? { supineFracReason: summary.position.supineFracReason } : {}),
         dwellFrac: summary.position ? summary.position.dwellFrac : null,
         /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
            coverage floor refused, so a reader sees the denominator beside the fraction. */
@@ -14207,6 +14388,7 @@ const CPAPDex = window.CPAPDex;
            night that has a count, and on a night with no activity block. */
         blankedEpochsReason: summary.activity && summary.activity.blankedEpochs == null && summary.runsSidecar && !summary.runsSidecar.usable ? summary.runsSidecar.reason : null,
         constantMagnitudeEpochs: summary.activity ? summary.activity.constantMagnitudeEpochs : null,
+        ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
         respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
            The estimator has set `respRateMethod` since it shipped — and this reshape never named it, so
@@ -14230,7 +14412,7 @@ const CPAPDex = window.CPAPDex;
            recorded window with no clear rate; a null `conf` is a window the sensor did not record. */
         respRateSeries: summary.effort
           ? (summary.effort.rateSeries || []).map(function (e) {
-              return { tMs: e.tMs, brpm: e.brpm, conf: e.conf };
+              return { tMs: e.tMs, brpm: e.brpm, conf: e.conf, ...(e.reason ? { reason: e.reason } : {}) };
             })
           : null,
         respRateEpochSec: summary.effort ? summary.effort.rateEpochSec : null,
@@ -14363,6 +14545,8 @@ const CPAPDex = window.CPAPDex;
       position: {
         hasData: hasPos,
         supineFrac: motionKeep(m.supineFrac),
+        supineFracReason: motionKeep(m.supineFracReason),
+        unknownFrac: m.dwellFrac ? motionKeep(m.dwellFrac.unknown) : null,
         dwellFrac: motionKeep(m.dwellFrac),
         dwellFracReason: motionKeep(m.dwellFracReason),
         coveredEpochs: motionKeep(m.dwellCoveredEpochs),
@@ -14408,7 +14592,8 @@ const CPAPDex = window.CPAPDex;
         lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
         blankedEpochs: motionKeep(m.blankedEpochs),
         blankedEpochsReason: motionKeep(m.blankedEpochsReason),
-        constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs)
+        constantMagnitudeEpochs: motionKeep(m.constantMagnitudeEpochs),
+        ...(m.sensorOffEpochs != null ? { sensorOffEpochs: motionKeep(m.sensorOffEpochs) } : {})
       },
       effort: {
         hasData: hasEff,

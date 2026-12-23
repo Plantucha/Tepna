@@ -24454,13 +24454,15 @@ const GlucoDex = window.GlucoDex;
         recording: { startEpochMs: r.t0Ms, durationMin: r.durMin },
         glycemic: { cv: r.cv, mean: r.mean, tir: r.tir ? r.tir.tir : null, gmi: r.gmi },
         dawn: { surge: dawnSurge },
-        nocturnalHypo: (r.nocturnalHypo || []).map(function (e) { return { startMs: e.startMs, min: e.min, durMin: e.durMin }; }),
+        nocturnalHypo: r.nocturnalHypo ? r.nocturnalHypo.map(function (e) { return { startMs: e.startMs, min: e.min, durMin: e.durMin }; }) : null, // ∅ not measured is no empty list
         timeseries: { t0Ms: r.t0Ms, cadenceMin: r.cadence, cells: cells },
         kernel: kern(),
         ganglior_events: r.events || [],
       };
       var score = {
-        cv: r.cv, mean: r.mean, gmi: r.gmi, nHypo: (r.nocturnalHypo || []).length,
+        cv: r.cv, mean: r.mean, gmi: r.gmi, nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null, // ∅ a list that was not measured is no count of 0
+        // COH-L2 — the start of each episode, so the runner matches it to a truth night in time. ∅ null = not measured.
+        hypoStartMs: r.nocturnalHypo ? r.nocturnalHypo.map(function (e) { return e.startMs; }) : null,
         dawnSurge: dawnSurge, nReadings: r.nReadings, durDays: r.durDays,
       };
       return { envelope: envelope, score: score };
