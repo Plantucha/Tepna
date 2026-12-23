@@ -7416,23 +7416,28 @@
        does not depend on that, so the index is taken here, for every epoch the ACC observed. */
     if (epochs && epochs.length) motionByTMin = epochMotion(deviceACC, fs, ecgT0Ms, durSec, epochs);
     /* REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17). Present only when the stream has a hole,
-       so a file with no hole keeps its bytes. `refused` names the epochs that too few rows reached. */
+       or when the strap misses more than 30 s of the recording at an edge (Tern #20220), so a file with
+       neither keeps its bytes. `refused` names the epochs that too few rows reached, and the reason
+       stands only beside such an epoch. An epoch counts up to the end of the recording. */
     let motionCoverage = null;
     const gridSum = /** @type {any} */ (deviceACC)._gridSum || null;
-    if ((N > nRows || gridSum) && epochs && epochs.length) {
+    if (epochs && epochs.length) {
       const refused = [];
       let seen = 0,
-        want = 0;
+        want = 0,
+        edge = 0;
       for (const e of epochs) {
         const s0 = Math.round((e.tMin * 60 - off) * fs),
-          s1 = Math.round((e.tMin * 60 + 300 - off) * fs);
+          s1 = Math.round((Math.min(e.tMin * 60 + 300, Number.isFinite(durSec) ? durSec : Infinity) - off) * fs);
         let c = 0;
         for (let i = Math.max(0, s0); i < Math.min(N, s1); i++) if (Number.isFinite(vm[i])) c++;
         seen += c;
-        want += s1 - s0;
+        want += Math.max(0, s1 - s0);
+        edge += Math.max(0, Math.min(0, s1) - s0) + Math.max(0, s1 - Math.max(N, s0));
         if (!motionByTMin || !motionByTMin.has(e.tMin.toFixed(1))) refused.push(e.tMin);
       }
-      motionCoverage = { observedPct: +((100 * seen) / want).toFixed(1), refused, reason: 'low-acc-coverage', ...(gridSum || {}) };
+      if (want > 0 && (N > nRows || gridSum || edge * 1000 > ACC_SUM_MS * fs))
+        motionCoverage = { observedPct: +((100 * seen) / want).toFixed(1), refused, reason: refused.length ? 'low-acc-coverage' : null, ...(gridSum || {}) };
     }
 
     // ── Feature 3: sleep-stage consensus (ACC motion vote vs the stage series) ──
@@ -8127,7 +8132,7 @@
           : null,
       acc: accEx
         ? {
-            sampleRateHz: accEx.accFs,
+            sampleRateHz: _fs2(accEx.accFs),
             durationMin: accEx.durMin,
             respiratoryRate: accEx.rraccSummary
               ? {
@@ -8194,7 +8199,7 @@
                     totalSteps: accEx.gait.totalSteps != null ? accEx.gait.totalSteps : null,
                     reason:
                       accEx.gait.reason === 'lowfs'
-                        ? 'ACC sample rate ' + accEx.gait.accFs + ' Hz < 7 Hz needed to resolve the 0.5–3.5 Hz step band'
+                        ? 'ACC sample rate ' + _fs2(accEx.gait.accFs) + ' Hz < 7 Hz needed to resolve the 0.5–3.5 Hz step band'
                         : 'fewer than 50 steps detected (sleep / still recording)'
                   }
               : null,
@@ -10247,6 +10252,33 @@
     return out;
   }
 
+  /* A surface shows two decimals of the rate. The code that places samples uses the full number. */
+  function _fs2(fs) {
+    return fs == null ? null : +(+fs).toFixed(2);
+  }
+
+  /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. A stamp that steps back starts
+     a new block, and a row with no stamp counts as a row. */
+  function _accBlockRate(rows) {
+    var rates = [],
+      i0 = -1;
+    for (var i = 0; i < rows.length; i++) {
+      var t = rows[i].tsMs;
+      if (!Number.isFinite(t)) continue;
+      if (i0 >= 0 && t >= rows[i0].tsMs) {
+        var span = t - rows[i0].tsMs;
+        if (span < 10000) continue;
+        rates.push(((i - i0) * 1000) / span);
+      }
+      i0 = i;
+    }
+    if (rates.length < 5) return null;
+    rates.sort(function (a, b) {
+      return a - b;
+    });
+    return rates[rates.length >> 1];
+  }
+
   function parseDeviceACC(text, opts) {
     var lines = String(text == null ? '' : text).split(/\r?\n/),
       out = [],
@@ -10585,6 +10617,12 @@
       if (md > 0) {
         fs = Math.max(1, Math.min(200, Math.round(1000 / md)));
         accFsSource = 'ms-delta';
+        /* THE RATE IS NOT ROUNDED (Tern #20220). Read as 25, a strap of 25.35 Hz put the end of a night
+           into an earlier epoch. The median step alone cannot give the fraction: stamps in whole ms read
+           39 ms, which is 25.64 Hz. So each block of 10 s gives rows divided by time, and the rate is the
+           median of the blocks. The whole file is no block: its losses would hide inside the rate. */
+        var blockFs = _accBlockRate(out);
+        if (blockFs != null) fs = Math.max(1, Math.min(500, blockFs));
       }
     }
     if (!Number.isFinite(out[0].tsMs)) {
@@ -11634,7 +11672,7 @@
         blankMs: accBlankMs,
         spanMs: accSpanMs,
         samples: acc ? acc.length : null,
-        fs: r.accFs != null ? r.accFs : null,
+        fs: r.accFs != null ? _fs2(r.accFs) : null,
         complementOf: 'flatline',
         state: accNa(accFlatPct != null ? +(100 - accFlatPct).toFixed(3) : null),
         /* §6's before-and-after for a fact the sidecar CREATES rather than moves: the box's run census
@@ -12247,7 +12285,7 @@
          PPI) and exported none of them, which is why its alignment work has been fighting +/-45 s
          plateaus. */
       out.timeseries = {
-        // The share of the night that the strap rows cover. Present only when rows are absent inside the stream.
+        // The share of the night that the strap rows cover. Present only when rows are absent.
         ...(r._accEx && r._accEx.motionCoverage ? { motionObservedPct: r._accEx.motionCoverage.observedPct } : {}),
         // The rows that the sum of the stamps added or left out. Present only when that test acted.
         ...(r._accEx && r._accEx.motionCoverage && r._accEx.motionCoverage.rowsAdded != null

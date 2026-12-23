@@ -126999,7 +126999,8 @@
         MIN = 180;
       // Motion for 10 min from 15, 75 and 150 min; a chest breath of 15 a minute; the holes in minutes.
       // `rate` is the true rate of the strap; with `lose`, 0.7 s of rows go missing in every 30 s.
-      var night = function (from, to, rate, lose) {
+      // `read` is the rate the readers get; without it they get the rate of the parser.
+      var night = function (from, to, rate, lose, read) {
         var R = rate || FS;
         var a = 7,
           rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
@@ -127019,6 +127020,7 @@
         }
         for (var e = 0; e < MIN; e += 5) ep.push({ tMin: e });
         var p = D.parseDeviceACC(rows.join('\n'));
+        if (read) p.accFs = read;
         var ex = D.accExtras(p.acc, p.accFs, T0, MIN * 60, ep, []);
         var pos = D.stampEpochPositions(ep, p.acc, p.accFs, T0, MIN * 60);
         var an = D.accAnalyze(p.acc, p.accFs, T0, MIN * 60, ep);
@@ -127060,10 +127062,10 @@
         return [Math.round(v.ex.motionByTMin.get('145.0') / 10), Math.round(v.ex.motionByTMin.get('150.0') / 10)].join(' ');
       };
       var short = night(0, 0, FS, true),
-        slow = night(0, 0, 9.9),
-        fast = night(0, 0, 10.1),
-        near = night(0, 0, 9.98);
-      T.eq('ANTI-VACUITY · the parser reads each file at 10 Hz', [short.fs, slow.fs, fast.fs, near.fs, short.n].join(' '), '10 10 10 10 105480');
+        slow = night(0, 0, 9.9, false, FS),
+        fast = night(0, 0, 10.1, false, FS),
+        near = night(0, 0, 9.98, false, FS);
+      T.eq('ANTI-VACUITY · the readers get 10 Hz for each file', [short.fs, slow.fs, fast.fs, near.fs, short.n].join(' '), '10 10 10 10 105480');
       T.eq('360 losses of 0.7 s · motion of 150 min stays there', at(short) + ' | ' + short.hot, '0 10 | ' + WANT);
       T.eq('a true rate of 9.9 Hz · motion of 150 min stays there', at(slow) + ' | ' + slow.hot, '0 10 | ' + WANT);
       T.eq('a true rate of 10.1 Hz · motion of 150 min stays there', at(fast) + ' | ' + fast.hot, '0 10 | ' + WANT);
@@ -127089,6 +127091,68 @@
       var set = [];
       for (var q = 0; q < 60 * 60 * FS; q++) set.push({ tsMs: T0 + q * 100 - (q >= 30 * 60 * FS ? 300000 : 0), x: 0, y: 0, z: 1000 });
       T.eq('a stamp set back by 5 min leaves no row out', D.accExtras(set, FS, T0, 3600, [{ tMin: 0 }, { tMin: 55 }], []).motionCoverage, null);
+
+      /* The parser gives the rate of the stamps, not a whole number (Tern #20220). Motion runs from 50 to
+         55 min of an hour. With `host`, the file has no device counter, and its stamps are whole ms. */
+      var strap = function (R, min, lose, host) {
+        var a = 11,
+          rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
+          ep = [];
+        var rnd = function () {
+          a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+          return a / 4294967296 - 0.5;
+        };
+        for (var i = 0; i < min * 60 * R; i++) {
+          var sec = i / R,
+            amp = sec >= (min - 10) * 60 && sec < (min - 5) * 60 ? 250 : 1.2,
+            x = rnd() * amp,
+            z = 1000 + rnd() * amp;
+          if (lose && sec % 36 >= 35.28) continue;
+          rows.push(
+            new Date(T0 + Math.round(sec * 1000)).toISOString().slice(0, 23) + ';' + (host ? '' : 800000000000000000n + BigInt(Math.round(sec * 1e9))) + ';' + x.toFixed(2) + ';0;' + z.toFixed(2)
+          );
+        }
+        for (var e = 0; e < min; e += 5) ep.push({ tMin: e });
+        var p = D.parseDeviceACC(rows.join('\n')),
+          ex = D.accExtras(p.acc, p.accFs, T0, min * 60, ep, []),
+          v = function (m) {
+            return Math.round(ex.motionByTMin.get(m.toFixed(1)) / 10);
+          };
+        return { fs: p.accFs.toFixed(2), at: [v(min - 15), v(min - 10), v(min - 5)].join(' '), cov: ex.motionCoverage };
+      };
+      [
+        ['25.35 Hz', strap(25.35, 60), '25.35'],
+        ['50.71 Hz', strap(50.71, 60), '50.71'],
+        ['202.77 Hz', strap(202.77, 20), '202.77'],
+        ['25.35 Hz with host stamps only', strap(25.35, 60, false, true), '25.35']
+      ].forEach(function (c) {
+        T.ok(c[0] + ' · the parser gives the rate of the stamps', Math.abs(c[1].fs - c[2]) <= 0.01, c[1].fs);
+        T.eq(c[0] + ' · the motion stays in its epoch', c[1].at, '0 10 0');
+        T.eq(c[0] + ' · no row lost: the grid adds none and leaves out none', c[1].cov, null);
+      });
+      [
+        ['25.35 Hz', strap(25.35, 60, true), 25.35, 60],
+        ['50.71 Hz', strap(50.71, 60, true), 50.71, 60],
+        ['202.77 Hz', strap(202.77, 30, true), 202.77, 30]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' with a loss of 0.72 s in every 36 s · the losses do not lower the rate', Math.abs(c[1].fs - c[2]) <= 0.02, c[1].fs);
+        T.eq(c[0] + ' with losses · the motion stays in its epoch', c[1].at, '0 10 0');
+        T.ok(
+          c[0] + ' with losses · the lost rows come back and none is left out',
+          c[1].cov && Math.abs(c[1].cov.rowsAdded / c[2] - 1.2 * c[3]) < 2 && c[1].cov.rowsLeftOut === 0,
+          JSON.stringify(c[1].cov)
+        );
+      });
+      // The two edges get the same note as the middle, and the reason stands beside a refused epoch only.
+      var lateStart = night(0, 10),
+        earlyEnd = night(170, 180);
+      T.eq('a strap that starts 10 min late states its share', JSON.stringify(lateStart.ex.motionCoverage), '{"observedPct":94.4,"refused":[0,5],"reason":"low-acc-coverage"}');
+      T.eq('a strap that ends 10 min early states its share', JSON.stringify(earlyEnd.ex.motionCoverage), '{"observedPct":94.4,"refused":[170,175],"reason":"low-acc-coverage"}');
+      T.eq(
+        'losses that refuse no epoch give a share and no reason',
+        [short.ex.motionCoverage.refused.length, short.ex.motionCoverage.reason, short.ex.motionCoverage.observedPct].join(' '),
+        '0  97.7'
+      );
     });
 
     /* ════ ECGDex motion vote — a night with no movement range gives no vote (Tern #19855) ════
