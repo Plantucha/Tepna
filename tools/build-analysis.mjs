@@ -532,6 +532,8 @@ function selftest() {
     '<script href="cohort-worker.js">' + end
   ])
     ok(/is not inlined/.test(inl(tag)), 'inline · another spelling stops the run: ' + tag);
+  ok(/holds "<!--"/.test(inl('<script>var t = "<!--<script>";' + end)), 'inline · a body that a browser does not end stops the run');
+  ok(/does not close/.test(inl('<!-- <script src="cohort-worker.js">' + end)), 'inline · a comment with no end stops the run');
   ok(/two "src" attributes/.test(inl('<script src="a.js" src="cohort-worker.js">' + end)), 'inline · two sources in one tag stop the run');
   for (const tag of [
     '<script src="https://example.org/x.js">' + end,

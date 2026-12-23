@@ -138,9 +138,9 @@ async function main() {
   {
     const shell = (tag, head) => '<html><head>' + (head || '') + '</head><body>' + (tag ? tag + '</scr' + 'ipt>' : '') + '</body></html>';
     const assets = { 'x.js': 'var x=1;', 's.css': 'p{color:red}' };
-    const run = (srcHtml) => {
+    const run = (srcHtml, more) => {
       try {
-        return { html: DexBuild.build({ srcHtml, assets }).html, err: '' };
+        return { html: DexBuild.build({ srcHtml, assets: { ...assets, ...more } }).html, err: '' };
       } catch (e) {
         return { html: '', err: String(e.message) };
       }
@@ -181,6 +181,25 @@ async function main() {
       ok(live.html.includes('>var x=1;</scr' + 'ipt>'), 'a script after the comment ' + JSON.stringify(comment) + ' is inlined', live.err || live.html);
       const far = run(shell(comment + '<script src="https://a.invalid/x.js">') + '<!-- b -->');
       ok(far.err !== '', 'a remote script after the comment ' + JSON.stringify(comment) + ' stops the build', far.html);
+    }
+    /* THE END OF A BLOCK, as a browser reads it. After `<!--` and `<script` in a body the browser steps over one
+       end tag, and a comment with no end hides each tag after it. The builder hashed or inlined other text. */
+    const END = '</scr' + 'ipt>';
+    for (const body of ['<!--<script>a()', '<!-- b --><!--\n<SCRIPT/', '<!-->-- <!-- <script ']) {
+      const own = run(shell('<script>' + body));
+      ok(own.err.includes('holds "<!--" and then "<script"'), 'an inline body that a browser does not end stops the build: ' + JSON.stringify(body), own.err || own.html);
+      const file = run(shell('<script src="x.js">'), { 'x.js': 'var t=`' + body + '`;' });
+      ok(file.err.includes('"x.js" holds'), 'a file that a browser does not end stops the build: ' + JSON.stringify(body), file.err || file.html);
+    }
+    for (const body of ['<!-- b --><script>', '<!--><script>', '<!---><script>', '<script><!--', '<!--<scripted>', '<! --<script>']) {
+      const r = run(shell('<script>' + body));
+      ok(r.html.includes('>' + body + END), 'a body that ends at its end tag goes out verbatim: ' + JSON.stringify(body), r.err || r.html);
+    }
+    const open = run(shell('', '<!-- a ') + '<script src="x.js">' + END);
+    ok(open.err.includes('does not close'), 'a comment with no end stops the build', open.html);
+    for (const el of ['<script-x></script-x>', '<style-x></style-x>']) {
+      const r = run(shell(el + '<script src="x.js">'));
+      ok(r.html.includes(el + '<script data-inline-src="x.js">var x=1;' + END), 'a custom element is no script and no style: ' + JSON.stringify(el), r.err || r.html);
     }
     /* ONE READER of the open tag. Each form below went through a pattern on the raw tag: the reference stayed
        in the output, the wrong file went in, or a legal page stopped the build. */

@@ -280,15 +280,21 @@
     var type = attrOf(tag, 'type');
     return !!type && /^\s*module\s*$/i.test(type.value || '');
   }
+  /* `<!--` and then `<script` in a script body: a browser steps over the next end tag, so the block runs on
+     past the text that each reader here hashes. A `-->` between the two closes that state. */
+  function refuseNestedScript(name, text) {
+    if (/<!(?=--)(?:(?!-->)[\s\S])*?<script[\s/>]/i.test(text)) throw new Error('build: ' + name + ' holds "<!--" and then "<script" \u2014 a browser does not end the block at the next end tag');
+  }
   /* Each <script>, <style> and <link> of the source, in order. A script or style tag also carries `body` and
      `close`, the index after its end tag. The scan continues after that end tag, so a tag inside a string
      of app code is never read, and it steps over a comment. A browser also ends a comment at `<!-->`,
      `<!--->` and `--!>`, and a tag after one of them is live. The tag name ends at a space, a `/` or a
      `>`, so `<style-guide>` is no style. */
   function eachTag(html, visit) {
-    var tagRe = /<!--(?:-?>|[\s\S]*?--!?>)|<(?:script|style|link)(?=[\s/>])/gi,
+    var tagRe = /<!--(?:-?>|[\s\S]*?--!?>)|<!--|<(?:script|style|link)(?=[\s/>])/gi,
       m;
     for (m = tagRe.exec(html); m !== null; m = tagRe.exec(html)) {
+      if (m[0] === '<!--') throw new Error('build: the comment at ' + m.index + ' does not close \u2014 a browser reads no tag after it');
       if (m[0].charAt(1) === '!') continue;
       var tag = readTag(html, m.index);
       tag.start = m.index;
@@ -298,6 +304,7 @@
         if (!cm) throw new Error('build: unterminated <' + tag.kind + '> element at ' + tag.start);
         tag.body = html.slice(tag.end, tag.end + cm.index);
         tag.close = tag.end + cm.index + cm[0].length;
+        if (tag.kind === 'script') refuseNestedScript(tag.open, tag.body);
       }
       visit(tag);
       tagRe.lastIndex = tag.close;
@@ -441,6 +448,7 @@
   function assertSafe(name, text) {
     if (/<\/script[\s/>]/i.test(text)) throw new Error('build: "' + name + '" contains a </script> terminator — cannot inline verbatim (brief A.2 step 2). Escape as <\\/script>.');
     if (/<\/style[\s/>]/i.test(text)) throw new Error('build: "' + name + '" contains a </style> terminator — cannot inline verbatim (brief A.2 step 2).');
+    refuseNestedScript('"' + name + '"', text);
   }
 
   /* SINGLE forward pass over the ORIGINAL srcHtml. Each <script>/<style>/<link> in the SOURCE is
