@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the resolver is on main, 2026-12-22; the CI, demo night, fold-unit and untrack items stay open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
+**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the CI item is done and the resolver is on main, #8567, 2026-12-23; the demo night, fold-unit and untrack items stay open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
 
 # Move the `uploads/trio` folds out of the main repository — a proposal
 
@@ -50,6 +50,9 @@ Two things set the growth: the number of nights and the number of full re-folds.
 
 Every clone carries this growth. CI clones with `fetch-depth: 0`, and `tools/commit-shape.mjs` needs
 that depth, so each CI job also downloads it. Today the main pack is 1.91 GiB.
+
+**2026-12-23 (Plover):** #8563 changed one part of this. Some CI jobs now clone with `filter: blob:none`, so they do
+not download the old file contents. The jobs that clone with `fetch-depth: 0` and no filter still do.
 
 ## 4 · Who reads `uploads/trio`
 
