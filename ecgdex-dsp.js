@@ -4142,7 +4142,7 @@
   //  The mode decision must consult the activity/gait/ACC evidence the node ALREADY
   //  computes — a high-motion daytime walk must NOT fall through a duration/time-of-day
   //  heuristic into "overnight" and unlock sleep-only analyses. Activity WINS: when
-  //  sustained gait or ACC-wake dominates, the recording is `ambulatory` and the
+  //  sustained gait is present, the recording is `ambulatory` and the
   //  duration/time heuristic cannot override it. Low-activity records keep the existing
   //  overnight / nap / short-reading classes. Decision is recorded transparently in modeWhy.
   // ════════════════════════════════════════════════════════════════════════
@@ -4199,8 +4199,10 @@
 
     // sustained activity → ambulatory. The duration/time-of-day heuristic CANNOT override this.
     const sustainedGait = steps != null && cadencePresentPct != null && steps >= 500 && cadencePresentPct >= 30;
-    const accWakeDominant = accWakePct != null && accWakePct >= 75;
-    const ambulatory = accPresent ? sustainedGait || accWakeDominant : null;
+    /* A second leg called the record ambulatory from 75 % wake votes. It is gone (Tern #19855, row R2):
+       the vote puts the median epoch at 0, so with a stage in each epoch under half of them can
+       read wake. The wake share stays as a channel of the score and as evidence in `modeWhy`. */
+    const ambulatory = accPresent ? sustainedGait : null;
 
     // auditable activity scalar 0..1 (any strong channel saturates it)
     const sStep = steps != null ? Math.min(1, steps / 2500) : null;
@@ -7192,6 +7194,10 @@
     return out;
   }
 
+  /* The least ratio of the 95th percentile to the median of the epoch jerk at which the motion vote
+     speaks. Rule posted before the runs (board #19863): 1 + 2 × (M − 1), rounded up to one decimal,
+     where M is the highest ratio of 240 made-up nights with no body movement. M = 1.0555. */
+  const MOTION_VOTE_MIN_RANGE = 1.2;
   function accExtras(deviceACC, accFs, ecgT0Ms, durSec, epochs, stages) {
     // Declared at function scope so the epoch motion series survives the staging block it is built in
     // (that block is conditional; a night with no HRV stages still has ACC observations worth exporting).
@@ -7308,6 +7314,7 @@
 
     // ── Feature 3: sleep-stage consensus (ACC motion vote vs the stage series) ──
     let consensus = null;
+    let consensusReason = /** @type {string | null} */ ('no-stage-series');
     if (epochs && epochs.length && stages && stages.length) {
       const stageBy = {};
       stages.forEach((s) => (stageBy[s.tMin.toFixed(1)] = s.stage));
@@ -7338,6 +7345,12 @@
       const qOf = (p) => (actVals.length ? actVals[Math.min(actVals.length - 1, Math.floor(actVals.length * p))] : 0);
       const floor = qOf(0.5),
         top = qOf(0.95),
+        /* THE VOTE NEEDS A NIGHT WITH A RANGE (Tern #19855, row R1). The index below scales the night by
+           its own median and 95th percentile. When fewer than about 5 % of the epochs move, or most
+           of them do, both numbers sit on one level and the index stretches the sensor noise over
+           0–100: a night with no motion then voted Wake in a third of its epochs.
+           A median of 0 under a positive 95th percentile is a range; two zeros are not. */
+        hasRange = top > 0 && top >= floor * MOTION_VOTE_MIN_RANGE,
         span = Math.max(top - floor, 1e-6); // typical-sleep median → 0, p95 → 100
       let agreed = 0,
         total = 0,
@@ -7388,7 +7401,9 @@
       // can never be confused, and `nAbstained` is published so a mostly-ambiguous night is visible
       // as thin evidence rather than as a confident score.
       const nVoted = total - abstained;
-      if (nVoted >= 3) consensus = { rate: Math.round((agreed / nVoted) * 100), n: total, nVoted, nAbstained: abstained, nConflict: conflicts.length, conflicts: conflicts.slice(0, 40), voteRows };
+      consensusReason = !actVals.length ? 'no-motion-data' : !hasRange ? 'no-motion-range' : nVoted < 3 ? 'too-few-votes' : null;
+      if (consensusReason == null)
+        consensus = { rate: Math.round((agreed / nVoted) * 100), n: total, nVoted, nAbstained: abstained, nConflict: conflicts.length, conflicts: conflicts.slice(0, 40), voteRows };
     }
 
     // ── Feature 4: step count & gait ──
@@ -7403,6 +7418,8 @@
       rraccSummary: _placed ? rraccSummary : null,
       agreement: _placed ? agreement : null,
       consensus: _placed ? consensus : null,
+      // Why `consensus` is null, or null beside a vote. An unplaced stream names its own reason.
+      consensusReason: _placed ? consensusReason : _pl.reason,
       gait,
       gaitAxis: _placed ? 'ecg-relative' : 'acc-relative',
       off: _placed ? off : null,
@@ -8027,10 +8044,13 @@
                   conflicts: accEx.consensus.nConflict,
                   conflictEpochs: accEx.consensus.conflicts.map((c) => ({ tMin: c.tMin, hrvStage: c.hrv, accVote: c.vote, direction: c.dir })),
                   method:
-                    'gross-motion vote (jerk mean|ΔVM|, normalised 0–100): Wake>20 / Ambiguous 5–20 / Sleep<5, cross-checked vs the HRV+EDR stage. Ambiguous is an ABSTENTION: it is excluded from both sides of consensusRatePct.',
+                    'gross-motion vote (jerk mean|ΔVM|, normalised 0–100): Wake>20 / Ambiguous 5–20 / Sleep<5, cross-checked vs the HRV+EDR stage. No vote when the 95th percentile of the night is under ' +
+                    MOTION_VOTE_MIN_RANGE +
+                    ' times its median. Ambiguous is an ABSTENTION: it is excluded from both sides of consensusRatePct.',
                   note: 'Conflicts may indicate PLMS, brief arousals without a sustained HR change, or sensor shift.'
                 }
               : null,
+            sleepStageConsensusReason: accEx.consensusReason,
             gait: accEx.gait
               ? accEx.gait.walking
                 ? {
