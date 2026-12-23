@@ -7,6 +7,7 @@ import json
 import os
 
 import cpap_inventory_adapter as ad
+import pytest
 
 
 def _tree(tmp_path, *, datalog=None, envelopes=None):
@@ -181,8 +182,18 @@ def test_a_round_that_does_not_decode_makes_the_spool_unconsulted(tmp_path):
     assert ad.spool_nights(root) == ([], False)
 
 
-def test_an_empty_ledger_is_a_spool_read_whole_that_listed_nothing(tmp_path):
-    assert ad.spool_nights(_spool(tmp_path, [])) == ([], True)
+@pytest.mark.parametrize("rounds", [[], [("u.bin", _day(NOON))]])
+def test_a_ledger_with_no_summary_round_is_not_consulted(tmp_path, rounds):
+    """Nobody asked the device for its list. An empty list would say that it answered with no night."""
+    root = _spool(tmp_path, rounds, kinds={"u.bin": "UsageEvents-TherapyStatusEvents"})
+    assert ad.decoded_spool_days(root) is None
+    assert ad.spool_nights(root) == ([], False)
+
+
+def test_a_summary_round_with_no_session_is_a_device_that_listed_nothing(tmp_path):
+    root = _spool(tmp_path, [("r0.bin", _day(NOON, session=False))])
+    assert ad.decoded_spool_days(root) == []
+    assert ad.spool_nights(root) == ([], True)
 
 
 # ── the card flag is READ, never derived ─────────────────────────────────────────────────────────

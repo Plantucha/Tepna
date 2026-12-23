@@ -119,7 +119,8 @@ def decoded_spool_days(spool_root: str) -> list[str] | None:
     too; only a record with no session is skipped.
 
     Only Summary rounds count (`iter_summary`): the same ledger holds the rounds of the other spool
-    types, and those name no therapy day. A Summary round with bytes outside the schema returns None,
+    types, and those name no therapy day. A ledger with no Summary round returns None: nobody asked the
+    device for its list, so an empty list would say that it answered. A Summary round with bytes outside the schema returns None,
     because a night can stand in the bytes that nobody read."""
     import cpap_spool
     import cpap_spool_decode
@@ -127,7 +128,10 @@ def decoded_spool_days(spool_root: str) -> list[str] | None:
     if not spool_root or not os.path.exists(cpap_spool.ledger_path(spool_root)):
         return None
     days = []
-    for _row, path in cpap_spool_decode.iter_summary(spool_root):
+    rounds = list(cpap_spool_decode.iter_summary(spool_root))
+    if not rounds:
+        return None
+    for _row, path in rounds:
         if path is None:
             return None
         with open(path, "rb") as fh:
@@ -147,8 +151,8 @@ def decoded_spool_days(spool_root: str) -> list[str] | None:
 def spool_nights(spool_root: str, *, read_spool=None) -> tuple[list[str], bool]:
     """Nights the DEVICE listed, from the decoded spool.
 
-    Consulted means the spool was READ whole, not that it held rows. An absent ledger, an absent round
-    file or a round that does not decode returns `consulted=False`, so the oracle refuses to draw
+    Consulted means that the device answered and the answer was READ whole, not that it named a night.
+    An absent ledger, no Summary round, an absent round file or a round that does not decode returns `consulted=False`, so the oracle refuses to draw
     spool-shaped conclusions from its silence."""
     if read_spool is None:
         read_spool = decoded_spool_days
