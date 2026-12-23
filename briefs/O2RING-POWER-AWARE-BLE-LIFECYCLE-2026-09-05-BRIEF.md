@@ -175,4 +175,8 @@ A ring that refused our auth is not helped by a faster retry.
   `axis=power`; counters monotone; `illegal_skipped == 0` over the night; deferrals split by class;
   `synced_this_idle` cleared only after the full chain.
 
+**2026-12-22, the manual pull during a cooldown:** #8408 found that the engine refused the move out of the
+cooldown and dropped one edge. The pull now leaves the cooldown through the idle state, and two tests hold it.
+The bench item stays open.
+
 Residue: none surfaced at build time. If the attended night surfaces one, it goes to `briefs/RESIDUE.md`.
