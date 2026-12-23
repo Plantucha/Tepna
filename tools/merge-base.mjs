@@ -15,9 +15,10 @@
  *   node tools/merge-base.mjs --selftest
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 
 /**
@@ -78,6 +79,34 @@ export function withMadeUpHistory({ point, main, branch }, fn) {
     Object.assign(process.env, held);
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * FOR SELFTESTS. One tool and each repository file it loads, as the path-to-text map of a commit. A gate
+ * judges the checkout it stands in, so a test of its exit code has to carry the gate into the made-up one.
+ *
+ * @param {string} name a file name in `tools/`
+ * @returns {Object} path to text, for `point`
+ */
+export function toolWithImports(name) {
+  const repo = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const files = {};
+  const carry = (abs) => {
+    const key = relative(repo, abs);
+    if (key in files || key.startsWith('..') || !existsSync(abs)) return;
+    files[key] = readFileSync(abs, 'utf8');
+    for (const m of files[key].matchAll(/(?:from|require\(|import\()\s*'(\.{1,2}\/[\w./-]+)'/g)) carry(join(dirname(abs), m[1]));
+  };
+  carry(join(repo, 'tools', name));
+  /* Each gate loads the verdict module through `createRequire`, in a form the scan above does not follow. */
+  carry(join(repo, 'verdict.js'));
+  return files;
+}
+
+/** FOR SELFTESTS. Runs a tool of a made-up repository and gives what a CI step sees: the exit code and the text. */
+export function runIn(dir, ...args) {
+  const p = spawnSync(process.execPath, args, { cwd: dir, encoding: 'utf8' });
+  return { code: p.status, out: p.stdout || '', err: p.stderr || '' };
 }
 
 export function selftest() {

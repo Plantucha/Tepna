@@ -57,7 +57,8 @@ import { execFileSync, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mergeBaseOf, withMadeUpHistory } from './merge-base.mjs';
+import { mergeBaseOf, runIn, toolWithImports, withMadeUpHistory } from './merge-base.mjs';
+import { exitOf, finalStatus } from './paper-claim-markers.mjs';
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -403,6 +404,22 @@ export function selftest() {
     ok(growthSince(dir, unrelated, list(['a', 'b', 'c'])).examined === false, 'no merge base is unexamined growth, never a read of the tip');
   });
 
+  /* THE COMMAND, because a test of the function never sees `process.exit`. */
+  const cited = page(li('Shrout PE, Fleiss JL. Intraclass correlations. 1979;86:420.'), 'We score ICC after Shrout and Fleiss (1979).');
+  const uncited = page(li('Shrout PE, Fleiss JL. Intraclass correlations. 1979;86:420.'), 'We score the ICC with no citation.');
+  withMadeUpHistory(
+    { point: { ...toolWithImports('paper-reference-use.mjs'), [BASELINE_PATH]: baselineOf([]), 'papers/a.html': cited }, main: { 'y.txt': 'y' }, branch: { 'x.txt': 'x' } },
+    (dir, { tip, unrelated }) => {
+      const run = (...args) => runIn(dir, 'tools/paper-reference-use.mjs', ...args);
+      ok(run('--base', tip).code === 0 && run().code === 0, 'CONTROL: the command exits 0 with a merge base, and with no --base');
+      const lone = run('--base', unrelated, '--json');
+      ok(lone.code === 2 && JSON.parse(lone.out || '{}').status === 'UNKNOWN', 'the command is UNKNOWN and exits 2 when a stated base gives no merge base');
+      ok(run('--base', 'no-such-ref').code === 2 && run('--base').code === 2, 'the command exits 2 on an unknown ref and on a --base with no ref');
+      writeFileSync(join(dir, 'papers/a.html'), uncited);
+      ok(run('--base', unrelated).code === 1, 'a census that fails still exits 1 with no merge base');
+    }
+  );
+
   const line = fail.length ? `paper-reference-use selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -455,8 +472,8 @@ function main() {
   let growth = [];
   let growthExamined = null;
   const bi = argv.indexOf('--base');
-  if (bi !== -1 && argv[bi + 1]) {
-    const ref = argv[bi + 1];
+  if (bi !== -1) {
+    const ref = argv[bi + 1] || '(no ref given)';
     const since = growthSince(ROOT, ref, readBaseline());
     growthExamined = since.examined;
     growth = since.growth;
@@ -466,8 +483,9 @@ function main() {
   const reasons = [];
   if (c.unbaselined.length) reasons.push(`${c.unbaselined.length} uninvoked reference(s) outside the baseline`);
   if (growth.length) reasons.push(`${growth.length} entr(ies) APPENDED to the baseline — a ratchet may only shrink`);
-  const base = censusStatus(c);
-  const status = base === 'PASS' && reasons.length ? 'FAIL' : base;
+  /* A stated --base that examined no growth is UNKNOWN and exits 2, and a FAIL still comes first (Tern #21359). */
+  const status = finalStatus(censusStatus(c), reasons, growthExamined);
+  if (status === 'UNKNOWN') reasons.push('a stated --base gave no merge base with HEAD, so baseline growth was not examined');
 
   if (argv.includes('--json')) {
     process.stdout.write(`${JSON.stringify(verdictOf({ c, growth, status, reason: reasons.join('; ') || null, growthExamined }), null, 1)}\n`);
@@ -481,7 +499,7 @@ function main() {
       );
     else process.stderr.write(`\npaper-reference-use: ${status} — ${reasons.join('; ') || 'the census examined nothing'}\n`);
   }
-  process.exit(status === 'PASS' ? 0 : status === 'NOT_RUN' ? 2 : 1);
+  process.exit(exitOf(status));
 }
 
 if (isCliEntry(import.meta.url)) main();

@@ -60,7 +60,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
-import { mergeBaseOf, withMadeUpHistory } from './merge-base.mjs';
+import { mergeBaseOf, runIn, toolWithImports, withMadeUpHistory } from './merge-base.mjs';
 import { bareSource } from './verdict-adoption.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
@@ -438,6 +438,18 @@ function selftest() {
     ok('CONTROL: a site the branch adds still fails, and it is the only one named', v.status === 'FAIL' && v.result.added.length === 1 && v.result.added[0].includes('new_one'));
   });
 
+  /* THE COMMAND, because a test of the function never sees `process.exit`. */
+  withMadeUpHistory(
+    { point: { ...toolWithImports('bus-conf-provenance.mjs'), 'a-dsp.js': site('keep') + pad + site('gone') }, main: { 'a-dsp.js': site('keep') }, branch: { 'x.txt': 'x' } },
+    (dir, { tip, unrelated }) => {
+      const code = (...args) => runIn(dir, SELF, ...args).code;
+      ok('the command exits 0 on an older branch', code('--base', tip) === 0);
+      ok('the command exits 2 when a stated base gives no merge base', code('--base', unrelated) === 2);
+      ok('the command exits 2 on an unknown ref and on a --base with no ref', code('--base', 'no-such-ref') === 2 && code('--base') === 2);
+      ok('CONTROL: with no --base the command exits 0', code() === 0);
+    }
+  );
+
   console.log(`${SELF} selftest: ${pass} passed, ${fail} failed`);
   return fail === 0 ? 0 : 1;
 }
@@ -479,6 +491,9 @@ function main() {
   if (v.status === 'NOT_RUN') process.exit(2);
   if (v.status === 'FAIL') process.exit(1);
   if (argv.includes('--strict') && v.result.bareTuned > 0) process.exit(1);
+  /* A STATED --base THAT JUDGED NO ADDITION COULD NOT LOOK. Exit 0 would be a green step about a question
+     nobody examined (Tern #21359). A run that states no base asks for the census only, and keeps 0. */
+  if (argv.includes('--base') && !keys) process.exit(2);
   process.exit(0);
 }
 

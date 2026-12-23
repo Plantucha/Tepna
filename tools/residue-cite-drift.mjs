@@ -113,7 +113,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
-import { mergeBaseOf, withMadeUpHistory } from './merge-base.mjs';
+import { mergeBaseOf, runIn, toolWithImports, withMadeUpHistory } from './merge-base.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
 let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1214,26 +1214,13 @@ function selftest() {
 
   /* THE WHOLE MODE, RUN IN A MADE-UP REPOSITORY, because the old side is chosen in `deltaMode` and no pure
      function above sees that choice. The tool judges the checkout it stands in, so its imports go with it. */
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const toolFiles = {};
-  const carry = (name) => {
-    if (toolFiles[`tools/${name}`]) return;
-    const text = fs.readFileSync(path.join(here, name), 'utf8');
-    toolFiles[`tools/${name}`] = text;
-    for (const m of text.matchAll(/^import .* from '\.\/([\w.-]+)';$/gm)) carry(m[1]);
-  };
-  carry('residue-cite-drift.mjs');
-  const root = (f) => fs.readFileSync(path.join(here, '..', f), 'utf8');
+  const toolFiles = toolWithImports('residue-cite-drift.mjs');
   const madeUpLedger = '| 2026-01-02-m | 2026-01-02 | `src` | `madeUpThing` is wrong at `made-up.js:1` | ev | OPEN |\n';
   const deltaIn = (dir, ref) => {
-    try {
-      const out = execFileSync(process.execPath, ['tools/residue-cite-drift.mjs', '--delta', ref, '--json'], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-      return { code: 0, newRot: JSON.parse(out).newRot };
-    } catch (e) {
-      return { code: e.status, newRot: null, text: String(e.stdout || '') };
-    }
+    const p = runIn(dir, 'tools/residue-cite-drift.mjs', '--delta', ref, '--json');
+    return { code: p.code, newRot: p.code === 0 ? JSON.parse(p.out).newRot : null, text: p.out };
   };
-  const start = (code) => ({ ...toolFiles, 'verdict.js': root('verdict.js'), 'package.json': root('package.json'), 'briefs/RESIDUE.md': madeUpLedger, 'made-up.js': code });
+  const start = (code) => ({ ...toolFiles, 'package.json': '{}\n', 'briefs/RESIDUE.md': madeUpLedger, 'made-up.js': code });
   const ANCHORS = 'const madeUpThing = 1;\n';
   const MOVED = 'const other = 1;\n';
   withMadeUpHistory({ point: start(MOVED), main: { 'made-up.js': ANCHORS }, branch: { 'x.txt': 'x\n' } }, (dir, { tip, unrelated }) => {
