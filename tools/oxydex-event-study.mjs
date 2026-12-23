@@ -21,7 +21,8 @@
  *       stamp files. Without them the tool opens no record and exits 2.
  *   2 · IT MUST NOT COPY AN INDEX. Each index comes from the shipped code on the 1 Hz series.
  *   3 · IT MUST NOT FILL AN ABSENT SAMPLE. A saturation outside 50 to 100 % is absent and stays absent.
- *   4 · IT MUST NOT LET THE COUNT PASS FOR THE INDEX. Each index must order nights better than `odi4`.
+ *   4 · IT MUST NOT LET THE COUNT PASS FOR THE INDEX. Each index of H and P must order nights better
+ *       than `odi4`. It must not read two primary sets as two tries: one proposal needs each set.
  *   5 · `--smoke` PRINTS NO INDEX AND NO CORRELATION. It prints time and counts.
  *   6 · IT MUST NOT HOLD TWO RECORDS. It reads one record, scores it and frees it.
  *
@@ -79,6 +80,15 @@ export const REF = Object.freeze({
   LATE_TOL: 0.15 // gate L
 });
 
+/** The rules of the pre-statement that hold a count or a share. No data chose a value. */
+export const RULE = Object.freeze({
+  GAIN_SMALL: 0.05, // gate C missed and the upper limit of the gain under this: the count says as much
+  PB_SET_RECORDS: 20, // a set scores periodic breathing when this many records hold a scored episode
+  CLASS_FLOOR: 20, // gate S needs this many positive records and this many negative records
+  D_MIN_EVENTS: 20, // family D needs this many scored events and this many detected nadirs
+  H_ABSENT_SHARE: 0.1 // H has no reference above this share of events with no baseline, or of absent window seconds
+});
+
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
 function median(a) {
@@ -127,11 +137,14 @@ const isBreathEvent = (e) => e.type === 'obstructive' || e.type === 'central' ||
  * A second inside two windows counts one time, with the larger deficit.
  */
 export function refBurden(sp, events, hours) {
-  if (!(hours > 0)) return { value: null, used: 0, noBaseline: 0 };
-  const deficit = new Float64Array(sp.length);
+  const none = { value: null, used: 0, noBaseline: 0, windowSec: 0, absentSec: 0 };
+  if (!(hours > 0)) return { ...none, why: 'no hour of sleep' };
+  const deficit = new Float64Array(sp.length),
+    inWindow = new Uint8Array(sp.length),
+    breath = events.filter(isBreathEvent);
   let used = 0,
     noBaseline = 0;
-  for (const e of events.filter(isBreathEvent)) {
+  for (const e of breath) {
     const end = Math.floor(e.endSec);
     let base = null;
     for (let t = Math.max(0, end - REF.BASE_SEC); t <= Math.min(sp.length - 1, end); t++) if (sp[t] != null && (base == null || sp[t] > base)) base = sp[t];
@@ -141,10 +154,22 @@ export function refBurden(sp, events, hours) {
     }
     used++;
     for (let t = Math.max(0, Math.floor(e.startSec)); t <= Math.min(sp.length - 1, end + REF.AFTER_SEC); t++) {
+      inWindow[t] = 1;
       if (sp[t] != null && base - sp[t] > deficit[t]) deficit[t] = base - sp[t];
     }
   }
-  return { value: deficit.reduce((s, v) => s + v, 0) / 60 / hours, used, noBaseline };
+  let windowSec = 0,
+    absentSec = 0;
+  for (const [t, w] of inWindow.entries()) {
+    if (!w) continue;
+    windowSec++;
+    if (sp[t] == null) absentSec++;
+  }
+  /* An absent area is not a measured 0. Above the stated share the night has no H reference. */
+  const counts = { used, noBaseline, windowSec, absentSec };
+  if (breath.length && noBaseline / breath.length > RULE.H_ABSENT_SHARE) return { value: null, ...counts, why: 'events with no baseline' };
+  if (windowSec && absentSec / windowSec > RULE.H_ABSENT_SHARE) return { value: null, ...counts, why: 'absent seconds in the event windows' };
+  return { value: deficit.reduce((s, v) => s + v, 0) / 60 / hours, ...counts, why: null };
 }
 
 /** Pure: the share of scored events that start in the second half. No event, no share. */
@@ -213,6 +238,7 @@ export function shippedIndices(ctx, sp, hr, t0Ms = 0) {
     dipSlope: g(n.slopes, 'meanDipSlope'),
     recoverySlope: g(n.slopes, 'meanRecSlope'),
     desatAsym: g(n.desatAsym, 'desatAsym'),
+    nadirs: g(n.slopes, 'firstHalfNadirs') == null || g(n.slopes, 'lastHalfNadirs') == null ? null : n.slopes.firstHalfNadirs + n.slopes.lastHalfNadirs,
     episodes: (Array.isArray(n.oscEpisodes) ? n.oscEpisodes : [])
       .filter((e) => e && num(e.tMs) != null && num(e.windowSec) != null)
       .map((e) => ({ startSec: (e.tMs - t0Ms) / 1000, endSec: (e.tMs - t0Ms) / 1000 + e.windowSec }))
@@ -249,9 +275,22 @@ export function scoreRecord(ctx, rec, t0Ms = 0) {
     ref: { burden: burden.value, lateShare: refLateShare(rec.events, dur), pbMinPerHour: per.pbMinPerHour, centralPerHour: per.centralPerHour },
     est: indices,
     scoredPb: pb.length,
+    scoredEvents: rec.events.filter(isBreathEvent).length,
     noBaseline: burden.noBaseline,
+    absentWindowSec: burden.absentSec,
+    noBurdenWhy: burden.why,
     noStages: !rec.stages,
-    level2: pb.length ? { shipped: episodes.length, scored: pb.length, hit: hitShare(episodes, pb, dur), found: hitShare(pb, episodes, dur) } : null
+    level2: pb.length
+      ? {
+          shipped: episodes.length,
+          scored: pb.length,
+          hit: hitShare(episodes, pb, dur),
+          found: hitShare(pb, episodes, dur),
+          /* the chance level of a hit: the share of the night that the union of the scored episodes fills */
+          scoredShare: mark(pb, dur).reduce((t, v) => t + v, 0) / dur,
+          shippedShare: mark(episodes, dur).reduce((t, v) => t + v, 0) / dur
+        }
+      : null
   };
 }
 
@@ -288,11 +327,12 @@ function point(rows, opt) {
       )
     };
   out.gain = out.rho - out.rhoOdi4;
-  if (opt.screen != null)
-    out.auc = auc(
-      est,
-      ref.map((v) => v >= opt.screen)
-    );
+  if (opt.screen != null) {
+    const yes = ref.map((v) => v >= opt.screen);
+    out.auc = auc(est, yes);
+    out.positives = yes.filter(Boolean).length;
+    out.negatives = yes.length - out.positives;
+  }
   if (opt.limits) {
     const d = rows.map((r) => r.est - r.ref);
     out.bias = mean(d);
@@ -302,6 +342,8 @@ function point(rows, opt) {
   }
   return out;
 }
+
+const CI_KEYS = Object.freeze(['rho', 'rhoOdi4', 'gain', 'auc', 'bias']);
 
 /** Pure: one row for each record, `{ ref, est, cmp }`. `cmp` is `odi4`. The interval resamples records. */
 export function agreement(pairs, opt = {}, seed = SEED, B = BOOT) {
@@ -317,7 +359,7 @@ export function agreement(pairs, opt = {}, seed = SEED, B = BOOT) {
       opt
     );
     for (const [k, v] of Object.entries(q)) {
-      if (!Number.isFinite(v)) continue;
+      if (!CI_KEYS.includes(k) || !Number.isFinite(v)) continue;
       if (!draws[k]) draws[k] = [];
       draws[k].push(v);
     }
@@ -327,24 +369,32 @@ export function agreement(pairs, opt = {}, seed = SEED, B = BOOT) {
     v.sort((x, y) => x - y);
     ci[k] = [v[Math.floor(0.025 * (v.length - 1))], v[Math.ceil(0.975 * (v.length - 1))]];
   }
-  return { ...out, stats: point(rows, opt), ci };
+  /* Paired draws: one draw of records gives the index, `odi4` and the gain. The interval is the percentile one. */
+  const zeros = { ref: rows.filter((r) => r.ref === 0).length, est: rows.filter((r) => r.est === 0).length };
+  const noAreaDraws = opt.screen != null ? B - (draws.auc ? draws.auc.length : 0) : null;
+  return { ...out, zeros, noAreaDraws, stats: point(rows, opt), ci };
 }
 
 /* ── the gates ───────────────────────────────────────────────────────────────────────────────── */
 const lower = (a, k) => (a.ci && a.ci[k] ? a.ci[k][0] : null);
+const upper = (a, k) => (a.ci && a.ci[k] ? a.ci[k][1] : null);
 export const GATES = Object.freeze({
   A: { what: 'the index answers on at least 80 % of the records with a reference', ok: (a) => a.answeredPct >= 80 },
   R: { what: 'rank correlation at least 0.6, lower limit at least 0.4', ok: (a) => a.stats.rho >= 0.6 && lower(a, 'rho') >= 0.4 },
   C: { what: 'the gain over odi4 has a lower limit above 0', ok: (a) => lower(a, 'gain') > 0 },
   S: { what: 'area under the curve at least 0.80, lower limit at least 0.70', ok: (a) => a.stats.auc >= 0.8 && lower(a, 'auc') >= 0.7 },
-  L: { what: '95 % of records within 0.15 of the reference share', ok: (a) => a.stats.within >= 95 }
+  L: {
+    what: 'the two 95 % limits of agreement lie within 0.15 of 0 (point value, no interval)',
+    ok: (a) => Array.isArray(a.stats.loa) && a.stats.loa[0] >= -REF.LATE_TOL && a.stats.loa[1] <= REF.LATE_TOL
+  }
 });
 /** The four metrics with gates, and the metrics with figures only. */
 export const METRICS = Object.freeze([
   { metric: 'oxydex.hypoxicBurden', family: 'H', field: 'hypoxicBurden', gates: 'ARC' },
   { metric: 'oxydex.pbIndex', family: 'P', field: 'pbIndex', gates: 'ARCS' },
   { metric: 'oxydex.csScore', family: 'P', field: 'csScore', gates: 'ARCS' },
-  { metric: 'oxydex.clusteringIdx', family: 'D', field: 'clusteringIdx', gates: 'ARCL' }
+  /* no gate C for D: `odi4` is a rate and holds no time of the night, so each index would pass it */
+  { metric: 'oxydex.clusteringIdx', family: 'D', field: 'clusteringIdx', gates: 'ARL' }
 ]);
 export const FIGURES = Object.freeze([
   { family: 'P', field: 'oscEpisodeCount' },
@@ -357,13 +407,32 @@ export const FIGURES = Object.freeze([
 /** Pure: the gates and the grade proposal of one metric on one set. */
 export function judgeMetric(a, read, gates, role = 'primary') {
   const refShare = read ? (100 * a.withReference) / read : 0;
-  const no = (status, reason) => ({ status, missed: [], refShare, proposal: null, reason });
+  const no = (status, reason) => ({ status, missed: [], refShare, outcome: null, reason });
   if (role !== 'primary') return no('NOT_APPLICABLE', 'a secondary set gives figures and no gate');
   if (!a.stats || a.n < MIN_RECORDS) return no('UNDERPOWERED', a.n + ' records, the floor is ' + MIN_RECORDS);
   if (refShare < MIN_REFERENCE_SHARE) return no('UNKNOWN', 'a reference exists on ' + refShare.toFixed(0) + ' % of records');
+  if (gates.includes('S') && !(a.stats.positives >= RULE.CLASS_FLOOR && a.stats.negatives >= RULE.CLASS_FLOOR))
+    return no('UNKNOWN', 'gate S: ' + a.stats.positives + ' positive and ' + a.stats.negatives + ' negative records, the floor is ' + RULE.CLASS_FLOOR + ' of each');
   const missed = gates.split('').filter((g) => !GATES[g].ok(a));
-  const proposal = !missed.length ? 'emerging' : missed.includes('C') ? 'heuristic' : 'experimental';
-  return { status: missed.length ? 'FAIL' : 'PASS', missed, refShare, proposal, reason: missed.length ? 'gate(s) missed: ' + missed.join(', ') : null };
+  /* A missed gate C is no proof of no gain. `no-gain` needs the upper limit of the gain under the stated small value. */
+  const outcome = !missed.length ? 'met' : missed.includes('C') && upper(a, 'gain') != null && upper(a, 'gain') < RULE.GAIN_SMALL ? 'no-gain' : 'not-met';
+  return { status: missed.length ? 'FAIL' : 'PASS', missed, refShare, outcome, reason: missed.length ? 'gate(s) missed: ' + missed.join(', ') : null };
+}
+
+/**
+ * Pure: the one grade proposal of a metric, from its outcome on each primary set. `list` holds
+ * `{ set, role, j }`. A set decides when its gates ran. The proposal needs the same outcome on each
+ * set that decides, so a metric has one try and not two.
+ */
+export function proposeAcrossSets(list) {
+  const deciding = list.filter((q) => q.role === 'primary' && q.j.outcome != null),
+    kinds = Array.from(new Set(deciding.map((q) => q.j.outcome)));
+  const out = (proposal, reason) => ({ proposal, reason, sets: deciding.map((q) => q.set + ': ' + q.j.outcome) });
+  if (!deciding.length) return out(null, 'no primary set decides');
+  if (kinds.length > 1) return out(null, 'not decided: the primary sets disagree');
+  if (kinds[0] === 'met') return out('emerging', 'each gate is met on each primary set that decides');
+  if (kinds[0] === 'no-gain') return out('heuristic', 'the gain over odi4 has an upper limit under ' + RULE.GAIN_SMALL + ' on each primary set that decides');
+  return out(null, 'a gate is missed; the grade stays');
 }
 
 /** Pure: the verdict of one family on one set. A partial set is never a pass. */
@@ -393,7 +462,7 @@ export function verdictObject(j, { commit, commitReason, at } = {}) {
         ? null
         : {
             missed: j.metrics.reduce((s, m) => s + m.j.missed.length, 0),
-            metrics: j.metrics.map((m) => ({ metric: m.metric, status: m.j.status, missed: m.j.missed, proposal: m.j.proposal }))
+            metrics: j.metrics.map((m) => ({ metric: m.metric, status: m.j.status, missed: m.j.missed, outcome: m.j.outcome }))
           },
     evidence: [TOOL, PRE],
     reason: j.reason,
@@ -408,8 +477,10 @@ export function verdictObject(j, { commit, commitReason, at } = {}) {
 export function summarize(set, res, seed = SEED, B = BOOT) {
   const rows = res.rows.filter((r) => !r.refused),
     role = SETS[set].role,
-    scoresPb = rows.some((r) => r.scoredPb > 0),
-    refOf = { H: (r) => r.ref.burden, P: (r) => (scoresPb ? r.ref.pbMinPerHour : r.ref.centralPerHour), D: (r) => r.ref.lateShare },
+    withEpisode = rows.filter((r) => r.scoredPb > 0).length,
+    scoresPb = withEpisode >= RULE.PB_SET_RECORDS,
+    inD = (r) => r.scoredEvents >= RULE.D_MIN_EVENTS && r.est.nadirs != null && r.est.nadirs >= RULE.D_MIN_EVENTS,
+    refOf = { H: (r) => r.ref.burden, P: (r) => (scoresPb ? r.ref.pbMinPerHour : r.ref.centralPerHour), D: (r) => (inD(r) ? r.ref.lateShare : null) },
     optOf = { H: {}, P: { screen: scoresPb ? REF.PB_SCREEN : REF.CENTRAL_SCREEN }, D: { limits: true } };
   const pairs = (family, field) => rows.map((r) => ({ ref: refOf[family](r), est: r.est[field], cmp: r.est.odi4 }));
   const metrics = METRICS.map((m) => {
@@ -425,6 +496,13 @@ export function summarize(set, res, seed = SEED, B = BOOT) {
     set,
     role,
     periodicReference: scoresPb ? 'scored minutes of periodic breathing in one hour' : 'central apnoea index',
+    recordsWithScoredEpisode: withEpisode,
+    burdenWithNoReference: rows.filter((r) => r.noBurdenWhy).length,
+    familyD: {
+      entered: rows.filter(inD).length,
+      fewScoredEvents: rows.filter((r) => r.scoredEvents < RULE.D_MIN_EVENTS).length,
+      fewDetectedNadirs: rows.filter((r) => r.scoredEvents >= RULE.D_MIN_EVENTS && !inD(r)).length
+    },
     metrics,
     figures: FIGURES.map((f) => {
       const p = pairs(f.family, f.field).filter((q) => q.ref != null && q.est != null);
@@ -449,7 +527,7 @@ export function summarize(set, res, seed = SEED, B = BOOT) {
       sensitivity: yes.length ? yes.filter((p) => p.est >= 1).length / yes.length : null,
       specificity: not.length ? not.filter((p) => p.est < 1).length / not.length : null
     },
-    level2: { records: l2.length, hitShare: share('hit'), foundShare: share('found') },
+    level2: { records: l2.length, hitShare: share('hit'), scoredShareOfNight: share('scoredShare'), foundShare: share('found'), shippedShareOfNight: share('shippedShare') },
     families: ['H', 'P', 'D'].map((f) =>
       judgeFamily(
         set,
@@ -462,14 +540,14 @@ export function summarize(set, res, seed = SEED, B = BOOT) {
   };
 }
 
-/** Made-up pairs. `mode` names the index. */
+/** Made-up pairs. `mode` names the index. `near` is an index as good as `odi4` and not a copy of it. */
 export function madeUpPairs(n, mode, seed = 7) {
   const rnd = mulberry32(seed),
     g = () => rnd() + rnd() + rnd() + rnd() - 2;
   return Array.from({ length: n }, () => {
     const ref = Math.abs(10 + 6 * g()),
       cmp = ref + 5 * g();
-    return { ref, cmp, est: { good: ref + 0.5 * g(), count: cmp, noise: 10 + 6 * g(), silent: rnd() < 0.5 ? null : ref }[mode] };
+    return { ref, cmp, est: { good: ref + 0.5 * g(), count: cmp, noise: 10 + 6 * g(), silent: rnd() < 0.5 ? null : ref, near: ref + 5 * g() }[mode] };
   });
 }
 
@@ -899,10 +977,28 @@ export function selftest() {
     )
   );
   ok('a second inside two windows counts one time', near(refBurden(one, [ev('obstructive', 190, 210), ev('hypopnoea', 195, 215)], 1).value, 2, 1e-9));
-  const hole = one.map((v, t) => (t >= 205 && t < 215 ? null : v));
-  ok('an absent second adds no area', near(refBurden(hole, [ev('obstructive', 190, 210)], 1).value, (4 * 20) / 60, 1e-9));
+  const holeOf = (n) =>
+    refBurden(
+      one.map((v, t) => (t >= 205 && t < 205 + n ? null : v)),
+      [ev('obstructive', 190, 210)],
+      1
+    );
+  ok('absent seconds under the stated share add no area and are counted', near(holeOf(5).value, (4 * 25) / 60, 1e-9) && holeOf(5).absentSec === 5 && holeOf(5).windowSec === 81, holeOf(5));
+  ok('absent seconds above the stated share: the night has no H reference', holeOf(10).value === null && /absent seconds/.test(holeOf(10).why), holeOf(10));
   const noBase = refBurden(new Array(400).fill(null), [ev('obstructive', 190, 210)], 1);
-  ok('an event with no valid baseline is counted and adds no area', noBase.noBaseline === 1 && noBase.used === 0);
+  ok(
+    'an event with no valid baseline is counted, and above the stated share the night has no H reference',
+    noBase.noBaseline === 1 && noBase.used === 0 && noBase.value === null && /no baseline/.test(noBase.why)
+  );
+  const eleven = Array.from({ length: 11 }, (_, k) => ev('obstructive', 190 + k, 210 + k));
+  ok(
+    'one event of eleven with no baseline stays under the share, and the reference stays',
+    refBurden(
+      one.map((v, t) => (t < 100 ? null : v)),
+      [ev('obstructive', 0, 60), ...eleven.slice(1)],
+      1
+    ).value !== null
+  );
   ok('no hour of sleep, no burden', refBurden(one, [], 0).value === null);
   ok('three of four events start in the second half', refLateShare([ev('central', 10, 20), ev('mixed', 60, 70), ev('hypopnoea', 70, 80), ev('obstructive', 90, 99)], 100) === 0.75);
   ok('no scored event, no share', refLateShare([], 100) === null);
@@ -917,13 +1013,15 @@ export function selftest() {
   const N = SETS.challenge.expected,
     judgeOf = (mode, gates, opt = {}, n = N, read = n) => judgeMetric(agreement(madeUpPairs(n, mode), opt, SEED, 200), read, gates);
   const good = judgeOf('good', 'ARC');
-  ok('a good index meets A, R and C, and the proposal is emerging', good.status === 'PASS' && good.proposal === 'emerging', good);
+  ok('a good index meets A, R and C, and the outcome is met', good.status === 'PASS' && good.outcome === 'met', good);
   const count = judgeOf('count', 'ARC');
-  ok('an index that copies odi4 misses C, and the proposal is heuristic', count.missed.includes('C') && count.proposal === 'heuristic', count);
+  ok('an index that copies odi4 misses C with no gain, and the outcome is no-gain', count.missed.includes('C') && count.outcome === 'no-gain', count);
+  const wide = judgeMetric(agreement(madeUpPairs(70, 'near'), {}, SEED, 200), 70, 'ARC');
+  ok('a missed gate C with a wide interval is no proof of no gain, and the outcome is not-met', wide.missed.includes('C') && wide.outcome === 'not-met', wide);
   const noise = judgeOf('noise', 'ARC');
   ok('noise misses R', noise.status === 'FAIL' && noise.missed.includes('R'), noise);
   const silent = judgeOf('silent', 'ARC');
-  ok('an index that answers on half of the records misses A', silent.missed.includes('A') && silent.proposal === 'experimental', silent);
+  ok('an index that answers on half of the records misses A', silent.missed.includes('A') && silent.outcome === 'not-met', silent);
   ok('under 60 records there is no proposal', judgeOf('good', 'ARC', {}, 59).status === 'UNDERPOWERED');
   ok('a reference on under half of the records is UNKNOWN', judgeOf('good', 'ARC', {}, N, 3 * N).status === 'UNKNOWN');
   ok('a secondary set has no gate', judgeMetric(agreement(madeUpPairs(25, 'good'), {}, SEED, 50), 25, 'ARC', 'secondary').status === 'NOT_APPLICABLE');
@@ -935,7 +1033,45 @@ export function selftest() {
       200
     );
   ok('a good index meets the screen gate', GATES.S.ok(screen), screen.stats);
+  ok('the screen prints its two classes and the draws with no area', screen.stats.positives + screen.stats.negatives === N && screen.noAreaDraws === 0, screen.stats);
+  const fewPos = judgeMetric(
+    agreement(
+      madeUpPairs(200, 'good').map((q, i) => ({ ...q, ref: i < 19 ? 50 : 1, est: i < 19 ? 50 : 1 + (i % 7) / 10, cmp: (i * 7) % 13 })),
+      { screen: 10 },
+      SEED,
+      100
+    ),
+    200,
+    'ARCS'
+  );
+  ok('under 20 positive records gate S gives UNKNOWN and no outcome', fewPos.status === 'UNKNOWN' && fewPos.outcome === null && /19 positive/.test(fewPos.reason), fewPos);
+  const z = agreement(
+    [0, 0, 0, 1, 2, 3].map((v, i) => ({ ref: v, est: i < 2 ? 0 : i, cmp: i })),
+    {},
+    SEED,
+    20
+  );
+  ok('the result prints the count of records at 0 on each side', z.zeros.ref === 3 && z.zeros.est === 2, z.zeros);
+  ok('tied values get the mean rank', near(spearman([1, 1, 2], [1, 1, 2]), 1, 1e-12) && near(spearman([0, 0, 0, 5], [0, 0, 0, 9]), 1, 1e-12));
+  const J = (outcome) => ({ outcome }),
+    across = (a, b) =>
+      proposeAcrossSets([
+        { set: 'challenge', role: 'primary', j: J(a) },
+        { set: 'psg-audio', role: 'primary', j: J(b) },
+        { set: 'ucddb', role: 'secondary', j: J('met') }
+      ]);
+  ok('the gates met on each primary set: emerging', across('met', 'met').proposal === 'emerging');
+  ok('the gates met on one primary set of two: not decided, no proposal', across('met', 'not-met').proposal === null && /not decided/.test(across('met', 'not-met').reason));
+  ok('no gain on each primary set: heuristic, and on one of two: no proposal', across('no-gain', 'no-gain').proposal === 'heuristic' && across('no-gain', 'not-met').proposal === null);
+  ok('a primary set that does not decide leaves the answer to the other, and a secondary set never decides', across('met', null).proposal === 'emerging' && across(null, null).proposal === null);
   ok('an index 0.01 from the reference share meets gate L, and the bias reads 0.01', GATES.L.ok(limits) && near(limits.stats.bias, 0.01, 1e-9), limits.stats);
+  const spread = agreement(
+    madeUpPairs(N, 'good').map((q, i) => ({ ...q, ref: 0.5, est: 0.5 + (i % 25 === 0 ? 0.6 : 0) })),
+    { limits: true },
+    SEED,
+    20
+  );
+  ok('gate L reads the limits of agreement and not a count: 96 % of records at 0 and 4 % at 0.6 miss it', !GATES.L.ok(spread) && spread.stats.within >= 95 && spread.stats.loa[1] > 0.15, spread.stats);
   ok(
     'an index 0.3 from the reference share misses gate L',
     !GATES.L.ok(
@@ -970,6 +1106,44 @@ export function selftest() {
   );
   ok('no stamp, no data: the tool refuses', stampRefusal('/r', (f) => !f.endsWith('.sectigo.tsr')) !== null && stampRefusal('/r', () => true) === null);
   ok('the name of the pre-statement waits for the stamp, so each run on data refuses', stampRefusal() !== null);
+
+  /* the rules of a set, on made-up rows */
+  const rowOf = (k, o = {}) => ({
+    ref: { burden: 1 + k, lateShare: (k % 10) / 10, pbMinPerHour: k % 3, centralPerHour: k % 5 },
+    est: {
+      hypoxicBurden: 1 + k,
+      odi4: (k * 7) % 11,
+      pbIndex: k % 3,
+      csScore: k % 2,
+      clusteringIdx: (k % 10) / 10,
+      nadirs: 30,
+      oscEpisodeCount: 1,
+      pbDivergeCount: 1,
+      dipSlope: 1,
+      recoverySlope: 1,
+      desatAsym: 1
+    },
+    scoredPb: 0,
+    scoredEvents: 30,
+    noBaseline: 0,
+    noBurdenWhy: null,
+    level2: null,
+    ...o
+  });
+  const setOf = (rows) => summarize('ucddb', { rows, found: rows.length, moved: false }, SEED, 10);
+  const nineteen = setOf(Array.from({ length: 40 }, (_, k) => rowOf(k, { scoredPb: k < 19 ? 1 : 0 }))),
+    twenty = setOf(Array.from({ length: 40 }, (_, k) => rowOf(k, { scoredPb: k < 20 ? 1 : 0 })));
+  ok(
+    'a set scores periodic breathing from 20 records with an episode, and not from 19',
+    nineteen.periodicReference === 'central apnoea index' && twenty.periodicReference.startsWith('scored minutes')
+  );
+  const dSet = setOf(Array.from({ length: 40 }, (_, k) => rowOf(k, k < 5 ? { scoredEvents: 19 } : k < 8 ? { est: { ...rowOf(k).est, nadirs: 19 } } : {})));
+  ok(
+    'family D reads only the records with 20 scored events and 20 detected nadirs, and counts the rest',
+    dSet.familyD.entered === 32 && dSet.familyD.fewScoredEvents === 5 && dSet.familyD.fewDetectedNadirs === 3 && dSet.metrics.find((m) => m.family === 'D').a.withReference === 32,
+    dSet.familyD
+  );
+  ok('family D has no gate C', METRICS.find((m) => m.family === 'D').gates === 'ARL');
 
   /* the scoring formats, on made-up text */
   const ch = challengeScoring(
@@ -1133,10 +1307,13 @@ export function selftest() {
       sum.families.every((f) => f.status === 'UNKNOWN' && /partial data/.test(f.reason)),
       sum.families.map((f) => f.status)
     );
+    const psum = summarize('psg-audio', p, SEED, 20);
     ok(
-      'a set with a scored episode takes the minutes as its reference, and a set without takes the central index',
-      summarize('psg-audio', p, SEED, 20).periodicReference.startsWith('scored minutes') && sum.periodicReference === 'central apnoea index'
+      'a set with one scored episode keeps the central index as its reference',
+      psum.periodicReference === 'central apnoea index' && psum.recordsWithScoredEpisode === 1 && sum.periodicReference === 'central apnoea index',
+      psum.periodicReference
     );
+    ok('level 2 prints the share of the night that the scored episodes fill', near(psum.level2.scoredShareOfNight, 1 / 6, 1e-9) && psum.level2.hitShare === 1, psum.level2);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -1224,22 +1401,27 @@ function main(argv) {
     return 0;
   }
   const sums = Object.keys(res).map((s) => summarize(s, res[s])),
-    verdicts = sums.flatMap((s) => s.families.map((f) => verdictObject(f)));
-  if (json) console.log(JSON.stringify({ verdicts, counts, sets: sums }, null, 1));
+    verdicts = sums.flatMap((s) => s.families.map((f) => verdictObject(f))),
+    proposals = METRICS.map((m) => ({ metric: m.metric, ...proposeAcrossSets(sums.map((s) => ({ set: s.set, role: s.role, j: s.metrics.find((q) => q.metric === m.metric).j }))) }));
+  if (json) console.log(JSON.stringify({ verdicts, proposals, counts, sets: sums }, null, 1));
   else {
     console.log('oxydex-event-study · the shipped event indices against the scoring of a sleep laboratory');
     console.log(JSON.stringify(counts, null, 1));
     for (const s of sums) {
       console.log('\n' + s.set + ' (' + s.role + ') · reference of periodic breathing: ' + s.periodicReference);
       for (const m of s.metrics) {
-        console.log(m.metric + ': ' + JSON.stringify({ withReference: m.a.withReference, n: m.a.n, answeredPct: m.a.answeredPct, stats: m.a.stats, ci: m.a.ci }));
-        console.log('  ' + m.j.status + (m.j.reason ? ', ' + m.j.reason : '') + '. Proposed grade: ' + (m.j.proposal || 'none'));
+        console.log(
+          m.metric + ': ' + JSON.stringify({ withReference: m.a.withReference, n: m.a.n, answeredPct: m.a.answeredPct, zeros: m.a.zeros, noAreaDraws: m.a.noAreaDraws, stats: m.a.stats, ci: m.a.ci })
+        );
+        console.log('  ' + m.j.status + (m.j.reason ? ', ' + m.j.reason : '') + '. Outcome on this set: ' + (m.j.outcome || 'none'));
       }
+      console.log('records with a scored episode: ' + s.recordsWithScoredEpisode + ' · records with no H reference: ' + s.burdenWithNoReference + ' · family D: ' + JSON.stringify(s.familyD));
       console.log('no gate · figures: ' + JSON.stringify(s.figures));
       console.log('no gate · csScore of 1 or more as a screen: ' + JSON.stringify(s.csScreen));
       console.log('no gate · level 2, episodes: ' + JSON.stringify(s.level2));
     }
     for (const v of verdicts) console.log(v.gate + ': ' + v.status + (v.reason ? ', ' + v.reason : ''));
+    for (const q of proposals) console.log(q.metric + ' · proposed grade: ' + (q.proposal || 'none') + ' (' + q.reason + '; ' + (q.sets.join(', ') || 'no set') + ')');
   }
   const primary = verdicts.filter((v) => v.status !== 'NOT_APPLICABLE').map((v) => v.status);
   return exitFor(WORST.find((s) => primary.includes(s)) || 'NOT_RUN');
