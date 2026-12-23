@@ -154901,7 +154901,7 @@
         );
         T.eq(
           '…and with the cells of the other table in quotes or with semicolons',
-          ['"Metric","Value","Unit","Status"\n', 'Metric;Value;Unit;Status\n'].map(function (h) {
+          ['"Metric","Value","Unit","Normal Range","Status"\n', 'Metric;Value;Unit;Normal Range;Status\n'].map(function (h) {
             return why('GlucoDex_x_summary.csv', h);
           }),
           [table, table]
@@ -154916,9 +154916,34 @@
             [null, true, 'json-text']
           ]
         );
-        T.eq('CONTROL · the title on a later line proves nothing', why('OxyDex_x_events.csv', 'a,b\r\nMetric,Value,Unit,Status\r\n'), ['oxydex-spo2', false, undefined]);
+        T.eq('CONTROL · the title on a later line proves nothing', why('OxyDex_x_events.csv', 'a,b\r\nMetric,Value,Unit,Normal Range,Status\r\n'), ['oxydex-spo2', false, undefined]);
         T.eq('CONTROL · a longer title is another file', why('OxyDex_x_events.csv', 'OxyDex Night Summary of x\r\n'), ['oxydex-spo2', false, undefined]);
-        T.eq('CONTROL · a longer third column is another table', why('OxyDex_x_events.csv', 'Metric,Value,Units,Status\r\n'), ['oxydex-spo2', false, undefined]);
+        T.eq('CONTROL · a longer third column is another table', why('OxyDex_x_events.csv', 'Metric,Value,Units,Normal Range,Status\r\n'), ['oxydex-spo2', false, undefined]);
+        T.eq('CONTROL · a table of another tool with the first three columns gets no reason', why('report.csv', 'Metric,Value,Unit,Source\r\n'), [null, true, undefined]);
+        // The CPAPDex head comes from the writer itself, so a column that moves there reds this leg.
+        var cpSrc = (env.sources || {})['cpapdex-app.js'] || '';
+        var cpA = cpSrc.indexOf('  /* ∅ CTH-1 (Tern batch 248 F1)'),
+          cpB = cpSrc.indexOf('  /* CTH-1 END */');
+        T.ok('the CPAPDex table writer is readable in this lane', cpA !== -1 && cpB > cpA, 'env.sources carries no cpapdex-app.js, or the block markers moved');
+        if (cpA !== -1 && cpB > cpA) {
+          var cpHead = new Function(cpSrc.slice(cpA, cpB) + '\nreturn summaryCsvRows([], function () { return ""; })[0];')();
+          var cpName = 'CPAPDex_2026-06-13_2300_summary.csv';
+          T.eq(
+            '🔴 a CPAPDex summary table is not a file of a ring, with commas, semicolons or quoted cells',
+            [
+              cpHead.join(','),
+              cpHead.join(';'),
+              cpHead
+                .map(function (c) {
+                  return '"' + c + '"';
+                })
+                .join(',')
+            ].map(function (h) {
+              return why(cpName, h + '\r\n');
+            }),
+            [table, table, table]
+          );
+        }
         T.eq('LIMIT · the HRVDex table has the columns of an HRV summary, and it keeps that adapter', why('HRVDex_x_summary.csv', 'Date,CV%,Stress,Energy,SDNN,rMSSD,pNN50\r\n'), [
           'welltory-summary',
           false,

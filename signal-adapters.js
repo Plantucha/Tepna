@@ -97,15 +97,17 @@
   /* A TEPNA EXPORT IS NOT A VENDOR FILE. Each adapter reads rows of text, and a few of them claim a
      file by its name alone: `/glucodex/i` at 0.90, `/oxydex|o2ring/i` at 0.95. An export of our own
      node carries that name, so the host printed "Abbott / Dexcom" above it. The head of the file
-     declares more than its name does: no adapter reads JSON, and `Metric,Value,Unit` and
-     `OxyDex Night Summary` open the summary tables that our nodes write. Such a file has no vendor, and the
-     route says why. */
+     declares more than its name does: no adapter reads JSON, and three fixed lines open the summary
+     tables that our nodes write: `Metric,Value,Unit,Normal Range`, `Date,Recorded h,Mask-on h` and
+     `OxyDex Night Summary`. Such a file has no vendor, and the route says why. */
   function notVendorFile(headText) {
     var h = String(headText || '').replace(/^[\s\uFEFF]+/, '');
     if (/^[{[]\s*(?:["{[\]}]|$)/.test(h)) return 'json-text';
-    /* The head wins over the name here, whatever the name is: no adapter reads either line. The second
-       spelling of each is what a spreadsheet writes when it saves the table again. */
-    if (/^"?Metric"?[,;]"?Value"?[,;]"?Unit"?[,;]/.test(h)) return 'tepna-summary-table';
+    /* The head wins over the name here, whatever the name is: no adapter reads one of these lines. The
+       second spelling of each is what a spreadsheet writes when it saves the table again. `Normal Range`
+       is part of the rule, because `Metric,Value,Unit` alone is a common start of a table. */
+    if (/^"?Metric"?[,;]"?Value"?[,;]"?Unit"?[,;]"?Normal Range"?[,;]/.test(h)) return 'tepna-summary-table';
+    if (/^"?Date"?[,;]"?Recorded h"?[,;]"?Mask-on h"?[,;]/.test(h)) return 'tepna-summary-table';
     if (/^"?OxyDex Night Summary"?[,;]*[ \t]*(?:[\r\n]|$)/.test(h)) return 'tepna-summary-table';
     return null;
   }
