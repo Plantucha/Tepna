@@ -98951,7 +98951,8 @@
               );
               T.eq('clock-shift veto · ' + pair[0] + ' · nothing refused says nothing', _rfFn({ refused: [] }).length + _rfFn(null).length, 0);
             }
-            var _rsFn = pair[1]('rateSearchLines');
+            var _rsSrc = pair[1] ? _liftFn(pair[1], 'rateSearchLines') : null,
+              _rsFn = _rsSrc ? new Function('return (' + _rsSrc + ');')() : null;
             T.ok('clock search · ' + pair[0] + ' has the report line', typeof _rsFn === 'function');
             if (typeof _rsFn === 'function') {
               var _sl = _rsFn({
