@@ -65591,7 +65591,7 @@
                 JSON.stringify([pvNull['h10|verity'], pvClean['h10|verity']])
               );
               T.ok('HAT-7 · …and without the cut that one second moves it by more than 0.5 bpm²', pvRaw['h10|verity'] - pvClean['h10|verity'] > 0.5, String(pvRaw['h10|verity']));
-              // Each corner with no σ carries its own reason (row 2026-12-22-the-trio-worker-refuses-a-corner-with-no-reason).
+              // Each corner with no σ carries its own reason.
               var whyOf = function (r, ks) {
                 return ks.map(function (k) {
                   return [k, r[k] == null ? null : 'σ', r.cornerReason ? r.cornerReason[k] : 'no cornerReason'];
