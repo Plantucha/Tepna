@@ -261,7 +261,9 @@
   /* ONE RULE for the grade of a short record, read by the hero, its subscores, the sidebar badge, the
      bench card, the KPI tiles and the table. A record under 5 min keeps each value and takes no grade:
      a 3 s file has two intervals, so its rMSSD is one difference, and the score line turned that into
-     "Moderate · recovery favoured". */
+     "Moderate · recovery favoured".
+     THE PULSE RATE KEEPS ITS GRADE on a short record: a rate needs no 5 minutes. `restingHold` has
+     its own rule for the rate as a resting rate. */
   function gradeHold(r) {
     return r && r.tier === 'ultra-short' ? 'needs ≥5 min' : null;
   }
@@ -509,6 +511,10 @@
        `!Number.isFinite(r.rmssd) ? 'neutral'`; this is the same test on the card. */
     /* `gradeHold` and the low-confidence flag take the colour here as on the hero: the value stays. */
     const benchHold = gradeHold(r);
+    /* SD1 IS rMSSD DIVIDED BY √2 (Heron and Lark, board #20138, #20140). The two Poincaré axes take
+       no colour where the rMSSD takes none, and an absent axis takes none beside its dash: `null >= 20`
+       is false, so the dash was red. */
+    const axisHold = !!benchHold || !!r.hrvLowConfidence;
     const rmOk = Number.isFinite(rm);
     const rmGraded = rmOk && !benchHold && !r.hrvLowConfidence;
     const sdHold = sdnnGrade(r).hold;
@@ -537,8 +543,8 @@
       `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
       f('SDNN', sdHold || 'norm 50–100 ms', sd, 'ms', sdHold ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +
-      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
+      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', axisHold || sd1 == null ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
+      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +

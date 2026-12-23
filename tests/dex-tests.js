@@ -63072,6 +63072,38 @@
         T.eq('CONTROL · gated epochs with the rMSSD refused keep the grade: the gate examined those beats', sd({ rmssd: null, sdnnRobustBasis: 'gated' }).hold, null);
         T.ok('the low-confidence flag removes the grade with an rMSSD present', /low confidence/.test(String(sd({ hrvLowConfidence: true }).hold)));
         T.eq('a record under 5 min keeps its older note', sd({ tier: 'ultra-short' }).hold, 'needs ≥5 min');
+        // PPG-4b · the held runs move with the rail spans under the edge-settle cut (Heron, #20138)
+        if (typeof env.PPGDSP.settleRecord !== 'function') T.skip('the held runs move under the cut', 'PPGDSP.settleRecord not exported');
+        else {
+          const fsS = 10,
+            nS = 30 * 60 * fsS;
+          const relS = new Float64Array(nS);
+          for (let i = 0; i < nS; i++) relS[i] = i / fsS;
+          const run = (first, n) => ({ first: first, n: n, end: 'lo' });
+          const recS = {
+            n: nS,
+            fs: fsS,
+            durSec: (nS - 1) / fsS,
+            site: 'wrist',
+            relSec: relS,
+            ch: [new Float64Array(nS)],
+            amb: null,
+            gap: null,
+            spans: [{ spans: [run(9000, 3000)], held: [run(9000, 3000), run(0, 600), run(2000, 1500), run(17900, 100)] }]
+          };
+          const cutS = env.PPGDSP.settleRecord(recS, null);
+          if (!cutS.settle || !cutS.settle.applied) T.skip('the held runs move under the cut', 'the edge-settle cut did not apply: ' + JSON.stringify(cutS.settle && cutS.settle.reason));
+          else {
+            const off = Math.round(cutS.settle.startSec * fsS);
+            const setS = cutS.spans[0];
+            T.ok('ANTI-VACUITY · the cut removed samples at the start', off > 0 && cutS.n < nS, JSON.stringify([off, cutS.n]));
+            T.eq('the rail span moves by the cut', JSON.stringify([setS.spans[0].first, setS.spans[0].n]), JSON.stringify([9000 - off, 3000]));
+            T.eq('the held run moves by the same count', JSON.stringify([setS.held[0].first, setS.held[0].n]), JSON.stringify([9000 - off, 3000]));
+            T.ok('a held run before the cut leaves the list, and one after it leaves too', setS.held.length === (off < 3500 ? 2 : 1), JSON.stringify(setS.held));
+            if (off > 2000 && off < 3500) T.eq('a held run across the cut keeps only its part inside', JSON.stringify([setS.held[1].first, setS.held[1].n]), JSON.stringify([0, 3500 - off]));
+            T.eq('the source record keeps its own runs', recS.spans[0].held[0].first, 9000);
+          }
+        }
         // PPG-5 · the duration names the cut
         const cut = { durMin: 21.2, durSec: 1270, settle: { applied: true, startSec: 270, endSec: 1540, recordedDurSec: 1800 } };
         T.eq('a cut record reads the analysed span of the recorded span', PF.durText(cut), '21.2 of 30 min analysed');
@@ -63106,6 +63138,107 @@
           'the same pulse with a lost second half reads the same perfusion index (it read about tenfold)',
           Math.abs(half.perfusionIndex - full.perfusionIndex) <= 0.1 * full.perfusionIndex,
           'half=' + half.perfusionIndex + ' full=' + full.perfusionIndex
+        );
+        /* ── Review legs (Lark #20140, Heron #20138; Tern #20159) ─────────────────────────────── */
+        // S1 · the F19 wiring through `analyze`, on a record with one lost run in the middle
+        const fileMid = (secs, a, b, dropRows) => {
+          const fs = 55;
+          const out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+          let acc = 0;
+          for (let i = 0; i < Math.round(secs * fs); i++) {
+            const ms = Math.round((i * 1000) / fs);
+            const ts = new Date(Date.UTC(2026, 6, 1, 0, 0, 0) + ms).toISOString().replace('T', ' ').slice(0, 23);
+            const tS = i / fs;
+            if (dropRows && tS >= a && tS < b) {
+              acc += 1 / fs;
+              continue;
+            }
+            /* The pulse period changes slowly, so SD2 is far above SD1 and a wrong SDNN shows. */
+            acc += 1 / (fs * (1 + 0.05 * Math.sin((2 * Math.PI * tS) / 97)));
+            const ph = acc % 1;
+            const w = Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2));
+            /* A slow wave and a small fixed dither keep the level off one value between pulses: a flat
+               top reads as a pinned run, and each interval then leaves the HRV. */
+            const v = !dropRows && tS >= a && tS < b ? 0 : 300000 - 3000 * w + 400 * Math.sin((2 * Math.PI * tS) / 4.1) + (((i * 7919) % 13) - 6);
+            out.push(ts + ';' + ms * 1000000 + ';' + Math.round(v) + ';' + Math.round(v * 1.02) + ';' + Math.round(v * 1.04) + ';' + (v ? 1000 : 0));
+          }
+          return out.join('\n');
+        };
+        const mid = P.analyze(P.parsePPG(fileMid(600, 300, 330), undefined), null);
+        const whole = P.analyze(P.parsePPG(fileMid(600, -1, -1), undefined), null);
+        const nullsOf = (r) => (Array.isArray(r.poincareNN) ? r.poincareNN.filter((v) => v == null).length : -1);
+        T.ok(
+          'ANTI-VACUITY · the record with the lost run has beats on both sides',
+          mid.nBeats > 300 && mid.coveragePct > 90 && mid.coveragePct < 97,
+          'nBeats=' + mid.nBeats + ' cov=' + mid.coveragePct
+        );
+        T.eq('CONTROL · a whole record draws each interval', nullsOf(whole), 0);
+        /* A run of 30 s has no kept interval across it: the beat filter removes that interval. A hole of
+           0.3 s in the rows sits inside one kept interval, and that interval is the declined one. */
+        const pinned = P.analyze(P.parsePPG(fileMid(600, 300.5, 300.8, true), undefined), null);
+        T.ok(
+          'the drawn intervals hold a null for the interval with the hole in the rows',
+          nullsOf(pinned) >= 1 && nullsOf(pinned) <= 3,
+          'nulls=' + nullsOf(pinned) + ' omitted=' + pinned.hrvOmittedIntervals
+        );
+        T.ok(
+          'SD2 of the record with the hole in the rows keeps its identity with the SDNN of the same intervals',
+          Number.isFinite(pinned.sd2) && Math.abs(pinned.sd2 * pinned.sd2 - (2 * pinned.sdnn * pinned.sdnn - pinned.sd1 * pinned.sd1)) <= 0.05 * pinned.sd2 * pinned.sd2,
+          JSON.stringify([pinned.sd1, pinned.sd2, pinned.sdnn])
+        );
+        T.ok('the declined interval cuts the sequence metrics', pinned.sampenSegments >= 2 || !!pinned.sampenReason, JSON.stringify([pinned.sampenSegments, pinned.sampenReason]));
+        T.ok(
+          'SD2 of the record with the lost run stays near SD2 of the whole record',
+          Number.isFinite(mid.sd2) && Number.isFinite(whole.sd2) && Math.abs(mid.sd2 - whole.sd2) <= 0.25 * whole.sd2,
+          'mid=' + mid.sd2 + ' whole=' + whole.sd2
+        );
+        T.ok(
+          'SD2 keeps its identity with the SDNN of the same intervals (SD2² = 2·SDNN² − SD1²)',
+          Number.isFinite(mid.sdnn) && Math.abs(mid.sd2 * mid.sd2 - (2 * mid.sdnn * mid.sdnn - mid.sd1 * mid.sd1)) <= 0.05 * mid.sd2 * mid.sd2,
+          JSON.stringify([mid.sd1, mid.sd2, mid.sdnn])
+        );
+        T.ok(
+          'the sequence metrics name the cut: two segments or a reason',
+          mid.sampenSegments >= 2 || !!mid.sampenReason,
+          JSON.stringify([mid.sampenSegments, mid.sampenReason, mid.dfa1Segments, mid.dfa1Reason])
+        );
+        T.ok('CONTROL · the whole record names no cut', whole.sampenSegments == null && whole.sampenReason == null, JSON.stringify([whole.sampenSegments, whole.sampenReason]));
+        /* S5 · a short lost run leaves the index. The skip reads the census of `envelopeAbsent`, and
+           a held run enters that census at 200 samples (`PIN_HELD_RUN`), which is 3.6 s at 55 Hz. */
+        const shortLoss = P.analyze(P.parsePPG(fileMid(600, 300, 304), undefined), null);
+        T.ok(
+          'a lost run of 4 s leaves the perfusion index of the whole record',
+          Math.abs(shortLoss.perfusionIndex - whole.perfusionIndex) <= 0.1 * whole.perfusionIndex,
+          'short=' + shortLoss.perfusionIndex + ' whole=' + whole.perfusionIndex
+        );
+        // S5 · the limit of 300 s of `restingHold`, beside the tier rule
+        const rest = (sec) => PF.restingHold({ durSec: sec, dispHr: 58, hrvLowConfidence: false });
+        T.eq('299 s is under 5 min, and 300 s is not', JSON.stringify([rest(299), rest(300)]), '["record under 5 min",null]');
+        // S2, S3 · each surface reads the one rule; pinned on the shipped source
+        const pSrc = (env.sources && env.sources['ppgdex-profile.js']) || '';
+        const aSrc = (env.sources && env.sources['ppgdex-app.js']) || '';
+        const dSrc = (env.sources && env.sources['ppgdex-dsp.js']) || '';
+        T.ok('the three sources are readable', pSrc.length > 2000 && aSrc.length > 2000 && dSrc.length > 2000);
+        const pin = (name, src, re) => T.eq(name, (src.match(re) || []).length, 1);
+        pin('hero · a held record takes no tier word', pSrc, /if \(score != null && hold\) \{\s*color = 'none';\s*tier = 'Not graded · this record ' \+ hold;/g);
+        pin('hero · the SDNN subscore reads the SDNN hold', pSrc, /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' :/g);
+        pin('bench card · the rMSSD grade needs no hold and no flag', pSrc, /const rmGraded = rmOk && !benchHold && !r\.hrvLowConfidence;/g);
+        pin('bench card · the two axes read one hold', pSrc, /const axisHold = !!benchHold \|\| !!r\.hrvLowConfidence;/g);
+        pin('bench card · SD1 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd1 == null \? 'neutral' : sd1 >= 20/g);
+        pin('bench card · SD2 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd2 == null \? 'neutral' : sd2 >= 40/g);
+        pin('tiles · a held record turns the HRV tiles neutral', aSrc, /if \(hold\) for \(const it of items\) if \(it\.l === 'HRV Score' \|\| it\.l === 'rMSSD'\) it\.s = 'neutral';/g);
+        pin('tile · a VO₂max from a session mean takes no grade', aSrc, /s: !r\.vo2Personal \|\| r\.vo2adj == null \|\| r\.rhrBasis === 'session-mean' \? 'neutral' :/g);
+        pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
+        pin('table · the rMSSD row takes no pill under the hold or the flag', aSrc, /hold \|\| r\.hrvLowConfidence \? '' : sc\(r\.rmssd, 30, 20\)\]/g);
+        pin('table · the DFA α1 row takes no pill under the hold or the flag', aSrc, /r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? '' :/g);
+        // S4 · one pair draws no cloud. The draw lives in the browser lane, so the leg pins its source.
+        const rSrc = (env.sources && env.sources['ppgdex-render.js']) || '';
+        T.ok('the render source is readable', rSrc.length > 2000, String(rSrc.length));
+        pin('Poincaré draw · under 2 pairs draws no cloud', rSrc, /if \(xs\.length < 2\) return '';/g);
+        pin(
+          'export · the coverage unit names the analysed span after a cut',
+          dSrc,
+          /r\.settle && r\.settle\.applied \? '% of the analysed span \(the edge-settle cut is outside it\)' : '% of the recorded envelope'/g
         );
       }
     );

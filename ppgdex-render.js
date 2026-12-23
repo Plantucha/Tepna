@@ -581,7 +581,8 @@ window.evBadge = evBadge;
       xs.push(nn[i - 1]);
       ys.push(nn[i]);
     }
-    if (!xs.length) return '';
+    // One pair is no cloud: the DSP refuses SD1 and SD2 under 2 pairs, and the draw agrees (Lark S4).
+    if (xs.length < 2) return '';
     let mn = Math.min(arrMin(xs), arrMin(ys)),
       mx = Math.max(arrMax(xs), arrMax(ys));
     const pad = (mx - mn) * 0.06 || 30;

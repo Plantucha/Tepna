@@ -7652,6 +7652,8 @@
     while (a < rec.n && rec.relSec[a] < from) a++;
     while (b > a && rec.relSec[b - 1] > to) b--;
     const cut = (x) => (x && x.length === rec.n ? (x.subarray ? x.subarray(a, b) : x.slice(a, b)) : x);
+    /** One rule for a run of samples under the cut: clip it to [a, b) and count from the new first sample. @param {any} s */
+    const moved = (s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) });
     plan.applied = true;
     plan.startSec = from;
     plan.endSec = to;
@@ -7665,9 +7667,16 @@
       spans: Array.isArray(rec.spans)
         ? rec.spans.map((set) =>
             set && Array.isArray(set.spans)
-              ? Object.assign({}, set, {
-                  spans: set.spans.map((s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) })).filter((s) => s.n > 0)
-                })
+              ? Object.assign(
+                  {},
+                  set,
+                  { spans: set.spans.map(moved).filter((s) => s.n > 0) },
+                  /* THE HELD RUNS MOVE WITH THE RAIL SPANS (Heron, board #20138). `envelopeAbsent` reads
+                     both lists by sample number. Only `spans` moved, so after a cut of 270 s each held
+                     run sat 270 s too late: the coverage and the perfusion skip left out live samples
+                     and kept the idle ones. */
+                  Array.isArray(set.held) ? { held: set.held.map(moved).filter((s) => s.n > 0) } : {}
+                )
               : set
           )
         : rec.spans,
