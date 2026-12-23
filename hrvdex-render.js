@@ -2051,9 +2051,10 @@ function renderTable(rows) {
       (r) =>
         '<tr>' +
         TABLE_COLS.map((c) => {
-          // A column may take its grade from the row, such as the days behind the SDNN z.
-          const raw = c.gradeBy ? c.gradeBy(r) : r[c.key];
-          const displayed = c.fmt ? c.fmt(raw) : raw != null ? raw : '—';
+          const shown = r[c.key];
+          const displayed = c.fmt ? c.fmt(shown) : shown != null ? shown : '—';
+          // A column may take its grade from the row, such as the days behind the SDNN z. The value prints.
+          const raw = c.gradeBy ? c.gradeBy(r) : shown;
           /* ∅ A NaN IS A `number`, SO THIS GATE LET THE TABLE PAINT EVERY ABSENCE. `typeof raw ===
              'number'` stopped a null and let NaN through, and every `d_*` producer in hrvdex-dsp.js
              answers NaN when its inputs were not measured. The ladder below then fell to its LAST

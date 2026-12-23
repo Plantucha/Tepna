@@ -87946,7 +87946,36 @@
       T.eq('no count: no grade', at(null, -2), 'neutral false absent none');
       T.eq('an absent z has no grade at 7 days', at(7, NaN), 'neutral false absent none');
       T.eq('CONTROL · 7 days, z 0 is good with no alert', at(7, 0), 'good false blue green');
-      T.eq('the table still prints the value at 4 days', column.fmt(-2), '-2.00');
+      /* The shipped `renderTable` runs here, because the value and the grade part inside it. */
+      var tableSrc = /\nfunction renderTable\(rows\) \{[\s\S]*?\n\}\n/.exec(rnd);
+      T.ok('renderTable is extractable from hrvdex-render.js', !!tableSrc, tableSrc ? 'found' : 'the anchor stopped matching');
+      if (tableSrc) {
+        var cell = function (n, z) {
+          var els = { tableHead: {}, tableBody: {} };
+          var doc = {
+            getElementById: function (id) {
+              return els[id] || null;
+            }
+          };
+          var none = function () {
+            return '';
+          };
+          var paint = new Function('document', 'TABLE_COLS', 'HRV_TABLE_CAP', 'evBadge', 'hrvTableCountText', 'pillClass', tableSrc[0] + '\n return renderTable;')(
+            doc,
+            [column],
+            9,
+            none,
+            none,
+            function (color, v) {
+              return color(v);
+            }
+          );
+          paint([{ d_sdnn_z: z, d_sdnn7_n: n }]);
+          return els.tableBody.innerHTML;
+        };
+        T.eq('at 4 days the table prints the value with no colour', cell(4, -2), '<tr><td>-2.00</td></tr>');
+        T.eq('at 5 days it prints the value in its colour', cell(5, -2), '<tr><td><span class="red">-2.00</span></td></tr>');
+      }
     });
 
     group('DMY file-lock is threaded, not just preferred (DEEP-AUDIT-II §1.10)', 'hrvdex-dsp · pulsedex-overview · integrator-dsp · clock', function (T) {
