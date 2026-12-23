@@ -125590,7 +125590,7 @@
       var scanFailed = V(Object.assign({}, merged, { landedElsewhere: proof, inUse: { ok: false, why: '/proc unreadable' } }));
       T.ok('nor the idle scan — unknown is not idle', scanFailed.ok === false, scanFailed.why);
       var clean = V({ prState: 'MERGED', dirtyCount: 0, isMain: false, unlanded: { ok: true, count: 0 }, landedElsewhere: proof });
-      T.ok('zero commits after the merge still reads as every commit landed', /every commit landed/.test(clean.why), clean.why);
+      T.ok('zero commits after the merge says what was counted, not that each commit landed', /no commit dated after the merge/.test(clean.why) && !/every commit landed/.test(clean.why), clean.why);
       var openPr = V({ prState: 'OPEN', dirtyCount: 0, isMain: false, landedElsewhere: proof });
       T.ok("an OPEN PR's tree is never removed by the flag — its fixes may still be made here", openPr.ok === false, openPr.why);
       var dirty = V({ prState: 'MERGED', dirtyCount: 2, isMain: false, unlanded: { ok: true, count: 3 }, landedElsewhere: proof });

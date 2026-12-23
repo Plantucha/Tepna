@@ -21,9 +21,10 @@ git add briefs/X-BRIEF.md app.js; git commit -qm "their answer + source churn"
 git checkout -q feature
 
 guard() { grep -E '^(briefs/.*\.md|DOCS-INDEX\.md)$' || true; }
+# The head is a parameter, as in the workflow: the PR head from the event, or the checkout.
 run_check() {
-  local base; base=$(git merge-base HEAD main)
-  git diff --name-only "$base"...HEAD | sort -u > /tmp/mine.txt
+  local head="${1:-HEAD}" base; base=$(git merge-base "$head" main)
+  git diff --name-only "$base" "$head" | sort -u > /tmp/mine.txt
   git diff --name-only "$base" main   | sort -u > /tmp/theirs.txt
   guard < /tmp/mine.txt   > /tmp/mg.txt
   guard < /tmp/theirs.txt > /tmp/tg.txt
@@ -62,3 +63,20 @@ git rebase -q main >/dev/null 2>&1
 C=$(run_check)
 echo "  OVERLAP     : '${C}'"
 echo "  verdict     : $([ -z "$C" ] && echo 'passes (correct — nothing moved since the new base)' || echo 'FAILS (WRONG)')"
+
+echo
+echo "=== CASE D — the runner checks out the MERGE commit (board #19390 F1) ==="
+# GitHub checks out refs/pull/N/merge: main's tip merged with the PR head. Read from that commit,
+# the merge base IS main's tip, so nothing on main reads as moved. The PR head must be the input.
+git switch -q main
+git switch -q -c feature3 "$(git rev-list --max-parents=0 HEAD)"
+printf 'original\n\nMY EDIT\n' > briefs/X-BRIEF.md
+git add briefs/X-BRIEF.md; git commit -qm "my edit, from the old base"
+PR_HEAD=$(git rev-parse HEAD)
+git switch -q --detach main
+git merge -q --no-ff -m "Merge the PR head into main" "$PR_HEAD" >/dev/null 2>&1 || echo "  (the merge did not apply: this case did not run)"
+D_OLD=$(run_check HEAD)
+D_NEW=$(run_check "$PR_HEAD")
+echo "  OVERLAP from the merge commit : '${D_OLD}'"
+echo "  OVERLAP from the PR head      : '${D_NEW}'"
+echo "  verdict     : $([ -z "$D_OLD" ] && [ -n "$D_NEW" ] && echo 'the PR head FAILS (correct), the merge commit passes (the old defect)' || echo 'WRONG')"

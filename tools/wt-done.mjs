@@ -34,7 +34,7 @@
  *   node tools/wt-done.mjs <path> [...]      # verify + remove each named worktree
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readlinkSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readlinkSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -325,7 +325,7 @@ export function declaredConsumers(dir, { unitDirs = UNIT_DIRS, home = os.homedir
   return { ok: true, units: units.sort(), scanned: src.scanned };
 }
 
-export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbsent, pushed, landless, landedElsewhere, declared }) {
+export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbsent, pushed, landless, landedElsewhere, declared, ignored }) {
   /* Pure decision core, so the refusals are testable without a repo. `inUse` is the result of
      `usersOfPath`: omitted entirely means the caller did not scan (older callers keep working);
      `{ok:false}` means the scan FAILED, which refuses — unknown is not idle. */
@@ -340,6 +340,14 @@ export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbs
       why: `DECLARED by ${declared.units.join(', ')} — that unit names this tree and checks it out at its next firing, so holding no process right now is not idle; disable the unit or edit its path before removing the tree`
     };
   if (dirtyCount > 0) return { ok: false, why: `${dirtyCount} dirty/untracked path(s) — may be someone's only copy` };
+  /* `ignored` omitted entirely means the caller did not scan, so older callers keep their verdict.
+     `{ok:false}` means the scan FAILED, which refuses: an unread tree is not an empty one. */
+  if (ignored && ignored.ok === false) return { ok: false, why: `cannot list the ignored files of this tree: ${ignored.why}` };
+  if (ignored && ignored.kept && ignored.kept.length)
+    return {
+      ok: false,
+      why: `${ignored.kept.length} ignored path(s) that git status does not count, and the removal deletes them: ${ignored.kept.slice(0, 4).join(', ')}${ignored.kept.length > 4 ? ` (+${ignored.kept.length - 4} more)` : ''} — move them out of the tree or delete them, then run again`
+    };
   /* --pushed (2026-09-26): a tree whose branch has NO PR but whose every local commit is CONTAINED in
      origin/<branch> loses nothing on removal — the branch is the copy. This is the state measurement
      trees and WIP branches sit in (three of Heron's, ~1.5 GB, refused for want of a PR). `pushed` is
@@ -427,7 +435,7 @@ export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbs
   /* MERGED answers "did a PR from this branch merge", NOT "is every commit on this branch landed",
      and under squash nothing in the graph distinguishes them (row 2026-09-22-wt-done-merged-is-not-landed).
      `unlanded` supplies the missing question. Omitted ⇒ older callers unchanged. */
-  if (unlanded && unlanded.ok === false) return { ok: false, why: `cannot prove every commit landed: ${unlanded.why}` };
+  if (unlanded && unlanded.ok === false) return { ok: false, why: `cannot count the commits dated after the merge: ${unlanded.why}` };
   /* ── ABSENCE IS NOT A DATE, AND IT FIRES WHERE THE DATE COUNT READS 0 ──────────────────────────
      The count above is the one signal that survived measurement, and its own blind spot is a commit
      written BEFORE the merge and left out of the PR. `addedAbsent` closes that half at file level:
@@ -463,7 +471,7 @@ export function verdict({ prState, dirtyCount, isMain, inUse, unlanded, addedAbs
     const who = inUse.users.map((u) => `PID ${u.pid} (${u.cmd})`).join('; ');
     return { ok: false, why: `IN USE by ${who} — removing it would destroy that run` };
   }
-  const dated = unlanded && unlanded.count > 0 ? ` + ${unlanded.count} commit(s) dated after it, ${landedElsewhere.why}` : unlanded ? ' + every commit landed' : '';
+  const dated = unlanded && unlanded.count > 0 ? ` + ${unlanded.count} commit(s) dated after it, ${landedElsewhere.why}` : unlanded ? ' + no commit dated after the merge' : '';
   /* NAMED ONLY WHEN MEASURED, so a caller that omits the scan keeps its older verdict text. A count
      of 0 added paths is still a measurement and says so. */
   const absent = addedAbsent && addedAbsent.ok === true ? ` + ${addedAbsent.checked} added path(s) present in the base` : '';
@@ -710,9 +718,29 @@ export function addedIdentifiers(diffText) {
  * ⚠️ A FLOOR, because "no identifiers added" must not read as "all of them landed" — that is §4b's
  * success reported about something never examined, in a tool that then DELETES a directory.
  */
-export function landedByIdentifiers(ids, isOnBase, { base = 'origin/main', min = MIN_LANDED_IDS } = {}) {
-  if (!Array.isArray(ids)) return { ok: false, why: 'no diff to read — cannot tell what this branch added' };
-  if (ids.length < min) return { ok: false, why: `only ${ids.length} identifier(s) added by this branch — too few to prove the work landed (floor ${min})`, checked: ids.length };
+export function landedByIdentifiers(all, isOnBase, { base = 'origin/main', min = MIN_LANDED_IDS, wasAtFork = null } = {}) {
+  if (!Array.isArray(all)) return { ok: false, why: 'no diff to read — cannot tell what this branch added' };
+  /* ONLY A NAME THAT THE BRANCH MADE IS EVIDENCE (board #19269 F2). A name that was in the tree at
+     the fork point is on the base whether or not this branch landed, so a logic change that uses old
+     names again read "all 5 identifier(s) are present" for work that was not on main. `wasAtFork`
+     drops those names BEFORE the floor. A caller that passes no predicate keeps the older count. */
+  let ids = all;
+  if (wasAtFork) {
+    ids = [];
+    for (const id of all) {
+      let old;
+      try {
+        old = wasAtFork(id) === true;
+      } catch (e) {
+        return { ok: false, why: `cannot search the fork point for ${id}: ${String((e && e.message) || e).split('\n')[0]}`, checked: 0 };
+      }
+      if (!old) ids.push(id);
+    }
+  }
+  const reused = all.length - ids.length;
+  const reusedNote = reused ? `; ${reused} more were in the tree at the fork point, so they prove nothing` : '';
+  if (ids.length < min)
+    return { ok: false, why: `only ${ids.length} identifier(s) ${wasAtFork ? 'new to' : 'added by'} this branch — too few to prove the work landed (floor ${min})${reusedNote}`, checked: ids.length };
   const absent = [];
   for (const id of ids) {
     let present;
@@ -730,7 +758,7 @@ export function landedByIdentifiers(ids, isOnBase, { base = 'origin/main', min =
       checked: ids.length,
       absent
     };
-  return { ok: true, why: `all ${ids.length} identifier(s) this branch added are present on ${base}`, checked: ids.length, absent: [] };
+  return { ok: true, why: `all ${ids.length} identifier(s) ${wasAtFork ? 'new to this branch' : 'this branch added'} are present on ${base}`, checked: ids.length, absent: [] };
 }
 /**
  * `verdict\tpath` lines from `rebase-safe --classify` → a Map. Returns null when a line does not carry
@@ -843,18 +871,26 @@ function landedElsewhereFor(wtPath, base = 'origin/main') {
       why: `diff against ${base} over ${split.source.length} source path(s) failed (${String(e.message || e).split('\n')[0]})`
     };
   }
-  return landedByIdentifiers(
-    addedIdentifiers(diff),
-    (id) => {
-      try {
-        run('git', ['-C', wtPath, 'grep', '-q', '-F', '-e', id, 'refs/remotes/origin/main']);
-        return true;
-      } catch {
-        return false; // git grep exits 1 for "no match" — absent, not an error
-      }
-    },
-    { base }
-  );
+  let fork;
+  try {
+    fork = run('git', ['-C', wtPath, 'merge-base', 'refs/remotes/origin/main', 'HEAD']).trim();
+  } catch (e) {
+    return { ok: false, why: `no merge base with ${base} (${String(e.message || e).split('\n')[0]}) — cannot tell a new name from an old one` };
+  }
+  if (!/^[0-9a-f]{40,64}$/.test(fork)) return { ok: false, why: `no merge base with ${base} — cannot tell a new name from an old one` };
+  return landedByIdentifiers(addedIdentifiers(diff), (id) => treeHolds(wtPath, 'refs/remotes/origin/main', id), { base, wasAtFork: (id) => treeHolds(wtPath, fork, id) });
+}
+/* Is this text somewhere in the tree of that commit. `git grep` exits 1 for "no match", which is
+   absent and not an error; each other exit code throws, so a search that could not run never reads
+   as a name that is absent. */
+export function treeHolds(wtPath, rev, id) {
+  try {
+    run('git', ['-C', wtPath, 'grep', '-q', '-F', '-e', id, rev]);
+    return true;
+  } catch (e) {
+    if (e && e.status === 1) return false;
+    throw e;
+  }
 }
 /* One spelling of "this is the primary checkout", read by the list and by the removal path.
    WD-1 A3 (Tern batch 108): the branch name alone missed a DETACHED primary, which read REMOVABLE.
@@ -871,6 +907,64 @@ export function isMainWt(w, wts) {
    the config, and `all` also counts each file inside an untracked directory. */
 export function dirtyCountFor(wtPath) {
   return run('git', ['-C', wtPath, 'status', '--porcelain', '--untracked-files=all']).split('\n').filter(Boolean).length;
+}
+/* THE FILES THAT `git status` DOES NOT COUNT AND THE REMOVAL DELETES (board #19269 F1). The ignore
+   file names the folders where measurement output lands (`uploads/*`, `ppg-nights/`, `scraps/`), so
+   a bench tree read "clean" and `git worktree remove` then deleted its results.
+
+   THE EXEMPT LIST IS MEASURED. On 2026-12-22 the 118 linked trees on rig-x870 held 5 kinds of
+   ignored entry: a link (`node_modules`, `.venv`), a tool cache, a coverage file, a gate verdict and
+   a mutation journal. Tern measured the short list on #19311: with only the two links exempt the
+   tool refuses 47 of 108 trees. Each exempt entry below is a thing that its tool writes again. A
+   mutation journal is hours of results, so it is NOT exempt. A LINK is exempt under any name,
+   because the removal deletes the link and not the target. */
+export const IGNORED_EXEMPT = [
+  /(^|\/)node_modules\/?$/,
+  /(^|\/)\.venv\/?$/,
+  /(^|\/)__pycache__\/$/,
+  /\.pyc$/,
+  /(^|\/)\.(cache|ruff_cache|pytest_cache|mypy_cache|hypothesis)\/$/,
+  /^capture-host\/\.coverage(\.[^/]+)?$/,
+  /^capture-host\/\.mypy-latest\.txt$/,
+  /^capture-host\/\.[a-z]+-verdict\.json$/
+];
+/* The ignored entries of a `git status --porcelain -z --ignored` listing. A rename record holds two
+   names, so the name after it is skipped and is never read as a status line. */
+export function parseIgnored(zText) {
+  const out = [];
+  const recs = String(zText || '').split('\0');
+  for (let i = 0; i < recs.length; i++) {
+    const r = recs[i];
+    if (r.length < 4) continue;
+    if (r[0] === 'R' || r[0] === 'C') i++;
+    else if (r.startsWith('!! ')) out.push(r.slice(3));
+  }
+  return out;
+}
+export function ignoredKept(entries, isLink = () => false) {
+  return entries.filter((e) => !IGNORED_EXEMPT.some((re) => re.test(e)) && !isLink(e));
+}
+export function ignoredFor(wtPath) {
+  let listing;
+  try {
+    listing = run('git', ['-C', wtPath, 'status', '--porcelain', '-z', '--ignored', '--untracked-files=normal']);
+  } catch (e) {
+    return {
+      ok: false,
+      why: String((e && e.stderr) || (e && e.message) || e)
+        .trim()
+        .split('\n')[0]
+    };
+  }
+  const entries = parseIgnored(listing);
+  const isLink = (e) => {
+    try {
+      return lstatSync(path.join(wtPath, e.replace(/\/$/, ''))).isSymbolicLink();
+    } catch {
+      return false; // a name that cannot be read is not shown to be a link, so it stays on the list
+    }
+  };
+  return { ok: true, entries: entries.length, kept: ignoredKept(entries, isLink) };
 }
 /* WD-1 A2: what the tree on disk is, as a NAMED state. A registered tree with no directory read
    `dirty=-1`, which `Math.max(0, …)` turned into a clean count. A status read that fails refuses in
@@ -929,7 +1023,17 @@ function main(argv) {
          `emptyOnly` keeps it to one rev-list per tree; `contained` stays behind --pushed, which a list
          never passes. */
       const lnd = existsSync(w.path) && !isMainWt(w, wts) && pr.state !== 'OPEN' ? pushedFor(w.path, w.branch, { emptyOnly: true }) : undefined;
-      const v = verdict({ prState: pr.state, dirtyCount: dirty, isMain: isMainWt(w, wts), inUse: use, unlanded: unl, landless: lnd, declared: declaredConsumers(w.path) });
+      const main_ = isMainWt(w, wts);
+      const v = verdict({
+        prState: pr.state,
+        dirtyCount: dirty,
+        isMain: main_,
+        inUse: use,
+        unlanded: unl,
+        landless: lnd,
+        declared: declaredConsumers(w.path),
+        ignored: existsSync(w.path) && !main_ ? ignoredFor(w.path) : undefined
+      });
       console.log(`${v.ok ? 'REMOVABLE ' : 'keep      '} ${w.path}  [${w.branch ?? 'detached'}]  pr=${pr.state ?? '-'} dirty=${dirty} — ${v.why}`);
     }
     return 0;
@@ -996,6 +1100,9 @@ function main(argv) {
     const v = verdict({
       prState: pr.state,
       dirtyCount: ts.dirty,
+      /* The same scan as the list, so the two cannot disagree. The primary checkout is refused before
+         this is read, and its ignored corpus is large, so it is not scanned. */
+      ignored: isMainWt(w, wts) ? undefined : ignoredFor(w.path),
       isMain: isMainWt(w, wts),
       inUse: usersOfPath(w.path),
       /* The same question the dashboard asks, from the same function, so the two cannot disagree. */
@@ -1155,7 +1262,7 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     'merged + clean + idle + nothing after the merge must pass'
   );
   assert(
-    verdict({ prState: 'MERGED', dirtyCount: 0, isMain: false, unlanded: { ok: true, count: 0 } }).why === 'PR merged + tree clean + every commit landed',
+    verdict({ prState: 'MERGED', dirtyCount: 0, isMain: false, unlanded: { ok: true, count: 0 } }).why === 'PR merged + tree clean + no commit dated after the merge',
     'a scanning caller says so in the verdict text'
   );
   assert(verdict({ prState: 'MERGED', dirtyCount: 0, isMain: false }).why === 'PR merged + tree clean', 'a caller that does NOT scan for unlanded commits keeps the old text byte-for-byte');
@@ -1199,12 +1306,12 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   );
   assert(
     verdict({ prState: 'MERGED', dirtyCount: 0, isMain: false, unlanded: { ok: true, count: 0 }, addedAbsent: { ok: true, checked: 2, paths: [] } }).why ===
-      'PR merged + tree clean + every commit landed + 2 added path(s) present in the base',
+      'PR merged + tree clean + no commit dated after the merge + 2 added path(s) present in the base',
     'a scanning caller says how many added paths it examined'
   );
   assert(
     verdict({ prState: 'MERGED', dirtyCount: 0, isMain: false, unlanded: { ok: true, count: 0 }, addedAbsent: { ok: true, checked: 0, paths: [] } }).why ===
-      'PR merged + tree clean + every commit landed + 0 added path(s) present in the base',
+      'PR merged + tree clean + no commit dated after the merge + 0 added path(s) present in the base',
     'A BRANCH THAT ADDED NOTHING IS STILL A MEASUREMENT, never silence'
   );
   assert(
@@ -1379,6 +1486,99 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     assert(!c.w && /2 registered trees/.test(c.why || ''), 'two trees with one basename REFUSE and name both');
     assert(!resolveTarget('../' + 'wt-zz-crn', W, R).w, 'a basename no tree carries refuses');
     assert(!resolveTarget('../other/' + 'Tepna', W, R).w, 'a non-wt basename never matches by name');
+  }
+  {
+    /* ── AN IGNORED FILE IS COUNTED (board #19269 F1). On main the plant tree read "clean". ── */
+    const CLEAN = { prState: null, dirtyCount: 0, isMain: false, landless: { ok: true, empty: true, ahead: 0, remote: null } };
+    const refused = verdict({ ...CLEAN, ignored: { ok: true, kept: ['scraps/result.txt', 'ppg-nights/'] } });
+    assert(!refused.ok && /2 ignored path\(s\)/.test(refused.why) && /scraps\/result\.txt/.test(refused.why), 'a tree that holds ignored files refuses and names them');
+    assert(!verdict({ ...CLEAN, ignored: { ok: false, why: 'status failed' } }).ok, 'an ignored-file scan that FAILED refuses');
+    assert(
+      verdict({ ...CLEAN, ignored: { ok: true, kept: [] } }).ok === verdict(CLEAN).ok && verdict({ ...CLEAN, ignored: { ok: true, kept: [] } }).why === verdict(CLEAN).why,
+      'CONTROL: a scan that kept nothing changes no verdict'
+    );
+    assert(!verdict({ prState: 'MERGED', dirtyCount: 0, isMain: false, ignored: { ok: true, kept: ['uploads/night.csv'] } }).ok, 'a MERGED tree with an ignored file refuses also');
+    assert(
+      ignoredKept([
+        'node_modules',
+        'capture-host/.venv',
+        'capture-host/__pycache__/',
+        '.cache/',
+        'capture-host/.coverage',
+        'capture-host/.coverage.rig.pid1.X',
+        `capture-host/.check-${'verdict'}.json`,
+        'a/b.pyc'
+      ]).length === 0,
+      'the measured caches, links and gate outputs are exempt'
+    );
+    assert(
+      ignoredKept(['scraps/', 'uploads/night.csv', '.mutate-journal/', 'capture-host/.coverage-notes/x.txt', `capture-host/my-${'verdict'}.json`]).length === 5,
+      'measurement folders, a mutation journal and near-miss names are NOT exempt'
+    );
+    assert(ignoredKept(['data-link'], (e) => e === 'data-link').length === 0, 'a link is exempt under any name');
+    assert(parseIgnored('!! scraps/\0R  new.txt\0!! old.txt\0?? x\0!! a b.csv\0').join('|') === 'scraps/|a b.csv', 'the old name of a rename record is not read as an ignored entry');
+
+    const repo = mkdtempSync(path.join(os.tmpdir(), 'wt-done-ignored-'));
+    try {
+      const g = (...a) => run('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a]);
+      g('init', '-q', '-b', 'main');
+      writeFileSync(path.join(repo, '.gitignore'), 'scraps/\nppg-nights/\nnode_modules\n.cache/\n');
+      writeFileSync(path.join(repo, 'tool.mjs'), 'export const old_name_one = 1;\nexport const old_name_two = 2;\nexport const OLD_NAME_THREE = 3;\n');
+      g('add', '--', '.gitignore', 'tool.mjs');
+      g('commit', '-q', '-m', 'base');
+      const fork = g('rev-parse', 'HEAD').trim();
+      assert(dirtyCountFor(repo) === 0 && ignoredFor(repo).kept.length === 0, 'CONTROL: a fresh tree holds no ignored file');
+      mkdirSync(path.join(repo, 'scraps'));
+      mkdirSync(path.join(repo, 'ppg-nights'));
+      mkdirSync(path.join(repo, '.cache'));
+      writeFileSync(path.join(repo, 'scraps/result.txt'), 'x\n');
+      writeFileSync(path.join(repo, 'ppg-nights/synthetic.csv'), 'x\n');
+      writeFileSync(path.join(repo, '.cache/c'), 'x\n');
+      symlinkSync(os.tmpdir(), path.join(repo, 'node_modules'));
+      const ig = ignoredFor(repo);
+      assert(dirtyCountFor(repo) === 0, 'THE PLANT: git status counts 0 paths in a tree with two ignored result files');
+      assert(ig.ok && ig.kept.slice().sort().join('|') === 'ppg-nights/|scraps/', `and the ignored scan names the two folders (${ig.kept.join(' ')})`);
+      assert(ignoredFor(path.join(repo, 'absent-dir')).ok === false, 'a tree that cannot be read is a failed scan, not an empty one');
+
+      /* ── ONLY A NEW NAME IS EVIDENCE (board #19269 F2). One commit that changes logic with old names only. ── */
+      writeFileSync(path.join(repo, 'tool.mjs'), 'export const old_name_one = 1;\nexport const old_name_two = old_name_one > 0 && OLD_NAME_THREE > 1 ? 2 : 3;\nexport const OLD_NAME_THREE = 3;\n');
+      g('add', '--', 'tool.mjs');
+      g('commit', '-q', '-m', 'logic');
+      const ids = addedIdentifiers(g('diff', '-U0', `${fork}...HEAD`));
+      const onBase = (id) => treeHolds(repo, fork, id); // the base did not move: the change did NOT land
+      assert(ids.length === 3 && landedByIdentifiers(ids, onBase).ok === true, 'THE PLANT: the older count reads 3 of 3 names present for a change that did not land');
+      const strict = landedByIdentifiers(ids, onBase, { wasAtFork: (id) => treeHolds(repo, fork, id) });
+      assert(
+        strict.ok === false && /only 0 identifier\(s\) new to this branch/.test(strict.why) && /3 more were in the tree at the fork point/.test(strict.why),
+        `with the fork point read, the same change refuses (${strict.why})`
+      );
+      const mixed = landedByIdentifiers([...ids, 'new_name_a', 'new_name_b', 'new_name_c'], () => true, { wasAtFork: (id) => treeHolds(repo, fork, id) });
+      assert(mixed.ok === true && mixed.checked === 3, 'CONTROL: three names that the branch made, all on the base, pass, and only they are counted');
+      const two = landedByIdentifiers([...ids, 'new_name_a', 'new_name_b'], () => true, { wasAtFork: (id) => treeHolds(repo, fork, id) });
+      assert(two.ok === false && two.checked === 2, 'the floor of 3 applies to the new names, not to all names');
+      let threwSearch = false;
+      try {
+        treeHolds(repo, 'no-such-rev', 'old_name_one');
+      } catch {
+        threwSearch = true;
+      }
+      assert(threwSearch, 'a search that cannot run throws and never reads as an absent name');
+      assert(
+        landedByIdentifiers(['a_one', 'b_two', 'c_three'], () => true, {
+          wasAtFork: () => {
+            throw new Error('boom');
+          }
+        }).ok === false,
+        'a fork-point search that throws refuses'
+      );
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+    assert(
+      verdict({ prState: 'MERGED', dirtyCount: 0, isMain: false, unlanded: { ok: true, count: 0 } }).why.includes('no commit dated after the merge') &&
+        !verdict({ prState: 'MERGED', dirtyCount: 0, isMain: false, unlanded: { ok: true, count: 0 } }).why.includes('every commit landed'),
+      'the date count is reported as a date count, never as "every commit landed"'
+    );
   }
   console.log(`selftest: ${ran}/${ran} ok`);
   process.exit(0);
