@@ -93802,6 +93802,39 @@
               _pl3.length === 1 && /Other evidence moved OxyDex \(measured\)\. Other evidence moved CPAPDex \(pooled\)\.$/.test(_pl3[0]),
               _pl3.join(' | ')
             );
+            /* T1 (board #21000, Magpie `1b5b01fbe`): two records of one node give two entries for the
+               same two clocks, and the page prints ONE line for the pair. */
+            var _pe = function (a, b, lagSec, peak) {
+              return { a: a, b: b, lagSec: lagSec, peakOverFloor: peak, reason: 'one-pair-only' };
+            };
+            var _same = _ovPair({ unattributed: [_pe('OxyDex', 'ECGDex', 1830, 12.2), _pe('OxyDex', 'ECGDex', 1830, 15.21)] }, null);
+            T.ok(
+              'OV-2 T1 · two entries for one pair of nodes print one line, with the best evidence',
+              _same.length === 1 && /30\.5 min BEHIND ECGDex \(evidence: 15\.21× over chance\)\. One pair/.test(_same[0]),
+              _same.join(' | ')
+            );
+            var _edge = [_pe('OxyDex', 'ECGDex', 1800, 5), _pe('ECGDex', 'OxyDex', -1920, 6)];
+            T.ok(
+              'OV-2 T1 · a difference of exactly 120 s agrees by default, and the other order of the nodes is read',
+              _ovPair({ unattributed: _edge }, null).length === 1 &&
+                /OxyDex runs 32\.0 min BEHIND ECGDex \(evidence: 6×/.test(_ovPair({ unattributed: _edge }, null)[0]) &&
+                !/in another/.test(_ovPair({ unattributed: _edge }, null)[0]),
+              _ovPair({ unattributed: _edge }, null).join(' | ')
+            );
+            T.ok(
+              'OV-2 T1 · …and a smaller tolerance reads the same two as no agreement',
+              /in another/.test(_ovPair({ unattributed: _edge }, null, 119)[0]),
+              _ovPair({ unattributed: _edge }, null, 119).join(' | ')
+            );
+            var _split = _ovPair({ unattributed: [_pe('OxyDex', 'ECGDex', 1800, 5), _pe('OxyDex', 'ECGDex', 2700, 6)] }, null);
+            T.ok(
+              'OV-2 T1 · lags that do not agree stand in one line, each with its evidence',
+              _split.length === 1 && /30\.0 min BEHIND ECGDex \(evidence: 5× over chance\) in one record pair, and 45\.0 min BEHIND ECGDex \(evidence: 6× over chance\) in another\./.test(_split[0]),
+              _split.join(' | ')
+            );
+            var _over = _ovPair({ unattributed: [_pe('OxyDex', 'ECGDex', 1800, 5), _pe('OxyDex', 'ECGDex', 1921, 6)] }, null);
+            T.ok('OV-2 T1 · a difference of 121 s does not agree by default: the default is the 120 s of this page', _over.length === 1 && /in another/.test(_over[0]), _over.join(' | '));
+            T.eq('OV-2 T1 · two different pairs keep two lines', _ovPair({ unattributed: [_pe('A', 'B', 600, 5), _pe('C', 'D', 600, 5)] }, null).length, 2);
             T.eq('OV-2 · no pair, no line: null, an empty block and an empty list', _ovPair(null, null).length + _ovPair({}, null).length + _ovPair({ unattributed: [] }, null).length, 0);
 
             var _hl = _ovHeld({ notApplied: [{ node: 'ECGDex', offsetSec: -1770, reason: 'pooled-fit-moved-another-node', movedNode: 'CPAPDex' }] });
