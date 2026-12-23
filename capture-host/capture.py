@@ -7809,7 +7809,7 @@ async def run_oxyii(dev: dict, root: str):
             # Clear the hold fields but KEEP `trips` — the night's evidence that a hold fired must
             # outlive the hold itself, which is the whole point of publishing it.
             _set(name, oxy_storm=_oxy_storm_block(addr))
-            _power_for(name, addr).cooldown_over()
+            _power_for(name, addr).cooldown_over(_time.monotonic())
             _power_flush(name, _oxywr["w"])
         started = _now()
         ndir = night_dir(root, started)
