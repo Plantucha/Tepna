@@ -6097,18 +6097,40 @@ def test_daemon_start_stamps_are_RAISED_by_the_offset_and_in_the_right_direction
     assert raised == [t0 + 240 * 60 + 7200.0], raised  # + and not -, and 7200 and not 0 or 1
 
 
-def test_a_start_ON_either_edge_of_a_capture_span_counts_as_inside(tmp_path):
-    """`a <= t <= b`, both ends inclusive, and both ends are decisions.
+def test_a_start_ON_the_OPEN_edge_opened_the_file_and_one_on_the_LAST_WRITE_is_inside(tmp_path):
+    """`a < t <= b`, and both ends are decisions.
 
-    A restart at the instant a file opened interrupted that capture; so did one at the instant of its last
-    write. Excluding either edge under-reports interruption at exactly the moments most likely to produce
-    one — a daemon restart is what opens and closes a capture, so the edges are where starts CLUSTER
-    rather than a measure-zero curiosity."""
+    A start in the second in which a file opened is the start that OPENED it: the box holds 3 such rows
+    of 348, and each file was then written for about 6 minutes (board #18976). This test asked for that
+    edge to count until 2026-12-22. A start at the instant of the last write did end that capture."""
     night, _t0 = _starts_night(tmp_path, [300, 360, 420])  # open edge · middle · last-write edge
     # The ABSOLUTE frame, where a file is live from its stamp to its last write; in the floating frame a
     # clockless file is a point and has no edges to sit on.
     got = nightqc.daemon_starts(night, offset_sec=0.0)
-    assert got["starts"] == 3 and got["inside_capture"] == 3, got
+    assert got["starts"] == 3 and got["inside_capture"] == 2, got
+
+
+def test_a_file_opened_in_the_FIRST_SECOND_of_a_run_belongs_to_THAT_run(tmp_path):
+    """Board #18976. A file stamp is a whole second and a start row has milliseconds, so a new run's
+    first file was placed before its own start, in the session of the run before."""
+    night = tmp_path / "2026-09-10"
+    night.mkdir()
+    t0 = _dtmod.datetime(2026, 9, 10, 5, tzinfo=_dtmod.timezone.utc).timestamp()
+
+    def put(name, start, end):
+        stamp = _dtmod.datetime.fromtimestamp(start, _dtmod.timezone.utc).strftime("%Y%m%d%H%M%S")
+        p = night / f"Polar_H10_TEST0001_{stamp}_{name}.txt"
+        p.write_text(_CLOCKLESS_HEADER + "1;1\n")
+        os.utime(p, (end, end))
+
+    put("ECG", t0 - 3000, t0 - 600)  # the old run
+    put("ACC", t0, t0 + 388)  # the new run, in its first second
+    (night / writers.STARTS_NAME).write_text(writers._STARTS_HEADER + "2026-09-10T05:00:00.796;7;abc;no;;;\n")
+    got = nightqc.daemon_starts(str(night), offset_sec=0.5)
+    assert got == {"starts": 1, "inside_capture": 0, "stamps": [t0 + 0.5]}, "cut first, shifted second"
+    got = nightqc.daemon_starts(str(night))
+    sessions = nightqc.merge_sessions(nightqc.scan_night(str(night)), starts=got["stamps"], offset_sec=0.0)
+    assert [(a - t0, b - t0, len(f)) for a, b, f in sessions if f] == [(-3000, -600, 1), (0, 388, 1)]
 
 
 def test_a_SIDECAR_never_contributes_a_span_for_a_start_to_fall_inside(tmp_path):
