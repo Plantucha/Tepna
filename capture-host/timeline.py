@@ -263,19 +263,13 @@ def bucket_stream(intervals: list[tuple[float, float]], t0: float, t1: float, n:
     for i in range(n):
         b0, b1 = t0 + i * width, t0 + (i + 1) * width
         covered = 0.0
-        # ⚠️ `continue`, NOT `break`. The early exit assumed the intervals arrive sorted by start —
-        # true of the one production caller (`stream_intervals` returns `sorted(...)`) and stated
-        # nowhere, so the signature accepted input it answered wrongly. Measured: the same data as
-        # [(5,10), (0,5)] over [0,10) in 2 buckets gave ['idle', 'captured'] unsorted against
-        # ['captured', 'captured'] sorted — a bucket the intervals DO cover reported as `idle`, which
-        # is the one state that reads as a FINDING rather than a miss, and the same failure mode as
-        # the ring's ACCRAW. An unsorted list is now answered correctly instead of quickly; the early
-        # exit was never measured to matter, and a wrong answer is not worth an unmeasured optimisation.
+        # The early exit needs the intervals in order. `_merged` gives that order, so a caller may pass
+        # any order: an unsorted list once reported a covered bucket as `idle`.
         for s, e in spans:
             if e <= b0:
                 continue
             if s >= b1:
-                continue
+                break
             covered += min(e, b1) - max(s, b0)
         frac = covered / width if width else 0.0
         out.append("captured" if frac >= DEGRADED_BELOW else ("degraded" if frac > 0.02 else "idle"))

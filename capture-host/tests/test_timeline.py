@@ -698,6 +698,12 @@ def test_two_overlapping_files_count_each_bucket_second_once():
     assert timeline.bucket_stream([(6.0, 10.0), (0.0, 4.0)], 0.0, 10.0, 1) == ["captured"]
 
 
+def test_two_files_that_touch_are_one_stretch():
+    """The second file starts at the instant the first one ends. That is one stretch with no gap."""
+    assert timeline._merged([(5.0, 9.0), (0.0, 5.0)]) == [(0.0, 9.0)]
+    assert timeline._merged([(0.0, 4.0), (5.0, 9.0)]) == [(0.0, 4.0), (5.0, 9.0)]
+
+
 def test_an_old_night_is_measured_by_its_own_clock_not_todays_configured_rate(tmp_path):
     """§A4c, the mechanism the original filing missed and the verifier measured: `covered_seconds`
     built each interval as `rows / fs` with `fs` = the CURRENTLY configured rate. Rates get

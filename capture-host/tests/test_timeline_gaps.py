@@ -517,6 +517,17 @@ def test_the_night_name_is_the_folder_basename_with_a_trailing_slash_stripped(tm
     assert timeline.build(str(d) + "/", _DEV)["night"] == "2026-07-25", "a trailing slash emptied the name"
 
 
+def test_only_the_slash_is_stripped_from_the_night_name(tmp_path):
+    """The strip takes a slash and no letter. A folder whose name ends in a letter keeps that letter,
+    for a night with data and for an empty one."""
+    d = _night(tmp_path, name="2026-07-25-X")
+    assert timeline.build(str(d) + "/", _DEV)["night"] == "2026-07-25-X"
+    empty = tmp_path / "EMPTY-X"
+    empty.mkdir()
+    out = timeline.build(str(empty) + "/", _DEV)
+    assert out["buckets"] == 0 and out["night"] == "EMPTY-X"
+
+
 def test_the_writer_offset_keeps_its_own_fields_AND_gains_the_frame(tmp_path):
     """Kills five mutants on the `writer_offset` line — `frame=None`, `dict(frame=…)` without `_off`,
     `dict(_off, )` without the frame, and the two that swap the frame's words. `frame` is how a reader
