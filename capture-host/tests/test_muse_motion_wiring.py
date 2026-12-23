@@ -211,8 +211,10 @@ def test_the_GRAVITY_NOTE_LATCH_starts_closed_as_a_BOOLEAN_not_as_an_absence(tmp
     "no note yet" is measured: the writer knows it has written none."""
     w = _writer(tmp_path, "l_MOTION.txt")
     assert w._gravity_noted is False
+    assert w._record_open is False
     w.write_muse_motion(T0, 1, 7, AT_REST)
     assert w._gravity_noted is True
+    assert w._record_open is False, "the record stepped the counter, so its latch is closed again"
     w.close()
 
 

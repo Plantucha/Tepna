@@ -4433,6 +4433,12 @@ def test_a_SESSION_ON_THE_AIR_owes_no_close_line_yet(tmp_path, monkeypatch):
         "reason": f"1 waveform file(s) checked, 1 not yet judgeable, still being written ({wav.name}) — "
         "the RUNS close line comes when the writer closes",
     }
+    orphan = tmp_path / "Polar_VeritySense_0C301E3F_20261004110000_SPO2RUNS.csv"
+    orphan.write_text(_OPEN + _FED_NOTHING[1])
+    assert si.validity(str(tmp_path), "VeritySense")["reason"].endswith(
+        f"when the writer closes; 1 RUNS sidecar(s) of a writer that was fed nothing ({orphan.name})"
+    )
+    orphan.unlink()
     # two of them are both named, in order, and a buffered one is counted beside them
     (tmp_path / f"{done.name[: -len('.txt')]}RUNS.txt").write_text(_OPEN)
     os.utime(done, (now, now))
@@ -4532,6 +4538,14 @@ def test_a_GAP_SIDECAR_that_examined_SAMPLES_is_a_LOST_stream(tmp_path, last):
         assert out["reason"].startswith(f"1 RUNS sidecar(s) have no stream beside them ({name})")
     (tmp_path / name).write_text(_OPEN + fed + fed)
     assert si._samples_fed(str(tmp_path / name)) == 18, "the count is over every episode"
+
+
+def test_a_DAMAGED_ROW_in_a_RUNS_sidecar_does_not_hide_its_close_line(tmp_path):
+    """A power loss can leave bytes that are not UTF-8. The close line after them still counts."""
+    p = tmp_path / "s_PPGRUNS.txt"
+    p.write_bytes(b"# head\n\xff\xfe;1\n# runs=0 errors=1 examined=5 channels=2\n")
+    assert si._runs_closes(str(p)) == [(1, 5, 2)]
+    assert si._samples_fed(str(p)) == 5
 
 
 @pytest.mark.parametrize("backwards", [False, True])

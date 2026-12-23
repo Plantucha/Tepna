@@ -99,6 +99,8 @@ def test_a_second_block_is_read_ALONE(tmp_path, monkeypatch):
     p = tmp_path / "two.txt"
     p.write_bytes(b"head\n" + b"z" * (BLOCK + 10))
     assert _counted(monkeypatch, p) == [("read", BLOCK), ("read", 15), ("truncate", 5)]
+    p.write_bytes(b"head\n" + b"z" * (2 * BLOCK + 10))  # a block with bytes on BOTH sides of it
+    assert _counted(monkeypatch, p) == [("read", BLOCK), ("read", BLOCK), ("read", 15), ("truncate", 5)]
 
 
 def test_a_HEALTHY_tail_is_never_truncated(tmp_path, monkeypatch):
@@ -167,3 +169,35 @@ def test_the_RR_sibling_resumes_after_its_last_whole_line(tmp_path):
     hr.unlink()
     writers.StreamWriter(str(hr), "hr").close()
     assert rr.read_text() == writers.StreamWriter.HEADERS["rr"] + "\n"
+
+
+@pytest.mark.parametrize("prior, mode", [(None, "w"), (b"", "w"), (b"torn", "w"), (b"head\nrow\n", "a")])
+def test_the_OXY_FRAME_log_opens_for_the_rule_and_registers_itself(tmp_path, monkeypatch, prior, mode):
+    """The buffer bounds what a kill can lose, and `\\n` keeps the rows of a resumed file in one form. The
+    exit deadline reads the registry to name each file that is still open, so the name must be there."""
+    p = tmp_path / "s_OXYFRAME.csv"
+    if prior is not None:
+        p.write_bytes(prior)
+    calls = []
+
+    def spy(*a, **k):
+        calls.append((a, k))
+        return builtins.open(*a, **k)
+
+    monkeypatch.setattr(writers, "open", spy, raising=False)
+    w = writers.OxyFrameLogWriter(str(p), fsync=False)
+    try:
+        assert calls == [((str(p), mode), {"buffering": 65536, "newline": "\n"})]
+        assert writers._OPEN_WRITERS[id(w)] == str(p)
+        assert w._health.path == str(p)
+    finally:
+        w.close()
+    assert id(w) not in writers._OPEN_WRITERS
+
+
+def test_a_NEGATIVE_device_stamp_is_still_the_anchor_of_a_resumed_ECG_file(tmp_path):
+    p = tmp_path / "s_ECG.txt"
+    p.write_text("# timebase=x;5\n" + writers.StreamWriter.HEADERS["ecg"] + "\n2026-10-04T21:30:00.000;-7;0.0;1\n")
+    w = writers.StreamWriter(str(p), "ecg")
+    w.close()
+    assert w._first_ns == -7

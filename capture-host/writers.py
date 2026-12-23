@@ -2327,10 +2327,10 @@ class StreamWriter:
             try:
                 with open(path, "r", newline="\n") as _r:
                     for _ln in _r:
-                        if _ln.startswith("#") or _ln.startswith("Phone"):
+                        if _ln.startswith("#"):
                             continue
-                        _c = _ln.rstrip("\n").split(";")
-                        if len(_c) > 1 and _c[1].strip().lstrip("-").isdigit():
+                        _c = _ln.split(";")  # the header has no number in column 1, so it is no anchor
+                        if len(_c) > 1 and _c[1].strip().removeprefix("-").isdigit():
                             self._first_ns = int(_c[1])
                             break
             except OSError:
@@ -4049,7 +4049,7 @@ class PmdArrivalLogWriter:
         if _resume:
             try:
                 with open(path, "r", encoding="utf-8", errors="replace") as _h:
-                    self._cols = (_h.readline() or "").rstrip("\n").count(";") + 1
+                    self._cols = _h.readline().count(";") + 1
             except OSError:
                 self._cols = 6  # unreadable header: assume the older, narrower shape and never widen it
         else:

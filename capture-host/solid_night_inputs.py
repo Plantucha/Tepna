@@ -338,10 +338,10 @@ _FINAL = re.compile(r"^# final stream=\S+ seams=(\d+) examined=(\d+)(?: failures
 # not report, which is not the same claim as "no write was lost".
 _MIN_RUN = re.compile(r"\bmin_run=(\d+)\b")
 #: `_RunSidecar.close` writes this line once per writer, last. A resumed file holds one per episode.
-_RUNS_CLOSE = re.compile(r"^# runs=\d+ errors=(\d+) examined=(\d+) channels=(\d+)$")
+_RUNS_CLOSE = re.compile(rb"^# runs=\d+ errors=(\d+) examined=(\d+) channels=(\d+)$")
 #: The count of ANY sidecar's last line. The clock-gap and counter-gap sidecars close on
 #: `# final rule=R examined=N rows=N unexamined=N ... errors=N`, which `_RUNS_CLOSE` does not match.
-_RUNS_EXAMINED = re.compile(r"^# .*\bexamined=(\d+)\b")
+_RUNS_EXAMINED = re.compile(rb"^# .*\bexamined=(\d+)\b")
 #: A waveform written this recently has a writer that may still hold its sidecar open.
 SIDECAR_LIVE_S = 600.0
 _DECLARED_HZ = re.compile(r"@(\d+(?:\.\d+)?)Hz$")
@@ -1136,8 +1136,8 @@ def _sidecar_unflushed(waveform: str) -> bool:
 
 def _runs_closes(runs: str) -> list[tuple[int, int, int]]:
     """Every close line of a RUNS sidecar as `(errors, examined, channels)`; empty when it has none."""
-    with open(runs, encoding="utf-8", errors="replace") as fh:
-        found = [_RUNS_CLOSE.match(line.rstrip("\n")) for line in fh]
+    with open(runs, "rb") as fh:  # bytes: a damaged row must not stop the read, and the line is ASCII
+        found = [_RUNS_CLOSE.match(line) for line in fh]
     return [(int(m[1]), int(m[2]), int(m[3])) for m in found if m]
 
 
@@ -1171,7 +1171,7 @@ def _unfinished_sidecar(waveform: str, runs: str) -> tuple[str, bool] | None:
 def _samples_fed(runs: str) -> int | None:
     """The samples that this sidecar, of either form, says it examined, over all its episodes. None when it
     has no last line: such a file states no count, and that is not a count of zero."""
-    with open(runs, encoding="utf-8", errors="replace") as fh:
+    with open(runs, "rb") as fh:
         counts = [int(m[1]) for m in map(_RUNS_EXAMINED.match, fh) if m]
     return sum(counts) if counts else None
 
