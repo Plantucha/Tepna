@@ -2701,7 +2701,7 @@ def test_a_late_reply_is_never_taken_for_the_listing_of_the_next_path(monkeypatc
     c._answer = late
     real_get = ps.PolarPsFtp.get
     monkeypatch.setattr(ps.PolarPsFtp, "get", lambda self, path, timeout=0.05: real_get(self, path, timeout))
-    sessions, enum = _run(ps.list_recordings_ex("AA:BB"))
+    sessions, enum = _run(asyncio.wait_for(ps.list_recordings_ex("AA:BB"), timeout=5.0))
     assert {s["path"][-7:-1]: [f["name"] for f in s["files"]] for s in sessions} == {
         "010000": ["FIRST.GZ"],
         "020000": ["SECOND.GZ"],
@@ -2735,7 +2735,7 @@ def test_a_read_after_an_unfinished_reply_names_the_path_and_sends_nothing(monke
             with pytest.raises(asyncio.TimeoutError):
                 await fs.get("/A", timeout=0.01)
             with pytest.raises(RuntimeError, match="never finished on this link — /B needs a new link"):
-                await fs.get("/B")
+                await fs.get("/B", timeout=0.01)
 
-    _run(go())
+    _run(asyncio.wait_for(go(), timeout=2.0))
     assert c.requested == ["silent"]
