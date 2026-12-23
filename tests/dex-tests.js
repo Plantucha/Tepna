@@ -121271,6 +121271,14 @@
               isTracked,
               isTracked ? '' : 'referenced by a demo but NOT git-tracked — a demo must not depend on a gitignored path (repoint it at a committed synthetic fixture)'
             );
+            /* TRACKED IS NOT MADE UP. `uploads/trio/` is tracked too, and its folds are recorded nights:
+               the Integrator demo read one of them under a comment that called it synthetic. The five
+               CPAPDex files carry a ResMed name and come from tools/make-synthetic-edf.mjs. */
+            T.ok(
+              app + ' · demo input "' + p + '" is a made-up file',
+              /synthetic/i.test(p.split('/').pop()) || /^uploads\/20260613_231433_[A-Z0-9]{3}\.edf$/.test(p),
+              'a demo reads a file that is not named synthetic and is not one of the five made-up EDF files'
+            );
           });
       });
       T.ok('at least one demo input scanned across the fleet', totalRefs > 0, 'no uploads/ demo references found — the scan patterns may be stale');
@@ -139829,6 +139837,39 @@
         T.ok('§2.2 · recordedSec is materially SHORT of the envelope — the whole point of the block', _cov.recordedSec < _cov.spanSec - 1500, 'recorded=' + _cov.recordedSec + ' span=' + _cov.spanSec);
         T.eq('§2.2 · …and it names the cause, so a reader can tell a dropout from a short night', _cov.source, 'sensor-dropout');
       }
+    });
+
+    /* The Integrator "Load bundled samples" button reads the committed pair. This group reads the two
+       paths from the button itself, so a demo that moves to a pair that does not fuse goes red. */
+    group('Demo-inputs — the Integrator sample pair fuses: one made-up night, four confirmed events', 'integrator-app · demo-inputs · ecg-pair', function (T) {
+      var src = (env.sources || {})['integrator-app.js'];
+      var P = (env.equiv || {}).oxydex_ecg_pair;
+      if (!src || !P) {
+        T.skip('env.sources + env.equiv.oxydex_ecg_pair provided to the runner', 'Node-lane only — needs the app source and the committed pair');
+        return;
+      }
+      var lits = Array.from(src.matchAll(/'uploads\/([^']+)'/g), function (m) {
+        return m[1];
+      }).sort();
+      T.eq('the button names the two committed halves', lits, ['OxyDex_synthetic_ecg_paired_summary.json', 'synthetic_ecg_night.node-export.json']);
+      T.ok('both halves are committed and parsed', !!(P.ecg && P.fixture), 'a half of the pair is absent or malformed');
+      if (!P.ecg || !P.fixture) return;
+      var oxy = env.normalizeFile(P.fixture, 'OxyDex_synthetic_ecg_paired_summary.json').recs;
+      var ecg = env.normalizeFile(P.ecg, 'synthetic_ecg_night.node-export.json').recs;
+      T.eq('each half reads as one record of its node', [oxy.length, oxy[0] && oxy[0].node, ecg.length, ecg[0] && ecg[0].node], [1, 'OxyDex', 1, 'ECGDex']);
+      var hits = env.runFusion(oxy.concat(ecg), {}).findings.filter(function (f) {
+        return f.type === 'confirmed_apnea_event';
+      });
+      T.eq(
+        'all four planted desaturations are confirmed by both nodes',
+        hits.map((f) => f.nodes.join('+')),
+        ['OxyDex+ECGDex', 'OxyDex+ECGDex', 'OxyDex+ECGDex', 'OxyDex+ECGDex']
+      );
+      /* the control: without the ECG half the same night confirms nothing */
+      var alone = env.runFusion(oxy, {}).findings.filter(function (f) {
+        return f.type === 'confirmed_apnea_event';
+      });
+      T.eq('the SpO2 half alone confirms no event', alone.length, 0);
     });
 
     /* residue 2026-10-06-no-committed-fixture-pairs-an-ecg — until this leg landed, EVERY assertion about
