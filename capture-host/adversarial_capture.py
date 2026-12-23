@@ -35,9 +35,10 @@ walkers cannot find. `refuse_production` is the plant that matters and its test 
 WOULD proceed without it.
 
 The derived config keeps the daemon's devices and adapters, moves `root`, and switches OFF the alert
-webhook and the CPAP harvest — an adversarial night must never page anyone or touch the production
-spool. Running this beside the production daemon is running two daemons on one box: the owner's call,
-and the owner runs the clock nights.
+webhooks, the CPAP reads, the archive and the seal. It also takes out each path that leads out of the
+adversarial root, so that the daemon uses its default place below the root. An adversarial night must
+never page anyone or write into a production place. Running this beside the production daemon is running
+two daemons on one box: the owner's call, and the owner runs the clock nights.
 """
 
 from __future__ import annotations
@@ -46,10 +47,12 @@ import argparse
 import asyncio
 import datetime as _dt
 import hashlib
+import itertools
 import json
 import os
 import struct
 import sys
+from collections import defaultdict
 
 import polar_pmd as pmd
 
@@ -63,6 +66,10 @@ DEFAULT_ROOT = "/srv/tepna-adversarial"
 KNOWN_PRODUCTION_ROOTS = ("/srv/tepna",)
 REQUIRED_COMPONENT = "adversarial"
 EXIT_REFUSED = 3
+# The night ran and the injector changed no frame, so the night is a control and not an injected one.
+EXIT_NOTHING_INJECTED = 4
+# Each one turns on a probe of the daemon that writes to a file of its own, outside `root`.
+PROBE_VARIABLES = ("PMD_FRAME_PROBE", "OXYII_PPG_PROBE")
 
 
 class Refused(SystemExit):
@@ -229,21 +236,24 @@ def make_client_class(base, plan: Plan, truth: TruthWriter, now):
     """The shim: a `BleakClient` subclass whose `start_notify` on the PMD data characteristic wraps the
     daemon's callback with `inject`. Every other characteristic, and every untargeted device, passes
     straight through. Installed on the `bleak` module by `run`, so `capture.py`'s function-local
-    `from bleak import BleakClient` resolves to it — nothing in capture.py changes."""
+    `from bleak import BleakClient` resolves to it — nothing in capture.py changes.
+
+    The frame index belongs to the ADDRESS and not to one client. The daemon makes a new client for each
+    link, so an index in the client started again at 0. The truth rows then had two frames with one key,
+    and each link lost the same frame numbers."""
+    frame_index: defaultdict[str, itertools.count] = defaultdict(itertools.count)
 
     class InjectingClient(base):
         def __init__(self, address_or_device, *a, **kw):
             super().__init__(address_or_device, *a, **kw)
             self._inj_address = str(getattr(address_or_device, "address", address_or_device))
-            self._inj_index = 0
 
         async def start_notify(self, char, callback, *a, **kw):
             if str(char).lower() != pmd.PMD_DATA or not plan.targets(self._inj_address):
                 return await super().start_notify(char, callback, *a, **kw)
 
             def wrapped(sender, data):
-                idx = self._inj_index
-                self._inj_index += 1
+                idx = next(frame_index[self._inj_address.casefold()])
                 out = inject(plan, truth, self._inj_address, bytes(data), idx, now())
                 if out is not None:
                     callback(sender, bytearray(out))
@@ -253,13 +263,76 @@ def make_client_class(base, plan: Plan, truth: TruthWriter, now):
     return InjectingClient
 
 
-def derive_config(cfg: dict, root: str) -> dict:
-    """The daemon's config with `root` moved and everything that pages or harvests switched off."""
+def _leads_outside(value: str, root: str) -> bool:
+    """PURE. A path string that leads out of `root`: absolute and not below it, from a home directory, or
+    with a `..` part. A device node below `/dev` is an input and not a place that a night writes to, but
+    `/dev/shm` is a file system in memory, so it counts as outside."""
+    if value.startswith("~") or ".." in value.split("/"):
+        return True
+    if not os.path.isabs(value):
+        return False
+    path = os.path.normpath(value)
+
+    def below(place: str) -> bool:
+        return path == place or path.startswith(place.rstrip("/") + "/")
+
+    return not below(root) and (below("/dev/shm") or not below("/dev"))
+
+
+def _drop_outside_paths(node, root: str, dropped: list[str], where: str = ""):
+    """Take each path that leads out of `root` out of a config tree, and name its key in `dropped`. An item
+    of a list is named with its index in the list of the daemon."""
+
+    def stays(value, name: str) -> bool:
+        if isinstance(value, str) and _leads_outside(value, root):
+            dropped.append(name)
+            return False
+        return True
+
+    if isinstance(node, dict):
+        named = {k: f"{where}.{k}" if where else str(k) for k in node}
+        return {k: _drop_outside_paths(v, root, dropped, named[k]) for k, v in node.items() if stays(v, named[k])}
+    if isinstance(node, list):
+        items = [(f"{where}[{n}]", v) for n, v in enumerate(node)]
+        return [_drop_outside_paths(v, root, dropped, name) for name, v in items if stays(v, name)]
+    return node
+
+
+def _switched_off(node):
+    """A config tree with each `enabled` that it holds, at each depth, set to False."""
+    if isinstance(node, dict):
+        return {k: False if k == "enabled" else _switched_off(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_switched_off(v) for v in node]
+    return node
+
+
+def derive_config(cfg: dict, root: str, dropped: list[str] | None = None) -> dict:
+    """The daemon's config with `root` moved and everything that pages, harvests or copies switched off.
+
+    `root` alone does not move a night. The archive, the seal, the stitch output and the frame probe each
+    take their own absolute path, and each one stayed on the production place. Such a path goes out, so
+    the daemon uses its default below `root`. `dropped` receives the name of each key that went out."""
     out = json.loads(json.dumps(cfg))  # a deep copy with no shared references into the daemon's dict
-    out["root"] = root
+    out["root"] = root  # first, so that `dropped` names only the paths that `root` alone does not move
+    out = _drop_outside_paths(out, root, [] if dropped is None else dropped)
     out["alerts"] = {**(out.get("alerts") or {}), "enabled": False, "webhook_url": ""}
-    out["cpap"] = {**(out.get("cpap") or {}), "enabled": False}
+    if "board_webhook_url" in out["alerts"]:
+        out["alerts"]["board_webhook_url"] = ""
+    out["cpap"] = {**_switched_off(out.get("cpap") or {}), "enabled": False}
+    for block in ("archive", "seal"):
+        if block in out:
+            out[block] = {**_switched_off(out[block] or {}), "enabled": False}
+    if "pmd_probe" in out:  # the frame probe has no switch: a path is what turns it on
+        out["pmd_probe"] = {k: v for k, v in (out["pmd_probe"] or {}).items() if k != "path"}
     return out
+
+
+def unknown_devices(cfg: dict, plan: Plan) -> list[str]:
+    """PURE. The planned addresses that no device of the config has. A typed error here gave a night with
+    no injected frame, and the run ended as a success. A device with no address is not one of them."""
+    known = {str(d["address"]).upper() for d in cfg.get("devices") or [] if isinstance(d, dict) and d.get("address")}
+    return sorted(plan.devices - known)
 
 
 def build(argv: list[str]) -> tuple[Plan, str, dict, argparse.Namespace]:
@@ -281,7 +354,7 @@ def build(argv: list[str]) -> tuple[Plan, str, dict, argparse.Namespace]:
     )
     ap.add_argument("--drop-p", type=float, default=0.0, help="target 4: per-frame loss probability in [0, 1)")
     ap.add_argument("--seed", type=int, default=1, help="target 4: the loss sequence's seed")
-    ap.add_argument("--instance", default=None, help="passed to capture.py --instance")
+    ap.add_argument("--instance", help="passed to capture.py --instance")
     ap.add_argument("--dry-run", action="store_true", help="refuse or print the plan and derived config; run nothing")
     a = ap.parse_args(argv)
     import yaml
@@ -294,7 +367,14 @@ def build(argv: list[str]) -> tuple[Plan, str, dict, argparse.Namespace]:
     plan = Plan(a.device, offset_ns=round(a.offset_ms * 1_000_000), drop_p=a.drop_p, seed=a.seed)
     if not plan.as_dict()["targets"]:
         raise SystemExit("nothing to inject: give --offset-ms and/or --drop-p")
-    return plan, root, derive_config(cfg, root), a
+    absent = unknown_devices(cfg, plan)
+    if absent:
+        raise SystemExit(f"{a.config}: no device has the address {', '.join(absent)}")
+    dropped: list[str] = []
+    derived = derive_config(cfg, root, dropped)
+    if dropped:
+        print(f"config paths outside the adversarial root, not used: {', '.join(dropped)}", file=sys.stderr)
+    return plan, root, derived, a
 
 
 def run(argv: list[str]) -> int:
@@ -311,6 +391,8 @@ def run(argv: list[str]) -> int:
     with open(cfg_path, "w", encoding="utf-8") as fh:
         yaml.safe_dump(cfg, fh, sort_keys=False)
     truth = TruthWriter(os.path.join(root, f"INJECTION-TRUTH-{stamp}.jsonl"), plan, started)
+    for name in PROBE_VARIABLES:  # before the import, because `capture` reads them as it loads
+        os.environ.pop(name, None)
     import bleak
     import capture
 
@@ -322,6 +404,9 @@ def run(argv: list[str]) -> int:
     finally:
         truth.close()
         print(f"  injected frames recorded: {truth.rows}", flush=True)
+    if not truth.rows:
+        print("  NOTHING INJECTED: no frame of a planned device changed", file=sys.stderr, flush=True)
+        return EXIT_NOTHING_INJECTED
     return 0
 
 
