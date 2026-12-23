@@ -10257,20 +10257,51 @@
     return fs == null ? null : +(+fs).toFixed(2);
   }
 
-  /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. A stamp that steps back starts
-     a new block, and a row with no stamp counts as a row. */
-  function _accBlockRate(rows) {
+  /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. The rate of a block is the
+     count of its kept steps divided by their sum (Tern #20296). A step above two median steps is a loss
+     and is left out: with a loss in most blocks, no median over the blocks can remove it. On host stamps
+     the arrival jitter alone makes such a step, so there a loss must also be longer than 0.5 s, and a
+     shorter loss on host stamps still lowers the rate. A stamp that steps back starts a new block, and
+     a row with no stamp counts as a row. */
+  function _accBlockRate(rows, onDevice) {
     var rates = [],
-      i0 = -1;
+      floorMs = onDevice ? 0 : 500,
+      dt = [],
+      n = [],
+      t0 = null,
+      prev = -1;
+    var close = function () {
+      var per = dt
+        .map(function (d, k) {
+          return d / n[k];
+        })
+        .sort(function (a, b) {
+          return a - b;
+        });
+      var lim = 2 * per[per.length >> 1],
+        count = 0,
+        sum = 0;
+      for (var k = 0; k < dt.length; k++) {
+        if (lim > 0 && dt[k] > floorMs && dt[k] / n[k] > lim) continue;
+        count += n[k];
+        sum += dt[k];
+      }
+      if (sum > 0) rates.push((count * 1000) / sum);
+    };
     for (var i = 0; i < rows.length; i++) {
       var t = rows[i].tsMs;
       if (!Number.isFinite(t)) continue;
-      if (i0 >= 0 && t >= rows[i0].tsMs) {
-        var span = t - rows[i0].tsMs;
-        if (span < 10000) continue;
-        rates.push(((i - i0) * 1000) / span);
+      if (t0 != null && t >= t0) {
+        dt.push(t - rows[prev].tsMs);
+        n.push(i - prev);
+        prev = i;
+        if (t - t0 < 10000) continue;
+        close();
       }
-      i0 = i;
+      t0 = t;
+      prev = i;
+      dt = [];
+      n = [];
     }
     if (rates.length < 5) return null;
     rates.sort(function (a, b) {
@@ -10577,6 +10608,7 @@
       timingSource: accAx.independent == null ? null : accAx.independent === false ? (_accDrawn ? 'none' : 'device') : _accDrawn ? 'host' : 'device+host',
       timingSourceReason: accAx.independent == null ? 'no host axis resolved on this stream, so no timing source can be named' : null
     };
+    var allOnDevice = false;
     if (anchor >= 0 && accClockSteps === 0) {
       var nNs = 0;
       for (var b = 0; b < out.length; b++) if (isFinite(out[b].relNs)) nNs++;
@@ -10586,6 +10618,8 @@
         for (var c = 0; c < out.length; c++) {
           if (isFinite(out[c].relNs)) out[c].tsMs = tA + (out[c].relNs - rA) / 1e6;
         }
+        // One row that keeps its host stamp puts host jitter between two device stamps.
+        allOnDevice = nNs === out.length;
       }
     }
     /* ∅ F2 — A RATE NOTHING MEASURED IS NOT A RATE. The 4 below is a shape default, so the loops
@@ -10619,9 +10653,9 @@
         accFsSource = 'ms-delta';
         /* THE RATE IS NOT ROUNDED (Tern #20220). Read as 25, a strap of 25.35 Hz put the end of a night
            into an earlier epoch. The median step alone cannot give the fraction: stamps in whole ms read
-           39 ms, which is 25.64 Hz. So each block of 10 s gives rows divided by time, and the rate is the
-           median of the blocks. The whole file is no block: its losses would hide inside the rate. */
-        var blockFs = _accBlockRate(out);
+           39 ms, which is 25.64 Hz. So each block of 10 s gives its kept steps divided by their time, and
+           the rate is the median of the blocks (`_accBlockRate`). */
+        var blockFs = _accBlockRate(out, allOnDevice);
         if (blockFs != null) fs = Math.max(1, Math.min(500, blockFs));
       }
     }
