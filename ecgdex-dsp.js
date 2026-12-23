@@ -8325,8 +8325,11 @@
                different steps and `hostAxis` reads it as a clock (Clock Contract §7). So the first
                stamp is subtracted as an integer, and only the difference becomes a number.
                `firstNsMs` stays the absolute value: the device-epoch check compares it at 48 h. A
-               cell that is no whole number keeps the float path. */
-            var nsInt = /^\s*\d+\s*$/.test(nsRaw) ? BigInt(nsRaw.trim()) : null;
+               cell with a zero fraction (`…000.0`, as a second program can save it) is still a whole
+               number. A cell with a real fraction or an exponent keeps the float path, and a drawn
+               column of such cells can read as a clock. */
+            var nsWhole = /^\s*(\d+)(?:\.0*)?\s*$/.exec(nsRaw);
+            var nsInt = nsWhole ? BigInt(nsWhole[1]) : null;
             if (firstNsMs === null) {
               firstNsMs = rawNs / 1e6;
               firstNsInt = nsInt;

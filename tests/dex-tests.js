@@ -18822,6 +18822,28 @@
         }
       });
       T.ok('…and so does a later one', Math.abs(mixed.fs - real.fs) < 1e-6 && mixed.hostAxis.ok === true, mixed.fs + ' vs ' + real.fs);
+      /* A cell with a zero fraction is a whole number. On the float path one such cell made the drawn counter a clock. */
+      [
+        ['the first cell', 0, 13000],
+        ['each seventh cell', 3, 7],
+        ['each cell', 0, 1]
+      ].forEach(function (w) {
+        var z = psl({
+          origin: ORIGIN,
+          cell: function (ns, i) {
+            return i % w[2] === w[1] ? ns + '.0' : String(ns);
+          }
+        });
+        T.ok('a drawn counter stays drawn with `.0` on ' + w[0], z.hostAxis.deviceDrawn === true, JSON.stringify([z.hostAxis.deviceDrawn, z.hostAxis.drawnShare]));
+      });
+      /* The float path cannot see a drawn column at this origin. That is the limit the comment in the DSP states. */
+      var half = psl({
+        origin: ORIGIN,
+        cell: function (ns) {
+          return ns + '.5';
+        }
+      });
+      T.ok('a cell with a real fraction keeps the float path', half.hostAxis.ok === true && half.hostAxis.deviceDrawn === false, JSON.stringify([half.hostAxis.deviceDrawn, half.hostAxis.drawnShare]));
     });
 
     group('parseTimestamp · a run of 11 or 12 digits is no epoch', 'clock · parser · absence', function (T) {
