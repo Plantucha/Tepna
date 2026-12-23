@@ -512,6 +512,7 @@ def test_the_NO_ANCHORS_document_carries_EVERY_KEY_a_consumer_reads():
     assert set(doc) == {
         "schema",
         "night",
+        "generation",
         "sign",
         "deviceZoneMin",
         "deviceZoneReason",
@@ -1040,10 +1041,14 @@ def test_only_the_no_sidecar_word_asks_the_night_for_its_zone(tmp_path, monkeypa
     asked = []
     monkeypatch.setattr(C, "host_zone_of", lambda caps, night: asked.append((caps, night)) or ("a zone", "carried"))
     for i, source in enumerate(("stated", "zone-changed", None)):
-        nd, names = _companion_with(tmp_path / str(i), json.dumps({"edfFiles": 2, "hostZoneSource": source}))
+        nd, names = _companion_with(
+            tmp_path / str(i), json.dumps({"generation": C.GENERATION, "edfFiles": 2, "hostZoneSource": source})
+        )
         assert C._companion_current(nd, names, "caps") is True, source
     assert asked == []
-    nd, names = _companion_with(tmp_path / "n", json.dumps({"edfFiles": 2, "hostZoneSource": "no-sidecar"}))
+    nd, names = _companion_with(
+        tmp_path / "n", json.dumps({"generation": C.GENERATION, "edfFiles": 2, "hostZoneSource": "no-sidecar"})
+    )
     assert C._companion_current(nd, names, "caps") is False
     assert asked == [("caps", NIGHT)]
 
@@ -1066,12 +1071,12 @@ def _companion_with(tmp_path, text):
 
 
 def test_a_companion_with_a_lower_count_is_not_current(tmp_path):
-    nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 1}))
+    nd, names = _companion_with(tmp_path, json.dumps({"generation": C.GENERATION, "edfFiles": 1}))
     assert C._companion_current(nd, names, "no-captures") is False
 
 
 def test_a_companion_with_an_equal_count_is_current(tmp_path):
-    nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 2}))
+    nd, names = _companion_with(tmp_path, json.dumps({"generation": C.GENERATION, "edfFiles": 2}))
     assert C._companion_current(nd, names, "no-captures") is True
 
 
@@ -1082,7 +1087,7 @@ def test_a_companion_this_code_cannot_read_is_left_alone(tmp_path):
 
 
 def test_an_unreadable_companion_is_left_alone(tmp_path, monkeypatch):
-    nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 1}))
+    nd, names = _companion_with(tmp_path, json.dumps({"generation": C.GENERATION, "edfFiles": 1}))
     real = open
 
     def boom(p, *a, **k):
@@ -1101,7 +1106,7 @@ def test_a_folder_with_no_companion_is_not_current(tmp_path):
 
 
 def test_the_companion_is_read_as_utf8_and_never_in_the_host_locale(tmp_path, monkeypatch):
-    nd, names = _companion_with(tmp_path, json.dumps({"edfFiles": 2}))
+    nd, names = _companion_with(tmp_path, json.dumps({"generation": C.GENERATION, "edfFiles": 2}))
     seen = []
     real = open
 
@@ -1379,3 +1384,32 @@ def test_the_writer_reads_a_journal_with_a_torn_byte_and_still_writes(tmp_path):
     assert C.write_companions(dest, clock, caps, jrnl) == 1
     doc = json.loads(open(os.path.join(dest, "DATALOG", NIGHT, C.FILENAME), encoding="utf-8").read())
     assert doc["deviceZoneMin"] == -240 and doc["offsetSec"] == AHEAD_S
+
+
+# ── U26-2 (Dipper #19455): a companion of an older build is rewritten, once ──
+
+
+def test_a_companion_of_an_older_build_is_not_current_and_a_newer_one_is(tmp_path):
+    """The first layout holds a count and no generation, so the count alone called it current."""
+    for i, (gen, want) in enumerate(
+        ((C.GENERATION - 1, False), (C.GENERATION, True), (C.GENERATION + 1, True), (None, False), ("9", False))
+    ):
+        nd, names = _companion_with(tmp_path / str(i), json.dumps({"edfFiles": 2, "generation": gen}))
+        assert C._companion_current(nd, names, "no-captures") is want, gen
+    nd, names = _companion_with(tmp_path / "absent", json.dumps({"edfFiles": 2}))
+    assert C._companion_current(nd, names, "no-captures") is False
+
+
+def test_an_old_layout_companion_is_rewritten_by_one_run_and_left_alone_by_the_next(tmp_path):
+    """Dipper's proof: the old file stated a zone that no start measured, and no run replaced it."""
+    dest, clock, caps, jrnl = _box(tmp_path)
+    path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
+    old = {"schema": C.SCHEMA, "night": NIGHT, "edfFiles": 2, "deviceZoneMin": -240, "offsetSec": 1.5, "reason": None}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(old, fh)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    assert doc["generation"] == C.GENERATION
+    assert doc["deviceZoneStamps"] > 0 and doc["offsetSec"] != 1.5
+    assert C.write_companions(dest, clock, caps, jrnl) == 0
