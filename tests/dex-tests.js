@@ -65266,7 +65266,7 @@
         w.ECGProfile.renderHero(
           Object.assign(
             {
-              hrvScore: 94,
+              tier: 'short',
               dispRm: 72,
               dispSd: 89,
               expRmssd: 35,
@@ -65287,9 +65287,13 @@
       };
       var good = hero({ hrvLowConfidence: false });
       var bad = hero({ hrvLowConfidence: true, hrvLowConfidenceReason: '61.22% of the intervals were replaced (limit 20%)' });
-      T.ok('CONTROL · a clean record of 94 reads Primed', /Primed/.test(good), good.slice(0, 300));
-      T.ok('the doubted record claims no reserve and no vagal tone', !/Primed|strong autonomic|favourable/.test(bad), bad.slice(0, 500));
-      T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />94</.test(bad), bad.slice(0, 500));
+      T.ok(
+        'CONTROL · a clean record names its age reference and has a colour',
+        /Age reference ~35 ms/.test(good) && /--readiness-color:var\(--status-ok\)/.test(good) && /rs-val ok/.test(good),
+        good.slice(0, 900)
+      );
+      T.ok('the doubted record has no colour and names no age reference', /--readiness-color:var\(--text3\)/.test(bad) && !/Age reference/.test(bad), bad.slice(0, 900));
+      T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />72 ms</.test(bad), bad.slice(0, 500));
       T.ok('…and no subscore keeps a grade', /rs-val/.test(bad) && !/rs-val (ok|warn|bad)/.test(bad), bad.slice(0, 900));
     });
 
@@ -65792,17 +65796,21 @@
       T.eq('TERN-ECG-1 · a percentage with no divisor prints a dash and no grade', escOf(null), ['—', '%', '<-20', 'neutral']);
 
       /* JAY-ECG-6 · a record that doubts its beats grades nothing that rests on them. */
-      var noise = { hrvScore: 94, dispRm: 72, dispSd: 89, correctionRate: 61.22, analyzablePct: 68.9, hrvLowConfidence: true, hrvLowConfidenceReason: 'R' };
+      var noise = { dispRm: 72, dispSd: 89, correctionRate: 61.22, analyzablePct: 68.9, hrvLowConfidence: true, hrvLowConfidenceReason: 'R' };
       var nTiles = tiles(Object.assign(baseR(), noise));
       var tone = function (html, label) {
         return (new RegExp('<div class="kpi (\\w+)">\\s*<div class="kpi-label">[^]*?' + label + '<').exec(html.slice(html.lastIndexOf('<div class="kpi ', html.indexOf(label + '<')))) || [])[1];
       };
-      ['HRV Score', 'Rest HR', 'VO₂max Est', 'rMSSD', 'SDNN'].forEach(function (l) {
+      ['Rest HR', 'VO₂max Est', 'Mean HR', 'rMSSD', 'SDNN'].forEach(function (l) {
         T.eq('JAY-ECG-6 · low confidence: the ' + l + ' tile keeps its value and loses its grade', tone(nTiles, l), 'neutral');
       });
       T.eq('JAY-ECG-6 · …and the correction tile keeps its red', tone(nTiles, 'Correction'), 'bad');
-      T.eq('CONTROL · a clean night grades the score', tone(tiles(baseR()), 'HRV Score'), 'ok');
-      T.eq('JAY-ECG-6 · the table row agrees with the tile', (rowOf(noise, 'HRV Score') || [])[4], 'neutral');
+      T.eq(
+        'CONTROL · a clean night grades the mean HR on the tile and on the row',
+        [tone(tiles(Object.assign(baseR(), { dispHr: 61 })), 'Mean HR'), (rowOf({ meanHR: 61, dispHr: 61 }, 'Mean HR') || [])[4]],
+        ['ok', 'ok']
+      );
+      T.eq('JAY-ECG-6 · the table row agrees with the tile', (rowOf(Object.assign({ meanHR: 61, dispHr: 61 }, noise), 'Mean HR') || [])[4], 'neutral');
       T.eq('JAY-ECG-6 · …and so does the rMSSD row', (rowOf(Object.assign({ rmssd: 72 }, noise), 'rMSSD') || [])[4], 'neutral');
       T.eq('JAY-ECG-6 · …while the correction row keeps its grade', (rowOf(noise, 'Correction') || [])[4], 'bad');
 
@@ -69259,12 +69267,15 @@
         ['pulsedex-app.js', 'ppgdex-app.js', 'ecgdex-app.js', 'oxydex-render.js'].forEach(function (fname) {
           var txt = _cnSrc[fname] || '';
           T.ok('ANTI-VACUITY · ' + fname + ' is readable as source', txt.length > 0, 'empty source');
-          T.eq(fname + ' prints the inequality at the cell AND the headline', txt.split(_cnZ).length - 1, 2);
+          /* The ECGDex page prints the headline of the block (XN-1), and the envelope leg below holds that line. */
+          var fromBlock = /block\.headline\.map\(/.test(txt);
+          T.eq(fname + ' prints the inequality at the cell AND the headline', [txt.split(_cnZ).length - 1, fromBlock], fname === 'ecgdex-app.js' ? [1, true] : [2, false]);
         });
         var _env = _cnSrc['crossnight-envelope.js'] || '';
         /* A4 (Tern batch 76): the flag reads `zs`, the z statistics of the newest dated item, beside the z it qualifies. */
         T.ok('the export projection names the flag beside the number', _env.indexOf('zSaturated: !!zs.zSaturated') !== -1);
         T.ok('the headline callout reads the flag from the baseline block', _env.indexOf('M.baseline.zSaturated') !== -1);
+        T.ok('…and prints the inequality from it', _env.indexOf("zSat ? (z > 0 ? '≥ +' : '≤ −') + Math.abs(z)") !== -1);
       }
       if (typeof P === 'function') {
         // DST-immune: a "spring-forward" local time that does not exist on the wall
@@ -106980,6 +106991,13 @@
         T.eq('CONTROL · page at 20 ms with an age is `bad` in all five places', rmPage(20, true).colour, ['--status-concern', 'bad', 'bad', 'bad', 'proj-bad']);
         T.eq('page at 45 ms with no age · no place has a colour', rmPage(45, false).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page at 45 ms with 30 % corrected beats · no place has a colour', rmPage(45, true, { correctionRate: 30 }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
+        T.eq('page at 45 ms in a record that doubts its beats · no place has a colour', rmPage(45, true, { hrvLowConfidence: true, hrvLowConfidenceReason: 'R' }).colour, [
+          '--text3',
+          'neutral',
+          'neutral',
+          'neutral',
+          ''
+        ]);
         T.eq('page at 45 ms in a record too short · no place has a colour', rmPage(45, true, { tier: 'ultra-short' }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         /* #20332 M1 · the hero and the bench card graded an SDNN from above 35 ms and the tile from 30 ms,
            so 32 ms was red in two places and amber in the third. */
