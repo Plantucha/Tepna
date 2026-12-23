@@ -538,6 +538,16 @@
       if (tag.kind !== 'link' && a.value && a.value.indexOf('>') >= 0) throw new Error('build: ' + tag.open + ' has a ">" inside a value \u2014 the hash reader ends the tag there');
     });
   }
+  /* The builder writes `data-inline-src` as the FIRST attribute of a block, and the extractor above keeps the
+     LAST one that it finds in the tag. So that text in the source, as a name or inside a value, puts another
+     name on the hashed block. A style block of the source can carry its own name, and it goes out verbatim. */
+  function refuseOwnName(tag) {
+    tag.attrs.forEach(function (a) {
+      var inName = a.name.indexOf('data-inline-src') >= 0 && !(tag.kind === 'style' && a.name === 'data-inline-src');
+      var inValue = /data-inline-src/i.test(a.value || '');
+      if (tag.kind !== 'link' && (inName || inValue)) throw new Error('build: ' + tag.open + ' carries the text "data-inline-src" \u2014 the hash reader takes the block name from it');
+    });
+  }
   /* The output, read by the EXTRACTOR and not by the reader above: a script or style tag that the extractor
      does not take out carries code that no hash covers. */
   function refuseUnhashed(html) {
@@ -566,6 +576,7 @@
         body = tag.body,
         openTag = tag.open;
       refuseAmbiguous(tag);
+      refuseOwnName(tag);
       out += src.slice(i, start); // verbatim up to the tag
       i = tag.close;
 

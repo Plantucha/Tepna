@@ -203,7 +203,11 @@ async function main() {
       ['<script src="x.js" data-x="a>b">', '">" inside a value'],
       ['<script data-x="a>b">', '">" inside a value'],
       ['<script src=\'x.js\' src="old.js">', 'two "src" attributes'],
-      ['<script data-x="a src="x.js">', 'a quote that does not close']
+      ['<script data-x="a src="x.js">', 'a quote that does not close'],
+      ['<script src="x.js" data-inline-src="y.js">', 'the text "data-inline-src"'],
+      ['<script data-inline-src="y.js">', 'the text "data-inline-src"'],
+      ['<script src="x.js" x-data-inline-src="y.js">', 'the text "data-inline-src"'],
+      ['<script src="x.js" data-note=\' DATA-INLINE-SRC="y.js"\'>', 'the text "data-inline-src"']
     ]) {
       const r = run(shell(tag));
       ok(r.err.includes(says) && r.err.includes(tag), 'a tag with two readings stops the build: ' + JSON.stringify(tag), r.err || 'built');
@@ -211,12 +215,16 @@ async function main() {
     {
       const r = run("<style data-inline-src='k'>p{}</style>");
       ok(r.err.includes('no hash covers it'), 'a style block that the hash reader does not see stops the build', r.err || 'built');
+      const note = run('<style data-note=\' data-inline-src="k"\'>p{}</style>');
+      ok(note.err.includes('the text "data-inline-src"'), 'a style tag with that text inside a value stops the build', note.err || 'built');
+      const own = '<style data-inline-src="k">p{}</style>';
+      ok(run(own).html.includes(own), 'CONTROL · a style block with its own name goes out verbatim', run(own).err);
       const body = 'var x=1;\nvar t="<script src=\'y.js\'>";';
       const str = run(shell('<script>' + body));
       ok(str.html.includes(body), 'CONTROL · a tag inside a string of app code is not read as a tag', str.err);
       const refs = DexBuild.scanRefs(shell('<script data-note=\' src="y.js"\' src = "x.js">', '<link title="a>b" rel=stylesheet href="s.css"><style-guide></style-guide>'));
       ok(refs.scripts.join() === 'x.js' && refs.styles.join() === 's.css', 'scanRefs names the files that the build inlines', JSON.stringify(refs));
-      for (const tag of ['<script type=\'module\' src="x.js">', '<script type=module src="x.js">', '<script src="x.js" type="module">']) {
+      for (const tag of ['<script type=\'module\' src="x.js">', '<script type=module src="x.js">', '<script src="x.js" type="module">', '<script src="x.js" type=" MODULE ">']) {
         const m = run(shell(tag));
         ok(m.html.includes(SRC + '>(function(){') && !m.html.includes('type='), 'a module is wrapped in each spelling of its type: ' + JSON.stringify(tag), m.err || m.html);
       }
