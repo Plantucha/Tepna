@@ -82,7 +82,10 @@ def _whole_hour(raw) -> "int | None":
 
     `int` raises a TypeError on a null, a ValueError on a word and an OverflowError on an infinity. It
     also cuts 9.7 to 9 with no error, and the pull was then armed at an hour the config did not state
-    (board #20068). A float with a fraction is no whole number here."""
+    (board #20068). A float with a fraction is no whole number here. A bool is an int in Python, so
+    `true` armed the pull at hour 1 (board #20104). A bool is no hour."""
+    if isinstance(raw, bool):
+        return None
     try:
         value = int(raw)
     except (TypeError, ValueError, OverflowError):

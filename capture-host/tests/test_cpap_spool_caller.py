@@ -832,3 +832,12 @@ def test_a_harvest_with_no_stated_hour_is_checked_at_hour_13():
     clash = C.spool_arming({"cpap": {"enabled": True, "spool_pull": spool}})
     assert clash["armed"] is False and "overlaps the Wi-Fi harvest window at hour(s) 13" in clash["why"]
     assert C.spool_arming({"cpap": {"enabled": True, "spool_pull": {**spool, "at_hour": 9}}})["armed"] is True
+
+
+@pytest.mark.parametrize("bad", [True, False])
+def test_a_bool_is_no_hour(bad):
+    """`true` is 1 for `int`, so the pull was armed at hour 1 (board #20104)."""
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": bad}}})
+    assert (a["armed"], a["why"]) == (False, f"cpap.spool_pull.at_hour={bad!r} is not a whole number")
+    cfg = {"cpap": {"enabled": True, "at_hour": bad, "spool_pull": {"enabled": True, "at_hour": 3}}}
+    assert C.spool_arming(cfg)["why"] == f"cpap.at_hour={bad!r} is not a whole number"
