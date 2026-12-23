@@ -575,9 +575,14 @@ import './glucodex-profile.js';
     const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
-      /* The GRI tile states its limit: the authors fitted the index to the ratings of traces of adults
-         on insulin. So the tile gives the number with no severity colour. The Stability Score moved to the Full Metrics Table (owner ruling 2026-12-23). */
-      { l: 'GRI', v: r.gri == null ? '—' : r.gri, sub: '0–100, lower is better · fitted to adults on insulin', s: 'neutral' },
+      /* The GRI tile states two limits: the authors fitted the index to the ratings of traces of adults
+         on insulin, and one single-centre cohort study is its outcome evidence (the reference row is in the GlucoDex guide). So the tile gives the number with no severity colour. The Stability Score moved to the Full Metrics Table (owner ruling 2026-12-23). */
+      {
+        l: 'GRI',
+        v: r.gri == null ? '—' : r.gri,
+        sub: '0–100, lower is better · fitted to adults on insulin. One cohort study of adults with type 2 diabetes, from a single centre, links a higher index to later diabetic retinopathy (Wang et al. 2023).',
+        s: 'neutral'
+      },
       {
         l: gmiLabel(r),
         v: UI.pctText(r.gmi),

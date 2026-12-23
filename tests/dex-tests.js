@@ -178123,7 +178123,7 @@
       }
 
       /* ── GlucoDex tiles: the GRI tile, executed as an expression ── */
-      var line = (GA.match(/^\s*(\{ l: 'GRI', .*\}),$/m) || [])[1] || '';
+      var line = (GA.match(/(\{\s*l: 'GRI',[^}]*\}),/) || [])[1] || '';
       T.ok('GlucoDex · the GRI tile exists', line.length > 0);
       if (line) {
         var tile = new Function('r', 'return (' + line + ');');
@@ -178131,7 +178131,12 @@
         T.eq('GlucoDex · a measured 0 stays 0', tile({ gri: 0 }).v, 0);
         T.eq('GlucoDex · an absent index prints the em-dash', tile({ gri: null }).v, '—');
         T.ok('GlucoDex · the tile states the population of the fit', /adults on insulin/.test(tile({ gri: 1 }).sub), tile({ gri: 1 }).sub);
-        T.ok('GlucoDex · …and it does not deny the outcome study that exists (doi 10.1111/dom.15068)', !/no outcome study/i.test(GA));
+        T.ok(
+          'GlucoDex · …and names the one outcome study with its single centre (doi 10.1111/dom.15068)',
+          /One cohort study of adults with type 2 diabetes, from a single centre,/.test(tile({ gri: 1 }).sub),
+          tile({ gri: 1 }).sub
+        );
+        T.ok('GlucoDex · …and claims no comparison with Time in Range, because the record makes none', !/no outcome study|better than Time in Range/i.test(tile({ gri: 1 }).sub));
         T.eq('GlucoDex · the tile gives no severity', tile({ gri: 80 }).s, 'neutral');
       }
       T.ok('GlucoDex · no tile shows the Stability Score', !/\{ l: 'Stability Score'/.test(GA));
