@@ -1,5 +1,5 @@
 ---
-bump: patch
+bump: major
 type: fixed
 brief: none
 ---
