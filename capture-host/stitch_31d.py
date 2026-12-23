@@ -28,6 +28,8 @@ import re
 from bisect import bisect_left
 from typing import Any
 
+import writers
+
 TOOL = "capture-host/stitch_31d.py"
 VERDICT_NAME = "SOLID-VERDICT.json"
 MANIFEST_NAME = "MANIFEST.json"
@@ -239,16 +241,6 @@ def solid_nights(captures_dir: str, max_nights: int = 31) -> list[str]:
     return solid[-max_nights:]
 
 
-#: The device identity and the start stamp in a capture file name: `…_<identity>_<YYYYMMDD_HHMMSS>_<stream>.<ext>`.
-_NAME = re.compile(r"_([^_]+)_(\d{8}_\d{6})_[^_]+$")
-
-
-def _identity_and_start(name: str) -> tuple[str, str]:
-    """`(identity, start stamp)` of a capture file name; two empty strings when the name holds neither."""
-    m = _NAME.search(name)
-    return (m[1], m[2]) if m else ("", "")
-
-
 #: The first cell of a row: `YYYY-MM-DDTHH:MM:SS[.mmm]`, or the O2Ring CSV's `HH:MM:SS DD/MM/YYYY`.
 _ISO_STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?")
 _DMY_STAMP = re.compile(r"(\d\d:\d\d:\d\d) (\d\d)/(\d\d)/(\d{4})")
@@ -279,12 +271,14 @@ def _find_inputs(night_dir: str, pattern: str) -> list[str]:
     """Every file in `night_dir` matching `pattern`, in the order of the start stamp in the name.
 
     Name order alone sorts by device identity first, so a night with a replaced strap came out of time
-    order (Lark #20013 L4). A name with no stamp goes first, and names decide a tie.
+    order (Lark #20013 L4). `writers.file_start_stamp` reads the two stamp layouts, the 14 digits of this
+    host and the split form of Polar Sensor Logger, and gives one form (Tern #20045). A name with no
+    stamp goes first, and names decide a tie.
 
     U26-1 (Dipper #19455): this returned the first match only. A night with a reconnect holds one file
     for each connection, so the rest of the night was dropped while the manifest said it contributed."""
     try:
-        names = sorted(os.listdir(night_dir), key=lambda n: (_identity_and_start(n)[1], n))
+        names = sorted(os.listdir(night_dir), key=lambda n: (writers.file_start_stamp(n) or "", n))
     except OSError:
         return []
     return [os.path.join(night_dir, name) for name in names if fnmatch.fnmatch(name, pattern)]
@@ -486,7 +480,9 @@ def stitch_tool(
 
         ids: dict[str, set[str]] = {}
         for entry in files:
-            ids.setdefault(entry["night"], set()).add(_identity_and_start(entry["file"])[0])
+            identity = writers.file_device_id(entry["file"])
+            if identity is not None:  # a name with no identity field claims none
+                ids.setdefault(entry["night"], set()).add(identity)
         manifest["inputs"][pattern] = {
             "output": out_name,
             "contributing": contributing,

@@ -6,6 +6,7 @@ zero-filled row. A zero is measured data; a gap is absent data. The stitched
 timeline must make the discontinuity visible, not fabricate continuity.
 """
 
+import datetime as dt
 import json
 import os
 import re
@@ -13,6 +14,7 @@ import pytest
 
 
 import stitch_31d
+import writers
 
 
 def _make_night(
@@ -1259,42 +1261,46 @@ def test_an_odd_first_file_sets_the_header_and_every_later_file_is_named_as_lost
     ]
 
 
+def _written(identity, stamp, stream="PPG"):
+    """A name from the writer itself, so these tests follow the layout that the host writes (Tern #20045)."""
+    started = dt.datetime.strptime(stamp, "%Y%m%d_%H%M%S")
+    return writers.capture_filename("Wellue", "O2Ring-S", identity, started, stream)
+
+
 def test_two_device_identities_in_one_night_come_out_in_start_order_and_are_named(tmp_path):
     """Identity `B` started first. Name order put `A` first, so the rows went back in time."""
     captures = str(tmp_path / "c")
-    _make_night(
-        captures,
-        "2026-12-01",
-        "PASS",
-        {
-            "Wellue_O2Ring-S_A_20261202_020000_PPG.txt": _ring("late"),
-            "Wellue_O2Ring-S_B_20261201_230000_PPG.txt": _ring("early"),
-        },
-    )
+    late, early = _written("A", "20261202_020000"), _written("B", "20261201_230000")
+    assert sorted([late, early]) == [late, early]  # the name order is the wrong one
+    _make_night(captures, "2026-12-01", "PASS", {late: _ring("late"), early: _ring("early")})
     _make_night(
         captures,
         "2026-12-02",
         "PASS",
         {
-            "Wellue_O2Ring-S_A_20261202_230000_PPG.txt": _ring("c"),
-            "Wellue_O2Ring-S_A_20261203_010000_PPG.txt": _ring("d"),
+            _written("A", "20261202_230000"): _ring("c"),
+            _written("A", "20261203_010000"): _ring("d"),
+            "Wellue_O2Ring-S_x_PPG.txt": _ring("e"),  # no identity field: it claims none
         },
     )
     tool = str(tmp_path / "t")
     got = stitch_31d.stitch_tool(captures, tool, (RING,), ["2026-12-01", "2026-12-02"])["inputs"][RING]
-    assert [ln.split(";")[2] for ln in _ring_lines(tool)[1::3]] == ["early0", "late0", "c0", "d0"]
+    assert [ln.split(";")[2] for ln in _ring_lines(tool)[1::3]] == ["early0", "late0", "e0", "c0", "d0"]
     assert got["mixed_identity"] == {"2026-12-01": ["A", "B"]}
 
 
-def test_a_name_without_a_stamp_has_no_identity_and_goes_first(tmp_path):
-    for name in ("Wellue_O2Ring-S_Z_20261201_230000_PPG.txt", "Wellue_O2Ring-S_a_PPG.txt"):
-        (tmp_path / name).write_text("")
-    assert stitch_31d._identity_and_start("Wellue_O2Ring-S_a_PPG.txt") == ("", "")
-    assert stitch_31d._identity_and_start("Wellue_O2Ring-S_Z_20261201_230000_PPG.txt") == ("Z", "20261201_230000")
-    assert [os.path.basename(p) for p in stitch_31d._find_inputs(str(tmp_path), RING)] == [
+def test_the_two_stamp_layouts_sort_as_one_and_a_name_without_a_stamp_goes_first(tmp_path):
+    """The host writes 14 digits, and Polar Sensor Logger splits them. The split file started between
+    the two others."""
+    names = [
         "Wellue_O2Ring-S_a_PPG.txt",
-        "Wellue_O2Ring-S_Z_20261201_230000_PPG.txt",
+        _written("C", "20261201_210000"),
+        "Wellue_O2Ring-S_B_20261201_220000_PPG.txt",
+        _written("A", "20261201_230000"),
     ]
+    for name in names:
+        (tmp_path / name).write_text("")
+    assert [os.path.basename(p) for p in stitch_31d._find_inputs(str(tmp_path), RING)] == names
 
 
 def test_a_file_that_starts_before_the_end_of_an_earlier_one_is_marked(tmp_path):
