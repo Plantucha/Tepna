@@ -256,7 +256,40 @@ function threeCorneredHat(vAB, vAC, vBC) {
   }
   return K.threeCorneredHat(vAB, vAC, vBC);
 }
+/* ∅ HAT-7 · mirrors `analysis-stats.js _finiteSeconds`. A second that one series did not measure is
+   not a second of 0 bpm (`null - x` is `-x`). A second needs three finite numbers; the others leave
+   the hat and their count travels as `excluded.nonFiniteSample` beside `n`. `extra` arrays (the
+   confidences) are cut in lockstep. With no such second the inputs pass through untouched. */
+function _finiteSecondsF(hh, vv, oo, extra) {
+  var n = hh.length,
+    bad = 0,
+    i,
+    e;
+  var ok = function (x) {
+    return typeof x === 'number' && Number.isFinite(x);
+  };
+  for (i = 0; i < n; i++) if (!(ok(hh[i]) && ok(vv[i]) && ok(oo[i]))) bad++;
+  if (!bad) return { hh: hh, vv: vv, oo: oo, extra: extra, n: n, excluded: 0 };
+  var H = [],
+    V = [],
+    O = [],
+    X = extra.map(function (a) {
+      return a ? [] : a;
+    });
+  for (i = 0; i < n; i++) {
+    if (!(ok(hh[i]) && ok(vv[i]) && ok(oo[i]))) continue;
+    H.push(hh[i]);
+    V.push(vv[i]);
+    O.push(oo[i]);
+    for (e = 0; e < extra.length; e++) if (extra[e]) X[e].push(extra[e][i]);
+  }
+  return { hh: H, vv: V, oo: O, extra: X, n: H.length, excluded: bad };
+}
 function tchSigmas(hh, vv, oo) {
+  var fs = _finiteSecondsF(hh, vv, oo, []);
+  hh = fs.hh;
+  vv = fs.vv;
+  oo = fs.oo;
   var dHV = [],
     dHO = [],
     dVO = [];
@@ -274,6 +307,8 @@ function tchSigmas(hh, vv, oo) {
     verity: cv.b > 0 ? Math.sqrt(cv.b) : null,
     o2: cv.c > 0 ? Math.sqrt(cv.c) : null,
     neg: cv.a <= 0 || cv.b <= 0 || cv.c <= 0,
+    n: fs.n,
+    excluded: { nonFiniteSample: fs.excluded },
     /* ADDED 2026-09-27 — the three pairwise difference variances, which this function has always
        computed and thrown away. They are the ONLY input the independence-sensitivity row needs
        (`AnalysisStats.tchRhoCrit`), and recomputing them on the page would mean a second copy of the
@@ -320,7 +355,16 @@ function _consensusTrustF(hh, vv, oo, C) {
       .sort(function (a, b) {
         return a - b;
       }),
-    rMad = 1.4826 * (ad[ad.length >> 1] || 0) || 1e-9;
+    rMad = 1.4826 * ad[ad.length >> 1]; // an empty `ad` gives NaN, which the test below takes as "no scale"
+  /* HAT-1 · mirrors `analysis-stats.js _consensusTrust`. A zero MAD is not a zero spread: series on
+     a coarse grid put more than half of the seconds on the median range, the scale fell to 1e-9 and
+     each second above the median got weight 0. 1.2533 × the mean absolute deviation stands in. */
+  if (!(rMad > 0)) {
+    var sAd = 0;
+    for (i = 0; i < n; i++) sAd += ad[i];
+    rMad = n ? (1.2533 * sAd) / n : 0;
+  }
+  if (!(rMad > 0)) rMad = 1e-9; // every range equal: each z is 0, so each weight is 1
   var w = new Array(n);
   for (i = 0; i < n; i++) {
     var z = (range[i] - rMed) / rMad;
@@ -329,6 +373,13 @@ function _consensusTrustF(hh, vv, oo, C) {
   return w;
 }
 function tchSigmasFused(hh, vv, oo, cH, cV, cO) {
+  var fs = _finiteSecondsF(hh, vv, oo, [cH, cV, cO]);
+  hh = fs.hh;
+  vv = fs.vv;
+  oo = fs.oo;
+  cH = fs.extra[0];
+  cV = fs.extra[1];
+  cO = fs.extra[2];
   var n = hh.length,
     dHV = new Array(n),
     dHO = new Array(n),
@@ -371,6 +422,8 @@ function tchSigmasFused(hh, vv, oo, cH, cV, cO) {
       o2: null,
       neg: null,
       reason: 'no-weighted-pairs',
+      n: fs.n,
+      excluded: { nonFiniteSample: fs.excluded },
       vars: { hv: _wvHV, ho: _wvHO, vo: _wvVO }
     };
   }
@@ -383,6 +436,8 @@ function tchSigmasFused(hh, vv, oo, cH, cV, cO) {
     verity: cv.b > 0 ? Math.sqrt(cv.b) : null,
     o2: cv.c > 0 ? Math.sqrt(cv.c) : null,
     neg: cv.a <= 0 || cv.b <= 0 || cv.c <= 0,
+    n: fs.n,
+    excluded: { nonFiniteSample: fs.excluded },
     vars: { hv: _wvHV, ho: _wvHO, vo: _wvVO }
   };
 }
@@ -971,13 +1026,16 @@ function blockCI(hh, vv, oo, B) {
       if (s[d] != null) acc[d].push(s[d]);
     }
   }
-  var out = {};
+  var out = {},
+    point = tchSigmas(hh, vv, oo);
   for (var di = 0; di < DKEYS.length; di++) {
     var d = DKEYS[di];
     var a = acc[d].sort(function (p, q) {
       return p - q;
     });
-    out[d] = a.length >= 20 ? { lo: pct(a, 0.025), hi: pct(a, 0.975) } : null;
+    /* HAT-2 · a corner whose POINT is refused gets no interval, however many replicates kept it,
+       and each interval says how many of the B replicates made it. */
+    out[d] = point[d] != null && a.length >= 20 ? { lo: pct(a, 0.025), hi: pct(a, 0.975), kept: a.length } : null;
   }
   return out;
 }
@@ -1124,6 +1182,30 @@ function ecgHrMap(text, onPhase, runsText) {
 var CORNERS = ['h10', 'verity', 'o2', 'forehead'];
 var CLASSIC_SET = 'h10,verity,o2';
 /* `names` always arrives in `CORNERS` order, so `a|b` below is the canonical pair key everywhere. */
+/* ∅ HAT-7 · the N-corner twin of `_finiteSecondsF`. A second needs a finite number from EACH corner;
+   `null - x` is `-x`, so a null second was a second of 0 bpm in each pair variance, and one NaN
+   second refused the full hat as `pair-variance-absent`. The others leave the hat and are counted.
+   With no such second the input passes through untouched. */
+function _finiteRowsN(series) {
+  var n = series[0].length,
+    keep = [],
+    k,
+    q;
+  for (k = 0; k < n; k++) {
+    for (q = 0; q < series.length; q++) if (!(typeof series[q][k] === 'number' && Number.isFinite(series[q][k]))) break;
+    if (q === series.length) keep.push(k);
+  }
+  if (keep.length === n) return { series: series, n: n, excluded: 0 };
+  return {
+    series: series.map(function (s) {
+      return keep.map(function (kk) {
+        return s[kk];
+      });
+    }),
+    n: keep.length,
+    excluded: n - keep.length
+  };
+}
 function cornerPairVars(series, names) {
   var pairVar = {};
   for (var i = 0; i < names.length; i++) {
@@ -1144,9 +1226,12 @@ function hatN(series, names) {
   if (!K || typeof K.nCornerHat !== 'function') {
     throw new Error('sensor-trio-worker: AnalysisStats.nCornerHat unavailable — the N-corner hat is not computable and no local copy is kept');
   }
-  var pv = cornerPairVars(series, names);
-  var hat = K.nCornerHat(pv, names, { windows: series[0].length, unit: 'bpm^2' });
+  var fr = _finiteRowsN(series);
+  var pv = cornerPairVars(fr.series, names);
+  var hat = K.nCornerHat(pv, names, { windows: fr.n, unit: 'bpm^2' });
   var res = { neg: false, hat: hat, reason: hat.ok ? null : hat.reason || 'refused' };
+  res.n = fr.n;
+  res.excluded = { nonFiniteSample: fr.excluded };
   for (var i = 0; i < names.length; i++) {
     var sg = hat.ok && hat.sigma ? hat.sigma[names[i]] : null;
     res[names[i]] = Number.isFinite(sg) && sg > 0 ? sg : null;
@@ -1221,12 +1306,15 @@ function bootCIN(series, names, B, bl) {
     var sb = hatN(R, names);
     for (q = 0; q < names.length; q++) if (sb[names[q]] != null) acc[names[q]].push(sb[names[q]]);
   }
-  var ci = {};
+  /* HAT-2 · mirrors `AnalysisStats.tchBlockBootstrapCI`: the interval follows the point. The point
+     draws nothing from `rnd`, so the draw order of the replicates above does not move. */
+  var ci = {},
+    point = hatN(series, names);
   for (q = 0; q < names.length; q++) {
     var sorted = acc[names[q]].sort(function (x, y) {
       return x - y;
     });
-    ci[names[q]] = sorted.length >= 20 ? { lo: pct(sorted, 0.025), hi: pct(sorted, 0.975) } : null;
+    ci[names[q]] = point[names[q]] != null && sorted.length >= 20 ? { lo: pct(sorted, 0.025), hi: pct(sorted, 0.975), kept: sorted.length } : null;
   }
   return ci;
 }
