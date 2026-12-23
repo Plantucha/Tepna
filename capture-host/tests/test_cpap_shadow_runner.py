@@ -941,3 +941,61 @@ def test_a_sidecar_over_an_empty_file_writes_the_header_and_ends_each_line_with_
     raw = p.read_bytes()
     assert raw.startswith(";".join(Decision.ROW_FIELDS).encode() + b"\n")
     assert b"\r" not in raw and raw.endswith(b"\n") and raw.count(b"\n") == 2
+
+
+# ── the host time of the clock pair (board #19387, U25-1) ────────────────────────────────────────
+class _SeenSupervisor:
+    def __init__(self):
+        self.seen = []
+
+    def observe(self, obs):
+        self.seen.append(obs)
+        return "decision"
+
+
+def _poll_with_clock(get_date_time, host_times):
+    calls = []
+    connect, establish, cipher_factory = _seams(calls)
+    times = iter(host_times)
+
+    async def get_items(*_a):
+        return THERAPY_GR
+
+    sup = _SeenSupervisor()
+    out = _run(
+        R.poll_cycle(
+            connect=connect,
+            creds=CREDS,
+            supervisor=sup,
+            host_epoch=lambda: next(times),
+            establish=establish,
+            cipher_factory=cipher_factory,
+            get_items=get_items,
+            get_date_time=get_date_time,
+        )
+    )
+    return out, sup
+
+
+def test_the_clock_pair_takes_the_middle_of_the_two_host_reads_around_the_device_read():
+    """The two `Get` calls take 10 s here and the clock read takes 0.5 s. The pair must not hold the
+    10 s, and it holds half of the 0.5 s."""
+
+    async def get_date_time(*_a):
+        return "2026-08-25T01:21:00.250Z"
+
+    (decision, anchor, row), sup = _poll_with_clock(get_date_time, [1000.0, 1010.0, 1010.5])
+    assert decision == "decision"
+    device = R.as11_clock.parse_device_epoch_s("2026-08-25T01:21:00.250Z")
+    assert anchor == (1010.25, device)
+    assert row == (1010.25, "2026-08-25T01:21:00.250Z", device)
+    assert sup.seen[0].host_ms == 1_000_000, "the observation keeps the read before the first Get"
+
+
+def test_a_failed_clock_read_still_stamps_its_row_at_the_middle_of_the_read():
+    async def get_date_time(*_a):
+        raise as11_pull.As11Error("no reply")
+
+    (_decision, anchor, row), _sup = _poll_with_clock(get_date_time, [1000.0, 1010.0, 1010.5])
+    assert anchor is None
+    assert row == (1010.25, None, None)
