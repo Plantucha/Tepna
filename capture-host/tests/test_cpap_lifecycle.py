@@ -88,14 +88,25 @@ def _controller(life, connect, pump):
 
 
 async def _until_done(ctl):
+    """Wait for the stream task, and read its exception. A failed task that nobody reads makes asyncio
+    write an error line when the collector drops it, which can be in the middle of a later test."""
+    task = ctl._task
     while ctl._running():
         await asyncio.sleep(0)
+    if task is not None and task.done() and not task.cancelled():
+        task.exception()
 
 
 def test_a_move_before_the_first_session_names_the_device_and_uses_the_given_clocks(tmp_path):
     _life(tmp_path)._to(AcqState.CONNECTING, "start")
     raw = (tmp_path / FILENAME).read_bytes()
     assert raw == (HEADER + "\nW;0.000000;disconnected;connecting;start;as11;;\n").encode()
+
+
+def _said(caplog):
+    """The lines of the lifecycle log only. `caplog` also takes a line that asyncio writes when the
+    collector drops the failed task of an EARLIER test, and that line can come at any time."""
+    return [r.getMessage() for r in caplog.records if r.name == "tepna.cpap_lifecycle"]
 
 
 def test_only_the_first_batch_moves_the_state(tmp_path, caplog):
@@ -107,7 +118,7 @@ def test_only_the_first_batch_moves_the_state(tmp_path, caplog):
 
     with caplog.at_level(logging.WARNING, logger="tepna.cpap_lifecycle"):
         asyncio.run(go())
-    assert [r.getMessage() for r in caplog.records if r.name == "tepna.cpap_lifecycle"] == []
+    assert _said(caplog) == []
     assert [m for m in _moves(_rows(tmp_path)) if m[2] in ("stream accepted", "first batch")] == LIVE[-2:]
 
 
@@ -272,7 +283,7 @@ def test_a_link_that_closes_before_the_pump_starts_ends_as_an_error(tmp_path, ca
         ("error", "disconnected", "link closed"),
     ]
     assert [r["failure"] for r in rows] == ["", "", "recoverable_error", ""]
-    assert caplog.records == []
+    assert _said(caplog) == []
 
 
 def test_a_second_close_is_refused_and_writes_no_row(tmp_path, caplog):
@@ -284,9 +295,7 @@ def test_a_second_close_is_refused_and_writes_no_row(tmp_path, caplog):
     with caplog.at_level(logging.WARNING, logger="tepna.cpap_lifecycle"):
         asyncio.run(go())
     assert len(_rows(tmp_path)) == 4
-    assert [r.getMessage() for r in caplog.records] == [
-        "CPAP lifecycle: no move from disconnected to disconnected (link closed)"
-    ]
+    assert _said(caplog) == ["CPAP lifecycle: no move from disconnected to disconnected (link closed)"]
 
 
 def test_a_full_disk_costs_the_row_and_not_the_stream(tmp_path, caplog):
@@ -301,7 +310,7 @@ def test_a_full_disk_costs_the_row_and_not_the_stream(tmp_path, caplog):
 
     with caplog.at_level(logging.WARNING, logger="tepna.cpap_lifecycle"):
         asyncio.run(go())
-    said = [r.getMessage() for r in caplog.records if r.name == "tepna.cpap_lifecycle"]
+    said = _said(caplog)
     assert said[0] == "the CPAP lifecycle row was not written: connecting" and len(said) == 9
     assert all(r.exc_info for r in caplog.records if r.name == "tepna.cpap_lifecycle")
 
@@ -320,7 +329,7 @@ def test_a_move_the_machine_refuses_is_logged_and_writes_no_row(tmp_path, caplog
         assert asyncio.run(go(ends, asyncio.Event())) == 4
         with pytest.raises(ValueError):
             asyncio.run(go(_pump(0, then=ValueError("x")), asyncio.Event()))
-    said = [r.getMessage() for r in caplog.records]
+    said = _said(caplog)
     assert said[0] == "CPAP lifecycle: no move from disconnected to authenticating (key exchange)"
     assert said[-1] == "CPAP lifecycle: ValueError in state disconnected has no row"
     assert not (tmp_path / FILENAME).exists()
