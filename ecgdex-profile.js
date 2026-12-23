@@ -235,9 +235,10 @@
      input is artifact or an arrhythmia. The value stays on the page with no colour (10,608.5 ms read
      as the best grade on 2026-09-21). */
   const RMSSD_GRADE_MAX_MS = 250;
-  /* The one grade of the hero rMSSD, read against the age reference. Pure, so a test can call it.
-     No entered age means no reference, and no reference means no colour (§∅). */
-  function rmssdHero(rm, expRmssd, ageEntered) {
+  /* The one grade of an rMSSD on this page: a class, or the named reason for no class. The hero, the
+     tile, the two table rows (rMSSD and ln rMSSD) and the bench card all call it. Pure, so a test can
+     call it. No entered age means no reference, and no reference means no colour (§∅). */
+  function rmssdGrade(rm, expRmssd, ageEntered) {
     if (!Number.isFinite(rm)) return { value: null, cls: 'neutral', tier: 'No value for rMSSD' };
     if (rm > RMSSD_GRADE_MAX_MS) return { value: rm, cls: 'neutral', tier: 'Not graded · rMSSD above ' + RMSSD_GRADE_MAX_MS + ' ms' };
     if (!ageEntered || !(expRmssd > 0)) return { value: rm, cls: 'neutral', tier: 'Not graded · no age entered' };
@@ -394,7 +395,7 @@
     const wrap = $('heroWrap');
     if (!wrap) return;
     const p = r.profile;
-    const hero = rmssdHero(r.dispRm, r.expRmssd, r.ageEntered);
+    const hero = rmssdGrade(r.dispRm, r.expRmssd, r.ageEntered);
     const css = hero.cls === 'ok' ? 'var(--status-ok)' : hero.cls === 'warn' ? 'var(--status-caution)' : hero.cls === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
     const shown = hero.value == null ? '—' : hero.value.toFixed(0) + ' ms';
 
@@ -510,22 +511,13 @@
       sd2 = r.sd2,
       pn = r.longRec ? r.dispPn : r.pnn50;
     const qtc = r.morph && r.morph.delin && r.morph.delin.valid ? r.morph.delin.qtcBazett : null;
-    /* REVIEW EDIT (Heron): the same prior graded this card's border AND its rMSSD colour, and the
-       row's table named neither. Over an unentered age the card grades against the node's own
-       floor of 30 ms, and the unit line names that floor. The `|| 30` arm was dead, because
-       `expectedRmssd` answers a number for every profile; it is now the honest arm. */
-    const exp = r.ageEntered ? r.expRmssd : 30;
-    /* ∅ AN UNMEASURED rMSSD IS NOT A BAD ONE. `ecgdex-dsp.js` answers `null` when no successive
-       beat pair was measured, and states there that a 0 is a LEGAL rMSSD, which is why the absence
-       has to travel as `null`. `null >= exp` is false and `NaN >= exp` is false, so both arms fell
-       through to `proj-bad` and painted a red border on a card whose own value arm — three lines
-       below, `rm != null && !isNaN(rm) ? rm : '—'` — correctly printed `—`. The grader and the
-       value renderer disagreed about one absence. With no measurement there is no grade: the card
-       keeps `.proj-card`'s own border and the value keeps the body colour. `ppgdex-app.js` already
-       guards its KPI twin this way (`!Number.isFinite(r.rmssd) ? 'neutral'`). */
-    const rmOk = Number.isFinite(rm);
-    const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
-    const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
+    /* The card takes its class from the one grading function, so it cannot disagree with the hero,
+       the tile or the table row. With no class the card keeps its own border and the value keeps the
+       body colour, and the unit line names the reason (an absent rMSSD is not a bad one, §∅). */
+    const grade = rmssdGrade(rm, r.expRmssd, r.ageEntered);
+    const word = { ok: 'good', warn: 'warn', bad: 'bad' }[grade.cls];
+    const sev = word ? 'proj-' + word : '';
+    const vc = word ? 'proj-val-' + word : '';
     const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
@@ -535,7 +527,7 @@
       `<div class="proj-card ${sev}">` +
       `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span>` +
       `<span class="proj-badge proj-good">validated</span></div>` +
-      `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)${r.ageEntered ? '' : ' · vs ≥30 ms, age not entered'}</div></div>` +
+      `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone) · ${grade.tier}</div></div>` +
       `<div class="proj-waterfall">` +
       f('SDNN', 'norm 50–100 ms', sd, 'ms', sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +
       f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
@@ -664,6 +656,6 @@
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, rmssdHero, hrvTrend };
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, renderHrvBench, onInput, toggle, rmssdGrade, hrvTrend };
   Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle });
 })(window);

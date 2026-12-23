@@ -677,6 +677,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const SPEC_ROWS = new Set('Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu'.split('|'));
   const FAMILY_ONLY = new Set(['blanking-span', 'clock-seam', 'blanking-span-and-clock-seam']);
   const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(FAMILY_ONLY.has(r.hrvAbsentReason) && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
+  /* One rMSSD grade for the page: `ECGProfile.rmssdGrade` gives a class, or the reason for no class.
+     A page without the profile module has no reference, so it has no colour either. */
+  const rmGrade = (r, v) =>
+    window.ECGProfile && window.ECGProfile.rmssdGrade
+      ? window.ECGProfile.rmssdGrade(v, r.expRmssd, r.ageEntered)
+      : { value: v == null ? null : v, cls: 'neutral', tier: 'Not graded · no age reference' };
   const hrvWhy = (r, v, sub, label) =>
     (v == null || !isFinite(v)) && hrvFamilyWhy(r, label)
       ? 'unmeasured · ' + hrvFamilyWhy(r, label)
@@ -800,6 +806,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       : _nEpScored == null || _nEpRefused == null
         ? 'bpm · median · windows not counted'
         : 'bpm · median of ' + _nEpScored + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
+    const _rmTile = rmGrade(r, r.dispRm);
     const items = personalized.concat([
       /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
@@ -810,8 +817,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         l: 'rMSSD' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispRm, 'ms'),
         hv: r.dispRm,
-        sub: _basisSub + (r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good'),
-        s: r.ageEntered && r.expRmssd ? (r.dispRm == null ? 'neutral' : r.dispRm >= r.expRmssd ? 'ok' : r.dispRm > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.dispRm, 30, 20)
+        sub: _basisSub + _rmTile.tier,
+        s: _rmTile.cls
       },
       {
         l: 'SDNN' + (_epMed ? ' (med)' : ''),
@@ -2114,6 +2121,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function renderTable(r) {
     const insuf = (st) => (r.tier === 'ultra-short' ? 'neutral' : st);
     const D = r.morph ? r.morph.delin : null;
+    /* The rMSSD row grades the whole record. `lnrmssd` is the log of the displayed rMSSD, so its row
+       takes the class of that one. Both show the age reference, or a dash when there is none. */
+    const _rmRow = rmGrade(r, r.rmssd);
+    const _lnRow = rmGrade(r, r.dispRm);
+    const _hasRef = !!(r.ageEntered && r.expRmssd > 0);
+    const _rmRef = _hasRef ? '≥' + r.expRmssd : '—';
+    const _lnRef = _hasRef ? '≥' + Math.log(r.expRmssd).toFixed(2) : '—';
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
       ['Tier', r.tier, '—', '—', 'neutral', r.tierMsg],
@@ -2237,7 +2251,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average NN interval'],
       ['Median RR', r.medianRR, 'ms', '—', 'neutral', '50th percentile'],
       ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '≥50', r.longRec ? 'neutral' : insuf(sc(r.sdnn, 50, 30)), r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
-      ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', '≥30', sc(r.rmssd, 30, 20), r.rmssd == null ? 'No successive pair was measured' : 'Parasympathetic HRV'],
+      ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Parasympathetic HRV · ' + _rmRow.tier],
       ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Beat-to-beat variability'],
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
@@ -2287,7 +2301,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['HF nu', r.hfnu, 'nu', '40–60', 'neutral', 'HF normalized'],
       ['LF nu', r.lfnu, 'nu', '40–60', 'neutral', 'LF normalized'],
       ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 10 && r.respRate <= 22 ? 'ok' : 'neutral', r.respRateReason || 'EDR — HF spectral peak'],
-      ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness'],
+      ['ln(rMSSD)', r.lnrmssd, '—', _lnRef, _lnRow.cls, 'Natural log of rMSSD · ' + _lnRow.tier],
       ['Tri index', r.triIdx, '—', '≥15', r.triIdx >= 15 ? 'ok' : r.triIdx >= 9 ? 'warn' : 'bad', 'HRV triangular index'],
       ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the NN histogram'],
       [
