@@ -1757,7 +1757,15 @@ import './glucodex-profile.js';
           (r.profile && r.profile.diab != null ? r.profile.diab : 'diabetes not set') +
           ')'
       ],
-      ['Stability score', r.stabilityScore, '0–100', '≥65', r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad', 'TIR + CV + hypo composite'],
+      // ∅ `null >= 65` is false, so an absent score needs its own arm, or it reads as a failed one
+      [
+        'Stability score',
+        r.stabilityScore == null ? '—' : r.stabilityScore,
+        '0–100',
+        '≥65',
+        r.stabilityScore == null ? 'neutral' : r.stabilityScore >= 65 ? 'ok' : r.stabilityScore >= 50 ? 'warn' : 'bad',
+        'TIR + CV + hypo composite' + (r.stabilityScore == null ? ' · not scored, because Time in Range or CV is absent' : '')
+      ],
       /* Metabolic age row REMOVED 2026-06-21 (external-review WP-A) */
       ...(r.gmiCheck
         ? [

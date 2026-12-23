@@ -1731,6 +1731,18 @@
       var th2 = els.tblBody.innerHTML;
       var at2 = th2.indexOf('Dawn phenomenon');
       T.ok('CONTROL · a measured no-rise is still graded Good', at2 >= 0 && th2.slice(at2, th2.indexOf('</tr>', at2)).indexOf('\u2705 Good') >= 0);
+      /* The Stability Score row. `null >= 65` is false, so an absent score read as “Concern”. */
+      var stRow = function (v) {
+        var rS = fixture();
+        rS.stabilityScore = v;
+        cap.renderTable(rS);
+        var h = els.tblBody.innerHTML;
+        var i = h.indexOf('Stability score');
+        return i < 0 ? '' : h.slice(i, h.indexOf('</tr>', i));
+      };
+      T.ok('an absent Stability Score prints the em dash with no grade', /<td class="neutral">\u2014<\/td>/.test(stRow(null)) && !/Concern|null/.test(stRow(null)), stRow(null));
+      T.ok('…and the row says why', /not scored, because Time in Range or CV is absent/.test(stRow(null)), stRow(null));
+      T.ok('CONTROL · a measured 0 is a score, and it reads as a concern', /<td class="bad">0<\/td>/.test(stRow(0)) && !/not scored/.test(stRow(0)), stRow(0));
 
       /* 8 · THE SELF-INGEST REVIEW (glucodex-app.js:275/292/294). Three null-arm drops: the conf token,
          a measured 0 printed as absent, and a 0 % below-range band printed as absent. */
@@ -78454,6 +78466,7 @@
         'no-adjacent-measured-pair',
         'no-reading-in-grade-domain',
         'mean-or-sd-absent',
+        'time-in-range-or-cv-absent',
         'not-finite',
         'no-meal-markers',
         'no-meal-cleared-the-window-floor'
@@ -79192,6 +79205,69 @@
       T.eq('…on insulin the goal tightens to 4 %', rT.hypoGoal, 4);
       T.eq('…basis insulin', rT.hypoGoalBasis, 'insulin');
       T.eq('CONTROL · a stated therapy reads as stated in the sidecar', rT.profile._origins.dxTherapy, 'you');
+
+      /* ── A TERM THAT NOBODY MEASURED GIVES NO SCORE ────────────────────────────────────────────
+         JavaScript reads null as 0. A record with no readings scored 45, and an absent CV took the
+         full 100 of its term. The lab check did the same: `null − 7` read as a GMI 7 points too low. */
+      P._setStore(mk());
+      P.setManual('a1c', 7.0);
+      var with_ = function (ch) {
+        return env.GLUProfile.personalize(Object.assign(rec(), ch));
+      };
+      var none = { tbr2: null, tbr1: null, tir: null, tar1: null, tar2: null };
+      var rEmpty = with_({ tir: none, cv: null, mean: null, gmi: null });
+      T.eq('a record with no readings has no Stability Score', JSON.stringify(rEmpty.stabilityScore), 'null');
+      T.eq('…and names the reason', rEmpty.absentReasons.stabilityScore, 'time-in-range-or-cv-absent');
+      T.eq('…and gets no GMI check and no calibration against the lab A1c', JSON.stringify([rEmpty.gmiCheck, rEmpty.calib]), '[null,null]');
+      var rNoCv = with_({ cv: null, tir: { tir: 80, tbr1: 0, tbr2: 0 } });
+      T.eq('an absent CV alone gives no score (it scored 89)', JSON.stringify([rNoCv.stabilityScore, rNoCv.absentReasons.stabilityScore]), '[null,"time-in-range-or-cv-absent"]');
+      T.eq('an absent low share gives no score', with_({ tir: { tir: 80, tbr1: null, tbr2: 0 } }).stabilityScore, null);
+      T.eq('…in each of its two bands', with_({ tir: { tir: 80, tbr1: 0, tbr2: null } }).stabilityScore, null);
+      var rFull = with_({ cv: 45, tir: { tir: 80, tbr1: 0, tbr2: 0 }, absentReasons: { jIndex: 'not-finite' } });
+      T.eq('CONTROL · a measured record keeps its score', rFull.stabilityScore, 62);
+      T.eq('CONTROL · …with no reason of its own, and the reasons of the engine stay', JSON.stringify(rFull.absentReasons), '{"jIndex":"not-finite"}');
+      T.eq('CONTROL · …and its GMI check and calibration', [rFull.gmiCheck.delta, rFull.calib.sensorMean].join(' '), '-0.2 170');
+      T.eq('CONTROL · a measured CV of 0 and a measured low share of 0 are measurements', with_({ cv: 0, tir: { tir: 100, tbr1: 0, tbr2: 0 } }).stabilityScore, 100);
+      rEmpty.tir = { tir: 80, tbr1: 0, tbr2: 0 };
+      rEmpty.cv = 45;
+      /* BOTH EXPORTS OF THE SAME RECORD, WITH AND WITHOUT ITS CV. The engine refuses a record with under
+         six usable readings, so a recording cannot give an absent CV today. The leg clears the CV of an
+         engine result: that is the state the guard exists for. */
+      var GX = env.GLUDSP || (env.GlucoDex && env.GlucoDex._bare) || env.GlucoDex,
+        busOf = env.GlucoDex && (env.GlucoDex.buildNodeExport || (env.GlucoDex._bare && env.GlucoDex._bare.buildNodeExport));
+      var wired = !!(GX && GX.glucoComputeResult && GX.glucoBuildSummaryExport && busOf);
+      T.ok('the GlucoDex engine is wired into this lane', wired);
+      if (wired) {
+        var road = function (clearCv) {
+          var vals = [110, 120, 130, 115, 118, 122, 128, 111, 109, 117, 121, 125],
+            t0 = Date.UTC(2026, 6, 13, 0, 0, 0);
+          var r = GX.glucoComputeResult(
+            {
+              tMs: vals.map(function (_, i) {
+                return t0 + i * 300000;
+              }),
+              vMgdl: vals,
+              unit: 'mg/dL',
+              t0Ms: t0
+            },
+            {}
+          );
+          if (clearCv) r.cv = null;
+          env.GLUProfile.personalize(r);
+          var bus = busOf(r, {}).glucose;
+          return [bus.stabilityScore, (bus.absentReasons || {}).stabilityScore, GX.glucoBuildSummaryExport(r, {})];
+        };
+        var one = road(true),
+          many = road(false);
+        T.eq('the bus export gives null and the reason', JSON.stringify(one.slice(0, 2)), '[null,"time-in-range-or-cv-absent"]');
+        T.ok('…and the summary export gives null', /"glycemicStabilityScore":null/.test(JSON.stringify(one[2])));
+        T.ok(
+          'CONTROL · the measured record exports a number in both, and no reason',
+          typeof many[0] === 'number' && many[1] === undefined && /"glycemicStabilityScore":\d/.test(JSON.stringify(many[2])),
+          JSON.stringify(many.slice(0, 2))
+        );
+      }
+      T.ok('a second call on a record that now has its terms drops the old reason', !('stabilityScore' in env.GLUProfile.personalize(rEmpty).absentReasons));
 
       /* ── THE RENDERS ─────────────────────────────────────────────────────────────────────────
          The hero disclosure, the KPI card, the daily table and the QTc row all sit behind a DOM this
@@ -178176,7 +178252,7 @@
       var GS = (env.srcHtml || {})['GlucoDex.src.html'] || '';
       T.eq('GlucoDex · each link to the hero names the headline, in the sidebar and on the phone', (GS.match(/href="#heroTop"[^\n]*Time in Range<\/a>/g) || []).length, 2);
       T.eq('GlucoDex · …and no link says Stability', (GS.match(/href="#heroTop"[^\n]*Stability/g) || []).length, 0);
-      T.ok('GlucoDex · the Full Metrics Table keeps it', /\['Stability score', r\.stabilityScore/.test(GA));
+      T.ok('GlucoDex · the Full Metrics Table keeps it', /'Stability score',\s+r\.stabilityScore/.test(GA));
     });
 
     /* ── CLAUDE.md §👥.4 option 3 — an `EXIT=` sentinel dies WITH its writer (residue

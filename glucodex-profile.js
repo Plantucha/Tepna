@@ -175,8 +175,11 @@
   }
 
   // ─── Glycemic Stability score (TIR + CV + hypo) ────────────────────────────────
+  /* ∅ A term that nobody measured gives no score. JavaScript reads null as 0, so a record with no
+     readings scored 45, and a record with one reading took the full 100 for its absent CV. */
   function stabilityScore(r) {
     const tir = r.tir.tir;
+    if (tir == null || r.cv == null || r.tir.tbr1 == null || r.tir.tbr2 == null) return null;
     const cvScore = clamp(100 - (r.cv - 25) * 3, 0, 100); // CV 25→100 · 36→67 · 45→40
     const hypo = r.tir.tbr1 + r.tir.tbr2;
     const hypoPenalty = Math.min(28, hypo * 5);
@@ -212,7 +215,7 @@
     const hypoGoalBasis = hypoGoal == null ? 'unstated' : onInsulin ? 'insulin' : 'non-insulin';
     // GMI vs lab A1c validation (the family self-vs-device check)
     let gmiCheck = null;
-    if (p.a1c > 0) {
+    if (p.a1c > 0 && r.gmi != null) {
       const d = +(r.gmi - p.a1c).toFixed(1);
       gmiCheck = { lab: p.a1c, gmi: r.gmi, delta: d, agree: Math.abs(d) <= 0.5 };
     }
@@ -220,7 +223,7 @@
     // the lab A1c implies (ADAG eAG = 28.7·A1c − 46.7). Robust to whether an offset is
     // already applied (r.mean is post-shift; back it out with r.biasOffset).
     let calib = null;
-    if (p.a1c > 0) {
+    if (p.a1c > 0 && r.mean != null) {
       const labEAG = 28.7 * p.a1c - 46.7;
       /* ∅ a null offset means NO shift was applied, so backing out 0 is the arithmetic truth here.
          The reported field below stays null, because 0 mg/dL applied and nothing applied are not the
@@ -243,7 +246,14 @@
     const compFrac = r.activeMin > 0 ? r.compMin / (r.activeMin + r.compMin) : 0;
     const dataQualityConf = +Math.max(0.4, Math.min(1, r.pctActive / 100 - compFrac * 1.5 + 0.08)).toFixed(2);
     const dqLabel = dataQualityConf >= 0.85 ? 'high' : dataQualityConf >= 0.65 ? 'moderate' : 'low';
+    /* The reason goes in the one channel that both exports publish. A copy, so a second call with a
+       new profile leaves no old key. */
+    const score = stabilityScore(r);
+    const absentReasons = Object.assign({}, r.absentReasons);
+    delete absentReasons.stabilityScore;
+    if (score == null) absentReasons.stabilityScore = 'time-in-range-or-cv-absent';
     Object.assign(r, {
+      absentReasons,
       profile: p,
       tgtLo,
       tgtHi,
@@ -251,7 +261,7 @@
       hypoGoal,
       hypoGoalInForce,
       hypoGoalBasis,
-      stabilityScore: stabilityScore(r),
+      stabilityScore: score,
       gmiCheck,
       expGMI: expectedGMI(p.diab),
       dataQualityConf,
