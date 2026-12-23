@@ -158,7 +158,7 @@
      computeHash is manifestHash's projection restricted to the export's COMPUTE CLOSURE: every inlined
      asset that can reach compute(). Then:
 
-         render / CSS / app copy  →  manifestHash moves, computeHash STABLE  →  export-inert, PROVEN
+         render / CSS / listed app →  manifestHash moves, computeHash STABLE  →  export-inert, PROVEN
          DSP / clock / export / registry edit  →  BOTH move  →  re-verification owed
 
      THE CLOSURE IS A DENYLIST, ON PURPOSE — and this is the load-bearing design choice. An ALLOWLIST of
@@ -174,7 +174,17 @@
     /\.css$/i, // stylesheets — cannot reach compute()
     /^inline:style:/, // the bundle's inline <style> shells
     /-render\.js$/, // <node>-render.js — DOM painting
-    /-app\.js$/, // <node>-app.js — host/event wiring
+    /* <node>-app.js — host and event wiring. Each app is named, and there is no `-app.js` suffix: a suffix
+       is a claim about each app, and it was false for two. `pulsedex-app.js` and `ecgdex-app.js` are
+       deliberately ABSENT, so they are in the closure (found 2026-12-22):
+         · `pulsedex-app.js` assembles `lastResult` in its own compute body and gives it to
+           `pdBuildNodeExport`. The page does not call `pdComputeResult`.
+         · `ecgdex-app.js` holds the source of the worker (`WORKER_SRC`) that parses each ECG line into
+           the samples. The headless road uses `ECGDSP.parseECG`, a different parser.
+       An edit there moved the file that a user downloads, and computeHash did not move. A new app that is
+       not on this list is in the closure too. */
+    /^(?:oxy|hrv|gluco|ppg|cpap|eeg|motion|over)dex-app\.js$/,
+    /^(?:integrator|data-unifier|resp-acc-analysis)-app\.js$/,
     /* The one `*-overview.js` module, inlined into `PulseDex.html` alone. It is pinned by its EXACT
        NAME and not by an `-overview.js` suffix: a suffix is a claim about modules that do not exist
        yet, and F14 is what such a claim costs. An unnamed future overview module keeps failing CLOSED.
@@ -376,26 +386,23 @@
             inNames = Object.keys(ih),
             bad = null,
             miss = null;
+          /* Read EVERY input. A changed file is a failure, also when a different input is absent. A loop
+             that stops at the first absent file lets the order of the list decide the verdict. */
           for (var i = 0; i < inNames.length; i++) {
             var f = inNames[i],
               now = fileHashes[f];
             if (now == null) {
-              miss = f;
-              break;
-            }
-            if (now !== ih[f]) {
-              bad = f;
-              break;
-            }
+              if (miss == null) miss = f;
+            } else if (now !== ih[f] && bad == null) bad = f;
           }
-          if (miss) {
-            status = 'input-absent';
-            detail = 'input ' + miss + ' not available';
-            absent++;
-          } else if (bad) {
+          if (bad) {
             status = 'input-drift';
             detail = 'input ' + bad + ' changed (' + fileHashes[bad] + ' \u2260 ' + ih[bad] + ')';
             fail++;
+          } else if (miss) {
+            status = 'input-absent';
+            detail = 'input ' + miss + ' not available';
+            absent++;
           } else {
             status = 'reproducible';
             detail = inNames.length + ' input(s) + output pinned @ ' + rec.manifestHash;
