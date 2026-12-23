@@ -78,7 +78,7 @@ function selftest() {
     said = e.message;
   }
   eq('a relative path is refused by name', said, `${TRIO_ENV} must be an absolute path, and it is "uploads/trio"`);
-  console.log(`\ntrio-dir selftest: ${n - fail}/${n} passed`);
+  console.log(fail ? `\n${fail} of ${n} selftests failed` : `\nall ${n} selftests passed`);
   return fail === 0;
 }
 
