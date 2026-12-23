@@ -599,14 +599,15 @@
   /* ── load bundled sample exports from uploads/ (verification convenience) ─
      These MUST be git-tracked synthetic exports, never the author's real recordings —
      a demo that names a gitignored path 404s in every clone/deploy (CPAP-REAL-CORPUS
-     -FOLLOWUPS-II §3; gate: dex-tests.js "Demo-inputs"). The two trio/ node-exports below
-     are same-night (2026-06-12) synthetic ECG+Oxy, so the demo produces a real same-night
-     fusion finding. */
+     -FOLLOWUPS-II §3; gate: dex-tests.js "Demo-inputs"). The two files below are one made-up
+     night: tools/gen-ecg-night-pair.mjs builds the ECG half on the timeline of the synthetic SpO2
+     night, so the demo confirms all four desaturations. Until 2026-12-22 the demo read
+     uploads/trio/2026-06-12/, which this comment called synthetic and which is a recorded night. */
   function bindSamples() {
     var b = $('loadSamples');
     if (!b) return;
     b.addEventListener('click', function () {
-      var files = ['uploads/trio/2026-06-12/ECGDex_2026-06-12.node-export.json', 'uploads/trio/2026-06-12/OxyDex_2026-06-12.node-export.json'];
+      var files = ['uploads/synthetic_ecg_night.node-export.json', 'uploads/OxyDex_synthetic_ecg_paired_summary.json'];
       var pending = files.length;
       files.forEach(function (path) {
         fetch(path)
