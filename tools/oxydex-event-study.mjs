@@ -370,7 +370,7 @@ export function judgeMetric(a, read, gates, role = 'primary') {
 export function judgeFamily(set, family, metrics, found, moved = false) {
   const expected = SETS[set].expected,
     scored = metrics.length ? Math.max(...metrics.map((m) => m.a.n)) : 0,
-    eligible = Math.max(expected, found || 0),
+    eligible = found ? Math.max(expected, found) : expected,
     base = { set, family, scored, eligible, metrics };
   if (!found) return { ...base, status: 'NOT_RUN', reason: 'the set ' + set + ' was not read' };
   const by = (s) => metrics.filter((m) => m.j.status === s);
