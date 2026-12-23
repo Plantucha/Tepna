@@ -96,7 +96,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">pulsedex-overview.js</span><span class="ftag">Render · UI</span></div>
-              <div class="fdesc">The hero overview: ANS-age + VO₂max/BP projections, body-composition profile, and the key-metrics summary block (HRVDex-matched).</div>
+              <div class="fdesc">The hero overview: rMSSD hero, VO₂max projection, body-composition profile, and the key-metrics summary block (HRVDex-matched).</div>
             </div>
         </div>
       </div>
@@ -131,7 +131,7 @@
         <div class="pstep"><div><h4>Load RR or Welltory CSV</h4><p>Drop a beat-to-beat RR file or a Welltory export. PulseDex auto-classifies the recording type.</p><div class="pf"><b>pulsedex-app.js → ingest</b></div></div></div>
         <div class="pstep"><div><h4>Stamp + correct beats</h4><p>Timestamps become floating tMs; ectopic/missed beats are detected and corrected before any HRV is computed.</p><div class="pf"><b>parseTimestamp() + artifact correction</b></div></div></div>
         <div class="pstep"><div><h4>Compute the HRV suite</h4><p>Time-domain, Lomb–Scargle frequency-domain (handles uneven sampling), Poincaré, DFA α1, SampEn, fragmentation and PRSA — all from real RR.</p><div class="pf"><b>pulsedex-dsp.js → calculate()</b></div></div></div>
-        <div class="pstep"><div><h4>Render + personalize</h4><p>Render draws KPIs, ANS bars and tables; the overview projects ANS-age / VO₂max against the user profile. Edits re-derive live via reRender().</p><div class="pf"><b>pulsedex-render.js + overview.js</b></div></div></div>
+        <div class="pstep"><div><h4>Render + personalize</h4><p>Render draws KPIs, ANS bars and tables; the overview projects VO₂max against the user profile. Edits re-derive live via reRender().</p><div class="pf"><b>pulsedex-render.js + overview.js</b></div></div></div>
         <div class="pstep"><div><h4>Emit onto Ganglior</h4><p>Export the node-export JSON so the Integrator can fuse PulseDex HRV with oximetry and glucose.</p><div class="pf"><b>ganglior.node-export</b></div></div></div>
     </div>
   </section>
@@ -160,7 +160,7 @@
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
-          <span class="exs">ANS-age · VO₂max · BP proxies</span>
+          <span class="exs">VO₂max</span>
         </div>
     </div>
   </section>
@@ -173,7 +173,7 @@
     <div class="notes">
         <div class="note info"><h4>Optical PPI under motion<span class="tagi">note</span></h4><p>When fed wrist-optical pulse intervals, accuracy drops under movement. ECG RR is the more precise source; PulseDex flags low-quality stretches.</p></div>
         <div class="note good"><h4>Real RR → real HRV<span class="tagi">by design</span></h4><p>Because the input is true beat-to-beat timing, the core HRV family is graded <b>validated</b> — the key distinction from OxyDex’s pulse-rate proxies.</p></div>
-        <div class="note warn"><h4>Estimates are estimates<span class="tagi">caution</span></h4><p>ANS-age, VO₂max and BP are <b>heuristic</b> projections from HRV — useful as a personal trend, not a clinical value.</p></div>
+        <div class="note warn"><h4>Estimates are estimates<span class="tagi">caution</span></h4><p>VO₂max is a <b>heuristic</b> projection from resting HR and HRV — useful as a personal trend, not a clinical value.</p></div>
         <div class="note info"><h4>Uneven sampling handled<span class="tagi">note</span></h4><p>Frequency-domain HRV uses Lomb–Scargle, so it tolerates the irregular spacing inherent to a beat series rather than forcing resampling.</p></div>
     </div>
   </section>

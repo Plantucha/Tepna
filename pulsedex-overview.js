@@ -2,7 +2,7 @@
  * Copyright 2026 Michal Planicka
  * SPDX-License-Identifier: Apache-2.0
    PulseDex — Overview module (HRVDex-matched)
-   Hero · Projected ANS Age (+VO₂max/BP) · Profile body-composition · Key Metrics
+   Hero (rMSSD) · HRV bench · VO₂max · Profile body-composition · Key Metrics
    Reads the global `lastResult` (r) + `welltoryData` history + profile inputs.
    ════════════════════════════════════════════════════════════════════════ */
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
