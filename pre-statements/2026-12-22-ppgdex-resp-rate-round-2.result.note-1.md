@@ -19,7 +19,7 @@ The result names the scoring tool `tools/breathing-rate-round2.mjs` with SHA-256
 |---|---|---|
 | the run of the result | `7d38c060e` (the same file is at `ea893508e` and `e5cc5a1f2`) | `deedbb5cbdfe90a608340b3ccee87db93cda955a1a7eea75697769b7026cd817` |
 | change 1, after the run | `33b39f4b7` | `01afb48fd8c7cdc256194fdc404f82ba50ea470aa8674701fcde35dff7947655` |
-| change 2, after the run | the commit that adds this note | `52202b52f8b763db6a1625620e05541f2b68d58d1b9e892d3d164248bfc03f2f` |
+| change 2, after the run | `f3fdc3599` | `52202b52f8b763db6a1625620e05541f2b68d58d1b9e892d3d164248bfc03f2f` |
 
 To get the file that ran: `git show 7d38c060e:tools/breathing-rate-round2.mjs | sha256sum`.
 
@@ -40,5 +40,11 @@ The self-test has 34 checks, and all pass. Eight of them are new.
 
 - The estimator, the six lines, the status rule, the seed and the count of draws do not change.
 - The run of the result had 0 records that threw: 90 records opened, 90 rows, and no refusal. Change 2 thus gives the same rows for that run. Each figure of the result stands. This sentence comes from the counts of the run and from the code. It does not come from a second run.
-- The status of the run was PASS, so the repair of the verdict does not change the verdict of the result.
+- The status of the run was PASS. The repair of the verdict thus does not change the verdict of the result.
 - The two hashes of the code under test (`ppgdex-dsp.js` and the tool of round 1) do not change.
+
+## The first text of this note
+
+This text replaces a first text of this note. The first text has SHA-256 `c5ea2108bf429aed3ff75af94b1aeb765805ad9198e93d6eba63fff4c254b498`, and commit `f3fdc3599` holds it with its stamps of 2026-12-23T02:18:58Z. The gate of the writing rules refused one sentence of 21 words in it.
+
+This text differs in three places. That sentence is now two sentences. The table names commit `f3fdc3599` for change 2. This section is new. No hash and no figure differs.
