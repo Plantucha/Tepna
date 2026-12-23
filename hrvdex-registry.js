@@ -165,7 +165,7 @@
       goodDirection: 'up',
       depth: 'basic',
       evidence: 'experimental',
-      cite: 'Read, not computed by HRVDex: the Welltory score from a file, or the readiness score of the node that wrote the import'
+      cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it'
     },
     stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
     energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },

@@ -619,6 +619,17 @@
       _hrvNum(r._stress)
     ].join('|');
   }
+  /* WHOSE SCORE IS IT? A row stored before the owner's ruling of 2026-12-23 can hold the readiness score
+     of a node in `_hrv`. Only a vendor row keeps its score. A row stored before provenance travelled
+     names no source, so the vendor's own columns decide. An import never brought one: the first
+     builds wrote 0 in all six, and later builds wrote null. Thus only a value above 0 shows a vendor
+     row. An old file row with no such value loses its score, because nothing shows whose it is. */
+  const HRV_VENDOR_ONLY = ['_stress', '_energy', '_focus', '_sns', '_psns', '_coherence'];
+  function _hrvVendorRow(r) {
+    if (r._upNode != null) return false;
+    if (r._upReason === 'no-upstream-export') return true;
+    return r._upReason === HRV_PROV_UNKNOWN && HRV_VENDOR_ONLY.some((k) => r[k] > 0);
+  }
   function _seedFromRow(r) {
     const s = { tMs: r._tMs, offsetMin: r._offsetMin == null ? null : r._offsetMin };
     // Preserve absence through persistence: a null transparent field round-trips as null, NOT a
@@ -663,6 +674,7 @@
       r[k] = s[k] == null ? null : s[k];
     });
     if (r._upValidity == null && r._upReason == null) r._upReason = HRV_PROV_UNKNOWN;
+    if (!_hrvVendorRow(r)) r._hrv = null;
     return r;
   }
   // → { ok:true } · { capped:<kept>, total:<n> } · { failed:true }
@@ -972,7 +984,10 @@
       _sns: null,
       _psns: null,
       _coherence: null,
-      _hrv: n(env.personalization && env.personalization.ansReadinessScore),
+      /* The owner removed the readiness score of the nodes (2026-12-23). An old export still holds
+         `personalization.ansReadinessScore`, on a scale that is not the vendor's, so no key of an
+         envelope reaches `_hrv`. */
+      _hrv: null,
       _cv: n(tm.cv),
       /* Beside the values, never inside them: `null` means the numbers stand. A row refused here
          carries the reason through storage (HRV_PROV_FIELDS) and onto the export, so a consumer

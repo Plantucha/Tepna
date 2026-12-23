@@ -282,43 +282,10 @@ function hrvKpiRows(rows) {
 /* The day of the row a tile draws, from the floating `_date` read in UTC (Clock Contract §5). The
    strip draws the latest row of its scope, which can be an older morning, so the tile never says
    "Today" (Tern batch 152 F2). */
-/* The source of a row's HRV Score. Two sources write `_hrv` on different scales: a vendor file brings
-   the vendor's own score, and a node export brings the readiness score of that node. The name comes
-   from an imported file and goes into markup, so only plain name characters pass. A row that records
-   no source says so, and never borrows a name. */
-const HRV_FILE_SOURCE = 'Welltory file';
-function hrvRowSource(r) {
-  const node =
-    r && typeof r._upNode === 'string'
-      ? r._upNode
-          .replace(/[^\w .-]/g, '')
-          .trim()
-          .slice(0, 32)
-      : '';
-  if (node) return node;
-  return r && r._upReason === 'no-upstream-export' ? HRV_FILE_SOURCE : 'source not recorded';
-}
-
-/* A difference between two sources is not a change of the person, so the strip draws no chip for it. */
-function hrvSameSource(a, b) {
-  return hrvRowSource(a) === hrvRowSource(b);
-}
-
-/* One series per source, and each one is smoothed alone. One line through two scales draws a step
-   that no body made. `base` carries the label and the style; `smoothFn` is `smooth` of the page. */
-const HRV_SOURCE_HUES = ['blue', 'orange', 'teal', 'yellow'];
-function hrvSeriesBySource(base, rows, key, smoothFn) {
-  const has = (r) => Number.isFinite(r[key]);
-  const names = [...new Set(rows.filter(has).map(hrvRowSource))].sort((a, b) => (b === HRV_FILE_SOURCE) - (a === HRV_FILE_SOURCE) || (a < b ? -1 : 1));
-  if (!names.length) return [Object.assign({}, base, { data: rows.map(() => null) })];
-  return names.map((name, i) =>
-    Object.assign({}, base, {
-      label: base.label + ' · ' + name,
-      borderColor: rgba(HRV_SOURCE_HUES[i % HRV_SOURCE_HUES.length], 1),
-      data: smoothFn(rows.map((r) => (has(r) && hrvRowSource(r) === name ? r[key] : null)))
-    })
-  );
-}
+/* The HRV Score, Stress and Energy come from one source: the vendor's own file. HRVDex reads them and
+   computes none of them, so each surface that prints one names the vendor. An import from a node
+   brings no score (owner ruling 2026-12-23). */
+const HRV_SCORE_SOURCE = 'Welltory file';
 
 function hrvRowDay(r) {
   const d = r && r._date;
@@ -446,7 +413,7 @@ function renderHero(r, prev) {
   wrap.classList.add('show');
   wrap.innerHTML =
     `<div class="readiness-hero" style="--readiness-color:${cssColor}">` +
-    `<div class="readiness-hero-label">ANS Readiness${score != null ? ' · ' + hrvRowSource(r) : ''}</div>` +
+    `<div class="readiness-hero-label">ANS Readiness${score != null ? ' · ' + HRV_SCORE_SOURCE : ''}</div>` +
     (dateStr ? `<div class="readiness-date-badge">${dateStr}</div>` : '') +
     `<div class="readiness-score">${score != null ? score.toFixed(0) : '—'}</div>` +
     `<div class="readiness-tier">${tier}</div>` +
@@ -468,7 +435,7 @@ function renderHero(r, prev) {
       srbScore.textContent = score != null ? score.toFixed(0) : '—';
       srbScore.style.setProperty('--srb-color', cssColor);
     }
-    if (srbNote) srbNote.textContent = score != null ? tier + ' · ' + hrvRowSource(r) : tier;
+    if (srbNote) srbNote.textContent = score != null ? tier + ' · ' + HRV_SCORE_SOURCE : tier;
     /* The sidebar mirrors the hero's number, and a new surface inherits no badge: the hero wears
        `.ev-corner` and this chip wore nothing, so the same score read as graded in one place and
        ungraded in the other. `.sidebar-readiness-badge` sets no `position`, so a corner disc would
@@ -604,9 +571,9 @@ function renderKPIs(rows) {
     {
       label: 'HRV Score',
       val: r._hrv != null ? r._hrv.toFixed(1) : undefined,
-      sub: hrvRowDay(r) + (r._hrv != null ? ' · ' + hrvRowSource(r) : ''),
+      sub: hrvRowDay(r) + (r._hrv != null ? ' · ' + HRV_SCORE_SOURCE : ''),
       color: kgrade(r._hrv, (x) => (x > 45 ? 'good' : x > 30 ? 'warn' : 'bad')),
-      delta: prev && hrvSameSource(r, prev) ? kdelta(r._hrv, prev._hrv, 1) : null,
+      delta: prev ? kdelta(r._hrv, prev._hrv, 1) : null,
       unit: ''
     },
     {
@@ -628,7 +595,7 @@ function renderKPIs(rows) {
     {
       label: 'Stress',
       val: r._stress != null ? r._stress.toFixed(0) : undefined,
-      sub: r._stress != null ? hrvRowSource(r) : 'no score in this row',
+      sub: r._stress != null ? HRV_SCORE_SOURCE : 'no score in this row',
       color: kgrade(r._stress, (x) => (x < 45 ? 'good' : x < 65 ? 'warn' : 'bad')),
       delta: prev ? kdelta(r._stress, prev._stress, 0) : null,
       unit: '',
@@ -637,7 +604,7 @@ function renderKPIs(rows) {
     {
       label: 'Energy',
       val: r._energy != null ? r._energy.toFixed(0) : undefined,
-      sub: r._energy != null ? hrvRowSource(r) : 'no score in this row',
+      sub: r._energy != null ? HRV_SCORE_SOURCE : 'no score in this row',
       color: kgrade(r._energy, (x) => (x > 55 ? 'good' : x > 35 ? 'warn' : 'bad')),
       delta: prev ? kdelta(r._energy, prev._energy, 0) : null,
       unit: ''
@@ -1216,7 +1183,7 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'Divergence', data: Sf((r) => r.d_se_div), borderColor: rgba('yellow', 0.6), borderDash: [4, 2], fill: false }
   ]);
   mkChart('ch_hrv_sdnn', labs, [
-    ...hrvSeriesBySource({ label: 'HRV Score', fill: false }, rows, '_hrv', (a) => smooth(a, sm)),
+    { label: 'HRV Score' + ' · ' + HRV_SCORE_SOURCE, data: S('_hrv'), borderColor: rgba('blue', 1), fill: false },
     { label: 'SDNN (ms)', data: S('_sdnn'), borderColor: rgba('purple', 1), fill: false }
   ]);
   mkChart(
