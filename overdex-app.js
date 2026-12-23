@@ -197,7 +197,9 @@
           (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') +
           ' ' +
           (a.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
-          ' the other nodes. The fusion moved its events by that amount before it compared anything (' +
+          /* A readback compares the device with the capture host. No other node takes part. */
+          (readback ? ' the capture host' : ' the other nodes') +
+          '. The fusion moved its events by that amount before it compared anything (' +
           how.join(', ') +
           '). ' +
           pairSaid +

@@ -93891,6 +93891,18 @@
                 /Fix the device clock\.$/.test(_rb1[0]),
               _rb1.join(' | ')
             );
+            /* Avocet #21106 · A READBACK COMPARES THE DEVICE WITH THE CAPTURE HOST. No other node takes part. */
+            T.ok(
+              'OV-2 A1 · a readback shift is BEHIND the capture host, not the other nodes',
+              _rb1.length === 1 && /runs 5\.0 min BEHIND the capture host\. The fusion moved/.test(_rb1[0]) && !/the other nodes/.test(_rb1[0]),
+              _rb1.join(' | ')
+            );
+            var _rbFit = _ovApplied({ findings: [], applied: [{ node: 'CPAPDex', offsetSec: -3600, source: 'pooled', spreadSec: 20 }] });
+            T.ok(
+              'OV-2 A1 control · a fitted shift still compares with the other nodes',
+              _rbFit.length === 1 && /60\.0 min AHEAD OF the other nodes\. The fusion moved/.test(_rbFit[0]) && !/capture host/.test(_rbFit[0]),
+              _rbFit.join(' | ')
+            );
             var _rb2 = _ovApplied({ findings: [{ node: 'OxyDex', offsetSec: 290, againstNodes: ['ECGDex', 'MotionDex'], peakOverFloor: 9 }, _rbF], applied: [_rbA] });
             T.ok(
               'OV-2 A1 · a later readback finding does not overwrite the pairwise finding of the same node',
