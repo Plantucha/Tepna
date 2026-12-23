@@ -167324,6 +167324,20 @@
       );
       var short = F(rec(firmware(4), { epochs: epochs.slice(0, 1), deviceRR: firmware(4).slice(0, 300) }));
       T.eq('∅ a recording with no rows 5 minutes away has no floor', short.pts[0].absMs + ' ' + short.pts[0].wrongAbsMs, '4 null');
+      T.ok(
+        'the first window has one side for its floor, and a window between two has both',
+        plus.pts[0].nWrongPair >= 0.6 * plus.pts[0].nSelf && plus.pts[0].nWrongPair <= plus.pts[0].nSelf && plus.pts[2].nWrongPair > plus.pts[2].nSelf,
+        col(plus, 'nWrongPair') + ' | ' + col(plus, 'nSelf')
+      );
+      // the firmware holds one minute of the first window and nothing after minute 10: too few pairs for a floor
+      var sparse = F(
+        rec(
+          firmware(4, function (i) {
+            return (tt[i] > 75 && tt[i] < 290) || tt[i] > 600;
+          })
+        )
+      ).pts[1];
+      T.eq('∅ a floor from one minute of other beats is no floor', [sparse.absMs, sparse.wrongAbsMs, sparse.nWrongPair].join(' '), '4  0');
       T.eq('∅ a window with no difference has no floor', String(hole.pts[2].wrongAbsMs), 'null');
 
       // a mask that is absent, or that has another length, cannot say which interval is a measurement
@@ -167350,7 +167364,7 @@
       T.eq(
         '∅ a refused epoch keeps its place, with no value and its own reason',
         JSON.stringify(seam.pts[3]),
-        JSON.stringify({ tMs: t0 + 900000, nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, wrongAbsMs: null, reason: 'clock-seam' })
+        JSON.stringify({ tMs: t0 + 900000, nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, wrongAbsMs: null, nWrongPair: null, reason: 'clock-seam' })
       );
       T.eq('and the other five keep their value', seam.pts.length + ' ' + col(seam, 'absMs'), '6 4,4,4,null,4,4');
       var both = F(

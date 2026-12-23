@@ -2409,7 +2409,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       (b.scored
         ? '<p class="fc-note">' +
           (b.wrongAbsMs == null
-            ? 'No window had firmware intervals from 5 minutes away, so the card cannot say what a wrong match gives.'
+            ? 'No window had enough matched firmware intervals from 5 minutes away, or the file holds none there. The card cannot say what a wrong match gives.'
             : 'The same fit against firmware intervals from 5 minutes away gives ' + esc(ms(b.wrongAbsMs)) + '. Those are other beats, so a typical difference near that value shows no agreement.') +
           '</p>'
         : '') +

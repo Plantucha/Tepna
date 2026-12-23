@@ -1157,7 +1157,17 @@ function _beatIntervalSeries(json, node) {
       return p && num(p.tMs) != null;
     })
     .map(function (p) {
-      return { tMs: p.tMs, nSelf: num(p.nSelf), nDev: num(p.nDev), nPair: num(p.nPair), diffMs: num(p.diffMs), absMs: num(p.absMs), wrongAbsMs: num(p.wrongAbsMs), reason: p.reason || null };
+      return {
+        tMs: p.tMs,
+        nSelf: num(p.nSelf),
+        nDev: num(p.nDev),
+        nPair: num(p.nPair),
+        diffMs: num(p.diffMs),
+        absMs: num(p.absMs),
+        wrongAbsMs: num(p.wrongAbsMs),
+        nWrongPair: num(p.nWrongPair),
+        reason: p.reason || null
+      };
     });
   if (!ep.pts.length) return { night: night, reason: ep.reason || 'no-window-in-export' };
   // A window with no date has no place on the graph, but it stays in the count of windows.
