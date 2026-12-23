@@ -47879,6 +47879,11 @@
         });
         return out;
       }
+      T.eq(
+        'the report puts a dormant entry on its own list and skips one with no grade',
+        entriesWithNoCard({ paired: { carded: 1 } }, { carded: { evidence: 'measured' }, parked: { evidence: 'emerging', dormant: true }, bare: { evidence: 'measured' }, ungraded: {} }),
+        { entries: 3, paired: 1, dormant: ['parked'], live: ['bare'] }
+      );
 
       T.ok('engine exposes BADGE_CSS', !!engineCss, engineCss ? '' : 'MetricRegistry.BADGE_CSS missing');
       T.ok('dex-badges.css provided', mirrorCss != null);
