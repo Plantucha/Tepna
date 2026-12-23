@@ -135,6 +135,14 @@ def test_runs_counts_the_longest_false_run_and_isolated_misses_skipping_none():
     assert H._runs([True, False]) == (1, 1, 1), "a trailing single miss is isolated"
 
 
+def test_an_isolated_miss_before_a_hole_is_still_counted_after_the_hole():
+    """Osprey #20330 S1. One miss, an answer, one miss, then a hole and one more miss: three isolated
+    misses. A count that the hole sets, where it must add, forgets the miss that closed before the
+    hole and gives 2."""
+    at = [0, 60_000, 120_000, 120_000 + H.RUN_BREAK_MS + 1]
+    assert H._runs([False, True, False, False], at) == (1, 3, 3)
+
+
 def test_every_probe_answered_is_PASS_over_every_radio():
     v = ok(
         H.verdict_object(
@@ -742,3 +750,59 @@ def test_the_no_determinable_probe_reason_counts_probes_not_marker_rows():
     v = ok(H.verdict_object(_rows([None]) + markers), "UNKNOWN")
     assert v["reason"].startswith("1 radio(s) probed 1 time(s) and no probe was determinable"), v["reason"]
     assert v["result"]["polls"] == 1 and v["result"]["unenumerated_polls"] == 3, v["result"]
+
+
+# ── a hole ends a run of misses (board #19406, U24-4) ───────────────────────────────────────────────
+def test_a_run_of_misses_does_not_continue_across_a_hole_in_time():
+    gap = H.RUN_BREAK_MS
+    assert gap == 300_000
+    assert H._runs([False, False], [0, 60_000]) == (2, 0, 2)
+    assert H._runs([False, False], [0, gap]) == (2, 0, 2), "at the bound the run still holds"
+    assert H._runs([False, False], [0, gap + 1]) == (1, 2, 2)
+    assert H._runs([False, None, False], [0, 60_000, 120_000]) == (2, 0, 2), "a near None keeps the run"
+    assert H._runs([False, False, False], [0, 60_000, 60_000 + gap + 1]) == (2, 1, 3)
+    assert H._runs([False, False, False], [0, gap + 1, gap + 60_001]) == (2, 1, 3)
+    assert H._runs([False, True, False], [0, 60_000, 2 * gap]) == (1, 2, 2)
+    # the bound is from the False before, not from the start of the run
+    assert H._runs([False, False, False], [0, gap - 1, 2 * gap - 2]) == (3, 0, 3)
+
+
+def test_two_misses_with_the_radio_off_the_bus_between_them_are_two_isolated_misses():
+    """A miss, 358 polls with the radio off the bus, a miss: this read FAIL with a run of 2."""
+    rows = _rows([True, False]) + [
+        H.parse_row(H.row(T0 + (2 + i) * 60_000, "", PIN, True, None, None, None)) for i in range(358)
+    ]
+    rows += [
+        H.parse_row(H.row(T0 + (360 + i) * 60_000, "hci0", PIN, True, True, f, 10)) for i, f in enumerate([False, True])
+    ]
+    v = ok(H.verdict_object(rows), "SHORTFALL")
+    r = v["result"]["radios"][PIN]
+    assert (r["longest_run"], r["isolated_misses"], r["unanswered"], r["absent_polls"]) == (1, 2, 2, 358)
+
+
+def test_two_misses_with_no_row_for_six_hours_between_them_are_two_isolated_misses():
+    rows = [H.parse_row(H.row(T0 + t, "hci0", PIN, True, True, False, 10)) for t in (0, 6 * 3_600_000)]
+    v = ok(H.verdict_object(rows), "SHORTFALL")
+    assert v["result"]["radios"][PIN]["isolated_misses"] == 2
+
+
+def test_two_adjacent_misses_still_fail():
+    assert ok(H.verdict_object(_rows([True, False, False, True])), "FAIL")["result"]["radios"][PIN]["longest_run"] == 2
+
+
+# ── a poll that read no MAC opens no second radio (board #19406, U24 N6) ────────────────────────────
+def test_a_radio_whose_mac_is_empty_at_some_polls_stays_one_radio():
+    rows = [
+        H.parse_row(H.row(T0 + i * 60_000, "hci0", "" if i in (2, 5, 6) else PIN, True, True, True, 10))
+        for i in range(10)
+    ]
+    v = ok(H.verdict_object(rows), "PASS")
+    assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+    assert list(v["result"]["radios"]) == [PIN] and v["result"]["radios"][PIN]["polls"] == 10
+
+
+def test_a_row_with_no_mac_stays_apart_when_its_hci_name_carried_two_macs():
+    macs = [PIN, OTHER, ""]
+    rows = [H.parse_row(H.row(T0 + i * 60_000, "hci0", m, False, True, True, 10)) for i, m in enumerate(macs)]
+    v = ok(H.verdict_object(rows), "PASS")
+    assert sorted(v["result"]["radios"]) == sorted([PIN, OTHER, "hci0"])

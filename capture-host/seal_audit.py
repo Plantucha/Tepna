@@ -374,7 +374,11 @@ def run(cfg: dict, *, now: _dt.datetime | None = None, commit: str | None = None
             saved = json.load(fh) or {}
     except (OSError, ValueError):
         saved = {}  # a first run, or a state file nobody can read: every seal reads as new, which is the truth
-    prev = saved.get("seals") or {}
+    if not isinstance(saved, dict):
+        saved = {}  # valid JSON of a wrong shape is a state file nobody can read (board #19406, U24 N1)
+    seals = saved.get("seals")
+    # An entry that is no object holds no state to compare, so its seal reads as new too.
+    prev = {p: e for p, e in seals.items() if isinstance(e, dict)} if isinstance(seals, dict) else {}
     prev_dirs = saved.get("unavailable_dirs")
     prev_dirs = prev_dirs if isinstance(prev_dirs, dict) else {}  # a state file from before this field
     # Decided ONCE, before any listing: a directory judged unavailable here is not audited below, so the
@@ -397,13 +401,18 @@ def run(cfg: dict, *, now: _dt.datetime | None = None, commit: str | None = None
     if reason is None:
         moved = changes({p: e for p, e in prev.items() if p not in kept}, states)
         moved += dir_changes(prev_dirs, absent, per_dir)
-        _write_json_atomic(state_path, {"at": at, "seals": {**kept, **states}, "unavailable_dirs": absent})
+    # THE STATE IS WRITTEN LAST (board #19406, U24-2). It was written first: when the log append then
+    # raised, the state already held the new refusal, the next run found no change, and no line ever
+    # named the seal. Now a run that cannot report leaves the old state, so the next run reports the
+    # change again. The verdict goes first because it is the state of this run whatever else fails.
+    _verdict.write(os.path.join(out_dir, "latest.verdict.json"), obj)
     if moved:
         with open(os.path.join(out_dir, "log.jsonl"), "ab") as fh:
             fh.write(
                 (json.dumps({"at": at, "status": obj["status"], "changes": moved}, sort_keys=True) + "\n").encode()
             )
-    _verdict.write(os.path.join(out_dir, "latest.verdict.json"), obj)
+    if reason is None:
+        _write_json_atomic(state_path, {"at": at, "seals": {**kept, **states}, "unavailable_dirs": absent})
     return obj, moved
 
 

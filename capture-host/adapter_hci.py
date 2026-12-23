@@ -28,6 +28,9 @@ THE DETECTION RULE, PRE-STATED (2026-09-22, before the journal was measured):
       run == 1 → SHORTFALL (an isolated miss — the headline held, a named radio missed once; reported,
                             not convicted: one slow poll on a loaded box is not a wedge)
       every determinable probe True → PASS
+  · ADDED 2026-12-22 (board #19406, U24-4): a run does not continue across a hole. Two False probes
+    more than `RUN_BREAK_MS` apart are two runs: nobody probed the radio between them, or it was off
+    the bus, and a wedge that nobody observed is not a wedge that persisted.
   · population = radios enumerated during the night (eligible); checked = radios with ≥ 1 determinable
     probe; excluded = radios whose every probe was None. eligible > 0 with checked == 0 → UNKNOWN; no
     rows in the night's window → NOT_RUN (the sidecar predates the night, or the watchdog never ran).
@@ -134,12 +137,27 @@ def read_rows(root: str, start_ms: int, end_ms: int) -> list[dict]:
     return out
 
 
-def _runs(flags: list) -> tuple[int, int, int]:
+#: Two False probes further apart than this are two runs. Five polls at the 60 s interval that the rule
+#: text names: a few undeterminable polls between two misses keep the run, a hole of hours does not.
+RUN_BREAK_MS = 300_000
+
+
+def _runs(flags: list, at_ms: "list | None" = None) -> tuple[int, int, int]:
     """Over a radio's probes in time order: (longest run of False, number of isolated single-False runs,
-    total False). None is skipped — an undeterminable probe neither extends nor breaks a run."""
+    total False). None is skipped — an undeterminable probe neither extends nor breaks a run. `at_ms`
+    holds the time of each probe: a False more than `RUN_BREAK_MS` after the False before it starts a
+    new run. With no `at_ms` the probes count as adjacent in time."""
+    times = at_ms if at_ms is not None else [0.0] * len(flags)
     longest = cur = isolated = total = 0
-    for f in [x for x in flags if x is not None]:
+    last_ms = 0.0
+    for i, f in enumerate(flags):
+        if f is None:
+            continue
         if f is False:
+            if cur and times[i] - last_ms > RUN_BREAK_MS:
+                isolated += cur == 1
+                cur = 0
+            last_ms = times[i]
             cur += 1
             total += 1
             longest = max(longest, cur)
@@ -246,14 +264,23 @@ def verdict_object(
     ev = [TOOL, os.path.join(root, FILE_NAME), night]
     by_mac: dict[str, list[dict]] = {}
     unenumerated = 0
+    # THE MAC THAT EACH hciN CARRIED THIS NIGHT (board #19406, U24 N6). A poll that read no MAC for a
+    # radio used to open a second radio under its hci name, so one radio became two in `eligible`.
+    macs_of: dict[str, set] = {}
+    for r in rows:
+        if r["mac"] and r["hci"]:
+            macs_of.setdefault(r["hci"], set()).add(r["mac"])
     for r in sorted(rows, key=lambda r: r["probed_ms"]):
         if not r["mac"] and not r["hci"]:
             # The capture writes this marker for a poll with no radio list (L3, Tern batch 32). It is
             # no radio, so it is counted apart and joins no population.
             unenumerated += 1
             continue
-        # A radio with no addressable MAC is keyed by its hci name, so two of them stay two (L2).
-        by_mac.setdefault(r["mac"] or r["hci"], []).append(r)
+        # A radio with no addressable MAC is keyed by its hci name, so two of them stay two (L2). A row
+        # with no MAC joins a MAC only when its hci name carried exactly ONE MAC this night: with two
+        # (a re-enumeration) nothing says which radio the row is, so it stays apart.
+        known = macs_of.get(r["hci"], ())
+        by_mac.setdefault(r["mac"] or (min(known) if len(known) == 1 else r["hci"]), []).append(r)
     if not by_mac:
         return VD.make(
             gate=GATE,
@@ -272,7 +299,7 @@ def verdict_object(
     per: dict[str, dict] = {}
     for mac, rs in by_mac.items():
         flags = [r["responds"] for r in rs]
-        longest, isolated, total = _runs(flags)
+        longest, isolated, total = _runs(flags, [r["probed_ms"] for r in rs])
         det = [r for r in rs if r["responds"] is not None]
         unanswered = [r for r in rs if r["responds"] is False]
         # THE LAST POLL THAT FOUND IT NAMES IT, not simply the last poll. A radio that LEAVES the bus

@@ -353,6 +353,10 @@ RATCHET = {
     # `encoding="utf-8"`, which only a non-UTF-8 locale could separate, one on a shift bound the
     # step of 7 can never land on, and one on a `pop` default that `verify` makes unreachable.
     "seal_anchor.py": 4,
+    # seal_audit.py and adapter_hci.py land with PR 8548 (board #20330): one `except` value that the
+    # shape guard after it replaces, and three first values of `_runs` that no expression reads.
+    "seal_audit.py": 1,
+    "adapter_hci.py": 3,
     "solid_night.py": 2,
     "solid_night_inputs.py": 34,
     "stallsampler.py": 2,

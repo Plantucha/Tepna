@@ -42,6 +42,21 @@ _PROP_RE = re.compile(
 # a real one must be allowed to replace it when a later line supplies it.
 _ADDR_NAME_RE = re.compile(r"^[0-9A-F]{2}([-:][0-9A-F]{2}){5}$", re.I)
 _RSSI_LINE_RE = re.compile(r"Device ([0-9A-F:]{17}) RSSI:.*?\((-?\d+)\)", re.I)
+# WHAT THE RADIO HEARD (board #19406, U24-1). bluetoothctl prints a `[NEW] Device` line for each KNOWN
+# device when it starts, before any scan, and the `devices` command prints the same list again. Only
+# two kinds of line need an advertisement: an RSSI update, and a `[NEW] Device` line between the two
+# discovery markers. The tag can carry colour codes, so the pattern allows them before the bracket.
+_NEW_LINE_RE = re.compile(r"NEW[^\]\n]*\] Device ([0-9A-F:]{17}) ")
+_SCAN_STARTED = "Discovery started"
+_SCAN_STOPPED = "Discovery stopped"
+
+
+def heard_addresses(transcript: str) -> set:
+    """The addresses that a scan transcript shows as RECEIVED. PURE. A transcript with no start marker
+    has no scan span, so only its RSSI lines count."""
+    heard = {m.group(1) for m in _RSSI_LINE_RE.finditer(transcript)}
+    span = transcript.partition(_SCAN_STARTED)[2].partition(_SCAN_STOPPED)[0]
+    return heard | {m.group(1) for m in _NEW_LINE_RE.finditer(span)}
 
 
 def is_property_line(name: str) -> bool:
@@ -73,6 +88,9 @@ class Found:
     bonded: bool | None = False  # None: `info` did not answer, so the state was not read
     connected: bool | None = False
     health: bool = False  # matches a known sensor name pattern (UI can foreground these)
+    # The radio RECEIVED this device in the scan span. False for a device that only the BlueZ store
+    # lists: `devices` prints each known device, and no advertisement is necessary for that.
+    heard: bool = False
     # From BlueZ's cached `info`, for a device that advertises no name: the most specific service BlueZ
     # can name ("Tile, Inc."), else the manufacturer company id ("maker 0x038d"). ∅ None when neither.
     label: str | None = None
@@ -166,9 +184,15 @@ async def _delayed_session(lines: list[tuple[float, str]]) -> tuple[str, bool]:
         await asyncio.sleep(0.5)
         stdin.close()
         await asyncio.wait_for(proc.wait(), timeout=5)
-    except (asyncio.TimeoutError, ProcessLookupError):
+    except (asyncio.TimeoutError, ProcessLookupError, ConnectionError):
+        # A bluetoothctl that EXITED EARLY closes its pipe, and the next `drain` raises a
+        # ConnectionError (board #19406, U24 N4). That is a cut-short transcript too, and the process
+        # is already gone, so the kill can find nothing.
         complete = False
-        proc.kill()
+        try:
+            proc.kill()
+        except ProcessLookupError:
+            pass  # deliberate: the process ended by itself, and `complete` is already False
     await reader
     return b"".join(chunks).decode(errors="replace"), complete
 
@@ -268,6 +292,9 @@ async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Fou
             )
     if not seen and not complete:
         return None
+    heard = heard_addresses(out)
+    for dev in seen.values():
+        dev.heard = dev.address in heard
     # RSSI comes from the SCAN STREAM, which is the only place it exists for a device we are not
     # connected to — `info` reports it only for a live connection, so the enrichment below returned
     # None for every discovered device while the value sat in the very lines discarded above.
