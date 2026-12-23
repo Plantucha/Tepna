@@ -28,6 +28,7 @@ import datetime
 import hashlib
 import json
 import os
+import pathlib
 import re
 import sys
 import uuid
@@ -100,25 +101,25 @@ def read_measures(path: str, lay: Layout) -> tuple[list[list[tuple[int, int]]], 
     got: list[list[tuple[int, int]]] = [[] for _ in lay.measures]
     lost: list[Counter] = [Counter() for _ in lay.measures]
     rows = 0
-    with open(path, encoding="utf-8") as fh:
-        if fh.readline().rstrip("\n") != lay.head:
-            return None
-        width = lay.head.count(lay.sep) + 1
-        for line in fh:
-            if line.startswith("#"):
-                continue
-            rows += 1
-            cells = line.rstrip("\n").split(lay.sep)
-            t = lay.stamp(cells[0]) if len(cells) == width else None
-            for mz, points, gone in zip(lay.measures, got, lost):
-                if t is None:
-                    gone["unreadable"] += 1
-                elif not cells[mz.column]:
-                    gone["absent"] += 1
-                elif re.fullmatch(r"[0-9]{1,5}", cells[mz.column]) and 0 < int(cells[mz.column]) <= mz.top:
-                    points.append((t, int(cells[mz.column])))
-                else:
-                    gone["unreadable"] += 1
+    lines = [raw.decode() for raw in pathlib.Path(path).read_bytes().splitlines()]
+    if not lines or lines[0] != lay.head:
+        return None
+    width = lay.head.count(lay.sep) + 1
+    for line in lines[1:]:
+        if line.startswith("#"):
+            continue
+        rows += 1
+        cells = line.split(lay.sep)
+        t = lay.stamp(cells[0]) if len(cells) == width else None
+        for mz, points, gone in zip(lay.measures, got, lost):
+            if t is None:
+                gone["unreadable"] += 1
+            elif not cells[mz.column]:
+                gone["absent"] += 1
+            elif re.fullmatch(r"[0-9]{1,5}", cells[mz.column]) and 0 < int(cells[mz.column]) <= mz.top:
+                points.append((t, int(cells[mz.column])))
+            else:
+                gone["unreadable"] += 1
     return got, lost, rows
 
 

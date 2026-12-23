@@ -74,7 +74,9 @@ def test_a_ring_file_gives_saturation_and_pulse_series(tmp_path, capsys):
 def test_a_blank_or_unreadable_cell_gives_no_measure_and_is_counted(tmp_path):
     lines = [
         "22:00:00 02/01/2026,97,,0",  # no pulse: the saturation stays
+        "# a comment is no row",
         "22:00:01 02/01/2026,,58,0",
+        "22:00:01 02/01/2026,,1,0",  # 1 is the least reading
         "22:00:02 02/01/2026,0,0,0",
         "22:00:03 02/01/2026,100,300,0",
         "22:00:04 02/01/2026,101,301,0",
@@ -82,23 +84,22 @@ def test_a_blank_or_unreadable_cell_gives_no_measure_and_is_counted(tmp_path):
         "bad,97,58,0",
         "22:00:06 02/01/2026,97,58",  # torn
         "22:00:07 02/01/2026,None,-5,0",
-        "# a comment is no row",
     ]
     _code, docs = run(night(tmp_path, lines), tmp_path)
     f = docs["NIGHT-OMH.json"]["files"][0]
-    assert f["rows"] == 9 and f["refused"] is None
+    assert f["rows"] == 10 and f["refused"] is None
     assert f["series"] == [
         {
             "schema": "oxygen-saturation",
             "file": f"{RING}_oxygen-saturation.json",
             "measures": 2,
-            "absent": 1,
+            "absent": 2,
             "unreadable": 6,
         },
-        {"schema": "heart-rate", "file": f"{RING}_heart-rate.json", "measures": 2, "absent": 1, "unreadable": 6},
+        {"schema": "heart-rate", "file": f"{RING}_heart-rate.json", "measures": 3, "absent": 1, "unreadable": 6},
     ]
     assert [b["oxygen_saturation"]["value"] for b in docs[f"{RING}_oxygen-saturation.json"]["body"]] == [97, 100]
-    assert [b["heart_rate"]["value"] for b in docs[f"{RING}_heart-rate.json"]["body"]] == [58, 300]
+    assert [b["heart_rate"]["value"] for b in docs[f"{RING}_heart-rate.json"]["body"]] == [58, 1, 300]
 
 
 def test_a_measure_with_no_reading_writes_no_file(tmp_path):
@@ -124,6 +125,12 @@ def test_the_intervals_of_one_notification_end_back_to_back_at_its_stamp(tmp_pat
     spans = [b["effective_time_frame"]["time_interval"] for b in s["body"]]
     assert [x["end_date_time"] for x in spans] == [AT % t for t in ("00.100", "01.000", "01.450", "02.550", "03.500")]
     assert [x["duration"] for x in spans] == [b["rr_interval"] for b in s["body"]]
+
+
+def test_one_notification_alone_still_ends_at_its_stamp():
+    """The walk back stops at the first interval, and does not go round to the last."""
+    assert N.interval_ends([(5000, 800)]) == [5000]
+    assert N.interval_ends([(5000, 800), (5000, 900)]) == [4100, 5000]
 
 
 def test_only_the_ring_and_the_h10_intervals_are_read(tmp_path):
@@ -197,3 +204,36 @@ def test_a_missing_night_and_an_output_inside_the_night_are_refused(tmp_path, ca
     err = capsys.readouterr().err
     assert "no folder" in err and err.count("must not be inside the night folder") == 2
     assert sorted(os.listdir(d)) == before
+
+
+def test_a_second_export_into_the_same_folder_replaces_the_first(tmp_path):
+    d = night(tmp_path, ["22:00:00 02/01/2026,97,58,0"])
+    first = run(d, tmp_path)
+    assert run(d, tmp_path) == first and first[0] == 0
+
+
+def test_the_manifest_is_indented_for_a_reader(tmp_path):
+    run(night(tmp_path, ["22:00:00 02/01/2026,97,58,0"]), tmp_path)
+    raw = (tmp_path / "out" / "NIGHT-OMH.json").read_text()
+    assert raw.startswith('{\n  "schema": "tepna.night-omh/1",\n') and raw.endswith("\n}\n")
+
+
+def test_the_help_names_each_argument(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    with pytest.raises(SystemExit) as stop:
+        N.main(["--help"])
+    said = capsys.readouterr().out
+    assert stop.value.code == 0
+    for text in (
+        "Export a night's SpO2, pulse rate and R-R intervals as Open mHealth data.",
+        "the night folder\n",
+        "the output folder (never inside the night folder)\n",
+        "minutes east of UTC; default: the offset in STARTS.csv\n",
+    ):
+        assert text in said
+
+
+def test_the_output_folder_is_required(tmp_path, capsys):
+    with pytest.raises(SystemExit) as stop:
+        N.main([str(night(tmp_path))])
+    assert stop.value.code == 2 and "required: --out" in capsys.readouterr().err
