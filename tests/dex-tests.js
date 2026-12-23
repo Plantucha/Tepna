@@ -57116,6 +57116,24 @@
       var none = U.modelLine({ stageSource: { kind: 'none', err: 'no model file reached this node' } });
       T.eq('A9 · the no-model sentence appears once', none.split('no model file reached this node').length - 1, 1);
       T.ok('A9 control · a different err is still appended', /— disk gone/.test(U.modelLine({ stageSource: { kind: 'none', err: 'disk gone' } })), 'err dropped');
+      /* Row 2026-12-22-the-eeg-stage-net-reads-a-part-night-as-a-whole-night. The model takes the place of an
+         epoch in the night from the recording, so the strip of a model night says so, and no other strip does. */
+      var byModel = U.hypnoHtml({ hypnogram: hyp, epochSec: 30, stageCounts: {}, stageSource: { kind: 'model', engine: 'net', id: 'x', sha16: '0' } }, null);
+      T.ok(
+        'the strip of a model night says that the place in the night comes from the recording',
+        /takes that place from this recording alone/.test(byModel) && /read as a whole night/.test(byModel),
+        byModel.slice(-400)
+      );
+      T.eq('…one time', byModel.split('takes that place from this recording alone').length - 1, 1);
+      [{ kind: 'given' }, { kind: 'none', err: 'no model file reached this node' }, null].forEach(function (src) {
+        var other = U.hypnoHtml({ hypnogram: hyp, epochSec: 30, stageCounts: {}, stageSource: src }, null);
+        T.ok(
+          'a strip with source ' + (src ? src.kind : 'absent') + ' reads no position, so it has no such sentence',
+          !/takes that place from this recording/.test(other) && /What this series is not/.test(other),
+          other.slice(-300)
+        );
+      });
+      T.eq('the sentence carries no digit, so it needs no evidence disc', /[0-9]/.test(U.positionNote({ stageSource: { kind: 'model' } })), false);
       var raster = U.spindleRasterHtml({ spindles: { spindles: [] }, durSec: 90, epochSec: 30, hypnogram: [{ stage: null }, { stage: null }, { stage: null }] }, null);
       T.ok('A6 · an unscored run is hatched with its own title', /epochs 0–2 · unscored/.test(raster), raster.slice(0, 200));
       T.ok('A6 · a night with no scored epoch says so on the figure', /no scored epoch in this night/.test(raster), 'no figure sentence');
