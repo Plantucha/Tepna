@@ -159,6 +159,45 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
       <dd>Every analyzer is a single HTML file running entirely in your browser: no network, no CDN, no account, no upload. The page works from a file:// URL on an air-gapped machine. Verified by an automated no-network gate, not by promise.</dd></div>
   </dl>
 
+  <h2 id="quality-rows">Signal-quality rows</h2>
+  <p class="subnote">one table with the same rows in each node that draws it &mdash; the rows are declared one time, in <code>sq-table.js</code></p>
+  <p>The signal-quality table of a node has 11 rows, and each row has the same key in each node. A node that cannot measure a row shows the row as absent and gives the reason. It never shows a zero in its place. The registry of each node holds the exact rule of the row for that node, and the reference guide of the node links here.</p>
+
+  <dl class="gloss">
+    <div><dt>Mean SQI<small>meanSQI</small></dt>
+      <dd>The quality score of the whole stream. A node that publishes no composite score shows this row as absent.</dd></div>
+
+    <div><dt>Coverage<small>coverage</small></dt>
+      <dd>The time with a reading against the time that the recording declares.</dd></div>
+
+    <div><dt>Epoch population<small>sqEpochs</small></dt>
+      <dd>The count of the units that the node scores: epochs, sessions or days.</dd></div>
+
+    <div><dt>Axis rate<small>sqTiming</small></dt>
+      <dd>The rate of the device clock against a host stamp. The row needs two clocks in the recording.</dd></div>
+
+    <div><dt>Night drift<small>sqDrift</small></dt>
+      <dd>The walk of that rate over the night against a named reference.</dd></div>
+
+    <div><dt>Reference &Delta;<small>sqReference</small></dt>
+      <dd>The difference against a second instrument that measures the same quantity.</dd></div>
+
+    <div><dt>Flatline share<small>sqFlatline</small></dt>
+      <dd>The samples inside a run of one unchanged value that is longer than the limit of the channel.</dd></div>
+
+    <div><dt>Rail census<small>sqRail</small></dt>
+      <dd>The count of the samples at the physical bound that the file declares.</dd></div>
+
+    <div><dt>In-band SNR<small>sqSnr</small></dt>
+      <dd>The power inside the band of the signal against the power outside it.</dd></div>
+
+    <div><dt>Mains ratio<small>sqMains</small></dt>
+      <dd>The power in the mains band against the power in the band of the signal.</dd></div>
+
+    <div><dt>Sidecar state<small>sqSidecarState</small></dt>
+      <dd>Whether the companion file of the night reached the node.</dd></div>
+  </dl>
+
   <h2 id="faq">FAQ</h2>
   <p class="subnote">the questions every new visitor asks, answered plainly</p>
 
