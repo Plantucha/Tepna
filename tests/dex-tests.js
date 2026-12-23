@@ -166176,6 +166176,34 @@
         var enough = Array.from({ length: 900 * hz }, (_, k) => ({ tMs: T0 + (k * 1000) / hz, x: 0, y: 0, z: 1000 + sine(15)(k / hz) }));
         T.approx('CONTROL · ' + hz + ' rows in each second keep the rate', MD.respiratoryEffort(enough, T0, 900, 'mg').rateBrpm, 15, 0.5);
       });
+      // Board #20826 · the row rate is the median of the whole stream, and it names the true cause.
+      function twoRates(hz1, sec1, hz2, sec2) {
+        var rows = [];
+        for (var k = 0; k < hz1 * sec1; k++) rows.push(k / hz1);
+        for (k = 0; k < hz2 * sec2; k++) rows.push(sec1 + k / hz2);
+        return rows.map((t) => ({ tMs: T0 + t * 1000, x: 0, y: 0, z: 1000 + sine(15)(t) }));
+      }
+      var slowStart = MD.respiratoryRate(twoRates(2, 1200, 25, 3600), T0, 'mg');
+      T.approx('2 rows/s for 20 min, then 25 rows/s for 1 h: the fast hour keeps its rate', slowStart.medianBrpm, 15, 0.5, String(slowStart.reason));
+      T.eq('…and the slow windows are not recording', JSON.stringify([slowStart.windowsUncovered, slowStart.windowsTotal]), '[40,159]');
+      T.eq('8 rows/s for 10 min, then 2 rows/s for 1 h: refused by name', JSON.stringify(rateOf(twoRates(8, 600, 2, 3600), 4200)), '[null,null,null,"chest-rate-too-low"]');
+      var two = twoRates(2, 900, 1, 0);
+      [
+        ['one row with no stamp at 2 rows/s', two, (k) => k === 900, 'chest-rate-too-low'],
+        ['half of the rows in one block with no stamp at 2 rows/s', two, (k) => k >= 450 && k < 1350, 'chest-rate-too-low'],
+        ['each second row with no stamp at 2 rows/s', two, (k) => k % 2 === 1, 'chest-rate-too-low'],
+        ['each second row with no stamp at 6 rows/s', twoRates(6, 900, 1, 0), (k) => k % 2 === 1, 'chest-stamps-absent']
+      ].forEach(function (c) {
+        T.eq(c[0] + ': the reason is the true cause', rateOf(unstampedAt(c[1], c[2]), 900)[3], c[3]);
+      });
+      var why = env.MOTIONUI && env.MOTIONUI.respAbsenceWhy;
+      if (!why) T.skip('the absence words of the card', 'motiondex-render.js is not wired in this lane');
+      else {
+        T.eq('no effort object, and one with no reason, say that there is no chest stream', JSON.stringify([why(null), why({ hasData: false })]), '["no chest ACC","no chest ACC"]');
+        T.eq('a lost counter is named', why({ hasData: false, reason: 'counter-lost-time' }), 'the sensor counter lost part of the recording');
+        T.eq('an unknown unit is named', why({ hasData: false, reason: 'unit-unknown' }), 'ACC unit unknown');
+        T.eq('a token with no words prints itself', why({ hasData: true, respRateReason: 'a-new-token' }), 'a-new-token');
+      }
       var quick = night.slice(0, 2000).map((r, k) => ({ tMs: T0 + k * 5, x: r.x, y: r.y, z: r.z }));
       T.eq('10 s at 200 Hz is too short, not unstamped', JSON.stringify(rateOf(quick, 10)), '[null,null,null,"span-shorter-than-window"]');
 
@@ -166207,9 +166235,11 @@
       T.eq('…and its coverage is absent, not 0', JSON.stringify([partOut.rateCoverage, partOut.rateCoverageReason]), '[null,"no-recorded-window"]');
       T.approx('CONTROL · the same night with no holes keeps its rate', MD.respiratoryEffort(night, T0, 900, 'mg').rateBrpm, 15, 0.5);
       [env.sources['motiondex-render.js'], env.sources['integrator-render.js']].forEach(function (src, k) {
-        ['too-few-chest-rows', 'chest-stamps-absent', 'chest-stamps-not-increasing', 'chest-rate-too-low', 'span-shorter-than-window', 'no-recorded-window'].forEach(function (tok) {
-          T.ok((k ? 'Integrator' : 'MotionDex') + ' has words for ' + tok, String(src).indexOf("'" + tok + "': '") >= 0);
-        });
+        ['too-few-chest-rows', 'chest-stamps-absent', 'chest-stamps-not-increasing', 'chest-rate-too-low', 'span-shorter-than-window', 'no-recorded-window', 'no-windows', 'counter-lost-time'].forEach(
+          function (tok) {
+            T.ok((k ? 'Integrator' : 'MotionDex') + ' has words for ' + tok, String(src).indexOf("'" + tok + "': '") >= 0);
+          }
+        );
       });
 
       // F7 · a pause of 3 min inside a night that breathes

@@ -52,6 +52,13 @@
     var m = b.length >> 1;
     return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
   }
+  // The same median for one array of a whole night: a typed sort, where `median` calls a comparator.
+  function medianOfNight(a) {
+    if (!a.length) return NaN;
+    var b = Float64Array.from(a).sort(),
+      m = b.length >> 1;
+    return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2;
+  }
   function clamp(v, lo, hi) {
     return v < lo ? lo : v > hi ? hi : v;
   }
@@ -2538,25 +2545,37 @@
        the coverage mask below marks that hole as it marks a sensor that was off. */
     var rows = [],
       stamps = [],
+      at = [],
       i;
     for (i = 0; i < allRows.length; i++) {
       var ts = relSecOf(allRows[i], t0Ms, baseMs);
       if (ts == null || !isFinite(ts)) continue;
       rows.push(allRows[i]);
       stamps.push(ts);
+      at.push(i);
     }
     var n = rows.length,
       absent = allRows.length - n;
     if (absent && n < RR_ROWS_MIN) return { reason: 'chest-stamps-absent' };
     var tSec = Float64Array.from(stamps);
-    var d = [];
-    for (i = 1; i < Math.min(n, 4000); i++) d.push(tSec[i] - tSec[i - 1]);
-    var dm = median(d);
+    /* THE STEP IS THE MEDIAN OF THE WHOLE STREAM, not of its first 4000 rows. A slow start of 20 min refused
+       an hour that followed at 25 rows per second (board #20812). The coverage mask below leaves out the
+       windows that are slower than the median. */
+    var d = new Float64Array(Math.max(0, n - 1)),
+      dRow = new Float64Array(d.length); // the step per ROW: the stamps left out between two stamped rows count
+    for (i = 1; i < n; i++) {
+      d[i - 1] = tSec[i] - tSec[i - 1];
+      dRow[i - 1] = d[i - 1] / (at[i] - at[i - 1]);
+    }
+    var dm = medianOfNight(d);
     if (!isFinite(dm) || dm <= 0) return { reason: 'chest-stamps-not-increasing' };
     var fsNative = 1 / dm;
     /* The corner of the anti-alias filter must not pass half the native rate. Above it the filter folds the
        band: 1 or 2 rows in each second read a breath of 15 /min as 30 (board #20307). */
-    if (fsNative / 2 < RR_AA_HZ) return { reason: absent ? 'chest-stamps-absent' : 'chest-rate-too-low' };
+    if (fsNative / 2 < RR_AA_HZ) {
+      // The absent stamps are the cause only when the rate of ALL the rows is high enough.
+      return { reason: absent && 1 / medianOfNight(dRow) / 2 >= RR_AA_HZ ? 'chest-stamps-absent' : 'chest-rate-too-low' };
+    }
     var dur = tSec[n - 1] - tSec[0];
     var nOut = Math.floor(dur * RR_FS) + 1;
     if (nOut < 64) return { reason: 'span-shorter-than-window' };

@@ -54,7 +54,11 @@
     'chest-stamps-not-increasing': 'the chest time stamps do not go forward',
     'chest-rate-too-low': 'the chest recording has fewer than 4 rows in each second',
     'span-shorter-than-window': 'the chest recording is shorter than one minute',
-    'no-recorded-window': 'no minute of the chest recording is complete enough'
+    'no-recorded-window': 'no minute of the chest recording is complete enough',
+    'no-windows': 'the chest recording has no complete window',
+    'counter-lost-time': 'the sensor counter lost part of the recording',
+    'duration-unknown': 'the length of the chest recording is not known',
+    'unit-unknown': 'ACC unit unknown'
   };
   // The words of one reason token. A token without words prints itself.
   function respWhyWords(token) {
@@ -62,9 +66,8 @@
   }
   function respAbsenceWhy(eff) {
     if (!eff) return 'no chest ACC';
-    if (Object.prototype.hasOwnProperty.call(RESP_WHY, eff.respRateReason)) return RESP_WHY[eff.respRateReason];
-    if (eff.reason === 'unit-unknown') return 'ACC unit unknown';
-    return 'no chest ACC';
+    var token = eff.respRateReason || eff.reason;
+    return token ? respWhyWords(token) : 'no chest ACC';
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -716,6 +719,7 @@
     mxSpan: mxSpan,
     mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
+    respAbsenceWhy: respAbsenceWhy,
     renderReview: renderReview,
     reviewBannerText: reviewBannerText,
     reviewKpiHtml: reviewKpiHtml,

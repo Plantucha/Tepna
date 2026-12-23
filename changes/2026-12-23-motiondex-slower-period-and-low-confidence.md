@@ -15,4 +15,6 @@ A chest row with no time stamp is left out, and the other rows keep the rate. Be
 
 A chest recording with fewer than 4 rows in each second has no rate, with the reason `chest-rate-too-low`. Before, 1 or 2 rows in each second read a breath of 15 /min as 30.
 
+That row rate is the median of the whole recording. A slow start does not refuse the fast hours after it, and the slow windows are not recording. The reason names absent time stamps only when they are the cause. The card names a lost sensor counter and an unknown length.
+
 The cost: a recording shorter than one minute has no rate. A short recording with a confidence just under the limit loses the zero-crossing rate that it had. The limits of the new check come from synthetic signals only. No test measured the share of real windows that it refuses.

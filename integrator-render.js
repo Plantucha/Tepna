@@ -1888,6 +1888,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'chest-rate-too-low': 'the chest recording has fewer than 4 rows in each second',
     'span-shorter-than-window': 'the chest recording is shorter than one minute',
     'no-recorded-window': 'no minute of the chest recording is complete enough',
+    'no-windows': 'the chest recording has no complete window',
+    'counter-lost-time': 'the sensor counter lost part of the recording',
     'no-respiratory-effort': 'the chest shows no breathing movement',
     'no-rate-series-in-export': 'the export has one rate for the night and no series. Export the night again.',
     'no-reference': 'No PAP rate is on this night, so no source has a reference.',
