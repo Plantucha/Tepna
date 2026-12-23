@@ -280,7 +280,9 @@ export function verdictSample() {
 
 export function selftest() {
   let fail = 0;
+  let ran = 0;
   const ok = (c, m) => {
+    ran++;
     if (!c) fail++;
     console.log((c ? '  ✓ ' : '  ✗ ') + m);
   };
@@ -341,7 +343,7 @@ export function selftest() {
   ok(de.atBandEnd.count === 2 && de.atBandEnd.records === 3 && de.epochsWithRate.least === 3 && de.epochsWithRate.largest === 90, 'the description counts the band ends and the epochs');
   const v = verdictSample();
   ok(v.schema === 'tepna.verdict/1' && v.gate === 'breathing-rate-round2' && v.population.checked + v.population.excluded === v.population.eligible, 'the sample verdict has the contract shape');
-  console.log(fail ? '✗ ' + fail + ' leg(s) failed' : '✓ selftest: every leg passed');
+  console.log(fail ? `✗ ${fail} failed of ${ran}` : `all ${ran} selftests passed`);
   return fail ? 1 : 0;
 }
 
