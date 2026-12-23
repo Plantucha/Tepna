@@ -43,7 +43,10 @@
   /* Shares are a ratio of floats; the brief states the tolerance, so it lives here and not in a caller. */
   var SHARE_TOL = 1e-9;
   var SHA_RE = /^[0-9a-f]{7,40}$/;
-  var ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
+  var ISO_UTC_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/;
+  /* The contract's own top-level fields. A producer can add a field that explains (`axis`, `bands`, `census`).
+     It cannot add a SECOND STATUS: a reader who opens that field reads the other answer. */
+  var FIELDS = ['schema', 'gate', 'status', 'scope', 'population', 'criterion', 'result', 'evidence', 'reason', 'producedBy', 'at', 'contributions'];
 
   function _isObj(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v);
@@ -53,6 +56,21 @@
   }
   function _nonEmpty(s) {
     return typeof s === 'string' && s.trim().length > 0;
+  }
+
+  /* The pattern alone accepts month 99. `Date` rolls such a stamp or refuses it, so only a real one comes back
+     as it was written. */
+  function _isInstant(s) {
+    var m = ISO_UTC_RE.exec(typeof s === 'string' ? s : '');
+    if (!m) return false;
+    var d = new Date(m[1] + 'Z');
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 19) === m[1];
+  }
+  function _meets(value, cr) {
+    if (cr.direction === 'lte') return value <= cr.threshold;
+    if (cr.direction === 'gte') return value >= cr.threshold;
+    if (cr.direction === 'eq') return value === cr.threshold;
+    return value >= cr.threshold[0] && value <= cr.threshold[1];
   }
 
   /**
@@ -187,6 +205,13 @@
       else push('status must be one of ' + STATUSES.join('|') + ', got ' + JSON.stringify(st) + ' (no eighth value, no synonyms)');
     }
 
+    // ── one status, in one place ─────────────────────────────────────────────────────────────
+    checked.push('one status');
+    Object.keys(obj).forEach(function (k) {
+      if (FIELDS.indexOf(k) < 0 && typeof obj[k] === 'string' && STATUSES.indexOf(obj[k].trim().toUpperCase()) >= 0)
+        push('"' + k + '": ' + JSON.stringify(obj[k]) + ' is a second status — `status` is the only field that decides');
+    });
+
     // ── scope: internal | publishable — required; absence does not default (a verdict that has not
     //    said whether it may be quoted has not decided) ─────────────────────────────────────────
     checked.push('scope');
@@ -207,6 +232,7 @@
 
     // ── criterion: named, pre-stated, with unit + direction ──────────────────────────────────
     var cr = obj.criterion;
+    var bandOk = false;
     if (!_isObj(cr)) push('criterion missing — the rule the verdict applied, written BEFORE the measurement');
     else {
       checked.push('criterion');
@@ -218,7 +244,11 @@
         if (!_nonEmpty(cr.thresholdReason)) push('a null criterion.threshold must carry a non-empty criterion.thresholdReason');
       } else if (cr.direction === 'within') {
         if (!Array.isArray(cr.threshold) || cr.threshold.length !== 2 || !cr.threshold.every(Number.isFinite)) push('criterion.threshold for direction "within" must be a finite [lo, hi] pair');
-      } else if (typeof cr.threshold !== 'number' || !Number.isFinite(cr.threshold)) push('criterion.threshold must be a finite number, got ' + JSON.stringify(cr.threshold));
+        else if (cr.threshold[0] > cr.threshold[1])
+          push('criterion.threshold for direction "within" has its low limit ' + cr.threshold[0] + ' above its high limit ' + cr.threshold[1] + ', so no value can meet it');
+        else bandOk = true;
+      } else if (typeof cr.threshold === 'number' && Number.isFinite(cr.threshold)) bandOk = DIRECTIONS.indexOf(cr.direction) >= 0;
+      else push('criterion.threshold must be a finite number, got ' + JSON.stringify(cr.threshold));
       if (typeof cr.unit !== 'string') push('criterion.unit must be a string (use "" for a dimensionless count, never omit it)');
     }
 
@@ -243,6 +273,20 @@
       if (!reasonOk) push('UNKNOWN requires reason — what could not be decided, and why');
     }
 
+    if ((st === 'PASS' || st === 'FAIL' || st === 'SHORTFALL') && _isObj(obj.result) && Object.keys(obj.result).length === 0) push(st + ' carries an empty result — it names no measured quantity');
+
+    /* ── the result against the criterion ─────────────────────────────────────────────────────
+       A result holds free names, so this leg can read it only when a producer names the judged quantity after
+       its criterion: `result[criterion.name]`. Then a PASS must hold a number there, and the number must meet
+       the threshold. Without that name the PASS stays a statement of the producer, and `checked` does not list
+       this leg. A FAIL is not held here: a gate can fail on a control while its main figure meets the line. */
+    if (st === 'PASS' && bandOk && _isObj(obj.result) && _nonEmpty(cr.name) && Object.prototype.hasOwnProperty.call(obj.result, cr.name)) {
+      checked.push('result against criterion');
+      var got = obj.result[cr.name];
+      if (typeof got !== 'number' || !Number.isFinite(got)) push('PASS holds ' + JSON.stringify(got) + ' at result.' + cr.name + ' — the judged quantity must be a finite number');
+      else if (!_meets(got, cr)) push('PASS contradicts its own criterion: result.' + cr.name + ' is ' + got + ', and the rule is ' + cr.direction + ' ' + JSON.stringify(cr.threshold));
+    }
+
     // ── contributions: OPTIONAL. A fused figure says which input moved it ───────────────────
     //    Absent from a verdict that attributes nothing, so no existing producer gains a leg: the
     //    `checked[]` denominator grows only for an object that carries the block.
@@ -265,10 +309,11 @@
     if (!_isObj(pb)) push('producedBy missing — {tool, commit}');
     else {
       if (!_nonEmpty(pb.tool)) push('producedBy.tool must name the tool');
-      if (pb.commit !== null && !SHA_RE.test(String(pb.commit || ''))) push('producedBy.commit must be a 7–40 hex sha, or null with the reason in `commitReason` when the tree is not a checkout');
+      if (pb.commit !== null && !(typeof pb.commit === 'string' && SHA_RE.test(pb.commit)))
+        push('producedBy.commit must be a 7–40 hex sha, or null with the reason in `commitReason` when the tree is not a checkout');
       if (pb.commit === null && !_nonEmpty(pb.commitReason)) push('producedBy.commit is null without producedBy.commitReason (∅: say why)');
     }
-    if (!ISO_UTC_RE.test(String(obj.at || ''))) push('at must be a real UTC instant, ISO-8601 with Z — this is provenance of the RUN, not a floating recording time');
+    if (!_isInstant(obj.at)) push('at must be a real UTC instant, ISO-8601 with Z — this is provenance of the RUN, not a floating recording time');
 
     return { ok: errors.length === 0, errors: errors, checked: checked };
   }
