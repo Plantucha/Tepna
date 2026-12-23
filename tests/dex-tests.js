@@ -167455,6 +167455,23 @@
       T.eq('no ECG record gives no comparison', D.compareBeatIntervals([{ node: 'OxyDex' }]), null);
       var fused = D.runFusion([file(val(step))], {});
       T.eq('the fusion result carries the comparison', fused.beatIntervals.records[0].medianAbsMs, 4);
+      T.eq('the export carries the same comparison', JSON.stringify(D.buildFusionExport([file(val(step))], fused).beatIntervals), JSON.stringify(fused.beatIntervals));
+      T.eq('an export with no comparison states null', D.buildFusionExport([file(val(step))], Object.assign({}, fused, { beatIntervals: undefined })).beatIntervals, null);
+      var nightOf = function (ep, more) {
+        return D.compareBeatIntervals([file(val(ep, more))]).records[0].night;
+      };
+      T.eq('the sample step comes from the alignment', nightOf(null).sampleMs, 7.69);
+      T.eq('∅ a file with no alignment has no sample step', nightOf(null, { alignment: undefined }).sampleMs, null);
+      T.eq('∅ a count that is text is no count', nightOf(null, { beatsCompared: '1890' }).nSelf, null);
+      T.eq('∅ a value that is not finite is no value', nightOf(null, { dMeanPct: Infinity }).dMeanPct, null);
+      T.eq('∅ a window length of zero is no series', why(val({ epochSec: 0, pts: [{ tMs: t0, absMs: 4 }] })), 'no-interval-series-in-export');
+      T.eq('∅ a series with no list of windows is no series', why(val({ epochSec: 300 })), 'no-interval-series-in-export');
+      var startOf = function (more) {
+        return D.compareBeatIntervals([Object.assign({}, file(val(step)), more)]).records[0].startMs;
+      };
+      T.eq('a dated record gives its start', startOf({}), t0);
+      T.eq('∅ a record with an unknown date gives no start', startOf({ dateUnknown: true }), null);
+      T.eq('∅ a record with no start states null', startOf({ t0Ms: undefined }), null);
       var late = file(val(step));
       late.clockAlignment = { rung: 'companion', rungLevel: 1, shiftMs: 600000, offsetSec: 600 };
       late.events = [{ tMs: t0 + 60000, impulse: 'marker', node: 'ECGDex', conf: 0.5 }];
