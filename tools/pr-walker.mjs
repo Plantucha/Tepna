@@ -553,9 +553,9 @@ export function snapshot() {
   try {
     const all = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_SCAN), '--json', 'number,body,mergedAt,headRefName']));
     mainMovedAtMs = newestMergeMs(all);
-    const m = newestMerges(all, MERGED_SCAN).map((x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) }));
-    merged = m.slice(0, MERGED_WINDOW);
-    older = m.slice(MERGED_WINDOW); // for `mergesToClose` only: no wake may read an old merge
+    const row = (x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) });
+    merged = newestMerges(all, MERGED_WINDOW).map(row);
+    older = newestMerges(all, MERGED_SCAN).slice(MERGED_WINDOW).map(row); // for `mergesToClose` only: no wake may read an old merge
   } catch {
     mainMovedAtMs = null;
   }
