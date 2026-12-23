@@ -41,13 +41,14 @@ const TOOL = 'tools/vrtet-score.mjs';
 export const EPOCH_SEC = 300;
 export const LABEL_SEC = 30;
 export const GATES = Object.freeze({
-  q1: { pass: 0.4, passLower: 0.2, fail: 0.2 },
-  q2: { pass: 0.3, passLower: 0 },
+  q1: { pass: 0.4, passLower: 0.2, fail: 0.2, failUpper: 0.4, votedShare: 0.5, minRecordings: 50 },
+  q2: { pass: 0.3, passLower: 0, minRecordings: 50 },
   q3: { pass: 0.9, fail: 0.75 }
 });
 export const SPLIT_COUNT = 93;
 export const SPLIT_STEP = 5;
 export const BOOT_DRAWS = 2000;
+export const BOOT_SEED = 20261222;
 
 /* ── the shipped code, in a realm ───────────────────────────────────────────────────────────── */
 export function makeRealm() {
@@ -71,9 +72,12 @@ export function makeRealm() {
 }
 
 /* ── the split ──────────────────────────────────────────────────────────────────────────────── */
-export function splitByName(names, expect = SPLIT_COUNT) {
+export function splitByName(names, expect = SPLIT_COUNT, personOf = null) {
   const base = names.map((n) => basename(String(n)));
   if (new Set(base).size !== base.length) return { refused: 'two recordings have one base name' };
+  /* A person in the tuning part and in the test part makes the test part not new. The public page
+     gives one night for each person, so a second recording of a person is a refusal, not a case. */
+  if (personOf && new Set(base.map((b) => String(personOf(b)))).size !== base.length) return { refused: 'two recordings have one person' };
   if (base.length !== expect) return { refused: `the count of recordings is ${base.length}, not ${expect}` };
   const sorted = base.slice().sort((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
   return {
@@ -127,21 +131,35 @@ export function voteNight(realm, { acc, fs, durSec, stages = null }) {
    a: vote wake, ref wake · b: vote wake, ref sleep · c: vote sleep, ref wake · d: both sleep. */
 export function tableOf(voteRows, refRows) {
   const refBy = new Map(refRows.map((r) => [r.tMin.toFixed(1), r.ref]));
-  const t = { a: 0, b: 0, c: 0, d: 0, abstained: 0, noReference: 0, noVote: 0 };
+  const t = { a: 0, b: 0, c: 0, d: 0, abstained: 0, abstainedWake: 0, abstainedSleep: 0, noReference: 0, noVote: 0 };
   const seen = new Set();
   for (const v of voteRows) {
     const key = v.tMin.toFixed(1);
     seen.add(key);
     const ref = refBy.get(key);
     if (ref == null) t.noReference++;
-    else if (v.vote == null) t.abstained++;
-    else if (v.vote === 'wake') ref === 'wake' ? t.a++ : t.b++;
+    else if (v.vote == null) {
+      t.abstained++;
+      ref === 'wake' ? t.abstainedWake++ : t.abstainedSleep++;
+    } else if (v.vote === 'wake') ref === 'wake' ? t.a++ : t.b++;
     else ref === 'wake' ? t.c++ : t.d++;
   }
   for (const r of refRows) if (r.ref != null && !seen.has(r.tMin.toFixed(1))) t.noVote++;
   return t;
 }
-export const addTables = (ts) => ts.reduce((s, t) => ({ a: s.a + t.a, b: s.b + t.b, c: s.c + t.c, d: s.d + t.d }), { a: 0, b: 0, c: 0, d: 0 });
+const TABLE_KEYS = ['a', 'b', 'c', 'd', 'abstained', 'abstainedWake', 'abstainedSleep', 'noReference', 'noVote'];
+export const addTables = (ts) => {
+  const s = Object.fromEntries(TABLE_KEYS.map((k) => [k, 0]));
+  for (const t of ts) for (const k of TABLE_KEYS) s[k] += t[k] || 0;
+  return s;
+};
+/* The strict table: an epoch with a reference and no sure vote counts as a WRONG vote. */
+export const strictTable = (t) => ({ a: t.a, b: t.b + (t.abstainedSleep || 0), c: t.c + (t.abstainedWake || 0), d: t.d });
+/* The share of the epochs with a reference and a vote row where the vote is sure (not Ambiguous). */
+export const votedShare = (t) => {
+  const n = t.a + t.b + t.c + t.d;
+  return n + (t.abstained || 0) > 0 ? n / (n + (t.abstained || 0)) : null;
+};
 export function kappa2(t) {
   const n = t.a + t.b + t.c + t.d;
   if (n === 0) return { kappa: null, reason: 'no voted epoch with a reference', n };
@@ -155,14 +173,65 @@ export function kappa2(t) {
   return { kappa: (po - pe) / (1 - pe), reason: null, n, sens, spec };
 }
 
-/* ── the interval: a bootstrap over recordings ──────────────────────────────────────────────── */
-export function bootstrap(items, stat, draws = BOOT_DRAWS, seed = 20261222) {
-  if (items.length < 2) return { lo: null, hi: null, used: 0, reason: 'fewer than two recordings' };
+/* The largest kappa that the two marginal shares of a table allow. The shipped scale is per night, so
+   it fixes a part of the wake votes. A low kappa with a low ceiling comes from the scale, and a low
+   kappa with a high ceiling comes from wrong votes. */
+export function kappaMax(t) {
+  const n = t.a + t.b + t.c + t.d;
+  if (n === 0 || t.a + t.c === 0 || t.b + t.d === 0) return null;
+  const p = (t.a + t.b) / n;
+  const q = (t.a + t.c) / n;
+  const pe = p * q + (1 - p) * (1 - q);
+  return (Math.min(p, q) + Math.min(1 - p, 1 - q) - pe) / (1 - pe);
+}
+
+/* The kappa of the heartbeat stage: the stage of ECGDex in two classes ('Wake' is wake, each other
+   stage is sleep) against the reference, on EACH 5-minute epoch that has a stage and a reference. */
+export function stageKappa(stageRows, refRows) {
+  const rows = stageRows.filter((r) => typeof r.stage === 'string' && r.stage).map((r) => ({ tMin: r.tMin, vote: r.stage === 'Wake' ? 'wake' : 'sleep' }));
+  const t = tableOf(rows, refRows);
+  return { ...kappa2(t), table: t };
+}
+/* The scored wake share of a recording: wake epochs of the reference over its epochs with a class. */
+export function wakeShare(refRows) {
+  const w = refRows.filter((r) => r.ref === 'wake').length;
+  const n = w + refRows.filter((r) => r.ref === 'sleep').length;
+  return n ? w / n : null;
+}
+
+/* Median and quartiles (linear between the two nearest ranks). */
+export function quartiles(values) {
+  const v = values.filter((x) => x != null && Number.isFinite(x)).sort((x, y) => x - y);
+  if (!v.length) return { n: 0, q1: null, median: null, q3: null };
+  const at = (p) => {
+    const h = (v.length - 1) * p;
+    const lo = Math.floor(h);
+    return v[lo] + (h - lo) * (v[Math.min(v.length - 1, lo + 1)] - v[lo]);
+  };
+  return { n: v.length, q1: at(0.25), median: at(0.5), q3: at(0.75) };
+}
+
+/* The rank correlation of x and y with z held (first-order partial of three Spearman values). */
+export function partialSpearman(x, y, z) {
+  const rxy = spearman(x, y);
+  const rxz = spearman(x, z);
+  const ryz = spearman(y, z);
+  if (rxy == null || rxz == null || ryz == null) return null;
+  const den = (1 - rxz * rxz) * (1 - ryz * ryz);
+  return den > 1e-12 ? (rxy - rxz * ryz) / Math.sqrt(den) : null;
+}
+
+/* ── the interval: a percentile bootstrap over PERSONS ──────────────────────────────────────────
+   `personOf` gives the person of an item. Without it each item is its own person. One draw takes
+   persons with replacement, and each drawn person brings all the recordings of that person. */
+export function bootstrap(items, stat, draws = BOOT_DRAWS, seed = BOOT_SEED, personOf = null) {
+  const groups = personOf ? [...Map.groupBy(items, (it) => String(personOf(it))).values()] : items.map((it) => [it]);
+  if (groups.length < 2) return { lo: null, hi: null, used: 0, reason: 'fewer than two persons' };
   const rnd = mulberry32(seed);
   const vals = [];
   for (let k = 0; k < draws; k++) {
     const pick = [];
-    for (let i = 0; i < items.length; i++) pick.push(items[Math.floor(rnd() * items.length)]);
+    for (let i = 0; i < groups.length; i++) pick.push(...groups[Math.floor(rnd() * groups.length)]);
     const v = stat(pick);
     if (v != null && Number.isFinite(v)) vals.push(v);
   }
@@ -214,15 +283,17 @@ export function bestRotation(realm, rows) {
 }
 
 /* ── the gates ──────────────────────────────────────────────────────────────────────────────── */
-export function judgeQ1(kappa, lo) {
+/* Pass and fail each read the point AND the interval. Each other result is 'not decided'. */
+export function judgeQ1(kappa, lo, hi, voted) {
   if (kappa == null) return 'not run';
-  if (kappa < GATES.q1.fail) return 'fail';
-  if (kappa >= GATES.q1.pass && lo != null && lo >= GATES.q1.passLower) return 'pass';
+  if (kappa < GATES.q1.fail && hi != null && hi < GATES.q1.failUpper) return 'fail';
+  if (kappa >= GATES.q1.pass && lo != null && lo >= GATES.q1.passLower && voted != null && voted >= GATES.q1.votedShare) return 'pass';
   return 'not decided';
 }
+/* A lower limit at or below 0 is a fail: the interval holds 0, or all of it is below 0. */
 export function judgeQ2(rho, lo, hi) {
   if (rho == null || lo == null || hi == null) return 'not run';
-  if (lo <= 0 && hi >= 0) return 'fail';
+  if (lo <= 0) return 'fail';
   if (rho >= GATES.q2.pass && lo > GATES.q2.passLower) return 'pass';
   return 'not decided';
 }
@@ -234,15 +305,27 @@ export function judgeQ3(share) {
 }
 
 /* ── question 1 over a set of recordings ────────────────────────────────────────────────────── */
-export function scoreQ1(nights) {
-  const scored = nights.filter((n) => !n.refused);
-  const pooled = kappa2(addTables(scored.map((n) => n.table)));
-  const ci = bootstrap(scored, (pick) => kappa2(addTables(pick.map((n) => n.table))).kappa);
-  const sum = (k) => scored.reduce((s, n) => s + n.table[k], 0);
+const cells = (t) => t.a + t.b + t.c + t.d;
+export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, personOf = null } = {}) {
+  /* A scored recording is not refused and has one voted epoch with a reference or more. */
+  const scored = nights.filter((n) => !n.refused && cells(n.table) > 0);
+  const sumT = addTables(scored.map((n) => n.table));
+  const pooled = kappa2(sumT);
+  const ci = bootstrap(scored, (pick) => kappa2(addTables(pick.map((n) => n.table))).kappa, BOOT_DRAWS, BOOT_SEED, personOf);
+  const strict = kappa2(strictTable(sumT));
+  const sum = (k) => sumT[k];
+  const voted = votedShare(sumT);
+  const each = scored.map((n) => kappa2(n.table).kappa);
+  const judged = judgeQ1(pooled.kappa, ci.lo, ci.hi, voted);
   return {
+    minRecordings,
+    votedShare: voted,
+    kappaStrict: strict.kappa,
+    kappaMax: kappaMax(sumT),
+    perRecording: { ...quartiles(each), noKappa: each.filter((k) => k == null).length, kappaMax: quartiles(scored.map((n) => kappaMax(n.table))) },
     eligible: nights.length,
     scored: scored.length,
-    refused: nights.filter((n) => n.refused).map((n) => ({ id: n.id, why: n.refused })),
+    refused: nights.filter((n) => n.refused || cells(n.table) === 0).map((n) => ({ id: n.id, why: n.refused || 'no voted epoch with a reference' })),
     kappa: pooled.kappa,
     kappaReason: pooled.reason,
     lo: ci.lo,
@@ -254,34 +337,67 @@ export function scoreQ1(nights) {
     abstained: sum('abstained'),
     noReference: sum('noReference'),
     noVote: sum('noVote'),
-    result: judgeQ1(pooled.kappa, ci.lo)
+    result: judged === 'not run' || scored.length >= minRecordings ? judged : 'underpowered'
   };
 }
-export function scoreQ2(nights) {
-  const rows = nights.filter((n) => !n.refused && n.rate != null && n.stageKappa != null);
-  if (rows.length < 3) return { n: rows.length, rho: null, lo: null, hi: null, result: 'not run', reason: 'fewer than three recordings have a rate and a stage kappa' };
-  const stat = (pick) =>
-    spearman(
-      pick.map((r) => r.rate),
-      pick.map((r) => r.stageKappa)
-    );
+/* Question 2. The gate reads the PARTIAL rank correlation of the rate with the stage kappa, with the
+   scored wake share of the night held. The raw correlation and the two correlations with the wake
+   share are figures. */
+export function scoreQ2(nights, { minRecordings = GATES.q2.minRecordings, personOf = null } = {}) {
+  const rows = nights.filter((n) => !n.refused && n.rate != null && n.stageKappa != null && n.wakeShare != null);
+  const none = { n: rows.length, minRecordings, rho: null, lo: null, hi: null, rawRho: null, rateVsWake: null, kappaVsWake: null };
+  if (rows.length < 3) return { ...none, result: 'not run', reason: 'fewer than three recordings have a rate, a stage kappa and a wake share' };
+  const col = (pick, k) => pick.map((r) => r[k]);
+  const stat = (pick) => partialSpearman(col(pick, 'rate'), col(pick, 'stageKappa'), col(pick, 'wakeShare'));
   const rho = stat(rows);
-  const ci = bootstrap(rows, stat);
-  return { n: rows.length, rho, lo: ci.lo, hi: ci.hi, result: judgeQ2(rho, ci.lo, ci.hi), reason: ci.reason };
+  const ci = bootstrap(rows, stat, BOOT_DRAWS, BOOT_SEED, personOf);
+  const judged = judgeQ2(rho, ci.lo, ci.hi);
+  return {
+    n: rows.length,
+    minRecordings,
+    rho,
+    lo: ci.lo,
+    hi: ci.hi,
+    rawRho: spearman(col(rows, 'rate'), col(rows, 'stageKappa')),
+    rateVsWake: spearman(col(rows, 'rate'), col(rows, 'wakeShare')),
+    kappaVsWake: spearman(col(rows, 'stageKappa'), col(rows, 'wakeShare')),
+    result: judged === 'not run' || rows.length >= minRecordings ? judged : 'underpowered',
+    reason: rho == null ? 'the partial correlation has no value' : ci.reason
+  };
 }
 
 /* ── the verdict ────────────────────────────────────────────────────────────────────────────── */
 export function verdictObject(q1, { commit, commitReason, at } = {}) {
   const notRun = q1.result === 'not run';
+  const under = q1.result === 'underpowered';
   return makeVerdict({
     gate: 'vrtet-score',
-    status: notRun ? 'NOT_RUN' : q1.result === 'pass' ? 'PASS' : q1.result === 'fail' ? 'FAIL' : 'UNKNOWN',
+    status: notRun ? 'NOT_RUN' : under ? 'UNDERPOWERED' : q1.result === 'pass' ? 'PASS' : q1.result === 'fail' ? 'FAIL' : 'UNKNOWN',
     scope: 'internal',
     population: { checked: notRun ? 0 : q1.scored, eligible: q1.eligible, excluded: notRun ? q1.eligible : q1.eligible - q1.scored },
     criterion: { name: 'pooled kappa of the motion vote against laboratory wake and sleep (question 1)', threshold: GATES.q1.pass, unit: 'kappa', direction: 'gte' },
-    result: notRun ? null : { kappa: q1.kappa, lo: q1.lo, hi: q1.hi, sens: q1.sens, spec: q1.spec, epochs: q1.epochs, abstained: q1.abstained },
+    result: notRun
+      ? null
+      : {
+          kappa: q1.kappa,
+          lo: q1.lo,
+          hi: q1.hi,
+          sens: q1.sens,
+          spec: q1.spec,
+          epochs: q1.epochs,
+          abstained: q1.abstained,
+          votedShare: q1.votedShare ?? null,
+          kappaStrict: q1.kappaStrict ?? null,
+          kappaMax: q1.kappaMax ?? null
+        },
     evidence: [TOOL],
-    reason: notRun ? q1.kappaReason || 'no recording was scored' : q1.result === 'pass' ? null : `question 1: ${q1.result}`,
+    reason: notRun
+      ? q1.kappaReason || 'no recording was scored'
+      : under
+        ? `question 1: ${q1.scored} scored recordings, and the minimum of the pre-statement is ${q1.minRecordings}`
+        : q1.result === 'pass'
+          ? null
+          : `question 1: ${q1.result}`,
     tool: TOOL,
     commit,
     commitReason,
@@ -289,7 +405,22 @@ export function verdictObject(q1, { commit, commitReason, at } = {}) {
   });
 }
 export function verdictSample() {
-  const q1 = { eligible: 74, scored: 72, result: 'not decided', kappa: 0.31, lo: 0.24, hi: 0.38, sens: 0.35, spec: 0.95, epochs: 6100, abstained: 900 };
+  const q1 = {
+    eligible: 74,
+    scored: 72,
+    minRecordings: 50,
+    result: 'not decided',
+    kappa: 0.31,
+    lo: 0.24,
+    hi: 0.38,
+    sens: 0.35,
+    spec: 0.95,
+    epochs: 6100,
+    abstained: 900,
+    votedShare: 0.87,
+    kappaStrict: 0.24,
+    kappaMax: 0.62
+  };
   return verdictObject(q1, { commit: null, commitReason: '--verdict-sample: made-up summary, no code identity claimed', at: '2026-12-22T00:00:00Z' });
 }
 
@@ -342,6 +473,12 @@ export function selftest() {
   const k0 = kappa2({ a: 0, b: 0, c: 0, d: 36 });
   ok('one class only gives null and a reason, never 0 or 1', k0.kappa === null && /one class/.test(k0.reason));
   ok('an empty table gives null and a reason', kappa2({ a: 0, b: 0, c: 0, d: 0 }).kappa === null);
+  ok('a vote with one class against a reference with two classes has kappa 0, not null', kappa2({ a: 0, b: 0, c: 6, d: 30 }).kappa === 0);
+  ok('the largest kappa of the margins of 20/5/10/15 is 0.8', near(kappaMax({ a: 20, b: 5, c: 10, d: 15 }), 0.8), String(kappaMax({ a: 20, b: 5, c: 10, d: 15 })));
+  ok('…it is 1 when the two margins are the same, and 0 when the vote has one class', near(kappaMax({ a: 5, b: 5, c: 5, d: 5 }), 1) && near(kappaMax({ a: 0, b: 0, c: 6, d: 30 }), 0));
+  ok('…and it has no value when the reference has one class', kappaMax({ a: 0, b: 4, c: 0, d: 32 }) === null);
+  const qs = quartiles([5, 1, 3, 2, 4, null]);
+  ok('the quartiles of 1 to 5 are 2, 3 and 4, and a null is not a value', qs.n === 5 && qs.q1 === 2 && qs.median === 3 && qs.q3 === 4, JSON.stringify(qs));
 
   const hand = tableOf(
     [
@@ -365,6 +502,12 @@ export function selftest() {
   ok('a hand table puts one epoch in each cell', hand.a === 1 && hand.b === 1 && hand.c === 1 && hand.d === 1, JSON.stringify(hand));
   ok('…an epoch with no vote is counted and gets no cell', hand.abstained === 1, JSON.stringify(hand));
   ok('…a vote with no reference and a reference with no vote are each counted', hand.noReference === 1 && hand.noVote === 1, JSON.stringify(hand));
+  ok('…the voted share of the hand table is 4 of 5', near(votedShare(hand), 0.8), String(votedShare(hand)));
+  const st = strictTable({ a: 20, b: 5, c: 10, d: 15, abstained: 10, abstainedWake: 4, abstainedSleep: 6 });
+  ok('the strict table counts an epoch with no sure vote as a wrong vote', st.a === 20 && st.b === 11 && st.c === 14 && st.d === 15, JSON.stringify(st));
+  ok('…so the strict kappa is below the kappa of the sure votes', kappa2(st).kappa < 0.4 && near(kappa2(st).kappa, (35 / 60 - (31 * 34 + 29 * 26) / 3600) / (1 - (31 * 34 + 29 * 26) / 3600)));
+  const sum2 = addTables([hand, hand]);
+  ok('the sum of two tables keeps each count', sum2.a === 2 && sum2.abstained === 2 && sum2.abstainedSleep === 2 && sum2.noVote === 2, JSON.stringify(sum2));
 
   // 2 · the reference
   const per = EPOCH_SEC / LABEL_SEC;
@@ -374,6 +517,10 @@ export function selftest() {
   ok('five wake and five sleep labels are a tie with no reference', ref[1].ref === null);
   ok('six sleep labels of ten give sleep', ref[2].ref === 'sleep');
   ok('two labels of ten give no reference', ref[3].ref === null);
+  ok(
+    'four wake, three sleep and three absent labels give no reference: the rule reads all ten',
+    referenceEpochs([...Array(4).fill('W'), ...Array(3).fill('N2'), ...Array(3).fill(null)])[0].ref === null
+  );
   ok('a part epoch at the end is not an epoch', referenceEpochs([...lab, 'W', 'W']).length === 4);
 
   // 3 · the split
@@ -394,15 +541,24 @@ export function selftest() {
   );
   ok('92 names are refused', /92, not 93/.test(splitByName(names.slice(1)).refused || ''));
   ok('a name that occurs two times is refused', /one base name/.test(splitByName([...names.slice(1), 'other/S5_PSG.edf']).refused || ''));
+  const person = (b) => b.replace(/_.*/, '');
+  ok('one recording for each person splits as before', JSON.stringify(splitByName(names, 93, person).tuning) === JSON.stringify(sp.tuning));
+  ok('two recordings of one person are refused', /one person/.test(splitByName([...names.slice(1), 'S5_second.edf'], 93, person).refused || ''));
 
   // 4 · the gates
-  ok('kappa 0.45 with a lower limit of 0.25 passes', judgeQ1(0.45, 0.25) === 'pass');
-  ok('kappa 0.45 with a lower limit of 0.15 is not decided', judgeQ1(0.45, 0.15) === 'not decided');
-  ok('kappa 0.30 is not decided', judgeQ1(0.3, 0.25) === 'not decided');
-  ok('kappa 0.19 fails', judgeQ1(0.19, 0.1) === 'fail');
-  ok('no kappa is not run', judgeQ1(null, null) === 'not run');
+  ok('kappa 0.45 with a lower limit of 0.25 and a voted share of 0.8 passes', judgeQ1(0.45, 0.25, 0.6, 0.8) === 'pass');
+  ok('kappa 0.45 with a lower limit of 0.15 is not decided', judgeQ1(0.45, 0.15, 0.6, 0.8) === 'not decided');
+  ok('kappa 0.45 with a voted share of 0.4 is not decided', judgeQ1(0.45, 0.25, 0.6, 0.4) === 'not decided');
+  ok('kappa 0.45 with a voted share of exactly 0.5 passes', judgeQ1(0.45, 0.25, 0.6, 0.5) === 'pass');
+  ok('kappa 0.30 is not decided', judgeQ1(0.3, 0.25, 0.35, 0.8) === 'not decided');
+  ok('kappa 0.19 with an upper limit of 0.30 fails', judgeQ1(0.19, 0.1, 0.3, 0.8) === 'fail');
+  ok('kappa 0.19 with an upper limit of 0.45 is not decided', judgeQ1(0.19, 0.05, 0.45, 0.8) === 'not decided');
+  ok('kappa 0.19 with an upper limit of exactly 0.40 is not decided', judgeQ1(0.19, 0.05, 0.4, 0.8) === 'not decided');
+  ok('no kappa is not run', judgeQ1(null, null, null, null) === 'not run');
   ok('a correlation of 0.4 with an interval above 0 passes', judgeQ2(0.4, 0.05, 0.7) === 'pass');
   ok('an interval that holds 0 fails', judgeQ2(0.4, -0.05, 0.7) === 'fail');
+  ok('a negative correlation with an interval below 0 fails', judgeQ2(-0.4, -0.6, -0.1) === 'fail');
+  ok('a lower limit of exactly 0 fails', judgeQ2(0.4, 0, 0.7) === 'fail');
   ok('a correlation of 0.2 with an interval above 0 is not decided', judgeQ2(0.2, 0.02, 0.4) === 'not decided');
   ok('90 % of the same posture passes, 80 % is not decided, 70 % fails', judgeQ3(0.9) === 'pass' && judgeQ3(0.8) === 'not decided' && judgeQ3(0.7) === 'fail');
 
@@ -454,8 +610,33 @@ export function selftest() {
     nights.push({ id: `n${s}`, refused: v.refused, table: tableOf(v.rows, referenceEpochs(labelsFor(3, s % 2 ? [...w, 10, 11] : w))) });
   }
   nights.push({ id: 'bad', refused: 'made-up refusal', table: null });
-  const q1 = scoreQ1(nights);
-  ok('question 1 counts 9 recordings, 8 scored and 1 refused', q1.eligible === 9 && q1.scored === 8 && q1.refused.length === 1);
+  nights.push({ id: 'empty', refused: null, table: tableOf([], referenceEpochs(labelsFor(3, [2]))) });
+  const q1 = scoreQ1(nights, { minRecordings: 8 });
+  ok('question 1 counts 10 recordings, 8 scored and 2 not', q1.eligible === 10 && q1.scored === 8 && q1.refused.length === 2 && /no voted epoch/.test(q1.refused[1].why), JSON.stringify(q1.refused));
+  ok(
+    '…it gives the voted share, the strict kappa and the largest kappa of the margins',
+    q1.votedShare > 0.5 && q1.votedShare <= 1 && q1.kappaStrict <= q1.kappa && q1.kappaMax >= q1.kappa - 1e-9,
+    `${q1.votedShare} ${q1.kappaStrict} ${q1.kappaMax}`
+  );
+  ok(
+    '…and the median and the quartiles of the 8 recordings',
+    q1.perRecording.n === 8 && q1.perRecording.q1 <= q1.perRecording.median && q1.perRecording.median <= q1.perRecording.q3 && q1.perRecording.noKappa === 0,
+    JSON.stringify(q1.perRecording)
+  );
+  const q1u = scoreQ1(nights, { minRecordings: 9 });
+  ok('8 scored recordings under a minimum of 9 are underpowered', q1u.result === 'underpowered' && scoreQ1(nights).result === 'underpowered', q1u.result);
+  const vu = verdictObject(q1u, { commit: null, commitReason: 'selftest', at: '2026-12-22T00:00:00Z' });
+  ok('…and the verdict is UNDERPOWERED with the two counts', vu.status === 'UNDERPOWERED' && /8 scored/.test(vu.reason) && /is 9/.test(vu.reason), `${vu.status} ${vu.reason}`);
+  /* The interval draws persons: two recordings of one person go together into a draw. */
+  const pair = [1, 2, 3, 4].flatMap((p) => [
+    { p, v: p },
+    { p, v: p }
+  ]);
+  const meanOf = (pick) => pick.reduce((s2, x) => s2 + x.v, 0) / pick.length;
+  const bRec = bootstrap(pair, meanOf, 2000, BOOT_SEED);
+  const bPer = bootstrap(pair, meanOf, 2000, BOOT_SEED, (x) => x.p);
+  ok('an interval over persons is wider than an interval over their recordings', bPer.hi - bPer.lo > bRec.hi - bRec.lo, `${bPer.lo}..${bPer.hi} ${bRec.lo}..${bRec.hi}`);
+  ok('…and one person only gives no interval', bootstrap(pair.slice(0, 2), meanOf, 2000, BOOT_SEED, (x) => x.p).lo === null);
   ok('…its interval holds the pooled kappa', q1.lo <= q1.kappa && q1.kappa <= q1.hi, `${q1.lo} ${q1.kappa} ${q1.hi}`);
   ok('…and the same seed gives the same interval', scoreQ1(nights).lo === q1.lo && scoreQ1(nights).hi === q1.hi);
   ok('…and the made-up set passes', q1.result === 'pass', `${q1.result} ${q1.kappa} ${q1.lo}`);
@@ -467,8 +648,56 @@ export function selftest() {
   );
 
   // 7 · question 2
-  const q2 = scoreQ2(Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, refused: null, rate: 50 + 3 * i, stageKappa: 0.1 + 0.05 * i })));
-  ok('a rate that ranks the stage kappa gives a correlation of 1 and a pass', near(q2.rho, 1) && q2.result === 'pass', `${q2.rho} ${q2.result}`);
+  /* The wake share is not related to the rate here, so the partial correlation stays high. */
+  const zs = [5, 11, 2, 8, 0, 9, 3, 10, 1, 7, 4, 6];
+  const q2 = scoreQ2(
+    Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, refused: null, rate: 50 + 3 * i, stageKappa: 0.1 + 0.05 * i, wakeShare: 0.05 + 0.02 * zs[i] })),
+    { minRecordings: 10 }
+  );
+  ok('a rate that ranks the stage kappa gives a correlation of 1 and a pass', near(q2.rho, 1, 1e-6) && near(q2.rawRho, 1) && q2.result === 'pass', `${q2.rho} ${q2.result}`);
+  /* The rate and the stage kappa each follow the wake share, with small noise that is not shared.
+     The raw correlation is high. With the wake share held, the interval holds 0. */
+  const rz = mulberry32(7);
+  const conf = Array.from({ length: 60 }, (_, i) => ({ id: `c${i}`, refused: null, wakeShare: i / 60, rate: i + (rz() - 0.5) * 8, stageKappa: i + (rz() - 0.5) * 8 }));
+  const q2c = scoreQ2(conf);
+  ok('a correlation that comes through the wake share alone is high raw', q2c.rawRho > 0.9, String(q2c.rawRho));
+  ok('…and it fails with the wake share held', q2c.rho < 0.5 && q2c.lo <= 0 && q2c.result === 'fail', `${q2c.rho} ${q2c.lo} ${q2c.hi} ${q2c.result}`);
+  ok(
+    'the partial correlation of a hand case is (0.6 - 0.8 × 0.8) / 0.36',
+    near(partialSpearman([1, 2, 3, 4], [2, 1, 4, 3], [2, 1, 3, 4]) ?? NaN, (0.6 - 0.64) / 0.36, 1e-9),
+    String(partialSpearman([1, 2, 3, 4], [2, 1, 4, 3], [2, 1, 3, 4]))
+  );
+  ok('12 recordings under the minimum of 50 are underpowered', scoreQ2(Array.from({ length: 12 }, (_, i) => ({ rate: i, stageKappa: i, wakeShare: zs[i] }))).result === 'underpowered');
+  ok(
+    'a recording with no wake share does not count',
+    scoreQ2([
+      { rate: 1, stageKappa: 1, wakeShare: null },
+      { rate: 2, stageKappa: 2, wakeShare: 0.1 },
+      { rate: 3, stageKappa: 3, wakeShare: 0.2 }
+    ]).n === 2
+  );
+  /* The kappa of the heartbeat stage, in two classes, on each epoch with a stage and a reference. */
+  const sk = stageKappa(
+    [
+      { tMin: 0, stage: 'Wake' },
+      { tMin: 5, stage: 'Light' },
+      { tMin: 10, stage: 'REM' },
+      { tMin: 15, stage: 'Wake' },
+      { tMin: 20, stage: null },
+      { tMin: 25, stage: 'Deep' }
+    ],
+    [
+      { tMin: 0, ref: 'wake' },
+      { tMin: 5, ref: 'sleep' },
+      { tMin: 10, ref: 'wake' },
+      { tMin: 15, ref: 'sleep' },
+      { tMin: 20, ref: 'wake' },
+      { tMin: 25, ref: 'sleep' }
+    ]
+  );
+  ok('the stage kappa reads Wake as wake and each other stage as sleep', sk.table.a === 1 && sk.table.b === 1 && sk.table.c === 1 && sk.table.d === 2, JSON.stringify(sk.table));
+  ok('…an epoch with no stage is no epoch of it', sk.n === 5 && sk.table.noVote === 1 && near(sk.kappa, (0.6 - (2 * 2 + 3 * 3) / 25) / (1 - 13 / 25)), String(sk.kappa));
+  ok('the wake share reads the epochs with a class only', near(wakeShare([{ ref: 'wake' }, { ref: 'sleep' }, { ref: 'sleep' }, { ref: null }]), 1 / 3));
   ok(
     'two recordings do not run question 2',
     scoreQ2([
