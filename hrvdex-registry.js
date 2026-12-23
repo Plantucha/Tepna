@@ -39,7 +39,9 @@
        `advanced` under Task Force 1996, and HRVDex reads the same quantity from the daily RR
        summary. This is the `vlfPct` precedent below — a sibling-cited grade, never a new claim. */
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive RR > 50 ms (Task Force 1996)' },
-    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
+    /* One ratio, one direction (Tern #20323). LF/HF, SVI, Spec.Asym and LFnu all rise when LF rises over
+       HF, so the four read `down`. HF n.u. is 100 − LFnu, so it reads `up`. */
+    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
     hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     /* THE BAND WAS GRADED EVERYWHERE BUT HERE. `d_vlf_pct` reaches the reader in the metrics table
        (`hrvdex-render.js:1572`) and now in an alert row, and no entry held it, so `badgeForLabel`'s
@@ -280,7 +282,7 @@
       rendersAs: 'd_lfnu',
       label: 'LFnu',
       unit: '%',
-      goodDirection: 'up',
+      goodDirection: 'down',
       depth: 'research',
       evidence: 'validated',
       cite: 'Normalised LF power (Task Force 1996) — graded as PulseDex lfnu and ECGDex lfnu'
@@ -289,7 +291,7 @@
       rendersAs: 'd_svi',
       label: 'SVI',
       unit: '',
-      goodDirection: 'up',
+      goodDirection: 'down',
       depth: 'research',
       evidence: 'emerging',
       cite: 'ln(LF) − ln(HF) — internal index, no cited norm'

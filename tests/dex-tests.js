@@ -75938,6 +75938,49 @@
       }
     });
 
+    /* Tern #20323 — four registry entries are increasing functions of LF over HF, and one of the four said
+       `down`. HF n.u. is 100 − LFnu. The legs name each id, so one that drifts alone reds. */
+    group('HRVDex registry — one ratio has one good direction, and the envelope names its quality limit (Tern #20323)', 'hrvdex-registry · crossnight-envelope · known-answer', function (T) {
+      var reg = env.HRV_REGISTRY;
+      if (!reg) T.skip('the HRVDex registry reaches this lane', 'env.HRV_REGISTRY is absent');
+      else {
+        ['lfhf', 'svi', 'specAsym', 'lfnu'].forEach(function (id) {
+          T.eq(id + ' rises with LF over HF, so it reads down', reg[id] && reg[id].goodDirection, 'down');
+        });
+        T.eq('hfnu falls with LF over HF, so it reads up', reg.hfnu && reg.hfnu.goodDirection, 'up');
+      }
+      if (!env.HRVCross || !env.CrossNightEnvelope) {
+        T.skip('the envelope legs', 'HRVCross or CrossNightEnvelope is not loaded in this lane');
+        return;
+      }
+      var items = [0.49, 0.5, 0.51].map(function (w, i) {
+        return { t0Ms: Date.UTC(2026, 0, 1 + i, 7), w: w, v: 50 + i };
+      });
+      var blk = env.CrossNightEnvelope.build({
+        node: 'T',
+        nodeVersion: '1',
+        unit: 'day',
+        items: items,
+        crossNight: env.HRVCross.crossNight,
+        weightOf: function (it) {
+          return it.w;
+        },
+        metrics: [
+          {
+            id: 'v',
+            label: 'v',
+            unit: '',
+            goodDirection: 'up',
+            get: function (it) {
+              return it.v;
+            }
+          }
+        ]
+      });
+      T.eq('with no option, a coverage of 49 % is low and 50 % is not', blk.series.map((r) => r.lowQuality).join(), 'true,false,false');
+      T.eq('…and the window states the limit', blk.window.qualityFloorPct, 50);
+    });
+
     group('HRVDex score source — the vendor alone gives the score, and each surface names it', 'hrvdex-render · hrvdex-dsp · hrvdex-registry · provenance · known-answer', function (T) {
       var src = (env.sources || {})['hrvdex-render.js'] || '';
       T.ok('the render source reaches this lane', !!src, 'hrvdex-render.js not in env.sources');
