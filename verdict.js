@@ -64,6 +64,9 @@
   function _isInstant(s) {
     var m = ISO_UTC_RE.exec(typeof s === 'string' ? s : '');
     if (!m) return false;
+    /* No tool ran in year 0000. JavaScript holds that year, and the Python calendar starts at year 1,
+     * so the stamp got two answers (board #21000). */
+    if (m[1].slice(0, 4) === '0000') return false;
     var d = new Date(m[1] + 'Z');
     return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 19) === m[1];
   }

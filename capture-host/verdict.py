@@ -10,8 +10,8 @@ will ever see, so they emit the object beside the file they already write.
 This module is the Python half of the contract: `make()` builds an object, `validate()` refuses a
 malformed one, `write()` puts it beside a report atomically. `validate()` and `verdict.js` give the same
 answer for each object in `tests/vectors/verdict-cases.json`: `tests/test_verdict_parity.py` reads that
-list here and `tests/verdict-parity-tests.mjs` reads it in the JS lane. The rules that matter most are the ones that refuse the
-examined-nothing shape:
+list here and `tests/verdict-parity-tests.mjs` reads it in the JS lane. The rules that matter most are
+the ones that refuse the examined-nothing shape:
 
   · `status` is one of EXACTLY seven values — no synonyms, no case variants.
   · `population` is three integers with `checked + excluded == eligible` (an equality, not a floor —
@@ -118,7 +118,12 @@ def _shares(deltas: list) -> list:
     deltas do the same, because 0/0 is not 0."""
     if any(d is None for d in deltas):
         return [None] * len(deltas)
-    total = sum(abs(d) for d in deltas)
+    # One addition at a time, as `verdict.js` adds. The builtin `sum` corrects the rounding of floats,
+    # so its total can differ in the last bit, and a share at the limit of `SHARE_TOL` then got two
+    # answers.
+    total = 0.0
+    for d in deltas:
+        total += abs(d)
     return [abs(d) / total if total else None for d in deltas]
 
 
@@ -167,14 +172,39 @@ def unknown(*, gate: str, criterion: dict, evidence: list, tool: str, exc: BaseE
     )
 
 
+#: The characters that JavaScript `trim` removes: its white space and its line ends. `str.strip()` with
+#: no argument has a different set. It removes U+001C to U+001F and U+0085, which `trim` keeps, and it
+#: keeps U+FEFF, which `trim` removes. One object then got two answers (board #20995, cause c).
+BLANKS = (
+    "\t\n\x0b\x0c\r \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+    "\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
+
+
 def _text(value) -> bool:
     """A string that holds more than blanks — `verdict.js _nonEmpty`."""
-    return isinstance(value, str) and bool(value.strip())
+    return isinstance(value, str) and bool(value.strip(BLANKS))
 
 
 def _number(value) -> bool:
-    """A finite number. A bool is an int in Python, and it is no number here."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    """A finite number. A bool is an int in Python, and it is no number here.
+
+    An int above the float range makes `math.isfinite` raise an OverflowError. JSON can hold such an
+    int, and `verdict.js` reads it as an infinity, so it is no number here (board #20995, cause a)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def _count(value) -> bool:
+    """A whole number that is not negative — `verdict.js` asks `Number.isInteger`.
+
+    JavaScript has one number type, so `1.0` in a JSON file is the integer 1 there. Python reads it
+    as a float, and a float that is a whole number is a count here too (board #20995, cause d)."""
+    return _number(value) and value >= 0 and (isinstance(value, int) or value.is_integer())
 
 
 def _is_instant(at) -> bool:
@@ -248,19 +278,22 @@ def validate(obj: dict) -> None:
         raise ValueError(f"status {st!r} is not one of {STATUSES}")
     for key, value in obj.items():
         if isinstance(key, str) and key != "status" and key.lower() in (*RESULT_NAMES, "status"):
-            if isinstance(value, str) and value.strip().upper() in STATUSES:
+            if isinstance(value, str) and value.strip(BLANKS).upper() in STATUSES:
                 raise ValueError(f"{key!r}: {value!r} is a second status — `status` is the only field that decides")
     pop = obj.get("population")
-    if not isinstance(pop, dict) or set(pop) != {"checked", "eligible", "excluded"}:
-        raise ValueError("population must be exactly {checked, eligible, excluded}")
+    # A key that the contract does not name is legal in `population`, `criterion` and `producedBy`:
+    # committed verdicts hold such keys, for example `prestatedIn`, to say where a limit came from
+    # (Tern, board #21000). A required key with a wrong spelling is absent, so it is still a refusal.
+    if not isinstance(pop, dict) or not {"checked", "eligible", "excluded"} <= set(pop):
+        raise ValueError("population must hold {checked, eligible, excluded}")
     for k in ("checked", "eligible", "excluded"):
-        if not isinstance(pop[k], int) or isinstance(pop[k], bool) or pop[k] < 0:
+        if not _count(pop[k]):
             raise ValueError(f"population.{k} must be a non-negative integer")
     if pop["checked"] + pop["excluded"] != pop["eligible"]:
         raise ValueError("population: checked + excluded must equal eligible")
     crit = obj.get("criterion")
-    if not isinstance(crit, dict) or set(crit) - {"thresholdReason"} != {"name", "threshold", "unit", "direction"}:
-        raise ValueError("criterion must be exactly {name, threshold, unit, direction}")
+    if not isinstance(crit, dict) or not {"name", "threshold", "unit", "direction"} <= set(crit):
+        raise ValueError("criterion must hold {name, threshold, unit, direction}")
     if crit["direction"] not in DIRECTIONS:
         raise ValueError(f"criterion.direction {crit['direction']!r} is not one of {DIRECTIONS}")
     if not _text(crit["name"]) or not isinstance(crit["unit"], str):
@@ -311,11 +344,7 @@ def validate(obj: dict) -> None:
     if st in ("NOT_RUN", "NOT_APPLICABLE") and obj.get("result") is not None:
         raise ValueError(f"a {st} carries result: null")
     pb = obj.get("producedBy")
-    if (
-        not isinstance(pb, dict)
-        or not {"tool", "commit"} <= set(pb) <= {"tool", "commit", "commitReason"}
-        or not _text(pb["tool"])
-    ):
+    if not isinstance(pb, dict) or not {"tool", "commit"} <= set(pb) or not _text(pb["tool"]):
         raise ValueError("producedBy must be {tool, commit[, commitReason]}")
     if pb["commit"] is None:
         if not _text(pb.get("commitReason")):
@@ -359,10 +388,15 @@ def _validate_contributions(c) -> None:
         if c["dominant"] is not None or any(i["share"] is not None for i in inputs):
             raise ValueError("contributions: an unknown or all-zero total makes every share and `dominant` null")
         return
+    share_sum = 0.0
     for i, w in zip(inputs, want):
         s = i["share"]
-        if not isinstance(s, (int, float)) or isinstance(s, bool) or not abs(s - w) <= SHARE_TOL:
+        if not _number(s) or not abs(s - w) <= SHARE_TOL:
             raise ValueError(f"contributions input {i['key']!r}: share must be |delta| / sum of |delta| ({w})")
+        share_sum += s
+    # Each share can be inside the tolerance while the sum is outside it (board #20995, cause b).
+    if not abs(share_sum - 1) <= SHARE_TOL:
+        raise ValueError(f"contributions shares sum to {share_sum}, not 1 ± {SHARE_TOL}")
     if c["dominant"] not in [k for k, w in zip(keys, want) if w == max(want)]:
         raise ValueError("contributions.dominant must be the key with the largest |delta|")
 

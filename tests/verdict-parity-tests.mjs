@@ -7,8 +7,8 @@
    `capture-host/tests/vectors/verdict-cases.json`. This file reads it for `verdict.js`, and
    `capture-host/tests/test_verdict_parity.py` reads it for `verdict.py`.
 
-   A case states `ok`, the one answer for the two validators. A case that states `js`, `py` and `why`
-   is a stated difference. The number of such cases is held here, so a new one is a deliberate edit. */
+   Each case states `ok`, the one answer for the two validators. The list has no form for a case
+   where the two differ (Tern, board #21000): such a case is a defect in one validator. */
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -18,8 +18,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 const LIST = 'capture-host/tests/vectors/verdict-cases.json';
 const doc = JSON.parse(readFileSync(join(ROOT, LIST), 'utf8'));
-/* The stated differences, by name. The Python reader holds the same names. */
-const STATED = ['a population with a fourth key', 'a criterion with a fifth key', 'a producedBy with a fourth key', 'an at in year 0000'];
 
 let pass = 0;
 const fails = [];
@@ -52,14 +50,13 @@ export function build(c, bases) {
 const names = doc.cases.map((c) => c.name);
 ok(doc.cases.length >= 100, `the list holds ${doc.cases.length} cases, and the floor is 100`);
 ok(new Set(names).size === names.length, 'each case has its own name');
-const stated = doc.cases.filter((c) => !Object.hasOwn(c, 'ok'));
-ok(JSON.stringify(stated.map((c) => c.name).sort()) === JSON.stringify([...STATED].sort()), `the stated differences are ${JSON.stringify(stated.map((c) => c.name))}`);
-for (const c of stated) ok(typeof c.js === 'boolean' && typeof c.py === 'boolean' && c.js !== c.py && typeof c.why === 'string' && c.why.trim().length > 0, `"${c.name}" states js, py and why`);
+const KEYS = ['name', 'base', 'set', 'drop', 'obj', 'ok'];
+for (const c of doc.cases) ok(typeof c.ok === 'boolean' && Object.keys(c).every((k) => KEYS.includes(k)), `"${c.name}" states one answer, and no key outside ${KEYS.join(', ')}`);
 
 let refused = 0;
 for (const c of doc.cases) {
   ok(Object.hasOwn(c, 'obj') || Object.hasOwn(doc.bases, c.base), `"${c.name}" names a base that exists`);
-  const want = Object.hasOwn(c, 'ok') ? c.ok : c.js;
+  const want = c.ok;
   const got = Verdict.validate(build(c, doc.bases));
   if (!got.ok) refused++;
   ok(got.ok === want, `"${c.name}": verdict.js says ${got.ok ? 'valid' : 'refused (' + got.errors.join(' · ') + ')'}, and the list says ${want ? 'valid' : 'refused'}`);
@@ -72,4 +69,4 @@ if (fails.length) {
   for (const f of fails) console.error('  ✗ ' + f);
   process.exit(1);
 }
-console.log(`verdict-parity: ✓ ${pass} assertions — verdict.js gives the listed answer for ${doc.cases.length} cases (${refused} refused, ${stated.length} stated differences)`);
+console.log(`verdict-parity: ✓ ${pass} assertions — verdict.js gives the listed answer for ${doc.cases.length} cases (${refused} refused)`);

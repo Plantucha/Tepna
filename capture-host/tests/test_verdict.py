@@ -60,7 +60,7 @@ def test_a_well_formed_pass_round_trips_and_carries_the_provenance_fields():
         (dict(criterion={"name": "x", "threshold": 1, "unit": "count", "direction": "within"}), "pair"),
         (dict(result=[1]), "object of measured"),
         (dict(criterion={"name": "x", "threshold": 1, "unit": "count", "direction": "below"}), "direction"),
-        (dict(criterion={"name": "x", "threshold": 1}), "criterion must be"),
+        (dict(criterion={"name": "x", "threshold": 1}), "criterion must hold"),
         (dict(population={"checked": True, "eligible": 1, "excluded": 0}), "non-negative integer"),
         (dict(evidence=["", "x"]), "non-empty strings"),
         (dict(gate=""), "gate must be"),
@@ -117,7 +117,7 @@ def test_validate_refuses_a_non_utc_or_malformed_at_and_a_wrong_scope():
         verdict.validate({"schema": "tepna.verdict/2"})
     o = _ok()
     o["population"] = [3, 4, 1]
-    with pytest.raises(ValueError, match="population must be"):
+    with pytest.raises(ValueError, match="population must hold"):
         verdict.validate(o)
 
 
@@ -127,7 +127,7 @@ def _with(**fields):
 
 
 _FAILED = {"status": "FAIL", "reason": "missed by 2"}
-_BAD_POPULATION = "population must be exactly {checked, eligible, excluded}"
+_BAD_POPULATION = "population must hold {checked, eligible, excluded}"
 _BAD_PRODUCER = "producedBy must be {tool, commit[, commitReason]}"
 
 
@@ -135,10 +135,10 @@ _BAD_PRODUCER = "producedBy must be {tool, commit[, commitReason]}"
     "fields, message",
     [
         ({"gate": ""}, "gate must be a non-empty string"),
-        ({"population": {**POP, "skipped": 0}}, _BAD_POPULATION),
+        ({"population": {k: v for k, v in POP.items() if k != "excluded"}}, _BAD_POPULATION),
         ({"population": None}, _BAD_POPULATION),
         ({"population": {**POP, "eligible": 5}}, "population: checked + excluded must equal eligible"),
-        ({"criterion": {"name": "x"}}, "criterion must be exactly {name, threshold, unit, direction}"),
+        ({"criterion": {"name": "x"}}, "criterion must hold {name, threshold, unit, direction}"),
         (
             {"criterion": {**CRIT, "name": ""}},
             "criterion.name must be a non-empty string and criterion.unit a string",
@@ -539,8 +539,12 @@ def test_a_non_finite_delta_and_a_boolean_share_are_refused():
 def test_a_share_may_sit_one_tolerance_off_and_no_further():
     assert verdict.SHARE_TOL == 1e-9
     verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(share=0.75 + 5e-10))})
-    on_the_bar = [*_inputs(), {"key": "c", "share": 1e-9, "delta": 0}]
-    verdict.validate({**_ok(), "contributions": _block(inputs=on_the_bar)})
+    inside = [*_inputs(), {"key": "c", "share": 5e-10, "delta": 0}]
+    verdict.validate({**_ok(), "contributions": _block(inputs=inside)})
+    # Each share is inside the tolerance, and the sum is not (board #20995, cause b).
+    on_the_bar = [*_inputs(share=0.75 + 7e-10), {"key": "c", "share": 7e-10, "delta": 0}]
+    with pytest.raises(ValueError, match="shares sum to"):
+        verdict.validate({**_ok(), "contributions": _block(inputs=on_the_bar)})
     with pytest.raises(ValueError, match="share must be"):
         verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(share=0.75 + 5e-9))})
 

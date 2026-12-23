@@ -5,8 +5,8 @@
 `verdict.js` got four rules on 2026-12-23 that this module did not have, and no test could see it: each
 validator had its own cases (board #20915, #20933). The list is `tests/vectors/verdict-cases.json`. This
 file reads it for `verdict.py`, and `tests/verdict-parity-tests.mjs` in the repo root reads it for
-`verdict.js`. A case that states `js`, `py` and `why` is a stated difference; `STATED` holds their names,
-so a new one is a deliberate edit in two files."""
+`verdict.js`. Each case states `ok`, the one answer for the two. The list has no form for a case where
+the two differ (Tern, board #21000): such a case is a defect in one validator."""
 
 import copy
 import json
@@ -19,12 +19,6 @@ import verdict
 
 DOC = json.loads((Path(__file__).parent / "vectors" / "verdict-cases.json").read_text(encoding="utf-8"))
 CASES = DOC["cases"]
-STATED = {
-    "a population with a fourth key",
-    "a criterion with a fifth key",
-    "a producedBy with a fourth key",
-    "an at in year 0000",
-}
 
 
 def build(case: dict):
@@ -68,17 +62,15 @@ def test_the_list_has_its_floor_and_each_case_has_its_own_name():
     assert len(names) >= 100 and len(set(names)) == len(names)
 
 
-def test_the_stated_differences_are_the_four_named_here_and_each_says_why():
-    stated = [c for c in CASES if "ok" not in c]
-    assert {c["name"] for c in stated} == STATED
-    for c in stated:
-        assert (c["js"], c["py"]) == (True, False) and c["why"].strip(), c["name"]
+def test_each_case_states_one_answer_for_the_two_validators():
+    for c in CASES:
+        assert isinstance(c["ok"], bool) and set(c) <= {"name", "base", "set", "drop", "obj", "ok"}, c["name"]
 
 
 @pytest.mark.parametrize("case", CASES, ids=[c["name"] for c in CASES])
 def test_verdict_py_gives_the_answer_that_the_list_states(case):
     valid, why = answer(build(case))
-    assert valid is case.get("ok", case.get("py")), why or "verdict.py took an object that the list refuses"
+    assert valid is case["ok"], why or "verdict.py took an object that the list refuses"
 
 
 def test_the_list_refuses_and_accepts_enough_to_hold_something():
@@ -117,6 +109,22 @@ MESSAGES = {
     "a PASS whose judged value is a boolean": "a PASS holds True at result.x — the judged quantity must be a finite number",
     "an evidence entry of blanks": "evidence must be a list of non-empty strings",
     "a tool of blanks": "producedBy must be {tool, commit[, commitReason]}",
+    "a threshold above the float range": "criterion.threshold must be a finite number",
+    "a within pair with a limit above the float range": "criterion.threshold for 'within' must be a [lo, hi] pair",
+    "a judged value above the float range": f"a PASS holds {10**400} at result.x — the judged quantity must be a finite number",
+    "a delta above the float range": "contributions input 'a': delta must be a finite number, or null with a reason",
+    "a share above the float range": "contributions input 'a': share must be |delta| / sum of |delta| (0.75)",
+    "a population count above the float range": "population.checked must be a non-negative integer",
+    "a population count of 1.5": "population.excluded must be a non-negative integer",
+    "a negative population count written as a float": "population.excluded must be a non-negative integer",
+    "each share inside the tolerance and the sum outside it": (
+        f"contributions shares sum to {0.0 + 0.7500000007 + 0.2500000007}, not 1 ± 1e-09"
+    ),
+    "a second status behind a byte order mark": (
+        f"'verdict': {chr(0xFEFF) + 'PASS'!r} is a second status — `status` is the only field that decides"
+    ),
+    "a gate that is one byte order mark": "gate must be a non-empty string",
+    "a gate that is one no-break space": "gate must be a non-empty string",
     "a commit with a newline after it": "producedBy.commit is a 7–40 hex sha or null",
     "a null commit with a reason of blanks": "producedBy.commit is null without a commitReason (say why)",
     "no at": "at must be a real UTC instant, ISO-8601 with Z",
