@@ -17,6 +17,7 @@
 #   * `clock_verdict` distinguishes "the clock it reports" from "the clock it stamps". That distinction
 #     IS the finding (brief §3); collapsing them is how a tool reports success having verified nothing.
 
+import contextlib
 import asyncio
 import datetime as _dt
 
@@ -1145,6 +1146,12 @@ def test_U35_1_a_set_that_moves_the_stamp_against_the_host_is_settable(shift, mo
     assert ("settable" in probe._clock_conclusion(_clock_obs(shift, 30))) is moved
 
 
+def test_U35_1_a_constant_error_of_a_minute_is_not_a_clock_that_moved():
+    obs = _clock_obs(60, 30)
+    obs["before"]["device_stamps"] = obs["before"]["device_stamps"].replace("00:09:50", "00:10:50")
+    assert "unchanged" in probe._clock_conclusion(obs)
+
+
 # ── U35-2: a command that is refused on two links in succession does not stop the sweep ────────────────
 class _Picky(_FakeClient):
     """Refuses some commands on every link and then goes deaf on that link; answers each other command."""
@@ -1181,3 +1188,62 @@ def test_U35_2_a_command_refused_on_one_link_only_is_not_called_refused(monkeypa
     out: dict = {}
     _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
     assert (out["commands_refused"], out["commands_completed"]) == ([], "4/4")
+
+
+def _links(monkeypatch, clients, found=None):
+    """Hand `execute_plan` one client for each link, and record what it asks for."""
+    asked, opened = [], []
+    clients, found = iter(clients), iter(found or [f"dev{i}" for i in range(9)])
+
+    async def find(address):
+        asked.append(address)
+        return next(found)
+
+    @contextlib.asynccontextmanager
+    async def client(dev, adapter):
+        opened.append((dev, adapter))
+        yield next(clients)
+
+    monkeypatch.setattr(probe, "_find", find)
+    monkeypatch.setattr(probe, "_client", client)
+    return asked, opened
+
+
+def test_the_sweep_takes_each_link_to_the_named_device_and_keeps_each_transcript(monkeypatch):
+    first, second = _FakeClient([b"\xf0\x05\x00"], refuse_after=1), _FakeClient([b"\xf0\x06\x00"] * 9)
+    asked, opened = _links(monkeypatch, [first, second, _FakeClient()])
+    plan, out = probe.plan_sweep([]), {}
+    _run(probe.execute_plan("AA:BB", "hci1", plan, out))
+    assert asked == ["AA:BB"] * 3
+    assert opened == [("dev0", "hci1"), ("dev1", "hci1"), ("dev2", "hci1")]
+    # The second command goes out twice: refused on the first link, answered on the second.
+    assert [t["sent"] for t in out["transcript"]] == [plan[i][3].hex() for i in (0, 1, 1, 2, 3)]
+
+
+def test_a_device_that_stops_advertising_still_gives_its_rows_and_its_identity(monkeypatch):
+    _links(monkeypatch, [_FakeClient([b"\xf0\x05\x00"], refuse_after=1), _FakeClient()], ["dev", None, "dev"])
+    out: dict = {}
+    rows = _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
+    assert len(rows) == 1 and "stopped advertising after 1/4" in out["sweep_note"]
+    assert "identity" in out
+
+
+def test_an_identity_link_that_fails_names_its_error(monkeypatch):
+    _links(monkeypatch, [_FakeClient([b"\xf0\x05\x00"] * 9), _FakeClient()])
+
+    async def broken(_client):
+        raise RuntimeError("link down")
+
+    monkeypatch.setattr(probe, "read_identity", broken)
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
+    assert out["identity"] == {"error": "RuntimeError: link down"}
+
+
+def test_the_sweep_takes_six_links_at_most_when_no_number_is_given(monkeypatch):
+    # Seven commands, one answered on each link: a seventh link would end the plan.
+    plan = (probe.plan_sweep([]) * 2)[:7]
+    _links(monkeypatch, [_FakeClient([b"\xf0\x05\x00"], refuse_after=1) for _ in range(9)])
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, plan, out))
+    assert (out["links_used"], out["commands_completed"]) == (6, "6/7")
