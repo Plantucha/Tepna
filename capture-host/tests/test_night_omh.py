@@ -159,6 +159,14 @@ def test_a_lost_row_with_no_stamp_can_belong_to_the_notification_before_it():
     assert N.interval_ends([(1000, 700), (5000, 800), (None, None), (9000, 900)]) == [1000, None, None, 9000]
 
 
+def test_two_ring_rows_of_one_second_both_keep_their_stamp(tmp_path):
+    """Only an R-R interval has a length that moves the row before it."""
+    _code, docs = run(night(tmp_path, ["22:00:01 02/01/2026,97,58,0", "22:00:01 02/01/2026,96,59,0"]), tmp_path)
+    for schema in ("oxygen-saturation", "heart-rate"):
+        body = docs[f"{RING}_{schema}.json"]["body"]
+        assert [b["effective_time_frame"]["date_time"] for b in body] == [AT % "01.000"] * 2
+
+
 def test_a_byte_that_is_no_text_spoils_one_row_and_no_other_file(tmp_path):
     d = night(tmp_path, ["22:00:00 02/01/2026,97,58,0"])
     rows = b"\n2026-01-02T22:00:01.000;900\n2026-01-02T22:00:02.000;8\xff\xfe\n2026-01-02T22:00:03.000;950\n"
