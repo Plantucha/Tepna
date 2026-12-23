@@ -85016,10 +85016,11 @@
         F = env.CpapFusion,
         X = env.CPAPCross,
         CR = env.CpapRender;
-      if (!D || !F || !X || !CR) {
+      if (!D || !F || !X) {
         T.skip('CPAPDex modules', 'not co-loaded in this runner');
         return;
       }
+      if (!CR) T.skip('the history tile legs', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
       var T0 = Date.UTC(2026, 5, 12, 22, 0, 0),
         DAY = 86400000;
       function sig(n, fn, fs) {
@@ -85157,13 +85158,15 @@
       T.eq('L2 · a bad last month after a good one is 0 %', D.buildLongitudinal(run60(6, 2)).compliancePct, 0);
       T.eq('L2 · the cross-night twin reads the same window', JSON.stringify([X.compliancePct(run60(2, 6)), X.compliancePct(run60(6, 2))]), '[100,0]');
       T.eq('L2 · three nights in a month state the month beside them', JSON.stringify([lc3.compliancePct, lc3.complianceRecordedNights, lc3.complianceCalendarNights]), '[100,3,30]');
-      var tile = function (list) {
-        return (/kpi (\w+)"[^]*?30-Day Compliance/.exec(CR.renderHistory(list).replace(/^[^]*?Nights<\/div><\/div>/, '')) || [])[1];
-      };
-      var thin = CR.renderHistory(c3);
-      T.ok('L2 · …the tile prints both counts', /≥4 h on 3 of 3 scored nights · 3 recorded of 30 calendar nights/.test(thin));
-      T.eq('L2 · …and is not green', tile(c3), 'warn');
-      T.eq('L2 · CONTROL · a full good month is green', tile(run60(2, 6)), 'good');
+      if (CR) {
+        var tile = function (list) {
+          return (/kpi (\w+)"[^]*?30-Day Compliance/.exec(CR.renderHistory(list).replace(/^[^]*?Nights<\/div><\/div>/, '')) || [])[1];
+        };
+        var thin = CR.renderHistory(c3);
+        T.ok('L2 · …the tile prints both counts', /≥4 h on 3 of 3 scored nights · 3 recorded of 30 calendar nights/.test(thin));
+        T.eq('L2 · …and is not green', tile(c3), 'warn');
+        T.eq('L2 · CONTROL · a full good month is green', tile(run60(2, 6)), 'good');
+      }
       T.eq(
         'L2 · a start before midnight and one after it are two nights, not three',
         D.complianceWindow([{ t0Ms: Date.UTC(2026, 5, 12, 23, 50) }, { t0Ms: Date.UTC(2026, 5, 14, 0, 10) }]).calendarNights,
@@ -85171,19 +85174,21 @@
       );
 
       // The 30-day AHI tile prints an AHI by the AHI bands (Rook P2, board #20784)
-      var ahiTile = function (v) {
-        var l = nights([
-          [0, 6],
-          [1, 6]
-        ]);
-        l.forEach(function (n) {
-          n.metrics.residualAHI = v;
-        });
-        var h = CR.renderHistory(l);
-        return (/([\d.]+)<span class="kpi-u">±/.exec(h) || [])[1];
-      };
-      T.eq('F1 · the 30-day AHI mean never rounds onto an AHI edge', JSON.stringify([ahiTile(4.97), ahiTile(14.96)]), '["4.97","14.96"]');
-      T.eq('F1 · CONTROL · away from an edge it keeps one decimal', ahiTile(3.24), '3.2');
+      if (CR) {
+        var ahiTile = function (v) {
+          var l = nights([
+            [0, 6],
+            [1, 6]
+          ]);
+          l.forEach(function (n) {
+            n.metrics.residualAHI = v;
+          });
+          var h = CR.renderHistory(l);
+          return (/([\d.]+)<span class="kpi-u">±/.exec(h) || [])[1];
+        };
+        T.eq('F1 · the 30-day AHI mean never rounds onto an AHI edge', JSON.stringify([ahiTile(4.97), ahiTile(14.96)]), '["4.97","14.96"]');
+        T.eq('F1 · CONTROL · away from an edge it keeps one decimal', ahiTile(3.24), '3.2');
+      }
 
       // L3 — near-zero rates are not compared
       function v(a, o, n) {
@@ -141334,10 +141339,11 @@
         F = env.CpapFusion,
         D = env.CpapDsp,
         ED = env.CpapEdf;
-      if (!R || typeof R.bandOf !== 'function' || !CR || !F || !D || !ED) {
+      if (!R || typeof R.bandOf !== 'function' || !F || !D || !ED) {
         T.ok('the CPAPDex modules are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
         return;
       }
+      if (!CR) T.skip('the night page legs', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
       var ids = Object.keys(R.BANDS);
       T.eq(
         'each edge belongs to the band that its text names',
@@ -141398,15 +141404,17 @@
         var w = row && /pill-(green|yellow|red)/.exec(row);
         return w ? w[1] : 'none';
       };
-      T.eq(
-        'an AHI has one grade in the table and one word in the hero',
-        [4.9, 5, 12, 17, 31].map(function (v) {
-          var h = CR.renderNight(night({ residualAHI: v }));
-          var w = /Residual AHI: ([a-z ]+) \(/.exec(h.replace(/&lt;/g, '<'));
-          return status({ residualAHI: v }, 'Residual AHI') + ' · ' + (w && w[1]);
-        }),
-        ['green · well controlled', 'yellow · mild residual events', 'yellow · mild residual events', 'red · moderate residual events', 'red · severe residual events']
-      );
+      if (CR) {
+        T.eq(
+          'an AHI has one grade in the table and one word in the hero',
+          [4.9, 5, 12, 17, 31].map(function (v) {
+            var h = CR.renderNight(night({ residualAHI: v }));
+            var w = /Residual AHI: ([a-z ]+) \(/.exec(h.replace(/&lt;/g, '<'));
+            return status({ residualAHI: v }, 'Residual AHI') + ' · ' + (w && w[1]);
+          }),
+          ['green · well controlled', 'yellow · mild residual events', 'yellow · mild residual events', 'red · moderate residual events', 'red · severe residual events']
+        );
+      }
       T.eq(
         'a metric with no source for a cut has no grade in the table',
         ['RERA Index', 'Flow-Limited %', 'Snore %'].map(function (l) {
@@ -141415,10 +141423,12 @@
         ['none', 'none', 'none']
       );
       T.eq('a dead respiratory-rate channel is flagged', status({ respRateMedian: 0 }, 'Resp Rate'), 'red');
-      T.ok(
-        'events outside the mask-on runs give that reason in the hero',
-        /No residual AHI: every scored event falls outside/.test(CR.renderNight(night({ residualAHI: null, residualAHIReason: 'events-outside-mask-on' })))
-      );
+      if (CR) {
+        T.ok(
+          'events outside the mask-on runs give that reason in the hero',
+          /No residual AHI: every scored event falls outside/.test(CR.renderNight(night({ residualAHI: null, residualAHIReason: 'events-outside-mask-on' })))
+        );
+      }
 
       var build = function (texts) {
         var set = D._synthEdfSet({}),
@@ -141442,8 +141452,10 @@
       T.eq('no event lane gives no count', build(null).metrics.nAnnotationsUnknown, null);
       var nm = D.nightMetrics([odd, known]);
       T.eq('the night pools the count and the texts', [nm.nAnnotationsUnknown, nm.annotationsUnknownTexts], [3, ['<b>New</b>', 'Large Leak']]);
-      var page = CR.renderNight(night(nm));
-      T.ok('the page names the texts, escaped', page.indexOf('3 annotations have a text that CPAPDex does not know') > 0 && page.indexOf('&lt;b&gt;New') > 0 && page.indexOf('<b>New') < 0);
+      if (CR) {
+        var page = CR.renderNight(night(nm));
+        T.ok('the page names the texts, escaped', page.indexOf('3 annotations have a text that CPAPDex does not know') > 0 && page.indexOf('&lt;b&gt;New') > 0 && page.indexOf('<b>New') < 0);
+      }
 
       var src = (env.sources || {})['cpapdex-render.js'];
       if (!src) T.skip('cpapdex-render.js readable', 'env.sources entry missing in this lane');
