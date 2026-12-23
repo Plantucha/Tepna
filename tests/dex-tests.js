@@ -90513,12 +90513,11 @@
       var alert = /\n  if \(([^\n]+)\)\n    alerts\.push\(\{\n[^\n]*\n[^\n]*\n[^\n]*SDNN Z-score/.exec(rnd);
       var fill = /label: 'SDNN Z-score',\n[^\n]*\n[^\n]*\n\s*backgroundColor: ([^\n]+),\n/.exec(rnd);
       var col = /\n  (\{ key: 'd_sdnn_z', [^\n]+\})[,\n]/.exec(rnd);
+      // The band table and its readers, which the tile, the chart and the table call by name.
+      var bandSrc = /\nconst HRV_BANDS = [\s\S]*?\nconst hrvGradeFill = [^\n]*\n/.exec(rnd);
       var rawSite = /\n\s*const raw = ([^\n]+);\n/.exec(rnd);
-      T.ok('ANTI-VACUITY · the function and the four places are visible', !!(fnSrc && tile && alert && fill && col && rawSite), [fnSrc, tile, alert, fill, col, rawSite].map(Boolean).join());
-      if (!(fnSrc && tile && alert && fill && col && rawSite)) return;
-      var kgrade = function (v, pick) {
-        return Number.isFinite(v) ? pick(v) : 'neutral';
-      };
+      T.ok('ANTI-VACUITY · the function and the four places are visible', !!(fnSrc && tile && alert && fill && col && rawSite && bandSrc), [fnSrc, tile, alert, fill, col, rawSite, bandSrc].map(Boolean).join());
+      if (!(fnSrc && tile && alert && fill && col && rawSite && bandSrc)) return;
       var hrvFillFor = function (v, pick) {
         return Number.isFinite(v) ? pick(v) : 'absent';
       };
@@ -90529,15 +90528,15 @@
         return v.toFixed(2);
       };
       var graded = new Function(fnSrc[0] + ' return hrvSdnnZGraded;')();
-      var tileColor = new Function('hrvSdnnZGraded', 'kgrade', 'r', 'return (' + tile[1] + ');');
+      var tileColor = new Function('hrvSdnnZGraded', 'r', bandSrc[0] + ' return (' + tile[1] + ');');
       var alertOn = new Function('hrvSdnnZGraded', 'r', 'return (' + alert[1] + ');');
-      var fillOf = new Function('hrvSdnnZGraded', 'hrvFillFor', 'rgba', 'rows', 'return (' + fill[1] + ');');
-      var column = new Function('hrvSdnnZGraded', 'fmt2', 'return (' + col[1] + ');')(graded, fmt2);
+      var fillOf = new Function('hrvSdnnZGraded', 'hrvFillFor', 'rgba', 'rows', bandSrc[0] + ' return (' + fill[1] + ');');
+      var column = new Function('hrvSdnnZGraded', 'fmt2', bandSrc[0] + ' return (' + col[1] + ');')(graded, fmt2);
       var rawOf = new Function('c', 'r', 'shown', 'return (' + rawSite[1] + ');');
       var at = function (n, z) {
         var r = { d_sdnn_z: z, d_sdnn7_n: n };
         var raw = rawOf(column, r, z);
-        return [tileColor(graded, kgrade, r), alertOn(graded, r), fillOf(graded, hrvFillFor, rgba, [r])[0], Number.isFinite(raw) ? column.color(raw) : 'none'].join(' ');
+        return [tileColor(graded, r), alertOn(graded, r), fillOf(graded, hrvFillFor, rgba, [r])[0], Number.isFinite(raw) ? column.color(raw) : 'none'].join(' ');
       };
       T.eq('4 days, z −2: tile, alert, chart and table have no grade', at(4, -2), 'neutral false absent none');
       T.eq('5 days, z −2: each of the four grades it', at(5, -2), 'bad true red red');
