@@ -434,3 +434,51 @@ def test_artifact_committed_is_stamped_ONLY_when_a_FILE_was_produced(monkeypatch
     capture._PRESENCE.clear()
     capture._PRESENCE_PULLED.discard(A)
     capture.STATUS["devices"].pop("Ring", None)
+
+
+# ── U24-3 (board #19406): the time of a failed window is not silence ───────────────────────────────
+def _present_at_2():
+    prev = capture.presence_fold({}, {A: 1.0}, [A], 1.0)
+    prev = capture.presence_fold(prev, {A: 2.0}, [A], 2.0)
+    capture._PRESENCE.clear()
+    capture._PRESENCE.update(prev)
+
+
+def test_nine_failed_windows_then_one_empty_window_do_not_make_a_ring_ABSENT():
+    """The fold reads the quiet time off the clock. Nine failed windows then one empty window passed
+    the limit on one window of listening. The test clock moves 1 s at each read and a round reads it
+    3 times. The empty window is 113 s after the last sighting; 24 s of that lay between failed
+    windows, so 89 s count."""
+    _present_at_2()
+    fails = [RuntimeError("adapter busy")] * 9
+    _run_loop_from_state([*fails, {}], addresses=(A,), start_mono=P.ABSENT_AFTER_S - 3.0)
+    got = capture._PRESENCE[A]
+    assert got.state is S.PRESENT and got.unheard_s == 24.0, got
+    assert "silent 89s" in got.reason
+
+
+def test_listened_windows_after_the_failed_ones_still_reach_ABSENT():
+    _present_at_2()
+    fails = [RuntimeError("adapter busy")] * 9
+    _run_loop_from_state([*fails, {}, {}], addresses=(A,), start_mono=P.ABSENT_AFTER_S - 3.0)
+    got = capture._PRESENCE[A]
+    assert got.state is S.ABSENT and "silent 92s" in got.reason, got
+    back = capture.presence_fold(dict(capture._PRESENCE), {A: 200.0}, [A], 200.0)
+    assert back[A].unheard_s == 0.0, "a sighting starts the count again"
+
+
+def test_a_failed_window_after_a_good_one_counts_from_that_good_window():
+    """Osprey #20330 S2. The scans are failed, empty, empty, failed, empty. The test clock moves 3 s
+    for each round. The first failed window has no window before it and adds nothing. The second one
+    comes 3 s after a good window, so 3 s are not listened. A good window that does not record its
+    time lets that failed window count from the first one, 9 s back."""
+    _present_at_2()
+    err = RuntimeError("adapter busy")
+    _run_loop_from_state([err, {}, {}, err, {}], addresses=(A,), start_mono=10.0)
+    got = capture._PRESENCE[A]
+    assert got.unheard_s == 3.0, got
+
+
+def test_a_failed_window_gives_a_ring_with_no_sighting_no_figure():
+    out = _run_loop([RuntimeError("adapter busy"), RuntimeError("adapter busy")])
+    assert out[A].state is S.UNKNOWN and out[A].unheard_s == 0.0 and out[A].last_seen is None

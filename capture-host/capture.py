@@ -10087,7 +10087,11 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                 try:
                     found = await bonding.scan(adapter_mac, seconds=float(wcfg.get("deaf_scan_sec", 8)))
                     # ∅ `None`: bluetoothctl never finished, so the radio heard neither something nor nothing.
-                    n_seen = -1 if found is None else len(found)  # an unfinished scan is not evidence
+                    # ONLY THE DEVICES THE RADIO HEARD (board #19406, U24-1). The list also holds each
+                    # device of the BlueZ store, so its length was never 0 on a box with a bond.
+                    n_seen = (
+                        -1 if found is None else sum(1 for f in found if f.heard)
+                    )  # an unfinished scan is not evidence
                 except Exception as e:
                     n_seen = -1  # a failed PROBE is not evidence about the radio
                     log.debug("watchdog: deafness probe failed: %r", e)
@@ -13294,7 +13298,7 @@ async def charger_pull_poller(cfg: dict, root: str):
     # Read HERE, beside the other trigger settings, so a documented key cannot become an inert one —
     # the failure this repo keeps re-finding (`cpap.wifi_profile` is the standing example, and I
     # shipped it again in the CPAP spool caller earlier tonight before a test caught it).
-    _pres_cfg = (cfg.get("o2ring", {}) or {}).get("presence_harvest", {}) or {}
+    _pres_cfg = oxy_presence.harvest_cfg(cfg)
     _pres_interval = float(_pres_cfg.get("min_probe_interval_sec", 300.0))
     _doff_cfg = float(pcfg.get("notworn_settle_sec", 45))
     doff_settle = _doff_cfg
@@ -17458,6 +17462,7 @@ async def _presence_scan_loop(*, addresses, window_s, scan, sleep=None, mono=Non
 
     sleep = sleep or asyncio.sleep
     mono = mono or _time.monotonic
+    _t_prev: float | None = None  # the clock at the window before this one, good or failed
     while not _STOP.is_set():
         try:
             seen = await scan(window_s)
@@ -17469,8 +17474,17 @@ async def _presence_scan_loop(*, addresses, window_s, scan, sleep=None, mono=Non
         # radio never looked, and the log line already promised "observation unchanged". Now the fold is
         # skipped: no tick is recorded, and silence accrues only from windows that actually listened.
         if seen is not None:
-            _PRESENCE.update(presence_fold(_PRESENCE, seen, addresses, mono()))
+            _t_prev = mono()
+            _PRESENCE.update(presence_fold(_PRESENCE, seen, addresses, _t_prev))
         else:
+            # THE TIME OF A FAILED WINDOW IS NOT SILENCE (board #19406, U24-3). The fold computes the
+            # quiet time on the clock, so nine failed windows before one empty window read as 100 s of
+            # silence and the ring went ABSENT on 10 s of listening. Each ring with a sighting now
+            # carries the seconds since the window before this one as not listened.
+            _t_fail = mono()
+            for _a in [a for a in addresses if a in _PRESENCE and _t_prev is not None]:
+                _PRESENCE[_a] = oxy_presence.not_listened(_PRESENCE[_a], _t_fail - _t_prev)
+            _t_prev = _t_fail
             # A ring nothing has listened for yet is still PUBLISHED, as UNKNOWN with the reason — never
             # left out of the status, and never touched if a real observation already exists.
             for _a in addresses:
@@ -17551,7 +17565,7 @@ def _maybe_start_presence_scan(cfg, tasks, *, create_task=None, scan_factory=Non
     if not arm.armed:
         log.info("O2Ring presence scan: %s — %s", "ENABLED but NOT ARMED" if arm.enabled else "off", arm.reason)
         return None
-    pcfg = (cfg.get("o2ring", {}) or {}).get("presence_harvest", {}) or {}
+    pcfg = oxy_presence.harvest_cfg(cfg)
     window_s = float(pcfg.get("window_sec", 10.0))
     addresses = [
         d.get("address") for d in cfg.get("devices", []) if d.get("vendor") in ("Wellue", "Viatom") and d.get("address")

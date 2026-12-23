@@ -1007,3 +1007,72 @@ def test_the_session_reports_whether_it_had_to_be_killed(monkeypatch):
     assert _run(bonding._delayed_session([(0, "quit")])) == ("x\n", False)
     _script_harness(monkeypatch, output=b"y\n")
     assert _run(bonding._delayed_session([(0, "quit")])) == ("y\n", True)
+
+
+# ── U24 (board #19406): what the radio HEARD, and a bluetoothctl that exited early ──────────────────
+_HEARD_TRANSCRIPT = (
+    "[NEW] Device 11:22:33:44:55:66 Stored Ring\n"
+    "Discovery started\n"
+    "[CHG] Controller 00:11:22:33:44:55 Discovering: yes\n"
+    "[NEW] Device AA:BB:CC:DD:EE:FF Polar H10\n"
+    "[CHG] Device AA:BB:CC:00:00:01 RSSI: 0xffffffc4 (-60)\n"
+    "Discovery stopped\n"
+    "[NEW] Device AA:BB:CC:00:00:02 After Stop\n"
+    "Device 11:22:33:44:55:66 Stored Ring\n"
+    "Device AA:BB:CC:00:00:01 Old Friend\n"
+    "Device AA:BB:CC:DD:EE:FF Polar H10\n"
+    "Device AA:BB:CC:00:00:02 After Stop\n"
+)
+
+
+def test_heard_is_an_RSSI_line_or_a_NEW_line_inside_the_discovery_span():
+    assert bonding.heard_addresses(_HEARD_TRANSCRIPT) == {"AA:BB:CC:DD:EE:FF", "AA:BB:CC:00:00:01"}
+
+
+def test_a_NEW_tag_with_colour_codes_still_counts():
+    t = "Discovery started\n[\x1b[0;92mNEW\x1b[0m] Device AA:BB:CC:DD:EE:FF Polar H10\n"
+    assert bonding.heard_addresses(t) == {"AA:BB:CC:DD:EE:FF"}, "a span with no stop marker runs to the end"
+
+
+def test_a_transcript_with_no_start_marker_has_no_scan_span():
+    t = "[NEW] Device 11:22:33:44:55:66 Stored Ring\n[CHG] Device AA:BB:CC:00:00:01 RSSI: 0xffffffc4 (-60)\n"
+    assert bonding.heard_addresses(t) == {"AA:BB:CC:00:00:01"}, "only the RSSI line needs an advertisement"
+    assert bonding.heard_addresses("") == set()
+
+
+def test_scan_marks_each_device_heard_or_stored_only(monkeypatch):
+    _stub(monkeypatch, delayed=_HEARD_TRANSCRIPT)
+    found = _run(bonding.scan(seconds=0))
+    assert {f.address: f.heard for f in found} == {
+        "11:22:33:44:55:66": False,
+        "AA:BB:CC:00:00:01": True,
+        "AA:BB:CC:DD:EE:FF": True,
+        "AA:BB:CC:00:00:02": False,
+    }
+    assert bonding.Found(address="x", name="y").heard is False, "not heard until a scan says so"
+
+
+@pytest.mark.parametrize("exc", [ConnectionResetError("pipe"), BrokenPipeError("pipe")])
+def test_a_bluetoothctl_that_exited_early_is_a_cut_short_session_not_a_crash(monkeypatch, exc):
+    """U24 N4. The next `drain` on the closed pipe raises a ConnectionError, and the kill then finds
+    no process. Both went out of the scan as an exception before."""
+    seen = _script_harness(monkeypatch, output=b"x\n")
+    real = bonding.asyncio.create_subprocess_exec
+
+    async def exec_(*a, **k):
+        p = await real(*a, **k)
+
+        async def drain():
+            raise exc
+
+        def kill():
+            seen["killed"] = True
+            raise ProcessLookupError()
+
+        p.stdin.drain = drain
+        p.kill = kill
+        return p
+
+    monkeypatch.setattr(bonding.asyncio, "create_subprocess_exec", exec_)
+    assert _run(bonding._delayed_session([(0, "quit")])) == ("x\n", False)
+    assert seen["killed"] is True, "the kill is still tried"
