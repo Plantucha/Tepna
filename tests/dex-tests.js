@@ -87500,10 +87500,10 @@
       // ── the shipped text ──
       T.ok(
         'ANTI-VACUITY · the overview still renders a recovery-debt chip and a SDNN Z sublabel',
-        /Recovery debt /.test(ov) && /sdzSub = /.test(ov),
-        'chip: ' + (ov.match(/Recovery debt[^\n]*/) || ['absent'])[0].slice(0, 90)
+        /rMSSD under 90 % of the log mean /.test(ov) && /sdzSub = /.test(ov),
+        'chip: ' + (ov.match(/rMSSD under 90 %[^\n]*/) || ['absent'])[0].slice(0, 90)
       );
-      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip \$\{dc\}">Recovery debt[^\n]*/);
+      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip \$\{dc\}">rMSSD under 90 % of the log mean[^\n]*/);
       T.ok('the recovery-debt chip line survives', !!mChip, mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('no nominal 14-day denominator stands on the chip line', !!mChip && !/14d/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('the chip asks the span helper for its denominator', !!mChip && /pxSpanTxt\(last14\)/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
@@ -180174,6 +180174,12 @@
               '#20014 F5 · the baseline tile of a short record states the beats left out, and a long or uncut record states nothing',
               [baseTile(withLog([40, 40, 40], CUT)), baseTile(withLog([40, 40, 40], Object.assign({ longRec: true }, CUT))), baseTile(r7)].join(' '),
               'true false false'
+            );
+            var r9 = withLog([60, 60, 60, 60, 20], { dispRm: 58 });
+            T.ok(
+              '#20029 F6 · the chip names what it counts, and names no recovery state',
+              />rMSSD under 90 % of the log mean 1\//.test(r9.hero) && !/Recovery debt/.test(r9.hero),
+              r9.hero.slice(-500)
             );
             T.ok('#19919 · a vendor log with both scores puts neither on the page', !/HRV Score|Stress</.test(r7.hero + r7.kpi));
             T.eq('#19919 · two measured rows are no baseline', [ratio(withLog([40, 40, ''])), withLog([40, 40, '']).tile('rMSSD vs baseline')].join(' '), 'none neutral');
