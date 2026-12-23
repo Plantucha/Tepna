@@ -184908,13 +184908,8 @@
         x = x.map(function (v) {
           return v - mu;
         });
-        var vr =
-          x.reduce(function (a, b) {
-            return a + b * b;
-          }, 0) / x.length;
-        var tot = 0,
-          low = 0;
-        for (var k = 1; k / span <= 1 / 120; k++) {
+        var low = 0;
+        for (var k = 1; k / span <= 0.003; k++) {
           var w = (2 * Math.PI * k) / span,
             s2 = 0,
             c2 = 0,
@@ -184936,11 +184931,9 @@
             aa += c * c;
             bb += sn * sn;
           }
-          var p = (a * a) / aa + (b * b) / bb;
-          tot += p;
-          if (k / span <= 0.003) low += p;
+          low += (a * a) / aa + (b * b) / bb;
         }
-        return { ulf: Math.round((low / tot) * vr), bins: x.length };
+        return { ulf: Math.round((low * 60) / span), bins: x.length }; // the scale of Parseval, not the sum of the grid
       };
       if (E && P && typeof E.ulfPower === 'function' && typeof P.ulfPower === 'function') {
         var d = mk(25, 40, 7200, 30);
@@ -185002,6 +184995,38 @@
           ft.push(q * 0.9);
         }
         T.eq('ECGDex · a flat 25 h record reads a measured 0, not a null', [E.ulfPower(fr, ft).ulf, E.ulfPower(fr, ft).reason].join('|'), '0|');
+        // a 50 ms cycle of exactly 120 s sits at the Nyquist of the 60 s bins, past the last grid point
+        var ny = function (base, ph, aU, gap) {
+          var rr = [],
+            t = [],
+            s = 0;
+          while (s < 26 * 3600) {
+            var v = base + 50 * Math.sin((2 * Math.PI * s) / 120 + ph) + aU * Math.sin((2 * Math.PI * s) / 3600);
+            s += v / 1000;
+            if (gap && s > gap[0] && s < gap[1]) continue;
+            rr.push(v);
+            t.push(s);
+          }
+          return { rr: rr, t: t };
+        };
+        [
+          [1000, 0, 0, null, 0],
+          [870, 0, 0, null, 0],
+          [1000, 2.36, 0, null, 0],
+          [1000, 0, 50, null, 1250],
+          [1000, 0, 50, [30000, 58800], 1250]
+        ].forEach(function (q) {
+          var z = ny(q[0], q[1], q[2], q[3]),
+            what = ' · a 120 s cycle on a base of ' + q[0] + ' ms, phase ' + q[1] + (q[2] ? ', with a 3600 s cycle' : '') + (q[3] ? ' and an 8 h dropout' : '') + ': ULF is within 15 ms² of ' + q[4],
+            ze = E.ulfPower(z.rr, z.t).ulf,
+            zp = P.ulfPower(z.rr, z.t).ulf;
+          T.ok('ECGDex' + what, ze !== null && Math.abs(ze - q[4]) <= 15, ze);
+          T.ok('PulseDex' + what, zp !== null && Math.abs(zp - q[4]) <= 15, zp);
+        });
+        // a record whose intervals are all non-finite measured nothing
+        var nf = [E.ulfPower([NaN, NaN], [0, 90000]), P.ulfPower([NaN, NaN], [0, 90000])];
+        T.eq('ECGDex · no finite interval in 25 h: null with a reason, never 0', [nf[0].ulf, nf[0].bins, nf[0].reason].join('|'), '|0|fewer than 2 bins of 60 s hold a finite interval');
+        T.eq('PulseDex · no finite interval in 25 h: null with a reason, never 0', [nf[1].ulf, nf[1].bins, nf[1].reason].join('|'), '|0|fewer than 2 bins of 60 s hold a finite interval');
       }
 
       if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
