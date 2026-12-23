@@ -215,3 +215,18 @@ def test_a_drift_of_20_ppm_across_8_hours_is_not_a_real_minute():
     res = C.analyze(anchors)
     assert res["ppm_floor"] == 0.03 and res["slope_ppm"] == -20.0
     assert res["minute_is_real"] is False
+
+
+# ── anchor_rows · the text of the row holds the fraction (board #20067) ─────────────────────────────
+def test_anchor_rows_takes_the_device_time_from_the_text_of_an_old_row():
+    """A row from before 2026-12-22: the number column has no fraction, and the text has it."""
+    text = "host_wall;host_epoch_s;device_iso;device_epoch_s;offset_s\nw;100.0;1970-01-01T00:00:10.513;10.0;90.0\n"
+    assert C.anchor_rows(text) == [(100.0, 10.513)]
+
+
+def test_anchor_rows_takes_the_number_column_when_the_text_does_not_parse():
+    assert C.anchor_rows("w;100.0;not a stamp;10.0;90.0\n") == [(100.0, 10.0)]
+
+
+def test_anchor_rows_skips_a_failed_read_with_no_text_and_no_number():
+    assert C.anchor_rows("w;100.0;;;\nw;160.0;1970-01-01T00:01:10.250;70.0;90.0\n") == [(160.0, 70.25)]

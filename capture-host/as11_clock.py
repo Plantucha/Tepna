@@ -287,14 +287,21 @@ def anchor_rows(text) -> list[tuple[float, float]]:
 
     Skips the header row, a torn line, a failed device read (a blank device field) and every
     non-finite value. `offset_for_envelope` and `cpap_clock_companion` read the file through this one
-    parser, so the two cannot disagree about which rows are anchors."""
+    parser, so the two cannot disagree about which rows are anchors.
+
+    THE DEVICE TIME COMES FROM `device_iso` (board #20067). A row from before 2026-12-22 holds
+    `device_epoch_s` with no fraction of a second, and the text of the same row holds the fraction. A
+    read of the old column kept an error of about 0.5 s for each old night, and a window with old
+    rows and new rows showed a false rate of up to 17 ppm. The number column answers only for a row
+    whose text does not parse. No byte of the file changes."""
     rows = []
     for line in str(text or "").splitlines():
         parts = line.split(";")
         if len(parts) < 4:
             continue
         try:
-            host_s, dev_s = float(parts[1]), float(parts[3])
+            host_s, from_text = float(parts[1]), parse_device_epoch_s(parts[2])
+            dev_s = float(parts[3]) if from_text is None else from_text
         except ValueError:
             continue  # the header row, a torn line, or a failed device read (blank)
         if math.isfinite(host_s) and math.isfinite(dev_s):

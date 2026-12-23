@@ -340,4 +340,5 @@ def test_run_clock_pairs_the_middle_of_each_read_and_takes_its_floor_from_the_lo
     assert [row[1] for row in sc.rows] == mids
     assert [row[4] for row in sc.rows] == [-1260.0, -1260.0, -1260.0]
     assert result["offset_s"] == -1260.0
-    assert result["ppm_floor"] == round(0.5 / 60.0 * 1e6, 2)
+    # a fit through the anchors can turn 1.5 times as far as a line through two (board #20067)
+    assert result["ppm_floor"] == round(1.5 * 0.5 / 60.0 * 1e6, 2)
