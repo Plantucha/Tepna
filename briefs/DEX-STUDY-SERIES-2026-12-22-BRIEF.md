@@ -1,0 +1,112 @@
+<!--
+Copyright 2026 Michal Planicka
+SPDX-License-Identifier: Apache-2.0
+-->
+
+**Status:** PROPOSED — 2026-12-22 · **Created:** 2026-12-22
+
+# The study series after studies 1 to 3: names, order, sessions and the home of each part
+
+## Prior work
+
+- `briefs/DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md` ranks seven studies and sets the conduct of each
+  study. This brief changes neither.
+- Studies 1, 2 and 3 each have a read. Their results are under `pre-statements/`.
+- `papers/odi4-ahi-bias.html` gives the size that a study of the 4 % desaturation index needs.
+
+## Why
+
+The owner approved the next studies and their names on 2026-12-22. Before that day, studies 4 to 7
+had no name and no session. No rule said where each part of a study lives. Without that rule, a
+session can put a private row in a public pull request.
+
+## Scope
+
+### The names
+
+| Name | Study of the evidence brief | Question | Kind | Effort |
+|---|---|---|---|---|
+| Modrat | 4 | Do the OxyDex event indices agree with laboratory scoring? | evidence study | 40 |
+| Bodovat | 7 | Which composite scores stay, and at which grade? | a ruling of the owner for each score | 10 |
+| Vrtet | 6 | Does the motion stage vote agree with laboratory stages, and is the body position right? | evidence study | 35 |
+| Tepat | 5, part 1 | How exact is the beat timing from PPG against ECG? | model line | 60 |
+| Drimat | 5, part 2 | Can the PPG beats give the sleep stages? | model line | 130 |
+| Prist | not in the chart | Do the EEGDex spindle counts agree with the expert marks of an open set? | evidence study | 30 |
+| no new name | 2, round 2 | Does the median of the epoch rates repair the PpgDex breathing rate? | evidence study, second round | 15 |
+
+The effort column is an estimate of the coordinator. It is not a measurement. The scale puts the
+stage refit Klimbat at 100. On that scale study 1 (Chrupat) was 15, Lapat was 50 and Busit was 70.
+
+### The home of each part
+
+| Part | Evidence study | Model line |
+|---|---|---|
+| Pre-statement with its stamps | public repository, `pre-statements/` | private repository |
+| Tool with its known-answer test | public repository, `tools/` | private repository |
+| Pooled result | public repository, `pre-statements/` | private repository; a public report needs the owner's word |
+| Row for one record or one night | the rig only | the rig only |
+| Raw signal and label | the rig or the NAS only | the rig or the NAS only |
+| Fitted model or net | none exists | the rig only, until the owner decides its licence |
+| Night of the owner | the rig only, never a cloud service | the rig only, never a cloud service |
+
+- An evidence study tests shipped code. It changes no constant.
+- A model line fits something new. It lives in a private repository from its first day.
+- A study that fails and then gets a refit becomes a model line. It moves to a private repository
+  at that point. Study 3 and study 1 each took this path.
+- A new private repository on GitHub needs the owner's yes. Until then the line uses a local
+  repository with no remote.
+- A closed set stays closed. The coordinator holds the list.
+
+### The sessions
+
+| Name | Pre-statement | Build | Start |
+|---|---|---|---|
+| Modrat | Jay | Plover repairs the dip-slope fault of OxyDex first | 2026-12-22 |
+| Bodovat | Lark writes one sheet for each score; the owner rules | one pull request for each node | after round 2 of study 2 |
+| Vrtet | Rook | Rook | 2026-12-22, with the licence and sensor-site check |
+| Tepat | Swift | Swift | after its open PpgDex pull requests |
+| Drimat | Osprey | Osprey | after Tepat has a result |
+| Prist | not assigned | not assigned | after the owner permits the download of the open set |
+| Study 2, round 2 | Lark | none; the estimator is a function of the tool | 2026-12-22 |
+
+A pre-statement is research work. The coordinator gives it to a session on the research model
+while that budget lasts.
+
+### The conduct
+
+The conduct section of the evidence brief applies to each name. This brief adds four rules.
+
+1. The first product of each name is a pre-statement of text only.
+2. The session posts each candidate set with its licence, and the coordinator answers before a read.
+3. The coordinator reviews the pre-statement before the stamp, and no run starts before the stamp.
+4. Each study has one run, and a missed line closes the idea.
+
+A variant of a closed idea is a new idea with new lines.
+
+## The order
+
+1. Study 2, round 2: stamp, tool hash, one run, report.
+2. Modrat: repair of the dip-slope fault, pre-statement, stamp, tool, one run, report.
+3. Vrtet: the licence and sensor-site check. A pre-statement follows only if one set passes.
+4. Bodovat: one sheet for each of the 10 scores, then the ruling of the owner.
+5. Tepat: pre-statement, stamp, development, one read.
+6. Drimat: starts after Tepat has a result.
+7. Prist: starts after the owner permits the download.
+
+## Acceptance
+
+- [ ] Each name has a stamped pre-statement, or a dated reason for none.
+- [ ] Each evidence study has a tool whose known-answer test joins the tool test run.
+- [ ] Each report states the population, the window and every count beside each rate.
+- [ ] Each metric that a study covers has a grade proposal in its own pull request, or a reason for none.
+- [ ] No pull request of the series carries a row for one record or one night.
+
+## Trigger
+
+The owner approved the names and the projects on 2026-12-22. The owner ordered a session for Modrat
+on the same day.
+
+## Notes
+
+- Study 5 has two names because part 2 needs the result of part 1.
+- Prist is not in the chart of the evidence brief. Its open set is not on disk.
