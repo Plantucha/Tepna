@@ -103,7 +103,8 @@ DROPS_LINKS = frozenset({"radio", "rebind"})
 
 # A USB bus-port: digits, one hyphen, optional dotted hub path — `1-2`, `11-1.2`. Anchored, and applied
 # to a value that comes from the SERVER'S CONFIG, never from a request body; see `run`'s docstring.
-_USB_PORT_RE = re.compile(r"^[0-9]+-[0-9]+(\.[0-9]+)*$")
+# `\Z` and not `$`: `$` also matches before one newline at the end, so "1-2\n" passed.
+_USB_PORT_RE = re.compile(r"^[0-9]+-[0-9]+(\.[0-9]+)*\Z")
 
 # `stop` takes minutes. Bounded because the helper arms a deadman timer with it: too small is useless,
 # and an unbounded value is an indefinite outage entered by typo. 8 h is longer than any night.
@@ -130,6 +131,8 @@ def coerce_minutes(value, *, default: int = DEFAULT_STOP_MINUTES) -> int:
     typo of 4800 become a silent 480-minute outage."""
     if value is None:
         return default
+    if isinstance(value, bool):  # `int(True)` is 1, so a JSON `true` armed a stop of one minute
+        raise VerbError(f"minutes must be a whole number, got {value!r}")
     try:
         minutes = int(value)
     except (TypeError, ValueError, OverflowError):  # int(inf) overflows, and a JSON body can carry Infinity
@@ -220,11 +223,14 @@ def run(verb, minutes=None, *, timeout: float = 30.0, runner=subprocess.run) -> 
     except VerbError as e:
         return {"ok": False, "verb": verb, "error": str(e)}
     try:
-        r = runner(argv, capture_output=True, text=True, timeout=timeout)
+        # `errors="replace"`: one byte of the helper that is not UTF-8 raised, after the helper had run.
+        r = runner(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except FileNotFoundError:
         return {"ok": False, "verb": verb, "error": "sudo not found — not a capture host"}
     except subprocess.TimeoutExpired:
         return {"ok": False, "verb": verb, "error": f"helper did not return within {timeout:g}s"}
+    except OSError as e:
+        return {"ok": False, "verb": verb, "error": f"the helper did not start: {type(e).__name__}: {e.strerror or e}"}
     out = ((r.stdout or "") + (r.stderr or "")).strip()
     if r.returncode == 0:
         res = {"ok": True, "verb": verb, "detail": out[-400:]}
@@ -241,7 +247,9 @@ def run(verb, minutes=None, *, timeout: float = 30.0, runner=subprocess.run) -> 
             res["restart_owed"] = (RESTART_OWED in out) if out else None
         return res
     hint = ""
-    if "password" in out.lower() or "sudo:" in out.lower():
+    # Only a line that sudo itself writes names an absent grant. The word "password" anywhere in the
+    # output also matched a helper that failed for a different reason.
+    if any(ln.strip().lower().startswith(("sudo:", "sorry,")) for ln in out.splitlines()):
         hint = (
             " — the NOPASSWD grant for " + _VERBS[verb][2] + " is missing on this host; this is a DEPLOY "
             "gap, not a failing daemon"
