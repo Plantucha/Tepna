@@ -1,18 +1,32 @@
 # tepna-capture — tests/test_torn_tail.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 #
-# THE RESUME RULE, IN ONE PLACE. Sixteen sites append to a file an earlier process left behind. The rule
+# THE RESUME RULES, IN ONE PLACE. Many sites append to a file an earlier process left behind. The rule
 # is one function, so its byte positions are pinned here, and the writers' own suites pin that they call it.
 
+import ast
+import asyncio
 import builtins
 import datetime as dt
 import os
+import pathlib
+import types
 
 import pytest
 
+import adapter_hci
+import as11_clock
+import as11_version
+import ble_visibility
+import capture
+import cpap_events
+import cpap_inventory_adapter
+import cpap_lifecycle
+import cpap_shadow_runner
+import probe_ring_adv
 import torn_tail
 import writers
-from torn_tail import BLOCK, cut_torn_tail
+from torn_tail import BLOCK, cut_torn_tail, end_torn_line
 
 
 @pytest.mark.parametrize(
@@ -287,3 +301,163 @@ def test_the_ring_lifecycle_log_with_no_whole_line_starts_again(tmp_path):
     assert w.resumed is False
     w.close()
     assert path.read_bytes().startswith(b"# device=O2R-01\nhost_wall;")
+
+
+# ── the journals: opened again for each row, or at each start of the daemon ─────────────────────────
+
+
+@pytest.mark.parametrize(
+    "prior, kept",
+    [
+        (b"", b""),
+        (b"x", b"x\n"),
+        (b"\n", b"\n"),
+        (b"a\n", b"a\n"),
+        (b"a\nb", b"a\nb\n"),
+        ("é".encode(), "é\n".encode()),
+    ],
+)
+def test_the_end_of_a_torn_line_adds_one_newline_and_drops_no_byte(tmp_path, prior, kept):
+    p = tmp_path / "f.jsonl"
+    p.write_bytes(prior)
+    end_torn_line(str(p))
+    assert p.read_bytes() == kept
+
+
+def test_the_end_of_a_torn_line_creates_no_file(tmp_path):
+    end_torn_line(str(tmp_path / "none.jsonl"))
+    assert os.listdir(tmp_path) == []
+
+
+def _adapter(d):
+    assert adapter_hci.append_rows(str(d), ["1;hci0;row"])
+
+
+def _clock(d):
+    s = as11_clock.ClockSidecar(str(d / "c.csv"))
+    s.write("2026-08-24T23:00:00", 1000.0, "2026-08-24T23:21:00Z", 2260.0, -1260.0)
+    s.close()
+
+
+def _version(d):
+    async def link(*_a):
+        raise ConnectionError
+
+    log = as11_version.VersionLog(str(d / "v.csv"), get_version=link)
+    asyncio.run(log.read(None, None, None, None, 1000.0))
+
+
+def _lifecycle(d):
+    move = types.SimpleNamespace(as_row=lambda: "s1;as11;idle;connecting")
+    cpap_lifecycle.LiveLifecycle(d / "l.csv")._record(move)
+
+
+def _session(d):
+    s = cpap_shadow_runner.SessionSidecar(str(d / "s.csv"))
+    s.write(cpap_shadow_runner.UnreachableRow(5, "X"))
+    s.close()
+
+
+def _wedge(d):
+    capture._wedge_fire_record(str(d), "h10", "no-stream", "TimeoutError")
+
+
+@pytest.mark.parametrize("append", [_adapter, _clock, _version, _lifecycle, _session, _wedge])
+@pytest.mark.parametrize("left", ["part of the row", "part of the header"])
+def test_a_journal_of_columns_cuts_a_torn_row_before_the_next_one(tmp_path, monkeypatch, append, left):
+    """A last number that lost a digit still reads as a number, so the torn row cannot stay in the file."""
+    monkeypatch.setattr(capture, "_now", lambda: dt.datetime(2026, 8, 24, 23, 0, tzinfo=dt.UTC))
+    append(tmp_path)
+    (path,) = tmp_path.iterdir()
+    whole = path.read_bytes()
+    assert whole.count(b"\n") == 2  # one header and one row
+    path.write_bytes(whole[:-2] if left == "part of the row" else whole[:5])
+    append(tmp_path)
+    assert path.read_bytes() == whole
+
+
+def _visibility(d):
+    ble_visibility.append_record(str(d / "b.jsonl"), {"v": 1})
+
+
+def _events(d):
+    r = cpap_events.EventRecorder(str(d / "e.jsonl"))
+    r.note({"a": 1}, host_epoch=5.0)
+    r._fh.close()
+
+
+def _inventory(d):
+    res = {"ok": False, "reason": "no-spool"}
+    cpap_inventory_adapter.write_reports(res, qc_path=str(d.parent / "qc.json"), journal_path=str(d / "j.jsonl"))
+
+
+def _job(d):
+    capture._cpap_write_job(str(d), {"state": "queued"})
+
+
+def _probe(d):
+    s = probe_ring_adv.JsonlSink(str(d / "p.jsonl"))
+    s._fh.write('{"a": 1}\n')
+    s._fh.close()
+
+
+@pytest.mark.parametrize("append", [_visibility, _events, _inventory, _job, _probe])
+def test_a_journal_of_json_lines_keeps_the_row_that_follows_a_torn_one(tmp_path, append):
+    root = tmp_path / "root"
+    root.mkdir()
+    append(root)
+    (path,) = [p for p in root.rglob("*") if p.is_file()]
+    whole = path.read_bytes()
+    assert whole.count(b"\n") == 1
+    path.write_bytes(whole[:-3])
+    append(root)
+    assert path.read_bytes() == whole[:-3] + b"\n" + whole
+
+
+def test_a_harvest_job_written_after_a_torn_one_is_the_job_that_a_restart_reads(tmp_path):
+    """The reader takes the last row that parses, so a fused row gave the restart an older state."""
+    for state in ("queued", "running"):
+        capture._cpap_write_job(str(tmp_path), {"state": state})
+    path = pathlib.Path(capture._cpap_job_path(str(tmp_path)))
+    path.write_bytes(path.read_bytes()[:-4])
+    capture._cpap_write_job(str(tmp_path), {"state": "completed"})
+    assert capture._cpap_read_job(str(tmp_path)) == {"state": "completed"}
+
+
+RULES = {"cut_torn_tail", "end_torn_line", "_truncate_torn_tail"}
+#: Files that open for append with no rule of this module, each with its reason.
+NO_RULE = {
+    "cpap_spool.py": "the spool ledger is a unit of its own",
+    "night_verdicts.py": "it makes an empty file for a sample and writes no row",
+}
+
+
+def _appends(tree):
+    """(function, has a rule) for each `open` whose mode can append."""
+    for fn in ast.walk(tree):
+        if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
+            continue
+        calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call)]
+        names = {getattr(c.func, "attr", getattr(c.func, "id", None)) for c in calls}
+        for c in calls:
+            if getattr(c.func, "id", None) == "open" and len(c.args) > 1:
+                modes = {n.value for n in ast.walk(c.args[1]) if isinstance(n, ast.Constant)}
+                if modes & {"a", "ab", "at", "a+", "ab+"}:
+                    yield fn.name, bool(names & RULES)
+
+
+def test_each_file_that_opens_for_append_applies_one_of_the_two_rules():
+    here = pathlib.Path(torn_tail.__file__).parent
+    seen, without = 0, {}
+    for p in sorted(here.glob("*.py")):
+        for fn, ruled in _appends(ast.parse(p.read_text(encoding="utf-8"))):
+            seen += 1
+            if not ruled:
+                without.setdefault(p.name, set()).add(fn)
+    assert seen >= 25  # a scan that finds no site proves nothing
+    assert set(without) == set(NO_RULE), without
+
+
+def test_the_scan_sees_an_append_with_no_rule():
+    src = "def f(p, r):\n    open(p, 'a' if r else 'w')\ndef g(p):\n    torn_tail.end_torn_line(p)\n    open(p, 'ab')\n"
+    assert list(_appends(ast.parse(src))) == [("f", False), ("g", True)]

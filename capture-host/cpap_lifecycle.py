@@ -32,6 +32,7 @@ import functools
 import logging
 
 import as11_pull
+import torn_tail
 from cpap_acq import AcqLifecycle, AcqState, FailureClass
 from cpap_record import new_session_id
 
@@ -75,8 +76,9 @@ class LiveLifecycle:
     def _record(self, move) -> None:
         """Append one row. The record is about the acquisition, so a full disk must not end the stream."""
         try:
+            fresh = not torn_tail.cut_torn_tail(self._path)  # a torn last row must not fuse with the next one
             with open(self._path, "ab") as fh:  # bytes, so no locale and no platform changes a row
-                if fh.tell() == 0:
+                if fresh:
                     fh.write((HEADER + "\n").encode())
                 fh.write((move.as_row() + "\n").encode())
         except OSError:

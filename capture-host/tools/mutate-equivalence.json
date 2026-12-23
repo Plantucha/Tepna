@@ -3428,36 +3428,6 @@
   ],
   "oxy_inventory.py": [
     {
-      "line": 157,
-      "before": "torn = False",
-      "op": "literal False → None",
-      "class": "no-distinguishing-input",
-      "key": "- torn = False | + torn = None",
-      "brief": "OXYII-ACQUISITION-CHARTER G1",
-      "why": "`torn` has exactly ONE reader — `if torn:` six lines below — and it is read for its truth value alone. False and None are both falsy, so the guard takes the same arm for either and the bytes on disk are identical. ⚠ §∅ is not in play here, and the direction is worth stating: the initial value carries a MEASURED fact, that a file which does not exist or holds no bytes has no torn tail, so False is the right word and None would be the wrong one for identical behaviour. A wrong word no consumer can read is not a test gap.",
-      "probe": "MEASURED 2026-11-08 (Heron): every occurrence of `torn` in the module is one of three — the initialiser (line 157), the measurement inside the probe block (line 161) and the single reader `if torn:` (line 163). `grep -c 'torn ==\\|torn is\\|not torn'` returns 0, so no comparison against False, None or any sentinel exists in the module or its tests."
-    },
-    {
-      "line": 161,
-      "before": "torn = probe.read(1) != b\"\\n\"",
-      "op": "read(1) → read(None)",
-      "class": "no-distinguishing-input",
-      "key": "- torn = probe.read(1) != b\"\\n\" | + torn = probe.read(None) != b\"\\n\"",
-      "brief": "OXYII-ACQUISITION-CHARTER G1",
-      "why": "read(None) reads to EOF. The seek pins the remaining length to ONE byte: the handle sits one byte from the end, so a read of 1, of 2, or of the whole remainder returns that same byte and the comparison against b\"\\n\" is the same comparison. The distinguishing input would need a tail longer than the seek leaves, so no file shape is one.",
-      "probe": "MEASURED 2026-11-08 (Heron): read the last byte through read(1), read(2) and read(None) after `seek(-1, os.SEEK_END)` over three file shapes — a one-byte torn fragment (b'{'), a clean tail ending in a newline, and a 19-byte torn fragment. Every count returned the IDENTICAL byte in every shape: b'{', b'\\n', b'T'."
-    },
-    {
-      "line": 161,
-      "before": "torn = probe.read(1) != b\"\\n\"",
-      "op": "read(1) → read(2)",
-      "class": "no-distinguishing-input",
-      "key": "- torn = probe.read(1) != b\"\\n\" | + torn = probe.read(2) != b\"\\n\"",
-      "brief": "OXYII-ACQUISITION-CHARTER G1",
-      "why": "read(2) returns the one byte that is left. The seek pins the remaining length to ONE byte: the handle sits one byte from the end, so a read of 1, of 2, or of the whole remainder returns that same byte and the comparison against b\"\\n\" is the same comparison. The distinguishing input would need a tail longer than the seek leaves, so no file shape is one.",
-      "probe": "MEASURED 2026-11-08 (Heron): read the last byte through read(1), read(2) and read(None) after `seek(-1, os.SEEK_END)` over three file shapes — a one-byte torn fragment (b'{'), a clean tail ending in a newline, and a 19-byte torn fragment. Every count returned the IDENTICAL byte in every shape: b'{', b'\\n', b'T'."
-    },
-    {
       "line": 162,
       "before": "with open(ledger_path, \"a\", encoding=\"utf-8\") as fh:",
       "op": "kwarg encoding=\"utf-8\" → removed, comma kept",

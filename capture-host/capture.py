@@ -87,6 +87,7 @@ import sealfmt
 import session_end
 import storage_targets
 import stitch_31d
+import torn_tail
 import verdict
 from telemetry import (
     MUSE_BLOCK_S,
@@ -7256,6 +7257,7 @@ def _oxyii_nonlive_frame(cx: _OxyiiLink, r) -> bool:
     if _PPG_PROBE and _ppg_probe_n[0] < _PPG_PROBE_N:  # Phase-0/1 dump (OXYII_PPG_PROBE=1)
         _ppg_probe_n[0] += 1
         try:
+            torn_tail.end_torn_line(_PPG_PROBE_FILE)
             with open(_PPG_PROBE_FILE, "a") as _pf:
                 _pf.write(
                     json.dumps(
@@ -9882,7 +9884,7 @@ def _wedge_fire_record(root, device, reason, error_class) -> None:
         return
     try:
         path = os.path.join(root, "WEDGEFIRE.csv")
-        new = not os.path.exists(path)
+        new = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with the next one
         with open(path, "a", encoding="utf-8") as fh:
             if new:
                 fh.write("fired_ms;device;reason;error_class\n")
@@ -10504,6 +10506,7 @@ def _pmd_probe(meas: int, data: bytes, n_samples: int, arrival) -> None:
         return
     _pmd_probe_seen[meas] = seen + 1
     try:
+        torn_tail.end_torn_line(probe_path)
         with open(probe_path, "a") as fh:
             fh.write(
                 json.dumps(
@@ -13857,6 +13860,7 @@ def _cpap_write_job(root, job) -> None:
     path = _cpap_job_path(root)
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        torn_tail.end_torn_line(path)  # or the new state fuses with the torn one, and the reader keeps neither
         with open(path, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(job, sort_keys=True) + "\n")
             fh.flush()
@@ -14773,7 +14777,9 @@ def _stall_sink(captures: str, settle_s: float):
                 names,
             )
             return False  # journal only: the sampler counts it apart from the rows a night holds
-        with open(os.path.join(captures, night, loss_audit.STALLS_FILE), "a", encoding="utf-8") as fh:
+        stalls = os.path.join(captures, night, loss_audit.STALLS_FILE)
+        torn_tail.end_torn_line(stalls)
+        with open(stalls, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, separators=(",", ":")) + "\n")
         log.warning(
             "stall sampler: %.0f ms stall over %d sample(s) filed in %s/%s — %s — threads: %s",
