@@ -351,6 +351,13 @@
     return { pairs: per, nearest: nearest };
   }
 
+  // The power of 4 that puts the largest of three variances in [16, 64). null when the largest is 0 or not finite.
+  function _hatUnit(vAB, vAC, vBC) {
+    var m = Math.max(Math.abs(vAB), Math.abs(vAC), Math.abs(vBC));
+    if (!(m > 0) || !isFinite(m)) return null;
+    return Math.pow(4, Math.floor(Math.log2(m) / 2) - 2);
+  }
+
   function tchSigmasPairwiseFromVars(vAB, vAC, vBC, rho) {
     rho = rho || {};
     /* HAT-6 · EACH REFUSAL HAS ITS OWN REASON. An absent variance ran Newton on NaN and came back as
@@ -373,6 +380,23 @@
     var rAB = rho.ab || 0,
       rAC = rho.ac || 0,
       rBC = rho.bc || 0;
+    /* THE UNIT MUST NOT DECIDE THE ANSWER. Each limit below (1e-12, 1e-6, 1e-4, the seed floor, the pivot
+       floor of `_solve3`) is an absolute number, so the same triple in another unit was refused for two
+       roots at one scale and accepted at another. The solve therefore runs on variances whose largest is
+       in [16, 64), the range of the planted triples in bpm² that pin these limits. The factor is a power
+       of 4, so σ moves by a power of 2, both are exact in binary, and an input already in the range is not
+       touched. Each number that leaves this function is in the unit of the caller. */
+    var uV = _hatUnit(vAB, vAC, vBC);
+    if (uV === null) {
+      /* Three zero variances used to return the point where the descent stopped, a σ of 5e-7 that no
+         sensor made. */
+      var allZero = vAB === 0 && vAC === 0 && vBC === 0;
+      return { ok: false, reason: allZero ? 'each pair variance is 0 — no σ above 0 reproduces them' : 'a pair variance is not a finite number' };
+    }
+    var uS = Math.sqrt(uV),
+      qAB = vAB / uV,
+      qAC = vAC / uV,
+      qBC = vBC / uV;
     /* SEEDING. The classic ρ=0 solve is the natural seed — it is the exact answer when every ρ is 0.
        But it must NOT be a precondition: a classic solve that returns a negative variance is precisely
        the symptom of correlated corners, i.e. the case this generalisation exists to solve. Refusing
@@ -380,17 +404,17 @@
        own self-test: planted σ = 1.5/1.5/5.0 with ρ = 0.6/−0.2/0.3 is a perfectly real triple whose
        classic seed is non-physical.) So fall back to an isotropic seed built from the observed
        variances, which carries no independence assumption at all. */
-    var seed = threeCorneredHat(vAB, vAC, vBC);
+    var seed = threeCorneredHat(qAB, qAC, qBC);
     var x;
     if (seed.a > 0 && seed.b > 0 && seed.c > 0) {
       x = [Math.sqrt(seed.a), Math.sqrt(seed.b), Math.sqrt(seed.c)];
     } else {
-      var iso = Math.sqrt(Math.max((vAB + vAC + vBC) / 6, 1e-9));
+      var iso = Math.sqrt(Math.max((qAB + qAC + qBC) / 6, 1e-9));
       x = [iso, iso, iso];
     }
     // residuals: f0 = σa²+σb²−2ρab·σa·σb − vAB, and the AC / BC siblings
     function F(v) {
-      return [v[0] * v[0] + v[1] * v[1] - 2 * rAB * v[0] * v[1] - vAB, v[0] * v[0] + v[2] * v[2] - 2 * rAC * v[0] * v[2] - vAC, v[1] * v[1] + v[2] * v[2] - 2 * rBC * v[1] * v[2] - vBC];
+      return [v[0] * v[0] + v[1] * v[1] - 2 * rAB * v[0] * v[1] - qAB, v[0] * v[0] + v[2] * v[2] - 2 * rAC * v[0] * v[2] - qAC, v[1] * v[1] + v[2] * v[2] - 2 * rBC * v[1] * v[2] - qBC];
     }
     /* One damped-Newton descent from a given seed. Returns the converged PHYSICAL root, or a refusal
        tag. Extracted so the multi-root hunt below can descend from many seeds with the identical
@@ -423,7 +447,7 @@
     var primary = solveFrom(x);
     if (primary.fail === 'singular') return { ok: false, reason: 'Jacobian singular at iteration ' + primary.it + ' — no locally unique solution for this (variance, ρ) combination' };
     if (primary.fail === 'no-converge')
-      return { ok: false, reason: 'Newton did not converge (residual ' + primary.residual.toExponential(2) + ') — this (variance, ρ) combination admits no consistent σ triple' };
+      return { ok: false, reason: 'Newton did not converge (residual ' + (primary.residual * uV).toExponential(2) + ') — this (variance, ρ) combination admits no consistent σ triple' };
     if (primary.fail === 'non-physical') return { ok: false, reason: 'solution is not physical (a σ is ≤ 0 or non-finite)' };
     x = primary.x;
     var worst = primary.residual;
@@ -467,7 +491,8 @@
               '(' +
               r
                 .map(function (q) {
-                  return q.toFixed(4);
+                  var s = q * uS;
+                  return s >= 0.01 ? s.toFixed(4) : s.toPrecision(5);
                 })
                 .join('/') +
               ')'
@@ -478,7 +503,7 @@
           ok: false,
           reason: 'multiple admissible sigma triples — ' + roots.length + ' distinct positive roots reproduce these variances under this ρ, so the data do not identify σ: ' + quoted,
           roots: roots.map(function (r) {
-            return { a: r[0], b: r[1], c: r[2] };
+            return { a: r[0] * uS, b: r[1] * uS, c: r[2] * uS };
           })
         };
       }
@@ -489,14 +514,14 @@
     var crit = rho && rho._noCrit ? null : tchRhoCrit(vAB, vAC, vBC, { ab: rAB, ac: rAC, bc: rBC, _noCrit: true });
     return {
       ok: true,
-      a: x[0],
-      b: x[1],
-      c: x[2],
+      a: x[0] * uS,
+      b: x[1] * uS,
+      c: x[2] * uS,
       rhoCrit: crit,
       rho: { ab: rAB, ac: rAC, bc: rBC },
-      classic: seed.a > 0 && seed.b > 0 && seed.c > 0 ? { a: Math.sqrt(seed.a), b: Math.sqrt(seed.b), c: Math.sqrt(seed.c) } : null,
+      classic: seed.a > 0 && seed.b > 0 && seed.c > 0 ? { a: Math.sqrt(seed.a) * uS, b: Math.sqrt(seed.b) * uS, c: Math.sqrt(seed.c) * uS } : null,
       classicWasNonPhysical: !(seed.a > 0 && seed.b > 0 && seed.c > 0),
-      residual: worst
+      residual: worst * uV
     };
   }
   // 3×3 solve by Gaussian elimination with partial pivoting; null when singular.

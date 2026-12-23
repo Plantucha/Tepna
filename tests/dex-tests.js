@@ -61460,6 +61460,37 @@
           var bad = S.tchSigmasPairwiseFromVars(8.9074, 11.5749, 11.9125, { bc: 0.95 });
           T.eq('pairwise · refuses rather than inventing a σ when none exists', bad.ok, false);
           T.ok('pairwise · the refusal names a reason', typeof bad.reason === 'string' && bad.reason.length > 10, bad.reason);
+          /* THE UNIT DOES NOT DECIDE THE ANSWER. The limits of the solve are absolute numbers, so the
+             two-root triple above came back `ok: true` at 2e6 and at 1e-5. The scales are on σ. */
+          var UNITS = [1e-5, 1e-3, 0.7, 1, 1000, 1e5, 2e6];
+          var inUnit = function (a, b, c, rab, rac, rbc, u) {
+            return S.tchSigmasPairwiseFromVars(mkV(a * u, b * u, rab), mkV(a * u, c * u, rac), mkV(b * u, c * u, rbc), { ab: rab, ac: rac, bc: rbc });
+          };
+          UNITS.forEach(function (u) {
+            var two = inUnit(1.5, 1.5, 5, 0.6, -0.2, 0.3, u);
+            T.eq('pairwise · unit ' + u + ' · the two-root triple is refused', [two.ok, (two.roots || []).length].join(), 'false,2');
+            T.ok(
+              'pairwise · unit ' + u + ' · a quoted root is in the unit of the caller',
+              (two.roots || []).some(function (r) {
+                return Math.abs(r.c / u - 5) < 1e-6;
+              }),
+              JSON.stringify(two.roots)
+            );
+            var one = inUnit(2, 3, 4, 0.42, 0, 0, u);
+            T.ok('pairwise · unit ' + u + ' · the one-root triple solves', one.ok === true, one.reason || 'ok');
+            T.approx('pairwise · unit ' + u + ' · σ is in the unit of the caller (a)', one.a / u, 2, 1e-6);
+            T.approx('pairwise · unit ' + u + ' · σ is in the unit of the caller (c)', one.c / u, 4, 1e-6);
+            T.approx('pairwise · unit ' + u + ' · the classic σ is in the unit of the caller', one.classic.c / u, Math.sqrt((20 + 25 - (13 - 2 * 0.42 * 6)) / 2), 1e-6);
+            T.ok('pairwise · unit ' + u + ' · the residual is in the squared unit of the caller', one.residual < 1e-6 * u * u, one.residual);
+          });
+          // Zero variances came back `ok: true` with σ = 5e-7, the place where the descent stopped.
+          var zero = S.tchSigmasPairwiseFromVars(0, 0, 0, { bc: 0.2 });
+          T.eq('pairwise · three zero variances give no σ', zero.ok, false);
+          T.ok('pairwise · …and the reason names them', /variance is 0/.test(zero.reason), zero.reason);
+          [NaN, Infinity].forEach(function (q) {
+            var no = S.tchSigmasPairwiseFromVars(q, 4, 4, { bc: 0.2 });
+            T.ok('pairwise · a pair variance of ' + q + ' is refused by name', no.ok === false && /not a finite number/.test(no.reason), no.reason);
+          });
         }
         // (3) inject a 20-s H10 over-detection burst (spurious QRS ⇒ HR spikes) ⇒ classic σ_h10 detonates
         var hhb = hhc.slice(),
