@@ -17,7 +17,14 @@
  *
  *   --selftest   made-up input only: the selection rule over made-up path lists, the two patch sites,
  *                the plant that the repair must see and a made-up still record that it must keep.
+ *   --count      names and sizes only (board #20655): the count of files after each step of the rule.
+ *                It opens no file and prints no name.
  *   --run        the one read. It runs the self-test first and refuses when a leg fails.
+ *
+ * THE FIRST RUN SELECTED NO NIGHT (board #20642). The rule read the 17 names of the window of the
+ * list, and the root holds one Verity PPG file of those nights. Two changes of the RULE followed, and
+ * no change of a line: the names are now the corpus-wide names of the same tracked list, and the lower
+ * size limit is 200 MB, because a smaller file cannot hold the 4 h of the still line.
  *
  * THE OUTPUT OF --run IS STATUS WORDS. It prints no value of a night, no file name and no night name.
  * A child process folds one night under one gate and gives its numbers to the parent on a pipe. The
@@ -38,8 +45,9 @@ const require_ = createRequire(import.meta.url);
 
 /* ── THE LINES ─────────────────────────────────────────────────────────────────────────────────── */
 const NIGHT_COUNT = 3; // the word of the owner covers three nights
-const NIGHT_LIST = 'analysis/tri_device_nights.json'; // tracked; the names at result.window.nights
-const PPG_MIN_BYTES = 100e6; // a shorter file is a fragment, by size alone
+const NIGHT_LIST = 'analysis/tri_device_nights.json'; // tracked
+const NIGHT_LIST_KEY = 'corpus'; // the names at result.corpus.nights
+const PPG_MIN_BYTES = 200e6; // a smaller file cannot hold the 4 h of the still line (about 330 MB for a night, tools/trio-batch.mjs:847)
 const PPG_MAX_BYTES = 500e6; // one string must hold the file
 const COMPANION_MAX_SEC = 120; // an ACC file starts within this of its PPG file
 const STILL_MAX_PCT = 5.0; // a still night: the gate of main rejects at most this share of beats
@@ -181,6 +189,11 @@ function parseName(name) {
   const t0 = Date.UTC(Y, M - 1, D, h, mi, se);
   if (new Date(t0).getUTCDate() !== D) return null;
   return { dev, t0, stream };
+}
+
+/** The night names of the tracked list. The corpus-wide names, not the 17 of the window: see the header. */
+function nightList() {
+  return JSON.parse(fs.readFileSync(path.join(REPO, NIGHT_LIST), 'utf8')).result[NIGHT_LIST_KEY].nights;
 }
 
 /** PURE. The night of (start − 12 h), the rule of the trio fold. */
@@ -407,7 +420,7 @@ function selftest(dspText) {
 }
 
 /* ── THE READ ──────────────────────────────────────────────────────────────────────────────────── */
-function walk(root) {
+function walk(root, any) {
   const out = [];
   const seen = new Set();
   const stack = [root];
@@ -433,7 +446,7 @@ function walk(root) {
         continue;
       }
       if (st.isDirectory()) stack.push(full);
-      else if (st.isFile() && /^Polar_(Sense|VeritySense)_/.test(name) && name.endsWith('.txt')) out.push({ name, dir, bytes: st.size, superseded: here.has(name + '.superseded') });
+      else if (st.isFile() && name.endsWith('.txt') && (any || /^Polar_(Sense|VeritySense)_/.test(name))) out.push({ name, dir, bytes: st.size, superseded: here.has(name + '.superseded') });
     }
   }
   return out;
@@ -462,11 +475,77 @@ function childFold(gate, pick) {
   }
 }
 
+/**
+ * `--count`: NAMES AND SIZES ONLY (board #20655 items 1 and 2). It opens no file. It prints the count
+ * of files after each step of the rule, and no name of a file, a directory or a night.
+ */
+function countSteps(root, nights) {
+  const lines = [];
+  const say = (k, v) => lines.push(k + ': ' + v);
+  let rootOk = false;
+  try {
+    rootOk = fs.statSync(root).isDirectory();
+  } catch {
+    rootOk = false;
+  }
+  say('the corpus root is a directory', rootOk ? 'yes' : 'no');
+  const all = rootOk ? walk(root, true) : [];
+  say('.txt files under the root', all.length);
+  const ppgEnd = all.filter((f) => f.name.endsWith('_PPG.txt'));
+  say('files that end with _PPG.txt', ppgEnd.length);
+  say('…of those, the name starts with Polar_', ppgEnd.filter((f) => f.name.startsWith('Polar_')).length);
+  say('…of those, the name holds Sense', ppgEnd.filter((f) => f.name.includes('Sense')).length);
+  say('…of those, the first name pattern matches', ppgEnd.filter((f) => RE_PSL.test(f.name)).length);
+  say('…of those, the second name pattern matches', ppgEnd.filter((f) => RE_BOX.test(f.name)).length);
+  const parsed = all.filter((f) => parseName(f.name));
+  /* The SHAPE of a name that no pattern reads: each digit as 9, each letter outside the fixed words as
+     X. A shape holds no stamp and no device, so it is not a name. */
+  const shapeOf = (n) => n.replace(/Polar|VeritySense|Sense|H10|PPG|ACC|GYRO|MAGN|txt/g, (w) => '<' + w + '>').replace(/<(\w+)>|[A-Za-z]|\d/g, (c, w) => (w ? w : /\d/.test(c) ? '9' : 'X'));
+  const shapes = new Map();
+  for (const f of ppgEnd) {
+    if (parseName(f.name)) continue;
+    const k = shapeOf(f.name) + ' · ' + (f.bytes < PPG_MIN_BYTES ? 'under' : f.bytes > PPG_MAX_BYTES ? 'over' : 'inside') + ' the size limits';
+    shapes.set(k, (shapes.get(k) || 0) + 1);
+  }
+  for (const [k, v] of [...shapes].sort((x, y) => y[1] - x[1]).slice(0, 12)) say('a _PPG.txt shape that no pattern reads · ' + k, v);
+  say('step 2 · Verity files with a stamp that parses', parsed.length);
+  const live = parsed.filter((f) => !f.superseded);
+  say('step 2 · less the superseded files', live.length);
+  const names = new Set(live.map((f) => f.name));
+  say('step 2 · distinct names', names.size);
+  const allowed = new Set(nights);
+  const ppg = live.filter((f) => parseName(f.name).stream === 'PPG');
+  const ppgIn = ppg.filter((f) => allowed.has(nightKeyOf(parseName(f.name).t0)));
+  say('PPG files, all nights', ppg.length);
+  say('step 1 · PPG files of a night in the list', ppgIn.length);
+  say('…nights of the list with one or more PPG files', new Set(ppgIn.map((f) => nightKeyOf(parseName(f.name).t0))).size);
+  say('step 3 · …size under the lower limit', ppgIn.filter((f) => f.bytes < PPG_MIN_BYTES).length);
+  say('step 3 · …size inside the limits', ppgIn.filter((f) => f.bytes >= PPG_MIN_BYTES && f.bytes <= PPG_MAX_BYTES).length);
+  say('step 3 · …size over the upper limit', ppgIn.filter((f) => f.bytes > PPG_MAX_BYTES).length);
+  const inSize = ppgIn.filter((f) => f.bytes >= PPG_MIN_BYTES && f.bytes <= PPG_MAX_BYTES);
+  const accs = live.filter((f) => parseName(f.name).stream === 'ACC').map((f) => ({ ...f, ...parseName(f.name) }));
+  const near = (f, sameDir, sec) => {
+    const p = parseName(f.name);
+    return accs.some((a) => a.dev === p.dev && (!sameDir || a.dir === f.dir) && Math.abs(a.t0 - p.t0) <= sec * 1000);
+  };
+  for (const [label, set] of [
+    ['PPG files of a listed night', ppgIn],
+    ['…and inside the size limits', inSize]
+  ]) {
+    say('step 3 · ' + label + ' · ACC file, same directory, inside 120 s', set.filter((f) => near(f, true, COMPANION_MAX_SEC)).length);
+    say('step 3 · ' + label + ' · ACC file, any directory, inside 120 s', set.filter((f) => near(f, false, COMPANION_MAX_SEC)).length);
+    say('step 3 · ' + label + ' · ACC file, same directory, inside 1 h', set.filter((f) => near(f, true, 3600)).length);
+    say('step 3 · ' + label + ' · ACC file, any directory, same night', set.filter((f) => near(f, false, 12 * 3600)).length);
+  }
+  say('steps 4 and 5 · nights that the rule selects', selectNights(all, nights).length + ' of ' + NIGHT_COUNT);
+  return lines;
+}
+
 function main() {
   const args = process.argv.slice(2);
-  const known = ['--selftest', '--run', '--fold'];
+  const known = ['--selftest', '--run', '--fold', '--count'];
   if (args.length !== 1 || !known.includes(args[0])) {
-    console.error('usage: node tools/ppg-motion-gate-still-nights.mjs --selftest | --run');
+    console.error('usage: node tools/ppg-motion-gate-still-nights.mjs --selftest | --count | --run');
     process.exit(2);
   }
   const dspText = fs.readFileSync(path.join(REPO, DSP_FILE), 'utf8');
@@ -476,6 +555,12 @@ function main() {
     const rd = (p) => (p ? fs.readFileSync(p, 'utf8') : null);
     const out = fold(dspText, spec.gate, { ppg: rd(spec.ppg), acc: rd(spec.acc), gyro: rd(spec.gyro), magn: rd(spec.magn), ppgRuns: rd(spec.ppgRuns), accRuns: rd(spec.accRuns) });
     process.stdout.write(JSON.stringify(out));
+    return;
+  }
+
+  if (args[0] === '--count') {
+    const nights = nightList();
+    for (const l of countSteps(corpusDir(), nights)) console.log(l);
     return;
   }
 
@@ -492,7 +577,7 @@ function main() {
     console.log('WORD: UNEXAMINED — the self-test has ' + bad.length + ' failed leg(s); no night was opened');
     process.exit(2);
   }
-  const nights = JSON.parse(fs.readFileSync(path.join(REPO, NIGHT_LIST), 'utf8')).result.window.nights;
+  const nights = nightList();
   const picks = selectNights(walk(corpusDir()), nights);
   console.log('nights in the list: ' + nights.length + ' · nights selected: ' + picks.length + ' of ' + NIGHT_COUNT);
   const rows = [];
