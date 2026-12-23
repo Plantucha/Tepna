@@ -42,6 +42,24 @@
         "surgeRatePerHr": 6.5
       },
       "apneaTyping": null,
+      "beatIntervals": {
+        "records": [
+          {
+            "cellSec": null,
+            "cells": [],
+            "medianAbsMs": null,
+            "medianDiffMs": null,
+            "night": null,
+            "node": "ECGDex",
+            "reason": "no-firmware-intervals",
+            "refused": {},
+            "scored": 0,
+            "startMs": 1782597600000,
+            "windows": 0,
+            "worstAbsMs": null
+          }
+        ]
+      },
       "bus": "ganglior",
       "clockSkew": {
         "applied": [],
@@ -2025,6 +2043,24 @@
         "surgeRatePerHr": 6.5
       },
       "apneaTyping": null,
+      "beatIntervals": {
+        "records": [
+          {
+            "cellSec": null,
+            "cells": [],
+            "medianAbsMs": null,
+            "medianDiffMs": null,
+            "night": null,
+            "node": "ECGDex",
+            "reason": "no-firmware-intervals",
+            "refused": {},
+            "scored": 0,
+            "startMs": 1782597600000,
+            "windows": 0,
+            "worstAbsMs": null
+          }
+        ]
+      },
       "bus": "ganglior",
       "clockSkew": {
         "applied": [],
@@ -3039,6 +3075,24 @@
       "apneaCoupling": null,
       "apneaNullModel": null,
       "apneaTyping": null,
+      "beatIntervals": {
+        "records": [
+          {
+            "cellSec": null,
+            "cells": [],
+            "medianAbsMs": null,
+            "medianDiffMs": null,
+            "night": null,
+            "node": "ECGDex",
+            "reason": "no-firmware-intervals",
+            "refused": {},
+            "scored": 0,
+            "startMs": 1781564400000,
+            "windows": 0,
+            "worstAbsMs": null
+          }
+        ]
+      },
       "bus": "ganglior",
       "clockSkew": {
         "applied": [],
