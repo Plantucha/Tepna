@@ -99178,7 +99178,6 @@
         // every hero number in the fleet now carries a badge
         var HEROES = [
           ['hrvdex-render.js', 'HRV Score'],
-          ['pulsedex-overview.js', 'rMSSD'],
           ['oxydex-render.js', 'Recovery Readiness'],
           ['cpapdex-render.js', 'residualAHI']
         ];
@@ -99187,6 +99186,16 @@
           if (!src) return;
           T.ok('§21 · ' + h[0] + ' badges its hero number (.ev-corner + evBadge)', /ev-corner/.test(src) && src.indexOf(h[1]) >= 0, 'hero still unbadged');
         });
+        /* The PulseDex card has no headline number since the HRV Score left (#19919, #20024). So it owes a
+           badge on each subscore, and a headline that comes back owes the row above again. */
+        var poHero = S['pulsedex-overview.js'];
+        if (poHero) {
+          T.ok(
+            '§21 · pulsedex-overview.js prints no headline number, and each subscore carries its badge',
+            !/class="readiness-score"/.test(poHero) && /class="rs-val [^"]*">\$\{evBadge\(s\.label\)\}/.test(poHero),
+            'a headline is back with no row in HEROES, or a subscore lost its badge'
+          );
+        }
         // the ladder is NEVER hand-typed into a status-hue pill
         ['hrvdex-render.js', 'pulsedex-overview.js', 'oxydex-render.js', 'cpapdex-render.js', 'glucodex-render.js', 'integrator-render.js'].forEach(function (f) {
           var src = S[f];
