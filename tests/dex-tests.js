@@ -59081,6 +59081,18 @@
           );
         }
         T.eq('🔴 the page writes "negative variance" for a corner in one place, the word list', (nsrc.match(/'negative variance[^']*'/g) || []).length, 1);
+        T.ok(
+          'the payload carries the reasons of the fused diagnostic too',
+          /fusedDiag: sFused \? \{[^}]*cornerReason: sFused\.cornerReason/.test(wsrc),
+          'the method tile prints the reason of a null fused corner'
+        );
+        if (whyNo) {
+          T.eq(
+            'the two refusals of the four-corner hat read as words',
+            ['fewer-than-12-windows', 'pair-variance-absent'].map((w) => whyNo({ cornerReason: { o2: w } }, 'o2')),
+            ['fewer than 12 shared seconds', 'a pair of corners has no variance']
+          );
+        }
         T.ok('the hero, the method tile and the σ plot use it', (nsrc.match(/whyNoSigma\((?:real|fd), k\)/g) || []).length === 4, 'four sinks print the reason');
         T.ok('the export carries the reason', /cornerReason: real\.cornerReason \|\| null/.test(nsrc), 'the download must say why too');
       }
@@ -61451,9 +61463,9 @@
                 JSON.stringify(whyOf(r4, names4))
               );
               T.ok(
-                'corner reason · …and a refused N-corner hat gives its own reason to each corner',
-                r4x.hat.ok === false && names4.every((k) => r4x[k] === null && r4x.cornerReason[k] === r4x.reason),
-                JSON.stringify([r4x.reason, whyOf(r4x, names4)])
+                'corner reason · …and a refused N-corner hat gives its own reason to each corner, and `neg` is null',
+                r4x.hat.ok === false && r4x.neg === null && names4.every((k) => r4x[k] === null && r4x.cornerReason[k] === r4x.reason),
+                JSON.stringify([r4x.reason, r4x.neg, whyOf(r4x, names4)])
               );
               // HAT-1 · the worker twin of the zero-MAD scale: 60 ranges of 0, 39 of 1, one of 20.
               var tH = [],

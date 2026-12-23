@@ -1256,7 +1256,8 @@ function hatN(series, names) {
   var fr = _finiteRowsN(series);
   var pv = cornerPairVars(fr.series, names);
   var hat = K.nCornerHat(pv, names, { windows: fr.n, unit: 'bpm^2' });
-  var res = { neg: false, hat: hat, reason: hat.ok ? null : hat.reason || 'refused' };
+  /* `neg` is null when the hat refused: no corner has a variance to judge, the rule of `cornersFrom`. */
+  var res = { neg: hat.ok ? false : null, hat: hat, reason: hat.ok ? null : hat.reason || 'refused' };
   res.n = fr.n;
   res.excluded = { nonFiniteSample: fr.excluded };
   res.cornerReason = {};
@@ -1265,7 +1266,7 @@ function hatN(series, names) {
     res[names[i]] = Number.isFinite(sg) && sg > 0 ? sg : null;
     /* the hat's own reason for the whole refusal, else the corner's own */
     res.cornerReason[names[i]] = res[names[i]] != null ? null : !hat.ok ? res.reason : cornerWhy(hat.variance[names[i]], fr.n);
-    if (res[names[i]] == null) res.neg = true;
+    if (hat.ok && res[names[i]] == null) res.neg = true;
   }
   if (isFinite(pv['h10|verity']) && isFinite(pv['h10|o2']) && isFinite(pv['verity|o2'])) res.vars = { hv: pv['h10|verity'], ho: pv['h10|o2'], vo: pv['verity|o2'] };
   return res;

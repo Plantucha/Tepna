@@ -1084,7 +1084,9 @@
       'zero-variance': 'variance of zero',
       'no-variance': 'no variance measured',
       'no-shared-seconds': 'fewer than two shared seconds',
-      'no-weighted-pairs': 'no second with a weight'
+      'no-weighted-pairs': 'no second with a weight',
+      'fewer-than-12-windows': 'fewer than 12 shared seconds',
+      'pair-variance-absent': 'a pair of corners has no variance'
     };
     return Object.prototype.hasOwnProperty.call(words, r) ? words[r] : String(r);
   }
