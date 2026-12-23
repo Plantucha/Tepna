@@ -67,7 +67,8 @@ examined, the other says something was and the rule does not bind. The validator
   `PASS`, `FAIL` and `SHORTFALL` with an empty object are invalid. Name the judged quantity after
   `criterion.name`: the validator then holds a `PASS` to its threshold, and refuses a judged quantity
   that is not a finite number. `checked` lists `result against criterion` when that check ran. The rule
-  does not apply to a `FAIL`, because a control can fail a gate whose main figure meets the line.
+  does not apply to a `FAIL`, because a control can fail a gate whose main figure meets the line. It
+  does not apply to a `SHORTFALL`, because a named part of the population missed there.
 - **One status** — `status` is the only field that decides. An added key named `verdict`, `outcome`,
   `state`, `result_status`, `overall` or `Status`, in any case of letters, must not hold a word of the enum.
 - **`evidence`** — what a reader would open to re-derive the verdict: tool path, committed records,
