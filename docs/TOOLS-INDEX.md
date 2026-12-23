@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**427 tools** · 426 with a purpose line · **1 without**
+**428 tools** · 427 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -403,6 +403,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`trio-anchor.mjs`](../tools/trio-anchor.mjs) | t0 COMES FROM THE FILE'S FIRST DATA ROW, NOT ITS NAME (residue 2026-09-22-capture-filename-stamp- disagrees-with-content) |
 | [`trio-batch.mjs`](../tools/trio-batch.mjs) | TRIO BATCH — raw Polar Sensor Logger + O2Ring capture folder → per-night trio node-exports, in the exact shape `tools/tch-multinight.mjs --dir` ingests (one subdir per night, three… |
 | [`trio-cache-audit.mjs`](../tools/trio-cache-audit.mjs) | THE TRIO FOLD CACHE, AUDITED AS A GATE. `tools/trio-batch.mjs` writes one `.trio-stamp` per folded night, and `--skip-existing` trusts that stamp as the record that the night's exports are… |
+| [`trio-dir.mjs`](../tools/trio-dir.mjs) | ONE ANSWER TO "WHERE ARE THE TRIO FOLDS" (TRIO-OUT-OF-GIT §9, option C). |
 | [`trio-eligible-nights.mjs`](../tools/trio-eligible-nights.mjs) | THE TRIO-ELIGIBLE NIGHT POPULATION, PRODUCED FROM THE COMMITTED TREE. |
 | [`trio-fold-clock.mjs`](../tools/trio-fold-clock.mjs) | A FOLDED NIGHT KEEPS THE CLOCK ANNOTATIONS OF ITS FRAGMENTS `mergePpg` in `tools/trio-batch.mjs` builds a fresh record, and it carried neither `offsetSegments` nor `clockResyncs`. |
 | [`trio-fold-export.mjs`](../tools/trio-fold-export.mjs) | two things the fold states about an export before it writes the file. |
