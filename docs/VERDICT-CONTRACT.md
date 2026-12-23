@@ -1,6 +1,6 @@
 <!-- Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 -->
 
-**Status:** REFERENCE (living — the schema is FROZEN at `tepna.verdict/1`: a changed field, or a new REQUIRED one, is `tepna.verdict/2`, both readable, never an edit here. A new OPTIONAL block stays on `/1`, since every object valid before it stays valid. `contributions` is the first, by the owner's 2026-10-04 ruling) · **last-verified:** 2026-10-12 · **Authority:** `verdict.js` (`Verdict.validate(obj) → { ok, errors[], checked[] }`) · **Executes:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1–§2, `VERDICT-CONTRIBUTIONS-2026-10-04-BRIEF.md` §1 · **Relates:** CLAUDE.md §🧾, `docs/EXPORT-SHAPES.md` (the sibling contract for a *number* — `measurement-block.js`)
+**Status:** REFERENCE (living — the schema is FROZEN at `tepna.verdict/1`: a changed field, or a new REQUIRED one, is `tepna.verdict/2`, both readable, never an edit here. A new OPTIONAL block stays on `/1`, since every object valid before it stays valid. `contributions` is the first, by the owner's 2026-10-04 ruling. A stricter check also stays on `/1` when no field changes and it refuses only an object that contradicts itself) · **last-verified:** 2026-12-23 · **Authority:** `verdict.js` (`Verdict.validate(obj) → { ok, errors[], checked[] }`) · **Executes:** `VERDICT-CONTRACT-2026-09-21-BRIEF.md` §1–§2, `VERDICT-CONTRIBUTIONS-2026-10-04-BRIEF.md` §1 · **Relates:** CLAUDE.md §🧾, `docs/EXPORT-SHAPES.md` (the sibling contract for a *number* — `measurement-block.js`)
 
 # `tepna.verdict/1` — a gate answers in a fixed shape; prose is explanation, not the API
 
@@ -58,17 +58,28 @@ examined, the other says something was and the rule does not bind. The validator
 - **`criterion`** — `name`, `threshold` (a finite number, or `[lo, hi]` for `within`), `unit` (a
   string; `""` for a dimensionless count, never omitted), `direction` ∈ `lte | gte | eq | within`. It
   must have been written **before** the measurement (memory `pre-state-the-threshold`); a tool that
-  derives the threshold from the data it judges emits `UNKNOWN` with that as the reason.
+  derives the threshold from the data it judges emits `UNKNOWN` with that as the reason. A `within`
+  pair with its low limit above its high limit is invalid, because no value can meet it. Two equal
+  limits are valid.
 - **`result`** — the measured quantities to which the criterion applies, at the precision the criterion
   uses, beside full precision where rounding matters (`rrMedianAbsMs: 0.45, rrMedianAbsMsFull: 0.4512`
   — `PUBLISHED-NUMBER-PROVENANCE` §8). `null` when the tool could not compute it, with `reason` saying why.
+  `PASS`, `FAIL` and `SHORTFALL` with an empty object are invalid. Name the judged quantity after
+  `criterion.name`: the validator then holds a `PASS` to its threshold, and refuses a judged quantity
+  that is not a finite number. `checked` lists `result against criterion` when that check ran. A `FAIL`
+  or a `SHORTFALL` is exempt, because a control or a subgroup can miss when the main figure meets the line.
+- **One status** — `status` is the only field that decides. An added key named `verdict`, `outcome`,
+  `state`, `result_status`, `overall` or `Status`, in any case of letters, must not hold a word of the enum.
 - **`evidence`** — what a reader would open to re-derive the verdict: tool path, committed records,
   fixture globs. `PASS`, `FAIL` and `SHORTFALL` with an empty list are invalid — a claim with nothing
   to open.
 - **`producedBy`** — `{ tool, commit }`; `commit` is the short sha of the tree the tool ran in, or
   `null` **with `commitReason`** (∅: absence says why). **`at`** is a real UTC instant with `Z` —
   provenance of the *run*, not a floating recording time, so the Clock Contract's floating rule does
-  not apply here and the validator rejects a stamp without `Z`.
+  not apply here and the validator rejects a stamp without `Z`, or one that no calendar holds.
+- **Two validators** — `verdict.js` holds each rule here. `capture-host/verdict.py` does not yet hold four
+  of them: the `PASS` against its threshold, the empty result, the second status, and the order of a
+  `within` pair.
 - **`contributions`** — OPTIONAL, and the only optional block: what a **fused** figure is made of. The
   validator runs its leg, and so grows the `checked[]` denominator, **only for an object that carries
   it**, so a producer that attributes nothing emits the bytes it emitted before. The rules are below.

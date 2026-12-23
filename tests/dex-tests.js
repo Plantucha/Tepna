@@ -153954,9 +153954,9 @@
       var good = V.validate(ok());
       T.ok('a well-formed verdict PASSES the validator', good.ok, good.errors.join(' | '));
       T.eq(
-        '…with all eight legs RUN (the checked denominator)',
+        '…with all nine legs RUN (the checked denominator)',
         good.checked.slice().sort().join(','),
-        ['schema', 'status enum', 'scope', 'population equality', 'criterion', 'result/reason per status', 'evidence', 'provenance'].sort().join(',')
+        ['schema', 'status enum', 'one status', 'scope', 'population equality', 'criterion', 'result/reason per status', 'evidence', 'provenance'].sort().join(',')
       );
       T.eq('scope is EXACTLY two values, as an equality (P5 rides in the object)', V.SCOPES.slice().sort().join(','), 'internal,publishable');
       T.eq('the enum is EXACTLY seven, as an equality', V.STATUSES.slice().sort().join(','), ['PASS', 'FAIL', 'SHORTFALL', 'UNDERPOWERED', 'NOT_RUN', 'NOT_APPLICABLE', 'UNKNOWN'].sort().join(','));
@@ -154118,7 +154118,112 @@
         },
         'explains a null threshold'
       );
-      T.eq('every plant was SEEN by the runner (anti-vacuity denominator)', seen, 19);
+      /* A PASS THAT ITS OWN OBJECT CONTRADICTS. Each form below read as valid until 2026-12-23. */
+      ['PASS', 'FAIL', 'SHORTFALL'].forEach(function (s) {
+        fires(
+          'PLANT 16 · an empty result under ' + s,
+          function (b) {
+            b.status = s;
+            b.result = {};
+            if (s !== 'PASS') b.reason = 'one night missed the line';
+          },
+          'carries an empty result'
+        );
+      });
+      var judged = function (direction, threshold, value) {
+        var b = ok();
+        b.criterion.direction = direction;
+        b.criterion.threshold = threshold;
+        b.result = { rr_delta_median: value };
+        return b;
+      };
+      [
+        ['lte', 8, 8.01, 8],
+        ['gte', 8, 7.99, 8],
+        ['eq', 0, 1, 0],
+        ['within', [2, 4], 4.01, 4],
+        ['within', [2, 4], 1.99, 2],
+        ['within', [5, 5], 5.01, 5]
+      ].forEach(function (c) {
+        fires(
+          'PLANT 17 · a PASS at ' + c[2] + ' against ' + c[0] + ' ' + JSON.stringify(c[1]),
+          function () {
+            return judged(c[0], c[1], c[2]);
+          },
+          'PASS contradicts its own criterion'
+        );
+        var edge = V.validate(judged(c[0], c[1], c[3]));
+        T.ok('…and the value on the limit (' + c[3] + ') passes, with the leg listed as run', edge.ok && edge.checked.indexOf('result against criterion') >= 0, edge.errors.join(' | '));
+      });
+      [null, '0.45', NaN].forEach(function (x) {
+        fires(
+          'PLANT 18 · a PASS whose judged quantity is ' + String(x),
+          function () {
+            return judged('lte', 8, x);
+          },
+          'must be a finite number'
+        );
+      });
+      var noBand = V.validate(judged('within', null, 3));
+      T.ok(
+        'a PASS with no usable band is refused for the band, and the comparison does not run',
+        !noBand.ok && noBand.errors.length === 1 && noBand.checked.indexOf('result against criterion') < 0,
+        noBand.errors.join(' | ')
+      );
+      T.eq('a result that does not name the judged quantity is not held, and the leg says so by its absence', good.checked.indexOf('result against criterion'), -1);
+      var failing = judged('lte', 8, 0.45);
+      failing.status = 'FAIL';
+      failing.reason = 'a control leg missed';
+      T.ok('a FAIL can meet its main line, because a control can fail it', V.validate(failing).ok, V.validate(failing).errors.join(' | '));
+      failing.result = { rr_delta_median: 9 };
+      T.ok('…and a FAIL that misses its line is the plain case, so the PASS rule leaves it alone', V.validate(failing).ok, V.validate(failing).errors.join(' | '));
+      fires(
+        'PLANT 19 · a within pair with the limits in the wrong order',
+        function (b) {
+          b.criterion.direction = 'within';
+          b.criterion.threshold = [9, 1];
+        },
+        'above its high limit'
+      );
+      ['9999-99-99T99:99:99Z', '2026-02-30T10:00:00Z', '2026-09-21T24:00:00Z'].forEach(function (at) {
+        fires(
+          'PLANT 20 · a run instant that no calendar holds: ' + at,
+          function (b) {
+            b.at = at;
+          },
+          'at must be a real UTC instant'
+        );
+      });
+      T.ok('…and a leap day with a part of a second is one', V.validate(Object.assign(ok(), { at: '2028-02-29T23:59:59.123456Z' })).ok);
+      ['FAIL', 'pass', ' Unknown '].forEach(function (word) {
+        fires(
+          'PLANT 21 · a second status, verdict: ' + JSON.stringify(word),
+          function (b) {
+            b.verdict = word;
+          },
+          'is a second status'
+        );
+      });
+      ['outcome', 'state', 'result_status', 'overall', 'Verdict', 'OVERALL', 'Status'].forEach(function (key) {
+        fires(
+          'PLANT 21 · a second status under the name ' + key,
+          function (b) {
+            b[key] = 'FAIL';
+          },
+          'is a second status'
+        );
+      });
+      T.ok('…while an added field that explains is accepted', V.validate(Object.assign(ok(), { axis: 'host', bands: { a: 1 } })).ok);
+      T.ok('…also when it holds a word of the enum, because its name states no result', V.validate(Object.assign(ok(), { lastGood: 'PASS', previous: 'FAIL', stateNote: 'unknown' })).ok);
+      T.ok('…and a result name with a word outside the enum is accepted', V.validate(Object.assign(ok(), { state: 'open', outcome: null })).ok);
+      fires(
+        'PLANT 22 · a commit that is a number',
+        function (b) {
+          b.producedBy.commit = 1234567;
+        },
+        'producedBy.commit must be'
+      );
+      T.eq('every plant was SEEN by the runner (anti-vacuity denominator)', seen, 46);
       T.eq('make() fills the RESTRICTIVE scope when the producer gives none', V.make({ gate: 'g' }).scope, 'internal');
       // the states that read as green to a regex, each valid in its honest form
       var nr = V.validate(
@@ -154245,7 +154350,7 @@
       );
       var bare = V.validate(ok());
       T.ok('a verdict with NO block still validates — the field is optional', bare.ok, bare.errors.join(' | '));
-      T.eq('…and runs the SAME EIGHT legs as before: an always-on leg would make it required', bare.checked.indexOf('contributions'), -1);
+      T.eq('…and runs the SAME legs as before: an always-on leg would make it required', bare.checked.indexOf('contributions'), -1);
       T.eq('make() omits the key entirely unless the producer gives one (no existing producer moves a byte)', Object.prototype.hasOwnProperty.call(V.make({ gate: 'g' }), 'contributions'), false);
       T.eq('…and carries it through when it IS given', V.make({ gate: 'g', contributions: hat() }).contributions.dominant, 'leg.chest-finger');
       var seen = 0;
