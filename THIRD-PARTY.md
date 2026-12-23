@@ -604,3 +604,12 @@ three open sets, and this repository holds no signal of them. ECGDex prints one 
 Autonomic Aging 1.0.0 (ODbL 1.0). Its paper: Schumann A, Bär KJ. (2022). *Autonomic aging – A dataset to
 quantify changes of cardiovascular autonomic function during healthy aging.* Scientific Data 9:95.
 doi:10.1038/s41597-022-01202-y. The plan of the study names the two other sets.
+
+## LOINC codes in the FHIR export
+
+`capture-host/night_fhir.py` writes four LOINC codes with their names: 2708-6, 59408-5, 8867-4 and 8637-1.
+
+This material contains content from LOINC (<http://loinc.org>). LOINC is copyright © Regenstrief
+Institute, Inc. and the Logical Observation Identifiers Names and Codes (LOINC) Committee, and is
+available at no cost under the license at <http://loinc.org/license>. LOINC® is a registered United
+States trademark of Regenstrief Institute, Inc.

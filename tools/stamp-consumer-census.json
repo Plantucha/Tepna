@@ -22,6 +22,12 @@
       "readBy": "Wren",
       "note": "The 14-digit group in `_NAME` is part of the PSL filename accept pattern only: `export_file` and `export_night` read the model and kind groups and never the stamp. The EDF start comes from the first row stamp through `floating_ms`, so no instant is read from the name and `anchored` stays null."
     },
+    "capture-host/night_fhir.py": {
+      "reads": ["accept-test"],
+      "anchored": null,
+      "readBy": "Wren",
+      "note": "The 8+6 digit run in `NAME` is part of the accept pattern only: `export_night` reads the vendor and the model groups and never the stamp. A name that does not match is refused as `unknown-name`. Each time comes from the rows through `night_omh`, so no instant is read from the name and `anchored` stays null."
+    },
     "capture-host/night_report.py": {
       "reads": [
         "time"
