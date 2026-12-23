@@ -59,6 +59,10 @@ const FS = 130; // Hz — the rate of the chest strap
 const SPAN_SEC = 6000; // 100 min, above the 90 min where ECGDex publishes a median over windows
 const WINDOW_SEC = 300;
 const BEAT_MS = 25;
+/* The median shift of the found beats. The R peak of the model is at angle zero, so a correct detector moves it by
+   the filter delay only. `matchBeats` removes this shift before it pairs, so no other figure sees it. The limit is
+   the tolerance of one beat. A shift above half an interval pairs with the next beat, so this limit cannot see it. */
+const OFFSET_MS = BEAT_MS;
 const MIN_RECORDS = 6;
 const LIMITS = { meanRR: 0.1, sdnn: 2, rmssd: 2, lfhf: 5, resp: 1 }; // percent, and breaths/min for resp
 const POOLED_RATIO_PCT = 10;
@@ -290,6 +294,15 @@ export function judge(records, { evidence = [TOOL], at = undefined } = {}) {
   const sum = (k) => records.reduce((s, r) => s + r.beats[k], 0),
     beats = { modelled: records.reduce((s, r) => s + r.modelled, 0), missed: sum('missed'), added: sum('added') },
     pooled = {};
+  const shifts = records.map((r) => r.beats.offsetMs).filter(has);
+  beats.largestOffsetMs = shifts.length
+    ? round(
+        shifts.reduce((p, c) => (Math.abs(c) > Math.abs(p) ? c : p), 0),
+        1
+      )
+    : null;
+  const shifted = shifts.filter((v) => Math.abs(v) > OFFSET_MS).length;
+  if (shifted) wrong.push(`the beat offset on ${shifted}, at most ${beats.largestOffsetMs} ms against ${OFFSET_MS} ms`);
   if (beats.missed) wrong.push(`${beats.missed} beat(s) not found`);
   if (beats.added) wrong.push(`${beats.added} beat(s) added`);
   for (const node of ['ECGDex', 'PulseDex']) {
@@ -385,6 +398,10 @@ function selftest() {
   ok(judge(level(six({ ecg: { resp: 17 } }))).reason.includes('ECGDex resp on 6'), 'a breathing rate 2 too high fails');
   ok(judge(level(six({ ecg: { lfhf: null } }))).reason.includes('ECGDex lfhf on 6'), 'a refused figure is not a pass');
   ok(judge(level(six({ ecg: { beats: drop } }))).reason.includes('6 beat(s) not found'), 'a lost beat fails');
+  const shiftedBy = (sec) => judge(level(six({ ecg: { beats: m.beats.map((b) => b + sec) } })));
+  ok(shiftedBy(0.3).status === 'FAIL' && shiftedBy(0.3).reason.includes('the beat offset on 6, at most 300 ms') && shiftedBy(0.3).result.beats.missed === 0, 'beats that are all 300 ms late fail');
+  ok(shiftedBy(-0.03).status === 'FAIL' && shiftedBy(-0.03).result.beats.largestOffsetMs === -30, 'an early shift keeps its sign and fails');
+  ok(shiftedBy(0.02).status === 'PASS' && shiftedBy(0.02).result.beats.largestOffsetMs === 20, 'a shift of 20 ms passes, and the verdict prints it');
   const off = level(six()).map((r) => ({ ...r, overSet: { ECGDex: 0.85, PulseDex: 1 } }));
   ok(judge(off).reason.includes('ECGDex LF/HF over the set ratio, pooled, is 0.85'), 'a pooled ratio 15 % low fails');
 
