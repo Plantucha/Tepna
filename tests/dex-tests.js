@@ -71089,7 +71089,8 @@
            surfaces; the export note and the unrounded `sampleRateHz` now sit beside the builder.
            Counting each side separately is what keeps a surface that silently crossed the boundary
            from passing: a single total would absorb the move. */
-        T.eq('one delegating definition plus the two render surfaces call the formatter', (APP.match(/_fsReadable\(/g) || []).length, 3);
+        T.eq('one delegating definition plus the two ECG surfaces and the two ACC surfaces call the formatter', (APP.match(/_fsReadable\(/g) || []).length, 5);
+        T.eq('…and each ACC surface formats its rate', [/samples @ \$\{_fsReadable\(a\.accFs\)\} Hz/.test(APP), /ACC sampled at \$\{_fsReadable\(g\.accFs\)\} Hz/.test(APP)].join(' '), 'true true');
         T.ok('the app delegates the formatter rather than rounding again', APP.indexOf('return DSP.fsReadable(fs);') !== -1);
         T.ok('the context banner goes through it', APP.indexOf('${_fsReadable(r.fs)} Hz') !== -1);
         /* A REGEX, NOT A SUBSTRING: the row carries a second clause now (the rate's own source, Tern
@@ -82180,7 +82181,7 @@
       T.eq(
         'accExtras([],[]) returns the full shape with empty arrays and explicit nulls, not null',
         JSON.stringify(E.accExtras([], [])),
-        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"consensusReason":"no-ecg-start-stamp","gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"movementOnsets":[],"durMin":null}'
+        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"consensusReason":"no-ecg-start-stamp","gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"motionCoverage":null,"movementOnsets":[],"durMin":null}'
       );
 
       /* The drafted projection is `out[0]`; the PROPERTY claims "an empty array". Those differ —
@@ -127093,6 +127094,38 @@
           JSON.stringify(c[1].cov)
         );
       });
+      /* A loss in each 10 s block (Tern #20296): no block is clean, so the median over the blocks cannot
+         remove it. `every` and `gone` are the losses in seconds; the clean host file has 0.1 s of jitter,
+         one draw for each frame of 36 rows, which is how a strap sends them. */
+      var lossy = function (R, min, every, gone, host, jitter) {
+        var a = 13,
+          rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
+          ep = [],
+          late = 0;
+        for (var i = 0; i < min * 60 * R; i++) {
+          var sec = i / R;
+          if (jitter && i % 36 === 0) {
+            a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+            late = (a / 4294967296) * jitter;
+          }
+          if (gone && sec % every >= every - gone) continue;
+          rows.push(new Date(T0 + Math.round((sec + late) * 1000)).toISOString().slice(0, 23) + ';' + (host ? '' : 800000000000000000n + BigInt(Math.round(sec * 1e9))) + ';' + (i % 3) + ';0;1000');
+        }
+        for (var e = 0; e < min; e += 5) ep.push({ tMin: e });
+        var p = D.parseDeviceACC(rows.join('\n'));
+        return { fs: p.accFs, cov: D.accExtras(p.acc, p.accFs, T0, min * 60, ep, []).motionCoverage };
+      };
+      [
+        ['0.9 s lost in every 5 s, device clock', lossy(25.35, 60, 5, 0.9), 25.35, 0.01, 82],
+        ['0.9 s lost in every 5 s, host stamps', lossy(25.35, 60, 5, 0.9, true), 25.35, 0.02, 82],
+        ['0.2 s lost in every 5 s, device clock', lossy(25.35, 60, 5, 0.2), 25.35, 0.01, 96]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' · the rate is the rate of the strap', Math.abs(c[1].fs - c[2]) <= c[3], c[1].fs);
+        T.ok(c[0] + ' · the covered share is the true one', c[1].cov && Math.abs(c[1].cov.observedPct - c[4]) <= 1, JSON.stringify(c[1].cov));
+      });
+      var jit = lossy(202.77, 20, 0, 0, true, 0.1);
+      T.ok('control · a clean 202.77 Hz file with jitter on its host stamps keeps its rate', Math.abs(jit.fs - 202.77) <= 0.5, jit.fs);
+      T.eq('…and has no coverage note', jit.cov, null);
       // The two edges get the same note as the middle, and the reason stands beside a refused epoch only.
       var lateStart = night(0, 10),
         earlyEnd = night(170, 180);
