@@ -3143,7 +3143,9 @@
           /* IR-2 (A6) — `recompute` now syncs the Export buttons, and the three export paths read
              `_hasRecs`, so both helpers join the slice. Without them the sliced `recompute` throws
              a ReferenceError that reads as a defect in this group. */
-          ['skewSilenceLines', 'skewAppliedLines', 'clockAlignmentLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV', '_hasRecs', '_syncExportButtons'].map(sl).join('\n') +
+          ['skewSilenceLines', 'skewAppliedLines', 'skewPairLines', 'clockAlignmentLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV', '_hasRecs', '_syncExportButtons']
+            .map(sl)
+            .join('\n') +
           '\nreturn {recompute:recompute,skew:skewSilenceLines,csvCell:csvCell,exportFusion:exportFusion,exportCSV:exportCSV};'
       )(
         D,
@@ -3211,6 +3213,22 @@
         vetoes: [],
         seamCensus: []
       });
+      /* OV-1 (#20964) — a finding that the pooled fit held back must not read as "realigned". */
+      var held = { findings: [{ node: 'ECG', offsetSec: 1770, againstNodes: ['O2'], peakOverFloor: 5 }], applied: [], fits: {}, vetoes: [], seamCensus: [] };
+      T.ok('OV-1 control · an applied finding reads "realigned"', /Events were realigned/.test(banner(held)) && !/NOT applied/.test(banner(held)), banner(held));
+      held.notApplied = [{ node: 'ECG', offsetSec: 1770, reason: 'pooled-fit-moved-another-node', movedNode: 'CPAP' }];
+      T.ok(
+        'OV-1 · a held finding reads NOT applied and names the node that moved',
+        /NOT applied, because the pooled fit moved CPAP/.test(banner(held)) && !/realigned/.test(banner(held)),
+        banner(held)
+      );
+      held.findings = [{ node: 'ECG', offsetSec: 1770, againstNodes: ['host'], peakOverFloor: null, source: 'rtc-readback' }];
+      T.ok('OV-1 · a readback of the same node was applied and still reads "realigned"', /Events were realigned/.test(banner(held)) && !/NOT applied/.test(banner(held)), banner(held));
+      T.ok(
+        'OV-1 · the banner carries the pair line',
+        /clocks of A and B disagree/.test(banner({ findings: [], unattributed: [{ a: 'A', b: 'B', lagSec: 600, peakOverFloor: 5, reason: 'one-pair-only' }] })),
+        'pair line'
+      );
       T.ok('A4 · a measured z of 0 prints 0.0', /H10\/hr: z 0\.0/.test(fz), fz);
       T.ok('A4 · an absent z prints ?', /PPG\/hr: z \?/.test(fz), fz);
 
@@ -30067,6 +30085,142 @@
         T.eq('applyClockSkew:false still DECLARES the skew', (noApply.clockSkew.findings[0] || {}).node, 'CPAPDex');
         T.eq('…but applies nothing', noApply.clockSkew.applied.length, 0);
       }
+    });
+
+    /* ONE PAIR NAMES NO CLOCK (board #20964, OV-1). Two nodes give one relative lag. Each side passed
+       the attribution test with the opposite sign, so both moved and the delay came back inverted.
+       Every record here is made up. */
+    group('Integrator: one pair of clocks names no wrong clock, and one shift moves one node (OV-1)', 'integrator-dsp · integrator-app · regression', function (T) {
+      var D = env.IntegratorDSP || env.D || null;
+      var RF = env.runFusion;
+      T.ok('runFusion + detectClockSkew exported', typeof RF === 'function' && !!D && typeof D.detectClockSkew === 'function');
+      if (typeof RF !== 'function' || !D) return;
+      var t0 = U(2026, 5, 12, 22, 0, 0);
+      var base = [];
+      for (var i = 0; i < 40; i++) base.push(t0 + (i * 600 + ((i * i * 31) % 61)) * 1000);
+      var rec = function (node, imps, sec, times, extra) {
+        var ev = (times || base).map(function (t, k) {
+          return { tMs: t + sec * 1000, t: '00:00:00', impulse: imps[k % imps.length], node: node, conf: 0.8 };
+        });
+        var r = { node: node, label: node + '.json', t0Ms: ev[0].tMs, dateUnknown: false, events: ev };
+        for (var k in extra || {}) r[k] = extra[k];
+        return r;
+      };
+      var oxy = function (sec, times, extra) {
+        return rec('OxyDex', ['desat_event'], sec, times, extra);
+      };
+      var ecg = function (sec, times) {
+        return rec('ECGDex', ['autonomic_surge'], sec, times);
+      };
+      var mot = function (sec, times) {
+        return rec('MotionDex', ['movement'], sec, times);
+      };
+      var cpap = function (sec, times) {
+        return rec('CPAPDex', ['apnea', 'hypopnea'], sec, times);
+      };
+      var fuse = function (recs) {
+        return RF(recs, { toleranceSec: 120 });
+      };
+      var moved = function (f) {
+        return f.clockSkew.applied
+          .map(function (a) {
+            return a.node + ':' + Math.round(a.offsetSec) + ':' + a.source;
+          })
+          .join(',');
+      };
+
+      [10, 30, 45].forEach(function (min) {
+        [1, -1].forEach(function (sign) {
+          var f = fuse([oxy(0), ecg(sign * min * 60)]);
+          var tag = 'two nodes, ' + sign * min + ' min apart · ';
+          T.eq(tag + 'no node moves', moved(f), '');
+          T.eq(tag + 'no node gets a finding', f.clockSkew.findings.length, 0);
+          var u = f.clockSkew.unattributed;
+          T.eq(tag + 'the pair is stated once', u.length, 1);
+          T.eq(tag + '…with its two nodes, its lag and its reason', JSON.stringify([u[0].a, u[0].b, u[0].lagSec, u[0].reason]), JSON.stringify(['OxyDex', 'ECGDex', sign * min * 60, 'one-pair-only']));
+          T.eq(tag + '…and the peak of that pair', u[0].peakOverFloor, f.clockSkew.pairs[0].peakOverFloor);
+        });
+      });
+      var same = fuse([oxy(0), ecg(20)]);
+      T.eq('control · two nodes with no delay fuse all 40 events', same.findings.length, 40);
+      T.eq('control · …and state no pair', same.clockSkew.unattributed.length, 0);
+
+      var three = fuse([oxy(0), ecg(1800), mot(0)]);
+      T.eq('three nodes, one 30 min late: that node alone moves', moved(three), 'ECGDex:-1800:pairwise');
+      T.eq('…all 40 events fuse', three.findings.length, 40);
+      T.eq('…and no pair is left without a node', three.clockSkew.unattributed.length, 0);
+
+      var thin = fuse([oxy(0), ecg(1800), mot(0, base.slice(0, 3))]);
+      T.eq('three nodes with one estimated pair: one pair exists', thin.clockSkew.pairs.length, 1);
+      T.eq('…no node moves', moved(thin), '');
+      T.eq('…and the pair is stated', thin.clockSkew.unattributed.length, 1);
+
+      var twice = fuse([oxy(0), oxy(0), ecg(1800)]);
+      T.eq('a second record of one node is not a second partner: no node moves', moved(twice), '');
+
+      var ends = base.slice(0, 14).concat(base.slice(-14));
+      var chain = fuse([oxy(0, ends), ecg(1800, base.slice(0, 14)), mot(1800, base.slice(-14))]);
+      T.eq('A-B and B-C agree, A-C has no coincidence: only B moves', moved(chain), 'OxyDex:1800:pairwise');
+
+      var fit = fuse([oxy(0), cpap(1800)]);
+      T.eq('CPAPDex and one partner, confident pooled fit: CPAPDex alone moves, back by the delay', moved(fit), 'CPAPDex:-1800:pooled');
+      T.eq('…and the pair is still stated', fit.clockSkew.unattributed.length, 1);
+      var weak = fuse([oxy(0, base.slice(0, 7)), cpap(1800, base.slice(0, 7))]);
+      T.ok('the thin CPAP fit is not confident (control)', !!weak.clockSkew.fits.CPAPDex && weak.clockSkew.fits.CPAPDex.confident === false);
+      T.eq('CPAPDex and one partner, no confident fit: no node moves', moved(weak), '');
+      T.eq('…and the pair is stated', weak.clockSkew.unattributed.length, 1);
+
+      /* RULE 4: a finding with three partners, on a night where the pooled fit moves the CPAP. */
+      var both = fuse([oxy(0), mot(-10), ecg(-1800), cpap(-135)]);
+      T.eq('the pooled fit moves CPAPDex and no second node moves', moved(both), 'CPAPDex:141:pooled');
+      T.eq('…the ECGDex finding stays in the output', (both.clockSkew.findings[0] || {}).node, 'ECGDex');
+      T.eq(
+        '…marked as not applied, with the node that moved',
+        JSON.stringify(both.clockSkew.notApplied),
+        JSON.stringify([{ node: 'ECGDex', offsetSec: 1770, reason: 'pooled-fit-moved-another-node', movedNode: 'CPAPDex' }])
+      );
+      T.eq('control · nothing is held back when no pooled fit moves a node', three.clockSkew.notApplied.length, 0);
+
+      /* RULE 5: a readback of a node's own clock is a measurement and applies with one partner. */
+      var rtc = fuse([oxy(0, null, { rtcOffsetS: 1800 }), ecg(1800)]);
+      T.eq('an rtc-readback finding still moves its node, and only that node', moved(rtc), 'OxyDex:1800:rtc-readback');
+      T.eq('…and its events then fuse', rtc.findings.length, 40);
+      var rtcPooled = fuse([oxy(0, null, { rtcOffsetS: 1800 }), cpap(1800)]);
+      T.ok('an rtc-readback finding is not held back by a pooled fit', /OxyDex:1800:rtc-readback/.test(moved(rtcPooled)) && rtcPooled.clockSkew.notApplied.length === 0, moved(rtcPooled));
+
+      /* THE PAGE. The helpers are lifted from the shipped source and run on the real fusion output. */
+      var src = (env.sources || {})['integrator-app.js'];
+      if (!src) {
+        T.skip('the page lines', 'integrator-app.js source is not in this lane');
+        return;
+      }
+      var lift = function (name) {
+        var at = src.indexOf('  function ' + name + '(');
+        return new Function(src.slice(at, src.indexOf('\n  }\n', at) + 4) + '\nreturn ' + name + ';')();
+      };
+      var pairLines = lift('skewPairLines'),
+        appliedLines = lift('skewAppliedLines'),
+        silence = lift('skewSilenceLines');
+      var l2 = pairLines(fuse([oxy(0), ecg(1800)]).clockSkew, null);
+      T.eq('the page prints one line for the pair', l2.length, 1);
+      T.ok(
+        '…with both nodes, the size, the direction and the limit',
+        /clocks of OxyDex and ECGDex disagree: OxyDex runs 30\.0 min BEHIND ECGDex/.test(l2[0]) && /One pair cannot show which clock is wrong, so this check moved no events\.$/.test(l2[0]),
+        l2[0]
+      );
+      T.ok('…AHEAD OF for the other direction', /OxyDex runs 30\.0 min AHEAD OF ECGDex/.test(pairLines(fuse([oxy(0), ecg(-1800)]).clockSkew, null)[0]));
+      T.ok('…and names a node that other evidence moved', /Other evidence moved CPAPDex \(pooled\)\./.test(pairLines(fit.clockSkew, null)[0]), pairLines(fit.clockSkew, null)[0]);
+      T.ok('…or a measured shift moved', /Other evidence moved OxyDex \(measured\)\./.test(pairLines(fuse([oxy(0), ecg(1800)]).clockSkew, { applied: [{ node: 'OxyDex' }] })[0]));
+      T.eq('no pair, no line', pairLines(same.clockSkew, null).length + pairLines(null, null).length, 0);
+      T.ok(
+        'the pooled line does not say it is the only notice when the pair line is there',
+        !/only notice/.test(appliedLines(fit.clockSkew)[0]) && /did not name this node/.test(appliedLines(fit.clockSkew)[0])
+      );
+      T.eq(
+        'an excluded recording beside a stated pair does not read as "compared nothing"',
+        silence({ vetoes: [{ node: 'X', note: 'X out' }], findings: [], unattributed: thin.clockSkew.unattributed, seamCensus: [] }).length,
+        1
+      );
     });
 
     /* CPAP-CLOCK-CONSUMER §5 (unit 3) — A MEASURED RUNG GOES FIRST, ONCE, AND THE FIT CHECKS IT.
