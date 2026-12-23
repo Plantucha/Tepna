@@ -660,6 +660,46 @@ def test_the_extent_rule_and_what_it_refuses():
     assert timeline._extent_sec(f, 50) == 10.0
     assert timeline._extent_sec(f, 0) is None, "no clock and no rate states no length"
     assert timeline._extent_sec({"rows": 0}, 50) is None, "no rows is no length, not a length of zero"
+    # One row has a span of 0.0 on each clock. That is not a length, so the next basis answers.
+    assert timeline._extent_sec({**f, "span_sec": 0.0, "host_span_sec": 8.0}, 50) == 8.0
+    assert timeline._extent_sec({**f, "span_sec": 0.0, "host_span_sec": 0.0}, 50) == 10.0
+    assert timeline._extent_sec({**f, "span_sec": 0.0, "host_span_sec": 0.0}, 0) is None
+
+
+def test_the_window_and_the_card_read_the_same_bars(tmp_path, monkeypatch):
+    """Each stream of each device gets its bars one time. A second call with other arguments is how the
+    coverage passed 100 %, so the card must draw the result that set the window."""
+    p = _capture_file(tmp_path, "20260710220000", "ecg", 130 * 600, 130)
+    _clockless(p, 60)
+    calls = []
+    real = timeline.stream_intervals
+
+    def counted(files, device_id, tag, fs, offset_sec=0.0):
+        calls.append((tuple(sorted(tag)), fs))
+        return real(files, device_id, tag, fs, offset_sec=offset_sec)
+
+    monkeypatch.setattr(timeline, "stream_intervals", counted)
+    out = _build(str(tmp_path), [_dev(["ecg", "acc"], rates={"ecg": 130, "acc": 50})], buckets=10)
+    assert len(calls) == 2 and len({t for t, _fs in calls}) == 2, calls
+    assert out["devices"][0]["streams"]["ecg"]["coverage_pct"] == 100.0
+
+
+def test_two_devices_with_one_stream_name_keep_their_own_bars(tmp_path):
+    """The bars belong to a device AND a stream. Keyed on the stream alone, the second device would draw
+    the recording of the first."""
+    _capture_file(tmp_path, "20260710220000", "ecg", 130 * 60, 130)
+    silent = _dev(["ecg"])
+    silent["name"], silent["device_id"] = "second strap", "0000000B"
+    out = _build(str(tmp_path), [_dev(["ecg"]), silent], buckets=4)
+    assert [d["streams"]["ecg"]["covered_sec"] for d in out["devices"]] == [60, 0]
+
+
+def test_a_night_shorter_than_one_second_is_measured_against_one_second(tmp_path):
+    """The window is one second wide at least. So 65 rows at 130 Hz cover half of it."""
+    _capture_file(tmp_path, "20260710220000", "ecg", 65, 130)
+    out = _build(str(tmp_path), [_dev(["ecg"], rates={"ecg": 130})], buckets=4)
+    assert out["t1"] - out["t0"] == 1.0
+    assert 49.0 <= out["devices"][0]["streams"]["ecg"]["coverage_pct"] <= 50.0
 
 
 @pytest.mark.parametrize("streams", [["ecg"], ["ppg"]])
