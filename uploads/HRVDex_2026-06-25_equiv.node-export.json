@@ -1355,7 +1355,7 @@
         "change": {
           "deltaFirstHalfToSecond": -1.4,
           "ci95": [
-            -4.53,
+            -4.54,
             1.87
           ],
           "significant": false,
@@ -1547,7 +1547,7 @@
         "i": 0,
         "t0Ms": 1779254174000,
         "date": "2026-05-20",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 36.722,
@@ -1562,7 +1562,7 @@
         "i": 1,
         "t0Ms": 1779342649000,
         "date": "2026-05-21",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 43.062,
@@ -1577,7 +1577,7 @@
         "i": 2,
         "t0Ms": 1779428166000,
         "date": "2026-05-22",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 39.487,
@@ -1592,7 +1592,7 @@
         "i": 3,
         "t0Ms": 1779514445000,
         "date": "2026-05-23",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 29.757,
@@ -1607,7 +1607,7 @@
         "i": 4,
         "t0Ms": 1779605290000,
         "date": "2026-05-24",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 46.809,
@@ -1622,7 +1622,7 @@
         "i": 5,
         "t0Ms": 1779687229000,
         "date": "2026-05-25",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 40.979,
@@ -1637,7 +1637,7 @@
         "i": 6,
         "t0Ms": 1779691727000,
         "date": "2026-05-25",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 48.526,
@@ -1652,7 +1652,7 @@
         "i": 7,
         "t0Ms": 1779861307000,
         "date": "2026-05-27",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 31.337,
@@ -1667,7 +1667,7 @@
         "i": 8,
         "t0Ms": 1779946690000,
         "date": "2026-05-28",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 42.209,
@@ -1682,7 +1682,7 @@
         "i": 9,
         "t0Ms": 1780033186000,
         "date": "2026-05-29",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 43.252,
@@ -1697,7 +1697,7 @@
         "i": 10,
         "t0Ms": 1780130108000,
         "date": "2026-05-30",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 27.504,
@@ -1712,7 +1712,7 @@
         "i": 11,
         "t0Ms": 1780210306000,
         "date": "2026-05-31",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 25.853,
@@ -1727,7 +1727,7 @@
         "i": 12,
         "t0Ms": 1780291956000,
         "date": "2026-06-01",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 35.833,
@@ -1742,7 +1742,7 @@
         "i": 13,
         "t0Ms": 1780378855000,
         "date": "2026-06-02",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 35.649,
@@ -1757,7 +1757,7 @@
         "i": 14,
         "t0Ms": 1780551220000,
         "date": "2026-06-04",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 35.299,
@@ -1772,7 +1772,7 @@
         "i": 15,
         "t0Ms": 1780648104000,
         "date": "2026-06-05",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 32.266,
@@ -1787,7 +1787,7 @@
         "i": 16,
         "t0Ms": 1780725520000,
         "date": "2026-06-06",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 52.983,
@@ -1802,7 +1802,7 @@
         "i": 17,
         "t0Ms": 1780732532000,
         "date": "2026-06-06",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 43.361,
@@ -1817,7 +1817,7 @@
         "i": 18,
         "t0Ms": 1780865804000,
         "date": "2026-06-07",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 27.632,
@@ -1832,7 +1832,7 @@
         "i": 19,
         "t0Ms": 1780896483000,
         "date": "2026-06-08",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 36.153,
@@ -1847,7 +1847,7 @@
         "i": 20,
         "t0Ms": 1780983836000,
         "date": "2026-06-09",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 42.005,
@@ -1862,7 +1862,7 @@
         "i": 21,
         "t0Ms": 1781069148000,
         "date": "2026-06-10",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 36.95,
@@ -1877,7 +1877,7 @@
         "i": 22,
         "t0Ms": 1781157120000,
         "date": "2026-06-11",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 36.701,
@@ -1892,7 +1892,7 @@
         "i": 23,
         "t0Ms": 1781249137000,
         "date": "2026-06-12",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 36.984,
@@ -1907,7 +1907,7 @@
         "i": 24,
         "t0Ms": 1781252742000,
         "date": "2026-06-12",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 29.699,
@@ -1922,7 +1922,7 @@
         "i": 25,
         "t0Ms": 1781338660000,
         "date": "2026-06-13",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 31.949,
@@ -1937,7 +1937,7 @@
         "i": 26,
         "t0Ms": 1781425695000,
         "date": "2026-06-14",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 34.156,
@@ -1952,7 +1952,7 @@
         "i": 27,
         "t0Ms": 1781503037000,
         "date": "2026-06-15",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 56.273,
@@ -1967,7 +1967,7 @@
         "i": 28,
         "t0Ms": 1781589059000,
         "date": "2026-06-16",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 43.177,
@@ -1982,7 +1982,7 @@
         "i": 29,
         "t0Ms": 1781674922000,
         "date": "2026-06-17",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 48.292,
@@ -1995,9 +1995,9 @@
       }
     ],
     "headline": [
-      "SDNN +2.5σ vs your 29-night baseline",
-      "Stress -1.7σ vs your 29-night baseline",
-      "Resting HR +1.39σ vs your 29-night baseline"
+      "SDNN +2.5σ vs your 29-recording baseline",
+      "Stress -1.7σ vs your 29-recording baseline",
+      "Resting HR +1.39σ vs your 29-recording baseline"
     ]
   },
   "ganglior_events": [],

@@ -499,7 +499,7 @@
         "i": 0,
         "t0Ms": 1780297200000,
         "date": "2026-06-01",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 15,
@@ -514,7 +514,7 @@
         "i": 1,
         "t0Ms": 1780383600000,
         "date": "2026-06-02",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 14,
@@ -529,7 +529,7 @@
         "i": 2,
         "t0Ms": 1780470000000,
         "date": "2026-06-03",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 40,
@@ -544,7 +544,7 @@
         "i": 3,
         "t0Ms": 1780556400000,
         "date": "2026-06-04",
-        "weight": 0.05,
+        "weight": 1,
         "lowQuality": null,
         "values": {
           "rmssd": 50,
@@ -557,9 +557,9 @@
       }
     ],
     "headline": [
-      "SDNN +2.76σ vs your 3-night baseline",
-      "Resting HR -2.08σ vs your 3-night baseline",
-      "rMSSD +1.83σ vs your 3-night baseline"
+      "SDNN +2.76σ vs your 3-recording baseline",
+      "Resting HR -2.08σ vs your 3-recording baseline",
+      "rMSSD +1.83σ vs your 3-recording baseline"
     ]
   },
   "ganglior_events": [
