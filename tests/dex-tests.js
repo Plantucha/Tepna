@@ -18764,6 +18764,66 @@
       T.ok('…and from 1e9 ms it is', early.deviceDrawn === true, 'grid ' + early.drawnGridShare);
     });
 
+    group('ECGDex · the device stamp is read as an integer', 'ecgdex · host-axis · drawn', function (T) {
+      var E = env.ECGDSP;
+      if (!E || !E.parseECG) {
+        T.skip('ECGDSP not loaded in this lane', 'needs ecgdex-dsp.js co-loaded');
+        return;
+      }
+      /* Device time of the strap counts from the year 2000, so a stamp of 2026 is about 8.35e17 ns. */
+      var ORIGIN = BigInt('835000000000000000');
+      function psl(o) {
+        var seed = 7;
+        function rnd() {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          return seed / 0x7fffffff - 0.5;
+        }
+        var rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+        var t0 = Date.UTC(2026, 5, 17, 22, 0, 0);
+        for (var i = 0; i < 13000; i++) {
+          var ns = o.origin + BigInt(Math.round((i * 1e9) / 130 + (o.jitterNs ? rnd() * o.jitterNs : 0)));
+          var ph = new Date(t0 + Math.round((i * 1000) / 130 + 8 + rnd() * 8)).toISOString().slice(0, 23);
+          rows.push(ph + ';' + (o.cell ? o.cell(ns, i) : ns) + ';' + ((i * 1000) / 130).toFixed(6) + ';' + Math.round(50 * Math.sin(i / 9)));
+        }
+        return E.parseECG(rows.join('\n') + '\n');
+      }
+      var drawn = psl({ origin: ORIGIN });
+      T.ok(
+        'a counter of 130 Hz from the year 2000 is drawn',
+        drawn.hostAxis.ok === true && drawn.hostAxis.deviceDrawn === true,
+        JSON.stringify([drawn.hostAxis.deviceDrawn, drawn.hostAxis.drawnShare])
+      );
+      T.ok('…and the axis says so in words', /1 ns neighbour/.test(String(drawn.hostAxis.drawnReason)), String(drawn.hostAxis.drawnReason));
+      var low = psl({ origin: BigInt(0) });
+      T.eq('the origin moves neither the rate nor the share', JSON.stringify([drawn.fs, drawn.hostAxis.drawnShare]), JSON.stringify([low.fs, low.hostAxis.drawnShare]));
+      var real = psl({ origin: ORIGIN, jitterNs: 40000 });
+      T.ok(
+        'CONTROL · a clock with 40 µs of jitter stays a clock',
+        real.hostAxis.ok === true && real.hostAxis.deviceDrawn === false,
+        JSON.stringify([real.hostAxis.deviceDrawn, real.hostAxis.drawnShare])
+      );
+      /* The absolute value still feeds the device-epoch check. 835e15 ns is 9664.35 days from 2000-01-01. */
+      T.eq('the device epoch still reads the absolute stamp', drawn.deviceEpoch.offsetMs, Date.UTC(2000, 0, 1) + 835e9 - drawn.t0Ms);
+      T.eq('…and an origin of zero is no 2026 clock', low.deviceEpoch.plausible, false);
+      /* A cell that is no whole number has no integer. The float path answers, on the same base. */
+      var frac = psl({
+        origin: ORIGIN,
+        jitterNs: 40000,
+        cell: function (ns, i) {
+          return i === 0 || i % 7 === 3 ? ns + '.0' : String(ns);
+        }
+      });
+      T.ok('a first cell with a decimal point keeps the rate', Math.abs(frac.fs - real.fs) < 1e-6 && frac.hostAxis.ok === true, frac.fs + ' vs ' + real.fs);
+      var mixed = psl({
+        origin: ORIGIN,
+        jitterNs: 40000,
+        cell: function (ns, i) {
+          return i % 7 === 3 ? ns + '.0' : String(ns);
+        }
+      });
+      T.ok('…and so does a later one', Math.abs(mixed.fs - real.fs) < 1e-6 && mixed.hostAxis.ok === true, mixed.fs + ' vs ' + real.fs);
+    });
+
     group('parseTimestamp · a run of 11 or 12 digits is no epoch', 'clock · parser · absence', function (T) {
       var arms = [
         ['clock.js', env.DexClock && env.DexClock.parseTimestamp],
