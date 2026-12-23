@@ -120,13 +120,13 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
       <dd>The shared event bus where node exports converge. Named for <em>ganglia</em>, the nerve junctions where signals are relayed. Every node writes the same envelope (<code>ganglior.node-export</code>) so any consumer can read any node without a per-node parser.</dd></div>
 
     <div><dt>Integrator<small>integration centre</small></dt>
-      <dd>The fusion layer. It ingests every node's export for a night, aligns them on one timebase, cross-checks their clocks, and produces the cross-signal picture no single receptor can — confirmed apnea, corroborated findings, clock-skew verdicts.</dd></div>
+      <dd>The fusion layer. It ingests the night's exports of eight nodes, aligns them on one timebase, cross-checks their clocks, and produces the cross-signal picture no single receptor can — confirmed apnea, corroborated findings, clock-skew verdicts. It does not fuse an EEGDex export yet: it loads one with a warning and keeps it out.</dd></div>
 
     <div><dt>Tepna<small>the read-out</small></dt>
       <dd>The name of the whole system and of what it produces — an autonomic read-out. Not another node; the tagline over the arc.</dd></div>
 
     <div><dt>tMs<small>floating wall-clock ms</small></dt>
-      <dd>The suite's canonical time unit: the recording's <em>local civil time encoded as if it were UTC</em>. Two devices recording the same wall-clock minute produce the same <code>tMs</code> regardless of anyone's timezone, so cross-device alignment holds by construction — and a night renders identically on any viewer's machine. A missing stamp is <code>null</code>, never fabricated.</dd></div>
+      <dd>The suite's canonical time unit: the recording's <em>local civil time encoded as if it were UTC</em>. Two devices recording the same wall-clock minute produce the same <code>tMs</code> regardless of anyone's timezone, so cross-device alignment holds by construction — and a night renders identically on any viewer's machine. An absent stamp is <code>null</code>, never fabricated.</dd></div>
 
     <div><dt>Clock Contract<small>the time rules</small></dt>
       <dd>The non-negotiable time model every node obeys: one shared parser, explicit vendor-format regexes (never a locale guess), per-recording anchors, UTC-family display, and honest refusals — out-of-range components return null instead of silently rolling onto a plausible wrong date.</dd></div>
@@ -175,7 +175,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
     <div class="a">Consumer wearables with exportable data: the Wellue O2Ring / O2Ring&nbsp;S (SpO₂, pulse), Polar H10 chest strap (raw ECG, RR, motion), Coospo and Wahoo chest straps (RR), Polar Verity Sense (optical PPG, motion), ResMed CPAP machines (SD-card EDF), CGM sensors via their CSV exports, the Muse headband (raw EEG), HRV-app summaries such as Welltory, and Polar Sensor Logger captures. See <a href="How to Collect Data.html">How to Collect Data</a> for the per-device walk-through.</div></details>
 
   <details class="faq"><summary>Why one app per signal instead of one big app?</summary>
-    <div class="a">Because a receptor that does one transduction well is checkable. Each node has its own gates, fixtures, and validation surface; the cross-signal picture is the <em>Integrator's</em> job, fed by every node's export. Splitting sensing from fusing is what lets a single node be verified end-to-end.</div></details>
+    <div class="a">Because a receptor that does one transduction well is checkable. Each node has its own gates, fixtures, and validation surface; the cross-signal picture is the <em>Integrator's</em> job, fed by the exports of the eight nodes that it fuses (EEGDex is not one of them yet). Splitting sensing from fusing is what lets a single node be verified end-to-end.</div></details>
 
   <details class="faq"><summary>How do I know the numbers are right?</summary>
     <div class="a">Three mechanisms, all automated: <b>evidence badges</b> on every surfaced number state how validated the metric is; <b>content-addressed fixtures</b> pin committed inputs to their exports under the exact code that produced them, and turn red the moment any of the three moves; and a <b>mutation-testing program</b> checks that the test suite actually notices when the arithmetic is deliberately broken. Where the suite cannot validate something, the badge says so rather than borrowing confidence.</div></details>
@@ -184,7 +184,7 @@ details.faq code{font-family:var(--mono);font-size:13px;background:var(--surface
     <div class="a">Probably neither — consumer wearables drift by parts-per-million and jump on battery events. The suite's answer is to put every device on one timebase (the capture host's, when one exists), declare measured offsets instead of silently shifting data, and <em>veto</em> a recording whose clock demonstrably reset mid-night. "Declared, never silently corrected" is a house rule.</div></details>
 
   <details class="faq"><summary>Can I export my results? Re-load them later?</summary>
-    <div class="a">Yes. Every node exports a JSON envelope (<code>ganglior.node-export</code>), and the Integrator consumes it for fusion. Seven of the nine nodes re-load their own export losslessly. MotionDex and EEGDex do not re-load theirs yet. Exports can be scrubbed of device identifiers for sharing. The export is the suite's currency — nothing is locked in.</div></details>
+    <div class="a">Yes. Every node exports a JSON envelope (<code>ganglior.node-export</code>), and the Integrator consumes it for fusion from every node except EEGDex. Seven of the nine nodes re-load their own export losslessly. MotionDex and EEGDex do not re-load theirs yet. Exports can be scrubbed of device identifiers for sharing. The export is the suite's currency — nothing is locked in.</div></details>
 
   <details class="faq"><summary>Units — metric or imperial?</summary>
     <div class="a">Metric is canonical, always: kg, cm, °C, mmol/L, mmHg where clinically conventional. Storage and math are metric; imperial exists only as an optional display conversion at the screen boundary.</div></details>

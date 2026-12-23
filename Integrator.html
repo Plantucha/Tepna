@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2eb25958c8d3" data-compute-hash="4027042adbf8"><head>
+<html lang="en" data-manifest-hash="6688498dca99" data-compute-hash="754313cb306d"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-2ztwX68LhcKeUbRWz3+DMp2v271aB0NplGpbSGvXK8I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8YO11dJwtBuGGkamzbAbj7NH8YCID9PJDuCNauQCKUw=' 'sha256-99eY1jVSYPLpnQ+wz+f1BnoT8DwtH6EA0JwgxKWmpA0=' 'sha256-B4+TSPtldCcuKazr3rG84DwnG8eLYrgt476Lzo/CWnQ=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-gBL/KDi8bugztm96NhwhjQS7rj3kNJGgizgjC7VFIy4=' 'sha256-kNfsrD7pPGGYnK78rgGMyIPE9KcgfIY1AabNhN2/BTk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-lQL3mqZR+23U1AytzsLBC9QZz1zZuTH93K75PnfdrQQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-r61YRnETs3V+c15KywCHayo+ALAsvZ79yFnPtUop8Kc=' 'sha256-z9OjHF6Ppt7iIsMfxZSWc3WdPQ1vU4HezDbd1ODkkSM='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-86H4OH/ez5BoM2Q0HFH4EmJNmbwAtYt1v48/Gg6H1pM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Q6LR4vO6+S+gMBPfCuZa2HjeBbQ1Sbqct26eu3eA71I=' 'sha256-QzLZ01hz9InR7Xk0gt3i+SUpokSJCmWgFkXvQBsPCEE=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.13.0</title>
@@ -261,6 +261,20 @@
   --content-max: 1300px;
   --grid-max:    1500px;
 
+  /* ── Status: HUE AND GLYPH, never hue alone (DESIGN-TOKENS §2) ──
+     The glyph is part of each token's meaning, and no two states share one. */
+  --st-ok:    var(--green);            /* ✓ complete or passed */
+  --st-part:  var(--amber);            /* ◐ partial */
+  --st-low:   var(--red);              /* ✕ short or failed */
+  --st-rec:   var(--teal);             /* ● present, coverage not measured */
+  --st-unk:   var(--text3);            /* ? not measured yet */
+  --st-hatch: rgba(255,255,255,.10);   /* – absent: hatched, never an empty bar that reads as 0 */
+  --st-track: rgba(255,255,255,.07);   /* the empty track of a bar */
+  --st-hover: rgba(61,224,208,.06);
+  --bar-h:    8px;
+  --cell-r:   8px;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   /* ── Spec aliases ── */
   --bg-main:          var(--bg);
   --bg-surface:       var(--surface);
@@ -296,6 +310,11 @@ body.light {
   --dim:       #44586E;
   --glow-teal: rgba(61,224,208,.18);
   --glow-blue: rgba(88,166,255,.14);
+  /* --st-unk is set again here: an alias declared on :root keeps the dark --text3. */
+  --st-unk:    var(--text3);
+  --st-hatch:  rgba(0,0,0,.10);
+  --st-track:  rgba(0,0,0,.08);
+  --st-hover:  rgba(14,158,145,.08);
 }
 
 
@@ -2736,6 +2755,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
 .tl-leg-dot { width:9px; height:9px; border-radius:50%; }
 .tl-leg-bar { width:14px; height:0; border-top:2px solid #FF6B7A; }
 .tl-leg-ov { width:14px; height:11px; background:rgba(61,224,208,.18); border-radius:2px; }
+.tl-leg-win { width:14px; height:2px; background:currentColor; opacity:.35; }
 .tl-scroll { width:100%; overflow-x:auto; }
 .tl-svg { width:100%; min-width:680px; display:block; }
 .tl-axis-lbl { fill:var(--text4); font-size:10px; font-family:'IBM Plex Mono',monospace; }
@@ -3353,6 +3373,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   if (window.GangliorProvenance) return;
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
   var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
+  var _noted = new WeakSet(); // the File objects already recorded
+  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
   var _buildHash = null,
     _buildPromise = null;
 
@@ -3494,11 +3516,54 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
   // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
   // written as null beside `origin` (Tern batch 85 L1, I3).
+  function _hashOf(key, content) {
+    var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
+    (_hashes[key] = _hashes[key] || []).push(h);
+    return h.p;
+  }
+  /* A second File object under a known key. It is a second input only when its content hash differs from
+     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
+     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
+  function _noteTwin(key, content) {
+    if (content == null) return;
+    var prior = (_hashes[key] || []).slice();
+    var first = _inputs[key];
+    var own = _hashOf(key, content);
+    var kind = typeof content === 'string' ? 'text' : 'bytes';
+    if (!prior.length || prior[0].kind !== kind) return;
+    var same = prior.filter(function (x) {
+      return x.kind === kind;
+    });
+    own.then(function (h) {
+      var i = 0;
+      var next = function () {
+        if (i < same.length) {
+          same[i++].p.then(function (q) {
+            if (h && q && q !== h) next();
+          });
+          return;
+        }
+        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
+        delete twin.sha256Reason;
+        _inputs[key + '|' + twin.sha256] = twin;
+      };
+      next();
+    });
+  }
   function noteInput(file, content, opts) {
     try {
       if (!file) return;
       var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
-      if (_inputs[key]) return;
+      /* One File is read more than once, by FileReader and by Blob.text(), and stays one input. Two File
+         objects with one name, size and modified time can be two files: a copy tool writes such pairs. */
+      if (typeof file === 'object') {
+        if (_noted.has(file)) return;
+        _noted.add(file);
+      }
+      if (_inputs[key]) {
+        _noteTwin(key, content);
+        return;
+      }
       var generated = !!opts && opts.origin === 'generated';
       var rec = {
         name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
@@ -3513,7 +3578,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
         return;
       }
       rec.sha256Reason = 'pending';
-      sha256(content).then(function (h) {
+      _hashOf(key, content).then(function (h) {
         if (h) {
           rec.sha256 = h.slice(0, 16);
           delete rec.sha256Reason;
@@ -4398,9 +4463,15 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     };
     var clean = [],
       open = [];
+    /* A segment this writer cannot place is counted in `nRefused`. Skipped in silence, one usable part
+       beside one unusable part read null, and a reader takes null as a contiguous record. */
+    var nRefused = 0;
     for (var i = 0; i < segs.length; i++) {
       var s = segs[i];
-      if (!s) continue;
+      if (!s) {
+        nRefused++;
+        continue;
+      }
       var a, b;
       if (Array.isArray(s)) {
         a = s[0];
@@ -4410,7 +4481,10 @@ body.light .cov-grid td.cg-node{ background:#fff; }
         b = _num(s.endMs) ? s.endMs : _num(s.durSec) && _num(a) ? a + s.durSec * 1000 : null;
       }
       // A segment with no start is not a segment.
-      if (!_num(a)) continue;
+      if (!_num(a)) {
+        nRefused++;
+        continue;
+      }
       // No end at all: the length is unknown. Keep the start as a point (see above).
       if (!_num(b)) {
         open.push(a);
@@ -4418,7 +4492,10 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       }
       // A zero/negative-length CLOSED segment is a point the caller measured as empty. It cannot
       // create overlap, and dropping it matches recSegments' own treatment of a zero length.
-      if (!(b > a)) continue;
+      if (!(b > a)) {
+        nRefused++;
+        continue;
+      }
       clean.push([a, b]);
     }
     clean.sort(function (x, y) {
@@ -4446,7 +4523,20 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       if (!inside && points[points.length - 1] !== open[o]) points.push(open[o]);
     }
     // No hole to declare ⇒ no claim to make (see above). One closed segment alone is contiguous.
-    if (merged.length + points.length < 2) return null;
+    // A refused segment is a hole this writer knows of, so the claim stands on fewer than two parts.
+    if (merged.length + points.length < 2 && !nRefused) return null;
+    if (!merged.length && !points.length) {
+      return {
+        kind: 'sparse',
+        spanSec: null,
+        segments: [],
+        recordedSec: null,
+        nWithDuration: 0,
+        n: 0,
+        nRefused: nRefused,
+        source: opts.source != null ? opts.source : null
+      };
+    }
     /** @type {Array<{ startMs: number, durSec: (number|null), _end: number }>} */
     var out = [];
     for (var q = 0; q < merged.length; q++) {
@@ -4470,7 +4560,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     var spanSec = Math.round((lastMs - firstMs) / 1000),
       recordedSec = merged.length ? Math.round(recordedMs / 1000) : null;
     if (recordedSec != null && lastMs - firstMs > recordedMs && spanSec <= recordedSec) spanSec = recordedSec + 1;
-    return {
+    var block = {
       kind: 'sparse',
       spanSec: spanSec,
       segments: out.map(function (sg) {
@@ -4484,6 +4574,9 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       // What OPENED the holes, for a reader deciding whether to trust them. Free-form, node-supplied.
       source: opts.source != null ? opts.source : null
     };
+    // Additive: present only when a segment was refused.
+    if (nRefused) block.nRefused = nRefused;
+    return block;
   }
 
   // stripped while KEEPING: the full clinical summary (nights[]/recordings[]/… + ganglior_events[] +
@@ -5087,7 +5180,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
-      goodDirection: r.goodDirection || r.good || 'up',
+      goodDirection: r.goodDirection != null ? r.goodDirection : r.good != null ? r.good : 'up', // '' = no good direction, declared
       depth: _declared(id, 'depth', r.depth, DEPTHS.indexOf(r.depth) >= 0, 'advanced'),
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''
@@ -5631,8 +5724,21 @@ body.light .cov-grid td.cg-node{ background:#fff; }
      report the MINIMUM |rho| that restores a non-negative solution — i.e. "the
      smallest correlation you must assume to make the data consistent", which is
      exactly the honest quantity to surface. */
+  /* THE GRID MUST END. The search walks rho upward by `rhoStep` until it passes `rhoMax`, so a step
+     of 0, a negative step, a step too small to move the sum, and an endless `rhoMax` each made a loop
+     that never returned. `null` already means "no fit on the grid", so a bad grid takes its own named
+     reason: `correlated` throws it, and `threeCorneredHat` returns it as an ordinary refusal. */
+  var RHO_STEP_MIN = 1e-6;
+  function _rhoGridRefusal(opts) {
+    if (opts.rhoStep != null && !(Number.isFinite(opts.rhoStep) && opts.rhoStep >= RHO_STEP_MIN)) return 'rhoStep must be a finite number of at least ' + RHO_STEP_MIN;
+    if (opts.rhoMax != null && !Number.isFinite(opts.rhoMax)) return 'rhoMax must be a finite number';
+    return null;
+  }
+
   function correlated(Vab, Vac, Vbc, opts) {
     opts = opts || {};
+    var badGrid = _rhoGridRefusal(opts);
+    if (badGrid) throw new RangeError(badGrid);
     var rhoMax = opts.rhoMax != null ? opts.rhoMax : 0.95;
     var rhoStep = opts.rhoStep != null ? opts.rhoStep : 0.01;
     for (var rho = 0; rho <= rhoMax + EPS; rho += rhoStep) {
@@ -5683,6 +5789,8 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     var minN = opts.minN != null ? opts.minN : 12;
     if (!seriesA || !seriesB || !seriesC) return { ok: false, reason: 'need three series' };
     if (!_distinctLabels(labels)) return { ok: false, reason: 'corner labels are not distinct (' + labels.join(', ') + ') — a node label is not a device identity', labels: labels };
+    var badGrid = _rhoGridRefusal(opts);
+    if (badGrid) return { ok: false, reason: badGrid };
 
     var pAB = pairDiffVar(seriesA, seriesB);
     var pAC = pairDiffVar(seriesA, seriesC);
@@ -7692,6 +7800,9 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       out.push(_PRIME_SEC[i] * 1000);
       if (out.length < need) out.push(-_PRIME_SEC[i] * 1000);
     }
+    /* The table holds 40 primes, so it buys 80 shifts at most. A caller that asked for more reads here how
+       many it did not get. 0 means that the set is the whole request. */
+    /** @type {any} */ (out).shortfall = need - out.length;
     return out;
   }
 
@@ -10356,6 +10467,16 @@ function pickHRAuthority(hrNodesLive) {
     });
   return ranked.length ? ranked[0] : null;
 }
+/* The depth of a desaturation, under each name that a node writes. OxyDex writes `meta.depth` and
+   CPAPDex writes `meta.depthPct`. A depth that no field states is null, and never 0 %. */
+function _desatDepthPct(desat) {
+  var m = desat.meta || {};
+  var stated = [desat.depthPct, m.depthPct, m.depth, m.desatDepth, desat.depth];
+  for (var i = 0; i < stated.length; i++) {
+    if (typeof stated[i] === 'number' && isFinite(stated[i])) return stated[i];
+  }
+  return null;
+}
 function corroborateDesat(desat, hrNodesLive) {
   if (!desat) return desat;
   if (desat.artifact) {
@@ -10363,7 +10484,7 @@ function corroborateDesat(desat, hrNodesLive) {
     return desat;
   } // already self-gated at the node
   var onset = desat.tMs != null ? desat.tMs : desat.onsetMs;
-  var depth = desat.depthPct != null ? desat.depthPct : desat.meta && desat.meta.depth != null ? desat.meta.depth : desat.meta && desat.meta.desatDepth != null ? desat.meta.desatDepth : desat.depth;
+  var depth = _desatDepthPct(desat);
   var expectSurge = depth != null && depth >= CONSEQUENCE.EXPECT_DEPTH_PCT; // meaningful desats demand an HR response
   var hrNode = pickHRAuthority(hrNodesLive); // ECG > pulse-ox > PPG
   if (hrNode) {
@@ -10379,7 +10500,11 @@ function corroborateDesat(desat, hrNodesLive) {
     if (expectSurge && !surge) {
       desat.verdict = 'artifact-no-consequence';
     } // depth demanded a surge; none came ⇒ drop
-    else {
+    else if (depth == null && !surge) {
+      /* Nothing states how deep the fall was, so nothing says whether it owed a surge, and no surge
+         came. That is neither a confirmation nor an artifact. */
+      desat.verdict = 'unconfirmed-no-depth';
+    } else {
       desat.verdict = 'confirmed';
     }
     desat.hrWitness = hrNode.node;
@@ -10865,7 +10990,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
           { node: d.node || 'OxyDex', impulse: d.impulse, tMs: d.tMs, conf: d.conf, sqi: d.sqi != null ? d.sqi : null, effConf: _ecD == null ? null : +_ecD.toFixed(3) },
           { node: s.node || 'ECGDex', impulse: s.impulse, tMs: s.tMs, conf: s.conf, sqi: s.sqi != null ? s.sqi : null, effConf: _ecS == null ? null : +_ecS.toFixed(3) }
         ],
-        meta: { desatDepth: d.meta && d.meta.depth, nadir: d.meta && d.meta.nadir, latencySec: +((s.tMs - d.tMs) / 1000).toFixed(0), desatNode: d.node || 'OxyDex', surgeNode: s.node || 'ECGDex' },
+        meta: { desatDepth: _desatDepthPct(d), nadir: d.meta && d.meta.nadir, latencySec: +((s.tMs - d.tMs) / 1000).toFixed(0), desatNode: d.node || 'OxyDex', surgeNode: s.node || 'ECGDex' },
         note: 'O₂ desaturation confirmed by a directionally-consistent autonomic surge (' + '−' + leadMaxSec + 's…+' + trailMaxSec + 's). Neither node alone can assert this.'
       });
     } else unmatchedDesat.push(d);
@@ -10885,7 +11010,8 @@ function fuseApneaEvents(recs, dtMs, gate) {
   // AHI counts), classify EVERY desat by whether a real systemic desat's obligate
   // HR consequence is present on a live HR node, picked by authority (ECG >
   // pulse-ox > PPG). Confirmed pairs carry verdict 'confirmed'; unmatched desats
-  // get 'artifact-no-consequence' (depth demanded a surge, none came) or
+  // get 'artifact-no-consequence' (depth demanded a surge, none came),
+  // 'unconfirmed-no-depth' (no stated depth and no surge) or
   // 'unconfirmed-desat' (no live HR witness). Witnesses are the cardiac surge
   // pool grouped by node — never the oximeter that reported the desat. ─────────
   var hrByNode = {};
@@ -10909,7 +11035,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
       return d.verdict === 'artifact-no-consequence';
     }).length,
     unconfirmed: unmatchedDesat.filter(function (d) {
-      return d.verdict === 'unconfirmed-desat';
+      return d.verdict === 'unconfirmed-desat' || d.verdict === 'unconfirmed-no-depth';
     }).length
   };
 
@@ -12336,11 +12462,13 @@ function _motionCadenceMs(motion) {
   return d[Math.floor(d.length / 2)];
 }
 
-function _motionGateRefusal(reason, win, windowEpochs) {
+/* `covered` is a COUNT, so only a refusal that looked at the epochs may state it. A window that holds
+   240 epochs and none recorded counted 0. With no window there was nothing to count, and it is null. */
+function _motionGateRefusal(reason, win, windowEpochs, covered) {
   return {
     immobileFrac: null,
     movingEpochs: null,
-    coveredEpochs: 0,
+    coveredEpochs: covered != null ? covered : null,
     windowEpochs: windowEpochs != null ? windowEpochs : null,
     quiet: null,
     quietReason: reason,
@@ -12379,7 +12507,7 @@ function gateHRVByMotion(recs, winMs) {
   });
   var cadMs = _motionCadenceMs(motion);
   var windowEpochs = cadMs ? Math.round((hi - lo) / cadMs) : null;
-  if (!covered) return _motionGateRefusal('no-recorded-epoch-in-window', win, windowEpochs);
+  if (!covered) return _motionGateRefusal('no-recorded-epoch-in-window', win, windowEpochs, covered);
   var immobileFrac = (covered - moving) / covered;
   var quiet = /** @type {boolean|null} */ (immobileFrac >= HRV_QUIET_FRAC);
   var quietReason = /** @type {string|null} */ (null);
@@ -17008,6 +17136,71 @@ function auditNodeKernels(recs) {
   });
   return { expected: expected, version: version, nodes: nodes, mismatches: mismatches, ok: mismatches.length === 0 };
 }
+/* A copy of `r` with every instant it carries moved by `shift` ms: the events, the window, the
+   coverage segments, the compute span, the beat times and each series. A part left on the old axis
+   makes one record hold two clocks: `recSegments` read an unmoved segment beside a moved window.
+   `seams` is a count and `rtcVerifiedAtMs` is an instant of the verifying host, so both stay.
+   A FITTED shift passes `keepHeartRate`: the beats and the heart-rate and SpO2 series stay, and
+   `clockAxisKept` names each one that stayed. On the trio folds the heart rate contradicted most
+   pairwise fits, so a fit alone may not move a correct heart rate. Remove this argument when the fit
+   carries a heart-rate check. A measured shift moves the whole record. */
+function _shiftRec(r, shift, keepHeartRate) {
+  var copy = {};
+  for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
+  copy.events = (r.events || []).map(function (e) {
+    var e2 = {};
+    for (var k2 in e) if (Object.prototype.hasOwnProperty.call(e, k2)) e2[k2] = e[k2];
+    if (e2.tMs != null && isFinite(e2.tMs)) e2.tMs = e2.tMs + shift;
+    return e2;
+  });
+  if (copy.t0Ms != null && isFinite(copy.t0Ms)) copy.t0Ms = copy.t0Ms + shift;
+  if (copy.endMs != null && isFinite(copy.endMs)) copy.endMs = copy.endMs + shift;
+  var _moved = function (o, keys) {
+    if (!o || typeof o !== 'object') return o;
+    var o2 = Object.assign({}, o);
+    keys.forEach(function (k3) {
+      if (Number.isFinite(o2[k3])) o2[k3] += shift;
+    });
+    return o2;
+  };
+  var _movedRows = function (rows, key) {
+    return rows.map(function (row) {
+      return _moved(row, [key]);
+    });
+  };
+  if (copy.coverage && Array.isArray(copy.coverage.segments)) {
+    copy.coverage = Object.assign({}, copy.coverage, { segments: _movedRows(copy.coverage.segments, 'startMs') });
+  }
+  if (copy.computeSpan) copy.computeSpan = _moved(copy.computeSpan, ['startMs', 'endMs', 'gridStartMs']);
+  if (copy.series && copy.series.resp && Array.isArray(copy.series.resp.pts)) {
+    /* INTEGRATOR-COMPARATORS A1 — the breathing series is compared window by window with the other
+       nodes, so it moves with the events on each path or it pairs the wrong minutes. */
+    copy.series = Object.assign({}, copy.series, { resp: Object.assign({}, copy.series.resp, { pts: _movedRows(copy.series.resp.pts, 'tMs') }) });
+  }
+  if (keepHeartRate) {
+    var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].filter(function (k4) {
+      return copy.series && copy.series[k4] != null;
+    });
+    if (copy.beats && copy.beats.tMs) kept.unshift('beats');
+    copy.clockAxisKept = kept;
+    return copy;
+  }
+  if (copy.beats && copy.beats.tMs && typeof copy.beats.tMs.map === 'function') {
+    copy.beats = Object.assign({}, copy.beats, {
+      tMs: copy.beats.tMs.map(function (b) {
+        return b + shift;
+      })
+    });
+  }
+  if (copy.series) {
+    copy.series = Object.assign({}, copy.series);
+    if (Array.isArray(copy.series.cells)) copy.series.cells = _movedRows(copy.series.cells, 'tMs');
+    if (Array.isArray(copy.series.hrvEpochs)) copy.series.hrvEpochs = _movedRows(copy.series.hrvEpochs, 'tMs');
+    if (copy.series.hr && Array.isArray(copy.series.hr.pts)) copy.series.hr = Object.assign({}, copy.series.hr, { pts: _movedRows(copy.series.hr.pts, 'tMs') });
+    if (copy.series.spo2) copy.series.spo2 = _moved(copy.series.spo2, ['t0Ms']);
+  }
+  return copy;
+}
 /* CPAP-CLOCK-CONSUMER §5: a pooled residual larger than this on a measured rung flags. One scoreable
    event is 10 s (#9603 rule 3), so a larger residual can move an event across a match boundary. */
 var CLOCK_ALIGN_FLAG_SEC = 10;
@@ -17030,34 +17223,6 @@ function runFusion(recs, opts) {
 
      Applied to a SHALLOW COPY: the caller's recs keep their original timestamps, so nothing
      downstream inherits a shifted clock by surprise. */
-  /* A shallow copy of `r` with every event `tMs`, `t0Ms` and `endMs` moved by `shift` ms. */
-  function _shiftRec(r, shift) {
-    var copy = {};
-    for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
-    copy.events = (r.events || []).map(function (e) {
-      var e2 = {};
-      for (var k2 in e) if (Object.prototype.hasOwnProperty.call(e, k2)) e2[k2] = e[k2];
-      if (e2.tMs != null && isFinite(e2.tMs)) e2.tMs = e2.tMs + shift;
-      return e2;
-    });
-    if (copy.t0Ms != null && isFinite(copy.t0Ms)) copy.t0Ms = copy.t0Ms + shift;
-    if (copy.endMs != null && isFinite(copy.endMs)) copy.endMs = copy.endMs + shift;
-    /* INTEGRATOR-COMPARATORS A1, A2 — a rate series rides the clock of its record. It is compared window by
-       window with the other nodes, so it moves with the events or it pairs the wrong minutes. */
-    ['resp', 'hr'].forEach(function (key) {
-      var ser = copy.series && copy.series[key];
-      if (!ser) return;
-      var moved = Object.assign({}, ser, {
-        pts: ser.pts.map(function (p) {
-          return Object.assign({}, p, { tMs: p.tMs + shift });
-        })
-      });
-      copy.series = Object.assign({}, copy.series);
-      copy.series[key] = moved;
-    });
-    return copy;
-  }
-
   /* CPAP-CLOCK-CONSUMER §5 — A MEASURED RUNG GOES FIRST, AND ONCE.
      A rec whose node declared `clockAlignment` rung 1 or 2 (the box measured the device clock against
      its own, `cpap_clock_companion.py`) moves by that `shiftMs` before any detector or fit sees it.
@@ -17289,7 +17454,7 @@ function runFusion(recs, opts) {
     recs = recs.map(function (r) {
       var f = r && byNode[r.node];
       if (!f || !r.events || !r.events.length) return r;
-      var copy = _shiftRec(r, f.offsetSec * 1000);
+      var copy = _shiftRec(r, f.offsetSec * 1000, true);
       /* `source` says WHICH estimator produced the number that moved this node's timestamps — a
          corrected value that does not say how it was corrected is the failure this line of work
          exists to stop, and 'pooled' vs 'pairwise' is now a real distinction. */
@@ -18004,6 +18169,7 @@ window.IntegratorDSP = {
   segmentsOverlap: segmentsOverlap, // §6.2 — recorded-time overlap (sparse-aware); gate-visible
   overlapIntervals: overlapIntervals, // gap-aware intersected intervals — the quantity-bearing sibling
   recSegments: recSegments,
+  _shiftRec: _shiftRec,
   BUS: BUS,
   parseTimestamp,
   reconstructEventTMs,
@@ -18093,7 +18259,7 @@ window.IntegratorDSP = {
        crossNight(series, opts)      → MATH   → local per node (unchanged)
        CrossNightEnvelope.build(...) → SHAPE  → this file (shared)
 
-   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION }.
+   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION, WINDOW_UNITS, … }.
    Pure; no DOM; no deps.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -18111,6 +18277,9 @@ window.IntegratorDSP = {
      of trend that the test cannot measure. At n = 4 the extreme gives S = 6, z = 1.70, p = 0.089,
      which can pass. Below this n the trend label is `insufficient`. */
   const MK_MIN_N = 4;
+  /* What one item of a window can be, listed once. Every emitter in the suite states one of these, and
+     `validate` warns on any other word: a reader that groups windows by unit cannot place it. */
+  const WINDOW_UNITS = Object.freeze(['session', 'recording', 'night', 'day']);
 
   // ── Clock Contract — floating tMs rendered via getUTC* ──────────────────────
   function _p2(x) {
@@ -18131,7 +18300,7 @@ window.IntegratorDSP = {
 
    opts = {
      node, nodeVersion,                  // identity strings
-     unit,                               // "session" | "recording" | "night"
+     unit,                               // one of WINDOW_UNITS; absent reads "session"
      items,                              // [] of the node's per-item result objects, ANY order
      t0Of(item)        → floating tMs | null,
      weightOf(item)    → 0..1 | null   (coverage weight; `null` = UNMEASURED — see §∅ below.
@@ -18242,7 +18411,7 @@ window.IntegratorDSP = {
           zReason = 'no-dated-item';
         }
       }
-      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason, series);
       /* Additive, present only on a metric that carries its own weight: the count of the items in
          its series whose weight nobody measured. */
       if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
@@ -18352,26 +18521,44 @@ window.IntegratorDSP = {
      an item whose value is absent, and counts each non-empty string it returns. An absent item
      whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
      a refusal from a value the node never computed there.
-     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
-     getter publishes the bytes it published before (spec §4: an additive optional field). */
+     A definition with no `reason` can state no cause, so each of its absent items is `unexplained`.
+     It gets the block only when an item is absent: a fold of `count 3` and `n 2` then says that one
+     item left. A full series gets no block and keeps its bytes (spec §4: an additive field). */
   function _refusals(m, items) {
-    if (typeof m.reason !== 'function') return null;
+    const asks = typeof m.reason === 'function';
     const byReason = {};
     let n = 0,
       unexplained = 0;
     items.forEach((x) => {
       if (_safe(m.get(x.it)) != null) return;
-      const r = m.reason(x.it);
+      const r = asks ? m.reason(x.it) : null;
       if (typeof r === 'string' && r !== '') {
         byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
         n++;
       } else unexplained++;
     });
+    if (!asks && unexplained === 0) return null;
     return { n, byReason, unexplained };
   }
 
+  /* The two halves that `deltaFirstHalfToSecond` compares, as each engine's `bootstrapDeltaCI` cuts
+     them: the first and the last floor(n/2) of the points that HOLD the metric. An odd n leaves the
+     middle point in neither. Fourteen nights with seven values in the first week compare two parts of
+     that week, and the delta alone read as the change over the fortnight.
+     Null when the engine counted other points than these, because the cut is then not known. */
+  function _comparedHalves(points, n) {
+    if (!Array.isArray(points) || points.length !== n) return null;
+    const half = Math.floor(n / 2);
+    const span = (part) => {
+      const a = part[0].t,
+        b = part[part.length - 1].t;
+      return { n: part.length, firstT0Ms: a, lastT0Ms: b, firstDate: fmtDateUTC(a), lastDate: fmtDateUTC(b) };
+    };
+    return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st, refused, last, zSt, zReason) {
+  function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
     // A4 (Tern batch 76) — the baseline and its z may come from the dated-subject engine call.
     const zs = zSt || st;
@@ -18395,7 +18582,7 @@ window.IntegratorDSP = {
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       !undated && st.n != null && st.n >= 7 && st.deltaHalves != null
-        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) }
+        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)), compared: _comparedHalves(points, st.n) }
         : null;
     const out = {
       label: m.label,
@@ -18448,7 +18635,7 @@ window.IntegratorDSP = {
     if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
-    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
     if (refused) out.refused = refused;
     return out;
   }
@@ -18474,6 +18661,7 @@ window.IntegratorDSP = {
     E(s.version && s.version.split('.')[0] === '1', 'unsupported major version (expected 1.x)');
     E(typeof s.engineVersion === 'string', 'schema.engineVersion missing (cannot compare trends safely)');
     E(env.window && typeof env.window === 'object', 'window block missing');
+    if (env.window && typeof env.window === 'object') W(WINDOW_UNITS.indexOf(env.window.unit) >= 0, `window.unit "${env.window.unit}" is not one of ${WINDOW_UNITS.join(', ')}`);
     E(env.metrics && typeof env.metrics === 'object', 'metrics block missing');
     E(Array.isArray(env.series), 'series must be an array');
     // per-metric checks
@@ -18556,7 +18744,7 @@ window.IntegratorDSP = {
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);
 </script>
 <script data-inline-src="synth-gen.js">/* ════════════════════════════════════════════════════════════════════════════
@@ -21241,7 +21429,7 @@ window.IntegratorDSP = {
       '. ' +
       reading +
       '.</div>' +
-      '<span class="cor-ev">' +
+      '<span class="ev-corner">' +
       (global.MetricRegistry ? global.MetricRegistry.badge('experimental', 'Exploratory cross-night Pearson r — ranked by strength, not multiple-comparison corrected.') : '') +
       '</span></div>'
     );
@@ -21409,7 +21597,6 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 /* evidence disc sits in the finding card's bottom-right corner (cohesion v1.1
    placement). The card is position:relative (.chart-card); reserve bottom space
    so the note never runs under it. */
-.fc-ev{ position:absolute; right:16px; bottom:13px; display:inline-flex; align-items:center; }
 .finding-card{ padding-bottom:32px; }
 .fc-legend{ grid-column:1/-1; margin-bottom:2px; }
 /* evidence disc on each KPI — inline-leading with the label */
@@ -21418,11 +21605,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 /* inline-leading badge in the dense findings table (mandate placement #2) */
 .data-table td .ev{ margin-right:6px; vertical-align:middle; }
 /* audit fixes — remaining measurement surfaces get a badge (coverage mandate) */
-.hero-ev{ position:absolute; right:18px; bottom:16px; }
 .pair-ov .ev{ margin-right:5px; vertical-align:middle; }
 .tl-leg .ev{ vertical-align:middle; }
 .cor-card{ position:relative; }
-.cor-ev{ position:absolute; right:14px; bottom:12px; }
 /* three-cornered-hat per-sensor error bars (INTEGRATOR-THREE-CORNERED-HAT §5) */
 .tch-block{ display:flex; flex-direction:column; gap:6px; margin:2px 0; }
 .tch-row{ display:flex; align-items:center; gap:9px; font-size:12px; }
@@ -21822,7 +22007,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         '</div>' +
         '<div class="hero-sub">Cross-validation enabled. Fusion rules run only inside overlap windows; every finding lists its source events.</div>' +
         excl +
-        '<span class="hero-ev">' +
+        '<span class="ev-corner">' +
         mrBadge('measured', "Direct overlap of the recordings' time windows on the shared clock — a counted quantity, not a model.") +
         '</span>' +
         '</div>';
@@ -22310,6 +22495,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
          printed on every night, and the shading loop above draws no rect when no cross-node pair
          overlaps, so the key pointed at a band that was not on the axis. */
       (drewOverlap ? '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>' : '') +
+      /* The bar behind each lane marks the recording window, a measured span like the overlap. */
+      '<span class="tl-leg">' +
+      TL_EV_MEASURED() +
+      '<span class="tl-leg-win"></span>recording window</span>' +
       /* ∅ A7 — the entry rides `drewTick`, so a night that drew no tick states no height rule. */
       (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf</span>' : '');
     /* ∅ A7 — THESE TWO NOTES STAY WITHOUT A DISC BY DECISION (Tern batch 73). Each one counts
@@ -22822,7 +23011,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       '">' +
       '<div class="fc-head"><h4>' +
       esc(title) +
-      (badge ? '<span class="fc-ev">' + badge + '</span>' : '') +
+      (badge ? '<span class="ev-corner">' + badge + '</span>' : '') +
       '</h4><div class="fc-tags">' +
       tags +
       '</div></div>' +
