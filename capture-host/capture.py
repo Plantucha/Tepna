@@ -11740,6 +11740,10 @@ async def alert_poller(cfg: dict, notifier: "alerts.Notifier"):
             saved_key = key
 
 
+# The window in which a second "QC hour is refused" alert stays unsent: one day.
+QC_HOUR_ALERT_REPEAT_S = 86400.0
+
+
 def _qc_hour(qcfg: dict, key: str, default: int) -> "tuple[int, str]":
     """`qc.<key>` as `(hour, "")`. A negative number is off. A value that is no hour gives `(-1, why)`.
 
@@ -11751,8 +11755,9 @@ def _qc_hour(qcfg: dict, key: str, default: int) -> "tuple[int, str]":
     raw = qcfg.get(key, default)
     hour = cpap_spool_caller.whole_hour(raw)
     if hour is None or hour > 23:
-        log.warning("qc: %s OFF — qc.%s=%r is not an hour 0-23", key, key, raw)
-        return -1, f"qc.{key}={raw!r} is not an hour 0-23"
+        value = cpap_spool_caller.shown(raw)
+        log.warning("qc: %s OFF — qc.%s=%s is not an hour 0-23", key, key, value)
+        return -1, f"qc.{key}={value} is not an hour 0-23"
     return hour, ""
 
 
@@ -12086,13 +12091,22 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
     # decide when baselines rebuild — and disabling the digest does not disable them.
     baseline_hour, baseline_why = _qc_hour(qcfg, "baseline_hour", 11)
     # A refused hour stops its job, and before this the journal alone said so: old baselines gave no
-    # sign. One alert at each start names each refused key. `Notifier.send` holds its own errors.
+    # sign. One alert names each refused key. `Notifier.send` holds its own errors.
+    # ONE ALERT FOR EACH RUN OF THE DAEMON, NOT FOR EACH START OF THIS TASK (board #20957). The config
+    # reads below can raise, and `keep_running` then starts this task again: eight starts gave eight
+    # alerts. The notifier lives through those starts, so its window holds the repeat. A key with no
+    # `dedupe_sec` does nothing. The clock is monotonic: a step of the wall clock must not open the
+    # window. The board tier, because a stopped digest is no reason to wake a person; with no board
+    # topic that tier uses the page topic.
     refused = [why for why in (digest_why, baseline_why) if why]
     if refused and notifier is not None:
         await notifier.send(
             "Tepna: a QC hour is refused",
             f"{'; '.join(refused)}. Each named job is off until its hour is corrected.",
             key="qc-hour-refused",
+            dedupe_sec=QC_HOUR_ALERT_REPEAT_S,
+            now=_time.monotonic(),
+            tier=alerts.TIER_BOARD,
         )
     baseline_built_date = None
     # A CONNECTED SENSOR THAT HAS STOPPED SENDING. Much shorter grace than alert_after: this is not

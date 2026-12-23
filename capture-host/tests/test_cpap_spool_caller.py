@@ -902,3 +902,43 @@ def test_a_limit_that_bounds_nothing_refuses_by_name(key, bad):
 @pytest.mark.parametrize("bad", ["few", None, True, 2.5, -1])
 def test_a_count_of_retries_that_is_no_count_refuses_by_name(bad):
     assert C.harvest_limits({"retries": bad}) == (None, f"cpap.retries={bad!r} is not a whole number of 0 or more")
+
+
+def test_shown_prints_a_value_of_80_characters_whole_and_cuts_one_of_81():
+    """A reason goes into an alert. A value of 20,000 characters gave an alert of 20,158 (board #20957)."""
+    assert C.SHOWN_MAX == 80
+    assert C.shown("x" * 78) == "'" + "x" * 78 + "'"
+    assert C.shown("x" * 79) == "'" + "x" * 79 + "… (cut, 81 characters)"
+    assert C.shown(13.5) == "13.5" and C.shown(None) == "None"
+
+
+_LONG_WORD = "w" * 200
+_LONG_WORD_SHOWN = "'" + "w" * 79 + "… (cut, 202 characters)"
+_LONG_HOUR = "9" * 200
+_LONG_HOUR_SHOWN = "'" + "9" * 79 + "… (cut, 202 characters)"
+
+
+def test_each_reason_of_the_harvest_hour_cuts_a_long_value():
+    assert C.harvest_hour({"at_hour": _LONG_WORD}) == (None, f"cpap.at_hour={_LONG_WORD_SHOWN} is not a whole number")
+    assert C.harvest_hour({"at_hour": _LONG_HOUR}) == (None, f"cpap.at_hour={_LONG_HOUR_SHOWN} is not an hour 0-23")
+
+
+@pytest.mark.parametrize("key", ["at_hour", "window_h"])
+def test_a_spool_value_that_is_no_whole_number_cuts_a_long_value(key):
+    why = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, key: _LONG_WORD}}})["why"]
+    assert why == f"cpap.spool_pull.{key}={_LONG_WORD_SHOWN} is not a whole number"
+
+
+@pytest.mark.parametrize("bad,shown", [("24", "'24'"), (1e30, "1e+30"), (-1.0, "-1.0"), (_LONG_HOUR, _LONG_HOUR_SHOWN)])
+def test_a_spool_hour_outside_the_day_prints_the_value_as_the_config_states_it(bad, shown):
+    """This reason printed the converted number, and its twin for the harvest hour printed the stated
+    value (board #20937). A string of 200 digits printed 200 digits."""
+    assert _armed(bad, 2)["why"] == f"cpap.spool_pull.at_hour={shown} is not an hour 0-23"
+
+
+@pytest.mark.parametrize(
+    "bad,shown",
+    [(0, "0"), ("0", "'0'"), (-2.0, "-2.0"), ("-" + _LONG_HOUR, "'-" + "9" * 78 + "… (cut, 203 characters)")],
+)
+def test_a_spool_window_that_never_opens_prints_the_value_as_the_config_states_it(bad, shown):
+    assert _armed(9, bad)["why"] == f"cpap.spool_pull.window_h={shown} would never open"

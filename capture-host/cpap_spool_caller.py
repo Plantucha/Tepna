@@ -78,6 +78,22 @@ def after_therapy_seconds(scfg: dict) -> float | None:
     return float(raw)
 
 
+# The most characters of a config value that a reason prints. A reason goes into an alert and into
+# `status.json`, and a value of 20,000 characters gave an alert of 20,158 (board #20957, D4).
+SHOWN_MAX = 80
+
+
+def shown(raw) -> str:
+    """`raw` as the config states it, cut at `SHOWN_MAX` characters. PURE.
+
+    A cut value says that it is cut and gives its full length, so a reader does not take the 80
+    characters for the whole value."""
+    text = repr(raw)
+    if len(text) <= SHOWN_MAX:
+        return text
+    return f"{text[:SHOWN_MAX]}… (cut, {len(text)} characters)"
+
+
 def whole_hour(raw) -> "int | None":
     """`raw` as a whole number, or None when it is not one. PURE.
 
@@ -110,9 +126,9 @@ def harvest_hour(ccfg: dict) -> "tuple[int | None, str]":
     raw = ccfg.get("at_hour", HARVEST_AT_HOUR_DEFAULT)
     hour = whole_hour(raw)
     if hour is None:
-        return None, f"cpap.at_hour={raw!r} is not a whole number"
+        return None, f"cpap.at_hour={shown(raw)} is not a whole number"
     if not 0 <= hour <= 23:
-        return None, f"cpap.at_hour={raw!r} is not an hour 0-23"
+        return None, f"cpap.at_hour={shown(raw)} is not an hour 0-23"
     return hour, ""
 
 
@@ -194,29 +210,31 @@ def spool_arming(cfg: dict) -> dict:
     # A value that `int` cannot read is a refusal that names the flag (board #19366, N2). `null` raised
     # a TypeError and a word raised a ValueError, and the call is in the start path of the daemon.
     hours: dict[str, int] = {}
+    stated: dict[str, str] = {}
     for key, default in (("at_hour", SPOOL_AT_HOUR_DEFAULT), ("window_h", SPOOL_WINDOW_H_DEFAULT)):
         raw = scfg.get(key, default)
         hour = whole_hour(raw)
         if hour is None:
             return {
                 "armed": False,
-                "why": f"cpap.spool_pull.{key}={raw!r} is not a whole number",
+                "why": f"cpap.spool_pull.{key}={shown(raw)} is not a whole number",
                 "at_hour": None,
                 "window_h": None,
             }
         hours[key] = hour
+        stated[key] = shown(raw)
     at_hour, window_h = hours["at_hour"], hours["window_h"]
     if not 0 <= at_hour <= 23:
         return {
             "armed": False,
-            "why": f"cpap.spool_pull.at_hour={at_hour} is not an hour 0-23",
+            "why": f"cpap.spool_pull.at_hour={stated['at_hour']} is not an hour 0-23",
             "at_hour": None,
             "window_h": None,
         }
     if window_h < 1:
         return {
             "armed": False,
-            "why": f"cpap.spool_pull.window_h={window_h} would never open",
+            "why": f"cpap.spool_pull.window_h={stated['window_h']} would never open",
             "at_hour": None,
             "window_h": None,
         }
