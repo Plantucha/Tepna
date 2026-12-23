@@ -327,6 +327,16 @@
       evidence: 'experimental',
       cite: 'Gravity-vector body position from the chest-strap accelerometer — UNCALIBRATED device frame, mount-orientation dependent; the named posture is a convention. Fleet sibling: MotionDex supineFrac, same quantity, same tier'
     },
+    /* The id is the key in the epochs of the export. The Integrator prints it, and CLS_EV in
+       integrator-render.js holds a copy of the tier. */
+    motionVote: {
+      label: 'Chest motion vote',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'The motion of the chest accelerometer votes wake or still for each window, with two fixed limits on the scale of the night. It is not a sleep stager.'
+    },
     stageConsensus: {
       label: 'Stage Consensus',
       unit: '%',
