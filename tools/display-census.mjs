@@ -48,6 +48,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { readRunsSidecar } from './trio-fold-validity.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -64,6 +65,9 @@ export function num(v) {
   return /^[-+]?\d+(\.\d+)?$/.test(s) ? Number(s) : null;
 }
 
+/* The cells that print no range. The hyphen is a table mark here; the tool reads no stdin. */
+const EMPTY_CELLS = ['', '—', '\u002d', '–'];
+
 /* Normal cell → predicate. `null`: the row prints no range, so it is not eligible. `undefined`:
    the row prints a range this parser cannot read, so it is eligible and EXCLUDED, with the cell. */
 export function parseNormal(cell) {
@@ -71,7 +75,7 @@ export function parseNormal(cell) {
     .replace(/−/g, '-')
     .replace(/\s+/g, '')
     .replace(/,/g, '');
-  if (s === '' || s === '—' || s === '-' || s === '–') return null;
+  if (EMPTY_CELLS.includes(s)) return null;
   const n = '(-?\\d+(?:\\.\\d+)?)';
   const forms = [
     [new RegExp(`^(?:≥|>=)${n}$`), (m) => (x) => x >= +m[1]],
@@ -604,6 +608,12 @@ const bare = (r) => {
   delete r.accFs;
   return r;
 };
+/* A tracked made-up recording, parsed with the validity sidecar that sits beside it. No box wrote
+   one for these two files, so `runsText` is `null` and the parser reads validity as unknown. */
+const ecgFile = (D, name) => {
+  const path = join(ROOT, 'uploads', name);
+  return D.parseECG(fs.readFileSync(path, 'utf8'), { runsText: readRunsSidecar(path, 'ECG').runsText });
+};
 const ECG_VARIANTS = {
   spot: (D) => D.genSynthetic({ durSec: 330, scenario: 'spot' }),
   hour: (D) => D.genSynthetic({ durSec: 3600, scenario: 'hour' }),
@@ -617,8 +627,8 @@ const ECG_VARIANTS = {
     }
     return r;
   },
-  gapped: (D) => D.parseECG(fs.readFileSync(join(ROOT, 'uploads', 'synthetic_ecgdex_h10_gapped.txt'), 'utf8')),
-  flatEdr: (D) => D.parseECG(fs.readFileSync(join(ROOT, 'uploads', 'synthetic_ecgdex_flat_edr.txt'), 'utf8'))
+  gapped: (D) => ecgFile(D, 'synthetic_ecgdex_h10_gapped.txt'),
+  flatEdr: (D) => ecgFile(D, 'synthetic_ecgdex_flat_edr.txt')
 };
 /* Declared before any run: the cell, and the variants whose input holds the absence it names. */
 const ECG_ARMS = [
