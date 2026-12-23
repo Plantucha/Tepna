@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f7d3ee0c4b77",
-      "oxydex-dsp.js": "c790151bcc2a"
+      "oxydex-dsp.js": "e72a971aa6ca"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1039,11 +1039,25 @@
       "old": "e9ea00570531",
       "new": "c790151bcc2a",
       "reason": "A pattern label needs eight events, the VO2 tier names its assumed facts, and the readiness tier names its lowest part. No ODI input moves. The paper-scale rerun of 2026-12-22 holds 233 / 239."
+    },
+    {
+      "date": "2026-12-23",
+      "file": "oxydex-dsp.js",
+      "old": "c790151bcc2a",
+      "new": "962ec916ea8b",
+      "reason": "The detectors refuse a cadence they cannot judge, a long desaturation keeps its length, an interval does not cross a hole, and the dip slope starts at the closing level. The paper-scale rerun of 2026-12-23 holds 233 tx / 239 flat, so the counts did not change."
+    },
+    {
+      "date": "2026-12-23",
+      "file": "oxydex-dsp.js",
+      "old": "962ec916ea8b",
+      "new": "e72a971aa6ca",
+      "reason": "computeIEI counts the crossed holes in a plain counter, a night with no pulse has no divergence count, minute stamps give no holes, and a step that is not a whole second keeps the length of the night. The paper-scale rerun of this code on 2026-12-23 gave 233 tx / 239 flat, so the counts did not change."
     }
   ],
-  "measuredAt": "2026-12-22T17:58:58.520Z",
+  "measuredAt": "2026-12-23T03:10:20.345Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "aabd0fd44"
+    "commit": "0f583122a"
   }
 }
