@@ -17,7 +17,7 @@
 # like a night that went well. That rule lives in night_report.py; this script only carries its output.
 #
 #   unit:   systemd/tepna-report.service + .timer (installed by deploy/install-services.sh)
-#   manual: tepna-report.sh [YYYY-MM-DD]   → that night; default is the NEWEST night directory
+#   manual: tepna-report.sh [YYYY-MM-DD]   → that night; default is the newest night with a recording
 #   exits:  0 wrote and delivered (or delivery is disabled) · 4 nothing to report · 5 could not send
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -60,12 +60,14 @@ CAPTURES="$ROOT/captures"
 # the verdicts land.
 SNIFF="${TEPNA_SNIFF_DIR:-$CAPTURES/sniffer}"
 
-# WHICH NIGHT. An explicit argument wins; otherwise the newest dated directory, which is the night
+# WHICH NIGHT. An explicit argument wins; otherwise the newest dated directory with a recording, the night
 # that just closed. Deliberately NOT `date -d yesterday`: a box that was off, or a night that ran past
 # midnight into a second directory, would then be reported as an empty night that never existed.
 night="${1:-}"
 if [ -z "$night" ]; then
-  night="$(find "$CAPTURES" -maxdepth 1 -type d -name '2[0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]' -printf '%f\n' 2>/dev/null | sort | tail -1)"
+  # The newest folder WITH A RECORDING: at midnight the daemon opens the folder of the new date for its
+  # own logs, so the newest folder of all can be empty of the night that just closed.
+  night="$("$PY" "$here/night_report.py" --newest "$CAPTURES" || true)"
 fi
 if [ -z "$night" ]; then
   log "no night directory under $CAPTURES — nothing to report"

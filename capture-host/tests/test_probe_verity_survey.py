@@ -1494,3 +1494,84 @@ def test_a_stamp_that_goes_back_in_time_is_not_a_frame():
 def test_a_cut_frame_at_the_end_of_the_file_is_not_counted():
     anchor, (ns,) = _frames_at([200])
     assert _after([1], tail=_frame(PPG, ns, payload=b"")[:-1]) == []
+
+
+def _rec_at(tmp_path, seconds, payloads=()):
+    """A file with one frame at each second after the header stamp, and its path."""
+    anchor, stamps = _frames_at(seconds)
+    b = _rec_header(STAMP)
+    for k, ns in enumerate(stamps):
+        b += _frame(PPG, ns, payload=payloads[k] if k < len(payloads) else b"\x00" * 40)
+    p = tmp_path / "PPG.REC"
+    p.write_bytes(b)
+    return str(p), len(b), anchor
+
+
+def test_the_whole_record_of_a_file_with_a_gap(tmp_path):
+    """Each field by value. The fractions of a second sit where a divisor of 1e9 + 1 rounds the other way."""
+    path, size, _ = _rec_at(tmp_path, [1.376, 61.375, 61.751, 137.126])
+    assert psv.decode_rec(path) == {
+        "file": "PPG.REC",
+        "bytes": size,
+        "header_stamp": "2026-08-03 12:01:20",
+        "settings_tlv": {"rate_hz": [55], "resolution_bits": [22], "channels": [4]},
+        "n_frames": 3,
+        "stream": "ppg",
+        "first_frame_utc": "2026-08-03T12:01:21.376000",
+        "last_frame_utc": "2026-08-03T12:02:21.751000",
+        "span_sec": 60.38,  # 60.375
+        "frame_types": [1],
+        "frames_after_gap": 1,
+        "gap_sec": 75.38,  # 75.375
+        "median_frame_gap_ms": 59999.0,
+        "stride_bytes": 50,
+        "header_vs_first_frame_sec": 1.38,  # 1.376
+    }
+
+
+def test_two_frames_are_enough_for_a_cadence(tmp_path):
+    path, _, _ = _rec_at(tmp_path, [1, 2])
+    assert psv.decode_rec(path)["median_frame_gap_ms"] == 1000.0
+
+
+def test_a_file_with_a_stamp_and_no_frame_reports_no_span(tmp_path):
+    path, size, _ = _rec_at(tmp_path, [])
+    assert psv.decode_rec(path) == {
+        "file": "PPG.REC",
+        "bytes": size,
+        "header_stamp": "2026-08-03 12:01:20",
+        "settings_tlv": {"rate_hz": [55], "resolution_bits": [22], "channels": [4]},
+        "n_frames": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    "ahead_s, minus, verdict",
+    [
+        (119.94, 119.9, "UTC"),
+        (120.0, 120.0, "NOT host UTC — off by 0.03 h (local-civil would be the UTC offset)"),
+        (72000.26, 72000.3, "NOT host UTC — off by 20.00 h (local-civil would be the UTC offset)"),
+    ],
+)
+def test_the_timebase_verdict_by_value(tmp_path, ahead_s, minus, verdict):
+    path, _, anchor = _rec_at(tmp_path, [1])
+    got = psv.decode_rec(path, anchor - _dt.timedelta(seconds=ahead_s))
+    assert (got["stamp_minus_host_utc_sec"], got["timebase"]) == (minus, verdict)
+
+
+def test_the_edges_of_the_gap_search_hold_to_one_nanosecond():
+    """A stamp of this century has float steps of 128 ns, so the limits are whole nanoseconds."""
+    anchor, (first,) = _frames_at([1])
+    end = _ns(anchor) + (24 * 3600 - 60) * 10**9
+    stamps = [first + 60 * 10**9 - 1, first + 60 * 10**9, first + 60 * 10**9 + 1, end - 1, end]
+    b = _rec_header(STAMP) + b"".join(_frame(PPG, ns, payload=b"") for ns in [first, *stamps])
+    chain = [{"offset": len(_rec_header(STAMP)), "sensor_ns": first}]
+    assert psv.frames_after_a_gap(b, anchor, chain) == stamps[1:4]
+
+
+def test_a_late_stamp_inside_an_earlier_payload_is_not_a_frame_after_the_gap(tmp_path):
+    anchor, (_, _, late) = _frames_at([1, 2, 500])
+    hidden = b"\x00" * 31 + bytes([PPG]) + struct.pack("<Q", late)  # the last nine bytes before the last frame
+    path, _, _ = _rec_at(tmp_path, [1, 2], payloads=[hidden])
+    got = psv.decode_rec(path)
+    assert (got["n_frames"], got["frames_after_gap"]) == (2, 0)

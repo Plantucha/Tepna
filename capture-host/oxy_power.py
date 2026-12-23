@@ -627,8 +627,9 @@ class RingPower:
         c.last_failure_at, c.last_failure = now, failure
         c.retry_count += 1
         if c.retry_count >= MAX_ATTEMPTS:
-            # A pull that fails INSIDE a cooldown is a new failure, so the silence starts again from it. It
-            # never ends sooner: a storm hold can reach past this strike, and that later deadline stays.
+            # A pull that fails INSIDE a cooldown is a new failure, so the silence starts again from it. A
+            # storm hold can reach past this strike, and then its later deadline stays. The other order is
+            # not covered here: the live loop calls `note_cooldown` with the hold it stands in, sooner or not.
             until, reason = (
                 now + STRIKE_COOLDOWN_S,
                 f"{MAX_ATTEMPTS} strikes ({failure.label if failure else 'unknown'})",

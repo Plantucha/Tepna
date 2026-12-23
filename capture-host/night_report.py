@@ -389,6 +389,30 @@ def _first_recording(folder: str, night: str) -> _dt.datetime | None:
     return min(evening or starts, default=None)
 
 
+_NIGHT_DIR = re.compile(r"2\d{3}-[01]\d-[0-3]\d")
+
+
+def newest_night(captures_root: str) -> str | None:
+    """The night that the report names when nobody states one: the newest dated folder with a recording.
+
+    The daemon opens the folder of the new date at midnight for its own logs. After a night that starts
+    at 22:30 with no new sensor file, that folder holds `Tepna_` files only, and a report on it would say
+    `unknown` for a night that has its recording and its audit one folder back. With no recording in any
+    folder the newest folder stands, so a box that records nothing still says so. None: no dated folder."""
+    try:
+        names = sorted((n for n in os.listdir(captures_root) if _NIGHT_DIR.fullmatch(n)), reverse=True)
+    except OSError:
+        return None
+    nights = [n for n in names if os.path.isdir(os.path.join(captures_root, n))]
+    for n in nights:
+        try:
+            if _first_recording(os.path.join(captures_root, n), n) is not None:
+                return n
+        except OSError:  # a folder that cannot be listed shows no recording
+            continue
+    return nights[0] if nights else None
+
+
 def _audit_of(first: _dt.datetime | None, names) -> str | None:
     """The verdict file of THE AIR AUDIT OF THIS NIGHT: the first audit that starts at or after `first`
     and before the noon that ends the night. PURE. `_first_recording` counts a night from noon to noon, and
@@ -446,13 +470,20 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
 def main(argv: list[str]) -> int:
     """`night_report.py <captures_root> <night> [sniffer_dir]` — write the file, print the LINE.
 
+    `night_report.py --newest <captures_root>` prints `newest_night` and writes nothing.
+
     Prints the line and nothing else on stdout, so the caller can hand it straight to the notifier
     without this module ever seeing a webhook URL. Writes `<captures_root>/<night>/NIGHT-REPORT.txt`.
     Exit 0 whatever the night contained: a report that fails on a bad night reports nothing, and a
     bad night is exactly when it is read.
     """
+    if len(argv) == 2 and argv[0] == "--newest":
+        print(newest_night(argv[1]) or "")
+        return 0
     if not 2 <= len(argv) <= 3:
-        print("usage: night_report.py <captures_root> <night> [sniffer_dir]", file=_sys.stderr)
+        print(
+            "usage: night_report.py <captures_root> <night> [sniffer_dir] | --newest <captures_root>", file=_sys.stderr
+        )
         return 2
     root, night = argv[0], argv[1]
     report = read_night(root, night, argv[2] if len(argv) > 2 else None)

@@ -703,3 +703,8 @@ def test_a_failed_manual_pull_never_ends_a_longer_hold_sooner():
     pw.attempt_started("manual", 260.0)
     pw.attempt_finished(270.0, ok=False, failure=F.TIMEOUT)
     assert pw.cache.cooldown_until == 9000.0 and "strikes" in pw.cache.cooldown_reason
+    # Two equal deadlines: nothing outlasts the strike, so the strike is the reason.
+    pw.cache.cooldown_until, pw.cache.cooldown_reason = 300.0 + P.STRIKE_COOLDOWN_S, "restart storm"
+    pw.attempt_started("manual", 280.0)
+    pw.attempt_finished(300.0, ok=False, failure=F.TIMEOUT)
+    assert pw.cache.cooldown_until == 300.0 + P.STRIKE_COOLDOWN_S and "strikes" in pw.cache.cooldown_reason

@@ -8,6 +8,7 @@
 # no `class_b` key at all — a summary written by a daemon predating the back-check. That is not a
 # hypothetical: it is what the first night this report would have run on actually looked like.
 
+import datetime as dt
 import json
 
 import cpap_edf_writer
@@ -676,6 +677,53 @@ def test_the_first_SENSOR_file_starts_the_night_and_not_a_file_of_the_host(tmp_p
     _sensor_file(folder, "250000")  # an hour that no clock has
     folder.joinpath("QC-SUMMARY.json").write_text("{}")
     assert nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"] == "pass"
+
+
+@pytest.mark.parametrize("first", [dt.datetime(2026, 12, 21, 22, 30, 37), dt.datetime(2026, 12, 21, 22, 30, 0, 5)])
+def test_the_night_ends_at_noon_to_the_microsecond(first):
+    names = ["nightly-20261222-1200.verdict.txt"]
+    assert nr._audit_of(first, names) is None, "the seconds of the start do not move the noon"
+    assert nr._audit_of(first, ["nightly-20261222-1159.verdict.txt", *names]) == "nightly-20261222-1159.verdict.txt"
+
+
+def test_the_newest_night_is_the_newest_folder_with_a_recording(tmp_path):
+    root = str(tmp_path)
+    assert nr.newest_night(root) is None
+    assert nr.newest_night(str(tmp_path / "absent")) is None
+    for d in ("2026-12-20", "2026-12-21", "2026-12-22", "sniffer", "2026-12-99x"):
+        (tmp_path / d).mkdir()
+    (tmp_path / "2026-12-29").write_text("a file, and no folder")
+    assert nr.newest_night(root) == "2026-12-22", "with no recording in any folder the newest one stands"
+    _sensor_file(tmp_path / "2026-12-20", "220000", "20261220")
+    _sensor_file(tmp_path / "2026-12-21", "223000", "20261221")
+    (tmp_path / "2026-12-22" / "Tepna_HOST_20261222000000_LINK.csv").write_text("x")
+    assert nr.newest_night(root) == "2026-12-21", "the folder that midnight opened holds the logs of the host only"
+    _sensor_file(tmp_path / "2026-12-22", "001000", "20261222")
+    assert nr.newest_night(root) == "2026-12-22"
+
+
+def test_a_folder_that_cannot_be_listed_shows_no_recording(tmp_path, monkeypatch):
+    for d in ("2026-12-21", "2026-12-22"):
+        (tmp_path / d).mkdir()
+    real = nr._first_recording
+
+    def first(folder, night):
+        if night == "2026-12-22":
+            raise PermissionError(folder)
+        return real(folder, night)
+
+    monkeypatch.setattr(nr, "_first_recording", first)
+    _sensor_file(tmp_path / "2026-12-21", "223000", "20261221")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-21"
+
+
+def test_the_command_prints_the_newest_night_and_writes_nothing(tmp_path, capsys):
+    assert nr.main(["--newest", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == "\n"
+    (tmp_path / "2026-12-21").mkdir()
+    assert nr.main(["--newest", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == "2026-12-21\n"
+    assert list((tmp_path / "2026-12-21").iterdir()) == []
 
 
 def test_only_a_verdict_file_with_a_readable_start_is_an_audit(tmp_path):

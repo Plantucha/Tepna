@@ -163,7 +163,8 @@ def _window_end(names, zone_min: float, spans, pad_s: float) -> float:
     `pad_s` after the last START, or `END_PAD_S` after the last END where that is later. With the start
     alone, one 8 h recording closed its window 2 h before its own end: every after-therapy anchor stayed
     out, and a night whose only anchors came after the therapy read `no-anchors-in-window`. When a span
-    is unread the end is unknown, so the start stands and `hostZoneReason` names the unread span."""
+    is unread the end is unknown, so the start stands. A night with two or more anchors in that window names the unread span in
+    `hostZoneReason`. With fewer anchors its `reason` is `no-anchors-in-window`, and the span has no word."""
     last = edf_device_starts(names, zone_min)[-1] + pad_s
     end = edf_device_end(names, zone_min, spans)
     return last if end is None else max(last, end + END_PAD_S)
@@ -408,8 +409,8 @@ def night_companion(
     window's end: the night's after-therapy anchors are not in yet, so the window is still open. A
     night with no measured zone has no window of its own, so it waits for an anchor past the latest
     end that any zone gives."""
-    civil = edf_device_starts(edf_names, 0)
-    if not civil:
+    stamped = len(edf_device_starts(edf_names))  # a count: no zone changes how many names state a start
+    if not stamped:
         return None
     zone = device_zone(edf_names, onset_readings)
     zone_min = zone["zoneMin"]
@@ -425,7 +426,7 @@ def night_companion(
         "deviceZoneStamps": zone["stamps"],
         "deviceZoneResidualS": zone["residualS"],
         "windowDeviceEpochS": None,
-        "edfFiles": len(civil),
+        "edfFiles": stamped,
         "anchors": None,
         "offsetSec": None,
         "spanS": None,

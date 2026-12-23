@@ -527,8 +527,9 @@ def frames_after_a_gap(b: bytes, anchor: _dt.datetime, frames: list) -> list[int
 
     The count is an ESTIMATE: payload bytes can look like a later stamp."""
     last = frames[-1]
-    floor = last["sensor_ns"] + 60e9
-    hi = int((anchor - POLAR_EPOCH).total_seconds() * 1e9) - int(60e9) + int(24 * 3600 * 1e9)
+    # Whole nanoseconds. As a float, a stamp of this century has steps of 128 ns.
+    floor = last["sensor_ns"] + 60_000_000_000
+    hi = int((anchor - POLAR_EPOCH).total_seconds() * 1e9) - 60_000_000_000 + 86_400_000_000_000
     meas = b[last["offset"]]
     out = []
     for i in range(last["offset"] + 10, len(b) - 9):
