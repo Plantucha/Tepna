@@ -1093,7 +1093,9 @@ class O2PpgFrameLedger:
         self.restarts = 0  # the ring began a new recording session — a span discontinuity
         self.declared = 0  # SUM of the count the device declared, every frame
         self.delivered = 0  # SUM of the samples that actually arrived, every frame
-        self.truncated = 0  # SUM of declared-minus-delivered where the frame came up short
+        # SUM of declared-minus-delivered where the frame came up short. A frame that fails its check does
+        # not reach this ledger: `oxyii.Reassembler.lost_at_end()` holds the count of those bytes.
+        self.truncated = 0
         self._prev = None  # previous frame's session second
 
     @property
