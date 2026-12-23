@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the CI, resolver, fold-unit and untrack items stay open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
+**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the resolver is on main, 2026-12-22; the CI, demo night, fold-unit and untrack items stay open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
 
 # Move the `uploads/trio` folds out of the main repository — a proposal
 
@@ -178,10 +178,20 @@ CI.
       present from an earlier run that stopped. The repo manifest did not change. **Re-checked 03:43Z
       (Crane, rig)** with `--verify`: PASS, 923 of 923 match, 0 mismatches, 0 absent, at
       `/mnt/nas/tepna-corpus/trio-folds/5d44b3b33123`.
-- [ ] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
+- [x] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
+      **DONE, checked 2026-12-22 (Heron).** The tool already does the first one. Over a folder with no
+      fold it prints `NOT_RUN` with exit 0, and its reason names the folder.
 - [ ] The demo night (`uploads/trio/2026-06-12/`, 2 synthetic files) moves to a tracked path, and
       `integrator-app.js:486` and the "Demo-inputs" gate follow.
-- [ ] The 49 tools read one resolver (`tools/corpus-reads.mjs`) that can point at the NAS snapshot.
+- [x] The study tools read one resolver that can point at the NAS snapshot.
+      **DONE 2026-12-22 (Heron).** The resolver is `tools/trio-dir.mjs`, because `tools/corpus-reads.mjs`
+      is a scan of the tools and gives no path. `TEPNA_TRIO_DIR` names the snapshot folder. Without it,
+      `uploads/trio` stays the source. The 20 tools that had this folder as their default now ask it.
+
+      The other tools of §4 have no such default: a person gives them the folder with a flag, or they
+      only name it in a text. Four tools keep the tracked folder on purpose: `trio-cache-audit`,
+      `fold-generation` and `trio-eligible-nights` judge the copy in git, and `trio-batch` writes it.
+      The two items below change those four.
 - [ ] `tools/systemd/tepna-trio-fold.service` writes the fold to the NAS, not to a commit. Its
       `ExecStartPost` refuses when `uploads/trio` is untracked, so it must change before the next step.
 - [ ] `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.

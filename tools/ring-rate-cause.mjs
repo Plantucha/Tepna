@@ -672,7 +672,8 @@ export function runCause({ uploads = CORPUS.dir, night = null, limit = null, log
     notReachedNights,
     before,
     after,
-    capturesRoot
+    capturesRoot,
+    foldLabel: folded.label
   };
 }
 
@@ -1036,10 +1037,10 @@ if (isCliEntry(import.meta.url)) {
       console.error(`  corpus search:\n${formatCorpusSearch(CORPUS)}`);
       process.exit(2);
     }
-    const { rows, floorsUsed, eligible, excludedNights, unreadableNights, notReachedNights, before, after, capturesRoot } = walk;
+    const { rows, floorsUsed, eligible, excludedNights, unreadableNights, notReachedNights, before, after, capturesRoot, foldLabel } = walk;
     const { commit, reason: commitReason } = gitCommitOf(ROOT);
     const pop = populationVerdict(before, after, { commit, commitReason, tool: 'tools/ring-rate-cause.mjs', evidence: [collapseHome(capturesRoot)] });
-    const v = verdictObject(rows, { eligible, excluded: excludedNights.length, excludedNights, floorsUsed, commit, commitReason, evidence: ['uploads/trio', 'uploads/vigil-archive/captures'] });
+    const v = verdictObject(rows, { eligible, excluded: excludedNights.length, excludedNights, floorsUsed, commit, commitReason, evidence: [foldLabel, 'uploads/vigil-archive/captures'] });
     const out = val('--out');
     if (out) {
       /* Blinded, because a read error's sentence carries the path it could not read and no field

@@ -38,6 +38,7 @@ import { fileURLToPath } from 'node:url';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { eraCoverage, eraCoverageLine, eraOfNights } from './fold-generation.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
+import { trioFoldDir } from './trio-dir.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
@@ -49,7 +50,7 @@ const opt = (f, d) => {
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
 const VERDICT_SAMPLE = argv.includes('--verdict-sample');
-const DIR = opt('--dir', join(ROOT, 'uploads', 'trio'));
+const DIR = opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
 const CPAP = opt('--cpap', null);
 
 /* Cohen's kappa — agreement CORRECTED for chance. Raw percent-agreement is the wrong statistic here:

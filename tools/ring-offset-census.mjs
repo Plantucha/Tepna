@@ -53,6 +53,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { NIGHT_RE, snapshotNights, populationVerdict, ruleLine, gitCommitOf } from './corpus-scope-core.mjs';
 import { collapseHome } from './home-paths.mjs';
 import { corpusSearch, formatCorpusSearch } from './regen-goldens-core.mjs';
+import { trioFoldDir, trioFoldLabel } from './trio-dir.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 
 /* §∅: the `_PPGRUNS.txt` sidecar beside a fragment carries the blanking the samples cannot state —
@@ -360,7 +361,10 @@ export function verdictObject(rowsIn, { eligible, excluded, excludedNights = [],
    errno. A single night directory that will not read is reduced coverage: NAMED and counted, never
    folded into "this night has nothing". */
 export function foldedRingNights(uploads = CORPUS.dir) {
-  const trio = join(uploads, 'trio');
+  /* A caller that names its own uploads folder gets the folds of that folder. The variable moves the
+     default only, so the folds and the fragments of one call come from the place that the call names. */
+  const local = join(uploads, 'trio');
+  const trio = uploads === CORPUS.dir ? trioFoldDir(ROOT, { fallback: local }) : local;
   const out = [];
   const unreadable = [];
   for (const n of readdirSync(trio)
@@ -376,7 +380,7 @@ export function foldedRingNights(uploads = CORPUS.dir) {
     }
     if (f) out.push({ night: n, export: join(dir, f) });
   }
-  return { nights: out, unreadable };
+  return { nights: out, unreadable, label: trioFoldLabel(trio) };
 }
 
 /* Returns the fragments AND why there are none, because "this night was never captured" and "this
@@ -586,7 +590,8 @@ export function runCensus({ uploads = CORPUS.dir, night = null, limit = null, lo
     notReachedNights,
     before,
     after,
-    capturesRoot
+    capturesRoot,
+    foldLabel: folded.label
   };
 }
 
@@ -889,7 +894,7 @@ if (isCliEntry(import.meta.url)) {
       console.error('  corpus search:\n' + formatCorpusSearch(CORPUS));
       process.exit(2);
     }
-    const { rows, eligible, excludedNights, unreadableNights, notReachedNights, before, after, capturesRoot } = census;
+    const { rows, eligible, excludedNights, unreadableNights, notReachedNights, before, after, capturesRoot, foldLabel } = census;
     /* `gitCommitOf` returns BOTH halves — a sha, or null with the sentence saying why. A worktree's
        `.git` is a file, so the null branch is the common case here, not the exotic one. */
     const { commit, reason: commitReason } = gitCommitOf(ROOT);
@@ -901,7 +906,7 @@ if (isCliEntry(import.meta.url)) {
        resolved elsewhere still says so — and keeps `homeBlind` a tripwire rather than a line every
        run prints. */
     if (pop && pop.result && typeof pop.result.root === 'string') pop.result.root = collapseHome(pop.result.root);
-    const v = verdictObject(rows, { eligible, excluded: excludedNights.length, excludedNights, commit, commitReason, evidence: ['uploads/trio', 'uploads/vigil-archive/captures'] });
+    const v = verdictObject(rows, { eligible, excluded: excludedNights.length, excludedNights, commit, commitReason, evidence: [foldLabel, 'uploads/vigil-archive/captures'] });
     const out = val('--out');
     if (out) {
       const blind = homeBlind(
