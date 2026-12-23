@@ -179971,7 +179971,7 @@
           'an interval over persons is wider than an interval over their recordings',
           'two recordings of one person are refused',
           'with the span of the labels the six wake epochs vote wake',
-          'with the full recording the strong motion before the labels moves the scale, and wake votes are lost',
+          'with the full recording the strong motion before the labels moves the scale, and no wake vote stays',
           'a hypnogram with no start time is refused',
           'absent samples at the start do not move the grid',
           'question 2 names each recording that left, with its reason',

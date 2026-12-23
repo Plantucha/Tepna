@@ -626,7 +626,7 @@ export function selftest() {
     .rows.filter((r) => r.tMin >= 30)
     .map((r) => ({ ...r, tMin: r.tMin - 30 }));
   const tFull = tableOf(full, referenceEpochs(labelsFor(3, wake)));
-  ok('with the full recording the strong motion before the labels moves the scale, and wake votes are lost', tFull.a < 6, JSON.stringify(tFull));
+  ok('with the full recording the strong motion before the labels moves the scale, and no wake vote stays', tFull.a === 0, JSON.stringify(tFull));
   /* The grid stays on the first label when the first samples are absent. */
   const late = voteNight(realm, { acc: cut.slice(600 * pre.fs), fs: pre.fs, durSec: span.durSec, t0Ms: span.t0Ms });
   const tLate = tableOf(late.rows, referenceEpochs(labelsFor(3, wake)));
