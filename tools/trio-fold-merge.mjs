@@ -71,6 +71,18 @@ export function sessionsLeftOutBlock(rec) {
   };
 }
 
+const unmeasuredText = (n) => `  ⚠ ECG merge: ${n} hole(s) with no finite length left out — a beat after one, in the same fragment, can stand early`;
+
+/** The one fragment of a night. It comes back AS IS, unless it holds a hole with no finite length: then that
+ *  hole moves from `gaps` to `unmeasuredGaps`, as in a merge of two or more. So a missing field here says
+ *  that each hole has a length. */
+function oneFragment(rec, warn) {
+  const bad = rec ? (rec.gaps || []).filter((g) => !Number.isFinite(g.ms)) : [];
+  if (!bad.length) return rec || null;
+  warn(unmeasuredText(bad.length));
+  return { ...rec, gaps: rec.gaps.filter((g) => Number.isFinite(g.ms)), unmeasuredGaps: bad.map((g) => ({ idx: g.idx, endIdx: rec.int16.length })) };
+}
+
 /** `opts.leaveOutOddRate` keeps the sessions on the longest one's time base and names the rest. Without it
  *  a rate disagreement throws, so a caller that cannot publish the annotation never loses a session in silence. */
 export function mergeEcg(recs, opts) {
@@ -86,7 +98,7 @@ export function mergeEcg(recs, opts) {
       return { ...mergeEcg(kept, { warn }), sessionsKept, sessionsLeftOut: leftOut };
     }
   }
-  if (recs.length <= 1) return recs[0] || null;
+  if (recs.length <= 1) return oneFragment(recs[0], warn);
   /* The LONGEST fragment's fs, not the first one's. Both are `130 Hz + host-axis correction`, but the
      correction is only applied to fragments that clear ECGDex's span gate (40 min), so `recs[0]` is
      routinely a 5-second reconnect stub carrying the raw device crystal while a 7-hour fragment on the
@@ -107,9 +119,9 @@ export function mergeEcg(recs, opts) {
   const out = new Int16Array(n);
   const gaps = [];
   const overlaps = [];
+  const unmeasuredGaps = [];
   const resyncRows = [];
   let idx = 0,
-    unmeasured = 0,
     prevEndMs = null;
   for (const r of recs) {
     if (prevEndMs != null) {
@@ -141,10 +153,13 @@ export function mergeEcg(recs, opts) {
       if (d < 0) overlaps.push({ idx, ms: d });
     }
     /* ∅ A HOLE WITH NO FINITE LENGTH IS NOT A GAP. One NaN made the end of its fragment NaN, so the next
-       join wrote neither a gap nor an overlap. It is counted and left out: the beat clock adds each `ms`,
-       and it cannot add this one. The next fragment still starts at its own stamp. */
+       join wrote neither a gap nor an overlap. It is left out of `gaps`: the beat clock adds each `ms`,
+       and it cannot add this one. The next fragment still starts at its own stamp.
+       `unmeasuredGaps` says WHERE it stood, on the merged sample axis. The samples from `idx` up to, but
+       not including, `endIdx` (the end of the fragment) stand early by a length that nobody measured, so
+       a reader can refuse that stretch. */
     const holes = (r.gaps || []).filter((g) => Number.isFinite(g.ms));
-    unmeasured += (r.gaps || []).length - holes.length;
+    for (const g of r.gaps || []) if (!Number.isFinite(g.ms)) unmeasuredGaps.push({ idx: g.idx + idx, endIdx: idx + r.int16.length });
     for (const g of holes) gaps.push({ idx: g.idx + idx, ms: g.ms });
     /* A mid-file clock resync (DEEP-AUDIT-VI F1) is a property of the NIGHT, not of the fragment it
        happened in — two of the three poisoned nights (08-23, 08-27) are multi-fragment, and without
@@ -161,7 +176,7 @@ export function mergeEcg(recs, opts) {
     const deadMs = holes.reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
     prevEndMs = r.t0Ms + (r.int16.length / fs) * 1000 + deadMs;
   }
-  if (unmeasured) warn(`  ⚠ ECG merge: ${unmeasured} hole(s) with no finite length left out — a beat after one, in the same fragment, can stand early`);
+  if (unmeasuredGaps.length) warn(unmeasuredText(unmeasuredGaps.length));
   if (overlaps.length)
     warn(`  ⚠ ECG merge: ${overlaps.length} negative session boundary(ies), total ${(overlaps.reduce((a, o) => a + o.ms, 0) / 1000).toFixed(2)} s — merged elapsed time is OVER-stated by that much`);
   /* The `_ECGRUNS.txt` blanking spans of every fragment, on the merged sample axis
@@ -180,6 +195,7 @@ export function mergeEcg(recs, opts) {
     int16: out,
     fs,
     gaps,
+    unmeasuredGaps,
     overlaps,
     clockResyncs,
     t0Ms: recs[0].t0Ms,
