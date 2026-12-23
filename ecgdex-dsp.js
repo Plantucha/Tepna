@@ -3624,8 +3624,11 @@
      stamps. A step of more than 1 s between two rows is a hole, and NaN rows fill it, never 0. A
      shorter step stays as it is: a host stamp carries arrival jitter of up to about 0.2 s, and a
      grid that followed the jitter would add rows that no device lost.
-     A stream with no hole comes back as the SAME array, so nothing moves on it. Hole rows carry no
-     stamp, so a second call finds no hole and changes nothing. A step past the longest span this node
+     SHORT LOSSES ADD UP (Tern #20159). 300 losses of 0.72 s each stay below that limit and move the
+     end of a night by 216 s, and a true rate of 24.9 Hz read as 25 does the same with no loss. So
+     `_accSum` then compares the time between the first and the last stamp with the rows between them.
+     A stream with no hole and an agreeing sum comes back as the SAME array, so nothing moves on it.
+     Hole rows carry no stamp, so a second call finds no hole and changes nothing. A step past the longest span this node
      accepts is no hole in a night: the rows after it have no place, and they are not laid out. */
   const ACC_HOLE_MS = 1000;
   const _ACC_HOLE_ROW = Object.freeze({ tsMs: null, x: NaN, y: NaN, z: NaN });
@@ -3646,7 +3649,51 @@
       }
       if (out) out.push(acc[i]);
     }
-    return out || acc;
+    return _accSum(out || acc, fs);
+  }
+
+  /* The second test of `_accGrid`. Within ACC_SUM_MS (one tenth of an epoch) it does nothing: a usual
+     crystal error must not add rows to a clean night. Past it, a row more than 1 s late against its
+     stamp gets NaN rows before it, and a row more than 1 s early is left out. Every shift that remains
+     is below 1 s, so a second call changes nothing. `_gridSum` carries both counts.
+     A stamp that steps BACK by more than 1 s is a clock that was set, not a surplus of rows: the rows
+     after it keep their order, and none is left out for it. */
+  const ACC_SUM_MS = 30000;
+  function _accSum(acc, fs) {
+    const step = 1000 / fs;
+    let first = -1,
+      last = -1;
+    for (let i = 0; i < acc.length && first < 0; i++) if (Number.isFinite(acc[i].tsMs)) first = i;
+    for (let i = acc.length - 1; i > first && last < 0; i--) if (Number.isFinite(acc[i].tsMs)) last = i;
+    if (first < 0 || last < 0) return acc;
+    if (Math.abs(acc[last].tsMs - acc[first].tsMs - (last - first) * step) <= ACC_SUM_MS) return acc;
+    const out = acc.slice(0, first);
+    let zero = acc[first].tsMs - first * step, // the stamp of grid row 0
+      prev = null,
+      added = 0,
+      leftOut = 0;
+    for (let i = first; i < acc.length; i++) {
+      const t = acc[i].tsMs;
+      if (Number.isFinite(t)) {
+        if (prev != null && prev - t > ACC_HOLE_MS) zero += t - prev - step;
+        prev = t;
+        const late = t - (zero + out.length * step);
+        if (late < -ACC_HOLE_MS) {
+          leftOut++;
+          continue;
+        }
+        if (late > ACC_HOLE_MS)
+          for (let n = Math.round(late / step); n > 0; n--) {
+            out.push(_ACC_HOLE_ROW);
+            added++;
+          }
+      }
+      out.push(acc[i]);
+    }
+    if (!added && !leftOut) return acc;
+    for (const k of ['_blankSpans', '_accFsSource']) if (acc[k] !== undefined) out[k] = acc[k];
+    /** @type {any} */ (out)._gridSum = { rowsAdded: added, rowsLeftOut: leftOut };
+    return out;
   }
 
   function epochMotion(deviceACC, accFs, ecgT0Ms, durSec, epochs, accFsSource) {
@@ -7371,7 +7418,8 @@
     /* REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17). Present only when the stream has a hole,
        so a file with no hole keeps its bytes. `refused` names the epochs that too few rows reached. */
     let motionCoverage = null;
-    if (N > nRows && epochs && epochs.length) {
+    const gridSum = /** @type {any} */ (deviceACC)._gridSum || null;
+    if ((N > nRows || gridSum) && epochs && epochs.length) {
       const refused = [];
       let seen = 0,
         want = 0;
@@ -7384,7 +7432,7 @@
         want += s1 - s0;
         if (!motionByTMin || !motionByTMin.has(e.tMin.toFixed(1))) refused.push(e.tMin);
       }
-      motionCoverage = { observedPct: +((100 * seen) / want).toFixed(1), refused, reason: 'low-acc-coverage' };
+      motionCoverage = { observedPct: +((100 * seen) / want).toFixed(1), refused, reason: 'low-acc-coverage', ...(gridSum || {}) };
     }
 
     // ── Feature 3: sleep-stage consensus (ACC motion vote vs the stage series) ──
@@ -12201,6 +12249,10 @@
       out.timeseries = {
         // The share of the night that the strap rows cover. Present only when rows are absent inside the stream.
         ...(r._accEx && r._accEx.motionCoverage ? { motionObservedPct: r._accEx.motionCoverage.observedPct } : {}),
+        // The rows that the sum of the stamps added or left out. Present only when that test acted.
+        ...(r._accEx && r._accEx.motionCoverage && r._accEx.motionCoverage.rowsAdded != null
+          ? { motionRowsAdded: r._accEx.motionCoverage.rowsAdded, motionRowsLeftOut: r._accEx.motionCoverage.rowsLeftOut }
+          : {}),
         doc: 'Per-5-min-epoch aggregates — the primary cross-node feed (posture rides on epochs[].position; motionIndex = chest-ACC activity, night-normalised median→0 p95→100, null where the ACC did not observe that epoch; vlf·lf·hf·totalPower are absolute band powers in ms² on ONE scale, mirroring the night-level frequency block, so tp = vlf+lf+hf holds per epoch and a consumer can form VLF/LF or normalized units without a collapsed denominator — lfhf alone cannot see the VLF band where CVHR lives).',
         // §D2: the internal epoch already carried `resp` (ls.respRate) — this map dropped it, so no
         // per-epoch respiration ever reached the bus. It is the per-epoch series any cross-node

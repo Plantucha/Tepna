@@ -126948,7 +126948,9 @@
         T0 = Date.UTC(2026, 0, 1, 22),
         MIN = 180;
       // Motion for 10 min from 15, 75 and 150 min; a chest breath of 15 a minute; the holes in minutes.
-      var night = function (from, to) {
+      // `rate` is the true rate of the strap; with `lose`, 0.7 s of rows go missing in every 30 s.
+      var night = function (from, to, rate, lose) {
+        var R = rate || FS;
         var a = 7,
           rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'],
           ep = [];
@@ -126956,13 +126958,14 @@
           a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
           return a / 4294967296 - 0.5;
         };
-        for (var i = 0; i < MIN * 60 * FS; i++) {
-          var m = i / FS / 60,
+        for (var i = 0; i < MIN * 60 * R; i++) {
+          var m = i / R / 60,
             amp = (m >= 15 && m < 25) || (m >= 75 && m < 85) || (m >= 150 && m < 160) ? 250 : 1.2,
-            z = 1000 + 20 * Math.sin((2 * Math.PI * i) / FS / 4) + rnd() * amp,
+            z = 1000 + 20 * Math.sin((2 * Math.PI * i) / R / 4) + rnd() * amp,
             x = rnd() * amp;
           if (m >= from && m < to) continue;
-          rows.push(new Date(T0 + (i * 1000) / FS).toISOString().slice(0, 23) + ';' + (800000000000000000n + BigInt((i * 1e9) / FS)) + ';' + x.toFixed(2) + ';0;' + z.toFixed(2));
+          if (lose && i % (30 * FS) >= 30 * FS - 7) continue;
+          rows.push(new Date(T0 + (i * 1000) / R).toISOString().slice(0, 23) + ';' + (800000000000000000n + BigInt(Math.round((i * 1e9) / R))) + ';' + x.toFixed(2) + ';0;' + z.toFixed(2));
         }
         for (var e = 0; e < MIN; e += 5) ep.push({ tMin: e });
         var p = D.parseDeviceACC(rows.join('\n'));
@@ -127001,6 +127004,41 @@
       T.eq('the card keeps its posture and its breathing rate', [ten.an.posture, Math.round(ten.an.respRate)].join(' '), 'Supine 15');
       T.ok('…and no motion point is NaN', ten.an.motionSeries.length > 0 && ten.an.motionSeries.every((p) => Number.isFinite(p.y)));
       T.eq('the recorded minutes count rows, not the hole', [ten.ex.durMin, ten.an.durMin, ten.an.nSamples].join(' '), '170 170 102000');
+
+      /* Losses below the 1 s limit, and a true rate that is not the rate of the file (Tern #20159). */
+      var at = function (v) {
+        return [Math.round(v.ex.motionByTMin.get('145.0') / 10), Math.round(v.ex.motionByTMin.get('150.0') / 10)].join(' ');
+      };
+      var short = night(0, 0, FS, true),
+        slow = night(0, 0, 9.9),
+        fast = night(0, 0, 10.1),
+        near = night(0, 0, 9.98);
+      T.eq('ANTI-VACUITY · the parser reads each file at 10 Hz', [short.fs, slow.fs, fast.fs, near.fs, short.n].join(' '), '10 10 10 10 105480');
+      T.eq('360 losses of 0.7 s · motion of 150 min stays there', at(short) + ' | ' + short.hot, '0 10 | ' + WANT);
+      T.eq('a true rate of 9.9 Hz · motion of 150 min stays there', at(slow) + ' | ' + slow.hot, '0 10 | ' + WANT);
+      T.eq('a true rate of 10.1 Hz · motion of 150 min stays there', at(fast) + ' | ' + fast.hot, '0 10 | ' + WANT);
+      var sum = function (v) {
+        var c = v.ex.motionCoverage;
+        return c ? [c.rowsAdded, c.rowsLeftOut] : null;
+      };
+      // 7 rows are lost after the last stamp, and a rest of up to 1 s (10 rows) stays.
+      T.ok('the losses come back as added rows, none left out', sum(short) && Math.abs(sum(short)[0] - 2520) <= 17 && sum(short)[1] === 0, JSON.stringify(sum(short)));
+      T.ok('the slow rate adds rows, none left out', sum(slow) && Math.abs(sum(slow)[0] - 1080) <= 20 && sum(slow)[1] === 0, JSON.stringify(sum(slow)));
+      T.ok('the fast rate leaves rows out, none added', sum(fast) && sum(fast)[0] === 0 && Math.abs(sum(fast)[1] - 1080) <= 20, JSON.stringify(sum(fast)));
+      // The surface: the export states both counts, and only when this test acted.
+      var out = function (v) {
+        var r = { t0Ms: T0, durSec: MIN * 60, durMin: MIN, epochs: [{ tMin: 0 }, { tMin: 5 }], nn: [], tt: [], events: [], stages: [], _accEx: v.ex };
+        var ts = D.buildNodeExport(r, { rich: true }).timeseries;
+        return JSON.stringify([ts.motionObservedPct != null, ts.motionRowsAdded, ts.motionRowsLeftOut]);
+      };
+      T.eq('the export states the counts of a changed file', [out(short), out(fast)].join(' '), JSON.stringify([true].concat(sum(short))) + ' ' + JSON.stringify([true].concat(sum(fast))));
+      T.eq('control · the export of the 1 s hole and of a clean file states none', [out(ten), out(whole)].join(' '), '[true,null,null] [false,null,null]');
+      T.eq('control · a rate error below 30 s in the file adds no row and no note', near.ex.motionCoverage, null);
+      T.eq('control · the 1 s hole alone reports no sum', ten.ex.motionCoverage.rowsAdded, undefined);
+      // A clock that was set back by 5 min is no surplus of rows: none is left out.
+      var set = [];
+      for (var q = 0; q < 60 * 60 * FS; q++) set.push({ tsMs: T0 + q * 100 - (q >= 30 * 60 * FS ? 300000 : 0), x: 0, y: 0, z: 1000 });
+      T.eq('a stamp set back by 5 min leaves no row out', D.accExtras(set, FS, T0, 3600, [{ tMin: 0 }, { tMin: 55 }], []).motionCoverage, null);
     });
 
     /* ════ ECGDex motion vote — a night with no movement range gives no vote (Tern #19855) ════
