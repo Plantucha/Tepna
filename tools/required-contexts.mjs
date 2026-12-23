@@ -118,6 +118,26 @@ export function compare(read) {
   return pairs;
 }
 
+/* What a list of rules requires, over EVERY `required_status_checks` rule in it. GitHub returns one
+   rule for each ruleset that covers the branch, and it holds a merge on all of them. A reader that
+   takes the first rule never sees the contexts of the second. `strict` is true when one rule asks for
+   an up-to-date branch, false when each rule that states it says no, and null when no rule states it.
+   A list that cannot be read throws: an unreadable rule is not a rule that requires nothing. */
+export function requiredChecks(rules) {
+  if (!Array.isArray(rules)) throw new TypeError('the ruleset read holds no list of rules');
+  const contexts = new Set();
+  let strict = null;
+  for (const rule of rules) {
+    if (rule?.type !== 'required_status_checks') continue;
+    const list = rule.parameters?.required_status_checks;
+    if (!Array.isArray(list)) throw new TypeError('a required_status_checks rule holds no list of checks');
+    for (const c of list) if (c?.context) contexts.add(c.context);
+    const s = rule.parameters.strict_required_status_checks_policy;
+    if (typeof s === 'boolean') strict = strict === true || s;
+  }
+  return { contexts: [...contexts], strict };
+}
+
 /* The OPTIONAL live leg. No `gh`, no auth, no network → NOT_RUN with the reason, never PASS. */
 export function readLive(run = defaultGh) {
   let out;
@@ -133,13 +153,14 @@ export function readLive(run = defaultGh) {
   } catch {
     return { status: 'NOT_RUN', contexts: null, reason: 'the ruleset read returned no JSON' };
   }
-  const ctx = [];
-  for (const rule of parsed.rules || []) {
-    if (rule.type !== 'required_status_checks') continue;
-    for (const c of rule.parameters?.required_status_checks || []) if (c.context) ctx.push(c.context);
+  let ctx;
+  try {
+    ctx = requiredChecks(parsed?.rules ?? []).contexts;
+  } catch (e) {
+    return { status: 'NOT_RUN', contexts: null, reason: e.message };
   }
   if (ctx.length === 0) return { status: 'NOT_RUN', contexts: null, reason: 'the ruleset named no required status check — a read that examined nothing' };
-  return { status: 'READ', contexts: [...new Set(ctx)].sort(), reason: null };
+  return { status: 'READ', contexts: ctx.sort(), reason: null };
 }
 
 function defaultGh() {
@@ -329,6 +350,11 @@ export function selftest() {
   t(live.status === 'NOT_RUN' && /no JSON/.test(live.reason), 'a non-JSON read is NOT_RUN');
   live = readLive(() => JSON.stringify({ rules: [{ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'biome' }, { context: 'test' }] } }] }));
   t(live.status === 'READ' && live.contexts.join(',') === 'biome,test', 'a real ruleset read yields its own contexts');
+
+  live = readLive(() => JSON.stringify({ rules: ['test', 'biome'].map((context) => ({ type: 'required_status_checks', parameters: { required_status_checks: [{ context }] } })) }));
+  t(live.status === 'READ' && live.contexts.join(',') === 'biome,test', 'a second rule adds its contexts to the live read');
+  t(readLive(() => '{"rules":[{"type":"required_status_checks"}]}').status === 'NOT_RUN', 'a rule with no list of checks is NOT_RUN');
+  t(readLive(() => 'null').status === 'NOT_RUN' && readLive(() => '{"rules":{}}').status === 'NOT_RUN', 'a read with no list of rules is NOT_RUN');
 
   res = evaluate({ read: readCopies(copies, '', rd), live });
   t(res.status === 'PASS' && res.verdict.result.live === 'READ', 'copies agreeing with a read ruleset PASS');

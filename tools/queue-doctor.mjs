@@ -46,6 +46,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
+import { requiredChecks } from './required-contexts.mjs';
 
 /* Minutes a PR must have been BEHIND-and-green before the doctor touches it. Not noise tolerance —
    it is the window in which the PR's OWNER might be mid-rebase locally. Acting sooner would race a
@@ -622,12 +623,13 @@ export function probeMerge(number, headOid, baseRef, run = git) {
   }
 }
 
-function requiredContexts() {
+const liveRules = () => {
+  const repo = JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner'])).nameWithOwner;
+  return JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
+};
+export function requiredContexts(rules = liveRules) {
   try {
-    const repo = JSON.parse(gh(['repo', 'view', '--json', 'nameWithOwner'])).nameWithOwner;
-    const rules = JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
-    const r = rules.find((x) => x.type === 'required_status_checks');
-    const list = r ? r.parameters.required_status_checks.map((c) => c.context) : [];
+    const list = requiredChecks(rules()).contexts;
     return list.length ? list : null; // an EMPTY required set is indistinguishable from a failed read
   } catch {
     return null;
