@@ -185496,6 +185496,7 @@
             ch_vei: '>' + B.d_vei.good,
             ch_sd1sd2_ratio: B.d_sd1_sd2.lo + '–' + B.d_sd1_sd2.hi,
             ch_cai: '>' + B.d_cai.good + ' good · ' + B.d_cai.warn + '–' + B.d_cai.good,
+            ch_vlf_hf_sai: 'VLF/HF ≥' + B.d_vlf_hf.warn,
             ch_bap: 'below ' + B.d_bap.good
           };
           T.eq(
@@ -185515,7 +185516,7 @@
             'page captions · Baevsky has no square and the table limits',
             siCaps.length === 2 &&
               siCaps.every(function (c) {
-                return c.indexOf('AMo50 / (2 × Mode × MxDMn)') >= 0 && c.indexOf('<' + B.d_si.good) >= 0 && (c.indexOf('stress') < 0 || c.indexOf('>' + B.d_si.warn) >= 0);
+                return c.indexOf('AMo50 / (2 × Mode × MxDMn)') >= 0 && c.indexOf('<' + B.d_si.good) >= 0 && (c.indexOf('stress') < 0 || c.indexOf('stress ≥' + B.d_si.warn) >= 0);
               }),
             siCaps.join(' | ')
           );
