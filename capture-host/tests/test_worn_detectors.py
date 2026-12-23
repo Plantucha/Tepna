@@ -764,3 +764,9 @@ def test_muse_a_session_with_no_electrode_sample_leaves_the_light_to_vote_alone(
     assert w.votes()[1] == ("muse-light-level", False, None)
     worn, why = _muse_verdict(w)
     assert worn is False and f"under {telemetry.MUSE_EEG_MIN_N} samples" in why
+
+
+def test_a_new_window_has_seen_no_sample():
+    """The two marks are booleans from the start: `False`, and not an absent value."""
+    w = telemetry.MuseWearWindow()
+    assert w._saw_eeg is False and w._saw_light is False

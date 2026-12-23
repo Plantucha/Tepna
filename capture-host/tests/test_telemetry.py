@@ -6,6 +6,7 @@
 # the fabricated-absence guards); the async subscribe/SSE path needs a loop and is left to the runtime.
 # telemetry.py is PURE (asyncio stdlib only, no bleak) — was 0% covered.
 
+import re
 import telemetry
 from tests._srcscan import module_source
 
@@ -177,6 +178,7 @@ def test_push_broadcasts_msg_with_correct_shape_to_subscriber():
     assert msg["stream"] == "spo2" and msg["fs"] == 1
     assert msg["v"] == [97.0, 98.0] and msg["chans"] == 1
     assert len(msg["t"].split(":")) == 3  # HH:MM:SS wall-clock stamp present
+    assert re.fullmatch(r"[0-2]\d:[0-5]\d:[0-6]\d", msg["t"]), msg["t"]
 
 
 def test_full_subscriber_queue_drops_oldest_keeps_newest():
@@ -736,3 +738,46 @@ def test_an_unregistered_stream_starts_its_gaps_again(monkeypatch):
     assert _observed(bus) is None
     push_after(4.0)
     assert _observed(bus) == {"n": 1, "medianS": 4.0, "p99S": 4.0, "maxS": 4.0}
+
+
+# ── the edges of the bus (the mutation run of this change) ───────────────────────────────────────
+def test_the_default_ring_holds_12_seconds():
+    bus = telemetry.TelemetryBus()
+    bus.push("ecg", list(range(2000)), fs=130)
+    assert len(bus.snapshot("ecg")["v"]) == 12 * 130
+
+
+def test_the_observed_median_is_the_middle_gap(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    for gap in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0):
+        push_after(gap)
+    assert _observed(bus) == {"n": 6, "medianS": 4.0, "p99S": 6.0, "maxS": 6.0}
+
+
+def test_the_observed_gaps_are_published_to_the_millisecond(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    for gap in (0.12345, 0.61234, 0.91234):
+        push_after(gap)
+    assert _observed(bus) == {"n": 3, "medianS": 0.612, "p99S": 0.912, "maxS": 0.912}
+
+
+def test_an_unregister_of_a_stream_that_was_never_declared_is_no_error():
+    bus = telemetry.TelemetryBus()
+    bus.unregister("never_declared")
+    assert "never_declared" not in {m["key"] for m in bus.meta()}
+
+
+def test_an_unregistered_stream_starts_its_rate_and_its_active_mark_again(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(1.0)
+    row = {r["key"]: r for r in bus.meta()}["o2pletha"]
+    assert row["active"] is True and row["effFs"] == 1.0
+    bus.unregister("o2pletha")
+    bus.register("o2pletha", "Raw pleth A (O2Ring)", "raw", 0, chans=1, device="Ring", quiet_s=_QUIET)
+    assert {r["key"]: r for r in bus.meta()}["o2pletha"]["active"] is False
+    push_after(1.0)
+    row = {r["key"]: r for r in bus.meta()}["o2pletha"]
+    assert row["active"] is True and row["effFs"] is None, "one push after the register spans no interval"
