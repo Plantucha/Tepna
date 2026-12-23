@@ -44,7 +44,7 @@
     <div class="sec-num">01 — WHAT IT'S FOR</div>
     <h2 class="sec-h">The integration centre</h2>
     <p class="sec-d">Read the suite as a reflex arc: <b>receptors → relay → integration → insight</b>. The Integrator is the <b>integration</b> stage — afferent signals converge and become a single percept. It depends only on the CORE <b>export contract</b>, never on any node’s internals, so nodes stay independent and standalone.</p>
-    <div class="callout frozen"><span class="ci">🧠</span><div><b>It fuses; it never senses.</b> The Integrator computes no number from a raw signal. It consumes what receptors emit onto the Ganglior bus and weaves them together — cross-signal work that is the Integrator’s job, never a node’s.</div></div>
+    <div class="callout frozen"><span class="ci">🧠</span><div><b>It fuses; it never senses.</b> The Integrator reads no device file. It consumes what receptors emit onto the Ganglior bus — events, summaries and the series inside an export — and weaves them together — cross-signal work that is the Integrator’s job, never a node’s.</div></div>
   </section>
 
   <!-- 02 THE WIRING -->
@@ -60,6 +60,14 @@
               <div class="fc-top"><span class="fname">integrator-dsp.js</span><span class="ftag">DSP</span></div>
               <div class="fdesc">The fusion core: parse + normalize every node’s ganglior.node-export, time-align events on the shared floating clock, and run per-signal authority fusion (effConf = conf × sqi). Accepts the bus name and its <code>fascia</code> alias. No DOM — pure data.</div>
             </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">integrator-tch.js</span><span class="ftag">DSP</span></div>
+              <div class="fdesc">The three-cornered hat: from three estimators of one quantity it recovers each sensor’s own error variance with no reference. No DOM — pure data.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">event-coupling.js</span><span class="ftag">DSP · shared</span></div>
+              <div class="fdesc">The cross-node event-coupling primitive: it tests whether one node’s events come before another node’s events. Loaded before the fusion core.</div>
+            </div>
         </div>
       </div>
       <div class="flow-row" style="--lc:var(--L-core)">
@@ -70,8 +78,12 @@
               <div class="fdesc">The frozen physiology kernel — one source of truth for every cross-fleet threshold, plus a content-derived hash stamped into each export so two bundles built on different rulebooks can’t silently “agree” when fused.</div>
             </div>
             <div class="fcard">
+              <div class="fc-top"><span class="fname">clock.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">The one clock parser (<code>DexClock</code>): <code>parseTimestamp</code>, <code>tzOffset</code> and the formatters. It loads before <code>integrator-dsp.js</code>, which takes aliases of it.</div>
+            </div>
+            <div class="fcard">
               <div class="fc-top"><span class="fname">ganglior-provenance.js</span><span class="ftag">Core · shared</span></div>
-              <div class="fdesc">Loaded first — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
+              <div class="fdesc">Loads before the DSP files — installs the read-hook that makes every export attributable to the exact code + inputs that produced it (the <code>buildHash</code> provenance stamp). 100% local.</div>
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">metric-registry.js</span><span class="ftag">Core · shared</span></div>
@@ -101,7 +113,7 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">integrator-app.js</span><span class="ftag">App · glue</span></div>
-              <div class="fdesc">Glue: drag-drop + picker ingest, dedupe, run fusion, render, and export / write-back of producer-side correlations to a peer node’s reserved slot. Wiring only — no DOM construction.</div>
+              <div class="fdesc">Glue: drag-drop + picker ingest, dedupe, run fusion, render, and export. The fusion export file carries the glucose–autonomic correlation in a <code>handshakes</code> block; no node reads that block today. Wiring, plus the export bar that it builds.</div>
             </div>
         </div>
       </div>
@@ -115,7 +127,7 @@
         </div>
       </div>
     </div>
-    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract, verbatim.</b> The Integrator mirrors <code>parseTimestamp</code> / <code>fmtClock</code> locally and aligns every node on floating wall-clock <code>tMs</code> read back with <code>getUTC*</code> — the one thing that makes cross-node simultaneity hold without any node sharing a timezone.</div></div>
+    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract, verbatim.</b> The Integrator takes <code>parseTimestamp</code> / <code>fmtClock</code> from the shared <code>clock.js</code> and aligns every node on floating wall-clock <code>tMs</code> read back with <code>getUTC*</code> — the one thing that makes cross-node simultaneity hold without any node sharing a timezone.</div></div>
   </section>
 
   <!-- 03 HOW IT'S ACHIEVED -->
@@ -125,10 +137,10 @@
     <p class="sec-d">Fusion runs in two orthogonal planes: <b>same-night</b> (align and reconcile events recorded the same night) and <b>longitudinal</b> (date-join daily summaries across weeks). Both obey the same honesty rules — authority is per-signal and quality-gated, and confidence is never conflated with signal quality.</p>
     <div class="pipe">
         <div class="pstep"><div><h4>Drop the node exports</h4><p>Drag one or more ganglior.node-export JSON files (from OxyDex, ECGDex, PulseDex, …) onto the picker. Two or more from the same night is where fusion earns its keep.</p><div class="pf"><b>integrator-app.js → ingest + dedupe</b></div></div></div>
-        <div class="pstep"><div><h4>Normalize + stamp the clock</h4><p>Each export is parsed to a common NodeRec on floating wall-clock tMs, read back with getUTC* — so two devices that recorded the same minute align without sharing a timezone.</p><div class="pf"><b>integrator-dsp.js → parseTimestamp (mirrored)</b></div></div></div>
+        <div class="pstep"><div><h4>Normalize + stamp the clock</h4><p>Each export is parsed to a common NodeRec on floating wall-clock tMs, read back with getUTC* — so two devices that recorded the same minute align without sharing a timezone.</p><div class="pf"><b>integrator-dsp.js → parseTimestamp (from clock.js)</b></div></div></div>
         <div class="pstep"><div><h4>Time-align the events</h4><p>Events from different nodes are matched within a tolerance window (~120 s, configurable) so a desaturation and an autonomic surge that belong together are paired, not double-counted.</p><div class="pf"><b>runFusion({ toleranceSec })</b></div></div></div>
         <div class="pstep"><div><h4>Fuse by per-signal authority</h4><p>Authority is assigned per signal and quality-gated: the gold source yields to a clean backup when its own SQI trips. Confidence is attenuated by quality — effConf = conf × sqi — never collapsed into one number.</p><div class="pf"><b>integrator-dsp.js → per-signal authority</b></div></div></div>
-        <div class="pstep"><div><h4>Render + write back</h4><p>Same-night fusion, cross-signal couplings and the durable longitudinal trends are drawn; producer-side correlations are written back to a peer node’s reserved slot.</p><div class="pf"><b>integrator-render.js + integrator-longitudinal.js</b></div></div></div>
+        <div class="pstep"><div><h4>Render + export</h4><p>Same-night fusion, cross-signal couplings and the durable longitudinal trends are drawn; the fusion export file carries the producer-side correlation in a <code>handshakes</code> block, which no node reads today.</p><div class="pf"><b>integrator-render.js + integrator-longitudinal.js</b></div></div></div>
     </div>
   </section>
 
@@ -136,27 +148,27 @@
   <section class="sec">
     <div class="sec-num">04 — HOW MUCH TO TRUST IT</div>
     <h2 class="sec-h">Evidence is inherited, then composed</h2>
-    <p class="sec-d">The Integrator does not invent a grade — it <b>carries each node’s evidence badge through</b> so a validated dot looks identical post-fusion. Its own contributions (couplings, fused readiness, projections) sit lower on the ladder, honestly marked as composed rather than measured.</p>
+    <p class="sec-d">The Integrator does not invent a grade — it <b>carries each node’s evidence badge through</b> so a validated dot looks identical post-fusion. Its own contributions carry their own grade: a plain count over node output is Measured, and a cross-signal inference sits lower on the ladder.</p>
     <div class="evladder">
         <div class="evrow empty">
           <span class="evname"><span class="ev ev-measured big"></span><b>Measured</b></span>
-          <span class="exs">(none) — the Integrator computes nothing from raw signal; it fuses node outputs</span>
+          <span class="exs">Its own coverage counts — matched desaturations ÷ all desaturations in the overlap, and the overlap coverage — plus the heart rate that each node reports</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-validated big"></span><b>Validated</b></span>
-          <span class="exs">Pass-through of each node’s validated metrics — provenance + evidence badge preserved</span>
+          <span class="exs">Pass-through of each node’s validated metrics — provenance + evidence badge preserved · the AHI that a device scored itself</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-emerging big"></span><b>Emerging</b></span>
-          <span class="exs">Cross-signal couplings · AHI↔ODI concordance · autonomic-recovery ↔ ODI-4 trend</span>
+          <span class="exs">Desaturation ⟷ autonomic-surge corroboration · cross-device HRV consensus · breathing rate from ECG or motion</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
-          <span class="exs">Same-night fused readiness · multi-node confidence weighting</span>
+          <span class="exs">Positional apnea · cross-site HRV consensus · three-cornered-hat sensor error · periodic breathing · cross-night couplings</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
-          <span class="exs">Multi-week longitudinal projections across nodes</span>
+          <span class="exs">Glucose ⟷ autonomic night-to-night association · sleep-stage disagreement · unreconciled sleep/wake · the pseudo three-cornered hat (a corner with no per-sample clock)</span>
         </div>
     </div>
   </section>
