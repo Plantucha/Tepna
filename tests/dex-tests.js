@@ -182979,7 +182979,13 @@
           'a different digest is a guard',
           'a record count below 90 is a guard',
           'a run needs the two stamp files',
-          'different code is named, file by file'
+          'different code is named, file by file',
+          'a file with the right bytes is not named, and the other file is',
+          'the count of records is the count of files with two belts, and a record whose belt path throws is no row',
+          'each throw of the belt path is in the count of records with no reference, with 60 characters of its text',
+          'a limit stops the read after that count of records and gives no digest and no file count',
+          'the smoke line holds counts and no text of an error',
+          'the counts of no rate name the error of a pulse path, and a row with a rate is in no count'
         ];
         var r = probe('tools/breathing-rate-round2.mjs', ['--selftest'], { timeoutMs: 120000 });
         T.eq('tools/breathing-rate-round2.mjs --selftest exits 0', r.status, 0);
