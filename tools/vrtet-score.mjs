@@ -136,11 +136,13 @@ export const MIN_RATE_BLOCKS = 5;
 export const MAX_RATE_DIFF = 0.05;
 export const rateDiff = (fsMeasured, fsStated) => (Number.isFinite(fsMeasured) && Number.isFinite(fsStated) && fsStated > 0 ? Math.abs(fsMeasured - fsStated) / fsStated : null);
 /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. It is the rule of the shipped
-   parser (`_accBlockRate` in ecgdex-dsp.js at e003921d2, which the node does not export), written
-   again here. The rate of a block is the count of its kept steps divided by their sum. A step above
-   two median steps of the block is a loss, and the rule leaves it out. On host stamps (`onDevice`
-   false) such a step must also be longer than 0.5 s, because the jitter of arrival makes long steps.
-   A stamp that steps back starts a new block, and a row with no stamp counts as a row. */
+   parser (`_accBlockRate` in ecgdex-dsp.js at fcd8a5395, which the node does not export), written
+   again here. The rate of a block is the count of its kept steps divided by their sum. A longer step
+   is a loss, and the rule leaves it out. On the clock of the device (`onDevice` true) the limit is 1.5
+   median steps, because one lost row makes a step of two. On host stamps the limit is two median
+   steps, and the step must also be longer than 0.5 s: the jitter of arrival makes long steps. A step
+   back makes the sum smaller, so the rule leaves it out above the same floor (0 and 0.5 s). A stamp
+   before the start of its block starts a new block, and a row with no stamp counts as a row. */
 export const HOST_LOSS_FLOOR_MS = 500;
 export function blockRate(rows, onDevice = false) {
   const rates = [];
@@ -151,11 +153,11 @@ export function blockRate(rows, onDevice = false) {
     prev = -1;
   const close = () => {
     const per = dt.map((d, k) => d / n[k]).sort((a, b) => a - b);
-    const lim = 2 * per[per.length >> 1];
+    const lim = (onDevice ? 1.5 : 2) * per[per.length >> 1];
     let count = 0,
       sum = 0;
     for (const [k, d] of dt.entries()) {
-      if (lim > 0 && d > floorMs && d / n[k] > lim) continue;
+      if (d < 0 ? -d > floorMs : lim > 0 && d > floorMs && d / n[k] > lim) continue;
       count += n[k];
       sum += d;
     }
@@ -990,6 +992,36 @@ export function selftest() {
     'a night with 0.9 s lost in each 5 s is not refused, and its 6 wake epochs stay',
     nLoss.refused === null && tLoss.a === 6 && tLoss.b === 0 && tLoss.c === 0,
     `${nLoss.refused} ${JSON.stringify(tLoss)}`
+  );
+  /* One row lost in each 100 (board #20318), with exact stamps: a step of two median steps. */
+  const exact = Array.from({ length: 6000 }, (_, i) => ({ tsMs: 1700000000000 + (i * 1000) / 25.35 }));
+  const oneLost = exact.filter((_, i) => i % 100 !== 50);
+  ok(
+    'with one row lost in each 100 the rate stays 25.35 on the clock of the device, and on host stamps it is lower',
+    near(blockRate(oneLost, true), 25.35, 0.005) && near(blockRate(oneLost, false), 25.05, 0.05),
+    `${blockRate(oneLost, true)} ${blockRate(oneLost, false)}`
+  );
+  /* A stamp that steps back inside a block (board #20328): each row after the step is `backMs` early. */
+  const back = (backMs) => exact.map((r, i) => ({ tsMs: r.tsMs - Math.floor((r.tsMs - 1700000000000 - 2500) / 5000 + 1) * backMs }));
+  ok('with a step of 0.2 s back in each 5 s the rate stays 25.35 on the clock of the device', near(blockRate(back(200), true), 25.35, 0.02), `${blockRate(back(200), true)}`);
+  ok(
+    'with a step of 1 s back in each 5 s the rate stays 25.35 on host stamps, and a step of 0.4 s back makes it higher',
+    near(blockRate(back(1000), false), 25.35, 0.02) && blockRate(back(400), false) > 26,
+    `${blockRate(back(1000), false)} ${blockRate(back(400), false)}`
+  );
+  const parsedBack = realm.ECGDSP.parseDeviceACC(accText(back(200).map((r) => ({ tsMs: Math.round(r.tsMs), x: 0, y: 0, z: 1 }))), {});
+  ok(
+    '…and the parser of the node gives the same rate on the rows with the step back',
+    parsedBack != null &&
+      near(
+        parsedBack.accFs ?? parsedBack.fs,
+        blockRate(
+          back(200).map((r) => ({ tsMs: Math.round(r.tsMs) })),
+          true
+        ),
+        1e-9
+      ),
+    `${parsedBack && (parsedBack.accFs ?? parsedBack.fs)}`
   );
   /* On host stamps the rate of this night is 24.35, and its rows then find full slots. */
   const byClock = (onDevice) => voteNight(realm, { acc: lossy(200), fs: 25, durSec: o25.durSec, t0Ms: 1700000000000, onDevice });
