@@ -93,7 +93,7 @@
         <div class="pstep"><div><h4>Define the night</h4><p>A seeded config fixes the subject and the night’s severity, event mix, artifact and missingness. The same seed always produces the same night.</p><div class="pf"><b>mulberry32(seed) → night cfg</b></div></div></div>
         <div class="pstep"><div><h4>Build the master timeline</h4><p>One timeline of physiological events — apneas, desats, arousals, beat-to-beat RR — is generated on floating tMs. This is the single source of truth for every device.</p><div class="pf"><b>SYNTH.buildRR / event timeline</b></div></div></div>
         <div class="pstep"><div><h4>Render per device</h4><p>The timeline is rendered into each node’s native format: OxyDex 1 Hz CSV, PulseDex RR text, GlucoDex CGM CSV, HRVDex Welltory rows — and in the FULL lane, PPG + ECG waveforms.</p><div class="pf"><b>SYNTH.render* (reused everywhere)</b></div></div></div>
-        <div class="pstep"><div><h4>Emit ground truth</h4><p>Alongside the device files, a ground_truth_nightN.json records the planted respiratory events and the periodic breathing — the answer key the test, cohort and regression gates score against.</p><div class="pf"><b>→ uploads/synthetic/ground_truth_nightN.json</b></div></div></div>
+        <div class="pstep"><div><h4>Emit ground truth</h4><p>Alongside the device files, a ground_truth_nightN.json records the planted respiratory events and the periodic breathing, plus the fields ahiTarget, cpap and glucEvent — the answer key the test, cohort and regression gates score against.</p><div class="pf"><b>→ uploads/synthetic/ground_truth_nightN.json</b></div></div></div>
     </div>
   </section>
   <section class="sec">
@@ -107,7 +107,7 @@
       <div class="cat real"><div class="ct"><b>HRVDex — Welltory summary rows</b></div><p>Pre-computed daily HRV summary rows, the format HRVDex ingests.</p></div>
       <div class="cat sim"><div class="ct"><b>PpgDex — 176 Hz PPG (FULL lane)</b></div><p>An optical waveform on one representative window, so the real PPG beat detection + morphology run, not just intervals.</p></div>
       <div class="cat sim"><div class="ct"><b>ECGDex — int16 µV ECG (FULL lane)</b></div><p>A raw µV ECG rendered from the same RR beats, so Pan–Tompkins and morphology execute on real samples.</p></div>
-      <div class="cat gate"><div class="ct"><b>ground_truth_nightN.json</b></div><p>The planted-event answer key (respiratory events and periodic breathing) — what every gate diffs the detectors against.</p></div>
+      <div class="cat gate"><div class="ct"><b>ground_truth_nightN.json</b></div><p>The planted-event answer key (respiratory events and periodic breathing, plus ahiTarget, cpap and glucEvent) — what every gate diffs the detectors against.</p></div>
     </div>
   </section>
   <section class="sec">
