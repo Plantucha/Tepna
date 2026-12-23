@@ -124,7 +124,11 @@
        weight is absent like an unmeasured coverage: `weightAbsent` true and `lowQuality` null. */
     const measuredAny = items.map((x) => !metricsDef.length || metricsDef.some((m) => _safe(m.get(x.it)) != null));
     const wAbsent = wRaw.map((w, i) => w == null || !isFinite(w) || !measuredAny[i]);
-    const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
+    /* The floor belongs to a node that weighs by coverage. When `coverageWeighted` is false no item
+       has a share, so an absent weight fits as 1 and only the flag marks it (#18925): five rows at
+       40 with a count and five at 80 without one gave a mean of 41.9 for a true 60. */
+    const absentW = coverageWeighted ? W_FLOOR : 1;
+    const weights = wRaw.map((w, i) => (wAbsent[i] ? absentW : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
     /* ── per-metric weight (Tern batch 77 A4) ──
@@ -221,7 +225,7 @@
         const zSat = !!(M.baseline && M.baseline.zSaturated);
         const zTxt = zSat ? (z > 0 ? '≥ +' : '≤ −') + Math.abs(z) : (z > 0 ? '+' : '') + z;
         /* A2 — the baseline holds the PRIOR items, `n − 1`, never `n` (`baseline.window` says so). */
-        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-night baseline` });
+        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-${opts.unit || 'session'} baseline` });
       }
       if (M.change && M.change.significant)
         cand.push({
@@ -440,8 +444,9 @@
       const mn = env.metrics[id].n;
       if (mn != null && env.window) E(mn <= env.window.count, `metric "${id}" n ${mn} > window.count ${env.window.count}`);
     });
+    const absentWant = env.window && env.window.coverageWeighted === false ? 1 : _round(W_FLOOR, 3);
     ser.forEach((it, i) => {
-      if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      if (it.weightAbsent === true) E(it.weight === absentWant, `series[${i}] weightAbsent but weight ${it.weight} ≠ ${absentWant === 1 ? 'the uniform weight' : 'W_FLOOR'} ${absentWant}`);
     });
     ser.forEach((it, i) => {
       (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {

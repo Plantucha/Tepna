@@ -135,16 +135,23 @@
      the morning reading of the same day: the same two readings gave a different 7-day mean when
      only their time of day changed. With `carries`, a day keeps its latest row that carries the
      reading, and falls back to its latest row when none does. So the DAY count is the same with
-     or without it, and a window read with no `carries` is unchanged. */
+     or without it, and a window read with no `carries` is unchanged.
+
+     ONE CLASS OF ROW IN ONE WINDOW (#18900). SDNN grows with the record length (Task Force 1996,
+     10.1161/01.CIR.93.5.1043), so an 8 h row and a 5-minute row are different measurement units.
+     A window anchored on a spot row holds spot rows, and one anchored on an all-night row holds
+     all-night rows. Each count beside a value then counts that class. */
   function _dayWindow(arr, i, days, carries) {
     const out = [];
     const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
+    const allNight = _hrvIsAllNight(arr[i]);
     const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
       if (!isFinite(t)) continue;
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
+      if (_hrvIsAllNight(arr[j]) !== allNight) continue;
       const k = utcDayKey(t);
       const slot = kept.get(k);
       if (!slot) {
@@ -160,6 +167,16 @@
   }
   /* The readings the rolling pass takes, each stated ONCE: the window's tie-break and the filter
      that follows it must agree on what "carries a reading" means. */
+  /* The `days` calendar days BEFORE row `i`'s own day, each with a row that carries the reading. The
+     row's own day stays out, so a value is never inside the baseline that it is compared with. */
+  function _baselineDays(arr, i, days, carries) {
+    const own = arr[i] ? Math.floor(arr[i]._tMs / 86400000) : NaN;
+    return _dayWindow(arr, i, days + 1, carries).filter((x) => Math.floor(x._tMs / 86400000) < own && carries(x));
+  }
+  // Calendar days from the first stamp to the last, both counted (#18899): 08:00 to 21:00 the next day is 2.
+  function _calendarSpanDays(firstMs, lastMs) {
+    return Math.floor(lastMs / 86400000) - Math.floor(firstMs / 86400000) + 1;
+  }
   const _hasRmssd = (x) => x._rmssd > 0;
   const _hasSdnn = (x) => x._sdnn > 0;
   const _hasStress = (x) => Number.isFinite(x._stress);
@@ -826,7 +843,7 @@
       if (pat && allRows && allRows.length) {
         const fmt = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' });
         const pills = [
-          allRows.length + ' measurements over ' + (Math.round((allRows[allRows.length - 1]._tMs - allRows[0]._tMs) / 864e5) + 1) + ' days',
+          allRows.length + ' measurements over ' + _calendarSpanDays(allRows[0]._tMs, allRows[allRows.length - 1]._tMs) + ' days',
           fmt(allRows[0]._tMs) + ' – ' + fmt(allRows[allRows.length - 1]._tMs)
         ];
         // ANS-age auto-pill REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
@@ -1083,7 +1100,13 @@
       // equivalent per-metric subsets — value-identical to _hasSubj since the six are all-or-none.
       const _hasSubj = r._stress > 0 && r._energy > 0 && r._focus > 0 && r._coherence > 0 && r._sns > 0 && r._psns > 0;
       // Time-domain
-      r.d_cv_calc = r._sdnn && r._meanRR ? (r._sdnn / r._meanRR) * 100 : NaN;
+      /* Both operands go through the unit guard that the other readers of `_meanRR` use (#18898): a
+         `Mean RR` in seconds gave a CV of 5682 %. An SDNN of 0 is absent here, as in
+         `_hasSdnn`, so it gives no CV. */
+      const _cvU = typeof DexUnits !== 'undefined' && DexUnits ? DexUnits : null;
+      const _cvRR = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR).valueS : r._meanRR / 1000;
+      const _cvSd = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn).valueS : r._sdnn / 1000;
+      r.d_cv_calc = r._sdnn > 0 && r._meanRR > 0 && _cvRR > 0 ? (_cvSd / _cvRR) * 100 : NaN;
       r.d_rmssd_sdnn = _all(r._rmssd, r._sdnn) && r._sdnn ? r._rmssd / r._sdnn : NaN;
       r.d_se_div = _hasSubj ? Math.abs(r._stress - r._energy) : NaN;
       r.d_lnrmssd = r._rmssd > 0 ? Math.log(r._rmssd) : NaN;
@@ -1385,7 +1408,11 @@
         r.d_rmssd_delta_pct = NaN;
         return;
       }
-      const prev = arr[i - 1];
+      /* THE DAY BEFORE, NOT THE ROW BEFORE (#18896). A blank evening row hid the morning reading of
+         its own day. `_dayWindow` keeps the latest row of each day that carries an rMSSD, in the
+         class of row `i`. The first entry is the previous calendar day, or row `i`'s own day when
+         the previous day has no row; the day gap below refuses that second case. */
+      const prev = _dayWindow(arr, i, 2, _hasRmssd)[0] || arr[i - 1];
       /* §∅ — ONE LINE, TWO GUARDS, AND ONLY ONE OF THEM WORKED. `prev._rmssd > 0` correctly excludes
          an absent previous night (null > 0 is false). `!isNaN(r._rmssd)` does NOT exclude an absent
          CURRENT one: `isNaN(null)` is `isNaN(0)` — false — so null passed, and
@@ -1412,7 +1439,9 @@
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
       const _rmssd7rows = _dayWindow(arr, i, 7, _hasRmssd).filter((x) => !isNaN(x._rmssd) && x._rmssd > 0);
       const rmssd7 = _rmssd7rows.map((x) => x._rmssd);
-      const sdnn7 = _dayWindow(arr, i, 7, _hasSdnn)
+      /* The days BEFORE the row (#18897): a value inside its own sample of n has a z never below
+         -(n-1)/sqrt(n), so with 4 days the alert at -1.5 could not fire. */
+      const sdnn7 = _baselineDays(arr, i, 7, _hasSdnn)
         .map((x) => x._sdnn)
         .filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
       /* §∅ — `!isNaN(null)` is TRUE (null coerces to 0), so an ABSENT subjective Stress survived this
@@ -1437,14 +1466,21 @@
       /* ∅ — the coverage gate counts MEASURED READINGS. It counted day-rows (`window7.length`), so
          four rows with one reading passed it: the 7-day mean WAS that one reading, the ratio was
          exactly 1.00, and the hero read a green light from a baseline of one. `d_rmssd7_n` is the
-         count behind this ratio and behind the two rolling columns below; it is null when the
+         count behind the two rolling columns below; it is null when the
          window holds no reading, never a 0 that stands for a covered window. */
       r.d_rmssd7_n = rmssd7.length ? rmssd7.length : null;
       /* HQ-1 (252 F2) — the window holds no beat count, so each row weighs the same in the mean. This
          count states how many of the measured rows stated one. It annotates and sets no floor: a
          Welltory row states none, and its mean is still the mean of its readings. Null with no row. */
       r.d_rmssd7_beats_n = rmssd7.length ? _rmssd7rows.filter((x) => typeof x._beats === 'number' && isFinite(x._beats)).length : null;
-      r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && rmssd7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
+      /* THE BASELINE IS THE DAYS BEFORE THE ROW (#18897). The row sat inside its own mean, so a drop
+         of 15 % needed 19 % to reach the alert. The baseline is the 7 calendar days before the row's
+         day. Three of them publish the index: with the row, that is the four measured days of the
+         former gate. `d_ari_n` counts them; `d_rmssd7_n` still counts the window that ends today. */
+      const rmssdBase = _baselineDays(arr, i, 7, _hasRmssd).map((x) => x._rmssd);
+      const meanBaseRmssd = mean(rmssdBase);
+      r.d_ari_n = rmssdBase.length ? rmssdBase.length : null;
+      r.d_ari = r._rmssd > 0 && meanBaseRmssd > 0 && rmssdBase.length >= 3 ? r._rmssd / meanBaseRmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
          owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
@@ -1462,7 +1498,7 @@
       const meanSDNN7 = sdnn7.length ? sdnn7.reduce((a, b) => a + b, 0) / sdnn7.length : NaN;
       const stdSDNN7 = sdnn7.length > 1 ? std(sdnn7) : NaN;
       r.d_sdnn_z = r._sdnn > 0 && stdSDNN7 > 0 ? (r._sdnn - meanSDNN7) / stdSDNN7 : NaN; // Finding 1: an absent-SDNN row has no z (guard the row's OWN value, not just the baseline)
-      // L3 (Tern batch 119) — the count of measured SDNN days behind the z, in the shape of `d_rmssd7_n`
+      // L3 (Tern batch 119) — the count of measured baseline SDNN days behind the z, in the shape of `d_rmssd7_n`
       r.d_sdnn7_n = sdnn7.length ? sdnn7.length : null;
 
       // Stress autocorrelation lag-1 (14-day window)
@@ -1624,8 +1660,10 @@
     }
     if (windowDays < 999) {
       // Always anchor window to the last measurement in allRows (not morning-filtered subset)
-      const lastMs = allRows[allRows.length - 1]._tMs - (windowDays - 1) * 86400000;
-      rows = rows.filter((r) => r._tMs >= lastMs);
+      // The floor is a CALENDAR DAY, as in `_dayWindow` (#18895). An elapsed floor dropped the first day
+      // when the last reading came later in its day than the first one.
+      const floorDay = Math.floor(allRows[allRows.length - 1]._tMs / 86400000) - (windowDays - 1);
+      rows = rows.filter((r) => Math.floor(r._tMs / 86400000) >= floorDay);
     }
     return rows;
   }
@@ -1944,7 +1982,7 @@
         columnsAbsent: (rows && /** @type {any} */ (rows).columnsAbsent) || null,
         firstTMs: t0,
         lastTMs: last ? last._tMs : null,
-        spanDays: t0 != null && last ? Math.round((last._tMs - t0) / 864e5) + 1 : null,
+        spanDays: t0 != null && last ? _calendarSpanDays(t0, last._tMs) : null,
         /* SPARSE COVERAGE (DEEP-AUDIT-III §6.2). HRVDex declared no key `adaptEnvelopeNode` reads
            (`endEpochMs`/`durationMin`/`durationMs`/`durationSec`/`durSec`), so its window collapsed to a
            POINT at t0Ms: a 29-day export overlapped nothing, rendered "Excluded (no temporal overlap)",
