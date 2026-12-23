@@ -537,14 +537,15 @@ def stitch_31d(
         sidecars_path = os.path.join(tool_dir, SIDECARS_NAME)
         _write_json(sidecars_path, {"nights": nights, "sidecars": sidecars}, indent=2)
         manifests[tool] = manifest
-    # ONE run-time verdict beside the per-tool manifests: `checked` is the nights written, `excluded` the
-    # night directories left out, so the counts agree with what the stitch did.
-    _write_json(verdict_path, stitch_verdict(len(nights), left_out, max_nights), indent=2)
+    # ONE run-time verdict beside the per-tool manifests: `checked` is the nights that gave rows to at least
+    # one input, `excluded` every other night directory. A solid night whose files were all lost is not checked.
+    gave = {n for m in manifests.values() for entry in m["inputs"].values() for n in entry["contributing"]}
+    _write_json(verdict_path, stitch_verdict(len(gave), left_out + len(nights) - len(gave), max_nights), indent=2)
     return manifests
 
 
 def stitch_verdict(written: int, left_out: int, max_nights: int = 31, commit=None, at=None):
-    """The run's `tepna.verdict/1`: `checked` = nights written, `excluded` = night directories left out."""
+    """The run's `tepna.verdict/1`: `checked` = nights that gave rows, `excluded` = the other night directories."""
     import verdict as VD
 
     ok = written > 0
@@ -555,7 +556,7 @@ def stitch_verdict(written: int, left_out: int, max_nights: int = 31, commit=Non
         criterion={"name": "solid nights stitched", "threshold": 1, "unit": "nights", "direction": "gte"},
         result={"tools": list(TOOLS.keys()), "max_nights": max_nights, "gaps_are_null": True} if ok else None,
         evidence=["capture-host/stitch_31d.py", "capture-host/tests/test_stitch_31d.py"],
-        reason=None if ok else "no night directory carries a PASS solid-night verdict, so nothing was stitched",
+        reason=None if ok else "no night with a PASS solid-night verdict gave a data row, so nothing was stitched",
         tool=TOOL,
         commit=commit,
         at=at,
