@@ -416,8 +416,7 @@
   /* The rows that read the cut series. On a long record the composites read window medians, which never
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
-  const PD_WHOLE_ON_SHORT =
-    'ln(rMSSD)|Baevsky SI|Energy est|Focus est|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|EFC Readiness|ABS|Focus Effic|PNS Effic|OTR|VO₂ adj|VO₂max Est|Energy|SDNN Z|rMSSD vs baseline'.split('|');
+  const PD_WHOLE_ON_SHORT = 'ln(rMSSD)|Baevsky SI|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|ABS|PNS Effic|OTR|VO₂ adj|VO₂max Est|SDNN Z|rMSSD vs baseline'.split('|');
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -659,23 +658,13 @@
       psnsBal: +(1 / ratio).toFixed(3)
     };
   }
-  // Welltory-style composite estimates — calibrated to 30+ Welltory readings (least-squares)
-  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. These three used to reach a number from nulls: `energyEst`
-     1, `focusEst` 0 because `Math.log(0)` is −Infinity, and `cohEst` NaN — or 100 over a zero SD,
-     where `rm / 0` is Infinity. Each one is a published surface (`PulseDex._bare`), and a caller
-     outside this file cannot tell a fabricated 100 from a measured one. Each guards the arguments it
-     READS. The estimates of stress and of the HRV Score left on 2026-12-22 (#19919): each one was a
-     line on SDNN and rMSSD with no source. Do not bring them back. The two in-tree call sites keep their own
-     `_hrvRefused` arm: it names the refusal in `hrvReason`, and the suite pins its shape. */
+  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. `cohEst` used to reach a number from nulls: NaN, or
+     100 over a zero SD, where `rm / 0` is Infinity. It is a published surface (`PulseDex._bare`), and
+     a caller outside this file cannot tell a fabricated 100 from a measured one. The two in-tree call
+     sites keep their own `_hrvRefused` arm: it names the refusal in `hrvReason`, and the suite pins
+     its shape. The fitted-line estimates of stress, energy and focus left on 2026-12-22 (#19919,
+     #19931): each one was a line on SDNN and rMSSD with no source. Do not bring them back. */
   const _estOk = (v) => typeof v === 'number' && isFinite(v);
-  function energyEst(sd, rm) {
-    if (!_estOk(sd) || !_estOk(rm)) return null;
-    return Math.round(Math.max(0, Math.min(100, 1.27 + 0.4314 * sd + 0.485 * rm)));
-  } // R²=0.67 vs Welltory Energy(HRV)
-  function focusEst(sd, rm) {
-    if (!_estOk(sd) || sd <= 0) return null; // a zero SDNN has no logarithm, and no focus score
-    return Math.round(Math.max(0, Math.min(100, -67.51 + 31.94 * Math.log(sd))));
-  } // R²=0.45 vs Welltory Focus (SDNN-driven)
   function cohEst(rm, sd) {
     if (!_estOk(rm) || !_estOk(sd) || sd <= 0) return null; // `rm / 0` is Infinity, which used to clamp to a perfect 100
     return Math.round(Math.min(100, (rm / sd) * 100 * 0.7));
@@ -821,9 +810,6 @@
   // has no validity (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴; same standing rule that retired ANS Age and
   // the OxyDex/HRVDex BP projection: a metric that needs a "NOT a cuff" disclaimer does not earn a
   // surfaced card). Do not reintroduce — the render rows, CSV columns and result fields are gone too.
-  function efcIdx(en, fo, co) {
-    return en * 0.4 + fo * 0.3 + co * 0.3;
-  }
   function absIdx(ps, sn) {
     // Present-gate on the INPUTS, not on their sum: `null + null === 0` is falsy, which is exactly
     // how ansBalance's honest null became a fabricated "perfectly balanced" (DA-V §2.6 F16).
@@ -3551,13 +3537,10 @@
            (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
            composites compute from the median over the windows the run did not touch. The earlier
            form kept those windows, and a median over them held intervals this file manufactured.
-       Feeding null into the estimators fabricates: energyEst → 1, focusEst → 0,
-       cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
-       below) explains it. */
+       Feeding null into the estimators fabricates: cohEst → NaN, lnR → −Infinity. The composite
+       is null; the named hrvReason (exported below) explains it. */
     const _hrvRefused = cRm == null || cSd == null;
-    const energy = _hrvRefused ? null : energyEst(cSd, cRm),
-      focus = _hrvRefused ? null : focusEst(cSd, cRm),
-      coh = _hrvRefused ? null : cohEst(cRm, cSd);
+    const coh = _hrvRefused ? null : cohEst(cRm, cSd);
     const sdsdv = sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
@@ -3731,8 +3714,6 @@
          number that says so stayed inside the function. The window road publishes the MEDIAN window
          span, which is the span each admitted band median was drawn over. */
       specSpanSec: sp.spanSec,
-      energy,
-      focus,
       coherence: coh,
       sns: ans.sns,
       psns: ans.psns,
@@ -4116,8 +4097,6 @@
       ...(_pdEpochs.length ? { timeseries: { epochs: _pdEpochs } } : {}),
       // PZ-1 (257 F3) — the corrected-beat share travels with the scores it shaped.
       summary: {
-        energy: r.energy,
-        focus: r.focus,
         snsBal: r.snsBal,
         psnsBal: r.psnsBal,
         artifactPct: r.artifactPct ?? null
@@ -4307,8 +4286,6 @@
     lfHf,
     nu,
     ansBalance,
-    energyEst,
-    focusEst,
     cohEst,
     vo2Base,
     vo2Adj,
@@ -4316,7 +4293,6 @@
     altitudeVO2,
     periodicBreathingIndex,
     siCalc,
-    efcIdx,
     absIdx,
     linfit,
     dfaAlpha1,

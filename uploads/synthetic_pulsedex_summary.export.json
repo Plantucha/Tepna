@@ -102,8 +102,6 @@
   "specWindows": 1,
   "specBasis": "whole-record",
   "specSpanSec": 1800.5,
-  "energy": 36,
-  "focus": 44,
   "coherence": 92,
   "sns": 0,
   "psns": 100,
