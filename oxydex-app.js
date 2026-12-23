@@ -136,7 +136,7 @@ function exportJSON() {
     _aF = _asc[0],
     _aL = _asc[_asc.length - 1];
   var _aT0 = _aF ? _aF.t0Ms : null;
-  var _aSpan = nights.length > 1 && _aF && _aL && _aF.t0Ms != null && _aL.t0Ms != null ? Math.round((_aL.t0Ms - _aF.t0Ms) / 864e5) : null;
+  var _aSpan = nights.length > 1 ? DexExport.seriesDays([_aF && _aF.t0Ms, _aL && _aL.t0Ms]) : null;
   // SPARSE COVERAGE — INTEGRATOR-GAP-AWARE-OVERLAP part 2. SINGLE-NIGHT only, the same rule
   // `timeseries` below follows: across several nights this block would have to describe them all, and
   // a coverage claim spanning nights is not a claim about a recording. Undefined (not null) when
@@ -250,7 +250,7 @@ function exportCSV() {
     _aF = _asc[0],
     _aL = _asc[_asc.length - 1]; // ascending; anchor = earliest night
   var _aT0 = _aF ? _aF.t0Ms : null;
-  var _aSpan = nights.length > 1 && _aF && _aL && _aF.t0Ms != null && _aL.t0Ms != null ? Math.round((_aL.t0Ms - _aF.t0Ms) / 864e5) : null;
+  var _aSpan = nights.length > 1 ? DexExport.seriesDays([_aF && _aF.t0Ms, _aL && _aL.t0Ms]) : null;
   var lines = [];
   nights.forEach(function (n) {
     var s = n.stats;

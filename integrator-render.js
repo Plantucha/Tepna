@@ -2195,6 +2195,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'no-oximeter-pulse': 'no oximeter on the PAP machine gave a pulse',
     'multi-night-export-has-no-series': 'an export of several nights has no pulse series. Export one night.',
     'hr-series-has-no-clock': 'the heart rate series states no clock',
+    'hr-sampled-too-slowly': 'the heart rate samples are more than two minutes apart',
     'no-dated-hr-window': 'no dated window has a heart rate',
     'too-few-pairs': 'too few common windows for a bias',
     'no-common-window': 'no common window'

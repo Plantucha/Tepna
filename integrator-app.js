@@ -484,7 +484,7 @@
     // fabrication) is DROPPED → exportName yields 'undated' when the window has no start (honest).
     var _ws = FUSION.window.startMs,
       _we = FUSION.window.endMs;
-    var _span = _ws != null && _we != null ? Math.round((_we - _ws) / 864e5) : null;
+    var _span = DexExport.windowDays(_ws, _we);
     download(exportName({ node: 'Integrator', t0Ms: _ws != null ? _ws : null, kind: 'summary', ext: 'json', spanDays: _span }), out);
   }
   function copyFusion() {
@@ -525,7 +525,7 @@
     // now() fallback dropped (honest 'undated' when the window has no start).
     var _ws = FUSION.window.startMs,
       _we = FUSION.window.endMs;
-    var _span = _ws != null && _we != null ? Math.round((_we - _ws) / 864e5) : null;
+    var _span = DexExport.windowDays(_ws, _we);
     var blob = new Blob([csvDoc(rows)], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');

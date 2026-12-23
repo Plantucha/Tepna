@@ -1132,6 +1132,8 @@ function _hrSeries(json, node) {
     if (!h || !Array.isArray(h.values)) return { reason: 'no-hr-series-in-export' };
     if (!(h.hz > 0) || typeof t0 !== 'number' || !isFinite(t0)) return { reason: 'hr-series-has-no-clock' };
     var per = Math.round(epochSec * h.hz);
+    /* Under one sample in 120 s this is 0, and the loop below adds it to `i`: it never ended. */
+    if (per < 1) return { reason: 'hr-sampled-too-slowly' };
     for (var i = 0; i < h.values.length; i += per) {
       var ok = h.values.slice(i, i + per).filter(function (v) {
         return num(v) != null;
@@ -8079,8 +8081,12 @@ function arrivalPairOffsets(devices, opts) {
                 ? 'device axis is DRAWN (read from `' +
                   rv.via +
                   '`) — ' +
-                  (d.drawnShare == null ? 'delta concentration' : (d.drawnShare * 100).toFixed(1) + ' % of deltas share one value') +
-                  '; a synthesised counter, not a clock, whatever ppm it reports'
+                  /* The spine has two shares, and its own reason names the one that fired. `drawnShare`
+                     alone can read 24 % on an axis that the nanosecond grid proves drawn. */
+                  (d.drawnReason
+                    ? String(d.drawnReason).replace(/^device axis is DRAWN — /, '')
+                    : (d.drawnShare == null ? 'delta concentration' : (d.drawnShare * 100).toFixed(1) + ' % of deltas share one value') +
+                      '; a synthesised counter, not a clock, whatever ppm it reports')
                 : rv.drawn == null
                   ? 'axis provenance is UNKNOWN — none of `deviceDrawn`, `hostAxis.drawn` or `quality.axisDrawn` is carried here, ' + 'so ∅ refuses rather than reading the absence as a clock'
                   : d.plausibleCrystal === false

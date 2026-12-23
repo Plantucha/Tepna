@@ -1759,7 +1759,7 @@ function exportJSON() {
   // recordingsSortedPx() is ascending by t0Ms, so list[0]=earliest, last=latest. NO _multi<N> count (§2.3).
   // NO contentId suffix (EXPORT-HYGIENE-FOLLOWUPS-II §1): contentId digests ONE recording; a multi-recording
   // series spans N distinct contentIds, so no single id applies — the span stamp is the disambiguator here.
-  const _spanDays = list[0] && list[0].t0Ms != null && list[list.length - 1] && list[list.length - 1].t0Ms != null ? Math.round((list[list.length - 1].t0Ms - list[0].t0Ms) / 864e5) : null;
+  const _spanDays = DexExport.seriesDays(list.map((r) => r && r.t0Ms));
   dl(JSON.stringify(payload, null, 2), exportName({ node: 'PulseDex', t0Ms: list[0] && list[0].t0Ms, kind: 'series', ext: 'json', spanDays: _spanDays }), 'application/json;charset=utf-8');
   if (typeof showOK === 'function') showOK('Exported ' + list.length + ' recordings (array + crossNight envelope).');
 }

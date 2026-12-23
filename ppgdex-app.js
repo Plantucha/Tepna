@@ -1555,7 +1555,7 @@ import { PPGUI } from './ppgdex-render.js';
     // EXPORT-HYGIENE §2/§2.4: recording-anchored, span-aware filename via the shared exportName().
     const _ts = list.map((x) => x.t0Ms).filter((v) => v != null);
     const _aT0 = _ts.length ? Math.min.apply(null, _ts) : null;
-    const _aSpan = _ts.length > 1 ? Math.round((Math.max.apply(null, _ts) - Math.min.apply(null, _ts)) / 864e5) : null;
+    const _aSpan = DexExport.seriesDays(_ts);
     let payload;
     if (list.length === 1) {
       payload = buildV2(list[0]);
