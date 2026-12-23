@@ -293,7 +293,10 @@ RATCHET = {
     # runs, so `>` and `>=` agree over the whole reachable space. Probed over 27930 call
     # sequences, 0 differing. Its two counters ARE killable, and each has an accumulation test.
     "localstamp.py": 2,
-    "loss_audit.py": 18,
+    # loss_audit.py FALLS to 17 on 2026-12-22: the header cut `rstrip("XX\\nXX")` in `_has_worn_evidence` is
+    # killable. A last column `HR [bpm]X` becomes the named column under the mutant, and the file then
+    # reads as worn. `test_a_column_that_only_BEGINS_with_the_named_column_is_not_worn_evidence` kills it.
+    "loss_audit.py": 17,
     "mmeta.py": 9,
     "motiondex-dsp.js": 100,
     # muse_athena.py is NEW at 1 on 2026-11-29 (#6194): the gravity check compares `abs(norm - 1.0)`

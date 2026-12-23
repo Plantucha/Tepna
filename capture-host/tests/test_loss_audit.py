@@ -6139,3 +6139,13 @@ def test_a_span_of_one_stamp_or_of_a_clock_that_steps_back_is_zero(tmp_path):
     assert loss_audit.stream_scan(str(path))["span"] == 0.0
     path.write_text(row + (T0 - dt.timedelta(seconds=5)).isoformat() + ";62\n")
     assert loss_audit.stream_scan(str(path))["span"] == 0.0
+
+
+def test_a_column_that_only_BEGINS_with_the_named_column_is_not_worn_evidence(tmp_path):
+    """The header is cut at its line end and nothing else. A last column `HR [bpm]X` is not `HR [bpm]`,
+    so the file names no evidence column and the answer is null. A header cut that also eats letters
+    makes the two names equal, and the file then reads as worn."""
+    d = _night(tmp_path, hr=0)
+    hr = tmp_path / "captures" / "2026-09-20" / "Polar_H10_0284_20260920220000_HR.txt"
+    hr.write_text("Phone timestamp;HR [bpm]X\n1;80\n")
+    assert loss_audit._has_worn_evidence(d, "H10") is None
