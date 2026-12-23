@@ -41,8 +41,8 @@ The criteria come before the data. No threshold below comes from the night it ju
 | 5 | `nightcheck-rtc-push-time` | capture journal | each `RTC pushed to host` stamp within 2 s of its log time |
 | 6 | `nightcheck-coverage-census` | night folders | each worn device has stream files with a last write in the window |
 | 7 | `nightcheck-watchdog-false-restart` | watchdog log, capture journal | no watchdog restart within 35 min after an offline-recording op or a ring pull |
-| 8 | `nightcheck-update-restart` | system journal | no auto-update restart from 21:00 to 07:00 without a charger links line |
-| 9 | `nightcheck-h10-connect-rate` | capture journal | fewer than 20 H10 connect timeouts in each clock hour |
+| 8 | `nightcheck-update-restart` | system journal | no auto-update restart from 21:00 to 07:00, unless its own update run wrote a charger links line or `box is idle` |
+| 9 | `nightcheck-h10-connect-rate` | capture journal, system journal | fewer than 20 H10 connect timeouts in each clock hour, counted from the occurrence number of each line; UNKNOWN when a run reached occurrence 9, or when the run at the window start wrote no line |
 
 Notes on the criteria:
 

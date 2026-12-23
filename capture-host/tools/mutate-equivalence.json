@@ -3380,22 +3380,6 @@
       "key": "- opened = None | + opened = \"\"",
       "probe": "This is the RESET after a closed span, not the initialiser (`spans, opened = [], None` is a separate site). `grep -nE '\\bopened\\b' nightcheck.py` returns five lines: the initialiser, `opened = t`, the `elif opened and ...` close test, `spans.append((opened, t))` behind that test, and this reset. No identity test exists. Hand-planted the mutant with the source restored byte-for-byte afterwards, and ran `tests/test_nightcheck.py` (122 tests, the only module that covers these lines, 100 % statement and branch) under LANG=C.UTF-8 and LANG=C: green under both. Probed 2026-11-29.",
       "why": "The reset says this pull is closed, and the one read of it is the truthiness test `elif opened and any(mark in m ...)`. `\"\"` and `None` are both falsy, so a second close line with no open between them is skipped either way, and no span can carry the reset value because the append sits behind the same test."
-    },
-    {
-      "brief": "NIGHTCHECK-2026-11-01 (the box check moves into capture-host/)",
-      "class": "no-distinguishing-input",
-      "function": "check_update_restart",
-      "key": "- links: str | None = None | + links: str | None = \"\"",
-      "probe": "`links` is read in exactly two places: `charger = bool(links and \"charger\" in links)` and `why_line = links or (... if idle else \"no links line\")`. Both are truthiness tests, and `grep -nE '\\blinks\\b' nightcheck.py` shows no `is None` / `== None` test of the local. Hand-planted the mutant with the source restored byte-for-byte afterwards, and ran `tests/test_nightcheck.py` (122 tests, the only module that covers these lines, 100 % statement and branch) under LANG=C.UTF-8 and LANG=C: green under both. Probed 2026-11-29.",
-      "why": "The initialiser says no BLE-links line was seen before this restart. `\"\"` and `None` are both falsy, so `charger` is False under both, and `why_line` falls through to the idle text or to `no links line` under both — an empty string cannot reach the report, because reaching it requires being truthy."
-    },
-    {
-      "brief": "NIGHTCHECK-2026-11-01 (the box check moves into capture-host/)",
-      "class": "no-distinguishing-input",
-      "function": "check_update_restart",
-      "key": "- idle = False | + idle = None",
-      "probe": "`idle` in this function is assigned only `True` (on a `box is idle` line) and the falsy initialiser, and read only by `worn += int(in_worn_hours and not charger and not idle)` and the `if idle` inside `why_line`. The `idle` in `check_idle_off_mid_pull` is a different local (a list), which is why this entry names its function. Hand-planted the mutant with the source restored byte-for-byte afterwards, and ran `tests/test_nightcheck.py` (122 tests, the only module that covers these lines, 100 % statement and branch) under LANG=C.UTF-8 and LANG=C: green under both. Probed 2026-11-29.",
-      "why": "Both reads are truthiness tests and the only truthy write is the literal `True`, so `None` and `False` take the same branch for every journal. The flag is a two-state marker whose falsy state has no second observable form."
     }
   ],
   "nights_index.py": [
