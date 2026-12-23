@@ -68,6 +68,7 @@ import datetime as _dt
 import glob
 import json
 import os
+import pathlib
 import re
 from zoneinfo import ZoneInfo
 
@@ -96,6 +97,8 @@ ZONE_HI_MIN = 14 * 60
 # 170 file stamps read −33…+9 s from the grid. The detector polls every ~30 s, so the box sees
 # Therapy up to one poll late.
 ZONE_TOL_S = 60.0
+# How far a night's zone may sit from the last measured one. A clock change moves it by an hour at most.
+ZONE_STEP_MIN = 60
 # A session start is WITNESSED only when the box saw the machine out of Therapy this recently before
 # it saw Therapy. Measured over 86 starts: 85 gaps are at most 48 s, and one is 1409 s (the poll was
 # away, so that start has no witness). A journal that opens in Therapy has no witness at all.
@@ -203,7 +206,7 @@ def onset_device_readings(anchors, onsets_s, *, reach_s: float = ANCHOR_REACH_S)
     return out
 
 
-def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S) -> dict:
+def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S, prior_min: int | None = None) -> dict:
     """`{zoneMin, reason, stamps, residualS}` — the SD zone this night's own files measure. PURE.
 
     Each distinct file stamp, read as if UTC, minus each device reading is a candidate zone. A
@@ -211,15 +214,24 @@ def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S) -> dict
     The zone is the grid value that the most stamps support. `stamps` is that support, and
     `residualS` is the largest distance from the grid among the supporting pairs.
 
+    `prior_min` is the last zone measured before this night. A start of ANOTHER session, up to 18 h away,
+    lands near the grid 13 % of the time, and it then named a zone of its own (board #19180). So only a
+    zone within `ZONE_STEP_MIN` of the prior counts. One case is exempt, or a device whose clock was set
+    anew would refuse on every later night: with no candidate near the prior, a zone still counts when
+    TWO sessions give it. Their starts lie more than two tolerances apart, so no single stamp can pair
+    with both on one grid. With no prior every candidate counts.
+
     `zoneMin` is None with a reason, never the expected constant (§∅):
       · `no-witnessed-session-start` — no device reading lands inside the zone range of any stamp;
       · `device-zone-off-grid`      — readings land in range, and none is near a whole quarter hour;
+      · `device-zone-off-prior`     — one session alone gives a zone, and it is far from the last measured one;
       · `device-zone-ambiguous`     — two grid values hold the same top support."""
     civils = sorted(set(edf_device_starts(edf_names, 0)))
     pairs = [(civil, civil - reading) for civil in civils for reading in onset_readings]
     in_range = [(civil, d) for civil, d in pairs if ZONE_LO_MIN * 60.0 <= d <= ZONE_HI_MIN * 60.0]
     support: dict[int, set[float]] = {}
     resids: dict[int, list[float]] = {}
+    starts: dict[int, list[float]] = {}
     for civil, diff_s in in_range:
         grid = int(round(diff_s / (ZONE_GRID_MIN * 60.0))) * ZONE_GRID_MIN
         resid = round(abs(diff_s - grid * 60.0), 3)  # to the millisecond: the stamps are whole seconds
@@ -227,11 +239,18 @@ def device_zone(edf_names, onset_readings, *, tol_s: float = ZONE_TOL_S) -> dict
             continue
         support.setdefault(grid, set()).add(civil)
         resids.setdefault(grid, []).append(resid)
+        starts.setdefault(grid, []).append(civil - diff_s)
     out = {"zoneMin": None, "reason": "no-witnessed-session-start", "stamps": 0, "residualS": None}
     if not support:
         if in_range:
             out["reason"] = "device-zone-off-grid"
         return out
+    if prior_min is not None:
+        near = {g: v for g, v in support.items() if abs(g - prior_min) <= ZONE_STEP_MIN}
+        support = near or {g: v for g, v in support.items() if max(starts[g]) - min(starts[g]) > 2 * tol_s}
+        if not support:
+            out["reason"] = "device-zone-off-prior"
+            return out
     top = max(len(v) for v in support.values())
     winners = sorted(g for g, v in support.items() if len(v) == top)
     if len(winners) > 1:
@@ -367,6 +386,7 @@ def night_companion(
     edf_spans=None,
     host_zone=None,
     host_zone_reason=None,
+    prior_zone_min=None,
 ):
     """The companion document for one night, or None when there is nothing to write yet. PURE.
 
@@ -382,6 +402,8 @@ def night_companion(
     night it cannot measure gets `deviceZoneMin: null`, no window and no offset. A consumer cannot
     place a night with no zone, so it falls back as it does for a night with no companion.
 
+    `prior_zone_min` is the last device zone measured before this night (`device_zone`).
+
     None when the folder holds no stamped EDF (no night to place), or when no anchor exists past the
     window's end: the night's after-therapy anchors are not in yet, so the window is still open. A
     night with no measured zone has no window of its own, so it waits for an anchor past the latest
@@ -389,7 +411,7 @@ def night_companion(
     civil = edf_device_starts(edf_names, 0)
     if not civil:
         return None
-    zone = device_zone(edf_names, onset_readings)
+    zone = device_zone(edf_names, onset_readings, prior_min=prior_zone_min)
     zone_min = zone["zoneMin"]
     doc = {
         "schema": SCHEMA,
@@ -543,6 +565,18 @@ def _companion_current(night_dir: str, names, captures_dir: str) -> bool:
     return len(edf_device_starts(names)) <= count
 
 
+def _prior_zone(datalog: str, nights, night: str) -> int | None:
+    """The device zone of the newest night BEFORE `night` whose companion measured one, or None."""
+    for n in reversed([n for n in nights if n < night]):
+        try:
+            zone = json.loads(pathlib.Path(datalog, n, FILENAME).read_bytes()).get("deviceZoneMin")
+        except (OSError, ValueError, AttributeError):  # no companion, or not one: it states no zone
+            continue
+        if isinstance(zone, int) and not isinstance(zone, bool):
+            return zone
+    return None
+
+
 def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, journal_path: str) -> int:
     """Write the companion into each card night folder that needs one. Returns the count written.
 
@@ -594,6 +628,7 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
             edf_spans=spans,
             host_zone=hz,
             host_zone_reason=hz_why,
+            prior_zone_min=_prior_zone(datalog, nights, n),
         )
         if doc is None:
             continue
