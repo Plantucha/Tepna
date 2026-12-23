@@ -407,13 +407,21 @@ def test_identity_reads_the_device_and_cross_checks_the_fcc_id(monkeypatch):
     assert out["identity"]["firmware_rev"] == "2.2.1"
     assert out["identity"]["battery_pct"] == 87
     assert out["identity"]["fcc_id_matches_model"] is True
+    assert out["identity"]["fcc_id_expected"] == psv.EXPECTED_FCC_ID
+
+
+def test_identity_strips_the_nul_padding_and_no_letter(monkeypatch):
+    _patch_link(monkeypatch, _Verity(dis={"model": b"XW4X\x00\x00"}))
+    out = {}
+    _run(psv.phase_identity("AA:BB", None, out))
+    assert out["identity"]["model"] == "XW4X"
 
 
 def test_a_missing_characteristic_is_recorded_not_fatal(monkeypatch):
     _patch_link(monkeypatch, _Verity(dis={"model": b"INW4J"}))
     out = {}
     _run(psv.phase_identity("AA:BB", None, out))
-    assert "unavailable" in out["identity"]["serial"]
+    assert out["identity"]["serial"] == "unavailable (RuntimeError)"
     assert out["identity"]["fcc_id_matches_model"] is True
 
 
@@ -427,7 +435,7 @@ def test_an_unreadable_battery_does_not_cost_the_identity(monkeypatch):
     _patch_link(monkeypatch, _NoBattery())
     out = {}
     _run(psv.phase_identity("AA:BB", None, out))
-    assert "unavailable" in str(out["identity"]["battery_pct"])
+    assert out["identity"]["battery_pct"] == "unavailable (RuntimeError)"
     assert out["identity"]["model"] == "INW4J"
 
 
@@ -1420,3 +1428,23 @@ def test_the_recording_link_goes_to_the_asked_address_on_the_asked_adapter(monke
     monkeypatch.setattr(psv, "BleakClient", mk)
     _run(psv.phase_record("AA:BB", "hci1", PPG, 0.01, {}))
     assert seen == {"addr": "AA:BB", "kw": {"bluez": {"adapter": "hci1"}}}
+
+
+@pytest.mark.parametrize("dis,match", [({}, None), ({"model": b""}, None), ({"model": b"INW9Z"}, False)])
+def test_U35_3_PLANT_a_model_that_did_not_answer_is_not_a_different_unit(monkeypatch, dis, match):
+    _patch_link(monkeypatch, _Verity(dis=dis))
+    out = {}
+    _run(psv.phase_identity("AA:BB", None, out))
+    assert out["identity"]["fcc_id_matches_model"] is match
+
+
+def test_the_identity_phase_looks_for_the_named_device(monkeypatch):
+    asked = []
+
+    async def link(address, adapter, _body):
+        asked.append((address, adapter))
+        return {}
+
+    monkeypatch.setattr(psv, "_with_link", link)
+    _run(psv.phase_identity("AA:BB", "hci1", {}))
+    assert asked == [("AA:BB", "hci1")]

@@ -17,8 +17,10 @@
 #   * `clock_verdict` distinguishes "the clock it reports" from "the clock it stamps". That distinction
 #     IS the finding (brief §3); collapsing them is how a tool reports success having verified nothing.
 
+import contextlib
 import asyncio
 import datetime as _dt
+import json
 
 import pytest
 
@@ -185,9 +187,10 @@ def test_the_measured_case_concludes_the_sample_clock_did_not_follow():
 def test_a_sample_clock_that_did_move_is_reported_as_settable():
     out = {
         "set_local_time_ack": "accepted",
-        "before": {"device_stamps": "2026-08-03T00:09:56"},
+        "before": {"device_stamps": "2026-08-03T00:09:56", "host_utc": "2026-08-03T00:09:56"},
         "after": {
             "device_stamps": "2026-08-02T20:10:19",
+            "host_utc": "2026-08-03T00:10:19",
             "device_reports": None,
             "verdict": "device STAMPS LOCAL CIVIL time",
         },
@@ -198,8 +201,13 @@ def test_a_sample_clock_that_did_move_is_reported_as_settable():
 def test_an_unmoved_clock_falls_through_to_the_observed_verdict():
     out = {
         "set_local_time_ack": "accepted",
-        "before": {"device_stamps": "2026-08-03T00:10:19"},
-        "after": {"device_stamps": "2026-08-03T00:10:19", "device_reports": None, "verdict": "device STAMPS UTC"},
+        "before": {"device_stamps": "2026-08-03T00:10:19", "host_utc": "2026-08-03T00:10:19"},
+        "after": {
+            "device_stamps": "2026-08-03T00:10:19",
+            "host_utc": "2026-08-03T00:10:19",
+            "device_reports": None,
+            "verdict": "device STAMPS UTC",
+        },
     }
     got = probe._clock_conclusion(out)
     assert "unchanged" in got and "STAMPS UTC" in got
@@ -263,6 +271,18 @@ def _no_pacing_delay(monkeypatch):
         await real(0)
 
     monkeypatch.setattr(probe.asyncio, "sleep", quick)
+
+
+@pytest.fixture(autouse=True)
+def _short_reply_wait(monkeypatch):
+    """A fake with no more answers makes `send` wait its real 6 s. A mutant that sends commands again meets
+    that wait many times, so mutmut called it a timeout and no test judged it."""
+    real = asyncio.wait_for
+
+    async def short(aw, timeout):
+        return await real(aw, min(timeout, 0.02))
+
+    monkeypatch.setattr(probe.asyncio, "wait_for", short)
 
 
 def test_a_reply_is_paired_with_its_command():
@@ -833,12 +853,13 @@ def test_main_writes_the_json_and_reports_success(monkeypatch, capsys, tmp_path)
     assert "control_point" in capsys.readouterr().out
 
 
-def test_a_partial_sweep_exits_nonzero(monkeypatch, capsys):
+@pytest.mark.parametrize("partial", ["error", "sweep_error", "sweep_note"])
+def test_a_partial_sweep_exits_nonzero(monkeypatch, capsys, partial):
     """`sweep_error` used to leave the status at 0 — a run that collected nothing reported success to
     the shell, which is the one signal an operator actually reads."""
 
     async def fake(*a, **k):
-        return {"sweep_error": "link died"}
+        return {partial: "link died"}
 
     monkeypatch.setattr(probe, "run", fake)
     assert probe.main(["--address", "AA:BB"]) == 1
@@ -856,6 +877,99 @@ def test_a_crash_still_hands_over_what_it_collected(monkeypatch, capsys):
     monkeypatch.setattr(probe, "run", boom)
     assert probe.main(["--address", "AA:BB"]) == 1
     assert "f00500" in capsys.readouterr().out
+
+
+def _record_run(monkeypatch, result=None):
+    """Replace `run` with a fake that keeps the exact call. `main` is the only reader of the flags, so a
+    flag that it drops or swaps shows only in this call."""
+    calls: list = []
+
+    async def fake(*a, **k):
+        calls.append((a, k))
+        return result if result is not None else {}
+
+    monkeypatch.setattr(probe, "run", fake)
+    return calls
+
+
+@pytest.mark.parametrize(
+    "flags, call",
+    [
+        ([], (("AA:BB", None, False, False), {"do_sweep": True})),
+        (["--adapter", "hci1"], (("AA:BB", "hci1", False, False), {"do_sweep": True})),
+        (["--clock-experiment"], (("AA:BB", None, True, False), {"do_sweep": True})),
+        (["--clock-only"], (("AA:BB", None, True, False), {"do_sweep": False})),
+        (["--include-flag-bits"], (("AA:BB", None, False, True), {"do_sweep": True})),
+    ],
+)
+def test_each_flag_reaches_the_run_it_names(monkeypatch, capsys, flags, call):
+    calls = _record_run(monkeypatch)
+    assert probe.main(["--address", "AA:BB", *flags]) == 0
+    capsys.readouterr()
+    assert calls == [call]
+
+
+def test_a_run_with_no_address_is_refused_before_any_link(monkeypatch, capsys):
+    calls = _record_run(monkeypatch)
+    with pytest.raises(SystemExit) as stop:
+        probe.main([])
+    assert stop.value.code == 2
+    assert "--address" in capsys.readouterr().err
+    assert calls == []
+
+
+def test_the_help_names_what_each_flag_does_to_the_device(capsys):
+    """`--clock-experiment` WRITES to the device. The help is where an operator learns that first."""
+    with pytest.raises(SystemExit) as stop:
+        probe.main(["--help"])
+    assert stop.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    for part in (
+        "Sweep the documented Polar PMD command surface (read-only)",
+        "WRITES the device clock (and restores it)",
+        "also ask the documented READ ops",
+        "skip the sweep and run ONLY the clock experiment",
+        "also write the full record here",
+    ):
+        assert part in text
+
+
+def test_the_record_is_written_as_printed_and_keeps_a_value_json_cannot_hold(monkeypatch, capsys, tmp_path):
+    result = {"reply": {"raw": b"\xf0"}}
+    _record_run(monkeypatch, result)
+    path = tmp_path / "record.json"
+    assert probe.main(["--address", "AA:BB", "--json", str(path)]) == 0
+    text = '{\n  "reply": {\n    "raw": "b\'\\\\xf0\'"\n  }\n}\n'
+    assert capsys.readouterr().out == text
+    assert path.read_text() == text
+
+
+def test_a_crash_record_names_the_exception_and_the_partial_replies(monkeypatch, capsys):
+    probe.PARTIAL.clear()
+    probe.PARTIAL["transcript"] = [{"sent": "05"}]
+
+    async def boom(*a, **k):
+        raise RuntimeError("link died")
+
+    monkeypatch.setattr(probe, "run", boom)
+    assert probe.main(["--address", "AA:BB"]) == 1
+    record = json.loads(capsys.readouterr().out)
+    assert record == {"error": "RuntimeError: link died", "partial": {"transcript": [{"sent": "05"}]}}
+
+
+def test_a_device_that_refuses_every_link_costs_six_sweep_links_and_no_more(monkeypatch):
+    """Each link costs a daemon stop some of its window, so the default budget is a promise.
+    The last link of the seven is the identity read, which takes its own link after the sweep."""
+    links: list = []
+
+    def client(dev, **kw):
+        links.append(dev)
+        return _FakeClient(refuse_after=0)
+
+    _patch_scan(monkeypatch, ["dev"] * 20)
+    monkeypatch.setattr(probe, "BleakClient", client)
+    _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), {}))
+    assert len(links) == 6 + 1
 
 
 # ── the last three arms: exhaustion, a doubly-failed teardown, a second frame ────────────────────────
@@ -894,6 +1008,8 @@ def test_a_sweep_that_never_progresses_gives_up_after_its_link_budget(monkeypatc
     assert rows == []
     assert out["commands_completed"] == "0/4"
     assert out["links_used"] == 3
+    assert out["sweep_note"] == "3 links used, 4 commands with no verdict"
+    assert out["commands_refused"] == []
 
 
 def test_only_the_first_frame_is_kept_as_the_sample_stamp(monkeypatch):
@@ -1111,3 +1227,164 @@ def test_a_MISSING_before_or_after_block_reads_as_empty_not_a_crash():
 def test_a_device_that_AGREES_does_not_reach_the_disagreement_sentence():
     got = probe._clock_conclusion({"after": {"device_stamps": [1], "device_reports": True, "verdict": "AGREES"}})
     assert "BEFORE" in got and "does not follow" not in got
+
+
+# ── U35-1: the clock conclusion compares the error of the stamp, not the stamp ─────────────────────────
+def _clock_obs(stamp_shift_s, host_shift_s):
+    """A device right at 00:09:50, read again `host_shift_s` later with its stamp moved by `stamp_shift_s`."""
+    t0 = _dt.datetime(2026, 8, 3, 0, 9, 50)
+    host = t0 + _dt.timedelta(seconds=host_shift_s)
+    stamp = host + _dt.timedelta(seconds=stamp_shift_s)
+    return {
+        "set_local_time_ack": "accepted",
+        "before": {"device_stamps": t0.isoformat(), "host_utc": t0.isoformat()},
+        "after": {"device_stamps": stamp.isoformat(), "host_utc": host.isoformat(), "verdict": "v"},
+    }
+
+
+@pytest.mark.parametrize("host_shift_s", [5, 30, 300])
+def test_U35_1_PLANT_a_minute_that_rolls_over_is_not_a_clock_that_moved(host_shift_s):
+    assert probe._clock_conclusion(_clock_obs(0, host_shift_s)) == (
+        "SET_LOCAL_TIME accepted; sample clock unchanged within 90 s. v"
+    )
+
+
+@pytest.mark.parametrize("shift,moved", [(7200, True), (-7200, True), (90.5, True), (-90.5, True), (90, False)])
+def test_U35_1_a_set_that_moves_the_stamp_against_the_host_is_settable(shift, moved):
+    assert ("settable" in probe._clock_conclusion(_clock_obs(shift, 30))) is moved
+
+
+def test_U35_1_a_constant_error_of_a_minute_is_not_a_clock_that_moved():
+    obs = _clock_obs(60, 30)
+    obs["before"]["device_stamps"] = obs["before"]["device_stamps"].replace("00:09:50", "00:10:50")
+    assert "unchanged" in probe._clock_conclusion(obs)
+
+
+# ── U35-2: a command that is refused on two links in succession does not stop the sweep ────────────────
+class _Picky(_FakeClient):
+    """Refuses some commands on every link and then goes deaf on that link; answers each other command."""
+
+    def __init__(self, bad):
+        super().__init__([b"\xf0\x05\x00"] * 9)
+        self.bad = bad
+
+    async def write_gatt_char(self, char, data, response=False):
+        if bytes(data) in self.bad:
+            self.refuse_after = 0
+        await super().write_gatt_char(char, data, response)
+
+
+@pytest.mark.parametrize("bad", [(0,), (1,), (3,), (0, 1), (1, 3)])
+def test_U35_2_PLANT_a_refused_command_does_not_cost_the_later_ones(monkeypatch, bad):
+    plan = probe.plan_sweep([])
+    _patch_scan(monkeypatch, ["dev"] * 12)
+    monkeypatch.setattr(probe, "BleakClient", lambda dev, **kw: _Picky([plan[i][3] for i in bad]))
+    out: dict = {}
+    rows = _run(probe.execute_plan("AA:BB", None, plan, out))
+    assert [r[0] for r in rows] == [p[0] for i, p in enumerate(plan) if i not in bad]
+    assert out["commands_refused"] == [
+        {"name": plan[i][0], "label": plan[i][1], "mode": plan[i][2], "cmd": plan[i][3].hex()} for i in bad
+    ]
+    assert out["commands_completed"] == f"{4 - len(bad)}/4"
+    assert "sweep_note" not in out
+
+
+def test_U35_2_a_command_refused_on_one_link_only_is_not_called_refused(monkeypatch):
+    made = iter([_FakeClient([b"\xf0\x05\x00"], refuse_after=1), _FakeClient([b"\xf0\x06\x00"] * 9)])
+    _patch_scan(monkeypatch, ["dev"] * 3)
+    monkeypatch.setattr(probe, "BleakClient", lambda dev, **kw: next(made))
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
+    assert (out["commands_refused"], out["commands_completed"]) == ([], "4/4")
+
+
+@pytest.mark.parametrize("answers", [[2, 0, 99], [0, 0, 99], [0, 2, 0, 99], [2, 0, 0, 99]])
+def test_U35_2_PLANT_a_dead_link_does_not_make_a_valid_command_refused(monkeypatch, answers):
+    """Each command is valid. A link that takes no command says nothing about the command it refuses."""
+    plan = probe.plan_sweep([0, 1, 2])
+    clients = [_FakeClient([b"\xf0\x05\x00"] * 40, refuse_after=n) for n in answers]
+    _links(monkeypatch, [*clients, _FakeClient()])
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, plan, out))
+    assert (out["commands_refused"], out["commands_completed"]) == ([], f"{len(plan)}/{len(plan)}")
+    assert out["links_used"] == len(answers)
+
+
+def test_U35_2_a_refusal_on_a_dead_link_does_not_count_toward_the_second_one(monkeypatch):
+    # Link 1 is dead at the first command. Link 2 takes the other three and goes deaf as that one returns.
+    links = [_FakeClient([b"\xf0\x05\x00"] * 9, refuse_after=n) for n in (0, 3, 9)]
+    _links(monkeypatch, [*links, _FakeClient()])
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
+    assert (out["commands_refused"], out["commands_completed"], out["links_used"]) == ([], "4/4", 3)
+
+
+def test_U35_2_a_doubted_command_is_asked_again_only_after_a_control(monkeypatch):
+    plan = probe.plan_sweep([])
+    _patch_scan(monkeypatch, ["dev"] * 12)
+    monkeypatch.setattr(probe, "BleakClient", lambda dev, **kw: _Picky([plan[3][3]]))
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, plan, out))
+    # Link 1 takes three commands and refuses the fourth. Link 2 takes the control and refuses it again.
+    assert [t["sent"] for t in out["transcript"]] == [plan[i][3].hex() for i in (0, 1, 2, 3, 0, 3)]
+    assert (out["links_used"], len(out["commands_refused"])) == (2, 1)
+    assert list(out["control_point"]) == [p[0] for p in plan[:3]]
+
+
+def _links(monkeypatch, clients, found=None):
+    """Hand `execute_plan` one client for each link, and record what it asks for."""
+    asked, opened = [], []
+    clients, found = iter(clients), iter(found or [f"dev{i}" for i in range(9)])
+
+    async def find(address):
+        asked.append(address)
+        return next(found)
+
+    @contextlib.asynccontextmanager
+    async def client(dev, adapter):
+        opened.append((dev, adapter))
+        yield next(clients)
+
+    monkeypatch.setattr(probe, "_find", find)
+    monkeypatch.setattr(probe, "_client", client)
+    return asked, opened
+
+
+def test_the_sweep_takes_each_link_to_the_named_device_and_keeps_each_transcript(monkeypatch):
+    first, second = _FakeClient([b"\xf0\x05\x00"], refuse_after=1), _FakeClient([b"\xf0\x06\x00"] * 9)
+    asked, opened = _links(monkeypatch, [first, second, _FakeClient()])
+    plan, out = probe.plan_sweep([]), {}
+    _run(probe.execute_plan("AA:BB", "hci1", plan, out))
+    assert asked == ["AA:BB"] * 3
+    assert opened == [("dev0", "hci1"), ("dev1", "hci1"), ("dev2", "hci1")]
+    # The second command goes out twice: refused on the first link, answered at the end of the second.
+    assert [t["sent"] for t in out["transcript"]] == [plan[i][3].hex() for i in (0, 1, 2, 3, 1)]
+
+
+def test_a_device_that_stops_advertising_still_gives_its_rows_and_its_identity(monkeypatch):
+    _links(monkeypatch, [_FakeClient([b"\xf0\x05\x00"], refuse_after=1), _FakeClient()], ["dev", None, "dev"])
+    out: dict = {}
+    rows = _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
+    assert len(rows) == 1 and "stopped advertising after 1/4" in out["sweep_note"]
+    assert "identity" in out
+
+
+def test_an_identity_link_that_fails_names_its_error(monkeypatch):
+    _links(monkeypatch, [_FakeClient([b"\xf0\x05\x00"] * 9), _FakeClient()])
+
+    async def broken(_client):
+        raise RuntimeError("link down")
+
+    monkeypatch.setattr(probe, "read_identity", broken)
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
+    assert out["identity"] == {"error": "RuntimeError: link down"}
+
+
+def test_the_sweep_takes_six_links_at_most_when_no_number_is_given(monkeypatch):
+    # Thirteen commands, and each link takes two. Links 1 to 5 answer ten, and link 6 spends one on the control.
+    plan = (probe.plan_sweep([]) * 4)[:13]
+    _links(monkeypatch, [_FakeClient([b"\xf0\x05\x00"] * 2, refuse_after=2) for _ in range(9)])
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, plan, out))
+    assert (out["links_used"], out["commands_completed"]) == (6, "11/13")

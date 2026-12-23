@@ -395,30 +395,50 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
 
     The refusal is the signal to reconnect: once the Verity answers one control-point write with a
     GATT-layer error, every subsequent write on that link gets the same answer, so continuing on it
-    collects nothing but identical error strings. `out` is updated as we go, so a run killed by an
+    collects nothing but identical error strings. A dead link refuses each command too, so a refusal
+    counts against a command only when that link took another command first. A refused command goes to the
+    end of the plan. When its turn comes again on a new link, the link first gets a control: a command that
+    the device took before. Two refusals that count put the command into `commands_refused`. `out` is updated as we go, so a run killed by an
     outer timeout still hands over everything collected up to that moment."""
     rows: list = []
     transcript: list = []
     refused: list = []
-    i = 0
+    skipped: list = []
+    # The commands not yet settled, next one first, each with its place in the plan. The link budget ends
+    # the outer loop, and the inner one walks a copy.
+    todo = list(enumerate(plan))
+    against: dict[int, int] = {}  # place -> refusals that count, for each command refused at least once
+    control: list[bytes] = []  # the commands that the device took
     for link in range(max_links):
-        if i >= len(plan):
+        if not todo:
             break
         dev = await _find(address)
         if dev is None:
-            out["sweep_note"] = f"device stopped advertising after {i}/{len(plan)} commands"
+            out["sweep_note"] = f"device stopped advertising after {len(plan) - len(todo)}/{len(plan)} commands"
             break
         async with _client(dev, adapter) as client:
             cp = Control(client)
             await cp.start()
-            while i < len(plan):
-                name, label, mode, cmd = plan[i]
-                before = len(cp.errors)
-                reply = await cp.send(cmd)
-                if len(cp.errors) > before:
+            alive = False
+            if control and todo[0][0] in against:
+                await cp.send(control[0])
+                alive = not cp.errors
+            for place, (name, label, mode, cmd) in tuple(todo):
+                if cp.errors:
                     break  # link has gone deaf — take a new one
-                rows.append((name, label, mode, reply))
-                i += 1
+                reply = await cp.send(cmd)
+                todo.pop(0)
+                if not cp.errors:
+                    rows.append((name, label, mode, reply))
+                    control.append(cmd)
+                    alive = True
+                    continue
+                against.setdefault(place, 0)  # refused, and no refusal counted yet
+                against[place] += alive
+                if against[place] == 2:
+                    skipped.append({"name": name, "label": label, "mode": mode, "cmd": cmd.hex()})
+                else:
+                    todo.append((place, (name, label, mode, cmd)))
             transcript += cp.transcript
             refused += cp.errors
             out.update(
@@ -426,10 +446,13 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
                     "transcript": transcript,
                     "gatt_refused": refused,
                     "links_used": link + 1,
-                    "commands_completed": f"{i}/{len(plan)}",
+                    "commands_completed": f"{len(rows)}/{len(plan)}",
+                    "commands_refused": skipped,
                     "control_point": fold_replies(rows),
                 }
             )
+    if todo:
+        out.setdefault("sweep_note", f"{max_links} links used, {len(todo)} commands with no verdict")
     # Identity LAST, on its OWN link. It is the least important thing here and the most destructive to
     # ask for: reading the Device Information Service is what dropped the link in the very first run.
     # Isolating it means a firmware string can never again cost a control-point answer, and gating it on
@@ -551,6 +574,18 @@ async def clock_experiment(address: str, adapter: str | None, meas: int = pmd.AC
     return out
 
 
+# Two reads a few seconds apart differ by the link time and the drift. A set that takes effect moves the
+# stamp by far more, because it corrects a zone or a date.
+CLOCK_MOVED_S = 90.0
+
+
+def _stamp_error_s(block: dict) -> float:
+    """Sample stamp minus host UTC, in s. The host goes on between the two reads, so the ERROR of the stamp
+    shows a set and the stamp itself does not: a minute that rolled over read as a clock that moved."""
+    stamp, host = (_dt.datetime.fromisoformat(block[k]) for k in ("device_stamps", "host_utc"))
+    return (stamp - host).total_seconds()
+
+
 def _clock_conclusion(obs: dict) -> str:
     """Turn the before/after pair into the sentence the brief needs."""
     if str(obs.get("set_local_time_ack", "")).startswith("REFUSED"):
@@ -561,7 +596,6 @@ def _clock_conclusion(obs: dict) -> str:
             "SET_LOCAL_TIME was accepted, but no sample stamp came back afterwards — inconclusive "
             "about the stamping clock"
         )
-    moved = before.get("device_stamps") and after["device_stamps"][:16] != before["device_stamps"][:16]
     if after.get("device_reports") and "DISAGREES" in after["verdict"]:
         return (
             "SET_LOCAL_TIME is ACCEPTED and GET_LOCAL_TIME echoes it, but the PMD SAMPLE clock does "
@@ -569,15 +603,15 @@ def _clock_conclusion(obs: dict) -> str:
             "clock back is not evidence; only a sample stamp is."
         )
     if not before.get("device_stamps"):
-        # ∅ ABSENCE-SURVEY afc88001716a: `moved` is None here, and falling through published "sample clock
-        # unchanged" — a before/after comparison that was never performed.
+        # ∅ ABSENCE-SURVEY afc88001716a: falling through published "sample clock unchanged" — a before/after
+        # comparison that was never performed.
         return (
             "SET_LOCAL_TIME was accepted, but no sample stamp was read BEFORE it — there is nothing to "
             "compare against, inconclusive about the stamping clock"
         )
-    if moved:
+    if abs(_stamp_error_s(after) - _stamp_error_s(before)) > CLOCK_MOVED_S:
         return "SET_LOCAL_TIME is accepted AND the sample clock followed it — device time is settable"
-    return f"SET_LOCAL_TIME accepted; sample clock unchanged. {after['verdict']}"
+    return f"SET_LOCAL_TIME accepted; sample clock unchanged within {CLOCK_MOVED_S:g} s. {after['verdict']}"
 
 
 # Whatever the current run has collected. Module-level so an exception on the way out still has
@@ -659,7 +693,7 @@ async def _sweep_phase(address: str, adapter: str | None, out: dict, extra_types
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Sweep the documented Polar PMD command surface (read-only)")
     ap.add_argument("--address", required=True)
-    ap.add_argument("--adapter", default=None)
+    ap.add_argument("--adapter")
     ap.add_argument(
         "--clock-experiment",
         action="store_true",
@@ -680,7 +714,7 @@ def main(argv=None) -> int:
         "more, and running them in one invocation spent the whole timeout on the "
         "sweep and never reached the clock — three windows in a row.",
     )
-    ap.add_argument("--json", dest="json_path", default=None, help="also write the full record here")
+    ap.add_argument("--json", dest="json_path", help="also write the full record here")
     a = ap.parse_args(argv)
     # A CRASH MUST STILL YIELD ITS TRANSCRIPT. Getting the link at all costs a daemon stop, so a run
     # that dies at reply 30 of 40 must hand over the 29 replies it did collect — the first attempt at
@@ -701,7 +735,7 @@ def main(argv=None) -> int:
     # A PARTIAL RUN IS A FAILED RUN. `sweep_error` used to leave the exit status at 0, so a sweep that
     # collected nothing at all reported success to the shell that ran it — the one signal an operator
     # actually reads.
-    return 1 if (res.get("error") or res.get("sweep_error")) else 0
+    return 1 if any(res.get(k) for k in ("error", "sweep_error", "sweep_note")) else 0
 
 
 if __name__ == "__main__":
