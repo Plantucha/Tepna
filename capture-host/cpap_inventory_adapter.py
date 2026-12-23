@@ -32,6 +32,7 @@ import os
 
 import cpap_edf_writer
 import cpap_inventory
+import torn_tail
 
 # The QC-SUMMARY key and the journal file, both owned by the oracle rather than invented here.
 QC_FIELD = cpap_inventory.QC_FIELD
@@ -203,6 +204,7 @@ def write_reports(res: dict, *, qc_path: str, journal_path: str) -> dict:
     except (OSError, ValueError):
         pass  # the report is not the data; losing it must not look like losing the capture
     try:
+        torn_tail.end_torn_line(journal_path)
         with open(journal_path, "a") as fh:
             for line in cpap_inventory.journal_lines(res):
                 fh.write(json.dumps(line) + "\n")

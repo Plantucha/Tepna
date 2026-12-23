@@ -58,6 +58,8 @@ import sys
 import time
 from typing import Any, Callable
 
+import torn_tail
+
 sys.path.insert(0, ".")
 
 # Manufacturer ids the protocol brief attributes to the ring's two advertising modes. They are quoted
@@ -165,6 +167,7 @@ class JsonlSink:
 
     def __init__(self, path: str):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        torn_tail.end_torn_line(path)
         self._fh = open(path, "a", encoding="utf-8")
         self.n = 0
 

@@ -278,13 +278,13 @@ def test_an_EMPTY_WORN_file_still_gets_its_HEADER(tmp_path):
 
 
 def test_a_ONE_BYTE_WORN_file_is_RESUMED_and_never_re_headed(tmp_path):
-    """The other side of the same threshold. A torn write can leave one byte, and `> 1` would then
-    re-head a file that already holds content — the truncation this writer exists to prevent."""
+    """The other side of the same threshold: one byte that is a whole line. A second header there would
+    say that the night begins again. A torn byte is no line, and `test_torn_tail` holds that case."""
     root = str(tmp_path)
     p = os.path.join(writers.night_dir(root, WHEN), writers.WORN_NAME)
     with open(p, "w") as fh:
-        fh.write("x")
+        fh.write("\n")
     assert writers.append_worn_decision(root, WHEN, "H10", "AA:BB", True, "acc", "change") is True
     body = open(p, encoding="utf-8").read()
     assert "Phone timestamp" not in body, f"a non-empty file is continued, never re-headed: {body!r}"
-    assert body.startswith("x"), body
+    assert body.startswith("\n"), body

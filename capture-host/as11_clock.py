@@ -28,11 +28,12 @@ from typing import TypedDict
 import calendar
 import datetime as _dt
 import math
-import os
 import re
 import statistics
 
 import logging
+
+import torn_tail
 
 _log = logging.getLogger("tepna-capture")
 
@@ -215,7 +216,7 @@ class ClockSidecar:
         # Line-buffered (buffering=1) for the same reason: at 64 KB with ~90-byte rows, an unclean
         # stop discarded everything since the last flush, and a working sidecar then reads as a
         # 0-byte file — indistinguishable from a dead detector, which is how this went unnoticed.
-        fresh = not os.path.exists(path) or os.path.getsize(path) == 0
+        fresh = not torn_tail.cut_torn_tail(path)  # a torn last row must not fuse with the next one
         self._fh = open(path, "a", buffering=1, newline="\n")
         if fresh:
             self._fh.write(self.HEADER)
