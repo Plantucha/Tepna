@@ -206,20 +206,20 @@ def test_starting_the_daemon_lands_exactly_one_row(tmp_path, monkeypatch):
 
 
 def test_a_NON_EMPTY_file_is_not_fresh_so_the_header_is_written_exactly_once(tmp_path):
-    """`fresh` is `getsize(path) == 0`, and the boundary is 0 against ANY other size.
+    """`fresh` is "no whole line", and the boundary is one line of one byte.
 
     A test that only ever appends to an absent-then-present file cannot see the bound move: the second
-    append's file is already large. So this plants a ONE-BYTE file — the smallest non-empty case, and
-    the one a `== 1` bound reads as fresh — and asserts no second header appears."""
+    append's file is already large. So this plants one newline — the smallest whole line —
+    and asserts no second header appears. A torn byte is no line; `test_torn_tail` holds that case."""
     _ok, path = _start(tmp_path)  # creates the night dir and a real sidecar
     os.remove(path)
     with open(path, "w", encoding="utf-8") as fh:
-        fh.write("x")  # one byte: non-empty, and NOT a header
+        fh.write("\n")  # one byte: a whole line, and NOT a header
     assert os.path.getsize(path) == 1
     ok, _ = _start(tmp_path)
     assert ok is True
     text = open(path, encoding="utf-8").read()
-    assert text.startswith("x"), "the existing byte must survive an append"
+    assert text.startswith("\n"), "the existing byte must survive an append"
     assert writers._STARTS_HEADER not in text, (
         "a non-empty file is not fresh — a header appended here would corrupt the row set: " + repr(text)
     )

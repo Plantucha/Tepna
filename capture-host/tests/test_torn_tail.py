@@ -1,11 +1,12 @@
 # tepna-capture — tests/test_torn_tail.py
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 #
-# THE RESUME RULE, IN ONE PLACE. Eleven writers append to a file an earlier process left behind. The rule
+# THE RESUME RULE, IN ONE PLACE. Sixteen sites append to a file an earlier process left behind. The rule
 # is one function, so its byte positions are pinned here, and the writers' own suites pin that they call it.
 
 import builtins
 import datetime as dt
+import os
 
 import pytest
 
@@ -201,3 +202,88 @@ def test_a_NEGATIVE_device_stamp_is_still_the_anchor_of_a_resumed_ECG_file(tmp_p
     w = writers.StreamWriter(str(p), "ecg")
     w.close()
     assert w._first_ns == -7
+
+
+# ── the night's small evidence logs: each append comes after the cut ────────────────────────────────
+WHEN = dt.datetime(2026, 12, 22, 23, 5, 0)
+
+
+def _worn(root):
+    return writers.append_worn_decision(root, WHEN, "O2R-01", "AA:BB:CC:DD:EE:01", True, "contact", "poll")
+
+
+def _clocksync(root):
+    return writers.append_clock_sync_event(root, WHEN, "H10-01", "AA:BB:CC:DD:EE:01", "synced")
+
+
+def _starts(root):
+    return writers.append_daemon_start(root, WHEN, pid=7, git="abc1234", dirty=False, adapter="hci0")
+
+
+def _pmdneg(root):
+    return writers.append_pmd_negotiation(
+        root,
+        WHEN,
+        "H10-01",
+        "AA:BB:CC:DD:EE:01",
+        "ecg",
+        requested=130,
+        offered=[130],
+        chosen=130,
+        ack="ok",
+        how="menu",
+    )
+
+
+@pytest.mark.parametrize(
+    ("append", "name"),
+    [
+        (_worn, writers.WORN_NAME),
+        (_clocksync, writers.CLOCKSYNC_NAME),
+        (_starts, writers.STARTS_NAME),
+        (_pmdneg, writers.PMDNEG_NAME),
+    ],
+)
+def test_an_evidence_row_after_a_TORN_row_stands_on_its_own_line(tmp_path, append, name):
+    """Two rows, the second torn by a kill, then a third: the tear costs one row and never two."""
+    root = str(tmp_path)
+    assert append(root)
+    path = os.path.join(writers.night_dir(root, WHEN), name)
+    whole = open(path, "rb").read()
+    header, row = whole.splitlines(keepends=True)
+    assert append(root)
+    with open(path, "rb+") as fh:
+        fh.truncate(len(whole) + len(row) // 2)
+    assert append(root)
+    assert open(path, "rb").read() == header + row + row
+
+
+@pytest.mark.parametrize("append", [_worn, _clocksync, _starts, _pmdneg])
+def test_an_evidence_log_with_a_torn_HEADER_only_gets_its_header_again(tmp_path, append):
+    root = str(tmp_path)
+    assert append(root)
+    (path,) = [os.path.join(d, f) for d, _s, fs in os.walk(root) for f in fs]
+    whole = open(path, "rb").read()
+    with open(path, "rb+") as fh:
+        fh.truncate(9)
+    assert append(root)
+    assert open(path, "rb").read() == whole
+
+
+def test_the_ring_lifecycle_log_cuts_a_torn_row_before_it_resumes(tmp_path):
+    path = tmp_path / "OXYLIFE.csv"
+    kept = b"# device=O2R-01\nhost_wall;state\n1;live\n"
+    path.write_bytes(kept + b"2;interr")
+    w = writers.OxyLifeLogWriter(str(path), device="O2R-01")
+    assert w.resumed is True
+    w.close()
+    assert path.read_bytes() == kept
+
+
+def test_the_ring_lifecycle_log_with_no_whole_line_starts_again(tmp_path):
+    path = tmp_path / "OXYLIFE.csv"
+    path.write_bytes(b"# device=O2R")
+    w = writers.OxyLifeLogWriter(str(path), device="O2R-01")
+    assert w.resumed is False
+    w.close()
+    assert path.read_bytes().startswith(b"# device=O2R-01\nhost_wall;")

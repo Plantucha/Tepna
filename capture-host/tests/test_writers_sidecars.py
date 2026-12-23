@@ -1219,19 +1219,19 @@ def test_oxylife_writer_fsyncs_by_DEFAULT_and_the_health_record_names_ITS_OWN_fi
 
 
 def test_oxylife_writer_treats_a_ONE_BYTE_file_as_a_night_already_under_way(tmp_path):
-    """`resumed` is `size > 0`, not `size > 1`. A file holding one byte is an earlier process torn
-    off mid-row, and opening it fresh to write a header would truncate that process's night — the
-    2026-09-20 wipe in miniature. One byte is the smallest file that is not empty."""
+    """One byte that is a whole line is the smallest file with a night already in it. Opening it fresh
+    to write a header would truncate that process's night — the 2026-09-20 wipe in miniature. One byte
+    of a torn row is no line, and `test_torn_tail` holds that case."""
     import writers
 
     p = tmp_path / "OXYLIFE.csv"
-    p.write_text("x")
+    p.write_text("\n")
     w = writers.OxyLifeLogWriter(str(p), device="O2R-01")
     assert w.resumed is True
     w.write(_FakeTransition("W;1.0;a;b;r;;;"))
     w.close()
     text = p.read_text()
-    assert text.startswith("x") and "# device=" not in text
+    assert text.startswith("\n") and "# device=" not in text
 
 
 def test_oxylife_writer_close_swallows_a_raising_handle(tmp_path):

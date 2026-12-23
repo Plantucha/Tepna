@@ -5811,22 +5811,6 @@
     {
       "brief": "briefs/O2RING-BOOT-RECOVERY-DECISION-2026-10-28-BRIEF.md §5 (the lifecycle sidecar carries the close counter across a restart)",
       "class": "no-distinguishing-input",
-      "function": "OxyLifeLogWriter.__init__",
-      "key": "- self.resumed = False | + self.resumed = None",
-      "probe": "MEASURED 2026-10-28 (Heron): built a real mutant copy of writers.py per survivor, patched BY LINE NUMBER so no sibling writer's identical line moved, and ran one battery through the original and all eight — 82 observations over 8 scenarios (absent / empty / one-byte / prior-night file; device present and absent; 3 rows and 20 rows; cadence 0.0 and held at 1e9). Each observation is the file's sha256 after every write, after `flush()` and after `close()`, plus `resumed`, `path`, the health record's path, `rows`, `rows_lost` and `flush_failures`. 0 of 82 differed, for every one of the eight. `os.linesep` reads '\\n' on this box, and `1 << 17` == `2 << 16` == 131072, both printed in that run.",
-      "why": "This is the INITIALISER and both successors assign: the `try` sets `os.path.getsize(path) > 0` and the `except OSError` sets False, which is the branch a FRESH file takes (`getsize` raises FileNotFoundError on an absent path). No path reads the initial value. `resumed` is then read as a truth value, and the tests that compare it with `is True` / `is False` read it after one of those two assignments."
-    },
-    {
-      "brief": "briefs/O2RING-BOOT-RECOVERY-DECISION-2026-10-28-BRIEF.md §5 (the lifecycle sidecar carries the close counter across a restart)",
-      "class": "no-distinguishing-input",
-      "function": "OxyLifeLogWriter.__init__",
-      "key": "- self.resumed = False | + self.resumed = True",
-      "probe": "MEASURED 2026-10-28 (Heron): built a real mutant copy of writers.py per survivor, patched BY LINE NUMBER so no sibling writer's identical line moved, and ran one battery through the original and all eight — 82 observations over 8 scenarios (absent / empty / one-byte / prior-night file; device present and absent; 3 rows and 20 rows; cadence 0.0 and held at 1e9). Each observation is the file's sha256 after every write, after `flush()` and after `close()`, plus `resumed`, `path`, the health record's path, `rows`, `rows_lost` and `flush_failures`. 0 of 82 differed, for every one of the eight. `os.linesep` reads '\\n' on this box, and `1 << 17` == `2 << 16` == 131072, both printed in that run.",
-      "why": "This is the INITIALISER and both successors assign: the `try` sets `os.path.getsize(path) > 0` and the `except OSError` sets False, which is the branch a FRESH file takes (`getsize` raises FileNotFoundError on an absent path). No path reads the initial value. `resumed` is then read as a truth value, and the tests that compare it with `is True` / `is False` read it after one of those two assignments."
-    },
-    {
-      "brief": "briefs/O2RING-BOOT-RECOVERY-DECISION-2026-10-28-BRIEF.md §5 (the lifecycle sidecar carries the close counter across a restart)",
-      "class": "no-distinguishing-input",
       "key": "- self._fh = open(path, \"a\" if self.resumed else \"w\", buffering=1 << 16, newline=\"\\n\") | + self._fh = open(path, \"a\" if self.resumed else \"w\", buffering=1 << 16, newline=None)",
       "probe": "MEASURED 2026-10-28 (Heron): built a real mutant copy of writers.py per survivor, patched BY LINE NUMBER so no sibling writer's identical line moved, and ran one battery through the original and all eight — 82 observations over 8 scenarios (absent / empty / one-byte / prior-night file; device present and absent; 3 rows and 20 rows; cadence 0.0 and held at 1e9). Each observation is the file's sha256 after every write, after `flush()` and after `close()`, plus `resumed`, `path`, the health record's path, `rows`, `rows_lost` and `flush_failures`. 0 of 82 differed, for every one of the eight. `os.linesep` reads '\\n' on this box, and `1 << 17` == `2 << 16` == 131072, both printed in that run.",
       "why": "`os.linesep` is '\\n' on the only platform this daemon runs on, so write-mode newline translation has nothing to change: the explicit kwarg states the intent and moves no byte. The handle is write-only, so universal-newline READING never comes into it. The same argument already excuses this mutant on five sibling writers in this module."
@@ -5897,14 +5881,6 @@
       "key": "- path = \"\" | + path = None",
       "probe": "MEASURED 2026-11-08 (Heron): ran the real module and a text-mutated copy with all four `path = \"\"` guards replaced by `path = None`, over 42 input shapes — 7 call shapes (worn true, worn false, worn abstain, clocksync, starts, pmdneg, pmdneg with an unreadable menu) x 6 file shapes (fresh, called twice, an existing empty file, a one-byte file, a DIRECTORY where the sidecar belongs, a FILE where the night folder belongs) — comparing the return values, the WARNING record list with the temp directory normalised, and the sidecar bytes. Three adversarial controls over the same harness DID differ: `getsize(path) > 0` to `>= 0` at 3 of 42, `str(device or \"\")` to `str(None)` at 8 of 42, and deleting the WORN warning line at 6 of 42. 0 of 42 differed.",
       "why": "`path` has exactly one read, `path or root` in the handler, and every non-raising path reassigns it before that read. `\"\"` and `None` are both falsy, so the read yields `root` either way. An assertion that separated them would pin the local's TYPE rather than any behaviour of the writer."
-    },
-    {
-      "brief": "residue 2026-11-07-the-writer-append-family-logs-failures-at-debug-only",
-      "class": "no-distinguishing-input",
-      "function": "append_worn_decision",
-      "key": "- resumed = False | + resumed = None",
-      "probe": "MEASURED 2026-11-08 (Heron): ran the real module and a copy with the except branch's `resumed = False` replaced by `resumed = None`, over 42 input shapes — 7 call shapes (worn true, worn false, worn abstain, clocksync, starts, pmdneg, pmdneg with an unreadable menu) x 6 file shapes (fresh, called twice, an existing empty file, a one-byte file, a DIRECTORY where the sidecar belongs, a FILE where the night folder belongs) — comparing the return values, the WARNING record list with the temp directory normalised, and the sidecar bytes. Three adversarial controls over the same harness DID differ: `getsize(path) > 0` to `>= 0` at 3 of 42, `str(device or \"\")` to `str(None)` at 8 of 42, and deleting the WORN warning line at 6 of 42. 0 of 42 differed.",
-      "why": "The flag is read only for truthiness, in `if not resumed`. `False` and `None` are both falsy, so the header decision is the same. The sibling mutant `resumed = True` is killable and the suite kills it, because it suppresses the header on a fresh file."
     },
     {
       "brief": "residue 2026-11-07-the-writer-append-family-logs-failures-at-debug-only",
