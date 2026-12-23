@@ -1723,7 +1723,7 @@
       cap.renderTable(rT);
       var th = els.tblBody.innerHTML;
       var at = th.indexOf('Dawn phenomenon');
-      var seg = at < 0 ? '' : th.slice(at, th.indexOf('</div>', at));
+      var seg = at < 0 ? '' : th.slice(at, th.indexOf('</tr>', at));
       T.ok('an unmeasured dawn row is neutral, not a green “Good”', seg.indexOf('\u2705 Good') < 0 && seg.indexOf('\u2014') >= 0, 'row=' + JSON.stringify(seg.slice(0, 240)));
       var rT2 = fixture();
       rT2.dawn = { present: false, medianDelta: 5, days: [{ delta: 5 }] };
@@ -56874,6 +56874,8 @@
       T.eq('…so the same clock time one year later is a different start', startOf(Date.UTC(2026, 10, 9, 23, 10, 5)), '2026-11-09 23:10:05');
       T.eq('CONTROL · an absent start keeps its dash and its reason, and gets no date', startOf(null), '— no-start-stamp');
       T.eq('…and a start that is not a number is absent too', startOf(NaN), '—');
+      T.eq('…and so is a number that no date can hold: the row does not throw', [startOf(8.64e15 + 1), startOf(-1e17)], ['—', '—']);
+      T.eq('a year of five digits prints in full', startOf(Date.UTC(12025, 0, 2, 3, 4, 5)), '12025-01-02 03:04:05');
       /* `renderSummary` is the only function here that touches the DOM. In this lane
          `document.getElementById` returns null and every fill no-ops, so this leg is a THROW test:
          it is what makes a reference error in the writer red instead of a console line. */

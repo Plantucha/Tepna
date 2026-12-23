@@ -265,9 +265,13 @@
   /* The start of a RECORDING carries its date: two nights that begin at 23:10 are not one night. The
      floating `tMs` reads back through UTC only (§🔒.5). An absent start stays one dash, with no date. */
   function startStamp(tMs) {
-    if (!Number.isFinite(tMs)) return '—';
+    var d = new Date(Number.isFinite(tMs) ? tMs : NaN);
+    if (Number.isNaN(d.getTime())) return '—'; // no stamp, or a number that no date can hold
+    var two = function (n) {
+      return String(n).padStart(2, '0');
+    };
     var c = clock(tMs);
-    return new Date(tMs).toISOString().slice(0, 10) + (c === '—' ? '' : ' ' + c);
+    return d.getUTCFullYear() + '-' + two(d.getUTCMonth() + 1) + '-' + two(d.getUTCDate()) + (c === '—' ? '' : ' ' + c);
   }
 
   /* ── THE HYPNOGRAM ────────────────────────────────────────────────────────────────────────────
