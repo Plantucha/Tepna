@@ -160,6 +160,7 @@
  * @property {DetectMatch|null} [runnerUp]
  * @property {boolean}           ambiguous
  * @property {boolean}           unknown
+ * @property {string} [reason]   why the head alone rules out a vendor file: 'json-text' or 'tepna-summary-table'
  */
 
 (function (root) {

@@ -3794,6 +3794,15 @@
         var route = function (sig) {
           return { best: { vendor: 'v', signalType: sig, confidence: 0.9, adapter: 'ad' } };
         };
+        // A file whose head rules out each vendor says what it is, and it has no vendor name.
+        var noteOf = function (reason) {
+          st.routes['own'] = { best: null, candidates: [], ambiguous: false, unknown: true, reason: reason };
+          var got = F.one({ name: 'own' }, 'txt', [], []);
+          return got.frame === null ? got.note : 'a frame';
+        };
+        T.ok('🔴 a JSON file names the pages that read a node-export', /JSON text/.test(noteOf('json-text')) && /Integrator or in OverDex/.test(noteOf('json-text')), noteOf('json-text'));
+        T.ok('🔴 a summary table of a node says that it holds results', /summary table that a Tepna node wrote/.test(noteOf('tepna-summary-table')), noteOf('tepna-summary-table'));
+        T.ok('…and a file that no adapter knows keeps its own note', /no adapter recognized this file/.test(noteOf(undefined)), noteOf(undefined));
         var draw = function (fr, valid) {
           return F.render({ frame: fr, valid: valid || { ok: true }, route: route(fr.signalType), file: { name: 'a.csv' } }, 0).innerHTML;
         };
@@ -154865,6 +154874,32 @@
         T.ok('route() picks coospo for a coospo file', routed.best && routed.best.id === 'coospo-rr', routed.best && routed.best.id);
         var unknown = SA.route({ name: 'mystery.bin' }, 'binary junk');
         T.ok('route() reports unknown for an unrecognized file (never guessed)', unknown.unknown === true);
+        T.eq('…and such a file has no reason, since its head rules nothing out', unknown.reason, undefined);
+
+        // ── An export of a Tepna node is no vendor file. Three adapters claim a file by its name. ──
+        var why = function (name, headT) {
+          var rr = SA.route({ name: name }, headT);
+          return [rr.best && rr.best.id, rr.unknown, rr.reason];
+        };
+        var jsonHead = '{\n  "kernel": null,\n  "schema": {\n    "name": "ganglior.node-export",\n    "node": "GlucoDex"';
+        T.eq('🔴 a GlucoDex summary in JSON is not an Abbott or a Dexcom file', why('GlucoDex_2026-05-02_0000_summary.json', jsonHead), [null, true, 'json-text']);
+        T.eq('🔴 …nor is an OxyDex summary in JSON an O2Ring file', why('OxyDex_2026-06-13_1056_summary.json', '\uFEFF[{"schema":{}}]'), [null, true, 'json-text']);
+        T.eq('🔴 …nor is a CPAPDex export, whose body holds the words of an oximeter file', why('cpap.node-export.json', '{"time":1,"spo2":null,"pulse":null}'), [null, true, 'json-text']);
+        T.eq('🔴 a GlucoDex summary table is not a sensor file', why('GlucoDex_2026-05-02_0000_summary.csv', '\uFEFFMetric,Value,Unit,Normal Range,Status,Evidence,Notes\r\n'), [
+          null,
+          true,
+          'tepna-summary-table'
+        ]);
+        T.eq('🔴 …nor is an OxyDex summary table', why('OxyDex_2026-06-13_1056_summary.csv', '\uFEFFOxyDex Night Summary\r\nSource,x\r\n'), [null, true, 'tepna-summary-table']);
+        T.eq('the cleaned readings of GlucoDex stay a CGM file', why('glucodex_cleaned_2026-05-02.csv', '\uFEFFtimestamp,glucose_mgdl,flag\r\n'), ['libre-cgm', false, undefined]);
+        T.eq('a list of RR values in brackets is not JSON text', why('Coospo_HW9_2026.csv', '[800, 810, 795]'), ['coospo-rr', false, undefined]);
+        var wsrc = env.sources || {};
+        if (wsrc['glucodex-app.js'] && wsrc['oxydex-app.js']) {
+          T.ok(
+            'the two header lines are the ones that the nodes write',
+            wsrc['glucodex-app.js'].indexOf("[['Metric', 'Value', 'Unit', ") >= 0 && wsrc['oxydex-app.js'].indexOf("['OxyDex Night Summary', ") >= 0
+          );
+        }
 
         // ── P8 · same signal, new vendor = SAME math: both adapters wrap one parser ──
         var rrText = ['800', '810', '795', '805', '812', '798', '802', '809', '791', '806', '800', '804'].join('\n');

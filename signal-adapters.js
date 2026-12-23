@@ -94,6 +94,19 @@
     return out;
   }
 
+  /* A TEPNA EXPORT IS NOT A VENDOR FILE. Each adapter reads rows of text, and a few of them claim a
+     file by its name alone: `/glucodex/i` at 0.90, `/oxydex|o2ring/i` at 0.95. An export of our own
+     node carries that name, so the host printed "Abbott / Dexcom" above it. The head of the file
+     declares more than its name does: no adapter reads JSON, and `Metric,Value,Unit` and
+     `OxyDex Night Summary` open the summary tables that our nodes write. Such a file has no vendor, and the
+     route says why. */
+  function notVendorFile(headText) {
+    var h = String(headText || '').replace(/^[\s\uFEFF]+/, '');
+    if (/^[{[]\s*(?:["{[\]}]|$)/.test(h)) return 'json-text';
+    if (/^(?:Metric,Value,Unit,|OxyDex Night Summary[\r\n])/.test(h)) return 'tepna-summary-table';
+    return null;
+  }
+
   // The single best route for a file, with the runner-up so callers can flag
   // ambiguity (close confidences) instead of silently picking.
   /**
@@ -104,6 +117,8 @@
    * @returns {RouteResult}
    */
   function route(file, headText) {
+    var not = notVendorFile(headText);
+    if (not) return { best: null, candidates: [], ambiguous: false, unknown: true, reason: not };
     var d = detectAdapters(file, headText);
     if (!d.length) return { best: null, candidates: [], ambiguous: false, unknown: true };
     var best = d[0],
