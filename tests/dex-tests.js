@@ -93850,6 +93850,84 @@
               _hl2.length === 1 && /40 s BEHIND/.test(_hl2[0]) && /NOT applied \(made-up-reason\), so/.test(_hl2[0]),
               _hl2.join(' | ')
             );
+            /* Avocet #21046 · A READBACK IS NOT A PAIRWISE FINDING AND IS NOT FITTED. `detectClockSkew`
+               also writes `source: 'rtc-readback'` findings, with no partner and no peak. */
+            var _rbF = { node: 'OxyDex', offsetSec: 300, againstNodes: [], peakOverFloor: null, source: 'rtc-readback' };
+            var _rbA = { node: 'OxyDex', offsetSec: 300, source: 'rtc-readback', spreadSec: null };
+            var _rb1 = _ovApplied({ findings: [_rbF], applied: [_rbA] });
+            T.ok(
+              'OV-2 A1 · a readback shift with no pairwise finding does not say that the pairwise check named the node',
+              _rb1.length === 1 && /^⏱ OxyDex's internal clock runs 5\.0 min BEHIND/.test(_rb1[0]) && !/named this node/.test(_rb1[0]) && /The pairwise check named no node/.test(_rb1[0]),
+              _rb1.join(' | ')
+            );
+            T.ok(
+              'OV-2 A1 · …it says that the clock readback of the device gave the shift, and it does not call the shift fitted',
+              _rb1.length === 1 &&
+                /the clock readback of the device gave this shift: it is measured, not fitted/.test(_rb1[0]) &&
+                !/fitted from the data/.test(_rb1[0]) &&
+                !/rtc-readback fit/.test(_rb1[0]) &&
+                /Fix the device clock\.$/.test(_rb1[0]),
+              _rb1.join(' | ')
+            );
+            var _rb2 = _ovApplied({ findings: [{ node: 'OxyDex', offsetSec: 290, againstNodes: ['ECGDex', 'MotionDex'], peakOverFloor: 9 }, _rbF], applied: [_rbA] });
+            T.ok(
+              'OV-2 A1 · a later readback finding does not overwrite the pairwise finding of the same node',
+              _rb2.length === 1 && /The pairwise check named this node against ECGDex \+ MotionDex \(evidence: 9× over chance\)\./.test(_rb2[0]) && /clock readback of the device/.test(_rb2[0]),
+              _rb2.join(' | ')
+            );
+            var _rb3 = _ovApplied({ findings: [_rbF], applied: [_rbA, { node: 'CPAPDex', offsetSec: -3600, source: 'pooled', spreadSec: 20 }] });
+            T.ok(
+              'OV-2 A1 · control · a pooled shift beside a readback keeps "fitted from the data", and a readback finding is not a pairwise word',
+              _rb3.length === 2 && /pooled fit, spread 20 s/.test(_rb3[1]) && /fitted from the data, not authoritative\.$/.test(_rb3[1]) && /The pairwise check named no node/.test(_rb3[1]),
+              _rb3.join(' | ')
+            );
+            var _hl3 = _ovHeld({ notApplied: [{ node: 'OxyDex', offsetSec: -1770, reason: 'pooled-fit-moved-another-node', movedNode: 'CPAPDex' }], applied: [_rbA] });
+            T.ok(
+              'OV-2 A2 · a held finding of a node that another source moved does not say that its events did not move',
+              _hl3.length === 1 &&
+                !/did not move/.test(_hl3[0]) &&
+                /NOT applied, because the pooled fit moved CPAPDex\. The events of OxyDex moved by a different shift \(rtc-readback\), which has its own line\.$/.test(_hl3[0]),
+              _hl3.join(' | ')
+            );
+            var _hl4 = _ovHeld({ notApplied: [{ node: 'ECGDex', offsetSec: -1770, movedNode: 'CPAPDex' }], applied: [_rbA, { node: 'ECGDex', offsetSec: null, source: 'pooled' }] });
+            T.ok(
+              'OV-2 A2 · control · the shift of a different node, or an applied entry with no offset, keeps "did not move"',
+              _hl4.length === 1 && /so the events of ECGDex did not move\.$/.test(_hl4[0]),
+              _hl4.join(' | ')
+            );
+            if (typeof env.runFusion === 'function') {
+              var _r0 = Date.UTC(2026, 5, 12, 22, 0, 0);
+              var _rrec = function (node, imp, sec, rtc) {
+                var ev = [];
+                for (var q = 0; q < 40; q++) ev.push({ tMs: _r0 + (q * 600 + ((q * q * 31) % 61) + sec) * 1000, t: '00:00:00', impulse: imp, node: node, conf: 0.8 });
+                var r = { node: node, label: node + '.json', t0Ms: ev[0].tMs, dateUnknown: false, events: ev };
+                if (rtc != null) r.rtcOffsetS = rtc;
+                return r;
+              };
+              var _rf2 = env.runFusion([_rrec('OxyDex', 'desat_event', 0, 300), _rrec('ECGDex', 'autonomic_surge', 0)], { toleranceSec: 120 });
+              var _rl2 = _ovApplied(_rf2.clockSkew);
+              T.ok(
+                'OV-2 A1 · runFusion, two nodes and a readback: the line names the readback and no pairwise finding',
+                _rl2.length === 1 &&
+                  /^⏱ OxyDex's internal clock runs 5\.0 min BEHIND/.test(_rl2[0]) &&
+                  /clock readback of the device/.test(_rl2[0]) &&
+                  /The pairwise check named no node/.test(_rl2[0]) &&
+                  !/channels on/.test(_rl2[0]) &&
+                  !/fitted from the data/.test(_rl2[0]),
+                JSON.stringify({ cs: _rf2.clockSkew.applied, f: _rf2.clockSkew.findings, lines: _rl2 })
+              );
+              var _rf3 = env.runFusion([_rrec('OxyDex', 'desat_event', 300, -300), _rrec('ECGDex', 'autonomic_surge', 0), _rrec('MotionDex', 'movement', 0)], { toleranceSec: 120 });
+              var _rl3 = _ovApplied(_rf3.clockSkew);
+              T.ok(
+                'OV-2 A1 · runFusion, three nodes and a readback: the line keeps the partners of the pairwise finding',
+                _rl3.length === 1 &&
+                  /^⏱ OxyDex's internal clock runs 5\.0 min AHEAD OF/.test(_rl3[0]) &&
+                  /clock readback of the device/.test(_rl3[0]) &&
+                  /named this node against ECGDex \+ MotionDex \(evidence: /.test(_rl3[0]) &&
+                  !/fitted from the data/.test(_rl3[0]),
+                JSON.stringify({ cs: _rf3.clockSkew.applied, f: _rf3.clockSkew.findings, lines: _rl3 })
+              );
+            } else T.ok('OV-2 A1 · runFusion is in the test realm', false, 'env.runFusion absent');
             T.eq(
               'OV-2 · an entry with no offset or no node prints nothing, and so does an absent list',
               _ovHeld({ notApplied: [{ node: 'ECGDex', offsetSec: null }, { offsetSec: 30 }, null] }).length + _ovHeld(null).length + _ovHeld({}).length,

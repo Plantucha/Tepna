@@ -162,16 +162,25 @@
     var out = [];
     if (!cs || !cs.applied || !cs.applied.length) return out;
     var named = {};
-    (cs.findings || []).forEach(function (f) {
-      if (f && f.node) named[f.node] = f;
+    /* `cs.findings` also holds `source: 'rtc-readback'` entries, which the device clock gave and
+       no pair did. Only a pairwise finding makes a node NAMED (Avocet, board #21046). */
+    var _pairFindings = (cs.findings || []).filter(function (f) {
+      return f && f.node && f.source !== 'rtc-readback';
     });
-    var _pairSpoke = (cs.findings && cs.findings.length) || (cs.unattributed && cs.unattributed.length);
+    _pairFindings.forEach(function (f) {
+      named[f.node] = f;
+    });
+    var _pairSpoke = _pairFindings.length || (cs.unattributed && cs.unattributed.length);
     cs.applied.forEach(function (a) {
       if (!a || !a.node || a.offsetSec == null || !isFinite(a.offsetSec)) return;
       var abs = Math.abs(a.offsetSec);
+      /* A readback is MEASURED on the device, so its line names no fit, no spread and no channel. */
+      var readback = a.source === 'rtc-readback';
       var fit = cs.fits && cs.fits[a.node];
-      var how = [(a.source || 'unstated') + ' fit', a.spreadSec != null && isFinite(a.spreadSec) ? 'spread ' + a.spreadSec + ' s' : 'spread unstated'];
-      if (fit && fit.nChannels != null && fit.nNodes != null) how.push(fit.nChannels + ' channels on ' + fit.nNodes + ' nodes');
+      var how = readback
+        ? ['the clock readback of the device gave this shift: it is measured, not fitted']
+        : [(a.source || 'unstated') + ' fit', a.spreadSec != null && isFinite(a.spreadSec) ? 'spread ' + a.spreadSec + ' s' : 'spread unstated'];
+      if (!readback && fit && fit.nChannels != null && fit.nNodes != null) how.push(fit.nChannels + ' channels on ' + fit.nNodes + ' nodes');
       var f = named[a.node];
       var pairSaid = !f
         ? _pairSpoke
@@ -192,7 +201,7 @@
           how.join(', ') +
           '). ' +
           pairSaid +
-          ' Fix the device clock — this correction is fitted from the data, not authoritative.'
+          (readback ? ' Fix the device clock.' : ' Fix the device clock — this correction is fitted from the data, not authoritative.')
       );
     });
     return out;
@@ -265,6 +274,12 @@
      moved another node. This page draws no finding banner, so the held finding gets its own line:
      the node, the size, the direction and the reason. Positive `offsetSec` reads BEHIND. */
   function skewHeldLines(cs) {
+    /* A different source can still move the node of a held finding (a readback beside a pooled
+       fit), so "did not move" is true only when `cs.applied` has no shift for that node. */
+    var movedBy = {};
+    ((cs && cs.applied) || []).forEach(function (a) {
+      if (a && a.node && a.offsetSec != null && isFinite(a.offsetSec)) movedBy[a.node] = a.source || 'unstated';
+    });
     return ((cs && cs.notApplied) || [])
       .filter(function (n) {
         return n && n.node && n.offsetSec != null && isFinite(n.offsetSec);
@@ -280,9 +295,7 @@
           (n.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
           ' the other nodes. This finding was NOT applied' +
           (n.movedNode ? ', because the pooled fit moved ' + n.movedNode : n.reason ? ' (' + n.reason + ')' : '') +
-          ', so the events of ' +
-          n.node +
-          ' did not move.'
+          (movedBy[n.node] ? '. The events of ' + n.node + ' moved by a different shift (' + movedBy[n.node] + '), which has its own line.' : ', so the events of ' + n.node + ' did not move.')
         );
       });
   }
