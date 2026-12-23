@@ -967,3 +967,17 @@ def test_an_absent_byte_budget_keeps_the_round_cap_alone(tmp_path):
     pull = scripted([(b"a", True, T1), (b"b", True, T2)])
     s = sync(root, pull, max_rounds=2, max_bytes=None)
     assert s["stopped"] == "max-rounds" and s["rounds_committed"] == 2
+
+
+# ── `round_seq` is an integer (board #19366, N3) ─────────────────────────────────────────────────────
+@pytest.mark.parametrize("bad", ["3", None, 2.0, True, [1]])
+def test_committed_rows_drops_a_row_whose_round_seq_is_no_integer(bad):
+    good = {"round_seq": 0, "committed_cursor": "A"}
+    assert sp.committed_rows([good, {"round_seq": bad, "committed_cursor": "B"}]) == [good]
+
+
+def test_a_ledger_row_with_a_text_round_seq_does_not_stop_the_next_number(tmp_path):
+    """`sync_spool` adds 1 to the last `round_seq`. A text one there stopped each pass with a TypeError."""
+    rows = [{"round_seq": 4, "committed_cursor": "A"}, {"round_seq": "5", "committed_cursor": "B"}]
+    kept = sp.committed_rows(rows)
+    assert kept[-1]["round_seq"] + 1 == 5
