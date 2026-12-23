@@ -218,6 +218,10 @@ failures that occur only after hours or days.
 > - **Requests through the page of the daemon in that run.** The same log holds 16 of them: ten deploys, five restarts
 >   and one reboot. Four came before 06:00, on 2026-11-24 and 2026-12-14. The log does not say if a person or a program
 >   asked. The box did not reboot on 2026-12-14. So the run had persons near it, and it was not unattended.
+> - **The longest stretch with no command of a person to the daemon.** It went from 2026-12-05 11:37 to 2026-12-11
+>   18:39, which is 151 hours. Its six nights are SOLID. The updater restarted the daemon in it, and the watchdog reset
+>   the radio one time. A person typed four other commands in it. Two were for the fold service, and two were runs of
+>   the night-seal script that changed nothing.
 > - **Faults that the box repaired.** The watchdog reset the Bluetooth service for a wedged adapter 11 times from
 >   2026-11-03 to 2026-12-23. Nine of these fell in the run of SOLID nights, two of them at 23:00 on 2026-12-13 and at
 >   00:30 on 2026-12-14. After each one of the nine, the next check 30 minutes later found no wedge. No person took part.
