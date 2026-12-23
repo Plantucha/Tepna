@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "171c9e361118"
+      "pulsedex-dsp.js": "879c3388c295"
     }
   },
   "yield": {
@@ -1039,11 +1039,18 @@
       "old": "e9ea00570531",
       "new": "c790151bcc2a",
       "reason": "A pattern label needs eight events, the VO2 tier names its assumed facts, and the readiness tier names its lowest part. No ODI input moves. The paper-scale rerun of 2026-12-22 holds 233 / 239."
+    },
+    {
+      "date": "2026-12-23",
+      "file": "pulsedex-dsp.js",
+      "old": "171c9e361118",
+      "new": "879c3388c295",
+      "reason": "The HRV Score, Stress and the two values that read Stress leave, and the periodic-breathing index reads windows. The paper-scale rerun of 2026-12-23 holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-22T17:58:58.520Z",
+  "measuredAt": "2026-12-23T03:34:16.687Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "aabd0fd44"
+    "commit": "a60738686"
   }
 }
