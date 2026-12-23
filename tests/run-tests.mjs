@@ -3451,6 +3451,8 @@ function buildCohortWorker() {
       /* The oxy realm's own stamp builder and its whole per-night path, so a leg can drive a night
          whose clock OxyDex refuses through the real parser and read what the score publishes. */
       desatStamps: typeof w.ctx.desatStamps === 'function' ? w.ctx.desatStamps : null,
+      // COH-L1 — the pulse kind's own night path, over the PulseDex its realm loads.
+      runPulse: typeof w.ctx.runPulse === 'function' ? w.ctx.runPulse : null,
       runOxy: oxyBoot && typeof oxyBoot.ctx.runOxy === 'function' ? oxyBoot.ctx.runOxy : null,
       /* The file's own TEXT, read here and not through readSources(): `cohort-worker.js` is
          deliberately absent from that list (INVISIBLE_SET / INVENTORY_ABSENT in the suite), and

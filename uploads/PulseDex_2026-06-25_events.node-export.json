@@ -424,8 +424,6 @@
     ]
   },
   "summary": {
-    "stress": 48,
-    "hrvScore": 52,
     "energy": 32,
     "focus": 31,
     "snsBal": 0.207,
@@ -443,19 +441,6 @@
         "rmssd": 10,
         "medianRMSSD": 44,
         "hr": 70.6,
-        "position": null
-      }
-    },
-    {
-      "tMs": 1781130600000,
-      "t": "22:30:00",
-      "impulse": "stress_peak",
-      "node": "PulseDex",
-      "conf": 0.88,
-      "meta": {
-        "stress": 94,
-        "rmssd": 10,
-        "sdnn": 5,
         "position": null
       }
     }
