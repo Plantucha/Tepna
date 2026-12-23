@@ -102,6 +102,8 @@ export const BANDS = {
      set 2026-12-22 before any night was read with it. */
   matchedDevicePct: [97, 90]
 };
+/* The pair floor of `validateBeats` (`BEAT_ALIGN_MIN_PAIRS`), held equal to it by a selftest leg. */
+export const MIN_MARKERS = 300;
 export const MIN_NIGHTS = 10; // below this the pooled median is UNDERPOWERED, not a verdict
 
 export function median(a) {
@@ -130,6 +132,10 @@ export function scoreNight(PPGDSP, ppgText, opts = {}) {
   }
   if (!rec) return { ok: false, reason: 'unparsed' };
   if (!rec.beatMarkerSec || !rec.beatMarkerSec.length) return { ok: false, reason: 'no-device-markers' };
+  /* A refusal past this line has ring markers that no foot answered, so it carries their count and its
+     share. `matched` is null where no comparison was possible, and 0 where the file gave no foot. */
+  const nDevice = rec.beatMarkerSec.length;
+  const refuse = (reason, matched) => ({ ok: false, reason, nDevice, matched, matchedDevicePct: matched == null ? null : +((100 * matched) / nDevice).toFixed(2) });
   /* OUR OWN FEET COME FROM `ppgFootTimes`, NOT FROM A LOCAL RE-DERIVATION. It is the one helper that
      applies the node's CONSENSUS POLARITY — `pat-matchrate-strict.mjs`'s own note records a whole tool
      chain measuring PAT on per-channel polarity guesses the shipping node would have overruled, with a
@@ -144,15 +150,15 @@ export function scoreNight(PPGDSP, ppgText, opts = {}) {
     ft = opts.footTimes || (opts.ppgFootTimes || ppgFootTimes)(ppgText, opts.runsText);
   } catch (e) {
     // `ppgFootTimes` throws when the file carries no phone timestamp — same discipline as above.
-    return { ok: false, reason: 'no-own-beats: ' + String((e && e.message) || e).slice(0, 90) };
+    return refuse('no-own-beats: ' + String((e && e.message) || e).slice(0, 90), null);
   }
   const times = ft && ft.times;
-  if (!times || !times.length) return { ok: false, reason: 'no-own-beats' };
-  if (rec.t0Ms == null) return { ok: false, reason: 'no-t0' };
+  if (!times || !times.length) return refuse('no-own-beats', 0);
+  if (rec.t0Ms == null) return refuse('no-t0', null);
   const footSec = Array.from(times, (ms) => (ms - rec.t0Ms) / 1000).filter((v) => Number.isFinite(v));
-  if (!footSec.length) return { ok: false, reason: 'no-own-beats' };
+  if (!footSec.length) return refuse('no-own-beats', 0);
   const v = PPGDSP.validateBeats(footSec, Array.from(rec.beatMarkerSec), { fs: O2_ADC_HZ });
-  if (!v.ok) return v;
+  if (!v.ok) return { ...v, ...refuse(v.reason, v.matched == null ? null : v.matched) };
   return {
     ok: true,
     reason: null,
@@ -172,6 +178,11 @@ export function scoreNight(PPGDSP, ppgText, opts = {}) {
 
 export function pool(rows) {
   const ok = rows.filter((r) => r.ok);
+  /* A refused file left the pool in silence, so 12 good files hid 12 files of 3600 markers with 5 feet
+     (Heron #20098). The floor is the pair floor of the DSP: a shorter file cannot reach 300 pairs, so
+     its refusal says nothing about the detector (Tern #20104). A null share counts as low. */
+  const refused = rows.filter((r) => !r.ok && r.nDevice >= MIN_MARKERS);
+  const low = (r) => !(r.matchedDevicePct >= BANDS.matchedDevicePct[1]);
   /* ⚠️ A SESSION FILE IS NOT A NIGHT, and the first version of this pooled them as if it were. The ring
      writes one `_PPG.txt` per BLE session, so a single night yields many files — the 4-night subset this
      was first run on produced 25 scored files, and reporting `nights: 25` against a floor of 10 would
@@ -190,7 +201,9 @@ export function pool(rows) {
     filesUnnamed: ok.filter((r) => r.night == null).length,
     ...Object.fromEntries(KEYS.map((k) => [k, median(col(k))])),
     /* A median hides fewer than half of the files, so the count of low files stands beside it. */
-    filesLowDeviceShare: ok.filter((r) => r.matchedDevicePct < BANDS.matchedDevicePct[1]).length,
+    filesLowDeviceShare: ok.concat(refused).filter(low).length,
+    filesRefusedWithMarkers: refused.length,
+    filesRefusedLowShare: refused.filter(low).length,
     filesPer: Object.fromEntries(KEYS.map((k) => [k, col(k).length]))
   };
 }
@@ -253,6 +266,10 @@ export function verdictObject(pooled, rows, meta = {}) {
         );
       if (pooled.matchedPct < BANDS.matchedPct[0]) missed.push(`pooled matched share ${pooled.matchedPct.toFixed(1)} % is below ${BANDS.matchedPct[0]} %`);
       if (pooled.matchedDevicePct < BANDS.matchedDevicePct[0]) missed.push(`pooled share of ring markers with a foot ${pooled.matchedDevicePct.toFixed(1)} % is below ${BANDS.matchedDevicePct[0]} %`);
+      if (pooled.filesRefusedLowShare > 0)
+        missed.push(
+          `${pooled.filesRefusedLowShare} refused session file(s) hold ${MIN_MARKERS} ring markers or more with a foot on fewer than ${BANDS.matchedDevicePct[1]} % of them, so the medians do not cover them`
+        );
       status = missed.length ? 'SHORTFALL' : 'PASS';
       reason = missed.length ? missed.join('; ') : null;
     }
@@ -392,6 +409,55 @@ if (IS_CLI) {
       }
       const good = Array.from({ length: 12 }, (_, i) => ({ ...night(3590, 10), night: 'n' + i }));
       chk('CONTROL · 10 of 3600 markers with no foot passes', verdictObject(pool(good), good, {}).status === 'PASS');
+      const dsp = readFileSync(join(ROOT, 'ppgdex-dsp.js'), 'utf8');
+      const constant = (k) => Number((new RegExp(`const ${k} = ([\\d.]+)[;,]`).exec(dsp) || [])[1]);
+      chk('the marker floor and the crystal rate equal those of the DSP', constant('BEAT_ALIGN_MIN_PAIRS') === MIN_MARKERS && constant('O2_ADC_HZ') === O2_ADC_HZ);
+      /* The plants of #20098: each night holds one good file and one refused file. */
+      const refusedRow = (n, matched, times = [1000, 2000], t0Ms = 0) =>
+        scoreNight(
+          {
+            parsePPG: () => ({ t0Ms, beatMarkerSec: Array.from({ length: n }, (_, i) => i) }),
+            validateBeats: () => ({ ok: false, reason: 'under-min-pairs', nDevice: n, matched })
+          },
+          '',
+          { footTimes: { times } }
+        );
+      const withRefused = (row) => {
+        const rows = good.flatMap((g) => [g, { ...row, night: g.night }]);
+        const p = pool(rows);
+        return { p, v: verdictObject(p, rows, {}) };
+      };
+      for (const [name, row, share] of [
+        ['5 feet for 3600 markers', refusedRow(3600, 5), 0.14],
+        ['no foot at all', refusedRow(3600, 0, []), 0],
+        ['only feet with no finite time', refusedRow(3600, 0, [NaN]), 0],
+        ['no start time, so the share is null', refusedRow(3600, 0, [1000], null), null],
+        ['exactly the floor of markers', refusedRow(MIN_MARKERS, 5), 1.67]
+      ]) {
+        const { p, v } = withRefused(row);
+        chk(
+          `a refused file with ${name} is not a PASS`,
+          row.matchedDevicePct === share && p.filesRefusedLowShare === 12 && p.filesLowDeviceShare === 12 && v.status === 'SHORTFALL' && /^12 refused session file/.test(v.reason)
+        );
+      }
+      const thrown = scoreNight({ parsePPG: () => ({ t0Ms: 0, beatMarkerSec: Array(3600).fill(1) }) }, '', {
+        ppgFootTimes: () => {
+          throw new Error('no phone timestamp');
+        }
+      });
+      chk('a refused file whose feet could not be read is not a PASS', thrown.matchedDevicePct === null && withRefused(thrown).v.status === 'SHORTFALL');
+      const short = withRefused(refusedRow(8, 8));
+      const under = withRefused(refusedRow(MIN_MARKERS - 1, 5));
+      chk(
+        'CONTROL · a refused file under the floor of markers has no fault',
+        [short, under].every((x) => x.v.status === 'PASS' && x.p.filesRefusedWithMarkers === 0)
+      );
+      const near = withRefused(refusedRow(310, 295));
+      chk('CONTROL · a refused file with a foot on 95 % of its markers is counted and passes', near.v.status === 'PASS' && near.p.filesRefusedWithMarkers === 12 && near.p.filesLowDeviceShare === 0);
+      const bad = withRefused(refusedRow(3600, 5)).p;
+      chk('a refused file does not soften a FAIL', verdictObject({ ...bad, ppiDeltaMedianMs: 44 }, good, {}).status === 'FAIL');
+      const none = scoreNight({ parsePPG: () => ({ t0Ms: 0, beatMarkerSec: [] }) }, '', {});
+      chk('CONTROL · a file with no ring marker stays out', withRefused(none).p.filesRefusedWithMarkers === 0 && withRefused(none).v.status === 'PASS');
     }
     chk('past the band it FAILS', verdictObject({ ...SAMPLE_POOLED, ppiDeltaMedianMs: 44 }, SAMPLE_ROWS, {}).status === 'FAIL');
     chk('a clean median with a blown LATENCY MAD is not a PASS', verdictObject({ ...SAMPLE_POOLED, latencyMadMs: 31 }, SAMPLE_ROWS, {}).status !== 'PASS');
