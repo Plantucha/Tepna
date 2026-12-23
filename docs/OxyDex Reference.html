@@ -892,7 +892,7 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-id="t95 t90 t88">
   <div class="mh"><div class="mi"><span class="ma">T95 &#x2013; T80</span><span class="mf">Time Below SpO&#x2082; Threshold</span></div><span class="mt tc">Core</span></div>
-  <p class="md">The percentage of total recording time where SpO&#x2082; was below a given absolute threshold. Reported at 10 levels: T95, T94, T93, T92, T91, T90, T89, T88, T85, T80. Precise cumulative seconds are also shown as CT&lt;90, CT&lt;89, CT&lt;88, CT&lt;85.</p>
+  <p class="md">The percentage of the measured SpO&#x2082; time where the reading was below a given absolute threshold. Reported at 10 levels: T95, T94, T93, T92, T91, T90, T89, T88, T85, T80. Precise cumulative seconds are also shown as CT&lt;90, CT&lt;89, CT&lt;88, CT&lt;85.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">T_x (%) = (seconds where SpO&#x2082; &lt; x) / total_seconds &#xD7; 100</div></div>
   <div class="nt-wrap"><table class="nt"><tr><th>T95</th><th>Classification</th><th>CT&lt;90 (min)</th><th>CT&lt;90 Grade</th></tr>
   <tr class="ok"><td>&lt;&#x202F;5%</td><td class="nr">Normal</td><td>&lt;&#x202F;1 min</td><td class="nr">Normal</td></tr>
@@ -1170,13 +1170,13 @@ body.light .ev-measured { border-color:var(--surface); }
 <span class="ev-corner ev-heuristic" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
-    <div class="mi"><span class="ma">O&#x2082;-HR Efficiency</span><span class="mf">SpO&#x2082; Recovery Cost per Heartbeat</span></div>
+    <div class="mi"><span class="ma">O&#x2082;-HR Efficiency</span><span class="mf">Pulse Rise per % of SpO&#x2082; Depth</span></div>
     <span class="mt tr">Research</span>
   </div>
-  <p class="md">Ratio of SpO&#x2082; recovery magnitude to mean HR during recovery windows. Higher values mean the cardiovascular system achieves more SpO&#x2082; resaturation per unit cardiac work. Reduced efficiency may reflect impaired cardiac output or poor pulmonary reserve.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">O&#x2082;HReff = &#x0394;SpO&#x2082;_recovery / meanHR_recovery</div>
+  <p class="md">Pulse rise after a desaturation, divided by the depth of the desaturation. It is the mean over the events of the night. A low value means that the pulse rises little for the depth.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">O&#x2082;HReff = mean over events of max(0, HR_post &#x2212; HR_pre) / depth_%&#x0A;HR_pre = mean pulse in the 10 s before the nadir&#x0A;HR_post = mean pulse from 5 s to 35 s after the nadir</div><div class="fn">Unit: bpm per % of SpO&#x2082;. The bands are internal to this app; no published band exists.</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>O&#x2082;-HR Efficiency</th><th>Interpretation</th></tr><tr class="ok"><td>> 0.10</td><td class="nr">Efficient resaturation</td></tr><tr class="wn"><td>0.05 &#x2013; 0.10</td><td class="nr">Moderate</td></tr><tr class="bd"><td>< 0.05</td><td class="nr">Impaired efficiency</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>bpm per %</th><th>Interpretation</th></tr><tr class="bd"><td>&lt;&#x202F;0.3</td><td class="nr">Blunted arousal response</td></tr><tr class="wn"><td>0.3&#x202F;&#x2013;&#x202F;0.8</td><td class="nr">Moderate</td></tr><tr class="ok"><td>&#x2265;&#x202F;0.8</td><td class="nr">Robust response</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh">
@@ -1276,11 +1276,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">CHA-94</span><span class="mf">Cumulative Hypoxemia Area below 94% (fixed threshold)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Total area under the SpO&#x2082; curve below a fixed 94% line, per recording hour. A simple whole-night exposure proxy &#x2014; <strong>not</strong> the validated event-based hypoxic burden (see caution above). Captures mild hypoxemia even when CT&lt;90 is near zero.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">CHA-94 (%-min/hr) = &#x2211; max(0, 94 &#x2212; SpO&#x2082;[t]) / 60 / rec_hrs</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>%-min/hr</th><th>Classification</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;2</td><td class="nr">Normal</td></tr>
-  <tr class="wn"><td>2&#x202F;&#x2013;&#x202F;10</td><td class="nr">Mild burden</td></tr>
-  <tr class="bd"><td>10&#x202F;&#x2013;&#x202F;25</td><td class="nr">Moderate</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;25</td><td class="nr">High &#x2014; daytime SBP correlation</td></tr></table></div>
+  <div class="fb"><div class="fn">Ungraded. No published band exists for this fixed-line area, so the app shows the value with no colour.</div></div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 
 <div class="mc" data-tier="secondary" data-id="hd94">
@@ -1292,7 +1288,7 @@ body.light .ev-measured { border-color:var(--surface); }
 <div class="mc" data-tier="secondary" data-id="hypLoad">
   <div class="mh"><div class="mi"><span class="ma">Hypoxic Load</span><span class="mf">Event-based approximation of Azarbarzin 2019 HB</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">This app&#x2019;s closest approximation to the validated sleep-apnea-specific hypoxic burden (Azarbarzin et al., <em>Eur Heart J</em> 2019), which predicts CV mortality. Uses the depth&#xD7;duration of desaturation events (the triangular-area estimate) rather than ODI counts alone. Combines ODI-3 rate, mean nadir depth, and mean event duration.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">HL = ODI-3_rate &#xD7; mean_depth_% &#xD7; mean_duration_min / k</div><div class="fn">Approximation, not a literal reimplementation of the per-event baseline method. Grade labels: minimal / low / moderate / high / very high</div></div>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">HL = ODI-3_rate &#xD7; mean_depth_% &#xD7; mean_duration_min</div><div class="fn">Approximation, not a literal reimplementation of the per-event baseline method. Ungraded: no published band exists for this approximation, so the app shows the value with no label and no colour</div></div>
 <span class="ev-corner ev-emerging" title="Emerging — internal approximation of the validated Azarbarzin 2019 hypoxic burden; directional, not the per-event method"></span></div>
 
 </div></div><!-- /clin-hypoxic -->
@@ -1316,7 +1312,7 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">HR Slope</span><span class="mf">Linear HR Trend Across Night (bpm/hr)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">OLS regression slope of 5-min epoch HR means across the recording. Negative slope (HR declining overnight) = normal. Flat or rising slope suggests fragmented autonomic state.</p>
+  <p class="md">OLS regression slope of all motion-free 1&#x202F;Hz HR samples across the recording. Negative slope (HR declining overnight) = normal. Flat or rising slope suggests fragmented autonomic state.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">Slope = OLS(all motion-free 1&#x202F;Hz HR samples vs. elapsed time) bpm/hr</div><div class="fn">Regression runs on individual samples, not binned epochs, for maximum sensitivity to gradual overnight trends.</div></div>
   <div class="nt-wrap"><table class="nt"><tr><th>Slope (bpm/hr)</th><th>Interpretation</th></tr>
   <tr class="ok"><td>&#x2212;2 to &#x2212;0.5</td><td class="nr">Normal nocturnal HR dip</td></tr>
@@ -1503,7 +1499,7 @@ body.light .ev-measured { border-color:var(--surface); }
   </div>
   <p class="md">Weighted composite of three parasympathetic markers: pNN3 (short-term vagal drive), HR floor (low floor = strong vagal tone), and longest clean run (data quality / sustained calm period). Formula intentionally non-linear to reflect the multiplicative nature of autonomic recovery.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">VI = pNN3 / max(hrFloor, 1) &times; ln(1 + longestCleanRun)</div>
-  <div class="fn">longestCleanRun in seconds. No published normal values &#x2014; use for intra-individual trending.</div>
+  <div class="fn">longestCleanRun in minutes. No published normal values &#x2014; use for intra-individual trending.</div>
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>Vagal Index</th><th>Relative tone</th></tr><tr class="ok"><td>> 0.05</td><td class="nr">High vagal tone</td></tr><tr class="wn"><td>0.01 &#x2013; 0.05</td><td class="nr">Moderate</td></tr><tr class="bd"><td>< 0.01</td><td class="nr">Low vagal tone</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Heuristic — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
@@ -1513,10 +1509,10 @@ body.light .ev-measured { border-color:var(--surface); }
     <span class="mt ta">Advanced</span>
   </div>
   <p class="md">Weighted sum of three arousal markers, each normalised to a 0&#x2013;1 scale: HR spike rate (weight 0.4), post-dip HR response (weight 0.4), and AAI load (weight 0.2). Captures the overall sympathetic burden per night. High SSI with low ODI-4 points to UARS or non-apneic arousal; high SSI with high ODI-4 indicates OSA-driven arousal.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">SSI = spikeRate&times;0.4 + postDipNorm&times;0.4 + aaiLoad&times;0.2</div>
-  <div class="fn">spikeRate normalised to 0&#x2013;1 on 0&#x2013;10 spikes/hr scale. postDipNorm = post-dip HR change / 10 bpm (capped). aaiLoad = AAI / 5.</div>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">SSI = (spikeRate&times;0.4 + postDipNorm&times;0.4 + aaiLoad&times;0.2) / weight of the measured terms</div>
+  <div class="fn">spikeRate normalised to 0&#x2013;1 on 0&#x2013;10 spikes/hr scale. postDipNorm = post-dip HR change / 10 bpm (capped). aaiLoad = AAI / 5 (capped). A term that was not measured leaves the sum and its weight. SSI gets no word below half of the weight.</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>SSI</th><th>Interpretation</th></tr><tr class="ok"><td>< 0.5</td><td class="nr">Low sympathetic burden</td></tr><tr class="wn"><td>0.5 &#x2013; 1.5</td><td class="nr">Moderate arousal load</td></tr><tr class="bd"><td>> 1.5</td><td class="nr">High sympathetic surge &#x2014; significant fragmentation</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>SSI</th><th>Interpretation</th></tr><tr class="ok"><td>< 0.5</td><td class="nr">Low sympathetic burden</td></tr><tr class="wn"><td>0.5 &#x2013; 1</td><td class="nr">Moderate arousal load</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -1533,10 +1529,10 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="mi"><span class="ma">SpO&#x2082;&#x2013;HR Decoupling %</span><span class="mf">Fraction of 30-s Windows with Concordant SpO&#x2082;&#x2013;HR Direction</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">Percentage of 30-second windows in which SpO&#x2082; and HR change in the <em>same</em> direction (both rise or both fall). Normal physiology expects an inverse relationship (SpO&#x2082; falls &#x2192; HR rises). High decoupling % suggests impaired autonomic reflex arc or central event pattern.</p>
+  <p class="md">Percentage of 30-second windows in which SpO&#x2082; and HR change in the <em>same</em> direction (both rise or both fall). Normal physiology expects an inverse relationship (SpO&#x2082; falls &#x2192; HR rises). Two channels with no relation give about 50 %, so 50 % is chance and not half of a coupling.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">Decoupled if sign(&#x0394;SpO&#x2082;) = sign(&#x0394;HR) over 30-s window&#x000A;Pct = decoupled_count / total_windows &times; 100</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Decoupling %</th><th>Interpretation</th></tr><tr class="ok"><td>< 30</td><td class="nr">Normal inverse coupling</td></tr><tr class="wn"><td>30 &#x2013; 50</td><td class="nr">Partial decoupling</td></tr><tr class="bd"><td>> 50</td><td class="nr">Majority decoupled &#x2014; central or blunted arousal</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>Decoupling %</th><th>Interpretation</th></tr><tr class="ok"><td>< 30</td><td class="nr">Normal inverse coupling</td></tr><tr class="wn"><td>30 &#x2013; 50</td><td class="nr">Weak inverse coupling; near 50 is chance</td></tr><tr class="bd"><td>> 50</td><td class="nr">No inverse coupling</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 </div><!-- /hr-adv -->
 
@@ -1675,7 +1671,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Weighted composite of three sleep-continuity disruptors: WASO duration (weight 0.4), motion burst count (weight 0.15), and sleep-onset latency (weight 0.25). Higher SPI = greater residual sleep pressure accumulation, suggesting the sleep period did not provide adequate restoration.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">SPI = WASO_min&times;0.4 + bursts&times;0.15 + SOL_min&times;0.25</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>SPI</th><th>Sleep pressure</th></tr><tr class="ok"><td>< 5</td><td class="nr">Low &#x2014; restorative night</td></tr><tr class="wn"><td>5 &#x2013; 15</td><td class="nr">Moderate</td></tr><tr class="bd"><td>15 &#x2013; 30</td><td class="nr">High &#x2014; poor sleep quality</td></tr><tr class="cr"><td>> 30</td><td class="nr">Very high &#x2014; significant sleep debt</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>SPI</th><th>Sleep pressure</th></tr><tr class="ok"><td>< 5</td><td class="nr">Low &#x2014; restorative night</td></tr><tr class="wn"><td>5 &#x2013; 15</td><td class="nr">Moderate</td></tr><tr class="bd"><td>&#x2265;&#x202F;15</td><td class="nr">High &#x2014; poor sleep quality</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -1707,11 +1703,11 @@ body.light .ev-measured { border-color:var(--surface); }
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh">
-    <div class="mi"><span class="ma">Longest Clean Run</span><span class="mf">Maximum Consecutive Artifact-Free Seconds</span></div>
+    <div class="mi"><span class="ma">Longest Clean Run</span><span class="mf">Longest Run with SpO&#x2082; above 95&#x202F;% (minutes)</span></div>
     <span class="mt ta">Advanced</span>
   </div>
   <p class="md">Longest uninterrupted run of samples with SpO&#x2082; &gt; 95%. It tests SpO&#x2082; alone &#x2014; motion and HR-artifact flags are <em>not</em> consulted, so &ldquo;clean&rdquo; here means &ldquo;not desaturated&rdquo;, not &ldquo;artifact-free&rdquo;. Indicates the best-quality data window in the recording. Short clean runs (&lt;10 min) indicate poor recording quality throughout and reduce confidence in all derived metrics.</p>
-  <div class="nt-wrap"><table class="nt"><tr><th>Longest Clean Run (s)</th><th>Data quality</th></tr><tr class="ok"><td>> 3600</td><td class="nr">Excellent &#x2014; &gt;60 min clean window</td></tr><tr class="wn"><td>1800 &#x2013; 3600</td><td class="nr">Good</td></tr><tr class="bd"><td>600 &#x2013; 1800</td><td class="nr">Fair &#x2014; interpret with caution</td></tr><tr class="cr"><td>< 600</td><td class="nr">Poor &#x2014; metrics unreliable</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>Longest Clean Run (min)</th><th>Data quality</th></tr><tr class="ok"><td>&gt;&#x202F;60</td><td class="nr">Excellent &#x2014; &gt;60 min clean window</td></tr><tr class="wn"><td>30&#x202F;&#x2013;&#x202F;60</td><td class="nr">Good</td></tr><tr class="bd"><td>10&#x202F;&#x2013;&#x202F;30</td><td class="nr">Fair &#x2014; interpret with caution</td></tr><tr class="cr"><td>&lt;&#x202F;10</td><td class="nr">Poor &#x2014; metrics unreliable</td></tr></table></div>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary" data-id="recIdx">
   <div class="mh">
@@ -1732,7 +1728,8 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">NSI</span><span class="mf">Nocturnal Stress Index (0&#x202F;&#x2013;&#x202F;100)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Weighted composite of ODI-4 rate, AUC-90, T95, and AAI components, each normalized to worst plausible values, clipped 0&#x202F;&#x2013;&#x202F;100.</p>
+  <p class="md">Mean of four terms: the 3&#x202F;% dip rate, the AUC-90 rate, the time below 95&#x202F;% SpO&#x2082;, and the AAI. Each term stops at 1. A term that the night did not measure stays out of the mean.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">NSI = 100 &#xD7; mean of the measured terms&#x0A;min(1, dip3_rate / 5) &#xB7; min(1, AUC90_rate / 2) &#xB7; min(1, T95_% / 15) &#xB7; min(1, AAI / 5)</div></div>
   <div class="nt-wrap"><table class="nt"><tr><th>NSI</th><th>Interpretation</th></tr>
   <tr class="ok"><td>0&#x202F;&#x2013;&#x202F;20</td><td class="nr">Low stress night</td></tr>
   <tr class="wn"><td>20&#x202F;&#x2013;&#x202F;45</td><td class="nr">Moderate</td></tr>
@@ -1754,8 +1751,8 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">SFI</span><span class="mf">Sleep Fragmentation Index (/hr)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Rate of sleep fragmentation events per hour. Combines motion-based arousals, HR spikes, and desaturation-associated arousals into a single burden metric.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">SFI = (motion_bursts + spikes + ODI-4_events) / recording_hours</div></div>
+  <p class="md">Rate of sleep fragmentation events per hour. Counts the motion-based wake windows and the HR spikes. Desaturation events are not in this rate.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">SFI = (WASO_windows + HR_spikes) / recording_hours</div><div class="fn">Colours: below 1 green, 1 to 3 amber, 3 and above red. These limits are internal to this app.</div></div>
 <span class="ev-corner ev-experimental" title="Experimental — plausible node-computed composite, not externally validated"></span></div>
 
 <!-- ANS Age card REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴 — population HRV→age regression shown as a personal "autonomic age"). -->
@@ -1841,7 +1838,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">Karvonen Z1&#x202F;&#x2013;&#x202F;Z5</span><span class="mf">Heart Rate Reserve Zones</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Five training intensity zones from HRR (= HRmax &#x2212; HRrest), where HRrest = nocturnal HR floor. Each zone is a percentage range of HRR added to HRrest. HRR-based zones are more individualized than age-predicted fixed-percent zones.</p>
   <div class="fb"><div class="fl">Karvonen formula</div><div class="ft">Z_lo = HR_rest + HRR &#xD7; lo_frac;  Z_hi = HR_rest + HRR &#xD7; hi_frac&#x0A;Z1 Recovery:     50&#x202F;&#x2013;&#x202F;60% HRR&#x0A;Z2 Aerobic Base: 60&#x202F;&#x2013;&#x202F;70% HRR  &#x2190; Zone 2 target&#x0A;Z3 Tempo:        70&#x202F;&#x2013;&#x202F;80% HRR&#x0A;Z4 Threshold:    80&#x202F;&#x2013;&#x202F;90% HRR&#x0A;Z5 VO&#x2082;max:      90&#x202F;&#x2013;&#x202F;100% HRR&#x0A;MAF HR = 180 &#x2212; age  (Maffetone aerobic ceiling), then readiness-adjusted: +5 if readiness &#x2265; 85, &#x2212;10 if readiness &lt; 55, else unadjusted <em>(so the displayed value can sit up to 10 bpm below the bare formula)</em><!-- REFERENCE-GUIDE-AUDIT dim 2, 2026-08-18: the readiness adjustment (oxydex-dsp.js ~6180-6188) was undocumented here, so a reader computing 180-age by hand got a number the app never shows. -->&#x0A;LTHR &#x2248; HRmax &#xD7; 0.88 <em>(Seiler 2010, recreational-athlete estimate &#x2014; a fraction of HRmax, not an HRR/Karvonen fraction)</em><!-- REFERENCE-GUIDE-AUDIT dim 2, 2026-08-18: previously printed `HR_rest + HRR x 0.87`, an HRR-based formula the code has never implemented (code: oxydex-dsp.js ~6192, Math.round(hrMax * 0.88)). The two diverge as a function of HRrest - 164.4 vs 158.4 bpm at HRmax 180 / HRrest 60 - so no constant fix reconciles them. History kept HERE, invisible, per dimension 6: reader-facing text states the final fact only. --></div></div>
-  <div class="fb" style="border-left-color:var(--green);margin-top:10px"><div class="fl">Readiness Score (0&#x202F;&#x2013;&#x202F;100)</div><div class="ft">Composite of RMSSD proxy, SpO&#x2082; mean, Sleep Stability Score,&#x0A;HR floor vs. 7-night mean, WASO, nocturnal HR slope.&#x0A;&gt;&#x202F;75: High &#x2014; train at planned intensity&#x0A;60&#x202F;&#x2013;&#x202F;75: Good &#x2014; moderate intensity appropriate&#x0A;45&#x202F;&#x2013;&#x202F;60: Fair &#x2014; consider reduced volume&#x0A;&lt;&#x202F;45: Low &#x2014; recovery day recommended</div></div>
+  <div class="fb" style="border-left-color:var(--green);margin-top:10px"><div class="fl">Readiness Score (0&#x202F;&#x2013;&#x202F;100)</div><div class="ft">Composite of RMSSD proxy, SpO&#x2082; mean, Sleep Stability Score,&#x0A;HR floor vs. 7-night mean, WASO, nocturnal HR slope.&#x0A;&#x2265;&#x202F;85: Optimal &#x2014; full training&#x0A;70&#x202F;&#x2013;&#x202F;84: Good &#x2014; tempo or sub-threshold work&#x0A;55&#x202F;&#x2013;&#x202F;69: Moderate &#x2014; Zone 2 or moderate tempo&#x0A;40&#x202F;&#x2013;&#x202F;54: Low &#x2014; recovery or easy Zone 2 only&#x0A;&lt;&#x202F;40: Rest Day &#x2014; rest or a recovery walk</div></div>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 </div><!-- /karvonen -->
 
@@ -1916,8 +1913,8 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="mi"><span class="ma">Poor Nights %</span><span class="mf">Fraction of Nights with Sleep Stability Score &lt; 50</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">Percentage of loaded nights where the Sleep Stability Score falls below 50 (&#x201C;Fair&#x201D; threshold). A high poor-nights percentage despite acceptable average metrics reveals that bad nights are being averaged away by good nights &#x2014; clinically important for CPAP titration monitoring.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">PoorNightsPct = count(stabilityScore &lt; 50) / totalNights &times; 100</div>
+  <p class="md">Percentage of the scored nights where the Sleep Stability Score falls below 50. This limit is lower than the start of the &#x201C;Fair&#x201D; band, which is 60. A high poor-nights percentage despite acceptable average metrics reveals that bad nights are being averaged away by good nights &#x2014; clinically important for CPAP titration monitoring.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">PoorNightsPct = count(stabilityScore &lt; 50) / scoredNights &times; 100</div>
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>Poor Nights %</th><th>Interpretation</th></tr><tr class="ok"><td>< 20</td><td class="nr">Most nights adequate</td></tr><tr class="wn"><td>20 &#x2013; 40</td><td class="nr">Frequent poor nights</td></tr><tr class="bd"><td>> 40</td><td class="nr">Majority poor &#x2014; treatment inadequate</td></tr></table></div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
@@ -1960,8 +1957,8 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="secondary" data-kind="pipeline">
   <div class="mh"><div class="mi"><span class="ma">HR Flatlines</span><span class="mf">Firmware Dropout Detection</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Runs of &#x2265;&#x202F;30 consecutive identical integer HR values differing from surrounding context. Indicates sensor contact loss rather than true cardiac events.</p>
-  <div class="fb"><div class="fl">Criterion</div><div class="ft">&#x2265;&#x202F;30 consecutive identical HR values AND |value &#x2212; context_mean| &lt;&#x202F;3&#x202F;bpm</div></div>
+  <p class="md">Runs of &#x2265;&#x202F;30 consecutive identical HR values. Indicates sensor contact loss rather than true cardiac events.</p>
+  <div class="fb"><div class="fl">Criterion</div><div class="ft">&#x2265;&#x202F;30 consecutive identical HR values</div></div>
 <span class="ev-corner ev-measured" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 
 <div class="mc" data-tier="secondary" data-kind="pipeline">
@@ -2106,7 +2103,7 @@ body.light .ev-measured { border-color:var(--surface); }
         <p class="md"><strong>American Academy of Sleep Medicine.</strong> <em>International Classification of Sleep Disorders, 3rd ed.</em> Darien, IL: AASM; 2014. Official: <a href="https://aasm.org/clinical-resources/international-classification-sleep-disorders/" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">aasm.org/clinical-resources/icsd</a></p>
         <div class="fb">
           <div class="fl">Metrics covered</div>
-          <div class="ft">OSA severity classification thresholds (AHI / ODI &lt;5 normal, 5&#x2013;14 mild, 15&#x2013;29 moderate, &#x2265;30 severe) used throughout OxyDex grading tables.</div>
+          <div class="ft">OSA severity classification thresholds (AHI / ODI &lt;5 normal, 5&#x2013;14 mild, 15&#x2013;29 moderate, &#x2265;30 severe) used for the event-rate severity words. The ODI-4 table has its own bands.</div>
         </div>
       <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 
@@ -2259,7 +2256,7 @@ body.light .ev-measured { border-color:var(--surface); }
         <p class="md"><strong>Kulkas A, Tiihonen P, Julkunen P, Mervaala E, T&#xF6;yr&#xE4;s J.</strong> Novel parameters indicate significant differences in severity of obstructive sleep apnea with patients having similar apnea&#x2013;hypopnea index. <em>Med Biol Eng Comput.</em> 2013;51(6):697&#x2013;708. doi: <a href="https://doi.org/10.1007/s11517-013-1039-4" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1007/s11517-013-1039-4</a> <span style="color:var(--text4)">(PMID 23417543 &#x2014; the original DesSev / desaturation-severity paper.)</span></p>
         <div class="fb">
           <div class="fl">Metrics covered</div>
-          <div class="ft">DesSev = ODI-3 &#xD7; mean depth &#xD7; mean duration / k normalisation. pRED-3p quintile CVD morbidity cut-points (Q1 &lt;2.78%, Q5 &gt;19.04%). MODL as companion mean-during-event metric.</div>
+          <div class="ft">DesSev = sum of the desaturation areas / recording time. pRED-3p = share of the recording in desaturation. The quintile cut-points of pRED-3p on the card are internal to this app. MODL as companion mean-during-event metric.</div>
         </div>
       <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 
@@ -2409,7 +2406,7 @@ body.light .ev-measured { border-color:var(--surface); }
         <p class="md"><strong>Uth N, S&#xF8;rensen H, Overgaard K, Pedersen PK.</strong> Estimation of VO&#x2082;max from the ratio between HRmax and HRrest &#x2014; the Heart Rate Ratio Method. <em>Eur J Appl Physiol.</em> 2004;91(1):111&#x2013;115. doi: <a href="https://doi.org/10.1007/s00421-003-0988-y" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1007/s00421-003-0988-y</a></p>
         <div class="fb">
           <div class="fl">Metrics covered</div>
-          <div class="ft">VO&#x2082;max &#x2248; 15.3 &#xD7; (HRmax / HRrest). r=0.82, SEE &#xB1;10.8 ml&#xB7;kg&#xB9;&#xB7;min&#xB9;. RMSSD adjustment &#xB1;1.5 ml&#xB7;kg&#xB9;&#xB7;min&#xB9; based on vagal-tone proxy applied in OxyDex VO&#x2082;max card.</div>
+          <div class="ft">VO&#x2082;max &#x2248; 15.3 &#xD7; (HRmax / HRrest). SEE 2.7 ml/kg/min with a measured HRmax and 4.7 with an age-predicted one. The &#xB1;10.8 on the card is this app&#x2019;s own band. RMSSD adjustment &#xB1;1.5 ml&#xB7;kg&#xB9;&#xB7;min&#xB9; based on vagal-tone proxy applied in OxyDex VO&#x2082;max card.</div>
         </div>
       <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="078657ee946a" data-compute-hash="de702b716adc">
+<html lang="en" data-manifest-hash="b56c31ca17e1" data-compute-hash="a8f048a855d4">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A3ba15NwnddmN8jHrdyem3FeStOjK6JtUlhdMXCwX00=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dTGbE7sm9a/UfiAwBJVK5e3wqeQJUmryw75ZzMvanjU=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-i6nS8ZQ9ycQ2e/iZgY9u0C0JmyB3GvZQBl+f9hk9Pus=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-whyd3jYxgf8rmH7vuiUDtVehTc9LkQLycosQG+8EbhQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A3ba15NwnddmN8jHrdyem3FeStOjK6JtUlhdMXCwX00=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-RrsR//tDBceSr5GgmL/qduKLV+U86gGXn5z1aRPV80o=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dTGbE7sm9a/UfiAwBJVK5e3wqeQJUmryw75ZzMvanjU=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-i6nS8ZQ9ycQ2e/iZgY9u0C0JmyB3GvZQBl+f9hk9Pus=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v3.14.0</title>
@@ -17998,7 +17998,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       hrB = _bandResp(hrU, FS);
     // 3) respiration rate measured DIRECTLY from the EDR band (dominant period via
     // autocorrelation), not echoed from the Lomb hint. Center the phase analysis on it.
-    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10);
+    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10, _detrendMov(edrU, Math.round(12 * FS)));
     /* 🔴 REFUSE, DO NOT SUBSTITUTE (FOLLOWUPS §1.10, from §1.5's adjudication). This read
          `edrPeriod ? 60/edrPeriod : (respHint in 6..24 ? respHint : 15)`
        — two substitutions stacked behind a surfaced number, neither marked. The second is a bare
@@ -21255,7 +21255,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     };
   }
 
-  function _autocorrPeriod(x, fs, loSec, hiSec) {
+  function _autocorrPeriod(x, fs, loSec, hiSec, beforeFilter) {
     // classic pitch-detection: autocorrelate, skip to the first negative-going zero
     // crossing (past the central lobe), then take the lag of the largest peak. Avoids
     // locking onto half-period sidelobes that fooled a naive global-max search.
@@ -21312,10 +21312,49 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        0.5·best sits in that gap with margin on both sides — 0.245 below the true positives, 1.76 above
        the nearest negative — and states the physical claim: the half-lag must be a genuine positive
        peak, not merely a shallower trough. */
-    const half = Math.round(bestLag / 2);
-    if (half >= start && half <= maxL && ac[half] > 0.5 * best) {
-      best = ac[half];
-      bestLag = half;
+    /* ── ONE HALF IS NOT THE ONLY SHORTER PERIOD (Heron #19105) ──
+       From 18 breaths/min, three periods fit in the 10 s window, and at 24/min four do. The highest
+       peak can be any of them, so a record at 47 beats/min and 18 breaths/min read 6. One test of one
+       half cannot repair a third, or a peak at four periods. So the search tries one half, then one
+       third, and repeats until neither holds a peak above half of the FIRST peak. The limit stays on
+       the first peak, so a chain of steps cannot lower it. A division of an integer lag rounds, so
+       the test reads the neighbours of the rounded lag also. A step counts only when the lag gets
+       smaller, so the loop always ends.
+       THE STEP TO ONE THIRD IS FOR THE ECG AMPLITUDE ONLY (Heron #20025, Tern #20029, #20120). The
+       band filter reduces a breath near 0.1 Hz much more than its third harmonic, so after the filter
+       a slow breath with a strong third harmonic looks like a fast breath. Before the filter it does
+       not. So the caller gives `beforeFilter`, the same series before that filter, and one third must
+       pass two tests. After the filter it is above 0.75 of the first peak: on synthetic beats a true
+       third read 0.76 to 1.00. Before the filter it is positive, and above 0.5 of the value at the
+       lag of the first peak. Without `beforeFilter` there is no step to one third; the chest
+       acceleration gives none.
+       A slow amplitude drift lifts both values of the second test, so it can pass wrongly. The caller
+       removes a moving mean of 12 s first (Tern #20131). That window holds one breath of 6 a minute,
+       and it removes a drift of 45 s and longer. */
+    const top = best,
+      topLag = bestLag;
+    const thirdHolds = (at) => {
+      if (!beforeFilter || !(ac[at] > 0.75 * top)) return false;
+      const m = beforeFilter.length;
+      let one = 0,
+        first = 0;
+      for (let i = 0; i + at < m; i++) one += beforeFilter[i] * beforeFilter[i + at];
+      for (let i = 0; i + topLag < m; i++) first += beforeFilter[i] * beforeFilter[i + topLag];
+      return one > 0 && one > 0.5 * first;
+    };
+    for (let again = true; again; ) {
+      again = false;
+      for (const k of [2, 3]) {
+        const c = Math.round(bestLag / k);
+        if (c < start || c > maxL) continue;
+        let at = c;
+        for (const l of [c - 1, c + 1]) if (l >= start && l <= maxL && ac[l] > ac[at]) at = l;
+        if (at >= bestLag || !(k === 3 ? thirdHolds(at) : ac[at] > 0.5 * top)) continue;
+        best = ac[at];
+        bestLag = at;
+        again = true;
+        break;
+      }
     }
 
     /* ── PARABOLIC INTERPOLATION (§4 option 1) ─────────────────────────────────────────────────────
