@@ -380,6 +380,23 @@ def test_a_frame_that_fails_crc_and_a_reply_of_another_opcode_are_both_dropped(m
     assert "records_per_beat" not in s
 
 
+def test_a_frame_that_the_decoder_refuses_is_left_out(monkeypatch):
+    """The reassembler drops a damaged frame, so only the guard of the caller can leave this one out."""
+    real, refused = oxyii.decode, []
+
+    def decode(frame):
+        if frame[1] == 0x03:
+            refused.append(frame)
+            return None
+        return real(frame)
+
+    monkeypatch.setattr(oxyii, "decode", decode)
+    _install(monkeypatch, _FakeRing(), device=_FakeDevice())
+    s = _run(probe.run("AA:BB:CC:DD:E0:10", 6.0, 5.0, None))["summary"]
+    assert refused and s["replies_with_records"] == 0
+    assert s["rate_unsaturated_hz"] is None and s["reported_pr_mean"] == 60.0
+
+
 def test_a_live_header_too_short_to_parse_is_not_counted_as_a_beat(monkeypatch):
     ring = _FakeRing(short_live=True)
     _install(monkeypatch, ring, device=_FakeDevice())

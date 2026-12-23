@@ -116,24 +116,31 @@ def decoded_spool_days(spool_root: str) -> list[str] | None:
     0 unknown bytes). A round whose file is absent makes the list partial, and a partial list would
     turn every night it lost into a finding — so it returns None, which reads as not consulted. A
     record that carries a session but whose day does not resolve is the same loss, so it returns None
-    too; only a record with no session is skipped."""
+    too; only a record with no session is skipped.
+
+    Only Summary rounds count (`iter_summary`): the same ledger holds the rounds of the other spool
+    types, and those name no therapy day. A Summary round with bytes outside the schema returns None,
+    because a night can stand in the bytes that nobody read."""
     import cpap_spool
     import cpap_spool_decode
 
     if not spool_root or not os.path.exists(cpap_spool.ledger_path(spool_root)):
         return None
     days = []
-    for _row, path in cpap_spool_decode.iter_committed(spool_root):
+    for _row, path in cpap_spool_decode.iter_summary(spool_root):
         if path is None:
             return None
         with open(path, "rb") as fh:
-            for rec in cpap_spool_decode.decode_round(fh.read())["records"]:
-                if not rec.get("sessions"):
-                    continue
-                day = cpap_spool_decode.local_day(rec)
-                if day is None:
-                    return None
-                days.append(day)
+            decoded = cpap_spool_decode.decode_round(fh.read())
+        if decoded["unknown_bytes"]:
+            return None
+        for rec in decoded["records"]:
+            if not rec.get("sessions"):
+                continue
+            day = cpap_spool_decode.local_day(rec)
+            if day is None:
+                return None
+            days.append(day)
     return days
 
 

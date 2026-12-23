@@ -350,6 +350,17 @@ def test_the_per_test_bound_is_passed_to_pytest(tmp_path):
     assert 'PYTEST_TIMEOUT_S="${PYTEST_TIMEOUT_S:-' in src, "and stay overridable for a slow box"
 
 
+def test_the_gate_starts_at_most_eight_workers():
+    """One worker for each core let several gates load the rig past 100, and the per-test bound then
+    failed tests with no defect. The cap must be on the line that pytest reads, and stay overridable."""
+    src = open(CHECK, encoding="utf-8").read()
+    assert 'PYTEST_MAX_WORKERS="${PYTEST_MAX_WORKERS:-8}"' in src
+    line = next(ln for ln in src.splitlines() if ln.startswith("XDIST=()"))
+    assert '(-n auto --maxprocesses="$PYTEST_MAX_WORKERS")' in line
+    run = next(ln for ln in src.splitlines() if ln.startswith('run_gate "pytest"'))
+    assert '"${XDIST[@]}"' in run
+
+
 def test_a_MISSING_bound_is_ANNOUNCED_not_silent(tmp_path):
     """The plant, and the whole difference from the `XDIST` line above it: a venv without xdist runs
     the identical gate slower, so silence is honest there. A venv without pytest-timeout runs it with

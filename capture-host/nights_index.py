@@ -24,6 +24,7 @@ import glob
 import json
 import os
 import re
+import threading
 import stat
 import time
 
@@ -457,6 +458,9 @@ _STATS_KEYS = frozenset({"fragments", "coverage", "gaps_s", "span_s", "gap_s"})
 _STATS_SHAPE = hashlib.sha256("\0".join(sorted(_STATS_KEYS)).encode()).hexdigest()[:8]
 _cache: dict[str, dict] = {}
 _cache_loaded_from: str | None = None
+#: Each request for the nights list runs in its own worker thread, and all of them share `_cache` and one
+#: temporary file. A load or a save holds this lock for its whole length.
+_cache_lock = threading.Lock()
 # The span-end cache lives in the same file under its own prefix, because `cached_stats` writes a
 # relpath's WHOLE entry and would drop a second payload parked inside it.
 _END_PREFIX = "end:"
@@ -469,28 +473,33 @@ def _cache_path(captures: str) -> str:
 def _cache_load(captures: str) -> None:
     global _cache_loaded_from
     path = _cache_path(captures)
-    if _cache_loaded_from == path:
-        return
-    try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-        _cache.clear()
-        _cache.update(data if isinstance(data, dict) else {})
-    except (OSError, ValueError):
-        _cache.clear()
-    _cache_loaded_from = path
+    with _cache_lock:
+        if _cache_loaded_from == path:
+            return
+        try:
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+            _cache.clear()
+            _cache.update(data if isinstance(data, dict) else {})
+        except (OSError, ValueError):
+            _cache.clear()
+        _cache_loaded_from = path
 
 
 def _cache_save(captures: str) -> None:
     path = _cache_path(captures)
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(_cache, fh)
-        os.replace(tmp, path)
-    except OSError:
-        pass  # a cache that cannot be written is recomputed next time, not an error
+    with _cache_lock:
+        # A reader adds its entry with no lock, and the encoder walks the dictionary in Python. So the
+        # encoder gets a copy: `dict.copy()` is one step that another thread cannot interrupt.
+        snapshot = _cache.copy()
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(snapshot, fh)
+            os.replace(tmp, path)
+        except OSError:
+            pass  # a cache that cannot be written is recomputed next time, not an error
 
 
 def _row_seconds(line: str, iso: bool) -> float | None:

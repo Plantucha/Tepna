@@ -15,7 +15,8 @@
 # HOW A SESSION ENDS ON DISK. Read the last row of a session id:
 #   shutting_down → disconnected   somebody, or the therapy-end rule, asked the stream to stop
 #   live_interrupted               the stream broke while it was live; `failure` names the class
-#   error → disconnected           the start failed, or a fault ended the stream; `failure` names it
+#   error → disconnected           the start failed, or a fault ended the stream; `failure` names it.
+#                                  The reason `closed before ready` means that no pump ran on the link
 #   any other state                the process ended first: a crash, a power cut or a hard kill
 # The last line is why each row reaches the file when its move happens, and not when the session ends.
 #
@@ -98,9 +99,16 @@ class LiveLifecycle:
         self._record(self._now.fail(failure_class(exc, stopping=stopping), reason))
 
     def _closed(self) -> None:
-        """The link is closed. A session that broke while live keeps `live_interrupted` as its last state."""
-        if self._now.state is not AcqState.LIVE_INTERRUPTED:
-            self._to(AcqState.DISCONNECTED, "link closed")
+        """The link is closed. A session that broke while live keeps `live_interrupted` as its last state.
+
+        A link can close before the pump starts, for example when a sink cannot open its file. The machine
+        has no move from there to `disconnected`, so an `error` row comes first. Without it the last row
+        stays `connected`, and the reader of the file concludes that the process died."""
+        if self._now.state is AcqState.LIVE_INTERRUPTED:
+            return
+        if self._now.can(AcqState.ERROR):  # no state can move to `error` and to `disconnected`
+            self._record(self._now.fail(FailureClass.RECOVERABLE_ERROR, "closed before ready"))
+        self._to(AcqState.DISCONNECTED, "link closed")
 
     def connecting(self, connect):
         """`connect` with its states recorded. Each call opens a new session id."""

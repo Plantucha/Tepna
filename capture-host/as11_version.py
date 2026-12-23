@@ -101,22 +101,17 @@ class VersionLog:
         if state == READ:
             self._next_s = host_s + REREAD_S
         wall = _dt.datetime.fromtimestamp(host_s).isoformat(timespec="seconds")
-        self._fh.write((";".join((wall, str(host_s), state, *(ids[c] or "" for c in FIELDS))) + "\n").encode())
+        row = ";".join((wall, str(host_s), state, *(ids[c] or "" for c in FIELDS))) + "\n"
+        try:
+            self._fh.write(row.encode())
+        except OSError as exc:  # a full disk costs this row, and not the decision
+            log.warning("the AS11 version row was not written: %s", exc)
 
 
-def for_night(text, night: str) -> dict | None:
-    """The version that governs `night` (`YYYY-MM-DD`, the evening), or None when no read came before
-    its noon end. PURE.
-
-    `changed_from` holds the previous different version when the first read of the new one is inside the
-    night, noon to noon. The report then shows a change on the night that it can affect, and only there."""
-    try:
-        noon = _dt.datetime.strptime(night, "%Y-%m-%d") + _dt.timedelta(hours=12)
-    except ValueError:
-        return None
-    end = noon + _dt.timedelta(days=1)
+def _reads(text) -> list[tuple[_dt.datetime, str, str]]:
+    """`(time, app, host_wall)` for each row that holds a version, in file order. PURE."""
     columns = HEADER.split(";")
-    current = changed_from = None
+    out = []
     for line in str(text or "").splitlines():
         row = dict(zip(columns, line.split(";")))
         if row.get("state") != READ or not row.get("app"):
@@ -125,17 +120,41 @@ def for_night(text, night: str) -> dict | None:
             at = _dt.datetime.fromisoformat(row["host_wall"])
         except ValueError:
             continue  # a row torn by an unclean stop: it has no time, so it belongs to no night
-        if at >= end:
-            break
-        if current is not None and row["app"] != current["app"]:
-            changed_from = current["app"] if at >= noon else None
-        current = {"app": row["app"], "read_at": row["host_wall"]}
-    return None if current is None else {**current, "changed_from": changed_from}
+        out.append((at, row["app"], row["host_wall"]))
+    return out
+
+
+def for_night(text, night: str) -> dict | None:
+    """The version that governs `night` (`YYYY-MM-DD`, the evening), or None when no read came before
+    its noon end. PURE.
+
+    A read falls due each 12 h, so a new version is an INTERVAL and not a moment: the device changed
+    between the last read of the old version and the first read of the new one. `changes` lists each
+    interval that touches the night, noon to noon. A change can thus show on two nights, because either
+    one can hold it. One night alone would show the other as a night with one known version."""
+    try:
+        noon = _dt.datetime.strptime(night, "%Y-%m-%d") + _dt.timedelta(hours=12)
+    except ValueError:
+        return None
+    end = noon + _dt.timedelta(days=1)
+    reads = _reads(text)
+    before = [r for r in reads if r[0] < end]
+    if not before:
+        return None
+    changes = [
+        {"from": old[1], "to": new[1], "last_old_read": old[2], "first_new_read": new[2]}
+        for old, new in zip(reads, reads[1:])
+        if old[1] != new[1] and old[0] < end and new[0] >= noon
+    ]
+    return {"app": before[-1][1], "read_at": before[-1][2], "changes": changes}
 
 
 def report_line(found: dict | None) -> str:
     """The night report's line. An absent read says `unknown`."""
     if found is None:
         return "cpap firmware: unknown"
-    change = "" if found["changed_from"] is None else " · CHANGED from %s" % found["changed_from"]
+    change = "".join(
+        " · CHANGED from %s to %s between %s and %s" % (c["from"], c["to"], c["last_old_read"], c["first_new_read"])
+        for c in found["changes"]
+    )
     return "cpap firmware: %s (read %s)%s" % (found["app"], found["read_at"], change)
