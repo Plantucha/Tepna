@@ -355,7 +355,7 @@
       goodDirection: 'down',
       depth: 'research',
       evidence: 'experimental',
-      cite: "Sympathetic-surge index (oxydex-dsp.js computeSympSurge: 0.4·spikeRate + 0.4·postDipAct + 0.2·aaiLoad), surfaced as 'Symp Surge' — this suite's own construction. NOT a sleep-stability index, which is what this cite said while the DSP scored it as surge; direction corrected with it (the DSP scores <0.3 as severity 0, so LOWER is better)"
+      cite: "Sympathetic-surge index (oxydex-dsp.js computeSympSurge: 0.4·spikeRate + 0.4·postDipAct + 0.2·aaiLoad, each term limited to 0-1, divided by the weight that was measured), surfaced as 'Symp Surge' — this suite's own construction. NOT a sleep-stability index, which is what this cite said while the DSP scored it as surge; direction corrected with it (the DSP scores <0.3 as severity 0, so LOWER is better)"
     },
     cdiIdx: { label: 'CDI', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Cyclic desaturation index, bespoke detector' },
     hypLoad: {
@@ -761,7 +761,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'heuristic',
-      cite: "|mean dip slope| / |mean recovery slope| (oxydex-dsp.js:2360); the >1.5 abrupt / <0.7 gradual bands are this suite's own"
+      cite: "|mean dip slope| / |mean recovery slope| (oxydex-dsp.js computeDesatAsymmetry), each leg between the nadir and the level that closes an event; the >1.5 abrupt / <0.7 gradual bands are this suite's own and name no cause"
     },
     dipSlope: {
       label: 'Dip Slope',
@@ -769,15 +769,15 @@
       goodDirection: 'up',
       depth: 'advanced',
       evidence: 'heuristic',
-      cite: 'Mean rate of fall from baseline to nadir, negative %/s — descriptive of the detected event set, no validated cut'
+      cite: 'Mean rate of fall from the last sample at the closing level to the nadir, negative %/s — descriptive of the detected event set, no validated cut'
     },
     hrAsym: {
       label: 'HR Asymmetry',
-      unit: 'bpm/s',
+      unit: 'ratio',
       goodDirection: 'down',
       depth: 'research',
       evidence: 'heuristic',
-      cite: 'Mean HR acceleration rate minus mean deceleration rate over 10-sample rolling windows — a bespoke difference'
+      cite: 'Mean rise of HR between adjacent samples / mean fall (oxydex-dsp.js computeHRAsymmetry); the 0.85 and 1.15 limits are the limits of this suite'
     },
     hrCv: {
       label: 'HR CV',
@@ -953,7 +953,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Percentage of 30-s windows in which SpO2 and HR move in opposite directions (oxydex-dsp.js:1654) — a constructed agreement statistic, not a sensed quantity'
+      cite: 'Percentage of 30-s windows in which SpO2 and HR move in the same direction; two unrelated channels give about 50 (oxydex-dsp.js:1654) — a constructed agreement statistic, not a sensed quantity'
     },
     spo2HrLag: {
       label: 'SpO₂–HR Lag',
