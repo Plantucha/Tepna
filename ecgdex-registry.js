@@ -335,7 +335,7 @@
       goodDirection: 'neutral',
       depth: 'research',
       evidence: 'heuristic',
-      cite: 'The motion of the chest accelerometer votes wake or still for each window, with two fixed limits on the scale of the night. It is not a sleep stager.'
+      cite: 'The motion of the chest accelerometer votes wake or still for each window, with two fixed limits on the scale of the night. It marks the windows that move most, so from about 5 % to 50 % of the windows read wake on every night. It is not a sleep stager.'
     },
     stageConsensus: {
       label: 'Stage Consensus',

@@ -12,3 +12,7 @@ A second card compares the posture of ECGDex with the posture of MotionDex. It s
 ECGDex exports the motion vote of each window. MotionDex exports the posture runs of the night. OxyDex exports its asleep or awake segments. An absent source keeps its name and its reason.
 
 The registries of ECGDex and OxyDex now hold the grade of the motion vote and of the asleep or awake segments.
+
+The chest motion vote ranks the windows of one night, so its count of wake windows is not time awake. The card says so, and the common share of all sources leaves the vote out. Below 48 shared windows (4 h), the card marks the agreement beyond chance with "few windows".
+
+ECGDex takes the vote from the motion index before it rounds the index.

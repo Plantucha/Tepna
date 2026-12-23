@@ -105455,9 +105455,9 @@
       } else T.skip('ECGDSP.placeRecordedSeams/epochEngine unavailable');
       // ── THE ANNOTATION — the owner's ruling, on every recording ───────────────────────────────
       if (E && typeof E.genSynthetic === 'function' && typeof E.analyze === 'function' && typeof E.compute === 'function') {
-        var syn = E.genSynthetic({ durSec: 1200, seed: 7 });
+        var syn = E.genSynthetic({ durSec: 5400, seed: 7 });
         var rA = E.analyze(syn),
-          expA = E.compute(E.genSynthetic({ durSec: 1200, seed: 7 }));
+          expA = E.compute(E.genSynthetic({ durSec: 5400, seed: 7 }));
         T.eq('OWNER RULING 2026-11-05 · a night with NO seam sidecar reads as seams UNKNOWN', rA.seams.seams + '/' + rA.seams.reason, 'null/no-seam-sidecar');
         T.eq('…and the export says so UNCONDITIONALLY — a silent export is what the ruling refuses', expA.recording.validity.seams + '/' + expA.recording.validity.seamsReason, 'null/no-seam-sidecar');
         T.ok('…on the export it is never `0`, the one answer §∅ forbids for an unmeasured channel', expA.recording.validity.seams === null);
@@ -105483,7 +105483,7 @@
         ].join('\n');
         var fsc = E.parseECG(HDR, { seamsText: FOREIGN0 });
         T.ok('∅ · the HEADER alone decides whether the sidecar is this stream, so a zero-row file is judged too', fsc.seamsSidecar.streamKnown === false && fsc.seamsSidecar.dataRows === 0);
-        var synF = E.genSynthetic({ durSec: 1200, seed: 7 });
+        var synF = E.genSynthetic({ durSec: 5400, seed: 7 });
         synF.seamsSidecar = fsc.seamsSidecar;
         synF.recordedSeams = fsc.recordedSeams;
         var rF = E.analyze(synF);
@@ -105499,7 +105499,7 @@
         );
         /* CONTROL · the same bytes under this stream's own name keep the measured zero. */
         var zsc = E.parseECG(HDR, { seamsText: FOREIGN0.replace(/stream=acc/g, 'stream=ecg') });
-        var synZ = E.genSynthetic({ durSec: 1200, seed: 7 });
+        var synZ = E.genSynthetic({ durSec: 5400, seed: 7 });
         synZ.seamsSidecar = zsc.seamsSidecar;
         synZ.recordedSeams = zsc.recordedSeams;
         T.eq(
@@ -105512,13 +105512,13 @@
         );
         /* CONTROL · a foreign sidecar that DOES carry a row keeps the row rail's own answer. */
         var rsc = E.parseECG(HDR, { seamsText: SC.replace('stream=ecg rule', 'stream=acc rule') });
-        var synR = E.genSynthetic({ durSec: 1200, seed: 7 });
+        var synR = E.genSynthetic({ durSec: 5400, seed: 7 });
         synR.seamsSidecar = rsc.seamsSidecar;
         synR.recordedSeams = rsc.recordedSeams;
         T.eq('CONTROL · a foreign sidecar WITH a row still reads `seam-rows-unplaced`, so the row rail is untouched', E.analyze(synR).seams.reason, 'seam-rows-unplaced');
         /* ∅ · the frame road hands an ALREADY-PARSED sidecar across, and an object a previous
            build produced carries no `streamKnown` key at all. An absent key is not a foreign stream. */
-        var synL = E.genSynthetic({ durSec: 1200, seed: 7 });
+        var synL = E.genSynthetic({ durSec: 5400, seed: 7 });
         synL.seamsSidecar = { boundMs: 250, examined: 89999, rows: [], placedNone: false, dataRows: 0 };
         synL.recordedSeams = [];
         T.eq(
@@ -105540,7 +105540,7 @@
           return SC.replace('basis=device-minus-host', 'basis=device-minus-host device_axis=' + v);
         };
         var axSyn = function (v) {
-          var s = E.genSynthetic({ durSec: 1200, seed: 7 }),
+          var s = E.genSynthetic({ durSec: 5400, seed: 7 }),
             p = E.parseECG(HDR, { seamsText: v == null ? SC : axText(v) });
           s.seamsSidecar = p.seamsSidecar;
           s.recordedSeams = p.recordedSeams;
@@ -166474,6 +166474,30 @@
 
       /* the vote is one rule, and the display and the export both read it */
       T.eq('the motion vote: over 20 wake, 5 to 20 ambiguous, under 5 still', [21, 20, 5, 4.9, 0].map(E.accMotionVote).join(), 'wake,ambiguous,ambiguous,sleep,sleep');
+      /* 4.96 prints as 5 and 20.04 as 20, and each rounded value has no vote */
+      var synth = E.genSynthetic({ durSec: 5400, seed: 7 }),
+        done = E.analyze(synth);
+      var keys = done.epochs.map((e) => e.tMin.toFixed(1));
+      done._accEx = Object.assign({}, done._accEx, {
+        motionByTMin: new Map([
+          [keys[0], 4.96],
+          [keys[1], 20.04]
+        ])
+      });
+      T.eq(
+        'the export votes on the index before it rounds the index',
+        E.buildNodeExport(done, { rich: true })
+          .timeseries.epochs.slice(0, 3)
+          .map((e) => e.motionIndex + ' ' + e.motionVote)
+          .join(),
+        '5 sleep,20 wake,null null'
+      );
+      var raw = E.epochMotion(synth.deviceACC, synth.accFs, synth.t0Ms, synth.durSec, done.epochs);
+      T.ok(
+        '…and the index reaches the export with all its decimals',
+        Array.from(raw.values()).some((x) => x !== +x.toFixed(1)),
+        Array.from(raw.values()).join()
+      );
       T.eq('∅ no motion figure is no vote', String(E.accMotionVote(null)), 'null');
 
       /* four sources */
@@ -166506,11 +166530,44 @@
       T.eq('control · with no reason the accelerometer is absent', whyMute({}), 'no-accelerometer');
       T.eq('two equal networks agree in full', [pair(c, 'ecg-network', 'eeg-network').agreePct, pair(c, 'ecg-network', 'eeg-network').kappa].join(), '100,1');
       // 22 shared windows, 20 the same: po = 20/22; pe = (4*2 + 18*20)/484; kappa = 0.62
+      T.eq(
+        'two equal networks agree in full, and 24 windows are few for kappa',
+        [pair(c, 'ecg-network', 'eeg-network').agreePct, pair(c, 'ecg-network', 'eeg-network').kappa, pair(c, 'ecg-network', 'eeg-network').kappaFew].join(),
+        '100,1,true'
+      );
       var er = pair(c, 'ecg-network', 'ring');
+      // 20 of the 22 the same: po = 20/22; pe = (4*2 + 18*20)/484; kappa = 0.62
       T.eq('the ring differs in the two windows of still wake', [er.n, er.agreePct, er.kappa].join(), '22,90.9,0.62');
+      /* few windows for kappa: the ring has no answer in the last two windows, so 50 windows share 48 */
+      var longNight = function (n) {
+        N = n;
+        try {
+          return pair(
+            D.compareSleepSources([
+              ecg(),
+              ring([
+                { tMin: 0, stage: 'Wake' },
+                { tMin: 10, stage: 'Asleep' },
+                { tMin: n * 5 - 10, stage: null }
+              ])
+            ]),
+            'ecg-network',
+            'ring'
+          );
+        } finally {
+          N = 24;
+        }
+      };
+      // po = 46/48; pe = (4*2 + 44*46)/2304; kappa = 0.65
+      T.eq('48 shared windows are enough for kappa', [longNight(50).n, longNight(50).kappa, longNight(50).kappaFew].join(), '48,0.65,false');
+      T.eq('47 shared windows keep kappa and say that they are few', [longNight(49).n, longNight(49).kappa, longNight(49).kappaFew].join(), '47,0.65,true');
       T.eq('only the two networks meet on REM', c.stagePairs.map((p) => p.a + '|' + p.b + '|' + p.table.filter((x) => x.a === 'rem' && x.b === 'rem')[0].n).join(), 'ecg-network|eeg-network|4');
-      // windows 2 and 3 have no vote and 22 and 23 no ring, so 20 windows hold four answers, and all agree
-      T.eq('four-way agreement counts the windows that all four scored', [c.together.sources, c.together.n, c.together.same, c.together.pct].join(), '4,20,20,100');
+      // windows 22 and 23 have no ring, so 22 windows hold three answers, and the ring differs in two
+      T.eq('the common share counts the windows that all sources scored', [c.together.sources, c.together.n, c.together.same, c.together.pct].join(), '3,22,20,90.9');
+      T.eq('…and the motion vote is not in it, because it ranks the windows of one night', c.together.ids.join(), 'ecg-network,eeg-network,ring');
+      var restless = D.compareSleepSources([ecg({ vote: (k) => (k % 2 ? 'wake' : 'sleep') }), eeg()]);
+      T.eq('…so a vote for wake in half of the night does not move it', restless.together.pct, 100);
+      T.ok('…and the pairs of the vote stay', pair(restless, 'ecg-network', 'chest-motion').n === 24 && pair(restless, 'ecg-network', 'chest-motion').agreePct < 60);
 
       /* chance agreement */
       var flat = D.compareSleepSources([ecg({ stage: () => 'Light' }), eeg()]);
@@ -166556,6 +166613,15 @@
       var html = R.sleepSourcesHtml(c),
         ph = R.postureHtml(pc);
       T.eq('one lane label for each source', (html.match(/<svg[\s\S]*<\/svg>/)[0].match(/>(ECG stage network|EEG stage network|Ring motion and pulse|Chest motion vote)</g) || []).length, 4);
+      T.ok('the screen marks a kappa from few windows', html.indexOf('0.62 (few windows)') > 0);
+      T.eq('∅ a refused kappa carries no such mark', pair(flat, 'ecg-network', 'eeg-network').kappaFew, null);
+      T.ok('the screen says what the motion vote counts', html.indexOf('so its count is not time awake') > 0 && html.indexOf('only the windows with a clear vote') > 0);
+      T.ok('…and does not say it with no motion vote', R.sleepSourcesHtml(flat).indexOf('so its count is not time awake') < 0);
+      T.ok(
+        'the common share names its sources',
+        html.indexOf('ECG stage network, EEG stage network, Ring motion and pulse give the same answer in 90.9') > 0,
+        html.slice(html.indexOf('give the same') - 90, html.indexOf('give the same') + 60)
+      );
       T.ok('the screen says that agreement is not correctness', html.indexOf('Agreement does not show that a source is right') > 0);
       T.ok('an absent source shows its reason in words', R.sleepSourcesHtml(flat).indexOf('no export of this app is loaded') > 0);
       T.ok('the posture card says that both read one strap', ph.indexOf('two methods, not two sensors') > 0);
