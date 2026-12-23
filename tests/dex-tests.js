@@ -78741,7 +78741,7 @@
         T.eq('tile · a record with no loss gets no text', CT({ perfusionIndexSpanSec: 600, perfusionIndexCoveredSec: 600 }), '');
         T.eq('tile · an absent span gets no text, not a zero', CT({ perfusionIndexSpanSec: null, perfusionIndexCoveredSec: null }) + CT({}) + CT(null), '');
       }
-      T.ok('the tile reads the covered span', /window\.PPGProfile\.perfCoverText\(r\)/.test((env.sources && env.sources['ppgdex-app.js']) || ''), 'the call is gone');
+      T.ok('the tile reads the covered span', /const piCover = window\.PPGProfile\.perfCoverText\(r\);/.test((env.sources && env.sources['ppgdex-app.js']) || ''), 'the call is gone');
       [55, 125].forEach(function (fs) {
         var whole = pi(fs, null);
         var run26 = pi(fs, [300, 302.6]);
@@ -190145,7 +190145,7 @@
         /* `morphPb` is built one line above the table, so the row is held in two halves: the call that
            builds the band, and the class expression that reads it. */
         var a5k = site('A5 · KPI tile', /const pb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
-        var a5t = site('A5 · KPI tile fields', /l: 'Perfusion Idx', v: [^\n]*?, sub: (pb\.why [^\n]*?), s: pb\.sev \},/, 'pb');
+        var a5t = site('A5 · KPI tile fields', /l: 'Perfusion Idx', v: [^\n]*?, sub: (\(pb\.why [^\n]*?\) \+ piCover), s: pb\.sev \},/, 'pb,piCover');
         var a5b = site('A5 · morphology band', /const morphPb = (window\.PPGProfile\.perfusionBand\([^;]*\));/, 'r,window');
         var a5m = site('A5 · morphology row', /(r\.morph\.perfusionIndexPct == null \|\| morphPb\.why \? '' : morphPb\.sev)/, 'r,morphPb');
         var kpi = function (v, where) {
@@ -190198,7 +190198,11 @@
         T.eq('A5w · an absent wrist index stays a dash, with no reason about a band', JSON.stringify(bandOf(null, 'wrist')), JSON.stringify({ sev: 'neutral', txt: '—', why: null }));
         T.eq('🔴 A5w · the KPI tile passes the site of the record', kpi(0.3, 'wrist').sev + '|' + kpi(0.3, 'finger').sev, 'neutral|bad');
         T.eq('🔴 A5w · the morphology row passes the site of the record', morph(0.3, 'wrist') + '|' + morph(0.3, 'finger'), '|bad');
-        T.eq('A5w · the KPI tile names the reason', a5t.one(bandOf(0.3, 'wrist')) + ' | ' + a5t.one(band(0.3)), 'AC/DC · no published wrist band | AC/DC · contact');
+        T.eq(
+          'A5w · the KPI tile names the reason',
+          a5t.one(bandOf(0.3, 'wrist'), '') + ' | ' + a5t.one(band(0.3), ' · 585 of 600 s'),
+          'AC/DC · no published wrist band | AC/DC · contact · 585 of 600 s'
+        );
         T.eq(
           '🔴 A5w · the hero chip keeps the wrist value and names the reason, in the neutral class',
           chip.one({}, bandOf(0.3, 'wrist')),

@@ -698,6 +698,7 @@ import { PPGUI } from './ppgdex-render.js';
        bands moving onto the number, and no new cut point is invented here. The table itself is
        `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
     const pb = window.PPGProfile.perfusionBand(r.perfusionIndex, r.site);
+    const piCover = window.PPGProfile.perfCoverText(r);
     /* ONE RULE PER GRADE, held in `ppgdex-profile.js` and read here and on the hero: a record under
        5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
@@ -740,7 +741,7 @@ import { PPGUI } from './ppgdex-render.js';
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
-      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: (pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact') + window.PPGProfile.perfCoverText(r), s: pb.sev },
+      { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: (pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact') + piCover, s: pb.sev },
       {
         l: 'Motion-rejected',
         v: pctTxt(r.motionRejectedPct),
