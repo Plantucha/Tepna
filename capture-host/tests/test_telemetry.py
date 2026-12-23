@@ -6,6 +6,7 @@
 # the fabricated-absence guards); the async subscribe/SSE path needs a loop and is left to the runtime.
 # telemetry.py is PURE (asyncio stdlib only, no bleak) — was 0% covered.
 
+import re
 import telemetry
 from tests._srcscan import module_source
 
@@ -177,6 +178,7 @@ def test_push_broadcasts_msg_with_correct_shape_to_subscriber():
     assert msg["stream"] == "spo2" and msg["fs"] == 1
     assert msg["v"] == [97.0, 98.0] and msg["chans"] == 1
     assert len(msg["t"].split(":")) == 3  # HH:MM:SS wall-clock stamp present
+    assert re.fullmatch(r"[0-2]\d:[0-5]\d:[0-6]\d", msg["t"]), msg["t"]
 
 
 def test_full_subscriber_queue_drops_oldest_keeps_newest():
@@ -679,3 +681,161 @@ def test_ring_charging_hands_back_the_flag_AND_WHAT_OBSERVED_IT():
     assert telemetry.ring_charging(3) == (False, "ring-batt-state"), "3 is LOW, on a finger"
     assert telemetry.ring_charging(None) == (None, None), "no frame was read: never a False nobody measured"
     assert telemetry.RING_CHARGING_WHY == "ring-batt-state", "one spelling, read by every consumer"
+
+
+# ── the observed gaps hold a gap longer than the rate window (board #19525, U32-1) ──────────────────
+def _gap_bus(monkeypatch):
+    clock = {"t": 1000.0}
+    monkeypatch.setattr(telemetry.time, "monotonic", lambda: clock["t"])
+    bus = telemetry.TelemetryBus()
+    bus.register("o2pletha", "Raw pleth A (O2Ring)", "raw", 0, chans=1, device="Ring", quiet_s=_QUIET)
+
+    def push_after(gap_s):
+        clock["t"] += gap_s
+        bus.push("o2pletha", [[1]])
+
+    return bus, push_after
+
+
+def _observed(bus):
+    return {r["key"]: r for r in bus.meta()}["o2pletha"]["observedGap"]
+
+
+def test_the_observed_gaps_hold_a_gap_longer_than_the_rate_window(monkeypatch):
+    """The rate window drops each push older than 5 s, so a diagnostic that read it never saw a long
+    gap: the largest gap here was published as 2.0 s, and each long gap gave no read at all."""
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    assert _observed(bus) is None, "one push has no gap, and that is not a gap of zero"
+    for gap in (2.0, 2.0, 8.0, 2.0, 33.0, 2.0, 60.0, 2.0, 80.0):
+        push_after(gap)
+    assert telemetry._RATE_WIN_S < 8.0
+    assert _observed(bus) == {"n": 9, "medianS": 2.0, "p99S": 80.0, "maxS": 80.0}
+
+
+def test_the_observed_gaps_keep_the_last_gaps_by_count(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(70.0)
+    for _ in range(telemetry._GAP_KEEP - 1):
+        push_after(1.0)
+    assert _observed(bus) == {"n": telemetry._GAP_KEEP, "medianS": 1.0, "p99S": 1.0, "maxS": 70.0}
+    push_after(1.0)
+    assert _observed(bus) == {"n": telemetry._GAP_KEEP, "medianS": 1.0, "p99S": 1.0, "maxS": 1.0}
+    assert telemetry._GAP_KEEP == 512
+
+
+def test_an_unregistered_stream_starts_its_gaps_again(monkeypatch):
+    """The time between the last push before an unregister and the first push after it is no gap of
+    the stream: the stream did not exist then."""
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(3.0)
+    bus.unregister("o2pletha")
+    bus.register("o2pletha", "Raw pleth A (O2Ring)", "raw", 0, chans=1, device="Ring", quiet_s=_QUIET)
+    assert _observed(bus) is None
+    push_after(500.0)
+    assert _observed(bus) is None
+    push_after(4.0)
+    assert _observed(bus) == {"n": 1, "medianS": 4.0, "p99S": 4.0, "maxS": 4.0}
+
+
+# ── the edges of the bus (the mutation run of this change) ───────────────────────────────────────
+def test_the_default_ring_holds_12_seconds():
+    bus = telemetry.TelemetryBus()
+    bus.push("ecg", list(range(2000)), fs=130)
+    assert len(bus.snapshot("ecg")["v"]) == 12 * 130
+
+
+def test_the_observed_median_is_the_middle_gap(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    for gap in (1.0, 2.0, 3.0, 4.0, 5.0, 6.0):
+        push_after(gap)
+    assert _observed(bus) == {"n": 6, "medianS": 4.0, "p99S": 6.0, "maxS": 6.0}
+
+
+def test_the_observed_gaps_are_published_to_the_millisecond(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    for gap in (0.12345, 0.61234, 0.91234):
+        push_after(gap)
+    assert _observed(bus) == {"n": 3, "medianS": 0.612, "p99S": 0.912, "maxS": 0.912}
+
+
+def test_an_unregister_of_a_stream_that_was_never_declared_is_no_error():
+    bus = telemetry.TelemetryBus()
+    bus.unregister("never_declared")
+    assert "never_declared" not in {m["key"] for m in bus.meta()}
+
+
+def test_an_unregistered_stream_starts_its_rate_and_its_active_mark_again(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(1.0)
+    row = {r["key"]: r for r in bus.meta()}["o2pletha"]
+    assert row["active"] is True and row["effFs"] == 1.0
+    bus.unregister("o2pletha")
+    bus.register("o2pletha", "Raw pleth A (O2Ring)", "raw", 0, chans=1, device="Ring", quiet_s=_QUIET)
+    assert {r["key"]: r for r in bus.meta()}["o2pletha"]["active"] is False
+    push_after(1.0)
+    row = {r["key"]: r for r in bus.meta()}["o2pletha"]
+    assert row["active"] is True and row["effFs"] is None, "one push after the register spans no interval"
+
+
+# ── a stream declared again with no unregister (board #20074) ───────────────────────────────────────
+def _declare_again(bus):
+    bus.register("o2pletha", "Raw pleth A (O2Ring)", "raw", 0, chans=1, device="Ring", quiet_s=_QUIET)
+
+
+def test_an_absence_before_a_new_declaration_is_no_gap_of_the_stream(monkeypatch):
+    """The ring stream has no unregister. Its capture declares it again when the ring returns, and the
+    hours of the absence are not a gap between two pushes of one capture."""
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(2.0)
+    _declare_again(bus)
+    push_after(32400.0)
+    assert _observed(bus) == {"n": 1, "medianS": 2.0, "p99S": 2.0, "maxS": 2.0}
+
+
+def test_a_new_declaration_takes_the_gap_of_one_push_only(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    _declare_again(bus)
+    push_after(100.0)
+    assert _observed(bus) is None
+    push_after(5.0)
+    push_after(7.0)
+    assert _observed(bus) == {"n": 2, "medianS": 7.0, "p99S": 7.0, "maxS": 7.0}
+
+
+def test_a_declaration_of_one_stream_keeps_the_gap_of_another(monkeypatch):
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(0.0)
+    bus.register("acc_o2", "ACC (O2Ring)", "raw", 0, chans=3, device="Ring")
+    push_after(9.0)
+    assert _observed(bus) == {"n": 2, "medianS": 9.0, "p99S": 9.0, "maxS": 9.0}
+
+
+# ── the survivors of the mutation run on head b509df05d ─────────────────────────────────────────────
+def test_a_declared_stream_publishes_its_label_and_its_unit():
+    bus = telemetry.TelemetryBus()
+    bus.register("gyro_verity", "GYRO", "dps", 52, chans=3)
+    row = {r["key"]: r for r in bus.meta()}["gyro_verity"]
+    assert row["label"] == "GYRO"
+    assert row["unit"] == "dps"
+
+
+def test_an_unregistered_stream_has_no_last_push_when_it_is_declared_again(monkeypatch):
+    """The stall check reads the time of the last push. A stream that was dropped and declared again
+    has no push yet, so its health is the health of a stream that never pushed."""
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(1.0)
+    bus.unregister("o2pletha")
+    _declare_again(bus)
+    monkeypatch.setattr(telemetry.time, "monotonic", lambda: 9000.0)
+    health = {r["key"]: r for r in bus.meta()}["o2pletha"]["health"]
+    assert health == "idle", "a last push from before the drop reads as a stall"
