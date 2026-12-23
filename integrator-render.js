@@ -1879,6 +1879,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* The words of the reason tokens. A token this map does not hold prints itself. */
   var RESP_WHY = {
     'no-resp-rate-in-export': 'the export states no breathing rate',
+    'no-periodicity': 'the chest movement holds no periodic breathing in the measured band',
+    'no-respiratory-effort': 'the chest shows no breathing movement',
     'no-rate-series-in-export': 'the export has one rate for the night and no series. Export the night again.',
     'no-reference': 'No PAP rate is on this night, so no source has a reference.',
     'reference-has-no-series': 'The PAP export has one rate for the night and no series. Export the night again to compare over time.',

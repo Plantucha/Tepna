@@ -3210,10 +3210,27 @@
       };
       var body =
         'var RESULT = null, SESSIONS = {}, _mxSeq = 0;\n' +
-        ['_mdByStamp', 'keepSession', 'sessionsSorted', 'slotFor', 'asideReason', 'asideList', 'ingestFiles', 'setExportReady', 'buildEnv', 'dlJSON', 'sessionNote', 'exportJSON', 'setStatus']
+        [
+          '_mdByStamp',
+          'keepSession',
+          'sessionsSorted',
+          'slotFor',
+          'asideReason',
+          'asideList',
+          'ingestFiles',
+          'hasRows',
+          'runDemo',
+          'setExportReady',
+          'buildEnv',
+          'dlJSON',
+          'sessionNote',
+          'heldNote',
+          'exportJSON',
+          'setStatus'
+        ]
           .map(sl)
           .join('\n') +
-        '\nreturn {ingest:ingestFiles,ready:setExportReady,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
+        '\nreturn {ingest:ingestFiles,ready:setExportReady,demo:runDemo,exportJSON:exportJSON,note:sessionNote,keep:keepSession,setResult:function(r){RESULT=r;},count:function(){return Object.keys(SESSIONS).length;}};';
       /* `Promise` is shadowed by a synchronous thenable so the async ingest runs inside a sync group. */
       function SP(v) {
         return {
@@ -3250,7 +3267,11 @@
             },
             compute: function (input) {
               st.inputs.push(input);
-              return { t0Ms: stamps[n++] };
+              var stamp = stamps[n++];
+              return stamp === 'EMPTY' ? { t0Ms: null, streams: { acc: 0, gyro: 0 } } : { t0Ms: stamp, streams: { acc: 9, gyro: 0 } };
+            },
+            genSynthetic: function () {
+              return 'synthetic';
             },
             buildNodeExport: function (s) {
               return { env: s.t0Ms };
@@ -3303,6 +3324,22 @@
       var status = function (st) {
         return st.els.mxStatus.textContent || '';
       };
+
+      /* F18 (Swift) — the demo and a file with no row are shown, and neither one is a session. */
+      var U0 = Date.UTC(2026, 5, 10, 22),
+        s18 = mk({ 'Verity_ACC.csv': 'x', 'Bad_ACC.csv': 'hello' }, [U0, U0 + 2 * 86400000, 'EMPTY']);
+      s18.F.demo();
+      T.eq('F18 · a demo is not kept, and Export stays off', [s18.F.count(), s18.btn.disabled, s18.bar.on], [0, true, false]);
+      s18.F.exportJSON();
+      T.eq('F18 · and an export call writes nothing', s18.downloads.length, 0);
+      s18.F.ingest([{ name: 'Verity_ACC.csv' }]);
+      s18.F.exportJSON();
+      T.eq('F18 · a night after the demo exports alone', [s18.F.count(), s18.series, s18.downloads], [1, null, ['MotionDex.node-export.json']]);
+      s18.F.ingest([{ name: 'Bad_ACC.csv' }]);
+      T.eq('F18 · a file with no row is not a session, and the held night can still be exported', [s18.F.count(), s18.btn.disabled], [1, false]);
+      T.ok('F18 · the status names the file and the held night', /No row parsed from Bad_ACC\.csv/.test(status(s18)) && /writes the 1 held session$/.test(status(s18)), status(s18));
+      s18.F.exportJSON();
+      T.eq('F18 · and that export is the night alone', [s18.series, s18.downloads.length], [null, 2]);
 
       /* A3 · :113 — an EMPTY file ('') and an UNREADABLE one (null) are different absences. */
       var s3 = mk({ 'Verity_ACC.csv': '' }, []);
@@ -5857,7 +5894,7 @@
       /* 6 · respiratoryEffort:1978 — two zero-crossings over a gapped recording is not a rate. */
       var gappy = mk(600, function (i) {
         var stamped = i % 8 < 2;
-        return acc(stamped ? T0 + i * 100 : null, 1000 + 100 * Math.sin(2 * Math.PI * (i / 300)), 0, 0);
+        return acc(stamped ? T0 + i * 100 : null, 1000 + 100 * Math.sin(2 * Math.PI * (i / 400)), 0, 0);
       });
       var gappyOut = M.respiratoryEffort(gappy, T0, 60, 'mg');
       T.eq('two legacy breaths with no spectral window are not a measured effort', gappyOut.hasData, false);
@@ -5871,11 +5908,12 @@
       T.eq('an epoch with one sample publishes no amplitude', sparseSeries[1].amp, null);
       T.eq('…and no presence verdict either', sparseSeries[1].present, null);
 
-      /* 8 · chestEffortMeasure:1856 — breaths closer than 1.2 s are not separate breaths. */
+      /* 8 · chestEffortMeasure:1856 — breaths closer than 1.2 s are not separate breaths, so a
+         1 s wave counts each second crossing: 30 in 60 s. */
       var fast = mk(6000, function (i) {
         return acc(T0 + i * 10, 1000 + 100 * (i % 100 < 50 ? 1 : -1), 0, 0);
       });
-      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').nBreaths, 28);
+      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').nBreaths, 30);
 
       /* 9 · compute:2347 — nobody looked is NULL resyncs, never zero. */
       T.eq('a compute with no stream reports clockResyncs as unknown', M.compute({}).clockResyncs, null);
@@ -101240,6 +101278,80 @@
       T.eq('export · the node carries the refused-epoch count', ex.constantMagnitudeEpochs, 2);
       T.eq('export · the epoch series carries the reason', ex.activitySeries[2].reason, 'constant-magnitude');
     });
+    /* Tern ruling #19565 — a strap that is off writes rows near 0 g. They hold no dynamic-g, so each epoch
+       of them read as immobile. An epoch with more than 20 % of its rows under 0.05 g leaves the covered
+       set, and the edge of the off span makes no movement in the epoch beside it. */
+    group('MotionDex sensor off — an epoch of near-zero rows is refused, never immobile', 'motiondex-dsp · absence · sensor-off', function (T) {
+      var M = env.MOTIONDSP || env.MotionDSP;
+      if (!(M && typeof M.actigraphy === 'function' && typeof M.compute === 'function' && typeof M.buildNodeExport === 'function')) {
+        T.skip('MOTIONDSP actigraphy + compute + buildNodeExport available', 'MotionDex not co-loaded in this runner');
+        return;
+      }
+      var hz = 26,
+        t0 = Date.UTC(2026, 8, 24, 1, 0, 0);
+      /* A still, worn strap with sensor noise under the 0.02 g movement threshold. `off(sec, i)` marks a row at 0 g. */
+      var csv = function (sec, off) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < hz * sec; i++) {
+          var o = off(i / hz, i);
+          rows.push(
+            new Date(t0 + Math.round((i * 1000) / hz)).toISOString().replace('Z', '') +
+              ';' +
+              i * Math.round(1e9 / hz) +
+              ';' +
+              (o ? '0;0;0' : Math.round(5 * Math.sin(i / 3)) + ';' + Math.round(5 * Math.cos(i / 5)) + ';' + (1000 + Math.round(5 * Math.sin(i / 7))))
+          );
+        }
+        return rows.join('\n');
+      };
+      var act = function (sec, off) {
+        return M.compute({ acc: csv(sec, off) }).activity;
+      };
+      var worn = act(600, function () {
+        return false;
+      });
+      T.eq('worn · a still strap is immobile over all 20 epochs', [worn.immobileFrac, worn.coveredEpochs], [1, 20]);
+      T.ok('worn · no sensor-off key, so the export keeps its bytes', !('sensorOffEpochs' in worn));
+
+      var allOff = act(600, function () {
+        return true;
+      });
+      T.eq('off · no share, no count, no index', [allOff.immobileFrac, allOff.totalCounts, allOff.movementIndex, allOff.meanEnmoG], [null, null, null, null]);
+      T.eq('off · each one names the sensor', [allOff.immobileFracReason, allOff.totalCountsReason, allOff.accelStatsReason], ['sensor-off', 'sensor-off', 'sensor-off']);
+      T.eq('off · all 20 epochs are counted as refused', [allOff.coveredEpochs, allOff.sensorOffEpochs], [0, 20]);
+
+      /* 150 s to 300 s off: epochs 5 to 9. */
+      var part = act(600, function (s) {
+        return s >= 150 && s < 300;
+      });
+      T.eq('part · five epochs leave the covered set', [part.coveredEpochs, part.sensorOffEpochs], [15, 5]);
+      T.eq('part · each one has the reason', part.epochs[5].reason + '/' + part.epochs[9].reason, 'sensor-off/sensor-off');
+      T.eq('part · the edge of the off span makes no movement beside it', [part.epochs[4].moving, part.epochs[10].moving, part.immobileFrac], [false, false, 1]);
+      T.ok('part · the off rows do not lower the mean magnitude', Math.abs(part.meanAccG - worn.meanAccG) < 1e-4);
+
+      /* The limit is MORE than 20 % of the rows: 780 rows an epoch, so 156 rows stay and 157 rows leave. */
+      var edge = function (n) {
+        return act(600, function (s, i) {
+          return i >= 5 * 780 + 100 && i < 5 * 780 + 100 + n;
+        });
+      };
+      T.ok('limit · 156 of 780 off rows keep the epoch', !('sensorOffEpochs' in edge(156)));
+      T.eq('limit · 157 of 780 off rows refuse it', edge(157).sensorOffEpochs, 1);
+      /* One off row a second is 4 % of the rows, and it leaves no row outside an average window. */
+      var spread = act(600, function (s, i) {
+        return i >= 5 * 780 && i < 6 * 780 && i % hz === 0;
+      });
+      T.eq('spread · an epoch with no clean stretch is refused too', [spread.epochs[5].reason, spread.sensorOffEpochs], ['sensor-off', 1]);
+
+      var sum = M.compute({
+        acc: csv(600, function (s) {
+          return s >= 150 && s < 300;
+        })
+      });
+      var mo = M.buildNodeExport(sum).motion;
+      T.eq('export · carries the count and the epoch reason', [mo.sensorOffEpochs, mo.activitySeries[5].reason], [5, 'sensor-off']);
+      if (env.MOTIONUI && env.MOTIONUI.actigraphyPop) T.ok('screen · the population line names the refused epochs', /5 refused as sensor off/.test(env.MOTIONUI.actigraphyPop(sum.activity)));
+    });
     /* ════ SEAM-SIDECAR-CONSUMPTION §4 · THE PPG LEG (2026-11-06, residue row
        `2026-11-05-four-clock-carrying-nodes-still-read-no-seam-sidecar`) ════════════════════════
        The groups above wired ECGDex. `capture-host/writers.py` constructs a `_SeamSidecar` for EVERY
@@ -163563,7 +163675,15 @@
       for (i = 0; i < inside.length; i++) if (inside[i].brpm == null) nAbstain++;
       for (i = 0; i < clean.length; i++) if (clean[i].brpm == null) nCleanAbstain++;
       T.ok('every window lying wholly inside the apnea abstains (emits null, not a guess)', inside.length >= 2 && nAbstain === inside.length, 'abstained ' + nAbstain + ' of ' + inside.length);
-      T.ok('clean breathing windows do NOT abstain', clean.length >= 8 && nCleanAbstain === 0, 'clean abstentions ' + nCleanAbstain + ' of ' + clean.length);
+      /* The window with the flip in its MIDDLE may refuse: the transient of a 1 g step covers most of it. */
+      var midFlip = clean.filter(function (e) {
+        return e.t0 + 30 === FLIP_AT;
+      });
+      T.ok(
+        'clean breathing windows do NOT abstain, except the one with the flip in its middle',
+        clean.length >= 8 && midFlip.length === 1 && nCleanAbstain === (midFlip[0].brpm == null ? 1 : 0),
+        'clean abstentions ' + nCleanAbstain + ' of ' + clean.length
+      );
 
       /* KNOWN LIMITATION, pinned deliberately so nobody assumes the confidence gate excludes
          short apneas. A pause SHORTER than the 60 s analysis window leaves ~30 s of clean
@@ -164607,19 +164727,28 @@
       }
       var eff = MD.respiratoryEffort(flat, t0K, secK, 'mg') || {};
 
-      // ANTI-VACUITY — the spectral stage still CLAIMS a rate on this input, so the test exercises
-      // the live path. Were this leg to go quiet the group would pass over a detector that refused
-      // for its own reasons, and would say nothing about the summary.
-      /* The criterion now sits in `respiratoryRate` as well (row
-         `2026-11-15-motiondex-respiratoryrate-fabricates-on-a-still-chest`), so the plain call refuses.
-         Hand it a PLANTED measure to cross that refusal: the prior's ridge is still underneath, and
-         this group still exercises the live path it was written to exercise. */
+      /* TWO INDEPENDENT REFUSALS stand on this input. Until 2026-12-22 the ridge tracker claimed a rate
+         here (the prior carried it), and this leg held that claim as its anti-vacuity witness. The
+         periodicity gate (Swift F7) now refuses each window of a flat signal, so there is no claim
+         left. A PLANTED measure crosses the effort refusal and reaches the second one. The two names
+         differ, so each leg fails when its own refusal goes. */
       var spec = MD.respiratoryRate(flat, t0K, 'mg', { effortMeasure: { breaths: 2, presentEpochs: 2, rms: 1 } }) || {};
-      T.ok(
-        'the ridge tracker still reports a rate on the flat signal (the defect is live beneath the refusal)',
-        spec.hasData === true && spec.medianBrpm != null && isFinite(spec.medianBrpm),
-        'specHasData=' + spec.hasData + ' median=' + spec.medianBrpm
+      T.eq(
+        'with the effort refusal crossed, the periodicity gate still gives no rate and says so',
+        JSON.stringify([spec.hasData, spec.medianBrpm == null, spec.reason]),
+        '[false,true,"no-periodicity"]'
       );
+      /* ONE COUNT OF QUANTISATION BREAKS THE CONJUNCTION (Swift #19277). A sensor at rest on a table, with
+         z one count higher in 2 % of the samples, has zero crossings, so the effort refusal does not
+         fire. The card read 19.0 br/min and 440 breaths beside an amplitude of 0.0000 g. */
+      var lcg = 7,
+        flip = flat.map(function (r) {
+          lcg = (Math.imul(lcg, 1664525) + 1013904223) >>> 0;
+          return { relNs: r.relNs, tMs: r.tMs, x: 30, y: 40, z: lcg / 4294967296 < 0.02 ? 1001 : 1000 };
+        });
+      var effFlip = MD.respiratoryEffort(flip, t0K, secK, 'mg') || {};
+      // The name is the witness: the effort refusal would have said `no-respiratory-effort`.
+      T.eq('🔴 a sensor on a table with one count of noise gives no rate, and the reason is named', JSON.stringify([effFlip.rateBrpm, effFlip.respRateReason]), '[null,"no-periodicity"]');
       T.eq('and the plain call now refuses it by name', (MD.respiratoryRate(flat, t0K, 'mg') || {}).reason, 'no-respiratory-effort');
 
       // the self-contradiction that identified the row
@@ -164682,6 +164811,198 @@
       } else {
         T.skip('motiondex-render.js source available', 'source text not wired in this lane');
       }
+    });
+
+    /* ════ MOTIONDEX — A RATE NEEDS A SIGNAL THAT REPEATS (board #18968, F7 F8 F9) ════
+     The confidence holds the zero-crossing blend, so noise with no breathing published 97 % of its windows
+     at 18 /min, a 3 min pause kept a rate, and clean breathing at 9 /min read 17. The effort band was a
+     1.5 s moving average, so one chest motion was "effort" at 15 /min and "no effort" at 30. */
+    group('MotionDex publishes a rate only for periodic breathing, at an amplitude that no rate changes', 'motiondex-dsp · motiondex-render · resp-rate · §∅', function (T) {
+      var MD = env.MOTIONDSP;
+      if (!(MD && typeof MD.respiratoryEffort === 'function' && typeof MD.respiratoryRate === 'function')) {
+        T.skip('MOTIONDSP.respiratoryEffort + respiratoryRate available', 'motiondex-dsp not wired in this lane');
+        return;
+      }
+      var HZ = 25,
+        T0 = Date.UTC(2026, 5, 10, 23, 0, 0);
+      // `mgAt(sec)` is the chest movement in mg; every axis carries Gaussian noise of `sd` mg, or z alone.
+      function chest(sec, sd, mgAt, zOnly) {
+        var seed = 7,
+          rows = [];
+        function u() {
+          seed = (seed * 16807) % 2147483647;
+          return seed / 2147483647;
+        }
+        function g() {
+          return sd * Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+        }
+        for (var i = 0; i < sec * HZ; i++) rows.push({ relNs: i * (1e9 / HZ), tMs: T0 + (i * 1000) / HZ, x: zOnly ? 0 : g(), y: zOnly ? 0 : g(), z: 1000 + mgAt(i / HZ) + g() });
+        return rows;
+      }
+      function sine(brpm) {
+        return function (t) {
+          return 10 * Math.sin((2 * Math.PI * brpm * t) / 60);
+        };
+      }
+      function given(series) {
+        return series.filter(function (e) {
+          return e.brpm != null;
+        });
+      }
+
+      // F7 · noise alone
+      var noise = chest(900, 5, function () {
+        return 0;
+      });
+      var nr = MD.respiratoryRate(noise, T0, 'mg');
+      T.eq('noise: no window has a rate', given(nr.series).length, 0);
+      T.ok('noise: the confidence alone would have published', nr.windowsAperiodic > nr.windowsTotal / 2, nr.windowsAperiodic + ' of ' + nr.windowsTotal);
+      T.eq('noise: the refusal has its own reason', JSON.stringify([nr.hasData, nr.reason, nr.medianBrpm]), '[false,"no-periodicity",null]');
+      T.eq('noise: coverage is a measured zero, because the windows were recorded', nr.coverage, 0);
+      T.ok('noise: with the gate off, the old answer returns', MD.respiratoryRate(noise, T0, 'mg', { periodMin: 0 }).medianBrpm > 14, 'the run that measures the real cost needs this');
+      var ne = MD.respiratoryEffort(noise, T0, 900, 'mg');
+      T.eq(
+        'noise: the summary does not fall back to a count of zero crossings',
+        JSON.stringify([ne.rateBrpm, ne.nBreaths, ne.respRateMethod, ne.respRateReason, ne.rateCoverage]),
+        '[null,null,null,"no-periodicity",0]'
+      );
+      T.eq(
+        'noise: a refused window names the reason',
+        ne.rateSeries.filter(function (e) {
+          return e.reason === 'no-periodicity' && e.brpm === null;
+        }).length,
+        nr.windowsAperiodic
+      );
+      T.eq(
+        'noise: no epoch holds effort',
+        ne.series.filter(function (e) {
+          return e.present;
+        }).length,
+        0
+      );
+
+      // F7 · a sensor at rest whose z axis flips by one count in 2 % of the samples (Swift #19277). It read
+      // 19 br/min beside an amplitude of 0.0000 g, because one count of noise breaks the "no breaths" term.
+      var flip = 77,
+        rest = chest(1800, 0, function () {
+          return 0;
+        }).map(function (r) {
+          flip = (flip * 16807) % 2147483647;
+          return { relNs: r.relNs, tMs: r.tMs, x: 30, y: 40, z: flip / 2147483647 < 0.02 ? 1001 : 1000 };
+        });
+      var re = MD.respiratoryEffort(rest, T0, 1800, 'mg');
+      T.eq('a sensor at rest with one-count flips has no rate and no breath count', JSON.stringify([re.rateBrpm, re.nBreaths, re.respRateReason]), '[null,null,"no-periodicity"]');
+
+      /* The recording rule (Tern ruling #20132), on one moving axis, where noise passes most often. A window
+         keeps its rate when more than a third of the judged windows pass, or in a run of 14 that agrees. */
+      function breathing(mgAt, sec) {
+        var r = MD.respiratoryRate(chest(sec || 1800, 5, mgAt, true), T0, 'mg'),
+          at = [];
+        r.series.forEach(function (w, k) {
+          if (w.brpm != null) at.push(k);
+        });
+        return { r: r, at: at, judged: at.length + r.windowsAperiodic };
+      }
+      function until(sec, f) {
+        return function (t) {
+          return t < sec ? f(t) : 0;
+        };
+      }
+      function everyQuarter(sec) {
+        return function (t) {
+          return t % 900 < sec ? sine(15)(t) : 0;
+        };
+      }
+      var lucky = breathing(function () {
+        return 0;
+      });
+      T.ok('recording rule: some windows of this noise pass the floor', lucky.r.windowsWithheld > 0, 'withheld=' + lucky.r.windowsWithheld);
+      T.eq('recording rule: noise with some passing windows gives no rate', JSON.stringify([lucky.at.length, lucky.r.medianBrpm, lucky.r.reason, lucky.r.coverage]), '[0,null,"no-periodicity",0]');
+      var early = breathing(until(420, sine(15)), 2700);
+      T.ok('recording rule: a breath in the first 7 of 45 min is under a third', early.at.length <= early.judged / 3, early.at.length + ' of ' + early.judged);
+      T.eq('recording rule: …and its run of windows keeps the rate', JSON.stringify(early.at), '[0,1,2,3,4,5,6,7,8,9,10,11,12,13]');
+      T.approx('recording rule: …at the planted rate', early.r.medianBrpm, 15, 0.5, String(early.r.medianBrpm));
+      T.ok('recording rule: …while the lone windows that pass later do not', early.r.windowsWithheld > 0, 'withheld=' + early.r.windowsWithheld);
+      var brief = breathing(until(390, sine(15)), 2700);
+      T.eq('recording rule: a breath of 6.5 min is too short a run', brief.at.length, 0);
+      var jump = breathing(
+        until(480, function (t) {
+          return sine(t < 240 ? 12 : 17)(t);
+        }),
+        2700
+      );
+      T.ok('recording rule: 14 or more windows pass here', jump.r.windowsWithheld >= 14, 'withheld=' + jump.r.windowsWithheld);
+      T.eq('recording rule: …but a step of over 2 /min between neighbours splits the run', jump.at.length, 0);
+      var above = breathing(everyQuarter(210)),
+        below = breathing(everyQuarter(180));
+      T.ok('recording rule: a share just above a third', above.at.length > above.judged / 3 && above.at.length < 0.36 * above.judged, above.at.length + ' of ' + above.judged);
+      T.eq('recording rule: …keeps each rate with no run of 14', above.r.windowsWithheld, 0);
+      T.approx('recording rule: …at the planted rate', above.r.medianBrpm, 15, 0.5, String(above.r.medianBrpm));
+      T.ok('recording rule: a share just under a third', below.r.windowsWithheld > 0.3 * below.judged && below.r.windowsWithheld < below.judged / 3, below.r.windowsWithheld + ' of ' + below.judged);
+      T.eq('recording rule: …with no run of 14 keeps none', below.at.length, 0);
+
+      // F7 · a pause of 3 min inside a night that breathes
+      var pause = MD.respiratoryRate(
+        chest(1200, 5, function (t) {
+          return t >= 480 && t < 660 ? 0 : sine(15)(t);
+        }),
+        T0,
+        'mg'
+      );
+      // `tMs` is the START of a 60 s window
+      var inside = pause.series.filter(function (e) {
+        return e.tMs >= T0 + 480000 && e.tMs + 60000 <= T0 + 660000;
+      });
+      T.ok('pause: windows lie wholly inside it', inside.length >= 3, 'n=' + inside.length);
+      T.eq('pause: none of them has a rate', given(inside).length, 0);
+      T.approx('pause: the night keeps its rate', pause.medianBrpm, 15, 0.5, String(pause.medianBrpm));
+
+      // F8 · slow breathing is refused, never read as normal; the other rates keep theirs
+      [6, 7, 8, 9].forEach(function (b) {
+        var r = MD.respiratoryRate(chest(600, 0.5, sine(b)), T0, 'mg');
+        T.eq(b + ' /min: no window reads a normal rate', given(r.series).length, 0);
+      });
+      [12, 15, 20, 24, 29].forEach(function (b) {
+        var rows = chest(600, 0.5, sine(b)),
+          on = MD.respiratoryRate(rows, T0, 'mg'),
+          off = MD.respiratoryRate(rows, T0, 'mg', { periodMin: 0 });
+        T.approx(b + ' /min: the rate is the planted one', on.medianBrpm, b, 0.5, String(on.medianBrpm));
+        T.ok(b + ' /min: the gate removes at most 2 windows', given(off.series).length - given(on.series).length <= 2, given(on.series).length + ' of ' + given(off.series).length);
+      });
+
+      // F9 · one movement, one amplitude and one verdict
+      [8, 12, 15, 20, 25, 30, 36].forEach(function (b) {
+        var e = MD.respiratoryEffort(chest(600, 0.5, sine(b)), T0, 600, 'mg'),
+          mid = e.series.slice(1, -1);
+        T.approx(b + ' /min: the amplitude is the RMS of the movement', e.amplitudeG, 0.00707, 0.0009, String(e.amplitudeG));
+        T.eq(
+          b + ' /min: each inner epoch holds effort',
+          mid.filter(function (x) {
+            return x.present;
+          }).length,
+          mid.length
+        );
+      });
+      // a posture step must not write effort into a chest that is still
+      var step = MD.respiratoryEffort(
+        chest(600, 0.5, function (t) {
+          return t < 305 ? 0 : -600;
+        }),
+        T0,
+        600,
+        'mg'
+      );
+      T.ok(
+        'a posture step marks at most three epochs',
+        step.series.filter(function (x) {
+          return x.present;
+        }).length <= 3,
+        String(
+          step.series.filter(function (x) {
+            return x.present;
+          }).length
+        )
+      );
     });
 
     /* ════ MotionDex · `respiratoryRate` ITSELF abstains on a still chest (§∅) ════
@@ -164867,6 +165188,56 @@
       T.ok('dwellFrac.supine likewise over covered', pos.dwellFrac && Math.abs(pos.dwellFrac.supine - 1) < 0.01, 'dwellFrac.supine=' + (pos.dwellFrac && pos.dwellFrac.supine));
     });
 
+    group(
+      'MotionDex refuses a supine share when no epoch has a known posture, and a row count for an absent stream (Jay MOT-1, MOT-2)',
+      'motiondex-dsp + motiondex-render · position · streams',
+      function (T) {
+        var MD = env.MOTIONDSP;
+        if (!(MD && typeof MD.compute === 'function' && typeof MD.genSyntheticACC === 'function')) {
+          T.skip('MOTIONDSP.compute + genSyntheticACC available', 'motiondex-dsp not wired in this lane');
+          return;
+        }
+        var good = MD.genSyntheticACC({ sec: 600, hz: 26, brpm: 15, seed: 3 });
+        // the same rows and stamps, with the axes of the rows that `pick` names written as 0
+        function zeroed(pick) {
+          var lines = good.split('\n'),
+            n = lines.length;
+          return lines
+            .map(function (l, i) {
+              var c = l.split(';');
+              if (i === 0 || c.length < 4 || !pick(i / n)) return l;
+              for (var k = c.length - 3; k < c.length; k++) c[k] = '0';
+              return c.join(';');
+            })
+            .join('\n');
+        }
+        function run(text) {
+          return MD.compute({ acc: text });
+        }
+        var base = run(good),
+          off = run(
+            zeroed(function () {
+              return true;
+            })
+          ),
+          half = run(
+            zeroed(function (f) {
+              return f > 0.5;
+            })
+          );
+        T.eq('🔴 all-zero rows: no known posture, so no supine share and the reason is named', JSON.stringify([off.position.supineFrac, off.position.supineFracReason]), '[null,"no-known-posture"]');
+        T.eq('the measured distribution stays: every epoch is unknown', off.position.dwellFrac.unknown, 1);
+        T.eq('CONTROL · a measured night keeps its share and names no reason', JSON.stringify([base.position.supineFrac, base.position.supineFracReason, base.position.unknownFrac]), '[1,null,0]');
+        T.ok(
+          'half the epochs unknown: the share stays and the unknown share is beside it',
+          half.position.supineFrac > 0.4 && half.position.supineFrac < 0.6 && half.position.supineFracReason === null && Math.abs(half.position.supineFrac + half.position.unknownFrac - 1) < 1e-9,
+          JSON.stringify([half.position.supineFrac, half.position.unknownFrac])
+        );
+        T.eq('🔴 a stream that did not arrive has no row count', JSON.stringify([base.streams.gyro, base.streams.mag, base.streams.chestAcc]), '[null,null,null]');
+        T.ok('CONTROL · the stream that arrived keeps its count', base.streams.acc > 1000, String(base.streams.acc));
+      }
+    );
+
     /* ════ MotionDex · the supine row states the POPULATION the percent used (residue row) ════
      `bodyPosition` divides every dwell fraction by COVERED epochs and keeps a dense `unknown` track
      entry per non-recording epoch, so `track.length` is the recording's SPAN. The row printed
@@ -164918,7 +165289,7 @@
       if (!rsrc) {
         T.ok('motiondex-render.js source is readable', false, 'not in env.sources — this leg cannot run');
       } else {
-        var call = (rsrc.match(/row\('Supine time', pct\(pos\.supineFrac\), positionPop\(pos\)\)/g) || []).length;
+        var call = (rsrc.match(/row\('Supine time', pct\(pos\.supineFrac\), supineNote\(pos, ''\) \+ positionPop\(pos\)\)/g) || []).length;
         var span = (rsrc.match(/pos\.track\.length/g) || []).length;
         T.ok('the position row reads positionPop, and `pos.track.length` survives only inside it', call === 1 && span === 1, 'call=' + call + ' pos.track.length=' + span);
       }
