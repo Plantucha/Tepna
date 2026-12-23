@@ -64825,15 +64825,46 @@
         JSON.stringify(ref3)
       );
       var P = env.ECGProfile;
+      /* The record that a grade reads: a short tier, 1 % corrected beats, an age reference of 40 ms. */
+      var gr = function (age, over) {
+        return Object.assign({ tier: 'short', correctionRate: 1, expRmssd: 40, ageEntered: age }, over);
+      };
       if (P && typeof P.rmssdGrade === 'function') {
+        /* #20243 · the two states that hold the class, each over an entered age and a value that has a colour. */
+        T.eq(
+          '#20243 · a correction rate of 20 % has a grade, 20.1 % and an unknown rate have none',
+          [20, 20.1, null, undefined].map((c) => P.rmssdGrade(58, gr(true, { correctionRate: c }))).map((g) => g.value + ' | ' + g.cls + ' | ' + g.tier),
+          [
+            '58 | ok | Age reference ~40 ms',
+            '58 | neutral | Not graded · correction rate 20.1 %, above 20 %',
+            '58 | neutral | Not graded · correction rate not known',
+            '58 | neutral | Not graded · correction rate not known'
+          ]
+        );
+        T.eq(
+          '#20243 · a record too short has no grade, and the overnight tier has one',
+          ['ultra-short', 'insufficient', 'overnight'].map((t) => P.rmssdGrade(58, gr(true, { tier: t }))).map((g) => g.value + ' | ' + g.cls + ' | ' + g.tier),
+          ['58 | neutral | Not graded · needs ≥5 min', '58 | neutral | Not graded · needs ≥5 min', '58 | ok | Age reference ~40 ms']
+        );
+        T.eq(
+          '#20243 · the order of the reasons: no value, short record, correction, above 250 ms, no age',
+          [
+            P.rmssdGrade(null, gr(false, { tier: 'ultra-short', correctionRate: 30 })),
+            P.rmssdGrade(300, gr(false, { tier: 'ultra-short', correctionRate: 30 })),
+            P.rmssdGrade(300, gr(false, { correctionRate: 30 })),
+            P.rmssdGrade(300, gr(false)),
+            P.rmssdGrade(58, gr(false))
+          ].map((g) => g.tier),
+          ['No value for rMSSD', 'Not graded · needs ≥5 min', 'Not graded · correction rate 30 %, above 20 %', 'Not graded · rMSSD above 250 ms', 'Not graded · no age entered']
+        );
         T.eq('#19924 · ECGProfile has no HRV Score to call', typeof P.hrvScore, 'undefined');
-        T.eq('#19924 · the hero value is the measured rMSSD, against the age reference', P.rmssdGrade(58, 40, true), { value: 58, cls: 'ok', tier: 'Age reference ~40 ms' });
+        T.eq('#19924 · the hero value is the measured rMSSD, against the age reference', P.rmssdGrade(58, gr(true)), { value: 58, cls: 'ok', tier: 'Age reference ~40 ms' });
         T.eq(
           '#19924 · the three colours at 40, 39, 29, 28 and 27 ms against 40 ms',
-          [40, 39, 29, 28, 27].map((v) => P.rmssdGrade(v, 40, true).cls),
+          [40, 39, 29, 28, 27].map((v) => P.rmssdGrade(v, gr(true)).cls),
           ['ok', 'warn', 'warn', 'bad', 'bad']
         );
-        T.eq('#19924 · with no entered age the value stays and has no colour', P.rmssdGrade(58, 40, false), { value: 58, cls: 'neutral', tier: 'Not graded · no age entered' });
+        T.eq('#19924 · with no entered age the value stays and has no colour', P.rmssdGrade(58, gr(false)), { value: 58, cls: 'neutral', tier: 'Not graded · no age entered' });
         T.eq(
           '#20220 · 250 ms and 251 ms, with an entered age and without',
           [
@@ -64842,18 +64873,18 @@
             [250, false],
             [251, false]
           ]
-            .map((c) => P.rmssdGrade(c[0], 40, c[1]))
+            .map((c) => P.rmssdGrade(c[0], gr(c[1])))
             .map((g) => g.cls + ' | ' + g.tier),
           ['ok | Age reference ~40 ms', 'neutral | Not graded · rMSSD above 250 ms', 'neutral | Not graded · no age entered', 'neutral | Not graded · rMSSD above 250 ms']
         );
-        T.eq('#19924 · 10608.5 ms (the 2026-09-21 value) stays on the page and has no grade', P.rmssdGrade(10608.5, 40, true), {
+        T.eq('#19924 · 10608.5 ms (the 2026-09-21 value) stays on the page and has no grade', P.rmssdGrade(10608.5, gr(true)), {
           value: 10608.5,
           cls: 'neutral',
           tier: 'Not graded · rMSSD above 250 ms'
         });
         T.eq(
           '#19924 · an absent rMSSD is an absent value, never 0',
-          [null, undefined, NaN].map((v) => P.rmssdGrade(v, 40, true).value),
+          [null, undefined, NaN].map((v) => P.rmssdGrade(v, gr(true)).value),
           [null, null, null]
         );
       } else T.ok('ECGProfile.rmssdGrade is exported', false, 'not loaded');
@@ -105910,7 +105941,7 @@
           return String(el('kpiGrid').innerHTML);
         };
         var longMed = Object.assign({}, ctrl, { longRec: true, dispBasis: 'epoch-median', dispEpochsScored: 96 }),
-          longRaw = Object.assign({}, ctrl, { longRec: true, dispBasis: 'whole-record', dispEpochsScored: 1 });
+          longRaw = Object.assign({}, ctrl, { longRec: true, tier: 'overnight', correctionRate: 1, dispBasis: 'whole-record', dispEpochsScored: 1 });
         var kM = kpi(longMed),
           kR = kpi(longRaw);
         T.ok('S1 · an epoch-median basis keeps the (med) label', !!tile(kM, 'rMSSD (med)'), 'the label the basis earns');
@@ -106366,7 +106397,7 @@
         T.eq('KPI · a measured tile keeps its own sub-line beside a named refusal', JSON.stringify([(tile(kM, 'Mean HR') || [])[2], (tile(kM, 'LF/HF') || [])[2]]), '["bpm","0.5–2.0"]');
         var kA = kpi(Object.assign({}, bare, { ageEntered: true, expRmssd: 40 }));
         T.eq('KPI · a null rMSSD grades neutral against an entered age norm too', JSON.stringify(tile(kA, 'rMSSD')), '["neutral","—","No value for rMSSD"]');
-        var kA2 = kpi(Object.assign({}, ctrl, { ageEntered: true, expRmssd: 1, dispRm: 5 }));
+        var kA2 = kpi(Object.assign({}, ctrl, { tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 1, dispRm: 5 }));
         T.eq('KPI · CONTROL a measured rMSSD still grades against that norm', (tile(kA2, 'rMSSD') || [])[0], 'ok');
         T.eq(
           'hrStat · a null grades neutral, and a measured 0 still grades',
@@ -106426,15 +106457,22 @@
           },
           win.localStorage
         );
-        var rmPage = function (rm, age) {
-          var rr = Object.assign({}, ctrl, {
-            rmssd: rm,
-            dispRm: rm,
-            lnrmssd: rm == null ? null : +Math.log(rm).toFixed(2),
-            ageEntered: age,
-            expRmssd: 39,
-            profile: Object.assign({}, ctrl.profile, { age: 42 })
-          });
+        var rmPage = function (rm, age, over) {
+          var rr = Object.assign(
+            {},
+            ctrl,
+            {
+              rmssd: rm,
+              dispRm: rm,
+              lnrmssd: rm == null ? null : +Math.log(rm).toFixed(2),
+              tier: 'short',
+              correctionRate: 1,
+              ageEntered: age,
+              expRmssd: 39,
+              profile: Object.assign({}, ctrl.profile, { age: 42 })
+            },
+            over
+          );
           profWin.ECGProfile.renderHero(rr);
           profWin.ECGProfile.renderHrvBench(rr);
           var heroHtml = profEl('heroWrap').innerHTML,
@@ -106466,6 +106504,8 @@
         T.eq('CONTROL · page at 45 ms with an age has one colour in all five places', rmPage(45, true).colour, ['--status-ok', 'ok', 'ok', 'ok', 'proj-good']);
         T.eq('CONTROL · page at 20 ms with an age is `bad` in all five places', rmPage(20, true).colour, ['--status-concern', 'bad', 'bad', 'bad', 'proj-bad']);
         T.eq('page at 45 ms with no age · no place has a colour', rmPage(45, false).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
+        T.eq('page at 45 ms with 30 % corrected beats · no place has a colour', rmPage(45, true, { correctionRate: 30 }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
+        T.eq('page at 45 ms in a record too short · no place has a colour', rmPage(45, true, { tier: 'ultra-short' }).colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         var pg0 = rmPage(null, true);
         T.eq('page with no rMSSD · no place has a colour (∅, a null is not a bad value)', pg0.colour, ['--text3', 'neutral', 'neutral', 'neutral', '']);
         T.eq('page with no rMSSD · each place prints a dash', pg0.value, ['—', '—', '—', '—']);
@@ -147601,7 +147641,7 @@
       T.ok('the hero note discloses the absence rather than rendering a blank line', /No age entered, so this card shows no age-relative HRV comparison/.test(profSrc), 'hero disclosure missing');
       /* DELIBERATE UPDATE (#20220 §3): the 30 ms floor left. The card takes its class from the one
          grading function, and its unit line prints the reason for no class. */
-      T.ok('the HRV bench card takes its class from `rmssdGrade`', /const grade = rmssdGrade\(rm, r\.expRmssd, r\.ageEntered\);/.test(profSrc), 'bench grade missing');
+      T.ok('the HRV bench card takes its class from `rmssdGrade`', /const grade = rmssdGrade\(rm, r\);/.test(profSrc), 'bench grade missing');
       T.ok('…and the bench unit line prints the reference or the reason', /rMSSD \(vagal tone\) · \$\{grade\.tier\}/.test(profSrc), 'bench disclosure missing');
       T.eq('no flat rMSSD limit of 30 ms is left in the two card sources', (profSrc.match(/≥30 ms/g) || []).length + (appSrc.match(/≥30/g) || []).length, 0);
       T.ok('no bench surface grades the card against the prior unconditionally any more', !/const exp = r\.expRmssd \|\| 30;/.test(profSrc), 'bench prior unguarded');
@@ -147617,7 +147657,7 @@
       );
       /* The rMSSD subscore became the hero value (#19924), and `rmssdGrade` holds its guard. */
       T.eq('the resting-HR subscore routes to neutral over an unentered age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 1);
-      T.ok('and the hero reads its grade from `rmssdGrade` with the same guard', /const hero = rmssdGrade\(r\.dispRm, r\.expRmssd, r\.ageEntered\);/.test(profSrc), 'hero grade guard missing');
+      T.ok('and the hero reads its grade from `rmssdGrade` with the same guard', /const hero = rmssdGrade\(r\.dispRm, r\);/.test(profSrc), 'hero grade guard missing');
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
       T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc), 'label guard missing');
       T.eq('both Rest-HR grades read neutral otherwise (KPI + table row)', (appSrc.match(/!r\.rhrEff \|\| !r\.ageEntered \? 'neutral'/g) || []).length, 2);

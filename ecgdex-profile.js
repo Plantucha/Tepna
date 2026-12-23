@@ -235,14 +235,21 @@
      input is artifact or an arrhythmia. The value stays on the page with no colour (10,608.5 ms read
      as the best grade on 2026-09-21). */
   const RMSSD_GRADE_MAX_MS = 250;
+  /* Above this share of corrected beats the rMSSD reads replaced intervals, so a colour has no support.
+     PpgDex uses the same limit (#20243). */
+  const RMSSD_GRADE_MAX_CORR_PCT = 20;
   /* The one grade of an rMSSD on this page: a class, or the named reason for no class. The hero, the
      tile, the two table rows (rMSSD and ln rMSSD) and the bench card all call it. Pure, so a test can
      call it. No entered age means no reference, and no reference means no colour (§∅). */
-  function rmssdGrade(rm, expRmssd, ageEntered) {
+  function rmssdGrade(rm, r) {
     if (!Number.isFinite(rm)) return { value: null, cls: 'neutral', tier: 'No value for rMSSD' };
-    if (rm > RMSSD_GRADE_MAX_MS) return { value: rm, cls: 'neutral', tier: 'Not graded · rMSSD above ' + RMSSD_GRADE_MAX_MS + ' ms' };
-    if (!ageEntered || !(expRmssd > 0)) return { value: rm, cls: 'neutral', tier: 'Not graded · no age entered' };
-    return { value: rm, cls: rm >= expRmssd ? 'ok' : rm > expRmssd * 0.7 ? 'warn' : 'bad', tier: 'Age reference ~' + expRmssd + ' ms' };
+    const none = (why) => ({ value: rm, cls: 'neutral', tier: 'Not graded · ' + why });
+    if (r.tier === 'ultra-short' || r.tier === 'insufficient') return none('needs ≥5 min');
+    if (!Number.isFinite(r.correctionRate)) return none('correction rate not known');
+    if (r.correctionRate > RMSSD_GRADE_MAX_CORR_PCT) return none('correction rate ' + r.correctionRate + ' %, above ' + RMSSD_GRADE_MAX_CORR_PCT + ' %');
+    if (rm > RMSSD_GRADE_MAX_MS) return none('rMSSD above ' + RMSSD_GRADE_MAX_MS + ' ms');
+    if (!r.ageEntered || !(r.expRmssd > 0)) return none('no age entered');
+    return { value: rm, cls: rm >= r.expRmssd ? 'ok' : rm > r.expRmssd * 0.7 ? 'warn' : 'bad', tier: 'Age reference ~' + r.expRmssd + ' ms' };
   }
   // age-expected rMSSD (ms) — declines ~with age (Umetani 1998 / Nunan 2010 trend)
   function expectedRmssd(age) {
@@ -395,7 +402,7 @@
     const wrap = $('heroWrap');
     if (!wrap) return;
     const p = r.profile;
-    const hero = rmssdGrade(r.dispRm, r.expRmssd, r.ageEntered);
+    const hero = rmssdGrade(r.dispRm, r);
     const css = hero.cls === 'ok' ? 'var(--status-ok)' : hero.cls === 'warn' ? 'var(--status-caution)' : hero.cls === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
     const shown = hero.value == null ? '—' : hero.value.toFixed(0) + ' ms';
 
@@ -514,7 +521,7 @@
     /* The card takes its class from the one grading function, so it cannot disagree with the hero,
        the tile or the table row. With no class the card keeps its own border and the value keeps the
        body colour, and the unit line names the reason (an absent rMSSD is not a bad one, §∅). */
-    const grade = rmssdGrade(rm, r.expRmssd, r.ageEntered);
+    const grade = rmssdGrade(rm, r);
     const word = { ok: 'good', warn: 'warn', bad: 'bad' }[grade.cls];
     const sev = word ? 'proj-' + word : '';
     const vc = word ? 'proj-val-' + word : '';

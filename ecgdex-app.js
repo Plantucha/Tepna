@@ -680,9 +680,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* One rMSSD grade for the page: `ECGProfile.rmssdGrade` gives a class, or the reason for no class.
      A page without the profile module has no reference, so it has no colour either. */
   const rmGrade = (r, v) =>
-    window.ECGProfile && window.ECGProfile.rmssdGrade
-      ? window.ECGProfile.rmssdGrade(v, r.expRmssd, r.ageEntered)
-      : { value: v == null ? null : v, cls: 'neutral', tier: 'Not graded · no age reference' };
+    window.ECGProfile && window.ECGProfile.rmssdGrade ? window.ECGProfile.rmssdGrade(v, r) : { value: v == null ? null : v, cls: 'neutral', tier: 'Not graded · no age reference' };
   const hrvWhy = (r, v, sub, label) =>
     (v == null || !isFinite(v)) && hrvFamilyWhy(r, label)
       ? 'unmeasured · ' + hrvFamilyWhy(r, label)
