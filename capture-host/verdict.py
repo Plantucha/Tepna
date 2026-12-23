@@ -8,8 +8,16 @@ is dangerous."* The box-side nightly gates are the first thing a clinician or th
 will ever see, so they emit the object beside the file they already write.
 
 This module is the Python half of the contract: `make()` builds an object, `validate()` refuses a
-malformed one (the same rules `verdict.js` applies in the JS lane), `write()` puts it beside a report
-atomically. The rules that matter most are the ones that refuse the examined-nothing shape:
+malformed one, `write()` puts it beside a report atomically. Four rules hold in `verdict.js` only, so
+this validator accepts an object that the JS lane refuses:
+
+  · a PASS whose result names the judged quantity after `criterion.name` and misses the threshold, or
+    holds something other than a finite number there;
+  · a PASS, FAIL or SHORTFALL with an empty result object;
+  · a second status in an added key, such as `verdict`, `outcome` or `Status`;
+  · a `within` pair with its low limit above its high limit.
+
+The rules that matter most are the ones that refuse the examined-nothing shape:
 
   · `status` is one of EXACTLY seven values — no synonyms, no case variants.
   · `population` is three integers with `checked + excluded == eligible` (an equality, not a floor —
