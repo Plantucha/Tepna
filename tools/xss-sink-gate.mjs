@@ -434,6 +434,18 @@ export const ALLOW = [
     match: "$('hypnoBody').innerHTML = _stageStrip(r.stageNet)",
     reason:
       'the one stage card of ECGDex, read in unit KL-4c-2 when the second card left. _stageStrip (this file) sends each string of the network answer through escapeHTML: the model id, the release, the licence, the first refusal reason and each limit sentence. The other values it writes are counts and the epoch length, which the stager computes as numbers. The strip is UI.hypnogram over stage names that _stageCase maps to a fixed set, and the badge is evBadge of a registry id.'
+  },
+  {
+    file: 'ecgdex-app.js',
+    match: "$('tblBody').innerHTML = window.__summaryRows",
+    reason:
+      'the ECGDex summary table, read when a low-confidence record lost the grades of its HRV rows. __summaryRows is the array that renderTable builds on the line above, for the CSV export too. Its metric names, units, targets, grades and notes are literals of this file or reason strings of ecgdex-dsp.js, and its values are computed numbers. The one typed value, vo2gt, goes through parseFloat in ecgdex-profile.js. No file name and no text of a record enters a row.'
+  },
+  {
+    file: 'ecgdex-app.js',
+    match: "$('crossNightTable').innerHTML = !nRows",
+    reason:
+      'the ECGDex cross-night table, read when the page began to print the exported block. nRows is a counter, and with no row the sink gets an empty string. Each row holds a label and a unit from ECGCross.METRICS, numbers of crossNightBlock, the trend word of the envelope engine, and an SVG from lineChart over numbers. No recording name and no other text of a file enters a row.'
   }
 ];
 
