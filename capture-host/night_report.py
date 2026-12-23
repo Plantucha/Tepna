@@ -24,13 +24,16 @@
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
 import os
+import re
 import sys as _sys
 from pathlib import Path
 
 import as11_version
 import nightqc
+import writers
 
 #: The one word every absent input renders as. Not a sentinel to be tested against with `==` by
 #: consumers — read the structured dict if you need to branch; this is what a HUMAN reads.
@@ -359,6 +362,97 @@ def _read_clamps(folder: Path) -> list[str]:
     return out
 
 
+#: The verdict file of one air audit (`tepna-sniff.sh`), and the local civil minute at which it started.
+_AUDIT = re.compile(r"nightly-(\d{8}-\d{4})\.(?:.*\.)?verdict\.txt")
+
+
+def _first_recording(folder: str, night: str) -> _dt.datetime | None:
+    """The start of the night that the folder of `night` names, local civil time, or None: the first
+    sensor file at or after 12:00, and with none the first sensor file of the folder.
+
+    A folder can hold two nights. A strap that connects again at 00:10 puts a file in the folder of the
+    new date, and the next evening puts its files there too. `as11_version` counts a night from noon to
+    noon for the same reason.
+
+    A `Tepna_…` file does not count: the daemon opens its own logs at midnight, worn or not. A stamp of
+    another date does not count either, because `writers.night_dir` names the folder by the start date."""
+    starts = []
+    for name in os.listdir(folder):
+        stamp = None if name.startswith("Tepna_") else writers.file_start_stamp(name)
+        if stamp is None or not stamp.startswith(night.replace("-", "")):
+            continue
+        try:
+            starts.append(_dt.datetime.strptime(stamp, "%Y%m%d%H%M%S"))  # noqa: DTZ007 - local civil on both sides
+        except ValueError:  # an impossible hour: no stamp, so no start
+            continue
+    evening = [at for at in starts if at.hour >= 12]
+    return min(evening or starts, default=None)
+
+
+_NIGHT_DIR = re.compile(r"2\d{3}-[01]\d-[0-3]\d")
+
+
+def newest_night(captures_root: str) -> str | None:
+    """The night that the report names when nobody states one. None: no dated folder.
+
+    The newest dated folder is the answer. The daemon opens the folder of the new date at midnight for its
+    own logs, so after a night that starts at 22:30 with no new sensor file that folder holds `Tepna_`
+    files only. The answer is then the folder of ONE CALENDAR DAY BEFORE, if its first recording starts at
+    or after 12:00. No older folder can answer: a report on it, under the title "last night", would hide a
+    night that recorded nothing."""
+    try:
+        names = [n for n in os.listdir(captures_root) if _NIGHT_DIR.fullmatch(n)]
+    except OSError:
+        return None
+    newest = max((n for n in names if os.path.isdir(os.path.join(captures_root, n))), default=None)
+    if newest is None or _start_of(captures_root, newest) is not None:
+        return newest
+    try:
+        before = (_dt.date.fromisoformat(newest) - _dt.timedelta(days=1)).isoformat()
+    except ValueError:  # a folder name that is no calendar day has no day before it
+        return newest
+    start = _start_of(captures_root, before)
+    return before if start is not None and start.hour >= 12 else newest
+
+
+def _start_of(captures_root: str, night: str) -> _dt.datetime | None:
+    """`_first_recording` of one dated folder. A folder that nobody can list shows no recording."""
+    try:
+        return _first_recording(os.path.join(captures_root, night), night)
+    except OSError:
+        return None
+
+
+def _audit_of(first: _dt.datetime | None, names) -> str | None:
+    """The verdict file of THE AIR AUDIT OF THIS NIGHT: the first audit that starts at or after `first`
+    and before the noon that ends the night. PURE. `_first_recording` counts a night from noon to noon, and
+    a limit of 24 h would give a night that starts at 03:30 the audit of the next night.
+
+    The newest verdict in the folder can be the air of another night. The audit with the date of the
+    folder can be too: a night that starts at 22:30 is audited at 03:00 of the NEXT date, and the audit
+    of its own date ran 19 h before it. With no audit in the night the answer is None, so the report says
+    `unknown`: the clean air of another night is not the clean air of this one.
+
+    A name with `.absent.` says that no instrument looked. It is the answer only when no audit of the
+    night did look. A failed audit is a look, so it stays in front of a later good one."""
+    if first is None:
+        return None
+    noon = first.replace(hour=12, minute=0, second=0, microsecond=0)
+    end = noon if first < noon else noon + _dt.timedelta(days=1)
+    found = []
+    for name in names:
+        m = _AUDIT.fullmatch(name)
+        if m is None:
+            continue
+        try:
+            at = _dt.datetime.strptime(m.group(1), "%Y%m%d-%H%M")  # noqa: DTZ007 - local civil on both sides
+        except ValueError:  # a minute that no clock has: the name states no start, so it is no audit
+            continue
+        if first <= at < end:
+            found.append((".absent." in name, at, name))
+    return min(found)[2] if found else None
+
+
 def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -> dict:
     """Gather one night's inputs off disk. Anything unreadable is simply absent → `unknown`."""
     try:
@@ -369,9 +463,9 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
     verdict = None
     if sniffer_dir:
         try:
-            names = sorted(n for n in os.listdir(sniffer_dir) if n.endswith(".verdict.txt"))
-            if names:
-                with open(os.path.join(sniffer_dir, names[-1]), encoding="utf-8") as fh:
+            name = _audit_of(_first_recording(os.path.join(captures_root, night), night), os.listdir(sniffer_dir))
+            if name:
+                with open(os.path.join(sniffer_dir, name), encoding="utf-8") as fh:
                     verdict = fh.read()
         except OSError:
             verdict = None
@@ -389,13 +483,20 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
 def main(argv: list[str]) -> int:
     """`night_report.py <captures_root> <night> [sniffer_dir]` — write the file, print the LINE.
 
+    `night_report.py --newest <captures_root>` prints `newest_night` and writes nothing.
+
     Prints the line and nothing else on stdout, so the caller can hand it straight to the notifier
     without this module ever seeing a webhook URL. Writes `<captures_root>/<night>/NIGHT-REPORT.txt`.
     Exit 0 whatever the night contained: a report that fails on a bad night reports nothing, and a
     bad night is exactly when it is read.
     """
+    if len(argv) == 2 and argv[0] == "--newest":
+        print(newest_night(argv[1]) or "")
+        return 0
     if not 2 <= len(argv) <= 3:
-        print("usage: night_report.py <captures_root> <night> [sniffer_dir]", file=_sys.stderr)
+        print(
+            "usage: night_report.py <captures_root> <night> [sniffer_dir] | --newest <captures_root>", file=_sys.stderr
+        )
         return 2
     root, night = argv[0], argv[1]
     report = read_night(root, night, argv[2] if len(argv) > 2 else None)

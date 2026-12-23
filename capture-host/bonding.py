@@ -310,6 +310,9 @@ async def scan(adapter_mac: str | None = None, seconds: float = 8.0) -> list[Fou
         if info is None:
             f.bonded = f.connected = None
             continue
+        # WIDER THAN `is_bonded`, ON PURPOSE. The list decides which button the monitor offers, and a pairing
+        # that left no stored key is still a pairing to offer Unbond for. The reconnect gate asks if a key is
+        # stored, so it reads `Bonded: yes` only.
         f.bonded = "Bonded: yes" in info or "Paired: yes" in info
         f.connected = "Connected: yes" in info
         r = re.search(r"RSSI:.*\((-?\d+)\)", info)

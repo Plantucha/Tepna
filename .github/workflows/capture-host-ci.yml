@@ -254,7 +254,14 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Not relevant to this PR — reporting green without running the suite
         if: needs.changes.outputs.run != 'true'
-        run: echo "No capture-host/ or workflow change in this PR; the Python suite is not run."
+        env:
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+        run: |
+          if [ "$RELEVANT" = "true" ]; then
+            echo "DEFERRED-UNTIL-UNDRAFT: this draft changes capture-host/ or its workflow; the Python suite was NOT run."
+          else
+            echo "No capture-host/ or workflow change in this PR; the Python suite is not run."
+          fi
       - name: Install tooling + runtime deps
         if: needs.changes.outputs.run == 'true'
         # The runtime deps are installed even though there is no BLE hardware here. They import fine
@@ -733,7 +740,14 @@ jobs:
           python-version: '3.13'
       - name: Not relevant to this PR — reporting green without scanning
         if: needs.changes.outputs.run != 'true'
-        run: echo "No capture-host/ or workflow change in this PR; the supply-chain gates are not run."
+        env:
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+        run: |
+          if [ "$RELEVANT" = "true" ]; then
+            echo "DEFERRED-UNTIL-UNDRAFT: this draft changes capture-host/ or its workflow; the supply-chain gates were NOT run."
+          else
+            echo "No capture-host/ or workflow change in this PR; the supply-chain gates are not run."
+          fi
       - name: Dependency review (advisory)
         if: github.event_name == 'pull_request' && needs.changes.outputs.run == 'true'
         continue-on-error: true   # advisory until the flip; the report is the product
@@ -784,8 +798,13 @@ jobs:
           # as new high-entropy findings, which grow the file, which adds more. Observed in CI as
           # `"filename": ".secrets.baseline"` entries inside the diff meant to report secrets elsewhere.
           EXCL=$(cat "$GITHUB_WORKSPACE/.secrets-exclude")
-          detect-secrets scan --baseline "$BASE" --exclude-files "$EXCL" || true
-          if git diff --quiet -- "$BASE"; then
+          # A SCAN THAT FAILED LOOKED AT NOTHING. It leaves the baseline as it was, and the test below then
+          # read that as "no new secrets" (board #19390 Q1). The step stays advisory, so it says so and ends.
+          scan_rc=0
+          detect-secrets scan --baseline "$BASE" --exclude-files "$EXCL" || scan_rc=$?
+          if [ "$scan_rc" -ne 0 ]; then
+            echo "::warning::detect-secrets ended with exit $scan_rc — this tree was NOT scanned"
+          elif git diff --quiet -- "$BASE"; then
             echo "no new secrets: the tree matches the reviewed baseline"
           else
             echo "⚠ NEW findings not in the baseline — advisory today, blocking after the audit flip:"

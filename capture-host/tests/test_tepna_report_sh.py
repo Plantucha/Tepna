@@ -17,6 +17,8 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "tepna-report.sh")
 TOKEN = "tk_SECRET_do_not_leak_9f3a"  # distinctive enough that a substring search is decisive
@@ -157,3 +159,48 @@ def test_a_night_with_no_summary_still_reports_unknowns_rather_than_failing(tmp_
     body = (root / "2026-09-06" / "NIGHT-REPORT.txt").read_text(encoding="utf-8")
     assert "ring unknown h" in body and "back-check unknown" in body
     assert " 0 " not in body.splitlines()[0], "an absent night must not report a zero"
+
+
+def test_the_default_night_is_the_one_with_a_recording_and_keeps_its_air_audit(tmp_path):
+    """A night starts at 22:30 and opens no new sensor file after midnight. The daemon still opens the
+    folder of the next date for its own logs, and the report of that folder has no recording and no audit."""
+    caps = tmp_path / "srv" / "captures"
+    (caps / "2026-12-22").mkdir(parents=True)
+    (caps / "2026-12-21").mkdir()
+    (caps / "2026-12-21" / "Polar_H10_0A1B2C3D_20261221223000_ECG.txt").write_text("x\n")
+    (caps / "2026-12-22" / "Tepna_HOST_20261222000000_LINK.csv").write_text("x\n")
+    (caps / "sniffer").mkdir()
+    (caps / "sniffer" / "nightly-20261222-0300.pcap.verdict.txt").write_text(
+        "AIR AUDIT: OK\n  coverage        : 0.93 (837 s)\n"
+    )
+    r, root, log = _run(tmp_path, nights=("2026-12-21", "2026-12-22"))
+    assert r.returncode == 0, r.stderr
+    assert (root / "2026-12-21" / "NIGHT-REPORT.txt").exists()
+    assert not (root / "2026-12-22" / "NIGHT-REPORT.txt").exists()
+    line = (root / "2026-12-21" / "NIGHT-REPORT.txt").read_text(encoding="utf-8").splitlines()[0]
+    assert "sniffer coverage 0.93" in line, line
+
+
+@pytest.mark.parametrize(
+    "older, at, nights",
+    [
+        ("2026-12-18", "20261218223000", ("2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22")),
+        ("2026-12-21", "20261221001000", ("2026-12-21", "2026-12-22")),
+    ],
+    ids=["a recording four days back", "the end of the night before, at 00:10"],
+)
+def test_a_last_night_with_no_recording_is_the_night_of_the_report(tmp_path, older, at, nights):
+    """The title says "last night". The report of an older night would hide that the last one is lost."""
+    caps = tmp_path / "srv" / "captures"
+    for n in nights:
+        (caps / n).mkdir(parents=True)
+        (caps / n / ("Tepna_HOST_%s000000_LINK.csv" % n.replace("-", ""))).write_text("x\n")
+    (caps / older / ("Polar_H10_0A1B2C3D_%s_ECG.txt" % at)).write_text("x\n")
+    (caps / "sniffer").mkdir()
+    (caps / "sniffer" / ("nightly-%s-0300.pcap.verdict.txt" % older.replace("-", ""))).write_text(
+        "AIR AUDIT: OK\n  coverage        : 0.93 (837 s)\n"
+    )
+    r, root, log = _run(tmp_path, nights=nights)
+    assert r.returncode == 0, r.stderr
+    assert [n for n in nights if (root / n / "NIGHT-REPORT.txt").exists()] == ["2026-12-22"]
+    assert "sniffer coverage unknown" in (root / "2026-12-22" / "NIGHT-REPORT.txt").read_text(encoding="utf-8")

@@ -3041,14 +3041,14 @@
     {
       "brief": "MUTATION-EQUIVALENCE §3",
       "class": "untestable-by-design",
-      "key": "- with open(os.path.join(sniffer_dir, names[-1]), encoding=\"utf-8\") as fh: | + with open(os.path.join(sniffer_dir, names[-1]), encoding=None) as fh:",
+      "key": "- with open(os.path.join(sniffer_dir, name), encoding=\"utf-8\") as fh: | + with open(os.path.join(sniffer_dir, name), encoding=None) as fh:",
       "probe": "read_night+render over 4 nights (real summary / truncated JSON / empty devices / non-ASCII verdict text) with open() forced to encoding=None and to the argument omitted: byte-identical output in both cases; locale UTF-8.",
       "why": "The explicit encoding is REAL and worth keeping — the report carries the tick/cross glyphs and a night's own text, and dropping it would make the file's meaning depend on the ambient locale. It is untestable HERE because CI, the rig and vigil all run a UTF-8 locale, so no input distinguishes the mutant; what the argument guards against is a host that does not, which the suite cannot stand up. Same class and same reasoning as oxy_inventory.py's four entries."
     },
     {
       "brief": "MUTATION-EQUIVALENCE §3",
       "class": "untestable-by-design",
-      "key": "- with open(os.path.join(sniffer_dir, names[-1]), encoding=\"utf-8\") as fh: | + with open(os.path.join(sniffer_dir, names[-1]), ) as fh:",
+      "key": "- with open(os.path.join(sniffer_dir, name), encoding=\"utf-8\") as fh: | + with open(os.path.join(sniffer_dir, name), ) as fh:",
       "probe": "read_night+render over 4 nights (real summary / truncated JSON / empty devices / non-ASCII verdict text) with open() forced to encoding=None and to the argument omitted: byte-identical output in both cases; locale UTF-8.",
       "why": "The explicit encoding is REAL and worth keeping — the report carries the tick/cross glyphs and a night's own text, and dropping it would make the file's meaning depend on the ambient locale. It is untestable HERE because CI, the rig and vigil all run a UTF-8 locale, so no input distinguishes the mutant; what the argument guards against is a host that does not, which the suite cannot stand up. Same class and same reasoning as oxy_inventory.py's four entries."
     }

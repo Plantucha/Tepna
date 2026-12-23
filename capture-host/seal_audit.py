@@ -83,6 +83,14 @@ UNAVAILABLE_ABSENT = "is absent"
 UNAVAILABLE_EMPTY = "lists no seal"
 
 
+def is_outbox(d: str, outbox: str) -> bool:
+    """True when `d` names the outbox, however the config spells it (`outbox/`, `//`, a `.` part, a link).
+
+    A string test alone read the outbox with a trailing slash as an archive. Each of its seals was then
+    audited twice, and one with no write-time record read `unreferenced` beside its own `verified` entry."""
+    return os.path.realpath(d) == os.path.realpath(outbox)
+
+
 def absent_dirs(archive_dirs: list[str], outbox: str) -> dict[str, str]:
     """The configured audit directories that cannot be read as a seal store now: `{dir: why}`.
 
@@ -96,7 +104,7 @@ def absent_dirs(archive_dirs: list[str], outbox: str) -> dict[str, str]:
     caller keeps their entries and the verdict names the directory instead."""
     out: dict[str, str] = {}
     for d in dict.fromkeys(archive_dirs):
-        if d == outbox:
+        if is_outbox(d, outbox):
             continue
         if not os.path.isdir(d):
             out[d] = UNAVAILABLE_ABSENT
@@ -237,7 +245,7 @@ def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, 
         sha, rev = write_time_record(p)
         states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin)
     # An archive dir named twice, or configured as the outbox itself, is not audited twice.
-    for d in [d for d in dict.fromkeys(archive_dirs) if d != outbox]:
+    for d in [d for d in dict.fromkeys(archive_dirs) if not is_outbox(d, outbox)]:
         for p in seal_files(d):
             # The record outlives the seal: `storage.prune_seals` removes an old seal from the outbox and leaves
             # its record, so the one copy left is still held against the bytes that were verified.

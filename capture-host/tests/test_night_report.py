@@ -8,6 +8,7 @@
 # no `class_b` key at all — a summary written by a daemon predating the back-check. That is not a
 # hypothetical: it is what the first night this report would have run on actually looked like.
 
+import datetime as dt
 import json
 
 import cpap_edf_writer
@@ -201,9 +202,16 @@ def test_read_night_treats_every_unreadable_input_as_absent(tmp_path):
     assert quiet["sniffer"] == "unknown" and quiet["coverage"] == "unknown"
 
 
-def test_read_night_takes_the_NEWEST_verdict_and_renders_the_file(tmp_path):
+def _sensor_file(night, hhmmss="001500", day=None):
+    """One empty sensor file in the folder `night`, with the start stamp that the report reads."""
+    stamp = (day or night.name).replace("-", "") + "_" + hhmmss
+    night.joinpath("Polar_H10_AABBCCDD_%s_ECG.txt" % stamp).write_text("")
+
+
+def test_read_night_takes_the_verdict_of_its_night_and_renders_the_file(tmp_path):
     night = tmp_path / "2026-09-12"
     night.mkdir()
+    _sensor_file(night)
     night.joinpath("QC-SUMMARY.json").write_text(json.dumps(dict(REAL_SUMMARY, class_b=CLEAN_BLOCK)), encoding="utf-8")
     sniff = tmp_path / "sniffer"
     sniff.mkdir()
@@ -214,7 +222,7 @@ def test_read_night_takes_the_NEWEST_verdict_and_renders_the_file(tmp_path):
         "AIR AUDIT: OK\n  coverage        : 0.97 (873 s)\n", encoding="utf-8"
     )
     r = nr.read_night(str(tmp_path), "2026-09-12", str(sniff))
-    assert r["coverage"] == "0.97", "the newest verdict is this night's, not the first one listed"
+    assert r["coverage"] == "0.97", "the audit after the first recording is this night's, not the first one listed"
     body = nr.render(r)
     assert body.splitlines()[0] == r["line"]
     assert "back_check   ok" in body and "0 spans" in r["line"]
@@ -286,6 +294,7 @@ def test_main_ACCEPTS_a_sniffer_directory_as_its_third_argument_and_uses_it(tmp_
     — would have passed every test while the deployed script called it exactly that way."""
     night = tmp_path / "2026-09-15"
     night.mkdir()
+    _sensor_file(night)
     night.joinpath("QC-SUMMARY.json").write_text(json.dumps(dict(REAL_SUMMARY, class_b=CLEAN_BLOCK)), encoding="utf-8")
     sniff = tmp_path / "sniffer"
     sniff.mkdir()
@@ -296,20 +305,6 @@ def test_main_ACCEPTS_a_sniffer_directory_as_its_third_argument_and_uses_it(tmp_
     line = capsys.readouterr().out.strip()
     assert "sniffer coverage 0.93 ✓" in line, "the third argument must actually reach the verdict"
     assert "2026-09-15" in line
-
-
-def test_the_NEWEST_verdict_is_taken_when_there_are_more_than_two(tmp_path):
-    """With exactly two files `names[-1]` and `names[1]` are the same file, so a two-file fixture
-    cannot tell "the last" from "the second". Three can."""
-    night = tmp_path / "2026-09-16"
-    night.mkdir()
-    sniff = tmp_path / "sniffer"
-    sniff.mkdir()
-    for day, cov in (("14", "0.10"), ("15", "0.50"), ("16", "0.97")):
-        sniff.joinpath("nightly-202609%s-0300.pcap.verdict.txt" % day).write_text(
-            "AIR AUDIT: OK\n  coverage        : %s (1 s)\n" % cov, encoding="utf-8"
-        )
-    assert nr.read_night(str(tmp_path), "2026-09-16", str(sniff))["coverage"] == "0.97"
 
 
 def test_NOT_OK_is_not_OK():
@@ -605,3 +600,197 @@ def test_the_report_reads_the_file_that_the_sink_writes(tmp_path):
     sink._write_clamp_sidecar()
     assert text[0][0] == "a_BRP_CLAMP.txt"
     assert nr.clamp_line([text[0][1]]) == "cpap edf rail: 5 flow and 1 pressure sample(s) clamped"
+
+
+def _audited(tmp_path, night, sensors, audits):
+    """The sniffer word of `night`: `sensors` are (day, hhmmss) starts and `audits` maps a stamp to a word."""
+    sniff = tmp_path / "sniffer"
+    sniff.mkdir(exist_ok=True)
+    folder = tmp_path / night
+    folder.mkdir()
+    for day, hhmmss in sensors:
+        _sensor_file(folder, hhmmss, day)
+    for stamp, word in audits.items():
+        sniff.joinpath(f"nightly-{stamp}.pcap.verdict.txt").write_text(f"AIR AUDIT: {word}\n")
+    return nr.read_night(str(tmp_path), night, str(sniff))["sniffer"]
+
+
+def test_a_night_that_starts_before_midnight_takes_the_audit_of_the_NEXT_date(tmp_path):
+    """The audit runs at 03:00. The one with the date of the folder ran 19 h before the first recording."""
+    audits = {"20260910-0300": "FAILED", "20260911-0300": "OK", "20260912-0300": "FAILED"}
+    assert _audited(tmp_path, "2026-09-10", [("2026-09-10", "223000")], audits) == "pass"
+
+
+def test_a_night_that_starts_after_midnight_takes_the_audit_of_its_own_date(tmp_path):
+    audits = {"20260909-0300": "FAILED", "20260910-0300": "OK", "20260911-0300": "FAILED"}
+    # The second file starts after the audit: the FIRST file starts the night.
+    starts = [("2026-09-10", "060000"), ("2026-09-10", "001000")]
+    assert _audited(tmp_path, "2026-09-10", starts, audits) == "pass"
+
+
+def test_a_folder_that_holds_two_nights_takes_the_audit_of_the_evening_one(tmp_path):
+    """A strap that connects again at 00:10 files the end of one night under the date of the next one."""
+    both = [("2026-09-10", "001000"), ("2026-09-10", "223000")]
+    audits = {"20260910-0300": "FAILED", "20260911-0300": "OK"}
+    assert _audited(tmp_path, "2026-09-10", both, audits) == "pass"
+    noon = [("2026-09-20", "001000"), ("2026-09-20", "120000"), ("2026-09-20", "223000")]
+    at_noon = {"20260920-0300": "FAILED", "20260920-1200": "OK", "20260921-0300": "FAILED"}
+    assert _audited(tmp_path, "2026-09-20", noon, at_noon) == "pass", "12:00 itself starts the new night"
+    before = [("2026-09-24", "001000"), ("2026-09-24", "115959"), ("2026-09-24", "223000")]
+    at_eve = {"20260924-0300": "FAILED", "20260924-1200": "FAILED", "20260925-0300": "OK"}
+    assert _audited(tmp_path, "2026-09-24", before, at_eve) == "pass", "11:59:59 is the night before"
+
+
+def test_a_night_with_no_audit_before_its_noon_reads_unknown(tmp_path):
+    """Neither the clean air of the night before nor that of the night after is the air of this one."""
+    audits = {"20260910-0300": "OK", "20260911-2230": "OK", "20260912-0300": "OK"}
+    assert _audited(tmp_path, "2026-09-10", [("2026-09-10", "223000")], audits) == "unknown"
+    edges = {"20260914-2230": "OK"}
+    assert _audited(tmp_path, "2026-09-14", [("2026-09-14", "223000")], edges) == "pass", "at the start itself"
+    last = {"20260917-1159": "OK"}
+    assert _audited(tmp_path, "2026-09-16", [("2026-09-16", "223000")], last) == "pass", "one minute before the noon"
+    past = {"20260919-1200": "OK"}
+    assert _audited(tmp_path, "2026-09-18", [("2026-09-18", "223000")], past) == "unknown", "the noon ends the night"
+
+
+def test_a_night_with_a_morning_start_does_not_take_the_audit_of_the_next_night(tmp_path):
+    """The audit of 03:00 ran before these starts, and the one of the next date belongs to the next night."""
+    audits = {f"202609{day}-0300": "OK" for day in range(10, 18)}
+    assert _audited(tmp_path, "2026-09-10", [("2026-09-10", "033000")], audits) == "unknown"
+    assert _audited(tmp_path, "2026-09-12", [("2026-09-12", "115900")], audits) == "unknown"
+    assert _audited(tmp_path, "2026-09-14", [("2026-09-14", "025000")], audits) == "pass"
+    assert _audited(tmp_path, "2026-09-16", [("2026-09-16", "120000")], audits) == "pass", "12:00 starts a night"
+
+
+def test_the_first_SENSOR_file_starts_the_night_and_not_a_file_of_the_host(tmp_path):
+    """The daemon opens its own logs at midnight, so with them each night would start at 00:00 and a night
+    that starts at 22:30 would take the audit that ran before it."""
+    sniff = tmp_path / "sniffer"
+    folder = tmp_path / "2026-09-10"
+    word = _audited(tmp_path, "2026-09-10", [], {"20260910-0300": "FAILED", "20260911-0300": "OK"})
+    assert word == "unknown", "no recording: no start, so no audit is its audit"
+    folder.joinpath("Tepna_CLOCK_20260910_000004_CLOCK.txt").write_text("")
+    assert nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"] == "unknown"
+    _sensor_file(folder, "231500")
+    _sensor_file(folder, "223000")
+    _sensor_file(folder, "010000", "2026-09-09")  # a stamp of another date states no start of this night
+    _sensor_file(folder, "250000")  # an hour that no clock has
+    folder.joinpath("QC-SUMMARY.json").write_text("{}")
+    assert nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"] == "pass"
+
+
+@pytest.mark.parametrize("first", [dt.datetime(2026, 12, 21, 22, 30, 37), dt.datetime(2026, 12, 21, 22, 30, 0, 5)])
+def test_the_night_ends_at_noon_to_the_microsecond(first):
+    names = ["nightly-20261222-1200.verdict.txt"]
+    assert nr._audit_of(first, names) is None, "the seconds of the start do not move the noon"
+    assert nr._audit_of(first, ["nightly-20261222-1159.verdict.txt", *names]) == "nightly-20261222-1159.verdict.txt"
+
+
+def _nights(root, *names):
+    for n in names:
+        (root / n).mkdir()
+        (root / n / f"Tepna_HOST_{n.replace('-', '')}000000_LINK.csv").write_text("x")
+
+
+def test_the_newest_folder_is_the_night_when_it_holds_a_recording(tmp_path):
+    root = str(tmp_path)
+    assert nr.newest_night(root) is None
+    assert nr.newest_night(str(tmp_path / "absent")) is None
+    _nights(tmp_path, "2026-12-20", "2026-12-21", "2026-12-22")
+    (tmp_path / "sniffer").mkdir()
+    (tmp_path / "2026-12-99x").mkdir()
+    (tmp_path / "2026-12-29").write_text("a file, and no folder")
+    assert nr.newest_night(root) == "2026-12-22", "with no recording in any folder the newest one stands"
+    _sensor_file(tmp_path / "2026-12-21", "223000", "20261221")
+    assert nr.newest_night(root) == "2026-12-21", "the folder that midnight opened holds the logs of the host only"
+    _sensor_file(tmp_path / "2026-12-22", "001000", "20261222")
+    assert nr.newest_night(root) == "2026-12-22", "a file of 00:10 is a recording of the newest folder"
+
+
+def test_the_report_goes_back_ONE_day_and_no_further(tmp_path):
+    """A night that recorded nothing must read as one. An older night under "last night" would hide it."""
+    _nights(tmp_path, "2026-12-18", "2026-12-20", "2026-12-21")
+    _sensor_file(tmp_path / "2026-12-18", "223000", "20261218")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-21"
+    _sensor_file(tmp_path / "2026-12-20", "120000", "20261220")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-20", "12:00 is the first minute of an evening"
+    _nights(tmp_path, "2026-12-22")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-22", "the folder of the day before has no recording"
+    _nights(tmp_path, "2026-12-30")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-30", "the day before has no folder"
+
+
+def test_the_end_of_an_older_night_is_not_last_night(tmp_path):
+    """The strap file of 00:10 is the end of the night before. Its folder has no recording of the evening."""
+    _nights(tmp_path, "2026-12-21", "2026-12-22")
+    for at in ("115959", "001000"):
+        _sensor_file(tmp_path / "2026-12-21", at, "20261221")
+        assert nr.newest_night(str(tmp_path)) == "2026-12-22"
+
+
+def test_the_day_before_is_a_calendar_day(tmp_path):
+    _nights(tmp_path, "2026-12-31", "2027-01-01")
+    _sensor_file(tmp_path / "2026-12-31", "223000", "20261231")
+    assert nr.newest_night(str(tmp_path)) == "2026-12-31"
+    _nights(tmp_path, "2027-02-31")
+    assert nr.newest_night(str(tmp_path)) == "2027-02-31", "a name that is no date has no day before it"
+
+
+@pytest.mark.parametrize("blocked, night", [("2026-12-22", "2026-12-21"), ("2026-12-21", "2026-12-22")])
+def test_a_folder_that_cannot_be_listed_shows_no_recording(tmp_path, monkeypatch, blocked, night):
+    _nights(tmp_path, "2026-12-21", "2026-12-22")
+    _sensor_file(tmp_path / "2026-12-21", "223000", "20261221")
+    real = nr._first_recording
+
+    def refuse(folder, name):
+        if name == blocked:
+            raise PermissionError(folder)
+        return real(folder, name)
+
+    monkeypatch.setattr(nr, "_first_recording", refuse)
+    assert nr.newest_night(str(tmp_path)) == night
+
+
+def test_an_audit_that_did_not_look_does_not_hide_one_that_did(tmp_path):
+    first = dt.datetime(2026, 12, 21, 22, 30)
+    absent, bad, good = (
+        "nightly-20261222-0300.absent.verdict.txt",
+        "nightly-20261222-0400.pcap.verdict.txt",
+        "nightly-20261222-0500.pcap.verdict.txt",
+    )
+    assert nr._audit_of(first, [good, bad, absent]) == bad, "a failed audit stays in front of a later good one"
+    assert nr._audit_of(first, [absent, good]) == good
+    later = "nightly-20261222-0600.absent.verdict.txt"
+    assert nr._audit_of(first, [later, absent]) == absent, "the first one, when none of the night did look"
+
+
+def test_the_command_prints_the_newest_night_and_writes_nothing(tmp_path, capsys):
+    assert nr.main(["--newest", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == "\n"
+    (tmp_path / "2026-12-21").mkdir()
+    assert nr.main(["--newest", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == "2026-12-21\n"
+    assert list((tmp_path / "2026-12-21").iterdir()) == []
+
+
+def test_only_a_verdict_file_with_a_readable_start_is_an_audit(tmp_path):
+    sniff = tmp_path / "sniffer"
+    sniff.mkdir()
+    for name in (
+        "nightly-20260910-0100.pcap",
+        "zz-nightly-20260910-0100.pcap.verdict.txt",
+        "nightly-20260910-0100.pcap.verdict.txt.bak",
+        "nightly-20260910-2560.pcap.verdict.txt",
+        "nightly-20260910-0100.unverdict.txt",
+        "nightly-20260910-0100.x.notaverdict.txt",
+        "manual.verdict.txt",
+    ):
+        sniff.joinpath(name).write_text("AIR AUDIT: FAILED\n")
+    assert _audited(tmp_path, "2026-09-10", [("2026-09-10", "001000")], {}) == "unknown"
+    sniff.joinpath("nightly-20260910-0412.absent.verdict.txt").write_text("AIR AUDIT: FAILED\n")
+    sniff.joinpath("nightly-20260910-0300.pcap.verdict.txt").write_text("AIR AUDIT: OK\n")
+    got = nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"]
+    assert got == "pass", "the FIRST audit after the start, in time order"
+    sniff.joinpath("nightly-20260910-0200.verdict.txt").write_text("AIR AUDIT: FAILED\n")
+    got = nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"]
+    assert got == "fail", "a name with no part before `verdict` is an audit too"
