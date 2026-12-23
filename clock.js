@@ -541,10 +541,11 @@
      each ECG, PPG and ACC export of 0.5 to 30 MB (1911 files) to `parseECG`, `parsePPG` and
      `parseSensorXYZ` and read the anchors that reached `hostAxis`. The other read the arrival sidecars
      (streams with 50 deltas or more). The two scripts were scratch files and are not in the repository.
-     Measured over 1898 anchor axes of the parsers (axes with 20 deltas or more):
+     Measured over 1898 anchor axes of the parsers (20 deltas or more; the other 13 files gave no such axis):
          chest strap and wrist optical (1771)  grid share  max  0.607
          ring finger-optical            (127)  25 at 0.882 or more, 4 at 0.517 to 0.786, 98 below 0.50
-     and over 1284 arrival sidecars with a real clock: max 0.714. The first share finds 6 of those 25.
+     and over 1284 streams of 1270 arrival sidecars with a real clock: max 0.714. The first share finds
+     6 of those 25.
      0.85 lies between 0.786 and 0.882. The 4 ring axes in the middle hold 28 to 62 deltas and stay
      unjudged: too few deltas to tell a counter with resets from a clock.
      THE LIMIT OF THE GRID: it needs a float step far below 1 ns. An axis with a small origin has one. At
