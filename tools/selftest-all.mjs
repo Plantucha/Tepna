@@ -8,22 +8,20 @@
  * ══════════════════════════════════════════════════════════════════════════════════════════
  * RUN EVERY TOOL'S SELFTEST — locally, in parallel, with assertion counts.
  *
- * ⚠️ THIS IS NOT THE GATE, and an earlier draft of this header wrongly said it was. CI ALREADY runs
- * every tool selftest: `.github/workflows/tests.yml`'s "Analysis-tool selftests" step greps
- * `tools/*.mjs` for `--selftest`, runs each one, and even refuses a run that finds fewer than ten —
- * so a tool quietly LOSING its selftest cannot read as success. That gate predates this script and
- * covers everything in this directory.
+ * THIS IS THE GATE SINCE 2026-12-23. `.github/workflows/tests.yml`'s "Analysis-tool selftests" step
+ * runs it behind a grow-only count. Before that day the step had its own shell loop, which ran the
+ * tools one after the other, and `local-steps.yml` ran this script on the same push.
  *
  * The claim that "112+ assertions across eight tools are unrun" was FALSE. It came from grepping the
  * workflow for literal script paths, which missed a shell loop. Recorded here because the mistake is
  * the same shape as the ones this toolchain exists to catch: a check was searched for in the wrong
  * place, not found, and its absence believed.
  *
- * What this script actually adds, all of it modest:
+ * What this script gives:
  *   · ONE local command (`npm run test:tools`) instead of remembering the loop
- *   · PARALLEL — 28 tools in ~1.1 s against CI's serial pass of that day (CI starts one per processor since 2026-12-23)
- *   · ASSERTION COUNTS, so a tool that silently drops from 30 assertions to 3 is visible; the CI
- *     loop reads PASS either way, because a smaller green suite is still green
+ *   · PARALLEL — one tool for each processor
+ *   · ASSERTION COUNTS, so a tool that silently drops from 30 assertions to 3 is visible. A loop
+ *     that reads exit codes gives PASS either way, because a smaller green suite is still green
  *
  * ── DISCOVERED, NOT LISTED ───────────────────────────────────────────────────────────────────
  * The tool set is found by scanning `tools/*.mjs` for a `--selftest` handler. A hardcoded list is the
