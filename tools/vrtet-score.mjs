@@ -130,6 +130,11 @@ export const cutToSpan = (acc, t0Ms, durSec) => acc.filter((r) => Number.isFinit
    tool states the share of such rows, and above MAX_SECOND_SHARE it refuses the recording. */
 export const MAX_SECOND_SHARE = 0.01;
 export const MIN_RATE_BLOCKS = 5;
+/* THE TWO RATES MUST AGREE (board #20297, finding 2). A recording that loses each second row measures
+   half of its rate, fills the grid with no hole, and reads as complete. The real pairs of #20220 are
+   1.4 % apart (25 and 25.35, 50 and 50.71, 200 and 202.77), so 5 % refuses none of them. */
+export const MAX_RATE_DIFF = 0.05;
+export const rateDiff = (fsMeasured, fsStated) => (Number.isFinite(fsMeasured) && Number.isFinite(fsStated) && fsStated > 0 ? Math.abs(fsMeasured - fsStated) / fsStated : null);
 /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. It is the rule of the shipped
    parser (`_accBlockRate` in ecgdex-dsp.js, which the node does not export), written again here. A
    stamp that steps back starts a new block, and a row with no stamp counts as a row. */
@@ -154,9 +159,13 @@ export function blockRate(rows) {
 export function gridByStamp(acc, fs, t0Ms, durSec) {
   const N = Math.round(durSec * fs);
   const out = new Array(N);
-  /* A stamp is a whole number of ms. A row within 1 ms of the edge of its slot can belong to the next
-     slot, so it takes that slot when its own is full and that one is empty. */
-  const edge = 0.5 - fs / 1000;
+  /* A stamp is a whole number of ms. A row within 1 ms of an edge of its slot can belong to the slot
+     on the other side of that edge: the next slot, or the slot before. It takes that slot when its
+     own is full and that one is empty. The 1e-9 keeps a row at exactly 1 ms inside the rule.
+     At 500 Hz and above `edge` is 0 or less, and each row with a full slot can then move by one slot.
+     A row with a stamp before the start of the span has pos < 0 and is outside the span. Without
+     this condition, a row up to half a slot before the start rounds to slot 0. */
+  const edge = 0.5 - fs / 1000 - 1e-9;
   let placed = 0,
     outside = 0,
     second = 0,
@@ -183,11 +192,18 @@ export function voteNight(realm, { acc: rawAcc, fs: fsStated, durSec, stages = n
   /* The rate comes from the stamps, as in the shipped parser. The stated rate serves under 5 blocks. */
   const fsMeasured = blockRate(rawAcc);
   const fs = fsMeasured ?? fsStated;
+  const fsDiff = rateDiff(fsMeasured, fsStated);
   const epochs = [];
   for (let t = 0; t + EPOCH_SEC <= durSec; t += EPOCH_SEC) epochs.push({ tMin: t / 60 });
   const st = stages || epochs.map((e) => ({ tMin: e.tMin, stage: 'N2' }));
   const t0 = Number.isFinite(t0Ms) ? t0Ms : rawAcc.length && Number.isFinite(rawAcc[0].tsMs) ? rawAcc[0].tsMs : null;
   if (t0 == null) return { refused: 'the first sample has no stamp', rows: [], epochs: epochs.length };
+  if (fsDiff != null && fsDiff > MAX_RATE_DIFF)
+    return {
+      refused: `the rate from the stamps is ${fsMeasured.toFixed(2)} Hz and the stated rate is ${fsStated} Hz (difference ${fsDiff.toFixed(4)}, limit ${MAX_RATE_DIFF}): rows are absent at equal steps, or the stated rate is wrong`,
+      rows: [],
+      epochs: epochs.length
+    };
   const grid = gridByStamp(rawAcc, fs, t0, durSec);
   if (grid.placed === 0) return { refused: 'no sample has a stamp in the span', rows: [], epochs: epochs.length };
   if (grid.secondShare > MAX_SECOND_SHARE)
@@ -199,7 +215,19 @@ export function voteNight(realm, { acc: rawAcc, fs: fsStated, durSec, stages = n
   const acc = grid.acc;
   const ex = realm.ECGDSP.accExtras(acc, fs, t0, durSec, epochs, st);
   if (!ex) return { refused: 'the shipped function returned no result', rows: [], epochs: epochs.length };
-  const gridOut = { slots: grid.slots, placed: grid.placed, holes: grid.holes, outside: grid.outside, second: grid.second, moved: grid.moved, secondShare: grid.secondShare, fsStated, fsMeasured, fs };
+  const gridOut = {
+    slots: grid.slots,
+    placed: grid.placed,
+    holes: grid.holes,
+    outside: grid.outside,
+    second: grid.second,
+    moved: grid.moved,
+    secondShare: grid.secondShare,
+    fsStated,
+    fsMeasured,
+    fsDiff,
+    fs
+  };
   if (!ex.consensus && ex.consensusReason === 'no-motion-range') {
     /* The night has no movement range, so the shipped function gives no vote (board #19855). Each epoch
        with more than 30 s of samples is covered and has no vote; an epoch with fewer has no row. */
@@ -442,11 +470,15 @@ export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, person
   const sumT = addTables(scored.map((n) => n.table));
   const pooled = kappa2(sumT);
   const ci = bootstrap(scored, (pick) => kappa2(addTables(pick.map((n) => n.table))).kappa, BOOT_DRAWS, BOOT_SEED, personOf);
-  const strict = kappa2(strictTable(sumT));
   /* The two shares read each recording that is not refused. A night with no movement range has no
      voted epoch, and its epochs count in the shares as covered with no vote. */
   const shareT = addTables(nights.filter((n) => !n.refused && n.table).map((n) => n.table));
   const voted = votedShare(shareT);
+  /* The strict kappa reads each recording that is not refused (board #20307). A night with no movement
+     range is only epochs with no sure vote, and the strict table counts each of them as a wrong vote. */
+  const strict = kappa2(strictTable(shareT));
+  const noRange = nights.filter((n) => !n.refused && n.table && n.cause === 'no-motion-range');
+  const noRangeT = addTables(noRange.map((n) => n.table));
   const each = scored.map((n) => kappa2(n.table).kappa);
   const covered = coveredShare(shareT);
   const judged = judgeQ1(pooled.kappa, ci.lo, ci.hi, voted, covered);
@@ -470,7 +502,9 @@ export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, person
     perRecording: { ...quartiles(each), noKappa: each.filter((k) => k == null).length, kappaMax: quartiles(scored.map((n) => kappaMax(n.table))) },
     eligible: nights.length,
     scored: scored.length,
-    refused: nights.filter((n) => n.refused || cells(n.table) === 0).map((n) => ({ id: n.id, why: n.refused || 'no voted epoch with a reference' })),
+    refused: nights
+      .filter((n) => n.refused || cells(n.table) === 0)
+      .map((n) => ({ id: n.id, why: n.refused || (n.cause === 'no-motion-range' ? 'no movement range' : 'no voted epoch with a reference') })),
     kappa: pooled.kappa,
     kappaReason: pooled.reason,
     lo: ci.lo,
@@ -484,6 +518,9 @@ export function scoreQ1(nights, { minRecordings = GATES.q1.minRecordings, person
     noReference: shareT.noReference,
     noVote: shareT.noVote,
     shareRecordings: nights.filter((n) => !n.refused && n.table).length,
+    /* The nights with no movement range are in the two shares and in no kappa (board #20297, finding 1).
+       The tool counts their epochs with a reference, and the wake epochs among them. */
+    noRange: { recordings: noRange.length, epochs: noRangeT.abstained, wakeEpochs: noRangeT.abstainedWake },
     result
   };
 }
@@ -548,7 +585,9 @@ export function verdictObject(q1, { commit, commitReason, at } = {}) {
         },
     evidence: [TOOL],
     reason: notRun
-      ? q1.kappaReason || 'no recording was scored'
+      ? q1.eligible === 0
+        ? q1.kappaReason || 'no recording was examined'
+        : `question 1: no scored recording. ${q1.shareRecordings ?? 0} of ${q1.eligible} recordings are not refused, and none of them has a voted epoch with a reference`
       : under
         ? `question 1: ${q1.underReason || `${q1.scored} scored recordings, and the minimum of the pre-statement is ${q1.minRecordings}`}`
         : q1.result === 'pass'
@@ -885,10 +924,37 @@ export function selftest() {
   const n50 = voteNight(realm, { ...o50, fs: 50 });
   ok(
     'a night at 50.71 Hz is not refused: a row within 1 ms of the edge takes the empty next slot',
-    n50.refused === null && n50.grid.moved > 0 && n50.grid.second <= 20,
+    n50.refused === null && n50.grid.moved > 0 && n50.grid.secondShare <= MAX_SECOND_SHARE,
     JSON.stringify(n50.grid || n50.refused)
   );
-  ok('under 5 blocks of 10 s the stamps give no rate, and the stated rate serves', blockRate(o25.acc.slice(0, 1200)) === null && blockRate(o25.acc.slice(0, 1600)) !== null);
+  /* 25 Hz exactly: a block ends on the row 10 s after its first row, so 5 blocks need 1251 rows. */
+  const even = Array.from({ length: 1251 }, (_, i) => ({ tsMs: 1700000000000 + i * 40 }));
+  ok('4 blocks of 10 s give no rate, and 5 blocks give the rate', blockRate(even.slice(0, 1250)) === null && blockRate(even) === 25, `${blockRate(even.slice(0, 1250))} ${blockRate(even)}`);
+  /* The copy of the rate rule against the parser of the node, on the same made-up rows (finding 3). */
+  const accText = (rows) =>
+    `Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]\n${rows.map((r) => `${new Date(r.tsMs).toISOString().replace('Z', '')};${(r.tsMs - 1700000000000) * 1e6};${(r.x * 1000).toFixed(1)};${(r.y * 1000).toFixed(1)};${(r.z * 1000).toFixed(1)}`).join('\n')}`;
+  const parsed25 = realm.ECGDSP.parseDeviceACC(accText(o25.acc), {});
+  ok(
+    'the rate of the tool is the rate of the parser of the node on the same rows',
+    parsed25 != null && near(parsed25.accFs ?? parsed25.fs, blockRate(o25.acc), 1e-9),
+    `${parsed25 && (parsed25.accFs ?? parsed25.fs)} ${blockRate(o25.acc)}`
+  );
+  /* The two rates must agree within 5 % (finding 2). */
+  ok(
+    'a rate 5 % from the stated rate passes, and a rate above 5 % does not',
+    rateDiff(26.25, 25) <= MAX_RATE_DIFF && rateDiff(26.26, 25) > MAX_RATE_DIFF && rateDiff(23.75, 25) <= MAX_RATE_DIFF && rateDiff(23.74, 25) > MAX_RATE_DIFF
+  );
+  ok('no rate from the stamps, or no stated rate, gives no difference', rateDiff(null, 25) === null && rateDiff(25, null) === null);
+  const half = voteNight(realm, { acc: o25.acc.filter((_, i) => i % 2 === 0), fs: 25, durSec: o25.durSec });
+  ok('a night that loses each second row is refused: the two rates differ', /stated rate is 25 Hz/.test(half.refused || ''), String(half.refused));
+  /* The edge rule at 50 Hz: a slot is 20 ms, and slot 10 has its middle at 200 ms and its edges at 190 and 210 ms. */
+  const g50 = (ms) => gridByStamp([{ tsMs: 200 }, { tsMs: ms }], 50, 0, 1);
+  ok('a row 1 ms before the next slot takes that slot when its own is full', g50(209).moved === 1 && Number.isFinite(g50(209).acc[11].tsMs) && g50(209).acc[11].tsMs === 209);
+  ok('…and a row 2 ms before the next slot does not', g50(208).moved === 0 && g50(208).second === 1);
+  ok('a row 1 ms after the slot before takes that slot when its own is full', g50(191).moved === 1 && g50(191).acc[9].tsMs === 191);
+  ok('…and a row 2 ms after the slot before does not', g50(192).moved === 0 && g50(192).second === 1);
+  ok('a row moves to no full slot', gridByStamp([{ tsMs: 200 }, { tsMs: 220 }, { tsMs: 209 }], 50, 0, 1).second === 1);
+  ok('a row with a stamp before the start of the span is outside the span', gridByStamp([{ tsMs: -5 }, { tsMs: 0 }], 50, 0, 1).outside === 1);
 
   // 6 · question 1 over recordings, with the interval
   const nights = [];
@@ -901,7 +967,31 @@ export function selftest() {
   nights.push({ id: 'empty', refused: null, table: tableOf([], referenceEpochs(labelsFor(3, [2]))) });
   const q1 = scoreQ1(nights, { minRecordings: 8 });
   /* A night with no movement range is not scored, and its 36 epochs lower the voted share. */
-  const q1s = scoreQ1([...nights, { id: 'still', refused: null, table: tN }], { minRecordings: 8 });
+  const tNw = tableOf(nN.rows, referenceEpochs(labelsFor(3, [2, 3])));
+  const q1s = scoreQ1([...nights, { id: 'still', refused: null, cause: nN.cause, table: tNw }], { minRecordings: 8 });
+  ok(
+    '…and the tool counts its 36 epochs and its 2 reference wake epochs',
+    q1s.noRange.recordings === 1 &&
+      q1s.noRange.epochs === 36 &&
+      q1s.noRange.wakeEpochs === 2 &&
+      q1.noRange.recordings === 0 &&
+      q1s.refused.some((r) => r.id === 'still' && r.why === 'no movement range'),
+    JSON.stringify(q1s.noRange)
+  );
+  const strictOf = (ns) => kappa2(strictTable(addTables(ns.map((n) => n.table)))).kappa;
+  ok(
+    '…and the strict kappa reads it: its 2 wake epochs count as wrong votes',
+    near(q1s.kappaStrict, strictOf([...nights.filter((n) => n.table), { table: tNw }])) && q1s.kappaStrict < q1.kappaStrict,
+    `${q1s.kappaStrict} ${q1.kappaStrict}`
+  );
+  const vNone = verdictObject(
+    scoreQ1([
+      { id: 'x', refused: 'r', table: null },
+      { id: 'still', refused: null, cause: nN.cause, table: tNw }
+    ]),
+    { commit: null, commitReason: 'selftest', at: '2026-12-22T00:00:00Z' }
+  );
+  ok('NOT_RUN with a recording that the tool did not refuse names the count of such recordings', vNone.status === 'NOT_RUN' && /1 of 2 recordings are not refused/.test(vNone.reason), vNone.reason);
   const cellsQ1 = q1.epochs;
   ok(
     'a night with no movement range is not scored, and the voted share counts its 36 epochs',
