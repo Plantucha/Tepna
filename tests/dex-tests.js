@@ -178094,7 +178094,11 @@
           bandEnd = OX.indexOf('\nfunction _oxyOdiBand(', bandAt),
           band = bandAt < 0 || bandEnd < 0 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandEnd) + 3);
         T.ok('the value and band functions of the hero sliced', band.length > 60 && band.length < 1200);
-        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', band + "var html = '';\n" + OX.slice(a, b) + '\n}\nreturn html;');
+        // The hero reads the class of the Stability Score through the one helper of the render file.
+        var gradeAt = OX.indexOf('\nfunction stabGradeClass('),
+          grade = gradeAt < 0 ? '' : OX.slice(gradeAt, OX.indexOf('\n}\n', gradeAt) + 3);
+        T.ok('the class helper of the Stability Score sliced', grade.length > 60 && grade.length < 600);
+        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', grade + band + "var html = '';\n" + OX.slice(a, b) + '\n}\nreturn html;');
         var paint = function (n) {
           return hero(
             [n],

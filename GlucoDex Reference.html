@@ -462,8 +462,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="rs" id="variability">
 <div class="sh"><div class="si comp">&#x1F4C9;</div><div><div class="st">Variability &amp; Risk Indices</div><div class="sd">Established glycemic-variability and risk equations</div></div></div>
 <div class="mg">
-<div class="mc" data-tier="secondary">
-  <div class="mh"><div class="mi"><span class="ma">GRI</span><span class="mf">Glycemia Risk Index</span></div><span class="mt ta">Advanced</span></div>
+<div class="mc">
+  <div class="mh"><div class="mi"><span class="ma">GRI</span><span class="mf">Glycemia Risk Index</span></div><span class="mt tc">Core</span></div>
   <p class="md">One number from 0 to 100 for the quality of glycemia &#x2014; lower is better. It joins a hypoglycemia part and a hyperglycemia part, and each part gives more weight to the outer band. VLow, Low, High and VHigh are the percentages of the readings under 54, from 54 to under 70, over 180 to 250, and over 250 mg/dL. Two limits apply. The authors fitted the index to the rankings that clinicians gave to 14-day tracings of insulin-treated adults with diabetes. One cohort study of adults with type 2 diabetes, from a single centre, links a higher index to later diabetic retinopathy (Wang et al. 2023). With no reading at all, the value is absent with the reason <code>no-readings</code>.</p><div class="fb"><div class="fl">Formula</div><div class="ft">GRI = min(100, 3.0 &#xD7; Hypo + 1.6 &#xD7; Hyper) &#xB7; Hypo = VLow + 0.8 &#xD7; Low &#xB7; Hyper = VHigh + 0.5 &#xD7; High</div></div><div class="no-norm-note">Relative &#x2014; lower is better. This guide gives no band table for the index.</div>
 <span class="ev-corner ev-validated" title="Validated &#x2014; Glycemia Risk Index = 3.0&#xB7;VLow + 2.4&#xB7;Low + 1.6&#xB7;VHigh + 0.8&#xB7;High, capped at 100 (Klonoff et al. 2023, J Diabetes Sci Technol, doi:10.1177/19322968221085273)"></span></div>
 <div class="mc" data-tier="secondary">
@@ -587,7 +587,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
   <table class="nt" style="max-width:640px">
     <thead><tr><th>Tier</th><th>Meaning</th><th>Examples</th></tr></thead>
     <tbody>
-      <tr><td><strong style="color:var(--teal)">Core</strong></td><td>Consensus-supported, universally interpretable</td><td>TIR, GMI, CV, Time Below/Above</td></tr>
+      <tr><td><strong style="color:var(--teal)">Core</strong></td><td>Consensus-supported, universally interpretable</td><td>TIR, GMI, CV, GRI, Time Below/Above</td></tr>
       <tr><td><strong style="color:var(--blue)">Advanced</strong></td><td>Published support, less common in routine review</td><td>TITR, MAGE, LBGI/HBGI, dawn rise</td></tr>
       <tr><td><strong style="color:var(--purple)">Research</strong></td><td>Exploratory / emerging / composites &#x2014; interpret with caution</td><td>GRADE, ADRR, fusion composites</td></tr>
     </tbody>
