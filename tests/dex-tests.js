@@ -27172,7 +27172,7 @@
         var m = app.match(new RegExp('  const ' + name + ' = [^\\n]+;'));
         return m ? m[0] : null;
       };
-      var names = ['sqiAbsent', 'sqiTxt', 'sqiCls', 'sc', 'hrStat', 'numTxt'];
+      var names = ['sqiAbsent', 'sqiTxt', 'sqiCls', 'hrStat', 'numTxt'];
       var parts = names.map(grab);
       T.ok(
         'every helper this group exercises is a runnable one-liner in the shipped source',
@@ -27186,7 +27186,7 @@
       var H = null;
       if (parts.every(Boolean)) {
         try {
-          H = new Function(parts.join('\n') + '\nreturn { sqiAbsent: sqiAbsent, sqiTxt: sqiTxt, sqiCls: sqiCls, sc: sc, hrStat: hrStat, numTxt: numTxt };')();
+          H = new Function(parts.join('\n') + '\nreturn { sqiAbsent: sqiAbsent, sqiTxt: sqiTxt, sqiCls: sqiCls, hrStat: hrStat, numTxt: numTxt };')();
         } catch {
           H = null;
         }
@@ -27210,18 +27210,16 @@
           JSON.stringify({ v: H.sqiTxt(measuredSqi), c: H.sqiCls(measuredSqi, 0.7, 0.5) })
         );
 
+        /* The flat band helper `sc` left the app with the HRV Score. The rMSSD takes its colour from
+           `PPGProfile.rmssdGrade` and the SDNN from `PPGProfile.sdnnBand`; each has legs of its own. */
         T.ok(
-          '🔴 an absent HR/HRV metric is UNGRADED, not the worst grade',
-          H.sc(null, 30, 20) === 'neutral' && H.hrStat(null) === 'neutral' && H.sc(NaN, 30, 20) === 'neutral',
-          JSON.stringify({ sc: H.sc(null, 30, 20), hr: H.hrStat(null), nan: H.sc(NaN, 30, 20) })
+          '🔴 an absent HR is UNGRADED, not the worst grade',
+          H.hrStat(null) === 'neutral' && H.hrStat(NaN) === 'neutral' && H.hrStat(undefined) === 'neutral',
+          JSON.stringify({ nul: H.hrStat(null), nan: H.hrStat(NaN), undef: H.hrStat(undefined) })
         );
+        T.eq('the flat band helper is in no line of the app', (app.match(/\bsc\(/g) || []).length, 0);
         T.ok(
-          'control: the bands still fire on measured values',
-          H.sc(30, 30, 20) === 'ok' && H.sc(25, 30, 20) === 'warn' && H.sc(10, 30, 20) === 'bad',
-          JSON.stringify({ ok: H.sc(30, 30, 20), warn: H.sc(25, 30, 20), bad: H.sc(10, 30, 20) })
-        );
-        T.ok(
-          '...HR too, on both sides of its band',
+          'control: the HR band fires on measured values, on both sides',
           H.hrStat(55) === 'ok' && H.hrStat(35) === 'bad' && H.hrStat(95) === 'warn',
           JSON.stringify({ ok: H.hrStat(55), bad: H.hrStat(35), warn: H.hrStat(95) })
         );
@@ -66297,16 +66295,16 @@
         const dSrc = (env.sources && env.sources['ppgdex-dsp.js']) || '';
         T.ok('the three sources are readable', pSrc.length > 2000 && aSrc.length > 2000 && dSrc.length > 2000);
         const pin = (name, src, re) => T.eq(name, (src.match(re) || []).length, 1);
-        pin('hero · a held record takes no tier word', pSrc, /if \(score != null && hold\) \{\s*color = 'none';\s*tier = 'Not graded · this record ' \+ hold;/g);
+        pin('hero · a held record takes no tier word', pSrc, /\} else if \(hold\) tier = 'Not graded · this record ' \+ hold;/g);
         pin('hero · the SDNN subscore reads the SDNN hold', pSrc, /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' :/g);
         pin('bench card · the rMSSD grade needs no hold and no flag', pSrc, /const rmGraded = rmOk && !benchHold && !r\.hrvLowConfidence;/g);
         pin('bench card · the two axes read one hold', pSrc, /const axisHold = !!benchHold \|\| !!r\.hrvLowConfidence;/g);
         pin('bench card · SD1 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd1 == null \? 'neutral' : sd1 >= 20/g);
         pin('bench card · SD2 takes no colour under the hold or when absent', pSrc, /axisHold \|\| sd2 == null \? 'neutral' : sd2 >= 40/g);
-        pin('tiles · a held record turns the HRV tiles neutral', aSrc, /if \(hold\) for \(const it of items\) if \(it\.l === 'HRV Score' \|\| it\.l === 'rMSSD'\) it\.s = 'neutral';/g);
+        pin('tiles · the rMSSD tile is neutral where the one rule gives no grade', aSrc, /s: rmG\.grade == null \? 'neutral' : rmG\.grade === 'good' \? 'ok' : rmG\.grade\n/g);
         pin('tile · a VO₂max from a session mean takes no grade', aSrc, /s: !r\.vo2Personal \|\| r\.vo2adj == null \|\| r\.rhrBasis === 'session-mean' \? 'neutral' :/g);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
-        pin('table · the rMSSD row takes no pill under the hold or the flag', aSrc, /hold \|\| r\.hrvLowConfidence \? '' : sc\(r\.rmssd, 30, 20\)\]/g);
+        pin('table · the rMSSD row takes no pill where the one rule gives no grade', aSrc, /rmG\.grade == null \? '' : rmG\.grade === 'good' \? 'ok' : rmG\.grade\]/g);
         pin('table · the DFA α1 row takes no pill under the hold or the flag', aSrc, /r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? '' :/g);
         // S4 · one pair draws no cloud. The draw lives in the browser lane, so the leg pins its source.
         const rSrc = (env.sources && env.sources['ppgdex-render.js']) || '';
@@ -66460,7 +66458,7 @@
         T.eq('SDNN · the page picks the value at no other place', has('r.sdnnRobust != null ? r.sdnnRobust : r.sdnn'), 0);
       }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
-      T.ok('rMSSD · the card with no age reads the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')') >= 1);
+      T.eq('rMSSD · no site of the app grades it against a flat limit', has('sc(r.rmssd') + has('r.rmssd >= ' + B.rmssd.ok), 0);
       const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
       T.ok('CONTROL · the app grades DFA α1 at 2 sites', nDf === 2, 'n=' + nDf);
       T.eq('DFA α1 · each site reads the range of the table', has('r.dfa1 >= ' + B.dfa1.okLo + ' && r.dfa1 <= ' + B.dfa1.okHi + " ? 'ok' : 'warn'"), nDf);
