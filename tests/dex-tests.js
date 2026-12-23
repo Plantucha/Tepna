@@ -93781,7 +93781,7 @@
               _alone.join(' | ')
             );
 
-            var _un = { findings: [], applied: [], unattributed: [{ a: 'OxyDex', b: 'ECGDex', lagSec: 1800, peakOverFloor: 12.2, reason: 'one-pair-only' }] };
+            var _un = { findings: [], applied: [], unattributed: [{ a: 'OxyDex', b: 'ECGDex', lagSec: 1800, peakOverFloor: 12.2, fitAgrees: true, reason: 'one-pair-only' }] };
             var _pl = _ovPair(_un, null);
             T.ok(
               'OV-2 · a pair that names no node prints one line with both nodes, the size, the direction and the evidence',
@@ -93791,10 +93791,10 @@
                 ),
               _pl.join(' | ')
             );
-            var _pl2 = _ovPair({ unattributed: [{ a: 'OxyDex', b: 'ECGDex', lagSec: -45, peakOverFloor: 6 }] }, null);
+            var _pl2 = _ovPair({ unattributed: [{ a: 'OxyDex', b: 'ECGDex', lagSec: -45, peakOverFloor: 6, fitAgrees: true }] }, null);
             T.ok('OV-2 · …a negative lag reads AHEAD OF, and a lag under one minute is in seconds', _pl2.length === 1 && /OxyDex runs 45 s AHEAD OF ECGDex/.test(_pl2[0]), _pl2.join(' | '));
             var _pl3 = _ovPair(
-              { applied: [{ node: 'CPAPDex', offsetSec: -3600, source: 'pooled' }], unattributed: [{ a: 'OxyDex', b: 'CPAPDex', lagSec: 3630, peakOverFloor: 16.7 }] },
+              { applied: [{ node: 'CPAPDex', offsetSec: -3600, source: 'pooled' }], unattributed: [{ a: 'OxyDex', b: 'CPAPDex', lagSec: 3630, peakOverFloor: 16.7, fitAgrees: true }] },
               { applied: [{ node: 'OxyDex' }] }
             );
             T.ok(
@@ -93805,7 +93805,7 @@
             /* T1 (board #21000, Magpie `1b5b01fbe`): two records of one node give two entries for the
                same two clocks, and the page prints ONE line for the pair. */
             var _pe = function (a, b, lagSec, peak) {
-              return { a: a, b: b, lagSec: lagSec, peakOverFloor: peak, reason: 'one-pair-only' };
+              return { a: a, b: b, lagSec: lagSec, peakOverFloor: peak, fitAgrees: true, reason: 'one-pair-only' };
             };
             var _same = _ovPair({ unattributed: [_pe('OxyDex', 'ECGDex', 1830, 12.2), _pe('OxyDex', 'ECGDex', 1830, 15.21)] }, null);
             T.ok(
@@ -93835,6 +93835,28 @@
             var _over = _ovPair({ unattributed: [_pe('OxyDex', 'ECGDex', 1800, 5), _pe('OxyDex', 'ECGDex', 1921, 6)] }, null);
             T.ok('OV-2 T1 · a difference of 121 s does not agree by default: the default is the 120 s of this page', _over.length === 1 && /in another/.test(_over[0]), _over.join(' | '));
             T.eq('OV-2 T1 · two different pairs keep two lines', _ovPair({ unattributed: [_pe('A', 'B', 600, 5), _pe('C', 'D', 600, 5)] }, null).length, 2);
+            /* P1 (Tern #21065, Magpie `c14a3e850`): a pair that no confident fit confirms has no size
+               and no direction on the page. `fitAgrees` is true, false or null (no fit examined it). */
+            var _weak = function (a, b, lagSec, peak, fa) {
+              var e = _pe(a, b, lagSec, peak);
+              e.fitAgrees = fa;
+              return e;
+            };
+            var _neutral = '⏱ The events of OxyDex and ECGDex are too few or too weak to compare the two clocks. This check states no difference and moved no events.';
+            [false, null, undefined, 'true', 1].forEach(function (fa) {
+              var _w = _ovPair({ unattributed: [_weak('OxyDex', 'ECGDex', 1800, 9, fa)] }, null);
+              T.ok('OV-2 P1 · fitAgrees ' + JSON.stringify(fa) + ' prints the neutral line, with no size, no direction and no evidence', _w.length === 1 && _w[0] === _neutral, _w.join(' | '));
+            });
+            var _wm = _ovPair({ applied: [{ node: 'ECGDex', offsetSec: -1800, source: 'pooled' }], unattributed: [_weak('OxyDex', 'ECGDex', 1800, 9, false)] }, null);
+            T.ok('OV-2 P1 · the neutral line still names a node that other evidence moved', _wm.length === 1 && _wm[0] === _neutral + ' Other evidence moved ECGDex (pooled).', _wm.join(' | '));
+            var _mix = _ovPair({ unattributed: [_weak('OxyDex', 'ECGDex', 2700, 30, false), _pe('OxyDex', 'ECGDex', 1800, 5)] }, null);
+            T.ok(
+              'OV-2 P1 · two entries for one pair, one confirmed: the line uses the confirmed entry only',
+              _mix.length === 1 && /OxyDex runs 30\.0 min BEHIND ECGDex \(evidence: 5× over chance\)\./.test(_mix[0]) && !/45\.0 min/.test(_mix[0]) && !/in another/.test(_mix[0]),
+              _mix.join(' | ')
+            );
+            var _wk2 = _ovPair({ unattributed: [_weak('OxyDex', 'ECGDex', 1800, 9, false), _weak('ECGDex', 'OxyDex', -2700, 9, null)] }, null);
+            T.ok('OV-2 P1 · two weak entries for one pair give one neutral line', _wk2.length === 1 && _wk2[0] === _neutral, _wk2.join(' | '));
             T.eq('OV-2 · no pair, no line: null, an empty block and an empty list', _ovPair(null, null).length + _ovPair({}, null).length + _ovPair({ unattributed: [] }, null).length, 0);
 
             var _hl = _ovHeld({ notApplied: [{ node: 'ECGDex', offsetSec: -1770, reason: 'pooled-fit-moved-another-node', movedNode: 'CPAPDex' }] });
