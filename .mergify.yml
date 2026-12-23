@@ -48,8 +48,10 @@ queue_rules:
       # the heavy legs. A draft's deferred greens can never queue a PR.
       - check-success=full-run
 
-merge_queue:
-  mode: serial
+# The queue is SERIAL, and no key says so. Mergify retired `merge_queue.mode`. A queue without that key
+# is serial today, and after 2027-03-22 a config whose `scopes` has no `source` stays serial. So do not
+# add `scopes.source` here without a decision: it can make the queue parallel or isolated.
+# Ref: docs.mergify.com/configuration/file-format (read 2026-12-22).
 
 # Mergify starts the queue on its own only through `auto_merge_conditions`. Measured 2026-11-18 on
 # PR 5319: under a `pull_request_rules` queue action, Mergify reported "Merge queue is ready" and
