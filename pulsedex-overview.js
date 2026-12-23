@@ -270,8 +270,8 @@ function renderHeroPx(r) {
        the limits of 3 and 7 had no source, so a green chip was a claim with no support (#20131). */
     const last14 = hist.rows.slice(-14);
     const base = pxMean(hist.rows.map((x) => x.rmssd));
-    const debt = last14.filter((x) => x.rmssd < base * 0.9).length;
-    chips += `<div class="readiness-zone-chip">${evBadge('rMSSD vs baseline')}rMSSD under 90 % of the log mean ${debt}/${pxSpanTxt(last14)}</div>`;
+    const low = { rmssdUnderLogMean: last14.filter((x) => x.rmssd < base * 0.9).length };
+    chips += `<div class="readiness-zone-chip">${evBadge('rMSSD under log mean')}rMSSD under 90 % of the log mean ${low.rmssdUnderLogMean}/${pxSpanTxt(last14)}</div>`;
   }
 
   const dateStr = r.t0Ms != null ? new Date(r.t0Ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';

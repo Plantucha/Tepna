@@ -219,6 +219,14 @@
       evidence: 'experimental',
       cite: 'rMSSD of this reading / mean rMSSD of the last 7 measurements in the loaded log'
     },
+    rmssdUnderLogMean: {
+      label: 'rMSSD under log mean',
+      unit: '',
+      goodDirection: 'neutral',
+      depth: 'basic',
+      evidence: 'experimental',
+      cite: 'count of the last 14 measurements under 90 % of the mean rMSSD of the loaded log'
+    },
     ansSns: { label: 'ANS SNS', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Sympathetic-activation score — composite' },
     ansPsns: { label: 'ANS PSNS', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic-activation score — composite' },
     snsBal: { label: 'SNS bal', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'LF/HF-based sympathetic ratio — composite' },
@@ -449,6 +457,7 @@
     'transit-time variability': 'cmpPttv',
     coherence: 'coherence',
     'rmssd vs baseline': 'rmssdVsBaseline',
+    'rmssd under log mean': 'rmssdUnderLogMean',
     'ans sns': 'ansSns',
     'ans psns': 'ansPsns',
     'sns bal': 'snsBal',

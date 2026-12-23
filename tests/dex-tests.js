@@ -86243,7 +86243,7 @@
         /rMSSD under 90 % of the log mean /.test(ov) && /sdzSub = /.test(ov),
         'chip: ' + (ov.match(/rMSSD under 90 %[^\n]*/) || ['absent'])[0].slice(0, 90)
       );
-      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip">\$\{evBadge\('rMSSD vs baseline'\)\}rMSSD under 90 % of the log mean[^\n]*/);
+      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip">\$\{evBadge\('rMSSD under log mean'\)\}rMSSD under 90 % of the log mean[^\n]*/);
       T.ok('the recovery-debt chip line survives', !!mChip, mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('no nominal 14-day denominator stands on the chip line', !!mChip && !/14d/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('the chip asks the span helper for its denominator', !!mChip && /pxSpanTxt\(last14\)/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
@@ -177989,6 +177989,16 @@
                 return [(/^<div class="([^"]*)"/.exec(chip) || [])[1], /<span class="ev/.test(chip), (/log mean (\d+)\//.exec(chip) || [])[1]].join(' ');
               }),
               ['readiness-zone-chip true 1', 'readiness-zone-chip true 3', 'readiness-zone-chip true 7']
+            );
+            var ovSrc = (env.sources || {})['pulsedex-overview.js'] || '';
+            T.eq(
+              '#20450 · the count chip asks for its own registry entry, and the entry names the quantity',
+              [['rMSSD under log mean', 'count of the last 14 measurements under 90 % of the mean rMSSD of the loaded log']].map(function (c) {
+                var id = env.PulseRegistry.idForLabel(c[0]);
+                var e = env.PULSE_REGISTRY[id] || {};
+                return [ovSrc.indexOf("evBadge('" + c[0] + "')") > 0, e.evidence, String(e.cite).indexOf(c[1]) === 0].join(' ');
+              }),
+              ['true experimental true']
             );
             T.ok('#19919 · a vendor log with both scores puts neither on the page', !/HRV Score|Stress</.test(r7.hero + r7.kpi));
             T.eq('#19919 · two measured rows are no baseline', [ratio(withLog([40, 40, ''])), withLog([40, 40, '']).tile('rMSSD vs baseline')].join(' '), 'none neutral');
