@@ -105,6 +105,27 @@ for (const bad of [Number.NaN, null, undefined]) {
   same(m.gaps, [{ idx: 1300, ms: 80_000 + 1000 / 130 }], `a hole of ${bad} ms is left out, and the join gap after it stays`);
   eq(s.lines.filter((l) => l.includes('1 hole(s) with no finite length')).length, 1, `and one warning counts it (${bad})`);
 }
+/* …and the record says where it stood: from the hole to the end of its own fragment, on the merged axis.
+   The hole is in the SECOND of three fragments and beside a measured one, so a list that keeps the index of
+   the fragment, or runs to the end of the night, or takes each hole of the fragment, gives another answer. */
+for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
+  const m = mergeEcg(
+    [
+      ecg(0, 1300),
+      ecg(20_000, 1300, {
+        gaps: [
+          { idx: 100, ms: 900 },
+          { idx: 650, ms: bad }
+        ]
+      }),
+      ecg(60_000, 1300)
+    ],
+    sink()
+  );
+  same(m.unmeasuredGaps, [{ idx: 1950, endIdx: 2600 }], `the hole keeps its merged index and the end of its fragment (${bad})`);
+  eq(m.gaps.filter((g) => g.idx === 1950).length, 0, `and it is not a gap with a length (${bad})`);
+}
+same(twoFrag.unmeasuredGaps, [], 'a night with no such hole says so with an empty list');
 /* THE ERROR OF A JOIN MUST NOT ADD UP: 61 fragments of 10 s, each 5 s apart, with no hole inside. */
 {
   const many = mergeEcg(

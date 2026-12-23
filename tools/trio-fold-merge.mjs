@@ -107,9 +107,9 @@ export function mergeEcg(recs, opts) {
   const out = new Int16Array(n);
   const gaps = [];
   const overlaps = [];
+  const unmeasuredGaps = [];
   const resyncRows = [];
   let idx = 0,
-    unmeasured = 0,
     prevEndMs = null;
   for (const r of recs) {
     if (prevEndMs != null) {
@@ -141,10 +141,13 @@ export function mergeEcg(recs, opts) {
       if (d < 0) overlaps.push({ idx, ms: d });
     }
     /* ∅ A HOLE WITH NO FINITE LENGTH IS NOT A GAP. One NaN made the end of its fragment NaN, so the next
-       join wrote neither a gap nor an overlap. It is counted and left out: the beat clock adds each `ms`,
-       and it cannot add this one. The next fragment still starts at its own stamp. */
+       join wrote neither a gap nor an overlap. It is left out of `gaps`: the beat clock adds each `ms`,
+       and it cannot add this one. The next fragment still starts at its own stamp.
+       `unmeasuredGaps` says WHERE it stood, on the merged sample axis. The samples from `idx` up to, but
+       not including, `endIdx` (the end of the fragment) stand early by a length that nobody measured, so
+       a reader can refuse that stretch. */
     const holes = (r.gaps || []).filter((g) => Number.isFinite(g.ms));
-    unmeasured += (r.gaps || []).length - holes.length;
+    for (const g of r.gaps || []) if (!Number.isFinite(g.ms)) unmeasuredGaps.push({ idx: g.idx + idx, endIdx: idx + r.int16.length });
     for (const g of holes) gaps.push({ idx: g.idx + idx, ms: g.ms });
     /* A mid-file clock resync (DEEP-AUDIT-VI F1) is a property of the NIGHT, not of the fragment it
        happened in — two of the three poisoned nights (08-23, 08-27) are multi-fragment, and without
@@ -161,7 +164,7 @@ export function mergeEcg(recs, opts) {
     const deadMs = holes.reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
     prevEndMs = r.t0Ms + (r.int16.length / fs) * 1000 + deadMs;
   }
-  if (unmeasured) warn(`  ⚠ ECG merge: ${unmeasured} hole(s) with no finite length left out — a beat after one, in the same fragment, can stand early`);
+  if (unmeasuredGaps.length) warn(`  ⚠ ECG merge: ${unmeasuredGaps.length} hole(s) with no finite length left out — a beat after one, in the same fragment, can stand early`);
   if (overlaps.length)
     warn(`  ⚠ ECG merge: ${overlaps.length} negative session boundary(ies), total ${(overlaps.reduce((a, o) => a + o.ms, 0) / 1000).toFixed(2)} s — merged elapsed time is OVER-stated by that much`);
   /* The `_ECGRUNS.txt` blanking spans of every fragment, on the merged sample axis
@@ -180,6 +183,7 @@ export function mergeEcg(recs, opts) {
     int16: out,
     fs,
     gaps,
+    unmeasuredGaps,
     overlaps,
     clockResyncs,
     t0Ms: recs[0].t0Ms,
