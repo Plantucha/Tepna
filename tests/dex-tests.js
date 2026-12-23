@@ -8846,6 +8846,15 @@
         Math.abs(mn.stats.spo2RunLongestSec - one.stats.spo2RunLongestSec) < 60,
         mn.stats.spo2RunLongestSec + ' against ' + one.stats.spo2RunLongestSec
       );
+      /* THE STUCK-SENSOR TRIPWIRE still sees a frozen column behind minute stamps: one hour, one value, no hole. */
+      var frozen = mk(1)
+        .slice(0, 3600)
+        .map(function (r) {
+          var m = Math.floor(r.tMs / 60000) * 60000;
+          return Object.assign({}, r, { tMs: m, t: new Date(m), spo2: 96, hr: 62, motion: 0 });
+        });
+      var fz = OC.processNight(frozen, 'frozen.csv').stats;
+      T.eq('minute stamps · one frozen hour is one run and a stuck column', [fz.spo2RunLongestSec, fz.spo2ColumnStuck], [3540, true]);
       /* A STEP THAT IS NOT A WHOLE SECOND · the held night keeps its length, so a rate keeps its divisor. */
       [1.5, 2.5, 3.5].forEach(function (st) {
         var n = OC.processNight(mk(st), 'part.csv');
