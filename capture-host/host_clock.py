@@ -19,7 +19,7 @@
 
 from __future__ import annotations
 import asyncio, re
-from datetime import datetime
+from datetime import datetime, timezone
 import proc_util
 
 # Stratum 1 is a reference clock (GPS/PPS/atomic); each hop adds a stratum. Beyond this the chain is
@@ -37,6 +37,11 @@ TIMEBASE_MAX_STRATUM = 1
 # (timesyncd, or chrony not yet settled) ⇒ decided on stratum alone — a stratum-1 source is rate-accurate
 # by construction, so its absence is not held against it.
 TIMEBASE_MAX_SKEW_PPM = 1.0
+# The oldest reference update that still earns the host RATE. The longest default poll of chrony is 1024 s,
+# so one hour is three polls with no accepted update. After that the box runs on its own oscillator, and
+# the skew that chrony reports is the bound of an old measurement. An absent age (timesyncd) is not held
+# against the source, the same rule as an absent skew. The absolute-time trust does not read this limit.
+TIMEBASE_MAX_REFERENCE_AGE_S = 3600
 # systemd reports `Ignored=yes` when it received a reply but REFUSED it (root distance too large, etc).
 # A refused packet is not a sync, no matter how healthy the rest of the line looks.
 
@@ -270,6 +275,9 @@ def timebase_decision(state: dict) -> dict:
                          it, a frequency skew within TIMEBASE_MAX_SKEW_PPM. A stratum-2+ NTP client is
                          absolute_ok but its rate may be worse than the crystal, so it stays on the crystal.
 
+    An old reference update also loses the host rate, and so does one that is later than the clock itself:
+    see TIMEBASE_MAX_REFERENCE_AGE_S.
+
     Returns { timebase, reason } — the fact stamped per capture so a reader sees which clock governed the
     night and why. This does NOT stop syncing or change absolute-time handling; it only picks the RATE."""
     c = classify(state)
@@ -289,6 +297,20 @@ def timebase_decision(state: dict) -> dict:
         return {
             "timebase": "device-crystal",
             "reason": (f"chrony skew {skew} ppm exceeds the {TIMEBASE_MAX_SKEW_PPM} ppm bar — device crystal"),
+        }
+    age = state.get("reference_age_s")
+    if age is not None and age < 0:
+        return {
+            "timebase": "device-crystal",
+            "reason": f"the last reference update is {-age} s in the future of this clock — device crystal",
+        }
+    if age is not None and age > TIMEBASE_MAX_REFERENCE_AGE_S:
+        return {
+            "timebase": "device-crystal",
+            "reason": (
+                f"the last reference update is {age} s old, above the {TIMEBASE_MAX_REFERENCE_AGE_S} s bar"
+                " — device crystal"
+            ),
         }
     return {
         "timebase": "host-disciplined",
@@ -442,6 +464,22 @@ def _kv(text: str) -> dict:
     return d
 
 
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def reference_age_s(last_sync_utc: str | None, now: datetime) -> int | None:
+    """Whole seconds from the last accepted reference update to `now`. PURE.
+
+    None when the daemon reported no such instant. Negative when the update is later than `now`: the clock
+    went back after it, and the caller must see that and not a zero."""
+    if last_sync_utc is None:
+        return None
+    then = datetime.strptime(last_sync_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    # chrony prints whole seconds, so `now` loses its fraction too: 0.9 s before is 0 or 1, never -1.
+    return int((now.replace(microsecond=0) - then).total_seconds())
+
+
 async def read_state() -> dict:
     """Current host-clock provenance + its trust verdict. Never raises."""
     rc1, t = await _run("timedatectl", "show")
@@ -500,6 +538,7 @@ async def read_state() -> dict:
         # When the clock was last actually stepped/slewed from a source (chrony's Ref time). timesyncd
         # reports no equivalent instant, so it is None on that path rather than a borrowed timestamp.
         "last_sync_utc": ch.get("last_sync_utc"),
+        "reference_age_s": reference_age_s(ch.get("last_sync_utc"), _utc_now()),
         # chrony has no "we received it and refused it" counter; absent means absent, not false-clean.
         "ignored": msg.get("Ignored") == "yes",
         "packet_count": int(_packets_num) if _packets_num is not None else None,

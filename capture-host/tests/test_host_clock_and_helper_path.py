@@ -13,6 +13,7 @@
 # user-writable, so the in-repo copy must never be reported as safe.
 
 import asyncio
+import datetime as _dt
 import os
 import pathlib
 
@@ -562,7 +563,52 @@ def test_read_state_stamps_the_timebase_decision(monkeypatch):
         return 0, "NTP=yes\nNTPSynchronized=yes\n"
 
     monkeypatch.setattr(hc, "_run", via_chrony)
-    assert _run(hc.read_state())["timebase"] == "host-disciplined"
+    # The fixture's last update is 01:07:19 UTC, so the clock of the test stands a few seconds after it.
+    monkeypatch.setattr(hc, "_utc_now", lambda: _dt.datetime(2026, 7, 26, 1, 7, 35, 900000, tzinfo=_dt.timezone.utc))
+    st = _run(hc.read_state())
+    assert st["timebase"] == "host-disciplined"
+    assert st["reference_age_s"] == 16
+
+    # The same tracking output three weeks later: the daemon still reports a stratum and a small skew.
+    monkeypatch.setattr(hc, "_utc_now", lambda: _dt.datetime(2026, 8, 16, 1, 7, 19, tzinfo=_dt.timezone.utc))
+    st = _run(hc.read_state())
+    assert st["reference_age_s"] == 21 * 86400
+    assert st["timebase"] == "device-crystal"
+    assert st["trust"] == "disciplined", "the age limits the RATE; absolute trust keeps its own rule"
+
+
+def test_the_reference_age_counts_whole_seconds_and_keeps_its_sign():
+    now = _dt.datetime(2026, 7, 26, 1, 7, 19, 999999, tzinfo=_dt.timezone.utc)
+    assert hc.reference_age_s("2026-07-26T01:07:19Z", now) == 0, "the same second is 0, whatever the fraction"
+    assert hc.reference_age_s("2026-07-26T01:07:20Z", now) == -1, "a later update is negative, never 0"
+    assert hc.reference_age_s("2026-07-25T01:07:19Z", now) == 86400
+    assert hc.reference_age_s(None, now) is None, "no instant reported, so no age"
+
+
+def test_the_clock_of_the_age_is_utc():
+    before = _dt.datetime.now(_dt.timezone.utc)
+    got = hc._utc_now()
+    assert got.utcoffset() == _dt.timedelta(0)
+    assert before <= got <= _dt.datetime.now(_dt.timezone.utc)
+
+
+def test_timebase_refuses_an_old_reference_and_one_from_the_future():
+    """A reference that stopped days ago left the same stratum and the same skew, and the host kept the rate."""
+    limit = hc.TIMEBASE_MAX_REFERENCE_AGE_S
+    assert limit == 3600
+    for age in (None, 0, 16, limit):
+        d = hc.timebase_decision({**_disc(1, 0.35), "reference_age_s": age})
+        assert d["timebase"] == "host-disciplined", (age, d)
+    old = hc.timebase_decision({**_disc(1, 0.35), "reference_age_s": limit + 1})
+    assert old == {
+        "timebase": "device-crystal",
+        "reason": "the last reference update is 3601 s old, above the 3600 s bar — device crystal",
+    }
+    ahead = hc.timebase_decision({**_disc(1, 0.35), "reference_age_s": -1})
+    assert ahead == {
+        "timebase": "device-crystal",
+        "reason": "the last reference update is 1 s in the future of this clock — device crystal",
+    }
 
 
 def test_a_reference_clock_is_not_reported_as_a_server():
