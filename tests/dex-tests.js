@@ -41319,6 +41319,14 @@
             JSON.stringify(xShort.apnea && { i: xShort.apnea.cvhrIndex, why: xShort.apnea.cvhrReason, h: xShort.apnea.cvhrHours })
           );
           T.eq('export · …and the event count of that record stays', xShort.apnea && xShort.apnea.cvhrEvents, rr2.cvhrEvents);
+          /* Lark M2 (#20332): a record of 5399.9 s printed "record 90 min < 90 min". The length is
+             rounded DOWN to one decimal, so the text cannot name the limit as the length. */
+          var xEdge = Pd.buildNodeExport(Object.assign({}, rr2, { durSec: 5399.9 }), { rich: true }) || {};
+          T.ok(
+            'export · a record of 5399.9 s names 89.9 min, never "90 min < 90 min"',
+            !!(xEdge.apnea && xEdge.apnea.cvhrIndex === null && /^record 89\.9 min < 90 min/.test(String(xEdge.apnea.cvhrReason))),
+            String(xEdge.apnea && xEdge.apnea.cvhrReason)
+          );
           rr2 = Pd.analyze(Pd.parsePPG(synth(5460), undefined), null);
           var xr = Pd.buildNodeExport(rr2, { rich: true }) || {};
           var xPlain = Pd.buildNodeExport(rr2, {}) || {};
@@ -63322,6 +63330,20 @@
         has('r.correctionRate < ' + B.correctionRate.okBelow + " ? 'ok' : r.correctionRate < " + B.correctionRate.warnBelow + " ? 'warn' : 'bad'"),
         nCo
       );
+      /* Lark M1 (#20332): SDNN had two limit pairs. One pair is in the table, and one function reads it. */
+      const SB = env.PPGProfile && env.PPGProfile.sdnnBand;
+      T.ok('SDNN · the table holds one pair, from 50 and from 30', !!(B.sdnn && B.sdnn.ok === 50 && B.sdnn.warn === 30 && B.sdnn.else === 'bad'), JSON.stringify(B.sdnn));
+      if (typeof SB !== 'function') T.ok('PPGProfile.sdnnBand is exported', false);
+      else {
+        T.eq('SDNN · 32 ms is warn, 50 ms is ok', [SB(32), SB(50)].join(','), 'warn,ok');
+        T.eq('SDNN · the two limits and the values beside them', [SB(49.9), SB(30), SB(29.9), SB(35)].join(','), 'warn,warn,bad,warn');
+        T.eq('SDNN · an absent value takes no grade, and null is not 0', [SB(null), SB(undefined), SB(NaN)].join(','), 'neutral,neutral,neutral');
+      }
+      const profS = (env.sources && env.sources['ppgdex-profile.js']) || '';
+      T.eq('SDNN · the tile and the table row call the one function', has('window.PPGProfile.sdnnBand('), 2);
+      T.ok('SDNN · the hero subscore calls it', /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' : sdnnBand\(v\)\)/.test(profS), 'hero');
+      T.ok('SDNN · the bench card calls it', /sdHold \? 'neutral' : sdnnBand\(sd\) === 'ok' \? 'good' : sdnnBand\(sd\)/.test(profS), 'bench');
+      T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
       T.ok('rMSSD · the card with no age reads the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')') >= 1);
       const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
       T.ok('CONTROL · the app grades DFA α1 at 2 sites', nDf === 2, 'n=' + nDf);

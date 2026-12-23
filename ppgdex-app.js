@@ -737,7 +737,7 @@ import { PPGUI } from './ppgdex-render.js';
         l: 'SDNN',
         v: Number.isFinite(sdV) ? sdV + 'ms' : '—',
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        s: sdG.hold ? 'neutral' : sc(sdV, 50, 30)
+        s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
       { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
       {
@@ -1294,7 +1294,7 @@ import { PPGUI } from './ppgdex-render.js';
         r.sdnnRobust != null ? r.sdnnRobust : r.sdnn,
         'ms',
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        sdG.hold ? '' : sc(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn, 50, 30)
+        sdG.hold ? '' : window.PPGProfile.sdnnBand(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn)
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
          this row printed a pill for the same number. */

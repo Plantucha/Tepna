@@ -11486,7 +11486,8 @@
          over the record and makes no claim per hour. `analyze` keeps its own index for the app. */
       const _cvTier = r.durSec >= PPG_CVHR_MIN_REC_S;
       const _cvIdx = _cvTier && r.cvhrIndex != null ? r.cvhrIndex : null;
-      const _cvWhy = !_cvTier && r.cvhrIndex != null ? 'record ' + r1(r.durSec / 60) + ' min < ' + PPG_CVHR_MIN_REC_S / 60 + ' min — the CVHR screen needs the overnight tier' : r.cvhrReason;
+      const _cvWhy =
+        !_cvTier && r.cvhrIndex != null ? 'record ' + Math.floor(r.durSec / 6) / 10 + ' min < ' + PPG_CVHR_MIN_REC_S / 60 + ' min — the CVHR screen needs the overnight tier' : r.cvhrReason;
       out.apnea = {
         cvhrIndex: _cvIdx,
         cvhrEvents: r.cvhrEvents != null ? r.cvhrEvents : null,

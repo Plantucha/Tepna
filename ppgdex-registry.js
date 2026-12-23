@@ -908,6 +908,9 @@
     hr: { label: 'Pulse HR', unit: 'bpm', badBelow: 40, okHi: 90, warnHi: 100, else: 'bad' },
     analyzablePct: { label: '% Analyzable', unit: '%', ok: 90, warn: 75, else: 'bad' },
     correctionRate: { label: 'Correction', unit: '%', okBelow: 5, warnBelow: 12, else: 'bad' },
+    /* SDNN had two limit pairs: from 50 and from 30 on the tile and the table, above 50 and above 35
+       on the hero and the bench card. One pair now, read by `PPGProfile.sdnnBand` (Lark M1, #20332). */
+    sdnn: { label: 'SDNN', unit: 'ms', ok: 50, warn: 30, else: 'bad' },
     rmssd: { label: 'rMSSD', unit: 'ms', ok: 30, warn: 20, else: 'bad', withAge: 'ok at the age-expected value, warn above 0.7 of it' },
     dfa1: { label: 'DFA α1', unit: '', okLo: 0.9, okHi: 1.2, else: 'warn' }
   };
