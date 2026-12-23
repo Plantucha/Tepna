@@ -6450,10 +6450,28 @@
        0.5·best sits in that gap with margin on both sides — 0.245 below the true positives, 1.76 above
        the nearest negative — and states the physical claim: the half-lag must be a genuine positive
        peak, not merely a shallower trough. */
-    const half = Math.round(bestLag / 2);
-    if (half >= start && half <= maxL && ac[half] > 0.5 * best) {
-      best = ac[half];
-      bestLag = half;
+    /* ── ONE HALF IS NOT THE ONLY SHORTER PERIOD (Heron #19105) ──
+       From 18 breaths/min, three periods fit in the 10 s window, and at 24/min four do. The highest
+       peak can be any of them, so a record at 47 beats/min and 18 breaths/min read 6. One test of one
+       half cannot repair a third, or a peak at four periods. So the search tries one half, then one
+       third, and repeats until neither holds a peak above half of the FIRST peak. The limit stays on
+       the first peak, so a chain of steps cannot lower it. A division of an integer lag rounds, so
+       the test reads the neighbours of the rounded lag also. On synthetic beats a true third read
+       0.76 to 1.00 of the peak and a false third 0.38 or less. */
+    const top = best;
+    for (let again = true; again; ) {
+      again = false;
+      for (const k of [2, 3]) {
+        const c = Math.round(bestLag / k);
+        if (c < start || c > maxL) continue;
+        let at = c;
+        for (const l of [c - 1, c + 1]) if (l >= start && l <= maxL && ac[l] > ac[at]) at = l;
+        if (!(ac[at] > 0.5 * top)) continue;
+        best = ac[at];
+        bestLag = at;
+        again = true;
+        break;
+      }
     }
 
     /* ── PARABOLIC INTERPOLATION (§4 option 1) ─────────────────────────────────────────────────────

@@ -64997,6 +64997,65 @@
       }
     });
 
+    group('Breathing rate from the ECG amplitude — no record reads one third or one quarter of the true rate (Heron #19105)', 'ecgdex-dsp · crc · known-answer', function (T) {
+      var D = env.ECGDSP;
+      if (!D || typeof D.cardiorespCoupling !== 'function') {
+        T.skip('env.ECGDSP.cardiorespCoupling available', 'ECGDSP not co-loaded in this runner');
+        return;
+      }
+      // Beats at a known heart rate, with an R amplitude and an RR swing at a known breathing rate. A grid, because one pair can miss the defect.
+      var FS = 130;
+      var read = function (sec, hr, br) {
+        var st = (hr * 1009 + br * 31 + sec) >>> 0;
+        var u = function () {
+          st = (Math.imul(st, 1664525) + 1013904223) >>> 0;
+          return st / 4294967296;
+        };
+        var g = function () {
+          return u() + u() + u() + u() - 2;
+        };
+        var x = new Float64Array(sec * FS),
+          tt = [],
+          nn = [],
+          idx = [],
+          t = 0.5,
+          prev = null;
+        while (t < sec - 1) {
+          var i = Math.round(t * FS);
+          x[i] = 1000 * (1 + 0.1 * Math.sin(((2 * Math.PI * br) / 60) * t) + 0.02 * g());
+          idx.push(i);
+          tt.push(t - 0.5);
+          nn.push(prev === null ? 60000 / hr : (t - prev) * 1000);
+          prev = t;
+          t += (60 / hr) * (1 + 0.04 * Math.sin(((2 * Math.PI * br) / 60) * t) + 0.01 * g());
+        }
+        var c = D.cardiorespCoupling(nn, tt, x, idx, FS);
+        return c ? c.respFromEDR : null;
+      };
+      T.approx('47 beats and 18 breaths a minute read 18 (was 6)', read(300, 47, 18), 18, 1.5);
+      var n = 0,
+        off = [];
+      [180, 300].forEach(function (sec) {
+        for (var hr = 44; hr <= 80; hr += 3)
+          for (var br = 7; br <= 24; br++) {
+            if (br > hr / 2 - 2) continue; // near the sampling limit of one amplitude for each beat
+            n++;
+            var v = read(sec, hr, br);
+            if (v == null || Math.abs(v - br) >= 1.5) off.push(sec + 's ' + hr + '/' + br + '→' + v);
+          }
+      });
+      T.ok('ANTI-VACUITY · the grid holds records', n > 300, String(n));
+      T.eq('no record of the grid is 1.5 breaths a minute or more off', off.join(' '), '');
+      // The other direction: a slow breath must not become its own harmonic.
+      T.eq(
+        'a slow breath keeps its rate, not two or three times it',
+        [7, 8].every(function (b) {
+          return Math.abs(read(300, 60, b) - b) < 1.5;
+        }),
+        true
+      );
+    });
+
     group('EDR respiration autocorr window 2.5–10 s is real — deep-scout §EP-rest', 'ecgdex-dsp · crc · known-answer', function (T) {
       var D = env.ECGDSP;
       if (!D || typeof D.analyze !== 'function' || typeof D.genSynthetic !== 'function') {
