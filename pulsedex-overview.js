@@ -265,12 +265,13 @@ function renderHeroPx(r) {
       const t = mom > 0.002 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
       chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
     }
-    // recovery debt: measurements in the last 14 rows under baseline, over the span those rows cover
+    /* Measurements in the last 14 rows under 90 % of the mean of the whole log, over the span those rows
+       cover. The chip was "Recovery debt", a state that nobody measured (#20029 F6). */
     const last14 = hist.rows.slice(-14);
     const base = pxMean(hist.rows.map((x) => x.rmssd));
     const debt = last14.filter((x) => x.rmssd < base * 0.9).length;
     const dc = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
-    chips += `<div class="readiness-zone-chip ${dc}">Recovery debt ${debt}/${pxSpanTxt(last14)}</div>`;
+    chips += `<div class="readiness-zone-chip ${dc}">rMSSD under 90 % of the log mean ${debt}/${pxSpanTxt(last14)}</div>`;
   }
 
   const dateStr = r.t0Ms != null ? new Date(r.t0Ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
