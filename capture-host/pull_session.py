@@ -407,26 +407,36 @@ async def _pull_once(
                 print(f"  resuming at {off}/{size} B ({plan.reason})", flush=True)
             else:
                 print(f"  full serve: {plan.reason}", flush=True)
-            while off < size:
-                await send(oxyii.file_data_frame(off))
-                try:
-                    chunk = await _wait(q, oxyii.OP_FILE_DATA)
-                except asyncio.TimeoutError:
-                    print(f"  ⚠ timeout at offset {off}/{size}; stopping.", flush=True)
-                    break
-                if not chunk:
-                    break
-                data += chunk
-                off += len(chunk)
-                if off % (512 * 40) < len(chunk):
-                    print(f"  {off}/{size} ({100 * off // size}%)", flush=True)
-                    if on_progress:
-                        try:
-                            on_progress(off, size)  # a UI hook must never break the transfer
-                        except Exception:
-                            pass  # ...which is the whole reason: the caller loses a readout,
-                            # not the recording
-            await send(oxyii.file_end_frame())
+            try:
+                while off < size:
+                    await send(oxyii.file_data_frame(off))
+                    try:
+                        chunk = await _wait(q, oxyii.OP_FILE_DATA)
+                    except asyncio.TimeoutError:
+                        print(f"  ⚠ timeout at offset {off}/{size}; stopping.", flush=True)
+                        break
+                    if not chunk:
+                        break
+                    data += chunk
+                    off += len(chunk)
+                    if off % (512 * 40) < len(chunk):
+                        print(f"  {off}/{size} ({100 * off // size}%)", flush=True)
+                        if on_progress:
+                            try:
+                                on_progress(off, size)  # a UI hook must never break the transfer
+                            except Exception:
+                                pass  # ...which is the whole reason: the caller loses a readout,
+                                # not the recording
+                await send(oxyii.file_end_frame())
+            except BaseException:
+                # A DEAD LINK makes `send` raise, and an abort deadline cancels the wait. Either one leaves
+                # this loop with bytes in memory, so they go to disk before the error goes up. A longer
+                # `.part` from an earlier pass stays: this pass knows less than it does. The ledger still
+                # says DOWNLOADING, which every reader treats as PARTIAL.
+                if len(data) > have:
+                    with open(part, "wb") as f:
+                        f.write(data)
+                raise
             await asyncio.sleep(0.3)
 
             # AN INCOMPLETE DOWNLOAD MUST NOT OCCUPY THE FINAL PATH. The loop above `break`s on a
@@ -513,13 +523,23 @@ async def _pull_once(
             # trusted (the ring can report full size before the trailer flushes, so size is not enough).
             state, reason = oxy_inventory.classify(bytes(data), size, oxyii.parse_oxy_trailer)
             sha = oxy_inventory.sha256_bytes(bytes(data))
+            # RIGHT SIZE, NO TRAILER: HELD, not committed, until the ring serves the same bytes twice. A
+            # reply is matched by opcode alone, and the ring does not number its replies, so one that
+            # arrives after its wait expired becomes the first chunk of the NEXT session. That file has the
+            # declared size, holds another session's bytes and has lost its trailer. A second transfer of
+            # such a file reads different bytes. A session that the ring never finalised reads the same
+            # bytes, so it commits then, and no session crosses the link on every pass.
+            held = (oxy_inventory.current(rows).get(ident) or {}).get("sha256")
+            accepted = complete and (state == oxy_inventory.VERIFIED or sha == held)
+            if complete and not accepted:
+                reason = f"{reason}; held until a second transfer reads the same bytes"
             oxy_inventory.append_row(
                 ledger_path,
                 oxy_inventory.make_row(
                     device_id, ts, state, reason=reason, size=len(data), reported_size=size, sha256=sha, path=part
                 ),
             )
-            if complete:
+            if accepted:
                 oxy_transfer.commit(part, path)  # atomic rename + dir fsync (was os.replace)
                 oxy_inventory.append_row(
                     ledger_path,
@@ -540,6 +560,12 @@ async def _pull_once(
                         # PARTIAL row two statements up is not what a consumer reads.
                         classified=state,
                     ),
+                )
+            elif complete:
+                print(
+                    f"  ⚠ NO TRAILER: {len(data)}/{size} bytes — kept as {os.path.basename(part)}, "
+                    f"NOT written as a session. The next pull reads it again.",
+                    flush=True,
                 )
             else:
                 print(
@@ -571,7 +597,7 @@ async def _pull_once(
                 "trailer": bytes(data[-48:]).hex() if len(data) >= 48 else "",
             }
             # The sidecar rides whichever file actually exists, so a `.part` is still explained.
-            final = path if complete else part
+            final = path if accepted else part
             # ACQUISITION EVIDENCE CONTRACT (ACQ-EVIDENCE-CONTRACT-2026-08-24-BRIEF): generalize this
             # sidecar into the canonical envelope, assembled from the facts already computed above
             # (state/sha/trailer). validation/completeness stay HONEST — no oxy_transfer.verify() is
@@ -604,7 +630,7 @@ async def _pull_once(
             # sidecar field every consumer has to remember to read.
             saved_paths.append(final)
             print(
-                f"  {'saved' if complete else 'partial'} {len(data)} bytes → {final}\n"
+                f"  {'saved' if accepted else 'partial'} {len(data)} bytes → {final}\n"
                 f"  header={hdr} format_a={fmt_a} ~{n_samples} samples",
                 flush=True,
             )
