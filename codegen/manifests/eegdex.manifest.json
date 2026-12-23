@@ -7,7 +7,7 @@
   "accentHex": "#B98AFF",
   "version": "0.1.0",
   "description": "Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.",
-  "warning": "EEGDex is a scaffold, not a shipped node \u2014 as of 2026-09-20 a DSP module and its selftest exist, but no EEGDex app, bundle or hand-authored registry is built, and the adapter layer routes EEG files to an EEGDSP that resolves to undefined in every shipped bundle. This guide documents the manifest's intended metrics, not measured behaviour. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG. Contact quality gates every downstream metric.",
+  "warning": "EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute three metrics of this guide (% Contact, FAA and Calm), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.",
 
   "dataModel": {
     "fields": {
@@ -28,10 +28,10 @@
       "metrics": [
         { "id": "contactPct", "abbr": "% Contact", "name": "Contact Quality", "fullName": "Fraction of the recording with all electrodes in good contact",
           "tier": "core", "unit": "%", "evidence": "measured", "goodDirection": "up",
-          "formula": "mean(all-channel contact ≥ threshold)", "cite": "Per-channel contact quality — direct sensor readout" },
+          "formula": "Not computed (reason: no-contact-sidecar). Intended formula: mean(all-channel contact ≥ threshold)", "cite": "Per-channel contact quality — direct sensor readout" },
         { "id": "analyzablePct", "abbr": "% Analyzable", "name": "Analyzable", "fullName": "Fraction of the recording usable after artifact rejection",
           "tier": "core", "unit": "%", "evidence": "measured", "goodDirection": "up",
-          "formula": "1 − artifactRejectedFraction", "cite": "Analyzable coverage after artifact rejection — direct" },
+          "formula": "100 × epochs with a stage / all epochs. The number is the share of epochs with a stage. It is not the share left after artifact rejection.", "cite": "Analyzable coverage after artifact rejection — direct" },
         { "id": "totalPower", "abbr": "Total Power", "name": "Total Spectral Power", "fullName": "Broadband EEG power over (0, 45] Hz, the band the transform sums",
           "tier": "secondary", "unit": "(amplitude)²", "evidence": "measured", "goodDirection": "neutral",
           "formula": "Σ P(f) over (0, 45] Hz", "cite": "Broadband spectral power — direct from the PSD. The amplitude unit is the EDF channel's own physical dimension, which the DSP carries as `unit` and the surface prints; this node never assumes µV, so the registry states a squared amplitude rather than µV²" },
@@ -86,10 +86,10 @@
           "formula": "detections / staged light and deep minutes, over an epoch-relative sigma envelope", "cite": "Sleep-spindle density (11–16 Hz bursts) — published memory-consolidation marker. The DETECTOR is a relative-envelope rule this suite wrote, and no expert-scored spindle has judged it, so the metric carries the suite's own tier and never the marker's. It dropped from `emerging` to `heuristic` when it stopped being a refusal" },
         { "id": "frontalAsym", "abbr": "FAA", "name": "Frontal Alpha Asymmetry", "fullName": "ln(α right) − ln(α left) over frontal channels (AF7/AF8)",
           "tier": "research", "unit": "", "evidence": "experimental", "goodDirection": "neutral",
-          "formula": "ln(αAF8) − ln(αAF7)", "cite": "Frontal alpha asymmetry — affective-state composite, EEGDex-derived, weak consumer-grade support" },
+          "formula": "Not computed (reason: single-channel-ingest). Intended formula: ln(αAF8) − ln(αAF7)", "cite": "Frontal alpha asymmetry — affective-state composite, EEGDex-derived, weak consumer-grade support" },
         { "id": "calmScore", "abbr": "Calm", "name": "Calm Score", "fullName": "Composite relaxation index blended from band ratios",
           "tier": "secondary", "unit": "", "evidence": "heuristic", "goodDirection": "up",
-          "formula": "weighted blend of α/θ, β suppression, and stability", "cite": "Calm score — heuristic wellness composite, not a validated EEG metric" },
+          "formula": "Not computed (reason: depends-on-refused-inputs). Intended: a weighted blend of α/θ, β suppression, and stability, with no weights defined", "cite": "Calm score — heuristic wellness composite, not a validated EEG metric" },
         { "id": "hypnogram", "abbr": "Hypnogram", "name": "Hypnogram", "fullName": "Per-epoch stage series from the fitted stage formula over one EEG channel",
           "tier": "core", "unit": "", "evidence": "experimental", "goodDirection": "neutral",
           "formula": "35 feature columns per 30 s epoch, evaluated by the coefficients of the model file the page carries or the reader drops", "cite": "The ONE stage series this node publishes. The band-power rule set it replaced is gone, and so is the separate formula entry that sat beside it. Four classes: wake, light, deep and REM — `light` is not N1 and not N2, and the surface names the model id and the first 16 characters of its file hash. Three of the fit's own thresholds carry no citation this repo verified: the share of an epoch's inputs that must be measured before a class is reported, the width of its short running mean and the width of its long one. the fitted stage formula over one EEG channel. The coefficients were fitted on sleep-laboratory derivations and a small number of forehead recordings, and no blind read has judged this port's agreement with an expert score, so every number taken from the series carries `experimental` and never PSG's tier" },
