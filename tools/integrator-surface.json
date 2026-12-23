@@ -30,6 +30,7 @@
   "apneaNullModel": "export-only",
   "apneaTyping": "export-only",
   "autoGly": "card",
+  "beatIntervals": "card",
   "bus": "export-only",
   "clockAlignment": "card",
   "clockSkew": "card",

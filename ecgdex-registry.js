@@ -249,6 +249,17 @@
       evidence: 'heuristic',
       cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against the 5-min breathing peak of the heart-rate spectrum over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG. Heuristic since 2026-12-19: against a reference rate, a constant came closer than this method. Read it as a rough guide'
     },
+    /* The id is the key in `validation.epochs.pts` of the export. The Integrator prints it (BI_EV in integrator-render.js holds a
+       copy of the tier). It is a fit: each minute takes the match with the smallest difference
+       (Tern #19968). */
+    absMs: {
+      label: 'Beat interval difference, ECG against firmware',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Median difference between the ECG and firmware beat intervals of 5 minutes, each minute at the match with the smallest difference. No published method supports it, and a wrong match also gives a small value.'
+    },
     /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
        Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
        inherits its PulseDex sibling's tier verbatim (decision #10743): the node computes both
