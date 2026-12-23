@@ -102,6 +102,7 @@
  *   RR ON PAIRS       self NN vs firmware RR on consecutively-matched pairs — the SAME bands as the
  *                     index pairing above (median |Δ| ≤ 8/20 ms; LoA ≤ 30/60 ms)
  *   ANCHOR JUMPS      counted and listed, not banded.
+ *   COVERED FIRMWARE  share of anchored firmware beats inside ECGDex coverage: in the verdict, not banded.
  *   STREAM LATENCY    the firmware RR stream is delivered a CONSTANT ~2.7 s after the beat (measured
  *                     2026-07-24: p5–p95 spread 226 ms around it), which no arrival envelope can see
  *                     because every row carries it. It is recovered per night by COINCIDENCE SEARCH —
@@ -658,12 +659,21 @@ export function ppiCoverage(root) {
   return { nights, usable };
 }
 
+/** PURE. The covered share of one night in percent, or null when the time leg refused or gave no counts. */
+export function coveredPct(t) {
+  if (!t || t.refused || !Number.isFinite(t.firmwareInCoverage) || !Number.isFinite(t.outsideCoverage)) return null;
+  const all = t.firmwareInCoverage + t.outsideCoverage;
+  return all ? (100 * t.firmwareInCoverage) / all : null;
+}
+
 export function pooled(rows) {
   const ok = rows.filter((r) => r.ok);
   const stat = (k, get) => {
     const v = ok.map(get);
     const m = median(v);
-    return { median: m, n: v.filter(Number.isFinite).length, band: ok.length >= BANDS.minNights ? band(k, m) : 'UNDERPOWERED' };
+    const n = v.filter(Number.isFinite).length;
+    /* The floor counts the nights that gave a value. A night whose leg refused gives none. */
+    return { median: m, n, band: n >= BANDS.minNights ? band(k, m) : 'UNDERPOWERED' };
   };
   return {
     nights: ok.length,
@@ -687,6 +697,9 @@ export function pooled(rows) {
       rrLoa: stat('loaMs', (r) => (r.time && r.time.rr ? r.time.rr.loaMs : null)),
       rrEmpirical95: { median: median(ok.map((r) => (r.time && r.time.rr ? r.time.rr.empirical95Ms : null))), n: ok.filter((r) => r.time && r.time.rr).length, band: 'not banded' },
       medianDt: { median: median(ok.map((r) => (r.time ? r.time.medianDtMs : null))), n: ok.filter((r) => r.time).length, band: 'not banded' },
+      /* The share of anchored firmware beats inside our coverage. It has no band: a refusal of a noisy stretch is a
+         property of ECGDex, and the verdict states how much of the night the figures cover. */
+      covered: { median: median(ok.map((r) => coveredPct(r.time))), n: ok.filter((r) => coveredPct(r.time) !== null).length, band: 'not banded' },
       outsideCoverage: ok.reduce((a, r) => a + (r.time && !r.time.refused ? r.time.outsideCoverage : 0), 0),
       unanchoredBeats: ok.reduce((a, r) => a + (r.time && !r.time.refused ? r.time.unanchoredBeats : 0), 0),
       unanchoredWindows: ok.reduce((a, r) => a + (r.time ? r.time.unanchoredWindows || 0 : 0), 0),
@@ -720,9 +733,15 @@ export function verdictObject(P, rows, meta) {
     rrEmpirical95Ms: r2(t.rrEmpirical95 && t.rrEmpirical95.median),
     dMeanPct: r2(P.dMean && P.dMean.median),
     dRMSSDPct: r2(P.dRMSSD && P.dRMSSD.median),
-    nightsBelow90Pct: t.investigate ? t.investigate.length : null
+    beatCountPct: r2(P.beatCount && P.beatCount.median),
+    coveredFwPct: r2(t.covered && t.covered.median),
+    nightsTimeLegRefused: t.refused ? t.refused.length : null,
+    nightsBelow90Pct: t.investigate ? t.investigate.length : null,
+    /* The names too, because a PASS carries no reason (`verdict.js`) and a median hides fewer than half of the nights. */
+    nightsBelow90: t.investigate || null
   };
   const secondaries = {
+    beatCount: P.beatCount && P.beatCount.band,
     rrLoa: t.rrLoa && t.rrLoa.band,
     matchedSelf: t.matchedSelf && t.matchedSelf.band,
     matchedFw: t.matchedFw && t.matchedFw.band,
@@ -805,6 +824,7 @@ export function verdictObject(P, rows, meta) {
    SHAPE the tool emits, never a number about any night. The same fixture is the selftest's. */
 export const SAMPLE_POOLED = Object.freeze({
   nights: 52,
+  beatCount: { median: 0.3, band: 'CONSISTENT' },
   dMean: { median: 0.4, band: 'CONSISTENT' },
   dRMSSD: { median: 1.2, band: 'CONSISTENT' },
   dSDNN: { median: 4, band: 'CONSISTENT' },
@@ -814,6 +834,8 @@ export const SAMPLE_POOLED = Object.freeze({
     rrEmpirical95: { median: 1.9 },
     matchedSelf: { median: 98.7, band: 'CONSISTENT' },
     matchedFw: { median: 99.2, band: 'CONSISTENT' },
+    covered: { median: 97.5 },
+    refused: [],
     investigate: ['2026-09-20', '2026-09-04']
   }
 });
@@ -877,6 +899,7 @@ function report(rows, P, cov, roots) {
   L.push(line('latency p5–p95', P.time.latencySpread, 'ms'));
   L.push(line('matched self', P.time.matchedSelf, '%'));
   L.push(line('matched firmw.', P.time.matchedFw, '%'));
+  L.push(line('covered firmw.', P.time.covered, '%'));
   L.push(line('RR |Δ| pairs', P.time.rrMedianAbs, 'ms'));
   L.push(line('RR LoA pairs', P.time.rrLoa, 'ms'));
   L.push(line('RR emp. 95 %', P.time.rrEmpirical95, 'ms'));
@@ -1121,6 +1144,52 @@ function selftest() {
       few.status === 'UNDERPOWERED' && /3 night/.test(few.reason) && /minimum of 10/.test(few.reason) && few.result === null && V.validate(few).ok,
       'verdict: below minNights → UNDERPOWERED naming both numbers, result null, valid'
     );
+    // The board finding #19138: rows go through `pooled`, so each case is an input that a run can make.
+    {
+      const night = (i, over = {}, time = {}) => ({
+        ...mk(1, 'n' + i),
+        time: {
+          latencyMs: 2700,
+          matchedSelfPct: 99,
+          matchedFwPct: 99,
+          medianDtMs: 2,
+          firmwareInCoverage: 950,
+          outsideCoverage: 50,
+          unanchoredBeats: 0,
+          rr: { medianAbsMs: 1, loaMs: 12, empirical95Ms: 2 },
+          bands: {},
+          ...time
+        },
+        ...over
+      });
+      const refused = { time: { refused: 'no window' } };
+      const say = (f) => {
+        const rows = Array.from({ length: 10 }, (_, i) => f(i));
+        return verdictObject(pooled(rows), rows, meta);
+      };
+      const good = say((i) => night(i));
+      ok(
+        good.status === 'PASS' && good.result.coveredFwPct === 95 && good.result.beatCountPct === 0.2,
+        'verdict CONTROL: ten good nights PASS, and the verdict states the covered share and the beat count'
+      );
+      const one = say((i) => night(i, i ? refused : {}));
+      ok(one.status === 'UNDERPOWERED' && /^1 night/.test(one.reason) && V.validate(one).ok, 'verdict: one night of ten with a time pairing → UNDERPOWERED');
+      const none = say((i) => night(i, refused));
+      ok(none.status === 'UNDERPOWERED' && /^0 night/.test(none.reason) && V.validate(none).ok, 'verdict: a time leg that refused on each night → UNDERPOWERED');
+      const nine = say((i) => night(i, i < 1 ? refused : {}));
+      ok(nine.status === 'UNDERPOWERED' && /^9 night/.test(nine.reason), 'verdict: nine finite nights of ten scored are below the floor of ten');
+      const count = say((i) => night(i, { beatCountPct: 60 }));
+      ok(count.status === 'SHORTFALL' && /beatCount INVESTIGATE/.test(count.reason) && V.validate(count).ok, 'verdict: a beat count 60 % off → SHORTFALL that names the band');
+      const four = say((i) => night(i, {}, i < 4 ? { matchedSelfPct: 60, bands: { matchedSelf: 'INVESTIGATE' } } : {}));
+      ok(
+        four.status === 'PASS' && four.reason === null && four.result.nightsBelow90Pct === 4 && four.result.nightsBelow90.join() === 'n0,n1,n2,n3' && V.validate(four).ok,
+        'verdict: four low nights of ten keep the median rule, and the result names them'
+      );
+      ok(
+        coveredPct({ refused: 'x' }) === null && coveredPct({ firmwareInCoverage: 0, outsideCoverage: 0 }) === null && coveredPct({ firmwareInCoverage: 1, outsideCoverage: 9 }) === 10,
+        'covered share: null with no beats, 10 % for one beat of ten'
+      );
+    }
     // VRD-oracle-ecg-1: 12 nights scored but only 5 finite headline medians must not reach PASS.
     const hole = verdictObject(
       mkP({ nights: 12, time: { ...mkP().time, rrMedianAbs: { median: null, n: 5, band: 'UNDERPOWERED' } } }),
