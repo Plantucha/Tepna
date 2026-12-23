@@ -87,7 +87,9 @@ def spans(texts) -> list[Span]:
     nothing then says where the shift starts.
 
     A row that states zero ends a run. A new process starts at zero, and so does an axis that went back to
-    civil time. A log of the next date that starts with a shift continues the run of the log before it."""
+    civil time. A log of the next date that starts with a shift continues the run of the log before it.
+    So does a log whose first row is absent or not readable: it proves no new process, and `next_first`
+    then leaves a stamp in its spans as it is."""
     found: dict[tuple[_dt.datetime, _dt.timedelta], _dt.datetime] = {}
     run_of: dict[tuple[_dt.datetime, _dt.timedelta], int] = {}
     run = 0
