@@ -2394,6 +2394,19 @@
     return runs;
   }
 
+  /* THE SLOWER-PERIOD GATE (board #19971). Slow breathing that is not a sine has a second harmonic. The band-pass
+     removes the breath and keeps the harmonic, so the ridge and the autocorrelation peak agree on two times
+     the true rate: 6 /min read 12. This gate reads the signal from RR_WIDE_LO up. When the autocorrelation at two
+     periods is higher than at one period by more than the margin, the breath has two of these periods, and
+     the window has no rate.
+     Margin: synthetic breathing at 11 to 28 /min, with jitter, drift and unequal breath depth, gave 0.48 or
+     less. Breathing at 6 and 7 /min that read as double gave 0.88 or more in 95 % of its windows. */
+  var RR_WIDE_LO = 0.08, // Hz
+    RR_SLOWER_MARGIN = 0.6;
+
+  // the reasons of an estimator that ran; the zero-crossing rate does not stand in for any of them
+  var RR_REFUSALS = ['no-periodicity', 'slower-period', 'low-confidence'];
+
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
     var w = Math.tan((Math.PI * fcHz) / fsHz);
@@ -2724,11 +2737,8 @@
     return S;
   }
 
-  /* First peak of the autocorrelation of one window, over lags of 36 to 6 /min → { height, brpm }.
-     The three axes add by power, so the axis that breathes leads. Height 0 means no peak. */
-  function respPeriodicity(chans, i0, nWin) {
-    var lo = Math.floor((60 * RR_FS) / 36),
-      hi = Math.ceil((60 * RR_FS) / 6);
+  // Autocorrelation of one window over lags 0 to `hi` + 1. The three axes add by power, so the axis that breathes leads.
+  function respAutocorr(chans, i0, nWin, hi) {
     var r = new Float64Array(hi + 2),
       L,
       i;
@@ -2746,6 +2756,15 @@
         r[L] += acc / (nWin - L);
       }
     }
+    return r;
+  }
+
+  // First peak of the autocorrelation of one window, over lags of 36 to 6 /min → { height, brpm }. Height 0 means no peak.
+  function respPeriodicity(chans, i0, nWin) {
+    var lo = Math.floor((60 * RR_FS) / 36),
+      hi = Math.ceil((60 * RR_FS) / 6),
+      L;
+    var r = respAutocorr(chans, i0, nWin, hi);
     if (!(r[0] > 0)) return { height: 0, brpm: null };
     // past the first zero crossing: before it, the curve only falls away from lag 0
     for (L = 1; L <= hi && r[L] > 0; L++);
@@ -2756,6 +2775,13 @@
       }
     }
     return { height: 0, brpm: null };
+  }
+
+  // How much better the signal repeats after two periods of `brpm` than after one, as a share of its power.
+  function respSlowerExcess(wide, i0, nWin, brpm) {
+    var L = Math.round((60 * RR_FS) / brpm);
+    var r = respAutocorr(wide, i0, nWin, 2 * L);
+    return r[0] > 0 ? (r[2 * L] - r[L]) / r[0] : 0;
   }
 
   // Viterbi ridge track: maximise Σ log S[t,f] − (Δbrpm)²/(2σ²).
@@ -2840,6 +2866,13 @@
     var rs = respResample(chestRows, unit, t0Ms, baseMs);
     if (!rs) return { hasData: false, reason: 'resample-failed' };
     var chans = [respBandpass(rs.xyz[0]), respBandpass(rs.xyz[1]), respBandpass(rs.xyz[2])];
+    // the slower-period gate runs only behind the periodicity gate, so one option turns both off
+    var wide =
+      periodMin > 0
+        ? rs.xyz.map(function (x) {
+            return sosfiltfilt(sosfiltfilt(x, butterSOS(4, RR_BAND_HI, RR_FS, 'low')), butterSOS(2, RR_WIDE_LO, RR_FS, 'high'));
+          })
+        : null;
     var grid = respGrid();
     var nWin = Math.round(RR_WIN_SEC * RR_FS),
       hop = Math.round(RR_HOP_SEC * RR_FS);
@@ -2877,7 +2910,8 @@
     var series = [],
       kept = [],
       nUncovered = 0,
-      nAperiodic = 0;
+      nAperiodic = 0,
+      nSlower = 0;
     for (i = 0; i < v.rr.length; i++) {
       var tEp = null;
       if (t0Ms != null) tEp = t0Ms + Math.round((rs.t0Sec + starts[i] / RR_FS) * 1000);
@@ -2887,12 +2921,14 @@
       // failed to produce a rate.
       var covOk = winCov[i] >= RR_MIN_WIN_COVERAGE;
       if (!covOk) nUncovered++;
-      var aperiodic = false;
+      var why = null;
       if (covOk && v.conf[i] >= confMin) {
         // the ridge without the caller's bias, because the peak carries none
         var per = periodMin > 0 ? respPeriodicity(chans, starts[i], nWin) : null;
-        aperiodic = !!per && !(per.height > periodMin && Math.abs(per.brpm - (v.rr[i] - bias)) <= RR_PERIOD_AGREE_BRPM);
-        if (aperiodic) nAperiodic++;
+        if (per && !(per.height > periodMin && Math.abs(per.brpm - (v.rr[i] - bias)) <= RR_PERIOD_AGREE_BRPM)) why = 'no-periodicity';
+        else if (per && respSlowerExcess(wide, starts[i], nWin, per.brpm) > RR_SLOWER_MARGIN) why = 'slower-period';
+        if (why === 'no-periodicity') nAperiodic++;
+        else if (why) nSlower++;
         else {
           brpm = Math.round(v.rr[i] * 10) / 10;
           kept.push(brpm);
@@ -2900,7 +2936,7 @@
       }
       /* ∅ a window that was not recorded has NO confidence, and 0 is a measured one: the tracker's
          weakest answer over a signal it saw (Muse hunt C-F12). `covered:false` names the absence. */
-      series.push({ tMs: tEp, brpm: brpm, conf: covOk ? Math.round(v.conf[i] * 1e3) / 1e3 : null, covered: covOk, ...(aperiodic ? { reason: 'no-periodicity' } : {}) });
+      series.push({ tMs: tEp, brpm: brpm, conf: covOk ? Math.round(v.conf[i] * 1e3) / 1e3 : null, covered: covOk, ...(why ? { reason: why } : {}) });
     }
     /* ONE LUCKY WINDOW IS NOT A NIGHT. The floor lets 6 to 10 % of noise windows pass when the signal is on
        one axis, so 97 % of such recordings held one window or more and published its rate as the rate of
@@ -2911,7 +2947,7 @@
           reduced coverage annotates.
        A window that passed in neither case cannot be told from the noise that passes. */
     var nWithheld = 0;
-    if (periodMin > 0 && kept.length && kept.length <= RR_PERIOD_SHARE * (kept.length + nAperiodic)) {
+    if (periodMin > 0 && kept.length && kept.length <= RR_PERIOD_SHARE * (kept.length + nAperiodic + nSlower)) {
       kept = [];
       respRuns(series).forEach(function (run) {
         run.forEach(function (w) {
@@ -2926,10 +2962,13 @@
     var med = null;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
+    /* The token of an estimator that ran and kept no window. The larger count names it. With neither count, each
+       recorded window was under the confidence floor. With no recorded window the estimator could not run. */
+    var noRate = null;
+    if (!kept.length && recordedWindows > 0) noRate = nSlower > nAperiodic ? 'slower-period' : nAperiodic ? 'no-periodicity' : 'low-confidence';
     return {
       hasData: kept.length > 0,
-      // the token of an estimator that ran, and found breathing in no window
-      ...(!kept.length && nAperiodic ? { reason: 'no-periodicity' } : {}),
+      ...(noRate ? { reason: noRate } : {}),
       epochSec: RR_HOP_SEC,
       series: series,
       medianBrpm: med == null ? null : Math.round(med * 10) / 10,
@@ -2944,6 +2983,7 @@
       coverageReason: recordedWindows > 0 ? null : 'no-recorded-window',
       windowsUncovered: nUncovered,
       windowsAperiodic: nAperiodic,
+      windowsSlower: nSlower, // the breath has two of the periods that the tracker followed
       windowsWithheld: nWithheld, // passed the floor, in a recording where too few did and in no run
       windowsTotal: series.length,
       biasApplied: bias,
@@ -3161,11 +3201,11 @@
     }
     /* The zero-crossing rate is the fallback of an estimator that could not run. This one ran, and it found no
        periodic breathing, so a count of crossings is not a rate either: noise crosses zero 18 times a minute. */
-    var aperiodic = !noEffort && spec.reason === 'no-periodicity';
-    if (aperiodic) {
+    var refused = !noEffort && RR_REFUSALS.indexOf(spec.reason) >= 0;
+    if (refused) {
       outRate = null;
       method = null;
-      rateReason = 'no-periodicity';
+      rateReason = spec.reason;
     }
 
     /* §∅ THE RATE'S COVERAGE IS ABSENT WHEN THERE IS NO RATE TO COVER. This published 0 both when the
@@ -3177,7 +3217,7 @@
        rate. That is a measured 0 of N, so it stays beside the null rate. */
     var rateCov = null,
       rateCovReason = null;
-    if ((spec.hasData || aperiodic) && !noEffort) {
+    if ((spec.hasData || refused) && !noEffort) {
       if (spec.coverage != null) rateCov = Math.round(spec.coverage * 1e3) / 1e3;
       else rateCovReason = spec.coverageReason || 'no-recorded-window';
     } else rateCovReason = noEffort ? 'no-respiratory-effort' : 'no-rate-series';
@@ -3185,14 +3225,14 @@
       hasData: (spec.hasData && outRate != null) || (breaths >= 3 && isFinite(rate)),
       hz: hz,
       rateBrpm: outRate,
-      // a count of the crossings of noise is not a count of breaths
-      nBreaths: aperiodic ? null : breaths,
+      // A count of the crossings of noise is not a count of breaths. In a slower period it counts the harmonic.
+      nBreaths: refused ? null : breaths,
       amplitudeG: Math.round(rms * 1e4) / 1e4,
       series: series,
       cadenceSec: EFFORT_CAD_SEC,
       floorG: EFFORT_FLOOR_G,
       // ── added 2026-07-21 (additive; every field above is unchanged) ──
-      rateSeries: (spec.hasData || aperiodic) && !noEffort ? spec.series : [],
+      rateSeries: (spec.hasData || refused) && !noEffort ? spec.series : [],
       rateEpochSec: RR_HOP_SEC,
       rateCoverage: rateCov,
       rateCoverageReason: rateCovReason,

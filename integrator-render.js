@@ -1880,6 +1880,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   var RESP_WHY = {
     'no-resp-rate-in-export': 'the export states no breathing rate',
     'no-periodicity': 'the chest movement holds no periodic breathing in the measured band',
+    'slower-period': 'the chest movement repeats more slowly than the measured band',
+    'low-confidence': 'the tracker was not sure of a breathing rate in any window',
     'no-respiratory-effort': 'the chest shows no breathing movement',
     'no-rate-series-in-export': 'the export has one rate for the night and no series. Export the night again.',
     'no-reference': 'No PAP rate is on this night, so no source has a reference.',

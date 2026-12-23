@@ -44,10 +44,19 @@
   /* §∅ — THE ABSENCE SUBLABEL NAMES ITS OWN REASON. This slot held the literal 'no chest ACC' for
      every absent rate, so a chest stream that recorded and carried no respiration read as a missing
      sensor. The producer owns the reason (`respRateReason`), and the reader states it. */
+  var RESP_WHY = {
+    'no-respiratory-effort': 'no respiratory effort',
+    'no-periodicity': 'no periodic breathing in the measured band',
+    'slower-period': 'the chest movement repeats more slowly than the measured band',
+    'low-confidence': 'the tracker was not sure of a rate in any window'
+  };
+  // The words of one reason token. A token without words prints itself.
+  function respWhyWords(token) {
+    return Object.prototype.hasOwnProperty.call(RESP_WHY, token) ? RESP_WHY[token] : token;
+  }
   function respAbsenceWhy(eff) {
     if (!eff) return 'no chest ACC';
-    if (eff.respRateReason === 'no-respiratory-effort') return 'no respiratory effort';
-    if (eff.respRateReason === 'no-periodicity') return 'no periodic breathing in the measured band';
+    if (Object.prototype.hasOwnProperty.call(RESP_WHY, eff.respRateReason)) return RESP_WHY[eff.respRateReason];
     if (eff.reason === 'unit-unknown') return 'ACC unit unknown';
     return 'no chest ACC';
   }
@@ -488,7 +497,7 @@
     k += kpi(
       'Respiratory rate',
       eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
-      eff.rateBrpm == null ? eff.respRateReason || 'no rate in this export' : eff.respRateMethod || 'method ' + NOT_STORED
+      eff.rateBrpm == null ? respWhyWords(eff.respRateReason) || 'no rate in this export' : eff.respRateMethod || 'method ' + NOT_STORED
     );
     k += kpi('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || 'no quality answer in this export' : 'flag list ' + NOT_STORED);
     return k;
@@ -512,7 +521,7 @@
     if (eff.hasData) {
       out.effort =
         effortSpark(eff.series) +
-        row('Respiratory rate', eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min', eff.rateBrpm == null ? eff.respRateReason || '' : eff.respRateMethod || '') +
+        row('Respiratory rate', eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min', eff.rateBrpm == null ? respWhyWords(eff.respRateReason) || '' : eff.respRateMethod || '') +
         mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
         effortPresentRow(eff.series);
     }

@@ -503,7 +503,15 @@
       get: (e) => _pct(e && e.motion && e.motion.supineFrac),
       weightOf: (e) => _share(e && e.motion ? e.motion.dwellCoveredFrac : null)
     },
-    { id: 'respRate', label: 'Respiratory rate', unit: 'br/min', goodDirection: 'down', evidence: 'emerging', get: (e) => _v(e && e.motion && e.motion.respRateBrpm) }
+    {
+      id: 'respRate',
+      label: 'Respiratory rate',
+      unit: 'br/min',
+      goodDirection: 'down',
+      evidence: 'emerging',
+      get: (e) => _v(e && e.motion && e.motion.respRateBrpm),
+      reason: (e) => (e && e.motion && e.motion.respRateReason) || null
+    }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys
   // and falls back to REG[defId] when idForLabel misses). Same objects, no second source of truth.

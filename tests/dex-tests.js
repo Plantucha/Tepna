@@ -5913,7 +5913,8 @@
       var fast = mk(6000, function (i) {
         return acc(T0 + i * 10, 1000 + 100 * (i % 100 < 50 ? 1 : -1), 0, 0);
       });
-      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').nBreaths, 30);
+      /* The count reads from the legacy rate: the tracker refuses 60 /min, and a refused rate publishes no breath count. */
+      T.eq('a 1 Hz square chest wave is refractory-limited, not counted twice', M.respiratoryEffort(fast, T0, 60, 'mg').rateBrpmLegacy, 30);
 
       /* 9 · compute:2347 — nobody looked is NULL resyncs, never zero. */
       T.eq('a compute with no stream reports clockResyncs as unknown', M.compute({}).clockResyncs, null);
@@ -166032,7 +166033,7 @@
         r.series.forEach(function (w, k) {
           if (w.brpm != null) at.push(k);
         });
-        return { r: r, at: at, judged: at.length + r.windowsAperiodic };
+        return { r: r, at: at, judged: at.length + r.windowsAperiodic + r.windowsSlower };
       }
       function until(sec, f) {
         return function (t) {
@@ -166071,6 +166072,51 @@
       T.approx('recording rule: …at the planted rate', above.r.medianBrpm, 15, 0.5, String(above.r.medianBrpm));
       T.ok('recording rule: a share just under a third', below.r.windowsWithheld > 0.3 * below.judged && below.r.windowsWithheld < below.judged / 3, below.r.windowsWithheld + ' of ' + below.judged);
       T.eq('recording rule: …with no run of 14 keeps none', below.at.length, 0);
+
+      // Board #19971 finding 1 · slow breathing that is not a sine. The band-pass removes the breath and keeps
+      // its second harmonic, so 6 /min read 12, with a ridge and an autocorrelation that agreed.
+      function shaped(brpm, second) {
+        return function (t) {
+          return sine(brpm)(t) + second * sine(2 * brpm)(t);
+        };
+      }
+      var slowerSeen = 0;
+      [6, 7, 8, 9].forEach(function (b) {
+        [0.2, 0.5].forEach(function (h) {
+          var e = MD.respiratoryEffort(chest(600, 1, shaped(b, h)), T0, 600, 'mg');
+          slowerSeen += e.respRateReason === 'slower-period' ? 1 : 0;
+          T.eq(b + ' /min with a second harmonic of ' + h * 100 + ' % has no rate, not two times the rate', JSON.stringify([e.rateBrpm, e.nBreaths, e.respRateMethod]), '[null,null,null]');
+          T.ok('…and the reason is one of the two period refusals', e.respRateReason === 'slower-period' || e.respRateReason === 'no-periodicity', String(e.respRateReason));
+        });
+      });
+      T.ok('at least one of these needs the slower-period gate', slowerSeen > 0, slowerSeen + ' of 8');
+      var old = MD.respiratoryRate(chest(600, 1, shaped(6, 0.5)), T0, 'mg', { periodMin: 0 });
+      T.approx('with the gates off, 6 /min reads 12: the defect that the gate removes', old.medianBrpm, 12, 0.5);
+      // the cost side: the same shape in the band keeps its rate and loses no window to the new gate
+      [11, 14, 18, 22].forEach(function (b) {
+        var e = MD.respiratoryRate(chest(600, 1, shaped(b, 0.5)), T0, 'mg');
+        T.approx(b + ' /min with a second harmonic of 50 % keeps its rate', e.medianBrpm, b, 1);
+        T.eq('…and no window goes to the slower-period gate', e.windowsSlower, 0);
+      });
+
+      // Board #19971 finding 2 · an estimator that ran and kept no window has no rate from zero crossings.
+      // A recording of 60 s has one window, and the tracker abstains on it by confidence alone.
+      // Noise can repeat by chance, so a rate of the tracker itself is allowed here. A zero-crossing rate is not.
+      var lowConf = 0,
+        standIn = 0;
+      for (var ns = 1; ns <= 20; ns++) {
+        // uniform noise on one axis: a source of its own for each seed
+        var ustate = ns * 7919;
+        var one = chest(60, 0, function () {
+          ustate = (ustate * 16807) % 2147483647;
+          return 20 * (ustate / 2147483647 - 0.5);
+        });
+        var sh = MD.respiratoryEffort(one, T0, 60, 'mg');
+        if (sh.respRateMethod !== 'acc-spectral-viterbi' && (sh.rateBrpm != null || sh.nBreaths != null)) standIn++;
+        if (sh.respRateReason === 'low-confidence') lowConf++;
+      }
+      T.eq('noise of 60 s, 20 seeds: no zero-crossing rate stands in for a refused one', standIn, 0);
+      T.ok('the low-confidence reason occurred', lowConf > 0, lowConf + ' of 20');
 
       // F7 · a pause of 3 min inside a night that breathes
       var pause = MD.respiratoryRate(
