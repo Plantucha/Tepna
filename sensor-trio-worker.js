@@ -355,7 +355,7 @@ function _consensusTrustF(hh, vv, oo, C) {
       .sort(function (a, b) {
         return a - b;
       }),
-    rMad = 1.4826 * (ad[ad.length >> 1] || 0);
+    rMad = 1.4826 * ad[ad.length >> 1]; // an empty `ad` gives NaN, which the test below takes as "no scale"
   /* HAT-1 · mirrors `analysis-stats.js _consensusTrust`. A zero MAD is not a zero spread: series on
      a coarse grid put more than half of the seconds on the median range, the scale fell to 1e-9 and
      each second above the median got weight 0. 1.2533 × the mean absolute deviation stands in. */

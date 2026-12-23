@@ -1189,7 +1189,7 @@
         .sort(function (a, b) {
           return a - b;
         }),
-      rMad = 1.4826 * (ad[ad.length >> 1] || 0);
+      rMad = 1.4826 * ad[ad.length >> 1]; // an empty `ad` gives NaN, which the test below takes as "no scale"
     /* HAT-1 · A ZERO MAD IS NOT A ZERO SPREAD. Three series on a coarse grid (whole bpm) put more
        than half of the seconds on the median range, so the MAD is 0, the scale fell to 1e-9 and each
        second above the median got weight 0: the "gentle floor" removed up to half of the night. The
