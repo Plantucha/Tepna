@@ -75,6 +75,18 @@ def test_a_row_that_states_zero_starts_a_new_run(between, runs, next_log):
     ]
 
 
+def test_each_new_process_gets_its_own_run():
+    zero = "2030-11-03T{};ok;0.0;"
+    rows = [
+        ROW.format("03:00:00", "-3600.0", "02:00:01"),
+        zero.format("03:10:00"),
+        ROW.format("04:00:00", "-5", "03:20:00"),
+        zero.format("04:10:00"),
+        ROW.format("06:00:00", "-7", "04:20:00"),
+    ]
+    assert [sp.run for sp in capture_axis.spans(["\n".join([HEAD, *rows])])] == [0, 1, 2]
+
+
 @pytest.mark.parametrize(
     "row",
     [
@@ -251,10 +263,17 @@ STEP_2 = capture_axis.Span(at("11-03T04:01:10"), at("11-03T06:44:00"), -HOUR - d
         ("11-03T04:01:50", "11-03T03:01:50", "11-03T04:01:55"),  # a restart: two spans hold `last`
         ("11-03T06:45:00", "11-03T06:47:00", "11-03T07:47:05"),  # after each span
         ("11-03T07:00:00", "11-03T06:00:00", "11-03T06:00:00"),  # no span holds `last`
+        ("11-03T04:01:50", "11-03T04:01:50", "11-03T04:01:50"),  # the stamp of `last` itself
     ],
 )
 def test_a_second_clock_step_does_not_look_like_a_new_process(last, first, want):
     assert capture_axis.next_first(at(last), at(first), [STEP_1, STEP_2]) == at(want)
+
+
+def test_a_span_holds_its_own_first_stamp():
+    """More than one poll lies between the two spans here, so the first span does not hold the stamp."""
+    late = STEP_2._replace(since=at("11-03T04:10:00"))
+    assert capture_axis.next_first(at("11-03T02:10:00"), late.since, [STEP_1, late]) == late.since
 
 
 #: The old process falls back one hour. A new process starts, and its own wall clock goes back 5 s.

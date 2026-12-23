@@ -110,14 +110,14 @@ def spans(texts) -> list[Span]:
             at = _stamp(row.get("Phone timestamp", ""))
             since = _stamp(row.get("capture_absorbed_since", ""))
             shift = _shift(row.get("capture_absorbed_sec", ""))
-            run += _is_zero(row.get("capture_absorbed_sec", ""))
+            if _is_zero(row.get("capture_absorbed_sec", "")) and run in run_of.values():
+                run += 1  # the zeros before the first span of a run add nothing
             if at is None or since is None or shift is None:
                 continue
             key = (since, shift)
             found[key] = max(at, found.get(key, at))
             run_of.setdefault(key, run)
-    names = {r: i for i, r in enumerate(sorted(set(run_of.values())))}
-    return sorted(Span(key[0], last, key[1], names[run_of[key]]) for key, last in found.items())
+    return sorted(Span(key[0], last, key[1], run_of[key]) for key, last in found.items())
 
 
 def journal_text(text: str, absorbed: list[Span]) -> str:
@@ -193,10 +193,11 @@ def next_first(last: _dt.datetime | None, first: _dt.datetime | None, absorbed: 
     held = [sp for sp in absorbed if sp.since <= last <= sp.until]
     if not held:
         return first
-    if first < last:  # a new process wrote `first`, so `last` is in the older run
+    back = first < last
+    if back:  # a new process wrote `first`, so `last` is in the older run
         held = [sp for sp in held if sp.run == min(h.run for h in held)]
     there = [sp for sp in absorbed if sp.since <= first <= sp.until]
-    if first >= last and any(sp.run == held[-1].run for sp in there):
+    if not back and any(sp.run == held[-1].run for sp in there):
         return first
     own = [sp.shift for sp in there if sp.run != held[-1].run]
     return first - held[-1].shift + (own[-1] if own else _dt.timedelta(0))
