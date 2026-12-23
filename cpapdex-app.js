@@ -34,17 +34,11 @@ import { CpapRender } from './cpapdex-render.js';
      between the first and the last FINITE stamp, and it is `null` when fewer than two nights carry one:
      a span over one dated night is not a shorter span, it is an unmeasurable one. */
   function _cpSpanDays(list) {
-    var dated = (list || []).filter(function (n) {
-      return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms);
-    });
-    if (dated.length < 2) return null;
-    var lo = dated[0].t0Ms,
-      hi = dated[0].t0Ms;
-    for (var i = 1; i < dated.length; i++) {
-      if (dated[i].t0Ms < lo) lo = dated[i].t0Ms;
-      if (dated[i].t0Ms > hi) hi = dated[i].t0Ms;
-    }
-    return Math.round((hi - lo) / 864e5);
+    return DexExport.seriesDays(
+      (list || []).map(function (n) {
+        return n ? n.t0Ms : null;
+      })
+    );
   }
   function _cpByStamp(key, desc) {
     return function (a, b) {
