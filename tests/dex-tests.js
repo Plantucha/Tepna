@@ -147292,6 +147292,54 @@
       var m = P.beatMetrics({ intervals: v, tsMs: ts, t0Ms: ts[0] });
       T.eq('a backward clock step refuses through the same function', JSON.stringify([m.rmssd, m.sdnn, m.hrvReason]), JSON.stringify([null, null, 'clock-seam']));
       T.eq('fewer than 10 beats give no metrics', P.beatMetrics({ intervals: v.slice(0, 9) }), null);
+      /* The frame page of the studies has its own adapter. It held the short form of the rule, so a study
+         that uses the frame and a study that uses the worker gave two numbers for one record. */
+      var fsMod = typeof require === 'function' ? require('fs') : null;
+      var page = fsMod ? fsMod.readFileSync(env.repoRoot ? env.repoRoot + '/analysis-src/cohort-harness.html.src' : 'analysis-src/cohort-harness.html.src', 'utf8') : '';
+      var from = page.indexOf('pulsedex: function (payload) {'),
+        to = page.indexOf('// payload = { cgmCSV }');
+      T.ok('the frame page holds a PulseDex adapter', from > 0 && to > from, from + '..' + to);
+      if (!(from > 0 && to > from)) return;
+      var frame = new Function(
+        'PulseDex',
+        'kern',
+        'return (' +
+          page
+            .slice(from + 'pulsedex: '.length, to)
+            .trim()
+            .replace(/,$/, '') +
+          ')'
+      )(P, function () {
+        return null;
+      });
+      var stamped = ['Phone timestamp;RR-interval [ms]']
+        .concat(
+          base(1200).map(function (x, i) {
+            return new Date(Date.UTC(2026, 0, 1, 1) + i * 1000).toISOString().slice(0, 23) + ';' + x;
+          })
+        )
+        .join('\n');
+      [
+        ['clean', base(1200).join('\n'), null],
+        ['a 20-beat alternating run', plant(600, 20).join('\n'), null],
+        ['a 600-beat alternating run', plant(300, 600).join('\n'), 'ectopic-run'],
+        ['a flat record', flat.join('\n'), 'zero-variance'],
+        ['a record with stamps', stamped, null]
+      ].forEach(function (c) {
+        var f = frame({ rrText: c[1] }),
+          w = CW.runPulse({ n: 3, cfg: { rmssd: 40 }, files: { rrText: c[1] } });
+        var strip = function (o, drop) {
+          var q = JSON.parse(JSON.stringify(o));
+          drop.forEach(function (k) {
+            delete q[k];
+          });
+          return JSON.stringify(q);
+        };
+        T.eq('frame page · ' + c[0] + ' · the reason', f.score.hrvReason, c[2]);
+        T.eq('frame page · ' + c[0] + ' · the envelope is the one of the worker', strip(f.envelope, ['kernel']), strip(w.envelope, ['kernel']));
+        T.eq('frame page · ' + c[0] + ' · the score is the one of the worker', strip(f.score, []), strip(w.score, ['n', 'target']));
+      });
+      T.ok('frame page · the record with stamps takes its length from them', Math.abs(frame({ rrText: stamped }).score.durationMin - 1199 / 60) < 0.06, frame({ rrText: stamped }).score.durationMin);
     });
 
     group('∅ cohort-worker — a refused night clock places no desaturation', 'absence · cohort · oxydex', function (T) {
