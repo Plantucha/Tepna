@@ -346,12 +346,16 @@ import { CpapRender } from './cpapdex-render.js';
     var clusters = groupEdfFiles(entries);
     if (!clusters.length) throw new Error('no recognizable AirSense EDF files (expected *_BRP/PLD/SA2/EVE/CSL.edf)');
     var sessions = [];
+    var badClock = [];
     clusters.forEach(function (c) {
       var set = {};
       FILE_TYPES.forEach(function (t) {
         if (c.files[t]) {
           try {
             set[t] = global.CpapEdf.readEDF(c.files[t].buf);
+            /* A header stamp that is no calendar moment is the reason to state. The message named a
+               missing pressure channel for a set that held both. */
+            if (set[t] && !set[t].clock) badClock.push(c.files[t].name + ' ("' + set[t].startDate + ' ' + set[t].startTime + '")');
           } catch (err) {
             set[t] = null;
             console.warn('readEDF failed for', c.files[t].name, err);
@@ -382,7 +386,12 @@ import { CpapRender } from './cpapdex-render.js';
         sessions.push(sess);
       }
     });
-    if (!sessions.length) throw new Error('no therapy session could be built (missing PLD/BRP pressure channel?)');
+    if (!sessions.length)
+      throw new Error(
+        badClock.length
+          ? 'no therapy session could be built: the header start date or time is not a valid one in ' + badClock.join(', ')
+          : 'no therapy session could be built (missing PLD/BRP pressure channel?)'
+      );
     sessions.sort(_cpByStamp('t0Ms'));
     // split sessions into nights on a >12 h gap
     var groups = [],

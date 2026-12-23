@@ -74,10 +74,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
   function unit(id, fb) {
     return REG && REG.REGISTRY[id] && REG.REGISTRY[id].unit != null ? REG.REGISTRY[id].unit : fb || '';
   }
-  function sev(good, warn, val, lower) {
-    if (val == null || !isFinite(val)) return 'neutral';
-    if (lower) return val <= good ? 'ok' : val <= warn ? 'warn' : 'bad';
-    return val >= good ? 'ok' : val >= warn ? 'warn' : 'bad';
+  /* The one band table lives in the registry. With no registry there is no grade. */
+  function bandOf(id, v) {
+    return REG && REG.bandOf ? REG.bandOf(id, v) : 'neutral';
+  }
+  function fband(id, v, dec) {
+    return REG && REG.fmtBand ? REG.fmtBand(id, v, dec) : fnum(v, dec);
+  }
+  // CPAP-L3 — only the two one-sided verdicts warn; a low or thin pair compares nothing.
+  function concordOk(v) {
+    return v !== 'ahi-led' && v !== 'odi-led';
   }
   var KPI_CLS = { ok: 'good', warn: 'warn', bad: 'bad', neutral: 'neutral' };
 
@@ -314,8 +320,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var s0 = (night.sessions && night.sessions[0]) || {};
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
     var out = '';
-    var ahiS = sev(5, 15, nm.residualAHI, true);
-    out += kpiTile('residualAHI', fnum(nm.residualAHI, 1) + '<span class="kpi-u">/hr</span>', ahiS, _cpAhiSub(nm, night));
+    var ahiS = bandOf('residualAHI', nm.residualAHI);
+    out += kpiTile('residualAHI', fband('residualAHI', nm.residualAHI, 1) + '<span class="kpi-u">/hr</span>', ahiS, _cpAhiSub(nm, night));
     /* §∅ — `usageHours` is mask-on hours (pressure > 0). When the DSP could not measure
        them it publishes `usageReason` and nulls the pooled figure; drawing the recording
        envelope under this label would answer the refused question with a different one.
@@ -342,8 +348,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
        envelope is still a fact, so it keeps its own place in the sub. */ else
       out += kpiTile(
         'usageHours',
-        fnum(nm.usageHours, 1) + '<span class="kpi-u">hr</span>',
-        sev(4, 2, nm.usageHours),
+        fband('usageHours', nm.usageHours, 1) + '<span class="kpi-u">hr</span>',
+        bandOf('usageHours', nm.usageHours),
         night.nSessions + ' session' + (night.nSessions === 1 ? '' : 's') + (night.therapyHours != null ? ' \u00b7 ' + fnum(night.therapyHours, 1) + ' h recorded' : '')
       );
     out += kpiTile('medianPressure', fnum(nm.medianPressure, 1) + '<span class="kpi-u">cmH₂O</span>', 'neutral', (s0.mode || '—') + ' · p95 ' + fnum(nm.p95Pressure, 1));
@@ -354,11 +360,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
         ? kpiTile('largeLeakPct', '—', 'neutral', _cpReason(nm.leakReason))
         : kpiTile(
             'largeLeakPct',
-            fnum(nm.largeLeakPct, 1) + '<span class="kpi-u">%</span>',
-            sev(2, 5, nm.largeLeakPct, true),
-            'median ' + fnum(nm.medianLeak, 1) + ' L/min' + (_cpLeakPopulation(night) ? ' · ' + _cpLeakPopulation(night) : '')
+            fband('largeLeakPct', nm.largeLeakPct, 1) + '<span class="kpi-u">%</span>',
+            bandOf('largeLeakPct', nm.largeLeakPct),
+            'median ' + fband('medianLeak', nm.medianLeak, 1) + ' L/min' + (_cpLeakPopulation(night) ? ' · ' + _cpLeakPopulation(night) : '')
           );
-    if (cross && cross.oximetryAvailable) out += kpiTile('odi', fnum(cross.odi, 1) + '<span class="kpi-u">/hr</span>', sev(5, 15, cross.odi, true), 'SA2 · self-gated');
+    if (cross && cross.oximetryAvailable) out += kpiTile('odi', fband('odi', cross.odi, 1) + '<span class="kpi-u">/hr</span>', bandOf('odi', cross.odi), 'SA2 · self-gated');
     else
       out +=
         '<div class="kpi neutral"' +
@@ -376,8 +382,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
        draws. A measured share carries no reason and keeps the original sub. */
     out += kpiTile(
       'periodicBreathingPct',
-      fnum(nm.periodicBreathingPct, 1) + '<span class="kpi-u">%</span>',
-      sev(2, 10, nm.periodicBreathingPct, true),
+      fband('periodicBreathingPct', nm.periodicBreathingPct, 1) + '<span class="kpi-u">%</span>',
+      bandOf('periodicBreathingPct', nm.periodicBreathingPct),
       nm.periodicBreathingPct == null && nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : 'Cheyne-Stokes / PB'
     );
     // DEVICE SUMMARY (STR.edf) — device-DECLARED mode + prescription + device-scored RERA/CSR. Only
@@ -593,7 +599,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         ctx.fillStyle = 'rgba(125,133,144,.10)';
         ctx.fillRect(rx, padT, rw, gh);
       } else {
-        ctx.fillStyle = v === 0 ? 'rgba(125,133,144,.22)' : v <= 1 ? green : v <= 3 ? amber : red;
+        ctx.fillStyle = v === 0 ? 'rgba(125,133,144,.22)' : { ok: green, warn: amber, bad: red }[bandOf('residualAHI', v)] || txt;
         ctx.fillRect(rx, ry, rw, Math.max(bh, 2));
       }
       ctx.fillStyle = txt;
@@ -675,23 +681,41 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return '<div class="card-h">' + (id ? evBadge(id) : '') + esc(title) + (note ? ' <span class="card-sub">' + esc(note) + '</span>' : '') + '</div>';
   }
 
+  /* JAY-CPAP-1 — the texts that the event classifier does not know, so a reader can see that the
+     indices above do not hold them. Nothing prints at 0 or when no lane was read. */
+  function _cpUnknownAnnotations(nm) {
+    var n = nm.nAnnotationsUnknown;
+    if (!(n > 0)) return '';
+    return (
+      '<div class="legend-row">⚠ ' +
+      n +
+      (n === 1 ? ' annotation has' : ' annotations have') +
+      ' a text that CPAPDex does not know, and no index counts ' +
+      (n === 1 ? 'it' : 'them') +
+      ': ' +
+      esc((nm.annotationsUnknownTexts || []).join(' · ')) +
+      '</div>'
+    );
+  }
+
   function residualCard(night) {
     var nm = night.metrics || {};
     return (
       '<div class="card">' +
       cardHead('Residual Events', 'device-scored EVE/CSL · the airflow ground truth', 'residualAHI') +
       '<canvas class="chart" data-chart="ahi" style="width:100%;height:150px;display:block;margin:4px 0 8px"></canvas>' +
-      '<div class="legend-row">apneas + hypopneas per therapy hour · <span style="color:var(--green)">green ≤1</span> · <span style="color:var(--amber)">amber ≤3</span> · <span style="color:var(--red)">red &gt;3</span></div>' +
+      '<div class="legend-row">apneas + hypopneas per therapy hour · <span style="color:var(--green)">green &lt;5</span> · <span style="color:var(--amber)">amber 5–15</span> · <span style="color:var(--red)">red ≥15</span></div>' +
+      _cpUnknownAnnotations(nm) +
       '<div class="metric-grid" style="margin-top:14px">' +
-      metricTile('residualAHI', fnum(nm.residualAHI, 2), sev(5, 15, nm.residualAHI, true)) +
-      metricTile('obstructiveIndex', fnum(nm.obstructiveIndex, 2), sev(5, 15, nm.obstructiveIndex, true)) +
-      metricTile('centralIndex', fnum(nm.centralIndex, 2), sev(5, 10, nm.centralIndex, true)) +
-      metricTile('hypopneaIndex', fnum(nm.hypopneaIndex, 2), sev(5, 15, nm.hypopneaIndex, true)) +
-      metricTile('reraIndex', fnum(nm.reraIndex, 2), sev(5, 15, nm.reraIndex, true)) +
+      metricTile('residualAHI', fband('residualAHI', nm.residualAHI, 2), bandOf('residualAHI', nm.residualAHI)) +
+      metricTile('obstructiveIndex', fband('obstructiveIndex', nm.obstructiveIndex, 2), bandOf('obstructiveIndex', nm.obstructiveIndex)) +
+      metricTile('centralIndex', fband('centralIndex', nm.centralIndex, 2), bandOf('centralIndex', nm.centralIndex)) +
+      metricTile('hypopneaIndex', fband('hypopneaIndex', nm.hypopneaIndex, 2), bandOf('hypopneaIndex', nm.hypopneaIndex)) +
+      metricTile('reraIndex', fnum(nm.reraIndex, 2), 'neutral') +
       metricTile(
         'periodicBreathingPct',
-        fnum(nm.periodicBreathingPct, 2),
-        sev(2, 10, nm.periodicBreathingPct, true),
+        fband('periodicBreathingPct', nm.periodicBreathingPct, 2),
+        bandOf('periodicBreathingPct', nm.periodicBreathingPct),
         // ∅ Tern batch 200 (244 M2) — the twin of the KPI above; the sub is the only line that can say why.
         nm.periodicBreathingPct == null && nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : null
       ) +
@@ -761,9 +785,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
          has a reader. Without the list the legend named a mixture and not one fact in it. */
       (nm.leakReason ? '<div class="legend-row">leak unmeasured · ' + esc(_cpLeakReasonText(nm)) + '</div>' : '') +
       '<div class="metric-grid">' +
-      metricTile('medianLeak', fnum(nm.medianLeak, 1), sev(12, 24, nm.medianLeak, true), pop) +
-      metricTile('p95Leak', fnum(nm.p95Leak, 1), sev(18, 24, nm.p95Leak, true), pop) +
-      metricTile('largeLeakPct', fnum(nm.largeLeakPct, 1), sev(2, 5, nm.largeLeakPct, true), pop) +
+      metricTile('medianLeak', fband('medianLeak', nm.medianLeak, 1), bandOf('medianLeak', nm.medianLeak), pop) +
+      metricTile('p95Leak', fband('p95Leak', nm.p95Leak, 1), bandOf('p95Leak', nm.p95Leak), pop) +
+      metricTile('largeLeakPct', fband('largeLeakPct', nm.largeLeakPct, 1), bandOf('largeLeakPct', nm.largeLeakPct), pop) +
       metricTile('leakCV', fnum(nm.leakCV, 1), 'neutral', pop) +
       '</div></div>'
     );
@@ -807,8 +831,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
       metricTile('ieRatio', fnum(m.ieRatio, 2)) +
       metricTile('tidVolMedian', fnum(m.tidVolMedian, 2)) +
       metricTile('minVentMedian', fnum(m.minVentMedian, 1)) +
-      metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), sev(10, 25, m.flowLimitedPct, true), flReason) +
-      metricTile('snorePct', fnum(m.snorePct, 1), sev(5, 15, m.snorePct, true), snReason) +
+      metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), 'neutral', flReason) +
+      metricTile('snorePct', fnum(m.snorePct, 1), 'neutral', snReason) +
       '</div></div>'
     );
   }
@@ -846,10 +870,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
       '<div class="card">' +
       cardHead('Oximetry QC Lane', 'SA2 · ' + Math.round(o.coverage * 100) + '% coverage · self-gated', 'odi') +
       '<div class="metric-grid">' +
-      metricTile('odi', fnum(o.odi, 2), sev(5, 15, o.odi, true)) +
-      metricTile('t90Pct', fnum(o.t90Pct, 2), sev(1, 5, o.t90Pct, true)) +
-      metricTile('spo2Nadir', fnum(o.spo2Nadir), sev(90, 85, o.spo2Nadir)) +
-      metricTile('spo2Mean', fnum(o.spo2Mean, 1), sev(94, 92, o.spo2Mean)) +
+      metricTile('odi', fband('odi', o.odi, 2), bandOf('odi', o.odi)) +
+      metricTile('t90Pct', fband('t90Pct', o.t90Pct, 2), bandOf('t90Pct', o.t90Pct)) +
+      metricTile('spo2Nadir', fband('spo2Nadir', o.spo2Nadir, 0), bandOf('spo2Nadir', o.spo2Nadir)) +
+      metricTile('spo2Mean', fband('spo2Mean', o.spo2Mean, 1), bandOf('spo2Mean', o.spo2Mean)) +
       metricTile('pulseMedian', fnum(o.pulseMedian)) +
       '</div>' +
       '<div class="qc-note">🛡 ' +
@@ -890,8 +914,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
         'AHI ↔ ODI: ' + cross.concordance,
         /* ∅ Tern batch 215 (266 S1) — three graded numbers, no disc. Every number a reader sees
            carries the grade of the metric it belongs to, and these are the registry's own ids. */
-        'Residual AHI <b>' + evBadge('residualAHI') + fnum(cross.ahi, 1) + '/hr</b> vs ODI <b>' + evBadge('odi') + fnum(cross.odi, 1) + '/hr</b> — ' + esc(cross.concordanceNote) + '.',
-        cross.concordance === 'concordant' ? 'ok' : 'warn'
+        'Residual AHI <b>' +
+          evBadge('residualAHI') +
+          fband('residualAHI', cross.ahi, 1) +
+          '/hr</b> vs ODI <b>' +
+          evBadge('odi') +
+          fband('odi', cross.odi, 1) +
+          '/hr</b> — ' +
+          esc(cross.concordanceNote) +
+          '.',
+        concordOk(cross.concordance) ? 'ok' : 'warn'
       );
     } else {
       rows += row('🔗', 'AHI ↔ ODI', esc(cross.concordanceNote || 'No oximeter this night.'), 'blue');
@@ -900,7 +932,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       rows += row(
         '💨',
         'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : cross.leakImpact === 'leak-ok' ? 'leak not confounding' : 'watch the seal'),
-        esc(cross.leakNote) + ' (large-leak ' + evBadge('largeLeakPct') + fnum(cross.largeLeakPct, 1) + '% of therapy).',
+        esc(cross.leakNote) + ' (large-leak ' + evBadge('largeLeakPct') + fband('largeLeakPct', cross.largeLeakPct, 1) + '% of therapy).',
         cross.leakImpact === 'leak-confounded' ? 'bad' : cross.leakImpact === 'leak-high-ahi-ok' ? 'warn' : 'ok'
       );
     }
@@ -930,7 +962,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
           /* ∅ Tern batch 215 (266 S3) — the row prints the node's own mask-on hours, which the
              registry grades, and carried no disc. The badge sits before the number it grades. */
           evBadge('usageHours') +
-          fnum(s.usageHours, 2) +
+          fband('usageHours', s.usageHours, 2) +
           ' h · ' +
           (s.mode || '—') +
           '</span>' +
@@ -1134,7 +1166,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
    nights reads as though every loaded night had counted. */
   function complianceSub(lng) {
     if (lng.compliancePct == null) return lng.complianceReason || 'not scored';
-    return lng.complianceNights != null && lng.complianceNights < lng.nights ? '≥4 h of ' + lng.complianceNights + ' scored nights' : '≥4 h nights';
+    var sub = '≥4 h on ' + lng.complianceQualifyingNights + ' of ' + lng.complianceNights + ' scored nights';
+    return lng.complianceCalendarNights == null ? sub : sub + ' · ' + lng.complianceRecordedNights + ' recorded of ' + lng.complianceCalendarNights + ' calendar nights';
+  }
+  /* CPAP-L2 — NOT GREEN OVER A MONTH THAT IS MOSTLY MISSING. Three good nights in 30 days read a green
+     100 %. Under 70 % of the calendar nights recorded, the share cannot support the 70 % line it is
+     coloured by, so green falls to amber and the sub-line carries the counts. */
+  function complianceSev(lng) {
+    var c = bandOf('compliancePct', lng.compliancePct);
+    var thin = lng.complianceCalendarNights != null && lng.complianceRecordedNights < 0.7 * lng.complianceCalendarNights;
+    return c === 'ok' && thin ? 'warn' : c;
   }
 
   /* ∅ The tile names the nights the slope fitted and the calendar span they cover, because a slope
@@ -1173,7 +1214,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       evBadge('nights') +
       nights.length +
       '</div><div class="kpi-label">Nights</div></div>' +
-      kpiTile('compliancePct', fnum(lng.compliancePct, 0) + '<span class="kpi-u">%</span>', sev(70, 50, lng.compliancePct), complianceSub(lng)) +
+      kpiTile('compliancePct', fband('compliancePct', lng.compliancePct, 0) + '<span class="kpi-u">%</span>', complianceSev(lng), complianceSub(lng)) +
       '<div class="kpi ' +
       utCls +
       '"><div class="kpi-val ' +
@@ -1190,7 +1231,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       (lng.ahiTrend30d
         ? '<div class="kpi"><div class="kpi-val neutral">' +
           evBadge('residualAHI') +
-          fnum(lng.ahiTrend30d.mean, 1) +
+          fband('residualAHI', lng.ahiTrend30d.mean, 1) +
           '<span class="kpi-u">±' +
           fnum(lng.ahiTrend30d.sd, 1) +
           '</span></div><div class="kpi-label">' +
@@ -1243,7 +1284,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
           .map(function (c) {
             var lbl = REG && REG.REGISTRY[c.metric] ? REG.REGISTRY[c.metric].label : c.metric;
             return (
-              '<div style="font-size:13px;color:var(--text2);line-height:1.7">⚙ <b style="color:var(--text)">Device setting changed</b> · ' +
+              '<div style="font-size:13px;color:var(--text2);line-height:1.7">⚙ <b style="color:var(--text)">Delivered pressure stepped</b> · ' +
               evBadge(c.metric) +
               esc(lbl) +
               ' ' +
@@ -1284,7 +1325,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
           '<span class="sess-ev">' +
           evBadge('residualAHI') +
           'AHI ' +
-          fnum(nm.residualAHI, 1) +
+          fband('residualAHI', nm.residualAHI, 1) +
           /* ∅ Tern batch 200 (236 S1) — the row states the sessions this night could not measure a
              mask-on hour for, the same clause the tile carries. The rate is pooled over the measured
              ones only, so the count is the coverage of the number beside it. */
@@ -1297,7 +1338,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
           'leak ' +
           /* ∅ CLH-1 F1 — the span the share divided over, which the row carried for no other
              value on it. A row states the exposure beside every rate it prints. */
-          (nm.largeLeakPct == null ? '—' : fnum(nm.largeLeakPct, 0) + '%' + (nm.leakMaskOnHours != null ? ' of ' + fnum(nm.leakMaskOnHours, 1) + ' h' : '')) +
+          (nm.largeLeakPct == null ? '—' : fband('largeLeakPct', nm.largeLeakPct, 0) + '%' + (nm.leakMaskOnHours != null ? ' of ' + fnum(nm.leakMaskOnHours, 1) + ' h' : '')) +
           ' · ' +
           ((n.sessions || []).some(function (s) {
             return s.oximetry && s.oximetry.available;
@@ -1362,19 +1403,19 @@ import { CpapDsp } from './cpapdex-dsp.js';
         nativeNote +
         '.</div>' +
         '<div class="metric-grid" style="margin-top:8px">' +
-        metricTile('odi', fnum(oxi.odi, 2), sev(5, 15, oxi.odi, true), oxi.odiBasis || 'external') +
-        metricTile('t90Pct', fnum(oxi.t90, 2), sev(1, 5, oxi.t90, true), 'OxyDex') +
-        metricTile('spo2Nadir', fnum(oxi.nadir), sev(90, 85, oxi.nadir), 'OxyDex') +
-        metricTile('spo2Mean', fnum(oxi.mean, 1), sev(94, 92, oxi.mean), 'OxyDex') +
+        metricTile('odi', fband('odi', oxi.odi, 2), bandOf('odi', oxi.odi), oxi.odiBasis || 'external') +
+        metricTile('t90Pct', fband('t90Pct', oxi.t90, 2), bandOf('t90Pct', oxi.t90), 'OxyDex') +
+        metricTile('spo2Nadir', fband('spo2Nadir', oxi.nadir, 0), bandOf('spo2Nadir', oxi.nadir), 'OxyDex') +
+        metricTile('spo2Mean', fband('spo2Mean', oxi.mean, 1), bandOf('spo2Mean', oxi.mean), 'OxyDex') +
         '</div>';
       if (cn.concordance)
         body +=
           '<div class="xn-conc xn-' +
-          (cn.concordance === 'concordant' ? 'ok' : 'warn') +
+          (concordOk(cn.concordance) ? 'ok' : 'warn') +
           '">🔗 AHI ' +
           fnum(cn.ahi, 1) +
           ' ↔ external ODI ' +
-          fnum(oxi.odi, 1) +
+          fband('odi', oxi.odi, 1) +
           ': <b>' +
           esc(cn.concordance) +
           '</b> — ' +
@@ -1446,11 +1487,15 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var nm = night.metrics || {};
     var ahi = nm.residualAHI;
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
+    var ahiBand = bandOf('residualAHI', ahi),
+      ahiText = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
     var color, tier, note;
     if (ahi == null || !isFinite(ahi)) {
       color = 'neutral';
       tier = 'AHI unavailable';
-      note = 'No device-scored events parsed for this night.';
+      /* The reason is the node's own. 14 events outside the mask-on runs read "No device-scored
+         events parsed" here, beside a line that counted the 14. */
+      note = nm.residualAHIReason ? 'No residual AHI: ' + _cpReason(nm.residualAHIReason) + '.' : 'No device-scored events parsed for this night.';
     } else if (nm.usageHours == null || nm.usageHours < 4) {
       /* ∅ Tern batch 180 (189 A1 = 219 S1) — A TIER IS A VERDICT ON THE THERAPY, AND TEN MINUTES OF
          MASK-ON TIME DO NOT CARRY ONE. Four events over 10 min read "Poorly controlled", and the
@@ -1466,24 +1511,24 @@ import { CpapDsp } from './cpapdex-dsp.js';
       var heroSpan = _cpScoredSpan(nm);
       note =
         'Residual AHI reads ' +
-        fnum(ahi, 1) +
+        fband('residualAHI', ahi, 1) +
         '/hr over ' +
         (heroSpan == null ? 'a span this night never stated' : fnum(heroSpan.h, 2) + heroSpan.word) +
         '. The night states ' +
-        (nm.usageHours == null ? 'no mask-on time' : fnum(nm.usageHours, 2) + ' h of mask-on time') +
+        (nm.usageHours == null ? 'no mask-on time' : fband('usageHours', nm.usageHours, 2) + ' h of mask-on time') +
         ', below the 4 h adherence floor this card applies, so no control tier is scored for it.';
-    } else if (ahi < 5) {
+    } else if (ahiBand === 'ok') {
       color = 'good';
       tier = 'Well-controlled';
-      note = 'Residual AHI is in the controlled range (<5/hr) — therapy is suppressing events effectively.';
-    } else if (ahi < 15) {
+      note = 'Residual AHI: ' + ahiText + '. Therapy is suppressing events effectively.';
+    } else if (ahiBand === 'warn') {
       color = 'warn';
       tier = 'Borderline control';
-      note = 'Residual AHI sits in the 5–15/hr band — review mask fit, pressure and leak before escalating.';
+      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.';
     } else {
       color = 'bad';
       tier = 'Poorly controlled';
-      note = 'Residual AHI exceeds 15/hr — therapy is not controlling events; a pressure/fit review is warranted.';
+      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.';
     }
     var css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--blue)';
 
@@ -1496,7 +1541,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '<div class="rs-val ' +
         sevCls +
         '">' +
-        fnum(val, val >= 100 ? 0 : 1) +
+        fband(id, val, val >= 100 ? 0 : 1) +
         unitTxt +
         '</div>' +
         '<div class="rs-label">' +
@@ -1505,11 +1550,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
     };
     /* §∅ — a refused usage buys no Usage subscore and no adherence verdict: both would
        grade the recording envelope under a label the registry defines as mask-on hours. */
-    if (!nm.usageReason) sub(nm.usageHours, ' h', 'Usage', 'usageHours', sev(4, 2, nm.usageHours));
-    sub(nm.largeLeakPct, '%', 'Large Leak', 'largeLeakPct', sev(2, 5, nm.largeLeakPct, true));
+    if (!nm.usageReason) sub(nm.usageHours, ' h', 'Usage', 'usageHours', bandOf('usageHours', nm.usageHours));
+    sub(nm.largeLeakPct, '%', 'Large Leak', 'largeLeakPct', bandOf('largeLeakPct', nm.largeLeakPct));
     sub(nm.medianPressure, '', 'Med. Pressure', 'medianPressure', 'neutral');
-    if (cross && cross.oximetryAvailable && cross.odi != null) sub(cross.odi, '/h', 'ODI', 'odi', sev(5, 15, cross.odi, true));
-    else sub(nm.centralIndex, '/h', 'Central', 'centralIndex', sev(5, 10, nm.centralIndex, true));
+    if (cross && cross.oximetryAvailable && cross.odi != null) sub(cross.odi, '/h', 'ODI', 'odi', bandOf('odi', cross.odi));
+    else sub(nm.centralIndex, '/h', 'Central', 'centralIndex', bandOf('centralIndex', nm.centralIndex));
 
     var chips = '';
     if (nm.usageReason) {
@@ -1521,8 +1566,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
       chips += '<div class="readiness-zone-chip ' + (compOk ? 'ok' : 'warn') + '">' + (compOk ? '✓ ≥4 h compliant' : '⚠ under 4 h') + '</div>';
     }
     if (nm.periodicBreathingPct != null) {
-      var pbC = nm.periodicBreathingPct < 2 ? 'ok' : nm.periodicBreathingPct < 10 ? 'warn' : 'bad';
-      chips += '<div class="readiness-zone-chip ' + pbC + '">' + evBadge('periodicBreathingPct') + 'Periodic breathing ' + fnum(nm.periodicBreathingPct, 1) + '%</div>';
+      var pbC = bandOf('periodicBreathingPct', nm.periodicBreathingPct);
+      chips += '<div class="readiness-zone-chip ' + pbC + '">' + evBadge('periodicBreathingPct') + 'Periodic breathing ' + fband('periodicBreathingPct', nm.periodicBreathingPct, 1) + '%</div>';
     }
     if (nm.obstructiveIndex != null && nm.centralIndex != null)
       chips +=
@@ -1531,11 +1576,11 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '">' +
         evBadge('obstructiveIndex') +
         'OA ' +
-        fnum(nm.obstructiveIndex, 1) +
+        fband('obstructiveIndex', nm.obstructiveIndex, 1) +
         ' · ' +
         evBadge('centralIndex') +
         'CA ' +
-        fnum(nm.centralIndex, 1) +
+        fband('centralIndex', nm.centralIndex, 1) +
         '/h</div>';
 
     return (
@@ -1558,7 +1603,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       '<div class="readiness-score" style="color:' +
       css +
       '">' +
-      fnum(ahi, 1) +
+      fband('residualAHI', ahi, 1) +
       '</div>' +
       '<div class="readiness-tier">' +
       esc(tier) +
@@ -1789,7 +1834,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
     var m = e.meta,
       bits = [];
     if (e.impulse === 'periodic_breathing') {
-      if (m.totalSec != null) bits.push(m.totalSec + 's total');
+      if (m.durSec != null) bits.push(m.durSec + 's');
+      if (m.totalSec != null) bits.push(m.totalSec + 's total'); // an export written before CPAP-L5
       if (m.pct != null) bits.push(m.pct + '%');
     } else if (e.impulse === 'desat_event') {
       if (m.depthPct != null) bits.push('\u2212' + m.depthPct + '%');
@@ -1924,12 +1970,6 @@ import { CpapDsp } from './cpapdex-dsp.js';
       m = recent.metrics || {},
       recHours = recent.recording ? recent.recording.therapyHours : null;
 
-    function sev(v, good, warn, lowerBetter) {
-      if (v == null || !isFinite(v)) return '';
-      if (lowerBetter === false) return v >= good ? 'ok' : v >= warn ? 'warn' : 'bad';
-      return v <= good ? 'ok' : v <= warn ? 'warn' : 'bad';
-    }
-
     var h = '<section class="cpap-clinical" aria-label="Clinical summary (from export · review mode)">';
     // header
     h += '<div class="ccl-head">';
@@ -1955,15 +1995,14 @@ import { CpapDsp } from './cpapdex-dsp.js';
     }
     var ahi = m.residualAHI;
     if (ahi != null) {
-      var band =
-        ahi < 5 ? 'well controlled (AHI < 5)' : ahi < 15 ? 'mild residual events (AHI 5\u201315)' : ahi < 30 ? 'moderate residual events (AHI 15\u201330)' : 'severe residual events (AHI \u2265 30)';
-      finding('residualAHI', 'Latest night: residual AHI ' + fnum(ahi, 1) + '/hr \u2014 ' + band + '.');
+      var band = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
+      finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + '.');
     }
-    if (m.largeLeakPct != null && m.largeLeakPct > 5)
-      finding('largeLeakPct', 'Large-leak ' + fnum(m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
-    if (m.centralIndex != null && m.centralIndex > 5)
-      finding('centralIndex', 'Central apnea index ' + fnum(m.centralIndex, 1) + '/hr \u2014 elevated; treatment-emergent central apnea warrants clinical review.');
-    if (recHours != null && recHours < 4) finding('usageHours', 'Therapy ' + fnum(recHours, 1) + ' h \u2014 below the 4 h adherence threshold.');
+    if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
+      finding('largeLeakPct', 'Large-leak ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
+    if (m.centralIndex != null && bandOf('centralIndex', m.centralIndex) !== 'ok')
+      finding('centralIndex', 'Central apnea index ' + fband('centralIndex', m.centralIndex, 1) + '/hr \u2014 elevated; treatment-emergent central apnea warrants clinical review.');
+    if (recHours != null && recHours < 4) finding('usageHours', 'Therapy ' + fband('usageHours', recHours, 1) + ' h \u2014 below the 4 h adherence threshold.');
     if (findings.length)
       h +=
         '<div class="ccl-impression">' +
@@ -1974,7 +2013,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
           .join('<br>') +
         '</div>';
     else if (ahi != null)
-      h += '<div class="ccl-impression">' + evBadge('residualAHI') + esc('Latest night: residual AHI ' + fnum(ahi, 1) + '/hr — well controlled; leak and usage within range.') + '</div>';
+      h +=
+        '<div class="ccl-impression">' + evBadge('residualAHI') + esc('Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr — well controlled; leak and usage within range.') + '</div>';
     else h += '<div class="ccl-none">No summary metrics in this export.</div>';
 
     // KPIs — each carries an inline evidence badge (coverage mandate)
@@ -1996,15 +2036,16 @@ import { CpapDsp } from './cpapdex-dsp.js';
       );
     }
     h += '<div class="ccl-kpis">';
-    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fnum(m.residualAHI, 1) + '/hr', 'target < 5', sev(m.residualAHI, 5, 15));
-    if (m.obstructiveIndex != null) h += kpi('obstructiveIndex', 'Obstructive', fnum(m.obstructiveIndex, 1) + '/hr', 'OA/hr', sev(m.obstructiveIndex, 5, 15));
-    if (m.centralIndex != null) h += kpi('centralIndex', 'Central', fnum(m.centralIndex, 1) + '/hr', 'CA/hr', sev(m.centralIndex, 5, 10));
-    if (m.periodicBreathingPct != null) h += kpi('periodicBreathingPct', 'Periodic Breathing', fnum(m.periodicBreathingPct, 1) + '%', 'CSL spans', sev(m.periodicBreathingPct, 2, 10));
+    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5', bandOf('residualAHI', m.residualAHI));
+    if (m.obstructiveIndex != null) h += kpi('obstructiveIndex', 'Obstructive', fband('obstructiveIndex', m.obstructiveIndex, 1) + '/hr', 'OA/hr', bandOf('obstructiveIndex', m.obstructiveIndex));
+    if (m.centralIndex != null) h += kpi('centralIndex', 'Central', fband('centralIndex', m.centralIndex, 1) + '/hr', 'CA/hr', bandOf('centralIndex', m.centralIndex));
+    if (m.periodicBreathingPct != null)
+      h += kpi('periodicBreathingPct', 'Periodic Breathing', fband('periodicBreathingPct', m.periodicBreathingPct, 1) + '%', 'CSL spans', bandOf('periodicBreathingPct', m.periodicBreathingPct));
     /* Review mode renders the export's own stored values. The export carries BOTH figures, and
        this tile wears the `usageHours` badge, so it draws the mask-on one. When the export says
        mask-on went unmeasured, the value refuses and the sub names the envelope it does hold —
        the same shape the live page uses above. */
-    if (m.usageHours != null) h += kpi('usageHours', 'Usage Hours', fnum(m.usageHours, 1) + ' h', '\u2265 4 h mask-on', sev(m.usageHours, 4, 2, false));
+    if (m.usageHours != null) h += kpi('usageHours', 'Usage Hours', fband('usageHours', m.usageHours, 1) + ' h', '\u2265 4 h mask-on', bandOf('usageHours', m.usageHours));
     else if (recHours != null)
       h += kpi('usageHours', 'Usage Hours', '\u2014', (m.usageReason ? _cpReason(m.usageReason) : 'mask-on unmeasured') + ' \u00b7 ' + fnum(recHours, 1) + ' h recorded', 'neutral');
     if (m.medianPressure != null)
@@ -2016,17 +2057,17 @@ import { CpapDsp } from './cpapdex-dsp.js';
       h += kpi(
         'largeLeakPct',
         'Large Leak',
-        fnum(m.largeLeakPct, 1) + '%',
-        'median ' + (m.medianLeak != null ? fnum(m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
-        sev(m.largeLeakPct, 2, 5)
+        fband('largeLeakPct', m.largeLeakPct, 1) + '%',
+        'median ' + (m.medianLeak != null ? fband('medianLeak', m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
+        bandOf('largeLeakPct', m.largeLeakPct)
       );
     var oxi = (recent.oximetry || []).filter(function (o) {
       return o && o.available;
     })[0];
     if (oxi) {
-      if (oxi.odi != null) h += kpi('odi', 'ODI (3%)', fnum(oxi.odi, 1) + '/hr', 'SA2 lane', sev(oxi.odi, 5, 15));
-      if (oxi.t90Pct != null) h += kpi('t90Pct', 'T90', fnum(oxi.t90Pct, 1) + '%', 'below 90%', sev(oxi.t90Pct, 1, 5));
-      if (oxi.spo2Nadir != null) h += kpi('spo2Nadir', 'SpO\u2082 Nadir', fnum(oxi.spo2Nadir) + '%', 'lowest valid', sev(oxi.spo2Nadir, 90, 85, false));
+      if (oxi.odi != null) h += kpi('odi', 'ODI (3%)', fband('odi', oxi.odi, 1) + '/hr', 'SA2 lane', bandOf('odi', oxi.odi));
+      if (oxi.t90Pct != null) h += kpi('t90Pct', 'T90', fband('t90Pct', oxi.t90Pct, 1) + '%', 'below 90%', bandOf('t90Pct', oxi.t90Pct));
+      if (oxi.spo2Nadir != null) h += kpi('spo2Nadir', 'SpO\u2082 Nadir', fband('spo2Nadir', oxi.spo2Nadir, 0) + '%', 'lowest valid', bandOf('spo2Nadir', oxi.spo2Nadir));
     }
     h += '</div>';
 

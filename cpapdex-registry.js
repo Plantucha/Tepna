@@ -203,7 +203,7 @@
       goodDirection: 'up',
       depth: 'basic',
       evidence: 'validated',
-      cite: 'Nights ≥4 h / nights with a usage datum, over a 30 d window. CMS PAP adherence: ≥4 h on ≥70% of nights across any 90-day window'
+      cite: 'Nights ≥4 h / nights with a usage datum, over the last 30 calendar nights that end at the last loaded one; the recorded and calendar counts travel beside it. CMS PAP adherence: ≥4 h on ≥70% of nights across any 90-day window'
     },
     maskOnLatency: { label: 'Mask-On Latency', unit: 'min', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Time to first delivered pressure — direct' },
 
@@ -744,11 +744,69 @@
     return CPAP_GLOSSARY[abbr] || CPAP_GLOSSARY[String(abbr || '').toUpperCase()] || null;
   }
 
+  /* ONE BAND TABLE (GREBE-CPAP F1 to F3, JAY-CPAP-2, JAY-CPAP-3). The hero, the tiles, the clinical
+     summary, the Full Metrics table and the reference guide each held their own cuts, so an AHI of 12
+     had three names. Each surface reads these cuts now, and a test holds the guide to them.
+     `good` and `warn` are the two edges. A lower-is-better value is ok BELOW `good`; a `high` value is
+     ok AT or above it. So 5.00 events per hour is never "<5". A `range` value is ok from lo to hi.
+     A metric with no source for a cut (flow-limited %, snore %, RERA index) has no row and no colour. */
+  var CPAP_BANDS = {
+    residualAHI: { good: 5, warn: 15 },
+    obstructiveIndex: { good: 5, warn: 15 },
+    centralIndex: { good: 5, warn: 10 },
+    hypopneaIndex: { good: 5, warn: 15 },
+    periodicBreathingPct: { good: 2, warn: 10 },
+    usageHours: { good: 4, warn: 2, high: true },
+    compliancePct: { good: 70, warn: 50, high: true },
+    medianLeak: { good: 12, warn: 24 },
+    p95Leak: { good: 18, warn: 24 },
+    largeLeakPct: { good: 2, warn: 5 },
+    odi: { good: 5, warn: 15 },
+    t90Pct: { good: 1, warn: 5 },
+    spo2Nadir: { good: 90, warn: 85, high: true },
+    spo2Mean: { good: 94, warn: 92, high: true },
+    respRateMedian: { range: [12, 20], warnRange: [8, 24] }
+  };
+
+  /* ∅ an absent value has no band: `null < good` is true and would grade it ok. */
+  function bandOf(id, v) {
+    var b = CPAP_BANDS[id];
+    if (!b || typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    if (b.range) return v >= b.range[0] && v <= b.range[1] ? 'ok' : v >= b.warnRange[0] && v <= b.warnRange[1] ? 'warn' : 'bad';
+    if (b.high) return v >= b.good ? 'ok' : v >= b.warn ? 'warn' : 'bad';
+    return v < b.good ? 'ok' : v < b.warn ? 'warn' : 'bad';
+  }
+  /* The normal range as text, for the table. */
+  function normalOf(id) {
+    var b = CPAP_BANDS[id];
+    if (!b) return null;
+    return b.range ? b.range[0] + '–' + b.range[1] : (b.high ? '≥' : '<') + b.good;
+  }
+  /* A PRINTED VALUE SITS IN THE BAND THAT IT IS GRADED IN. 3.98 h printed "4.0 h" beside "under 4 h".
+     The number keeps `dec` decimals unless the rounding crosses an edge; it then takes the first
+     decimal that does not. The stored value is graded, so 3.98 h never becomes 4 h of use. */
+  function fmtBand(id, v, dec) {
+    if (typeof v !== 'number' || !isFinite(v)) return '—';
+    var want = bandOf(id, v);
+    for (var d = dec; d < 6; d++) if (bandOf(id, +v.toFixed(d)) === want) return v.toFixed(d);
+    return String(v);
+  }
+  /* The clinical AHI ladder, 5, 15 and 30 per hour. Red starts at 15 and covers the last two words. */
+  function ahiWord(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    return v < 5 ? 'well controlled (AHI < 5)' : v < 15 ? 'mild residual events (AHI 5–15)' : v < 30 ? 'moderate residual events (AHI 15–30)' : 'severe residual events (AHI ≥ 30)';
+  }
+
   global.CPAP_REGISTRY = CPAP_REGISTRY;
   global.CpapRegistry = {
     REGISTRY: CPAP_REGISTRY,
     ALIAS: CPAP_LABEL_ALIAS,
     WARNING: CPAP_WARNING,
+    BANDS: CPAP_BANDS,
+    bandOf: bandOf,
+    normalOf: normalOf,
+    fmtBand: fmtBand,
+    ahiWord: ahiWord,
     GLOSSARY: CPAP_GLOSSARY,
     glossary: glossary,
     idForLabel: idForLabel,
