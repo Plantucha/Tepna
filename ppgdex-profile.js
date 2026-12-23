@@ -196,15 +196,6 @@
     const d = lnrm - 3.4;
     return base * (1 + Math.max(-0.08, Math.min(0.08, d * 0.1)));
   }
-  /* The refusal bound of `ecgdex-profile.js`, for the same map: it saturates at 75.9 ms, so an rMSSD
-     that only artifact can give still read "Primed". The score is then absent, with a reason (§∅). */
-  const HRV_SCORE_RMSSD_MAX = 250;
-  function hrvScoreInRange(rm) {
-    return rm > 0 && rm <= HRV_SCORE_RMSSD_MAX;
-  }
-  function hrvScore(rm) {
-    return Math.round(Math.max(0, Math.min(100, 1.494 * rm - 13.37)));
-  }
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
   }
@@ -369,8 +360,6 @@
       vo2Personal: hrmaxValid || ageEntered(p),
       vo2gt: p.vo2gt > 0 ? p.vo2gt : null,
       cpapInUse: p.cpap,
-      hrvScore: rmOk && hrvScoreInRange(r.dispRm) ? hrvScore(r.dispRm) : null,
-      hrvScoreReason: rmOk && !hrvScoreInRange(r.dispRm) ? 'rmssd-out-of-range' : null,
       expRmssd: expectedRmssd(p.age),
       expRHR: expectedRHR(p.age),
       // The ONE field every age-relative surface reads (task 07). Published beside the two priors it
@@ -394,46 +383,24 @@
   function renderHero(r) {
     const wrap = $('heroWrap');
     if (!wrap) return;
-    const score = r.hrvScore,
-      p = r.profile;
-    let color, tier;
-    if (score == null) {
-      // §∅: no score is computed, so no tier is claimed. Before, a null score fell through every
-      // threshold to "Strained · prioritise rest", a verdict about a measurement that does not exist.
-      color = 'none';
-      // #18394 — the refusal names its own cause; "too few clean pulses" was wrong for noise beats.
-      tier =
-        r.hrvRefusal === 'no-pulse-contact'
-          ? 'No score · no pulse contact on the sensor'
-          : r.hrvScoreReason === 'rmssd-out-of-range'
-            ? 'No score · rMSSD is outside the range of the score (0 to ' + HRV_SCORE_RMSSD_MAX + ' ms)'
-            : 'No score · too few clean pulses for an rMSSD';
-    } else if (score >= 55) {
-      color = 'good';
-      tier = 'Primed · strong autonomic reserve';
-    } else if (score >= 45) {
-      color = 'good';
-      tier = 'Ready · balanced autonomic state';
-    } else if (score >= 33) {
-      color = 'warn';
-      tier = 'Moderate · recovery favoured';
-    } else {
-      color = 'bad';
-      tier = 'Strained · prioritise rest';
-    }
-    /* #18394 — ONE VERDICT. The DSP's `hrvLowConfidence` already said the whole-record HRV was
-       unreliable, and the hero still printed "Primed" in the good colour over it. A low-confidence
-       score keeps its number and loses its colour, and the tier says why it is not a verdict. */
-    if (score != null && r.hrvLowConfidence) {
-      color = 'none';
-      tier = 'Low confidence · ' + tier;
-    }
-    /* A record under 5 min keeps its score and takes no tier word (`gradeHold`). It comes last: the
-       short record is the stronger reason, and "Low confidence · Moderate" still printed a tier. */
+    /* THE HRV SCORE IS REMOVED (owner ruling 2026-12-23, board #19919). It was a linear map of rMSSD
+       onto 0 to 100 with four tier words, and no external source held the map or the cut points. The
+       hero now shows the measured rMSSD in ms. It prints no tier word. The colour is the one rule of
+       the rMSSD value against the age norm, and that rule needs an entered age. */
+    const p = r.profile;
+    const rm = Number.isFinite(r.dispRm) ? r.dispRm : null;
     const hold = gradeHold(r);
-    if (score != null && hold) {
-      color = 'none';
-      tier = 'Not graded · this record ' + hold;
+    let color = 'none',
+      tier;
+    if (rm == null) {
+      // #18394 — the refusal names its own cause; "too few clean pulses" was wrong for noise beats.
+      tier = r.hrvRefusal === 'no-pulse-contact' ? 'No rMSSD · no pulse contact on the sensor' : 'No rMSSD · too few clean pulses';
+    } else if (hold) tier = 'Not graded · this record ' + hold;
+    else if (r.hrvLowConfidence) tier = 'Low confidence · the whole-record HRV is not reliable';
+    else if (!r.ageEntered) tier = 'ms · not compared with an age norm';
+    else {
+      color = rm >= r.expRmssd ? 'good' : rm > r.expRmssd * 0.7 ? 'warn' : 'bad';
+      tier = 'ms · against ~' + r.expRmssd + ' ms typical for age ' + p.age;
     }
     const sdG = sdnnGrade(r);
     const css = color === 'none' ? 'var(--text2)' : color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
@@ -457,7 +424,6 @@
     ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR — validated against the device's own PP-intervals.</span>`;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
-      { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (hold || r.hrvLowConfidence || !r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
       /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
          that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
          The tile and the bench card show the same decimal. */
@@ -498,13 +464,13 @@
     wrap.classList.add('show');
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
-      `<div class="readiness-hero-label">ANS Readiness</div>` +
+      `<div class="readiness-hero-label">${typeof evBadge === 'function' ? evBadge('rMSSD') : ''}rMSSD · vagal HRV</div>` +
       /* #9465 defect 2, same class as the sidebar line: this printed `wrist` for every non-Muse
          recording, so a finger ring and a declared ankle both read as a wrist on the hero badge.
          It reads the one device helper now. The site WORD alone is enough on a badge this small;
          the device line above the hero carries the evidence and the reason. */
       `<div class="readiness-date-badge">${_siteBadge(r)} · ${durText(r)}</div>` +
-      `<div class="readiness-score" style="color:${css}">${score == null ? '—' : score}</div>` +
+      `<div class="readiness-score" style="color:${css}">${rm == null ? '—' : rm.toFixed(0)}</div>` +
       `<div class="readiness-tier">${tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
       `<div class="readiness-note">${ageNote}</div>` +
@@ -514,7 +480,7 @@
       srbNote = $('srbNote'),
       srb = $('sidebarReadinessBadge');
     if (srbScore) {
-      srbScore.textContent = score == null ? '—' : score;
+      srbScore.textContent = rm == null ? '—' : rm.toFixed(0);
       srbScore.style.setProperty('--srb-color', css);
     }
     if (srbNote) srbNote.textContent = tier.split(' · ')[0];

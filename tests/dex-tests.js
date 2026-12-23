@@ -152022,7 +152022,14 @@
       T.ok('the producer defines the ONE predicate beside the cascade', /function ageEntered\(p\)/.test(profSrc), 'predicate helper missing');
       T.ok('the hero note names the absence, never a blank line', /no age is entered, so the analysis ran on the population prior/.test(profSrc), 'the prior-note arm is missing');
       T.ok('…and it offers the remedy only where a measurement waits for it', /\(ratio == null \? '' : ' Enter your age/.test(profSrc), 'the remedy sentence is unconditional');
-      T.eq('both graded subscores fall to the neutral class when the age is a prior', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length, 2);
+      /* 2026-12-23 (board #19919): the rMSSD subscore left the grid, because the hero headline is the
+         rMSSD now. The headline takes a colour in one arm only, after the arm of the absent age. */
+      T.eq('the graded Pulse HR subscore falls to the neutral class when the age is a prior', (profSrc.match(/!r\.ageEntered \(?\s*\? 'neutral'/g) || []).length, 1);
+      T.ok(
+        'the rMSSD headline takes no colour when the age is a prior',
+        /else if \(!r\.ageEntered\) tier = 'ms · not compared with an age norm';\s*else \{\s*color = rm >= r\.expRmssd \? 'good' : rm > r\.expRmssd \* 0\.7 \? 'warn' : 'bad';/.test(profSrc),
+        'the headline colour is not behind the age arm'
+      );
       T.ok(
         'the derived-norms list calls the expectations a prior when nobody entered an age',
         (profSrc.match(/population prior · age not entered/g) || []).length === 2,
@@ -152138,16 +152145,17 @@
       T.eq('PPG · optical resting HR = round(dispHr)', pp.autoRHR, 55);
       T.approx('PPG · VO₂max base = 15.3·HRmax/RHR', pp.vo2base, 50.1, 0.05);
       T.approx('PPG · VO₂max HRV-adjusted', pp.vo2adj, 51.5, 0.05);
-      T.eq('PPG · HRV score = 1.494·rMSSD − 13.37', pp.hrvScore, 46);
+      /* The HRV Score of PpgDex is REMOVED (owner ruling 2026-12-23, board #19919). The record carries
+         no score key and no reason key at any rMSSD, and the module exports no score function. */
+      T.ok('PPG · the personalised record carries no HRV score key', !('hrvScore' in pp) && !('hrvScoreReason' in pp), JSON.stringify(Object.keys(pp)));
+      T.eq('PPG · the profile module exports no score function', typeof env.PPGProfile.hrvScore, 'undefined');
+      T.ok(
+        'PPG · no rMSSD brings the key back (250, 251, 0, absent)',
+        [250, 251, 0, null].every(function (rm) {
+          return !('hrvScore' in env.PPGProfile.personalize({ dispHr: 55, dispRm: rm, dispSd: 45 }));
+        })
+      );
       T.eq('PPG · age-expected rMSSD (age 40)', pp.expRmssd, 40);
-      var scoreAt = function (rm) {
-        var q = env.PPGProfile.personalize({ dispHr: 55, dispRm: rm, dispSd: 45 });
-        return JSON.stringify([q.hrvScore, q.hrvScoreReason]);
-      };
-      T.eq('PPG · an rMSSD of 250 ms still scores, with no reason', scoreAt(250), '[100,null]');
-      T.eq('PPG · an rMSSD above 250 ms gives no score, and says why', scoreAt(251), '[null,"rmssd-out-of-range"]');
-      T.eq('PPG · an rMSSD of 0 gives no score, and says why', scoreAt(0), '[null,"rmssd-out-of-range"]');
-      T.eq('PPG · an absent rMSSD gives no score and keeps its own cause', scoreAt(null), '[null,null]');
 
       // ── GlucoDex · type-1 on MDI · lab A1c 7.0 % (age 50) ────────────────────────────
       P._setStore(mk());
@@ -189933,23 +189941,11 @@
         );
       }
 
-      /* A6 :611 — the HRV-score ladder. Mutant: `>= 45` → `> 45`. Scores are integers, so 45 is an
-         ordinary value and not a measure-zero one; the top tier's floor moves up by a whole point. */
-      var a6 = site('A6', /l: 'HRV Score',[\s\S]*?s: (r\.hrvScore == null \|\| r\.hrvLowConfidence \? 'neutral' : r\.hrvScore >= 45 \? 'ok' : r\.hrvScore >= 33 \? 'warn' : 'bad')\s*\}/, 'r');
-      T.ok(
-        '🔴 A6 · an HRV score of exactly 45 is OK — the floor is inclusive and scores are integers',
-        a6.all(function (f) {
-          return f({ hrvScore: 45 }) === 'ok';
-        }),
-        JSON.stringify({ got: a6.one({ hrvScore: 45 }) })
-      );
-      T.ok(
-        'A6 · CONTROL · 44 warn · 33 warn · 32 bad · absent neutral',
-        a6.all(function (f) {
-          return f({ hrvScore: 44 }) === 'warn' && f({ hrvScore: 33 }) === 'warn' && f({ hrvScore: 32 }) === 'bad' && f({ hrvScore: null }) === 'neutral';
-        }),
-        JSON.stringify({ a: a6.one({ hrvScore: 44 }), b: a6.one({ hrvScore: 33 }), c: a6.one({ hrvScore: 32 }) })
-      );
+      /* A6 — the HRV-score ladder is REMOVED with the tile (owner ruling 2026-12-23, board #19919). The
+         leg holds the removal: no tile, no score read and no score label in the shipped app source. */
+      var a6Src = (env.sources && env.sources['ppgdex-app.js']) || '';
+      T.ok('A6 · the app source is readable', a6Src.length > 2000, String(a6Src.length));
+      T.eq('A6 · the app draws no HRV Score tile and reads no score', (a6Src.match(/l: 'HRV Score'|r\.hrvScore\b|hrvScoreReason/g) || []).length, 0);
 
       /* A7 :659 — the correction-rate ladder. Mutant: `< 5` → `<= 5`, moving the band boundary
          into the ok region while the printed percentage does not move. */

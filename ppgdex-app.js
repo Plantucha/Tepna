@@ -708,14 +708,8 @@ import { PPGUI } from './ppgdex-render.js';
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
-      /* #18394 — ONE VERDICT with the hero and the bench card: a refused record names the refusal, and a
-         low-confidence score keeps its number with a neutral grade, never a green one. */
-      {
-        l: 'HRV Score',
-        v: r.hrvScore != null ? r.hrvScore : '—',
-        sub: hrvVerdictSub || (r.hrvScoreReason === 'rmssd-out-of-range' ? 'no score · rMSSD out of range' : 'autonomic readiness'),
-        s: r.hrvScore == null || r.hrvLowConfidence ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad'
-      },
+      /* The HRV Score tile is removed (owner ruling 2026-12-23, board #19919). The rMSSD tile below
+         carries the one verdict of #18394: a refused record names the refusal. */
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
@@ -753,7 +747,7 @@ import { PPGUI } from './ppgdex-render.js';
       }
     ];
     // `gradeHold`: under 5 min the score and the rMSSD keep their values and take no grade.
-    if (hold) for (const it of items) if (it.l === 'HRV Score' || it.l === 'rMSSD') it.s = 'neutral';
+    if (hold) for (const it of items) if (it.l === 'rMSSD') it.s = 'neutral';
     if (r.morph) {
       items.push({ l: 'Rise time', v: r.morph.riseTimeMs == null ? '—' : r.morph.riseTimeMs + 'ms', sub: 'foot→systolic', s: 'neutral' });
       /* §∅ — THREE STATES, NOT TWO. `dicroticNotchPresent` reads true for a measured notch, false

@@ -17,7 +17,7 @@
                     motion-rejected %, % analyzable, correction %, mean SQI
      validated    : established HRV from PPI — rMSSD, SDNN, ln rMSSD, pNN50
      emerging     : device-dependent — dicrotic notch, augmentation index, CVHR index, DFA α1
-     experimental : PpgDex composite — HRV Score
+     experimental : (the HRV Score composite was REMOVED 2026-12-23, board #19919)
      heuristic    : population projections — VO₂max estimate (ANS age REMOVED
                     2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE ppgdex-render.js.
@@ -642,7 +642,6 @@
     },
 
     /* ── EXPERIMENTAL — PpgDex composite ───────────────────────────────────── */
-    hrvScore: { label: 'HRV Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'PpgDex autonomic-readiness composite — internal' },
 
     /* ── HEURISTIC — population projection / proxy ─────────────────────────── */
     /* ANS Age REMOVED 2026-06-21 (external-review WP-A) — a population age
@@ -748,7 +747,6 @@
     'total power': 'totalPower',
     sampen: 'sampEn',
     'sample entropy': 'sampEn',
-    'hrv score': 'hrvScore',
     'vo₂max est': 'vo2',
     'vo2max est': 'vo2',
     'est. vo₂max': 'vo2',
