@@ -395,18 +395,20 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
 
     The refusal is the signal to reconnect: once the Verity answers one control-point write with a
     GATT-layer error, every subsequent write on that link gets the same answer, so continuing on it
-    collects nothing but identical error strings. A command refused on two links in succession is the cause
-    itself: it goes into `commands_refused` and the plan goes on, or it takes every link that is left and
-    no later command is sent. `out` is updated as we go, so a run killed by an
+    collects nothing but identical error strings. A dead link refuses each command too, so a refusal
+    counts against a command only when that link took another command first. A refused command goes to the
+    end of the plan. When its turn comes again on a new link, the link first gets a control: a command that
+    the device took before. Two refusals that count put the command into `commands_refused`. `out` is updated as we go, so a run killed by an
     outer timeout still hands over everything collected up to that moment."""
     rows: list = []
     transcript: list = []
     refused: list = []
     skipped: list = []
-    # The commands not yet settled, next one first. A list that only gets shorter ends each loop by itself;
-    # an index advanced by hand does not.
-    todo = list(plan)
-    refused_at: set[int] = set()  # len(todo) at each refusal, which names one command
+    # The commands not yet settled, next one first, each with its place in the plan. The link budget ends
+    # the outer loop, and the inner one walks a copy.
+    todo = list(enumerate(plan))
+    against: dict[int, int] = {}  # place -> refusals that count, for each command refused at least once
+    control: list[bytes] = []  # the commands that the device took
     for link in range(max_links):
         if not todo:
             break
@@ -417,18 +419,25 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
         async with _client(dev, adapter) as client:
             cp = Control(client)
             await cp.start()
-            for name, label, mode, cmd in tuple(todo):
-                before = len(cp.errors)
-                reply = await cp.send(cmd)
-                if len(cp.errors) > before:
-                    if len(todo) in refused_at:
-                        skipped.append({"name": name, "label": label, "mode": mode, "cmd": cmd.hex()})
-                        todo.pop(0)
-                    else:
-                        refused_at.add(len(todo))
+            alive = False
+            if control and todo[0][0] in against:
+                await cp.send(control[0])
+                alive = not cp.errors
+            for place, (name, label, mode, cmd) in tuple(todo):
+                if cp.errors:
                     break  # link has gone deaf — take a new one
-                rows.append((name, label, mode, reply))
+                reply = await cp.send(cmd)
                 todo.pop(0)
+                if not cp.errors:
+                    rows.append((name, label, mode, reply))
+                    control.append(cmd)
+                    alive = True
+                    continue
+                against[place] = against.get(place, 0) + alive
+                if against[place] == 2:
+                    skipped.append({"name": name, "label": label, "mode": mode, "cmd": cmd.hex()})
+                else:
+                    todo.append((place, (name, label, mode, cmd)))
             transcript += cp.transcript
             refused += cp.errors
             out.update(
@@ -442,7 +451,7 @@ async def execute_plan(address: str, adapter: str | None, plan: list, out: dict,
                 }
             )
     if todo:
-        out.setdefault("sweep_note", f"{max_links} links used, {len(todo)} commands never sent")
+        out.setdefault("sweep_note", f"{max_links} links used, {len(todo)} commands with no verdict")
     # Identity LAST, on its OWN link. It is the least important thing here and the most destructive to
     # ask for: reading the Device Information Service is what dropped the link in the very first run.
     # Isolating it means a firmware string can never again cost a control-point answer, and gating it on
@@ -725,7 +734,7 @@ def main(argv=None) -> int:
     # A PARTIAL RUN IS A FAILED RUN. `sweep_error` used to leave the exit status at 0, so a sweep that
     # collected nothing at all reported success to the shell that ran it — the one signal an operator
     # actually reads.
-    return 1 if (res.get("error") or res.get("sweep_error")) else 0
+    return 1 if any(res.get(k) for k in ("error", "sweep_error", "sweep_note")) else 0
 
 
 if __name__ == "__main__":

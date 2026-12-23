@@ -840,12 +840,13 @@ def test_main_writes_the_json_and_reports_success(monkeypatch, capsys, tmp_path)
     assert "control_point" in capsys.readouterr().out
 
 
-def test_a_partial_sweep_exits_nonzero(monkeypatch, capsys):
+@pytest.mark.parametrize("partial", ["error", "sweep_error", "sweep_note"])
+def test_a_partial_sweep_exits_nonzero(monkeypatch, capsys, partial):
     """`sweep_error` used to leave the status at 0 — a run that collected nothing reported success to
     the shell, which is the one signal an operator actually reads."""
 
     async def fake(*a, **k):
-        return {"sweep_error": "link died"}
+        return {partial: "link died"}
 
     monkeypatch.setattr(probe, "run", fake)
     assert probe.main(["--address", "AA:BB"]) == 1
@@ -901,7 +902,8 @@ def test_a_sweep_that_never_progresses_gives_up_after_its_link_budget(monkeypatc
     assert rows == []
     assert out["commands_completed"] == "0/4"
     assert out["links_used"] == 3
-    assert out["sweep_note"] == "3 links used, 3 commands never sent"
+    assert out["sweep_note"] == "3 links used, 4 commands with no verdict"
+    assert out["commands_refused"] == []
 
 
 def test_only_the_first_frame_is_kept_as_the_sample_stamp(monkeypatch):
@@ -1190,6 +1192,39 @@ def test_U35_2_a_command_refused_on_one_link_only_is_not_called_refused(monkeypa
     assert (out["commands_refused"], out["commands_completed"]) == ([], "4/4")
 
 
+@pytest.mark.parametrize("answers", [[2, 0, 99], [0, 0, 99], [0, 2, 0, 99], [2, 0, 0, 99]])
+def test_U35_2_PLANT_a_dead_link_does_not_make_a_valid_command_refused(monkeypatch, answers):
+    """Each command is valid. A link that takes no command says nothing about the command it refuses."""
+    plan = probe.plan_sweep([0, 1, 2])
+    clients = [_FakeClient([b"\xf0\x05\x00"] * 40, refuse_after=n) for n in answers]
+    _links(monkeypatch, [*clients, _FakeClient()])
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, plan, out))
+    assert (out["commands_refused"], out["commands_completed"]) == ([], f"{len(plan)}/{len(plan)}")
+    assert out["links_used"] == len(answers)
+
+
+def test_U35_2_a_refusal_on_a_dead_link_does_not_count_toward_the_second_one(monkeypatch):
+    # Link 1 is dead at the first command. Link 2 takes the other three and goes deaf as that one returns.
+    links = [_FakeClient([b"\xf0\x05\x00"] * 9, refuse_after=n) for n in (0, 3, 9)]
+    _links(monkeypatch, [*links, _FakeClient()])
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, probe.plan_sweep([]), out))
+    assert (out["commands_refused"], out["commands_completed"], out["links_used"]) == ([], "4/4", 3)
+
+
+def test_U35_2_a_doubted_command_is_asked_again_only_after_a_control(monkeypatch):
+    plan = probe.plan_sweep([])
+    _patch_scan(monkeypatch, ["dev"] * 12)
+    monkeypatch.setattr(probe, "BleakClient", lambda dev, **kw: _Picky([plan[3][3]]))
+    out: dict = {}
+    _run(probe.execute_plan("AA:BB", None, plan, out))
+    # Link 1 takes three commands and refuses the fourth. Link 2 takes the control and refuses it again.
+    assert [t["sent"] for t in out["transcript"]] == [plan[i][3].hex() for i in (0, 1, 2, 3, 0, 3)]
+    assert (out["links_used"], len(out["commands_refused"])) == (2, 1)
+    assert list(out["control_point"]) == [p[0] for p in plan[:3]]
+
+
 def _links(monkeypatch, clients, found=None):
     """Hand `execute_plan` one client for each link, and record what it asks for."""
     asked, opened = [], []
@@ -1216,8 +1251,8 @@ def test_the_sweep_takes_each_link_to_the_named_device_and_keeps_each_transcript
     _run(probe.execute_plan("AA:BB", "hci1", plan, out))
     assert asked == ["AA:BB"] * 3
     assert opened == [("dev0", "hci1"), ("dev1", "hci1"), ("dev2", "hci1")]
-    # The second command goes out twice: refused on the first link, answered on the second.
-    assert [t["sent"] for t in out["transcript"]] == [plan[i][3].hex() for i in (0, 1, 1, 2, 3)]
+    # The second command goes out twice: refused on the first link, answered at the end of the second.
+    assert [t["sent"] for t in out["transcript"]] == [plan[i][3].hex() for i in (0, 1, 2, 3, 1)]
 
 
 def test_a_device_that_stops_advertising_still_gives_its_rows_and_its_identity(monkeypatch):
@@ -1241,9 +1276,9 @@ def test_an_identity_link_that_fails_names_its_error(monkeypatch):
 
 
 def test_the_sweep_takes_six_links_at_most_when_no_number_is_given(monkeypatch):
-    # Seven commands, one answered on each link: a seventh link would end the plan.
-    plan = (probe.plan_sweep([]) * 2)[:7]
-    _links(monkeypatch, [_FakeClient([b"\xf0\x05\x00"], refuse_after=1) for _ in range(9)])
+    # Thirteen commands, and each link takes two. Links 1 to 5 answer ten, and link 6 spends one on the control.
+    plan = (probe.plan_sweep([]) * 4)[:13]
+    _links(monkeypatch, [_FakeClient([b"\xf0\x05\x00"] * 2, refuse_after=2) for _ in range(9)])
     out: dict = {}
     _run(probe.execute_plan("AA:BB", None, plan, out))
-    assert (out["links_used"], out["commands_completed"]) == (6, "6/7")
+    assert (out["links_used"], out["commands_completed"]) == (6, "11/13")
