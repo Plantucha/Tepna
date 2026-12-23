@@ -545,8 +545,8 @@
      unjudged: too few deltas to tell a counter with resets from a clock.
      THE LIMIT OF THE GRID: it needs a float step far below 1 ns. An axis with a small origin has one. At
      8.5e11 ms (device time counted from the year 2000) the step is 122 ns, so each delta moves by up to
-     that much and the count on the grid spreads. A pure counter there reads 0.54 to 0.66 and stays
-     unjudged. That is a counter not found, and never a clock called drawn. */
+     that much and the count on the grid spreads. Pure counters there read 0.54 to 0.846, by their
+     period, and stay unjudged. That is a counter not found, and never a clock called drawn. */
   var CK_AXIS_DRAWN_GRID_SHARE = 0.85;
   /* The table above holds axes with 20 deltas or more, so the grid share judges no shorter one. */
   var CK_AXIS_DRAWN_GRID_MIN = 20;

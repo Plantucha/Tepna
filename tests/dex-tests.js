@@ -93163,6 +93163,16 @@
       T.ok('ANTI-VACUITY · the contact twins read a perfusion index far over the band', alt.perfusionIndex > 0.4 && phys.perfusionIndex > 0.4, alt.perfusionIndex + ' / ' + phys.perfusionIndex);
       T.ok('ANTI-VACUITY · the finger-off twin reads a perfusion index under the band, not null', off.perfusionIndex != null && off.perfusionIndex < 0.4, String(off.perfusionIndex));
       T.eq('the finger-off twin REFUSES with a named reason', off.hrvRefusal, 'no-pulse-contact');
+      T.eq('…and nobody judged the shape of its noise', off.hrvShapeViolation, null);
+      T.eq('CONTROL · the two contact twins have a judged shape', [alt.hrvShapeViolation, phys.hrvShapeViolation].join(' '), 'true false');
+      var shapeKey = function (r) {
+        var t = (P.buildNodeExport(r, { rich: true }).hrv || {}).time || {};
+        return Object.prototype.hasOwnProperty.call(t, 'shapeViolation') ? String(t.shapeViolation) : 'no key';
+      };
+      T.eq('the export says null, true and no key for the three twins', [off, alt, phys].map(shapeKey).join(' · '), 'null · true · no key');
+      /* The noise of a refused record can also break the shape limit. The flag of that record stays null. */
+      var offBad = Object.assign({}, off, { hrvShapeViolation: true });
+      T.eq('a refused record exports null and not true', shapeKey(offBad), 'null');
       T.ok(
         '…every whole-record HRV and rate field is null, never a number over noise (§∅)',
         [off.hr, off.dispHr, off.dispRm, off.dispSd, off.dispPn, off.rmssd, off.sdnn, off.pnn50, off.meanRR, off.sd1, off.sd2].every(function (v) {
