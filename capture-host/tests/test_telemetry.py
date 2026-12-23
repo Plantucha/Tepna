@@ -817,3 +817,25 @@ def test_a_declaration_of_one_stream_keeps_the_gap_of_another(monkeypatch):
     bus.register("acc_o2", "ACC (O2Ring)", "raw", 0, chans=3, device="Ring")
     push_after(9.0)
     assert _observed(bus) == {"n": 2, "medianS": 9.0, "p99S": 9.0, "maxS": 9.0}
+
+
+# ── the survivors of the mutation run on head b509df05d ─────────────────────────────────────────────
+def test_a_declared_stream_publishes_its_label_and_its_unit():
+    bus = telemetry.TelemetryBus()
+    bus.register("gyro_verity", "GYRO", "dps", 52, chans=3)
+    row = {r["key"]: r for r in bus.meta()}["gyro_verity"]
+    assert row["label"] == "GYRO"
+    assert row["unit"] == "dps"
+
+
+def test_an_unregistered_stream_has_no_last_push_when_it_is_declared_again(monkeypatch):
+    """The stall check reads the time of the last push. A stream that was dropped and declared again
+    has no push yet, so its health is the health of a stream that never pushed."""
+    bus, push_after = _gap_bus(monkeypatch)
+    push_after(0.0)
+    push_after(1.0)
+    bus.unregister("o2pletha")
+    _declare_again(bus)
+    monkeypatch.setattr(telemetry.time, "monotonic", lambda: 9000.0)
+    health = {r["key"]: r for r in bus.meta()}["o2pletha"]["health"]
+    assert health == "idle", "a last push from before the drop reads as a stall"
