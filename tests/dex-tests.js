@@ -112210,6 +112210,33 @@
         T.skip('queue-doctor core is wired into this lane', 'browser lane cannot import tools/queue-doctor.mjs');
         return;
       }
+      /* GitHub returns one rule for each ruleset that covers main. A PR is held on all of them. */
+      var RULE = function (names) {
+        return {
+          type: 'required_status_checks',
+          parameters: {
+            required_status_checks: names.map(function (n) {
+              return { context: n };
+            })
+          }
+        };
+      };
+      var TWO = function () {
+        return [RULE(['test', 'biome']), { type: 'deletion' }, RULE(['biome', 'secret-scan'])];
+      };
+      T.eq('the required contexts come from both rules', (env.qdRequired(TWO) || []).join(','), 'test,biome,secret-scan');
+      T.eq(
+        'a rule with no list of checks reads as unknown, not as a short list',
+        env.qdRequired(function () {
+          return [RULE(['test']), { type: 'required_status_checks' }];
+        }),
+        null
+      );
+      var unread = env.landRequired(function () {
+        return [RULE(['test']), { type: 'required_status_checks' }];
+      });
+      T.eq('land-pr calls the same input unreadable', unread.readable + ':' + unread.list.length, 'false:0');
+      T.eq('land-pr reads the contexts of both rules', env.landRequired(TWO).list.join(','), 'test,biome,secret-scan');
       var REQ = ['test', 'biome'];
       var NOW = 1755000000000;
       var GREEN = [
