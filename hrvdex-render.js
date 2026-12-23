@@ -536,6 +536,14 @@ const otrRank = (v) => (v == null || isNaN(v) ? null : v < OTR_CAUTION ? 0 : v <
 function hrvBaselineSub(n) {
   return Number.isFinite(n) ? 'vs 7d baseline · n=' + n : 'vs 7d baseline · no count';
 }
+/* Tern #20309, B1 — A Z OVER A FEW DAYS HAS NO GRADE. The SD of n earlier days is itself uncertain, so
+   on made-up stable days z falls below −1.5 in 0.22 of them at 2 days, 0.16 at 3, 0.13 at 4, 0.12 at 5
+   and 0.10 at 7. Below 5 days the value stays with its count, and it has no colour and no alert. The
+   tile, the alert, the chart and the table all read this one function. */
+const SDNN_Z_MIN_DAYS = 5;
+function hrvSdnnZGraded(r) {
+  return r.d_sdnn7_n >= SDNN_Z_MIN_DAYS && Number.isFinite(r.d_sdnn_z) ? r.d_sdnn_z : NaN;
+}
 /* ∅ HQ-1 (Tern batches 203 and 223) — the same rule for three more figures that showed a window and
    no count: the momentum chip and tile, the VO2 7-day tile and the SDNN z alert. `hrvCountSub` writes
    a caption and `hrvCountNote` writes the words for a sentence. With no count, each says so. */
@@ -645,7 +653,7 @@ function renderKPIs(rows) {
       label: 'SDNN Z-score',
       val: r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined,
       sub: hrvBaselineSub(r.d_sdnn7_n),
-      color: kgrade(r.d_sdnn_z, (x) => (x > -0.5 ? 'good' : x > -1.5 ? 'warn' : 'bad')),
+      color: kgrade(hrvSdnnZGraded(r), (x) => (x > -0.5 ? 'good' : x > -1.5 ? 'warn' : 'bad')),
       delta: null,
       unit: ''
     },
@@ -931,10 +939,10 @@ function _hrvProvenanceAlerts(rows) {
    label the metrics table already uses for this quantity (:1572), so the alert shows the same badge
    the table head shows and this file invents no grade. */
 /* ∅ — a Recovery Index alert names the baseline it compared against: the count of measured rMSSD
-   days in the 7-day window (`d_rmssd7_n`). Reduced coverage annotates, so the alert keeps its
+   days in the 7 days before the row (`d_ari_n`). Reduced coverage annotates, so the alert keeps its
    verdict and states its population. A row with no count adds nothing. */
 function _ariCoverage(r) {
-  const n = r && Number.isFinite(r.d_rmssd7_n) ? r.d_rmssd7_n : null;
+  const n = r && Number.isFinite(r.d_ari_n) ? r.d_ari_n : null;
   return n == null ? '' : ' (' + n + ' measured day' + (n === 1 ? '' : 's') + ' of 7)';
 }
 function renderAlerts(rows) {
@@ -986,7 +994,7 @@ function renderAlerts(rows) {
       icon: '📉',
       msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari != null ? r.d_ari.toFixed(2) : undefined}</strong> — rMSSD significantly below 7-day baseline${_ariCoverage(r)}. Rest day indicated.`
     });
-  if (r.d_sdnn_z < -1.5)
+  if (hrvSdnnZGraded(r) < -1.5)
     alerts.push({
       type: 'yellow',
       icon: '📊',
@@ -1282,7 +1290,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'SDNN Z-score',
       data: Sf((r) => r.d_sdnn_z),
       borderColor: rgba('blue', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_sdnn_z, (v) => (v < -1 ? rgba('red', 0.2) : rgba('blue', 0.1)))),
+      backgroundColor: rows.map((r) => hrvFillFor(hrvSdnnZGraded(r), (v) => (v < -1 ? rgba('red', 0.2) : rgba('blue', 0.1)))),
       fill: true
     },
     { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
@@ -1934,7 +1942,8 @@ const TABLE_COLS = [
   { key: 'd_vei', label: 'VEI', fmt: (v) => fmt2(v), color: (v) => (v > 0.45 ? 'green' : v > 0.3 ? 'yellow' : 'red') },
   { key: 'd_pti', label: 'PTI', fmt: (v) => fmt2(v) },
   { key: 'd_ari', label: 'Recov Index', fmt: (v) => fmt2(v), color: (v) => (v > 1.0 ? 'green' : v > 0.85 ? 'yellow' : 'red') },
-  { key: 'd_sdnn_z', label: 'SDNN Z', fmt: (v) => fmt2(v), color: (v) => (v > -0.5 ? 'green' : v > -1.5 ? 'yellow' : 'red') },
+  { key: 'd_ari_n', label: 'Recov Index n', fmt: (v) => fmt0(v) },
+  { key: 'd_sdnn_z', label: 'SDNN Z', fmt: (v) => fmt2(v), gradeBy: (r) => hrvSdnnZGraded(r), color: (v) => (v > -0.5 ? 'green' : v > -1.5 ? 'yellow' : 'red') },
   { key: 'd_stress_auc', label: 'Stress AUC 7d', fmt: (v) => fmt0(v) },
   // ∅ the AUC sums the window's MEASURED readings, so its coverage count travels beside it
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
@@ -2042,8 +2051,10 @@ function renderTable(rows) {
       (r) =>
         '<tr>' +
         TABLE_COLS.map((c) => {
-          const raw = r[c.key];
-          const displayed = c.fmt ? c.fmt(raw) : raw != null ? raw : '—';
+          const shown = r[c.key];
+          const displayed = c.fmt ? c.fmt(shown) : shown != null ? shown : '—';
+          // A column may take its grade from the row, such as the days behind the SDNN z. The value prints.
+          const raw = c.gradeBy ? c.gradeBy(r) : shown;
           /* ∅ A NaN IS A `number`, SO THIS GATE LET THE TABLE PAINT EVERY ABSENCE. `typeof raw ===
              'number'` stopped a null and let NaN through, and every `d_*` producer in hrvdex-dsp.js
              answers NaN when its inputs were not measured. The ladder below then fell to its LAST
