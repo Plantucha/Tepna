@@ -1231,7 +1231,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       (lng.ahiTrend30d
         ? '<div class="kpi"><div class="kpi-val neutral">' +
           evBadge('residualAHI') +
-          fband('spo2Mean', lng.ahiTrend30d.mean, 1) +
+          fband('residualAHI', lng.ahiTrend30d.mean, 1) +
           '<span class="kpi-u">±' +
           fnum(lng.ahiTrend30d.sd, 1) +
           '</span></div><div class="kpi-label">' +

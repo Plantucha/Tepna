@@ -14,10 +14,12 @@
  * was measuring the clock, not the detectors.
  *
  * THE RE-RUN CANNOT BE THE SAME COMPARISON, and that is the first thing this tool establishes rather
- * than assumes. The device's PB export carries **exactly one event per night** with
+ * than assumes. An export written before CPAP-L5 carries **exactly one event per night** with
  * `meta.totalSec`/`meta.pct` — a NIGHTLY TOTAL, not located spans. There is nothing to overlap
  * against at episode resolution, with or without a corrected clock. So the episode question is not
- * "still open pending the offset"; it is unanswerable from this export, and saying so is the result.
+ * "still open pending the offset"; it is unanswerable from that export, and saying so is the result.
+ * A newer export has one event for each span: `meta.durSec` is the length of the span, and `meta.pct`
+ * is the share of its whole SESSION. This tool still compares nights only.
  *
  * What IS answerable is the question §1.1 actually cared about: OxyDex tells the user "CS pattern
  * likely — review CPAP pressure" on most nights while the machine scores PB on few. That is a
@@ -117,11 +119,15 @@ function pearson(x, y) {
 export function deviceNight(events) {
   const pb = (events || []).filter((e) => e && e.impulse === 'periodic_breathing');
   if (!pb.length) return { present: false, spans: 0, totalSec: 0, pct: 0 };
-  const all = (k) => {
-    const xs = pb.map((e) => e.meta && e.meta[k]);
-    return xs.every((v) => typeof v === 'number' && Number.isFinite(v)) ? xs.reduce((t, v) => t + v, 0) : null;
-  };
-  return { present: true, spans: pb.length, totalSec: all('totalSec'), pct: all('pct') };
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const sum = (xs) => (xs.every((v) => v !== null) ? xs.reduce((t, v) => t + v, 0) : null);
+  const dur = pb.map((e) => num(e.meta?.durSec));
+  const pcts = pb.map((e) => num(e.meta?.pct));
+  const totalSec = sum(pb.map((e, i) => dur[i] ?? num(e.meta?.totalSec)));
+  /* A span event repeats the share of its session, so the shares never add. Equal shares are the one
+     session's share. Different shares are two sessions, and an event does not name its session: null. */
+  const pct = dur.some((v) => v !== null) ? (pcts.every((v) => v === pcts[0]) ? pcts[0] : null) : sum(pcts);
+  return { present: true, spans: pb.length, totalSec, pct };
 }
 
 /* The 2x2 on PRESENCE. The burden correlation reads only nights where both fire AND the device burden
@@ -209,6 +215,14 @@ if (SELFTEST) {
   const two = deviceNight([ev({ totalSec: 600, pct: 5 }), ev({ totalSec: 300, pct: 2.5 })]);
   vck('602: a two-span night sums both spans', two.totalSec === 900 && two.pct === 7.5 && two.spans === 2, JSON.stringify(two));
   vck('602: one span without a burden nulls the night sum', deviceNight([ev({ totalSec: 600 }), ev({})]).totalSec === null);
+  const one = deviceNight([ev({ durSec: 120, pct: 4.2 }), ev({ durSec: 60, pct: 4.2 }), ev({ durSec: 30, pct: 4.2 })]);
+  vck('L5: three spans of one session add their lengths and keep the one share', one.totalSec === 210 && one.pct === 4.2 && one.spans === 3, JSON.stringify(one));
+  const sess = deviceNight([ev({ durSec: 120, pct: 4.2 }), ev({ durSec: 60, pct: 1.5 })]);
+  vck('L5: two sessions with different shares give a length and a null share', sess.totalSec === 180 && sess.pct === null, JSON.stringify(sess));
+  const old = deviceNight([ev({ totalSec: 900, pct: 3.1 })]);
+  vck('L5: one old event keeps its total and its share', old.totalSec === 900 && old.pct === 3.1, JSON.stringify(old));
+  const bare = deviceNight([ev({ durSec: 120, pct: 4.2 }), ev({ pct: 4.2 })]);
+  vck('L5: one span with no length nulls the night length', bare.totalSec === null && bare.pct === 4.2, JSON.stringify(bare));
   vck('602: CONTROL · a scored night with no PB event is the device zero', deviceNight([{ impulse: 'desat' }]).present === false && deviceNight([]).totalSec === 0);
   const pt = pbTable([
     { night: 'n1', oxyN: 2, devPresent: true, devSec: 600 },
@@ -475,10 +489,9 @@ if (AS_JSON) {
 
 console.log(`\npb-agreement — ${rows.length} paired night(s)`);
 printPopulation();
-console.log(`\nThe device exports PB as ONE event per night carrying meta.totalSec — a nightly TOTAL, not`);
-console.log(`located spans (${multiSpan} night(s) carried more than one). So an episode-by-episode overlap is`);
-console.log(`not possible from this export, with or without the ~38.28 min clock correction. This is the`);
-console.log(`night-level comparison instead, which the clock offset cannot affect.\n`);
+console.log(`\nAn older device export has ONE PB event per night with meta.totalSec, a nightly TOTAL and not a`);
+console.log(`located span. A newer one has an event for each span, with meta.durSec. ${multiSpan} night(s) carried more`);
+console.log(`than one event. This is the night-level comparison, which the clock offset cannot affect.\n`);
 console.log('                    OxyDex PB   OxyDex none');
 console.log(`  device PB          ${String(a).padEnd(11)} ${b}`);
 console.log(`  device none        ${String(c).padEnd(11)} ${d}`);

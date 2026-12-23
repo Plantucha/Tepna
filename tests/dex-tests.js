@@ -85170,6 +85170,21 @@
         2
       );
 
+      // The 30-day AHI tile prints an AHI by the AHI bands (Rook P2, board #20784)
+      var ahiTile = function (v) {
+        var l = nights([
+          [0, 6],
+          [1, 6]
+        ]);
+        l.forEach(function (n) {
+          n.metrics.residualAHI = v;
+        });
+        var h = CR.renderHistory(l);
+        return (/([\d.]+)<span class="kpi-u">±/.exec(h) || [])[1];
+      };
+      T.eq('F1 · the 30-day AHI mean never rounds onto an AHI edge', JSON.stringify([ahiTile(4.97), ahiTile(14.96)]), '["4.97","14.96"]');
+      T.eq('F1 · CONTROL · away from an edge it keeps one decimal', ahiTile(3.24), '3.2');
+
       // L3 — near-zero rates are not compared
       function v(a, o, n) {
         return F.ahiOdiVerdict(a, o, n).verdict;
