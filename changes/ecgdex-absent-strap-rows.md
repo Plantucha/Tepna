@@ -4,7 +4,7 @@ type: fixed
 brief: none
 ---
 
-ECGDex keeps the motion of a night in its true epochs when the strap file has absent rows. Before, each absent stretch moved all later motion, posture and chest breathing to an earlier time, and the last epochs of the night had no value.
+ECGDex keeps the motion of a night in its true epochs when the strap file has absent rows. Before, each absent stretch moved all later motion, posture and chest breathing to an earlier time. The last epochs of the night then had no value.
 
 The accelerometer rate now comes from the stamps and is not a whole number. A strap of 25.35 Hz read as 25 Hz, and that alone moved the end of a night. The breathing rate and the step rate of the strap use the same number, so they move by the same small share. The page and the export show the rate with two decimals. A strap that loses rows every few seconds keeps its true rate, so the covered share is also true. On a file with host stamps only, losses shorter than 0.5 seconds still lower the rate.
 
