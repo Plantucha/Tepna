@@ -87,8 +87,11 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"   # a manual dispatch always means "run it"
             exit 0
           fi
-          changed=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" \
-                                          "${{ github.event.pull_request.head.sha }}")
+          # BOTH NAMES OF A MOVED FILE, AND EACH NAME AS WRITTEN (board #19390 F2). With rename detection a
+          # moved file prints only its new name, so a watched file that left the watched set read as no
+          # change. With path quoting a name with a non-ASCII byte prints in octal and matches no pattern.
+          changed=$(git -c core.quotePath=false diff --name-only --no-renames "${{ github.event.pull_request.base.sha }}" \
+                                                                              "${{ github.event.pull_request.head.sha }}")
           echo "changed files:"; echo "$changed"
           # Pure-shell `case`, NOT grep. `grep -qv` is not portable enough to gate a required check on:
           # it returns the wrong exit status under ugrep (which is what `grep` resolves to on at least

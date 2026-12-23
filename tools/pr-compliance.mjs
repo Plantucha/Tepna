@@ -52,7 +52,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 
 const RULE0_RE = /^Rule 0:/m;
-const TRAILER_RE = /^Fleet-Session:\s*.+/m;
+/* `\s*` crossed the line end, so an EMPTY trailer passed whenever any text followed it (Rook #19342 N1).
+   The name must sit on the trailer's own line. */
+const TRAILER_RE = /^Fleet-Session:[ \t]*\S/m;
 const CORPUS_SENTENCE = 'computeHash moved — re-verification on the corpus owed before merge (tools/verify-fixtures.mjs on the rig)';
 // Code files: sources, not bundles, not docs. Bundles are verified by build.mjs --check.
 // .src.html files are sources (they generate the bundles); *.html bundles are not.
@@ -67,7 +69,7 @@ const BUNDLE_RE = /(^|\/)[A-Z][A-Za-z]*\.html$/;
    it, so a new check raises this or the verdict reads a negative `excluded` and refuses to validate. */
 export const ELIGIBLE_CHECKS = 10;
 
-const CLOSING_CITATION_RE = /\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+(?:https?:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:pull|issues)\/(\d+)|(?:[\w.-]+\/[\w.-]+)?#(\d+))/gi;
+const CLOSING_CITATION_RE = /\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+(?:https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:pull|issues)\/(\d+)|([\w.-]+\/[\w.-]+)?#(\d+))/gi;
 
 /**
  * Every closing-keyword citation in a body, with the line that carries it. PURE: it decides where a
@@ -75,7 +77,10 @@ const CLOSING_CITATION_RE = /\b(close[sd]?|fix(?:e[sd])?|resolve[sd]?)\b:?\s+(?:
  * caller, like `computeHashMoved`.
  *
  * @param {string} body
- * @returns {Array<{line: number, number: string, keyword: string, text: string}>}
+ * `repo` is the `owner/repo` the citation names, or null for a bare `#N`. GitHub acts on the NAMED
+ * repository, so the number alone is not the target (Finch #19286).
+ *
+ * @returns {Array<{line: number, number: string, repo: string|null, keyword: string, text: string}>}
  */
 export function citedClosures(body = '') {
   const out = [];
@@ -85,11 +90,17 @@ export function citedClosures(body = '') {
     CLOSING_CITATION_RE.lastIndex = 0;
     let m = CLOSING_CITATION_RE.exec(line);
     while (m) {
-      out.push({ line: i + 1, number: m[2] || m[3], keyword: m[1], text: line.trim().slice(0, 160) });
+      out.push({ line: i + 1, number: m[3] || m[5], repo: m[2] || m[4] || null, keyword: m[1], text: line.trim().slice(0, 160) });
       m = CLOSING_CITATION_RE.exec(line);
     }
   }
   return out;
+}
+
+/** The key a citation resolves under: the bare number for this repository, `owner/repo#N` for another. */
+export function closureKey(c, repo = null) {
+  const here = !c.repo || (typeof repo === 'string' && c.repo.toLowerCase() === repo.toLowerCase());
+  return here ? c.number : `${c.repo}#${c.number}`;
 }
 
 /**
@@ -122,7 +133,12 @@ export function extractVerdicts(body = '') {
         }
       }
     }
-    if (end === -1) break;
+    /* An unbalanced `{` in the prose never returns to depth 0. Stopping here hid every later verdict
+       (Finch #19285), so the scan goes on from the next brace. */
+    if (end === -1) {
+      i = body.indexOf('{', i + 1);
+      continue;
+    }
     let obj = null;
     try {
       obj = JSON.parse(body.slice(i, end + 1));
@@ -137,6 +153,113 @@ export function extractVerdicts(body = '') {
       i = body.indexOf('{', i + 1);
     }
   }
+  return out;
+}
+
+/**
+ * The 1-based line of each balanced `{…}` span that names the verdict schema and does NOT parse as
+ * JSON. `extractVerdicts` skips such a span, so a quoted verdict with one trailing comma was not judged
+ * at all (Rook #19342 F3). A span must carry the `"schema": "tepna.verdict/1"` pair to count, so prose
+ * braces stay out. PURE.
+ *
+ * @param {string} body
+ * @returns {number[]}
+ */
+export function brokenVerdicts(body = '') {
+  const out = [];
+  let i = body.indexOf('{');
+  while (i !== -1) {
+    let depth = 0;
+    let inStr = false;
+    let end = -1;
+    for (let j = i; j < body.length; j += 1) {
+      const c = body[j];
+      if (inStr) {
+        if (c === '\\') j += 1;
+        else if (c === '"') inStr = false;
+      } else if (c === '"') inStr = true;
+      else if (c === '{') depth += 1;
+      else if (c === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          end = j;
+          break;
+        }
+      }
+    }
+    if (end !== -1) {
+      const span = body.slice(i, end + 1);
+      let parsed = true;
+      try {
+        JSON.parse(span);
+      } catch {
+        parsed = false;
+      }
+      if (parsed) {
+        i = body.indexOf('{', end + 1);
+        continue;
+      }
+      if (/"schema"\s*:\s*"tepna\.verdict\/1"/.test(span)) {
+        out.push(body.slice(0, i).split('\n').length);
+        i = body.indexOf('{', end + 1);
+        continue;
+      }
+    }
+    i = body.indexOf('{', i + 1);
+  }
+  return out;
+}
+
+/* The functions that ARE the compute projection. Check 3 looked for a function named `computeHash`,
+   and the tree holds none: the regex wanted a space or `(` after the name, so it never matched
+   `computeHashFromText` or `computeHashFromInline` (Finch #19284). The selftest asserts that each
+   file below still defines its function, so a rename reds here and does not blind the check again. */
+export const COMPUTE_HASH_FUNCTIONS = [
+  { file: 'manifest-gate.js', name: 'computeHashFromText' },
+  { file: 'tools/build-core.js', name: 'computeHashFromInline' }
+];
+const COMPUTE_HASH_DEF_RE = /function\s+computeHash\w*\s*\(|\bcomputeHash\w*\s*[=:]\s*(?:async\s*)?(?:function\b|\()/;
+
+/**
+ * The 1-based `[start, end]` line range of every `computeHash*` function in a source text. PURE.
+ *
+ * @param {string} text
+ * @returns {Array<[number, number]>}
+ */
+export function computeHashRanges(text = '') {
+  const lines = text.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!COMPUTE_HASH_DEF_RE.test(lines[i])) continue;
+    let depth = 0;
+    let opened = false;
+    for (let j = i; j < lines.length; j += 1) {
+      for (const ch of lines[j]) {
+        if (ch === '{') {
+          depth += 1;
+          opened = true;
+        } else if (ch === '}') depth -= 1;
+      }
+      if (opened && depth <= 0) {
+        out.push([i + 1, j + 1]);
+        i = j;
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The checks that could not look, named. Check 7 and check 10 each read `null` when their input could
+ * not be read, and the gate then printed PASS over 9 checks (Rook #19342 F1). A check that could not
+ * look is not a pass: the caller exits 2. Check 6 keeps its written trade — one network fault must
+ * not red every PR — and is not in this list. PURE.
+ */
+export function unexaminedChecks({ base = null, files = null, newDocs = null, buildOutputs = null }) {
+  const out = [];
+  if (base && files && newDocs === null) out.push('new-doc-writing-rules: the Markdown files this PR adds could not be read');
+  if (files && buildOutputs === null) out.push('no-build-outputs: tools/rebase-safe.mjs --build-outputs gave no list');
   return out;
 }
 
@@ -198,7 +321,9 @@ export function checkCompliance({
   freshness = null,
   buildOutputs = null,
   headRef = null,
-  changesetText = null
+  changesetText = null,
+  addedFiles = null,
+  repo = null
 }) {
   const failures = [];
   const checked = [];
@@ -255,6 +380,10 @@ export function checkCompliance({
   if (newDocs) {
     checked.push('new-doc-writing-rules');
     for (const d of newDocs) {
+      /* THE POPULATION, as for the body above (Finch #19288): a new file whose prose sits in table
+         cells scored 0 findings over 0 lines. `checked` and `nonBlank` come from the caller's scan;
+         an entry without them keeps the older rule. */
+      if (d.checked === 0 && d.nonBlank > 0) failures.push(newDocUnread(d.path));
       if (!d.findings.length) continue;
       const named = d.findings
         .slice(0, 3)
@@ -275,12 +404,17 @@ export function checkCompliance({
     for (const c of citedClosures(body)) {
       /* A body closing ITSELF is exempt. Merging closes the PR anyway, and the residue-row rule
          prescribes exactly that phrasing for a row whose whole life is this PR. */
-      if (self && c.number === String(self)) continue;
-      const st = prStates[c.number];
+      /* A citation of ANOTHER repository resolves THERE (Finch #19286): GitHub acts on the named
+         repository, so this repository's state for the same number says nothing about the target. */
+      const key = closureKey(c, repo);
+      const here = key === c.number;
+      const name = here ? `#${c.number}` : key;
+      if (self && here && c.number === String(self)) continue;
+      const st = prStates[key];
       if (st === 'OPEN') {
-        failures.push(`line ${c.line} would close the still-open #${c.number} on merge — Kodiak squashes the body into the commit message. Reword as "the #${c.number} closure": "${c.text}"`);
+        failures.push(`line ${c.line} would close the still-open ${name} on merge — Kodiak squashes the body into the commit message. Reword as "the ${name} closure": "${c.text}"`);
       } else if (!st || st === 'UNKNOWN') {
-        failures.push(`line ${c.line} cites #${c.number} after the closing keyword "${c.keyword}", and that number does not resolve — reword so no keyword sits next to it: "${c.text}"`);
+        failures.push(`line ${c.line} cites ${name} after the closing keyword "${c.keyword}", and that number does not resolve — reword so no keyword sits next to it: "${c.text}"`);
       }
     }
   }
@@ -320,6 +454,8 @@ export function checkCompliance({
       else if (f.state === 'unresolved')
         failures.push(`${who} does not resolve to a commit in this repository — either a mistyped sha, or a commit a rebase or force-push dropped before CI cloned the branch. Re-run it on the head.`);
       else if (f.state === 'no-commit') failures.push(`${who} names no producedBy.commit, so this gate cannot tell which code it examined.`);
+      else if (f.state === 'unparsable')
+        failures.push(`line ${f.line} quotes a tepna.verdict/1 object that does not parse as JSON, so this gate cannot judge it. Quote the object as the tool printed it.`);
     }
   }
 
@@ -334,11 +470,20 @@ export function checkCompliance({
     /* Tern batch 109 A1: the NAME alone passed a 0-byte file. `changesetText` reads the blob at the
        head (null for a path the head does not carry, such as a deleted changeset). Omitted ⇒ the
        caller read no blob, and the name-only rule stays, so older callers keep their verdict. */
-    const named = files.filter((f) => f.startsWith('changes/') && f.endsWith('.md'));
+    /* ADDED, not merely in the diff (Finch #19287, Rook #19342 F4): one character in another PR's
+       unreleased changeset counted as this PR's changelog line. `addedFiles` is the `--diff-filter=A`
+       list, resolved by the caller. Omitted ⇒ the older rule over `files`, for callers without it. */
+    const isChangeset = (f) => f.startsWith('changes/') && f.endsWith('.md');
+    const named = (addedFiles || files).filter(isChangeset);
+    const edited = addedFiles ? files.filter((f) => isChangeset(f) && !addedFiles.includes(f)) : [];
     const changesetAdded = changesetText ? named.some((f) => changesetHasText(changesetText(f))) : named.length > 0;
     if (codeChanged && !changesetAdded)
       failures.push(
-        named.length && changesetText ? `code files changed, but no changes/ changeset in this diff carries text: ${named.join(', ')}` : 'code files changed but no changes/ changeset was added'
+        named.length && changesetText
+          ? `code files changed, but no changes/ changeset in this diff carries text: ${named.join(', ')}`
+          : edited.length
+            ? `code files changed, and this diff edits ${edited.join(', ')} but adds no changes/ changeset of its own`
+            : 'code files changed but no changes/ changeset was added'
       );
   }
   /* 10 · A BUILD OUTPUT IN THE DIFF — BLOCKING (GENERATED-OUT-OF-PRS §5.3 stage 4; advisory in stage 2).
@@ -547,7 +692,7 @@ export function selftest() {
   ok(!checkCompliance({ body: closer, files: null }).failures.length, '…and it does not fail either');
   // THE THREE REFERENCE FORMS GitHub acts on, all caught by the extractor.
   ok(citedClosures('closes owner/repo#12').length === 1, 'the cross-repo form owner/repo#N is a citation');
-  ok(citedClosures('resolved https://github.com/Plantucha/Tepna/pull/12')[0].number === '12', 'the full URL form is a citation');
+  ok(citedClosures('resolved https://github.com/acme/here/pull/12')[0].number === '12', 'the full URL form is a citation');
   ok(citedClosures('Fixes: #12')[0].number === '12', 'a colon after the keyword is still a citation');
   ok(citedClosures('fixed #1 and closes #2').length === 2, 'two citations on one line are both reported');
   ok(citedClosures('').length === 0, 'CONTROL: an empty body cites nothing');
@@ -638,6 +783,108 @@ export function selftest() {
     rmSync(repo, { recursive: true, force: true });
   }
 
+  /* ── THE PLANTS OF 2026-12-22 (board #19284 to #19288, #19342). Each leg below passed on main. ── */
+  ok(has(checkCompliance({ ...csBase, body: 'Rule 0: `doc-search "x"` → a.md\n\nFleet-Session:\n\nlater text' }), 'Fleet-Session'), 'N1: an empty trailer with later text fails');
+  ok(!has(checkCompliance({ ...csBase, body: good }), 'Fleet-Session'), 'N1 CONTROL: a named trailer passes');
+
+  const vq = '{"schema":"tepna.verdict/1","gate":"g","producedBy":{"commit":"abc1234"}}';
+  ok(extractVerdicts(`Use the {name} form, or a lone { here.\n\n${vq}`).length === 1, '#19285: an open brace in the prose does not hide the verdict after it');
+  ok(extractVerdicts(`${vq}\n\nA lone { here.`).length === 1, '#19285 CONTROL: an open brace after the verdict changes nothing');
+
+  const vBad = '{"schema": "tepna.verdict/1", "gate": "g", "producedBy": {"commit": "abc1234"},}';
+  ok(brokenVerdicts(`text\n\n${vBad}`).join() === '3', 'F3: a verdict with a trailing comma is named by its line');
+  ok(brokenVerdicts(`${vq}\n\nUse the {name} form, or a lone { here.`).length === 0, 'F3 CONTROL: a verdict that parses and prose braces are not broken verdicts');
+  ok(extractVerdicts(`${vBad}\n\n${vq}`).length === 1, 'F3: the verdict after a broken one is still read');
+  ok(
+    has(checkCompliance({ ...csBase, freshness: [{ gate: null, commit: null, state: 'unparsable', line: 3 }] }), 'line 3 quotes a tepna.verdict/1 object that does not parse'),
+    'F3: a broken verdict fails check 8'
+  );
+
+  for (const { file, name } of COMPUTE_HASH_FUNCTIONS) {
+    const text = readFileSync(join(ROOT, file), 'utf-8');
+    ok(new RegExp(`function\\s+${name}\\s*\\(`).test(text), `#19284: ${file} still defines ${name}`);
+    ok(
+      computeHashRanges(text).some(([a]) => text.split('\n')[a - 1].includes(name)),
+      `#19284: check 3 finds the body of ${name} in ${file}`
+    );
+  }
+  ok(
+    JSON.stringify(computeHashRanges('const a = 1;\nfunction computeHashFromText(t) {\n  if (t) {\n    return 1;\n  }\n  return 2;\n}\nfunction other() {}\n')) === '[[2,7]]',
+    '#19284: the range is the whole function'
+  );
+  ok(computeHashRanges('function other() {\n  return computeHashFromText(1);\n}\n').length === 0, '#19284 CONTROL: a call is not a definition');
+
+  const cross = citedClosures('This closes Plantucha/Klimbat#12.');
+  ok(cross.length === 1 && cross[0].repo === 'Plantucha/Klimbat' && closureKey(cross[0], 'acme/here') === 'Plantucha/Klimbat#12', '#19286: a citation keeps the repository it names');
+  ok(closureKey(citedClosures('closes https://github.com/Acme/Here/pull/12')[0], 'acme/here') === '12', '#19286: a URL of this repository resolves under the bare number');
+  ok(
+    has(
+      checkCompliance({ ...csBase, body: `${good}\n\nThis closes Plantucha/Klimbat#12.`, prStates: { 12: 'CLOSED', 'Plantucha/Klimbat#12': 'OPEN' }, repo: 'acme/here' }),
+      'still-open Plantucha/Klimbat#12'
+    ),
+    '#19286: a closed #12 here does not clear an open #12 in the named repository'
+  );
+  ok(
+    has(checkCompliance({ ...csBase, body: `${good}\n\nThis closes Plantucha/Klimbat#12.`, prStates: { 12: 'CLOSED' }, repo: 'acme/here' }), 'cites Plantucha/Klimbat#12'),
+    '#19286: a cross-repo citation that was not resolved there fails'
+  );
+  ok(
+    checkCompliance({ ...csBase, body: `${good}\n\nThis closes #12.`, prStates: { 12: 'CLOSED' }, repo: 'acme/here' }).failures.length === 0,
+    '#19286 CONTROL: a closed number of this repository passes'
+  );
+
+  const editedOld = { ...csBase, files: ['tools/x.mjs', 'changes/old.md'], addedFiles: [] };
+  ok(has(checkCompliance(editedOld), 'edits changes/old.md but adds no changes/ changeset of its own'), '#19287: an edit of an old changeset is not a changeset for this change');
+  ok(checkCompliance({ ...editedOld, files: ['tools/x.mjs', 'changes/old.md', 'changes/new.md'], addedFiles: ['changes/new.md'] }).failures.length === 0, '#19287 CONTROL: an added changeset passes');
+
+  ok(
+    has(checkCompliance({ ...csBase, newDocs: [{ path: 'briefs/T.md', findings: [], checked: 0, nonBlank: 3 }] }), 'examined 0 lines of the new file briefs/T.md'),
+    '#19288: a new file with 0 lines examined fails'
+  );
+  ok(checkCompliance({ ...csBase, newDocs: [{ path: 'briefs/T.md', findings: [], checked: 2, nonBlank: 3 }] }).failures.length === 0, '#19288 CONTROL: a new file with examined lines passes');
+  const tableDoc = newDocEntry('briefs/T.md', '| a | b |\n|---|---|\n| The gate was run by the tool. | x |\n', readGlossary());
+  ok(tableDoc.checked === 0 && tableDoc.nonBlank === 3, '#19288: the scan of a file in tables reports 0 lines examined of 3');
+  ok(newDocFailures([tableDoc]).length === 1, '#19288: the local arm refuses the same file');
+
+  ok(
+    unexaminedChecks({ base: 'a', files: ['x'], newDocs: null, buildOutputs: [] })
+      .join()
+      .startsWith('new-doc-writing-rules'),
+    'F1: check 7 with no list is named as unexamined'
+  );
+  ok(
+    unexaminedChecks({ base: 'a', files: ['x'], newDocs: [], buildOutputs: null })
+      .join()
+      .startsWith('no-build-outputs'),
+    'F1: check 10 with no list is named as unexamined'
+  );
+  ok(unexaminedChecks({ base: 'a', files: ['x'], newDocs: [], buildOutputs: [] }).length === 0, 'F1 CONTROL: two lists that were read name nothing');
+  ok(unexaminedChecks({ base: null, files: null, newDocs: null, buildOutputs: null }).length === 0, 'F1 CONTROL: with no diff the diff error is the failure');
+
+  /* F2 · THE NAMES, on a real repository: one name with a non-ASCII byte, one with shell characters. */
+  const repoZ = mkdtempSync(join(tmpdir(), 'pr-compliance-names-'));
+  try {
+    const gz = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { cwd: repoZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    gz('init', '-q', '-b', 'main');
+    mkdirSync(join(repoZ, 'tools'));
+    mkdirSync(join(repoZ, 'docs'));
+    writeFileSync(join(repoZ, 'tools/base.mjs'), '1\n');
+    gz('add', '--', 'tools/base.mjs');
+    gz('commit', '-q', '-m', 'base');
+    gz('checkout', '-q', '-b', 'pr');
+    const odd = ['tools/naïve.mjs', 'docs/cost-$(id)-"5".md'];
+    for (const f of odd) writeFileSync(join(repoZ, f), 'x\n');
+    gz('add', '--', ...odd);
+    gz('commit', '-q', '-m', 'pr');
+    const cf = changedFiles('main', 'pr', { cwd: repoZ });
+    ok(odd.every((f) => cf.all.includes(f)) && odd.every((f) => cf.added.includes(f)), 'F2: a non-ASCII name and a name with shell characters come back as written');
+    ok(has(checkCompliance({ ...csBase, files: cf.all, addedFiles: cf.added }), 'no changes/ changeset was added'), 'F2: tools/naïve.mjs is a code file, so it needs a changeset');
+  } catch (e) {
+    ok(false, `the names fixture ran: ${e.message}`);
+  } finally {
+    rmSync(repoZ, { recursive: true, force: true });
+  }
+
   const line = fail.length ? `pr-compliance selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -672,10 +919,40 @@ function verdictOf({ status, failures, checked, reason, advisories = [] }) {
 /** The PR's own change set: from the merge base of `base` and `head` to `head` (three dots). */
 export const prRange = (base, head) => `${base}...${head}`;
 
+/** The words for a new file that the writing rules could not read (0 lines examined of a non-empty file). */
+export function newDocUnread(path) {
+  return `the writing rules examined 0 lines of the new file ${path} — prose in a table cell, a quote or a code fence is not read (tools/ste-lint.mjs §scan), so 0 findings here means nothing was checked. Move the prose out of the table.`;
+}
+
+/** One check-7 entry: the findings, and the population the scan examined. */
+export function newDocEntry(path, text, glossary) {
+  return { path, findings: steFindings(text, glossary), checked: steScan(text).checked, nonBlank: text.split('\n').filter((l) => l.trim()).length };
+}
+
+/* `git` with an ARGUMENT LIST, never a shell line. A path went into a shell string, so a quote in a
+   name broke the call and a `$(…)` in a name would run (Rook #19342 F2). */
+function git(args, opts = {}) {
+  return execFileSync('git', args, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024, ...opts });
+}
+
+/**
+ * The PR's file list and the files it ADDS, read with `-z`. Without `-z` git prints a path that holds
+ * a non-ASCII byte in quotes with octal escapes, and no rule here matched that form: `tools/naïve.mjs`
+ * was not a code file (Rook #19342 F2).
+ *
+ * @returns {{all: string[], added: string[]}}
+ */
+export function changedFiles(base, head, opts = {}) {
+  const range = prRange(base, head);
+  const z = (out) => out.split('\0').filter(Boolean);
+  return { all: z(git(['diff', '--name-only', '-z', range], opts)), added: z(git(['diff', '--diff-filter=A', '--name-only', '-z', range], opts)) };
+}
+
 /** The failures check 7 reports for a list of `{path, findings}` — the same words the PR run uses. */
 export function newDocFailures(docs) {
   const out = [];
   for (const d of docs) {
+    if (d.checked === 0 && d.nonBlank > 0) out.push(newDocUnread(d.path));
     if (!d.findings.length) continue;
     const named = d.findings
       .slice(0, 3)
@@ -711,7 +988,7 @@ export function localNewDocs(run = sh, read = (p) => readFileSync(p, 'utf-8')) {
     } catch {
       continue; // added on the branch, then deleted in the tree: the next commit does not carry it
     }
-    out.push({ path, findings: steFindings(text, glossary) });
+    out.push(newDocEntry(path, text, glossary));
   }
   return out;
 }
@@ -766,12 +1043,11 @@ function main() {
      deleted changesets read as new, and the check reported 50 findings against text the PR never
      touched. */
   let files = null;
+  let added = null;
   let diffError = null;
   if (base) {
     try {
-      files = sh(`git diff --name-only ${prRange(base, head)}`)
-        .split('\n')
-        .filter(Boolean);
+      ({ all: files, added } = changedFiles(base, head));
     } catch {
       diffError = `cannot diff ${prRange(base, head)}`;
     }
@@ -785,8 +1061,8 @@ function main() {
       // The gate scripts themselves reference computeHash by design; they never move it.
       if (f === 'tools/pr-compliance.mjs') continue;
       try {
-        const diff = sh(`git diff ${prRange(base, head)} -U0 -- ${f}`);
-        // Parse diff hunks to get changed line numbers in the NEW file
+        const diff = git(['diff', prRange(base, head), '-U0', '--', f]);
+        // The changed line numbers in the NEW file.
         const hunks = [];
         let newLine = 0;
         for (const line of diff.split('\n')) {
@@ -799,52 +1075,30 @@ function main() {
             hunks.push(newLine);
             newLine++;
           } else if (line.startsWith('-') && !line.startsWith('---')) {
-            // Deletion doesn't advance newLine
+            // A deletion does not advance newLine, but it sits AT newLine in the new file.
+            hunks.push(newLine);
           } else if (!line.startsWith('\\')) {
             newLine++;
           }
         }
         if (!hunks.length) continue;
 
-        // Find computeHash function body range in the NEW file
-        const content = sh(`git show ${head}:${f}`);
-        const lines = content.split('\n');
-        let funcStart = -1,
-          funcEnd = -1,
-          braceDepth = 0,
-          inFunc = false;
-        for (let i = 0; i < lines.length; i++) {
-          const l = lines[i];
-          if (!inFunc && /function\s+computeHash[\s(]|computeHash\s*=\s*(async\s*)?\(/.test(l)) {
-            inFunc = true;
-            funcStart = i + 1; // 1-based
-            braceDepth = (l.match(/{/g) || []).length - (l.match(/}/g) || []).length;
-            if (braceDepth === 0 && l.includes('{')) {
-              // Single-line function or brace on next line — keep scanning
-            }
-            continue;
-          }
-          if (inFunc) {
-            braceDepth += (l.match(/{/g) || []).length - (l.match(/}/g) || []).length;
-            if (braceDepth <= 0 && l.includes('}')) {
-              funcEnd = i + 1;
-              break;
-            }
-          }
+        // Every computeHash* function range in the NEW file; a changed line inside one is a move.
+        let ranges = [];
+        try {
+          ranges = computeHashRanges(git(['show', `${head}:${f}`]));
+        } catch {
+          ranges = []; // the head does not carry the file: the definition-line rule below reads the diff
         }
-        // If we found the function, check if any changed line is inside it
-        if (funcStart > 0 && funcEnd > 0) {
-          if (hunks.some((ln) => ln >= funcStart && ln <= funcEnd)) {
-            computeHashMoved = true;
-            break;
-          }
-        } else {
-          // Fallback: old regex for definition-line changes (function might be deleted)
-          const changedLines = diff.split('\n').filter((l) => l.startsWith('+') || l.startsWith('-'));
-          if (changedLines.some((l) => /function\s+computeHash|computeHash\s*=\s*(async\s*)?\(|computeHash\s*\(.*\)\s*{/.test(l))) {
-            computeHashMoved = true;
-            break;
-          }
+        if (ranges.some(([a, b]) => hunks.some((ln) => ln >= a && ln <= b))) {
+          computeHashMoved = true;
+          break;
+        }
+        // A definition line that was added or deleted (the function may be gone from the head).
+        const changedLines = diff.split('\n').filter((l) => (l.startsWith('+') && !l.startsWith('+++')) || (l.startsWith('-') && !l.startsWith('---')));
+        if (changedLines.some((l) => COMPUTE_HASH_DEF_RE.test(l))) {
+          computeHashMoved = true;
+          break;
         }
       } catch {
         /* ignore per-file errors */
@@ -855,13 +1109,10 @@ function main() {
   /* CHECK 7's POPULATION: the Markdown files this PR ADDS (`--diff-filter=A`, so a rename or an edit
      of an old file is not in it), each read whole at the head. */
   let newDocs = null;
-  if (base && files) {
+  if (base && files && added) {
     try {
       const glossary = readGlossary();
-      newDocs = sh(`git diff --diff-filter=A --name-only ${prRange(base, head)}`)
-        .split('\n')
-        .filter((f) => f.endsWith('.md'))
-        .map((path) => ({ path, findings: steFindings(sh(`git show ${head}:"${path}"`), glossary) }));
+      newDocs = added.filter((f) => f.endsWith('.md')).map((path) => newDocEntry(path, git(['show', `${head}:${path}`]), glossary));
     } catch {
       newDocs = null;
     }
@@ -881,9 +1132,13 @@ function main() {
   const cited = citedClosures(body);
   let prStates = {};
   let resolverNote = null;
-  for (const n of [...new Set(cited.map((c) => c.number))]) {
+  const thisRepo = process.env.GITHUB_REPOSITORY || null;
+  const targets = new Map(cited.map((c) => [closureKey(c, thisRepo), c]));
+  for (const [n, c] of targets) {
     try {
-      prStates[n] = sh(`gh api repos/{owner}/{repo}/issues/${n} --jq .state`).toUpperCase() === 'OPEN' ? 'OPEN' : 'CLOSED';
+      const where = n === c.number ? 'repos/{owner}/{repo}' : `repos/${c.repo}`;
+      const state = execFileSync('gh', ['api', `${where}/issues/${c.number}`, '--jq', '.state'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+      prStates[n] = state.toUpperCase() === 'OPEN' ? 'OPEN' : 'CLOSED';
     } catch (e) {
       const msg = String(e?.stderr || e?.message || '').split('\n')[0];
       if (/404|Not Found/i.test(msg)) {
@@ -905,6 +1160,7 @@ function main() {
   if (files && base) {
     freshness = [];
     const mine = new Set(files);
+    for (const line of brokenVerdicts(body)) freshness.push({ gate: null, commit: null, state: 'unparsable', line });
     for (const v of extractVerdicts(body)) {
       if (!v.commit) {
         freshness.push({ ...v, state: 'no-commit' });
@@ -940,8 +1196,8 @@ function main() {
         freshness.push({ ...v, state: 'foreign' });
         continue;
       }
-      const moved = sh(`git diff --name-only ${full}..${head}`)
-        .split('\n')
+      const moved = git(['diff', '--name-only', '-z', `${full}..${head}`])
+        .split('\0')
         .filter((f) => f && mine.has(f) && !f.endsWith('.md'));
       freshness.push({ ...v, state: moved.length ? 'stale' : 'fresh', moved });
     }
@@ -994,6 +1250,8 @@ function main() {
     freshness,
     buildOutputs,
     headRef: process.env.PR_HEAD_REF || null,
+    addedFiles: added,
+    repo: thisRepo,
     changesetText: (f) => {
       try {
         return execFileSync('git', ['show', `${head}:${f}`], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -1003,10 +1261,18 @@ function main() {
     }
   });
   if (diffError) failures.push(diffError);
-  const status = failures.length ? 'FAIL' : 'PASS';
+  /* A CHECK THAT COULD NOT LOOK IS NOT A PASS (Rook #19342 F1). A failure still wins: it is a fact
+     about this PR. With no failure and a blind check the gate exits 2, the code for "it could not
+     look", and names the check. */
+  const blind = unexaminedChecks({ base, files, newDocs, buildOutputs });
+  const status = failures.length ? 'FAIL' : blind.length ? 'UNDERPOWERED' : 'PASS';
+  const blindReason = `${blind.length} check(s) could not look: ${blind.join('; ')}`;
 
   if (asJson) {
-    process.stdout.write(`${JSON.stringify(verdictOf({ status, failures, checked, advisories }), null, 1)}\n`);
+    process.stdout.write(`${JSON.stringify(verdictOf({ status, failures, checked, advisories, reason: status === 'UNDERPOWERED' ? blindReason : undefined }), null, 1)}\n`);
+  } else if (status === 'UNDERPOWERED') {
+    if (resolverNote) console.error(`pr-compliance: ${resolverNote}`);
+    console.error(`pr-compliance: ⏱ UNEXAMINED — ${blindReason}. The ${checked.length} check(s) that ran found no failure; exit 2 means the gate could not look.`);
   } else if (failures.length) {
     if (resolverNote) console.error(`pr-compliance: ${resolverNote}`);
     console.error('pr-compliance: FAIL');
@@ -1016,7 +1282,7 @@ function main() {
     console.log(`pr-compliance: ✓ PASS — ${checked.length} check(s) evaluated: ${checked.join(', ')}`);
   }
   if (!asJson) for (const a of advisories) console.log(`  ⚠ advisory: ${a}`);
-  return status === 'FAIL' ? 1 : 0;
+  return status === 'FAIL' ? 1 : status === 'UNDERPOWERED' ? 2 : 0;
 }
 
 /* ENTRY GUARD. Without it this line runs on IMPORT: the whole gate executes against the importer's

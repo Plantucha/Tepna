@@ -62,15 +62,27 @@ jobs:
       - name: Has a guarded file moved on main since this branch left it?
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           set -uo pipefail
           git fetch -q origin "$BASE_REF"
 
-          base="$(git merge-base HEAD "origin/$BASE_REF")" || {
+          # THE HEAD OF THE PR, NEVER THE CHECKOUT (board #19390 F1). On `pull_request` the checkout is
+          # the merge commit `refs/pull/N/merge`, and its first parent is the tip of the base branch.
+          # `git merge-base HEAD origin/main` was thus the tip of main, so the second diff below was
+          # main against main and was always empty. Measured 2026-12-22: 12 of the 12 newest green
+          # runs print "0 moved on main". The step now reads the head commit of the PR from the event.
+          # With no PR in the event (`merge_group`, a manual run) the checkout is the only head.
+          head="${PR_HEAD:-HEAD}"
+          [ -n "${PR_HEAD:-}" ] || echo "::notice::no PR head in this event, so the checkout is the head. On a merge commit the base is its own tip, and no file can read as moved."
+          git cat-file -e "$head^{commit}" 2>/dev/null || {
+            echo "::error::the head commit $head is not in this clone, so nothing was compared"; exit 1; }
+
+          base="$(git merge-base "$head" "origin/$BASE_REF")" || {
             echo "::notice::no merge-base against origin/$BASE_REF — nothing to compare"; exit 0; }
 
           # Files THIS PR touches, and files that landed on the base branch since we forked.
-          git diff --name-only "$base"...HEAD                  | sort -u > /tmp/mine.txt
+          git diff --name-only "$base" "$head"                 | sort -u > /tmp/mine.txt
           git diff --name-only "$base" "origin/$BASE_REF"      | sort -u > /tmp/theirs.txt
 
           # GUARDED SET — prose where a clean auto-merge is the danger. Kept identical to
