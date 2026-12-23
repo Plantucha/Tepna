@@ -87,7 +87,7 @@ DEVICE_ZONE_MIN = -240
 # or a rule behind them change, and each harvest then rewrites every companion of a lower generation.
 # The schema string did not move with the layout, so 326 of 343 companions on the box stayed in the first
 # one, with a constant zone that nobody measured. A companion with no `generation` is older than 1.
-GENERATION = 1
+GENERATION = 2  # 2: the anchor window reaches past the end of the therapy (`_window_end`)
 # A civil zone is a multiple of 15 min (UTC+5:45 and UTC+12:45 are real), from UTC−12 to UTC+14.
 ZONE_GRID_MIN = 15
 ZONE_LO_MIN = -12 * 60
@@ -102,11 +102,15 @@ ZONE_TOL_S = 60.0
 ONSET_WITNESS_S = 120.0
 # An anchor this near in host time gives the device reading at the start. The RTC walks ~4 ppm.
 ANCHOR_REACH_S = as11_clock.ENVELOPE_WINDOW_S
-# The anchor window: the night's EDF starts, padded on each side. The detector takes anchors only
+# The anchor window: the night's EDF starts, padded on each side (`_window_end` for the late side). The detector takes anchors only
 # while the stream is idle, so a night's own anchors sit BEFORE and AFTER its therapy. The RTC walks
 # ~4 ppm (#9613: +1292 → +1306 s over 38 days), so 6 h of pad adds under 0.1 s of spread, and the
 # envelope's own window is 12 h for the same reason (`as11_clock.ENVELOPE_WINDOW_S`).
 PAD_S = 6 * 3600.0
+# The pad after the END of the therapy. The detector polls every ~30 s, so the first hour of idle time
+# holds the night's after-therapy anchors. It stays short on purpose: a consumer gives a session to the
+# night whose window covers its start, and a 6 h pad here would reach a nap of the next afternoon.
+END_PAD_S = 3600.0
 
 _EDF = re.compile(r"^(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})_[A-Za-z0-9]+\.edf$")
 _STAMP = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?$")
@@ -151,6 +155,18 @@ def edf_device_end(names, zone_min: float, spans) -> float | None:
             return None
         ends.append(start + span)
     return max(ends) if ends else None
+
+
+def _window_end(names, zone_min: float, spans, pad_s: float) -> float:
+    """Where the anchor window closes, in device-epoch seconds. PURE. `names` holds a stamped EDF.
+
+    `pad_s` after the last START, or `END_PAD_S` after the last END where that is later. With the start
+    alone, one 8 h recording closed its window 2 h before its own end: every after-therapy anchor stayed
+    out, and a night whose only anchors came after the therapy read `no-anchors-in-window`. When a span
+    is unread the end is unknown, so the start stands and `hostZoneReason` names the unread span."""
+    last = edf_device_starts(names, zone_min)[-1] + pad_s
+    end = edf_device_end(names, zone_min, spans)
+    return last if end is None else max(last, end + END_PAD_S)
 
 
 def edf_span_s(path: str) -> float | None:
@@ -423,11 +439,11 @@ def night_companion(
     }
     newest = max((d for _, d in anchors), default=None)
     if zone_min is None:
-        if newest is None or newest < civil[-1] - ZONE_LO_MIN * 60.0 + pad_s:
+        if newest is None or newest < _window_end(edf_names, 0, edf_spans, pad_s) - ZONE_LO_MIN * 60.0:
             return None
         return doc
     starts = edf_device_starts(edf_names, zone_min)
-    lo, hi = starts[0] - pad_s, starts[-1] + pad_s
+    lo, hi = starts[0] - pad_s, _window_end(edf_names, zone_min, edf_spans, pad_s)
     if newest is None or newest < hi:
         return None
     scoped = [(h, d) for h, d in anchors if lo <= d <= hi]
