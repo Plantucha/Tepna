@@ -209,7 +209,7 @@
     pss: { label: 'PSS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in short segments' },
     pas: { label: 'PAS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in alternation segments' },
 
-    /* ── EXPERIMENTAL — Welltory-style / PulseDex composites ───────────────── */
+    /* ── EXPERIMENTAL — PulseDex composites ───────────────── */
     coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'PulseDex-native coherence — internal composite' },
     rmssdVsBaseline: {
       label: 'rMSSD vs baseline',

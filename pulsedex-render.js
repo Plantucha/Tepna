@@ -530,7 +530,7 @@ function renderTable(r) {
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
+    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Internal estimate from rMSSD / SDNN'],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
       'ANS PSNS',
@@ -724,7 +724,8 @@ function wtRowObj(r) {
   return {
     Date: iso,
     Time: iso,
-    // The `WT_NOT_OURS` columns stay empty: PulseDex has none of those scores (#19919, #19931).
+    // This object has no key for the `WT_NOT_OURS` columns, so `exportCSV` writes an empty cell for each:
+    // PulseDex has none of those scores (#19919, #19931). The list itself governs the page table only.
     // The header keeps them, because the page appends rows to a vendor log that has both columns.
     'ANS balance(SNS)': r.sns,
     'ANS balance(PSNS)': r.psns,

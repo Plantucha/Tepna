@@ -131658,7 +131658,7 @@
       var resOld = PD.loadOwnExport(oldExp);
       T.ok('#20245 · an old export with `energy` and `focus` still loads', !!(resOld && resOld.ok === true && resOld.reviewMode === true), resOld ? 'reason=' + (resOld.reason || '—') : 'no result');
       var oldSum = (resOld && resOld.elements && resOld.elements[0] && resOld.elements[0].summary) || {};
-      T.eq('#20245 · …and the reload shows the stored values unchanged', [oldSum.energy, oldSum.focus], [37, 57]);
+      T.eq('#20245 · …and the reload keeps the stored values unchanged', [oldSum.energy, oldSum.focus], [37, 57]);
       T.eq(
         '#20245 · CONTROL · a new export has neither field',
         ['energy', 'focus'].filter((k) => k in (pristine.summary || {})),
@@ -177914,6 +177914,28 @@
             T.ok('#19919 control · the made-up record computes', made && made.hrv && made.hrv.time.rmssd > 0, JSON.stringify(made && made.hrv).slice(0, 200));
             T.eq('#19919 · the export holds no HRV Score and no Stress', ['stress', 'hrvScore', 'hrvScoreReason'].filter((k) => k in made.summary).join(' '), '');
             T.eq('#19919 · the registry holds neither entry', ['hrvScore', 'stress', 'recovery', 'recovIndex'].filter((k) => k in (env.PULSE_REGISTRY || {})).join(' '), '');
+
+            // ── #19931 · Energy, Focus, EFC Readiness and Focus Effic left the node ──
+            T.eq('#19931 · the registry holds none of the four', ['energy', 'focus', 'efc', 'fe'].filter((k) => k in (env.PULSE_REGISTRY || {})).join(' '), '');
+            /* The result carries a value under each old key and the log has both vendor columns, so a row,
+               a tile or a CSV key that comes back has something to print. */
+            var PLANT = { energy: 37, focus: 57, efc: 63, fe: 71, stress: 72, hrvScore: 41 };
+            Q.sb.welltoryData = { header: ['Date', 'rMSSD', 'SDNN', 'Energy(HRV)', 'Focus'], rows: [['2026-06-01 07:00', 40, 50, 37, 57]] };
+            var pOld = page(PLANT);
+            Q.sb.welltoryData = null;
+            T.ok('#19931 control · the page with the vendor log drew its tiles and its table', pOld.tile('SDNN') === 'good' && !!pOld.row('Coherence'), pOld.kpi.slice(0, 300));
+            T.eq(
+              '#19931 · the hero, the tiles and the table name none of the four',
+              (pOld.hero + pOld.kpi + Q.sb.__summaryRows.map((x) => '>' + x[0] + '<').join('')).match(/>\s*(Energy|Focus|EFC)[^<]*</g),
+              null
+            );
+            // The CSV cell is empty because the row object has no key. `WT_NOT_OURS` governs the page table only.
+            Q.sb.__r = absent(Object.assign({}, GOOD, PLANT));
+            T.eq(
+              '#19931 · the CSV row has no key for a vendor score, and it has its own columns',
+              Q.run('var __o = wtRowObj(__r); WT_NOT_OURS.length + " " + WT_NOT_OURS.filter(function (h) { return h in __o; }).join() + " " + ("rMSSD" in __o)'),
+              '4  true'
+            );
 
             // ── #19919 · Recovery and Recov Index are one entry, over the loaded log only ──
             var LOG = function (rms) {
