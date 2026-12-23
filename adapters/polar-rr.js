@@ -38,7 +38,7 @@
          evidence of an RR stream. Without this veto a real H10 *_ACC.txt scored 0.6 here, won by default
          (nothing outranks it — unlike *_ECG.txt, which polar-h10-ecg outranks), and its Z-axis gravity
          rail (~973 mg) landed inside PulseDex's 300–2000 ms interval window: a gravity vector was
-         analyzed as a heart recording (HR 61.9 bpm, "overnight", stress 100, 36 stress_peak events).
+         analyzed as a heart recording (HR 61.9 bpm, "overnight", stress 100, 36 `stress_peak` events, which PulseDex no longer has).
          Veto by stream name AND by declared unit, so a renamed file is still refused. */
       if (/_(ACC|MAGN?|GYRO?|PPG|ECG)\b/i.test(name)) return 0;
       if (/\[\s*(mg|g|dps|uv|µv|nt|gauss)\s*\]/i.test(head)) return 0; // a declared NON-interval unit

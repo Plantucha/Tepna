@@ -417,7 +417,7 @@
   // pulsedex-registry.js) so the Integrator Longitudinal view BADGES the crossnight trend/coupling
   // cards (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a COVERAGE-MANDATE
   // gap). Tiers mirror the registry exactly: rMSSD/SDNN/ln rMSSD/Baevsky SI validated · Pulse HR
-  // measured · DFA α1 emerging · Stress/HRV Score experimental.
+  // measured · DFA α1 emerging.
   // REGISTRY-PROJECTION Phase 2 (array-node residue): hoisted to module scope + exported as PULSE_DEFS
   // below so `registry-defs-parity` can gate it against PULSE_REGISTRY. It was function-local, which is
   // why that gate could only ⊘ SKIP. Read-only here — CrossNightEnvelope.build never mutates it.
@@ -426,8 +426,6 @@
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (s) => s.dispSd },
     { id: 'lnRMSSD', label: 'ln rMSSD', unit: '', goodDirection: 'up', evidence: 'validated', get: (s) => s.lnrmssd },
     { id: 'hr', label: 'Pulse HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (s) => s.dispHr },
-    { id: 'stress', label: 'Stress', unit: '', goodDirection: 'down', evidence: 'experimental', get: (s) => s.stress },
-    { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (s) => s.hrv },
     { id: 'dfaAlpha1', label: 'DFA α1', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => s.dfa1 },
     // MET-8b — the long-term exponent trends beside α1. A stored row from before it carries no `dfa2`.
     { id: 'dfaAlpha2', label: 'DFA α2', unit: '', goodDirection: 'up', evidence: 'emerging', get: (s) => (s.dfa2 == null ? null : s.dfa2) },

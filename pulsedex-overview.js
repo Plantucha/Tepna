@@ -18,10 +18,9 @@ const _triCls = (g) => (g === 'ok' ? 'good' : g);
    concatenation hands it the STRING "null", which its own null test cannot catch. And a grade written as a bare
    comparison reads an absence as a BAND: `null < 150` is true, so a refused Baevsky SI graded
    GOOD, and an absent artifact share came out green as well. Measured over the seven unguarded
-   tiles: 2 green, 2 red, 3 amber, and `_kd` plus the explicit arms below return `neutral` for
-   all seven. `_kc` rises, `_kd` falls; both take the null first. */
+   tiles: 2 green, 2 red, 3 amber, and `pdBand`, `_kc` and the explicit arms below return
+   `neutral` for all seven. `pdBand` holds the limits; `_kc` is for a tile with none there. */
 const _kc = (v, good, warn) => (v == null ? 'neutral' : v > good ? 'good' : v > warn ? 'warn' : 'bad');
-const _kd = (v, good, warn) => (v == null ? 'neutral' : v < good ? 'good' : v < warn ? 'warn' : 'bad');
 const _kn = (v) => (v == null ? null : v + '');
 
 // ── profile inputs ───────────────────────────────────────────────────────────
@@ -113,8 +112,6 @@ function pxHistory() {
   const idx = (n) => H.indexOf(n);
   const iRm = idx('rMSSD'),
     iSd = idx('SDNN'),
-    iHrv = idx('HRV Score'),
-    iSt = idx('Stress(HRV)'),
     iEn = idx('Energy(HRV)'),
     iDt = idx('Date') >= 0 ? idx('Date') : idx('Time');
   // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row (DEEP-AUDIT-II
@@ -138,8 +135,6 @@ function pxHistory() {
         date: p ? new Date(p.tMs) : null,
         rmssd: parseFloat(r[iRm]),
         sdnn: parseFloat(r[iSd]),
-        hrv: parseFloat(r[iHrv]),
-        stress: parseFloat(r[iSt]),
         energy: parseFloat(r[iEn])
       };
     })
@@ -183,12 +178,6 @@ const pxSpanTxt = (rws) => {
   const d = pxSpanDays(rws);
   return d == null ? rws.length + ' meas' : d + 'd';
 };
-const pxMedian = (a) => {
-  if (!a.length) return 0;
-  const s = [...a].sort((x, y) => x - y),
-    n = s.length;
-  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
-};
 
 /* PX-3 (Tern batch 197 M2) — THE MOMENTUM FITS lnRMSSD AGAINST THE STAMP. It fitted against the row
    index after a filter, so the index stood for neither the night nor the day, and several rows in one
@@ -214,71 +203,57 @@ const pxMomentum = (rws) => {
   return { slopePerDay: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
 };
 
-// ── HERO: ANS Readiness ───────────────────────────────────────────────────────
+/* ONE RATIO, ONE NAME (owner 2026-12-23, #19919). The hero called it "Recovery" and the tile "Recov
+   Index", over two copies of the arithmetic. It is the rMSSD of this reading over the mean rMSSD of the
+   last 7 rows of the loaded log. With no log there is no baseline, so there is no value. The late/early
+   ratio of one recording is a different quantity, and it no longer stands under this name.
+   ∅ A row that measured no rMSSD is not a row of 0 ms: only the measured rows count, at least 3 of them,
+   and `short` names the count when a row dropped out. */
+const pxVsBaseline = (r, hist) => {
+  const r7 = hist ? hist.rows.slice(-7) : [];
+  const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
+  const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
+  if (r.dispRm == null || !(rm7m > 0)) return { v: null, sub: 'needs 3 measurements in the log' };
+  return { v: +(r.dispRm / rm7m).toFixed(2), sub: '>1.05 = above ' + pxSpanTxt(r7) + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '') };
+};
+const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
+
+// ── HERO: rMSSD ───────────────────────────────────────────────────────────────
+/* The hero showed the HRV Score and a training advice that read that score alone. The owner removed the
+   score (2026-12-23, #19919), so the advice has no input. The card shows the measured rMSSD, its badge and
+   its band, and it gives no advice. */
 function renderHeroPx(r) {
   const wrap = document.getElementById('heroWrap');
   if (!wrap || !r) return;
-  const score = r.hrv;
-  /* ∅ A refused whole record (`hrvReason`, `pulsedex-app.js`) leaves no HRV score, and the ladder
-     below read a null as its bottom rung. "Strained · Prioritise rest" is a VERDICT, and absence
-     earns none. */
-  const _noScore = score == null || !isFinite(score);
-  let color, tier;
-  if (_noScore) {
-    color = 'neutral';
-    /* The tier NAMES the fault, and the faults are different (PU-1): a clock reason means the
-       record is not one continuous stretch, `ectopic-run` means it is, but one run of beats in it
-       could not be corrected, and `zero-variance` (142 F1) means every interval is the same number.
-       A token this layer does not know falls through to the clock sentence no longer: the generic
-       line names the token and claims nothing about the record. */
-    tier =
-      r.hrvReason === 'ectopic-run'
-        ? 'Not scored · runs of flagged beats hold too much of the recording'
-        : r.hrvReason === 'zero-variance'
-          ? 'Not scored · every interval in this reading is the same number'
-          : r.hrvReason === 'clock-seam' || r.hrvReason === 'record-discontinuous'
-            ? 'Not scored · the recording is not one continuous stretch'
-            : 'Not scored · ' + String(r.hrvReason || 'no score was published');
-  } else if (score >= 55) {
-    color = 'good';
-    tier = 'Primed · Peak readiness';
-  } else if (score >= 45) {
-    color = 'good';
-    tier = 'Ready · Train as planned';
-  } else if (score >= 33) {
-    color = 'warn';
-    tier = 'Moderate · Keep it easy';
-  } else {
-    color = 'bad';
-    tier = 'Strained · Prioritise rest';
-  }
+  const rm = r.dispRm;
+  /* ∅ A refused whole record (`hrvReason`, `pulsedex-app.js`) has no rMSSD, and absence earns no band. */
+  const _noValue = rm == null || !isFinite(rm);
+  const hold = pdGradeHold(r);
+  const band = _noValue || hold ? 'neutral' : pdBand('rmssd', rm);
+  const color = band === 'ok' ? 'good' : band;
+  /* The tier NAMES the fault, and the faults are different (PU-1). `pdNotScored` owns both the tier
+     and the sentence under it, so the two cannot name different causes (368 B1). */
+  const refusal = _noValue ? pdNotScored(r.hrvReason) : null;
+  const tier = refusal ? refusal.tier : hold ? hold.tier : 'Reference band ' + pdNorm('rmssd') + ' ms';
   const cssColor = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text3)' : 'var(--status-concern)';
 
   const hist = pxHistory();
-  // recovery index = today's rMSSD vs the mean of the last 7 MEASUREMENTS, which need not span 7 days
-  let ari = null;
-  if (hist) {
-    const last7 = hist.rows.slice(-7).map((x) => x.rmssd);
-    if (last7.length >= 3 && r.dispRm != null) ari = +(r.dispRm / pxMean(last7)).toFixed(2);
-  }
+  const vsBase = pxVsBaseline(r, hist);
 
-  let note;
-  if (_noScore) note = 'A clock seam splits this recording, so no whole-record readiness score stands. The 5-min windows clear of the seam keep their own values.';
-  else if (score >= 55) note = 'Strong parasympathetic recovery — a green light for higher-intensity training.';
-  else if (score >= 45) note = 'Balanced autonomic state — proceed with your planned training load.';
-  else if (score >= 33) note = 'HRV is around or below baseline — favour easy aerobic work and recovery today.';
-  else note = 'Marked autonomic strain — prioritise rest, sleep and downregulation.';
+  const note = refusal
+    ? refusal.note
+    : hold
+      ? 'The numbers stand, but the bands do not apply to this reading: ' + hold.note + '.'
+      : 'Beat-to-beat variability of this reading. Compare it with your own earlier readings, taken at the same time of day.';
 
   const subs = [
-    { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (v > 35 ? 'ok' : v > 20 ? 'warn' : 'bad') },
-    { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
-    { v: r.stress, fmt: (v) => v.toFixed(0), label: 'Stress', cls: (v) => (v < 45 ? 'ok' : v < 65 ? 'warn' : 'bad') },
-    { v: ari, fmt: (v) => v.toFixed(2), label: 'Recovery', cls: (v) => (v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad') }
+    { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => pdBand('sdnn', v) },
+    { v: vsBase.v, fmt: (v) => v.toFixed(2), label: 'rMSSD vs baseline', cls: pxVsBaselineBand }
   ];
   let subsHtml = '';
   subs.forEach((s) => {
     if (s.v == null || isNaN(s.v)) return;
-    subsHtml += `<div class="readiness-subscore"><div class="rs-val ${s.cls(s.v)}">${evBadge(s.label)}${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
+    subsHtml += `<div class="readiness-subscore"><div class="rs-val ${hold ? 'neutral' : s.cls(s.v)}">${evBadge(s.label)}${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
   });
 
   // trend chips from history
@@ -305,36 +280,27 @@ function renderHeroPx(r) {
   wrap.classList.add('show');
   wrap.innerHTML =
     `<div class="readiness-hero" style="--readiness-color:${escapeHTML(cssColor)}">` +
-    `<div class="readiness-hero-label">ANS Readiness</div>` +
+    `<div class="readiness-hero-label">rMSSD</div>` +
     (dateStr ? `<div class="readiness-date-badge">${escapeHTML(dateStr)} · ${escapeHTML(r.modeLabel || '')}</div>` : '') +
-    `<div class="readiness-score" style="color:${cssColor}">${score != null ? score.toFixed(0) : '—'}</div>` +
+    `<div class="readiness-score" style="color:${cssColor}">${_noValue ? '—' : rm.toFixed(0) + ' ms'}</div>` +
     `<div class="readiness-tier">${tier}</div>` +
     (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
     `<div class="readiness-note">${note}</div>` +
-    /* PZ-1 (257 F3) — THE SCORE STATES THE SHARE OF BEATS THE CLEANER WROTE. A score over a night
-       with a fifth of its beats corrected read exactly like a score over a clean night. The line
+    /* PZ-1 (257 F3) — THE HERO STATES THE SHARE OF BEATS THE CLEANER WROTE. A value over a night
+       with a fifth of its beats corrected read exactly like a value over a clean night. The line
        is absent when no step measured the share (§∅), and the registry disc sits before its label. */
     (typeof r.artifactPct === 'number' && isFinite(r.artifactPct)
       ? `<div class="readiness-note" data-pz1="artifact-share">${evBadge('Artifacts')} Corrected beats: ${escapeHTML(String(r.artifactPct))} %` +
         (typeof r.nArtifact === 'number' ? ` (${escapeHTML(String(r.nArtifact))} of ${escapeHTML(String(r.N != null ? r.N : '—'))})` : '') +
         `</div>`
       : '') +
+    /* JAY-PULSE-4 — a reduced coverage ANNOTATES the value (§∅), so the share that reached the analysis
+       stands beside it whenever the Coverage row does not grade it ok. */
+    (['warn', 'bad'].includes(pdKeptGrade(r)) ? `<div class="readiness-note" data-kept-share="1">${evBadge('Coverage')} Recording kept: ${pdKeptPct(r)} %</div>` : '') +
     (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
-    // DEEP-AUDIT §21 — the hero was the only unbadged number on the card (every subscore below it
-    // carries its tier). It is the HRV composite: registry-graded `experimental`.
-    `<span class="ev-corner">${evBadge('HRV Score')}</span>` +
+    // DEEP-AUDIT §21 — the hero number carries the disc of the metric it prints.
+    `<span class="ev-corner">${evBadge('rMSSD')}</span>` +
     `</div>`;
-
-  // sidebar badge mirror
-  const srbScore = document.getElementById('srbScore'),
-    srbNote = document.getElementById('srbNote'),
-    srb = document.getElementById('sidebarReadinessBadge');
-  if (srbScore) {
-    srbScore.textContent = score != null ? score.toFixed(0) : '—';
-    srbScore.style.setProperty('--srb-color', cssColor);
-  }
-  if (srbNote) srbNote.textContent = tier;
-  if (srb) srb.style.display = 'flex';
 }
 
 // ── PROJECTED ANS AGE + projected-BP card REMOVED 2026-06-21 (external-review WP-A):
@@ -365,12 +331,14 @@ function renderHrvBenchPx(r) {
     tri = r.triIdx;
   /* ∅ A refused rMSSD graded the whole card red. An ungraded card carries no status class at all,
      which is what absence looks like here — the `cv-neutral` value class does the same below. */
-  const sev = rm == null ? '' : rm >= 35 ? 'proj-good' : rm >= 20 ? 'proj-warn' : 'proj-bad';
-  const vc = rm == null ? '' : rm >= 35 ? 'proj-val-good' : rm >= 20 ? 'proj-val-warn' : 'proj-val-bad';
+  const hold = pdGradeHold(r);
+  const rmC = hold ? 'neutral' : _triCls(pdBand('rmssd', rm));
+  const sev = rmC === 'neutral' ? '' : 'proj-' + rmC;
+  const vc = rmC === 'neutral' ? '' : 'proj-val-' + rmC;
   const f = (lbl, sub, val, unit, cls) =>
     `<div class="proj-factor"><span>${evBadge(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
-  const sdC = sd == null ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad';
-  const pnC = pn == null ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
+  const sdC = hold ? 'neutral' : _triCls(pdBand('sdnn', sd));
+  const pnC = hold ? 'neutral' : _triCls(pdBand('pnn50', pn));
   const st = (lbl, val, unit, cls) =>
     `<div class="proj-stat ps-${cls}"><span class="ps-label">${evBadge(lbl)}${lbl}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
   host.innerHTML =
@@ -381,15 +349,15 @@ function renderHrvBenchPx(r) {
     `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
     `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${evBadge('rMSSD')}rMSSD (vagal tone)</div></div>` +
     `<div class="proj-waterfall">` +
-    f('rMSSD', 'norm 20–50 ms', rm, 'ms', rm == null ? 'neutral' : rm >= 35 ? 'good' : rm >= 20 ? 'warn' : 'bad') +
-    f('SDNN', 'norm 50–100 ms', sd, 'ms', sdC) +
-    f('pNN50', 'norm ≥ 3 %', pn, '%', pnC) +
+    f('rMSSD', 'norm ' + pdNorm('rmssd') + ' ms', rm, 'ms', rmC) +
+    f('SDNN', 'norm ' + pdNorm('sdnn') + ' ms', sd, 'ms', sdC) +
+    f('pNN50', 'norm ' + pdNorm('pnn50') + ' %', pn, '%', pnC) +
     `</div>` +
     `<div class="proj-extra">` +
     st('Mean HR', hr != null && !isNaN(hr) ? Math.round(hr) : null, 'bpm', 'good') +
-    st('Tri Index', tri, '', _triCls(triIdxGrade(tri, r.triIdxSpanMin))) +
+    st('Tri Index', tri, '', hold ? 'neutral' : _triCls(triIdxGrade(tri, r.triIdxSpanMin))) +
     `</div>` +
-    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.${pdCutNote(r, 'Tri Index') && (r.longRec ? ' Tri Index' : ' HRV') + pdCutNote(r, 'Tri Index')}</div>` +
+    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · pNN50 (Task Force 1996). The reference-grade autonomic summary for this reading.${hold ? ' Not graded: ' + hold.note + '.' : ''}${pdCutNote(r, 'Tri Index') && (r.longRec ? ' Tri Index' : ' HRV') + pdCutNote(r, 'Tri Index')}</div>` +
     `</div>`;
 }
 
@@ -564,42 +532,19 @@ function renderKpiGridPx(r) {
   if (!g || !r) return;
   const hist = pxHistory();
   const prev = hist ? hist.prev : null;
-  let ari = null,
-    ariSub = '>1.05 = above base',
-    sdz = null,
+  const vsBase = pxVsBaseline(r, hist);
+  let sdz = null,
     sdzSub = 'vs rolling baseline';
   if (hist) {
     const r7 = hist.rows.slice(-7);
     if (r7.length >= 3) {
       const r7txt = pxSpanTxt(r7);
-      /* ∅ A NIGHT THAT MEASURED NO rMSSD IS NOT A NIGHT OF 0 ms. `pulsedex-app.js` writes both
-         columns through `_r1`, which answers `null` for a value the night refused (a clock seam) or
-         never measured, and `pxMean` sums with `+`, where `null` is 0. ONE unmeasured night in the
-         last seven therefore pulled the baseline down about 14 % and inflated the ratio against it;
-         seven of them made the mean 0, and `dispRm / 0` is `Infinity`, which is not `null`, so the
-         intra-recording fallback below was skipped and the card graded `good` on `ari > 1`.
-         The baseline now counts only the nights that measured one, keeps the ≥ 3 floor it already
-         had, and NAMES the covered count beside the value when it is short — §∅, a reduced
-         COVERAGE annotates where a discontinuity refuses. */
-      const rm7 = r7.map((x) => x.rmssd).filter(Number.isFinite);
-      const rm7m = rm7.length >= 3 ? pxMean(rm7) : null;
-      ari = r.dispRm == null || !(rm7m > 0) ? null : +(r.dispRm / rm7m).toFixed(2);
-      ariSub = '>1.05 = above ' + r7txt + ' base' + (rm7.length < r7.length ? ' · n ' + rm7.length + ' of ' + r7.length : '');
+      /* ∅ Only the rows that measured an SDNN count, at least 3, and the tile names the covered count
+         when a row dropped out (§∅: reduced COVERAGE annotates). `pxVsBaseline` does the same. */
       const sd7 = r7.map((x) => x.sdnn).filter(Number.isFinite);
       const sg = sd7.length >= 3 ? pxStd(sd7) : null;
       sdz = sg && r.dispSd != null ? +((r.dispSd - pxMean(sd7)) / sg).toFixed(2) : null;
       sdzSub = 'vs ' + r7txt + ' baseline' + (sd7.length < r7.length ? ' · n ' + sd7.length + ' of ' + r7.length : '');
-    }
-  }
-  // Intra-recording fallbacks so both always generate (esp. overnight, no log loaded)
-  if (ari == null && r.windows && r.windows.length >= 6) {
-    const w = r.windows,
-      t = Math.floor(w.length / 3);
-    const early = pxMedian(w.slice(0, t).map((x) => x.rmssd)),
-      late = pxMedian(w.slice(-t).map((x) => x.rmssd));
-    if (early > 0) {
-      ari = +(late / early).toFixed(2);
-      ariSub = 'late/early rMSSD';
     }
   }
   if (sdz == null) {
@@ -614,45 +559,52 @@ function renderKpiGridPx(r) {
      "vs prev" delta equal to the WHOLE current value, as if the earlier night had measured 0.
      `Number.isFinite` does not coerce. `cur` carries the same test for the same reason. */
   const D = (cur, key, inv) => (Number.isFinite(cur) && prev && Number.isFinite(prev[key]) ? { d: cur - prev[key], inv: !!inv } : null);
-  /* ∅ `_kc`, `_kd` and `_kn` live at module scope — one grader pair and one formatter. */
+  /* ∅ `_kc` and `_kn` live at module scope — one grader and one formatter. */
   const _kpn = r.longRec ? r.dispPn : r.pnn50;
   // MSX-32 — on a long record these three tiles print window medians, and those read no run window.
   const _kcut = (l) => (r.longRec && (l === 'SDNN' || l === 'rMSSD' || l === 'pNN50') ? '' : pdCutNote(r, l));
   const K = [
-    { l: 'HRV Score', v: r.hrv, s: 'vs prev', c: _kc(r.hrv, 45, 33), delta: D(r.hrv, 'hrv') },
-    { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _kc(r.dispSd, 50, 35), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
-    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.', c: _kc(r.dispRm, 35, 20), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
-    { l: 'Stress', v: r.stress, s: 'HRV score', c: r.stress == null ? 'neutral' : r.stress < 45 ? 'good' : r.stress < 65 ? 'warn' : 'bad', delta: D(r.stress, 'stress', 1) },
-    { l: 'Energy', v: r.energy, s: 'HRV score', c: _kc(r.energy, 55, 35), delta: D(r.energy, 'energy') },
-    { l: 'Baevsky SI', v: r.si, s: '<150 normal', c: _kd(r.si, 150, 250) },
-    { l: 'LF/HF', v: r.lfhf, s: '0.5–2.0 optimal', c: r.lfhf == null ? 'neutral' : r.lfhf > 0.4 && r.lfhf < 2.5 ? 'good' : 'warn' },
-    { l: 'Recov Index', v: ari != null ? ari : '—', s: ariSub, c: ari == null ? 'neutral' : ari > 1 ? 'good' : ari > 0.85 ? 'warn' : 'bad' },
-    { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _kc(r.coherence, 60, 30) },
+    { l: 'SDNN', v: _kn(r.dispSd), s: 'ms · 5-min', c: _triCls(pdBand('sdnn', r.dispSd)), delta: D(r.dispSd, 'sdnn'), u: 'ms' },
+    { l: 'rMSSD', v: _kn(r.dispRm), s: 'ms · parasymp.', c: _triCls(pdBand('rmssd', r.dispRm)), delta: D(r.dispRm, 'rmssd'), u: 'ms' },
+    { l: 'Energy', v: r.energy, s: 'HRV score', c: _triCls(pdBand('energy', r.energy)), delta: D(r.energy, 'energy') },
+    { l: 'Baevsky SI', v: r.si, s: pdNorm('si') + ' normal', c: _triCls(pdBand('si', r.si)) },
+    { l: 'LF/HF', v: r.lfhf, s: pdNorm('lfhf') + ' optimal', c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)) },
+    { l: 'rMSSD vs baseline', v: vsBase.v != null ? vsBase.v : '—', s: vsBase.sub, c: _triCls(pxVsBaselineBand(vsBase.v)) },
+    { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _triCls(pdBand('coherence', r.coherence)) },
     { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad' },
-    { l: 'SD1/SD2', v: r.sd1sd2, s: '0.25–0.5 typical', c: r.sd1sd2 == null ? 'neutral' : r.sd1sd2 > 0.2 && r.sd1sd2 < 0.5 ? 'good' : 'warn' },
+    { l: 'SD1/SD2', v: r.sd1sd2, s: pdNorm('sd1sd2') + ' typical', c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)) },
     { l: 'HF n.u.', v: r.hfnu, s: 'parasympathetic %', c: _kc(r.hfnu, 35, 20) },
     { l: 'VO₂max Est', v: r.vo2adj, s: 'ml/kg/min', c: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'good' : r.vo2adj >= 40 ? 'warn' : 'bad' },
     /* SBP Est / DBP Est rows REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from HRV. */
-    { l: 'ABS', v: r.abs, s: '−1=SNS +1=PSNS', c: _kc(r.abs, 0, -0.3) },
+    { l: 'ABS', v: r.abs, s: '−1=SNS +1=PSNS', c: _triCls(pdAbsGrade(r.abs)) },
     { l: 'Vagal Eff', v: vei, s: 'rMSSD/HR', c: _kc(vei, 0.55, 0.4) },
-    { l: 'EFC Ready', v: r.efc, s: 'readiness 0–100', c: _kc(r.efc, 60, 40) },
+    { l: 'EFC Ready', v: r.efc, s: 'readiness 0–100', c: _triCls(pdBand('efc', r.efc)) },
     { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, s: 'fractal scaling', c: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'good' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
     { l: 'SampEn', v: r.sampen == null ? '—' : r.sampen, s: 'complexity', c: r.sampen == null ? 'neutral' : r.sampen >= 1 ? 'good' : r.sampen >= 0.6 ? 'warn' : 'bad' },
     { l: 'Tri Index', v: r.triIdx, s: r.triIdxNorm === true ? 'geometric HRV' : 'geometric HRV · span < 20 min, ungraded', c: _triCls(triIdxGrade(r.triIdx, r.triIdxSpanMin)) },
     { l: 'Decel Cap', v: r.dc == null ? '—' : r.dc, s: 'ms · vagal', c: r.dc == null ? 'neutral' : r.dc >= 4.5 ? 'good' : r.dc >= 2.5 ? 'warn' : 'bad', u: 'ms' },
-    { l: 'Resp Rate', v: r.respRate, s: 'br/min (RSA)', c: r.respRate == null ? 'neutral' : r.respRate >= 10 && r.respRate <= 20 ? 'good' : 'warn' },
-    { l: 'pNN50', v: _kn(_kpn), s: 'beat-pair %', c: _kpn == null ? 'neutral' : _kpn >= 15 ? 'good' : _kpn >= 5 ? 'warn' : 'bad', u: '%' },
+    { l: 'Resp Rate', v: r.respRate, s: 'br/min (RSA)', c: r.respRate == null ? 'neutral' : _triCls(pdRespGrade(r)) },
+    { l: 'pNN50', v: _kn(_kpn), s: 'beat-pair %', c: _triCls(pdBand('pnn50', _kpn)), u: '%' },
     { l: 'Coverage', v: _kn(r.coverage), s: 'data captured', c: r.coverage == null ? 'neutral' : r.coverage >= 95 ? 'good' : r.coverage >= 85 ? 'warn' : 'bad', u: '%' },
     { l: 'Artifacts', v: _kn(r.artifactPct), s: 'corrected', c: r.artifactPct == null ? 'neutral' : r.artifactPct < 2 ? 'good' : r.artifactPct < 8 ? 'warn' : 'bad', u: '%' }
   ];
-  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'long-recording', c: r.sdann > 50 ? 'good' : r.sdann > 30 ? 'warn' : 'bad', u: 'ms' });
+  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'long-recording', c: _triCls(pdBand('sdann', r.sdann)), u: 'ms' });
+
+  // One pass over the built tiles, so a tile a later unit adds inherits the hold (the table's shape).
+  const hold = pdGradeHold(r);
+  if (hold)
+    for (const k of K) {
+      if (k.l === 'Coverage' || k.l === 'Artifacts') continue;
+      if (k.c !== 'neutral') k.s += ' · ' + hold.note;
+      k.c = 'neutral';
+    }
 
   g.innerHTML = K.map((k) => {
     let dH = '';
     if (k.delta) {
       const v = k.delta.d;
       const good = k.delta.inv ? v < 0 : v > 0;
-      const cls = Math.abs(v) < 0.05 ? 'neutral' : good ? 'up' : 'down';
+      const cls = hold || Math.abs(v) < 0.05 ? 'neutral' : good ? 'up' : 'down';
       const ar = Math.abs(v) < 0.05 ? '→' : v > 0 ? '↑' : '↓';
       dH = `<div class="kpi-delta ${cls}">${ar} ${Math.abs(v).toFixed(1)}${k.u || ''} vs prev</div>`;
     }
@@ -794,7 +746,7 @@ function toggleProfilePanel() {
 // expose for inline handlers + the cross-file surface (ESM-MIGRATION deep-3: overview is now an
 // ES module, so pulsedex-render / -app resolve these as bare globals through window at call time)
 Object.assign(window, {
-  PXKPI: { _kc, _kd, _kn, pxMomentum },
+  PXKPI: { _kc, _kn, pdBand, pxMomentum },
   onProfileInput,
   toggleProfilePanel,
   loadProfile,

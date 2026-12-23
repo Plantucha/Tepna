@@ -4500,7 +4500,35 @@
       T.ok('the smooth swing keeps its real beats: at most 1 % replaced', c.nArt <= 20, 'nArt ' + c.nArt + ' of 2000, old rule ' + old20);
       var shortSw = _jumpSwing(80, 11),
         cs = P.artifactClean(shortSw);
-      T.eq('under 91 quiet differences the old rule applies', cs.nArt, _jumpOld20(shortSw));
+      T.eq('a swing of 80 beats keeps each beat, where the old rule replaced ' + _jumpOld20(shortSw), cs.nArt, 0);
+      var tiny = _jumpSwing(25, 11);
+      T.ok('under 30 differences the old rule applies', _jumpOld20(tiny) > 0 && P.artifactClean(tiny).nArt === _jumpOld20(tiny), String(P.artifactClean(tiny).nArt));
+      /* PDJ-1 (Rook #18939, Tern #18983). Slow breathing in a short record, with no early beat. */
+      [
+        [0.1, 200, 120],
+        [0.1, 250, 300],
+        [0.1, 300, 300],
+        [0.15, 300, 300],
+        [0.2, 200, 120]
+      ].forEach(function (c) {
+        var g = _jumpRng(c[2] + c[1]),
+          v = [],
+          t = 0;
+        for (var i = 0; i < c[2]; i++) {
+          v.push(1000 + c[1] * Math.sin(2 * Math.PI * c[0] * t) + (g() - 0.5) * 40);
+          t += v[i] / 1000;
+        }
+        var k = P.artifactClean(v);
+        T.ok(c.join('/') + ' (Hz/ms/beats): at most 2 % replaced', k.nArt <= 0.02 * v.length && _jumpOld20(v) > 0.15 * v.length, 'nArt ' + k.nArt + ', old rule ' + _jumpOld20(v));
+      });
+      /* 120 beats with an early beat and its pause in each 12: the scale from all differences still finds them. */
+      var ep = [],
+        gp = _jumpRng(9),
+        hit = 0;
+      for (var e = 0; e < 120; e++) ep.push((e % 12 === 6 ? 600 : e % 12 === 7 ? 1200 : 900) + (gp() - 0.5) * 20);
+      var ce = P.artifactClean(ep);
+      for (var h = 6; h < 120; h += 12) hit += ce.flags[h] && ce.flags[h + 1] ? 1 : 0;
+      T.eq('each of 10 early beats in 120 is still replaced, with its pause', hit, 10);
       var r = _jumpRng(5),
         pv = [];
       for (var i = 0; i < 1000; i++) pv.push(900 + (r() - 0.5) * 20);
@@ -4733,6 +4761,13 @@
       T.eq('a record with no cut states nothing', P.pdCutNote(with_({ beatsExcluded: 0 }), 'rMSSD'), '');
       var src = env.sources || {};
       if (src['pulsedex-render.js'] && src['pulsedex-overview.js'] && src['pulsedex-app.js']) {
+        // The page computes the RSA proxy on one line of calculate(); that shipped line runs here.
+        var rsaLine = (src['pulsedex-app.js'].match(/const rsa = [^;]+;/) || ['const rsa = "line not found";'])[0];
+        var rsaOf = new Function('sp', 'cMeanRR', rsaLine + ' return rsa;');
+        T.eq('an absent HF gives an absent RSA proxy, not 0 (Tern #19431)', rsaOf({ hf: null }, 1000), null);
+        T.eq('…and so does an absent mean interval', rsaOf({ hf: 595 }, null), null);
+        T.eq('CONTROL · an HF of 595 ms² at 1000 ms gives 595', rsaOf({ hf: 595 }, 1000), 595);
+        T.eq('CONTROL · a measured HF of 0 keeps its 0', rsaOf({ hf: 0 }, 1000), 0);
         T.ok(
           'the table and the KPI tiles print the note',
           /pdCutNote\(r, row\[0\]\)/.test(src['pulsedex-render.js']) && /_kcut\(k\.l\)/.test(src['pulsedex-overview.js']),
@@ -7904,7 +7939,7 @@
         'an unguarded toFixed throws on the refusal instead of publishing it'
       );
       T.ok(
-        'the eight composites refuse together, because `stressEst(null, null)` returns 100 and `cohEst` returns NaN',
+        'the composites refuse together, because an estimator over two nulls answers a number and `cohEst` returns NaN',
         /_hrvRefused = cRm == null \|\| cSd == null/.test(app) &&
           /_scoreRefused = _hrvRefused \|\| _constantTrain/.test(app) &&
           /_scoreRefused \? null : stressEst/.test(app) &&
@@ -7922,12 +7957,12 @@
       );
       T.ok(
         'and grades absence NEUTRAL rather than red, since a threshold test on null is false',
-        /v == null \? 'neutral'/.test(rnd) && /== null \? 'neutral' :/.test(ovw) && /== null \? '' :/.test(ovw),
+        /v == null \|\| !Number\.isFinite\(\+v\)\) return 'neutral'/.test(rnd) && /hold \? 'neutral' : _triCls\(pdBand\('rmssd', rm\)\)/.test(ovw) && /rmC === 'neutral' \? '' :/.test(ovw),
         'absence still falls through a grade ternary'
       );
       T.ok(
         'the overview hero says why no score stands, rather than scoring zero',
-        /_noScore/.test(ovw) && /not one continuous stretch/.test(ovw),
+        /_noValue/.test(ovw) && /pdNotScored\(r\.hrvReason\)/.test(ovw) && /not one continuous stretch/.test(rnd),
         'the readiness hero still renders a score over a refused record'
       );
     });
@@ -8166,7 +8201,7 @@
          inherits it. The keep-list is the rows a 54 s reading can still answer. */
       T.ok(
         'A2 · the short-reading gate neutralises every graded row it does not keep, and names itself',
-        /PX_SHORT_GRADES/.test(rnd) && /row\[4\] = 'neutral';/.test(rnd) && /row\[5\] = row\[5\] \+ ' · needs ≥5 min'/.test(rnd),
+        /PX_SHORT_GRADES/.test(rnd) && /row\[4\] = 'neutral';/.test(rnd) && /row\[5\] = row\[5\] \+ ' · ' \+ hold\.note;/.test(rnd) && /note: 'needs ≥5 min'/.test(rnd),
         'the gate was open-coded per row again, so the next row added to the table misses it'
       );
     });
@@ -8254,19 +8289,15 @@
           ];
           var tl = cardOf({ durationMin: 30, beats: 2000, coveragePct: 97, hrvReason: null, startEpochMs: t0 }, evs);
           T.ok('A8 · an HRV drop carries the tier of the rMSSD its detector read', /^[a-z]+$/.test(discBefore(tl, 'HRV drop')), discBefore(tl, 'HRV drop'));
-          T.ok('A8 · a stress peak carries the tier of the stress estimate, not the rMSSD one', /^[a-z]+$/.test(discBefore(tl, 'Stress peak')), discBefore(tl, 'Stress peak'));
-          T.ok(
-            'A8 · …and the two discs differ, because the two metrics sit on different rungs',
-            discBefore(tl, 'HRV drop') !== discBefore(tl, 'Stress peak'),
-            JSON.stringify({ drop: discBefore(tl, 'HRV drop'), peak: discBefore(tl, 'Stress peak') })
-          );
+          T.eq('A8 · #19919 · a stress peak of an old export states no tier, because its score has left', discBefore(tl, 'Stress peak (score removed)'), '');
+          T.ok('A8 · …and its row still stands with its clock and its confidence', /22:10:00[^]*?Stress peak \(score removed\)[^]*?conf 0\.7/.test(tl), tl.slice(0, 400));
           T.eq('A8 · an impulse the map does not know states NO tier, rather than borrowing one', discBefore(tl, 'unknown_impulse'), '');
           T.eq('A8 · the timeline of an export with no events says so', discBefore(cardOf({ durationMin: 30 }), 'No scored events'), '');
         }
         var rnd = (env.sources || {})['pulsedex-render.js'] || '';
         T.ok(
           'A8 · the timeline keeps no blanket disc of its own',
-          !/evBadge\('rMSSD'\) : ''\) \+\n\s*escapeHTML\(name\(e\)\)/.test(rnd) && /var evKey = \{ hrv_drop: 'rMSSD', stress_peak: 'Stress' \}/.test(rnd),
+          !/evBadge\('rMSSD'\) : ''\) \+\n\s*escapeHTML\(name\(e\)\)/.test(rnd) && /var evKey = \{ hrv_drop: 'rMSSD' \}/.test(rnd),
           'the event row badges every impulse with one metric again'
         );
       }
@@ -8371,7 +8402,7 @@
        because a helper can be right while no tile calls it. */
     group('∅ PulseDex overview tiles — an absence is neutral, never a band', 'pulsedex-overview · absence · render-harness', function (T) {
       var K = env.PXKPI;
-      if (!K || typeof K._kc !== 'function' || typeof K._kd !== 'function' || typeof K._kn !== 'function') {
+      if (!K || typeof K._kc !== 'function' || typeof K.pdBand !== 'function' || typeof K._kn !== 'function') {
         T.skip(
           'env.PXKPI wired (the overview module executes in the render realm)',
           'Node-lane only (run-tests.mjs executes pulsedex-overview.js headless); the browser lane runs it in iframe rigs so it SKIPs'
@@ -8386,12 +8417,12 @@
         T.eq('a MEASURED zero keeps its grade — ABS at 0 is warn, not neutral', K._kc(0, 0, -0.3), 'warn');
 
         // ── the descending grader, which the Baevsky SI tile needs ──
-        T.eq('_kd returns neutral for a null', K._kd(null, 150, 250), 'neutral');
-        T.eq('_kd returns neutral for an undefined', K._kd(undefined, 150, 250), 'neutral');
-        T.eq('CONTROL · _kd still grades a measured SI below the good cut', K._kd(100, 150, 250), 'good');
-        T.eq('CONTROL · _kd still grades a measured SI between the cuts', K._kd(200, 150, 250), 'warn');
-        T.eq('CONTROL · _kd still grades a measured SI above the warn cut', K._kd(300, 150, 250), 'bad');
-        T.eq('a MEASURED zero keeps its grade — an SI of 0 is good, not neutral', K._kd(0, 150, 250), 'good');
+        T.eq('pdBand returns neutral for a null', K.pdBand('si', null), 'neutral');
+        T.eq('pdBand returns neutral for an undefined', K.pdBand('si', undefined), 'neutral');
+        T.eq('CONTROL · pdBand still grades a measured SI below the good cut', K.pdBand('si', 100), 'ok');
+        T.eq('CONTROL · pdBand still grades a measured SI between the cuts', K.pdBand('si', 200), 'warn');
+        T.eq('CONTROL · pdBand still grades a measured SI above the warn cut', K.pdBand('si', 300), 'bad');
+        T.eq('a MEASURED zero keeps its grade — an SI of 0 is good, not neutral', K.pdBand('si', 0), 'ok');
         T.ok('the mechanism the raw form had: a null compares below the good cut', null < 150, 'null < 150 evaluates ' + (null < 150));
 
         // ── the formatter ──
@@ -8407,9 +8438,9 @@
           T.skip('the overview source', 'sources not provided in this runner');
         } else {
           T.ok('ANTI-VACUITY · the KPI array is in the source this leg reads', ovw.indexOf("l: 'Baevsky SI'") > 0, 'the SI tile sits at offset ' + ovw.indexOf("l: 'Baevsky SI'"));
-          T.ok('the Baevsky SI tile grades through _kd', /c: _kd\(r\.si, 150, 250\)/.test(ovw), (ovw.match(/c: _kd\(r\.si[^)]*\)/) || ['no _kd call on the SI tile'])[0]);
+          T.ok('the Baevsky SI tile grades through pdBand', /c: _triCls\(pdBand\('si', r\.si\)\)/.test(ovw), 'no pdBand call on the SI tile');
           T.ok('the HF n.u. tile grades through _kc', /c: _kc\(r\.hfnu, 35, 20\)/.test(ovw), (ovw.match(/c: _kc\(r\.hfnu[^)]*\)/) || ['no _kc call on the HF n.u. tile'])[0]);
-          T.ok('the ABS tile grades through _kc', /c: _kc\(r\.abs, 0, -0\.3\)/.test(ovw), (ovw.match(/c: _kc\(r\.abs[^)]*\)/) || ['no _kc call on the ABS tile'])[0]);
+          T.ok('the ABS tile grades through pdAbsGrade', /c: _triCls\(pdAbsGrade\(r\.abs\)\)/.test(ovw), 'no pdAbsGrade call on the ABS tile');
           T.ok('the LF/HF tile takes the null first', /c: r\.lfhf == null \? 'neutral'/.test(ovw), (ovw.match(/c: r\.lfhf == null \? '\w+'/) || ['no null arm on the LF/HF tile'])[0]);
           T.ok('the Resp Rate tile takes the null first', /c: r\.respRate == null \? 'neutral'/.test(ovw), (ovw.match(/c: r\.respRate == null \? '\w+'/) || ['no null arm on the Resp Rate tile'])[0]);
           T.ok('the Coverage tile takes the null first', /c: r\.coverage == null \? 'neutral'/.test(ovw), (ovw.match(/c: r\.coverage == null \? '\w+'/) || ['no null arm on the Coverage tile'])[0]);
@@ -8867,7 +8898,7 @@
        1.2295*null term), hrvEst → 0 (1.494*null-13.37 clamps to 0), lnR(null) → −Infinity,
        cohEst(null,null) → NaN. A seam-refused recording must export every composite null
        with the reason named — never a number. */
-    group('∅ clock seam — the COMPOSITES refuse too (stress/hrv/energy/focus/coherence/lnRMSSD)', 'pulsedex-dsp · absence', function (T) {
+    group('∅ clock seam — the COMPOSITES refuse too (energy/focus/coherence/lnRMSSD)', 'pulsedex-dsp · absence', function (T) {
       var P = (env.PulseDex && env.PulseDex._bare) || null;
       if (!P || typeof P.pdComputeResult !== 'function') {
         T.skip('PulseDex._bare.pdComputeResult exposed', 'PulseDex not co-loaded in this runner');
@@ -8890,20 +8921,20 @@
            −Infinity as null, which is exactly the fabrication this test hunts. */
         T.eq(
           'a seam-refused recording exports every composite null (raw, not JSON-masked)',
-          [seamed.stress, seamed.hrv, seamed.energy, seamed.focus, seamed.coherence, seamed.lnrmssd]
+          [seamed.energy, seamed.focus, seamed.coherence, seamed.lnrmssd]
             .map(function (v) {
               return v === null ? 'null' : typeof v;
             })
             .join(','),
-          'null,null,null,null,null,null'
+          'null,null,null,null'
         );
         T.eq('…with the reason NAMED — an absent figure a reader cannot explain is half a refusal', seamed.hrvReason, 'record-discontinuous');
         T.ok(
           'never a fabricated number, −Infinity, or NaN',
-          ![seamed.stress, seamed.hrv, seamed.energy, seamed.focus, seamed.coherence, seamed.lnrmssd].some(function (v) {
+          ![seamed.energy, seamed.focus, seamed.coherence, seamed.lnrmssd].some(function (v) {
             return typeof v === 'number';
           }),
-          JSON.stringify({ stress: seamed.stress, hrv: seamed.hrv, energy: seamed.energy, focus: seamed.focus, coherence: seamed.coherence, lnrmssd: seamed.lnrmssd })
+          JSON.stringify({ energy: seamed.energy, focus: seamed.focus, coherence: seamed.coherence, lnrmssd: seamed.lnrmssd })
         );
       }
     });
@@ -8937,7 +8968,7 @@
           return P.pdComputeResult({ vals: rr, tsMs: ts, t0Ms: t0 });
         };
         var fam = function (R) {
-          return [R.rmssd, R.sdnn, R.pnn50, R.lnrmssd, R.stress, R.hrv, R.energy, R.focus, R.coherence]
+          return [R.rmssd, R.sdnn, R.pnn50, R.lnrmssd, R.energy, R.focus, R.coherence]
             .map(function (v) {
               return v === null ? 'null' : typeof v;
             })
@@ -8950,28 +8981,31 @@
           back.windows && back.windows.length === 35 && back.clockSeamWindows && back.clockSeamWindows.length === 1,
           JSON.stringify({ nWin: back.windows && back.windows.length, seam: back.clockSeamWindows })
         );
-        T.eq('…and every variability figure refuses, the window medians included (raw, not JSON-masked)', fam(back), 'null,null,null,null,null,null,null,null,null');
+        T.eq('…and every variability figure refuses, the window medians included (raw, not JSON-masked)', fam(back), 'null,null,null,null,null,null,null');
         var clean = rec(12000, 0, 0);
-        T.eq('control · the same record with no step publishes the whole family', fam(clean), 'number,number,number,number,number,number,number,number,number');
-        T.eq('control · …with the measured figures it had before this change', JSON.stringify([clean.rmssd, clean.lnrmssd, clean.stress]), '[5.65,1.723,94]');
+        T.eq('control · the same record with no step publishes the whole family', fam(clean), 'number,number,number,number,number,number,number');
+        T.eq('control · …with the measured figures it had before this change', JSON.stringify([clean.rmssd, clean.lnrmssd]), '[5.65,1.723]');
         var fwd = rec(12000, 180000, 6000);
         T.eq(
           'control · a FORWARD 180 s gap is reduced coverage, so it annotates and refuses nothing',
           JSON.stringify([fwd.hrvReason, fam(fwd)]),
-          '[null,"number,number,number,number,number,number,number,number,number"]'
+          '[null,"number,number,number,number,number,number,number"]'
         );
         /* CONTROL · PU-4, pinned in the drop-lane group above: an ectopic run drops the windows it
            touches and the composites read the median over the rest. This change must not reach it. */
         var runRec = new Array(7200);
-        for (var m = 0; m < 7200; m++) runRec[m] = 900;
+        for (var m = 0; m < 7200; m++) runRec[m] = 900 + (m % 5) * 8;
         // MSX-32 — 300 of 7200 beats (4.2 %), above the 3 % share bound, so the record still refuses.
         for (var q = 0; q < 300; q++) runRec[3000 + q] = q % 2 ? 1300 : 700;
         var pRun = P.pdComputeResult({ intervals: runRec });
         T.eq('control · an ectopic run still names itself, and still refuses the whole-record rmssd', JSON.stringify([pRun.hrvReason, pRun.rmssd]), '["ectopic-run",null]');
-        /* `lnRMSSD` refuses on this fixture for a different reason: the base is a 900 ms train, so
-           most windows hold a 0 rMSSD, the median is 0, and `lnR(0)` refuses by N1-35. `stress` reads
-           the median pair and is the leg that says the medians survived the run. */
-        T.ok('control · …and its composites still read the median over the windows the run did not touch', pRun.stress != null, JSON.stringify({ stress: pRun.stress, lnrmssd: pRun.lnrmssd }));
+        /* The base swings by 8 ms steps, so the window median is not 0 and `lnR` has a value to read.
+           A flat 900 ms base gives a median of 0, and `lnR(0)` refuses by N1-35 for its own reason. */
+        T.ok(
+          'control · …and its composites still read the median over the windows the run did not touch',
+          pRun.lnrmssd > 0 && pRun.coherence != null,
+          JSON.stringify({ lnrmssd: pRun.lnrmssd, coherence: pRun.coherence })
+        );
       }
     });
 
@@ -9018,7 +9052,7 @@
         T.ok('a constant RR record computes at all', !!r0, 'pdComputeResult returned null over 600 intervals');
         if (r0) {
           T.eq('a constant RR record refuses rMSSD and names the zero variance', [sv(r0.rmssd), sv(r0.hrvReason)].join(','), 'null,zero-variance');
-          T.eq('…and the refusal reaches SDNN, pNN50 and the composites with it', [sv(r0.sdnn), sv(r0.pnn50), sv(r0.stress), sv(r0.hrv)].join(','), 'null,null,null,null');
+          T.eq('…and the refusal reaches SDNN, pNN50 and the composites with it', [sv(r0.sdnn), sv(r0.pnn50), sv(r0.energy), sv(r0.coherence)].join(','), 'null,null,null,null');
           T.eq('…and the spectrum refuses with them, rather than publishing a band with no reason', [sv(r0.tp), sv(r0.hf), sv(r0.lf), sv(r0.lfhf)].join(','), 'null,null,null,null');
           T.eq('…and the run-length tripwire names what it measured: one run of 600', JSON.stringify([r0.flatRuns.maxRun, r0.flatRuns.nRuns, r0.flatRuns.pct, r0.zeroVariance]), '[600,1,100,true]');
           T.eq('…and its logarithm refuses, raw, never −Infinity dressed as null by the serializer', sv(r0.lnrmssd), 'null');
@@ -9267,7 +9301,6 @@
 
         // ── N1-35 · the published estimators answer null, and still answer numbers ─────
         T.eq('stressEst over two absent inputs is null, never the clamped 100', P.stressEst(null, null), null);
-        T.eq('hrvEst over an absent rMSSD is null, never the clamped 0', P.hrvEst(null, null, null), null);
         T.eq('energyEst over two absent inputs is null, never 1', P.energyEst(null, null), null);
         T.eq('focusEst over a zero SDNN is null, because zero has no logarithm', P.focusEst(0, 30), null);
         T.eq('cohEst over a zero SDNN is null, never the 100 that Infinity clamps to', P.cohEst(30, 0), null);
@@ -9275,7 +9308,6 @@
         T.eq('nu over a zero band total is null, never 0 nu', P.nu(0, 0), null);
         T.eq('lfHf over a zero HF is null, never 0', P.lfHf(120, 0), null);
         T.eq('CONTROL · stressEst keeps its calibrated answer over real summary HRV', P.stressEst(50, 30), 58);
-        T.eq('CONTROL · hrvEst answers from rMSSD alone, so an absent SDNN does not silence it', P.hrvEst(null, 30, null), 31);
         T.eq('CONTROL · energyEst keeps its answer', P.energyEst(50, 30), 37);
         T.eq('CONTROL · focusEst keeps its answer', P.focusEst(50, 30), 57);
         T.eq('CONTROL · cohEst keeps its answer', P.cohEst(30, 50), 42);
@@ -9298,8 +9330,14 @@
         };
         T.eq('a window whose SDNN refused emits no stress_peak onto the bus', nPeak(evAbs), 0);
         var evOk = P.pdEventsFromResult({ t0Ms: Date.UTC(2026, 5, 10, 22, 0, 0), windows: evWins(20), rmssd: 25 });
-        T.eq('CONTROL · the same three windows with a measured SDNN emit three', nPeak(evOk), 3);
-        T.eq('CONTROL · and the impulse carries the stress it measured', evOk[0].meta.stress, 72);
+        T.eq('#19919 · the same windows with a measured SDNN emit none either: the score has left', nPeak(evOk), 0);
+        var one = function (rm) {
+          return P.pdEventsFromResult({ t0Ms: Date.UTC(2026, 5, 10, 22, 0, 0), windows: [], rmssd: rm, sdnn: 20, stress: 90 }).map(function (e) {
+            return e.impulse + ':' + e.conf + ':' + ('stress' in e.meta);
+          });
+        };
+        T.eq('#19919 · a short record under 20 ms sends hrv_drop, with no stress value', one(15).join(' '), 'hrv_drop:0.55:false');
+        T.eq('#19919 control · at 20 ms it sends nothing', one(20).join(' '), '');
 
         // ── N1-33 · the cleaner's own count leaves the function and the node ──────────
         var rr33 = [];
@@ -26579,7 +26617,7 @@
            number. The set ratchets DOWN only. */
         ppgdex:
           'accHz agingIdx agreement analyzable beatLatency beatLatencyMad beatPpiDelta cleanPulses correction detectorStability dicrotic gyroHz ledAgreement meanAbsDev meanPPI motionIdx notchTime pulseWidth reflectionIdx',
-        pulsedex: 'accelCap ansPsns ansSns artifacts decelCap htn maxRR medianRR minRR modeRR mxdmn nBeats recovIndex recovery rsaProxy sdnnZ vagalEff'
+        pulsedex: 'accelCap ansPsns ansSns artifacts decelCap maxRR medianRR minRR modeRR mxdmn rsaProxy sdnnZ vagalEff'
       };
       var NODES = Object.keys(UNDECLARED);
       var strip = function (t) {
@@ -86229,7 +86267,7 @@
       T.ok('no nominal 7-day baseline stands in the SDNN Z default sublabel', !!mSdzDecl && !/7d/.test(mSdzDecl[0]), mSdzDecl ? mSdzDecl[0].trim() : 'absent');
       T.ok(
         'both KPI sublabels derive from the measured span',
-        /ariSub = '>1\.05 = above ' \+ r7txt \+ ' base'/.test(ov) && /sdzSub = 'vs ' \+ r7txt \+ ' baseline'/.test(ov),
+        /sub: '>1\.05 = above ' \+ pxSpanTxt\(r7\) \+ ' base'/.test(ov) && /sdzSub = 'vs ' \+ r7txt \+ ' baseline'/.test(ov),
         'r7txt sites: ' + (ov.match(/r7txt/g) || []).length
       );
       // the §∅ comment QUOTES both retired strings, so the negative legs above read code lines only
@@ -97882,7 +97920,7 @@
         // every hero number in the fleet now carries a badge
         var HEROES = [
           ['hrvdex-render.js', 'HRV Score'],
-          ['pulsedex-overview.js', 'HRV Score'],
+          ['pulsedex-overview.js', 'rMSSD'],
           ['oxydex-render.js', 'Recovery Readiness'],
           ['cpapdex-render.js', 'residualAHI']
         ];
@@ -106023,9 +106061,9 @@
           part: { rmssd: 36, sdnn: null, lnRMSSD: null, hr: 61, pi: null, ai: null, motionRejected: null }
         },
         PulseDex: {
-          ids: 'rmssd sdnn lnRMSSD hr stress hrvScore dfaAlpha1 dfaAlpha2 si',
-          full: { rmssd: 40, sdnn: 50, lnRMSSD: 3.69, hr: 59, stress: 31, hrvScore: 62, dfaAlpha1: 0.95, dfaAlpha2: 0.81, si: 88 },
-          part: { rmssd: 43, sdnn: null, lnRMSSD: null, hr: 58, stress: null, hrvScore: null, dfaAlpha1: null, dfaAlpha2: null, si: null }
+          ids: 'rmssd sdnn lnRMSSD hr dfaAlpha1 dfaAlpha2 si',
+          full: { rmssd: 40, sdnn: 50, lnRMSSD: 3.69, hr: 59, dfaAlpha1: 0.95, dfaAlpha2: 0.81, si: 88 },
+          part: { rmssd: 43, sdnn: null, lnRMSSD: null, hr: 58, dfaAlpha1: null, dfaAlpha2: null, si: null }
         }
       };
       Object.keys(FILES).forEach(function (n) {
@@ -128796,8 +128834,8 @@
         T.ok('pulsedex-dsp.js splits reading→computing (pdComputeResult)', /function\s+pdComputeResult\b/.test(dsp));
         T.ok('pulsedex-dsp.js has ONE export builder (pdBuildNodeExport)', /function\s+pdBuildNodeExport\b/.test(dsp));
         T.ok(
-          'pulsedex-dsp.js windowing emits both hrv_drop AND stress_peak (§2 parity)',
-          /function\s+pdEventsFromResult\b/.test(dsp) && /impulse:\s*'hrv_drop'/.test(dsp) && /impulse:\s*'stress_peak'/.test(dsp)
+          'pulsedex-dsp.js windowing emits hrv_drop, and no stress_peak since the score left (#19919)',
+          /function\s+pdEventsFromResult\b/.test(dsp) && /impulse:\s*'hrv_drop'/.test(dsp) && !/impulse:\s*'stress_peak'/.test(dsp)
         );
       }
       if (app2) {
@@ -136468,20 +136506,19 @@
         T.approx('OxyDex meanSpo2 trend.mannKendall.p ≈ 0.001 (varS = n(n−1)(2n+5)/18)', oxB.metrics.meanSpo2.trend.mannKendall.p, 0.001, 5e-4);
       } else T.ok('OXYCross.crossNightBlock present (oxydex-cross.js co-loaded)', false, 'co-load oxydex-cross.js + map env.OXYCross');
 
-      /* ── PulseDex (envelope; ids rmssd·sdnn·lnRMSSD·hr·stress·hrvScore·dfaAlpha1·dfaAlpha2·si) ── */
+      /* ── PulseDex (envelope; ids rmssd·sdnn·lnRMSSD·hr·dfaAlpha1·dfaAlpha2·si) ── */
       var PU = env.PulseCross;
       if (PU && typeof PU.crossNightBlock === 'function') {
         var puL = rng.map(function (i) {
-          return { t0Ms: day(i), coverage: 100, dispRm: 40 + i, dispSd: 55 + i, lnrmssd: 3 + i * 0.1, dispHr: 60 + i, stress: 30 - i, hrv: 50 + i, dfa1: 1 + i * 0.05, si: 100 - i * 2 };
+          return { t0Ms: day(i), coverage: 100, dispRm: 40 + i, dispSd: 55 + i, lnrmssd: 3 + i * 0.1, dispHr: 60 + i, dfa1: 1 + i * 0.05, si: 100 - i * 2 };
         });
         var puB = PU.crossNightBlock(puL);
         T.ok('PulseDex block conforms to ganglior.crossnight v1.0', ok(puB).ok, JSON.stringify(ok(puB).errors));
-        T.eq('PulseDex block carries its METRICS ids', ids(puB), ['dfaAlpha1', 'dfaAlpha2', 'hr', 'hrvScore', 'lnRMSSD', 'rmssd', 'sdnn', 'si', 'stress']);
+        T.eq('PulseDex block carries its METRICS ids', ids(puB), ['dfaAlpha1', 'dfaAlpha2', 'hr', 'lnRMSSD', 'rmssd', 'sdnn', 'si']);
         T.eq('PulseDex rmssd rising + good:up → improving', puB.metrics.rmssd.trend.label, 'improving');
-        T.eq('PulseDex stress falling + good:down → improving', puB.metrics.stress.trend.label, 'improving');
+        T.eq('PulseDex si falling + good:down → improving', puB.metrics.si.trend.label, 'improving');
         T.ok('PulseDex crossnight metrics all self-describe evidence (FOLLOWUPS-V §2)', everyEv(puB));
         T.eq('PulseDex si evidence = validated (registry)', puB.metrics.si.evidence, 'validated');
-        T.eq('PulseDex stress evidence = experimental (registry)', puB.metrics.stress.evidence, 'experimental');
         T.eq('PulseDex dfaAlpha1 evidence = emerging (registry)', puB.metrics.dfaAlpha1.evidence, 'emerging');
         T.eq('PulseDex hr evidence = measured (registry)', puB.metrics.hr.evidence, 'measured');
         // Cross-night SD is the SAMPLE form (Bessel ÷N−1); it is ALSO the denominator of the personal-baseline
@@ -137651,7 +137688,7 @@
         if (psrc)
           T.ok(
             'Welltory table · each column header carries its disc, with no fabricated fallback tier',
-            /WT_COLS\.map\(\(h\) => `<th>\$\{evBadge\(h, false\)\}\$\{escapeHTML\(h\)\}<\/th>`\)/.test(psrc)
+            /WT_VIEW_COLS\.map\(\(h\) => `<th>\$\{evBadge\(h, false\)\}\$\{escapeHTML\(h\)\}<\/th>`\)/.test(psrc)
           );
         else T.skip('pulsedex-render.js source reaches this lane', 'env.sources carries no pulsedex-render.js');
         var gsrc = (env.sources || {})['glucodex-app.js'] || '';
@@ -145614,6 +145651,73 @@
       T.ok('stages forward-fill onto the 30 s grid (W · N2→Light · R→REM)', Array.from(yl).join(',') === '0,1,3', Array.from(yl).join(','));
       T.ok('the pre-stated criterion is the published comparator offline 0.390', L.CRITERION.threshold === 0.39);
     });
+    /* COH-L1 (Lark #19298) — the cohort worker scored a night with clean-then-rMSSD and no run
+       exclusion, no premature-beat skip and no refusal, so a cohort figure and the page's figure for
+       one night were two different numbers. Both read `pdBeatMetrics` now. */
+    group('cohort worker — a PulseDex night reads the page rule, or names its refusal (COH-L1)', 'cohort-worker · pulsedex-dsp · absence', function (T) {
+      var CW = env.CohortWorker,
+        P = env.PulseDex;
+      if (!CW || !P || typeof P.beatMetrics !== 'function') {
+        T.skip('the cohort-worker realm and PulseDex.beatMetrics', 'Node-lane only: the node:vm realm is built by run-tests.mjs');
+        return;
+      }
+      T.ok('ANTI-VACUITY · runPulse is reachable in the booted realm', typeof CW.runPulse === 'function');
+      if (typeof CW.runPulse !== 'function') return;
+      var base = function (n) {
+        var v = [],
+          s = 7;
+        for (var i = 0; i < n; i++) {
+          s = (s * 1103515245 + 12345) % 2147483648;
+          v.push(Math.round(1000 + 35 * Math.sin(i / 3) + 25 * (s / 2147483648 - 0.5)));
+        }
+        return v;
+      };
+      var plant = function (at, L) {
+        var v = base(1200);
+        for (var j = 0; j < L; j++) v[at + j] = j % 2 ? 1300 : 700;
+        return v;
+      };
+      var flat = base(1200).map(function () {
+        return 1000;
+      });
+      var night = function (vals) {
+        return CW.runPulse({ n: 3, cfg: { rmssd: 40 }, files: { rrText: vals.join('\n') } });
+      };
+      var bare = function (vals) {
+        return P._bare.rmssd(P._bare.artifactClean(vals).clean);
+      };
+      [
+        ['clean', base(1200), null],
+        ['a 20-beat alternating run', plant(600, 20), null],
+        ['a 600-beat alternating run', plant(300, 600), 'ectopic-run'],
+        ['a flat record', flat, 'zero-variance']
+      ].forEach(function (c) {
+        var w = night(c[1]),
+          page = P.computeResult(P._bare.parseRRInput(c[1].join('\n')));
+        var r1 = function (v) {
+          return v == null ? null : +v.toFixed(1);
+        };
+        T.eq(c[0] + ' · the worker rMSSD and SDNN are the page figures', JSON.stringify([w.score.rmssd, w.score.sdnn]), JSON.stringify([r1(page.rmssd), r1(page.sdnn)]));
+        T.eq(c[0] + ' · …with the same reason', JSON.stringify([w.score.hrvReason, page.hrvReason]), JSON.stringify([c[2], c[2]]));
+        T.eq(c[0] + ' · …and the envelope carries both', JSON.stringify([w.envelope.hrv.time.rmssd, w.envelope.recording.hrvReason]), JSON.stringify([w.score.rmssd, c[2]]));
+        T.ok(c[0] + ' · a refused night keeps its row, its beats and its mean interval', w.score.n === 3 && w.score.nBeats === 1200 && w.envelope.hrv.time.meanRR > 900, JSON.stringify(w.score));
+      });
+      T.ok(
+        'PLANT · clean-then-rMSSD alone misses the 20-beat run, so the legs above can fail',
+        bare(plant(600, 20)) > 1.5 * night(plant(600, 20)).score.rmssd,
+        bare(plant(600, 20)) + ' vs ' + night(plant(600, 20)).score.rmssd
+      );
+      var v = base(1200),
+        t = Date.UTC(2026, 0, 1, 23);
+      var ts = v.map(function (x, i) {
+        t += x + (i === 600 ? -180000 : 0);
+        return t;
+      });
+      var m = P.beatMetrics({ intervals: v, tsMs: ts, t0Ms: ts[0] });
+      T.eq('a backward clock step refuses through the same function', JSON.stringify([m.rmssd, m.sdnn, m.hrvReason]), JSON.stringify([null, null, 'clock-seam']));
+      T.eq('fewer than 10 beats give no metrics', P.beatMetrics({ intervals: v.slice(0, 9) }), null);
+    });
+
     group('∅ cohort-worker — a refused night clock places no desaturation', 'absence · cohort · oxydex', function (T) {
       var CW = env.CohortWorker;
       if (!CW) {
@@ -160018,7 +160122,6 @@
          graded, under the fleet's shorter label. The expected tier is therefore the EXISTING entry's,
          pinned here so an alias can never quietly re-tier a metric. */
       var WANT = {
-        'Stress(HRV)': 'experimental',
         'Energy(HRV)': 'experimental',
         'ANS balance(SNS)': 'experimental',
         'ANS balance(PSNS)': 'experimental',
@@ -160056,7 +160159,10 @@
         .filter(Boolean);
       /* 'Date' and 'Time' are stamps, not measurements — `_META_DENY` denies them on purpose, and the
          row counted them as the 2 metadata columns. Every OTHER header is a number a reader trusts. */
-      var DENY = { Date: 1, Time: 1 };
+      /* #19919 · the header keeps two vendor scores that PulseDex does not compute. Their cells are empty
+         and the page table leaves them out, so they carry no disc. */
+      var DENY = { Date: 1, Time: 1, 'Stress(HRV)': 1, 'HRV Score': 1 };
+      T.eq('#19919 · the page table leaves out exactly the vendor scores of the header', (/const WT_NOT_OURS = \[([^\]]*)\]/.exec(psrc2) || [])[1], "'Stress(HRV)', 'HRV Score'");
       var bare = cols.filter(function (h) {
         return !DENY[h] && !PR.badgeForLabel(h, false);
       });
@@ -177701,6 +177807,240 @@
             P.sb.lastResult.hrmaxRejected === false && P.sb.lastResult.hrmaxEff === 150,
             JSON.stringify({ rej: P.sb.lastResult.hrmaxRejected, eff: P.sb.lastResult.hrmaxEff })
           );
+
+          /* ── JAY-PULSE-1..4 (Tern #19311) ── the hero, the sidebar badge, the bench card and the KPI
+             tiles run here with the table, over the shipped render and overview files. */
+          var Q;
+          try {
+            Q = realm(
+              ['dex-escape.js', 'pulsedex-render.js', 'pulsedex-overview.js'],
+              { PulseDex: { _bare: Object.assign({}, pbare, { parseTimestamp: env.DexClock.parseTimestamp }) }, welltoryData: null, DexClock: env.DexClock },
+              // Each file is a module on the page; one scope here would collide on the imports both name.
+              {
+                'pulsedex-overview.js': [
+                  /[^]+/,
+                  function (m) {
+                    return '{' + m + '}';
+                  }
+                ]
+              }
+            );
+          } catch (e) {
+            T.ok('pulsedex-overview.js loads in a DOM-stub realm', false, String((e && e.stack) || e));
+          }
+          if (Q) {
+            var GOOD = {
+              mode: 'spot',
+              durMin: 30,
+              N: 1800,
+              nArtifact: 0,
+              artifactPct: 0,
+              nRemoved: 0,
+              coverage: 100,
+              health: 100,
+              dispRm: 58,
+              dispSd: 60,
+              dispHr: 60,
+              respRate: 15
+            };
+            var page = function (o) {
+              Q.sb.__r = absent(Object.assign({}, GOOD, o));
+              Q.run('renderHeroPx(__r); renderHrvBenchPx(__r); renderKpiGridPx(__r); renderTable(__r)');
+              var e = Q.doc.els,
+                kpi = e.kpiGrid.innerHTML,
+                all = Q.sb.__summaryRows;
+              var tile = function (l) {
+                var m = new RegExp('class="kpi (\\w+)"><div class="kpi-label">[^]*?</div>').exec(kpi.slice(kpi.lastIndexOf('<div class="kpi ', kpi.indexOf(l + '</div>'))));
+                return m && m[1];
+              };
+              var row = function (l) {
+                return all.filter(function (x) {
+                  return x[0] === l;
+                })[0];
+              };
+              return {
+                hero: e.heroWrap.innerHTML,
+                kpi: kpi,
+                tile: tile,
+                row: row,
+                line: Q.run('typeof pdSignalLine === "function" ? pdSignalLine(__r) : ""')
+              };
+            };
+            var subs = function (h) {
+              return (h.match(/rs-val (\w+)/g) || []).join(' ');
+            };
+            var full = page({});
+            var BAND = /Reference band ≥35 ms/;
+            T.ok(
+              'PULSE-1 control · a 30 min reading prints its rMSSD and the reference band',
+              /readiness-score" style="color:var\(--status-ok\)">58 ms</.test(full.hero) && BAND.test(full.hero),
+              full.hero.slice(0, 400)
+            );
+            T.eq('PULSE-1 control · …and its tiles and subscore keep their grades', [full.tile('SDNN'), full.tile('rMSSD'), subs(full.hero)].join(' '), 'good good rs-val ok');
+            var brief = page({ durMin: 0.2, N: 12 });
+            T.ok(
+              'PULSE-1 · a 12-beat reading keeps its value and loses its band',
+              /color:var\(--text3\)">58 ms</.test(brief.hero) && !BAND.test(brief.hero) && /needs ≥5 min/.test(brief.hero),
+              brief.hero.slice(0, 400)
+            );
+            T.eq('PULSE-1 · every subscore is neutral', subs(brief.hero), 'rs-val neutral');
+            T.eq('PULSE-1 · the KPI tiles are neutral, and Coverage keeps its grade', [brief.tile('SDNN'), brief.tile('rMSSD'), brief.tile('Coverage')].join(' '), 'neutral neutral good');
+            T.ok('PULSE-1 · a neutral tile names the reason', /needs ≥5 min/.test(brief.kpi));
+
+            // ── #19919 · the HRV Score and the Stress score left the node, and the advice went with them ──
+            var PS1 = env.PulseDex;
+            var ADVICE = /higher-intensity|training|easy aerobic|prioritise rest|Primed|Train as planned|Keep it easy|readiness score/i;
+            [
+              ['a normal reading', {}],
+              ['a low rMSSD', { dispRm: 12 }],
+              ['an rMSSD only bad beats can give', { dispRm: 400 }],
+              ['a refused record', { dispRm: null, hrvReason: 'clock-seam' }],
+              ['a short reading', { durMin: 0.2, N: 12 }]
+            ].forEach(function (c) {
+              var p = page(c[1]);
+              T.ok('#19919 · the hero gives no advice for ' + c[0], p.hero.length > 200 && !ADVICE.test(p.hero), p.hero.slice(0, 500));
+              T.ok('#19919 · …and the page names neither score', !/HRV Score|Stress</.test(p.hero + p.kpi) && !p.row('HRV Score') && !p.row('Stress est'));
+            });
+            T.eq(
+              '#19919 · the hero grades the rMSSD with the limits of the table',
+              [35, 34, 19].map((v) => /color:var\(--status-(\w+)\)/.exec(page({ dispRm: v }).hero)[1]).join(' '),
+              'ok caution concern'
+            );
+            T.ok('#19919 · the hero corner carries the badge of the metric it prints', /ev-corner">\$\{evBadge\('rMSSD'\)\}/.test((env.sources || {})['pulsedex-overview.js'] || ''));
+            // Made-up intervals through the shipped compute(): the export holds neither value.
+            var wave = [];
+            for (var wi = 0; wi < 900; wi++) wave.push(950 + 45 * Math.sin(wi / 2.1));
+            var made = PS1.compute(wave);
+            T.ok('#19919 control · the made-up record computes', made && made.hrv && made.hrv.time.rmssd > 0, JSON.stringify(made && made.hrv).slice(0, 200));
+            T.eq('#19919 · the export holds no HRV Score and no Stress', ['stress', 'hrvScore', 'hrvScoreReason'].filter((k) => k in made.summary).join(' '), '');
+            T.eq('#19919 · the registry holds neither entry', ['hrvScore', 'stress', 'recovery', 'recovIndex'].filter((k) => k in (env.PULSE_REGISTRY || {})).join(' '), '');
+
+            // ── #19919 · Recovery and Recov Index are one entry, over the loaded log only ──
+            var LOG = function (rms) {
+              return {
+                header: ['Date', 'rMSSD', 'SDNN', 'HRV Score', 'Stress(HRV)'],
+                rows: rms.map(function (v, i) {
+                  return ['2026-06-0' + (i + 1) + ' 07:00', v, 50, 70, 20];
+                })
+              };
+            };
+            var withLog = function (rms, o) {
+              Q.sb.welltoryData = LOG(rms);
+              var p = page(o || {});
+              Q.sb.welltoryData = null;
+              return p;
+            };
+            var ratio = function (p) {
+              var h = /([\d.]+)<\/div><div class="rs-label">rMSSD vs baseline/.exec(p.hero);
+              return h ? h[1] : 'none';
+            };
+            var r7 = withLog([40, 40, 40], { dispRm: 58 });
+            T.eq('#19919 · the hero and the tile print one ratio under one name', [ratio(r7), r7.tile('rMSSD vs baseline'), /1\.45/.test(r7.kpi)].join(' '), '1.45 good true');
+            T.ok('#19919 · a vendor log with both scores puts neither on the page', !/HRV Score|Stress</.test(r7.hero + r7.kpi));
+            T.eq('#19919 · two measured rows are no baseline', [ratio(withLog([40, 40, ''])), withLog([40, 40, '']).tile('rMSSD vs baseline')].join(' '), 'none neutral');
+            var windows = [];
+            for (var wj = 0; wj < 9; wj++) windows.push({ tMin: wj * 5, rmssd: wj < 3 ? 40 : 60, sdnn: 50, hr: 60 });
+            T.eq('#19919 · a late/early ratio of one recording does not stand under this name', page({ windows: windows }).tile('rMSSD vs baseline'), 'neutral');
+
+            // ── #19919 · an old export that holds the removed event and values still loads ──
+            var old = JSON.parse(JSON.stringify(made));
+            old.recording.startEpochMs = Date.UTC(2026, 5, 10, 22, 0, 0);
+            old.summary.stress = 72;
+            old.summary.hrvScore = 41;
+            old.ganglior_events = [
+              { t: '22:10:00', tMs: old.recording.startEpochMs + 600000, impulse: 'stress_peak', node: 'PulseDex', conf: 0.7, meta: { stress: 72, rmssd: 24, sdnn: 20, position: null } },
+              { t: '22:20:00', tMs: old.recording.startEpochMs + 1200000, impulse: 'hrv_drop', node: 'PulseDex', conf: 0.6, meta: { rmssd: 18, medianRMSSD: 40, hr: 60, position: null } }
+            ];
+            var back = PS1.loadOwnExport(old);
+            T.eq('#19919 · the old export loads with both of its events', back && back.ok ? back.events.map((e) => e.impulse).join(' ') : JSON.stringify(back), 'stress_peak hrv_drop');
+
+            // ── PULSE-2 · the printed limit is the graded limit ──
+            T.eq('PULSE-2 · SI 150 grades ok, 151 warn and 220 bad, in the table', [150, 151, 220].map((v) => page({ si: v }).row('Baevsky SI')[4]).join(' '), 'ok warn bad');
+            T.eq('PULSE-2 · …and in the tile', [150, 151, 220].map((v) => page({ si: v }).tile('Baevsky SI')).join(' '), 'good warn bad');
+            T.eq('PULSE-2 · the cell prints that limit', full.row('Baevsky SI')[3], '≤150');
+            T.eq(
+              'PULSE-2 · breath rates 11, 12, 20 and 21 against the printed ' + full.row('Resp Rate')[3],
+              [11, 12, 20, 21].map((v) => page({ respRate: v }).row('Resp Rate')[4]).join(' '),
+              'warn ok ok warn'
+            );
+            T.eq('PULSE-2 · …and in the tile', [11, 12, 20, 21].map((v) => page({ respRate: v }).tile('Resp Rate')).join(' '), 'warn good good warn');
+            T.eq('PULSE-2 · an absent breath rate stays neutral in both', [page({ respRate: null }).row('Resp Rate')[4], page({ respRate: null }).tile('Resp Rate')].join(' '), 'neutral neutral');
+
+            // ── #19413 · one limit pair per metric: the table and the tile grade one value alike ──
+            [
+              ['sdnn', 'dispSd', 'SDNN', 'SDNN', '≥50', [50, 35, 32]],
+              ['rmssd', 'dispRm', 'rMSSD', 'rMSSD', '≥35', [35, 32, 19]],
+              ['energy', 'energy', 'Energy est', 'Energy', '≥60', [60, 57, 38]],
+              ['coherence', 'coherence', 'Coherence', 'Coherence', '≥50', [50, 40, 29]],
+              ['si', 'si', 'Baevsky SI', 'Baevsky SI', '≤150', [150, 200, 220]]
+            ].forEach(function (m) {
+              var at = m[5].map(function (v) {
+                var o = {};
+                o[m[0]] = v;
+                o[m[1]] = v;
+                return page(o);
+              });
+              T.eq('#19413 · ' + m[2] + ' at ' + m[5].join(', ') + ' in the table', at.map((g) => g.row(m[2])[4]).join(' '), 'ok warn bad');
+              T.eq('#19413 · …and in the tile', at.map((g) => g.tile(m[3])).join(' '), 'good warn bad');
+              var gone = {};
+              gone[m[0]] = null;
+              gone[m[1]] = null;
+              var g0 = page(gone);
+              T.eq('#19413 · an absent ' + m[2] + ' is neutral in both', [g0.row(m[2])[4], g0.tile(m[3])].join(' '), 'neutral neutral');
+              T.eq('#19413 · …and the table prints that limit', at[0].row(m[2])[3], m[4]);
+            });
+            T.eq('#19413 · an ABS of 0.9 is off balance in the tile and in the table', [page({ abs: 0.9 }).tile('ABS'), page({ abs: 0.9 }).row('ABS')[4]].join(' '), 'bad bad');
+            T.eq('#19413 control · an ABS of 0 is in balance in both', [page({ abs: 0 }).tile('ABS'), page({ abs: 0 }).row('ABS')[4]].join(' '), 'good ok');
+            T.eq('#19413 · an LF/HF of 0.45 is outside the printed 0.5–2, and 0.5 is inside', [0.45, 0.5].map((v) => page({ lfhf: v }).tile('LF/HF')).join(' '), 'warn good');
+
+            // ── #19393 F4 · the registry direction agrees with the way the table grades the value ──
+            var dirOf = function (id) {
+              var e = (env.PULSE_REGISTRY || {})[id];
+              return e ? e.goodDirection : 'no entry';
+            };
+            var gradeAt = function (id, row, vs) {
+              return vs
+                .map(function (v) {
+                  var o = {};
+                  o[id] = v;
+                  return page(o).row(row)[4];
+                })
+                .join(' ');
+            };
+            T.eq('#19393 F4 · PNS Effic grades best when low, and the registry says down', gradeAt('pnse', 'PNS Effic', [2, 5, 9]) + ' · ' + dirOf('pnse'), 'ok warn bad · down');
+            T.eq('#19393 F4 · Stress-Focus grades best at 0, and the registry says neutral', gradeAt('sfg', 'Stress-Focus', [-40, 0, 40]) + ' · ' + dirOf('sfg'), 'bad ok bad · neutral');
+            T.eq('#19393 F4 · ABS and LF/HF have a two-sided target, and the registry says neutral', dirOf('abs') + ' ' + dirOf('lfhf'), 'neutral neutral');
+            T.eq('#19393 F5 · the retired HTN pattern has no registry entry', dirOf('htn'), 'no entry');
+
+            // ── PULSE-3 · a refusal names its own cause, and a corrected series earns no tier ──
+            var noteOf = function (why) {
+              return page({ dispRm: null, hrvReason: why }).hero;
+            };
+            T.ok('PULSE-3 control · a clock seam is named as one', /A clock seam splits/.test(noteOf('clock-seam')));
+            T.ok(
+              'PULSE-3 · an ectopic run is not called a clock seam',
+              !/clock seam/.test(noteOf('ectopic-run')) && /could not be corrected/.test(noteOf('ectopic-run')),
+              noteOf('ectopic-run').slice(0, 400)
+            );
+            T.ok('PULSE-3 · neither is a constant series', !/clock seam/.test(noteOf('zero-variance')) && /no variability to report/.test(noteOf('zero-variance')));
+            T.ok('PULSE-3 · an unknown token is printed as itself', !/clock seam/.test(noteOf('some-token')) && /\(some-token\)/.test(noteOf('some-token')));
+            var noisy = page({ dispRm: 100, artifactPct: 31.18, nArtifact: 1871, N: 6000, health: 38 });
+            T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 ms and earns no band', noisy.hero.indexOf('>100 ms</div>') > 0 && !BAND.test(noisy.hero), noisy.hero.slice(0, 400));
+            T.eq('PULSE-3 · its rows are neutral, and Health still reports the fault', [noisy.row('rMSSD')[4], noisy.row('Artifacts')[4], noisy.row('Health')[4]].join(' '), 'neutral bad bad');
+            T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', BAND.test(page({ artifactPct: 20 }).hero) && !BAND.test(page({ artifactPct: 20.01 }).hero));
+            T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', BAND.test(page({ coverage: 60 }).hero) && !BAND.test(page({ coverage: 59.9 }).hero));
+
+            // ── PULSE-4 · removed rows are a loss, with or without a clock ──
+            T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');
+            T.eq('PULSE-4 control · …and Health is ok', full.row('Health')[4], 'ok');
+            var cut = page({ N: 4200, nRemoved: 1800, coverage: 70 });
+            T.eq('PULSE-4 · the status line names the removed rows and the coverage', cut.line, '1800 rows removed before the analysis (30.0%) · 70% coverage');
+            T.eq('PULSE-4 · Health takes the grade of the coverage row', [cut.row('Coverage')[4], cut.row('Health')[4]].join(' '), 'bad bad');
+            var noClock = page({ N: 4200, nRemoved: 1800, coverage: null });
+            T.eq('PULSE-4 · with no clock the removed rows still reach the line and Health', noClock.line + ' | ' + noClock.row('Health')[4], '1800 rows removed before the analysis (30.0%) | bad');
+            T.ok('PULSE-4 · the hero states the kept share beside its value', /Recording kept: 70 %/.test(cut.hero) && /Recording kept: 70 %/.test(noClock.hero) && !/Recording kept/.test(full.hero));
+            T.eq('PULSE-4 · an unmeasured removal count is not called clean (§∅)', page({ nRemoved: null, coverage: null }).line, 'no artifacts corrected');
+          }
         }
 
         /* ── motiondex-render.js ── R7 (empty-state guard) */
@@ -181838,6 +182178,32 @@
       for (var j = 0; j < 240; j++) wave.push(1000 + 60 * Math.sin((2 * Math.PI * j) / 30));
       var pbw = P.periodicBreathingIndex(wave);
       T.ok('F039 · CONTROL · a varying series still reads a fraction in [0, 1]', pbw && typeof pbw.frac === 'number' && pbw.frac >= 0 && pbw.frac <= 1, JSON.stringify(pbw));
+      /* PDJ-2 (Rook #18940) — one cycle gives one index at each record length. */
+      var _pbSeed = 7;
+      var _pbU = function () {
+        _pbSeed = (_pbSeed * 16807) % 2147483647;
+        return _pbSeed / 2147483647;
+      };
+      var _pbRec = function (hours, amp, period) {
+        var out = [],
+          t = 0;
+        while (t < hours * 3600) {
+          var y = 1000 + amp * Math.sin((2 * Math.PI * t) / period) + 30 * Math.sin(2 * Math.PI * 0.25 * t) + (_pbU() + _pbU() + _pbU() - 1.5) * 50;
+          out.push(y);
+          t += y / 1000;
+        }
+        return out;
+      };
+      var _pbShort = P.periodicBreathingIndex(_pbRec(0.25, 100, 60)),
+        _pbLong = P.periodicBreathingIndex(_pbRec(8, 100, 60)),
+        _pb50 = P.periodicBreathingIndex(_pbRec(8, 100, 50)),
+        _pbNone = P.periodicBreathingIndex(_pbRec(8, 0, 60)),
+        _pbHalf = P.periodicBreathingIndex(_pbRec(2.2, 100, 60).concat(_pbRec(2, 0, 60)));
+      T.ok('PDJ-2 · a fixed 60 s cycle reads within 0.1 at 0.25 h and at 8 h', Math.abs(_pbShort.frac - _pbLong.frac) < 0.1, _pbShort.frac + ' and ' + _pbLong.frac);
+      T.ok('PDJ-2 · …near its true share of 0.82, and it raises the banner', Math.abs(_pbLong.frac - 0.82) < 0.1 && _pbLong.strong === true, JSON.stringify(_pbLong));
+      T.ok('PDJ-2 · a fixed 50 s cycle raises the banner on a full night', _pb50.strong === true, JSON.stringify(_pb50));
+      T.ok('PDJ-2 · a cycle on just over half of the record raises the banner', _pbHalf.strong === true && _pbHalf.strongShare < 0.6, JSON.stringify(_pbHalf));
+      T.ok('PDJ-2 · CONTROL · no cycle reads a low index and no banner', _pbNone.frac < 0.15 && _pbNone.strong === false, JSON.stringify(_pbNone));
       // F036 — SD1/SD2 refuse on their own input.
       var v = [];
       for (var k = 0; k < 12; k++) v.push(1000 + (k % 5) * 20 - 40);
