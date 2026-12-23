@@ -65842,6 +65842,107 @@
       }
     });
 
+    group('Breathing rate from the ECG amplitude — no record reads one third or one quarter of the true rate (Heron #19105)', 'ecgdex-dsp · crc · known-answer', function (T) {
+      var D = env.ECGDSP;
+      if (!D || typeof D.cardiorespCoupling !== 'function') {
+        T.skip('env.ECGDSP.cardiorespCoupling available', 'ECGDSP not co-loaded in this runner');
+        return;
+      }
+      // Beats at a known heart rate, with an R amplitude and an RR swing at a known breathing rate. A grid, because one pair can miss the defect.
+      var FS = 130;
+      // `h` is the third harmonic as a part of the breath amplitude, and `ph` is its phase.
+      var breath = function (t, br, h, ph) {
+        var a = ((2 * Math.PI * br) / 60) * t;
+        return Math.sin(a) + (h || 0) * Math.sin(3 * a + (ph || 0));
+      };
+      // `drift` is the period in seconds of a slow amplitude drift of 3 times the breath.
+      var read = function (sec, hr, br, h, ph, noise, drift) {
+        var st = (hr * 1009 + br * 31 + sec) >>> 0;
+        var u = function () {
+          st = (Math.imul(st, 1664525) + 1013904223) >>> 0;
+          return st / 4294967296;
+        };
+        var g = function () {
+          return u() + u() + u() + u() - 2;
+        };
+        var x = new Float64Array(sec * FS),
+          tt = [],
+          nn = [],
+          idx = [],
+          t = 0.5,
+          prev = null;
+        while (t < sec - 1) {
+          var i = Math.round(t * FS);
+          x[i] = 1000 * (1 + 0.1 * breath(t, br, h, ph) + (drift ? 0.3 * Math.sin((2 * Math.PI * t) / drift) : 0) + 0.02 * (noise || 1) * g());
+          idx.push(i);
+          tt.push(t - 0.5);
+          nn.push(prev === null ? 60000 / hr : (t - prev) * 1000);
+          prev = t;
+          t += (60 / hr) * (1 + 0.04 * Math.sin(((2 * Math.PI * br) / 60) * t) + 0.01 * g());
+        }
+        var c = D.cardiorespCoupling(nn, tt, x, idx, FS);
+        return c ? c.respFromEDR : null;
+      };
+      T.approx('47 beats and 18 breaths a minute read 18 (was 6)', read(300, 47, 18), 18, 1.5);
+      var n = 0,
+        off = [];
+      [180, 300].forEach(function (sec) {
+        for (var hr = 44; hr <= 80; hr += 3)
+          for (var br = 7; br <= 24; br++) {
+            if (br > hr / 2 - 2) continue; // near the sampling limit of one amplitude for each beat
+            n++;
+            var v = read(sec, hr, br);
+            if (v == null || Math.abs(v - br) >= 1.5) off.push(sec + 's ' + hr + '/' + br + '→' + v);
+          }
+      });
+      T.ok('ANTI-VACUITY · the grid holds records', n > 300, String(n));
+      T.eq('no record of the grid is 1.5 breaths a minute or more off', off.join(' '), '');
+      // The other direction: a slow breath must not become its own harmonic.
+      T.eq(
+        'a slow breath keeps its rate, not two or three times it',
+        [7, 8].every(function (b) {
+          return Math.abs(read(300, 60, b) - b) < 1.5;
+        }),
+        true
+      );
+      /* A slow breath with a strong third harmonic (Heron #20025). The band filter reduces the breath
+         more than the harmonic, so a low limit for one third reads three times the rate. */
+      var chest = function (br, h, ph) {
+        var a = [];
+        for (var i = 0; i < 180 * 25; i++) a.push({ x: 20 * breath(i / 25, br, h, ph), y: 0, z: 1000 });
+        return D.accAnalyze(a, 25, null, 180).respRate;
+      };
+      var ecgOff = [],
+        noisyOff = [],
+        driftOff = [],
+        chestOff = [],
+        slow = 0;
+      [6, 6.5, 7, 7.5].forEach(function (br) {
+        [0.35, 0.6, 0.8].forEach(function (h) {
+          [0, 2, 4].forEach(function (ph) {
+            slow++;
+            var e = read(300, 60, br, h, ph),
+              noisy = read(300, 60, br, h, ph, 4),
+              c = chest(br, h, ph);
+            if (e == null || Math.abs(e - br) >= 1.5) ecgOff.push(br + '/' + h + '/' + ph + '→' + e);
+            if (noisy == null || Math.abs(noisy - br) >= 1.5) noisyOff.push(br + '/' + h + '/' + ph + '→' + noisy);
+            [45, 90].forEach(function (d) {
+              var w = read(300, 60, br, h, ph, 4, d);
+              if (w == null || Math.abs(w - br) >= 1.5) driftOff.push(br + '/' + h + '/' + ph + '/' + d + 's→' + w);
+            });
+            if (c == null || Math.abs(c - br) >= 1.5) chestOff.push(br + '/' + h + '/' + ph + '→' + c);
+          });
+        });
+      });
+      T.eq('ANTI-VACUITY · the slow grid holds records', slow, 36);
+      T.eq('ECG amplitude · a third harmonic up to 0.8 does not triple a slow breath', ecgOff.join(' '), '');
+      T.eq('ECG amplitude with noise · a third harmonic up to 0.8 does not triple a slow breath (Tern #20120)', noisyOff.join(' '), '');
+      T.eq('ECG amplitude with a slow drift · a third harmonic up to 0.8 does not triple a slow breath (Tern #20131)', driftOff.join(' '), '');
+      T.approx('ECG amplitude with noise · a pure breath of 18 still reads 18 (was 6)', read(300, 47, 18, 0, 0, 4), 18, 1.5);
+      T.eq('chest acceleration · a third harmonic up to 0.8 does not triple a slow breath', chestOff.join(' '), '');
+      T.approx('chest acceleration · 18 breaths a minute still read 18', chest(18, 0, 0), 18, 1.5);
+    });
+
     group('EDR respiration autocorr window 2.5–10 s is real — deep-scout §EP-rest', 'ecgdex-dsp · crc · known-answer', function (T) {
       var D = env.ECGDSP;
       if (!D || typeof D.analyze !== 'function' || typeof D.genSynthetic !== 'function') {

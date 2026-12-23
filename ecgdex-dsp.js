@@ -3136,7 +3136,7 @@
       hrB = _bandResp(hrU, FS);
     // 3) respiration rate measured DIRECTLY from the EDR band (dominant period via
     // autocorrelation), not echoed from the Lomb hint. Center the phase analysis on it.
-    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10);
+    const edrPeriod = _autocorrPeriod(edrB, FS, 2.5, 10, _detrendMov(edrU, Math.round(12 * FS)));
     /* 🔴 REFUSE, DO NOT SUBSTITUTE (FOLLOWUPS §1.10, from §1.5's adjudication). This read
          `edrPeriod ? 60/edrPeriod : (respHint in 6..24 ? respHint : 15)`
        — two substitutions stacked behind a surfaced number, neither marked. The second is a bare
@@ -6393,7 +6393,7 @@
     };
   }
 
-  function _autocorrPeriod(x, fs, loSec, hiSec) {
+  function _autocorrPeriod(x, fs, loSec, hiSec, beforeFilter) {
     // classic pitch-detection: autocorrelate, skip to the first negative-going zero
     // crossing (past the central lobe), then take the lag of the largest peak. Avoids
     // locking onto half-period sidelobes that fooled a naive global-max search.
@@ -6450,10 +6450,49 @@
        0.5·best sits in that gap with margin on both sides — 0.245 below the true positives, 1.76 above
        the nearest negative — and states the physical claim: the half-lag must be a genuine positive
        peak, not merely a shallower trough. */
-    const half = Math.round(bestLag / 2);
-    if (half >= start && half <= maxL && ac[half] > 0.5 * best) {
-      best = ac[half];
-      bestLag = half;
+    /* ── ONE HALF IS NOT THE ONLY SHORTER PERIOD (Heron #19105) ──
+       From 18 breaths/min, three periods fit in the 10 s window, and at 24/min four do. The highest
+       peak can be any of them, so a record at 47 beats/min and 18 breaths/min read 6. One test of one
+       half cannot repair a third, or a peak at four periods. So the search tries one half, then one
+       third, and repeats until neither holds a peak above half of the FIRST peak. The limit stays on
+       the first peak, so a chain of steps cannot lower it. A division of an integer lag rounds, so
+       the test reads the neighbours of the rounded lag also. A step counts only when the lag gets
+       smaller, so the loop always ends.
+       THE STEP TO ONE THIRD IS FOR THE ECG AMPLITUDE ONLY (Heron #20025, Tern #20029, #20120). The
+       band filter reduces a breath near 0.1 Hz much more than its third harmonic, so after the filter
+       a slow breath with a strong third harmonic looks like a fast breath. Before the filter it does
+       not. So the caller gives `beforeFilter`, the same series before that filter, and one third must
+       pass two tests. After the filter it is above 0.75 of the first peak: on synthetic beats a true
+       third read 0.76 to 1.00. Before the filter it is positive, and above 0.5 of the value at the
+       lag of the first peak. Without `beforeFilter` there is no step to one third; the chest
+       acceleration gives none.
+       A slow amplitude drift lifts both values of the second test, so it can pass wrongly. The caller
+       removes a moving mean of 12 s first (Tern #20131). That window holds one breath of 6 a minute,
+       and it removes a drift of 45 s and longer. */
+    const top = best,
+      topLag = bestLag;
+    const thirdHolds = (at) => {
+      if (!beforeFilter || !(ac[at] > 0.75 * top)) return false;
+      const m = beforeFilter.length;
+      let one = 0,
+        first = 0;
+      for (let i = 0; i + at < m; i++) one += beforeFilter[i] * beforeFilter[i + at];
+      for (let i = 0; i + topLag < m; i++) first += beforeFilter[i] * beforeFilter[i + topLag];
+      return one > 0 && one > 0.5 * first;
+    };
+    for (let again = true; again; ) {
+      again = false;
+      for (const k of [2, 3]) {
+        const c = Math.round(bestLag / k);
+        if (c < start || c > maxL) continue;
+        let at = c;
+        for (const l of [c - 1, c + 1]) if (l >= start && l <= maxL && ac[l] > ac[at]) at = l;
+        if (at >= bestLag || !(k === 3 ? thirdHolds(at) : ac[at] > 0.5 * top)) continue;
+        best = ac[at];
+        bestLag = at;
+        again = true;
+        break;
+      }
     }
 
     /* ── PARABOLIC INTERPOLATION (§4 option 1) ─────────────────────────────────────────────────────
