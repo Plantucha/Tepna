@@ -1954,6 +1954,8 @@ def test_the_h10_clock_set_skips_the_reads_its_firmware_does_not_implement(monke
     calls = []
 
     class _Fs:
+        reply_open = False
+
         async def __aenter__(self):
             return self
 
@@ -1988,6 +1990,7 @@ def test_the_h10_clock_set_skips_the_reads_its_firmware_does_not_implement(monke
     res = _run(capture.sync_device_time("AA:BB:CC:DD:E0:1A"))
     assert calls == [("set", False)], "SET_SYSTEM_TIME is not sent to an H10"
     assert res.get("before") is None and res.get("after") is None
+    assert res["note"] == "device does not implement GET_LOCAL_TIME — verify via sensor_ns"
 
 
 # ══════════════════════════════════════════════════════════════════════════════════════════════════

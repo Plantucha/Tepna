@@ -1480,7 +1480,7 @@ def absorbed_spans(night_dir: str) -> list:
             with open(p, encoding="utf-8", errors="replace") as fh:
                 texts.append(fh.read())
         except OSError:
-            continue  # one unreadable log costs its own rows, as one unreadable fragment does below
+            continue  # the rows of this log are lost, and a span can then end early (see `capture_axis`)
     return _axis.spans(texts)
 
 

@@ -15,6 +15,9 @@
 #
 # WHAT IT DOES NOT SOLVE. After a fall-back and a restart, a new file can start on a civil stamp that is
 # earlier than the start of an old file. Only a boundary between two files is corrected, not their order.
+# For the same reason, a journal line of the old process and one of the new process can get the same stamp.
+# A clock log that cannot be read can end its span early, and the boundary after it can then be one shift
+# away from the true value.
 """Put civil stamps on the axis of the capture files, for a night that absorbed a clock change."""
 
 import datetime as _dt
@@ -38,11 +41,14 @@ _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 
 
 class Span(NamedTuple):
-    """One absorbed shift. `since` and `last` are capture stamps; civil time is a stamp plus `shift`."""
+    """One absorbed shift. `since` and `last` are capture stamps; civil time is a stamp plus `shift`.
+
+    Spans with one `run` are on one capture axis: the shift changed its size and did not return to zero."""
 
     since: _dt.datetime
     last: _dt.datetime
     shift: _dt.timedelta
+    run: int = 0
 
     @property
     def until(self) -> _dt.datetime:
@@ -66,12 +72,33 @@ def _shift(text: str) -> _dt.timedelta | None:
     return _dt.timedelta(seconds=s) if s and abs(s) < 86400 else None
 
 
+def _is_zero(text: str) -> bool:
+    """True for a cell that states the steady state. An empty or unreadable cell states nothing."""
+    try:
+        return float(text) == 0
+    except ValueError:
+        return False
+
+
 def spans(texts) -> list[Span]:
     """The absorbed shifts that the host-clock logs state, in time order. PURE.
 
     A row with no first affected stamp is from a daemon that did not write one. It gives no span, because
-    nothing then says where the shift starts."""
+    nothing then says where the shift starts.
+
+    A row that states zero ends a run. A new process starts at zero, and so does an axis that went back to
+    civil time. A log of the next date that starts with a shift continues the run of the log before it.
+    So does a log whose first row is absent or not readable: it proves no new process, and `next_first`
+    then leaves a stamp in its spans as it is.
+
+    Limit: two opposite steps in one open recording can add up to exactly zero. That row also ends the run,
+    although the axis did not move. No such log is known.
+
+    Limit: the run numbers follow the order of `texts`, and the caller sorts by file name. A name holds the
+    capture stamp, so a restart in the repeated hour can put the new log before the old one."""
     found: dict[tuple[_dt.datetime, _dt.timedelta], _dt.datetime] = {}
+    run_of: dict[tuple[_dt.datetime, _dt.timedelta], int] = {}
+    run = 0
     for text in texts:
         head: list[str] = []
         for line in text.split("\n"):
@@ -83,11 +110,14 @@ def spans(texts) -> list[Span]:
             at = _stamp(row.get("Phone timestamp", ""))
             since = _stamp(row.get("capture_absorbed_since", ""))
             shift = _shift(row.get("capture_absorbed_sec", ""))
+            if _is_zero(row.get("capture_absorbed_sec", "")) and run in run_of.values():
+                run += 1  # the zeros before the first span of a run add nothing
             if at is None or since is None or shift is None:
                 continue
             key = (since, shift)
             found[key] = max(at, found.get(key, at))
-    return sorted(Span(since, last, shift) for (since, shift), last in found.items())
+            run_of.setdefault(key, run)
+    return sorted(Span(key[0], last, key[1], run_of[key]) for key, last in found.items())
 
 
 def journal_text(text: str, absorbed: list[Span]) -> str:
@@ -146,12 +176,28 @@ def journal_runner(absorbed: list[Span], run):
 def next_first(last: _dt.datetime | None, first: _dt.datetime | None, absorbed: list[Span]):
     """The first stamp of the next file, on the axis of the file before it. PURE.
 
-    `last` is in an absorbed span. `first` is on civil time when it is before `last`, because the rows of
-    one device do not go back, or when it is after the span. A `first` inside the span stays as it is: the
-    two readings are both possible there, and the file then has the same axis in the usual case."""
+    `last` is in an absorbed span. A second clock step in one process ends one span and starts the next,
+    and the axis does not move. So a `first` in a span of the same run stays as it is, and the end of the
+    span of `last` says nothing alone.
+
+    A `first` before `last` is on a different axis, because the rows of one device do not go back. So is a
+    `first` that no span of the same run holds. Its own shift takes it to civil time, and that shift is zero
+    outside each span. Then the shift of `last` takes it to the axis of the file before it.
+
+    Where two spans hold a stamp, the later one applies. After a fall-back and a restart, the old run and
+    the new one can both hold `first`. The two readings are possible there, and `first` stays as it is.
+    They can also both hold `last`. A `first` that goes back shows that `last` is in the older run. With a
+    `first` that does not go back, the stamps cannot tell, and the later span applies."""
     if last is None or first is None:
         return first
-    for sp in absorbed:
-        if sp.since <= last <= sp.until and (first < last or first > sp.until):
-            return first - sp.shift
-    return first
+    held = [sp for sp in absorbed if sp.since <= last <= sp.until]
+    if not held:
+        return first
+    back = first < last
+    if back:  # a new process wrote `first`, so `last` is in the older run
+        held = [sp for sp in held if sp.run == min(h.run for h in held)]
+    there = [sp for sp in absorbed if sp.since <= first <= sp.until]
+    if not back and any(sp.run == held[-1].run for sp in there):
+        return first
+    own = [sp.shift for sp in there if sp.run != held[-1].run]
+    return first - held[-1].shift + (own[-1] if own else _dt.timedelta(0))
