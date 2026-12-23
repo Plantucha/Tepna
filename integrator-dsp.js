@@ -8914,6 +8914,8 @@ function detectClockSkew(recs, opts) {
         lagSec: est.lagSec,
         peakOverFloor: est.peakOverFloor,
         hits: est.hits,
+        nA: est.nA,
+        nB: est.nB,
         floor: est.floor,
         skewed: Math.abs(est.lagSec) > tolSec && est.peakOverFloor != null && est.peakOverFloor >= minPeak
       });
@@ -9002,7 +9004,10 @@ function detectClockSkew(recs, opts) {
       return p.skewed && p.a !== p.b && (_partners(p.a) < 2 || _partners(p.b) < 2);
     })
     .map(function (p) {
-      return { a: p.a, b: p.b, lagSec: p.lagSec, peakOverFloor: p.peakOverFloor, reason: 'one-pair-only' };
+      /* `fitAgrees` is the chance test of the pair, and `runFusion` sets it from the pooled fits. With
+         few events, two hits by chance pass the peak floor (Petrel #21029, P1), so the peak alone is
+         no evidence of a fault. `null` here says that no fit has examined the pair. */
+      return { a: p.a, b: p.b, lagSec: p.lagSec, peakOverFloor: p.peakOverFloor, hits: p.hits, nA: p.nA, nB: p.nB, fitAgrees: /** @type {boolean | null} */ (null), reason: 'one-pair-only' };
     });
   /* FINISHED-WORK-IMPROVEMENTS §A 2b — declared RTC-readback findings. A rec that carries a
      `rtcOffsetS` above the same tolerance the pairwise estimator uses is a claim from a DEVICE+HOST
@@ -9423,6 +9428,22 @@ function runFusion(recs, opts) {
      node the evidence cannot place. */
   var UNDISCIPLINED_NODES = { CPAPDex: 'no user-settable clock, no NTP — its offset is permanent and must be measured' };
   var _tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
+  /* P1 (Tern #21065) — A PAIR IS STATED AS A FAULT ONLY WHEN A FIT CONFIRMS IT. The pooled fit has its
+     own null test, so a confident fit of either node whose shift agrees with the lag of the pair is
+     the evidence that the lag is not chance. A fit states the shift to ADD to its own node: the lag
+     itself for `a`, and the opposite sign for `b`. */
+  (skew.unattributed || []).forEach(function (p) {
+    var sides = [
+      { fit: skewFits[p.a], want: p.lagSec },
+      { fit: skewFits[p.b], want: -p.lagSec }
+    ].filter(function (s) {
+      return !!s.fit;
+    });
+    if (!sides.length) return;
+    p.fitAgrees = sides.some(function (s) {
+      return s.fit.confident === true && s.fit.offsetSec != null && isFinite(s.fit.offsetSec) && Math.abs(s.fit.offsetSec - s.want) <= _tolSec;
+    });
+  });
   var _cands = Object.keys(skewFits)
     .filter(function (n) {
       return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n];
@@ -9911,7 +9932,8 @@ function runFusion(recs, opts) {
     clockSkew: {
       findings: skew.findings,
       applied: skewApplied,
-      /* Always arrays, so "none" is told apart from "not checked" (#20964, OV-1). */
+      /* Always arrays (#20964, OV-1). An empty array does NOT say that the clocks agree: a night with
+         too few events in each node has no pair to compare, and only an empty `pairs` shows that. */
       notApplied: skewNotApplied,
       unattributed: skew.unattributed || [],
       pairs: skew.pairs,

@@ -3226,7 +3226,7 @@
       T.ok('OV-1 · a readback of the same node was applied and still reads "realigned"', /Events were realigned/.test(banner(held)) && !/NOT applied/.test(banner(held)), banner(held));
       T.ok(
         'OV-1 · the banner carries the pair line',
-        /clocks of A and B disagree/.test(banner({ findings: [], unattributed: [{ a: 'A', b: 'B', lagSec: 600, peakOverFloor: 5, reason: 'one-pair-only' }] })),
+        /clocks of A and B disagree/.test(banner({ findings: [], unattributed: [{ a: 'A', b: 'B', lagSec: 600, peakOverFloor: 5, fitAgrees: true, reason: 'one-pair-only' }] })),
         'pair line'
       );
       T.ok('A4 · a measured z of 0 prints 0.0', /H10\/hr: z 0\.0/.test(fz), fz);
@@ -30216,7 +30216,7 @@
       var lt = pairLines(twice.clockSkew, null, 120);
       T.ok('…and one line, with one lag, when the lags agree', lt.length === 1 && lt[0].match(/BEHIND/g).length === 1 && /30\.\d min BEHIND ECGDex/.test(lt[0]), lt.join(' | '));
       var entry = function (a, b, lagSec, peak) {
-        return { a: a, b: b, lagSec: lagSec, peakOverFloor: peak, reason: 'one-pair-only' };
+        return { a: a, b: b, lagSec: lagSec, peakOverFloor: peak, fitAgrees: true, reason: 'one-pair-only' };
       };
       var split = pairLines({ unattributed: [entry('OxyDex', 'ECGDex', 1800, 5), entry('OxyDex', 'ECGDex', 2700, 6)] }, null, 120);
       T.ok(
@@ -30231,6 +30231,72 @@
         pairLines({ unattributed: edge }, null, 120).join(' | ')
       );
       T.ok('…and a smaller tolerance reads the same two as no agreement', /in another/.test(pairLines({ unattributed: edge }, null, 60)[0]));
+      /* P1 (Tern #21065) — with few events two hits by chance pass the peak floor. The entry stays, and
+         the page states a fault only when a confident fit agrees with the lag. Made-up nights, seeded. */
+      var made = function (seed, n) {
+        var out = [];
+        for (var q = 0; q < n; q++) {
+          seed = (seed * 16807) % 2147483647;
+          out.push(t0 + Math.floor((seed / 2147483647) * 28800) * 1000);
+        }
+        return out.sort(function (x, y) {
+          return x - y;
+        });
+      };
+      var pairOf = function (f) {
+        var u = f.clockSkew.unattributed;
+        return u.length === 1 ? [u[0].hits, u[0].nA, u[0].nB, u[0].fitAgrees] : u.length + ' entries';
+      };
+      var sure = function (f) {
+        return [f.clockSkew.fits.OxyDex.confident, f.clockSkew.fits.ECGDex.confident];
+      };
+      var chance = fuse([oxy(0, made(1, 8)), ecg(0, made(5001, 8))]);
+      T.eq('8 unrelated events: the entry stays, with its hits, both event counts and no agreement', pairOf(chance), [2, 8, 8, false]);
+      T.eq('…and the page prints a neutral line with no size and no direction', pairLines(chance.clockSkew, null, 120), [
+        '⏱ The events of OxyDex and ECGDex are too few or too weak to compare the two clocks. This check states no difference and moved no events.'
+      ]);
+      var late12 = fuse([oxy(0, made(1, 12)), ecg(1800, made(1, 12))]);
+      T.eq('12 events with a true delay of 30 min: a fit agrees with the lag', pairOf(late12), [12, 12, 12, true]);
+      T.ok('…and the page states the fault', /disagree: OxyDex runs 30\.0 min BEHIND ECGDex/.test(pairLines(late12.clockSkew, null, 120)[0]), pairLines(late12.clockSkew, null, 120)[0]);
+      var elsewhere = fuse([oxy(0, made(97, 20)), ecg(0, made(5097, 20))]);
+      T.eq(
+        'control · a fit is confident, at a lag that is not the lag of the pair',
+        [sure(elsewhere), elsewhere.clockSkew.unattributed[0].lagSec, elsewhere.clockSkew.fits.ECGDex.offsetSec],
+        [[false, true], 2400, -3905]
+      );
+      T.eq('…so the pair has no agreement', pairOf(elsewhere)[3], false);
+      T.ok('…and the page prints the neutral line', /too few or too weak/.test(pairLines(elsewhere.clockSkew, null, 120)[0]));
+      var onlyB = fuse([oxy(0, made(1, 5)), ecg(1800, made(1, 5))]);
+      T.eq('the fit of the second node alone can confirm the pair', [sure(onlyB), pairOf(onlyB)[3]], [[false, true], true]);
+      var onlyA = fuse([oxy(0, made(2, 5)), ecg(1800, made(2, 5))]);
+      T.eq('…and so can the fit of the first', [sure(onlyA), pairOf(onlyA)[3]], [[true, false], true]);
+      var unsure = fuse([oxy(0, made(3, 5)), ecg(1800, made(3, 5))]);
+      T.eq(
+        'control · both fits give the lag of the pair, and neither is confident',
+        [sure(unsure), unsure.clockSkew.fits.OxyDex.offsetSec, unsure.clockSkew.unattributed[0].lagSec],
+        [[false, false], 1800, 1800]
+      );
+      T.eq('…a fit that is not confident confirms nothing', pairOf(unsure)[3], false);
+      T.eq('the detector alone has no fit, so it states null and never "no agreement"', D.detectClockSkew([oxy(0), ecg(1800)], {}).unattributed[0].fitAgrees, null);
+      T.ok('…and an entry with null prints the neutral line', /too few or too weak/.test(pairLines(D.detectClockSkew([oxy(0), ecg(1800)], {}), null, 120)[0]));
+      var weakEntry = entry('OxyDex', 'ECGDex', 4000, 9);
+      weakEntry.fitAgrees = false;
+      var mixed = pairLines({ unattributed: [weakEntry, entry('OxyDex', 'ECGDex', 1800, 5)] }, null, 120);
+      T.ok(
+        'two entries of one pair, one confirmed: one line, with the confirmed lag only',
+        mixed.length === 1 && /runs 30\.0 min BEHIND ECGDex \(evidence: 5× over chance\)\./.test(mixed[0]),
+        mixed.join(' | ')
+      );
+      T.ok(
+        'the neutral line still names a node that other evidence moved',
+        /moved no events\. Other evidence moved CPAPDex \(pooled\)\.$/.test(
+          pairLines({ unattributed: [Object.assign({}, weakEntry, { b: 'CPAPDex' })], applied: [{ node: 'CPAPDex', source: 'pooled' }] }, null, 120)[0]
+        )
+      );
+      /* P5 (Petrel #21029) — two records of one node are not two clocks that disagree. */
+      var self = fuse([oxy(0), oxy(1800)]);
+      T.eq('two records of one node, 30 min apart: the pair is skewed (control)', self.clockSkew.pairs[0].skewed, true);
+      T.eq('…no entry says that a node disagrees with itself', [self.clockSkew.unattributed.length, pairLines(self.clockSkew, null, 120).length], [0, 0]);
       T.eq('two different pairs keep two lines', pairLines({ unattributed: [entry('A', 'B', 600, 5), entry('C', 'D', 600, 5)] }, null, 120).length, 2);
       T.eq('no pair, no line', pairLines(same.clockSkew, null).length + pairLines(null, null).length, 0);
       T.ok(

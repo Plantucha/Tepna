@@ -109,7 +109,8 @@
 
   /* ── TWO CLOCKS DISAGREE AND ONE PAIR CANNOT SAY WHICH IS WRONG (board #20964, OV-1) ────────────
      `cs.unattributed` holds each skewed pair that names no node. Its line states the pair and says
-     whether other evidence moved one of the two; it never picks a side itself. */
+     whether other evidence moved one of the two; it never picks a side itself. A pair that no
+     confident fit confirms (`fitAgrees` is not true) gets a line with no size and no direction. */
   function skewPairLines(cs, al, tolSec) {
     var moved = {};
     ((al && al.applied) || []).forEach(function (m) {
@@ -129,9 +130,19 @@
       var key = JSON.stringify(turned ? [p.b, p.a] : [p.a, p.b]);
       if (!byKey[key]) pairs.push((byKey[key] = { a: p.a, b: p.b, lags: [] }));
       var g = byKey[key];
-      g.lags.push({ sec: g.a === p.a ? p.lagSec : -p.lagSec, peak: p.peakOverFloor });
+      /* P1 (Tern #21065) — only an entry that a confident fit confirms has a size to print. */
+      if (p.fitAgrees === true) g.lags.push({ sec: g.a === p.a ? p.lagSec : -p.lagSec, peak: p.peakOverFloor });
     });
     return pairs.map(function (g) {
+      var by = [g.a, g.b]
+        .filter(function (n) {
+          return Object.prototype.hasOwnProperty.call(moved, n);
+        })
+        .map(function (n) {
+          return ' Other evidence moved ' + n + ' (' + moved[n] + ').';
+        })
+        .join('');
+      if (!g.lags.length) return '⏱ The events of ' + g.a + ' and ' + g.b + ' are too few or too weak to compare the two clocks. This check states no difference and moved no events.' + by;
       var secs = g.lags.map(function (l) {
         return l.sec;
       });
@@ -145,9 +156,6 @@
           return (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') + ' ' + (l.sec > 0 ? 'BEHIND' : 'AHEAD OF') + ' ' + g.b + ' (evidence: ' + l.peak + '× over chance)';
         })
         .join(' in one record pair, and ');
-      var by = [g.a, g.b].filter(function (n) {
-        return Object.prototype.hasOwnProperty.call(moved, n);
-      });
       return (
         '⏱ The clocks of ' +
         g.a +
@@ -160,10 +168,6 @@
         (agree ? '' : ' in another') +
         '. One pair cannot show which clock is wrong, so this check moved no events.' +
         by
-          .map(function (n) {
-            return ' Other evidence moved ' + n + ' (' + moved[n] + ').';
-          })
-          .join('')
       );
     });
   }
