@@ -61520,6 +61520,30 @@
             var no = S.tchSigmasPairwiseFromVars(q, 4, 4, { bc: 0.2 });
             T.ok('pairwise · a pair variance of ' + q + ' is refused by name', no.ok === false && /not a finite number/.test(no.reason), no.reason);
           });
+          /* A σ THAT NO SENSOR MADE. When a pair variance leaves no room for one corner, σ halves at each step
+             of the descent until the residual passes, and the last halving came back as an answer: 5.6e-37 for
+             the first triple here. The floor is a share of the largest σ, so the unit does not move it. */
+          [
+            [1e-12, 4, 4, { bc: 0.2 }, 'b'],
+            [1, 1, 2, {}, 'a'],
+            [1, 2, 1, {}, 'b'],
+            [2, 1, 1, {}, 'c']
+          ].forEach(function (q) {
+            [1, 1024, 1e-3].forEach(function (u) {
+              var lo = S.tchSigmasPairwiseFromVars(q[0] * u * u, q[1] * u * u, q[2] * u * u, q[3]);
+              T.eq(
+                'pairwise · a σ of 0 is refused by its own reason · ' + q.slice(0, 3).join('/') + ' · unit ' + u,
+                [lo.ok, lo.code, lo.corner, /^sigma-not-resolved/.test(lo.reason || '')].join(),
+                'false,sigma-not-resolved,' + q[4] + ',true'
+              );
+            });
+          });
+          // The floor is 1/1000 of the largest σ: a planted corner above it is recovered, one below it is not.
+          var hatOf = function (a) {
+            return S.tchSigmasPairwiseFromVars(a * a + 4, a * a + 4, 8, {});
+          };
+          T.approx('pairwise · a σ of 1/500 of the largest is recovered', hatOf(0.004).a, 0.004, 1e-7);
+          T.eq('pairwise · a σ of 1/2000 of the largest is refused', hatOf(0.001).code, 'sigma-not-resolved');
         }
         // (3) inject a 20-s H10 over-detection burst (spurious QRS ⇒ HR spikes) ⇒ classic σ_h10 detonates
         var hhb = hhc.slice(),

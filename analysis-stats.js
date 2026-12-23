@@ -359,6 +359,12 @@
     return Math.pow(4, Math.floor(Math.log2(m) / 2) - 2) || null;
   }
 
+  /* THE SMALLEST σ THIS SOLVER REPORTS, as a share of the largest. σ² of a corner is a difference of pair
+     variances, and a variance from n samples is known to about √(2/n) of its value. At this share the σ² is
+     1e-6 of the largest, so it would need about 2e12 samples. Below it the number is not a σ of a sensor: it is
+     the point where the descent stopped (a σ halves at each step when its true value is 0). */
+  var HAT_SIGMA_FLOOR = 1e-3;
+
   function tchSigmasPairwiseFromVars(vAB, vAC, vBC, rho) {
     rho = rho || {};
     /* HAT-6 · EACH REFUSAL HAS ITS OWN REASON. An absent variance ran Newton on NaN and came back as
@@ -512,6 +518,17 @@
           })
         };
       }
+    }
+    var lowK = x[0] <= x[1] && x[0] <= x[2] ? 0 : x[1] <= x[2] ? 1 : 2;
+    var topS = Math.max(x[0], x[1], x[2]);
+    if (!(x[lowK] >= HAT_SIGMA_FLOOR * topS)) {
+      var lowN = ['a', 'b', 'c'][lowK];
+      return {
+        ok: false,
+        reason: 'sigma-not-resolved — σ of corner ' + lowN + ' is below ' + HAT_SIGMA_FLOOR + ' of the largest σ, and the pair variances cannot resolve a σ that small',
+        code: 'sigma-not-resolved',
+        corner: lowN
+      };
     }
     /* ADDITIVE — a new field, so every existing caller is byte-unchanged. `_noCrit` breaks the
        recursion: tchRhoCrit calls this function ~120 times while bisecting, and each of those must not
