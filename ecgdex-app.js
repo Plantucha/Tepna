@@ -3319,7 +3319,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       // span-aware series filename: anchor = earliest recording, span = first→last (days).
       const _ts = list.map((x) => x.t0Ms).filter((v) => v != null);
       const _aT0 = _ts.length ? Math.min.apply(null, _ts) : null;
-      const _aSpan = _ts.length > 1 ? Math.round((Math.max.apply(null, _ts) - Math.min.apply(null, _ts)) / 864e5) : null;
+      const _aSpan = DexExport.seriesDays(_ts);
       /* ONE ROAD — `ecgdex-dsp.js ecgBuildSeriesExport` builds the envelope and maps the
          per-recording builder over the SAME sorted list. It also reads one `generated` stamp,
          where this road read two. */

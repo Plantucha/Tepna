@@ -9084,8 +9084,12 @@ function arrivalPairOffsets(devices, opts) {
                 ? 'device axis is DRAWN (read from `' +
                   rv.via +
                   '`) — ' +
-                  (d.drawnShare == null ? 'delta concentration' : (d.drawnShare * 100).toFixed(1) + ' % of deltas share one value') +
-                  '; a synthesised counter, not a clock, whatever ppm it reports'
+                  /* The spine has two shares, and its own reason names the one that fired. `drawnShare`
+                     alone can read 24 % on an axis that the nanosecond grid proves drawn. */
+                  (d.drawnReason
+                    ? String(d.drawnReason).replace(/^device axis is DRAWN — /, '')
+                    : (d.drawnShare == null ? 'delta concentration' : (d.drawnShare * 100).toFixed(1) + ' % of deltas share one value') +
+                      '; a synthesised counter, not a clock, whatever ppm it reports')
                 : rv.drawn == null
                   ? 'axis provenance is UNKNOWN — none of `deviceDrawn`, `hostAxis.drawn` or `quality.axisDrawn` is carried here, ' + 'so ∅ refuses rather than reading the absence as a clock'
                   : d.plausibleCrystal === false

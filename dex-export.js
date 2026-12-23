@@ -43,7 +43,7 @@
  *              hand, so a bad kind must red in CI and never on the reader's click.
  *   ext      : format extension — json | csv | jsonl | html (the format lives in the
  *              EXTENSION, never duplicated into the kind segment).
- *   spanDays : for a multi-night window export (HRVDex), the span in days; single-
+ *   spanDays : for a multi-night export, the count of days from `seriesDays` or `windowDays`; single-
  *              recording nodes pass null/omit. (brief §2.4 span-aware names.)
  *   contentId: OPTIONAL short content digest from EXPORT-IDENTITY's recording.contentId
  *              (identity-free, deterministic). When a non-empty string it is appended AFTER
@@ -99,6 +99,34 @@
     var d = new Date(ms);
     return _p2(d.getUTCHours()) + _p2(d.getUTCMinutes());
   } // HHMM, no colon (filename-safe)
+
+  /* THE NUMBER OF DAYS IN A FILE NAME — one rule for the callers. Each one took the time between the
+     first and the last start, so seven nights read `6d`.
+     `seriesDays` counts the days of a list of start stamps, first and last included. It rounds the time
+     between them and does not count calendar dates: a night that starts at 23:50 and one that starts at
+     00:10 are neighbours, and their dates can be 0 or 2 apart. All starts in one day give 0, and
+     `exportName` then keeps the HHMM stamp, which tells two exports of one day apart. */
+  function seriesDays(stamps) {
+    var v = (stamps || []).filter(function (t) {
+      return typeof t === 'number' && isFinite(t);
+    });
+    if (v.length < 2) return null;
+    var lo = v[0],
+      hi = v[0];
+    for (var i = 1; i < v.length; i++) {
+      if (v[i] < lo) lo = v[i];
+      if (v[i] > hi) hi = v[i];
+    }
+    var gap = Math.round((hi - lo) / 864e5);
+    return gap > 0 ? gap + 1 : 0;
+  }
+  /* `windowDays` counts the days that a window with a start and an END touches: two nights from 22:00 to
+     06:00 last 1.33 days and are 2. A window of one day or less keeps its rounded value, 0 or 1. */
+  function windowDays(startMs, endMs) {
+    if (typeof startMs !== 'number' || typeof endMs !== 'number' || !isFinite(startMs) || !isFinite(endMs)) return null;
+    var d = (endMs - startMs) / 864e5;
+    return d > 1 ? Math.ceil(d) : Math.max(0, Math.round(d));
+  }
 
   function exportName(opts) {
     opts = opts || {};
@@ -718,6 +746,8 @@
 
   var DexExport = {
     exportName: exportName,
+    seriesDays: seriesDays,
+    windowDays: windowDays,
     EXPORT_KINDS: EXPORT_KINDS,
     scrubExport: scrubExport,
     _scrubWith: _scrubWith,
