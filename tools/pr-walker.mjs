@@ -78,7 +78,7 @@
  *   node tools/pr-walker.mjs --selftest
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSync, renameSync, rmSync, statfsSync, statSync, symlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -577,6 +577,39 @@ function queueBot() {
 
 const STATE_DIR = path.join(homedir(), '.local', 'state', 'tepna', 'pr-walker');
 const STATE_FILE = path.join(STATE_DIR, 'state.json');
+/* ONE LIVE PASS AT A TIME. systemd keeps one pass of the unit, but nothing stopped a pass by hand beside it
+   (residue 2026-12-23-pr-walker-has-no-lock-against-a-second-live-pass). Both read one state file and act
+   on one list of pull requests, so the second can undraft, rebase or push what the first is halfway through. */
+const LOCK_FILE = path.join(STATE_DIR, 'live.lock');
+export const LOCK_BUSY = 75;
+
+/** True when this call can act: a live pass, a loop, or the restore of the worktree. In the order of the entry. */
+export function needsLock(argv) {
+  if (['--selftest', '--print-install', '--build-first'].some((f) => argv.includes(f))) return false;
+  return argv.includes('--clean-worktree') || !argv.includes('--dry-run');
+}
+
+/**
+ * Take the kernel lock on `file`, or say why not: `{ fd }`, or `{ code, why }` with code 75 for a lock that
+ * another pass holds and 2 for a lock that could not be tried. `flock(1)` locks the open file that it gets as
+ * descriptor 3, and this process shares that open file, so the lock lives as long as this process and no
+ * longer. A killed pass thus leaves no stale lock. Node opens files close-on-exec: no child keeps the lock.
+ */
+export function takeLock(file, note, flockBin = 'flock') {
+  mkdirSync(path.dirname(file), { recursive: true });
+  const fd = openSync(file, 'a');
+  const r = spawnSync(flockBin, ['-n', '-E', String(LOCK_BUSY), '3'], { stdio: ['ignore', 'ignore', 'pipe', fd], encoding: 'utf8', timeout: 20000 });
+  if (r.status === 0) {
+    ftruncateSync(fd);
+    writeSync(fd, `${note}\n`);
+    return { fd };
+  }
+  closeSync(fd);
+  if (r.status === LOCK_BUSY) return { code: LOCK_BUSY, why: `another live pass holds ${file} (${readFileSync(file, 'utf8').trim() || 'it left no note'})` };
+  const cause = r.error?.message || (r.stderr || '').trim() || `flock ended with ${r.status ?? r.signal}`;
+  return { code: 2, why: `the lock ${file} could not be tried: ${cause}` };
+}
+
 const BOARD_DIR = path.join(homedir(), '.local', 'share', 'tepna', 'board');
 
 function loadState() {
@@ -2879,6 +2912,82 @@ function selftest() {
     eq(h.status, 0, 'argv: --help exits 0, beside an unknown flag also');
     eq(h.stdout, `${USAGE}\n`, 'argv: --help prints the usage and nothing else');
   }
+
+  /* THE LOCK. A second process must be refused while this one holds the file, and a killed holder must
+     leave nothing behind. The program itself is started with a HOME of its own and with no `gh` to run. */
+  {
+    const dir = mkdtempSync(path.join(tmpdir(), 'pr-walker-lock-'));
+    const file = path.join(dir, 'state', 'live.lock');
+    const modes = [
+      [[], true],
+      [['--worktree', '/w'], true],
+      [['--loop'], true],
+      [['--json'], true],
+      [['--clean-worktree', '--worktree', '/w'], true],
+      [['--clean-worktree', '--dry-run'], true],
+      [['--dry-run'], false],
+      [['--dry-run', '--loop'], false],
+      [['--build-first'], false],
+      [['--selftest'], false],
+      [['--print-install'], false]
+    ];
+    for (const [a, want] of modes) eq(needsLock(a), want, `lock: ${a.join(' ') || 'no flag'} ${want ? 'takes' : 'does not take'} the lock`);
+
+    const first = takeLock(file, 'pid 1, the first pass');
+    eq(typeof first.fd, 'number', 'lock: the first pass gets the lock');
+    const second = takeLock(file, 'pid 2, the second pass');
+    eq(second.code, LOCK_BUSY, 'lock: a second pass is refused with exit 75');
+    eq(second.why, `another live pass holds ${file} (pid 1, the first pass)`, 'lock: the refusal names the holder');
+    closeSync(first.fd);
+    const third = takeLock(file, 'pid 3');
+    eq(typeof third.fd, 'number', 'lock: a lock that was let go can be taken again');
+    eq(readFileSync(file, 'utf8'), 'pid 3\n', 'lock: the note is the note of the holder only');
+    closeSync(third.fd);
+    const none = takeLock(file, 'pid 4', path.join(dir, 'no-such-flock'));
+    eq(none.code, 2, 'lock: with no flock program the pass does not start');
+    eq(/could not be tried: .*ENOENT/.test(none.why), true, 'lock: and the reason names the cause');
+
+    /* The entry itself, against a holder in this process. */
+    const home = path.join(dir, 'home');
+    const live = path.join(home, '.local', 'state', 'tepna', 'pr-walker', 'live.lock');
+    const bin = path.join(dir, 'bin');
+    mkdirSync(bin, { recursive: true });
+    const flockAt = (process.env.PATH || '')
+      .split(':')
+      .map((d) => path.join(d, 'flock'))
+      .find((f) => existsSync(f));
+    symlinkSync(flockAt, path.join(bin, 'flock'));
+    const run = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--worktree', dir, ...a], { encoding: 'utf8', timeout: 60000, env: { PATH: bin, HOME: home } });
+    const held = takeLock(live, 'pid 5, by hand');
+    for (const a of [[], ['--clean-worktree'], ['--loop']]) {
+      const r = run(...a);
+      eq(r.status, LOCK_BUSY, `lock: the program stops with 75 beside a live pass: ${a.join(' ') || 'no flag'}`);
+      eq(r.stderr.trim(), `pr-walker: no pass starts: another live pass holds ${live} (pid 5, by hand)`, 'lock: and says who holds it');
+      eq(r.stdout, '', 'lock: and does nothing else');
+    }
+    eq(run('--dry-run').status === LOCK_BUSY, false, 'lock: a dry run beside a live pass is not refused');
+    closeSync(held.fd);
+    eq(run().status === LOCK_BUSY, false, 'lock: with the lock free the program goes past it');
+    eq(/^pid \d+, since \d{4}-/.test(readFileSync(live, 'utf8')), true, 'lock: and leaves its own note');
+    /* The pre-step of the unit, with a stand-in `node` that ends with each code and a `git` that leaves a mark. */
+    const pre = /^ExecStartPre=\/bin\/sh -c '(.*)'$/m.exec(readFileSync(new URL('./systemd/tepna-pr-walker.service', import.meta.url), 'utf8'))[1];
+    for (const [code, exit, detached] of [
+      [0, 0, true],
+      [1, 0, true],
+      [LOCK_BUSY, LOCK_BUSY, false]
+    ]) {
+      const mark = path.join(dir, `detached-${code}`);
+      writeFileSync(path.join(bin, 'node'), `#!/bin/sh\nexit ${code}\n`, { mode: 0o755 });
+      writeFileSync(path.join(bin, 'git'), `#!/bin/sh\necho "$*" > '${mark}'\n`, { mode: 0o755 });
+      const r = spawnSync('/bin/sh', ['-c', pre], { encoding: 'utf8', timeout: 60000, env: { PATH: bin }, cwd: dir });
+      eq(r.status, exit, `lock: the pre-step of the unit ends with ${exit} when the restore ends with ${code}`);
+      eq(existsSync(mark), detached, `lock: and it ${detached ? 'moves' : 'does not move'} the checkout`);
+    }
+    const after = takeLock(live, 'pid 6');
+    eq(typeof after.fd, 'number', 'lock: a program that ended keeps no lock');
+    closeSync(after.fd);
+    rmSync(dir, { recursive: true, force: true });
+  }
   console.log(`all ${ran} selftests passed`);
 }
 
@@ -2889,6 +2998,7 @@ const ARGV_SPEC = {
 };
 
 const USAGE = `pr-walker.mjs — one LIVE pass over the open pull requests, unless a flag below says otherwise
+  One live pass runs at a time. A second one stops with exit 75 and names the first.
   --dry-run             print the plan and act on nothing
   --json                print the pass as JSON
   --loop                repeat the pass, with --interval-s <seconds> between two passes (default 90)
@@ -2929,6 +3039,13 @@ if (isCliEntry(import.meta.url)) {
   if (badValue) {
     console.error(`pr-walker.mjs: ${badValue}`);
     process.exit(2);
+  }
+  if (needsLock(argv)) {
+    const lock = takeLock(LOCK_FILE, `pid ${process.pid}, since ${new Date().toISOString()}, in ${process.cwd()}`);
+    if (lock.why) {
+      console.error(`pr-walker: no pass starts: ${lock.why}`);
+      process.exit(lock.code);
+    }
   }
   const flag = (n) => argv.includes(n);
   const val = (n, d) => (argv.includes(n) ? argv[argv.indexOf(n) + 1] : d);
