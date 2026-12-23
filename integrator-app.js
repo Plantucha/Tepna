@@ -471,12 +471,18 @@
         var li = L.ingest(json, filename);
         if (li && li.count) {
           WARN.push('✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', ') + ' (persisted).');
+          /* XL-2 — an item with no date has no place on the axis, so its count stands beside the absorbed one. */
+          if (li.undated) {
+            var one = li.undated === 1;
+            var word = (li.units.length === 1 ? li.units[0] : 'item') + (one ? '' : 's');
+            WARN.push('⚠ Longitudinal: ' + li.undated + ' ' + word + (one ? ' has' : ' have') + ' no usable date, so the view leaves ' + (one ? 'it' : 'them') + ' out.');
+          }
           /* IC-1 F4 — a night the store replaced is named on the app line, never left to the console. */
           if (li.collisions && li.collisions.length)
             WARN.push(
               '⚠ Longitudinal: ' +
                 li.collisions.length +
-                ' night(s) replaced by a same-key write (lost: ' +
+                ' reading(s) left out, because the view holds one for each node and date (from: ' +
                 (li.collisions
                   .map(function (c) {
                     return c.lostSrc;
