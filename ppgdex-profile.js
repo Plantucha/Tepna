@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
    PpgDex · PERSONALIZATION  (ppgdex-profile.js)
    ────────────────────────────────────────────────────────────────────────
-   Same ANS-readiness + ANS-age system as ECGDex, fed by PPI-derived HRV.
-   PPG-specific touch: perfusion index surfaces as a readiness subscore.
+   The rMSSD headline and its age comparison, from PPI-derived HRV. The HRV
+   Score and the ANS age left this node (board #19924). The perfusion index
+   is one of the values beside the headline.
    No BP/PTT fields — single-site wrist PPG cannot estimate them; that fusion
    lives in the Integrator (wrist⟷fingertip PTT). Exposes window.PPGProfile.
    ════════════════════════════════════════════════════════════════════════ */
