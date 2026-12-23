@@ -119,13 +119,40 @@ def test_no_resource_names_the_serial(tmp_path):
         assert "TEST0001" not in p.read_text()
 
 
+@pytest.mark.parametrize(
+    "name", ["O2Ring_TEST0001_20260102220000_SPO2.csv", "O2Ring_TEST0001_20260102_220000_SPO2.csv"]
+)
+def test_a_name_without_its_id_part_is_refused(tmp_path, name):
+    # The second part of such a name is the serial, and the Device would hold it as the model.
+    d = night(tmp_path, ["22:00:00 02/01/2026,97,58,0"], ["2026-01-02T22:00:03.500;1000"])
+    (d / f"{RING}.csv").rename(d / name)
+    code, docs, m = run(d, tmp_path)
+    assert code == 0 and sorted(docs) == ["Device.ndjson", "Observation.rr-interval.ndjson", "Patient.ndjson"]
+    assert [r["id"] for r in docs["Device.ndjson"]] == ["polar-h10"]
+    assert [(f["source"], f["refused"]) for f in m["files"]] == [(name, "unknown-name"), (f"{RRF}.txt", None)]
+
+
+def test_a_copy_under_another_name_is_refused_and_repeats_no_identifier(tmp_path):
+    d = night(tmp_path, ["22:00:00 02/01/2026,97,58,0"])
+    copy = f"{RING.replace('220000', '230000')}.csv"
+    (d / copy).write_bytes((d / f"{RING}.csv").read_bytes())
+    last = f"{RING.replace('220000', '233000')}.csv"
+    (d / last).write_text((d / copy).read_text().replace(",97,", ",96,"))
+    code, docs, m = run(d, tmp_path)
+    assert code == 0
+    refused = [(f["source"], f["refused"]) for f in m["files"]]
+    assert refused == [(f"{RING}.csv", None), (copy, "same-bytes"), (last, None)]
+    sat = docs["Observation.oxygen-saturation.ndjson"]
+    assert [o["valueQuantity"]["value"] for o in sat] == [97, 96] and len({o["id"] for o in sat}) == 2
+
+
 def test_a_file_that_gives_nothing_is_refused_by_name(tmp_path, capsys):
     d = night(tmp_path, ["22:00:00 02/01/2026,,,0"])
-    (d / "Polar_H10_A_1_RR.txt").write_text("")
+    (d / f"{RRF}.txt").write_text("")
     code, docs, m = run(d, tmp_path)
     assert code == 1 and docs == {}
     assert [(f["source"], f["refused"]) for f in m["files"]] == [
-        ("Polar_H10_A_1_RR.txt", "empty"),
+        (f"{RRF}.txt", "empty"),
         (f"{RING}.csv", "no-reading"),
     ]
     assert capsys.readouterr().out.splitlines()[-1] == "night_fhir: 0 series"

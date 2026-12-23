@@ -12,7 +12,11 @@
 #    other form, SampledData, wants an exact period between samples, and the ring rows have none.
 # 2. AN ABSENT READING GIVES NO RESOURCE (CLAUDE.md §∅). The manifest counts it.
 # 3. THE PATIENT IS A LABEL. The vital-signs profiles need a subject, so the export writes a Patient with
-#    an id and no other fact. The Device holds the model only. No resource names a serial.
+#    an id and no other fact. The Device holds the model only. No resource names a serial, so a file name
+#    without its id part is refused. ⚠️ NIGHT-FHIR.json names the source files, and a file name can hold
+#    a serial.
+# 4. AN IDENTIFIER COMES FROM THE BYTES OF THE FILE. The same file gives the same ids each time. Export a
+#    night after it ends, because a file that grows gives new ids to all its readings.
 #
 # Codes are LOINC, units are UCUM. The oxygen profile fixes 2708-6; 59408-5 beside it says "by pulse
 # oximetry". This material contains content from LOINC (http://loinc.org). LOINC is copyright Regenstrief
@@ -33,6 +37,7 @@ import night_omh as M
 
 PROFILE = "http://hl7.org/fhir/StructureDefinition/"
 VITAL = {"system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "vital-signs"}
+NAME = re.compile(r"([^_]+)_([^_]+)_[^_]+_\d{8}_?\d{6}_[A-Z0-9]+\.\w+")  # vendor, model, id, stamp, kind
 SUBJECT = re.compile(r"[A-Za-z0-9.-]{1,64}")  # the FHIR `id` datatype
 
 
@@ -93,7 +98,7 @@ def write_lines(path: str, resources) -> None:
 def export_night(night: str, out_dir: str, offset_min: int, offset_from: str, subject: str = "01") -> dict:
     """The stream files of one night folder → NDJSON files and NIGHT-FHIR.json under out_dir."""
     os.makedirs(out_dir)  # a second export must not mix with the first
-    files, devices = [], {}
+    files, devices, seen = [], {}, set()
     parts: dict[str, list] = {}  # output file → the resources of each series: two source files can share one
     for name in sorted(os.listdir(night)):
         lay = M.layout_of(name)
@@ -102,19 +107,27 @@ def export_night(night: str, out_dir: str, offset_min: int, offset_from: str, su
         path = os.path.join(night, name)
         entry: dict = {"source": name, "refused": None, "series": []}
         files.append(entry)
+        named_as = NAME.fullmatch(name)
+        if named_as is None:
+            entry["refused"] = "unknown-name"
+            continue
         read = M.read_measures(path, lay)
         if read is None:
             entry["refused"] = M.why_unread(path)
             continue
+        ids = [M.series_id(path, mz, offset_min) for mz in lay.measures]
+        if ids[0] in seen:  # a copy under another name: its readings would repeat the ids
+            entry["refused"] = "same-bytes"
+            continue
+        seen.add(ids[0])
         got, lost, entry["rows"] = read
-        model = " ".join(name.split("_")[:2])
+        model = " ".join(named_as.groups())
         device = re.sub(r"[^A-Za-z0-9]+", "-", model).lower()
-        for mz, points, gone in zip(lay.measures, got, lost):
+        for mz, series, points, gone in zip(lay.measures, ids, got, lost):
             out = f"Observation.{mz.schema}.ndjson" if points else None
             entry["series"].append(M.tally(mz, out, points, gone))
             if out:
                 devices[device] = model
-                series = M.series_id(path, mz, offset_min)
                 shared = fixed_part(mz, subject, device)
                 parts.setdefault(out, []).append(observations(mz, points, offset_min, series, shared))
         if not any(s["file"] for s in entry["series"]):
