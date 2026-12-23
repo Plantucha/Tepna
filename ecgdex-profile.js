@@ -6,7 +6,7 @@
    The same user-profile + hero system as PulseDex, tuned for ECGDex:
      · rMSSD hero (rMSSD headline + subscores + age-relative note)
      · Validated HRV bench (RMSSD/SDNN/SD1/SD2/pNN50), with the experimental QTc, in the secondary hero slot
-     · Apnea-risk readout from the CVHR index (overnight)
+     · CVHR index (events/h) as a hero subscore, with no risk category (overnight)
      · VO₂max (Uth–Sørensen, HRV-adjusted, altitude-corrected) + body-comp
    Why a profile? HRV / resting-HR / VO₂ norms are age- & sex-dependent —
    the same rMSSD means different things at 25 vs 65. NO BP/vascular fields:
