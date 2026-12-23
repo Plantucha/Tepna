@@ -25,6 +25,10 @@
       "stamp": 0,
       "fields": 0
     },
+    "columnsAbsent": {
+      "files": 0,
+      "columns": {}
+    },
     "firstTMs": 1779254174000,
     "lastTMs": 1781674922000,
     "spanDays": 29,
@@ -1208,7 +1212,23 @@
             -3.38,
             7.2
           ],
-          "significant": false
+          "significant": false,
+          "compared": {
+            "first": {
+              "n": 15,
+              "firstT0Ms": 1779254174000,
+              "lastT0Ms": 1780551220000,
+              "firstDate": "2026-05-20",
+              "lastDate": "2026-06-04"
+            },
+            "second": {
+              "n": 15,
+              "firstT0Ms": 1780648104000,
+              "lastT0Ms": 1781674922000,
+              "firstDate": "2026-06-05",
+              "lastDate": "2026-06-17"
+            }
+          }
         },
         "baseline": {
           "window": "prior-29",
@@ -1265,7 +1285,23 @@
             -9.22,
             15.77
           ],
-          "significant": false
+          "significant": false,
+          "compared": {
+            "first": {
+              "n": 15,
+              "firstT0Ms": 1779254174000,
+              "lastT0Ms": 1780551220000,
+              "firstDate": "2026-05-20",
+              "lastDate": "2026-06-04"
+            },
+            "second": {
+              "n": 15,
+              "firstT0Ms": 1780648104000,
+              "lastT0Ms": 1781674922000,
+              "firstDate": "2026-06-05",
+              "lastDate": "2026-06-17"
+            }
+          }
         },
         "baseline": {
           "window": "prior-29",
@@ -1322,7 +1358,23 @@
             -4.53,
             1.87
           ],
-          "significant": false
+          "significant": false,
+          "compared": {
+            "first": {
+              "n": 15,
+              "firstT0Ms": 1779254174000,
+              "lastT0Ms": 1780551220000,
+              "firstDate": "2026-05-20",
+              "lastDate": "2026-06-04"
+            },
+            "second": {
+              "n": 15,
+              "firstT0Ms": 1780648104000,
+              "lastT0Ms": 1781674922000,
+              "firstDate": "2026-06-05",
+              "lastDate": "2026-06-17"
+            }
+          }
         },
         "baseline": {
           "window": "prior-29",
@@ -1379,7 +1431,23 @@
             -11.87,
             5.6
           ],
-          "significant": false
+          "significant": false,
+          "compared": {
+            "first": {
+              "n": 15,
+              "firstT0Ms": 1779254174000,
+              "lastT0Ms": 1780551220000,
+              "firstDate": "2026-05-20",
+              "lastDate": "2026-06-04"
+            },
+            "second": {
+              "n": 15,
+              "firstT0Ms": 1780648104000,
+              "lastT0Ms": 1781674922000,
+              "firstDate": "2026-06-05",
+              "lastDate": "2026-06-17"
+            }
+          }
         },
         "baseline": {
           "window": "prior-29",
@@ -1436,7 +1504,23 @@
             -5.12,
             10.9
           ],
-          "significant": false
+          "significant": false,
+          "compared": {
+            "first": {
+              "n": 15,
+              "firstT0Ms": 1779254174000,
+              "lastT0Ms": 1780551220000,
+              "firstDate": "2026-05-20",
+              "lastDate": "2026-06-04"
+            },
+            "second": {
+              "n": 15,
+              "firstT0Ms": 1780648104000,
+              "lastT0Ms": 1781674922000,
+              "firstDate": "2026-06-05",
+              "lastDate": "2026-06-17"
+            }
+          }
         },
         "baseline": {
           "window": "prior-29",

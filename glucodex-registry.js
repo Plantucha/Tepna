@@ -136,8 +136,8 @@
     duration: { label: 'Active duration', unit: 'days', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Total active recording span — direct' },
     compression: { label: 'Compression flagged', unit: 'min', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Positional nocturnal artifact minutes — direct, held out of TBR' },
     dataConf: { label: 'Data confidence', unit: '×', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Recording data-quality confidence — direct' },
-    nocHypo: { label: 'Nocturnal hypo', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nocturnal <70 mg/dL episodes — direct detection' },
-    excursions: { label: 'Excursions', unit: '', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Slope-detected excursion count — direct' },
+    nocHypo: { label: 'Nocturnal hypo', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nocturnal <70 mg/dL episodes — direct detection' },
+    excursions: { label: 'Excursions', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Slope-detected excursion count — direct' },
     /* MET-1 — THE POSTPRANDIAL RESPONSE AND THE AGP BANDS NOW LEAVE THE NODE, SO THEY OWE A GRADE.
        `glucodex-dsp.js postprandial()` and `agp()` computed these on every record and the export
        published them ungraded, which renders a number with no badge (CLAUDE.md §🎫). Each id names

@@ -3572,6 +3572,17 @@
   }
 
   // Breathing Irregularity — CV of inter-nadir intervals
+  /* A SHAPE LABEL NEEDS A MINIMUM COUNT. Five labels below name the shape of a set of events, and each
+     one printed over three or four events. The floor is the count that a nadir trend already needs
+     (`NADIR_TREND_MIN_N`), stated here and not derived from the night. It is an engineering floor and
+     not a literature value. Its basis: events that fall at random give a `Regular` interval label in
+     11 % of draws at 3 intervals, in 4 % at 4, and in 0.1 % at 8 (40 000 draws of exponential
+     intervals, population SD, CV under 0.3). The number, its spread and its count still publish. */
+  var SHAPE_LABEL_MIN_N = 8;
+  function _shapeLabel(n, label) {
+    if (n != null && n >= SHAPE_LABEL_MIN_N) return label;
+    return 'Too few events for a label (' + (n == null ? 'count unknown' : n) + ' of ' + SHAPE_LABEL_MIN_N + ')';
+  }
   function computeBreathingIrregularity(desat, rows, blArr, odiDrop) {
     if (!rows || rows.length < 60) return null;
     var spo2 = rows.map(function (r) {
@@ -3599,7 +3610,7 @@
     );
     var biCV = iMean > 0 ? +((iSD / iMean) * 100).toFixed(1) : null;
     var label = biCV === null ? '—' : biCV < 30 ? 'Regular' : biCV < 60 ? 'Variable' : 'Irregular';
-    return { biCV: biCV, biLabel: label };
+    return { biCV: biCV, biLabel: biCV === null ? label : _shapeLabel(intervals.length, label), biN: intervals.length };
   }
 
   // OxyCrash — count of SpO2 drops >5% in <30s (rapid acute dips)
@@ -3675,7 +3686,9 @@
     if (!slopes || !slopes.meanRecSlope || slopes.meanRecSlope === 0) return null;
     var asym = +(Math.abs(slopes.meanDipSlope) / Math.abs(slopes.meanRecSlope)).toFixed(3);
     var label = asym > 1.5 ? 'Abrupt (obstructive)' : asym > 0.7 ? 'Symmetric' : 'Gradual (central)';
-    return { desatAsym: asym, asymLabel: label };
+    /* The recovery mean is the one over fewer events: a last event can end before it recovers. */
+    var asymN = slopes.meanRecSlopeN == null ? null : slopes.meanRecSlopeN;
+    return { desatAsym: asym, asymLabel: _shapeLabel(asymN, label), asymN: asymN };
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -8809,7 +8822,13 @@
     ).toFixed(2);
     var min_ = +Math.min.apply(null, ratios).toFixed(2);
     var max_ = +Math.max.apply(null, ratios).toFixed(2);
-    return { o2hrEff: mean, o2hrEffMin: min_, o2hrEffMax: max_, o2hrEffN: ratios.length, o2hrEffLabel: mean < 0.3 ? 'Blunted arousal response' : mean < 0.8 ? 'Moderate' : 'Robust response' };
+    return {
+      o2hrEff: mean,
+      o2hrEffMin: min_,
+      o2hrEffMax: max_,
+      o2hrEffN: ratios.length,
+      o2hrEffLabel: _shapeLabel(ratios.length, mean < 0.3 ? 'Blunted arousal response' : mean < 0.8 ? 'Moderate' : 'Robust response')
+    };
   }
 
   // ── 10. Conditional SpO2 Mean (motion vs no-motion) ──────────────
@@ -8959,7 +8978,7 @@
       ieiMeanSec: +mean.toFixed(1),
       ieiSDsec: +sd.toFixed(1),
       ieiCV: cv,
-      ieiLabel: cv !== null && cv < 0.3 ? 'Regular (PB/CS pattern)' : cv !== null && cv > 0.8 ? 'Highly variable (OA/mixed)' : 'Moderate variability',
+      ieiLabel: _shapeLabel(intervals.length, cv !== null && cv < 0.3 ? 'Regular (PB/CS pattern)' : cv !== null && cv > 0.8 ? 'Highly variable (OA/mixed)' : 'Moderate variability'),
       // The population these three describe, and the intervals no duration placed on the clock.
       ieiN: intervals.length,
       ieiDurationAbsent: durAbsent
@@ -8995,7 +9014,8 @@
       recovSlopeMean: +mean.toFixed(3),
       recovSlopeSD: +sd.toFixed(3),
       recovSlopeCV: cv,
-      recovSlopeCVlabel: cv > 0.6 ? 'High variability (inconsistent arousal)' : cv > 0.3 ? 'Moderate' : 'Consistent arousal'
+      recovSlopeN: slopes.length,
+      recovSlopeCVlabel: _shapeLabel(slopes.length, cv > 0.6 ? 'High variability (inconsistent arousal)' : cv > 0.3 ? 'Moderate' : 'Consistent arousal')
     };
   }
 
@@ -9559,15 +9579,18 @@
     var vo2est = +(vo2raw + dfaAdj + rmssdAdj).toFixed(1);
 
     // ── Step 6: Population percentile — age & sex adjusted (ACSM norms) ─
-    var vo2Category, vo2Pct;
+    var vo2Category,
+      vo2Pct,
+      vo2Assumed = null; // the profile facts that nobody entered; null when no tier was read
     // upVO2category lives in oxydex-profile.js (a UI sibling); it IS loaded in the standalone
     // bundle (so this stays byte-identical there). Guard it so the headless compute() path —
     // co-loaded WITHOUT the profile module (signal-orchestrate §3) — doesn't throw; vo2Category
     // then stays null, harmless because the whole vo2est block is profile-coupled + strip-listed.
     var _vc = _ui.upVO2category(vo2est); // uses UP.age and UP.sex
     if (_vc) {
-      vo2Category = _vc.cat + ' (' + _vc.pct + ')';
+      vo2Category = _vc.label != null ? _vc.label : _vc.cat + ' (' + _vc.pct + ')';
       vo2Pct = _vc.pct;
+      vo2Assumed = _vc.assumed || null;
     } else {
       vo2Category = 'Unknown';
       vo2Pct = '—';
@@ -9601,6 +9624,7 @@
       vo2High: vo2High,
       vo2Category: vo2Category,
       vo2Pct: vo2Pct,
+      vo2Assumed: vo2Assumed,
       vo2Conf: conf,
       hrRest: hrRest,
       hrMax: hrMax,
@@ -9824,6 +9848,29 @@
       weightPresent: _rdWeight,
       weightTotal: 100
     };
+    /* WHAT DRIVES THE TIER. The tier word reads as advice, and nothing beside it said that it comes
+       from one night of an oximeter. This line names the parts that scored and the one that scored lowest. */
+    var _rdName = { rmssd: 'HRV from pulse rate', spo2: 'SpO₂', sleep: 'sleep estimate', hrFloor: 'HR floor', hrSlope: 'HR slope' };
+    var _rdLow = null;
+    for (var _rl = 0; _rl < _rdPresent.length; _rl++) {
+      var _rp1 = _rdPresent[_rl];
+      if (_rp1.w > 0 && (_rdLow == null || _rp1.v / _rp1.w < _rdLow.v / _rdLow.w)) _rdLow = _rp1;
+    }
+    var readinessDriver =
+      _rdLow == null
+        ? null
+        : 'Oximeter only · lowest part: ' +
+          _rdName[_rdLow.k] +
+          ' ' +
+          _rdLow.v +
+          ' of ' +
+          _rdLow.w +
+          ' · scored: ' +
+          _rdPresent
+            .map(function (p) {
+              return _rdName[p.k];
+            })
+            .join(', ');
     var readiness =
       _rdWeight === 0
         ? null
@@ -9872,10 +9919,11 @@
       zoneRec = 'z1_z2';
       trainingNote = 'Recovery or easy Zone 2 only. Prioritize sleep tonight.';
     } else {
-      readinessTier = 'Rest Day';
+      // A state, like the four tiers above it. An oximeter night cannot prescribe a day of rest.
+      readinessTier = 'Very low';
       readinessColor = 'bad';
       zoneRec = 'z1';
-      trainingNote = 'Rest or active recovery walk only. Training will deepen deficit.';
+      trainingNote = 'Lowest band of this score. Easy recovery work only, and let how you feel decide.';
     }
 
     // ── Recommended zones for tomorrow ───────────────────────────
@@ -9915,6 +9963,7 @@
       allZones: [zones.z1, zones.z2, zones.z3, zones.z4, zones.z5],
       readiness: readiness,
       readinessBasis: readinessBasis,
+      readinessDriver: readinessDriver,
       readinessTier: readinessTier,
       readinessColor: readinessColor,
       recZones: recZones,

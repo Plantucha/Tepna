@@ -325,8 +325,22 @@
     },
 
     /* ── FLOW-DERIVED BREATH DETECTION (CPAPDex computes from 25 Hz BRP) ─── */
-    breathCount: { label: 'Breath Count', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Zero-crossing breaths on detrended 25 Hz flow' },
-    breathRate: { label: 'Breath Rate', unit: '/min', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Flow-derived breath rate — cross-checks device resp rate' },
+    breathCount: {
+      label: 'Breath Count',
+      unit: 'count',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'emerging',
+      cite: 'Zero-crossing breaths on detrended 25 Hz flow — no external reference compares the count'
+    },
+    breathRate: {
+      label: 'Breath Rate',
+      unit: '/min',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'Flow-derived breath rate — compared with the device rate only, which reads the same flow; no external reference'
+    },
     ieRatio: { label: 'I:E Ratio', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Inspiratory/expiratory flow-time ratio — method-dependent' },
 
     /* ── OXIMETRY QC LANE (SA2 — only when oximeter connected) ──────────── */
@@ -404,6 +418,22 @@
       depth: 'basic',
       evidence: 'measured',
       cite: 'Count of recordings folded into the multi-night view — directly observed, same class as ECG_REGISTRY.couplets (measured).'
+    },
+    eventConf: {
+      label: 'Event confidence',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'Weight this node assigns to an event, 0 to 1 — set by rule, not fitted to scored events'
+    },
+    eventSqi: {
+      label: 'Event signal quality',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: '1 minus the large-leak share of the session — a rule on the leak channel, not a validated quality score'
     },
 
     /* ── LIVE-vs-SD COMPARATOR (cpapCompare — a BLE-captured night vs the device's own SD-card BRP) ──

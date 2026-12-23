@@ -16,7 +16,7 @@
        crossNight(series, opts)      → MATH   → local per node (unchanged)
        CrossNightEnvelope.build(...) → SHAPE  → this file (shared)
 
-   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION }.
+   Exposes window.CrossNightEnvelope = { build, validate, ENGINE_VERSION, SHAPE_VERSION, WINDOW_UNITS, … }.
    Pure; no DOM; no deps.
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -34,6 +34,9 @@
      of trend that the test cannot measure. At n = 4 the extreme gives S = 6, z = 1.70, p = 0.089,
      which can pass. Below this n the trend label is `insufficient`. */
   const MK_MIN_N = 4;
+  /* What one item of a window can be, listed once. Every emitter in the suite states one of these, and
+     `validate` warns on any other word: a reader that groups windows by unit cannot place it. */
+  const WINDOW_UNITS = Object.freeze(['session', 'recording', 'night', 'day']);
 
   // ── Clock Contract — floating tMs rendered via getUTC* ──────────────────────
   function _p2(x) {
@@ -54,7 +57,7 @@
 
    opts = {
      node, nodeVersion,                  // identity strings
-     unit,                               // "session" | "recording" | "night"
+     unit,                               // one of WINDOW_UNITS; absent reads "session"
      items,                              // [] of the node's per-item result objects, ANY order
      t0Of(item)        → floating tMs | null,
      weightOf(item)    → 0..1 | null   (coverage weight; `null` = UNMEASURED — see §∅ below.
@@ -165,7 +168,7 @@
           zReason = 'no-dated-item';
         }
       }
-      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason);
+      metrics[m.id] = _shapeMetric(m, st, _refusals(m, items), zLast, zSt, zReason, series);
       /* Additive, present only on a metric that carries its own weight: the count of the items in
          its series whose weight nobody measured. */
       if (own) metrics[m.id].ownWeight = { weightAbsentCount: series.filter((p) => own.absent[p.x]).length };
@@ -275,26 +278,44 @@
      an item whose value is absent, and counts each non-empty string it returns. An absent item
      whose `reason` answers nothing is counted as `unexplained`, because the envelope cannot tell
      a refusal from a value the node never computed there.
-     A definition with no `reason` gets no `refused` block, so every node that has not adopted the
-     getter publishes the bytes it published before (spec §4: an additive optional field). */
+     A definition with no `reason` can state no cause, so each of its absent items is `unexplained`.
+     It gets the block only when an item is absent: a fold of `count 3` and `n 2` then says that one
+     item left. A full series gets no block and keeps its bytes (spec §4: an additive field). */
   function _refusals(m, items) {
-    if (typeof m.reason !== 'function') return null;
+    const asks = typeof m.reason === 'function';
     const byReason = {};
     let n = 0,
       unexplained = 0;
     items.forEach((x) => {
       if (_safe(m.get(x.it)) != null) return;
-      const r = m.reason(x.it);
+      const r = asks ? m.reason(x.it) : null;
       if (typeof r === 'string' && r !== '') {
         byReason[r] = Object.prototype.hasOwnProperty.call(byReason, r) ? byReason[r] + 1 : 1;
         n++;
       } else unexplained++;
     });
+    if (!asks && unexplained === 0) return null;
     return { n, byReason, unexplained };
   }
 
+  /* The two halves that `deltaFirstHalfToSecond` compares, as each engine's `bootstrapDeltaCI` cuts
+     them: the first and the last floor(n/2) of the points that HOLD the metric. An odd n leaves the
+     middle point in neither. Fourteen nights with seven values in the first week compare two parts of
+     that week, and the delta alone read as the change over the fortnight.
+     Null when the engine counted other points than these, because the cut is then not known. */
+  function _comparedHalves(points, n) {
+    if (!Array.isArray(points) || points.length !== n) return null;
+    const half = Math.floor(n / 2);
+    const span = (part) => {
+      const a = part[0].t,
+        b = part[part.length - 1].t;
+      return { n: part.length, firstT0Ms: a, lastT0Ms: b, firstDate: fmtDateUTC(a), lastDate: fmtDateUTC(b) };
+    };
+    return { first: span(points.slice(0, half)), second: span(points.slice(n - half)) };
+  }
+
   // map a raw crossNight() stats object → the contract's nested metric shape
-  function _shapeMetric(m, st, refused, last, zSt, zReason) {
+  function _shapeMetric(m, st, refused, last, zSt, zReason, points) {
     st = st || {};
     // A4 (Tern batch 76) — the baseline and its z may come from the dated-subject engine call.
     const zs = zSt || st;
@@ -318,7 +339,7 @@
     const label = st.n == null || st.n < MK_MIN_N || undated ? 'insufficient' : st.trendLabel || 'stable';
     const change =
       !undated && st.n != null && st.n >= 7 && st.deltaHalves != null
-        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)) }
+        ? { deltaFirstHalfToSecond: st.deltaHalves, ci95: st.ci || null, significant: !!(st.ci && (st.ci[0] > 0 || st.ci[1] < 0)), compared: _comparedHalves(points, st.n) }
         : null;
     const out = {
       label: m.label,
@@ -371,7 +392,7 @@
     if (undated) out.trend.labelReason = 'undated-item';
     // A4 — additive, present only when the z refused for want of a dated item.
     if (zReason) out.baseline.zReason = zReason;
-    // IN-2 — present only when the definition carries `reason`; see `_refusals`.
+    // IN-2 — present when the definition carries `reason`, or when an item is absent; see `_refusals`.
     if (refused) out.refused = refused;
     return out;
   }
@@ -397,6 +418,7 @@
     E(s.version && s.version.split('.')[0] === '1', 'unsupported major version (expected 1.x)');
     E(typeof s.engineVersion === 'string', 'schema.engineVersion missing (cannot compare trends safely)');
     E(env.window && typeof env.window === 'object', 'window block missing');
+    if (env.window && typeof env.window === 'object') W(WINDOW_UNITS.indexOf(env.window.unit) >= 0, `window.unit "${env.window.unit}" is not one of ${WINDOW_UNITS.join(', ')}`);
     E(env.metrics && typeof env.metrics === 'object', 'metrics block missing');
     E(Array.isArray(env.series), 'series must be an array');
     // per-metric checks
@@ -479,5 +501,5 @@
     return { ok: errors.length === 0, errors, warnings };
   }
 
-  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, fmtDateUTC };
+  global.CrossNightEnvelope = { build, validate, validateNodeExport, SHAPE_VERSION, ENGINE_VERSION, MK_MIN_N, WINDOW_UNITS, fmtDateUTC };
 })(window);

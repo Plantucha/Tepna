@@ -23,12 +23,12 @@
       "ppmEstimator": null,
       "ppmUncertainty": null,
       "resyncs": 0,
-      "seams": 0,
+      "seams": null,
       "rate": null,
       "rateRaw": null,
       "rateApplied": null,
       "fsSource": null,
-      "reason": "device axis is DRAWN — 70.97 % of inter-sample deltas share one value (≥ 67 %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against; host ≡ device — residual spread 0.92 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock"
+      "reason": "device axis is DRAWN — 70.97 % of inter-sample deltas share one value (≥ 67 %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against; host ≡ device — residual spread 0.92 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock; the axis-seam scan reported no count: no-seam-sidecar"
     },
     "hostAxis": {
       "ok": true,

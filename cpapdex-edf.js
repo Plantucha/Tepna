@@ -84,8 +84,11 @@
     return { t0Ms: t0Ms, dateAnchorMs: dateAnchorMs, offsetMin: null };
   }
 
-  /* Absolute floating tMs of one sample. recDurMs = record duration in ms. */
+  /* Absolute floating tMs of one sample. recDurMs = record duration in ms.
+     ∅ `null + 5000` is 5000: an absent anchor gave a small number that reads as a time in 1970. A
+     rate of 0 gave Infinity. Each term has to be a number, and the rate has to be positive. */
   function sampleTMs(t0Ms, recordIndex, recDurMs, sampleIndex, fs) {
+    if (![t0Ms, recordIndex, recDurMs, sampleIndex, fs].every(Number.isFinite) || fs <= 0) return null;
     return t0Ms + recordIndex * recDurMs + sampleIndex * (1000 / fs);
   }
 
@@ -674,6 +677,13 @@
     if (h < 0 || h > 23 || mi < 0 || mi > 59 || se < 0 || se > 59 || ms < 0 || ms > 999) return null;
     return Date.UTC(Y, M - 1, D, h, mi, se, ms);
   }
+  /* The exported door to `_mkTMs`, which stays the same text as its copies in the other nodes. Each range
+     test in there is FALSE for NaN, and `NaN || 0` is 0, so a part that did not parse gave a stamp. An
+     OMITTED second or millisecond is still 0. */
+  function stampMk(Y, M, D, h, mi, se, ms) {
+    if (![Y, M, D, h, mi, se == null ? 0 : se, ms == null ? 0 : ms].every(Number.isFinite)) return null;
+    return _mkTMs(Y, M, D, h, mi, se, ms);
+  }
   var _F4_RE = /^(\d{8})_(\d{6})_([A-Z0-9]+)\.edf$/i;
   function sessionStampOf(name) {
     var base =
@@ -728,7 +738,7 @@
     sessionStampOf: sessionStampOf,
     // §2.7 — exposed so `cpapdex-app.js`, which this bundle inlines after this file, validates its
     // own filename stamp through THIS copy instead of opening a second one inside the same bundle.
-    stampMk: _mkTMs,
+    stampMk: stampMk,
     parseEdfClock: parseEdfClock,
     sampleTMs: sampleTMs,
     parseTAL: parseTAL,

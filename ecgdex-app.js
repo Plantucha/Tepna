@@ -719,7 +719,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'awake est',
         s: !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad'
       },
-      { l: 'VO₂max Est', v: r.vo2adj != null ? r.vo2adj : '—', sub: 'ml/kg/min · HR-ratio', s: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad' }
+      {
+        l: 'VO₂max Est',
+        v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
+        sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' : 'enter your age or HRmax',
+        s: !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad'
+      }
     ];
     /* 'Apnea Risk' + 'Est. AHI' KPIs RETIRED 2026-07-31 (ECGDEX-CARDIOPULMONARY-COUPLING §10) — both
        were `cvhrIndex` under AHI's name, units and cut-points, and §9 measured that index against
@@ -2142,13 +2147,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Expected rMSSD', r.ageEntered ? r.expRmssd : '—', 'ms', r.ageEntered ? 'age norm' : '—', 'neutral', r.ageEntered ? 'Age-typical rMSSD for comparison' : 'population default, age not entered'],
       [
         'VO₂max base',
-        r.vo2base == null ? '—' : r.vo2base,
+        !r.vo2Personal || r.vo2base == null ? '—' : r.vo2base,
         'ml/kg/min',
         '—',
         'neutral',
-        'Uth–Sørensen HRmax/HRrest' + (r.altFactor == null ? ' · alt unknown (no elevation entered)' : r.altFactor < 1 ? ' · alt ×' + r.altFactor : '')
+        (r.vo2Personal ? '' : 'enter your age or HRmax · ') +
+          'Uth–Sørensen HRmax/HRrest' +
+          (r.altFactor == null ? ' · alt unknown (no elevation entered)' : r.altFactor < 1 ? ' · alt ×' + r.altFactor : '')
       ],
-      ['VO₂max adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '≥40', r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad', 'HRV-adjusted estimate'],
+      [
+        'VO₂max adj',
+        !r.vo2Personal || r.vo2adj == null ? '—' : r.vo2adj,
+        'ml/kg/min',
+        '≥40',
+        !r.vo2Personal || r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'ok' : r.vo2adj >= 38 ? 'warn' : 'bad',
+        r.vo2Personal ? 'HRV-adjusted estimate' : 'enter your age or HRmax'
+      ],
       ...(r.vo2gt ? [['VO₂max GT', r.vo2gt, 'ml/kg/min', 'lab', 'neutral', 'Your entered ground truth']] : []),
       /* 'Apnea risk' + 'Est. AHI' rows retired 2026-07-31 (§10). The target column ('<5', 'Minimal')
          was the giveaway: those are AHI's clinical cut-points applied to a CVHR index that does not

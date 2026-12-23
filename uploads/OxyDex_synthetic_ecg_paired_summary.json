@@ -407,8 +407,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "803e9488b54a",
-          "computeHash": "454577d1dfbb"
+          "manifestHash": "a118f4278170",
+          "computeHash": "f29f97bd2894"
         },
         "evidence": {
           "envelopeRef": null,
@@ -436,8 +436,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "803e9488b54a",
-          "computeHash": "454577d1dfbb"
+          "manifestHash": "a118f4278170",
+          "computeHash": "f29f97bd2894"
         },
         "evidence": {
           "envelopeRef": null,
@@ -465,8 +465,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "803e9488b54a",
-          "computeHash": "454577d1dfbb"
+          "manifestHash": "a118f4278170",
+          "computeHash": "f29f97bd2894"
         },
         "evidence": {
           "envelopeRef": null,
@@ -494,8 +494,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "803e9488b54a",
-          "computeHash": "454577d1dfbb"
+          "manifestHash": "a118f4278170",
+          "computeHash": "f29f97bd2894"
         },
         "evidence": {
           "envelopeRef": null,
@@ -992,7 +992,7 @@
         "o2hrEffMin": 0,
         "o2hrEffMax": 0.17,
         "o2hrEffN": 4,
-        "o2hrEffLabel": "Blunted arousal response"
+        "o2hrEffLabel": "Too few events for a label (4 of 8)"
       },
       "condSpo2": {
         "spo2StillMean": 96.48,
@@ -1016,7 +1016,7 @@
         "ieiMeanSec": 1567,
         "ieiSDsec": 81.2,
         "ieiCV": 0.05,
-        "ieiLabel": "Regular (PB/CS pattern)",
+        "ieiLabel": "Too few events for a label (3 of 8)",
         "ieiN": 3,
         "ieiDurationAbsent": 0
       },
@@ -1024,7 +1024,8 @@
         "recovSlopeMean": 2.5,
         "recovSlopeSD": 0.5,
         "recovSlopeCV": 0.2,
-        "recovSlopeCVlabel": "Consistent arousal"
+        "recovSlopeN": 4,
+        "recovSlopeCVlabel": "Too few events for a label (4 of 8)"
       },
       "hrNadirT": {
         "hrNadirMinFromStart": 22,
@@ -1393,7 +1394,8 @@
       },
       "breathI": {
         "biCV": 5,
-        "biLabel": "Regular"
+        "biLabel": "Too few events for a label (3 of 8)",
+        "biN": 3
       },
       "oxyCrash": {
         "oxyCrashCount": 4,
@@ -1405,7 +1407,8 @@
       },
       "desatAsym": {
         "desatAsym": 2.714,
-        "asymLabel": "Abrupt (obstructive)"
+        "asymLabel": "Too few events for a label (4 of 8)",
+        "asymN": 4
       }
     },
     "ecgFusion": {

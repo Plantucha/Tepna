@@ -5,8 +5,8 @@
    ───────────────────────────────────────────────────────────────────────
    The HRVDex leg of residue `2026-11-08-three-nodes-emit-no-crossnight-export`:
    HRVDex, GlucoDex and MotionDex emitted no `ganglior.crossnight` envelope, so the
-   Integrator longitudinal layer read nothing from them. This file adds HRVDex.
-   GlucoDex and MotionDex stay open, and the row stays OPEN with them.
+   Integrator longitudinal layer read nothing from them. This file added HRVDex;
+   `glucodex-cross.js` and `motiondex-cross.js` added the other two. The row is closed.
 
    The math below is the suite's shared crossNight() engine, duplicated locally per
    node (suite convention — like parseTimestamp). This copy is BYTE-IDENTICAL to the

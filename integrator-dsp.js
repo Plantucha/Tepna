@@ -2294,6 +2294,16 @@ function pickHRAuthority(hrNodesLive) {
     });
   return ranked.length ? ranked[0] : null;
 }
+/* The depth of a desaturation, under each name that a node writes. OxyDex writes `meta.depth` and
+   CPAPDex writes `meta.depthPct`. A depth that no field states is null, and never 0 %. */
+function _desatDepthPct(desat) {
+  var m = desat.meta || {};
+  var stated = [desat.depthPct, m.depthPct, m.depth, m.desatDepth, desat.depth];
+  for (var i = 0; i < stated.length; i++) {
+    if (typeof stated[i] === 'number' && isFinite(stated[i])) return stated[i];
+  }
+  return null;
+}
 function corroborateDesat(desat, hrNodesLive) {
   if (!desat) return desat;
   if (desat.artifact) {
@@ -2301,7 +2311,7 @@ function corroborateDesat(desat, hrNodesLive) {
     return desat;
   } // already self-gated at the node
   var onset = desat.tMs != null ? desat.tMs : desat.onsetMs;
-  var depth = desat.depthPct != null ? desat.depthPct : desat.meta && desat.meta.depth != null ? desat.meta.depth : desat.meta && desat.meta.desatDepth != null ? desat.meta.desatDepth : desat.depth;
+  var depth = _desatDepthPct(desat);
   var expectSurge = depth != null && depth >= CONSEQUENCE.EXPECT_DEPTH_PCT; // meaningful desats demand an HR response
   var hrNode = pickHRAuthority(hrNodesLive); // ECG > pulse-ox > PPG
   if (hrNode) {
@@ -2317,7 +2327,11 @@ function corroborateDesat(desat, hrNodesLive) {
     if (expectSurge && !surge) {
       desat.verdict = 'artifact-no-consequence';
     } // depth demanded a surge; none came ⇒ drop
-    else {
+    else if (depth == null && !surge) {
+      /* Nothing states how deep the fall was, so nothing says whether it owed a surge, and no surge
+         came. That is neither a confirmation nor an artifact. */
+      desat.verdict = 'unconfirmed-no-depth';
+    } else {
       desat.verdict = 'confirmed';
     }
     desat.hrWitness = hrNode.node;
@@ -2803,7 +2817,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
           { node: d.node || 'OxyDex', impulse: d.impulse, tMs: d.tMs, conf: d.conf, sqi: d.sqi != null ? d.sqi : null, effConf: _ecD == null ? null : +_ecD.toFixed(3) },
           { node: s.node || 'ECGDex', impulse: s.impulse, tMs: s.tMs, conf: s.conf, sqi: s.sqi != null ? s.sqi : null, effConf: _ecS == null ? null : +_ecS.toFixed(3) }
         ],
-        meta: { desatDepth: d.meta && d.meta.depth, nadir: d.meta && d.meta.nadir, latencySec: +((s.tMs - d.tMs) / 1000).toFixed(0), desatNode: d.node || 'OxyDex', surgeNode: s.node || 'ECGDex' },
+        meta: { desatDepth: _desatDepthPct(d), nadir: d.meta && d.meta.nadir, latencySec: +((s.tMs - d.tMs) / 1000).toFixed(0), desatNode: d.node || 'OxyDex', surgeNode: s.node || 'ECGDex' },
         note: 'O₂ desaturation confirmed by a directionally-consistent autonomic surge (' + '−' + leadMaxSec + 's…+' + trailMaxSec + 's). Neither node alone can assert this.'
       });
     } else unmatchedDesat.push(d);
@@ -2823,7 +2837,8 @@ function fuseApneaEvents(recs, dtMs, gate) {
   // AHI counts), classify EVERY desat by whether a real systemic desat's obligate
   // HR consequence is present on a live HR node, picked by authority (ECG >
   // pulse-ox > PPG). Confirmed pairs carry verdict 'confirmed'; unmatched desats
-  // get 'artifact-no-consequence' (depth demanded a surge, none came) or
+  // get 'artifact-no-consequence' (depth demanded a surge, none came),
+  // 'unconfirmed-no-depth' (no stated depth and no surge) or
   // 'unconfirmed-desat' (no live HR witness). Witnesses are the cardiac surge
   // pool grouped by node — never the oximeter that reported the desat. ─────────
   var hrByNode = {};
@@ -2847,7 +2862,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
       return d.verdict === 'artifact-no-consequence';
     }).length,
     unconfirmed: unmatchedDesat.filter(function (d) {
-      return d.verdict === 'unconfirmed-desat';
+      return d.verdict === 'unconfirmed-desat' || d.verdict === 'unconfirmed-no-depth';
     }).length
   };
 
@@ -4274,11 +4289,13 @@ function _motionCadenceMs(motion) {
   return d[Math.floor(d.length / 2)];
 }
 
-function _motionGateRefusal(reason, win, windowEpochs) {
+/* `covered` is a COUNT, so only a refusal that looked at the epochs may state it. A window that holds
+   240 epochs and none recorded counted 0. With no window there was nothing to count, and it is null. */
+function _motionGateRefusal(reason, win, windowEpochs, covered) {
   return {
     immobileFrac: null,
     movingEpochs: null,
-    coveredEpochs: 0,
+    coveredEpochs: covered != null ? covered : null,
     windowEpochs: windowEpochs != null ? windowEpochs : null,
     quiet: null,
     quietReason: reason,
@@ -4317,7 +4334,7 @@ function gateHRVByMotion(recs, winMs) {
   });
   var cadMs = _motionCadenceMs(motion);
   var windowEpochs = cadMs ? Math.round((hi - lo) / cadMs) : null;
-  if (!covered) return _motionGateRefusal('no-recorded-epoch-in-window', win, windowEpochs);
+  if (!covered) return _motionGateRefusal('no-recorded-epoch-in-window', win, windowEpochs, covered);
   var immobileFrac = (covered - moving) / covered;
   var quiet = /** @type {boolean|null} */ (immobileFrac >= HRV_QUIET_FRAC);
   var quietReason = /** @type {string|null} */ (null);
@@ -8946,6 +8963,71 @@ function auditNodeKernels(recs) {
   });
   return { expected: expected, version: version, nodes: nodes, mismatches: mismatches, ok: mismatches.length === 0 };
 }
+/* A copy of `r` with every instant it carries moved by `shift` ms: the events, the window, the
+   coverage segments, the compute span, the beat times and each series. A part left on the old axis
+   makes one record hold two clocks: `recSegments` read an unmoved segment beside a moved window.
+   `seams` is a count and `rtcVerifiedAtMs` is an instant of the verifying host, so both stay.
+   A FITTED shift passes `keepHeartRate`: the beats and the heart-rate and SpO2 series stay, and
+   `clockAxisKept` names each one that stayed. On the trio folds the heart rate contradicted most
+   pairwise fits, so a fit alone may not move a correct heart rate. Remove this argument when the fit
+   carries a heart-rate check. A measured shift moves the whole record. */
+function _shiftRec(r, shift, keepHeartRate) {
+  var copy = {};
+  for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
+  copy.events = (r.events || []).map(function (e) {
+    var e2 = {};
+    for (var k2 in e) if (Object.prototype.hasOwnProperty.call(e, k2)) e2[k2] = e[k2];
+    if (e2.tMs != null && isFinite(e2.tMs)) e2.tMs = e2.tMs + shift;
+    return e2;
+  });
+  if (copy.t0Ms != null && isFinite(copy.t0Ms)) copy.t0Ms = copy.t0Ms + shift;
+  if (copy.endMs != null && isFinite(copy.endMs)) copy.endMs = copy.endMs + shift;
+  var _moved = function (o, keys) {
+    if (!o || typeof o !== 'object') return o;
+    var o2 = Object.assign({}, o);
+    keys.forEach(function (k3) {
+      if (Number.isFinite(o2[k3])) o2[k3] += shift;
+    });
+    return o2;
+  };
+  var _movedRows = function (rows, key) {
+    return rows.map(function (row) {
+      return _moved(row, [key]);
+    });
+  };
+  if (copy.coverage && Array.isArray(copy.coverage.segments)) {
+    copy.coverage = Object.assign({}, copy.coverage, { segments: _movedRows(copy.coverage.segments, 'startMs') });
+  }
+  if (copy.computeSpan) copy.computeSpan = _moved(copy.computeSpan, ['startMs', 'endMs', 'gridStartMs']);
+  if (copy.series && copy.series.resp && Array.isArray(copy.series.resp.pts)) {
+    /* INTEGRATOR-COMPARATORS A1 — the breathing series is compared window by window with the other
+       nodes, so it moves with the events on each path or it pairs the wrong minutes. */
+    copy.series = Object.assign({}, copy.series, { resp: Object.assign({}, copy.series.resp, { pts: _movedRows(copy.series.resp.pts, 'tMs') }) });
+  }
+  if (keepHeartRate) {
+    var kept = ['cells', 'hr', 'hrvEpochs', 'spo2'].filter(function (k4) {
+      return copy.series && copy.series[k4] != null;
+    });
+    if (copy.beats && copy.beats.tMs) kept.unshift('beats');
+    copy.clockAxisKept = kept;
+    return copy;
+  }
+  if (copy.beats && copy.beats.tMs && typeof copy.beats.tMs.map === 'function') {
+    copy.beats = Object.assign({}, copy.beats, {
+      tMs: copy.beats.tMs.map(function (b) {
+        return b + shift;
+      })
+    });
+  }
+  if (copy.series) {
+    copy.series = Object.assign({}, copy.series);
+    if (Array.isArray(copy.series.cells)) copy.series.cells = _movedRows(copy.series.cells, 'tMs');
+    if (Array.isArray(copy.series.hrvEpochs)) copy.series.hrvEpochs = _movedRows(copy.series.hrvEpochs, 'tMs');
+    if (copy.series.hr && Array.isArray(copy.series.hr.pts)) copy.series.hr = Object.assign({}, copy.series.hr, { pts: _movedRows(copy.series.hr.pts, 'tMs') });
+    if (copy.series.spo2) copy.series.spo2 = _moved(copy.series.spo2, ['t0Ms']);
+  }
+  return copy;
+}
 /* CPAP-CLOCK-CONSUMER §5: a pooled residual larger than this on a measured rung flags. One scoreable
    event is 10 s (#9603 rule 3), so a larger residual can move an event across a match boundary. */
 var CLOCK_ALIGN_FLAG_SEC = 10;
@@ -8968,34 +9050,6 @@ function runFusion(recs, opts) {
 
      Applied to a SHALLOW COPY: the caller's recs keep their original timestamps, so nothing
      downstream inherits a shifted clock by surprise. */
-  /* A shallow copy of `r` with every event `tMs`, `t0Ms` and `endMs` moved by `shift` ms. */
-  function _shiftRec(r, shift) {
-    var copy = {};
-    for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
-    copy.events = (r.events || []).map(function (e) {
-      var e2 = {};
-      for (var k2 in e) if (Object.prototype.hasOwnProperty.call(e, k2)) e2[k2] = e[k2];
-      if (e2.tMs != null && isFinite(e2.tMs)) e2.tMs = e2.tMs + shift;
-      return e2;
-    });
-    if (copy.t0Ms != null && isFinite(copy.t0Ms)) copy.t0Ms = copy.t0Ms + shift;
-    if (copy.endMs != null && isFinite(copy.endMs)) copy.endMs = copy.endMs + shift;
-    /* INTEGRATOR-COMPARATORS A1, A2 — a rate series rides the clock of its record. It is compared window by
-       window with the other nodes, so it moves with the events or it pairs the wrong minutes. */
-    ['resp', 'hr'].forEach(function (key) {
-      var ser = copy.series && copy.series[key];
-      if (!ser) return;
-      var moved = Object.assign({}, ser, {
-        pts: ser.pts.map(function (p) {
-          return Object.assign({}, p, { tMs: p.tMs + shift });
-        })
-      });
-      copy.series = Object.assign({}, copy.series);
-      copy.series[key] = moved;
-    });
-    return copy;
-  }
-
   /* CPAP-CLOCK-CONSUMER §5 — A MEASURED RUNG GOES FIRST, AND ONCE.
      A rec whose node declared `clockAlignment` rung 1 or 2 (the box measured the device clock against
      its own, `cpap_clock_companion.py`) moves by that `shiftMs` before any detector or fit sees it.
@@ -9227,7 +9281,7 @@ function runFusion(recs, opts) {
     recs = recs.map(function (r) {
       var f = r && byNode[r.node];
       if (!f || !r.events || !r.events.length) return r;
-      var copy = _shiftRec(r, f.offsetSec * 1000);
+      var copy = _shiftRec(r, f.offsetSec * 1000, true);
       /* `source` says WHICH estimator produced the number that moved this node's timestamps — a
          corrected value that does not say how it was corrected is the failure this line of work
          exists to stop, and 'pooled' vs 'pairwise' is now a real distinction. */
@@ -9942,6 +9996,7 @@ window.IntegratorDSP = {
   segmentsOverlap: segmentsOverlap, // §6.2 — recorded-time overlap (sparse-aware); gate-visible
   overlapIntervals: overlapIntervals, // gap-aware intersected intervals — the quantity-bearing sibling
   recSegments: recSegments,
+  _shiftRec: _shiftRec,
   BUS: BUS,
   parseTimestamp,
   reconstructEventTMs,

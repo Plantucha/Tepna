@@ -45,8 +45,8 @@
    would be invented. Every item weighs 1 and `window.coverageWeighted` reads false. The
    flag says which it is.
 
-   `unit:'session'` is one of the three values `crossnight-envelope.js` records in a
-   comment (session, recording, night), and a MotionDex item is one loaded IMU session.
+   `unit:'session'` is one of the four words in `CrossNightEnvelope.WINDOW_UNITS`, and a
+   MotionDex item is one loaded IMU session.
 
    MOTIONDEX CARRIES `clock.js` (CLAUDE.md §✅ — one of the six clock bundles), so
    `DexClock` is defined in this bundle. Nothing below reaches it anyway: the engine is

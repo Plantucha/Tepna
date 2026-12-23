@@ -348,6 +348,10 @@
       altFactor: altF,
       vo2base: vo2b,
       vo2adj: vo2a,
+      /* ∅ The estimate is HRmax / resting HR. With no entered HRmax and no entered age, its HRmax is
+         the one of the population prior (age 42), so the figure describes nobody in particular. The
+         number stays in the export beside `assumedDefaults`; a card draws it only when this is true. */
+      vo2Personal: hrmaxValid || ageEnteredIn(p),
       vo2gt: p.vo2gt > 0 ? p.vo2gt : null,
       hrvScore: hrvScore(r.dispRm),
       /* ∅ — A PRIOR IS NOT AN ENTERED AGE (residue 2026-11-16-the-profile-card-grades-against-a-
@@ -367,7 +371,8 @@
     if (DP()) {
       try {
         var _det = {
-          vo2: vo2a,
+          /* An estimate over an assumed age is not a detection of this person. */
+          vo2: r.vo2Personal ? vo2a : null,
           hrRest: autoRHR,
           /* PFN-1 (Shrike 345 B2) · the note names the population of the p5. */
           _note: r.longRec ? 'ECGDex overnight · resting HR from nocturnal floor (p5 of ' + hrFloorN + ' measured epoch HRs, + 8 awake)' : 'ECGDex strip · resting HR measured awake'

@@ -220,7 +220,7 @@
     },
     pbEpisodes: {
       label: 'PB Episodes',
-      unit: '',
+      unit: 'count',
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'emerging',

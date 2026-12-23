@@ -829,7 +829,7 @@ function calcVo2Cat(vo2, age, sex) {
     '30-34': [34.6, 38.5, 42.4, 47.4],
     '35-39': [32.5, 36.7, 40.8, 45.4],
     '40-44': [31.1, 35.4, 38.9, 43.7],
-    '45-49': [28.7, 32.3, 35.9, 40.5, 49.5],
+    '45-49': [28.7, 32.3, 35.9, 40.5],
     '50-54': [26.1, 30.9, 33.8, 37.4],
     '55-59': [24.5, 28.0, 31.4, 34.3],
     '60-64': [23.3, 25.6, 27.8, 31.2],
@@ -874,8 +874,9 @@ function calcVo2Cat(vo2, age, sex) {
   if (vo2 < t[1]) return 'Poor';
   if (vo2 < t[2]) return 'Fair';
   if (vo2 < t[3]) return 'Good';
-  if (t[4] && vo2 < t[4]) return 'Excellent';
-  return 'Superior';
+  // The table holds four cuts per band, so it has five tiers. One band used to hold a fifth cut,
+  // and the same VO2 max then read 'Superior' at 44 and 'Excellent' at 45.
+  return 'Excellent';
 }
 
 // ── Profile panel collapse toggle ─────────────────────────────

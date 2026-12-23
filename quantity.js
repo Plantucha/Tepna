@@ -196,12 +196,16 @@
   var DISP_MS_THRESHOLD = 0.5;
   var DISP_MIN_S = 0.0005,
     DISP_MAX_S = 0.5;
+  /* From the threshold up to here a value is a possible one in either unit: 0.7 is a sub-millisecond
+     dispersion, or a max-min of 700 ms. The guard still reads it as milliseconds, and says so with `flagged`. */
+  var DISP_AMBIGUOUS_BELOW = 1;
 
   function asSecondsDispersion(v) {
     if (v == null || !isFinite(v)) return { valueS: null, assumedMs: false, flagged: true };
     var assumedMs = v >= DISP_MS_THRESHOLD;
     var valueS = assumedMs ? v / 1000 : v;
-    var flagged = !(valueS >= DISP_MIN_S && valueS <= DISP_MAX_S);
+    var ambiguous = assumedMs && v < DISP_AMBIGUOUS_BELOW;
+    var flagged = ambiguous || !(valueS >= DISP_MIN_S && valueS <= DISP_MAX_S);
     return { valueS: valueS, assumedMs: assumedMs, flagged: flagged };
   }
 

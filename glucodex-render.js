@@ -192,7 +192,8 @@ window.evBadge = evBadge;
   const REFUSED_WHY = {
     'clock-seam': 'the civil clock repeated or skipped an hour inside this day, so the day is not one continuous stretch',
     'under-6-readings': 'the day holds fewer measured readings than the 6 a day row needs',
-    'no-tir': 'the day holds readings, and no time-in-range share could be taken over them'
+    'no-tir': 'the day holds readings, and no time-in-range share could be taken over them',
+    'no-positive-readings': 'every value of the day is zero or below, and no such value is a glucose reading'
   };
   function refusedWhy(reason) {
     return REFUSED_WHY[reason] || 'the node refused the day and named the reason ' + _esc(String(reason));

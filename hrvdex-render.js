@@ -1940,6 +1940,9 @@ const TABLE_COLS = [
   // through this table and through the CSV/JSONL keys (row hrvdex-dsp.js:886).
   { key: 'd_stress_auc_n', label: 'Stress AUC n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd7_n', label: 'rMSSD 7d n', fmt: (v) => fmt0(v) },
+  { key: 'd_rmssd7_beats_n', label: 'rMSSD 7d beats n', fmt: (v) => fmt0(v) },
+  { key: 'd_stress_ac_n', label: 'Stress AC n', fmt: (v) => fmt0(v) },
+  { key: 'd_pnn50_7_n', label: 'pNN50 7d n', fmt: (v) => fmt0(v) },
   { key: 'd_rmssd_cv7', label: 'rMSSD CV%', fmt: (v) => fmtU(fmt1, v, '%') },
   { key: 'd_bap', label: 'BAP (full)', fmt: (v) => fmt2(v), color: (v) => (v < 2.1 ? 'green' : v < 2.6 ? 'yellow' : 'red') },
   { key: 'd_hile', label: '⚑ Hi-Stress', fmt: (v) => _hileCell(v), noColor: true },

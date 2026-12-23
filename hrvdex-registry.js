@@ -314,6 +314,33 @@
       evidence: 'measured',
       cite: 'Days with an rMSSD inside the 7-day window — direct count'
     },
+    rmssd7BeatsN: {
+      rendersAs: 'd_rmssd7_beats_n',
+      label: 'rMSSD 7d beats n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days inside the 7-day window whose row states a beat count — direct count'
+    },
+    stressAcN: {
+      rendersAs: 'd_stress_ac_n',
+      label: 'Stress AC n',
+      unit: 'pairs',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Pairs of adjacent days behind the lag-1 stress autocorrelation — direct count'
+    },
+    pnn507N: {
+      rendersAs: 'd_pnn50_7_n',
+      label: 'pNN50 7d n',
+      unit: 'days',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Days with a pNN50 inside the 7-day window — direct count'
+    },
     rmssdCv7: {
       rendersAs: 'd_rmssd_cv7',
       label: 'rMSSD CV%',

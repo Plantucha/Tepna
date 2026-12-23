@@ -970,7 +970,7 @@ function buildFullMetricsTable(n) {
   if (hrv.hrFloor != null) r('HR floor (p5)', _oxyFmt(hrv.hrFloor), 'bpm', '≤55', _oxySev(55, 62, hrv.hrFloor, true), 'Resting nocturnal floor');
   if (hrv.hrSdnn != null) r('HR-Var proxy', _oxyFmt(hrv.hrSdnn, 2), 'SD bpm', '—', '', 'Pulse-rate variability (proxy, not RR)');
   if (hrv.rsaProxy != null) r('RSA proxy', _oxyFmt(hrv.rsaProxy, 2), '', '—');
-  if (n.spikes) r('HR spikes', n.spikes.length, '', '—', _oxySev(5, 15, n.spikes.length, true), 'Sympathetic surges');
+  if (n.spikes) r('HR spikes', n.spikes.length, '', '—', _oxySev(5, 15, n.spikes.length, true), 'Pulse rises of 20 bpm or more, read at 1 Hz');
 
   // ── Periodic breathing / oscillation ──
   if (n.osc) {
@@ -1000,7 +1000,14 @@ function buildFullMetricsTable(n) {
   if (n.karv || n.vo2est) {
     sec('Readiness & Projections');
     if (n.karv)
-      r('Recovery readiness', _oxyFmt(n.karv.readiness), '/100', '≥70', n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : 'bad', n.karv.readinessTier || '');
+      r(
+        'Recovery readiness',
+        _oxyFmt(n.karv.readiness),
+        '/100',
+        '≥70',
+        n.karv.readinessColor === 'good' ? 'ok' : n.karv.readinessColor === 'warn' ? 'warn' : 'bad',
+        (n.karv.readinessTier || 'Not scored') + (n.karv.readinessDriver ? ' · ' + n.karv.readinessDriver : '')
+      );
     if (n.vo2est) r('VO₂max estimate', _oxyFmt(n.vo2est.vo2est, 1), 'ml/kg/min', '≥35', _oxySev(42, 35, n.vo2est.vo2est), n.vo2est.vo2Category || 'Uth–Sørensen, HRV-adj');
   }
 

@@ -5,8 +5,8 @@
    ───────────────────────────────────────────────────────────────────────
    The GlucoDex leg of residue `2026-11-08-three-nodes-emit-no-crossnight-export`:
    HRVDex, GlucoDex and MotionDex emitted no `ganglior.crossnight` envelope, so the
-   Integrator longitudinal layer read nothing from them. #4887 added HRVDex. This file
-   adds GlucoDex. MotionDex stays open, and the row stays OPEN with it.
+   Integrator longitudinal layer read nothing from them. #4887 added HRVDex, this file
+   added GlucoDex, and `motiondex-cross.js` added MotionDex. The row is closed.
 
    WHY GLUCODEX BEFORE MOTIONDEX. A GlucoDex item is one calendar DAY and `analyze()`
    already folds that series — `perDay(c)` writes it and the result carries it as
@@ -41,12 +41,8 @@
    envelope's absent arm holds such a row at full weight, flags `weightAbsent`, and reads
    `lowQuality` as `null`, because an unknown coverage is not a low one.
 
-   `unit:'day'` extends the three values `crossnight-envelope.js` records in a comment
-   (session, recording, night). Nothing reads that field as a vocabulary — no gate
-   checks it and the Integrator's `.unit` reads are the METRIC unit — so this file does
-   not edit that comment, because `crossnight-envelope.js` is inlined in seven bundles
-   and a comment-only edit there moves every carrying bundle's `manifestHash` and
-   `computeHash`.
+   `unit:'day'` is one of the four words in `CrossNightEnvelope.WINDOW_UNITS`, and that
+   module's `validate` warns on any other.
 
    Exposes window.GluCross = { crossNight, crossNightBlock, ols, mannKendall,
    bootstrapDeltaCI, METRICS, GLU_DEFS }.

@@ -30,6 +30,9 @@
      imports that happened to carry a counter. */
   /** @type {{ total: number, short: number, stamp: number, fields: number } | null} */
   let droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
+  /* ∅ — the same accumulation for the metric columns a file does not carry (`_hrvColumnCensus`). */
+  /** @type {{ files: number, columns: { [name: string]: number } } | null} */
+  let columnsAcc = { files: 0, columns: {} };
   let windowDays = 7;
   let charts = {};
   // AGE is read dynamically inside computeDerived via _ui.getProfile().age
@@ -272,9 +275,66 @@
     for (; k > n && !String(cells[k - 1]).trim(); k--);
     return k;
   }
+  /* THE COLUMN NAMES THIS READER KNOWS. The first list holds the measured metrics, one entry per
+     metric with its accepted names; the second holds the stamp, the vendor scores and their aliases. */
+  const HRV_METRIC_COLUMNS = [
+    ['Measurement HR', 'HR'],
+    ['Mean RR'],
+    ['SDNN'],
+    ['rMSSD'],
+    ['MxDMn'],
+    ['pNN50'],
+    ['AMo50'],
+    ['Mode', 'Mode RR'],
+    ['Total power', 'Total Power'],
+    ['HF'],
+    ['LF'],
+    ['VLF']
+  ];
+  const HRV_OTHER_COLUMNS = [
+    'Date',
+    'Time',
+    'Stress(HRV)',
+    'Stress',
+    'Energy(HRV)',
+    'Energy',
+    'Focus',
+    'ANS balance(SNS)',
+    'SNS',
+    'ANS balance(PSNS)',
+    'PSNS',
+    'Coherence index',
+    'Coherence',
+    'HRV Score',
+    'HRV',
+    'CV'
+  ];
+  /* A HEADER IS READ WITHOUT REGARD TO CASE. The reader found a column by its exact spelling, so a
+     file with the header `RMSSD` lost the column and every rMSSD in it read as absent. An exact
+     spelling wins: a second column that differs only in case keeps its own name. */
+  function _hrvCanonicalHeaders(raw) {
+    const known = /** @type {string[]} */ ([]).concat(...HRV_METRIC_COLUMNS, HRV_OTHER_COLUMNS);
+    const taken = new Set(raw.filter((h) => known.includes(h)));
+    return raw.map((h) => {
+      if (known.includes(h)) return h;
+      const name = known.find((k) => k.toLowerCase() === h.toLowerCase());
+      if (!name || taken.has(name)) return h;
+      taken.add(name);
+      return name;
+    });
+  }
+  /* ∅ — A FILE WITH NO SUCH COLUMN IS NOT A FILE OF BLANK CELLS. Both give a null metric, so the
+     export names each metric column the file did not carry. */
+  function _hrvColumnCensus(headers) {
+    const columns = /** @type {{ [name: string]: number }} */ ({});
+    HRV_METRIC_COLUMNS.forEach((names) => {
+      if (!names.some((k) => headers.includes(k))) columns[names[0]] = 1;
+    });
+    return { files: Object.keys(columns).length ? 1 : 0, columns };
+  }
   function _hrvParseSummaryRows(text) {
     const lines = text.trim().split('\n');
-    const headers = _hrvSplitCsv(lines[0]).map((h) => h.trim().replace(/\r/g, ''));
+    const headers = _hrvCanonicalHeaders(_hrvSplitCsv(lines[0]).map((h) => h.trim().replace(/\r/g, '')));
     const rows = [];
     // CLOCK CONTRACT §3 — resolve the file's date order ONCE, up front (DEEP-AUDIT-II §1.10).
     // `{ preferDMY: true }` alone is a PREFERENCE, not the lock: it only breaks genuinely ambiguous
@@ -386,6 +446,7 @@
       }
     }
     /** @type {any} */ (rows).rowsDropped = _dropped;
+    /** @type {any} */ (rows).columnsAbsent = _hrvColumnCensus(headers);
     return rows;
   }
   function parseCSV(text, opts) {
@@ -651,10 +712,12 @@
     opts = opts || {};
     // ∅ — read the rider BEFORE the filter below: `.filter()` returns a plain array and loses it (:219).
     const _rider = newRows && /** @type {any} */ (newRows).rowsDropped;
+    const _colRider = newRows && /** @type {any} */ (newRows).columnsAbsent;
     newRows = (newRows || []).filter((r) => isFinite(r._tMs));
     if (opts.replace) {
       allRows = [];
       droppedAcc = { total: 0, short: 0, stamp: 0, fields: 0 };
+      columnsAcc = { files: 0, columns: {} };
     }
     /* A member that is not a NUMBER is not a zero: a contribution with no counter, or a foreign
        rider shape, makes the whole sum unknown. No `|| 0` here — that is the defect, not the fix. */
@@ -668,6 +731,14 @@
         droppedAcc = null;
       }
     }
+    // A contribution with no column census makes the sum unknown, in the same way.
+    if (columnsAcc && _colRider && typeof _colRider.files === 'number' && _colRider.columns) {
+      columnsAcc.files += _colRider.files;
+      for (const k of Object.keys(_colRider.columns)) {
+        const held = columnsAcc.columns[k];
+        columnsAcc.columns[k] = held === undefined ? _colRider.columns[k] : held + _colRider.columns[k];
+      }
+    } else columnsAcc = null;
     const seen = new Set(allRows.map(_hrvSig));
     let added = 0,
       dup = 0;
@@ -688,6 +759,7 @@
     allRows.sort((a, b) => a._tMs - b._tMs);
     // ∅ — publish the accumulated count on the array the app hands to `hrvBuildNodeExport`.
     /** @type {any} */ (allRows).rowsDropped = droppedAcc;
+    /** @type {any} */ (allRows).columnsAbsent = columnsAcc;
     _ui.inferFromData(); // v2.9: infer profile first so computeDerived uses real age
     computeDerived();
     const _persisted = persistHRVRows(); // mirror the accumulated table so it survives reload
@@ -701,7 +773,8 @@
       if (opts.restored) {
         _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + note);
       } else {
-        const skip = dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '';
+        const _cols = _colRider && _colRider.columns ? Object.keys(_colRider.columns) : [];
+        const skip = (dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '') + (_cols.length ? ' · no column for ' + _cols.join(', ') : '');
         _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
@@ -1251,8 +1324,7 @@
       const vo2_win = _vo2win7.map((x) => x.d_vo2_hrv).filter((v) => !isNaN(v) && v > 0);
       r.d_vo2_roll7 = vo2_win.length >= 3 ? vo2_win.reduce((a, b) => a + b, 0) / vo2_win.length : NaN;
       r.d_vo2_roll7_n = vo2_win.length ? vo2_win.length : null;
-      // VO2max fitness category for age 49 male
-      // <35 Poor, 35-40 Fair, 41-44 Good, 45-49 Excellent, ≥50 Superior
+      // VO2max fitness category, from the age and sex band table in `calcVo2Cat` (hrvdex-profile.js).
       /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
          road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
          reason field of its own: the column is a string whose absent form is already '—', and the
@@ -1808,12 +1880,19 @@
       .sort(function (a, b) {
         return a._tMs - b._tMs;
       });
+    /* ∅ — the cross-night block COUNTS an undated measurement (`window.undatedCount`), so it must
+       receive it. The dated list alone made that count 0 for each export. */
+    var undatedRows = (rows || [])
+      .filter(function (r) {
+        return r && !_hrvStamped(r);
+      })
+      .concat((rows && /** @type {any} */ (rows).undatedRows) || []);
     var t0 = dated.length ? dated[0]._tMs : null;
     var last = dated.length ? dated[dated.length - 1] : null;
     var ev = hrvEventsFromRows(dated);
     /* EVC-1 · the census reads the WHOLE row list, never the dated subset, because the undated rows
        are exactly the loss it reports. Both fields are unconditional. */
-    var evWh = hrvWithheldFromRows(rows);
+    var evWh = hrvWithheldFromRows(undatedRows);
     var BUS = 'ganglior';
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : typeof DexKernel !== 'undefined' && DexKernel ? { version: DexKernel.VERSION, hash: DexKernel.HASH } : null;
     var schema = {
@@ -1860,6 +1939,9 @@
            nothing dropped" from "no counter on this path" unless the clean case says so, so a parse
            ships the object and a caller-supplied row array ships `null`. */
         rowsDropped: _parseDropped,
+        /* ∅ — the metric columns the read files did not carry: `files` counts the files with one or
+           more absent, `columns` counts the files per metric. `null` when no reader counted them. */
+        columnsAbsent: (rows && /** @type {any} */ (rows).columnsAbsent) || null,
         firstTMs: t0,
         lastTMs: last ? last._tMs : null,
         spanDays: t0 != null && last ? Math.round((last._tMs - t0) / 864e5) + 1 : null,
@@ -1984,7 +2066,7 @@
          block at `nights.length >= 3` because that one feeds a UI card; this one is the bus export.
          A realm that co-loads this DSP without hrvdex-cross.js gets null — every bundle carrying
          the DSP loads the module, and tests/dex-tests.js holds that against the filesystem. */
-      crossNight: dated.length && root && root.HRVCross && root.CrossNightEnvelope ? root.HRVCross.crossNightBlock(dated) : null,
+      crossNight: dated.length && root && root.HRVCross && root.CrossNightEnvelope ? root.HRVCross.crossNightBlock(dated.concat(undatedRows)) : null,
       ganglior_events: ev,
       nEventsWithheld: evWh.n,
       eventsWithheldByReason: evWh.byReason,
@@ -2007,6 +2089,11 @@
       });
       var _inRider = /** @type {any} */ (input).rowsDropped;
       /** @type {any} */ (_kept).rowsDropped = _kept.length === input.length && _inRider ? _inRider : null;
+      // The rows this filter removes travel beside the rows it keeps, so the export can count them.
+      /** @type {any} */ (_kept).undatedRows = input.filter(function (r) {
+        return r && typeof r === 'object' && !_hrvStamped(r);
+      });
+      /** @type {any} */ (_kept).columnsAbsent = /** @type {any} */ (input).columnsAbsent || null;
       return _kept;
     }
     if (input.samples != null) return _hrvRowsFromInput(input.samples);
@@ -2168,6 +2255,7 @@
       /* ∅ — an outside assignment replaces the population, so the accumulated drop count no longer
          describes it. A count that belongs to a different population is worse than no count. */
       droppedAcc = null;
+      columnsAcc = null;
     }
   });
   Object.defineProperty(HRVDex, 'windowDays', {

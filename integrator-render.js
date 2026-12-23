@@ -127,7 +127,6 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 /* evidence disc sits in the finding card's bottom-right corner (cohesion v1.1
    placement). The card is position:relative (.chart-card); reserve bottom space
    so the note never runs under it. */
-.fc-ev{ position:absolute; right:16px; bottom:13px; display:inline-flex; align-items:center; }
 .finding-card{ padding-bottom:32px; }
 .fc-legend{ grid-column:1/-1; margin-bottom:2px; }
 /* evidence disc on each KPI — inline-leading with the label */
@@ -136,11 +135,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 /* inline-leading badge in the dense findings table (mandate placement #2) */
 .data-table td .ev{ margin-right:6px; vertical-align:middle; }
 /* audit fixes — remaining measurement surfaces get a badge (coverage mandate) */
-.hero-ev{ position:absolute; right:18px; bottom:16px; }
 .pair-ov .ev{ margin-right:5px; vertical-align:middle; }
 .tl-leg .ev{ vertical-align:middle; }
 .cor-card{ position:relative; }
-.cor-ev{ position:absolute; right:14px; bottom:12px; }
 /* three-cornered-hat per-sensor error bars (INTEGRATOR-THREE-CORNERED-HAT §5) */
 .tch-block{ display:flex; flex-direction:column; gap:6px; margin:2px 0; }
 .tch-row{ display:flex; align-items:center; gap:9px; font-size:12px; }
@@ -540,7 +537,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         '</div>' +
         '<div class="hero-sub">Cross-validation enabled. Fusion rules run only inside overlap windows; every finding lists its source events.</div>' +
         excl +
-        '<span class="hero-ev">' +
+        '<span class="ev-corner">' +
         mrBadge('measured', "Direct overlap of the recordings' time windows on the shared clock — a counted quantity, not a model.") +
         '</span>' +
         '</div>';
@@ -1028,6 +1025,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
          printed on every night, and the shading loop above draws no rect when no cross-node pair
          overlaps, so the key pointed at a band that was not on the axis. */
       (drewOverlap ? '<span class="tl-leg">' + TL_EV_MEASURED() + '<span class="tl-leg-ov"></span>overlap window</span>' : '') +
+      /* The bar behind each lane marks the recording window, a measured span like the overlap. */
+      '<span class="tl-leg">' +
+      TL_EV_MEASURED() +
+      '<span class="tl-leg-win"></span>recording window</span>' +
       /* ∅ A7 — the entry rides `drewTick`, so a night that drew no tick states no height rule. */
       (drewTick ? '<span class="tl-leg">' + TL_EV_CONF() + 'tick height and opacity = event conf</span>' : '');
     /* ∅ A7 — THESE TWO NOTES STAY WITHOUT A DISC BY DECISION (Tern batch 73). Each one counts
@@ -1540,7 +1541,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       '">' +
       '<div class="fc-head"><h4>' +
       esc(title) +
-      (badge ? '<span class="fc-ev">' + badge + '</span>' : '') +
+      (badge ? '<span class="ev-corner">' + badge + '</span>' : '') +
       '</h4><div class="fc-tags">' +
       tags +
       '</div></div>' +

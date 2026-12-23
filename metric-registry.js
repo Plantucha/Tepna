@@ -178,7 +178,7 @@
       id: id,
       label: r.label != null ? r.label : id,
       unit: r.unit != null ? r.unit : '',
-      goodDirection: r.goodDirection || r.good || 'up',
+      goodDirection: r.goodDirection != null ? r.goodDirection : r.good != null ? r.good : 'up', // '' = no good direction, declared
       depth: _declared(id, 'depth', r.depth, DEPTHS.indexOf(r.depth) >= 0, 'advanced'),
       evidence: _declared(id, 'evidence', r.evidence, _isGrade(r.evidence), 'experimental'),
       cite: r.cite || ''

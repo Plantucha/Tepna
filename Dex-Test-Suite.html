@@ -1884,7 +1884,7 @@ async function renderCoverageIntegratorPB(){
     add(g, 'PB finding card renders ("periodic breathing")', /periodic breathing/i.test(fTxt));
     add(g, 'PB card shows the corroborating-signal count', /signals agree/i.test(fTxt));
     add(g, 'PB card names both observer nodes (OxyDex + CPAPDex)', /OxyDex/.test(fTxt) && /CPAPDex/.test(fTxt));
-    add(g, 'PB card carries an evidence badge (coverage mandate)', !!doc.querySelector('#findings .fc-ev'));
+    add(g, 'PB card carries an evidence badge (coverage mandate)', !!doc.querySelector('#findings .ev-corner .ev'));
     add(g, 'PB finding reaches the findings table', /periodic_breathing/i.test(tblTxt));
     // FU-II §3 — the HR-hat (block.tchHR) card renders when a 3-node HR triplet is fused. Independent
     // per-node noise std {1,2,4} (Oxy noisiest) over 48 shared 5-min epochs + a shared motion component

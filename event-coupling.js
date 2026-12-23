@@ -418,6 +418,9 @@
       out.push(_PRIME_SEC[i] * 1000);
       if (out.length < need) out.push(-_PRIME_SEC[i] * 1000);
     }
+    /* The table holds 40 primes, so it buys 80 shifts at most. A caller that asked for more reads here how
+       many it did not get. 0 means that the set is the whole request. */
+    /** @type {any} */ (out).shortfall = need - out.length;
     return out;
   }
 

@@ -2070,6 +2070,7 @@
       tsec,
       missed,
       rowTick,
+      /** @type {any} */ t0Row = null,
       hostMs,
       ck,
       r,
@@ -2148,6 +2149,7 @@
         prev = cur;
         for (s = 0; s < smp.length; s++) out.push(smp[s][ci]);
         if (rowTick === null) rowTick = tsec;
+        if (t0Row === null) t0Row = row;
         eegRecords++;
       }
       if (rowTick === null) continue;
@@ -2195,14 +2197,16 @@
        hypothesis. Read `independent` before `ppm`: a host column that is the device time rounded is
        not a second clock, and THAT is the gate. */
     var ax = typeof ckLib.hostAxis === 'function' ? ckLib.hostAxis(anchors, {}) : { ok: false, reason: 'host-axis-absent' };
-    var ck0 = ckLib.parseTimestamp(parsed.rows[0].hostRaw, {});
+    /* Sample 0 comes from the first EEG record, so the start stamp is the stamp of THAT row. A stream
+       can open with notifications that carry no EEG, and their stamp put every epoch early. */
+    var ck0 = t0Row ? ckLib.parseTimestamp(t0Row.hostRaw, {}) : null;
 
     return {
       ok: true,
       samples: out,
       fs: fs,
-      /* §🔒.6 — an unparseable first stamp is `null` with a named reason, never now() and never a
-         stamp borrowed from a later row. */
+      /* §🔒.6 — an unparseable stamp on that row is `null` with a named reason, never now() and never
+         a stamp borrowed from another row. */
       t0Ms: ck0 ? ck0.tMs : null,
       offsetMin: ck0 ? ck0.offsetMin : null,
       t0Reason: ck0 ? null : 'host-stamp-unparseable',

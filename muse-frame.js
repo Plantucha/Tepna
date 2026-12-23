@@ -178,13 +178,15 @@
     return packet.counter + 256 * packet.header[0];
   }
 
-  /* The device time of the header, in units of 2^28 ns since 1970, or 0 when the header holds none. The
+  /* The device time of the header, in units of 2^28 ns since 1970, or null when the header is too short to
+     hold one (`tokenise` always supplies the bytes). The
      record tick adds the part below the fold: device ns = base x WRAP_NS + signed tick x NS_PER_TICK.
      Measured on 22 recordings, 12.06 M packets. A number in ns since 1970 is past 2^53, so a caller
      subtracts two bases before it multiplies. The header can be stale for the first packets of a
      stream, so a caller holds a step against the record index before it trusts the step. */
   function headerBase(packet) {
     var h = packet.header;
+    if (!h || h.length < 6) return null;
     return h[1] + 256 * (h[2] + 256 * (h[3] + 256 * (h[4] + 256 * h[5])));
   }
 

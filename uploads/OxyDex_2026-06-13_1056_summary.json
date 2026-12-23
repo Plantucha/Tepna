@@ -398,8 +398,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "803e9488b54a",
-          "computeHash": "454577d1dfbb"
+          "manifestHash": "a118f4278170",
+          "computeHash": "f29f97bd2894"
         },
         "evidence": {
           "envelopeRef": null,
@@ -427,8 +427,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "803e9488b54a",
-          "computeHash": "454577d1dfbb"
+          "manifestHash": "a118f4278170",
+          "computeHash": "f29f97bd2894"
         },
         "evidence": {
           "envelopeRef": null,
@@ -456,8 +456,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "803e9488b54a",
-          "computeHash": "454577d1dfbb"
+          "manifestHash": "a118f4278170",
+          "computeHash": "f29f97bd2894"
         },
         "evidence": {
           "envelopeRef": null,
@@ -485,8 +485,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "803e9488b54a",
-          "computeHash": "454577d1dfbb"
+          "manifestHash": "a118f4278170",
+          "computeHash": "f29f97bd2894"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1419,7 +1419,8 @@
         "recovSlopeMean": 3.607,
         "recovSlopeSD": 3.407,
         "recovSlopeCV": 0.945,
-        "recovSlopeCVlabel": "High variability (inconsistent arousal)"
+        "recovSlopeN": 5,
+        "recovSlopeCVlabel": "Too few events for a label (5 of 8)"
       },
       "hrNadirT": {
         "hrNadirMinFromStart": 39,
@@ -1794,7 +1795,8 @@
       },
       "breathI": {
         "biCV": 150.6,
-        "biLabel": "Irregular"
+        "biLabel": "Irregular",
+        "biN": 13
       },
       "oxyCrash": {
         "oxyCrashCount": 7,
@@ -1806,7 +1808,8 @@
       },
       "desatAsym": {
         "desatAsym": 10.617,
-        "asymLabel": "Abrupt (obstructive)"
+        "asymLabel": "Abrupt (obstructive)",
+        "asymN": 14
       }
     },
     "ecgFusion": null,

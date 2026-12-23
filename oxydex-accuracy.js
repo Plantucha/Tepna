@@ -95,7 +95,9 @@
          maskedEvents: [<event ids>],    // in base, gone under +bias
          phantomEvents: [<event ids>],   // absent in base, appear under -bias
          uncomparedEvents: [{ id, side }], // neither an id nor an interval — nothing to compare it with
-         nMasked: <number>, nPhantom: <number>, nUncompared: <number>
+         nMasked: <number>, nPhantom: <number>, nUncompared: <number>,
+         reason: null | 'no-base-metrics' | 'no-biased-metrics' | 'no-shared-metric'
+                                         // non-null = nothing was compared
        }
      Events match by id equality, then by interval overlap. An event that carries neither
      an id nor an interval is named in uncomparedEvents — it is never counted as a removal
@@ -179,10 +181,18 @@
       uncomparedEvents: [],
       nMasked: 0,
       nPhantom: 0,
-      nUncompared: 0
+      nUncompared: 0,
+      reason: null
     };
-    if (baseMetrics == null || typeof baseMetrics !== 'object') return report;
-    if (biasedMetrics == null || typeof biasedMetrics !== 'object') return report;
+    // A report with no comparison in it is not a clean one, so it says why (§∅).
+    if (baseMetrics == null || typeof baseMetrics !== 'object') {
+      report.reason = 'no-base-metrics';
+      return report;
+    }
+    if (biasedMetrics == null || typeof biasedMetrics !== 'object') {
+      report.reason = 'no-biased-metrics';
+      return report;
+    }
 
     var keys = {};
     var k;
@@ -247,6 +257,12 @@
     report.nMasked = report.maskedEvents.length;
     report.nPhantom = report.phantomEvents.length;
     report.nUncompared = report.uncomparedEvents.length;
+    /* Two event lists that are present are a comparison, two empty ones among them. */
+    var comparedEvents = Array.isArray(baseMetrics.events) && Array.isArray(biasedMetrics.events);
+    var comparedScalar = Object.keys(report.deltas).some(function (d) {
+      return report.deltas[d].absDelta !== null;
+    });
+    if (!comparedEvents && !comparedScalar) report.reason = 'no-shared-metric';
     return report;
   };
 

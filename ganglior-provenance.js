@@ -48,6 +48,8 @@
   if (window.GangliorProvenance) return;
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
   var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
+  var _noted = new WeakSet(); // the File objects already recorded
+  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
   var _buildHash = null,
     _buildPromise = null;
 
@@ -189,11 +191,54 @@
   // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
   // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
   // written as null beside `origin` (Tern batch 85 L1, I3).
+  function _hashOf(key, content) {
+    var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
+    (_hashes[key] = _hashes[key] || []).push(h);
+    return h.p;
+  }
+  /* A second File object under a known key. It is a second input only when its content hash differs from
+     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
+     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
+  function _noteTwin(key, content) {
+    if (content == null) return;
+    var prior = (_hashes[key] || []).slice();
+    var first = _inputs[key];
+    var own = _hashOf(key, content);
+    var kind = typeof content === 'string' ? 'text' : 'bytes';
+    if (!prior.length || prior[0].kind !== kind) return;
+    var same = prior.filter(function (x) {
+      return x.kind === kind;
+    });
+    own.then(function (h) {
+      var i = 0;
+      var next = function () {
+        if (i < same.length) {
+          same[i++].p.then(function (q) {
+            if (h && q && q !== h) next();
+          });
+          return;
+        }
+        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
+        delete twin.sha256Reason;
+        _inputs[key + '|' + twin.sha256] = twin;
+      };
+      next();
+    });
+  }
   function noteInput(file, content, opts) {
     try {
       if (!file) return;
       var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
-      if (_inputs[key]) return;
+      /* One File is read more than once, by FileReader and by Blob.text(), and stays one input. Two File
+         objects with one name, size and modified time can be two files: a copy tool writes such pairs. */
+      if (typeof file === 'object') {
+        if (_noted.has(file)) return;
+        _noted.add(file);
+      }
+      if (_inputs[key]) {
+        _noteTwin(key, content);
+        return;
+      }
       var generated = !!opts && opts.origin === 'generated';
       var rec = {
         name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
@@ -208,7 +253,7 @@
         return;
       }
       rec.sha256Reason = 'pending';
-      sha256(content).then(function (h) {
+      _hashOf(key, content).then(function (h) {
         if (h) {
           rec.sha256 = h.slice(0, 16);
           delete rec.sha256Reason;

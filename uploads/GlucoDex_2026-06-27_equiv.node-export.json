@@ -42101,7 +42101,23 @@
             -9.61,
             -3.96
           ],
-          "significant": true
+          "significant": true,
+          "compared": {
+            "first": {
+              "n": 14,
+              "firstT0Ms": 1775391720000,
+              "lastT0Ms": 1776470520000,
+              "firstDate": "2026-04-05",
+              "lastDate": "2026-04-18"
+            },
+            "second": {
+              "n": 14,
+              "firstT0Ms": 1776643320000,
+              "lastT0Ms": 1777766520000,
+              "firstDate": "2026-04-20",
+              "lastDate": "2026-05-03"
+            }
+          }
         },
         "baseline": {
           "window": "prior-28",
@@ -42158,7 +42174,23 @@
             -0.24,
             -0.09
           ],
-          "significant": true
+          "significant": true,
+          "compared": {
+            "first": {
+              "n": 14,
+              "firstT0Ms": 1775391720000,
+              "lastT0Ms": 1776470520000,
+              "firstDate": "2026-04-05",
+              "lastDate": "2026-04-18"
+            },
+            "second": {
+              "n": 14,
+              "firstT0Ms": 1776643320000,
+              "lastT0Ms": 1777766520000,
+              "firstDate": "2026-04-20",
+              "lastDate": "2026-05-03"
+            }
+          }
         },
         "baseline": {
           "window": "prior-28",
@@ -42248,7 +42280,23 @@
             0.52,
             5.35
           ],
-          "significant": true
+          "significant": true,
+          "compared": {
+            "first": {
+              "n": 14,
+              "firstT0Ms": 1775391720000,
+              "lastT0Ms": 1776470520000,
+              "firstDate": "2026-04-05",
+              "lastDate": "2026-04-18"
+            },
+            "second": {
+              "n": 14,
+              "firstT0Ms": 1776643320000,
+              "lastT0Ms": 1777766520000,
+              "firstDate": "2026-04-20",
+              "lastDate": "2026-05-03"
+            }
+          }
         },
         "baseline": {
           "window": "prior-28",
@@ -42305,7 +42353,23 @@
             -32.02,
             -16.1
           ],
-          "significant": true
+          "significant": true,
+          "compared": {
+            "first": {
+              "n": 14,
+              "firstT0Ms": 1775391720000,
+              "lastT0Ms": 1776470520000,
+              "firstDate": "2026-04-05",
+              "lastDate": "2026-04-18"
+            },
+            "second": {
+              "n": 14,
+              "firstT0Ms": 1776643320000,
+              "lastT0Ms": 1777766520000,
+              "firstDate": "2026-04-20",
+              "lastDate": "2026-05-03"
+            }
+          }
         },
         "baseline": {
           "window": "prior-28",
@@ -42362,7 +42426,23 @@
             16.1,
             32.02
           ],
-          "significant": true
+          "significant": true,
+          "compared": {
+            "first": {
+              "n": 14,
+              "firstT0Ms": 1775391720000,
+              "lastT0Ms": 1776470520000,
+              "firstDate": "2026-04-05",
+              "lastDate": "2026-04-18"
+            },
+            "second": {
+              "n": 14,
+              "firstT0Ms": 1776643320000,
+              "lastT0Ms": 1777766520000,
+              "firstDate": "2026-04-20",
+              "lastDate": "2026-05-03"
+            }
+          }
         },
         "baseline": {
           "window": "prior-28",
@@ -42419,7 +42499,23 @@
             0,
             0
           ],
-          "significant": false
+          "significant": false,
+          "compared": {
+            "first": {
+              "n": 14,
+              "firstT0Ms": 1775391720000,
+              "lastT0Ms": 1776470520000,
+              "firstDate": "2026-04-05",
+              "lastDate": "2026-04-18"
+            },
+            "second": {
+              "n": 14,
+              "firstT0Ms": 1776643320000,
+              "lastT0Ms": 1777766520000,
+              "firstDate": "2026-04-20",
+              "lastDate": "2026-05-03"
+            }
+          }
         },
         "baseline": {
           "window": "prior-28",
