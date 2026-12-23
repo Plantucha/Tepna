@@ -49085,7 +49085,8 @@
          reads the source line. */
       var ecgApp = (env.sources && env.sources['ecgdex-app.js']) || '';
       var pulseApp = (env.sources && env.sources['pulsedex-app.js']) || '';
-      T.ok('A2 · ECGDex headline counts st.n − 1 prior nights', /\(st\.n - 1\) \+ '-night baseline'/.test(ecgApp) && !/st\.n \+ '-night baseline'/.test(ecgApp));
+      /* The ECGDex page builds no headline of its own (XN-1). It prints the headline of the block, and the leg on `a1c` above holds the count there. */
+      T.ok('A2 · ECGDex prints the headline of the block and builds no baseline count of its own', /block\.headline\.map\(/.test(ecgApp) && !/-night baseline/.test(ecgApp));
       T.ok('A2 · PulseDex headline counts st.n − 1 prior recordings', /\(st\.n - 1\) \+ '-recording baseline'/.test(pulseApp) && !/st\.n \+ '-recording baseline'/.test(pulseApp));
     });
 
