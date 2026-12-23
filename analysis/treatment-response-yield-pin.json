@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f7d3ee0c4b77",
-      "oxydex-dsp.js": "962ec916ea8b"
+      "oxydex-dsp.js": "8ba04f74ff23"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1046,11 +1046,18 @@
       "old": "c790151bcc2a",
       "new": "962ec916ea8b",
       "reason": "The detectors refuse a cadence they cannot judge, a long desaturation keeps its length, an interval does not cross a hole, and the dip slope starts at the closing level. The paper-scale rerun of 2026-12-23 holds 233 tx / 239 flat, so the counts did not change."
+    },
+    {
+      "date": "2026-12-23",
+      "file": "oxydex-dsp.js",
+      "old": "962ec916ea8b",
+      "new": "8ba04f74ff23",
+      "reason": "computeIEI counts the crossed holes in a plain counter and publishes null when no rows were read, as before. The edit is inert: each branch returns the same value. No rerun was made for it. The counts 233 tx / 239 flat are those of the rerun of 2026-12-23T00:40Z, made before this edit, and measuredAt is the time of the re-stamp."
     }
   ],
-  "measuredAt": "2026-12-23T00:40:43.894Z",
+  "measuredAt": "2026-12-23T02:17:06.053Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "5e6c0f492"
+    "commit": "729178fb1"
   }
 }
