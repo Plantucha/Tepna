@@ -420,6 +420,9 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     const green = (skips) => `console.log(${JSON.stringify([...skips, `Tepna test suite  ✓ all 21000 assertions passed${skips.length ? `  ·  ${skips.length} skipped` : ''}  (1582 groups)`].join('\n'))})`;
     const good = runWith(green([other, eqSkip('z.json')]), one);
     leg(good.code === 0 && good.verdict === 'PASS' && good.stamped, `CONTROL · a whole green suite stamps (exit ${good.code}, ${good.verdict}) ${good.code === 0 ? '' : good.err.slice(0, 300)}`);
+    const quietSuite = green([other, eqSkip('z.json')]).replace('console.log(', "((s) => console.log(process.argv.includes('--verbose') ? s : s.split('\\n').pop()))(");
+    const named = runWith(quietSuite, one);
+    leg(named.code === 0 && named.stamped, `a suite that names its skips only with --verbose, as under CI, still names them (exit ${named.code}, ${named.verdict})`);
     const skippedLeg = runWith(green([other, eqSkip('f.json')]), one);
     leg(skippedLeg.code === 2 && skippedLeg.verdict === 'UNKNOWN' && !skippedLeg.stamped, `a green suite that skipped the leg of the owing fixture stamps nothing (exit ${skippedLeg.code}, ${skippedLeg.verdict})`);
     const unlisted = runWith(`console.log(${JSON.stringify(whole)})`, one);
@@ -586,7 +589,9 @@ async function main() {
     process.exit(exitFor('UNKNOWN'));
   };
   try {
-    suiteOut = execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs')], {
+    /* `--verbose` wins over `CI` in the environment. The quiet form counts a skipped leg and does not name
+       it, and this tool then refuses every stamp, also for a skip that owes nothing. */
+    suiteOut = execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs'), '--verbose'], {
       cwd: REPO,
       env: { ...process.env, DEX_UPLOADS: UPLOADS },
       /* stderr is INHERITED so the suite's progress reaches the operator. This tool runs the FULL
