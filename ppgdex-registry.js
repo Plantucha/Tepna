@@ -896,9 +896,28 @@
     return { site: ACTIVE.site, siteSource: ACTIVE.siteSource };
   }
 
+  /* #19488 item 3 · ONE BAND TABLE. The cards of `ppgdex-app.js` and the reference guide each
+     carried their own grade limits, and five metrics differed. This table states the limits that
+     the cards use, and a test holds each card literal equal to it. The guide takes its bands from
+     here. The limits are display conventions: they come from no record, and they grade no person.
+     `ok` and `warn` are lower limits where a larger value is better; `okBelow` and `warnBelow` are
+     upper limits where a smaller value is better; `okLo`..`okHi` is a range. A value outside each
+     named limit takes the last grade (`else`). This object is NOT a metric row, so it is separate
+     from PPG_REGISTRY and no badge resolver reads it. */
+  var PPG_BANDS = {
+    hr: { label: 'Pulse HR', unit: 'bpm', badBelow: 40, okHi: 90, warnHi: 100, else: 'bad' },
+    analyzablePct: { label: '% Analyzable', unit: '%', ok: 90, warn: 75, else: 'bad' },
+    correctionRate: { label: 'Correction', unit: '%', okBelow: 5, warnBelow: 12, else: 'bad' },
+    /* SDNN had two limit pairs: from 50 and from 30 on the tile and the table, above 50 and above 35
+       on the hero and the bench card. One pair now, read by `PPGProfile.sdnnBand` (Lark M1, #20332). */
+    sdnn: { label: 'SDNN', unit: 'ms', ok: 50, warn: 30, else: 'bad' },
+    rmssd: { label: 'rMSSD', unit: 'ms', ok: 30, warn: 20, else: 'bad', withAge: 'ok at the age-expected value, warn above 0.7 of it' },
+    dfa1: { label: 'DFA α1', unit: '', okLo: 0.9, okHi: 1.2, else: 'warn' }
+  };
   global.PPG_REGISTRY = PPG_REGISTRY;
   global.PpgRegistry = {
     REGISTRY: PPG_REGISTRY,
+    BANDS: PPG_BANDS,
     ALIAS: PPG_LABEL_ALIAS,
     idForLabel: idForLabel,
     badgeForLabel: badgeForLabel,
