@@ -2015,6 +2015,110 @@
       T.eq('…and not re-labelled a stamp drop', parsed.rowsDropped.stamp, 0);
       T.eq('CONTROL · the well-formed row survives', parsed.length, 1);
     });
+    /* Findings #18895 to #18900 and #18925, #18927. Synthetic rows only. */
+    group('HRVDex windows — calendar days, the baseline before the row, one class of row, and a uniform absent weight', 'hrvdex-dsp · crossnight-envelope · known-answer', function (T) {
+      var H = env.HRVDex;
+      var B = (H && H._bare) || H;
+      if (!H || !B || typeof B.computeDerived !== 'function') {
+        T.skip('HRVDex computeDerived reachable', 'HRVDex not co-loaded in this runner');
+        return;
+      }
+      function at(d, h, over) {
+        var r = { _tMs: Date.UTC(2026, 2, d, h), _rmssd: 50, _sdnn: 50, _hr: 62, _meanRR: 880, _pnn50: 18, _spanMin: null };
+        for (var k in over || {}) r[k] = over[k];
+        return r;
+      }
+      function run(rows) {
+        B.computeDerived(rows);
+        return rows;
+      }
+      var near = function (a, b) {
+        return Math.abs(a - b) < 1e-9;
+      };
+
+      // #18896 · the day before, not the row before
+      var blank = run([at(1, 8), at(1, 21, { _rmssd: null }), at(2, 8, { _rmssd: 40 })]);
+      T.ok('a blank evening row does not hide the reading of its day: −20 %', near(blank[2].d_rmssd_delta_pct, -20), 'got ' + blank[2].d_rmssd_delta_pct);
+      var gap = run([at(1, 8), at(3, 8, { _rmssd: 40 })]);
+      T.ok('CONTROL · a day with no row between them still refuses', Number.isNaN(gap[1].d_rmssd_delta_pct), 'got ' + gap[1].d_rmssd_delta_pct);
+
+      // #18897 · the row is not in its own baseline
+      var drop = run([at(1, 8, { _sdnn: 48 }), at(2, 8, { _sdnn: 50 }), at(3, 8, { _sdnn: 52 }), at(4, 8, { _sdnn: 5 })]);
+      T.ok('day 4: z of 5 against 48, 50, 52 is −22.5', near(drop[3].d_sdnn_z, -22.5), 'got ' + drop[3].d_sdnn_z);
+      T.eq('…and its count is the three days before it', drop[3].d_sdnn7_n, 3);
+      T.eq('the ARI count is its own: three days before, four in the window', drop[3].d_ari_n + '/' + drop[3].d_rmssd7_n, '3/4');
+      var ari = run([at(1, 8, { _rmssd: 100 }), at(2, 8, { _rmssd: 100 }), at(3, 8, { _rmssd: 100 }), at(4, 8, { _rmssd: 84 })]);
+      T.ok('a fall of 16 % reads 0.84, below the alert line', near(ari[3].d_ari, 0.84), 'got ' + ari[3].d_ari);
+      var eight = run(
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (d) {
+          return at(d, 8);
+        })
+      );
+      T.eq('the baseline holds the 7 calendar days before the row, never 8', eight[8].d_ari_n + '/' + eight[8].d_sdnn7_n, '7/7');
+      var twice = run([at(1, 8), at(1, 20, { _rmssd: 10 })]);
+      T.eq('a morning row of the same day is not a day before', twice[1].d_ari_n, null);
+
+      // #18900 · one class of row in one window
+      var spots = [at(1, 8, { _sdnn: 45 }), at(2, 8, { _sdnn: 46 }), at(3, 8, { _sdnn: 45 }), at(4, 8, { _sdnn: 46 }), at(5, 8, { _sdnn: 46 })];
+      var alone = run(
+        spots.concat([at(6, 8, { _sdnn: 46 })]).map(function (r) {
+          return Object.assign({}, r);
+        })
+      );
+      var mixed = run(spots.concat([at(5, 23, { _sdnn: 120, _spanMin: 480 }), at(6, 8, { _sdnn: 46 })]));
+      T.ok('an all-night row does not move the z of the next spot morning', near(mixed[6].d_sdnn_z, alone[5].d_sdnn_z), mixed[6].d_sdnn_z + ' / ' + alone[5].d_sdnn_z);
+      T.eq('…and the spot row of that day stays in the count', mixed[6].d_sdnn7_n, 5);
+      T.eq('the first all-night row has no baseline of its class', mixed[5].d_sdnn7_n, null);
+
+      // #18898 · CV through the unit guard
+      var cv = run([at(1, 8, { _meanRR: 880 }), at(2, 8, { _meanRR: 0.88 }), at(3, 8, { _sdnn: 0 })]);
+      T.approx('Mean RR in ms: CV 5.68 %', cv[0].d_cv_calc, 5.6818, 1e-3);
+      T.approx('Mean RR in seconds gives the same CV', cv[1].d_cv_calc, 5.6818, 1e-3);
+      T.ok('an SDNN of 0 is absent, so it gives no CV', Number.isNaN(cv[2].d_cv_calc), String(cv[2].d_cv_calc));
+
+      // #18899 · calendar span
+      if (typeof H.buildNodeExport === 'function') {
+        [
+          [1, 8, 2, 21, 2],
+          [1, 23, 2, 1, 2],
+          [1, 7, 7, 22, 7],
+          [1, 8, 2, 8, 2]
+        ].forEach(function (c) {
+          var out = H.buildNodeExport(run([at(c[0], c[1]), at(c[2], c[3])]));
+          T.eq('spanDays day ' + c[0] + ' ' + c[1] + ':00 to day ' + c[2] + ' ' + c[3] + ':00', out && out.recording.spanDays, c[4]);
+        });
+      } else T.skip('spanDays', 'buildNodeExport not reachable');
+
+      // #18895 · the view floor is a calendar day
+      var src = (env.sources || {})['hrvdex-dsp.js'];
+      var m = src && /\n  function getFilteredRows\(\) \{[\s\S]*?\n  \}\n/.exec(src);
+      if (m) {
+        var view = new Function('allRows', 'windowDays', '_hrvScope', '_hrvIsAllNight', m[0] + '\nreturn getFilteredRows();');
+        var week = [1, 2, 3, 4, 5, 6, 7].map(function (d) {
+          return at(d, d === 7 ? 9 : 7);
+        });
+        var all = function () {
+          return 'all';
+        };
+        T.eq('a later last reading keeps all 7 days in a 7-day view', view(week, 7, all, null).length, 7);
+        T.eq('CONTROL · an eighth day leaves the view', view([at(-0, 23)].concat(week), 7, all, null).length, 7);
+      } else T.skip('getFilteredRows', 'hrvdex-dsp.js source not available in this runner');
+
+      // #18925, #18927 · the envelope
+      if (env.HRVCross && env.CrossNightEnvelope) {
+        var ten = [];
+        for (var i = 1; i <= 10; i++) ten.push(at(i, 8, i % 2 ? { _rmssd: 40, _beats: 300 } : { _rmssd: 80 }));
+        var blk = env.HRVCross.crossNightBlock(ten);
+        T.approx('five rows with a beat count and five without: mean 60', blk.metrics.rmssd.central.mean, 60, 1e-9);
+        T.eq('…and the five stay flagged', blk.window.weightAbsentCount + '/' + blk.window.coverageWeighted, '5/false');
+        T.eq('…and the block validates', env.CrossNightEnvelope.validate(blk).errors.length, 0);
+        var three = [];
+        for (var j = 0; j < 10; j++) three.push(at(1 + Math.floor(j / 3), 7 + (j % 3) * 4, { _rmssd: j === 9 ? 90 : 40 + (j % 3) }));
+        var hl = env.HRVCross.crossNightBlock(three).headline.join(' | ');
+        T.ok('the headline names the unit of the block', /vs your 9-recording baseline/.test(hl) && !/night/.test(hl), hl);
+      } else T.skip('the envelope legs', 'HRVCross or CrossNightEnvelope is not loaded in this lane');
+    });
+
     /* HS-1 — Tern batch 139 F1 and F2, the HRVDex summary reader. F1: the day-to-day delta took its
        gap from `Math.round` of the elapsed time, so two readings of one date 12 h to 36 h apart read
        as consecutive days. F2: a bare `split(',')` cut a quoted cell with a comma in two, so every
@@ -67625,7 +67729,7 @@
       if (dsp) {
         T.ok(
           '…and the DSP still yields NaN rather than a fabricated 0 (Finding 5 intact)',
-          /d_ari\s*=\s*r\._rmssd\s*>\s*0\s*&&\s*mean7rmssd\s*>\s*0\s*&&\s*rmssd7\.length\s*>=\s*4/.test(dsp),
+          /d_ari\s*=\s*r\._rmssd\s*>\s*0\s*&&\s*meanBaseRmssd\s*>\s*0\s*&&\s*rmssdBase\.length\s*>=\s*3/.test(dsp),
           'the d_ari guard changed — re-check both halves together'
         );
       } else {
@@ -76617,7 +76721,7 @@
       if (_hdsp) {
         T.ok(
           '§F5 · d_ari gates on the row’s OWN _rmssd (absent night → NaN, no fabricated 0 / false red alert)',
-          /d_ari\s*=\s*r\._rmssd\s*>\s*0\s*&&\s*mean7rmssd\s*>\s*0\s*&&\s*rmssd7\.length\s*>=\s*4/.test(_hdsp)
+          /d_ari\s*=\s*r\._rmssd\s*>\s*0\s*&&\s*meanBaseRmssd\s*>\s*0\s*&&\s*rmssdBase\.length\s*>=\s*3/.test(_hdsp)
         );
       } else {
         T.skip('§F5 · d_ari source-text gate', 'hrvdex-dsp.js not in env.sources this lane');
@@ -87876,6 +87980,83 @@
       T.ok('the SDNN z alert prints its count', /personal rolling baseline\$\{hrvCountNote\(r\.d_sdnn7_n, 'day', 7\)\}/.test(rnd));
     });
 
+    /* Tern #20309, B1 — over 2 to 4 earlier days the SD is so uncertain that a stable day falls below
+       −1.5 too often. Below 5 days the z keeps its value and its count, and it has no grade. Each leg
+       lifts the shipped expression of one place and runs it at 4 and at 5 days, with z at −2. */
+    group('HRVDex SDNN Z — no colour and no alert below 5 earlier days, on each of the four places (Tern #20309)', 'hrvdex-render · known-answer · absence', function (T) {
+      var rnd = (env.sources && env.sources['hrvdex-render.js']) || '';
+      if (!rnd) {
+        T.skip('hrvdex-render.js readable as source', 'env.sources entry absent in this lane');
+        return;
+      }
+      var fnSrc = /\nconst SDNN_Z_MIN_DAYS = [^\n]*\nfunction hrvSdnnZGraded\(r\) \{[\s\S]*?\n\}\n/.exec(rnd);
+      var tile = /sub: hrvBaselineSub\(r\.d_sdnn7_n\),\n\s*color: ([^\n]+),\n/.exec(rnd);
+      var alert = /\n  if \(([^\n]+)\)\n    alerts\.push\(\{\n[^\n]*\n[^\n]*\n[^\n]*SDNN Z-score/.exec(rnd);
+      var fill = /label: 'SDNN Z-score',\n[^\n]*\n[^\n]*\n\s*backgroundColor: ([^\n]+),\n/.exec(rnd);
+      var col = /\n  (\{ key: 'd_sdnn_z', [^\n]+\})[,\n]/.exec(rnd);
+      var rawSite = /\n\s*const raw = ([^\n]+);\n/.exec(rnd);
+      T.ok('ANTI-VACUITY · the function and the four places are visible', !!(fnSrc && tile && alert && fill && col && rawSite), [fnSrc, tile, alert, fill, col, rawSite].map(Boolean).join());
+      if (!(fnSrc && tile && alert && fill && col && rawSite)) return;
+      var kgrade = function (v, pick) {
+        return Number.isFinite(v) ? pick(v) : 'neutral';
+      };
+      var hrvFillFor = function (v, pick) {
+        return Number.isFinite(v) ? pick(v) : 'absent';
+      };
+      var rgba = function (hue) {
+        return hue;
+      };
+      var fmt2 = function (v) {
+        return v.toFixed(2);
+      };
+      var graded = new Function(fnSrc[0] + ' return hrvSdnnZGraded;')();
+      var tileColor = new Function('hrvSdnnZGraded', 'kgrade', 'r', 'return (' + tile[1] + ');');
+      var alertOn = new Function('hrvSdnnZGraded', 'r', 'return (' + alert[1] + ');');
+      var fillOf = new Function('hrvSdnnZGraded', 'hrvFillFor', 'rgba', 'rows', 'return (' + fill[1] + ');');
+      var column = new Function('hrvSdnnZGraded', 'fmt2', 'return (' + col[1] + ');')(graded, fmt2);
+      var rawOf = new Function('c', 'r', 'shown', 'return (' + rawSite[1] + ');');
+      var at = function (n, z) {
+        var r = { d_sdnn_z: z, d_sdnn7_n: n };
+        var raw = rawOf(column, r, z);
+        return [tileColor(graded, kgrade, r), alertOn(graded, r), fillOf(graded, hrvFillFor, rgba, [r])[0], Number.isFinite(raw) ? column.color(raw) : 'none'].join(' ');
+      };
+      T.eq('4 days, z −2: tile, alert, chart and table have no grade', at(4, -2), 'neutral false absent none');
+      T.eq('5 days, z −2: each of the four grades it', at(5, -2), 'bad true red red');
+      T.eq('no count: no grade', at(null, -2), 'neutral false absent none');
+      T.eq('an absent z has no grade at 7 days', at(7, NaN), 'neutral false absent none');
+      T.eq('CONTROL · 7 days, z 0 is good with no alert', at(7, 0), 'good false blue green');
+      /* The shipped `renderTable` runs here, because the value and the grade part inside it. */
+      var tableSrc = /\nfunction renderTable\(rows\) \{[\s\S]*?\n\}\n/.exec(rnd);
+      T.ok('renderTable is extractable from hrvdex-render.js', !!tableSrc, tableSrc ? 'found' : 'the anchor stopped matching');
+      if (tableSrc) {
+        var cell = function (n, z) {
+          var els = { tableHead: {}, tableBody: {} };
+          var doc = {
+            getElementById: function (id) {
+              return els[id] || null;
+            }
+          };
+          var none = function () {
+            return '';
+          };
+          var paint = new Function('document', 'TABLE_COLS', 'HRV_TABLE_CAP', 'evBadge', 'hrvTableCountText', 'pillClass', tableSrc[0] + '\n return renderTable;')(
+            doc,
+            [column],
+            9,
+            none,
+            none,
+            function (color, v) {
+              return color(v);
+            }
+          );
+          paint([{ d_sdnn_z: z, d_sdnn7_n: n }]);
+          return els.tableBody.innerHTML;
+        };
+        T.eq('at 4 days the table prints the value with no colour', cell(4, -2), '<tr><td>-2.00</td></tr>');
+        T.eq('at 5 days it prints the value in its colour', cell(5, -2), '<tr><td><span class="red">-2.00</span></td></tr>');
+      }
+    });
+
     group('DMY file-lock is threaded, not just preferred (DEEP-AUDIT-II §1.10)', 'hrvdex-dsp · pulsedex-overview · integrator-dsp · clock', function (T) {
       // A Welltory-shaped export spanning 12 -> 13 June: the 06/12 rows are AMBIGUOUS (both fields <= 12)
       // while 13/06 is not. A per-row decision reads the first as 6 Dec and the second as 13 Jun.
@@ -88752,8 +88933,8 @@
          the time of day of the blank session. Five readings, so the ≥4 gate is not what moves. */
       var morningBlank = derive(rows([{ d: 0, blank: 'rmssd' }, { d: 0, h: 1, rmssd: 10 }, { d: 1 }, { d: 2 }, { d: 3 }, { d: 4 }]));
       var eveningBlank = derive(rows([{ d: 0, rmssd: 10 }, { d: 0, h: 1, blank: 'rmssd' }, { d: 1 }, { d: 2 }, { d: 3 }, { d: 4 }]));
-      T.ok('CONTROL · a blank MORNING session leaves d_ari at 50 / mean(10,50,50,50,50)', near(morningBlank[5].d_ari, 50 / 42), 'got ' + morningBlank[5].d_ari);
-      T.ok('a blank EVENING session gives the same d_ari, not 50 / mean(50,50,50,50)', near(eveningBlank[5].d_ari, 50 / 42), 'got ' + eveningBlank[5].d_ari);
+      T.ok('CONTROL · a blank MORNING session leaves d_ari at 50 / mean(10,50,50,50), the days before', near(morningBlank[5].d_ari, 50 / 40), 'got ' + morningBlank[5].d_ari);
+      T.ok('a blank EVENING session gives the same d_ari, not 50 / mean(50,50,50)', near(eveningBlank[5].d_ari, 50 / 40), 'got ' + eveningBlank[5].d_ari);
       T.eq('…over the same five measured readings', eveningBlank[5].d_rmssd7_n, 5);
 
       /* ── B3 · the d_ari gate counts readings ─────────────────────────────────────────────────── */
@@ -88765,7 +88946,7 @@
       T.ok('three readings in four day-rows still refuse: the bound is four READINGS', isNaN(threeOfFour[3].d_ari), 'got ' + threeOfFour[3].d_ari);
       T.eq('…with a count of three', threeOfFour[3].d_rmssd7_n, 3);
       var four = derive(rows([{ d: 0, rmssd: 25 }, { d: 1 }, { d: 2 }, { d: 3 }]));
-      T.ok('CONTROL · four readings publish d_ari = 50 / mean(25,50,50,50)', near(four[3].d_ari, 50 / 43.75), 'got ' + four[3].d_ari);
+      T.ok('CONTROL · four readings publish d_ari = 50 / mean(25,50,50), the days before', near(four[3].d_ari, 50 / (125 / 3)), 'got ' + four[3].d_ari);
       T.eq('CONTROL · …with a count of four', four[3].d_rmssd7_n, 4);
       var bare = derive(
         rows([
@@ -88780,7 +88961,7 @@
       var specs = [{ d: 0 }, { d: 1 }, { d: 2 }, { d: 3, rmssd: 20 }, { d: 4 }];
       for (var d = 5; d < 14; d++) specs.push({ d: d, blank: 'rmssd' });
       var fort = derive(rows(specs));
-      T.ok('day 3 is the first measured ARI day: 20 / mean(50,50,50,20)', near(fort[3].d_ari, 20 / 42.5), 'got ' + fort[3].d_ari);
+      T.ok('day 3 is the first measured ARI day: 20 / mean(50,50,50)', near(fort[3].d_ari, 20 / 50), 'got ' + fort[3].d_ari);
       T.eq('a debt of 1 over ONE measured day says so', fort[3].d_recovery_debt + '/' + fort[3].d_recovery_debt_n, '1/1');
       T.eq('a second measured day moves the denominator, not the debt', fort[4].d_recovery_debt + '/' + fort[4].d_recovery_debt_n, '1/2');
       T.eq('nine blank days later the debt is still counted over TWO days, not fourteen', fort[13].d_recovery_debt + '/' + fort[13].d_recovery_debt_n, '1/2');
@@ -88804,10 +88985,11 @@
         rows([
           { d: 0, sdnn: 40 },
           { d: 0, h: 1, blank: 'sdnn' },
-          { d: 1, sdnn: 60 }
+          { d: 1, sdnn: 60 },
+          { d: 2, sdnn: 70 }
         ])
       );
-      T.ok('the SDNN z-score keeps it too: (60 − 50) / sd(40,60)', near(sd[2].d_sdnn_z, 10 / Math.sqrt(200)), 'got ' + sd[2].d_sdnn_z);
+      T.ok('the SDNN z-score keeps it too: (70 − 50) / sd(40,60)', near(sd[3].d_sdnn_z, 20 / Math.sqrt(200)), 'got ' + sd[3].d_sdnn_z);
       var pn = derive(
         rows([
           { d: 0, pnn50: 10 },
@@ -88844,9 +89026,9 @@
       T.ok('the alert coverage note is extractable from hrvdex-render.js', !!mc, mc ? 'found' : 'the anchor stopped matching — this leg tested nothing');
       if (mc) {
         var cov = new Function(mc[1] + '\n return _ariCoverage;')();
-        T.eq('an alert names a baseline of four measured days', cov({ d_rmssd7_n: 4 }), ' (4 measured days of 7)');
-        T.eq('…and one day in the singular', cov({ d_rmssd7_n: 1 }), ' (1 measured day of 7)');
-        T.eq('a null count adds nothing, it does not print a 0', cov({ d_rmssd7_n: null }), '');
+        T.eq('an alert names a baseline of four measured days', cov({ d_ari_n: 4 }), ' (4 measured days of 7)');
+        T.eq('…and one day in the singular', cov({ d_ari_n: 1 }), ' (1 measured day of 7)');
+        T.eq('a null count adds nothing, it does not print a 0', cov({ d_ari_n: null }), '');
         T.eq('a row with no count adds nothing', cov({}), '');
       }
       T.eq('both Recovery Index alerts carry the note', (rnd.match(/\$\{_ariCoverage\(r\)\}/g) || []).length, 2);
@@ -88977,7 +89159,7 @@
           { d: 3, sdnn: 50, pnn50: 30 }
         ])
       );
-      T.eq('L3: the SDNN z names its three measured days', c3[3].d_sdnn7_n, 3);
+      T.eq('L3: the SDNN z names the two measured days before it', c3[3].d_sdnn7_n, 2);
       T.eq('…and the pNN50 slope names its three measured days', c3[3].d_pnn50_7_n, 3);
       var c0 = derive(rows([{ d: 0, blank: 'sdnn pnn50' }]));
       T.eq('a window with no SDNN has a null count', c0[0].d_sdnn7_n, null);
@@ -89456,7 +89638,11 @@
          count. Each digest gained the two columns and exactly 4.0: the momentum count is 4 and the
          beat count is a measured 0. The `_hf` and `_lf` digests also lost d_hfnu or d_lfnu, which
          was a finite 0 over a band power of 0, so their sums moved by the same 4.0. */
-      T.eq('computeDerived still produces 73 derived columns', produced.length, 73);
+      /* 73 → 74 (#18897): d_ari_n, the baseline days behind the Recovery Index. Each digest below gained
+         it as 3, and d_sdnn7_n fell from 4 to 3 because it now counts the days before the row, so each
+         sum moved by 2. The `_rmssd` digest has no d_ari_n. The `_sdnn` digest has no d_sdnn7_n and no
+         d_cv_calc, because an SDNN of 0 ms is absent (#18898, #20370). */
+      T.eq('computeDerived still produces 74 derived columns', produced.length, 74);
     });
 
     group('HRVDex recovery debt — a window with no measured ARI day is absent, not 0 (residue 2026-11-08)', 'hrvdex-dsp · absence · known-answer', function (T) {
@@ -90146,27 +90332,27 @@
          enters no profile, so Tanaka runs on a population age and the VO2 family refuses it. The
          `_hr` digest is unchanged, because an absent heart rate already refused all four. */
       var DIGESTS = [
-        ['_hr', '55/1557.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '51/530.765117'],
-        ['_sdnn', '48/1426.72241'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
-        ['_rmssd', '45/1423.531966'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '56/1507.777829'],
-        ['_pnn50', '56/1994.119145'],
-        ['_amo50', '56/1508.438986'],
-        ['_mode', '56/1508.438986'],
-        ['_totalPow', '53/1430.582078'],
-        ['_hf', '47/553.340287'],
-        ['_lf', '49/1493.088828'],
-        ['_vlf', '54/1501.175039'],
-        ['_stress', '49/1457.63956'],
-        ['_energy', '48/1551.31796'],
-        ['_focus', '50/1555.653028'],
-        ['_sns', '50/1552.997182'],
-        ['_psns', '49/1551.045984'],
-        ['_coherence', '48/1453.893985'],
-        ['_hrv', '57/1559.425828'],
-        ['_cv', '57/1559.425828'],
-        ['_spanMin', '57/1559.425828']
+        ['_hr', '56/1559.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
+        ['_meanRR', '52/532.765117'],
+        ['_sdnn', '49/1429.72241'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_rmssd', '45/1422.531966'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
+        ['_mxdmn', '57/1509.777829'],
+        ['_pnn50', '57/1996.119145'],
+        ['_amo50', '57/1510.438986'],
+        ['_mode', '57/1510.438986'],
+        ['_totalPow', '54/1432.582078'],
+        ['_hf', '48/555.340287'],
+        ['_lf', '50/1495.088828'],
+        ['_vlf', '55/1503.175039'],
+        ['_stress', '50/1459.63956'],
+        ['_energy', '49/1553.31796'],
+        ['_focus', '51/1557.653028'],
+        ['_sns', '51/1554.997182'],
+        ['_psns', '50/1553.045984'],
+        ['_coherence', '49/1455.893985'],
+        ['_hrv', '58/1561.425828'],
+        ['_cv', '58/1561.425828'],
+        ['_spanMin', '58/1561.425828']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -134521,7 +134707,7 @@
         );
         T.ok(
           'SDNN rolling filter is symmetric with rmssd7 (drops null/≤0)',
-          /const\s+sdnn7\s*=\s*_dayWindow\(arr, i, 7, _hasSdnn\)\s*\.map\(\(?x\)?\s*=>\s*x\._sdnn\)\s*\.filter\(\(?v\)?\s*=>\s*!isNaN\(v\)\s*&&\s*v\s*>\s*0\)/.test(dsp)
+          /const\s+sdnn7\s*=\s*_baselineDays\(arr, i, 7, _hasSdnn\)\s*\.map\(\(?x\)?\s*=>\s*x\._sdnn\)\s*\.filter\(\(?v\)?\s*=>\s*!isNaN\(v\)\s*&&\s*v\s*>\s*0\)/.test(dsp)
         );
         T.ok('d_sdnn_z gates on the row’s OWN _sdnn presence (absent row → NaN, no fabricated z)', /d_sdnn_z\s*=\s*\(?r\._sdnn\s*>\s*0\s*&&\s*stdSDNN7\s*>\s*0\)?/.test(dsp));
         // FOLLOWUPS §2: the pNN50 rolling slope drops an ABSENT (null) day but KEEPS a real 0 (pNN50=0

@@ -505,7 +505,8 @@
            rule answered 1 for every row, so a row with no count weighed as one full reading. A row
            that states `_beats` keeps 1. A row that states none answers null, and the envelope marks
            it `weightAbsent` and keeps it in the population (reduced coverage annotates). The weights
-           still follow no coverage share, so `coverageWeighted` stays false. */
+           follow no coverage share, so `coverageWeighted` stays false, and the envelope then fits an
+           absent weight as 1 (#18925). */
         weightOf: (r) => (r && typeof r._beats === 'number' && isFinite(r._beats) ? 1 : null),
         coverageWeighted: false,
         crossNight: crossNight,
