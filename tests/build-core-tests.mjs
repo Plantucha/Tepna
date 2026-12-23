@@ -171,6 +171,13 @@ async function main() {
     // CONTROLS — the accepted form, and text that only looks like a reference
     const good = run(shell('<script defer src="x.js">', '<link rel="stylesheet" href="s.css">'));
     ok(good.html.includes('var x=1;') && good.html.includes('p{color:red}'), 'the double-quoted form is inlined', good.err);
+    /* The text after each of these is live in a browser, so a script there is a script of the page. */
+    for (const comment of ['<!-- a -->', '<!---->', '<!-->', '<!--->', '<!-- a --!>']) {
+      const live = run(shell(comment + '<script src="x.js">'));
+      ok(live.html.includes('>var x=1;</scr' + 'ipt>'), 'a script after the comment ' + JSON.stringify(comment) + ' is inlined', live.err || live.html);
+      const far = run(shell(comment + '<script src="https://a.invalid/x.js">') + '<!-- b -->');
+      ok(far.err !== '', 'a remote script after the comment ' + JSON.stringify(comment) + ' stops the build', far.html);
+    }
     /* ONE READER of the open tag. Each form below went through a pattern on the raw tag: the reference stayed
        in the output, the wrong file went in, or a legal page stopped the build. */
     const SRC = 'data-inline-src="x.js"';
