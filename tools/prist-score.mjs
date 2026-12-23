@@ -277,7 +277,7 @@ export function vote30(codes, nEpochs) {
       const n = new Map();
       for (const v of vals) {
         const key = mapCode(v) || 'none';
-        n.set(key, (n.get(key) || 0) + 1);
+        n.set(key, n.has(key) ? n.get(key) + 1 : 1);
       }
       const top = Math.max(...n.values());
       const win = [...n.keys()].filter((k2) => n.get(k2) === top).sort();
@@ -935,10 +935,10 @@ export function selftest() {
   ok('refusal: a path in a closed set', closedPath('/data/shhs/x.edf') === 'closed-set-path' && closedPath('/srv/MASS/SS2') === 'closed-set-path');
   ok(
     'refusal: the closed files of the archive are never opened',
-    closedPath('/x/Automatic_detection_excerpt1.txt') === 'closed-file' && closedPath('/x/excerpt1.txt') === 'closed-file' && refusedWith(() => readSetFile('/x/excerpt1.txt'), 'closed-file')
+    closedPath('/x/AUTOMATIC_DETECTION_EXCERPT1.TXT') === 'closed-file' && closedPath('/x/excerpt1.txt') === 'closed-file' && refusedWith(() => readSetFile('/x/excerpt1.txt'), 'closed-file')
   );
   ok('refusal: each other DREAMS archive', closedPath('/x/DatabaseKcomplexes.rar') === 'other-dreams-archive' && closedPath('/x/DatabaseSpindles.rar') === null);
-  ok('open path: the EDF and the marks of the set', closedPath('/srv/data/prist-dreams-2026-12-23/u/excerpt1.edf') === null && closedPath('/u/Visual_scoring1_excerpt1.txt') === null);
+  ok('open path: the EDF and the marks of the set', closedPath('/srv/data/prist-dreams-2026-12-23/u/excerpt1.edf') === null && closedPath('/u/VISUAL_SCORING1_EXCERPT1.TXT') === null);
   ok('refusal: the stamp file is absent', stampCheck(join(ROOT, 'pre-statements', 'no-such-text.md')) === 'stamp-text-absent');
   ok('refusal: a moved digest of the code under test', codeCheck(join(ROOT, 'eegdex-render.js')) === 'code-under-test-digest-moved');
   ok('refusal: a download directory with another count of files', downloadCheck(join(ROOT, 'pre-statements')) === 'download-file-count-moved');
