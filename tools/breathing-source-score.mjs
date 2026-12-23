@@ -364,6 +364,88 @@ export function madeUpNights(n, of, { seed = 3, windows = 80, absent = () => fal
   });
 }
 
+/** The made-up night of the rehearsal: the box writes in UTC−5, and the CPAP clock is on UTC−4 and 1300 s ahead. */
+const REHEARSAL = { night: '20260110', start: Date.UTC(2026, 0, 10, 23, 2, 30), sec: 2400, step: Date.UTC(2026, 0, 10, 23, 25), slow: 12, fast: 18, aheadMs: 4900000 };
+
+/** An EDF file with one flow signal, in the 60 s records of the CPAP machine. */
+function flowEdf(flow, fs, startMs) {
+  const spr = 60 * fs,
+    records = Math.floor(flow.length / spr),
+    at = new Date(startMs).toISOString(),
+    pad = (v, n) => String(v).padEnd(n),
+    head = [
+      pad('0', 8) + pad('X X X X', 80) + pad('Startdate X X X X', 80),
+      pad(at.slice(8, 10) + '.' + at.slice(5, 7) + '.' + at.slice(2, 4), 8) + pad(at.slice(11, 19).replaceAll(':', '.'), 8),
+      pad(512, 8) + pad('', 44) + pad(records, 8) + pad(60, 8) + pad(1, 4),
+      pad('Flow.40ms', 16) + pad('', 80) + pad('L/s', 8) + pad(-2, 8) + pad(3, 8) + pad(-1000, 8) + pad(1500, 8) + pad('', 80) + pad(spr, 8) + pad('', 32)
+    ].join(''),
+    out = Buffer.alloc(512 + records * spr * 2);
+  out.write(head, 'latin1');
+  for (let i = 0; i < records * spr; i++) out.writeInt16LE(Math.round(flow[i] * 500), 512 + i * 2);
+  return out;
+}
+
+/**
+ * Write one made-up night as the files that the box and the CPAP machine write: the ECG and the acceleration of a
+ * chest strap, the pulse of an armband and of a ring, the raw flow, and the clock file. One breath moves all of
+ * them, so each window has a known rate.
+ */
+export function writeRehearsal(dir) {
+  const { night, start, sec, step, slow, fast, aheadMs } = REHEARSAL,
+    captures = join(dir, 'captures'),
+    cpap = join(dir, 'cpap'),
+    breath = (s) => {
+      const before = (step - start) / 1000;
+      return (2 * Math.PI * (Math.min(s, before) * slow + Math.max(0, s - before) * fast)) / 60;
+    },
+    stamp = (s) => new Date(start + Math.round(s * 1000)).toISOString().slice(0, 23),
+    name = (kind) => join(captures, 'Polar_H10_MADEUP_20260110_230230_' + kind + '.txt');
+  mkdirSync(captures, { recursive: true });
+  mkdirSync(join(cpap, night), { recursive: true });
+
+  /* 75 beats a minute. At 60, the amplitude rate of ECGDex gives 6 for 18 breaths: a defect of the node, not of the reader. */
+  const beats = [];
+  for (let s = 0.5; s < sec; s += 0.8 + 0.04 * Math.sin(breath(s))) beats.push(s);
+  const ecg = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+  for (let i = 0, b = 0; i < sec * 130; i++) {
+    const s = i / 130;
+    while (b < beats.length - 1 && beats[b + 1] - s < s - beats[b]) b++;
+    const d = s - beats[b],
+      r = 1000 * (1 + 0.15 * Math.sin(breath(beats[b]))) * Math.exp(-((d / 0.012) ** 2)),
+      t = 200 * Math.exp(-(((d - 0.25) / 0.04) ** 2));
+    ecg.push(stamp(s) + ';' + Math.round(s * 1e9) + ';' + (s * 1000).toFixed(3) + ';' + Math.round(r + t));
+  }
+  writeFileSync(name('ECG'), ecg.join('\n') + '\n');
+
+  const acc = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+  for (let i = 0; i < sec * 50; i++) {
+    const s = i / 50,
+      tilt = 0.03 * Math.sin(breath(s));
+    acc.push(stamp(s) + ';' + Math.round(s * 1e9) + ';' + Math.round(1000 * Math.sin(tilt)) + ';' + (i % 3) + ';' + Math.round(1000 * Math.cos(tilt)));
+  }
+  writeFileSync(name('ACC'), acc.join('\n') + '\n');
+
+  /* One pulse follows each beat. The armband gives three channels and the ambient light, and the ring gives one channel. */
+  const pulse = (file, fs, delay, header, row) => {
+    const out = [header];
+    for (let i = 0, b = 0; i < sec * fs; i++) {
+      const s = i / fs;
+      while (b < beats.length - 1 && beats[b + 1] + delay <= s) b++;
+      const d = s - beats[b] - delay;
+      out.push(stamp(s) + ';' + Math.round(s * 1e9) + ';' + row(d < 0 ? 0 : (d / 0.12) * Math.exp(1 - d / 0.12)));
+    }
+    writeFileSync(join(captures, file), out.join('\n') + '\n');
+  };
+  const optical = (p) => [0, 9000, 17000].map((dc) => Math.round(-500000 - dc + 2000 * p)).join(';') + ';-650690;';
+  pulse('Polar_VeritySense_MADEUP_20260110_230230_PPG.txt', 55, 0.25, 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient', optical);
+  pulse('O2Ring-S_MADEUP_20260110_230230_PPG.txt', 125, 0.3, 'Phone timestamp;sensor timestamp [ns];channel 0', (p) => Math.round(100 + 60 * p));
+
+  const flow = Float64Array.from({ length: sec * 25 }, (_, i) => 0.4 * Math.sin(breath(i / 25)));
+  writeFileSync(join(cpap, night, night + '_230230_BRP.edf'), flowEdf(flow, 25, start + aheadMs));
+  writeFileSync(join(cpap, night, CLOCK_FILE), JSON.stringify({ schema: CLOCK_SCHEMA, offsetSec: 1300, deviceZoneMin: -240, hostZoneMin: -300 }));
+  return { captures, cpap };
+}
+
 export function verdictSample() {
   const s = scoreSource(madeUpNights(40, { [CHEST]: (r, g) => r + 0.5 * g() }), CHEST, { boot: 200 });
   return sourceVerdict({ ...s, ...judge(s, { refShare: 1 }) }, 40, {
@@ -558,6 +640,70 @@ function selftest() {
       start
     ).size === 0
   );
+
+  /* the rehearsal: one made-up night, from its files to its rows */
+  const home = mkdtempSync(join(tmpdir(), 'bss-night-'));
+  try {
+    const { captures, cpap } = writeRehearsal(home),
+      { night, step, slow, fast } = REHEARSAL,
+      { groups } = corpus(captures),
+      dates = { from: '20260101', to: '20260131' },
+      have = inventory(groups, cpap, dates),
+      { open } = openNights(have, dates),
+      R = makeRealm(),
+      read = (shiftMs, files) => oneNight(R, files, cpap, night, shiftMs),
+      flowAt = (shiftMs) => read(shiftMs, { ecg: [], acc: [], verity: [], ring: [] }),
+      shift = clockShift(have[night].clock).ms,
+      n = read(shift, groups[night]),
+      bare = flowAt(shift),
+      want = (r) => (r.w * WIN_MS < step ? slow : fast),
+      wrong = (got, of) => got.rows.filter((r) => !(Math.abs(of(r) - want(r)) < 1)).length;
+    ok('the files of the night open it', open.join() === night, have);
+    ok('seven whole windows, each with a reference at the known rate', n.rows.length === 7 && wrong(n, (r) => r.ref) === 0, n.rows);
+    for (const s of Object.keys(SOURCES))
+      ok(
+        s + ' gives the known rate in each window',
+        n.rows.every((r) => r.v[s] !== null) && wrong(n, (r) => r.v[s]) === 0,
+        n.rows.map((r) => r.v[s])
+      );
+    ok(
+      'a source with no recording gives null, and the night says so',
+      bare.rows.length === 7 && bare.rows.every((r) => r.moved === null && Object.keys(SOURCES).every((s) => r.v[s] === null)) && Object.values(bare.recorded).every((x) => x === false),
+      bare
+    );
+    /* The armband and the ring give the same rate here, so a mixed-up file shows only when one is absent. */
+    const noRing = read(shift, { ecg: [], acc: [], verity: groups[night].verity, ring: [] });
+    ok(
+      'a night with the armband alone gives the armband rate, and null for each other source',
+      noRing.rows.length === 7 &&
+        noRing.rows.every((r) => Object.keys(SOURCES).every((s) => (r.v[s] !== null) === (s === 'verity-rsa'))) &&
+        noRing.recorded.verity === true &&
+        noRing.recorded.ring === false,
+      noRing
+    );
+    const counts = Object.keys(SOURCES).map((s) => scoreSource([noRing], s, { boot, minWindows: 5 }));
+    ok(
+      'the score counts that night as asked for the armband, and as absent for each other source',
+      counts.every((c) => (c.source === 'verity-rsa' ? c.asked === 1 && c.absent === 0 : c.asked === 0 && c.absent === 1)),
+      counts
+    );
+    const scored = scoreAll([n], { boot });
+    ok(
+      'the rows of the files go through the score, and one night gives no decision',
+      scored.referenceWindows === 7 && scored.decision.step2 === 'no-decision' && Object.values(scored.whole).every((s) => s.status === 'UNDERPOWERED'),
+      scored.decision
+    );
+    ok(
+      'a still night has a motion state and a posture',
+      n.rows.every((r) => r.moved === false && r.pos !== null),
+      n.rows
+    );
+    ok('a clock step with the wrong sign shares no window with the strap', flowAt(-shift).rows.length > 0 && !flowAt(-shift).rows.some((r) => n.rows.some((x) => x.w === r.w)));
+    ok('a clock step without the zone misses the known rate', wrong(flowAt(shift - 3600000), (r) => r.ref) > 0);
+    ok('a clock step without the offset misses the known rate', wrong(flowAt(3600000), (r) => r.ref) > 0);
+  } finally {
+    rmSync(home, { recursive: true });
+  }
 
   /* the rows */
   const rows = nightRows(
