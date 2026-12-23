@@ -144214,11 +144214,17 @@
       var detOf = function (age) {
         P._setStore(mk());
         if (age) P.setManual('age', age);
-        px();
+        /* A record of 10 min: under 5 min the node holds the resting rate and hands on nothing
+           (`restingHold`, Jay PPG-2), so the bare `px()` record cannot drive this leg. */
+        PF.personalize({ dispHr: 55, dispRm: 40, dispSd: 45, durSec: 600 });
         return P.getDetected().vo2;
       };
       T.eq('no estimate over an assumed age is handed to the other nodes as detected', detOf(null), null);
       T.ok('CONTROL · an estimate over an entered age is', detOf(30) > 0, String(detOf(30)));
+      P._setStore(mk());
+      P.setManual('age', 30);
+      px();
+      T.ok('a record with no stated duration hands on no detection at all', P.getDetected().vo2 == null && P.getDetected().hrRest == null, JSON.stringify(P.getDetected()));
 
       // ── 3 · legacy / headless — `_origins: null` behaves as the `pop` case ────────────────────
       var realm = env.realmGlobal || (typeof globalThis !== 'undefined' ? globalThis : null);
