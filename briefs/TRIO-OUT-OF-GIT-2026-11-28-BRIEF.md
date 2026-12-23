@@ -51,6 +51,9 @@ Two things set the growth: the number of nights and the number of full re-folds.
 Every clone carries this growth. CI clones with `fetch-depth: 0`, and `tools/commit-shape.mjs` needs
 that depth, so each CI job also downloads it. Today the main pack is 1.91 GiB.
 
+**2026-12-23 (Plover):** #8563 changed one part of this. Some CI jobs now clone with `filter: blob:none`, so they do
+not download the old file contents. The jobs that clone with `fetch-depth: 0` and no filter still do.
+
 ## 4 · Who reads `uploads/trio`
 
 - **49 tools** under `tools/` read it by path (`git grep -l uploads/trio -- 'tools/*.mjs'`).
