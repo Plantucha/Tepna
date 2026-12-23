@@ -44,9 +44,10 @@
   var SHARE_TOL = 1e-9;
   var SHA_RE = /^[0-9a-f]{7,40}$/;
   var ISO_UTC_RE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z$/;
-  /* The contract's own top-level fields. A producer can add a field that explains (`axis`, `bands`, `census`).
-     It cannot add a SECOND STATUS: a reader who opens that field reads the other answer. */
-  var FIELDS = ['schema', 'gate', 'status', 'scope', 'population', 'criterion', 'result', 'evidence', 'reason', 'producedBy', 'at', 'contributions'];
+  /* A producer can add a field that explains (`axis`, `bands`, `census`), and such a field can hold a word of
+     the enum: `lastGood: "PASS"` is history. A field whose NAME states a result cannot, because a reader who
+     opens it reads a SECOND STATUS. These are the names, in lower case; the key is compared in any case. */
+  var RESULT_NAMES = ['verdict', 'outcome', 'state', 'result_status', 'overall'];
 
   function _isObj(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v);
@@ -208,7 +209,7 @@
     // ── one status, in one place ─────────────────────────────────────────────────────────────
     checked.push('one status');
     Object.keys(obj).forEach(function (k) {
-      if (FIELDS.indexOf(k) < 0 && typeof obj[k] === 'string' && STATUSES.indexOf(obj[k].trim().toUpperCase()) >= 0)
+      if ((RESULT_NAMES.indexOf(k.toLowerCase()) >= 0 || (k !== 'status' && k.toLowerCase() === 'status')) && typeof obj[k] === 'string' && STATUSES.indexOf(obj[k].trim().toUpperCase()) >= 0)
         push('"' + k + '": ' + JSON.stringify(obj[k]) + ' is a second status — `status` is the only field that decides');
     });
 

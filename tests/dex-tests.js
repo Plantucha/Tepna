@@ -153811,7 +153811,18 @@
           'is a second status'
         );
       });
+      ['outcome', 'state', 'result_status', 'overall', 'Verdict', 'OVERALL', 'Status'].forEach(function (key) {
+        fires(
+          'PLANT 21 · a second status under the name ' + key,
+          function (b) {
+            b[key] = 'FAIL';
+          },
+          'is a second status'
+        );
+      });
       T.ok('…while an added field that explains is accepted', V.validate(Object.assign(ok(), { axis: 'host', bands: { a: 1 } })).ok);
+      T.ok('…also when it holds a word of the enum, because its name states no result', V.validate(Object.assign(ok(), { lastGood: 'PASS', previous: 'FAIL', stateNote: 'unknown' })).ok);
+      T.ok('…and a result name with a word outside the enum is accepted', V.validate(Object.assign(ok(), { state: 'open', outcome: null })).ok);
       fires(
         'PLANT 22 · a commit that is a number',
         function (b) {
@@ -153819,7 +153830,7 @@
         },
         'producedBy.commit must be'
       );
-      T.eq('every plant was SEEN by the runner (anti-vacuity denominator)', seen, 38);
+      T.eq('every plant was SEEN by the runner (anti-vacuity denominator)', seen, 45);
       T.eq('make() fills the RESTRICTIVE scope when the producer gives none', V.make({ gate: 'g' }).scope, 'internal');
       // the states that read as green to a regex, each valid in its honest form
       var nr = V.validate(
