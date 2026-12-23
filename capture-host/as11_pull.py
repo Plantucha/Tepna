@@ -230,7 +230,10 @@ async def pull_spool_round(
         if msg.get("method") != "SpoolFragment":
             continue  # the PullSpoolFragments {spoolId} echo, a HeartBeat, etc.
         p = msg["params"]
-        if p.get("spoolId", spool_id) != spool_id:
+        # The two ids are compared as text (board #20068). No record in the repo shows the type of
+        # `spoolId` in a fragment, and a text id never equals a number id in Python. A device that
+        # sent one would have each of its fragments skipped, and the pull would stop on a timeout.
+        if str(p.get("spoolId", spool_id)) != str(spool_id):
             continue  # a fragment of a reader that this round did not open
         status = p["status"]
         if status == "ERROR_DATA_UNAVAILABLE":

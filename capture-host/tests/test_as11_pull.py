@@ -1015,3 +1015,23 @@ def test_a_fragment_that_names_no_reader_is_read_as_before():
     )
     body, _more, _nxt = _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT))
     assert body == b"plain"
+
+
+# ── the id of a fragment is compared as text (board #20068) ──────────────────────────────────────────
+def _text_id_frag(spool_id):
+    p = {
+        "spoolId": spool_id,
+        "seq": 0,
+        "status": "SPOOL_COMPLETE_NO_MORE_DATA",
+        "data": base64.b64encode(b"x").decode(),
+    }
+    return _enc({"jsonrpc": "2.0", "method": "SpoolFragment", "params": p})
+
+
+@pytest.mark.parametrize("opened, named", [(5, "5"), ("5", 5)])
+def test_a_fragment_of_this_reader_is_read_when_one_id_is_text_and_one_is_a_number(opened, named):
+    dev = FakeAS11([_enc({"id": 14, "result": {"spoolId": opened}}), _text_id_frag(named)])
+    got = _run(
+        P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT, start_id=14, pull_id=15)
+    )
+    assert got[0] == b"x" and got[1] is False

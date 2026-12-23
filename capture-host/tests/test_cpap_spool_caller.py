@@ -790,3 +790,45 @@ def test_the_harvest_window_is_two_hours_long():
     a = _armed(14, 1, harvest_at=13)
     assert a["armed"] is False and "at hour(s) 14 " in a["why"]
     assert _armed(15, 1, harvest_at=13) == {"armed": True, "why": "", "at_hour": 15, "window_h": 1}
+
+
+# ── an hour is a whole number or a refusal (board #20068) ────────────────────────────────────────────
+@pytest.mark.parametrize("key", ["at_hour", "window_h"])
+@pytest.mark.parametrize("bad", [float("inf"), 9.7, -0.5])
+def test_an_infinite_hour_or_an_hour_with_a_fraction_refuses_and_names_the_flag(key, bad):
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, key: bad}}})
+    assert a == {
+        "armed": False,
+        "why": f"cpap.spool_pull.{key}={bad!r} is not a whole number",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+def test_a_float_hour_with_no_fraction_arms_at_that_hour():
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": 9.0, "window_h": 3.0}}})
+    assert a == {"armed": True, "why": "", "at_hour": 9, "window_h": 3}
+    assert type(a["at_hour"]) is int and type(a["window_h"]) is int
+
+
+def test_a_text_hour_of_digits_arms_as_before():
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": "9"}}})
+    assert a["armed"] is True and a["at_hour"] == 9
+
+
+@pytest.mark.parametrize("bad", [None, "noon", 12.5, float("inf")])
+def test_a_harvest_hour_that_is_no_whole_number_refuses_and_names_its_flag(bad):
+    cfg = {"cpap": {"enabled": True, "at_hour": bad, "spool_pull": {"enabled": True, "at_hour": 3}}}
+    assert C.spool_arming(cfg) == {
+        "armed": False,
+        "why": f"cpap.at_hour={bad!r} is not a whole number",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+def test_a_harvest_with_no_stated_hour_is_checked_at_hour_13():
+    spool = {"enabled": True, "at_hour": 13, "window_h": 1}
+    clash = C.spool_arming({"cpap": {"enabled": True, "spool_pull": spool}})
+    assert clash["armed"] is False and "overlaps the Wi-Fi harvest window at hour(s) 13" in clash["why"]
+    assert C.spool_arming({"cpap": {"enabled": True, "spool_pull": {**spool, "at_hour": 9}}})["armed"] is True

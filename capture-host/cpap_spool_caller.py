@@ -77,6 +77,19 @@ def after_therapy_seconds(scfg: dict) -> float | None:
     return float(raw)
 
 
+def _whole_hour(raw) -> "int | None":
+    """`raw` as a whole number, or None when it is not one. PURE.
+
+    `int` raises a TypeError on a null, a ValueError on a word and an OverflowError on an infinity. It
+    also cuts 9.7 to 9 with no error, and the pull was then armed at an hour the config did not state
+    (board #20068). A float with a fraction is no whole number here."""
+    try:
+        value = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return None if isinstance(raw, float) and value != raw else value
+
+
 def spool_arming(cfg: dict) -> dict:
     """Is the stored-spool pull armed, and — when it is not — WHICH FLAG SAID SO. PURE.
 
@@ -114,18 +127,18 @@ def spool_arming(cfg: dict) -> dict:
         }
     # A value that `int` cannot read is a refusal that names the flag (board #19366, N2). `null` raised
     # a TypeError and a word raised a ValueError, and the call is in the start path of the daemon.
-    hours = {}
+    hours: dict[str, int] = {}
     for key, default in (("at_hour", SPOOL_AT_HOUR_DEFAULT), ("window_h", SPOOL_WINDOW_H_DEFAULT)):
         raw = scfg.get(key, default)
-        try:
-            hours[key] = int(raw)
-        except (TypeError, ValueError):
+        hour = _whole_hour(raw)
+        if hour is None:
             return {
                 "armed": False,
                 "why": f"cpap.spool_pull.{key}={raw!r} is not a whole number",
                 "at_hour": None,
                 "window_h": None,
             }
+        hours[key] = hour
     at_hour, window_h = hours["at_hour"], hours["window_h"]
     if not 0 <= at_hour <= 23:
         return {
@@ -145,7 +158,17 @@ def spool_arming(cfg: dict) -> dict:
     # Only when the harvest is ENABLED can it contend. A disabled harvest's at_hour is a dormant
     # number, and refusing against it would block a legitimate config for a job that never runs.
     if ccfg.get("enabled"):
-        clash = harvest_conflict(at_hour, window_h, int(ccfg.get("at_hour", 13)), 2)
+        # The harvest hour gets the same read (board #20068). A null or a word there raised in this
+        # start path. With no harvest hour the overlap has no check, so the pull is not armed.
+        harvest_hour = _whole_hour(ccfg.get("at_hour", 13))
+        if harvest_hour is None:
+            return {
+                "armed": False,
+                "why": f"cpap.at_hour={ccfg.get('at_hour')!r} is not a whole number",
+                "at_hour": None,
+                "window_h": None,
+            }
+        clash = harvest_conflict(at_hour, window_h, harvest_hour, 2)
         if clash:
             return {
                 "armed": False,
