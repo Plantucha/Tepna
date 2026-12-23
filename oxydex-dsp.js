@@ -3612,7 +3612,7 @@
       if (last >= 0) {
         var dt = _rowTMs(rows[i]) - _rowTMs(rows[last]);
         // With no usable stamps the rows with no reading are all that can be counted, at 1 Hz.
-        var hole = step == null || !isFinite(dt) ? i - last - 1 : (dt - step) / 1000;
+        var hole = !step || !isFinite(dt) ? i - last - 1 : (dt - step) / 1000;
         if (hole >= OX_EVENT_HOLE_SEC) ends.push(i);
       }
       last = i;
@@ -3623,8 +3623,10 @@
     for (var i = 0; i < ends.length; i++) if (ends[i] > a && ends[i] <= b) return true;
     return false;
   }
-  /* Seconds from row a to row b on the stamps; the index distance only when a stamp is absent. */
-  function _rowSpanSec(rows, a, b) {
+  /* Seconds from row a to row b on the stamps; the index distance when a stamp is absent, or when the
+     stamps do not move from row to row (`step` 0, a file with minute stamps at 1 Hz). */
+  function _rowSpanSec(rows, a, b, step) {
+    if (!step) return b - a;
     var ms = rows && rows[a] && rows[b] ? _rowTMs(rows[b]) - _rowTMs(rows[a]) : NaN;
     return isFinite(ms) ? ms / 1000 : b - a;
   }
@@ -3656,10 +3658,11 @@
     if (nadirTimes.length < 3) return null;
     var intervals = [];
     var holes = _spo2HoleEnds(rows),
+      step = _oxyRowStepMs(rows),
       acrossHole = 0;
     for (var i = 1; i < nadirTimes.length; i++) {
       if (_holeBetween(holes, nadirTimes[i - 1], nadirTimes[i])) acrossHole++;
-      else intervals.push(_rowSpanSec(rows, nadirTimes[i - 1], nadirTimes[i]));
+      else intervals.push(_rowSpanSec(rows, nadirTimes[i - 1], nadirTimes[i], step));
     }
     // One interval has no spread, so its CV would read 0 and the label would say Regular.
     if (intervals.length < 2) return { biCV: null, biLabel: null, biN: intervals.length, biAcrossHole: acrossHole, biReason: 'intervals-span-absent-spo2' };
@@ -4227,7 +4230,9 @@
         next = i + 1 < rows.length ? _rowTMs(rows[i + 1]) - t : step;
       out.push(rows[i]);
       if (!isFinite(t) || !isFinite(next)) continue;
-      var held = Math.round(Math.min(next, step) / 1000);
+      // Rounded on the time from the first row, so a step of 2.5 s gives 3 rows and then 2, not 3 each time.
+      var at = t - _rowTMs(rows[0]);
+      var held = Math.round((at + Math.min(next, step)) / 1000) - Math.round(at / 1000);
       for (var k = 1; k < held; k++) out.push(Object.assign({}, rows[i], { tMs: t + k * 1000, t: new Date(t + k * 1000) }));
     }
     // The parser hangs its own facts on the array (the dropped-row ledger, the source flags).
@@ -7266,7 +7271,7 @@
     }
 
     // SpO2-HR Divergence: PB windows with mean SpO2 drop but no spike within ±120s
-    var divergeCount = 0;
+    var divergeCount = spikes ? 0 : null; // with no pulse nobody looked for a spike, so no episode is unmatched
     if (spikes && osc && osc.episodeCount > 0) {
       // Proxy: PB episodes without a matching HR spike nearby (2 spikes per episode assumed)
       // Note: this is an approximation; true divergence requires timestamp alignment
@@ -7274,7 +7279,7 @@
       divergeCount = Math.max(0, osc.episodeCount - coveredEpisodes);
     }
     /* API sweep F011 — a share over no oscillation episode is unmeasured, not 0 %. */
-    var divergePct = spikes && osc && osc.episodeCount > 0 ? +((divergeCount / osc.episodeCount) * 100).toFixed(0) : null;
+    var divergePct = divergeCount != null && osc && osc.episodeCount > 0 ? +((divergeCount / osc.episodeCount) * 100).toFixed(0) : null;
 
     // HR Recovery after PB: mean HR slope in 5min post each osc first/last window
     // Simplified: compare mean HR in windows adjacent to osc episodes using stats only
@@ -7286,7 +7291,7 @@
       crcIdx: crcIdx,
       divergeCount: divergeCount,
       divergePct: divergePct,
-      ...(divergePct == null ? { divergePctReason: 'no oscillation episode' } : {}),
+      ...(divergePct == null ? { divergePctReason: spikes ? 'no oscillation episode' : 'no pulse' } : {}),
       hrRecovery: hrRecovery
     };
   }
@@ -9163,6 +9168,7 @@
     var intervals = [];
     var durAbsent = 0;
     var holes = rows && rows.length ? _spo2HoleEnds(rows) : null;
+    var step = holes ? _oxyRowStepMs(rows) : null;
     var crossed = 0;
     for (var i = 1; i < events.length; i++) {
       var prevDur = desatDurSec(events[i - 1]);
@@ -9175,7 +9181,7 @@
         continue;
       }
       var prevEnd = events[i - 1].endIdx != null ? events[i - 1].endIdx : events[i - 1].startIdx + prevDur;
-      var gap = holes ? _rowSpanSec(rows, prevEnd, events[i].startIdx) : events[i].startIdx - (events[i - 1].startIdx + prevDur);
+      var gap = holes ? _rowSpanSec(rows, prevEnd, events[i].startIdx, step) : events[i].startIdx - (events[i - 1].startIdx + prevDur);
       if (gap > 0) intervals.push(gap);
     }
     var acrossHole = holes ? crossed : null;

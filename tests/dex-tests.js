@@ -8833,6 +8833,25 @@
         return Object.assign({}, r, { tMs: m, t: new Date(m) });
       });
       T.eq('a file with minute stamps is neither held nor refused', [OC.oxyCadenceRefusal(minute), OC.processNight(minute, 'min.csv').stats.cadenceMs === undefined], [null, true]);
+      /* A minute change on such a file is not a hole, so the interval metrics and the run census match the 1 Hz night. */
+      var mn = OC.processNight(minute, 'min.csv');
+      T.ok('CONTROL · the 1 Hz night has intervals and a run of one value', one.iei.ieiN > 30 && one.stats.spo2RunLongestSec > 60, JSON.stringify([one.iei.ieiN, one.stats.spo2RunLongestSec]));
+      T.eq(
+        'minute stamps · intervals, their mean, and the pairs across a hole are those of the 1 Hz night',
+        [mn.iei.ieiN, mn.iei.ieiMeanSec, mn.iei.ieiAcrossHole, mn.breathI.biCV, mn.breathI.biN, mn.breathI.biAcrossHole],
+        [one.iei.ieiN, one.iei.ieiMeanSec, 0, one.breathI.biCV, one.breathI.biN, 0]
+      );
+      T.ok(
+        'minute stamps · the longest run is that of the 1 Hz night, within one stamp',
+        Math.abs(mn.stats.spo2RunLongestSec - one.stats.spo2RunLongestSec) < 60,
+        mn.stats.spo2RunLongestSec + ' against ' + one.stats.spo2RunLongestSec
+      );
+      /* A STEP THAT IS NOT A WHOLE SECOND · the held night keeps its length, so a rate keeps its divisor. */
+      [1.5, 2.5, 3.5].forEach(function (st) {
+        var n = OC.processNight(mk(st), 'part.csv');
+        T.ok(st + ' s · the held night has the length of the 1 Hz night', Math.abs(n.stats.n - one.stats.n) <= 3, n.stats.n + ' against ' + one.stats.n);
+        T.ok(st + ' s · ODI-4 is within 0.3 /h of the 1 Hz night', Math.abs(n.odi4.rate - one.odi4.rate) <= 0.3, n.odi4.rate + ' against ' + one.odi4.rate);
+      });
       /* THE PARSER'S OWN FACTS survive the grid: they hang on the array and not on a row. */
       var tagged = mk(2);
       /** @type {any} */ (tagged).rowsDropped = 7;
@@ -103416,6 +103435,16 @@
         T.ok('HR Range · …on the value cell too', /class="m-val "/.test(noMin), noMin.slice(-120));
         var noMax = hrCard(st(48, undefined)) || '';
         T.eq('HR Range · with the high end absent the card is neutral', (/^<div class="metric metric-primary ([a-z]*)"/.exec(noMax) || [])[1], '');
+
+        // ── PB Diverge: a count that was not made is not a count of 0 ──
+        function pbCard(count) {
+          var h = M.nightDetail({ date: '2026-11-01', stats: st(48, 90), spikes: [], cross: { divergeCount: count, divergePct: null } }, 0);
+          var i = h.indexOf('PB Diverge');
+          if (i < 0) return '';
+          return h.slice(h.lastIndexOf('<div class="metric ', i), h.indexOf('m-unit', i));
+        }
+        T.ok('PB Diverge · an absent count is an em dash with no grade', /m-val ">—</.test(pbCard(null)), pbCard(null));
+        T.ok('CONTROL · PB Diverge · a count of 0 prints 0 and grades good', /m-val good">0</.test(pbCard(0)), pbCard(0));
       }
     );
 
@@ -182699,6 +182728,17 @@
       );
       T.eq('F011 · the divergence share over no episode reads null', cx.divergePct, null);
       T.ok('F011 · …and names why', !!cx.divergePctReason, JSON.stringify(cx.divergePctReason));
+      /* With no pulse there is no spike list: no count, no share, and the reason names the pulse. */
+      var oscRows = rowsOf(600, function (i, t) {
+        return { t: t, spo2: 96, hr: null, motion: 0 };
+      });
+      var cxOf = function (spikes) {
+        var c = O.computeCrossSignal(oscRows, { episodeCount: 5 }, spikes, null, 600 / 3600);
+        return [c.divergeCount, c.divergePct, c.divergePctReason];
+      };
+      T.eq('no pulse · the divergent episodes have no count, no share and the reason no pulse', cxOf(null), [null, null, 'no pulse']);
+      T.eq('CONTROL · an empty spike list leaves all five episodes unmatched', cxOf([]), [5, 100, undefined]);
+      T.eq('CONTROL · three spikes match all five', cxOf([{}, {}, {}]), [0, 0, undefined]);
     });
 
     group('PPGDex ∅ — refusals, unscored beats and absent clocks stay visible (API sweep B9)', 'ppgdex-dsp · known-answer · API sweep B9', function (T) {

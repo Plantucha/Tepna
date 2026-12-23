@@ -1208,7 +1208,7 @@ function renderAll() {
     var last = nights[0];
     if (last) {
       var rScore = last.karv ? last.karv.readiness : last.stab ? last.stab.score : null;
-      var rColor = last.karv ? last.karv.readinessColor : rScore != null ? (rScore >= 80 ? 'good' : rScore >= 60 ? 'warn' : 'bad') : '';
+      var rColor = last.karv ? last.karv.readinessColor : stabGradeClass(last.stab);
       var rTier = last.karv ? last.karv.readinessTier : last.stab ? last.stab.grade : '';
       var rNote = last.karv ? last.karv.trainingNote || '' : '';
       var rCls = rColor === 'good' ? 'var(--status-ok)' : rColor === 'warn' ? 'var(--status-caution)' : rColor === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
@@ -4061,7 +4061,7 @@ function nightDetail(n, idx) {
         cx.autoArousalIdx == null ? '' : cx.autoArousalIdx < 2 ? 'good' : cx.autoArousalIdx < 5 ? 'warn' : 'bad'
       ) +
       metric('CRC Index', cx.crcIdx != null ? cx.crcIdx : '—', 'SpO₂-HR coupling', cx.crcIdx != null ? (Math.abs(cx.crcIdx) > 0.4 ? 'warn' : 'good') : '') +
-      metric('PB Diverge', cx.divergeCount, 'episodes no HR', cx.divergeCount === 0 ? 'good' : cx.divergeCount < 3 ? 'warn' : 'bad') +
+      metric('PB Diverge', cx.divergeCount != null ? cx.divergeCount : '—', 'episodes no HR', cx.divergeCount == null ? '' : cx.divergeCount === 0 ? 'good' : cx.divergeCount < 3 ? 'warn' : 'bad') +
       metric('Diverge %', cx.divergePct != null ? cx.divergePct + '%' : '—', 'blunted arousal', cx.divergePct != null ? (cx.divergePct < 30 ? 'good' : cx.divergePct < 75 ? 'warn' : 'bad') : '') +
       '</div>';
   }
