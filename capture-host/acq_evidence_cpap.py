@@ -299,7 +299,18 @@ def assemble_spool(
 
     Each committed row is already sha-verified: `cpap_spool.promote` RE-READS the staged bytes and
     refuses on mismatch, so a row's presence IS the validation evidence. This reads the ledger and
-    computes nothing over the artifact bytes."""
+    computes nothing over the artifact bytes.
+
+    ONE LEDGER HOLDS MANY SPOOL TYPES, and each type has its own cursor (board #19366, N1). The
+    completeness is read from the last row of EACH type: one type that still has data pending makes
+    the acquisition PARTIAL, whichever type wrote the last line. `signal` is the type when the ledger
+    holds one, and None when it holds more: `provenance["by_type"]` names them. A row with no
+    `spool_type` belongs to every type, as it does in `cpap_spool.last_committed_cursor`.
+
+    `artifact_size` is the bytes of the STORE, the sum over every committed round. It is not the
+    length of the data. The device serves a longer body at a cursor that it served before (N4), so
+    two rounds of one type and one start cursor hold the same span twice. `provenance
+    ["bytes_last_round_per_cursor"]` counts each such group once, by its last round."""
     rows = list(rows or [])
 
     # ── an empty ledger is UNKNOWN on every axis — not an empty, complete, valid acquisition (§5). ──
@@ -345,15 +356,39 @@ def assemble_spool(
     # `test_the_round_record_ALWAYS_CARRIES_bytes_which_is_why_or_0_is_safe_here` pins that premise, so
     # such a change fails a test instead of silently turning this into an absence-over-aggregate.
     total_bytes = sum(int((r.get("round") or {}).get("bytes") or 0) for r in rows)
+    # The last round of each (type, start cursor). A later round of one group replaces the earlier one
+    # in this count, and it changes nothing in `total_bytes`.
+    last_of_cursor: dict[tuple, int] = {}
+    for r in rows:
+        rnd = r.get("round") or {}
+        last_of_cursor[(r.get("spool_type"), rnd.get("from"))] = int(rnd.get("bytes") or 0)
 
     # ── completeness comes from the DEVICE's own end-of-data verdict, which is exactly what the spool
     # status carries: NO_MORE_DATA is the device saying it has served everything from the cursor.
     # MORE_DATA_PENDING is an explicitly incomplete acquisition, and anything else is UNKNOWN. ──
+    #
+    # ONE VERDICT FOR EACH TYPE. The last row of the ledger speaks for its own type only. A ledger of
+    # type A at MORE_DATA_PENDING and then type B at NO_MORE_DATA read COMPLETE here, because type B
+    # wrote the last line. A type that is known to be incomplete decides before a status that nobody
+    # can read: the acquisition is then PARTIAL, and that is a measured fact.
     status = (last.get("round") or {}).get("status")
-    if status == "NO_MORE_DATA":
-        completeness = ae.COMPLETE
-    elif status == "MORE_DATA_PENDING":
+    types = list(dict.fromkeys(r.get("spool_type") for r in rows if r.get("spool_type") is not None))
+    by_type = []
+    for spool_type in types or [None]:
+        row = [r for r in rows if r.get("spool_type") in (None, spool_type)][-1]
+        by_type.append(
+            {
+                "spool_type": spool_type,
+                "status": (row.get("round") or {}).get("status"),
+                "committed_cursor": row.get("committed_cursor"),
+                "round_seq_last": row.get("round_seq"),
+            }
+        )
+    statuses = [t["status"] for t in by_type]
+    if "MORE_DATA_PENDING" in statuses:
         completeness = ae.PARTIAL
+    elif all(st == "NO_MORE_DATA" for st in statuses):
+        completeness = ae.COMPLETE
     else:
         completeness = ae.UNKNOWN
 
@@ -361,7 +396,7 @@ def assemble_spool(
         session_id=session_id if session_id is not None else last.get("session"),
         device_id=device_id if device_id is not None else last.get("device"),
         source=ae.SOURCE_STORED_SPOOL,
-        signal=last.get("spool_type"),
+        signal=types[0] if len(types) == 1 else None,
         start_time_ms=None,  # cursors are VERBATIM device stamps; localising them is the consumer's
         end_time_ms=None,  # step, not this assembler's (Clock Contract — no second clock model, §7)
         clock_status=clock_status,
@@ -388,5 +423,7 @@ def assemble_spool(
             "round_seq_last": last.get("round_seq"),
             "round_sha256": [(r.get("round") or {}).get("sha256") for r in rows],
             "status": status,
+            "by_type": by_type,
+            "bytes_last_round_per_cursor": sum(last_of_cursor.values()),
         },
     )

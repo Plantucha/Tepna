@@ -971,6 +971,117 @@ def test_a_round_with_no_byte_count_contributes_ZERO_not_one():
     assert cpap.assemble_spool(rows).artifact_size == 100, "the byte-less round adds 0, not 1"
 
 
+# ── one ledger, many spool types (board #19366, N1 and N4) ─────────────────────
+def _typed(
+    spool_type, status="NO_MORE_DATA", seq=1, nbytes=100, cursor="2026-08-25T00:00:00", nxt="2026-08-25T01:00:00"
+):
+    return {
+        "device": "AS11-01",
+        "session": "s1",
+        "spool_type": spool_type,
+        "committed_cursor": nxt,
+        "round_seq": seq,
+        "round": {"from": cursor, "bytes": nbytes, "sha256": "c" * 64, "status": status},
+    }
+
+
+def test_a_pending_type_makes_the_ledger_partial_when_another_type_wrote_the_last_line():
+    """Type A still has data on the device. Type B is complete and wrote the last line. The last line
+    read COMPLETE for the two of them, with type B as the signal."""
+    ev = cpap.assemble_spool([_typed("A", "MORE_DATA_PENDING", seq=1), _typed("B", seq=2, nbytes=50)])
+    assert ev.completeness == ae.PARTIAL
+    assert ev.signal is None, "two types have no one signal name"
+    assert ev.artifact_size == 150
+
+
+def test_a_pending_type_decides_in_each_order_of_the_rows():
+    ev = cpap.assemble_spool([_typed("B", seq=1), _typed("A", "MORE_DATA_PENDING", seq=2)])
+    assert ev.completeness == ae.PARTIAL
+
+
+def test_two_complete_types_are_complete_and_each_type_is_named():
+    ev = cpap.assemble_spool(
+        [_typed("A", seq=3, nxt="2026-08-25T02:00:00"), _typed("B", seq=4, nxt="2026-08-25T03:00:00")]
+    )
+    assert ev.completeness == ae.COMPLETE and ev.signal is None
+    assert ev.provenance["by_type"] == [
+        {"spool_type": "A", "status": "NO_MORE_DATA", "committed_cursor": "2026-08-25T02:00:00", "round_seq_last": 3},
+        {"spool_type": "B", "status": "NO_MORE_DATA", "committed_cursor": "2026-08-25T03:00:00", "round_seq_last": 4},
+    ]
+
+
+def test_the_last_row_of_a_type_is_its_verdict_not_an_earlier_one():
+    """Type A was pending and then finished. Type B wrote a line between the two."""
+    rows = [_typed("A", "MORE_DATA_PENDING", seq=1), _typed("B", seq=2), _typed("A", seq=3)]
+    ev = cpap.assemble_spool(rows)
+    assert ev.completeness == ae.COMPLETE
+    assert [t["round_seq_last"] for t in ev.provenance["by_type"]] == [3, 2]
+
+
+def test_a_status_that_nobody_can_read_is_unknown_beside_a_complete_type():
+    ev = cpap.assemble_spool([_typed("A", "SOMETHING_ELSE", seq=1), _typed("B", seq=2)])
+    assert ev.completeness == ae.UNKNOWN
+
+
+def test_a_pending_type_is_partial_beside_a_status_that_nobody_can_read():
+    """PARTIAL is a measured fact of type A, and the unread status of type B cannot take it back."""
+    ev = cpap.assemble_spool([_typed("A", "MORE_DATA_PENDING", seq=1), _typed("B", "SOMETHING_ELSE", seq=2)])
+    assert ev.completeness == ae.PARTIAL
+
+
+def test_a_row_with_no_type_belongs_to_each_type():
+    """The same rule as `cpap_spool.last_committed_cursor`. The untyped pending row is the last row of
+    type A and of type B, and it is no third type."""
+    rows = [_typed("A", seq=1), _typed("B", seq=2), _typed(None, "MORE_DATA_PENDING", seq=3)]
+    ev = cpap.assemble_spool(rows)
+    assert ev.completeness == ae.PARTIAL
+    assert [(t["spool_type"], t["round_seq_last"]) for t in ev.provenance["by_type"]] == [("A", 3), ("B", 3)]
+
+
+def test_a_ledger_of_untyped_rows_only_is_one_group_with_no_signal():
+    ev = cpap.assemble_spool([_typed(None, "MORE_DATA_PENDING", seq=1), _typed(None, seq=2)])
+    assert ev.completeness == ae.COMPLETE and ev.signal is None
+    assert ev.provenance["by_type"] == [
+        {"spool_type": None, "status": "NO_MORE_DATA", "committed_cursor": "2026-08-25T01:00:00", "round_seq_last": 2}
+    ]
+
+
+def test_one_type_with_an_untyped_row_keeps_its_signal():
+    ev = cpap.assemble_spool([_typed(None, seq=1), _typed("A", seq=2)])
+    assert ev.signal == "A"
+    ev = cpap.assemble_spool([_typed("A", seq=1), _typed(None, seq=2)])
+    assert ev.signal == "A", "the untyped last row names no signal, and type A is still the one type"
+
+
+def test_a_longer_body_at_one_cursor_counts_once_beside_the_store_size():
+    """The device serves a longer body at a cursor that it served before. The store holds the two
+    rounds, and the data span is the last one."""
+    rows = [
+        _typed("A", seq=1, nbytes=100),
+        _typed("A", seq=2, nbytes=160),
+        _typed("B", seq=3, nbytes=40),
+        _typed("A", seq=4, nbytes=7, cursor="2026-08-26T00:00:00"),
+    ]
+    ev = cpap.assemble_spool(rows)
+    assert ev.artifact_size == 307, "the store: 100 + 160 + 40 + 7"
+    assert ev.provenance["bytes_last_round_per_cursor"] == 207, "160 + 40 + 7"
+
+
+def test_one_cursor_of_two_types_is_two_spans():
+    rows = [_typed("A", seq=1, nbytes=100), _typed("B", seq=2, nbytes=40)]
+    assert cpap.assemble_spool(rows).provenance["bytes_last_round_per_cursor"] == 140
+
+
+def test_a_round_with_no_byte_count_adds_zero_to_the_span_count():
+    rows = [
+        _typed("A", seq=1, nbytes=100),
+        {"spool_type": "A", "round": {"from": "2026-08-27T00:00:00"}},
+        {"spool_type": "B"},
+    ]
+    ev = cpap.assemble_spool(rows)
+    assert ev.provenance["bytes_last_round_per_cursor"] == 100
+
+
 # ── the acquisition START — what makes an envelope JOINABLE to a night ────────
 def test_the_envelope_carries_the_acquisition_start_so_it_can_be_joined():
     """WHY THIS FIELD MATTERS: a CPAP night is built from SD EDFs, whose filenames carry no host

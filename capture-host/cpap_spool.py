@@ -45,6 +45,15 @@
 # unretrieved span. `stopped="no-new-data"` therefore means the device offered no way forward — not
 # merely that the round was familiar.
 #
+# MEASURED ON THE BOX LEDGER, 2026-09-01 to 2026-12-22 (board #19366, N4), and it is NOT the account
+# above. Of 142 rows, 135 share a type and a start cursor with another row, in 16 groups. Each of the
+# 119 older rows of those groups is NO_MORE_DATA. In 107 of the 119 pairs the later body starts with
+# the earlier body. So the steady state on that box is a LONGER body at the same cursor, not the same
+# bytes with MORE raised. The dedupe key holds the sha256, so each longer body is a new round: each
+# pull moves the full span again, and the store holds 2.3 times the bytes of the last rows. No data is
+# lost by this. A reader that adds the bytes of each round counts a span more than once
+# (`acq_evidence_cpap.assemble_spool` states both figures). The other 12 pairs are not explained.
+#
 # Between-rounds drop (brief §6, capture still owed): predicted CLEAN — the committed cursor is
 # exactly the next round's input and the re-serve pin applies to any fromDateTime. The prediction is
 # carried behind ONE injectable seam (`revalidate`): if tomorrow's capture refutes it, the guard
