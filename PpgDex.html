@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="88d28bfa68f8" data-compute-hash="35c770542306">
+<html lang="en" data-manifest-hash="fb2137fcfda3" data-compute-hash="e93c581a71b7">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-PcJpFKi68yqjMzEwedumpg9hLZfQNA/t0mnjRRQ2M6U=' 'sha256-ZsP5CFrgYbJZxqu9HH8MBpGBdwVo5NwS6eR4pK8p10w=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dAArCaC2V3bYYv8SzFPBcxgybOkn/Mn13k8eDI3tJ2U=' 'sha256-gX/S4CrQLcHENOJMJZbKm2A+Qkrhalcbgw6twtRm8F4=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+nejD6tHsHW7nbP0oswnVJ1VoquwftE3kMEN1R1L10=' 'sha256-N3eeVvEFzvm2PmyTpz7HX+V7w5EwSd3AdA7360HbDEk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mGcSEbCzOz355I+xkcfP4CNvmpg9s/vbGW+8bTPgP8A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.14.0</title>
@@ -10009,9 +10009,28 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return { site: ACTIVE.site, siteSource: ACTIVE.siteSource };
   }
 
+  /* #19488 item 3 · ONE BAND TABLE. The cards of `ppgdex-app.js` and the reference guide each
+     carried their own grade limits, and five metrics differed. This table states the limits that
+     the cards use, and a test holds each card literal equal to it. The guide takes its bands from
+     here. The limits are display conventions: they come from no record, and they grade no person.
+     `ok` and `warn` are lower limits where a larger value is better; `okBelow` and `warnBelow` are
+     upper limits where a smaller value is better; `okLo`..`okHi` is a range. A value outside each
+     named limit takes the last grade (`else`). This object is NOT a metric row, so it is separate
+     from PPG_REGISTRY and no badge resolver reads it. */
+  var PPG_BANDS = {
+    hr: { label: 'Pulse HR', unit: 'bpm', badBelow: 40, okHi: 90, warnHi: 100, else: 'bad' },
+    analyzablePct: { label: '% Analyzable', unit: '%', ok: 90, warn: 75, else: 'bad' },
+    correctionRate: { label: 'Correction', unit: '%', okBelow: 5, warnBelow: 12, else: 'bad' },
+    /* SDNN had two limit pairs: from 50 and from 30 on the tile and the table, above 50 and above 35
+       on the hero and the bench card. One pair now, read by `PPGProfile.sdnnBand` (Lark M1, #20332). */
+    sdnn: { label: 'SDNN', unit: 'ms', ok: 50, warn: 30, else: 'bad' },
+    rmssd: { label: 'rMSSD', unit: 'ms', ok: 30, warn: 20, else: 'bad', withAge: 'ok at the age-expected value, warn above 0.7 of it' },
+    dfa1: { label: 'DFA α1', unit: '', okLo: 0.9, okHi: 1.2, else: 'warn' }
+  };
   global.PPG_REGISTRY = PPG_REGISTRY;
   global.PpgRegistry = {
     REGISTRY: PPG_REGISTRY,
+    BANDS: PPG_BANDS,
     ALIAS: PPG_LABEL_ALIAS,
     idForLabel: idForLabel,
     badgeForLabel: badgeForLabel,
@@ -16094,12 +16113,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   //  loss is ≥ 5 samples (the host's 40 ms floor), while a healthy stream's steps are uniform to well
   //  under one period (Verity sensor-ns spread is ±370 ns on a 5.67 ms step), so nothing legitimate
   //  lands in between. O(n + beats) via a prefix count — no per-interval rescan.
-  /* MULTINIGHT-CORPUS-FINDINGS §2 — an interval series is ALTERNATING, not autonomic, when its
-     successive-difference dispersion exceeds its overall dispersion. Over a whole night that
-     ordering is impossible physiologically: rMSSD measures beat-to-beat change, sdnnRobust the
-     spread those beats live in, so rMSSD > sdnnRobust means consecutive intervals swing further
-     than the distribution they are drawn from — the signature of a detector emitting short/long
-     pairs (intermittent dicrotic-notch locking), not of a heart.
+  /* MULTINIGHT-CORPUS-FINDINGS §2 — the successive-difference dispersion of an interval series
+     exceeds its overall dispersion. rMSSD measures the beat-to-beat change, sdnnRobust the spread
+     those beats live in, so rMSSD > sdnnRobust means that consecutive intervals swing further than
+     the distribution they are drawn from.
+     #19018 (Tern #19037, #19776) — TWO CAUSES GIVE THIS ORDER, AND THE TEST CANNOT TELL WHICH. A
+     detector that emits short/long pairs (intermittent dicrotic-notch locking) gives it. Fast
+     breathing at a slow heart rate gives it too: clean synthetic records at 45 to 60 bpm with 15 to
+     20 breaths per minute read rMSSD above sdnnRobust with no detector error. The comment here said
+     that the order is impossible for a heart; that was wrong. The flag thus means "the short-term
+     value is not certain", and never "an artifact". A second LED does not decide it: noise that the
+     LEDs share reads as agreement (measured on synthetic records, #19776).
 
      Compared against `sdnnRobust` rather than `sdnn` on purpose: whole-record `sdnn` runs high on
      optical through SDANN/baseline-wander inflation, which would mask the very violation this
@@ -16640,6 +16664,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     return mask;
   }
+  const PPG_CVHR_MIN_REC_S = 90 * 60; // the overnight tier of `analyze`, the length the app note and the guide state
   function cvhrFromNN(nn, tt, activeSec, spansGap) {
     const N = nn.length;
     /* ── EVERY REFUSAL NAMES ITSELF, WITH THE QUANTITY AND THE BOUND (§∅, residue
@@ -20892,7 +20917,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         r1(td.rmssd) +
         ' ms exceeds sdnnRobust ' +
         r1(sdnnRobust) +
-        ' ms, which a whole night cannot do physiologically; the interval series is alternating (detector artifact, not autonomic tone) → whole-record short-term HRV unusable; use per-5-min epochs[] and prefer a chest-ECG leg'
+        ' ms. Two causes give this order: detector errors that alternate short and long intervals, or fast breathing at a slow heart rate. This test cannot tell which one → the whole-record short-term HRV is not certain; use per-5-min epochs[] and prefer a chest-ECG leg'
       : analyzablePct == null
         ? cleanBeatPct == null
           ? 'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %, so the whole-record short-term HRV has no population to rest on; use per-5-min epochs[] where any exist'
@@ -23424,14 +23449,23 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       // is NOT an AHI and never becomes one: the Integrator corroborates it and NAMES the source; the
       // ONLY published AHI stays OxyDex's ahiEst (§3.1 (b) owner decision). cvhrIndex=0 = none detected
       // (a real reading, not "absent"), so it is emitted verbatim, never nulled to a sentinel.
+      /* #19488 item 4 — THE SCREEN NEEDS THE OVERNIGHT TIER, AND THE EXPORT NOW SAYS SO. The app note
+         and the guide state that the CVHR screen needs 90 min. The only floor was 120 s, so a
+         4-minute record sent `cvhrIndex: 0` to the Integrator, and 0 reads as "none found". Below
+         the tier the published index is null with the reason. `cvhrEvents` stays: it is a count
+         over the record and makes no claim per hour. `analyze` keeps its own index for the app. */
+      const _cvTier = r.durSec >= PPG_CVHR_MIN_REC_S;
+      const _cvIdx = _cvTier && r.cvhrIndex != null ? r.cvhrIndex : null;
+      const _cvWhy =
+        !_cvTier && r.cvhrIndex != null ? 'record ' + Math.floor(r.durSec / 6) / 10 + ' min < ' + PPG_CVHR_MIN_REC_S / 60 + ' min — the CVHR screen needs the overnight tier' : r.cvhrReason;
       out.apnea = {
-        cvhrIndex: r.cvhrIndex != null ? r.cvhrIndex : null,
+        cvhrIndex: _cvIdx,
         cvhrEvents: r.cvhrEvents != null ? r.cvhrEvents : null,
         /* WHICH HOURS the index divided by (F3 port) — attached only when the index was computed, so
            a refusal carries no basis it does not have. The Integrator reads this block from BOTH
            nodes; without the denominator a consumer cannot tell a 5 /h from a 40 % covered night
            apart from a 5 /h from a clean one. */
-        ...(r.cvhrIndex != null && r.cvhrDenomSec > 0 ? { cvhrHours: +(r.cvhrDenomSec / 3600).toFixed(2) } : {}),
+        ...(_cvIdx != null && r.cvhrDenomSec > 0 ? { cvhrHours: +(r.cvhrDenomSec / 3600).toFixed(2) } : {}),
         /* 🔴 AND WHY, WHEN THERE IS NO INDEX. Naming the guards is inert without this line: `analyze`
            carries `cvhrReason`, and this block — the one the Integrator actually reads
            (`json.apnea.cvhrIndex`) — did not forward it, so every refusal reached a consumer as a bare
@@ -23439,7 +23473,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            index is null carried NO reason for that reason, not because the guard was silent. Same
            condition as `cvhrHours` above and for the same reason — attached only when it applies, so a
            night with an index carries no field it does not need. */
-        ...(r.cvhrIndex == null && r.cvhrReason ? { cvhrReason: r.cvhrReason } : {}),
+        ...(_cvIdx == null && _cvWhy ? { cvhrReason: _cvWhy } : {}),
         cvhrMethod: 'CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)',
         cvhrTier: 'emerging'
       };
@@ -26974,6 +27008,15 @@ __exports.PPGUI = window.PPGUI;
   function gradeHold(r) {
     return r && r.tier === 'ultra-short' ? 'needs ≥5 min' : null;
   }
+  /* ONE LIMIT PAIR FOR SDNN, from the band table of the registry. The hero, the bench card, the KPI
+     tile and the table row call this. An absent value or an absent table gives 'neutral': no grade
+     is better than a grade from a limit that this file would have to repeat. */
+  function sdnnBand(v) {
+    const reg = global.PpgRegistry;
+    const b = reg && reg.BANDS ? reg.BANDS.sdnn : null;
+    if (!b || !Number.isFinite(v)) return 'neutral';
+    return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : b.else;
+  }
   /* THE SDNN GRADE READS THE BASIS THE DSP PUBLISHES. `sdnnRobustBasis` is 'ungated-fallback' when
      fewer than 3 epochs pass the motion and LED gates, and then the median runs over every epoch.
      When rMSSD is refused on the same beats, or the record carries the low-confidence flag, the SDNN
@@ -27128,7 +27171,7 @@ __exports.PPGUI = window.PPGUI;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
       { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (hold || r.hrvLowConfidence || !r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
-      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
+      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
@@ -27249,7 +27292,7 @@ __exports.PPGUI = window.PPGUI;
             : `<span class="proj-badge proj-good">validated</span></div>`) +
       `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
-      f('SDNN', sdHold || 'norm 50–100 ms', sd, 'ms', sdHold ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +
+      f('SDNN', sdHold || 'norm 50–100 ms', sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
       f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', axisHold || sd1 == null ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
       f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
       `</div>` +
@@ -27366,7 +27409,7 @@ __exports.PPGUI = window.PPGUI;
     }
   }
 
-  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand, rateBad, restingHold, gradeHold, sdnnGrade, settleCut, durText };
+  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand, rateBad, restingHold, gradeHold, sdnnGrade, sdnnBand, settleCut, durText };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
 </script>
@@ -30099,7 +30142,8 @@ const { PPGUI } = __require('ppgdex-render.js');
       {
         l: 'Pulse HR',
         v: Number.isFinite(r.dispHr) ? r.dispHr + 'bpm' : '—',
-        sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'mean',
+        /* #19528 L3: a record with no beat prints the cause that the DSP names, not a bare dash. */
+        sub: !Number.isFinite(r.dispHr) && r.nBeatsReason ? r.nBeatsReason : r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'mean',
         s: Number.isFinite(r.dispHr) ? hrStat(r.dispHr) : 'neutral'
       },
       {
@@ -30121,7 +30165,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         l: 'SDNN',
         v: Number.isFinite(sdV) ? sdV + 'ms' : '—',
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        s: sdG.hold ? 'neutral' : sc(sdV, 50, 30)
+        s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
       { l: 'Perfusion Idx', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + '%', sub: pb.why ? 'AC/DC · ' + pb.why : 'AC/DC · contact', s: pb.sev },
       {
@@ -30178,7 +30222,12 @@ const { PPGUI } = __require('ppgdex-render.js');
       items.push({
         l: 'PPI fiducials',
         v: r.ppiAgreementPct + '%',
-        sub: (r.ppiSpine ? r.ppiSpine + ' spine' : 'foot vs peak') + (r.ppiCorrFootPct != null && r.ppiCorrPeakPct != null ? ' · ' + r.ppiCorrFootPct + '/' + r.ppiCorrPeakPct + '% fixed' : ''),
+        /* #19528 L1 — the number is a ratio of two MEDIANS (foot intervals against peak intervals).
+           It reads 99 when the peak moves 40 ms beat to beat, so it makes no claim about each beat. */
+        sub:
+          'agreement of the medians · ' +
+          (r.ppiSpine ? r.ppiSpine + ' spine' : 'foot vs peak') +
+          (r.ppiCorrFootPct != null && r.ppiCorrPeakPct != null ? ' · ' + r.ppiCorrFootPct + '/' + r.ppiCorrPeakPct + '% fixed' : ''),
         /* Thresholds mirror ECGDex's self-vs-device bands (within-a-few-% = good). Two fiducials on
            the SAME beats should agree far better than two devices do; anything under 90 % means the
            optical waveform is ambiguous enough that foot and peak found different beats. */
@@ -30673,7 +30722,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         r.sdnnRobust != null ? r.sdnnRobust : r.sdnn,
         'ms',
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        sdG.hold ? '' : sc(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn, 50, 30)
+        sdG.hold ? '' : window.PPGProfile.sdnnBand(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn)
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
          this row printed a pill for the same number. */
