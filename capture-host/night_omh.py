@@ -19,6 +19,7 @@
 # 4. AN R-R INTERVAL IS PLACED BY ITS ARRIVAL. One notification carries several intervals under one receive
 #    stamp. The last one ends at the stamp and each earlier one ends where the next begins. Radio delay
 #    stays in these times, so take beat timing from the interval values and not from the stamps.
+#    An interval before a lost one in its notification has no known end: the manifest counts it `unplaced`.
 #
 # Run it off the capture box or in daytime. It writes only under --out, never into the night folder.
 from __future__ import annotations
@@ -27,6 +28,7 @@ import argparse
 import datetime
 import hashlib
 import json
+import math
 import os
 import pathlib
 import re
@@ -95,51 +97,67 @@ def iso(t_ms: float, offset_min: int) -> str:
     return t.isoformat(timespec="milliseconds")
 
 
-def read_measures(path: str, lay: Layout) -> tuple[list[list[tuple[int, int]]], list[Counter], int] | None:
-    """([(floating ms, value)] of each measure, its absent and unreadable cells, the data rows), or None
-    when the header is not this layout."""
-    got: list[list[tuple[int, int]]] = [[] for _ in lay.measures]
-    lost: list[Counter] = [Counter() for _ in lay.measures]
-    rows = 0
-    lines = [raw.decode() for raw in pathlib.Path(path).read_bytes().splitlines()]
+def interval_ends(rows: list[tuple[float | None, int | None]]) -> list[float | None]:
+    """The end of each R-R interval: back from the receive stamp that a notification's intervals share.
+    A lost interval (None) has an unknown length, so each interval before it in the notification has no
+    known end. A lost row with no stamp can belong to the notification before it, and counts as if it does."""
+    ends: list[float | None] = []
+    stamp: float | None
+    start: float | None
+    stamp = start = math.inf
+    for t, v in reversed(rows):
+        end = start if stamp in (t, None) else t
+        ends.append(end)
+        stamp, start = t, None if v is None or end is None else end - v
+    return ends[::-1]
+
+
+def read_measures(path: str, lay: Layout) -> tuple[list[list[tuple]], list[Counter], int] | None:
+    """([(floating ms of the row, value, floating ms of the reading)] of each measure, its cells that give no
+    measure, the data rows), or None when the header is not this layout."""
+    # a byte that is no UTF-8 spoils its own cell, and not the file
+    lines = [raw.decode(errors="replace") for raw in pathlib.Path(path).read_bytes().splitlines()]
     if not lines or lines[0] != lay.head:
         return None
     width = lay.head.count(lay.sep) + 1
-    for line in lines[1:]:
-        if line.startswith("#"):
-            continue
-        rows += 1
-        cells = line.split(lay.sep)
-        t = lay.stamp(cells[0]) if len(cells) == width else None
-        for mz, points, gone in zip(lay.measures, got, lost):
+    table = [line.split(lay.sep) for line in lines[1:] if not line.startswith("#")]
+    stamps = [lay.stamp(cells[0]) if len(cells) == width else None for cells in table]
+    got: list[list[tuple]] = []
+    lost: list[Counter] = []
+    for mz in lay.measures:
+        gone: Counter = Counter()
+        rows: list[tuple[float | None, int | None]] = []
+        for t, cells in zip(stamps, table):
+            v = None
             if t is None:
                 gone["unreadable"] += 1
             elif not cells[mz.column]:
                 gone["absent"] += 1
             elif re.fullmatch(r"[0-9]{1,5}", cells[mz.column]) and 0 < int(cells[mz.column]) <= mz.top:
-                points.append((t, int(cells[mz.column])))
+                v = int(cells[mz.column])
             else:
                 gone["unreadable"] += 1
-    return got, lost, rows
-
-
-def interval_ends(points: list[tuple[int, int]]) -> list[int]:
-    """The end of each R-R interval: back from the receive stamp that a notification's intervals share."""
-    ends = [t for t, _v in points]
-    for i in range(len(points) - 2, -1, -1):
-        if points[i][0] == points[i + 1][0]:
-            ends[i] = ends[i + 1] - points[i + 1][1]
-    return ends
+            rows.append((t, v))
+        points = []
+        for (t, v), end in zip(rows, interval_ends(rows) if mz is RR else stamps):
+            if v is None:
+                continue
+            if end is None:
+                gone["unplaced"] += 1
+            else:
+                points.append((t, v, end))
+        got.append(points)
+        lost.append(gone)
+    return got, lost, len(table)
 
 
 def bodies(mz: Measure, points, offset_min: int):
-    if mz is RR:
-        for end, (_t, v) in zip(interval_ends(points), points):
+    for _t, v, end in points:
+        if mz is RR:
             span = {"end_date_time": iso(end, offset_min), "duration": {"value": v, "unit": "ms"}}
             yield {**mz.body(v), "effective_time_frame": {"time_interval": span}}
-    else:
-        for t, v in points:
-            yield {**mz.body(v), "effective_time_frame": {"date_time": iso(t, offset_min)}}
+        else:
+            yield {**mz.body(v), "effective_time_frame": {"date_time": iso(end, offset_min)}}
 
 
 def write_series(path: str, header: dict, measures) -> None:

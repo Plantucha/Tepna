@@ -133,6 +133,42 @@ def test_one_notification_alone_still_ends_at_its_stamp():
     assert N.interval_ends([(5000, 800), (5000, 900)]) == [4100, 5000]
 
 
+@pytest.mark.parametrize(
+    "cells,ends,counts",
+    [
+        (("800", "", "810"), ["01.000"], {"absent": 1, "unplaced": 1}),
+        (("800", "900", "x", "810"), ["01.000"], {"unreadable": 1, "unplaced": 2}),
+        (("", "800", "810"), ["00.190", "01.000"], {"absent": 1}),
+        (("800", "810", ""), [], {"absent": 1, "unplaced": 2}),
+    ],
+)
+def test_an_interval_before_a_lost_one_has_no_known_end(tmp_path, cells, ends, counts):
+    """The length of the lost interval is unknown. The next notification keeps its own stamp."""
+    rr = [f"2026-01-02T22:00:01.000;{c}" for c in cells] + ["2026-01-02T22:00:02.000;850"]
+    _code, docs = run(night(tmp_path, rr=rr), tmp_path)
+    spans = [b["effective_time_frame"]["time_interval"] for b in docs[f"{RRF}_rr-interval.json"]["body"]]
+    assert [x["end_date_time"] for x in spans] == [AT % e for e in (*ends, "02.000")]
+    f = docs["NIGHT-OMH.json"]["files"][0]
+    assert f["rows"] == len(rr) == len(spans) + sum(counts.values())
+    assert f["series"] == [
+        {"schema": "rr-interval", "file": f"{RRF}_rr-interval.json", "measures": len(spans), **counts}
+    ]
+
+
+def test_a_lost_row_with_no_stamp_can_belong_to_the_notification_before_it():
+    assert N.interval_ends([(1000, 700), (5000, 800), (None, None), (9000, 900)]) == [1000, None, None, 9000]
+
+
+def test_a_byte_that_is_no_text_spoils_one_row_and_no_other_file(tmp_path):
+    d = night(tmp_path, ["22:00:00 02/01/2026,97,58,0"])
+    rows = b"\n2026-01-02T22:00:01.000;900\n2026-01-02T22:00:02.000;8\xff\xfe\n2026-01-02T22:00:03.000;950\n"
+    (d / f"{RRF}.txt").write_bytes(N.RR_HEAD.encode() + rows)
+    code, docs = run(d, tmp_path)
+    assert code == 0 and len(docs) == 4
+    assert [b["rr_interval"]["value"] for b in docs[f"{RRF}_rr-interval.json"]["body"]] == [900, 950]
+    assert docs["NIGHT-OMH.json"]["files"][0]["series"][0]["unreadable"] == 1
+
+
 def test_only_the_ring_and_the_h10_intervals_are_read(tmp_path):
     d = night(tmp_path, rr=["2026-01-02T22:00:01.000;900"])
     for name in ("Polar_H10_T_1_HR.txt", "Polar_VeritySense_T_1_RR.txt", "Polar_VeritySense_T_1_PPI.txt"):
