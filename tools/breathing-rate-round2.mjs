@@ -176,9 +176,9 @@ export function stampRefusal(root = ROOT, exists = existsSync) {
   return null;
 }
 
-/** The files of `CODE` whose bytes are not the bytes of the pre-statement. */
-export function codeDrift(root = ROOT, read = readFileSync) {
-  return Object.entries(CODE)
+/** The files of `code` whose bytes are not the bytes of the pre-statement. The self-test gives a made-up table. */
+export function codeDrift(root = ROOT, read = readFileSync, code = CODE) {
+  return Object.entries(code)
     .filter(([f, want]) => sha(read(join(root, f))) !== want)
     .map(([f]) => f);
 }
@@ -207,17 +207,20 @@ function readHeader(path) {
 }
 
 export const PULSE_THREW = 'pulse-path-threw';
+export const ERR_CHARS = 60;
 /**
  * One record through the belts and the shipped pulse path. No figure leaves this function by name.
  * `rec.pleth` is the pulse channel, `null`, or a function that reads it. `estimate` is the shipped
  * analysis; the self-test replaces it. A throw of the belt path leaves this function, and the record
  * then has no reference. A throw of the pulse path does not: the record keeps its belt rate and is a
- * row with no rate, so line A counts it as a record with no answer.
+ * row with no rate, so line A counts it as a record with no answer. The row keeps the first 60
+ * characters of that throw in `err`, so a fault of the tool does not look the same as a fault of the
+ * record. `err` is text for the counts of a full run. It is never a rate, and `--smoke` does not print it.
  */
 export function scoreRecord(ctx, rec, estimate = ppgEstimates) {
   const dur = Math.min(...rec.belts.map((b) => b.data.length / b.fs)),
     ref = recordReference(rec.belts[0], rec.belts[1], dur),
-    row = { ref: ref.rate, shipped: null, fresh: null, epochsWithRate: null, why: null };
+    row = { ref: ref.rate, shipped: null, fresh: null, epochsWithRate: null, why: null, err: null };
   try {
     const pleth = typeof rec.pleth === 'function' ? rec.pleth() : rec.pleth;
     if (!pleth) row.why = 'no-pulse-channel';
@@ -230,40 +233,61 @@ export function scoreRecord(ctx, rec, estimate = ppgEstimates) {
       row.epochsWithRate = m.n;
       row.why = m.reason;
     }
-  } catch {
+  } catch (e) {
     row.shipped = null;
     row.fresh = null;
     row.epochsWithRate = null;
     row.why = PULSE_THREW;
+    row.err = String(e && e.message).slice(0, ERR_CHARS);
   }
   return row;
 }
 
+/** Pure: the count of rows for each reason of no rate. A pulse path that threw has its text in the key. */
+export function noRateCounts(rows) {
+  const why = {};
+  for (const r of rows) {
+    if (!r.why) continue;
+    const k = r.why + (r.err ? ': ' + r.err : '');
+    why[k] = (why[k] || 0) + 1; // absence-ok: a tally starts at zero for a key not yet counted, never a measured value
+  }
+  return why;
+}
+
+/** Pure: the one line of `--smoke`. It holds counts only: no rate and no text of an error. */
+export function smokeLine(res) {
+  const threw = Object.values(res.refused).reduce((s, n) => s + n, 0);
+  return 'isleeps: ' + res.found + ' opened, ' + res.rows.length + ' read, ' + threw + ' with a belt path that threw. No rate and no error text is printed. No digest is checked.';
+}
+
+/** The readers of `runRound`. The self-test replaces each one, so it opens no file. */
+const IO = Object.freeze({ realm: makeStudyRealm, find: findFiles, header: readHeader, read: readFileSync, channel: edfChannel, score: scoreRecord });
+
 /** Read the set. With no limit each `.edf` file is hashed, so the digest covers all 97 files. */
-export function runRound(dir, { limit = Infinity, log = () => {} } = {}) {
-  const ctx = makeStudyRealm(),
+export function runRound(dir, { limit = Infinity, log = () => {}, io = IO } = {}) {
+  const ctx = io.realm(),
     rows = [],
     refused = {},
     sums = [],
-    all = findFiles(dir, /\.edf$/i);
+    all = io.find(dir, /\.edf$/i);
   let found = 0;
   for (const p of all) {
     if (found >= limit) break;
-    const hd = readHeader(p),
+    const hd = io.header(p),
       pick = (k) => (hd ? firstSignal(hd.signals, ISLEEPS_LABELS[k]) : null),
       [t, a, g] = ['thorax', 'abdomen', 'pleth'].map(pick);
-    const buf = readFileSync(p);
+    const buf = io.read(p);
     sums.push([relative(dir, p), sha(buf)]);
     /* 90 of 97 files hold two belts. The other seven are not eligible, by their header. */
     if (!t || !a) continue;
     found++;
     const t0 = Date.now();
     try {
-      const ch = (s) => edfChannel(buf, hd, s);
-      rows.push(scoreRecord(ctx, { belts: [ch(t), ch(a)], pleth: g ? () => ch(g) : null }));
+      const ch = (s) => io.channel(buf, hd, s);
+      rows.push(io.score(ctx, { belts: [ch(t), ch(a)], pleth: g ? () => ch(g) : null }));
     } catch (e) {
       /* Only the belt path can throw here. The record has no reference, so it is no row. */
-      const k = 'the belt path threw: ' + String(e && e.message).slice(0, 60);
+      const k = 'the belt path threw: ' + String(e && e.message).slice(0, ERR_CHARS);
       refused[k] = (refused[k] || 0) + 1; // absence-ok: a tally starts at zero for a key not yet counted, never a measured value
     }
     log('isleeps ' + found + ': ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
@@ -350,6 +374,11 @@ export function selftest() {
   ok(/sectigo/.test(stampRefusal('/x', (f) => !/sectigo/.test(f))), 'one stamp is not enough');
   const good = (p) => (p.endsWith('ppgdex-dsp.js') ? 'dsp' : 'tool');
   ok(codeDrift('/x', good).length === 2, 'different code is named, file by file');
+  const table = { 'a.js': sha('bytes of a'), 'b.js': sha('bytes of b') },
+    oneRight = (p) => (p.endsWith('a.js') ? 'bytes of a' : 'other bytes'),
+    bothRight = (p) => (p.endsWith('a.js') ? 'bytes of a' : 'bytes of b');
+  ok(JSON.stringify(codeDrift('/x', oneRight, table)) === '["b.js"]', 'a file with the right bytes is not named, and the other file is');
+  ok(codeDrift('/x', bothRight, table).length === 0, 'the code of the pre-statement gives no name');
 
   const de = describe([
     { fresh: 9.06, epochsWithRate: 20 },
@@ -384,6 +413,55 @@ export function selftest() {
     beltThrew = true;
   }
   ok(beltThrew, 'a belt path that throws leaves the function, so the record is no row');
+  ok(r0.err === null && r1.err === 'made-up' && r2.err === 'made-up', 'a pulse path that throws keeps the text of its error in the row');
+  const long = 'e'.repeat(ERR_CHARS + 30),
+    nr = noRateCounts([r0, r1, r2, { why: NO_RATE, err: null }, { why: PULSE_THREW, err: long.slice(0, ERR_CHARS) }]);
+  ok(
+    nr[PULSE_THREW + ': made-up'] === 2 && nr[NO_RATE] === 1 && nr[PULSE_THREW + ': ' + 'e'.repeat(ERR_CHARS)] === 1 && Object.keys(nr).length === 3,
+    'the counts of no rate name the error of a pulse path, and a row with a rate is in no count'
+  );
+  const longThrow = scoreRecord(null, { belts, pleth: pulse }, () => {
+    throw new Error(long);
+  });
+  ok(longThrow.err.length === ERR_CHARS, 'the row keeps 60 characters of a long error and no more');
+
+  /* runRound on made-up files: five names, three with two belts, one with one belt, one with no header. */
+  const sig = (...labels) => ({ signals: labels.map((label) => ({ label })) }),
+    heads = { 'a.edf': sig('Thorax', 'Abdomen', 'Pleth'), 'b.edf': sig('RIP Thorax', 'RIP Abdomen'), 'c.edf': sig('Thorax', 'Pleth'), 'd.edf': null, 'e.edf': sig('Thorax', 'Abdomen') },
+    name = (p) => p.slice(p.lastIndexOf('/') + 1),
+    opened = [],
+    io = {
+      realm: () => null,
+      find: () => Object.keys(heads).map((n) => '/set/' + n),
+      header: (p) => heads[name(p)],
+      read: (p) => (opened.push(name(p)), Buffer.from('bytes of ' + name(p))),
+      channel: (buf, hd, s) => {
+        if (String(buf) === 'bytes of e.edf') throw new Error('short file');
+        return s.label;
+      },
+      score: (ctx, rec) => {
+        if (rec.belts[0] === 'RIP Thorax') throw new Error(long);
+        return { ref: 15, shipped: null, fresh: null, epochsWithRate: null, why: rec.pleth ? null : 'no-pulse-channel', err: null };
+      }
+    };
+  const full = runRound('/set', { io }),
+    wantSums = Object.keys(heads).map((n) => [n, sha('bytes of ' + n)]);
+  ok(full.found === 3 && full.rows.length === 1 && full.rows[0].why === null, 'the count of records is the count of files with two belts, and a record whose belt path throws is no row');
+  ok(
+    full.refused['the belt path threw: ' + 'e'.repeat(ERR_CHARS)] === 1 && full.refused['the belt path threw: short file'] === 1 && Object.keys(full.refused).length === 2,
+    'each throw of the belt path is in the count of records with no reference, with 60 characters of its text'
+  );
+  ok(full.files === 5 && full.digest === setDigest(wantSums) && opened.length === 5, 'a full read hashes each file, also a file with one belt or with no header');
+  opened.length = 0;
+  const part = runRound('/set', { limit: 1, io });
+  ok(
+    part.found === 1 && part.rows.length === 1 && part.files === null && part.digest === null && opened.join() === 'a.edf',
+    'a limit stops the read after that count of records and gives no digest and no file count'
+  );
+  const noPulse = runRound('/set', { io: { ...io, header: () => sig('Thorax', 'Abdomen') } });
+  ok(noPulse.rows.every((r) => r.why === 'no-pulse-channel') && noPulse.found === 5, 'a record with no pulse channel is a row with its reason');
+  const line = smokeLine(full);
+  ok(/^isleeps: 3 opened, 1 read, 2 with a belt path that threw\./.test(line) && !/short file|eee/.test(line), 'the smoke line holds counts and no text of an error');
   const holed = agreement([...better.slice(0, 80).map((r) => ({ ref: r.ref, est: r.fresh })), ...Array.from({ length: 10 }, () => ({ ref: r0.ref, est: r1.fresh }))], SEED, 100);
   ok(holed.withReference === 90 && holed.n === 80 && Math.abs(holed.answeredPct - (100 * 80) / 90) < 1e-9, 'line A counts a row with no rate as a record with no answer');
   const v = verdictSample();
@@ -444,14 +522,13 @@ function main(argv) {
   }
   const { res, files, moved } = withPopulation({ isleeps: dir }, () => runRound(dir, { limit, log: (m) => console.error('  ' + m) }));
   if (has('--smoke')) {
-    console.log('isleeps: ' + res.found + ' opened, ' + res.rows.length + ' read, refused ' + JSON.stringify(res.refused) + '. No rate is printed. No digest is checked.');
+    console.log(smokeLine(res));
     return 0;
   }
   const guard = runGuard({ moved, files: res.files, digest: res.digest, found: res.found }),
     j = judgeRound(res.rows, { guard }),
     v = verdictObject(j, j.fresh.n),
-    why = {};
-  for (const r of res.rows) if (r.why) why[r.why] = (why[r.why] || 0) + 1; // absence-ok: a tally starts at zero for a key not yet counted, never a measured value
+    why = noRateCounts(res.rows);
   const counts = { found: res.found, read: res.rows.length, refused: res.refused, noRate: why, files: res.files, digest: res.digest, population: files },
     extra = describe(res.rows);
   if (json)
