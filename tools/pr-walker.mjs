@@ -87,6 +87,7 @@ import { isCliEntry } from './argv-guard.mjs';
 import { JUNIOR_SUFFIXES, NOTE_BIRDS, RIG_BIRDS, SUFFIX_BIRDS } from './fleet-names.mjs';
 import { REGEN_BRANCH_PREFIX } from './pr-compliance.mjs';
 import { classify as classifyPath, generatedSet, isBuildOutput, rebuildAdvice } from './rebase-safe.mjs';
+import { requiredChecks } from './required-contexts.mjs';
 
 const ManifestGate = createRequire(import.meta.url)('../manifest-gate.js');
 
@@ -475,25 +476,23 @@ export function plan(classified, state, ctx) {
 const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'], ...opts });
 const gh = (args, opts) => sh('gh', args, opts);
 
-function requiredRule() {
+const liveRules = () => {
   const repo = gh(['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']).trim();
-  const rules = JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
-  return rules.find((x) => x.type === 'required_status_checks');
-}
+  return JSON.parse(gh(['api', `repos/${repo}/rules/branches/main`]));
+};
 
-export function requiredContexts() {
+export function requiredContexts(rules = liveRules) {
   try {
-    return (requiredRule()?.parameters?.required_status_checks || []).map((c) => c.context);
+    return requiredChecks(rules()).contexts;
   } catch {
     return [];
   }
 }
 
 /* true or false from the ruleset; null when unreadable, which plan() reads as strict. */
-export function strictPolicy() {
+export function strictPolicy(rules = liveRules) {
   try {
-    const v = requiredRule()?.parameters?.strict_required_status_checks_policy;
-    return typeof v === 'boolean' ? v : null;
+    return requiredChecks(rules()).strict;
   } catch {
     return null;
   }
@@ -2795,6 +2794,34 @@ function selftest() {
     eq(planOwnerNotes(freshAlerts([red(11)], [{ ...R[0], headSha: 'new' }], f1.seen).fresh, R).length, 1, 'note: a new head posts again');
     eq(ownerNoteText(on[0]).startsWith('#11 needs you (red) on head abc123456'), true, 'note: the text names the PR, kind and head');
     eq(classify({ number: 1, bird: 'heron', checks: [] }, []).bird, 'heron', 'note: classify keeps the author');
+  }
+  {
+    /* Two rulesets on one branch give two rules. The walker holds a PR on the checks of both. */
+    const rule = (names, strict) => ({
+      type: 'required_status_checks',
+      parameters: { required_status_checks: names.map((context) => ({ context })), ...(strict === undefined ? {} : { strict_required_status_checks_policy: strict }) }
+    });
+    const two = () => [rule(['test', 'biome'], false), { type: 'deletion' }, rule(['biome', 'secret-scan'], true)];
+    eq(requiredContexts(two).join(','), 'test,biome,secret-scan', 'required: the contexts of both rules are read, each one time');
+    eq(strictPolicy(two), true, 'required: one strict rule makes the branch strict');
+    eq(
+      strictPolicy(() => two().reverse()),
+      true,
+      'required: the order of the rules does not decide strict'
+    );
+    eq(
+      strictPolicy(() => [rule(['test'], false)]),
+      false,
+      'required: a stated false stays false'
+    );
+    eq(
+      strictPolicy(() => [rule(['test'])]),
+      null,
+      'required: a policy that no rule states is null'
+    );
+    const broken = () => [rule(['test'], false), { type: 'required_status_checks' }];
+    eq(requiredContexts(broken).length, 0, 'required: a rule with no list is unreadable, so the mirror answers');
+    eq(strictPolicy(broken), null, 'required: strict is null on an unreadable rule');
   }
   console.log(`all ${ran} selftests passed`);
 }
