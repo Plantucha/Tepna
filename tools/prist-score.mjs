@@ -45,8 +45,9 @@
  *   e · "The marks of expert 1 that start after 1,000 s" reads the raw list, before the merge.
  *   f · The second set with the removed marks as FN adds each removed mark to the FN count. It runs
  *       no new match, so no removed mark can turn an FP into a TP.
- *   g · An EDF with one signal gives that signal. An EDF with more signals gives the one label that
- *       holds the site of the PDF (C3 or CZ); none or two is a refusal.
+ *   g · The channel is the signal whose whole label is the name in the stamped text: C3-A1 for
+ *       excerpts 1 and 3, CZ-A1 for the other six. Case and outer spaces do not count. No such label,
+ *       or two of them, is a refusal. Note 2 gives this reading; it replaces reading g of note 1.
  *   h · A closed file gets its size and no digest. The text asks for the digest of each unpacked
  *       file, and it also closes some of these files. The closed list wins (Tern #21571).
  *
@@ -92,8 +93,8 @@ export const ARCHIVE = 'DatabaseSpindles.rar';
 export const EXCERPTS = [1, 2, 3, 4, 5, 6, 7, 8];
 /** The sample rate of each excerpt (PDF pp. 19 and 20). */
 export const RATE = Object.freeze({ 1: 100, 2: 200, 3: 50, 4: 200, 5: 200, 6: 200, 7: 200, 8: 200 });
-/** The site of the channel that the experts scored (PDF pp. 19 and 20). */
-export const SITE = Object.freeze({ 1: 'C3', 2: 'CZ', 3: 'C3', 4: 'CZ', 5: 'CZ', 6: 'CZ', 7: 'CZ', 8: 'CZ' });
+/** The label of the channel that the experts scored (PDF pp. 19 and 20). */
+export const CHANNEL = Object.freeze({ 1: 'C3-A1', 2: 'CZ-A1', 3: 'C3-A1', 4: 'CZ-A1', 5: 'CZ-A1', 6: 'CZ-A1', 7: 'CZ-A1', 8: 'CZ-A1' });
 /** Expert 2 scored excerpts 1 to 6 only (PDF p. 19). */
 export const EXPERT2 = [1, 2, 3, 4, 5, 6];
 export const FS_FLOOR = 40;
@@ -826,7 +827,13 @@ export function selftest({ log = (line) => console.log(line) } = {}) {
   };
   const near = (a, b, eps = 5e-5) => a != null && Math.abs(a - b) < eps;
   const rlm = realm();
-  ok('code under test: the tree holds the stamped digest of eegdex-dsp.js', codeCheck(join(ROOT, DSP_FILE)) === null);
+  // A later edit of eegdex-dsp.js on main is legal: the run reads the merge commit that the note names, and a run on a
+  // moved digest refuses. So the tree has two legal states here, and an absent file is still a failure.
+  const treeState = codeCheck(join(ROOT, DSP_FILE));
+  ok(
+    `code under test: eegdex-dsp.js holds the stamped digest, or the check refuses it as moved (found: ${treeState ?? 'the stamped digest'})`,
+    treeState === null || treeState === 'code-under-test-digest-moved'
+  );
 
   /* the shipped rule on made-up bursts */
   const one = (marks1, o = {}) => runStudy(rlm, [synthExcerpt(7, { marks1, marks2: null, ...o })]).rows[0];
@@ -1043,8 +1050,64 @@ export function selftest({ log = (line) => console.log(line) } = {}) {
     refusedWith(() => unpack(NOPE + '/a', NOPE + '/a/set'), 'unpack-target-inside-the-archive-dir')
   );
 
+  /* the channel, through the EDF reader of the repository, on made-up files */
+  const chan = (labels, n = 2) => pickChannel(rlm.CpapEdf.readEDF(synthEdf(labels, RATE[n])).signals, n);
+  ok('channel: CZ-A1 beside CZ2-A1 gives CZ-A1, in each order', chan(['FP1-A1', 'CZ2-A1', 'CZ-A1']) === 'CZ-A1' && chan(['CZ-A1', 'CZ2-A1', 'O1-A1']) === 'CZ-A1');
+  ok('channel: case and outer spaces do not count', chan(['FP1-A1', ' cz-a1']) === 'cz-a1');
+  ok(
+    'channel: two signals with the exact label are a refusal',
+    refusedWith(() => chan(['CZ-A1', 'FP1-A1', 'CZ-A1']), 'central-channel-not-one')
+  );
+  ok(
+    'channel: a header without the exact label is a refusal, also with one signal',
+    refusedWith(() => chan(['FP1-A1', 'CZ2-A1']), 'central-channel-not-one') &&
+      refusedWith(() => chan(['CZ2-A1']), 'central-channel-not-one') &&
+      refusedWith(() => chan(['CZ-A1'], 1), 'central-channel-not-one')
+  );
+  ok(
+    'channel: the reader takes the samples and the rate of the named signal at 100, 200 and 50 Hz',
+    [1, 2, 3].every((n) => {
+      const buf = synthEdf(['FP1-A1', 'CZ2-A1', CHANNEL[n]], RATE[n]);
+      const res = rlm.EEGDSP.ingestEDF(buf, { channel: pickChannel(rlm.CpapEdf.readEDF(buf).signals, n) });
+      return res.ok && res.fs === RATE[n] && res.channel === CHANNEL[n] && Math.abs(res.samples[0] - 3) < 0.01;
+    })
+  );
+
   log(bad ? `✗ ${bad} of ${all} selftests failed` : `all ${all} selftests passed`);
   return bad ? 1 : 0;
+}
+
+/** A made-up EDF of 60 s. Signal k (from 1) holds the constant k, so a wrong pick shows in the samples. */
+function synthEdf(labels, fs, sec = 60) {
+  const ns = labels.length;
+  const pad = (v, w) => String(v).padEnd(w).slice(0, w);
+  const each = (v, w) => labels.map((l, i) => pad(typeof v === 'function' ? v(l, i) : v, w)).join('');
+  const head =
+    pad('0', 8) +
+    pad('made-up', 80) +
+    pad('made-up', 80) +
+    '01.01.00' +
+    '00.00.00' +
+    pad(256 * (ns + 1), 8) +
+    pad('', 44) +
+    pad(sec, 8) +
+    pad(1, 8) +
+    pad(ns, 4) +
+    each((l) => l, 16) +
+    each('', 80) +
+    each('uV', 8) +
+    each(-3276.8, 8) +
+    each(3276.7, 8) +
+    each(-32768, 8) +
+    each(32767, 8) +
+    each('', 80) +
+    each(fs, 8) +
+    each('', 32);
+  const buf = Buffer.alloc(head.length + 2 * ns * fs * sec);
+  buf.write(head, 'latin1');
+  let o = head.length;
+  for (let t = 0; t < sec; t++) for (let k = 1; k <= ns; k++) for (let i = 0; i < fs; i++) o = buf.writeInt16LE(k * 10, o);
+  return toArrayBuffer(buf);
 }
 
 const BURSTS30 = Array.from({ length: 30 }, (_, i) => 30 + i * 55);
@@ -1116,11 +1179,15 @@ const NAME_RE = {
 };
 
 function pickChannel(edfSignals, n) {
-  const labels = Object.keys(edfSignals);
-  if (labels.length === 1) return labels[0];
-  const site = SITE[n].toLowerCase();
-  const hits = labels.filter((l) => l.toLowerCase().replace(/\s+/g, '').includes(site));
-  if (hits.length !== 1) refuse('central-channel-not-one', 'excerpt ' + n);
+  const want = CHANNEL[n].toLowerCase();
+  // `readEDF` keys a second signal with the same label as `<label> #2`. Without this step two equal labels read as one.
+  const bare = (l) =>
+    l
+      .replace(/ #\d+$/, '')
+      .trim()
+      .toLowerCase();
+  const hits = Object.keys(edfSignals).filter((l) => bare(l) === want);
+  if (hits.length !== 1) refuse('central-channel-not-one', 'excerpt ' + n + ': ' + hits.length + ' signals have the label ' + CHANNEL[n]);
   return hits[0];
 }
 
