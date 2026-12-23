@@ -2464,6 +2464,40 @@
         "PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "3.14.0",
+      "date": "2026-12-23",
+      "bump": "minor",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "078657ee946a",
+        "OxyDex": "a118f4278170",
+        "PulseDex": "adf43dbc7ba7",
+        "GlucoDex": "c91ba7652f0f",
+        "PpgDex": "88d28bfa68f8",
+        "HRVDex": "316c1ddfe89f",
+        "CPAPDex": "738ad8a94925",
+        "Integrator": "cd66dd2a03c5",
+        "MotionDex": "f1227e1e8f0c",
+        "EEGDex": "7d78dd93b417"
+      },
+      "briefs": [
+        "COMBINATOR-2026-11-14-BRIEF.md",
+        "INTEGRATOR-COMPARATORS-2026-10-18-BRIEF.md",
+        "GENERATED-OUT-OF-PRS-2026-10-20-BRIEF.md",
+        "CPAP-ACQUISITION-HARDENING-AUDIT-2026-08-23-BRIEF.md",
+        "MUTATION-PIPELINE-INTEGRITY-2026-08-24-BRIEF.md",
+        "API-LANE-FINDINGS-2026-10-13-BRIEF.md",
+        "O2RING-POWER-AWARE-BLE-LIFECYCLE-2026-09-05-BRIEF.md",
+        "PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md",
+        "DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md",
+        "INTEGRATOR-THREE-CORNERED-HAT-FOLLOWUPS-II-2026-07-04-BRIEF.md",
+        "DESIGN-TOKENS-2026-10-11-BRIEF.md",
+        "VERDICT-CONTRACT-2026-09-21-BRIEF.md",
+        "FIXTURE-VERIFICATION-GATE-2026-07-14-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }

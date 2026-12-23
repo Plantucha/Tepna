@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a5e71b0e42a4" data-compute-hash="faa8abe1dac4">
+<html lang="en" data-manifest-hash="078657ee946a" data-compute-hash="de702b716adc">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,10 +10,10 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9FBC64Tt6HyObSja9EHrMFy+FypEeLWIa4gXX0Q+WnI=' 'sha256-A3ba15NwnddmN8jHrdyem3FeStOjK6JtUlhdMXCwX00=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-i6nS8ZQ9ycQ2e/iZgY9u0C0JmyB3GvZQBl+f9hk9Pus=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nEb3HA4pfysDssSfGn35URGWntGJlCPs5K51EM07sBk=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A3ba15NwnddmN8jHrdyem3FeStOjK6JtUlhdMXCwX00=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TuCCt1XWJH+BreaetDl9TEEVMSq72z2jbmnhH+5//xA=' 'sha256-XuM/T2iXwJaPgBE2PLje6XP7vxtPfv9dprDiEDt/dQU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dTGbE7sm9a/UfiAwBJVK5e3wqeQJUmryw75ZzMvanjU=' 'sha256-hktyOQizdicb49G5kJ4JXosnp1uIvl34ViezH/IGDxA=' 'sha256-i6nS8ZQ9ycQ2e/iZgY9u0C0JmyB3GvZQBl+f9hk9Pus=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oa26DznUF57g470+p6/HC6ljm5mpsygfFc7AH1FAdcQ=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-skamLVQDgXyBbuhrrhxOwyP+P2j2av7+RNdu65Z3y2I=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-whyd3jYxgf8rmH7vuiUDtVehTc9LkQLycosQG+8EbhQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
-<title>ECGDex — Raw ECG Analyzer · v3.13.0</title>
+<title>ECGDex — Raw ECG Analyzer · v3.14.0</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
 <style data-inline-src="licensing/dex-license.css">/*
  * dex-license.css — reusable Tepna license / attribution stamp styles
@@ -3091,7 +3091,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
       <div>
         <div class="logo-title">ECGDex</div>
-        <div class="logo-sub">v3.13.0 · Tepna</div>
+        <div class="logo-sub">v3.14.0 · Tepna</div>
       </div>
     </div>
     <hr class="sidebar-logo-rule">
@@ -3183,7 +3183,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   <main class="main-content">
     <div class="topbar">
       <div>
-        <div class="topbar-title">ECGDex <span class="version-badge">v3.13.0</span></div>
+        <div class="topbar-title">ECGDex <span class="version-badge">v3.14.0</span></div>
         <div class="page-sub">Raw ECG (130 Hz µV) → R-peaks → HRV · CVHR · sleep staging &middot; one signal, computed end-to-end, all local</div>
       </div>
       <div class="topbar-actions">
@@ -8393,6 +8393,17 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       depth: 'advanced',
       evidence: 'heuristic',
       cite: 'Respiration from chest-axis accelerometer FFT (0.15–0.45 Hz) — device-dependent surrogate. Against the 5-min breathing peak of the heart-rate spectrum over 45 real nights: median r 0.07, MAE 2.5 br/min, LoA −4…+7.5 br/min (docs/ECGDEX-RRACC-EDR-AGREEMENT-2026-09-01.md) — not cross-validated by the ECG. Heuristic since 2026-12-19: against a reference rate, a constant came closer than this method. Read it as a rough guide'
+    },
+    /* The id is the key in `validation.epochs.pts` of the export. The Integrator prints it (BI_EV in integrator-render.js holds a
+       copy of the tier). It is a fit: each minute takes the match with the smallest difference
+       (Tern #19968). */
+    absMs: {
+      label: 'Beat interval difference, ECG against firmware',
+      unit: 'ms',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Median difference between the ECG and firmware beat intervals of 5 minutes, each minute at the match with the smallest difference. No published method supports it, and a wrong match also gives a small value.'
     },
     /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
        Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
@@ -20761,6 +20772,76 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     }
     return bo == null ? null : { offset: bo, medianAbsMs: +bs.toFixed(2) };
   }
+  /* INTEGRATOR-COMPARATORS A3 — THE SAME COMPARISON OVER THE NIGHT, one point for each 5-minute epoch.
+     `alignFirmwareRR` fits one offset for the recording, so one lost beat slides every later pair. Here
+     each minute gets an offset of its own, among the device rows that the host received near it. A lost
+     beat then costs its own minute only.
+     The fit takes the offset with the smallest difference, so a printed difference is a LOWER bound.
+     An interval that the Malik gate replaced, or that spans a dropout, is not a measurement and gets no
+     pair. The device row keeps its raw value for the same reason.
+     ∅ An epoch with too few pairs has null differences and a reason, and it keeps both beat counts.
+     An epoch that the epoch engine refused keeps its place, with null values and the engine's reason.
+     A mask that is absent or has another length cannot say which intervals are measurements, so the
+     comparison refuses: `interval-mask-absent`. */
+  const RR_EPOCH_PIECE_SEC = 60;
+  const RR_EPOCH_PAD_MS = 8000; // the strap delivers a row about 2.5 s late, and the lag steps by seconds
+  const RR_EPOCH_CAP_MS = 100; // in the fit only: one wild pair must not choose the offset
+  const RR_EPOCH_MIN_SHARE = 0.6; // of the measured intervals of the minute, and of the epoch
+  function _rrPieceDiffs(self, dev) {
+    const need = Math.max(10, Math.ceil(RR_EPOCH_MIN_SHARE * self.filter((v) => v != null).length));
+    let best = null,
+      cost = Infinity;
+    for (let off = -self.length + 1; off < dev.length; off++) {
+      const d = [];
+      let c = 0;
+      for (let i = Math.max(0, -off); i < self.length && i + off < dev.length; i++) {
+        if (self[i] == null) continue;
+        const v = self[i] - dev[i + off];
+        d.push(v);
+        c += Math.min(RR_EPOCH_CAP_MS, Math.abs(v));
+      }
+      if (d.length < need || c / d.length >= cost) continue;
+      cost = c / d.length;
+      best = d;
+    }
+    return best;
+  }
+  function firmwareRREpochs(r) {
+    if (!r || r.t0Ms == null || !Array.isArray(r.epochs) || !r.deviceRR || !r.nn || !r.tt || r.tt.length !== r.nn.length) return null;
+    const dev = Array.from(r.deviceRR)
+      .filter((d) => d && Number.isFinite(d.tsMs) && Number.isFinite(d.rr))
+      .sort((a, b) => a.tsMs - b.tsMs);
+    if (!dev.length) return null;
+    const epochSec = 300;
+    const sampleMs = r.fs > 0 ? +(1000 / r.fs).toFixed(2) : null;
+    if ([r.nnCorrected, r.nnSpansGap].some((m) => !m || m.length !== r.nn.length)) return { epochSec, sampleMs, pts: [], reason: 'interval-mask-absent' };
+    const inside = (lo, hi) => dev.filter((d) => d.tsMs >= lo && d.tsMs < hi).map((d) => d.rr);
+    const mid = (a) => +median(a).toFixed(2);
+    const pts = r.epochs.map((e) => {
+      const tMs = ecgEpochMs(r, e);
+      let nSelf = 0,
+        d = [];
+      for (let s = e.startSec; s < e.startSec + epochSec; s += RR_EPOCH_PIECE_SEC) {
+        const self = [];
+        for (let i = 0; i < r.tt.length; i++) {
+          if (r.tt[i] < s || r.tt[i] >= s + RR_EPOCH_PIECE_SEC) continue;
+          // beat 0 has no interval of its own: the detector copies the next one into it
+          self.push(i === 0 || r.nnCorrected[i] || r.nnSpansGap[i] || !Number.isFinite(r.nn[i]) ? null : r.nn[i]);
+        }
+        nSelf += self.filter((v) => v != null).length;
+        const lo = r.t0Ms + s * 1000;
+        const got = _rrPieceDiffs(self, inside(lo - RR_EPOCH_PAD_MS, lo + RR_EPOCH_PIECE_SEC * 1000 + RR_EPOCH_PAD_MS));
+        if (got) d = d.concat(got);
+      }
+      const open = r.t0Ms + e.startSec * 1000;
+      const nDev = inside(open, open + epochSec * 1000).length;
+      const reason = !nDev && !nSelf ? 'no-interval-on-either-side' : !nDev ? 'no-firmware-interval' : !nSelf ? 'no-measured-interval' : d.length < RR_EPOCH_MIN_SHARE * nSelf ? 'too-few-pairs' : null;
+      return Object.assign({ tMs, nSelf, nDev, nPair: d.length, diffMs: reason ? null : mid(d), absMs: reason ? null : mid(d.map(Math.abs)) }, reason ? { reason } : {});
+    });
+    for (const e of r.epochsRefused || []) pts.push({ tMs: Math.round(r.t0Ms + e.tMin * 60000), nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, reason: e.reason });
+    pts.sort((a, b) => a.tMs - b.tMs);
+    return { epochSec, sampleMs, pts };
+  }
   function alignFirmwareRR(selfNN, deviceRR, opts) {
     /* THE RELATIVE TEST NEEDS AN ABSOLUTE FLOOR, or it calls sub-sample noise a defect. Two detectors
        reading the same ECG cannot disagree by less than the sampling interval in any meaningful sense —
@@ -22890,6 +22971,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     classifyMode,
     validateRR,
     alignFirmwareRR,
+    firmwareRREpochs,
     validateHR,
     /* §∅ — exported so the ORIGIN rule is pinnable. Reached only through `validateHR`, the
        fabricated origin is invisible: `validateHR` refuses below ten paired seconds and answers
@@ -26893,6 +26975,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       };
       /* ATTACHED ONLY WHEN NON-EMPTY, so a record without beats carries no field rather than an empty
          array a consumer would read as "measured, and flat" — and so existing fixtures stay inert. */
+      /* INTEGRATOR-COMPARATORS A3 — the firmware comparison over the night. Rich only, and only beside a
+         `validation` block, so an export with no `_RR.txt` keeps its bytes. */
+      const _rrEp = out.validation ? firmwareRREpochs(r) : null;
+      if (_rrEp) out.validation.epochs = _rrEp;
       if (r.nn && r.nn.length && r.tt && r.tt.length === r.nn.length) {
         out.timeseries.rr = {
           doc: "Per-beat RR intervals from SELF-COMPUTED, sub-sample-refined Pan-Tompkins R-peaks, Malik-corrected (the same series the app's ⬇ RR button writes). tSec[i] is the beat time in seconds from startEpochMs; ms[i] is the interval ENDING at that beat. Beat times are EXPLICIT, never reconstructed by cumulative sum: a dropout would otherwise be closed silently and every later beat shifted. Device firmware RR is deliberately NOT this series — the H10 _HR.txt is smoothed and under-states variance.",

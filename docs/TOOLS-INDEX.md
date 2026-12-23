@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**423 tools** · 422 with a purpose line · **1 without**
+**427 tools** · 426 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -43,6 +43,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`board-share.mjs`](../tools/board-share.mjs) | measure how much of Rule 0's top five the agent board takes, so the cap the owner deferred can be ordered on a reading rather than on a worry. |
 | [`board.mjs`](../tools/board.mjs) | THE FLEET BOARD — one static page that answers "what is happening and what is wrong". |
 | [`box-sample.mjs`](../tools/box-sample.mjs) | periodic resource sampler for a remote capture host. Answers OPERATIONAL-MATURITY-ROADMAP §13 ("measure rather than guess": BLE connection count, CPU, RAM, disk, load) by SAMPLING over… |
+| [`breathing-rate-round2.mjs`](../tools/breathing-rate-round2.mjs) | IS THE MEDIAN OF THE EPOCH RATES OF PPGDEX A BETTER RECORD RATE THAN THE RATE THAT PPGDEX SHIPS? |
 | [`breathing-rate-study.mjs`](../tools/breathing-rate-study.mjs) | DOES A BREATHING RATE THAT WE DERIVE FROM ECG OR PULSE AGREE WITH TWO EFFORT BELTS? |
 | [`breathing-source-score.mjs`](../tools/breathing-source-score.mjs) | WHICH BREATHING RATE AGREES WITH THE BREATHS OF THE CPAP FLOW, one source at a time? |
 | [`brief-gaps.mjs`](../tools/brief-gaps.mjs) | a text-network gap detector over the briefs node tools/brief-gaps.mjs # ranked reading list + verdict node tools/brief-gaps.mjs --json # the verdict alone node tools/brief-gaps.mjs… |
@@ -102,6 +103,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`detector-change-advisory.mjs`](../tools/detector-change-advisory.mjs) | ROUTE THE COMMON-MODE PROTOCOL TO A DIFF THAT TOUCHES A DETECTOR. |
 | [`device-stability.mjs`](../tools/device-stability.mjs) | PER-DEVICE TIMING STABILITY, measured against the capture host. |
 | [`differentiator.mjs`](../tools/differentiator.mjs) | WHICH NIGHTLY FIGURE CHANGED LAST NIGHT? Each night gets its own verdict files, and no tool watched the SERIES of them. |
+| [`display-census.mjs`](../tools/display-census.mjs) | DOES A PAGE AGREE WITH ITSELF? — six mechanical checks over what a node PRINTS. |
 | [`doc-search-audit.mjs`](../tools/doc-search-audit.mjs) | WHO IS USING THE SEMANTIC SEARCH — the per-session query stamps, counted (rule 0's audit). |
 | [`doc-search.mjs`](../tools/doc-search.mjs) | "HAS THIS ALREADY BEEN DECIDED?" OVER 460+ DOCUMENTS CLAUDE.md records this failure repeatedly and by name: four sessions independently proposing a fix the repo had already measured… |
 | [`docs-constants.mjs`](../tools/docs-constants.mjs) | CLAUDE.md states numeric claims about the code. When the code changes and the doc doesn't (or vice versa), they drift — the §🔒.7 "99 % vs 67 %" incident (#3367). |
@@ -234,6 +236,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`oracle-ecg-model.mjs`](../tools/oracle-ecg-model.mjs) | HOLDS ECGDEX AND PULSEDEX AGAINST AN ECG WHOSE BEATS AND RHYTHM ARE KNOWN BY CONSTRUCTION |
 | [`oracle-ppg-device-beats.mjs`](../tools/oracle-ppg-device-beats.mjs) | THE ORACLE HARNESS, PPG LEG — PpgDex's foot detector against the RING'S OWN beat markers |
 | [`oxy-hr-bias.mjs`](../tools/oxy-hr-bias.mjs) | R5-HR-TRIPLET-REFERENCE §5 — "Investigate OxyDex's −0.36 bpm bias." |
+| [`oxydex-event-study.mjs`](../tools/oxydex-event-study.mjs) | DO THE OXYDEX EVENT INDICES AGREE WITH THE SCORING OF A SLEEP LABORATORY? |
 | [`oxydex-export-staleness.mjs`](../tools/oxydex-export-staleness.mjs) | re-run OxyDex on each export's OWN named source file and report which exports no longer reproduce. |
 | [`paper-claim-markers.mjs`](../tools/paper-claim-markers.mjs) | A PUBLISHED NUMBER THAT NO MARKER BINDS IS PROSE, AND NO GATE READS PROSE. |
 | [`paper-reference-use.mjs`](../tools/paper-reference-use.mjs) | A LISTED REFERENCE THAT THE BODY NEVER INVOKES CLAIMS A PROVENANCE THE PAPER NEVER USED. |
@@ -421,6 +424,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`verify-drafts.mjs`](../tools/verify-drafts.mjs) | re-verify qwen mutation drafts IN THE REALM THAT WILL RUN THEM. |
 | [`verify-fixtures.mjs`](../tools/verify-fixtures.mjs) | THE ONLY TOOL ALLOWED TO WRITE `verifiedUnder` (FIXTURE-VERIFICATION-GATE-2026-07-14 §2). |
 | [`verify-seals.mjs`](../tools/verify-seals.mjs) | VERIFY A `tepna-seal/1` FILE — the Node twin of capture-host/unseal.py (CAPTURE-NIGHT-SEAL §5, §6). |
+| [`vrtet-score.mjs`](../tools/vrtet-score.mjs) | DOES THE MOTION VOTE OF ECGDex AGREE WITH A SLEEP LABORATORY? |
 | [`wearable-sync.mjs`](../tools/wearable-sync.mjs) | wearable-sync — ARE THE WEARABLES ON THE SAME TIMELINE? Two accelerometers strapped to one body see the same turn at the same instant — physics, no physiology in between — so ACC-vs-ACC is… |
 | [`wild-anchor-census.mjs`](../tools/wild-anchor-census.mjs) | THE IMPOSSIBLE ANCHOR STEP, COUNTED OVER THE CORPUS. Residue `2026-11-01-both-host-axis-statistics-walk-past-one-wild-anchor` states the class and sizes the remedy: "the remedy shape is… |
 | [`withdraw-fragment-verdict.mjs`](../tools/withdraw-fragment-verdict.mjs) | WITHDRAW A VERDICT THAT JUDGED A FRAGMENT, WITH ITS REASON RECORDED |
