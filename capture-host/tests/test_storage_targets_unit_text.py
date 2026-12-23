@@ -174,3 +174,31 @@ def test_the_login_step_falls_back_to_the_iana_port_on_an_unvalidated_target(pro
         }
     )["steps"]
     assert f":{port} " in steps[0] or f"-s {port} " in steps[0], steps[0]
+
+
+@pytest.mark.parametrize("target,share", [(NFS, "/vol"), (SMB, "tepna"), (ISCSI, "iqn.x:y"), (NVMEOF, "nqn.x:y")])
+def test_a_target_with_no_host_or_no_share_gets_no_unit(target, share):
+    """The operator pastes this text as root. A unit with `What=:/vol` installs, and fails at each boot."""
+    for gone in ("host", "share"):
+        for empty in ({}, {gone: None}, {gone: ""}):
+            bare = {k: v for k, v in {**target, "share": share, "kind": "mount"}.items() if k != gone} | empty
+            with pytest.raises(
+                st.StorageError, match=r"^invalid host ''$" if gone == "host" else "^share is required$"
+            ):
+                st.mount_unit(bare)
+
+
+def test_a_target_that_states_another_kind_or_no_mountpoint_gets_no_unit():
+    with pytest.raises(st.StorageError, match="only a mount-kind target"):
+        st.mount_unit({**NFS, "kind": "transfer"})
+    with pytest.raises(st.StorageError, match="needs a mountpoint"):
+        st.mount_unit({**NFS, "kind": "mount", "mountpoint": ""})
+
+
+def test_the_unit_name_drops_the_outer_slashes_and_nothing_else():
+    assert st.mount_unit(st.validate({**NFS, "mountpoint": "/srv/tepna/boX/"}))["unit_name"] == "srv-tepna-boX.mount"
+
+
+def test_a_web_share_is_a_name_and_an_option_keeps_its_capitals():
+    assert st.validate({"protocol": "webdav", "host": "nas.local", "share": "tepna"})["share"] == "tepna"
+    assert st.validate({**NFS, "options": "ro,context=Ab_C"})["options"] == "ro,context=Ab_C"

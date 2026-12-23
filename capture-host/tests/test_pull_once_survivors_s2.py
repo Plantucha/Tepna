@@ -30,7 +30,7 @@ import pull_session
 
 from test_pull_once_survivors_p3 import _bound_data_waits, _lines_with, _spy_prints
 from test_pull_once_survivors_r3 import TS, _blob, _dat, _part, _start_offsets
-from test_pull_session import FakeRing, _install, _run
+from test_pull_session import FakeRing, _install, _run, _fin
 
 ADDR = "AA:BB:CC:DD:E0:10"
 
@@ -105,7 +105,7 @@ def test_a_mid_transfer_timeout_warns_with_its_offset_and_is_flushed(tmp_path, m
 def test_the_progress_line_prints_an_integer_percentage(tmp_path, monkeypatch):
     """Progress is printed at every 20480-byte boundary as an integer percentage. A size that does not
     divide evenly is the only input that separates floor division from true division."""
-    blob = b"\x01\x03" + bytes(i % 251 for i in range(3 * 20480 - 2))
+    blob = _fin(b"\x01\x03" + bytes(i % 251 for i in range(3 * 20480 - 2)))
     _install(monkeypatch, FakeRing([TS], blob, chunk=2048))
     _bound_data_waits(monkeypatch, limit=40)
     calls = _spy_prints(monkeypatch)
@@ -131,7 +131,7 @@ def test_an_envelope_failure_warns_and_is_flushed(tmp_path, monkeypatch):
         raise ValueError("boom")
 
     monkeypatch.setattr(pull_session.acq_evidence_o2ring, "assemble_dat", boom)
-    _install(monkeypatch, FakeRing([TS], b"\x01\x03" + b"e" * 90))
+    _install(monkeypatch, FakeRing([TS], _fin(b"\x01\x03" + b"e" * 90)))
     _bound_data_waits(monkeypatch)
     calls = _spy_prints(monkeypatch)
 
