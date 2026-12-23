@@ -1085,7 +1085,9 @@ def test_an_UNANSWERED_settings_query_is_None_not_an_empty_menu():
 
 
 def test_an_UNNAMED_setting_id_is_named_by_its_hex_code():
-    assert psv._settings(b"\xf0\x01\x01\x00\x00\x03\x01\x07\x00") == {"setting_0x03": [7]}
+    # 0x09 has no name and no listed width, so it takes the default of two bytes. 0x03 is four bytes wide.
+    assert psv._settings(b"\xf0\x01\x01\x00\x00\x09\x01\x07\x00") == {"setting_0x09": [7]}
+    assert psv._settings(b"\xf0\x01\x01\x00\x00\x03\x01\x07\x00\x00\x00") == {"setting_0x03": [7]}
 
 
 def test_the_HARDWARE_timing_values(monkeypatch):

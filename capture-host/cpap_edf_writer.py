@@ -154,7 +154,10 @@ class EdfSink:
         they are padded at build time — but padding at the END cannot undo a shift in the MIDDLE: once flow
         ran ahead by one batch, every later pressure sample was paired with a flow sample from another
         instant. Keeping the pair aligned costs the lone channel's samples for that batch; they are counted
-        in `unpaired_batches` and logged, so the loss is visible rather than silent misalignment."""
+        in `unpaired_batches` and logged, so the loss is visible rather than silent misalignment.
+
+        A batch whose two channels differ in LENGTH is skipped for the same reason: which samples are
+        missing is unknown, so nothing says how to pair the rest."""
         # The rate comes BEFORE the start: a refused session must not create a night folder or a path.
         if not self._interval_checked and not self.refused:
             self._settle_rate(batch)
@@ -164,8 +167,17 @@ class EdfSink:
             self._set_start(batch.get("start_time"))
         chans = batch.get("channels") or {}
         flow, press = chans.get(FLOW_ID) or [], chans.get(PRESS_ID) or []
-        if bool(flow) != bool(press):
+        if len(flow) != len(press):
             self.unpaired_batches += 1
+            if flow and press:
+                _log.warning(
+                    "CPAP EDF sink: a batch carried %d flow and %d pressure samples — skipped for both so the "
+                    "channels stay aligned (%d unpaired batch(es) so far)",
+                    len(flow),
+                    len(press),
+                    self.unpaired_batches,
+                )
+                return
             _log.warning(
                 "CPAP EDF sink: a batch carried %s but not %s — skipped for both so the channels stay aligned "
                 "(%d unpaired batch(es) so far)",
@@ -186,7 +198,7 @@ class EdfSink:
         if (flow or press) and not (self.clamped_flow or self.clamped_press):
             _log.warning(
                 "CPAP EDF sink: a batch holds %d flow and %d pressure sample(s) outside the EDF range — the "
-                "file carries the rail value for each; the raw record keeps the true one",
+                "file carries the rail value for each; a raw record, if the box keeps one, holds the true one",
                 flow,
                 press,
             )
@@ -199,7 +211,8 @@ class EdfSink:
         if self._closed:
             return
         self._closed = True
-        if self._start is None or not (self._flow_dig or self._press_dig):
+        self._drop_unpaired_tail()
+        if self._start is None or not self._flow_dig:
             return  # nothing ever streamed — no file
         # The rewrite in flight goes first: both use one temporary file, and the older bytes must not land
         # last. Its error does not stop the close, because the write below carries every sample it held.
@@ -207,6 +220,23 @@ class EdfSink:
         self._write(self._part)
         os.replace(self._part, self._final)
         self._write_clamp_sidecar()
+
+    def _drop_unpaired_tail(self):
+        """Cut the longer channel to the shorter one and name what goes. `on_batch` keeps the two equal, so
+        this should find nothing. Without it a fault there costs the whole final file, because
+        `cpap_edf.build_brp` refuses two lengths."""
+        flow, press = len(self._flow_dig), len(self._press_dig)
+        if flow == press:
+            return
+        paired = min(flow, press)
+        _log.error(
+            "CPAP EDF sink: the session holds %d flow and %d pressure samples — the file carries the first %d "
+            "of each, and the rest has no pair",
+            flow,
+            press,
+            paired,
+        )
+        del self._flow_dig[paired:], self._press_dig[paired:]
 
     def _write_clamp_sidecar(self):
         """State the clamped samples beside the file, because the file cannot (`cpap_edf.brp_clamped`). A
