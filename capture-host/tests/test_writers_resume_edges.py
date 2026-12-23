@@ -146,6 +146,19 @@ def test_the_anchor_scan_accepts_a_NEGATIVE_device_count(tmp_path):
     assert _resume_anchor(tmp_path, "2026-08-19T21:00:00.000;-5;0.0;5\n") == -5
 
 
+def test_the_anchor_scan_does_not_read_a_device_field_that_ENDS_in_a_letter(tmp_path):
+    """A two-field row whose device field is `7X` holds no number, so it is no anchor. The next row is."""
+    body = "2026-08-19T21:00:00.000;7X\n2026-08-19T21:00:00.000;1000000000;0.0;5\n"
+    assert _resume_anchor(tmp_path, body) == 1_000_000_000
+
+
+def test_the_anchor_scan_does_not_read_a_device_field_that_STARTS_with_a_letter(tmp_path):
+    """`X7` is not a number. A scan that removes more than the sign passes the digit test, and
+    `int("X7")` then ends the writer with a ValueError."""
+    body = "2026-08-19T21:00:00.000;X7;0.0;5\n2026-08-19T21:00:00.000;1000000000;0.0;5\n"
+    assert _resume_anchor(tmp_path, body) == 1_000_000_000
+
+
 def test_an_unreadable_anchor_is_LOGGED_naming_the_file(tmp_path, monkeypatch, caplog):
     """mutants 186-188: the warning's path argument dropped or replaced. A column left empty for the rest of
     a night must say which file, or nobody can find it."""
