@@ -86243,7 +86243,7 @@
         /rMSSD under 90 % of the log mean /.test(ov) && /sdzSub = /.test(ov),
         'chip: ' + (ov.match(/rMSSD under 90 %[^\n]*/) || ['absent'])[0].slice(0, 90)
       );
-      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip \$\{dc\}">rMSSD under 90 % of the log mean[^\n]*/);
+      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip">\$\{evBadge\('rMSSD vs baseline'\)\}rMSSD under 90 % of the log mean[^\n]*/);
       T.ok('the recovery-debt chip line survives', !!mChip, mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('no nominal 14-day denominator stands on the chip line', !!mChip && !/14d/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('the chip asks the span helper for its denominator', !!mChip && /pxSpanTxt\(last14\)/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
@@ -177974,6 +177974,21 @@
               '#20029 F6 · the chip names what it counts, and names no recovery state',
               />rMSSD under 90 % of the log mean 1\//.test(r9.hero) && !/Recovery debt/.test(r9.hero),
               r9.hero.slice(-500)
+            );
+            // #20131 · the counts 1, 3 and 7 were green, amber and red. No source gives a limit, so none has a class.
+            T.eq(
+              '#20131 · the count chip has a badge, its number and no colour class, at 1, 3 and 7',
+              [
+                [60, 60, 60, 60, 20],
+                [90, 90, 90, 90, 20, 20, 20],
+                [100, 100, 20, 20, 20, 20, 20, 20, 20]
+              ].map(function (v) {
+                var h = withLog(v, { dispRm: 58 }).hero;
+                var at = h.indexOf('rMSSD under 90 % of the log mean ');
+                var chip = h.slice(h.lastIndexOf('<div class="', at), h.indexOf('</div>', at));
+                return [(/^<div class="([^"]*)"/.exec(chip) || [])[1], /<span class="ev/.test(chip), (/log mean (\d+)\//.exec(chip) || [])[1]].join(' ');
+              }),
+              ['readiness-zone-chip true 1', 'readiness-zone-chip true 3', 'readiness-zone-chip true 7']
             );
             T.ok('#19919 · a vendor log with both scores puts neither on the page', !/HRV Score|Stress</.test(r7.hero + r7.kpi));
             T.eq('#19919 · two measured rows are no baseline', [ratio(withLog([40, 40, ''])), withLog([40, 40, '']).tile('rMSSD vs baseline')].join(' '), 'none neutral');

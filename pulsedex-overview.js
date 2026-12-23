@@ -201,7 +201,7 @@ const pxMomentum = (rws) => {
   return { slopePerDay: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
 };
 
-/* ONE RATIO, ONE NAME (owner 2026-12-23, #19919). The hero called it "Recovery" and the tile "Recov
+/* ONE RATIO, ONE NAME (owner 2026-12-22, #19919). The hero called it "Recovery" and the tile "Recov
    Index", over two copies of the arithmetic. It is the rMSSD of this reading over the mean rMSSD of the
    last 7 rows of the loaded log. With no log there is no baseline, so there is no value. The late/early
    ratio of one recording is a different quantity, and it no longer stands under this name.
@@ -218,7 +218,7 @@ const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85
 
 // ── HERO: rMSSD ───────────────────────────────────────────────────────────────
 /* The hero showed the HRV Score and a training advice that read that score alone. The owner removed the
-   score (2026-12-23, #19919), so the advice has no input. The card shows the measured rMSSD, its badge and
+   score (2026-12-22, #19919), so the advice has no input. The card shows the measured rMSSD, its badge and
    its band, and it gives no advice. */
 function renderHeroPx(r) {
   const wrap = document.getElementById('heroWrap');
@@ -266,12 +266,12 @@ function renderHeroPx(r) {
       chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
     }
     /* Measurements in the last 14 rows under 90 % of the mean of the whole log, over the span those rows
-       cover. The chip was "Recovery debt", a state that nobody measured (#20029 F6). */
+       cover. The chip was "Recovery debt", a state that nobody measured (#20029 F6). It has no colour:
+       the limits of 3 and 7 had no source, so a green chip was a claim with no support (#20131). */
     const last14 = hist.rows.slice(-14);
     const base = pxMean(hist.rows.map((x) => x.rmssd));
     const debt = last14.filter((x) => x.rmssd < base * 0.9).length;
-    const dc = debt < 3 ? 'ok' : debt < 7 ? 'warn' : 'bad';
-    chips += `<div class="readiness-zone-chip ${dc}">rMSSD under 90 % of the log mean ${debt}/${pxSpanTxt(last14)}</div>`;
+    chips += `<div class="readiness-zone-chip">${evBadge('rMSSD vs baseline')}rMSSD under 90 % of the log mean ${debt}/${pxSpanTxt(last14)}</div>`;
   }
 
   const dateStr = r.t0Ms != null ? new Date(r.t0Ms).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';

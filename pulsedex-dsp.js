@@ -3765,7 +3765,7 @@
   // Lifted verbatim from pulsedex-app.js exportGanglior so the app, the unifier and
   // OverDex emit a byte-identical event set (relative+absolute hrv_drop floor,
   // and the short-reading single-event branch — §2 parity).
-  // `stress_peak` left with the Stress score (owner 2026-12-23, #19919): its test and its confidence
+  // `stress_peak` left with the Stress score (owner 2026-12-22, #19919): its test and its confidence
   // read that score alone. An old export that holds the event still loads.
   /* EVC-1 (Shrike 288 F3) · AN EVENT NOBODY COULD PLACE IS COUNTED, NEVER DROPPED IN SILENCE.
      The whole body sat under `if (t0 != null)`, so a recording with `t0Source: 'none'` returned `[]`
