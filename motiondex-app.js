@@ -303,7 +303,7 @@ import { MOTIONUI } from './motiondex-render.js';
     var envs = list.map(buildEnv);
     var first = list[0] && list[0].t0Ms,
       last = list[list.length - 1] && list[list.length - 1].t0Ms;
-    var spanDays = first != null && last != null && isFinite(first) && isFinite(last) ? Math.round((last - first) / 86400000) : null;
+    var spanDays = window.DexExport ? window.DexExport.seriesDays([first, last]) : null;
     /* ONE ROAD — `motiondex-dsp.js motionBuildSeriesExport` builds the whole wrapper. This realm
        owns only the three values a headless caller cannot read, and it hands them in: the kernel,
        the provenance stamp, and the cross module's aggregate. The builder reads no global of its
