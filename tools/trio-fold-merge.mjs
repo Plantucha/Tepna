@@ -124,8 +124,12 @@ export function mergeEcg(recs, opts) {
          dead time. Under last-before it was credited to the beat immediately BEFORE the hole too —
          one sample, 7.7 ms at 130 Hz, immaterial against hour-scale segments (which is why it went
          unnoticed) but wrong in the direction that inflates elapsed time. */
-      if (d > 0)
-        gaps.push({ idx, ms: d }); // the real off-link silence
+      /* A GAP HOLDS ONE NORMAL STEP, as `parseECGText` writes it: the time from one sample to the next.
+         The beat clock takes that step off each gap again, so a silence with no step in it moved every
+         later beat one sample early, at each join. */
+      if (d > 0) {
+        gaps.push({ idx, ms: d + 1000 / fs });
+      }
       /* d < 0 = this session starts BEFORE the previous one is predicted to end: either the two
          overlap in wall-clock, or `fs` over-states the previous fragment's duration. Samples are
          concatenated contiguously, so the merged timeline is longer than reality by |d| and there is
@@ -133,7 +137,7 @@ export function mergeEcg(recs, opts) {
          boundaries on 2026-07-26, and the 2026-07-16..29 corpus) does not stand: it predates the
          2026-12-22 end-of-fragment fix below, and a hole inside a fragment could then hide an overlap.
          If this fires, the merge is lying about elapsed time and the fold should be treated as suspect. */
-      else if (d < 0) overlaps.push({ idx, ms: d });
+      if (d < 0) overlaps.push({ idx, ms: d });
     }
     for (const g of r.gaps || []) gaps.push({ idx: g.idx + idx, ms: g.ms });
     /* A mid-file clock resync (DEEP-AUDIT-VI F1) is a property of the NIGHT, not of the fragment it
