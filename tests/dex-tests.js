@@ -3686,6 +3686,7 @@
         'setTimeout',
         'removeAt',
         'clearAll',
+        'DexExport',
         'var FUSION = null;\n' +
           /* IR-2 (A6) — `recompute` now syncs the Export buttons, and the three export paths read
              `_hasRecs`, so both helpers join the slice. Without them the sliced `recompute` throws
@@ -3735,7 +3736,8 @@
         },
         noop,
         noop,
-        noop
+        noop,
+        env.DexExport
       );
       function banner(cs, nodes) {
         fusion = { window: { startMs: 1000, endMs: 1000 + 86400000 * 3 }, clockSkew: cs, findings: [], nodes: nodes };
@@ -54220,7 +54222,7 @@
       var SRCS = env.sources || {};
       var EGRESS_PIN = {
         'cpapdex-app.js': { bundle: 'CPAPDex.src.html', sites: ["fetch('uploads/' + name)"], pathSource: "'uploads/'" },
-        'integrator-app.js': { bundle: 'Integrator.src.html', sites: ['fetch(path)'], pathSource: "'uploads/trio/" }
+        'integrator-app.js': { bundle: 'Integrator.src.html', sites: ['fetch(path)'], pathSource: "'uploads/synthetic_ecg_night.node-export.json'" }
       };
       Object.keys(EGRESS_PIN).forEach(function (mod) {
         var rec = EGRESS_PIN[mod],
