@@ -494,7 +494,7 @@ function main(argv) {
     return 0;
   }
   const at = argv.indexOf('--root');
-  const root = at >= 0 ? resolve(argv[at + 1]) : trioFoldDir(ROOT, { fallback: trackedUploadPath(ROOT, 'uploads/trio') });
+  const root = at >= 0 ? resolve(argv[at + 1]) : trioFoldDir(ROOT, { flag: '--root', fallback: trackedUploadPath(ROOT, 'uploads/trio') });
   /* THE DENOMINATOR IS THE OFFER, NOT THE SURVIVORS. `scanned` below keeps only nights that gave at
      least one row, and every figure under it was divided by `scanned.length` — so a night directory
      the walk offered and the read could not score left the population entirely, and the tool could

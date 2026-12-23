@@ -50,7 +50,7 @@ const arg = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
-const TRIO = arg('--trio', trioFoldDir(ROOT));
+const TRIO = arg('--trio', trioFoldDir(ROOT, { flag: '--trio' }));
 const CPAP = arg('--cpap', '/run/media/michal/647A504F7A50205A/Ecg nightly/CPAP');
 const MAXLAG = Number(arg('--maxlag', '4')); // in 5-min epochs => +/- 20 min
 /* TWO FLOORS, AND THE TEXT NAMES BOTH (Shrike report 784 F1). Below MIN_PAIRS the solver does not

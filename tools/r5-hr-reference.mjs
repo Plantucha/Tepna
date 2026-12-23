@@ -242,6 +242,11 @@ function report(label, s) {
 
 function main() {
   const popBefore = snapshotNights(TRIO);
+  if (!popBefore.ok) {
+    console.error(`refused: ${popBefore.reason} — ${TRIO}`);
+    console.log('POPULATION ' + JSON.stringify(populationVerdict(popBefore, popBefore, { tool: 'tools/r5-hr-reference.mjs', evidence: ['tools/r5-hr-reference.mjs'] })));
+    process.exit(2);
+  }
   const entries = readdirSync(TRIO, { withFileTypes: true });
   const offered = nightDirs(entries);
   const data = align(offered.map((n) => loadNight(TRIO, n)));

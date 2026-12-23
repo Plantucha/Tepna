@@ -59,7 +59,7 @@ const opt = (f, d) => {
 };
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
-const DIR = opt('--dir', trioFoldDir(ROOT));
+const DIR = opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
 const CPAP = opt('--cpap', null);
 
 /* ── the Integrator realm ────────────────────────────────────────────────────────────────────

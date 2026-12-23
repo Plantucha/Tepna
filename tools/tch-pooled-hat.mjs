@@ -274,7 +274,7 @@ function main() {
   const argv = process.argv.slice(2);
   if (argv.includes('--selftest')) return selftest();
   const i = argv.indexOf('--dir');
-  const dir = i >= 0 && argv[i + 1] ? argv[i + 1] : trioFoldDir(ROOT);
+  const dir = i >= 0 && argv[i + 1] ? argv[i + 1] : trioFoldDir(ROOT, { flag: '--dir' });
   const asJson = argv.includes('--json');
   /* ── THE POPULATION THESE THREE ESTIMATORS ARE COMPUTED OVER ──────────────────────────────
      Row 2026-10-21-forty-one-corpus-enumerators-report-no-population. The headline printed

@@ -59,7 +59,7 @@ function opt(flag, def) {
 }
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
-const DIR = opt('--dir', trioFoldDir(ROOT));
+const DIR = opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
 /* --cpap <exports.json> — output of `node tools/cpap-corpus.mjs --root <SD>/DATALOG --out <file>`.
    Supplies device-scored residual AHI per night, which is the x-axis DEEP-STAGE-DESAT-CONFOUND §3
    could not test on: ODI-4 across the trio corpus runs 0.4→5.2 with EVERY night in the normal band,

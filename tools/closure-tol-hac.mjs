@@ -60,7 +60,7 @@ const arg = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
-const TRIO = path.resolve(ROOT, arg('--trio', trioFoldDir(ROOT)));
+const TRIO = path.resolve(ROOT, arg('--trio', trioFoldDir(ROOT, { flag: '--trio' })));
 const LIMIT = Number(arg('--limit', '99'));
 /* A NAMED lister: `snapshotEntries` publishes `rule: list.name`, and an inline arrow publishes
    `rule: null`. The adoption sample reads no corpus and prints the object ALONE, because

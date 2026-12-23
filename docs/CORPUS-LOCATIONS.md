@@ -58,8 +58,9 @@ habits keep working unchanged:
 
 **The trio folds have their own variable.** `TEPNA_TRIO_DIR` names a folder that holds the night folders
 of the folds, such as one snapshot of `tools/trio-to-nas.mjs`. It must be an absolute path. The study
-tools ask `tools/trio-dir.mjs` for it, and their `--dir` or `--trio` flag still wins. Without the
-variable they read `uploads/trio` of the checkout.
+tools ask `tools/trio-dir.mjs` for it. A tool that has a folder argument (`--dir`, `--trio` or `--root`)
+reads that argument first, and five of the 20 tools have none. Without the variable the tools read
+`uploads/trio` of the checkout.
 
 **Symlinks left at the old places** (all resolve into the corpus): the primary checkout's
 `uploads/<untracked paths>` (391 paths — the ~136 git-**tracked** files remain real files, so git

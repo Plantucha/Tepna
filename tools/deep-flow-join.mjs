@@ -133,7 +133,7 @@ const arg = (k, d) => {
    explicit `--trio` is taken verbatim, so a caller may still point this at any tree. Without this
    the default landed on `<cwd>/uploads/trio`, the snapshot below refused, and `verify:flag-drive`
    read that exit 2 as a tool that would not run past its risk statement. */
-const TRIO = arg('--trio', trioFoldDir(REPO, { fallback: trackedUploadPath(REPO, 'uploads/trio') }));
+const TRIO = arg('--trio', trioFoldDir(REPO, { flag: '--trio', fallback: trackedUploadPath(REPO, 'uploads/trio') }));
 const EVE = arg('--eve', null);
 const STEP = arg('--step', '2026-07-30'); // cohort boundary
 /* --anchors <file>: per-night MEASURED offsets, one `YYYYMMDD <offsetSec> <r>` row per line, as

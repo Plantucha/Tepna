@@ -66,7 +66,7 @@ const arg = (k, d) => {
   const i = argv.indexOf(k);
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
-const TRIO = path.resolve(ROOT, arg('--trio', trioFoldDir(ROOT)));
+const TRIO = path.resolve(ROOT, arg('--trio', trioFoldDir(ROOT, { flag: '--trio' })));
 const TOOL = 'tools/tch-bootstrap-ci.mjs';
 const REPS = Number(arg('--reps', '2000'));
 const BLOCK = Number(arg('--block', '5'));

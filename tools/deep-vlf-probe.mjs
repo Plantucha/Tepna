@@ -72,7 +72,7 @@ function opt(flag, def) {
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
 const SHIFT_PROFILE = argv.includes('--shift-profile');
-const DIR = opt('--dir', trioFoldDir(ROOT));
+const DIR = opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
 /* The vigil capture host runs ONE daemon that actively `clock_synced` all three devices per session
    (see the per-device stamp in its status.json). Nights before it are three free-running device
    clocks with no sync — the confound §10 parked on. The boundary is a capture-side fact, not a

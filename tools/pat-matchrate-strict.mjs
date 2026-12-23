@@ -81,7 +81,8 @@ const arg = (k, d) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : d;
 };
 const JSON_OUT = argv.includes('--json');
-const DIR = arg('--dir', trioFoldDir(ROOT));
+// Another module imports this file, so it asks for the folder only when it is the program that runs.
+const DIR = isCliEntry(import.meta.url) ? arg('--dir', trioFoldDir(ROOT, { flag: '--dir' })) : null;
 const ONLY = arg('--night', null);
 const N_SURR = +arg('--surrogates', 100);
 

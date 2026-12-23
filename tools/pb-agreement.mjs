@@ -50,7 +50,7 @@ const opt = (f, d) => {
 const AS_JSON = argv.includes('--json');
 const SELFTEST = argv.includes('--selftest');
 const VERDICT_SAMPLE = argv.includes('--verdict-sample');
-const DIR = opt('--dir', trioFoldDir(ROOT));
+const DIR = opt('--dir', trioFoldDir(ROOT, { flag: '--dir' }));
 const CPAP = opt('--cpap', null);
 
 /* Cohen's kappa — agreement CORRECTED for chance. Raw percent-agreement is the wrong statistic here:
