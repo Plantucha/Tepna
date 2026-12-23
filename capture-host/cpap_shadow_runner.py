@@ -78,6 +78,11 @@ async def poll_cycle(
     read yields an UNREACHABLE observation (never a fabricated state) and a None anchor. The link
     is always disconnected in the `finally`.
 
+    The host time of the clock pair is the MIDDLE of two host reads, one before `get_date_time` and
+    one after it (board #19387, U25-1). The host time of the observation stays the read before the
+    first `Get`: the two `Get` calls come between that read and the device clock, so that read as a
+    clock anchor put their duration into the offset.
+
     `Leak` is read on a SECOND `Get` over the same established link, and only after the primary read
     succeeded — see `LEAK_ITEMS` for why it is not one call. Its three readings and the blank fourth
     are `cpap_detect.LEAK_*`; nothing classifies on them yet.
@@ -110,10 +115,12 @@ async def poll_cycle(
                 leak_state = LEAK_REFUSED if as11_pull.is_invalid_object(exc) else None
             else:
                 leak, leak_state = extract_leak(leak_result)
+        clock_before_s = float(host_epoch())
         try:
             device_iso = await get_date_time(write, recv_frame, seal, unseal)
         except as11_pull.As11Error:
             device_iso = None
+        clock_s = (clock_before_s + float(host_epoch())) / 2.0
         # LAST on the link, so a device that does not answer costs no reading above it.
         if version is not None and version.due(host_s):
             await version.read(write, recv_frame, seal, unseal, host_s)
@@ -135,8 +142,8 @@ async def poll_cycle(
         decision = supervisor.observe(obs)
 
         device_epoch = as11_clock.parse_device_epoch_s(device_iso)
-        anchor = (host_s, device_epoch) if device_epoch is not None else None
-        return decision, anchor, (host_s, device_iso, device_epoch)
+        anchor = (clock_s, device_epoch) if device_epoch is not None else None
+        return decision, anchor, (clock_s, device_iso, device_epoch)
     finally:
         if disconnect is not None:
             await disconnect()

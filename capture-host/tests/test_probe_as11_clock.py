@@ -66,13 +66,37 @@ def _epochs(start, step_s):
     return host_epoch
 
 
+def _read_epochs(start, step_s, read_s=0.0):
+    """The host clock of a run of reads: one value before each read and one value `read_s` after it."""
+    t = {"n": 0}
+
+    def host_epoch():
+        n = t["n"]
+        t["n"] = n + 1
+        return float(start + step_s * (n // 2) + read_s * (n % 2))
+
+    return host_epoch
+
+
 def _device_iso(host_s, ahead_s):
     """The device stamp the AS11 would return: host time + `ahead_s` (device runs fast), UTC-labelled."""
     return datetime.datetime.fromtimestamp(host_s + ahead_s, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+_SLEEPS = {"n": 0}
+SLEEP_CAP = 50
+
+
+@pytest.fixture(autouse=True)
+def _fresh_sleep_count():
+    _SLEEPS["n"] = 0
+
+
 async def _no_sleep(_s):
-    return None
+    """No wait. It also bounds the read loop: a loop that does not stop at its count fails here,
+    where an unbounded loop would only run until the time cap of the gate."""
+    _SLEEPS["n"] += 1
+    assert _SLEEPS["n"] <= SLEEP_CAP, "run_clock did not stop at its count"
 
 
 def test_run_clock_collects_anchors_and_reports_offset():
@@ -102,13 +126,14 @@ def test_run_clock_collects_anchors_and_reports_offset():
             establish=establish,
             cipher_factory=cipher_factory,
             get_date_time=get_date_time,
-            host_epoch=_epochs(BASE, 30),
+            host_epoch=_read_epochs(BASE, 30),
             sleep=_no_sleep,
         )
     )
     assert result["ok"] is True
     assert round(result["offset_min"], 1) == -21.0  # device ahead of UTC → host−device negative
     assert result["minute_is_real"] is True
+    assert result["ppm_floor"] == 16.67, "a read that takes no time leaves the millisecond of the device"
     assert sidecars["sc"].rows and sidecars["sc"].closed is True
     assert calls == ["disconnect"]
 
@@ -237,6 +262,7 @@ def test_run_clock_journals_the_row_in_UTC_and_hands_every_seam_its_own_argument
         return _device_iso(BASE, 1260)  # the device runs 21 min fast, as the header's example does
 
     async def sleep(interval):
+        assert "slept" not in seen, "a count of 1 is one read and one wait"
         seen["slept"] = interval
 
     def make_sidecar(path):
@@ -280,3 +306,39 @@ def test_run_clock_journals_the_row_in_UTC_and_hands_every_seam_its_own_argument
     assert seen["get_date_time"] == (streams["write"], streams["recv"], streams["seal"], streams["unseal"])
     assert seen["slept"] == 1.5
     assert calls == ["disconnect"]
+
+
+def test_run_clock_pairs_the_middle_of_each_read_and_takes_its_floor_from_the_longest_read():
+    """Board #19387, U25-1. Each read takes 0.5 s of host time. The device read its clock at the middle."""
+    calls = []
+    connect, establish, cipher_factory = _seams(calls)
+    sc = _Sidecar("x")
+    mids = [BASE + 30 * i + 0.25 for i in range(3)]
+    isos = iter(
+        datetime.datetime.fromtimestamp(m + 1260, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+        for m in mids
+    )
+
+    async def get_date_time(*_a):
+        return next(isos)
+
+    result = _run(
+        probe.run_clock(
+            connect=connect,
+            creds=CREDS,
+            out_path="x",
+            interval_s=30.0,
+            count=3,
+            make_sidecar=lambda _p: sc,
+            establish=establish,
+            cipher_factory=cipher_factory,
+            get_date_time=get_date_time,
+            host_epoch=_read_epochs(BASE, 30, read_s=0.5),
+            sleep=_no_sleep,
+        )
+    )
+    assert [row[1] for row in sc.rows] == mids
+    assert [row[4] for row in sc.rows] == [-1260.0, -1260.0, -1260.0]
+    assert result["offset_s"] == -1260.0
+    # a fit through the anchors can turn 1.5 times as far as a line through two (board #20067)
+    assert result["ppm_floor"] == round(1.5 * 0.5 / 60.0 * 1e6, 2)

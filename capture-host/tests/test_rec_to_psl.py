@@ -753,3 +753,169 @@ def test_WXT13_the_report_takes_the_stamp_source_from_the_decoded_stream(tmp_pat
     monkeypatch.setattr(r2p, "convert", lambda path, tz: ppi)
     assert r2p.main([str(tmp_path / "P.REC"), "--tz-offset-min", "0"]) == 1
     assert "shared by every beat" in json.loads(capsys.readouterr().out)["stamp_source"]
+
+
+# ── a pause in the file (board #19387, U25-2) ────────────────────────────────────────────────────
+_S = 1_000_000_000
+
+
+def _first_ns():
+    return _ns(_dt.datetime.fromisoformat(STAMP) + _dt.timedelta(seconds=2))
+
+
+def _stepped(steps_ns):
+    """A container whose frame k is `steps_ns[k]` after frame k-1. Returns (bytes, the stamps)."""
+    out, ns, stamps = bytearray(_header(STAMP, rate=52, res=16, ch=3)), _first_ns(), []
+    for step in steps_ns:
+        ns += step
+        stamps.append(ns)
+        out += _acc_frame(ns)
+    return bytes(out), stamps
+
+
+def _found(data):
+    return [ns for _off, _meas, ns in r2p.find_frames(data, _dt.datetime.fromisoformat(STAMP))]
+
+
+def test_a_pause_above_the_limit_does_not_end_the_conversion(tmp_path):
+    data, stamps = _stepped([0, 2 * _S, 80 * _S, 2 * _S, 2 * _S])
+    assert _found(data) == stamps
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
+    assert res["n_frames"] == 5 and len(res["rows"]) == 25
+    assert [w for w in res["warnings"] if "pause" in w] == [
+        "pause of 80.0 s before frame 2 @0x0085 (a gap, not filled)"
+    ]
+    # the samples of the frame after the pause stay at its own stamp
+    after = [t for t, _ns_, _v in res["rows"][10:15]]
+    assert (after[-1] - after[0]).total_seconds() < 1.0
+
+
+def test_a_step_under_the_limit_has_no_pause_warning(tmp_path):
+    data, stamps = _stepped([0, 60 * _S - 1, 2 * _S])
+    assert _found(data) == stamps
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
+    assert not [w for w in res["warnings"] if "pause" in w]
+
+
+def test_a_step_of_exactly_the_limit_is_a_pause_and_its_witness_admits_it(tmp_path):
+    data, stamps = _stepped([0, 60 * _S, 60 * _S - 1])
+    assert _found(data) == stamps
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
+    assert len([w for w in res["warnings"] if "pause of 60.0 s before frame 1" in w]) == 1
+
+
+def test_one_frame_after_a_pause_has_no_witness_and_is_not_accepted():
+    data, stamps = _stepped([0, 2 * _S, 80 * _S])
+    assert _found(data) == stamps[:2]
+
+
+def test_a_witness_must_follow_the_held_frame_in_less_than_the_limit():
+    """The frame at exactly the limit is no witness. It becomes the held frame, and its own witness
+    admits it. The first held frame stays out."""
+    data, stamps = _stepped([0, 80 * _S, 60 * _S, 2 * _S])
+    assert _found(data) == [stamps[0], stamps[2], stamps[3]]
+
+
+def test_a_second_frame_with_the_stamp_of_the_held_frame_is_no_witness():
+    data, stamps = _stepped([0, 2 * _S, 80 * _S, 0])
+    assert _found(data) == stamps[:2]
+
+
+def test_a_stamp_before_the_last_accepted_stamp_is_not_a_frame():
+    data, stamps = _stepped([0, 2 * _S, -1 * _S, 2 * _S])
+    assert _found(data) == [stamps[0], stamps[1], stamps[3]]
+
+
+# ── the edges of one frame scan (the mutation run of this change) ────────────────────────────────
+_LO, _HI = 1_000, 10**15
+_B = 100 * _S + 5_000
+
+
+def _bare(ns):
+    """One type byte, the stamp and two more bytes: the shortest shape the scan reads as a frame."""
+    raw = bytes([pmd.ACC]) + struct.pack("<Q", ns) + b"\xab\xab"
+    assert raw.count(bytes([pmd.ACC])) == 1, "the stamp must not hold the type byte"
+    return raw
+
+
+def _scan_raw(data):
+    return r2p._frames_of(data, pmd.ACC, _LO, _HI)
+
+
+def _scan(*stamps):
+    return [ns for _off, _meas, ns in _scan_raw(b"".join(_bare(s) for s in stamps))]
+
+
+def test_a_frame_at_the_first_byte_and_at_the_last_possible_byte_is_read():
+    assert _scan_raw(_bare(_B)) == [(0, pmd.ACC, _B)]
+    assert _scan_raw(_bare(_B) + _bare(_B + 1)) == [(0, pmd.ACC, _B), (11, pmd.ACC, _B + 1)]
+
+
+def test_a_type_byte_with_less_than_ten_bytes_after_it_is_not_a_frame():
+    assert _scan_raw(b"") == []
+    assert _scan_raw(bytes([pmd.ACC])) == []
+    assert _scan_raw(_bare(_B)[:10]) == []
+    assert _scan_raw(_bare(_B) + bytes([pmd.ACC]) + b"\xab" * 3) == [(0, pmd.ACC, _B)]
+
+
+def test_the_scan_window_excludes_both_of_its_ends():
+    assert _scan(_LO) == []
+    assert _scan(_LO + 1) == [_LO + 1]
+    assert _scan(_HI) == []
+    assert _scan(_HI - 1) == [_HI - 1]
+
+
+def test_a_step_of_one_nanosecond_is_a_frame_and_a_step_of_zero_is_not():
+    assert _scan(_B, _B + 1) == [_B, _B + 1]
+    assert _scan(_B, _B) == [_B]
+
+
+def test_a_frame_at_exactly_the_limit_is_not_accepted_without_a_witness():
+    assert _scan(_B, _B + r2p.MAX_STEP_NS) == [_B]
+    assert _scan(_B, _B + r2p.MAX_STEP_NS - 1) == [_B, _B + r2p.MAX_STEP_NS - 1]
+
+
+def test_a_witness_one_nanosecond_after_the_held_frame_admits_it():
+    assert _scan(_B, _B + 80 * _S, _B + 80 * _S + 1) == [_B, _B + 80 * _S, _B + 80 * _S + 1]
+
+
+def test_a_frame_before_the_last_accepted_stamp_is_not_held():
+    """A held frame is a frame AFTER a long step. A frame with an earlier stamp is not held, so the
+    frame after it is no witness."""
+    assert _scan(_B, _B + 10 * _S, _B + 5 * _S, _B + 6 * _S) == [_B, _B + 10 * _S]
+
+
+def _window():
+    lo = _ns(_dt.datetime.fromisoformat(STAMP)) - 60 * _S
+    return lo, lo + 24 * 3600 * _S
+
+
+def _one(ns):
+    return _found(_header(STAMP, rate=52, res=16, ch=3) + _acc_frame(ns))
+
+
+def test_the_window_starts_60_s_before_the_header_stamp_and_is_24_h_long():
+    lo, hi = _window()
+    assert _one(lo) == []
+    assert _one(lo + 1) == [lo + 1]
+    assert _one(hi) == []
+    assert _one(hi - 1) == [hi - 1]
+
+
+def test_two_streams_of_one_length_keep_the_first_type_in_sorted_order():
+    first, second = sorted(pmd.MEAS_NAME)[:2]
+    ns = _first_ns()
+    head = _header(STAMP, rate=52, res=16, ch=3)
+    data = head + bytes([second]) + struct.pack("<Q", ns) + b"\xab\xab"
+    data += bytes([first]) + struct.pack("<Q", ns + _S) + b"\xab\xab"
+    anchor = _dt.datetime.fromisoformat(STAMP)
+    lo, hi = _window()
+    assert [len(r2p._frames_of(data, m, lo, hi)) for m in (first, second)] == [1, 1]
+    assert r2p.find_frames(data, anchor) == [(len(head) + 11, first, ns + _S)]
+
+
+def test_the_pause_length_is_in_seconds_to_one_decimal(tmp_path):
+    data, _stamps = _stepped([0, 60_250_000_001, 2 * _S])
+    res = r2p.convert(_write(tmp_path, data), tz_offset_min=0)
+    pauses = [w for w in res["warnings"] if "pause" in w]
+    assert len(pauses) == 1 and pauses[0].startswith("pause of 60.3 s before frame 1 ")
