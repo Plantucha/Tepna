@@ -177872,13 +177872,16 @@
           T.skip('OxyDex.src.html is readable', 'env.srcHtml carries no OxyDex.src.html — wire it in BOTH runners');
           return;
         }
+        // The band is in the render file, because the hero reads it too. The other helpers are in the shell.
         function slice(name) {
+          var src = name === '_oxyOdiBand' ? (env.sources || {})['oxydex-render.js'] || '' : shell;
           var head = '\nfunction ' + name + '(';
-          var i = shell.indexOf(head);
-          var j = i < 0 ? -1 : shell.indexOf('\n}\n', i);
+          var i = src.indexOf(head);
+          var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
           T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
-          return i < 0 || j < 0 ? '' : shell.slice(i + 1, j + 3);
+          return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
         }
+        T.ok('the shell keeps no second copy of the band', !/function _oxyOdiBand\(|< 15 \? 'warn'/.test(shell));
         var F = new Function(['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + '\nreturn {s:_oxyHeadOdi,b:_oxyOdiBand,d:_oxyFmtDurMin};')();
         if (typeof F.s !== 'function' || typeof F.d !== 'function') {
           T.ok('both shell helpers sliced and evaluated', false, 'typeof s=' + typeof F.s + ' d=' + typeof F.d);
@@ -177934,6 +177937,13 @@
             T.eq('the sidebar and the phone header print the ODI-4', pels.srbScore.textContent + ' ' + pels.mshScore.textContent, '7.2 7.2');
             T.eq('…with its disc', pels.srbLabel.innerHTML, '[ODI-4]ODI-4 /h');
             T.eq('…and the status, SpO₂ and Sleep text', [pels.sidebarStatus.textContent, pels.mshSpo2.textContent, pels.mshSleep.textContent].join(' '), 'Data Loaded 95.5% 7h46m');
+            /* The two limits, on the surface: the ink of the sidebar and of the phone header. */
+            var inks = [4.9, 5, 14.9, 15].map(function (v) {
+              store.a.odi4.rate = v;
+              hooked();
+              return pels.srbScore.style.color.replace(/.*--status-(\w+).*/, '$1') + '/' + pels.mshScore.style.color.replace(/.*--status-(\w+).*/, '$1');
+            });
+            T.eq('the badge and the phone header change their band at 5 and at 15', inks.join(' '), 'ok/ok caution/caution caution/caution concern/concern');
             store.b = { date: '2026-11-02', odi4: { rate: null }, stats: { meanSpo2: null, durationMin: null } };
             hooked();
             T.eq(
@@ -178004,7 +178014,10 @@
         b = a < 0 ? -1 : OX.indexOf("      try {\n        if (typeof oxyHeroBenchCard === 'function')", a);
       T.ok('the hero block of OxyDex sliced', a >= 0 && b > a);
       if (a >= 0 && b > a) {
-        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', "var html = '';\n" + OX.slice(a, b) + '\n}\nreturn html;');
+        var bandAt = OX.indexOf('\nfunction _oxyOdiBand('),
+          band = bandAt < 0 ? '' : OX.slice(bandAt, OX.indexOf('\n}\n', bandAt) + 3);
+        T.ok('the band function of the hero sliced', band.length > 60);
+        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', band + "var html = '';\n" + OX.slice(a, b) + '\n}\nreturn html;');
         var paint = function (n) {
           return hero(
             [n],
@@ -178038,6 +178051,15 @@
         );
         T.ok('OxyDex · Core depth shows no Readiness and no advice', !/Readiness<|Recovery Readiness|83%|Full Training|Train hard/.test(core(full)), core(full));
         T.ok('OxyDex · the cut removed the block, so the leg above can fail', core(full).length < full.length);
+        T.eq(
+          'OxyDex · the hero changes its band at 5 and at 15, as the badge and the phone header do',
+          [4.9, 5, 14.9, 15]
+            .map(function (v) {
+              return /--readiness-color:var\(--status-(\w+)\)/.exec(paint({ date: '2026-11-01', stats: {}, odi4: { rate: v }, karv: karv }))[1];
+            })
+            .join(' '),
+          'ok caution caution concern'
+        );
         var refused = paint({ date: '2026-11-01', stats: {}, odi4: { rate: null }, karv: karv });
         T.ok(
           'OxyDex · a refused index prints the em-dash, the reason and the neutral ink',
@@ -178110,6 +178132,16 @@
         T.ok('GlucoDex · the hero shows no Stability Score', !/71|Stability/.test(g), g);
         T.ok('GlucoDex · the subscore for time above range adds the two bands', /\[Above Range\]<div class="rs-val warn">33%</.test(g), g);
         T.eq('GlucoDex · the sidebar shows the same headline', els.srbScore.textContent, '64%');
+        T.eq(
+          'GlucoDex · time above range has two bands: the goal is under 25 %, and no source gives a second limit',
+          [24, 25, 80]
+            .map(function (v) {
+              win.GLUProfile.renderHero(rec({ tir: { tbr2: 0, tbr1: 1, tir: 99 - v, tar1: v, tar2: 0 } }));
+              return /\[Above Range\]<div class="rs-val (\w+)">/.exec(els.heroWrap.innerHTML)[1];
+            })
+            .join(' '),
+          'ok warn warn'
+        );
         win.GLUProfile.renderHero(rec({ tir: { tbr2: null, tbr1: null, tir: null, tar1: null, tar2: null }, cv: null, gmi: null }));
         g = els.heroWrap.innerHTML;
         T.ok(
@@ -178140,6 +178172,10 @@
         T.eq('GlucoDex · the tile gives no severity', tile({ gri: 80 }).s, 'neutral');
       }
       T.ok('GlucoDex · no tile shows the Stability Score', !/\{ l: 'Stability Score'/.test(GA));
+      T.ok('GlucoDex · the outcome study has its full reference beside the tile', /Diabetes Obes Metab\. 2023;25\(9\):2457-2463\. doi:10\.1111\/dom\.15068/.test(GA));
+      var GS = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+      T.eq('GlucoDex · each link to the hero names the headline, in the sidebar and on the phone', (GS.match(/href="#heroTop"[^\n]*Time in Range<\/a>/g) || []).length, 2);
+      T.eq('GlucoDex · …and no link says Stability', (GS.match(/href="#heroTop"[^\n]*Stability/g) || []).length, 0);
       T.ok('GlucoDex · the Full Metrics Table keeps it', /\['Stability score', r\.stabilityScore/.test(GA));
     });
 

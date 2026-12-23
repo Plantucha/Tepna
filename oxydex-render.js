@@ -1218,9 +1218,7 @@ function renderAll() {
       var rName = last.karv || !last.stab ? 'Recovery Readiness' : 'Stability Score · no readiness block';
       var oRate = last.odi4 ? last.odi4.rate : null;
       // ∅ a refused index has no band, so the hero keeps the neutral ink and says so.
-      var oBand = sev(oRate, function (v) {
-        return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
-      });
+      var oBand = _oxyOdiBand(oRate);
       var oCls = oBand === 'good' ? 'var(--status-ok)' : oBand === 'warn' ? 'var(--status-caution)' : oBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
       var oText = oBand === 'good' ? 'under 5 events an hour' : oBand === 'warn' ? '5 to 15 events an hour' : oBand === 'bad' ? '15 events an hour or more' : 'not scored on this night';
       var s0 = last.stats || {};
@@ -4761,6 +4759,11 @@ function renderResearchMetrics(n) {
    which quantity is being tested for absence. */
 function nzv(v, suffix) {
   return v == null ? '—' : v + (suffix || '');
+}
+/* The one ODI-4 band of the hero, the sidebar badge and the phone header: under 5, 5 to 15, and 15
+   events an hour or more. An absent index has no band. */
+function _oxyOdiBand(rate) {
+  return rate == null ? null : rate < 5 ? 'good' : rate < 15 ? 'warn' : 'bad';
 }
 function sev(v, fn) {
   return v == null ? '' : fn(v); // '' → ssKPI/metric fall back to their neutral class

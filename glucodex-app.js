@@ -576,7 +576,8 @@ import './glucodex-profile.js';
     // Metabolic Age REMOVED 2026-06-21 (external-review WP-A)
     const personalized = [
       /* The GRI tile states two limits: the authors fitted the index to the ratings of traces of adults
-         on insulin, and one single-centre cohort study is its outcome evidence (the reference row is in the GlucoDex guide). So the tile gives the number with no severity colour. The Stability Score moved to the Full Metrics Table (owner ruling 2026-12-23). */
+         on insulin, and one single-centre cohort study is its outcome evidence: Wang Y, Lu J, Ni J, et al.
+         Diabetes Obes Metab. 2023;25(9):2457-2463. doi:10.1111/dom.15068 (PMID 37353345). So the tile gives the number with no severity colour. The Stability Score moved to the Full Metrics Table (owner ruling 2026-12-23). */
       {
         l: 'GRI',
         v: r.gri == null ? '—' : r.gri,

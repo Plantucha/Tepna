@@ -315,7 +315,7 @@
       { v: r.gmi, fmt: (v) => v.toFixed(1) + '%', label: 'GMI', cls: () => (r.gmi < 6 ? 'ok' : r.gmi < 6.5 ? 'warn' : 'bad') },
       { v: r.cv, fmt: (v) => v + '%', label: 'CV', cls: (v) => (v < 36 ? 'ok' : v < 42 ? 'warn' : 'bad') },
       { v: hypo, fmt: (v) => v + '%', label: 'Below Range', cls: (v) => (v <= r.hypoGoalInForce ? 'ok' : v <= r.hypoGoalInForce * 2 ? 'warn' : 'bad') },
-      { v: above, fmt: (v) => v + '%', label: 'Above Range', cls: (v) => (v < 25 ? 'ok' : v < 40 ? 'warn' : 'bad') }
+      { v: above, fmt: (v) => v + '%', label: 'Above Range', cls: (v) => (v < 25 ? 'ok' : 'warn') } // the consensus goal is under 25 %; no source gives a second limit
     ];
     let subsHtml = subs
       .map(

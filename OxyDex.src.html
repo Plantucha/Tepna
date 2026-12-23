@@ -4058,15 +4058,13 @@ function setMode(mode, btn) {
 /* The sidebar badge and the phone header show at each depth, so they carry ODI-4, a validated index
    at Core depth. Recovery Readiness is an experimental composite and shows at the Advanced depth
    only (owner ruling 2026-12-23).
+   The band comes from `_oxyOdiBand` (oxydex-render.js), so these surfaces and the hero agree.
    ∅ CLAUDE.md §∅ — the helpers below keep the refusals the DSP wrote: `odi4.rate` is `null` on a
    night with no scorable coverage, and `durationMin` is `null` on a negative or inflated span
    (`_durBad`). An absent index has no band and prints as '—'. A measured 0 prints as 0. */
 function _oxyHeadOdi(night) {
   var r = night && night.odi4 ? night.odi4.rate : null;
   return typeof r === 'number' && isFinite(r) ? r : null;
-}
-function _oxyOdiBand(rate) {
-  return rate == null ? null : rate < 5 ? 'good' : rate < 15 ? 'warn' : 'bad';
 }
 function _oxyFmtDurMin(m) {
   if (m == null || !isFinite(m)) return '—';
@@ -4157,7 +4155,7 @@ function mobileNavTo(sectionId, btn) {
   // data-nav attribute → target element ID (or 'lastnight' special-case)
   var navTargets = {
     profile:    'userProfilePanel',
-    overview:   'sec-readiness',     // top "Recovery Readiness · Last Night" hero
+    overview:   'sec-readiness',     // top "ODI-4 · Last Night" hero (the id is older than the headline)
     lastnight:  '__lastnight__',     // sentinel — resolved dynamically at click time
     firstnight: '__firstnight__',    // sentinel — oldest night
     export:     'exportBar',
