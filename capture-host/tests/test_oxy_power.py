@@ -227,6 +227,30 @@ def test_the_silence_of_a_link_is_no_absence_until_a_full_window_after_it(held, 
     assert pw.cache.generation == generation
 
 
+def test_the_first_sighting_pardons_no_strike_from_before_it():
+    """A ring that was never seen has not gone away, so its first sighting is no return."""
+    pw, _ = _pw()
+    pw.cache.retry_count = 2
+    pw.note_presence("pres_present", 10.0)
+    assert pw.cache.generation == 1 and pw.cache.retry_count == 2
+
+
+def test_each_presence_step_states_its_reason_and_the_machine_counts_and_dates_it():
+    pw, clock = _pw()
+    assert pw.cache.address == ADDR
+    clock["t"] = 7.0
+    pw.note_presence("pres_present", 7.0)
+    assert pw.counters.transitions == 2 and pw.cache.last_state_change == 7.0
+    clock["t"] = 200.0
+    pw.note_presence("pres_absent", 200.0)
+    assert pw.counters.transitions == 3 and pw.cache.last_state_change == 200.0
+    assert [(t.new, t.reason) for t in pw.drain()] == [
+        (S.PASSIVE_SCAN, "presence observer window"),
+        (S.DEVICE_DETECTED, "ring present (generation 1)"),
+        (S.PASSIVE_SCAN, "ring absent"),
+    ]
+
+
 def test_a_harvest_is_a_link_too():
     pw, _ = _pw()
     _detected(pw)

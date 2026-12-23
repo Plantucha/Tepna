@@ -568,7 +568,7 @@ def _prior_zone(datalog: str, nights, night: str) -> int | None:
     """The device zone of the newest night BEFORE `night` whose companion measured one, or None."""
     for n in reversed([n for n in nights if n < night]):
         try:
-            with open(os.path.join(datalog, n, FILENAME), encoding="utf-8") as fh:
+            with open(os.path.join(datalog, n, FILENAME), "rb") as fh:  # json reads the encoding
                 zone = json.load(fh).get("deviceZoneMin")
         except (OSError, ValueError, AttributeError):  # no companion, or not one: it states no zone
             continue

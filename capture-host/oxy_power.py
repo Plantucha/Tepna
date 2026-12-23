@@ -429,7 +429,7 @@ class RingPower:
         self._pending: list = []  # journal rows awaiting a writer (drain())
         self._link_since: float | None = None
         self._open_attempt: Attempt | None = None
-        self._went_away = False  # observed ABSENT since the last appearance
+        self._away_since: float | None = None  # last observed ABSENT since the last appearance
         self._link_ended: float | None = None  # when the last link state was left
 
     # ── the machine ─────────────────────────────────────────────────────────────────────────────
@@ -510,11 +510,11 @@ class RingPower:
                 c.first_seen = now
             if self.state in (_S.RADIO_IDLE, _S.PASSIVE_SCAN, _S.RESOURCE_WAIT, _S.DISCONNECTING):
                 # Inside a link, a backoff or a cooldown the sighting is just `last_seen`.
-                if self._went_away:
+                if self._away_since is not None:
                     c.retry_count = 0  # a fresh appearance is a fresh opportunity (§12)
-                if self._went_away or c.generation == 0:
+                if self._away_since is not None or c.generation == 0:
                     c.generation += 1
-                self._went_away = False
+                self._away_since = None
                 if self.state is _S.RADIO_IDLE:
                     self._try(_S.PASSIVE_SCAN, "presence observer window")
                 self._try(_S.DEVICE_DETECTED, f"ring present (generation {c.generation})")
@@ -522,7 +522,7 @@ class RingPower:
         elif pres_state == "pres_absent":
             quiet = self._link_ended is None or now - self._link_ended >= oxy_presence.ABSENT_AFTER_S
             if self.state not in LINKED and quiet:
-                self._went_away = True
+                self._away_since = now
             if self.state in (_S.DEVICE_DETECTED, _S.HARVEST_CANDIDATE):
                 self._try(_S.PASSIVE_SCAN, "ring absent")
 
