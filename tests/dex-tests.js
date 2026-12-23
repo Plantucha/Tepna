@@ -149881,6 +149881,19 @@
       L.clear();
       L.ingest(file([item(1, 7, 40), noStart], REC), 'mixed.json');
       T.eq('XL-1 · a reading with a start stays over one with none', pt().v, 40);
+      L.clear();
+      L.ingest(file([item(1, 7, 40)], REC), 'stamped.json');
+      var bare = L.ingest(file([noStart], REC), 'bare.json');
+      T.eq('F2 · a later file with no start is named as left out', bare.collisions.length === 1 ? bare.collisions[0].lostSrc : bare.collisions.length, 'bare.json');
+      T.eq('F2 · and the reading with a start stays', pt().v, 40);
+      T.eq('F4 · and the import absorbed no row', bare.rows, 0);
+      L.clear();
+      L.ingest(file([noStart], REC), 'bare.json');
+      var over = L.ingest(file([item(1, 7, 40)], REC), 'stamped.json');
+      T.eq('F2 · the other order names the same loss', over.collisions.length === 1 ? over.collisions[0].lostSrc : over.collisions.length, 'bare.json');
+      T.eq('F4 · and the import absorbed one row', over.rows, 1);
+      L.clear();
+      L.ingest(file([item(1, 7, 40), noStart], REC), 'mixed.json');
       T.eq('XL-1 · and the one with no start is counted', pt().dropped, 1);
       L.ingest(file([item(1, 7, 40), noStart], REC), 'mixed.json');
       T.eq('XL-1 · once, on a second import too', pt().dropped, 1);
@@ -149888,14 +149901,81 @@
       L.ingest(file([item(1, 7, 40)], REC), 'alone.json');
       T.eq('XL-1 · and a later file with one reading does not lower the stored count', pt().dropped, 1);
 
-      // a generated row and a real one are not two readings of one day
+      // a real row stays over a generated one, in each order and with any start (Tern #20903)
+      [6, 7, 21].forEach(function (h) {
+        [true, false].forEach(function (realFirst) {
+          var name = 'generated at ' + h + ' h, ' + (realFirst ? 'real first' : 'generated first');
+          var fake = file([item(1, h, 99)], REC);
+          fake.schema.synthetic = true;
+          L.clear();
+          if (realFirst) L.ingest(file([item(1, 7, 40)], REC), 'real.json');
+          var rf = L.ingest(fake, 'generated.json');
+          if (!realFirst) rf = L.ingest(file([item(1, 7, 40)], REC), 'real.json');
+          T.eq('real row · ' + name + ' · the real reading stays', pt().v, 40);
+          T.eq('real row · ' + name + ' · the generated one is not a reading left out', pt().dropped, 0);
+          T.eq('real row · ' + name + ' · the import names the generated file', rf.collisions.map((c) => c.lostSrc).join(','), 'generated.json');
+          L.clearSynthetic();
+          T.eq('real row · ' + name + ' · it is still there when the generated rows are cleared', L.seriesFor('HRVDex', 'rmssd', true).length, 1);
+        });
+      });
+
+      var genOf = function (series) {
+        var g = file(series, REC);
+        g.schema.synthetic = true;
+        return g;
+      };
       L.clear();
-      var fake = file([item(1, 21, 99)], REC);
-      fake.schema.synthetic = true;
-      L.ingest(fake, 'generated.json');
-      L.ingest(file([item(1, 7, 40)], REC), 'real.json');
-      T.eq('XL-1 · a generated row does not hold its place against a real one', pt().v, 40);
-      T.eq('XL-1 · and it is not counted as a reading left out', pt().dropped, 0);
+      L.ingest(file(three, REC), 'day.json');
+      L.ingest(genOf([item(1, 23, 99)]), 'generated.json');
+      T.eq('real row · a generated one does not change the count of a day with three readings', pt().dropped, 2);
+      L.ingest(file(three, REC), 'day.json');
+      T.eq('real row · and the starts of that day are still known', pt().dropped, 2);
+      L.clear();
+      L.ingest(file([noStart], REC), 'real.json');
+      T.eq(
+        'real row · with no start on either side the generated file is still named',
+        L.ingest(genOf([noStart]), 'generated.json')
+          .collisions.map((c) => c.lostSrc)
+          .join(','),
+        'generated.json'
+      );
+      T.eq('real row · and the real reading stays', pt().v, 30);
+
+      // F1 · two starts less than a minute apart are one reading
+      var shifted = function (ms, v) {
+        var it = item(1, 7, v);
+        it.t0Ms += ms;
+        return file([it], REC);
+      };
+      [
+        ['2 s earlier', -2000, 50, 0],
+        ['2 s later', 2000, 50, 0],
+        ['59.999 s earlier', -59999, 50, 0],
+        ['60 s earlier', -60000, 40, 1],
+        ['60 s later', 60000, 50, 1]
+      ].forEach(function (c) {
+        L.clear();
+        L.ingest(shifted(0, 40), 'first.json');
+        var r = L.ingest(shifted(c[1], 50), 'repaired.json');
+        T.eq('F1 · start ' + c[0] + ' · the value', pt().v, c[2]);
+        T.eq('F1 · start ' + c[0] + ' · the count and the named losses', [pt().dropped, r.collisions.length].join(), [c[3], c[3]].join());
+      });
+      L.clear();
+      L.ingest(shifted(0, 40), 'first.json');
+      L.ingest(shifted(-50000, 50), 'second.json');
+      L.ingest(shifted(-100000, 60), 'third.json');
+      T.eq('F1 · the new start takes the place of the old one', [pt().v, pt().dropped].join(), '60,0');
+      L.clear();
+      L.ingest(shifted(70000, 60), 'late.json');
+      L.ingest(shifted(0, 40), 'early.json');
+      L.ingest(shifted(50000, 61), 'repaired.json');
+      T.eq('F1 · a start near two readings is the nearer one', [pt().v, pt().dropped].join(), '61,1');
+      L.clear();
+      L.ingest(file([item(1, 7, 40), item(1, 21, 60)], REC), 'two.json');
+      var rep = L.ingest(shifted(-2000, 45), 'early-again.json');
+      T.eq('F1 · a repaired start of the reading left out does not take the day', [pt().v, pt().dropped, rep.collisions.length].join(), '60,1,0');
+      T.eq('F4 · and that import absorbed no row', rep.rows, 0);
+      T.eq('F4 · supplied still counts the row handed in', rep.supplied, 1);
 
       // ── XL-2 · items with no date
       L.clear();
@@ -149944,6 +150024,13 @@
         T.ok('XL-1 · the grid names it on its day', html.indexOf(' · 2 other recordings left out') >= 0);
         T.ok('XL-3 · the grid does not call the coverage of an unweighted node unknown', html.indexOf(' · coverage unknown') < 0);
         T.ok('XL-3 · and the card counts no flagged point', html.indexOf('floor-weighted/low-quality') < 0);
+        // F3 · day 5 holds a value at 08:00 and none at 23:00, so the day has no point on the card
+        L.ingest(file([item(5, 8, 40), item(5, 23, null)], REC), 'empty-late.json');
+        T.eq('F3 · the day with no value has no point', L.seriesFor('HRVDex', 'rmssd', true).length, 4);
+        T.ok('F3 · and the card still counts its reading left out', page().indexOf('3 other recordings on the same dates left out') >= 0);
+        L.ingest(file([item(6, 1, 90), item(6, 9, 91), item(7, 1, 92)], { unit: 'night' }, 'PulseDex'), 'node-two.json');
+        html = page();
+        T.ok('F3 · and each node counts its own', html.indexOf('3 other recordings on the same dates left out') >= 0 && html.indexOf('1 other night on the same dates left out') >= 0);
         L.ingest(file([item(1, 12, 90), item(2, 6, 80), item(3, 6, 85), item(4, 6, 70)], { unit: 'night', coverageWeighted: true }, 'OxyDex'), 'other.json');
         var cc = L.crossCorrelations(4, true);
         T.eq('XL-1 · a pair counts the shared day that holds more readings', cc.length ? cc[0].droppedDays : null, 1);

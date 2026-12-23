@@ -206,6 +206,16 @@
   function _droppedOf(r) {
     return typeof r.dropped === 'number' ? r.dropped : 0;
   }
+  /* The nearest start less than a minute away, or -1. A node can repair the start it states. */
+  var SAME_START_MS = 60000;
+  function _sameStart(starts, t) {
+    var at = -1;
+    starts.forEach(function (x, i) {
+      var d = Math.abs(x - t);
+      if (d < SAME_START_MS && (at < 0 || d < Math.abs(starts[at] - t))) at = i;
+    });
+    return at;
+  }
   /* "1 other recording", "3 other nights". The unit is the word of the block, or "reading". */
   function _otherText(n, unit) {
     return n + ' other ' + (unit || 'reading') + (n === 1 ? '' : 's');
@@ -217,6 +227,7 @@
       collisions = [],
       defRecs = [],
       undated = 0,
+      mine = [], // the rows of this import, kept or left out
       units = {},
       nodes = {};
     envs.forEach(function (env) {
@@ -312,23 +323,38 @@
            join on it. The reading with the later start stays, whatever the order. `starts` holds each
            start seen, so a second import of one file adds nothing. A reading with no start is counted
            inside its own envelope only: two files can state the same one, and nothing tells them apart.
-           A generated row and a real row are not two readings of one day, so the last write wins there. */
+           Two starts less than a minute apart are one reading, stated again: the last write wins (#20903).
+           A generated row is not a reading of the day. A real row stays over it, in each order. */
         var _prev = _rows[id];
         var same = _prev && !!_prev.synthetic === rec.synthetic ? _prev : null;
         var starts = same ? _startsOf(same).slice() : [];
-        var isNew = t0Ms != null && starts.indexOf(t0Ms) < 0;
+        var at = t0Ms == null ? -1 : _sameStart(starts, t0Ms);
+        var isNew = t0Ms != null && at < 0;
+        var again = at >= 0 && same.t0Ms === starts[at]; // the reading that holds the row, stated again
         if (isNew) starts.push(t0Ms);
-        if (!onDate[id]) onDate[id] = { starts: {}, noStart: 0 };
+        else if (at >= 0) starts[at] = t0Ms;
+        if (!onDate[id]) onDate[id] = { starts: [], noStart: 0 };
         var here = onDate[id];
         if (t0Ms == null) here.noStart++;
-        else here.starts[t0Ms] = 1;
-        var keep = same && same.t0Ms != null && (t0Ms == null || same.t0Ms > t0Ms) ? same : rec;
-        var lost = keep === rec ? _prev : rec;
-        if (lost && lost.t0Ms != null && keep.t0Ms != null && lost.t0Ms !== keep.t0Ms && (isNew || !same)) {
+        else {
+          var h = _sameStart(here.starts, t0Ms);
+          if (h < 0) here.starts.push(t0Ms);
+          else here.starts[h] = t0Ms;
+        }
+        var stays;
+        if (_prev && !same) stays = rec.synthetic;
+        else stays = !!same && !again && same.t0Ms != null && (t0Ms == null || same.t0Ms > t0Ms);
+        var keep = stays ? _prev : rec;
+        var lost = stays ? rec : _prev;
+        /* A loss is named when it is a new one: another start, a side with no start, or the other class. */
+        if (lost && (!same || isNew || (lost.t0Ms == null) !== (keep.t0Ms == null))) {
           collisions.push({ id: id, node: node, date: date, unit: unit, keptT0Ms: keep.t0Ms, lostT0Ms: lost.t0Ms, lostSrc: lost.src || null, src: keep.src || null });
         }
-        keep.starts = starts;
-        keep.dropped = Math.max(same ? _droppedOf(same) : 0, starts.length - 1, Object.keys(here.starts).length + here.noStart - 1);
+        if (same || !stays) {
+          keep.starts = starts;
+          keep.dropped = Math.max(same ? _droppedOf(same) : 0, starts.length - 1, here.starts.length + here.noStart - 1);
+        }
+        mine.push(rec);
         _rows[id] = keep;
         rowRecs.push(keep);
       });
@@ -338,20 +364,19 @@
       _put(STORE, rowRecs);
       _put(DEFS, defRecs);
     }
-    // `rows` is what the store actually holds for this batch, not what was handed in — the two
-    // differ exactly when a key collided, which is the case worth surfacing. `supplied` keeps the
-    // old number so a caller can show both, and `collisions` names every night overwritten.
-    var _storedIds = {};
-    rowRecs.forEach(function (r) {
-      _storedIds[r.id] = 1;
-    });
+    // `rows` counts the rows of this import that hold their date now, not what was handed in: a
+    // reading that was left out is not absorbed. `supplied` keeps the number handed in, so a caller
+    // can show both, and `collisions` names every new reading left out.
+    var nStayed = mine.filter(function (r) {
+      return _rows[r.id] === r;
+    }).length;
     if (collisions.length && typeof console !== 'undefined' && console.warn) {
       console.warn('[longitudinal] ' + collisions.length + ' reading(s) left out by a same-key collision: the store holds one for each node and date (DEEP-AUDIT-V F7):', collisions);
     }
     collisions.forEach(function (c) {
       _replaced.push(c);
     });
-    return { count: envs.length, nodes: Object.keys(nodes), rows: Object.keys(_storedIds).length, supplied: rowRecs.length, undated: undated, units: Object.keys(units), collisions: collisions };
+    return { count: envs.length, nodes: Object.keys(nodes), rows: nStayed, supplied: rowRecs.length, undated: undated, units: Object.keys(units), collisions: collisions };
   }
 
   function clear() {
@@ -1020,7 +1045,7 @@
         : '';
       var synNote = nSyn ? ' · <b>' + nSyn + '</b> synthetic' + (inc ? '' : ' <span class="long-warn">hidden</span>') : '';
       var synCtl = nSyn
-        ? '<button class="btn long-synth-toggle" id="longSynthToggle" title="Show/hide generated (synthetic) day-summaries in the views below. Real and synthetic rows for the same node|date collide by design (last write wins).">' +
+        ? '<button class="btn long-synth-toggle" id="longSynthToggle" title="Show/hide generated (synthetic) day-summaries in the views below. Real and synthetic rows for the same node|date collide by design: the real row stays.">' +
           (inc ? 'Hide synthetic' : 'Show synthetic') +
           '</button>' +
           '<button class="btn btn-destructive" id="longSynthClear" title="Delete only generated (synthetic) day-summaries; keeps real data.">Clear synthetic</button>'
@@ -1118,8 +1143,10 @@
           return !!(p.weightAbsent || p.lowQuality);
         });
         var nMarked = marks.filter(Boolean).length;
-        var nDropped = placed.reduce(function (n, p) {
-          return n + p.dropped;
+        /* Over ALL rows of the node: the reading that stays can have no value for this metric, and then
+           its date is not on this card at all. */
+        var nDropped = _allRows(inc).reduce(function (n, r) {
+          return n + (r.node === node ? _droppedOf(r) : 0);
         }, 0);
         var breaks = placed.map(function (p, i) {
           return i > 0 && _sortKey(p) - _sortKey(placed[i - 1]) > 1.5 * 86400000;
@@ -1191,7 +1218,9 @@
             : '') +
           (nDropped
             ? '<span class="ltc-offaxis" title="' +
-              _esc('The view holds one reading for each date, the one with the latest start. A reading that is left out can have no value for this metric.') +
+              _esc(
+                'The view holds one reading for each date, the one with the latest start. The count is over all dates of this node. A date is not on this card when the reading that stays has no value for this metric. A file that comes again with a start moved by a minute or more counts as another reading: clear the store and import again.'
+              ) +
               '">' +
               _esc(_otherText(nDropped, lastP.unit)) +
               ' on the same dates left out</span>'

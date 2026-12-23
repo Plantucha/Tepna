@@ -471,6 +471,7 @@
         var li = L.ingest(json, filename);
         if (li && li.count) {
           WARN.push('✓ Longitudinal: absorbed ' + li.rows + ' day-summary row' + (li.rows === 1 ? '' : 's') + ' from ' + li.nodes.join(', ') + ' (persisted).');
+          if (!li.rows && li.supplied) WARN.push('⚠ Longitudinal: the view already holds a reading for each date of this file, so nothing changed.');
           /* XL-2 — an item with no date has no place on the axis, so its count stands beside the absorbed one. */
           if (li.undated) {
             var one = li.undated === 1;
