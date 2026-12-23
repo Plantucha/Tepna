@@ -9049,8 +9049,10 @@
        good nights.
 
        The shape test is free and needs no new statistic: over a whole night, successive-difference
-       dispersion cannot exceed overall dispersion, so `rmssd > sdnnRobust` is not a physiological
-       state — it is a detector artifact. It holds on all six and on none of the other 31, and the
+       dispersion rarely exceeds overall dispersion, so `rmssd > sdnnRobust` marks a suspect record.
+       It has two causes and this test cannot tell them apart: a detector artifact, or fast
+       breathing at a slow heart rate (clean synthetic records give the order too; see the reason
+       text below). It holds on all six and on none of the other 31, and the
        two next-most-divergent nights (2026-07-01 61.7 vs 64.1, 07-02 52.0 vs 57.9) sit just under
        the line, so the ordering is real rather than a coincidence of six.
 
@@ -9658,7 +9660,8 @@
       hrvOmittedPct,
       // §2 — WHY the confidence dropped, as a field rather than a substring of the reason. Coverage
       // and shape call for different consumer responses: a sparse night can still be down-weighted
-      // and pooled, an alternating one must be discarded outright.
+      // and pooled. An alternating one is not certified: its cause is a detector artifact or fast
+      // breathing at a slow heart rate, and the consumer cannot pool it as a clean night.
       hrvShapeViolation,
       motion,
       motionRejectedPct,
@@ -11685,7 +11688,8 @@
          and the guide state that the CVHR screen needs 90 min. The only floor was 120 s, so a
          4-minute record sent `cvhrIndex: 0` to the Integrator, and 0 reads as "none found". Below
          the tier the published index is null with the reason. `cvhrEvents` stays: it is a count
-         over the record and makes no claim per hour. `analyze` keeps its own index for the app. */
+         over the record and makes no claim per hour. `analyze` keeps its own index. No app, profile, render
+         or cross file reads it; its readers are the study tools under `tools/`. */
       const _cvTier = r.durSec >= PPG_CVHR_MIN_REC_S;
       const _cvIdx = _cvTier && r.cvhrIndex != null ? r.cvhrIndex : null;
       const _cvWhy =
