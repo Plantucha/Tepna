@@ -62969,7 +62969,9 @@
          `sourceRefused`, the Verity sources that refused before `source` won, and `unknownBlocker`, the device
          intervals dropped for an unreadable blocker flag. The night page reads both in its
          `veritySourceNote` helper. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 46, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* sensor-trio-worker.js 46 -> 47 on 2026-12-23: the payload gains `cornerReason`, why each null corner
+         of `sigma` is null. The night page reads it in its `whyNoSigma` helper. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 28, 'sensor-trio-worker.js': 47, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -63244,6 +63246,28 @@
           T.eq('a refusal and a drop count both print', note({ sourceRefused: ['a', 'b'], unknownBlocker: 7 }), ' · refused first: a; b · 7 device interval(s) dropped, blocker flag not readable');
         }
         T.ok('the source line uses it', /veritySourceNote\(real\) \+/.test(nsrc), 'the note must reach the page');
+
+        /* ── a corner with no σ̂ prints its own reason ── */
+        T.ok(
+          'the payload carries the reason of each corner',
+          /\n\s+cornerReason: cornerReason,/.test(wsrc) && /cornerReason\.h10 = 'nulled: ' \+ h10Cls/.test(wsrc),
+          'the worker must hand the reason to the page'
+        );
+        var whySrc = (nsrc.match(/function whyNoSigma\(o, k\) \{[\s\S]*?\n  \}/) || [])[0] || '';
+        var whyNo = whySrc ? new Function(whySrc + '\nreturn whyNoSigma;')() : null;
+        T.ok('the night page has the words', !!whyNo, 'whyNoSigma not found');
+        if (whyNo) {
+          var cr = { cornerReason: { h10: 'nulled: lead fault', verity: 'negative-variance', o2: 'no-shared-seconds' } };
+          T.eq('🔴 each reason prints as its own words', [whyNo(cr, 'verity'), whyNo(cr, 'o2'), whyNo(cr, 'h10')], ['negative variance', 'fewer than two shared seconds', 'nulled: lead fault']);
+          T.eq(
+            '🔴 no reason never reads as a negative variance',
+            [whyNo({}, 'o2'), whyNo(null, 'o2'), whyNo(cr, 'forehead')],
+            ['no σ̂, and no reason recorded', 'no σ̂, and no reason recorded', 'no σ̂, and no reason recorded']
+          );
+        }
+        T.eq('🔴 the page writes "negative variance" for a corner in one place, the word list', (nsrc.match(/'negative variance[^']*'/g) || []).length, 1);
+        T.ok('the hero, the method tile and the σ plot use it', (nsrc.match(/whyNoSigma\((?:real|fd), k\)/g) || []).length === 4, 'four sinks print the reason');
+        T.ok('the export carries the reason', /cornerReason: real\.cornerReason \|\| null/.test(nsrc), 'the download must say why too');
       }
     );
 
@@ -65496,7 +65520,26 @@
                 end = at < 0 ? -1 : hatWk.indexOf('\n}\n', at);
               return at < 0 || end < 0 ? null : hatWk.slice(at, end + 3);
             };
-            var wkNames = ['seed', 'rnd', 'pct', 'variance', 'threeCorneredHat', '_finiteSecondsF', '_consensusTrustF', 'tchSigmas', 'blockCI', '_finiteRowsN', 'cornerPairVars', 'hatN', 'bootCIN'],
+            var wkNames = [
+                'seed',
+                'rnd',
+                'pct',
+                'variance',
+                'threeCorneredHat',
+                '_finiteSecondsF',
+                '_consensusTrustF',
+                'cornerWhy',
+                'cornersFrom',
+                'tchSigmas',
+                '_wvarF',
+                'tchSigmasFused',
+                'gateCorner',
+                'blockCI',
+                '_finiteRowsN',
+                'cornerPairVars',
+                'hatN',
+                'bootCIN'
+              ],
               wkParts = wkNames.map(cutFn);
             T.eq('HAT-7 · the worker functions are found in the source', wkParts.filter(Boolean).length, wkNames.length);
             if (wkParts.every(Boolean)) {
@@ -65504,7 +65547,7 @@
                 'K',
                 "var _s = 1, self = { AnalysisStats: K }, CLASSIC_SET = 'h10,verity,o2', DKEYS = ['o2', 'h10', 'verity'];\n" +
                   wkParts.join('\n') +
-                  '\nreturn { fs: _finiteSecondsF, rows: _finiteRowsN, pv: cornerPairVars, trust: _consensusTrustF, sig: tchSigmas, blockCI: blockCI, bootCIN: bootCIN, seed: seed };'
+                  '\nreturn { fs: _finiteSecondsF, rows: _finiteRowsN, pv: cornerPairVars, trust: _consensusTrustF, sig: tchSigmas, fused: tchSigmasFused, why: cornerWhy, hatN: hatN, blockCI: blockCI, bootCIN: bootCIN, seed: seed };'
               )(S);
               var wf = WK.fs(fNull, fV, fO, [qOnes]);
               T.eq('HAT-7 · worker `_finiteSecondsF` cuts the null second and counts it', JSON.stringify([wf.n, wf.excluded, wf.hh.length, wf.extra[0].length]), '[3599,1,3599,3599]');
@@ -65536,6 +65579,85 @@
                 JSON.stringify([pvNull['h10|verity'], pvClean['h10|verity']])
               );
               T.ok('HAT-7 · …and without the cut that one second moves it by more than 0.5 bpm²', pvRaw['h10|verity'] - pvClean['h10|verity'] > 0.5, String(pvRaw['h10|verity']));
+              // Each corner with no σ carries its own reason (row 2026-12-22-the-trio-worker-refuses-a-corner-with-no-reason).
+              var whyOf = function (r, ks) {
+                return ks.map(function (k) {
+                  return [k, r[k] == null ? null : 'σ', r.cornerReason ? r.cornerReason[k] : 'no cornerReason'];
+                });
+              };
+              var K3 = ['h10', 'verity', 'o2'],
+                negO = fO.map(function (v, i5) {
+                  return 60 + 3 * Math.sin(i5 * 1.7) + (i5 % 2 ? 0.5 : -0.5);
+                }),
+                negV = fV.map(function (v, i5) {
+                  return 60 + 3 * Math.sin(i5 * 1.7);
+                }),
+                negH = fH.map(function (v, i5) {
+                  return 60 + 1.5 * Math.sin(i5 * 1.7);
+                });
+              var rNeg = WK.sig(negH, negV, negO);
+              T.eq(
+                '🔴 corner reason · a corner that solves negative says so, and the two others say nothing',
+                JSON.stringify([rNeg.neg, whyOf(rNeg, K3)]),
+                JSON.stringify([
+                  true,
+                  [
+                    ['h10', 'σ', null],
+                    ['verity', null, 'negative-variance'],
+                    ['o2', 'σ', null]
+                  ]
+                ])
+              );
+              var rNone = WK.sig([], [], []),
+                rOne = WK.sig([60], [61], [62]);
+              T.eq(
+                '🔴 corner reason · no shared second is not a negative variance, and `neg` is null',
+                JSON.stringify([rNone.neg, rOne.neg, whyOf(rNone, K3), whyOf(rOne, K3)]),
+                JSON.stringify([null, null, K3.map((k) => [k, null, 'no-shared-seconds']), K3.map((k) => [k, null, 'no-shared-seconds'])])
+              );
+              T.eq(
+                'corner reason · a variance of exactly 0 is not negative',
+                JSON.stringify(whyOf(WK.sig([60, 61, 62], [60, 61, 62], [60, 61, 62]), K3).map((x) => x[2])),
+                '["zero-variance","zero-variance","zero-variance"]'
+              );
+              T.eq(
+                'corner reason · the words of the helper',
+                JSON.stringify([WK.why(2, 9), WK.why(-2, 9), WK.why(0, 9), WK.why(NaN, 9), WK.why(null, 9), WK.why(2, 1)]),
+                '[null,"negative-variance","zero-variance","no-variance","no-variance","no-shared-seconds"]'
+              );
+              // V sits half-way between H and O at each second, so its variance solves to -1 beside 2 and 2; the
+              // three disagree by the same amount each second, so the consensus weight is the same everywhere.
+              var alt = function (g) {
+                return fH.map(function (v, i5) {
+                  return 60 + (i5 % 2 ? g : -g);
+                });
+              };
+              var noW = fH.map(function () {
+                return null;
+              });
+              var rFused = WK.fused(fH, fV, fO, noW, null, null);
+              T.eq(
+                '🔴 corner reason · the fused hat with no weighted pair names that for each corner',
+                JSON.stringify([rFused.reason, whyOf(rFused, K3)]),
+                JSON.stringify(['no-weighted-pairs', K3.map((k) => [k, null, 'no-weighted-pairs'])])
+              );
+              T.eq(
+                'corner reason · the fused hat names a negative corner too',
+                JSON.stringify(whyOf(WK.fused(alt(1), alt(0), alt(-1), null, null, null), K3).map((x) => x[2])),
+                '[null,"negative-variance",null]'
+              );
+              var r4 = WK.hatN([negH, negV, negO, f4], names4),
+                r4x = WK.hatN([negH.slice(0, 1), negV.slice(0, 1), negO.slice(0, 1), f4.slice(0, 1)], names4);
+              T.ok(
+                '🔴 corner reason · the N-corner path: a reason stands beside each null corner and beside no other',
+                r4.neg === true && names4.every((k) => (r4[k] == null) === !!r4.cornerReason[k]) && names4.some((k) => r4.cornerReason[k] === 'negative-variance'),
+                JSON.stringify(whyOf(r4, names4))
+              );
+              T.ok(
+                'corner reason · …and a refused N-corner hat gives its own reason to each corner',
+                r4x.hat.ok === false && names4.every((k) => r4x[k] === null && r4x.cornerReason[k] === r4x.reason),
+                JSON.stringify([r4x.reason, whyOf(r4x, names4)])
+              );
               // HAT-1 · the worker twin of the zero-MAD scale: 60 ranges of 0, 39 of 1, one of 20.
               var tH = [],
                 tO = [];
