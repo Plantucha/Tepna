@@ -260,6 +260,14 @@
       evidence: 'experimental',
       cite: 'Median difference between the ECG and firmware beat intervals of 5 minutes, each minute at the match with the smallest difference. No published method supports it, and a wrong match also gives a small value.'
     },
+    /* The floor of `absMs`: the key beside it in the same export points. */
+    wrongAbsMs: {
+      label: 'Beat interval difference, ECG against other firmware beats',
+      unit: 'ms',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'The fit of the beat interval difference, against firmware intervals from 5 minutes before and after. Those are other beats, so this is the value that a wrong match gives.'
+    },
     /* ── Device-HR cross-check card (ecgdex-app.js renderHRValidation) — tiers added 2026-12-02,
        Tern batch 68 A7. These two labels resolved to nothing, so the rows stayed bare (#6481). Each
        inherits its PulseDex sibling's tier verbatim (decision #10743): the node computes both

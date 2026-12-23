@@ -6292,7 +6292,11 @@
      ∅ An epoch with too few pairs has null differences and a reason, and it keeps both beat counts.
      An epoch that the epoch engine refused keeps its place, with null values and the engine's reason.
      A mask that is absent or has another length cannot say which intervals are measurements, so the
-     comparison refuses: `interval-mask-absent`. */
+     comparison refuses: `interval-mask-absent`.
+     `wrongAbsMs` is THE FLOOR: the same fit against the firmware rows from 5 minutes before and after,
+     which hold other beats. It says what the fit gives when no beat matches, so `absMs` shows agreement
+     only when it is far below it. ∅ null when neither side has enough pairs. */
+  const RR_EPOCH_WRONG_SEC = 300;
   const RR_EPOCH_PIECE_SEC = 60;
   const RR_EPOCH_PAD_MS = 8000; // the strap delivers a row about 2.5 s late, and the lag steps by seconds
   const RR_EPOCH_CAP_MS = 100; // in the fit only: one wild pair must not choose the offset
@@ -6330,7 +6334,8 @@
     const pts = r.epochs.map((e) => {
       const tMs = ecgEpochMs(r, e);
       let nSelf = 0,
-        d = [];
+        d = [],
+        wrong = [];
       for (let s = e.startSec; s < e.startSec + epochSec; s += RR_EPOCH_PIECE_SEC) {
         const self = [];
         for (let i = 0; i < r.tt.length; i++) {
@@ -6340,15 +6345,19 @@
         }
         nSelf += self.filter((v) => v != null).length;
         const lo = r.t0Ms + s * 1000;
-        const got = _rrPieceDiffs(self, inside(lo - RR_EPOCH_PAD_MS, lo + RR_EPOCH_PIECE_SEC * 1000 + RR_EPOCH_PAD_MS));
-        if (got) d = d.concat(got);
+        const near = (shiftSec) => _rrPieceDiffs(self, inside(lo + shiftSec * 1000 - RR_EPOCH_PAD_MS, lo + (shiftSec + RR_EPOCH_PIECE_SEC) * 1000 + RR_EPOCH_PAD_MS)) || [];
+        d = d.concat(near(0));
+        wrong = wrong.concat(near(-RR_EPOCH_WRONG_SEC), near(RR_EPOCH_WRONG_SEC));
       }
       const open = r.t0Ms + e.startSec * 1000;
       const nDev = inside(open, open + epochSec * 1000).length;
       const reason = !nDev && !nSelf ? 'no-interval-on-either-side' : !nDev ? 'no-firmware-interval' : !nSelf ? 'no-measured-interval' : d.length < RR_EPOCH_MIN_SHARE * nSelf ? 'too-few-pairs' : null;
-      return Object.assign({ tMs, nSelf, nDev, nPair: d.length, diffMs: reason ? null : mid(d), absMs: reason ? null : mid(d.map(Math.abs)) }, reason ? { reason } : {});
+      return Object.assign(
+        { tMs, nSelf, nDev, nPair: d.length, diffMs: reason ? null : mid(d), absMs: reason ? null : mid(d.map(Math.abs)), wrongAbsMs: reason || !wrong.length ? null : mid(wrong.map(Math.abs)) },
+        reason ? { reason } : {}
+      );
     });
-    for (const e of r.epochsRefused || []) pts.push({ tMs: Math.round(r.t0Ms + e.tMin * 60000), nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, reason: e.reason });
+    for (const e of r.epochsRefused || []) pts.push({ tMs: Math.round(r.t0Ms + e.tMin * 60000), nSelf: null, nDev: null, nPair: null, diffMs: null, absMs: null, wrongAbsMs: null, reason: e.reason });
     pts.sort((a, b) => a.tMs - b.tMs);
     return { epochSec, sampleMs, pts };
   }

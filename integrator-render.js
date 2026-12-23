@@ -2000,9 +2000,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     );
   }
   /* One axis scale over a list of values, padded, in whole breaths. Null when there is no value. */
-  function _respScale(vals) {
+  function _respScale(vals, low) {
     if (!vals.length) return null;
-    var lo = Math.floor(Math.min.apply(null, vals)) - 1,
+    var lo = low != null ? low : Math.floor(Math.min.apply(null, vals)) - 1,
       hi = Math.ceil(Math.max.apply(null, vals)) + 1;
     return { lo: lo, hi: hi, step: Math.max(1, Math.ceil((hi - lo) / 5)) };
   }
@@ -2030,7 +2030,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return out;
   }
   /* The night graph. A null cell breaks the line: nothing is drawn over a window that gave no rate. */
-  function _rateNightSvg(night, key, label) {
+  /* `low` is the low end of the axis for a value that cannot be under it, such as the size of a difference. */
+  function _rateNightSvg(night, key, label, low) {
     var ser = (night && night.series) || [],
       vals = [],
       t0 = Infinity,
@@ -2043,7 +2044,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (c.tMs > t1) t1 = c.tMs;
       });
     });
-    var sc = _respScale(vals);
+    var sc = _respScale(vals, low);
     if (!sc) return '';
     var W = 960,
       H = 220,
@@ -2383,7 +2384,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         return v == null ? null : _signed(v) + ' %';
       };
     var svg = b.scored
-      ? _rateNightSvg({ cellSec: b.cellSec, series: [{ node: b.node, cells: b.cells }] }, 'absMs', 'Typical difference between the ECG and firmware beat intervals over the night, in milliseconds')
+      ? _rateNightSvg({ cellSec: b.cellSec, series: [{ node: b.node, cells: b.cells }] }, 'absMs', 'Typical difference between the ECG and firmware beat intervals over the night, in milliseconds', 0)
       : '';
     var gone = Object.keys(b.refused).map(function (k) {
       return b.refused[k] + ' \u00D7 ' + _biWhy(k);
@@ -2394,6 +2395,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         ? '<div class="tl-scroll"><table class="data-table"><thead><tr><th>ECG against firmware</th><th>Value</th></tr></thead><tbody>' +
           _biRow('Typical difference of one interval', ms(b.medianAbsMs)) +
           _biRow('Worst 5-minute window', ms(b.worstAbsMs)) +
+          _biRow('The same fit against other beats', b.wrongAbsMs == null ? null : ms(b.wrongAbsMs) + (b.nWrong < b.scored ? ' (' + b.nWrong + ' of ' + b.scored + ' windows)' : '')) +
           _biRow('Signed difference', b.medianDiffMs == null ? null : _signed(b.medianDiffMs) + ' ms') +
           _biRow('Mean interval', pct(n.dMeanPct), 'night') +
           _biRow('RMSSD', pct(n.dRmssdPct), 'night') +
@@ -2404,6 +2406,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         : '') +
       (gone.length ? '<p class="fc-note">Windows with no value: ' + esc(gone.join('. ')) + '.</p>' : '') +
       (svg ? '<h4>Typical difference over the night, 5-minute windows</h4>' + _respLegend([b.node], BI_EV) + svg : '') +
+      (b.scored
+        ? '<p class="fc-note">' +
+          (b.wrongAbsMs == null
+            ? 'No window had firmware intervals from 5 minutes away, so the card cannot say what a wrong match gives.'
+            : 'The same fit against firmware intervals from 5 minutes away gives ' + esc(ms(b.wrongAbsMs)) + '. Those are other beats, so a typical difference near that value shows no agreement.') +
+          '</p>'
+        : '') +
       (n.sampleMs ? '<p class="fc-note">One ECG sample lasts ' + esc(n.sampleMs.toFixed(1)) + ' ms. A difference under one sample is not a disagreement.</p>' : '')
     );
   }
