@@ -105,6 +105,47 @@ for (const bad of [Number.NaN, null, undefined]) {
   same(m.gaps, [{ idx: 1300, ms: 80_000 + 1000 / 130 }], `a hole of ${bad} ms is left out, and the join gap after it stays`);
   eq(s.lines.filter((l) => l.includes('1 hole(s) with no finite length')).length, 1, `and one warning counts it (${bad})`);
 }
+/* …and the record says where it stood: from the hole to the end of its own fragment, on the merged axis.
+   The hole is in the SECOND of three fragments and beside a measured one, so a list that keeps the index of
+   the fragment, or runs to the end of the night, or takes each hole of the fragment, gives another answer. */
+for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
+  const m = mergeEcg(
+    [
+      ecg(0, 1300),
+      ecg(20_000, 1300, {
+        gaps: [
+          { idx: 100, ms: 900 },
+          { idx: 650, ms: bad }
+        ]
+      }),
+      ecg(60_000, 1300)
+    ],
+    sink()
+  );
+  same(m.unmeasuredGaps, [{ idx: 1950, endIdx: 2600 }], `the hole keeps its merged index and the end of its fragment (${bad})`);
+  eq(m.gaps.filter((g) => g.idx === 1950).length, 0, `and it is not a gap with a length (${bad})`);
+}
+same(twoFrag.unmeasuredGaps, [], 'a night with no such hole says so with an empty list');
+/* A night of ONE fragment skips the merge, so its hole needs the same treatment (Lark, board #21529). */
+for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
+  const s = sink();
+  const holes = [
+    { idx: 100, ms: 900 },
+    { idx: 650, ms: bad }
+  ];
+  const src = ecg(0, 1300, { gaps: holes });
+  const m = mergeEcg([src], s);
+  same(m.gaps, [{ idx: 100, ms: 900 }], `one fragment: the measured hole stays in gaps, and the other one leaves (${bad})`);
+  same(m.unmeasuredGaps, [{ idx: 650, endIdx: 1300 }], `…to the list that names its stretch (${bad})`);
+  eq(s.lines.filter((l) => l.includes('1 hole(s) with no finite length')).length, 1, `…with one warning (${bad})`);
+  eq(src.gaps.length, 2, `…and the parsed record is not edited (${bad})`);
+}
+{
+  // One session of two stays after the rate rule, so the record that stays has no merge either.
+  const kept = mergeEcg([ecg(0, 13_000, { gaps: [{ idx: 650, ms: Number.NaN }] }), ecg(200_000, 1300, { fs: 133.2 })], { ...sink(), leaveOutOddRate: true });
+  same(kept.unmeasuredGaps, [{ idx: 650, endIdx: 13_000 }], 'the one session that the rate rule keeps names its hole too');
+  same(kept.gaps, [], '…and holds no gap with no length');
+}
 /* THE ERROR OF A JOIN MUST NOT ADD UP: 61 fragments of 10 s, each 5 s apart, with no hole inside. */
 {
   const many = mergeEcg(
