@@ -222,6 +222,11 @@
     const y = reverse(applyBiquad(reverse(applyBiquad(ext, c)), c));
     return y.slice(p, p + n);
   }
+  /* The band-pass edge that `perfWindow` leaves out beside an absent run: the same 3 periods of the
+     0.5 Hz high-pass corner that `bandpass` pads for at the ends of a record. */
+  const PI_EDGE_PERIODS = 3;
+  const PI_EDGE_CORNER_HZ = 0.5;
+  const PI_ABSENT_MIN_SEC = 2;
   function bandpass(x, fs, lo, hi) {
     if (!x.length) return new Float32Array(0);
     /* PAD = 3 * fs / lo — three periods of the high-pass corner, the slowest component the
@@ -881,7 +886,8 @@
     if (acc == null) return null;
     let absent = 0;
     for (const sp of acc) absent += sp[1] - sp[0] + 1;
-    return { absent: Math.max(0, Math.min(n, absent)), of: n, channels: spanSets.length };
+    // `spans` is the same intersection as closed index pairs, for a reader that must leave those samples out.
+    return { absent: Math.max(0, Math.min(n, absent)), of: n, channels: spanSets.length, spans: acc };
   }
 
   /* ── SETTLING WIDENING — DERIVED, never a shipped constant ──────────────────────────────────
@@ -4976,15 +4982,19 @@
   }
   /* Half of `r1`'s last published decimal place: an `sd2` below this prints as `0.0`. */
   const PPG_SD2_MIN_MS = 0.05;
-  function poincare(nn, cleanMask, adj) {
+  function poincare(nn, cleanMask, adj, omit) {
     if (nn.length < 3) return null;
     // §4: SD1 (≈ short-term beat-to-beat) from the clean adjacent-pair successive
     // differences; SD2 keeps the whole-record SDNN identity. Mask absent → all pairs.
     // `adj` as in `timeDomain`: a pair with a dropped interval between it is not a pair.
+    /* `omit` as in `timeDomain` too (Swift F19). SD2 is √(2·SDNN² − SD1²), so its SDNN must be the SDNN
+       that the same screen prints. Without `omit`, 10 gap-spanning intervals of 1.8 s in 3000 beats read
+       SD2 87 ms beside SDNN 43 ms, which no series can have: SD2 is never above √2·SDNN. */
     const d = [];
     for (let i = 1; i < nn.length; i++) {
       if (cleanMask && !(cleanMask[i - 1] && cleanMask[i])) continue;
       if (adj && adj[i] === false) continue;
+      if (omit && (omit[i - 1] || omit[i])) continue;
       d.push(nn[i] - nn[i - 1]);
     }
     /* 🔴 §∅ — the same refusal as `timeDomain`'s beat-to-beat arm, and for the same reason. Until
@@ -4993,7 +5003,7 @@
     const pairReason = d.length >= 2 ? null : 'no-clean-adjacent-pair';
     if (pairReason) return { sd1: null, sd2: null, sd1sd2: null, ellArea: null, nPairs: d.length, reason: pairReason };
     const sd1 = Math.sqrt(0.5) * std(d);
-    const sdnn = std(nn);
+    const sdnn = std(omit ? nn.filter((_, i) => !omit[i]) : nn);
     const sd2 = Math.sqrt(Math.max(0, 2 * sdnn * sdnn - 0.5 * std(d) * std(d)));
     /* 🔴 THE RATIO NEEDS A DENOMINATOR THIS NODE CAN PUBLISH. Until 2026-11-15 the ratio read
        `sd1 / (sd2 || 1)`, which substitutes 1 ms for an EXACT zero and nothing for a floating-point
@@ -5467,6 +5477,19 @@
          key rides only beside a null, so every export with a rate keeps its bytes. */
       ...(_hfOK && hfPeakF != null ? {} : { respRateReason: !_hfOK ? spanReason : variance < RR_VAR_MIN_MS2 ? 'variance-below-floor' : 'no-hf-peak' })
     };
+  }
+  /* The contiguous runs of n kept intervals, as [start, end). A run ends where `adj[j] === false` says an
+     interval was dropped, and on each side of an interval that `omit` declines. */
+  function sequenceRuns(n, adj, omit) {
+    const runs = [];
+    let start = 0;
+    for (let j = 0; j <= n; j++) {
+      const out = j < n && !!(omit && omit[j]);
+      if (j < n && !out && !(adj && adj[j] === false)) continue;
+      if (j > start) runs.push([start, j]);
+      start = out ? j + 1 : j;
+    }
+    return runs;
   }
   /* ── #2 treatment (2): the sequence-structure metrics SEGMENT, they do not splice ────────────────
      `dfaAlpha1` and `sampEn` read ADJACENCY, not values. Dropping a rejected interval from the series
@@ -7629,6 +7652,8 @@
     while (a < rec.n && rec.relSec[a] < from) a++;
     while (b > a && rec.relSec[b - 1] > to) b--;
     const cut = (x) => (x && x.length === rec.n ? (x.subarray ? x.subarray(a, b) : x.slice(a, b)) : x);
+    /** One rule for a run of samples under the cut: clip it to [a, b) and count from the new first sample. @param {any} s */
+    const moved = (s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) });
     plan.applied = true;
     plan.startSec = from;
     plan.endSec = to;
@@ -7642,9 +7667,16 @@
       spans: Array.isArray(rec.spans)
         ? rec.spans.map((set) =>
             set && Array.isArray(set.spans)
-              ? Object.assign({}, set, {
-                  spans: set.spans.map((s) => Object.assign({}, s, { first: Math.max(s.first, a) - a, n: Math.min(s.first + s.n, b) - Math.max(s.first, a) })).filter((s) => s.n > 0)
-                })
+              ? Object.assign(
+                  {},
+                  set,
+                  { spans: set.spans.map(moved).filter((s) => s.n > 0) },
+                  /* THE HELD RUNS MOVE WITH THE RAIL SPANS (Heron, board #20138). `envelopeAbsent` reads
+                     both lists by sample number. Only `spans` moved, so after a cut of 270 s each held
+                     run sat 270 s too late: the coverage and the perfusion skip left out live samples
+                     and kept the idle ones. */
+                  Array.isArray(set.held) ? { held: set.held.map(moved).filter((s) => s.n > 0) } : {}
+                )
               : set
           )
         : rec.spans,
@@ -8324,7 +8356,7 @@
       beatPairReason: 'no-interval-series'
     };
     const td = /** @type {any} */ (timeDomain(nn, cleanMask, spansOmit, adj) || TD_ABSENT);
-    const poin = poincare(nn, cleanMask, adj);
+    const poin = poincare(nn, cleanMask, adj, spansOmit);
     /* ── #2 treatment (1): the frequency domain must not see correctRR's substitutes ──────────────
        A rejected interval is replaced by the local-median reference and pushed into `nn`, so at this
        file's own correction rates a real share of the series is a repeated constant. `timeDomain`
@@ -8353,17 +8385,11 @@
     /* The CONTIGUOUS RUNS of the kept series. `adj[j] === false` says a dropped interval sits between
        nn[j-1] and nn[j], so that is where the sequence is cut. A record with nothing dropped yields
        one run spanning everything, which both estimators treat exactly as the whole-record form did —
-       so a gapless input keeps its old numbers and gains no annotation key. */
-    const _seqRuns = [];
-    let _runStart = 0;
-    for (let j = 1; j <= nn.length; j++) {
-      if (j === nn.length || adj[j] === false) {
-        if (j > _runStart) _seqRuns.push([_runStart, j]);
-        _runStart = j;
-      }
-    }
+       so a gapless input keeps its old numbers and gains no annotation key.
+       An interval that spans lost time is in no run (Swift F19): it is not a beat-to-beat interval. */
+    const _seqRuns = sequenceRuns(nn.length, adj, spansOmit);
     const _dfaSeg = nn.length ? dfaAlpha1Segmented(nn, _seqRuns) : null;
-    const _seSeg = nn.length ? sampEnSegmented(nn, _seqRuns, 2, 0.2 * std(nn)) : null;
+    const _seSeg = nn.length ? sampEnSegmented(nn, _seqRuns, 2, 0.2 * std(nn.filter((_, i) => !spansOmit[i]))) : null;
     const dfa1 = _dfaSeg ? _dfaSeg.value : null;
     const se = _seSeg ? _seSeg.value : null;
     /* Reduced coverage ANNOTATES (§∅). The keys appear only once the series was actually cut, so no
@@ -8374,7 +8400,8 @@
       if (!seg) return { reason: 'no-run-over-floor' };
       return { segments: seg.segments, coveragePct: nn.length ? r1((100 * seg.covered) / nn.length) : null };
     };
-    const _seqCut = _seqRuns.length > 1;
+    // One run can still be cut: a declined interval at an end shortens it.
+    const _seqCut = _seqRuns.reduce((n, [a, b]) => n + b - a, 0) < nn.length || _seqRuns.length > 1;
     const _dfaAnno = _segAnno(_dfaSeg, _seqCut);
     const _seAnno = _segAnno(_seSeg, _seqCut);
 
@@ -8426,6 +8453,29 @@
       }
       return lo;
     };
+    /* AN ABSENT RUN IS NOT A PULSE AMPLITUDE. Where every optical channel sat at its floor
+       (`envelopeAbsent`, the census `coveragePct` reads), the band-passed waveform holds the step into
+       and out of the run, and the mean level halves. A 10 min record whose last 5 min were zero read
+       2.28 % for a pulse that reads 0.22 % alone. Those samples leave both sums, with the filter edge
+       on each side of the run: `bandpass` pads 3 periods of its 0.5 Hz high-pass corner for the same
+       transient, and that is the margin here. No sidecar is needed; the census is of the samples. */
+    const _envPI = raw.length === rec.n ? envelopeAbsent(rec.spans, rec.n) : null;
+    let _piSkip = null;
+    if (_envPI && _envPI.spans && _envPI.spans.length) {
+      const edge = Math.round((PI_EDGE_PERIODS * rec.fs) / PI_EDGE_CORNER_HZ);
+      _piSkip = new Uint8Array(raw.length);
+      /* Only a run longer than the longest interval this node accepts as a pulse (`correctRR` keeps
+         300 to 2000 ms) is a run with no pulse in it. A shorter run at the floor is the low part of
+         one pulse wave, and it stays in the sums. */
+      const minRun = Math.round(PI_ABSENT_MIN_SEC * rec.fs);
+      let any = false;
+      for (const sp of _envPI.spans) {
+        if (sp[1] - sp[0] + 1 <= minRun) continue;
+        _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
+        any = true;
+      }
+      if (!any) _piSkip = null;
+    }
     const perfWindow = (t0Sec, t1Sec) => {
       const nSpan = Math.min(raw.length, bp.length);
       const s0 = t0Sec == null ? 0 : Math.max(0, _secToIdx(t0Sec));
@@ -8434,6 +8484,7 @@
       let dcSum = 0,
         dcN = 0;
       for (let i = s0; i < s1; i++) {
+        if (_piSkip && _piSkip[i]) continue;
         const d = _ambRef ? raw[i] - _ambRef[i] : raw[i];
         if (!Number.isFinite(d)) continue;
         dcSum += d < 0 ? -d : d;
@@ -8442,7 +8493,7 @@
       let acSum = 0,
         acN = 0;
       for (let i = s0; i < s1; i++) {
-        if (Number.isFinite(bp[i])) {
+        if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) {
           acSum += bp[i];
           acN++;
         }
@@ -8452,7 +8503,7 @@
       const m = acSum / acN;
       let v = 0;
       for (let i = s0; i < s1; i++) {
-        if (Number.isFinite(bp[i])) {
+        if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) {
           const dd = bp[i] - m;
           v += dd * dd;
         }
@@ -9181,7 +9232,8 @@
       ppiConf,
       ...(_pConfWhy ? { ppiConfReason: _pConfWhy } : {}), // F10 + seam — see the beatConfidence call
       ...(_pConfCue ? { ppiConfCue: _pConfCue } : {}), // the trust map exists and its quality cue could not calibrate
-      poincareNN: nn,
+      // The cloud SD1/SD2 describe: an interval that spans lost time is null, and its pairs are not drawn.
+      poincareNN: nn.map((v, i) => (spansOmit[i] ? null : v)),
       sd1: hrvRefusal ? null : poin ? poin.sd1 : null,
       sd2: hrvRefusal ? null : poin ? poin.sd2 : null,
       sd1sd2: hrvRefusal ? null : poin ? poin.sd1sd2 : null,
@@ -9916,6 +9968,7 @@
     PAV_CAUTION,
     dfaAlpha1,
     dfaAlpha1Segmented,
+    sequenceRuns,
     /* Additive export. DEEP-SCOUT-HOLLOW-GATES-FOLLOWUPS §EP-rest could not reach this function's
        DEFAULT tolerance (`r = 0.2·SD`, Richman–Moorman): the only call site is `sampEn(nn)` deep inside
        `analyze`, and the brief looked for "a tolerance-sensitive synthetic" — a series whose SampEn moves
@@ -10452,7 +10505,9 @@
             var envPct = typeof r.coveragePct === 'number' ? r.coveragePct : null;
             return _sqCell(
               segPct != null ? segPct : envPct != null ? envPct : NaN,
-              '% of the recorded envelope',
+              /* The census runs over the samples that were analysed. After an edge-settle cut that is
+                 not the recorded envelope, so the unit names the span it measured. */
+              r.settle && r.settle.applied ? '% of the analysed span (the edge-settle cut is outside it)' : '% of the recorded envelope',
               r.coveragePctReason || 'no-census: this recording carries neither a segment census nor a rail census, so the covered share of its envelope is unknown',
               {
                 basis: segPct != null ? 'segment-census' : envPct != null ? 'rail-census' : null,

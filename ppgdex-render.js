@@ -577,9 +577,12 @@ window.evBadge = evBadge;
     const xs = [],
       ys = [];
     for (let i = 1; i < n; i++) {
+      if (nn[i - 1] == null || nn[i] == null) continue; // a declined interval has no pair
       xs.push(nn[i - 1]);
       ys.push(nn[i]);
     }
+    // One pair is no cloud: the DSP refuses SD1 and SD2 under 2 pairs, and the draw agrees (Lark S4).
+    if (xs.length < 2) return '';
     let mn = Math.min(arrMin(xs), arrMin(ys)),
       mx = Math.max(arrMax(xs), arrMax(ys));
     const pad = (mx - mn) * 0.06 || 30;
@@ -587,7 +590,7 @@ window.evBadge = evBadge;
     mx += pad;
     const sc = (v) => P + ((v - mn) / (mx - mn)) * (W - 2 * P),
       scY = (v) => H - P - ((v - mn) / (mx - mn)) * (H - 2 * P);
-    const m = meanA(nn);
+    const m = meanA(nn.filter((v) => v != null));
     const stepP = Math.max(1, Math.floor(xs.length / 2600));
     let dots = '';
     for (let i = 0; i < xs.length; i += stepP) {
