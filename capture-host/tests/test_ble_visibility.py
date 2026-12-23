@@ -395,3 +395,20 @@ def test_the_blind_digest_reads_whole_with_two_radios_in_each_diagnosis():
     assert "  hci0, hci1 enumerate(s) other devices but never this one. That is a bluez" in lines
     assert "  hci2, hci3 found no device at all, so this is no per-device wedge." in lines
     assert "  hci4, hci5 reported no device count, so this digest cannot tell a" in lines
+
+
+def test_an_error_with_an_EMPTY_message_is_a_failed_scan_and_never_a_blind_one():
+    """U27-2 (Dipper #19466): `str(asyncio.TimeoutError())` is "", so the failure read as 0 devices seen."""
+    recs = [_rec("t%d" % i, hci0={"error": str(TimeoutError())}, hci1=_ok({CPAP: -60})) for i in range(3)]
+    assert recs[0]["adapters"]["hci0"] == {"error": bv.NO_ERROR_TEXT, "devices_seen": None, "targets": {}}
+    assert bv.NO_ERROR_TEXT == "the scan failed and gave no error text"
+    st = bv.visibility(recs, CPAP)
+    assert (st["hci0"]["scans_ok"], st["hci0"]["scans_failed"], st["hci0"]["rate"]) == (0, 3, None)
+    assert (st["hci1"]["scans_ok"], st["hci1"]["scans_failed"]) == (3, 0)
+
+
+def test_a_PERSISTED_empty_error_is_read_as_a_failure():
+    """The history holds records that an older writer wrote, so the reader tests the same thing."""
+    old = {"adapters": {"hci0": {"error": "", "devices_seen": None, "targets": {}}}}
+    st = bv.visibility([old, old], CPAP)["hci0"]
+    assert (st["scans_ok"], st["scans_failed"]) == (0, 2)

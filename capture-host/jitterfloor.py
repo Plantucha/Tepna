@@ -300,18 +300,19 @@ def stream_jitter(rows: list[tuple[float, int]]) -> dict | None:
     # So the fit, the base and the residual read the MEASURED gaps, and the record counts the rest.
     measured = [d for d in host_deltas if d > 0]
     coalesced = len(host_deltas) - len(measured)
+    # U27-3 (Dipper #19466): THE FLOOR COUNTS WHAT THE ESTIMATE READS. The guard above counts frames, and
+    # 120 frames in 2 batches hold ONE measured gap: its half-IQR is 0 ms, and `night_floor` takes the
+    # smallest jitter, so that stream set the night's floor. N frames give N - 1 gaps. A stream whose
+    # host stamps separate no pair at all is refused here too, on both paths: absence, never a 0 ms floor.
+    if len(measured) < MIN_FRAMES - 1:
+        return None
     if drawn:
         folded = _folded_base(host_deltas)
-        if folded is None:
-            return None  # no positive host gap at all: see _folded_base
+        assert folded is not None  # it is None only with no positive gap, and the guard above refused that
         base = folded
         resid = [d - round(d / base) * base for d in measured]
         method = "folded"
     else:
-        if not measured:
-            # ∅ The host stamps separate no pair at all, so a comparison against the device axis
-            # reads nothing. The answer is absence, never a 0 ms floor. The drawn arm refuses above.
-            return None
         # ⛔ A ZERO GAP MISREADS ON THIS PATH TOO, AND ITS PARTNER STAYS. A batched delivery stamps
         # two frames with one host millisecond. So the pair before the batch carries the whole wait,
         # and the batched pair carries 0. The long pair is MEASURED and belongs in the spread. The
@@ -326,6 +327,7 @@ def stream_jitter(rows: list[tuple[float, int]]) -> dict | None:
         method = "vs-device"
     return {
         "n_frames": len(rows),
+        "n_measured": len(measured),
         # The count is a fact about the host stamps on BOTH paths, so it travels on both. A reader
         # that sees a large share knows the jitter describes the gaps the host could separate.
         "n_coalesced": coalesced,
@@ -365,9 +367,10 @@ def night_floor(night_dir: Path) -> dict:
         for key, rows in parse_pmdarrival(csv, offset_sec=_off, zone=_zone).items():
             r = stream_jitter(rows)
             if r is not None:
-                # a device+meas may span several session files; keep the best-sampled record
+                # a device+meas may span several session files; keep the record with the most MEASURED
+                # gaps. A long file of batches holds many frames and few gaps (Heron #20078).
                 prev = per_stream.get(key)
-                if prev is None or r["n_frames"] > prev["n_frames"]:
+                if prev is None or r["n_measured"] > prev["n_measured"]:
                     per_stream[key] = r
     floor = None
     for key, r in per_stream.items():
@@ -387,8 +390,8 @@ def main(argv: list[str]) -> int:
         return 0
     if result["floor"] is None:
         print(
-            "no stream yielded a jitter record — under %d frames, or no positive host gap to "
-            "fold; no floor claimable for this night" % MIN_FRAMES
+            "no stream yielded a jitter record — each has under %d frames or under %d measured "
+            "(positive) host gaps; no floor claimable for this night" % (MIN_FRAMES, MIN_FRAMES - 1)
         )
         return 1
     f = result["floor"]
