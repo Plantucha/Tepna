@@ -134,8 +134,8 @@
     <div class="pipe">
         <div class="pstep"><div><h4>Load the recording</h4><p>Drag, drop or paste a Welltory CSV, an ECGDex export or an export of HRVDex itself. Each Welltory row is one day’s pre-computed HRV reading. An ECGDex export adds its rows, and an HRVDex export opens for review without a recompute.</p><div class="pf"><b>hrvdex-app.js → processFile()</b></div></div></div>
         <div class="pstep"><div><h4>Parse + window</h4><p>Rows are stamped to floating tMs and filtered to the chosen window (e.g. 7 days). Display uses getUTC* so the same data reads identically anywhere.</p><div class="pf"><b>hrvdex-dsp.js → row filtering</b></div></div></div>
-        <div class="pstep"><div><h4>Derive metrics</h4><p>computeDerived() builds the readiness composite (the HRV Score), age-norm framing and the cardiovascular research view (CAMQ) from the daily series.</p><div class="pf"><b>computeDerived()</b></div></div></div>
-        <div class="pstep"><div><h4>Render trends</h4><p>Charts, KPIs and the readiness hero are drawn; chartbadges overlays the evidence grade on each series.</p><div class="pf"><b>hrvdex-render.js + chartbadges.js</b></div></div></div>
+        <div class="pstep"><div><h4>Derive metrics</h4><p>computeDerived() adds the age-norm framing and the cardiovascular research view (CAMQ) to the daily series. HRVDex reads the HRV Score from the Welltory file and does not compute it.</p><div class="pf"><b>computeDerived()</b></div></div></div>
+        <div class="pstep"><div><h4>Render trends</h4><p>Charts, KPIs and the hero card are drawn. The hero card shows the HRV Score of the Welltory file; chartbadges overlays the evidence grade on each series.</p><div class="pf"><b>hrvdex-render.js + chartbadges.js</b></div></div></div>
         <div class="pstep"><div><h4>Export</h4><p>CSV/JSON export of the windowed series for downstream analysis or archival.</p><div class="pf"><b>hrvdex-app.js → exporters</b></div></div></div>
     </div>
   </section>
@@ -160,7 +160,7 @@
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
-          <span class="exs">HRV Score (the readiness composite) · Stress · Energy · CAMQ</span>
+          <span class="exs">HRV Score, Stress and Energy (scores of the Welltory file) · CAMQ</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>

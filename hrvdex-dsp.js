@@ -454,8 +454,9 @@
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
       r._hrv = numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']);
-      /* A PULSEDEX ROW IN A WELLTORY LOG (Tern #19940). PulseDex appends its own line to the user's log and
-         writes its score and stress in the vendor's columns. It alone fills `Recording mode` and
+      /* A PULSEDEX ROW IN A WELLTORY LOG (Tern #19940). PulseDex appends its own line to the user's log.
+         Until 2026-12-22 it wrote its score and stress in the vendor's columns, and an old log still holds
+         them. PulseDex alone fills `Recording mode` and
          `Duration min`, so a value in either one names the writer. The rule reads each row, because one
          log holds the rows of both. The measured columns stay. */
       if (r['Recording mode'] || r['Duration min']) {
