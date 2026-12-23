@@ -9746,6 +9746,7 @@
       lastRelMs = null;
     var prevNsMs = null,
       firstNsMs = null,
+      firstNsInt = null,
       nsStepSum = 0,
       nsStepN = 0;
     var headStamps = [],
@@ -9853,8 +9854,19 @@
           var nsRaw = p[nsCol];
           var rawNs = nsRaw === '' || nsRaw == null ? NaN : Number(nsRaw);
           if (isFinite(rawNs)) {
-            nsMs = rawNs / 1e6;
-            if (firstNsMs === null) firstNsMs = nsMs;
+            /* A DEVICE STAMP IS AN INTEGER, AND `Number` CANNOT HOLD IT. The stamps count nanoseconds
+               from 2000-01-01, about 8e17, where a double steps by 128 ns. That rounding changes
+               each step by its own amount, so a column that was DRAWN from a sample rate shows many
+               different steps and `hostAxis` reads it as a clock (Clock Contract §7). So the first
+               stamp is subtracted as an integer, and only the difference becomes a number.
+               `firstNsMs` stays the absolute value: the device-epoch check compares it at 48 h. A
+               cell that is no whole number keeps the float path. */
+            var nsInt = /^\s*\d+\s*$/.test(nsRaw) ? BigInt(nsRaw.trim()) : null;
+            if (firstNsMs === null) {
+              firstNsMs = rawNs / 1e6;
+              firstNsInt = nsInt;
+            }
+            nsMs = nsInt !== null && firstNsInt !== null ? Number(nsInt - firstNsInt) / 1e6 : rawNs / 1e6 - firstNsMs;
             if (prevNsMs !== null) {
               var dn = nsMs - prevNsMs;
               // The ns column carries no float noise, so it needs no `msStep * 2.5` slack — the same
@@ -9872,8 +9884,9 @@
           }
         }
         /* The millisecond chain: the named `[ms]` column; else the ns counter, when the header names one;
-           else the third of four or more columns, which is the layout of a file with no header. */
-        var ms = msCol !== null ? parseFloat(p[msCol]) : nsCol !== null ? (nsMs !== null ? nsMs : NaN) : p.length > 3 ? parseFloat(p[2]) : NaN;
+           else the third of four or more columns, which is the layout of a file with no header.
+           The ns counter is absolute here, as the `[ms]` column is, so the parts of one recording compare. */
+        var ms = msCol !== null ? parseFloat(p[msCol]) : nsCol !== null ? (nsMs !== null && firstNsMs !== null ? firstNsMs + nsMs : NaN) : p.length > 3 ? parseFloat(p[2]) : NaN;
         if (isFinite(ms)) {
           if (openBack !== null) {
             openBack.nextRawMs = ms;
@@ -9889,7 +9902,7 @@
                 /* A CANDIDATE, not a verdict. Which clock says so is `ecgTimingResolve`'s
                      question, and answering it needs the phone stamps parsed — so both stamps
                      travel out and nothing here decides. */
-                candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, rawNsMs: nsMs, prevRawNsMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
+                candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, nsRelMs: nsMs, prevNsRelMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
               } else if (d < SAMPLE_MAX_MS && !spansDrop) {
                 stepSum += d;
                 stepN++;
@@ -9902,8 +9915,8 @@
                 d: d,
                 rawMs: ms,
                 prevRawMs: prevMs,
-                rawNsMs: nsMs,
-                prevRawNsMs: prevNsOfRow,
+                nsRelMs: nsMs,
+                prevNsRelMs: prevNsOfRow,
                 stamp: stamp,
                 prevStamp: prevStamp,
                 nextRawMs: /** @type {number|null} */ (null)
@@ -9922,7 +9935,7 @@
            there, and a non-zero start would double-count it. */
         if (firstRelMs !== null && (sampleIdx === 1 || sampleIdx % AXIS_EVERY === 0) && stamp !== null) {
           var aRel = ms;
-          if (isFinite(aRel) || nsMs !== null) anchors.push({ idx: sampleIdx - 1, rawMs: isFinite(aRel) ? aRel : null, rawNsMs: nsMs, stamp: stamp });
+          if (isFinite(aRel) || nsMs !== null) anchors.push({ idx: sampleIdx - 1, rawMs: isFinite(aRel) ? aRel : null, nsRelMs: nsMs, stamp: stamp });
         }
       },
       done: function () {
@@ -10041,10 +10054,10 @@
       if (c.d > 0) {
         var rawBefore = rawNsOffsetMs;
         if (pdc != null ? c.d - pdc > ECG_RESYNC_BOUND_MS : c.d > ECG_GAP_CEIL_MS) rawLastResyncRow = c.idx;
-        if (c.rawNsMs != null && c.prevRawNsMs != null) {
-          var rawAdj = pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS ? c.rawNsMs - c.prevRawNsMs - pdc : 0;
+        if (c.nsRelMs != null && c.prevNsRelMs != null) {
+          var rawAdj = pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS ? c.nsRelMs - c.prevNsRelMs - pdc : 0;
           if (Math.abs(rawAdj) > ECG_RESYNC_BOUND_MS) rawNsOffsetMs -= rawAdj;
-          rawSeams.push({ idx: c.idx - 1, ns: c.prevRawNsMs + rawBefore }, { idx: c.idx, ns: c.rawNsMs + rawNsOffsetMs });
+          rawSeams.push({ idx: c.idx - 1, ns: c.prevNsRelMs + rawBefore }, { idx: c.idx, ns: c.nsRelMs + rawNsOffsetMs });
         }
         rawOffsetAt.push({ idx: c.idx, nsOffsetMs: rawNsOffsetMs });
         if (c.idx === badRowIdx + 1 && badRowIdx >= 0) continue;
@@ -10067,7 +10080,7 @@
         if (rsPd != null && rsPd < -ECG_HOST_JITTER_MS && Math.abs(rsPd - c.d) <= ECG_HOST_JITTER_MS) continue;
         var goesOn = hole && pdc != null ? pdc : step;
         relOffsetMs -= c.d - goesOn;
-        if (c.rawNsMs != null && c.prevRawNsMs != null && c.rawNsMs < c.prevRawNsMs) nsOffsetMs -= c.rawNsMs - c.prevRawNsMs - goesOn;
+        if (c.nsRelMs != null && c.prevNsRelMs != null && c.nsRelMs < c.prevNsRelMs) nsOffsetMs -= c.nsRelMs - c.prevNsRelMs - goesOn;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: pdc != null ? Math.round(pdc) : null, atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
         if (hole) gaps.push({ idx: c.idx, ms: goesOn, atRelMs: prevAdj, endRelMs: prevAdj + goesOn });
       } else if (pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS) {
@@ -10076,9 +10089,9 @@
         var fwdOn = fwdHole ? pdc : msStep || 0; // absence-ok: with no normal sample step in the file, the axis adds no time
         relOffsetMs -= c.d - fwdOn;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: Math.round(Number(pdc)), atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
-        if (c.rawNsMs != null && c.prevRawNsMs != null) {
+        if (c.nsRelMs != null && c.prevNsRelMs != null) {
           // the ns chain stepped at the same seam — re-anchor it identically
-          var nsAdj = c.rawNsMs - c.prevRawNsMs - fwdOn;
+          var nsAdj = c.nsRelMs - c.prevNsRelMs - fwdOn;
           if (Math.abs(nsAdj) > ECG_RESYNC_BOUND_MS) nsOffsetMs -= nsAdj;
         }
         if (fwdHole) gaps.push({ idx: c.idx, ms: pdc, atRelMs: prevAdj, endRelMs: prevAdj + pdc });
@@ -10102,9 +10115,9 @@
          must not interpolate across it is the same. */
       // the same test as `_placeOnAxis` uses for a sidecar row
       if (rsPd != null && (c.d < -ECG_RESYNC_BOUND_MS || c.d - Math.max(0, rsPd) > ECG_RESYNC_BOUND_MS)) clockMarks.push({ idx: c.idx, tMs: rsCurMs, dev: true, stepMs: c.d });
-      if (c.rawNsMs != null && c.prevRawNsMs != null) {
-        seamAnchors.push({ idx: c.idx - 1, ns: c.prevRawNsMs + nsOffsetBefore });
-        seamAnchors.push({ idx: c.idx, ns: c.rawNsMs + nsOffsetMs });
+      if (c.nsRelMs != null && c.prevNsRelMs != null) {
+        seamAnchors.push({ idx: c.idx - 1, ns: c.prevNsRelMs + nsOffsetBefore });
+        seamAnchors.push({ idx: c.idx, ns: c.nsRelMs + nsOffsetMs });
       }
       offsetAt.push({ idx: c.idx, relOffsetMs: relOffsetMs, nsOffsetMs: nsOffsetMs });
     }
@@ -10193,17 +10206,11 @@
          literal `0` placeholder — is not a clock (Clock Contract §7: "a device whose axis was DRAWN
          is not a clock"), and preferring it collapses every anchor onto devMs = 0, which hands
          hostAxis a degenerate axis and silently inverts `independent`. */
-      var devVal = nsUsable
-        ? a.rawNsMs != null && scan.firstNsMs != null
-          ? a.rawNsMs + nsOff - scan.firstNsMs
-          : null
-        : a.rawMs != null && scan.firstRelMs != null
-          ? a.rawMs + relOff - scan.firstRelMs
-          : null;
+      var devVal = nsUsable ? (a.nsRelMs != null ? a.nsRelMs + nsOff : null) : a.rawMs != null && scan.firstRelMs != null ? a.rawMs + relOff - scan.firstRelMs : null;
       var rawOff = 0;
       for (var ri = 0; ri < rawOffsetAt.length; ri++) if (rawOffsetAt[ri].idx <= a.idx) rawOff = rawOffsetAt[ri].nsOffsetMs;
       // `rawDevMs` is the counter before a step back is put right: the tallies of a refused counter read it
-      parsedAnchors.push({ idx: a.idx, devMs: devVal, rawDevMs: nsUsable && devVal !== null ? a.rawNsMs + rawOff - scan.firstNsMs : null, hostMs: aTs.tMs - t0Ms });
+      parsedAnchors.push({ idx: a.idx, devMs: devVal, rawDevMs: nsUsable && devVal !== null ? a.nsRelMs + rawOff : null, hostMs: aTs.tMs - t0Ms });
     }
     /* ── THE DEVICE ABSCISSA — where a sample SITS, read from the counter instead of counted ────────
        `fs` above is ONE mean period for the whole file, and a sample's position was derived from it as
@@ -10232,7 +10239,7 @@
     var devAnchorIdx = null,
       devAnchorMs = null,
       nonMonotone = false;
-    if (nsUsable && scan.firstNsMs != null) {
+    if (nsUsable) {
       // stride anchors carry the drift; seam anchors carry the steps. Merged and sorted, because a
       // step between two stride anchors is exactly what a linear interpolation cannot represent.
       var _axis = function (/** @type {any[]} */ offs, /** @type {any[]} */ seams) {
@@ -10241,17 +10248,17 @@
           ms = [];
         for (var da = 0; da < scan.anchors.length; da++) {
           var an = scan.anchors[da];
-          if (an.rawNsMs == null) continue;
+          if (an.nsRelMs == null) continue;
           var dOff = 0;
           for (var doi = 0; doi < offs.length; doi++) if (offs[doi].idx <= an.idx) dOff = offs[doi].nsOffsetMs;
-          cand.push({ idx: an.idx, ns: an.rawNsMs + dOff });
+          cand.push({ idx: an.idx, ns: an.nsRelMs + dOff });
         }
         for (var sa = 0; sa < seams.length; sa++) cand.push(seams[sa]);
         cand.sort(function (x, y) {
           return x.idx - y.idx;
         });
         for (var ca = 0; ca < cand.length; ca++) {
-          var dv = cand[ca].ns - scan.firstNsMs;
+          var dv = cand[ca].ns;
           if (idx.length && !(dv > ms[ms.length - 1] && cand[ca].idx > idx[idx.length - 1])) {
             // an anchor at the SAME index is a duplicate (a seam row also sampled by the stride), not a
             // reversal — skip it silently; anything that moves BACKWARD disqualifies the column.
