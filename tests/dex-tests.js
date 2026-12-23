@@ -34874,7 +34874,7 @@
       var TT = env.toolTexts;
       if (!TT) {
         if (typeof process !== 'undefined' && process && process.env != null) T.ok('env.toolTexts is wired in the node lane', false, 'absent — the scan examined nothing');
-        else T.skip('the trio folder scan', 'it reads the tools tree; the node lane carries it');
+        else T.skip('the trio folder scan', 'Node-lane only: it reads the tools tree');
         return;
       }
       /* The flag that each tool reads its folder from, or null when it has none. A new study tool adds
