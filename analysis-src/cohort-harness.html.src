@@ -195,7 +195,7 @@
         recording: { startEpochMs: r.t0Ms, durationMin: r.durMin },
         glycemic: { cv: r.cv, mean: r.mean, tir: r.tir ? r.tir.tir : null, gmi: r.gmi },
         dawn: { surge: dawnSurge },
-        nocturnalHypo: (r.nocturnalHypo || []).map(function (e) { return { startMs: e.startMs, min: e.min, durMin: e.durMin }; }),
+        nocturnalHypo: r.nocturnalHypo ? r.nocturnalHypo.map(function (e) { return { startMs: e.startMs, min: e.min, durMin: e.durMin }; }) : null, // ∅ not measured is no empty list
         timeseries: { t0Ms: r.t0Ms, cadenceMin: r.cadence, cells: cells },
         kernel: kern(),
         ganglior_events: r.events || [],

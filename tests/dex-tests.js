@@ -151472,6 +151472,10 @@
             wsrc.indexOf('nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null,') >= 0 &&
             !/nHypo: \(r\.nocturnalHypo \|\| \[\]\)\.length/.test(hpage)
         );
+        T.ok(
+          '§∅ · …and its export keeps the null of a list that was not measured, as the worker does (Tern #20104)',
+          hpage.indexOf('nocturnalHypo: r.nocturnalHypo ? r.nocturnalHypo.map(') >= 0 && hpage.indexOf('(r.nocturnalHypo || [])') < 0 && wsrc.indexOf('(r.nocturnalHypo || [])') < 0
+        );
       }
     });
 
