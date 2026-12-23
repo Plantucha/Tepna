@@ -61147,6 +61147,115 @@
           T.eq('HAT-6 · ρ = 1 is inside the range, so the range test does not refuse it', r6({ ab: 1 }).code === 'rho-out-of-range', false);
           var r6v = S.tchSigmasPairwiseFromVars(NaN, 20, 25, { ab: 0.2 });
           T.eq('HAT-6 · an absent variance is refused as absent, never as "no consistent σ triple"', JSON.stringify([r6v.ok, r6v.code, r6v.pair]), '[false,"pair-variance-absent","ab"]');
+
+          // HAT-7 · the pairwise hat takes the same rule (review of Swift, board #20008 F2).
+          var pwClean = S.tchSigmasPairwise(fH, fV, fO),
+            pwNull = S.tchSigmasPairwise(fNull, fV, fO),
+            pwNaN = S.tchSigmasPairwise(fNaN, fV, fO);
+          T.ok('🔴 HAT-7 · pairwise: a null second is not a second of 0 bpm', pwNull.ok === true && near(pwNull.a, pwClean.a, 0.01), JSON.stringify([pwNull.a, pwClean.a]));
+          T.eq(
+            '🔴 HAT-7 · pairwise: one NaN second does not refuse the triple, and it is counted',
+            JSON.stringify([pwNaN.ok, pwNaN.n, pwNaN.excluded]),
+            JSON.stringify([true, 3599, { nonFiniteSample: 1 }])
+          );
+          T.eq('HAT-7 · pairwise: a clean input excludes none', JSON.stringify([pwClean.n, pwClean.excluded]), JSON.stringify([3600, { nonFiniteSample: 0 }]));
+
+          // HAT-7 · the worker twins RUN here, cut from the worker source (board #20008 F1 and F4).
+          var hatWk = env.sources && env.sources['sensor-trio-worker.js'];
+          T.ok('HAT-7 · the worker source is readable in this lane', !!hatWk, 'sensor-trio-worker.js not in env.sources — list it in BOTH lanes');
+          if (hatWk) {
+            var cutFn = function (name) {
+              var at = hatWk.indexOf('\nfunction ' + name + '('),
+                end = at < 0 ? -1 : hatWk.indexOf('\n}\n', at);
+              return at < 0 || end < 0 ? null : hatWk.slice(at, end + 3);
+            };
+            var wkNames = ['seed', 'rnd', 'pct', 'variance', 'threeCorneredHat', '_finiteSecondsF', '_consensusTrustF', 'tchSigmas', 'blockCI', '_finiteRowsN', 'cornerPairVars', 'hatN', 'bootCIN'],
+              wkParts = wkNames.map(cutFn);
+            T.eq('HAT-7 · the worker functions are found in the source', wkParts.filter(Boolean).length, wkNames.length);
+            if (wkParts.every(Boolean)) {
+              var WK = new Function(
+                'K',
+                "var _s = 1, self = { AnalysisStats: K }, CLASSIC_SET = 'h10,verity,o2', DKEYS = ['o2', 'h10', 'verity'];\n" +
+                  wkParts.join('\n') +
+                  '\nreturn { fs: _finiteSecondsF, rows: _finiteRowsN, pv: cornerPairVars, trust: _consensusTrustF, sig: tchSigmas, blockCI: blockCI, bootCIN: bootCIN, seed: seed };'
+              )(S);
+              var wf = WK.fs(fNull, fV, fO, [qOnes]);
+              T.eq('HAT-7 · worker `_finiteSecondsF` cuts the null second and counts it', JSON.stringify([wf.n, wf.excluded, wf.hh.length, wf.extra[0].length]), '[3599,1,3599,3599]');
+              var wfc = WK.fs(fH, fV, fO, []);
+              T.ok('HAT-7 · worker `_finiteSecondsF` passes a clean input through untouched', wfc.hh === fH && wfc.excluded === 0);
+              var f4 = fO.map(function (v, i4) {
+                  return v + 0.25 * Math.cos(i4);
+                }),
+                names4 = ['h10', 'verity', 'o2', 'forehead'];
+              var rClean = WK.rows([fH, fV, fO, f4]),
+                rNull = WK.rows([fNull, fV, fO, f4]),
+                rNaN = WK.rows([
+                  fH,
+                  fV,
+                  fO,
+                  f4.map(function (v, i4) {
+                    return i4 === 7 ? NaN : v;
+                  })
+                ]);
+              T.ok('HAT-7 · worker N-corner rows: a clean input passes through untouched', rClean.excluded === 0 && rClean.series[0] === fH);
+              T.eq('🔴 HAT-7 · worker N-corner rows: a null second leaves each corner and is counted', JSON.stringify([rNull.n, rNull.excluded, rNull.series[3].length]), '[3599,1,3599]');
+              T.eq('HAT-7 · worker N-corner rows: a NaN second in the fourth corner is counted too', JSON.stringify([rNaN.n, rNaN.excluded]), '[3599,1]');
+              var pvClean = WK.pv(rClean.series, names4),
+                pvNull = WK.pv(rNull.series, names4),
+                pvRaw = WK.pv([fNull, fV, fO, f4], names4);
+              T.ok(
+                '🔴 HAT-7 · worker pair variance: the cut null second keeps h10|verity near its clean value',
+                near(pvNull['h10|verity'], pvClean['h10|verity'], 0.01),
+                JSON.stringify([pvNull['h10|verity'], pvClean['h10|verity']])
+              );
+              T.ok('HAT-7 · …and without the cut that one second moves it by more than 0.5 bpm²', pvRaw['h10|verity'] - pvClean['h10|verity'] > 0.5, String(pvRaw['h10|verity']));
+              // HAT-1 · the worker twin of the zero-MAD scale: 60 ranges of 0, 39 of 1, one of 20.
+              var tH = [],
+                tO = [];
+              for (var ti = 0; ti < 100; ti++) {
+                tH.push(60);
+                tO.push(ti < 60 ? 60 : ti < 99 ? 61 : 80);
+              }
+              var tw = WK.trust(tH, tH, tO, 4.685);
+              T.ok(
+                '🔴 HAT-1 · worker `_consensusTrustF`: a zero MAD does not give weight 0 to a second one grid step off',
+                tw[0] === 1 && tw[70] > 0.5 && tw[99] === 0,
+                JSON.stringify([tw[0], tw[70], tw[99]])
+              );
+              // HAT-2 · the worker twins of the bootstrap: H10 is the base, Verity and O2 err in opposite
+              // directions, so the H10 point is refused. The first seed with a refused point is the input.
+              var bH, bV, bO, wPoint;
+              for (var bs = 1; bs <= 40; bs++) {
+                var bg = hatGauss(hatRand(100 + bs));
+                bH = [];
+                bV = [];
+                bO = [];
+                for (var bi = 0; bi < 600; bi++) {
+                  var be = bg();
+                  bH.push(60 + 0.18 * bg());
+                  bV.push(60 + be + 0.3 * bg());
+                  bO.push(60 - 0.04 * be + 0.3 * bg());
+                }
+                wPoint = WK.sig(bH, bV, bO);
+                if (wPoint.h10 == null && wPoint.verity != null) break;
+              }
+              T.ok('HAT-2 · the input holds a refused H10 point and a Verity point', wPoint.h10 == null && wPoint.verity != null, JSON.stringify([wPoint.h10, wPoint.verity]));
+              WK.seed(7);
+              var wb = WK.blockCI(bH, bV, bO, 200);
+              T.ok(
+                '🔴 HAT-2 · worker `blockCI`: a refused point has no interval, and the other corner carries `kept`',
+                wb.h10 === null && !!wb.verity && wb.verity.kept >= 20 && wb.verity.kept <= 200,
+                JSON.stringify(wb)
+              );
+              WK.seed(7);
+              var wn = WK.bootCIN([bH, bV, bO], ['h10', 'verity', 'o2'], 200, 30);
+              T.ok('🔴 HAT-2 · worker `bootCIN`: the same', wn.h10 === null && !!wn.verity && wn.verity.kept >= 20, JSON.stringify(wn));
+              T.ok(
+                'HAT-7 · worker `hatN` cuts the rows before the pair variances and passes the kept count',
+                /var fr = _finiteRowsN\(series\);\s*var pv = cornerPairVars\(fr\.series, names\);\s*var hat = K\.nCornerHat\(pv, names, \{ windows: fr\.n,/.test(hatWk)
+              );
+            }
+          }
         })();
 
         /* ── PAIRWISE-ρ hat (TCH-REFERENCE-VALIDATION R2) ────────────────────────────────────────

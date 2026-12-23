@@ -1182,6 +1182,30 @@ function ecgHrMap(text, onPhase, runsText) {
 var CORNERS = ['h10', 'verity', 'o2', 'forehead'];
 var CLASSIC_SET = 'h10,verity,o2';
 /* `names` always arrives in `CORNERS` order, so `a|b` below is the canonical pair key everywhere. */
+/* ∅ HAT-7 · the N-corner twin of `_finiteSecondsF`. A second needs a finite number from EACH corner;
+   `null - x` is `-x`, so a null second was a second of 0 bpm in each pair variance, and one NaN
+   second refused the full hat as `pair-variance-absent`. The others leave the hat and are counted.
+   With no such second the input passes through untouched. */
+function _finiteRowsN(series) {
+  var n = series[0].length,
+    keep = [],
+    k,
+    q;
+  for (k = 0; k < n; k++) {
+    for (q = 0; q < series.length; q++) if (!(typeof series[q][k] === 'number' && Number.isFinite(series[q][k]))) break;
+    if (q === series.length) keep.push(k);
+  }
+  if (keep.length === n) return { series: series, n: n, excluded: 0 };
+  return {
+    series: series.map(function (s) {
+      return keep.map(function (kk) {
+        return s[kk];
+      });
+    }),
+    n: keep.length,
+    excluded: n - keep.length
+  };
+}
 function cornerPairVars(series, names) {
   var pairVar = {};
   for (var i = 0; i < names.length; i++) {
@@ -1202,9 +1226,12 @@ function hatN(series, names) {
   if (!K || typeof K.nCornerHat !== 'function') {
     throw new Error('sensor-trio-worker: AnalysisStats.nCornerHat unavailable — the N-corner hat is not computable and no local copy is kept');
   }
-  var pv = cornerPairVars(series, names);
-  var hat = K.nCornerHat(pv, names, { windows: series[0].length, unit: 'bpm^2' });
+  var fr = _finiteRowsN(series);
+  var pv = cornerPairVars(fr.series, names);
+  var hat = K.nCornerHat(pv, names, { windows: fr.n, unit: 'bpm^2' });
   var res = { neg: false, hat: hat, reason: hat.ok ? null : hat.reason || 'refused' };
+  res.n = fr.n;
+  res.excluded = { nonFiniteSample: fr.excluded };
   for (var i = 0; i < names.length; i++) {
     var sg = hat.ok && hat.sigma ? hat.sigma[names[i]] : null;
     res[names[i]] = Number.isFinite(sg) && sg > 0 ? sg : null;

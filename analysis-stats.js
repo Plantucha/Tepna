@@ -1109,6 +1109,12 @@
     return { hh: H, vv: V, oo: O, extra: X, n: H.length, excluded: bad };
   }
   function tchSigmasPairwise(hh, vv, oo, rho) {
+    /* ∅ HAT-7 · the same rule as the two hats: a second needs three finite numbers. The count of
+       the others travels as `excluded.nonFiniteSample` beside `n`. */
+    var fs = _finiteSeconds(hh, vv, oo, []);
+    hh = fs.hh;
+    vv = fs.vv;
+    oo = fs.oo;
     var dHV = [],
       dHO = [],
       dVO = [];
@@ -1117,7 +1123,10 @@
       dHO.push(hh[i] - oo[i]);
       dVO.push(vv[i] - oo[i]);
     }
-    return tchSigmasPairwiseFromVars(variance(dHV), variance(dHO), variance(dVO), rho);
+    var pw = tchSigmasPairwiseFromVars(variance(dHV), variance(dHO), variance(dVO), rho);
+    pw.n = fs.n;
+    pw.excluded = { nonFiniteSample: fs.excluded };
+    return pw;
   }
 
   // Per-triple three-cornered-hat σ kernel. A=H10(ECG), B=Verity(PPG), C=O2Ring(pulse).

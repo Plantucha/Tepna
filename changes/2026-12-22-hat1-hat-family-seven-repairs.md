@@ -9,6 +9,7 @@ The three-cornered-hat kernels of `analysis-stats.js` and their mirror in `senso
 - The fused hat uses 1.2533 × the mean absolute deviation as its scale when the MAD of the ranges is 0.
 - The two hats exclude a second with a value that is not a finite number.
 - They count each such second in `excluded`.
+- `tchSigmasPairwise` and the N-corner hat of the worker follow the same rule and give the same count.
 - The block bootstrap gives no interval for a corner that has no point, and it names the reason.
 - Each other corner of the bootstrap carries its count of kept replicates.
 - `patHatCornerStatus` gives the status `absent` for a variance that is not a number.
