@@ -1143,8 +1143,8 @@ _PMD_CANARIES = [
         "return len(value) >= 5 and value[0] != 0xF0 and value[3] == 0x00",
         "the magic byte test flips",
     ),
-    ("i = 5  # skip", "i = 4  # skip", "the header length moves and every record shifts"),
-    ("width = 1 if sid == 0x04 else 2", "width = 1 if sid == 0x04 else 1", "a u16 field reads as one byte"),
+    ("_tlv_blocks(value, 5)", "_tlv_blocks(value, 4)", "the header length moves and every record shifts"),
+    ("_SETTING_WIDTH.get(sid, 2)", "_SETTING_WIDTH.get(sid, 1)", "a u16 field reads as one byte"),
 ]
 # The two mutants the ledger used to excuse, in the guard's present form. Each moves the one length
 # the original admits and nothing else, so each is killable at the predicate's surface.
@@ -1554,3 +1554,39 @@ def test_start_reply_factor_walks_over_the_blocks_before_it_at_their_own_widths(
 )
 def test_start_reply_factor_is_NONE_and_never_one_when_the_device_states_no_usable_factor(reply):
     assert pmd.start_reply_factor(reply) is None
+
+
+# ── one tokenizer: the menu parser and the START-reply reader agree on every width ───────────────────
+
+_HDR = bytes([0xF0, 0x01, 0x05, 0x00, 0x00])
+_RATE = bytes([0x00, 0x01, 52, 0])
+_CHANNELS = bytes([0x04, 0x01, 3])
+_WIDE = {
+    0x03: bytes([0x03, 0x01]) + struct.pack("<I", 70000),
+    0x05: bytes([0x05, 0x01]) + struct.pack("<f", 0.07),
+    0x06: bytes([0x06, 0x01]) + bytes(range(1, 17)),
+    0x07: bytes([0x07, 0x01, 2]),
+    0x08: bytes([0x08, 0x01, 2]),
+    0x09: bytes([0x09, 0x01, 52, 0]),
+    0x0A: bytes([0x0A, 0x01]) + struct.pack("<I", 8000),
+    0x0B: bytes([0x0B, 0x01]) + struct.pack("<I", 1000),
+    0x0C: bytes([0x0C, 0x01, 1]),
+}
+
+
+@pytest.mark.parametrize("sid", sorted(_WIDE))
+def test_a_wide_setting_does_not_push_the_menu_parser_off_the_next_block(sid):
+    block = _WIDE[sid]
+    settings, cut = pmd.parse_settings_response_ex(_HDR + _RATE + block + _CHANNELS)
+    assert settings == {0x00: [52], sid: [int.from_bytes(block[2:], "little")], 0x04: [3]}
+    assert cut == {}
+    assert settings == dict(pmd.tlv_settings(_HDR + _RATE + block + _CHANNELS, 5)), "the two readers agree"
+    start = pmd.build_start(pmd.GYRO, settings)
+    assert start == bytes([0x02, pmd.GYRO]) + _RATE + _CHANNELS, "the START keeps its rate and its channels"
+
+
+def test_the_bytes_of_a_cut_wide_value_are_never_read_as_another_block():
+    """Three bytes of a 4-byte value remain. Read as a header they name setting 0x07, count 0."""
+    buf = _HDR + _RATE + bytes([0x03, 0x01, 0x07, 0x00, 0x00])
+    assert pmd.parse_settings_response_ex(buf) == ({0x00: [52], 0x03: []}, {0x03: 1})
+    assert pmd.tlv_settings(buf, 5) == [(0x00, [52]), (0x03, [])]

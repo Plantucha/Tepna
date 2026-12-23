@@ -163,20 +163,29 @@ def parse_features(value: bytes) -> set[int]:
 SETTING_NAME = {0x00: "rate_hz", 0x01: "resolution_bits", 0x02: "range", 0x04: "channels"}
 SETTING_FACTOR = 0x05
 # Value widths that are not the default u16, per the vendor SDK (`PmdSetting.typeToFieldSize`, read
-# 2026-12-18): RANGE_MILLIUNIT and FACTOR carry 4 bytes, CHANNELS carries 1.
-_SETTING_WIDTH = {0x03: 4, 0x04: 1, SETTING_FACTOR: 4}
+# 2026-12-22). One wrong width puts the scan off the block edge, so every later block is misread too.
+_SETTING_WIDTH = {
+    0x03: 4,  # RANGE_MILLIUNIT
+    0x04: 1,  # CHANNELS
+    SETTING_FACTOR: 4,
+    0x06: 16,  # SECURITY
+    0x07: 1,  # DERIVED_MEASUREMENT_METHOD
+    0x08: 1,  # SOURCE_MEASUREMENT_TYPE
+    0x0A: 4,  # SOURCE_MEASUREMENT_RANGE
+    0x0B: 4,  # DERIVED_MEASUREMENT_TIME_WINDOW
+    0x0C: 1,  # DERIVED_MEASUREMENT_SETTINGS_GROUP_ID
+}
 
 
-def tlv_settings(buf: bytes, start: int, accept=None) -> "list[tuple[int, list[int]]]":
-    """Tokenize the PMD settings TLV block of `buf` from `start`: one `(setting_id, values)` per block.
+def _tlv_blocks(buf: bytes, start: int, accept=None) -> "list[tuple[int, int, list[int]]]":
+    """The ONE tokenizer of a PMD settings block: `(setting_id, declared count, values that arrived)`.
 
-    A block is `id, count, count x value`, the value being 1 byte for the channel count (0x04) and 2 bytes
-    little-endian for every other setting. `accept(id, count)` may end the scan: the first block it refuses,
-    and everything after it, is dropped. A value cut off by the end of `buf` ends that block with the
-    values it did carry. The scan is a bounded `for`, never a hand-advanced `while` index, so a mutated
-    step cannot hang it.
-    """
-    out: list[tuple[int, list[int]]] = []
+    A block is `id, count, count x value`, little-endian, with the widths of `_SETTING_WIDTH`.
+    `accept(id, count)` may end the scan: the first block it refuses, and everything after it, is dropped.
+    A value cut off by the end of `buf` ends the scan, because the bytes left over are part of that value
+    and never the header of another block. The scan is a bounded `for`, never a hand-advanced `while`
+    index, so a mutated step cannot hang it."""
+    out: list[tuple[int, int, list[int]]] = []
     i = start
     for _ in range(len(buf)):
         if i + 2 > len(buf):
@@ -186,14 +195,18 @@ def tlv_settings(buf: bytes, start: int, accept=None) -> "list[tuple[int, list[i
             break
         i += 2
         width = _SETTING_WIDTH.get(sid, 2)
-        vals: list[int] = []
-        for _v in range(count):
-            if i + width > len(buf):
-                break
-            vals.append(int.from_bytes(buf[i : i + width], "little"))
-            i += width
-        out.append((sid, vals))
+        whole = min(count, (len(buf) - i) // width)
+        out.append(
+            (sid, count, [int.from_bytes(buf[k : k + width], "little") for k in range(i, i + whole * width, width)])
+        )
+        i += count * width  # the DECLARED count, so a cut value takes the scan past the end
     return out
+
+
+def tlv_settings(buf: bytes, start: int, accept=None) -> "list[tuple[int, list[int]]]":
+    """The settings of `buf` from `start` as `(setting_id, values)` per block, in order: `_tlv_blocks`
+    without the declared counts. A cut block carries the values that arrived."""
+    return [(sid, vals) for sid, _count, vals in _tlv_blocks(buf, start, accept)]
 
 
 def get_settings_cmd(meas: int) -> bytes:
@@ -405,7 +418,7 @@ def parse_settings_response_ex(value: bytes) -> tuple[dict[int, list[int]], dict
     whose value list came back shorter than the count the device declared for it.
 
     Layout (verified on a Verity Sense 2026-07-16): [0xF0, op, meas, status, moreFlag, <setting_id,
-    count(u8), value×count> ...]. Values are u16 EXCEPT CHANNELS (0x04) which is u8. Both maps are
+    count(u8), value×count> ...]. Value widths are `_SETTING_WIDTH`, u16 by default. Both maps are
     empty on an error or a short header.
 
     `cut` IS THE ANSWER; THE SHORT LIST IS NOT. The device states a count before its values, and a
@@ -415,30 +428,14 @@ def parse_settings_response_ex(value: bytes) -> tuple[dict[int, list[int]], dict
     sibling `_parse_directory_ex` in polar_psftp returns a `truncated` flag for the same cut, and this
     parser had no such channel (§∅).
 
-    The record walk is BOUNDED rather than a hand-advanced `while`: a mutant that perturbs the cursor
-    of such a loop hangs it, and the capture-host mutation gate then reports UNDECIDED and refuses
-    instead of failing (CLAUDE.md §🧪). A TLV record costs at least two bytes, so `len(value)` passes
-    is a bound no reply can reach, and the break conditions below are unchanged."""
+    The walk is `_tlv_blocks`, the same one the START reply and the .REC header use. This parser had its
+    own copy with its own width rule, so a 4-byte setting put it off the block edge: the menu lost its
+    rate or its channel count, and gained a setting the device never sent."""
     if not is_settings_response(value):
         return {}, {}
     out: dict[int, list[int]] = {}
     cut: dict[int, int] = {}
-    i = 5  # skip [0xF0, op, meas, status, moreFlag]
-    # `no branch`: the docstring's proof, not an excuse. Every pass advances `i` by at least the two
-    # TLV header bytes, so the walk breaks after at most `len(value) // 2` passes and the exhaust arm
-    # of a `range(len(value))` bound is unreachable for every possible `value`.
-    for _ in range(len(value)):  # pragma: no branch
-        if i + 2 > len(value):
-            break
-        sid, count = value[i], value[i + 1]
-        i += 2
-        width = 1 if sid == 0x04 else 2  # CHANNELS is a single byte; sample-rate/resolution/range are u16
-        vals = []
-        for _v in range(count):
-            if i + width > len(value):
-                break
-            vals.append(value[i] if width == 1 else value[i] | (value[i + 1] << 8))
-            i += width
+    for sid, count, vals in _tlv_blocks(value, 5):  # 5 skips [0xF0, op, meas, status, moreFlag]
         out[sid] = vals
         if len(vals) < count:
             cut[sid] = count
