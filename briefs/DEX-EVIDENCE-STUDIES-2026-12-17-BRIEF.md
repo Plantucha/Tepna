@@ -123,6 +123,9 @@ lower depth, or removal.
    The Busit rule then failed its false-alarm study. So `afScreen` went back to `experimental`. The
    result is `pre-statements/2026-12-19-busit-false-alarm-study.result.md`.
 3. Study 1: pre-statement, stamp, tool with its known-answer test, hand-off to the coordinator.
+   **Read on 2026-12-18** (#8172). No summary met the rule, so the result proposes no higher grade for
+   the 12 summaries. It holds no proposal for the thirteenth EEGDex metric, `hypnogram`. The result is
+   `pre-statements/2026-12-18-eeg-night-summary-study.result.md`.
 4. Each grade proposal as its own pull request.
 5. Study 2, after the owner confirms the rank. **Read on 2026-12-19.** `edrResp` of ECGDex met all
    five gates, so its rule proposes `emerging`. The PpgDex `respRate` missed two gates and stays
@@ -139,6 +142,8 @@ lower depth, or removal.
 ## Trigger
 
 The owner's order of 2026-12-17. Studies 2 and 4 to 6 start on the owner's word.
+The owner approved the next studies on 2026-12-22. `briefs/DEX-STUDY-SERIES-2026-12-22-BRIEF.md` holds
+their names, their order and their sessions.
 
 ## Notes
 

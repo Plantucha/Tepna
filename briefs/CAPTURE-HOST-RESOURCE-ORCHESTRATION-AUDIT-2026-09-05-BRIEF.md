@@ -526,6 +526,8 @@ ended them at 12 s.
 `exit_deadline.run` now starts a 15 s limit when `main()` returns. At the limit it names the tasks and the
 threads, finishes the fsync queue, and ends the process with its own exit code. The longest
 possible stop is near 50 s.
+Since PR 8480 (2026-12-22) the same log line also names the open files. Those files lose their buffered
+rows and their close lines.
 
 ### `connected=False` during `_retry_sleep` was already built
 
