@@ -323,9 +323,9 @@ export const ALLOW = [
   },
   {
     file: 'pulsedex-render.js',
-    match: "document.getElementById('wtHead').innerHTML = WT_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('')",
+    match: "document.getElementById('wtHead').innerHTML = WT_VIEW_COLS.map((h) => `<th>${evBadge(h, false)}${escapeHTML(h)}</th>`).join('')",
     reason:
-      'the Welltory table header, read when this diff gave each column its registry disc. The only input is WT_COLS, a const array of column-name literals in pulsedex-render.js, so no file name and no parsed cell reaches the markup. The label still goes through escapeHTML(). The only raw markup is evBadge(h, false) output, which is MetricRegistry.badge() over a registry label, or nothing for an unregistered column.'
+      'the Welltory table header, read when this diff gave each column its registry disc. The only input is WT_VIEW_COLS, the entries of WT_COLS that PulseDex shows; WT_COLS is a const array of column-name literals in pulsedex-render.js, so no file name and no parsed cell reaches the markup. The label still goes through escapeHTML(). The only raw markup is evBadge(h, false) output, which is MetricRegistry.badge() over a registry label, or nothing for an unregistered column.'
   },
   {
     file: 'hrvdex-render.js',
