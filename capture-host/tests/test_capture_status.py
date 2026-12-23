@@ -212,3 +212,33 @@ def test_a_refused_harvest_hour_reads_as_not_stated_and_gives_its_reason():
 def test_a_harvest_line_gives_a_reason_only_for_an_error_that_has_one(extra):
     line = f"  CPAP: {extra['state']} (enabled=True, SD harvest 0:00)"
     assert line in C.render({**_state(), "cpap": {"enabled": True, "at_hour": 0, **extra}}).split("\n")
+
+
+# ── the header, the device line and a stream with no key ────────────────────────────────────────────
+def _two_streaming():
+    return {
+        "adapter": "AA:BB:CC:DD:E0:1F",
+        "streams": [
+            {"key": "ecg", "active": True, "effFs": 130.2, "health": "ok", "device": "A"},
+            {"active": True, "effFs": 52.0, "health": "ok", "device": "B"},
+        ],
+        "devices": [{"name": "A", "streams": ["ecg"]}, {"name": "B", "streams": ["acc"]}],
+    }
+
+
+def test_the_header_names_the_adapter_and_counts_each_streaming_device():
+    """The count adds one for each device. A count of 1 for two devices reads as a device that stopped."""
+    assert C.render(_two_streaming()).splitlines()[0] == (
+        "CAPTURE STATUS — adapter AA:BB:CC:DD:E0:1F — 2/2 device(s) STREAMING"
+    )
+
+
+def test_a_streaming_device_with_no_extras_prints_its_word_and_no_tail():
+    lines = C.render(_two_streaming()).splitlines()
+    assert lines[1] == f"  {'A':22} STREAMING"
+    assert lines[2] == f"      {'ecg':9} active=True effFs=130.2 health=ok"
+
+
+def test_a_stream_with_no_key_prints_a_blank_key_and_not_the_word_none():
+    lines = C.render(_two_streaming()).splitlines()
+    assert lines[4] == f"      {'':9} active=True effFs=52.0 health=ok"
