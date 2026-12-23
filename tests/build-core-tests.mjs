@@ -132,6 +132,54 @@ async function main() {
     ok(plain.manifestHash === withV.manifestHash, 'manifestHash INVARIANT under the version stamp', plain.manifestHash);
     ok(plain.html !== withV.html && withV.html.includes('v3.1.4'), 'html differs only by the stamp');
   }
+
+  /* A reference the reader does not inline must STOP the build. It used to pass: the output kept a network
+     edge, the block text was empty, and each hash covered that empty body. */
+  {
+    const shell = (tag, head) => '<html><head>' + (head || '') + '</head><body>' + (tag ? tag + '</scr' + 'ipt>' : '') + '</body></html>';
+    const assets = { 'x.js': 'var x=1;', 's.css': 'p{color:red}' };
+    const run = (srcHtml) => {
+      try {
+        return { html: DexBuild.build({ srcHtml, assets }).html, err: '' };
+      } catch (e) {
+        return { html: '', err: String(e.message) };
+      }
+    };
+    for (const tag of [
+      "<script src='x.js'>",
+      '<script src=x.js>',
+      '<script src = "x.js">',
+      '<script defer\nsrc=x.js>',
+      '<script id="a"src=x.js>',
+      '<script type="module" src=\'x.js\'>',
+      '<script src="">',
+      '<script src="https://example.org/x.js">'
+    ]) {
+      const r = run(shell(tag));
+      ok(r.err.includes('is not inlined') && r.err.includes(tag), 'a script reference that is not inlined stops the build: ' + JSON.stringify(tag), r.err || 'built');
+    }
+    for (const link of [
+      "<link rel='stylesheet' href='s.css'>",
+      '<link rel=stylesheet href=s.css>',
+      '<link rel="stylesheet" href=s.css>',
+      '<link rel = "stylesheet" href="s.css">',
+      '<link rel="stylesheet" href="https://example.org/s.css">'
+    ]) {
+      const r = run(shell('', link));
+      ok(r.err.includes('is not inlined') && r.err.includes(link), 'a stylesheet that is not inlined stops the build: ' + JSON.stringify(link), r.err || 'built');
+    }
+    // CONTROLS — the accepted form, and text that only looks like a reference
+    const good = run(shell('<script defer src="x.js">', '<link rel="stylesheet" href="s.css">'));
+    ok(good.html.includes('var x=1;') && good.html.includes('p{color:red}'), 'the double-quoted form is inlined', good.err);
+    for (const tag of ['<script data-src="x.js">', '<script data-note=" src=x.js">', "<script data-note=' src=x.js'>"]) {
+      const r = run(shell(tag));
+      ok(r.html.includes('data-inline-src="inline:script:0"'), 'an inline block is not a reference: ' + JSON.stringify(tag), r.err);
+    }
+    for (const link of ['<link rel="icon" href="stylesheet.png">', '<link rel=icon href=stylesheet.png>', '<link data-rel="stylesheet" rel="icon" href="a.png">']) {
+      const r = run(shell('', link));
+      ok(r.html.includes(link), 'a link of another kind stays verbatim: ' + JSON.stringify(link), r.err);
+    }
+  }
   /* ── roadmap §3 projectCodeIdentity — the version stamp's sibling, same invariance, same decoy ──
      The emitter reads `data-manifest-hash` / `data-compute-hash` off <html>; the stamp must therefore be
      (a) present on every shipped GATE-A bundle, (b) EQUAL to what manifest-gate.js computes from the
