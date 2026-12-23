@@ -66,6 +66,9 @@
       SF = window.SignalFrame,
       ORCH = window.SignalOrchestrate;
     var r = REG.route({ name: file.name }, head(text));
+    if (r.reason === 'json-text')
+      return { file: file, route: r, frame: null, valid: null, note: 'this is JSON text, and each adapter reads a sensor file — open a node-export in the Integrator or in OverDex' };
+    if (r.reason === 'tepna-summary-table') return { file: file, route: r, frame: null, valid: null, note: 'this is a summary table that a Tepna node wrote — it holds results, not sensor samples' };
     if (r.unknown || !r.best) {
       return { file: file, route: r, frame: null, valid: null, note: 'no adapter recognized this file — set aside, never guessed' };
     }
