@@ -1625,6 +1625,18 @@
    },
    "note": "NIGHTLY-CHANGE-DETECTION. It reads the published verdict files of each night, and it names each figure that crossed a limit that the brief states. PASS means that no figure moved. UNKNOWN lists each move, its limit and the night that it moved from. It never reads FAIL, because a detector names a change and does not convict a night. A night without a verdict file is NOT_RUN. `--verdict-sample` decides over forty synthetic nights with one planted step, and it reads UNKNOWN."
   },
+  "tools/display-census.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/display-census.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "does an ECGDex page agree with itself (decision #19547, lane jay-method-tests). The tool renders synthetic records in a vm realm and reads what the page prints: a graded summary row against the Normal range printed in the same row, the hero tier against the quality rows of the same page, and a declared absent arm against the input that holds its absence. The criterion is stated before the run: at most 0 findings. The population is the graded rows that print a range; a row whose Normal cell the parser cannot read is EXCLUDED with the cell, a page set with 0 eligible rows is NOT_RUN, a control arm that does not fire is UNKNOWN, and an absent source anchor is NOT_RUN with exit 2. The live run takes about one minute, so `emits` runs the built-in pages, which hold one planted contradiction of each of two kinds."
+  },
   "tools/docs-constants.mjs": {
    "bin": "decides",
    "status": "adopted",
