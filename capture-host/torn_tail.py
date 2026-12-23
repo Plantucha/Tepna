@@ -1,6 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Michal Planicka
-"""The one resume rule of an append-only text file: cut a torn last row, then say if rows are left.
+"""The two resume rules of an append-only text file.
+
+`cut_torn_tail` is for a file of columns: it cuts a torn last row, then says if rows are left. A row of
+columns cut in its last number still reads as a whole row with a wrong value, so it cannot stay.
+`end_torn_line` is for a file of JSON lines: half of an object never parses, so the bytes stay for a person
+to read, and the next row gets a line of its own.
 
 A crash or a power loss can leave a last line with no newline. An append after it fuses two rows into one
 that no reader can parse (CAPTURE-FILESET-RESUME §3.5), so the tail goes back to the last whole line first.
@@ -31,3 +36,12 @@ def cut_torn_tail(path: str) -> bool:
         if keep < size:
             fh.truncate(keep)
     return keep > 0
+
+
+def end_torn_line(path: str) -> None:
+    """End a last line that has no newline, so that the next row does not fuse with it. No byte goes away."""
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        with open(path, "ab+") as fh:  # append mode: a row that a second writer adds meanwhile stays whole
+            fh.seek(-1, os.SEEK_END)
+            if fh.read() != b"\n":  # the last byte, which is all that is left
+                fh.write(b"\n")
