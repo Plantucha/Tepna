@@ -4,7 +4,7 @@
   SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the adoptions of the other six nodes are COMPLETE. §7.10 closes the H10 reference with a negative result. The second-edge clock read of §3d is BUILT as one read at a moving point of the second, and the box has yet to show a night of it) · **Created:** 2026-11-14
+**Status:** IN-PROGRESS (the ECGDex pilot, the §7.4 spine move and the adoptions of the other six nodes are COMPLETE. §7.10 closes the H10 reference with a negative result. The second-edge clock read of §3d is BUILT. The box writes it since 2026-12-19. The questions of §8 stay open) · **Created:** 2026-11-14
 
 # Signal-quality table — every Dex shows its sensors before its results
 
@@ -139,6 +139,12 @@ Built without the burst, 2026-12-19: the box sends one more clock read per 10 mi
 second that moves, and logs its round trip. The reads of one night then confine the rate together
 (`WEARABLE-DRIFT-DIRECT-2026-08-02-BRIEF.md` §9.6). Each row of it is a `phase` row in `_RTCLOG.csv`.
 A burst needs many frames per edge. This needs one.
+
+**The box writes these rows (2026-12-23, Heron, read-only).** The clock logs from 2026-12-19 to 2026-12-22 hold 202
+`phase` rows, and each one carries its round trip. The round trip is 100 ms or less in 158 rows, and the longest is
+286 ms. The design in `capture-host/capture.py` assumed a trip of 250 ms, and only for its simulated precision. The
+band of one read is 1 s plus the trip that its row holds. So the longest trip makes the band of that one read 36 ms
+wider than the assumption, and it makes no read wrong. I counted rows only, and I computed no rate.
 
 This is capture-host work in Heron's lane, and a deploy to vigil stays owner-authorized. OxyDex
 reads `_RTCLOG.csv` for the drift cell since 2026-12-19 (§7.6).
@@ -413,6 +419,11 @@ Assignee: decided on the agent board (`--kind decision`, 2026-11-14).
 - Does the ring's real-time clock share an oscillator with its 125 Hz sample stream? The
   second-edge read (§3d) can answer it, by comparing the two rates over one night. One part is
   known: the 1 Hz stored record and the real-time clock run at different rates (§7.10).
+  **Correction, 2026-12-23 (Heron): one night cannot answer it.** The true nominal rate of the stream is not
+  known, so a difference between the two rates of one night says nothing about the oscillator. Two rates that
+  move together over many nights would point to one oscillator. The test needs the change from night to night,
+  and that change must be larger than the band of the clock read (10 to 16 ppm for one night, in simulation).
+  Nobody has run it.
 
 - Which band edges define in-band SNR for each channel type? The pilot states ECG edges before
   it measures, as a pre-stated criterion.
