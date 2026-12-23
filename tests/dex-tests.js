@@ -82180,7 +82180,7 @@
       T.eq(
         'accExtras([],[]) returns the full shape with empty arrays and explicit nulls, not null',
         JSON.stringify(E.accExtras([], [])),
-        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"movementOnsets":[],"durMin":null}'
+        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"consensusReason":"no-ecg-start-stamp","gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"movementOnsets":[],"durMin":null}'
       );
 
       /* The drafted projection is `out[0]`; the PROPERTY claims "an empty array". Those differ —
@@ -126933,6 +126933,95 @@
       // stage ⇒ ≥2 conflicts; a raised idx>60 threshold drops the target to Ambiguous ⇒ fewer conflicts
       // and a falsely-higher agreement rate.
       T.ok('two genuinely-moving epochs conflict with the sleeping HRV stage (idx>20 gate)', ex.consensus.nConflict >= 2, 'nConflict=' + ex.consensus.nConflict);
+    });
+
+    /* ════ ECGDex motion vote — a night with no movement range gives no vote (Tern #19855) ════
+       The index scales a night by its own median and 95th percentile. Over sensor noise alone both
+       sit on one level, and the vote read Wake in a third of the epochs. Made-up nights only:
+       3 h at 25 Hz, noise of 0.6 mg on each axis, a stage of Light in each epoch. */
+    group('ECGDex motion vote — no vote on a night with no movement range (Tern #19855)', 'ecgdex-dsp · ecgdex-app', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.accExtras === 'function' && typeof D.classifyMode === 'function')) {
+        T.ok('ECGDSP.accExtras and classifyMode available', false);
+        return;
+      }
+      var FS = 25,
+        T0 = Date.UTC(2026, 0, 1, 22),
+        EPS = 36;
+      var night = function (seed, moving, withStages) {
+        var a = seed;
+        var rnd = function () {
+          a = (Math.imul(a, 1664525) + 1013904223) >>> 0;
+          return a / 4294967296;
+        };
+        var acc = [],
+          ep = [],
+          st = [];
+        for (var i = 0; i < EPS * 300 * FS; i++) {
+          var amp = moving.indexOf(Math.floor(i / (300 * FS))) >= 0 ? 250 : 1.2;
+          acc.push({ tsMs: T0 + (i * 1000) / FS, x: (rnd() - 0.5) * amp, y: (rnd() - 0.5) * amp, z: 1000 + (rnd() - 0.5) * amp });
+        }
+        for (var e = 0; e < EPS; e++) {
+          ep.push({ tMin: e * 5 });
+          if (withStages !== false) st.push({ tMin: e * 5, stage: 'Light' });
+        }
+        return D.accExtras(acc, FS, T0, EPS * 300, ep, st);
+      };
+      var all = [];
+      for (var k = 0; k < EPS; k++) all.push(k);
+      var still = night(1, []),
+        moved = night(1, [4, 13, 22, 31]),
+        busy = night(1, all),
+        noStage = night(1, [4, 13, 22, 31], false);
+      T.eq('noise alone gives no vote, and names the cause', [still.consensus, still.consensusReason].join('|'), '|no-motion-range');
+      T.eq('…and so does motion in each epoch', [busy.consensus, busy.consensusReason].join('|'), '|no-motion-range');
+      T.eq(
+        'control · four moving epochs give four Wake votes',
+        moved.consensus &&
+          moved.consensus.voteRows
+            .filter((v) => v.vote === 'Wake (motion)')
+            .map((v) => v.tMin / 5)
+            .join(' '),
+        '4 13 22 31'
+      );
+      T.eq('control · a vote carries no reason', moved.consensusReason, null);
+      T.eq('a night with no stage names that, not the motion', [noStage.consensus, noStage.consensusReason].join('|'), '|no-stage-series');
+      T.ok('the motion index stays on a refused night', !!still.motionByTMin);
+
+      // R2 — the share leaves the mode with the vote, and no wake share alone makes a record ambulatory.
+      var mode = function (ex) {
+        return D.classifyMode(EPS * 300, T0, ex, true);
+      };
+      T.eq('a refused vote gives a null wake share', mode(still).activity.accWakePct, null);
+      T.eq('control · a vote gives its share', mode(moved).activity.accWakePct, 11);
+      var rows = all.map((e) => ({ tMin: e * 5, vote: 'Wake (motion)' }));
+      var onlyWake = mode({ gait: { walking: false }, consensus: { voteRows: rows } });
+      T.eq('a wake share of 100 % with no gait stays overnight', [onlyWake.activity.accWakePct, onlyWake.ambulatory, onlyWake.mode].join(' '), '100 false overnight');
+
+      // The card names the cause it has. The shipped function runs here on the shipped results.
+      var app = (env.sources || {})['ecgdex-app.js'];
+      if (!app) {
+        T.skip('the consensus card', 'ecgdex-app.js source not wired in this lane');
+        return;
+      }
+      var src = app.slice(app.indexOf('function _accCardConsensus'), app.indexOf('// Feature 4 card'));
+      var card = new Function('evBadge', '_fmtEpochClock', src + '; return _accCardConsensus;')(
+        function () {
+          return '';
+        },
+        function () {
+          return '';
+        }
+      );
+      T.ok(
+        'the card of a still night names the range, not the staging',
+        /No movement range/.test(card(still, {})) && !/review staging|No HRV staging/.test(card(still, {})),
+        card(still, {}).slice(0, 300)
+      );
+      T.ok('control · the card of a night with no stage names the stage series', /No HRV staging available/.test(card(noStage, {})));
+      T.ok('control · the card of a moved night prints its rate', card(moved, {}).indexOf(moved.consensus.rate + '%') > 0);
+      var far = D.accExtras([{ tsMs: null, x: 0, y: 0, z: 1000 }], FS, T0, 300, [], []);
+      T.ok('a stream with no place on the ECG clock is named as that', far == null || /Not aligned/.test(card(far, {})));
     });
 
     /* ════ 18b · §3a — an inertial GAP must not read as STILLNESS ════════════════════════════════
