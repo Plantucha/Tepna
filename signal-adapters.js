@@ -103,7 +103,10 @@
   function notVendorFile(headText) {
     var h = String(headText || '').replace(/^[\s\uFEFF]+/, '');
     if (/^[{[]\s*(?:["{[\]}]|$)/.test(h)) return 'json-text';
-    if (/^(?:Metric,Value,Unit,|OxyDex Night Summary[\r\n])/.test(h)) return 'tepna-summary-table';
+    /* The head wins over the name here, whatever the name is: no adapter reads either line. The second
+       spelling of each is what a spreadsheet writes when it saves the table again. */
+    if (/^"?Metric"?[,;]"?Value"?[,;]"?Unit"?[,;]/.test(h)) return 'tepna-summary-table';
+    if (/^"?OxyDex Night Summary"?[,;]*[ \t]*(?:[\r\n]|$)/.test(h)) return 'tepna-summary-table';
     return null;
   }
 

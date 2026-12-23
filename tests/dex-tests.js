@@ -160106,9 +160106,72 @@
           'tepna-summary-table'
         ]);
         T.eq('🔴 …nor is an OxyDex summary table', why('OxyDex_2026-06-13_1056_summary.csv', '\uFEFFOxyDex Night Summary\r\nSource,x\r\n'), [null, true, 'tepna-summary-table']);
+        var table = [null, true, 'tepna-summary-table'];
+        T.eq(
+          '…also when a spreadsheet saved it again',
+          [',,', '"'].map(function (s) {
+            return why('OxyDex_x_summary.csv', s === '"' ? '"OxyDex Night Summary"\r\n' : 'OxyDex Night Summary' + s + '\r\n');
+          }),
+          [table, table]
+        );
+        T.eq(
+          '…and with the cells of the other table in quotes or with semicolons',
+          ['"Metric","Value","Unit","Status"\n', 'Metric;Value;Unit;Status\n'].map(function (h) {
+            return why('GlucoDex_x_summary.csv', h);
+          }),
+          [table, table]
+        );
+        T.eq('…and when the title is the whole head', why('OxyDex_x_summary.csv', 'OxyDex Night Summary'), table);
+        T.eq('a head that holds one open bracket is JSON text', why('OxyDex_x_summary.json', '{'), [null, true, 'json-text']);
+        T.eq(
+          '…and so is an empty list or object',
+          [why('OxyDex_x.json', '[]'), why('OxyDex_x.json', '{}')],
+          [
+            [null, true, 'json-text'],
+            [null, true, 'json-text']
+          ]
+        );
+        T.eq('CONTROL · the title on a later line proves nothing', why('OxyDex_x_events.csv', 'a,b\r\nMetric,Value,Unit,Status\r\n'), ['oxydex-spo2', false, undefined]);
+        T.eq('CONTROL · a longer title is another file', why('OxyDex_x_events.csv', 'OxyDex Night Summary of x\r\n'), ['oxydex-spo2', false, undefined]);
+        T.eq('CONTROL · a longer third column is another table', why('OxyDex_x_events.csv', 'Metric,Value,Units,Status\r\n'), ['oxydex-spo2', false, undefined]);
+        T.eq('LIMIT · the HRVDex table has the columns of an HRV summary, and it keeps that adapter', why('HRVDex_x_summary.csv', 'Date,CV%,Stress,Energy,SDNN,rMSSD,pNN50\r\n'), [
+          'welltory-summary',
+          false,
+          undefined
+        ]);
         T.eq('the cleaned readings of GlucoDex stay a CGM file', why('glucodex_cleaned_2026-05-02.csv', '\uFEFFtimestamp,glucose_mgdl,flag\r\n'), ['libre-cgm', false, undefined]);
         T.eq('a list of RR values in brackets is not JSON text', why('Coospo_HW9_2026.csv', '[800, 810, 795]'), ['coospo-rr', false, undefined]);
         var wsrc = env.sources || {};
+        /* OverDex asks the same router, and its file list prints the note. */
+        var ovr = String(wsrc['overdex-app.js'] || '');
+        var at = ovr.indexOf('  function classify(file, text) {');
+        if (at >= 0) {
+          var classify = new Function('WALK', 'REG', 'D', 'nodeForSignal', ovr.slice(at, ovr.indexOf('\n  }\n', at) + 5) + 'return classify;')(
+            {
+              relOf: function (f) {
+                return f.name;
+              }
+            },
+            SA,
+            {
+              normalizeFile: function () {
+                return { recs: [] };
+              }
+            },
+            function () {
+              return 'node';
+            }
+          );
+          var own = classify({ name: 'OxyDex_x_summary.csv' }, 'OxyDex Night Summary\r\nSource,x\r\n');
+          T.ok(
+            '🔴 OverDex says the same of a summary table',
+            own.klass === 'unknown' && own.vendor === undefined && /summary table that a Tepna node wrote/.test(own.note),
+            JSON.stringify([own.klass, own.note])
+          );
+          var txt = classify({ name: 'x.bin' }, 'no table');
+          T.ok('…and it keeps its own note for a file that no adapter knows', /no adapter matched/.test(txt.note), txt.note);
+          T.eq('CONTROL · a ring file still goes to its adapter', classify({ name: 'OxyDex_x.csv' }, 'Time,SpO2\r\n').klass, 'raw');
+        } else T.skip('OverDex classify not reachable in this lane', 'needs env.sources with overdex-app.js');
         if (wsrc['glucodex-app.js'] && wsrc['oxydex-app.js']) {
           T.ok(
             'the two header lines are the ones that the nodes write',
