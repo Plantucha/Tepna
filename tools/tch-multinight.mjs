@@ -599,7 +599,7 @@ function summarize(rows) {
   const isBoundary = (x) => x.withRho.method === 'correlated' || x.withRho.method === 'classic-clamped';
   const solvedAll = rows.filter((x) => x.ok && x.withRho.ok);
   const solved = solvedAll.filter((x) => !isBoundary(x));
-  const culpritSig = solved.map((x) => (x.sigmaRho ? x.sigmaRho[x.withRho.culprit] : null)).filter((v) => v != null);
+  const culpritSig = solved.map((x) => (x.sigmaRho ? x.sigmaRho[x.withRho.loudest] : null)).filter((v) => v != null);
   const medOf = (f) => {
     const v = solved.map(f).filter((x) => x != null && isFinite(x));
     return v.length ? +median(v).toFixed(3) : null;
@@ -722,7 +722,7 @@ function report(rows, { json } = {}) {
         '  ' +
         w(f3(sr), 20) +
         '  ' +
-        (row.withRho.culprit || row.classic.culprit || '?')
+        (row.withRho.culprit || (row.withRho.ok ? 'not separable' : null) || row.classic.culprit || '?')
     );
   }
   /* DISTRIBUTION — A BOUNDARY SOLUTION IS NOT A MEASUREMENT.
@@ -750,7 +750,7 @@ function report(rows, { json } = {}) {
   const solvedAll = rows.filter((x) => x.ok && x.withRho.ok);
   const degenerate = solvedAll.filter(isBoundary);
   const solved = solvedAll.filter((x) => !isBoundary(x));
-  const culpritSig = solved.map((x) => (x.sigmaRho ? x.sigmaRho[x.withRho.culprit] : null));
+  const culpritSig = solved.map((x) => (x.sigmaRho ? x.sigmaRho[x.withRho.loudest] : null));
   /* BEFORE the medians, not after. §F3's PpgDex 2.71 → 3.44 was published and only later found to span
      different night sets; a reader must meet the corpus verdict before the number it qualifies. */
   const solvedSet = new Set(solved.map((x) => x.label));
@@ -1054,7 +1054,7 @@ function verify(rows, corpus, nested) {
     const _solved = (label) => ({
       label,
       ok: true,
-      withRho: { ok: true, method: 'correlated-external', culprit: 'PpgDex' },
+      withRho: { ok: true, method: 'correlated-external', culprit: 'PpgDex', loudest: 'PpgDex' },
       sigmaClassic: { ECGDex: 1, PpgDex: 2, OxyDex: 1.5 },
       sigmaRho: { ECGDex: 1.2, PpgDex: 2.6, OxyDex: 1.8 }
     });

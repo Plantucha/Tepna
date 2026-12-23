@@ -282,10 +282,10 @@ function runNight(night) {
     _B: aB,
     _C: aC,
     est: {
-      BASE: { sigma: base.sigma, culprit: base.culprit, method: base.method },
+      BASE: { sigma: base.sigma, culprit: base.loudest, method: base.method },
       GCOV: gcov(aA, aB, aC),
       NNLS: nnls(Vab, Vac, Vbc),
-      ORACLE: { sigma: oracle.sigma, culprit: oracle.culprit, method: oracle.method }
+      ORACLE: { sigma: oracle.sigma, culprit: oracle.loudest, method: oracle.method }
     }
   };
 }

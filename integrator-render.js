@@ -531,8 +531,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         '<div class="hero-h1">' +
         _fmtMin(ov) +
         ' of overlap across ' +
-        dated.length +
-        ' recordings' +
+        _recordingCount(dated.length, w) +
         geom +
         '</div>' +
         '<div class="hero-sub">Cross-validation enabled. Fusion rules run only inside overlap windows; every finding lists its source events.</div>' +
@@ -605,6 +604,32 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
 
   /* ── KPI strip ───────────────────────────────────────────────────────── */
+  /* The gap is device minus confirmed, so it carries a sign. Central and non-desaturating events can only
+     make the device figure the LARGER one, so that reason belongs to a positive gap alone (Swift F17). */
+  function _apneaGapText(aa) {
+    var g = aa.residualGap;
+    if (g == null) return { kpi: '', sentence: 'has no gap to the device AHI: the difference was not computed.' };
+    if (g > 0)
+      return {
+        kpi: ', +' + g + ' central/non-desat',
+        sentence: 'sits below the device AHI by ' + g + '/h — expected, since firmware AHI also counts central and non-desaturating events that carry no desat→surge signature.'
+      };
+    if (g === 0) return { kpi: ', equal to the device', sentence: 'equals the device AHI.' };
+    return {
+      kpi: ', ' + -g + '/h above the device',
+      sentence:
+        'is above the device AHI by ' +
+        -g +
+        '/h — ' +
+        (aa.agreement === 'consistent' ? 'inside the 20 % margin that this page accepts.' : 'the confirmed index EXCEEDS device scoring — review for a scoring conflict or clock offset.')
+    };
+  }
+  /* The overlap minutes come from the recordings that share time. The excluded ones are named below the
+     headline, so the headline does not count them in. */
+  function _recordingCount(n, w) {
+    var out = ((w && w.nodesExcluded) || []).length + ((w && w.nodesEndUnknown) || []).length;
+    return (out > 0 ? n - out + ' of ' : '') + n + ' recordings';
+  }
   function renderKPIs(fusion) {
     var strip = $('kpiStrip');
     if (!strip) return;
@@ -627,7 +652,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       k.push(kpi('Confirmed apnea index', ahiShown, ahiSub, _at.why != null ? 'neutral' : a.confirmedAHI > 5 ? 'warn' : 'good', 'confirmed_apnea'));
       if (a.apneaAuthority) {
         var aa = a.apneaAuthority;
-        var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h, +' + aa.residualGap + ' central/non-desat' : aa.node + ' firmware-scored';
+        var aaSub = aa.confirmedIndex != null ? 'reference · confirmed ' + aa.confirmedIndex + '/h' + _apneaGapText(aa).kpi : aa.node + ' firmware-scored';
         k.push(kpi('Device-scored AHI', aa.ahi, aaSub, aa.ahi > 15 ? 'warn' : aa.ahi > 5 ? 'warn' : 'good', 'device_ahi'));
       }
       /* ∅ A4 (Tern batch 73) — THE CHANCE FIGURE BELONGS TO THE NULL MODEL, not to the first
@@ -1256,14 +1281,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (comp.hypopnea != null) compBits.push('hypopnea ' + comp.hypopnea);
         var recon =
           aa.confirmedIndex != null
-            ? 'The confirmed index (' +
-              aa.confirmedIndex +
-              '/h, desaturating obstructive events) sits below the device AHI by ' +
-              aa.residualGap +
-              '/h — ' +
-              (aa.agreement === 'consistent'
-                ? 'expected, since firmware AHI also counts central and non-desaturating events that carry no desat→surge signature.'
-                : 'the confirmed index EXCEEDS device scoring — review for a scoring conflict or clock offset.')
+            ? 'The confirmed index (' + aa.confirmedIndex + '/h, desaturating obstructive events) ' + _apneaGapText(aa).sentence
             : /* ∅ A1 — three different answers wore one sentence. A null confirmed index now means one of
                  three things, and the reader is told which: nothing overlapped, nothing could confirm,
                  or the figure did not clear the chance null and is withheld from the reconciliation. */
@@ -1570,8 +1588,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
      read as an average of four values when it averaged three. Pure and exported, so the card text is
      pinned with no DOM. An unreported count draws no phrase at all, rather than a fabricated
      "over N of N"; an empty exclusion list draws none either. */
-  function reconciledSub(rm) {
-    var out = 'inverse-variance weighted';
+  function reconciledSub(rm, t) {
+    // the hat gives equal weights when it cannot tell the sensors apart
+    var out = t && t.weightsBasis === 'equal' ? 'equal weights, the sensors are not separable' : 'inverse-variance weighted';
     if (!rm) return out;
     if (rm.weightedMeanN != null && rm.weightedMeanOf != null) out += ', over ' + rm.weightedMeanN + ' of ' + rm.weightedMeanOf + ' sources';
     if (rm.weightedMeanExcluded && rm.weightedMeanExcluded.length)
@@ -1628,17 +1647,17 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           D.nodeColor(base) +
           '"></i></span>' +
           '<span class="tch-val mono">\u03C3\u2009' +
-          (sig[k] != null ? sig[k].toFixed(1) : '\u2014') +
+          (t.unresolved && t.unresolved.indexOf(k) >= 0 ? 'not resolved' : sig[k] != null ? sig[k].toFixed(1) : '\u2014') +
           '</span></div>'
         );
       })
       .join('');
     var wm = isHR
       ? b.hrReconciled != null
-        ? '<div class="tch-recon">Reconciled HR <b class="mono">' + b.hrReconciled + ' bpm</b> <span class="tch-recon-sub">inverse-variance weighted</span></div>'
+        ? '<div class="tch-recon">Reconciled HR <b class="mono">' + b.hrReconciled + ' bpm</b> <span class="tch-recon-sub">' + reconciledSub(null, t) + '</span></div>'
         : ''
       : b.rmssd && b.rmssd.weightedMean != null
-        ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">' + reconciledSub(b.rmssd) + '</span></div>'
+        ? '<div class="tch-recon">Reconciled RMSSD <b class="mono">' + b.rmssd.weightedMean + ' ms</b> <span class="tch-recon-sub">' + reconciledSub(b.rmssd, t) + '</span></div>'
         : '';
     return '<div class="tch-block">' + rows + '</div>' + wm + tchGridNote(t) + tchTauSpark(b, which);
   }
@@ -1747,20 +1766,21 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       '</svg></div>'
     );
   }
+  // two significant digits below 10: a good heart-rate sensor has σ² well under 1 bpm², and that is not 0
+  function _sig2(v) {
+    return v >= 10 ? Math.round(v) : +v.toPrecision(2);
+  }
   function tchNote(b, which) {
     var isHR = which === 'hr',
       t = isHR ? b.tchHR : b.tch;
     if (!t) return '';
     var u = isHR ? 'bpm' : 'ms';
-    var s2 = Math.round(t.sigma2[t.culprit]),
-      nn = Object.keys(t.sigma2).length;
+    var nn = Object.keys(t.sigma2).length;
     return (
-      t.culprit +
-      ' carries the largest error variance (\u03C3\u00B2\u2248' +
-      s2 +
-      ' ' +
-      u +
-      '\u00B2) across ' +
+      (t.culprit != null
+        ? t.culprit + ' carries the largest error variance (\u03C3\u00B2\u2248' + _sig2(t.sigma2[t.culprit]) + ' ' + u + '\u00B2)'
+        : 'The three sensors are not separable at n = ' + t.n + ': the sensor with the largest error variance is not separate from both others, so no sensor is named') +
+      ' across ' +
       nn +
       ' co-recorded sites over ' +
       t.n +
@@ -2205,6 +2225,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'no-oximeter-pulse': 'no oximeter on the PAP machine gave a pulse',
     'multi-night-export-has-no-series': 'an export of several nights has no pulse series. Export one night.',
     'hr-series-has-no-clock': 'the heart rate series states no clock',
+    'hr-series-slower-than-one-cell': 'the heart rate series has less than one sample in two minutes',
     'no-dated-hr-window': 'no dated window has a heart rate',
     'too-few-pairs': 'too few common windows for a bias',
     'no-common-window': 'no common window'
@@ -2434,6 +2455,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     hrvConsensusTone,
     hrvConsensusBig,
     reconciledSub,
+    tchBars,
+    tchNote,
+    apneaGapText: _apneaGapText,
+    recordingCount: _recordingCount,
     tchGridNote,
     respCompareHtml,
     hrCompareHtml,
