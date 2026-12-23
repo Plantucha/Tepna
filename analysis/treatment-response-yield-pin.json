@@ -21,7 +21,7 @@
       "synth-gen.js": "fe16031df86b",
       "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
-      "clock.js": "14cfe2fde372",
+      "clock.js": "5e63a1ee8d7c",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
@@ -32,9 +32,13 @@
       "synth-gen.js": "fe16031df86b",
       "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
-      "clock.js": "14cfe2fde372",
+      "clock.js": "5e63a1ee8d7c",
       "clock-seam.js": "2f0de1c7c5c7",
+<<<<<<< HEAD
       "pulsedex-dsp.js": "879c3388c295"
+=======
+      "pulsedex-dsp.js": "8d9c9919d375"
+>>>>>>> ad20d1c39 (test(analysis): the yield pin names the two moved sources)
     }
   },
   "yield": {
@@ -1056,6 +1060,7 @@
     },
     {
       "date": "2026-12-23",
+<<<<<<< HEAD
       "file": "pulsedex-dsp.js",
       "old": "171c9e361118",
       "new": "879c3388c295",
@@ -1066,5 +1071,24 @@
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
     "commit": "b19d138a4"
+=======
+      "file": "clock.js",
+      "old": "14cfe2fde372",
+      "new": "5e63a1ee8d7c",
+      "reason": "the host axis judges a drawn stream by the share of its steps that lie on one grid, over 20 deltas or more, and a numeric stamp has 10 or 13 digits. The paper-scale rerun of this code on 2026-12-23 gave 233 tx / 239 flat, so the counts did not change."
+    },
+    {
+      "date": "2026-12-23",
+      "file": "pulsedex-dsp.js",
+      "old": "171c9e361118",
+      "new": "8d9c9919d375",
+      "reason": "the ULF power has an absolute scale. The paper-scale rerun of this code on 2026-12-23 gave 233 tx / 239 flat, so the counts did not change."
+    }
+  ],
+  "measuredAt": "2026-12-23T14:07:31.978Z",
+  "producedBy": {
+    "tool": "tools/treatment-response-yield-pin.mjs",
+    "commit": "a3b4689e7"
+>>>>>>> ad20d1c39 (test(analysis): the yield pin names the two moved sources)
   }
 }
