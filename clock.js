@@ -542,8 +542,14 @@
          ring finger-optical            (127)  25 at 0.882 or more, 4 at 0.517 to 0.786, 98 below 0.50
      and over 1284 arrival sidecars with a real clock: max 0.714. The first share finds 6 of those 25.
      0.85 lies between 0.786 and 0.882. The 4 ring axes in the middle hold 28 to 62 deltas and stay
-     unjudged: too few deltas to tell a counter with resets from a clock. */
+     unjudged: too few deltas to tell a counter with resets from a clock.
+     THE LIMIT OF THE GRID: it needs a float step far below 1 ns. An axis with a small origin has one. At
+     8.5e11 ms (device time counted from the year 2000) the step is 122 ns, so each delta moves by up to
+     that much and the count on the grid spreads. A pure counter there reads 0.54 to 0.66 and stays
+     unjudged. That is a counter not found, and never a clock called drawn. */
   var CK_AXIS_DRAWN_GRID_SHARE = 0.85;
+  /* The table above holds axes with 20 deltas or more, so the grid share judges no shorter one. */
+  var CK_AXIS_DRAWN_GRID_MIN = 20;
 
   function _ckMedian(v) {
     var s = v.slice().sort(function (a, b) {
@@ -844,7 +850,7 @@
     var drawnShare = _dTotal > 0 ? _dTop / _dTotal : 0;
     var drawnGridShare = _dTotal > 0 ? _nsTop / _dTotal : 0;
     var _drawnByShare = drawnShare >= CK_AXIS_DRAWN_SHARE;
-    var deviceDrawn = _dTotal > 0 && (_drawnByShare || drawnGridShare >= CK_AXIS_DRAWN_GRID_SHARE);
+    var deviceDrawn = _dTotal > 0 && (_drawnByShare || (_dTotal >= CK_AXIS_DRAWN_GRID_MIN && drawnGridShare >= CK_AXIS_DRAWN_GRID_SHARE));
     /* `deviceDrawn` is published ADDITIVELY and does NOT gate `independent` — the same discipline the
        spread flag itself shipped under ("ok and ppm are untouched, so every existing consumer behaves
        exactly as before"). Folding it in was tried and reverted: a SYNTHETIC fixture legitimately uses
