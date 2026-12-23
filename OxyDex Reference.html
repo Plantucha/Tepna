@@ -920,19 +920,15 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">CDI</span><span class="mf">Cyclic Desaturation Index</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Downward SpO&#x2082; crossings of the recording mean per hour. Sensitive to rhythmic desaturation (Cheyne&#x2013;Stokes, PB) even when individual dips are shallow.</p>
+  <p class="md">Full cycles of SpO&#x2082; between a high level and a low level, per hour. The high level is the recording mean + 2&#x202F;SD and the low level is the mean &#x2212; 2&#x202F;SD, over the measured samples.</p>
 <div class="fn" style="color:var(--text4);font-style:italic;font-size:11px;margin-top:4px;">Citation pending independent verification. CDI is used in oximetry literature (cf. Netzer 2001, Chiner 1999) — full attribution being confirmed.</div>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">CDI = baseline_crossings_&#x2193; / recording_hours</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>CDI</th><th>Grade</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;5</td><td class="nr">Normal</td></tr>
-  <tr class="wn"><td>5&#x202F;&#x2013;&#x202F;15</td><td class="nr">Mildly elevated</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;15</td><td class="nr">Significant PB/CS pattern</td></tr></table></div>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">CDI = level_changes(mean &#xB1; 2&#xB7;SD) / 2 / recording_hours</div><div class="fn">A level change is a move from one side of the band to the other side. Two level changes make one cycle.</div></div>
 <span class="ev-corner ev-experimental" title="Experimental — a node composite, not externally validated"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">WtDSI</span><span class="mf">Weighted Desaturation Severity Index</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Penalizes deeper and longer desaturation events quadratically, reflecting the non-linear physiological stress relationship.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">WtDSI = &#x2211; (depth&#xB2; &#xD7; duration_s) / recording_hours</div><div class="fn">depth = SpO&#x2082; nadir depth below baseline (%&#x202F;pts)</div></div>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">WtDSI = &#x2211; (depth&#xB2; &#xD7; duration_s) / measured_seconds</div><div class="fn">depth = SpO&#x2082; nadir depth below baseline (%&#x202F;pts) &#xB7; measured_seconds = seconds that hold an SpO&#x2082; value</div></div>
 
 <div class="no-norm-note">Normative ranges not yet established — values are relative; compare across recordings.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
@@ -949,8 +945,8 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">&#x394;-Index</span><span class="mf">Delta SpO&#x2082; Instability Index</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Mean absolute difference between SpO&#x2082; samples 3&#x202F;s apart. Quantifies moment-to-moment signal instability.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">&#x394; = mean |SpO&#x2082;[t+3] &#x2212; SpO&#x2082;[t]|</div></div>
+  <p class="md">Mean absolute difference between the SpO&#x2082; means of adjacent 12&#x202F;s windows. Quantifies short-term signal instability.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">&#x394; = mean |mean&#x2081;&#x2082;&#x209B;[w+1] &#x2212; mean&#x2081;&#x2082;&#x209B;[w]|</div><div class="fn">A pair counts only when the two 12&#x202F;s windows are adjacent. A window with no measured sample breaks the pair.</div></div>
   <div class="nt-wrap"><table class="nt"><tr><th>&#x394;-Index</th><th>Grade</th></tr>
   <tr class="ok"><td>&lt;&#x202F;0.5</td><td class="nr">Stable baseline</td></tr>
   <tr class="wn"><td>0.5&#x202F;&#x2013;&#x202F;1.5</td><td class="nr">Mildly unstable</td></tr>
@@ -1289,8 +1285,8 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="secondary" data-id="hd94">
   <div class="mh"><div class="mi"><span class="ma">HD94 / HD90 / HD88</span><span class="mf">Hypoxic Dose (Azarbarzin 2019/2020)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Per-hour depth&#x2013;duration product of desaturation events relative to a threshold. Higher hypoxic dose tracks higher daytime systolic BP in cohort studies (Kim/MESA 2020).</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">HD_x = &#x2211; event (thresh_x &#x2212; nadir_SpO&#x2082;) &#xD7; duration_s / 60 / rec_hrs</div></div>
+  <p class="md">Per-hour sum of the SpO&#x2082; deficit below a fixed threshold, taken over each measured second. It is not a sum over events. Higher hypoxic dose tracks higher daytime systolic BP in cohort studies (Kim/MESA 2020).</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">HD_x per hour = &#x2211; max(0, thresh_x &#x2212; SpO&#x2082;[t]) / measured_hours&#x0A;Unit: %&#xB7;s per hour</div><div class="fn">The sum is over each measured second with SpO&#x2082; below the threshold. Labels of HD94 per hour: Low &lt;&#x202F;60 &#xB7; Moderate 60&#x202F;&#x2013;&#x202F;200 &#xB7; High &gt;&#x202F;200.</div></div>
 <span class="ev-corner ev-experimental" title="Experimental — internal fixed-threshold hypoxic-dose composite, not externally validated"></span></div>
 
 <div class="mc" data-tier="secondary" data-id="hypLoad">
@@ -1443,23 +1439,23 @@ body.light .ev-measured { border-color:var(--surface); }
 <span class="ev-corner ev-heuristic" title="Heuristic — a pulse-derived estimate over a truncated 0.13–0.33 Hz search; measured −4.64 brpm against inductance belts, outside a band frozen before the run (demoted from emerging, 2026-11-30)"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
-    <div class="mi"><span class="ma">HR Asymmetry</span><span class="mf">HR Rise vs. Fall Imbalance</span></div>
+    <div class="mi"><span class="ma">HR Asymmetry</span><span class="mf">Ratio of HR Rise to HR Fall</span></div>
     <span class="mt tr">Research</span>
   </div>
-  <p class="md">Difference between mean HR acceleration rate (rise/s) and mean HR deceleration rate (fall/s) over the whole night, computed on 10-sample rolling windows. Positive asymmetry = HR rises faster than it falls (sympathetic dominance). Negative = HR falls faster (parasympathetic dominant, normal sleep).</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">hrAsym = mean(HR rise rate) &#x2212; mean(HR fall rate) [bpm/s]</div>
+  <p class="md">Ratio of the mean HR rise to the mean HR fall between adjacent samples, over the whole night. A ratio above 1 = HR rises in larger steps than it falls (arousal-biased). A ratio below 1 = HR falls in larger steps (vagally dominant). A pair with an absent HR sample does not count.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">hrAsym = mean(HR rise per sample) / mean(HR fall per sample) [ratio, no unit]</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>HR Asymmetry</th><th>Interpretation</th></tr><tr class="ok"><td>< 0</td><td class="nr">Normal parasympathetic dominance</td></tr><tr class="wn"><td>0 &#x2013; 0.3</td><td class="nr">Neutral</td></tr><tr class="bd"><td>> 0.3</td><td class="nr">Sympathetic-dominant pattern</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>HR Asymmetry</th><th>Interpretation</th></tr><tr class="ok"><td>&lt; 0.85</td><td class="nr">Vagally dominant</td></tr><tr class="wn"><td>0.85 &#x2013; 1.15</td><td class="nr">Symmetric</td></tr><tr class="bd"><td>&gt; 1.15</td><td class="nr">Arousal-biased</td></tr></table></div>
 <span class="ev-corner ev-heuristic" title="Heuristic — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
-    <div class="mi"><span class="ma">HR Quartile Trend</span><span class="mf">Q4&#x2212;Q1 HR Arc Across Night</span></div>
+    <div class="mi"><span class="ma">HR Quartile Trend</span><span class="mf">Q3&#x2212;Q1 HR Arc Across Night</span></div>
     <span class="mt tr">Research</span>
   </div>
-  <p class="md">Difference between mean HR in the last quartile (Q4) and first quartile (Q1) of the recording. Negative value (Q4 &lt; Q1) = HR declining across the night, which is normal. Positive or flat trend may indicate progressive autonomic stress or REM-rich later sleep.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">hrQuart = mean(HR, Q4 window) &#x2212; mean(HR, Q1 window)</div>
+  <p class="md">Difference between mean HR in the third quarter (Q3) and the first quarter (Q1) of the recording. The last quarter (Q4) is not in this number. Negative value (Q3 &lt; Q1) = HR declining across the night, which is normal. Positive or flat trend may indicate progressive autonomic stress or REM-rich later sleep.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">hrQuart = mean(HR, Q3 window) &#x2212; mean(HR, Q1 window)</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Q4&#x2212;Q1 (bpm)</th><th>Interpretation</th></tr><tr class="ok"><td>&#x2212;5 to &#x2212;1</td><td class="nr">Normal decline</td></tr><tr class="wn"><td>&#x2212;1 to +2</td><td class="nr">Flat &#x2014; possible fragmentation</td></tr><tr class="bd"><td>> +2</td><td class="nr">Rising pattern &#x2014; late-night arousal burden</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>Q3&#x2212;Q1 (bpm)</th><th>Interpretation</th></tr><tr class="ok"><td>&lt; &#x2212;3</td><td class="nr">Good &#x2014; declining arc</td></tr><tr class="wn"><td>&#x2212;3 to +3</td><td class="nr">Flat</td></tr><tr class="bd"><td>&gt; +3</td><td class="nr">Rising &#x2014; arousal</td></tr></table></div>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh">
@@ -1647,11 +1643,11 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="secondary">
   <div class="mh">
-    <div class="mi"><span class="ma">WASO %</span><span class="mf">Wake After Sleep Onset as % of Recording</span></div>
+    <div class="mi"><span class="ma">WASO %</span><span class="mf">Share of 5-min Windows With Motion</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">WASO expressed as a percentage of total recording time after the detected sleep-onset window. Complements absolute WASO minutes &#x2014; 40 min WASO is very different in a 5-hour vs. a 9-hour recording. Derived from the motSleep sub-object.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">wasoPct = wasoMin / (recDurationMin &#x2212; solMin) &times; 100</div>
+  <p class="md">Share of the 5-minute windows after the first 30 minutes of the recording in which more than 5&#x202F;% of the motion samples show motion. It is a share of windows. It is not WASO minutes divided by the recording time. Derived from the motSleep sub-object.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">wasoPct = windows_with_motion / assessed_windows &times; 100</div>
   </div>
   <div class="nt-wrap"><table class="nt"><tr><th>WASO %</th><th>Grade</th></tr><tr class="ok"><td>< 5</td><td class="nr">Normal</td></tr><tr class="wn"><td>5 &#x2013; 15</td><td class="nr">Mild</td></tr><tr class="bd"><td>15 &#x2013; 30</td><td class="nr">Significant</td></tr><tr class="cr"><td>> 30</td><td class="nr">Severe fragmentation</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging — motion-derived wake estimate; actigraphy proxy, not PSG"></span></div>
@@ -1974,14 +1970,14 @@ body.light .ev-measured { border-color:var(--surface); }
 <span class="ev-corner ev-measured" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 
 <div class="mc" data-tier="secondary">
-  <div class="mh"><div class="mi"><span class="ma">LCSP</span><span class="mf">Longest Continuous SpO&#x2082; Period &gt;95%</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Longest uninterrupted run (min) of SpO&#x2082; continuously above 95%. Very short LCSP means the patient rarely achieves sustained normal saturation &#x2014; a strong hypoxic burden indicator even when mean SpO&#x2082; appears acceptable.</p>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">LCSP = max run length (s) where SpO&#x2082; &gt;&#x202F;95%, converted to minutes</div></div>
+  <div class="mh"><div class="mi"><span class="ma">LCSP</span><span class="mf">Longest Continuous Still Period</span></div><span class="mt ta">Advanced</span></div>
+  <p class="md">Longest uninterrupted run (min) of samples with no motion. A short LCSP means that motion breaks the night into short still periods. It does not read the SpO&#x2082; level.</p>
+  <div class="fb"><div class="fl">Formula</div><div class="ft">LCSP = max run length (s) where motion = 0, converted to minutes</div></div>
   <div class="nt-wrap"><table class="nt"><tr><th>LCSP (min)</th><th>Interpretation</th></tr>
-  <tr class="ok"><td>&gt;&#x202F;60</td><td class="nr">Sustained normal saturation</td></tr>
-  <tr class="wn"><td>20&#x202F;&#x2013;&#x202F;60</td><td class="nr">Interrupted &#x2014; moderate hypoxic burden</td></tr>
-  <tr class="bd"><td>5&#x202F;&#x2013;&#x202F;20</td><td class="nr">Rarely achieves sustained normoxia</td></tr>
-  <tr class="cr"><td>&lt;&#x202F;5</td><td class="nr">Rarely achieves sustained normoxia at all</td></tr></table><div class="no-norm-note">LCSP is derived from the &gt;95% threshold OxyDex itself picks; the 5/20/60-minute boundaries have <strong>no published equivalent</strong>. Read them relative to your own nights.</div></div>
+  <tr class="ok"><td>&#x2265;&#x202F;90</td><td class="nr">Good</td></tr>
+  <tr class="wn"><td>45&#x202F;&#x2013;&#x202F;90</td><td class="nr">Moderate</td></tr>
+  <tr class="bd"><td>20&#x202F;&#x2013;&#x202F;45</td><td class="nr">Fragmented</td></tr>
+  <tr class="cr"><td>&lt;&#x202F;20</td><td class="nr">Severely fragmented</td></tr></table><div class="no-norm-note">LCSP reads the motion channel of the ring; the 20/45/90-minute boundaries have <strong>no published equivalent</strong>. Read them relative to your own nights.</div></div>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 
 </div></div><!-- /sig-qual -->
@@ -2782,7 +2778,7 @@ var abbrs=[
   ["DFA","Detrended Fluctuation Analysis"],["DFT","Discrete Fourier Transform"],["FFT","Fast Fourier Transform"],
   ["HD88/90/94","Hypoxic Dose at threshold"],["HF","High Frequency (0.15\u20130.40\u202fHz)"],["CHA-94","Cumulative Hypoxemia Area below 94% (fixed threshold)"],
   ["HL","Hypoxic Load \u2014 event-based approximation of Azarbarzin 2019 HB"],["HR","Heart Rate"],["HRR","Heart Rate Reserve"],["HRV","Heart Rate Variability"],
-  ["IEI","Inter-Event Interval"],["IQR","Interquartile Range (p75\u2013p25)"],["LCSP","Longest Continuous SpO\u2082 Period\u202f>\u202f95%"],
+  ["IEI","Inter-Event Interval"],["IQR","Interquartile Range (p75\u2013p25)"],["LCSP","Longest Continuous Still Period (no motion)"],
   ["LF","Low Frequency (0.04\u20130.15\u202fHz)"],["LTHR","Lactate Threshold Heart Rate"],["MAF","Maffetone Aerobic Threshold HR"],
   ["MODL","Mean Oxygen Desaturation Level"],["MOS","McGill-style Oximetry Grade (custom, 1\u20134)"],["NREM","Non-Rapid Eye Movement sleep"],["NSI","Nocturnal Stress Index"],
   ["ODI","Oxygen Desaturation Index"],["ODRI","ODI Ratio Index (ODI-3\u202f/\u202fODI-1)"],["OLS","Ordinary Least Squares regression"],
