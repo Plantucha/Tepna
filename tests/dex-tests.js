@@ -164822,8 +164822,8 @@
       }
       var HZ = 25,
         T0 = Date.UTC(2026, 5, 10, 23, 0, 0);
-      // `mgAt(sec)` is the chest movement in mg; every axis carries Gaussian noise of `sd` mg.
-      function chest(sec, sd, mgAt) {
+      // `mgAt(sec)` is the chest movement in mg; every axis carries Gaussian noise of `sd` mg, or z alone.
+      function chest(sec, sd, mgAt, zOnly) {
         var seed = 7,
           rows = [];
         function u() {
@@ -164833,7 +164833,7 @@
         function g() {
           return sd * Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
         }
-        for (var i = 0; i < sec * HZ; i++) rows.push({ relNs: i * (1e9 / HZ), tMs: T0 + (i * 1000) / HZ, x: g(), y: g(), z: 1000 + mgAt(i / HZ) + g() });
+        for (var i = 0; i < sec * HZ; i++) rows.push({ relNs: i * (1e9 / HZ), tMs: T0 + (i * 1000) / HZ, x: zOnly ? 0 : g(), y: zOnly ? 0 : g(), z: 1000 + mgAt(i / HZ) + g() });
         return rows;
       }
       function sine(brpm) {
@@ -164889,6 +164889,54 @@
         });
       var re = MD.respiratoryEffort(rest, T0, 1800, 'mg');
       T.eq('a sensor at rest with one-count flips has no rate and no breath count', JSON.stringify([re.rateBrpm, re.nBreaths, re.respRateReason]), '[null,null,"no-periodicity"]');
+
+      /* The recording rule (Tern ruling #20132), on one moving axis, where noise passes most often. A window
+         keeps its rate when more than a third of the judged windows pass, or in a run of 14 that agrees. */
+      function breathing(mgAt, sec) {
+        var r = MD.respiratoryRate(chest(sec || 1800, 5, mgAt, true), T0, 'mg'),
+          at = [];
+        r.series.forEach(function (w, k) {
+          if (w.brpm != null) at.push(k);
+        });
+        return { r: r, at: at, judged: at.length + r.windowsAperiodic };
+      }
+      function until(sec, f) {
+        return function (t) {
+          return t < sec ? f(t) : 0;
+        };
+      }
+      function everyQuarter(sec) {
+        return function (t) {
+          return t % 900 < sec ? sine(15)(t) : 0;
+        };
+      }
+      var lucky = breathing(function () {
+        return 0;
+      });
+      T.ok('recording rule: some windows of this noise pass the floor', lucky.r.windowsWithheld > 0, 'withheld=' + lucky.r.windowsWithheld);
+      T.eq('recording rule: noise with some passing windows gives no rate', JSON.stringify([lucky.at.length, lucky.r.medianBrpm, lucky.r.reason, lucky.r.coverage]), '[0,null,"no-periodicity",0]');
+      var early = breathing(until(420, sine(15)), 2700);
+      T.ok('recording rule: a breath in the first 7 of 45 min is under a third', early.at.length <= early.judged / 3, early.at.length + ' of ' + early.judged);
+      T.eq('recording rule: …and its run of windows keeps the rate', JSON.stringify(early.at), '[0,1,2,3,4,5,6,7,8,9,10,11,12,13]');
+      T.approx('recording rule: …at the planted rate', early.r.medianBrpm, 15, 0.5, String(early.r.medianBrpm));
+      T.ok('recording rule: …while the lone windows that pass later do not', early.r.windowsWithheld > 0, 'withheld=' + early.r.windowsWithheld);
+      var brief = breathing(until(390, sine(15)), 2700);
+      T.eq('recording rule: a breath of 6.5 min is too short a run', brief.at.length, 0);
+      var jump = breathing(
+        until(480, function (t) {
+          return sine(t < 240 ? 12 : 17)(t);
+        }),
+        2700
+      );
+      T.ok('recording rule: 14 or more windows pass here', jump.r.windowsWithheld >= 14, 'withheld=' + jump.r.windowsWithheld);
+      T.eq('recording rule: …but a step of over 2 /min between neighbours splits the run', jump.at.length, 0);
+      var above = breathing(everyQuarter(210)),
+        below = breathing(everyQuarter(180));
+      T.ok('recording rule: a share just above a third', above.at.length > above.judged / 3 && above.at.length < 0.36 * above.judged, above.at.length + ' of ' + above.judged);
+      T.eq('recording rule: …keeps each rate with no run of 14', above.r.windowsWithheld, 0);
+      T.approx('recording rule: …at the planted rate', above.r.medianBrpm, 15, 0.5, String(above.r.medianBrpm));
+      T.ok('recording rule: a share just under a third', below.r.windowsWithheld > 0.3 * below.judged && below.r.windowsWithheld < below.judged / 3, below.r.windowsWithheld + ' of ' + below.judged);
+      T.eq('recording rule: …with no run of 14 keeps none', below.at.length, 0);
 
       // F7 · a pause of 3 min inside a night that breathes
       var pause = MD.respiratoryRate(

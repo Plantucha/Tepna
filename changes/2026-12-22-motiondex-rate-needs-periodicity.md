@@ -12,4 +12,9 @@ Two limits stay:
 - Slow breathing that is not a pure sine can still read as two times its true rate. At 6 /min, a second harmonic of 20 % gives 12.
 - When the tracker abstains on low confidence alone, the zero-crossing estimate can still give a rate. This occurs most often in a recording of 60 s.
 
-A recording gives a rate only when more than one third of its judged windows repeat. If not, all its windows have no rate, and `windowsWithheld` gives the count. A few windows of noise repeat by chance, and one of them gave a rate to a full recording. The cost: a recording with weak or irregular breathing, or with breathing in only part of it, can have no rate.
+A few windows of noise repeat by chance, and one of them gave a rate to a full recording. So a window that repeats keeps its rate in one of two cases:
+
+- More than one third of the judged windows in the recording repeat.
+- The window is in a run of 14 or more windows that repeat, which is 7.5 minutes of breathing. Neighbours in the run differ by 2 /min or less.
+
+The other windows have no rate, and `windowsWithheld` gives their count. The cost: a recording with weak or irregular breathing can have no rate. A long quiet recording with less than 7.5 minutes of breathing can have none too.

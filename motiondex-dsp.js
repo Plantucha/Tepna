@@ -2376,7 +2376,23 @@
      20 % jitter keeps 92 %. `opts.periodMin: 0` turns the gate off, for the run that measures it. */
   var RR_PERIOD_MIN = 0.272,
     RR_PERIOD_AGREE_BRPM = 2,
-    RR_PERIOD_SHARE = 1 / 3; // the largest share in 240 noise recordings of 30 min was under this
+    RR_PERIOD_SHARE = 1 / 3, // the largest share in 240 noise recordings of 30 min was under this
+    RR_RUN_MIN = 14; // 7.5 min of breath with no gap: 1100 red-noise nights of 8 h held one run of 13 and none longer
+
+  /* The windows with a rate, in runs. A window with no rate ends a run, and so does a step between neighbours
+     of more than RR_PERIOD_AGREE_BRPM. */
+  function respRuns(series) {
+    var runs = [],
+      prev = null;
+    series.forEach(function (w) {
+      if (w.brpm != null) {
+        if (prev == null || Math.abs(w.brpm - prev) > RR_PERIOD_AGREE_BRPM) runs.push([]);
+        runs[runs.length - 1].push(w);
+      }
+      prev = w.brpm;
+    });
+    return runs;
+  }
 
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
@@ -2888,18 +2904,24 @@
     }
     /* ONE LUCKY WINDOW IS NOT A NIGHT. The floor lets 6 to 10 % of noise windows pass when the signal is on
        one axis, so 97 % of such recordings held one window or more and published its rate as the rate of
-       the night. A recording keeps its rates only when more than RR_PERIOD_SHARE of the judged windows
-       pass; if not, a window that passed cannot be told from the noise that passes. */
+       the night. A window keeps its rate in one of two cases (Tern ruling #20132):
+       1. more than RR_PERIOD_SHARE of the judged windows pass;
+       2. it is in a run of RR_RUN_MIN or more passing windows, and neighbours in the run differ by
+          RR_PERIOD_AGREE_BRPM or less. Breathing in a small part of a recording is reduced coverage, and
+          reduced coverage annotates.
+       A window that passed in neither case cannot be told from the noise that passes. */
     var nWithheld = 0;
     if (periodMin > 0 && kept.length && kept.length <= RR_PERIOD_SHARE * (kept.length + nAperiodic)) {
-      nWithheld = kept.length;
-      nAperiodic += nWithheld;
       kept = [];
-      series.forEach(function (w) {
-        if (w.brpm == null) return;
-        w.brpm = null;
-        w.reason = 'no-periodicity';
+      respRuns(series).forEach(function (run) {
+        run.forEach(function (w) {
+          if (run.length >= RR_RUN_MIN) return kept.push(w.brpm);
+          w.brpm = null;
+          w.reason = 'no-periodicity';
+          nWithheld++;
+        });
       });
+      nAperiodic += nWithheld;
     }
     var med = null;
     if (kept.length) med = median(kept);
@@ -2922,7 +2944,7 @@
       coverageReason: recordedWindows > 0 ? null : 'no-recorded-window',
       windowsUncovered: nUncovered,
       windowsAperiodic: nAperiodic,
-      windowsWithheld: nWithheld, // passed the floor, in a recording where too few did
+      windowsWithheld: nWithheld, // passed the floor, in a recording where too few did and in no run
       windowsTotal: series.length,
       biasApplied: bias,
       method: 'acc-spectral-viterbi'
@@ -3150,7 +3172,9 @@
        estimator never ran and when its series was discarded as the tracker's prior — beside a
        `rateBrpm` the legacy zero-crossing path still reported. Measured on the gapped chest stream
        above: `rateBrpm: 0.3`, `rateCoverage: 0`, `respRateReason: null`. Null travels with the
-       node's own token, so the pair cannot separate again. */
+       node's own token, so the pair cannot separate again.
+       A 0 IS CORRECT IN ONE CASE, `no-periodicity`: the windows were recorded and judged, and not one gave a
+       rate. That is a measured 0 of N, so it stays beside the null rate. */
     var rateCov = null,
       rateCovReason = null;
     if ((spec.hasData || aperiodic) && !noEffort) {
