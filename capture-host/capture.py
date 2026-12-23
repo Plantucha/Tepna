@@ -11706,6 +11706,21 @@ async def alert_poller(cfg: dict, notifier: "alerts.Notifier"):
             saved_key = key
 
 
+def _qc_hour(qcfg: dict, key: str, default: int) -> int:
+    """`qc.<key>` as an hour. A negative number is off, and so is a value that is no hour (-1).
+
+    A bare `int` raised on a null or a word, and that ended `qc_poller`: the missing-stream alert went
+    with the digest. It also read `true` as 1. A refused value turns its own job off and names its key."""
+    import cpap_spool_caller
+
+    raw = qcfg.get(key, default)
+    hour = cpap_spool_caller.whole_hour(raw)
+    if hour is None or hour > 23:
+        log.warning("qc: %s OFF — qc.%s=%r is not an hour 0-23", key, key, raw)
+        return -1
+    return hour
+
+
 def qc_digest_due(now, digest_hour: int, last_sent_date) -> bool:
     """PURE: send the morning QC digest now? `digest_hour < 0` disables.
 
@@ -12031,10 +12046,10 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
     # hour makes every test that reaches this poller with a notifier TIME-OF-DAY DEPENDENT, and that
     # is measured, not theoretical: the same commit ran green locally before 09:00 EDT and red in CI
     # at ≥09:00 UTC. A default whose test outcome depends on the wall clock is a flake generator.
-    digest_hour = int(qcfg.get("digest_hour", -1))
+    digest_hour = _qc_hour(qcfg, "digest_hour", -1)
     # Its own hour and its own once-a-day key, so enabling the digest does not silently also
     # decide when baselines rebuild — and disabling the digest does not disable them.
-    baseline_hour = int(qcfg.get("baseline_hour", 11))
+    baseline_hour = _qc_hour(qcfg, "baseline_hour", 11)
     baseline_built_date = None
     # A CONNECTED SENSOR THAT HAS STOPPED SENDING. Much shorter grace than alert_after: this is not
     # "the night has not started yet", it is "the link is up and the bytes are not coming". Every PMD
@@ -13653,8 +13668,19 @@ async def cpap_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" =
     if not ccfg.get("enabled"):
         return
     import cpap_harvest
+    import cpap_spool_caller
 
-    at_hour = int(ccfg.get("at_hour", 13))
+    # A value that is no hour REFUSES by name. `keep_running` restarts a task that raises, so a null or
+    # a word here was a crash loop with an alert at each restart, and no alert named the key.
+    at_hour, why = cpap_spool_caller.harvest_hour(ccfg)
+    if at_hour is None:
+        STATUS["cpap"] = {"enabled": True, "state": "error", "at_hour": None, "detail": why}
+        log.error("cpap: harvest NOT started — %s", why)
+        if notifier is not None:
+            await notifier.send(
+                "Tepna: the CPAP harvest did not start", f"{why}. No card read runs until it is corrected."
+            )
+        return
     profile = str(ccfg.get("wifi_profile", "ezshare"))
     # The wpa backend (no NetworkManager — precisely the vigil box) does not read `wifi_profile` at
     # all; it needs an INTERFACE, which used to be the module constant `wlp1s0` with no config key
@@ -17362,11 +17388,7 @@ def _maybe_start_cpap_spool_pull(
     epoch_start = scfg.get("epoch_start", cpap_spool_caller.SPOOL_EPOCH_START_DEFAULT)
     after_therapy_s = cpap_spool_caller.after_therapy_seconds(scfg)
     # Only an ENABLED harvest can contend — the same rule `spool_arming` applies to the window.
-    harvest_hours = (
-        frozenset(cpap_spool_caller.window_hours(int(ccfg.get("at_hour", 13)), 2))
-        if ccfg.get("enabled")
-        else frozenset()
-    )
+    harvest_hours = cpap_spool_caller.harvest_window(ccfg)
 
     # 🔴 `st` IS LOAD-BEARING AND WAS OMITTED HERE, so the loop fell back to its own
     # `st = st or (lambda **kw: None)` default and every state it published went NOWHERE in production.

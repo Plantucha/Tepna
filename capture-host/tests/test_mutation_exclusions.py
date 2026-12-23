@@ -769,7 +769,10 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 385 → 386 on 2026-12-22 (a window pull waits after a therapy end, board #19406 U23): the PURE
     # `_window_pull_too_early`, which `tests/test_cpap_spool_wire.py` drives. +1, the whole delta.
     # `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 386, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 386 → 387 on 2026-12-23 (an hour that is no hour turns its own job off, board #20137): the PURE
+    # `_qc_hour`, which `tests/test_capture_coverage_100.py` drives directly and through `qc_poller`. +1,
+    # the whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
+    assert n == 387, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

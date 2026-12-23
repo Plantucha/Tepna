@@ -77,7 +77,7 @@ def after_therapy_seconds(scfg: dict) -> float | None:
     return float(raw)
 
 
-def _whole_hour(raw) -> "int | None":
+def whole_hour(raw) -> "int | None":
     """`raw` as a whole number, or None when it is not one. PURE.
 
     `int` raises a TypeError on a null, a ValueError on a word and an OverflowError on an infinity. It
@@ -91,6 +91,39 @@ def _whole_hour(raw) -> "int | None":
     except (TypeError, ValueError, OverflowError):
         return None
     return None if isinstance(raw, float) and value != raw else value
+
+
+# The Wi-Fi harvest: its hour when the config states none, and the width of its window
+# (`cpap_harvest.due_now` has the same default width).
+HARVEST_AT_HOUR_DEFAULT = 13
+HARVEST_WINDOW_H = 2
+
+
+def harvest_hour(ccfg: dict) -> "tuple[int | None, str]":
+    """`cpap.at_hour` as `(hour, "")`, or `(None, why)` when it is no hour of the day. PURE.
+
+    The one reader of this key. Two sites in `capture.py` read it with a bare `int`, which cut 13.7 to
+    13 and read `true` as 1 with no message. A null or a word raised an error that did not name the key
+    (board #20137). An hour of 37 also passed, and the window arithmetic is modulo 24, so the harvest
+    ran at 13:00 while the log said 37:00."""
+    raw = ccfg.get("at_hour", HARVEST_AT_HOUR_DEFAULT)
+    hour = whole_hour(raw)
+    if hour is None:
+        return None, f"cpap.at_hour={raw!r} is not a whole number"
+    if not 0 <= hour <= 23:
+        return None, f"cpap.at_hour={hour} is not an hour 0-23"
+    return hour, ""
+
+
+def harvest_window(ccfg: dict) -> "frozenset[int]":
+    """The clock hours that the Wi-Fi harvest can use. PURE.
+
+    Empty when the harvest is off, and empty when its hour is refused: `cpap_poller` does not start on
+    a refused hour, so no harvest can contend."""
+    hour, _why = harvest_hour(ccfg)
+    if not ccfg.get("enabled") or hour is None:
+        return frozenset()
+    return frozenset(window_hours(hour, HARVEST_WINDOW_H))
 
 
 def spool_arming(cfg: dict) -> dict:
@@ -133,7 +166,7 @@ def spool_arming(cfg: dict) -> dict:
     hours: dict[str, int] = {}
     for key, default in (("at_hour", SPOOL_AT_HOUR_DEFAULT), ("window_h", SPOOL_WINDOW_H_DEFAULT)):
         raw = scfg.get(key, default)
-        hour = _whole_hour(raw)
+        hour = whole_hour(raw)
         if hour is None:
             return {
                 "armed": False,
@@ -163,15 +196,15 @@ def spool_arming(cfg: dict) -> dict:
     if ccfg.get("enabled"):
         # The harvest hour gets the same read (board #20068). A null or a word there raised in this
         # start path. With no harvest hour the overlap has no check, so the pull is not armed.
-        harvest_hour = _whole_hour(ccfg.get("at_hour", 13))
-        if harvest_hour is None:
+        harvest, harvest_why = harvest_hour(ccfg)
+        if harvest is None:
             return {
                 "armed": False,
-                "why": f"cpap.at_hour={ccfg.get('at_hour')!r} is not a whole number",
+                "why": harvest_why,
                 "at_hour": None,
                 "window_h": None,
             }
-        clash = harvest_conflict(at_hour, window_h, harvest_hour, 2)
+        clash = harvest_conflict(at_hour, window_h, harvest, HARVEST_WINDOW_H)
         if clash:
             return {
                 "armed": False,

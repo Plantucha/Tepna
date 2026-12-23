@@ -4,6 +4,8 @@
 # Branch coverage for the capture-status renderer + its injectable fetch. No network — the fetch seam
 # is a fake, and render() is a pure function of a /api/state dict.
 
+import pytest
+
 import capture_status as C
 
 
@@ -198,3 +200,15 @@ def test_a_device_with_no_configured_streams_gets_no_unmatched_line():
     st = {"streams": [], "devices": [{"name": "Bare", "connected": True, "streams": []}]}
     out = C.render(st)
     assert "connected (idle)" in out and "UNMATCHED" not in out
+
+
+def test_a_refused_harvest_hour_reads_as_not_stated_and_gives_its_reason():
+    cpap = {"state": "error", "enabled": True, "at_hour": None, "detail": "cpap.at_hour=None is not a whole number"}
+    want = "  CPAP: error (enabled=True, SD harvest hour not stated) — cpap.at_hour=None is not a whole number"
+    assert want in C.render({**_state(), "cpap": cpap}).split("\n")
+
+
+@pytest.mark.parametrize("extra", [{"state": "waiting", "detail": "a sensor streams"}, {"state": "error"}])
+def test_a_harvest_line_gives_a_reason_only_for_an_error_that_has_one(extra):
+    line = f"  CPAP: {extra['state']} (enabled=True, SD harvest 0:00)"
+    assert line in C.render({**_state(), "cpap": {"enabled": True, "at_hour": 0, **extra}}).split("\n")

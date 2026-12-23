@@ -1261,3 +1261,31 @@ def test_one_therapy_end_arms_exactly_one_spool_pull(tmp_path, monkeypatch):
     assert consumed == [5_000.0], "one end, one trigger"
     assert capture._CPAP_THERAPY_END["mono"] is None
     assert capture._CPAP_THERAPY_END["edge_ms"] == 1_700_000_120_000.0
+
+
+# ── an hour that is no hour refuses by name ─────────────────────────────────────────────────────────
+@pytest.mark.parametrize("bad", [None, "noon", 13.7, True, 37])
+def test_a_harvest_hour_that_is_no_hour_starts_no_harvest_and_names_the_key(bad, tmp_path, monkeypatch, caplog):
+    """13.7 ran at 13 and `true` at 1 with no message. A null or a word raised, and `keep_running` then
+    restarted the task again and again with an alert that did not name the key."""
+    spy = _Spy()
+    spy.install(monkeypatch)
+
+    async def _loop(*a, **k):
+        raise AssertionError("the harvest loop started")
+
+    monkeypatch.setattr(capture, "_cpap_loop", _loop)
+    note = _Note()
+    with caplog.at_level("ERROR"):
+        _run(capture.cpap_poller({"cpap": {"enabled": True, "at_hour": bad}}, str(tmp_path), note))
+    st = capture.STATUS["cpap"]
+    assert (st["enabled"], st["state"], st["at_hour"]) == (True, "error", None)
+    assert st["detail"].startswith(f"cpap.at_hour={bad!r} is not ")
+    assert len(note.sent) == 1 and st["detail"] in note.sent[0][1]
+    assert any(st["detail"] in r.getMessage() for r in caplog.records)
+    assert (spy.up, spy.down) == (0, 0)
+
+
+def test_a_refused_harvest_hour_needs_no_notifier(tmp_path):
+    _run(capture.cpap_poller({"cpap": {"enabled": True, "at_hour": None}}, str(tmp_path)))
+    assert capture.STATUS["cpap"]["state"] == "error"

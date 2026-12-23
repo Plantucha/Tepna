@@ -2476,6 +2476,29 @@ def _digest_deny_case(tmp_path, monkeypatch, qc_cfg):
     return sent, polls["n"]
 
 
+@pytest.mark.parametrize("bad", [None, "nine", 9.5, True, 24])
+@pytest.mark.parametrize("key", ["digest_hour", "baseline_hour"])
+def test_a_qc_hour_that_is_no_hour_turns_its_job_off_and_names_its_key(key, bad, caplog):
+    with caplog.at_level("WARNING"):
+        assert capture._qc_hour({key: bad}, key, 11) == -1
+    assert [r.getMessage() for r in caplog.records] == [f"qc: {key} OFF — qc.{key}={bad!r} is not an hour 0-23"]
+
+
+@pytest.mark.parametrize("raw,hour", [(0, 0), (23, 23), ("9", 9), (-1, -1)])
+def test_a_qc_hour_reads_as_stated_and_an_absent_one_takes_the_default(raw, hour, caplog):
+    with caplog.at_level("WARNING"):
+        assert capture._qc_hour({"digest_hour": raw}, "digest_hour", 11) == hour
+        assert capture._qc_hour({}, "baseline_hour", 11) == 11
+    assert caplog.records == []
+
+
+@pytest.mark.parametrize("key", ["digest_hour", "baseline_hour"])
+def test_the_qc_poller_still_polls_when_an_hour_is_a_null(tmp_path, monkeypatch, key):
+    """A null raised before the first poll, so the missing-stream alert went with the digest."""
+    sent, polls = _digest_deny_case(tmp_path, monkeypatch, {"poll_sec": 1, key: None})
+    assert polls > 0 and sent == []
+
+
 def test_the_digest_disabled_by_hour_minus_one(tmp_path, monkeypatch):
     sent, polls = _digest_deny_case(tmp_path, monkeypatch, {"poll_sec": 1, "digest_hour": -1})
     assert polls > 0, "the tick must actually run — a zero-tick pass proves nothing"
