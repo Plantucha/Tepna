@@ -5981,6 +5981,24 @@ function _pbRicher(cand, held) {
   var hi = typeof held.cvhrIndex === 'number' && isFinite(held.cvhrIndex) ? held.cvhrIndex : null;
   return ci != null && (hi == null || ci > hi);
 }
+/* The PLACED periodic-breathing episodes of one record, and whether it holds one with no place.
+   OxyDex stamps the start of an episode and writes its length in `meta.windowSec`; with no length the
+   episode is its start alone. CPAPDex writes ONE event for the whole night: `meta.totalSec` is the
+   total of the night and its stamp is the start of the record, so that stamp places no episode. */
+function _pbEpisodes(rec) {
+  var placed = /** @type {{ startMs: number, endMs: number }[]} */ ([]),
+    unplaced = false;
+  _eventsOfType(rec, ['periodic_breathing']).forEach(function (e) {
+    var m = e.meta || {};
+    if (e.tMs == null || !isFinite(e.tMs) || m.totalSec != null) {
+      unplaced = true;
+      return;
+    }
+    var len = typeof m.windowSec === 'number' && m.windowSec > 0 && isFinite(m.windowSec) ? m.windowSec * 1000 : 0;
+    placed.push({ startMs: e.tMs, endMs: e.tMs + len });
+  });
+  return { placed: placed, unplaced: unplaced };
+}
 function fusePeriodicBreathing(recs) {
   var pool = (recs || []).filter(function (r) {
     return !r.dateUnknown;
@@ -6014,18 +6032,19 @@ function fusePeriodicBreathing(recs) {
       /* AN OBSERVER THAT AGREES MUST HAVE BEEN THERE (board #18914 F4) — the rule that the dissenters
          below already follow. A group needs only a common hour, so an ECG that started 4 h after the
          only episode corroborated it. A record with an episode of its own is its own witness. A record
-         with none counts only when its span holds an episode of the group. An episode with
-         no stamp means unknown, and unknown keeps the observer. A record with no end is in no group. */
-      var stamps = /** @type {number[]} */ ([]);
+         with none counts only when its span shares time with an episode of the group. An episode with
+         no place means unknown, and unknown keeps the observer. A record with no end is in no group. */
+      var episodes = /** @type {{ startMs: number, endMs: number }[]} */ ([]),
+        unplaced = false;
       g.forEach(function (s) {
-        _eventsOfType(s.rec, ['periodic_breathing']).forEach(function (e) {
-          if (e.tMs != null && isFinite(e.tMs)) stamps.push(e.tMs);
-        });
+        var ep = _pbEpisodes(s.rec);
+        episodes = episodes.concat(ep.placed);
+        if (ep.unplaced) unplaced = true;
       });
       var wasThere = function (rec) {
-        if (!stamps.length || _eventsOfType(rec, ['periodic_breathing']).length) return true;
-        return stamps.some(function (t) {
-          return t >= rec.t0Ms && t <= rec.endMs;
+        if (unplaced || !episodes.length || _eventsOfType(rec, ['periodic_breathing']).length) return true;
+        return episodes.some(function (ep) {
+          return ep.endMs >= rec.t0Ms && ep.startMs <= rec.endMs;
         });
       };
       var byNode = {},
@@ -6061,13 +6080,12 @@ function fusePeriodicBreathing(recs) {
       );
       if (!isFinite(t0)) t0 = null;
       /* The earliest PB EPISODE in this group, which is the instant a dissenter has to cover for its
-         zero to mean anything. An episode with no stamp leaves this null, and then the coverage
+         zero to mean anything. An episode with no place leaves this null, and then the coverage
          relation reads null — unknown — never a silent true. */
       var firstEpisodeMs = null;
       g.forEach(function (s2) {
-        _eventsOfType(s2.rec, ['periodic_breathing']).forEach(function (e) {
-          if (e.tMs == null || !isFinite(e.tMs)) return;
-          if (firstEpisodeMs === null || e.tMs < firstEpisodeMs) firstEpisodeMs = e.tMs;
+        _pbEpisodes(s2.rec).placed.forEach(function (ep) {
+          if (firstEpisodeMs === null || ep.startMs < firstEpisodeMs) firstEpisodeMs = ep.startMs;
         });
       });
       var dissenters = dissentPool
@@ -6095,7 +6113,7 @@ function fusePeriodicBreathing(recs) {
           if (d.coverage) head += ' (' + d.coverage.clock + ')';
           if (d.coversFirstEpisode === true) return head + ' and covered the first episode — the device DISSENTS; reconcile before trusting this corroboration.';
           if (d.coversFirstEpisode === false) return head + ', which begins after the first episode at ' + fmtClock(d.firstEpisodeMs) + ', so it cannot refute it.';
-          return head + ', and no episode carries a stamp, so whether it covered them is unknown.';
+          return head + ', and no episode has a known place, so whether it covered them is unknown.';
         })
         .join('');
       var conf = combineConf(

@@ -109425,6 +109425,29 @@
         '[2,["CPAPDex","OxyDex"],["ECGDex"]]'
       );
       T.ok('…with its own hours in the note', /ECGDex \([^)]*\([^)]*\)\) recorded 03:00–06:00, with no episode in that time/.test(three.note || ''), three.note);
+      /* CPAPDex writes one event for the whole night, at the start of the record (cpapdex-fusion.js). It
+         places no episode, so it takes the count from nobody. */
+      var pap = rec('CPAPDex', 0, 8, { periodicBreathingPct: 7 }, [0]);
+      pap.events[0].meta = { totalSec: 2000, pct: 7, source: 'device-scored' };
+      var late = blocks([pap, ecg(0.5, 8)]);
+      T.eq('∅ the night total of CPAPDex places no episode, so an ECG that starts later is kept', late.length && late[0].nObservers, 2);
+      var both = blocks([ring, pap, ecg(5, 8)])[0] || {};
+      T.eq('∅ …and beside a placed episode the ECG stays unknown, and is kept', JSON.stringify([both.nObservers, 'notCovering' in both]), '[3,false]');
+      var zero = blocks([pap, ecg(0, 8), rec('OxyDex', 2, 8, { periodicBreathingPct: 0 }, [])])[0] || {};
+      T.eq('∅ a device that scored zero covers an unknown place, not the start of the night', JSON.stringify([zero.nDissenters, ((zero.dissenters || [])[0] || {}).coversFirstEpisode]), '[1,null]');
+      /* AN EPISODE HAS A LENGTH (board #20540 I2). OxyDex writes it in `meta.windowSec`. */
+      var long = function (sec) {
+        var r = rec('OxyDex', 0, 8, {}, [1]);
+        r.events[0].meta = { windowSec: sec };
+        return r;
+      };
+      var ms = 1 / H;
+      T.eq('an ECG that starts inside a running episode corroborates it', blocks([long(1800), ecg(1.25, 8)]).length, 1);
+      T.eq('limit · an ECG that starts at the last instant of the episode is kept', blocks([long(1800), ecg(1.5, 8)]).length, 1);
+      T.eq('limit · …and one that starts 1 ms later is not', blocks([long(1800), ecg(1.5 + ms, 8)]).length, 0);
+      T.eq('limit · an ECG that ends at the first instant of the episode is kept', blocks([long(1800), ecg(0, 1)]).length, 1);
+      T.eq('limit · …and one that ends 1 ms earlier is not', blocks([long(1800), ecg(0, 1 - ms)]).length, 0);
+      T.eq('∅ with no length, the episode is its start alone', blocks([long(null), ecg(1.25, 8)]).length, 0);
     });
 
     /* ════ THE OXYDEX ADAPTER READS THE SAME CLOCK FIELDS (board #18885 F1) ══════════════════════════
