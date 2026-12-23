@@ -30,6 +30,8 @@
  *     variants are exposed under distinct names — never silently merged.
  *   · Deterministic only. The stochastic bootstrap-CI helpers (Math.random) stay in
  *     sigma-no-reference-analysis.js; there is no known-answer for a random resample.
+ *     `pearsonClusterCI` resamples from `seededRng` with a stated seed, so the same input gives
+ *     the same interval and a test can pin it.
  */
 (function (root) {
   'use strict';
@@ -1381,7 +1383,12 @@
 
   /* ══ CORRELATION DECOMPOSITION — cgm-hrv-coupling-analysis.js ══════════════════ */
   // Pearson r with n, Fisher-z 95% CI, and the regression slope.
-  function pearsonCI(xs, ys) {
+  /* `opts.groups` (optional): the series were centred on that many group means before the call
+     (the within-patient leg). Centring spends one degree of freedom for each group, so the
+     interval takes n − groups − 2 where the plain one takes n − 3 (Bland & Altman 1995,
+     BMJ 310:446; board #19411 b). With too few rows for that, the r stands and the interval is
+     null with `ciReason` (§∅). */
+  function pearsonCI(xs, ys, opts) {
     var n = xs.length;
     if (n < 3) return null;
     var mx = mean(xs),
@@ -1401,8 +1408,135 @@
     r = Math.max(-0.9999, Math.min(0.9999, r));
     // Fisher-z 95% CI
     var z = Math.atanh(r),
-      se = 1 / Math.sqrt(Math.max(1, n - 3));
+      k = opts && opts.groups != null ? opts.groups : null;
+    if (k != null) {
+      /* A group count that is no whole number from 1 up is no count of means: with −5 the interval
+         came out NARROWER than the plain one (Osprey #20018 item 3). The r stands, the interval is null. */
+      var kOk = Math.floor(k) === k && k >= 1,
+        dfz = kOk ? n - k - 2 : null,
+        seG = kOk && dfz >= 1 ? 1 / Math.sqrt(dfz) : null;
+      return {
+        r: r,
+        n: n,
+        nGroups: k,
+        lo: seG == null ? null : Math.tanh(z - 1.96 * seG),
+        hi: seG == null ? null : Math.tanh(z + 1.96 * seG),
+        ciReason: !kOk ? 'groups-out-of-range' : seG == null ? 'too-few-rows' : null,
+        slope: sxy / sxx,
+        mx: mx,
+        my: my
+      };
+    }
+    var se = 1 / Math.sqrt(Math.max(1, n - 3));
     return { r: r, n: n, lo: Math.tanh(z - 1.96 * se), hi: Math.tanh(z + 1.96 * se), slope: sxy / sxx, mx: mx, my: my };
+  }
+  /* A generator with a seed (mulberry32), so a resampled interval is the same on every run. */
+  function seededRng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6d2b79f5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /* Pearson r over rows that come in clusters (nights of patients), with a 95 % interval that
+     counts the clusters: a percentile bootstrap that draws whole clusters with replacement. The
+     Fisher interval counts rows, and it holds a true 0 in 58 to 86 % of cohorts when the two
+     variables carry a patient level (board #19411 a). `opts.B` draws (default 2000) and
+     `opts.seed` (default 1) are in the result. Under `PEARSON_CLUSTER_MIN` clusters the r stands
+     and the interval is null with `ciReason`: a percentile of so few distinct draws is no interval. */
+  var PEARSON_CLUSTER_MIN = 10;
+  /* Under this many draws the 2.5th percentile is one of the lowest five values, and one draw gives
+     an interval of width zero (Osprey #20018 item 2). */
+  var PEARSON_DRAWS_MIN = 200;
+  /* §∅ — a cluster id that names nobody. `NaN == null` is false, so eight rows with a NaN id counted
+     as ONE patient (Osprey #20018 item 1). An empty string names nobody either. */
+  function clusterIdAbsent(v) {
+    return v == null || v === '' || (typeof v === 'number' && !isFinite(v));
+  }
+  function pearsonClusterCI(xs, ys, ids, opts) {
+    /* §∅ — an absent x or y is no 0. The cluster sums below would take `null` as 0, and a NaN ended
+       as `degenerate-resamples`, a borrowed reason (Osprey #20018 item 4). No r either: the pooled
+       r would hold the same 0. */
+    if (ys && xs.length === ys.length && xs.length >= 3) {
+      for (var f = 0; f < xs.length; f++) {
+        if (typeof xs[f] !== 'number' || !isFinite(xs[f]) || typeof ys[f] !== 'number' || !isFinite(ys[f]))
+          return { r: null, n: xs.length, nClusters: null, lo: null, hi: null, ciBasis: 'cluster-bootstrap', ciReason: 'value-absent', B: null, seed: null, slope: null, mx: null, my: null };
+      }
+    }
+    var base = pearsonCI(xs, ys);
+    if (!base) return null;
+    var out = { r: base.r, n: base.n, nClusters: null, lo: null, hi: null, ciBasis: 'cluster-bootstrap', ciReason: null, B: null, seed: null, slope: base.slope, mx: base.mx, my: base.my };
+    if (!ids || ids.length !== xs.length) {
+      out.ciReason = 'cluster-ids-mismatch';
+      return out;
+    }
+    var map = new Map(),
+      i;
+    for (i = 0; i < xs.length; i++) {
+      if (clusterIdAbsent(ids[i])) {
+        out.ciReason = 'cluster-id-absent';
+        return out;
+      }
+      var c = map.get(ids[i]);
+      if (!c) {
+        c = [0, 0, 0, 0, 0, 0];
+        map.set(ids[i], c);
+      }
+      c[0]++;
+      c[1] += xs[i];
+      c[2] += ys[i];
+      c[3] += xs[i] * xs[i];
+      c[4] += ys[i] * ys[i];
+      c[5] += xs[i] * ys[i];
+    }
+    var cl = Array.from(map.values()),
+      G = cl.length;
+    out.nClusters = G;
+    if (G < PEARSON_CLUSTER_MIN) {
+      out.ciReason = 'too-few-clusters';
+      return out;
+    }
+    var B = opts && opts.B != null ? opts.B : 2000,
+      seed = opts && opts.seed != null ? opts.seed : 1;
+    if (!(Math.floor(B) === B && B >= PEARSON_DRAWS_MIN)) {
+      out.B = B;
+      out.ciReason = 'too-few-draws';
+      return out;
+    }
+    var rnd = seededRng(seed),
+      rs = [];
+    for (var b = 0; b < B; b++) {
+      var t = [0, 0, 0, 0, 0, 0];
+      for (i = 0; i < G; i++) {
+        var pick = cl[Math.floor(rnd() * G)];
+        for (var q = 0; q < 6; q++) t[q] += pick[q];
+      }
+      var sxx = t[3] - (t[1] * t[1]) / t[0],
+        syy = t[4] - (t[2] * t[2]) / t[0],
+        sxy = t[5] - (t[1] * t[2]) / t[0];
+      if (sxx > 0 && syy > 0) rs.push(sxy / Math.sqrt(sxx * syy));
+    }
+    out.B = B;
+    out.seed = seed;
+    if (rs.length < 0.9 * B) {
+      out.ciReason = 'degenerate-resamples';
+      return out;
+    }
+    rs.sort(function (p, q2) {
+      return p - q2;
+    });
+    var at = function (f) {
+      var pos = f * (rs.length - 1),
+        l = Math.floor(pos),
+        h = Math.min(rs.length - 1, l + 1);
+      return rs[l] + (rs[h] - rs[l]) * (pos - l);
+    };
+    out.lo = Math.max(-1, at(0.025));
+    out.hi = Math.min(1, at(0.975));
+    return out;
   }
   // Partial correlation r(x,y | z) from the three pairwise r's.
   function partialCorr(rxy, rxz, ryz) {
@@ -1473,25 +1607,289 @@
       return row.slice(n);
     });
   }
-  function erf(x) {
-    // Abramowitz-Stegun 7.1.26
-    var s = x < 0 ? -1 : 1;
-    x = Math.abs(x);
-    var a1 = 0.254829592,
-      a2 = -0.284496736,
-      a3 = 1.421413741,
-      a4 = -1.453152027,
-      a5 = 1.061405429,
-      pp = 0.3275911;
-    var t = 1 / (1 + pp * x),
-      y = 1 - ((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
-    return s * y;
+
+  /* ══ STUDENT t — the reference curve of a fit with few degrees of freedom ═══════
+     The normal curve is the limit for many degrees of freedom. At 2 degrees a 5 % test read
+     off it fires in 19 % of fits with no effect (board #19474). `tP` and `tCrit` take any
+     positive df, whole or not, because the by-cluster interval below has a fractional one. */
+  function lnGamma(x) {
+    // Lanczos, g = 7, 9 terms
+    var c = [
+      0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+    ];
+    if (x < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * x)) - lnGamma(1 - x);
+    x -= 1;
+    var s = c[0],
+      t = x + 7.5;
+    for (var i = 1; i < 9; i++) s += c[i] / (x + i);
+    return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(s);
   }
-  function normP(z) {
-    return 2 * (0.5 * (1 - erf(Math.abs(z) / Math.SQRT2)));
-  } // two-sided
-  // multiple OLS: y ~ design rows (incl. intercept col). Returns coefficients + inference.
-  function olsFit(y, Xrows) {
+  // Regularised incomplete beta I_x(a, b): the continued fraction, by the modified Lentz rule.
+  function betaI(x, a, b) {
+    if (!(x > 0)) return 0;
+    if (x >= 1) return 1;
+    if (x > (a + 1) / (a + b + 2)) return 1 - betaI(1 - x, b, a);
+    var front = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x)) / a;
+    var tiny = 1e-300,
+      c = 1,
+      d = 1 - ((a + b) * x) / (a + 1);
+    if (Math.abs(d) < tiny) d = tiny;
+    d = 1 / d;
+    var h = d;
+    for (var m = 1; m <= 400; m++) {
+      var m2 = 2 * m,
+        aa = (m * (b - m) * x) / ((a + m2 - 1) * (a + m2));
+      d = 1 + aa * d;
+      if (Math.abs(d) < tiny) d = tiny;
+      c = 1 + aa / c;
+      if (Math.abs(c) < tiny) c = tiny;
+      d = 1 / d;
+      h *= d * c;
+      aa = (-(a + m) * (a + b + m) * x) / ((a + m2) * (a + m2 + 1));
+      d = 1 + aa * d;
+      if (Math.abs(d) < tiny) d = tiny;
+      c = 1 + aa / c;
+      if (Math.abs(c) < tiny) c = tiny;
+      d = 1 / d;
+      var del = d * c;
+      h *= del;
+      if (Math.abs(del - 1) < 1e-14) break;
+    }
+    return front * h;
+  }
+  /* Two-sided p of a t statistic. §∅ — no degrees of freedom is no curve: null, never the
+     normal one as a default. */
+  function tP(t, df) {
+    if (t == null || !isFinite(t) || !(df > 0) || !isFinite(df)) return null;
+    return betaI(df / (df + t * t), df / 2, 0.5);
+  }
+  // The |t| that a two-sided test at `alpha` (default 0.05) needs. Bisection on tP.
+  function tCrit(df, alpha) {
+    if (!(df > 0) || !isFinite(df)) return null;
+    var al = alpha == null ? 0.05 : alpha,
+      lo = 0,
+      hi = 2;
+    if (!(al > 0 && al < 1)) return null;
+    while (tP(hi, df) > al) {
+      lo = hi;
+      hi *= 2;
+      if (hi > 1e300) return null;
+    }
+    for (var k = 0; k < 200 && hi - lo > 1e-13 * hi; k++) {
+      var mid = 0.5 * (lo + hi);
+      if (tP(mid, df) > al) lo = mid;
+      else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  }
+
+  /* ══ STANDARD ERROR BY CLUSTER — rows of one patient are not independent ═══════
+     The rows of a study page are nights and its unit is the patient. A fit that counts nights
+     gives a "95 % CI" that holds the truth in about half of the cohorts (board #19410). This is
+     the sandwich by cluster (Liang & Zeger 1986, Biometrika 73:13) with the CR2 adjustment and
+     the Satterthwaite degrees of freedom of Bell & McCaffrey (2002, Survey Methodology 28:169),
+     under an independence working model. Each cluster costs one p×p eigen-problem, whatever
+     its row count: X'(I − H)^(−1/2) = (I − X'X·B)^(−1/2) X'. */
+  function symEig(S) {
+    // cyclic Jacobi on a small symmetric matrix → { vals, vecs } with vecs[i][k] = component i of vector k
+    var p = S.length,
+      A = S.map(function (r) {
+        return r.slice();
+      }),
+      V = [],
+      i,
+      j,
+      k;
+    for (i = 0; i < p; i++) {
+      V.push(new Array(p).fill(0));
+      V[i][i] = 1;
+    }
+    for (var sweep = 0; sweep < 60; sweep++) {
+      var off = 0,
+        diag = 0;
+      for (i = 0; i < p; i++) {
+        diag += A[i][i] * A[i][i];
+        for (j = i + 1; j < p; j++) off += A[i][j] * A[i][j];
+      }
+      if (off <= 1e-30 * diag || off === 0) break;
+      for (i = 0; i < p - 1; i++) {
+        for (j = i + 1; j < p; j++) {
+          if (A[i][j] === 0) continue;
+          var theta = (A[j][j] - A[i][i]) / (2 * A[i][j]),
+            tt = (theta >= 0 ? 1 : -1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1)),
+            cs = 1 / Math.sqrt(tt * tt + 1),
+            sn = tt * cs;
+          for (k = 0; k < p; k++) {
+            var aki = A[k][i],
+              akj = A[k][j];
+            A[k][i] = cs * aki - sn * akj;
+            A[k][j] = sn * aki + cs * akj;
+          }
+          for (k = 0; k < p; k++) {
+            var aik = A[i][k],
+              ajk = A[j][k];
+            A[i][k] = cs * aik - sn * ajk;
+            A[j][k] = sn * aik + cs * ajk;
+          }
+          for (k = 0; k < p; k++) {
+            var vki = V[k][i],
+              vkj = V[k][j];
+            V[k][i] = cs * vki - sn * vkj;
+            V[k][j] = sn * vki + cs * vkj;
+          }
+        }
+      }
+    }
+    var vals = [];
+    for (i = 0; i < p; i++) vals.push(A[i][i]);
+    return { vals: vals, vecs: V };
+  }
+  function eigCompose(e, f) {
+    // V · diag(f(λ)) · V'
+    var p = e.vals.length,
+      out = [],
+      i,
+      j,
+      k;
+    for (i = 0; i < p; i++) out.push(new Array(p).fill(0));
+    for (k = 0; k < p; k++) {
+      var fk = f(e.vals[k]);
+      if (!fk) continue;
+      for (i = 0; i < p; i++) for (j = 0; j < p; j++) out[i][j] += e.vecs[i][k] * fk * e.vecs[j][k];
+    }
+    return out;
+  }
+  function matMul(A, B) {
+    var n = A.length,
+      m = B[0].length,
+      q = B.length,
+      out = [];
+    for (var i = 0; i < n; i++) {
+      var row = new Array(m).fill(0);
+      for (var k = 0; k < q; k++) {
+        var aik = A[i][k];
+        if (aik) for (var j = 0; j < m; j++) row[j] += aik * B[k][j];
+      }
+      out.push(row);
+    }
+    return out;
+  }
+  function matVec(A, v) {
+    return A.map(function (row) {
+      var s = 0;
+      for (var j = 0; j < v.length; j++) s += row[j] * v[j];
+      return s;
+    });
+  }
+  /* → { se[], df[], nClusters } or { reason }. `B` is (X'X)⁻¹. A cluster id is any value a Map
+     can key; a null id is refused, since a row of no patient belongs to no cluster (§∅). */
+  function clusterSE(y, Xrows, beta, B, ids) {
+    var n = Xrows.length,
+      p = beta.length,
+      a,
+      b2,
+      i;
+    if (!ids || ids.length !== n) return { reason: 'cluster-ids-mismatch' };
+    var groups = new Map();
+    for (i = 0; i < n; i++) {
+      if (clusterIdAbsent(ids[i])) return { reason: 'cluster-id-absent' };
+      var g = groups.get(ids[i]);
+      if (!g) {
+        g = [];
+        groups.set(ids[i], g);
+      }
+      g.push(i);
+    }
+    var G = groups.size;
+    if (G <= p + 1) return { reason: 'too-few-clusters', nClusters: G };
+    var eB = symEig(B);
+    for (a = 0; a < p; a++) if (!(eB.vals[a] > 0)) return { reason: 'singular-design', nClusters: G };
+    var Bh = eigCompose(eB, Math.sqrt),
+      Bmh = eigCompose(eB, function (l) {
+        return 1 / Math.sqrt(l);
+      });
+    var W = [],
+      Wt = [],
+      sd = new Array(p).fill(0),
+      sd2 = new Array(p).fill(0),
+      sdq = new Array(p).fill(0);
+    for (a = 0; a < p; a++) {
+      W.push(new Array(p).fill(0));
+      var wa = [];
+      for (b2 = 0; b2 < p; b2++) wa.push(new Array(p).fill(0));
+      Wt.push(wa);
+    }
+    groups.forEach(function (rows) {
+      var M = [],
+        s = new Array(p).fill(0),
+        r,
+        c,
+        k;
+      for (r = 0; r < p; r++) M.push(new Array(p).fill(0));
+      for (k = 0; k < rows.length; k++) {
+        var x = Xrows[rows[k]],
+          e = y[rows[k]];
+        for (r = 0; r < p; r++) e -= beta[r] * x[r];
+        for (r = 0; r < p; r++) {
+          s[r] += x[r] * e;
+          for (c = 0; c < p; c++) M[r][c] += x[r] * x[c];
+        }
+      }
+      // S = B^½ M B^½ has its eigenvalues in [0, 1]; one at 1 is a cluster that fixes a direction
+      // of the fit by itself, and that direction takes the pseudo-inverse.
+      var eS = symEig(matMul(matMul(Bh, M), Bh));
+      var F = eigCompose(eS, function (l) {
+          return 1 - l > 1e-10 ? 1 / Math.sqrt(1 - l) : 0;
+        }),
+        F2 = eigCompose(eS, function (l) {
+          return 1 - l > 1e-10 ? 1 / (1 - l) : 0;
+        });
+      var T = matMul(matMul(Bmh, F), Bh),
+        T2 = matMul(matMul(Bmh, F2), Bh);
+      var u = matVec(T, s);
+      for (r = 0; r < p; r++) for (c = 0; c < p; c++) W[r][c] += u[r] * u[c];
+      for (var term = 0; term < p; term++) {
+        var bc = new Array(p);
+        for (r = 0; r < p; r++) bc[r] = B[r][term];
+        var m = matVec(M, bc),
+          uw = matVec(T, m),
+          t2m = matVec(T2, m),
+          d = 0,
+          q = 0,
+          Buw = matVec(B, uw);
+        for (r = 0; r < p; r++) {
+          d += bc[r] * t2m[r];
+          q += uw[r] * Buw[r];
+        }
+        sd[term] += d;
+        sd2[term] += d * d;
+        sdq[term] += d * q;
+        var wt = Wt[term];
+        for (r = 0; r < p; r++) for (c = 0; c < p; c++) wt[r][c] += uw[r] * uw[c];
+      }
+    });
+    var V = matMul(matMul(B, W), B),
+      se = [],
+      df = [];
+    for (a = 0; a < p; a++) {
+      var BW = matMul(B, Wt[a]),
+        tr1 = sd[a],
+        trSq = 0;
+      for (i = 0; i < p; i++) {
+        tr1 -= BW[i][i];
+        for (b2 = 0; b2 < p; b2++) trSq += BW[i][b2] * BW[b2][i];
+      }
+      var tr2 = sd2[a] - 2 * sdq[a] + trSq;
+      se.push(V[a][a] >= 0 ? Math.sqrt(V[a][a]) : null);
+      df.push(tr2 > 0 ? (tr1 * tr1) / tr2 : null);
+    }
+    return { se: se, df: df, nClusters: G };
+  }
+
+  /* multiple OLS: y ~ design rows (incl. intercept col). Returns coefficients + inference.
+     `opts.clusters` (optional, one id for each row) makes the inference count clusters, not rows:
+     se, t, p and ci then come from `clusterSE`, with `dfTerm` and `nClusters` beside them. */
+  function olsFit(y, Xrows, opts) {
     var n = Xrows.length,
       p = Xrows[0].length;
     if (n <= p + 1) return null;
@@ -1543,19 +1941,25 @@
     var yMax = 0;
     for (i = 0; i < n; i++) yMax = Math.max(yMax, Math.abs(y[i]));
     var exact = Math.sqrt(sseR / n) <= 1e-10 * yMax;
+    var clustered = !!(opts && opts.clusters),
+      cl = clustered && !exact ? clusterSE(y, Xrows, beta, inv, opts.clusters) : null,
+      reason = exact ? 'exact-fit' : cl && cl.reason ? cl.reason : null;
     for (a = 0; a < p; a++) {
-      if (exact) {
+      var s2 = reason ? null : cl ? cl.se[a] : Math.sqrt(sigma2 * inv[a][a]),
+        dfa = reason ? null : cl ? cl.df[a] : df,
+        crit = dfa == null ? null : tCrit(dfa);
+      // §∅ — no standard error or no reference curve is no test: the coefficient stands alone.
+      if (s2 == null || !(s2 > 0) || crit == null) {
         se.push(null);
         t.push(null);
         pv.push(null);
         ci.push(null);
         continue;
       }
-      var s2 = Math.sqrt(sigma2 * inv[a][a]);
       se.push(s2);
       t.push(beta[a] / s2);
-      pv.push(normP(beta[a] / s2));
-      ci.push([beta[a] - 1.96 * s2, beta[a] + 1.96 * s2]);
+      pv.push(tP(beta[a] / s2, dfa));
+      ci.push([beta[a] - crit * s2, beta[a] + crit * s2]);
     }
     var r2 = ssTot && !allSame(y) ? 1 - sseR / ssTot : null; // §∅ — a constant response has no r²
     return {
@@ -1569,7 +1973,10 @@
       n: n,
       df: df,
       sigma: Math.sqrt(sigma2),
-      inferenceReason: exact ? 'exact-fit' : null
+      inferenceReason: reason,
+      seBasis: clustered ? 'cluster' : 'row',
+      nClusters: cl && cl.nClusters != null ? cl.nClusters : null,
+      dfTerm: cl && cl.df ? cl.df : null
     };
   }
   // ROC from scores where HIGHER score = more suspicious; label = positive class bool.
@@ -1739,11 +2146,18 @@
     h10FailureClass: h10FailureClass,
     // correlation decomposition
     pearsonCI: pearsonCI,
+    pearsonClusterCI: pearsonClusterCI,
+    PEARSON_CLUSTER_MIN: PEARSON_CLUSTER_MIN,
+    PEARSON_DRAWS_MIN: PEARSON_DRAWS_MIN,
+    clusterIdAbsent: clusterIdAbsent,
+    seededRng: seededRng,
     partialCorr: partialCorr,
     // regression
     ols: ols,
     showFixed: showFixed,
     olsFit: olsFit,
+    tP: tP,
+    tCrit: tCrit,
     invMat: invMat,
     roc: roc,
     // change-point

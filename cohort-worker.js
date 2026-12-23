@@ -331,7 +331,22 @@ function runGluco(cgmCSV) {
       kernel: kern(),
       ganglior_events: r.events || []
     },
-    score: { cv: r.cv, mean: r.mean, gmi: r.gmi, nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null, winHypo: winHypo, dawnSurge: dawnSurge, nReadings: r.nReadings, durDays: r.durDays }
+    score: {
+      cv: r.cv,
+      mean: r.mean,
+      gmi: r.gmi,
+      nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null,
+      // COH-L2 — the start of each episode, so the runner matches an episode to a truth night in time. ∅ null = not measured.
+      hypoStartMs: r.nocturnalHypo
+        ? r.nocturnalHypo.map(function (e) {
+            return e.startMs;
+          })
+        : null,
+      winHypo: winHypo,
+      dawnSurge: dawnSurge,
+      nReadings: r.nReadings,
+      durDays: r.durDays
+    }
   };
 }
 

@@ -431,12 +431,25 @@ function finishPatient(seed, meta, envelopes, oxyScore, pulsePerNight, glucoScor
 
   // gluco hypo recall
   let hypoRecall=null;
+  let hypoOffNight=null;
   if(glucoScore){
-    const truthHypoNights=gt.nights.filter(n=>n.gluc==='hypo').length;
-    /* ∅ Row CW-1 F6: `nHypo>0 ? ratio : 0` published a hypo recall of 0 for a null `nHypo`, so an
-       UNMEASURED flag count read as a detector that found nothing. A null is absent and stays null,
-       which keeps it out of the recall quantiles; a measured 0 is a real recall of 0. */
-    if(truthHypoNights>0) hypoRecall = glucoScore.nHypo==null ? null : +(Math.min(1,glucoScore.nHypo/truthHypoNights).toFixed(3));
+    /* COH-L2 (board #19442): the recall is the share of TRUTH HYPO NIGHTS that hold a detected
+       episode, matched in time. The old ratio was episodes over nights with a cap at 1, so a
+       detector that missed the truth night and raised a false alarm on a different night read
+       1.000. The episodes on no truth hypo night are counted beside it, and nothing is capped.
+       An episode within 30 min of a night's edges belongs to that night (the window of the probe).
+       ∅ Row CW-1 F6 holds: an UNMEASURED episode list is null and stays null, which keeps it out of
+       the recall quantiles; a measured empty list is a real recall of 0. A truth night with no
+       window cannot be matched, so it leaves the denominator; it is never counted as a miss. */
+    const hypoNights=gt.nights.filter(n=>n.gluc==='hypo');
+    const margin=30*60000;
+    const inNight=(t,n)=>n.t0Ms!=null && n.durSec!=null && t>=n.t0Ms-margin && t<=n.t0Ms+n.durSec*1000+margin;
+    if(Array.isArray(glucoScore.hypoStartMs)){
+      const starts=glucoScore.hypoStartMs.filter(t=>t!=null && isFinite(t));
+      const placed=hypoNights.filter(n=>n.t0Ms!=null && n.durSec!=null);
+      if(placed.length>0) hypoRecall = +(placed.filter(n=>starts.some(t=>inNight(t,n))).length/placed.length).toFixed(3);
+      hypoOffNight = starts.filter(t=>!hypoNights.some(n=>inNight(t,n))).length;
+    }
     if(glucoScore.cv!=null && (glucoScore.cv<1||glucoScore.cv>120)) flags.push('cv_oob');
   }
 
@@ -487,7 +500,7 @@ function finishPatient(seed, meta, envelopes, oxyScore, pulsePerNight, glucoScor
     pulse: pulsePerNight.length? { rmssd:pulsePerNight.map(p=>p.rmssd), rmssdErr,
       sdnn:pulsePerNight.map(p=>p.sdnn) } : null,
     hrv: hrvPerNight.length? { rmssd:hrvPerNight.map(h=>h.rmssd) } : null,
-    gluco: glucoScore? { cv:glucoScore.cv, gmi:glucoScore.gmi, nHypo:glucoScore.nHypo, dawnSurge:glucoScore.dawnSurge, hypoRecall } : null,
+    gluco: glucoScore? { cv:glucoScore.cv, gmi:glucoScore.gmi, nHypo:glucoScore.nHypo, dawnSurge:glucoScore.dawnSurge, hypoRecall, hypoOffNight } : null,
     ecg: ecgOut, ppg: ppgOut, ecgPpgRmssdDelta, cpap: cpapOut,
     /* ∅ Row OC-1 F2: `runFusion([])` answers a DOCUMENT — `{findings:0, nodes:0, overlapMin:0,
        anyOverlap:false}` — so a patient whose every node lost its envelope used to enter the
@@ -668,6 +681,7 @@ function aggregate(){
      never reached. */
   const nodeLaneFailed={OxyDex:0,PulseDex:0,GlucoDex:0,HRVDex:0,ECGDex:0,PpgDex:0,CPAPDex:0,Integrator:0};
   const recallArr=[], hypoRecallArr=[], rmssdErrArr=[];
+  let hypoOffNightSum=null; // ∅ null until a patient's episode list was measured
   const kernelHashes=new Set();
   const calibBySev={none:[],mild:[],mod:[],severe:[]};
 
@@ -680,7 +694,7 @@ function aggregate(){
       (r.oxy.calib||[]).forEach(c=>{ calibX.push(c.truthAHI); calibY.push(c.odi); calibSev.push(c.sev); calibBySev[c.sev]&&calibBySev[c.sev].push([c.truthAHI,c.odi]); });
       if(r.oxy.desatRecall!=null) recallArr.push(r.oxy.desatRecall); }
     if(r.pulse){ r.pulse.rmssd.forEach(v=>v!=null&&rmssd.push(v)); if(r.pulse.rmssdErr!=null) rmssdErrArr.push(r.pulse.rmssdErr); }
-    if(r.gluco){ if(r.gluco.cv!=null) cv.push(r.gluco.cv); if(r.gluco.hypoRecall!=null) hypoRecallArr.push(r.gluco.hypoRecall); }
+    if(r.gluco){ if(r.gluco.cv!=null) cv.push(r.gluco.cv); if(r.gluco.hypoRecall!=null) hypoRecallArr.push(r.gluco.hypoRecall); if(r.gluco.hypoOffNight!=null) hypoOffNightSum=(hypoOffNightSum||0)+r.gluco.hypoOffNight; }
     if(r.ecg){ fullN++; if(r.ecg.rmssd!=null) ecgRmssd.push(r.ecg.rmssd); if(r.ecg.detVsTrue!=null) ecgDetVsTrue.push(r.ecg.detVsTrue); }
     if(r.ppg && r.ppg.rmssd!=null) ppgRmssd.push(r.ppg.rmssd);
     if(r.ecgPpgRmssdDelta!=null) ecgPpgDelta.push(r.ecgPpgRmssdDelta);
@@ -738,7 +752,7 @@ function aggregate(){
       excluded: MODE==='full'? [] : ['ECGDex(raw int16 lane)','PpgDex(176Hz Full lane)'] },
     counts:{ patients:R.length, fullLanePatients:fullN, cpapPatients:cpapN, fusionRuns, withOverlap:anyOverlapN, kernelMismatch, fatal:RESULTS.length-R.length },
     calibration:{ odiVsTruthAHI:fit, bySeverity:fitBySev, strataSkipped,
-      desatRecall:quantiles(recallArr), rmssdAbsErr:quantiles(rmssdErrArr), glucoHypoRecall:quantiles(hypoRecallArr),
+      desatRecall:quantiles(recallArr), rmssdAbsErr:quantiles(rmssdErrArr), glucoHypoRecall:quantiles(hypoRecallArr), glucoHypoOffNight:hypoOffNightSum,
       cpapResidualAhiAbsErr:quantiles(cpapAhiErrArr) },
     distributions:{ oxyODI:quantiles(odi), pulseRMSSD:quantiles(rmssd), minSpO2:quantiles(minSpo2), glucoCV:quantiles(cv),
       ecgRMSSD:quantiles(ecgRmssd), ppgRMSSD:quantiles(ppgRmssd), cpapResidualAHI:quantiles(cpapResidAHI), cpapLeakLpm:quantiles(cpapLeak) },
@@ -863,6 +877,7 @@ function renderHealth(agg){
     ['desat recall (median)', c.desatRecall? c.desatRecall.median:'—'],
     ['rMSSD abs-err (median ms)', c.rmssdAbsErr? c.rmssdAbsErr.median:'—'],
     ['gluco hypo recall (median)', c.glucoHypoRecall? c.glucoHypoRecall.median:'—'],
+    ['gluco episodes on no truth hypo night', c.glucoHypoOffNight!=null? c.glucoHypoOffNight:'—'],
     ['kernel mismatches', agg.counts.kernelMismatch],
     ['node threw (Oxy/Pulse/Gluco/Int)', [agg.failureLedger.nodeThrew.OxyDex,agg.failureLedger.nodeThrew.PulseDex,agg.failureLedger.nodeThrew.GlucoDex,agg.failureLedger.nodeThrew.Integrator].join(' / ')],
     ['node never ran (Oxy/Pulse/Gluco/HRV)', [lf.OxyDex,lf.PulseDex,lf.GlucoDex,lf.HRVDex].join(' / ')],

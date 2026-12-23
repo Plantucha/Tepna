@@ -545,19 +545,26 @@
     var aAll = ROWS.map(function (r) {
       return r.ahi;
     });
-    var pooled = pearson(gAll, rmAll);
-    var rgA = pearson(aAll, gAll),
-      rmA = pearson(aAll, rmAll);
+    /* The rows are nights and the unit is the patient. The pooled legs take a patient bootstrap
+       with a fixed seed, so their interval counts patients (STAT-L2 a, board #19411). */
+    var idAll = ROWS.map(function (r) {
+      return r.seed;
+    });
+    var pooled = AnalysisStats.pearsonClusterCI(gAll, rmAll, idAll, { seed: 1 });
+    var rgA = AnalysisStats.pearsonClusterCI(aAll, gAll, idAll, { seed: 1 }),
+      rmA = AnalysisStats.pearsonClusterCI(aAll, rmAll, idAll, { seed: 1 });
 
     // within-patient residuals (center each var by patient mean) & between-patient (patient means)
     var winG = [],
       winM = [],
       winA = [],
       btwG = [],
-      btwM = [];
+      btwM = [],
+      winPatients = 0;
     SUBJ.forEach(function (su) {
       var ns = su.nights;
       if (ns.length < 2) return;
+      winPatients++;
       var mg = mean(
         ns.map(function (r) {
           return r[yvar];
@@ -581,7 +588,9 @@
         winA.push(r.ahi - ma);
       });
     });
-    var within = pearson(winG, winM),
+    /* Centring on each patient's mean spends one degree of freedom for each patient, so the within
+       interval takes nights − patients − 2 (STAT-L2 b). The between leg has one row for each patient. */
+    var within = pearson(winG, winM, { groups: winPatients }),
       between = pearson(btwG, btwM);
     // partial within-patient r(gluc, rmssd | AHI), all on within residuals
     var rwGA = pearson(winG, winA),
@@ -659,10 +668,15 @@
          the pooled r, under its own name. */
       within ? fmtR(within.r) : '—',
       'within-patient rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'),
-      within ? 'night-level, ' + within.n + ' nights · pooled ' + fmtR(pooled.r) : '—'
+      within ? 'night-level, ' + within.n + ' nights of ' + winPatients + ' patients · pooled ' + (pooled ? fmtR(pooled.r) : '—') : '—'
     );
     cards += hcard('#58A6FF', partWin != null ? fmtR(partWin) : '—', 'same coupling, partialling out apnea burden', 'shared-driver test — collapse ⇒ AHI-mediated');
-    cards += hcard('#FFB84D', rgA && rmA ? fmtR(rgA.r) + ' / ' + fmtR(rmA.r) : '—', 'apnea burden drives both: glucose ↑ / rMSSD ↓', 'the shared latent (AHI), ' + (rgA ? rgA.n : '—') + ' nights');
+    cards += hcard(
+      '#FFB84D',
+      rgA && rmA ? fmtR(rgA.r) + ' / ' + fmtR(rmA.r) : '—',
+      'apnea burden drives both: glucose ↑ / rMSSD ↓',
+      'the shared latent (AHI), ' + (rgA ? rgA.n + ' nights of ' + (rgA.nClusters != null ? rgA.nClusters : '—') + ' patients' : '— nights')
+    );
     $('headline').innerHTML = cards;
 
     // ── table ──
@@ -726,7 +740,18 @@
     return r == null ? '—' : (r >= 0 ? '+' : '−') + Math.abs(r).toFixed(2);
   }
   function r2obj(p) {
-    return p ? { r: +p.r.toFixed(3), n: p.n, ci: [+p.lo.toFixed(3), +p.hi.toFixed(3)] } : null;
+    if (!p) return null;
+    /* ∅ An interval that was refused is null with its reason, never a pair of zeros. `nPatients`
+       is the count the interval rests on; `n` stays the count of rows. */
+    var pat = p.nClusters != null ? p.nClusters : p.nGroups != null ? p.nGroups : null;
+    return {
+      r: p.r == null ? null : +p.r.toFixed(3), // §∅ — an absent input value leaves no r (`value-absent`)
+      n: p.n,
+      nPatients: pat,
+      ci: p.lo != null && p.hi != null ? [+p.lo.toFixed(3), +p.hi.toFixed(3)] : null,
+      ciBasis: p.ciBasis || (p.nGroups != null ? 'fisher-z-within' : 'fisher-z'),
+      ciReason: p.ciReason || null
+    };
   }
   function hcard(col, big, k, sub) {
     return '<div class="hcard"><div class="hl" style="color:' + col + '">' + big + '</div><div class="hk">' + k + '</div><div class="hs">' + sub + '</div></div>';
@@ -734,6 +759,7 @@
   function crow(pair, level, p, hi) {
     var r = p ? p.r : null,
       n = p ? p.n : null,
+      pat = p ? (p.nClusters != null ? p.nClusters : p.nGroups != null ? p.nGroups : null) : null,
       ci = p && p.lo != null ? fmtR(p.lo) + ', ' + fmtR(p.hi) : '—';
     return (
       '<tr' +
@@ -750,7 +776,7 @@
       fmtR(r) +
       '</td>' +
       '<td class="num">' +
-      (n == null ? '—' : n) +
+      (n == null ? '—' : pat != null ? n + ' nights · ' + pat + ' patients' : n) +
       '</td>' +
       '<td class="num dim">' +
       ci +

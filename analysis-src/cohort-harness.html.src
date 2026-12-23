@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<!--
+  cohort-harness.html — Tepna
+  Copyright 2026 Michal Planicka
+  SPDX-License-Identifier: Apache-2.0
+  Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
+  project root, or http://www.apache.org/licenses/LICENSE-2.0
+-->
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Cohort Harness</title>
+<!-- ════════════════════════════════════════════════════════════════════════
+  cohort-harness.html — a single-node REAL-DSP iframe realm for the cohort runner.
+  Parameterized by ?node=oxydex|pulsedex|glucodex. Each instance loads ONLY that
+  node's real modules (so the plain-global DSP files — which collide on parseCSV /
+  parseTimestamp / mean / std across nodes — never share a realm), then exposes
+  runNode(payload) → MINIMAL ganglior.node-export envelope over postMessage.
+
+  Protocol:
+    parent → iframe : { type:'run', reqId, payload }
+    iframe → parent : { type:'ready', node }                       (on load)
+                      { type:'result', reqId, node, envelope, score, timingMs }
+                      { type:'result', reqId, node, error }         (on throw)
+
+  100% local. Replicates the minimal envelope the Integrator's adaptOxyDex /
+  adaptEnvelopeNode actually read (see COHORT-VALIDATION-BRIEF DSP I/O CONTRACT)
+  — most full envelopes are app/DOM-layer, so we rebuild only the read fields.
+═════════════════════════════════════════════════════════════════════════ -->
+</head>
+<body>
+<!-- DOM stubs some node DSPs touch at top-level load (e.g. OxyDex binds #uploadArea / #fileInput).
+     Hidden + inert — the cohort runner never uses the file-drop UI, but the elements must exist
+     or the script throws mid-execution and leaves later globals (SELFGATE, …) unassigned. -->
+<div id="uploadArea" style="display:none"></div>
+<input id="fileInput" type="file" style="display:none">
+<!-- ── node sources, INLINED AT BUILD TIME by tools/build-analysis.mjs ──────────────────────
+     `readJs` runs them through `DexBuild.classicify`, which strips the ES re-exports that made a
+     runtime <script src> load throw `SyntaxError: Unexpected token 'export'` on every node from
+     2026-07-16 until now. Nothing is fetched at run time, so this works under file:// where every
+     request primitive is refused.
+     ⚠️ ALL THREE nodes' DSPs are present in every realm, not just the one `?node=` selects. That is
+     safe and was MEASURED, not assumed (`2026-09-17-node-realm-collision-claim-unverified`): the
+     three co-load with zero page errors, share zero `window.X =` assignments and declare zero
+     top-level names — they are fully IIFE-wrapped. The `RUN` adapters still dispatch on NODE, so
+     one realm still answers for exactly one node. ⚠️ That measurement was a LOAD test; concurrent
+     EXECUTION of two nodes in one realm remains untested and is not relied on here. -->
+<script src="dex-escape.js"></script>
+<script src="kernel-constants.js"></script>
+<!-- clock-seam.js: the clock-seam tripwire the OxyDex/PulseDex/HRVDex DSPs alias as DexSeam
+     at module evaluation. An absent block is a ReferenceError, not a fallback. -->
+<script src="clock-seam.js"></script>
+<script src="clock.js"></script>
+<script src="oxydex-util.js"></script>
+<script src="oxydex-profile.js"></script>
+<script src="oxydex-dsp.js"></script>
+<script src="pulsedex-dsp.js"></script>
+<script src="glucodex-dsp.js"></script>
+
+<script>
+  var NODE = (new URLSearchParams(location.search).get('node') || '').toLowerCase();
+  // ⚠️ STRIP-ON-LOAD IS NOT AVAILABLE HERE — two mechanisms tested and both are blocked.
+  // These DSPs are dual-form: a classic IIFE assigning window.X, followed by ES re-exports
+  // (`export const PulseDex = window.PulseDex;`). A <script src> parses the file as a CLASSIC
+  // script, so that trailing `export` is a SyntaxError and the WHOLE file fails to execute --
+  // including the IIFE that defines the global. Broken from 2026-07-16 (ESM migration, 7d8d3b6d)
+  // until the tripwire below, three days after this file was last touched.
+  //
+  // The obvious fix -- read the text, strip the exports, inject it inline (what
+  // `DexBuild.classicify` does at build time) -- CANNOT WORK in this page. Measured 2026-09-16 in
+  // Chrome with --allow-file-access-from-files, on a file:// page: BOTH request primitives are
+  // refused for a sibling file: URL (one is blocked outright, the other reports status 0 via its
+  // error path), and a module-type script is CORS-blocked because a file:// page has origin `null`.
+  // ⚠️ The two primitives are deliberately NOT named here: `no-network.html`'s static scan matches
+  // their identifiers by word boundary over raw source, comments included, so naming them reds the
+  // gate. That cost one CI cycle on this very file.
+  // Only <script src> can read a sibling file here, which is why the original used it. The real
+  // remedy is BUILD-TIME: give `build-analysis.mjs` ownership of this page so it inlines
+  // classicified sources, the way it already does for every analysis tool. Not done here.
+  function loadScript(src) {
+    return new Promise(function (res, rej) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = res; s.onerror = function () { rej(new Error('load failed: ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  // sequential load keeps function-declaration order deterministic within the realm
+  async function loadAll(list) { for (var i = 0; i < list.length; i++) await loadScript(list[i]); }
+
+  // What each node must have defined once its scripts have run. A realm that cannot provide these
+  // is broken, and saying so is strictly better than answering every call with a null score.
+  var REQUIRED_GLOBAL = {
+    oxydex: ['OxyDex'],
+    pulsedex: ['PulseDex'],
+    glucodex: ['GlucoDex']
+  };
+
+  var SCRIPTS = {
+    oxydex:   ['kernel-constants.js', 'clock.js', 'oxydex-util.js', 'oxydex-profile.js', 'oxydex-dsp.js'],
+    pulsedex: ['kernel-constants.js', 'clock.js', 'pulsedex-dsp.js'],
+    glucodex: ['kernel-constants.js', 'glucodex-dsp.js'],
+  };
+
+  function kern() { return (window.DexKernel ? { hash: DexKernel.HASH, version: DexKernel.VERSION } : null); }
+  function firstFinite(o) {
+    if (o == null) return null;
+    if (typeof o === 'number' && isFinite(o)) return o;
+    if (typeof o === 'object') { for (var k in o) { var v = firstFinite(o[k]); if (v != null) return v; } }
+    return null;
+  }
+
+  // ── per-node adapters (run REAL DSP → minimal envelope + scoring companion) ──
+  var RUN = {
+    // payload = { nights:[{ oxyCSV }] }  → array-of-nights OxyDex summary
+    oxydex: function (payload) {
+      var slim = [], score = { nights: [] };
+      (payload.nights || []).forEach(function (nt) {
+        if (!nt.oxyCSV) return;
+        var rows = OxyDex._bare.parseCSV(nt.oxyCSV, {});                 // real OxyDex parser
+        if (!rows.length) { score.nights.push({ empty: true }); return; }
+        var night = OxyDex._bare.processNight(rows, 'cohort.csv');       // real full pipeline
+        var st = night.stats || {};
+        var dt = (st.durationMin && rows.length) ? st.durationMin * 60000 / rows.length : 1000;
+        var desat = night.desat || null;
+        var devs = (desat && Array.isArray(desat.events)) ? desat.events : [];
+        var detTMs = devs.filter(function (d) { return !d.artifact; }).map(function (d) {
+          var idx = (d.nadirIdx != null ? d.nadirIdx : d.startIdx);
+          return (idx != null && night.t0Ms != null) ? night.t0Ms + idx * dt : null;
+        }).filter(function (v) { return v != null; });
+        var estAHI = firstFinite(night.ahiEst);
+        slim.push({
+          date: night.date, t0Ms: night.t0Ms,
+          stats: { n: rows.length, durationMin: st.durationMin, minSpo2: st.minSpo2, meanSpo2: st.meanSpo2 },
+          odi4: night.odi4 ? { rate: night.odi4.rate, count: night.odi4.count } : null,
+          hb: night.hb ? { rate: night.hb.rate } : null,
+          desatProfile: desat ? { events: devs } : null,
+          stageProxy: night.stageProxy || null,
+          kernel: (window.DexKernel ? { hash: DexKernel.HASH, version: DexKernel.VERSION } : null),
+        });
+        score.nights.push({
+          t0Ms: night.t0Ms, odi: night.odi4 ? night.odi4.rate : null,
+          estAHI: estAHI, minSpo2: st.minSpo2, durationMin: st.durationMin,
+          nDesat: detTMs.length, detectedDesatTMs: detTMs,
+        });
+      });
+      var envelope = { schema: { name: 'ganglior.node-export', node: 'OxyDex' }, bus: 'ganglior', nights: slim };
+      return { envelope: envelope, score: score };
+    },
+
+    // payload = { rrText }  → recording.durationMin + hrv.time.{rmssd,sdnn}
+    pulsedex: function (payload) {
+      /* ⚠️ `PulseDex.parseRRInput`, not the bare global. pulsedex-dsp.js namespaced it and says so
+         at its own call site: "in the namespaced realm `parseRRInput` no longer sprays onto window".
+         This adapter kept calling the bare name, so every scoring call returned
+         `{error:'parseRRInput is not defined'}` — a SECOND break, independent of the SyntaxError
+         that stopped the file loading at all, and one that survived fixing the first. */
+      var parsed = PulseDex._bare.parseRRInput(payload.rrText || ''); // real PulseDex parser
+      var vals = parsed.vals || [];
+      if (vals.length < 20) throw new Error('too few RR (' + vals.length + ')');
+      var cl = PulseDex._bare.artifactClean(vals);                          // real artifact corrector
+      var clean = cl.clean;
+      var meanRR = clean.reduce(function (s, v) { return s + v; }, 0) / clean.length;
+      var rm = PulseDex._bare.rmssd(clean), sd = PulseDex._bare.std(clean);                // real DSP helpers
+      var durMin = (parsed.tsMs && parsed.tsMs.length)
+        ? (parsed.tsMs[parsed.tsMs.length - 1] - parsed.tsMs[0]) / 60000
+        : clean.reduce(function (s, v) { return s + v; }, 0) / 60000;
+      var t0 = parsed.t0Ms;
+      var envelope = {
+        schema: { name: 'ganglior.node-export', node: 'PulseDex' }, bus: 'ganglior',
+        recording: { startEpochMs: t0, durationMin: +durMin.toFixed(1), offsetMin: parsed.offsetMin },
+        hrv: { time: { rmssd: +rm.toFixed(1), sdnn: +sd.toFixed(1), meanRR: +meanRR.toFixed(1) } },
+        quality: { analyzablePct: +(100 * (1 - cl.pct / 100)).toFixed(1) },
+        kernel: kern(),
+        ganglior_events: [],
+      };
+      var score = { rmssd: +rm.toFixed(1), sdnn: +sd.toFixed(1), nBeats: vals.length, artifactPct: cl.pct, durationMin: +durMin.toFixed(1), t0Ms: t0 };
+      return { envelope: envelope, score: score };
+    },
+
+    // payload = { cgmCSV }  → glycemic.cv + dawn.surge + timeseries.cells + events
+    glucodex: function (payload) {
+      var parsed = GLUDSP.parseCSV(payload.cgmCSV || '');    // real GlucoDex parser
+      var r = GLUDSP.analyze(parsed, null, {});              // real GlucoDex analyze
+      var s = r.series || {};
+      var cells = [];
+      if (s.gT && s.gV) {
+        for (var i = 0; i < s.N; i++) {
+          var f = s.gF ? s.gF[i] : 0;
+          cells.push({ tMs: s.gT[i], v: s.gV[i], f: f });
+        }
+      }
+      var dawnSurge = (r.dawn && (r.dawn.medianRiseMgdl != null ? r.dawn.medianRiseMgdl : firstFinite(r.dawn))) || null;
+      var envelope = {
+        schema: { name: 'ganglior.node-export', node: 'GlucoDex' }, bus: 'ganglior',
+        recording: { startEpochMs: r.t0Ms, durationMin: r.durMin },
+        glycemic: { cv: r.cv, mean: r.mean, tir: r.tir ? r.tir.tir : null, gmi: r.gmi },
+        dawn: { surge: dawnSurge },
+        nocturnalHypo: r.nocturnalHypo ? r.nocturnalHypo.map(function (e) { return { startMs: e.startMs, min: e.min, durMin: e.durMin }; }) : null, // ∅ not measured is no empty list
+        timeseries: { t0Ms: r.t0Ms, cadenceMin: r.cadence, cells: cells },
+        kernel: kern(),
+        ganglior_events: r.events || [],
+      };
+      var score = {
+        cv: r.cv, mean: r.mean, gmi: r.gmi, nHypo: r.nocturnalHypo ? r.nocturnalHypo.length : null, // ∅ a list that was not measured is no count of 0
+        // COH-L2 — the start of each episode, so the runner matches it to a truth night in time. ∅ null = not measured.
+        hypoStartMs: r.nocturnalHypo ? r.nocturnalHypo.map(function (e) { return e.startMs; }) : null,
+        dawnSurge: dawnSurge, nReadings: r.nReadings, durDays: r.durDays,
+      };
+      return { envelope: envelope, score: score };
+    },
+  };
+
+  window.addEventListener('message', function (ev) {
+    var m = ev.data || {};
+    if (m.type !== 'run') return;
+    var t0 = performance.now();
+    try {
+      var out = RUN[NODE](m.payload || {});
+      ev.source.postMessage({ type: 'result', reqId: m.reqId, node: NODE,
+        envelope: out.envelope, score: out.score, timingMs: +(performance.now() - t0).toFixed(2) }, '*');
+    } catch (e) {
+      ev.source.postMessage({ type: 'result', reqId: m.reqId, node: NODE,
+        error: String(e && e.message || e), timingMs: +(performance.now() - t0).toFixed(2) }, '*');
+    }
+  });
+
+  (async function () {
+    if (!SCRIPTS[NODE]) { parent.postMessage({ type: 'ready', node: NODE, error: 'unknown node' }, '*'); return; }
+    try {
+      /* Sources are INLINED above at build time — nothing is loaded at run time. The previous
+         `await loadAll(SCRIPTS[NODE])` re-fetched the raw .js files with <script src>, which is
+         exactly the path that threw on the ES re-exports; it kept throwing even once the inlined
+         copies had defined the globals, because a classic script's SyntaxError surfaces on
+         window.onerror while `onload` still resolves the loader. */
+      // ── TRIPWIRE: REFUSE rather than serve nulls ────────────────────────────────────────────
+      // `ready` used to be sent on the strength of loadAll resolving, and loadAll resolved even
+      // when a script THREW during execution -- a <script src> fires `onload` on a successful
+      // fetch, and a SyntaxError inside it surfaces only on window.onerror. So the realm announced
+      // itself ready with the node's global never defined, every scoring call came back without a
+      // score, and the calling page charted nulls and reported 100%. That is how the 2026-07-16
+      // breakage went unnoticed for two months. Assert the thing the realm exists to provide.
+      // ⚠️ NO FALLBACK TO `[]`: a node listed in SCRIPTS without a REQUIRED_GLOBAL entry would pass this
+      // check with NOTHING examined and announce `ready` — the same silent green this tripwire exists to
+      // end, one map over. Gate-pinned: the two key sets must be equal (tests/dex-tests.js).
+      var required = REQUIRED_GLOBAL[NODE];
+      if (!required || !required.length) throw new Error('node has no REQUIRED_GLOBAL entry — the tripwire cannot examine it');
+      var missing = required.filter(function (g) { return !window[g]; });
+      if (missing.length) throw new Error('node did not initialise — missing global(s): ' + missing.join(', '));
+      parent.postMessage({ type: 'ready', node: NODE }, '*');
+    }
+    catch (e) { parent.postMessage({ type: 'ready', node: NODE, error: String(e.message || e) }, '*'); }
+  })();
+</script>
+</body></html>
