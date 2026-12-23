@@ -241,6 +241,59 @@
     return { sev: 'bad', txt: 'very weak', why: null };
   }
 
+  /* ONE LIMIT PAIR for "this pulse rate is out of the range of a resting adult". `hrStat` in
+     `ppgdex-app.js` grades with it, and `restingHold` below reads it, so the two cannot drift. */
+  function rateBad(v) {
+    return Number.isFinite(v) && (v < 40 || v > 100);
+  }
+  /* A SESSION MEAN IS NOT A RESTING RATE. `autoRHR` is the mean pulse rate of the whole record. It
+     went to the shared detected tier, and into the saved profile, from every record: a 3 s file, a
+     record at 180 bpm, a record with the low-confidence flag. The other apps then read it as the
+     resting rate. A record may stand in for a resting rate only when it has 5 minutes or more, no
+     low-confidence flag, and a rate that `rateBad` does not refuse. In each other case this answers
+     the reason, the record publishes nothing, and the surfaces say "session mean". */
+  function restingHold(r) {
+    if (!(r.durSec >= 300)) return 'record under 5 min';
+    if (r.hrvLowConfidence) return 'low-confidence record';
+    if (rateBad(r.dispHr)) return 'rate outside 40 to 100 bpm';
+    return null;
+  }
+  /* ONE RULE for the grade of a short record, read by the hero, its subscores, the sidebar badge, the
+     bench card, the KPI tiles and the table. A record under 5 min keeps each value and takes no grade:
+     a 3 s file has two intervals, so its rMSSD is one difference, and the score line turned that into
+     "Moderate · recovery favoured".
+     THE PULSE RATE KEEPS ITS GRADE on a short record: a rate needs no 5 minutes. `restingHold` has
+     its own rule for the rate as a resting rate. */
+  function gradeHold(r) {
+    return r && r.tier === 'ultra-short' ? 'needs ≥5 min' : null;
+  }
+  /* THE SDNN GRADE READS THE BASIS THE DSP PUBLISHES. `sdnnRobustBasis` is 'ungated-fallback' when
+     fewer than 3 epochs pass the motion and LED gates, and then the median runs over every epoch.
+     When rMSSD is refused on the same beats, or the record carries the low-confidence flag, the SDNN
+     took a grade from beats the page refused elsewhere: pure noise read "125.2 ms OK". The value
+     stays and the grade goes. `basis` is the caption word; it never says "robust" for ungated epochs. */
+  function sdnnGrade(r) {
+    const ungated = r.sdnnRobustBasis === 'ungated-fallback';
+    const basis = r.sdnnRobust == null ? null : ungated ? 'per-5-min median · epochs not quality-gated' : 'robust · per-5-min median';
+    const hold = gradeHold(r) || (ungated && !Number.isFinite(r.rmssd) ? 'not graded · no rMSSD on these beats' : r.hrvLowConfidence ? 'not graded · low confidence' : null);
+    return { hold: hold, basis: basis };
+  }
+  /* THE DURATION ON SCREEN IS THE ANALYSED SPAN. The edge-settle floor cuts the two ends of a long
+     record before analysis, so a 30 min file read "21.2 min" on each surface and no surface named the
+     cut. Reduced coverage annotates: the analysed span stays, with the recorded span beside it. */
+  function settleCut(r) {
+    const st = r && r.settle;
+    if (!st || !st.applied || !(st.recordedDurSec > 0) || !Number.isFinite(r.durSec)) return null;
+    return { recordedSec: st.recordedDurSec, startSec: Number.isFinite(st.startSec) ? st.startSec : null };
+  }
+  function durText(r) {
+    const span = (sec) => (sec >= 5400 ? (sec / 3600).toFixed(1) + ' h' : +(sec / 60).toFixed(1) + ' min');
+    const cut = settleCut(r);
+    if (!cut) return r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h' : r.durMin + ' min';
+    const both = cut.recordedSec >= 5400;
+    return both ? (r.durSec / 3600).toFixed(1) + ' of ' + span(cut.recordedSec) + ' analysed' : r.durMin + ' of ' + span(cut.recordedSec) + ' analysed';
+  }
+
   function personalize(r) {
     const p = getProfile();
     const tanaka = Math.round(208 - 0.7 * p.age);
@@ -251,6 +304,7 @@
     const hrOk = Number.isFinite(r.dispHr),
       rmOk = Number.isFinite(r.dispRm);
     let autoRHR = hrOk ? Math.round(r.dispHr) : null;
+    const rhrHold = autoRHR == null ? null : restingHold(r);
     const rhrEff = p.rhr > 0 ? p.rhr : autoRHR;
     const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && p.hrmax > rhrEff + 45;
     const hrmaxEff = hrmaxValid ? Math.round(p.hrmax) : tanaka;
@@ -262,6 +316,10 @@
       profile: p,
       tanaka,
       autoRHR,
+      // 'profile' = the user's entry; 'record' = this record stands in for a resting rate; 'session-mean'
+      // = it may not (`rhrHoldReason` says why), so no surface calls the number a resting rate.
+      rhrBasis: p.rhr > 0 ? 'profile' : autoRHR == null ? null : rhrHold ? 'session-mean' : 'record',
+      rhrHoldReason: p.rhr > 0 ? null : rhrHold,
       rhrEff,
       hrmaxEff,
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
@@ -284,7 +342,7 @@
     });
     // Publish DETECTED physiology to the shared detected tier (NOT manual identity) —
     // cross-node handoff + lights up the cascade's middle tier in the unified panel.
-    if (DP() && vo2a != null && autoRHR != null) {
+    if (DP() && vo2a != null && autoRHR != null && !rhrHold) {
       try {
         // An estimate over an assumed age is not a detection of this person.
         var _det = { vo2: r.vo2Personal ? vo2a : null, hrRest: autoRHR, _note: 'PpgDex wrist · pulse HR (optical PPI)' };
@@ -333,6 +391,14 @@
       color = 'none';
       tier = 'Low confidence · ' + tier;
     }
+    /* A record under 5 min keeps its score and takes no tier word (`gradeHold`). It comes last: the
+       short record is the stronger reason, and "Low confidence · Moderate" still printed a tier. */
+    const hold = gradeHold(r);
+    if (score != null && hold) {
+      color = 'none';
+      tier = 'Not graded · this record ' + hold;
+    }
+    const sdG = sdnnGrade(r);
     const css = color === 'none' ? 'var(--text2)' : color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
     const ratio = Number.isFinite(r.dispRm) ? r.dispRm / r.expRmssd : null;
     let ageNote;
@@ -354,9 +420,14 @@
     ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR — validated against the device's own PP-intervals.</span>`;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
-      { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (!r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
-      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
-      { v: r.rhrEff, fmt: (v) => v.toFixed(0), label: 'Pulse HR', cls: (v) => (!r.ageEntered ? 'neutral' : v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') },
+      { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (hold || r.hrvLowConfidence || !r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
+      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : v > 50 ? 'ok' : v > 35 ? 'warn' : 'bad') },
+      {
+        v: r.rhrEff,
+        fmt: (v) => v.toFixed(0),
+        label: 'Pulse HR',
+        cls: (v) => (hold || r.rhrBasis === 'session-mean' || !r.ageEntered ? 'neutral' : v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad')
+      },
       { v: r.perfusionIndex, fmt: (v) => (v == null ? '—' : v.toFixed(1)), label: 'Perfusion %', cls: () => pb.sev }
     ];
     let subsHtml = '';
@@ -392,7 +463,7 @@
          recording, so a finger ring and a declared ankle both read as a wrist on the hero badge.
          It reads the one device helper now. The site WORD alone is enough on a badge this small;
          the device line above the hero carries the evidence and the reason. */
-      `<div class="readiness-date-badge">${_siteBadge(r)} · ${r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h' : r.durMin + ' min'}</div>` +
+      `<div class="readiness-date-badge">${_siteBadge(r)} · ${durText(r)}</div>` +
       `<div class="readiness-score" style="color:${css}">${score == null ? '—' : score}</div>` +
       `<div class="readiness-tier">${tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
@@ -438,9 +509,19 @@
        `NaN >= exp` are both false, and the card was graded `proj-bad` in red while its own value
        arm printed `—`. `ppgdex-app.js:626` already guards the KPI twin with
        `!Number.isFinite(r.rmssd) ? 'neutral'`; this is the same test on the card. */
+    /* `gradeHold` and the low-confidence flag take the colour here as on the hero: the value stays. */
+    const benchHold = gradeHold(r);
+    /* SD1 IS rMSSD DIVIDED BY √2 (Heron and Lark, board #20138, #20140). The two Poincaré axes take
+       no colour where the rMSSD takes none, and an absent axis takes none beside its dash: `null >= 20`
+       is false, so the dash was red. */
+    const axisHold = !!benchHold || !!r.hrvLowConfidence;
     const rmOk = Number.isFinite(rm);
+    const rmGraded = rmOk && !benchHold && !r.hrvLowConfidence;
+    const sdHold = sdnnGrade(r).hold;
     const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
     const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
+    const sevShown = rmGraded ? sev : '';
+    const vcShown = rmGraded ? vc : '';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
     const f = (lbl, sub, val, unit, cls) =>
       `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null && !isNaN(val) ? val + ' ' + unit : '—'}</span></div>`;
@@ -449,19 +530,21 @@
     const piBand = perfusionBand(pi, r.site);
     const piSev = piBand.why ? 'neutral' : piBand.sev === 'ok' ? 'good' : piBand.sev === 'neutral' ? 'warn' : piBand.sev;
     host.innerHTML =
-      `<div class="proj-card ${sev}">` +
+      `<div class="proj-card ${sevShown}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
       /* #18394 — the card badge reads the DSP verdict: `validated` claimed an rMSSD measured over noise. */
       (r.hrvRefusal
         ? `<span class="proj-badge">refused · no pulse contact</span></div>`
         : r.hrvLowConfidence
           ? `<span class="proj-badge proj-warn">low confidence</span></div>`
-          : `<span class="proj-badge proj-good">validated</span></div>`) +
-      `<div class="proj-main"><div class="proj-value ${vc}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
+          : benchHold
+            ? `<span class="proj-badge">not graded · ${benchHold}</span></div>`
+            : `<span class="proj-badge proj-good">validated</span></div>`) +
+      `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
-      f('SDNN', 'norm 50–100 ms', sd, 'ms', sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +
-      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
+      f('SDNN', sdHold || 'norm 50–100 ms', sd, 'ms', sdHold ? 'neutral' : sd > 50 ? 'good' : sd > 35 ? 'warn' : 'bad') +
+      f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', axisHold || sd1 == null ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
+      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
@@ -576,6 +659,6 @@
     }
   }
 
-  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand };
+  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand, rateBad, restingHold, gradeHold, sdnnGrade, settleCut, durText };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
