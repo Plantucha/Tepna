@@ -5697,8 +5697,11 @@ function testClockShift(recs, node, offsetSec, skip) {
    A clock error belongs to a FILE, because a device can lose its clock between two sessions. So each pair of
    records has its own row, and a long file cannot hide a short one.
    `node` is named when the record disagrees by one shift with each other node, and those nodes agree with each
-   other at no shift. It is also named when it disagrees with a node in `measured`: the box measured that clock and
-   the fusion moved it before this search, so it is a partner and never the suspect. `skip` holds the nodes
+   other at no shift. It is also named when it disagrees with a record whose clock the box measured: the fusion moved
+   that record before this search (`clockAlignmentApplied`), so it is a partner and not the suspect. The mark is on
+   the record, because a second file of the same node can have no measurement. When two nodes or more disagree with
+   the measured clock by one shift, two late devices and one wrong measurement look the same. The finding then
+   names no culprit: `node` is null, and `offsetSec` is the shift of the first node in `nodes`. `skip` holds the nodes
    with a proposed shift, which the veto tests.
    The search reads the heart rate only. A CPAP with no heart rate gets no search. */
 var SHIFT_SEARCH_MIN_WINDOWS = 48;
@@ -5706,16 +5709,13 @@ var SHIFT_SEARCH_MIN_WINDOWS = 48;
    veto are too few here. The number is our own choice from a model of two made-up heart rates with no clock error,
    not from a night, and it came after the one run of the search on nights. It can only remove a finding. A pair
    under it has no answer, which is not "the clock is correct". */
-function searchClockShifts(recs, skip, measured) {
-  var isMeasured = function (node) {
-    return !!(measured && measured[node]);
-  };
+function searchClockShifts(recs, skip) {
   var usable = (recs || [])
     .filter(function (r) {
       return r && !r.dateUnknown && r.series && r.series.hr && r.series.hr.pts && r.series.hr.pts.length && !(skip && skip[r.node]);
     })
     .map(function (r) {
-      return { rec: r, node: r.node, file: r.file || null, leg: _rateLeg(r.series.hr, HR_SPEC) };
+      return { rec: r, node: r.node, file: r.file || null, measured: !!r.clockAlignmentApplied, leg: _rateLeg(r.series.hr, HR_SPEC) };
     });
   var rows = /** @type {any[]} */ ([]),
     twoNodes = false;
@@ -5764,7 +5764,16 @@ function searchClockShifts(recs, skip, measured) {
   var read = rows.filter(function (w) {
     return w.out.reason === null;
   });
-  if (!read.length) return { findings: [], pairs: pairs, reason: pairs.length ? pairs[0].reason : twoNodes ? 'no-common-window' : 'no-two-heart-rates-to-compare' };
+  if (!read.length) {
+    var why0 = twoNodes ? 'no-common-window' : 'no-two-heart-rates-to-compare';
+    if (pairs.length)
+      why0 = pairs.every(function (p) {
+        return p.reason === pairs[0].reason;
+      })
+        ? pairs[0].reason
+        : 'no-pair-could-be-searched';
+    return { findings: [], pairs: pairs, reason: why0 };
+  }
   var nodes = /** @type {any[]} */ ([]);
   read.forEach(function (w) {
     w.out.nodes.forEach(function (n) {
@@ -5790,16 +5799,22 @@ function searchClockShifts(recs, skip, measured) {
   };
   // The rows that name `u` as the wrong clock, or null.
   var against = function (u) {
-    if (isMeasured(u.node)) return null;
+    if (u.measured) return null;
     var mine = read.filter(function (w) {
       return w.x === u || w.y === u;
     });
     var fixed = mine.filter(function (w) {
-      return isMeasured(otherOf(w, u).node);
+      return otherOf(w, u).measured;
     });
     if (fixed.length) return oneShift(fixed, u) ? fixed : null;
+    // A node with no window in common with `u` has no evidence for or against this file.
     var others = nodes.filter(function (n) {
-      return n !== u.node;
+      return (
+        n !== u.node &&
+        rows.some(function (w) {
+          return (w.x === u || w.y === u) && otherOf(w, u).node === n;
+        })
+      );
     });
     var partners = mine.map(function (w) {
       return otherOf(w, u);
@@ -5809,7 +5824,7 @@ function searchClockShifts(recs, skip, measured) {
       return partners.indexOf(w.x) >= 0 && partners.indexOf(w.y) >= 0;
     });
     // Each two of the other nodes need a reading of their own, and each reading must agree at no shift. A node with
-    // no reading against `u` is not a partner, so it fails here too.
+    // too few windows against `u` is not a partner, so it fails here too.
     var agree = others.every(function (p, i) {
       return others.slice(i + 1).every(function (q) {
         return rest.some(function (w) {
@@ -5837,14 +5852,66 @@ function searchClockShifts(recs, skip, measured) {
         if (same.files.indexOf(n) < 0) same.files.push(n);
       });
   };
-  usable.forEach(function (u) {
-    var why = /** @type {any} */ (against(u));
-    if (!why) return;
+  var suspects = usable
+    .map(function (u) {
+      var why = /** @type {any} */ (against(u));
+      if (!why) return null;
+      // The pair with the best agreement gives the size.
+      var top = why.slice().sort(function (p, q) {
+        return q.out.rAfter - p.out.rAfter;
+      })[0];
+      var by = why
+        .map(function (w) {
+          return otherOf(w, u);
+        })
+        .filter(function (o) {
+          return o.measured;
+        });
+      return { u: u, why: why, sec: shiftOf(top, u), by: by };
+    })
+    .filter(Boolean);
+  // Records of two nodes that disagree with one measured clock by one shift, and not with each other.
+  var sameSide = function (p, q) {
+    return (
+      Math.abs(p.sec - q.sec) <= SHIFT_STEP_SEC &&
+      p.by.some(function (o) {
+        return q.by.indexOf(o) >= 0;
+      }) &&
+      !read.some(function (w) {
+        return w.out.shifted && ((w.x === p.u && w.y === q.u) || (w.x === q.u && w.y === p.u));
+      })
+    );
+  };
+  suspects.forEach(function (sus) {
+    var u = sus.u,
+      why = sus.why;
+    if (named.indexOf(u) >= 0) return;
     named.push(u);
-    // The pair with the best agreement gives the size.
-    var top = why.slice().sort(function (p, q) {
-      return q.out.rAfter - p.out.rAfter;
-    })[0];
+    var side = suspects.filter(function (q) {
+      return q === sus || sameSide(sus, q);
+    });
+    if (
+      side.some(function (q) {
+        return q.u.node !== u.node;
+      })
+    ) {
+      var tied = /** @type {any} */ ({ node: null, nodes: [], files: [], offsetSec: -sus.sec });
+      sus.by
+        .concat(
+          side.map(function (q) {
+            return q.u;
+          })
+        )
+        .forEach(function (o) {
+          if (tied.nodes.indexOf(o.node) < 0) tied.nodes.push(o.node);
+          if (tied.files.indexOf(o.file) < 0) tied.files.push(o.file);
+        });
+      side.forEach(function (q) {
+        named.push(q.u);
+      });
+      add(tied);
+      return;
+    }
     var seenIn = nodes.filter(function (n) {
       return (
         n === u.node ||
@@ -5853,11 +5920,11 @@ function searchClockShifts(recs, skip, measured) {
         })
       );
     });
-    add({ node: u.node, nodes: seenIn, files: [u.file], offsetSec: shiftOf(top, u) });
+    add({ node: u.node, nodes: seenIn, files: [u.file], offsetSec: sus.sec });
   });
   read.forEach(function (w) {
     // A named record explains its rows. Two measured clocks give no suspect, and their row stays in `pairs`.
-    if (!w.out.shifted || named.indexOf(w.x) >= 0 || named.indexOf(w.y) >= 0 || (isMeasured(w.x.node) && isMeasured(w.y.node))) return;
+    if (!w.out.shifted || named.indexOf(w.x) >= 0 || named.indexOf(w.y) >= 0 || (w.x.measured && w.y.measured)) return;
     add({ node: null, nodes: w.out.nodes, files: w.out.files.slice(), offsetSec: w.out.offsetSec });
   });
   return { findings: findings, pairs: pairs, reason: null };
@@ -10245,7 +10312,7 @@ function runFusion(recs, opts) {
     _searchSkip[f.node] = true;
   });
   if (_pooledPick) _searchSkip[_pooledPick.node] = true;
-  var rateSearch = searchClockShifts(recs, _searchSkip, _measuredNodes);
+  var rateSearch = searchClockShifts(recs, _searchSkip);
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
     var byNode = {};
     skew.findings.forEach(function (f) {
