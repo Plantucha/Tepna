@@ -145,3 +145,30 @@ def test_an_output_folder_that_exists_and_a_night_with_no_offset_are_refused(tmp
     assert run(d, tmp_path, "--utc-offset-min", "0") == (2, {}, None)
     err = capsys.readouterr().err.splitlines()
     assert err[0].startswith("night_fhir: STARTS.csv gives no single") and err[1] == "night_fhir: --out exists already"
+
+
+def test_an_interval_before_a_lost_one_gives_no_resource_and_is_counted(tmp_path):
+    at = "2026-01-02T22:00:03.500;"
+    _code, docs, m = run(night(tmp_path, rr=[at + "1000", at + "x", at + "900"]), tmp_path)
+    obs = docs["Observation.rr-interval.ndjson"]
+    assert [o["valueQuantity"]["value"] for o in obs] == [900]
+    assert obs[0]["effectivePeriod"] == {"start": AT % "02.600", "end": AT % "03.500"}
+    (series,) = m["files"][0]["series"]
+    assert (series["measures"], series["unplaced"], series["unreadable"]) == (1, 1, 1)
+
+
+def test_the_help_names_the_tool_and_the_patient_id(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    with pytest.raises(SystemExit) as stop:
+        F.main(["--help"])
+    lines = [" ".join(x.split()) for x in capsys.readouterr().out.splitlines()]
+    assert stop.value.code == 0
+    assert "Export a night's SpO2, pulse rate and R-R intervals as FHIR R4 resources." in lines
+    assert "--subject SUBJECT the Patient id: letters, digits, dots and hyphens" in lines
+
+
+def test_a_second_export_never_adds_its_lines_to_the_first(tmp_path):
+    d = night(tmp_path, ["22:00:00 02/01/2026,97,58,0"])
+    F.export_night(str(d), str(tmp_path / "out"), 0, "stated")
+    with pytest.raises(FileExistsError):
+        F.export_night(str(d), str(tmp_path / "out"), 0, "stated")

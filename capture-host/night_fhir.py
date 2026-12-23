@@ -72,8 +72,7 @@ def fixed_part(mz: M.Measure, subject: str, device: str) -> dict:
 
 def observations(mz: M.Measure, points, offset_min: int, series: str, shared: dict):
     c = CODED[mz.schema]
-    ends = M.interval_ends(points) if mz is M.RR else [t for t, _v in points]
-    for k, (end, (_t, v)) in enumerate(zip(ends, points)):
+    for k, (_t, v, end) in enumerate(points):
         at = M.iso(end, offset_min)
         when = {"effectivePeriod": {"start": M.iso(end - v, offset_min), "end": at}}
         yield {
