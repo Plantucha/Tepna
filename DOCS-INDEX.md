@@ -23,11 +23,11 @@ your task needs.
 ## ⚡ At a glance — live surfaces (open these first)
 
 **Here for the product, not the source tree?** These are the live HTML pages a reader actually wants
-first — this index maps the ~60 *markdown* docs; the block below surfaces the *HTML*. Open any directly.
+first — this index maps the *markdown* docs; the block below surfaces the *HTML*. Open any directly.
 
 - **Front door:** [`index.html`](index.html) — the landing / device picker.
 - **Per-node technical references** (what each Dex measures · every metric evidence-graded):
-  [OxyDex](OxyDex%20Reference.html) · [PpgDex](PpgDex%20Reference.html) · [PulseDex](PulseDex%20Reference.html) · [ECGDex](ECGDex%20Reference.html) · [HRVDex](HRVDex%20Reference.html) · [GlucoDex](GlucoDex%20Reference.html) · [CPAPDex](CPAPDex%20Reference.html)
+  [OxyDex](OxyDex%20Reference.html) · [PpgDex](PpgDex%20Reference.html) · [PulseDex](PulseDex%20Reference.html) · [ECGDex](ECGDex%20Reference.html) · [HRVDex](HRVDex%20Reference.html) · [GlucoDex](GlucoDex%20Reference.html) · [CPAPDex](CPAPDex%20Reference.html) · [MotionDex](MotionDex%20Reference.html) · [EEGDex](EEGDex%20Reference.html)
 - **Architecture & science:** [`Architecture.html`](Architecture.html) · [`Science.html`](Science.html) · [How It's Wired — the Dex Suite](wiring/How%20It's%20Wired%20-%20the%20Dex%20Suite.html)
 - **Papers:** [`papers/papers.html`](papers/papers.html) — working preprints, each regenerated from its tool.
 
@@ -469,6 +469,8 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`REGISTRY-INVERSION-2026-07-03-BRIEF.md`](briefs/REGISTRY-INVERSION-2026-07-03-BRIEF.md) | **Manifests become the SOLE metric-metadata source; registries become generated build artifacts** | Brief *(DONE 2026-07-04)* |
 | [`REGISTRY-PROJECTION-2026-07-04-BRIEF.md`](briefs/REGISTRY-PROJECTION-2026-07-04-BRIEF.md) | **Registry stays the grade truth; its mirrors become gated projections** | Brief *(DONE 2026-07-05)* |
 | [`CROSSNIGHT-ENVELOPE-SPEC.md`](docs/CROSSNIGHT-ENVELOPE-SPEC.md) | `ganglior.crossnight` v1.0 — the standardized cross-night export shape | Spec |
+| [`SITE-DEPLOY-AND-LAYOUT.md`](docs/SITE-DEPLOY-AND-LAYOUT.md) | Which files go to the website, and where the files of the repository belong | Reference *(living, last-verified 2026-07-01)* |
+| [`INLINER-PATCH-LIST.md`](docs/INLINER-PATCH-LIST.md) | Seven cosmetic and accessibility changes for the shell that the inliner emits | Reference (patch list) |
 | [`O2RING-FINGER-ROUNDTRIP-2026-07-20.md`](docs/O2RING-FINGER-ROUNDTRIP-2026-07-20.md) | **Evidence: the O2Ring finger-site round-trip on real hardware.** | Reference (evidence) |
 | [`VERITY-SDK-TRIAL.md`](docs/VERITY-SDK-TRIAL.md) | **The one-night Verity Sense SDK-mode runbook — the owner deploys it, and no bird deploys to the capture box.** | Runbook (ops) |
 | [`EVENT-LEXICON.md`](docs/EVENT-LEXICON.md) | The canonical `ganglior_events[].impulse` vocabulary fleet-wide (`desat_event` · `autonomic_surge` · `periodic_breathing` + node-scoped impulses) + the canonical-name + … | Spec |
@@ -575,8 +577,8 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 
 ## 📦 Releases, versioning & compliance (IEC 62304 / ISO 13485-aligned)
 
-> One suite **SemVer** (canonical in `suite.manifest.json` `version`) is the release identity. The
-> current tree is **1.0.0** (`CONTROLLED-RELEASES-2026-07-05`). *Alignment, not conformance* — Tepna
+> One suite **SemVer** (canonical in `suite.manifest.json` `version`) is the release identity. That
+> file and `CHANGELOG.md` hold the current version. The first release was 1.0.0 (`CONTROLLED-RELEASES-2026-07-05`). *Alignment, not conformance* — Tepna
 > remains "Not a medical device"; every compliance doc carries that disclaimer.
 
 | Doc | What it is | Role |
@@ -708,6 +710,13 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`PROFILE-HANDOFF-BRIEF.md`](briefs/PROFILE-HANDOFF-BRIEF.md) | Wire the detected profile tier into compute (+ cleanup) | Brief *(DONE 2026-06-23)* |
 | [`PROFILE-UNIFY-BRIEF.md`](briefs/PROFILE-UNIFY-BRIEF.md) | Profile unification build brief | Brief *(DONE 2026-08-03)* |
 | [`MUSE-HUNT-RECORD-2026-11-08-BRIEF.md`](briefs/MUSE-HUNT-RECORD-2026-11-08-BRIEF.md) | **Every Muse hunt finding from 2026-11-07/08 and its state on main.** | Brief *(DONE)* |
+| [`DEX-SUITE-EXTERNAL-REVIEW-v2.md`](audits/DEX-SUITE-EXTERNAL-REVIEW-v2.md) | The second independent review of the suite, read against the source (2026-06-21) | Audit *(record 2026-06-21)* |
+| [`JSON-EXPORT-AUDIT.md`](audits/JSON-EXPORT-AUDIT.md) | Null against 0, the Clock Contract and schema cohesion in the JSON export of each node (2026-06-21) | Audit *(record 2026-06-21)* |
+| [`CHANGESETS-AND-V2.15.0-FOLD-2026-09-25.md`](audits/CHANGESETS-AND-V2.15.0-FOLD-2026-09-25.md) | The 12 pending changesets and the 61 that release v2.15.0 folded, each checked against its PR | Audit *(record 2026-09-25)* |
+| [`CLOSURE-MECHANISM-CHECK-2026-09-25.md`](audits/CLOSURE-MECHANISM-CHECK-2026-09-25.md) | The 37 residue closures marked "addressed elsewhere": 33 confirmed, 1 unconfirmed, 3 not decidable | Audit *(record 2026-09-25)* |
+| [`DONE-DATE-PROVENANCE-2026-09-25.md`](audits/DONE-DATE-PROVENANCE-2026-09-25.md) | The DONE dates of 63 brief headers against the commits that wrote them: all 63 agree within a day | Audit *(record 2026-09-25)* |
+| [`PARKED-BLOCKERS-REVERIFY-2026-09-25.md`](audits/PARKED-BLOCKERS-REVERIFY-2026-09-25.md) | The blockers of 24 parked brief items on `origin/main`: 8 met, 5 unmet, 11 not decidable | Audit *(record 2026-09-25)* |
+| [`UI-FIXES-NOTE-2026-06-22.md`](docs/UI-FIXES-NOTE-2026-06-22.md) | The dashboard fixes of 2026-06-22 for each app, and the guard on the cross-night σ | Record *(2026-06-22)* |
 
 ---
 
@@ -793,6 +802,8 @@ first — this index maps the ~60 *markdown* docs; the block below surfaces the 
 | [`PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md`](briefs/PRE-STATEMENT-STAMPS-2026-12-09-BRIEF.md) | **Time stamps that a reader can check, for pre-statements and their results.** Two RFC 3161 services and an OpenTimestamps proof, ported from Klimbat; builds with the next Tepna pre-statement | Brief *(DONE)* |
 | [`LAPAT-OXYDEX-PORT-2026-12-18-BRIEF.md`](briefs/LAPAT-OXYDEX-PORT-2026-12-18-BRIEF.md) | **Lapat's published apnoea estimate (arm A2a) as a new OxyDex export field.** OxyDex already holds the detector; one ungated 3 % term, one formula, one parity test | Brief *(DONE)* |
 | [`pre-statements/README.md`](pre-statements/README.md) | **Pre-statements and their results.** The order (write, stamp, commit, then read), the three time stamps, the check commands and what a stamp does not prove; tool `tools/pre-statement-stamp.mjs` | Reference |
+| [`INTEGRATOR-TCH-REALDATA-VALIDATION-2026-07-06.md`](docs/INTEGRATOR-TCH-REALDATA-VALIDATION-2026-07-06.md) | The first real-data check of the three-cornered hat in the Integrator, on nights with O2Ring, H10 and Verity Sense | Reference (evidence) |
+| [`RERUN-RESULTS.md`](papers/RERUN-RESULTS.md) | The log of the paper re-runs, with the corrections and withdrawals that each one caused | Reference (record) |
 
 ---
 

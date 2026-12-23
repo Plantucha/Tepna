@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-23 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. Neither study has a stamped pre-statement on main, and neither tool has read a real record) · **Created:** 2026-12-22
+**Status:** IN-PROGRESS — 2026-12-23 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. Neither study has a stamped pre-statement on main, and neither tool has read a real record. Round 2 of study 2 is read, #8524) · **Created:** 2026-12-22
 
 # The study series after studies 1 to 3: names, order, sessions and the home of each part
 
@@ -85,7 +85,10 @@ A variant of a closed idea is a new idea with new lines.
 
 ## The order
 
-1. Study 2, round 2: stamp, tool hash, one run, report.
+1. Study 2, round 2: stamp, tool hash, one run, report. **Read on 2026-12-23** (#8524). The median of
+   the epoch rates met all six lines, on the same 81 records as round 1. So the result supports a code
+   change and no higher grade. That change of `freq.respRate` is a different unit, and it is not on main.
+   The result is `pre-statements/2026-12-22-ppgdex-resp-rate-round-2.result.md`.
 2. Modrat: repair of the dip-slope fault, pre-statement, stamp, tool, one run, report.
 3. Vrtet: the licence and sensor-site check. A pre-statement follows only if one set passes.
 4. Bodovat: one sheet for each of the 10 scores, then the ruling of the owner.
