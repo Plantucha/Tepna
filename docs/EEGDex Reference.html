@@ -384,7 +384,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       <div class="data-pill"><span class="data-dot"></span> Reference Guide</div>
       <div class="sidebar-data-info">
         EEGDex v0.1.0 · cards generated from eegdex.manifest.json · page shell authored<br>
-        27 metrics · 3 sections
+        26 metrics · 3 sections
       </div>
     </div>
   </div>
@@ -397,14 +397,14 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <h1 class="ph-title">Metrics, Formulas &amp;<br><span>Normal Values</span></h1>
     <p class="ph-desc">Band-power and sleep-architecture analysis from consumer EEG (Muse). Direct spectral readouts, EEG-staged hypnogram, and derived micro-architecture markers.</p>
     <p class="ph-desc" style="margin-top:8px;font-size:12px;color:var(--text3)">
-      27 metrics total: 13 Core · 11 Advanced · 3 Research
+      26 metrics total: 13 Core · 10 Advanced · 3 Research
     </p>
   </div>
 
   
   <div class="co co-w">
     <span class="co-ic">&#x26A0;&#xFE0F;</span>
-    <div><strong>Important:</strong> EEGDex is a scaffold, not a shipped node — as of 2026-09-20 a DSP module and its selftest exist, but no EEGDex app, bundle or hand-authored registry is built, and the adapter layer routes EEG files to an EEGDSP that resolves to undefined in every shipped bundle. This guide documents the manifest's intended metrics, not measured behaviour. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG. Contact quality gates every downstream metric.</div>
+    <div><strong>Important:</strong> EEGDex is a shipped node: as of 2026-12-23 the app, the bundle and the registry exist. The stage series comes from a fitted model over one EEG channel. The node does not compute three metrics of this guide (% Contact, FAA and Calm), and each of these cards says so. Consumer dry-electrode EEG (4-channel Muse) has higher artifact rates and lower spatial resolution than clinical PSG.</div>
   </div>
 
   
@@ -416,7 +416,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       <line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
     </svg>
     Quick Jump Index
-    <span class="qj-count">27 metrics · 3 sections</span>
+    <span class="qj-count">26 metrics · 3 sections</span>
     <svg class="qj-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
       <polyline points="6 9 12 15 18 9"/>
     </svg>
@@ -498,7 +498,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">mean(all-channel contact ≥ threshold)</div>
+      <div class="ft">Not computed (reason: no-contact-sidecar). Intended formula: mean(all-channel contact ≥ threshold)</div>
       
     </div>
     
@@ -509,14 +509,14 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="mh">
       <div class="mi">
         <span class="ma">% Analyzable</span>
-        <span class="mf">Fraction of the recording usable after artifact rejection</span>
+        <span class="mf">Share of the epochs to which the stager gave a stage</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">1 − artifactRejectedFraction</div>
+      <div class="ft">100 × epochs with a stage / all epochs. The number is the share of epochs with a stage. It is not the share left after artifact rejection.</div>
       
     </div>
     
@@ -719,7 +719,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="mh">
       <div class="mi">
         <span class="ma">Spindles</span>
-        <span class="mf">Sleep-spindle count per minute of staged N2 and N3</span>
+        <span class="mf">Sleep-spindle count per minute of staged light and deep sleep</span>
       </div>
       <span class="mt tr">Research</span>
     </div>
@@ -744,7 +744,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">ln(αAF8) − ln(αAF7)</div>
+      <div class="ft">Not computed (reason: single-channel-ingest). Intended formula: ln(αAF8) − ln(αAF7)</div>
       
     </div>
     
@@ -762,7 +762,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">weighted blend of α/θ, β suppression, and stability</div>
+      <div class="ft">Not computed (reason: depends-on-refused-inputs). Intended: a weighted blend of α/θ, β suppression, and stability, with no weights defined</div>
       
     </div>
     
@@ -773,14 +773,14 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="mh">
       <div class="mi">
         <span class="ma">Hypnogram</span>
-        <span class="mf">Per-epoch sleep-stage series scored from one EEG channel</span>
+        <span class="mf">Per-epoch stage series from the fitted stage formula over one EEG channel</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">stageEpoch(bands) per 30 s epoch, median-smoothed</div>
+      <div class="ft">35 feature columns per 30 s epoch, evaluated by the coefficients of the model file the page carries or the reader drops</div>
       
     </div>
     
@@ -791,14 +791,14 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="mh">
       <div class="mi">
         <span class="ma">TST</span>
-        <span class="mf">Hours of epochs scored N1, N2, N3 or REM</span>
+        <span class="mf">Hours of epochs scored light, deep or REM</span>
       </div>
       <span class="mt tc">Core</span>
     </div>
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">30 s × (N1 + N2 + N3 + REM) / 3600</div>
+      <div class="ft">30 s × (light + deep + REM) / 3600</div>
       
     </div>
     
