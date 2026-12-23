@@ -350,7 +350,7 @@ def test_F2_the_default_wiring_builds_the_psftp_and_bleak_clients_for_the_adapte
     class _Ps(_FakeFs):
         def __init__(self, address, adapter=None):
             super().__init__()
-            built["ps"] = (address, adapter)
+            built.setdefault("ps", []).append((address, adapter))
 
     class _Bleak(_FakeClient):
         def __init__(self, address, **kw):
@@ -361,8 +361,15 @@ def test_F2_the_default_wiring_builds_the_psftp_and_bleak_clients_for_the_adapte
     monkeypatch.setitem(sys.modules, "bleak", types.SimpleNamespace(BleakClient=_Bleak))
     _run(probe.probe("AA:BB", "hci1"))
     _run(probe.probe("CC:DD"))
-    assert built["ps"] == ("CC:DD", None)
+    assert built["ps"] == [("AA:BB", "hci1"), ("CC:DD", None)]
     assert built["bleak"] == [("AA:BB", {"bluez": {"adapter": "hci1"}}), ("CC:DD", {"bluez": {}})]
+    # One injected transport leaves the other to be built.
+    built.clear()
+    _run(probe.probe("AA:BB", "hci1", _fs=_FakeFs))
+    assert list(built) == ["bleak"]
+    built.clear()
+    _run(probe.probe("AA:BB", "hci1", _client=_FakeClient))
+    assert list(built) == ["ps"]
 
 
 def test_a_session_whose_files_have_no_size_is_still_a_session():
@@ -397,3 +404,18 @@ def test_U36_4_PLANT_the_zone_of_the_host_is_not_a_clock_error(monkeypatch, tz, 
         time.tzset()
     assert abs(out["clock_offset_sec"]) < 5
     assert out["host_utc_offset_sec"] == zone_sec
+
+
+def test_the_zone_offset_is_the_one_of_the_same_moment_as_the_host_time(monkeypatch):
+    """The offset of a zone changes with the date, so it is read at the published host time."""
+    asked = []
+    real = time.localtime
+    monkeypatch.setattr(probe.time, "localtime", lambda at=None: asked.append(at) or real(at))
+    out = _run(probe.probe("AA:BB", None, _fs=_FakeFs, _client=_FakeClient))
+    host = _dt.datetime.fromisoformat(out["host_time_utc"]).replace(tzinfo=_dt.timezone.utc)
+    assert asked == [host.timestamp()]
+
+
+def test_a_firmware_string_with_a_byte_that_is_not_text_is_still_shown():
+    out = _run(probe.probe("AA:BB", None, _fs=_FakeFs, _client=lambda: _FakeClient(fw=b"3.0.16\xff")))
+    assert out["firmware"] == "3.0.16\ufffd" and "firmware_error" not in out

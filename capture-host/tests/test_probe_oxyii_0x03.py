@@ -1307,6 +1307,16 @@ def test_u36_1_the_gap_limit_is_one_and_a_half_periods():
 def test_u36_1_a_log_of_one_reply_has_no_period_and_no_loss():
     for samples in ([], _s([25])):
         assert probe.losses_before(samples) == ([0] * len(samples), None)
+        assert probe.summarise(samples)["replies_missed"] == 0
+
+
+def test_u36_1_an_interval_of_exactly_the_limit_is_no_loss_and_the_count_starts_at_zero():
+    samples = [{**row, "t": t} for row, t in zip(_s([25] * 4), (0.0, 1.0, 2.0, 2.0 + probe.GAP_PERIODS))]
+    assert probe.losses_before(samples) == ([0, 0, 0, 0], 1.0)
+
+
+def test_u36_1_the_reply_period_is_published_to_a_tenth_of_a_millisecond():
+    assert probe.summarise(_s([25] * 3, dt=0.123456))["reply_period_s"] == 0.1235
 
 
 def test_u36_1_the_run_publishes_the_polls_and_the_bytes_that_did_not_decode(monkeypatch):
