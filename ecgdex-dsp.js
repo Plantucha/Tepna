@@ -7218,6 +7218,10 @@
      Three conditions, all necessary — the shape `PATAlign.findAnchors` uses, for the same reason: a
      bare threshold fires repeatedly across one long turn, and every extra hit on the SAME movement is
      a correlated vote, not an independent one. */
+  /* The movement-onset threshold (rule and lines posted before the runs, board #20220 and #21476). */
+  const ONSET_TRIM_PASSES = 3;
+  const ONSET_MEDIAN_FACTOR = 8;
+  const ONSET_FLOOR_MG = 8;
   function _movementOnsets(grid, dtSec, opts) {
     opts = opts || {};
     const kSigma = opts.sigma != null ? opts.sigma : 3;
@@ -7242,28 +7246,36 @@
        a positive threshold. A coverage array of the wrong length reads as UNKNOWN coverage, and the
        null diagnostics below say so. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
-    let m = 0;
+    const cells = new Float64Array(n);
     let nStat = 0;
-    for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
-      m += grid[i];
-      nStat++;
+    for (let i = 0; i < n; i++) if (!cov || cov[i]) cells[nStat++] = grid[i];
+    const seen = cells.subarray(0, nStat);
+    /* mean + k·SD, and never the MAD. A MAD-based threshold was tried and REJECTED: MAD tracks the
+       quiet baseline, which on a differenced (jerk) grid is almost zero, so the threshold collapses and
+       the detector fired 713 times in one night instead of 29. The tail this distribution carries is
+       the SIGNAL, and a threshold that ignores it is not robust, it is blind.
+       One strong movement must not own that tail. On made-up nights of 8 h, one get-up 20 times as
+       strong as the others lifted a single mean + 3·SD above 80 of 81 planted movements. So the sum runs
+       again with each cell cut at the last threshold. One hour of strong movement still hides the rest.
+       A still night has no tail, and noise crosses its own mean + 3·SD: 229 to 572 onsets with no
+       movement at all. Two floors stop that. One is a multiple of the median cell. The other is
+       `opts.floor` in the unit of the grid, for a still sensor whose median cell is 0. */
+    let thr = Infinity;
+    for (let pass = 0; pass <= ONSET_TRIM_PASSES; pass++) {
+      let m = 0;
+      for (const x of seen) m += Math.min(x, thr);
+      m /= nStat || 1;
+      let v = 0;
+      for (const x of seen) {
+        const d = Math.min(x, thr) - m;
+        v += d * d;
+      }
+      thr = m + kSigma * (Math.sqrt(v / (nStat || 1)) || 1);
     }
-    m = nStat ? m / nStat : 0;
-    /* mean + k·SD. A MAD-based threshold was tried and REJECTED: MAD tracks the quiet baseline, which
-       on a differenced (jerk) grid is almost zero, so the threshold collapses and the detector fired
-       713 times in one night instead of 29. The tail this distribution carries is the SIGNAL, and a
-       threshold that ignores it is not robust, it is blind. */
-    let v = 0;
-    for (let i = 0; i < n; i++) {
-      if (cov && !cov[i]) continue;
-      const d = grid[i] - m;
-      v += d * d;
-    }
-    const sd = (nStat ? Math.sqrt(v / nStat) : 0) || 1;
-    const thr = m + kSigma * sd;
-    const out = [];
-    let last = -Infinity;
+    seen.sort();
+    if (nStat) thr = Math.max(thr, ONSET_MEDIAN_FACTOR * seen[nStat >> 1]);
+    if (opts.floor != null) thr = Math.max(thr, opts.floor);
+    const found = [];
     let nRefused = 0;
     for (let c = 0; c < n; c++) {
       if (grid[c] < thr) continue;
@@ -7277,17 +7289,21 @@
         if (cov && k >= 0 && k < n && !cov[k]) windowKnown = false;
       }
       if (!isMax) continue;
-      /* A refusal must never SUPPRESS, so it runs before the 30 s gap test and leaves `last` alone.
+      /* A refusal must never SUPPRESS, so it runs before the 30 s gap test and never enters `found`.
          A candidate nobody can prove is not an onset, and it must not hide the next real one. */
       if (!windowKnown) {
         nRefused++;
         continue;
       }
-      const sec = c * dtSec;
-      if (sec - last < minGapSec) continue;
-      out.push(sec);
-      last = sec;
+      found.push(c);
     }
+    /* Inside the 30 s gap the STRONGEST candidate stands. With the first one kept, a weak movement hid
+       the strong one behind it, and the time of the fiducial moved to the weaker peak. Equal peaks
+       keep the earlier one. */
+    found.sort((a, b) => grid[b] - grid[a] || a - b);
+    const out = [];
+    for (const c of found) if (!out.some((s) => Math.abs(c * dtSec - s) < minGapSec)) out.push(c * dtSec);
+    out.sort((a, b) => a - b);
     /* Unconditional, and `null` when nobody looked — the same rule and the same reason as
        `_nonFiniteDropped` in this file. A reader must tell "no candidate was refused" from "this call
        carried no coverage", and a key that appears only when non-zero cannot. */
@@ -7347,7 +7363,7 @@
         if (d > _mvGrid[g]) _mvGrid[g] = d;
       }
     }
-    const movementOnsets = _movementOnsets(_mvGrid, _mvDt, { covered: _mvCov });
+    const movementOnsets = _movementOnsets(_mvGrid, _mvDt, { covered: _mvCov, floor: ONSET_FLOOR_MG });
 
     const rracc = _rraccEpochs(vm, fs, off);
     const hi = rracc.filter((e) => e.conf === 'high'),

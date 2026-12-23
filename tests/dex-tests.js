@@ -44947,6 +44947,173 @@
       T.eq('two movements inside the minimum gap collapse to one', pOn(close, dt, {}).length, 1);
     });
 
+    /* THE THRESHOLD WAS THE NIGHT'S OWN MEAN AND SD, SO ONE GET-UP HID EVERY OTHER MOVEMENT. The
+       statistics now read cells clipped at the last threshold, a multiple of the median keeps a night
+       without movement empty, and the caller gives a floor in its own unit. Inside the 30 s gap the
+       strongest candidate stands. Each leg runs both copies. */
+    group('Movement onsets: the threshold survives a get-up, and the strongest candidate stands', 'ecgdex-dsp · ppgdex-dsp · movement-onset-threshold', function (T) {
+      var P = env.PPGDSP,
+        E = env.ECGDSP;
+      var fns = [
+        ['PpgDex', P && P.movementOnsets],
+        ['ECGDex', E && E.movementOnsets]
+      ];
+      T.ok(
+        'both nodes export a movement-onset detector',
+        fns.every(function (x) {
+          return typeof x[1] === 'function';
+        })
+      );
+      if (typeof fns[0][1] !== 'function' || typeof fns[1][1] !== 'function') return;
+      var dt = 0.25,
+        n = (4 * 3600) / dt;
+      /* Low noise with no period near the ±5 s window, from a fixed generator. */
+      var night = function (amp) {
+        var g = new Float64Array(n),
+          x = 12345;
+        for (var i = 0; i < n; i++) {
+          x = (x * 1103515245 + 12345) % 2147483648;
+          g[i] = (amp * x) / 2147483648;
+        }
+        return g;
+      };
+      var put = function (g, list) {
+        list.forEach(function (p) {
+          g[Math.round(p[0] / dt)] = p[1];
+        });
+        return g;
+      };
+      var S = env.sources || {};
+      var num = function (file, name) {
+        var m = new RegExp('const ' + name + ' = ([0-9.]+);').exec(S[file] || '');
+        return m ? Number(m[1]) : null;
+      };
+      ['ONSET_TRIM_PASSES', 'ONSET_MEDIAN_FACTOR', 'ONSET_FLOOR_MG'].forEach(function (name) {
+        var e = num('ecgdex-dsp.js', name),
+          p = num('ppgdex-dsp.js', name);
+        T.ok('both sources declare ' + name, e !== null && p !== null, e + ' / ' + p);
+        T.eq('PARITY — one value of ' + name + ' in the two nodes', p, e);
+      });
+      var turns = [
+        [600, 1],
+        [1800, 1],
+        [4500, 1],
+        [9000, 1]
+      ];
+      fns.forEach(function (x) {
+        var who = x[0] + ' — ',
+          on = x[1];
+        var at = function (g, o) {
+          return JSON.stringify(Array.from(on(g, dt, o || {})));
+        };
+        var up = put(night(0.01), turns);
+        for (var k = 0; k < 60 / dt; k++) up[Math.round(12000 / dt) + k] = 20 - k * 0.01;
+        T.eq(who + 'a 60 s get-up at 20 times the size hides no turn', at(up), '[600,1800,4500,9000,12000]');
+        /* Uniform noise has no tail, so the clipped statistics alone keep it empty. A half-normal night
+           has one, and only the multiple of the median refuses its largest cells. */
+        var tail = night(1);
+        for (var z = 0; z < n; z++) tail[z] = Math.abs(Math.sqrt(-2 * Math.log(tail[z] || 0.5)) * Math.cos(2 * Math.PI * tail[(z + 7919) % n]));
+        T.eq(who + 'a night with noise only yields no onset', at(tail), '[]');
+        T.eq(who + 'the floor refuses a turn under it', at(put(night(0.01), turns), { floor: 1.5 }), '[]');
+        T.eq(who + '…and keeps a turn over it', at(put(night(0.01), turns), { floor: 0.5 }), '[600,1800,4500,9000]');
+        T.eq(
+          who + 'inside the 30 s gap the stronger candidate stands, also when it comes second',
+          at(
+            put(night(0.01), [
+              [1000, 2],
+              [1010, 5]
+            ])
+          ),
+          '[1010]'
+        );
+        T.eq(
+          who + '…and equal candidates keep the earlier one',
+          at(
+            put(night(0.01), [
+              [1000, 5],
+              [1010, 5]
+            ])
+          ),
+          '[1000]'
+        );
+        T.eq(
+          who + 'a candidate that lost to a stronger one suppresses nothing, and the output is in time order',
+          at(
+            put(night(0.01), [
+              [1000, 3],
+              [1020, 4],
+              [1040, 5],
+              [3000, 9]
+            ])
+          ),
+          '[1000,1040,3000]'
+        );
+        /* A LOWER THRESHOLD REMOVES NO ONSET. That is what "strongest first" buys, by construction: the
+           candidates over the higher bar are taken before any weaker one. With "first wins", a weak
+           candidate that the lower bar admits pushes out the strong one behind it. */
+        var crowd = night(0.01),
+          size = night(1);
+        for (var q = 40; q < n - 40; q += 30) if (size[q] < 0.5) crowd[q] = 0.1 + size[(q * 7) % n];
+        var low = on(crowd, dt, { floor: 0.15 }),
+          high = on(crowd, dt, { floor: 0.6 });
+        T.ok(who + 'the crowded night has onsets at both thresholds', high.length > 20 && low.length > high.length, high.length + ' / ' + low.length);
+        T.eq(
+          who + 'each onset at the higher threshold is in the list at the lower one',
+          high.filter(function (sec) {
+            return low.indexOf(sec) === -1;
+          }).length,
+          0
+        );
+      });
+      /* THE CALL SITES. A leg over a helper does not pin its caller, and the floor is an argument. The
+         same turns at 6 mg and at 12 mg go through the two public paths; the floor is 8 mg. */
+      var T0 = Date.UTC(2026, 0, 1, 22, 0, 0),
+        at3 = [100, 250, 400];
+      var chest = function (mg) {
+        var rows = [];
+        for (var i = 0; i < 4 * 600; i++) rows.push({ x: 0, y: 0, z: 1000 + 0.1 * ((i * 7919) % 13), tsMs: T0 + i * 250 });
+        /* A step, so that each movement is one jerk. A one-sample spike is two, up and down. */
+        at3.forEach(function (sec, k) {
+          for (var i = sec * 4; i < rows.length; i++) rows[i].z += k % 2 ? -mg : mg;
+        });
+        var x = E.accExtras(rows, 4, T0, 600, [], []);
+        return JSON.stringify(Array.from(x.movementOnsets));
+      };
+      T.eq('ECGDex accExtras — a 12 mg jerk is an onset', chest(12), '[100,250,400]');
+      T.eq('ECGDex accExtras — a 6 mg jerk is under the floor', chest(6), '[]');
+      var arm = function (mg) {
+        var g = new Float64Array(2400);
+        for (var i = 0; i < g.length; i++) g[i] = (0.1 * ((i * 7919) % 13)) / 13 / 120;
+        at3.forEach(function (sec) {
+          g[sec * 4] = mg / 120;
+        });
+        var motion = {
+          hasData: true,
+          grid: g,
+          onsetGrid: g,
+          dt: 0.25,
+          motionAtSec: function () {
+            return 0;
+          },
+          motionCoveredAtSec: function () {
+            return true;
+          }
+        };
+        var ev = P.buildEvents({ epochs: [], t0Ms: T0, motion: motion, det: { peaks: [] }, sqi: null, peakSec: [] });
+        return JSON.stringify(
+          ev
+            .filter(function (e) {
+              return e.impulse === 'movement_onset';
+            })
+            .map(function (e) {
+              return (e.tMs - T0) / 1000;
+            })
+        );
+      };
+      T.eq('PpgDex buildEvents — a 12 mg jerk is an onset', arm(12), '[100,250,400]');
+      T.eq('PpgDex buildEvents — a 6 mg jerk is under the floor', arm(6), '[]');
+    });
+
     /* ∅ A COVERAGE GAP IS NOT STILLNESS, AND THE LOCAL-MAXIMUM TEST READ IT AS STILLNESS. Both twins
        now take `opts.covered`, one flag per grid cell, and the owner's 2026-09-17 ruling splits the
        two harms. A gap INSIDE a candidate's ±5 s window is a discontinuity, so the candidate refuses.
@@ -45009,12 +45176,13 @@
       T.eq('…and the refusal is still counted', kept._refusedUncovered, 1);
 
       /* 5 · THE STATISTICS HALF. 360 unrecorded QUIET cells dilute the all-cell SD, so a middling cell
-         clears the diluted bar and fails the covered one. Measured: 0.6960 against 0.7558. */
+         clears the diluted bar and fails the covered one. Measured with the trimmed threshold:
+         0.00187 against 0.00259. (Before the trim passes the pair was 0.6960 against 0.7558.) */
       var mid = new Float64Array(n);
       planted.forEach(function (c) {
         mid[c] = 5;
       });
-      mid[1200] = 0.72;
+      mid[1200] = 0.0022;
       var quietGap = new Uint8Array(n);
       for (var q = 0; q < n; q++) quietGap[q] = q >= 2000 && q < 2360 ? 0 : 1;
       T.eq('the diluted all-cell threshold admits a middling cell', pOn(mid, dt, {}).length, planted.length + 1);
