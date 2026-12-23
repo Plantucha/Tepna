@@ -242,3 +242,40 @@ def test_the_age_is_read_against_the_wall_clock_when_no_reference_is_given(tmp_p
     f.write_text(json.dumps({"rows": [_row(at=_dt.datetime.now().isoformat(timespec="seconds"))]}))
     out = heap_series.read_heap_series(str(f))
     assert out["file"]["ageHours"] is not None and abs(out["file"]["ageHours"]) < 0.1
+
+
+def test_the_series_carries_why_a_run_ended_early():
+    """A short series and a run that stopped itself look the same without this. An older file never said."""
+    halt = {"at": "2026-12-23T01:00:00", "reason": "capture-stalls", "limit": 3, "stalls": {"ring": 3}}
+    assert heap_series.series({"rows": [], "stopped": halt})["stopped"] == halt
+    assert heap_series.series({"rows": []})["stopped"] is None
+    assert heap_series.series({})["stopped"] is None
+
+
+def test_the_series_carries_the_planned_count_and_never_a_guess(tmp_path):
+    """Rows short of the plan with no `stopped` is an open run or a daemon stop. An older file never said
+    how many it planned, and a file nobody could read did not either: each is None, not the row count."""
+    assert heap_series.series({"rows": [_row()], "snapshots_planned": 4})["snapshotsPlanned"] == 4
+    assert heap_series.series({"rows": [_row()]})["snapshotsPlanned"] is None
+    assert heap_series.series({})["snapshotsPlanned"] is None
+    assert heap_series.read_heap_series(str(tmp_path / "absent.json"))["snapshotsPlanned"] is None
+
+
+def test_a_file_nobody_could_read_gives_the_whole_shape_of_a_series(tmp_path):
+    """A consumer looks each key up, so a renamed key reads as an absent figure on this path alone."""
+    path = str(tmp_path / "absent.json")
+    out = heap_series.read_heap_series(path)
+    reason = out["file"]["reason"]
+    assert reason.startswith("no probe file at this path")
+    assert out == {
+        "schema": heap_series.SCHEMA,
+        "shapes": heap_series.SHAPES,
+        "points": None,
+        "rates": None,
+        "rowsUnreadable": None,
+        "stopped": None,
+        "snapshotsPlanned": None,
+        "reason": reason,
+        "file": {"state": "absent", "path": path, "reason": reason, "lastRunTMs": None, "ageHours": None},
+    }
+    assert set(heap_series.series({})) == set(out) - {"file"}
