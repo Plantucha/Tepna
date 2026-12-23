@@ -22,6 +22,11 @@ def test_night_key_accepts_the_shapes_that_actually_occur():
     assert ci.night_key("2026-08-27 22:14") == "20260827"
 
 
+def test_a_14_digit_run_with_a_bad_clock_does_not_end_the_search():
+    """The run is passed over, and the whole run of 8 after it still gives the night."""
+    assert ci.night_key("20260827996100_20260828") == "20260828"
+
+
 def test_a_DIGIT_BEARING_PREFIX_does_not_corrupt_the_night():
     """⚠️ REGRESSION PAIR — each half alone is satisfied by a version that breaks the other, which is
     exactly what happened.
@@ -312,7 +317,7 @@ def test_night_key_refuses_a_day_its_month_does_not_have():
 def test_M9_F17_a_second_run_of_digits_in_the_same_value_is_scanned():
     assert ci.night_key("12_34_20260827") == "20260827"
     assert ci.night_key("x2026082") is None
-    assert ci.night_key("1220260827") == "20260827"
+    assert ci.night_key("1220260827") is None, "a run of 10 digits is not a date (board #19387, U25-3)"
 
 
 def test_M9_F18_the_journal_line_keys_are_these_names():
@@ -353,3 +358,28 @@ def test_an_undiagnosable_record_names_each_source_presence_separately():
     rec = r["records"][0]
     assert rec["state"] == "NOT-DIAGNOSABLE"
     assert (rec["in_spool"], rec["in_envelope"], rec["on_card"]) == (True, False, True)
+
+
+# ── a date only from a whole run or an ISO head (board #19387, U25-3) ────────────────────────────
+def test_night_key_reads_no_date_out_of_digits_that_are_not_a_date():
+    assert ci.night_key("1999-12-20T20:01:01") is None, "the window read 20200101 across date and time"
+    assert ci.night_key("120260827") is None, "a run of 9 digits"
+    assert ci.night_key("202608272214") is None, "a run of 12 digits"
+    assert ci.night_key("1766441000.20260101") is None, "the fraction of an epoch"
+    assert ci.night_key("12026-08-27") is None and ci.night_key("2026-08-271") is None
+
+
+def test_night_key_reads_a_whole_run_of_8_or_14_digits_and_an_iso_head():
+    assert ci.night_key("x.20260827.edf") == "20260827", "a dot after a letter is not a decimal point"
+    assert ci.night_key("20260827221405") == "20260827"
+    assert ci.night_key("20260827235959") == "20260827"
+    assert ci.night_key("AS11_20260827221405_BRP") == "20260827"
+    assert ci.night_key("1999-12-20 2026-08-27") == "20260827", "the second ISO head is read"
+    assert ci.night_key("20261327 2026-08-27") == "20260827", "a run that is no date does not end the scan"
+
+
+def test_night_key_refuses_a_run_of_14_digits_that_is_not_a_stamp():
+    for bad in ("20260827240000", "20260827236000", "20260827235960", "20261327120000"):
+        assert ci.night_key(bad) is None, bad
+    for ok in ("20260827230000", "20260827005900", "20260827000059"):
+        assert ci.night_key(ok) == "20260827", ok
