@@ -2405,7 +2405,7 @@
     RR_SLOWER_MARGIN = 0.6;
 
   // the reasons of an estimator that ran; the zero-crossing rate does not stand in for any of them
-  var RR_REFUSALS = ['no-periodicity', 'slower-period', 'low-confidence'];
+  var RR_REFUSALS = ['no-periodicity', 'slower-period', 'low-confidence', 'resample-failed'];
 
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
@@ -3161,7 +3161,7 @@
     // spectral estimate scores 1.01. The zero-crossing count is RETAINED as
     // `nBreaths` for back-compat and as the effort-waveform sanity check, but it is
     // no longer the reported rate. Falls back to the legacy rate if the spectral
-    // path cannot run (too few samples, unstamped rows).
+    // path cannot run (a span shorter than one window).
     var spec = respiratoryRate(chestRows, t0Ms, unit, { effortMeasure: m });
     var legacyRate = null;
     if (isFinite(rate)) legacyRate = Math.round(rate * 10) / 10;
@@ -3199,8 +3199,9 @@
       method = null;
       rateReason = 'no-respiratory-effort';
     }
-    /* The zero-crossing rate is the fallback of an estimator that could not run. This one ran, and it found no
-       periodic breathing, so a count of crossings is not a rate either: noise crosses zero 18 times a minute. */
+    /* A count of crossings is not a rate when the estimator ran and refused: noise crosses zero 18 times a
+       minute. Nor is it one when too few rows have a stamp (`resample-failed`). A span shorter than one
+       window is the one case where it still stands in. */
     var refused = !noEffort && RR_REFUSALS.indexOf(spec.reason) >= 0;
     if (refused) {
       outRate = null;
@@ -3217,7 +3218,7 @@
        rate. That is a measured 0 of N, so it stays beside the null rate. */
     var rateCov = null,
       rateCovReason = null;
-    if ((spec.hasData || refused) && !noEffort) {
+    if ((spec.hasData || (refused && spec.series)) && !noEffort) {
       if (spec.coverage != null) rateCov = Math.round(spec.coverage * 1e3) / 1e3;
       else rateCovReason = spec.coverageReason || 'no-recorded-window';
     } else rateCovReason = noEffort ? 'no-respiratory-effort' : 'no-rate-series';
@@ -3232,7 +3233,7 @@
       cadenceSec: EFFORT_CAD_SEC,
       floorG: EFFORT_FLOOR_G,
       // ── added 2026-07-21 (additive; every field above is unchanged) ──
-      rateSeries: (spec.hasData || refused) && !noEffort ? spec.series : [],
+      rateSeries: (spec.hasData || (refused && spec.series)) && !noEffort ? spec.series : [],
       rateEpochSec: RR_HOP_SEC,
       rateCoverage: rateCov,
       rateCoverageReason: rateCovReason,

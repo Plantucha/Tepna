@@ -48,7 +48,8 @@
     'no-respiratory-effort': 'no respiratory effort',
     'no-periodicity': 'no periodic breathing in the measured band',
     'slower-period': 'the chest movement repeats more slowly than the measured band',
-    'low-confidence': 'the tracker was not sure of a rate in any window'
+    'low-confidence': 'the tracker was not sure of a rate in any window',
+    'resample-failed': 'too few chest rows have a usable time stamp'
   };
   // The words of one reason token. A token without words prints itself.
   function respWhyWords(token) {

@@ -9,4 +9,6 @@ Slow breathing that is not a sine has a second harmonic. The band-pass removes t
 
 When the tracker ran and kept no window, the rate is null with the reason `low-confidence`. Before, a count of zero crossings replaced it. The card, the multi-night view and the Integrator name both reasons.
 
+When the tracker cannot run because too few rows have a time stamp, the rate is null with the reason `resample-failed`. Before, three crossings in a stream with most stamps absent gave 3 /min.
+
 The cost: a short recording with a confidence just under the limit loses the zero-crossing rate that it had. The limits of the new check come from synthetic signals only. No test measured the share of real windows that it refuses.
