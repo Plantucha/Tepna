@@ -10,7 +10,7 @@ and the two must never be confused (absence contract).
 
 Each tool gets:
   - one concatenated file per input type (header from first file, data rows appended),
-    from EVERY matching file of a night in name order: a reconnect starts a new file
+    from EVERY matching file of a night in start order: a reconnect starts a new file
   - a MANIFEST.json listing contributing nights and null-gap nights, each file read with
     its row count and its leading `#` lines, and each loss with its reason
 
@@ -24,6 +24,7 @@ import contextlib
 import fnmatch
 import json
 import os
+import re
 from bisect import bisect_left
 from typing import Any
 
@@ -238,13 +239,52 @@ def solid_nights(captures_dir: str, max_nights: int = 31) -> list[str]:
     return solid[-max_nights:]
 
 
+#: The device identity and the start stamp in a capture file name: `…_<identity>_<YYYYMMDD_HHMMSS>_<stream>.<ext>`.
+_NAME = re.compile(r"_([^_]+)_(\d{8}_\d{6})_[^_]+$")
+
+
+def _identity_and_start(name: str) -> tuple[str, str]:
+    """`(identity, start stamp)` of a capture file name; two empty strings when the name holds neither."""
+    m = _NAME.search(name)
+    return (m[1], m[2]) if m else ("", "")
+
+
+#: The first cell of a row: `YYYY-MM-DDTHH:MM:SS[.mmm]`, or the O2Ring CSV's `HH:MM:SS DD/MM/YYYY`.
+_ISO_STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?")
+_DMY_STAMP = re.compile(r"(\d\d:\d\d:\d\d) (\d\d)/(\d\d)/(\d{4})")
+
+
+def _row_stamp(line: str, delimiter: str) -> str | None:
+    """The stamp of a row as sortable ISO text, or None when its first cell holds neither format."""
+    cell = line.split(delimiter, 1)[0].strip()
+    if _ISO_STAMP.fullmatch(cell):
+        return cell
+    m = _DMY_STAMP.fullmatch(cell)
+    return f"{m[4]}-{m[3]}-{m[2]}T{m[1]}" if m else None
+
+
+def _overlaps(first: str | None, ended: list[str | None]) -> bool | None:
+    """True when a file starts before the latest end of the files before it. None = a stamp was not readable."""
+    if not ended:
+        return False
+    if first is None:
+        return None
+    known = [end for end in ended if end is not None]
+    if any(first < end for end in known):
+        return True
+    return False if len(known) == len(ended) else None
+
+
 def _find_inputs(night_dir: str, pattern: str) -> list[str]:
-    """Every file in `night_dir` matching `pattern`, in name order (the name carries the start stamp).
+    """Every file in `night_dir` matching `pattern`, in the order of the start stamp in the name.
+
+    Name order alone sorts by device identity first, so a night with a replaced strap came out of time
+    order (Lark #20013 L4). A name with no stamp goes first, and names decide a tie.
 
     U26-1 (Dipper #19455): this returned the first match only. A night with a reconnect holds one file
     for each connection, so the rest of the night was dropped while the manifest said it contributed."""
     try:
-        names = sorted(os.listdir(night_dir))
+        names = sorted(os.listdir(night_dir), key=lambda n: (_identity_and_start(n)[1], n))
     except OSError:
         return []
     return [os.path.join(night_dir, name) for name in names if fnmatch.fnmatch(name, pattern)]
@@ -339,14 +379,21 @@ def stitch_tool(
 
     Returns the manifest dict. For each input pattern, writes one concatenated
     file: header from the first contributing night's file, data rows appended
-    in chronological night order, every matching file of a night in name order.
+    in chronological night order, every matching file of a night in start order.
     Nights with no matching file get a null gap marker row instead of data, and
     so does each night of `not_solid` (the nights without a PASS verdict).
 
     A file that is lost while its night still contributes gets a gap row at its place, and the
-    manifest's `lost` names the file and the reason: `no-file`, `not-solid`, `empty`, `unreadable`
-    or `header-differs`. Rows under another header would be read as the wrong columns, so a file
-    whose column names differ from the first header is a gap and never data.
+    manifest's `lost` names the file and the reason: `no-file`, `not-solid`, `empty`, `no-rows`
+    (column names and no data), `unreadable` or `header-differs`. Rows under another header would be read as the wrong columns, so a file
+    whose column names differ from the first header is a gap and never data. The FIRST file that
+    gives rows sets that header for the whole window, also when it is the odd one: each later file is
+    then `header-differs`, and `lost` names them all.
+
+    `mixed_identity` names each night whose files come from more than one device identity. Its rows are
+    in start order, but they are not one stream. `overlaps` of a file is True when its first row is earlier
+    than the last row of a file before it in that night, so the rows step back in time there. It is
+    None when a stamp could not be read.
 
     🔴 STREAMED, ONE LINE AT A TIME. This read every row of 31 nights into one list before writing:
     the H10 ECG output alone is 2.8 GB of text, so the child's peak was several times that. On vigil
@@ -389,6 +436,7 @@ def stitch_tool(
                     found.extend(_find_inputs(os.path.join(captures_dir, night), pattern))
                     absent = "no-file"
                 before = len(files)
+                ended: list[str | None] = []  # the last stamp of each file of this night
                 for src in found or [None]:
                     mark, held = out.tell(), fmt
                     try:
@@ -403,11 +451,16 @@ def stitch_tool(
                             elif header.split(fmt[0]) != fmt[1]:
                                 raise _LostFile("header-differs")
                             rows = 0
+                            first = last = ""
                             for line in fh:
                                 stripped = line.rstrip("\n")
                                 if stripped:
                                     out.write(stripped + "\n")
                                     rows += 1
+                                    first = first or stripped
+                                    last = stripped
+                            if rows == 0:
+                                raise _LostFile("no-rows")
                     except (OSError, _LostFile) as exc:
                         out.seek(mark)
                         out.truncate()
@@ -418,16 +471,29 @@ def stitch_tool(
                         if fmt is not None:
                             out.write(_gap_row(len(fmt[1]), fmt[0], night))
                         continue
-                    files.append({"night": night, "file": os.path.basename(src), "rows": rows, "comments": comments})
+                    files.append(
+                        {
+                            "night": night,
+                            "file": os.path.basename(src),
+                            "rows": rows,
+                            "comments": comments,
+                            "overlaps": _overlaps(_row_stamp(first, fmt[0]), ended),
+                        }
+                    )
+                    ended.append(_row_stamp(last, fmt[0]))
                 (contributing if len(files) > before else gaps).append(night)
         os.replace(tmp_path, out_path)
 
+        ids: dict[str, set[str]] = {}
+        for entry in files:
+            ids.setdefault(entry["night"], set()).add(_identity_and_start(entry["file"])[0])
         manifest["inputs"][pattern] = {
             "output": out_name,
             "contributing": contributing,
             "gaps": gaps,
             "files": files,
             "lost": lost,
+            "mixed_identity": {night: sorted(found_ids) for night, found_ids in ids.items() if len(found_ids) > 1},
         }
 
     _write_json(key_path, {"sources": sources, "manifest": manifest})
