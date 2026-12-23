@@ -52,8 +52,8 @@ def test_summarise_counts_advertising_and_names_the_advertiser():
     assert s["advertisers"] == {RESMED: 3}
 
 
-def test_data_channel_is_anything_without_the_advertising_access_address():
-    s = ble_sniff.summarise(_pcap(_adv(0x0), b"\xde\xad\xbe\xef" * 4))
+def test_data_channel_is_a_good_crc_without_the_advertising_access_address():
+    s = ble_sniff.summarise(_pcap(_adv(0x0), _nordic(b"\xde\xad\xbe\xef" * 4)))
     assert s["data_channel"] == 1
     assert s["adv_channel"] == 1
 
@@ -134,7 +134,7 @@ def test_truncated_packet_is_refused_not_silently_dropped():
 
 
 def test_verdict_reports_gatt_when_a_data_channel_exists():
-    r = ble_sniff.format_report(ble_sniff.summarise(_pcap(b"\xde\xad" * 8)))
+    r = ble_sniff.format_report(ble_sniff.summarise(_pcap(_nordic(b"\xde\xad" * 8))))
     assert "a connection WAS followed" in r
 
 
@@ -236,12 +236,12 @@ def test_an_access_address_at_offset_zero_is_still_advertising():
 
 
 def test_data_channel_packets_accumulate():
-    s = ble_sniff.summarise(_pcap(b"\xde\xad" * 8, b"\xbe\xef" * 8, b"\xca\xfe" * 8))
+    s = ble_sniff.summarise(_pcap(*(_nordic(b * 8) for b in (b"\xde\xad", b"\xbe\xef", b"\xca\xfe"))))
     assert s["data_channel"] == 3
 
 
 def test_a_data_channel_packet_does_not_end_the_scan():
-    s = ble_sniff.summarise(_pcap(b"\xde\xad" * 8, _adv(0x0), _adv(0x0)))
+    s = ble_sniff.summarise(_pcap(_nordic(b"\xde\xad" * 8), _adv(0x0), _adv(0x0)))
     assert s["data_channel"] == 1
     assert s["adv_channel"] == 2
 
@@ -437,10 +437,37 @@ def test_near_miss_nordic_headers_do_not_claim_the_crc_bit():
         assert s["pdus"] == {0x0: 1}
 
 
-def test_a_record_too_short_for_a_nordic_header_is_counted():
-    s = ble_sniff.summarise(_pcap(b"\x00" * 10))
-    assert s["crc_bad"] == 0
-    assert s["data_channel"] == 1
+def test_a_record_too_short_for_a_nordic_header_is_counted_and_witnesses_nothing():
+    """Three stray bytes were a data-channel packet, and the capture read PASS."""
+    s = ble_sniff.summarise(_pcap(b"\x00" * 10, b"\x00" * 3, _adv(0x0)))
+    assert (s["total"], s["crc_bad"], s["data_channel"], s["adv_channel"]) == (3, 0, 0, 1)
+    assert (s["no_crc_claim"], s["unclassified"]) == (3, 2), "an advertising address still classifies a record"
+    v = ble_sniff.verdict_object(s, "x.pcap")
+    assert v["status"] == "FAIL"
+    assert v["population"] == {"checked": 1, "eligible": 3, "excluded": 2}
+    assert (v["result"]["no_crc_claim"], v["result"]["unclassified"]) == (3, 2)
+    assert "2 record(s) carry no CRC claim and no advertising address" in v["reason"]
+    assert "  no crc claim    : 3 (2 not classified)" in ble_sniff.format_report(s)
+
+
+def test_a_good_crc_record_makes_no_claimless_count():
+    s = ble_sniff.summarise(_pcap(_nordic(_adv(0x0, prefix=b"")), _nordic(b"\xde\xad" * 8), _nordic(b"\x01", flags=0)))
+    assert (s["adv_channel"], s["data_channel"], s["crc_bad"]) == (1, 1, 1)
+    assert (s["no_crc_claim"], s["unclassified"]) == (0, 0)
+    r = ble_sniff.format_report(s)
+    assert "  no crc claim    : 0 (0 not classified)" in r
+    assert "carry no CRC claim" not in ble_sniff.format_report(ble_sniff.summarise(_pcap(_adv(0x0)))), (
+        "a claim-less advertising record is classified, so the headline does not name it"
+    )
+
+
+def test_a_capture_with_no_record_to_classify_is_not_run():
+    v = ble_sniff.verdict_object(ble_sniff.summarise(_pcap(b"\x00" * 3, _nordic(b"\x01", flags=0))), "x.pcap")
+    assert v["status"] == "NOT_RUN"
+    assert v["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
+    assert v["reason"] == (
+        "1 of 2 records failed CRC and 1 carry no CRC claim and no advertising address — nothing was classified"
+    )
 
 
 def test_crc_bad_records_still_extend_the_span():

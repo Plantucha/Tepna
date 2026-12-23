@@ -133,11 +133,14 @@ def crc_ok(pkt: bytes) -> bool | None:
 def summarise(data: bytes, follow: str | None = None) -> dict:
     """Classify every packet. `follow` is a MAC to single out (the device we meant to follow).
 
-    A packet carrying the advertising access address is an advertising-channel PDU; anything else
-    was captured on a data channel, which is where GATT lives. That is the whole discriminator, and
-    it is why `data_channel` is the number to read first.
+    A packet carrying the advertising access address is an advertising-channel PDU; any other record
+    with a GOOD CRC was captured on a data channel, which is where GATT lives. That is the whole
+    discriminator, and it is why `data_channel` is the number to read first.
+
+    A record with neither the address nor a CRC claim is `unclassified`: nothing in it says that it is
+    a radio packet, so it is no witness for a connection. Three stray bytes gave a PASS before.
     """
-    total = adv = data_channel = crc_bad = 0
+    total = adv = data_channel = crc_bad = no_crc_claim = unclassified = 0
     first_ts: float | None = None
     last_ts: float | None = None
     pdus: Counter = Counter()
@@ -152,15 +155,21 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
         # extend it — a corrupted record is still a record in time.
         first_ts = ts if first_ts is None else min(first_ts, ts)
         last_ts = ts if last_ts is None else max(last_ts, ts)
-        if crc_ok(pkt) is False:
+        crc = crc_ok(pkt)
+        if crc is False:
             # A failed CRC means the BYTES are noise — excluding the record from every content
             # counter is the fix for the 262-vs-12 CONNECT_IND over-count. `None` (no nRF header)
-            # is not `False`: a record with no CRC claim is counted, never guessed at.
+            # is not `False`: a record with no CRC claim is counted on its own, never guessed at.
             crc_bad += 1
             continue
+        if crc is None:
+            no_crc_claim += 1
         at = pkt.find(ADV_ACCESS_ADDRESS)
         if at < 0:
-            data_channel += 1
+            if crc is None:
+                unclassified += 1
+            else:
+                data_channel += 1
             continue
         adv += 1
         # Only the PDU-type octet is read, so only its presence is required. Slicing the full
@@ -181,6 +190,8 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
     return {
         "total": total,
         "crc_bad": crc_bad,
+        "no_crc_claim": no_crc_claim,
+        "unclassified": unclassified,
         "first_ts": first_ts,
         "last_ts": last_ts,
         "duration_s": None if first_ts is None or last_ts is None else last_ts - first_ts,
@@ -197,9 +208,10 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
 
 # ── tepna.verdict/1 — the VERDICT line as ONE object (VERDICT-CONTRACT wave 2) ───────────────────
 # The rule is the one `_verdict` has always applied: a data-channel packet is the only witness that a
-# connection was followed, so PASS ⇔ data_channel ≥ 1. The population is the records the capture
-# carried: CRC-bad records are EXCLUDED (their bytes are noise — the 262-vs-12 over-count above),
-# everything else was classified. A capture that classified no record examined nothing: NOT_RUN, never
+# connection was followed, so PASS ⇔ data_channel ≥ 1, and only a record with a good CRC is one. The
+# population is the records the capture carried: CRC-bad records are EXCLUDED (their bytes are noise —
+# the 262-vs-12 over-count above), and so are the records with no CRC claim and no advertising address.
+# Everything else was classified. A capture that classified no record examined nothing: NOT_RUN, never
 # a FAIL that reads like "the ring was silent". That holds for an empty capture AND for one whose every
 # record failed CRC, because both reach `checked: 0` (Shrike BS-1, 2026-11-28).
 VERDICT_GATE = "ble-sniff-follow"
@@ -211,9 +223,20 @@ def verdict_object(s: dict, path: str = "<capture>") -> dict:
     `_verdict` lines are the reason, joined) · NOT_RUN the capture classified zero records."""
     result = {
         k: s[k]
-        for k in ("total", "crc_bad", "adv_channel", "data_channel", "follow", "follow_adv_packets", "follow_connects")
+        for k in (
+            "total",
+            "crc_bad",
+            "no_crc_claim",
+            "unclassified",
+            "adv_channel",
+            "data_channel",
+            "follow",
+            "follow_adv_packets",
+            "follow_connects",
+        )
     }
-    pop = {"checked": s["total"] - s["crc_bad"], "eligible": s["total"], "excluded": s["crc_bad"]}
+    excluded = s["crc_bad"] + s["unclassified"]
+    pop = {"checked": s["total"] - excluded, "eligible": s["total"], "excluded": excluded}
     if pop["checked"] == 0:
         return VD.make(
             gate=VERDICT_GATE,
@@ -223,9 +246,12 @@ def verdict_object(s: dict, path: str = "<capture>") -> dict:
             result=None,
             evidence=["capture-host/ble_sniff.py", path],
             reason=(
-                f"all {s['total']} records failed CRC — nothing was classified"
-                if s["total"]
-                else "the capture carried 0 records — nothing was classified"
+                "the capture carried 0 records — nothing was classified"
+                if not s["total"]
+                else f"all {s['total']} records failed CRC — nothing was classified"
+                if not s["unclassified"]
+                else f"{s['crc_bad']} of {s['total']} records failed CRC and {s['unclassified']} carry no CRC "
+                "claim and no advertising address — nothing was classified"
             ),
             tool="capture-host/ble_sniff.py",
         )
@@ -249,6 +275,8 @@ def verdict_sample() -> dict:
         {
             "total": 3,
             "crc_bad": 1,
+            "no_crc_claim": 0,
+            "unclassified": 0,
             "adv_channel": 1,
             "data_channel": 1,
             "follow": None,
@@ -290,6 +318,10 @@ def _verdict(s: dict) -> list[str]:
     if s["data_channel"]:
         return ["VERDICT: %d data-channel packet(s) — a connection WAS followed; GATT is present." % s["data_channel"]]
     lines = ["VERDICT: 0 data-channel packets — NO connection was followed, so there is no GATT here."]
+    if s["unclassified"]:
+        lines.append(
+            "  %d record(s) carry no CRC claim and no advertising address, so they witness nothing." % s["unclassified"]
+        )
     if s["follow"]:
         if s["follow_connects"]:
             lines.append(
@@ -326,6 +358,7 @@ def format_report(s: dict) -> str:
     out.append("packets           : %d" % s["total"])
     # Stated even at zero: an absent line and a zero are different facts (CLAUDE.md §4b).
     out.append("  crc-bad excluded: %d" % s["crc_bad"])
+    out.append("  no crc claim    : %d (%d not classified)" % (s["no_crc_claim"], s["unclassified"]))
     out.append("  advertising-ch  : %d" % s["adv_channel"])
     out.append("  data-channel    : %d" % s["data_channel"])
     if s["pdus"]:
