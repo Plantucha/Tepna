@@ -69,15 +69,6 @@
     "summary": {
       "ranked": [
         {
-          "key": "recIdx",
-          "label": "Recovery Idx",
-          "value": 0.127,
-          "displayVal": 0.127,
-          "score": 8,
-          "sev": "r",
-          "cat": null
-        },
-        {
           "key": "odi1",
           "label": "ODI-1/hr",
           "value": 39.2,
@@ -87,12 +78,12 @@
           "cat": "spo2"
         },
         {
-          "key": "hypLoad",
-          "label": "Hypoxic Load",
-          "value": 4.971,
-          "displayVal": 4.971,
+          "key": "recIdx",
+          "label": "Recovery Idx",
+          "value": 0.76,
+          "displayVal": 0.76,
           "score": 5,
-          "sev": "w",
+          "sev": "r",
           "cat": null
         },
         {
@@ -278,8 +269,8 @@
         {
           "key": "ssi",
           "label": "Symp Surge",
-          "value": 0.197,
-          "displayVal": 0.197,
+          "value": 0.077,
+          "displayVal": 0.077,
           "score": 0,
           "sev": "g",
           "cat": null
@@ -314,15 +305,6 @@
       ],
       "top5": [
         {
-          "key": "recIdx",
-          "label": "Recovery Idx",
-          "value": 0.127,
-          "displayVal": 0.127,
-          "score": 8,
-          "sev": "r",
-          "cat": null
-        },
-        {
           "key": "odi1",
           "label": "ODI-1/hr",
           "value": 39.2,
@@ -332,12 +314,12 @@
           "cat": "spo2"
         },
         {
-          "key": "hypLoad",
-          "label": "Hypoxic Load",
-          "value": 4.971,
-          "displayVal": 4.971,
+          "key": "recIdx",
+          "label": "Recovery Idx",
+          "value": 0.76,
+          "displayVal": 0.76,
           "score": 5,
-          "sev": "w",
+          "sev": "r",
           "cat": null
         },
         {
@@ -357,14 +339,23 @@
           "score": 3,
           "sev": "w",
           "cat": "spo2"
+        },
+        {
+          "key": "ahiLapatA2a",
+          "label": "AHI Estimate",
+          "value": 6.1,
+          "displayVal": 6.1,
+          "score": 3,
+          "sev": "w",
+          "cat": null
         }
       ],
-      "impression": "Clean night: impaired SpO₂ recovery (idx 0.127), ODI-1/hr 39.2/hr; otherwise stable baseline.",
+      "impression": "Clean night: ODI-1/hr 39.2/hr, impaired SpO₂ recovery (idx 0.76); otherwise stable baseline.",
       "impressionCites": [
-        "Recovery Idx",
-        "ODI-1/hr"
+        "ODI-1/hr",
+        "Recovery Idx"
       ],
-      "overallScore": 5
+      "overallScore": 4
     },
     "odi4": {
       "rate": 1.2,
@@ -407,8 +398,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a118f4278170",
-          "computeHash": "f29f97bd2894"
+          "manifestHash": "1d042cbd70de",
+          "computeHash": "45e80db1ad32"
         },
         "evidence": {
           "envelopeRef": null,
@@ -436,8 +427,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a118f4278170",
-          "computeHash": "f29f97bd2894"
+          "manifestHash": "1d042cbd70de",
+          "computeHash": "45e80db1ad32"
         },
         "evidence": {
           "envelopeRef": null,
@@ -465,8 +456,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a118f4278170",
-          "computeHash": "f29f97bd2894"
+          "manifestHash": "1d042cbd70de",
+          "computeHash": "45e80db1ad32"
         },
         "evidence": {
           "envelopeRef": null,
@@ -494,8 +485,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a118f4278170",
-          "computeHash": "f29f97bd2894"
+          "manifestHash": "1d042cbd70de",
+          "computeHash": "45e80db1ad32"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1082,7 +1073,7 @@
       "hrFlatlines": {
         "flatlineCount": 12,
         "maxFlatlineSec": 47,
-        "flatlineLabel": "Frequent (firmware artifact)",
+        "flatlineLabel": "Occasional",
         "nMeasured": 21694,
         "nTotal": 21694
       },
@@ -1191,7 +1182,8 @@
         "ieiCV": 1.39,
         "ieiLabel": "Too few events for a label (6 of 8)",
         "ieiN": 6,
-        "ieiDurationAbsent": 0
+        "ieiDurationAbsent": 0,
+        "ieiAcrossHole": 0
       },
       "recovCV": {
         "recovSlopeMean": 1.053,
@@ -1441,7 +1433,8 @@
       },
       "slopes": {
         "modl": 93.36,
-        "meanDipSlope": -2,
+        "meanDipSlope": -0.334,
+        "meanDipSlopeN": 7,
         "meanRecSlope": 0.254,
         "meanRecSlopeN": 7,
         "clusteringIdx": 0.57,
@@ -1499,7 +1492,7 @@
         "cdi": 0.25,
         "postDipHrResponse": 0.1,
         "hrDecelRuns": 0,
-        "spo2HrDecouplingPct": 53.2,
+        "spo2HrDecouplingPct": 46.8,
         "intraNightNSI": [
           6,
           5,
@@ -1537,7 +1530,7 @@
         "sampEnLabel": "High (irregular)"
       },
       "ssi": {
-        "ssi": 0.197,
+        "ssi": 0.077,
         "ssiLabel": "Low",
         "ssiBasis": 1
       },
@@ -1551,7 +1544,8 @@
       },
       "hypLoad": {
         "hypoxicLoad": 4.971,
-        "hlLabel": "Moderate",
+        "hlLabel": null,
+        "hlLabelReason": "no-cited-band",
         "hlReason": null,
         "hl_nadirCount": 21,
         "hl_meanDepth": 4.1,
@@ -1562,7 +1556,7 @@
         "vagalLabel": "High"
       },
       "recIdx": {
-        "recoveryIndex": 0.127,
+        "recoveryIndex": 0.76,
         "riLabel": "Slow"
       },
       "sleepP": {
@@ -1572,7 +1566,8 @@
       "breathI": {
         "biCV": 138,
         "biLabel": "Too few events for a label (6 of 8)",
-        "biN": 6
+        "biN": 6,
+        "biAcrossHole": 0
       },
       "oxyCrash": {
         "oxyCrashCount": 3,
@@ -1583,7 +1578,7 @@
         "hrnDipLabel": "Moderate (intra-night)"
       },
       "desatAsym": {
-        "desatAsym": 7.874,
+        "desatAsym": 1.315,
         "asymLabel": "Too few events for a label (7 of 8)",
         "asymN": 7
       }

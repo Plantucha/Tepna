@@ -1001,7 +1001,11 @@
           var _oxyNights = [];
           for (var _sgi = 0; _sgi < _oxySegs.length; _sgi++) {
             var _seg = _oxySegs[_sgi];
-            if (_seg && _seg.length >= 60) {
+            var _segRefusal = _seg && _seg.length >= 60 ? oxyCadenceRefusal(_seg) : null;
+            if (_segRefusal) {
+              if (!window._csvParseErrors) window._csvParseErrors = [];
+              window._csvParseErrors.push(escHTML(file.name) + ': session ' + (_sgi + 1) + ' of ' + _oxySegs.length + ' refused, ' + escHTML(_segRefusal));
+            } else if (_seg && _seg.length >= 60) {
               _oxyNights.push(processNight(_seg, file.name, { settle: true }));
             } else if (_seg && _seg.length) {
               if (!window._csvParseErrors) window._csvParseErrors = [];
@@ -1652,6 +1656,7 @@
        zero information, serialized into `hr_spikes.events` for every consumer forever. So the survivor
        keeps its original shape EXACTLY (which also means this change moves no export byte), and the
        verdict is published once per night as `stats.artifactSpikesRemoved` instead. */
+    if (!spikes) return null; // an unmeasured pulse stays unmeasured
     var kept = [];
     for (var i = 0; i < spikes.length; i++) {
       var sp = spikes[i];
@@ -1704,7 +1709,7 @@
        count only while absences were deleted — the same accident ODI's denominator relied on (#3408).
        With absences carried, dividing by `n` under-reports the percentage by the dropout fraction.
        Null when nothing was measured: a percentage of no measurements is not 0 %. */
-    return { ct94Sec: ct94s, ct94Pct: measured > 0 ? +((ct94s / measured) * 100).toFixed(2) : null };
+    return { ct94Sec: measured > 0 ? ct94s : null, ct94Pct: measured > 0 ? +((ct94s / measured) * 100).toFixed(2) : null };
   }
 
   // SpO2 dip and recovery slopes + MODL + desaturation clustering
@@ -1742,6 +1747,7 @@
       return {
         modl: null,
         meanDipSlope: null,
+        meanDipSlopeN: 0,
         meanRecSlope: null,
         meanRecSlopeN: 0,
         clusteringIdx: null,
@@ -1762,14 +1768,18 @@
         ).toFixed(2)
       : null;
 
-    // Slopes
-    var meanDipSlope = events.length
+    // Slopes. An event whose fall nobody saw start has no dip slope, so this mean carries its own n too.
+    var _dipMeasured = events.filter(function (e) {
+      return e.dipSlope != null;
+    });
+    var meanDipSlope = _dipMeasured.length
       ? +(
-          events.reduce(function (a, e) {
+          _dipMeasured.reduce(function (a, e) {
             return a + e.dipSlope;
-          }, 0) / events.length
+          }, 0) / _dipMeasured.length
         ).toFixed(3)
-      : 0;
+      : null;
+    var meanDipSlopeN = _dipMeasured.length;
     /* ⚠️ OVER THE MEASURED EVENTS, WITH ITS n BESIDE IT. A terminal event has no observed
        resaturation (`recSlope: null`), and folding that in as 0 is the §∅ fabrication one layer up:
        the mean would report a recovery nobody watched. Reduced COVERAGE annotates — the value stands
@@ -1797,7 +1807,16 @@
     var total = firstH + lastH;
     var clusteringIdx = total > 0 ? +(lastH / total).toFixed(2) : null; // >0.6 = REM-concentrated
 
-    return { modl: modl, meanDipSlope: meanDipSlope, meanRecSlope: meanRecSlope, meanRecSlopeN: meanRecSlopeN, clusteringIdx: clusteringIdx, firstHalfNadirs: firstH, lastHalfNadirs: lastH };
+    return {
+      modl: modl,
+      meanDipSlope: meanDipSlope,
+      meanDipSlopeN: meanDipSlopeN,
+      meanRecSlope: meanRecSlope,
+      meanRecSlopeN: meanRecSlopeN,
+      clusteringIdx: clusteringIdx,
+      firstHalfNadirs: firstH,
+      lastHalfNadirs: lastH
+    };
   }
 
   // ── Periodic Breathing Characterisation ────────────────────────
@@ -2473,7 +2492,8 @@
       var dHr = hr[i] - hr[i - 30];
       if (dSpo2 !== 0 && dHr !== 0) {
         dcTotal++;
-        if (dSpo2 > 0 !== dHr > 0) decoupled++;
+        // The expected answer to a fall in SpO2 is a RISE in pulse, so the SAME direction is the decoupled one.
+        if (dSpo2 > 0 === dHr > 0) decoupled++;
       }
     }
     // DEEP-AUDIT-FOLLOWUPS §B4 — the sibling of §18's coupling fix. With no comparable 30 s windows
@@ -3290,13 +3310,14 @@
     // ∅ each term is scored only when it was MEASURED; an absent one leaves the index and the rest renormalise
     // over the weights that were (`ssiBasis`), as readiness does. A spike detector that ran and found none is a
     // measured 0 (an empty array); one that never ran (null) is not.
-    var spikeRate = Array.isArray(spikes) ? spikes.length / durationHr : null;
+    // Each term is limited to 0-1, so the index is 0-1 and no one term outweighs its weight: 10 spikes/h is full scale.
+    var spikeRate = Array.isArray(spikes) ? Math.min(1, spikes.length / durationHr / 10) : null;
     // postDipHrResponse is mean bpm arousal — normalize to [0-1] on 0-10 bpm scale
     var postDipAct = rolling && rolling.postDipHrResponse != null ? Math.max(0, Math.min(1, rolling.postDipHrResponse / 10)) : null;
     /* ⚠️ `null / 5` is 0 in JS, so a bare `cross ? … : 0` would convert the absence above straight
        back into a number — the fabrication moved one line down rather than removed. The guard is on
        the VALUE, not on `cross` being present. */
-    var aaiLoad = cross && cross.autoArousalIdx != null ? cross.autoArousalIdx / 5 : null; // normalise AAI 0-5 scale
+    var aaiLoad = cross && cross.autoArousalIdx != null ? Math.min(1, cross.autoArousalIdx / 5) : null; // normalise AAI 0-5 scale
     var terms = [
       [spikeRate, 0.4],
       [postDipAct, 0.4],
@@ -3314,7 +3335,8 @@
         return a + /** @type {number} */ (t[0]) * /** @type {number} */ (t[1]);
       }, 0) / basis
     ).toFixed(3);
-    var label = ssi < 0.5 ? 'Low' : ssi < 1.5 ? 'Moderate' : 'High';
+    // a word needs at least half of the weights; below that the value stands with its basis and no word
+    var label = basis < 0.5 ? null : ssi < 0.5 ? 'Low' : 'Moderate';
     return { ssi: ssi, ssiLabel: label, ssiBasis: +basis.toFixed(2) };
   }
 
@@ -3455,7 +3477,7 @@
     // matching the legacy ODI-3 logic). DEX-EVENT-UNIFY Task A.
     var nadirEvents = [];
     var detectorRan = false;
-    if (rows && rows.length > 60) {
+    if (rows && rows.length > 60 && _measuredN(rows, 'spo2') > 0) {
       detectorRan = true;
       var spo2 = rows.map(function (r) {
         return r.spo2;
@@ -3482,7 +3504,7 @@
        DISAGREEMENT between two readings of one night, so it refuses and names which. The MEMBERS are
        nulled and the object keeps its shape, because the render chip and the two summary builders
        dereference `hypoxicLoad` behind only an `if (n.hypLoad)`. */
-    var hlRefusal = !detectorRan ? 'rows-absent' : nadirCount === 0 && _has(odi3.rate) && odi3.rate > 0 ? 'detector-odi3-disagree' : null;
+    var hlRefusal = !detectorRan ? (rows && rows.length > 60 ? 'spo2-not-measured' : 'rows-absent') : nadirCount === 0 && _has(odi3.rate) && odi3.rate > 0 ? 'detector-odi3-disagree' : null;
     if (hlRefusal) {
       return {
         hypoxicLoad: null,
@@ -3511,8 +3533,9 @@
        decided above. */
     var rate = +(nadirCount / durationHr).toFixed(1);
     var hl = +(rate * meanDepth * (meanDur / 60)).toFixed(3); // %·events·min/hr
-    var label = hl < 1 ? 'Low' : hl < 5 ? 'Moderate' : 'High';
-    return { hypoxicLoad: hl, hlLabel: label, hlReason: null, hl_nadirCount: nadirCount, hl_meanDepth: +meanDepth.toFixed(1), hl_meanDurSec: +meanDur.toFixed(0) };
+    /* OXY-L4 — NO BAND. `< 1 Low, < 5 Moderate, else High` had no source, and it called a night with
+       ODI-4 0 and the flag OK "High". The value stands alone until a cited band exists. */
+    return { hypoxicLoad: hl, hlLabel: null, hlLabelReason: 'no-cited-band', hlReason: null, hl_nadirCount: nadirCount, hl_meanDepth: +meanDepth.toFixed(1), hl_meanDurSec: +meanDur.toFixed(0) };
   }
 
   // Vagal Index — composite of HRV proxies weighted by oxygen stability
@@ -3571,6 +3594,41 @@
     return { spi: spi, spiLabel: label };
   }
 
+  /* ∅ AN INTERVAL ACROSS A HOLE IS NOT AN INTERVAL BETWEEN TWO EVENTS (OXY-L2; owner ruling 2026-09-17:
+     a discontinuity refuses). The distance from one event to the next says how regular the breathing is
+     only when the record would have shown an event between them. A stretch with no SpO2 of
+     OX_EVENT_HOLE_SEC or longer can hide a whole event, because the detector asks for 10 s of measured
+     desaturation. A shorter hole hides none, so the interval stays and is measured on the stamps.
+     A hole is rows with no reading, rows that are not in the file, or both in one stretch.
+     Each entry of the result is the row index of the first reading AFTER such a hole. */
+  var OX_EVENT_HOLE_SEC = 10;
+  function _spo2HoleEnds(rows) {
+    var ends = [],
+      step = _oxyRowStepMs(rows),
+      last = -1;
+    for (var i = 0; i < rows.length; i++) {
+      var v = rows[i] ? rows[i].spo2 : null;
+      if (v == null || !isFinite(v)) continue;
+      if (last >= 0) {
+        var dt = _rowTMs(rows[i]) - _rowTMs(rows[last]);
+        // With no usable stamps the rows with no reading are all that can be counted, at 1 Hz.
+        var hole = step == null || !isFinite(dt) ? i - last - 1 : (dt - step) / 1000;
+        if (hole >= OX_EVENT_HOLE_SEC) ends.push(i);
+      }
+      last = i;
+    }
+    return ends;
+  }
+  function _holeBetween(ends, a, b) {
+    for (var i = 0; i < ends.length; i++) if (ends[i] > a && ends[i] <= b) return true;
+    return false;
+  }
+  /* Seconds from row a to row b on the stamps; the index distance only when a stamp is absent. */
+  function _rowSpanSec(rows, a, b) {
+    var ms = rows && rows[a] && rows[b] ? _rowTMs(rows[b]) - _rowTMs(rows[a]) : NaN;
+    return isFinite(ms) ? ms / 1000 : b - a;
+  }
+
   // Breathing Irregularity — CV of inter-nadir intervals
   /* A SHAPE LABEL NEEDS A MINIMUM COUNT. Five labels below name the shape of a set of events, and each
      one printed over three or four events. The floor is the count that a nadir trend already needs
@@ -3597,7 +3655,14 @@
     });
     if (nadirTimes.length < 3) return null;
     var intervals = [];
-    for (var i = 1; i < nadirTimes.length; i++) intervals.push(nadirTimes[i] - nadirTimes[i - 1]);
+    var holes = _spo2HoleEnds(rows),
+      acrossHole = 0;
+    for (var i = 1; i < nadirTimes.length; i++) {
+      if (_holeBetween(holes, nadirTimes[i - 1], nadirTimes[i])) acrossHole++;
+      else intervals.push(_rowSpanSec(rows, nadirTimes[i - 1], nadirTimes[i]));
+    }
+    // One interval has no spread, so its CV would read 0 and the label would say Regular.
+    if (intervals.length < 2) return { biCV: null, biLabel: null, biN: intervals.length, biAcrossHole: acrossHole, biReason: 'intervals-span-absent-spo2' };
     var iMean = intervals.length
       ? intervals.reduce(function (a, b) {
           return a + b;
@@ -3610,7 +3675,7 @@
     );
     var biCV = iMean > 0 ? +((iSD / iMean) * 100).toFixed(1) : null;
     var label = biCV === null ? '—' : biCV < 30 ? 'Regular' : biCV < 60 ? 'Variable' : 'Irregular';
-    return { biCV: biCV, biLabel: biCV === null ? label : _shapeLabel(intervals.length, label), biN: intervals.length };
+    return { biCV: biCV, biLabel: _shapeLabel(intervals.length, label), biN: intervals.length, biAcrossHole: acrossHole };
   }
 
   // OxyCrash — count of SpO2 drops >5% in <30s (rapid acute dips)
@@ -3681,13 +3746,16 @@
   }
 
   // Desaturation Asymmetry — mean dip slope / mean recovery slope
-  // >1 = faster dip than recovery (abrupt obstructive); <1 = slow dip fast recovery (central)
+  // >1 = the fall is faster than the recovery; <1 = the fall is slower. The ratio names no cause: SpO₂ alone
+  // does not separate an obstructive event from a central one.
+  // §∅: a null slope gives no ratio. Math.abs(null) is 0, so without the guard it would read "Gradual".
   function computeDesatAsymmetry(slopes) {
-    if (!slopes || !slopes.meanRecSlope || slopes.meanRecSlope === 0) return null;
+    if (!slopes || slopes.meanDipSlope == null || !slopes.meanRecSlope) return null;
     var asym = +(Math.abs(slopes.meanDipSlope) / Math.abs(slopes.meanRecSlope)).toFixed(3);
-    var label = asym > 1.5 ? 'Abrupt (obstructive)' : asym > 0.7 ? 'Symmetric' : 'Gradual (central)';
-    /* The recovery mean is the one over fewer events: a last event can end before it recovers. */
-    var asymN = slopes.meanRecSlopeN == null ? null : slopes.meanRecSlopeN;
+    var label = asym > 1.5 ? 'Abrupt' : asym > 0.7 ? 'Symmetric' : 'Gradual';
+    /* The ratio rests on the mean over fewer events: a last event can end before it recovers, and a hole
+       can hide where a fall began. */
+    var asymN = slopes.meanRecSlopeN == null ? null : slopes.meanDipSlopeN == null ? slopes.meanRecSlopeN : Math.min(slopes.meanDipSlopeN, slopes.meanRecSlopeN);
     return { desatAsym: asym, asymLabel: _shapeLabel(asymN, label), asymN: asymN };
   }
 
@@ -3759,11 +3827,8 @@
     // ── Hypoxic burden ──
     /* §∅ — `null < 0.5` is TRUE, so an unmeasured burden would have scored the BEST bucket. */
     if (n.hb && n.hb.rate != null) push('hbRate', 'Hypoxic Burden', n.hb.rate, n.hb.rate < 0.5 ? 0 : n.hb.rate < 2 ? 2 : n.hb.rate < 5 ? 5 : n.hb.rate < 10 ? 7 : 10, n.hb.rate + '%-min/hr');
-    /* §∅ — `push` drops a null value at its head, so the refused load never reached the list. The
-       guard states the refusal at the SITE, beside the `n.hb` twin, so a later edit of `push` cannot
-       quietly score `null < 0.5` into the BEST bucket. */
-    if (n.hypLoad && n.hypLoad.hypoxicLoad != null)
-      push('hypLoad', 'Hypoxic Load', n.hypLoad.hypoxicLoad, n.hypLoad.hypoxicLoad < 0.5 ? 0 : n.hypLoad.hypoxicLoad < 2 ? 2 : n.hypLoad.hypoxicLoad < 5 ? 5 : 9, n.hypLoad.hypoxicLoad);
+    /* OXY-L4 — Hypoxic Load is not ranked. Its score came from an uncited band, and on a night with ODI-4 0
+       and the flag OK it led the impression: "Clean night: hypoxic load 10". */
 
     // ── AHI estimate ──
     /* The Lapat estimate, not `ahiODI4`: the two must not read as two answers to one question. The grade
@@ -3789,7 +3854,7 @@
     // ── Autonomic / HR ──
     /* §∅ — `null < 20` is TRUE, so an NSI nobody could compute would have scored the BEST bucket. */
     if (n.comp && n.comp.nsi != null) push('nsi', 'NSI', n.comp.nsi, n.comp.nsi < 20 ? 0 : n.comp.nsi < 40 ? 2 : n.comp.nsi < 60 ? 5 : n.comp.nsi < 80 ? 7 : 10, n.comp.nsi);
-    if (n.ssi) push('ssi', 'Symp Surge', n.ssi.ssi, n.ssi.ssi < 0.3 ? 0 : n.ssi.ssi < 0.8 ? 2 : n.ssi.ssi < 1.5 ? 5 : 8, n.ssi.ssi);
+    if (n.ssi) push('ssi', 'Symp Surge', n.ssi.ssi, n.ssi.ssi < 0.3 ? 0 : n.ssi.ssi < 0.8 ? 2 : 5, n.ssi.ssi);
     if (n.cross && n.cross.autoArousalIdx != null)
       push('aai', 'AAI', n.cross.autoArousalIdx, n.cross.autoArousalIdx < 1 ? 0 : n.cross.autoArousalIdx < 3 ? 2 : n.cross.autoArousalIdx < 6 ? 5 : 8, n.cross.autoArousalIdx);
     if (n.hrnDip)
@@ -3985,11 +4050,6 @@
       uars: function () {
         return n.patScore ? 'UARS indicators ' + n.patScore.uarsScore + '/3' : 'UARS unavailable';
       },
-      hypLoad: function () {
-        /* §∅ — this read `hypoxic load null` into a sentence a reader takes as a measurement. */
-        if (!n.hypLoad || n.hypLoad.hypoxicLoad == null) return 'hypLoad unavailable';
-        return 'hypoxic load ' + n.hypLoad.hypoxicLoad;
-      },
       hrnDip: function () {
         return n.hrnDip ? 'blunted nocturnal HR dip ' + n.hrnDip.hrnDip + '%' : 'HR dip unavailable';
       },
@@ -4128,6 +4188,56 @@
     };
   }
 
+  /* OXY-L1 — ONE ROW IS NOT ONE SECOND. The event detector, every rate and most durations below count
+     ROWS and read the count as seconds. A ring set to store one point each 4 s then published ODI 0 with
+     the flag OK, and at 2 s the ODI came out twice its value. `_oxyOneHz` puts such a recording on the
+     1 s grid that those counts assume, in one place.
+     · The step is the median over ALL the steps, zeros included. A file whose stamps hold minutes only
+       has many rows on one stamp, so its median is 0 and this function claims nothing about it.
+     · A reading is held for one step at most, so a hole in the file stays a hole.
+     · Above 4 s the hold is no answer. On a synthetic night of 22 s dips, true ODI-4 9.6 /h, a 4 s step
+       reads 9.6 and a 5 s step reads 3.8: the detector asks for 10 s of desaturation and too few readings
+       fall inside one dip. That recording is refused by name. */
+  var OX_STEP_HOLD_MIN_MS = 1500,
+    OX_STEP_HOLD_MAX_MS = 4000;
+  function _oxyRowStepMs(rows) {
+    var steps = [];
+    for (var i = 1; i < (rows ? rows.length : 0); i++) {
+      var dt = _rowTMs(rows[i]) - _rowTMs(rows[i - 1]);
+      if (isFinite(dt) && dt >= 0) steps.push(dt);
+    }
+    if (!steps.length) return null;
+    steps.sort(function (a, b) {
+      return a - b;
+    });
+    return steps[steps.length >> 1];
+  }
+  /** Null when the ODI family can read this row step, else the reason in words. */
+  function oxyCadenceRefusal(rows) {
+    var step = _oxyRowStepMs(rows);
+    if (step == null || step <= OX_STEP_HOLD_MAX_MS) return null;
+    return 'cadence-too-coarse: one reading each ' + +(step / 1000).toFixed(1) + ' s; desaturation events need one each ' + OX_STEP_HOLD_MAX_MS / 1000 + ' s or faster';
+  }
+  function _oxyOneHz(rows) {
+    var step = _oxyRowStepMs(rows);
+    if (step == null || step < OX_STEP_HOLD_MIN_MS) return rows;
+    var out = /** @type {any} */ ([]);
+    for (var i = 0; i < rows.length; i++) {
+      var t = _rowTMs(rows[i]),
+        next = i + 1 < rows.length ? _rowTMs(rows[i + 1]) - t : step;
+      out.push(rows[i]);
+      if (!isFinite(t) || !isFinite(next)) continue;
+      var held = Math.round(Math.min(next, step) / 1000);
+      for (var k = 1; k < held; k++) out.push(Object.assign({}, rows[i], { tMs: t + k * 1000, t: new Date(t + k * 1000) }));
+    }
+    // The parser hangs its own facts on the array (the dropped-row ledger, the source flags).
+    Object.keys(rows).forEach(function (key) {
+      if (!/^\d+$/.test(key)) out[key] = /** @type {any} */ (rows)[key];
+    });
+    out.heldStepMs = step;
+    return out;
+  }
+
   function processNight(rows, fname, params) {
     /* THE ODI CRITERION INJECTION POINT (residue 2026-09-13-odi-threshold-has-no-injection-point).
        `params` is OPTIONAL and LAST, so every call written before it existed is unchanged — and with it
@@ -4158,6 +4268,10 @@
       }
     }
     var _odiOverridden = odiDrop !== DexKernel.K.ODI_DROP;
+    var _cadRefusal = oxyCadenceRefusal(rows);
+    if (_cadRefusal) throw new Error(_cadRefusal);
+    rows = _oxyOneHz(rows);
+    var _heldStepMs = /** @type {any} */ (rows).heldStepMs || null;
     var warmupTrim = trimSensorWarmup(rows); // FIRST — drop device warm-up/cool-down placeholder edge rows (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2)
     var artifactsCleaned = cleanArtifactHR(rows); // then clean HR before any analysis
     const pulseDoubled = nullDoubledPulse(rows); // the slower-ramped doubling the line above cannot see
@@ -4200,6 +4314,7 @@
        none of them and this count is the whole count. */
     if (_oorSpo2In > 0) stats.spo2OutOfRange = _oorSpo2In;
     stats.artifactHrCleaned = artifactsCleaned;
+    if (_heldStepMs) stats.cadenceMs = _heldStepMs; // present only on a night whose rows were not one second apart
     if (pulseDoubled > 0) stats.artifactHrDoubled = pulseDoubled; // present only when it fired, like the trim counts below
     // EXPORT-INVARIANCE (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2): attach the trim counts ONLY when a trim
     // actually fired. `stats` is serialized WHOLESALE into the export (oxyBuildNightElement: stats:n.stats),
@@ -4210,12 +4325,13 @@
     if (warmupTrim.tail > 0) stats.sensorCooldownTrimmed = warmupTrim.tail;
     var rawSpikes = detectSpikes(rows);
     var spikes = filterArtifactSpikes(rawSpikes);
-    stats.artifactSpikesRemoved = rawSpikes.length - spikes.length;
+    stats.artifactSpikesRemoved = rawSpikes && spikes ? rawSpikes.length - spikes.length : null;
     /* How many of the rejected ones sat near a clock hour — the vendor-confirmed firmware signature.
        Reported, not acted on: a night where these two counts diverge is either a device whose artifact
        has moved off the hour, or a genuine arousal cluster, and both are worth a human noticing. */
     var clockAlignedRejected = 0;
-    for (var si = 0; si < rawSpikes.length; si++) if (rawSpikes[si].artifact && rawSpikes[si].clockAligned) clockAlignedRejected++;
+    var judged = rawSpikes || [];
+    for (var si = 0; si < judged.length; si++) if (judged[si].artifact && judged[si].clockAligned) clockAlignedRejected++;
     if (clockAlignedRejected > 0) stats.artifactSpikesClockAligned = clockAlignedRejected;
     var period = detectPeriodicity(spikes);
     var osc = detectOscillations(rows);
@@ -4482,9 +4598,9 @@
     if (_hrAbsent && rolling) rolling.intraNightNSI = /** @type {any} */ (null);
     var patScore = computePatternScores(pbMet, osc, cross, flags, odi4, comp);
     // v20.4: 14 new metrics
-    var dfa = computeDFA(rows);
+    var dfa = _heldStepMs ? null : computeDFA(rows); // a sample-to-sample measure
     var fft = computeSpO2FFT(rows);
-    var hrEnt = computeHREntropy(rows);
+    var hrEnt = _heldStepMs ? null : computeHREntropy(rows); // a sample-to-sample measure
     var ssi = computeSympSurge(rows, spikes, cross, rolling, rows.length / 3600);
     var circHR = computeCircadianHR(rows);
     var spo2Ent = computeSpO2Entropy(rows);
@@ -4502,7 +4618,7 @@
     var odiMeanBl = computeODIMeanBaseline(rows); // DXO-1: the mean-baseline criterion, beside the headline
     var spo2Over = computeSpO2Overshoot(rows, desat);
     var spo2Ac1 = computeSpO2Autocorr(rows);
-    var hrFreq = computeHRFreqBands(rows);
+    var hrFreq = _heldStepMs ? null : computeHRFreqBands(rows); // a sample-to-sample measure
     /* ── respRate is NOT PUBLISHED — it does not measure respiration rate ──────────────────────
        Owner decision 2026-09-15, on measurement. `computeRespRateProxy` infers a breathing rate from
        spectral content in 1 Hz heart rate. Validated against SHHS1's two independent inductance belts
@@ -4533,7 +4649,7 @@
        own `Fast (>20)` label unreachable, since 0.33 Hz is 19.8 brpm.
        Residue: 2026-09-15-proxy-resprate-uninformative. Instrument: tools/nsrr-resprate-validate.mjs */
     var respRate = respRateRetracted();
-    var hrAsym = computeHRAsymmetry(rows);
+    var hrAsym = _heldStepMs ? null : computeHRAsymmetry(rows); // a sample-to-sample measure
     var hrQuart = computeHRQuartileTrend(rows);
     var spo2HRLag = computeSpO2HRLag(rows);
     var spkDecay = computeSpikeDecay(rows, spikes);
@@ -4551,15 +4667,15 @@
     var hypDose = computeHypoxicDose(rows);
     var t88t85 = computeT88T85(rows);
     var lcsp = computeLCSP(rows);
-    var poincare = computePoincareSD(rows);
+    var poincare = _heldStepMs ? null : computePoincareSD(rows); // a sample-to-sample measure
     var o2hrEff = computeO2HREfficiency(rows, desat);
     var condSpo2 = computeConditionalSpO2(rows);
     var nadirTrend = computeNadirTrend(desat);
-    var iei = computeIEI(desat);
+    var iei = computeIEI(desat, rows);
     var recovCV = computeRecoverySlopeCV(desat);
     var hrNadirT = computeHRNadirTime(rows);
     var spo2NadirT = computeSpO2NadirTime(rows, desat);
-    var rmssdArc = computeRMSSDarc(rows);
+    var rmssdArc = _heldStepMs ? null : computeRMSSDarc(rows); // a sample-to-sample measure
     var spk50Rec = computeSpike50PctRecovery(rows, spikes);
     var stageProxy = computeSleepStageProxy(rows);
     var vo2est = computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, UP.age);
@@ -5060,6 +5176,11 @@
     return { clean: clean, idx: idx };
   }
 
+  /* A held reading makes a zero difference that nobody measured, so a held night has no successive pair. */
+  function _hrPairsOf(rows, clean, idx, nn3Bpm) {
+    if (rows.heldStepMs) return { pairs: 0, nn3: 0, sum: 0, sumSq: 0 };
+    return _hrSuccessivePairs(clean, idx, _hrCadenceMs(rows), nn3Bpm);
+  }
   function computeHRV(rows) {
     // Exclude motion and device-artifact samples for cleaner signal
     // ∅ a still, artifact-free row with NO heart rate is not a heart-rate sample: computeStats already guards HR
@@ -5071,7 +5192,7 @@
     var n = clean.length;
     if (n < 120) return null;
     // ∅ the successive-difference population: pairs the ROW STREAM holds one cadence apart (see above)
-    var _ss = _hrSuccessivePairs(clean, _ci.idx, _hrCadenceMs(rows), 3);
+    var _ss = _hrPairsOf(rows, clean, _ci.idx, 3);
 
     var hrs = clean.map(function (r) {
       return r.hr;
@@ -5148,7 +5269,7 @@
        answers null with `one-successive-pair` and none with `no-successive-pair`. */
     var _sdVar = _ss.pairs >= 2 ? (_ss.sumSq - (_ss.sum * _ss.sum) / _ss.pairs) / (_ss.pairs - 1) : null;
     var sdsd = _sdVar == null ? null : +Math.sqrt(Math.max(0, _sdVar)).toFixed(2);
-    var sdsdReason = sdsd != null ? null : _ss.pairs === 1 ? 'one-successive-pair' : 'no-successive-pair';
+    var sdsdReason = sdsd != null ? null : rows.heldStepMs ? 'cadence-not-1hz' : _ss.pairs === 1 ? 'one-successive-pair' : 'no-successive-pair';
     // maxHr: highest clean still HR (used by VO2max as floor check)
     var maxHr = hrs.length ? Math.max.apply(null, hrs) : 0;
     // `hrPairs` is the population of pnn3 and rmssd; `n` is the population of every other field here
@@ -5202,7 +5323,8 @@
   //   opts.WIN/opts.pct  ceiling window (300) / percentile (90); opts.blArr precomputed array.
   //
   // Returns [{ startIdx, nadirIdx, endIdx, baseline, nadir, depth, durationSec, dipSlope, recSlope }]
-  // dipSlope  = (nadir − baseline) / (nadirIdx − startIdx)   — neg %/s, baseline → nadir
+  // dipSlope  = (nadir − spo2[onset]) / (nadirIdx − onset)   — neg %/s. `onset` is the last sample at the
+  //             closing level before startIdx, so the two legs of an event have the same end level.
   // recSlope  = (spo2[endIdx] − nadir) / (endIdx − nadirIdx) — observed resaturation %/s
   //
   // CLOSE-MODE DECISION (DEX-EVENT-UNIFY-FOLLOWUPS-II §3): the shared primitive runs in TWO close
@@ -5229,11 +5351,29 @@
       evNadir = 100,
       evNadirIdx = 0,
       evBaseline = 100,
-      evMissing = 0;
+      evMissing = 0,
+      prevEnd = 0;
+    /* O9 — WHERE THE FALL STARTS. The event opens `dropPct` BELOW the baseline, so a fall counted from the
+       baseline and timed from `startIdx` had the depth of the whole fall and the time of its last part: a
+       20 s fall with a 20 s rise read 2.8 times steeper than the rise. The walk goes back from `startIdx` to
+       the last sample at the level that closes an event. `startIdx` stays, because ODI, duration and hypoxic
+       load read it.
+       §∅: an absent sample, or the start of the record, before that level means nobody saw the fall start.
+       The walk also stops where the previous event ended, so it never counts that event's rise as this fall. */
+    function fallOnset() {
+      var level = evBaseline - (exitPct == null ? hystPct : exitPct);
+      for (var j = evStart - 1; j >= prevEnd; j--) {
+        if (spo2[j] == null) return { idx: null, reason: 'absent-sample-before-the-event' };
+        if (exitPct == null ? spo2[j] >= level : spo2[j] > level) return { idx: j, reason: null };
+      }
+      return prevEnd > 0 ? { idx: prevEnd, reason: null } : { idx: null, reason: 'record-started-in-the-fall' };
+    }
     // Push a completed event (shared by the in-loop close and the end-of-record flush).
     function pushEvent(endIdxRaw) {
       // Follow-up 2026-10-08: eligibility uses MEASURED duration, not elapsed span.
       var measuredDur = endIdxRaw - evStart - evMissing;
+      var onset = fallOnset();
+      prevEnd = endIdxRaw;
       if (measuredDur < minSec) return; // ignore sub-minSec blips (measured, not span)
       var recEnd = Math.min(n - 1, endIdxRaw);
       /* ⚠️ §∅ · A TERMINAL EVENT OBSERVED NO RESATURATION, so `recSlope` is null and says why.
@@ -5245,7 +5385,6 @@
          gives 0 — and it is averaged into the published `meanRecSlope`, so ONE terminal event drags
          a true 0.7 to 0.35 over two events. Absence is null, never an in-range number. */
       var terminal = endIdxRaw >= n;
-      var dipDur = Math.max(1, evNadirIdx - evStart);
       var recDur = Math.max(1, recEnd - evNadirIdx);
       events.push({
         startIdx: evStart,
@@ -5260,10 +5399,34 @@
         // Backward-compatible (new field); consumers must not assume continuity
         // from startIdx/endIdx alone when hasGap is true.
         hasGap: evMissing > 0,
-        dipSlope: +((evNadir - evBaseline) / dipDur).toFixed(3),
+        dipSlope: onset.idx == null ? null : +((evNadir - spo2[onset.idx]) / (evNadirIdx - onset.idx)).toFixed(3),
+        dipSlopeReason: onset.reason,
         recSlope: terminal ? null : +((spo2[recEnd] - evNadir) / recDur).toFixed(3),
         recSlopeReason: terminal ? 'record-ended' : null
       });
+    }
+    /* OXY-L3 — THE CEILING CAN COME DOWN TO THE PERSON. It is the p90 of the last WIN samples, so a long
+       desaturation fills that window with itself and the close test then passes on the plateau: 5 min and
+       40 min at 85 % both published an event of 281 s. When the event holds half of the window or more,
+       the close asks a second question: does SpO2 come back to the baseline the event OPENED against?
+       · It comes back at sample j, and no new event opens on the way: the event runs to j.
+       · It never comes back: that is a new level, not one event of hours, and the close stays here.
+       · A new event opens against the present ceiling first: the close stays here, so this step can
+         lengthen an event and can never swallow one.
+       · A stretch of absent samples longer than WIN: nobody saw the plateau continue; it stays here. */
+    function heldUntil(from) {
+      if (from - evStart < WIN / 2) return -1;
+      var gap = 0;
+      for (var j = from; j < n; j++) {
+        if (spo2[j] == null || blArr[j] == null) {
+          if (++gap > WIN) return -1;
+          continue;
+        }
+        gap = 0;
+        if (exitPct == null ? spo2[j] >= evBaseline - hystPct : spo2[j] > evBaseline - exitPct) return j;
+        if (spo2[j] <= blArr[j] - dropPct) return -1;
+      }
+      return -1;
     }
     for (var i = 0; i < n; i++) {
       var bl = blArr[i];
@@ -5305,6 +5468,13 @@
         // Close: hysteresis (>= bl − hystPct, anti-chatter) OR simple re-rise (> bl − exitPct).
         var reentered = exitPct == null ? spo2[i] >= bl - hystPct : spo2[i] > bl - exitPct;
         if (reentered) {
+          for (var end = heldUntil(i); i < end; i++) {
+            if (spo2[i] == null || blArr[i] == null) evMissing++;
+            else if (spo2[i] < evNadir) {
+              evNadir = spo2[i];
+              evNadirIdx = i;
+            }
+          }
           pushEvent(i);
           inEv = false;
         }
@@ -5356,7 +5526,17 @@
     };
   }
 
+  /* JAY-OXY-3/4 — HOW MANY SAMPLES OF ONE CHANNEL WERE MEASURED. A detector that guards on `rows.length`
+     reads a full-length night with an empty channel as "looked and found nothing", and then publishes 0. */
+  function _measuredN(rows, key) {
+    var c = 0;
+    for (var i = 0; i < (rows ? rows.length : 0); i++) if (rows[i] && rows[i][key] != null && isFinite(rows[i][key])) c++;
+    return c;
+  }
+
   function detectSpikes(rows) {
+    // null = the pulse was not measured. [] = it was, and no spike is there.
+    if (rows.length > 0 && _measuredN(rows, 'hr') === 0) return null;
     var spikes = [],
       lastIdx = -CFG.SPIKE_COOLDOWN_SEC * 2,
       n = rows.length;
@@ -5458,7 +5638,7 @@
   }
 
   function detectPeriodicity(spikes) {
-    if (spikes.length < 3) return null;
+    if (!spikes || spikes.length < 3) return null;
     var times = spikes.map(function (s) {
       return parseTimeStr(s.time);
     });
@@ -5844,7 +6024,7 @@
     if (odi4.rate >= 5) f.push({ code: 'ODI4_ABNORMAL', sev: 'bad' });
     else if (odi4.rate >= 2) f.push({ code: 'ODI4_BORDERLINE', sev: 'warn' });
     if (odi3.rate >= 15) f.push({ code: 'ODI3_ELEVATED', sev: 'warn' });
-    if (spikes.length >= 4) f.push({ code: 'HR_SPIKES(' + spikes.length + ')', sev: 'warn' });
+    if (spikes && spikes.length >= 4) f.push({ code: 'HR_SPIKES(' + spikes.length + ')', sev: 'warn' });
     if (period) {
       var sv = period.pattern === 'PLM_CANDIDATE' ? 'warn' : 'info';
       f.push({ code: period.pattern + '~' + period.avg + 'min', sev: sv });
@@ -5859,6 +6039,7 @@
       if (hrv.hrSlope > 1.5) f.push({ code: 'HRV_HR_RISING(' + hrv.hrSlope + 'bpm/hr)', sev: 'warn' });
       if (hrv.hrFloor > 65) f.push({ code: 'HRV_FLOOR_HIGH(' + hrv.hrFloor + ')', sev: 'info' });
     }
+    if (stats.cadenceMs != null) f.push({ code: 'CADENCE_HELD(' + +(stats.cadenceMs / 1000).toFixed(1) + 's)', sev: 'info' });
     if (stats.artifactHrCleaned > 0) f.push({ code: 'HR_ARTIFACT_CLEANED(' + stats.artifactHrCleaned + ')', sev: 'info' });
     if (stats.artifactHrDoubled > 0) f.push({ code: 'HR_DOUBLED_REMOVED(' + stats.artifactHrDoubled + ')', sev: 'info' });
     if (stats.artifactSpikesRemoved > 0) f.push({ code: 'CLOCK_SPIKES_REMOVED(' + stats.artifactSpikesRemoved + ')', sev: 'info' });
@@ -6021,12 +6202,19 @@
       run = 0,
       runStart = -1,
       prev = null;
+    /* Rows that are not in the file end a run, as rows with no reading do: nobody saw the value held. */
+    var holeEnds = _spo2HoleEnds(rows),
+      hole = 0;
     for (var i = 0; i < rows.length; i++) {
       var v = rows[i].spo2;
       if (v == null || !isFinite(v)) {
         run = 0;
         prev = null;
         continue;
+      }
+      if (holeEnds[hole] === i) {
+        hole++;
+        prev = null;
       }
       nMeasured++;
       if (prev !== null && v === prev) {
@@ -6354,8 +6542,11 @@
         return a + /** @type {number} */ (p[0]) * /** @type {number} */ (p[1]);
       }, 0) / _wSum
     );
-    var grade = score >= 80 ? 'Good' : score >= 60 ? 'Fair' : 'Poor';
-    var gradeClass = score >= 80 ? 'good' : score >= 60 ? 'warn' : 'bad';
+    /* JAY-OXY-3 — a night with no SpO2 scored 100 "Good" on the motion and the pulse floor, a quarter of
+       the scale. The value stays with its basis (`wMeasured`); under half of the weight it gets no word. */
+    var graded = _wSum >= 0.5;
+    var grade = !graded ? null : score >= 80 ? 'Good' : score >= 60 ? 'Fair' : 'Poor';
+    var gradeClass = !graded ? 'neutral' : score >= 80 ? 'good' : score >= 60 ? 'warn' : 'bad';
     /* §∅ — REDUCED COVERAGE ANNOTATES, so the score carries the weight it was measured over (owner
        ruling 2026-09-17). A night with no SpO2 but a measured motion column scores on s3 ALONE and
        reads 100 "Good", and every input it used was measured, so refusing would be wrong — but
@@ -7018,7 +7209,7 @@
        small rate; it is not a rate. */
     // ∅ and a refused ODI-4 count sums as 0 here, so the index counted the spikes alone and said
     // nothing about having lost its other term.
-    var autoArousalIdx = durationHr > 0 && odi4 && _has(odi4.count) ? +((spikes.length + odi4.count) / durationHr).toFixed(1) : null;
+    var autoArousalIdx = durationHr > 0 && spikes && odi4 && _has(odi4.count) ? +((spikes.length + odi4.count) / durationHr).toFixed(1) : null;
 
     // Cardiorespiratory Coupling: Pearson r of SpO2 and HR 5-min rolling means
     var WIN5 = 300,
@@ -7076,14 +7267,14 @@
 
     // SpO2-HR Divergence: PB windows with mean SpO2 drop but no spike within ±120s
     var divergeCount = 0;
-    if (osc && osc.episodeCount > 0) {
+    if (spikes && osc && osc.episodeCount > 0) {
       // Proxy: PB episodes without a matching HR spike nearby (2 spikes per episode assumed)
       // Note: this is an approximation; true divergence requires timestamp alignment
       var coveredEpisodes = Math.min(spikes.length * 2, osc.episodeCount);
       divergeCount = Math.max(0, osc.episodeCount - coveredEpisodes);
     }
     /* API sweep F011 — a share over no oscillation episode is unmeasured, not 0 %. */
-    var divergePct = osc && osc.episodeCount > 0 ? +((divergeCount / osc.episodeCount) * 100).toFixed(0) : null;
+    var divergePct = spikes && osc && osc.episodeCount > 0 ? +((divergeCount / osc.episodeCount) * 100).toFixed(0) : null;
 
     // HR Recovery after PB: mean HR slope in 5min post each osc first/last window
     // Simplified: compare mean HR in windows adjacent to osc episodes using stats only
@@ -7201,7 +7392,7 @@
        artifact and heart-rate-less rows, and two survivors on either side of a removed stretch are not
        a successive pair (`_hrSuccessivePairs`). No qualifying pair leaves the metric unmeasured, so it
        answers null; the former `: 0` published a floor as a measurement. */
-    var _ss = _hrSuccessivePairs(clean, _ci.idx, _hrCadenceMs(rows), null);
+    var _ss = _hrPairsOf(rows, clean, _ci.idx, null);
     var rmssd = _ss.pairs ? +Math.sqrt(_ss.sumSq / _ss.pairs).toFixed(2) : null;
 
     // HR IQR
@@ -7266,7 +7457,7 @@
     // Oxygen Desat Arousal Coupling Score: % of ODI-4 nadirs followed by HR rise ≥8bpm within 60s
     var nadirEvents = desat ? desat.nadir.count : 0;
     var coupledCount = 0;
-    if (nadirEvents > 0 && spikes.length > 0) {
+    if (nadirEvents > 0 && spikes && spikes.length > 0) {
       // proxy: if spike count ≥ 30% of nadir events → coupling present
       coupledCount = Math.min(spikes.length, nadirEvents);
     }
@@ -7274,7 +7465,7 @@
     // measurement ("Coupling 0 %", red) on a night that simply had nothing to couple; the
     // renderer's own guard (oxydex-render.js `cp.couplingScore != null`) was already written
     // expecting null. DEEP-AUDIT §18.
-    var couplingScore = nadirEvents > 0 ? +((coupledCount / nadirEvents) * 100).toFixed(0) : null;
+    var couplingScore = spikes && nadirEvents > 0 ? +((coupledCount / nadirEvents) * 100).toFixed(0) : null;
 
     // Sleep Fragmentation Index: (WASO + HR spikes + osc episodes) / hr
     /* ∅ motSleep is null when the motion column is absent or stuck: the WASO term was never measured,
@@ -7283,7 +7474,7 @@
     // Use only ODI-4 events (not autoArousalIdx which already includes spikes → avoids double-count)
     /* §∅ — a fragmentation RATE with no duration to divide by is undefined, not zero. `sfi` is a
        per-hour rate and 0/hr is the healthiest possible reading. */
-    var sfi = wasoWin != null && durationHr > 0 ? +((wasoWin + spikes.length) / durationHr).toFixed(1) : null;
+    var sfi = wasoWin != null && spikes && durationHr > 0 ? +((wasoWin + spikes.length) / durationHr).toFixed(1) : null;
 
     // Nocturnal Stress Index (0-100): normalized composite
     // Components: dip3Rate (flag >5), hbRate (flag >5), t95pct (flag >15), AAI (flag >5)
@@ -7326,6 +7517,7 @@
     var _comp = { couplingScore: couplingScore, sfi: sfi, nsi: nsi, nsiComponents: _terms.length };
     // Conditional, so a night with a usable motion column exports byte-identically
     if (wasoWin == null) _comp.sfiReason = 'motion-unusable';
+    else if (!spikes) _comp.sfiReason = 'pulse-not-measured';
     return _comp;
   }
 
@@ -8364,6 +8556,10 @@
   }
 
   // ── N. HR Flatline Runs ───────────────────────────────────────────
+  /* L2 — the LENGTH of a run is the sign of a frozen channel, not the number of runs. A usual night holds
+     10 to 23 runs of 30 to 60 s and read "firmware artifact", while one hour of frozen pulse adds one run.
+     Five minutes is five times the usual longest run. The cut is this suite's own. */
+  var FLATLINE_LONG_SEC = 300;
   function computeHRFlatlines(rows) {
     var n = rows.length;
     if (n < 60) return null;
@@ -8405,7 +8601,7 @@
     return {
       flatlineCount: flatCount,
       maxFlatlineSec: maxFlat,
-      flatlineLabel: flatCount > 5 ? 'Frequent (firmware artifact)' : flatCount > 0 ? 'Occasional' : 'None',
+      flatlineLabel: maxFlat >= FLATLINE_LONG_SEC ? 'Long (possible firmware artifact)' : flatCount > 0 ? 'Occasional' : 'None',
       // §∅: coverage beside the value — the runs are over measured seconds only
       nMeasured: nMeasured,
       nTotal: n
@@ -8413,6 +8609,10 @@
   }
 
   // ── O. SpO2 Ceiling Artifact ──────────────────────────────────────
+  /* L1 — the same fault: four runs of 5 s read as a sensor lift, and one run of 5,340 s read "Occasional".
+     The label reads the longest run and the share of the record. The two cuts are this suite's own. */
+  var CEILING_LONG_SEC = 600;
+  var CEILING_HIGH_PCT = 10;
   function computeSpO2Ceiling(rows) {
     var n = rows.length;
     if (n < 60) return null;
@@ -8444,7 +8644,7 @@
       ceilingRuns: ceilingRuns,
       maxCeilingSec: maxCeil,
       ceilingPct: +((totalCeilSec / n) * 100).toFixed(1),
-      ceilingLabel: ceilingRuns > 3 ? 'Sensor lift likely' : ceilingRuns > 0 ? 'Occasional' : 'None'
+      ceilingLabel: maxCeil >= CEILING_LONG_SEC || (totalCeilSec / n) * 100 >= CEILING_HIGH_PCT ? 'Sensor lift possible' : ceilingRuns > 0 ? 'Occasional' : 'None'
     };
   }
 
@@ -8700,7 +8900,10 @@
       run = 0,
       startMax = 0,
       startCur = 0;
+    var cadence = _hrCadenceMs(rows);
     for (var i = 0; i < n; i++) {
+      // Rows missing from the file end a run: nobody saw the person still across the hole.
+      if (run > 0 && cadence != null && _rowTMs(rows[i]) - _rowTMs(rows[i - 1]) > _HR_PAIR_CAP_MULT * cadence) run = 0;
       if (rows[i].motion === 0) {
         if (run === 0) startCur = i;
         run++;
@@ -8718,7 +8921,10 @@
       lcspSec: maxRun,
       lcspMin: lcspMin,
       lcspStartMin: lcspStartMin,
-      lcspLabel: lcspMin < 20 ? 'Severely fragmented (<20min)' : lcspMin < 45 ? 'Fragmented (<45min)' : lcspMin < 90 ? 'Moderate' : 'Good (≥90min)'
+      /* OXY-L5 — a label is a verdict, so the record must be long enough to hold the best answer. Ten still
+         minutes in a record of ten were called "Severely fragmented", and nothing had broken them. */
+      ...(n < 90 * 60 ? { lcspLabelReason: 'record-shorter-than-band', lcspRecordMin: +(n / 60).toFixed(1) } : {}),
+      lcspLabel: n < 90 * 60 ? null : lcspMin < 20 ? 'Severely fragmented (<20min)' : lcspMin < 45 ? 'Fragmented (<45min)' : lcspMin < 90 ? 'Moderate' : 'Good (≥90min)'
     };
   }
 
@@ -8945,7 +9151,10 @@
     return d != null && isFinite(d) ? d : null;
   }
 
-  function computeIEI(desat) {
+  /* `rows` places both ends on the stamps and names the holes between them (OXY-L2). Without it (a
+     stored summary, or a caller with events only) the row indexes are all there is, nothing says where
+     the holes are, and `ieiAcrossHole` is null: not counted, which is not the same as none. */
+  function computeIEI(desat, rows) {
     if (!desat || !desat.events || desat.events.length < 3) return null;
     var events = desat.events.filter(function (ev) {
       return ev && ev.startIdx != null;
@@ -8953,17 +9162,27 @@
     if (events.length < 3) return null;
     var intervals = [];
     var durAbsent = 0;
+    var holes = rows && rows.length ? _spo2HoleEnds(rows) : null;
+    var acrossHole = holes ? 0 : null;
     for (var i = 1; i < events.length; i++) {
       var prevDur = desatDurSec(events[i - 1]);
       if (prevDur == null) {
         durAbsent++; // the previous event places no end on the clock, so this interval is unmeasurable
         continue;
       }
-      var gap = events[i].startIdx - (events[i - 1].startIdx + prevDur);
+      if (holes && _holeBetween(holes, events[i - 1].startIdx, events[i].startIdx)) {
+        acrossHole = (acrossHole || 0) + 1;
+        continue;
+      }
+      var prevEnd = events[i - 1].endIdx != null ? events[i - 1].endIdx : events[i - 1].startIdx + prevDur;
+      var gap = holes ? _rowSpanSec(rows, prevEnd, events[i].startIdx) : events[i].startIdx - (events[i - 1].startIdx + prevDur);
       if (gap > 0) intervals.push(gap);
     }
-    // Every interval unmeasurable leaves no metric at all, and null is the whole report.
-    if (!intervals.length) return null;
+    // Every interval unmeasurable leaves no metric. When holes took them, the report says so.
+    if (!intervals.length) {
+      if (!acrossHole) return null;
+      return { ieiMeanSec: null, ieiSDsec: null, ieiCV: null, ieiLabel: null, ieiN: 0, ieiDurationAbsent: durAbsent, ieiAcrossHole: acrossHole, ieiReason: 'intervals-span-absent-spo2' };
+    }
     var mean =
       intervals.reduce(function (a, b) {
         return a + b;
@@ -8973,15 +9192,18 @@
         return a + (b - mean) * (b - mean);
       }, 0) / intervals.length
     );
-    var cv = mean > 0 ? +(sd / mean).toFixed(2) : null;
+    // One interval has no spread: its CV would read 0 and the label would say Regular.
+    var spread = intervals.length >= 2;
+    var cv = spread && mean > 0 ? +(sd / mean).toFixed(2) : null;
     return {
       ieiMeanSec: +mean.toFixed(1),
-      ieiSDsec: +sd.toFixed(1),
+      ieiSDsec: spread ? +sd.toFixed(1) : null,
       ieiCV: cv,
-      ieiLabel: _shapeLabel(intervals.length, cv !== null && cv < 0.3 ? 'Regular (PB/CS pattern)' : cv !== null && cv > 0.8 ? 'Highly variable (OA/mixed)' : 'Moderate variability'),
+      ieiLabel: _shapeLabel(intervals.length, cv === null ? null : cv < 0.3 ? 'Regular (PB/CS pattern)' : cv > 0.8 ? 'Highly variable (OA/mixed)' : 'Moderate variability'),
       // The population these three describe, and the intervals no duration placed on the clock.
       ieiN: intervals.length,
-      ieiDurationAbsent: durAbsent
+      ieiDurationAbsent: durAbsent,
+      ieiAcrossHole: acrossHole
     };
   }
 
@@ -9991,14 +10213,14 @@
     var spo2 = rows.map(function (r) {
       return r.spo2;
     });
-    var n = spo2.length,
-      _WIN = 300;
+    var _WIN = 300;
     /* REFUSE (Clock Contract §2.6). `sbii` is `emerging` with goodDirection `down`, so 0 is the BEST
        value on the scale — and `Q1(low)` names the lowest-risk SHHS quintile explicitly. Returning
        those from insufficient data does not merely fabricate a number, it fabricates a CLINICAL
        STRATIFICATION: the reader sees a judgement already made, not a missing measurement. The cite
        is "best oximetry predictor of CVD mortality (Hui 2024, Respirology 29:825)". */
-    if (n < 60 || durationHr <= 0) return { sbii: null, sbiiQ: null };
+    // JAY-OXY-3 — the floor is 60 MEASURED seconds: a full-length night with no SpO2 read 0, Q1(low).
+    if (_measuredN(rows, 'spo2') < 60 || durationHr <= 0) return { sbii: null, sbiiQ: null };
     // Nadir events from the ONE canonical primitive — DEX-EVENT-UNIFY-FOLLOWUPS §1 — scored on
     // the headline desats, not a private MEAN loop.
     //
@@ -10315,29 +10537,37 @@
     var _sec = function (ms) {
       return +(ms / 1000).toFixed(0);
     };
+    // JAY-OXY-3 — with no measured SpO2 the time below a threshold is unknown, and 0 s is a finding.
+    var _seen = _measuredN(rows, 'spo2') > 0;
+    var _below = function (ms) {
+      return _seen ? _sec(ms) : null;
+    };
+    var _belowMin = function (ms) {
+      return _seen ? +(ms / 60000).toFixed(1) : null;
+    };
     return {
-      ct90s: _sec(ms90),
-      ct89s: _sec(ms89),
-      ct88s: _sec(ms88),
-      ct85s: _sec(ms85),
-      ct80s: _sec(ms80),
-      ct90m: +(ms90 / 60000).toFixed(1),
-      ct89m: +(ms89 / 60000).toFixed(1),
-      ct88m: +(ms88 / 60000).toFixed(1),
-      ct85m: +(ms85 / 60000).toFixed(1),
+      ct90s: _below(ms90),
+      ct89s: _below(ms89),
+      ct88s: _below(ms88),
+      ct85s: _below(ms85),
+      ct80s: _below(ms80),
+      ct90m: _belowMin(ms90),
+      ct89m: _belowMin(ms89),
+      ct88m: _belowMin(ms88),
+      ct85m: _belowMin(ms85),
       /* The basis travels with the numbers, flat and scalar like every other key in this file — the
          full-metrics table walks these blocks leaf by leaf, and a nested object would reach the reader
          as a JSON blob. `ctSource` is the sibling of `dataGaps.gapSpanSource`: it names a synthesised
          cadence so a reader can tell that from a stamped night. The `…n` keys are the ROW counts the
          thresholds hit, which is what makes the cadence visible (609 s over 600 samples), and
          `ctUncoveredSec` is the time the cap excluded — gaps, which belong to no sample. */
-      ct90n: c90,
-      ct89n: c89,
-      ct88n: c88,
-      ct85n: c85,
-      ct80n: c80,
+      ct90n: _seen ? c90 : null,
+      ct89n: _seen ? c89 : null,
+      ct88n: _seen ? c88 : null,
+      ct85n: _seen ? c85 : null,
+      ct80n: _seen ? c80 : null,
       ctSource: dw.source,
-      ctCadenceMs: dw.cadenceMs,
+      ctCadenceMs: rows.heldStepMs || dw.cadenceMs, // the cadence of the FILE, never of the 1 s grid
       ctCoveredSec: _sec(dw.coveredMs - ctAbsentMs),
       ctUncoveredSec: _sec(dw.uncoveredMs + ctAbsentMs),
       ctAbsentSec: _sec(ctAbsentMs)
@@ -11796,7 +12026,7 @@
 
   function oxyComputeNight(input, fname, epochWindow) {
     var rows = _oxyRowsFromInput(input);
-    if (!rows || rows.length < 1) return null;
+    if (!rows || rows.length < 1 || oxyCadenceRefusal(rows)) return null;
     return processNight(rows, fname || null, { settle: true, epochWindow: epochWindow || null });
   }
 
@@ -12743,6 +12973,7 @@
     computePRED3p,
     computeDesSev,
     computeCTprecise,
+    oxyCadenceRefusal,
     parseJSONL,
     avg,
     stdDev,

@@ -583,15 +583,6 @@
         "cat": "spo2"
       },
       {
-        "key": "hypLoad",
-        "label": "Hypoxic Load",
-        "value": 7.944,
-        "displayVal": 7.944,
-        "score": 9,
-        "sev": "r",
-        "cat": null
-      },
-      {
         "key": "wtdsi",
         "label": "WtDSI",
         "value": 9.542,
@@ -603,8 +594,8 @@
       {
         "key": "recIdx",
         "label": "Recovery Idx",
-        "value": 0.334,
-        "displayVal": 0.334,
+        "value": 0.428,
+        "displayVal": 0.428,
         "score": 8,
         "sev": "r",
         "cat": null
@@ -819,15 +810,6 @@
         "cat": "spo2"
       },
       {
-        "key": "hypLoad",
-        "label": "Hypoxic Load",
-        "value": 7.944,
-        "displayVal": 7.944,
-        "score": 9,
-        "sev": "r",
-        "cat": null
-      },
-      {
         "key": "wtdsi",
         "label": "WtDSI",
         "value": 9.542,
@@ -839,11 +821,20 @@
       {
         "key": "recIdx",
         "label": "Recovery Idx",
-        "value": 0.334,
-        "displayVal": 0.334,
+        "value": 0.428,
+        "displayVal": 0.428,
         "score": 8,
         "sev": "r",
         "cat": null
+      },
+      {
+        "key": "minSpo2",
+        "label": "Min SpO₂",
+        "value": 88,
+        "displayVal": "88%",
+        "score": 5,
+        "sev": "w",
+        "cat": "spo2"
       }
     ],
     "impression": "Moderate burden: HB rate 14.5 %-min/hr, SBII 65.296 %²·min/hr.",
@@ -851,7 +842,7 @@
       "Hypoxic Burden",
       "SBII"
     ],
-    "overallScore": 9
+    "overallScore": 8
   },
   "odi4": {
     "rate": 2,
@@ -895,8 +886,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a118f4278170",
-        "computeHash": "f29f97bd2894"
+        "manifestHash": "1d042cbd70de",
+        "computeHash": "45e80db1ad32"
       },
       "evidence": {
         "envelopeRef": null,
@@ -924,8 +915,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a118f4278170",
-        "computeHash": "f29f97bd2894"
+        "manifestHash": "1d042cbd70de",
+        "computeHash": "45e80db1ad32"
       },
       "evidence": {
         "envelopeRef": null,
@@ -953,8 +944,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a118f4278170",
-        "computeHash": "f29f97bd2894"
+        "manifestHash": "1d042cbd70de",
+        "computeHash": "45e80db1ad32"
       },
       "evidence": {
         "envelopeRef": null,
@@ -982,8 +973,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a118f4278170",
-        "computeHash": "f29f97bd2894"
+        "manifestHash": "1d042cbd70de",
+        "computeHash": "45e80db1ad32"
       },
       "evidence": {
         "envelopeRef": null,
@@ -1375,7 +1366,7 @@
     "hrFlatlines": {
       "flatlineCount": 38,
       "maxFlatlineSec": 79,
-      "flatlineLabel": "Frequent (firmware artifact)",
+      "flatlineLabel": "Occasional",
       "nMeasured": 5290,
       "nTotal": 7090
     },
@@ -1473,12 +1464,13 @@
     },
     "nadirTrend": null,
     "iei": {
-      "ieiMeanSec": 2366.5,
-      "ieiSDsec": 700.5,
-      "ieiCV": 0.3,
-      "ieiLabel": "Too few events for a label (2 of 8)",
-      "ieiN": 2,
-      "ieiDurationAbsent": 0
+      "ieiMeanSec": 1666,
+      "ieiSDsec": null,
+      "ieiCV": null,
+      "ieiLabel": "Too few events for a label (1 of 8)",
+      "ieiN": 1,
+      "ieiDurationAbsent": 0,
+      "ieiAcrossHole": 1
     },
     "recovCV": null,
     "hrNadirT": {
@@ -1727,7 +1719,8 @@
     },
     "slopes": {
       "modl": 85.46,
-      "meanDipSlope": -1.476,
+      "meanDipSlope": -1.153,
+      "meanDipSlopeN": 4,
       "meanRecSlope": 0.493,
       "meanRecSlopeN": 4,
       "clusteringIdx": 0.25,
@@ -1836,7 +1829,8 @@
     },
     "hypLoad": {
       "hypoxicLoad": 7.944,
-      "hlLabel": "High",
+      "hlLabel": null,
+      "hlLabelReason": "no-cited-band",
       "hlReason": null,
       "hl_nadirCount": 3,
       "hl_meanDepth": 8.7,
@@ -1847,7 +1841,7 @@
       "vagalLabel": "Low"
     },
     "recIdx": {
-      "recoveryIndex": 0.334,
+      "recoveryIndex": 0.428,
       "riLabel": "Slow"
     },
     "sleepP": {
@@ -1855,9 +1849,10 @@
       "spiLabel": "Low"
     },
     "breathI": {
-      "biCV": 67,
-      "biLabel": "Too few events for a label (3 of 8)",
-      "biN": 3
+      "biCV": 69.4,
+      "biLabel": "Too few events for a label (2 of 8)",
+      "biN": 2,
+      "biAcrossHole": 1
     },
     "oxyCrash": {
       "oxyCrashCount": 5,
@@ -1868,7 +1863,7 @@
       "hrnDipLabel": "Good (intra-night)"
     },
     "desatAsym": {
-      "desatAsym": 2.994,
+      "desatAsym": 2.339,
       "asymLabel": "Too few events for a label (4 of 8)",
       "asymN": 4
     }

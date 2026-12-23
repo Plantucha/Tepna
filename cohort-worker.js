@@ -178,6 +178,11 @@ function runOxy(p) {
       score.nights.push({ empty: true });
       return;
     }
+    var refusal = OxyDex._bare.oxyCadenceRefusal(rows);
+    if (refusal) {
+      score.nights.push({ empty: true, reason: refusal });
+      return;
+    }
     var night = OxyDex._bare.processNight(rows, 'cohort.csv'); // REAL full pipeline
     var st = night.stats || {};
     var desat = night.desat || null;

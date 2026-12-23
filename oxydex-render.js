@@ -51,6 +51,7 @@ function makeSVG(w, h, content) {
 function stabGradeClass(stab) {
   if (!stab || stab.score == null) return '';
   if (stab.gradeClass) return stab.gradeClass;
+  if (stab.grade === null) return 'neutral'; // too little was measured for a word (`wMeasured` under 0.5)
   return stab.score >= 80 ? 'good' : stab.score >= 60 ? 'warn' : 'bad';
 }
 
@@ -409,7 +410,7 @@ function oxyClinicalSummary(review, nights) {
   if (st.meanSpo2 != null) h += kpi('Mean SpO₂', st.meanSpo2 + '%', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—'), st.meanSpo2 >= 95 ? 'ok' : st.meanSpo2 >= 92 ? 'warn' : 'bad');
   if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', 'lowest reading', st.minSpo2 >= 90 ? 'ok' : st.minSpo2 >= 85 ? 'warn' : 'bad');
   if (st.t90pct != null) h += kpi('T90', st.t90pct + '%', 'time below 90%' + (oxyMeasuredNote(st) ? ' · ' + oxyMeasuredNote(st) : ''), st.t90pct > 1 ? 'bad' : st.t90pct > 0 ? 'warn' : 'ok');
-  if (recent.hb && recent.hb.rate != null) h += kpi('Hypoxic Burden', recent.hb.rate + '', '%-min/hr <94%', recent.hb.rate < 10 ? 'ok' : recent.hb.rate < 30 ? 'warn' : 'bad');
+  if (recent.hb && recent.hb.rate != null) h += kpi('Hypoxic Burden', recent.hb.rate + '', '%-min/hr <94%', '' /* no cited band: see OXY-L6 */);
   if (recent.stab && recent.stab.score != null) h += kpi('Sleep Stability', recent.stab.score + '/100', recent.stab.grade || '', stabKpiClass(recent.stab));
   if (recent.mos && recent.mos.mos != null) h += kpi('MOS', recent.mos.mos + '', recent.mos.mosLabel || 'McGill Oximetry', recent.mos.mos < 2 ? 'ok' : recent.mos.mos < 3 ? 'warn' : 'bad');
   h += '</div>';
@@ -2513,7 +2514,12 @@ function renderSmartSummary(n) {
     if (ms.wasoPct != null) html += ssKPI('WASO %', cv(ms.wasoPct, 5, 15, '%'), ms.wasoPct < 5 ? 'good' : ms.wasoPct < 15 ? 'warn' : 'bad');
     if (ms.posShifts != null) html += ssKPI('Pos Shifts', cv(ms.posShifts, 2, 4, ''), ms.posShifts <= 2 ? 'good' : ms.posShifts <= 4 ? 'warn' : 'bad');
   }
-  if (n.lcsp) html += ssKPI('LCSP', cv(n.lcsp.lcspMin, 45, 90, 'min', true), n.lcsp.lcspMin >= 90 ? 'good' : n.lcsp.lcspMin >= 45 ? 'warn' : 'bad');
+  if (n.lcsp)
+    html += ssKPI(
+      'LCSP',
+      n.lcsp.lcspLabel == null ? cv(n.lcsp.lcspMin, null, null, 'min') : cv(n.lcsp.lcspMin, 45, 90, 'min', true),
+      n.lcsp.lcspLabel == null ? 'neutral' : n.lcsp.lcspMin >= 90 ? 'good' : n.lcsp.lcspMin >= 45 ? 'warn' : 'bad'
+    );
   if (n.stageProxy && n.stageProxy.remProxyMin != null) {
     // DEEP-AUDIT §7: an IMPLAUSIBLE REM proxy (>30% of the recording — the estimator over-firing on quiet
     // sleep) must never render as 'good'. The more minutes it claims, the LESS trustworthy it is, so the
@@ -2889,7 +2895,7 @@ function nightRowInner(n) {
         n.dfa.alpha1 == null ? 'refused · degenerate-fit' : ''
       )
     );
-  if (n.ssi) chipsArr.push(nrChip('SSI', n.ssi.ssi, n.ssi.ssi < 0.5 ? 'g' : n.ssi.ssi < 1.5 ? 'w' : 'r'));
+  if (n.ssi) chipsArr.push(nrChip('SSI', n.ssi.ssi, n.ssi.ssi < 0.5 ? 'g' : 'w'));
   if (n.rolling && n.rolling.cdi != null) chipsArr.push(nrChip('CDI', n.rolling.cdi + '/h', n.rolling.cdi < 5 ? 'g' : n.rolling.cdi < 15 ? 'w' : 'r'));
   /* §∅ — `null < 1` is TRUE, so a REFUSED hypoxic load painted the reassuring GREEN band and
      printed the literal text `null`: the same chip a MEASURED 0 renders. `computeHypoxicLoad` nulls
@@ -2900,7 +2906,7 @@ function nightRowInner(n) {
       nrChip(
         'HypLoad',
         n.hypLoad.hypoxicLoad != null ? n.hypLoad.hypoxicLoad : '—',
-        n.hypLoad.hypoxicLoad == null ? '' : n.hypLoad.hypoxicLoad < 1 ? 'g' : n.hypLoad.hypoxicLoad < 5 ? 'w' : 'r',
+        '', // no cited band exists, so the value carries no colour
         n.hypLoad.hypoxicLoad == null ? 'refused · ' + (n.hypLoad.hlReason || 'no reason given') : ''
       )
     );
@@ -3442,10 +3448,11 @@ function nightTraces(n) {
   }
   // SpO₂ — fixed top at 100 %, the floor follows the night's own low end so a deep nadir stays on the plot.
   var spLo = _ntPct(sp, 0.002);
+  var evs = [];
   if (spLo != null) {
     var yMin = Math.min(85, Math.floor((spLo - 2) / 5) * 5);
-    var evs = (n.desat && n.desat.events) || [],
-      spans = [];
+    evs = (n.desat && n.desat.events) || [];
+    var spans = [];
     evs.forEach(function (e) {
       if (e.startTMs == null || e.endTMs == null) return;
       spans.push({ a: (e.startTMs - t0) / 1000, b: (e.endTMs - t0) / 1000 });
@@ -4077,7 +4084,7 @@ function nightDetail(n, idx) {
         /* §∅ — the card twin of the chip above: an absent NSI showed as a blank value badged GOOD. */
         metric('NSI', cp.nsi != null ? cp.nsi : '—', '/100 stress load', cp.nsi == null ? '' : cp.nsi < 30 ? 'good' : cp.nsi < 60 ? 'warn' : 'bad', 'secondary') +
         (cp.couplingScore != null ? metric('Coupling', cp.couplingScore + '%', 'desat→HR link', cp.couplingScore >= 50 ? 'good' : cp.couplingScore >= 20 ? 'warn' : 'bad', 'secondary') : '') +
-        metric('Frag Index', cp.sfi != null ? cp.sfi : '—', '/hr fragmentation', cp.sfi == null ? '' : cp.sfi < 3 ? 'good' : cp.sfi < 6 ? 'warn' : 'bad', 'secondary') +
+        metric('Frag Index', cp.sfi != null ? cp.sfi : '—', '/hr fragmentation', cp.sfi == null ? '' : cp.sfi < 1 ? 'good' : cp.sfi < 3 ? 'warn' : 'bad', 'secondary') +
         '</div>';
     }
     if (n.spo2Adv && n.spo2Adv.nadirBins) {
@@ -4106,7 +4113,7 @@ function nightDetail(n, idx) {
       html += '<div class="sec-label">HR Advanced (HRV)</div>';
       html +=
         '<div class="grid">' +
-        metric('RMSSD proxy', ha.rmssd, 'bpm (1Hz)', ha.rmssd < 2 ? 'good' : ha.rmssd < 4 ? 'warn' : 'bad', 'secondary') +
+        metric('RMSSD proxy', ha.rmssd, 'bpm (1Hz)', ha.rmssd == null ? 'neutral' : ha.rmssd < 2 ? 'good' : ha.rmssd < 4 ? 'warn' : 'bad', 'secondary') +
         metric('HR IQR', ha.hrIQR, 'bpm spread', ha.hrIQR <= 8 ? 'good' : ha.hrIQR <= 15 ? 'warn' : 'bad', 'secondary') +
         (ha.hrPbContrast !== null ? metric('PB HR Δ', ha.hrPbContrast, 'bpm vs non-PB', Math.abs(ha.hrPbContrast) > 4 ? 'warn' : 'good', 'secondary') : '') +
         (ha.meanHRpb ? metric('Mean HR PB', ha.meanHRpb, 'bpm in PB wins', '', 'secondary') : '') +
@@ -4168,10 +4175,34 @@ function nightDetail(n, idx) {
     html += '<div class="sec-label">CT Thresholds (precise seconds)</div>';
     html +=
       '<div class="grid">' +
-      metric('CT<90', cp2.ct90m + 'min', '(' + cp2.ct90s + 's)', cp2.ct90s === 0 ? 'good' : cp2.ct90s < 60 ? 'warn' : 'bad', 'research') +
-      metric('CT<89', cp2.ct89m + 'min', '(' + cp2.ct89s + 's)', cp2.ct89s === 0 ? 'good' : 'bad', 'research') +
-      metric('CT<88', cp2.ct88m + 'min', '(' + cp2.ct88s + 's)', cp2.ct88s === 0 ? 'good' : 'bad', 'research') +
-      metric('CT<85', cp2.ct85m + 'min', '(' + cp2.ct85s + 's)', cp2.ct85s === 0 ? 'good' : 'bad', 'research') +
+      metric(
+        'CT<90',
+        cp2.ct90m == null ? '—' : cp2.ct90m + 'min',
+        cp2.ct90s == null ? 'SpO₂ not measured' : '(' + cp2.ct90s + 's)',
+        cp2.ct90s == null ? 'neutral' : cp2.ct90s === 0 ? 'good' : cp2.ct90s < 60 ? 'warn' : 'bad',
+        'research'
+      ) +
+      metric(
+        'CT<89',
+        cp2.ct89m == null ? '—' : cp2.ct89m + 'min',
+        cp2.ct89s == null ? 'SpO₂ not measured' : '(' + cp2.ct89s + 's)',
+        cp2.ct89s == null ? 'neutral' : cp2.ct89s === 0 ? 'good' : 'bad',
+        'research'
+      ) +
+      metric(
+        'CT<88',
+        cp2.ct88m == null ? '—' : cp2.ct88m + 'min',
+        cp2.ct88s == null ? 'SpO₂ not measured' : '(' + cp2.ct88s + 's)',
+        cp2.ct88s == null ? 'neutral' : cp2.ct88s === 0 ? 'good' : 'bad',
+        'research'
+      ) +
+      metric(
+        'CT<85',
+        cp2.ct85m == null ? '—' : cp2.ct85m + 'min',
+        cp2.ct85s == null ? 'SpO₂ not measured' : '(' + cp2.ct85s + 's)',
+        cp2.ct85s == null ? 'neutral' : cp2.ct85s === 0 ? 'good' : 'bad',
+        'research'
+      ) +
       '</div>';
   }
   html += '</div></div>'; // .research-accordion-body + .research-accordion
@@ -4212,7 +4243,7 @@ function nightDetail(n, idx) {
     '">' +
     (_t90pct == null ? '—' : _t90pct + '<span class="proj-unit" style="margin-left:4px">%</span>') +
     '</div>' +
-    '<div class="proj-unit">of recording &lt; 90%</div>' +
+    '<div class="proj-unit">of measured SpO₂ time &lt; 90%</div>' +
     '</div>';
   html += '<div class="proj-range">Lower = better · &lt;1% T90 typical for healthy adults</div>';
   html += '<div class="proj-waterfall">';
@@ -4264,11 +4295,14 @@ function nightDetail(n, idx) {
       '<span class="proj-badge proj-' +
       _stabGradeCls +
       '">' +
-      st.grade +
+      (st.grade || 'partial') +
       '</span>' +
       '</div>';
     html += '<div class="proj-main">' + '<div class="proj-value proj-val-' + _stabGradeCls + '">' + st.score + '</div>' + '<div class="proj-unit">/100</div>' + '</div>';
-    html += '<div class="proj-range">Composite of 6 components — higher = better</div>';
+    html +=
+      '<div class="proj-range">Composite of 6 components — higher = better' +
+      (st.grade === null && st.wMeasured != null ? ' · only ' + Math.round(st.wMeasured * 100) + ' % of the scale was measured' : '') +
+      '</div>';
     html += '<div class="proj-waterfall">';
     var _stabRows = [
       { label: 'SpO₂ Stability', v: sc.spo2Stab },
@@ -4385,7 +4419,10 @@ function nightDetail(n, idx) {
   // Spikes — core (always visible)
   html += '<div class="sec-label">HR Spikes <span class="sec-count-badge">' + (n.spikes ? n.spikes.length : '—') + '</span></div>';
   if (!n.spikes) {
-    html += '<div class="metric"><div class="m-label">This export carries no HR spike data</div></div>';
+    html +=
+      '<div class="metric"><div class="m-label">' +
+      (n.stats && n.stats.meanHr === null ? 'The pulse was not measured, so no spike count exists' : 'This export carries no HR spike data') +
+      '</div></div>';
   } else if (!n.spikes.length) {
     html += '<div class="metric"><div class="m-label">No autonomic arousal events detected</div></div>';
   } else if (!Array.isArray(n.spikes)) {
@@ -4531,12 +4568,9 @@ function nightDetail(n, idx) {
   html += '<div class="sec-section" data-tier="secondary">';
   html += '<div class="sec-label">Hypoxic Burden</div>';
   if (n.hb) {
+    html += '<div class="grid">' + metric('Total Burden', n.hb.total, '%-min below 94%', 'neutral') + metric('Burden Rate', n.hb.rate, '%-min/hr', 'neutral') + '</div>';
     html +=
-      '<div class="grid">' +
-      metric('Total Burden', n.hb.total, '%-min below 94%', n.hb.total < 5 ? 'good' : n.hb.total < 20 ? 'warn' : 'bad') +
-      metric('Burden Rate', n.hb.rate, '%-min/hr', n.hb.rate < 5 ? 'good' : n.hb.rate < 25 ? 'warn' : 'bad') +
-      '</div>';
-    html += '<div class="metric mt-xs cite-note">Hypoxic burden (AUC below SpO₂ 94%) captures sustained mild desaturation more sensitively than ODI. Clinical flag: >25 %-min/hr.</div>';
+      '<div class="metric mt-xs cite-note">Hypoxic burden (AUC below SpO₂ 94%) captures sustained mild desaturation more sensitively than ODI. No published band exists for this fixed-line area, so it carries no colour.</div>';
   }
   html += '</div>'; // /.sec-section secondary
 

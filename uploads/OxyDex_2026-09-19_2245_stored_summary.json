@@ -186,15 +186,6 @@
           "cat": null
         },
         {
-          "key": "hypLoad",
-          "label": "Hypoxic Load",
-          "value": 0.487,
-          "displayVal": 0.487,
-          "score": 0,
-          "sev": "g",
-          "cat": null
-        },
-        {
           "key": "ahiLapatA2a",
           "label": "AHI Estimate",
           "value": 1.9,
@@ -389,8 +380,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a118f4278170",
-          "computeHash": "f29f97bd2894"
+          "manifestHash": "1d042cbd70de",
+          "computeHash": "45e80db1ad32"
         },
         "evidence": {
           "envelopeRef": "20260919224526",
@@ -417,8 +408,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a118f4278170",
-          "computeHash": "f29f97bd2894"
+          "manifestHash": "1d042cbd70de",
+          "computeHash": "45e80db1ad32"
         },
         "evidence": {
           "envelopeRef": "20260919224526",
@@ -445,8 +436,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a118f4278170",
-          "computeHash": "f29f97bd2894"
+          "manifestHash": "1d042cbd70de",
+          "computeHash": "45e80db1ad32"
         },
         "evidence": {
           "envelopeRef": "20260919224526",
@@ -473,8 +464,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "a118f4278170",
-          "computeHash": "f29f97bd2894"
+          "manifestHash": "1d042cbd70de",
+          "computeHash": "45e80db1ad32"
         },
         "evidence": {
           "envelopeRef": "20260919224526",
@@ -807,7 +798,7 @@
       "hrFlatlines": {
         "flatlineCount": 23,
         "maxFlatlineSec": 54,
-        "flatlineLabel": "Frequent (firmware artifact)",
+        "flatlineLabel": "Occasional",
         "nMeasured": 25550,
         "nTotal": 25550
       },
@@ -1152,6 +1143,7 @@
       "slopes": {
         "modl": null,
         "meanDipSlope": null,
+        "meanDipSlopeN": 0,
         "meanRecSlope": null,
         "meanRecSlopeN": 0,
         "clusteringIdx": null,
@@ -1209,7 +1201,7 @@
         "cdi": 2.75,
         "postDipHrResponse": null,
         "hrDecelRuns": 0,
-        "spo2HrDecouplingPct": 60.7,
+        "spo2HrDecouplingPct": 39.3,
         "intraNightNSI": [
           4,
           4,
@@ -1261,7 +1253,8 @@
       },
       "hypLoad": {
         "hypoxicLoad": 0.487,
-        "hlLabel": "Low",
+        "hlLabel": null,
+        "hlLabelReason": "no-cited-band",
         "hlReason": null,
         "hl_nadirCount": 4,
         "hl_meanDepth": 3.3,
