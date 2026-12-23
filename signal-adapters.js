@@ -134,7 +134,12 @@
     if (!d.length) return { best: null, candidates: [], ambiguous: false, unknown: true };
     var best = d[0],
       runnerUp = d[1] || null;
-    var ambiguous = !!(runnerUp && best.confidence - runnerUp.confidence < 0.15);
+    /* THE TEST IS ON THE DECLARED DIFFERENCE, NOT ON ITS BINARY RESIDUE. Each detector declares a
+       confidence with two decimals, and 0.95 - 0.8 is 0.1499999999999999 in a double, so a pair
+       exactly 0.15 apart read as closer than 0.15 while 0.9 - 0.75 did not. The difference is
+       rounded to six decimals before the test; a pair that is truly closer than 0.15 stays
+       ambiguous. */
+    var ambiguous = !!(runnerUp && Math.round((best.confidence - runnerUp.confidence) * 1e6) / 1e6 < 0.15);
     return { best: best, candidates: d, runnerUp: runnerUp, ambiguous: ambiguous, unknown: false };
   }
 

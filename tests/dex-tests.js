@@ -3645,6 +3645,335 @@
          switch in unit KL-4b. A5 · :401 needs a page
          where dex-export.js did not load: a broken build, not a droppable input. */
     });
+    /* DU-1 … DU-4 and the 0.1499 note (Tern #21080) — THE WHOLE PAGE SCRIPT RUNS, on made-up files.
+       The file is executed as shipped, with the real registry, the real adapters, the real frame
+       validator and the real RR parser. Three things are stubbed: the document, the download, and
+       the orchestrator (its hosts are iframes). `handleFiles` is rewritten to run straight
+       through, and each rewrite is asserted, so a moved `await` cannot turn the group into a no-op. */
+    group('Data Unifier · an ambiguous file waits for the pick, and the card says what it holds (DU-1 … DU-4)', 'data-unifier-app · signal-adapters · routing · known-answer · §∅', function (T) {
+      var src = (env.sources || {})['data-unifier-app.js'] || '';
+      var saSrc = (env.sources || {})['signal-adapters.js'] || '';
+      var esc0 = env.escapeHTML || (env.DexEsc && env.DexEsc.escapeHTML);
+      var SA = env.SignalAdapters,
+        SF = env.SignalFrame,
+        SS = env.SignalSpec,
+        PR = env.PulseDex && env.PulseDex.parseRRInput;
+      if (src.length < 1000 || saSrc.length < 1000 || typeof esc0 !== 'function' || !SA || !SF || !SS || typeof PR !== 'function') {
+        T.skip('the page script, the registry, the validator and the RR parser are readable', 'one of them is absent in this lane');
+        return;
+      }
+
+      /* ── the 0.1499 note: route() tests the declared difference ───────────────────────────── */
+      var routeSrc = _appSlice(T, saSrc, 'route');
+      var mkRoute = function (confs) {
+        return new Function('notVendorFile', 'detectAdapters', routeSrc + '\nreturn route;')(
+          function () {
+            return null;
+          },
+          function () {
+            return confs.map(function (c, i) {
+              return { id: 'a' + i, confidence: c };
+            });
+          }
+        )({ name: 'x' }, '');
+      };
+      T.eq('note · 0.95 against 0.80 is 0.15 apart, so it is not ambiguous', mkRoute([0.95, 0.8]).ambiguous, false);
+      T.eq('note · 0.90 against 0.75 is 0.15 apart, and reads the same', mkRoute([0.9, 0.75]).ambiguous, false);
+      T.eq('note · 0.95 against 0.81 is truly closer than 0.15', mkRoute([0.95, 0.81]).ambiguous, true);
+      T.eq('note · 0.97 against 0.83 is 0.14 apart', mkRoute([0.97, 0.83]).ambiguous, true);
+      T.eq('note · an exact tie is ambiguous', mkRoute([0.8, 0.8]).ambiguous, true);
+      T.eq('note · 0.97 against 0.60 is far apart', mkRoute([0.97, 0.6]).ambiguous, false);
+      T.eq('note · one claim alone has no runner-up', mkRoute([0.8]).ambiguous, false);
+
+      /* ── made-up files ────────────────────────────────────────────────────────────────────── */
+      var rrText = function (n, head) {
+        var s = head + '\n',
+          t = Date.UTC(2026, 4, 12, 22, 0, 0);
+        for (var i = 0; i < n; i++) {
+          var v = 950 + ((i * 37) % 100);
+          t += v;
+          s += new Date(t).toISOString().replace('Z', '') + ';' + v + '\n';
+        }
+        return s;
+      };
+      var mk = function (name, text) {
+        return { name: name, size: text.length, __t: text };
+      };
+      var POLAR = 'Phone timestamp;RR-interval [ms]';
+      var wahoo = SA.route({ name: 'wahoo_made_up_RR.csv' }, 'Time;RR(ms)\n');
+      T.ok(
+        'note · the real registry: a Wahoo name over an RR header is 0.95 against 0.80, and no longer ambiguous',
+        wahoo.best && wahoo.best.id === 'wahoo-rr' && wahoo.best.confidence === 0.95 && wahoo.runnerUp && wahoo.runnerUp.confidence === 0.8 && wahoo.ambiguous === false,
+        JSON.stringify({ best: wahoo.best && wahoo.best.id, c: wahoo.best && wahoo.best.confidence, r: wahoo.runnerUp && wahoo.runnerUp.confidence, amb: wahoo.ambiguous })
+      );
+      /* A name with two vendor marks: Polar claims it at 0.97 and Coospo at 0.95, a true 0.02. */
+      var AMB = 'coospo_polar_made_up_RR.txt';
+      var ar = SA.route({ name: AMB }, POLAR + '\n');
+      var c0 = ar.candidates && ar.candidates[0],
+        c1 = ar.candidates && ar.candidates[1];
+      T.ok(
+        'DU-1 fixture · two RR adapters claim the made-up file, truly closer than 0.15',
+        ar.ambiguous === true && c0 && c1 && c0.signalType === 'rr' && c1.signalType === 'rr' && c0.id !== c1.id && c0.confidence - c1.confidence < 0.1,
+        JSON.stringify((ar.candidates || []).map((c) => [c.id, c.confidence]))
+      );
+      if (!(ar.ambiguous && c0 && c1)) return;
+
+      /* ── the page ─────────────────────────────────────────────────────────────────────────── */
+      var page = src;
+      T.eq('rewrite · handleFiles is the one async function', (page.match(/\basync function /g) || []).length, 1);
+      T.eq('rewrite · the file text is read at one place', page.split('await readText(files[ri])').length - 1, 1);
+      page = page.replace('await readText(files[ri])', 'files[ri].__t').replace('async function', 'function');
+      T.eq('rewrite · one await is left, on the hosts', (page.match(/\bawait /g) || []).length, 1);
+      page = page.replace(/\bawait /g, '');
+      var st = { status: [], cards: [], downloads: [], ran: [] };
+      var mkEl = function () {
+        var e = {
+          style: {},
+          className: '',
+          innerHTML: '',
+          _l: {},
+          classList: { add: function () {}, remove: function () {} },
+          addEventListener: function (ev, fn) {
+            e._l[ev] = fn;
+          },
+          click: function () {
+            if (e.download) st.downloads.push({ name: e.download, obj: e.href });
+          }
+        };
+        return e;
+      };
+      var els = { drop: mkEl(), file: mkEl(), empty: mkEl() };
+      els.results = mkEl();
+      Object.defineProperty(els.results, 'innerHTML', {
+        set: function () {
+          st.cards = [];
+        },
+        get: function () {
+          return '';
+        }
+      });
+      els.results.appendChild = function (c) {
+        st.cards.push(c);
+      };
+      els.status = {
+        set textContent(v) {
+          st.status.push({ text: v });
+        },
+        set className(v) {
+          st.status[st.status.length - 1].cls = v;
+        }
+      };
+      var doc = {
+        readyState: 'complete',
+        createElement: mkEl,
+        getElementById: function (id) {
+          return els[id] || null;
+        },
+        addEventListener: function () {},
+        body: { appendChild: function () {}, removeChild: function () {} }
+      };
+      var regSpy = Object.create(SA);
+      regSpy.runAdapter = function (a, text, ctx) {
+        st.ran.push(a && a.id);
+        return SA.runAdapter(a, text, ctx);
+      };
+      var win = {
+        SignalAdapters: regSpy,
+        SignalFrame: SF,
+        SignalSpec: SS,
+        SignalOrchestrate: {
+          bootHosts: function () {
+            return [{ type: 'rr', ok: true, win: { parseRRInput: PR } }];
+          },
+          emittableTypes: function () {
+            return ['rr'];
+          },
+          canEmit: function (t) {
+            return t === 'rr';
+          },
+          companionKinds: function () {
+            return [];
+          },
+          emitNodeExport: function (frame) {
+            return { schema: { ingest: {} }, by: frame.provenance.adapter, n: frame.intervals.length };
+          },
+          nodeExportSummary: function () {
+            return 'summary';
+          }
+        }
+      };
+      new Function('window', 'document', 'escapeHTML', 'URL', 'Blob', page)(
+        win,
+        doc,
+        esc0,
+        {
+          createObjectURL: function (b) {
+            return b;
+          },
+          revokeObjectURL: function () {}
+        },
+        function (parts) {
+          return JSON.parse(parts[0]);
+        }
+      );
+      var DU = win.DataUnifier;
+      T.ok('the page script ran and wired its two listeners', !!DU && typeof els.results._l.click === 'function' && typeof els.results._l.change === 'function', Object.keys(els.results._l).join(','));
+      if (!DU || typeof els.results._l.change !== 'function') return;
+      var last = function () {
+        return st.status[st.status.length - 1] || {};
+      };
+      var txt = function (i) {
+        return String((st.cards[i] || {}).innerHTML || '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ');
+      };
+      var html = function (i) {
+        return String((st.cards[i] || {}).innerHTML || '');
+      };
+      var click = function (i) {
+        var note = { textContent: '' };
+        var btn = {
+          getAttribute: function () {
+            return String(i);
+          },
+          parentElement: {
+            querySelector: function () {
+              return note;
+            }
+          }
+        };
+        els.results._l.click({
+          target: {
+            closest: function (s) {
+              return s === 'button.emit' ? btn : null;
+            }
+          }
+        });
+        return note.textContent;
+      };
+      var pick = function (i, v) {
+        els.results._l.change({
+          target: {
+            closest: function (s) {
+              return s === 'select.ambsel'
+                ? {
+                    value: v,
+                    getAttribute: function () {
+                      return String(i);
+                    }
+                  }
+                : null;
+            }
+          }
+        });
+      };
+
+      /* ── DU-1 · before the pick ───────────────────────────────────────────────────────────── */
+      DU.handleFiles([mk(AMB, rrText(300, POLAR)), mk('made_up_night_RR.txt', rrText(300, POLAR))]);
+      T.eq('DU-1 · two cards', st.cards.length, 2);
+      T.eq('DU-1 · before the pick no adapter read the ambiguous file', st.ran.join(','), 'polar-rr');
+      T.ok('DU-1 · its card has the control and no export button', /<select class="ambsel" data-idx="0">/.test(html(0)) && !/button class="emit"/.test(html(0)), html(0).slice(0, 400));
+      T.ok(
+        'DU-1 · the control lists each claim with its confidence, and a way out',
+        html(0).indexOf(esc0(c0.vendor) + ' / rr (' + c0.confidence.toFixed(2) + ')') >= 0 &&
+          html(0).indexOf(esc0(c1.vendor) + ' / rr (' + c1.confidence.toFixed(2) + ')') >= 0 &&
+          /value="skip"/.test(html(0)),
+        html(0).slice(-500)
+      );
+      T.ok('DU-1 · the card says that the page read nothing, and prints no payload row', /pick the adapter below; the page read nothing from it/.test(txt(0)) && !/intervals/.test(txt(0)), txt(0));
+      T.ok('DU-1 · the card is amber, not a failure', /\bwarn\b/.test(st.cards[0].className) && !/unknown|bad/.test(st.cards[0].className), st.cards[0].className);
+      T.eq('DU-1 · the status counts the file that waits', last().text, '1/2 → usable and valid SignalFrame · 1 ambiguous: pick the adapter');
+      T.eq('DU-1 · and the status is amber', last().cls, 'pill warn');
+      click(0);
+      T.eq('DU-1 · a click aimed at the waiting card exports nothing', st.downloads.length, 0);
+      T.ok('DU-1 control · the plain file beside it has its button', /button class="emit" data-idx="1"/.test(html(1)), html(1).slice(-200));
+
+      /* ── DU-1 · after the pick: each of the two adapters ──────────────────────────────────── */
+      pick(0, '0');
+      T.eq('DU-1 · the first pick runs the first claim', st.ran[st.ran.length - 1], c0.id);
+      T.ok(
+        'DU-1 · the card now has the export button and names the pick',
+        /button class="emit" data-idx="0"/.test(html(0)) && txt(0).indexOf('picked by the reader') >= 0 && html(0).indexOf('<span class="vendor">' + esc0(c0.vendor) + '</span>') >= 0,
+        html(0).slice(0, 400)
+      );
+      T.ok('DU-1 · the control stays, with the pick selected', new RegExp('<option value="0" selected>').test(html(0)) && !/<option value="1" selected>/.test(html(0)), html(0).slice(-500));
+      T.eq('DU-1 · the status no longer counts it as waiting', last().text, '2/2 → usable and valid SignalFrame');
+      T.eq('DU-1 · and the status is green', last().cls, 'pill done');
+      click(0);
+      T.ok(
+        'DU-1 · the export of the first pick is made by the first adapter',
+        st.downloads.length === 1 && st.downloads[0].obj.by === c0.id && st.downloads[0].obj.n === 300,
+        JSON.stringify(st.downloads)
+      );
+      T.eq('DU-1 · the export says which surface made it', st.downloads[0] && st.downloads[0].obj.schema.ingest.via, 'Data Unifier');
+      pick(0, '1');
+      T.eq('DU-1 · the second pick runs the second claim', st.ran[st.ran.length - 1], c1.id);
+      T.ok(
+        'DU-1 · the card names the second vendor',
+        html(0).indexOf('<span class="vendor">' + esc0(c1.vendor) + '</span>') >= 0 && /<option value="1" selected>/.test(html(0)),
+        html(0).slice(0, 300)
+      );
+      click(0);
+      T.ok('DU-1 · the export of the second pick is made by the second adapter', st.downloads.length === 2 && st.downloads[1].obj.by === c1.id, JSON.stringify(st.downloads.map((d) => d.obj.by)));
+
+      /* ── DU-1 · skip, and back to no pick ─────────────────────────────────────────────────── */
+      var ranBefore = st.ran.length;
+      pick(0, 'skip');
+      T.ok(
+        'DU-1 · a skipped file has no button and says who set it aside',
+        !/button class="emit"/.test(html(0)) && /set aside by the reader/.test(txt(0)) && /<option value="skip" selected>/.test(html(0)),
+        txt(0)
+      );
+      T.eq('DU-1 · a skipped file does not wait: the status counts one of two', last().text, '1/2 → usable and valid SignalFrame');
+      pick(0, '');
+      T.ok('DU-1 · an empty pick waits again', /pick the adapter below/.test(txt(0)) && last().text === '1/2 → usable and valid SignalFrame · 1 ambiguous: pick the adapter', last().text);
+      T.eq('DU-1 · neither a skip nor an empty pick ran an adapter', st.ran.length, ranBefore);
+      click(0);
+      T.eq('DU-1 · and no export left the page after them', st.downloads.length, 2);
+
+      /* ── DU-2 · the download carries the name of its source file ──────────────────────────── */
+      T.eq('DU-2 · the download name starts with the source name, without its extension', st.downloads[0].name, 'coospo_polar_made_up_RR_' + c0.id + '_unified_ganglior.json');
+      T.eq('DU-2 · and names the adapter that read it', st.downloads[1].name, 'coospo_polar_made_up_RR_' + c1.id + '_unified_ganglior.json');
+      st.downloads = [];
+      DU.handleFiles([mk('made_up_one_RR.txt', rrText(300, POLAR)), mk('made up: two?_RR.txt', rrText(300, POLAR))]);
+      click(0);
+      click(1);
+      T.eq(
+        'DU-2 · two files of one vendor give two names',
+        st.downloads.map((d) => d.name).join(' | '),
+        'made_up_one_RR_polar-rr_unified_ganglior.json | made_up_two_RR_polar-rr_unified_ganglior.json'
+      );
+
+      /* ── DU-3 · the count stands alone; the unit has its own row ──────────────────────────── */
+      T.ok('DU-3 · the count row prints the count alone', /<span>intervals<\/span><b>300<\/b>/.test(html(0)), html(0).slice(0, 500));
+      T.ok('DU-3 · the unit has its own row', /<span>unit of each value<\/span><b>ms<\/b>/.test(html(0)), html(0).slice(0, 600));
+      T.ok('DU-3 · no row reads as 300 ms', !/300 ms/.test(txt(0)), txt(0));
+      var realUnitOf = SS.unitOf;
+      win.SignalSpec = {
+        unitOf: function () {
+          return null;
+        }
+      };
+      DU.handleFiles([mk('made_up_one_RR.txt', rrText(300, POLAR))]);
+      T.ok(
+        'DU-3 ∅ · a type with no declared unit prints null, not an empty cell',
+        /<span>unit of each value<\/span><b><i class="muted">null — none declared<\/i><\/b>/.test(html(0)),
+        html(0).slice(0, 600)
+      );
+      win.SignalSpec = SS;
+      T.eq('DU-3 control · the stub left the real table alone', SS.unitOf, realUnitOf);
+
+      /* ── DU-4 · the status says both words ────────────────────────────────────────────────── */
+      DU.handleFiles([mk('made_up_short_RR.txt', rrText(5, POLAR))]);
+      T.ok(
+        'DU-4 fixture · a five-interval file is valid and not usable',
+        /<span>usable<\/span><b class="bad">false<\/b>/.test(html(0)) && /<span>validateFrame<\/span><b class="good">ok<\/b>/.test(html(0)),
+        txt(0)
+      );
+      T.eq('DU-4 · the status counts usable and valid, and says so', last().text, '0/1 → usable and valid SignalFrame');
+      T.eq('DU-4 · none of one is red', last().cls, 'pill bad');
+    });
+
     group('Data Unifier app mutation-kill — A2 A3 A6 A7 A8 of the 2026-12-01 app sweep (A1 A4 A5 unreachable, not pinned)', 'data-unifier-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['data-unifier-app.js'] || '';
       var esc0 = env.escapeHTML || (env.DexEsc && env.DexEsc.escapeHTML);
@@ -3732,7 +4061,7 @@
         'ORCH',
         '_hostFail',
         'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
-          ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'rerender', 'setStatus']
+          ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
             .map(function (n) {
               return sl(n);
             })
@@ -3785,7 +4114,7 @@
       }
       T.ok('A8 · an RR file with no RR host does not throw a TypeError', thrown === null && out && out.frame && st.ctx && st.ctx.parseRRInput === undefined, String(thrown));
 
-      /* A7 · :241 — the "N/M → valid SignalFrame" tally counts only frames the validator passed. */
+      /* A7 · :241 — the "N/M → usable and valid SignalFrame" tally counts only frames the validator passed. */
       st.routes['a.csv'] = route('rr');
       st.routes['b.csv'] = route('rr');
       st.frames['a.csv'] = { id: 'A', signalType: 'rr', kind: 'intervals', intervals: [], usable: true, provenance: { adapter: 'ad' } };
@@ -3798,7 +4127,7 @@
         { name: 'a.csv', size: 1 },
         { name: 'b.csv', size: 1 }
       ]);
-      T.eq('A7 · one valid frame of two reads 1/2', st.statuses[st.statuses.length - 1], '1/2 → valid SignalFrame');
+      T.eq('A7 · one valid frame of two reads 1/2', st.statuses[st.statuses.length - 1], '1/2 → usable and valid SignalFrame');
       /* A1 :117, A4 :201 and A5 :69 are not pinned: no input reaches them (an epoch-0 stamp the adapters
          refuse; a File always carries `size`; `route` reports `unknown` whenever nothing wins). */
     });
@@ -3899,7 +4228,7 @@
           'ORCH',
           '_hostFail',
           'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
-            ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'rerender', 'setStatus']
+            ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
               .map(function (n) {
                 return sl(n);
               })
@@ -3956,13 +4285,13 @@
         T.eq('S4 · …and no row claims a measured zero', /<span>intervals<\/span><b>0 /.test(absent), false);
         T.ok('S4 · …and the reason the frame carries still prints beside it', absent.indexOf('no interval column') > 0, absent.slice(0, 600));
         var emptyRows = draw(mkFrame({ intervals: [] }));
-        T.ok('S4 · CONTROL · a parsed payload with no row keeps its measured 0', /<span>intervals<\/span><b>0 u<\/b>/.test(emptyRows), emptyRows.slice(0, 400));
+        T.ok('S4 · CONTROL · a parsed payload with no row keeps its measured 0', /<span>intervals<\/span><b>0<\/b>/.test(emptyRows), emptyRows.slice(0, 400));
         var three = draw(mkFrame({}));
-        T.ok('S4 · CONTROL · a payload of three prints 3', /<span>intervals<\/span><b>3 u<\/b>/.test(three), three.slice(0, 400));
+        T.ok('S4 · CONTROL · a payload of three prints 3', /<span>intervals<\/span><b>3<\/b>/.test(three), three.slice(0, 400));
         var noSamples = draw(mkFrame({ kind: 'samples', intervals: null, samples: null, usable: false, reason: 'no numeric column' }));
         T.ok('S4 · the samples road reads the same way', /<span>samples<\/span><b><i class="muted">— no payload<\/i><\/b>/.test(noSamples), noSamples.slice(0, 400));
         var someSamples = draw(mkFrame({ kind: 'samples', intervals: null, samples: [1, 2] }));
-        T.ok('S4 · CONTROL · a samples payload of two prints 2', /<span>samples<\/span><b>2 u<\/b>/.test(someSamples), someSamples.slice(0, 400));
+        T.ok('S4 · CONTROL · a samples payload of two prints 2', /<span>samples<\/span><b>2<\/b>/.test(someSamples), someSamples.slice(0, 400));
 
         /* ── batch 88 L1 · the survivors alone do not say what the parser removed ── */
         var kept = draw(mkFrame({ counts: { nRaw: 3000, nUsable: 300, nBlocked: 2700, timeRatio: null } }));
@@ -4028,7 +4357,7 @@
           }).length,
           0
         );
-        T.ok('L2 · …and the failed file still gets its own card with its read error', st.statuses[st.statuses.length - 1] === '1/2 → valid SignalFrame', JSON.stringify(st.statuses));
+        T.ok('L2 · …and the failed file still gets its own card with its read error', st.statuses[st.statuses.length - 1] === '1/2 → usable and valid SignalFrame', JSON.stringify(st.statuses));
         st.paired = null;
         F.handle([
           { name: 'ecg.txt', size: 1 },
@@ -162285,7 +162614,8 @@
       if (du && od) {
         T.ok(
           'data-unifier-app reads the lane list from companionKinds(), not a hard-coded pair',
-          /ORCH\.companionKinds\(r\.best\.signalType\)\.length/.test(du),
+          /* `use` is the adapter that READS the file: the best claim, or the pick for an ambiguous file. */
+          /ORCH\.companionKinds\(use\.signalType\)\.length/.test(du) && /var use = held \? pick : r\.best;/.test(du),
           'a hard-coded lane list is a per-host silent no-pair'
         );
         T.ok('overdex-app reads the same table', /ORCH\.companionKinds\(sigType\)\.length/.test(od), 'the two hosts can disagree about one drop');
