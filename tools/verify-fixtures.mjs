@@ -27,7 +27,10 @@
  *   2. run the REAL suite (`tests/run-tests.mjs`), which already re-runs every code-gated fixture
  *      through its own dynamic leg — a fact the `fixture-reproducibility` group itself gates
  *      ("every code-gated fixture has a dynamic leg that re-runs it");
- *   3. a fully GREEN run ⇒ every leg reproduced its fixture under the current code ⇒ stamp.
+ *   3. no equivalence leg of an owing fixture may be in the suite's list of SKIPPED legs. A file that
+ *      is present and empty, or a golden that does not parse, makes the leg skip and the suite stays
+ *      green, so step 1 and a green summary do not prove that the leg ran;
+ *   4. a fully GREEN run ⇒ every leg reproduced its fixture under the current code ⇒ stamp.
  *      A single failure ⇒ stamp NOTHING and say which. Partial credit is how false claims are born.
  *
  *   node tools/verify-fixtures.mjs            # verify + stamp verifiedUnder
@@ -205,7 +208,7 @@ export function captureOverflowMessage(bytes, cap) {
    that it examined a fixture: a child that printed nothing exits 0 too, and this tool would stamp
    every owing fixture on it. → `{ ok, assertions, groups, reason }`; `ok` needs a whole, unfiltered run. */
 export function suiteSummary(stdout) {
-  const no = (reason) => ({ ok: false, assertions: null, failing: null, groups: null, reason });
+  const no = (reason) => ({ ok: false, assertions: null, failing: null, groups: null, skipped: null, reason });
   // biome-ignore lint/suspicious/noControlCharactersInRegex: the suite colours its summary on a terminal
   const lines = String(stdout ?? '').replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.startsWith('Tepna test suite  '));
   if (lines.length !== 1) return no(`the suite printed ${lines.length} summary lines, and a whole run prints 1`);
@@ -214,7 +217,28 @@ export function suiteSummary(stdout) {
   if (/FILTERED|SCOPED/.test(m[5])) return no('the suite ran a part of its groups, so it did not re-run every fixture');
   const assertions = Number(m[1] ?? m[3]);
   if (!(assertions > 0)) return no('the suite passed 0 assertions');
-  return { ok: true, assertions, failing: m[2] === undefined ? 0 : Number(m[2]), groups: Number(m[4]), reason: null };
+  const sk = lines[0].match(/ (\d+) skipped\b/);
+  return { ok: true, assertions, failing: m[2] === undefined ? 0 : Number(m[2]), groups: Number(m[4]), skipped: sk ? Number(sk[1]) : 0, reason: null };
+}
+
+/** PURE. Why the suite's skipped legs stop a stamp, or null when they do not. A skip that belongs to a
+   fixture outside `owing`, or to no fixture, stops nothing: the corpus of a different app may be absent.
+   Three things stop it:
+     · the summary counts skips that the output does not list, so nobody can name them;
+     · an equivalence leg skipped and names no fixture;
+     · the skipped leg is the leg of an owing fixture. */
+export function skippedLegRefusal(stdout, skipped, owing) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the suite colours its marks on a terminal
+  const lines = String(stdout ?? '').replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter((l) => l.startsWith('  ⊘ '));
+  if (lines.length !== skipped) return `the suite counted ${skipped} skipped leg(s) and listed ${lines.length}, so the skipped fixtures cannot be named`;
+  const hit = [];
+  for (const l of lines) {
+    const m = l.match(/\[fixture ([^\]]+)\]/);
+    if (m ? m[1] === 'unnamed' : l.includes('compute() ≡ committed export')) return `an equivalence leg skipped and named no fixture: ${l.trim().slice(0, 160)}`;
+    if (m && owing.includes(m[1])) hit.push(m[1]);
+  }
+  if (!hit.length) return null;
+  return `${hit.length} owing fixture(s) were not re-run, because the leg skipped (an input or the golden is empty or does not parse): ${hit.join(', ')}`;
 }
 
 /* `failing` is the count in the suite's own summary. §3.1 is ONE assertion, so the exemption holds only
@@ -364,6 +388,16 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
   ])
     leg(suiteSummary(text).ok === false && !!suiteSummary(text).reason, `${why} is not a verification`);
 
+  /* THE SKIPPED LEGS. A green summary counts them, and only their names say if an owing fixture ran. */
+  leg(suiteSummary(whole).skipped === 12 && suiteSummary('Tepna test suite  ✓ all 5 assertions passed  (2 groups)').skipped === 0, 'the summary carries its skipped count, and no count reads 0');
+  const eqSkip = (fx) => `  ⊘ X compute() ≡ committed export  — committed input absent${fx ? ` [fixture ${fx}]` : ''}`;
+  const other = '  ⊘ a leg of the browser lane  — Node-lane only';
+  leg(skippedLegRefusal(`${other}\n${eqSkip('z.json')}`, 2, ['f.json']) === null, 'CONTROL · a skipped leg of a fixture that owes nothing stops nothing');
+  leg(/f\.json/.test(skippedLegRefusal(`${other}\n${eqSkip('f.json')}`, 2, ['f.json']) || ''), 'the skipped leg of an owing fixture refuses and names it');
+  leg(/f\.json/.test(skippedLegRefusal(`\x1b[33m  ⊘\x1b[0m X  — absent [fixture f.json]`, 1, ['f.json']) || ''), 'a coloured skip line reads the same');
+  leg(!!skippedLegRefusal(eqSkip(''), 1, ['f.json']) && !!skippedLegRefusal(eqSkip('unnamed'), 1, ['f.json']), 'an equivalence leg that skips and names no fixture refuses');
+  leg(!!skippedLegRefusal(other, 12, ['f.json']), 'skips that are counted and not listed refuse');
+
   /* THE CALL SITE. The legs above pin the reader; only a run of the program pins that it is asked.
      A copy of the tool runs over a one-fixture ledger in a temporary tree, with a stand-in suite. */
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-fixtures-'));
@@ -383,8 +417,16 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
       return { code: r.status, verdict: at < 0 ? null : JSON.parse(r.stdout.slice(at)).status, stamped: /verifiedUnder/.test(fs.readFileSync(frag, 'utf8')), err: r.stderr };
     };
     const one = { 'f.json': { bundle: 'MotionDex.html', manifestHash: 'x', inputs: [] } };
-    const good = runWith(`console.log(${JSON.stringify(whole)})`, one);
+    const green = (skips) => `console.log(${JSON.stringify([...skips, `Tepna test suite  ✓ all 21000 assertions passed${skips.length ? `  ·  ${skips.length} skipped` : ''}  (1582 groups)`].join('\n'))})`;
+    const good = runWith(green([other, eqSkip('z.json')]), one);
     leg(good.code === 0 && good.verdict === 'PASS' && good.stamped, `CONTROL · a whole green suite stamps (exit ${good.code}, ${good.verdict}) ${good.code === 0 ? '' : good.err.slice(0, 300)}`);
+    const quietSuite = green([other, eqSkip('z.json')]).replace('console.log(', "((s) => console.log(process.argv.includes('--verbose') ? s : s.split('\\n').pop()))(");
+    const named = runWith(quietSuite, one);
+    leg(named.code === 0 && named.stamped, `a suite that names its skips only with --verbose, as under CI, still names them (exit ${named.code}, ${named.verdict})`);
+    const skippedLeg = runWith(green([other, eqSkip('f.json')]), one);
+    leg(skippedLeg.code === 2 && skippedLeg.verdict === 'UNKNOWN' && !skippedLeg.stamped, `a green suite that skipped the leg of the owing fixture stamps nothing (exit ${skippedLeg.code}, ${skippedLeg.verdict})`);
+    const unlisted = runWith(`console.log(${JSON.stringify(whole)})`, one);
+    leg(unlisted.code === 2 && unlisted.verdict === 'UNKNOWN' && !unlisted.stamped, `a green suite that counts 12 skips and lists none stamps nothing (exit ${unlisted.code}, ${unlisted.verdict})`);
     const silent = runWith('', one);
     leg(silent.code === 2 && silent.verdict === 'UNKNOWN' && !silent.stamped, `a silent suite that exits 0 stamps nothing and exits 2 (exit ${silent.code}, ${silent.verdict})`);
     const s31 = L(['f.json']);
@@ -547,7 +589,9 @@ async function main() {
     process.exit(exitFor('UNKNOWN'));
   };
   try {
-    suiteOut = execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs')], {
+    /* `--verbose` wins over `CI` in the environment. The quiet form counts a skipped leg and does not name
+       it, and this tool then refuses every stamp, also for a skip that owes nothing. */
+    suiteOut = execFileSync(process.execPath, [path.join(REPO, 'tests', 'run-tests.mjs'), '--verbose'], {
       cwd: REPO,
       env: { ...process.env, DEX_UPLOADS: UPLOADS },
       /* stderr is INHERITED so the suite's progress reaches the operator. This tool runs the FULL
@@ -607,7 +651,10 @@ async function main() {
   if (!ran.ok) refuseUnread(`${ran.reason} — nothing stamped`);
   if (ran.failing > 0 && !excused) refuseUnread(`the suite exited 0 and counted ${ran.failing} failing — nothing stamped`);
 
-  // 3 · green ⇒ every leg reproduced its fixture under this exact code ⇒ record it.
+  const notRun = skippedLegRefusal(suiteOut, ran.skipped, owing);
+  if (notRun) refuseUnread(`${notRun} — nothing stamped`);
+
+  // 3 · green, and no owing leg skipped ⇒ every leg reproduced its fixture under this exact code ⇒ record it.
   let stamped = 0;
   const _touchedApps = new Set();
   for (const k of owing) {
