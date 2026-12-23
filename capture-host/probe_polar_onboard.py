@@ -34,6 +34,7 @@ import argparse
 import asyncio
 import datetime as _dt
 import json
+import time
 
 # Verity Sense offline recording landed in firmware 2.1.0 (SDK: SdkOfflineRecordingExplained.md).
 OFFLINE_MIN_FW = (2, 1, 0)
@@ -149,9 +150,13 @@ async def probe(address: str, adapter: str | None = None, *, _fs=None, _client=N
     #   false positive worth avoiding rather than a guard worth widening.
     async with _fs() as fs:
         dev_time = await fs.get_local_time()
-        host = _dt.datetime.now()
+        # The daemon sets each Polar device to UTC, so the device clock is compared with UTC. A local host
+        # clock here published the zone offset of the box as clock error.
+        now = _dt.datetime.now(_dt.timezone.utc)
+        host = now.replace(tzinfo=None)
         out["device_time"] = dev_time.isoformat() if dev_time else None
-        out["host_time"] = host.isoformat()
+        out["host_time_utc"] = host.isoformat()
+        out["host_utc_offset_sec"] = time.localtime(now.timestamp()).tm_gmtoff
         out["clock_offset_sec"] = clock_offset_sec(dev_time, host)
         out["filesystem"] = summarize_fs([e async for e in fs.walk("/")])
 
