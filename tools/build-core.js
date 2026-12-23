@@ -282,11 +282,13 @@
   }
   /* Each <script>, <style> and <link> of the source, in order. A script or style tag also carries `body` and
      `close`, the index after its end tag. The scan continues after that end tag, so a tag inside a string
-     of app code is never read. The name ends at a space, a `/` or a `>`, so `<style-guide>` is no style. */
+     of app code is never read, and it steps over a comment. The tag name ends at a space, a `/` or a `>`,
+     so `<style-guide>` is no style. */
   function eachTag(html, visit) {
-    var tagRe = /<(?:script|style|link)(?=[\s/>])/gi,
+    var tagRe = /<!--[\s\S]*?-->|<(?:script|style|link)(?=[\s/>])/gi,
       m;
     for (m = tagRe.exec(html); m !== null; m = tagRe.exec(html)) {
+      if (m[0].charAt(1) === '!') continue;
       var tag = readTag(html, m.index);
       tag.start = m.index;
       tag.close = tag.end;
@@ -622,6 +624,11 @@
     isPlainInline: isPlainInline,
     manifestHashFromInline: manifestHashFromInline,
     scanRefs: scanRefs,
+    eachTag: eachTag,
+    attrOf: attrOf,
+    isStylesheet: isStylesheet,
+    refuseUnread: refuseUnread,
+    refuseAmbiguous: refuseAmbiguous,
     esmBundle: esmBundle,
     classicify: classicify,
     build: build,

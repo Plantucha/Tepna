@@ -220,6 +220,7 @@ async function main() {
       '<link data-rel="stylesheet" rel="icon" href="a.png">',
       '<link rel="icon" href="a.png" title="see rel=stylesheet">',
       '<link-card></link-card>',
+      "<!-- <script src='old.js'></script> <link rel=stylesheet href=o.css> -->",
       '<style-guide></style-guide>'
     ]) {
       const r = run(shell('', link));
