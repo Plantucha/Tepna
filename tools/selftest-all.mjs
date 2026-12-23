@@ -21,7 +21,7 @@
  *
  * What this script actually adds, all of it modest:
  *   · ONE local command (`npm run test:tools`) instead of remembering the loop
- *   · PARALLEL — 28 tools in ~1.1 s against CI's serial pass
+ *   · PARALLEL — 28 tools in ~1.1 s against CI's serial pass of that day (CI starts one per processor since 2026-12-23)
  *   · ASSERTION COUNTS, so a tool that silently drops from 30 assertions to 3 is visible; the CI
  *     loop reads PASS either way, because a smaller green suite is still green
  *
@@ -829,7 +829,7 @@ async function main() {
    STANDALONE at load 5.53, HIGHER than the 3.95 one of the sweep runs died at. Machine load was never
    the discriminator; the sweep manufactured its own contention.
    ⚠️ CI is unaffected and that is why this never showed there: `.github/workflows/tests.yml` runs the
-   same selftests in a SEQUENTIAL bash loop, one at a time. The defect lived entirely on the local gate.
+   same selftests in a SEQUENTIAL bash loop, one at a time (until 2026-12-23; now one per processor). The defect lived entirely on the local gate.
    ⚠️ NOT a bigger timeout — raising 120 s hides the fan-out and the next slow tool re-finds it.
    Order is preserved (results[i] belongs to files[i]) because the reporting below indexes by position. */
   const CONCURRENCY = Math.max(2, Math.min(os.cpus().length, 8));

@@ -61,7 +61,7 @@
  *   node tools/verdict-adoption.mjs --format         # rewrite the manifest in its one byte form (THE BYTE FORM)
  *   node tools/verdict-adoption.mjs --selftest
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -1454,16 +1454,68 @@ export function unexaminedTimeout(fields) {
   return Object.assign(e, fields);
 }
 
+/* ── THE CHILDREN RUN AT THE SAME TIME ──────────────────────────────────────────────────────────
+   This check runs one child for each adopted row, and it ran them one after the other: 2.2 min of an
+   8.2 min CI job for 296 children (2026-12-23). `ranEmits` runs them first, `jobs` at a time, and
+   returns each result under its key. `runEmits` then reads the result in place of a second run.
+
+   THE POPULATION IS THE CHECK'S OWN. `emitsOf` hands the check a runner that only records what it is
+   asked to run, so no second list of commands exists here. A command that the record does not hold
+   still runs in `runEmits`, so a gap in the record costs time and never a verdict. */
+const runKey = (emits) => JSON.stringify([emits.cmd, emitsTimeoutMs(emits)]);
+
+export function emitsOf(passes) {
+  const asked = [];
+  const record = (e) => {
+    asked.push(e);
+    throw new Error('recorded, not run');
+  };
+  for (const pass of passes) pass(record);
+  return asked;
+}
+
+export async function ranEmits(list, root, jobs) {
+  const todo = [...new Map(list.filter((e) => e && Array.isArray(e.cmd)).map((e) => [runKey(e), e]))];
+  const ran = new Map();
+  const one = ([key, e]) =>
+    new Promise((done) => {
+      const t0 = Date.now();
+      let child;
+      try {
+        child = execFile(e.cmd[0], e.cmd.slice(1), { cwd: root, encoding: 'utf8', timeout: emitsTimeoutMs(e), maxBuffer: 64 << 20 }, (err, stdout) => {
+          /* The shape of a `spawnSync` result. An exit code other than 0 is no error there, so it is none
+             here; a string code (ENOENT, a full buffer) is one. */
+          ran.set(key, { stdout, signal: err ? err.signal || null : null, error: err && typeof err.code === 'string' ? err : undefined, elapsedMs: Date.now() - t0 });
+          done();
+        });
+      } catch {
+        /* A command that cannot start at all (a part that is no string) stays out of the record. `runEmits`
+           then runs it and names the fault on its own row. */
+        done();
+        return;
+      }
+      /* `spawnSync` gives a child an empty input. Without this a child that reads its input waits for ever. */
+      child.stdin.end();
+    });
+  const queue = todo.values();
+  const lane = async () => {
+    for (const t of queue) await one(t);
+  };
+  await Promise.all(Array.from({ length: Math.max(1, jobs) }, lane));
+  return ran;
+}
+
 /* Read what an adopted producer emits: run its cmd (stdout must be the object, or a payload carrying
    it under `emits.key`) or read its file. Exported for the selftest: the cap's DETECTION is the half
    a pure routing test cannot reach, and it is the half the row was written about. */
-export function runEmits(emits, root) {
+export function runEmits(emits, root, ran) {
   let text;
   if (Array.isArray(emits.cmd)) {
     const capMs = emitsTimeoutMs(emits);
     const t0 = Date.now();
-    const r = spawnSync(emits.cmd[0], emits.cmd.slice(1), { cwd: root, encoding: 'utf8', timeout: capMs, maxBuffer: 64 << 20 });
-    const elapsedMs = Date.now() - t0;
+    const held = ran && ran.get(runKey(emits));
+    const r = held || spawnSync(emits.cmd[0], emits.cmd.slice(1), { cwd: root, encoding: 'utf8', timeout: capMs, maxBuffer: 64 << 20 });
+    const elapsedMs = held ? held.elapsedMs : Date.now() - t0;
     /* spawnSync reports a cap hit as `error.code === 'ETIMEDOUT'` and kills with SIGTERM; a SIGTERM
        from anywhere else (a peer's cleanup, the harness watchdog of §4c) is equally a run nobody
        read, so both land here. */
@@ -1502,7 +1554,7 @@ export function triage(root, files) {
   return out;
 }
 
-function selftest() {
+async function selftest() {
   const fails = [];
   let ran = 0;
   const ok = (c, m) => {
@@ -1637,6 +1689,44 @@ function selftest() {
       e2 = e;
     }
     ok(e2 && !e2.unexamined, 'CONTROL — a child that answers with garbage is a read failure, never an unexamined one');
+  }
+  // THE POOL — a result read from it is judged as the same child was judged one at a time
+  {
+    const node = (js, timeoutMs = 30000) => ({ cmd: [process.execPath, '-e', js], timeoutMs });
+    const object = 'process.stdout.write(JSON.stringify({ schema: "tepna.verdict/1", status: "PASS", pid: process.pid }))';
+    const rows = {
+      good: node(object),
+      exit1: node(`${object}; process.exitCode = 1`),
+      garbage: node('process.stdout.write("{ nope")'),
+      slow: node('setTimeout(() => {}, 30000)', 250),
+      absent: { cmd: ['/no/such/program-of-this-selftest'] },
+      stdin: node(`process.stdin.resume(); process.stdin.on('end', () => { ${object} })`, 5000),
+      badPart: { cmd: [7] }
+    };
+    const judge = (e, held) => {
+      try {
+        return { status: runEmits(e, ROOT, held).status };
+      } catch (x) {
+        return { unexamined: x.unexamined === true, code: x.code || null, name: x.name };
+      }
+    };
+    const pool = await ranEmits([...Object.values(rows), rows.good], ROOT, 4);
+    ok(pool.size === 6 && !pool.has(runKey(rows.badPart)), `the pool runs a repeated command one time, and leaves out the one that cannot start (${pool.size})`);
+    for (const [name, e] of Object.entries(rows)) {
+      const [a, b] = [judge(e), judge(e, pool)];
+      ok(JSON.stringify(a) === JSON.stringify(b), `pool — "${name}" is judged as it is without the pool: ${JSON.stringify(a)} against ${JSON.stringify(b)}`);
+    }
+    ok(judge(rows.good, pool).status === 'PASS' && judge(rows.exit1, pool).status === 'PASS' && judge(rows.stdin, pool).status === 'PASS', '…and the three that print an object are read');
+    ok(judge(rows.slow, pool).unexamined === true && judge(rows.absent, pool).code === 'ENOENT', '…the slow one is UNEXAMINED and the absent program keeps its own code');
+    ok(runEmits(rows.good, ROOT, pool).pid === JSON.parse(pool.get(runKey(rows.good)).stdout).pid, 'a held result is READ, not run a second time');
+    ok(runEmits(rows.good, ROOT, new Map()).status === 'PASS', 'a command that the pool does not hold still runs');
+    const nap = Array.from({ length: 4 }, (_, i) => node(`setTimeout(() => {}, 700 + ${i})`));
+    const t0 = Date.now();
+    await ranEmits(nap, ROOT, 4);
+    ok(Date.now() - t0 < 2400, `four children of 0.7 s run at the same time (${Date.now() - t0} ms; one at a time is 2800 or more)`);
+    const two = M({ 'tools/a.mjs': { bin: 'decides', status: 'adopted', emits: rows.good }, 'tools/b.mjs': { bin: 'decides', status: 'pending' } });
+    const asked = emitsOf([(run) => check(['tools/a.mjs', 'tools/b.mjs'], two, V.validate, run)]);
+    ok(asked.length === 1 && asked[0] === rows.good, `the record holds what the check asks for, and nothing else (${asked.length})`);
   }
   r = check(['tools/a.mjs'], M({ 'tools/a.mjs': { bin: 'decides', status: 'pending' } }), V.validate, runner);
   ok(r.ok && r.counts.pending === 1 && r.counts.validated === 0, 'pending is honest and green — the count says how many are still owed');
@@ -2537,8 +2627,8 @@ function selftest() {
   console.log(`all ${ran} selftests passed`);
 }
 
-function main() {
-  if (has('--selftest')) return selftest();
+async function main() {
+  if (has('--selftest')) return await selftest();
   /* WHICH CHECKOUT'S MANIFEST. `--format` REWRITES this tracked file, so a run launched by absolute
      path from a worktree would rewrite the shared root's copy and leave the worktree unchanged — row
      2026-11-02-a-tool-run-by-absolute-path-writes-into-its-own-checkout. `writeRootOrDie` refuses a
@@ -2591,7 +2681,10 @@ function main() {
       `verdict-adoption: LANE ${lane} — ${view.enumerated.length} of ${en.length} enumerated producer(s) \u00b7 ${laneRows} of ${allRows} manifest row(s). ` +
         'This is one slice of the gate, never the whole one.'
     );
-  const r = check(view.enumerated, view.manifest, V.validate, (e) => runEmits(e, ROOT));
+  const checkRows = (runner) => check(view.enumerated, view.manifest, V.validate, runner);
+  const jobs = Math.max(2, Math.min(os.cpus().length, 8));
+  const ran = await ranEmits(emitsOf([checkRows]), ROOT, jobs);
+  const r = checkRows((e) => runEmits(e, ROOT, ran));
   const c = r.counts;
   console.log(
     `verdict-adoption: ${c.enumerated} producer(s) enumerated · ${c.named} binned — decides ${c.decides} · already-json ${c['already-json']} · word-only ${c['word-only']} · test ${c.test} · adopted ${c.adopted} (validated ${c.validated} of which ${c.invalid} invalid, unexamined ${c.unexamined}, emits unread ${c.unreadEmits}, declaration refused ${c.shapeRefused}, not run ${c.unrun}) · pending ${c.pending}`
@@ -2633,7 +2726,16 @@ function main() {
   if (lane !== null) cr = { ok: true, errors: [], counts: {}, unexamined: [] };
   else if (!setPath) cr = { ok: false, errors: ['contributions: tools/verdict-adoption.json carries no `contributions.enumeratedFrom`, so the leg has no population to read'], counts: {} };
   else if (!fs.existsSync(setAbs)) cr = { ok: false, errors: [`contributions: the named set points at ${setPath}, which is not in this tree`], counts: {} };
-  else cr = checkContributions(manifest, fs.readFileSync(setAbs, 'utf8'), V.validate, (e) => runEmits(e, ROOT), readSource);
+  else {
+    const readSet = (runner) => checkContributions(manifest, fs.readFileSync(setAbs, 'utf8'), V.validate, runner, readSource);
+    const more = await ranEmits(
+      emitsOf([readSet]).filter((e) => !ran.has(runKey(e))),
+      ROOT,
+      jobs
+    );
+    for (const [k, v] of more) ran.set(k, v);
+    cr = readSet((e) => runEmits(e, ROOT, ran));
+  }
   const cc = cr.counts;
   if (lane !== null)
     console.log(`verdict-adoption: contributions \u2014 NOT_APPLICABLE under --lane ${lane}: that leg's population is the figure table of ${setPath || '(unset)'}, which no file in this lane moves.`);
@@ -2681,4 +2783,4 @@ function main() {
       `the contributions rows equal the ${cc.table ?? 0} figures of the named set`
   );
 }
-if (isCliEntry(import.meta.url)) main();
+if (isCliEntry(import.meta.url)) await main();
