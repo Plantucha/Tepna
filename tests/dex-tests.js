@@ -184458,6 +184458,42 @@
       }
     );
 
+    /* Rook · Prist — the scoring tool of the spindle study. The stamped pre-statement
+       `pre-statements/2026-12-23-prist-spindle-count.md` fixes the input path, the match rule, the
+       jackknife and the lines. Its --selftest holds the known answers of that text on made-up input:
+       this group runs it, requires exit 0 and requires each named assertion to print as passed. */
+    group(
+      'Rook · Prist spindle study — the scoring tool proves its match rule, its jackknife and its refusals on known answers',
+      'tools · verdict · prist-score · eegdex-dsp · known-answer',
+      function (T) {
+        var probe = env.probeToolArgv;
+        if (!probe) {
+          T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+          return;
+        }
+        var NAMES = [
+          'known answer: marks equal to the planted bursts give recall 1 and precision 1',
+          'known answer: marks moved by 2 s give TP 0, recall 0 and precision 0, not null',
+          'known answer: an empty list of marks gives recall null, and each detection is an FP',
+          'known answer: a signal with no burst gives precision null, and each mark is an FN',
+          'match: two detections with the same overlap on one mark: the earlier one is the TP',
+          'match: an overlap of 0.20 matches',
+          'jackknife: 8 x 10 marks with TP 2 4 6 8 2 4 6 8 give recall 0.5, SE 0.0845 and lower end 0.3001',
+          'L5: one excerpt moves a leave-one-out median out of 0.67 to 1.50 and the line fails',
+          'stages: a tie of light and deep alone gives light',
+          'refusal: no marks file of expert 2 for excerpts 1 to 6',
+          'fact of the set: no marks file of expert 2 for excerpt 8 is no refusal',
+          'refusal: the closed files of the archive are never opened',
+          'study: 8 made-up excerpts of 30 bursts at the three rates PASS every line'
+        ];
+        var r = probe('tools/prist-score.mjs', ['--selftest'], { timeoutMs: 120000 });
+        T.eq('tools/prist-score.mjs --selftest exits 0', r.status, 0);
+        for (var i = 0; i < NAMES.length; i++) {
+          T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+        }
+      }
+    );
+
     /* Tern batch 71 · GR-1 — a hole in the record is drawn as a hole (A1, A2, A3, A8). The AGP breaks its
        paths at an absent column and states each column's n; the scope draws a bridged cell thin, dashed
        and faint; the minimap shades each GAP_LONG run; the overlay lifts its pen at a gap and counts the
