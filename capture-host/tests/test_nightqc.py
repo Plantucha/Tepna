@@ -8286,3 +8286,76 @@ def test_a_floating_minute_reads_the_same_in_every_reader_zone_and_each_frame_co
     assert nightqc._instant_to_floating(instant, None, None) == floating, "the process zone, 5 h west"
     tokyo = nightqc._instant_to_floating(instant, None, ZoneInfo("Asia/Tokyo"))
     assert tokyo == calendar.timegm((2026, 1, 6, 13, 10, 0))
+
+
+# ── `file_last_row_floating_s`: the edges of the one tail read ─────────────────────────────────────────
+#
+# Eight mutants of this reader stood in the survivor ledger as equivalent, on the argument that every
+# window still reaches the end of the file, so the last line is always in it. The last LINE is; the last
+# readable STAMP need not be. Each test below is one input on which a mutant and the reader disagree.
+
+_TAIL_HEAD = b"Phone timestamp;v\n"
+_TAIL_ROW = b"2026-01-01T00:00:05.000;1\n"
+_TAIL_WINDOW = 1 << 13  # the reader's own tail read, stated here so a change to it is a change to a test
+
+
+def _stampless_rows(n_bytes):
+    """Exactly `n_bytes` of rows that carry no `;`, so none of them can vote."""
+    full, rest = divmod(n_bytes, 100)
+    return (b"x" * 99 + b"\n") * full + ((b"y" * (rest - 1) + b"\n") if rest else b"")
+
+
+def test_the_tail_read_is_BOUNDED_a_stamp_further_back_than_the_window_is_not_found(tmp_path):
+    """The docstring promises O(1): one tail read. A file whose last readable stamp sits further back than
+    that read casts no vote. A wider window, or a `size` that is not the size, reads further and finds it."""
+    p = tmp_path / "Polar_H10_02849638_20260101000000_ECG.txt"
+    p.write_bytes(_TAIL_HEAD + _TAIL_ROW + _stampless_rows(_TAIL_WINDOW + 808))
+    assert nightqc.file_last_row_floating_s(str(p)) is None
+
+
+def test_a_row_that_BEGINS_at_the_edge_of_the_tail_window_is_read_whole(tmp_path):
+    """The window starts `size - 8192` bytes in. A row whose first byte is that byte keeps its first digit,
+    so its stamp still parses. One byte later and the year reads `026`."""
+    p = tmp_path / "Polar_H10_02849638_20260101000000_ECG.txt"
+    p.write_bytes(_TAIL_HEAD + _stampless_rows(300) + _TAIL_ROW + _stampless_rows(_TAIL_WINDOW - len(_TAIL_ROW)))
+    got = nightqc.file_last_row_floating_s(str(p))
+    assert got == nightqc.floating_stamp_s("20260101000005"), got
+
+
+def test_a_COMMENTED_stamp_on_the_first_line_of_a_short_file_casts_no_vote(tmp_path):
+    """A short file is read from byte 0, so the `#` of a leading comment stays on its row and the row
+    does not parse. A read from byte 1 drops the `#` and turns the comment into a voter."""
+    p = tmp_path / "Wellue_O2Ring-S_S8AW_20260101000000_PPG2W.txt"
+    p.write_bytes(b"#2026-01-01T00:00:05.000;1\n" + _TAIL_HEAD)
+    assert nightqc.file_last_row_floating_s(str(p)) is None
+
+
+def test_a_stamp_written_with_a_SPACE_keeps_its_time_of_day(tmp_path):
+    """`fromisoformat` reads `2026-01-01 00:00:05` as well as the `T` form. The tail is cut at newlines
+    only: cut at every whitespace, the date alone parses and the vote lands on midnight."""
+    p = tmp_path / "Polar_H10_02849638_20260101000000_ECG.txt"
+    p.write_bytes(_TAIL_HEAD + b"2026-01-01 00:00:05.000;1\n")
+    got = nightqc.file_last_row_floating_s(str(p))
+    assert got == nightqc.floating_stamp_s("20260101000005"), got
+
+
+def test_the_STARTS_sidecar_is_opened_as_UTF8_by_name_never_by_the_hosts_locale(tmp_path, monkeypatch):
+    """The claim is about the CALL: `encoding=None`, or no `encoding` at all, takes the codec of the host's
+    locale. On every box this suite runs on that codec is UTF-8, so no value can show the difference, and
+    the spy reads the keyword off the call instead (prior art: `test_solid_night_inputs.py`)."""
+    import builtins
+    import writers as _w
+
+    night, t0 = _starts_night(tmp_path, [300])
+    real, seen = builtins.open, []
+
+    def spy(path, *a, **kw):
+        if str(path).endswith(_w.STARTS_NAME):
+            seen.append(kw.get("encoding", "ABSENT"))
+        return real(path, *a, **kw)
+
+    monkeypatch.setattr("builtins.open", spy)
+    got = nightqc.daemon_starts(night, offset_sec=0.0)
+    monkeypatch.undo()
+    assert got["starts"] == 1, got
+    assert seen and set(seen) == {"utf-8"}, seen  # each read of the sidecar on this path
