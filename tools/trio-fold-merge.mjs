@@ -149,7 +149,7 @@ export function mergeEcg(recs, opts) {
        second time and moves every later beat late by it. */
     const stepMs = 1000 / fs;
     const deadMs = (r.gaps || []).reduce((s, g) => s + Math.max(0, g.ms - stepMs), 0);
-    prevEndMs = r.t0Ms + r.int16.length * stepMs + deadMs;
+    prevEndMs = r.t0Ms + (r.int16.length / fs) * 1000 + deadMs;
   }
   if (overlaps.length)
     warn(`  ⚠ ECG merge: ${overlaps.length} negative session boundary(ies), total ${(overlaps.reduce((a, o) => a + o.ms, 0) / 1000).toFixed(2)} s — merged elapsed time is OVER-stated by that much`);
