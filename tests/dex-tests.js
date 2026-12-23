@@ -115759,6 +115759,19 @@
           });
         T.ok('ANTI-VACUITY · the workflows hold ten or more full-history checkouts', seen >= 10, String(seen));
         T.eq('each heavy checkout stands in the list, and the list names no other job', heavy.sort().join('\n'), Object.keys(HEAVY).sort().join('\n'));
+        /* A light clone gets an old content from the network at the time of the read. Biome reads a git that
+           failed as "0 files" and exits 0, so a `git diff` in the same step fails first. The two other
+           readers hold their legs in `stale-file.test.sh` and in the selftest of `secret-scan.mjs`. */
+        var guarded = function (text) {
+          return text.split(/^\s*- (?=name:|uses:|run:)/m).reduce(function (out, step) {
+            var code = step.replace(/^\s*#.*$/gm, ''),
+              at = code.search(/biome ci --changed/);
+            if (at >= 0) out.push(/^\s*git diff --name-only "origin\/\$BASE"\.\.\.HEAD > \/dev\/null$/m.test(code.slice(0, at)));
+            return out;
+          }, []);
+        };
+        T.eq('CONTROL · a diff in the step before is no guard', guarded('- run: |\n  git diff --name-only "origin/$BASE"...HEAD > /dev/null\n- run: npx biome ci --changed\n'), [false]);
+        T.eq('the changed-files run of Biome stands behind a git diff that can fail', guarded(fs.readFileSync(dir + '/format.yml', 'utf8')), [true]);
       }
     });
 
