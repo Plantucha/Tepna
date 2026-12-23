@@ -15,6 +15,9 @@
 #
 # WHAT IT DOES NOT SOLVE. After a fall-back and a restart, a new file can start on a civil stamp that is
 # earlier than the start of an old file. Only a boundary between two files is corrected, not their order.
+# For the same reason, a journal line of the old process and one of the new process can get the same stamp.
+# A clock log that cannot be read can end its span early, and the boundary after it can then be one shift
+# away from the true value.
 """Put civil stamps on the axis of the capture files, for a night that absorbed a clock change."""
 
 import datetime as _dt
@@ -147,11 +150,17 @@ def next_first(last: _dt.datetime | None, first: _dt.datetime | None, absorbed: 
     """The first stamp of the next file, on the axis of the file before it. PURE.
 
     `last` is in an absorbed span. `first` is on civil time when it is before `last`, because the rows of
-    one device do not go back, or when it is after the span. A `first` inside the span stays as it is: the
-    two readings are both possible there, and the file then has the same axis in the usual case."""
+    one device do not go back, or when it is after each span. A `first` inside a span stays as it is: the
+    two readings are both possible there, and the file then has the same axis in the usual case.
+
+    A second clock step in one process ends one span and starts the next, and the process did not start
+    again. So the end of the span of `last` says nothing alone. Where two spans hold `last`, the later one
+    applies."""
     if last is None or first is None:
         return first
-    for sp in absorbed:
-        if sp.since <= last <= sp.until and (first < last or first > sp.until):
-            return first - sp.shift
-    return first
+    held = [sp for sp in absorbed if sp.since <= last <= sp.until]
+    if not held:
+        return first
+    if first >= last and any(sp.since <= first <= sp.until for sp in absorbed):
+        return first
+    return first - held[-1].shift

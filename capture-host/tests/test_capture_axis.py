@@ -214,6 +214,25 @@ def test_the_second_span_applies_to_its_own_boundary():
     assert capture_axis.next_first(at("11-03T08:30:00"), at("11-03T08:29:58"), [FALL, late]) == at("11-03T08:30:03")
 
 
+#: One process, two steps: the wall clock falls back, and two hours later it goes back 5 s more.
+STEP_1 = capture_axis.Span(at("11-03T02:00:01"), at("11-03T04:00:00"), -HOUR)
+STEP_2 = capture_axis.Span(at("11-03T04:01:10"), at("11-03T06:44:00"), -HOUR - dt.timedelta(seconds=5))
+
+
+@pytest.mark.parametrize(
+    "last, first, want",
+    [
+        ("11-03T04:01:50", "11-03T04:02:30", "11-03T04:02:30"),  # the same process, across the second step
+        ("11-03T04:01:00", "11-03T04:01:30", "11-03T04:01:30"),
+        ("11-03T04:01:50", "11-03T03:01:50", "11-03T04:01:55"),  # a restart: two spans hold `last`
+        ("11-03T06:45:00", "11-03T06:47:00", "11-03T07:47:05"),  # after each span
+        ("11-03T07:00:00", "11-03T06:00:00", "11-03T06:00:00"),  # no span holds `last`
+    ],
+)
+def test_a_second_clock_step_does_not_look_like_a_new_process(last, first, want):
+    assert capture_axis.next_first(at(last), at(first), [STEP_1, STEP_2]) == at(want)
+
+
 # ── the audit of a whole night ──────────────────────────────────────────────────────────────────────
 DEV = [{"name": "Polar H10 MADEUP", "model": "H10"}]
 

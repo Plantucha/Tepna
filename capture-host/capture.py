@@ -8639,11 +8639,11 @@ async def run_oxyii(dev: dict, root: str):
                         _l.truncated,
                     )
                 # The bytes that were in no valid frame. A cut frame used to vanish here without a count.
-                if reasm.dropped_bytes:
+                if reasm.lost_at_end():
                     log.warning(
                         "%s: %d byte(s) from the ring were in no valid frame (cut or damaged on the link)",
                         name,
-                        reasm.dropped_bytes,
+                        reasm.lost_at_end(),
                     )
             # DISCARD HEADER-ONLY FILES, exactly as run_polar does. Writers are opened before the ring is
             # known to be streaming, so every session that ends without data leaves a file containing
