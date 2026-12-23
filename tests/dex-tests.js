@@ -96827,7 +96827,7 @@
       );
       var srcOx = String((env.sources || {})['oxydex-render.js'] || '').replace(/\s+/g, ' ');
       T.ok(
-        'RG-1 A4 · the readiness hero names the stability score when no readiness block answered',
+        'RG-1 A4 · the Advanced block of the hero names the stability score when no readiness block answered',
         srcOx.length > 1000 && /last\.karv \|\| !last\.stab \? 'Recovery Readiness' : 'Stability Score · no readiness block'/.test(srcOx),
         'hero label lost its source switch'
       );
@@ -177879,22 +177879,23 @@
           T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
           return i < 0 || j < 0 ? '' : shell.slice(i + 1, j + 3);
         }
-        var F = new Function(['_oxySrbScore', '_oxyFmtDurMin'].map(slice).join('\n') + '\nreturn {s:_oxySrbScore,d:_oxyFmtDurMin};')();
+        var F = new Function(['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + '\nreturn {s:_oxyHeadOdi,b:_oxyOdiBand,d:_oxyFmtDurMin};')();
         if (typeof F.s !== 'function' || typeof F.d !== 'function') {
           T.ok('both shell helpers sliced and evaluated', false, 'typeof s=' + typeof F.s + ' d=' + typeof F.d);
           return;
         }
 
-        // ── ABS-OX-1 · the unscored night the DSP writes ──────────────────────────────────────
-        var unscored = { readiness: null, readinessTier: null, readinessColor: 'neutral' };
-        T.eq('ABS-OX-1 · an unscored night projects to null, NOT 0', F.s(unscored), null);
-        T.eq('ABS-OX-1 · …and a karv block that is absent entirely is null too', F.s(null), null);
-        T.eq('ABS-OX-1 · …and a non-numeric readiness is null, never NaN or 0', F.s({ readiness: 'n/a' }), null);
-        /* CONTROL · §∅ runs both ways: a MEASURED 0 is a real readiness and must survive as 0, so the
-         refusal can never be written as `!readiness` or `|| null`. */
-        T.eq('ABS-OX-1 · CONTROL · a MEASURED readiness of 0 survives as 0', F.s({ readiness: 0, readinessTier: 'Rest Day', readinessColor: 'bad' }), 0);
-        T.eq('ABS-OX-1 · CONTROL · a scored night is unchanged', F.s({ readiness: 72 }), 72);
-        T.eq('ABS-OX-1 · CONTROL · a numeric string still reads', F.s({ readiness: '72' }), 72);
+        // ── ABS-OX-1 · the night with no scorable coverage: `odi4.rate` is null ───────────────
+        T.eq('ABS-OX-1 · a night with a refused index projects to null, NOT 0', F.s({ odi4: { rate: null, count: null } }), null);
+        T.eq('ABS-OX-1 · …and a night with no odi4 block is null too', F.s({}), null);
+        T.eq('ABS-OX-1 · …and an absent night is null', F.s(null), null);
+        T.eq('ABS-OX-1 · …and NaN is null, never a number', F.s({ odi4: { rate: NaN } }), null);
+        /* CONTROL · §∅ runs both ways: a measured 0 events an hour is a real index and stays 0, so the
+         refusal can never be written as `!rate` or `|| null`. */
+        T.eq('ABS-OX-1 · CONTROL · a MEASURED index of 0 stays 0', F.s({ odi4: { rate: 0 } }), 0);
+        T.eq('ABS-OX-1 · CONTROL · a scored night is unchanged', F.s({ odi4: { rate: 7.2 } }), 7.2);
+        T.eq('ABS-OX-1 · an absent index has no band', F.b(null), null);
+        T.eq('ABS-OX-1 · the bands change at 5 and at 15', [0, 4.9, 5, 14.9, 15].map(F.b).join(' '), 'good good warn warn bad');
 
         // ── ABS-OX-2 · the unmeasured duration the DSP writes (`_durBad`) ─────────────────────
         T.eq('ABS-OX-2 · an unmeasured duration is named, never printed as 0h00m', F.d(null), '—');
@@ -177913,13 +177914,176 @@
           shell.indexOf('parseInt(last.karv.readiness, 10)||0') < 0 && !/parseInt\(\s*last\.karv\.readiness[^)]*\)\s*\|\|\s*0/.test(shell)
         );
         T.ok('ABS-OX-2 · the shell no longer defaults durationMin to 0', !/last\.stats\.durationMin\s*\|\|\s*0/.test(shell));
-        T.ok('ABS-OX-1 · the sidebar score prints an em dash for an unscored night', /scoreEl\.textContent = _rScore == null \? '—'/.test(shell));
-        T.ok('ABS-OX-1 · …the mobile header does too', /mshScore\.textContent = _rScore == null \? '—'/.test(shell));
-        T.ok('ABS-OX-1 · …no rb-… severity class is added when the night is unscored', /if\(_rScore != null\) rbEl\.classList\.add\(/.test(shell));
-        T.ok('ABS-OX-1 · …the tier text never reads the literal "null"', /\(last\.karv\.readinessTier \|\| 'Not scored'\)/.test(shell));
-        T.ok("ABS-OX-1 · …and the 'neutral' colour is no longer mapped to concern", /readinessColor === 'bad'/.test(shell) && /: 'var\(--text3\)'/.test(shell));
+        T.ok('ABS-OX-1 · the sidebar score prints an em dash for an unscored night', /scoreEl\.textContent = _odi == null \? '—'/.test(shell));
+        T.ok('ABS-OX-1 · …the mobile header does too', /mshScore\.textContent = _odi == null \? '—'/.test(shell));
+        T.ok('ABS-OX-1 · …no rb-… severity class is added when the night is unscored', /if\(_odiBand\) rbEl\.classList\.add\(/.test(shell));
+        T.ok('ABS-OX-1 · …the note says "Not scored" for that night', /\(_odi == null \? 'Not scored · ' : ''\)/.test(shell));
+        T.ok('ABS-OX-1 · …and an absent band takes the neutral ink', /_odiBand === 'bad' \? 'var\(--status-concern\)' : 'var\(--text3\)'/.test(shell));
+        T.ok('the two surfaces that show at each depth read no Readiness field', !/last\.karv/.test(shell), 'the shell reads last.karv again');
       }
     );
+
+    /* ── TWO COMPOSITE SCORES SHOW AT A LOWER DEPTH (owner ruling 2026-12-23) ─────────────────────
+       Recovery Readiness (OxyDex) and the Stability Score (GlucoDex) are experimental composites of
+       this suite. They were the headline of their node at Core depth. The headlines are now ODI-4 and
+       Time in Range, and the GRI takes the tile of the Stability Score. The legs execute the hero
+       block of `oxydex-render.js` (a slice, because `renderAll` needs a page), the hero of
+       `glucodex-profile.js` over a stub page, and the tile list of `glucodex-app.js`. */
+    group('Two composite scores show at a lower depth — the heroes lead with ODI-4 and Time in Range', 'oxydex-render · glucodex-profile · glucodex-app · registry · depth · §∅', function (T) {
+      var S = env.sources || {};
+      var OX = S['oxydex-render.js'] || '',
+        GP = S['glucodex-profile.js'] || '',
+        GA = S['glucodex-app.js'] || '';
+      T.ok('the three sources are wired into this lane', OX.length > 1000 && GP.length > 1000 && GA.length > 1000, [OX.length, GP.length, GA.length].join('/'));
+      if (!(OX.length > 1000 && GP.length > 1000 && GA.length > 1000)) return;
+      var OR = env.OXY_REGISTRY || (env.OxyRegistry && env.OxyRegistry.METRICS),
+        GR = env.GLU_REGISTRY || (env.GlucoRegistry && env.GlucoRegistry.METRICS);
+      T.ok('both registries are wired into this lane', !!(OR && OR.readiness && GR && GR.stability && GR.gri));
+      if (OR && OR.readiness && GR && GR.stability && GR.gri) {
+        T.eq('registry · Readiness, Stability, GRI depth', [OR.readiness.depth, GR.stability.depth, GR.gri.depth].join(' '), 'advanced advanced basic');
+        T.eq('registry · the grades did not move', [OR.readiness.evidence, GR.stability.evidence, GR.gri.evidence].join(' '), 'experimental experimental validated');
+        var coreExp = [];
+        [OR, GR].forEach(function (R) {
+          Object.keys(R).forEach(function (k) {
+            if (R[k] && R[k].depth === 'basic' && R[k].evidence === 'experimental') coreExp.push(k);
+          });
+        });
+        T.eq('no experimental metric of the two nodes shows at Core depth', coreExp.join(' '), '');
+      }
+
+      /* ── OxyDex ── */
+      var a = OX.indexOf('    var last = nights[0];\n    if (last) {'),
+        b = a < 0 ? -1 : OX.indexOf("      try {\n        if (typeof oxyHeroBenchCard === 'function')", a);
+      T.ok('the hero block of OxyDex sliced', a >= 0 && b > a);
+      if (a >= 0 && b > a) {
+        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', "var html = '';\n" + OX.slice(a, b) + '\n}\nreturn html;');
+        var paint = function (n) {
+          return hero(
+            [n],
+            function (v, f) {
+              return v == null ? '' : f(v);
+            },
+            function (c) {
+              return 'c-' + c;
+            },
+            String,
+            function (l) {
+              return '[' + l + ']';
+            }
+          );
+        };
+        /* What a reader sees at Core depth: the text with the block of the Advanced depth cut out. The
+           block holds no nested div after its last child, so its end is the first corner badge. */
+        var core = function (h) {
+          var i = h.indexOf('<div class="readiness-lower" data-tier="secondary">'),
+            j = h.indexOf('<span class="ev-corner">');
+          return i >= 0 && j > i ? h.slice(0, i) + h.slice(j) : h;
+        };
+        var karv = { readiness: 83, readinessColor: 'good', readinessTier: 'Full Training', readinessDriver: 'HR floor', trainingNote: 'Train hard today', zones: {} };
+        var full = paint({ date: '2026-11-01', stats: {}, odi4: { rate: 7.2 }, karv: karv });
+        T.ok('OxyDex · the headline is the ODI-4 of the night', full.indexOf('<div class="readiness-score">7.2<span class="rs-unit">/h</span></div>') >= 0, full.slice(0, 400));
+        T.ok('OxyDex · the corner disc grades ODI-4', full.indexOf('<span class="ev-corner">[ODI-4]</span>') >= 0);
+        T.ok(
+          'OxyDex · Readiness keeps its value, its disc and its note in the Advanced block',
+          /readiness-lower" data-tier="secondary">.*\[Recovery Readiness\].*83%.*Full Training.*HR floor.*Train hard today/.test(full),
+          full
+        );
+        T.ok('OxyDex · Core depth shows no Readiness and no advice', !/Readiness<|Recovery Readiness|83%|Full Training|Train hard/.test(core(full)), core(full));
+        T.ok('OxyDex · the cut removed the block, so the leg above can fail', core(full).length < full.length);
+        var refused = paint({ date: '2026-11-01', stats: {}, odi4: { rate: null }, karv: karv });
+        T.ok(
+          'OxyDex · a refused index prints the em-dash, the reason and the neutral ink',
+          /readiness-score">—</.test(refused) && refused.indexOf('not scored on this night') >= 0 && refused.indexOf('--readiness-color:var(--text3)') >= 0,
+          refused.slice(0, 400)
+        );
+        var zero = paint({ date: '2026-11-01', stats: {}, odi4: { rate: 0 } });
+        T.ok('OxyDex · CONTROL · a measured 0 prints 0 in the good ink', /readiness-score">0</.test(zero) && zero.indexOf('--readiness-color:var(--status-ok)') >= 0, zero.slice(0, 400));
+        var stab = paint({ date: '2026-11-01', stats: {}, odi4: { rate: 3 }, stab: { score: 64, grade: 'Fair' } });
+        T.ok('OxyDex · with no readiness block, the Advanced block names the Stability Score', /readiness-lower.*\[Sleep Stability\]Stability Score · no readiness block.*64%/.test(stab), stab);
+      }
+      T.ok('OxyDex · the trend chart of Readiness is Advanced', OX.indexOf('id="sec-karv" data-tier="secondary"') > 0);
+      T.ok('OxyDex · the pill of a night row is Advanced', /nr-readiness-pill ' \+ stsCls\(readCls\) \+ '" data-tier="secondary"/.test(OX));
+      T.ok('OxyDex · the training-zone section is Advanced', /<div class="sec-section" data-tier="secondary">';\s*html \+= '<div class="sec-label">🏋️ Next-Day Training Zones/.test(OX));
+      T.ok('OxyDex · the summary tile of Readiness is Advanced', /ssKPI\('Readiness'.*'secondary'\)/.test(OX));
+
+      /* ── GlucoDex hero, executed over a stub page ── */
+      var els = {};
+      var el = function (id) {
+        return (els[id] = els[id] || { id: id, innerHTML: '', textContent: '', style: { setProperty: function () {} }, classList: { add: function () {}, remove: function () {} } });
+      };
+      var win = {
+        GLUUI: {
+          durText: function () {
+            return '3 days';
+          }
+        },
+        GluDisp: {}
+      };
+      var threw = null;
+      try {
+        new Function('window', 'document', 'localStorage', 'evBadge', GP)(win, { getElementById: el }, { getItem: function () {}, setItem: function () {} }, function (l) {
+          return '[' + l + ']';
+        });
+      } catch (e) {
+        threw = (e && e.message) || String(e);
+      }
+      T.ok('the profile module of GlucoDex evaluates over the stub', !threw && win.GLUProfile && typeof win.GLUProfile.renderHero === 'function', threw || '');
+      if (win.GLUProfile && typeof win.GLUProfile.renderHero === 'function') {
+        var rec = function (o) {
+          var r = {
+            profile: { diab: null, therapy: null },
+            stabilityScore: 71,
+            tir: { tbr2: 1, tbr1: 2, tir: 64, tar1: 25, tar2: 8 },
+            cv: 30,
+            gmi: 6.8,
+            hypoGoalInForce: 4,
+            compMin: 0,
+            dqLabel: 'high',
+            dataQualityConf: 1,
+            pctActive: 95,
+            dawn: {},
+            durDays: 3,
+            tierLabel: 'full'
+          };
+          for (var k in o) r[k] = o[k];
+          return r;
+        };
+        win.GLUProfile.renderHero(rec({}));
+        var g = els.heroWrap.innerHTML;
+        T.ok(
+          'GlucoDex · the headline is Time in Range with its disc',
+          g.indexOf('[Time in Range]Time in Range') >= 0 && />64%<\/div><div class="readiness-tier">Below the consensus target/.test(g),
+          g.slice(0, 500)
+        );
+        T.ok('GlucoDex · the hero shows no Stability Score', !/71|Stability/.test(g), g);
+        T.ok('GlucoDex · the subscore for time above range adds the two bands', /\[Above Range\]<div class="rs-val warn">33%</.test(g), g);
+        T.eq('GlucoDex · the sidebar shows the same headline', els.srbScore.textContent, '64%');
+        win.GLUProfile.renderHero(rec({ tir: { tbr2: null, tbr1: null, tir: null, tar1: null, tar2: null }, cv: null, gmi: null }));
+        g = els.heroWrap.innerHTML;
+        T.ok(
+          'GlucoDex · a record with no readings prints em-dashes, and never 0% or null%',
+          g.indexOf('Not measured') >= 0 && !/null|>0%|<b>0%/.test(g) && (g.match(/rs-val ">—</g) || []).length === 4,
+          g
+        );
+        T.eq('GlucoDex · …and the sidebar too', els.srbScore.textContent, '—');
+        win.GLUProfile.renderHero(rec({ tir: { tbr2: 0, tbr1: 0, tir: 100, tar1: 0, tar2: 0 } }));
+        T.ok('GlucoDex · CONTROL · a measured 0% below range prints 0%', /\[Below Range\]<div class="rs-val ok">0%</.test(els.heroWrap.innerHTML), els.heroWrap.innerHTML);
+      }
+
+      /* ── GlucoDex tiles: the GRI tile, executed as an expression ── */
+      var line = (GA.match(/^\s*(\{ l: 'GRI', .*\}),$/m) || [])[1] || '';
+      T.ok('GlucoDex · the GRI tile exists', line.length > 0);
+      if (line) {
+        var tile = new Function('r', 'return (' + line + ');');
+        T.eq('GlucoDex · the tile prints the index', tile({ gri: 27.4 }).v, 27.4);
+        T.eq('GlucoDex · a measured 0 stays 0', tile({ gri: 0 }).v, 0);
+        T.eq('GlucoDex · an absent index prints the em-dash', tile({ gri: null }).v, '—');
+        T.ok('GlucoDex · the tile states its two limits', /adults on insulin/.test(tile({ gri: 1 }).sub) && /no outcome study/.test(tile({ gri: 1 }).sub), tile({ gri: 1 }).sub);
+        T.eq('GlucoDex · the tile gives no severity', tile({ gri: 80 }).s, 'neutral');
+      }
+      T.ok('GlucoDex · no tile shows the Stability Score', !/\{ l: 'Stability Score'/.test(GA));
+      T.ok('GlucoDex · the Full Metrics Table keeps it', /\['Stability score', r\.stabilityScore/.test(GA));
+    });
 
     /* ── CLAUDE.md §👥.4 option 3 — an `EXIT=` sentinel dies WITH its writer (residue
        2026-09-22-sentinel-waiter-outlives-its-producer). `( cmd ; echo "EXIT=$?" ) &` survives the CHILD

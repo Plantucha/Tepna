@@ -4,8 +4,9 @@
    GlucoDex · PERSONALIZATION  (glucodex-profile.js)
    ────────────────────────────────────────────────────────────────────────
    The family profile + hero system, tuned for CGM (mirrors ECGDex personalize):
-     · Glycemic Stability hero (0–100 from TIR + CV + hypo burden) + subscores
+     · Time in Range hero (consensus >70% target) + subscores
        + a status/therapy-relative note
+     · Stability score (0–100 from TIR + CV + hypo burden) for the Full Metrics Table
      · Projected Metabolic Age card (mean-glucose + CV + TIR composite vs age)
      · Profile panel: age · sex · diabetes status · therapy · target override ·
        lab-A1c ground truth (validates GMI — the family's device-vs-self check)
@@ -261,59 +262,65 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  HERO — Glycemic Stability
+  //  HERO — Time in Range (consensus target; the Stability Score is in the Full Metrics Table)
   // ════════════════════════════════════════════════════════════════════════
   function renderHero(r) {
     const wrap = $('heroWrap');
     if (!wrap) return;
-    const score = r.stabilityScore,
+    const score = r.tir.tir,
       p = r.profile;
+    /* The same three bands as the In Range tile. ∅ a record with no readings has a null share: it
+       gets no band and no colour, because `null >= 70` is false and would read as a failed target. */
     let color, tier;
-    if (score >= 80) {
+    if (score == null) {
+      color = 'neutral';
+      tier = 'Not measured · no readings';
+    } else if (score >= 70) {
       color = 'good';
-      tier = 'Stable · tight, in-range control';
-    } else if (score >= 65) {
-      color = 'good';
-      tier = 'Steady · largely in-range';
+      tier = 'Meets the consensus target · 70% or more';
     } else if (score >= 50) {
       color = 'warn';
-      tier = 'Variable · room to smooth excursions';
+      tier = 'Below the consensus target · 50 to 70%';
     } else {
       color = 'bad';
-      tier = 'Unstable · high variability / hypo burden';
+      tier = 'Below the consensus target · under 50%';
     }
-    const css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
+    const css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
 
     // status/therapy-relative note — the personalization payoff
-    const hypo = +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
+    // ∅ `null + null` is 0 in JS, so an absent share stays null here and never reads as 0 % below range.
+    const hypo = score == null ? null : +(r.tir.tbr1 + r.tir.tbr2).toFixed(1);
+    const above = score == null ? null : +(r.tir.tar1 + r.tir.tar2).toFixed(1);
     let note;
     /* PFN-1 (Shrike 347 B1) · ONE THRESHOLD, NOT A BRANCH THAT CANNOT BRANCH. This read
        `p.diab === 'none' ? 70 : 70`, which looks like a therapy-aware goal and is one number. The
        consensus >70% target does not depend on diabetes status here, so the code says so. */
     const tirGoal = 70;
-    if (r.tir.tir >= tirGoal) note = `Time-in-range <b>${r.tir.tir}%</b> meets the consensus &gt;70% target`;
+    if (score == null) note = 'Time-in-range was not measured, because the record has no readings';
+    else if (r.tir.tir >= tirGoal) note = `Time-in-range <b>${r.tir.tir}%</b> meets the consensus &gt;70% target`;
     else note = `Time-in-range <b>${r.tir.tir}%</b> is below the &gt;70% consensus target`;
-    note += `; CV <b>${r.cv}%</b> is ${r.cv < 36 ? 'within' : 'above'} the &lt;36% stability threshold`;
-    if (r.onInsulin)
+    if (r.cv != null) note += `; CV <b>${r.cv}%</b> is ${r.cv < 36 ? 'within' : 'above'} the &lt;36% stability threshold`;
+    if (hypo == null) note += '.';
+    else if (r.onInsulin)
       note += `. On ${{ basal: 'basal insulin', mdi: 'MDI', pump: 'a pump' }[p.therapy]} — time-below-range <b>${hypo}%</b> ${hypo <= r.hypoGoal ? `is within the &lt;${r.hypoGoal}% goal` : `<b style="color:var(--status-concern)">exceeds the &lt;${r.hypoGoal}% goal — review hypo timing with your clinician</b>`}`;
     else if (hypo > 1) note += `. Time-below-range <b>${hypo}%</b> ${hypo > 4 ? '<b style="color:var(--status-concern)">is elevated</b>' : 'is present'} — note any symptoms`;
     else note += '.';
     if (r.compMin > 0) note += ` ${r.compMin} min of nocturnal compression-low artifact was flagged &amp; held out of these figures, so they aren't inflated by positional dips.`;
     if (r.dqLabel !== 'high')
-      note += ` <b>Score confidence ${r.dqLabel}</b> (×${r.dataQualityConf}) given ${r.pctActive}% coverage${r.compMin > 0 ? ' + compression flagging' : ''} — read it as indicative.`;
+      note += ` <b>Data confidence ${r.dqLabel}</b> (×${r.dataQualityConf}) given ${r.pctActive}% coverage${r.compMin > 0 ? ' + compression flagging' : ''} — read it as indicative.`;
     if (p.diab === 'predm') note += ` Targets shown are general-population; pre-diabetes interpretation applies.`;
     if ((p.diab == null || p.diab === 'none') && (p.therapy == null || p.therapy === 'none')) note += ` <span style="opacity:.7">No diabetes status set — general-population ranges.</span>`;
 
     const subs = [
       { v: r.gmi, fmt: (v) => v.toFixed(1) + '%', label: 'GMI', cls: () => (r.gmi < 6 ? 'ok' : r.gmi < 6.5 ? 'warn' : 'bad') },
-      { v: r.tir.tir, fmt: (v) => v + '%', label: 'In Range', cls: (v) => (v >= 70 ? 'ok' : v >= 50 ? 'warn' : 'bad') },
       { v: r.cv, fmt: (v) => v + '%', label: 'CV', cls: (v) => (v < 36 ? 'ok' : v < 42 ? 'warn' : 'bad') },
-      { v: hypo, fmt: (v) => v + '%', label: 'Below Range', cls: (v) => (v <= r.hypoGoalInForce ? 'ok' : v <= r.hypoGoalInForce * 2 ? 'warn' : 'bad') }
+      { v: hypo, fmt: (v) => v + '%', label: 'Below Range', cls: (v) => (v <= r.hypoGoalInForce ? 'ok' : v <= r.hypoGoalInForce * 2 ? 'warn' : 'bad') },
+      { v: above, fmt: (v) => v + '%', label: 'Above Range', cls: (v) => (v < 25 ? 'ok' : v < 40 ? 'warn' : 'bad') }
     ];
     let subsHtml = subs
       .map(
         (s) =>
-          `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`
+          `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.v == null ? '' : s.cls(s.v)}">${s.v == null ? '—' : s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`
       )
       .join('');
 
@@ -322,7 +329,7 @@
     if (r.dawn.present) chips += `<div class="readiness-zone-chip warn">↗ Dawn phenomenon · +${window.GluDisp.val(r.dawn.medianDelta)} ${window.GluDisp.label()}</div>`;
     if (r.nocturnalHypo && r.nocturnalHypo.length) chips += `<div class="readiness-zone-chip bad">🌙 ${r.nocturnalHypo.length} nocturnal hypo${r.nocturnalHypo.length > 1 ? 's' : ''}</div>`;
     chips += `<div class="readiness-zone-chip ${r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'}">${r.pctActive}% sensor active</div>`;
-    chips += `<div class="readiness-zone-chip ${r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad'}" title="score confidence from coverage & compression flagging">data confidence ${r.dqLabel} · ×${r.dataQualityConf}</div>`;
+    chips += `<div class="readiness-zone-chip ${r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad'}" title="data confidence from coverage & compression flagging">data confidence ${r.dqLabel} · ×${r.dataQualityConf}</div>`;
     if (r.gmiCheck) chips += `<div class="readiness-zone-chip ${r.gmiCheck.agree ? 'ok' : 'warn'}">GMI vs lab A1c ${r.gmiCheck.delta > 0 ? '+' : ''}${r.gmiCheck.delta}%</div>`;
     if (r.calib && r.calib.applied)
       chips += `<div class="readiness-zone-chip ok" title="trace shifted to match lab-A1c-implied average glucose">🧪 calibrated ${r.calib.appliedOffset > 0 ? '+' : ''}${window.GluDisp.delta(r.calib.appliedOffset)} ${window.GluDisp.label()}</div>`;
@@ -332,11 +339,11 @@
     wrap.classList.add('show');
     wrap.innerHTML =
       `<div class="readiness-hero" style="--readiness-color:${css}">` +
-      `<div class="readiness-hero-label">Glycemic Stability</div>` +
+      `<div class="readiness-hero-label">${typeof evBadge === 'function' ? evBadge('Time in Range') : ''}Time in Range</div>` +
       // §∅ — the same fabricated `0 h` the hero line printed: `durDays >= 1` is false for a null
       // and the else-branch divided one. `GLUUI.durText` names the node's own token instead.
       `<div class="readiness-date-badge">${r.source === 'synthetic' ? 'synthetic' : 'recorded'} · ${r.durDays != null && r.durDays < 1 ? Math.round(r.activeMin / 60) + ' h' : global.GLUUI.durText(r)} · ${r.tierLabel}</div>` +
-      `<div class="readiness-score" style="color:${css}">${score}</div>` +
+      `<div class="readiness-score" style="color:${css}">${score == null ? '—' : score + '%'}</div>` +
       `<div class="readiness-tier">${tier}</div>` +
       `<div class="readiness-scores-grid">${subsHtml}</div>` +
       `<div class="readiness-note">${note}</div>` +
@@ -347,7 +354,7 @@
       srbNote = $('srbNote'),
       srb = $('sidebarReadinessBadge');
     if (srbScore) {
-      srbScore.textContent = score;
+      srbScore.textContent = score == null ? '—' : score + '%';
       srbScore.style.setProperty('--srb-color', css);
     }
     if (srbNote) srbNote.textContent = tier.split(' · ')[0];

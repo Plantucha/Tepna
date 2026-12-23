@@ -290,7 +290,7 @@
       label: 'GRI',
       unit: '',
       goodDirection: 'down',
-      depth: 'advanced',
+      depth: 'basic',
       evidence: 'validated',
       cite: 'Glycemia Risk Index = 3.0·VLow + 2.4·Low + 1.6·VHigh + 0.8·High, capped at 100 (Klonoff et al. 2023, J Diabetes Sci Technol, doi:10.1177/19322968221085273)'
     },
@@ -330,7 +330,7 @@
     lnrmssdSlope: { label: 'bσ(lnRMSSD) slope', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Overnight σ(lnRMSSD) slope (Li/Kiyono) — ECGDex headline signal' },
 
     /* ── EXPERIMENTAL — GlucoDex / fusion composites ───────────────────────── */
-    stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
+    stability: { label: 'Stability Score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'TIR + CV + hypo composite — GlucoDex internal' },
     irBand: { label: 'IR-risk band', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Directional insulin-resistance risk — autonomic+glycemic fusion' },
     autoRisk: { label: 'Autonomic risk', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Slope + surge + coupling composite (ECGDex fusion)' },
     glyVar: { label: 'Glycemic variability', unit: '', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'CV + MAGE + dawn composite — fusion input' },
@@ -390,6 +390,7 @@
        `experimental` disc over two `validated` consensus metrics. */
     'in range': 'tir',
     'below range': 'timeBelow',
+    'above range': 'timeAbove',
     'tir 70–180': 'tir',
     'tir 70-180': 'tir',
     tir: 'tir',
