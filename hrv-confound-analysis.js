@@ -402,9 +402,11 @@
       ? 'the model fits every night exactly, so there is no residual to test against.'
       : reason === 'too-few-clusters'
         ? 'too few patients for a standard error by patient.'
-        : reason === 'cluster-id-absent' || reason === 'cluster-ids-mismatch'
-          ? 'a night carries no patient id, so no standard error by patient exists.'
-          : 'no standard error by patient (' + (reason || 'no reason given') + ').';
+        : reason === 'one-cluster-term'
+          ? 'one patient alone sets a part of this term, so its spread between patients has no estimate.'
+          : reason === 'cluster-id-absent' || reason === 'cluster-ids-mismatch'
+            ? 'a night carries no patient id, so no standard error by patient exists.'
+            : 'no standard error by patient (' + (reason || 'no reason given') + ').';
   }
   /* PRF-1 (Shrike 339) · a patient with no profile age has no place on an age axis. JavaScript reads a
      null age as 0 in a mean, a design column and a reference line, so every age term runs over the
@@ -491,7 +493,7 @@
       html += '</tbody></table>';
       var verdict =
         interP == null
-          ? 'Interaction <b>not tested</b>: ' + inferenceWhy(fit.inferenceReason)
+          ? 'Interaction <b>not tested</b>: ' + inferenceWhy(fit.termReason[3])
           : interP < 0.05
             ? 'Interaction <b>significant</b>: apnea’s HRV suppression <b>changes with age</b> — a single adjustment is insufficient and age-stratified thresholds are warranted.'
             : 'Interaction <b>not significant</b>: apnea suppresses rMSSD by the same amount at every age (an <b>additive</b> confound). A single linear age-adjustment de-confounds the entire cohort — <b>no age-stratified subgroups required</b>, so full N is retained and small-cell fragility is avoided.';
@@ -599,6 +601,7 @@
             p: fit.p,
             ci: fit.ci,
             inferenceReason: fit.inferenceReason,
+            termReason: fit.termReason,
             r2: fit.r2,
             adjR2: fit.adjR2,
             df: fit.df,

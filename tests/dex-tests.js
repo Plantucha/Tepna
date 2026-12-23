@@ -152001,6 +152001,59 @@
       var f2 = S.olsFit(yc, Xc, { clusters: two });
       T.eq('§∅ · two patients cannot carry a one-term fit, and the count that refused is on the record', [f2.inferenceReason, f2.se[0], f2.nClusters], ['too-few-clusters', null, 2]);
 
+      // ── A term that one patient sets by itself. That patient leaves no residual there, so the spread
+      //    between patients has no estimate. Without a refusal the rounding error gives a p near 1e-64. ──
+      var tr = S.seededRng(29),
+        yT = [],
+        XT = [],
+        XF = [],
+        idT = [];
+      for (var gT = 0; gT < 12; gT++) {
+        var offT = tr() * 9;
+        for (var kT = 0; kT < 4; kT++) {
+          yT.push(40 + offT + tr() * 5);
+          XT.push([1, gT * 1.7, gT === 0 ? 1 : 0, tr() * 50]);
+          XF.push([1, gT * 1.7, gT % 2, 1e6 * tr()]);
+          idT.push('p' + gT);
+        }
+      }
+      var fT = S.olsFit(yT, XT, { clusters: idT });
+      T.eq('🔴 §∅ · a term that one patient alone sets has no SE, no p and no interval', [fT.se[2], fT.dfTerm[2], fT.t[2], fT.p[2], fT.ci[2]], [null, null, null, null, null]);
+      T.eq('🔴 …and the fit names the reason of that term only', [fT.inferenceReason, fT.termReason], [null, [null, null, 'one-cluster-term', null]]);
+      T.ok('…its coefficient stands, and the other terms keep their test', Number.isFinite(fT.beta[2]) && fT.p[1] > 0 && fT.p[3] > 0, fT.beta[2] + ' · ' + fT.p.join(' '));
+      var within = 0;
+      for (var hT = 0; hT < 40; hT++) {
+        var yW = [],
+          XW = [],
+          iW = [];
+        for (var gW = 0; gW < 8; gW++) {
+          var w4 = [tr() * 37, tr() * 37, tr() * 37, tr() * 37],
+            mW = (w4[0] + w4[1] + w4[2] + w4[3]) / 4,
+            xW = tr() * 50;
+          for (var qW = 0; qW < 4; qW++) {
+            yW.push(100 * tr());
+            XW.push([1, xW, gW === 0 ? w4[qW] - mW : 0]);
+            iW.push(gW);
+          }
+        }
+        var fW = S.olsFit(yW, XW, { clusters: iW });
+        if (fW.p[2] == null && fW.termReason[2] === 'one-cluster-term') within++;
+      }
+      T.eq('🔴 …nor does a slope inside one patient pass as a test through its rounding error', within, 40);
+      var fF = S.olsFit(yT, XF, { clusters: idT });
+      T.eq(
+        'a term that many patients set keeps its test, also at a scale of 1e6',
+        [
+          fF.termReason,
+          fF.p.every(function (v) {
+            return v > 0 && v < 1;
+          })
+        ],
+        [[null, null, null, null], true]
+      );
+      T.eq('a fit with no test gives its reason to each term', [bad.termReason, f2.termReason], [['cluster-ids-mismatch'], ['too-few-clusters']]);
+      T.eq('a plain fit has a test for each term', fs.termReason, [null, null, null]);
+
       // ── STAT-L2 · the correlation interval ──
       var px = [],
         py = [],
@@ -152107,6 +152160,7 @@
       T.ok('the three page sources are readable', !!(hsrc && csrc && osrc));
       if (hsrc && csrc && osrc) {
         T.ok('STAT-L1 · the confound page fits with the patient of each night', /olsFit\(ys, X, \{\s*clusters:/.test(hsrc));
+        T.ok('…and an interaction with no test prints the reason of that term', hsrc.indexOf('inferenceWhy(fit.termReason[3])') >= 0 && hsrc.indexOf("reason === 'one-cluster-term'") >= 0);
         T.ok('…and its caption prints the patients beside the nights', hsrc.indexOf('nights of') >= 0 && hsrc.indexOf('nClusters') >= 0);
         T.eq('STAT-L2 · the coupling page takes its three pooled intervals from the patient bootstrap', csrc.split('AnalysisStats.pearsonClusterCI(').length - 1, 3);
         T.ok('…and its within-patient r passes the patient count', /pearson\(winG, winM, \{\s*groups: winPatients\s*\}\)/.test(csrc));

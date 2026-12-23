@@ -1904,8 +1904,12 @@
       return s;
     });
   }
-  /* → { se[], df[], nClusters } or { reason }. `B` is (X'X)⁻¹. A cluster id is any value a Map
-     can key; a null id is refused, since a row of no patient belongs to no cluster (§∅). */
+  /* → { se[], df[], why[], nClusters } or { reason }. `B` is (X'X)⁻¹. A cluster id is any value a Map
+     can key; a null id is refused, since a row of no patient belongs to no cluster (§∅).
+     §∅ — `tr1` is the mean of the variance estimate under the working model, in units of σ², and CR2
+     makes it equal to B[a][a]. A cluster that fixes a direction of the fit by itself leaves a residual
+     of zero there, so the estimate loses that part. What stays is too small, or it is rounding only.
+     A term that keeps under 0.99 of its variance thus has no SE, and `why` names it. */
   function clusterSE(y, Xrows, beta, B, ids) {
     var n = Xrows.length,
       p = beta.length,
@@ -1993,7 +1997,8 @@
     });
     var V = matMul(matMul(B, W), B),
       se = [],
-      df = [];
+      df = [],
+      why = [];
     for (a = 0; a < p; a++) {
       var BW = matMul(B, Wt[a]),
         tr1 = sd[a],
@@ -2003,15 +2008,23 @@
         for (b2 = 0; b2 < p; b2++) trSq += BW[i][b2] * BW[b2][i];
       }
       var tr2 = sd2[a] - 2 * sdq[a] + trSq;
+      if (!(tr1 >= 0.99 * B[a][a])) {
+        se.push(null);
+        df.push(null);
+        why.push('one-cluster-term');
+        continue;
+      }
+      why.push(null);
       se.push(V[a][a] >= 0 ? Math.sqrt(V[a][a]) : null);
       df.push(tr2 > 0 ? (tr1 * tr1) / tr2 : null);
     }
-    return { se: se, df: df, nClusters: G };
+    return { se: se, df: df, why: why, nClusters: G };
   }
 
   /* multiple OLS: y ~ design rows (incl. intercept col). Returns coefficients + inference.
      `opts.clusters` (optional, one id for each row) makes the inference count clusters, not rows:
-     se, t, p and ci then come from `clusterSE`, with `dfTerm` and `nClusters` beside them. */
+     se, t, p and ci then come from `clusterSE`, with `dfTerm` and `nClusters` beside them.
+     `inferenceReason` is about the whole fit; `termReason` names why each single term has no test. */
   function olsFit(y, Xrows, opts) {
     var n = Xrows.length,
       p = Xrows[0].length;
@@ -2066,7 +2079,8 @@
     var exact = Math.sqrt(sseR / n) <= 1e-10 * yMax;
     var clustered = !!(opts && opts.clusters),
       cl = clustered && !exact ? clusterSE(y, Xrows, beta, inv, opts.clusters) : null,
-      reason = exact ? 'exact-fit' : cl && cl.reason ? cl.reason : null;
+      reason = exact ? 'exact-fit' : cl && cl.reason ? cl.reason : null,
+      termReason = [];
     for (a = 0; a < p; a++) {
       var s2 = reason ? null : cl ? cl.se[a] : Math.sqrt(sigma2 * inv[a][a]),
         dfa = reason ? null : cl ? cl.df[a] : df,
@@ -2077,8 +2091,10 @@
         t.push(null);
         pv.push(null);
         ci.push(null);
+        termReason.push(reason || (cl && cl.why[a]) || 'no-standard-error');
         continue;
       }
+      termReason.push(null);
       se.push(s2);
       t.push(beta[a] / s2);
       pv.push(tP(beta[a] / s2, dfa));
@@ -2097,6 +2113,7 @@
       df: df,
       sigma: Math.sqrt(sigma2),
       inferenceReason: reason,
+      termReason: termReason,
       seBasis: clustered ? 'cluster' : 'row',
       nClusters: cl && cl.nClusters != null ? cl.nClusters : null,
       dfTerm: cl && cl.df ? cl.df : null

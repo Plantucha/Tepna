@@ -1,0 +1,7 @@
+---
+bump: patch
+type: fixed
+brief: none
+---
+
+Give no standard error to a model term that one patient alone sets, and name the reason. Before this change, the rounding error of such a term could print as a very small p value.
