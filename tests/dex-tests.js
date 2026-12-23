@@ -98215,11 +98215,11 @@
                 }
               });
               T.ok(
-                'clock search · ' + pair[0] + ' names one clock, or both of a pair, and says that nothing moved',
+                'clock search · ' + pair[0] + ' names one clock, or both of a pair, and says that this shift moved nothing',
                 _sl.length === 3 &&
                   /OxyDex or ECGDex or PpgDex can be wrong\. OxyDex has a measured clock, and the other devices agree/.test(_sl[2]) &&
                   /clock of OxyDex can be wrong in ring-b\.csv\. Its heart rate fits ECGDex better/.test(_sl[0]) &&
-                  /40 min earlier\. The fusion moved nothing/.test(_sl[0]) &&
+                  /40 min earlier\. The fusion made no move for this shift/.test(_sl[0]) &&
                   /ECGDex or PpgDex/.test(_sl[1]) &&
                   /10 min\. The fusion/.test(_sl[1]),
                 _sl.join(' | ')
