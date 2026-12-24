@@ -212,6 +212,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 17.1,
@@ -244,6 +245,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 17,
@@ -276,6 +278,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 17.2,
@@ -308,6 +311,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 17.6,
@@ -340,6 +344,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 18.2,
@@ -372,6 +377,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 18.9,
@@ -404,6 +410,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 19.9,
@@ -436,6 +443,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 21,
@@ -468,6 +476,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 22.2,
@@ -500,6 +509,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 23.5,
@@ -532,6 +542,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 24.8,
@@ -564,6 +575,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 26.1,
@@ -596,6 +608,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 27.4,
@@ -628,6 +641,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 28.7,
@@ -660,6 +674,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 29.8,
@@ -692,6 +707,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 30.8,
@@ -724,6 +740,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 31.6,
@@ -756,6 +773,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 32.3,
@@ -788,6 +806,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 32.7,
@@ -820,6 +839,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 33,
@@ -852,6 +872,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 33,
@@ -884,6 +905,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 32.8,
@@ -916,6 +938,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 32.4,
@@ -948,6 +971,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 31.7,
@@ -980,6 +1004,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 30.9,
@@ -1012,6 +1037,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 29.9,
@@ -1044,6 +1070,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 28.8,
@@ -1076,6 +1103,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 27.6,
@@ -1108,6 +1136,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 26.3,
@@ -1140,6 +1169,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 25,

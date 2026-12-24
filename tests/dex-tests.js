@@ -77456,6 +77456,36 @@
         });
       } else T.skip('HrvRegistry and the export builder available', 'one of the two is not wired into this lane');
 
+      /* THE EXPORT SAYS WHY A ROW HOLDS NO SCORE (board #21601 A2). `composites` leaves an absent score
+         out, so a refused score and a file with no score read the same. */
+      if (typeof B.hrvBuildNodeExport === 'function') {
+        var exportOf = function (rows) {
+          return B.hrvBuildNodeExport(rows, {}).measurements.map(function (m) {
+            return [Object.prototype.hasOwnProperty.call(m, 'scoreReason'), m.scoreReason, m.composites ? m.composites.hrvScore == null : true];
+          });
+        };
+        var REFUSED = [true, 'score-source-not-vendor', true];
+        T.eq('export · a PulseDex row names the refusal, and the vendor row states none', JSON.stringify(exportOf(parse(HEAD + PROW + VROW))), JSON.stringify([[true, null, false], REFUSED]));
+        T.eq('export · a row with no score in its file gives null, never a refusal', JSON.stringify(exportOf(parse(HEAD + VROW.replace(',55,', ',,')))), JSON.stringify([[true, null, true]]));
+        T.eq('export · a PulseDex row that held no score gives null too', JSON.stringify(exportOf(parse(HEAD + PROW.replace(',71,', ',,')))), JSON.stringify([[true, null, true]]));
+        T.eq(
+          'export · the reason survives the store',
+          JSON.stringify(
+            exportOf(
+              parse(HEAD + PROW).map(function (r) {
+                return B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r))));
+              })
+            )
+          ),
+          JSON.stringify([REFUSED])
+        );
+        T.eq(
+          'export · a standing score carries no old reason',
+          JSON.stringify(exportOf([Object.assign(parse(HEAD + VROW)[0], { _scoreReason: 'score-source-not-vendor' })])),
+          JSON.stringify([[true, null, false]])
+        );
+      }
+
       /* The cross-night change, on both arms: the shared envelope and the legacy shape. */
       var xsrc = (env.sources || {})['hrvdex-cross.js'] || '',
         esrc = (env.sources || {})['crossnight-envelope.js'] || '';

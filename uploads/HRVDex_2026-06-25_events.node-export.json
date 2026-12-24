@@ -108,6 +108,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 75,
@@ -140,6 +141,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 35,
@@ -172,6 +174,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 82,
@@ -204,6 +207,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 25,

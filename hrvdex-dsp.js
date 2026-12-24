@@ -2226,6 +2226,10 @@
              of the record the upstream's artefact gate kept. Both ride on every measurement, null
              when there is nothing to state, so an absent key is never read as a clean one. */
           pnn50Reason: typeof r._pnn50Reason === 'string' && r._pnn50Reason ? r._pnn50Reason : null,
+          /* Why the row holds no vendor score (HRV_SCORE_REASONS). `composites` leaves an absent score out,
+             so without this key a refused score and a file with no score column read the same. A row that
+             holds a score has no reason, and a row that never had one gives null. */
+          scoreReason: r._hrv == null && typeof r._scoreReason === 'string' && r._scoreReason ? r._scoreReason : null,
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
