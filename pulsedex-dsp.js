@@ -4184,6 +4184,16 @@
       };
     // 3 · unwrap — a single-record export IS the element; an optional recordings[] wraps many.
     var carrier = Array.isArray(json.recordings) ? json.recordings : [json];
+    /* ∅ AN OWN ENVELOPE WITH NO RECORDING IS A NAMED REFUSAL, NEVER AN EMPTY VIEW (board #23791 A2,
+       Tern #23835; the MotionDex loader refuses the same way). A session is an element that carries
+       a `recording` block (the single-record export) or a stored result (`N` measured: the element
+       of the series export, `pdBuildSummaryExport`). `recordings: []`, a list of nulls and a bare
+       envelope all drew a card of dashes under `ok: true`. */
+    var _isSession = function (el) {
+      return !!(el && typeof el === 'object' && ((el.recording && typeof el.recording === 'object') || Number.isFinite(el.N)));
+    };
+    carrier = carrier.filter(_isSession);
+    if (!carrier.length) return { ok: false, reason: 'no-session', node: node, message: 'This PulseDex export holds no recording, so there is nothing to review.' };
     var elements = carrier.map(function (el) {
       var e = JSON.parse(JSON.stringify(el)); // deep clone — never mutate the caller
       e._fromExport = true;
@@ -4203,6 +4213,27 @@
       carrier.forEach(function (el) {
         if (Array.isArray(el.ganglior_events)) evAll = evAll.concat(DexClock.sortEventsByClock(el.ganglior_events, _evAnchor(el)));
       });
+    /* ∅ A SERIES EXPORT IS ONE VIEW PER RECORDING (board #23791 A1, Tern #23835). Its elements are
+       stored results with no top-level `recording` or `hrv`, so the review card read null for every
+       figure. Each element projects through `pdBuildNodeExport`, the builder that wrote the
+       single-record export of that same result: a projection of stored fields, no recompute. An
+       element that already carries a `recording` block is a node export and stands as it is. The
+       projection gets null provenance and the export's own `generated`, and the view reads only
+       its `recording`, `hrv`, `summary` and events. */
+    var sessions = null;
+    if (json.schema.multiRecording === true || !(json.recording && typeof json.recording === 'object')) {
+      var _gen = json.schema.generated || json.generated || null;
+      sessions = elements.map(function (el) {
+        var x = el.recording && typeof el.recording === 'object' ? el : pdBuildNodeExport(el, { provenance: null, kernel: null, generated: _gen });
+        var anchor = x.recording ? x.recording.startEpochMs : null;
+        return {
+          recording: x.recording || null,
+          hrv: x.hrv || null,
+          summary: x.summary || null,
+          events: Array.isArray(x.ganglior_events) ? DexClock.sortEventsByClock(x.ganglior_events, anchor) : []
+        };
+      });
+    }
     // 5 · preserve provenance / kernel / derived layer VERBATIM — the view's provenance IS the export's.
     return {
       ok: true,
@@ -4219,7 +4250,8 @@
       summary: json.summary || null,
       scrubbed: !!(json.schema && json.schema.scrubbed),
       multiNight: elements.length > 1,
-      raw: json
+      raw: json,
+      sessions: sessions
     };
   }
 

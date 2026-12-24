@@ -202,7 +202,7 @@ function loadRawFiles(fileList) {
           _curFname = null;
           return;
         }
-        if (_res && _res.reason === 'foreign-node') {
+        if (_res && (_res.reason === 'foreign-node' || _res.reason === 'no-session')) {
           if (typeof showErr === 'function') showErr(_res.message);
           _curFname = null;
           return;

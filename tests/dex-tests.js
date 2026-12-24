@@ -138903,6 +138903,81 @@
      helper (D1) env.DexExport.scrubExport. PulseDex export is single-record + RICH (recording + hrv +
      summary). Covers: round-trip · faithful view · provenance no-restamp · review flags · recordings[]
      carrier · foreign-node guard · scrub. */
+    group('PulseDex reload — a series export draws one card per recording, and an export with no recording refuses (#23791)', 'pulsedex-dsp · pulsedex-render · self-ingest · series', function (T) {
+      var PD = env.PulseDex;
+      if (!(PD && typeof PD.loadOwnExport === 'function' && typeof PD.computeResult === 'function' && typeof PD.buildSummaryExport === 'function')) {
+        T.ok('PulseDex.loadOwnExport, computeResult and buildSummaryExport are available', false, 'namespace not wired');
+        return;
+      }
+      var own = { name: 'ganglior.node-export', node: 'PulseDex' };
+      /* A2 · an own envelope with no recording is a named refusal, never an empty view. */
+      var noSess = function (j) {
+        var r = PD.loadOwnExport(j);
+        return JSON.stringify([r.ok, r.reason, typeof r.message === 'string' && r.message.length > 0]);
+      };
+      var refusal = JSON.stringify([false, 'no-session', true]);
+      T.eq('A2 · an empty `recordings` list refuses with no-session', noSess({ schema: own, recordings: [] }), refusal);
+      T.eq('A2 · a list of a null and an empty object refuses the same way', noSess({ schema: own, recordings: [null, {}] }), refusal);
+      T.eq('A2 · a bare own envelope refuses the same way', noSess({ schema: own }), refusal);
+      T.eq('A2 · a foreign export still refuses as foreign, first', PD.loadOwnExport({ schema: { name: 'ganglior.node-export', node: 'OxyDex' }, recordings: [] }).reason, 'foreign-node');
+      /* A1 · two measured recordings of different variability, through the series builder the app uses. */
+      var nnA = [],
+        nnB = [];
+      for (var i = 0; i < 80; i++) {
+        nnA.push(820 + ((i % 4) - 1.5) * 24);
+        nnB.push(760 + ((i % 3) - 1) * 6);
+      }
+      var rA = PD.computeResult(nnA),
+        rB = PD.computeResult(nnB);
+      if (!(rA && rB)) {
+        T.ok('computeResult produced two results to export', false, JSON.stringify([!!rA, !!rB]));
+        return;
+      }
+      var series = PD.buildSummaryExport([rA, rB], { generated: '2026-06-13T20:44:50.944Z' });
+      T.ok(
+        'the series builder writes recordings[] and no top-level recording, which is the shape under test',
+        !!(series && Array.isArray(series.recordings) && series.recordings.length === 2 && !series.recording && !series.hrv)
+      );
+      var rv = PD.loadOwnExport(JSON.parse(JSON.stringify(series)));
+      T.eq(
+        'A1 · the series export loads, with one session for each recording',
+        JSON.stringify([rv.ok, rv.multiNight, Array.isArray(rv.sessions) && rv.sessions.length]),
+        JSON.stringify([true, true, 2])
+      );
+      var want = [rA, rB].map(function (r) {
+        return PD.buildNodeExport(r, { provenance: null }).hrv.time.rmssd;
+      });
+      var got = (rv.sessions || []).map(function (s) {
+        return s && s.hrv && s.hrv.time ? s.hrv.time.rmssd : 'ABSENT';
+      });
+      T.eq('A1 · each session holds the rMSSD of its own recording', JSON.stringify(got), JSON.stringify(want));
+      T.ok('A1 · …and those two values are measured and different', Number.isFinite(want[0]) && Number.isFinite(want[1]) && want[0] !== want[1], JSON.stringify(want));
+      var single = PD.loadOwnExport(PD.buildNodeExport(rA, { provenance: null }));
+      T.eq('A1 · a single-record export keeps its old road, with no sessions', JSON.stringify([single.ok, single.sessions]), JSON.stringify([true, null]));
+      if (!(PD && typeof PD.reviewView === 'function')) {
+        T.skip('PulseDex.reviewView executed', 'Node-lane only (run-tests.mjs executes pulsedex-render.js headless)');
+        return;
+      }
+      var count = function (html, re) {
+        return (html.match(re) || []).length;
+      };
+      var NO_WHY = /names no reason for it/g;
+      var html = PD.reviewView(rv);
+      T.eq(
+        'A1 · the card shows one banner, one series line, one card for each recording and one disclaimer',
+        JSON.stringify([count(html, /class="prv-banner"/g), count(html, /class="prv-series"/g), count(html, /class="prv-card"/g), count(html, /class="prv-disc"/g)]),
+        JSON.stringify([1, 1, 2, 1])
+      );
+      T.ok('A1 · the rMSSD of each recording reaches the reader', html.indexOf('>' + want[0] + '<') >= 0 && html.indexOf('>' + want[1] + '<') >= 0, JSON.stringify(want));
+      var each = (rv.sessions || []).reduce(function (n, s) {
+        return n + count(PD.reviewView({ recording: s.recording, hrv: s.hrv, summary: s.summary, events: s.events }), NO_WHY);
+      }, 0);
+      T.eq('A1 · the series card states no absence that the two single cards do not state', count(html, NO_WHY), each);
+      var flat = Object.assign({}, rv, { sessions: null });
+      T.ok('CONTROL · the same export read on the old road draws 8 or more unexplained dashes', count(PD.reviewView(flat), NO_WHY) >= 8, String(count(PD.reviewView(flat), NO_WHY)));
+      var line = (/<div class="prv-series"[^]*?<\/div>/.exec(html) || [''])[0];
+      T.ok('A1 · the count of recordings on the series line carries a tier disc or names why it has none', /class="ev[ "-]/.test(line) && line.indexOf('2 recordings') >= 0, line);
+    });
     group('Self-ingest (PulseDex) — pulseLoadOwnExport clinical reload', 'pulsedex-dsp · dex-export · self-ingest', function (T) {
       var PD = env.PulseDex,
         DX = env.DexExport,

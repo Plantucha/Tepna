@@ -944,7 +944,59 @@ function pulseReviewRefusal(rec) {
     '</div>'
   );
 }
-function pulseReviewView(review) {
+function _pulseReviewBanner(review, bh, gen) {
+  return (
+    '<div class="prv-banner" role="status">' +
+    '<span class="prv-tag"><span class="prv-dot"></span>Review mode</span>' +
+    '<span>Loaded from export · <strong>not recomputed</strong>' +
+    (review.scrubbed ? ' · <strong>scrubbed for sharing</strong>' : '') +
+    '</span>' +
+    '<span class="prv-meta">' +
+    (bh ? 'built <code>' + escapeHTML(bh) + '</code>' : 'build unknown') +
+    (gen ? ' on <code>' + escapeHTML(gen) + '</code>' : '') +
+    '</span>' +
+    '<span class="prv-spacer"></span>' +
+    '<button class="prv-print" type="button" data-act="print">🖨 Save clinical PDF</button></div>'
+  );
+}
+function _pulseReviewDisc(bh, gen) {
+  return (
+    '<div class="prv-disc">' +
+    (bh ? 'Provenance · build <code>' + escapeHTML(bh) + '</code>' + (gen ? ' · generated ' + escapeHTML(gen) : '') : 'Provenance · build unknown') +
+    '<br><span class="dxl">Tepna · not a medical device.</span> Computes HRV patterns for personal self-quantification; does not diagnose, treat, or monitor any condition.' +
+    '</div>'
+  );
+}
+/* The series view: ONE banner, a separate cross-night line, one card per session, ONE disclaimer.
+   Each card is `pulseReviewView(<that session>, 'card')`, so a session reads exactly the fields a
+   single-record export reads, and no figure here is an aggregate this layer made. The count of
+   recordings is the number of sessions the loader read, and it carries its tier like every other
+   number on the surface. */
+function _pulseReviewSeries(review) {
+  var prov = review.provenance || {},
+    bh = prov.buildHash || (review.derivedFrom && review.derivedFrom.buildHash) || null,
+    gen = _pulseFmtGen(prov.generated || review.generated);
+  var ss = review.sessions;
+  var h = _pulseReviewBanner(review, bh, gen);
+  h +=
+    '<div class="prv-series" role="note">Series export · ' +
+    (typeof tierBadge === 'function' ? tierBadge('measured', '') : '') +
+    ss.length +
+    ' recordings, one card each. The cross-night aggregate stays in the export, and this view does not draw it.</div>';
+  ss.forEach(function (s) {
+    h += pulseReviewView(
+      { recording: s.recording, hrv: s.hrv, summary: s.summary, events: s.events, provenance: review.provenance, derivedFrom: review.derivedFrom, generated: review.generated },
+      'card'
+    );
+  });
+  return h + _pulseReviewDisc(bh, gen);
+}
+function pulseReviewView(review, part) {
+  /* ∅ A SERIES EXPORT IS ONE CARD PER RECORDING (board #23791 A1, Tern #23835). The series export
+     carries no top-level `recording` or `hrv`, so this view read null for every figure and drew 8
+     dashes over two measured recordings. `pulseLoadOwnExport` now projects each element into
+     `review.sessions`, and each session draws its own card from its own stored values. */
+  if (part !== 'card' && review && Array.isArray(review.sessions) && review.sessions.length) return _pulseReviewSeries(review);
   var rec = review.recording || {},
     hrv = review.hrv || {},
     t = hrv.time || {},
@@ -981,18 +1033,7 @@ function pulseReviewView(review) {
     var txt = why || NO_WHY;
     return '<span class="prv-abs" role="img" title="' + escapeHTML(txt) + '" aria-label="' + escapeHTML(txt) + '">\u2014</span>';
   };
-  var h =
-    '<div class="prv-banner" role="status">' +
-    '<span class="prv-tag"><span class="prv-dot"></span>Review mode</span>' +
-    '<span>Loaded from export · <strong>not recomputed</strong>' +
-    (review.scrubbed ? ' · <strong>scrubbed for sharing</strong>' : '') +
-    '</span>' +
-    '<span class="prv-meta">' +
-    (bh ? 'built <code>' + escapeHTML(bh) + '</code>' : 'build unknown') +
-    (gen ? ' on <code>' + escapeHTML(gen) + '</code>' : '') +
-    '</span>' +
-    '<span class="prv-spacer"></span>' +
-    '<button class="prv-print" type="button" data-act="print">🖨 Save clinical PDF</button></div>';
+  var h = part === 'card' ? '' : _pulseReviewBanner(review, bh, gen);
   h += '<div class="prv-card">';
   h +=
     '<div class="prv-head"><span class="prv-title">PulseDex — HRV review</span>' +
@@ -1050,11 +1091,7 @@ function pulseReviewView(review) {
   h +=
     '<div class="prv-sec">Raw signal</div>' +
     '<div class="prv-greyed"><strong>RR tachogram &amp; Poincaré scatter not included</strong>Per-beat RR intervals are not carried in the export — review mode shows the derived HRV layer only. Re-run the original RR/IBI recording for the beat-by-beat charts.</div>';
-  h +=
-    '<div class="prv-disc">' +
-    (bh ? 'Provenance · build <code>' + escapeHTML(bh) + '</code>' + (gen ? ' · generated ' + escapeHTML(gen) : '') : 'Provenance · build unknown') +
-    '<br><span class="dxl">Tepna · not a medical device.</span> Computes HRV patterns for personal self-quantification; does not diagnose, treat, or monitor any condition.' +
-    '</div></div>';
+  h += part === 'card' ? '</div>' : _pulseReviewDisc(bh, gen) + '</div>';
   return h;
 }
 /* RC-1 — the print chain. Each ancestor of the card up to body is a keeper, the card is the card,
