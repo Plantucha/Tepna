@@ -1204,3 +1204,81 @@ def test_a_temp_file_that_cannot_be_removed_is_logged_and_the_seal_still_runs(tm
         o = sealbox.seal_in_subprocess(job["night_dir"], **kw)
     assert o["status"] == "PASS"
     assert f"the temp files in {job['outbox']} were not removed (denied)" in caplog.text
+
+
+def test_a_name_that_went_does_not_hide_the_temp_files_after_it(tmp_path, monkeypatch, caplog):
+    """The listing is sorted, so the name that went is the FIRST one; the log names each removed file."""
+    for name in sorted(PARTIALS)[1:]:
+        (tmp_path / name).write_bytes(b"x")
+    monkeypatch.setattr(os, "listdir", lambda path: list(PARTIALS))
+    with caplog.at_level("WARNING"):
+        sealbox._clear_partials(str(tmp_path), "box1")
+    assert [name for name in PARTIALS if (tmp_path / name).exists()] == []
+    left = sorted(PARTIALS)[1:]
+    assert f"removed {len(left)} temp file(s) of an unfinished seal write: {', '.join(left)}" in caplog.text
+
+
+class _Child:
+    def __init__(self, returncode, stdout="", stderr=""):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+def _spawned(tmp_path, child, cfg, **kw):
+    """One call with a stand-in for `subprocess.run`: (the verdict, the job on stdin, the keywords)."""
+    seen = {}
+
+    def run(argv, **k):
+        seen.update(k)
+        if isinstance(child, BaseException):
+            raise child
+        return child
+
+    ob = tmp_path / "ob"
+    ob.mkdir(exist_ok=True)
+    o = sealbox.seal_in_subprocess(
+        str(tmp_path),
+        outbox=str(ob),
+        box_id="box1",
+        night="2026-09-19",
+        key_dir="k",
+        cfg=cfg,
+        version="2.6.0",
+        commit="abc1234",
+        run=run,
+        **kw,
+    )
+    return o, json.loads(seen["input"]), seen
+
+
+def test_the_child_gets_the_two_config_blocks_the_time_limit_and_its_own_directory(tmp_path):
+    cfg = {"devices": [{"kind": "h10"}], "seal": {"research_consent": True}, "other": 1}
+    _, job, seen = _spawned(tmp_path, _Child(1), cfg, timeout_s=7)
+    assert job["cfg"] == {"devices": [{"kind": "h10"}], "seal": {"research_consent": True}}
+    assert seen["timeout"] == 7
+    assert seen["cwd"] == os.path.dirname(os.path.abspath(sealbox.__file__))
+    _, job, seen = _spawned(tmp_path, _Child(1), {})
+    assert job["cfg"] == {"devices": [], "seal": {}}
+    assert seen["timeout"] == sealbox.SEAL_SUBPROCESS_TIMEOUT_S
+
+
+def test_each_failed_child_names_the_commit_and_the_files_it_speaks_for(tmp_path):
+    import subprocess
+
+    failed = [_Child(1), _Child(0, "not json"), subprocess.TimeoutExpired(cmd="x", timeout=7), OSError("no")]
+    for child in failed:
+        o, _, _ = _spawned(tmp_path, child, {})
+        _both(o)
+        assert o["status"] == "UNKNOWN" and o["producedBy"]["commit"] == "abc1234", repr(child)
+        assert o["evidence"] == [
+            sealbox.TOOL,
+            "capture-host/seal.py",
+            "capture-host/unseal.py",
+            str(tmp_path / "ob" / "box1-2026-09-19.tepna"),
+        ], repr(child)
+
+
+def test_a_dead_child_is_quoted_by_its_last_line_up_to_200_characters(tmp_path):
+    o, _, _ = _spawned(tmp_path, _Child(1, "", "first\nsecond\n" + "e" * 300), {})
+    assert o["reason"] == "the seal child exited 1: " + "e" * 200
+    o, _, _ = _spawned(tmp_path, _Child(1), {})
+    assert o["reason"] == "the seal child exited 1: (no stderr)"

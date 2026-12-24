@@ -1184,3 +1184,55 @@ def test_bytes_after_the_payload_are_refused_by_BOTH_readers_as_payload(tmp_path
     with pytest.raises(unseal.SealRefused) as e:
         unseal.read_header(f)
     assert e.value.kind == "payload"
+
+
+def _framed(header, sig=b"s" * F.P256_SIG_BYTES, payload=b"pay", plen=None):
+    """The clear frame of a seal, with no signature check behind it: `_split` reads the frame only."""
+    return (
+        F.MAGIC
+        + bytes([F.VERSION])
+        + len(header).to_bytes(4, "big")
+        + header
+        + len(sig).to_bytes(2, "big")
+        + sig
+        + (len(payload) if plen is None else plen).to_bytes(8, "big")
+        + payload
+    )
+
+
+_OK_HEADER = json.dumps({"format": F.FORMAT}).encode()
+_V = bytes([F.VERSION])
+
+
+@pytest.mark.parametrize(
+    "blob, kind, detail",
+    [
+        (b"PK", "magic", "not a tepna seal (magic b'PK')"),
+        (F.MAGIC, "version", f"seal version b''; this reader knows {F.VERSION}"),
+        (F.MAGIC + b"\xfe\x01", "version", f"seal version b'\\xfe'; this reader knows {F.VERSION}"),
+        (F.MAGIC + _V + (9).to_bytes(4, "big") + b"{}", "header", "header truncated: 2 of 9 bytes"),
+        (_framed(_OK_HEADER, sig=b"abc"), "signature", f"signature is 3 bytes, not {F.P256_SIG_BYTES}"),
+        (_framed(b'{"format": "x"}'), "header", f"format is 'x', not {F.FORMAT!r}"),
+        (_framed(b"[]"), "header", f"format is None, not {F.FORMAT!r}"),
+        (_framed(_OK_HEADER, plen=8), "payload", "payload truncated: 3 of 8 bytes"),
+        (_framed(_OK_HEADER) + b"zz", "payload", "2 bytes follow the payload, outside the signature"),
+    ],
+)
+def test_each_refusal_of_the_frame_states_what_it_read(blob, kind, detail):
+    with pytest.raises(unseal.SealRefused) as e:
+        unseal._split(blob)
+    assert (e.value.kind, e.value.detail) == (kind, detail)
+
+
+def test_a_header_that_does_not_parse_is_quoted_with_its_error():
+    with pytest.raises(unseal.SealRefused) as e:
+        unseal._split(_framed(b"{"))
+    assert e.value.kind == "header"
+    assert e.value.detail.startswith("cannot parse the clear header: JSONDecodeError(")
+
+
+def test_a_file_that_ends_after_the_version_byte_is_a_header_refusal():
+    """The version was read and it is known, so the refusal must not name the version."""
+    with pytest.raises(unseal.SealRefused) as e:
+        unseal._split(F.MAGIC + _V)
+    assert e.value.kind == "header"
