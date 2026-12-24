@@ -72904,6 +72904,32 @@
       T.ok('PRE · a longer record publishes 5-min windows', r.longRec === true && r.hrvReason === 'clock-seam', r.longRec + ' ' + r.hrvReason);
       T.eq('its figures over ALL windows refuse', [r.sdann, r.sdnnIdx, r.respRate, r.lsTP].join(), ',,,');
       T.ok('…and its SI stays, and names the one window it reads', r.si > 0 && r.siBasis === 'representative-window' && Number.isFinite(r.siWindowTMin), [r.si, r.siBasis, r.siWindowTMin].join());
+      /* A record with a slow heart-rate cycle, so the index has a signature to report. */
+      var slow = (function () {
+        var t = Date.UTC(2026, 5, 1, 7),
+          rows = ['Phone timestamp;RR-interval [ms]'];
+        for (var i = 0; i < 12000; i++) {
+          var v = 960 + Math.round(60 * Math.sin((2 * Math.PI * (t / 1000)) / 40)) + 4 * ((i * 3) % 5);
+          t += v;
+          rows.push(new Date(t).toISOString().slice(0, 23) + ';' + v);
+        }
+        return rows.join('\n');
+      })();
+      P = page();
+      P.drop([[NAME, slow]]);
+      T.ok(
+        'PRE · with no seam the periodic-breathing index is there and strong',
+        !!(P.r() || {}).pb && P.r().pb.strong === true && P.r().hrvReason == null,
+        JSON.stringify([(P.r() || {}).pb, (P.r() || {}).hrvReason])
+      );
+      P = page();
+      P.drop([
+        [NAME, slow],
+        [SIDE, seams]
+      ]);
+      var rp = P.r() || {};
+      T.eq('🔴 …and across a clock seam it refuses with the breathing rate', JSON.stringify([rp.longRec, rp.pb, rp.respRate]), '[true,null,null]');
+      T.eq('…the export names the reason', ((env.PulseDex.buildNodeExport(rp, {}) || {}).recording || {}).hrvReason, 'clock-seam');
       /* The page text of the same record: a caption printed `median null ms`, the SDNN row sent the
          reader to an SDANN that is absent, and the breathing row judged a rate it did not print. */
       var ren = (env.sources || {})['pulsedex-render.js'] || '',

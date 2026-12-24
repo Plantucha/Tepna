@@ -1203,7 +1203,9 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const triIdxSpanMin = _hv.length ? _hv.reduce((s, v) => s + v, 0) / 60000 : null;
   const triIdxNorm = triIdxNormApplies(triIdxSpanMin);
   const health = Math.max(0, Math.round(100 - clean.pct * 2)); // integrity from artifact load
-  const pb = longRec ? periodicBreathingIndex(a) : null; // high-altitude periodic-breathing signature
+  /* High-altitude periodic-breathing signature. The index cuts its own 5-min windows from the whole
+     series, so one of them can lie across a seam. It refuses with the breathing rate. */
+  const pb = longRec && !_lsRefused ? periodicBreathingIndex(a) : null;
 
   progress(85, 'Building tables…');
   lastResult = {
