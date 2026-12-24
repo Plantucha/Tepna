@@ -376,3 +376,11 @@ def test_the_pull_requires_a_mount_when_the_destination_leaves_the_box_root(tmp_
     h = next(c for c in seen if c["op"] == "harvest")
     assert h["args"][0] == "/mnt/nas-export/cpap"
     assert h["kw"]["require_mount"] is True
+
+
+def test_a_run_limit_that_is_no_number_is_named_and_no_radio_work_starts(tmp_path, monkeypatch):
+    seen = []
+    _stub(monkeypatch, seen=seen)
+    status, body = _post(_app(tmp_path, cpap={**CFG, "max_run_sec": "long"}))
+    assert (status, body) == (400, {"ok": False, "error": "cpap.max_run_sec='long' is not a number of seconds above 0"})
+    assert seen == []
