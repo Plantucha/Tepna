@@ -326,10 +326,11 @@
             ' ' +
             f.againstNodes.join(' + ') +
             (!held
-              ? '. Events were realigned by that amount before fusing (evidence: '
+              ? '. Events were realigned by that amount before fusing'
               : held.reason === 'pooled-fit-refused'
-                ? '. This finding was NOT applied: the pooled fit chose ' + held.refusedNode + ' instead, a rate check refused that shift, and neither clock was moved (evidence: '
-                : '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode + ' (evidence: ') +
+                ? '. This finding was NOT applied: the pooled fit chose ' + held.refusedNode + ' instead, a rate check refused that shift, and neither clock was moved'
+                : '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode) +
+            ' (evidence: ' +
             f.peakOverFloor +
             '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.'
         );
