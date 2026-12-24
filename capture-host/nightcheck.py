@@ -82,7 +82,14 @@ MARK_OFFLINE_ALERT = "alert 'Tepna: sensor offline' delivered"
 MARK_NIGHT_ENDED = "night ended' delivered"
 MARK_IDLE_OFF = "powered off — idle timer"
 MARK_PULL_OPEN = "pulling stored session"
-MARK_PULL_CLOSE = ("stored-session pull finished", "stored-session pull exceeded")
+# A pull ends in one of three lines. The two abandon forms are the two branches of `capture._abandon_reason`:
+# the whole-op bound fired, or a bound inside the op fired first. The check knew the first form only, so the
+# usual abandon, 30 s after the open, closed no pull and a false alert after it was not judged (#23700, N3).
+MARK_PULL_CLOSE = (
+    "stored-session pull finished",
+    "stored-session pull exceeded",
+    "stored-session pull was abandoned",
+)
 MARK_OFFLINE_OP = "offline-recording op"
 MARK_H10_TIMEOUT = "link error: TimeoutError"
 MARK_UPDATE = "tepna-update.sh"
@@ -113,6 +120,9 @@ class Device(NamedTuple):
     label: str
     name: str
     address: str
+    # A known backup device that nobody is expected to wear (`optional: true` in the config). Check 6 asks
+    # each OTHER device for a stream file.
+    optional: bool = False
 
 
 class Sidecar(NamedTuple):
@@ -173,7 +183,7 @@ def devices_from_config(cfg: dict | None) -> list[Device]:
     out = []
     for d in (cfg or {}).get("devices") or []:
         name = d.get("name") or ""
-        out.append(Device(label_for_name(name), name, (d.get("address") or "").upper()))
+        out.append(Device(label_for_name(name), name, (d.get("address") or "").upper(), bool(d.get("optional"))))
     return out
 
 
@@ -212,6 +222,16 @@ def worn_labels(devices: Sequence[Device]) -> list[str]:
     out: list[str] = []
     for dev in devices:
         if dev.label in POLAR and dev.label not in out:
+            out.append(dev.label)
+    return out
+
+
+def expected_labels(devices: Sequence[Device]) -> list[str]:
+    """The devices that must record a night, in config order without repeats: each one that is not `optional`.
+    The check does not know which device a person wore, and the config is the one statement of it."""
+    out: list[str] = []
+    for dev in devices:
+        if not dev.optional and dev.label not in out:
             out.append(dev.label)
     return out
 
@@ -340,8 +360,14 @@ def read_sidecar(path: str, label: str) -> Sidecar:
 
 
 def read_sidecars(paths: Sequence[str], devices: Sequence[Device]) -> list[Sidecar]:
-    """Every sidecar in the night, labelled from its filename."""
-    return [read_sidecar(p, label_of(os.path.basename(p), devices) or "device") for p in paths]
+    """Every sidecar in the night, labelled from its filename.
+
+    A sidecar that does not read is an `Unread`, as the watchdog log is. `UnicodeDecodeError` is a
+    `ValueError`, and `main` read it as a bad night date: one bad byte gave exit 2 and no report (#23700, N4)."""
+    try:
+        return [read_sidecar(p, label_of(os.path.basename(p), devices) or "device") for p in paths]
+    except (OSError, UnicodeDecodeError) as e:
+        raise Unread(f"a RADIOCLOCK sidecar did not read ({type(e).__name__})") from None
 
 
 def read_file_stats(paths: Sequence[str], devices: Sequence[Device]) -> list[FileStat]:
@@ -413,7 +439,11 @@ def collect(night: str, root: str = DEFAULT_ROOT, config: str = DEFAULT_CONFIG, 
         devices=devices,
         capture=attempt("capture journal", lambda: read_journal(t0, t1, ["tepna-capture"], **kw), []),
         system=attempt("system journal", lambda: read_journal(t0, t1, (), **kw), []),
-        sidecars=read_sidecars(night_files(folders, "*_RADIOCLOCK.csv", t0, t1), devices),
+        sidecars=attempt(
+            "RADIOCLOCK sidecars",
+            lambda: read_sidecars(night_files(folders, "*_RADIOCLOCK.csv", t0, t1), devices),
+            [],
+        ),
         files=read_file_stats(streams, devices),
         watchdog=attempt("watchdog log", lambda: read_watchdog(root), []),
         unread=tuple(unread),
@@ -507,8 +537,12 @@ def band_of(spread: float) -> str:
     return "jitter-aid" if spread <= JITTER_AID_MS else "ignore"
 
 
-def check_radio_anchor_spread(sidecars: Sequence[Sidecar]) -> Check:
-    """2 · The robust anchor-residual spread is inside the radio band for each Polar device."""
+def check_radio_anchor_spread(sidecars: Sequence[Sidecar], devices: Sequence[Device] = ()) -> Check:
+    """2 · The robust anchor-residual spread is inside the radio band for each Polar device.
+
+    EACH Polar device: those of the config and those with a sidecar. A device with no judgement gives
+    SHORTFALL, because a PASS over one of two devices said nothing about the other (#23700, N2). A device
+    above the band is a FAIL first: that one was measured."""
     lines: list[str] = []
     grouped: dict[str, list[float]] = {}
     for s in sidecars:
@@ -525,26 +559,34 @@ def check_radio_anchor_spread(sidecars: Sequence[Sidecar]) -> Check:
             continue
         res[label] = {"n": len(deltas), "spread_ms": round(spread, 3), "band": band_of(spread)}
         lines.append(f"- {label}: n={len(deltas)} frame changes, spread {spread:.3f} ms → band `{band_of(spread)}`")
-    if not grouped:
-        status, why = "NOT_APPLICABLE", "no Polar sidecar in the night folders"
+    worn = worn_labels(devices)
+    population = worn + [g for g in sorted(grouped) if g not in worn]
+    lines += [f"- {w}: no sidecar in the night folders — not judged" for w in worn if w not in grouped]
+    unjudged = [p for p in population if p not in res]
+    if not population:
+        status, why = "NOT_APPLICABLE", "no Polar device in the config and no Polar sidecar in the night folders"
+    elif not grouped:
+        status, why = "NOT_RUN", "no Polar sidecar in the night folders"
     elif not res:
         status, why = "NOT_RUN", f"no device reached the {MEDIAN_WIDTH} frame-change rows the median needs"
-    elif all(v["spread_ms"] < RADIO_BAND_MS for v in res.values()):
-        status, why = "PASS", None
-    else:
+    elif not all(v["spread_ms"] < RADIO_BAND_MS for v in res.values()):
         status, why = "FAIL", f"at least one device reads above the {RADIO_BAND_MS:g} ms radio band"
+    elif unjudged:
+        status, why = "SHORTFALL", f"no judgement for {unjudged}"
+    else:
+        status, why = "PASS", None
     return _verdict(
         "nightcheck-radio-anchor-spread",
         status,
         len(res),
-        len(grouped),
+        len(population),
         {
             "name": "polar_devices_outside_the_radio_band",
             "threshold": 0,
             "unit": "devices",
             "direction": "lte",
         },
-        {"devices": res, "judged": len(res), "eligible": sorted(grouped)},
+        {"devices": res, "judged": len(res), "eligible": population, "unjudged": unjudged},
         why,
         [SIDECAR_BRIEF],
     ), lines or ["- no sidecar to judge"]
@@ -670,6 +712,10 @@ def check_rtc_push_time(capture: Sequence[Row]) -> Check:
 def check_coverage_census(files: Sequence[FileStat], devices: Sequence[Device]) -> Check:
     """6 · Each worn device wrote stream files whose last write falls inside the window.
 
+    THE POPULATION IS DEVICES, as it is in check 1: each device of the config that is not `optional`. The
+    check counted files before, so one file of the ring gave PASS for a night with no chest strap file
+    (#23700, N1). A device with no file that holds bytes gives SHORTFALL, and the reason names it.
+
     A FILE OF 0 BYTES WROTE NOTHING. It is excluded from the files the check counts, and the result
     names it, because a PASS carries no reason. Every file empty is a FAIL: the files were read, and
     they hold no sample."""
@@ -680,21 +726,29 @@ def check_coverage_census(files: Sequence[FileStat], devices: Sequence[Device]) 
     ]
     written = [f for f in files if f.size > 0]
     empty = [f for f in files if f.size == 0]
-    if not files:
+    expected = expected_labels(devices)
+    have = {f.label for f in written}
+    missing = [w for w in expected if w not in have]
+    if not expected:
+        status, why = "NOT_APPLICABLE", "the config names no device that must record"
+    elif not files:
         status, why = "NOT_RUN", "no stream file written in the window"
-    elif written:
-        status, why = "PASS", None
-    else:
+    elif not written:
         status, why = "FAIL", f"all {len(empty)} stream file(s) in the window hold 0 bytes"
+    elif missing:
+        status, why = "SHORTFALL", f"no stream file with bytes for {missing}"
+    else:
+        status, why = "PASS", None
     return _verdict(
         "nightcheck-coverage-census",
         status,
-        len(written),
-        len(files),
-        {"name": "stream_files_written", "threshold": 1, "unit": "files", "direction": "gte"},
+        len(expected) - len(missing),
+        len(expected),
+        {"name": "devices_with_a_stream_file", "threshold": len(expected), "unit": "devices", "direction": "gte"},
         {
             "files": len(written),
-            "devices": sorted({f.label for f in written}),
+            "devices": sorted(have),
+            "missing_devices": missing,
             "empty_files": len(empty),
             "empty_devices": sorted({f.label for f in empty}),
         },
@@ -913,12 +967,12 @@ TITLES = (
 
 # The box inputs each check judges, in brief order. A check whose input is unread becomes NOT_RUN.
 NEEDS = (
-    ("config",),
-    (),
+    ("config", "RADIOCLOCK sidecars"),
+    ("config", "RADIOCLOCK sidecars"),
     ("capture journal", "system journal"),
     ("capture journal",),
     ("capture journal",),
-    (),
+    ("config",),
     ("watchdog log", "capture journal", "config"),
     ("system journal",),
     ("capture journal", "system journal", "config"),
@@ -940,7 +994,7 @@ def run(inputs: Inputs) -> list[Check]:
     hours = window_hours(inputs.t0, inputs.t1)
     checks = [
         check_radioclock_census(inputs.sidecars, inputs.devices),
-        check_radio_anchor_spread(inputs.sidecars),
+        check_radio_anchor_spread(inputs.sidecars, inputs.devices),
         check_quiet_restart(inputs.capture, inputs.system),
         check_idle_off_mid_pull(inputs.capture, inputs.devices),
         check_rtc_push_time(inputs.capture),
@@ -1033,6 +1087,7 @@ def sample_inputs() -> Inputs:
     files = [
         FileStat(f"/<root>/captures/{SAMPLE_NIGHT}/ring_SPO2.txt", "ring", 1_200_000, at(5, 42)),
         FileStat(f"/<root>/captures/{SAMPLE_NIGHT}/H10_ECG.txt", "H10", 9_400_000, at(5, 44)),
+        FileStat(f"/<root>/captures/{SAMPLE_NIGHT}/Sense_PPG.txt", "Sense", 31_000_000, at(5, 45)),
     ]
     return Inputs(
         night=SAMPLE_NIGHT,
@@ -1097,15 +1152,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     if "--sample" in opts:
         inputs, out_dir = sample_inputs(), opts["--sample"]
     elif len(rest) == 1:
+        # THE DATE HAS ITS OWN CHECK. With `collect` inside this `try`, each `ValueError` of a reader was
+        # reported as a bad date.
         try:
-            inputs = collect(
-                rest[0],
-                root=opts.get("--root", DEFAULT_ROOT),
-                config=opts.get("--config", DEFAULT_CONFIG),
-            )
+            night_window(rest[0])
         except ValueError as exc:
             sys.stderr.write(f"nightcheck: {rest[0]!r} is not a night date: {exc}\n{USAGE}")
             return 2
+        inputs = collect(
+            rest[0],
+            root=opts.get("--root", DEFAULT_ROOT),
+            config=opts.get("--config", DEFAULT_CONFIG),
+        )
         out_dir = os.path.expanduser(opts.get("--out", DEFAULT_OUT))
     else:
         sys.stderr.write(USAGE)
