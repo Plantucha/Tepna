@@ -1200,7 +1200,7 @@
       // threshold). A ms-unit vendor export silently mis-scaled d_si by up to 10⁶× here before
       // (divides by BOTH Mode·MxDMn) — SIGNAL-ADAPTER-AND-FRONTIER §6/§8 #1, -III §1. Falls back
       // to the original unguarded math ONLY if quantity.js isn't loaded (DexUnits is canonical).
-      var _baev = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.guardBaevsky ? DexUnits.guardBaevsky(r._mode, r._mxdmn) : null;
+      var _baev = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.guardBaevsky ? DexUnits.guardBaevsky(r._mode, r._mxdmn, r._meanRR) : null;
       if (_baev) {
         var _si = r._amo50 && _baev.modeS && _baev.mxdmnS ? DexUnits.baevskySI(r._amo50, _baev.modeS, _baev.mxdmnS) : null;
         r.d_si = _si == null ? NaN : _si;
@@ -1214,7 +1214,9 @@
         if (_baev.modeAssumedMs) r._siMsMode = true;
         if (_baev.mxdmnAssumedMs) r._siMsMxdmn = true;
         // A refusal names itself; written only when it fires, so every other night keeps its bytes.
-        if (_baev.refused) r._siRefused = _baev.refused;
+        // With no Mode there is no index to refuse: the MxDMn ratio is what goes.
+        if (_baev.refused && r._mode != null) r._siRefused = _baev.refused;
+        else if (_baev.refused) r._ratioRefused = _baev.refused;
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by d_mxdmn_meanrr

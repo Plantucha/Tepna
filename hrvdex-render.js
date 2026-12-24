@@ -971,6 +971,20 @@ function renderAlerts(rows) {
       icon: '⚠️',
       msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — Stress Index exceeds 250. Elevated autonomic load.`
     });
+  /* A row whose MxDMn unit is not settled has no index and no ratio. The other alerts read the newest row, so
+     these two count each refused row of the loaded log (Tern #20400). */
+  const siLog = allRows.length ? allRows : rows;
+  const refusedLine = (key, badge, what, why) => {
+    const n = siLog.filter((x) => x[key]).length;
+    if (!n) return;
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: `<strong>${badge ? evBadge(badge) : ''}${what} for ${n} of ${siLog.length} row${siLog.length === 1 ? '' : 's'}</strong>${r[key] ? `, the newest row included (${r[key]})` : ''} — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. ${why}`
+    });
+  };
+  refusedLine('_siRefused', 'Baevsky SI', 'Baevsky SI not computed', 'Mode does not settle the unit, so the Stress Index and the MxDMn ratio stay empty.');
+  refusedLine('_ratioRefused', null, 'No MxDMn ratio', 'The row has no Mode, and Mean RR does not settle the unit.');
   // Baevsky unit guard (DexUnits.guardBaevsky) — surface ms-vs-s normalization instead of silently scaling (-III §1)
   if (r.d_si_flagged && Number.isFinite(r.d_si))
     alerts.push({
@@ -978,13 +992,7 @@ function renderAlerts(rows) {
       icon: '📐',
       msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
     });
-  else if (r._siRefused)
-    alerts.push({
-      type: 'yellow',
-      icon: '📐',
-      msg: `<strong>Baevsky SI not computed</strong> — MxDMn lies between 0.5 and 3, and Mode arrived in milliseconds, so the unit of MxDMn is not settled (${r._siRefused}). The Stress Index and the MxDMn ratio stay empty.`
-    });
-  else if (r.d_si_ms) {
+  else if (r.d_si_ms && !r._siRefused) {
     /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about
        both operands, so a file that sent Mode in milliseconds and MxDMn in seconds reported a
        conversion of two. A record written before the two flags shipped carries neither, and the
@@ -993,7 +1001,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📐',
-      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; SI/CSI agree with a seconds-unit file).`
+      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; the index agrees with a seconds-unit file).`
     });
   }
   /* The dispersion guard also flags an absent operand, so the alert asks for a finite CVI. */
