@@ -127,6 +127,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { stripElement, stripTags } from './strip-markup.mjs';
 import { parseStamps } from './table-provenance-core.mjs';
+import { mergeBaseOf, withMadeUpHistory } from './merge-base.mjs';
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -785,6 +786,29 @@ export function readDeclared(root = ROOT) {
   return j.declared && typeof j.declared === 'object' ? j.declared : {};
 }
 
+/**
+ * The baseline entries appended since HEAD left `ref`. The old side is the MERGE BASE: at the tip, an entry
+ * the base dropped later reads as one this branch appended.
+ *
+ * AN ABSENT COMMIT AND AN ABSENT FILE READ THE SAME THROUGH `git show`, and only the second is a legal
+ * green, so no merge base is `examined: false` (CLAUDE.md §4b, success reported about something never examined).
+ */
+export function growthSince(root, ref, unmarked, declared) {
+  const from = mergeBaseOf(root, ref);
+  if (!from) return { examined: false, growth: [], declaredGrowth: [] };
+  try {
+    const prior = JSON.parse(execFileSync('git', ['show', `${from}:${BASELINE_PATH}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return {
+      examined: true,
+      growth: baselineGrowth(prior.unmarked || {}, unmarked),
+      declaredGrowth: baselineGrowth(prior.declared || {}, declared)
+    };
+  } catch {
+    /* ABSENT AT THE BASE IS NOT GROWTH — that is how this gate's own first commit passes. */
+    return { examined: true, growth: [], declaredGrowth: [] };
+  }
+}
+
 export function selftest() {
   let ran = 0;
   const fail = [];
@@ -1033,6 +1057,17 @@ export function selftest() {
   ok(finalStatus('NOT_RUN', [], false) === 'NOT_RUN' && exitOf('NOT_RUN') === 2, '413 CONTROL · NOT_RUN keeps its own status and exit 2');
   ok(verdictOf({ c: held, status: 'UNKNOWN', reason: 'a stated --base did not resolve', growthExamined: false }).status === 'UNKNOWN', '413 · the UNKNOWN verdict validates with its reason');
 
+  /* THE OLD SIDE IS THE BRANCH POINT, for both lists of the baseline. */
+  const list = (keys) => Object.fromEntries(keys.map((k) => [`papers/${k}.html`, 'x']));
+  const baselineOf = (keys) => JSON.stringify({ unmarked: list(keys), declared: list(keys) });
+  withMadeUpHistory({ point: { [BASELINE_PATH]: baselineOf(['a', 'b']) }, main: { [BASELINE_PATH]: baselineOf(['a']) }, branch: { 'x.txt': 'x' } }, (dir, { tip, unrelated }) => {
+    const older = growthSince(dir, tip, list(['a', 'b']), list(['a', 'b']));
+    ok(older.examined && older.growth.length === 0 && older.declaredGrowth.length === 0, 'an entry main dropped is not growth of an older branch');
+    const grown = growthSince(dir, tip, list(['a', 'b', 'c']), list(['a', 'b', 'c']));
+    ok(grown.growth.length === 1 && grown.declaredGrowth.length === 1, 'CONTROL: an entry the branch appends is still growth, in each list');
+    ok(growthSince(dir, unrelated, list(['a', 'b', 'c']), {}).examined === false, 'no merge base is unexamined growth, never a read of the tip');
+  });
+
   const line = fail.length ? `paper-claim-markers selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -1134,25 +1169,11 @@ function main() {
     process.stderr.write('· paper-claim-markers: --base carries no ref, so baseline growth was NOT examined\n');
   } else if (bi !== -1) {
     const ref = argv[bi + 1];
-    let resolved = true;
-    try {
-      execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], { cwd: ROOT, stdio: 'ignore' });
-    } catch {
-      resolved = false;
-    }
-    /* AN ABSENT REF AND AN ABSENT FILE READ THE SAME THROUGH `git show`, and only the second is a legal
-       green — CLAUDE.md §4b's family, success reported about something never examined. */
-    growthExamined = resolved;
-    if (!resolved) process.stderr.write(`· paper-claim-markers: --base ${ref} does not resolve here, so baseline growth was NOT examined\n`);
-    else {
-      try {
-        const prior = JSON.parse(execFileSync('git', ['show', `${ref}:${BASELINE_PATH}`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
-        growth = baselineGrowth(prior.unmarked || {}, readBaseline());
-        declaredGrowth = baselineGrowth(prior.declared || {}, declared);
-      } catch {
-        /* ABSENT AT THE BASE IS NOT GROWTH — that is how this gate's own first commit passes. */
-      }
-    }
+    const since = growthSince(ROOT, ref, readBaseline(), declared);
+    growthExamined = since.examined;
+    growth = since.growth;
+    declaredGrowth = since.declaredGrowth;
+    if (!growthExamined) process.stderr.write(`· paper-claim-markers: --base ${ref} gives no merge base with HEAD, so baseline growth was NOT examined\n`);
   }
 
   const reasons = [];

@@ -113,6 +113,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
+import { mergeBaseOf, runIn, toolWithImports, withMadeUpHistory } from './merge-base.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
 let REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1211,6 +1212,37 @@ function selftest() {
     /^1 ledger line\(s\) at HEAD .*first: line 2/.test(skippedReason('x\n|2026-01-02-glued | a |', 'HEAD') || '') && skippedReason('prose', 'HEAD') === null
   );
 
+  /* THE WHOLE MODE, RUN IN A MADE-UP REPOSITORY, because the old side is chosen in `deltaMode` and no pure
+     function above sees that choice. The tool judges the checkout it stands in, so its imports go with it. */
+  const toolFiles = toolWithImports('residue-cite-drift.mjs');
+  const madeUpLedger = '| 2026-01-02-m | 2026-01-02 | `src` | `madeUpThing` is wrong at `made-up.js:1` | ev | OPEN |\n';
+  const deltaIn = (dir, ref) => {
+    const p = runIn(dir, 'tools/residue-cite-drift.mjs', '--delta', ref, '--json');
+    return { code: p.code, newRot: p.code === 0 ? JSON.parse(p.out).newRot : null, text: p.out };
+  };
+  const start = (code) => ({ ...toolFiles, 'package.json': '{}\n', 'briefs/RESIDUE.md': madeUpLedger, 'made-up.js': code });
+  const ANCHORS = 'const madeUpThing = 1;\n';
+  const MOVED = 'const other = 1;\n';
+  withMadeUpHistory({ point: start(MOVED), main: { 'made-up.js': ANCHORS }, branch: { 'x.txt': 'x\n' } }, (dir, { tip, unrelated }) => {
+    check('delta: a citation main re-anchored is not rot of an older branch', deltaIn(dir, tip).newRot === 0);
+    const lone = deltaIn(dir, unrelated);
+    check('delta: no merge base exits 2 and says so, never a read of the tip', lone.code === 2 && lone.text.includes('no merge base'));
+  });
+  /* THE LEVEL MODE. A row whose citation does not anchor is a red only for the branch that added it. */
+  const other = '| 2026-01-02-n | 2026-01-02 | `src` | `madeUpThing` is right at `sound.js:1` | ev | OPEN |\n';
+  const sound = { ...start(MOVED), 'sound.js': ANCHORS };
+  const levelIn = (dir, ref) => runIn(dir, 'tools/residue-cite-drift.mjs', '--base', ref);
+  withMadeUpHistory({ point: { ...sound, 'briefs/RESIDUE.md': other + madeUpLedger }, main: { 'briefs/RESIDUE.md': other }, branch: { 'x.txt': 'x\n' } }, (dir, { tip, unrelated }) => {
+    check('base: a row main dropped is not a row an older branch added', levelIn(dir, tip).code === 0);
+    check('base: no merge base exits 2, never a read of the tip', levelIn(dir, unrelated).code === 2);
+  });
+  withMadeUpHistory({ point: { ...sound, 'briefs/RESIDUE.md': other }, main: { 'y.txt': 'y\n' }, branch: { 'briefs/RESIDUE.md': other + madeUpLedger } }, (dir, { tip }) => {
+    check('CONTROL · base: a row the branch adds with a bad citation still fails', levelIn(dir, tip).code === 1);
+  });
+  withMadeUpHistory({ point: start(ANCHORS), main: { 'y.txt': 'y\n' }, branch: { 'made-up.js': MOVED } }, (dir, { tip }) => {
+    check('CONTROL · delta: a citation the branch moves the code from under is still new rot', deltaIn(dir, tip).newRot === 1);
+  });
+
   if (fails.length) {
     console.log(fails.map((f) => '  ✗ ' + f).join('\n'));
     console.log(`${fails.length} failed of ${ran}`);
@@ -1291,14 +1323,18 @@ export function skippedReason(ledgerText, at = null) {
 /* Pure. The denominator of the delta. */
 export const eligibleCitations = (rows, isTracked) => rows.reduce((n, r) => n + citations(r.text, isTracked).length, 0);
 
-function deltaMode(base) {
+/* THE OLD SIDE IS THE BRANCH POINT, not the tip of the ref asked for. At the tip, a citation the base
+   re-anchored later reads as rot this branch made. */
+function deltaMode(asked) {
+  const base = mergeBaseOf(REPO, asked);
   const ref = 'HEAD';
   const notRun = (reason) => {
-    const v = verdictForDelta(null, commitSha(), { base, ref, notRun: reason });
+    const v = verdictForDelta(null, commitSha(), { base: base || asked, ref, notRun: reason });
     console.log(`residue-cite-drift (delta): ⏱ UNEXAMINED — ${reason}`);
     console.log(`\nVERDICT (tepna.verdict/1): ${JSON.stringify(v)}`);
     process.exit(exitFor(v.status, { couldNotLook: true }));
   };
+  if (!base) notRun(`${asked} gives no merge base with ${ref} — an unfetched ref, a shallow clone, or two unrelated histories`);
   const baseText = readLedgerAt(base);
   /* ∅ AN UNREADABLE BASE IS NOT AN EMPTY DELTA. Either absence would otherwise print `0 new rot` and
      exit 0, which is CLAUDE.md §4b's examined-nothing wearing this mode's name. */
@@ -1437,12 +1473,14 @@ function main() {
   }
   let rows = parseRows(ledger);
   if (base) {
-    const baseText = readLedgerAt(base);
+    /* The branch point here too: at the tip, a row the base dropped later reads as one this branch added. */
+    const from = mergeBaseOf(REPO, base, ref === 'worktree' ? 'HEAD' : ref);
+    const baseText = from ? readLedgerAt(from) : null;
     if (baseText === null) {
       const v = verdictFor(null, commitSha(), {
         base,
         ref,
-        notRun: `the ledger could not be read at ${base}, so the set of added rows is unknown — an unfetched ref, or a clone that does not carry it`
+        notRun: `the ledger could not be read where ${ref} left ${base}, so the set of added rows is unknown — no merge base, an unfetched ref, or a clone that does not carry it`
       });
       console.log(`residue-cite-drift: ⏱ UNEXAMINED — ${v.reason}`);
       console.log(`\nVERDICT (tepna.verdict/1): ${JSON.stringify(v)}`);

@@ -57,6 +57,8 @@ import { execFileSync, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mergeBaseOf, runIn, toolWithImports, withMadeUpHistory } from './merge-base.mjs';
+import { exitOf, finalStatus } from './paper-claim-markers.mjs';
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -295,6 +297,28 @@ export function readBaseline(root = ROOT) {
   return j.uninvoked && typeof j.uninvoked === 'object' ? j.uninvoked : {};
 }
 
+/**
+ * The baseline entries appended since HEAD left `ref`. The old side is the MERGE BASE: at the tip, an entry
+ * the base dropped later reads as one this branch appended.
+ *
+ * AN ABSENT COMMIT AND AN ABSENT FILE READ THE SAME THROUGH `git show`, and only the second is a legal
+ * green, so no merge base is `examined: false` (CLAUDE.md §4b, success reported about something never examined).
+ */
+export function growthSince(root, ref, uninvoked) {
+  const from = mergeBaseOf(root, ref);
+  if (!from) return { examined: false, growth: [] };
+  try {
+    const prior = JSON.parse(execFileSync('git', ['show', `${from}:${BASELINE_PATH}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return {
+      examined: true,
+      growth: baselineGrowth(prior.uninvoked || {}, uninvoked)
+    };
+  } catch {
+    /* ABSENT AT THE BASE IS NOT GROWTH — that is how this gate's own first commit passes. */
+    return { examined: true, growth: [] };
+  }
+}
+
 export function selftest() {
   let ran = 0;
   const fail = [];
@@ -370,6 +394,32 @@ export function selftest() {
     'the verdict states whether baseline growth was examined, so an unresolved --base is not a silent green'
   );
 
+  /* THE OLD SIDE IS THE BRANCH POINT. */
+  const list = (keys) => Object.fromEntries(keys.map((k) => [`papers/${k}.html`, 1]));
+  const baselineOf = (keys) => JSON.stringify({ uninvoked: list(keys) });
+  withMadeUpHistory({ point: { [BASELINE_PATH]: baselineOf(['a', 'b']) }, main: { [BASELINE_PATH]: baselineOf(['a']) }, branch: { 'x.txt': 'x' } }, (dir, { tip, unrelated }) => {
+    const older = growthSince(dir, tip, list(['a', 'b']));
+    ok(older.examined && older.growth.length === 0, 'an entry main dropped is not growth of an older branch');
+    ok(growthSince(dir, tip, list(['a', 'b', 'c'])).growth.length === 1, 'CONTROL: an entry the branch appends is still growth');
+    ok(growthSince(dir, unrelated, list(['a', 'b', 'c'])).examined === false, 'no merge base is unexamined growth, never a read of the tip');
+  });
+
+  /* THE COMMAND, because a test of the function never sees `process.exit`. */
+  const cited = page(li('Shrout PE, Fleiss JL. Intraclass correlations. 1979;86:420.'), 'We score ICC after Shrout and Fleiss (1979).');
+  const uncited = page(li('Shrout PE, Fleiss JL. Intraclass correlations. 1979;86:420.'), 'We score the ICC with no citation.');
+  withMadeUpHistory(
+    { point: { ...toolWithImports('paper-reference-use.mjs'), [BASELINE_PATH]: baselineOf([]), 'papers/a.html': cited }, main: { 'y.txt': 'y' }, branch: { 'x.txt': 'x' } },
+    (dir, { tip, unrelated }) => {
+      const run = (...args) => runIn(dir, 'tools/paper-reference-use.mjs', ...args);
+      ok(run('--base', tip).code === 0 && run().code === 0, 'CONTROL: the command exits 0 with a merge base, and with no --base');
+      const lone = run('--base', unrelated, '--json');
+      ok(lone.code === 2 && JSON.parse(lone.out || '{}').status === 'UNKNOWN', 'the command is UNKNOWN and exits 2 when a stated base gives no merge base');
+      ok(run('--base', 'no-such-ref').code === 2 && run('--base').code === 2, 'the command exits 2 on an unknown ref and on a --base with no ref');
+      writeFileSync(join(dir, 'papers/a.html'), uncited);
+      ok(run('--base', unrelated).code === 1, 'a census that fails still exits 1 with no merge base');
+    }
+  );
+
   const line = fail.length ? `paper-reference-use selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -422,35 +472,20 @@ function main() {
   let growth = [];
   let growthExamined = null;
   const bi = argv.indexOf('--base');
-  if (bi !== -1 && argv[bi + 1]) {
-    const ref = argv[bi + 1];
-    let resolved = true;
-    try {
-      execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], { cwd: ROOT, stdio: 'ignore' });
-    } catch {
-      resolved = false;
-    }
-    /* AN ABSENT REF AND AN ABSENT FILE READ THE SAME THROUGH `git show`, and only the second is a
-       legal green — CLAUDE.md §4b's family, success reported about something never examined. So the
-       two are separated, and a ref that does not resolve is REPORTED rather than counted as "no
-       growth". It does not red the gate: the census half still examined every paper. */
-    growthExamined = resolved;
-    if (!resolved) process.stderr.write(`· paper-reference-use: --base ${ref} does not resolve here, so baseline growth was NOT examined\n`);
-    else {
-      try {
-        const prior = JSON.parse(execFileSync('git', ['show', `${ref}:${BASELINE_PATH}`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
-        growth = baselineGrowth(prior.uninvoked || {}, readBaseline());
-      } catch {
-        /* ABSENT AT THE BASE IS NOT GROWTH — that is how this gate's own first commit passes. */
-      }
-    }
+  if (bi !== -1) {
+    const ref = argv[bi + 1] || '(no ref given)';
+    const since = growthSince(ROOT, ref, readBaseline());
+    growthExamined = since.examined;
+    growth = since.growth;
+    if (!growthExamined) process.stderr.write(`· paper-reference-use: --base ${ref} gives no merge base with HEAD, so baseline growth was NOT examined\n`);
   }
 
   const reasons = [];
   if (c.unbaselined.length) reasons.push(`${c.unbaselined.length} uninvoked reference(s) outside the baseline`);
   if (growth.length) reasons.push(`${growth.length} entr(ies) APPENDED to the baseline — a ratchet may only shrink`);
-  const base = censusStatus(c);
-  const status = base === 'PASS' && reasons.length ? 'FAIL' : base;
+  /* A stated --base that examined no growth is UNKNOWN and exits 2, and a FAIL still comes first (Tern #21359). */
+  const status = finalStatus(censusStatus(c), reasons, growthExamined);
+  if (status === 'UNKNOWN') reasons.push('a stated --base gave no merge base with HEAD, so baseline growth was not examined');
 
   if (argv.includes('--json')) {
     process.stdout.write(`${JSON.stringify(verdictOf({ c, growth, status, reason: reasons.join('; ') || null, growthExamined }), null, 1)}\n`);
@@ -464,7 +499,7 @@ function main() {
       );
     else process.stderr.write(`\npaper-reference-use: ${status} — ${reasons.join('; ') || 'the census examined nothing'}\n`);
   }
-  process.exit(status === 'PASS' ? 0 : status === 'NOT_RUN' ? 2 : 1);
+  process.exit(exitOf(status));
 }
 
 if (isCliEntry(import.meta.url)) main();
