@@ -468,6 +468,7 @@ def test_a_harvest_job_written_after_a_torn_one_is_the_job_that_a_restart_reads(
 RULES = {"cut_torn_tail", "end_torn_line", "_truncate_torn_tail"}
 #: Files that open for append with no rule of this module, each with its reason.
 NO_RULE = {
+    "cpap_edf_writer.py": "it appends only after its own whole write, and a failed write starts the file again",
     "cpap_spool.py": "the spool ledger is a unit of its own",
     "night_verdicts.py": "it makes an empty file for a sample and writes no row",
     "torn_tail.py": "it holds the rule, and its append is the newline that ends a torn line",
