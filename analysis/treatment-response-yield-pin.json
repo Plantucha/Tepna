@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f7d3ee0c4b77",
-      "oxydex-dsp.js": "e72a971aa6ca"
+      "oxydex-dsp.js": "afc0bc8f2e58"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1060,11 +1060,18 @@
       "old": "171c9e361118",
       "new": "879c3388c295",
       "reason": "The HRV Score, Stress and the two values that read Stress leave, and the periodic-breathing index reads windows. The paper-scale rerun of 2026-12-23, on the tree with this file and the new oxydex-dsp.js together, holds 233 / 239."
+    },
+    {
+      "date": "2026-12-24",
+      "file": "oxydex-dsp.js",
+      "old": "e72a971aa6ca",
+      "new": "afc0bc8f2e58",
+      "reason": "A periodic breathing episode gives its length in seconds, and a hole of more than 130 s or a step back of more than 60 s ends it. The study reads ODI and rMSSD, not that length. The paper-scale rerun of 2026-12-24 on 819dab5d3 holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-23T12:58:42.819Z",
+  "measuredAt": "2026-12-24T05:49:39.170Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "b19d138a4"
+    "commit": "819dab5d3"
   }
 }
