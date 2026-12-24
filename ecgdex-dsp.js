@@ -5342,7 +5342,7 @@
     const _dw = (v) => (zeroSpan || (noInterval && dispBasis === 'whole-record') ? null : v);
 
     prog(80, 'Spectral (Lomb–Scargle)…');
-    // Robust whole-record respiratory-rate scalar = MEDIAN of per-epoch EDR estimates.
+    // Robust whole-record respiratory-rate scalar = MEDIAN of the per-epoch HF-peak (RSA) estimates.
     // The single-window HF peak (peakF·60) can latch onto a transient fast-breathing
     // burst and over-report — e.g. 21.3 bpm when the epoch median is 15.3. Compute it
     // ONCE so the long-record spectrum, the short-record representative spectrum, and
@@ -5419,7 +5419,7 @@
     } else if (longRec) {
       /* ∅ S3 — NO WINDOW SCORED, SO THE NIGHT HOLDS NO SPECTRUM. The bands refuse under their own
          name, and the window population states what the engine saw. The respiratory rate keeps its
-         own road, because it reads the per-epoch EDR estimates and refuses on its own count. */
+         own road, because it reads the per-epoch HF-peak estimates and refuses on its own count. */
       spec = {
         tp: null,
         vlf: null,
@@ -8128,7 +8128,8 @@
           respRate: r.respRate,
           respRateEpochStats: r.respStats || null,
           method: 'Lomb–Scargle',
-          respRateNote: 'respRate = whole-night scalar; respRateEpochStats = per-5-min EDR spread (min/max/median/sd) for resp-rate-instability screening (CPAPDex)'
+          respRateMethod: r.respRateMethod ?? null,
+          respRateNote: 'respRate = whole-night scalar; respRateEpochStats = per-5-min RSA (HF-peak) spread (min/max/median/sd) for resp-rate-instability screening (CPAPDex)'
         },
         nonlinear: {
           dfaAlpha1: r.dfa1,

@@ -72361,6 +72361,22 @@
         T.eq('the export carries the median name', respFreq(r).respRateMethod, RESP_MED);
         T.eq('…and the peak name', respFreq(sh).respRateMethod, RESP_PEAK);
       } else T.ok('ECGDSP.buildNodeExport is reachable', false, 'the export legs cannot run');
+      /* The JSON button writes a second export, and it gave the rate with no method. */
+      var respSum = function (res) {
+        var hit = null;
+        (function walk(o) {
+          if (!o || typeof o !== 'object' || hit) return;
+          if ('respRateNote' in o) hit = o;
+          else
+            Object.keys(o).forEach(function (k) {
+              walk(o[k]);
+            });
+        })(D.buildSummaryExport(res, { kernel: null, provenance: null, generated: null }));
+        return hit || {};
+      };
+      T.eq('the summary export carries the median name', respSum(r).respRateMethod, RESP_MED);
+      T.eq('…and the peak name', respSum(sh).respRateMethod, RESP_PEAK);
+      T.ok('…and its note does not call the epoch spread EDR', /RSA/.test(respSum(r).respRateNote) && !/EDR/.test(respSum(r).respRateNote), respSum(r).respRateNote);
       T.ok(
         "…and the Integrator's famOf() puts the two in the RSA family",
         [RESP_MED, RESP_PEAK].every(function (m) {
