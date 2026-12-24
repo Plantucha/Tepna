@@ -89249,6 +89249,88 @@
       if (app) T.ok('the page names the doubt in words when over half the windows carry it', /cadenceDoubtPct > 50\s*\?\s*'the rate can be two times the true one/.test(app), 'card text missing');
     });
 
+    /* THE MOTION GATE READS THE VECTOR (residue `2026-12-22-the-optical-motion-gate-does-not-see-a-shake-across-gravity`,
+       board #19528 L2, Swift #20605 and #20699). The gate read |‖a‖ − movavg(‖a‖)|, so a shake across gravity
+       hardly moved it: 300 mg on X with 1000 mg on Z rejected 0 % of the beats. Made-up rows only. */
+    group('PpgDex motion gate sees a shake across gravity', 'ppgdex-dsp', function (T) {
+      var D = env.PPGDSP;
+      if (!(D && typeof D.parsePPG === 'function' && typeof D.parseSensorXYZ === 'function' && typeof D.analyze === 'function')) {
+        T.ok('PPGDSP.parsePPG + parseSensorXYZ + analyze exposed', false, 'export them from ppgdex-dsp.js');
+        return;
+      }
+      var SEC = 360;
+      var pad = function (n, k) {
+        return String(n).padStart(k || 2, '0');
+      };
+      var stamp = function (ms) {
+        var d = new Date(Date.UTC(2026, 5, 20, 1, 0, 0) + ms);
+        return (
+          d.getUTCFullYear() +
+          '-' +
+          pad(d.getUTCMonth() + 1) +
+          '-' +
+          pad(d.getUTCDate()) +
+          'T' +
+          pad(d.getUTCHours()) +
+          ':' +
+          pad(d.getUTCMinutes()) +
+          ':' +
+          pad(d.getUTCSeconds()) +
+          '.' +
+          pad(d.getUTCMilliseconds(), 3)
+        );
+      };
+      var o = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < SEC * 55; i++) {
+        var t = i / 55,
+          ph = t % 1,
+          pu = Math.exp(-Math.pow(ph - 0.25, 2) / 0.006) + 0.35 * Math.exp(-Math.pow(ph - 0.55, 2) / 0.012),
+          v = Math.round(300000 - 6000 * pu);
+        o.push(stamp(t * 1000) + ';' + Math.round(t * 1e9) + ';' + v + ';' + (v + 500) + ';' + (v - 500) + ';1000');
+      }
+      var PPG = o.join('\n') + '\n';
+      // ACC at 52 Hz in mg: gravity g, a sine shake { axis, mg, hz } or null, uniform noise ± per axis
+      var acc = function (shake, noise, g) {
+        var seed = 7,
+          rnd = function () {
+            seed = (seed * 16807) % 2147483647;
+            return seed / 2147483647;
+          },
+          rows = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var j = 0; j < SEC * 52; j++) {
+          var tt = j / 52,
+            a = (g || [0, 0, 1000]).slice();
+          if (shake) a[shake.axis] += shake.mg * Math.sin(2 * Math.PI * shake.hz * tt);
+          for (var k = 0; k < 3; k++) a[k] += noise ? (2 * rnd() - 1) * noise : 0;
+          rows.push(stamp(tt * 1000) + ';' + Math.round(tt * 1e9) + ';' + a.map(Math.round).join(';'));
+        }
+        return rows.join('\n') + '\n';
+      };
+      var rejected = function (accText) {
+        var rec = D.parsePPG(PPG);
+        rec.acc = D.parseSensorXYZ(accText);
+        rec.gyro = null;
+        rec.magn = null;
+        return D.analyze(rec).motionRejectedPct;
+      };
+      // the finding of #19528 L2: the gate of main rejected 0 % here
+      var across = rejected(acc({ axis: 0, mg: 300, hz: 3 }, 0));
+      T.ok('a shake of 300 mg at 3 Hz on X, across gravity on Z ⇒ the gate rejects at least 90 % of the beats', across != null && across >= 90, String(across));
+      var acrossY = rejected(acc({ axis: 1, mg: 100, hz: 2 }, 0));
+      T.ok('a shake of 100 mg at 2 Hz on Y, across gravity ⇒ the gate rejects at least 90 %', acrossY != null && acrossY >= 90, String(acrossY));
+      // BOTH DIRECTIONS: along gravity the gate saw the shake before, and it still does
+      var along = rejected(acc({ axis: 2, mg: 300, hz: 3 }, 0));
+      T.ok('the same shake along gravity ⇒ the gate still rejects at least 90 %', along != null && along >= 90, String(along));
+      // a still arm keeps its beats: noise on three axes adds, but stays under the gate
+      [
+        ['level', null],
+        ['tilted, with each axis at its own gravity', [800, 0, 600]]
+      ].forEach(function (c) {
+        var still = rejected(acc(null, 15, c[1]));
+        T.ok('a still record, ' + c[0] + ', with noise of ±15 mg on each axis ⇒ the gate rejects at most 1 %', still != null && still <= 1, String(still));
+      });
+    });
+
     group('PpgDex harmonic-outlier reference guard (OPTICAL-DETECTOR-AND-SIGMA-REDERIVE §1 residual)', 'ppgdex-dsp', function (T) {
       var D = env.PPGDSP;
       if (!(D && typeof D.harmonicOutlierRefIdx === 'function')) {

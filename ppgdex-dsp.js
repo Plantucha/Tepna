@@ -6345,11 +6345,22 @@
       _magHz = _nativeHz(magRows, _magBaseMs);
     let accMag = [];
     if (accRows && accRows.length > 5) {
-      const mags = accRows.map((r) => Math.sqrt(r.x * r.x + r.y * r.y + r.z * r.z));
       // gravity baseline via slow moving average — sized off the NATIVE rate (see _nativeHz above);
       // count/durSec under-states it under packet loss, which shortens this window in real time.
       const w = Math.max(3, Math.round(_accHz != null ? _accHz : accRows.length / durSec)); // ~1s
-      const base = movavg(Float32Array.from(mags), w);
+      /* THE GATE READS THE VECTOR, NOT ITS SIZE (residue
+         `2026-12-22-the-optical-motion-gate-does-not-see-a-shake-across-gravity`, board #19528 L2). The
+         dynamic part was |‖a‖ − movavg(‖a‖)|. A shake across gravity hardly moves the size: 300 mg on X
+         with 1000 mg on Z moves ‖a‖ by about 44 mg at the peak, and the gate rejected 0 % of the beats.
+         So each axis keeps its own slow baseline, and the dynamic part is the size of the three-axis
+         difference from it. A shake along gravity reads the same as before.
+         This is the candidate that Swift read on three still nights before it went in the node (#20605,
+         word KEEPS in #20699): `motionRejectedPct` moved by at most 1.0 point on each night. That test
+         bounds no other output. The motion index of an epoch and the confidence of a beat also move,
+         because sensor noise on three axes now adds where one size difference cancelled part of it. */
+      const _bx = movavg(Float32Array.from(accRows.map((r) => r.x)), w),
+        _by = movavg(Float32Array.from(accRows.map((r) => r.y)), w),
+        _bz = movavg(Float32Array.from(accRows.map((r) => r.z)), w);
       /* §∅ — A HELD ACC READS AS STILLNESS. A recorded blanking run repeats one value, so its dynamic
          magnitude is ~0 and every cell it lands in would score "not moving", which is a reading nobody
          took. A sample inside a span from the box's `_ACCRUNS.txt` therefore reaches no cell: the cell
@@ -6360,7 +6371,7 @@
         for (const sp of _blank) if (tMs >= sp.t0Ms && tMs < sp.t1Ms) return true;
         return false;
       };
-      accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.abs(mags[i] - base[i]) }));
+      accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.hypot(r.x - _bx[i], r.y - _by[i], r.z - _bz[i]) }));
     }
     /* ── THE GYRO'S ZERO-RATE BIAS IS NOT MOTION ──────────────────────────────────────────────────
        ACC is de-gravitated three lines up — `|mag - movavg(mag, ~1s)|` — because a raw accelerometer
