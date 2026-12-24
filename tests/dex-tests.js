@@ -30228,6 +30228,134 @@
       }
     });
 
+    /* THE PEAK LIMIT CANNOT READ A DENSE PAIR (Petrel #21164). The chance floor rises with the count of
+       events, so a pair that shares each of 80 events gives a ratio under 4 and gave no word. Made-up events. */
+    group('Integrator: dense events do not hide a clock that is 30 min wrong', 'integrator-dsp · integrator-app · regression', function (T) {
+      var RF = env.runFusion;
+      var D = env.IntegratorDSP || env.D || null;
+      T.ok('runFusion + detectClockSkew exported', typeof RF === 'function' && !!D && typeof D.detectClockSkew === 'function');
+      if (typeof RF !== 'function' || !D) return;
+      var t0 = U(2026, 5, 12, 22, 0, 0);
+      var spanMs = 6.7 * 3600000;
+      var draw = function (seed) {
+        var x = seed >>> 0;
+        return function () {
+          x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+          return x / 4294967296;
+        };
+      };
+      var train = function (n, rnd) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(t0 + Math.round(rnd() * spanMs));
+        return out.sort(function (p, q) {
+          return p - q;
+        });
+      };
+      var rec = function (node, times, sec) {
+        return {
+          node: node,
+          label: node + '.json',
+          t0Ms: t0,
+          dateUnknown: false,
+          events: times.map(function (t) {
+            return { tMs: t + sec * 1000, t: '00:00:00', impulse: node === 'OxyDex' ? 'desat_event' : 'autonomic_surge', node: node, conf: 0.8 };
+          })
+        };
+      };
+      var fuse = function (recs) {
+        return RF(recs, { toleranceSec: 120 }).clockSkew;
+      };
+      [80, 100, 140, 200].forEach(function (n) {
+        [1800, -1800].forEach(function (sec) {
+          var ts = train(n, draw(n));
+          var cs = fuse([rec('OxyDex', ts, 0), rec('ECGDex', ts, sec)]);
+          var tag = n + ' shared events, ' + sec / 60 + ' min apart · ';
+          T.ok(tag + 'control: the ratio is under the limit of 4', cs.pairs[0].peakOverFloor < 4 && cs.pairs[0].skewed === false, String(cs.pairs[0].peakOverFloor));
+          var u = cs.unattributed;
+          T.eq(tag + 'the pair is stated, with its lag, and both fits confirm it', u.length === 1 ? [u[0].lagSec, u[0].fitAgrees, u[0].underPeakLimit] : u.length + ' entries', [sec, true, true]);
+          T.eq(tag + 'no node gets a finding and no node moves', [cs.findings.length, cs.applied.length], [0, 0]);
+        });
+      });
+      var src = (env.sources || {})['integrator-app.js'];
+      if (!src) T.skip('the page line', 'integrator-app.js source is not in this lane');
+      else {
+        var at = src.indexOf('  function skewPairLines(');
+        var lines = new Function(src.slice(at, src.indexOf('\n  }\n', at) + 4) + '\nreturn skewPairLines;')();
+        var ts2 = train(100, draw(100));
+        var said = lines(fuse([rec('OxyDex', ts2, 0), rec('ECGDex', ts2, 1800)]), null, 120);
+        T.ok('the page states the pair with its size', said.length === 1 && /OxyDex runs 30\.0 min BEHIND ECGDex/.test(said[0]) && /moved no events/.test(said[0]), said.join(' | '));
+      }
+      var near = train(100, draw(7));
+      T.eq('control · 100 shared events with no delay state no pair', fuse([rec('OxyDex', near, 0), rec('ECGDex', near, 20)]).unattributed.length, 0);
+      var silent = 0,
+        far = 0;
+      for (var k = 1; k <= 12; k++) {
+        var cs2 = fuse([rec('OxyDex', train(100, draw(k * 101)), 0), rec('ECGDex', train(100, draw(k * 977 + 5)), 0)]);
+        if (Math.abs(cs2.pairs[0].lagSec) > 120) far++;
+        if (!cs2.unattributed.length) silent++;
+      }
+      T.ok('control · the unrelated records do peak away from zero, so the next leg reads something', far >= 6, String(far));
+      T.eq('12 pairs of unrelated records with 100 events each state no pair', silent, 12);
+      /* The fits decide: the detector alone gives a candidate and says that no fit read it. */
+      var ts3 = train(100, draw(3));
+      var alone = D.detectClockSkew([rec('OxyDex', ts3, 0), rec('ECGDex', ts3, 1800)], {}).unattributed;
+      T.eq('the detector alone gives a candidate with no fit', alone.length === 1 ? [alone[0].fitAgrees, alone[0].underPeakLimit] : alone.length, [null, true]);
+      var ts4 = train(20, draw(4));
+      var thin = fuse([rec('OxyDex', ts4, 0), rec('ECGDex', ts4, 1800)]).unattributed;
+      T.eq('control · a pair over the limit is not marked', thin.length === 1 ? thin[0].underPeakLimit : thin.length, false);
+      /* Each of the two tests stops a pair that the other test lets through. Both pairs share no event. */
+      var even = function (r) {
+        var step = spanMs / 60;
+        var at0 = r() * step;
+        var out = [];
+        for (var e = 0; e < 60; e++) out.push(Math.round(t0 + at0 + e * step + (r() - 0.5) * 0.2 * step));
+        return out;
+      };
+      var sdOf = function (p) {
+        return (p.hits - p.floor) / Math.sqrt(p.floor * (1 - p.floor / p.nA));
+      };
+      var bothFit = function (x, y, lag) {
+        var one = D.fitClockOffsetPooled(times(x), [{ node: y.node, channel: y.events[0].impulse, times: times(y) }], {});
+        var two = D.fitClockOffsetPooled(times(y), [{ node: x.node, channel: x.events[0].impulse, times: times(x) }], {});
+        var ok = function (g, want) {
+          return !!(g && g.confident && Math.abs(g.offsetSec - want) <= 120);
+        };
+        return [ok(one, lag), ok(two, -lag)];
+      };
+      var times = function (r) {
+        return r.events.map(function (e) {
+          return e.tMs;
+        });
+      };
+      var ev1 = rec('OxyDex', even(draw(101)), 0);
+      var ev2 = rec('ECGDex', even(draw(982)), 0);
+      var csE = fuse([ev1, ev2]);
+      var pE = csE.pairs[0];
+      T.ok('control · two evenly spaced records pass the chance test', Math.abs(pE.lagSec) > 120 && pE.peakOverFloor < 4 && sdOf(pE) >= 6, sdOf(pE).toFixed(1));
+      T.eq('control · and no fit confirms them', bothFit(ev1, ev2, pE.lagSec), [false, false]);
+      T.eq('two evenly spaced records state no pair, because no fit confirms the lag', csE.unattributed.length, 0);
+      var lo1 = rec('OxyDex', train(60, draw(295 * 101)), 0);
+      var lo2 = rec('ECGDex', train(60, draw(295 * 977 + 5)), 0);
+      var csL = fuse([lo1, lo2]);
+      var pL = csL.pairs[0];
+      T.eq('control · both fits confirm a lag between two unrelated records', bothFit(lo1, lo2, pL.lagSec), [true, true]);
+      T.ok('control · and their peak is a chance peak, under the limit of 6', Math.abs(pL.lagSec) > 120 && pL.peakOverFloor < 4 && sdOf(pL) < 6, sdOf(pL).toFixed(1));
+      T.eq('two unrelated records state no pair, because the peak is a chance peak', csL.unattributed.length, 0);
+      /* Three of each five events shared: near the limit, and still stated. */
+      var own = train(80, draw(17 * 101));
+      var other = train(80, draw(17 * 977 + 5));
+      var mixed = own
+        .map(function (t, m) {
+          return m % 5 < 3 ? t + 1800000 : other[m];
+        })
+        .sort(function (x, y) {
+          return x - y;
+        });
+      var csM = fuse([rec('OxyDex', own, 0), rec('ECGDex', mixed, 0)]);
+      T.ok('control · a pair that shares 60 % of 80 events is near the limit of 6', sdOf(csM.pairs[0]) >= 6 && sdOf(csM.pairs[0]) < 8 && !csM.pairs[0].skewed, sdOf(csM.pairs[0]).toFixed(1));
+      T.eq('a pair that shares 60 % of 80 events is stated', csM.unattributed.length === 1 ? csM.unattributed[0].lagSec : csM.unattributed.length + ' entries', 1800);
+    });
+
     /* ONE PAIR NAMES NO CLOCK (board #20964, OV-1). Two nodes give one relative lag. Each side passed
        the attribution test with the opposite sign, so both moved and the delay came back inverted.
        Every record here is made up. */

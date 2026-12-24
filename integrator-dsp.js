@@ -8904,10 +8904,22 @@ function detectClockSkew(recs, opts) {
       });
   };
   var pairs = [];
+  /* THE PEAK LIMIT CANNOT READ A DENSE PAIR (Petrel #21164). The floor counts chance hits, so it rises with
+     the count of events, and the largest ratio that a pair can reach is `nA / floor`. Two nodes that share
+     all of 80 events in 6.7 h, 30 min apart, reach 3.6 of the necessary 4. So a pair under the limit is
+     read a second way: how many standard deviations of a chance count the peak stands above the floor. On
+     made-up events the shared pairs gave 6.5 or more at a share of 60 %. The two fits alone are not
+     sufficient: they confirmed 9 of 1,500 unrelated pairs, and none of the 9 passed this limit. The price is
+     a pair that shares 40 % of its events: the limit drops about four in ten that the fits confirm. It is a CANDIDATE only: `skewed` stays false, no finding uses it, and no event moves. */
+  var CK_LOW_PEAK_MIN_SD = 6;
+  /** @type {any[]} */ var lowPeak = [];
   for (var i = 0; i < dated.length; i++)
     for (var j = i + 1; j < dated.length; j++) {
       var est = estimateEventLag(times(dated[i]), times(dated[j]), opts);
       if (!est) continue;
+      var _sd = est.floor > 0 && est.floor < est.nA ? Math.sqrt(est.floor * (1 - est.floor / est.nA)) : null;
+      var _low = Math.abs(est.lagSec) > tolSec && est.peakOverFloor != null && est.peakOverFloor < minPeak;
+      if (_low && _sd != null && (est.hits - est.floor) / _sd >= CK_LOW_PEAK_MIN_SD) lowPeak.push(pairs.length);
       pairs.push({
         a: dated[i].node,
         b: dated[j].node,
@@ -9016,7 +9028,7 @@ function detectClockSkew(recs, opts) {
   };
   var unattributed = pairs
     .filter(function (p) {
-      return p.skewed && p.a !== p.b && (_onePair(p) || (!_named[p.a] && !_named[p.b]));
+      return (p.skewed || lowPeak.indexOf(pairs.indexOf(p)) >= 0) && p.a !== p.b && (_onePair(p) || (!_named[p.a] && !_named[p.b]));
     })
     .map(function (p) {
       /* `fitAgrees` is the chance test of the pair, and `runFusion` sets it from a fit of the two records. With
@@ -9033,6 +9045,9 @@ function detectClockSkew(recs, opts) {
         nA: p.nA,
         nB: p.nB,
         fitAgrees: /** @type {boolean | null} */ (null),
+        /* True for a pair under the peak limit. `runFusion` keeps it only when the fits of the two sides
+           both confirm the lag. */
+        underPeakLimit: !p.skewed,
         reason: _onePair(p) ? 'one-pair-only' : 'no-single-clock'
       };
     });
@@ -9468,7 +9483,7 @@ function runFusion(recs, opts) {
      The fit reads the TWO RECORDS of the entry (R1, Petrel #21164), not `skewFits`. That one is for a
      node: with two records of one node it anchors on the last record and pools both as channels, so the
      order of the files decided if the lag of the other record was confirmed. */
-  (skew.unattributed || []).forEach(function (p) {
+  skew.unattributed = (skew.unattributed || []).filter(function (p) {
     var two = [recs[p.aRec], recs[p.bRec]];
     var sides = [
       { fit: fitClockOffsetPooled(_timesOf(two[0]), _chansOf(two[1]), opts), want: p.lagSec },
@@ -9476,10 +9491,14 @@ function runFusion(recs, opts) {
     ].filter(function (s) {
       return !!s.fit;
     });
-    if (!sides.length) return;
-    p.fitAgrees = sides.some(function (s) {
+    var agrees = function (s) {
       return s.fit.confident === true && s.fit.offsetSec != null && isFinite(s.fit.offsetSec) && Math.abs(s.fit.offsetSec - s.want) <= _tolSec;
-    });
+    };
+    /* A pair under the peak limit has no peak evidence, so it owes a confirmation from BOTH sides. With
+       less, it is no disagreement, and it stays in `pairs` only. */
+    if (p.underPeakLimit) return (p.fitAgrees = sides.length === 2 && sides.every(agrees));
+    if (sides.length) p.fitAgrees = sides.some(agrees);
+    return true;
   });
   var _cands = Object.keys(skewFits)
     .filter(function (n) {
