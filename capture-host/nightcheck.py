@@ -486,16 +486,32 @@ def _verdict(
     )
 
 
+def judged_labels(devices: Sequence[Device], sidecars: Sequence[Sidecar]) -> list[str]:
+    """The Polar devices that checks 1 and 2 judge. An `optional` device with no sidecar is out: nobody
+    must wear a backup device, so its absence is no shortfall (Tern #23774). A sidecar that exists keeps
+    its device in, and so does a second config entry for the label that is not `optional`."""
+    expected = expected_labels(devices)
+    have = {s.label for s in sidecars}
+    return [w for w in worn_labels(devices) if w in expected or w in have]
+
+
+NO_POLAR = "no Polar device in the config"
+ONLY_OPTIONAL = "each Polar device of the config is optional and has no sidecar"
+
+
 def check_radioclock_census(sidecars: Sequence[Sidecar], devices: Sequence[Device]) -> Check:
-    """1 · Each Polar device has a `*_RADIOCLOCK.csv` with rows."""
-    worn = worn_labels(devices)
+    """1 · Each Polar device has a `*_RADIOCLOCK.csv` with rows. An `optional` device with no sidecar is
+    not in the population (`judged_labels`)."""
+    worn = judged_labels(devices, sidecars)
     lines = [f"- {s.label}: {s.rows} rows, {s.first} → {s.last}" for s in sidecars]
     have = sorted({s.label for s in sidecars if s.rows})
     missing = [w for w in worn if w not in have]
     checked = len([w for w in worn if w in have])
     if not worn:
         status: str | None = "NOT_APPLICABLE"
-        why: str | None = "no Polar device in the config, and only a Polar row carries a device clock"
+        why: str | None = (
+            f"{ONLY_OPTIONAL if worn_labels(devices) else NO_POLAR}, and only a Polar row carries a device clock"
+        )
     elif not sidecars:
         status, why = "NOT_RUN", "no RADIOCLOCK sidecar in the night folders"
     elif missing:
@@ -540,7 +556,8 @@ def band_of(spread: float) -> str:
 def check_radio_anchor_spread(sidecars: Sequence[Sidecar], devices: Sequence[Device] = ()) -> Check:
     """2 · The robust anchor-residual spread is inside the radio band for each Polar device.
 
-    EACH Polar device: those of the config and those with a sidecar. A device with no judgement gives
+    EACH Polar device: those of the config and those with a sidecar, without an `optional` device that
+    has no sidecar (`judged_labels`). A device with no judgement gives
     SHORTFALL, because a PASS over one of two devices said nothing about the other (#23700, N2). A device
     above the band is a FAIL first: that one was measured."""
     lines: list[str] = []
@@ -559,12 +576,15 @@ def check_radio_anchor_spread(sidecars: Sequence[Sidecar], devices: Sequence[Dev
             continue
         res[label] = {"n": len(deltas), "spread_ms": round(spread, 3), "band": band_of(spread)}
         lines.append(f"- {label}: n={len(deltas)} frame changes, spread {spread:.3f} ms → band `{band_of(spread)}`")
-    worn = worn_labels(devices)
+    worn = judged_labels(devices, sidecars)
     population = worn + [g for g in sorted(grouped) if g not in worn]
     lines += [f"- {w}: no sidecar in the night folders — not judged" for w in worn if w not in grouped]
     unjudged = [p for p in population if p not in res]
     if not population:
-        status, why = "NOT_APPLICABLE", "no Polar device in the config and no Polar sidecar in the night folders"
+        status, why = (
+            "NOT_APPLICABLE",
+            f"{ONLY_OPTIONAL if worn_labels(devices) else NO_POLAR} and no Polar sidecar in the night folders",
+        )
     elif not grouped:
         status, why = "NOT_RUN", "no Polar sidecar in the night folders"
     elif not res:

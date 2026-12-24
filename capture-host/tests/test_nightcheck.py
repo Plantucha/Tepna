@@ -2112,3 +2112,64 @@ def test_main_does_not_call_a_reader_error_a_bad_night_date(monkeypatch, capsys)
     assert "is not a night date" not in capsys.readouterr().err
     assert nc.main(["2026-13-01"]) == 2
     assert "'2026-13-01' is not a night date" in capsys.readouterr().err
+
+
+# ── Tern #23774 · an optional device with no sidecar is out of checks 1 and 2 ───────────────────────
+BACKUP = nc.Device("Sense", "Polar Sense EFGH5678", "AA:BB:CC:DD:EE:03", True)
+
+
+def test_judged_labels_leaves_out_an_optional_device_only_when_it_has_no_sidecar():
+    assert nc.judged_labels([RING, H10, BACKUP], [sidecar("H10", tight())]) == ["H10"]
+    assert nc.judged_labels([RING, H10, BACKUP], [sidecar("Sense", [], rows=0)]) == ["H10", "Sense"]
+    # a second entry for the label that is not optional keeps the device in
+    assert nc.judged_labels([H10, BACKUP, SENSE], []) == ["H10", "Sense"]
+    assert nc.judged_labels([RING, BACKUP], []) == []
+
+
+def test_check_1_gives_no_shortfall_for_an_optional_device_with_no_sidecar():
+    v, _ = nc.check_radioclock_census([sidecar("H10", tight())], [RING, H10, BACKUP])
+    assert (v["status"], v["reason"]) == ("PASS", None)
+    assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+    assert v["criterion"]["threshold"] == 1
+
+
+def test_check_1_keeps_an_optional_device_whose_sidecar_exists_with_no_row():
+    v, _ = nc.check_radioclock_census([sidecar("H10", tight()), sidecar("Sense", [], rows=0)], [RING, H10, BACKUP])
+    assert v["status"] == "SHORTFALL"
+    assert v["reason"] == "no sidecar with rows for ['Sense']"
+    assert v["population"]["eligible"] == 2
+
+
+def test_check_1_names_the_optional_device_when_no_other_polar_device_is_in_the_config():
+    v, _ = nc.check_radioclock_census([], [RING, BACKUP])
+    assert v["status"] == "NOT_APPLICABLE"
+    assert v["reason"] == (
+        "each Polar device of the config is optional and has no sidecar, and only a Polar row carries a device clock"
+    )
+    v, _ = nc.check_radioclock_census([], [RING])
+    assert v["reason"] == "no Polar device in the config, and only a Polar row carries a device clock"
+
+
+def test_check_2_gives_no_shortfall_for_an_optional_device_with_no_sidecar():
+    v, lines = nc.check_radio_anchor_spread([sidecar("H10", tight())], [RING, H10, BACKUP])
+    assert (v["status"], v["reason"]) == ("PASS", None)
+    assert v["result"]["eligible"] == ["H10"]
+    assert v["result"]["unjudged"] == []
+    assert not [ln for ln in lines if "Sense" in ln]
+
+
+def test_check_2_keeps_an_optional_device_whose_sidecar_exists():
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight(3))], [RING, H10, BACKUP])
+    assert v["status"] == "SHORTFALL"
+    assert v["reason"] == "no judgement for ['Sense']"
+    assert v["result"]["eligible"] == ["H10", "Sense"]
+
+
+def test_check_2_names_the_optional_device_when_no_other_polar_device_is_in_the_config():
+    v, _ = nc.check_radio_anchor_spread([], [RING, BACKUP])
+    assert v["status"] == "NOT_APPLICABLE"
+    assert v["reason"] == (
+        "each Polar device of the config is optional and has no sidecar and no Polar sidecar in the night folders"
+    )
+    v, _ = nc.check_radio_anchor_spread([], [RING])
+    assert v["reason"] == "no Polar device in the config and no Polar sidecar in the night folders"
