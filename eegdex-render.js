@@ -675,6 +675,7 @@
     'partial-hole': 'a hole inside an otherwise present epoch',
     'flat-signal': 'the epoch never moves, so it carries no spectrum',
     'no-spectrum': 'the transform returned no power',
+    'no-band-power': 'the epoch has a spectrum, and none of its power is in the five bands',
     'rail-run': 'the signal sits at the recorder limit for part of the epoch',
     'flat-run': 'the signal holds one value for part of the epoch',
     'clock-seam': 'the clock stepped back inside the epoch',
@@ -698,6 +699,7 @@
     'partial-hole': '#F0A860',
     'flat-signal': '#FFD166',
     'no-spectrum': '#58A6FF',
+    'no-band-power': '#A3E4D7',
     'rail-run': '#E0527F',
     'flat-run': '#C9B037',
     'clock-seam': '#FF8C42',
@@ -869,6 +871,7 @@
       body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms),
       absentCols = 0,
       partialCols = 0,
+      mixedCols = 0,
       refusedEpochs = 0,
       cells = 0;
     /* ONE GROUP PER LEVEL, so the fill and the opacity are written ten times rather than once per
@@ -894,22 +897,33 @@
       refusedEpochs += to - from - withBins;
       if (withBins && withBins < to - from) partialCols++;
       if (!withBins) {
-        var why = rows[from].reason || 'no-spectrum';
+        /* D (Tern #24090) — the column once took the reason of its FIRST epoch, so one flat epoch beside
+           seven absent ones read as eight flat epochs. Each reason now takes the share of the column
+           that its epochs hold, and each share names its own count. */
+        var parts = reasonCounts(rows.slice(from, to)),
+          y = P.t,
+          pi;
         absentCols++;
-        body +=
-          '<rect x="' +
-          x.toFixed(1) +
-          '" y="' +
-          P.t +
-          '" width="' +
-          (cw + 0.6).toFixed(1) +
-          '" height="' +
-          (nb * cellH).toFixed(1) +
-          '" fill="' +
-          (ABSENCE_COLOR[why] || C.dim) +
-          '" opacity=".5"><title>' +
-          esc('epochs ' + from + '–' + (to - 1) + ' · ' + (ABSENCE_WHY[why] || why)) +
-          '</title></rect>';
+        if (parts.length > 1) mixedCols++;
+        for (pi = 0; pi < parts.length; pi++) {
+          var why = parts[pi].reason,
+            ph = (nb * cellH * parts[pi].n) / (to - from);
+          body +=
+            '<rect x="' +
+            x.toFixed(1) +
+            '" y="' +
+            +y.toFixed(1) +
+            '" width="' +
+            (cw + 0.6).toFixed(1) +
+            '" height="' +
+            ph.toFixed(1) +
+            '" fill="' +
+            (ABSENCE_COLOR[why] || C.dim) +
+            '" opacity=".5"><title>' +
+            esc('epochs ' + from + '–' + (to - 1) + ' · ' + (parts.length > 1 ? parts[pi].n + ' of ' + (to - from) + ' · ' : '') + (ABSENCE_WHY[why] || why)) +
+            '</title></rect>';
+          y += ph;
+        }
         continue;
       }
       for (j = 0; j < nb; j++) {
@@ -964,7 +978,8 @@
           absentCols +
           ' of ' +
           bks.length +
-          ' columns carry no spectrum and are drawn in their own reason’s colour. ' +
+          ' columns carry no spectrum and are drawn in the colour of each reason they hold. ' +
+          (mixedCols ? mixedCols + ' of them hold more than one reason, and each reason takes its share of the height. ' : '') +
           refusedEpochs +
           ' of ' +
           n +
@@ -977,8 +992,34 @@
           ' cells.'
       ) +
       '</p>' +
-      absenceLegend(rows, 'Every epoch in this night carries a spectrum.')
+      /* A (Tern #24090) — a row with bins HAS a spectrum, whatever its reason refuses. The reason
+         `no-band-power` refuses the band shares only, so it is no entry of this legend. */
+      absenceLegend(
+        rows
+          .filter(function (r) {
+            return !r.bins;
+          })
+          .map(function (r) {
+            return { reason: r.reason || 'no-spectrum' };
+          }),
+        'Every epoch in this night carries a spectrum.'
+      )
     );
+  }
+
+  /* The reasons of a group of rows with no spectrum, in order of appearance, each with its count. */
+  function reasonCounts(rows) {
+    var out = [],
+      i,
+      j,
+      why;
+    for (i = 0; i < rows.length; i++) {
+      why = rows[i].reason || 'no-spectrum';
+      for (j = 0; j < out.length && out[j].reason !== why; j++);
+      if (j === out.length) out.push({ reason: why, n: 0 });
+      out[j].n++;
+    }
+    return out;
   }
 
   /* The legend the spectrogram and the absence timeline share: one entry per reason PRESENT, with
@@ -1068,6 +1109,8 @@
       series[k] = pts;
     }
     if (!(ymx > 0)) return '<p class="eg-empty">No epoch in this night published a band share.</p>';
+    var noBand = 0;
+    for (i = 0; i < n; i++) if (rows[i].reason === 'no-band-power') noBand++;
     var sx = function (col) {
       return P.l + (bks.length < 2 ? 0 : (col / (bks.length - 1)) * (CH.W - P.l - P.r));
     };
@@ -1114,7 +1157,8 @@
           bks.length +
           ' groups), because a segment drawn across it would claim a share this night never measured. A group that stands alone between two such groups is a dot (' +
           dots +
-          ' per band).'
+          ' per band).' +
+          (noBand ? ' ' + noBand + ' of ' + n + ' epochs have a spectrum and no power in the five bands, so they count as absent here.' : '')
       ) +
       '</p>'
     );
