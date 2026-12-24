@@ -1541,3 +1541,34 @@ def test_an_old_layout_companion_is_rewritten_by_one_run_and_left_alone_by_the_n
     assert doc["generation"] == C.GENERATION
     assert doc["deviceZoneStamps"] > 0 and doc["offsetSec"] != 1.5
     assert C.write_companions(dest, clock, caps, jrnl) == 0
+
+
+def _no_file_in(monkeypatch, night):
+    """Refuse each write in the folder of `night`. A mode bit would not refuse a run as root."""
+    real = C._write_doc
+
+    def write(night_dir, doc):
+        if os.path.basename(night_dir) == night:
+            raise PermissionError(13, "Permission denied")
+        real(night_dir, doc)
+
+    monkeypatch.setattr(C, "_write_doc", write)
+
+
+def test_a_night_that_takes_no_file_does_not_stop_the_nights_after_it(tmp_path, monkeypatch, caplog):
+    """The write had no `except`, so each harvest stopped at the same night and no later night had a file."""
+    made = {"generation": C.GENERATION, "edfFiles": 99, "hostZoneSource": "zone-name"}
+    nights = ("20261126", "20261127", "20261128")
+    dest, clock, caps, jrnl = _box(tmp_path, nights=nights)
+    monkeypatch.setattr(C, "night_companion", lambda night, *a, **k: {**made, "night": night})
+    has = lambda: [os.path.exists(os.path.join(dest, "DATALOG", n, C.FILENAME)) for n in nights]  # noqa: E731
+    with monkeypatch.context() as m, caplog.at_level("WARNING", logger="tepna.cpap"):
+        _no_file_in(m, nights[1])
+        assert C.write_companions(dest, clock, caps, jrnl) == 2
+    assert has() == [True, False, True]
+    assert [r.getMessage() for r in caplog.records] == [
+        "cpap clock companion: night 20261127 takes no file: [Errno 13] Permission denied"
+    ]
+    # With the permission back, the next harvest writes that night too.
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    assert has() == [True, True, True]

@@ -67,6 +67,7 @@ import bisect
 import datetime as _dt
 import glob
 import json
+import logging
 import os
 import pathlib
 import re
@@ -77,6 +78,8 @@ import cpap_edf
 import cpap_live
 import localstamp
 import nightqc
+
+_log = logging.getLogger("tepna.cpap")
 
 SCHEMA = "tepna.cpap-clock/1"
 FILENAME = "Tepna_CPAPCLOCK.json"
@@ -600,6 +603,28 @@ def _prior_zone(datalog: str, nights, night: str) -> int | None:
     return None
 
 
+def _write_doc(night_dir: str, doc: dict) -> None:
+    """Put `doc` in the night folder in one step, so a reader never sees a part of it."""
+    tmp = os.path.join(night_dir, FILENAME + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(doc, fh, indent=1, sort_keys=True)
+        fh.write("\n")
+    os.replace(tmp, os.path.join(night_dir, FILENAME))
+
+
+def _doc_written(night_dir: str, doc: dict) -> bool:
+    """Write `doc`, or name the night that takes no file. → False when the write failed.
+
+    One night folder with no write permission must not stop the nights after it. The next harvest tries
+    this night again, because its companion is still absent or old."""
+    try:
+        _write_doc(night_dir, doc)
+    except OSError as exc:
+        _log.warning("cpap clock companion: night %s takes no file: %s", os.path.basename(night_dir), exc)
+        return False
+    return True
+
+
 def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, journal_path: str) -> int:
     """Write the companion into each card night folder that needs one. Returns the count written.
 
@@ -653,12 +678,6 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
             host_zone_reason=hz_why,
             prior_zone_min=_prior_zone(datalog, nights, n),
         )
-        if doc is None:
-            continue
-        tmp = os.path.join(nd, FILENAME + ".tmp")
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(doc, fh, indent=1, sort_keys=True)
-            fh.write("\n")
-        os.replace(tmp, os.path.join(nd, FILENAME))
-        wrote += 1
+        if doc is not None and _doc_written(nd, doc):
+            wrote += 1
     return wrote
