@@ -976,7 +976,7 @@
 
   /* WHY THE PAGE REFUSES ONE EPOCH, read off the signal alone: a hole or a held run, a clock seam, or a
      line tone in place of a brain signal. It is asked once per epoch, BEFORE the stages, because the
-     stager must not read an epoch that the page refuses. */
+     stager must not read a signal that is not the brain's. */
   function epochRefusal(rec, sig, from, to, fs, range) {
     var sigAbs = epochDiscontinuity(sig, from, to, fs, range),
       /* The seam is a SECOND discontinuity, and the samples never show it. It refuses the stage as a
@@ -990,16 +990,22 @@
     };
   }
 
-  /* THE SIGNAL THE STAGER READS: the samples of each refused epoch are absent (NaN).
+  /* THE SIGNAL THE STAGER READS: an epoch whose samples are a FALSE signal is absent (NaN).
      The feature block scales the night by its own amplitude and by medians over its epochs. A lead that
      lay on a table after the night held flat zeros or a line tone, those epochs entered both, and the
-     GOOD epochs changed stage (Tern #23436, S1 and S2). A night with no refused epoch gives back the
-     array it was given, so its bytes cannot move. The caller's array is never written: the bands, the
-     spindles and the trend read it. */
-  function withoutRefused(sig, refusals, spe) {
+     GOOD epochs changed stage (Tern #23436, S1 and S2).
+     A hole and a clock seam are NOT blanked (Kestrel #23496). The page refuses the stage of both, but
+     the samples that a hole leaves and the samples on each side of a seam are real signal, and the model
+     was fitted on nights that hold such epochs. So the mains share is asked beside the reason: a seam
+     names the epoch first and must not hide a line tone.
+     A night with no false epoch gives back the array it was given, so its bytes cannot move. The
+     caller's array is never written: the bands, the spindles and the trend read it. */
+  var FALSE_SIGNAL = { 'flat-signal': 1, 'flat-run': 1, 'rail-run': 1 };
+  function withoutFalse(sig, refusals, spe) {
     var out = null;
     for (var e = 0; e < refusals.length; e++) {
-      if (!refusals[e].reason) continue;
+      var r = refusals[e];
+      if (!FALSE_SIGNAL[r.reason] && !(r.mainsShare != null && r.mainsShare >= MAINS_REFUSE_SHARE)) continue;
       /* An integer array cannot hold NaN and would store 0, so a typed array is copied to 64-bit floats, which
          hold each of its values exactly. A plain list keeps its own entries: the same copy would turn a
          null into 0. */
@@ -1094,7 +1100,7 @@
         reasons.push(gs == null ? 'not-in-given-series' : null);
       }
     } else if (opts.model) {
-      fs2 = stageSeries({ samples: withoutRefused(sig, refusals, spe), fs: fs, t0Ms: rec.t0Ms }, opts.model);
+      fs2 = stageSeries({ samples: withoutFalse(sig, refusals, spe), fs: fs, t0Ms: rec.t0Ms }, opts.model);
       if (fs2.err) {
         stageErr = fs2.err;
         /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` was the reason of
