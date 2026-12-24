@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "879c3388c295"
+      "pulsedex-dsp.js": "460fea8fce6e"
     }
   },
   "yield": {
@@ -1060,11 +1060,18 @@
       "old": "171c9e361118",
       "new": "879c3388c295",
       "reason": "The HRV Score, Stress and the two values that read Stress leave, and the periodic-breathing index reads windows. The paper-scale rerun of 2026-12-23, on the tree with this file and the new oxydex-dsp.js together, holds 233 / 239."
+    },
+    {
+      "date": "2026-12-24",
+      "file": "pulsedex-dsp.js",
+      "old": "879c3388c295",
+      "new": "460fea8fce6e",
+      "reason": "A stamp span under half of the beat sum now gives a null span with the reason stamp-span-under-beat-sum, and the duration falls back to the beat sum. The paper-scale rerun of 2026-12-24 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-23T12:58:42.819Z",
+  "measuredAt": "2026-12-24T03:11:18.546Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "b19d138a4"
+    "commit": "1987c55ba"
   }
 }
