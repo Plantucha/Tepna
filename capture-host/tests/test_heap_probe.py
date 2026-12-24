@@ -153,7 +153,7 @@ def test_the_probe_is_OFF_by_default_and_costs_nothing(tmp_path, caplog):
 def test_the_task_is_registered_even_while_disabled():
     """A probe wired only when enabled is a probe whose wiring is first exercised on the night it is
     armed. `main` registers it unconditionally; it returns immediately when off."""
-    src = capture.__loader__.get_source("capture")
+    src = _srcscan.module_source("capture.py")
     assert '("heap_probe", lambda: heap_probe(cfg, root))' in src
 
 
