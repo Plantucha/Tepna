@@ -58578,7 +58578,7 @@
         ev = o.event ? o.event(i) : {};
         if (ev.lose) {
           index = (index + ev.lose) & 0xff;
-          counter = (counter + ev.lose) & 0xffff;
+          counter = ev.counterReset ? 0 : (counter + ev.lose) & 0xffff; // a restart puts the counter back to 0
           tick += TICKS_PER_REC * ev.lose;
           hostMs += ev.hostMs == null ? (1000 / 128) * ev.lose : ev.hostMs;
         }
@@ -59203,11 +59203,14 @@
       });
       T.eq('a tick written as a negative time under the next fold is the same instant', tally(neg), tally(clean));
       T.eq('and so is one on the far side of a loss', tally(ingest(at(700, { lose: 924, neg: true }))), tally(cycle));
-      var far = ingest(at(700, { lose: 1792, hostMs: 0 }));
+      /* The host stamps decide only where the packet counter went back to 0, as after a restart whose
+         index agrees by chance. The same three losses with a counter that ran on are dropouts in which
+         the host clock moved, and the counted loss stands (Tern #23927). */
+      var far = ingest(at(700, { lose: 1792, hostMs: 0, counterReset: true }));
       T.eq('a long loss that the host stamps deny by more than 10 s takes the host gap', JSON.stringify([far.frames.lostRecords, far.frames.restarts]), JSON.stringify([0, 1]));
-      var mid = ingest(at(700, { lose: 300, hostMs: 15000 }));
+      var mid = ingest(at(700, { lose: 300, hostMs: 15000, counterReset: true }));
       T.eq('so does any loss past one index cycle', mid.frames.lostRecords, 1920);
-      var back = ingest(at(700, { lose: 1792, hostMs: -5000 }));
+      var back = ingest(at(700, { lose: 1792, hostMs: -5000, counterReset: true }));
       T.eq('a host gap that runs backwards is no negative loss', JSON.stringify([back.frames.lostRecords, back.frames.gapCount]), '[0,0]');
       /* 🔴 MSG-1 F1b · THE CLAMP READ `Math.max(0, ...)`, so a negative span published `missed: 0` and
          nothing marked the seam at all. A backward step is a DISCONTINUITY (owner ruling 2026-09-17):
@@ -59221,7 +59224,7 @@
           records: EP * 5,
           /* 64 steps in the first epoch, then one in the second and one in the fourth. */
           event: function (i) {
-            return (i % 50 === 25 && i < 3200) || i === EP + 1900 || i === EP * 3 + 1900 ? { lose: 1792, hostMs: -5000 } : {};
+            return (i % 50 === 25 && i < 3200) || i === EP + 1900 || i === EP * 3 + 1900 ? { lose: 1792, hostMs: -5000, counterReset: true } : {};
           }
         });
       T.eq('66 backward steps give 66 listed seams', many.frames.clockSeams.length + ' of ' + many.frames.restarts, '66 of 66');
@@ -59230,6 +59233,20 @@
       });
       T.eq('…and each epoch that holds one has no stage', staged66.join(' '), 'clock-seam clock-seam light clock-seam light');
       T.eq('CONTROL · a whole stream lists no seam', JSON.stringify(clean.frames.clockSeams), '[]');
+      T.eq(
+        'the same three losses with a packet counter that ran on keep the counted loss, and no seam',
+        [
+          { lose: 1792, hostMs: 0 },
+          { lose: 300, hostMs: 15000 },
+          { lose: 1792, hostMs: -5000 }
+        ]
+          .map(function (ev) {
+            var f = ingest(at(700, ev)).frames;
+            return [f.lostRecords, f.restarts, f.clockSeams.length].join();
+          })
+          .join(' '),
+        '1792,0,0 300,0,0 1792,0,0'
+      );
       var near = ingest(at(700, { lose: 924, hostMs: 0 }));
       T.eq('a host stamp that arrived late does not deny a 7.2 s loss', near.frames.lostRecords, 924);
 
@@ -59337,6 +59354,120 @@
         'a refused epoch still carries its flat and rail shares',
         JSON.stringify([hs[2].flatShare, hs[2].railShare]),
         JSON.stringify([noSeam.hypnogram[2].flatShare, noSeam.hypnogram[2].railShare])
+      );
+    });
+
+    group('EEGDex raw frames — a host clock step inside a dropout does not become a hole (Tern #23927)', 'eegdex · muse · ingest · packet-witness', function (T) {
+      var D = env.EEGDSP,
+        M = env.MuseFrame;
+      if (!D || !M) {
+        T.skip('env.EEGDSP and env.MuseFrame available', 'eegdex-dsp.js or muse-frame.js is not executed by this lane');
+        return;
+      }
+      /* PACKETS WITH MIXED TAGS. Three of four packets hold `per` EEG records and one battery record;
+         the fourth holds the battery record alone. So a packet is not a record, and the ratio is
+         3 * per / 4. `cut` drops packets; `after` moves the clocks and the counters of what follows. */
+      function stream(o) {
+        var per = o.per == null ? 3 : o.per,
+          n = o.packets == null ? 400 : o.packets,
+          cutAt = o.cutAt == null ? 200 : o.cutAt,
+          lines = [],
+          eeg = 0,
+          i,
+          k,
+          j;
+        for (i = 0; i < n + (o.lose || 0); i++) {
+          var has = i % 4 !== 3,
+            cnt = has ? per : 0,
+            gone = i >= cutAt && i < cutAt + (o.lose || 0),
+            late = i >= cutAt + (o.lose || 0),
+            af = late && o.after ? o.after : {},
+            first = eeg;
+          eeg += cnt;
+          if (gone) continue;
+          if (af.eeg0 === undefined && late && o.after) o.after.eeg0 = first;
+          var bytes = new Uint8Array(M.HEADER_LEN + cnt * M.RECORD_SIZE[M.TAG_EEG] + M.RECORD_SIZE[M.TAG_BATTERY]),
+            seq = af.restart ? i - cutAt - (o.lose || 0) : i,
+            ns = 1e12 + first * M.EEG_RECORD_NS + (af.devNs || 0),
+            base = Math.floor(ns / M.WRAP_NS),
+            at = M.HEADER_LEN;
+          bytes[0] = bytes.length;
+          bytes[1] = seq & 255;
+          bytes[2] = (seq >> 8) & 255;
+          for (j = 0; j < 5; j++) bytes[3 + j] = Math.floor(base / Math.pow(256, j)) % 256;
+          for (k = 0; k < cnt; k++) {
+            var tick = Math.floor(((ns + k * M.EEG_RECORD_NS) % M.WRAP_NS) / 100);
+            bytes[at] = M.TAG_EEG;
+            bytes[at + 1] = (af.restart ? first + k - o.after.eeg0 + (af.index0 || 0) : first + k) & 255;
+            bytes[at + 2] = tick & 255;
+            bytes[at + 3] = (tick >> 8) & 255;
+            bytes[at + 4] = (tick >> 16) & 255;
+            /* Moving bytes: a constant payload is a flat channel, and that reason answers before a seam. */
+            for (j = M.RECORD_HEAD; j < M.RECORD_SIZE[M.TAG_EEG]; j++) bytes[at + j] = ((first + k + 1) * 7919 * (j + 3)) % 251;
+            at += M.RECORD_SIZE[M.TAG_EEG];
+          }
+          bytes[at] = M.TAG_BATTERY;
+          var hex = '';
+          for (j = 0; j < bytes.length; j++) hex += (bytes[j] < 16 ? '0' : '') + bytes[j].toString(16);
+          if (o.spoil === i) hex = '00' + hex.slice(2);
+          var host = new Date(Date.UTC(2026, 0, 5, 22) + (first * M.EEG_RECORD_NS) / 1e6 + (af.hostMs || 0)).toISOString().replace('Z', '');
+          lines.push(host + ';' + ns + ';' + (o.blankAt === i ? '' : seq & 255) + ';' + bytes.length + ';' + hex);
+        }
+        return lines;
+      }
+      function read(o) {
+        return D.ingestMuseRaw(stream(o).join('\n'));
+      }
+      function tally(r) {
+        return JSON.stringify([r.frames.lostRecords, r.frames.restarts, r.frames.clockSeams.length]);
+      }
+      var H = 3600e3,
+        REC_MS = M.EEG_RECORD_NS / 1e6,
+        /* A host stamp belongs to the FIRST record of its packet, and the record before the loss is the
+           third of its own, so the host gap reads two records long. */
+        hole = function (lost, hostMs) {
+          return Math.round(lost + 2 + hostMs / REC_MS);
+        };
+      var plain = read({ lose: 200 });
+      T.eq('CONTROL · 200 packets of mixed tags are 450 EEG records', tally(plain), JSON.stringify([450, 0, 0]));
+      T.eq('a host step of +1 h inside the loss leaves the counted loss', tally(read({ lose: 200, after: { hostMs: H } })), JSON.stringify([450, 0, 0]));
+      T.eq('a host step of -1 h inside the loss leaves the counted loss and no seam', tally(read({ lose: 200, after: { hostMs: -H } })), JSON.stringify([450, 0, 0]));
+      T.eq('a host step of 30 days no longer throws', tally(read({ lose: 200, after: { hostMs: 720 * H } })), JSON.stringify([450, 0, 0]));
+
+      /* WHERE THE WITNESS IS SILENT THE HOST GAP STAYS, each arm on its own. */
+      T.eq('a file that shows fewer than 64 packets states no ratio', tally(read({ cutAt: 40, lose: 200, after: { hostMs: H } })), JSON.stringify([hole(450, H), 1, 0]));
+      T.eq('an unreadable row beside the loss leaves no packet count', tally(read({ lose: 200, spoil: 400, after: { hostMs: H } })), JSON.stringify([hole(453, H), 1, 0]));
+      T.eq('a blank counter beside the loss keeps the index count, as before', tally(read({ lose: 200, blankAt: 400, after: { hostMs: H } })), JSON.stringify([450 % 256, 0, 0]));
+      var two = stream({ lose: 200, after: { hostMs: H } });
+      T.eq('a file seam at the loss leaves no packet count', tally(D.ingestMuseRaw([two.slice(0, 200).join('\n'), two.slice(200).join('\n')])), JSON.stringify([hole(450, H), 1, 0]));
+      T.eq('a loss that can pass one turn of the counter keeps the host gap', tally(read({ lose: 64000, after: { hostMs: H } })), JSON.stringify([hole(144000, H), 1, 0]));
+
+      /* A TRUE RESTART. The counter and the index go back to 0 and the host measures 1 h of silence.
+         The device time either goes back, or it moves to a value that agrees with the index by chance:
+         512 records on, with the index a restart would show there. The packet counter then contradicts it. */
+      T.eq('a restart that puts the device time back keeps the host gap', tally(read({ after: { restart: true, devNs: -9e11, hostMs: H } })), JSON.stringify([hole(0, H), 1, 0]));
+      var luck = read({ after: { restart: true, index0: 450 & 255, devNs: 512 * M.EEG_RECORD_NS, hostMs: H } });
+      T.eq('a restart whose device time agrees by chance keeps the host gap', tally(luck), JSON.stringify([hole(0, H), 1, 0]));
+
+      /* A HOLE OF MORE THAN 12 h IS A SEAM. */
+      T.eq('a silence of 2 h is filled', tally(read({ after: { restart: true, devNs: -9e11, hostMs: 2 * H } })), JSON.stringify([hole(0, 2 * H), 1, 0]));
+      var far = read({ after: { restart: true, devNs: -9e11, hostMs: 13 * H } });
+      T.eq('a silence of 13 h is a seam with no hole', tally(far), JSON.stringify([0, 1, 1]));
+      T.eq(
+        'and the seam names its cause, its place and its length',
+        JSON.stringify(far.frames.clockSeams),
+        JSON.stringify([{ firstSample: 900, reason: 'clock-seam', cause: 'hole-over-12h', holeSec: 46800 }])
+      );
+      T.eq('the file says that it is not whole', far.truncated, true);
+      var night = D.compute(read({ packets: 5200, cutAt: 2600, after: { restart: true, devNs: -9e11, hostMs: 13 * H } }), env.stageNet ? { model: env.stageNet } : {});
+      T.eq(
+        'the epoch that holds the seam is refused, and no other',
+        JSON.stringify(
+          night.hypnogram.map(function (e) {
+            return e.absentReason === 'clock-seam';
+          })
+        ),
+        JSON.stringify([false, true, false])
       );
     });
 
