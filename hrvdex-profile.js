@@ -482,13 +482,13 @@ function hrvDerivedRows(p, hrVals) {
   const vo2CatStr = p.vo2gt > 0 ? (_vo2Cat != null ? _vo2Cat : 'no ACSM band (age ' + p.age + ' ' + p.sex + ')') : '(enter VO₂ GT)';
 
   // Full Baevsky AP (requires SBP+DBP)
-  // BAP = 0.011×HR + 0.014×age + 0.008×SBP + 0.014×DBP - 0.009×weight - 0.009×height - 0.27
-  // (Baevsky 1984, Berntsen 2008 variant)
+  // BAP = 0.011×HR + 0.014×SBP + 0.008×DBP + 0.014×age + 0.009×weight - 0.009×height - 0.27
+  // The same formula and source as `d_bap` in hrvdex-dsp.js.
   /* §∅ — A NULL RESTING HR IS NOT A RESTING HR OF ZERO. `hrRest` refuses below when no loaded row
      carries a heart rate, and `0.011 * null` is 0, so the card published a Baevsky AP whose first
-     term had silently dropped out, and cited "Baevsky 1984 regression" beside it. The Karvonen zone
+     term had silently dropped out, and cited a Baevsky regression beside it. The Karvonen zone
      table further down already refuses on this same null; this term did not. */
-  const bap_full = hrRest != null ? (0.011 * hrRest + 0.014 * p.age + 0.008 * p.sbp + 0.014 * p.dbp - 0.009 * p.weight - 0.009 * p.height - 0.27).toFixed(3) : null;
+  const bap_full = hrRest != null ? (0.011 * hrRest + 0.014 * p.sbp + 0.008 * p.dbp + 0.014 * p.age + 0.009 * p.weight - 0.009 * p.height - 0.27).toFixed(3) : null;
 
   // Percentile rank VO2max vs population (approximate from meta-analysis lookup)
   function vo2Percentile(vo2, age, sex) {
@@ -656,7 +656,7 @@ function hrvDerivedRows(p, hrVals) {
         {
           label: 'BAP (full)',
           value: _bapOk ? bap_full : '—',
-          formula: _bapOk ? 'Baevsky 1984 regression' : bap_full == null ? 'no resting HR measured' : _ab('age, blood pressure or a body measurement')
+          formula: _bapOk ? 'Baevsky regression (Konstantinova 2019)' : bap_full == null ? 'no resting HR measured' : _ab('age, blood pressure or a body measurement')
         }
       ]
     },

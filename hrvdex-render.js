@@ -252,7 +252,9 @@ const HRV_BANDS = {
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
   d_cv_calc: { dir: 'up', dp: 1, good: 7, warn: 4 },
   d_vlf_pct: { dir: 'down', dp: 1, good: 35, warn: 50, incl: true },
-  d_bap: { dir: 'down', dp: 2, good: 2.1, warn: 2.6 },
+  // Classes: 2.10 and below satisfactory, 2.11 to 3.20 functional stress, above 3.20 not satisfactory.
+  // Konstantinova 2019, Yakut Medical Journal (1):24-27, doi:10.25789/YMJ.2019.65.07.
+  d_bap: { dir: 'down', dp: 2, good: 2.1, warn: 3.2, incl: true },
   d_vlf_hf: { dir: 'down', dp: 2, good: 2, warn: 3 },
   d_pns_eff: { dir: 'down', dp: 2, good: 4, warn: 7 },
   d_sfd: { dir: 'down', dp: 1, warn: 15, incl: true },

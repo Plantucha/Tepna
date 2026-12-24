@@ -92093,13 +92093,23 @@
       T.eq('with all five entered, every flag reports the wearer', [p2.ageKnown, p2.sbpKnown, p2.dbpKnown, p2.weightKnown, p2.heightKnown].join(','), 'true,true,true,true,true');
       var r2 = bapRow(62);
       T.eq('the AP is computed again, and it carries no reason', JSON.stringify(r2._bapReason), 'null');
-      T.approx(
-        'it equals the seven-term Baevsky regression over those inputs',
-        r2.d_bap,
-        0.011 * 62 + 0.014 * p2.age + 0.008 * p2.sbp + 0.014 * p2.dbp - 0.009 * p2.weight - 0.009 * p2.height - 0.27,
-        1e-12
-      );
-      T.eq('…and it is BYTE-FOR-BYTE the value this suite pinned before the origin gate existed', String(r2.d_bap), '0.6833000000000005');
+      /* By hand from Konstantinova 2019, doi:10.25789/YMJ.2019.65.07, page 25:
+         0.682 + 1.68 + 0.64 + 0.588 + 0.8082 - 1.5885 - 0.27 = 2.5397. The old 0.6833 came from a
+         formula with the two pressure terms swapped and a minus sign on the weight. */
+      T.approx('🔴 the AP is the published 2.5397, worked by hand', r2.d_bap, 2.5397, 1e-9);
+      var apWith = function (k, v) {
+        var old = getProfile()[k];
+        P.setManual(k, v);
+        var out = bapRow(62).d_bap;
+        P.setManual(k, old);
+        return out - r2.d_bap;
+      };
+      T.approx('10 mmHg more systolic adds 0.14', apWith('sbp', 130), 0.14, 1e-9);
+      T.approx('10 mmHg more diastolic adds 0.08', apWith('dbp', 90), 0.08, 1e-9);
+      T.approx('🔴 10 kg more weight adds 0.09, and does not lower the AP', apWith('weight', 99.8), 0.09, 1e-9);
+      T.approx('10 cm more height takes 0.09 away', apWith('height', 186.5), -0.09, 1e-9);
+      var bapPanel = env.HrvDerivedRows ? env.HrvDerivedRows(getProfile(), [62]).bapFull : 'HrvDerivedRows not wired';
+      T.eq('the profile panel gives the same AP as the column', bapPanel, '2.540');
 
       /* ── THE OTHER ABSENCE KEEPS ITS OWN NAME (§∅: never a borrowed reason) ────────────────── */
       /* Both shapes of an absent HR, and they must answer identically. `null` is what the ingest
@@ -155543,11 +155553,12 @@
       T.eq('VO₂ percentile · the Cooper band is too', bare.row('VO₂ percentile').formula, 'no age entered');
       /* The regression VALUE is computed over the population terms and then withheld. That is the
          shape to keep: the gate lives on the origin flag, not on whether the arithmetic ran. */
-      T.eq('…and BAP had a finite number to publish, which the flag withheld', bare.bapFull, '0.683');
+      T.eq('…and BAP had a finite number to publish, which the flag withheld', bare.bapFull, '2.540');
       T.eq('…because the gate reads the four origins, not the number', bare.bapOk, false);
 
       /* ── EVERY TERM ENTERED · the known answers the panel prints ─────────────────────────────
-         49-year-old male, 80 kg, 180 cm, 118/76, VO₂ ground truth 44 mL/kg/min, resting 55/57/56. */
+         49-year-old male, 80 kg, 180 cm, 118/76, VO₂ ground truth 44 mL/kg/min, resting 55/57/56.
+         BAP by hand: 0.616 + 1.652 + 0.608 + 0.686 + 0.72 - 1.62 - 0.27 = 2.392. */
       var full = panel({ age: 49, sex: 'M', weight: 80, height: 180, sbp: 118, dbp: 76, vo2: 44 }, [55, 57, 56]);
       T.eq(
         'with every term entered the panel publishes all eleven',
@@ -155556,7 +155567,7 @@
             return full.row(l).value;
           })
         ),
-        JSON.stringify(['24.7 (Normal)', '75.0 kg', '2.00 m²', '1685 kcal', '174 bpm', '90 mmHg', '42 mmHg', '0.700', '3.52 L/min', 'Excellent', '~66th'])
+        JSON.stringify(['24.7 (Normal)', '75.0 kg', '2.00 m²', '1685 kcal', '174 bpm', '90 mmHg', '42 mmHg', '2.392', '3.52 L/min', 'Excellent', '~66th'])
       );
       T.eq('BMI · kg ÷ m² = 80 ÷ 1.80²', full.row('BMI').formula, 'kg ÷ m² = 80 ÷ 1.80²');
       T.eq('IBW · Devine over the height in inches', full.row('IBW').formula, 'Devine: 50 + 2.3·(71in−60)');
@@ -155565,7 +155576,7 @@
       T.eq('HRmax · Tanaka names the age it used', full.row('HRmax').formula, 'Tanaka: 208−0.7·49');
       T.eq('MAP · diastolic plus a third of the pulse pressure', full.row('MAP').formula, 'DBP + ⅓(SBP−DBP)');
       T.eq('Pulse pressure · the subtraction, with its operands', full.row('Pulse pressure').formula, 'SBP − DBP = 118−76');
-      T.eq('BAP · the regression is named once it publishes', full.row('BAP (full)').formula, 'Baevsky 1984 regression');
+      T.eq('BAP · the regression is named once it publishes', full.row('BAP (full)').formula, 'Baevsky regression (Konstantinova 2019)');
       T.eq('VO₂ absolute · 44 mL/kg/min over 80 kg = 3.52 L/min', full.vo2_abs, '3.52 L/min');
       T.eq('…the altitude factor is 1 at the default elevation, so the litres are the raw product', full.altFactor, 1);
       T.eq('VO₂ category · the ACSM band for a 49-year-old male at 44', full.vo2CatStr, 'Excellent');
@@ -155697,7 +155708,8 @@
       if (m) {
         var bapOf = new Function('hrRest', 'p', 'return ' + m[1] + ';');
         T.eq('no measured resting HR ⇒ the Baevsky AP is null', bapOf(null, body), null);
-        T.ok('CONTROL · a measured resting HR yields the seven-term value', Math.abs(parseFloat(bapOf(58, body)) - 0.66) < 0.0005, 'the control value moved: ' + bapOf(58, body));
+        // By hand: 0.638 + 1.68 + 0.624 + 0.49 + 0.675 - 1.575 - 0.27 = 2.262.
+        T.ok('CONTROL · a measured resting HR yields the seven-term value', Math.abs(parseFloat(bapOf(58, body)) - 2.262) < 0.0005, 'the control value moved: ' + bapOf(58, body));
         T.ok('a null resting HR does not read as 0 bpm', bapOf(null, body) !== bapOf(0, body), 'null and 0 bpm produce one answer');
       }
       T.ok('the unguarded seven-term line is gone', !/const bap_full = \(0\.011 \* hrRest/.test(src), 'bap_full computes over hrRest with no guard');
@@ -155707,7 +155719,7 @@
       T.ok('the card prints an em dash for an absent AP', /_bapOk \? bap_full : '—'/.test(src), 'the BAP card value lost its guard');
       T.ok('the guard still refuses a null resting HR first', /const _bapOk = bap_full != null &&/.test(src), 'the AP guard dropped its resting-HR term');
       T.ok('the card hint names the absent resting HR', /'no resting HR measured'/.test(src), 'the BAP hint does not name the absence');
-      T.ok('CONTROL · the card still cites Baevsky for a real value', /'Baevsky 1984 regression'/.test(src), 'the citation went away with the guard');
+      T.ok('CONTROL · the card still names the paper of the formula for a real value', /'Baevsky regression \(Konstantinova 2019\)'/.test(src), 'the citation went away with the guard');
     });
 
     /* §∅ M7 — the two arms of getProfile() disagreed about an absent elevation. The DXP arm answers
@@ -185497,7 +185509,7 @@
             ch_sd1sd2_ratio: B.d_sd1_sd2.lo + '–' + B.d_sd1_sd2.hi,
             ch_cai: '>' + B.d_cai.good + ' good · ' + B.d_cai.warn + '–' + B.d_cai.good,
             ch_vlf_hf_sai: 'VLF/HF ≥' + B.d_vlf_hf.warn,
-            ch_bap: 'below ' + B.d_bap.good
+            ch_bap: 'at ' + B.d_bap.good + ' and below, and red above ' + B.d_bap.warn
           };
           T.eq(
             'page captions · each stated limit is the table limit',
@@ -185883,6 +185895,11 @@
             .map(function (tr) {
               return (tr.match(/<td>(?:<span class="[^"]*">)?3\.50(?:<\/span>)?<\/td>/) || ['NONE'])[0];
             });
+          T.eq(
+            'the AP grade follows the classes of Konstantinova 2019: 2.10 good, 2.11 and 3.20 amber, 3.21 red',
+            S7.run("[2.1, 2.11, 2.7, 3.2, 3.21].map((v) => hrvGrade('d_bap', v)).join(' ')"),
+            'good warn warn warn bad'
+          );
           T.eq('🔴 S7-6 · the all-night 3.50 has no colour in the table', ratioCells[1], '<td>3.50</td>');
           T.ok('S7-6 · CONTROL: each morning 3.50 keeps its colour', /pill-yellow/.test(ratioCells[0]) && /pill-yellow/.test(ratioCells[2]), ratioCells.join(' '));
           var limits = s7series('Lower opt (0.')

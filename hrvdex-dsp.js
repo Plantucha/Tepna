@@ -1453,11 +1453,12 @@
       // user-entered profile SBP/DBP, not an estimate, so it stays.
 
       // Clinical
-      // Full Baevsky AP: 0.011×HR + 0.014×age + 0.008×SBP + 0.014×DBP - 0.009×weight - 0.009×height - 0.27
+      // Full Baevsky AP: 0.011×HR + 0.014×SBP + 0.008×DBP + 0.014×age + 0.009×weight - 0.009×height - 0.27
+      // Formula and classes as printed in Konstantinova 2019, Yakut Medical Journal (1):24-27, doi:10.25789/YMJ.2019.65.07.
       // ∅ WHY d_bap IS ABSENT, when it is: no resting heart rate, or a profile term we substituted.
       r._bapReason = !(r._hr > 0) ? 'no-hr' : _bapPop.length ? 'profile-population-default:' + _bapPop.join('+') : null; // §∅ — `_all(0)` is true; a rate is not
       // Full Baevsky AP, all 7 terms, and only over inputs the wearer entered or we detected
-      r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * AGE + 0.008 * _p.sbp + 0.014 * _p.dbp - 0.009 * _p.weight - 0.009 * _p.height - 0.27;
+      r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * _p.sbp + 0.008 * _p.dbp + 0.014 * AGE + 0.009 * _p.weight - 0.009 * _p.height - 0.27;
       r.d_ortho = r._sdnn > 0 && r._hr > 0 ? r._hr * (1 / r._sdnn) : NaN; // §∅ — the same rate guard its three siblings use
       r.d_hile = _hasSubj ? (r._stress > 60 && r._energy < 40 ? 1 : 0) : NaN;
 
