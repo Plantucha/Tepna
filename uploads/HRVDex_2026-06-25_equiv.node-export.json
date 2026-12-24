@@ -1244,7 +1244,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -1317,7 +1318,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -1328,47 +1330,47 @@
         "goodDirection": "down",
         "evidence": "measured",
         "cite": null,
-        "n": 30,
+        "n": 29,
         "central": {
-          "mean": 55.9,
-          "sd": 4.6,
+          "mean": 55.86,
+          "sd": 4.7,
           "median": 57,
-          "iqr": 7.5,
+          "iqr": 8,
           "min": 49,
           "max": 64,
-          "cv": 8.2
+          "cv": 8.4
         },
         "trend": {
-          "slopePerIndex": -0.003,
-          "slopePerDay": -0.01,
+          "slopePerIndex": -0.005,
+          "slopePerDay": -0.02,
           "slopePerRecording": null,
           "slopeBasis": "day",
           "r2": 0,
           "r2date": 0,
           "mannKendall": {
-            "tau": 0.03,
-            "p": 0.858
+            "tau": 0.02,
+            "p": 0.896
           },
           "label": "stable",
           "dirDisagree": true
         },
         "change": {
-          "deltaFirstHalfToSecond": -1.4,
+          "deltaFirstHalfToSecond": -2,
           "ci95": [
-            -4.54,
-            1.87
+            -5.29,
+            1.29
           ],
           "significant": false,
           "compared": {
             "first": {
-              "n": 15,
+              "n": 14,
               "firstT0Ms": 1779254174000,
-              "lastT0Ms": 1780551220000,
+              "lastT0Ms": 1780378855000,
               "firstDate": "2026-05-20",
-              "lastDate": "2026-06-04"
+              "lastDate": "2026-06-02"
             },
             "second": {
-              "n": 15,
+              "n": 14,
               "firstT0Ms": 1780648104000,
               "lastT0Ms": 1781674922000,
               "firstDate": "2026-06-05",
@@ -1377,20 +1379,32 @@
           }
         },
         "baseline": {
-          "window": "prior-29",
-          "mean": 55.69,
-          "sd": 4.5,
-          "zLatest": 1.39,
+          "window": "prior-28",
+          "mean": 55.64,
+          "sd": 4.6,
+          "zLatest": 1.38,
           "zItem": 29,
           "zT0Ms": 1781674922000,
           "zSaturated": false,
           "flag": "above-1sigma"
         },
-        "droppedItems": {
+        "refused": {
           "n": 0,
+          "byReason": {},
+          "unexplained": 1
+        },
+        "droppedItems": {
+          "n": 1,
           "undated": 0,
-          "tMs": [],
-          "dates": []
+          "tMs": [
+            1780865804000
+          ],
+          "dates": [
+            "2026-06-07"
+          ],
+          "byReason": {
+            "not-at-rest": 1
+          }
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -1463,7 +1477,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -1536,7 +1551,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "importScoresExcluded": 0,
         "undatedKept": 0,
@@ -1823,7 +1839,6 @@
         "values": {
           "rmssd": 27.632,
           "sdnn": 35.01,
-          "hrRest": 57,
           "stress": 66,
           "hrvScore": 27.429
         },
@@ -1998,8 +2013,17 @@
     "headline": [
       "SDNN +2.5σ vs your 29-recording baseline",
       "Stress -1.7σ vs your 29-recording baseline",
-      "Resting HR +1.39σ vs your 29-recording baseline"
-    ]
+      "rMSSD +1.38σ vs your 29-recording baseline"
+    ],
+    "rowSelection": {
+      "rowClass": "spot",
+      "rowsGiven": 30,
+      "rowsTrended": 30,
+      "allNightRows": 0,
+      "spotRows": 30,
+      "generatedExcluded": 0,
+      "generated": false
+    }
   },
   "ganglior_events": [],
   "nEventsWithheld": 0,
