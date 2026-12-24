@@ -1524,6 +1524,12 @@
       box.GLUUI.GlucoScope.prototype = { setData: function () {}, draw: function () {}, drawMini: function () {}, zoom: function () {}, fitAll: function () {}, setSpanMin: function () {} };
       var realHypoQtcRead = (env.GLUDSP && env.GLUDSP.hypoQtcRead) || null;
       box.GLUDSP = {
+        // the real text, so the card and the table print what the page prints
+        mealPeakNote: env.GLUDSP
+          ? env.GLUDSP.mealPeakNote
+          : function () {
+              return null;
+            },
         hhmm: function () {
           return 'hh:mm:ss';
         },
@@ -130739,6 +130745,34 @@
       ].forEach((h) => T.eq('F4 · a hole from ' + h[0] + ' to ' + h[1] + ' min holds the peak, so none is published', JSON.stringify(holedMeal(h[0], h[1])), '[null,null,0,"peak-beside-a-hole",0]'));
       T.eq('F4 · a hole away from the peak keeps it', JSON.stringify(holedMeal(90, 120)), '[90,45,1,null,1]');
       T.eq('F4 · one missed reading beside the peak is bridged, so the peak stays', JSON.stringify(holedMeal(50, 50)), '[90,45,1,null,1]');
+      // six days, one meal each day; `f(day, x)` answers a reading, null for a hole or 'HI'
+      var sixMeals = (f) => {
+        var censored = [];
+        var recd = rec(7, 5, (m) => {
+          var x = (m - 720) % 1440,
+            day = Math.floor((m - 720) / 1440),
+            v = m < 720 || day > 5 ? 95 : f(day, x);
+          if (v === 'HI') censored.push({ tMs: T0 + m * M, side: 'high' });
+          return v === 'HI' ? null : v;
+        });
+        recd.censored = censored;
+        var events = [0, 1, 2, 3, 4, 5].map((d) => T0 + (720 + d * 1440) * M);
+        var r = G.analyze(recd, null, { mealMarkers: [{ label: 'x', category: 'medium', minOfDay: 720, events: events }] });
+        var p = r.postprandial[0];
+        return { row: [p.nDays, p.peakOf, p.peakAbove, p.peakDelta, p.returnedOf, p.peakReason], note: G.mealPeakNote(p) };
+      };
+      var rise = (x, amp) => (x >= 120 ? 95 : 95 + Math.round(amp * Math.sin((Math.PI * x) / 120)));
+      var hi = (x) => (rise(x, 400) > 400 ? 'HI' : rise(x, 400));
+      var three = sixMeals((d, x) => (d % 2 ? hi(x) : rise(x, 60))),
+        all6 = sixMeals((d, x) => hi(x)),
+        two = sixMeals((d, x) => (d < 2 && x >= 30 && x <= 90 ? null : rise(x, 60))),
+        clean = sixMeals((d, x) => rise(x, 60));
+      T.eq('F4 control · six read meals have six peaks and no note', JSON.stringify([clean.row, clean.note]), '[[6,6,0,60,6,null],null]');
+      T.eq('F4 · three meals above the sensor range leave the mean and are counted', JSON.stringify(three.row), '[6,3,3,60,3,null]');
+      T.eq('F4 · …and the note says that the true mean is higher', three.note, 'peak on 3 of 6 meals; 3 went above the range of the sensor, so the true mean is higher');
+      T.eq('F4 · six of six above the range give no peak and name the range, not a hole', JSON.stringify(all6.row), '[6,0,6,null,0,"peak-above-the-sensor-range"]');
+      T.eq('F4 · …in words', all6.note, 'no peak: glucose went above the range of the sensor');
+      T.eq('F4 · a hole on two days of six leaves four, and claims nothing of the mean', JSON.stringify([two.row, two.note]), '[[6,4,0,60,4,null],"peak on 4 of 6 meals"]');
       T.eq('F4 · a hole before the meal is not a hole beside its peak', JSON.stringify(holedMeal(-25, -20)), '[90,45,1,null,1]');
       // ── L5: a word only above the 5 % critical r
       [

@@ -1814,6 +1814,19 @@
 
   // ─── POSTPRANDIAL RESPONSE (leverages meal markers) ───
   //     per meal: pre-meal baseline, peak rise, time-to-peak, +2 h delta, % returned to baseline
+  const PEAK_REASON_TEXT = {
+    'peak-above-the-sensor-range': 'no peak: glucose went above the range of the sensor',
+    'peak-beside-a-hole': 'no peak: the highest reading is beside a hole in the record',
+    'record-ends-before-the-peak': 'no peak: the readings stop while glucose still rises'
+  };
+  /* The line that the meal card and the metrics table print about the peak, or null when each meal has one.
+     The highest meals leave a mean when the sensor printed `HI`, so the figure that stays is too low. */
+  function mealPeakNote(m) {
+    if (m.peakReason) return PEAK_REASON_TEXT[m.peakReason];
+    if (m.peakOf == null || !(m.peakOf < m.nDays)) return null;
+    const of = 'peak on ' + m.peakOf + ' of ' + m.nDays + (m.basis === 'log' ? ' meals' : ' days');
+    return m.peakAbove ? of + '; ' + m.peakAbove + ' went above the range of the sensor, so the true mean is higher' : of;
+  }
   function postprandial(c, meals, sink) {
     /* MET-1 §∅ — TWO ABSENCES, ONE NULL. A record with no meal marker and a record whose every
        marker fell under the window floor both returned null, so a consumer could not tell "nothing
@@ -1834,6 +1847,7 @@
       peaks: [],
       ttp: [],
       peakBeside: 0,
+      peakAbove: 0,
       peakCut: 0,
       d2h: [],
       ret: []
@@ -1850,6 +1864,7 @@
       for (const at of stamps) {
         const base = [];
         const seq = [];
+        let above = false; // a reading above the sensor range, inside the 3 h window
         // the first cell at or after 30 min before the meal, by bisection on the grid's own clock
         let lo = 0,
           hi = c.N;
@@ -1861,6 +1876,7 @@
         for (let i = lo; i < c.N; i++) {
           const rel = minAt(c.gT[i]) - at;
           if (rel > 180) break;
+          if (rel >= 0 && c.gF[i] === c.FLAG.ABOVE) above = true;
           if (!_ana(c, i)) continue;
           if (rel < 0) base.push(c.gV[i]);
           /* `edge` = the cell before or after this one, inside the window, could not be read: a hole wider
@@ -1898,14 +1914,15 @@
            or on a cell beside a hole INSIDE the window. The end test alone let a hole from +20 to +100 min
            publish +30 at 15 min for a true +90 at 45. A hole away from the maximum keeps the peak. */
         const beside = seq.some((s) => s.v === peak && s.edge);
-        if (beside) pm.peakBeside++;
+        if (above) pm.peakAbove++;
+        else if (beside) pm.peakBeside++;
         else if (reached || ttp < seq[seq.length - 1].rel) {
           pm.peaks.push(peak - baseline);
           pm.ttp.push(ttp);
         } else pm.peakCut++;
         if (v2 != null) pm.d2h.push(v2 - baseline);
-        // "returned" counts from the peak, so with the peak in a hole there is nothing to return from
-        if (reached && !beside) pm.ret.push(ret ? 1 : 0);
+        // "returned" counts from the peak, so with the peak unread there is nothing to return from
+        if (reached && !beside && !above) pm.ret.push(ret ? 1 : 0);
       }
     }
     const out = acc
@@ -1914,13 +1931,15 @@
         category: pm.category,
         nDays: pm.baselines.length,
         peakOf: pm.peaks.length,
+        // meals whose peak was above the sensor range: over 0, the mean peak below is too low
+        peakAbove: pm.peakAbove,
         // `log` = scored at the stamps of the food log; `assumed-daily` = a hand-typed time, scored on each day
         basis: pm.dated ? 'log' : 'assumed-daily',
         nEvents: pm.nEvents,
         returnedOf: pm.ret.length,
         baseline: pm.baselines.length ? round(meanOf(pm.baselines), 0) : null,
         peakDelta: pm.peaks.length ? round(meanOf(pm.peaks), 0) : null,
-        peakReason: pm.peaks.length || !pm.baselines.length ? null : pm.peakBeside ? 'peak-beside-a-hole' : 'record-ends-before-the-peak',
+        peakReason: pm.peaks.length || !pm.baselines.length ? null : pm.peakAbove ? 'peak-above-the-sensor-range' : pm.peakBeside ? 'peak-beside-a-hole' : 'record-ends-before-the-peak',
         timeToPeakMin: pm.ttp.length ? round(meanOf(pm.ttp), 0) : null,
         delta2h: pm.d2h.length ? round(meanOf(pm.d2h), 0) : null,
         returnedPct: pm.ret.length ? round(meanOf(pm.ret) * 100, 0) : null
@@ -3703,6 +3722,9 @@
               peakDeltaMgdl: m.peakDelta,
               timeToPeakMin: m.timeToPeakMin,
               peakReason: m.peakReason == null ? null : m.peakReason,
+              peakOf: m.peakOf == null ? null : m.peakOf,
+              peakAboveRange: m.peakAbove == null ? null : m.peakAbove,
+              returnedOf: m.returnedOf == null ? null : m.returnedOf,
               delta2hMgdl: m.delta2h,
               returnedToBaselinePct: m.returnedPct
             }))
@@ -4310,6 +4332,9 @@
               peakDeltaMgdl: m.peakDelta,
               timeToPeakMin: m.timeToPeakMin,
               peakReason: m.peakReason == null ? null : m.peakReason,
+              peakOf: m.peakOf == null ? null : m.peakOf,
+              peakAboveRange: m.peakAbove == null ? null : m.peakAbove,
+              returnedOf: m.returnedOf == null ? null : m.returnedOf,
               delta2hMgdl: m.delta2h,
               returnedToBaselinePct: m.returnedPct
             }))
@@ -4486,6 +4511,7 @@
     _bgRisk: bgRisk,
     _tierOf: tierOf,
     _postprandial: postprandial,
+    mealPeakNote,
     _excursions: excursions,
     hypoQtcRead: hypoQtcRead,
     _ckParse, // exposed for the Clock Contract §2.7 range-validation regression gate

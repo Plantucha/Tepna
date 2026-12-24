@@ -930,11 +930,6 @@ import './glucodex-profile.js';
     $('patternsSection').style.display = 'block';
   }
 
-  // Why a meal has no peak (`peakReason` in glucodex-dsp.js), for the card and the metrics table.
-  const PEAK_REASON_TEXT = {
-    'peak-beside-a-hole': 'no peak: the highest reading is beside a hole in the record',
-    'record-ends-before-the-peak': 'no peak: the readings stop while glucose still rises'
-  };
   function renderPPGR(r) {
     const sec = $('ppgrSection');
     if (!sec) return;
@@ -963,14 +958,15 @@ import './glucodex-profile.js';
     const cards = pp
       .map((m) => {
         const col = catCol[m.category] || UI.COLORS.teal;
-        const sev = m.peakDelta == null ? 'neutral' : m.peakDelta < 40 ? 'ok' : m.peakDelta < 70 ? 'warn' : 'bad';
+        const sev = m.peakDelta == null || m.peakAbove ? 'neutral' : m.peakDelta < 40 ? 'ok' : m.peakDelta < 70 ? 'warn' : 'bad';
         const ret = m.returnedPct;
+        const peakNote = window.GLUDSP.mealPeakNote(m);
         return `<div class="q-stat" style="border-left:3px solid ${col}">
       <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><div class="q-lbl" style="margin:0">${typeof evBadge === 'function' ? evBadge(m.label, false) : ''}${m.label}</div><span style="font-size:9.5px;color:var(--text4);font-family:'IBM Plex Mono',monospace">${m.basis === 'log' ? m.nDays + (m.nDays === 1 ? ' meal' : ' meals') + ' in the log' : m.nDays + 'd · assumed daily'} · ${m.category}</span></div>
       <div class="q-val ${sev}" style="margin-top:6px">${m.peakDelta == null ? '—' : '+' + window.GluDisp.val(m.peakDelta)}<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${window.GluDisp.label()} peak</span></div>
       <div class="q-sub" style="margin-top:5px;line-height:1.7">
         peak at <b style="color:var(--text2)">${m.timeToPeakMin == null ? '—' : m.timeToPeakMin} min</b> · +2 h Δ <b style="color:var(--text2)">${m.delta2h == null ? '—' : (m.delta2h > 0 ? '+' : '') + window.GluDisp.val(m.delta2h)}</b><br>
-        ${m.peakReason ? PEAK_REASON_TEXT[m.peakReason] + '<br>' : ''}returned to baseline <b style="color:${ret >= 70 ? 'var(--green)' : ret >= 40 ? 'var(--amber)' : 'var(--red)'}">${ret == null ? '—' : ret + '%'}</b>${m.returnedOf == null ? ' of days' : ' of ' + m.returnedOf} within 3 h
+        ${peakNote ? peakNote + '<br>' : ''}returned to baseline <b style="color:${ret >= 70 ? 'var(--green)' : ret >= 40 ? 'var(--amber)' : 'var(--red)'}">${ret == null ? '—' : ret + '%'}</b>${m.returnedOf == null ? ' of days' : ' of ' + m.returnedOf} within 3 h
       </div></div>`;
       })
       .join('');
@@ -1779,7 +1775,7 @@ import './glucodex-profile.js';
               m.peakDelta == null ? '—' : '+' + window.GluDisp.val(m.peakDelta),
               window.GluDisp.label() + ' peak',
               '—',
-              m.peakDelta == null ? 'neutral' : m.peakDelta < 40 ? 'ok' : m.peakDelta < 70 ? 'warn' : 'bad',
+              m.peakDelta == null || m.peakAbove ? 'neutral' : m.peakDelta < 40 ? 'ok' : m.peakDelta < 70 ? 'warn' : 'bad',
               'peak @' +
                 (m.timeToPeakMin == null ? '— ' : m.timeToPeakMin) +
                 'min · +2h Δ' +
@@ -1789,7 +1785,7 @@ import './glucodex-profile.js';
                 '% of ' +
                 (m.returnedOf == null ? m.nDays : m.returnedOf) +
                 (m.basis === 'log' ? ' logged meals' : 'd, assumed daily') +
-                (m.peakReason ? ' · ' + PEAK_REASON_TEXT[m.peakReason] : '')
+                (window.GLUDSP.mealPeakNote(m) ? ' · ' + window.GLUDSP.mealPeakNote(m) : '')
             ])
           ]
         : []),
