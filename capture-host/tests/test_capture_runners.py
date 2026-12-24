@@ -2860,6 +2860,24 @@ def test_run_oxyii_resumes_when_the_hold_has_expired(tmp_path, monkeypatch, capl
     assert any(w[1] == oxyii.OP_LIVE for w in c.writes)  # live capture ran
 
 
+def test_run_oxyii_keeps_a_strike_cooldown_that_ends_after_the_hold(tmp_path, monkeypatch):
+    """Three failed pulls keep the pollers silent for an hour. The end of a storm hold resumed the live loop
+    and cleared that hour as well, so the next poller asked a ring that had just failed three times."""
+    _clear_storm_state()
+    pw = capture._power_for("Ring", _RING)
+    until = _time.monotonic() + 3000.0
+    pw.cache.cooldown_until, pw.cache.cooldown_reason, pw.cache.retry_count = until, "3 strikes", 3
+    capture._OXYII_HOLD_UNTIL[_RING] = _time.monotonic() - 1.0
+    c = FakeGattClient()
+    c.on_live = lambda data: c.notify(0, _o2ring_live_reply()) if data[1] == oxyii.OP_LIVE else None
+    _inject_connect_scan(monkeypatch, c)
+    _stop_after(monkeypatch, 4)
+    _run(capture.run_oxyii(_o2dev(name="Ring"), str(tmp_path)))
+    assert _RING not in capture._OXYII_HOLD_UNTIL, "the hold itself is over"
+    assert (pw.cache.cooldown_until, pw.cache.retry_count) == (until, 3)
+    assert any(w[1] == oxyii.OP_LIVE for w in c.writes), "the live capture still runs"
+
+
 @pytest.mark.sets_capture_events
 def test_run_oxyii_hold_yields_to_a_stored_pull(tmp_path, monkeypatch):
     """_OXYII_PAUSE set during a hold ends the wait without ending the hold: the pull path takes the link

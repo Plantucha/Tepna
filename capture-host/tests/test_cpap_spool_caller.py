@@ -874,3 +874,24 @@ def test_the_harvest_window_is_two_hours_and_wraps_midnight():
 @pytest.mark.parametrize("ccfg", [{}, {"enabled": False, "at_hour": 9}, {"enabled": True, "at_hour": 9.5}])
 def test_a_harvest_that_does_not_run_has_no_window(ccfg):
     assert C.harvest_window(ccfg) == frozenset()
+
+
+# ── the limits of a card read ───────────────────────────────────────────────────────────────────────
+def test_absent_limits_read_as_the_defaults():
+    assert C.harvest_limits({}) == ({"max_run_sec": 5400.0, "timeout_sec": 20.0, "retries": 5}, "")
+
+
+def test_stated_limits_are_read_as_numbers():
+    got = C.harvest_limits({"max_run_sec": 60, "timeout_sec": "0.5", "retries": 0})
+    assert got == ({"max_run_sec": 60.0, "timeout_sec": 0.5, "retries": 0}, "")
+
+
+@pytest.mark.parametrize("key", ["max_run_sec", "timeout_sec"])
+@pytest.mark.parametrize("bad", ["long", None, True, 0, -1, float("inf"), float("nan"), [5], 10**400])
+def test_a_limit_that_bounds_nothing_refuses_by_name(key, bad):
+    assert C.harvest_limits({key: bad}) == (None, f"cpap.{key}={bad!r} is not a number of seconds above 0")
+
+
+@pytest.mark.parametrize("bad", ["few", None, True, 2.5, -1])
+def test_a_count_of_retries_that_is_no_count_refuses_by_name(bad):
+    assert C.harvest_limits({"retries": bad}) == (None, f"cpap.retries={bad!r} is not a whole number of 0 or more")

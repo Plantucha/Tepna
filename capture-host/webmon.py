@@ -24,6 +24,7 @@ import bonding
 import daemon_control
 import gattmap
 import clockcfg
+import cpap_spool_caller
 import offline_lock
 import loss_audit
 import probe_night as _probe
@@ -872,7 +873,10 @@ def make_app(
             str(cfg.get("root", "/srv/tepna")), dest
         )
         profile = str(ccfg.get("wifi_profile", "ezshare"))
-        max_run = float(ccfg.get("max_run_sec", 5400))
+        # The reader that names a bad value, as at the scheduled read. A bare `float` was an error 500.
+        limits, why = cpap_spool_caller.harvest_limits(ccfg)
+        if limits is None:
+            return web.json_response({"ok": False, "error": why}, status=400)
 
         root = cfg.get("root", "/srv/tepna")
         base = ccfg.get("base_url", cpap_harvest.DEFAULT_BASE)
@@ -896,7 +900,11 @@ def make_app(
                     return {"ok": False, "error": "could not associate to the card"}
             try:
                 r = cpap_harvest.harvest(
-                    dest, base, nights, __import__("time").monotonic() + max_run, require_mount=require_mount
+                    dest,
+                    base,
+                    nights,
+                    __import__("time").monotonic() + limits["max_run_sec"],
+                    require_mount=require_mount,
                 )
             finally:
                 if not direct:

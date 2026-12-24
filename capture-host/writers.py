@@ -1373,8 +1373,9 @@ class _SeamSidecar:
                     f" basis=device-minus-host device_axis={self.device_axis}"
                     f" host_axis={_HOST_AXIS}\n"
                 )
+            if not resumed or torn_tail.header_absent(self.path):
                 self._fh.write("phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n")
-            else:
+            if resumed:
                 # A RESUMED FILE CAN HOLD TWO AXES, and its header is already written, so the note is
                 # the only place that can say so. Deliberately carries neither `stream=` nor
                 # `bound_ms=`: a reader keys the parameter line on that pair, and this is not it.
@@ -1622,6 +1623,7 @@ class _RunSidecar:
                     f"contact_source={'oxyframe' if contact is not None else 'none'} "
                     f"contact_tol_s={CONTACT_TOL_S:g} contact_rule=majority\n"
                 )
+            if not resumed or torn_tail.header_absent(self.path):
                 self._fh.write(self.HEADER + "\n")
         except OSError:
             self._fh = None  # a sidecar that cannot open must never stop the capture
@@ -2049,6 +2051,7 @@ class _CounterGapSidecar(_RunSidecar):
                     f"# stream={stream} rule={COUNTER_GAP_RULE} modulus={COUNTER_MOD} basis={basis} "
                     f"value=previous-counter first_index=counter n_samples=absent-frames dur_ms=host-step\n"
                 )
+            if not resumed or torn_tail.header_absent(self.path):
                 self._fh.write(self.HEADER + "\n")
         except OSError:
             self._fh = None  # a sidecar that cannot open must never stop the capture
@@ -2131,6 +2134,7 @@ class _ClockGapSidecar(_RunSidecar):
                     f"value=previous-stamp-ms first_index=this-stamp-ms n_samples=absent-rows "
                     f"dur_ms=gap\n"
                 )
+            if not resumed or torn_tail.header_absent(self.path):
                 self._fh.write(self.HEADER + "\n")
         except OSError:
             self._fh = None  # a sidecar that cannot open must never stop the capture
@@ -2293,6 +2297,7 @@ class StreamWriter:
         if not self.resumed:
             if stream in ("ppg1", "ppg2w") and timebase:
                 self._fh.write(f"# timebase={timebase}\n")
+        if not self.resumed or torn_tail.header_absent(path):
             self._fh.write(self.HEADERS[stream] + "\n")
         # The HR writer owns a sibling _RR.txt (PSL layout — see the "hr"/"rr" header note). rsplit replaces
         # only the LAST "_HR." so a device name never triggers it. `rr` never opens its own StreamWriter —
@@ -3924,6 +3929,8 @@ class OxyLifeLogWriter:
         if not self.resumed:
             if device is not None:
                 self._fh.write(f"# device={device}\n")
+        # A crash can keep the device line and tear the header, so a resumed file can still owe it.
+        if not self.resumed or torn_tail.header_absent(path):
             # `axis` appended 2026-08-24 (append-never-insert): blank = the LINK axis (every historical
             # row), "rec" = the RECORDING axis (oxy_lifecycle.OxyRecEngine). No committed reader keys on
             # column count (checked at append time: timeline/webmon/tools carry no OXYLIFE reader); read
