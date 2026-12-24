@@ -3663,6 +3663,7 @@
     }
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate
     // detect dip→rebound cycles ONLY where the envelope says a train is active
+    /** @type {{ sec: number, ampBpm: number, periodSec: number, onCorrected?: boolean }[]} */
     const events = [];
     /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
        14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
@@ -3772,11 +3773,14 @@
         onCorr += c;
       }
       if (seen) correctedShare = onCorr / seen;
-      eventsOnCorrected = events.filter((e) => {
+      /* Each event keeps its own answer, and the count is made from those answers. A call with no
+         marks sets no answer, so a reader sees an absent mark and not a `false`. */
+      for (const e of events) {
         const a = Math.max(0, e.sec - CVHR_SUPPORT_BACK_S);
         const b = Math.min(M, e.sec + CVHR_SUPPORT_FWD_S + 1);
-        return (corrAt[b] - corrAt[a]) * 2 > b - a;
-      }).length;
+        e.onCorrected = (corrAt[b] - corrAt[a]) * 2 > b - a;
+      }
+      eventsOnCorrected = events.filter((e) => e.onCorrected).length;
     }
     /* §∅ — the EXPORTED series carries the absence. A held stretch is indistinguishable from a
        measured steady HR once it is a number in an array, and the CVHR card draws it with
@@ -4405,6 +4409,9 @@
           // that opens the cycle; see the block above for why they are not the same and why that
           // silently bimodalised every cross-channel latency measured against this channel.
           peakTMs: ev.periodSec != null ? tmsAt(ev.sec + ev.periodSec) : null,
+          // true: more than half of the decision window of this event is on corrected intervals. A caution,
+          // not a verdict (see `eventsOnCorrected`). null: the detector had no marks, so it cannot know.
+          onCorrectedBeats: ev.onCorrected == null ? null : ev.onCorrected,
           position: posAt(ev.sec), // supine posture worsens OSA → fusion can weight osaConf/AHI
           // present only on a refusal, as the node writes bandReason: a fusion weighting posture by
           // 'unknown' can now tell a refused window from one scored and matched to no class.

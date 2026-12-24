@@ -113667,6 +113667,65 @@
       );
       T.ok('a call with no marks cannot know, so the two values are null', cycle.bare.correctedShare === null && cycle.bare.eventsOnCorrected === null);
       T.eq('…and the index does not depend on the counts', cycle.bare.index, cycle.marked.index);
+      /* The bus carries the answer of each event, so a reader of one event does not need the count. */
+      if (typeof D.gangliorEvents === 'function') {
+        var bus = function (c) {
+          return D.gangliorEvents(c, [], Date.UTC(2026, 0, 5, 22, 0, 0), [1], [0], [], null).filter(function (e) {
+            return e.impulse === 'autonomic_surge';
+          });
+        };
+        var markedOn = function (list, v) {
+          return list.filter(function (e) {
+            return e.meta.onCorrectedBeats === v;
+          }).length;
+        };
+        var partBus = bus(part),
+          cycleBus = bus(cycle.marked),
+          bareBus = bus(cycle.bare);
+        T.ok('bus · each event of the early-beat record has the mark', partBus.length > 0 && markedOn(partBus, true) === partBus.length, markedOn(partBus, true) + ' of ' + partBus.length);
+        T.ok('bus · CONTROL · each event of a true cycle says false', cycleBus.length > 90 && markedOn(cycleBus, false) === cycleBus.length, markedOn(cycleBus, false) + ' of ' + cycleBus.length);
+        T.ok('bus · a detector with no marks gives null, never false', bareBus.length > 90 && markedOn(bareBus, null) === bareBus.length, markedOn(bareBus, null) + ' of ' + bareBus.length);
+        /* A record with the two kinds: early beats in the first 30 %, then a true cycle. */
+        var mixed = night(0.3, true).marked,
+          mixedBus = bus(mixed);
+        T.ok(
+          'bus · a record with the two kinds has the two answers, and the marks add up to the count',
+          mixed.eventsOnCorrected > 0 &&
+            mixed.eventsOnCorrected < mixed.events.length &&
+            markedOn(mixedBus, true) === mixed.eventsOnCorrected &&
+            markedOn(mixedBus, false) === mixed.events.length - mixed.eventsOnCorrected,
+          JSON.stringify([mixed.events.length, mixed.eventsOnCorrected, markedOn(mixedBus, true), markedOn(mixedBus, false)])
+        );
+        T.ok(
+          'bus · the mark sits on the event that it describes: each marked event is in the part with early beats',
+          mixedBus.every(function (e) {
+            return e.meta.onCorrectedBeats ? e._sec < 5400 * 0.3 + 60 : e._sec > 5400 * 0.3 - 60;
+          }),
+          JSON.stringify(
+            mixedBus
+              .filter(function (e) {
+                return e.meta.onCorrectedBeats !== e._sec < 1620;
+              })
+              .map(function (e) {
+                return [e._sec, e.meta.onCorrectedBeats];
+              })
+              .slice(0, 5)
+          )
+        );
+        T.eq(
+          'bus · the mark does not change the confidence',
+          JSON.stringify(
+            cycleBus.map(function (e) {
+              return e.conf;
+            })
+          ),
+          JSON.stringify(
+            bareBus.map(function (e) {
+              return e.conf;
+            })
+          )
+        );
+      } else T.skip('ECGDSP.gangliorEvents available', 'not loaded');
       var dsp = (env.sources || {})['ecgdex-dsp.js'] || '',
         app = (env.sources || {})['ecgdex-app.js'] || '';
       if (dsp) T.eq('both export builders carry the count', (dsp.match(/out\.apnea\.cvhrEventsOnCorrected = r\.cvhr\.eventsOnCorrected;/g) || []).length, 2);

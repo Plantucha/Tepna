@@ -263,6 +263,16 @@ folded into it).
   (both runners) — sub-floor surge → `conf ×0.5` + `sqiFloor`, `sqi` preserved; above-floor + `sqi==null`
   untouched; plus a source-mirror on the `PPG_SQI_FLOOR` constant + the branch loop.
 
+### 6.9b ECGDex `meta.onCorrectedBeats` on `autonomic_surge`
+Each `autonomic_surge` event of ECGDex says if it rests on corrected beats. `true` means that more than half of the
+decision window of the event is on corrected intervals. `false` means that it is not. `null` or an absent field means
+that the node could not know, for example in an older export.
+- **It is a caution, not a verdict.** An event with `true` can be a true cycle. An event with `false` can still come
+  from early beats.
+- `conf` does not change, because no source gives a factor. The count of the marked events is
+  `apnea.cvhrEventsOnCorrected`.
+- PpgDex does not write this field.
+
 ### 6.10 No symmetric ECGDex SQI floor (INTENTIONAL) + `sqiFloor`/`clampFloor` are audit-only (NODE-RESIDUE-FOLLOWUPS-II §1/§2, decisions)
 **DECISION (2026-07-02): the categorical SQI floor (§6.9) is PpgDex-ONLY on purpose, and the `sqiFloor` / `clampFloor`
 tags it sets are audit breadcrumbs — the `conf ×0.5` is the load-bearing part, not the tag.**
