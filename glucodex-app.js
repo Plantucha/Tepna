@@ -1456,23 +1456,9 @@ import './glucodex-profile.js';
       alignNote = 'ECG export carries no start timestamp — comparing typical-night profiles.';
     }
 
-    // overnight glucose variability (00:00–06:00) as the GlucoDex-measured night signal.
-    // DEEP-AUDIT §5: long-gap cells are interpolation — an overnight dropout must not be read as "measured".
-    let nightCV = null;
-    {
-      const nv = [];
-      for (let i = 0; i < r.series.N; i++) {
-        const f = r.series.gF[i];
-        // …and a compression low is the sensor under a sleeper, so it is no spread of glucose (Tern #24048)
-        if (f === r.series.FLAG.WARMUP || f === r.series.FLAG.GAP_LONG || f === r.series.FLAG.COMPRESSION || !isFinite(r.series.gV[i])) continue;
-        const h = new Date(r.series.gT[i]).getUTCHours();
-        if (h < 6) nv.push(r.series.gV[i]);
-      }
-      if (nv.length > 10) {
-        const m = DSP._mean(nv);
-        nightCV = +((DSP._std(nv, m) / m) * 100).toFixed(1);
-      }
-    }
+    // the spread of the glucose measured DURING this ECG night, never of the whole record's nights (Tern #24204)
+    const nightSpread = DSP.ecgNightCV(r.series, ecgStartMs, ecgEndMs);
+    const nightCV = nightSpread.cv;
 
     // ── producer-side handshake value for ECGDex's reserved.glucoseCorrelation slot ──
     // The old `(nightCV || r.cv)` silently substituted the DAYTIME CV when there was no nocturnal coverage,
@@ -1490,7 +1476,21 @@ import './glucodex-profile.js';
     const events = [{ t: t0, tMs: t0ms, impulse: 'glucose_autonomic_correlation', node: 'GlucoDex', conf, meta: { irBand, irScore, concordance, autoRisk, glyVar } }];
     // Only emit a NOCTURNAL risk when there is nocturnal data behind it (DEEP-AUDIT §5).
     if (nocturnalGlucoseRisk != null) {
-      events.push({ t: t0, tMs: t0ms, impulse: 'nocturnal_glucose_risk', node: 'GlucoDex', conf, meta: { value: nocturnalGlucoseRisk, nightCV } });
+      events.push({
+        t: t0,
+        tMs: t0ms,
+        impulse: 'nocturnal_glucose_risk',
+        node: 'GlucoDex',
+        conf,
+        meta: {
+          value: nocturnalGlucoseRisk,
+          nightCV,
+          nightCVMeasuredMin: nightSpread.measuredMin,
+          nightCVScope: 'ecg-night',
+          glyVar,
+          glyVarScope: 'whole-record'
+        }
+      });
     }
     /* §∅ (Tern batch 134 F3) — the impulse shipped at conf 0.95 beside `nightOverlap: false`, and it
        carried no overlap field of its own, so a consumer read a same-night arrhythmic coincidence off
@@ -1539,6 +1539,9 @@ import './glucodex-profile.js';
       ecgSpanBasis,
       hypoScope,
       nightCV,
+      nightCVReason: nightSpread.reason,
+      nightCVMeasuredMin: nightSpread.measuredMin,
+      nightCVSpanMin: nightSpread.spanMin,
       nocturnalGlucoseRisk,
       glucoseAutonomicCorrelation,
       ecgStartMs,
@@ -1548,6 +1551,17 @@ import './glucodex-profile.js';
     };
   }
 
+  /* What the two halves of `nocturnal_glucose_risk` cover, or why there is no value. */
+  function nightRiskNote(f) {
+    if (f.nocturnalGlucoseRisk != null) return 'glucose CV of the ECG night (' + f.nightCVMeasuredMin + ' of ' + f.nightCVSpanMin + ' min measured) with the glycemic variability of the whole record';
+    return {
+      'ecg-start-absent': 'the ECG export carries no start time',
+      'ecg-span-unknown': 'the ECG export gives no end time and no duration',
+      'no-ecg-cgm-overlap': 'the ECG and the CGM record share no time',
+      'no-glucose-in-ecg-span': 'no glucose was measured during the ECG',
+      'glucose-night-too-short': 'only ' + f.nightCVMeasuredMin + ' min of glucose during the ECG, and the value needs 180 min'
+    }[f.nightCVReason];
+  }
   function renderFusion(r) {
     const f = r.fusion;
     if (!f) {
@@ -1641,7 +1655,7 @@ import './glucodex-profile.js';
         : ''
     }
     <div class="gang-summary">
-      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ nocturnal_glucose_risk</b> ${f.nocturnalGlucoseRisk == null ? '—' : f.nocturnalGlucoseRisk}</div>
+      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ nocturnal_glucose_risk</b> ${f.nocturnalGlucoseRisk == null ? '—' : f.nocturnalGlucoseRisk} <span class="ge-meta">${nightRiskNote(f)}</span></div>
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> ${f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation}</div>
       <div class="gang-pill">producer-side · feeds ECGDex reserved slot</div>
     </div>
@@ -1849,7 +1863,7 @@ import './glucodex-profile.js';
                   ]
                 ]
               : []),
-            ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk == null ? '—' : f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', 'Producer-side · for ECGDex reserved slot'],
+            ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk == null ? '—' : f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', nightRiskNote(f)],
             ['→ glucose_autonomic_correlation', f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation, '−1..1', '—', 'neutral', 'Producer-side handshake value']
           ]
         : [])

@@ -2245,6 +2245,28 @@
     return { all: part(cells, endMs - startMs), night: part(nightCells, nightMs) };
   }
 
+  /* THE SPREAD OF GLUCOSE DURING ONE ECG NIGHT (Tern #24204). The app took 00:00–06:00 of EVERY night of
+     the record, and its event then carried the start time of one night. The cells here are the measured
+     ones inside the ECG span: a gap fill, a compression low and a censored cell carry no spread.
+     The 3 h floor is a choice and no study supports it: it is half of the 6 h window used before. */
+  const NIGHT_CV_MIN_MEASURED = 180;
+  function ecgNightCV(c, startMs, endMs) {
+    const none = (reason, measuredMin, spanMin) => ({ cv: null, reason, measuredMin, spanMin });
+    if (startMs == null) return none('ecg-start-absent', null, null);
+    if (endMs == null || !(endMs > startMs)) return none('ecg-span-unknown', null, null);
+    if (!c || !(c.N > 1)) return none('no-glucose-in-ecg-span', null, null);
+    const spanMs = Math.min(c.gT[c.N - 1], endMs) - Math.max(c.gT[0], startMs);
+    if (!(spanMs > 0)) return none('no-ecg-cgm-overlap', null, null);
+    const v = [];
+    for (let i = 0; i < c.N; i++) if (c.gT[i] >= startMs && c.gT[i] < endMs && _ana(c, i) && isFinite(c.gV[i])) v.push(c.gV[i]);
+    const ecgMin = Math.round((endMs - startMs) / 60000),
+      min = Math.round(Math.min((v.length * (c.gT[c.N - 1] - c.gT[0])) / (c.N - 1), endMs - startMs) / 60000);
+    if (!v.length) return none('no-glucose-in-ecg-span', 0, ecgMin);
+    if (min < NIGHT_CV_MIN_MEASURED) return none('glucose-night-too-short', min, ecgMin);
+    const m = mean(v);
+    return { cv: +((std(v, m) / m) * 100).toFixed(1), reason: null, measuredMin: min, spanMin: ecgMin };
+  }
+
   // ─── hypo⟷QTc: the app reads a prolonged QTc beside the night's lows ───
   //     `hypos` is null when the rate was refused: no episode was looked for, so nothing is clear.
   /* §∅ (Tern batch 134 F2) — `scope` is optional and last, so a caller that passes nothing keeps the
@@ -3947,7 +3969,10 @@
             ecgSpan: { startEpochMs: f.ecgStartMs, endEpochMs: f.ecgEndMs, basis: f.ecgSpanBasis },
             alignment: f.alignNote,
             alignmentReason: f.alignReason,
+            /* the spread over the measured glucose of the ECG night, and the minutes it rests on */
             nightCV: f.nightCV,
+            nightCVReason: f.nightCVReason,
+            nightCVMeasuredMin: f.nightCVMeasuredMin,
             producerSide: {
               nocturnalGlucoseRisk: f.nocturnalGlucoseRisk,
               glucoseAutonomicCorrelation: f.glucoseAutonomicCorrelation,
@@ -4603,6 +4628,7 @@
     _excursions: excursions,
     hypoQtcRead: hypoQtcRead,
     spanCoverage: spanCoverage,
+    ecgNightCV: ecgNightCV,
     _ckParse, // exposed for the Clock Contract §2.7 range-validation regression gate
     // Clock Contract §6 — the SELF-INGEST event order, read by the review view in glucodex-app.js so
     // the two surfaces cannot drift. `_evSortKeyMs` is the key the §∅ regression group drives directly.

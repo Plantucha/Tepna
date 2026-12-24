@@ -1537,6 +1537,11 @@
           return e;
         },
         // the real count: the alignment verdict and the hypo scope both rest on it
+        ecgNightCV: env.GLUDSP
+          ? env.GLUDSP.ecgNightCV
+          : function () {
+              return { cv: null, reason: null, measuredMin: null, spanMin: null };
+            },
         spanCoverage: env.GLUDSP
           ? env.GLUDSP.spanCoverage
           : function () {
@@ -2095,6 +2100,46 @@
         // a compression low is no spread of glucose
         T.eq('a night of compression lows alone has no night CV', cap.computeFusion(flagged(0, 6, 'COMPRESSION', 45), ecgOf(1, 7, 420)).nightCV, null);
         T.ok('CONTROL · a measured night has one', cap.computeFusion(flagged(0, 0, 'COMPRESSION'), ecgOf(1, 7, 420)).nightCV != null, '');
+
+        /* THE NIGHT CV READS ONE ECG NIGHT (Tern #24204). It took 00:00–06:00 of every night of the record,
+           and the event then carried the start time of one night. */
+        var cvOf = function (fx, json) {
+          var g = cap.computeFusion(fx, json);
+          return [g.nightCV, g.nightCVReason, g.nightCVMeasuredMin, g.nocturnalGlucoseRisk == null].join();
+        };
+        var steady = function (from, to) {
+          var fx = flagged(0, 0, 'GAP_LONG');
+          for (var i = 0; i < fx.series.N; i++) {
+            var h = i / 12;
+            fx.series.gV[i] = h >= from && h < to ? 100 : i % 2 ? 60 : 180;
+          }
+          return fx;
+        };
+        T.eq('a steady ECG night has a CV of 0, whatever the glucose does outside it', cvOf(steady(1, 5), ecgOf(1, 5, 420)), '0,,240,false');
+        T.ok('CONTROL · the same record over its restless hours has a high one', cap.computeFusion(steady(1, 2), ecgOf(3, 7, 420)).nightCV > 40, '');
+        T.eq('under 3 h of measured glucose there is no value, with its reason', cvOf(flagged(1, 3.25, 'GAP_LONG'), ecgOf(1, 6, 420)), ',glucose-night-too-short,165,true');
+        T.eq(
+          'CONTROL · 3 h is enough',
+          cvOf(flagged(1, 3, 'GAP_LONG'), ecgOf(1, 6, 420))
+            .split(',')
+            .slice(1)
+            .join(),
+          ',180,false'
+        );
+        T.eq('no shared time has its own reason', cvOf(flagged(0, 0, 'GAP_LONG'), farJson), ',no-ecg-cgm-overlap,,true');
+        T.eq('no ECG duration has its own reason', cvOf(flagged(0, 0, 'GAP_LONG'), ecgJson(CGM0 + HOUR, {})), ',ecg-span-unknown,,true');
+        T.eq('no glucose during the ECG has its own reason', cvOf(flagged(1, 6, 'GAP_LONG'), ecgOf(1, 5, 420)), ',no-glucose-in-ecg-span,0,true');
+        var riskOf = function (f) {
+          return f.events.filter(function (e) {
+            return e.impulse === 'nocturnal_glucose_risk';
+          });
+        };
+        var fShort = cap.computeFusion(flagged(1, 3.25, 'GAP_LONG'), ecgOf(1, 6, 420));
+        T.eq('…and no event goes out below the floor', riskOf(fShort).length, 0);
+        var riskEv = riskOf(cap.computeFusion(flagged(0, 0, 'GAP_LONG'), ecgOf(1, 5, 420)))[0] || { meta: {} };
+        T.eq('the event names the scope of both halves', [riskEv.meta.nightCVScope, riskEv.meta.glyVarScope, riskEv.meta.nightCVMeasuredMin].join(), 'ecg-night,whole-record,240');
+        T.ok('the page names the scope', pageOf(flagged(0, 0, 'GAP_LONG'), ecgOf(1, 5, 420)).indexOf('glucose CV of the ECG night (240 of 240 min measured)') >= 0, '');
+        T.ok('…and the page says why there is no value', pageOf(flagged(1, 3.25, 'GAP_LONG'), ecgOf(1, 6, 420)).indexOf('only 165 min of glucose during the ECG') >= 0, '');
 
         // an empty meal time adds no meal; it was read as 07:30
         cap.setLoaded(null, null);
