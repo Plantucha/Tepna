@@ -172,7 +172,7 @@
     /* Equal values take variance from S, so each group of t equal values subtracts its own
        term. Without it, 58 58 58 64 64 64 read p 0.133, not 0.081 (exact: 0.100). */
     const ties = new Map();
-    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1);
+    for (const v of y) ties.set(v, (ties.get(v) || 0) + 1); // absence-ok: a tally starts at 0
     let tieTerm = 0;
     for (const t of ties.values()) tieTerm += t * (t - 1) * (2 * t + 5);
     const varS = (n * (n - 1) * (2 * n + 5) - tieTerm) / 18;
