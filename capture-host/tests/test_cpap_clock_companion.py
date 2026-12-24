@@ -1572,3 +1572,844 @@ def test_a_night_that_takes_no_file_does_not_stop_the_nights_after_it(tmp_path, 
     # With the permission back, the next harvest writes that night too.
     assert C.write_companions(dest, clock, caps, jrnl) == 1
     assert has() == [True, True, True]
+
+
+# ── the offset arms: a night that names no zone (#21331, #21394) ─────────────────────────────────
+#
+# Every file here is made up. The therapy is one night at UTC−4, 2026-10-15 02:00 → 10:00 UTC.
+
+T0 = _fl("2026-10-15T02:00:00")
+T1 = _fl("2026-10-15T10:00:00")
+HOUR = 3600.0
+OLD_HEAD = "Phone timestamp;pid;git;dirty;adapter;utc_offset_sec\n"
+
+
+def _civil(utc_s, east_min):
+    t = dt.datetime.fromtimestamp(utc_s + east_min * 60.0, tz=dt.timezone.utc)
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}"
+
+
+def _start(caps, utc_s, east_min, *, stamp=None, day=None):
+    """One daemon start, in the folder of its own civil date, from before the `tz` column."""
+    stamp = stamp or _civil(utc_s, east_min)
+    folder = caps / (day or stamp[:10])
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / writers.STARTS_NAME
+    with open(path, "a", encoding="utf-8") as fh:
+        if path.stat().st_size == 0:
+            fh.write(OLD_HEAD)
+        fh.write(f"{stamp};1;abc;no;hci0;{int(east_min * 60)}\n")
+
+
+def _file(caps, last_utc_s, east_min, *, lag=5.0, day=None, tag="ECG", opened=None):
+    """One data file: its first row at `opened`, its last row, then its close `lag` seconds later."""
+    stamp = _civil(last_utc_s, east_min)
+    folder = caps / (day or stamp[:10])
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"Polar_H10_X{len(list(folder.iterdir()))}_{tag}.txt"
+    first = "" if opened is None else f"{_civil(opened, east_min)};1\n"
+    path.write_text(f"Phone timestamp;ecg\n{first}{stamp};1\n", encoding="utf-8")
+    os.utime(path, (last_utc_s + lag, last_utc_s + lag))
+    return folder.name, path.name
+
+
+def _five(caps, last_utc_s, east_min, **kw):
+    for k in range(5):
+        _file(caps, last_utc_s + k, east_min, **kw)
+
+
+def _controlled(caps, east_min=-240):
+    """A date in September with two agreeing start rows and files between them: a control that holds."""
+    base = _fl("2026-09-20T12:00:00")
+    _start(caps, base, east_min)
+    _five(caps, base + HOUR, east_min)
+    _start(caps, base + 2 * HOUR, east_min)
+
+
+def _answer(caps, day="2026-10-14", start=T0, end=T1):
+    return C.OffsetArms(str(caps)).answer(day, start, end)
+
+
+def test_east_min_holds_the_SIGN_west_and_east_and_refuses_what_no_zone_has():
+    assert [C.east_min(s) for s in (-14400, 32400, 20700, 0, -0.0)] == [-240, 540, 345, 0, 0]
+    assert [C.east_min(s) for s in (-12 * HOUR, 14 * HOUR)] == [-720, 840]
+    assert [C.east_min(s) for s in (-12.25 * HOUR, 14.25 * HOUR, 100, float("nan"), float("inf"))] == [None] * 5
+
+
+def test_start_offsets_places_each_row_in_UTC_by_its_OWN_offset():
+    rows = ["2026-10-14T21:00:00.000;1;a;no;h;-14400", "2026-10-15T09:00:00.000;1;a;no;h;32400"]
+    want = [(_fl("2026-10-15T01:00:00"), -240), (_fl("2026-10-15T00:00:00"), 540)]
+    assert C.start_offsets(OLD_HEAD + "\n".join(rows)) == want
+
+
+def test_start_offsets_reads_no_blank_torn_or_impossible_row_and_goes_on():
+    rows = [
+        "2026-10-14T20:00:00.000;1;a;no;h;",  # a blank is not a zero
+        "2026-10-14T20:00:00.000;1;a",
+        "2026-10-14T20:00:00.000;1;a;no;h",  # torn at the offset itself
+        "2026-10-14T20:00:00.000;1;a;no;h;x",
+        "2026-10-14T20:00:00.000;1;a;no;h;77",
+        "2026-11-31T20:00:00.000;1;a;no;h;0",
+        "2026-10-14T20:00:00.000;1;a;no;h;0",
+    ]
+    assert C.start_offsets(OLD_HEAD + "\n".join(rows)) == [(_fl("2026-10-14T20:00:00"), 0)]
+
+
+def test_start_offsets_reads_its_columns_by_NAME():
+    moved = "utc_offset_sec;pid;Phone timestamp\n0;1;2026-10-14T20:00:00.000\n"
+    assert C.start_offsets(moved) == [(_fl("2026-10-14T20:00:00"), 0)]
+    assert C.start_offsets("") == []
+    assert C.start_offsets("Phone timestamp;pid\n2026-10-14T20:00:00.000;0\n") == []
+    assert C.start_offsets("pid;utc_offset_sec\n2026-10-14T20:00:00.000;0\n") == []
+
+
+@pytest.mark.parametrize("east", [-240, 540])
+@pytest.mark.parametrize(
+    "lag,votes", [(0.0, True), (5.25, True), (60.0, True), (60.5, False), (-0.5, False), (-0.0001, True), (900.0, True)]
+)
+def test_only_a_file_closed_within_a_minute_of_its_last_row_votes(tmp_path, east, lag, votes):
+    day, name = _file(tmp_path, T0, east, lag=lag)
+    got = C.file_voter(str(tmp_path), day, name)
+    assert (got is not None) is votes
+    if votes:
+        # A lag of one whole quarter hour cannot be told from a zone: that is what the control is for.
+        at = pytest.approx(T0 + (900.0 if lag == 900.0 else 0.0), abs=1e-3)
+        assert (got[0], got[1].pop("opened")) == (at, at)
+        assert got[1] == {
+            "file": f"{day}/{name}",
+            "rows": 1,
+            "mtime": os.stat(tmp_path / day / name).st_mtime,
+            "east": east - (15 if lag == 900.0 else 0),
+        }
+
+
+def test_a_sidecar_an_unparsed_name_and_a_file_with_no_stamp_cast_no_vote(tmp_path):
+    day, name = _file(tmp_path, T0, -240, tag="CLOCK")
+    assert C.file_voter(str(tmp_path), day, name) is None
+    (tmp_path / day / "notes").write_text("x")
+    (tmp_path / day / "Polar_H10_Y_ECG.txt").write_text("Phone timestamp;ecg\n")
+    assert C.file_voter(str(tmp_path), day, "notes") is None
+    assert C.file_voter(str(tmp_path), day, "Polar_H10_Y_ECG.txt") is None
+
+
+@pytest.mark.parametrize("east", [-240, 540])
+def test_two_agreeing_start_rows_state_the_recorded_offset(tmp_path, east):
+    _start(tmp_path, T0 - HOUR, east)
+    _start(tmp_path, T1 + 3 * HOUR, east)
+    assert _answer(tmp_path) == (east, None, "offset-recorded")
+
+
+def test_the_two_witnesses_that_DIFFER_are_a_clock_seam_and_no_vote_is_asked(tmp_path, monkeypatch):
+    monkeypatch.setattr(C.OffsetArms, "_cast", lambda *a: pytest.fail("the vote was asked"))
+    _start(tmp_path, T0 - HOUR, -240)
+    _start(tmp_path, T1 + 3 * HOUR, -300)
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-recorded")
+
+
+@pytest.mark.parametrize("at", [T0 + HOUR, T1 + HOUR])
+def test_a_start_row_BETWEEN_the_witnesses_that_does_not_agree_is_a_clock_seam(tmp_path, at):
+    for t, m in ((T0 - HOUR, -240), (at, -300), (T1 + 3 * HOUR, -240)):
+        _start(tmp_path, t, m)
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-recorded")
+
+
+def test_two_recorded_offsets_in_the_nights_OWN_folder_refuse(tmp_path):
+    for t, m in ((T0 - 9 * HOUR, -300), (T0 - HOUR, -240), (T1 + 3 * HOUR, -240)):
+        _start(tmp_path, t, m)
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-recorded")
+    assert _answer(tmp_path, day="2026-10-13") == (-240, None, "offset-recorded")
+
+
+@pytest.mark.parametrize(
+    "before,after,want",
+    [
+        (T0, T1 + 2 * HOUR, (-240, None, "offset-recorded")),
+        (T0 - 48 * HOUR, T1 + 48 * HOUR, (-240, None, "offset-recorded")),
+        (T0 - 48 * HOUR - 1, T1 + 2 * HOUR, (None, "zone-one-end", "offset-recorded")),
+        (T0, T1 + 48 * HOUR + 1, (None, "zone-one-end", "offset-recorded")),
+        (T0, T1 + 2 * HOUR - 1, (None, "zone-one-end", "offset-recorded")),
+        (T0 + 1, T1 + 2 * HOUR, (None, "zone-one-end", "offset-recorded")),
+        (T0 - 49 * HOUR, T1 + 49 * HOUR, None),
+    ],
+)
+def test_a_witness_sits_within_48_h_and_the_later_one_2_h_after_the_therapy(tmp_path, before, after, want):
+    _start(tmp_path, before, -240)
+    _start(tmp_path, after, -240)
+    assert _answer(tmp_path) == want
+
+
+def test_the_NEAREST_row_on_each_side_is_the_witness(tmp_path):
+    """A zone change two days before the therapy, and one two days after it, are not in the night."""
+    for t, m in ((T0 - 40 * HOUR, 0), (T0 - 30 * HOUR, -240), (T1 + 3 * HOUR, -240), (T1 + 40 * HOUR, 60)):
+        _start(tmp_path, t, m)
+    assert _answer(tmp_path) == (-240, None, "offset-recorded")
+
+
+def test_the_night_of_the_CHANGE_refuses_with_a_start_row_in_the_second_pass_of_the_hour(tmp_path):
+    """2026-11-01: the row at 01:30 of the second pass records the SUMMER offset (`_utc_offset_sec` reads
+    no fold), so it agrees with the evening before. A therapy that ends just before that row must not take
+    it as the witness of its end: the first row 2 h after the end records the winter offset."""
+    start, end = _fl("2026-11-01T02:00:00"), _fl("2026-11-01T06:10:00")
+    _start(tmp_path, start - HOUR, -240)
+    _start(tmp_path, None, -240, stamp="2026-11-01T01:30:00.000")  # truly 06:30 UTC, reads as 05:30
+    _start(tmp_path, _fl("2026-11-01T15:00:00"), -300)
+    assert _answer(tmp_path, "2026-10-31", start, end) == (None, "clock-seam", "offset-recorded")
+    # A therapy that ended before the first pass reads that row AFTER its end, 40 min late.
+    end = _fl("2026-11-01T04:50:00")
+    assert _answer(tmp_path, "2026-10-31", start, end) == (None, "clock-seam", "offset-recorded")
+
+
+def _three_dates(caps, *, recorded, lag):
+    """Tern's table: five files a day at UTC−4 for three days round the therapy, each closed `lag` late."""
+    if recorded:
+        base = _fl("2026-09-20T12:00:00")
+        _start(caps, base, -240)
+        _five(caps, base + HOUR, -240, lag=lag)
+        _start(caps, base + 9 * HOUR, -240)
+    for last in (T0 - 5 * HOUR, T1, T1 + 20 * HOUR):
+        _five(caps, last, -240, lag=lag)
+
+
+@pytest.mark.parametrize(
+    "lag,recorded,want,control",
+    [
+        (5.0, True, (-240, None, "offset-voted"), (1, 0)),
+        (5.0, False, None, (0, 0)),  # nothing to hold the vote against
+        (2 * HOUR, True, None, (0, 1)),  # copied 2 h later: the remainder passes, the control does not
+        (2 * HOUR + 30.0, True, None, (0, 1)),
+        (24 * 60.0, True, None, (0, 0)),  # copied 24 min later: no file has a vote
+    ],
+)
+def test_a_vote_from_COPIED_file_times_states_no_zone(tmp_path, caplog, lag, recorded, want, control):
+    _three_dates(tmp_path, recorded=recorded, lag=lag)
+    arms = C.OffsetArms(str(tmp_path))
+    with caplog.at_level("WARNING", logger="tepna.cpap"):
+        assert arms.answer("2026-10-14", T0, T1) == want
+    assert arms.control == control
+    assert [r.getMessage() for r in caplog.records] == (
+        []
+        if want
+        else [
+            "cpap clock companion: the vote of the file times is off: %d date(s) agree with the recorded "
+            "offset, %d differ" % control
+        ]
+    )
+
+
+def test_ONE_date_that_differs_turns_the_vote_off(tmp_path):
+    _three_dates(tmp_path, recorded=True, lag=5.0)
+    base = _fl("2026-09-25T12:00:00")
+    _start(tmp_path, base, -240)
+    _five(tmp_path, base + HOUR, -240, lag=2 * HOUR)
+    _start(tmp_path, base + 9 * HOUR, -240)
+    arms = C.OffsetArms(str(tmp_path))
+    assert arms.control == (1, 1)
+    assert arms.answer("2026-10-14", T0, T1) is None
+
+
+def test_a_date_with_a_zone_change_or_with_one_start_row_is_no_control(tmp_path):
+    base = _fl("2026-09-20T12:00:00")
+    _five(tmp_path, base - HOUR, -240)  # before the first row
+    _start(tmp_path, base, -240)
+    _five(tmp_path, base + HOUR, -300)  # between two offsets
+    _start(tmp_path, base + 9 * HOUR, -300)
+    _five(tmp_path, base + 10 * HOUR, -300)  # after the last row
+    assert C.OffsetArms(str(tmp_path)).control == (0, 0)
+
+
+def test_a_control_date_under_the_floor_of_the_vote_neither_agrees_nor_differs(tmp_path):
+    base = _fl("2026-09-20T12:00:00")
+    _start(tmp_path, base, -240)
+    _file(tmp_path, base + HOUR, -240)
+    _start(tmp_path, base + 9 * HOUR, -240)
+    assert C.OffsetArms(str(tmp_path)).control == (0, 0)
+
+
+def test_the_control_holds_east_of_UTC_too(tmp_path):
+    _controlled(tmp_path, 540)
+    for last in (T0 - 5 * HOUR, T1 + 3 * HOUR):
+        _five(tmp_path, last, 540)
+    assert _answer(tmp_path) == (540, None, "offset-voted")
+
+
+def test_a_file_of_the_NEXT_folder_that_ends_before_the_therapy_ends_is_no_witness(tmp_path):
+    """The folder changes at midnight, so the next folder holds files of the night itself."""
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    for last in (T1 - HOUR, T1 + HOUR):
+        _five(tmp_path, last, -240, day="2026-10-15")
+    assert _answer(tmp_path) == (None, "zone-one-end", "offset-voted")
+    _five(tmp_path, T1 + 3 * HOUR, -240, day="2026-10-15")
+    assert _answer(tmp_path) == (-240, None, "offset-voted")
+
+
+def test_one_witness_at_the_END_alone_is_one_end_too(tmp_path):
+    _controlled(tmp_path)
+    _five(tmp_path, T1 + 3 * HOUR, -240)
+    assert _answer(tmp_path) == (None, "zone-one-end", "offset-voted")
+
+
+def test_a_vote_witness_reaches_48_h_and_no_further(tmp_path):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 49 * HOUR, -240)
+    _five(tmp_path, T1 + 49 * HOUR, -240)
+    assert _answer(tmp_path) is None
+
+
+def test_a_zone_change_that_the_open_file_ABSORBED_is_a_clock_seam(tmp_path):
+    """The open recording keeps the old offset, and the files of the next day vote the new one."""
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _five(tmp_path, T1, -240)
+    _five(tmp_path, T1 + 5 * HOUR, -300)
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-voted")
+
+
+def test_the_files_of_the_NIGHT_must_agree_with_two_equal_witnesses(tmp_path):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _five(tmp_path, T1, -300)
+    _five(tmp_path, T1 + 5 * HOUR, -240)
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-voted")
+
+
+CHANGE = _fl("2026-11-01T06:00:00")  # −240 → −300 inside a therapy of 02:00 to 10:00 UTC
+C0, C1 = CHANGE - 4 * HOUR, CHANGE + 4 * HOUR
+
+
+@pytest.mark.parametrize(
+    "old,new,want",
+    [
+        (0, 5, "clock-seam"),
+        (2, 5, "clock-seam"),
+        (3, 3, "clock-seam"),
+        (4, 3, "clock-seam"),
+        (5, 3, "clock-seam"),
+        (5, 1, "clock-seam"),
+        (5, 0, "zone-one-end"),
+    ],
+)
+def test_files_that_stayed_OPEN_over_a_zone_change_never_carry_the_old_zone_to_the_end(tmp_path, old, new, want):
+    """Avocet's table (#21834). `capture.py` keeps the old offset until no sample file is open, so a file
+    of the night can close 2 h or more after the therapy and vote the zone of before the change."""
+    _controlled(tmp_path)
+    _five(tmp_path, C0 - 5 * HOUR, -240)
+    for k in range(old):
+        _file(tmp_path, C1 + 3 * HOUR + k, -240, opened=C0 - HOUR)
+    for k in range(new):
+        _file(tmp_path, C1 + 6 * HOUR + k, -300, opened=C1 + 5 * HOUR)
+    assert _answer(tmp_path, "2026-10-31", C0, C1) == (None, want, "offset-voted")
+
+
+@pytest.mark.parametrize("opened,want", [(T1 - 1.0, (None, "zone-one-end")), (T1, (-240, None))])
+def test_a_witness_of_the_end_OPENED_after_the_therapy(tmp_path, opened, want):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240, opened=T0 - 9 * HOUR)
+    _five(tmp_path, T1 + 3 * HOUR, -240, opened=opened)
+    assert _answer(tmp_path) == (*want, "offset-voted")
+
+
+def test_a_file_with_no_first_stamp_is_no_witness_of_the_end(tmp_path, monkeypatch):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _five(tmp_path, T1 + 3 * HOUR, -240)
+    monkeypatch.setattr(C, "file_first_row_floating_s", lambda path: None)
+    assert _answer(tmp_path) == (None, "zone-one-end", "offset-voted")
+
+
+@pytest.mark.parametrize("at", [T0 - 47 * HOUR, T0 - HOUR, T0 + HOUR, T1 + HOUR, T1 + 47 * HOUR])
+def test_ONE_file_that_differs_in_reach_of_the_witnesses_is_a_clock_seam(tmp_path, at):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _five(tmp_path, T1 + 3 * HOUR, -240)
+    _file(tmp_path, at, -300)
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-voted")
+
+
+def test_a_file_copied_a_DAY_later_has_no_vote_and_is_no_seam(tmp_path):
+    day, name = _file(tmp_path, T0, -240, lag=24 * HOUR)
+    assert C.file_voter(str(tmp_path), day, name) is None
+
+
+@pytest.mark.parametrize(
+    "text,want",
+    [
+        ("# elevation_m=1\n\nx;Phone timestamp \r\n1\n1;torn\n1;2026-10-15T02:00:00.500\n", T0 + 0.5),
+        ("Phone timestamp;ecg\n", None),
+        ("ecg\n1\n", None),
+        ("", None),
+        ("# only\n", None),
+        ("Phone timestamp\n" + "x\n" * 5000 + "2026-10-15T02:00:00.000\n", None),
+    ],
+)
+def test_the_first_stamp_of_a_file(tmp_path, text, want):
+    (tmp_path / "f").write_text(text)
+    assert C.file_first_row_floating_s(str(tmp_path / "f")) == want
+
+
+def _log(
+    caps, at_utc_s, east_min, shift, *, name="Tepna_HOST_1_CLOCK.csv", head="Phone timestamp;x;capture_absorbed_sec"
+):
+    folder = caps / _civil(at_utc_s, east_min)[:10]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text(f"# elevation_m=1\n{head}\ntorn\n{_civil(at_utc_s, east_min)};1;{shift}\nx;1;-3600.0\n")
+
+
+@pytest.mark.parametrize("arm", ["offset-voted", "offset-recorded"])
+@pytest.mark.parametrize(
+    "at,shift,seam",
+    [
+        (T0 + HOUR, "-3600.0", True),
+        (T0 + HOUR, "3600.0", True),
+        (T0 + HOUR, "-450.0", True),
+        (T0 + HOUR, "-449.9", False),  # a step of the clock and not a zone
+        (T0 + HOUR, "0.0", False),
+        (T0 + HOUR, "", False),
+        (T0 - 60 * HOUR, "-3600.0", False),
+        (T1 + 60 * HOUR, "-3600.0", False),
+    ],
+)
+def test_an_ABSORBED_shift_between_the_witnesses_is_a_clock_seam(tmp_path, arm, at, shift, seam):
+    """Files that overlap can hand the old offset on past the therapy, so every one of them agrees."""
+    if arm == "offset-voted":
+        _controlled(tmp_path)
+        _five(tmp_path, T0 - 5 * HOUR, -240)
+        _five(tmp_path, T1 + 3 * HOUR, -240)
+    else:
+        _start(tmp_path, T0 - 5 * HOUR, -240)
+        _start(tmp_path, T1 + 3 * HOUR, -240)
+    _log(tmp_path, at, -240, shift)
+    assert _answer(tmp_path) == ((None, "clock-seam", arm) if seam else (-240, None, arm))
+
+
+def test_a_shift_is_placed_by_the_offset_of_its_own_stamps(tmp_path):
+    """The stamp of a shifted row sits in the old zone: at UTC+9 a row 1 h before the first witness is out."""
+    _start(tmp_path, T0 - 5 * HOUR, 540)
+    _start(tmp_path, T1 + 3 * HOUR, 540)
+    _log(tmp_path, T0 - 6 * HOUR, 540, "3600.0")
+    assert _answer(tmp_path) == (540, None, "offset-recorded")
+    _log(tmp_path, T0 - 5 * HOUR, 540, "3600.0")
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-recorded")
+
+
+def test_a_clock_log_with_no_such_column_or_that_does_not_open_states_no_shift(tmp_path):
+    _log(tmp_path, T0, -240, "-3600.0", name="Tepna_A_CLOCK.csv", head="Phone timestamp;x;other")
+    _log(tmp_path, T0, -240, "-3600.0", name="Tepna_B_CLOCK.csv", head="other;x;capture_absorbed_sec")
+    day = tmp_path / _civil(T0, -240)[:10]
+    (day / "Tepna_C_CLOCK.csv").mkdir()
+    (day / "Tepna_D_CLOCK.csv").write_text("")
+    assert C.OffsetArms(str(tmp_path)).shifts == []
+    _log(tmp_path, T0, -240, "-3600.0", name="Tepna_E_CLOCK.csv")
+    assert C.OffsetArms(str(tmp_path)).shifts == [T0 - 4 * HOUR]
+
+
+@pytest.mark.parametrize("row_at,vote_at", [(T0 - HOUR, T1 + 5 * HOUR), (T1 + 5 * HOUR, T0 - 5 * HOUR)])
+@pytest.mark.parametrize("vote,want", [(-240, (-240, None)), (-300, (None, "clock-seam"))])
+def test_a_row_at_one_end_and_a_vote_at_the_other_carry_the_WEAKER_word(tmp_path, row_at, vote_at, vote, want):
+    _controlled(tmp_path)
+    _start(tmp_path, T0 - 60 * HOUR, -300)  # out of reach: the box moved, and a start row says so
+    _start(tmp_path, row_at, -240)
+    _five(tmp_path, vote_at, vote)
+    assert _answer(tmp_path, day="none") == (*want, "offset-voted")
+
+
+def test_a_start_row_INSIDE_the_therapy_must_agree_with_the_votes(tmp_path):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _five(tmp_path, T1 + 5 * HOUR, -240)
+    _start(tmp_path, T0 + HOUR, -300)
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-voted")
+
+
+def test_an_archive_that_does_not_open_has_no_witness(tmp_path):
+    assert _answer(tmp_path / "absent") is None
+    (tmp_path / "2026-10-14").write_text("a file with the name of a date")
+    (tmp_path / "2026-10-15").mkdir()
+    (tmp_path / "summary").mkdir()
+    arms = C.OffsetArms(str(tmp_path))
+    assert (arms.days, arms.rows, arms.voters) == (["2026-10-14", "2026-10-15"], [], [])
+
+
+# ── the arms inside the document ───────────────────────────────────────────────────────────────
+
+
+def _offset_box(tmp_path, *rows, spans=True):
+    """The box of `_box` with no zone name: `rows` are `(UTC second, minutes east)` start rows."""
+    dest, clock, caps, jrnl = _box(tmp_path, zone=None)
+    if spans:
+        for e in EDFS[:2]:
+            (tmp_path / "cpap" / "DATALOG" / NIGHT / e).write_bytes(_edf_head(b"60", b"60"))
+    for t, m in rows:
+        _start(tmp_path / "captures", t, m)
+    return dest, clock, caps, jrnl
+
+
+H0 = DEV0 - AHEAD_S  # the host instant of the first EDF start; the last EDF ends 3609 s later
+NIGHT_DIR = "2026-11-27"
+
+
+def _doc_of(dest, night=NIGHT):
+    return json.loads(open(os.path.join(dest, "DATALOG", night, C.FILENAME)).read())
+
+
+@pytest.mark.parametrize("east", [-300, 540])
+def test_a_night_with_a_recorded_offset_publishes_its_zone_and_names_the_arm(tmp_path, monkeypatch, east):
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", "Asia/Kolkata")
+    dest, clock, caps, jrnl = _offset_box(tmp_path, (H0 - HOUR, east), (H0 + 4 * HOUR, east))
+    log = "\n".join([CLK, _clk(_civil(H0, east))]) + "\n"
+    (tmp_path / "captures" / _civil(H0, east)[:10] / "Tepna_HOST_1_CLOCK.csv").write_text(log)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    doc = _doc_of(dest)
+    assert [doc[k] for k in ("hostZoneMin", "hostZoneStartMin", "hostZoneEndMin")] == [east] * 3
+    assert (doc["hostZoneReason"], doc["crossesZoneChange"]) == (None, False)
+    assert (doc["hostZoneSource"], doc["hostZoneStated"]) == ("offset-recorded", False)
+    # The sync read folds its rows in the proved offset, so the row at the start lies in the span.
+    assert doc["hostSync"]["rows"] == 1 and doc["hostSyncReason"] is None
+    last_host = doc["windowDeviceEpochS"][0] + doc["spanS"] - AHEAD_S
+    assert abs(doc["measuredAtMs"] / 1000.0 - east * 60.0 - last_host) <= 600.0
+    assert C.write_companions(dest, clock, caps, jrnl) == 0
+
+
+@pytest.mark.parametrize(
+    "rows,reason,source,crosses",
+    [
+        (((H0 - HOUR, -300), (H0 + 4 * HOUR, -240)), "clock-seam", "offset-recorded", True),
+        (((H0 - HOUR, -300),), "zone-one-end", "offset-recorded", None),
+        ((), "host-zone-unstated", "no-sidecar", None),
+    ],
+)
+def test_a_night_that_an_arm_refuses_is_NULL_under_the_reason_of_the_arm(tmp_path, rows, reason, source, crosses):
+    dest, clock, caps, jrnl = _offset_box(tmp_path, *rows)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    doc = _doc_of(dest)
+    nulls = ("hostZoneMin", "hostZoneStartMin", "hostZoneEndMin", "measuredAtMs", "hostSync")
+    assert [doc[k] for k in nulls] == [None] * 5
+    assert (doc["hostZoneReason"], doc["hostSyncReason"]) == (reason, reason)
+    assert (doc["hostZoneSource"], doc["crossesZoneChange"]) == (source, crosses)
+    assert doc["offsetSec"] == AHEAD_S and doc["reason"] is None
+
+
+def test_the_arm_gets_the_HOST_instants_of_the_therapy():
+    seen = []
+    kw = {"onset_readings": ON, "edf_spans": SPANS, "host_zone_reason": "absent"}
+    C.night_companion(NIGHT, EDFS, _around(), [], offset_arm=lambda *a: seen.append(a), **kw)
+    assert seen == [(H0, DEV1 + 3600.0 - AHEAD_S)]
+
+
+def test_no_arm_is_asked_when_the_night_states_a_zone_or_its_end_is_unread():
+    ask = lambda *a: pytest.fail("the arm was asked")  # noqa: E731
+    kw = {"onset_readings": ON, "offset_arm": ask}
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], edf_spans=SPANS, host_zone=NY, host_zone_reason="stated", **kw)
+    assert (doc["hostZoneMin"], doc["hostZoneSource"]) == (-300, "stated")
+    doc = C.night_companion(NIGHT, EDFS, _around(), [], edf_spans={}, host_zone_reason="absent", **kw)
+    assert (doc["hostZoneReason"], doc["hostZoneSource"]) == ("host-zone-unstated", "absent")
+
+
+@pytest.mark.parametrize("names,why", [((str(NY), "UTC"), "zone-changed"), (("Not/AZone",), "zone-unloadable")])
+def test_no_arm_overrules_a_night_whose_zone_NAMES_refuse(tmp_path, names, why):
+    dest, clock, caps, jrnl = _offset_box(tmp_path)
+    folder = tmp_path / "captures" / NIGHT_DIR
+    folder.mkdir()
+    rows = [f"{_civil(t, -300)};1;a;no;h;-18000;{names[0]}\n" for t in (H0 - HOUR, H0 + 4 * HOUR)]
+    rows += [f"{_civil(H0 - HOUR, -300)};1;a;no;h;-18000;{n}\n" for n in names]
+    (folder / writers.STARTS_NAME).write_text(writers._STARTS_HEADER + "".join(rows))
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    doc = _doc_of(dest)
+    assert (doc["hostZoneMin"], doc["hostZoneReason"], doc["hostZoneSource"]) == (None, "host-zone-unstated", why)
+
+
+def test_the_CONFIGURED_zone_never_answers_for_an_old_night(tmp_path, monkeypatch):
+    monkeypatch.setenv("TEPNA_CAPTURE_TZ", "America/New_York")
+    (tmp_path / NIGHT_DIR).mkdir()
+    assert C.host_zone_of(str(tmp_path), NIGHT) == (None, "no-sidecar")
+    (tmp_path / NIGHT_DIR / writers.STARTS_NAME).write_text(OLD_HEAD)
+    assert C.host_zone_of(str(tmp_path), NIGHT) == (None, "absent")
+
+
+# ── a new write after the capture folder is gone ───────────────────────────────────────────────
+
+
+def _aged(tmp_path, *, gone=True, **old):
+    """A box that wrote its companion, aged by one generation, with its capture folders removed."""
+    dest, clock, caps, jrnl = _offset_box(tmp_path, (H0 - HOUR, -300), (H0 + 4 * HOUR, -300))
+    log = "\n".join([CLK, _clk(_civil(H0, -300))]) + "\n"
+    (tmp_path / "captures" / NIGHT_DIR / "Tepna_HOST_1_CLOCK.csv").write_text(log)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    first = _doc_of(dest)
+    path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
+    with open(path, "w") as fh:
+        json.dump({**first, "generation": C.GENERATION - 1, **old}, fh)
+    for folder in sorted((tmp_path / "captures").iterdir()):
+        for f in folder.iterdir():
+            f.unlink()
+        if gone or folder.name != NIGHT_DIR:
+            folder.rmdir()
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    return first, _doc_of(dest)
+
+
+@pytest.mark.parametrize("word", ["stated", "carried", "offset-recorded", "offset-voted"])
+def test_a_new_write_keeps_the_zone_of_a_night_whose_folder_is_GONE(tmp_path, word):
+    first, new = _aged(tmp_path, hostZoneSource=word)
+    assert first["hostZoneMin"] == -300 and first["hostSync"]["rows"] == 1
+    assert new == {**first, "hostZoneSource": word}
+
+
+@pytest.mark.parametrize("moved,kept", [(1.0, True), (-1.0, True), (1.5, False), (-1.5, False)])
+def test_the_old_zone_holds_only_beside_the_SAME_device_offset(tmp_path, moved, kept):
+    _first, new = _aged(tmp_path, offsetSec=AHEAD_S + moved)
+    assert (new["hostZoneMin"], new["offsetSec"]) == (-300 if kept else None, AHEAD_S)
+
+
+@pytest.mark.parametrize(
+    "old",
+    [
+        {"hostZoneSource": "configured"},
+        {"hostZoneSource": None},  # an old build, with the zone of its reader
+        {"hostZoneMin": None},
+        {"hostZoneMin": True},
+        {"hostZoneMin": "-300"},
+        {"offsetSec": None},
+    ],
+)
+def test_an_old_zone_that_was_no_fact_of_the_night_is_not_kept(tmp_path, old):
+    _first, new = _aged(tmp_path, **old)
+    assert (new["hostZoneMin"], new["hostZoneReason"]) == (None, "host-zone-unstated")
+
+
+def test_a_folder_that_is_still_THERE_answers_for_itself(tmp_path):
+    _first, new = _aged(tmp_path, gone=False)
+    assert new["hostZoneMin"] is None
+
+
+def test_a_gone_night_with_no_old_companion_keeps_nothing(tmp_path):
+    doc = {"offsetSec": 1.0}
+    C._keep_zone(str(tmp_path), doc)
+    (tmp_path / C.FILENAME).write_text("{}")
+    C._keep_zone(str(tmp_path), doc)
+    (tmp_path / C.FILENAME).write_text("[")
+    C._keep_zone(str(tmp_path), doc)
+    assert doc == {"offsetSec": 1.0}
+
+
+# ── the command for the rig ────────────────────────────────────────────────────────────────────
+
+
+def _argv(tmp_path, box, out="out"):
+    dest, clock, caps, jrnl = box
+    pairs = {"--cpap": f"{dest}/DATALOG", "--clock": clock, "--captures": caps, "--journal": jrnl}
+    return [x for kv in pairs.items() for x in kv] + ["--out", str(tmp_path / out)]
+
+
+def _tree(root):
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_the_rig_command_writes_a_NEW_folder_and_leaves_the_archive_as_it_was(tmp_path, capsys):
+    box = _offset_box(tmp_path, (H0 - HOUR, -300), (H0 + 4 * HOUR, -300))
+    card = tmp_path / "cpap" / "DATALOG"
+    (card / NIGHT / C.FILENAME).write_text("an old companion")
+    (card / "20261128").mkdir()  # no EDF: no document
+    (card / "20260101").mkdir()
+    (card / "20260101" / "20260102_010000_BRP.edf").write_text("x")  # nobody saw it start
+    (card / "notes").mkdir()
+    before = _tree(tmp_path)
+    assert C.main(_argv(tmp_path, box)) == 0
+    out = tmp_path / "out"
+    assert {k: v for k, v in _tree(tmp_path).items() if not k.startswith("out/")} == before
+    doc = json.loads((out / NIGHT / C.FILENAME).read_text())
+    assert (doc["hostZoneMin"], doc["hostZoneSource"]) == (-300, "offset-recorded")
+    assert sorted(p.name for p in out.iterdir()) == ["20260101", NIGHT]
+    assert sorted(p.name for p in (out / NIGHT).iterdir()) == sorted([*EDFS, C.FILENAME])
+    assert os.readlink(out / NIGHT / EDFS[0]) == str(card / NIGHT / EDFS[0])
+    assert json.loads(capsys.readouterr().out) == {
+        "nights": 3,
+        "control": [0, 0],
+        "no document": 1,
+        "refused no-witnessed-session-start": 1,
+        "zone offset-recorded": 1,
+    }
+
+
+def test_the_rig_command_counts_a_refused_ZONE_under_its_reason(tmp_path, capsys):
+    box = _offset_box(tmp_path, (H0 - HOUR, -300))
+    assert C.main(_argv(tmp_path, box)) == 0
+    assert json.loads(capsys.readouterr().out) == {"nights": 1, "control": [0, 0], "refused zone-one-end": 1}
+
+
+def test_the_rig_command_prints_what_the_CONTROL_of_the_vote_found(tmp_path, capsys):
+    """A vote that is off and a night with no evidence give the same refusal, so the report says which."""
+    box = _offset_box(tmp_path)
+    _controlled(tmp_path / "captures")
+    assert C.main(_argv(tmp_path, box)) == 0
+    assert json.loads(capsys.readouterr().out) == {"nights": 1, "control": [1, 0], "refused host-zone-unstated": 1}
+
+
+def test_the_rig_command_holds_a_night_against_the_zone_it_wrote_for_the_night_before(tmp_path, monkeypatch):
+    nights = ("20261126", "20261127")
+    box = _box(tmp_path, nights=nights)
+    seen = []
+
+    def made(night, *a, **k):
+        seen.append(k["prior_zone_min"])
+        return {"deviceZoneMin": -240, "hostZoneMin": 0, "hostZoneSource": "stated"}
+
+    monkeypatch.setattr(C, "night_companion", made)
+    assert C.main(_argv(tmp_path, box)) == 0
+    assert seen == [None, -240]
+
+
+@pytest.mark.parametrize("where", ["cpap/DATALOG/new", "captures/new"])
+def test_the_rig_command_refuses_a_folder_INSIDE_an_input(tmp_path, capsys, where):
+    box = _box(tmp_path)
+    assert C.main(_argv(tmp_path, box, where)) == 2
+    assert "--out lies inside" in capsys.readouterr().err
+    assert not (tmp_path / where).exists()
+
+
+def test_the_rig_command_refuses_an_old_folder_and_each_absent_input(tmp_path, capsys):
+    box = _box(tmp_path)
+    (tmp_path / "out").symlink_to(tmp_path / "nowhere")
+    assert C.main(_argv(tmp_path, box)) == 2
+    assert capsys.readouterr().err == (
+        f"cpap_clock_companion: refused, nothing written: --out {tmp_path / 'out'} exists\n"
+    )
+    gone = (str(tmp_path / "a"), str(tmp_path / "b"), str(tmp_path / "c"), str(tmp_path / "d"))
+    assert C.main(_argv(tmp_path, gone, "new")) == 2
+    err = capsys.readouterr().err
+    want = ("a/DATALOG is not a folder", "c is not a folder", "b is not a file", "d is not a file")
+    assert all(w in err for w in want)
+    assert not (tmp_path / "new").exists()
+
+
+def test_a_companion_of_generation_2_that_stated_no_zone_is_written_again_with_its_offset(tmp_path):
+    """The nights before December hold such a companion. Only a higher generation reaches them."""
+    dest, clock, caps, jrnl = _offset_box(tmp_path, (H0 - HOUR, -300), (H0 + 4 * HOUR, -300))
+    old = {"generation": 2, "edfFiles": 2, "hostZoneMin": None, "hostZoneSource": "absent"}
+    (tmp_path / "cpap" / "DATALOG" / NIGHT / C.FILENAME).write_text(json.dumps(old))
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    assert (_doc_of(dest)["generation"], _doc_of(dest)["hostZoneMin"]) == (3, -300)
+
+
+# ── the survivors of the mutation gate on the offset arms (#8669) ─────────────────────────────────────
+
+
+def test_a_bad_byte_in_the_first_rows_does_not_hide_the_first_stamp(tmp_path):
+    (tmp_path / "f").write_bytes(b"Phone timestamp;x\n2026-10-14T20:00:00.000;\xff\n")
+    assert C.file_first_row_floating_s(str(tmp_path / "f")) == _fl("2026-10-14T20:00:00")
+
+
+def test_the_reach_of_the_vote_INCLUDES_both_of_its_ends(tmp_path):
+    _controlled(tmp_path)
+    _file(tmp_path, T0, -240)
+    _file(tmp_path, T1, -240)
+    assert [t for t, _f in C.OffsetArms(str(tmp_path))._cast(T0, T1)] == [T0, T1]
+
+
+def test_a_file_that_ends_AT_an_end_of_the_therapy_votes_for_that_end(tmp_path):
+    _controlled(tmp_path)
+    for at in (T0, T1 + C.WITNESS_AFTER_S):
+        for _k in range(5):
+            _file(tmp_path, at, -240)
+    assert _answer(tmp_path, day="none") == (-240, None, "offset-voted")
+
+
+def test_a_start_row_ends_the_reach_of_the_vote_BEFORE_the_therapy(tmp_path):
+    """The files before the last start row can sit in another zone. The row is the nearer witness."""
+    _controlled(tmp_path)
+    _start(tmp_path, T0 - 60 * HOUR, -300)
+    _five(tmp_path, T0 - 10 * HOUR, -300)
+    _start(tmp_path, T0 - HOUR, -240)
+    _five(tmp_path, T1 + 5 * HOUR, -240)
+    assert _answer(tmp_path, day="none") == (-240, None, "offset-voted")
+
+
+def test_a_start_row_ends_the_reach_of_the_vote_AFTER_the_therapy(tmp_path):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _start(tmp_path, T1 + 3 * HOUR, -240)
+    _five(tmp_path, T1 + 10 * HOUR, -300)
+    _start(tmp_path, T1 + 60 * HOUR, -300)
+    assert _answer(tmp_path, day="none") == (-240, None, "offset-voted")
+
+
+@pytest.mark.parametrize("row_at,files_at", [(T0 - 2 * HOUR, T0 - HOUR), (T1 + 4 * HOUR, T1 + 3 * HOUR)])
+def test_an_end_with_a_start_row_asks_no_vote_so_the_word_stays_recorded(tmp_path, row_at, files_at):
+    _controlled(tmp_path)
+    _start(tmp_path, row_at, -240)
+    _five(tmp_path, files_at, -240)
+    assert _answer(tmp_path, day="none") == (None, "zone-one-end", "offset-recorded")
+
+
+def test_a_shift_AT_the_witness_after_the_therapy_is_a_clock_seam(tmp_path):
+    _start(tmp_path, T0 - 5 * HOUR, -240)
+    _start(tmp_path, T1 + 3 * HOUR, -240)
+    _log(tmp_path, T1 + 3 * HOUR, -240, "-3600.0")
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-recorded")
+
+
+def test_the_zone_of_a_night_never_asks_the_configured_zone(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(C.nightqc, "night_zone", lambda d, **kw: asked.append((d, kw)) or (None, "absent"))
+    assert C.host_zone_of(str(tmp_path), NIGHT) == (None, "absent")
+    assert asked == [(str(tmp_path / NIGHT_DIR), {"configured": False})]
+
+
+def test_each_night_gets_the_zone_of_the_WRITTEN_nights_and_an_arm_for_its_own_date(tmp_path, monkeypatch):
+    dest, clock, caps, jrnl = _offset_box(tmp_path)
+    prior, arm = [], []
+    monkeypatch.setattr(C, "_prior_zone", lambda folder, nights, n: prior.append((folder, nights, n)))
+    monkeypatch.setattr(C, "night_companion", lambda *_a, **kw: arm.append(kw["offset_arm"].args))
+    assert C.write_companions(dest, clock, caps, jrnl) == 0
+    card = os.path.join(dest, "DATALOG")
+    assert prior == [(card, [NIGHT], NIGHT)]
+    assert arm == [(NIGHT_DIR,)]
+
+
+def test_the_rig_command_counts_EACH_night_and_goes_on_after_one_with_no_document(tmp_path, monkeypatch, capsys):
+    box = _offset_box(tmp_path)
+    docs = {"20261101": None, "20261102": None, "20261103": "zone-one-end", "20261104": "zone-one-end"}
+    monkeypatch.setattr(C, "_nights", lambda _d: [(n, []) for n in docs])
+    made = [(n, w and {"hostZoneMin": None, "reason": None, "hostZoneReason": w}) for n, w in docs.items()]
+    monkeypatch.setattr(C, "_documents", lambda *_a: iter(made))
+    assert C.main(_argv(tmp_path, box)) == 0
+    want = {"nights": 4, "control": [0, 0], "no document": 2, "refused zone-one-end": 2}
+    assert json.loads(capsys.readouterr().out) == want
+
+
+def test_the_rig_command_states_two_refusals_in_one_line(tmp_path, capsys):
+    dest, clock, caps, jrnl = _offset_box(tmp_path)
+    assert C.main(_argv(tmp_path, (dest, str(tmp_path / "x"), caps, str(tmp_path / "y")))) == 2
+    assert capsys.readouterr().err == (
+        f"cpap_clock_companion: refused, nothing written: {tmp_path / 'x'} is not a file; "
+        f"{tmp_path / 'y'} is not a file\n"
+    )
+
+
+@pytest.mark.parametrize("flag", ["--cpap", "--clock", "--journal", "--captures", "--out"])
+def test_the_rig_command_needs_every_argument(tmp_path, capsys, flag):
+    argv = _argv(tmp_path, _offset_box(tmp_path))
+    at = argv.index(flag)
+    with pytest.raises(SystemExit) as stop:
+        C.main(argv[:at] + argv[at + 2 :])
+    assert stop.value.code == 2
+    assert f"the following arguments are required: {flag}\n" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
+def test_the_help_of_the_rig_command_says_what_it_does_and_what_each_argument_is(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    with pytest.raises(SystemExit) as stop:
+        C.main(["--help"])
+    assert stop.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    assert text.startswith("usage: cpap_clock_companion ")
+    for part in (
+        "Write the companion of each night of an ARCHIVE into a NEW folder.",
+        "--cpap CPAP the DATALOG folder: one YYYYMMDD folder per night",
+        "--clock CLOCK AS11CLOCK.csv",
+        "--journal JOURNAL SESSIONDETECT.csv",
+        "--captures CAPTURES the captures folder: one YYYY-MM-DD folder per date",
+        "--out OUT a folder that does not exist yet",
+    ):
+        assert part in text
