@@ -1193,7 +1193,7 @@ function _topReason(pts) {
     top = null;
   pts.forEach(function (p) {
     var why = p.reason || 'no-window-with-a-class';
-    n.set(why, (n.get(why) || 0) + 1);
+    n.set(why, (n.get(why) || 0) + 1); // absence-ok: a tally of windows per reason
   });
   n.forEach(function (count, why) {
     if (top == null || count > n.get(top)) top = why;
