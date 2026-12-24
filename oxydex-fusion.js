@@ -947,7 +947,7 @@ function buildFullMetricsTable(n) {
   // ── Desaturation index ──
   sec('Desaturation Index (ODI)');
   if (n.odi4) {
-    r('ODI-4', _oxyFmt(n.odi4.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi4.rate, true), n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop');
+    r('ODI-4', _oxyFmt(_oxyHeadOdi(n), 1), '/h', '<5', _oxyOdiInk(n, 'ok', 'warn', 'bad'), n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop');
   }
   if (n.odi3) {
     r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi3.rate, true), n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop');
