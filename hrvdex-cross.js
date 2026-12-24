@@ -453,6 +453,7 @@
   const _dsp = () => (global.HRVDex && global.HRVDex._bare) || {};
   const _allNight = (r) => typeof _dsp()._hrvIsAllNight === 'function' && _dsp()._hrvIsAllNight(r);
   const _atRest = (r) => typeof _dsp()._hrvAtRest === 'function' && _dsp()._hrvAtRest(r);
+  const _kindOf = (r) => (typeof _dsp()._hrvStatKind === 'function' ? _dsp()._hrvStatKind(r) : null);
   const METRICS = [
     { id: 'rmssd', label: 'rMSSD', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._rmssd) },
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._sdnn) },
@@ -502,10 +503,53 @@
     const pool = generated ? list : real;
     const allNight = pool.filter(_allNight).length;
     const spot = pool.length - allNight;
-    const rowClass = pool.length ? (allNight >= spot ? 'all-night' : 'spot') : null;
-    const rows = pool.filter((r) => _allNight(r) === (rowClass === 'all-night'));
-    for (const r of pool) if (_allNight(r) !== (rowClass === 'all-night')) reasonOf.set(r, 'other-record-class');
-    return { rows, reasonOf, summary: { rowClass, rowsGiven: list.length, rowsTrended: rows.length, allNightRows: allNight, spotRows: spot, generatedExcluded: list.length - pool.length, generated } };
+    /* THE CLASS IS THE LENGTH AND THE KIND TOGETHER (#24191 D1). A whole-record SDNN and a median of
+       window SDNNs do not belong in one series. The class with more rows wins. On a tie a stated
+       whole-record class wins, then window medians, then a kind that no source states, and the
+       all-night class goes before the spot class. */
+    const KIND_RANK = ['whole-record', 'window-median', null];
+    const classes = [];
+    for (const kind of KIND_RANK)
+      for (const night of [true, false]) {
+        const n = pool.filter((r) => _allNight(r) === night && _kindOf(r) === kind).length;
+        if (n) classes.push({ night, kind, n });
+      }
+    const win = classes.reduce((best, c) => (best && best.n >= c.n ? best : c), /** @type {any} */ (null));
+    const rowClass = win ? (win.night ? 'all-night' : 'spot') : null;
+    const rows = pool.filter((r) => _allNight(r) === win.night && _kindOf(r) === win.kind);
+    for (const r of pool) {
+      if (_allNight(r) !== win.night) reasonOf.set(r, 'other-record-class');
+      else if (_kindOf(r) !== win.kind) reasonOf.set(r, 'other-statistic-kind');
+    }
+    /* A row with no stated length gets the spot treatment, and `spotRows` holds it. Its length is not
+       known to be short, so `unknownSpanRows` counts it too (#24191 D2). */
+    const unknownSpan = pool.filter((r) => !(r && typeof r._spanMin === 'number' && isFinite(r._spanMin))).length;
+    return {
+      rows,
+      reasonOf,
+      summary: {
+        rowClass,
+        statKind: win ? win.kind : null,
+        rowsGiven: list.length,
+        rowsTrended: rows.length,
+        allNightRows: allNight,
+        spotRows: spot,
+        unknownSpanRows: unknownSpan,
+        generatedExcluded: list.length - pool.length,
+        generated
+      }
+    };
+  }
+  /* Why a row of the trended class gives this metric no value. A score that the source rule left out was
+     a value, and a row with no stamp has no hour, so neither one is `no-value` or `not-at-rest`
+     (#24191 D3). */
+  function _importScoreOut(r) {
+    return !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null));
+  }
+  function _absentWhy(id, r) {
+    if (id === 'hrvScore' && _importScoreOut(r)) return 'import-score-excluded';
+    if (id !== 'hrRest' || !r || _v(r._hr) == null) return 'no-value';
+    return _v(r._tMs) == null ? 'no-stamp' : 'not-at-rest';
   }
   function _hrvDroppedCensus(block, items, sel) {
     const rows = block && block.metrics;
@@ -525,7 +569,7 @@
           continue;
         }
         dropped.n++;
-        const why = out || (m.id === 'hrRest' && r && _v(r._hr) != null ? 'not-at-rest' : 'no-value');
+        const why = out || _absentWhy(m.id, r);
         dropped.byReason[why] = (dropped.byReason[why] || 0) + 1; // absence-ok: a tally starts at 0
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
@@ -536,7 +580,7 @@
          `droppedItems.n`, which holds it too. 0 states that the rule looked and left out no score. */
       /* The ingest nulls the score before a row reaches this block, so it leaves `_scoreReason` behind.
          A row that still holds a score beside an import field counts too. */
-      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter((r) => !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null))).length;
+      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter(_importScoreOut).length;
       row.undatedKept = undatedKept;
       row.orderBasis = undatedKept ? 'arrival' : 'date';
     }

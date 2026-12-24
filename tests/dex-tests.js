@@ -2187,6 +2187,140 @@
     });
 
     /* Tern #23085, section 4. Each expected number is worked by hand from the rows below. */
+    group('HRVDex — a PulseDex log row states its length and the kind of its statistic', 'hrvdex-dsp · hrvdex-cross · absence', function (T) {
+      var X = env.HRVCross,
+        H = env.HRVDex,
+        B = H && H._bare;
+      if (!(X && env.CrossNightEnvelope && B && typeof H.parseRows === 'function')) {
+        T.skip('the log row', 'HRVCross, HRVDex or CrossNightEnvelope is not loaded in this lane');
+        return;
+      }
+      var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score,Recording mode,Duration min\n';
+      var line = function (day, time, sdnn, mode, dur, score) {
+        return ['2026-05-' + String(day).padStart(2, '0'), time, 53, 1130, sdnn, 40, score || '', mode, dur].join(',');
+      };
+      var log = function (n, from, time, sdnn, mode, dur, score) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(line(from + i, time, sdnn, mode, dur, score));
+        return H.parseRows(HEAD + out.join('\n'));
+      };
+      // One PulseDex or ECGDex export of a record that starts on `day` at `hour`.
+      var exported = function (day, hour, min, sdnn, more) {
+        return B._envToSeed(
+          Object.assign(
+            {
+              schema: { name: 'ganglior.node-export', node: 'PulseDex' },
+              recording: { startEpochMs: Date.UTC(2026, 4, day, hour), durationMin: min, longRecording: min >= 90, beats: 20000 },
+              hrv: { time: { hr: 53, meanRR: 1130, sdnn: sdnn, rmssd: 40 } }
+            },
+            more || {}
+          )
+        );
+      };
+      var seeds = function (list) {
+        return list.map(function (s) {
+          return B._rowFromSeed(Object.assign({}, s, { tMs: s.tMs != null ? s.tMs : s._tMs }));
+        });
+      };
+      var why = function (b, id) {
+        return JSON.stringify([b.metrics[id].n, b.metrics[id].droppedItems.byReason]);
+      };
+
+      /* D1 · the stated length. */
+      var nights = log(8, 1, '23:00', 60, 'overnight', 480);
+      T.eq('🔴 a log row of 480 min holds its span', nights[0]._spanMin, 480);
+      T.eq('🔴 eight such nights are all at rest', nights.filter(B._hrvAtRest).length, 8);
+      var bn = X.crossNightBlock(nights);
+      T.eq('🔴 the resting HR trend holds the eight nights', why(bn, 'hrRest') + bn.rowSelection.rowClass, '[8,{}]all-night');
+      B.computeDerived(nights);
+      T.eq('🔴 no evening factor moves the rMSSD of a whole night', nights[7].d_rmssd_circ, 40);
+      T.eq('CONTROL · an evening row of 5 min keeps the evening factor', (B.computeDerived((nights = log(2, 1, '23:00', 60, 'spot', 5))), nights[0].d_rmssd_circ > 42), true);
+      T.eq(
+        'a length of 0, a text and an empty cell each state no span',
+        JSON.stringify(
+          [0, 'long', ''].map(function (d) {
+            return log(1, 1, '23:00', 60, 'overnight', d)[0]._spanMin;
+          })
+        ),
+        '[null,null,null]'
+      );
+
+      /* D1 · the kind. */
+      var kind = function (mode) {
+        return B._hrvStatKind(log(1, 1, '07:00', 60, mode, 5)[0]);
+      };
+      T.eq('a long mode writes window medians', kind('overnight') + ' ' + kind('continuous'), 'window-median window-median');
+      T.eq('a short mode writes whole-record values', [kind('spot'), kind('morning'), kind('exercise')].join(' '), 'whole-record whole-record whole-record');
+      T.eq('an unknown mode, or none, states no kind', JSON.stringify([kind('FALSE'), kind('')]), '[null,null]');
+      T.eq('a vendor row is a whole-record row', B._hrvStatKind(H.parseRows(HEAD + line(1, '07:00', 60, '', '', 70))[0]), 'whole-record');
+      var ecg = function (time, long) {
+        return exported(1, 23, 480, 0, {
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: { startEpochMs: Date.UTC(2026, 4, 1, 23), durationMin: 480, longRecording: long },
+          hrv: { time: time }
+        })._statKind;
+      };
+      T.eq('a PulseDex export holds whole-record values', exported(1, 23, 480, 120)._statKind, 'whole-record');
+      T.eq('an ECGDex export with both whole-record values', ecg({ sdnn: 60, rmssd: 40, wholeRecordSDNN: 120, wholeRecordRMSSD: 45 }, true), 'whole-record');
+      T.eq('an ECGDex long record with display values only', ecg({ sdnn: 60, rmssd: 40 }, true), 'window-median');
+      T.eq('one value of each kind, or an unstated length, states no kind', JSON.stringify([ecg({ sdnn: 60, rmssd: 40, wholeRecordRMSSD: 45 }, true), ecg({ sdnn: 60, rmssd: 40 })]), '[null,null]');
+
+      /* One trend holds one kind, and a night that comes by both roads counts once. */
+      var both = [];
+      B._hrvMergeRows(both, log(7, 1, '23:00', 60, 'overnight', 480));
+      var exp7 = [];
+      for (var i = 0; i < 7; i++) exp7.push(exported(1 + i, 23, 480, 120));
+      B._hrvMergeRows(both, seeds(exp7));
+      var bb = X.crossNightBlock(both);
+      T.eq('🔴 seven nights by the log and by the export count seven times, on the whole-record kind', why(bb, 'sdnn') + bb.rowSelection.statKind, '[7,{"other-statistic-kind":7}]whole-record');
+      T.eq('🔴 the mean is the whole-record SDNN and not a mix of 60 and 120', bb.metrics.sdnn.central.mean, 120);
+      var more = X.crossNightBlock(log(8, 8, '23:00', 60, 'overnight', 480).concat(seeds(exp7)));
+      T.eq('with more log nights the window medians stand', why(more, 'sdnn') + more.rowSelection.statKind, '[8,{"other-statistic-kind":7}]window-median');
+      T.eq('a spot row beside them leaves for its class first', why(X.crossNightBlock(seeds(exp7).concat(log(2, 20, '07:00', 50, 'spot', 5))), 'sdnn'), '[7,{"other-record-class":2}]');
+      var mixed = log(3, 1, '23:00', 60, 'overnight', 480).concat(seeds([exported(4, 23, 480, 120)]));
+      T.eq('🔴 a rolling window of a whole-record night holds no window median', B._dayWindow(mixed, 3, 7).length + ' ' + B._dayWindow(mixed, 2, 7).length, '1 3');
+      var spotBoth = [];
+      B._hrvMergeRows(spotBoth, log(1, 1, '07:00', 60, 'spot', 5));
+      T.eq('a short reading by both roads is one row', JSON.stringify(B._hrvMergeRows(spotBoth, seeds([exported(1, 7, 5, 60)]))), '{"added":0,"dup":1,"replaced":0}');
+
+      /* A row stored before the parser read the length. */
+      var line480 = function () {
+        return log(1, 1, '23:00', 60, 'overnight', 480);
+      };
+      var old = line480();
+      old[0]._spanMin = null;
+      old[0]._statKind = null;
+      T.eq('🔴 the same log read again adds no twin of a stored row', JSON.stringify(B._hrvMergeRows(old, line480())), '{"added":0,"dup":1,"replaced":0}');
+      T.eq('🔴 and the stored row gets its length and its kind', old.length + ' ' + old[0]._spanMin + ' ' + old[0]._statKind, '1 480 window-median');
+      var stale = line480();
+      stale[0]._spanMin = null;
+      var fresh = line480();
+      B._hrvMergeRows(fresh, stale);
+      T.eq('the other order keeps one row with its length', fresh.length + ' ' + fresh[0]._spanMin, '1 480');
+      var five = line480();
+      five[0]._spanMin = 5;
+      T.eq('two stated lengths are two measurements', B._hrvMergeRows(line480(), five).added, 1);
+      T.eq('the kind goes through storage', B._rowFromSeed(B._seedFromRow(line480()[0]))._statKind, 'window-median');
+
+      /* D2 and D3. */
+      var vendor = H.parseRows(
+        HEAD +
+          [1, 2, 3]
+            .map(function (d) {
+              return line(d, '07:00', 50, '', '', 70);
+            })
+            .join('\n')
+      );
+      T.eq('🔴 the block counts the rows that state no length', X.crossNightBlock(vendor).rowSelection.unknownSpanRows, 3);
+      T.eq('and it counts none when each row states one', bn.rowSelection.unknownSpanRows, 0);
+      var refused = X.crossNightBlock(vendor.concat(log(2, 10, '07:00', 50, 'spot', 5, 71)));
+      T.eq('🔴 a refused import score has its own reason', why(refused, 'hrvScore') + refused.metrics.hrvScore.importScoresExcluded, '[3,{"import-score-excluded":2}]2');
+      T.eq('CONTROL · an import row that held no score has no value', why(X.crossNightBlock(vendor.concat(log(2, 10, '07:00', 50, 'spot', 5))), 'hrvScore'), '[3,{"no-value":2}]');
+      var bare = { _hr: 60, _sdnn: 50, _rmssd: 40, _tMs: null, _date: null };
+      T.eq('🔴 a row with no stamp is not called a row that was not at rest', why(X.crossNightBlock([bare, bare]), 'hrRest'), '[0,{"no-stamp":2}]');
+      T.eq('a row with no stamp and no HR has no value', why(X.crossNightBlock([Object.assign({}, bare, { _hr: null }), bare]), 'hrRest'), '[0,{"no-value":1,"no-stamp":1}]');
+    });
+
     group('HRVDex cross block — one record class, readings at rest, no generated rows', 'hrvdex-cross · row selection', function (T) {
       var X = env.HRVCross;
       if (!(X && env.CrossNightEnvelope && env.HRVDex && env.HRVDex._bare)) {
@@ -2217,7 +2351,7 @@
       T.eq(
         '1 · the block names the class and counts both',
         JSON.stringify(b1.rowSelection),
-        '{"rowClass":"spot","rowsGiven":15,"rowsTrended":8,"allNightRows":7,"spotRows":8,"generatedExcluded":0,"generated":false}'
+        '{"rowClass":"spot","statKind":null,"rowsGiven":15,"rowsTrended":8,"allNightRows":7,"spotRows":8,"unknownSpanRows":0,"generatedExcluded":0,"generated":false}'
       );
       var b2 = X.crossNightBlock(many(7, 0, 7, 60, 50, spot).concat(many(7, 7, 22, 55, 120, night)));
       T.eq('1 · on a tie the all-night class stands', facts(b2, 'sdnn') + b2.rowSelection.rowClass, '[7,120,7,{"other-record-class":7}]all-night');

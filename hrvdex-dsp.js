@@ -140,18 +140,20 @@
      ONE CLASS OF ROW IN ONE WINDOW (#18900). SDNN grows with the record length (Task Force 1996,
      10.1161/01.CIR.93.5.1043), so an 8 h row and a 5-minute row are different measurement units.
      A window anchored on a spot row holds spot rows, and one anchored on an all-night row holds
-     all-night rows. Each count beside a value then counts that class. */
+     all-night rows. Each count beside a value then counts that class. The kind of the statistic is a
+     part of the class (#24191 D1): a window median never joins a window of whole-record values. */
   function _dayWindow(arr, i, days, carries) {
     const out = [];
     const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
     const allNight = _hrvIsAllNight(arr[i]);
+    const kind = _hrvStatKind(arr[i]);
     const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
       if (!isFinite(t)) continue;
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
-      if (_hrvIsAllNight(arr[j]) !== allNight) continue;
+      if (_hrvIsAllNight(arr[j]) !== allNight || _hrvStatKind(arr[j]) !== kind) continue;
       const k = utcDayKey(t);
       const slot = kept.get(k);
       if (!slot) {
@@ -474,6 +476,11 @@
         r._upNode = 'PulseDex';
         r._upReason = 'upstream-emitted-no-validity';
         if (r._hrv != null) r._scoreReason = HRV_SCORE_REASONS[0];
+        /* THE ROW STATES ITS LENGTH (#24191 D1). Without it a night of 480 min from 23:00 read as an
+           evening spot reading: the evening factor moved its rMSSD, and it left the resting HR trend. */
+        const _durMin = numOrNull(r['Duration min']);
+        r._spanMin = _durMin != null && _durMin > 0 ? _durMin : null;
+        r._statKind = _hrvLogStatKind(r['Recording mode']);
         HRV_VENDOR_ONLY.concat('_hrv').forEach((k) => {
           r[k] = null;
         });
@@ -587,7 +594,7 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead', '_statKind'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -597,6 +604,24 @@
      envelope import) write this reason where they null the score, and `hrvdex-cross.js` counts it. The
      null alone cannot be counted: a row that never held a score reads the same (#20370 S1). */
   const HRV_SCORE_REASONS = ['score-source-not-vendor'];
+  /* PRE-STATED AND CLOSED, THE KIND OF THE STATISTIC (#24191 D1). An SDNN of a whole night and the median
+     of its 5-minute windows are two different quantities, so one trend holds one kind. The PulseDex log
+     writes window medians for `overnight` and `continuous`, and whole-record values for its other
+     modes (`pulsedex-render.js` `wtRowObj`). `null` means that the source does not state the kind. */
+  const HRV_STAT_KINDS = ['whole-record', 'window-median'];
+  const HRV_LOG_MODE_KIND = { overnight: 'window-median', continuous: 'window-median', spot: 'whole-record', morning: 'whole-record', exercise: 'whole-record' };
+  function _hrvLogStatKind(mode) {
+    const k = String(mode || '')
+      .trim()
+      .toLowerCase();
+    return Object.prototype.hasOwnProperty.call(HRV_LOG_MODE_KIND, k) ? HRV_LOG_MODE_KIND[k] : null;
+  }
+  // A vendor row gives one value over its whole reading, and a stored vendor row holds no mark for it.
+  function _hrvStatKind(row) {
+    if (!row) return null;
+    if (HRV_STAT_KINDS.indexOf(row._statKind) >= 0) return row._statKind;
+    return _hrvVendorRow(row) ? 'whole-record' : null;
+  }
   /* A row persisted before provenance travelled cannot say whether its upstream annotated anything.
      `'no-upstream-export'` would assert it came from a summary table, which is a claim about a file
      nobody read; this fourth term claims nothing (§∅). */
@@ -643,21 +668,10 @@
   // value-duplicates collapse ("skip if the values of the measurement are duplicate").
   // HS-2 (Tern batch 155 D1, D3): a re-encoded copy of one morning (`09:00` against `09:00:07`) keyed
   // on the full `_tMs` became a second row, and the baseline counted it twice. The minute key
-  // collapses it. `_spanMin` joins the key, so a spot row never hides a whole-night row that shares
-  // its minute and its values.
+  // collapses it. The span is not in the key: `_hrvSameSpan` compares it, so a spot row never hides a
+  // whole-night row that shares its minute and its values.
   function _hrvMeasuredSig(r) {
-    return [
-      Math.floor(r._tMs / 60000),
-      _hrvNum(r._spanMin),
-      _hrvNum(r._hr),
-      _hrvNum(r._meanRR),
-      _hrvNum(r._sdnn),
-      _hrvNum(r._rmssd),
-      _hrvNum(r._pnn50),
-      _hrvNum(r._hf),
-      _hrvNum(r._lf),
-      _hrvNum(r._vlf)
-    ].join('|');
+    return [Math.floor(r._tMs / 60000), _hrvNum(r._hr), _hrvNum(r._meanRR), _hrvNum(r._sdnn), _hrvNum(r._rmssd), _hrvNum(r._pnn50), _hrvNum(r._hf), _hrvNum(r._lf), _hrvNum(r._vlf)].join('|');
   }
   function _hrvSig(r) {
     return _hrvMeasuredSig(r) + '|' + _hrvNum(r._stress);
@@ -668,13 +682,29 @@
      its rMSSD gives its score away. The span and the eight metrics count, and the minute does not. Three is our
      own choice: one or two values can be equal by chance. */
   const HRV_TWIN_MIN_VALUES = 3;
-  function _hrvTwinEvidence(r) {
-    return [r._spanMin, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >= HRV_TWIN_MIN_VALUES;
+  function _hrvTwinEvidence(r, x) {
+    return (
+      [_hrvNum(r._spanMin) === _hrvNum(x._spanMin) ? r._spanMin : null, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >=
+      HRV_TWIN_MIN_VALUES
+    );
   }
   // The writer of a row, or null when the row was stored before provenance travelled.
   function _hrvSource(r) {
     if (r._upNode != null) return r._upNode;
     return r._upReason === 'no-upstream-export' ? 'vendor' : null;
+  }
+  /* Two rows of one measurement have one span. The one exception is a PulseDex log row that was stored
+     before the parser read `Duration min`: it states no span, and the same line read again does. So an
+     absent span matches a stated span when the row with the span is a PulseDex row and the other names
+     PulseDex or no node. */
+  function _hrvSameSpan(a, b) {
+    const sa = _hrvNum(a._spanMin);
+    const sb = _hrvNum(b._spanMin);
+    if (sa === sb) return true;
+    if (sa !== '' && sb !== '') return false;
+    const stated = sa !== '' ? a : b;
+    const silent = sa !== '' ? b : a;
+    return stated._upNode === 'PulseDex' && (silent._upNode === 'PulseDex' || silent._upNode == null);
   }
   /* Merges `add` into `rows` in place, and skips a row that is already there. A PulseDex row of a
      Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
@@ -696,24 +726,24 @@
     const out = { added: 0, dup: 0, replaced: 0 };
     add.forEach((r) => {
       const group = groupOf(r);
-      const enough = _hrvTwinEvidence(r);
+      const enough = (x) => _hrvTwinEvidence(r, x);
       const sig = _hrvSig(r);
       const from = _hrvSource(r);
       /* A marked vendor row is no old PulseDex row, so a row of a known node is not its duplicate. */
       const bothStay = (x) => (r._vendorRead === true && x._upNode != null) || (x._vendorRead === true && r._upNode != null);
       const isDup = (x) => {
-        if (bothStay(x)) return false;
-        if (enough && r._upNode == null && x._upNode === 'PulseDex') return true;
+        if (bothStay(x) || !_hrvSameSpan(x, r)) return false;
+        if (enough(x) && r._upNode == null && x._upNode === 'PulseDex') return true;
         if (_hrvSig(x) !== sig) return false;
         const other = _hrvSource(x);
-        return enough || from == null || other == null || from === other;
+        return enough(x) || from == null || other == null || from === other;
       };
-      if (enough && r._upNode === 'PulseDex') {
-        const old = group.find((x) => x._upNode == null && !bothStay(x));
+      if (r._upNode === 'PulseDex') {
+        const old = group.find((x) => x._upNode == null && !bothStay(x) && _hrvSameSpan(x, r) && enough(x));
         if (old) {
           group.splice(group.indexOf(old), 1);
           const at = rows.indexOf(old);
-          if (group.some((x) => x._upNode != null && _hrvSig(x) === sig)) rows.splice(at, 1);
+          if (group.some((x) => x._upNode != null && _hrvSameSpan(x, r) && _hrvSig(x) === sig)) rows.splice(at, 1);
           else {
             rows[at] = r;
             group.push(r);
@@ -726,6 +756,11 @@
       if (twin) {
         // The vendor file shows again that a row stored before the mark holds the vendor's own score.
         if (r._vendorRead === true && twin._hrv === r._hrv && _hrvSig(twin) === sig) twin._vendorRead = true;
+        // The same line read again gives a stored row the span and the kind that it did not hold.
+        if (twin._upNode === 'PulseDex' && r._upNode === 'PulseDex') {
+          if (twin._spanMin == null && r._spanMin != null) twin._spanMin = r._spanMin;
+          if (twin._statKind == null && r._statKind != null) twin._statKind = r._statKind;
+        }
         out.dup++;
         return;
       }
@@ -1092,6 +1127,13 @@
        states a short record (`recording.longRecording === false`), where its display values ARE
        whole-record. An unstated length is not a short record. */
     const usesWholeRmssd = tm.wholeRecordRMSSD != null;
+    /* WHICH KIND DO THE SDNN AND THE rMSSD OF THIS ROW HOLD (#24191 D1)? PulseDex publishes whole-record
+       values in `hrv.time`. ECGDex publishes window medians there for a long record, and the whole-record
+       values beside them. A record that says it is short has one window, so its values are whole-record.
+       A row that takes one of each, or a long record of unknown length, does not state its kind. */
+    const _wholeSd = tm.wholeRecordSDNN != null;
+    const statKind =
+      upNode === 'PulseDex' || rec.longRecording === false || (usesWholeRmssd && _wholeSd) ? 'whole-record' : rec.longRecording === true && !usesWholeRmssd && !_wholeSd ? 'window-median' : null;
     const upPnn50 = notNegativeOrNull(n(tm.pnn50));
     const pnn50Mixed = upPnn50 != null && usesWholeRmssd && rec.longRecording !== false;
     /* ∅ — THE ARTEFACT SHARE TRAVELS AS AN ANNOTATION (B2). `quality.analyzablePct` is the share of
@@ -1104,6 +1146,7 @@
       offsetMin: rec.offsetMin == null ? null : rec.offsetMin,
       _spanMin: spanMin,
       _spanReason: spanMin == null ? spanReason : null,
+      _statKind: statKind,
       _upNode: upNode,
       _upValidity: upV,
       _upReason: upV ? null : 'upstream-emitted-no-validity',
@@ -2481,6 +2524,8 @@
     ingestGangliorJSON,
     computeDerived,
     _hrvIsAllNight,
+    _hrvStatKind,
+    HRV_STAT_KINDS,
     _hrvAtRest,
     mean,
     std,
