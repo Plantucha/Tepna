@@ -382,8 +382,6 @@
       });
     return settle(leg, why === 'no-respiratory-effort' ? 'strap-still' : 'no-shared-time');
   }
-  /* A leg that comes from beats. `got` is `{ files, runs, seams }`: the files read, the beats of each, the clock steps.
-     Its windows are the windows of the strap, and the grid fills each place where the strap has none. */
   // did a recording find a beat in the window from `a`? A beat that is not clean counts, because the sensor recorded
   function beatIn(runs, a) {
     return runs.some(function (r) {
@@ -391,6 +389,8 @@
       return i < r.t.length && r.t[i] < a + WIN;
     });
   }
+  /* A leg that comes from beats. `got` is `{ files, runs, seams }`: the files read, the beats of each, the clock steps.
+     Its windows are the windows of the strap, and the grid fills each place where the strap has none. */
   function beatLeg(leg, runs, got, strap) {
     if (!got || !got.files) leg.reason = 'no-signal-file';
     else if (got.seams || got.runs.some(pick('back'))) leg.reason = 'clock-seam';
