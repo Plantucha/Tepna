@@ -141,7 +141,11 @@ def test_stream_minutes_zero_IS_a_measurement_unlike_therapy_None():
     assert W.stream_minutes([]) == 0.0
     assert W.stream_minutes([(1, 60.0)]) == 1.0  # the 08-27 one-record file
     assert W.stream_minutes([(315, 60.0), (233, 60.0)]) == 548.0
-    assert W.stream_minutes([(0, 60.0), ("x", "y"), None]) == 0.0
+    assert W.stream_minutes([(0, 60.0)]) == 0.0
+    # …and a file that EXISTS and could not be read takes that evidence away (Tern #23140). It takes
+    # nothing from minutes that were read.
+    assert W.stream_minutes([(0, 60.0), ("x", "y"), None]) is None
+    assert W.stream_minutes([(1, 60.0), ("x", "y"), None]) == 1.0
 
 
 def test_a_DUPLICATE_or_out_of_order_stamp_covers_no_time():
@@ -324,7 +328,7 @@ def test_COVER_IS_A_FRACTION_NOT_AN_UNBOUNDED_RATIO():
 
 def test_the_detail_line_NAMES_THE_WINDOW_its_two_halves_were_summed_over():
     """2026-09-28: the line read "the live stream covered 775 of 776 therapy min (99.8 %)" beside a
-    6.75 h EDF. 776 min is 12.9 h — roughly two nights — and THE NUMBER WAS RIGHT: `capture.py` scopes
+    6.75 h EDF. 776 min is 12.9 h — roughly two nights — and THE NUMBER WAS RIGHT: `capture.py` then scoped
     both halves to the night ±1 day precisely so numerator and denominator describe the same stretch,
     mirroring the EDF walk over DATALOG/<d-1|d0|d+1>. Only the label claimed otherwise, and a reader
     comparing it against one night could not tell a correct ratio from a broken counter."""

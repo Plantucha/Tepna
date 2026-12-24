@@ -6,9 +6,14 @@
 # fixtures that meant "a whole EDF of N records" build one here: one signal of one sample per record.
 
 
-def edf_head(n_records: int, record_s: float, body: int | None = None) -> bytes:
-    """Main header, one signal header and `n_records` records of 2 bytes. `body` overrides the body."""
+def edf_head(n_records: int, record_s: float, body: int | None = None, start: str = "") -> bytes:
+    """Main header, one signal header and `n_records` records of 2 bytes. `body` overrides the body.
+
+    `start` is `YYYYMMDD_HHMMSS`; without it the stamp stays blank, as in a header that states no start."""
     h = bytearray(b" " * 512)
+    if start:
+        stamp = f"{start[6:8]}.{start[4:6]}.{start[2:4]}{start[9:11]}.{start[11:13]}.{start[13:15]}"
+        h[168:184] = stamp.encode()
     h[184:192] = b"512     "
     h[236:244] = f"{n_records:<8d}".encode()
     h[244:252] = f"{record_s:<8g}".encode()

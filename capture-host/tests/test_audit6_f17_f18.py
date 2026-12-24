@@ -79,8 +79,8 @@ def test_F18_the_SAME_journal_and_record_DO_relabel_the_night_the_record_describ
 
 
 def test_F18_the_night_WINDOW_alone_is_not_the_gate_a_key_inside_it_must_still_be_an_onset(tmp_path):
-    """`_night_window_ms` spans d-1..d+1 — three days — so a window check alone would admit far more
-    than the session. A key inside tonight's window that matches no observed Therapy onset (here: an
+    """`_night_window_ms` spans 24 hours, noon to noon, so a window check alone would admit more than
+    the session. A key inside tonight's window that matches no observed Therapy onset (here: an
     hour into 09-01's run, i.e. a session the loop never keyed) must not count."""
     onsets = _week_of_nights(tmp_path)
     since, until = capture._night_window_ms("2026-09-01")
@@ -91,14 +91,16 @@ def test_F18_the_night_WINDOW_alone_is_not_the_gate_a_key_inside_it_must_still_b
     assert got["state"] == W.NEVER_STARTED, got
 
 
-def test_F18_the_ADJACENT_night_is_admitted_because_the_figures_sum_it(tmp_path):
-    """Not a leak: the d-1..d+1 window mirrors the EDF folder walk (the AS11's date runs ~21 min
-    ahead of the host), so judged for 08-30 the therapy figure INCLUDES 08-29 23:00's session, and a
-    record keyed to that session explains part of the absent stream those figures report."""
+def test_F18_the_NIGHT_BEFORE_is_not_admitted_because_the_figures_do_not_hold_it(tmp_path):
+    """The window was the night +/- one day, so the figures of 08-30 held the session of 08-29 and its
+    record explained part of them. Noon to noon holds one session, and a record of the night before
+    explains nothing in it (board #23121)."""
     onsets = _week_of_nights(tmp_path)
     capture._cpap_autostart_save(str(tmp_path), onsets["2026-08-29"], attempts=3, last_error="old")
     got = capture._cpap_stream_watch_row({}, str(tmp_path), "2026-08-30")
-    assert got["state"] == W.AUTOSTART_FAILED and got["therapy_min"] > 700, got
+    assert got["state"] == W.NEVER_STARTED and got["therapy_min"] == 360.0, got
+    same = capture._cpap_stream_watch_row({}, str(tmp_path), "2026-08-29")
+    assert same["state"] == W.AUTOSTART_FAILED and same["attempts"] == 3, "control: its own night"
 
 
 def test_F18_a_LIVE_key_lags_the_sighting_by_one_poll_and_still_matches(tmp_path):
@@ -253,7 +255,7 @@ def test_F17_the_watchdog_and_the_inventory_read_the_SAME_resolved_edf_dir(tmp_p
     _journal(box, _therapy_run(t0))
     edf = box / "captures" / "cpap-ble" / "DATALOG" / "20260829" / "a_BRP.edf"
     edf.parent.mkdir(parents=True)
-    edf.write_bytes(edf_head(720 * 30, 1))
+    edf.write_bytes(edf_head(720 * 30, 1, start="20260829_230000"))
     cfg = {"cpap": {"ble_stream": {"edf_dir": "captures/cpap-ble"}}}
     got = capture._cpap_stream_watch_row(cfg, str(box), "2026-08-29")
     assert got["state"] not in (W.NEVER_STARTED, W.UNKNOWN), got

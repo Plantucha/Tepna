@@ -436,3 +436,64 @@ def test_THE_REQUESTED_DEADLINE_IS_THE_ONE_HANDED_TO_THE_HELPER(monkeypatch):
     asyncio.run(U._run("join", ["x"], stdin_text="psk\n", timeout=U.JOIN_TIMEOUT))
     assert got["timeout"] == U.JOIN_TIMEOUT
     assert got["stdin"] == b"psk\n", "the PSK travels on stdin, never in argv"
+
+
+# ── a name is bytes (#23182) ──────────────────────────────────────────────────────────────────────
+CAFE_TEXT, CAFE_HEX = r"Caf\xc3\xa9", "Café".encode().hex()
+
+
+def test_A_JOIN_FROM_THE_LIST_SENDS_THE_NAME_ITSELF_AND_ITS_OWN_KEY():
+    r = Recorder()
+    out = asyncio.run(U.join(CAFE_TEXT, PW, runner=r, ssid_hex=CAFE_HEX))
+    assert out["ok"] is True and out["ssid"] == CAFE_TEXT
+    assert r.calls[0]["args"] == [CAFE_TEXT, CAFE_HEX]
+    assert r.calls[0]["stdin"] == W.derive_psk("Café", PW) + "\n"
+
+
+def test_A_PLAIN_NAME_GOES_AS_ONE_ARGUMENT_WITH_OR_WITHOUT_ITS_HEX():
+    # The helper is root-owned, so a merge does not replace it. An old one reads only this argument.
+    for h in (None, SSID.encode().hex()):
+        r = Recorder()
+        asyncio.run(U.join(SSID, PW, runner=r, ssid_hex=h))
+        assert r.calls[0]["args"] == [SSID] and r.calls[0]["stdin"] == PSK + "\n"
+
+
+def test_A_REFUSED_NAME_REACHES_NO_HELPER_AND_NO_FILE(tmp_path):
+    r = Recorder()
+    out = asyncio.run(U.join('a"\nkey_mgmt=NONE', PW, runner=r))
+    assert out == {"ok": False, "error": "that network name cannot be written safely"} and r.calls == []
+    with pytest.raises(ValueError, match="not readable"):
+        U.save_network(str(tmp_path), SSID, PW, ssid_hex="zz")
+    assert U.load_saved(str(tmp_path)) is None
+
+
+def test_THE_REJOIN_AFTER_A_HARVEST_USES_THE_NAME_ITSELF(tmp_path):
+    U.save_network(str(tmp_path), CAFE_TEXT, PW, ssid_hex=CAFE_HEX)
+    r = Recorder()
+    ok, _detail = asyncio.run(U.resume_after_harvest(str(tmp_path), True, True, runner=r))
+    assert ok is True
+    assert r.calls[0]["args"] == [CAFE_TEXT, CAFE_HEX]
+    assert r.calls[0]["stdin"] == W.derive_psk("Café", PW) + "\n"
+
+
+def test_A_SAVED_FILE_FROM_BEFORE_THE_HEX_FORM_STILL_REJOINS(tmp_path):
+    (tmp_path / "wifi-uplink.json").write_text(json.dumps({"ssid": SSID, "security": W.SECURED, "psk": PSK}))
+    r = Recorder()
+    assert asyncio.run(U.resume_after_harvest(str(tmp_path), True, True, runner=r))[0] is True
+    assert r.calls[0]["args"] == [SSID]
+    assert U.saved_for(str(tmp_path), SSID, SSID.encode().hex())["psk"] == PSK
+
+
+def test_THE_SAVED_NETWORK_IS_FOUND_BY_ITS_BYTES(tmp_path):
+    root = str(tmp_path)
+    assert U.saved_for(root, SSID) is None
+    U.save_network(root, CAFE_TEXT, PW, ssid_hex=CAFE_HEX)
+    assert U.saved_for(root, CAFE_TEXT, CAFE_HEX)["ssid_hex"] == CAFE_HEX
+    assert U.saved_for(root, "Café")["ssid_hex"] == CAFE_HEX
+    assert U.saved_for(root, CAFE_TEXT) is None, "the same text typed is another network"
+    assert U.saved_for(root, "a\nb") is None
+
+
+def test_A_REFUSED_NAME_NEVER_MATCHES_A_SAVED_NAME_THAT_IS_REFUSED_TOO(tmp_path):
+    (tmp_path / "wifi-uplink.json").write_text(json.dumps({"ssid": "a\nb", "psk": PSK}))
+    assert U.saved_for(str(tmp_path), "c\nd") is None

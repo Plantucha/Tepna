@@ -2952,8 +2952,9 @@ async function testStorage(btn){
 // Sidebar pill — visible in EVERY view, because the two states that lose data (target not ready,
 // retention held) are exactly the ones nobody goes looking for.
 // RADIO DISTRESS — the worst device's verdict, because the question a glance asks is "is any link
-// in trouble", not "what is the mean". A device with no baseline yet reports UNKNOWN and is counted
-// as neither ok nor bad: an unmeasured radio is not a calm one.
+// in trouble", not "what is the mean". A device with no baseline yet, or with a link that was down for
+// the whole hour (`reason: "link-down"`), reports UNKNOWN and is counted as neither ok nor bad: an
+// unmeasured radio is not a calm one.
 // AUTO-PULL EVIDENCE. Absent until one has fired — never a green "idle", because "no pull yet
 // tonight" and "the trigger is broken" are the two states this exists to tell apart, and a card that
 // looks the same in both would answer neither.
@@ -3017,6 +3018,7 @@ function renderRadioDistress(rd, adapterV, switches){
   pill.className = 'data-pill ' + cls;
   txt.textContent = av && av.state === 'distressed' ? `Radio distress · ADAPTER (${(av.distressed || []).join(', ')})`
                   : st === 'distressed' ? `Radio distress · ${worst.n}`
+                  : st === 'unknown' && worst.v.reason === 'link-down' ? `Radio: link down · ${worst.n}`
                   : st === 'unknown' ? 'Radio — no baseline yet'
                   : `Radio ok · ${names.length} link${names.length === 1 ? '' : 's'}`;
   // The NUMBERS, not just the verdict: a band without the observation it judged is unreadable.
@@ -3296,7 +3298,9 @@ function renderStoragePill(st){
   pill.className = 'data-pill ' + cls; txt.textContent = label;
   $('#storeFree').textContent = st.free_pct!=null ? `${st.free_pct}% free · keep ${st.keep_nights}` : '';
   const a = (STATE&&STATE.archive)||null;
-  $('#storeTarget').textContent = held ? 'nothing confirmed off-box' : (a&&a.last ? `last off-box: ${a.last}` : '');
+  const notCopied = Object.keys((a&&a.failed)||{});  // each night or tree that the last round did not copy
+  $('#storeTarget').textContent = (held ? 'nothing confirmed off-box' : (a&&a.last ? `last off-box: ${a.last}` : ''))
+    + (notCopied.length ? ` · not copied: ${notCopied.join(', ')}` : '');
   const b = $('#navStoreN');
   if(b){ b.style.display = held ? '' : 'none'; b.textContent = held; }
 }
@@ -3335,7 +3339,7 @@ function cpapStatusLabel(c){
 // `^function NAME\(.*?\n` and runs them under node, so a multi-line body would be extracted
 // TRUNCATED and the test would evaluate a fragment. Kept on one line so the real shipped code is what
 // gets executed.
-function cpapFaultSentence(c){ const m = {'key-rejected': 'the machine answered but refused our pairing key — re-pair the AS11'}; return (c && m[c.fault_kind]) || ''; }
+function cpapFaultSentence(c){ const m = {'key-rejected': 'the machine answered but refused our pairing key — re-pair the AS11', 'read-refused': 'the machine answered but did not give its state — the pairing key is good'}; return (c && m[c.fault_kind]) || ''; }
 
 // CPAP harvest card. Hidden entirely unless the poller is enabled — an always-visible "—" invites the
 // reading that the harvest ran and found nothing, which is the exact failure this card exists to expose.
@@ -5992,6 +5996,7 @@ async function wifiScan(btn){
     st.textContent = r.networks.length + ' found';
     $('#wifiList').innerHTML = r.networks.map(n =>
       '<div class="clk-row" style="cursor:pointer" data-wifi-ssid="' + esc(n.ssid) + '"' +
+      ' data-wifi-hex="' + esc(n.ssid_hex) + '"' +
       ' data-wifi-sec="' + esc(n.security) + '">' +
       '<span class="clk-lab">' + wifiSignalBars(n.signal) + ' ' +
       (n.security === 'open' ? '<span title="open network — no password, and anyone nearby can read the traffic">🔓</span>' : '🔒') +
@@ -6000,8 +6005,9 @@ async function wifiScan(btn){
   finally{ btn.disabled = false; }
 }
 
-function wifiSelect(ssid, security){
-  wifiPick = {ssid, security};
+function wifiSelect(ssid, security, ssidHex){
+  // `ssid` is the text to show. `ssidHex` is the name itself: a name can hold a byte that no text shows.
+  wifiPick = {ssid, security, ssidHex};
   $('#wifiJoinSsid').textContent = ssid;
   $('#wifiJoin').hidden = false;
   const pw = $('#wifiPass');
@@ -6017,7 +6023,7 @@ async function wifiConnect(btn){
   if(!wifiPick) return;
   const st = $('#wifiState'); st.textContent = 'connecting…'; btn.disabled = true;
   try{
-    const body = {ssid: wifiPick.ssid, security: wifiPick.security, remember: true};
+    const body = {ssid: wifiPick.ssid, ssid_hex: wifiPick.ssidHex, security: wifiPick.security, remember: true};
     const typed = $('#wifiPass').value;
     // Send the typed password, or NOTHING to mean "use the key you already hold". Posting an empty
     // string instead would read as a real (and invalid) passphrase and fail the reconnect.
@@ -6033,7 +6039,8 @@ async function wifiConnect(btn){
 
 document.addEventListener('click', (e)=>{
   const row = e.target.closest('[data-wifi-ssid]');
-  if(row) wifiSelect(row.getAttribute('data-wifi-ssid'), row.getAttribute('data-wifi-sec'));
+  if(row) wifiSelect(row.getAttribute('data-wifi-ssid'), row.getAttribute('data-wifi-sec'),
+                         row.getAttribute('data-wifi-hex'));
 });
 $('#wifiScanBtn').addEventListener('click', function(){ wifiScan(this); });
 $('#wifiConnectBtn').addEventListener('click', function(){ wifiConnect(this); });

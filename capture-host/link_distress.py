@@ -26,12 +26,13 @@
 #     throwaway script that coerced "" to 0 with an `isdigit()` fallback and duly reported "no
 #     drops" from a column that says nothing. Not usable here, not proposed. Both columns were
 #     RETIRED from the writer on 2026-11-30 (`writers.RETIRED_LINK_COLUMNS`), which removes the trap
-#     from new files and from none of the archived ones — `night_rates` below therefore reads EVERY
+#     from new files and from none of the archived ones — `link_counts` below therefore reads EVERY
 #     column by header name, and a file that still declares the pair parses here unchanged.
 
 from __future__ import annotations
 
 import datetime as _dt
+import itertools
 import math
 import re
 import statistics
@@ -40,12 +41,14 @@ __all__ = [
     "OK",
     "DISTRESSED",
     "UNKNOWN",
+    "LINK_DOWN",
     "FLOOR_PER_H",
     "BASELINE_MULT",
     "HYSTERESIS_S",
     "MIN_BASELINE_NIGHTS",
     "baseline_median",
     "band_for",
+    "counter_growth",
     "assess",
     "switch_event",
 ]
@@ -53,6 +56,7 @@ __all__ = [
 OK = "ok"
 DISTRESSED = "distressed"
 UNKNOWN = "unknown"
+LINK_DOWN = "link-down"  # the `reason` of an UNKNOWN that no history will cure
 
 # Above every non-storm observation in the corpus (highest 4.67/h, Verity on the Sena) and far below
 # the storm (13.72/h). An ABSOLUTE floor, so a device whose own baseline is near zero cannot be called
@@ -100,6 +104,16 @@ def band_for(median, *, floor_per_h: float = FLOOR_PER_H, mult: float = BASELINE
     return max(float(floor_per_h), float(mult) * float(median))
 
 
+def counter_growth(epochs):
+    """Reconnects in a series of `link_epoch` samples in time order: the sum of the steps UP. PURE.
+
+    The ONE definition for the live rate and for the baseline (board #23121). The baseline counted the
+    DISTINCT values, so two reconnects between two samples were one there and two in the live rate, and a
+    device looked worse than its own history. A step down is a restart that set the counter back: it is no
+    reconnect, and the steps before and after it still count."""
+    return sum(max(0, b - a) for a, b in itertools.pairwise(epochs))
+
+
 def assess(
     observed_per_h,
     per_night_rates,
@@ -108,12 +122,17 @@ def assess(
     floor_per_h: float = FLOOR_PER_H,
     mult: float = BASELINE_MULT,
     hysteresis_s: float = HYSTERESIS_S,
+    link_down: bool = False,
 ) -> dict:
     """`{state, detail, observed, band, median, nights, sustained_s}` — is this link distressed? PURE.
 
     UNKNOWN is a real answer and is never folded into OK: without ≥3 nights on THIS adapter there is
     no baseline, and calling that healthy would let a brand-new radio look proven on its first night.
-    A caller must not be able to read a refusal as an all-clear."""
+    A caller must not be able to read a refusal as an all-clear.
+
+    `sustained_s` is the time the STORM held, not the length of the history the rate was read from.
+    `link_down` says that the window held no connected sample and no reconnect: a link that is not there
+    has no rate, and 0/h read as `ok` counted it among the healthy links of the adapter."""
     median, nights = baseline_median(per_night_rates)
     try:
         obs = float(observed_per_h)
@@ -123,7 +142,7 @@ def assess(
         # nothing. `math.isfinite` is the check; `>= 0` catches a negative rate, which is not a
         # measurement either. Found by the test, not by reading the code.
         if not (math.isfinite(obs) and math.isfinite(held)) or obs < 0 or held < 0:
-            raise ValueError("non-finite or negative")
+            raise ValueError  # non-finite or negative
     except (TypeError, ValueError):
         return {
             "state": UNKNOWN,
@@ -142,6 +161,13 @@ def assess(
         "nights": nights,
         "sustained_s": round(held, 1),
     }
+    if link_down:
+        return {
+            **base,
+            "state": UNKNOWN,
+            "reason": LINK_DOWN,
+            "detail": f"{LINK_DOWN}: no connected sample and no reconnect in the window, so there is no rate",
+        }
     if band is None:
         return {
             **base,
@@ -288,22 +314,27 @@ MIN_SESSION_H = 1.0  # below this a "rate" is one reconnect over a few minutes �
 MIN_SAMPLES = 20
 
 
-def night_rates(text):
-    """`(adapter_mac, {device: reconnects_per_hour})` for ONE LINK.csv, or `(None, {})`. PURE.
+def link_counts(text):
+    """`(adapter_mac, night, {device: (reconnects, connected_h, samples)})` for ONE LINK.csv. PURE.
+
+    `night` is the evening date of the noon-to-noon night that holds the first dated row (owner ruling
+    2026-10-13), or None when no row has a date. A restart after midnight puts its files in the folder of
+    the next date, so the folder name would make two nights of one.
 
     The adapter comes from the file's own `# adapter=<MAC> hci=<hciN>` header, so a rate is
     attributable to the radio that produced it without the caller guessing — which matters because
     the wearables moved UB500 -> Sena mid-corpus, making the two arms SEQUENTIAL populations that must
     never be pooled.
 
-    A device with fewer than `MIN_SAMPLES` rows or a connected span under `MIN_SESSION_H` is omitted
-    rather than given a rate: one reconnect across four minutes is 15/h, which would trip any band."""
+    The counts are INSIDE the file, because a restart sets `link_epoch` back. `rates_of` adds the files of
+    one night and applies the minima."""
     lines = str(text or "").splitlines()
     if not lines:
-        return None, {}
+        return None, None, {}
     m = LINK_ADAPTER_RE.search(lines[0])
     adapter = m.group(1).upper() if m else None
     hdr = None
+    first = None
     rows = {}
     for line in lines[1:]:
         parts = line.split(";")  # splitlines() already dropped every line ending
@@ -314,7 +345,7 @@ def night_rates(text):
         try:
             it, idev, ic, ie = (hdr.index(x) for x in ("Phone timestamp", "device", "connected", "link_epoch"))
         except ValueError:
-            return adapter, {}
+            return adapter, None, {}
         if len(parts) <= max(it, idev, ic, ie):
             continue
         try:
@@ -325,21 +356,34 @@ def night_rates(text):
             ep = int(parts[ie]) if parts[ie].strip() else None
         except (ValueError, TypeError):
             continue  # a row with no usable timestamp or epoch cannot be placed in a night
+        first = t if first is None else min(first, t)
         rows.setdefault(parts[idev], []).append((t, parts[ic].strip().lower() in ("1", "true"), ep))
     out = {}
     for dev, rs in rows.items():
         rs.sort(key=lambda r: r[0])  # by stamp alone: a None epoch must never be compared
         on = [r for r in rs if r[1]]
-        if len(on) < MIN_SAMPLES:
-            continue
-        span_h = (on[-1][0] - on[0][0]) / 3600.0
-        if span_h < MIN_SESSION_H:
-            continue
-        epochs = {r[2] for r in on if r[2] is not None}
+        epochs = [r[2] for r in on if r[2] is not None]
         if not epochs:
             continue  # no connected row carried an epoch: the reconnect count was never measured
-        out[dev] = (len(epochs) - 1) / span_h
-    return adapter, out
+        out[dev] = (counter_growth(epochs), (on[-1][0] - on[0][0]) / 3600.0, len(on))
+    night = None if first is None else (_dt.datetime.fromtimestamp(first) - _dt.timedelta(hours=12)).date().isoformat()
+    return adapter, night, out
+
+
+def rates_of(counts):
+    """`{device: reconnects_per_hour}` over the files of ONE night on ONE adapter. PURE.
+
+    Reconnects and connected time are added, then divided. Three files of one evening are one night, and
+    counted as three they made a baseline of "3 nights" out of the first (board #23121).
+
+    A device with fewer than `MIN_SAMPLES` rows or a connected time under `MIN_SESSION_H` is omitted
+    rather than given a rate: one reconnect across four minutes is 15/h, which would trip any band."""
+    total = {}
+    for per_dev in counts:
+        for dev, (n, hours, samples) in per_dev.items():
+            a = total.get(dev, (0, 0.0, 0))
+            total[dev] = (a[0] + n, a[1] + hours, a[2] + samples)
+    return {d: n / h for d, (n, h, k) in total.items() if k >= MIN_SAMPLES and h >= MIN_SESSION_H}
 
 
 def merge_baselines(prior, adapter, rates, *, keep=14):

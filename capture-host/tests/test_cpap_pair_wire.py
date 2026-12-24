@@ -9,6 +9,7 @@ stream is busy; a re-pair defaults to the stored address (then the configured on
 verified pairing re-keys every registered consumer IN PLACE — the dict object the shadow/spool loops hold,
 not a copy — and reports live only when no consumer was skipped at boot for want of creds."""
 
+import asyncio
 import json
 import os
 import sys
@@ -17,6 +18,7 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import as11_pair  # noqa: E402
 import capture  # noqa: E402
+import cpap_shadow_runner  # noqa: E402
 
 
 def _isolate_registry(monkeypatch, live=(), skipped=()):
@@ -503,3 +505,97 @@ def test_the_default_radio_list_marks_the_configured_and_the_wearables_radio(tmp
     monkeypatch.setattr(capture, "ADAPTER", "AA:BB:CC:10:00:03")
     r = asyncio.run(s._radios())
     assert [(x["hci"], x["configured"], x["reserved"]) for x in r] == [("hci0", False, True), ("hci1", True, False)]
+
+
+# ── _as11_forget_creds — an Unpair reaches the dict each loop holds (board #23192, F1) ───────────────
+def test_forget_empties_every_live_dict_in_place_and_a_new_pairing_fills_the_same_dicts(monkeypatch, caplog):
+    shadow = {"masterPairKey": "0ld-k3y", "clientId": "c0", "ble_addr": "AA"}
+    spool = {"masterPairKey": "0ld-k3y", "clientId": "c0", "ble_addr": "AA"}
+    _isolate_registry(monkeypatch, live=[shadow, spool])
+    with caplog.at_level("INFO"):
+        assert capture._as11_forget_creds() == 2
+    assert shadow == {} and spool == {}
+    assert "2 running consumer(s) held it" in caplog.text and "0ld-k3y" not in caplog.text
+    assert capture._as11_forget_creds() == 0, "a second Unpair finds nothing"
+    new = {"masterPairKey": "n", "clientId": "c", "ble_addr": "A"}
+    assert capture._as11_adopt_creds(new) is True
+    assert shadow == new and spool == new
+
+
+def test_the_built_pairer_forgets_the_file_and_the_live_copy(tmp_path, monkeypatch):
+    held = {"masterPairKey": "ab" * 16, "clientId": "c", "ble_addr": "AA:BB:CC:DD:EE:FF"}
+    _isolate_registry(monkeypatch, live=[held])
+    creds = tmp_path / "as11_creds.json"
+    creds.write_text(json.dumps(held))
+    ctl = SimpleNamespace(_running=lambda: False, _busy=lambda: False)
+    ses = capture._build_cpap_pairer(_shadow_cfg(), str(tmp_path / "config.yaml"), ctl)
+    r = asyncio.run(ses.op("forget"))
+    assert r["ok"] is True and r["forgotten"] is True
+    assert held == {} and not creds.exists()
+
+
+def test_the_shadow_starter_wires_the_no_key_hook(tmp_path, monkeypatch):
+    _isolate_registry(monkeypatch)
+    seen = {}
+
+    def _loop(**kw):
+        seen.update(kw)
+
+        async def _done():
+            return None
+
+        return _done()
+
+    def _create(coro):
+        coro.close()
+        return SimpleNamespace(cancelled=False)
+
+    monkeypatch.setattr(cpap_shadow_runner, "run_shadow_loop", _loop)
+    monkeypatch.setattr(capture, "keep_running", lambda factory, _name: factory())
+    capture._maybe_start_as11_shadow(
+        _shadow_cfg(),
+        str(tmp_path / "config.yaml"),
+        str(tmp_path),
+        SimpleNamespace(_running=lambda: False, _busy=lambda: False),
+        [],
+        load_creds=lambda _p: {"masterPairKey": "aa", "clientId": "c", "ble_addr": "AA"},
+        connect_factory=lambda: None,
+        create_task=_create,
+    )
+    assert seen["on_no_key"] is capture._note_cpap_no_key
+
+
+def test_no_key_clears_each_claim_about_the_machine_and_the_log_memo(monkeypatch):
+    monkeypatch.setitem(
+        capture.STATUS,
+        "cpap",
+        {
+            "enabled": True,
+            "therapy": True,
+            "fg_state": "Therapy",
+            "session": "ACTIVE",
+            "reachable": False,
+            "device_answered": True,
+            "unreachable_streak": 40,
+            "last_unreachable_class": "As11Error",
+            "last_unreachable_msg": "RPC 10",
+            "fault_kind": "key-rejected",
+            "last_seen_ms": 5.0,
+        },
+    )
+    monkeypatch.setitem(capture._CPAP_UNREACHABLE_MEMO, "msg", "RPC 10")
+    capture._note_cpap_no_key()
+    assert capture.STATUS["cpap"] == {
+        "enabled": True,
+        "therapy": None,
+        "fg_state": None,
+        "session": None,
+        "reachable": None,
+        "device_answered": None,
+        "unreachable_streak": 0,
+        "last_unreachable_class": None,
+        "last_unreachable_msg": None,
+        "fault_kind": None,
+        "last_seen_ms": 5.0,
+    }
+    assert "msg" not in capture._CPAP_UNREACHABLE_MEMO
