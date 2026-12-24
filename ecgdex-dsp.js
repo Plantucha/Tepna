@@ -3748,6 +3748,33 @@
     const swallowed = !(baseSec > 0) || denomSec / baseSec < CVHR_MIN_DECIDABLE_FRAC;
     const hours = denomSec / 3600;
     const index = swallowed ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
+    /* A CORRECTED INTERVAL IS A LOCAL MEDIAN, NOT A MEASUREMENT. When every second beat is early,
+       `buildNN` corrects them all, and the medians move between the short and the long level. The
+       detector reads that swing as cycles: 7 to 26 events (60 seeds) in 1.5 h of a made-up rhythm with none.
+       No source gives a share at which the index must refuse, so the index stays and two counts
+       stand beside it. `correctedShare` is the part of the counted seconds that a corrected interval
+       serves. `eventsOnCorrected` counts the events with more than half of their decision window on
+       such intervals, because a short run of early beats can hold each event and a small share. */
+    let correctedShare = null,
+      eventsOnCorrected = null;
+    if (marks) {
+      const corrAt = new Int32Array(M + 1);
+      let seen = 0,
+        onCorr = 0;
+      for (let s = 0; s < M; s++) {
+        const c = marks.corrected[servedBy[s]] ? 1 : 0;
+        corrAt[s + 1] = corrAt[s] + c;
+        if (contam[s] || refused[s]) continue;
+        seen++;
+        onCorr += c;
+      }
+      if (seen) correctedShare = onCorr / seen;
+      eventsOnCorrected = events.filter((e) => {
+        const a = Math.max(0, e.sec - CVHR_SUPPORT_BACK_S);
+        const b = Math.min(M, e.sec + CVHR_SUPPORT_FWD_S + 1);
+        return (corrAt[b] - corrAt[a]) * 2 > b - a;
+      }).length;
+    }
     /* §∅ — the EXPORTED series carries the absence. A held stretch is indistinguishable from a
        measured steady HR once it is a number in an array, and the CVHR card draws it with
        `UI.lineChart`, so the chart is where the fabrication reached a reader. `null` there, and
@@ -3785,7 +3812,9 @@
       excludedSec,
       reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
       hrAbsent,
-      hrAbsentSec
+      hrAbsentSec,
+      correctedShare,
+      eventsOnCorrected
     };
   }
 
@@ -8587,6 +8616,11 @@
        field-for-field (SHARED-SHAPE mandate): `cvhrIndex` is events per hour of OBSERVED recording
        (nnRes.activeSec), not of wall span. Attached only when the index was computed. */
     if (out.apnea && out.apnea.cvhrIndex != null && r.cvhr && r.cvhr.denomSec > 0) out.apnea.cvhrHours = +(r.cvhr.denomSec / 3600).toFixed(2);
+    /* How much of the index rests on corrected intervals. Beside the index only, as the hours are. */
+    if (out.apnea && out.apnea.cvhrIndex != null && r.cvhr && r.cvhr.correctedShare != null) {
+      out.apnea.cvhrCorrectedShare = +r.cvhr.correctedShare.toFixed(3);
+      out.apnea.cvhrEventsOnCorrected = r.cvhr.eventsOnCorrected;
+    }
     /* §∅ — A NULL INDEX TRAVELS WITH ITS REASON. The mirror-window exclusion refuses the index when a
        dropout swallows most of the record's decision windows, and a bare `null` beside a `method`
        string reads as "no CVHR cycle occurred". The ambulatory branch carries its own
@@ -12828,6 +12862,11 @@
          computed — a refusal (N<60, implausible span) carries no basis, and the no-null-key
          discipline keeps the common export byte-stable on the refusal path. */
       if (out.apnea && out.apnea.cvhrIndex != null && r.cvhr && r.cvhr.denomSec > 0) out.apnea.cvhrHours = +(r.cvhr.denomSec / 3600).toFixed(2);
+      /* How much of the index rests on corrected intervals. Beside the index only, as the hours are. */
+      if (out.apnea && out.apnea.cvhrIndex != null && r.cvhr && r.cvhr.correctedShare != null) {
+        out.apnea.cvhrCorrectedShare = +r.cvhr.correctedShare.toFixed(3);
+        out.apnea.cvhrEventsOnCorrected = r.cvhr.eventsOnCorrected;
+      }
       /* §∅ — A NULL INDEX TRAVELS WITH ITS REASON, and this block MIRRORS `buildV2` in
          `ecgdex-app.js` field-for-field (SHARED-SHAPE mandate), so the two sites move together.
          The mirror-window exclusion refuses the index when a dropout swallows most of the

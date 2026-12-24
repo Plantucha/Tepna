@@ -113606,6 +113606,83 @@
     });
 
     /* ── ∅ 255 I2 (Tern batch 255, unit EZ-1) — THE CVHR BEAT FLOOR REFUSES UNDER A NAME ──────────── */
+    group('ECGDex CVHR — the index states how much of it rests on corrected intervals', 'ecgdex-dsp · ecgdex-app · cvhr · corrected · known-answer', function (T) {
+      var D = env.ECGDSP || env.EcgDsp;
+      if (!(D && typeof D.detectCVHR === 'function' && typeof D.buildNN === 'function')) {
+        T.skip('ECGDSP.detectCVHR and buildNN available', 'not loaded');
+        return;
+      }
+      /* Made-up beats over 90 min. `earlyTo` is the part of the record where every second beat is
+         early; `cycle` puts a true 50 s cycle in the rate. */
+      var night = function (earlyTo, cycle) {
+        var state = 1;
+        var rnd = function () {
+          state = (state * 1664525 + 1013904223) >>> 0;
+          return state / 4294967296;
+        };
+        var gauss = function () {
+          return Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd());
+        };
+        var span = 5400,
+          t = 0.5,
+          times = [t],
+          rr = [900],
+          slow = 0;
+        for (var k = 0; t < span; k++) {
+          slow = 0.97 * slow + gauss() * 4;
+          var x = 900 + 25 * Math.sin((2 * Math.PI * t) / 4.2) + gauss() * 12 + slow;
+          if (t < span * earlyTo) x *= k % 2 ? 0.65 : 1.35;
+          if (cycle) x += 110 * Math.sin((2 * Math.PI * t) / 50);
+          t += x / 1000;
+          times.push(t);
+          rr.push(x);
+        }
+        var ones = rr.map(function () {
+          return 1;
+        });
+        var none = new Uint8Array(rr.length);
+        var b = D.buildNN(times, rr, ones);
+        return {
+          marked: D.detectCVHR(b.nn, b.tt, b.activeSec, null, { corrected: b.corrected, noTrust: none, dropouts: [], removed: none }),
+          bare: D.detectCVHR(b.nn, b.tt, b.activeSec, null)
+        };
+      };
+      var all = night(1, false).marked,
+        part = night(0.3, false).marked,
+        plain = night(0, false).marked,
+        cycle = night(0, true);
+      T.ok('NON-VACUITY · early beats alone make events in a rate with no cycle', all.events.length > 0 && plain.events.length === 0, all.events.length + ' / ' + plain.events.length);
+      T.ok('early beats in the full record: the share is 1', all.correctedShare > 0.99, String(all.correctedShare));
+      T.eq('…and each event rests on corrected intervals', all.eventsOnCorrected, all.events.length);
+      T.ok('early beats in 30 % of the record: the share is 0.3', Math.abs(part.correctedShare - 0.3) < 0.01, String(part.correctedShare));
+      T.ok(
+        '…and the count still marks each event, which the share cannot show',
+        part.events.length > 0 && part.eventsOnCorrected === part.events.length,
+        part.eventsOnCorrected + ' of ' + part.events.length
+      );
+      T.ok(
+        'CONTROL · a true cycle has events and none of them is marked',
+        cycle.marked.events.length > 90 && cycle.marked.eventsOnCorrected === 0 && cycle.marked.correctedShare === 0,
+        JSON.stringify([cycle.marked.events.length, cycle.marked.eventsOnCorrected])
+      );
+      T.ok('a call with no marks cannot know, so the two values are null', cycle.bare.correctedShare === null && cycle.bare.eventsOnCorrected === null);
+      T.eq('…and the index does not depend on the counts', cycle.bare.index, cycle.marked.index);
+      var dsp = (env.sources || {})['ecgdex-dsp.js'] || '',
+        app = (env.sources || {})['ecgdex-app.js'] || '';
+      if (dsp) T.eq('both export builders carry the count', (dsp.match(/out\.apnea\.cvhrEventsOnCorrected = r\.cvhr\.eventsOnCorrected;/g) || []).length, 2);
+      else T.skip('the export builders were read', 'ecgdex-dsp.js is not readable in this lane');
+      var at = app.indexOf('function cvhrCorrectedNote(');
+      if (at < 0) {
+        if (app) T.ok('the page has the note', false, 'cvhrCorrectedNote is absent');
+        else T.skip('the note of the page was run', 'ecgdex-app.js is not readable in this lane');
+        return;
+      }
+      var note = new Function(app.slice(at, app.indexOf('\n  }', at) + 4) + '\nreturn cvhrCorrectedNote;')();
+      T.eq('the page says how many events', note({ index: 12, events: [1, 2, 3], eventsOnCorrected: 2 }, ' · '), ' · 2 of 3 events rest mostly on corrected beats');
+      T.eq('…and says nothing for 0', note({ index: 12, events: [1, 2, 3], eventsOnCorrected: 0 }, ' · '), '');
+      T.eq('…and nothing beside an absent index', note({ index: null, events: [1], eventsOnCorrected: 1 }, ' · '), '');
+      T.eq('the note is at each of the four CVHR surfaces', (app.match(/cvhrCorrectedNote\(r\.cvhr/g) || []).length, 4);
+    });
     group('∅ ECGDex detectCVHR — the beat floor returns a reason with its null index (255 I2)', 'ecgdex-dsp · absence · cvhr · reason · EZ-1', function (T) {
       var D = env.ECGDSP || env.EcgDsp;
       if (!(D && typeof D.detectCVHR === 'function')) {

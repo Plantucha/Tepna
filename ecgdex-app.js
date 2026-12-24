@@ -768,7 +768,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        were `cvhrIndex` under AHI's name, units and cut-points, and §9 measured that index against
        device-scored residual AHI at r = −0.151 (p = 0.36). Replaced by the index itself, under its
        own name and with a neutral severity: there is no validated cut-point to colour it by. */
-    if (r.longRec && !r.ambulatory && r.cvhr) personalized.push({ l: 'CVHR index', v: pv(r.cvhr.index), sub: '/h · cyclic HR variation — not an apnea count', s: 'neutral' });
+    if (r.longRec && !r.ambulatory && r.cvhr)
+      personalized.push({ l: 'CVHR index', v: pv(r.cvhr.index), sub: '/h · cyclic HR variation — not an apnea count' + cvhrCorrectedNote(r.cvhr, ' · '), s: 'neutral' });
     if (r.morph) {
       personalized.push({
         l: 'Ectopy',
@@ -887,7 +888,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* §10 retirement, second copy (residue 2026-11-08-ecgdex-cvhr-keeps-ahi-cut-points-in-two-render-copies):
            no validated cut-point exists for a CVHR index (r = −0.151 against device AHI), so the tile is
            neutral and names no apnea. The <5 / <15 ladder was AHI's. */
-        sub: r.ambulatory ? 'suppressed · ambulatory' : r.longRec && r.profile && r.profile.cpap ? 'surges/h · on CPAP' : 'surges/h · not an apnea count',
+        sub: r.ambulatory
+          ? 'suppressed · ambulatory'
+          : (r.longRec && r.profile && r.profile.cpap ? 'surges/h · on CPAP' : 'surges/h · not an apnea count') + (r.longRec ? cvhrCorrectedNote(r.cvhr, ' · ') : ''),
         s: 'neutral'
       },
       { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
@@ -1116,7 +1119,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          <div class="gang-pill">from ECG alone · no SpO₂</div>
          <div class="gang-pill">osaLabel <b>null</b> · transformer Phase 2</div>
        </div>` +
-        `<div class="q-note" style="margin-top:8px">${hrAbsentNote(r.cvhr)}Red ticks mark detected <b>cyclic variation of heart rate</b> — the bradycardia→rebound autonomic signature of sleep-disordered breathing. Each becomes an <code>autonomic_surge</code> event on the Ganglior bus. This card reports the <b>CVHR index</b> itself; it is <b>not</b> an apnea–hypopnea index and is no longer mapped onto one. Measured against the CPAP's own scored residual AHI over 39 paired nights, the CVHR index did not track it (r = −0.151, p = 0.36) — so the former "Estimated AHI" reading was retired rather than re-tiered (ECGDEX-CARDIOPULMONARY-COUPLING §9/§10). The band share that <i>did</i> validate is <code>cpcHfc</code> (r = −0.408). Confirm apnea with PSG or a device that scores it. Per-second transformer OSA labels (Almarshad 2026) are the Phase-2 upgrade; the bus <code>osaLabel</code>/<code>osaConf</code> fields are reserved and currently null.</div>`;
+        `<div class="q-note" style="margin-top:8px">${hrAbsentNote(r.cvhr)}${cvhrCorrectedNote(r.cvhr, '', '. ')}Red ticks mark detected <b>cyclic variation of heart rate</b> — the bradycardia→rebound autonomic signature of sleep-disordered breathing. Each becomes an <code>autonomic_surge</code> event on the Ganglior bus. This card reports the <b>CVHR index</b> itself; it is <b>not</b> an apnea–hypopnea index and is no longer mapped onto one. Measured against the CPAP's own scored residual AHI over 39 paired nights, the CVHR index did not track it (r = −0.151, p = 0.36) — so the former "Estimated AHI" reading was retired rather than re-tiered (ECGDEX-CARDIOPULMONARY-COUPLING §9/§10). The band share that <i>did</i> validate is <code>cpcHfc</code> (r = −0.408). Confirm apnea with PSG or a device that scores it. Per-second transformer OSA labels (Almarshad 2026) are the Phase-2 upgrade; the bus <code>osaLabel</code>/<code>osaConf</code> fields are reserved and currently null.</div>`;
       $('cvhrCard').style.display = 'block';
     } else $('cvhrCard').style.display = 'none';
     $('chartsSection').style.display = 'block';
@@ -1619,6 +1622,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const n = cvhr && cvhr.hrAbsentSec;
     if (!n || !(n.dropout || n['untrusted-beats'])) return '';
     return `The ECG line has a gap of ${n.dropout} s in total for dropouts, and of ${n['untrusted-beats']} s where most of the rate came from replaced or removed beats. `;
+  }
+  /* The CVHR events that rest mostly on corrected intervals. Early beats at a regular distance make
+     such events where the heart rate has no cycle. Empty when there are none, or when the index is absent. */
+  function cvhrCorrectedNote(cvhr, lead, tail) {
+    if (!cvhr || cvhr.index == null || !cvhr.eventsOnCorrected) return '';
+    return `${lead}${cvhr.eventsOnCorrected} of ${cvhr.events.length} events rest mostly on corrected beats${tail || ''}`;
   }
   /* Registry id behind each agreement row of the device-HR card (Tern batch 68, A7). `evBadge`
      resolves by label; the row also carries the id as `data-metric-id`, so the binding is readable
@@ -2402,7 +2411,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         ? [
             /* §10 retirement, second copy: no AHI target or ladder on a CVHR index (residue 2026-11-08). */
             ['CVHR index', r.cvhr ? r.cvhr.index : '—', '/h', '—', 'neutral', 'Cyclic variation of HR — an autonomic signature, not an apnea count'],
-            ['CVHR events', r.cvhr ? r.cvhr.events.length : '—', 'count', '—', 'neutral', 'autonomic_surge events emitted'],
+            ['CVHR events', r.cvhr ? r.cvhr.events.length : '—', 'count', '—', 'neutral', 'autonomic_surge events emitted' + (r.longRec && !r.ambulatory ? cvhrCorrectedNote(r.cvhr, ' · ') : '')],
             ['Total sleep', r.totSleep == null ? '—' : r.totSleep.toFixed(0), 'min', '—', 'neutral', 'REM + NREM (built-in stage network)'],
             ['NREM', r.stageMin && r.stageMin.NREM != null ? r.stageMin.NREM.toFixed(0) : '—', 'min', '—', 'neutral', 'Light and deep sleep as one count'],
             ['REM', r.stageMin && r.stageMin.REM != null ? r.stageMin.REM.toFixed(0) : '—', 'min', '—', 'neutral', 'Built-in stage network']
