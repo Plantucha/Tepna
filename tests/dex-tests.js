@@ -83303,7 +83303,7 @@
       });
       T.ok('R3 · the engine gave at least 14 reasons', Object.keys(reasons).length >= 14, Object.keys(reasons).sort().join(' '));
       /* These need a whole night, a seam mark or an engine fault, so they are named here. */
-      ['clock-seam', 'ambiguous-posterior', 'under-half-measured', 'no-measured-signal', 'unscorable'].forEach(add);
+      ['clock-seam', 'ambiguous-posterior', 'under-half-measured', 'no-measured-signal', 'unscorable', 'no-band-power'].forEach(add);
       var all = Object.keys(reasons),
         seen = {};
       T.eq(
@@ -83327,6 +83327,54 @@
       for (k in U.ABSENCE_COLOR) seen[U.ABSENCE_COLOR[k]] = 1;
       T.eq('R3 · no two reasons share a colour', Object.keys(seen).length, Object.keys(U.ABSENCE_COLOR).length);
       T.eq('R3 · the words and the colours name the same reasons', Object.keys(U.ABSENCE_WHY).sort().join(' '), Object.keys(U.ABSENCE_COLOR).sort().join(' '));
+      /* A and D (Tern #24090) · the spectrogram counts an epoch as absent when it has no bins, and a column
+         of several reasons names each one. */
+      function specRow(reason, bins, rel) {
+        return { bins: bins ? [1, 2, 3, 4] : null, reason: reason, rel: rel ? { delta: 0.2, theta: 0.2, alpha: 0.2, sigma: 0.2, beta: 0.2 } : null };
+      }
+      function specOf(rows) {
+        return { spectra: { ceilHz: 4, binHz: 1, epochSec: 30, series: rows } };
+      }
+      function rowsOf(n, reason, bins, rel) {
+        for (var o = [], q = 0; q < n; q++) o.push(specRow(reason, bins, rel));
+        return o;
+      }
+      var bandless = specOf(rowsOf(4, null, true, true).concat(rowsOf(2, 'no-band-power', true, false))),
+        bandlessHtml = U.spectroHtml(bandless);
+      T.ok(
+        'A · an epoch with a spectrum and no band power is no absent epoch',
+        /\b0 of 6 epochs carry no spectrum/.test(bandlessHtml) && /Every epoch in this night carries a spectrum/.test(bandlessHtml),
+        bandlessHtml.slice(-300)
+      );
+      T.ok('A · the legend of the spectrogram does not list it', bandlessHtml.indexOf('five bands') < 0 && bandlessHtml.indexOf('no-band-power') < 0, bandlessHtml.slice(-300));
+      T.ok('A · the band chart counts it', /\b2 of 6 epochs have a spectrum and no power in the five bands/.test(U.bandSeriesHtml(bandless)), U.bandSeriesHtml(bandless).slice(-300));
+      T.ok('A · CONTROL — a night with band power says nothing on it', !/no power in the five bands/.test(U.bandSeriesHtml(specOf(rowsOf(6, null, true, true)))));
+      // 960 epochs make 120 columns of 8. Column 0 holds 1 flat and 7 absent, column 1 holds 8 absent.
+      var mixHtml = U.spectroHtml(specOf(rowsOf(1, 'flat-signal').concat(rowsOf(15, 'signal-absent'), rowsOf(944, null, true, true)))),
+        cells = (mixHtml.match(/<rect [^>]*opacity="\.5"><title>[^<]*/g) || []).map(function (c) {
+          return [/ y="([\d.]+)"/.exec(c)[1], / height="([\d.]+)"/.exec(c)[1], c.slice(c.indexOf('<title>') + 7)];
+        });
+      T.eq(
+        'D · each reason of a column names its own count',
+        cells
+          .map(function (c) {
+            return c[2];
+          })
+          .join(' | '),
+        ['epochs 0–7 · 1 of 8 · ' + U.ABSENCE_WHY['flat-signal'], 'epochs 0–7 · 7 of 8 · ' + U.ABSENCE_WHY['signal-absent'], 'epochs 8–15 · ' + U.ABSENCE_WHY['signal-absent']].join(' | ')
+      );
+      T.eq(
+        'D · each takes its share of the 13.6 px height',
+        cells
+          .map(function (c) {
+            return c[1];
+          })
+          .join(' '),
+        '1.7 11.9 13.6'
+      );
+      T.approx('D · the second share starts where the first one ends', cells[1][0] - cells[0][0], 1.7, 0.051);
+      T.ok('D · the note counts the mixed column', /\b2 of 120 columns carry no spectrum/.test(mixHtml) && /\b1 of them hold more than one reason/.test(mixHtml));
+      T.ok('D · the legend counts the epochs', mixHtml.indexOf(U.ABSENCE_WHY['flat-signal'] + ' — 1 epochs') > 0 && mixHtml.indexOf(U.ABSENCE_WHY['signal-absent'] + ' — 15 epochs') > 0);
       // R4
       function dur(s) {
         return (U.qualityHtml({ durSec: s, quality: {} }).match(/>(\d+ (?:s|min))</) || [])[1];
