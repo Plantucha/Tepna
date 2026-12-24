@@ -1076,3 +1076,35 @@ def test_a_bluetoothctl_that_exited_early_is_a_cut_short_session_not_a_crash(mon
     monkeypatch.setattr(bonding.asyncio, "create_subprocess_exec", exec_)
     assert _run(bonding._delayed_session([(0, "quit")])) == ("x\n", False)
     assert seen["killed"] is True, "the kill is still tried"
+
+
+# ── radio_unlisted: the kernel has the radio, does BlueZ? (vigil 2026-12-24) ──────────────────────
+@pytest.mark.parametrize(
+    "views, want, reads",
+    [
+        ([{"AA:BB:CC:DD:E0:24": "hci1"}], False, 1),
+        ([{"AA:BB:CC:DD:E0:38": "hci2"}, {"AA:BB:CC:DD:E0:38": "hci2"}], True, 2),
+        ([{"AA:BB:CC:DD:E0:38": "hci2"}, {"AA:BB:CC:DD:E0:24": "hci1"}], False, 2),
+        ([{}], None, 1),
+        ([{"AA:BB:CC:DD:E0:38": "hci2"}, {}], None, 2),
+    ],
+)
+def test_radio_unlisted_needs_two_misses_and_an_empty_view_is_unknown(monkeypatch, views, want, reads):
+    left, n = list(views), []
+
+    async def dbus_hci():
+        n.append(1)
+        return left.pop(0)
+
+    monkeypatch.setattr(bonding.link_rssi, "dbus_hci", dbus_hci)
+    assert asyncio.run(bonding.radio_unlisted("hci1")) is want
+    assert len(n) == reads
+
+
+@pytest.mark.parametrize("hci", [None, ""])
+def test_radio_unlisted_asks_nothing_about_a_radio_with_no_name(monkeypatch, hci):
+    async def dbus_hci():
+        raise AssertionError("no radio, so no question")
+
+    monkeypatch.setattr(bonding.link_rssi, "dbus_hci", dbus_hci)
+    assert asyncio.run(bonding.radio_unlisted(hci)) is None
