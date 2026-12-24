@@ -404,6 +404,28 @@ def dest_status(target: dict) -> dict:
     }  # a transfer target is probed by test_target(), not by a filesystem check
 
 
+_UNIT_PLAIN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:_.")
+
+
+def unit_escape_path(path: str) -> str:
+    """`systemd-escape --path` for an absolute path: the unit file name of its `.mount`, less the suffix.
+
+    The rule of systemd.unit(5): drop the `/` at each end and each empty or `.` part, write `/` as
+    `-`, and write each byte outside `[A-Za-z0-9:_.]` as a backslash, `x` and two hex digits. A `.` that would start the name is
+    escaped too. The root is `-`. `mount_unit` escaped only `-` and `/`, so a mountpoint with `+`, `@`,
+    `~` or `%` (all four pass `_PATH_OK`) got a file name that systemd ignores (board #23197 S1)."""
+    parts = [p for p in path.split("/") if p and p != "."]
+    if not parts:
+        return "-"
+    name = "-".join("".join(chr(b) if chr(b) in _UNIT_PLAIN else f"\\x{b:02x}" for b in p.encode()) for p in parts)
+    return "\\x2e" + name[1:] if name.startswith(".") else name
+
+
+def _unit_value(v: str) -> str:
+    """A value for the unit body. `%` starts a specifier there (`%h`, `%i`), so a literal one is `%%`."""
+    return v.replace("%", "%%")
+
+
 def mount_unit(target: dict) -> dict:
     """The systemd .mount unit the OPERATOR installs once, as root. Returned as text for copy-paste —
     Vigil never writes into /etc and never runs `mount` (see the module header on privilege).
@@ -433,7 +455,7 @@ def mount_unit(target: dict) -> dict:
             f"mountpoint must live under one of {', '.join(MOUNT_ROOTS)} — refusing to "
             f"emit a root-installed unit for {mp}"
         )
-    unit_name = mp.strip("/").replace("-", "\\x2d").replace("/", "-") + ".mount"
+    unit_name = unit_escape_path(mp) + ".mount"
     if proto == "local":
         raise StorageError("a local path needs no mount unit")
     # `host` and `share` reach the unit body and the iscsiadm/nvme steps, and this text is pasted as
@@ -468,8 +490,8 @@ def mount_unit(target: dict) -> dict:
     body = (
         f"[Unit]\nDescription=Tepna archive target ({PROTOCOLS[proto][1]})\n"
         f"After=network-online.target\nWants=network-online.target\n\n"
-        f"[Mount]\nWhat={what}\nWhere={mp}\nType={ftype}\n"
-        f"Options={opts or default_opts}\n\n[Install]\nWantedBy=multi-user.target\n"
+        f"[Mount]\nWhat={_unit_value(what)}\nWhere={_unit_value(mp)}\nType={ftype}\n"
+        f"Options={_unit_value(opts or default_opts)}\n\n[Install]\nWantedBy=multi-user.target\n"
     )
     steps = [
         f"sudo mkdir -p {shlex.quote(mp)}",
