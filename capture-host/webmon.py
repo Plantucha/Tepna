@@ -153,6 +153,15 @@ def _adapter_now(status: dict, adapter_mac) -> tuple:
     return mac, (bool(row.get("hci")) if isinstance(row, dict) else None)
 
 
+def _adapter_listed(status: dict, mac) -> "bool | None":
+    """Whether BlueZ lists the radio capture is on, from the same roster row as `_adapter_now`. `None`
+    where nothing measured it. A radio can be present and not listed, and no sensor connects on it."""
+    roster = status.get("adapter_hci")
+    row = roster.get(mac.upper()) if isinstance(mac, str) and isinstance(roster, dict) else None
+    said = row.get("bluez_lists") if isinstance(row, dict) else None
+    return said if isinstance(said, bool) else None
+
+
 def _valid_mac(a) -> bool:
     # fullmatch, NOT match: Python's `$` also matches just BEFORE a trailing newline, so
     # "AA:BB:CC:DD:EE:FF\n" passed the anchored pattern. Not a command injection — `$` permits only a
@@ -684,6 +693,7 @@ def make_app(
             {
                 "adapter": adapter,
                 "adapter_present": adapter_present,
+                "adapter_listed": _adapter_listed(status, adapter),
                 "devices": _remembered(),
                 "streams": bus.meta(),
                 # What disciplined THIS BOX's clock. The devices inherit host time, so an undisciplined

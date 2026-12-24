@@ -6,6 +6,7 @@ the other two. Every object through verdict.js."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import sys
@@ -387,7 +388,13 @@ def test_the_recorder_writes_one_row_per_radio_reusing_the_pinned_verdict_and_pu
     ]
     lines = (tmp_path / H.FILE_NAME).read_text().splitlines()
     assert lines[0] == H.HEADER and len(lines) == 3 and lines[1].split(";")[1:4] == ["hci0", PIN, "1"]
-    assert capture.STATUS["adapter_hci"][OTHER] == {"hci": "hci1", "pinned": False, "up": True, "responds": False}
+    assert capture.STATUS["adapter_hci"][OTHER] == {
+        "hci": "hci1",
+        "pinned": False,
+        "up": True,
+        "responds": False,
+        "bluez_lists": True,
+    }
     assert any("REPORTED, not reset" in r.getMessage() and "hci1" in r.getMessage() for r in caplog.records)
     assert cfg["_probed"] == ["hci1"], (
         "the pinned radio's round trip is taken once by the watchdog, not again by the recorder"
@@ -672,7 +679,13 @@ def test_a_pin_enumeration_does_not_list_gets_its_own_row_with_both_probes_null(
     # The empties survive the CSV, which is what the night's reader sees.
     line = next(x for x in (tmp_path / H.FILE_NAME).read_text().splitlines() if PIN in x)
     assert line.split(";")[1] == "" and line.split(";")[4] == "" and line.split(";")[5] == ""
-    assert capture.STATUS["adapter_hci"][PIN] == {"hci": "", "pinned": True, "up": None, "responds": None}
+    assert capture.STATUS["adapter_hci"][PIN] == {
+        "hci": "",
+        "pinned": True,
+        "up": None,
+        "responds": None,
+        "bluez_lists": None,
+    }
 
 
 def test_an_enumerated_pin_that_did_not_resolve_is_still_named_pinned(tmp_path, monkeypatch):
@@ -806,3 +819,62 @@ def test_a_row_with_no_mac_stays_apart_when_its_hci_name_carried_two_macs():
     rows = [H.parse_row(H.row(T0 + i * 60_000, "hci0", m, False, True, True, 10)) for i, m in enumerate(macs)]
     v = ok(H.verdict_object(rows), "PASS")
     assert sorted(v["result"]["radios"]) == sorted([PIN, OTHER, "hci0"])
+
+
+# ── what BlueZ says, beside the two kernel answers (Tern #24134, vigil 2026-12-24) ─────────────────
+def _bluez_says(monkeypatch, answer, asked):
+    async def many(hcis):
+        asked.append(list(hcis))
+        if isinstance(answer, Exception):
+            raise answer
+        return dict.fromkeys(hcis, answer)
+
+    monkeypatch.setattr(capture.bonding, "radios_unlisted", many)
+
+
+@pytest.mark.parametrize("unlisted, lists", [(True, False), (False, True), (None, None)])
+def test_the_roster_says_whether_bluez_lists_each_radio(tmp_path, monkeypatch, unlisted, lists):
+    cfg, asked = _watchdog_rig(monkeypatch, tmp_path, other_responds=True), []
+    _bluez_says(monkeypatch, unlisted, asked)
+    _run(capture._record_adapter_hci(cfg, "hci0", True, True, pinned_mac=PIN, pinned_unlisted=unlisted))
+    got = capture.STATUS["adapter_hci"]
+    assert {m: got[m]["bluez_lists"] for m in (PIN, OTHER)} == {PIN: lists, OTHER: lists}
+    assert got[PIN]["up"] is True and got[PIN]["responds"] is True, "the kernel answers stay as measured"
+    assert asked == [["hci1"]], "the caller holds the answer for the pinned radio"
+
+
+def test_the_pinned_row_takes_the_callers_answer_and_not_the_other_radios(tmp_path, monkeypatch):
+    cfg = _watchdog_rig(monkeypatch, tmp_path, other_responds=True)
+    _bluez_says(monkeypatch, False, [])
+    _run(capture._record_adapter_hci(cfg, "hci0", True, True, pinned_mac=PIN, pinned_unlisted=True))
+    got = capture.STATUS["adapter_hci"]
+    assert (got[PIN]["bluez_lists"], got[OTHER]["bluez_lists"]) == (False, True)
+
+
+def test_a_failed_bluez_question_loses_that_field_only(tmp_path, monkeypatch, caplog):
+    cfg = _watchdog_rig(monkeypatch, tmp_path, other_responds=True)
+    _bluez_says(monkeypatch, RuntimeError("bus gone"), [])
+    rows = _run(capture._record_adapter_hci(cfg, "hci0", True, True, pinned_mac=PIN, pinned_unlisted=False))
+    got = capture.STATUS["adapter_hci"]
+    assert (got[PIN]["bluez_lists"], got[OTHER]["bluez_lists"]) == (True, None)
+    assert len(rows) == 2 and "bus gone" in caplog.text
+
+
+def test_the_watchdog_gives_the_row_the_answer_it_acts_on(tmp_path, monkeypatch):
+    cfg, asked = _watchdog_rig(monkeypatch, tmp_path, other_responds=True), []
+
+    async def unlisted(hci):
+        asked.append(hci)
+        return True
+
+    monkeypatch.setattr(capture.bonding, "radio_unlisted", unlisted)
+    given = []
+
+    async def record(*_a, **kw):
+        given.append((list(asked), kw["pinned_unlisted"]))
+        raise asyncio.CancelledError
+
+    monkeypatch.setattr(capture, "_record_adapter_hci", record)
+    with pytest.raises(asyncio.CancelledError):
+        _run(asyncio.wait_for(capture.adapter_watchdog(PIN, cfg), 10))
+    assert given == [(["hci0"], True)]

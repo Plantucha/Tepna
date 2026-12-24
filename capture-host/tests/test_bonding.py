@@ -1108,3 +1108,29 @@ def test_radio_unlisted_asks_nothing_about_a_radio_with_no_name(monkeypatch, hci
 
     monkeypatch.setattr(bonding.link_rssi, "dbus_hci", dbus_hci)
     assert asyncio.run(bonding.radio_unlisted(hci)) is None
+
+
+def test_radios_unlisted_answers_for_each_radio_from_one_view(monkeypatch):
+    left = [{"AA:BB:CC:DD:E0:24": "hci0"}, {"AA:BB:CC:DD:E0:24": "hci0", "AA:BB:CC:DD:E0:38": "hci2"}]
+
+    async def dbus_hci():
+        return left.pop(0)
+
+    monkeypatch.setattr(bonding.link_rssi, "dbus_hci", dbus_hci)
+    # hci1 misses both reads, hci2 misses one, and a row with no controller is not asked about
+    assert asyncio.run(bonding.radios_unlisted(["hci0", "hci1", "", "hci2"])) == {
+        "hci0": False,
+        "hci1": True,
+        "hci2": False,
+    }
+    assert left == []
+
+
+def test_radios_unlisted_an_empty_second_view_leaves_only_the_missed_radio_unknown(monkeypatch):
+    left = [{"AA:BB:CC:DD:E0:24": "hci0"}, {}]
+
+    async def dbus_hci():
+        return left.pop(0)
+
+    monkeypatch.setattr(bonding.link_rssi, "dbus_hci", dbus_hci)
+    assert asyncio.run(bonding.radios_unlisted(["hci0", "hci1"])) == {"hci0": False, "hci1": None}

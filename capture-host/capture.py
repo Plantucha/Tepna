@@ -9839,7 +9839,9 @@ async def _restart_radio() -> bool:
     return False
 
 
-async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds, *, pinned_mac=None) -> list[dict]:
+async def _record_adapter_hci(
+    cfg: dict, pinned_hci, pinned_up, pinned_responds, *, pinned_mac=None, pinned_unlisted=None
+) -> list[dict]:
     """Probe every enumerated radio but the pinned one (whose verdict the caller already holds), append
     one `ADAPTERHCI.csv` row per radio, publish the roster on STATUS["adapter_hci"]. Returns the rows
     as dicts. Never raises: a record about the radios must not disturb the watchdog.
@@ -9858,7 +9860,13 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
       from an unpinned box. It moves no status: reduced coverage annotates (owner ruling 2026-09-17).
 
     `pinned_mac=None` keeps the pre-existing behaviour, reading the process global as the fallback row
-    always has — the watchdog passes its own loop-local, which is the one the decision above acted on."""
+    always has — the watchdog passes its own loop-local, which is the one the decision above acted on.
+
+    `bluez_lists` on the published roster is what BlueZ says of the radio, beside the two kernel answers.
+    A radio can be `up` and `responds` while BlueZ does not list it, and then no sensor can connect on it
+    (vigil 2026-12-24). True, False, or None when BlueZ gave no answer or the row has no controller.
+    `pinned_unlisted` is the caller's own verdict, so the row and the decision cannot differ. The field
+    is on STATUS only: it is not in the returned rows or in ADAPTERHCI.csv."""
     pm = ((pinned_mac if pinned_mac is not None else ADAPTER) or "").upper() or None
     try:
         adapters = await list_adapters()
@@ -9924,6 +9932,13 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
                 "probe_ms": None,  # nothing was probed on this row
             }
         )
+    try:
+        unlisted = await bonding.radios_unlisted([r["hci"] for r in rows if r["hci"] != pinned_hci])
+    except Exception as e:  # noqa: BLE001 — the rows are measured already; this field alone is lost
+        log.warning("watchdog: BlueZ was not asked which radios it lists: %r", e)
+        unlisted = {}
+    if pinned_hci:
+        unlisted[pinned_hci] = pinned_unlisted
     if not enumerated:
         # L3 (Tern batch 32). One failed enumeration left only the pinned row, and the roster read 1
         # radio where the box holds 3. The poll gets a marker row instead, with an empty `hci` and an
@@ -9941,8 +9956,15 @@ async def _record_adapter_hci(cfg: dict, pinned_hci, pinned_up, pinned_responds,
         ],
         log=log,
     )
+    said = {r["hci"]: unlisted.get(r["hci"]) for r in rows}
     STATUS["adapter_hci"] = {
-        (r["mac"] or r["hci"]): {"hci": r["hci"], "pinned": r["pinned"], "up": r["up"], "responds": r["responds"]}
+        (r["mac"] or r["hci"]): {
+            "hci": r["hci"],
+            "pinned": r["pinned"],
+            "up": r["up"],
+            "responds": r["responds"],
+            "bluez_lists": None if said[r["hci"]] is None else not said[r["hci"]],
+        }
         for r in rows
         if r["mac"] or r["hci"]
     }
@@ -10099,7 +10121,11 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         # the `adapter-hci` verdict. REPORT only: nothing here resets a non-pinned radio; the ladder
         # below acts on the pinned one exactly as before. A failed enumeration records nothing rather
         # than a fabricated roster (§∅), and the pinned row is still written from what was measured.
-        await _record_adapter_hci(cfg, _hci_now, adapter_up, adapter_responds, pinned_mac=adapter_mac)
+        # BlueZ is asked first, so that the row carries the answer the decision below acts on.
+        _unlisted = await bonding.radio_unlisted(_hci_now)
+        await _record_adapter_hci(
+            cfg, _hci_now, adapter_up, adapter_responds, pinned_mac=adapter_mac, pinned_unlisted=_unlisted
+        )
         h = classify_adapter_health(devs, adapter_up=adapter_up, adapter_responds=adapter_responds)
         # ── THE PIN IS GONE AND EVERY SIGNAL ABOVE READS HEALTHY ─────────────────────────────
         # Residue 2026-11-01-a-vanished-radio-reconnects-on-the-bluez-default. `adapter_hci()` has
@@ -10112,7 +10138,6 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
         # half-way leaves the pin resolvable, UP and answering, while BlueZ does not list it, so no
         # sensor can connect. `grace` polls in a row, because a bluetoothd restart empties the list for
         # a moment. ∅ `None` is no evidence, so it moves the count in neither direction.
-        _unlisted = await bonding.radio_unlisted(_hci_now)
         if _unlisted is not None or _hci_now is None:
             unlisted_run = unlisted_run + 1 if _unlisted else 0
         _pin_unlisted = unlisted_run > 0 and unlisted_run >= grace

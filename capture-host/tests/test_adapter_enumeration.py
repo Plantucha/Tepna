@@ -72,7 +72,13 @@ def test_the_report_keeps_and_probes_a_radio_with_no_mac(tmp_path, monkeypatch):
         ("hci1", "", False, True),
     ]
     assert probed == ["hci1"]
-    assert capture.STATUS["adapter_hci"]["hci1"] == {"hci": "hci1", "pinned": False, "up": True, "responds": True}
+    assert capture.STATUS["adapter_hci"]["hci1"] == {
+        "hci": "hci1",
+        "pinned": False,
+        "up": True,
+        "responds": True,
+        "bluez_lists": True,
+    }
 
 
 # ── L1 ──────────────────────────────────────────────────────────────────────────────────────────
