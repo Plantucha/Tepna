@@ -11050,8 +11050,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
     )
     # Mirrors archive_poller's own default so the "uncovered" report subtracts what is actually being
     # mirrored — a reporter that keeps naming handled subtrees stops being read (audit F2).
-    _sub = acfg.get("include_subtrees", ["stored", "cpap"])
-    archive_subtrees = [s for s in _sub if isinstance(s, str)] if isinstance(_sub, list) else []
+    archive_subtrees, _ = nightarchive.subtree_names(acfg.get("include_subtrees", ["stored", "cpap"]))
     # THE SEAL PRUNE IS OPT-IN, and it needs the copy that `_archive_transfer` makes: an rsync target with
     # `include_seals` on, and a night window to follow. Asked for without those, it says so once and deletes nothing.
     # `report` runs the same proof and deletes nothing, so the owner can read the list before the yes.
@@ -13056,9 +13055,13 @@ async def archive_poller(cfg: dict, root: str):
     )
     # Non-night trees to mirror (audit F2). Defaults ON for the two that exist — the exposure they left
     # is real and they cost 0.4 % of a night — and `nightarchive` refuses `incoming/` and any night dir
-    # regardless of what lands here. A non-list config value is ignored rather than crashing the poller.
-    subtrees = acfg.get("include_subtrees", ["stored", "cpap"])
-    subtrees = [s for s in subtrees if isinstance(s, str)] if isinstance(subtrees, list) else []
+    # regardless of what lands here. A value it cannot use is named once rather than crashing the poller.
+    subtrees, refused = nightarchive.subtree_names(acfg.get("include_subtrees", ["stored", "cpap"]))
+    if refused:
+        log.warning(
+            "archive: include_subtrees — %s NOT copied; name a folder below captures/ that is not a night and not incoming/",
+            ", ".join(refused),
+        )
     # Copied wherever the box seals, unless the config says not to. The transfer form only.
     seals = (
         sealbox.outbox_from_cfg(cfg, root)
