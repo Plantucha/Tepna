@@ -83,6 +83,7 @@
       "aboveMin": 0
     },
     "warmupWears": 0,
+    "warmupSuspect": [],
     "warmupWindow": {
       "min": 60,
       "maxMin": 120,
@@ -175,6 +176,7 @@
     "conga2h": 24,
     "conga4h": 23,
     "modd": 0,
+    "moddPairs": 576,
     "gvp": 8.3,
     "jIndex": 13.7,
     "lbgi": 0.8,
