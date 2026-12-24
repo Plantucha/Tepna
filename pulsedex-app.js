@@ -56,6 +56,7 @@ const {
   lombScargle,
   mergeMultipart,
   parseRRInput,
+  PD_SYNTH_HEADER,
   pdExcludeRuns,
   pdEctopicRuns,
   pdDropVerdict, // Tern batch 69 A1 — ONE verdict for both roads: the distribution scan, the two-clock cross-check and the box's clock-seam sidecar
@@ -723,7 +724,7 @@ function genSyntheticPatient() {
     showChip(DexPatientGen.chip(r));
   } catch (_) {}
   var files = r.tls.map(function (tl) {
-    return new File([SYNTH.renderRR(tl)], 'RR_synthetic_' + r.profile + '_' + tl.cfg.date + '.txt', { type: 'text/plain' });
+    return new File([PD_SYNTH_HEADER + '\n' + SYNTH.renderRR(tl)], 'RR_synthetic_' + r.profile + '_' + tl.cfg.date + '.txt', { type: 'text/plain' });
   });
   loadRawFiles(files);
 }
@@ -1138,6 +1139,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
 
   progress(85, 'Building tables…');
   lastResult = {
+    ...(parsed.synthetic === true ? { synthetic: true } : {}),
     t0Ms: parsed.t0Ms,
     offsetMin: parsed.offsetMin,
     datetime: parsed.t0Ms != null ? fmtDateTime(parsed.t0Ms) : null, // null, never now()
@@ -1561,6 +1563,20 @@ function _pxCrossPlan(card, list, metrics) {
   ).length;
   return { reached, refused, of: card.metrics.length };
 }
+/* The note names the length class that the trend read, and counts what it left out and why. */
+function _pxSelectionText(sel) {
+  const name = { spot: 'spot', overnight: 'overnight', continuous: '24 h' }[sel.rowClass];
+  const other = sel.rowsGiven - sel.rowsTrended - sel.generatedExcluded;
+  return (
+    sel.rowsTrended +
+    ' ' +
+    name +
+    (sel.generated ? ' generated' : '') +
+    ' recordings' +
+    (other ? ' (' + other + ' of another length left out)' : '') +
+    (sel.generatedExcluded ? ' (' + sel.generatedExcluded + ' generated left out)' : '')
+  );
+}
 function renderCrossNightPx() {
   const sec = document.getElementById('crossNightSectionPx');
   if (!sec) return;
@@ -1576,7 +1592,9 @@ function renderCrossNightPx() {
      projects the export's own block onto the flat fields below, so both surfaces summarise one
      computation over one metric population. */
   const card = CN.crossNightCard(list);
-  const plan = _pxCrossPlan(card, list, CN.METRICS);
+  /* The plan, the span and the count read the recordings that the block trended. */
+  const trended = CN.selectRows(list).rows;
+  const plan = _pxCrossPlan(card, trended, CN.METRICS);
   if (!plan.reached) {
     sec.style.display = 'none';
     return;
@@ -1666,9 +1684,9 @@ function renderCrossNightPx() {
           .join('')
       : '<div class="cn-head-item-px dim">No metric is beyond ±1σ of its personal baseline. ' + plan.reached + ' of ' + plan.of + ' metrics hold two measured recordings.</div>');
   document.getElementById('crossNightNotePx').innerHTML =
-    list.length +
-    ' recordings over ' +
-    _pxNightSpan(list) +
+    _pxSelectionText(card.rowSelection) +
+    ' over ' +
+    _pxNightSpan(trended) +
     /* ∅ — a null count is an absence nobody counted, and a measured 0 means every recording
        carried its coverage. The old string printed nothing for both. */
     (covAbsentPx == null ? ' · the count of recordings without coverage is absent' : covAbsentPx ? ' · ' + covAbsentPx + ' without coverage (weighted at the floor)' : '') +

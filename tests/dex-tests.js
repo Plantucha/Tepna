@@ -111167,6 +111167,88 @@
       T.eq('∅ · and its date reads null too', b3.metrics.rmssd.droppedItems.dates[0], null);
       T.eq('∅ · and the survivor-side undated count stays 0', b3.metrics.rmssd.undatedKept, 0);
     });
+    /* Tern #23118 — one record length in one trend, and no generated recording beside real ones. */
+    group('PulseDex cross rows — one record length per trend, and generated recordings leave', 'pulsedex-cross · pulsedex-dsp · absence', function (T) {
+      var src = (env.sources || {})['pulsedex-cross.js'];
+      var app = (env.sources || {})['pulsedex-app.js'] || '';
+      var bare = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!src || !bare) {
+        T.skip('PulseDex row selection', 'pulsedex-cross.js source or PulseDex._bare not available in this runner');
+        return;
+      }
+      var D0 = Date.UTC(2026, 5, 10),
+        DAY = 86400000;
+      var rec = function (i, durMin, sdnn, extra) {
+        return Object.assign({ t0Ms: D0 + i * DAY, durMin: durMin, coverage: 90, dispRm: 40, dispSd: sdnn, lnrmssd: 3.6, dispHr: 58, stress: 20, hrv: 70, dfa1: 1.0, si: 90 }, extra || {});
+      };
+      var arms = { legacy: {} };
+      if (env.CrossNightEnvelope) arms.envelope = { CrossNightEnvelope: env.CrossNightEnvelope };
+      Object.keys(arms).forEach(function (arm) {
+        var box = arms[arm];
+        new Function('window', 'module', 'DexKernel', 'DexClock', src)(box, undefined, env.DexKernel, env.DexClock);
+        var M = box.PulseCross;
+        var mixed = [];
+        for (var i = 0; i < 7; i++) mixed.push(rec(i, 5, 50));
+        for (var j = 7; j < 15; j++) mixed.push(rec(j, 480, 120));
+        var b = M.crossNightBlock(mixed);
+        var sd = b.metrics.sdnn;
+        T.eq(arm + ' · 7 spot and 8 overnight recordings trend the overnight class only', [b.rowSelection.rowClass, sd.n], ['overnight', 8]);
+        T.eq(arm + ' · the spot recordings are named with the reason', sd.droppedItems.byReason, { 'other-record-class': 7 });
+        T.eq(arm + ' · the step between the two lengths is no trend', arm === 'envelope' ? sd.central.sd : sd.sd, 0);
+        T.eq(arm + ' · a tie trends the longer class', M.crossNightBlock(mixed.slice(1, 13)).rowSelection.rowClass, 'overnight');
+        var six = [rec(0, 5, 50), rec(1, 5, 51), rec(2, 480, 120)];
+        T.eq(arm + ' · the class with more recordings wins over the longer one', M.crossNightBlock(six).rowSelection.rowClass, 'spot');
+        var none = [rec(0, null, 50), rec(1, undefined, 51), rec(2, 5, 52)];
+        T.eq(arm + ' · a recording with no length counts as spot', [M.crossNightBlock(none).rowSelection.spotRows, M.crossNightBlock(none).metrics.sdnn.n], [3, 3]);
+        var gen = [rec(0, 480, 60), rec(1, 480, 61), rec(2, 480, 200, { synthetic: true }), rec(3, 480, 210, { synthetic: true }), rec(4, 480, 220, { synthetic: true })];
+        var g = M.crossNightBlock(gen);
+        T.eq(arm + ' · a generated recording leaves when a real one is present', [g.metrics.sdnn.n, g.rowSelection.generatedExcluded, g.rowSelection.generated], [2, 3, false]);
+        T.eq(arm + ' · and the census gives the reason', g.metrics.sdnn.droppedItems.byReason, { generated: 3 });
+        var only = M.crossNightBlock(gen.slice(2));
+        T.eq(arm + ' · generated recordings alone stay, and the block says so', [only.metrics.sdnn.n, only.rowSelection.generated], [3, true]);
+        T.eq(arm + ' · the card carries the same selection as the block', M.crossNightCard(gen).rowSelection, g.rowSelection);
+        T.eq(arm + ' · an empty list selects no class', M.selectRows([]).summary.rowClass, null);
+        /* The limits live in two files, so each side of each limit is held against the classifier. */
+        [1, 89.9, 90, 480, 1199.9, 1200, 1500].forEach(function (d) {
+          var mode = bare.classifyRecording(new Array(50).fill(1000), D0 + 13 * 3600000, d * 60).mode;
+          T.eq(arm + ' · ' + d + ' min has the class of classifyRecording', M.recordClass({ durMin: d }), mode === 'overnight' || mode === 'continuous' ? mode : 'spot');
+        });
+      });
+      var rows = '';
+      for (var k = 0; k < 40; k++) rows += '2026-06-10T22:00:' + String(k).padStart(2, '0') + '.000;' + (990 + (k % 5) * 5) + '\n';
+      var real = bare.parseRRInput(rows),
+        made = bare.parseRRInput(bare.PD_SYNTH_HEADER + '\n' + rows);
+      T.ok('a file with no source line carries no mark, not a false one', !('synthetic' in real));
+      T.eq('the source line sets the mark', made.synthetic, true);
+      T.eq(
+        'the source line changes no interval, no stamp and no count',
+        [made.vals, made.tsMs, made.t0Ms, made.nCellUnread, made.nStampAbsent],
+        [real.vals, real.tsMs, real.t0Ms, real.nCellUnread, real.nStampAbsent]
+      );
+      var bareRows = new Array(40).fill(0).map(function (_, q) {
+        return 900 + (q % 7);
+      });
+      var bm = bare.parseRRInput(bare.PD_SYNTH_HEADER + '\n' + bareRows.join('\n'));
+      T.eq('a bare list of intervals under the source line reads the same intervals', [bm.synthetic, bm.vals], [true, bareRows]);
+      T.ok('the source line counts only as the first line', !('synthetic' in bare.parseRRInput(rows + bare.PD_SYNTH_HEADER + '\n')));
+      var eM = env.PulseDex.compute(made),
+        eR = env.PulseDex.compute(real);
+      T.eq('the export states the mark', eM && eM.recording.synthetic, true);
+      T.ok('the export of a real file has no such key', !!eR && !('synthetic' in eR.recording));
+      T.ok('the generator of the app writes the source line', /new File\(\[PD_SYNTH_HEADER \+ '\\n' \+ SYNTH\.renderRR\(tl\)\]/.test(app), 'the generated file has no source line');
+      var i0 = app.indexOf('function _pxSelectionText('),
+        i1 = i0 < 0 ? -1 : app.indexOf('\n}\n', i0);
+      T.ok('the note helper is present', i0 >= 0 && i1 > i0);
+      if (i0 >= 0 && i1 > i0) {
+        var say = new Function(app.slice(i0, i1 + 3) + '\nreturn _pxSelectionText;')();
+        T.eq(
+          'the note names the class and counts what it left out',
+          say({ rowClass: 'overnight', rowsGiven: 12, rowsTrended: 7, generatedExcluded: 2, generated: false }),
+          '7 overnight recordings (3 of another length left out) (2 generated left out)'
+        );
+        T.eq('a list of one class prints no exclusion', say({ rowClass: 'spot', rowsGiven: 4, rowsTrended: 4, generatedExcluded: 0, generated: false }), '4 spot recordings');
+      }
+    });
     /* XCF-1 (board #13490) — PXC-1's census, applied to the seven other cross clones. Each clone
        filters a non-finite value out of its series and publishes `n` over the survivors, so the
        count of what went, and the dates it went from, reached no reader. The helper sits in each
