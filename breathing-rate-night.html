@@ -5741,6 +5741,9 @@ body.fn-page .kpis.wide {
   function _isInstant(s) {
     var m = ISO_UTC_RE.exec(typeof s === 'string' ? s : '');
     if (!m) return false;
+    /* No tool ran in year 0000. JavaScript holds that year, and the Python calendar starts at year 1,
+     * so the stamp got two answers (board #21000). */
+    if (m[1].slice(0, 4) === '0000') return false;
     var d = new Date(m[1] + 'Z');
     return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 19) === m[1];
   }
@@ -5778,7 +5781,7 @@ body.fn-page .kpis.wide {
       return;
     }
     if (c.inputs.length < 2) push('contributions.inputs lists ' + c.inputs.length + ' input(s) — a figure with one input has nothing to attribute and carries NO block, so a block needs at least 2');
-    var seen = {};
+    var seen = Object.create(null); // no inherited name: a key `constructor` is not a second listing (board #21122)
     var unknown = 0;
     var sumAbs = 0;
     var sumShare = 0;
@@ -7759,8 +7762,20 @@ body.fn-page .kpis.wide {
      A night with no stamp has no place in a window: it is left out where any night is dated, and a
      list with no dated night is returned whole with a null calendar span. */
   var COMPLIANCE_WINDOW_D = 30;
-  function complianceWindow(nights) {
+  /* ONE STAMP FROM THE FUTURE MUST NOT OWN A WINDOW THAT ENDS AT THE LAST NIGHT. A device whose clock
+     was wrong wrote one night in 2036, and that night was then the whole month. This file reads no
+     computer time: the app gives `nowMs` (floating), and without it nothing leaves. One day of room
+     covers a device that is set to another zone. A night with no stamp makes no claim, so it stays. */
+  var FUTURE_SLACK_MS = 86400000;
+  function withoutFutureNights(nights, nowMs) {
+    if (typeof nowMs !== 'number' || !isFinite(nowMs)) return nights;
+    return nights.filter(function (n) {
+      return !(n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) && n.t0Ms > nowMs + FUTURE_SLACK_MS);
+    });
+  }
+  function complianceWindow(nights, nowMs) {
     var DAY = 86400000;
+    nights = withoutFutureNights(nights, nowMs);
     var day = function (n) {
       return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
     };
@@ -7792,7 +7807,7 @@ body.fn-page .kpis.wide {
      • crossNight       — ganglior.crossnight v1.0 block (CPAPCross, robust trends)
    crossNight math is CPAPCross.crossNightBlock (shared envelope shape + local
    crossNight engine) — null if that module isn't bundled (DSP stays standalone). */
-  function buildLongitudinal(nights) {
+  function buildLongitudinal(nights, nowMs) {
     if (!nights || !nights.length)
       return {
         compliancePct: null,
@@ -7809,6 +7824,11 @@ body.fn-page .kpis.wide {
         modeEnvIqr: null,
         modeNights: 0
       };
+    /* Every reader below takes the LAST nights or their order, so a future stamp leaves them all.
+       `nights` keeps the loaded count and `futureNights` says how many of those left. */
+    var nLoaded = nights.length;
+    nights = withoutFutureNights(nights, nowMs);
+    var nFuture = nLoaded - nights.length;
     /* §∅ — MASK-ON HOURS AND THE RECORDING ENVELOPE ARE TWO QUANTITIES, and adherence scores the
      first. `therapyHours` sums each session's `durMin`, and the full-set constructor sets `durMin`
      from the WALL span (see the "WALL duration (for off-mask gap math)" comment below). So a night
@@ -7952,8 +7972,9 @@ body.fn-page .kpis.wide {
       complianceQualifyingNights: qualifying,
       complianceCalendarNights: cw.calendarNights,
       complianceRecordedNights: cw.recordedNights,
-      complianceReason: scored ? null : 'no-usage-datum',
-      nights: nights.length,
+      complianceReason: scored ? null : nFuture && !nights.length ? 'future-stamp' : 'no-usage-datum',
+      nights: nLoaded,
+      futureNights: nFuture,
       usageTrend7d: usageTrend7d,
       usageTrend7dNights: fitDays.length,
       usageTrend7dSpanDays: usageTrend7dSpanDays,
@@ -8215,6 +8236,94 @@ body.fn-page .kpis.wide {
     }
     return out;
   }
+  /* DESAT-SIDES (row 2026-12-23-the-cpapdex-spo2-baseline-follows-a-rise-longer-than-30-s) — A
+     DESATURATION HAS TWO SIDES. This is a COPY of oxydex-dsp.js `desatHasTwoSides`: CPAPDex
+     carries neither oxydex-util.js nor oxydex-dsp.js. It has two changes only. A sample counts
+     when `_spo2Valid` (50..100) holds, and the event field `terminal` marks a record that ended
+     in the event. A shared test leg runs both copies on the same made-up nights.
+     The trailing p90 ceiling stays high for minutes after a rise of SpO2,
+     so the usual level after a rise of 31 s or more read as a 3 % fall: 24 events on a night with a
+     rise to 99 for 31 s each 10 min. The oximeter self-gate does not see them (pulse and fall rate are
+     normal). A true dip falls into its nadir and comes back out of it; such an event does not. The
+     rule examines each event and keeps the baseline as it is. m = median of 5 samples, L = the lowest
+     m in the event. An event counts only when
+       1. fall  — the highest m from PRE_SEC before the start to the nadir is L + RISE or more, or the
+                  sample directly before the start is absent (the record start, or a gap that hides
+                  the fall);
+       2. rise  — the highest m from the nadir to POST_SEC after the close is L + RISE or more, or the
+                  record ended in the event;
+       3. held  — for an event of HELD_SEC or more: the median SpO2 before the start (a window as long
+                  as the event, HELD_WIN or less) or the median of the HELD_LONG_WIN before the start is
+                  L + RISE or more. A window with fewer than HELD_SEC samples cannot show a held level,
+                  so it removes nothing.
+     Made-up nights, design board #22091 + Tern #22096: false events 753 → 37 at 3 %, 39 → 0 at 4 %,
+     with no missed dip more at 3 % and 3 more at 4 %. HELD_LONG_WIN (60 min) is a chosen number with
+     no source. The removed events are counted (`levelChangeCount`), never dropped unseen.
+     PRE_SEC is 60 s, equal to POST_SEC (Tern #22236 D1): a true dip that falls in 60 s opens at the
+     threshold with its last step held for more than 15 s, and a 15 s look back saw 1 point of fall
+     there, so it removed 24 of 24 such dips. Conditions 2 and 3 still remove the rises of 31–600 s. */
+  var DESAT_SIDES = { MED_W: 5, RISE: 2, PRE_SEC: 60, POST_SEC: 60, HELD_SEC: 150, HELD_WIN: 300, HELD_LONG_WIN: 3600 };
+  function _sidesMedian(vals) {
+    if (!vals.length) return null;
+    vals.sort(function (a, b) {
+      return a - b;
+    });
+    return vals[vals.length >> 1];
+  }
+  function _sidesMedAt(spo2, i) {
+    var h = DESAT_SIDES.MED_W >> 1,
+      a = [];
+    for (var j = i - h; j <= i + h; j++) if (j >= 0 && j < spo2.length && _spo2Valid(spo2[j])) a.push(spo2[j]);
+    return _sidesMedian(a);
+  }
+  function _sidesHeld(spo2, start, win, low) {
+    var a = [];
+    for (var j = Math.max(0, start - win); j < start; j++) if (_spo2Valid(spo2[j])) a.push(spo2[j]);
+    if (a.length < DESAT_SIDES.HELD_SEC) return null; // cannot show a held level
+    return _sidesMedian(a) - low >= DESAT_SIDES.RISE;
+  }
+  function desatHasTwoSides(spo2, ev) {
+    var C = DESAT_SIDES,
+      n = spo2.length,
+      low = Infinity,
+      v,
+      i;
+    for (i = ev.startIdx; i <= Math.min(n - 1, ev.endIdx); i++) {
+      v = _sidesMedAt(spo2, i);
+      if (v != null && v < low) low = v;
+    }
+    if (low === Infinity) return true; // nothing measured to judge: the rule removes nothing
+    var dur = ev.endIdx - ev.startIdx;
+    /* The sample directly before the start is absent: the record began in the event, or a gap hides
+       the fall (Tern #22236 D2). No sample there can show the fall, as no sample after a record-ended
+       event can show the rise. The rule removes nothing that it cannot see. It does not look back
+       across the gap to the last measured sample, because a gap can hide a change of level. */
+    var before = ev.startIdx > 0 ? spo2[ev.startIdx - 1] : null;
+    if (_spo2Valid(before)) {
+      var pre = -Infinity;
+      for (i = Math.max(0, ev.startIdx - C.PRE_SEC); i <= ev.nadirIdx; i++) {
+        v = _sidesMedAt(spo2, i);
+        if (v != null && v > pre) pre = v;
+      }
+      if (pre - low < C.RISE) return false;
+    }
+    if (!ev.terminal) {
+      /* A long event can close while SpO2 is still low (the ceiling of a long plateau falls to it).
+         For an event of HELD_SEC or more the rise may come at any later time, and rule 3 below judges
+         the level before it. A short event keeps the POST_SEC limit. */
+      var postEnd = dur >= C.HELD_SEC ? n - 1 : Math.min(n - 1, ev.endIdx + C.POST_SEC);
+      var post = -Infinity;
+      for (i = ev.nadirIdx; i <= postEnd && post - low < C.RISE; i++) {
+        v = _sidesMedAt(spo2, i);
+        if (v != null && v > post) post = v;
+      }
+      if (post - low < C.RISE) return false;
+    }
+    if (dur < C.HELD_SEC) return true;
+    var shortHeld = _sidesHeld(spo2, ev.startIdx, Math.min(dur, C.HELD_WIN), low);
+    var longHeld = _sidesHeld(spo2, ev.startIdx, C.HELD_LONG_WIN, low);
+    return !(shortHeld === false && longHeld === false);
+  }
   function detectDesats(spo2, drop, spanSec) {
     drop = drop || OXI.DROP;
     var n = spo2.length,
@@ -8288,7 +8397,15 @@ body.fn-page .kpis.wide {
       }
     }
     close(n);
-    return events;
+    // DESAT-SIDES — keep the events with two sides; count the others as a change of level.
+    var kept = [],
+      levelChange = 0;
+    for (var ki = 0; ki < events.length; ki++) {
+      if (desatHasTwoSides(spo2, events[ki])) kept.push(events[ki]);
+      else levelChange++;
+    }
+    /** @type {any} */ (kept).levelChangeCount = levelChange;
+    return kept;
   }
   /* CPAP-L7 — THE LANE READS ITS OWN FILE'S CLOCK AND LENGTH. `durSec` is the THERAPY file's length:
      a 2 h SA2 file beside a 4 h therapy file halved its ODI, and a desaturation was stamped from the
@@ -8384,6 +8501,7 @@ body.fn-page .kpis.wide {
       t0Reason: ownT0 == null ? 'sa2-clock-absent-session-start-used' : null,
       desatCount: real.length,
       artifactCount: artifactCount,
+      levelChangeCount: /** @type {any} */ (events).levelChangeCount, // DESAT-SIDES — removed as a change of level
       // The lane's OWN denominators, so a night that pools several sessions can weight them
       // (an index is a rate — you pool the numerator and the denominator, never the rates).
       // DEEP-AUDIT §20.
@@ -8655,10 +8773,16 @@ body.fn-page .kpis.wide {
      `isFinite` since the duration fix. `periodicBreathingSpans` is also an exported surface, so a
      hand-built annotation from any caller lands here. */
   /* An onset this reader can place, or `null`. A written 0 is a real onset at lights-out and stays 0. */
-  function pbOnsetSec(a) {
-    return a && a.onsetSec != null && isFinite(a.onsetSec) ? a.onsetSec : null;
+  /* AN ONSET COUNTS FROM THE START OF ITS OWN FILE, and the CSL file does not start with the therapy
+     file. With `sessionT0Ms` the stamp of the annotation gives the place on the therapy clock, as in
+     `eveEvents`. The index, the event and the open-marker end then read one clock. With no stamp the
+     onset stands as written, and the caller names that. An absent onset stays absent on both roads. */
+  function pbOnsetSec(a, sessionT0Ms) {
+    if (!a || a.onsetSec == null || !isFinite(a.onsetSec)) return null;
+    if (typeof sessionT0Ms === 'number' && isFinite(sessionT0Ms) && typeof a.tMs === 'number' && isFinite(a.tMs)) return (a.tMs - sessionT0Ms) / 1000;
+    return a.onsetSec;
   }
-  function periodicBreathingSpans(annotations, sessionDurSec) {
+  function periodicBreathingSpans(annotations, sessionDurSec, sessionT0Ms) {
     /* ∅ Tern batch 200 (244 M2) — `intervals` and `secUnplaced` are NEW FIELDS beside the five
        this reader always answered, so every caller that reads `sec` is unmoved. A share of the
        mask-on time needs the PLACE of each span and not only its length: a span the mask was off
@@ -8675,8 +8799,8 @@ body.fn-page .kpis.wide {
     // Onset order is what makes pairing meaningful; EDF records are written in time order, but a
     // multi-record CSL is concatenated per data record and a caller may hand us a merged array.
     pb.sort(function (a, b) {
-      var ao = pbOnsetSec(a),
-        bo = pbOnsetSec(b);
+      var ao = pbOnsetSec(a, sessionT0Ms),
+        bo = pbOnsetSec(b, sessionT0Ms);
       // An onset we lack claims no place BEFORE one we have, and above all not ahead of a real Start.
       if (ao == null) return bo == null ? 0 : 1;
       if (bo == null) return -1;
@@ -8694,12 +8818,12 @@ body.fn-page .kpis.wide {
       if (dur > 0) {
         out.sec += dur;
         out.spans++;
-        var o0 = pbOnsetSec(a);
+        var o0 = pbOnsetSec(a, sessionT0Ms);
         if (o0 == null) out.secUnplaced += dur;
         else out.intervals.push({ a: o0, b: o0 + dur });
         continue;
       }
-      var onset = pbOnsetSec(a);
+      var onset = pbOnsetSec(a, sessionT0Ms);
       if (onset == null) {
         out.onsetAbsent++; // placed nowhere on the session clock, so it pairs with nothing
         continue;
@@ -8908,7 +9032,15 @@ body.fn-page .kpis.wide {
     var nEventsOffMaskOn = evePart.known ? evePart.outside.length : null;
     var nEventsUnplaced = evePart.known ? evePart.unplaced.length : null;
     // `durSec` (line above) is the session envelope — it closes a PB span the recording cut short.
-    var pbParts = periodicBreathingSpans(set.CSL && set.CSL.annotations, durSec);
+    var pbParts = periodicBreathingSpans(set.CSL && set.CSL.annotations, durSec, t0Ms);
+    /* A CSL span with no stamp of its own is read as if its file started with the therapy file. */
+    var pbClockReason =
+      pbParts.intervals.length &&
+      set.CSL.annotations.some(function (a) {
+        return (a.class === 'Cheyne-Stokes' || a.class === 'PeriodicBreathing') && pbOnsetSec(a) != null && !(typeof a.tMs === 'number' && isFinite(a.tMs));
+      })
+        ? 'csl-clock-absent-session-start-used'
+        : null;
     var pbSec = pbParts.sec;
     /* ∅ Tern batch 200 (244 M2) — the scored seconds the mask was actually on for. `maskOnSpans`
        above is this session's mask-on runs, so the clip and the event partition read one set. */
@@ -9146,6 +9278,7 @@ body.fn-page .kpis.wide {
       pbMaskOnSec: pbOn.known ? pbOn.sec : null,
       pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
       pbSecUnplaced: pbParts.secUnplaced,
+      pbClockReason: pbClockReason,
       pbDenomSec: pbMaskOnSec == null ? null : +pbMaskOnSec.toFixed(3),
       pbObserved: pbObserved,
       // Leak (converted to L/min)
@@ -9300,6 +9433,7 @@ body.fn-page .kpis.wide {
       pbSpans: pbParts.intervals.map(function (iv) {
         return { onsetSec: iv.a, durSec: iv.b - iv.a };
       }),
+      pbClockReason: pbClockReason,
       pbSecUnplaced: pbParts.secUnplaced,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
@@ -9337,6 +9471,7 @@ body.fn-page .kpis.wide {
         pbMaskOnSec: pbOn.known ? pbOn.sec : null,
         pbDenomSec: pbMaskOnSec == null ? null : pbMaskOnSec,
         pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
+        pbClockReason: pbClockReason,
         // The session's own token, so the night names the set it met instead of guessing one.
         pbPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
         pbObserved: pbObserved,
@@ -9730,6 +9865,8 @@ body.fn-page .kpis.wide {
     var leakTokens = {};
     // ∅ Tern batch 200 (244 M2) — the same token pool for the periodic-breathing share.
     var pbTokens = {};
+    /** @type {string | null} */
+    var pbClockReason = null;
     var pressNoFiniteSessions = 0;
     var pressLaneTokens = {};
     /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
@@ -9854,6 +9991,7 @@ body.fn-page .kpis.wide {
         pbDenomSec += p.pbDenomSec;
         pbOnSessions++;
         if (p.pbSecOffMaskOn != null) pbOffSec += p.pbSecOffMaskOn;
+        if (p.pbClockReason) pbClockReason = p.pbClockReason;
       } else pbTokens[p.pbPctReason || (p.pbObserved ? 'mask-on-runs-unknown' : 'no-csl-lane')] = 1;
       if (p.rrMaskOn) for (var a = 0; a < p.rrMaskOn.length; a++) RR.push(p.rrMaskOn[a]);
       if (p.tvMaskOn) for (var b = 0; b < p.tvMaskOn.length; b++) TV.push(p.tvMaskOn[b]);
@@ -9952,6 +10090,8 @@ body.fn-page .kpis.wide {
       periodicBreathingPctReasonSet: pbOnSessions > 0 && pbDenomSec > 0 ? null : Object.keys(pbTokens).sort(),
       pbMaskOnHours: pbOnSessions ? +(pbDenomSec / 3600).toFixed(3) : null,
       pbSecOffMaskOn: pbOnSessions ? +pbOffSec.toFixed(3) : null,
+      // A share over spans whose file states no start time, placed as if it started with the therapy file.
+      pbClockReason: pbClockReason,
       pbMaskOnSessions: pbOnSessions,
       pbObservedHours: +(pbDurSec / 3600).toFixed(3),
       pbObservedSessions: pbSessions,
@@ -11185,7 +11325,9 @@ body.fn-page .kpis.wide {
     });
     if (!meas.length) return _ccNone(cover[0].reason || 'offset-absent', cover[0]);
     /* Two companions with an offset over one session would be two answers to one question. The windows
-       are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
+       open 6 h before the first start of a night. They close 6 h after its last start, or 1 h after its
+       last end where that is later (`_window_end`, capture-host/cpap_clock_companion.py). A long
+       session can thus reach the window of the next night; where both hold the start, refuse. */
     if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
     var c = meas[0];
     /* CZJ-1 · a measured offset without ONE box zone cannot be placed, and the refusal travels under
@@ -11377,10 +11519,12 @@ body.fn-page .kpis.wide {
     pressureEnvelope: pressureEnvelope, // §F2 — gated in dex-tests.js
     classifyModeLongitudinal: classifyModeLongitudinal, // FOLLOWUPS §1 — the ONLY mode call
     selfGateDesat: selfGateDesat,
+    desatHasTwoSides: desatHasTwoSides,
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
     complianceWindow: complianceWindow,
+    withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,
     eveClassToType: eveClassToType,
     periodicBreathingSec: periodicBreathingSec,
@@ -14448,7 +14592,11 @@ const CPAPDex = window.CPAPDex;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
     /* The token of an estimator that ran and kept no window. The larger count names it. With neither count, each
-       recorded window was under the confidence floor. */
+       recorded window was under the confidence floor.
+       ∅ The share rule above has no token of its own (Tern #20271): a withheld window cannot be told
+       from noise. Its count, `windowsWithheld`, travels to the export beside the token, so a reader can
+       name the rule. The token stays the larger count: a slow breath whose third harmonic leads gives
+       withheld windows too, and `slower-period` is then the true cause. */
     var noRate = null;
     if (!kept.length) {
       if (recordedWindows === 0) noRate = 'no-recorded-window';
@@ -14728,7 +14876,10 @@ const CPAPDex = window.CPAPDex;
       respRateReason: rateReason,
       rateBrpmLegacy: legacyRate,
       // ── added 2026-11-16 (additive): chest samples with no instant, left out of every effort epoch ──
-      unstampedSamples: m.unstampedSamples
+      unstampedSamples: m.unstampedSamples,
+      /* ── added 2026-12-24 (additive): the windows that passed the floor and that the share rule
+         withheld. Present only when the rule withheld one or more, as `sensorOffEpochs` is. ── */
+      ...(!noEffort && spec.windowsWithheld > 0 ? { respRateWithheld: spec.windowsWithheld } : {})
     };
   }
 
@@ -15781,6 +15932,8 @@ const CPAPDex = window.CPAPDex;
            reason reads as "MotionDex had no chest ACC", which is wrong for a chest stream that
            recorded and carried no respiration. */
         respRateReason: summary.effort ? summary.effort.respRateReason || null : null,
+        // the windows that the share rule withheld, only when it withheld one or more (the rule names no token)
+        ...(summary.effort && summary.effort.respRateWithheld > 0 ? { respRateWithheld: summary.effort.respRateWithheld } : {}),
         // effort-presence series — a MotionDex standalone read AND the Integrator apnea-typing input (§1.1).
         // Coverage-honest: an epoch's `present` is null where chest ACC was not recording, never a false absent.
         effortSeries: summary.effort && summary.effort.series ? summary.effort.series : null,
@@ -15979,6 +16132,7 @@ const CPAPDex = window.CPAPDex;
         rateBrpm: motionKeep(m.respRateBrpm),
         respRateMethod: motionKeep(m.respRateMethod),
         respRateReason: motionKeep(m.respRateReason),
+        ...(m.respRateWithheld != null ? { respRateWithheld: motionKeep(m.respRateWithheld) } : {}),
         series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
         cadenceSec: motionKeep(m.effortCadenceSec),
         floorG: motionKeep(m.effortFloorG),
