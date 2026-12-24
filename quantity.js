@@ -162,7 +162,7 @@
      2000). The two bands are cleanly separable (an RR-derived seconds value is
      always < ~3; a ms value always > ~50), so a single threshold disambiguates.
        asSecondsRR(v) → seconds, dividing by 1000 iff v landed in the ms band.
-       guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
+       guardBaevsky(mode, mxdmn, meanRR?) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
                                      mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged,
                                      refused, reason }
      `flagged` = the post-conversion value is outside a plausible RR range
@@ -217,23 +217,28 @@
      flag. Mode is an RR magnitude, and its unit is never in doubt. A seconds Mode reads the MxDMn as
      seconds, with the flag. A milliseconds Mode cannot settle it, because a known file form sends
      Mode in ms and MxDMn in s (Kestrel #20346, Ibis #20342): the guard gives no MxDMn and a named
-     refusal. The limit 3 is Tern's (#20370 part 3). With no Mode the old reading stays; that case
-     is the row 2026-12-23-hrvdex-csi-reads-ms-as-s-with-no-mode. */
+     refusal. The limit 3 is Tern's (#20370 part 3). A Mode outside the plausible RR range (5 or 5000)
+     settles nothing, so it refuses too (Tern #20400).
+     2026-12-23-hrvdex-csi-reads-ms-as-s-with-no-mode — WITH NO MODE, MEAN RR SETTLES IT. There is no
+     index then, but MxDMn / Mean RR still needs the unit, and Mean RR is an RR interval too. The same
+     rule applies. Mode comes first when it exists. With neither, the dispersion guard stands alone. */
   var BAEVSKY_MXDMN_UNSETTLED_BELOW = 3;
-  var BAEVSKY_MXDMN_UNSETTLED = 'mxdmn-unit-unsettled-by-ms-mode';
+  var BAEVSKY_MXDMN_UNSETTLED = 'mxdmn-unit-unsettled-by-';
 
-  function guardBaevsky(mode, mxdmn) {
+  function guardBaevsky(mode, mxdmn, meanRR) {
     /* Mode IS an RR magnitude (the most-frequent RR interval) — the RR guard is right for it.
        MxDMn is a dispersion (max−min of RR) — the RR guard misread every real MxDMn < 10 ms as
        seconds (d_csi 1000× high, verdict inverted with NO flag; d_si 1000× low). Each operand gets
        the guard for the quantity it actually is. */
     var m = asSecondsRR(mode),
       x = asSecondsDispersion(mxdmn),
+      witness = m.valueS != null ? m : asSecondsRR(meanRR),
+      witnessName = m.valueS != null ? 'mode' : 'mean-rr',
       refused = null;
-    if (m.valueS != null && x.valueS != null && mxdmn >= DISP_MS_THRESHOLD && mxdmn < BAEVSKY_MXDMN_UNSETTLED_BELOW) {
-      if (m.assumedMs) {
+    if (witness.valueS != null && x.valueS != null && mxdmn >= DISP_MS_THRESHOLD && mxdmn < BAEVSKY_MXDMN_UNSETTLED_BELOW) {
+      if (witness.flagged || witness.assumedMs) {
         x = { valueS: null, assumedMs: false, flagged: true };
-        refused = BAEVSKY_MXDMN_UNSETTLED;
+        refused = BAEVSKY_MXDMN_UNSETTLED + (witness.flagged ? 'implausible-' : 'ms-') + witnessName;
       } else x = { valueS: mxdmn, assumedMs: false, flagged: true };
     }
     return {
@@ -251,7 +256,7 @@
       mxdmnFlagged: x.flagged,
       refused: refused,
       reason: refused
-        ? 'Baevsky MxDMn between 0.5 and 3 with Mode in milliseconds — its unit is not settled, so no index'
+        ? 'Baevsky MxDMn between 0.5 and 3, and the ' + (witnessName === 'mode' ? 'Mode' : 'Mean RR') + ' of its row is in milliseconds or not plausible — its unit is not settled, so no index'
         : m.flagged || x.flagged
           ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled'
           : null

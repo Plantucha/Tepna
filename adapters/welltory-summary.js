@@ -55,7 +55,7 @@
         r._baevsky.refused = g.refused;
         r._baevsky.reason = g.reason;
       }
-      if (g.assumedMs) audit.msNormalized++;
+      if (g.assumedMs && si != null) audit.msNormalized++; // the warning is about the index, so the row must have one
       if (g.refused) audit.refused++;
       // The warning says that an index is surfaced. An absent Mode or MxDMn gives none, so it is not counted.
       else if (g.flagged && si != null) audit.flagged++;
@@ -114,7 +114,9 @@
       if (ba.applied) {
         if (ba.msNormalized) prov.warnings.push('Baevsky guard: ' + ba.msNormalized + '/' + ba.total + ' row(s) had ms-scale Mode/MxDMn normalized to seconds before the Stress Index.');
         if (ba.refused)
-          prov.warnings.push('Baevsky guard: ' + ba.refused + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3 with Mode in milliseconds — the unit of MxDMn is not settled, so no Stress Index.');
+          prov.warnings.push(
+            'Baevsky guard: ' + ba.refused + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3 with a Mode in milliseconds or not plausible — the unit of MxDMn is not settled, so no Stress Index.'
+          );
         if (ba.flagged) prov.warnings.push('Baevsky guard: ' + ba.flagged + '/' + ba.total + ' row(s) had Mode/MxDMn outside the plausible RR range — Stress Index surfaced, not silently scaled.');
       }
       // ── correctness item 2: Welltory subjective scores are black-box composites ──
