@@ -171416,6 +171416,24 @@
         T.eq('SHARE · one window is one window', whyW({ hasData: false, respRateReason: 'no-periodicity', respRateWithheld: 1 }), 'no periodic breathing in the measured band; 1 window passed, but too few of the night to tell from noise');
         T.eq('SHARE · with no count the words are the token alone', whyW({ hasData: false, respRateReason: 'no-periodicity' }), 'no periodic breathing in the measured band');
       }
+      /* Tern #22876 FIX low · a run keeps the rate while the rule withholds the windows outside it. The export
+         has the count, and the card shows it beside the rate too. */
+      var keptRows = chest(2700, 5, until(420, sine(15)), true),
+        keptChest = keptRows.slice();
+      keptChest._unit = 'mg';
+      var keptX = MD.buildNodeExport(MD.compute({ chestAcc: keptChest }), {}),
+        keptN = keptX && keptX.motion ? keptX.motion.respRateWithheld : null;
+      T.ok('SHARE · KEPT · a run keeps the rate, and the export has the withheld count', keptX.motion.respRateBrpm != null && keptN > 0, keptX.motion.respRateBrpm + ' with ' + keptN);
+      var UI = env.MOTIONUI;
+      if (!UI || typeof UI.reviewKpiHtml !== 'function' || typeof MD.reviewSummary !== 'function') T.skip('SHARE · KEPT · the card', 'motiondex-render.js is not wired in this lane');
+      else {
+        var keptV = MD.reviewSummary(keptX),
+          clause = keptN + ' windows passed, but in no run, so the rate leaves them out',
+          html = UI.reviewKpiHtml(keptV) + JSON.stringify(UI.reviewCardsHtml(keptV));
+        T.ok('SHARE · KEPT · the KPI and the card show the count beside the rate', html.split(clause).length - 1 === 2, (html.split(clause).length - 1) + ' of 2');
+        T.eq('SHARE · KEPT · the live card says it beside the breath count', UI.respKeptWithheld({ respRateWithheld: 1 }, '9 breaths'), '9 breaths; 1 window passed, but in no run, so the rate leaves them out');
+        T.eq('SHARE · KEPT · CONTROL · no count leaves the words alone', UI.respKeptWithheld({}, '9 breaths'), '9 breaths');
+      }
       var old3 = MD.respiratoryRate(chest(600, 1, third(6, 1)), T0, 'mg', { periodMin: 0 });
       T.approx('with the gates off, 6 /min reads 18: the defect that the third-period test removes', old3.medianBrpm, 18, 0.5);
       // the cost side: a third harmonic in the band keeps its rate and loses no window to the test
