@@ -7610,7 +7610,9 @@
        there: a wearer who sat still. That 0 also entered the zone shares and `cadencePresentPct`, which
        decides if the record is ambulatory. A minute with less than half of its samples is null
        with its cause. A minute with a smaller hole gives the steps per minute over the seconds it has,
-       and `coveredSec` states them. `pn` is the running count of samples present. */
+       and `coveredSec` states them. `pn` is the running count of samples present.
+       The limit of one half is a DESIGN limit for coverage. It is not a measured value. The Integrator
+       uses the same share for a minute of heart rate (`HR_MIN_COVERED`). */
     for (let e = 0; (e + 1) * epLen <= N; e++) {
       const s0 = e * epLen,
         s1 = (e + 1) * epLen;
