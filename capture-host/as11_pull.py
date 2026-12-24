@@ -23,6 +23,7 @@ import base64
 import itertools
 import json
 import re as _re
+import string
 
 import as11_link as L
 
@@ -177,6 +178,26 @@ SPOOL_RPC_ID_FIRST = 100
 _SPOOL_RPC_IDS = itertools.count(SPOOL_RPC_ID_FIRST)
 
 
+_DROP_ASCII_SPACE = dict.fromkeys(map(ord, string.whitespace))
+
+
+def _fragment_bytes(spool_type, seq, data) -> bytes:
+    """The bytes of one data-carrying fragment, or `As11Error`.
+
+    `base64.b64decode` drops each character outside its alphabet unless it is told to validate, so a
+    damaged fragment decoded to a SHORT body that no later step could see: the round hash is made from the
+    decoded bytes (board #22699, P1). ASCII white space goes first, because no record shows that the device
+    sends no line breaks. Text that decodes to nothing is refused too: a fragment with no data has no `data`.
+    """
+    try:
+        body = base64.b64decode(data.translate(_DROP_ASCII_SPACE), validate=True)
+    except (AttributeError, ValueError) as exc:  # no text at all, or no valid Base64
+        raise As11Error(f"spool {spool_type}: fragment {seq} is not valid Base64") from exc
+    if not body:
+        raise As11Error(f"spool {spool_type}: fragment {seq} holds text and no bytes")
+    return body
+
+
 async def pull_spool_round(
     write, recv_frame, seal, unseal, spool_type, from_dt, *, start_id=None, pull_id=None, max_spool_size=None
 ):
@@ -189,7 +210,8 @@ async def pull_spool_round(
 
     `start_id` and `pull_id` default to a new id for each request (see `_SPOOL_RPC_IDS`). A fragment that
     names a `spoolId` other than the reader this round opened belongs to a different round, and it is
-    skipped. A fragment that names no `spoolId` is read as before.
+    skipped. A fragment that names no `spoolId` is read as before. A fragment whose `data` is not valid
+    Base64 raises (`_fragment_bytes`).
     """
     if start_id is None:
         start_id = next(_SPOOL_RPC_IDS)
@@ -240,7 +262,8 @@ async def pull_spool_round(
             raise As11Error(f"spool {spool_type}: data unavailable")
         data = p.get("data")
         if data:
-            frags.append((p.get("seq", -1), base64.b64decode(data)))
+            seq = p.get("seq", -1)
+            frags.append((seq, _fragment_bytes(spool_type, seq, data)))
         if status in _ROUND_DONE:
             more = status == "SPOOL_COMPLETE_MORE_DATA_PENDING"
             nxt = p["nextSpoolAddress"][spool_type]["fromDateTime"] if more else None
@@ -249,6 +272,32 @@ async def pull_spool_round(
                 raise As11Error(f"spool {spool_type}: invalid fragment sequence: {seqs}")
             body = b"".join(d for _s, d in frags)
             return body, more, nxt
+
+
+def _check_stream_ack(ids: list, acks) -> None:
+    """Raise `As11Error` unless the StartStream answer confirms each id in `ids` with `valid is True`.
+
+    ∅ An absent list, an empty list and a short list confirm nothing about the ids they leave out (board
+    #22699, P2). The device echoes a long name as we request it (`PatientFlow`, `MaskPressure`, hardware-
+    confirmed 2026-08-23), so a long name needs its own entry.
+
+    ⚠️ A short `_XXX` tag is weaker, on purpose. No recorded live ack shows how the device spells one, and a
+    strict comparison could refuse each stream of a night over an optional channel. So a tag with no entry
+    passes only when the ack holds a spare valid entry that can be that tag under another name.
+    """
+    if not isinstance(acks, list):
+        raise As11Error("StartStream returned no dataIds list")
+    valid: list = []
+    rejected: list = []
+    for d in acks:
+        name = d.get("dataId") if isinstance(d, dict) else d
+        (valid if isinstance(d, dict) and d.get("valid") is True else rejected).append(name)
+    if rejected:
+        raise As11Error(f"StartStream: device rejected dataId(s): {rejected}")
+    missing = [i for i in ids if i not in valid]
+    spare = [n for n in valid if n not in ids]
+    if len(missing) > len(spare) or not all(i.startswith("_") for i in missing):
+        raise As11Error(f"StartStream: device did not confirm dataId(s): {missing}")
 
 
 async def stream(
@@ -272,7 +321,8 @@ async def stream(
     """Async generator over a LIVE AS11 waveform stream (StartStream → StreamData). READ-ONLY.
 
     Sends StartStream, verifies the device marked EVERY requested dataId valid (a partial accept raises
-    rather than silently streaming a subset), then yields one decoded batch per StreamData notification:
+    rather than silently streaming a subset; see `_check_stream_ack`), then yields one decoded batch per
+    StreamData notification:
 
         {"stream_id": int, "start_time": "…Z", "interval_ms": int, "channels": {dataId: [float, …]}}
 
@@ -310,20 +360,13 @@ async def stream(
             status = f"failed:{type(exc).__name__}"
         if on_subscribed is not None:
             on_subscribed(status)
-    await _send_enc(write, seal, L.start_stream(data_ids, sample_interval_ms, report_interval_ms, rpc_id=start_id))
+    ids = list(data_ids)
+    await _send_enc(write, seal, L.start_stream(ids, sample_interval_ms, report_interval_ms, rpc_id=start_id))
     ack = await _await_result(recv_frame, start_id, unseal)
     stream_id = ack.get("streamId")
     if stream_id is None:
         raise As11Error("StartStream returned no streamId")
-    # ∅ An absent list confirms nothing, so it is never "nothing rejected". The real AirSense 11 always
-    # echoes the list (hardware-confirmed 2026-08-23). An id the ack leaves out is NOT refused here: no
-    # recorded live ack shows the device echoes the spelling we requested (short `_XXX` tags exist).
-    acks = ack.get("dataIds")
-    if not isinstance(acks, list):
-        raise As11Error("StartStream returned no dataIds list")
-    rejected = [d.get("dataId") for d in acks if not d.get("valid")]
-    if rejected:
-        raise As11Error(f"StartStream: device rejected dataId(s): {rejected}")
+    _check_stream_ack(ids, ack.get("dataIds"))
     count = 0
     while max_batches is None or count < max_batches:
         msg, _wire, _json = await _read_frame(recv_frame, unseal)
