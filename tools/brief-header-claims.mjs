@@ -55,6 +55,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { mergeBaseOf, withMadeUpHistory } from './merge-base.mjs';
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -283,6 +284,25 @@ function readBaseline() {
   }
 }
 
+/**
+ * The tuples appended to the baseline since HEAD left `ref`, or `null` when git names no merge base. The old
+ * side is the MERGE BASE: at the tip, a tuple the base dropped later reads as one this branch appended.
+ *
+ * 🔴 AN UNRESOLVABLE REF IS NOT AN ABSENT FILE (Shrike 492.3): `--base origin/mian` once dropped this half
+ * and printed PASS. `null` is the first, and the caller exits 2. An empty list is the second, which is how
+ * the gate's own first commit passes.
+ */
+export function growthSince(root, ref, baseline) {
+  const from = mergeBaseOf(root, ref);
+  if (!from) return null;
+  try {
+    const prior = JSON.parse(execFileSync('git', ['show', `${from}:${BASELINE_PATH}`], { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+    return baselineGrowth(prior.headers || {}, baseline);
+  } catch {
+    return [];
+  }
+}
+
 export function selftest() {
   const fail = [];
   let ran = 0;
@@ -413,6 +433,18 @@ export function selftest() {
   const mv = measureVerdictOf(pm, 1);
   ok(mv.population.checked === 2 && mv.population.excluded === 0 && mv.population.eligible === 2, 'the debt verdict checks every baselined tuple and excludes none');
   ok(mv.result.undischarged === 1 && mv.result.discharged === 1, 'the undischarged debt rides in the result beside the discharged count');
+
+  /* THE OLD SIDE IS THE BRANCH POINT. */
+  const heads = (...tuples) => ({ 'briefs/A.md': tuples });
+  const baselineOf = (h) => JSON.stringify({ headers: h });
+  withMadeUpHistory(
+    { point: { [BASELINE_PATH]: baselineOf(heads('1 night', '2 rows')) }, main: { [BASELINE_PATH]: baselineOf(heads('1 night')) }, branch: { 'x.txt': 'x' } },
+    (dir, { tip, unrelated }) => {
+      ok(growthSince(dir, tip, heads('1 night', '2 rows'))?.length === 0, 'a tuple main dropped is not growth of an older branch');
+      ok(growthSince(dir, tip, heads('1 night', '2 rows', '3 files'))?.length === 1, 'CONTROL: a tuple the branch appends is still growth');
+      ok(growthSince(dir, unrelated, heads('1 night', '2 rows')) === null, 'no merge base is null, never a read of the tip');
+    }
+  );
 
   const line = fail.length ? `brief-header-claims selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
@@ -591,28 +623,13 @@ function main() {
   }
   if (bi !== -1) {
     const ref = argv[bi + 1];
-    /* 🔴 AN UNRESOLVABLE REF IS NOT AN ABSENT FILE (Shrike 492.3). The catch below refused only a ref
-       that failed a charset test, so `--base origin/mian` dropped this half and printed PASS. The ref
-       now resolves first, and a ref git cannot resolve exits 2: it could not look. */
-    try {
-      execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-    } catch {
-      process.stderr.write(`✕ brief-header-claims: --base ${ref} does not resolve to a commit here, so the baseline growth was not measured\n`);
+    const since = growthSince(ROOT, ref, baseline);
+    if (since === null) {
+      process.stderr.write(`✕ brief-header-claims: --base ${ref} does not resolve to a commit with a merge base here, so the baseline growth was not measured\n`);
       process.exitCode = 2;
       return;
     }
-    try {
-      const prior = JSON.parse(execFileSync('git', ['show', `${ref}:${BASELINE_PATH}`], { cwd: ROOT, encoding: 'utf8' }));
-      growth = baselineGrowth(prior.headers || {}, baseline);
-    } catch {
-      /* ABSENT AT THE BASE IS NOT GROWTH — this is how the gate's own first commit passes, and the
-         file's absence is visible in that diff. A ref that does not exist is the caller's error and
-         is reported rather than swallowed into a green. */
-      if (!/^[0-9a-zA-Z._/-]+$/.test(ref)) {
-        process.stderr.write(`✕ brief-header-claims: --base ${ref} is not a readable ref\n`);
-        process.exit(1);
-      }
-    }
+    growth = since;
   }
 
   const reasons = [];

@@ -42,6 +42,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseVerifiedBy } from './verified-by-core.mjs';
+import { mergeBaseOf, withMadeUpHistory } from './merge-base.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
 /* The tool's own checkout until main() judges the run. The selftest judges planted rows
@@ -102,15 +103,12 @@ function readBriefs() {
 }
 
 /** The briefs that read DONE at `ref`, read in one `git cat-file --batch` call. Null when the ref is unreadable. */
-function doneAt(ref, files) {
-  try {
-    execFileSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: ROOT, stdio: 'ignore' });
-  } catch {
-    return null;
-  }
+function doneAt(ref, files, root = ROOT) {
+  const from = mergeBaseOf(root, ref);
+  if (!from) return null;
   const out = execFileSync('git', ['cat-file', '--batch'], {
-    cwd: ROOT,
-    input: files.map((f) => `${ref}:${f}`).join('\n') + '\n',
+    cwd: root,
+    input: files.map((f) => `${from}:${f}`).join('\n') + '\n',
     maxBuffer: 256 * 1024 * 1024
   });
   const done = new Set();
@@ -203,6 +201,15 @@ export function selftest() {
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--selftest'], { cwd: ROOT, env, encoding: 'utf8' });
     ok(child.status === 0, `the selftest passes with GIT_DIR set (got ${child.status})`);
   }
+  /* THE OLD SIDE IS THE BRANCH POINT. */
+  const old = b('briefs/A.md', 'DONE — 2026-11-01');
+  const fresh = b('briefs/B.md', 'DONE — 2026-11-01');
+  withMadeUpHistory({ point: { [old.file]: old.text }, main: { [old.file]: b(old.file, 'PROPOSED').text }, branch: { [fresh.file]: fresh.text } }, (dir, { tip, unrelated }) => {
+    const missing = judge([old, fresh], doneAt(tip, [old.file, fresh.file], dir)).missing.map((m) => m.file);
+    ok(!missing.includes(old.file), 'a brief main reopened stays grandfathered on an older branch');
+    ok(missing.length === 1 && missing[0] === fresh.file, 'CONTROL: a brief the branch closes with no link is still bound');
+    ok(doneAt(unrelated, [old.file], dir) === null, 'no merge base is null, never a read of the tip');
+  });
 
   const line = fail.length ? `brief-verified-by selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
@@ -237,7 +244,7 @@ function main() {
       briefs.filter((x) => doneOf(statusLine(x.text)).done).map((x) => x.file)
     );
     if (baseDone == null) {
-      process.stderr.write(`✕ brief-verified-by: --base ${base} is not a readable ref\n`);
+      process.stderr.write(`✕ brief-verified-by: --base ${base} is not a readable ref with a merge base here\n`);
       process.exit(2);
     }
   }

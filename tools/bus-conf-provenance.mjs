@@ -60,6 +60,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { mergeBaseOf, runIn, toolWithImports, withMadeUpHistory } from './merge-base.mjs';
 import { bareSource } from './verdict-adoption.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
@@ -236,7 +237,7 @@ export function provenanceVerdict(headRows, baseKeys, { base = null, commit = nu
       status: 'SHORTFALL',
       population,
       result,
-      reason: `the base ref ${base || '(none given)'} could not be read, so no site could be judged as ADDED; the census above still stands`
+      reason: `the base ref ${base || '(none given)'} gave no merge base with HEAD, so no site could be judged as ADDED; the census above still stands`
     };
   if (added.length) return { ...base_, status: 'FAIL', population, result, reason: `${added.length} tuned bus conf site(s) this branch adds carry no provenance line in the ${LOOKBACK} lines above` };
   return { ...base_, status: 'PASS', population, result, reason: null };
@@ -271,15 +272,6 @@ function textAtRef(root, ref, file) {
   }
 }
 
-function refResolves(root, ref) {
-  try {
-    git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function headCommit(root) {
   try {
     return git(root, ['rev-parse', '--short=9', 'HEAD']).trim();
@@ -294,12 +286,14 @@ export function surveyCheckout(root) {
   return { files, rows: files.flatMap((f) => censusText(f, textOf(root, f))) };
 }
 
-/** Every key the base ref's own copies hold, or `null` when the ref does not resolve. */
+/** Every key the files held where this branch left `ref`, or `null` when git names no such commit. The tip
+    of `ref` would read each site it removed since as one this branch added (board #21340). */
 export function baseKeysAt(root, ref, files) {
-  if (!refResolves(root, ref)) return null;
+  const from = mergeBaseOf(root, ref);
+  if (!from) return null;
   const keys = new Set();
   for (const f of files) {
-    const text = textAtRef(root, ref, f);
+    const text = textAtRef(root, from, f);
     if (text == null) continue;
     for (const r of censusText(f, text)) keys.add(r.key);
   }
@@ -427,6 +421,35 @@ function selftest() {
     ok('the real-tree control could not read the checkout, and says so', false);
   }
 
+  /* THE OLD SIDE IS THE BRANCH POINT. */
+  const site = (name) => `ev.push({ impulse: '${name}', node: 'X', conf: 0.41 });\n`;
+  const pad = 'const x = 1;\n'.repeat(40);
+  withMadeUpHistory({ point: { 'a-dsp.js': site('keep') + pad + site('gone') }, main: { 'a-dsp.js': site('keep') }, branch: { 'b-dsp.js': pad } }, (dir, { tip, unrelated }) => {
+    const verdictAt = (ref) => {
+      const { files, rows } = surveyCheckout(dir);
+      return provenanceVerdict(rows, baseKeysAt(dir, ref, files), { base: ref, files: files.length });
+    };
+    ok('a site main removed is not an addition of an older branch', verdictAt(tip).status === 'PASS');
+    ok('no merge base is a SHORTFALL that judged no addition', verdictAt(unrelated).status === 'SHORTFALL' && verdictAt(unrelated).result.addedBareTuned === null);
+  });
+  withMadeUpHistory({ point: { 'a-dsp.js': site('keep') + pad + site('gone') }, main: { 'a-dsp.js': site('keep') }, branch: { 'b-dsp.js': site('new_one') } }, (dir, { tip }) => {
+    const { files, rows } = surveyCheckout(dir);
+    const v = provenanceVerdict(rows, baseKeysAt(dir, tip, files), { base: tip, files: files.length });
+    ok('CONTROL: a site the branch adds still fails, and it is the only one named', v.status === 'FAIL' && v.result.added.length === 1 && v.result.added[0].includes('new_one'));
+  });
+
+  /* THE COMMAND, because a test of the function never sees `process.exit`. */
+  withMadeUpHistory(
+    { point: { ...toolWithImports('bus-conf-provenance.mjs'), 'a-dsp.js': site('keep') + pad + site('gone') }, main: { 'a-dsp.js': site('keep') }, branch: { 'x.txt': 'x' } },
+    (dir, { tip, unrelated }) => {
+      const code = (...args) => runIn(dir, SELF, ...args).code;
+      ok('the command exits 0 on an older branch', code('--base', tip) === 0);
+      ok('the command exits 2 when a stated base gives no merge base', code('--base', unrelated) === 2);
+      ok('the command exits 2 on an unknown ref and on a --base with no ref', code('--base', 'no-such-ref') === 2 && code('--base') === 2);
+      ok('CONTROL: with no --base the command exits 0', code() === 0);
+    }
+  );
+
   console.log(`${SELF} selftest: ${pass} passed, ${fail} failed`);
   return fail === 0 ? 0 : 1;
 }
@@ -468,6 +491,9 @@ function main() {
   if (v.status === 'NOT_RUN') process.exit(2);
   if (v.status === 'FAIL') process.exit(1);
   if (argv.includes('--strict') && v.result.bareTuned > 0) process.exit(1);
+  /* A STATED --base THAT JUDGED NO ADDITION COULD NOT LOOK. Exit 0 would be a green step about a question
+     nobody examined (Tern #21359). A run that states no base asks for the census only, and keeps 0. */
+  if (argv.includes('--base') && !keys) process.exit(2);
   process.exit(0);
 }
 
