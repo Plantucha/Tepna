@@ -1168,3 +1168,19 @@ def test_the_consent_refusal_says_what_IS_allowed_and_what_was_sent():
     with pytest.raises(seal.SealError) as e:
         seal._bag_info_bytes(**_BAG, consent="null", extra_info=None)
     assert str(e.value) == "consent must be 'yes', 'no' or None (not asked); got 'null'"
+
+
+@pytest.mark.parametrize("tail", ["zeros", "second-copy"])
+def test_bytes_after_the_payload_are_refused_by_BOTH_readers_as_payload(tmp_path, tail):
+    """The signature holds the header and the payload only (Heron, read 23 S2). Both readers passed the
+    vector with 4,096 zero bytes appended, and with a whole second copy of itself appended."""
+    committed = open(os.path.join(V.VECTOR_DIR, EXPECTED["seal"]), "rb").read()
+    extra = bytes(4096) if tail == "zeros" else committed
+    f = str(tmp_path / EXPECTED["seal"])
+    open(f, "wb").write(committed + extra)
+    detail = "payload: %d bytes follow the payload, outside the signature" % len(extra)
+    assert _python(f) == {"ok": False, "kind": "payload", "detail": detail}
+    assert _node(f) == {"ok": False, "kind": "payload", "detail": detail}
+    with pytest.raises(unseal.SealRefused) as e:
+        unseal.read_header(f)
+    assert e.value.kind == "payload"
