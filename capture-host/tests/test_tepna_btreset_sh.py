@@ -224,10 +224,13 @@ def test_its_allowlist_is_disjoint_from_the_polar_dock_helpers():
     assert "authorized" not in code, "btreset rebinds a driver; it must not toggle `authorized`"
 
 
-def _signal_after(path, wanted, argv, env, sig):
+def _signal_after(path, wanted, argv, env, sig, *, until_it_ends=False):
     """Start the helper, wait until `path` holds `wanted`, send `sig`, and return (exit code, stdout).
 
-    The whole group gets the signal, as from a terminal that closes. The `sleep` below the script gets it too."""
+    The whole group gets the signal, as from a terminal that closes. The `sleep` below the script gets it too.
+
+    `until_it_ends` sends the signal again until the helper is gone. The helper ignores a stop signal up to
+    the line after its last write, so one signal at the instant of that write can have no effect."""
 
     def _default_signals():
         # A shell keeps a signal ignored that was ignored when it started, and `nohup` starts a gate that way.
@@ -251,6 +254,11 @@ def _signal_after(path, wanted, argv, env, sig):
         else:
             raise AssertionError("the helper never wrote %r" % wanted)
         os.killpg(p.pid, sig)
+        for _ in range(500 if until_it_ends else 0):  # 10 s: longer than each time limit in this file
+            time.sleep(0.02)
+            if p.poll() is not None:
+                break
+            os.killpg(p.pid, sig)
         out, _ = p.communicate(timeout=20)
         return p.returncode, out
     finally:
@@ -275,7 +283,7 @@ def test_a_stop_signal_after_the_bind_ends_the_wait(tmp_path, sig):
     root, drv = _tree(tmp_path, {"1-2": BT})
     (root / "1-2" / "driver").rmdir()
     env = dict(os.environ, TEPNA_USB_SYSFS=str(root), TEPNA_USB_DRIVER=str(drv), TEPNA_USB_TIMEOUT="4")
-    rc, _ = _signal_after(drv / "bind", "1-2", ["bash", SH, "1-2"], env, sig)
+    rc, _ = _signal_after(drv / "bind", "1-2", ["bash", SH, "1-2"], env, sig, until_it_ends=True)
     assert rc == -sig
 
 
