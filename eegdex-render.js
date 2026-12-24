@@ -1811,10 +1811,35 @@
 
   /* The stored view keeps `truncated` and the two record counts. The live page names a truncated night in
      its status line, so the review names it too. `null` means that the export did not say. */
+  /* A tally of `{ reason: count }`, as `5 refused row(s) (bad-hex 5)`. An empty tally gives no text. */
+  function lossTally(tally, what) {
+    var keys = Object.keys(tally || {}),
+      n = 0;
+    if (!keys.length) return '';
+    var each = keys.map(function (k) {
+      n += tally[k];
+      return k + ' ' + tally[k];
+    });
+    return n + ' ' + what + ' (' + each.join(', ') + ')';
+  }
+  /* What a Muse night lost, by cause. The status line and the stored view print one text. */
+  function streamLossText(loss) {
+    if (!loss) return '';
+    return [
+      loss.gapCount ? loss.gapCount + ' gap(s), ' + loss.lostRecords + ' records absent' : '',
+      loss.restarts ? loss.restarts + ' reconnect(s)' : '',
+      lossTally(loss.refusedRows, 'refused row(s)'),
+      lossTally(loss.unparsable, 'unreadable packet(s)')
+    ]
+      .filter(Boolean)
+      .join(', ');
+  }
+
   function reviewLossNote(v) {
     if (!v || v.truncated !== true) return '';
     var lost = v.numRecords != null && v.recordsRead != null ? v.numRecords - v.recordsRead : null;
-    return ' · the stored night is truncated' + (lost > 0 ? ', ' + lost + ' of ' + v.numRecords + ' records absent' : '');
+    var stream = streamLossText(v.streamLoss);
+    return ' · the stored night is truncated' + (lost > 0 ? ', ' + lost + ' of ' + v.numRecords + ' records absent' : '') + (stream ? ': ' + stream : '');
   }
 
   function renderReview(review) {
@@ -1911,6 +1936,7 @@
 
   global.EEGUI = {
     synthNote: synthNote,
+    streamLossText: streamLossText,
     renderSummary: renderSummary,
     scoredSubs: scoredSubs,
     clearSummary: clearSummary,
