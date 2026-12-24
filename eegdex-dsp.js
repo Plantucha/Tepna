@@ -434,11 +434,17 @@
     var rng = opts && opts.range ? opts.range : null,
       rc = runCensus(sig, from, to, fs, rng ? rng.lo : null, rng ? rng.hi : null);
     if (rc.flatRuns || rc.railRuns) return null; // a counted run is a step edge, not a stage
+    var sw2 = 0;
     for (i = 0; i < n; i++) {
       var w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (n - 1))); // Hann
+      sw2 += w * w;
       re[i] = (sig[from + i] - mean) * w;
     }
     fft(re, im);
+    /* THE POWER OF A BIN IS A VARIANCE (board #18989 F12): 2 for the side of the spectrum that is not summed,
+       over the padded length and the power of the window. A 20 uV sine reads 200 uV2 at each sample rate.
+       The divisor was N * N, which read 14 % to 18 % of that and changed with the padding. */
+    var pScale = 2 / (N * sw2);
     var out = { delta: 0, theta: 0, alpha: 0, sigma: 0, beta: 0 },
       tot = 0;
     var half = N >> 1;
@@ -456,7 +462,7 @@
     for (i = 1; i < half; i++) {
       var f = (i * fs) / N;
       if (f > SEF_CEIL_HZ) break;
-      var p = (re[i] * re[i] + im[i] * im[i]) / (N * N);
+      var p = (re[i] * re[i] + im[i] * im[i]) * pScale;
       tot += p;
       for (var b in BANDS) if (f >= BANDS[b][0] && f < BANDS[b][1]) out[b] += p;
       if (bins) {
@@ -494,7 +500,7 @@
     for (i = 1; i < half; i++) {
       var fe = (i * fs) / N;
       if (fe > SEF_CEIL_HZ) break;
-      run += (re[i] * re[i] + im[i] * im[i]) / (N * N);
+      run += (re[i] * re[i] + im[i] * im[i]) * pScale;
       if (run >= want) {
         sef = +fe.toFixed(2);
         break;
@@ -676,6 +682,7 @@
     }
     if (at < stages.length) edges.push([at, stages.length]);
     out.population.stretches = edges.length;
+    var power = []; // the medians before rounding: the fit reads these
     for (i = 0; i < edges.length; i++) {
       var vals = [];
       for (j = edges[i][0]; j < edges[i][1]; j++) {
@@ -686,7 +693,9 @@
         continue;
       }
       out.population.measured++;
-      out.periods.push({ period: out.periods.length, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: round3(median(vals)) });
+      var med = median(vals);
+      power.push(med);
+      out.periods.push({ period: out.periods.length, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: roundPower(med) });
     }
     if (out.periods.length < 2) {
       out.reason = 'under-two-nrem-stretches';
@@ -701,23 +710,23 @@
       sxy = 0;
     for (i = 0; i < n; i++) {
       sx += i;
-      sy += out.periods[i].deltaPower;
+      sy += power[i];
       sxx += i * i;
-      sxy += i * out.periods[i].deltaPower;
+      sxy += i * power[i];
     }
     var den = n * sxx - sx * sx;
-    if (!(den > 0) || !(out.periods[0].deltaPower > 0)) {
+    if (!(den > 0) || !(power[0] > 0)) {
       out.reason = 'no-first-stretch-power';
       return out;
     }
     var slope = (n * sxy - sx * sy) / den;
-    out.decayPctPerPeriod = +((100 * slope) / out.periods[0].deltaPower).toFixed(2);
+    out.decayPctPerPeriod = +((100 * slope) / power[0]).toFixed(2);
     /* THE FITTED LINE TRAVELS WITH THE PERCENTAGE. A surface that drew its own least squares over
        `periods` would publish a second calculation of this same line, and the two would disagree the
        moment either side changed — the band shares carry the same rule, where `alphaRel` and
        `thetaRel` are the two published medians rather than a second pass. `intercept` is the fitted
        delta power at stretch 0, in the units of `deltaPower`, so a renderer draws THIS line. */
-    out.fit = { slope: round3(slope), intercept: round3(sy / n - (slope * sx) / n) };
+    out.fit = { slope: roundPower(slope), intercept: roundPower(sy / n - (slope * sx) / n) };
     return out;
   }
 
@@ -819,6 +828,21 @@
     return { byStage: byStage, reason: null };
   }
 
+  function spanHoles(s) {
+    return !!s && (s.beforeOnset.unscored > 0 || s.sleepPeriod.unscored > 0);
+  }
+
+  function unscoredSpans(stages, first, last) {
+    var before = 0,
+      within = 0;
+    for (var i = 0; i <= last; i++) {
+      if (stages[i] != null) continue;
+      if (i < first) before++;
+      else within++;
+    }
+    return { beforeOnset: { unscored: before, epochs: first }, sleepPeriod: { unscored: within, epochs: last - first + 1 } };
+  }
+
   function sleepArchitecture(stages) {
     stages = stages || [];
     var recordEpochs = stages.length;
@@ -859,6 +883,11 @@
       recordEpochs: recordEpochs,
       sleepEpochs: asleep,
       onsetEpoch: first < 0 ? null : first,
+      /* JAY-EEG-1 · THE UNSCORED EPOCHS INSIDE THE BOUNDS OF A ROW. SOL reads the record start to the
+         first sleep epoch. WASO, Awak and Shifts read the first to the last sleep epoch. An unscored epoch
+         there can hide wake or a transition, so each row states its own count. The count of the whole
+         record is not the count of either span. Null with no sleep epoch: neither span exists. */
+      unscoredSpans: first < 0 ? null : unscoredSpans(stages, first, last),
       unkeyedEpochs: unkeyed,
       /* MET-9a · THE STAGE TRANSITION COUNTS: `counts[from][to]` over each pair of ADJACENT scored
          epochs, self-transitions included, so a row sums to the epochs of that stage that a scored
@@ -1199,6 +1228,7 @@
     }
 
     var scored = nEp - nNull;
+    var noStager = opts.stages || opts.model ? null : 'no-stage-model';
     /* The TALLY beside the count, so a reader sees WHICH refusal ran rather than only how often. */
     var absentReasons = {};
     for (i = 0; i < hypnogram.length; i++) {
@@ -1242,6 +1272,7 @@
       architectureAbsence: archPair.absence,
       /* The epochs the architecture did NOT count, so TST and SE read against a stated denominator. */
       architectureUnscoredEpochs: nNull,
+      architectureUnscoredSpans: archPair.unscoredSpans,
       /* MET-9a · the transition counts over the same nulled series, with their population and reason. */
       stageTransitions: archPair.transitions,
       /* MET-9b · the five band shares of each stage over the same nulled series, with their epoch counts. */
@@ -1272,7 +1303,10 @@
             }
           : { kind: 'none', engine: null, id: null, sha16: null, err: 'no model file reached this node' },
       quality: {
-        analyzablePct: +((100 * scored) / nEp).toFixed(1),
+        /* ∅ F5 (Tern ruling #19566) · with no stager, no epoch was examined, so the share is absent. A 0
+           here means that a model ran and scored nothing, which is a true result. */
+        analyzablePct: noStager ? null : +((100 * scored) / nEp).toFixed(1),
+        ...(noStager ? { analyzablePctReason: noStager } : {}),
         nUnscorable: nNull,
         /* THE EPOCHS THE STAGER NAMED, as a count beside `nEpochs` (Tern batch 52 C8). */
         scoredEpochs: scored,
@@ -1313,6 +1347,13 @@
 
   function pct1(x) {
     return x == null || !isFinite(x) ? null : +(100 * x).toFixed(1);
+  }
+  /* A power is in the square of the unit of the FILE, so a night in mV has powers near 1e-3 and one in V
+     near 1e-9. Three fixed decimals wrote those as 0, and a 0 reads as "no power" (Swift F16). Below 1
+     this keeps four significant digits. From 1 up it is `round3`, so a night in µV keeps its digits. */
+  function roundPower(x) {
+    if (x == null || !isFinite(x)) return null;
+    return Math.abs(x) >= 1 ? round3(x) : +x.toPrecision(4);
   }
   function round3(x) {
     return x == null || !isFinite(x) ? null : +x.toFixed(3);
@@ -1437,7 +1478,7 @@
       out.reason = 'no-analyzable-epoch';
       return out;
     }
-    out.totalPower = round3(median(tot));
+    out.totalPower = roundPower(median(tot));
     out.bandCover = pct1(median(covers));
     /* ∅ · the edge is measured over every epoch with a spectrum, the shares over those with band
        power. Computed first, so a night that refuses its shares still publishes its edge. */
@@ -1493,10 +1534,14 @@
      within `SPINDLE.holeGuardSec` of one, is DROPPED. No substituted zero reaches a reported
      number; `population.excludedByHole` counts what the guard removed.
 
-     WHAT THIS DETECTOR HAS NOT BEEN JUDGED BY. Its multiples are tuned against the overnight
-     simulator's planted spindles, which ride a constant 13.5 Hz carrier in N2. No expert-scored
-     spindle has judged it, so the metric is `heuristic` and never `emerging`, whatever its
-     agreement with our own generator. */
+     WHAT HAS JUDGED THIS DETECTOR. Its multiples are tuned against the overnight simulator's planted
+     spindles, which ride a constant 13.5 Hz carrier in N2. One read against an expert exists, of
+     2026-12-24 (pre-statements/2026-12-23-prist-spindle-count.md), and the rule FAILED it: precision
+     0.304, recall 0.894, a median of 2.59 detections for each mark, over 8 excerpts and 322 marks. It
+     counts too many spindles. That read used the rule before the epoch-edge repair below. The metric is
+     `heuristic` and never `emerging`, whatever its agreement with our own generator. The stamped text
+     forbids a tune of these multiples on that set. Marks: DREAMS Sleep Spindles Database, credit and
+     licence in THIRD-PARTY.md. */
   var SPINDLE = {
     loHz: 11,
     hiHz: 16,
@@ -1627,7 +1672,53 @@
       ep,
       i,
       j;
-    var anyStage = false;
+    var anyStage = false,
+      runs = [],
+      baseOf = {};
+    /* ONE SPINDLE IS ONE DETECTION, AND IT BELONGS TO THE EPOCH OF ITS ONSET (Swift F11). The search
+       was bounded by the epoch before, so a spindle across a boundary was judged as two halves: both
+       counted, or a half under the floor was lost. The runs are now collected over a stretch of
+       adjacent eligible epochs, and judged when the stretch ends. A short dip merges, also across a
+       boundary. A run is kept only when one sample passes the HIGH threshold of the epoch that
+       sample lies in, and the width lands in the duration window. A run that starts or ends at the
+       edge of the stretch keeps only the part inside it, because no baseline exists beyond. */
+    function flushRuns() {
+      var merged = [],
+        q;
+      for (q = 0; q < runs.length; q++) {
+        if (merged.length && runs[q][0] - merged[merged.length - 1][1] <= mergeN) merged[merged.length - 1][1] = runs[q][1];
+        else merged.push(runs[q]);
+      }
+      runs = [];
+      for (q = 0; q < merged.length; q++) {
+        var a = merged[q][0],
+          b = merged[q][1],
+          w2 = b - a;
+        if (w2 < minN || w2 > maxN) continue;
+        var ratio = 0,
+          holed = false;
+        for (j = a; j < b; j++) ratio = Math.max(ratio, env[j] / baseOf[Math.floor(j / spe)]);
+        for (j = Math.max(0, a - guard); j < Math.min(sig.length, b + guard); j++) {
+          if (mask[j]) {
+            holed = true;
+            break;
+          }
+        }
+        if (ratio <= SPINDLE.hiMult) continue;
+        if (holed) {
+          out.population.excludedByHole++;
+          continue;
+        }
+        var on = Math.floor(a / spe);
+        out.spindles.push({
+          atSec: +(a / fs).toFixed(3),
+          durSec: +(w2 / fs).toFixed(3),
+          peakRatio: +ratio.toFixed(2),
+          epoch: on,
+          stage: hypnogram[on].stage
+        });
+      }
+    }
     for (ep = 0; ep < hypnogram.length; ep++) {
       var st = hypnogram[ep] ? hypnogram[ep].stage : null;
       if (st) anyStage = true;
@@ -1671,58 +1762,19 @@
       if (rm) for (i = 0; i < rm.length; i++) if (rm[i]) maskedN++;
       coveredN += to - from - maskedN;
       stageCoveredN[st] += to - from - maskedN;
-      var hi = SPINDLE.hiMult * base,
-        lo = SPINDLE.loMult * base;
-      /* Runs above the LOW threshold, merged across a short dip, then kept only when one sample
-         inside the run passes the HIGH threshold and the width lands in the duration window. */
-      var runs = [],
-        inRun = false,
-        s0 = 0;
+      /* Runs above the LOW threshold of the epoch each sample lies in. An eligible epoch beside this
+         one continues the search, so a run can cross the boundary between them. */
+      baseOf[ep] = base;
+      var lo = SPINDLE.loMult * base;
+      if (!(baseOf[ep - 1] > 0)) flushRuns();
       for (i = from; i < to; i++) {
-        if (env[i] > lo) {
-          if (!inRun) {
-            inRun = true;
-            s0 = i;
-          }
-        } else if (inRun) {
-          inRun = false;
-          runs.push([s0, i]);
-        }
-      }
-      if (inRun) runs.push([s0, to]);
-      var merged = [];
-      for (i = 0; i < runs.length; i++) {
-        if (merged.length && runs[i][0] - merged[merged.length - 1][1] <= mergeN) merged[merged.length - 1][1] = runs[i][1];
-        else merged.push([runs[i][0], runs[i][1]]);
-      }
-      for (i = 0; i < merged.length; i++) {
-        var a = merged[i][0],
-          b = merged[i][1],
-          w2 = b - a;
-        if (w2 < minN || w2 > maxN) continue;
-        var peak = 0,
-          holed = false;
-        for (j = a; j < b; j++) if (env[j] > peak) peak = env[j];
-        for (j = Math.max(0, a - guard); j < Math.min(sig.length, b + guard); j++) {
-          if (mask[j]) {
-            holed = true;
-            break;
-          }
-        }
-        if (peak <= hi) continue;
-        if (holed) {
-          out.population.excludedByHole++;
-          continue;
-        }
-        out.spindles.push({
-          atSec: +(a / fs).toFixed(3),
-          durSec: +(w2 / fs).toFixed(3),
-          peakRatio: +(peak / base).toFixed(2),
-          epoch: ep,
-          stage: st
-        });
+        if (!(env[i] > lo)) continue;
+        var last = runs.length ? runs[runs.length - 1] : null;
+        if (last && last[1] === i) last[1] = i + 1;
+        else runs.push([i, i + 1]);
       }
     }
+    flushRuns();
     out.population.detections = out.spindles.length;
     out.population.eligibleMin = +((out.population.eligibleEpochs * EPOCH_SEC) / 60).toFixed(2);
     out.population.coveredMin = +(coveredN / fs / 60).toFixed(2);
@@ -3184,6 +3236,8 @@
         /* MET-9b · a compatible ADDITION: each stage's band shares with its epoch count and reason. */
         stageBandPowers: summary.stageBands || { byStage: null, reason: 'not-computed' },
         architectureAbsence: summary.architectureAbsence || {},
+        /* JAY-EEG-1 · present only when a span holds an unscored epoch, so a full night keeps its bytes. */
+        ...(spanHoles(summary.architectureUnscoredSpans) ? { unscoredSpans: summary.architectureUnscoredSpans } : {}),
         /* A density with its population beside it: the staged NREM minutes it is a rate over, the
            detections it counted, and the reason when it answers nothing. */
         spindleDensity: sp.density,
@@ -3197,6 +3251,7 @@
       },
       quality: {
         analyzablePct: summary.quality ? summary.quality.analyzablePct : null,
+        ...(summary.quality && summary.quality.analyzablePctReason ? { analyzablePctReason: summary.quality.analyzablePctReason } : {}),
         nUnscorable: summary.quality ? summary.quality.nUnscorable : null,
         nEpochs: summary.nEpochs == null ? null : summary.nEpochs,
         /* THE DROPPED TAIL, in seconds (C7). */
@@ -3289,6 +3344,7 @@
         remPeriods: eegKeep(sl.remPeriods)
       },
       architectureAbsence: sl.architectureAbsence || {},
+      architectureUnscoredSpans: sl.unscoredSpans || null,
       stageTransitions: sl.stageTransitions || null,
       stageBands: sl.stageBandPowers || null,
       spindles: {
@@ -3301,6 +3357,7 @@
       bands: eegKeep(sl.bands),
       quality: {
         analyzablePct: eegKeep(q.analyzablePct),
+        ...(q.analyzablePctReason ? { analyzablePctReason: q.analyzablePctReason } : {}),
         nUnscorable: eegKeep(q.nUnscorable),
         nEpochs: eegKeep(q.nEpochs),
         scoredEpochs: eegKeep(sl.scoredEpochs),
