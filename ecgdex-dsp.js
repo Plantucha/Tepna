@@ -3541,7 +3541,8 @@
      that the line refuses holds no event and leaves the denominator. `dropouts` replaces `spansGap` as the mask. */
   /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
       @param {{ corrected: ArrayLike<number>, noTrust: ArrayLike<number>,
-      dropouts?: number[][], removed?: ArrayLike<number> } | null} [marks] */
+      dropouts?: number[][], removed?: ArrayLike<number>,
+      tail?: { toSec: number, reason: string }[] } | null} [marks] */
   function detectCVHR(nn, tt, activeSec, spansGap, marks) {
     const N = nn.length;
     /* REFUSE (§2.6). `index: 0` IS the exported `cvhrIndex`, and 0 reads as "we looked for cyclic
@@ -3827,6 +3828,19 @@
       const last = hrAbsent[hrAbsent.length - 1];
       if (last && last.reason === why && last.to === s - 1) last.to = s;
       else hrAbsent.push({ from: s, to: s, reason: why });
+    }
+    /* THE END OF THE RECORD. The line stops at the last kept beat, so a signal that was lost after it had
+       no second here and no count. `marks.tail` names that time by cause, and only the published line
+       gets it: the events, the hours and `M` read the seconds up to the last beat, as before. */
+    for (const q of (marks && marks.tail) || []) {
+      const from = hrOut.length;
+      const end = Math.min(Math.floor(q.toSec + 0.05), CVHR_MAX_SPAN_S); // a refined beat time is some ms off its sample
+      for (let s = from; s < end; s++) hrOut.push(null);
+      if (hrOut.length === from) continue;
+      hrAbsentSec[q.reason] += hrOut.length - from;
+      const last = hrAbsent[hrAbsent.length - 1];
+      if (last && last.reason === q.reason && last.to === from - 1) last.to = hrOut.length - 1;
+      else hrAbsent.push({ from, to: hrOut.length - 1, reason: q.reason });
     }
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
        own tsc pin: an OPTIONAL property on this return blocks TypeScript's subtype reduction, so
@@ -4954,6 +4968,18 @@
         _pSec = secAbs;
       }
     }
+    /* The time after the last kept beat, by cause, as the start has it: beats that the filter removed, then
+       a stretch of more than `GAP_S` with no beat. The usual part of one interval at the end is neither. */
+    /** @type {{ toSec: number, reason: string }[]} */
+    const lineTail = [];
+    const _lastRaw = nnRes.nn.length - 1;
+    if (_lastKept >= 0) {
+      const lastBeat = nnRes.tt[_lastRaw],
+        recEnd = lastBeat + (int16.length - peaks[_lastRaw]) / fs,
+        silent = recEnd - lastBeat > GAP_S;
+      if (_lastKept < _lastRaw) lineTail.push({ toSec: silent ? lastBeat : recEnd, reason: 'untrusted-beats' });
+      if (silent) lineTail.push({ toSec: recEnd, reason: 'dropout' });
+    }
     const N = nn.length;
     if (N < 12) throw new Error('Too few clean R-peaks after artifact gating — signal may be all-artifact.');
 
@@ -5236,7 +5262,7 @@
     prog(72, '5-min epoch engine…');
     /* The 1 Hz line comes FIRST, because a 5-min row refuses on the seconds that the line refuses. The
        call reads the kept-beat series alone, so its place in this function changes no figure of it. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, null, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, null, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved, tail: lineTail });
     const _lineOff = cvhrRaw.hrAbsentSec ? cvhrRaw.hrAbsent.filter((q) => q.reason === 'untrusted-beats') : [];
     const lineRefused = Array.from(tt, (t) => (_lineOff.some((q) => Math.floor(t) >= q.from && Math.floor(t) <= q.to) ? 1 : 0));
     const epochsRefused = [];

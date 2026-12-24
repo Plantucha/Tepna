@@ -189661,6 +189661,39 @@
       });
       var flat = night({ gap: [0, 30] });
       T.eq('a flat start of 30 s is absent as a dropout', absentIn(flat, 0, 30) + ' · ' + JSON.stringify(flat.hrAbsent && flat.hrAbsent[0]), '30 · {"from":0,"to":30,"reason":"dropout"}');
+      /* The end of the record. The line stopped at the last beat, so a loss there had no second. */
+      T.eq('CONTROL · a clean end adds no second to the line', clean.hrSeries.length, 418);
+      var tail = night({ gap: [360, 420] });
+      var lead = night({ gap: [0, 60] });
+      T.ok('a flat last minute is absent as a dropout', absentIn(tail, 361, 420) === 59 && tail.hrAbsentSec.dropout >= 59 && tail.hrAbsentSec['untrusted-beats'] === 0, causes(tail));
+      T.ok('…the count agrees with that of a flat first minute', Math.abs(tail.hrAbsentSec.dropout - lead.hrAbsentSec.dropout) <= 2, causes(tail) + ' against ' + causes(lead));
+      T.eq('…the line reaches the end of the record', tail.hrSeries.length, DUR);
+      T.ok('…the hours of the index do not count it', tail.baseSec <= 361, tail.baseSec + ' s');
+      T.eq('GUARD · a flat end of 8 s is under the limit of a dropout', nulls(night({ gap: [412, 420] })), 0);
+      var noisyEnd = night({ noise: [330, 420] });
+      T.eq('90 s of noise at the end: the line has no value in it', absentIn(noisyEnd, 330, 420), noisyEnd.hrSeries.length - 330);
+      T.ok('…and the cause is the beats, not a dropout', noisyEnd.hrAbsentSec.dropout === 0 && noisyEnd.hrAbsentSec['untrusted-beats'] >= 88, causes(noisyEnd));
+      // at a slow rate the filter removes the noise beats up to the end, so the last kept beat is far before it
+      var slowEnd = night({ hz: 45, noise: [330, 420] });
+      T.ok(
+        'a slow rate with noise at the end: the seconds after the last kept beat are absent',
+        absentIn(slowEnd, 330, 420) === 90 && slowEnd.hrAbsentSec['untrusted-beats'] >= 90 && slowEnd.hrAbsentSec.dropout === 0,
+        causes(slowEnd) + ' of ' + slowEnd.hrSeries.length
+      );
+      var slowBoth = night({ hz: 45, noise: [330, 390], gap: [390, 420] });
+      T.ok(
+        '…with a flat end after the noise, the line reaches the end and has both causes',
+        slowBoth.hrSeries.length === DUR && absentIn(slowBoth, 330, 420) === 90 && slowBoth.hrAbsentSec.dropout >= 29 && slowBoth.hrAbsentSec.dropout <= 32,
+        causes(slowBoth)
+      );
+      var card = D.validateHR(tail.hrSeries, device, T0);
+      T.ok('the device card states the reduced coverage of a flat last minute', card.coverage < 0.9 && card.coverage > 0.8, 'coverage ' + card.coverage);
+      var bothEnd = night({ noise: [330, 390], gap: [390, 420] });
+      T.ok(
+        'noise, then a flat end: each cause has its own seconds',
+        bothEnd.hrAbsentSec.dropout >= 28 && bothEnd.hrAbsentSec['untrusted-beats'] >= 56,
+        causes(bothEnd) + JSON.stringify(bothEnd.hrAbsent)
+      );
       var mixed = night({ noise: [200, 260], gap: [262, 290] });
       T.ok('noise beside a dropout: the count has both causes', !!mixed.hrAbsentSec && mixed.hrAbsentSec.dropout >= 20 && mixed.hrAbsentSec['untrusted-beats'] >= 55, causes(mixed));
       /* The event mask (Tern #21786, finding 2). The filter removes the noise beats, so a mask with the
