@@ -49,6 +49,7 @@ import datetime as _dt
 import hashlib
 import json
 import os
+import stat
 import sys as _sys
 
 import seal_anchor as _anchor
@@ -81,6 +82,7 @@ def seal_files(directory: str) -> list[str]:
 
 UNAVAILABLE_ABSENT = "is absent"
 UNAVAILABLE_EMPTY = "lists no seal"
+UNAVAILABLE_UNREADABLE = "is unreadable"
 
 
 def is_outbox(d: str, outbox: str) -> bool:
@@ -94,8 +96,9 @@ def is_outbox(d: str, outbox: str) -> bool:
 def absent_dirs(archive_dirs: list[str], outbox: str) -> dict[str, str]:
     """The configured audit directories that cannot be read as a seal store now: `{dir: why}`.
 
-    `is absent`: the path is not a directory (a renamed path). `lists no seal`: the directory exists
-    and holds no `*.tepna`. An unmounted share leaves its empty mountpoint behind, and `isdir` passes
+    `is absent`: the path is not a directory (a renamed path). `is unreadable`: the path is there and
+    the audit cannot look at it or list it (its mode, a stale share). `lists no seal`: the directory
+    exists and holds no `*.tepna`. An unmounted share leaves its empty mountpoint behind, and `isdir` passes
     it, so a test for existence alone read a lost archive as an archive with no seals (Tern HXT-30).
     A mount test cannot replace it, because an audit directory can sit below the mountpoint.
 
@@ -106,9 +109,27 @@ def absent_dirs(archive_dirs: list[str], outbox: str) -> dict[str, str]:
     for d in dict.fromkeys(archive_dirs):
         if is_outbox(d, outbox):
             continue
-        if not os.path.isdir(d):
+        # `os.stat` and not `os.path.isdir`: `isdir` answers False for each error, so a directory
+        # below a parent with no search permission read `is absent`. That is a borrowed reason.
+        try:
+            is_dir = stat.S_ISDIR(os.stat(d).st_mode)
+        except (FileNotFoundError, NotADirectoryError):
+            is_dir = False
+        except OSError:
+            out[d] = UNAVAILABLE_UNREADABLE
+            continue
+        if not is_dir:
             out[d] = UNAVAILABLE_ABSENT
-        elif not seal_files(d):
+            continue
+        # `seal_files` catches only an absent directory. A directory with mode 000 raised
+        # `PermissionError` here, before the outbox was read: no verdict, no state and no log line,
+        # and `latest.verdict.json` kept the verdict of the night before (board #23197 A1).
+        try:
+            found = seal_files(d)
+        except OSError:
+            out[d] = UNAVAILABLE_UNREADABLE
+            continue
+        if not found:
             out[d] = UNAVAILABLE_EMPTY
     return out
 
@@ -240,8 +261,13 @@ def audit(outbox: str, archive_dirs: list[str], *, key_dir: str) -> tuple[dict, 
         pin, store = load_keys(key_dir)
     except (OSError, ValueError) as e:
         return {}, f"the box keys under {key_dir} cannot be read ({e}) — nothing was audited"
+    # An outbox that is there and cannot be listed is not an outbox with no seal: nothing was examined.
+    try:
+        own = seal_files(outbox)
+    except OSError as e:
+        return {}, f"the outbox {outbox} cannot be listed ({e}) — nothing was audited"
     states: dict[str, dict] = {}
-    for p in seal_files(outbox):
+    for p in own:
         sha, rev = write_time_record(p)
         states[p] = audit_one(p, ref_sha=sha, known_revision=rev, store=store, pin=pin)
     # An archive dir named twice, or configured as the outbox itself, is not audited twice.
@@ -345,6 +371,7 @@ def verdict_of(
         "not_judged": {os.path.basename(p): states[p]["state"] for p in undecided},
         "absent_dirs": dict(absent),
         "empty_dirs": sorted(d for d in absent if why.get(d) == UNAVAILABLE_EMPTY),
+        "unreadable_dirs": sorted(d for d in absent if why.get(d) == UNAVAILABLE_UNREADABLE),
     }
     lost = [
         f"audit dir {d} {why.get(d, UNAVAILABLE_ABSENT)} ({n} stored seal(s) kept, not judged)"
