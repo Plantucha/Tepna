@@ -101486,9 +101486,12 @@
          was untouched. The second argument therefore matches any identifier but NOT a bare `3` — which
          is the whole discrimination this leg needs, since the ODI-3 call is the one with the literal.
          The criterion's own behaviour is pinned in `oxydex-dsp · odi-criterion · injection-point`. */
+      /* The ODI-3 call may also pass the row stamps last (`rows.map(_rowTMs)`, fall-across-gap, Tern #22925):
+         an optional trailing argument, so the gating property this leg pins is unchanged. */
       T.ok(
         'processNight passes pulseSeries ONLY to the ODI-3 detectODI call',
-        /detectODI\(spo2s, 3, [A-Za-z_$][A-Za-z0-9_$.]*, blArr, pulseSeries\)/.test(dspSrc) && /detectODI\(spo2s, (?!3[,)])[A-Za-z_$][A-Za-z0-9_$.]*, [A-Za-z_$][A-Za-z0-9_$.]*, blArr\)/.test(dspSrc),
+        /detectODI\(spo2s, 3, [A-Za-z_$][A-Za-z0-9_$.]*, blArr, pulseSeries(?:, rows\.map\(_rowTMs\))?\)/.test(dspSrc) &&
+          /detectODI\(spo2s, (?!3[,)])[A-Za-z_$][A-Za-z0-9_$.]*, [A-Za-z_$][A-Za-z0-9_$.]*, blArr\)/.test(dspSrc),
         'odi3/odi4 detectODI calls not wired as expected'
       );
 
@@ -133070,7 +133073,7 @@
       var src = (env.sources || {})['oxydex-dsp.js'];
       // ── 1 · selfGate-kinetics (Part A, source mirror) ──
       if (src) {
-        T.ok('selfGateDesat(desat, pulseSeries, spo2Series) present', /function\s+selfGateDesat\s*\(\s*desat\s*,\s*pulseSeries\s*,\s*spo2Series\s*\)/.test(src));
+        T.ok('selfGateDesat(desat, pulseSeries, spo2Series) present', /function\s+selfGateDesat\s*\(\s*desat\s*,\s*pulseSeries\s*,\s*spo2Series\s*(?:,\s*tSeries\s*,\s*needPct\s*)?\)/.test(src));
         T.ok('near-instant cliff → nonphysiologic-kinetics (fallRate > FALL_RATE_MAX)', /fallRate\s*>\s*SELFGATE\.FALL_RATE_MAX/.test(src) && /'nonphysiologic-kinetics'/.test(src));
         T.ok('kinetics threshold is ~1.5 %/s', /FALL_RATE_MAX:\s*1\.5/.test(src));
         T.ok('artifact desats carry a low sqi (≈0.2, for effConf = conf×sqi)', /sqi\s*=\s*0\.2/.test(src));
