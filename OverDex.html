@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e5a9e62e0b8c" data-compute-hash="8e751ca609e6"><head>
+<html lang="en" data-manifest-hash="a0b9fcb6d1b2" data-compute-hash="f019128f496b"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-2sZJa0/K36UO1nGjUb0tK9Ut0Cbb0wF3r8ZmQfGlR9U=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9zmOy8uC5u0oJfwYrEi+Y1dia9l/Jr/WqIaESPd1bto=' 'sha256-A0FTYmvEvBHm25oAY+ysuI6+nHLnZG7BWE60r93j4aM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-JFn/Ud7QH+YBzjS/uRNfMtBOT9j7ljSBV6WEMj7FBiI=' 'sha256-JrEoG+MGhRnaRHoynPBftb4KYtemaAGZjafTQv9xVXE=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-KLkRndtBwpYoNYdxvftIMMfTXE2vcnvhJzw9977boZA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PzcxptT6fgwPkVE4dVxrGcrx3dqKl7Y5pVyxkoqxFBE=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-ziWhs1WiQH8QooGIXz/Rk13Es4Lq+qNoqjMLIboKL1U='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+VPsa8O86mivZq05YhKGTklDQHC5gs44aamYaDoKUxs=' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2Ymf+KDMa+7eRecmQ/CgizopXXipt8YBcQY1dwAy63c=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-2sZJa0/K36UO1nGjUb0tK9Ut0Cbb0wF3r8ZmQfGlR9U=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8BjPvr0orTpfDhVAdAtOcXpWWacYsa9k0UBUtmVNQ24=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IcgYpYhStwwSKlrQAqZSK6WOjcQV59Z8NgJz3hY4bFQ=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-JFn/Ud7QH+YBzjS/uRNfMtBOT9j7ljSBV6WEMj7FBiI=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MjN6E0XEBAfQQeIMyKV5btkpX/5hlg94/OWFUuOaudE=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PzcxptT6fgwPkVE4dVxrGcrx3dqKl7Y5pVyxkoqxFBE=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UwY3TpoML4JoA4U3dWm/7lnL4HhyW0vIyWJipygMBy8=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-Y/k/MRiYKwRBBWIbXoX1gRsreBZCzrpfdbhrAuH/2vs=' 'sha256-cYOE8pNHHd6TZijXcg+nNuPGqCy4Ofui2tk+y2PsiWc=' 'sha256-ciLrlDlD9paAgI0unH5JtsLz76nbn2VNbAB0GATHc5E=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-ziWhs1WiQH8QooGIXz/Rk13Es4Lq+qNoqjMLIboKL1U='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -17362,6 +17362,30 @@ window.IntegratorDSP = {
     return out;
   }
 
+  /* A TEPNA EXPORT IS NOT A VENDOR FILE. Each adapter reads rows of text, and a few of them claim a
+     file by its name alone: `/glucodex/i` at 0.90, `/oxydex|o2ring/i` at 0.95. An export of our own
+     node carries that name, so the host printed "Abbott / Dexcom" above it. The head of the file
+     declares more than its name does: no adapter reads JSON, and four fixed lines open the summary
+     tables that our nodes write: `Metric,Value,Unit,Normal Range`, `Date,Recorded h,Mask-on h`,
+     `Date,CV%,Stress,Energy,SDNN,rMSSD,ln(rMSSD)` and `OxyDex Night Summary`. Such a file has no vendor, and the route says why. */
+  function notVendorFile(headText) {
+    var h = String(headText || '').replace(/^[\s\uFEFF]+/, '');
+    if (/^[{[]\s*(?:["{[\]}]|$)/.test(h)) return 'json-text';
+    /* The head wins over the name here, whatever the name is: no adapter reads one of these lines. The
+       second spelling of each is what a spreadsheet writes when it saves the table again. `Normal Range`
+       is part of the rule, because `Metric,Value,Unit` alone is a common start of a table. */
+    if (/^"?Metric"?[,;]"?Value"?[,;]"?Unit"?[,;]"?Normal Range"?[,;]/.test(h)) return 'tepna-summary-table';
+    if (/^"?Date"?[,;]"?Recorded h"?[,;]"?Mask-on h"?[,;]/.test(h)) return 'tepna-summary-table';
+    /* The table of HRVDex holds the names of an HRV summary, and a Welltory file has most of them too.
+       The ORDER is ours: a Welltory file opens with `Date,Time` and has no `CV%`. So the rule reads the
+       first seven cells, and it says nothing about a file that holds the same names in a different order.
+       The Welltory adapter could read this table, and it gave each row the time 00:00: the table holds a
+       date and no time. */
+    if (/^"?Date"?[,;]"?CV%"?[,;]"?Stress"?[,;]"?Energy"?[,;]"?SDNN"?[,;]"?rMSSD"?[,;]"?ln\(rMSSD\)"?[,;]/.test(h)) return 'tepna-summary-table';
+    if (/^"?OxyDex Night Summary"?[,;]*[ \t]*(?:[\r\n]|$)/.test(h)) return 'tepna-summary-table';
+    return null;
+  }
+
   // The single best route for a file, with the runner-up so callers can flag
   // ambiguity (close confidences) instead of silently picking.
   /**
@@ -17372,11 +17396,18 @@ window.IntegratorDSP = {
    * @returns {RouteResult}
    */
   function route(file, headText) {
+    var not = notVendorFile(headText);
+    if (not) return { best: null, candidates: [], ambiguous: false, unknown: true, reason: not };
     var d = detectAdapters(file, headText);
     if (!d.length) return { best: null, candidates: [], ambiguous: false, unknown: true };
     var best = d[0],
       runnerUp = d[1] || null;
-    var ambiguous = !!(runnerUp && best.confidence - runnerUp.confidence < 0.15);
+    /* THE TEST IS ON THE DECLARED DIFFERENCE, NOT ON ITS BINARY RESIDUE. Each detector declares a
+       confidence with two decimals, and 0.95 - 0.8 is 0.1499999999999999 in a double, so a pair
+       exactly 0.15 apart read as closer than 0.15 while 0.9 - 0.75 did not. The difference is
+       rounded to six decimals before the test; a pair that is truly closer than 0.15 stays
+       ambiguous. */
+    var ambiguous = !!(runnerUp && Math.round((best.confidence - runnerUp.confidence) * 1e6) / 1e6 < 0.15);
     return { best: best, candidates: d, runnerUp: runnerUp, ambiguous: ambiguous, unknown: false };
   }
 
@@ -34599,10 +34630,15 @@ __exports.OxyDex = window.OxyDex;
      the fold. `stress` and `hrvScore` are vendor composites, graded `experimental` here because the
      registry grades them so and the registry is what the badge reads — the same two ids PulseDex
      already trends. */
+  /* THE RULES THAT SELECT ROWS (Tern #23085). The predicates are the ones of `hrvdex-dsp.js`, read at
+     call time. Without that module no row is provably all-night or at rest. */
+  const _dsp = () => (global.HRVDex && global.HRVDex._bare) || {};
+  const _allNight = (r) => typeof _dsp()._hrvIsAllNight === 'function' && _dsp()._hrvIsAllNight(r);
+  const _atRest = (r) => typeof _dsp()._hrvAtRest === 'function' && _dsp()._hrvAtRest(r);
   const METRICS = [
     { id: 'rmssd', label: 'rMSSD', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._rmssd) },
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._sdnn) },
-    { id: 'hrRest', label: 'Resting HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (r) => _v(r._hr) },
+    { id: 'hrRest', label: 'Resting HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (r) => (_atRest(r) ? _v(r._hr) : null) },
     { id: 'stress', label: 'Stress', unit: '', goodDirection: 'down', evidence: 'experimental', get: (r) => _v(r._stress) },
     { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (r) => (_isImport(r) ? null : _v(r._hrv)) }
   ];
@@ -34635,22 +34671,44 @@ __exports.OxyDex = window.OxyDex;
       p2 = (x) => (x < 10 ? '0' : '') + x;
     return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
   }
-  function _hrvDroppedCensus(block, items) {
+  /* ONE KIND OF ROW IN ONE TREND (Tern #23085). SDNN grows with the record length, so seven 5-minute
+     rows and then seven 8 h rows read as a rise of 70 ms with p 0.012. The block trends the class that
+     has more rows, and the all-night class on a tie. It adds no row of the other class to reach a floor.
+     A generated row is not the wearer, so it leaves when a real row is present. A list of generated rows
+     alone stays, and `generated` marks it. `reasonOf` keeps why each row left. */
+  function _hrvSelectRows(list) {
+    const reasonOf = new Map();
+    const real = list.filter((r) => !(r && r._synthetic === true));
+    const generated = list.length > 0 && real.length === 0;
+    if (!generated) for (const r of list) if (r && r._synthetic === true) reasonOf.set(r, 'generated');
+    const pool = generated ? list : real;
+    const allNight = pool.filter(_allNight).length;
+    const spot = pool.length - allNight;
+    const rowClass = pool.length ? (allNight >= spot ? 'all-night' : 'spot') : null;
+    const rows = pool.filter((r) => _allNight(r) === (rowClass === 'all-night'));
+    for (const r of pool) if (_allNight(r) !== (rowClass === 'all-night')) reasonOf.set(r, 'other-record-class');
+    return { rows, reasonOf, summary: { rowClass, rowsGiven: list.length, rowsTrended: rows.length, allNightRows: allNight, spotRows: spot, generatedExcluded: list.length - pool.length, generated } };
+  }
+  function _hrvDroppedCensus(block, items, sel) {
     const rows = block && block.metrics;
     if (!rows || !Array.isArray(items)) return block;
+    block.rowSelection = sel.summary;
     for (const m of METRICS) {
       const row = rows[m.id];
       if (!row || typeof row !== 'object') continue;
-      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [], byReason: {} };
       let undatedKept = 0;
       for (const r of items) {
-        const v = m.get(r);
+        const out = sel.reasonOf.get(r) || null;
+        const v = out ? null : m.get(r);
         const t = r && typeof r._tMs === 'number' && isFinite(r._tMs) ? r._tMs : null;
         if (typeof v === 'number' && isFinite(v)) {
           if (t == null) undatedKept++;
           continue;
         }
         dropped.n++;
+        const why = out || (m.id === 'hrRest' && r && _v(r._hr) != null ? 'not-at-rest' : 'no-value');
+        dropped.byReason[why] = (dropped.byReason[why] || 0) + 1; // absence-ok: a tally starts at 0
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
         dropped.dates.push(_hrvFmtDateUTC(t));
@@ -34666,7 +34724,10 @@ __exports.OxyDex = window.OxyDex;
     }
     return block;
   }
-  function crossNightBlock(list) {
+  function crossNightBlock(given) {
+    const all = Array.isArray(given) ? given : [];
+    const sel = _hrvSelectRows(all);
+    const list = sel.rows;
     if (global.CrossNightEnvelope) {
       const block = global.CrossNightEnvelope.build({
         node: 'HRVDex',
@@ -34685,7 +34746,7 @@ __exports.OxyDex = window.OxyDex;
         crossNight: crossNight,
         metrics: METRICS
       });
-      return _hrvDroppedCensus(block, list);
+      return _hrvDroppedCensus(block, all, sel);
     }
     // ── legacy fallback (pre-envelope shape) ──
     /* ∅ §6 — the former `(a._tMs || 0)` key read an undated entry as 1970-01-01, so it sorted
@@ -34704,7 +34765,7 @@ __exports.OxyDex = window.OxyDex;
       const ser = sorted.map((r, i) => ({ x: i, t: r._tMs, v: m.get(r), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return _hrvDroppedCensus(out, sorted);
+    return _hrvDroppedCensus(out, all, sel);
   }
 
   global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
@@ -36309,7 +36370,8 @@ __exports.OxyDex = window.OxyDex;
     'Coherence',
     'HRV Score',
     'HRV',
-    'CV'
+    'CV',
+    'Synthetic'
   ];
   /* A HEADER IS READ WITHOUT REGARD TO CASE. The reader found a column by its exact spelling, so a
      file with the header `RMSSD` lost the column and every rMSSD in it read as absent. An exact
@@ -36453,6 +36515,8 @@ __exports.OxyDex = window.OxyDex;
         });
       }
       r._cv = numOrNull(r['CV']);
+      // A generated row says so itself. A file with no such column does not state the opposite: null.
+      r._synthetic = /^true$/i.test(String(r['Synthetic'] || '').trim()) ? true : null;
       if (isFinite(r._tMs)) {
         rows.push(r);
       } else {
@@ -36557,7 +36621,7 @@ __exports.OxyDex = window.OxyDex;
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -36597,6 +36661,14 @@ __exports.OxyDex = window.OxyDex;
   const ALL_NIGHT_MIN_MIN = 180;
   function _hrvIsAllNight(row) {
     return !!(row && typeof row._spanMin === 'number' && isFinite(row._spanMin) && row._spanMin >= ALL_NIGHT_MIN_MIN);
+  }
+  /* A reading at rest: an all-night record, or a reading before 10:00 on the floating clock. The profile
+     banner and the cross block both read this rule, so the two name one resting heart rate. A row with no
+     stamp and no proof of a whole night is not provably at rest. */
+  function _hrvAtRest(row) {
+    if (_hrvIsAllNight(row)) return true;
+    const t = row && typeof row._tMs === 'number' && isFinite(row._tMs) ? row._tMs : row && row._date ? +row._date : NaN;
+    return isFinite(t) && new Date(t).getUTCHours() < 10;
   }
   function _hrvNum(v) {
     return typeof v === 'number' && isFinite(v) ? Math.round(v * 1000) / 1000 : '';
@@ -37164,9 +37236,13 @@ __exports.OxyDex = window.OxyDex;
          `Mean RR` in seconds gave a CV of 5682 %. An SDNN of 0 is absent here, as in
          `_hasSdnn`, so it gives no CV. */
       const _cvU = typeof DexUnits !== 'undefined' && DexUnits ? DexUnits : null;
-      const _cvRR = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR).valueS : r._meanRR / 1000;
-      const _cvSd = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn).valueS : r._sdnn / 1000;
-      r.d_cv_calc = r._sdnn > 0 && r._meanRR > 0 && _cvRR > 0 ? (_cvSd / _cvRR) * 100 : NaN;
+      const _cvRRq = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR) : { valueS: r._meanRR / 1000, assumedMs: true };
+      const _cvSdQ = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn) : { valueS: r._sdnn / 1000, assumedMs: true };
+      const _hasCv = r._sdnn > 0 && r._meanRR > 0 && _cvRRq.valueS > 0;
+      /* An SDNN that reads as seconds beside a mean RR in ms can be in either unit, and the two CV are
+         1000 times apart. Such a row has no CV, and this field lets the page give the reason. */
+      r._cvUnitDoubt = _hasCv && _cvRRq.assumedMs && !_cvSdQ.assumedMs;
+      r.d_cv_calc = _hasCv && !r._cvUnitDoubt ? (_cvSdQ.valueS / _cvRRq.valueS) * 100 : NaN;
       r.d_rmssd_sdnn = _all(r._rmssd, r._sdnn) && r._sdnn ? r._rmssd / r._sdnn : NaN;
       r.d_se_div = _hasSubj ? Math.abs(r._stress - r._energy) : NaN;
       r.d_lnrmssd = r._rmssd > 0 ? Math.log(r._rmssd) : NaN;
@@ -37275,16 +37351,20 @@ __exports.OxyDex = window.OxyDex;
          UNITS: CSI is a ratio, so it has none. CVI is a log of a product, so a file in seconds would read
          6 lower. rMSSD and SDNN each go through the dispersion guard, and a row whose two operands arrive
          in different units has no ellipse, so both columns are absent. An absent or zero axis gives an
-         absent index. The guard verdict travels beside each value. */
+         absent index. The guard verdict travels beside each value.
+         THE MEAN RR OF THE ROW IS THE WITNESS. Two dispersions under 0.5 read as seconds, but a mean RR
+         in ms contradicts that: 0.3 ms and 0.3 s are both possible, and the two CVI are 6 apart. So such
+         a row has no CVI, and the flag says so. The CSI is the same in each unit, so it stays. */
       const _dispQ = (v) => (typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsDispersion ? DexUnits.asSecondsDispersion(v) : { valueS: v / 1000, assumedMs: true, flagged: false });
       const _rmsQ = _dispQ(r._rmssd);
       const _sdnQ = _dispQ(r._sdnn);
       const _ellipse = r.d_sd1 > 0 && r.d_sd2 > 0 && !!_rmsQ && !!_sdnQ && _rmsQ.assumedMs === _sdnQ.assumedMs;
       const _toMs = _ellipse && !_rmsQ.assumedMs ? 1000 : 1;
-      r.d_cvi = _ellipse ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
+      const _unitDoubt = _ellipse && !_rmsQ.assumedMs && !!_mrrQ && _mrrQ.assumedMs;
+      r.d_cvi = _ellipse && !_unitDoubt ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
       r.d_csi = _ellipse ? r.d_sd2 / r.d_sd1 : NaN;
       // One verdict for the pair: the CVI and the CSI read the same two operands.
-      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged));
+      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged) || _unitDoubt);
 
       // ── Autonomic Balance Score ──
       r.d_abs = _all(r._sns, r._psns) && r._sns + r._psns > 0 ? (r._psns - r._sns) / (r._psns + r._sns) : NaN;
@@ -37405,8 +37485,9 @@ __exports.OxyDex = window.OxyDex;
       /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
          road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
          reason field of its own: the column is a string whose absent form is already '—', and the
-         VO2 reason beside it names the term. */
-      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
+         VO2 reason beside it names the term. The band is also selected by sex, and an unset sex
+         resolves to 'M', so the column refuses that too (board #23031, item 6). */
+      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
       // Delta from user-entered VO2max ground truth
       r.d_vo2_delta = !isNaN(r.d_vo2_hrv) && _p.vo2gt > 0 ? r.d_vo2_hrv - _p.vo2gt : NaN; // NaN when no GT entered
 
@@ -37417,11 +37498,12 @@ __exports.OxyDex = window.OxyDex;
       // user-entered profile SBP/DBP, not an estimate, so it stays.
 
       // Clinical
-      // Full Baevsky AP: 0.011×HR + 0.014×age + 0.008×SBP + 0.014×DBP - 0.009×weight - 0.009×height - 0.27
+      // Full Baevsky AP: 0.011×HR + 0.014×SBP + 0.008×DBP + 0.014×age + 0.009×weight - 0.009×height - 0.27
+      // Formula and classes as printed in Konstantinova 2019, Yakut Medical Journal (1):24-27, doi:10.25789/YMJ.2019.65.07.
       // ∅ WHY d_bap IS ABSENT, when it is: no resting heart rate, or a profile term we substituted.
       r._bapReason = !(r._hr > 0) ? 'no-hr' : _bapPop.length ? 'profile-population-default:' + _bapPop.join('+') : null; // §∅ — `_all(0)` is true; a rate is not
       // Full Baevsky AP, all 7 terms, and only over inputs the wearer entered or we detected
-      r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * AGE + 0.008 * _p.sbp + 0.014 * _p.dbp - 0.009 * _p.weight - 0.009 * _p.height - 0.27;
+      r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * _p.sbp + 0.008 * _p.dbp + 0.014 * AGE + 0.009 * _p.weight - 0.009 * _p.height - 0.27;
       r.d_ortho = r._sdnn > 0 && r._hr > 0 ? r._hr * (1 / r._sdnn) : NaN; // §∅ — the same rate guard its three siblings use
       r.d_hile = _hasSubj ? (r._stress > 60 && r._energy < 40 ? 1 : 0) : NaN;
 
@@ -38182,6 +38264,7 @@ __exports.OxyDex = window.OxyDex;
           pnn50Reason: typeof r._pnn50Reason === 'string' && r._pnn50Reason ? r._pnn50Reason : null,
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
+        if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
         var comp = {};
         if (r._stress > 0) comp.stress = r._stress;
         if (r._energy > 0) comp.energy = r._energy;
@@ -38360,6 +38443,8 @@ __exports.OxyDex = window.OxyDex;
     _hrvMergeRows,
     ingestGangliorJSON,
     computeDerived,
+    _hrvIsAllNight,
+    _hrvAtRest,
     mean,
     std,
     pearsonCorr,
@@ -40501,6 +40586,9 @@ __exports.HRVDex = window.HRVDex;
     };
   }
 
+  /* The line that a generator writes above its rows. The parser reads the mark from this line only,
+     never from a file name, so a renamed file keeps it and a real file with that name gets none. */
+  const PD_SYNTH_HEADER = '# source: synthetic';
   function parseRRInput(raw, opts) {
     opts = opts || {}; // back-compat: callers that pass nothing keep the historical default (DMY)
     const preferDMY = opts.preferDMY !== false; // vendor adapters pass preferDMY:false for MDY firmware (Coospo/Wahoo)
@@ -40512,6 +40600,12 @@ __exports.HRVDex = window.HRVDex;
       nonEmpty.push(l);
       lineNo.push(i + 1);
     }
+    const synthetic =
+      nonEmpty.length > 0 &&
+      nonEmpty[0]
+        .replace(/^\uFEFF/, '')
+        .trim()
+        .toLowerCase() === PD_SYNTH_HEADER;
     // Delimited if ≥2 lines carry a ';' or tab AND a clock/ISO timestamp.
     const delimHits = nonEmpty.filter((l) => /[;\t]/.test(l) && /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/.test(l)).length;
     const vals = [];
@@ -40746,6 +40840,8 @@ __exports.HRVDex = window.HRVDex;
       offsetMin: tsValid ? offsetMin : null,
       tsMs: tsValid ? tsMs : null,
       sourceFormat,
+      /* Present only when the first line states it, so a real file keeps its result object. */
+      ...(synthetic ? { synthetic: true } : {}),
       intervalCol,
       nRaw: vals.length,
       nUsable: nUsable,
@@ -41662,6 +41758,7 @@ __exports.HRVDex = window.HRVDex;
             nCellUnread: _pdCount(input.nCellUnread),
             removedBefore: _d.removedBefore,
             straddleKnown: _up != null,
+            ...(input.synthetic === true ? { synthetic: true } : {}),
             t0Ms: input.t0Ms != null ? input.t0Ms : null,
             offsetMin: input.offsetMin != null ? input.offsetMin : null
           },
@@ -42107,6 +42204,7 @@ __exports.HRVDex = window.HRVDex;
       /* 169 F2 — the 0 ms members the boundary and the parser refused, counted apart from the
          non-finite ones above. null means that no step measured the count (§∅). */
       nZeroIn: f.nZeroIn != null ? f.nZeroIn : null,
+      ...(f.synthetic === true ? { synthetic: true } : {}),
       nBlocked: f.nBlocked != null ? f.nBlocked : null,
       blockerColumnAbsent: f.blockerColumnAbsent != null ? f.blockerColumnAbsent : null,
       nCellUnread: f.nCellUnread != null ? f.nCellUnread : null,
@@ -42379,6 +42477,7 @@ __exports.HRVDex = window.HRVDex;
       schema,
       recording: {
         source: 'rr',
+        ...(r.synthetic === true ? { synthetic: true } : {}),
         contentId: r.contentId ?? null,
         startEpochMs: r.t0Ms ?? null,
         offsetMin: r.offsetMin ?? null,
@@ -42789,6 +42888,7 @@ __exports.HRVDex = window.HRVDex;
     partKey,
     mergeMultipart,
     parseRRInput,
+    PD_SYNTH_HEADER,
     parsePdSeams, // SEAM-SIDECAR-CONSUMPTION §4 — the capture-host clock-seam sidecar, PPI/HR legs
     attachPdSeams,
     placeRecordedPdSeams,
@@ -75979,7 +76079,11 @@ __exports.ECGDex = window.ECGDex;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
     /* The token of an estimator that ran and kept no window. The larger count names it. With neither count, each
-       recorded window was under the confidence floor. */
+       recorded window was under the confidence floor.
+       ∅ The share rule above has no token of its own (Tern #20271): a withheld window cannot be told
+       from noise. Its count, `windowsWithheld`, travels to the export beside the token, so a reader can
+       name the rule. The token stays the larger count: a slow breath whose third harmonic leads gives
+       withheld windows too, and `slower-period` is then the true cause. */
     var noRate = null;
     if (!kept.length) {
       if (recordedWindows === 0) noRate = 'no-recorded-window';
@@ -76259,7 +76363,10 @@ __exports.ECGDex = window.ECGDex;
       respRateReason: rateReason,
       rateBrpmLegacy: legacyRate,
       // ── added 2026-11-16 (additive): chest samples with no instant, left out of every effort epoch ──
-      unstampedSamples: m.unstampedSamples
+      unstampedSamples: m.unstampedSamples,
+      /* ── added 2026-12-24 (additive): the windows that passed the floor and that the share rule
+         withheld. Present only when the rule withheld one or more, as `sensorOffEpochs` is. ── */
+      ...(!noEffort && spec.windowsWithheld > 0 ? { respRateWithheld: spec.windowsWithheld } : {})
     };
   }
 
@@ -77312,6 +77419,8 @@ __exports.ECGDex = window.ECGDex;
            reason reads as "MotionDex had no chest ACC", which is wrong for a chest stream that
            recorded and carried no respiration. */
         respRateReason: summary.effort ? summary.effort.respRateReason || null : null,
+        // the windows that the share rule withheld, only when it withheld one or more (the rule names no token)
+        ...(summary.effort && summary.effort.respRateWithheld > 0 ? { respRateWithheld: summary.effort.respRateWithheld } : {}),
         // effort-presence series — a MotionDex standalone read AND the Integrator apnea-typing input (§1.1).
         // Coverage-honest: an epoch's `present` is null where chest ACC was not recording, never a false absent.
         effortSeries: summary.effort && summary.effort.series ? summary.effort.series : null,
@@ -77510,6 +77619,7 @@ __exports.ECGDex = window.ECGDex;
         rateBrpm: motionKeep(m.respRateBrpm),
         respRateMethod: motionKeep(m.respRateMethod),
         respRateReason: motionKeep(m.respRateReason),
+        ...(m.respRateWithheld != null ? { respRateWithheld: motionKeep(m.respRateWithheld) } : {}),
         series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
         cadenceSec: motionKeep(m.effortCadenceSec),
         floorG: motionKeep(m.effortFloorG),
@@ -79399,8 +79509,20 @@ __exports.MotionDex = window.MotionDex;
      A night with no stamp has no place in a window: it is left out where any night is dated, and a
      list with no dated night is returned whole with a null calendar span. */
   var COMPLIANCE_WINDOW_D = 30;
-  function complianceWindow(nights) {
+  /* ONE STAMP FROM THE FUTURE MUST NOT OWN A WINDOW THAT ENDS AT THE LAST NIGHT. A device whose clock
+     was wrong wrote one night in 2036, and that night was then the whole month. This file reads no
+     computer time: the app gives `nowMs` (floating), and without it nothing leaves. One day of room
+     covers a device that is set to another zone. A night with no stamp makes no claim, so it stays. */
+  var FUTURE_SLACK_MS = 86400000;
+  function withoutFutureNights(nights, nowMs) {
+    if (typeof nowMs !== 'number' || !isFinite(nowMs)) return nights;
+    return nights.filter(function (n) {
+      return !(n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) && n.t0Ms > nowMs + FUTURE_SLACK_MS);
+    });
+  }
+  function complianceWindow(nights, nowMs) {
     var DAY = 86400000;
+    nights = withoutFutureNights(nights, nowMs);
     var day = function (n) {
       return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
     };
@@ -79432,7 +79554,7 @@ __exports.MotionDex = window.MotionDex;
      • crossNight       — ganglior.crossnight v1.0 block (CPAPCross, robust trends)
    crossNight math is CPAPCross.crossNightBlock (shared envelope shape + local
    crossNight engine) — null if that module isn't bundled (DSP stays standalone). */
-  function buildLongitudinal(nights) {
+  function buildLongitudinal(nights, nowMs) {
     if (!nights || !nights.length)
       return {
         compliancePct: null,
@@ -79449,6 +79571,11 @@ __exports.MotionDex = window.MotionDex;
         modeEnvIqr: null,
         modeNights: 0
       };
+    /* Every reader below takes the LAST nights or their order, so a future stamp leaves them all.
+       `nights` keeps the loaded count and `futureNights` says how many of those left. */
+    var nLoaded = nights.length;
+    nights = withoutFutureNights(nights, nowMs);
+    var nFuture = nLoaded - nights.length;
     /* §∅ — MASK-ON HOURS AND THE RECORDING ENVELOPE ARE TWO QUANTITIES, and adherence scores the
      first. `therapyHours` sums each session's `durMin`, and the full-set constructor sets `durMin`
      from the WALL span (see the "WALL duration (for off-mask gap math)" comment below). So a night
@@ -79592,8 +79719,9 @@ __exports.MotionDex = window.MotionDex;
       complianceQualifyingNights: qualifying,
       complianceCalendarNights: cw.calendarNights,
       complianceRecordedNights: cw.recordedNights,
-      complianceReason: scored ? null : 'no-usage-datum',
-      nights: nights.length,
+      complianceReason: scored ? null : nFuture && !nights.length ? 'future-stamp' : 'no-usage-datum',
+      nights: nLoaded,
+      futureNights: nFuture,
       usageTrend7d: usageTrend7d,
       usageTrend7dNights: fitDays.length,
       usageTrend7dSpanDays: usageTrend7dSpanDays,
@@ -79855,6 +79983,94 @@ __exports.MotionDex = window.MotionDex;
     }
     return out;
   }
+  /* DESAT-SIDES (row 2026-12-23-the-cpapdex-spo2-baseline-follows-a-rise-longer-than-30-s) — A
+     DESATURATION HAS TWO SIDES. This is a COPY of oxydex-dsp.js `desatHasTwoSides`: CPAPDex
+     carries neither oxydex-util.js nor oxydex-dsp.js. It has two changes only. A sample counts
+     when `_spo2Valid` (50..100) holds, and the event field `terminal` marks a record that ended
+     in the event. A shared test leg runs both copies on the same made-up nights.
+     The trailing p90 ceiling stays high for minutes after a rise of SpO2,
+     so the usual level after a rise of 31 s or more read as a 3 % fall: 24 events on a night with a
+     rise to 99 for 31 s each 10 min. The oximeter self-gate does not see them (pulse and fall rate are
+     normal). A true dip falls into its nadir and comes back out of it; such an event does not. The
+     rule examines each event and keeps the baseline as it is. m = median of 5 samples, L = the lowest
+     m in the event. An event counts only when
+       1. fall  — the highest m from PRE_SEC before the start to the nadir is L + RISE or more, or the
+                  sample directly before the start is absent (the record start, or a gap that hides
+                  the fall);
+       2. rise  — the highest m from the nadir to POST_SEC after the close is L + RISE or more, or the
+                  record ended in the event;
+       3. held  — for an event of HELD_SEC or more: the median SpO2 before the start (a window as long
+                  as the event, HELD_WIN or less) or the median of the HELD_LONG_WIN before the start is
+                  L + RISE or more. A window with fewer than HELD_SEC samples cannot show a held level,
+                  so it removes nothing.
+     Made-up nights, design board #22091 + Tern #22096: false events 753 → 37 at 3 %, 39 → 0 at 4 %,
+     with no missed dip more at 3 % and 3 more at 4 %. HELD_LONG_WIN (60 min) is a chosen number with
+     no source. The removed events are counted (`levelChangeCount`), never dropped unseen.
+     PRE_SEC is 60 s, equal to POST_SEC (Tern #22236 D1): a true dip that falls in 60 s opens at the
+     threshold with its last step held for more than 15 s, and a 15 s look back saw 1 point of fall
+     there, so it removed 24 of 24 such dips. Conditions 2 and 3 still remove the rises of 31–600 s. */
+  var DESAT_SIDES = { MED_W: 5, RISE: 2, PRE_SEC: 60, POST_SEC: 60, HELD_SEC: 150, HELD_WIN: 300, HELD_LONG_WIN: 3600 };
+  function _sidesMedian(vals) {
+    if (!vals.length) return null;
+    vals.sort(function (a, b) {
+      return a - b;
+    });
+    return vals[vals.length >> 1];
+  }
+  function _sidesMedAt(spo2, i) {
+    var h = DESAT_SIDES.MED_W >> 1,
+      a = [];
+    for (var j = i - h; j <= i + h; j++) if (j >= 0 && j < spo2.length && _spo2Valid(spo2[j])) a.push(spo2[j]);
+    return _sidesMedian(a);
+  }
+  function _sidesHeld(spo2, start, win, low) {
+    var a = [];
+    for (var j = Math.max(0, start - win); j < start; j++) if (_spo2Valid(spo2[j])) a.push(spo2[j]);
+    if (a.length < DESAT_SIDES.HELD_SEC) return null; // cannot show a held level
+    return _sidesMedian(a) - low >= DESAT_SIDES.RISE;
+  }
+  function desatHasTwoSides(spo2, ev) {
+    var C = DESAT_SIDES,
+      n = spo2.length,
+      low = Infinity,
+      v,
+      i;
+    for (i = ev.startIdx; i <= Math.min(n - 1, ev.endIdx); i++) {
+      v = _sidesMedAt(spo2, i);
+      if (v != null && v < low) low = v;
+    }
+    if (low === Infinity) return true; // nothing measured to judge: the rule removes nothing
+    var dur = ev.endIdx - ev.startIdx;
+    /* The sample directly before the start is absent: the record began in the event, or a gap hides
+       the fall (Tern #22236 D2). No sample there can show the fall, as no sample after a record-ended
+       event can show the rise. The rule removes nothing that it cannot see. It does not look back
+       across the gap to the last measured sample, because a gap can hide a change of level. */
+    var before = ev.startIdx > 0 ? spo2[ev.startIdx - 1] : null;
+    if (_spo2Valid(before)) {
+      var pre = -Infinity;
+      for (i = Math.max(0, ev.startIdx - C.PRE_SEC); i <= ev.nadirIdx; i++) {
+        v = _sidesMedAt(spo2, i);
+        if (v != null && v > pre) pre = v;
+      }
+      if (pre - low < C.RISE) return false;
+    }
+    if (!ev.terminal) {
+      /* A long event can close while SpO2 is still low (the ceiling of a long plateau falls to it).
+         For an event of HELD_SEC or more the rise may come at any later time, and rule 3 below judges
+         the level before it. A short event keeps the POST_SEC limit. */
+      var postEnd = dur >= C.HELD_SEC ? n - 1 : Math.min(n - 1, ev.endIdx + C.POST_SEC);
+      var post = -Infinity;
+      for (i = ev.nadirIdx; i <= postEnd && post - low < C.RISE; i++) {
+        v = _sidesMedAt(spo2, i);
+        if (v != null && v > post) post = v;
+      }
+      if (post - low < C.RISE) return false;
+    }
+    if (dur < C.HELD_SEC) return true;
+    var shortHeld = _sidesHeld(spo2, ev.startIdx, Math.min(dur, C.HELD_WIN), low);
+    var longHeld = _sidesHeld(spo2, ev.startIdx, C.HELD_LONG_WIN, low);
+    return !(shortHeld === false && longHeld === false);
+  }
   function detectDesats(spo2, drop, spanSec) {
     drop = drop || OXI.DROP;
     var n = spo2.length,
@@ -79928,7 +80144,15 @@ __exports.MotionDex = window.MotionDex;
       }
     }
     close(n);
-    return events;
+    // DESAT-SIDES — keep the events with two sides; count the others as a change of level.
+    var kept = [],
+      levelChange = 0;
+    for (var ki = 0; ki < events.length; ki++) {
+      if (desatHasTwoSides(spo2, events[ki])) kept.push(events[ki]);
+      else levelChange++;
+    }
+    /** @type {any} */ (kept).levelChangeCount = levelChange;
+    return kept;
   }
   /* CPAP-L7 — THE LANE READS ITS OWN FILE'S CLOCK AND LENGTH. `durSec` is the THERAPY file's length:
      a 2 h SA2 file beside a 4 h therapy file halved its ODI, and a desaturation was stamped from the
@@ -80024,6 +80248,7 @@ __exports.MotionDex = window.MotionDex;
       t0Reason: ownT0 == null ? 'sa2-clock-absent-session-start-used' : null,
       desatCount: real.length,
       artifactCount: artifactCount,
+      levelChangeCount: /** @type {any} */ (events).levelChangeCount, // DESAT-SIDES — removed as a change of level
       // The lane's OWN denominators, so a night that pools several sessions can weight them
       // (an index is a rate — you pool the numerator and the denominator, never the rates).
       // DEEP-AUDIT §20.
@@ -80295,10 +80520,16 @@ __exports.MotionDex = window.MotionDex;
      `isFinite` since the duration fix. `periodicBreathingSpans` is also an exported surface, so a
      hand-built annotation from any caller lands here. */
   /* An onset this reader can place, or `null`. A written 0 is a real onset at lights-out and stays 0. */
-  function pbOnsetSec(a) {
-    return a && a.onsetSec != null && isFinite(a.onsetSec) ? a.onsetSec : null;
+  /* AN ONSET COUNTS FROM THE START OF ITS OWN FILE, and the CSL file does not start with the therapy
+     file. With `sessionT0Ms` the stamp of the annotation gives the place on the therapy clock, as in
+     `eveEvents`. The index, the event and the open-marker end then read one clock. With no stamp the
+     onset stands as written, and the caller names that. An absent onset stays absent on both roads. */
+  function pbOnsetSec(a, sessionT0Ms) {
+    if (!a || a.onsetSec == null || !isFinite(a.onsetSec)) return null;
+    if (typeof sessionT0Ms === 'number' && isFinite(sessionT0Ms) && typeof a.tMs === 'number' && isFinite(a.tMs)) return (a.tMs - sessionT0Ms) / 1000;
+    return a.onsetSec;
   }
-  function periodicBreathingSpans(annotations, sessionDurSec) {
+  function periodicBreathingSpans(annotations, sessionDurSec, sessionT0Ms) {
     /* ∅ Tern batch 200 (244 M2) — `intervals` and `secUnplaced` are NEW FIELDS beside the five
        this reader always answered, so every caller that reads `sec` is unmoved. A share of the
        mask-on time needs the PLACE of each span and not only its length: a span the mask was off
@@ -80315,8 +80546,8 @@ __exports.MotionDex = window.MotionDex;
     // Onset order is what makes pairing meaningful; EDF records are written in time order, but a
     // multi-record CSL is concatenated per data record and a caller may hand us a merged array.
     pb.sort(function (a, b) {
-      var ao = pbOnsetSec(a),
-        bo = pbOnsetSec(b);
+      var ao = pbOnsetSec(a, sessionT0Ms),
+        bo = pbOnsetSec(b, sessionT0Ms);
       // An onset we lack claims no place BEFORE one we have, and above all not ahead of a real Start.
       if (ao == null) return bo == null ? 0 : 1;
       if (bo == null) return -1;
@@ -80334,12 +80565,12 @@ __exports.MotionDex = window.MotionDex;
       if (dur > 0) {
         out.sec += dur;
         out.spans++;
-        var o0 = pbOnsetSec(a);
+        var o0 = pbOnsetSec(a, sessionT0Ms);
         if (o0 == null) out.secUnplaced += dur;
         else out.intervals.push({ a: o0, b: o0 + dur });
         continue;
       }
-      var onset = pbOnsetSec(a);
+      var onset = pbOnsetSec(a, sessionT0Ms);
       if (onset == null) {
         out.onsetAbsent++; // placed nowhere on the session clock, so it pairs with nothing
         continue;
@@ -80548,7 +80779,15 @@ __exports.MotionDex = window.MotionDex;
     var nEventsOffMaskOn = evePart.known ? evePart.outside.length : null;
     var nEventsUnplaced = evePart.known ? evePart.unplaced.length : null;
     // `durSec` (line above) is the session envelope — it closes a PB span the recording cut short.
-    var pbParts = periodicBreathingSpans(set.CSL && set.CSL.annotations, durSec);
+    var pbParts = periodicBreathingSpans(set.CSL && set.CSL.annotations, durSec, t0Ms);
+    /* A CSL span with no stamp of its own is read as if its file started with the therapy file. */
+    var pbClockReason =
+      pbParts.intervals.length &&
+      set.CSL.annotations.some(function (a) {
+        return (a.class === 'Cheyne-Stokes' || a.class === 'PeriodicBreathing') && pbOnsetSec(a) != null && !(typeof a.tMs === 'number' && isFinite(a.tMs));
+      })
+        ? 'csl-clock-absent-session-start-used'
+        : null;
     var pbSec = pbParts.sec;
     /* ∅ Tern batch 200 (244 M2) — the scored seconds the mask was actually on for. `maskOnSpans`
        above is this session's mask-on runs, so the clip and the event partition read one set. */
@@ -80786,6 +81025,7 @@ __exports.MotionDex = window.MotionDex;
       pbMaskOnSec: pbOn.known ? pbOn.sec : null,
       pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
       pbSecUnplaced: pbParts.secUnplaced,
+      pbClockReason: pbClockReason,
       pbDenomSec: pbMaskOnSec == null ? null : +pbMaskOnSec.toFixed(3),
       pbObserved: pbObserved,
       // Leak (converted to L/min)
@@ -80940,6 +81180,7 @@ __exports.MotionDex = window.MotionDex;
       pbSpans: pbParts.intervals.map(function (iv) {
         return { onsetSec: iv.a, durSec: iv.b - iv.a };
       }),
+      pbClockReason: pbClockReason,
       pbSecUnplaced: pbParts.secUnplaced,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
@@ -80977,6 +81218,7 @@ __exports.MotionDex = window.MotionDex;
         pbMaskOnSec: pbOn.known ? pbOn.sec : null,
         pbDenomSec: pbMaskOnSec == null ? null : pbMaskOnSec,
         pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
+        pbClockReason: pbClockReason,
         // The session's own token, so the night names the set it met instead of guessing one.
         pbPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
         pbObserved: pbObserved,
@@ -81370,6 +81612,8 @@ __exports.MotionDex = window.MotionDex;
     var leakTokens = {};
     // ∅ Tern batch 200 (244 M2) — the same token pool for the periodic-breathing share.
     var pbTokens = {};
+    /** @type {string | null} */
+    var pbClockReason = null;
     var pressNoFiniteSessions = 0;
     var pressLaneTokens = {};
     /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
@@ -81494,6 +81738,7 @@ __exports.MotionDex = window.MotionDex;
         pbDenomSec += p.pbDenomSec;
         pbOnSessions++;
         if (p.pbSecOffMaskOn != null) pbOffSec += p.pbSecOffMaskOn;
+        if (p.pbClockReason) pbClockReason = p.pbClockReason;
       } else pbTokens[p.pbPctReason || (p.pbObserved ? 'mask-on-runs-unknown' : 'no-csl-lane')] = 1;
       if (p.rrMaskOn) for (var a = 0; a < p.rrMaskOn.length; a++) RR.push(p.rrMaskOn[a]);
       if (p.tvMaskOn) for (var b = 0; b < p.tvMaskOn.length; b++) TV.push(p.tvMaskOn[b]);
@@ -81592,6 +81837,8 @@ __exports.MotionDex = window.MotionDex;
       periodicBreathingPctReasonSet: pbOnSessions > 0 && pbDenomSec > 0 ? null : Object.keys(pbTokens).sort(),
       pbMaskOnHours: pbOnSessions ? +(pbDenomSec / 3600).toFixed(3) : null,
       pbSecOffMaskOn: pbOnSessions ? +pbOffSec.toFixed(3) : null,
+      // A share over spans whose file states no start time, placed as if it started with the therapy file.
+      pbClockReason: pbClockReason,
       pbMaskOnSessions: pbOnSessions,
       pbObservedHours: +(pbDurSec / 3600).toFixed(3),
       pbObservedSessions: pbSessions,
@@ -82825,7 +83072,9 @@ __exports.MotionDex = window.MotionDex;
     });
     if (!meas.length) return _ccNone(cover[0].reason || 'offset-absent', cover[0]);
     /* Two companions with an offset over one session would be two answers to one question. The windows
-       are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
+       open 6 h before the first start of a night. They close 6 h after its last start, or 1 h after its
+       last end where that is later (`_window_end`, capture-host/cpap_clock_companion.py). A long
+       session can thus reach the window of the next night; where both hold the start, refuse. */
     if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
     var c = meas[0];
     /* CZJ-1 · a measured offset without ONE box zone cannot be placed, and the refusal travels under
@@ -83017,10 +83266,12 @@ __exports.MotionDex = window.MotionDex;
     pressureEnvelope: pressureEnvelope, // §F2 — gated in dex-tests.js
     classifyModeLongitudinal: classifyModeLongitudinal, // FOLLOWUPS §1 — the ONLY mode call
     selfGateDesat: selfGateDesat,
+    desatHasTwoSides: desatHasTwoSides,
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
     complianceWindow: complianceWindow,
+    withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,
     eveClassToType: eveClassToType,
     periodicBreathingSec: periodicBreathingSec,
@@ -83247,7 +83498,12 @@ __exports.CPAPDex = window.CPAPDex;
             node: 'CPAPDex',
             conf: 0.8,
             sqi: sqi2,
-            meta: { durSec: Math.round(sp.durSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
+            meta: {
+              durSec: Math.round(sp.durSec),
+              pct: s.metrics ? s.metrics.periodicBreathingPct : null,
+              source: 'device-scored',
+              ...(s.pbClockReason && sp.onsetSec != null ? { clockReason: s.pbClockReason } : {})
+            }
           },
           stPb
         )
@@ -83580,6 +83836,8 @@ __exports.CPAPDex = window.CPAPDex;
           spo2Mean: o.spo2Mean != null ? o.spo2Mean : null,
           desatCount: o.desatCount != null ? o.desatCount : null,
           artifactCount: o.artifactCount != null ? o.artifactCount : null,
+          // DESAT-SIDES — the events that the two-sides rule removed. `desatCount` is lower by this count.
+          levelChangeCount: o.levelChangeCount != null ? o.levelChangeCount : null,
           /* ∅ A2 — `selfGate: 'active'` was a LITERAL here, so every exported session claimed a
              perfusion self-gate that ran, including a session with no oximetry at all and a
              session whose device wrote no Pulse channel. The node already measures the fact
@@ -83847,6 +84105,7 @@ __exports.CPAPDex = window.CPAPDex;
         r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
         r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
         r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
+        r(null, 'Level changes', _fmt(oxiS.oximetry.levelChangeCount), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it');
       }
     } else {
       sec('Oximetry QC Lane (SA2)');
@@ -85632,6 +85891,9 @@ __exports.CPAPDex = window.CPAPDex;
   function _isInstant(s) {
     var m = ISO_UTC_RE.exec(typeof s === 'string' ? s : '');
     if (!m) return false;
+    /* No tool ran in year 0000. JavaScript holds that year, and the Python calendar starts at year 1,
+     * so the stamp got two answers (board #21000). */
+    if (m[1].slice(0, 4) === '0000') return false;
     var d = new Date(m[1] + 'Z');
     return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 19) === m[1];
   }
@@ -85669,7 +85931,7 @@ __exports.CPAPDex = window.CPAPDex;
       return;
     }
     if (c.inputs.length < 2) push('contributions.inputs lists ' + c.inputs.length + ' input(s) — a figure with one input has nothing to attribute and carries NO block, so a block needs at least 2');
-    var seen = {};
+    var seen = Object.create(null); // no inherited name: a key `constructor` is not a second listing (board #21122)
     var unknown = 0;
     var sumAbs = 0;
     var sumShare = 0;
@@ -86957,6 +87219,7 @@ __exports.CPAPDex = window.CPAPDex;
     // Neither a node-export nor adapter-routable. Keep the two reasons distinct — "JSON we could not
     // fuse" and "nothing recognised it" are different problems for whoever reads the manifest.
     if (sawJSON) return { file: file, relPath: relPath, klass: 'unknown', note: 'JSON, but not a recognized node-export (no fusible records)' };
+    if (r.reason === 'tepna-summary-table') return { file: file, relPath: relPath, klass: 'unknown', note: 'a summary table that a Tepna node wrote — it holds results, not sensor samples' };
     return { file: file, relPath: relPath, klass: 'unknown', note: 'no adapter matched and not a node-export JSON — set aside, never guessed' };
   }
 
