@@ -25058,6 +25058,133 @@
          else |uy| ≥ 0.55 → Upright (uy>0) / Head-down (uy<0)
          else → Left side (ux>0) / Right side
        Chest-strap convention: +z anterior, so lying face-up puts gravity on +z. */
+    group('ECGDex beat typing — the rhythm of a PVC does not refuse the PVC, and an unmatched false peak stays refused (synthetic)', 'ecgdex-morph · ecgdex-dsp · sqi type floor', function (T) {
+      /* Row 2026-12-20-ecgdex-types-a-real-pvc-as-a-pac, step 1 (Tern #20391 part 8, #22957). `computeSQI`
+         scores a beat with `rrPlaus`, which compares its interval with the two beside it. A PVC makes a short
+         interval and a pause, so the beat after it sat at the type floor of 0.55 and the second pass of
+         `classifyBeats` turned the PVC into 'U'. `sqiType` drops that term for a matched beat with a
+         plausible interval only. A made-up ECG at 130 Hz: a beat each 800 ms, a wide inverted PVC at 0.65
+         of the interval in each 10 beats, a pause of 1.35 after it, and uniform noise of ±225 counts. */
+      var D = env.ECGDSP,
+        M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!D || typeof D.computeSQI !== 'function' || typeof D.bandpass !== 'function' || !M || typeof M.classifyBeats !== 'function') {
+        T.skip('ECGDSP.computeSQI + ECGMorph.classifyBeats exposed', 'ECGDex not co-loaded in this runner');
+        return;
+      }
+      var FS = 130;
+      function make(noise, falseAfterMs) {
+        var peaks = [],
+          isP = [],
+          t = 3 * FS,
+          L = 800;
+        for (var k = 0; k < 160; k++) {
+          var p = !falseAfterMs && k % 10 === 5;
+          var ms = p ? 0.65 * L : isP[k - 1] ? 1.35 * L : L;
+          t += (ms / 1000) * FS;
+          peaks.push(Math.round(t));
+          isP.push(p);
+        }
+        var len = peaks[peaks.length - 1] + 3 * FS,
+          x = new Int16Array(len),
+          s = 7;
+        for (var i = 0; i < len; i++) {
+          s = (s * 16807) % 2147483647;
+          x[i] = Math.round((s / 2147483647 - 0.5) * noise);
+        }
+        for (var b = 0; b < peaks.length; b++) {
+          var w = Math.round((((isP[b] ? 120 : 40) / 1000) * FS) / 2),
+            a = isP[b] ? -1400 : 1000;
+          for (var j = -3 * w; j <= 3 * w; j++) if (peaks[b] + j >= 0 && peaks[b] + j < len) x[peaks[b] + j] += Math.round(a * Math.exp(-0.5 * (j / w) * (j / w)));
+        }
+        var all = peaks.slice(),
+          fake = [];
+        if (falseAfterMs)
+          for (var f = 15; f < 160; f += 15) {
+            var at = peaks[f] + Math.round((falseAfterMs / 1000) * FS);
+            for (var d = -2; d <= 2; d++) x[at + d] += Math.round(700 * (1 - Math.abs(d) / 3));
+            fake.push(at);
+          }
+        all = all.concat(fake).sort(function (u, v) {
+          return u - v;
+        });
+        var times = all.map(function (q) {
+          return q / FS;
+        });
+        var q = D.computeSQI(x, FS, Int32Array.from(all), Float64Array.from(times), Int32Array.from(peaks));
+        var pvc = all.map(function (q2) {
+          var ix = peaks.indexOf(q2);
+          return ix >= 0 && isP[ix];
+        });
+        var isFake = all.map(function (q2) {
+          return fake.indexOf(q2) >= 0;
+        });
+        return { x: x, bp: D.bandpass(x, FS), all: all, q: q, pvc: pvc, fake: isFake };
+      }
+      function types(m, withType) {
+        return M.classifyBeats(m.x, m.bp, FS, m.all, Array.from(m.q.rr), m.q.sqi, undefined, 30, withType ? m.q.sqiType : undefined).types;
+      }
+      function count(ty, pick) {
+        var o = { V: 0, S: 0, N: 0, U: 0 };
+        for (var k = 2; k < ty.length - 2; k++) if (pick(k)) o[ty[k]]++;
+        return o;
+      }
+      var m = make(450, 0);
+      var isNormal = function (k) {
+        return !m.pvc[k] && !m.pvc[k - 1] && !m.pvc[k + 1];
+      };
+      var before = count(types(m, false), function (k) {
+        return m.pvc[k];
+      });
+      var after = count(types(m, true), function (k) {
+        return m.pvc[k];
+      });
+      T.eq('with sqiType all 16 PVCs read V', JSON.stringify(after), '{"V":16,"S":0,"N":0,"U":0}');
+      T.ok('without sqiType the floor still refuses PVCs by their rhythm, so the leg sees the fault (' + before.U + ' read U)', before.U > 0 && before.V + before.U === 16);
+      T.eq(
+        'the 108 normal beats read N either way',
+        JSON.stringify([count(types(m, false), isNormal), count(types(m, true), isNormal)]),
+        JSON.stringify([
+          { V: 0, S: 0, N: 108, U: 0 },
+          { V: 0, S: 0, N: 108, U: 0 }
+        ])
+      );
+      var same = true;
+      for (var k = 1; k < m.all.length; k++) {
+        var loc = (m.q.rr[k - 1] + m.q.rr[k + 1]) / 2,
+          dev = k < m.all.length - 1 && loc ? Math.abs(m.q.rr[k] - loc) / loc : 0;
+        if ((m.q.matchB[k] !== 1 || dev <= 0.2) && m.q.sqiType[k] !== m.q.sqi[k]) same = false;
+      }
+      T.ok('sqiType equals sqi on each unmatched beat and on each beat with a steady interval', same);
+      [250, 320].forEach(function (ms) {
+        var f = make(150, ms),
+          ty = types(f, true),
+          ty0 = types(f, false),
+          nf = 0,
+          bad = [];
+        /* `sqiType` must not lift a false peak over the floor. The leg compares with the old call, not with
+           'U': at 320 ms the old sqi already puts 3 of the 10 peaks over 0.55, and they read 'S' before
+           and after this change. That fault is separate from this remedy. */
+        for (var k2 = 0; k2 < f.all.length; k2++)
+          if (f.fake[k2]) {
+            nf++;
+            if (ty[k2] !== ty0[k2] || f.q.sqiType[k2] !== f.q.sqi[k2]) bad.push(k2);
+          }
+        T.ok('a false detection ' + ms + ' ms after a beat, unseen by the second detector, keeps its sqi and its old type (' + nf + ' of them)', nf === 10 && bad.length === 0);
+        if (ms === 250)
+          T.ok(
+            'a false detection 250 ms after a beat reads U',
+            f.all.every(function (_q, k3) {
+              return !f.fake[k3] || ty[k3] === 'U';
+            })
+          );
+      });
+      T.eq('an old call with no sqiType gives the types of the sqi floor', JSON.stringify(types(m, false)), JSON.stringify(M.classifyBeats(m.x, m.bp, FS, m.all, Array.from(m.q.rr), m.q.sqi).types));
+      if (typeof M.analyze === 'function') {
+        var gap = new Uint8Array(m.all.length);
+        var an = M.analyze(m.x, m.bp, FS, m.all, Array.from(m.q.rr), m.q.sqi, gap, { sqiType: m.q.sqiType });
+        T.eq('ECGMorph.analyze passes opts.sqiType to the type floor', JSON.stringify(an.types), JSON.stringify(types(m, true)));
+      }
+    });
     group('ECGDex beat typing — ∅ a beat too noisy to classify is not a NORMAL beat', 'ecgdex-morph · absence', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.classifyBeats !== 'function') {
