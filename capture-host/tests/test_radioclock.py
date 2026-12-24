@@ -27,6 +27,35 @@ import pytest
 import radioclock as rc
 from _srcscan import after_last, module_source, until_anchor
 
+_MAIN = rc.main
+_MAIN_SLEEPS = 64  # far above any test's real retries; a loop that passes it never ends
+
+
+@pytest.fixture(autouse=True)
+def _a_probe_loop_that_never_ends_fails_fast(monkeypatch):
+    """`main` probes a down adapter again with no end, so a mutant of its loop never leaves it.
+
+    Under the real `time.sleep`, or an unbounded `waits.append`, that mutant hangs the test, and the
+    mutation gate reads a time-out as UNDECIDED and refuses (#8795, mutants 49 and 54). Each call
+    here goes through one bounded sleep: it records into the sleep the test gave, never sleeps for
+    real, and fails the test at the bound.
+    """
+
+    def bounded(argv, *args, sleep=None, **kwargs):
+        calls = []
+
+        def nap(seconds):
+            calls.append(seconds)
+            if len(calls) > _MAIN_SLEEPS:
+                raise AssertionError(f"main slept {len(calls)} times: the probe loop does not end")
+            if sleep is not None:
+                sleep(seconds)
+
+        return _MAIN(argv, *args, sleep=nap, **kwargs)
+
+    monkeypatch.setattr(rc, "main", bounded)
+
+
 H10 = "AA:BB:CC:DD:E0:60"
 VERITY = "AA:BB:CC:DD:E0:7E"
 
