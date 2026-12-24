@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0056d268a1ca" data-compute-hash="d629f1b79c68">
+<html lang="en" data-manifest-hash="9f01b4a8e059" data-compute-hash="d629f1b79c68">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-HWk5+bsUAVjznoyptXz8S30zJ/wgpYGB88434/iBpiU=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JFn/Ud7QH+YBzjS/uRNfMtBOT9j7ljSBV6WEMj7FBiI=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eISwaK++RUCWXXvatisC3rH+evcNE3A8DdFCgM45D50=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pi/QI4ZCaTkIqW0x0H5zvKEkNFwYTn5mv190oBW2FFs=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4XijiNPzZ/KweN9Lwa8uA+ABxryW/Thmtg6vLecyuM8=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-EjA6+gNgxGcjBmDmMFqduZ5SOCC9oKcjiHANeF3d8TY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-HWk5+bsUAVjznoyptXz8S30zJ/wgpYGB88434/iBpiU=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JFn/Ud7QH+YBzjS/uRNfMtBOT9j7ljSBV6WEMj7FBiI=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v4.0.0</title>
@@ -27201,6 +27201,14 @@ __exports.PPGUI = window.PPGUI;
     const hold = gradeHold(r) || (ungated && !Number.isFinite(r.rmssd) ? 'not graded · no rMSSD on these beats' : r.hrvLowConfidence ? 'not graded · low confidence' : null);
     return { hold: hold, basis: basis };
   }
+  /* ONE SDNN FOR THE PAGE: the hero, the bench card, the KPI tile and the table row print and grade this
+     value. It is the median of the 5-minute values when the record has one, and the SDNN of the whole
+     record when it has none. The hero read the whole-record value, which runs high on an optical
+     record, so one page could show two values in two colours. */
+  function sdnnShown(r) {
+    if (r.sdnnRobust != null) return r.sdnnRobust;
+    return r.dispSd != null ? r.dispSd : r.sdnn;
+  }
   /* THE DURATION ON SCREEN IS THE ANALYSED SPAN. The edge-settle floor cuts the two ends of a long
      record before analysis, so a 30 min file read "21.2 min" on each surface and no surface named the
      cut. Reduced coverage annotates: the analysed span stays, with the recorded span beside it. */
@@ -27367,7 +27375,7 @@ __exports.PPGUI = window.PPGUI;
       /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
          that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
          The tile and the bench card show the same decimal. */
-      { v: r.dispSd, fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
+      { v: sdnnShown(r), fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
@@ -27442,7 +27450,7 @@ __exports.PPGUI = window.PPGUI;
       top.appendChild(host);
     }
     const rm = r.dispRm,
-      sd = r.dispSd,
+      sd = sdnnShown(r),
       sd1 = r.sd1,
       sd2 = r.sd2,
       pn = r.dispPn,
@@ -27463,7 +27471,9 @@ __exports.PPGUI = window.PPGUI;
     const axisHold = !!benchHold || !!r.hrvLowConfidence;
     const rmOk = Number.isFinite(rm);
     const rmGraded = rmOk && !benchHold && !r.hrvLowConfidence;
-    const sdHold = sdnnGrade(r).hold;
+    const sdG = sdnnGrade(r);
+    const sdHold = sdG.hold;
+    const sdSub = [sdG.basis, sdHold || 'norm 50–100 ms'].filter(Boolean).join(' · ');
     const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
     const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
     const sevShown = rmGraded ? sev : '';
@@ -27488,9 +27498,15 @@ __exports.PPGUI = window.PPGUI;
             : `<span class="proj-badge proj-good">validated</span></div>`) +
       `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
-      f('SDNN', sdHold || 'norm 50–100 ms', sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
+      f('SDNN', sdSub, sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
       f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', axisHold || sd1 == null ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
+      f(
+        'SD2',
+        'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''),
+        sd2 != null ? sd2.toFixed(1) : null,
+        'ms',
+        axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad'
+      ) +
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
@@ -27617,6 +27633,7 @@ __exports.PPGUI = window.PPGUI;
     restingHold,
     gradeHold,
     sdnnGrade,
+    sdnnShown,
     sdnnBand,
     settleCut,
     durText,
@@ -30346,7 +30363,7 @@ const { PPGUI } = __require('ppgdex-render.js');
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
     const hold = window.PPGProfile.gradeHold(r);
     const sdG = window.PPGProfile.sdnnGrade(r);
-    const sdV = r.sdnnRobust != null ? r.sdnnRobust : r.sdnn;
+    const sdV = window.PPGProfile.sdnnShown(r);
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
@@ -30946,10 +30963,10 @@ const { PPGUI } = __require('ppgdex-render.js');
       ['Pulse rate', r.dispHr, 'bpm', '', hrStat(r.dispHr)],
       [
         'SDNN',
-        r.sdnnRobust != null ? r.sdnnRobust : r.sdnn,
+        window.PPGProfile.sdnnShown(r),
         'ms',
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        sdG.hold ? '' : window.PPGProfile.sdnnBand(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn)
+        sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
          this row printed a pill for the same number. */
@@ -31131,9 +31148,11 @@ const { PPGUI } = __require('ppgdex-render.js');
     }
     card.style.display = 'block';
     const CN = window.PPGCross;
+    /* `name` is the printed text and `label` finds the badge. The trend keeps the whole-record SDNN on
+       every session, and the hero shows the 5-minute median, so the row names its window. */
     const metrics = [
       { k: 'rmssd', label: 'rMSSD', unit: 'ms', good: 'up', get: (s) => s.rmssd },
-      { k: 'sdnn', label: 'SDNN', unit: 'ms', good: 'up', get: (s) => s.sdnn },
+      { k: 'sdnn', label: 'SDNN', name: 'SDNN · whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn },
       { k: 'hr', label: 'Pulse HR', unit: 'bpm', good: 'down', get: (s) => s.dispHr },
       { k: 'pi', label: 'Perfusion', unit: '%', good: 'up', get: (s) => s.perfusionIndex },
       { k: 'ai', label: 'Aug. index', unit: '%', good: 'down', get: (s) => (s.morph ? s.morph.augmentationIndexPct : null) },
@@ -31164,7 +31183,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       const zCol = st.zLatest == null ? 'neutral' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
       const trCol = st.trendLabel === 'improving' ? 'ok' : st.trendLabel === 'declining' ? 'bad' : 'neutral';
       rows += `<tr>
-      <td class="cn-metric fmt-m">${evBadge(m.label)}${m.label}<span class="dim"> ${m.unit}</span></td>
+      <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
       <td class="mono">${st.mean}<span class="dim"> ±${st.sd}</span></td>
       <td class="mono">${st.cv}%</td>
@@ -31174,8 +31193,8 @@ const { PPGUI } = __require('ppgdex-render.js');
       <td class="mono"><span class="cn-z ${zCol}">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
     </tr>`;
       if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
-        headline.push(`${m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n}-session baseline`);
-      if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(`${m.label} shifted ${st.deltaHalves > 0 ? '+' : ''}${st.deltaHalves}${m.unit} (95% CI excludes 0)`);
+        headline.push(`${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n}-session baseline`);
+      if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(`${m.name || m.label} shifted ${st.deltaHalves > 0 ? '+' : ''}${st.deltaHalves}${m.unit} (95% CI excludes 0)`);
     });
     $('crossNightTable').innerHTML =
       `<table class="data-table cn-table"><thead><tr><th>Metric</th><th>Trend</th><th>Mean</th><th>CV</th><th>Slope</th><th>Mann–Kendall</th><th>Direction</th><th>Latest z</th></tr></thead><tbody>${rows}</tbody></table>`;
