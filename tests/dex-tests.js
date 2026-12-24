@@ -3649,8 +3649,10 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "";\n' +
-        ['activeModel', 'takeModel', 'rescore', 'nightStatus', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
+        ['activeModel', 'takeModel', 'rescore', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus']
+          .map(sl)
+          .join('\n') +
         '\nreturn {ingest:ingestFiles,show:showFrame,sq:renderSqTable,builtin:function(b){BUILTIN_NET=b;}};';
       function mk(texts, computeFn) {
         var st = { els: {}, computed: [], bufRead: [], statuses: [] };
@@ -59622,6 +59624,245 @@
       T.ok('Clear all holds no id list of its own', !/egHypnoCard|egArchCard|egBandsCard/.test(cl), 'a hard-coded card id is back in the Clear all handler');
     });
 
+    /* THE NEWEST ACT OF THE READER WINS (Tern #23360, E1 to E4). The whole app runs here over a stub
+       page, and each file read is held until the leg ends it, so the leg chooses the order. */
+    group('EEGDex app — the newest drop owns the page, and each file left out is named', 'eegdex-app · drop-order · clear-all · ignored-files · clock-seam', function (T) {
+      var src = (env.sources || {})['eegdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('eegdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var body = src.replace(/^import .*$/gm, '');
+      function mk() {
+        var st = { shown: null, scored: null, armed: false, held: [], given: null };
+        var els = {};
+        var el = function (id) {
+          if (!els[id])
+            els[id] = {
+              style: {},
+              on: {},
+              textContent: '',
+              classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+              addEventListener: function (k, f) {
+                this.on[k] = f;
+              }
+            };
+          return els[id];
+        };
+        /* A read that waits: `then` keeps the reader, and `end(name)` hands it the content. */
+        var Held = function (run) {
+          var wait = null,
+            next = null,
+            out = {
+              then: function (fn) {
+                wait = fn;
+                return {
+                  then: function (g2) {
+                    next = g2;
+                  }
+                };
+              }
+            };
+          run(function (v) {
+            var r = wait(v);
+            if (next) next(r);
+          });
+          return out;
+        };
+        function Reader() {}
+        Reader.prototype.readAsText = Reader.prototype.readAsArrayBuffer = function (f) {
+          var me = this;
+          st.held.push({
+            name: f.name,
+            end: function () {
+              me.result = f.data;
+              me.onload();
+            }
+          });
+        };
+        new Function('EEGDSP', 'EEGUI', 'document', 'window', 'location', 'FileReader', 'Promise', body)(
+          {
+            ingestEDF: function (buf) {
+              return { ok: true, id: buf, channel: 'C4' };
+            },
+            ingestMuseRaw: function (texts) {
+              st.given = texts;
+              return { ok: true, id: texts.join('+'), channel: 'TP9', frames: { gapCount: 0, clockSeams: st.seams || [] } };
+            },
+            genOvernight: function () {
+              return { ok: true, id: 'demo', channel: 'S' };
+            },
+            compute: function (frame, o) {
+              return { id: frame.id, net: o.model ? o.model.id : null };
+            },
+            loadOwnExport: function (m) {
+              return { ok: true, id: m.id };
+            },
+            buildNodeExport: function () {
+              return { signalQuality: {} };
+            }
+          },
+          {
+            renderSummary: function (r) {
+              st.shown = r ? r.id : null;
+              st.scored = r ? r.net : null;
+            },
+            renderReview: function (r) {
+              st.shown = 'review ' + r.id;
+            },
+            clearSummary: function () {
+              st.shown = null;
+            },
+            synthNote: function () {
+              return '';
+            },
+            sqTable: function () {
+              return '';
+            }
+          },
+          { getElementById: el, readyState: 'complete', body: el('body'), addEventListener: function () {} },
+          {},
+          { hash: '' },
+          Reader,
+          Held
+        );
+        st.drop = function () {
+          el('egInput').on.change({ target: { files: Array.prototype.slice.call(arguments) } });
+        };
+        st.end = function (name) {
+          for (var i = 0; i < st.held.length; i++) {
+            if (st.held[i].name === name) {
+              st.held.splice(i, 1)[0].end();
+              return;
+            }
+          }
+          T.ok('the leg ends a read that is held · ' + name, false, 'no read of that name is held');
+        };
+        st.click = function (id) {
+          el(id).on.click();
+        };
+        st.line = function () {
+          return el('egStatus').textContent;
+        };
+        st.exportOn = function () {
+          return el('egExport').disabled === false;
+        };
+        return st;
+      }
+      var file = function (name, data) {
+        return { name: name, data: data === undefined ? name : data };
+      };
+      var net = function (name, id) {
+        return file(name, JSON.stringify({ schema: 'tepna.stage-net/1', id: id }));
+      };
+      var own = function (name, id) {
+        return file(name, JSON.stringify({ schema: { name: 'ganglior.node-export' }, id: id }));
+      };
+
+      /* E1 */
+      var s = mk();
+      s.drop(file('slow.edf'));
+      s.drop(file('fast.edf'));
+      s.end('fast.edf');
+      T.eq('CONTROL · the later drop is on the page', s.shown, 'fast.edf');
+      s.end('slow.edf');
+      T.eq('a slower, earlier drop writes nothing over a later one', s.shown, 'fast.edf');
+      T.ok('…and the line still names the later file', /^fast\.edf/.test(s.line()), s.line());
+
+      s = mk();
+      s.drop(file('a_RAW.txt'), file('b_RAW.txt'));
+      s.end('a_RAW.txt');
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      s.end('b_RAW.txt');
+      T.eq('a Muse night that was still between two parts writes nothing', s.shown, 'n.edf');
+
+      s = mk();
+      s.drop(file('bad.edf', null));
+      s.drop(file('good.edf'));
+      s.end('good.edf');
+      s.end('bad.edf');
+      T.eq('an earlier read that FAILS does not take the later night away', s.shown, 'good.edf');
+
+      /* The limit of E1: a drop of a model file alone joins the night that is still in its read. */
+      s = mk();
+      s.drop(file('n.edf'));
+      s.drop(net('m.json', 'MINE'));
+      s.end('m.json');
+      s.end('n.edf');
+      T.eq('a model file dropped later does not stop the night', s.shown, 'n.edf');
+      T.eq('…and that model scores it', s.scored, 'MINE');
+      s = mk();
+      s.drop(net('m1.json', 'OLD'));
+      s.drop(net('m2.json', 'NEW'));
+      s.end('m2.json');
+      s.end('m1.json');
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      T.eq('of two model drops the later one scores, whichever read ends last', s.scored, 'NEW');
+
+      /* An own export that arrives alone replaces the night, in the order of the drops. */
+      s = mk();
+      s.drop(file('n.edf'));
+      s.drop(own('x.json', 'E'));
+      s.end('x.json');
+      s.end('n.edf');
+      T.eq('an own export dropped later stops the older read of a night', s.shown, 'review E');
+      s = mk();
+      s.drop(own('x.json', 'E'));
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      s.end('x.json');
+      T.eq('…and an own export dropped earlier does not replace the later night', s.shown, 'n.edf');
+
+      /* E2 */
+      ['n.edf', 'n_RAW.txt', 'x.json'].forEach(function (name) {
+        var c = mk();
+        c.drop(name === 'x.json' ? own(name, 'E') : file(name));
+        c.click('egClear');
+        c.end(name);
+        T.eq('after Clear all a late read writes no night · ' + name, c.shown, null);
+        T.eq('…the line stays · ' + name, c.line(), 'Cleared.');
+        T.eq('…and the export stays off · ' + name, c.exportOn(), false);
+      });
+      s = mk();
+      s.drop(net('m.json', 'MINE'));
+      s.click('egClear');
+      s.end('m.json');
+      T.eq('after Clear all a late model file writes no line', s.line(), 'Cleared.');
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      T.eq('…and it does not score the next night', s.scored, null);
+      s = mk();
+      s.drop(file('n.edf'));
+      s.click('egDemo');
+      s.end('n.edf');
+      T.eq('a late read writes nothing over the demo', s.shown, 'demo');
+
+      /* E3 */
+      s = mk();
+      s.drop(file('n.edf'), file('a_RAW.txt'), file('a_RAWRUNS.txt'), file('a_RAWSEAMS.txt'));
+      s.end('a_RAW.txt');
+      T.ok('an EDF beside a Muse night is named', / 1 other file\(s\) ignored: n\.edf$/.test(s.line()), s.line());
+
+      /* E4 */
+      s = mk();
+      s.drop(file('a_RAW.txt', 'T1'), file('b_RAW.txt', 'T1'), file('c_RAW.txt', 'T2'));
+      s.end('a_RAW.txt');
+      s.end('b_RAW.txt');
+      s.end('c_RAW.txt');
+      T.eq('a part with the text of an earlier part leaves', s.given.join(), 'T1,T2');
+      T.ok('…and the line names it', /1 part\(s\) left out, same text as an earlier part: b_RAW\.txt/.test(s.line()), s.line());
+      T.ok('CONTROL · with no clock seam the line has no seam note', !/clock seam/.test(s.line()), s.line());
+      s = mk();
+      s.seams = [{ firstSample: 9, reason: 'clock-seam' }];
+      s.drop(file('a_RAW.txt', 'T1'), file('b_RAW.txt', 'T2'));
+      s.end('a_RAW.txt');
+      s.end('b_RAW.txt');
+      T.eq('two parts that overlap in part both stay', s.given.join(), 'T1,T2');
+      T.ok('…and the line counts the clock seam', / 1 clock seam\(s\)/.test(s.line()), s.line());
+    });
+
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
        multi-file drop is overwritten by `showFrame`'s own last write, and a dropped model's reason is
        overwritten by the render `rescore` runs after it. */
@@ -59642,8 +59883,8 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "";\n' +
-        ['activeModel', 'rescore', 'nightStatus', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
+        ['activeModel', 'rescore', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
         '\nreturn {ingest:ingestFiles};';
       function mk(frame, modelWhy) {
         var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
