@@ -77448,6 +77448,44 @@
       T.eq('a stored row with other values stays (control)', JSON.stringify([other.length, other[0]._hrv]), '[2,71]');
       T.eq('a vendor row never takes the place of a stored row (control)', JSON.stringify(B._hrvMergeRows([old()], [Object.assign(old(), { _stress: 9 })])), '{"added":1,"dup":0,"replaced":0}');
 
+      /* Residue rows of 2026-12-23: an absent value is not an equal value, and the order of a pair does not matter. */
+      var merged = function (stored, add) {
+        var out = B._hrvMergeRows(stored, add);
+        return JSON.stringify([out.added, out.dup, out.replaced, stored.map((r) => [r._upNode, r._hrv, r._stress])]);
+      };
+      var SHORT = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score,Recording mode,Duration min\n';
+      var short = function (cells, score, mode) {
+        return parse(SHORT + '2026-06-22,07:00:00,' + cells + ',' + score + ',' + mode + '\n');
+      };
+      var pulse = function (cells) {
+        return short(cells, 71, 'short,5');
+      };
+      var welltory = function (cells) {
+        return short(cells, 70, ',');
+      };
+      var BOTH = '[1,0,0,[[null,70,null],["PulseDex",null,null]]]',
+        BOTH2 = '[1,0,0,[["PulseDex",null,null],[null,70,null]]]';
+      T.eq('a vendor row with one shared value keeps its score', merged(welltory(',,,41'), pulse(',,,41')), BOTH);
+      T.eq('…and with two', merged(welltory(',,52,41'), pulse(',,52,41')), BOTH);
+      T.eq('…and it is added when it comes second', merged(pulse(',,,41'), welltory(',,,41')), BOTH2);
+      T.eq('three shared values show a twin', merged(welltory('58,,52,41'), pulse('58,,52,41')), '[0,0,1,[["PulseDex",null,null]]]');
+      T.eq('…in the other order too', merged(pulse('58,,52,41'), welltory('58,,52,41')), '[0,1,0,[["PulseDex",null,null]]]');
+      T.eq('…and with a stress in the vendor row', merged(parse(HEAD + PROW), [old()]), '[0,1,0,[["PulseDex",null,null]]]');
+      T.eq('a twin with no rMSSD is a twin', merged(welltory('58,1034,52,'), pulse('58,1034,52,')), '[0,0,1,[["PulseDex",null,null]]]');
+      T.eq('a short vendor file imported again adds nothing', merged(welltory(',,,41'), welltory(',,,41')), '[0,1,0,[[null,70,null]]]');
+      T.eq('a short PulseDex log imported again adds nothing', merged(pulse(',,,41'), pulse(',,,41')), '[0,1,0,[["PulseDex",null,null]]]');
+      var unnamed = function (r) {
+        return [B._rowFromSeed(Object.assign(B._seedFromRow(r), { _upNode: null, _upReason: null }))];
+      };
+      T.eq('a short stored row that names no source is not doubled', merged(unnamed(pulse(',,,41')[0]), pulse(',,,41')), '[0,1,0,[[null,null,null]]]');
+      T.eq('…nor in the other order', merged(pulse(',,,41'), unnamed(pulse(',,,41')[0])), '[0,1,0,[["PulseDex",null,null]]]');
+      T.eq('a pair in one import gives one row', merged([], welltory('58,1034,52,41').concat(pulse('58,1034,52,41'))), '[1,0,1,[["PulseDex",null,null]]]');
+      T.eq('…in the other order too', merged([], pulse('58,1034,52,41').concat(welltory('58,1034,52,41'))), '[1,1,0,[["PulseDex",null,null]]]');
+      var ecg = [Object.assign(welltory('58,1034,52,41')[0], { _upNode: 'ECGDex', _hrv: null, _stress: 9 })];
+      T.eq('a row of another node takes no vendor row away (control)', merged(ecg.slice(), welltory('58,1034,52,41')), '[1,0,0,[["ECGDex",null,9],[null,70,null]]]');
+      T.eq('…and is not a twin when it comes second (control)', merged(welltory('58,1034,52,41'), ecg), '[1,0,0,[[null,70,null],["ECGDex",null,9]]]');
+      T.eq('a log that holds its row twice replaces one time', merged(welltory('58,1034,52,41'), pulse('58,1034,52,41').concat(pulse('58,1034,52,41'))), '[0,1,1,[["PulseDex",null,null]]]');
+
       /* #20370 S2: the export writes the tier of the registry beside the vendor scores. */
       if (R && R.REGISTRY && typeof B.hrvBuildNodeExport === 'function') {
         var comps = B.hrvBuildNodeExport(parse(HEAD + VROW), {}).measurements[0].composites;
@@ -148639,7 +148677,7 @@
       T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
       T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
       T.ok('…and the column census with it', /if\s*\(opts\.replace\)\s*\{[^{}]*\{[^{}]*\};\s*columnsAcc\s*=\s*\{ files: 0, columns: \{\} \}/.test(s));
-      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /new Set\(rows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
+      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /_hrvSig\(x\) !== sig/.test(s) && /group\.some\(isDup\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
 
