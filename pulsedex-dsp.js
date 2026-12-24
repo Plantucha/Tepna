@@ -4128,6 +4128,7 @@
       summary: {
         energy: r.energy,
         focus: r.focus,
+        ...(r.scoreReason ? { scoreReason: r.scoreReason } : {}),
         snsBal: r.snsBal,
         psnsBal: r.psnsBal,
         artifactPct: r.artifactPct ?? null
