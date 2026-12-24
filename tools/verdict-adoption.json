@@ -501,6 +501,10 @@
    "status": "exempt",
    "reason": "a TEST file; its only verdict word is the literal \"QC-VERDICT\" inside the guard that asserts solid_night reads no QC object \u2014 the string must be the one production writes, so rewording it would weaken the guard rather than fix a claim"
   },
+  "capture-host/tests/test_nightqc_pooled_and_constant.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_nightqc_verdicts.py": {
    "bin": "test",
    "status": "exempt"
