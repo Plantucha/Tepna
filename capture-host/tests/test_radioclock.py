@@ -2948,7 +2948,7 @@ def test_decide_marks_only_an_absent_down_or_silent_adapter_for_a_retry(tmp_path
     ):
         _i, _d, why = rc.decide(CFG, sysfs, probe=_flaky_probe([got]))
         assert isinstance(why, rc.Retry) is again, (got, why)
-    gone = "AA:BB:CC:DD:E0:01"
+    gone = "AA:BB:CC:DD:E0:10"
     _i, _d, why = rc.decide(dict(CFG, adapter=gone), sysfs, probe=_ok_probe)
     assert isinstance(why, rc.Retry) and why == "no controller with address %r is present" % gone
 
