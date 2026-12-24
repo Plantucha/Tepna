@@ -128,7 +128,7 @@
     ((cs && cs.unattributed) || []).forEach(function (p) {
       var turned = p.a > p.b;
       var key = JSON.stringify(turned ? [p.b, p.a] : [p.a, p.b]);
-      if (!byKey[key]) pairs.push((byKey[key] = { a: p.a, b: p.b, lags: [] }));
+      if (!byKey[key]) pairs.push((byKey[key] = { a: p.a, b: p.b, reason: p.reason, lags: [] }));
       var g = byKey[key];
       /* P1 (Tern #21065) — only an entry that a confident fit confirms has a size to print. */
       if (p.fitAgrees === true) g.lags.push({ sec: g.a === p.a ? p.lagSec : -p.lagSec, peak: p.peakOverFloor });
@@ -166,7 +166,8 @@
         ' runs ' +
         said +
         (agree ? '' : ' in another') +
-        '. One pair cannot show which clock is wrong, so this check moved no events.' +
+        (g.reason === 'no-single-clock' ? '. The other nodes do not show which clock is wrong' : '. One pair cannot show which clock is wrong') +
+        ', so this check moved no events.' +
         by
       );
     });

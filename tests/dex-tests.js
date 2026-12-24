@@ -30352,6 +30352,51 @@
       T.ok('…AHEAD OF for the other direction', /OxyDex runs 30\.0 min AHEAD OF ECGDex/.test(pairLines(fuse([oxy(0), ecg(-1800)]).clockSkew, null)[0]));
       T.ok('…and names a node that other evidence moved', /Other evidence moved CPAPDex \(pooled\)\./.test(pairLines(fit.clockSkew, null)[0]), pairLines(fit.clockSkew, null)[0]);
       T.ok('…or a measured shift moved', /Other evidence moved OxyDex \(measured\)\./.test(pairLines(fuse([oxy(0), ecg(1800)]).clockSkew, { applied: [{ node: 'OxyDex' }] })[0]));
+      /* P4 (Tern #21029, #21065) — PARTNERS THAT NAME NO NODE. Three clocks that all disagree, or a third
+         node that takes no side, gave 0 findings and no word. The times have no period, so a lag has one
+         place to match. */
+      var spreadOut = function (seed, n) {
+        var out = [],
+          x = seed;
+        for (var q = 0; q < n; q++) {
+          x = (x * 48271) % 2147483647;
+          out.push(t0 + Math.round((x / 2147483647) * 27000) * 1000);
+        }
+        return out.sort(function (m, k) {
+          return m - k;
+        });
+      };
+      var loose = spreadOut(12345, 40);
+      var said = function (f) {
+        return f.clockSkew.unattributed
+          .map(function (p) {
+            return p.a + '/' + p.b + ':' + p.lagSec + ':' + p.reason;
+          })
+          .join(' ');
+      };
+      var allOut = fuse([oxy(0, loose), ecg(1800, loose), mot(-1200, loose)]);
+      T.eq('three clocks that all disagree: every pair is skewed', allOut.clockSkew.pairs.filter((p) => p.skewed).length, 3);
+      T.eq('…no node gets a finding and no node moves', allOut.clockSkew.findings.length + '|' + moved(allOut), '0|');
+      T.eq('…and each pair is stated with its own reason', said(allOut), 'OxyDex/ECGDex:1800:no-single-clock OxyDex/MotionDex:-1200:no-single-clock ECGDex/MotionDex:-3000:no-single-clock');
+      var la = pairLines(allOut.clockSkew, null, 120);
+      T.ok(
+        '…and the page prints one line for each, with the size and the limit',
+        la.length === 3 &&
+          la.every((l) => /The other nodes do not show which clock is wrong, so this check moved no events\.$/.test(l)) &&
+          /OxyDex runs 30\.0 min BEHIND ECGDex/.test(la[0]) &&
+          !/One pair cannot/.test(la.join('')),
+        la.join(' | ')
+      );
+      var aside = fuse([oxy(0, loose), ecg(1800, loose), mot(0, spreadOut(777, 40))]);
+      T.eq('a third node that agrees with neither: three pairs exist, one is skewed', aside.clockSkew.pairs.length + '|' + aside.clockSkew.pairs.filter((p) => p.skewed).length, '3|1');
+      T.eq('…no node moves', moved(aside), '');
+      T.eq('…and the skewed pair is stated', said(aside), 'OxyDex/ECGDex:1800:no-single-clock');
+      var named = fuse([oxy(0, loose), ecg(1800, loose), mot(0, loose)]);
+      T.eq(
+        'control · a finding that names a node of the pair explains the pair',
+        named.clockSkew.pairs.filter((p) => p.skewed).length + '|' + moved(named) + '|' + said(named),
+        '2|ECGDex:-1800:pairwise|'
+      );
       /* T1 (#21000) — two records of one node: both entries stay in the output, and the page prints one line. */
       T.eq('two records of one node leave two entries in the output', twice.clockSkew.unattributed.length, 2);
       var lt = pairLines(twice.clockSkew, null, 120);
