@@ -78,6 +78,7 @@ def test_the_export_carries_the_raw_counts_one_to_one(tmp_path):
         "source": f"{BASE}.txt",
         "edf": "Muse_Athena_TEST0001_20260102220000_EEG.edf",
         "refused": None,
+        "bad_byte_rows": 0,
         "packets": {"rows": 400},
         "unit": "raw counts, the unit is not measured",
         "rate": 256,
@@ -87,6 +88,7 @@ def test_the_export_carries_the_raw_counts_one_to_one(tmp_path):
         "dropped": {"absent-row": 0, "short-tail": 32},
         "runs_sidecar": {},
         "runs_fault": None,
+        "overlap_ms": 0.0,
         "lossy": {},
     }
     edf = cpap_edf.read_edf((out / f["edf"]).read_bytes())
@@ -305,3 +307,16 @@ def test_a_last_packet_with_no_line_end_is_refused(tmp_path):
     cut, tally_cut, _breaks = N.read_muse_eeg(str(p), set())
     assert (tally["rows"], tally["refused-row"]) == (4, 0) and (tally_cut["rows"], tally_cut["refused-row"]) == (4, 1)
     assert 0 < len(cut.pos) < len(whole.pos)
+
+
+def test_a_raw_row_with_a_byte_that_is_not_utf8_is_refused_and_counted(tmp_path):
+    """Board #23206 E3: a byte 0xFF in the hex of one packet. The row is refused, the count names it,
+    and the rest of the file is read."""
+    d = raw_file(tmp_path, recording(range(10)))
+    p = d / f"{BASE}.txt"
+    raw = p.read_bytes().split(b"\n")
+    raw[4] = raw[4][:-2] + b"\xff\xff"
+    p.write_bytes(b"\n".join(raw))
+    st, tally, _breaks = N.read_muse_eeg(str(p), set())
+    assert st.bad_bytes == 1 and tally["refused-row"] == 1 and tally["rows"] == 10
+    assert len(st.pos) == 9 * muse.EEG_SAMPLES

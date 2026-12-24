@@ -17965,6 +17965,9 @@ const OxyDex = window.OxyDex;
     };
   }
 
+  /* The line that a generator writes above its rows. The parser reads the mark from this line only,
+     never from a file name, so a renamed file keeps it and a real file with that name gets none. */
+  const PD_SYNTH_HEADER = '# source: synthetic';
   function parseRRInput(raw, opts) {
     opts = opts || {}; // back-compat: callers that pass nothing keep the historical default (DMY)
     const preferDMY = opts.preferDMY !== false; // vendor adapters pass preferDMY:false for MDY firmware (Coospo/Wahoo)
@@ -17976,6 +17979,12 @@ const OxyDex = window.OxyDex;
       nonEmpty.push(l);
       lineNo.push(i + 1);
     }
+    const synthetic =
+      nonEmpty.length > 0 &&
+      nonEmpty[0]
+        .replace(/^\uFEFF/, '')
+        .trim()
+        .toLowerCase() === PD_SYNTH_HEADER;
     // Delimited if ≥2 lines carry a ';' or tab AND a clock/ISO timestamp.
     const delimHits = nonEmpty.filter((l) => /[;\t]/.test(l) && /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/.test(l)).length;
     const vals = [];
@@ -18210,6 +18219,8 @@ const OxyDex = window.OxyDex;
       offsetMin: tsValid ? offsetMin : null,
       tsMs: tsValid ? tsMs : null,
       sourceFormat,
+      /* Present only when the first line states it, so a real file keeps its result object. */
+      ...(synthetic ? { synthetic: true } : {}),
       intervalCol,
       nRaw: vals.length,
       nUsable: nUsable,
@@ -19126,6 +19137,7 @@ const OxyDex = window.OxyDex;
             nCellUnread: _pdCount(input.nCellUnread),
             removedBefore: _d.removedBefore,
             straddleKnown: _up != null,
+            ...(input.synthetic === true ? { synthetic: true } : {}),
             t0Ms: input.t0Ms != null ? input.t0Ms : null,
             offsetMin: input.offsetMin != null ? input.offsetMin : null
           },
@@ -19571,6 +19583,7 @@ const OxyDex = window.OxyDex;
       /* 169 F2 — the 0 ms members the boundary and the parser refused, counted apart from the
          non-finite ones above. null means that no step measured the count (§∅). */
       nZeroIn: f.nZeroIn != null ? f.nZeroIn : null,
+      ...(f.synthetic === true ? { synthetic: true } : {}),
       nBlocked: f.nBlocked != null ? f.nBlocked : null,
       blockerColumnAbsent: f.blockerColumnAbsent != null ? f.blockerColumnAbsent : null,
       nCellUnread: f.nCellUnread != null ? f.nCellUnread : null,
@@ -19843,6 +19856,7 @@ const OxyDex = window.OxyDex;
       schema,
       recording: {
         source: 'rr',
+        ...(r.synthetic === true ? { synthetic: true } : {}),
         contentId: r.contentId ?? null,
         startEpochMs: r.t0Ms ?? null,
         offsetMin: r.offsetMin ?? null,
@@ -20253,6 +20267,7 @@ const OxyDex = window.OxyDex;
     partKey,
     mergeMultipart,
     parseRRInput,
+    PD_SYNTH_HEADER,
     parsePdSeams, // SEAM-SIDECAR-CONSUMPTION §4 — the capture-host clock-seam sidecar, PPI/HR legs
     attachPdSeams,
     placeRecordedPdSeams,
