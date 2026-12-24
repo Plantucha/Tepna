@@ -44,6 +44,7 @@ import { makeVerdict } from './verdict-emit.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { snapshotEntries, populationVerdict } from './corpus-scope-core.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { verify } from './pre-statement-stamp.mjs';
 
 const require_ = createRequire(import.meta.url);
 const DexBuild = require_('./build-core.js');
@@ -879,10 +880,20 @@ export function readSets(roots, ctx, limit = Infinity, readers = READERS) {
   return out;
 }
 
-export function stampRefusal(root = ROOT, exists = existsSync) {
+/** The stamps must belong to the text (RESIDUE 2026-12-23-the-study-tools-do-not-compare-the-stamped-text-with-its-stamp).
+    `verify` of pre-statement-stamp.mjs runs `openssl ts -verify` on each `.tsr` against the bytes of the text,
+    and it sends nothing. Only a PASS lets the tool read a record; an edit after the stamp is a FAIL. */
+export function stampDigestRefusal(p, check = verify) {
+  const { verdict, rows } = check([p]);
+  if (verdict.status === 'PASS') return null;
+  const why = rows.length && rows[0].why.length ? rows[0].why.join('; ') : verdict.reason || 'openssl is absent';
+  return 'the stamps do not verify against the text (' + verdict.status + ': ' + why + '), so the tool reads no record.';
+}
+
+export function stampRefusal(root = ROOT, exists = existsSync, check = verify) {
   const p = join(root, PRE);
   for (const f of [p, p + '.digicert.tsr', p + '.sectigo.tsr']) if (!exists(f)) return 'no file ' + f.slice(root.length + 1) + '. The pre-statement has no stamp, so the tool reads no record.';
-  return null;
+  return stampDigestRefusal(p, check);
 }
 
 /* ── self-test: made-up signals and made-up files only ───────────────────────────────────────── */
@@ -1163,8 +1174,32 @@ export function selftest() {
     sample.schema === 'tepna.verdict/1' && sample.population.checked + sample.population.excluded === sample.population.eligible,
     sample.population
   );
-  ok('no stamp, no data: the tool refuses', stampRefusal('/r', (f) => !f.endsWith('.sectigo.tsr')) !== null && stampRefusal('/r', () => true) === null);
-  ok('the pre-statement and its two stamps are in the repo, so the tool does not refuse', stampRefusal() === null);
+  const passCheck = () => ({ verdict: { status: 'PASS' }, rows: [] });
+  ok('no stamp, no data: the tool refuses', stampRefusal('/r', (f) => !f.endsWith('.sectigo.tsr'), passCheck) !== null && stampRefusal('/r', () => true, passCheck) === null);
+  {
+    /* An edit after the stamp: a made-up text, stamped by no service, then a stub check that fails as verify does. */
+    const failCheck = () => ({ verdict: { status: 'FAIL', reason: null }, rows: [{ why: ['digicert: the stamp does not verify against this file'] }] });
+    const noOpenssl = () => ({ verdict: { status: 'NOT_RUN', reason: null }, rows: [] });
+    const a = stampRefusal('/r', () => true, failCheck);
+    const b = stampRefusal('/r', () => true, noOpenssl);
+    ok('a text edited after its stamp: the three files exist and the tool still refuses', a !== null && /FAIL/.test(a) && /does not verify/.test(a), a);
+    ok('no openssl: the tool cannot compare the stamp, so it refuses', b !== null && /NOT_RUN/.test(b), b);
+  }
+  {
+    /* The real check on a made-up text with a stamp of a different text: verify must give FAIL. */
+    const dir = mkdtempSync(join(tmpdir(), 'oxy-stamp-'));
+    try {
+      const real = join(ROOT, PRE);
+      const fake = join(dir, basename(PRE));
+      writeFileSync(fake, readFileSync(real, 'utf8') + '\nAn edit after the stamp.\n');
+      for (const s of ['.digicert.tsr', '.sectigo.tsr']) writeFileSync(fake + s, readFileSync(real + s));
+      const r = stampDigestRefusal(fake);
+      ok('the real check: two true stamps of the text do not verify against an edited copy', r !== null && !/PASS/.test(r), r);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  ok('the pre-statement and its two stamps are in the repo, and they verify, so the tool does not refuse', stampRefusal() === null, stampRefusal());
 
   /* the rules of a set, on made-up rows */
   const rowOf = (k, o = {}) => ({
