@@ -112647,7 +112647,7 @@
           T.ok('the before pass reads the node’s own seams alone, snapshotted before the box’s rows join them', /const _seamSecNode = _seamSec\.slice\(\);/.test(src2));
           T.ok(
             '…and it is a second engine pass, never a subtraction of counts',
-            /epochEngine\(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, \[\], EC_SQI_FLOOR, rec\.epochGrid\)/.test(src2)
+            /epochEngine\(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, \[\], EC_SQI_FLOOR, rec\.epochGrid, lineRefused\)/.test(src2)
           );
           T.ok(
             'the origin is read from the filename, and the comment cites the writer that proves the text cannot say',
