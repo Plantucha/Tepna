@@ -9083,6 +9083,20 @@
     const PPG_NO_CONTACT_PI = 0.4;
     const _recPI = perfWindow();
     const hrvRefusal = rec.site === 'finger' && _recPI != null && _recPI < PPG_NO_CONTACT_PI ? 'no-pulse-contact' : null;
+    /* Board #22929 · THE NOISE RATE LEFT BY A SECOND DOOR. The summary of a refused record was null,
+       and each epoch still exported its `hr`, its `rmssd` and its breathing rate, which the
+       Integrator reads as a series. In a refused record an epoch keeps its values only when its own
+       perfusion index is at the band or over it. An epoch with a lower index, or with none, gives
+       `null` and `contactReason`. A record with no refusal does not change: the band comes from
+       full records, and nobody measured it on the epochs of a worn finger. */
+    const _epochsOut = hrvRefusal
+      ? epochs.map((e) =>
+          Number.isFinite(e.pi) && e.pi >= PPG_NO_CONTACT_PI
+            ? e
+            : { ...e, hr: null, meanRR: null, rmssd: null, sdnn: null, pnn50: null, lf: null, hf: null, vlf: null, tp: null, lfhf: null, respRate: null, contactReason: hrvRefusal }
+        )
+      : epochs;
+    const _pavOut = hrvRefusal ? { ...pav, lfPct: null, hfPct: null, lfhf: null, windows: null, reason: hrvRefusal } : pav;
     /* §∅ — BOTH ABSENCES HAVE THEIR OWN ARM. `null < 60` and `null > 20` coerce to `0 < 60` and
        `0 > 20`: the first answered `true` by accident over a record that scored nothing, the second
        CLEARED a record whose interval series was never built. Neither verdict rested on a measurement,
@@ -9371,8 +9385,9 @@
          three states apart without the reason ladders above. It rides only where the count is 0. */
       ...(noBeatCause ? { nBeatsReason: noBeatCause } : {}),
       /* #18394 — a finger record with no pulse contact refuses its whole-record HRV and rate: every
-         field below that rests on the noise beats is `null`, and `hrvRefusal` names why (§∅). The
-         per-epoch series keeps its own verdicts. */
+         field below that rests on the noise beats is `null`, and `hrvRefusal` names why (§∅). An
+         epoch holds no verdict on contact of its own, so `_epochsOut` cuts each epoch of the refused
+         record whose own perfusion index is under the band or absent (board #22929). */
       hrvRefusal,
       hr: hrvRefusal ? null : td.hr,
       dispHr: hrvRefusal ? null : dispHr,
@@ -9445,18 +9460,20 @@
       sd1sd2: hrvRefusal ? null : poin ? poin.sd1sd2 : null,
       ellArea: hrvRefusal ? null : poin ? poin.ellArea : null,
       freq: hrvRefusal ? null : freq,
-      pav,
+      /* Board #22929 · the amplitude of a noise beat and the order of noise intervals are no signal
+         either. The three shares, DFA and the sample entropy take the refusal and its reason. */
+      pav: _pavOut,
       /* The three registry ids, flat, as every other KPI of this object is. `null` travels as it is. */
-      pavLfPct: pav.lfPct,
-      pavHfPct: pav.hfPct,
-      pavLfhf: pav.lfhf,
-      dfa1,
+      pavLfPct: _pavOut.lfPct,
+      pavHfPct: _pavOut.hfPct,
+      pavLfhf: _pavOut.lfhf,
+      dfa1: hrvRefusal ? null : dfa1,
       ...(_dfaAnno.segments != null ? { dfa1Segments: _dfaAnno.segments, dfa1CoveragePct: _dfaAnno.coveragePct } : {}),
-      ...(_dfaAnno.reason ? { dfa1Reason: _dfaAnno.reason } : {}),
-      sampen: se,
+      ...(hrvRefusal ? { dfa1Reason: hrvRefusal } : _dfaAnno.reason ? { dfa1Reason: _dfaAnno.reason } : {}),
+      sampen: hrvRefusal ? null : se,
       ...(_seAnno.segments != null ? { sampenSegments: _seAnno.segments, sampenCoveragePct: _seAnno.coveragePct } : {}),
-      ...(_seAnno.reason ? { sampenReason: _seAnno.reason } : {}),
-      epochs,
+      ...(hrvRefusal ? { sampenReason: hrvRefusal } : _seAnno.reason ? { sampenReason: _seAnno.reason } : {}),
+      epochs: _epochsOut,
       meanSQI,
       meanSQIReason,
       /* The three scores above share ONE population, and it is no longer the detected beat count.
@@ -11761,6 +11778,7 @@
             lfhf: nz(e.lfhf),
             /* INTEGRATOR-COMPARATORS A1 — the epoch rate (HF peak, RSA), under the name of ECGDex. */
             resp: nz(e.respRate),
+            ...(e.contactReason ? { contactReason: e.contactReason } : {}),
             /* #11 — `lfhf` leaves the node with the span it was computed over, so a consumer never
                has to read the 5-min window as the support. A band with no resolvable bin in it is
                null and names why. */
@@ -12007,6 +12025,7 @@
       lfhf: _round(e.lfhf, 3),
       respRate: _round(e.respRate, 1),
       pi: _round(e.pi, 1),
+      ...(e.contactReason ? { contactReason: e.contactReason } : {}),
       motionIndex: _round(e.motionIndex, 3),
       ledAgreementPct: _round(e.ledAgreementPct, 0),
       position: e.position || 'unknown',
