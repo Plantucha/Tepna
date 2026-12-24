@@ -89252,6 +89252,148 @@
     /* THE MOTION GATE READS THE VECTOR (residue `2026-12-22-the-optical-motion-gate-does-not-see-a-shake-across-gravity`,
        board #19528 L2, Swift #20605 and #20699). The gate read |‖a‖ − movavg(‖a‖)|, so a shake across gravity
        hardly moved it: 300 mg on X with 1000 mg on Z rejected 0 % of the beats. Made-up rows only. */
+    group('PpgDex drift windows ride the clock across a gap', 'ppgdex-morph', function (T) {
+      /* Tern #22992, Lark #22987. `perWindowMorph` cut its windows on the sample count, so a BLE hole
+         moved every later window early by the hole, and a window with under four beats left no row. */
+      var D = env.PPGDSP,
+        PM = env.PPGMorph;
+      if (!(D && typeof D.parsePPG === 'function' && typeof D.analyze === 'function' && PM && typeof PM.perWindowMorph === 'function')) {
+        T.ok('PPGDSP.parsePPG + analyze and PPGMorph.perWindowMorph exposed', false, 'load ppgdex-dsp.js and ppgdex-morph.js');
+        return;
+      }
+      var pad = function (n, k) {
+        return String(n).padStart(k || 2, '0');
+      };
+      var stamp = function (ms) {
+        var d = new Date(Date.UTC(2026, 5, 20, 1, 0, 0) + ms);
+        return (
+          d.getUTCFullYear() +
+          '-' +
+          pad(d.getUTCMonth() + 1) +
+          '-' +
+          pad(d.getUTCDate()) +
+          'T' +
+          pad(d.getUTCHours()) +
+          ':' +
+          pad(d.getUTCMinutes()) +
+          ':' +
+          pad(d.getUTCSeconds()) +
+          '.' +
+          pad(d.getUTCMilliseconds(), 3)
+        );
+      };
+      var pulse = function (t) {
+        var ph = t % 1;
+        return Math.exp(-Math.pow(ph - 0.25, 2) / 0.006) + 0.35 * Math.exp(-Math.pow(ph - 0.55, 2) / 0.012);
+      };
+      // 600 s of samples at 55 Hz; with `gap`, both stamps jump by `gap` s at 150 s and no row is lost.
+      var file = function (gap) {
+        var o = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 600 * 55; i++) {
+          var t = i / 55;
+          if (gap && t >= 150) t += gap;
+          var v = Math.round(300000 - 6000 * pulse(t));
+          o.push(stamp(t * 1000) + ';' + Math.round(t * 1e9) + ';' + v + ';' + (v + 500) + ';' + (v - 500) + ';1000');
+        }
+        return o.join('\n') + '\n';
+      };
+      var rowAt = function (pw, m) {
+        return pw.filter(function (w) {
+          return w.tMin === m;
+        })[0];
+      };
+      var rG = D.analyze(D.parsePPG(file(120)));
+      var pwG = rG.morph && rG.morph.perWindow;
+      T.ok('the record with the hole carries drift windows', Array.isArray(pwG) && pwG.length > 0, 'morph ' + (rG.morph ? 'has no perWindow' : 'is null: ' + rG.morphReason));
+      if (!Array.isArray(pwG) || !pwG.length) return;
+      var last = pwG[pwG.length - 1];
+      T.ok('the last window reads minute 11, the last minute of signal on the clock', last.tMin === 11, 'last tMin ' + last.tMin + ' — the windows ride the sample count');
+      var w2 = rowAt(pwG, 2),
+        w3 = rowAt(pwG, 3),
+        w4 = rowAt(pwG, 4);
+      T.ok('minute 2 keeps a value, and 30 s of it is covered', !!w2 && Number.isFinite(w2.ai) && w2.coveredSec === 30, w2 ? 'ai ' + w2.ai + ', coveredSec ' + w2.coveredSec : 'no row at minute 2');
+      T.ok(
+        'minute 3 sits in the hole: a row with null values and the reason',
+        !!w3 && w3.ai === null && w3.pi === null && w3.notch === null && w3.reason === 'window-in-a-hole' && w3.coveredSec === 0,
+        w3 ? JSON.stringify(w3) : 'no row at minute 3 — the chart draws a line across the hole'
+      );
+      T.ok('minute 4 starts 30 s into its window: 30 s covered', !!w4 && Number.isFinite(w4.ai) && w4.coveredSec === 30, w4 ? 'coveredSec ' + w4.coveredSec : 'no row at minute 4');
+      var rC = D.analyze(D.parsePPG(file(0)));
+      var pwC = (rC.morph && rC.morph.perWindow) || [];
+      T.ok(
+        'CONTROL · with no hole: minutes 0 to 9, each window covered for 60 s',
+        pwC.length === 10 &&
+          pwC.every(function (w, k) {
+            return w.tMin === k && w.coveredSec === 60 && w.reason === null;
+          }),
+        JSON.stringify(
+          pwC.map(function (w) {
+            return [w.tMin, w.coveredSec, w.reason];
+          })
+        )
+      );
+      // The module itself: on a contiguous clock the two loops give the same values.
+      var FS = 55,
+        N = 600 * FS,
+        bp = new Float32Array(N),
+        raw = new Float32Array(N),
+        rel = new Float64Array(N);
+      for (var i = 0; i < N; i++) {
+        var pu = pulse(i / FS);
+        raw[i] = 1000 + 40 * pu;
+        bp[i] = 40 * (pu - 0.2);
+        rel[i] = i / FS;
+      }
+      var peaks = [],
+        feet = [];
+      for (var b = 1; b < 599; b++) {
+        var pk = Math.round((b + 0.25) * FS);
+        peaks.push(pk);
+        feet.push(pk - 8);
+      }
+      var ones = peaks.map(function () {
+        return 1;
+      });
+      var det = { peaks: peaks, feet: feet };
+      var oldW = PM.perWindowMorph(bp, raw, det, FS, ones, 60),
+        newW = PM.perWindowMorph(bp, raw, det, FS, ones, 60, null, rel);
+      var keys = ['tMin', 'beats', 'riseTimeMs', 'ai', 'ri', 'pi', 'notch', 'notchReason'];
+      var same =
+        oldW.length === newW.length &&
+        oldW.every(function (w, k) {
+          return keys.every(function (key) {
+            return w[key] === newW[k][key];
+          });
+        });
+      T.ok('the clock loop on a contiguous clock gives the values of the sample-count loop', same && oldW.length === 10, 'old ' + oldW.length + ' rows, new ' + newW.length + ' rows');
+      T.ok(
+        '...and with no relSec the rows carry no new field',
+        oldW.every(function (w) {
+          return !('coveredSec' in w) && !('reason' in w);
+        }),
+        'the old path changed its shape'
+      );
+      // A window with two beats keeps a row on the clock loop, with nulls and its reason.
+      var det2 = {
+        peaks: peaks.filter(function (p) {
+          var t = p / FS;
+          return t < 300 || t >= 360 || t < 302;
+        }),
+        feet: []
+      };
+      det2.feet = det2.peaks.map(function (p) {
+        return p - 8;
+      });
+      var ones2 = det2.peaks.map(function () {
+        return 1;
+      });
+      var w5 = rowAt(PM.perWindowMorph(bp, raw, det2, FS, ones2, 60, null, rel), 5);
+      T.ok(
+        'a window with two beats keeps a row with null values and the reason',
+        !!w5 && w5.beats === 2 && w5.ai === null && w5.pi === null && w5.reason === 'under-four-beats',
+        w5 ? JSON.stringify(w5) : 'no row at minute 5'
+      );
+    });
     group('PpgDex motion gate sees a shake across gravity', 'ppgdex-dsp', function (T) {
       var D = env.PPGDSP;
       if (!(D && typeof D.parsePPG === 'function' && typeof D.parseSensorXYZ === 'function' && typeof D.analyze === 'function')) {

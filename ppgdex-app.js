@@ -978,7 +978,10 @@ import { PPGUI } from './ppgdex-render.js';
       )
       .join('');
     // per-window AI / PI drift
-    if (m.perWindow && m.perWindow.length >= 3) {
+    /* The floor counts rows WITH A VALUE (Tern #22992). On the clock loop a window with no value keeps
+       a row with nulls, so the chart can break there, and a row count would let three empty rows in. */
+    const _pwMeasured = m.perWindow ? m.perWindow.filter((w) => Number.isFinite(w.ai) || Number.isFinite(w.pi)).length : 0;
+    if (m.perWindow && _pwMeasured >= 3) {
       /* ∅ EVERY WINDOW GOES TO THE CHART, WITH ITS NULL (Tern batch 72 A3). A filter here removed each
          refused window first, so `lineChart` never saw the hole and ruled one line across it.
          `lineChart` breaks the path at a non-finite point. The three-point floor counts measured
