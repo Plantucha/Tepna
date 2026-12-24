@@ -14,6 +14,7 @@ enumerated shapes with counts, so the "0 unexplained" carries its filter (see
 `test_find_unwired.py`'s top-shape tests, which plant exactly this class).
 """
 
+import json
 import re
 
 from _srcscan import module_source
@@ -86,3 +87,23 @@ def test_THE_PUBLICATION_SITE_STATES_THE_REAL_CONSTRAINT_AND_THE_ARMING_RULE():
     assert "distress_failover" in site, "the arm must be gated on the config flag"
     assert "ARMING IS THE OWNER'S" in site, "the arming rule must be readable at the flag"
     assert "RADIO-FAILOVER-DISTRESS-SIGNAL-2026-08-29-BRIEF" in site, "the pre-stated criterion must be cited"
+
+
+def test_the_pill_says_WHY_a_link_is_unknown():
+    """A link that is down has a baseline. "No baseline yet" beside it names the wrong cause."""
+    import link_distress as D
+    from tests.test_monitor_absence import _fn, _node
+
+    base = [0.2, 0.3, 0.2]
+    down, new, ok = D.assess(0.0, base, 0.0, link_down=True), D.assess(0.0, [], 0.0), D.assess(0.0, base, 0.0)
+    prog = (
+        _fn("renderRadioDistress")
+        + "const out = %s.map(rd => { renderRadioDistress(rd, null, []); return [$('#rdText').textContent,"
+        "$('#rdPill').className]; }); console.log(JSON.stringify(out));"
+        % json.dumps([{"Ring": down, "H10": ok}, {"Ring": new, "H10": ok}, {"H10": ok}])
+    )
+    assert _node(prog) == [
+        ["Radio: link down · Ring", "data-pill idle"],
+        ["Radio — no baseline yet", "data-pill idle"],
+        ["Radio ok · 1 link", "data-pill ok"],
+    ]

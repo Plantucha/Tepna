@@ -2296,7 +2296,8 @@ def apply_instance(cfg: dict | None, instance: str) -> str:
     return mac
 
 
-_LINK_DISTRESS_SEEN: dict = {}  # (adapter, device) -> [(monotonic, link_epoch)]
+_LINK_DISTRESS_SEEN: dict = {}  # (adapter, device) -> [(monotonic, link_epoch, connected)]
+_LINK_DISTRESS_ABOVE: dict = {}  # (adapter, device) -> monotonic of the first sample above the band
 _LINK_DISTRESS_WINDOW_S = 3600.0  # one hour of history: long enough that a rate means something,
 # short enough that this morning's storm is not tonight's verdict
 
@@ -2324,17 +2325,21 @@ def _rebuild_link_baselines(root, *, nights=21, keep=14):
         # `list_nights`, not a private regex: it already filters by the YYYY-MM-DD shape AND by
         # isdir, and it is the tested helper every other night-walker uses.
         dirs = diskguard.list_nights(caps)[-int(nights) :]
+        per_night = {}  # (night, adapter) -> the counts of each of its files
         for night in dirs:
             for fn in sorted(glob.glob(os.path.join(caps, night, "*LINK.csv"))):
                 try:
                     with open(fn, encoding="utf-8", errors="replace") as fh:
-                        adapter, rates = link_distress.night_rates(fh.read())
+                        adapter, evening, counts = link_distress.link_counts(fh.read())
                 except OSError:
                     # NARROWS THE BASELINE SILENTLY unless said out loud: a baseline built from 19 of 20 nights
                     # is not the baseline it claims to be, and nothing downstream can see the gap.
                     log.warning("link baseline: %s is unreadable, contributing nothing to it", fn, exc_info=True)
                     continue  # one unreadable night is not a reason to lose the other twenty
-                out = link_distress.merge_baselines(out, adapter, rates, keep=keep)
+                if adapter and counts:
+                    per_night.setdefault((evening, adapter), []).append(counts)
+        for (_evening, adapter), files in sorted(per_night.items()):  # oldest first: `keep` drops from the front
+            out = link_distress.merge_baselines(out, adapter, link_distress.rates_of(files), keep=keep)
     except Exception:  # noqa: BLE001 — a baseline is a report about reports
         log.exception("link baseline rebuild failed; the previous baselines stand")
         return None
@@ -2383,7 +2388,13 @@ def link_distress_scan(adapter_mac, devices, baselines, now_s):
 
     The observed rate is `link_epoch` growth over the window — the reconnect counter the 25 s sampling
     cannot miss (E5). A device seen once has no rate yet and is simply absent from the result rather
-    than reported at 0/h, which would read as a measured calm."""
+    than reported at 0/h, which would read as a measured calm.
+
+    THE STORM HOLDS FROM THE FIRST SAMPLE ABOVE THE BAND TO THE LAST RECONNECT, not to now (board #23121).
+    The rate reads one hour of history, so nine reconnects in four minutes keep it above the band for most
+    of an hour while the link is calm. A rate at or below the band clears the start.
+    Known limit: one more reconnect 20 minutes after such a burst, while the rate is still above the band,
+    counts as one storm of 20 minutes."""
     out = {}
     for name, st in (devices or {}).items():
         ep = (st or {}).get("link_epoch")
@@ -2391,17 +2402,29 @@ def link_distress_scan(adapter_mac, devices, baselines, now_s):
             continue
         key = (adapter_mac, name)
         hist = _LINK_DISTRESS_SEEN.setdefault(key, [])
-        hist.append((now_s, int(ep)))
+        hist.append((now_s, int(ep), (st or {}).get("connected")))
         cut = now_s - _LINK_DISTRESS_WINDOW_S
         _LINK_DISTRESS_SEEN[key] = hist = [h for h in hist if h[0] >= cut]
         if len(hist) < 2:
+            _LINK_DISTRESS_ABOVE.pop(key, None)  # an hour with no sample: nothing shows that the storm went on
             continue
         span_h = (hist[-1][0] - hist[0][0]) / 3600.0
         if span_h <= 0:
             continue
-        rate = max(0, hist[-1][1] - hist[0][1]) / span_h
+        growth = link_distress.counter_growth(h[1] for h in hist)
+        rate = growth / span_h
         nights = ((baselines or {}).get(adapter_mac or "", {}) or {}).get(name) or []
-        out[name] = link_distress.assess(rate, nights, hist[-1][0] - hist[0][0])
+        band = link_distress.band_for(link_distress.baseline_median(nights)[0])
+        held = 0.0
+        if band is not None and rate > band:
+            since = _LINK_DISTRESS_ABOVE.setdefault(key, now_s)
+            last = max(b[0] for a, b in zip(hist, hist[1:], strict=False) if b[1] > a[1])
+            held = max(0.0, last - since)
+        else:
+            _LINK_DISTRESS_ABOVE.pop(key, None)
+        # A storm has samples with no connection too, so ONE of them says nothing. An absent flag is not "down".
+        down = growth == 0 and all(h[2] is False for h in hist)
+        out[name] = link_distress.assess(rate, nights, held, link_down=down)
     return out
 
 
