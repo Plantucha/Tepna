@@ -22,8 +22,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
 import signal
+
+_log = logging.getLogger("tepna-capture")
 
 # How long to wait for a killed child to actually die before giving up on reaping it. SIGKILL is not
 # refusable, but a process in uninterruptible sleep (a hung USB/BLE ioctl — precisely what these
@@ -31,9 +34,9 @@ import signal
 # stall the timeout exists to prevent.
 _REAP_S = 2.0
 
-# How long the GROUP gets after SIGTERM before SIGKILL. A capture child that leads its own session is
-# the one case here with a tail to flush, and the Muse recorder's own ladder already spent its SIGINT
-# grace upstream, so this is short on purpose.
+# How long the child, or the GROUP that it leads, gets after SIGTERM before SIGKILL. A capture child that
+# leads its own session has a tail to flush, and the Muse recorder's own ladder already spent its SIGINT
+# grace upstream. `sudo` needs the time only to pass the signal on. So this is short on purpose.
 _GROUP_GRACE_S = 1.0
 
 
@@ -118,6 +121,14 @@ async def kill(proc) -> None:
     parent to end "every worker, thread and child". Measured 2026-10-12 with a two-level plant: the
     child died, the grandchild was still alive a second later, and it held the pipe it inherited.
 
+    🔴 WHY SIGTERM FIRST, ALSO FOR A CHILD THAT LEADS NO GROUP. For each root helper that child is
+    `sudo`. SIGKILL gives `sudo` no time to pass the stop on, so the helper went on as root after its
+    caller had reported a timeout, and a second attempt could run beside it. The daemon cannot signal
+    the helper itself: it runs as uid 0 (measured on the box 2026-12-24). It may signal `sudo`, and only
+    by its pid, because all of them are in the daemon's own group. That `sudo-rs` 0.2.13 passes SIGTERM
+    on to the helper comes from its source (`src/exec/no_pty.rs`), not from a run. It passes it on to
+    the helper only, so a command that the helper started can still run to its own end.
+
     The reap is not optional. Without `await proc.wait()` the killed child stays a zombie in the
     process table for the daemon's lifetime — which for a unit that is `Restart=always` with no
     `RuntimeMaxSec` means months.
@@ -134,9 +145,13 @@ async def kill(proc) -> None:
         # SIGTERM to the group first, so a child with a tail to flush can write it. The grace is short
         # because every caller here has already spent its own.
         _killpg(pid, signal.SIGTERM)
-        with contextlib.suppress(Exception):
-            await asyncio.wait_for(proc.wait(), _GROUP_GRACE_S)
-    if getattr(proc, "returncode", None) is None:
+    elif getattr(proc, "returncode", None) is None:
+        with contextlib.suppress(ProcessLookupError, OSError, ValueError):
+            proc.terminate()  # to the pid alone, never to its group: that group is ours
+    with contextlib.suppress(Exception):
+        await asyncio.wait_for(proc.wait(), _GROUP_GRACE_S)
+    ignored = getattr(proc, "returncode", None) is None
+    if ignored:
         with contextlib.suppress(ProcessLookupError, OSError, ValueError):
             proc.kill()
     with contextlib.suppress(Exception):
@@ -145,3 +160,8 @@ async def kill(proc) -> None:
         # AFTER the reap, because a descendant can outlive the leader. SIGKILL is unrefusable and a
         # group whose last member is gone raises ProcessLookupError, which `_killpg` swallows.
         _killpg(pid, signal.SIGKILL)
+    if ignored:
+        left = "" if lead else "; a command that it started can still run"
+        if getattr(proc, "returncode", None) is None:
+            left = "; it still runs after SIGKILL" + left
+        _log.warning("[PROC] pid %s did not stop on SIGTERM and got SIGKILL%s", pid, left)
