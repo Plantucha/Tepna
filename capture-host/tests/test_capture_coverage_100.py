@@ -2483,23 +2483,172 @@ def _digest_deny_case(tmp_path, monkeypatch, qc_cfg):
 @pytest.mark.parametrize("key", ["digest_hour", "baseline_hour"])
 def test_a_qc_hour_that_is_no_hour_turns_its_job_off_and_names_its_key(key, bad, caplog):
     with caplog.at_level("WARNING"):
-        assert capture._qc_hour({key: bad}, key, 11) == -1
+        assert capture._qc_hour({key: bad}, key, 11) == (-1, f"qc.{key}={bad!r} is not an hour 0-23")
     assert [r.getMessage() for r in caplog.records] == [f"qc: {key} OFF — qc.{key}={bad!r} is not an hour 0-23"]
 
 
 @pytest.mark.parametrize("raw,hour", [(0, 0), (23, 23), ("9", 9), (-1, -1)])
 def test_a_qc_hour_reads_as_stated_and_an_absent_one_takes_the_default(raw, hour, caplog):
     with caplog.at_level("WARNING"):
-        assert capture._qc_hour({"digest_hour": raw}, "digest_hour", 11) == hour
-        assert capture._qc_hour({}, "baseline_hour", 11) == 11
+        assert capture._qc_hour({"digest_hour": raw}, "digest_hour", 11) == (hour, "")
+        assert capture._qc_hour({}, "baseline_hour", 11) == (11, "")
     assert caplog.records == []
+
+
+_QC_REFUSED_TITLE = "Tepna: a QC hour is refused"
+_QC_REFUSED_TAIL = ". Each named job is off until its hour is corrected."
 
 
 @pytest.mark.parametrize("key", ["digest_hour", "baseline_hour"])
 def test_the_qc_poller_still_polls_when_an_hour_is_a_null(tmp_path, monkeypatch, key):
-    """A null raised before the first poll, so the missing-stream alert went with the digest."""
+    """A null hour ended the poller, and the missing-stream alert went with the digest. The one send
+    is the alert that names the refused key; no digest goes out."""
     sent, polls = _digest_deny_case(tmp_path, monkeypatch, {"poll_sec": 1, key: None})
-    assert polls > 0 and sent == []
+    assert polls > 0 and sent == [_QC_REFUSED_TITLE]
+
+
+_QC_PAGE = "https://page.invalid/hooks/p"
+_QC_BOARD = "https://board.invalid/hooks/b"
+_QC_BOTH = {"url": _QC_PAGE, "board_url": _QC_BOARD}
+
+
+def _qc_notifier(posts, topics):
+    """The real `Notifier` on made-up topics. Each post goes to `posts` as (topic, title, message)."""
+
+    async def _post(url, body, headers=None):
+        posts.append((url, body["title"], body["message"]))
+        return True
+
+    return capture.alerts.Notifier(enabled=True, _post=_post, **topics)
+
+
+def _qc_start_sends(tmp_path, monkeypatch, qc_cfg, topics=_QC_BOTH):
+    """Run `qc_poller` for one poll on the real `Notifier`. Returns each post as (topic, title,
+    message). `topics=None` runs the poller with no notifier."""
+    import os as _os
+
+    _os.makedirs(str(tmp_path / "captures" / "2026-08-18"), exist_ok=True)
+    monkeypatch.setattr(capture, "_current_night", lambda captures, settle: "2026-08-18")
+    polls = []
+
+    def _summ(night, devices):
+        polls.append(night)
+        return {"night": "2026-08-18", "missing": [], "devices": []}
+
+    monkeypatch.setattr(capture.nightqc, "summarize", _summ)
+    sent = []
+    notifier = None if topics is None else _qc_notifier(sent, topics)
+    capture._STOP.clear()
+    _stop_after(monkeypatch, 1)
+    _run(capture.qc_poller({"qc": qc_cfg, "devices": []}, str(tmp_path), notifier))
+    capture._STOP.clear()
+    assert polls, "the tick must run: a pass with no tick proves nothing"
+    return sent
+
+
+def test_one_refused_qc_hour_sends_one_alert_at_start_that_names_its_key(tmp_path, monkeypatch):
+    """A refused hour had a log line only (board #20863). A baseline rebuild that stops this way gave
+    old baselines with no visible sign."""
+    sent = _qc_start_sends(tmp_path, monkeypatch, {"poll_sec": 1, "baseline_hour": 9.5})
+    assert sent == [(_QC_BOARD, _QC_REFUSED_TITLE, "qc.baseline_hour=9.5 is not an hour 0-23" + _QC_REFUSED_TAIL)]
+
+
+def test_two_refused_qc_hours_go_in_one_alert_with_the_digest_first(tmp_path, monkeypatch):
+    sent = _qc_start_sends(tmp_path, monkeypatch, {"poll_sec": 1, "digest_hour": "nine", "baseline_hour": 37})
+    assert sent == [
+        (
+            _QC_BOARD,
+            _QC_REFUSED_TITLE,
+            "qc.digest_hour='nine' is not an hour 0-23; qc.baseline_hour=37 is not an hour 0-23" + _QC_REFUSED_TAIL,
+        )
+    ]
+
+
+def test_correct_qc_hours_and_an_hour_that_is_off_send_no_alert_at_start(tmp_path, monkeypatch):
+    assert _qc_start_sends(tmp_path, monkeypatch, {"poll_sec": 1, "digest_hour": -1, "baseline_hour": 23}) == []
+
+
+def test_a_refused_qc_hour_with_no_notifier_still_lets_the_poller_poll(tmp_path, monkeypatch):
+    assert _qc_start_sends(tmp_path, monkeypatch, {"poll_sec": 1, "digest_hour": True}, topics=None) == []
+
+
+def test_eight_starts_of_the_qc_poller_give_one_refused_hour_alert(tmp_path, monkeypatch):
+    """`keep_running` starts the poller again after each crash, and the alert is before three config
+    reads that can raise. Eight starts gave eight alerts (board #20957, D1). The notifier lives
+    through the starts, so its window holds the seven repeats."""
+    posts = []
+    notifier = _qc_notifier(posts, _QC_BOTH)
+    cfg = {"qc": {"digest_hour": None, "frozen_after_sec": "x"}, "devices": []}
+    capture._STOP.clear()
+    _stop_after(monkeypatch, 8)
+    _run(capture.keep_running(lambda: capture.qc_poller(cfg, str(tmp_path), notifier), "qc_poller", notifier))
+    capture._STOP.clear()
+    assert [title for _topic, title, _message in posts].count("Tepna: qc_poller crashed") == 8
+    assert [post for post in posts if post[1] == _QC_REFUSED_TITLE] == [
+        (_QC_BOARD, _QC_REFUSED_TITLE, "qc.digest_hour=None is not an hour 0-23" + _QC_REFUSED_TAIL)
+    ]
+    assert notifier.suppressed == 7
+
+
+def test_a_box_with_a_board_topic_and_no_page_topic_gets_the_refused_hour_alert(tmp_path, monkeypatch):
+    """The page tier returned False on such a box, so the alert went nowhere (board #20957, D3)."""
+    sent = _qc_start_sends(
+        tmp_path, monkeypatch, {"poll_sec": 1, "baseline_hour": "x"}, topics={"board_url": _QC_BOARD}
+    )
+    assert sent == [(_QC_BOARD, _QC_REFUSED_TITLE, "qc.baseline_hour='x' is not an hour 0-23" + _QC_REFUSED_TAIL)]
+
+
+def test_a_box_with_a_page_topic_and_no_board_topic_gets_the_refused_hour_alert_there(tmp_path, monkeypatch):
+    sent = _qc_start_sends(tmp_path, monkeypatch, {"poll_sec": 1, "baseline_hour": "x"}, topics={"url": _QC_PAGE})
+    assert sent == [(_QC_PAGE, _QC_REFUSED_TITLE, "qc.baseline_hour='x' is not an hour 0-23" + _QC_REFUSED_TAIL)]
+
+
+def test_the_refused_hour_alert_has_a_window_of_one_day_on_the_monotonic_clock(tmp_path, monkeypatch):
+    """A key with no `dedupe_sec` does nothing (board #20957, D2). The wall clock can step, and a step
+    back of a day must not open the window."""
+    import time
+
+    seen = []
+    real = capture.alerts.Notifier.send
+
+    async def _spy(self, title, message, **kw):
+        seen.append(kw)
+        return await real(self, title, message, **kw)
+
+    monkeypatch.setattr(capture.alerts.Notifier, "send", _spy)
+    before = time.monotonic()
+    assert len(_qc_start_sends(tmp_path, monkeypatch, {"poll_sec": 1, "digest_hour": "x"})) == 1
+    after = time.monotonic()
+    assert capture.QC_HOUR_ALERT_REPEAT_S == 86400.0
+    assert len(seen) == 1 and before <= seen[0].pop("now") <= after
+    assert seen == [{"key": "qc-hour-refused", "dedupe_sec": 86400.0, "tier": "board"}]
+
+
+def test_a_refused_qc_hour_of_20000_characters_prints_80_and_says_that_it_is_cut(caplog):
+    """The alert had 20,158 characters for such a value (board #20957, D4)."""
+    with caplog.at_level("WARNING"):
+        hour, why = capture._qc_hour({"digest_hour": "x" * 20000}, "digest_hour", -1)
+    shown = "'" + "x" * 79 + "… (cut, 20002 characters)"
+    assert (hour, why) == (-1, f"qc.digest_hour={shown} is not an hour 0-23")
+    assert [r.getMessage() for r in caplog.records] == [
+        f"qc: digest_hour OFF — qc.digest_hour={shown} is not an hour 0-23"
+    ]
+
+
+def test_the_qc_poller_reads_the_digest_hour_with_default_off_and_the_baseline_hour_with_default_11(
+    tmp_path, monkeypatch
+):
+    """The two defaults at the two call sites had no test (board #20863): 11 → -1 at the baseline site
+    stopped every rebuild on a box that states no hour, and no test failed."""
+    real, calls = capture._qc_hour, []
+
+    def _spy(qcfg, key, default):
+        calls.append((key, default))
+        return real(qcfg, key, default)
+
+    monkeypatch.setattr(capture, "_qc_hour", _spy)
+    assert _qc_start_sends(tmp_path, monkeypatch, {"poll_sec": 1}) == []
+    assert calls == [("digest_hour", -1), ("baseline_hour", 11)]
 
 
 def test_the_digest_disabled_by_hour_minus_one(tmp_path, monkeypatch):

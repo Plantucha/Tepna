@@ -187,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     if not os.path.isdir(a.night):
         print(f"night_bids: no folder {a.night}", file=sys.stderr)
         return 2
-    if os.path.commonpath([os.path.realpath(a.out), os.path.realpath(a.night)]) == os.path.realpath(a.night):
+    if X.E.is_inside(a.out, a.night):
         print("night_bids: --out must not be inside the night folder", file=sys.stderr)
         return 2
     if not a.subject or alnum(a.subject) != a.subject:

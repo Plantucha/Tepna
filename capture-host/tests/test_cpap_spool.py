@@ -789,7 +789,10 @@ def test_a_next_address_with_no_trailing_Z_commits_nothing_and_stops_named(tmp_p
         "failure": "protocol_failure",
     }
     assert _ledger_lines(root) == [] and committed_files(root) == []
-    assert seen == [("SYNCING", f"spool sync from {T0}"), ("ERROR", f"spool Summary: cursor {bad!r} has no trailing Z")]
+    assert seen == [
+        ("SYNCING", f"spool sync from {T0}"),
+        ("ERROR", f"spool Summary: cursor {bad!r} is no device stamp with a trailing Z"),
+    ]
     assert len(pull.calls) == 1
 
 
@@ -807,7 +810,7 @@ def test_an_unzoned_committed_cursor_stops_the_pass_before_any_pull(tmp_path, ba
     # The ERROR reason names the spool type and the committed cursor that stopped the pass.
     assert seen == [
         ("SYNCING", f"spool sync from {bad}"),
-        ("ERROR", f"spool Summary: cursor {bad!r} has no trailing Z"),
+        ("ERROR", f"spool Summary: cursor {bad!r} is no device stamp with a trailing Z"),
     ]
     assert len(_ledger_lines(root)) == 2, "the refused pass appends no line"
 
@@ -981,3 +984,124 @@ def test_a_ledger_row_with_a_text_round_seq_does_not_stop_the_next_number(tmp_pa
     rows = [{"round_seq": 4, "committed_cursor": "A"}, {"round_seq": "5", "committed_cursor": "B"}]
     kept = sp.committed_rows(rows)
     assert kept[-1]["round_seq"] + 1 == 5
+
+
+# ── board #22599, S1 to S7 (ruling #22613) ────────────────────────────────────────────────────────
+@pytest.mark.parametrize("tail", [b'{"ts": "2026-', b"\x00" * 16])
+def test_a_row_written_after_a_torn_last_line_is_a_row_that_a_restart_reads(tmp_path, tail):
+    """S1 and S2. The first row of the next pass joined the torn bytes, and its committed file got no row."""
+    root = str(tmp_path)
+    sync(root, scripted([(b"r0", True, T1), (b"r1", False, None)]))
+    with open(sp.ledger_path(root), "ab") as fh:
+        fh.write(tail)
+    out = sync(root, scripted([(b"r1-longer", True, T2), (b"r2", False, None)]))
+    assert out["rounds_committed"] == 2
+    rows = sp.committed_rows(sp.read_ledger(root))
+    assert [r["round_seq"] for r in rows] == [0, 1, 2, 3]
+    assert sorted(r["file"] for r in rows) == committed_files(root)
+    with open(sp.ledger_path(root), "rb") as fh:
+        lines = fh.read().split(b"\n")
+    assert lines[2] == tail and lines[-1] == b"" and len(lines) == 6  # the torn bytes stay, on a line of their own
+
+
+@pytest.mark.parametrize("garbage", [b"\xff\xfe garbage\n", b"[" * 200000 + b"\n", b"\xc3\n"])
+def test_a_line_that_is_no_text_or_too_deep_is_skipped_and_the_restart_goes_on(tmp_path, garbage):
+    """S3 and S7. Each of these lines stopped `read_ledger`, so each restart stopped at the same point."""
+    root = str(tmp_path)
+    sync(root, scripted([(b"r0", True, T1)]), max_rounds=1)
+    with open(sp.ledger_path(root), "ab") as fh:
+        fh.write(garbage)
+    assert sp.last_committed_cursor(root) == T1
+    out = sync(root, scripted([(b"r1", False, None)]))
+    assert out["stopped"] == "no-more-data" and len(sp.read_ledger(root)) == 2
+
+
+@pytest.mark.parametrize("key", ["from", "sha256"])
+@pytest.mark.parametrize("bad", [[1], {}, 7, True])
+def test_a_row_with_a_round_key_that_is_no_text_is_no_committed_row(tmp_path, key, bad):
+    """S4. A list or a dict in the dedupe key stopped each pass with `unhashable type`."""
+    good = {"round_seq": 0, "committed_cursor": T1, "round": {"from": T0, "sha256": "s"}}
+    row = {**good, "round": {**good["round"], key: bad}}
+    assert sp.committed_rows([good, row]) == [good]
+    root = str(tmp_path)
+    sp.ensure_layout(root)
+    sp.append_ledger(root, row)
+    out = sync(root, scripted([(b"r0", False, None)]))
+    assert out["stopped"] == "no-more-data" and out["cursor"] == T0  # the row is no restart authority
+
+
+def test_a_ledger_row_has_sorted_keys_and_its_file_names_its_encoding(tmp_path, monkeypatch):
+    """Two equal rows give equal bytes, whatever the order of their keys. The bytes are ASCII, so only the
+    call shows the encoding: without it the locale of the host decides."""
+    root = str(tmp_path)
+    sp.ensure_layout(root)
+    seen, real = [], open
+
+    def spy(file, *args, **kwargs):
+        if file == sp.ledger_path(root):
+            seen.append((args, kwargs))
+        return real(file, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", spy)
+    sp.append_ledger(root, {"b": 1, "a": 2})
+    sp.append_ledger(root, {"a": 2, "b": 1})
+    monkeypatch.undo()
+    with open(sp.ledger_path(root), "rb") as fh:
+        assert fh.read() == b'{"a": 2, "b": 1}\n' * 2
+    assert [c for c in seen if c[0] == ("a",)] == [(("a",), {"encoding": "utf-8"})] * 2
+
+
+def test_a_row_with_no_round_key_stays_a_committed_row():
+    row = {"round_seq": 0, "committed_cursor": T1, "round": {}}
+    assert sp.committed_rows([row, {**row, "round": {"from": None, "sha256": None}}]) == [
+        row,
+        {**row, "round": {"from": None, "sha256": None}},
+    ]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "../../outsideZ",
+        "Z",
+        "not a stampZ",
+        "2026-01-01T00:00:00Z\n",
+        " 2026-01-01T00:00:00Z",
+        "2026-01-01T00:00:00.Z",
+        "2026-01-01 00:00:00Z",
+        "2026-01-01T00:00Z",
+        "2026-01-01T00:00:0\u0663Z",
+        "2026-01-01T00:00:00Z/../xZ",
+    ],
+)
+def test_a_next_address_that_is_no_whole_stamp_writes_no_file(tmp_path, bad):
+    """S5. `../../outsideZ` ended in Z, and its round went to a file outside the store."""
+    assert sp.zoned_cursor(bad) is False
+    root = str(tmp_path / "store")
+    out = sync(root, scripted([(b"r0", True, bad)]))
+    assert out["stopped"] == "unzoned-cursor" and out["rounds_committed"] == 0
+    assert committed_files(root) == [] and not os.path.exists(sp.ledger_path(root))
+    assert sorted(os.listdir(tmp_path)) == ["store"]
+
+
+@pytest.mark.parametrize("good", [T0, "2026-08-01T00:00:00.000Z", "2026-08-01T00:00:00.5Z"])
+def test_each_stamp_that_the_device_serves_is_a_zoned_cursor(good):
+    assert sp.zoned_cursor(good) is True
+
+
+def test_two_committed_rounds_that_point_at_each_other_end_the_pass(tmp_path):
+    """S6. With a byte budget and no round cap this pass had no end, because a skip adds no byte."""
+    root = str(tmp_path)
+    sync(root, scripted([(b"a", True, T1), (b"b", True, T2)]))
+    with open(sp.ledger_path(root), "rb") as fh:
+        before = fh.read()
+    # T0 is committed and points at T1. T1 is committed and points back at T0. A third pull is an IndexError.
+    pull = scripted([(b"a", True, T1), (b"b", True, T0)])
+    rows = sp.committed_rows(sp.read_ledger(root))
+    rows[-1]["committed_cursor"] = T0
+    with open(sp.ledger_path(root), "w") as fh:
+        fh.write("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+    out = sync(root, pull, max_rounds=None, max_bytes=1 << 20)
+    assert pull.calls == [("Summary", T0), ("Summary", T1)]
+    assert out["stopped"] == "no-new-data" and out["rounds_committed"] == 0 and out["cursor"] == T0
+    assert len(before.splitlines()) == len(sp.read_ledger(root)) == 2

@@ -4238,6 +4238,10 @@ def _set(name, **kv):
     if "connected" in kv and bool(kv["connected"]) and not bool(d.get("connected")):
         _LINK_EPOCH[name] = _LINK_EPOCH.get(name, 0) + 1  # a fresh connection — count it even if a poll missed the drop
         kv = {**kv, "link_epoch": _LINK_EPOCH[name]}  # surfaced for the LINK sidecar (E5)
+    if kv.get("last_sample"):
+        # `last_sample` is a `_now()` stamp, which holds the frame its recording opened in across a DST
+        # change. The box watchdog ages it from another process, so real time rides beside it.
+        kv = {**kv, "last_sample_ms": heartbeat_ms()}
     d.update(kv)
 
 
@@ -11740,19 +11744,25 @@ async def alert_poller(cfg: dict, notifier: "alerts.Notifier"):
             saved_key = key
 
 
-def _qc_hour(qcfg: dict, key: str, default: int) -> int:
-    """`qc.<key>` as an hour. A negative number is off, and so is a value that is no hour (-1).
+# The window in which a second "QC hour is refused" alert stays unsent: one day.
+QC_HOUR_ALERT_REPEAT_S = 86400.0
+
+
+def _qc_hour(qcfg: dict, key: str, default: int) -> "tuple[int, str]":
+    """`qc.<key>` as `(hour, "")`. A negative number is off. A value that is no hour gives `(-1, why)`.
 
     A bare `int` raised on a null or a word, and that ended `qc_poller`: the missing-stream alert went
-    with the digest. It also read `true` as 1. A refused value turns its own job off and names its key."""
+    with the digest. It also read `true` as 1. A refused value turns its own job off and names its key.
+    The log line was the only sign of that (board #20863), so the caller gets the reason and sends it."""
     import cpap_spool_caller
 
     raw = qcfg.get(key, default)
     hour = cpap_spool_caller.whole_hour(raw)
     if hour is None or hour > 23:
-        log.warning("qc: %s OFF — qc.%s=%r is not an hour 0-23", key, key, raw)
-        return -1
-    return hour
+        value = cpap_spool_caller.shown(raw)
+        log.warning("qc: %s OFF — qc.%s=%s is not an hour 0-23", key, key, value)
+        return -1, f"qc.{key}={value} is not an hour 0-23"
+    return hour, ""
 
 
 def qc_digest_due(now, digest_hour: int, last_sent_date) -> bool:
@@ -12080,10 +12090,28 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
     # hour makes every test that reaches this poller with a notifier TIME-OF-DAY DEPENDENT, and that
     # is measured, not theoretical: the same commit ran green locally before 09:00 EDT and red in CI
     # at ≥09:00 UTC. A default whose test outcome depends on the wall clock is a flake generator.
-    digest_hour = _qc_hour(qcfg, "digest_hour", -1)
+    digest_hour, digest_why = _qc_hour(qcfg, "digest_hour", -1)
     # Its own hour and its own once-a-day key, so enabling the digest does not silently also
     # decide when baselines rebuild — and disabling the digest does not disable them.
-    baseline_hour = _qc_hour(qcfg, "baseline_hour", 11)
+    baseline_hour, baseline_why = _qc_hour(qcfg, "baseline_hour", 11)
+    # A refused hour stops its job, and before this the journal alone said so: old baselines gave no
+    # sign. One alert names each refused key. `Notifier.send` holds its own errors.
+    # ONE ALERT FOR EACH RUN OF THE DAEMON, NOT FOR EACH START OF THIS TASK (board #20957). The config
+    # reads below can raise, and `keep_running` then starts this task again: eight starts gave eight
+    # alerts. The notifier lives through those starts, so its window holds the repeat. A key with no
+    # `dedupe_sec` does nothing. The clock is monotonic: a step of the wall clock must not open the
+    # window. The board tier, because a stopped digest is no reason to wake a person; with no board
+    # topic that tier uses the page topic.
+    refused = [why for why in (digest_why, baseline_why) if why]
+    if refused and notifier is not None:
+        await notifier.send(
+            "Tepna: a QC hour is refused",
+            f"{'; '.join(refused)}. Each named job is off until its hour is corrected.",
+            key="qc-hour-refused",
+            dedupe_sec=QC_HOUR_ALERT_REPEAT_S,
+            now=_time.monotonic(),
+            tier=alerts.TIER_BOARD,
+        )
     baseline_built_date = None
     # A CONNECTED SENSOR THAT HAS STOPPED SENDING. Much shorter grace than alert_after: this is not
     # "the night has not started yet", it is "the link is up and the bytes are not coming". Every PMD

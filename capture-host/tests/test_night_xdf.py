@@ -349,9 +349,11 @@ def test_main(tmp_path, capsys, monkeypatch):
     night(tmp_path, ["x"], base=ACC, head="time;x")
     o = str(tmp_path / "o")
     assert N.main([str(tmp_path / "none"), "--out", o]) == 2
-    assert N.main([str(d), "--out", str(d)]) == 2
+    for inside in (d, d / "sub"):
+        assert N.main([str(d), "--out", str(inside)]) == 2
+    assert not (d / "sub").exists()
     assert capsys.readouterr().err == (
-        f"night_xdf: no folder {tmp_path / 'none'}\nnight_xdf: --out must not be the night folder\n"
+        f"night_xdf: no folder {tmp_path / 'none'}\n" + "night_xdf: --out must not be inside the night folder\n" * 2
     )
     assert N.main([str(d) + "/", "--out", o]) == 0
     assert capsys.readouterr().out == (

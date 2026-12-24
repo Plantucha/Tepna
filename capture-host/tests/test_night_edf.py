@@ -568,9 +568,11 @@ def test_main_help_errors_and_stream_filter(tmp_path, capsys, monkeypatch):
     capsys.readouterr()
     d = night(tmp_path, rows(30))
     assert N.main([str(tmp_path / "none"), "--out", str(tmp_path / "o")]) == 2
-    assert N.main([str(d), "--out", str(d)]) == 2
+    for inside in (d, d / "sub"):
+        assert N.main([str(d), "--out", str(inside)]) == 2
+    assert not (d / "sub").exists()
     assert capsys.readouterr().err == (
-        f"night_edf: no folder {tmp_path / 'none'}\nnight_edf: --out must not be the night folder\n"
+        f"night_edf: no folder {tmp_path / 'none'}\n" + "night_edf: --out must not be inside the night folder\n" * 2
     )
     night(tmp_path, ["x"], base="Polar_H10_TEST0001_20260102220000_PPG", head="time;x")
     assert N.main([str(d), "--out", str(tmp_path / "o"), "--streams", "PPG"]) == 0
@@ -599,3 +601,27 @@ def test_an_examined_clean_stream_carries_no_sidecar_note(tmp_path):
     f = N.export_night(str(night(tmp_path, rows(35))), str(tmp_path / "out"))["files"][0]
     assert f["runs_fault"] is None
     assert b"runs-sidecar" not in (tmp_path / "out" / f["edf"]).read_bytes()
+
+
+def test_a_last_row_with_no_line_end_is_an_absent_row(tmp_path):
+    """A kill can cut the last row through its value: `-1` of `-1234` is a number, and no reading."""
+    d = night(tmp_path, rows(5))
+    p = d / f"{BASE}.txt"
+    whole = p.read_text()
+    assert whole.endswith("\n") and len(N.read_stream(str(p)).pos) == 5
+    for cut in (whole[:-1], whole[:-2] + "-"):
+        p.write_text(cut)
+        st = N.read_stream(str(p))
+        assert list(st.pos) == [0, 1, 2, 3] and st.rows == 5 and list(st.values[0]) == [0, 1, 2, 3]
+    p.write_text(whole + "# a note with no line end")
+    assert list(N.read_stream(str(p)).pos) == [0, 1, 2, 3, 4], "a cut comment takes no row with it"
+
+
+def test_is_inside_reads_the_real_folder(tmp_path):
+    n = tmp_path / "n"
+    n.mkdir()
+    (tmp_path / "link").symlink_to(n)
+    inside = (n, n / "x", tmp_path / "link" / "x", tmp_path / "o" / ".." / "n")
+    assert [N.is_inside(str(p), str(n)) for p in inside] == [True] * 4
+    assert N.is_inside(str(n / "x"), str(tmp_path / "link"))
+    assert [N.is_inside(str(p), str(n)) for p in (tmp_path, tmp_path / "n2", tmp_path / "o")] == [False] * 3

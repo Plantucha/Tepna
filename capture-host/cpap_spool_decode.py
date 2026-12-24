@@ -25,10 +25,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import pathlib
 import sys
 from datetime import datetime, timedelta, timezone
 from typing import Any
+
+import cpap_spool
 
 
 class TruncatedRound(ValueError):
@@ -177,7 +178,11 @@ def _unknown(out: list, path: str, fn: int, wt: int, nb: int) -> None:
 
 def _metric(body: bytes, sub: dict, div, path: str, unknown: list) -> dict:
     m = {name: None for name in sub.values()}
+    seen: set = set()
     for fn, wt, v, nb in walk(body):
+        if fn in seen:
+            _unknown(unknown, f"dup.{path}", fn, wt, nb)
+        seen.add(fn)
         if fn in sub and wt == 0:
             m[sub[fn]] = _scale(v, div)
         else:
@@ -188,7 +193,9 @@ def _metric(body: bytes, sub: dict, div, path: str, unknown: list) -> dict:
 def decode_record(body: bytes) -> dict:
     """One Summary record -> a flat dict over FIELD_NAMES plus `unknown` (fields the schema does not
     name, with byte counts). A repeated scalar keeps its LAST value and the earlier one is reported
-    unknown, so a duplicate can never pass as a clean decode."""
+    unknown, so a duplicate can never pass as a clean decode. The same rule holds one level down, for a
+    field of a metric and for a field of one session (board #22689, D3): a metric with two P50 values
+    gave the second one and reported nothing."""
     rec: dict = {name: None for name in FIELD_NAMES}
     unknown: list = []
     seen: set = set()
@@ -200,7 +207,11 @@ def decode_record(body: bytes) -> dict:
                     _unknown(unknown, "6.", sfn, swt, snb)
                     continue
                 s: dict[str, int | None] = {"start_ms": None, "duration_min": None}
+                s_seen: set = set()
                 for efn, ewt, ev, enb in walk(sv):
+                    if efn in s_seen:
+                        _unknown(unknown, "dup.6.1.", efn, ewt, enb)
+                    s_seen.add(efn)
                     if efn == 1 and ewt == 0:
                         s["start_ms"] = _int64(ev)
                     elif efn == 2 and ewt == 0:
@@ -241,25 +252,57 @@ def decode_round(raw: bytes) -> dict:
 
 def local_day(rec: dict) -> str | None:
     """The therapy day a record belongs to: PeriodStart in the record's own local offset. A bucket
-    that starts at local noon belongs to the calendar date of that noon."""
+    that starts at local noon belongs to the calendar date of that noon.
+
+    A start or an offset that names no calendar day gives None (board #22689, D2). A start of 2**62 ms
+    raised `ValueError: year 146140482 is out of range`, and one such record stopped the run for each later
+    round. An offset of more than one day is no zone: 10**6 minutes moved a day by 694 days with no report."""
     if rec["period_start_ms"] is None or rec["tz_offset_min"] is None:
         return None
-    t = datetime.fromtimestamp(rec["period_start_ms"] / 1000, timezone.utc) + timedelta(minutes=rec["tz_offset_min"])
+    if abs(rec["tz_offset_min"]) > _DAY_MIN:
+        return None
+    try:
+        t = datetime.fromtimestamp(rec["period_start_ms"] / 1000, timezone.utc) + timedelta(
+            minutes=rec["tz_offset_min"]
+        )
+    except (OverflowError, ValueError, OSError):
+        return None
     return t.date().isoformat()
+
+
+_DAY_MIN = 24 * 60
+
+
+def day_unresolved(rec: dict) -> bool:
+    """True when the record states a start AND an offset and they name no day. A value was present,
+    so this is a problem to count. A record with an absent start or offset states nothing."""
+    return rec["period_start_ms"] is not None and rec["tz_offset_min"] is not None and local_day(rec) is None
 
 
 def iter_committed(root: str):
     """`(ledger_row, path)` for each committed round, in ledger order. A row whose file is missing is
-    yielded with `path=None` so the caller reports it instead of skipping it."""
-    # read_bytes, not `open(..., encoding=...)`: `json.loads` takes bytes, and a dropped or
-    # defaulted encoding kwarg is a change no test on a UTF-8 host can observe.
-    for line in pathlib.Path(root, "cpap_spool_ledger.jsonl").read_bytes().splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        row = json.loads(line)
-        p = os.path.join(root, "committed", row["file"])
-        yield row, (p if os.path.exists(p) else None)
+    yielded with `path=None` so the caller reports it instead of skipping it.
+
+    The rows are `cpap_spool.committed_rows(cpap_spool.read_ledger(root))`: the writer and this reader
+    have ONE definition of a committed round (board #22689, D1; ruling #22702). This function had its own
+    reader with no guard. A torn tail, a line `42` or a row with no `file` raised here and was skipped by
+    the writer, so the inventory read "not consulted" and the archive step stopped, each from then on.
+
+    `file` must be text and a plain base name. A committed row that fails gives `path=None`: a name
+    such as `../../x.bin` made the decoder read a file outside the store. An absent ledger raises, as
+    before: a root with no store is a wrong argument, and it must not read as an empty store."""
+    ledger = cpap_spool.ledger_path(root)
+    if not os.path.exists(ledger):
+        raise FileNotFoundError(ledger)
+    for row in cpap_spool.committed_rows(cpap_spool.read_ledger(root)):
+        yield row, _round_path(root, row.get("file"))
+
+
+def _round_path(root: str, name) -> str | None:
+    if not isinstance(name, str) or name in ("", ".", "..") or name != os.path.basename(name):
+        return None
+    p = os.path.join(root, "committed", name)
+    return p if os.path.exists(p) else None
 
 
 def iter_summary(root: str):
@@ -344,7 +387,7 @@ def main(argv=None) -> int:
     for row, path in iter_summary(a.root):
         rounds += 1
         if path is None:
-            print(json.dumps({"file": row["file"], "error": "missing"}))
+            print(json.dumps({"file": row.get("file"), "error": "missing"}))
             bad += 1
             continue
         raw = open(path, "rb").read()
@@ -360,6 +403,8 @@ def main(argv=None) -> int:
             bad += 1
         for rec in r["records"]:
             day = local_day(rec)
+            if day_unresolved(rec):
+                bad += 1
             latest[day] = rec
             print(json.dumps({"file": row["file"], "day": day, **rec}, sort_keys=True))
         print(

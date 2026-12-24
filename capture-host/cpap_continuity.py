@@ -133,15 +133,17 @@ class ContinuityTracker:
     # ── notifications ──────────────────────────────────────────────────────────────────────────────
     def note_frame(self, start_time, n_samples, interval_ms) -> None:
         """Called per OK frame. The FIRST frame after an armed drop performs the verification; every
-        frame advances the owed-sample clock. Unparseable inputs leave the clock untouched rather than
-        moving it to a guess."""
+        frame advances the owed-sample clock. A frame with no usable stamp moves the owed time by its own
+        samples, and the next stamp answers: after a drop the verification waits for that stamp. A frame
+        whose span is unusable clears the owed time: its samples arrived and nobody knows how many, so a
+        comparison across it would report them as lost."""
         start = parse_device_stamp_ms(start_time)
         try:
             n = int(n_samples)
             iv = float(interval_ms)
         except (TypeError, ValueError):
             n, iv = 0, 0.0
-        if self._armed:
+        if self._armed and start is not None:
             self._verify(start)
             self._armed = False
         elif start is not None and self._expected_next_ms is not None and self._interval_ms:
@@ -150,16 +152,24 @@ class ContinuityTracker:
             # here and NEVER folded into `status`/`gap_ms`: those two are the cross-session resume
             # verdict, and a consumer reads `verified-gap` as "this session follows a drop".
             #
+            # A step BACK past the tolerance counts too: the two frames are not one contiguous stretch,
+            # and a 0 here would say that they are.
+            #
             # The device clock is why this is a sound stall detector and a wall-clock inter-frame timer
             # is not. A timer in the read loop measures device silence PLUS any time another callback
             # held the shared event loop, which is exactly the attribution the loop-lag detector could
             # not make over the 151 stalls measured 2026-09-18 (CPAP-ACQ-P3 §W2(b)'s gate). The
             # device's stamps carry no host-side term at all.
             self.stalls = (self.stalls or 0) + (
-                1 if start - self._expected_next_ms > TOLERANCE_INTERVALS * self._interval_ms else 0
+                1 if abs(start - self._expected_next_ms) > TOLERANCE_INTERVALS * self._interval_ms else 0
             )
-        if start is None or iv <= 0:
-            return  # no usable device clock on this frame; the owed sample stays where it was
+        if iv <= 0:
+            self._expected_next_ms = None
+            return
+        if start is None:
+            if self._expected_next_ms is not None:
+                self._expected_next_ms += n * iv
+            return
         self._interval_ms = iv
         self._expected_next_ms = start + n * iv
 
@@ -197,6 +207,8 @@ class ContinuityTracker:
             # Stays RESUMED_UNVERIFIED — which is the truth, and is why the state exists.
             return
         delta = first_start_ms - self._expected_next_ms
+        if delta < -TOLERANCE_INTERVALS * self._interval_ms:
+            return  # the device clock stepped back: a seam, so no stamp here measures the gap (§∅)
         if delta <= TOLERANCE_INTERVALS * self._interval_ms:
             self.status = Continuity.VERIFIED_CONTINUOUS
             self.gap_ms = 0
