@@ -1560,6 +1560,17 @@
       const meanBaseRmssd = mean(rmssdBase);
       r.d_ari_n = rmssdBase.length ? rmssdBase.length : null;
       r.d_ari = r._rmssd > 0 && meanBaseRmssd > 0 && rmssdBase.length >= 3 ? r._rmssd / meanBaseRmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
+      /* THE ALERT LINE READS THE PERSON'S OWN SPREAD (row 2026-12-23-hrvdex-recovery-index-line-fires-on-stable-days).
+         The fixed 0.85 line alone fired on about 25 % of unchanged days at a day-to-day spread of 20 %,
+         and the 1.1 line on about 30 %. A line now needs BOTH the size limit and a one-sided prediction
+         line from the baseline days: ln(today) − mean ln(base) beyond t(0.05, n−1) · SD ln(base) · √(1 + 1/n).
+         On made-up independent days that holds a false line near 0.05 at each n and spread; with days
+         that depend on the day before it can be higher (Tern, board #22377), so no surface states a rate.
+         A baseline SD of 0 gives a prediction width of 0, and the size limit alone decides.
+         `d_ari_line` is 'low', 'high' or null; null when `d_ari` is absent. `d_ari_lnsd` is NaN then too. */
+      const lnBase = rmssdBase.map((v) => Math.log(v));
+      r.d_ari_lnsd = Number.isFinite(r.d_ari) ? std(lnBase) : NaN;
+      r.d_ari_line = _ariLine(r.d_ari, Number.isFinite(r.d_ari) ? Math.log(r._rmssd) - mean(lnBase) : NaN, r.d_ari_lnsd, rmssdBase.length);
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
          owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
@@ -1647,6 +1658,19 @@
   }
 
   /* ===== STATS HELPERS ===== */
+  /* One-sided Student t at alpha 0.05, by degrees of freedom. The baseline holds 3 to 7 days, so df is
+     2 to 6; a df outside the table returns null and the caller draws no line. */
+  const ARI_T05 = { 2: 2.92, 3: 2.353, 4: 2.132, 5: 2.015, 6: 1.943 };
+  /* The Recovery Index alert line: 'low', 'high' or null. `ari` is d_ari, `dLn` is ln(today) minus the
+     mean ln of the baseline, `sdLn` the SD of that ln baseline, `n` its day count. */
+  function _ariLine(ari, dLn, sdLn, n) {
+    const t = ARI_T05[n - 1];
+    if (!Number.isFinite(ari) || !Number.isFinite(dLn) || !Number.isFinite(sdLn) || t == null) return null;
+    const k = t * sdLn * Math.sqrt(1 + 1 / n);
+    if (ari < 0.85 && dLn < -k) return 'low';
+    if (ari > 1.1 && dLn > k) return 'high';
+    return null;
+  }
   function mean(arr) {
     return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : NaN;
   }

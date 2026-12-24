@@ -91396,6 +91396,45 @@
       T.ok('d_ari REFUSES: the 7-day window holds 1 day, under its ≥4 gate', isNaN(far[3].d_ari), 'got ' + far[3].d_ari);
       T.ok('d_rmssd_cv7 refuses on a one-day window', isNaN(far[3].d_rmssd_cv7), 'got ' + far[3].d_rmssd_cv7);
 
+      /* ── the Recovery Index alert line reads the baseline's own spread (row
+         2026-12-23-hrvdex-recovery-index-line-fires-on-stable-days; rule Lark #22370, read by Tern #22377).
+         A line needs the size limit AND ln(today) beyond the one-sided t prediction line of the ln
+         baseline. Each case: baseline days, today, the line the rule gives by hand. */
+      var ariCase = function (base, today) {
+        var spec = base.map(function (v, k) {
+          return { d: k, rmssd: v };
+        });
+        spec.push({ d: base.length, rmssd: today });
+        var built = rows(spec);
+        if (today == null) delete built[built.length - 1]._rmssd; // the helper fills 41 ms by default
+        var out = derive(built);
+        return out[out.length - 1];
+      };
+      [
+        [[50, 50, 50], 40, 'low', 'a constant baseline has a width of 0, so the size limit alone decides'],
+        [[50, 50, 50], 44, null, 'a ratio of 0.88 is inside the size limit'],
+        [[40, 50, 60], 41, null, 'a ratio of 0.82 inside a wide baseline raises no line'],
+        [[48, 50, 52], 41, 'low', 'a ratio of 0.82 under a narrow baseline is low'],
+        [[48, 50, 52], 58, 'high', 'a ratio of 1.16 over a narrow baseline is high'],
+        [[40, 50, 60], 58, null, 'a ratio of 1.16 inside a wide baseline raises no line'],
+        [[48, 50], 30, null, 'two baseline days publish no index and no line']
+      ].forEach(function (c) {
+        var row = ariCase(c[0], c[1]);
+        T.eq('d_ari_line ' + JSON.stringify(c[0]) + ' / ' + c[1] + ': ' + c[3], row.d_ari_line, c[2]);
+      });
+      var noRead = ariCase([48, 50, 52], null);
+      T.eq('a day with no reading has no line, not a low one', noRead.d_ari_line, null);
+      T.ok('…and no baseline spread', isNaN(noRead.d_ari_lnsd), 'got ' + noRead.d_ari_lnsd);
+      var spreadRow = ariCase([48, 50, 52], 50);
+      var lnB = [48, 50, 52].map(Math.log);
+      var lnM = (lnB[0] + lnB[1] + lnB[2]) / 3;
+      var lnS = Math.sqrt(
+        lnB.reduce(function (a, v) {
+          return a + (v - lnM) * (v - lnM);
+        }, 0) / 2
+      );
+      T.ok('d_ari_lnsd is the sample SD of ln(baseline)', near(spreadRow.d_ari_lnsd, lnS), 'got ' + spreadRow.d_ari_lnsd + ', want ' + lnS);
+
       var mom = derive(
         rows([
           { d: 0, rmssd: 10 },
@@ -91626,8 +91665,8 @@
         T.eq('a row with no count adds nothing', cov({}), '');
       }
       T.eq('both Recovery Index alerts carry the note', (rnd.match(/\$\{_ariCoverage\(r\)\}/g) || []).length, 2);
-      T.ok('the below-baseline alert states its coverage', /below 7-day baseline\$\{_ariCoverage\(r\)\}/.test(rnd));
-      T.ok('the above-baseline alert states its coverage', /above 7-day mean\$\{_ariCoverage\(r\)\}/.test(rnd));
+      T.ok('the below-baseline alert states its coverage', /over the 7 days before\$\{_ariCoverage\(r\)\}/.test(rnd));
+      T.ok('the above-baseline alert states its coverage', /usual day-to-day spread\$\{_ariCoverage\(r\)\}/.test(rnd));
       T.ok('the debt chip no longer prints a fixed /14d denominator', !/Recovery debt \$\{debt\}\/14d/.test(rnd));
       T.ok(
         '…it prints the measured-day count the DSP published',
@@ -92241,7 +92280,12 @@
          absent, and they go when the SDNN or the rMSSD is absent. */
       // 74 → 75: `d_hrv_momentum_dir`, the tested direction of the momentum slope (JAY-HRV-3).
       // 75 → 74 (Tern #20481 T1): d_csi_flagged was a copy of d_cvi_flagged, so one flag stays.
-      T.eq('computeDerived produces 74 derived columns', produced.length, 74);
+      /* 74 → 76 (row 2026-12-23-hrvdex-recovery-index-line-fires-on-stable-days): d_ari_line, the
+         alert line of the Recovery Index ('low', 'high' or null), and d_ari_lnsd, the SD of the ln
+         baseline that sets it. The digests count finite numbers, so only d_ari_lnsd enters them: the
+         four rows are equal, so it is 0, each count gained 1 and each sum held. The `_rmssd` digest
+         has no d_ari and so no d_ari_lnsd. */
+      T.eq('computeDerived produces 76 derived columns', produced.length, 76);
     });
 
     group('HRVDex recovery debt — a window with no measured ARI day is absent, not 0 (residue 2026-11-08)', 'hrvdex-dsp · absence · known-answer', function (T) {
@@ -92862,7 +92906,7 @@
         ['_sdnn', 'd_bap d_cai d_csi d_cv_calc d_cvi d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
-          'd_ari d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+          'd_ari d_ari_lnsd d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
         ],
         ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_pnn50', 'd_bap d_hrv_momentum d_pns_eff d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
@@ -92931,27 +92975,27 @@
          enters no profile, so Tanaka runs on a population age and the VO2 family refuses it. The
          `_hr` digest is unchanged, because an absent heart rate already refused all four. */
       var DIGESTS = [
-        ['_hr', '56/1561.639607'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '54/539.717572'],
-        ['_sdnn', '47/1424.793173'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_hr', '57/1561.639607'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
+        ['_meanRR', '55/539.717572'],
+        ['_sdnn', '48/1424.793173'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
         ['_rmssd', '44/1422.201387'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '57/1512.131624'],
-        ['_pnn50', '57/1998.142362'],
-        ['_amo50', '57/1512.462203'],
-        ['_mode', '57/1512.462203'],
-        ['_totalPow', '54/1434.605295'],
-        ['_hf', '48/557.363504'],
-        ['_lf', '50/1497.112045'],
-        ['_vlf', '55/1505.198256'],
-        ['_stress', '50/1461.662777'],
-        ['_energy', '49/1555.341177'],
-        ['_focus', '51/1559.676245'],
-        ['_sns', '51/1557.020399'],
-        ['_psns', '50/1555.069201'],
-        ['_coherence', '49/1457.917202'],
-        ['_hrv', '58/1563.449045'],
-        ['_cv', '58/1563.449045'],
-        ['_spanMin', '58/1563.449045']
+        ['_mxdmn', '58/1512.131624'],
+        ['_pnn50', '58/1998.142362'],
+        ['_amo50', '58/1512.462203'],
+        ['_mode', '58/1512.462203'],
+        ['_totalPow', '55/1434.605295'],
+        ['_hf', '49/557.363504'],
+        ['_lf', '51/1497.112045'],
+        ['_vlf', '56/1505.198256'],
+        ['_stress', '51/1461.662777'],
+        ['_energy', '50/1555.341177'],
+        ['_focus', '52/1559.676245'],
+        ['_sns', '52/1557.020399'],
+        ['_psns', '51/1555.069201'],
+        ['_coherence', '50/1457.917202'],
+        ['_hrv', '59/1563.449045'],
+        ['_cv', '59/1563.449045'],
+        ['_spanMin', '59/1563.449045']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -93162,7 +93206,7 @@
         ['_meanRR', 'd_bap d_cv_calc d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
-          'd_ari d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+          'd_ari d_ari_lnsd d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
         ]
       ];
       for (var i = 0; i < FCASES.length; i++) {

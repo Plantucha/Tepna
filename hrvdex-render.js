@@ -1009,11 +1009,13 @@ function renderAlerts(rows) {
       icon: '🌊',
       msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(0) : undefined}% of total power</strong> — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
     });
-  if (r.d_ari < 0.85)
+  /* The DSP decides the line (`d_ari_line`): the size limit AND the person's own day-to-day spread.
+     A low ratio inside the usual spread raises no alert; its tile still grades the value. */
+  if (r.d_ari_line === 'low')
     alerts.push({
       type: 'yellow',
       icon: '📉',
-      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari != null ? r.d_ari.toFixed(2) : undefined}</strong> — rMSSD significantly below 7-day baseline${_ariCoverage(r)}. Rest day indicated.`
+      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}. Rest day indicated.`
     });
   if (hrvSdnnZGraded(r) < -1.5)
     alerts.push({
@@ -1027,11 +1029,11 @@ function renderAlerts(rows) {
       icon: '✅',
       msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy')}Energy ${r._energy}. Excellent HRV regulation today.`
     });
-  if (r.d_ari > 1.1)
+  if (r.d_ari_line === 'high')
     alerts.push({
       type: 'green',
       icon: '🔋',
-      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above 7-day mean${_ariCoverage(r)}. Good day for higher intensity training.`
+      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}. Good day for higher intensity training.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
