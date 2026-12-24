@@ -22,6 +22,7 @@ import datetime as _dt
 import asyncio, errno, hmac, json, logging, os, re, tempfile, time as _time
 from collections.abc import Callable
 from aiohttp import web
+import copy
 import yaml
 import as11_link
 import bonding
@@ -1451,7 +1452,7 @@ def make_app(
         except Exception as e:
             return web.json_response({"ok": False, "detail": repr(e)}, status=500)
 
-    def _save() -> bool:
+    def _save(doc: dict | None = None) -> bool:
         """Persist config.yaml ATOMICALLY — write a sibling temp, fsync, then os.replace.
 
         This used to be `open(cfg_path, "w")`, which TRUNCATES before it writes. A failure partway —
@@ -1493,7 +1494,9 @@ def make_app(
             fd, tmp = tempfile.mkstemp(prefix=".config.", suffix=".yaml.tmp", dir=d)
             with os.fdopen(fd, "w") as f:
                 f.write(_CFG_BANNER)
-                yaml.safe_dump(cfg, f, sort_keys=False, default_flow_style=False)
+                # `doc` is the checked copy of a settings request. The live `cfg` receives its
+                # values only after this write succeeds.
+                yaml.safe_dump(cfg if doc is None else doc, f, sort_keys=False, default_flow_style=False)
                 f.flush()
                 os.fsync(f.fileno())
             os.replace(tmp, cfg_path)  # atomic: readers see old-or-new, never a partial file
@@ -1789,14 +1792,43 @@ def make_app(
             }
         )
 
+    def _adopt(live, new) -> None:
+        """Give `live` the content of `new` and keep each object of `live`. `new` is a copy of `live`
+        with keys set or added (no check removes one), so no key is deleted here. A dict is changed
+        key by key. Two lists of dicts of one length are changed entry by entry: that is the
+        device list, and a task that holds one entry must see the new streams. A value in a
+        device entry is assigned when it is different, as the checks did before, and never changed
+        in place. Each other value is assigned."""
+        for k, v in new.items():
+            cur = live.get(k)
+            if isinstance(cur, dict) and isinstance(v, dict):
+                _adopt(cur, v)
+            elif (
+                isinstance(cur, list)
+                and isinstance(v, list)
+                and len(cur) == len(v)
+                and all(isinstance(x, dict) for x in cur + v)
+            ):
+                for a, b in zip(cur, v):
+                    a.update({kk: vv for kk, vv in b.items() if kk not in a or a[kk] != vv})
+            else:
+                live[k] = v
+
     async def settings_post(req):
         """Apply allowlisted settings and/or per-device stream selections. Validates EVERYTHING before
         touching config.yaml, and backs the file up first — a corrupt config on a headless box means no
-        capture and no web surface to fix it from."""
+        capture and no web surface to fix it from.
+
+        THE REQUEST IS APPLIED TO A COPY. Each check below reads and writes `work`, and `_save` writes
+        `work` to the file. The live `cfg` gets the values only after a good write, and it gets them IN
+        PLACE (`_adopt`): running tasks hold `cfg` and its device entries by reference, so a swap of the
+        copy into `cfg` would cut that link. A refused request and a failed write thus leave the live
+        configuration as it was, and a retry names its keys in `changed` again."""
         body = await _body(req)
         if body is BAD_BODY:
             return _bad_body_response()
         changed, restart_needed, warnings = [], False, []
+        work = copy.deepcopy(cfg)
         try:
             # EACH PART, BEFORE THE FIRST CHANGE. A list in the place of an object raised at `.items()`, and
             # the caller read 500 for its own mistake.
@@ -1805,13 +1837,13 @@ def make_app(
                     raise settings_schema.SettingsError(f"{part} must be an object")
             for key, val in (body.get("settings") or {}).items():
                 v = settings_schema.coerce(key, val)
-                if settings_schema.get_nested(cfg, key) != v:
-                    settings_schema.set_nested(cfg, key, v)
+                if settings_schema.get_nested(work, key) != v:
+                    settings_schema.set_nested(work, key, v)
                     changed.append(key)
                     if settings_schema.SETTINGS[key][3]:
                         restart_needed = True
             for addr, streams in (body.get("streams") or {}).items():
-                dev = next((d for d in cfg.get("devices", []) if d.get("address") == addr), None)
+                dev = next((d for d in work.get("devices", []) if d.get("address") == addr), None)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
                 if not isinstance(streams, list) or not all(isinstance(x, str) for x in streams):
@@ -1846,7 +1878,7 @@ def make_app(
                     changed.append(f"{dev.get('name')}.streams")
                     restart_needed = True  # PMD START is negotiated at connect
             for addr, rates in (body.get("rates") or {}).items():
-                dev = next((d for d in cfg.get("devices", []) if d.get("address") == addr), None)
+                dev = next((d for d in work.get("devices", []) if d.get("address") == addr), None)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
                 if not isinstance(rates, dict):
@@ -1899,7 +1931,7 @@ def make_app(
                     restart_needed = True  # rate is fixed at PMD START, i.e. at connect
 
             for addr, want in (body.get("sdk_mode") or {}).items():
-                dev = next((d for d in cfg.get("devices", []) if d.get("address") == addr), None)
+                dev = next((d for d in work.get("devices", []) if d.get("address") == addr), None)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
                 if not isinstance(want, bool):
@@ -1944,7 +1976,7 @@ def make_app(
                         "while it is on"
                     )
             for addr, want in (body.get("muse_preset") or {}).items():
-                dev = next((d for d in cfg.get("devices", []) if d.get("address") == addr), None)
+                dev = next((d for d in work.get("devices", []) if d.get("address") == addr), None)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
                 if dev.get("vendor") != "Muse" or dev.get("protocol") != "athena":
@@ -1975,12 +2007,14 @@ def make_app(
             # A FAILED WRITE IS NOT A SUCCESS (CAPTURE-HOST-DEEP-AUDIT §D2, closing the last caller of
             # VIGIL-DEEP-ANALYSIS §2A). `_save()`'s return value was discarded here while its three
             # siblings — /api/remember, /api/forget, /api/storage — all report 500. The in-memory cfg
-            # keeps the change either way, so the UI showed the new value, the disk kept the old one,
-            # and the setting silently reverted at the next restart.
-            if not _save():
+            # kept the change either way, so the UI showed the new value, the disk kept the old one,
+            # and the setting silently reverted at the next restart. Now the write gets the copy, and
+            # the live cfg changes only after it.
+            if not _save(work):
                 return web.json_response(
                     {"ok": False, "error": "config write failed (disk?)", "changed": changed}, status=500
                 )
+            _adopt(cfg, work)
         # `warnings` is ALWAYS present, even when empty. A key that appears only on trouble teaches a
         # client to read its absence as "no trouble", which is indistinguishable from "this server is
         # older than the check" — the same absence-is-not-evidence trap the streams/rates surfaces hit.

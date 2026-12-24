@@ -218,9 +218,11 @@ def test_settings_applies_a_valid_change_and_reports_restart_need(tmp_path):
     assert yaml.safe_load(open(cfg_path))["watchdog"]["interval_sec"] == 90
 
 
-def test_settings_without_a_restart_key_does_not_demand_a_restart(tmp_path):
+def test_settings_for_a_key_that_its_task_reads_one_time_demands_a_restart(tmp_path):
+    """`adapter_watchdog` reads the interval before its loop. This test held `False` for that key, and
+    the page then offered no restart button for a value that was not live."""
     _s, body, *_ = _post_settings(tmp_path, {"settings": {"watchdog.interval_sec": 90}})
-    assert body["restart_needed"] is False
+    assert body["restart_needed"] is True
 
 
 def test_settings_rejects_streams_for_an_unknown_device(tmp_path):
