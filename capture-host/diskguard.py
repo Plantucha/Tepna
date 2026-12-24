@@ -68,17 +68,21 @@ def tree_bytes(path: str) -> int | None:
     would count another volume's bytes here, or walk a loop. `lstat` reads the link itself. An entry
     that cannot be read drops out of the sum, because a size report on the capture loop reports and
     never raises.
+
+    ONE FILE WITH TWO NAMES COUNTS ONCE. The stitch links one output into several tool folders, so a sum
+    per name would report bytes that no deletion gives back.
     """
     if not os.path.isdir(path):
         return None
-    total = 0
+    sizes: dict[tuple[int, int], int] = {}
     for dirpath, _dirnames, filenames in os.walk(path):
         for name in filenames:
             try:
-                total += os.lstat(os.path.join(dirpath, name)).st_size
+                st = os.lstat(os.path.join(dirpath, name))
             except OSError:
                 continue  # one unreadable entry drops out; every later entry still counts
-    return total
+            sizes[(st.st_dev, st.st_ino)] = st.st_size
+    return sum(sizes.values())
 
 
 def as_gb(nbytes: int | None) -> float | None:

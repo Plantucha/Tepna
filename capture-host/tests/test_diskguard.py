@@ -491,3 +491,13 @@ def test_a_window_one_night_wider_than_the_nights_held_prunes_nothing():
     assert diskguard.plan_prune(nights, keep_nights=4) == []
     assert diskguard.plan_prune(nights, keep_nights=3) == []
     assert diskguard.plan_prune(nights, keep_nights=1) == ["2026-07-01", "2026-07-02"]
+
+
+def test_tree_bytes_counts_one_file_with_two_names_once(tmp_path):
+    root = tmp_path / "stitched"
+    for name in ("a", "b"):
+        (root / name).mkdir(parents=True)
+    _sparse(root / "a" / "one", 5000)
+    os.link(root / "a" / "one", root / "b" / "second-name")
+    _sparse(root / "b" / "same-size", 5000)
+    assert diskguard.tree_bytes(str(root)) == 10_000
