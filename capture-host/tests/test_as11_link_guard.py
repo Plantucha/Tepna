@@ -162,6 +162,64 @@ def test_the_release_survives_a_disconnect_that_RAISES():
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("first_raises", [False, True])
+def test_a_SECOND_disconnect_leaves_the_NEXT_actors_claim_alone(first_raises):
+    """One link is closed once. After the first call the claim is free, so another actor can hold the
+    link: a second call that released would free THAT claim, and a second close would reach the device
+    that the other actor is using. It is the same when the first close raised."""
+    closes: list[str] = []
+
+    async def connect():
+        async def disconnect():
+            closes.append("first")
+            if first_raises:
+                raise OSError("close failed")
+
+        return None, None, disconnect
+
+    async def scenario():
+        _w, _r, first = await G.hold("shadow-poll", connect)
+        if first_raises:
+            with pytest.raises(OSError):
+                await first()
+        else:
+            await first()
+        _w, _r, second = await G.hold("spool-pull", _triple([], "s"))
+        await first()
+        assert closes == ["first"], "the second call must not close the device again"
+        assert G.busy_with() == "spool-pull", "the second call must not free the next actor's claim"
+        with pytest.raises(G.LinkBusy):
+            await G.hold("pairing", _triple([], "p"))
+        await second()
+        assert G.busy_with() is None, "the next actor still releases its own claim"
+
+    asyncio.run(scenario())
+
+
+def test_the_DROP_PROBE_rides_through_the_guard():
+    """`_cpap_ble_connect` puts `link_down` on its `disconnect`, and the live stream reads it from the
+    `disconnect` that THIS module returns. The tests of the stream inject their transport with no guard,
+    so a wrapper that dropped the attribute was green there and gave the daemon no probe."""
+
+    def probe():
+        return 1792443224.25
+
+    async def connect():
+        async def disconnect():
+            pass
+
+        disconnect.link_down = probe
+        return None, None, disconnect
+
+    async def scenario():
+        _w, _r, d = await G.hold("live-stream", connect)
+        assert getattr(d, "link_down", None) is probe
+        await d()
+        assert G.busy_with() is None
+
+    asyncio.run(scenario())
+
+
 def test_the_JOURNAL_LINE_is_actually_emitted_and_names_the_holder(caplog):
     """🔴 THE JOURNAL LINE IS THE DELIVERABLE, so it is asserted where it lands — in the LOG.
 

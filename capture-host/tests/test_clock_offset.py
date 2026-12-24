@@ -145,14 +145,14 @@ def test_refuses_too_few_points():
 
 def test_refuses_when_every_point_shares_one_t():
     r = co.estimate([(0.0, float(i)) for i in range(200)])
-    assert r["ok"] is False and r["reason"] == "no-span"
+    assert r == {"ok": False, "reason": "no-span", "n": 200}
 
 
 def test_refuses_an_implausible_skew():
     """Past 5% these two columns are not the two clocks we think they are — a misparse, a unit
     mismatch, a shifted column. Correcting by that much fabricates a timebase (Clock Contract §7)."""
     r = co.estimate([(t / 10.0, t * 1000.0) for t in range(200)])
-    assert r["ok"] is False and r["reason"] == "implausible-skew"
+    assert r["ok"] is False and r["reason"] == "implausible-skew" and r["n"] == 200
     assert abs(r["slope_ppm"]) > co.MAX_PPM
 
 
@@ -284,6 +284,21 @@ def test_the_floor_is_the_resolvability_one_not_the_correction_one():
     assert co.SPAN_MIN_SEC == 3600.0
     assert co.estimate(_plant(400.0, 20.0, n=2000, span=2400.0))["skew_quotable"] is False
     assert co.estimate(_plant(400.0, 20.0, n=3000, span=3700.0))["skew_quotable"] is True
+
+
+def test_a_rate_that_the_two_estimators_do_not_agree_on_is_NOT_quotable():
+    """The span alone says that a rate is resolvable, not that it is the clock's. One early last point
+    tilts the envelope by 17 ppm over 8 h and a 2 s step tilts it by 139, and the offsets disagree in
+    both. The rate stays readable as `slope_ppm`; only the flag refuses."""
+    clean = _plant(100.0, 20.0, jitter_ms=5.0)
+    assert co.estimate(clean)["skew_quotable"] is True
+    early = clean[:-1] + [(clean[-1][0], clean[-1][1] - 500.0)]
+    step = [(t, d + (2000.0 if i >= len(clean) // 2 else 0.0)) for i, (t, d) in enumerate(clean)]
+    for pts, wrong_by in ((early, 17.4), (step, 139.0)):
+        r = co.estimate(pts)
+        assert r["span_sec"] >= co.SPAN_MIN_SEC and r["certified"] is False, r
+        assert abs(r["slope_ppm"] - 20.0) == pytest.approx(wrong_by, abs=1.0), r
+        assert r["skew_quotable"] is False, r
 
 
 # ─── the pieces, directly ───────────────────────────────────────────────────────────────────────
