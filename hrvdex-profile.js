@@ -19,86 +19,69 @@ const PROFILE_KEYS = ['prof_age', 'prof_sex', 'prof_weight', 'prof_height', 'pro
 // persistence backend changes. `_hrvLoading` suppresses persistence during load
 // so merely opening HRVDex never writes its HTML defaults into the shared record.
 let _hrvLoading = false;
+let _hrvProfileSig = null; // the profile that the derived columns were last computed over
 const DXP = () => window.DexProfile;
 
 // ══════════════════════════════════════════════════════════════════
 // INFER PROFILE FROM LOADED DATA
 // ══════════════════════════════════════════════════════════════════
 
-function inferFromData() {
-  if (!allRows || allRows.length < 3) return;
-
-  const morningRows = allRows.filter((r) => r._date.getUTCHours() < 10);
-  const useRows = morningRows.length >= 3 ? morningRows : allRows;
-
-  // Resting HR: median of morning readings
-  const hrs = useRows
+/* The resting heart rate that a set of rows carries, and the VO₂ estimate over it.
+   A resting heart rate needs a reading at rest: a morning reading, or an all-night record. The median
+   of any other readings used to print as "Resting HR", so four afternoon rows at 95 bpm stored a
+   resting heart rate of 95 (board #23031, item 7). Fewer than three such rows give null.
+   The order for the estimate is the wearer's entry, then these rows, then the stored detected value.
+   The stored value came first before, so each file took the heart rate of the file before it
+   (item 3). `prefillFrom` keeps the newest recording, and this order agrees with that. */
+function _hrvRestInfer(rows) {
+  const { _hrvIsAllNight } = window.HRVDex._bare;
+  const hrs = rows
+    .filter((r) => _hrvIsAllNight(r) || (r._date && r._date.getUTCHours() < 10))
     .map((r) => r._hr)
     .filter((v) => v > 30 && v < 120)
     .sort((a, b) => a - b);
-  /* §∅ — NO PLAUSIBLE HR READING IS NOT A RESTING HR OF 60. `hrs` is already filtered to
-     30 < v < 120, so an empty list means this dataset carries no usable heart rate at all — and the
-     fallback invented one, which a banner headed "Auto-detected from your data" then displayed as
-     detected. The HR-range line one row below already does this correctly (`hrs.length ? … : '?–?'`).
-     It does not stop at the display: `restingHR` is the denominator of the Uth-Sørensen VO₂ estimate
-     below, and BOTH are handed to `DXP().prefillFrom(…)`, which PERSISTS them into the shared
-     detected tier — so a fabricated 60 became a stored profile fact other nodes resolve against.
-     `prefillFrom` already skips null (`if (detected[k] != null)`), so refusing here needs no change
-     there; it gives that guard back the absence it was written for. */
-  const restingHR = hrs.length ? hrs[Math.floor(hrs.length / 2)] : null;
+  const restingHR = hrs.length >= 3 ? hrs[Math.floor(hrs.length / 2)] : null;
+
+  const p = getProfile();
+  // `ageKnown` false means a population age. The estimate then never reaches the shared record.
+  const _ageKnown = p.ageKnown === true;
+  const tanaka = 208 - 0.7 * (_ageKnown && p.age > 0 ? p.age : 40);
+  const stored = p.hrrest_manual > 0 ? p.hrrest_manual : null;
+  const rest = p.hrrest_entered > 0 ? p.hrrest_entered : restingHR != null ? restingHR : stored;
+  /* §∅ — `null + 45` is 45, so an absent resting HR would wave through any manual HRmax over 45. */
+  const hrmaxUsed = p.hrmax_manual >= 140 && rest != null && p.hrmax_manual > rest + 45 ? p.hrmax_manual : tanaka;
+  // §∅ — an ABSENT elevation corrects nothing, so the factor is 1. It mirrors `_altFR` in hrvdex-dsp.js.
+  const altF = p.elev == null || !isFinite(p.elev) || p.elev <= 1500 ? 1 : Math.max(0.55, 1 - ((p.elev - 1500) / 300) * 0.01);
+  /* §∅ — Uth-Sørensen divides by the resting HR. With none, the quotient is undefined. Refuse. */
+  const vo2Est = rest > 0 ? Math.round(15.3 * (hrmaxUsed / rest) * altF * 10) / 10 : null;
+  return { hrs, restingHR, vo2Est, vo2OnDefaultAge: _vo2RestsOnDefaultAge(_ageKnown, hrmaxUsed, tanaka) };
+}
+
+function inferFromData() {
+  if (!allRows || allRows.length < 3) return;
+
+  // What the page shows reads every row. What the shared profile keeps reads the measured rows only.
+  const seen = _hrvRestInfer(allRows);
+  const { restingHR, vo2Est } = seen;
 
   // Max HR observed in ALL rows (lower bound for HRmax)
   const _hrAll = allRows.map((r) => r._hr).filter((v) => v > 0);
   /* ∅ — NO USABLE HEART RATE MEANS NO OBSERVED MAXIMUM. The `: 0` arm printed "Max HR observed:
      0 bpm" under a banner headed "Auto-detected from your data", so a dataset carrying no heart rate at
-     all reported a measured maximum of zero. The resting-HR line four rows above already refuses. */
+     all reported a measured maximum of zero. */
   const hrMax = _hrAll.length ? Math.max(..._hrAll) : null;
 
-  // ANS AGE composite REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴): a population
-  // age-regression presented as a personal “autonomic age” — indefensible framing, no
-  // validation. Age is no longer inferred from HRV. VO₂ (a kept research metric) uses the
-  // user's chronological age, falling back to a neutral population default ONLY if unset
-  // (clearly not derived from your data — never written to identity).
-  const _DEFAULT_AGE = 40;
-
-  // C2: SDNN (ms) → age. ~80ms≈44yr · ~50ms≈58yr (HRVDex legacy formula)
-  function _ageSDNN(ms) {
-    return null;
-  } // ANS-age helper retired 2026-06-23 (unused; kept as null stub)
-
-  // ANS-age per-row aggregation REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
+  // ANS AGE composite REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴): age is not inferred from HRV.
   renderANSAgeCard();
 
-  // VO2max estimate using current age from profile (or ANS age if profile age unset).
-  // Route through the cascade (getProfile→DexProfile) — never read the removed #prof_age
-  // DOM input directly (PROFILE-DOM-READ-AUDIT §1/§2: it resolves to null under the panel).
-  const _pp = getProfile();
-  const _ageKnown = _pp.ageKnown === true;
-  const currentAge = _ageKnown && _pp.age > 0 ? _pp.age : _DEFAULT_AGE;
-  const _tanaka = 208 - 0.7 * currentAge;
-  // resting HR: manual override else median morning HR; HRmax guard against implausible entry
-  const _hrRestV = _pp.hrrest_manual > 0 ? _pp.hrrest_manual : restingHR;
-  /* §∅ — the HRmax plausibility guard compares against the resting HR, and `null + 45` is 45, so an
-     absent resting HR would have waved through any manual HRmax over 45. Guarded explicitly. */
-  const _hrmaxV = _pp.hrmax_manual > 0 && _pp.hrmax_manual >= 140 && _hrRestV != null && _pp.hrmax_manual > _hrRestV + 45 ? _pp.hrmax_manual : _tanaka;
-  /* §∅ — an ABSENT elevation corrects nothing, so the factor is 1. `null <= 1500` is also true, so
-     this line answered 1 before as well, by a coercion of null to 0 rather than by a rule. The guard
-     says the rule, and it mirrors `hrvdex-dsp.js` `_altFR`. */
-  const _altF = _pp.elev == null || !isFinite(_pp.elev) ? 1 : _pp.elev <= 1500 ? 1 : Math.max(0.55, 1 - ((_pp.elev - 1500) / 300) * 0.01);
-  /* §∅ — Uth-Sørensen divides by the resting HR. With none measured the quotient is not large, it is
-     UNDEFINED — `_hrmaxV / null` is Infinity, and rounding it yields Infinity, not a VO₂. Refuse. */
-  const vo2Est = _hrRestV > 0 ? Math.round(15.3 * (_hrmaxV / _hrRestV) * _altF * 10) / 10 : null; // Uth-Sørensen + altitude
-  const _vo2OnDefaultAge = _vo2RestsOnDefaultAge(_ageKnown, _hrmaxV, _tanaka);
-
-  // HRV→BP derivation REMOVED 2026-06-22 (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴 — same
-  // class as the PulseDex SBP/DBP leak just removed): cuffless BP from HRV has no
-  // validity. prof_sbp / prof_dbp remain USER-ENTERED cuff values (legitimate inputs
-  // to MAP/BAP); they are no longer auto-filled from HRV nor labelled as a projection.
-  // Detected physiology → shared DETECTED tier (cross-node handoff). ANS-age is a retired
-  // heuristic and is DELIBERATELY never written to identity (chronological age stays user/pop).
+  // HRV→BP derivation REMOVED 2026-06-22 (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴): prof_sbp / prof_dbp
+  // remain USER-ENTERED cuff values, and they are never filled from HRV.
+  // Detected physiology → shared DETECTED tier (cross-node handoff). A generated row is not the
+  // wearer, so it writes nothing there (board #23041, item 4). `prefillFrom` skips a null.
   if (DXP()) {
+    const own = allRows.some((r) => r._synthetic === true) ? _hrvRestInfer(allRows.filter((r) => r._synthetic !== true)) : seen;
     try {
-      DXP().prefillFrom({ hrRest: restingHR, vo2: _vo2OnDefaultAge ? null : vo2Est });
+      DXP().prefillFrom({ hrRest: own.restingHR, vo2: own.vo2OnDefaultAge ? null : own.vo2Est });
     } catch {}
   }
   /* ⚠️ NO READER — measured 2026-09-05, repo-wide: `_projVO2` occurs at exactly three sites and all
@@ -121,7 +104,7 @@ function inferFromData() {
      null is unmeasurable, 0 is measured-and-zero, and reduced coverage ANNOTATES (owner ruling
      2026-09-17) by naming the dated count beside the span. */
   const _span = hrvDaySpan(allRows);
-  const morningPct = allRows.length ? Math.round((morningRows.length / allRows.length) * 100) : 0;
+  const morningPct = allRows.length ? Math.round((allRows.filter((r) => r._date && r._date.getUTCHours() < 10).length / allRows.length) * 100) : 0;
 
   // ── Populate fields (only if not already user-modified) ────────────
   function setIfEmpty(id, val, isEstimate) {
@@ -136,10 +119,7 @@ function inferFromData() {
   }
 
   // Fields we CAN infer (BP intentionally NOT inferred — see HRV→BP removal above)
-  /* ∅ — the same estimate also prefills the VO2 GROUND-TRUTH field, which is the second surface of
-     the one row: an estimate that rests on an invented age would sit in a field whose name claims a
-     measurement. Skipping the call leaves the field at its documented '0' auto value. */
-  if (!_vo2OnDefaultAge) setIfEmpty('prof_vo2gt', vo2Est, true);
+  // The VO₂ ground truth is a test result that the wearer enters. No estimate fills it.
   setIfEmpty('prof_hrmax', 0, false); // keep 0 = auto (use Tanaka)
 
   // Age is NOT auto-filled from HRV anymore (ANS-age removed 2026-06-23,
@@ -151,14 +131,16 @@ function inferFromData() {
   // Show inference summary banner
   const banner = document.getElementById('inferBanner');
   if (banner) {
+    const ev = (label) => (window.HrvRegistry ? window.HrvRegistry.badgeForLabel('Resting HR') + ' ' : '') + label;
+    const restN = seen.hrs.length + ' morning or all-night reading' + (seen.hrs.length === 1 ? '' : 's') + (restingHR == null ? ', 3 needed' : '');
     banner.innerHTML = [
       '🔍 <strong>Auto-detected from your data</strong> &nbsp;·&nbsp;',
       hrvSpanPhrase(allRows.length, _span),
       ' &nbsp;·&nbsp; ' + morningPct + '% morning',
-      ' &nbsp;·&nbsp; Resting HR: <strong>' + (restingHR != null ? restingHR + ' bpm' : 'not detected') + '</strong>',
-      ' &nbsp;·&nbsp; HR range: <strong>' + (hrs.length ? Math.min(...hrs) + '–' + Math.max(...hrs) : '?–?') + ' bpm</strong>',
-      ' &nbsp;·&nbsp; Max HR observed: <strong>' + (hrMax != null ? hrMax + ' bpm' : 'not detected') + '</strong>',
-      ' &nbsp;·&nbsp; <span style="color:var(--yellow)">🟡 Yellow = auto-estimated from HRV · Override with your real values</span>'
+      ' &nbsp;·&nbsp; ' + ev('Resting HR: ') + '<strong>' + (restingHR != null ? restingHR + ' bpm' : 'not detected') + '</strong> (' + restN + ')',
+      seen.hrs.length ? ' &nbsp;·&nbsp; ' + ev('Range of these: ') + '<strong>' + seen.hrs[0] + '–' + seen.hrs[seen.hrs.length - 1] + ' bpm</strong>' : '',
+      ' &nbsp;·&nbsp; ' + ev('Max HR observed: ') + '<strong>' + (hrMax != null ? hrMax + ' bpm' : 'not detected') + '</strong> (n ' + _hrAll.length + ')',
+      ' &nbsp;·&nbsp; Enter your own values in the profile to replace these'
     ].join('');
     banner.style.display = 'block';
   }
@@ -245,6 +227,7 @@ function _profDerivable(k) {
   const kn = (f) => (k && k[f]) === true;
   return {
     age: kn('ageKnown'),
+    sex: kn('sexKnown'),
     weight: kn('weightKnown'),
     height: kn('heightKnown'),
     bp: kn('sbpKnown') && kn('dbpKnown')
@@ -292,6 +275,8 @@ function getProfile() {
          tell the two apart. This flag reports which it got. ABSENCE-SURVEY row 0db08d540800. */
       ageKnown: _entered('age'),
       sex: p.sex === 'F' ? 'F' : 'M',
+      // An unset sex resolves to 'M', and only its origin tells that apart from an entered one.
+      sexKnown: DXP().resolve('sex').origin === 'you',
       weight: n(p.weight, 75),
       height: n(p.height, 175),
       sbp: n(p.sbp, 120),
@@ -301,8 +286,11 @@ function getProfile() {
       heightKnown: _entered('height'),
       sbpKnown: _entered('sbp'),
       dbpKnown: _entered('dbp'),
-      vo2gt: detOr0('vo2'),
+      /* A GROUND TRUTH IS ENTERED, NEVER DETECTED. The detected VO₂ is this app's own estimate, and it
+         drew the "VO₂ Ground Truth" line and the delta against itself (board #23031, item 2). */
+      vo2gt: Math.max(0, n(man.vo2, 0)),
       hrmax_manual: n(man.hrMax, 0) > 0 ? n(man.hrMax, 0) : 0,
+      hrrest_entered: Math.max(0, n(man.hrRest, 0)),
       hrrest_manual: detOr0('hrRest'),
       elev: p.elevation != null && isFinite(n(p.elevation, NaN)) ? n(p.elevation, 0) : null // §∅ — absent ≠ sea level
     };
@@ -316,6 +304,7 @@ function getProfile() {
        the flag guards needs DXP() and is unreachable in this arm. */
     ageKnown: parseFloat(document.getElementById('prof_age')?.value) > 0,
     sex: document.getElementById('prof_sex')?.value || 'M',
+    sexKnown: !!document.getElementById('prof_sex')?.value,
     weight: parseFloat(document.getElementById('prof_weight')?.value) || 75,
     height: parseFloat(document.getElementById('prof_height')?.value) || 175,
     sbp: parseFloat(document.getElementById('prof_sbp')?.value) || 120,
@@ -328,6 +317,7 @@ function getProfile() {
     dbpKnown: parseFloat(document.getElementById('prof_dbp')?.value) > 0,
     vo2gt: parseFloat(document.getElementById('prof_vo2gt')?.value) || 0,
     hrmax_manual: parseFloat(document.getElementById('prof_hrmax')?.value) || 0,
+    hrrest_entered: parseFloat(document.getElementById('prof_hrrest')?.value) || 0,
     hrrest_manual: parseFloat(document.getElementById('prof_hrrest')?.value) || 0,
     /* §∅ — 0 m IS A LEGAL ELEVATION, so `|| 0` writes a sea-level MEASUREMENT for an empty field and
        no consumer can tell the two apart. The DXP arm above already answers `null` here, and the two
@@ -620,8 +610,8 @@ function hrvDerivedRows(p, hrVals) {
         },
         {
           label: 'IBW',
-          value: _dv.height ? ibw.toFixed(1) + ' kg' : '—',
-          formula: _dv.height ? 'Devine: ' + (p.sex === 'M' ? '50' : '45.5') + ' + 2.3·(' + _inch + 'in−60)' : _ab('height')
+          value: _dv.height && _dv.sex ? ibw.toFixed(1) + ' kg' : '—',
+          formula: _dv.height && _dv.sex ? 'Devine: ' + (p.sex === 'M' ? '50' : '45.5') + ' + 2.3·(' + _inch + 'in−60)' : _ab(_dv.height ? 'sex' : 'height')
         },
         {
           label: 'BSA',
@@ -630,8 +620,8 @@ function hrvDerivedRows(p, hrVals) {
         },
         {
           label: 'BMR',
-          value: _dv.height && _dv.weight && _dv.age ? bmr + ' kcal' : '—',
-          formula: _dv.height && _dv.weight && _dv.age ? 'Mifflin: 10·w+6.25·h−5·a' + (p.sex === 'M' ? '+5' : '−161') : _ab('height, weight or age')
+          value: _dv.height && _dv.weight && _dv.age && _dv.sex ? bmr + ' kcal' : '—',
+          formula: _dv.height && _dv.weight && _dv.age ? (_dv.sex ? 'Mifflin: 10·w+6.25·h−5·a' + (p.sex === 'M' ? '+5' : '−161') : _ab('sex')) : _ab('height, weight or age')
         }
       ]
     },
@@ -668,11 +658,16 @@ function hrvDerivedRows(p, hrVals) {
           value: _dv.weight ? vo2_abs : '—',
           formula: p.vo2gt > 0 ? (_dv.weight ? 'VO₂·weight/1000 = ' + p.vo2gt + '·' + p.weight + '/1000' : _ab('weight')) : 'enter VO₂max ground truth'
         },
-        { label: 'VO₂ category', value: _dv.age ? vo2CatStr : '—', formula: _dv.age ? 'ACSM age·sex norms' : _ab('age') },
+        { label: 'VO₂ category', value: _dv.age && _dv.sex ? vo2CatStr : '—', formula: _dv.age ? (_dv.sex ? 'ACSM age·sex norms' : _ab('sex')) : _ab('age') },
         {
           label: 'VO₂ percentile',
-          value: _dv.age && vo2Perc != null ? '~' + vo2Perc + 'th' : '—',
-          formula: _dv.age ? 'Cooper bands (' + (p.age < 30 ? '20s' : p.age < 40 ? '30s' : p.age < 50 ? '40s' : p.age < 60 ? '50s' : '60+') + ' ' + (p.sex === 'M' ? 'M' : 'F') + ')' : _ab('age')
+          value: _dv.age && _dv.sex && vo2Perc != null ? '~' + vo2Perc + 'th' : '—',
+          formula:
+            _dv.age && !_dv.sex
+              ? _ab('sex')
+              : _dv.age
+                ? 'Cooper bands (' + (p.age < 30 ? '20s' : p.age < 40 ? '30s' : p.age < 50 ? '40s' : p.age < 60 ? '50s' : '60+') + ' ' + (p.sex === 'M' ? 'M' : 'F') + ')'
+                : _ab('age')
         }
       ]
     }
@@ -813,9 +808,14 @@ function updateProfile() {
       `<div class="prof-zone-row zone-5"><span class="prof-zone-label">Z5 Max</span><span class="prof-zone-val">${z5_lo}+ bpm</span></div>`;
   }
 
-  // Re-render if data is loaded (profile changed)
-  // Note: computeDerived() is NOT called here — call it explicitly when profile actually changes HRV
+  /* The VO₂ and adaptation-potential columns read the profile, so a changed profile computes them
+     again before the redraw. Without this they kept the old age and blood pressure until the next
+     file load (board #23031, item 5). An unchanged profile computes nothing. */
+  const _sig = JSON.stringify(p);
+  const _changed = _sig !== _hrvProfileSig;
+  _hrvProfileSig = _sig;
   if (typeof allRows !== 'undefined' && allRows.length > 0) {
+    if (_changed) window.HRVDex._bare.computeDerived();
     if (typeof renderANSAgeCard === 'function') renderANSAgeCard();
     rerender();
   }

@@ -1441,8 +1441,9 @@
       /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
          road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
          reason field of its own: the column is a string whose absent form is already '—', and the
-         VO2 reason beside it names the term. */
-      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
+         VO2 reason beside it names the term. The band is also selected by sex, and an unset sex
+         resolves to 'M', so the column refuses that too (board #23031, item 6). */
+      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
       // Delta from user-entered VO2max ground truth
       r.d_vo2_delta = !isNaN(r.d_vo2_hrv) && _p.vo2gt > 0 ? r.d_vo2_hrv - _p.vo2gt : NaN; // NaN when no GT entered
 
@@ -2398,6 +2399,7 @@
     _hrvMergeRows,
     ingestGangliorJSON,
     computeDerived,
+    _hrvIsAllNight,
     mean,
     std,
     pearsonCorr,

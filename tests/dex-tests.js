@@ -92227,7 +92227,10 @@
       var r1 = vo2Row(62);
       T.ok('the estimate is computed again ⇒ Tanaka 173.7, so 15.3 × 173.7/62 = 42.86', near(r1.d_vo2_base, 42.8647), 'got ' + r1.d_vo2_base);
       T.eq('…and it carries no reason', JSON.stringify(r1._vo2Reason), 'null');
-      T.ok('the band is graded again, over an age the wearer gave us', r1.d_vo2_cat !== '—' && typeof r1.d_vo2_cat === 'string', 'got ' + JSON.stringify(r1.d_vo2_cat));
+      T.eq('an entered age with no entered sex gives no band, because the norms are per sex', r1.d_vo2_cat, '—');
+      P.setManual('sex', 'M');
+      r1 = vo2Row(62);
+      T.ok('the band is graded again, over an age and a sex the wearer gave us', r1.d_vo2_cat !== '—' && typeof r1.d_vo2_cat === 'string', 'got ' + JSON.stringify(r1.d_vo2_cat));
 
       /* ── THE LEG A SOURCE PIN CANNOT SEE ───────────────────────────────────────────────────────
          An accepted manual HRmax REPLACES Tanaka, so the estimate rests on nothing we substituted
@@ -92305,16 +92308,16 @@
         (dSrc.match(/_vo2Reason[^\n]*/) || ['no site'])[0]
       );
       T.ok(
-        'the band gate is the WIDER one, and tests the flag alone',
-        /d_vo2_cat\s*=\s*isNaN\(r\.d_vo2_hrv\)\s*\|\|\s*_vo2AgeSub\s*\?\s*'—'/.test(dSrc),
+        'the band gate is the WIDER one, and tests the two flags alone',
+        /d_vo2_cat\s*=\s*isNaN\(r\.d_vo2_hrv\)\s*\|\|\s*_vo2AgeSub\s*\|\|\s*_p\.sexKnown !== true\s*\?\s*'—'/.test(dSrc),
         (dSrc.match(/d_vo2_cat =[^\n]*/) || ['no site'])[0]
       );
       T.ok(
         "the panel's own VO2 rows still refuse on the same fact, so one app gives one answer",
-        /label: 'VO₂ category', value: _dv\.age \?/.test(pSrc),
+        /label: 'VO₂ category', value: _dv\.age && _dv\.sex \?/.test(pSrc),
         'hrvdex-profile.js no longer gates the VO₂ category row on _dv.age'
       );
-      T.ok('and the inference road still withholds a prefill that rests on the default age', /_vo2OnDefaultAge \? null : vo2Est/.test(pSrc), 'hrvdex-profile.js no longer guards the VO₂ prefill');
+      T.ok('and the inference road still withholds a prefill that rests on the default age', /vo2OnDefaultAge \? null : own\.vo2Est/.test(pSrc), 'hrvdex-profile.js no longer guards the VO₂ prefill');
 
       P._setStore(null); // the shared store is read by later groups — put the module's own back
     });
@@ -155377,10 +155380,10 @@
       /* THE PRODUCER, against the source — `inferFromData` is DOM-touching (it reads module-scope
          `allRows` and writes a banner element), so it is not reachable headless. The limit is stated
          rather than worked around. */
-      T.ok('the median refuses when no reading is plausible', /hrs\.length \? hrs\[Math\.floor\(hrs\.length \/ 2\)\] : null/.test(R));
-      T.ok('no `: 60` fallback survives on that line', !/hrs\.length \? hrs\[Math\.floor\(hrs\.length \/ 2\)\] : 60/.test(R));
-      T.ok('the VO₂ estimate refuses without a denominator', /_hrRestV > 0 \? Math\.round\(15\.3/.test(R));
-      T.ok('the HRmax guard will not compare against an absent resting HR', /_hrRestV != null && _pp\.hrmax_manual > _hrRestV \+ 45/.test(R));
+      T.ok('the median refuses when no reading is plausible', /hrs\.length >= 3 \? hrs\[Math\.floor\(hrs\.length \/ 2\)\] : null/.test(R));
+      T.ok('no `: 60` fallback survives on that line', !/hrs\[Math\.floor\(hrs\.length \/ 2\)\] : 60/.test(R));
+      T.ok('the VO₂ estimate refuses without a denominator', /rest > 0 \? Math\.round\(15\.3/.test(R));
+      T.ok('the HRmax guard will not compare against an absent resting HR', /rest != null && p\.hrmax_manual > rest \+ 45/.test(R));
       T.ok('the banner says "not detected" rather than printing a number', /restingHR != null \? restingHR \+ ' bpm' : 'not detected'/.test(R));
 
       /* THE COERCIONS THE GUARDS EXIST FOR, as arithmetic. */
@@ -155587,18 +155590,31 @@
          age-keyed row publishes and the two that also need a VO₂ or a body measurement do not. */
       var ageOnly = panel({ age: 49 }, hrs);
       T.eq(
-        'age entered, nothing else · HRmax publishes, and the VO₂ band cell carries a prompt',
+        'age entered, nothing else · only HRmax publishes, because the VO₂ norms also need a sex',
         JSON.stringify(
           LABELS.filter(function (l) {
             return ageOnly.row(l).value !== '—';
           })
         ),
-        JSON.stringify(['HRmax', 'VO₂ category'])
+        JSON.stringify(['HRmax'])
       );
       T.eq('…HRmax reads the entered age', ageOnly.row('HRmax').value, '174 bpm');
-      T.eq('…and the VO₂ category cell is a PROMPT, not a band', ageOnly.row('VO₂ category').value, '(enter VO₂ GT)');
+      T.eq('…and the VO₂ category names the absent sex', ageOnly.row('VO₂ category').formula, 'no sex entered');
+      T.eq('…with an age and a sex, the VO₂ category cell is a PROMPT, not a band', panel({ age: 49, sex: 'M' }, hrs).row('VO₂ category').value, '(enter VO₂ GT)');
       T.eq('…so no ACSM band was assigned over a ground truth nobody entered', ageOnly.vo2Perc, null);
       T.eq('…and BAP still refuses, because an age alone is not four terms', ageOnly.bapOk, false);
+
+      /* Every entry but the sex. The four rows with a per-sex constant or table refuse, and name it. */
+      var noSex = panel({ age: 49, weight: 80, height: 180, sbp: 118, dbp: 76, vo2: 44 }, hrs);
+      T.eq(
+        'no sex entered · the four per-sex rows refuse and name the sex, and no other row does',
+        JSON.stringify(
+          LABELS.filter(function (l) {
+            return noSex.row(l).value === '—' && noSex.row(l).formula === 'no sex entered';
+          })
+        ),
+        JSON.stringify(['IBW', 'BMR', 'VO₂ category', 'VO₂ percentile'])
+      );
 
       var bpOnly = panel({ sbp: 118, dbp: 76 }, hrs);
       T.eq(
@@ -155618,7 +155634,7 @@
          Every profile term is entered here. The absent input is the data: no loaded row carries a
          heart rate. So the refusal names the measurement rather than an entry field, and it is the
          only row of the eleven that changes. */
-      var noHr = panel({ age: 49, weight: 80, height: 180, sbp: 118, dbp: 76 }, []);
+      var noHr = panel({ age: 49, sex: 'M', weight: 80, height: 180, sbp: 118, dbp: 76 }, []);
       T.eq('no row carries a heart rate, so there is no mean to take', noHr.hrRest, null);
       T.eq('…and the count the caption would print is 0, not the row count', noHr.hrRestN, 0);
       T.eq('BAP · the caption names the MEASUREMENT, not a profile field', noHr.row('BAP (full)').formula, 'no resting HR measured');
@@ -155678,7 +155694,7 @@
         T.eq('no usable heart rate ⇒ the observed maximum is null', hrMaxOf([]), null);
         T.eq('CONTROL · rows carrying heart rate ⇒ the real maximum', hrMaxOf([52, 71, 64]), 71);
       }
-      var b = src.match(/Max HR observed: <strong>' \+ ([^,]+) \+ '<\/strong>'/);
+      var b = src.match(/Max HR observed: '\) \+ '<strong>' \+ (\([^)]+\)) \+ '<\/strong>/);
       T.ok('ANTI-VACUITY · the banner value was extracted', !!b, 'the Max HR banner line moved');
       if (b) {
         var bannerOf = new Function('hrMax', 'return ' + b[1] + ';');
@@ -155749,10 +155765,10 @@
          so each answered 1 before too — by a coercion of null to 0, not by a rule. These legs pin the
          rule AND the numbers, because a guard that moved a shipped number would be a different change. */
       T.eq('both altitude factors in this file state the absent case', (src.match(/\.elev == null \|\| !isFinite\(/g) || []).length, 2);
-      var a = src.match(/const _altF = ([^;]+);/);
-      T.ok('ANTI-VACUITY · the _altF expression was extracted', !!a, 'the const _altF line moved');
+      var a = src.match(/const altF = ([^;]+);/);
+      T.ok('ANTI-VACUITY · the altF expression was extracted', !!a, 'the const altF line moved');
       if (a) {
-        var altOf = new Function('_pp', 'return ' + a[1] + ';');
+        var altOf = new Function('p', 'return ' + a[1] + ';');
         T.eq('an absent elevation corrects nothing, so the factor is 1', altOf({ elev: null }), 1);
         T.eq('CONTROL · sea level answers 1 as well', altOf({ elev: 0 }), 1);
         T.eq('CONTROL · 1500 m answers 1', altOf({ elev: 1500 }), 1);
@@ -155943,9 +155959,9 @@
         'the _entered predicate no longer reads resolve().origin'
       );
       T.ok('the DOM fallback arm reports it too', /ageKnown: parseFloat\(document\.getElementById\('prof_age'\)\?\.value\) > 0/.test(src), 'the DOM arm reports no age marker');
-      T.ok('the consumer reads the marker, never the substituted age', /_pp\.ageKnown === true/.test(src), 'the age default reads as a measurement again');
-      T.ok('the identity write refuses an estimate over a default age', /vo2: _vo2OnDefaultAge \? null : vo2Est/.test(src), 'prefillFrom writes the estimate unguarded');
-      T.ok('the ground-truth field refuses it too, as the second surface of the one row', /if \(!_vo2OnDefaultAge\) setIfEmpty\('prof_vo2gt'/.test(src), 'the vo2gt prefill lost its guard');
+      T.ok('the consumer reads the marker, never the substituted age', /const _ageKnown = p\.ageKnown === true/.test(src), 'the age default reads as a measurement again');
+      T.ok('the identity write refuses an estimate over a default age', /vo2: own\.vo2OnDefaultAge \? null : own\.vo2Est/.test(src), 'prefillFrom writes the estimate unguarded');
+      T.ok('no estimate fills the ground-truth field at all (Tern #23041, item 2)', !/setIfEmpty\('prof_vo2gt'/.test(src), 'an estimate fills the ground-truth field again');
       T.ok('the unguarded identity write is gone', !/prefillFrom\(\{ hrRest: restingHR, vo2: vo2Est \}\)/.test(src), 'the unguarded prefillFrom is back');
     });
 
@@ -156003,7 +156019,7 @@
       T.ok('the DOM fallback arm reports the height too', /heightKnown: parseFloat\(document\.getElementById\('prof_height'\)\?\.value\) > 0/.test(src), 'the DOM arm reports no height marker');
       T.ok('the panel resolves the markers once, before any card', /const _dv = _profDerivable\(p\);/.test(src), 'the panel reads the raw numbers again');
       T.ok('the BMI card refuses without a height and a weight', /_dv\.height && _dv\.weight \? bmi\.toFixed\(1\)/.test(src), 'BMI renders over a population body');
-      T.ok('the ideal-weight card refuses without a height', /_dv\.height \? ibw\.toFixed\(1\)/.test(src), 'the Devine weight renders over a population height');
+      T.ok('the ideal-weight card refuses without a height', /_dv\.height && _dv\.sex \? ibw\.toFixed\(1\)/.test(src), 'the Devine weight renders over a population height');
       T.ok('the pressure cards refuse without both pressures', /_dv\.bp \? map_ \+ ' mmHg'/.test(src), 'MAP renders over a population pressure');
       T.ok('the refusal names the input it waits for', /const _ab = \(what\) => 'no ' \+ what \+ ' entered'/.test(src), 'the refusal text is gone or unnamed');
       T.ok('the unguarded BMI card is gone', !/di\('BMI', bmi\.toFixed/.test(src), 'the unguarded BMI card is back');
@@ -185982,6 +185998,175 @@
             { d: '2026-06-02', t: '07:00:00' }
           ]);
           T.eq('S7-11 · CONTROL: two pairs are still too few', pairText('_stress', '_energy'), 'not enough paired data');
+        }
+
+        /* ── hrvdex-profile.js over the REAL shared record (Tern #23041, items 2 to 7) ──────────
+           The page has no profile fields of its own, so `prof_*` answers null as it does there. Each
+           expected number is worked by hand. Uth-Sørensen is 15.3 × HRmax ÷ resting HR, and Tanaka
+           at 40 years is 180. */
+        var S8 = null;
+        var s8draws = 0;
+        try {
+          S8 = realm(['clock.js', 'kernel-constants.js', 'dex-profile.js', 'metric-registry.js', 'hrvdex-registry.js', 'hrvdex-dsp.js'], {
+            __DEX_NAMESPACED__: true,
+            charts: {}
+          });
+          var s8get = S8.doc.getElementById;
+          S8.doc.getElementById = function (id) {
+            return /^prof_|^profileZones|ansAge/.test(id) ? null : s8get(id);
+          };
+          S8.sb.rerender = function () {
+            s8draws++;
+          };
+          Object.defineProperty(S8.sb, 'allRows', {
+            configurable: true,
+            get: function () {
+              return S8.sb.HRVDex.allRows;
+            }
+          });
+          S8.run(fs.readFileSync(require('path').resolve('hrvdex-profile.js'), 'utf8').replace(/^export /gm, ''));
+        } catch (e) {
+          T.ok('S8 · the shared record, the DSP and the profile file load in one realm', false, String((e && e.stack) || e));
+          S8 = null;
+        }
+        if (S8) {
+          var s8P = S8.sb.DexProfile;
+          S8.sb.HRVDex.setHooks({
+            getProfile: S8.sb.getProfile,
+            calcVo2Cat: S8.sb.calcVo2Cat,
+            setStatus: function () {},
+            setProgress: function () {},
+            inferFromData: S8.sb.inferFromData,
+            renderAll: function () {},
+            rerender: S8.sb.rerender
+          });
+          var s8rows = function (list, synthetic) {
+            var lines = list.map(function (o) {
+              return ['2026-06-0' + o.d, o.t || '07:00:00', 40, 60, 50, o.hr, 1000, 55, 40, 2000, 500, 700, 800, synthetic ? 'true' : ''].join(',');
+            });
+            S8.sb.HRVDex._bare.parseCSV('Date,Time,Stress(HRV),Energy(HRV),HRV Score,Measurement HR,Mean RR,SDNN,rMSSD,Total power,HF,LF,VLF,Synthetic\n' + lines.join('\n'), { replace: true });
+            return S8.sb.HRVDex.allRows;
+          };
+          var s8four = function (hr, t) {
+            return [1, 2, 3, 4].map(function (d) {
+              return { d: d, t: t, hr: hr };
+            });
+          };
+          var s8reset = function (entries) {
+            var m = {};
+            s8P._setStore({
+              getItem: function (k) {
+                return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null;
+              },
+              setItem: function (k, v) {
+                m[k] = String(v);
+              },
+              removeItem: function (k) {
+                delete m[k];
+              }
+            });
+            Object.keys(entries || {}).forEach(function (k) {
+              s8P.setManual(k, entries[k]);
+            });
+          };
+          var s8det = function () {
+            var d = s8P.getRecord().detected || {};
+            return JSON.stringify([d.hrRest == null ? null : d.hrRest, d.vo2 == null ? null : d.vo2]);
+          };
+          var s8text = function (id) {
+            return String(s8get(id).innerHTML)
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/&nbsp;/g, ' ')
+              .replace(/\s+/g, ' ');
+          };
+
+          /* Items 2 and 3: an estimate is never the test result, and the file in hand sets the rate. */
+          s8reset({ age: 40 });
+          var s8a = s8rows(s8four(70));
+          T.eq('S8-3 · ANTI-VACUITY: file A at 70 bpm stores 70 and 15.3 × 180 ÷ 70 = 39.3', s8det(), '[70,39.3]');
+          T.eq('🔴 S8-2 · an estimate is not a VO₂ ground truth', S8.sb.getProfile().vo2gt, 0);
+          T.ok('🔴 S8-2 · and no row has a deviation from one', isNaN(s8a[3].d_vo2_delta), String(s8a[3].d_vo2_delta));
+          s8rows(s8four(50));
+          T.eq('🔴 S8-3 · file B at 50 bpm gives 15.3 × 180 ÷ 50 = 55.1 on its FIRST load', s8det(), '[50,55.1]');
+          s8reset({ age: 40, hrRest: 60, vo2: 44 });
+          var s8e = s8rows(s8four(50));
+          T.eq('S8-3 · an entered resting HR of 60 comes before the file: 15.3 × 180 ÷ 60 = 45.9', JSON.stringify(s8P.getRecord().detected.vo2), '45.9');
+          T.eq('S8-2 · an entered test result is the ground truth', S8.sb.getProfile().vo2gt, 44);
+          T.ok('S8-2 · and the deviation is a number again', isFinite(s8e[3].d_vo2_delta), String(s8e[3].d_vo2_delta));
+
+          /* Item 4: a generated file is not the wearer. */
+          s8reset({ age: 40 });
+          s8P.prefillFrom({ hrRest: 58, vo2: 47.5 });
+          var s8s = s8rows(s8four(88), true);
+          T.ok('S8-4 · ANTI-VACUITY: the rows carry the synthetic flag', s8s.length === 4 && s8s[0]._synthetic === true, String(s8s.length));
+          T.eq('🔴 S8-4 · a synthetic file writes no detected value', s8det(), '[58,47.5]');
+
+          /* Item 5: a changed profile computes the columns again, and an unchanged one does not. */
+          s8reset({ age: 40, sex: 'M', weight: 80, height: 178, sbp: 120, dbp: 80 });
+          var s8c = s8rows(s8four(60));
+          var s8bap = s8c[3].d_bap;
+          T.ok('S8-5 · ANTI-VACUITY: 15.3 × 180 ÷ 60 = 45.9 at 40 years', Math.abs(s8c[3].d_vo2_base - 45.9) < 1e-9, String(s8c[3].d_vo2_base));
+          s8P.setManual('age', 70);
+          s8P.setManual('sbp', 160);
+          var s8n = s8draws;
+          S8.sb.updateProfile();
+          T.ok('🔴 S8-5 · at 70 years the same row reads 15.3 × 159 ÷ 60 = 40.545', Math.abs(S8.sb.HRVDex.allRows[3].d_vo2_base - 40.545) < 1e-9, String(S8.sb.HRVDex.allRows[3].d_vo2_base));
+          T.ok(
+            '🔴 S8-5 · the adaptation potential moves by 0.014 × 30 + 0.014 × 40 = 0.98',
+            Math.abs(S8.sb.HRVDex.allRows[3].d_bap - s8bap - 0.98) < 1e-9,
+            s8bap + ' → ' + S8.sb.HRVDex.allRows[3].d_bap
+          );
+          T.eq('S8-5 · and the page draws once', s8draws - s8n, 1);
+          S8.sb.HRVDex.allRows[3].d_vo2_base = -1;
+          S8.sb.updateProfile();
+          T.eq('S8-5 · an unchanged profile computes nothing', S8.sb.HRVDex.allRows[3].d_vo2_base, -1);
+
+          /* Item 6: the ACSM norms are per sex. The same 38 is Fair for a man and Excellent for a woman. */
+          s8reset({ age: 40 });
+          T.eq('🔴 S8-6 · no entered sex gives no category', s8rows(s8four(72))[3].d_vo2_cat, '—');
+          s8reset({ age: 40, sex: 'M' });
+          var s8m = s8rows(s8four(72))[3].d_vo2_cat;
+          s8reset({ age: 40, sex: 'F' });
+          var s8f = s8rows(s8four(72))[3].d_vo2_cat;
+          T.ok('S8-6 · CONTROL: each entered sex gives a category, and the two differ', s8m !== '—' && s8f !== '—' && s8m !== s8f, s8m + ' / ' + s8f);
+          var s8panel = s8text('profileDerived');
+          T.ok('S8-6 · ANTI-VACUITY: the derived panel draws', s8panel.indexOf('VO₂ category') >= 0, s8panel.slice(0, 200));
+
+          /* Item 7: a resting heart rate needs a reading at rest. */
+          s8reset({ age: 40 });
+          s8rows(s8four(95, '15:00:00'));
+          T.ok(
+            '🔴 S8-7 · four afternoon readings at 95 bpm are not a resting HR',
+            /Resting HR: not detected \(0 morning or all-night readings, 3 needed\)/.test(s8text('inferBanner')),
+            s8text('inferBanner')
+          );
+          T.eq('🔴 S8-7 · and nothing is stored', s8det(), '[null,null]');
+          s8rows([
+            { d: 1, hr: 55 },
+            { d: 2, hr: 57 },
+            { d: 3, t: '15:00:00', hr: 95 }
+          ]);
+          T.ok('S8-7 · two morning readings are too few', /not detected \(2 morning or all-night readings, 3 needed\)/.test(s8text('inferBanner')), s8text('inferBanner'));
+          s8rows([
+            { d: 1, hr: 55 },
+            { d: 2, hr: 57 },
+            { d: 3, hr: 61 },
+            { d: 4, t: '15:00:00', hr: 95 }
+          ]);
+          var s8b = s8text('inferBanner');
+          T.ok('S8-7 · three give their median and their own range', /Resting HR: 57 bpm \(3 morning or all-night readings\)/.test(s8b) && s8b.indexOf('55–61 bpm') >= 0, s8b);
+          T.ok('S8-7 · the maximum reads all four rows', /Max HR observed: 95 bpm \(n 4\)/.test(s8b), s8b);
+          T.eq('S8-7 · each heart rate of the banner has its badge', (String(s8get('inferBanner').innerHTML).match(/class="ev /g) || []).length, 3);
+          var s8r = s8rows([
+            { d: 1, t: '22:00:00', hr: 55 },
+            { d: 2, t: '22:00:00', hr: 57 },
+            { d: 3, t: '22:00:00', hr: 61 }
+          ]);
+          T.ok('S8-7 · CONTROL: three evening readings give none', /not detected/.test(s8text('inferBanner')), s8text('inferBanner'));
+          s8r.forEach(function (r) {
+            r._spanMin = 480;
+          });
+          T.eq('S8-7 · a record of the whole night is a reading at rest at any start hour', S8.sb._hrvRestInfer(s8r).restingHR, 57);
         }
 
         /* ── pulsedex-render.js ── R1 (_ansPct) · R2 · R3 · R6 · R8 (renderTable rows) · R7 (reRender) */

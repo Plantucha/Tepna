@@ -1315,7 +1315,7 @@ body.light .topbar::after{ opacity:.25; }
       <strong style="color:var(--blue)">Method:</strong> Uth-Sørensen (2004) — 15.3 × (HRmax/HRrest), HRmax = Tanaka formula (208 − 0.7×age), altitude-corrected above 1500 m.
       <strong style="color:var(--cyan)">HRV-adjusted</strong> = base × rMSSD ln-modifier (±8% band). Enter your VO₂max ground truth in the User Profile to anchor the delta chart.
       <strong style="color:var(--yellow)">Accuracy: ±4–5 ml/kg/min SEE</strong> — use for trend direction, not exact value.
-      Categories follow ACSM age- and sex-adjusted norms.
+      Categories follow ACSM age- and sex-adjusted norms, so a category needs your age and your sex in the profile.
     </div>
     <div class="chart-grid">
       <div class="chart-card">
@@ -1325,7 +1325,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>VO₂max Delta from Ground Truth</h4>
-        <p>Daily deviation from profile VO₂max. ⚠ If GT was auto-inferred (not from a real test), this chart shows daily HR+rMSSD variation vs your median — not deviation from a true VO₂max measurement.</p>
+        <p>Daily deviation from the VO₂max test result that you enter in the profile. With no entry, this chart has no points.</p>
         <canvas id="ch_vo2_delta"></canvas>
       </div>
       <div class="chart-card">
