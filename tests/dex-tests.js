@@ -4801,6 +4801,29 @@
         ).low,
         false
       );
+      /* A swing under much beat noise (Lark #21067, Tern #21070). The noise changes the sign of enough pairs that
+         the old rule stays in some records, and those get the mark. This is the safe side: a true swing reads as
+         doubtful, and no value changes silently. The leg states the behaviour. It does not call it correct. */
+      var noisySwing = function (sd) {
+        for (var seed = 1, low = 0, atOld = 0; seed <= 200; seed++) {
+          var t = 0,
+            z = random(100, seed, Number),
+            v = z.map(function (x) {
+              var rr = 1000 + 250 * Math.sin(0.2 * Math.PI * t) + sd * x;
+              t += rr / 1000;
+              return rr;
+            }),
+            k = mk(v);
+          if (!D.hrvConfidence(100, k.correctionRate).low) continue;
+          low++;
+          if (k.nEctopyCorrected === _jumpOld20(v)) atOld++;
+        }
+        return { low: low, atOld: atOld };
+      };
+      var loud = noisySwing(80);
+      T.ok('KNOWN LIMIT · beat noise of 80 ms on that swing marks some of 200 records, and fewer than 15 %', loud.low > 0 && loud.low < 30, JSON.stringify(loud));
+      T.eq('…and the old rule stays in each marked record', loud.atOld, loud.low);
+      T.eq('CONTROL · beat noise of 40 ms marks none of 200', noisySwing(40).low, 0);
       /* The rule counts signs, so a few large early beats do not decide for the record (Tern #20634). */
       [1, 2, 3, 4, 5].forEach(function (seed) {
         var g = _jumpRng(seed),
