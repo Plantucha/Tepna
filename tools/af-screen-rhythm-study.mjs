@@ -732,7 +732,15 @@ function runStudy(dirs, { smoke = 0, log = () => {} } = {}) {
         continue;
       }
       const t0 = Date.now();
-      const head = parseHea(rec.heaText);
+      /* A header that the parser cannot read refuses its own record by name, and the study reads on. */
+      let head;
+      try {
+        head = parseHea(rec.heaText);
+      } catch (e) {
+        refused.push({ arm: 'P', record: set + '/' + id, why: e.message });
+        log(set + '/' + id + ': arm P refused: ' + e.message);
+        continue;
+      }
       const sig = readDat(readFileSync(rec.datPath), head.nsig, head.signals[0].format)[0];
       const int16 = toMicrovolts(sig, head.signals[0], rec.last + Math.round(rec.fs));
       const run = runPipeline(ctx, box, int16, rec.fs);

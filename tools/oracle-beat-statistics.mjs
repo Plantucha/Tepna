@@ -256,7 +256,7 @@ const median = (v) => {
 };
 const round = (x, d) => (x === null ? null : +x.toFixed(d));
 
-export function judge(records, { eligible = records.length, evidence = [TOOL], at = undefined } = {}) {
+export function judge(records, { eligible = records.length, refused = [], evidence = [TOOL], at = undefined } = {}) {
   const bad = records.filter((r) => r.rows.some((x) => !x.ok)),
     figures = Object.fromEntries(FIGURES.map((k) => [k, { records: 0, compared: 0, different: 0, medianDifference: [] }]));
   for (const r of records)
@@ -273,7 +273,8 @@ export function judge(records, { eligible = records.length, evidence = [TOOL], a
   const thin = Object.entries(figures)
     .filter(([, f]) => f.compared < MIN_RECORDS)
     .map(([k, f]) => `${k} on ${f.compared}`);
-  const status = !records.length ? 'NOT_RUN' : bad.length ? 'FAIL' : thin.length ? 'UNDERPOWERED' : 'PASS';
+  const status = !records.length ? 'NOT_RUN' : bad.length ? 'FAIL' : thin.length ? 'UNDERPOWERED' : refused.length ? 'UNKNOWN' : 'PASS';
+  const unread = refused.length ? `; ${refused.length} record(s) refused: ${refused.map((x) => `${x.record} (${x.why})`).join(', ')}` : '';
   const wrong = Object.entries(figures)
     .filter(([, f]) => f.different)
     .map(([k, f]) => `${k} on ${f.different}`);
@@ -293,9 +294,10 @@ export function judge(records, { eligible = records.length, evidence = [TOOL], a
           cap: { records: caps.length, medianDifference: round(median(caps), 3), smallest: caps.length ? round(Math.min(...caps), 3) : null, largest: caps.length ? round(Math.max(...caps), 3) : null }
         },
     reason: {
-      NOT_RUN: 'no record gave an unbroken stretch of normal beats',
-      FAIL: `${bad.length} of ${records.length} record(s) differ: ${wrong.join(', ')}`,
-      UNDERPOWERED: `${records.length} record(s) read, and ${MIN_RECORDS} are the least this tool judges for each figure: ${thin.join(', ')}`,
+      NOT_RUN: 'no record gave an unbroken stretch of normal beats' + unread,
+      FAIL: `${bad.length} of ${records.length} record(s) differ: ${wrong.join(', ')}${unread}`,
+      UNDERPOWERED: `${records.length} record(s) read, and ${MIN_RECORDS} are the least this tool judges for each figure: ${thin.join(', ')}${unread}`,
+      UNKNOWN: 'each record that was read agrees' + unread,
       PASS: null
     }[status],
     evidence,
@@ -309,13 +311,22 @@ export function readRecords(dir, ann, nodes) {
     .filter((f) => f.endsWith('.' + ann) && existsSync(join(dir, f.slice(0, -ann.length) + 'hea')))
     .map((f) => f.slice(0, -ann.length - 1))
     .sort();
-  const records = [];
+  const records = [],
+    refused = [];
   for (const n of names) {
-    const h = parseHea(readFileSync(join(dir, n + '.hea'), 'utf8'));
+    /* One header that the parser cannot read refuses its own record by name. The other records still count,
+       and `judge` then gives no PASS, because a named record is unread. */
+    let h;
+    try {
+      h = parseHea(readFileSync(join(dir, n + '.hea'), 'utf8'));
+    } catch (e) {
+      refused.push({ record: n, why: e.message });
+      continue;
+    }
     const r = compareRecord(n, normalStretches(readAtr(readFileSync(join(dir, n + '.' + ann))), h.fs), h.fs, nodes);
     if (r) records.push(r);
   }
-  return { names, records };
+  return { names, records, refused };
 }
 
 /* ── the selftest ────────────────────────────────────────────────────────────────────────────── */
@@ -448,8 +459,8 @@ function main(argv) {
     console.error('oracle-beat-statistics: give --dir <a directory of WFDB records with beat annotations>');
     return 2;
   }
-  const { names, records } = readRecords(dir, opt('--ann', 'atr'), loadNodes(opt('--modules', ROOT))),
-    verdict = judge(records, { eligible: names.length, evidence: [TOOL, ...records.map((r) => 'record ' + r.name)] });
+  const { names, records, refused } = readRecords(dir, opt('--ann', 'atr'), loadNodes(opt('--modules', ROOT))),
+    verdict = judge(records, { eligible: names.length, refused, evidence: [TOOL, ...records.map((r) => 'record ' + r.name)] });
   if (argv.includes('--json')) console.log(JSON.stringify(verdict));
   else {
     const r = verdict.result;
