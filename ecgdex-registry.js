@@ -28,9 +28,9 @@
 
   var ECG_REGISTRY = {
     /* ── VALIDATED — established, externally validated DERIVED metrics ──────── */
-    rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
+    rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV over the analysis window (Task Force 1996)' },
-    lnRMSSD: { label: 'ln rMSSD', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Log-RMSSD — readiness-friendly parasympathetic HRV scale' },
+    lnRMSSD: { label: 'ln rMSSD', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Log-RMSSD — parasympathetic HRV on a log scale' },
     qtc: { label: 'QTc', unit: 'ms', goodDirection: 'down', depth: 'advanced', evidence: 'experimental', cite: 'Rate-corrected QT (Bazett); the QT under it has no test against expert marks yet' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-term HRV (≈ RMSSD/√2)' },
     sd2: {
@@ -362,7 +362,14 @@
       evidence: 'experimental',
       cite: 'Modified moving average over the ST-T window of one wearable lead — directional only, not diagnostic'
     },
-    hrvStability: { label: 'HRV Stability', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Overnight ln-RMSSD stability slope — ECGDex composite' },
+    hrvStability: {
+      label: 'HRV Stability',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Overnight slope of the 30-min spread (SD) of ln-RMSSD — a falling spread is the favourable side; ECGDex composite'
+    },
     rsaEfficiency: { label: 'RSA Efficiency', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Inspiratory:expiratory HR ratio — cardiorespiratory composite' },
 
     /* ── MEASURED — raw beat statistics / direct morphology & ectopy ───────── */
@@ -386,6 +393,14 @@
     medianRR: { label: 'Median RR', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: '50th-percentile NN interval — direct' },
     minRR: { label: 'Min RR', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Shortest NN (post-clean) — direct' },
     maxRR: { label: 'Max RR', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Longest NN (post-clean) — direct' },
+    longestRR: {
+      label: 'Longest interval',
+      unit: 'ms',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'measured',
+      cite: 'Longest single R-R interval over 2000 ms, as measured, before the clean series repairs it — direct. A pause, a missed beat or a short loss of contact gives the same interval'
+    },
     nn50: { label: 'NN50', unit: 'count', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Pairs with |ΔNN| > 50 ms — direct count' },
     cv: { label: 'CV', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Coefficient of variation (SDNN/MeanRR) — direct ratio' },
     qrsDur: {
@@ -673,7 +688,6 @@
     /* ANS Age REMOVED 2026-06-21 (external-review WP-A). VO₂ + HR-derived sleep
      staging DEMOTED to research depth (never hero/KPI): cardiorespiratory
      staging is not EEG-validated. See DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
-    hrvScore: { label: 'HRV Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'heuristic', cite: 'Autonomic-readiness composite (rMSSD-calibrated) — directional only' },
     restingHR: { label: 'Resting HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'heuristic', cite: 'Nocturnal-floor resting-HR estimate — population-anchored' },
     expRmssd: { label: 'Expected rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'heuristic', cite: 'Age-typical rMSSD for comparison — population norm' },
     vo2base: { label: 'VO₂max base', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Uth–Sørensen HRmax/HRrest estimate — population proxy, not CPET' },
@@ -796,6 +810,7 @@
     'median rr': 'medianRR',
     'min rr': 'minRR',
     'max rr': 'maxRR',
+    'longest interval': 'longestRR',
     nn50: 'nn50',
     cv: 'cv',
     'qrs duration': 'qrsDur',
@@ -878,7 +893,6 @@
     'bσ(ln rmssd)': 'sigmaLnRmssd',
     'bs²(ln rmssd)': 'varLnRmssd',
     'surge escalation': 'surgeEsc',
-    'hrv score': 'hrvScore',
     'resting hr': 'restingHR',
     'rest hr': 'restingHR',
     'expected rmssd': 'expRmssd',

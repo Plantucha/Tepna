@@ -1223,11 +1223,19 @@ import { PPGUI } from './ppgdex-render.js';
         chip('pulse_morphology_shift', 'warn') +
         chip('contact_loss', 'bad')
       : '<span class="g-chip ok">no events — clean window</span>';
+    /* A file with no clock holds each event's distance from its first sample, so the row prints that
+       and not the word `null` (JAY-ECG-2, the PpgDex twin). */
+    const elapsed = (s) => {
+      const n = Math.round(s),
+        p = (x) => String(x).padStart(2, '0');
+      return '+' + (n >= 3600 ? Math.floor(n / 3600) + ':' + p(Math.floor(n / 60) % 60) : Math.floor(n / 60)) + ':' + p(n % 60);
+    };
+    const evTime = (e) => (e.t != null ? e.t : Number.isFinite(e._sec) ? elapsed(e._sec) : '—');
     const rows = ev
       .slice(0, 60)
       .map(
         (e) =>
-          `<tr><td class="mono">${e.t}</td><td>${e.impulse}</td><td class="mono">${e.conf}</td><td class="mono dim">${
+          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse}</td><td class="mono">${e.conf}</td><td class="mono dim">${
             e.meta
               ? Object.entries(e.meta)
                   .map(([k, val]) => k + ':' + val)

@@ -112,8 +112,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "efa8828732bc",
-        "computeHash": "2ea3b831298c"
+        "manifestHash": "8d9a39a923ac",
+        "computeHash": "01bdff32b056"
       },
       "evidence": {
         "envelopeRef": null,
@@ -142,8 +142,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "efa8828732bc",
-        "computeHash": "2ea3b831298c"
+        "manifestHash": "8d9a39a923ac",
+        "computeHash": "01bdff32b056"
       },
       "evidence": {
         "envelopeRef": null,
@@ -669,7 +669,7 @@
     "cvhrIndex": null,
     "cvhrEvents": 0,
     "cvhrReason": "beats 32 < 60",
-    "cvhrMethod": "CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)",
+    "cvhrMethod": "CVHR events/h from finger PPI NN (rise of 14–46 s, or a faster rise in a train of 4 or more troughs 25–120 s apart; ports ECGDex detectCVHR)",
     "cvhrTier": "emerging"
   },
   "timeseries": {

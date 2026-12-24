@@ -4823,26 +4823,60 @@
     }
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate (matches ECGDex)
     const events = [];
-    let lastT = -100;
+    /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
+       14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
+       such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
+       only inside a TRAIN: CVHR_TRAIN troughs or more, each 25 to 120 s from the next one (the cycle
+       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train.
+       The 4 troughs and the ratio of 1.5 are our own choice. No source gives them. */
+    const CVHR_TRAIN = 4,
+      CVHR_CYCLE_MIN_S = 25,
+      CVHR_CYCLE_MAX_S = 120,
+      CVHR_CYCLE_RATIO = 1.5;
+    const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
-      if (env[s] < ENV_ON) continue;
-      if (res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4) {
-        let pk = -Infinity,
-          pkAt = -1;
-        for (let u = s + 8; u < Math.min(M, s + 48); u++) {
-          if (res[u] > pk) {
-            pk = res[u];
-            pkAt = u;
-          }
-        }
-        const amp = pk - res[s];
+      if (env[s] < ENV_ON) continue; // not a sustained oscillation → skip (rejects sporadic LF)
+      if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
+      const rise = (from) => {
+        let pkAt = -1;
+        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
         const period = pkAt - s;
-        if (amp >= 5 && period >= 14 && period <= 46 && s - lastT > 14) {
-          events.push({ sec: s, ampBpm: +amp.toFixed(1), periodSec: period });
-          lastT = s;
-        }
+        return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
+      };
+      const slow = rise(8);
+      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+        dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
+        continue;
       }
+      let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
+      for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
+      const quick = rise(1);
+      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+    }
+    /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
+    let lastT = -100;
+    const kept = [];
+    for (const d of dips) {
+      if (d.fast) continue;
+      if (d.s - lastT > 14) {
+        kept.push(d);
+        lastT = d.s;
+      }
+    }
+    for (const d of dips) if (d.fast && !kept.some((k) => Math.abs(k.s - d.s) <= 14)) kept.push(d);
+    kept.sort((a, b) => a.s - b.s);
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0; // the length of the cycle before
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len < CVHR_CYCLE_MIN_S || len > CVHR_CYCLE_MAX_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      a = b;
     }
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3, ported from ECGDex).
        This divided by the wall span `tEnd`, so sensor DEAD TIME sat in the denominator of a metric
@@ -9525,7 +9559,7 @@
       // 0 confidence and the refusal was erased by its own rounding. `r2n` carries the null out.
       /* API sweep F015 — a stampless record has no wall clock. `t` is null, as ECGDex writes it, and
          the sort keeps the relative second beside each event so the order still holds. */
-      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
+      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, _sec: relSec, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
       _relOf.set(e, relSec);
       ev.push(e);
     }
@@ -11504,7 +11538,7 @@
            condition as `cvhrHours` above and for the same reason — attached only when it applies, so a
            night with an index carries no field it does not need. */
         ...(_cvIdx == null && _cvWhy ? { cvhrReason: _cvWhy } : {}),
-        cvhrMethod: 'CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)',
+        cvhrMethod: 'CVHR events/h from finger PPI NN (rise of 14–46 s, or a faster rise in a train of 4 or more troughs 25–120 s apart; ports ECGDex detectCVHR)',
         cvhrTier: 'emerging'
       };
       /* PER-BEAT INTERVALS ON THE BUS (INTERVAL-SERIES-EXPORT).
