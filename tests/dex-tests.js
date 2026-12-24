@@ -111361,6 +111361,68 @@
     });
 
     /* ── ∅ 255 I2 (Tern batch 255, unit EZ-1) — THE CVHR BEAT FLOOR REFUSES UNDER A NAME ──────────── */
+    group('OxyDex — one ODI-4 band colours each surface of the page', 'oxydex-render · odi4 · band · source · known-answer', function (T) {
+      var R = (env.sources || {})['oxydex-render.js'] || '';
+      if (!R) {
+        T.skip('the ODI-4 surfaces were read', 'oxydex-render.js is not readable in this lane');
+        return;
+      }
+      var slice = function (name) {
+        var at = R.indexOf('\nfunction ' + name + '(');
+        return at < 0 ? '' : R.slice(at, R.indexOf('\n}', at) + 2);
+      };
+      var names = ['_oxyHeadOdi', '_oxyOdiBand', '_oxyOdiInk', 'nzv'];
+      T.ok(
+        'NON-VACUITY · each function sliced',
+        names.every(slice),
+        names
+          .filter(function (n) {
+            return !slice(n);
+          })
+          .join()
+      );
+      var cvAt = R.indexOf('\n  function cv(');
+      var cv = R.slice(cvAt, R.indexOf('\n  }', cvAt) + 4);
+      /* The arguments of the four tiles, run as they stand in the source. */
+      var tile = function (open, night) {
+        var at = R.search(open);
+        if (at < 0) return null;
+        var from = R.indexOf('(', at),
+          depth = 0,
+          to = from;
+        for (var i = from; i < R.length; i++) {
+          if (R[i] === '(') depth++;
+          else if (R[i] === ')' && --depth === 0) {
+            to = i;
+            break;
+          }
+        }
+        return new Function('n', 'recent', 'oxyStruckNote', names.map(slice).join('\n') + cv + '\nreturn [' + R.slice(from + 1, to) + '];')(night, night, function () {
+          return '';
+        });
+      };
+      var tiles = [
+        [/\bkpi\(\s*'ODI-4'/, 3, { good: 'ok', warn: 'warn', bad: 'bad' }],
+        [/\bssKPI\(\s*'ODI-4 Rate'/, 2, { good: 'good', warn: 'warn', bad: 'bad' }],
+        [/\bnrKpi\(\s*'ODI-4'/, 2, { good: 'g', warn: 'w', bad: 'r' }],
+        [/\bmetric\(\s*'ODI-4',\s*nzv/, 3, { good: 'good', warn: 'warn', bad: 'bad' }]
+      ];
+      var want = { 0: 'good', 4.9: 'good', 5: 'warn', 14.9: 'warn', 15: 'bad', 40: 'bad' };
+      tiles.forEach(function (t, k) {
+        Object.keys(want).forEach(function (r) {
+          var got = tile(t[0], { odi4: { rate: +r, count: 3 } });
+          T.eq('tile ' + (k + 1) + ' · an index of ' + r + ' reads ' + want[r], got && got[t[1]], t[2][want[r]]);
+        });
+        var nan = tile(t[0], { odi4: { rate: NaN, count: null } });
+        T.ok('tile ' + (k + 1) + ' · an index that is not finite has no colour and no NaN', !!nan && nan[t[1]] === '' && !/NaN/.test(String(nan[1])), JSON.stringify(nan));
+      });
+      Object.keys(want).forEach(function (r) {
+        var got = tile(tiles[1][0], { odi4: { rate: +r } });
+        T.ok('the number in tile 2 has the ink of its tile at ' + r, !!got && got[1].indexOf('cv-' + want[r]) > 0, got && got[1]);
+      });
+      /* The next copy: no code line grades `odi4.rate` with limits of its own. */
+      T.eq('no surface has its own ODI-4 limits', (R.match(/(sev|cv)\(\w+\.odi4\.rate/g) || []).length, 0);
+    });
     group('∅ ECGDex detectCVHR — the beat floor returns a reason with its null index (255 I2)', 'ecgdex-dsp · absence · cvhr · reason · EZ-1', function (T) {
       var D = env.ECGDSP || env.EcgDsp;
       if (!(D && typeof D.detectCVHR === 'function')) {
