@@ -5639,6 +5639,7 @@ async def run_polar(dev: dict, root: str):
                                     how=how,
                                     device_factor=pmd.start_reply_factor(ack),
                                     start_params=ack[5:],
+                                    reply_more=ack[4:5],
                                 )
                             if pmd_started:  # record + re-register at the ACTUAL negotiated rate
                                 stream_fs[meas] = used_fs
@@ -5691,14 +5692,13 @@ async def run_polar(dev: dict, root: str):
                                 # so. The line is unconditional: a native stream reports 1 and says it is
                                 # native, which is the one reading nobody has to re-derive later.
                                 stream_scale[meas], scale_source = pmd.axis_scale_source(meas, settings)
-                                stated = pmd.start_reply_factor(ack)
                                 log.info(
                                     "%s: %s raw-to-physical factor %.6g per LSB — %s; the device states %s",
                                     name,
                                     pmd.MEAS_NAME.get(meas, hex(meas)),
                                     stream_scale[meas],
                                     scale_source,
-                                    "no factor" if stated is None else f"{stated:.6g} per LSB, which is not applied",
+                                    pmd.stated_factor_text(ack),
                                 )
                                 _register(meas, used_fs)
                                 # `charging_why` TRAVELS WITH `charging`, ALWAYS. A START that cleared the

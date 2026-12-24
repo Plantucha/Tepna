@@ -127,7 +127,8 @@ exists on the rig or on the box, so nobody has read that float.
 
 - A value of 0.0085695 at the same range confirms the vendor step, and our rule is wrong there.
 - A value equal to `range / 2^15` confirms our rule, and the vendor step needs another cause.
-- A blank value leaves section 3.1 as the only route.
+- A blank value beside `reply_more` 00 leaves section 3.1 as the only route.
+- A blank value beside another `reply_more` value is an unread answer. The device had more frames to send.
 
 The box does not stream gyro today, so this START waits for the owner to add the stream.
 

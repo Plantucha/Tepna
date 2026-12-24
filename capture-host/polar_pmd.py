@@ -639,6 +639,19 @@ def start_reply_factor(reply: bytes) -> float | None:
     return None
 
 
+def stated_factor_text(reply: bytes) -> str:
+    """What a START reply says about the factor, in the words of the log line.
+
+    Byte 4 of a control-point reply is not zero when the device has more frames to send. The daemon reads
+    one frame, so a reply with that mark and no factor is an UNREAD answer, not a device that states none."""
+    factor = start_reply_factor(reply)
+    if factor is not None:
+        return f"{factor:.6g} per LSB, which is not applied"
+    if reply[4:5] in (b"", b"\x00"):
+        return "no factor"
+    return "no factor in its first reply frame, and more frames follow that nothing reads"
+
+
 def axis_scale_source(meas: int, settings: dict[int, list[int]] | None = None) -> tuple[float, str]:
     """`(factor, where the factor came from)` for one PMD stream.
 
