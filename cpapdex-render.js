@@ -1199,7 +1199,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
           // print nothing, because neither names a length this row can show.
           if (e.meta.durSec != null && e.meta.durSec > 0) metaBits.push(e.meta.durSec + 's');
           if (e.meta.depthPct) metaBits.push('−' + e.meta.depthPct + '%');
-          if (e.meta.pctNight != null) metaBits.push(e.meta.pctNight + '% night');
+          // #23229 — the share is of the SESSION; an export written before it names it `pctNight`
+          var llPct = e.meta.pctSession != null ? e.meta.pctSession : e.meta.pctNight;
+          if (llPct != null) metaBits.push(llPct + '% of session');
         }
         return (
           '<div class="evt-row">' +
@@ -2125,8 +2127,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
       if (m.nadir != null) bits.push('nadir ' + m.nadir + '%');
       if (m.durSec != null) bits.push(m.durSec + 's');
     } else if (e.impulse === 'large_leak') {
-      if (m.pctNight != null) bits.push(m.pctNight + '% night');
+      var llShare = m.pctSession != null ? m.pctSession : m.pctNight; // `pctNight`: an export before #23229
+      if (llShare != null) bits.push(llShare + '% of session');
       if (m.p95Lpm != null) bits.push('p95 ' + m.p95Lpm + ' L/min');
+      if (m.longestSec != null) bits.push('longest ' + m.longestSec + 's');
     } else {
       if (m.class) bits.push(m.class);
       // ∅ Same read as the event row above: only a stated, non-zero span names a length.

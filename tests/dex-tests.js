@@ -95192,6 +95192,68 @@
         T.ok('the plant is not vacuous — the former key led the page with that same event', byOldKey.indexOf('conf 0.11') === 0, byOldKey);
       }
     });
+    /* #23217 finding 1, ruling #23229 text 1 — the `large_leak` event stood at the session start, so a
+       leak from 04:00 read as one at the start of therapy. The DSP now gives the runs of mask-on leak
+       cells above 24 L/min, and the writer stamps ONE event per session at the onset of the longest. */
+    group('#23229 text 1 — a large leak stands at the onset of its longest run, one event per session', 'cpapdex-dsp · cpapdex-fusion · absence · clock', function (T) {
+      var D = env.CpapDsp,
+        F = env.CpapFusion;
+      T.ok('CpapDsp.prepare, buildSession and CpapFusion.cpapEvents are loaded', !!(D && F && typeof D.prepare === 'function' && typeof F.cpapEvents === 'function'), 'a module is absent');
+      if (!D || !F || typeof D.prepare !== 'function' || typeof F.cpapEvents !== 'function') return;
+      var T0 = Date.UTC(2026, 5, 13, 23, 0, 0);
+      var n = 6 * 3600;
+      var pressure = new Float32Array(n).fill(10);
+      var leak = new Float32Array(n).fill(8);
+      var k;
+      for (k = 100; k < 160; k++) leak[k] = 30; // 23:01:40, 60 s
+      for (k = 18000; k < 21600; k++) leak[k] = 30; // 04:00 -> 05:00, the longest
+      for (k = 5000; k < 5050; k++) leak[k] = 30; // 50 s, cut by a mask-off cell and a cell with no value
+      pressure[5010] = 0;
+      leak[5030] = NaN;
+      var s = D.buildSession(D.prepare({ t0Ms: T0, fs: 1, pressure: pressure, leak: leak, events: [] }));
+      T.eq(
+        'the runs end at a mask-off cell and at a cell with no value',
+        JSON.stringify(s.leakRuns),
+        JSON.stringify([
+          { onsetSec: 100, durSec: 60 },
+          { onsetSec: 5000, durSec: 10 },
+          { onsetSec: 5011, durSec: 19 },
+          { onsetSec: 5031, durSec: 19 },
+          { onsetSec: 18000, durSec: 3600 }
+        ])
+      );
+      T.eq('a session with a stated cadence gives no runs reason', s.leakRunsReason, null);
+      var night = function (sessions) {
+        return { t0Ms: sessions[0].t0Ms, dateAnchorMs: null, nSessions: sessions.length, sessions: sessions, metrics: {} };
+      };
+      var ll = F.cpapEvents(night([s])).filter(function (e) {
+        return e.impulse === 'large_leak';
+      });
+      T.eq('one event for the session, not one for each run', ll.length, 1);
+      T.eq('the event stands at 04:00, the onset of the longest run', [ll[0].t, ll[0].tMs].join(' '), ['04:00:00', T0 + 18000 * 1000].join(' '));
+      T.ok('the plant is not vacuous: the former stamp was the session start', ll[0].tMs !== T0, String(ll[0].tMs));
+      T.eq(
+        'the meta holds the runs and the share of the session',
+        JSON.stringify([ll[0].meta.pctSession, ll[0].meta.nRuns, ll[0].meta.runSec, ll[0].meta.longestSec, 'pctNight' in ll[0].meta]),
+        JSON.stringify([s.metrics.largeLeakPct, 5, 3708, 3600, false])
+      );
+      var noRate = D.buildSession(D.prepare({ t0Ms: T0, pressure: pressure, leak: leak, events: [] }));
+      T.eq('a lane with no stated cadence gives no runs and names it', JSON.stringify([noRate.leakRuns, noRate.leakRunsReason]), '[null,"leak-cadence-unstated"]');
+      var noLane = D.buildSession(D.prepare({ t0Ms: T0, fs: 1, pressure: pressure, events: [] }));
+      T.eq('a session with no leak lane gives no runs and names it', JSON.stringify([noLane.leakRuns, noLane.leakRunsReason]), '[null,"no-leak-lane"]');
+      var hand = function (extra) {
+        var h = { t0Ms: T0, durMin: 60, usageHours: 1, mode: 'CPAP', sqi: 0.9, events: [], metrics: { largeLeakPct: 12, p95Leak: 30, maxLeak: 40 } };
+        for (var key in extra) h[key] = extra[key];
+        var ev = F.cpapEvents(night([h])).filter(function (e) {
+          return e.impulse === 'large_leak';
+        });
+        return [ev.length, ev[0].tMs, ev[0].tMsReason, ev[0].meta.nRuns].join(' ');
+      };
+      T.eq('a session whose runs are unknown keeps its event, with no stamp and the DSP reason', hand({ leakRuns: null, leakRunsReason: 'no-leak-lane' }), '1  no-leak-lane ');
+      T.eq('a session built before the runs existed names that', hand({}), '1  no-leak-runs ');
+      T.eq('a share with an empty run list names that', hand({ leakRuns: [] }), '1  no-leak-run 0');
+      T.eq('a session under the 1 % rule gives no event', F.cpapEvents(night([{ t0Ms: T0, events: [], metrics: { largeLeakPct: 1 }, leakRuns: [{ onsetSec: 0, durSec: 1 }] }])).length, 0);
+    });
     /* Tern batch 238 F1 · CEX-1 — `cpapdex-fusion.js` summed a `null` session anchor with an event
        offset, so a scored apnea left the export stamped 1970-01-01. The writer now writes
        `tMs: null` with a named reason, and each session row counts the events it could not place. */
@@ -159903,8 +159965,12 @@
         /−4% · nadir 88% · 20s/.test(CR.cpapEventTimeline([ev(1, 'desat_event', { depthPct: 4, nadir: 88, durSec: 20 })], false))
       );
       T.ok(
-        'cpapEventTimeline · a large leak renders its night-percentage and p95, not a depth',
-        /12% night · p95 40 L\/min/.test(CR.cpapEventTimeline([ev(1, 'large_leak', { pctNight: 12, p95Lpm: 40 })], false))
+        'cpapEventTimeline · a large leak renders its session share, p95 and longest run, not a depth',
+        /12% of session · p95 40 L\/min · longest 60s/.test(CR.cpapEventTimeline([ev(1, 'large_leak', { pctSession: 12, p95Lpm: 40, longestSec: 60 })], false))
+      );
+      T.ok(
+        'cpapEventTimeline · an export written before #23229 still renders its share, under the session name',
+        /12% of session · p95 40 L\/min/.test(CR.cpapEventTimeline([ev(1, 'large_leak', { pctNight: 12, p95Lpm: 40 })], false))
       );
       T.ok('cpapEventTimeline · periodic breathing renders total seconds and percent', /300s total · 7%/.test(CR.cpapEventTimeline([ev(1, 'periodic_breathing', { totalSec: 300, pct: 7 })], false)));
       // the 40-row cap must state what it hid, and count the apnea/hypopnea subset correctly

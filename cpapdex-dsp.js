@@ -258,6 +258,31 @@
     }
     return { values: o, reason: null };
   }
+  /* ∅ #23217 finding 1, ruling #23229 text 1 — WHERE THE LARGE LEAK WAS. `largeLeakPct` is a share,
+     and the event writer stamped it at the session start, so every consumer that compares stamps
+     read a leak at the start of therapy. This finds each run of mask-on leak cells above
+     CP_LARGE_LEAK_LPM, with the pairing `_maskByTime` uses. A cell with no finite value ends a run,
+     and so does a mask-off cell. A cell is timed by the lane's OWN cadence; a lane that states none
+     gives no runs under a named reason, never runs timed by the mask's rate. */
+  var CP_LARGE_LEAK_LPM = 24;
+  function _leakRuns(lane, laneFs, mask, maskFs) {
+    if (!lane || !lane.length || !mask) return { runs: null, reason: 'no-leak-lane' };
+    var same = lane.length === mask.length;
+    if (!(laneFs > 0 && isFinite(laneFs))) return { runs: null, reason: 'leak-cadence-unstated' };
+    if (!same && !(maskFs > 0 && isFinite(maskFs))) return { runs: null, reason: 'leak-cadence-unpaired' };
+    var runs = [],
+      start = -1;
+    for (var i = 0; i <= lane.length; i++) {
+      var mi = same ? i : Math.floor((i * maskFs) / laneFs);
+      var on = i < lane.length && mi < mask.length && !!mask[mi] && isFinite(lane[i]) && lane[i] > CP_LARGE_LEAK_LPM;
+      if (on && start < 0) start = i;
+      else if (!on && start >= 0) {
+        runs.push({ onsetSec: +(start / laneFs).toFixed(3), durSec: +((i - start) / laneFs).toFixed(3) });
+        start = -1;
+      }
+    }
+    return { runs: runs, reason: null };
+  }
   /* F8 — block-mean decimation of a high-rate channel down to `targetFs`. Used to stand the BRP
      `Press.40ms` lane (25 Hz) in for a missing PLD `Press` (0.5 Hz): the fallback must arrive at
      the PLD cadence, because nightMetrics CONCATENATES `pressureMaskOn` across sessions and a
@@ -633,8 +658,9 @@
   /* sqi from leak quality (§4.3): high large-leak fraction corrupts AHI → lowers sqi */
   function leakSqi(metrics) {
     var ll = metrics.largeLeakPct;
-    /* ∅ AN UNASSESSABLE MASK SEAL IS NOT A PERFECT ONE. `largeLeakPct` is NaN when there is no
-       leak channel or the mask was never on, and returning 1 for that case published the BEST
+    /* ∅ AN UNASSESSABLE MASK SEAL IS NOT A PERFECT ONE. `largeLeakPct` is null when there is no
+       leak channel or the mask was never on (all three producers give null; the `isNaN` guard
+       stays for a hand-built caller that still passes NaN), and returning 1 for that case published the BEST
        POSSIBLE quality for a session whose quality was never measured — the one direction that
        suppresses the warning this index exists to raise. A measured zero-leak session still
        returns 1, which is the clean case the selftest pins; only the UNMEASURED one is now null. */
@@ -874,7 +900,10 @@
       fname: meta.fname || null,
       metrics: m,
       sqi: leakSqi(m),
-      nEvents: prepared.events.length
+      nEvents: prepared.events.length,
+      ...(function (lr) {
+        return { leakRuns: lr.runs, leakRunsReason: lr.reason };
+      })(_leakRuns(prepared.leak, prepared.leakFs, prepared.maskOn, prepared.fs))
     };
   }
 
@@ -2267,6 +2296,7 @@
        takes its own reason. A lane with some finite cells keeps its values, and the covered share
        travels beside them. */
     var leakPair = _maskByTime(leak, leakCh ? leakCh.fs : null, maskOn, fs);
+    var leakRuns = _leakRuns(leak, leakCh ? leakCh.fs : null, maskOn, fs);
     var leakMaskOnAll = leakPair.values;
     var leakMaskOn = leakMaskOnAll.filter(function (v) {
       return isFinite(v);
@@ -2732,6 +2762,9 @@
       }),
       pbClockReason: pbClockReason,
       pbSecUnplaced: pbParts.secUnplaced,
+      // #23229 text 1 — WHERE each large-leak run sits, so the event writer stamps the leak.
+      leakRuns: leakRuns.runs,
+      leakRunsReason: leakRuns.reason,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
          reads [] there, and the row printed "0 events" for a night nobody scored. An EVE file
