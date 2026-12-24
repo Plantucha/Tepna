@@ -243,7 +243,8 @@ def test_boot_returns_None_for_an_unreadable_ledger_but_still_treats_it_as_owed(
     with open(capture._cpap_job_path(r), "w") as fh:
         fh.write("{tor\n")
     assert capture._cpap_boot_job(r) is None
-    assert "RESUME" in caplog.text
+    assert "NOT RESUMED: the job record is unreadable — the next daily window reads the card" in caplog.text
+    assert "re-queueing" not in caplog.text, "nothing was re-queued here"
 
 
 # ── migration off the legacy fired-marker ───────────────────────────────────────────────────────────
@@ -364,3 +365,35 @@ def test_a_harvest_that_followed_no_round_records_the_ABSENCE_and_never_a_row():
     out = J.note_after_spool(J.new_job(1000.0, "standby_hysteresis", 2000.0), None)
     assert "after_spool" in out, "the key says this harvest waited for no commit"
     assert out["after_spool"] is None
+
+
+# ── the wait after a failed attempt (board #23170, H1) ──────────────────────────────────────────────
+def _tried(n, at=1_000_000.0):
+    job = J.new_job(1.0, "device_verdict", 1.0)
+    for _ in range(n):
+        job = J.transition(J.transition(job, J.HARVEST_ATTEMPTED, at), J.HARVEST_DEFERRED, at + 5.0, error="no card")
+    return job
+
+
+def test_the_wait_grows_with_the_attempts_and_stops_at_one_hour():
+    assert [J.retry_wait_s(_tried(n)) for n in (0, 1, 2, 3, 4, 40)] == [0.0, 300.0, 900.0, 3600.0, 3600.0, 3600.0]
+    assert J.retry_wait_s({"retry_count": None}) == 0.0 and J.retry_wait_s({}) == 0.0
+
+
+def test_an_owed_job_is_due_at_the_end_of_its_wait_and_not_before():
+    job = _tried(1)
+    assert J.retry_due(job, 1_000_000.0 + 299_999.0) is False
+    assert J.retry_due(job, 1_000_000.0 + 300_000.0) is True
+    assert J.retry_due(job, 1_000_000.0) is False, "the instant of the attempt is not in the future"
+
+
+def test_an_attempt_stamp_in_the_future_counts_as_due():
+    assert J.retry_due(_tried(3), 999_999.0) is True
+
+
+def test_a_job_with_no_failed_attempt_does_not_wait():
+    asked = J.transition(J.new_job(1.0, "device_verdict", 1.0), J.HARVEST_REQUESTED, 2.0)
+    assert J.retry_due(asked, 3.0) is True
+    assert J.retry_due(J.transition(asked, J.HARVEST_DEFERRED, 3.0, error="streaming: X"), 4.0) is True
+    interrupted = J.transition(asked, J.HARVEST_ATTEMPTED, 3.0)
+    assert J.retry_due(interrupted, 4.0) is True, "a restart cut it, so the boot owes it work at once"

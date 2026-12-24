@@ -14003,6 +14003,21 @@ def _cpap_defer_job(root, job, why: str):
     return job
 
 
+def _cpap_fail_job(root, job, why: str):
+    """Park a job whose attempt FAILED. The reason goes on the row, so a reader can tell a failed attempt
+    from an interrupted one, and the log names the wait before the next one (`cpap_job.retry_due`)."""
+    import cpap_job
+
+    job = _cpap_defer_job(root, job, why)
+    log.info(
+        "[HARVEST] FAILED id=%s attempt=%s — job stays owed, next try %d min after this one started",
+        job["job_id"],
+        job["retry_count"],
+        cpap_job.retry_wait_s(job) // 60,
+    )
+    return job
+
+
 def _cpap_boot_job(root):
     """The job a just-started loop should resume, or None. THE FIX FOR THE 2026-09-06 CASE.
 
@@ -14019,8 +14034,14 @@ def _cpap_boot_job(root):
         job = _cpap_migrate_fired(root) or job
     do, why = cpap_job.resume_action(job, _time.time() * 1000.0)
     if do == "requeue":
-        log.info("[HARVEST] RESUME %s", why)
-        return job if isinstance(job, dict) and job.get("state") in cpap_job.STATES else None
+        if isinstance(job, dict) and job.get("state") in cpap_job.STATES:
+            log.info("[HARVEST] RESUME %s", why)
+            return job
+        # Nothing here can be resumed: the record does not say WHICH end it was for. The work stays owed all
+        # the same, because `should_reconcile` lets no unreadable record excuse the daily window. Until
+        # 2026-12-24 this path logged "re-queueing" and returned None (board #23170).
+        log.warning("[HARVEST] NOT RESUMED: the job record is unreadable — the next daily window reads the card")
+        return None
     log.info("cpap boot: %s", why)
     return None
 
@@ -14162,6 +14183,10 @@ async def _cpap_loop(
         job_due = job is not None and not cpap_job.is_complete(job)
         if not (end_due or window_due or job_due):
             continue
+        if job_due and not (end_due or window_due) and not cpap_job.retry_due(job, _time.time() * 1000.0):
+            # BEFORE the interlocks, so a wait writes no row and no log line on each tick. STATUS keeps the
+            # error of the last attempt, which is the true state of the card while nobody asks it.
+            continue
         if window_due and not end_due and not job_due:
             # §6 RECONCILIATION. The window arrived with nothing owed. Ask the job store before paying
             # for a card read: a completed job means the night is already on disk, and re-walking it
@@ -14240,7 +14265,14 @@ async def _cpap_loop(
         # The WINDOW's start date, not today's (CAPTURE-HOST-DEEP-AUDIT §E4): for a window that wraps
         # midnight these differ, and stamping today would leave `due_now` still asking about yesterday
         # — due again a minute later, forever.
-        last_run_date = cpap_harvest.window_start_date(now, at_hour) or now.date()
+        #
+        # Only a tick INSIDE the window consumes it. An attempt after midnight used to consume the window of
+        # that day too. That did not matter while a failed job ran on each tick, and it does now: the window
+        # is one of the two triggers that ignore the wait. A harvest that completed before the window costs
+        # no second card read, because `should_reconcile` finds its date on the job.
+        run_day = cpap_harvest.window_start_date(now, at_hour) or now.date()
+        if window_due:
+            last_run_date = run_day
         started = _time.monotonic()
         # ATTEMPTED, persisted BEFORE the first byte moves. A restart from here on finds the job in
         # `harvest_attempted` and RE-QUEUES it — the resume half of the fix. A lock alone cannot do
@@ -14301,6 +14333,7 @@ async def _cpap_loop(
             )
             if not ok:
                 _st(state="error", detail=f"Wi-Fi profile {profile!r} would not come up safely")
+                job = _cpap_fail_job(root, job, f"Wi-Fi profile {profile!r} would not come up safely")
                 log.warning(
                     "cpap: profile %r would not come up, or it moved the default route off %r "
                     "— skipping today (set cpap.base_url to the card's LAN address if it is in "
@@ -14342,6 +14375,7 @@ async def _cpap_loop(
         except Exception as e:  # noqa: BLE001 — a harvest must never kill the task
             _st(state="error", detail=repr(e)[:200])
             log.warning("cpap: harvest failed: %r", e)
+            job = _cpap_fail_job(root, job, "card read failed: " + repr(e)[:180])
             # AND TELL THE OPERATOR. This exit — not `barren` below — is the one an absent card takes:
             # `ez.listing()` raises before the walk can complete, so `barren` (which requires a COMPLETED
             # walk that saw nothing) is never evaluated and its alert never fires. Until 2026-08-01 the
@@ -14351,13 +14385,22 @@ async def _cpap_loop(
             # address raises a RuntimeError whose text is the timed-out listing URL, and lands
             # here. Same shape as the defect the `barren` comment records — a promise kept in prose,
             # honoured on one branch of two.
-            if notifier:
-                await notifier.send(
+            #
+            # ONE MESSAGE FOR EACH JOB AND DAY. The job is tried again after a wait, and a message on each try
+            # would hide the first one. The date is stored only after a send that succeeded.
+            told = str(run_day)
+            if (
+                notifier
+                and job.get("told_date") != told  # `.get`: a row from before 2026-12-24 has no such key
+                and await notifier.send(
                     "Tepna: CPAP harvest failed",
                     f"The {at_hour:02d}:00 harvest could not read the card: {e!r}. Last night's therapy "
                     f"data is not on the box.",
                     cap_counted=True,
                 )
+            ):
+                job = {**job, "told_date": told}
+                _cpap_write_job(root, job)
             # The card was NOT consulted — `ez.listing()` raised before the walk could complete, so
             # there is no `res` and `barren` was never evaluated. A completed walk that found nothing
             # and a walk that never happened are different facts to a reconciliation.
@@ -14412,8 +14455,7 @@ async def _cpap_loop(
         # every path that reaches the harvest, and the two guards are the same invariant read twice.
         if job is not None:  # pragma: no branch
             if bad:
-                job = _cpap_defer_job(root, job, "harvest failed: " + "; ".join(res["errors"][:2])[:180])
-                log.info("[HARVEST] FAILED id=%s attempt=%s — job stays owed", job["job_id"], job["retry_count"])
+                job = _cpap_fail_job(root, job, "harvest failed: " + "; ".join(res["errors"][:2])[:180])
             elif res["partial"]:
                 job = _cpap_defer_job(
                     root,
@@ -14427,7 +14469,7 @@ async def _cpap_loop(
                     _time.time() * 1000.0,
                     files=res["files"],
                     nbytes=res["bytes"],
-                    window_date=str(cpap_harvest.window_start_date(now, at_hour) or now.date()),
+                    window_date=str(run_day),
                 )
                 _cpap_write_job(root, job)
                 log.info(
