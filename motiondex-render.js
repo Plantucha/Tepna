@@ -64,10 +64,16 @@
   function respWhyWords(token) {
     return Object.prototype.hasOwnProperty.call(RESP_WHY, token) ? RESP_WHY[token] : token;
   }
+  /* ∅ The share rule has no token of its own (Tern #20271): its windows read `no-periodicity`. The
+     producer carries the count as `respRateWithheld`, and the words name the rule from it. */
+  function respWhyWithheld(eff, words) {
+    var n = eff ? eff.respRateWithheld : null;
+    return words && n > 0 ? words + '; ' + n + (n === 1 ? ' window' : ' windows') + ' passed, but too few of the night to tell from noise' : words;
+  }
   function respAbsenceWhy(eff) {
     if (!eff) return 'no chest ACC';
     var token = eff.respRateReason || eff.reason;
-    return token ? respWhyWords(token) : 'no chest ACC';
+    return token ? respWhyWithheld(eff, respWhyWords(token)) : 'no chest ACC';
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -506,7 +512,7 @@
     k += kpi(
       'Respiratory rate',
       eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
-      eff.rateBrpm == null ? respWhyWords(eff.respRateReason) || 'no rate in this export' : eff.respRateMethod || 'method ' + NOT_STORED
+      eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || 'no rate in this export' : eff.respRateMethod || 'method ' + NOT_STORED
     );
     k += kpi('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || 'no quality answer in this export' : 'flag list ' + NOT_STORED);
     return k;
@@ -530,7 +536,7 @@
     if (eff.hasData) {
       out.effort =
         effortSpark(eff.series) +
-        row('Respiratory rate', eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min', eff.rateBrpm == null ? respWhyWords(eff.respRateReason) || '' : eff.respRateMethod || '') +
+        row('Respiratory rate', eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min', eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || '' : eff.respRateMethod || '') +
         mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
         effortPresentRow(eff.series);
     }
@@ -720,6 +726,7 @@
     mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
     respAbsenceWhy: respAbsenceWhy,
+    respWhyWithheld: respWhyWithheld,
     renderReview: renderReview,
     reviewBannerText: reviewBannerText,
     reviewKpiHtml: reviewKpiHtml,

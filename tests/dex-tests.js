@@ -171386,6 +171386,36 @@
       T.ok('at least one of these needs the third-period test', thirdSeen > 0, thirdSeen + ' of 15');
       var lead = MD.respiratoryEffort(chest(600, 1, third(6, 2)), T0, 600, 'mg');
       T.eq('6 /min with a third harmonic of 200 % has no rate', JSON.stringify([lead.rateBrpm, lead.respRateReason]), '[null,"slower-period"]');
+      /* ∅ Row 2026-12-23-the-motiondex-reason-does-not-name-the-share-rule · 6 min of breath at 15 /min, then a slow
+         breath whose third harmonic leads. The slower-period windows are the larger count, and the share rule
+         withholds the short run that passed. The token stays the larger count, and the withheld count
+         travels to the export and to the words of the page, so the page names the rule. */
+      var mixRows = chest(1800, 1, function (t) {
+          return t < 360 ? sine(15)(t) : third(6, 2)(t);
+        }),
+        mix = MD.respiratoryRate(mixRows, T0, 'mg'),
+        mixE = MD.respiratoryEffort(mixRows, T0, 1800, 'mg');
+      T.ok('SHARE · the share rule withheld the windows that passed', mix.windowsWithheld > 0 && given(mix.series).length === 0, 'withheld=' + mix.windowsWithheld);
+      T.ok('SHARE · …and the slower-period windows outnumber the rest', mix.windowsSlower > mix.windowsAperiodic, mix.windowsSlower + ' slower, ' + mix.windowsAperiodic + ' aperiodic');
+      T.eq('SHARE · the token stays the larger count', mix.reason, 'slower-period');
+      T.eq('SHARE · the summary carries the token and the count', JSON.stringify([mixE.rateBrpm, mixE.respRateReason, mixE.respRateWithheld]), JSON.stringify([null, 'slower-period', mix.windowsWithheld]));
+      var kept15 = MD.respiratoryEffort(chest(600, 1, sine(15)), T0, 600, 'mg');
+      T.eq('SHARE · CONTROL · a rate with no withheld window carries no count', JSON.stringify([kept15.rateBrpm != null, 'respRateWithheld' in kept15]), '[true,false]');
+      var mixChest = mixRows.slice();
+      mixChest._unit = 'mg';
+      var mixX = MD.buildNodeExport(MD.compute({ chestAcc: mixChest }), {});
+      T.eq('SHARE · the export carries the count', mixX && mixX.motion ? mixX.motion.respRateWithheld : 'no motion block', mix.windowsWithheld);
+      if (typeof MD.reviewSummary === 'function') {
+        var mixR = MD.reviewSummary(mixX);
+        T.eq('SHARE · the import of the export keeps the count', mixR && mixR.effort ? mixR.effort.respRateWithheld : 'no effort block', mix.windowsWithheld);
+      } else T.skip('SHARE · the import of the export', 'reviewSummary is not wired in this lane');
+      var whyW = env.MOTIONUI && env.MOTIONUI.respAbsenceWhy;
+      if (!whyW) T.skip('SHARE · the words of the page', 'motiondex-render.js is not wired in this lane');
+      else {
+        T.eq('SHARE · the words name the share rule', whyW({ hasData: false, respRateReason: 'slower-period', respRateWithheld: 5 }), 'the chest movement repeats more slowly than the measured band; 5 windows passed, but too few of the night to tell from noise');
+        T.eq('SHARE · one window is one window', whyW({ hasData: false, respRateReason: 'no-periodicity', respRateWithheld: 1 }), 'no periodic breathing in the measured band; 1 window passed, but too few of the night to tell from noise');
+        T.eq('SHARE · with no count the words are the token alone', whyW({ hasData: false, respRateReason: 'no-periodicity' }), 'no periodic breathing in the measured band');
+      }
       var old3 = MD.respiratoryRate(chest(600, 1, third(6, 1)), T0, 'mg', { periodMin: 0 });
       T.approx('with the gates off, 6 /min reads 18: the defect that the third-period test removes', old3.medianBrpm, 18, 0.5);
       // the cost side: a third harmonic in the band keeps its rate and loses no window to the test
