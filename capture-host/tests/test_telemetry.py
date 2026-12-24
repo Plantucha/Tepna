@@ -463,6 +463,9 @@ def test_a_frame_with_no_device_stamp_does_not_hide_or_make_a_step():
     per = _PER_FRAME / _NOMINAL
     ok = _window([(100.0, 10.0), (100.0 + per, None), (100.0 + 2 * per, 10.0 + 2 * per)])
     assert abs(ok - _NOMINAL) < 1e-3
+    # One hour of step on the far side of the frame with no stamp: the arrivals give the rate.
+    hour = 3600.0
+    assert _window([(100.0, 10.0), (100.5, None), (101.0, 11.0 + hour)]) == _PER_FRAME * 2 / 1.0
 
 
 def test_the_window_ages_out_to_None_rather_than_to_a_measured_zero():

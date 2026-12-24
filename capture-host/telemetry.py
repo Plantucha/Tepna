@@ -1038,11 +1038,10 @@ def _dev_stepped(frames) -> bool:
     `frames` holds `(arrival_s, n_samples, dev_ns | None)`. Neighbours are compared, not the ends: a
     backlog that arrives in one burst covers more device time than host time, frame by frame, and it is
     a good reading. The limit is one whole window more than the host saw between the same two frames.
-    A smaller step cannot be told from samples the device lost, and it leaves the window in 5 s."""
-    return any(
-        d0 is not None and d1 is not None and (d1 - d0) / 1e9 > (t1 - t0) + _RATE_WIN_S
-        for (t0, _, d0), (t1, _, d1) in itertools.pairwise(frames)
-    )
+    A smaller step cannot be told from samples the device lost, and it leaves the window in 5 s.
+    Frames with no device stamp go out first, or one beside the step would hide it."""
+    stamped = [(t, d) for t, _, d in frames if d is not None]
+    return any((d1 - d0) / 1e9 > (t1 - t0) + _RATE_WIN_S for (t0, d0), (t1, d1) in itertools.pairwise(stamped))
 
 
 def stream_health(
