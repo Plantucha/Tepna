@@ -2173,3 +2173,12 @@ def test_check_2_names_the_optional_device_when_no_other_polar_device_is_in_the_
     )
     v, _ = nc.check_radio_anchor_spread([], [RING])
     assert v["reason"] == "no Polar device in the config and no Polar sidecar in the night folders"
+
+
+def test_the_spread_result_counts_the_devices_it_judged():
+    """`judged` is the number of devices with a verdict of their own, beside the names in `unjudged`.
+    A consumer reads the key by name (CI mutation survivors 114 and 115 of PR 8814)."""
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight(3))], [RING, H10, BACKUP])
+    assert v["result"]["judged"] == 1 and v["result"]["unjudged"] == ["Sense"]
+    v2, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight())], DEVICES)
+    assert v2["result"]["judged"] == 2 and v2["result"]["unjudged"] == []
