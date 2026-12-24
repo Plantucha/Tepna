@@ -915,3 +915,57 @@ def test_expected_and_snapshot_a_stored_table_that_is_NOT_a_non_empty_dict_is_no
     gattmap._MAPS[gattmap._norm(ADDR)] = {"db_hash": "4b", "chars": [["abcd", 1]], "source": "t"}
     assert gattmap.expected(ADDR, "4b") is None
     assert gattmap.snapshot()[gattmap._norm(ADDR)]["chars"] == 0
+
+
+# ── a partial walk under the same hash ──────────────────────────────────────────────────────────
+def test_a_strict_SUBSET_under_the_same_READ_hash_is_refused_and_the_full_table_stays(tmp_path):
+    """THE DEFECT: the short table replaced the full one, and `missing()` then answered `[]` for each later
+    partial tree. The oracle said "complete" for the exact fault it exists to find."""
+    p = tmp_path / "g.json"
+    gattmap.configure(str(p))
+    assert gattmap.record(ADDR, H, TABLE, source="probe") == "new"
+    before = p.read_bytes()
+    (first, *_rest) = TABLE.items()
+    short = dict([first])
+    assert gattmap.record(ADDR, H, short, source="probe") == ""
+    assert p.read_bytes() == before, "a refusal writes nothing"
+    assert len(gattmap.expected(ADDR, H)) == 2
+    assert gattmap.missing(ADDR, H, short) == ["0000fd57-0000-1000-8000-00805f9b34fb"]
+
+
+def test_the_other_differences_under_the_same_hash_are_still_a_change():
+    """The refusal is for a strict subset only: a larger table, a moved handle and a different set are news."""
+    (first, second) = TABLE.items()
+    gattmap.record(ADDR, H, dict([first]), source="probe")
+    assert gattmap.record(ADDR, H, TABLE, source="probe") == "changed", "the whole table replaces a partial one"
+    assert gattmap.record(ADDR, H, {first[0]: 0x0099}, source="probe") == "changed", "a handle moved"
+    assert gattmap.record(ADDR, H, dict([second]), source="probe") == "changed"
+
+
+def test_a_shorter_table_is_stored_when_the_hash_is_absent_unread_or_different():
+    """An absent hash proves nothing about the layout, so nothing says which of two tables is the whole one."""
+    (first, *_rest) = TABLE.items()
+    short = dict([first])
+    gattmap.record(ADDR, None, TABLE, source="probe")
+    assert gattmap.record(ADDR, None, short, source="probe") == "changed"
+    gattmap.record(ADDR, H, TABLE, source="probe")
+    assert gattmap.record(ADDR, "deadbeef", short, source="probe") == "changed"
+    gattmap.record(ADDR, H, TABLE, source="probe")
+    assert gattmap.record(ADDR, None, short, source="probe", hash_unread=True) == "changed"
+
+
+def test_a_stored_row_that_is_no_table_does_not_refuse_the_next_one(monkeypatch):
+    monkeypatch.setitem(gattmap._MAPS, gattmap._norm(ADDR), {"db_hash": gattmap._norm_hash(H), "chars": None})
+    assert gattmap.record(ADDR, H, TABLE, source="probe") == "changed"
+
+
+def test_recorder_derives_no_capability_from_a_partial_table():
+    """The partial table lacked the PSFTP characteristic, and the recorder wrote a measured False for it."""
+    import capture
+
+    whole = _Client([_Char(capture.GATT_DB_HASH_UUID, 1), _Char(capture.PSFTP_MTU_CHAR, 2)], read=b"\x4b")
+    part = _Client([_Char(capture.GATT_DB_HASH_UUID, 1)], read=b"\x4b")
+    assert _run(capture._gatt_record_table(whole, ADDR)) != ""
+    assert devcaps.get(ADDR, "psftp") is True
+    assert _run(capture._gatt_record_table(part, ADDR)) == ""
+    assert devcaps.get(ADDR, "psftp") is True
