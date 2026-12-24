@@ -46,6 +46,21 @@ CPAP_BRP: tuple[str, ...] = ("cpap/DATALOG/{ymd}/*_BRP.edf", "cpap-ble/DATALOG/{
 # is indexed like `CPAP_EDF`: the companion of the SAME tree the EDFs came from, never the other tree's.
 CPAP_CLOCK: tuple[str, ...] = ("cpap/DATALOG/{ymd}/Tepna_CPAPCLOCK.json", "cpap-ble/DATALOG/{ymd}/Tepna_CPAPCLOCK.json")
 COMPANIONS: dict[str, tuple[str, ...]] = {"CPAPDex": CPAP_CLOCK}
+# A PRIMARY STREAM CAN BE A LIST OF ALTERNATIVES TOO, in the order the analyzer prefers them. The hours of a
+# cell come from the FIRST alternative that gives a span. With one Verity glob as the primary, a night with
+# no Verity (or with the header-only `_PPI.txt` a Verity often leaves) had bytes and no hours in three
+# cells, and the page said "not measured yet" for good (board #23704, X3). Each list holds only streams
+# that the node's own patterns already name.
+PPG_PRIMARY: tuple[str, ...] = ("Polar_VeritySense_*_PPG.txt", "Wellue_O2Ring-S_*_PPG.txt")
+PULSE_PRIMARY: tuple[str, ...] = ("Polar_VeritySense_*_PPI.txt", "Polar_H10_*_RR.txt")
+MOTION_PRIMARY: tuple[str, ...] = (
+    "Polar_VeritySense_*_ACC.txt",
+    "Polar_H10_*_ACC.txt",
+    "Wellue_O2Ring-S_*_ACCRAW.txt",
+)
+# THE CPAPDex HOURS ARE RECORDED HOURS, NOT A SPAN. The card writes one `_BRP.edf` for each mask session,
+# and the sessions of one machine do not overlap, so the cell holds the SUM of their headers and
+# `primaries` holds how many files that sum reads. Each other cell holds first row to last row of one file.
 NODES: dict[str, tuple[tuple[Pattern, ...], Pattern | None]] = {
     "ECGDex": (
         ("Polar_H10_*_ECG.txt", "Polar_H10_*_ACC.txt", "Polar_H10_*_HR.txt", "Polar_H10_*_RR.txt"),
@@ -61,13 +76,13 @@ NODES: dict[str, tuple[tuple[Pattern, ...], Pattern | None]] = {
             # PpgDex reads the headband's optical channels out of the frame file
             "Muse_*_RAW.txt",
         ),
-        "Polar_VeritySense_*_PPG.txt",
+        PPG_PRIMARY,
     ),
-    "PulseDex": (("Polar_VeritySense_*_PPI.txt", "Polar_H10_*_RR.txt"), "Polar_VeritySense_*_PPI.txt"),
+    "PulseDex": (("Polar_VeritySense_*_PPI.txt", "Polar_H10_*_RR.txt"), PULSE_PRIMARY),
     "CPAPDex": ((CPAP_EDF,), CPAP_BRP),
     "MotionDex": (
         ("Polar_H10_*_ACC.txt", "Polar_VeritySense_*_ACC.txt", "Wellue_O2Ring-S_*_ACCRAW.txt"),
-        "Polar_VeritySense_*_ACC.txt",
+        MOTION_PRIMARY,
     ),
     "GlucoDex": ((), None),  # no CGM on the box — always absent, never a fabricated 0
     # HRVDex ingests Welltory CSV or an ECGDex EXPORT — never a raw Polar file (a raw RR.txt handed to
@@ -326,7 +341,13 @@ def parse_stamp(line: str) -> _dt.datetime | None:
     keeps the sub-second digits for readers that measure with them and states the shared rule."""
     m = _ISO.match(line)
     if m:
-        return _dt.datetime.fromisoformat(m.group(1))
+        # A STAMP OUT OF RANGE IS NO STAMP, in this layout as in the ring's below. `_ISO` matches digits and
+        # not a calendar, so `22:61:00` reached `fromisoformat` and its ValueError left `_session_spans`,
+        # which no caller holds: one bad row took the full list of nights with it (board #23704, X4).
+        try:
+            return _dt.datetime.fromisoformat(m.group(1))
+        except ValueError:
+            return None
     m = _O2.match(line)
     if m:
         hh, mm, ss, d, mo, y = (int(x) for x in m.groups())
@@ -937,6 +958,41 @@ def worn_seconds(dirs: list[str], serial: str, t0: float, t1: float) -> dict | N
     return {"worn_s": round(acc[True], 1), "unworn_s": round(acc[False], 1), "unknown_s": round(acc[None], 1)}
 
 
+def _with_bytes(files: list[str]) -> list[str]:
+    """The files that hold at least one byte. A file of 0 bytes is in no cell and measures nothing: a Verity on
+    its charger leaves one at each connect (`_opens_session`), and the cell then offered a file with nothing
+    to load (board #23704, X1)."""
+    return [f for f in files if os.path.getsize(f) > 0]
+
+
+def _primary_files(
+    root: str, night_dir: str, pat: Pattern, tree: int | None, scope: dict | None, stamps: frozenset[float] | None
+) -> list[str]:
+    """The files of ONE primary pattern, by the same rule as the cell's files: scope, chain and bytes."""
+    got = _expand_alt(root, night_dir, pat, tree, scope)[0]
+    if stamps is not None:
+        got = [f for f in got if (t := session_epoch(f)) is None or t in stamps]
+    return _with_bytes(got)
+
+
+def _primary_hours(prims: list[str]) -> tuple[float | None, int | None]:
+    """`(hours, files summed)` of one primary's files. EDF files give the SUM of their headers and the number
+    of headers that gave a figure. A text stream gives the span of its largest file and no number, because
+    one file is measured and `night_entry` counts the others itself."""
+    f = max(prims, key=os.path.getsize)
+    if not f.lower().endswith(".edf"):
+        return span_hours(f), None
+    got = [h for p in prims if (h := edf_hours(p)) is not None]
+    # Each figure holds two decimals, so the sum is made in hundredths: 2.2 + 1.1 is not 3.3 in binary.
+    return (sum(round(h * 100) for h in got) / 100, len(got)) if got else (None, None)
+
+
+def _stamped(night_dir: str, pattern: str, scope: dict | None, stamps: frozenset[float] | None) -> bool:
+    """True when one file of the pattern holds a stamped row. A file of 0 bytes or a header alone has the
+    correct name and nothing a tool can run on, so it satisfies no requirement (board #23704, X1)."""
+    return any(_tail_stamp(f) is not None for f in _recording_files(night_dir, pattern, scope, stamps))
+
+
 def night_entry(
     root: str, night_dir: str, deadline: float | None = None, stamps: frozenset[float] | None = None
 ) -> dict:
@@ -1028,7 +1084,7 @@ def night_entry(
         companion = COMPANIONS.get(node)
         if companion is not None and tree is not None:
             files += _expand(root, night_dir, companion[tree])  # a date-keyed tree: `scope` never reaches this branch
-        cand[node] = (sorted(set(files)), tree)
+        cand[node] = (_with_bytes(sorted(set(files))), tree)
 
     for node, (patterns, primary) in NODES.items():
         files, tree = cand[node]
@@ -1046,17 +1102,29 @@ def night_entry(
         # files and `hours: null` — 2026-10-09 on the box: H10 and Verity "not measured yet" beside a
         # measured ring. Without the chain, `max(…, key=getsize)` could measure a second recording in the
         # same band instead of this row's.
-        prims = _expand_alt(root, night_dir, primary, tree, scope)[0] if primary else []
-        if stamps is not None:
-            prims = [f for f in prims if (t := session_epoch(f)) is None or t in stamps]
+        #
+        # A tuple primary on a tree-keyed node names the SAME tree as the files (CPAP). On each other node it
+        # is a list of alternatives, and the first one that gives hours is the primary. An alternative with
+        # files and no span measures nothing, so it is no primary and the next one is read.
+        if primary is None:
+            alts: tuple[Pattern, ...] = ()
+        elif isinstance(primary, tuple) and tree is None:
+            alts = primary
+        else:
+            alts = (primary,)
+        prims: list[str] = []
+        summed: int | None = None
+        for alt in alts:
+            got = _primary_files(root, night_dir, alt, tree, scope, stamps)
+            if got:
+                hours, summed = _primary_hours(got)
+                if hours is not None:
+                    prims = got
+                    break
         if prims:
             f = max(prims, key=os.path.getsize)
-            if f.lower().endswith(".edf"):
-                hours = edf_hours(f)
-            else:
-                hours = span_hours(f)
-                if hours is not None:
-                    stats, pending = cached_stats(root, f, deadline)
+            if summed is None:
+                stats, pending = cached_stats(root, f, deadline)
         wear = None
         # Only a cell that would read as loss pays for the wear read: a full cell has nothing to explain.
         if (
@@ -1087,7 +1155,9 @@ def night_entry(
             # nothing about the other two, and the page called the figure the night's. §∅ owner ruling
             # 2026-09-17: reduced coverage ANNOTATES, so the count travels and the surface can say
             # "1 of 3" (Tern N-4, #10940). `null` when nothing was measured, never 0.
-            "primaries": len(prims) if stats else None,
+            #
+            # An EDF primary has no stats pass. Its hours are a sum, so the count is the files in that sum.
+            "primaries": len(prims) if stats else summed,
             "pending": pending,
             "files": [os.path.relpath(f, root) for f in files],
             "loadable": node not in NOT_LOADABLE,
@@ -1103,8 +1173,8 @@ def night_entry(
         card = (out.get("CPAPDex") or {"files": []})["files"]
         either = DERIVED_ANY.get(tool)
         out[tool] = (
-            all(_recording_files(night_dir, p, scope, stamps) for p in required)
-            and (either is None or any(_recording_files(night_dir, p, scope, stamps) for p in either))
+            all(_stamped(night_dir, p, scope, stamps) for p in required)
+            and (either is None or any(_stamped(night_dir, p, scope, stamps) for p in either))
             and all(any(f.endswith(end) for f in card) for end in DERIVED_CPAP.get(tool, ()))
         )
     out["arrival"] = sorted(
