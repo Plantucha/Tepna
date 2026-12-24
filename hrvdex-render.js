@@ -1003,13 +1003,15 @@ function renderAlerts(rows) {
       icon: '📐',
       msg: `<strong>CVI and CSI surfaced, not trusted</strong> — rMSSD or SDNN fell outside the plausible range after unit normalization. Both indices are shown but may be mis-scaled by the source file.`
     });
-  // A CSI with no CVI has one cause: the mean RR of the row contradicts the unit of its dispersions.
-  else if (r.d_cvi_flagged && Number.isFinite(r.d_csi))
+  // The mean RR of the row contradicts the unit of its SDNN. A CSI there means that rMSSD is in doubt too.
+  else if (r._cvUnitDoubt) {
+    var _both = Number.isFinite(r.d_csi);
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>No CVI for this row</strong> — rMSSD and SDNN are both under 0.5, and the mean RR is in milliseconds. The unit of rMSSD and SDNN is thus not settled. The CSI is a ratio and does not depend on it.`
+      msg: `<strong>${_both ? 'No CVI and no CV%' : 'No CV%'} for this row</strong> — ${_both ? 'rMSSD and SDNN are both' : 'SDNN is'} under 0.5, and the mean RR is in milliseconds. The unit is thus not settled.${_both ? ' The CSI is a ratio and does not depend on it.' : ''}`
     });
+  }
   if (r.d_vlf_pct > 50)
     alerts.push({
       type: 'yellow',

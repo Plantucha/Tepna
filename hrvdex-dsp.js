@@ -1189,9 +1189,13 @@
          `Mean RR` in seconds gave a CV of 5682 %. An SDNN of 0 is absent here, as in
          `_hasSdnn`, so it gives no CV. */
       const _cvU = typeof DexUnits !== 'undefined' && DexUnits ? DexUnits : null;
-      const _cvRR = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR).valueS : r._meanRR / 1000;
-      const _cvSd = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn).valueS : r._sdnn / 1000;
-      r.d_cv_calc = r._sdnn > 0 && r._meanRR > 0 && _cvRR > 0 ? (_cvSd / _cvRR) * 100 : NaN;
+      const _cvRRq = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR) : { valueS: r._meanRR / 1000, assumedMs: true };
+      const _cvSdQ = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn) : { valueS: r._sdnn / 1000, assumedMs: true };
+      const _hasCv = r._sdnn > 0 && r._meanRR > 0 && _cvRRq.valueS > 0;
+      /* An SDNN that reads as seconds beside a mean RR in ms can be in either unit, and the two CV are
+         1000 times apart. Such a row has no CV, and this field lets the page give the reason. */
+      r._cvUnitDoubt = _hasCv && _cvRRq.assumedMs && !_cvSdQ.assumedMs;
+      r.d_cv_calc = _hasCv && !r._cvUnitDoubt ? (_cvSdQ.valueS / _cvRRq.valueS) * 100 : NaN;
       r.d_rmssd_sdnn = _all(r._rmssd, r._sdnn) && r._sdnn ? r._rmssd / r._sdnn : NaN;
       r.d_se_div = _hasSubj ? Math.abs(r._stress - r._energy) : NaN;
       r.d_lnrmssd = r._rmssd > 0 ? Math.log(r._rmssd) : NaN;

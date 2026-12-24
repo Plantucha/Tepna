@@ -2075,6 +2075,11 @@
       var cv = run([at(1, 8, { _meanRR: 880 }), at(2, 8, { _meanRR: 0.88 }), at(3, 8, { _sdnn: 0 })]);
       T.approx('Mean RR in ms: CV 5.68 %', cv[0].d_cv_calc, 5.6818, 1e-3);
       T.approx('Mean RR in seconds gives the same CV', cv[1].d_cv_calc, 5.6818, 1e-3);
+      var cvu = run([at(1, 8, { _sdnn: 0.3, _meanRR: 900 }), at(2, 8, { _sdnn: 0.045, _meanRR: 0.9 }), at(3, 8, { _sdnn: 45, _meanRR: 900 }), at(4, 8, { _sdnn: 0.4, _rmssd: 0.6, _meanRR: 880 })]);
+      T.ok('🔴 an SDNN of 0.3 beside a mean RR of 900 has no settled unit, so it gives no CV', Number.isNaN(cvu[0].d_cv_calc), String(cvu[0].d_cv_calc));
+      T.approx('CONTROL · SDNN 0.045 beside 0.9 keeps its CV', cvu[1].d_cv_calc, 5, 1e-9);
+      T.approx('CONTROL · SDNN 45 beside 900 keeps its CV', cvu[2].d_cv_calc, 5, 1e-9);
+      T.eq('only the row in doubt carries the reason', cvu.map((r) => r._cvUnitDoubt).join(), 'true,false,false,true');
       T.ok('an SDNN of 0 is absent, so it gives no CV', Number.isNaN(cv[2].d_cv_calc), String(cv[2].d_cv_calc));
 
       // #18899 · calendar span
@@ -185210,10 +185215,14 @@
           var cviAlert = 'CVI and CSI surfaced, not trusted';
           T.ok('T1 · a flagged row WITH a finite d_cvi raises the CVI and CSI alert', alertsFor({ d_cvi: 5.6, d_csi: 24, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) >= 0);
           T.ok('T1 · a flagged row with no d_cvi raises none', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) < 0);
-          var noCvi = 'No CVI for this row';
-          T.ok('🔴 a flagged row with a CSI and no CVI says why the CVI is absent', alertsFor({ d_cvi: NaN, d_csi: 2.4, d_cvi_flagged: true, _date: d0 }).indexOf(noCvi) >= 0);
-          T.ok('CONTROL · a row with neither index does not claim a unit doubt', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(noCvi) < 0);
-          T.ok('CONTROL · a flagged row with both indices does not claim one', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: true, _date: d0 }).indexOf(noCvi) < 0);
+          var noCvi = 'No CVI and no CV%',
+            noCv = '<strong>No CV% for this row';
+          var both = alertsFor({ d_cvi: NaN, d_csi: 2.4, d_cvi_flagged: true, _cvUnitDoubt: true, _date: d0 });
+          var sdOnly = alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: false, _cvUnitDoubt: true, _date: d0 });
+          var none = alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _cvUnitDoubt: false, _date: d0 });
+          T.ok('🔴 a row whose two dispersions are in doubt says why the CVI and the CV are absent', both.indexOf(noCvi) >= 0);
+          T.ok('🔴 a row whose SDNN alone is in doubt names the CV and not the CVI', sdOnly.indexOf(noCv) >= 0 && sdOnly.indexOf(noCvi) < 0);
+          T.ok('CONTROL · a row with no doubt claims none', none.indexOf(noCvi) < 0 && none.indexOf(noCv) < 0);
           T.ok('CONTROL · an unflagged finite d_cvi raises none', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: false, _date: d0 }).indexOf(cviAlert) < 0);
           /* The Recovery Index alerts read the line of the DSP, not the size of the index. */
           var ariLow = 'below your usual day-to-day spread',
