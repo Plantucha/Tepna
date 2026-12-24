@@ -221,6 +221,9 @@ def test_A_PROCESS_THAT_DIES_DURING_ITS_OWN_TIMEOUT_KILL_IS_NOT_AN_ERROR(monkeyp
         async def communicate(self, _stdin=None):
             await asyncio.sleep(3)  # see the note on the sleep above: long enough to bound, short enough to fail fast
 
+        def terminate(self):
+            raise ProcessLookupError("already reaped")
+
         def kill(self):
             raise ProcessLookupError("already reaped")
 

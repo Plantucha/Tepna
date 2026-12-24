@@ -149,6 +149,9 @@ def test_kill_reaps_and_never_raises_whatever_the_child_does():
         reaped = []
 
         class P:
+            def terminate(self_inner):
+                raise exc
+
             def kill(self_inner):
                 raise exc
 
@@ -157,7 +160,7 @@ def test_kill_reaps_and_never_raises_whatever_the_child_does():
                 return 0
 
         asyncio.run(proc_util.kill(P()))
-        assert reaped == [True], f"a {type(exc).__name__} from kill() must not skip the reap"
+        assert reaped == [True, True], f"a {type(exc).__name__} from a signal must not skip the grace or the reap"
 
 
 def test_kill_bounds_the_reap_rather_than_waiting_forever():
@@ -167,6 +170,9 @@ def test_kill_bounds_the_reap_rather_than_waiting_forever():
     seen = {}
 
     class P:
+        def terminate(self):
+            seen["terminated"] = True
+
         def kill(self):
             seen["killed"] = True
 
@@ -184,6 +190,9 @@ def test_kill_reaps_a_cooperative_child_without_error():
     order = []
 
     class P:
+        def terminate(self):
+            order.append("term")
+
         def kill(self):
             order.append("kill")
 
@@ -192,7 +201,7 @@ def test_kill_reaps_a_cooperative_child_without_error():
             return -9
 
     asyncio.run(proc_util.kill(P()))
-    assert order == ["kill", "wait"], "signal first, then reap — reversing it waits on a live child"
+    assert order == ["term", "wait", "kill", "wait"], "signal first, then reap — reversing it waits on a live child"
 
 
 # ── descendants: kill() must not stop at the direct child (residue 2026-09-29-proc-util-kill-is-parent-only) ──
@@ -250,6 +259,9 @@ def test_a_pid_that_is_not_a_real_positive_pid_is_never_given_to_killpg(monkeypa
     killed = []
 
     class P:
+        def terminate(self):
+            pass
+
         def kill(self):
             killed.append(True)
 
@@ -273,6 +285,9 @@ def test_a_pid_that_has_already_gone_falls_back_without_raising(monkeypatch):
     class P:
         pid = 4321
 
+        def terminate(self):
+            pass
+
         def kill(self):
             killed.append(True)
 
@@ -293,6 +308,9 @@ def test_our_own_group_is_refused_even_when_the_pid_leads_it(monkeypatch):
 
     class P:
         pid = 4321
+
+        def terminate(self):
+            pass
 
         def kill(self):
             killed.append(True)
@@ -316,6 +334,9 @@ def test_a_refused_group_signal_falls_back_to_killing_the_child(monkeypatch):
 
     class P:
         pid = 4321
+
+        def terminate(self):
+            pass
 
         def kill(self):
             killed.append(True)
@@ -632,3 +653,89 @@ def test_a_leader_that_exits_during_the_GROUP_SIGTERM_is_not_killed_again(monkey
     assert sent == [(4343, signal.SIGTERM), (4343, signal.SIGKILL)], (
         f"the group is addressed by the leader's own pid, and a child the group killed is not killed again: {sent}"
     )
+
+
+# ── SIGTERM first, for a child that leads no group (#23187 P1) ──────────────────────────────────────
+# A stand-in for `sudo`: it starts a helper, passes SIGTERM on to it, and dies with it. The helper ends
+# its work by writing a file, so "the helper went on after the timeout" is a file on the disk.
+_RELAY = (
+    "import os,signal,subprocess,sys;"
+    "h=subprocess.Popen(['sh','-c','sleep 1.5; echo done > \"$0\"',sys.argv[1]],start_new_session=True);"
+    "signal.signal(signal.SIGTERM,lambda *a:(h.terminate(),os._exit(143)));"
+    "sys.stdout.write('ready'+chr(10));sys.stdout.flush();"
+    "h.wait()"
+)
+
+
+def test_a_child_that_PASSES_SIGTERM_ON_ends_its_helper_before_the_caller_hears_the_timeout(tmp_path):
+    done = tmp_path / "done"
+
+    async def go():
+        p = await asyncio.create_subprocess_exec(
+            sys.executable, "-c", _RELAY, str(done), stdout=asyncio.subprocess.PIPE
+        )
+        assert await asyncio.wait_for(p.stdout.readline(), 10) == b"ready\n"
+        with pytest.raises(asyncio.TimeoutError):
+            await proc_util.communicate(p, 0.1)
+        return p.returncode
+
+    assert _run(go()) == 143, "the child had the time to pass the signal on and to exit on its own"
+    time.sleep(2.0)
+    assert not done.exists(), "the helper completed its work after the caller reported a timeout"
+
+
+def _double(returncode_after):
+    """A child in OUR group. `returncode_after` names the signal it dies on: "term", "kill" or None."""
+    sent = []
+
+    class P:
+        pid = 4344
+        returncode = None
+
+        def terminate(self):
+            sent.append("term")
+            if returncode_after == "term":
+                self.returncode = -15
+
+        def kill(self):
+            sent.append("kill")
+            if returncode_after == "kill":
+                self.returncode = -9
+
+        async def wait(self):
+            if self.returncode is None:
+                await asyncio.sleep(3600)
+            return self.returncode
+
+    return P(), sent
+
+
+@pytest.mark.parametrize("lead", [False, True])
+@pytest.mark.parametrize("dies_on", ["term", "kill", None])
+def test_ONE_WARNING_only_when_SIGKILL_was_necessary_and_it_says_what_can_still_run(monkeypatch, caplog, lead, dies_on):
+    p, sent = _double(dies_on)
+    monkeypatch.setattr(proc_util, "_leads_own_group", lambda pid: lead)
+    monkeypatch.setattr(
+        proc_util, "_killpg", lambda _pgid, sig: p.terminate() if sig == signal.SIGTERM else sent.append("killpg")
+    )
+    monkeypatch.setattr(proc_util, "_GROUP_GRACE_S", 0.02)
+    monkeypatch.setattr(proc_util, "_REAP_S", 0.02)
+
+    async def go():
+        await asyncio.wait_for(proc_util.kill(p), timeout=2)
+
+    with caplog.at_level("WARNING", logger="tepna-capture"):
+        asyncio.run(go())
+    sweep = ["killpg"] if lead else []
+    assert sent == ["term"] + ([] if dies_on == "term" else ["kill"]) + sweep
+    head = "[PROC] pid 4344 did not stop on SIGTERM and got SIGKILL"
+    still = "; it still runs after SIGKILL" if dies_on is None else ""
+    below = "" if lead else "; a command that it started can still run"
+    assert [r.getMessage() for r in caplog.records] == ([] if dies_on == "term" else [head + still + below])
+
+
+def test_a_child_that_has_already_exited_gets_NO_signal():
+    p, sent = _double(None)
+    p.returncode = 0
+    asyncio.run(proc_util.kill(p))
+    assert sent == []
