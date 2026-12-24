@@ -350,7 +350,7 @@ def test_archive_transfer_pushes_include_subtrees_after_the_nights_and_never_inc
     assert not os.path.exists(str(cap / "stored" / ".archived")), "no marker on a growing tree"
 
 
-def test_archive_transfer_stops_at_the_first_failing_subtree(tmp_path, monkeypatch, caplog):
+def test_archive_transfer_stops_when_the_LINK_fails_at_a_subtree(tmp_path, monkeypatch, caplog):
     cap = tmp_path / "captures"
     for d in ("stored", "cpap"):
         os.makedirs(str(cap / d))
@@ -358,7 +358,7 @@ def test_archive_transfer_stops_at_the_first_failing_subtree(tmp_path, monkeypat
 
     async def fake_push(src, target, timeout=1800.0):
         pushed.append(os.path.basename(src))
-        return {"ok": False, "verified": False, "detail": "rsync exit 255"}
+        return {"ok": False, "verified": False, "detail": "rsync exit 255", "link_failure": True}
 
     monkeypatch.setattr(capture.storage_targets, "push_night", fake_push)
     monkeypatch.setattr(capture.nightarchive, "copy_blocked_nights", lambda captures, settle: set())

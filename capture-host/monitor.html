@@ -3298,7 +3298,9 @@ function renderStoragePill(st){
   pill.className = 'data-pill ' + cls; txt.textContent = label;
   $('#storeFree').textContent = st.free_pct!=null ? `${st.free_pct}% free · keep ${st.keep_nights}` : '';
   const a = (STATE&&STATE.archive)||null;
-  $('#storeTarget').textContent = held ? 'nothing confirmed off-box' : (a&&a.last ? `last off-box: ${a.last}` : '');
+  const notCopied = Object.keys((a&&a.failed)||{});  // each night or tree that the last round did not copy
+  $('#storeTarget').textContent = (held ? 'nothing confirmed off-box' : (a&&a.last ? `last off-box: ${a.last}` : ''))
+    + (notCopied.length ? ` · not copied: ${notCopied.join(', ')}` : '');
   const b = $('#navStoreN');
   if(b){ b.style.display = held ? '' : 'none'; b.textContent = held; }
 }

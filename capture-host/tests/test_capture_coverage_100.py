@@ -981,7 +981,7 @@ def test_a_failing_push_stops_rather_than_hammering_the_link(tmp_path, monkeypat
 
     async def fake_push(src, target, timeout=1800.0):
         tried.append(os.path.basename(src))
-        return {"ok": False, "verified": False, "detail": "connection refused"}
+        return {"ok": False, "verified": False, "detail": "connection refused", "link_failure": True}
 
     monkeypatch.setattr(capture.storage_targets, "push_night", fake_push)
     _run(capture._archive_transfer(captures, {"protocol": "rsync", "host": "nas"}, 60.0, {"mode": "after_settle"}))
