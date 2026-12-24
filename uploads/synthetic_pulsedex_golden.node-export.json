@@ -64,6 +64,7 @@
     "spanMin": 30,
     "recordedMin": 30,
     "durationBasis": "envelope",
+    "spanReason": null,
     "mode": "spot",
     "modeLabel": "⏱ Spot reading",
     "longRecording": false,

@@ -73,6 +73,7 @@
     "spanMin": 7.3,
     "recordedMin": 7.3,
     "durationBasis": "envelope",
+    "spanReason": null,
     "mode": "spot",
     "modeLabel": "⏱ Spot reading",
     "longRecording": false,
