@@ -427,6 +427,20 @@ the fit.
 **The notice travels with the bundle.** The model section of `EEGDex.html` names the member, the
 release, the licence with its link, the paper and the change.
 
+## The expert marks behind the spindle read of EEGDex
+
+EEGDex counts sleep spindles with a rule of its own. On 2026-12-24 a pre-stated read compared that rule
+with the marks of one expert, on 8 excerpts. The rule failed, and it counts too many spindles. The text of
+the metric says so. The plan of the read is `pre-statements/2026-12-23-prist-spindle-count.md`.
+
+- **Set:** DREAMS Sleep Spindles Database.
+- **Credit:** University of Mons, TCTS Laboratory (Stéphanie Devuyst, Thierry Dutoit), and Université
+  Libre de Bruxelles, CHU de Charleroi Sleep Laboratory (Myriam Kerkhofs).
+- **Licence:** Creative Commons Attribution-NonCommercial-NoDerivs 3.0 Unported (CC BY-NC-ND 3.0).
+
+This repository holds no signal and no mark of the set. The rule was not tuned on it. The authors of the
+set did not review EEGDex.
+
 ## The data sets behind the ECG stage model
 
 `ecgdex-stage-features.js` computes the columns that the built-in stage network of ECGDex reads.

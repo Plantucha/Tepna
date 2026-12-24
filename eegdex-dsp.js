@@ -1534,10 +1534,14 @@
      within `SPINDLE.holeGuardSec` of one, is DROPPED. No substituted zero reaches a reported
      number; `population.excludedByHole` counts what the guard removed.
 
-     WHAT THIS DETECTOR HAS NOT BEEN JUDGED BY. Its multiples are tuned against the overnight
-     simulator's planted spindles, which ride a constant 13.5 Hz carrier in N2. No expert-scored
-     spindle has judged it, so the metric is `heuristic` and never `emerging`, whatever its
-     agreement with our own generator. */
+     WHAT HAS JUDGED THIS DETECTOR. Its multiples are tuned against the overnight simulator's planted
+     spindles, which ride a constant 13.5 Hz carrier in N2. One read against an expert exists, of
+     2026-12-24 (pre-statements/2026-12-23-prist-spindle-count.md), and the rule FAILED it: precision
+     0.304, recall 0.894, a median of 2.59 detections for each mark, over 8 excerpts and 322 marks. It
+     counts too many spindles. That read used the rule before the epoch-edge repair below. The metric is
+     `heuristic` and never `emerging`, whatever its agreement with our own generator. The stamped text
+     forbids a tune of these multiples on that set. Marks: DREAMS Sleep Spindles Database, credit and
+     licence in THIRD-PARTY.md. */
   var SPINDLE = {
     loHz: 11,
     hiHz: 16,
