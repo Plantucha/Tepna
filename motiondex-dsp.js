@@ -2407,11 +2407,14 @@
      removes the breath and keeps the harmonic, so the ridge and the autocorrelation peak agree on two times
      the true rate: 6 /min read 12. This gate reads the signal from RR_WIDE_LO up. When the autocorrelation at two
      periods is higher than at one period by more than the margin, the breath has two of these periods, and
-     the window has no rate.
+     the window has no rate. A third harmonic gives three times the rate (6 /min read 18), and the third-period
+     test below reads that case.
      Margin: synthetic breathing at 11 to 28 /min, with jitter, drift and unequal breath depth, gave 0.48 or
      less. Breathing at 6 and 7 /min that read as double gave 0.88 or more in 95 % of its windows. */
   var RR_WIDE_LO = 0.08, // Hz
-    RR_SLOWER_MARGIN = 0.6;
+    RR_SLOWER_MARGIN = 0.6,
+    RR_THIRD_SHARE = 0.05,
+    RR_THIRD_DROP = 0.5;
 
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
@@ -2814,6 +2817,20 @@
     return r[0] > 0 ? (r[2 * L] - r[L]) / r[0] : 0;
   }
 
+  /* THE THIRD-PERIOD TEST (board #20264 finding 5). A slow breath whose third harmonic leads reads at three times
+     its rate: 6 /min read 18. Its share of the power does not show it, because a large harmonic also keeps the
+     value after one period high. So the test asks two things of the gain after three periods over one period:
+     more than RR_THIRD_SHARE of the power, and more than RR_THIRD_DROP of the drop after one period.
+     Limits: synthetic breathing at 11 to 28 /min with jitter, unequal depth, drift, noise of 1 to 6 mg and a
+     second or third harmonic up to 100 % gave 1 of 1150 windows over 0.04 and 0.3, and none over 0.04 and 0.5.
+     Breathing at 5 to 9 /min with a third harmonic of 50 to 300 % passed 0.05 and 0.5 in about 7 of 10 windows. */
+  function respThirdPeriod(wide, i0, nWin, brpm) {
+    var L = Math.round((60 * RR_FS) / brpm);
+    var r = respAutocorr(wide, i0, nWin, 3 * L);
+    var gain = r[3 * L] - r[L];
+    return r[0] > 0 && gain > RR_THIRD_SHARE * r[0] && gain > RR_THIRD_DROP * (r[0] - r[L]);
+  }
+
   // Viterbi ridge track: maximise Σ log S[t,f] − (Δbrpm)²/(2σ²).
   function respViterbi(specs, grid, bias) {
     var W = specs.length,
@@ -2956,7 +2973,7 @@
         // the ridge without the caller's bias, because the peak carries none
         var per = periodMin > 0 ? respPeriodicity(chans, starts[i], nWin) : null;
         if (per && !(per.height > periodMin && Math.abs(per.brpm - (v.rr[i] - bias)) <= RR_PERIOD_AGREE_BRPM)) why = 'no-periodicity';
-        else if (per && respSlowerExcess(wide, starts[i], nWin, per.brpm) > RR_SLOWER_MARGIN) why = 'slower-period';
+        else if (per && (respSlowerExcess(wide, starts[i], nWin, per.brpm) > RR_SLOWER_MARGIN || respThirdPeriod(wide, starts[i], nWin, per.brpm))) why = 'slower-period';
         if (why === 'no-periodicity') nAperiodic++;
         else if (why) nSlower++;
         else {
