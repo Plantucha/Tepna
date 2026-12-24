@@ -61,19 +61,40 @@
     return (text || '').slice(0, 2048);
   }
 
-  function processOne(file, text, wins, entries) {
+  function processOne(file, text, wins, entries, pick) {
     var REG = window.SignalAdapters,
       SF = window.SignalFrame,
       ORCH = window.SignalOrchestrate;
     var r = REG.route({ name: file.name }, head(text));
+    if (r.reason === 'json-text')
+      return { file: file, route: r, frame: null, valid: null, note: 'this is JSON text, and each adapter reads a sensor file — open a node-export in the Integrator or in OverDex' };
+    if (r.reason === 'tepna-summary-table') return { file: file, route: r, frame: null, valid: null, note: 'this is a summary table that a Tepna node wrote — it holds results, not sensor samples' };
     if (r.unknown || !r.best) {
       return { file: file, route: r, frame: null, valid: null, note: 'no adapter recognized this file — set aside, never guessed' };
     }
-    var ctx = { files: [file.name] };
     wins = wins || {};
-    if (r.best.signalType === 'rr' && wins.rr) ctx.parseRRInput = wins.rr.parseRRInput;
-    if (r.best.signalType === 'spo2' && wins.spo2) ctx.parseCSV = wins.spo2.parseCSV;
-    if (r.best.signalType === 'hrv' && wins.hrv && wins.hrv.HRVDex) ctx.parseRows = wins.hrv.HRVDex.parseRows;
+    /* AN AMBIGUOUS FILE IS READ BY THE ADAPTER THE READER PICKS, OR BY NONE. The router names a
+       best candidate for each file, and this function ran it while the card said "confirm" beside
+       a live export button: the export of a guess, under the first vendor name. The file now
+       waits. `pick` is one entry of `route.candidates`, given by the control on the card, and the
+       text stays on the result so that the pick can run without a second drop. */
+    var held = r.ambiguous ? { text: text, entries: entries } : null;
+    if (held && !pick)
+      return {
+        file: file,
+        route: r,
+        frame: null,
+        valid: null,
+        wins: wins,
+        src: held,
+        picked: null,
+        note: 'more than one adapter claims this file — pick the adapter below; no adapter read it'
+      };
+    var use = held ? pick : r.best;
+    var ctx = { files: [file.name] };
+    if (use.signalType === 'rr' && wins.rr) ctx.parseRRInput = wins.rr.parseRRInput;
+    if (use.signalType === 'spo2' && wins.spo2) ctx.parseCSV = wins.spo2.parseCSV;
+    if (use.signalType === 'hrv' && wins.hrv && wins.hrv.HRVDex) ctx.parseRows = wins.hrv.HRVDex.parseRows;
     // companion-bundle ingest (ECG/PPG are multi-file): pair the matched device sidecars by filename
     // stamp across the whole drop, so the adapter attaches deviceRR/HR/ACC (ECG) or acc/gyro/magn/PPI
     // (PPG) to the frame → compute() gains posture + device cross-checks (HANDOFF §2(b)).
@@ -81,13 +102,18 @@
        type present in `_COMPANION_KINDS` and absent from this condition pairs nothing, silently, in
        this host only — and the two hosts would then disagree about the same drop. `spo2` joining
        (the O2Ring waveform's 1 Hz calibration partner) is what made that concrete. */
-    if (ORCH && typeof ORCH.pairCompanions === 'function' && typeof ORCH.companionKinds === 'function' && ORCH.companionKinds(r.best.signalType).length) {
-      var comps = ORCH.pairCompanions(r.best.signalType, file.name, entries || []);
+    if (ORCH && typeof ORCH.pairCompanions === 'function' && typeof ORCH.companionKinds === 'function' && ORCH.companionKinds(use.signalType).length) {
+      var comps = ORCH.pairCompanions(use.signalType, file.name, entries || []);
       if (comps) ctx.companions = comps;
     }
-    var frame = REG.runAdapter(r.best.adapter, text, ctx);
+    var frame = REG.runAdapter(use.adapter, text, ctx);
     var valid = SF.validateFrame(frame);
-    return { file: file, route: r, frame: frame, valid: valid, wins: wins };
+    var out = { file: file, route: r, frame: frame, valid: valid, wins: wins };
+    if (held) {
+      out.src = held;
+      out.picked = pick;
+    }
+    return out;
   }
 
   // ── rendering ───────────────────────────────────────────────────────────────
@@ -102,6 +128,7 @@
   var _hostFail = {};
 
   function pillClass(res) {
+    if (isWaiting(res)) return 'warn'; // it waits for the reader; it did not fail
     if (!res.frame) return 'unknown';
     if (res.frame.usable && res.valid.ok) return 'ok';
     return res.valid.ok ? 'warn' : 'bad';
@@ -135,7 +162,9 @@
     var card = document.createElement('div');
     card.className = 'rescard ' + pillClass(res);
 
-    var best = r.best;
+    /* The route line names the adapter that READ the file. For an ambiguous file that is the pick
+       of the reader, and before the pick it is no adapter: the line then lists each claim. */
+    var best = r.ambiguous ? res.picked : r.best;
     var routeLine = best
       ? '<span class="vendor">' +
         esc(best.vendor) +
@@ -146,8 +175,18 @@
         '<span class="conf">detect ' +
         best.confidence.toFixed(2) +
         '</span>' +
-        (r.ambiguous ? ' <span class="amb">⚠ ambiguous vs ' + esc(r.runnerUp.vendor) + ' (' + r.runnerUp.confidence.toFixed(2) + ') — confirm</span>' : '')
-      : '<span class="amb">unrecognized</span>';
+        (r.ambiguous ? ' <span class="amb">picked by the reader</span>' : '')
+      : r.ambiguous
+        ? '<span class="amb">⚠ ambiguous: ' +
+          r.candidates
+            .slice(0, 4)
+            .map(function (c) {
+              return esc(c.vendor) + ' (' + c.confidence.toFixed(2) + ')';
+            })
+            .join(' vs ') +
+          (res.skipped ? ' — set aside' : ' — pick the adapter') +
+          '</span>'
+        : '<span class="amb">unrecognized</span>';
 
     var body = '';
     if (f) {
@@ -162,8 +201,11 @@
       var n = payload ? payload.length : null;
       var unit = window.SignalSpec.unitOf(f.signalType);
       body += '<div class="kv"><span>signal</span><b>' + esc(f.signalType) + ' / ' + esc(f.kind) + '</b></div>';
-      body +=
-        '<div class="kv"><span>' + (f.kind === 'intervals' ? 'intervals' : 'samples') + '</span><b>' + (n == null ? '<i class="muted">— no payload</i>' : n + ' ' + esc(unit || '')) + '</b></div>';
+      body += '<div class="kv"><span>' + (f.kind === 'intervals' ? 'intervals' : 'samples') + '</span><b>' + (n == null ? '<i class="muted">— no payload</i>' : n) + '</b></div>';
+      /* THE UNIT IS THE UNIT OF ONE VALUE, NOT OF THE COUNT. The row above printed `300 ms` for 300
+         intervals and `600 %` for 600 samples, which reads as a duration and a share. The count now
+         stands alone and the unit has its own row. A type that declares no unit prints `null`. */
+      body += '<div class="kv"><span>unit of each value</span><b>' + (unit ? esc(unit) : '<i class="muted">null — none declared</i>') + '</b></div>';
       /* Tern batch 88 L1 — THE SURVIVORS ALONE DO NOT SAY WHAT THE PARSER REMOVED. The row above
          is `nUsable`, so 300 clean intervals and 300 kept out of 3000 read the same. The counts
          the parser reported travel on the frame, so the card states all three beside the payload.
@@ -211,6 +253,7 @@
       '<div class="resbody">' +
       body +
       '</div>' +
+      (r.ambiguous ? '<div class="resfoot">' + ambiguousControl(res, idx) + '</div>' : '') +
       (canEmit
         ? '<div class="resfoot"><button class="emit" data-idx="' + idx + '">emit ganglior.node-export →</button><span class="emitnote"></span></div>'
         : noComputePath
@@ -219,6 +262,72 @@
             '</span></div>'
           : '');
     return card;
+  }
+
+  /* The same control as the OverDex manifest: each claim with its confidence, and a way out. */
+  function ambiguousControl(res, idx) {
+    var opts =
+      '<option value="">— pick the adapter —</option>' +
+      res.route.candidates
+        .slice(0, 4)
+        .map(function (c, ci) {
+          return (
+            '<option value="' + ci + '"' + (res.picked && res.picked.id === c.id ? ' selected' : '') + '>' + esc(c.vendor) + ' / ' + esc(c.signalType) + ' (' + c.confidence.toFixed(2) + ')</option>'
+          );
+        })
+        .join('') +
+      '<option value="skip"' +
+      (res.skipped ? ' selected' : '') +
+      '>skip — set aside</option>';
+    return '<select class="ambsel" data-idx="' + idx + '">' + opts + '</select>';
+  }
+
+  /* A file waits while it is ambiguous, has no pick and is not set aside. */
+  function isWaiting(res) {
+    return !!(res && res.route && res.route.ambiguous && !res.picked && !res.skipped);
+  }
+
+  /* THE COUNT IS OVER FRAMES THAT ARE USABLE AND VALID, AND THE LINE SAYS BOTH WORDS. It read
+     "0/1 → valid SignalFrame" above a card whose validator row said ok, because the frame was
+     valid and not usable. A host that never booted removes a route from the drop, so it stands
+     beside the count; so does each file that waits for a pick. */
+  function statusLine(results, failedHosts) {
+    var ok = results.filter(function (r) {
+      return r.frame && r.frame.usable && r.valid.ok;
+    }).length;
+    var waiting = results.filter(isWaiting).length;
+    /* A file that the reader set aside did not fail (Rook #21263 N5): the line counts it, and a
+       drop that holds such files alone is not red. */
+    var aside = results.filter(function (r) {
+      return !!(r && r.skipped);
+    }).length;
+    return {
+      text:
+        ok +
+        '/' +
+        results.length +
+        ' → usable and valid SignalFrame' +
+        (waiting ? ' · ' + waiting + ' ambiguous: pick the adapter' : '') +
+        (aside ? ' · ' + aside + ' set aside by the reader' : '') +
+        (failedHosts.length ? ' · host(s) that did not boot: ' + failedHosts.join(', ') : ''),
+      cls: failedHosts.length ? 'bad' : waiting ? 'warn' : ok ? 'done' : aside === results.length ? 'idle' : 'bad'
+    };
+  }
+
+  /* TWO FILES OF ONE VENDOR ARE TWO DOWNLOADS. The name held the adapter alone, so a second export
+     took the name of the first. It now starts with the name of the source file, without a
+     character a file system refuses. The extension stays (Rook #21263 N1): `night1.csv` and
+     `night1.txt` are two sources, and a tail such as `22.30` is not an extension. The stem stops
+     at 120 characters (N2), because most file systems refuse a name above 255. */
+  function exportName(res) {
+    var adapter = (res.frame && res.frame.provenance && res.frame.provenance.adapter) || 'frame';
+    var stem = String((res.file && res.file.name) || '')
+      .replace(/[\\/:*?"<>|\s]+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^[_.]+/, '')
+      .slice(0, 120)
+      .replace(/_+$/, '');
+    return (stem ? stem + '_' : '') + adapter + '_unified_ganglior.json';
   }
 
   function rerender(results) {
@@ -304,15 +413,8 @@
       }
     }
     rerender(results);
-    var ok = results.filter(function (r) {
-      return r.frame && r.frame.usable && r.valid.ok;
-    }).length;
-    /* The count is over FRAMES. A host that never booted removes a route from the drop, so it
-       belongs beside the count rather than behind it. */
-    setStatus(
-      ok + '/' + results.length + ' → valid SignalFrame' + (failedHosts.length ? ' · host(s) that did not boot: ' + failedHosts.join(', ') : ''),
-      failedHosts.length ? 'bad' : ok ? 'done' : 'bad'
-    );
+    var line = statusLine(results, failedHosts);
+    setStatus(line.text, line.cls);
   }
 
   function download(name, obj) {
@@ -369,8 +471,34 @@
         if (note) note.textContent = why ? 'no export: the ' + res.frame.signalType + ' parser host did not boot: ' + why : 'no export: this signalType has no emitter on this page';
         return;
       }
-      download((res.frame.provenance.adapter || 'frame') + '_unified_ganglior.json', exp);
+      download(exportName(res), exp);
       if (note) note.textContent = _emitNote(exp) + ' · drop into Integrator';
+    });
+
+    /* The pick of the reader for an ambiguous file. The file is read again by the picked adapter
+       from the text the result kept; an empty pick or a skip reads nothing. */
+    resultsEl.addEventListener('change', function (e) {
+      var sel = e.target.closest && e.target.closest('select.ambsel');
+      if (!sel) return;
+      var i = +sel.getAttribute('data-idx');
+      var old = _lastExports[i];
+      if (!old || !old.src) return;
+      var v = sel.value;
+      var pick = v === '' || v === 'skip' ? null : old.route.candidates[+v] || null;
+      var next;
+      try {
+        next = processOne(old.file, old.src.text, old.wins, old.src.entries, pick);
+      } catch (err) {
+        next = { file: old.file, route: old.route, frame: null, valid: null, wins: old.wins, src: old.src, picked: pick, note: 'process error: ' + err.message };
+      }
+      if (v === 'skip') {
+        next.skipped = true;
+        next.note = 'set aside by the reader — no adapter read this file';
+      }
+      _lastExports[i] = next;
+      rerender(_lastExports);
+      var line = statusLine(_lastExports, Object.keys(_hostFail));
+      setStatus(line.text, line.cls);
     });
 
     // adapter inventory line
