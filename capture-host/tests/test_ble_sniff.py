@@ -52,8 +52,8 @@ def test_summarise_counts_advertising_and_names_the_advertiser():
     assert s["advertisers"] == {RESMED: 3}
 
 
-def test_data_channel_is_anything_without_the_advertising_access_address():
-    s = ble_sniff.summarise(_pcap(_adv(0x0), b"\xde\xad\xbe\xef" * 4))
+def test_data_channel_is_a_good_crc_without_the_advertising_access_address():
+    s = ble_sniff.summarise(_pcap(_adv(0x0), _nordic(b"\xde\xad\xbe\xef" * 4)))
     assert s["data_channel"] == 1
     assert s["adv_channel"] == 1
 
@@ -134,7 +134,7 @@ def test_truncated_packet_is_refused_not_silently_dropped():
 
 
 def test_verdict_reports_gatt_when_a_data_channel_exists():
-    r = ble_sniff.format_report(ble_sniff.summarise(_pcap(b"\xde\xad" * 8)))
+    r = ble_sniff.format_report(ble_sniff.summarise(_pcap(_nordic(b"\xde\xad" * 8))))
     assert "a connection WAS followed" in r
 
 
@@ -236,12 +236,12 @@ def test_an_access_address_at_offset_zero_is_still_advertising():
 
 
 def test_data_channel_packets_accumulate():
-    s = ble_sniff.summarise(_pcap(b"\xde\xad" * 8, b"\xbe\xef" * 8, b"\xca\xfe" * 8))
+    s = ble_sniff.summarise(_pcap(*(_nordic(b * 8) for b in (b"\xde\xad", b"\xbe\xef", b"\xca\xfe"))))
     assert s["data_channel"] == 3
 
 
 def test_a_data_channel_packet_does_not_end_the_scan():
-    s = ble_sniff.summarise(_pcap(b"\xde\xad" * 8, _adv(0x0), _adv(0x0)))
+    s = ble_sniff.summarise(_pcap(_nordic(b"\xde\xad" * 8), _adv(0x0), _adv(0x0)))
     assert s["data_channel"] == 1
     assert s["adv_channel"] == 2
 
@@ -437,10 +437,99 @@ def test_near_miss_nordic_headers_do_not_claim_the_crc_bit():
         assert s["pdus"] == {0x0: 1}
 
 
-def test_a_record_too_short_for_a_nordic_header_is_counted():
-    s = ble_sniff.summarise(_pcap(b"\x00" * 10))
-    assert s["crc_bad"] == 0
-    assert s["data_channel"] == 1
+def test_a_record_too_short_for_a_nordic_header_is_counted_and_witnesses_nothing():
+    """Three stray bytes were a data-channel packet, and the capture read PASS."""
+    s = ble_sniff.summarise(_pcap(b"\x00" * 10, b"\x00" * 3, _adv(0x0)))
+    assert (s["total"], s["crc_bad"], s["data_channel"], s["adv_channel"]) == (3, 0, 0, 1)
+    assert (s["no_crc_claim"], s["unclassified"]) == (3, 2), "an advertising address still classifies a record"
+    v = ble_sniff.verdict_object(s, "x.pcap")
+    assert v["status"] == "UNKNOWN", "2 records that nothing classified cannot show that no link was followed"
+    assert v["population"] == {"checked": 1, "eligible": 3, "excluded": 2}
+    assert (v["result"]["no_crc_claim"], v["result"]["unclassified"]) == (3, 2)
+    assert "2 record(s) carry no CRC claim and no advertising address" in v["reason"]
+    assert "NO connection was followed" not in v["reason"]
+    assert "  no crc claim    : 3 (2 not classified)" in ble_sniff.format_report(s)
+
+
+def test_a_summary_with_no_device_to_follow_counts_none_for_it():
+    s = ble_sniff.summarise(_pcap(_adv(0x0), _connect_ind(PHONE_WIRE, RESMED_WIRE)))
+    assert (s["follow"], s["follow_adv_packets"], s["follow_connects"]) == (None, 0, 0)
+    assert len(s["connects"]) == 1 and s["advertisers"] == {RESMED: 1}
+
+
+def test_the_sample_object_states_each_of_its_values():
+    v = ble_sniff.verdict_sample()
+    assert v["population"] == {"checked": 2, "eligible": 3, "excluded": 1}
+    assert v["result"] == {
+        "total": 3,
+        "crc_bad": 1,
+        "no_crc_claim": 0,
+        "unclassified": 0,
+        "adv_channel": 1,
+        "data_channel": 1,
+        "follow": None,
+        "follow_adv_packets": 0,
+        "follow_connects": 0,
+    }
+    assert v["evidence"] == ["capture-host/ble_sniff.py", "<synthetic summary>"]
+    assert v["producedBy"]["tool"] == "capture-host/ble_sniff.py"
+
+
+def test_an_unknown_verdict_keeps_the_two_counts_of_the_followed_device():
+    """The counts are the only pointer to the PHY or to a link that never opened. The causes stay out,
+    because a record that nothing classified can also be a CONNECT_IND or an advertisement."""
+    s = ble_sniff.summarise(_pcap(_adv(0x0), _adv(0x0), _connect_ind(PHONE_WIRE, RESMED_WIRE), b"\x00" * 3), RESMED)
+    assert s["unclassified"] == 1
+    reason = ble_sniff.verdict_object(s, "x.pcap")["reason"]
+    assert f"hold 1 CONNECT_IND(s) for {RESMED} and 2 advertisement(s) of it." in reason
+    assert "did not track it" not in reason and "nothing connected" not in reason
+    bare = ble_sniff.summarise(_pcap(_adv(0x0), b"\x00" * 3))
+    assert "CONNECT_IND" not in ble_sniff.verdict_object(bare, "x.pcap")["reason"]
+
+
+def test_a_witness_stands_beside_a_record_that_nothing_classified():
+    s = ble_sniff.summarise(_pcap(_nordic(b"\xde\xad" * 8), b"\x00" * 3))
+    assert (s["data_channel"], s["unclassified"]) == (1, 1)
+    assert ble_sniff.verdict_object(s, "x.pcap")["status"] == "PASS"
+
+
+def test_a_claimless_ADVERTISING_record_leaves_the_FAIL():
+    """The tool classified it, so nothing in the capture can be the witness."""
+    s = ble_sniff.summarise(_pcap(_adv(0x0)))
+    assert (s["no_crc_claim"], s["unclassified"]) == (1, 0)
+    assert ble_sniff.verdict_object(s, "x.pcap")["status"] == "FAIL"
+
+
+def test_a_good_crc_record_makes_no_claimless_count():
+    s = ble_sniff.summarise(_pcap(_nordic(_adv(0x0, prefix=b"")), _nordic(b"\xde\xad" * 8), _nordic(b"\x01", flags=0)))
+    assert (s["adv_channel"], s["data_channel"], s["crc_bad"]) == (1, 1, 1)
+    assert (s["no_crc_claim"], s["unclassified"]) == (0, 0)
+    r = ble_sniff.format_report(s)
+    assert "  no crc claim    : 0 (0 not classified)" in r
+    assert "carry no CRC claim" not in ble_sniff.format_report(ble_sniff.summarise(_pcap(_adv(0x0)))), (
+        "a claim-less advertising record is classified, so the headline does not name it"
+    )
+
+
+def test_a_capture_with_no_record_to_classify_is_not_run():
+    v = ble_sniff.verdict_object(ble_sniff.summarise(_pcap(b"\x00" * 3, _nordic(b"\x01", flags=0))), "x.pcap")
+    assert v["status"] == "NOT_RUN"
+    assert v["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
+    assert v["reason"] == (
+        "1 of 2 records failed CRC and 1 carry no CRC claim and no advertising address — nothing was classified"
+    )
+    assert v["evidence"] == ["capture-host/ble_sniff.py", "x.pcap"]
+    assert v["producedBy"]["tool"] == "capture-host/ble_sniff.py"
+
+
+def test_the_reason_of_a_FAIL_is_the_whole_headline_on_one_line():
+    v = ble_sniff.verdict_object(ble_sniff.summarise(_pcap(_adv(0x0)), follow=RESMED), "x.pcap")
+    assert v["status"] == "FAIL"
+    assert v["reason"] == (
+        "VERDICT: 0 data-channel packets — NO connection was followed, so there is no GATT here. "
+        f"{RESMED} advertised 1 time(s) and nothing connected to it during this capture. "
+        "A sniffer can only follow a link it sees OPEN: capture across a fresh connect."
+    )
 
 
 def test_crc_bad_records_still_extend_the_span():
