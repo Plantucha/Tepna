@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "879c3388c295"
+      "pulsedex-dsp.js": "fd6fe432aad9"
     }
   },
   "yield": {
@@ -1060,11 +1060,18 @@
       "old": "171c9e361118",
       "new": "879c3388c295",
       "reason": "The HRV Score, Stress and the two values that read Stress leave, and the periodic-breathing index reads windows. The paper-scale rerun of 2026-12-23, on the tree with this file and the new oxydex-dsp.js together, holds 233 / 239."
+    },
+    {
+      "date": "2026-12-24",
+      "file": "pulsedex-dsp.js",
+      "old": "879c3388c295",
+      "new": "fd6fe432aad9",
+      "reason": "computeResult refuses Energy, Focus and Coherence on a constant train, with the reason constant-train of the page road. The paper-scale rerun of 2026-12-24 holds 233 tx / 239 flat, so the counts did not change."
     }
   ],
-  "measuredAt": "2026-12-23T12:58:42.819Z",
+  "measuredAt": "2026-12-24T04:15:50.461Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "b19d138a4"
+    "commit": "126807423"
   }
 }
