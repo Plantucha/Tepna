@@ -186354,7 +186354,10 @@
           'refusal: no marks file of expert 2 for excerpts 1 to 6',
           'fact of the set: no marks file of expert 2 for excerpt 8 is no refusal',
           'refusal: the closed files of the archive are never opened',
-          'study: 8 made-up excerpts of 30 bursts at the three rates PASS every line'
+          'study: 8 made-up excerpts of 30 bursts at the three rates PASS every line',
+          'channel: CZ-A1 beside CZ2-A1 gives CZ-A1, in each order',
+          'channel: two signals with the exact label are a refusal',
+          'channel: a header without the exact label is a refusal, also with one signal'
         ];
         var r = probe('tools/prist-score.mjs', ['--selftest'], { timeoutMs: 120000 });
         T.eq('tools/prist-score.mjs --selftest exits 0', r.status, 0);
