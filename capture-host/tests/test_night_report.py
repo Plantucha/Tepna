@@ -529,6 +529,7 @@ def test_the_whole_file_of_a_night_with_readings_and_of_a_night_with_none(tmp_pa
     foot = [
         "cpap firmware: unknown",
         "cpap edf rail: no clamp file",
+        "cpap edf skips: no skip file",
         "",
         "Every field above is a reading or the word `unknown`. A missing input is never a 0 —",
         "a night nobody watched must not read like a night that went well.",
@@ -550,7 +551,12 @@ def test_the_whole_file_of_a_night_with_readings_and_of_a_night_with_none(tmp_pa
     ]
     assert r["ring_hours"] is not None
     bare = nr.render(
-        {"line": "L", "cpap_firmware": "cpap firmware: unknown", "cpap_clamp": "cpap edf rail: no clamp file"}
+        {
+            "line": "L",
+            "cpap_firmware": "cpap firmware: unknown",
+            "cpap_clamp": "cpap edf rail: no clamp file",
+            "cpap_skipped": "cpap edf skips: no skip file",
+        }
     ).split("\n")
     names = ("night", "restarts", "ring_hours", "spans", "held", "back_check", "sniffer", "coverage")
     assert bare == ["L", "", *(f"{n:<12} unknown" for n in names), *foot]
@@ -600,6 +606,44 @@ def test_the_report_reads_the_file_that_the_sink_writes(tmp_path):
     sink._write_clamp_sidecar()
     assert text[0][0] == "a_BRP_CLAMP.txt"
     assert nr.clamp_line([text[0][1]]) == "cpap edf rail: 5 flow and 1 pressure sample(s) clamped"
+
+
+# ── THE CPAP BATCHES THAT THE FILE LEAVES OUT ─────────────────────────────────────────────────────────
+def _skipped_line(root):
+    rows = nr.render(nr.read_night(str(root), "2026-12-10")).splitlines()
+    return [r for r in rows if r.startswith("cpap edf skips: ")]
+
+
+def test_the_report_adds_up_the_skipped_batches_of_the_night(tmp_path):
+    folder = tmp_path / "cpap-ble" / "DATALOG" / "20261210"
+    assert _skipped_line(tmp_path) == ["cpap edf skips: no skip file"]
+    folder.mkdir(parents=True)
+    head = cpap_edf_writer.SKIPPED_HEAD
+    (folder / "a_BRP_SKIPPED.txt").write_text(head + "25;2026-12-10T22:15:04Z;25;0\n50;;25;20\n")
+    (folder / "b_BRP_SKIPPED.txt").write_text(head + "0;2026-12-11T02:00:00Z;0;5\n")
+    (folder / "b_BRP_CLAMP.txt").write_text("channel;clamped samples;samples\nflow;3;9000\n")
+    assert _clamp_line(tmp_path) == ["cpap edf rail: 3 flow and 0 pressure sample(s) clamped"]
+    assert _skipped_line(tmp_path) == ["cpap edf skips: 3 batch(es) left out, with 50 flow and 25 pressure sample(s)"]
+
+
+@pytest.mark.parametrize("body", ["25;t;25", "25;t;x;0\n", "25;t;25;x\n", ""])
+def test_a_skip_file_with_a_strange_row_or_no_row_is_unknown(tmp_path, body):
+    folder = tmp_path / "cpap-ble" / "DATALOG" / "20261210"
+    folder.mkdir(parents=True)
+    (folder / "a_BRP_SKIPPED.txt").write_text(cpap_edf_writer.SKIPPED_HEAD + body)
+    assert _skipped_line(tmp_path) == ["cpap edf skips: unknown"]
+
+
+def test_a_skip_file_that_cannot_be_read_is_unknown(tmp_path):
+    (tmp_path / "cpap-ble" / "DATALOG" / "20261210" / "a_BRP_SKIPPED.txt").mkdir(parents=True)
+    assert _skipped_line(tmp_path) == ["cpap edf skips: unknown"]
+
+
+def test_the_report_reads_the_skip_file_that_the_sink_writes(tmp_path):
+    sink = cpap_edf_writer.EdfSink(str(tmp_path / "cpap-ble"), "S", flow_scale_verified=True)
+    sink.on_batch({"start_time": "2026-12-10T22:15:03", "interval_ms": 40, "channels": {"PatientFlow": [0.1] * 25}})
+    sink.close()
+    assert _skipped_line(tmp_path) == ["cpap edf skips: 1 batch(es) left out, with 25 flow and 0 pressure sample(s)"]
 
 
 def _audited(tmp_path, night, sensors, audits):

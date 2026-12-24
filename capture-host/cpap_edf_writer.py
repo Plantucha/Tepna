@@ -72,6 +72,10 @@ def edf_refusal(interval_ms, record_seconds=_RECORD_SECONDS) -> str | None:
     return None
 
 
+# The header of the `_SKIPPED.txt` sidecar (`EdfSink._note_skipped`).
+SKIPPED_HEAD = "samples before;device start time;flow samples;pressure samples\n"
+
+
 class EdfSink:
     """A stream sink that accumulates the live BRP channels and writes one BRP.edf on close.
 
@@ -112,6 +116,8 @@ class EdfSink:
         self.clamped_flow = 0
         self.clamped_press = 0
         self.unpaired_batches = 0  # batches carrying one channel only, skipped to keep flow/pressure aligned
+        self._skipped_rows: list[str] = []  # one row of the `_SKIPPED.txt` sidecar for each of them
+        self._skip_mode = "w"  # "a" once the sidecar on disk has every earlier row
         self._interval_ms = _CARD_INTERVAL_MS
         self._interval_checked = False  # the device's own interval, taken from the first batch that states it
         self.refused: str | None = None  # why this session writes no file
@@ -157,7 +163,10 @@ class EdfSink:
         in `unpaired_batches` and logged, so the loss is visible rather than silent misalignment.
 
         A batch whose two channels differ in LENGTH is skipped for the same reason: which samples are
-        missing is unknown, so nothing says how to pair the rest."""
+        missing is unknown, so nothing says how to pair the rest.
+
+        The file has no gap at a skipped batch: the next batch goes directly behind the last one, so every
+        later sample stands too early. `_note_skipped` states the place beside the file."""
         # The rate comes BEFORE the start: a refused session must not create a night folder or a path.
         if not self._interval_checked and not self.refused:
             self._settle_rate(batch)
@@ -169,6 +178,7 @@ class EdfSink:
         flow, press = chans.get(FLOW_ID) or [], chans.get(PRESS_ID) or []
         if len(flow) != len(press):
             self.unpaired_batches += 1
+            self._note_skipped(batch.get("start_time"), len(flow), len(press))
             if flow and press:
                 _log.warning(
                     "CPAP EDF sink: a batch carried %d flow and %d pressure samples — skipped for both so the "
@@ -213,12 +223,14 @@ class EdfSink:
         self._closed = True
         self._drop_unpaired_tail()
         if self._start is None or not self._flow_dig:
+            self._write_skipped_sidecar()  # every batch can have been a skipped one
             return  # nothing ever streamed — no file
         # The rewrite in flight goes first: both use one temporary file, and the older bytes must not land
         # last. Its error does not stop the close, because the write below carries every sample it held.
         self.settle()
         self._write(self._part)
         os.replace(self._part, self._final)
+        self._write_skipped_sidecar()
         self._write_clamp_sidecar()
 
     def _drop_unpaired_tail(self):
@@ -256,6 +268,35 @@ class EdfSink:
             f"pressure;{self.clamped_press};{len(self._press_dig)}\n"
         )
         self._store(text.encode(), self._final.removesuffix(".edf") + "_CLAMP.txt")
+
+    def _note_skipped(self, start_time, flow, press):
+        """Add one skipped batch to the sidecar at once, so a session that never closes keeps the row. The
+        place is the number of samples per channel that the file holds before the batch. A batch with no
+        device stamp gets an empty field."""
+        row = f"{len(self._flow_dig)};{start_time or ''};{flow};{press}\n"
+        self._skipped_rows.append(row)
+        # The first row starts the file new: a killed session with the same start stamp can have left one. A
+        # row after a failed write brings the lost rows with it.
+        mode, self._skip_mode = self._skip_mode, "w"
+        text = row if mode == "a" else self._skipped_text()
+        try:
+            with open(self._skipped_path(), mode) as fh:
+                fh.write(text)
+            self._skip_mode = "a"
+        except OSError as e:
+            _log.warning("CPAP EDF sink: the skipped-batch file took no row (%s) — the close writes it again", e)
+
+    def _write_skipped_sidecar(self):
+        """Write the whole sidecar again, atomically. It also stands for a session whose every batch was
+        skipped, which has no EDF. A session that skipped nothing writes no sidecar."""
+        if self._skipped_rows:
+            self._store(self._skipped_text().encode(), self._skipped_path())
+
+    def _skipped_text(self):
+        return SKIPPED_HEAD + "".join(self._skipped_rows)
+
+    def _skipped_path(self):
+        return self._final.removesuffix(".edf") + "_SKIPPED.txt"
 
     # ── paths + writing ──────────────────────────────────────────────────────────────────────────────
     def _set_start(self, start_iso):
