@@ -8,4 +8,4 @@ The extra alert addresses use the `-mail` topic only when the webhook is an ntfy
 
 The update-streak alert reads a start past the range of the clock as unknown. It raised an error before.
 
-A saved quiet-state stamp that is not a finite number is dropped at a restart.
+The box drops a saved quiet-state stamp that is not a finite number at a restart.
