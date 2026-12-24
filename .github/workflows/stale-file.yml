@@ -92,8 +92,15 @@ jobs:
           # the old name, and an edit of that brief on the base branch met nothing (board #20303).
           # It also reads file contents, and this checkout has none. A diff that fails is a red and
           # not an empty list: an empty list reads as "nothing moved".
-          git diff --no-renames --name-only "$base" "$head" > "$T/mine.txt" &&
-            git diff --no-renames --name-only "$base" "origin/$BASE_REF" > "$T/theirs.txt" || {
+          #
+          # `-z` BECAUSE GIT QUOTES A NAME. Without it, a name with a letter outside ASCII, a quote mark or
+          # a tab comes in quotes with octal codes, so `^briefs/` does not match and the guard says
+          # nothing (board #20391). `tr` gives one name to a line, and a line end in a name reads as `?`.
+          # The C locale reads bytes, so no letter makes `grep` or `sort` drop or join a name.
+          export LC_ALL=C
+          names() { git diff --no-renames --name-only -z "$1" "$2" | tr '\n\0' '?\n'; }
+          names "$base" "$head" > "$T/mine.txt" &&
+            names "$base" "origin/$BASE_REF" > "$T/theirs.txt" || {
             echo "::error::git could not list the changed files, so nothing was compared"; exit 1; }
 
           # GUARDED SET — prose where a clean auto-merge is the danger. Kept identical to
@@ -114,11 +121,11 @@ jobs:
           echo "::error::written against text that is no longer there, and the merge will NOT conflict."
           echo ""
           echo "Stale in this PR:"
-          for f in $overlap; do
+          while IFS= read -r f; do
             echo ""
             echo "  ▸ $f"
             git log --no-merges --format='      %h %s' "$base".."origin/$BASE_REF" -- "$f" | head -10
-          done
+          done <<< "$overlap"
           echo ""
           echo "Fix: read those commits — they may already answer what you are about to say —"
           echo "then rebase so your edit lands ON TOP of them rather than instead of them:"
