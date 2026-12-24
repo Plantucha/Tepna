@@ -12031,9 +12031,21 @@
     return out;
   }
 
+  /* Why a night is not built, by name (RESIDUE 2026-12-23-oxycomputenight-refuses-a-coarse-file-with-no-reason).
+     `oxyComputeNight` answers null for both refusals, so its caller cannot tell an empty file from a
+     coarse one. This names the reason: `no-rows`, or `cadence-too-coarse` with the words of
+     `oxyCadenceRefusal` as `detail`. Null when the night is built. */
+  function _oxyRowsRefusal(rows) {
+    if (!rows || rows.length < 1) return { reason: 'no-rows', detail: 'the input holds no SpO2 row' };
+    var coarse = oxyCadenceRefusal(rows);
+    return coarse ? { reason: 'cadence-too-coarse', detail: coarse } : null;
+  }
+  function oxyComputeRefusal(input) {
+    return _oxyRowsRefusal(_oxyRowsFromInput(input));
+  }
   function oxyComputeNight(input, fname, epochWindow) {
     var rows = _oxyRowsFromInput(input);
-    if (!rows || rows.length < 1 || oxyCadenceRefusal(rows)) return null;
+    if (_oxyRowsRefusal(rows)) return null;
     return processNight(rows, fname || null, { settle: true, epochWindow: epochWindow || null });
   }
 
@@ -12044,7 +12056,13 @@
     opts = opts || {};
     var fname = opts.fname || (input && input.provenance && input.provenance.files && input.provenance.files[0]) || (input && input.fname) || null;
     var night = oxyComputeNight(input, fname, opts.epochWindow);
-    if (!night) return null;
+    // `opts.refusal === true` asks for the reason by name, in the `{ refused, reason }` shape of
+    // signal-orchestrate. Without it the answer stays null, so each older caller reads what it read.
+    if (!night) {
+      if (opts.refusal !== true) return null;
+      var why = oxyComputeRefusal(input) || { reason: 'night-not-built', detail: null };
+      return { refused: true, reason: why.reason, detail: why.detail };
+    }
     var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : null;
     var el = oxyBuildNightElement(night, {
       provenance: opts.provenance !== undefined ? opts.provenance : null,
@@ -12156,6 +12174,7 @@
     return _out;
   };
   OxyDex.computeNight = oxyComputeNight;
+  OxyDex.computeRefusal = oxyComputeRefusal;
   OxyDex.buildNightElement = oxyBuildNightElement;
   OxyDex.signalQuality = oxySignalQuality;
   OxyDex.SQ_NO_CENSUS = OXY_SQ_NO_CENSUS;
@@ -12998,6 +13017,7 @@
     _oxyEnsureRows,
     _oxyRowsFromInput,
     oxyComputeNight,
+    oxyComputeRefusal,
     // Exposed so the SpO2 series can be gated directly. Nothing else consumes it — the export path
     // reaches it through processNight — but a field that ships ungated is a field nobody is defending.
     oxyBuildSpo2Series,

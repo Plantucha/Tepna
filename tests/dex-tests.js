@@ -9163,6 +9163,31 @@
         threw = e.message;
       }
       T.ok('processNight refuses the 5 s night and builds none', /^cadence-too-coarse/.test(threw || ''), String(threw));
+      /* THE REASON BY NAME (RESIDUE 2026-12-23-oxycomputenight-refuses-a-coarse-file-with-no-reason). `oxyComputeNight`
+         answers null for no rows and for a coarse file alike. `computeRefusal` names which, and `compute` returns it
+         with `refusal: true`. Without the flag the answer stays null, so an older caller reads what it read. */
+      if (typeof OC.oxyComputeRefusal !== 'function' || !_oc || typeof _oc.compute !== 'function') {
+        T.ok('oxyComputeRefusal and OxyDex.compute are reachable', false, 'not loaded — these legs cannot run and must not read as a pass');
+      } else {
+        var rf5 = OC.oxyComputeRefusal({ rows: mk(5) });
+        T.eq('computeRefusal names the coarse file and keeps the words of the cadence rule', [rf5 && rf5.reason, rf5 && rf5.detail], ['cadence-too-coarse', OC.oxyCadenceRefusal(mk(5))]);
+        T.eq('computeRefusal names a file with no row apart from a coarse one', [OC.oxyComputeRefusal({ rows: [] }).reason, OC.oxyComputeRefusal(null).reason], ['no-rows', 'no-rows']);
+        T.eq('CONTROL · computeRefusal is null for the 1 Hz and the 4 s night', [OC.oxyComputeRefusal({ rows: mk(1) }), OC.oxyComputeRefusal({ rows: mk(4) })], [null, null]);
+        T.eq('compute without the flag still answers null for both refusals', [_oc.compute({ rows: mk(5) }), _oc.compute({ rows: [] })], [null, null]);
+        var cx5 = _oc.compute({ rows: mk(5) }, { refusal: true }),
+          cx0 = _oc.compute({ rows: [] }, { refusal: true });
+        T.eq(
+          'compute with refusal: true returns the coarse refusal by name, apart from the empty one',
+          [cx5 && cx5.refused, cx5 && cx5.reason, cx5 && /^cadence-too-coarse: one reading each 5 s/.test(cx5.detail || ''), cx0 && cx0.reason],
+          [true, 'cadence-too-coarse', true, 'no-rows']
+        );
+        var cx4 = _oc.compute({ rows: mk(4) }, { refusal: true });
+        T.ok(
+          'CONTROL · compute with refusal: true still exports the 4 s night',
+          !!cx4 && cx4.refused === undefined && cx4.schema && cx4.schema.name === 'ganglior.node-export',
+          cx4 ? Object.keys(cx4).slice(0, 4).join(',') : 'null'
+        );
+      }
       /* MINUTE STAMPS · sixty rows on one stamp have a median step of 0, so nothing is claimed about them. */
       var minute = mk(1).map(function (r) {
         var m = Math.floor(r.tMs / 60000) * 60000;
