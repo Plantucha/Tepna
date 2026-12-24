@@ -559,7 +559,7 @@ def test_main_help_errors_and_stream_filter(tmp_path, capsys, monkeypatch):
         N.main(["--help"])
     assert e.value.code == 0
     out = capsys.readouterr().out
-    for text in ("ECG and PPG streams as EDF+D", "never the night folder", "comma-separated"):
+    for text in ("ECG, PPG and EEG streams as EDF+D", "never the night folder", "comma-separated"):
         assert text in out
     assert re.search(r"^ +night +the night folder$", out, re.M)
     with pytest.raises(SystemExit) as e:

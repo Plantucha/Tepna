@@ -2,6 +2,7 @@
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 """The one rule that says whether a RUNS sidecar accounts for its stream."""
 
+import datetime
 import os
 import sys
 
@@ -10,6 +11,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import runs_sidecar as R  # noqa: E402
+import writers  # noqa: E402
 
 HEAD = "# stream=ppg min_run=4\nPhone timestamp;stream\n"
 
@@ -48,3 +50,37 @@ def test_an_absent_sidecar_is_a_fault_and_a_stray_byte_is_not(tmp_path):
     p.write_bytes(b"\xff\n# runs=0 errors=0 examined=5 channels=1\n")
     assert R.fault(str(p), 5) is None
     assert R.closes(str(p)) == [(0, 5, 1)]
+
+
+@pytest.mark.parametrize(
+    "body, fault",
+    [
+        ("", "no-close-line"),
+        ("# final rule=clock-gap examined=4 rows=0 unexamined=1 errors=0\n", "no-close-line"),
+        ("# final rule=counter-gap examined=4 rows=0 unexamined=1 errors=0;x\n", "no-close-line"),
+        ("# final rule=counter-gap examined=4 rows=2 unexamined=1 errors=0\n", None),
+        ("# final rule=counter-gap examined=3 rows=0 unexamined=1 errors=0\n", "errors=0 examined=4 of 5"),
+        ("# final rule=counter-gap examined=5 rows=0 unexamined=1 errors=0\n", "errors=0 examined=6 of 5"),
+        ("# final rule=counter-gap examined=4 rows=0 unexamined=1 errors=1\n", "errors=1 examined=5 of 5"),
+        (  # two episodes: each has a first packet with none before it
+            "# final rule=counter-gap examined=1 rows=0 unexamined=1 errors=0\n"
+            "# final rule=counter-gap examined=2 rows=0 unexamined=1 errors=0\n",
+            None,
+        ),
+    ],
+)
+def test_counter_fault(tmp_path, body, fault):
+    p = tmp_path / "RUNS.txt"
+    p.write_bytes(b"# stream=muse rule=counter-gap\n\xff\n" + body.encode())
+    assert R.counter_fault(str(p), 5) == fault
+
+
+def test_counter_fault_reads_what_the_writer_closes_with(tmp_path):
+    raw = str(tmp_path / "x_RAW.txt")
+    assert R.counter_fault(str(tmp_path / "x_RAWRUNS.txt"), 3) == "absent"
+    sc = writers._CounterGapSidecar(raw, "muse")
+    for prev, now in ((None, 7), (7, 8), (8, 11)):
+        sc.count_step(datetime.datetime(2026, 1, 2, 22), prev, now, 1.0)
+    sc.close()
+    assert R.counter_fault(sc.path, 3) is None
+    assert R.counter_fault(sc.path, 4) == "errors=0 examined=3 of 4"
