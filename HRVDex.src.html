@@ -593,6 +593,7 @@ body.light #heroTop .proj-card .proj-waterfall {
 .readiness-zone-chip.ok   { background: rgba(45,212,191,.10);  color: var(--status-ok);      border: 1px solid rgba(45,212,191,.2); }
 .readiness-zone-chip.warn { background: rgba(245,158,11,.08);  color: var(--status-caution); border: 1px solid rgba(245,158,11,.2); }
 .readiness-zone-chip.bad  { background: rgba(248,113,113,.08); color: var(--status-concern); border: 1px solid rgba(248,113,113,.2); }
+.readiness-zone-chip.neutral { background: rgba(148,163,184,.08); color: var(--text); border: 1px solid rgba(148,163,184,.2); }
 
 /* Sidebar readiness badge — mirrors the hero score in the rail (OxyDex parity) */
 .sidebar-readiness-badge {
@@ -1222,12 +1223,12 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>Toichi CVI (Cardiac Vagal Index)</h4>
-        <p>log₁₀(rMSSD<sub>ms</sub> × MeanRR<sub>ms</sub>) — orthogonal to CSI; higher = more vagal tone. Thresholds: &gt;4.4 good · 4.1–4.4 moderate · &lt;4.1 suppressed</p>
+        <p>log₁₀(16 × SD1 × SD2), SD1 and SD2 in ms — the area of the Poincaré ellipse; higher = more vagal tone. No published band, so read it against your own baseline</p>
         <canvas id="ch_cvi"></canvas>
       </div>
       <div class="chart-card">
         <h4>Toichi CSI (Cardiac Sympathetic Index)</h4>
-        <p>MxDMn / MeanRR_s — independent sympathetic index; higher = more sympathetic drive</p>
+        <p>SD2 ÷ SD1 — the shape of the same Poincaré ellipse; higher = more sympathetic drive. No published band, so read it against your own baseline</p>
         <canvas id="ch_csi"></canvas>
       </div>
       <div class="chart-card">
@@ -1361,6 +1362,7 @@ body.light .topbar::after{ opacity:.25; }
       <div class="chart-card" data-cat="freq">
         <h4>Correlation Explorer</h4>
         <p>Pick any two metrics to see how they move together. <span id="corrStats" class="pattern-stat">—</span></p>
+        <p id="corrSameNumber">rMSSD, ln(rMSSD) and SD1 are one number in three forms, and so are CVI and CAI in two. LF/HF and HFnu are almost one number, and the relation is inverse. A pair of them gives a strong <em>r</em> on any data.</p>
         <div class="pattern-controls">
           <label for="corrX">X</label>
           <select id="corrX" data-act-change="renderScatterExplorer"></select>
@@ -1384,6 +1386,7 @@ body.light .topbar::after{ opacity:.25; }
     <div style="background:var(--surface2);border:1px solid rgba(34,211,238,0.3);border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:12px;line-height:1.8;color:var(--text2)">
       Pearson <em>r</em> across core metrics over the selected range.
       <strong style="color:var(--teal)">Teal</strong> = move together · <strong style="color:var(--red)">red</strong> = inverse relationship · deeper colour = stronger. Hover any cell for the exact value and for the pair count <em>n</em> behind it — a cell computed over few surviving pairs is a weaker claim.
+      <br><span id="corrSharedInputs"><strong>Shared inputs:</strong> HRVDex computes CVI and CSI from rMSSD and SDNN, ANS Load from Stress and Energy (with the SNS and PSNS scores), and VO₂max (HRV-adj) from Resting HR and rMSSD. A correlation inside one of these sets is partly arithmetic. It is not separate evidence about the body.</span>
     </div>
     <div class="chart-card">
       <div id="corrHeatmap" class="heatmap-wrap"></div>

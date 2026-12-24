@@ -15,7 +15,7 @@ import './hrvdex-profile.js';
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { parseCSV, HRV_STORE_KEY, restoreHRVRows, ingestGangliorJSON, getFilteredRows, hrvBuildNodeExport } = window.HRVDex._bare;
+const { parseCSV, HRV_STORE_KEY, restoreHRVRows, ingestGangliorJSON, getFilteredRows, hrvBuildNodeExport, _calendarSpanDays } = window.HRVDex._bare;
 // mutable page state: bridge bare window.{allRows,windowDays,charts} ↔ the DSP-owned
 // HRVDex.* (the DSP's window proxies are spray-guarded and no longer install here;
 // hrvdex-render/-profile and this file read/write them bare).
@@ -603,7 +603,7 @@ function exportCSV() {
   // carries first-night + Nd span, not a single misleading export-click HHMM (EXPORT-HYGIENE-FOLLOWUPS §1).
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
   const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? Math.round((Math.max.apply(null, _tms) - Math.min.apply(null, _tms)) / 864e5) : null;
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
   const blob = new Blob([csvDoc(out)], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -641,7 +641,7 @@ function exportJSONL() {
   // per-measurement ARRAY (multi-day window) → 'series'; span-aware name like the CSV view.
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
   const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? Math.round((Math.max.apply(null, _tms) - Math.min.apply(null, _tms)) / 864e5) : null;
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
   const blob = new Blob([JSON.stringify(lines, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

@@ -426,6 +426,25 @@
         ctx.closePath();
         ctx.fillStyle = d.backgroundColor || 'rgba(120,120,120,0.1)';
         ctx.fill();
+      } else if (d.fill === true && Array.isArray(d.backgroundColor)) {
+        /* ONE COLOUR PER POINT (board #19161). A canvas ignores a `fillStyle` that is not one colour
+           and keeps the last one, so a list painted the whole area in the tick colour. Each point
+           fills its own cell in its own colour, from the midpoint before it to the midpoint after
+           it. An absent point has no cell, and a cell beside an absent point stays level. */
+        for (var c = 0; c < p.length; c++) {
+          if (!p[c]) continue;
+          var xl = c > 0 ? (xAt(c - 1) + p[c].x) / 2 : p[c].x,
+            xr = c < p.length - 1 ? (p[c].x + xAt(c + 1)) / 2 : p[c].x;
+          ctx.beginPath();
+          ctx.moveTo(xl, Y + H);
+          ctx.lineTo(xl, p[c - 1] ? (p[c - 1].y + p[c].y) / 2 : p[c].y);
+          ctx.lineTo(p[c].x, p[c].y);
+          ctx.lineTo(xr, p[c + 1] ? (p[c].y + p[c + 1].y) / 2 : p[c].y);
+          ctx.lineTo(xr, Y + H);
+          ctx.closePath();
+          ctx.fillStyle = at(d.backgroundColor, c, 'rgba(120,120,120,0.1)');
+          ctx.fill();
+        }
       } else if (d.fill === true) {
         ctx.beginPath();
         var s2 = false,
