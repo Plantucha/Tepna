@@ -112,8 +112,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "9f01b4a8e059",
-        "computeHash": "d629f1b79c68"
+        "manifestHash": "597aae07e3ca",
+        "computeHash": "5bd654faca20"
       },
       "evidence": {
         "envelopeRef": null,
@@ -142,8 +142,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "9f01b4a8e059",
-        "computeHash": "d629f1b79c68"
+        "manifestHash": "597aae07e3ca",
+        "computeHash": "5bd654faca20"
       },
       "evidence": {
         "envelopeRef": null,
@@ -636,8 +636,12 @@
       "wholeRecordLf": 38,
       "wholeRecordHf": 86,
       "wholeRecordLfhf": 0.44,
-      "respRate": 23.94,
-      "respRateMethod": "RSA (HF-peak of RR spectrum)",
+      "respRate": null,
+      "respRateMethod": null,
+      "respRateEpochs": 1,
+      "respRateEpochsOf": 1,
+      "respRateReason": "under-3-epochs-with-a-rate",
+      "wholeRecordRespRate": 23.94,
       "spanSec": 37.5,
       "coveredSpanSec": 37.5,
       "maxBeatGapSec": 1.25
