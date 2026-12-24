@@ -1472,16 +1472,23 @@ def sample_completeness(night_dir: str) -> dict:
     }
 
 
-def absorbed_spans(night_dir: str) -> list:
-    """The clock shifts that the capture axis absorbed in this recording, from its host-clock logs."""
-    texts = []
+# Why a boundary between two files has no answer: a clock log of the night exists, and nothing could read it.
+CLOCK_LOG_UNREADABLE = "clock-log-unreadable"
+
+
+def absorbed_spans(night_dir: str) -> tuple[list, list[str]]:
+    """The clock shifts that the capture axis absorbed in this recording, from its host-clock logs.
+
+    → `(spans, the names of the logs that did not open)`. A lost log can end a span early or hide it, and
+    `next_first` then moves a file boundary by the shift, which is one hour at a change of civil time."""
+    texts, unread = [], []
     for p in _recording_glob(night_dir, _ni.HOST_CLOCK, membership=False):
         try:
             with open(p, encoding="utf-8", errors="replace") as fh:
                 texts.append(fh.read())
         except OSError:
-            continue  # the rows of this log are lost, and a span can then end early (see `capture_axis`)
-    return _axis.spans(texts)
+            unread.append(os.path.basename(p))
+    return _axis.spans(texts), unread
 
 
 def boundary_gap(prev: dict, nxt: dict) -> tuple | None:
@@ -2596,13 +2603,14 @@ def audit_night(
         window = (day - _dt.timedelta(hours=6), day + _dt.timedelta(hours=30))
     # The gap stamps are on the capture axis and the journal is on civil time. A clock change inside a
     # session puts them one hour apart, so on such a night the readers get the journal on the capture axis.
-    absorbed = absorbed_spans(night_dir)
+    absorbed, clock_unread = absorbed_spans(night_dir)
     if absorbed and window:
         run = _axis.journal_runner(absorbed, subprocess.run)
         journal, clock_events, job_spans, probe_armed = (
             functools.partial(f, run=run) for f in (journal, clock_events, job_spans, probe_armed)
         )
     out: dict = {"night": night, "devices": {}, "journal": "read" if day else NO_ANCHOR}
+    out["clock_logs_unread"] = clock_unread
     # SOLID-NIGHT §A5's record set, read ONCE for the night and written beside it. `journal: "read"` above
     # is a status; this is the evidence. `None` (journalctl unavailable) is kept DISTINCT from `[]` (read,
     # and no clock event happened) — the tripwire may fire only over the second, and collapsing them is
@@ -2722,7 +2730,13 @@ def audit_night(
         span = sum(spans) if spans else None
         cut = scans[0][1]["cut"]
         n_boundary = 0
-        for (_pn, pv), (_nn, nx) in zip(scans, scans[1:]):
+        unjudged = []
+        for (pn, pv), (nn, nx) in zip(scans, scans[1:]):
+            if clock_unread:
+                # No length is stated: with a lost log, a gap of one hour can be a gap of seconds, and a
+                # restart can show no gap at all. The boundary has a name and a reason instead.
+                unjudged.append({"after": pn, "before": nn, "reason": CLOCK_LOG_UNREADABLE})
+                continue
             b = boundary_gap(pv, {**nx, "first": _axis.next_first(pv["last"], nx["first"], absorbed)})
             if b is None:
                 continue
@@ -2838,6 +2852,8 @@ def audit_night(
             # boundary gap does not add one — the fragment after it is already counted by its own file.
             "fragments": len(gaps) - n_boundary + len(scans),
             "boundary_gaps": n_boundary,
+            # the boundaries that no clock log can place: not in `gaps`, and not proof of no gap
+            "boundaries_unjudged": unjudged,
             # minutes of gap no device-side witness could judge — NOT loss, and not silently dropped
             "unwitnessed_min": round(unwitnessed, 1),
             "lost_min": round(lost, 1),
@@ -2969,6 +2985,10 @@ def night_verdict(audit: dict, *, night_dir: str, commit: str | None = None) -> 
     absent = sorted(n for n, v in devs.items() if isinstance(v, dict) and v.get("night_absent") is True)
     result = {
         "night_absent": absent,
+        # A boundary with no answer is in no gap below, so the loss of these devices is a lower limit.
+        "boundaries_unjudged": {
+            n: len(v["boundaries_unjudged"]) for n, v in sorted(checked.items()) if v.get("boundaries_unjudged")
+        },
         # THE PRIMARIES THAT EXISTED AND COULD NOT BE READ. They sit in `excluded`, so a reader of
         # `population` alone cannot tell them from a device that recorded nothing at all.
         "unreadable": unreadable,
