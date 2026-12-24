@@ -2041,10 +2041,12 @@
     ],
     "rowSelection": {
       "rowClass": "spot",
+      "statKind": "whole-record",
       "rowsGiven": 30,
       "rowsTrended": 30,
       "allNightRows": 0,
       "spotRows": 30,
+      "unknownSpanRows": 30,
       "generatedExcluded": 0,
       "generated": false
     }
