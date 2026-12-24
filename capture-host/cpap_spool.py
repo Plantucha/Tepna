@@ -68,9 +68,11 @@ import hashlib
 import itertools
 import json
 import os
+import re
 import time
 from datetime import datetime, timezone
 
+import torn_tail
 from cpap_acq import FailureClass
 
 COMMITTED_DIR = "committed"
@@ -115,8 +117,15 @@ def zoned_cursor(cursor) -> bool:
     """Is `cursor` a device stamp with its trailing Z? PURE. The header promises that every ledger cursor
     keeps it (CLK-cpap_spool-1, Tern batch 27). No code checked the promise, so an unzoned cursor became
     the restart point. The same instant then had two spellings, and the dedupe key is the raw text, so one
-    round could commit twice (CLK-cpap_spool-2). The device serves `…:SSZ` and `…:SS.sssZ`, and both pass."""
-    return isinstance(cursor, str) and cursor.endswith("Z")
+    round could commit twice (CLK-cpap_spool-2). The device serves `…:SSZ` and `…:SS.sssZ`, and both pass.
+
+    The test is the shape of the WHOLE stamp (board #22599, S5). The cursor becomes a part of a file name,
+    and `../../xZ` ends in Z too: that round went to a file outside the store."""
+    return isinstance(cursor, str) and _STAMP.fullmatch(cursor) is not None
+
+
+#: A device stamp as served. ASCII digits only: `\d` also accepts the digits of each other script.
+_STAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z")
 
 
 def ensure_layout(root: str) -> None:
@@ -131,19 +140,23 @@ def ledger_path(root: str) -> str:
 def read_ledger(root: str) -> list[dict]:
     """All valid ledger rows, in order. A torn trailing line (crash mid-append) is skipped — the
     round it described either promoted (adopted on the next run, line re-appended) or never
-    committed; either way the tail carries no authority."""
+    committed; either way the tail carries no authority.
+
+    The file is read as BYTES and each line is decoded in the `try` (board #22599, S3 and S7). A text read
+    decodes in the `for` statement, so one byte that is no UTF-8 stopped each restart. A line of 200000
+    `[` raises a RecursionError, which is no ValueError, and it stopped each restart too."""
     path = ledger_path(root)
     if not os.path.exists(path):
         return []
     rows: list[dict] = []
-    with open(path, encoding="utf-8") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
+    with open(path, "rb") as fh:
+        for raw in fh:
+            raw = raw.strip()
+            if not raw:
                 continue
             try:
-                obj = json.loads(line)
-            except ValueError:
+                obj = json.loads(raw)
+            except (ValueError, RecursionError):
                 continue  # torn tail / garbage line — no authority
             # 🔴 PARSEABLE IS NOT THE SAME AS A ROW, and `committed_rows`'s own docstring already states
             # the contract this gate exists to keep: "A VALID-JSON foreign line (a hand-written marker,
@@ -183,6 +196,8 @@ def committed_rows(rows: list[dict]) -> list[dict]:
     #     on a list or a str that second `.get` stops with an AttributeError.
     #   * `round_seq` must be an int (board #19366, N3). `sync_spool` adds 1 to the last one, and a str
     #     or a null there stopped each pass with a TypeError. A bool is an int in Python and is no count.
+    #   * `round.from` and `round.sha256` must each be a str or absent (board #22599, S4). They are the
+    #     dedupe key, and a list or a dict there stopped each pass with `TypeError: unhashable type`.
     return [
         r
         for r in rows
@@ -191,6 +206,7 @@ def committed_rows(rows: list[dict]) -> list[dict]:
         and isinstance(r.get("round_seq"), int)
         and not isinstance(r.get("round_seq"), bool)
         and isinstance(r.get("round", {}), dict)
+        and all(isinstance(part, (str, type(None))) for part in _row_key(r))
     ]
 
 
@@ -246,8 +262,14 @@ def make_row(
 
 def append_ledger(root: str, row: dict) -> None:
     """Append one row, byte-stable (sorted keys — two identical rows serialize identically, the §20
-    determinism contract), flushed and fsynced so a committed cursor survives power loss."""
-    with open(ledger_path(root), "a", encoding="utf-8") as fh:
+    determinism contract), flushed and fsynced so a committed cursor survives power loss.
+
+    A torn last line gets its newline first (board #22599, S1 and S2). Without it the new row joined the
+    torn bytes on one line that no reader parses. A restart then read a later row of the same pass, so
+    the committed file of the lost row never got a row, and a consumer reads the ledger only."""
+    path = ledger_path(root)
+    torn_tail.end_torn_line(path)
+    with open(path, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(row, sort_keys=True) + "\n")
         fh.flush()
         os.fsync(fh.fileno())
@@ -374,7 +396,12 @@ async def sync_spool(
     # "bound this pass by bytes alone" means (WU8). The refusal above is why `count()` is never
     # reached with no budget beside it.
     rounds = itertools.count() if max_rounds is None else range(max_rounds)
+    # Each address that this pass asked (board #22599, S6). A skip adds no byte, so the byte budget does
+    # not end a pass of skips: two committed rounds that each point at the other gave a pass with no end
+    # when `max_rounds` is None.
+    asked: set[str] = set()
     for _ in rounds:
+        asked.add(cursor)
         if revalidate is not None:
             revalidate(cursor)
         try:
@@ -427,9 +454,10 @@ async def sync_spool(
             # Only the IN-LOOP cursor moves here. The COMMITTED cursor still advances solely via
             # append_ledger below, so it can never cross a span that was not actually retrieved —
             # a crash mid-skip resumes from the unchanged ledger cursor and simply re-skips.
-            # `next_from != cursor` is load-bearing: a device that re-serves a round while pointing
-            # at the SAME address must still terminate, not spin to max_rounds.
-            if more and next_from and next_from != cursor:
+            # `next_from not in asked` is load-bearing: a device that re-serves a round while pointing
+            # at the SAME address, or at an address that this pass asked before, must still terminate,
+            # not spin to max_rounds. `more` here means that `next_from` is a zoned stamp (tested above).
+            if more and next_from not in asked:
                 summary["cursor"] = next_from
                 cursor = next_from
                 continue
@@ -476,9 +504,9 @@ async def sync_spool(
 
 
 def _unzoned(summary: dict, spool_type: str, cursor, on_transition) -> dict:
-    """Stop the pass on a cursor with no trailing Z (C3). A protocol stop: the cursor is no device stamp."""
+    """Stop the pass on a cursor that is no device stamp with a trailing Z (C3). A protocol stop."""
     summary["stopped"] = "unzoned-cursor"
     summary["failure"] = FailureClass.PROTOCOL_FAILURE.label
     if on_transition is not None:
-        on_transition("ERROR", f"spool {spool_type}: cursor {cursor!r} has no trailing Z")
+        on_transition("ERROR", f"spool {spool_type}: cursor {cursor!r} is no device stamp with a trailing Z")
     return summary

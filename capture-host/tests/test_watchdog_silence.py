@@ -155,3 +155,16 @@ def test_a_non_ascii_name_reads_as_written(tmp_path, capsys):
     p.write_bytes(json.dumps({"devices": {"Pás Ž": {"connected": True}}}, ensure_ascii=False).encode("utf-8"))
     assert ws.main(["summary", str(p)]) == 0
     assert capsys.readouterr().out == "Pás:up\n"
+
+
+def test_real_time_decides_over_the_capture_stamp():
+    """`last_sample` can sit in an old summer-time frame, an hour out in either direction."""
+    ms = NOW.timestamp() * 1000
+    live = _dev(last_sample=(NOW - dt.timedelta(hours=1)).isoformat(), last_sample_ms=ms - 5_000)
+    dead = _dev(last_sample=(NOW + dt.timedelta(minutes=10)).isoformat(), last_sample_ms=ms - 3_000_000)
+    assert ws.silent_devices({"devices": {"Strap A": live, "Strap B": dead}}, NOW) == (["Strap B=3000s"], [])
+
+
+def test_a_real_time_field_that_is_no_number_falls_back_to_the_stamp():
+    for bad in (None, "1", True):
+        assert ws.silent_devices({"devices": {"Strap A": _dev(last_sample_ms=bad)}}, NOW)[0] == ["Strap A=1750s"]

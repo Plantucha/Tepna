@@ -75,7 +75,30 @@ def after_therapy_seconds(scfg: dict) -> float | None:
     raw = scfg.get("after_therapy_s", SPOOL_AFTER_THERAPY_S_DEFAULT)
     if isinstance(raw, bool) or not isinstance(raw, (int, float)) or raw < 0:
         return None
-    return float(raw)
+    # `nan` and `inf` are no delay (board #22604, C4). `nan` compares false with each clock, and with `inf`
+    # the window pull was too early at each minute after a therapy end. An int above the float range is
+    # no delay either: `float` raises on it.
+    try:
+        seconds = float(raw)
+    except OverflowError:
+        return None
+    return seconds if math.isfinite(seconds) else None
+
+
+# The most characters of a config value that a reason prints. A reason goes into an alert and into
+# `status.json`, and a value of 20,000 characters gave an alert of 20,158 (board #20957, D4).
+SHOWN_MAX = 80
+
+
+def shown(raw) -> str:
+    """`raw` as the config states it, cut at `SHOWN_MAX` characters. PURE.
+
+    A cut value says that it is cut and gives its full length, so a reader does not take the 80
+    characters for the whole value."""
+    text = repr(raw)
+    if len(text) <= SHOWN_MAX:
+        return text
+    return f"{text[:SHOWN_MAX]}… (cut, {len(text)} characters)"
 
 
 def whole_hour(raw) -> "int | None":
@@ -84,14 +107,23 @@ def whole_hour(raw) -> "int | None":
     `int` raises a TypeError on a null, a ValueError on a word and an OverflowError on an infinity. It
     also cuts 9.7 to 9 with no error, and the pull was then armed at an hour the config did not state
     (board #20068). A float with a fraction is no whole number here. A bool is an int in Python, so
-    `true` armed the pull at hour 1 (board #20104). A bool is no hour."""
+    `true` armed the pull at hour 1 (board #20104). A bool is no hour.
+
+    `int` is not called on text (board #22604, C3): it reads `"1_0"` as 10, a digit of each script as a
+    number, and bytes. An int passes, a float with no fraction passes, and a text of ASCII digits only
+    passes as before. No other type is a whole number here."""
     if isinstance(raw, bool):
         return None
-    try:
-        value = int(raw)
-    except (TypeError, ValueError, OverflowError):
-        return None
-    return None if isinstance(raw, float) and value != raw else value
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float):
+        return int(raw) if raw.is_integer() else None
+    if isinstance(raw, str) and raw.isascii() and raw.isdigit():
+        try:
+            return int(raw)
+        except ValueError:  # more digits than `int` converts (Tern #22653): no hour, and no raise at the start
+            return None
+    return None
 
 
 # The Wi-Fi harvest: its hour when the config states none, and the width of its window
@@ -110,9 +142,9 @@ def harvest_hour(ccfg: dict) -> "tuple[int | None, str]":
     raw = ccfg.get("at_hour", HARVEST_AT_HOUR_DEFAULT)
     hour = whole_hour(raw)
     if hour is None:
-        return None, f"cpap.at_hour={raw!r} is not a whole number"
+        return None, f"cpap.at_hour={shown(raw)} is not a whole number"
     if not 0 <= hour <= 23:
-        return None, f"cpap.at_hour={hour} is not an hour 0-23"
+        return None, f"cpap.at_hour={shown(raw)} is not an hour 0-23"
     return hour, ""
 
 
@@ -132,7 +164,7 @@ def harvest_limits(ccfg: dict) -> "tuple[dict | None, str]":
         if key == "retries":
             count = whole_hour(raw)
             if count is None or count < 0:
-                return None, f"cpap.{key}={raw!r} is not a whole number of 0 or more"
+                return None, f"cpap.{key}={shown(raw)} is not a whole number of 0 or more"
             out[key] = count
         else:
             try:
@@ -140,7 +172,7 @@ def harvest_limits(ccfg: dict) -> "tuple[dict | None, str]":
             except (TypeError, ValueError, OverflowError):
                 seconds = math.nan
             if not (math.isfinite(seconds) and seconds > 0):
-                return None, f"cpap.{key}={raw!r} is not a number of seconds above 0"
+                return None, f"cpap.{key}={shown(raw)} is not a number of seconds above 0"
             out[key] = seconds
     return out, ""
 
@@ -154,6 +186,10 @@ def harvest_window(ccfg: dict) -> "frozenset[int]":
     if not ccfg.get("enabled") or hour is None:
         return frozenset()
     return frozenset(window_hours(hour, HARVEST_WINDOW_H))
+
+
+def _not_armed(why: str) -> dict:
+    return {"armed": False, "why": why, "at_hour": None, "window_h": None}
 
 
 def spool_arming(cfg: dict) -> dict:
@@ -181,46 +217,56 @@ def spool_arming(cfg: dict) -> dict:
     check. `settings_schema.SETTINGS` is an explicit dotted-key allowlist and `describe()` reads its
     defaults from that table (`each entry's dflt`), so how a key is read in `capture.py` has no
     bearing on it either way. The claim is inert, and it is recorded here rather than propagated."""
-    scfg = (cfg.get("cpap") or {}).get("spool_pull") or {}
-    if not scfg.get("enabled"):
-        return {
-            "armed": False,
-            "why": "cpap.spool_pull.enabled=False"
-            if "enabled" in scfg
-            else "cpap.spool_pull.enabled absent -> defaults OFF (never inherits)",
-            "at_hour": None,
-            "window_h": None,
-        }
+    # A value that is no mapping names itself (board #22604, C2). `spool_pull: true` is a probable slip
+    # for `spool_pull: {enabled: true}`, and it raised an AttributeError that named no key.
+    ccfg = cfg.get("cpap") or {}
+    if not isinstance(ccfg, dict):
+        return _not_armed(f"cpap={shown(ccfg)} is no mapping")
+    scfg = ccfg.get("spool_pull") or {}
+    if not isinstance(scfg, dict):
+        return _not_armed(f"cpap.spool_pull={shown(scfg)} is no mapping")
+    enabled = scfg.get("enabled")
+    if enabled is not True:
+        # Only the bool `true` arms (board #22604, C1). The test was the truth of the value, and the text
+        # "false" is true in Python, so a quoted `"false"` armed a pull from the device.
+        if "enabled" not in scfg:
+            return _not_armed("cpap.spool_pull.enabled absent -> defaults OFF (never inherits)")
+        if enabled is False or enabled is None:
+            return _not_armed("cpap.spool_pull.enabled=False")
+        return _not_armed(f"cpap.spool_pull.enabled={shown(enabled)} is not true or false")
     # A value that `int` cannot read is a refusal that names the flag (board #19366, N2). `null` raised
     # a TypeError and a word raised a ValueError, and the call is in the start path of the daemon.
     hours: dict[str, int] = {}
+    stated: dict[str, str] = {}
     for key, default in (("at_hour", SPOOL_AT_HOUR_DEFAULT), ("window_h", SPOOL_WINDOW_H_DEFAULT)):
         raw = scfg.get(key, default)
         hour = whole_hour(raw)
         if hour is None:
             return {
                 "armed": False,
-                "why": f"cpap.spool_pull.{key}={raw!r} is not a whole number",
+                "why": f"cpap.spool_pull.{key}={shown(raw)} is not a whole number",
                 "at_hour": None,
                 "window_h": None,
             }
         hours[key] = hour
+        stated[key] = shown(raw)
     at_hour, window_h = hours["at_hour"], hours["window_h"]
     if not 0 <= at_hour <= 23:
         return {
             "armed": False,
-            "why": f"cpap.spool_pull.at_hour={at_hour} is not an hour 0-23",
+            "why": f"cpap.spool_pull.at_hour={stated['at_hour']} is not an hour 0-23",
             "at_hour": None,
             "window_h": None,
         }
     if window_h < 1:
         return {
             "armed": False,
-            "why": f"cpap.spool_pull.window_h={window_h} would never open",
+            "why": f"cpap.spool_pull.window_h={stated['window_h']} would never open",
             "at_hour": None,
             "window_h": None,
         }
-    ccfg = cfg.get("cpap") or {}
+    if window_h > 24:
+        return _not_armed(f"cpap.spool_pull.window_h={stated['window_h']} is more than the 24 hours of a day")
     # Only when the harvest is ENABLED can it contend. A disabled harvest's at_hour is a dormant
     # number, and refusing against it would block a legitimate config for a job that never runs.
     if ccfg.get("enabled"):
@@ -296,6 +342,9 @@ def spool_type_list(value) -> tuple[str, ...]:
     for item in items:
         if not isinstance(item, str) or not item.strip():
             raise ValueError(f"spool_type entries must be non-empty strings — got {item!r}")
+        if item != item.strip():
+            # Board #22604, C5. The device matches the exact name, and the ledger keeps a cursor for it.
+            raise ValueError(f"spool_type entry {item!r} has a space at an end — the device matches the exact name")
         if item not in out:
             out.append(item)
     if not out:

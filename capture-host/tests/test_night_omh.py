@@ -281,3 +281,40 @@ def test_the_output_folder_is_required(tmp_path, capsys):
     with pytest.raises(SystemExit) as stop:
         N.main([str(night(tmp_path))])
     assert stop.value.code == 2 and "required: --out" in capsys.readouterr().err
+
+
+def test_a_last_interval_with_no_line_end_is_unreadable_and_keeps_its_stamp(tmp_path):
+    """`8` of `812` is a number. The cut row gives no interval, and the notification before it keeps
+    its place, because a separator ends the stamp of the cut row."""
+    d = night(tmp_path, rr=["2026-01-02T22:00:01.000;800", "2026-01-02T22:00:02.000;812"])
+    p = d / f"{RRF}.txt"
+    whole = p.read_bytes()
+    points, lost, rows = N.read_measures(str(p), N.RR_FILE)
+    assert [v for _t, v, _e in points[0]] == [800, 812] and lost[0] == {} and rows == 2
+    for cut in (whole[:-1], whole[:-3]):
+        p.write_bytes(cut)
+        points, lost, rows = N.read_measures(str(p), N.RR_FILE)
+        assert [v for _t, v, _e in points[0]] == [800] and lost[0] == {"unreadable": 1} and rows == 2
+    p.write_bytes(whole + b"# a note with no line end")
+    points, lost, rows = N.read_measures(str(p), N.RR_FILE)
+    assert [v for _t, v, _e in points[0]] == [800, 812] and lost[0] == {} and rows == 2
+    p.write_bytes(N.RR_HEAD.encode())
+    assert N.read_measures(str(p), N.RR_FILE) == ([[]], [{}], 0)
+
+
+def test_an_interval_before_a_cut_one_in_its_notification_is_unplaced(tmp_path):
+    t = "2026-01-02T22:00:02.000"
+    d = night(tmp_path, rr=["2026-01-02T22:00:01.000;800", f"{t};805", f"{t};812"])
+    p = d / f"{RRF}.txt"
+    p.write_bytes(p.read_bytes()[:-2])
+    points, lost, _rows = N.read_measures(str(p), N.RR_FILE)
+    assert [v for _t, v, _e in points[0]] == [800] and lost[0] == {"unreadable": 1, "unplaced": 1}
+
+
+def test_a_last_ring_row_with_no_line_end_gives_no_reading(tmp_path):
+    d = night(tmp_path, ["22:00:00 02/01/2026,97,58,0", "22:00:01 02/01/2026,96,59,3"])
+    p = d / f"{RING}.csv"
+    p.write_bytes(p.read_bytes()[:-1])
+    points, lost, rows = N.read_measures(str(p), N.SPO2_FILE)
+    assert [[v for _t, v, _e in m] for m in points] == [[97], [58]]
+    assert lost == [{"unreadable": 1}, {"unreadable": 1}] and rows == 2

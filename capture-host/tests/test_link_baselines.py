@@ -229,6 +229,27 @@ def test_the_poller_rebuilds_baselines_ONCE_A_DAY_without_a_notifier(tmp_path, m
     assert called == [str(tmp_path)], "the daily baseline rebuild did not run (or ran twice)"
 
 
+def test_the_poller_rebuilds_baselines_at_11_when_the_config_states_no_hour(tmp_path, monkeypatch):
+    """The default of `qc.baseline_hour` at its call site (board #20863). At 11:05 a box that states
+    no hour rebuilds; at 10:59 it does not."""
+    import datetime as dtm
+
+    from test_capture_runners import _run, _stop_after
+
+    night = tmp_path / "captures" / "2026-07-19"
+    night.mkdir(parents=True)
+    (night / "Polar_H10_02849638_20260719_ECG.txt").write_text("h\n1\n2\n")
+    for hour, minute, expected in [(11, 5, [str(tmp_path)]), (10, 59, [])]:
+        called = []
+        monkeypatch.setattr(capture, "_rebuild_link_baselines", lambda root, _c=called: _c.append(root))
+        monkeypatch.setattr(capture, "_now", lambda h=hour, m=minute: dtm.datetime(2026, 7, 19, h, m, 0))
+        capture._STOP.clear()
+        _stop_after(monkeypatch, 1)
+        _run(capture.qc_poller({"qc": {"poll_sec": 600}, "devices": []}, str(tmp_path)))
+        capture._STOP.clear()
+        assert called == expected, f"{hour}:{minute:02d} gave {called}"
+
+
 # ── mutants that survived the diff-scoped gate on #1967 ─────────────────────────────────────────
 
 

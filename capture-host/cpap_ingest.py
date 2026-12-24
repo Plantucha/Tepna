@@ -38,7 +38,8 @@ class FrameKind(Enum):
 def classify_frame(msg, expected_stream_id) -> FrameKind:
     """Classify one decoded notification against the live stream. PURE.
 
-    OK only when it is a StreamData, for our streamId, carrying a non-empty `data` list. A frame for a
+    OK only when it is a StreamData, for our streamId, carrying a non-empty `data` list of objects in which
+    each channel name occurs once. A frame for a
     DIFFERENT streamId is FOREIGN (the case `as11_pull.stream` currently drops silently — now countable).
     Anything else (a StreamData with no streamId or no data, a non-dict) is MALFORMED. `msg` is the decoded
     JSON dict; a non-dict or a missing method is MALFORMED, never an exception."""
@@ -70,7 +71,12 @@ def classify_frame(msg, expected_stream_id) -> FrameKind:
     if stream_id != expected_stream_id:
         return FrameKind.FOREIGN
     data = params.get("data")
-    if not isinstance(data, list) or not data:
+    if not isinstance(data, list) or not data or not all(isinstance(entry, dict) for entry in data):
+        return FrameKind.MALFORMED
+    # One entry for each channel is the recorded shape. A name that occurs twice has no stated order in time,
+    # so a join is a guess, and a merge kept the last list and lost the first with no count (#22699, P3).
+    names = [name for entry in data for name in entry]
+    if len(names) != len(set(names)):
         return FrameKind.MALFORMED
     return FrameKind.OK
 
@@ -122,7 +128,7 @@ class GapCounters:
     #
     # `stalls` NOW HAS A DETECTOR — `cpap_continuity.ContinuityTracker.stalls`, written onto this
     # record by `cpap_stream.stream_to_bus`. It counts frames whose device clock lands more than one
-    # interval past the sample the previous frame owed, which is the §30 condition measured on the
+    # interval from the sample the previous frame owed, which is the §30 condition measured on the
     # device's own stamps. It stays None on a pump running without a continuity tracker, because that
     # pump compared nothing.
     #

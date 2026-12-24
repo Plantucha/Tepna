@@ -34,6 +34,7 @@
     "test:trio-fold-merge": "node tests/trio-fold-merge-tests.mjs",
     "test:trio-fold-flush": "node tests/trio-fold-flush-tests.mjs",
     "test:read-lines-bounded": "node tests/read-lines-bounded-tests.mjs",
+    "test:verdict-parity": "node tests/verdict-parity-tests.mjs",
     "test:release-readme-stamp": "node tests/release-readme-stamp-tests.mjs",
     "test:registry-gen": "node tests/registry-gen-tests.mjs",
     "test:seqnet-port": "node tests/seqnet-port-tests.mjs",

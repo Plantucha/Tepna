@@ -139,7 +139,7 @@ def _spool(tmp_path, rounds, kinds=()):
             if raw is not None:
                 (root / "committed" / name).write_bytes(raw)
             # the row's cursor is the BLOCK start, the same for every round of one block
-            row = {"file": name, "spool_type": "Summary", "committed_cursor": "20261003", "round": i}
+            row = {"file": name, "spool_type": "Summary", "committed_cursor": "20261003", "round_seq": i}
             if name in kinds:
                 row["spool_type"] = kinds[name]
             if row["spool_type"] is None:

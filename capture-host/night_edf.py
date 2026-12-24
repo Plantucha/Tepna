@@ -101,6 +101,12 @@ def _row(fields: list[str], width: int, cols: list[int], num=int) -> tuple[int, 
     return None if host is None else (host, dev, vals)
 
 
+def is_inside(out: str, night: str) -> bool:
+    """`out` is the night folder or a folder in it. No export writes there: the captured bytes stay."""
+    root = os.path.realpath(night)
+    return os.path.commonpath([os.path.realpath(out), root]) == root
+
+
 class Stream:
     """The readable rows of one stream file. `pos[i]` is row i's data-row position in the file, so an
     absent row is a jump in `pos`, never a placeholder value."""
@@ -116,7 +122,8 @@ class Stream:
 
 def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
     """Parse a PSL-layout stream file, or None when its header is not that layout. A `#` line above
-    the header (the O2Ring `# timebase=` note) is a comment, as it is between rows."""
+    the header (the O2Ring `# timebase=` note) is a comment, as it is between rows. A last row with no
+    line end is an absent row: the cut can go through its value, and `-1` of `-1234` is still a number."""
     with open(path, encoding="utf-8") as fh:
         head: list[str] = []
         for line in fh:  # a for, never a while: a mutant of a while condition hangs the gate
@@ -130,7 +137,8 @@ def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
         for line in fh:
             if line.startswith("#"):
                 continue
-            got = _row(line.split(";"), len(head), cols, num)  # int() reads past the line end
+            whole = line.endswith("\n")
+            got = _row(line.split(";"), len(head), cols, num) if whole else None  # int() reads past the line end
             if got is not None:
                 st.pos.append(st.rows)
                 st.host_ms.append(got[0])
@@ -144,7 +152,7 @@ def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
 def _muse_row(line: str) -> tuple[int, muse.Packet] | str:
     """(host_ms, packet) of one raw row, or the reason of its refusal."""
     f = line.split(";")
-    if len(f) != len(MUSE_HEAD):
+    if len(f) != len(MUSE_HEAD) or not line.endswith("\n"):  # with no line end the payload can be cut
         return "row"
     host = floating_ms(f[0])
     try:
@@ -524,8 +532,8 @@ def main(argv: list[str] | None = None) -> int:
     if not os.path.isdir(a.night):
         print(f"night_edf: no folder {a.night}", file=sys.stderr)
         return 2
-    if os.path.realpath(a.out) == os.path.realpath(a.night):
-        print("night_edf: --out must not be the night folder", file=sys.stderr)
+    if is_inside(a.out, a.night):
+        print("night_edf: --out must not be inside the night folder", file=sys.stderr)
         return 2
     m = export_night(a.night, a.out, tuple(a.streams.split(",")))
     for f in m["files"]:
