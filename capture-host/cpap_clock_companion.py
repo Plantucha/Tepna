@@ -540,7 +540,8 @@ def _majority(easts: list[int]) -> int | None:
 
     The floors are those of `nightqc.recover_writer_offset`. That function drops an offset that no zone
     has before it counts, so it cannot say that a date shows one."""
-    east, n = collections.Counter(easts).most_common(1)[0]
+    east = max(easts, key=easts.count)
+    n = easts.count(east)
     floor = nightqc._OFFSET_MIN_VOTERS_UNANIMOUS if n == len(easts) else nightqc._OFFSET_MIN_VOTERS
     return east if len(easts) >= floor and 2 * n > len(easts) else None
 
@@ -604,15 +605,13 @@ class OffsetArms:
         one that speaks for it. Near a change two offsets can hold, and a file that ran across the change
         keeps the offset that it opened with. Such a file is no control (Kestrel, #22150)."""
         utc = [t for t, _m, _d in self.rows]
-        held, proved = [], []
+        held = []
         for m in sorted({m for _t, m, _d in self.rows}):
             i, k = bisect.bisect_right(utc, first - m * 60.0), bisect.bisect_right(utc, last - m * 60.0)
             seen = {row[1] for row in self.rows[max(i - 1, 0) : k + 1]}
             if m in seen:
-                held.append(m)
-                if seen == {m} and 0 < i and k < len(utc):
-                    proved.append(m)
-        return proved[0] if len(held) == 1 and proved else None
+                held.append((m, seen == {m} and 0 < i and k < len(utc)))
+        return held[0][0] if len(held) == 1 and held[0][1] else None
 
     @functools.cached_property
     def control(self) -> tuple[int, int]:

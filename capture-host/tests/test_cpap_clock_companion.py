@@ -1883,6 +1883,36 @@ def test_a_file_that_ran_across_the_change_is_no_control(tmp_path):
     assert C.OffsetArms(str(tmp_path)).control == (0, 0)
 
 
+@pytest.mark.parametrize(
+    "rows, want",
+    [
+        # The last start row before the file came 30 s before it, so an older row of another offset is out of reach.
+        ([(-HOUR, 60), (-30, 120), (3 * HOUR, 120)], 120),
+        # The first start row after the file has another offset, and a row in its last minute does not hide it.
+        ([(-HOUR, 120), (570, 120), (660, 60), (720, 120), (3 * HOUR, 120)], None),
+        # The very first start row of the archive is the one before the file, and it has another offset.
+        ([(-60, 60), (660, 120), (3 * HOUR, 120)], None),
+        # No start row comes before the file, or none after it: one side is no proof.
+        ([(660, 120), (3 * HOUR, 120)], None),
+        ([(-60, 120)], None),
+        ([(-60, 120), (660, 120)], 120),
+    ],
+)
+def test_the_start_rows_beside_a_file_prove_its_offset(tmp_path, rows, want):
+    """The file runs for 10 minutes from UTC second `H0`. Its rows are floating, two hours east."""
+    arms = C.OffsetArms(str(tmp_path))
+    arms.rows = [(H0 + t, m, "2026-09-10") for t, m in rows]
+    assert arms._recorded(H0 + 2 * HOUR, H0 + 2 * HOUR + 600) == want
+
+
+def test_a_majority_that_is_not_unanimous_needs_the_higher_floor(monkeypatch):
+    assert C._majority([-240, 60, -240]) == -240
+    assert C._majority([-240, 60]) is None
+    monkeypatch.setattr(C.nightqc, "_OFFSET_MIN_VOTERS", 4)
+    assert C._majority([-240, 60, -240]) is None
+    assert C._majority([-240, -240]) == -240
+
+
 def test_a_file_whose_first_row_has_no_stamp_is_no_control(tmp_path, monkeypatch):
     _controlled(tmp_path)
     monkeypatch.setattr(C, "file_first_row_floating_s", lambda _p: None)
