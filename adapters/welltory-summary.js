@@ -43,14 +43,21 @@
   // boundary, and recompute a unit-safe Stress Index. Returns a small audit.
   function applyBaevskyGuard(rows) {
     var Q = root.DexUnits;
-    var audit = { applied: !!(Q && Q.guardBaevsky), flagged: 0, msNormalized: 0, total: rows.length };
+    var audit = { applied: !!(Q && Q.guardBaevsky), flagged: 0, refused: 0, msNormalized: 0, total: rows.length };
     if (!(Q && Q.guardBaevsky)) return audit; // degrade gracefully if quantity.js isn't loaded
     rows.forEach(function (r) {
       var g = Q.guardBaevsky(r._mode, r._mxdmn);
       var si = Q.baevskySI(r._amo50, g.modeS, g.mxdmnS);
       r._baevsky = { modeS: g.modeS, mxdmnS: g.mxdmnS, si: si, assumedMs: g.assumedMs, flagged: g.flagged };
+      /* A refused row has no index: the unit of its MxDMn is not settled. The refusal and its reason
+         travel only when they occur, and the audit counts a refused row apart from a flagged one. */
+      if (g.refused) {
+        r._baevsky.refused = g.refused;
+        r._baevsky.reason = g.reason;
+      }
       if (g.assumedMs) audit.msNormalized++;
-      if (g.flagged) audit.flagged++;
+      if (g.refused) audit.refused++;
+      else if (g.flagged) audit.flagged++;
     });
     return audit;
   }
@@ -102,6 +109,8 @@
       var ba = applyBaevskyGuard(rows);
       if (ba.applied) {
         if (ba.msNormalized) prov.warnings.push('Baevsky guard: ' + ba.msNormalized + '/' + ba.total + ' row(s) had ms-scale Mode/MxDMn normalized to seconds before the Stress Index.');
+        if (ba.refused)
+          prov.warnings.push('Baevsky guard: ' + ba.refused + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3 with Mode in milliseconds — the unit of MxDMn is not settled, so no Stress Index.');
         if (ba.flagged) prov.warnings.push('Baevsky guard: ' + ba.flagged + '/' + ba.total + ' row(s) had Mode/MxDMn outside the plausible RR range — Stress Index surfaced, not silently scaled.');
       }
       // ── correctness item 2: Welltory subjective scores are black-box composites ──

@@ -975,6 +975,12 @@ function renderAlerts(rows) {
       icon: '📐',
       msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
     });
+  else if (r._siRefused)
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: `<strong>Baevsky SI not computed</strong> — MxDMn lies between 0.5 and 3, and Mode arrived in milliseconds, so the unit of MxDMn is not settled (${r._siRefused}). The Stress Index, CSI and the MxDMn ratio stay empty.`
+    });
   else if (r.d_si_ms) {
     /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about
        both operands, so a file that sent Mode in milliseconds and MxDMn in seconds reported a
