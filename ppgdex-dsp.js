@@ -4539,6 +4539,33 @@
        epochs made worse at any setting. An 8x span that changes the answer by 3 % is not a knife
        edge, so this does not need calibrating per corpus. */
     const RESEED_AFTER = 8; // consecutive rejections that indict the REFERENCE rather than the data
+    /* ── THE SMOOTH-SWING EXCEPTION (row 2026-12-22-the-optical-jump-limit-drops-the-beats-of-deep-
+       breathing) ──────────────────────────────────────────────────────────────────────────────────
+       The reference is the median of the last 7 ACCEPTED intervals, so it follows a breath LATE. At
+       6 breaths/min with a 200-300 ms swing, beats on the steep part of a breath fall outside the 30 %
+       band of that late reference, and direct calls kept 483, 418 and 375 of 600 made-up beats.
+       An interval that the rule above rejects is still KEPT when all four hold:
+         1. it is in range (300-2000 ms);
+         2. the interval before it is in the output;
+         3. it is within PPI_ECTOPY_THR of the CENTRED median of the in-range rr[i-2..i+2] without
+            itself (this median sits on the breath at the beat itself, so it does not lag);
+         4. it changes by at most PPI_ECTOPY_THR from rr[i-1] (a missed foot doubles the interval,
+            a change of 100 %; condition 2 then stops the inside of a run).
+       Such an interval goes into nn/tt/keptIdx with flag 0, and NOT into `accepted`: the reference,
+       and so the usual test, stay exactly as before, and the rule can only turn a flag of 1 into 0.
+       It does not count in nCorr/nDropped; `runBad` counts it as a rejection, as before, so the
+       re-seed timing is unchanged. `nSmoothKept` counts these intervals (additive field).
+       Made-up beats only, seeds 1-20 design, 101-120 deciding (PLAN-jump-limit draft 3); noise above
+       10 ms SD starts to keep plants (Tern #22227: 0.16 % at 60 ms), and no real night has read it. */
+    const PPI_SMOOTH_W = 2; // half-width of the centred window
+    const inR = (x) => x >= 300 && x <= 2000;
+    const centredMed = (i) => {
+      const w = [];
+      for (let k = Math.max(0, i - PPI_SMOOTH_W); k <= Math.min(rr.length - 1, i + PPI_SMOOTH_W); k++) if (k !== i && inR(rr[k])) w.push(rr[k]);
+      return w.length ? median(w) : null;
+    };
+    let nSmoothKept = 0;
+    let prevKept = false;
     let runBad = 0;
     for (let i = 0; i < rr.length; i++) {
       let v = rr[i];
@@ -4558,7 +4585,21 @@
       let bad = false;
       if (v < 300 || v > 2000) bad = true;
       else if (Math.abs(v - ref) / ref > PPI_ECTOPY_THR) bad = true; // >30% off the local median
+      if (bad && prevKept && inR(v)) {
+        const c = centredMed(i),
+          p = rr[i - 1];
+        if (c !== null && Math.abs(v - c) / c <= PPI_ECTOPY_THR && Math.abs(v - p) / p <= PPI_ECTOPY_THR) {
+          nSmoothKept++;
+          runBad++;
+          flags.push(0);
+          out.push(v);
+          ot.push(tt[i]);
+          keptIdx.push(i);
+          continue;
+        }
+      }
       if (bad) {
+        prevKept = false;
         /* 🔴 EXCLUDE, NEVER FILL (punch list #2, owner-approved 2026-09-06). This used to do
            `v = ref` — replace the rejected interval with the running median of the last 7 accepted —
            and push it, so a FABRICATED value entered `nn` and flowed into SDNN, LF/HF, DFA-α1,
@@ -4574,6 +4615,7 @@
       }
       accepted.push(v);
       runBad = 0;
+      prevKept = true;
       flags.push(0);
       out.push(v);
       ot.push(tt[i]);
@@ -4594,7 +4636,7 @@
        quality. It also says which kept neighbours are NOT adjacent in the input — a dropped interval
        between them makes their successive difference a non-measurement, exactly the pair the old
        in-place fill used to exclude via its own `flags`. */
-    return { nn: out, tt: ot, nCorr, flags, nDropped: nCorr, keptIdx };
+    return { nn: out, tt: ot, nCorr, flags, nDropped: nCorr, keptIdx, nSmoothKept };
   }
   // CVHR — Cyclic Variation of Heart Rate (Hayano), the autonomic cardiac correlate of
   // apnea/hypopnea recovery. OXYDEX-PULSE-RESOURCING §Phase 4: a FINGER PPG capture is the O2Ring's
