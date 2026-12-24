@@ -27546,9 +27546,11 @@
            unit with its own 50 removals to justify one by one, not a line in a badge fix — and a
            baseline that drops 50 members in a change that reviews 12 numbers hides what moved.
            Keying each badge call by id instead would bind them through route 1, but the full-table
-           rows all badge through one generic `r()` helper that carries no id (Preservation Rule). */
+           rows all badge through one generic `r()` helper that carries no id (Preservation Rule).
+           `z2win` LEFT this baseline on 2026-12-24: the Zone 2 tiles pass the id to the depth helper
+           (`oxydex-render.js`), so route 1 binds it. */
         oxydex:
-          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 sleepPressureIdx solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95 z2win',
+          'ansAgeEcg biCv bluntedArousalFlag breathsPerMin cdiIdx circadianHrAmp ct85 ct88 ct89 decelCap deepProxy desatArousalLatency dfaAlpha1 ecgPnn50 ecgRmssd ecgSdnn episodeRange fftCycleSec hrCv hrNadirTiming hrQuartileTrend hrVarSd intraNightNsi karvZone lfHfPower meanHrPb meanHrRest nadirBin46 nadirBin69 nadirBinGt9 nadirBinLt4 nadirDepth nadirRecov nocDip o2HrEfficiency oscEpisodeCount oscIndex oscPeakCrossings oscTotalCrossings pbDivergeCount pbDivergePct pbEpisodes pbTrend periodicBreathing periodicityPattern pnn3Equiv poorNightsPct pulseVsEcgHr recoveryCv rmssdProxy sampleRate scoreTrend sd1sd2 sleepPressureIdx solTrend spo2Autocorr1 spo2HrLag spo2Nadir spo2NadirTiming spo2NightCV spo2wBias spo2wMae spo2wMedian spo2wMin spo2wTrackR spo2wWithin2 ssiIdx stabilityR2 t88 worst10MinSpo2 worst30MinT95',
         /* `meanSqi` LEFT this baseline on 2026-11-25: the signal-quality table badges the mean
            per-beat score through this node's EXISTING id, so `ppgdex-render.js` names the id as a
            string and route 1 binds it. The table deliberately declares no second id for that one
