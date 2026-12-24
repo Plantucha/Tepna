@@ -677,6 +677,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const SPEC_ROWS = new Set('Total power|HF power|LF power|VLF power|LF/HF|HF nu|LF nu'.split('|'));
   const FAMILY_ONLY = new Set(['blanking-span', 'clock-seam', 'blanking-span-and-clock-seam']);
   const hrvFamilyWhy = (r, label) => (r.hrvAbsentReason && !(FAMILY_ONLY.has(r.hrvAbsentReason) && SPEC_ROWS.has(label)) ? r.hrvAbsentReason : null);
+  /* One rMSSD grade for the page: `ECGProfile.rmssdGrade` gives a class, or the reason for no class.
+     A page without the profile module has no reference, so it has no colour either. */
+  const rmGrade = (r, v) =>
+    window.ECGProfile && window.ECGProfile.rmssdGrade ? window.ECGProfile.rmssdGrade(v, r) : { value: v == null ? null : v, cls: 'neutral', tier: 'Not graded · no age reference' };
+  const sdGrade = (r, v) => (window.ECGProfile && window.ECGProfile.sdnnGrade ? window.ECGProfile.sdnnGrade(v, r) : 'neutral');
   const hrvWhy = (r, v, sub, label) =>
     (v == null || !isFinite(v)) && hrvFamilyWhy(r, label)
       ? 'unmeasured · ' + hrvFamilyWhy(r, label)
@@ -707,12 +712,42 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('ctxBanner').style.display = 'flex';
   }
 
+  /* One limit for the tile, the coupling card and the table row: the 1.05 that the row prints. */
+  const rsaSev = (v) => (Number.isFinite(v) && v >= 1.05 ? 'ok' : 'neutral');
+
+  /* A record that doubts its own beats grades nothing that rests on them. The value stays. The tiles
+     of the signal (analyzable, correction, coverage) and of the rhythm keep their grade. */
+  const HRV_TILE = /^(Rest HR|VO₂max|HRV Stability|Mean HR|rMSSD|SDNN|DFA|RSA|CR Coupling)/;
+  function ungradeHrvRows(r, rows) {
+    if (!r.hrvLowConfidence) return rows;
+    let sec = '';
+    return rows.map((row) => {
+      if (/^— /.test(row[0])) sec = row[0];
+      return /^— (Personalised|Cardiac|Cardiorespiratory|Dynamic HRV)/.test(sec) ? [...row.slice(0, 4), 'neutral', ...row.slice(5)] : row;
+    });
+  }
+
+  /* The class of the stability trend, for the tile, the pill and the table row. The class is a grade in
+     words, and one of them names a glycemic risk, so a record that doubts its own beats prints none
+     (Tern #21070). The slopes, the arrow and the series stay. The export keeps `classification`,
+     because it carries the low-confidence mark too. `surge` is the verdict on the surge density, for
+     the card note and its table row, under the same rule (Tern #21181). */
+  function stabilityWords(r) {
+    const hs = r.hrvStab || {},
+      none = 'Not graded · low confidence';
+    if (r.hrvLowConfidence) return { tile: '/h · low confidence', text: none, surge: none };
+    return {
+      tile: hs.severity === 'good' ? 'stabilizing/h' : hs.severity === 'bad' ? 'rising/h' : 'flat/h',
+      text: hs.classification,
+      surge: r.surgeEsc ? r.surgeEsc.label : null
+    };
+  }
+
   function renderKPI(r) {
     /* ANS Age KPI tile REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, external-review WP-A):
      discredited population-regression-as-age, already nulled in the node-export + deleted from the
      other nodes (OxyDex 2026-06-21, PulseDex R1). ECGDex UI had missed the removal. Do not reinstate. */
     const personalized = [
-      { l: 'HRV Score', v: r.hrvScore != null ? r.hrvScore : '—', sub: 'autonomic readiness', s: r.hrvScore == null ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad' },
       {
         l: 'Rest HR',
         v: r.rhrEff ? r.rhrEff + 'bpm' : '—',
@@ -773,7 +808,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       personalized.push({
         l: 'HRV Stability',
         v: (hs.sigma_lnRMSSD_slope > 0 ? '+' : '') + hs.sigma_lnRMSSD_slope,
-        sub: hs.severity === 'good' ? 'stabilizing/h' : hs.severity === 'bad' ? 'rising/h' : 'flat/h',
+        sub: stabilityWords(r).tile,
         s: hs.severity
       });
     }
@@ -801,6 +836,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       : _nEpScored == null || _nEpRefused == null
         ? 'bpm · median · windows not counted'
         : 'bpm · median of ' + _nEpScored + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
+    const _rmTile = rmGrade(r, r.dispRm);
     const items = personalized.concat([
       /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
@@ -811,15 +847,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         l: 'rMSSD' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispRm, 'ms'),
         hv: r.dispRm,
-        sub: _basisSub + (r.ageEntered && r.expRmssd ? 'age norm ~' + r.expRmssd : '≥30 good'),
-        s: r.ageEntered && r.expRmssd ? (r.dispRm == null ? 'neutral' : r.dispRm >= r.expRmssd ? 'ok' : r.dispRm > r.expRmssd * 0.7 ? 'warn' : 'bad') : sc(r.dispRm, 30, 20)
+        sub: _basisSub + _rmTile.tier,
+        s: _rmTile.cls
       },
       {
         l: 'SDNN' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispSd, 'ms'),
         hv: r.dispSd,
         sub: r.tier === 'ultra-short' ? 'needs ≥5min' : _basisSub + '≥50 good',
-        s: r.tier === 'ultra-short' ? 'neutral' : sc(r.dispSd, 50, 30)
+        s: sdGrade(r, r.dispSd)
       },
       {
         l: '% Analyzable',
@@ -834,7 +870,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         ? [
             {
               l: 'Coverage',
-              v: pv(r.coveragePct, '%'),
+              /* The value and its line read ONE divisor: the one that fell short. */
+              v: pv(r.coveragePct != null && r.coveragePct < 80 ? r.coveragePct : r.fileCoveragePct, '%'),
               sub:
                 r.coveragePct != null && r.coveragePct < 80
                   ? r.gapMin + ' min off-body · ' + r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's')
@@ -861,7 +898,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               l: 'RSA Efficiency',
               v: pv(r.crc.rsaEfficiencyRatio),
               sub: r.crc.rsaEfficiencyRatio == null ? 'insp:exp HR · not computable' : 'insp:exp HR',
-              s: r.crc.rsaEfficiencyRatio == null ? 'neutral' : r.crc.rsaEfficiencyRatio >= 1.08 ? 'ok' : r.crc.rsaEfficiencyRatio >= 1.04 ? 'warn' : 'neutral'
+              s: rsaSev(r.crc.rsaEfficiencyRatio)
             },
             /* ∅ a null PLV printed the word `null` in `bad`; the card and the table answer "no estimate" */
             { l: 'CR Coupling', v: pv(r.crc.crcPLV), sub: r.crc.crcPLV == null ? 'PLV · no estimate' : 'PLV · RR↔resp', s: sc(r.crc.crcPLV, 0.5, 0.3) }
@@ -871,6 +908,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       { l: 'Mean SQI', v: pv(r.meanSQI), sub: '0–1 · conf', s: sc(r.meanSQI, 0.7, 0.5) }
     ]);
     $('kpiGrid').innerHTML = items
+      .map((k) => (r.hrvLowConfidence && HRV_TILE.test(k.l) ? { ...k, s: 'neutral' } : k))
       .map(
         (k) => `<div class="kpi ${k.s}">
     <div class="kpi-label">${evBadge(k.l)}${k.l}</div><div class="kpi-val ${k.s}">${k.v}</div><div class="kpi-sub">${'hv' in k ? hrvWhy(r, k.hv, k.sub, k.l) : k.sub}</div></div>`
@@ -1063,7 +1101,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
     // CVHR
-    if (r.longRec && !r.ambulatory && r.cvhr.hrSeries && r.cvhr.hrSeries.length > 30) {
+    if (r.longRec && !r.ambulatory && r.cvhr && r.cvhr.hrSeries && r.cvhr.hrSeries.length > 30) {
       const hs = r.cvhr.hrSeries;
       const stepC = Math.max(1, Math.floor(hs.length / 1400));
       const pts = [];
@@ -1103,10 +1141,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         pts.push({ x: ((rep * NB + i) / NB) * 360, y: curve[i] });
       }
     }
-    const ratioSev = c.rsaEfficiencyRatio == null ? 'neutral' : c.rsaEfficiencyRatio >= 1.08 ? 'good' : c.rsaEfficiencyRatio >= 1.04 ? 'warn' : 'neutral';
+    const ratioSev = !r.hrvLowConfidence && rsaSev(c.rsaEfficiencyRatio) === 'ok' ? 'good' : 'neutral';
     /* ∅ A refused PLV grades `neutral`, never `bad` — `null >= 0.5` and `null >= 0.3` are both
        false, and the red disc would be a judgement over a number no one measured. */
-    const plvSev = c.crcPLV == null ? 'neutral' : c.crcPLV >= 0.5 ? 'good' : c.crcPLV >= 0.3 ? 'warn' : 'bad';
+    const plvSev = c.crcPLV == null || r.hrvLowConfidence ? 'neutral' : c.crcPLV >= 0.5 ? 'good' : c.crcPLV >= 0.3 ? 'warn' : 'bad';
     const ratioCol = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[ratioSev];
     const plvCol = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[plvSev];
 
@@ -1439,7 +1477,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // Dynamic HRV stability (Li & Kiyono 2026)
     const hs = r.hrvStab;
     if (hs) {
-      const sevColor = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[hs.severity];
+      const sevColor = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[r.hrvLowConfidence ? 'neutral' : hs.severity];
       const pts = hs.series.map((p) => ({ x: p.tMin / 60, y: p.lnSD }));
       const slopeArrow = hs.sigma_lnRMSSD_slope > 0.015 ? '↗' : hs.sigma_lnRMSSD_slope < -0.015 ? '↘' : '→';
       const esc = r.surgeEsc;
@@ -1447,18 +1485,19 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         `<div class="mini-h">${evBadge('bσ(ln RMSSD)')}bσ(ln RMSSD) — within-window instability across the night <span class="mini-sub">slope ${slopeArrow} ${hs.sigma_lnRMSSD_slope}/h over ${hs.nWindows} windows</span></div>` +
         UI.lineChart(pts, sevColor, { W: 680, H: 150, xfmt: (x) => x.toFixed(1) + 'h', yfmt: (y) => y.toFixed(2) }) +
         `<div class="gang-summary" style="margin-top:10px">
-           <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}">${evBadge('HRV stability')}<b>${hs.classification}</b></div>
+           <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}">${evBadge('HRV stability')}<b>${stabilityWords(r).text}</b></div>
            <div class="gang-pill">${evBadge('bσ(ln RMSSD)')}bσ slope <b>${hs.sigma_lnRMSSD_slope}</b>/h</div>
            <div class="gang-pill">${evBadge('bs²(ln RMSSD)')}bs² slope <b>${hs.var_lnRMSSD_slope}</b>/h</div>
-           ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night</div>` : ''}
+           ${esc ? `<div class="gang-pill">${evBadge('Surge escalation')}surge density ${esc.escalationPct == null ? `${esc.perHourThirds.join(' → ')} /h by thirds` : `${esc.escalationPct > 0 ? '+' : ''}${esc.escalationPct}% late-night`}</div>` : ''}
          </div>
-         <div class="q-note" style="margin-top:8px">The within-night <b>trend</b> of ln(RMSSD) instability — not its mean — tracks glucose metabolism (Cohen's |d| &gt; 1.1). <b>Decreasing</b> overnight = progressive autonomic stabilization (favourable); <b>increasing</b> = persistent instability, a glycemic-risk signal. ${esc ? esc.label + '.' : ''} Informational — feeds the future GlucoDex node, not a diagnosis. <span style="opacity:.7">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
+         <div class="q-note" style="margin-top:8px">The within-night <b>trend</b> of ln(RMSSD) instability — not its mean — tracks glucose metabolism (Cohen's |d| &gt; 1.1). <b>Decreasing</b> overnight = progressive autonomic stabilization (favourable); <b>increasing</b> = persistent instability, a glycemic-risk signal. ${esc ? (r.hrvLowConfidence ? 'Surge density: ' : '') + stabilityWords(r).surge + '.' : ''} Informational — feeds the future GlucoDex node, not a diagnosis. <span style="opacity:.7">Li &amp; Kiyono 2026, Sensors 26(4):1118 [CC BY 4.0]</span></div>`;
       $('stabilityCard').style.display = 'block';
     } else $('stabilityCard').style.display = 'none';
   }
 
   function renderValidation(r) {
-    const v = DSP.validateRR(r.nn, r.deviceRR);
+    const night = DSP.validateNight(r);
+    const v = night && night.v;
     if (!v) {
       $('valCard').style.display = 'none';
       return;
@@ -1829,12 +1868,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          limits of −5.1 … +4.6 br/min, a span of 9.7, passed that gate and read as close agreement.
          The gate is the span itself now, held against this card's own disagreement threshold
          (|Δ| > 3 br/min, so a 6 br/min span), and each branch states the span it measured. */
+      const loaHi = ag.loa ? (ag.loa[1] >= 0 ? '+' : '') + ag.loa[1] : null;
       const loaSpan = ag.loa ? +(ag.loa[1] - ag.loa[0]).toFixed(1) : null;
       const narrowNote = !(_rKnown && ag.r < 0.65 && loaSpan != null)
         ? ''
         : loaSpan <= 6
-          ? `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking — MAE ${ag.mae.toFixed(1)} br/min, and the 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … +${ag.loa[1]}), inside this card's own 3 br/min disagreement threshold (Bland–Altman governs over correlation when the spread is small).</div>`
-          : `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking. The 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … +${ag.loa[1]}), wider than this card's own 3 br/min disagreement threshold, so this card makes no close-agreement claim (Bland–Altman governs over correlation when the spread is small).</div>`;
+          ? `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking — MAE ${ag.mae.toFixed(1)} br/min, and the 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … ${loaHi}), no wider than the 6 br/min that this card's own ±3 br/min disagreement threshold spans (Bland–Altman governs over correlation when the spread is small).</div>`
+          : `<div class="q-note" style="margin-top:6px;color:var(--text2)">Low Pearson r here reflects the <b>narrow EDR range</b> across the night, not poor tracking. The 95% limits of agreement span <b>${loaSpan}</b> br/min (${ag.loa[0]} … ${loaHi}), wider than the 6 br/min that this card's own ±3 br/min disagreement threshold spans, so this card makes no close-agreement claim (Bland–Altman governs over correlation when the spread is small).</div>`;
       const rAbsentNote = _rKnown
         ? ''
         : `<div class="q-note" style="margin-top:6px;color:var(--text2)">No Pearson r for this night: ${ag.rReason || 'the correlation was not computable from these pairs'}. Judge agreement by the mean Δ and the limits of agreement.</div>`;
@@ -2049,20 +2089,34 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        It also took `t` from the first event and `conf` from the first surge, so one sample could
        mix two events. */
     const sample = surges[0] || ev[0] || null;
+    /* Each pill counts its own impulse. "Every event that is not a surge" named 27 movements as
+       stage transitions on a nap that was never staged (JAY-ECG-4). */
+    const nStage = ev.filter((e) => /^stage_/.test(e.impulse)).length,
+      nMove = ev.filter((e) => e.impulse === 'movement_onset').length;
+    /* A file with no clock holds each event's distance from its first sample, so the row prints
+       that. `null` as a time told the reader nothing (JAY-ECG-2). */
+    const elapsed = (s) => {
+      const n = Math.round(s),
+        p = (x) => String(x).padStart(2, '0');
+      return '+' + (n >= 3600 ? Math.floor(n / 3600) + ':' + p(Math.floor(n / 60) % 60) : Math.floor(n / 60)) + ':' + p(n % 60);
+    };
+    const evTime = (e) => (e.t != null ? e.t : Number.isFinite(e._sec) ? elapsed(e._sec) : '—');
+    const noClock = ev.some((e) => e.t == null);
     $('gangBody').innerHTML = `
     <div class="gang-summary">
       <div class="gang-pill"><b>${surges.length}</b> autonomic_surge</div>
-      <div class="gang-pill"><b>${ev.length - surges.length}</b> stage transitions</div>
+      ${nStage ? `<div class="gang-pill"><b>${nStage}</b> stage transitions</div>` : ''}
+      ${nMove ? `<div class="gang-pill"><b>${nMove}</b> movement_onset</div>` : ''}
       <div class="gang-pill">node <b>ECGDex</b></div>
     </div>
     <div class="gang-stream">${ev
       .slice(0, 160)
       .map((e) => {
         const isS = e.impulse === 'autonomic_surge';
-        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${e.t}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
+        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${evTime(e)}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
-    <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":"${sample.t}", "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''} The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
+    <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":${sample.t == null ? 'null' : `"${sample.t}"`}, "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''}${noClock ? ' The file has no start time, so each time above counts from the first sample.' : ''} The fusion layer (Ganglior) correlates these against OxyDex desaturation events on the shared timeline to confirm sleep-apnea — neither node can claim it alone.</div>`;
     $('gangSection').style.display = 'block';
   }
 
@@ -2113,8 +2167,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return stat;
   }
   function renderTable(r) {
-    const insuf = (st) => (r.tier === 'ultra-short' ? 'neutral' : st);
     const D = r.morph ? r.morph.delin : null;
+    /* The rMSSD row grades the whole record. `lnrmssd` is the log of the displayed rMSSD, so its row
+       takes the class of that one. Both show the age reference, or a dash when there is none. */
+    const _rmRow = rmGrade(r, r.rmssd);
+    const _lnRow = r.lnrmssd == null ? { cls: 'neutral', tier: 'no value' } : rmGrade(r, r.dispRm);
+    const _hasRef = !!(r.ageEntered && r.expRmssd > 0);
+    const _rmRef = _hasRef ? '≥' + r.expRmssd : '—';
+    const _lnRef = _hasRef ? '≥' + Math.log(r.expRmssd).toFixed(2) : '—';
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
       ['Tier', r.tier, '—', '—', 'neutral', r.tierMsg],
@@ -2141,14 +2201,6 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Correction', r.correctionRate == null ? '—' : r.correctionRate, '%', '<3', scLo(r.correctionRate, 3, 8), 'Beats interpolated' + (UI.correctionCause(r) ? ' · ' + UI.correctionCause(r) : '')],
       ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), '→ Ganglior conf'],
       ['— Personalised —', '', '', '', 'neutral', 'derived against your profile (age ' + (r.profile ? r.profile.age : '—') + ')'],
-      [
-        'HRV Score',
-        r.hrvScore == null ? '—' : r.hrvScore,
-        '0–100',
-        '≥45',
-        r.hrvScore == null ? 'neutral' : r.hrvScore >= 45 ? 'ok' : r.hrvScore >= 33 ? 'warn' : 'bad',
-        'Autonomic readiness (rMSSD-calibrated)'
-      ],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
       [
         'Resting HR',
@@ -2218,7 +2270,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     D.pr == null ? '—' : D.pr,
                     'ms',
                     '120–200',
-                    D.pr == null ? 'neutral' : D.pr > 220 || D.pr < 120 ? 'warn' : 'ok',
+                    D.pr == null ? 'neutral' : D.pr > 200 || D.pr < 120 ? 'warn' : 'ok',
                     D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'
                   ],
                   ['ST level', D.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline'],
@@ -2245,8 +2297,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Mean HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Whole-record mean'],
       ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average NN interval'],
       ['Median RR', r.medianRR, 'ms', '—', 'neutral', '50th percentile'],
-      ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '≥50', r.longRec ? 'neutral' : insuf(sc(r.sdnn, 50, 30)), r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
-      ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', '≥30', sc(r.rmssd, 30, 20), r.rmssd == null ? 'No successive pair was measured' : 'Parasympathetic HRV'],
+      ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '≥50', r.longRec ? 'neutral' : sdGrade(r, r.sdnn), r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
+      ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Parasympathetic HRV · ' + _rmRow.tier],
       ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Beat-to-beat variability'],
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
@@ -2258,6 +2310,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['CV', r.cv, '%', '5–12', 'neutral', 'SDNN/MeanRR×100'],
       ['Min RR', r.minRR, 'ms', '—', 'neutral', 'Shortest (post-clean)'],
       ['Max RR', r.maxRR, 'ms', '—', 'neutral', 'Longest (post-clean)'],
+      ...(r.nLongRR ? [['Longest interval', r.longestRR, 'ms', '—', 'neutral', r.nLongRR + ' over 2 s: a pause, a missed beat or lost contact']] : []),
       ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short axis'],
       ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long axis'],
       [
@@ -2295,8 +2348,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['LF/HF', r.lfhf, 'ratio', '0.5–2.0', 'neutral', _specNote(r, r.lfhf, 'Sympathovagal balance')],
       ['HF nu', r.hfnu, 'nu', '40–60', 'neutral', 'HF normalized'],
       ['LF nu', r.lfnu, 'nu', '40–60', 'neutral', 'LF normalized'],
-      ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 10 && r.respRate <= 22 ? 'ok' : 'neutral', r.respRateReason || 'EDR — HF spectral peak'],
-      ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness'],
+      ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 12 && r.respRate <= 20 ? 'ok' : 'neutral', r.respRateReason || 'EDR — HF spectral peak'],
+      ['ln(rMSSD)', r.lnrmssd, '—', _lnRef, _lnRow.cls, 'Natural log of rMSSD · ' + _lnRow.tier],
       ['Tri index', r.triIdx, '—', '≥15', r.triIdx >= 15 ? 'ok' : r.triIdx >= 9 ? 'warn' : 'bad', 'HRV triangular index'],
       ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the NN histogram'],
       [
@@ -2315,8 +2368,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'SampEn',
         r.sampen == null ? '—' : r.sampen,
         '—',
-        '1.0–2.2',
-        r.sampen == null ? 'neutral' : r.sampen >= 1.0 ? 'ok' : r.sampen >= 0.6 ? 'warn' : 'bad',
+        '—', // no published normal band at these settings (registry), so no range and no grade
+        'neutral',
         r.sampen == null ? r.sampenReason || 'Sample entropy (m=2)' : 'Sample entropy (m=2)'
       ],
       ['SymDyn 0V', r.symDyn0V == null ? '—' : r.symDyn0V, '%', '—', 'neutral', r.symDyn0V == null ? r.symDynReason || 'Symbolic dynamics' : '3-beat words with no change (Porta 2001)'],
@@ -2342,21 +2395,25 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             ['— Dynamic HRV (Li/Kiyono) —', '', '', '', 'neutral', 'nocturnal ln(RMSSD) trend → glycemic-risk signal'],
             ['bσ(ln RMSSD)', r.hrvStab.sigma_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window instability trend (key metric, |d|>1.1)'],
             ['bs²(ln RMSSD)', r.hrvStab.var_lnRMSSD_slope, '/h', '≤0', r.hrvStab.severity, 'Within-window variance trend (same finding)'],
-            ['HRV stability', r.hrvStab.classification, '—', 'stabilizing', r.hrvStab.severity, 'Decreasing=favourable · increasing=risk'],
-            ...(r.surgeEsc ? [['Surge escalation', r.surgeEsc.escalationPct, '%', '≤0', r.surgeEsc.escalationPct > 40 ? 'bad' : r.surgeEsc.escalationPct < -20 ? 'ok' : 'warn', r.surgeEsc.label]] : [])
+            ['HRV stability', stabilityWords(r).text, '—', 'stabilizing', r.hrvStab.severity, 'Decreasing=favourable · increasing=risk'],
+            ...(r.surgeEsc
+              ? [
+                  [
+                    'Surge escalation',
+                    r.surgeEsc.escalationPct ?? '—',
+                    '%',
+                    '<-20',
+                    r.surgeEsc.escalationPct == null ? 'neutral' : r.surgeEsc.escalationPct > 40 ? 'bad' : r.surgeEsc.escalationPct < -20 ? 'ok' : 'warn',
+                    stabilityWords(r).surge
+                  ]
+                ]
+              : [])
           ]
         : []),
       ...(r.crc
         ? [
             ['— Cardiorespiratory coupling —', '', '', '', 'neutral', 'EDR ⟷ RR · zero new sensors · from raw ECG'],
-            [
-              'RSA efficiency',
-              r.crc.rsaEfficiencyRatio,
-              'ratio',
-              '≥1.05',
-              r.crc.rsaEfficiencyRatio == null ? 'neutral' : r.crc.rsaEfficiencyRatio >= 1.08 ? 'ok' : r.crc.rsaEfficiencyRatio >= 1.04 ? 'warn' : 'neutral',
-              'Insp:exp HR ratio — higher = stronger RSA (Border 2025; 1.5 = theoretical optimum)'
-            ],
+            ['RSA efficiency', r.crc.rsaEfficiencyRatio, 'ratio', '≥1.05', rsaSev(r.crc.rsaEfficiencyRatio), 'Insp:exp HR ratio — higher = stronger RSA (Border 2025; 1.5 = theoretical optimum)'],
             ['RSA amplitude', r.crc.rsaAmplitudeBpm, 'bpm', '—', 'neutral', 'Peak-to-trough HR swing across the respiratory cycle'],
             [
               'CRC PLV',
@@ -2383,8 +2440,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           ]
         : [])
     ];
-    window.__summaryRows = rows; // structured source for the tidy CSV export (not a DOM scrape)
-    $('tblBody').innerHTML = rows
+    window.__summaryRows = ungradeHrvRows(r, rows); // structured source for the tidy CSV export (not a DOM scrape)
+    $('tblBody').innerHTML = window.__summaryRows
       .map(
         /* ∅ an absent value prints a dash and takes no grade. A figure of the HRV family that `analyze`
            refused over a zero span also states that reason in place of its note (batch 68, row A2). */
@@ -3111,48 +3168,50 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return;
     }
     sec.style.display = 'block';
-    const CN = window.ECGCross,
-      UI2 = window.ECGUI;
-    const qtcOf = (s) => (s.morph && s.morph.delin && s.morph.delin.valid ? s.morph.delin.qtcBazett : null);
-    const metrics = [
-      { label: 'rMSSD', unit: 'ms', good: 'up', get: (s) => s.dispRm },
-      { label: 'SDNN', unit: 'ms', good: 'up', get: (s) => s.dispSd },
-      { label: 'Mean HR', unit: 'bpm', good: 'down', get: (s) => s.dispHr },
-      { label: 'DFA α1', unit: '', good: 'up', get: (s) => s.dfa1 },
-      { label: 'QTc', unit: 'ms', good: 'down', get: qtcOf },
-      { label: 'CVHR', unit: '/h', good: 'down', get: (s) => (s.longRec && !s.ambulatory ? s.cvhr.index : null) },
-      { label: 'Decel. cap.', unit: 'ms', good: 'up', get: (s) => s.dc }
-    ];
-    /* ∅ — `analyzablePct` is nullable BY DESIGN (see the note at the top of this file: `buildNN`
-       publishes a null coveragePct and a null analyzablePct), and every other reader here guards it.
-       The old `|| 0` sent an UNMEASURED share through the floor clamp, so the night entered every
-       weighted fit, baseline and z exactly like a night measured at 0 % analyzable — the worst one —
-       and the weight is the only place a night's quality reaches the published trend label, so the
-       substitution was invisible. The export path answered this in #6802: keep the floor COEFFICIENT
-       (the numbers do not move) and send the absence out of band, in the envelope's own vocabulary
-       (`weightAbsent` / `weightAbsentCount`). The section note below carries the count. A measured 0
-       keeps the floor, because 0 is a real share. */
-    const covAbsent = list.map((s) => typeof s.analyzablePct !== 'number' || !isFinite(s.analyzablePct));
-    const cov = list.map((s, i) => (covAbsent[i] ? 0.05 : Math.max(0.05, s.analyzablePct / 100)));
-    const nWeightAbsent = covAbsent.filter(Boolean).length;
+    const UI2 = window.ECGUI;
+    /* XN-1, XN-2 (Jay #19646, Tern #19680) — THE PAGE PRINTS THE BLOCK THE EXPORT WRITES. The page
+       held a second metric list, a second weighting and a second engine call over the list order, so
+       an undated recording took the place of the newest night: the page printed a direction and a z
+       of one sign where the export refused the direction and printed a z of the other. The block
+       orders the recordings, weights them, refuses the direction over an undated one, and reads the
+       z from the newest DATED one. An unmeasured analyzable share keeps the weight floor and travels
+       as `window.weightAbsentCount`, and the note prints that count. */
+    const block = window.ECGCross.crossNightBlock(list);
+    const defs = window.ECGCross.METRICS;
+    const nWeightAbsent = block.window.weightAbsentCount;
+    const nUndated = block.window.undatedCount;
     const tCol = (lbl) => (lbl === 'improving' ? 'ok' : lbl === 'declining' ? 'bad' : 'neutral');
     let rows = '',
-      headline = [];
-    metrics.forEach((m) => {
-      const series = list.map((s, i) => ({ x: i, t: s.t0Ms, v: m.get(s), w: cov[i] })).filter((p) => p.v != null && isFinite(p.v));
-      if (series.length < 2) return;
-      const st = CN.crossNight(series, { good: m.good });
+      nRows = 0;
+    defs.forEach((m) => {
+      const M = block.metrics[m.id];
+      // One recording gives no spread and no trend, so the metric draws no row. The headline counts the rows.
+      if (!M || !(M.n >= 2)) return;
+      nRows++;
+      const st = {
+        mean: M.central.mean,
+        sd: M.central.sd,
+        cv: M.central.cv,
+        slopePerDay: M.trend.slopePerDay,
+        slopePerRecording: M.trend.slopePerRecording,
+        tau: M.trend.mannKendall.tau,
+        p: M.trend.mannKendall.p,
+        trendLabel: M.trend.label,
+        zLatest: M.baseline.zLatest,
+        zSaturated: !!M.baseline.zSaturated
+      };
       const col = st.trendLabel === 'improving' ? UI2.COLORS.green : st.trendLabel === 'declining' ? UI2.COLORS.red : UI2.COLORS.blue;
       /* ∅ — THE SPARK KEEPS EVERY RECORDING ON ITS AXIS. The statistics above read the measured
-         recordings only, and the spark drew that same filtered list, so its line joined the two
-         neighbours of a recording with no value. The spark now reads the whole list: a recording
-         with no value is a point with a null `y`, and `lineChart` lifts the line there. */
-      const sparkPts = list.map((s, i) => {
-        const v = m.get(s);
-        return { x: i, y: v != null && isFinite(v) ? v : null };
-      });
+         recordings only. The spark reads every row of the block: a recording with no value is a
+         point with a null `y`, and `lineChart` lifts the line there. */
+      const sparkPts = block.series.map((row, i) => ({ x: i, y: row.values[m.id] ?? null }));
       const spark = UI2.lineChart(sparkPts, col, { W: 200, H: 52, med: st.mean });
-      const zCol = st.zLatest == null ? 'neutral' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
+      /* XN-5 (Tern #19680) — the colour of a deviation knows the good direction. A large z in the good
+         direction is neutral: it can also be an artifact, so it gets no green. A metric with no good
+         direction is neutral. The size alone put red on an improvement. */
+      const zAbs = st.zLatest == null ? null : Math.abs(st.zLatest);
+      const zAgainst = zAbs != null && (m.goodDirection === 'up' ? st.zLatest < 0 : m.goodDirection === 'down' ? st.zLatest > 0 : false);
+      const zCol = zAbs == null || (zAbs >= DexKernel.K.Z_WARN && !zAgainst) ? 'neutral' : zAbs >= DexKernel.K.Z_BAD ? 'bad' : zAbs >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
       rows +=
         '<tr><td class="cn-metric fmt-m">' +
         evBadge(m.label) +
@@ -3169,8 +3228,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         st.sd +
         '</span></td>' +
         '<td class="mono">' +
-        st.cv +
-        '%</td>' +
+        // XN-3 — the engine answers a null CV at a mean of 0, and the cell printed "null%".
+        (st.cv == null ? '—' : st.cv + '%') +
+        '</td>' +
         '<td class="mono">' +
         // §9.4: the SUFFIX follows the basis. An undated series has no per-day slope, so it reports
         // its per-recording slope labelled `/rec` — the number is still useful, it just is not a
@@ -3195,32 +3255,30 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         // ∅ — AT the clamp bound the z is a FLOOR on |z|, not a sigma (residue `2026-11-11-crossnight-z-prints-a-saturated-clamp`), so the card prints the inequality.
         (st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ') +
         '</span></td></tr>';
-      if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
-        headline.push(
-          m.label + ' ' + (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ vs your ' + (st.n - 1) + '-night baseline'
-        );
-      if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(m.label + ' shifted ' + (st.deltaHalves > 0 ? '+' : '') + st.deltaHalves + m.unit + ' (95% CI excludes 0)');
     });
-    $('crossNightTable').innerHTML =
-      '<table class="cn-table" style="width:100%;border-collapse:collapse"><thead><tr>' +
-      '<th style="text-align:left">Metric</th><th style="text-align:left">Trend</th><th style="text-align:left">Mean</th><th style="text-align:left">CV</th><th style="text-align:left">Slope</th><th style="text-align:left">Mann–Kendall</th><th style="text-align:left">Direction</th><th style="text-align:left">Latest z</th>' +
-      '</tr></thead><tbody>' +
-      rows +
-      '</tbody></table>';
+    $('crossNightTable').innerHTML = !nRows
+      ? ''
+      : '<table class="cn-table" style="width:100%;border-collapse:collapse"><thead><tr>' +
+        '<th style="text-align:left">Metric</th><th style="text-align:left">Trend</th><th style="text-align:left">Mean</th><th style="text-align:left">CV</th><th style="text-align:left">Slope</th><th style="text-align:left">Mann–Kendall</th><th style="text-align:left">Direction</th><th style="text-align:left">Latest z</th>' +
+        '</tr></thead><tbody>' +
+        rows +
+        '</tbody></table>';
+    /* XN-7 — a metric with fewer than two measured recordings has no row, and this line counts the
+       rows. A table with no row makes no statement about a baseline. The callouts are the ranked list
+       of the block, so the page and the export name the same metrics. */
+    const reachedLine = nRows + ' of ' + defs.length + ' metrics hold two measured recordings.';
     $('crossNightHeadline').innerHTML =
       '<div class="cn-head-label">Newest recording vs baseline</div>' +
-      (headline.length
-        ? headline
-            .slice(0, 3)
-            .map((h) => '<div class="cn-head-item">' + h + '</div>')
-            .join('')
-        : '<div class="cn-head-item dim">No metric is beyond ±1σ of its personal baseline — a consistent night.</div>');
+      block.headline.map((h) => '<div class="cn-head-item">' + h + '</div>').join('') +
+      '<div class="cn-head-item dim">' +
+      (nRows && !block.headline.length ? 'No metric is beyond ±1σ of its personal baseline. ' : '') +
+      reachedLine +
+      '</div>';
     $('crossNightNote').innerHTML =
       list.length +
       " recordings · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each night's analyzable %. The same <code>crossNight()</code> engine powers PpgDex &amp; OxyDex trends." +
-      (nWeightAbsent
-        ? ` <b>${nWeightAbsent} of ${list.length} recording${list.length === 1 ? '' : 's'} carry no measured analyzable share</b> — unmeasured, held at the 0.05 weight floor, not measured at 5 %.`
-        : '');
+      (nUndated ? ` <b>${nUndated} of ${list.length} recordings carry no date</b> — a metric that holds one has no slope per day and no direction, and its z reads the newest dated recording.` : '') +
+      (nWeightAbsent ? ` <b>${nWeightAbsent} of ${list.length} recordings carry no measured analyzable share</b> — unmeasured, held at the 0.05 weight floor, not measured at 5 %.` : '');
   }
 
   /* ONE ROAD — the payload now lives in `ecgdex-dsp.js ecgBuildSummaryExport`, where a committed

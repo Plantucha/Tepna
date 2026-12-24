@@ -506,7 +506,8 @@ function runECGfull(tl) {
   // self-RR vs device-RR agreement (the built-in cross-check) if available
   var rrVal = null;
   try {
-    rrVal = ECGDSP.validateRR(r.nn, rec.deviceRR);
+    const night = ECGDSP.validateNight(r, rec.deviceRR); // the cut train, as the export and the card use it
+    rrVal = night ? night.v : null;
   } catch {}
   return {
     envelope: {
