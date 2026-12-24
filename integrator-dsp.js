@@ -9005,10 +9005,21 @@ function detectClockSkew(recs, opts) {
   });
   /* A skewed pair that the rule above leaves without a node is STATED, never dropped: the clocks do
      disagree, and the reader must know that nothing says which one is wrong. `lagSec` is the shift to
-     ADD to `a` to line it up with `b`. Read before the RTC pass below, which is other evidence. */
+     ADD to `a` to line it up with `b`. Read before the RTC pass below, which is other evidence.
+     Two reasons, and a finding is the only thing that explains a pair away (Tern #21029, P4):
+       one-pair-only    a node of the pair has no second partner, so nothing can name a clock;
+       no-single-clock  both nodes have two or more partners, and those partners name neither node.
+                        Three clocks that all disagree give three such pairs, and gave no word. */
+  var _named = {};
+  findings.forEach(function (f) {
+    _named[f.node] = 1;
+  });
+  var _onePair = function (p) {
+    return _partners(p.a) < 2 || _partners(p.b) < 2;
+  };
   var unattributed = pairs
     .filter(function (p) {
-      return p.skewed && p.a !== p.b && (_partners(p.a) < 2 || _partners(p.b) < 2);
+      return p.skewed && p.a !== p.b && (_onePair(p) || (!_named[p.a] && !_named[p.b]));
     })
     .map(function (p) {
       /* `fitAgrees` is the chance test of the pair, and `runFusion` sets it from a fit of the two records. With
@@ -9025,7 +9036,7 @@ function detectClockSkew(recs, opts) {
         nA: p.nA,
         nB: p.nB,
         fitAgrees: /** @type {boolean | null} */ (null),
-        reason: 'one-pair-only'
+        reason: _onePair(p) ? 'one-pair-only' : 'no-single-clock'
       };
     });
   /* FINISHED-WORK-IMPROVEMENTS §A 2b — declared RTC-readback findings. A rec that carries a
