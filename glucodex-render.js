@@ -4,8 +4,8 @@
    GlucoDex · RENDER  (glucodex-render.js)
    ────────────────────────────────────────────────────────────────────────
    · GlucoScope — canvas glucose-trace explorer: TIR background bands, greyed
-     gap/warm-up spans, pan/zoom + minimap. Decimation is render-only (the
-     ECGDex envelope-pyramid idea, applied to one CGM channel).
+     gap/warm-up spans, pan/zoom + minimap. Decimation is render-only: a wide view draws the lowest
+     and the highest cell of each bucket (the ECGDex envelope idea, applied to one CGM channel).
    · hand-rolled inline-SVG charts: AGP percentile envelope · TIR stacked bar ·
      daily overlay · glucose distribution · the autonomic⟷glycemic fusion plot.
    Exposes window.GLUUI.
@@ -424,7 +424,12 @@ window.evBadge = evBadge;
           const x0 = sxCell(runS),
             x1 = sxCell(i);
           ctx.fillStyle = exCol[runFlag] || 'rgba(150,160,175,.14)';
-          ctx.fillRect(Math.max(padL, x0), padT, Math.min(padL + plotW, x1) - Math.max(padL, x0), plotH);
+          /* R2 · a run in the view shades one device pixel or more. A censored run in a wide view was
+             narrower than a pixel, and the page showed no mark for it. */
+          const xa = Math.max(padL, x0),
+            xb = Math.min(padL + plotW, x1);
+          const sw = Math.max(dpr, xb - xa);
+          ctx.fillRect(Math.min(xa, padL + plotW - sw), padT, sw, plotH);
           runS = ex ? i : null;
           runFlag = ex ? f : null;
         }
@@ -436,25 +441,25 @@ window.evBadge = evBadge;
       let pen = false,
         prevCol = null;
       const colOf = (v) => (v < CUT.vlow ? BAND.vlow : v < CUT.low ? BAND.low : v <= CUT.high ? C.teal : v <= CUT.vhigh ? BAND.high : BAND.vhigh);
-      // decimate: at most ~2px per sample
+      /* R1 · a wide view draws the LOWEST and the HIGHEST cell of each bucket, never each k-th cell. A
+         stride dropped the cells between two drawn cells, so a short low was absent from the trace at a
+         part of the pan positions. A bucket sits on the absolute cell index, so a pan does not change the
+         cells that a bucket holds.
+         R2 · a bucket splits at each change of class, and a cell with no value lifts the pen. A censored
+         run shorter than a bucket thus breaks the line. With one cell for each bucket this draws each
+         cell, as before. */
       const stepDraw = Math.max(1, Math.floor(((span / plotW) * dpr) / 1.2));
-      ctx.beginPath();
-      for (let i = i0; i <= i1; i += stepDraw) {
-        const x = sxCell(i),
-          y = sy(this.gV[i]);
-        const isGap = this.gF[i] === this.FLAG.WARMUP || !isFinite(this.gV[i]);
-        if (isGap) {
-          if (pen) {
-            ctx.stroke();
-            pen = false;
-          }
-          continue;
-        }
-        const col = colOf(this.gV[i]);
+      const clsOf = (i) => {
+        const f = this.gF[i];
+        if (f === this.FLAG.WARMUP || !isFinite(this.gV[i])) return 'none';
         /* A2 · a bridged cell was never measured. GAP_LONG draws as a thin dashed line at low opacity and a
            short GAP at reduced opacity, so the pen never reads a carried value as a reading. */
-        const f = this.gF[i];
-        const cls = f === this.FLAG.GAP_LONG ? 'long' : f === this.FLAG.GAP ? 'gap' : 'meas';
+        return f === this.FLAG.GAP_LONG ? 'long' : f === this.FLAG.GAP ? 'gap' : 'meas';
+      };
+      const point = (i, cls) => {
+        const x = sxCell(i),
+          y = sy(this.gV[i]);
+        const col = colOf(this.gV[i]);
         const key = col + '|' + cls;
         const style = () => {
           ctx.strokeStyle = col;
@@ -476,7 +481,32 @@ window.evBadge = evBadge;
           ctx.moveTo(x, y);
           prevCol = key;
         } else ctx.lineTo(x, y);
+      };
+      let lo = -1,
+        hi = -1,
+        runCls = null;
+      const flush = () => {
+        if (lo < 0) return;
+        point(Math.min(lo, hi), runCls);
+        if (lo !== hi) point(Math.max(lo, hi), runCls);
+        lo = hi = -1;
+      };
+      ctx.beginPath();
+      for (let i = i0; i <= i1; i++) {
+        const cls = clsOf(i);
+        if (cls !== runCls || i % stepDraw === 0) flush();
+        runCls = cls;
+        if (cls === 'none') {
+          if (pen) {
+            ctx.stroke();
+            pen = false;
+          }
+          continue;
+        }
+        if (lo < 0 || this.gV[i] < this.gV[lo]) lo = i;
+        if (hi < 0 || this.gV[i] > this.gV[hi]) hi = i;
       }
+      flush();
       if (pen) ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.setLineDash([]);
@@ -495,24 +525,46 @@ window.evBadge = evBadge;
       ctx.lineWidth = 1;
       ctx.beginPath();
       let pen = false;
+      /* R1 · each pixel column draws from its highest cell to its lowest cell. One cell for each column
+         dropped a short low. R2 · a column that holds a cell with no value lifts the pen after it. */
+      const colCells = (px) => {
+        const a = Math.floor((px / W) * this.N);
+        return [a, Math.max(a, Math.min(this.N, Math.floor(((px + 1) / W) * this.N)) - 1)];
+      };
       for (let px = 0; px < W; px++) {
-        const i = Math.floor((px / W) * this.N);
-        if (this.gF[i] === this.FLAG.WARMUP || !isFinite(this.gV[i])) {
+        const [a, b] = colCells(px);
+        let lo = Infinity,
+          hi = -Infinity,
+          hole = false;
+        for (let i = a; i <= b; i++) {
+          if (this.gF[i] === this.FLAG.WARMUP || !isFinite(this.gV[i])) {
+            hole = true;
+            continue;
+          }
+          if (this.gV[i] < lo) lo = this.gV[i];
+          if (this.gV[i] > hi) hi = this.gV[i];
+        }
+        if (hi === -Infinity) {
           pen = false;
           continue;
         }
-        const y = sy(this.gV[i]);
         if (!pen) {
-          ctx.moveTo(px, y);
+          ctx.moveTo(px, sy(hi));
           pen = true;
-        } else ctx.lineTo(px, y);
+        } else ctx.lineTo(px, sy(hi));
+        if (lo !== hi) ctx.lineTo(px, sy(lo));
+        if (hole) pen = false;
       }
       ctx.stroke();
       // A2 · the minimap marks each GAP_LONG run, which the line above bridges.
       ctx.fillStyle = 'rgba(150,160,175,.3)';
       let gapS = null;
       for (let px = 0; px <= W; px++) {
-        const longGap = px < W && this.gF[Math.floor((px / W) * this.N)] === this.FLAG.GAP_LONG;
+        let longGap = false;
+        if (px < W) {
+          const [a, b] = colCells(px);
+          for (let i = a; i <= b && !longGap; i++) longGap = this.gF[i] === this.FLAG.GAP_LONG;
+        }
         if (longGap && gapS === null) gapS = px;
         if (!longGap && gapS !== null) {
           ctx.fillRect(gapS, 0, Math.max(1, px - gapS), H);

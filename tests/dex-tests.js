@@ -195245,6 +195245,172 @@
       T.eq('A2 · …from cell 10 to cell 20 of 40 across 400 px', [shade[0] && shade[0].x, shade[0] && shade[0].w], [100, 100]);
     });
 
+    /* Tern #24367 · R1 R2 — a wide view of the scope keeps a short low and breaks at a censored run. The
+       scope drew each k-th cell, so a 60 min low in a 90 d view was in the trace at about half of its
+       positions, and a censored run of that length was joined across. Made-up series only. */
+    group('GlucoScope wide view — a short low stays in the trace and a censored run breaks it', 'glucodex-render · render-harness · known-answer · absence', function (T) {
+      var GU = env.GLUUI;
+      if (!(GU && GU.GlucoScope && GU.GlucoScope.prototype.draw)) {
+        T.skip('env.GLUUI.GlucoScope wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var FLAG = { WARMUP: 1, GAP: 2, GAP_LONG: 3, COMPRESSION: 4, BELOW: 5, ABOVE: 6 };
+      var H = 300;
+      var yOf = function (v) {
+        return 8 + ((260 - v) / 220) * (H - 28);
+      };
+      var yMini = function (v) {
+        return 2 + ((260 - v) / 220) * 36;
+      };
+      var near = function (a, b) {
+        return Math.abs(a - b) < 1e-6;
+      };
+      var run = function (N, mut, start, span) {
+        var gT = new Float64Array(N),
+          gV = new Float64Array(N),
+          gF = new Uint8Array(N);
+        for (var i = 0; i < N; i++) {
+          gT[i] = i * 300000;
+          gV[i] = 110;
+        }
+        mut(gV, gF);
+        var calls = [];
+        var ctx = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '' };
+        ['clearRect', 'beginPath', 'fillText', 'strokeRect', 'stroke', 'setLineDash'].forEach(function (m) {
+          ctx[m] = function () {};
+        });
+        ['moveTo', 'lineTo', 'fillRect'].forEach(function (m) {
+          ctx[m] = function (a, b, c) {
+            calls.push({ m: m, x: a, y: b, w: c, fill: ctx.fillStyle });
+          };
+        });
+        var rec = {
+          ctx: ctx,
+          mctx: ctx,
+          canvas: { width: 1000, height: H },
+          mini: { width: 1000, height: 40 },
+          gV: gV,
+          gT: gT,
+          gF: gF,
+          FLAG: FLAG,
+          N: N,
+          cad: 5,
+          yLo: 40,
+          yHi: 260,
+          view: { start: start || 0, span: span || N }
+        };
+        GU.GlucoScope.prototype.draw.call(rec);
+        var main = calls.slice();
+        calls.length = 0;
+        GU.GlucoScope.prototype.drawMini.call(rec);
+        return { main: main, mini: calls.slice() };
+      };
+      var N90 = 90 * 288;
+      var lowMain = 0,
+        lowMini = 0,
+        highMain = 0,
+        liftMain = 0,
+        liftMini = 0,
+        shadeOk = 0,
+        panned = 0;
+      for (var off = 0; off < 60; off++) {
+        (function (at) {
+          var low = run(N90, function (gV) {
+            for (var k = 0; k < 12; k++) gV[at + k] = 45;
+          });
+          if (
+            low.main.some(function (c) {
+              return c.m !== 'fillRect' && near(c.y, yOf(45));
+            })
+          )
+            lowMain++;
+          if (
+            low.mini.some(function (c) {
+              return c.m === 'lineTo' && near(c.y, yMini(45));
+            })
+          )
+            lowMini++;
+          var pan = run(
+            N90,
+            function (gV) {
+              for (var k = 0; k < 12; k++) gV[at + k] = 45;
+            },
+            5000.4,
+            12000
+          );
+          if (
+            pan.main.some(function (c) {
+              return c.m !== 'fillRect' && near(c.y, yOf(45));
+            })
+          )
+            panned++;
+          var high = run(N90, function (gV) {
+            gV[at] = 240;
+          });
+          if (
+            high.main.some(function (c) {
+              return c.m !== 'fillRect' && near(c.y, yOf(240));
+            })
+          )
+            highMain++;
+          var cens = run(N90, function (gV, gF) {
+            for (var k = 0; k < 12; k++) {
+              gV[at + k] = NaN;
+              gF[at + k] = FLAG.BELOW;
+            }
+          });
+          if (
+            cens.main.filter(function (c) {
+              return c.m === 'moveTo' && near(c.y, yOf(110));
+            }).length === 2
+          )
+            liftMain++;
+          if (
+            cens.mini.filter(function (c) {
+              return c.m === 'moveTo' && near(c.y, yMini(110));
+            }).length >= 2
+          )
+            liftMini++;
+          var shade = cens.main.filter(function (c) {
+            return c.m === 'fillRect' && c.fill === 'rgba(255,107,122,.22)';
+          });
+          if (shade.length === 1 && shade[0].w >= 1) shadeOk++;
+        })(12960 + off);
+      }
+      T.eq('R1 · a 60 min low at 45 in a 90 d view is in the trace at each of 60 positions', lowMain, 60);
+      T.eq('R1 · …and in a view moved to a fraction of a cell', panned, 60);
+      T.eq('R1 · …and in the minimap', lowMini, 60);
+      T.eq('R1 · one high cell at 240 is in the trace at each of 60 positions', highMain, 60);
+      T.eq('R2 · a 60 min censored run lifts the pen at each of 60 positions', liftMain, 60);
+      T.eq('R2 · …and in the minimap', liftMini, 60);
+      T.eq('R2 · the censored run has one shade of one pixel or more', shadeOk, 60);
+      var flat = run(N90, function () {});
+      T.eq(
+        'control · a record with no hole draws with one pen-down',
+        flat.main.filter(function (c) {
+          return c.m === 'moveTo' && near(c.y, yOf(110));
+        }).length,
+        1
+      );
+      T.ok(
+        'control · a flat record puts no point off its level',
+        !flat.main.some(function (c) {
+          return c.m === 'lineTo' && c.x > 44 && !near(c.y, yOf(110)) && !near(c.y, yOf(70)) && !near(c.y, yOf(180)) && !near(c.y, 8 + H - 28);
+        }),
+        'a point off 110'
+      );
+      var near1 = run(40, function (gV) {
+        gV[17] = 45;
+      });
+      T.eq(
+        'control · with one cell for each bucket the trace has a line to each of the 39 cells after the first',
+        near1.main.filter(function (c) {
+          return c.m === 'lineTo' && (near(c.y, yOf(110)) || near(c.y, yOf(45)));
+        }).length,
+        39
+      );
+    });
+
     /* Tern batch 71 · GR-2 — an absent number is not drawn and not graded (A4, A5, A6, A7). The scatter
        drops a point with an absent axis value, the TIR card prints its reading count, a null GMI prints a
        dash and grades neutral, and an empty distribution is a refusal. */
