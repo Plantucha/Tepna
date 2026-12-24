@@ -134,14 +134,14 @@ def harvest_limits(ccfg: dict) -> "tuple[dict | None, str]":
             if count is None or count < 0:
                 return None, f"cpap.{key}={raw!r} is not a whole number of 0 or more"
             out[key] = count
-            continue
-        try:
-            seconds = math.nan if isinstance(raw, bool) else float(raw)
-        except (TypeError, ValueError, OverflowError):
-            seconds = math.nan
-        if not (math.isfinite(seconds) and seconds > 0):
-            return None, f"cpap.{key}={raw!r} is not a number of seconds above 0"
-        out[key] = seconds
+        else:
+            try:
+                seconds = math.nan if isinstance(raw, bool) else float(raw)
+            except (TypeError, ValueError, OverflowError):
+                seconds = math.nan
+            if not (math.isfinite(seconds) and seconds > 0):
+                return None, f"cpap.{key}={raw!r} is not a number of seconds above 0"
+            out[key] = seconds
     return out, ""
 
 

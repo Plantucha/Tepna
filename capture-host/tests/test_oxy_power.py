@@ -429,6 +429,15 @@ def test_externally_declared_cooldown_is_idempotent_on_its_deadline():
     assert pw.state is S.RADIO_IDLE and pw.cache.cooldown_until is None
 
 
+def test_the_same_hold_again_does_not_pull_the_state_back_to_COOLDOWN():
+    pw, _ = _pw()
+    pw.note_cooldown(900.0, "restart storm")
+    pw._try(S.RADIO_IDLE, "live capture")
+    pw.drain()
+    assert pw.note_cooldown(900.0, "restart storm") is False
+    assert pw.state is S.RADIO_IDLE and pw.drain() == []
+
+
 def test_a_longer_hold_replaces_a_shorter_one_and_counts_again():
     pw, _ = _pw()
     pw.note_cooldown(900.0, "storm")
@@ -462,6 +471,28 @@ def test_a_shorter_hold_never_ends_a_strike_cooldown_sooner():
     assert (pw.cache.cooldown_until, pw.cache.cooldown_reason, pw.cache.retry_count) == (until, reason, P.MAX_ATTEMPTS)
     assert not pw.attempt_allowed(until - 1.0).allowed
     assert pw.attempt_allowed(until).allowed and pw.cache.retry_count == 0
+
+
+def test_each_refused_attempt_states_its_reason_and_counts_once():
+    """The poller logs the reason, and it is the only trace of a pull that did not start."""
+    pw, _ = _pw()
+    _detected(pw)
+    pw.note_cooldown(900.0, "restart storm")
+    hold = P.Decision(P.DEFER, "cooldown (restart storm) until +200s")
+    assert [pw.attempt_allowed(700.0) for _ in range(2)] == [hold] * 2
+    assert pw.counters.deferrals_policy == 2
+    pw.drain()
+    assert pw.attempt_allowed(900.0).allowed
+    assert [r.reason for r in pw.drain()] == ["cooldown over"]
+
+    pw.cache.backoff_until, pw.cache.retry_count = 1000.0, 2
+    pause = P.Decision(P.DEFER, "backoff after strike 2 until +40s")
+    assert [pw.attempt_allowed(960.0) for _ in range(2)] == [pause] * 2
+    assert pw.counters.deferrals_policy == 4
+
+    pw.cache.backoff_until, pw.cache.retry_count = None, P.MAX_ATTEMPTS
+    assert [pw.attempt_allowed(1000.0) for _ in range(2)] == [P.Decision(P.DEFER, "strikes exhausted")] * 2
+    assert pw.counters.deferrals_policy == 6
 
 
 def test_the_end_of_a_hold_that_nobody_noted_still_clears_the_strikes():

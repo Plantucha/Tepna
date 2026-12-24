@@ -589,7 +589,7 @@ class RingPower:
                 return Decision(DEFER, f"backoff after strike {c.retry_count} until +{c.backoff_until - now:.0f}s")
             c.backoff_until = None  # strikes are KEPT — the backoff is a pause, not a pardon
             self.note_backoff_over()
-        if c.retry_count >= MAX_ATTEMPTS:  # pragma: no cover — the third strike always sets a cooldown
+        if c.retry_count >= MAX_ATTEMPTS:  # the third strike sets a cooldown, so this is the second lock
             self.counters.deferrals_policy += 1
             return Decision(DEFER, "strikes exhausted")
         return Decision(ALLOW, f"attempt {c.retry_count + 1} of {MAX_ATTEMPTS}")
@@ -678,10 +678,9 @@ class RingPower:
         and a shorter hold must not end that silence sooner. The state still goes to COOLDOWN, because
         the ring is left alone from now on."""
         held = self.cache.cooldown_until
-        if held == until:
-            return False
-        if held is not None and held > until:
-            self._try(_S.COOLDOWN, f"{reason} — later cooldown kept ({self.cache.cooldown_reason})")
+        if held is not None and held >= until:
+            if held != until:
+                self._try(_S.COOLDOWN, f"{reason} — later cooldown kept ({self.cache.cooldown_reason})")
             return False
         self._cooldown(until, reason)
         return True

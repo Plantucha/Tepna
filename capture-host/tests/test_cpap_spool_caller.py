@@ -882,8 +882,8 @@ def test_absent_limits_read_as_the_defaults():
 
 
 def test_stated_limits_are_read_as_numbers():
-    got = C.harvest_limits({"max_run_sec": 60, "timeout_sec": "7.5", "retries": 0})
-    assert got == ({"max_run_sec": 60.0, "timeout_sec": 7.5, "retries": 0}, "")
+    got = C.harvest_limits({"max_run_sec": 60, "timeout_sec": "0.5", "retries": 0})
+    assert got == ({"max_run_sec": 60.0, "timeout_sec": 0.5, "retries": 0}, "")
 
 
 @pytest.mark.parametrize("key", ["max_run_sec", "timeout_sec"])

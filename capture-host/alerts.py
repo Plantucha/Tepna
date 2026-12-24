@@ -633,8 +633,9 @@ class Notifier:
 
         Only the stamp of THIS attempt moves. A `reset`, a `configure` or a newer send during the post
         has already decided what the next occurrence does."""
-        if now is not None and key is not None and dedupe_sec > FAILED_ALERT_RETRY_SEC and self._last.get(key) == now:
-            self._last[key] = now - dedupe_sec + FAILED_ALERT_RETRY_SEC
+        if now is not None and key is not None and self._last.get(key) == now:
+            # `min`: a window shorter than the retry wait keeps its own length.
+            self._last[key] = min(now, now - dedupe_sec + FAILED_ALERT_RETRY_SEC)
 
     def reset(self, key: str) -> None:
         """Forget a dedupe key so the NEXT occurrence alerts immediately (call when a sensor recovers)."""
