@@ -1173,7 +1173,9 @@ import './glucodex-profile.js';
      scoping dropped. A refusal states WHY: no episode list at all, no ECG start, or no ECG span. An
      episode with no stamps cannot be placed either, so it is counted on its own line.
      (Tern #24048) — `coverage` is `DSP.spanCoverage` of the ECG span. A night with no measured cell holds
-     no answer, so it refuses; a partly measured night keeps its count and carries the coverage. */
+     no answer, so it refuses; a partly measured night keeps its count and carries the coverage.
+     (Tern #24134) — an episode needs 15 min, so "none" over less measured glucose says nothing and refuses.
+     An episode that was found stays: it is a measurement, and it can start before the ECG. */
   function ecgNightHypos(hypos, startMs, endMs, nullReason, coverage) {
     const refuse = (reason) => ({ hypos: /** @type {any[]|null} */ (null), nInEcgNight: null, nOutsideEcgNight: null, nUnstamped: null, coverage: coverage || null, reason });
     if (hypos == null) return refuse(nullReason || 'hypo-cadence-unmeasured');
@@ -1183,6 +1185,7 @@ import './glucodex-profile.js';
     if (coverage && coverage.night.cells === 0) return refuse('no-glucose-on-ecg-night');
     const stamped = hypos.filter((h) => h && typeof h.startMs === 'number' && typeof h.endMs === 'number');
     const kept = stamped.filter((h) => h.endMs >= startMs && h.startMs <= endMs);
+    if (coverage && !kept.length && coverage.night.measuredMin < 15) return refuse('ecg-night-glucose-under-15-min');
     return { hypos: kept, nInEcgNight: kept.length, nOutsideEcgNight: stamped.length - kept.length, nUnstamped: hypos.length - stamped.length, coverage: coverage || null, reason: null };
   }
 

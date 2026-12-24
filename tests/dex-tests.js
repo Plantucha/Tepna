@@ -2019,6 +2019,25 @@
           fGap.morph.hypoQtcNote
         );
 
+        // under 15 min of glucose: no episode fits, so "none" is refused; a found episode stays
+        var thinFx = flagged(1 + 10 / 60, 7, 'GAP_LONG');
+        var thinPage = pageOf(thinFx, ecgOf(1, 7, 420));
+        var fThin = thinFx.fusion;
+        T.eq(
+          '10 min of glucose on the ECG night · no hypo count, with its own reason',
+          JSON.stringify([fThin.morph.nNocturnalHypo, fThin.morph.hypoScopeReason, fThin.morph.hypoQtcRisk]),
+          '[null,"ecg-night-glucose-under-15-min","none"]'
+        );
+        T.ok(
+          '…the note names the 15 min, and the page does not clear the night',
+          fThin.morph.hypoQtcNote.indexOf('less than 15 min of glucose') >= 0 && fThin.morph.hypoQtcNote.indexOf('cadence') < 0 && thinPage.indexOf('no nocturnal hypos') < 0,
+          fThin.morph.hypoQtcNote
+        );
+        T.eq('15 min of glucose keeps the count of none', cap.computeFusion(flagged(1.25, 7, 'GAP_LONG'), ecgOf(1, 7, 420)).morph.nNocturnalHypo, 0);
+        thinFx.nocturnalHypo = [{ startMs: CGM0 + 0.5 * HOUR, endMs: CGM0 + HOUR + 300000, min: 60, durMin: 40, belowRange: false }];
+        var fFound = cap.computeFusion(thinFx, ecgOf(1, 7, 420));
+        T.eq('10 min of glucose keeps an episode that was found', JSON.stringify([fFound.morph.nNocturnalHypo, fFound.morph.hypoScopeReason]), '[1,null]');
+
         // some measured cells: the result stays, and the covered share stands beside it
         var partFx = flagged(2, 6, 'GAP_LONG');
         var partPage = pageOf(partFx, ecgOf(0, 8, 420));

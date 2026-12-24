@@ -2264,7 +2264,9 @@
               ? 'the nocturnal hypos could not be counted (the CGM record holds no glucose reading on the ECG night)'
               : scopeReason === 'ecg-outside-night-hours'
                 ? 'the nocturnal hypos could not be counted (the ECG recording holds no time between 00:00 and 06:00)'
-                : 'the nocturnal hypos could not be counted (no measured cadence)';
+                : scopeReason === 'ecg-night-glucose-under-15-min'
+                  ? 'the nocturnal hypos could not be counted (the ECG night holds less than 15 min of glucose, and an episode needs 15 min)'
+                  : 'the nocturnal hypos could not be counted (no measured cadence)';
     const scoped = !!scope && scopeReason == null;
     // a partly covered night: "none" holds for the covered part only, and each sentence says so
     const night = (scoped && scope.coverage && scope.coverage.night) || null;
