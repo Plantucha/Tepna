@@ -54,7 +54,7 @@
     if (!m) return null;
     var hh = +m[1],
       mm = +m[2],
-      ss = +(m[3] || 0);
+      ss = +(m[3] || 0); // absence-ok: a time of HH:MM names the start of its minute
     // Clock Contract §2.7 — `Date.UTC` rolls 25:00 or 23:75 onto a later time that nobody wrote. The one
     // legal overflow is 24:00:00, the next midnight, as in `clock.js`; so this is no bare `hh > 23` test.
     if (hh > 24 || mm > 59 || ss > 59 || (hh === 24 && (mm || ss))) return null;
