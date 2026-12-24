@@ -507,4 +507,4 @@ def _remove_quietly(path: str) -> None:
     try:
         os.remove(path)
     except OSError:
-        pass
+        pass  # the write already failed and is reported; a temporary file that stays changes no record
