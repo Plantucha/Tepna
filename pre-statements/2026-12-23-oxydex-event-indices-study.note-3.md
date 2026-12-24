@@ -9,8 +9,6 @@ Date: 2026-12-24. This note belongs to `pre-statements/2026-12-23-oxydex-event-i
 
 The writer of this note is the fleet session Jay, an AI session, for the owner. The writer opened no record of any set for this note.
 
-<!-- DRAFT: the hash and the commit below are of the local branch `claude/event-study-stage-readers-avc` at `496b5b6a3`. They change if the read of Tern changes the tool. Replace each DRAFT value with the value on main before the stamp, and remove this comment. -->
-
 ## Why this note exists
 
 Note 2 names the tool of the second smoke run and of the read at commit `dead72a16`. A repair of the stage readers changed the tool after note 2 (board #22561, #22567). Thus that tool is not the tool of the read now. This note names the new tool and each new rule.
@@ -28,15 +26,15 @@ The second smoke run and the read run on the tool of this note.
 | state of `tools/oxydex-event-study.mjs` | commit | SHA-256 |
 |---|---|---|
 | after PR #8700, named in note 2 | `dead72a16379508b8eee9d2bddd9e589b89369db` | `5f542b65592e4b5eae0809bd180fb9deeeb6f4ad94e327803b9d972767451588` |
-| after the repair of the stage readers, the tool of the second smoke run and of the read | DRAFT `496b5b6a3` | DRAFT `bf0cca50c2d101d98aa6dbc8ce9c59ffdb147509212a7d9c60c11cbb274173ea` |
+| after the repair of the stage readers, the tool of the second smoke run and of the read | after PR #8749 | `f5a96cbf6975340a4f22300d9fec27fa3142daf0` | `bf0cca50c2d101d98aa6dbc8ce9c59ffdb147509212a7d9c60c11cbb274173ea` |
 
 The repair does not change `tools/ecg-physionet-differential.mjs`. The parser of the read keeps the SHA-256 of note 2, `12e075953c56f82931d7e06dd31b8a3f071333c6b99698014476caebe4e7f512`.
 
 To check the files of the read:
 
 ```sh
-git show DRAFT:tools/oxydex-event-study.mjs | sha256sum
-git show DRAFT:tools/ecg-physionet-differential.mjs | sha256sum
+git show f5a96cbf6:tools/oxydex-event-study.mjs | sha256sum
+git show f5a96cbf6:tools/ecg-physionet-differential.mjs | sha256sum
 ```
 
 ## The new rules of the stage readers
@@ -57,4 +55,11 @@ No floor, reference, threshold or statistic of the text changes. The floor of 4 
 
 ## The self-test
 
-The self-test of the repaired tool has a leg for each rule, on made-up text only. DRAFT: the count of legs and the writer's run.
+The self-test of the repaired tool has a leg for each rule, on made-up text only.
+
+The writer ran each self-test at `f5a96cbf6`.
+
+| tool | `--selftest` |
+|---|---|
+| `oxydex-event-study` | 116 of 116 |
+| `ecg-physionet-differential` | 43 of 43 |
