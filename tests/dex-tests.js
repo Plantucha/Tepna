@@ -2270,7 +2270,11 @@
           var drawn = env.HrvKpiRows(week);
           T.eq('the strip draws the latest morning, not the evening row', env.HrvRowDay(drawn[drawn.length - 1]), '2026-06-07');
           T.eq('∅ a row with no date prints no date', env.HrvRowDay({ _date: null }), 'no date');
-          T.ok("the HRV Score tile prints the drawn row's day", /sub: hrvRowDay\(r\),\s*color: kgrade\(r\._hrv/.test(rsrcHs), 'the tile still prints a constant');
+          T.ok(
+            "the HRV Score tile prints the drawn row's day",
+            /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\),\s*color: kgrade\(r\._hrv/.test(rsrcHs),
+            'the tile still prints a constant'
+          );
           T.ok("no tile prints a constant 'Today' (ANTI-VACUITY)", !/sub: 'Today'/.test(rsrcHs), "a constant 'Today' survives");
         }
       }
@@ -76303,6 +76307,187 @@
       }
     });
 
+    /* Tern #20323 — four registry entries are increasing functions of LF over HF, and one of the four said
+       `down`. HF n.u. is 100 − LFnu. The legs name each id, so one that drifts alone reds. */
+    group('HRVDex registry — one ratio has one good direction (Tern #20323)', 'hrvdex-registry · known-answer', function (T) {
+      var reg = env.HRV_REGISTRY;
+      if (!reg) T.skip('the HRVDex registry reaches this lane', 'env.HRV_REGISTRY is absent');
+      else {
+        ['lfhf', 'svi', 'specAsym', 'lfnu'].forEach(function (id) {
+          T.eq(id + ' rises with LF over HF, so it reads down', reg[id] && reg[id].goodDirection, 'down');
+        });
+        T.eq('hfnu falls with LF over HF, so it reads up', reg.hfnu && reg.hfnu.goodDirection, 'up');
+      }
+    });
+
+    group('HRVDex score source — the vendor alone gives the score, and each surface names it', 'hrvdex-render · hrvdex-dsp · hrvdex-registry · provenance · known-answer', function (T) {
+      var src = (env.sources || {})['hrvdex-render.js'] || '';
+      T.ok('the render source reaches this lane', !!src, 'hrvdex-render.js not in env.sources');
+      T.ok('the source constant names the vendor', /const HRV_SCORE_SOURCE = 'Welltory file';/.test(src));
+      T.ok('the hero names the source beside its label', /ANS Readiness\$\{score != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\}<\/div>/.test(src));
+      T.ok('the sidebar chip names the source', /srbNote\.textContent = score != null \? tier \+ ' · ' \+ HRV_SCORE_SOURCE : tier;/.test(src));
+      T.ok('the HRV Score tile names the source', /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\)/.test(src));
+      T.ok('the trend names the source of its score line', /label: 'HRV Score' \+ ' · ' \+ HRV_SCORE_SOURCE, data: S\('_hrv'\)/.test(src));
+      ['_stress', '_energy'].forEach(function (k) {
+        T.ok('the ' + k + ' tile names the source', src.indexOf('sub: r.' + k + ' != null ? HRV_SCORE_SOURCE : ') > 0);
+      });
+
+      var R = env.HrvRegistry;
+      if (R && R.REGISTRY) {
+        ['hrvScore', 'stress', 'energy', 'coherence'].forEach(function (k) {
+          T.eq('the ' + k + ' cite names the vendor and claims no computation', R.REGISTRY[k].cite, 'Vendor score, read from the Welltory file — HRVDex does not compute it');
+          T.eq('the ' + k + ' grade does not move', R.REGISTRY[k].evidence, 'experimental');
+        });
+      } else T.skip('HrvRegistry available', 'the node registry is not wired into this lane');
+
+      var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+      if (!B || typeof B._rowFromSeed !== 'function' || typeof B._envToSeed !== 'function') {
+        T.skip('HRVDex seed functions available', 'the HRVDex DSP is not wired into this lane');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 21, 23, 0, 0);
+      ['ECGDex', 'PpgDex'].forEach(function (node) {
+        var sd = B._envToSeed({
+          schema: { name: 'ganglior.node-export', node: node },
+          recording: { startEpochMs: t0, durationMin: 420, beats: 21000 },
+          hrv: { time: { rmssd: 44, sdnn: 96, hr: 61 } },
+          personalization: { ansReadinessScore: 68 }
+        });
+        T.eq('an old ' + node + ' export brings its rMSSD (ANTI-VACUITY)', sd && sd._rmssd, 44);
+        T.eq('an old ' + node + ' export brings no score', sd && sd._hrv, null);
+      });
+      var stored = function (over) {
+        return B._rowFromSeed(Object.assign({ tMs: t0, offsetMin: null, _rmssd: 44, _hrv: 68 }, over));
+      };
+      T.eq('a stored vendor row keeps its score', stored({ _upReason: 'no-upstream-export' })._hrv, 68);
+      T.eq('a stored vendor row with no vendor column but the score keeps it', stored({ _upReason: 'no-upstream-export', _stress: null })._hrv, 68);
+      var imp = stored({ _upNode: 'ECGDex', _upReason: 'upstream-emitted-no-validity' });
+      T.eq('a stored import loses the score of its node', imp._hrv, null);
+      T.eq('…and keeps its rMSSD', imp._rmssd, 44);
+      T.eq('a stored import with a validity block loses it too', stored({ _upNode: 'ECGDex', _upValidity: { seams: 0 } })._hrv, null);
+      T.eq('a named node outranks a vendor column', stored({ _upNode: 'ECGDex', _stress: 30 })._hrv, null);
+      T.eq('a stored export with no node name loses it', stored({ _upReason: 'upstream-emitted-no-validity', _stress: 30 })._hrv, null);
+      T.eq('an old row that names no source keeps the score beside a vendor value', stored({ _stress: 0, _coherence: 12 })._hrv, 68);
+      T.eq('the 0 that the first builds wrote on an import shows no vendor', stored({ _stress: 0, _energy: 0, _focus: 0, _sns: 0, _psns: 0, _coherence: 0 })._hrv, null);
+      T.eq('an old row that names no source and holds no vendor column loses it', stored({})._hrv, null);
+
+      /* A PulseDex row in a Welltory log, per row (Tern #19940). */
+      var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score,Stress(HRV),Energy(HRV),Focus,ANS balance(SNS),ANS balance(PSNS),Coherence index,Recording mode,Duration min\n';
+      var VROW = '2026-06-20,07:00:00,58,1034,52,41,55,30,60,50,40,60,20,,\n',
+        PROW = '2026-06-21,07:00:00,57,1052,63,49,71,44,66,51,41,59,21,short,5\n';
+      var parse = function (csv) {
+        var out = env.HRVDex.parseRows(csv);
+        return Array.isArray(out) ? out : out.rows;
+      };
+      var log = parse(HEAD + PROW + VROW);
+      var by = function (list, rm) {
+        return list.filter(function (r) {
+          return r._rmssd === rm;
+        });
+      };
+      T.eq('a mixed log gives both rows (ANTI-VACUITY)', log.length, 2);
+      var v = by(log, 41)[0],
+        p = by(log, 49)[0];
+      T.eq('the vendor row of a mixed log keeps its score and stress', [v._upNode, v._upReason, v._hrv, v._stress].join('|'), '|no-upstream-export|55|30');
+      T.eq('the PulseDex row names its writer', [p._upNode, p._upReason].join('|'), 'PulseDex|upstream-emitted-no-validity');
+      T.eq('…and brings no vendor column', JSON.stringify([p._hrv, p._stress, p._energy, p._focus, p._sns, p._psns, p._coherence]), '[null,null,null,null,null,null,null]');
+      T.eq('…and keeps its measured columns', [p._hr, p._meanRR, p._sdnn, p._rmssd].join('|'), '57|1052|63|49');
+      ['short,', ',5'].forEach(function (cells) {
+        T.eq('one filled column names PulseDex: "' + cells + '"', parse(HEAD + PROW.replace('short,5', cells))[0]._upNode, 'PulseDex');
+      });
+      T.eq('two blank cells of spaces name no writer', parse(HEAD + VROW.replace(',,\n', ',  ,  \n'))[0]._upNode, null);
+
+      /* The stored case: the row that an older build stored as a vendor row, then a new import. */
+      var old = function () {
+        return B._rowFromSeed(Object.assign(B._seedFromRow(p), { _upNode: null, _upReason: 'no-upstream-export', _hrv: 71, _stress: 44, _energy: 66 }));
+      };
+      T.eq('the old store holds the PulseDex score as a vendor score (ANTI-VACUITY)', old()._hrv, 71);
+      var table = [B._rowFromSeed(B._seedFromRow(v)), old()];
+      var res = B._hrvMergeRows(table, parse(HEAD + PROW + VROW));
+      T.eq('a new import replaces the stored PulseDex row and adds no twin', JSON.stringify([table.length, res.added, res.dup, res.replaced]), '[2,0,1,1]');
+      T.eq('…and that row holds no score now', [by(table, 49).length, by(table, 49)[0]._upNode, by(table, 49)[0]._hrv].join('|'), '1|PulseDex|');
+      T.eq('…and the vendor row keeps its score', by(table, 41)[0]._hrv, 55);
+      T.eq('a second import changes nothing', JSON.stringify(B._hrvMergeRows(table, parse(HEAD + PROW + VROW))), '{"added":0,"dup":2,"replaced":0}');
+      var twin = [old(), parse(HEAD + PROW)[0]];
+      B._hrvMergeRows(twin, parse(HEAD + PROW));
+      T.eq('a stored twin pair becomes one row with no score', JSON.stringify([twin.length, twin[0]._upNode, twin[0]._hrv]), '[1,"PulseDex",null]');
+      var other = [B._rowFromSeed(Object.assign(B._seedFromRow(old()), { _rmssd: 48 }))];
+      B._hrvMergeRows(other, parse(HEAD + PROW));
+      T.eq('a stored row with other values stays (control)', JSON.stringify([other.length, other[0]._hrv]), '[2,71]');
+      T.eq('a vendor row never takes the place of a stored row (control)', JSON.stringify(B._hrvMergeRows([old()], [Object.assign(old(), { _stress: 9 })])), '{"added":1,"dup":0,"replaced":0}');
+
+      /* #20370 S2: the export writes the tier of the registry beside the vendor scores. */
+      if (R && R.REGISTRY && typeof B.hrvBuildNodeExport === 'function') {
+        var comps = B.hrvBuildNodeExport(parse(HEAD + VROW), {}).measurements[0].composites;
+        ['stress', 'energy', 'coherence', 'hrvScore'].forEach(function (k) {
+          T.eq('the export gives ' + k + ' the tier of the registry', [comps[k] > 0, comps.meta.tier].join('|'), 'true|' + R.REGISTRY[k].evidence);
+        });
+      } else T.skip('HrvRegistry and the export builder available', 'one of the two is not wired into this lane');
+
+      /* The cross-night change, on both arms: the shared envelope and the legacy shape. */
+      var xsrc = (env.sources || {})['hrvdex-cross.js'] || '',
+        esrc = (env.sources || {})['crossnight-envelope.js'] || '';
+      T.ok('the cross and envelope sources reach this lane', !!xsrc && !!esrc, 'cross=' + xsrc.length + ' envelope=' + esrc.length);
+      if (!xsrc || !esrc) return;
+      var day = 86400000;
+      var item = function (i, v, over) {
+        return Object.assign({ _tMs: t0 + i * day, _rmssd: 40 + i, _hrv: v, _upNode: null, _upValidity: null, _upReason: 'no-upstream-export' }, over);
+      };
+      var vendor = [item(0, 40), item(1, 42), item(2, 44), item(3, 46)];
+      var mixed = vendor.concat([
+        item(4, 90, { _upNode: 'ECGDex', _upReason: null }),
+        item(5, 91, { _upValidity: { seams: 0 }, _upReason: null }),
+        item(6, 92, { _upReason: 'upstream-emitted-no-validity' }),
+        item(7, null, { _upNode: 'PulseDex', _upReason: null })
+      ]);
+      ['envelope', 'legacy'].forEach(function (arm) {
+        var w = {};
+        if (arm === 'envelope') new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', esrc)(w, w, w, undefined, env.DexKernel, env.DexClock);
+        new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', xsrc)(w, w, w, undefined, env.DexKernel, env.DexClock);
+        T.eq(arm + ' · the realm runs the arm it names (ANTI-VACUITY)', !!w.CrossNightEnvelope, arm === 'envelope');
+        var only = w.HRVCross.crossNightBlock(vendor).metrics,
+          both = w.HRVCross.crossNightBlock(mixed).metrics;
+        T.eq(arm + ' · the score reads the four vendor rows', both.hrvScore.n, 4);
+        T.eq(arm + ' · the imported scores do not move its mean', JSON.stringify(both.hrvScore.central), JSON.stringify(only.hrvScore.central));
+        T.eq(arm + ' · …nor its change', JSON.stringify(both.hrvScore.change), JSON.stringify(only.hrvScore.change));
+        T.eq(arm + ' · three scores were left out, and the blank import is not one', both.hrvScore.importScoresExcluded, 3);
+        T.eq(arm + ' · the dropped census holds all four rows', both.hrvScore.droppedItems.n, 4);
+        T.eq(arm + ' · a vendor-only list leaves out none', only.hrvScore.importScoresExcluded, 0);
+        T.eq(arm + ' · the rMSSD keeps each imported row (control)', both.rmssd.n, 8);
+        T.eq(arm + ' · no other metric carries the count', 'importScoresExcluded' in both.rmssd, false);
+
+        /* #20370 S1: the same count through the three real paths. The rows above are made by hand and
+           still hold the score that every ingest nulls, so they cannot see a count that reads 0. */
+        var countOf = function (rows) {
+          var h = w.HRVCross.crossNightBlock(rows).metrics.hrvScore;
+          return [h.n, h.importScoresExcluded].join('|');
+        };
+        var again = function (r) {
+          return B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r))));
+        };
+        var parsed = parse(HEAD + PROW + VROW);
+        T.eq(arm + ' · the parser: one vendor score read, one PulseDex score counted', countOf(parsed), '1|1');
+        T.eq(arm + ' · …and the store keeps the count', countOf(parsed.map(again)), '1|1');
+        T.eq(arm + ' · the restore: an old stored score is counted', countOf([stored({ _upNode: 'ECGDex' }), stored({ tMs: t0 + day, _upReason: 'no-upstream-export' })]), '1|1');
+        T.eq(arm + ' · …and a second restore keeps the count', countOf([again(stored({ _upNode: 'ECGDex' }))]), '0|1');
+        T.eq(arm + ' · a stored row that names no source and shows no vendor is counted', countOf([stored({})]), '0|1');
+        T.eq(arm + ' · a stored import that held no score is not counted', countOf([stored({ _upNode: 'ECGDex', _hrv: null })]), '0|0');
+        T.eq(arm + ' · a PulseDex row with a blank score is not counted', countOf(parse(HEAD + PROW.replace(',71,', ',,'))), '0|0');
+        var envRow = function (pers) {
+          return B._rowFromSeed(
+            B._envToSeed({
+              schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+              recording: { startEpochMs: t0, durationMin: 420, beats: 21000 },
+              hrv: { time: { rmssd: 44 } },
+              personalization: pers
+            })
+          );
+        };
+        T.eq(arm + ' · the import: the score of an old export is counted', countOf([envRow({ ansReadinessScore: 68 })]), '0|1');
+        T.eq(arm + ' · …and an export with no score is not', countOf([envRow({}), envRow(undefined)]), '0|0');
+      });
+    });
+
     group('HRVDex trend chart — a day with no session is a gap on the day axis (§∅)', 'hrvdex-render', function (T) {
       var src = env.sources && env.sources['hrvdex-render.js'];
       T.ok('the HRVDex render source is readable in this lane', !!src, 'hrvdex-render.js not in env.sources');
@@ -137135,8 +137320,13 @@
         )
       );
       T.ok(
-        'vendor composites tagged heuristic/derived ONLY when present (no tier upgrade)',
-        !!(envlp.measurements[1].composites && envlp.measurements[1].composites.meta && envlp.measurements[1].composites.meta.tier === 'heuristic' && envlp.measurements[1].composites.stress === 40) &&
+        'vendor composites tagged experimental/derived ONLY when present (the registry tier)',
+        !!(
+          envlp.measurements[1].composites &&
+          envlp.measurements[1].composites.meta &&
+          envlp.measurements[1].composites.meta.tier === 'experimental' &&
+          envlp.measurements[1].composites.stress === 40
+        ) &&
           envlp.measurements[0].composites === undefined &&
           envlp.measurements[2].composites === undefined
       );
@@ -146143,7 +146333,7 @@
       T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
       T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
       T.ok('…and the column census with it', /if\s*\(opts\.replace\)\s*\{[^{}]*\{[^{}]*\};\s*columnsAcc\s*=\s*\{ files: 0, columns: \{\} \}/.test(s));
-      T.ok('commitRows dedups against existing rows by _hrvSig', /new Set\(allRows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
+      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /new Set\(rows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
 

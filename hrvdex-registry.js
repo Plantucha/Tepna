@@ -39,7 +39,9 @@
        `advanced` under Task Force 1996, and HRVDex reads the same quantity from the daily RR
        summary. This is the `vlfPct` precedent below — a sibling-cited grade, never a new claim. */
     pnn50: { label: 'pNN50', unit: '%', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'pNN50 — % successive RR > 50 ms (Task Force 1996)' },
-    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
+    /* One ratio, one direction (Tern #20323). LF/HF, SVI, Spec.Asym and LFnu all rise when LF rises over
+       HF, so the four read `down`. HF n.u. is 100 − LFnu, so it reads `up`. */
+    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
     hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
     /* THE BAND WAS GRADED EVERYWHERE BUT HERE. `d_vlf_pct` reaches the reader in the metrics table
        (`hrvdex-render.js:1572`) and now in an alert row, and no entry held it, so `badgeForLabel`'s
@@ -159,10 +161,17 @@
      every black-box-fed composite to heuristic) was considered and declined to avoid re-tiering ~6
      more cards + their guide entries + a cohesion re-sync for low marginal honesty gain. Revisit
      only if a future reader's confusion outweighs that cost. */
-    hrvScore: { label: 'HRV Score', unit: '', goodDirection: 'up', depth: 'basic', evidence: 'experimental', cite: 'HRVDex autonomic-readiness composite — internal' },
-    stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'HRV-derived stress score — composite' },
-    energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'HRV-derived energy score — composite' },
-    coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'HRV coherence — internal composite' },
+    hrvScore: {
+      label: 'HRV Score',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'basic',
+      evidence: 'experimental',
+      cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it'
+    },
+    stress: { label: 'Stress', unit: '', goodDirection: 'down', depth: 'basic', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
+    energy: { label: 'Energy', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
+    coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Vendor score, read from the Welltory file — HRVDex does not compute it' },
     ansLoad: { label: 'ANS Load', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'heuristic', cite: 'Composite autonomic burden — internal' },
     /* ⚠️ NOT DORMANT — I MARKED IT DORMANT AND THE HONESTY GATE REFUTED ME (2026-10-10).
        `hrvdex-render.js:1382` renders `{ key: 'd_ari', label: 'Recov Index', … }`, so the quantity is
@@ -273,7 +282,7 @@
       rendersAs: 'd_lfnu',
       label: 'LFnu',
       unit: '%',
-      goodDirection: 'up',
+      goodDirection: 'down',
       depth: 'research',
       evidence: 'validated',
       cite: 'Normalised LF power (Task Force 1996) — graded as PulseDex lfnu and ECGDex lfnu'
@@ -282,7 +291,7 @@
       rendersAs: 'd_svi',
       label: 'SVI',
       unit: '',
-      goodDirection: 'up',
+      goodDirection: 'down',
       depth: 'research',
       evidence: 'emerging',
       cite: 'ln(LF) − ln(HF) — internal index, no cited norm'
