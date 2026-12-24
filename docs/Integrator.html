@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="fc7df5bf98a2" data-compute-hash="dc0d8e008227"><head>
+<html lang="en" data-manifest-hash="e2f504c93dd1" data-compute-hash="c24145d967e0"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-U2xlstUUgex+DPUAnrc6FRdW4u2f4RuGdwwniiTZ6/U=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-dByhA/nJJ6DnEmnWdjMGXPamXOQc/kAUeDq7DCkZcuY=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-i006QWQaJX1oUBDODIiyuoOqXk7HzhInlZ8b9J1d230=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mj+wIRSJ1LaWYCWTCzqmLe7Jdc9KnkogrjsF55GcxvA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JKF33R5rWZXzA+sZxdDkCuf4L7rGY4wVtC4QVAbBztA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-i006QWQaJX1oUBDODIiyuoOqXk7HzhInlZ8b9J1d230=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mj+wIRSJ1LaWYCWTCzqmLe7Jdc9KnkogrjsF55GcxvA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-ziWhs1WiQH8QooGIXz/Rk13Es4Lq+qNoqjMLIboKL1U='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v4.0.0</title>
@@ -17340,10 +17340,21 @@ function detectClockSkew(recs, opts) {
   });
   /* A skewed pair that the rule above leaves without a node is STATED, never dropped: the clocks do
      disagree, and the reader must know that nothing says which one is wrong. `lagSec` is the shift to
-     ADD to `a` to line it up with `b`. Read before the RTC pass below, which is other evidence. */
+     ADD to `a` to line it up with `b`. Read before the RTC pass below, which is other evidence.
+     Two reasons, and a finding is the only thing that explains a pair away (Tern #21029, P4):
+       one-pair-only    a node of the pair has no second partner, so nothing can name a clock;
+       no-single-clock  both nodes have two or more partners, and those partners name neither node.
+                        Three clocks that all disagree give three such pairs, and gave no word. */
+  var _named = {};
+  findings.forEach(function (f) {
+    _named[f.node] = 1;
+  });
+  var _onePair = function (p) {
+    return _partners(p.a) < 2 || _partners(p.b) < 2;
+  };
   var unattributed = pairs
     .filter(function (p) {
-      return p.skewed && p.a !== p.b && (_partners(p.a) < 2 || _partners(p.b) < 2);
+      return p.skewed && p.a !== p.b && (_onePair(p) || (!_named[p.a] && !_named[p.b]));
     })
     .map(function (p) {
       /* `fitAgrees` is the chance test of the pair, and `runFusion` sets it from a fit of the two records. With
@@ -17360,7 +17371,7 @@ function detectClockSkew(recs, opts) {
         nA: p.nA,
         nB: p.nB,
         fitAgrees: /** @type {boolean | null} */ (null),
-        reason: 'one-pair-only'
+        reason: _onePair(p) ? 'one-pair-only' : 'no-single-clock'
       };
     });
   /* FINISHED-WORK-IMPROVEMENTS §A 2b — declared RTC-readback findings. A rec that carries a
@@ -24519,7 +24530,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     ((cs && cs.unattributed) || []).forEach(function (p) {
       var turned = p.a > p.b;
       var key = JSON.stringify(turned ? [p.b, p.a] : [p.a, p.b]);
-      if (!byKey[key]) pairs.push((byKey[key] = { a: p.a, b: p.b, lags: [] }));
+      if (!byKey[key]) pairs.push((byKey[key] = { a: p.a, b: p.b, reason: p.reason, lags: [] }));
       var g = byKey[key];
       /* P1 (Tern #21065) — only an entry that a confident fit confirms has a size to print. */
       if (p.fitAgrees === true) g.lags.push({ sec: g.a === p.a ? p.lagSec : -p.lagSec, peak: p.peakOverFloor });
@@ -24557,7 +24568,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         ' runs ' +
         said +
         (agree ? '' : ' in another') +
-        '. One pair cannot show which clock is wrong, so this check moved no events.' +
+        (g.reason === 'no-single-clock' ? '. The other nodes do not show which clock is wrong' : '. One pair cannot show which clock is wrong') +
+        ', so this check moved no events.' +
         by
       );
     });
