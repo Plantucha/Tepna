@@ -20,6 +20,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 
 /**
  * The commit where `head` of a checkout left `ref`, or `null` when git names none: an unknown ref, two
@@ -49,8 +50,7 @@ export function withMadeUpHistory({ point, main, branch }, fn) {
   const dir = mkdtempSync(join(tmpdir(), 'merge-base-'));
   /* A hook exports GIT_DIR and GIT_INDEX_FILE, and with them these commits would land in the real repository.
      They leave this process for the whole call, because the gate under test runs git too. */
-  const held = Object.entries(process.env).filter(([k]) => k.startsWith('GIT_'));
-  for (const [k] of held) delete process.env[k];
+  const held = dropCallerGitEnv();
   const g = (...args) =>
     execFileSync('git', ['-c', 'user.name=selftest', '-c', 'user.email=selftest@invalid', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args], {
       cwd: dir,
