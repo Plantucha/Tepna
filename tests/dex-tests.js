@@ -158479,7 +158479,7 @@
         T.eq('both status lines carry it', tsrc.split('jobNote() + skipNote()').length - 1, 2);
         T.eq('the lane counts the skip under its own arm', tsrc.split('SKIPPED[item.grp][rec.skip] = (SKIPPED[item.grp][rec.skip] || 0) + 1;').length - 1, 1);
         T.eq('the counts ride both checkpoints', tsrc.split('skipped: SKIPPED,').length - 1, 2);
-        T.eq('a checkpoint without them is refused', tsrc.replace(/\s+/g, ' ').split('resumeCk.skipped && resumeCk.skipped.tx && resumeCk.skipped.flat').length - 1, 1);
+        T.eq('a checkpoint without them is refused', tsrc.replace(/\s+/g, ' ').split('ck.skipped && ck.skipped.tx && ck.skipped.flat').length - 1, 1);
         T.eq(
           'the export carries the totals and the reasons',
           ["txSkipped: skipTotal('tx'),", "flatSkipped: skipTotal('flat'),", 'skipReasons: SKIPPED,'].filter(function (x) {
