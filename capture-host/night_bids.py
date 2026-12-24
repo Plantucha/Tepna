@@ -182,7 +182,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("night", help="the night folder")
     ap.add_argument("--out", required=True, help="the dataset folder; a second night adds a session")
     ap.add_argument("--subject", default="01", help="the subject label, letters and digits")
-    ap.add_argument("--streams", default=",".join(X.STREAMS), help="stream kinds, comma-separated")
+    ap.add_argument(
+        "--streams", type=X.E.kinds_among(X.STREAMS), default=",".join(X.STREAMS), help="stream kinds, comma-separated"
+    )
     a = ap.parse_args(argv)
     if not os.path.isdir(a.night):
         print(f"night_bids: no folder {a.night}", file=sys.stderr)
@@ -194,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         print("night_bids: --subject takes letters and digits only", file=sys.stderr)
         return 2
     try:
-        m = export_night(a.night, a.out, a.subject, tuple(a.streams.split(",")))
+        m = export_night(a.night, a.out, a.subject, a.streams)
     except FileExistsError as e:
         print(f"night_bids: the session exists already: {e}", file=sys.stderr)
         return 2
