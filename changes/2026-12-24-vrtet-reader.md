@@ -1,0 +1,5 @@
+---
+bump: patch
+type: added
+---
+`tools/vrtet-reader.mjs` is the reader of the open sets of study 6 (Vrtet). It is a separate file, so `tools/vrtet-score.mjs` keeps its stamped SHA-256 `f2f1a2d7…a546`. The reader reads a COVISLEEP EDF with the shipped `readEDF` of `cpapdex-edf.js` and asks for the channels `X Axis`, `Y Axis` and `Z Axis` only. It places each sample by its EDF record: the record duration for EDF and EDF+C, and the onset that the recorder wrote for EDF+D. It reads an EDF+ hypnogram and cuts the rows to the span of the labels with the functions of the scoring tool. It refuses a recording with another channel name, two rates on the axes, an axis with no calibration, a header or hypnogram with no start time, a record with no onset, a stage text that it does not know, a stage off the 30 s grid and two stages for one slot. The reader takes no ECG channel that the caller does not name. It refuses each DualSleep file, because the stated header has no time column. `--selftest` holds 40 legs on made-up EDF bytes and opens no recording.
