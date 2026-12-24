@@ -12,3 +12,7 @@ The figure axes find their maximum with a loop. A cohort of about 130,000 nights
 On the CGM page, a night with no CGM-CV leaves the within-patient arm, the residual figure and the CV contrast of the hypo nights. It was read as a CV of 0. The result object counts those nights in `coupling.withinNightsExcluded` and `hypo.cvNightsExcluded`, and `hypo.pairedPatientsCV` gives the patients of the CV contrast. The page counts an absent entry in the night list of the worker under `entry-absent`.
 
 A run with too few nights for an analysis removes the result of the run before it from the page and from the page global. On the HRV page, the interaction tile has no colour when its test did not run; it was green.
+
+A run that stops with an error also removes the result of the run before it, and it closes the three downloads. On the HRV page the count tile then shows a dash.
+
+On the CGM page, the left driver panel has no dot for a night with no glucose value. The caption gives that panel its own count. Such a night stood in the plot at 0. A patient with one night left has no within-patient contrast. The new field `coupling.withinNightsSingle` counts that night. The arm and its two counts thus give all nights of the cohort.

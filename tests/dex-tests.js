@@ -186968,8 +186968,8 @@
       return win.__T;
     }
     var _POOL_HOOK = {
-      hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.HRV_CONFOUND; }, maxOf: maxOf, drawVsAhi: drawVsAhi, showRun: showRun, runBegin: runBegin, runEnd: runEnd }; } catch (e) { window.__T = { err: String(e) }; }',
-      ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.CGM_HRV_COUPLING; }, spanOf: spanOf, resumable: resumable, drawScatter: drawScatter, drawDrivers: drawDrivers, showRun: showRun, runBegin: runBegin, runEnd: runEnd }; } catch (e) { window.__T = { err: String(e) }; }'
+      hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.HRV_CONFOUND; }, maxOf: maxOf, drawVsAhi: drawVsAhi, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
+      ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.CGM_HRV_COUPLING; }, spanOf: spanOf, resumable: resumable, drawScatter: drawScatter, drawDrivers: drawDrivers, driverLeft: driverLeft, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }'
     };
 
     group('hrv-confound-analysis page · mutation-kill · the AHI < 5 healthy reference (Shrike HF7)', 'hrv-confound-analysis · pool-realm · mutation-kill · §∅', function (T) {
@@ -187141,6 +187141,17 @@
       T.eq('K5 · ...the count tile reads the 7 nights of THIS run', P.el('hN').textContent, '7');
       T.eq('K5 · ...the effect tiles read a dash', [P.el('hAge').textContent, P.el('hAhi').textContent, P.el('hAuc').textContent].join('|'), '—|—|—');
       T.eq('K5 · ...and the downloads are closed', P.el('dlCsv').disabled, true);
+
+      /* Tern change 1 — a run that stops with an error shows no result of the run before it. */
+      P.setPts(cohort(40, true));
+      P.showRun();
+      T.ok('K5 · CONTROL · a good run is on the page before the stop', P.result() && P.published() === P.result() && P.el('dlStats').disabled === false);
+      P.setPts(cohort(21, true));
+      P.runFailed(new Error('made-up stop'));
+      T.eq('🔴 K5 · a run that stops with an error leaves no result object of the run before it', P.result(), null);
+      T.eq('🔴 K5 · ...and none on the page global', P.published(), null);
+      T.eq('🔴 K5 · ...the three downloads are closed', [P.el('dlCsv').disabled, P.el('dlStats').disabled, P.el('dlFig').disabled].join('|'), 'true|true|true');
+      T.eq('🔴 K5 · ...and the count tile reads a dash, not the 21 nights of the part', P.el('hN').textContent, '—');
     });
 
     group('cgm-hrv-coupling-analysis page · the resume test, a null CV, the end of a run (Grebe C1 C2 C3 C5)', 'cgm-hrv-coupling-analysis · pool-realm · absence · §∅', function (T) {
@@ -187261,6 +187272,58 @@
       T.eq('🔴 C5 · ...and none on the page global', P.published(), null);
       T.eq('C5 · ...no card and no table row', P.el('headline').innerHTML + P.el('tblBody').innerHTML, '');
       T.eq('C5 · ...and the downloads are closed', P.el('dlCsv').disabled, true);
+
+      /* Tern change 1 — a run that stops with an error shows no result of the run before it. */
+      P.setState(measured, [{ seed: 0, glyc: 'normal', age: 50, nights: measured }], 3);
+      P.showRun();
+      T.ok('C5 · CONTROL · a good run is on the page before the stop', P.result() && P.published() === P.result() && P.el('dlStats').disabled === false);
+      P.runFailed(new Error('made-up stop'));
+      T.eq('🔴 C5 · a run that stops with an error leaves no result object of the run before it', P.result(), null);
+      T.eq('🔴 C5 · ...and none on the page global', P.published(), null);
+      T.eq('🔴 C5 · ...the three downloads are closed', [P.el('dlCsv').disabled, P.el('dlStats').disabled, P.el('dlFig').disabled].join('|'), 'true|true|true');
+      T.eq('C5 · ...no card is left', P.el('headline').innerHTML, '');
+
+      /* Tern change 2 — the left driver panel has no dot for a night with no value. */
+      P.setState(withNull, [{ seed: 0, glyc: 'normal', age: 50, nights: withNull }], 3);
+      var leftPts = P.driverLeft('gCV');
+      T.eq('🔴 C3 · the left driver panel holds the 4 nights with a CV, not all 6', leftPts.length, 4);
+      T.eq(
+        '🔴 C3 · ...and no point with a null y (the axis put it at 0)',
+        leftPts.filter(function (p) {
+          return p.y == null;
+        }).length,
+        0
+      );
+      T.eq('C3 · CONTROL · the mean glucose has a value on all 6 nights, so that panel keeps 6', P.driverLeft('gMean').length, 6);
+      P.drawDrivers('gCV');
+      T.ok(
+        'C3 · the caption gives the left panel its own count beside the count of all nights',
+        /the left over the 4 nights with a glucose value, the right over all 6 nights/.test(P.el('hypoLeg').innerHTML),
+        P.el('hypoLeg').innerHTML.slice(0, 160)
+      );
+
+      /* Tern change 3 — the arm and its two counts give all nights of SUBJ. */
+      var a3 = [0, 1, 2].map(function (i) {
+        return row({ seed: 1, night: i, ahi: 5 + i, rmssd: 40 - i, gCV: i === 0 ? 11 : null });
+      });
+      var b3 = [0, 1, 2, 3].map(function (i) {
+        return row({ seed: 2, night: i, ahi: 9 + i, rmssd: 44 - 2 * i, gCV: 10 + i * i });
+      });
+      P.setState(
+        a3.concat(b3),
+        [
+          { seed: 1, glyc: 'normal', age: 50, nights: a3 },
+          { seed: 2, glyc: 'normal', age: 50, nights: b3 }
+        ],
+        3
+      );
+      P.analyze();
+      var c3 = P.result().coupling;
+      T.eq('C3 · anti-vacuity · the patient with 4 full nights is the within arm', c3.within && c3.within.n, 4);
+      T.eq('C3 · two nights with a null CV go to the first count', c3.withinNightsExcluded, 2);
+      T.eq('🔴 C3 · the one night that patient has left goes to a second count (no count held it)', c3.withinNightsSingle, 1);
+      T.eq('🔴 C3 · the arm and the two counts give all 7 nights', (c3.within ? c3.within.n : 0) + c3.withinNightsExcluded + c3.withinNightsSingle, 7);
+      T.ok('C3 · ...and the second count has its own reason', typeof c3.withinSingleReason === 'string' && c3.withinSingleReason !== c3.withinExcludedReason);
 
       /* K2/K3/C6 — the two halves that `run` puts round every run. */
       var hb = P.runBegin();

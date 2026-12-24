@@ -247,9 +247,7 @@
     try {
       await runLocked(resumeCk);
     } catch (e) {
-      /* An error stops the run, and the page says so. Without this the status line kept its last
-         progress text, so a stopped run read as a slow one. */
-      setStatus('run stopped by an error: ' + (e && e.message ? e.message : String(e)), 'idle');
+      runFailed(e);
     } finally {
       runEnd(hb);
     }
@@ -257,6 +255,19 @@
   /* The start and the end of a run. `run` calls `runEnd` in a `finally`, so each way out of a run
      (the worker boot stop, an error in a lane, an error in a figure, the normal end) stops the
      heartbeat, gives the lock back and frees the run button. Before, only the normal end did. */
+  /* An error stops the run, and the page says so. Without this the status line kept its last
+     progress text, so a stopped run read as a slow one. A stopped run also shows no result: the
+     rows are those of a part of this run, and the result on the page was that of the run before
+     it, so the downloads gave two different runs. The count tile reads a dash, because a partial
+     count is not the count of a run. */
+  function runFailed(e) {
+    setStatus('run stopped by an error: ' + (e && e.message ? e.message : String(e)), 'idle');
+    clearResult();
+    $('hN').textContent = '—';
+    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+      $(id).disabled = true;
+    });
+  }
   function runBegin() {
     lockBeat();
     $('run').disabled = true;

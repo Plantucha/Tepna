@@ -324,9 +324,7 @@
     try {
       await runLocked(resumeCk);
     } catch (e) {
-      /* An error stops the run, and the page says so. Without this the status line kept its last
-         progress text, so a stopped run read as a slow one. */
-      setStatus('run stopped by an error: ' + (e && e.message ? e.message : String(e)), 'idle');
+      runFailed(e);
     } finally {
       runEnd(hb);
     }
@@ -334,6 +332,17 @@
   /* The start and the end of a run. `run` calls `runEnd` in a `finally`, so each way out of a run
      (the worker boot stop, an error in a lane, an error in a figure, the normal end) stops the
      heartbeat, gives the lock back and frees the run button. Before, an error left all three. */
+  /* An error stops the run, and the page says so. Without this the status line kept its last
+     progress text, so a stopped run read as a slow one. A stopped run also shows no result: the
+     rows are those of a part of this run, and the result on the page was that of the run before
+     it, so the downloads gave two different runs. */
+  function runFailed(e) {
+    setStatus('run stopped by an error: ' + (e && e.message ? e.message : String(e)), 'idle');
+    clearResult();
+    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+      $(id).disabled = true;
+    });
+  }
   function runBegin() {
     lockBeat();
     $('run').disabled = true;
@@ -634,7 +643,8 @@
       btwG = [],
       btwM = [],
       winPatients = 0,
-      winAbsent = 0;
+      winAbsent = 0,
+      winSingle = 0;
     /* ∅ A night whose glucose value is absent has no residual. The CGM-CV is null when the slice has
        no SD, and `null - mean` is the mean with its sign turned: such a night stood in the within arm
        as a CV of 0. It now leaves the arm, and `winAbsent` counts it. The pooled leg refuses by name
@@ -644,7 +654,12 @@
         return has(r[yvar]);
       });
       winAbsent += su.nights.length - ns.length;
-      if (ns.length < 2) return;
+      /* A patient with one night left has no within-patient contrast. That night leaves the arm
+         too, under its own count: the arm, `winAbsent` and `winSingle` give all nights of `SUBJ`. */
+      if (ns.length < 2) {
+        winSingle += ns.length;
+        return;
+      }
       winPatients++;
       var mg = mean(
         ns.map(function (r) {
@@ -793,6 +808,8 @@
         within: r2obj(within),
         withinNightsExcluded: winAbsent,
         withinExcludedReason: 'the night has no value of the chosen glucose variable',
+        withinNightsSingle: winSingle,
+        withinSingleReason: 'the patient has fewer than 2 nights with a value, so the night has no within-patient contrast',
         between: r2obj(between),
         within_partial_AHI: partWin != null ? +partWin.toFixed(3) : null,
         glucose_vs_AHI: r2obj(rgA),
@@ -1083,6 +1100,16 @@
 
   // the two driver legs as scatter — AHI vs nocturnal glucose, and AHI vs rMSSD —
   // the mechanism the partial-correlation collapse quantifies. Well-powered (all nights).
+  /* ∅ The points of the left driver panel. A night with no value of the glucose variable has no
+     place on the y axis: `Y(null)` is the place of 0, so such a night stood in the plot as a dot at
+     0 and pulled the fitted line. It leaves the panel, and the caption gives the panel its count. */
+  function driverLeft(yvar) {
+    return ROWS.filter(function (r) {
+      return has(r[yvar]);
+    }).map(function (r) {
+      return { x: r.ahi, y: r[yvar], c: GCOL[r.glyc] || '#9fb0c4' };
+    });
+  }
   function drawDrivers(yvar) {
     var cv = $('hypo'),
       ctx = cv.getContext('2d'),
@@ -1092,18 +1119,8 @@
     var gap = 40,
       pw = (w - gap) / 2;
     var glab = yvar === 'gCV' ? 'nocturnal CGM-CV (%)' : 'nocturnal mean glucose (mg/dL)';
-    panel(
-      ctx,
-      0,
-      pw,
-      h,
-      ROWS.map(function (r) {
-        return { x: r.ahi, y: r[yvar], c: GCOL[r.glyc] || '#9fb0c4' };
-      }),
-      'apnea burden (AHI, events/h) →',
-      glab,
-      '#FFB84D'
-    );
+    var left = driverLeft(yvar);
+    panel(ctx, 0, pw, h, left, 'apnea burden (AHI, events/h) →', glab, '#FFB84D');
     panel(
       ctx,
       pw + gap,
@@ -1117,7 +1134,9 @@
       '#B98AFF'
     );
     $('hypoLeg').innerHTML =
-      'The two legs of the shared driver, each a real-detector readout over all ' +
+      'The two legs of the shared driver, each a real-detector readout: the left over the ' +
+      left.length +
+      ' nights with a glucose value, the right over all ' +
       ROWS.length +
       ' nights. ' +
       'Apnea burden raises nocturnal glucose (left, GlucoDex) and suppresses rMSSD (right, PulseDex) — opposite signs, ' +
