@@ -3360,7 +3360,10 @@ def test_the_host_clock_logs_of_a_night_include_the_one_that_was_already_running
         for hms in stamps:
             _w(os.path.join(root, day, f"Tepna_{day.replace('-', '')}{hms}_CLOCK.csv"), "Phone timestamp;trust\n")
     _w(os.path.join(root, "2026-09-19", "Tepna_CLOCK.csv"), "no stamp, so no time to place it\n")
-    _w(os.path.join(root, "2026-09-19", "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv"), "Phone timestamp\n")
+    _w(
+        os.path.join(root, "2026-09-19", "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv"),
+        "Phone timestamp\n2026-09-19T22:00:00.000;1\n",
+    )
     e = ni.night_entry(root, os.path.join(root, "2026-09-19"))
     assert e["host_clock"] == [
         "2026-09-19/Tepna_20260919153000_CLOCK.csv",
@@ -3400,11 +3403,11 @@ def test_the_event_response_column_needs_the_beats_and_both_files_of_the_card(tm
     day = os.path.join(root, "2026-09-19")
     card = os.path.join(root, "cpap", "DATALOG", "20260919")
     beats = os.path.join(day, "Polar_H10_SN01_20260919220000_RR.txt")
-    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ECG.txt"), "Phone timestamp;v\n")
+    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ECG.txt"), "Phone timestamp;v\n2026-09-19T22:00:00.000;1\n")
     _w(os.path.join(card, "20260919_220000_EVE.edf"), "x")
     _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
     assert ni.night_entry(root, day)["Event response"] is False  # no heartbeats
-    _w(beats, "Phone timestamp;RR-interval [ms]\n")
+    _w(beats, "Phone timestamp;RR-interval [ms]\n2026-09-19T22:00:00.000;1\n")
     row = ni.night_entry(root, day)
     assert row["Event response"] is True, row["CPAPDex"]
     os.remove(os.path.join(card, "Tepna_CPAPCLOCK.json"))
@@ -3420,11 +3423,14 @@ def test_the_mask_leak_column_needs_the_ring_and_both_files_of_the_card(tmp_path
     root = str(tmp_path / "captures")
     day = os.path.join(root, "2026-09-19")
     card = os.path.join(root, "cpap", "DATALOG", "20260919")
-    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ECG.txt"), "Phone timestamp;v\n")
+    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ECG.txt"), "Phone timestamp;v\n2026-09-19T22:00:00.000;1\n")
     _w(os.path.join(card, "20260919_220000_PLD.edf"), "x")
     _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
     assert ni.night_entry(root, day)["Mask leak"] is False  # no ring
-    _w(os.path.join(day, "Wellue_O2Ring-S_SN02_20260919220000_SPO2.csv"), "Time,Oxygen Level,Pulse Rate,Motion\n")
+    _w(
+        os.path.join(day, "Wellue_O2Ring-S_SN02_20260919220000_SPO2.csv"),
+        "Time,Oxygen Level,Pulse Rate,Motion\n22:00:00 19/09/2026,95,60,0\n",
+    )
     row = ni.night_entry(root, day)
     assert row["Mask leak"] is True, row["CPAPDex"]
     assert row["Event response"] is False  # the two columns do not answer for each other
@@ -3441,7 +3447,7 @@ def _breathing_night(tmp_path, *signals):
     day = os.path.join(root, "2026-09-19")
     card = os.path.join(root, "cpap", "DATALOG", "20260919")
     for name in signals:
-        _w(os.path.join(day, name), "Phone timestamp;v\n")
+        _w(os.path.join(day, name), "Phone timestamp;v\n2026-09-19T22:00:00.000;1\n")
     _w(os.path.join(card, "20260919_220000_BRP.edf"), "x")
     _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
     return root, day, card
@@ -3571,3 +3577,226 @@ def test_the_cache_is_read_as_utf_8_and_a_list_in_it_is_an_empty_cache(tmp_path,
     monkeypatch.setattr(ni, "_cache_loaded_from", None)
     ni._cache_load(str(captures))
     assert ni._cache == {} and seen == [{"encoding": "utf-8"}]
+
+
+# ── READ 26, UNIT X (board #23704): a tick means the tool can run, and a cell says what it measured ──
+def _hour_rows(hours=1):
+    """A header and two stamped rows that are `hours` apart, on the date of the fixture night."""
+    return f"Phone timestamp;v\n2026-09-19T20:00:00.000;1\n2026-09-19T{20 + hours}:00:00.000;1\n"
+
+
+def test_an_iso_stamp_out_of_range_is_no_stamp_and_the_row_before_it_ends_the_file(tmp_path):
+    """X4. `_ISO` matches digits and not a calendar. The ring layout returned None for such a stamp and the ISO
+    layout raised, so one bad last row stopped the full list of nights."""
+    assert ni.parse_stamp("2026-09-19T22:61:00.000;1") is None
+    assert ni.parse_stamp("2026-13-19T22:00:00.000;1") is None
+    p = str(tmp_path / "bad_tail.txt")
+    _w(p, "x;v\n2026-09-19T22:00:00.000;1\n2026-09-19T23:00:00.000;1\n2026-09-19T23:61:00.000;1\n")
+    assert ni._tail_stamp(p) == _dt.datetime(2026, 9, 19, 23, 0, 0)
+    assert ni.span_hours(p) == 1.0
+
+
+def test_a_file_of_0_bytes_is_in_no_cell_and_a_file_of_1_byte_is(tmp_path):
+    """X1. A Verity on its charger leaves an empty file at each connect. The cell offered it as a file to load."""
+    root = str(tmp_path)
+    d = _night(root, h10=False, verity=False, ring=False, cpap=False)
+    ecg = os.path.join(d, "Polar_H10_02849638_20260919220000_ECG.txt")
+    _w(ecg, "")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["ECGDex"] is None and e["Integrator"] is None
+    _w(ecg, "x")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["ECGDex"]["bytes"] == 1 and e["ECGDex"]["files"] == ["2026-09-19/" + os.path.basename(ecg)]
+
+
+def test_an_empty_primary_file_is_not_counted_beside_the_one_that_is_measured(tmp_path):
+    """X1. `primaries` says how many primary files the night holds beside the measured one. An empty file is not one."""
+    root = str(tmp_path)
+    d = _night(root)
+    _w(os.path.join(d, "Polar_H10_02849638_20260919230000_ECG.txt"), "")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["ECGDex"]["primaries"] == 1
+    _w(os.path.join(d, "Polar_H10_02849638_20260919230000_ECG.txt"), "x")
+    assert ni.night_entry(os.path.join(root, "captures"), d)["ECGDex"]["primaries"] == 2
+
+
+@pytest.mark.parametrize("empty", ["", "Phone timestamp;sensor timestamp [ns];v\n"])
+def test_a_required_file_with_no_stamped_row_makes_no_derived_tool_ready(tmp_path, empty):
+    """X1. The comment at `DERIVED` says that a tick must mean the tool can run. A file of 0 bytes and a file
+    with its header only have the correct name and no row, so `PAT` and `3 corner hat` stay False. One
+    stamped row in the same file makes both ready."""
+    root = str(tmp_path)
+    d = _night(root, verity=False)
+    ppg = os.path.join(d, "Polar_VeritySense_0C301E3F_20260919220000_PPG.txt")
+    _w(ppg, empty)
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert (e["PAT"], e["3 corner hat"], e["PAT fused"]) == (False, False, False)
+    _w(ppg, empty + "2026-09-19T22:00:00.000;1;1\n")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert (e["PAT"], e["3 corner hat"], e["PAT fused"]) == (True, True, True)
+
+
+def test_a_packet_log_with_its_header_only_makes_the_clock_page_not_ready(tmp_path):
+    """X1. The clock page compares the two stamps of each packet. A log with no packet row gives it nothing."""
+    root = str(tmp_path)
+    d = _night(root)
+    log = os.path.join(d, "Polar_H10_02849638_20260919220000_PMDARRIVAL.csv")
+    _w(log, "Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples\n")
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert e["Clocks"] is False
+    assert e["arrival"] == ["2026-09-19/" + os.path.basename(log)], "the list still names the file"
+    _w(log, "Phone timestamp;device;meas\n2026-09-19T22:00:00.000;H10;ECG\n")
+    assert ni.night_entry(os.path.join(root, "captures"), d)["Clocks"] is True
+
+
+def test_a_body_signal_with_its_header_only_is_no_leg_of_the_breathing_page(tmp_path):
+    """X1, for the tools that need ONE of several signals: the one signal must hold a row."""
+    root, day, _card = _breathing_night(tmp_path)
+    sig = os.path.join(day, "Polar_H10_SN01_20260919220000_ACC.txt")
+    _w(sig, "Phone timestamp;v\n")
+    assert ni.night_entry(root, day)["Breathing rate"] is False
+    _w(sig, "Phone timestamp;v\n2026-09-19T22:00:00.000;1\n")
+    assert ni.night_entry(root, day)["Breathing rate"] is True
+
+
+def _cpap_sessions(root, *records):
+    """One `_BRP.edf` of 30 s records for each number in `records`, in the card tree of the fixture night."""
+    card = os.path.join(root, "captures", "cpap", "DATALOG", "20260919")
+    for i, n in enumerate(records):
+        _edf(os.path.join(card, f"20260919_2{i}0000_BRP.edf"), records=n)
+    return card
+
+
+def test_the_cpap_hours_are_the_sum_of_the_mask_sessions_and_primaries_is_their_number(tmp_path):
+    """X2. The card writes one BRP file for each mask session. The cell read the largest, so sessions of 2.2 h
+    and 1.1 h read 2.2 h, and `primaries` was null. The sum is rounded: 2.2 + 1.1 is not 3.3 in binary."""
+    root = str(tmp_path)
+    d = _night(root, cpap=False)
+    card = _cpap_sessions(root, 264, 132)
+    cell = ni.night_entry(os.path.join(root, "captures"), d)["CPAPDex"]
+    assert (cell["hours"], cell["primaries"]) == (3.3, 2)
+    assert (cell["fragments"], cell["coverage"], cell["pending"]) == (None, None, False)
+    # a session file whose header gives no figure is not in the sum and not in the number
+    _w(os.path.join(card, "20260919_230000_BRP.edf"), "x" * 300)
+    cell = ni.night_entry(os.path.join(root, "captures"), d)["CPAPDex"]
+    assert (cell["hours"], cell["primaries"]) == (3.3, 2)
+
+
+def test_cpap_session_files_that_give_no_figure_leave_the_hours_and_the_number_absent(tmp_path):
+    """X2, the absent side: no header gave hours, so the cell holds null for both and never a 0."""
+    root = str(tmp_path)
+    d = _night(root, cpap=False)
+    _w(os.path.join(root, "captures", "cpap", "DATALOG", "20260919", "20260919_220000_BRP.edf"), "x" * 300)
+    cell = ni.night_entry(os.path.join(root, "captures"), d)["CPAPDex"]
+    assert cell["bytes"] == 300 and cell["hours"] is None and cell["primaries"] is None
+
+
+def test_one_cpap_session_keeps_its_own_hours_and_says_one_file(tmp_path):
+    root = str(tmp_path)
+    d = _night(root, cpap=False)
+    _cpap_sessions(root, 120)
+    cell = ni.night_entry(os.path.join(root, "captures"), d)["CPAPDex"]
+    assert (cell["hours"], cell["primaries"]) == (1.0, 1)
+
+
+def test_a_night_with_no_verity_reads_its_hours_from_the_next_stream_of_each_analyzer(tmp_path):
+    """X3. The primary of PulseDex, MotionDex and PPGDex was one Verity glob. A night of chest strap and ring
+    had bytes and no hours in the three cells, and HRVDex read hours from the same `_RR.txt`."""
+    root = str(tmp_path)
+    d = _night(root, verity=False, cpap=False)
+    for name, hours in (
+        ("Polar_H10_02849638_20260919220000_RR.txt", 1),
+        ("Polar_H10_02849638_20260919220000_ACC.txt", 2),
+    ):
+        _w(os.path.join(d, name), _hour_rows(hours))
+    _w(os.path.join(d, "Wellue_O2Ring-S_S8AW2100_20260919220000_PPG.txt"), _hour_rows(3))
+    e = ni.night_entry(os.path.join(root, "captures"), d)
+    assert (e["PulseDex"]["hours"], e["MotionDex"]["hours"], e["PPGDex"]["hours"]) == (1.0, 2.0, 3.0)
+    assert e["HRVDex"]["hours"] == 1.0
+    assert (e["PulseDex"]["primaries"], e["PulseDex"]["fragments"]) == (1, 2)
+    # the ring's raw motion is the last stream of MotionDex
+    os.remove(os.path.join(d, "Polar_H10_02849638_20260919220000_ACC.txt"))
+    _w(os.path.join(d, "Wellue_O2Ring-S_S8AW2100_20260919220000_ACCRAW.txt"), _hour_rows(1))
+    assert ni.night_entry(os.path.join(root, "captures"), d)["MotionDex"]["hours"] == 1.0
+
+
+def test_the_first_stream_that_gives_hours_is_the_primary_and_a_header_only_one_is_passed(tmp_path):
+    """X3. The Verity stays the first choice when it measures. Its `_PPI.txt` is often a header only, and then the
+    chest strap gives the hours. When no stream gives a span, the cell holds its bytes and no hours."""
+    root = str(tmp_path)
+    d = _night(root, cpap=False)
+    ppi = os.path.join(d, "Polar_VeritySense_0C301E3F_20260919220000_PPI.txt")
+    rr = os.path.join(d, "Polar_H10_02849638_20260919220000_RR.txt")
+    _w(ppi, _hour_rows(2))
+    _w(rr, _hour_rows(1))
+    captures = os.path.join(root, "captures")
+    assert ni.night_entry(captures, d)["PulseDex"]["hours"] == 2.0
+    _w(ppi, "Phone timestamp;PP-interval [ms]\n")
+    assert ni.night_entry(captures, d)["PulseDex"]["hours"] == 1.0
+    _w(rr, "Phone timestamp;RR-interval [ms]\n")
+    cell = ni.night_entry(captures, d)["PulseDex"]
+    assert cell["bytes"] > 0 and cell["hours"] is None and cell["primaries"] is None
+
+
+def test_a_list_of_primary_streams_names_only_streams_of_the_same_node_and_no_tree(tmp_path):
+    """A tuple primary means "the same tree" on a node with a tree (CPAP) and "the next stream" on each other
+    node. So a node with a list of streams has no tree pattern, and each stream is one of its own patterns."""
+    lists = {n: (pats, prim) for n, (pats, prim) in ni.NODES.items() if isinstance(prim, tuple) and n != "CPAPDex"}
+    assert sorted(lists) == ["MotionDex", "PPGDex", "PulseDex"]
+    for node, (pats, prim) in lists.items():
+        assert all(isinstance(p, str) for p in pats), node
+        assert set(prim) <= set(pats), node
+        assert prim[0].startswith("Polar_VeritySense_"), node
+
+
+# ── CI mutation survivors of PR #8813: the chain filter of `_stamped`, and a cell with no primary file ──
+STAMPED_ROW = "Phone timestamp;v\n2026-09-19T22:00:00.000;1\n"
+H10_LATE = "Polar_H10_SN01_20260919220000_ECG.txt"
+SENSE_EARLY = "Polar_VeritySense_SN03_20260919200000_PPG.txt"
+
+
+def test_stamped_reads_only_the_files_of_the_recording(tmp_path):
+    """`_stamped(..., stamps)` → `None`, named by CI. A file of another recording in the same folder has a
+    stamped row, so only the chain filter keeps it out."""
+    day = str(tmp_path / "captures" / "2026-09-19")
+    _w(os.path.join(day, H10_LATE), STAMPED_ROW)
+    mine = ni.session_epoch(H10_LATE)
+    assert ni._stamped(day, "Polar_H10_*_ECG.txt", None, frozenset({mine})) is True
+    assert ni._stamped(day, "Polar_H10_*_ECG.txt", None, frozenset({mine + 3600.0})) is False
+    assert ni._stamped(day, "Polar_H10_*_ECG.txt", None, None) is True
+
+
+def test_a_required_input_of_another_recording_gives_no_derived_tool(tmp_path):
+    """The `required` leg of the DERIVED loop passes the chain on, named by CI. The chest strap recorded the
+    night and the wrist sensor recorded an earlier session, in one folder. The night has no PAT."""
+    root = str(tmp_path / "captures")
+    day = os.path.join(root, "2026-09-19")
+    _w(os.path.join(day, H10_LATE), STAMPED_ROW)
+    _w(os.path.join(day, SENSE_EARLY), STAMPED_ROW)
+    night = frozenset({ni.session_epoch(H10_LATE)})
+    assert ni.night_entry(root, day, None, night)["PAT"] is False
+    both = night | {ni.session_epoch(SENSE_EARLY)}
+    assert ni.night_entry(root, day, None, both)["PAT"] is True
+
+
+def test_an_either_input_of_another_recording_gives_no_derived_tool(tmp_path):
+    """The `either` leg of the DERIVED loop passes the chain on, named by CI. The card has both files for
+    the night, and the one body signal is of an earlier session."""
+    earlier = "Polar_H10_SN01_20260919200000_ECG.txt"
+    root, day, _card = _breathing_night(tmp_path, earlier)
+    night = frozenset({ni.session_epoch(H10_LATE)})
+    assert ni.night_entry(root, day, None, night)["Breathing rate"] is False
+    both = night | {ni.session_epoch(earlier)}
+    assert ni.night_entry(root, day, None, both)["Breathing rate"] is True
+
+
+def test_a_cell_with_no_file_of_its_primary_has_no_count_of_primaries(tmp_path):
+    """`summed: int | None = None` → `""`, named by CI. The cell holds the heart rate file only, and the
+    primary of the cell is the ECG file. Nothing was measured, so the count is `None`."""
+    root = str(tmp_path / "captures")
+    day = os.path.join(root, "2026-09-19")
+    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_HR.txt"), STAMPED_ROW)
+    cell = ni.night_entry(root, day)["ECGDex"]
+    assert cell["bytes"] > 0
+    assert cell["hours"] is None
+    assert cell["primaries"] is None
