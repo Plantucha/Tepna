@@ -454,7 +454,41 @@ def test_an_unreadable_clock_log_costs_its_own_rows(tmp_path, monkeypatch):
     d = night.with_name("2030-11-03")
     (d / "Tepna_20301102230000_CLOCK.csv").mkdir()
     (d / "Tepna_20301103000001_CLOCK.csv").write_bytes(b"\xff" + ("\n" + HEAD + "\n").encode())
-    assert loss_audit.absorbed_spans(str(night)) == [FALL]
+    assert loss_audit.absorbed_spans(str(night)) == ([FALL], ["Tepna_20301102230000_CLOCK.csv"])
+
+
+def test_a_boundary_has_no_length_when_a_clock_log_did_not_open(tmp_path, monkeypatch):
+    """The lost log can hold the end of the span, and the boundary then moves by one hour."""
+    night = _night(tmp_path, monkeypatch, JOURNAL)
+    full = loss_audit.audit_night(str(night), DEV)
+    dev = full["devices"]["Polar H10 MADEUP"]
+    assert (full["clock_logs_unread"], dev["boundaries_unjudged"], dev["boundary_gaps"]) == ([], [], 1)
+    assert loss_audit.night_verdict(full, night_dir=str(night), commit="abcdef1")["result"]["boundaries_unjudged"] == {}
+    (night.with_name("2030-11-03") / "Tepna_20301102230000_CLOCK.csv").mkdir()
+    out = loss_audit.audit_night(str(night), DEV)
+    dev = out["devices"]["Polar H10 MADEUP"]
+    assert out["clock_logs_unread"] == ["Tepna_20301102230000_CLOCK.csv"]
+    assert dev["boundaries_unjudged"] == [
+        {
+            "after": "Polar_H10_MADEUP_20301103030000_ECG.txt",
+            "before": "Polar_H10_MADEUP_20301103054559_ECG.txt",
+            "reason": "clock-log-unreadable",
+        }
+    ]
+    # The gap inside the first file needs no clock log, so it stays.
+    assert [(g["at"][11:19], g["s"]) for g in dev["gaps"]] == [("06:34:59", 41.0)]
+    assert dev["boundary_gaps"] == 0
+    result = loss_audit.night_verdict(out, night_dir=str(night), commit="abcdef1")["result"]
+    assert result["boundaries_unjudged"] == {"Polar H10 MADEUP": 1}
+
+
+def test_each_boundary_of_the_night_is_named(tmp_path, monkeypatch):
+    night = _night(tmp_path, monkeypatch, JOURNAL)
+    d = night.with_name("2030-11-03")
+    _file(d, "11-03T08:00:00", 300)
+    (d / "Tepna_20301102230000_CLOCK.csv").mkdir()
+    dev = loss_audit.audit_night(str(night), DEV)["devices"]["Polar H10 MADEUP"]
+    assert [b["after"][17:31] for b in dev["boundaries_unjudged"]] == ["20301103030000", "20301103054559"]
 
 
 def test_a_clock_log_of_an_earlier_start_is_read_as_utf_8(tmp_path, monkeypatch):
@@ -470,5 +504,5 @@ def test_a_clock_log_of_an_earlier_start_is_read_as_utf_8(tmp_path, monkeypatch)
         return open(path, **kw)
 
     monkeypatch.setattr(loss_audit, "open", spy, raising=False)
-    assert loss_audit.absorbed_spans(str(night)) == [FALL]
+    assert loss_audit.absorbed_spans(str(night)) == ([FALL], [])
     assert seen == [{"encoding": "utf-8", "errors": "replace"}]
