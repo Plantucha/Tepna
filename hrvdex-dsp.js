@@ -251,7 +251,9 @@
      and the vendor score starts at 0, so nothing below 0 can be measured. A row of −45 printed an
      SD1/SD2 of −0.258 and a VEI of −0.74. A `0` stays: a dispersion of 0 ms is reachable, and the
      render decides what it prints. pNN50, MxDMn and AMo50 are two shares and a range, so they read
-     through the same rule: a pNN50 of −20 gave a d_nn50 of −60 at 60 bpm. */
+     through the same rule: a pNN50 of −20 gave a d_nn50 of −60 at 60 bpm. Mode
+     and the band powers too: a VLF of −1000 in a total of 3000 gave a VLF share of −33.3 % and
+     halved HF n.u. and LF n.u. */
   function notNegativeOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
   }
@@ -437,11 +439,11 @@
       r._mxdmn = notNegativeOrNull(numOrNull(r['MxDMn']));
       r._pnn50 = notNegativeOrNull(numOrNull(r['pNN50']));
       r._amo50 = notNegativeOrNull(numOrNull(r['AMo50']));
-      r._mode = numOrNull(r['Mode'] || r['Mode RR']);
-      r._totalPow = numOrNull(r['Total power'] || r['Total Power']);
-      r._hf = numOrNull(r['HF']);
-      r._lf = numOrNull(r['LF']);
-      r._vlf = numOrNull(r['VLF']);
+      r._mode = notNegativeOrNull(numOrNull(r['Mode'] || r['Mode RR']));
+      r._totalPow = notNegativeOrNull(numOrNull(r['Total power'] || r['Total Power']));
+      r._hf = notNegativeOrNull(numOrNull(r['HF']));
+      r._lf = notNegativeOrNull(numOrNull(r['LF']));
+      r._vlf = notNegativeOrNull(numOrNull(r['VLF']));
       // SUBJECTIVE Welltory black-box columns KEEP ||0: computeDerived's _hasSubj gate relies on the
       // six moving as an all-or-none 0-seed group (WELLTORY-COMPOSITES quarantine); migrating them to
       // null is a separate decision. _hrv = Welltory's proprietary black-box HRV Score (not transparent).
@@ -734,6 +736,11 @@
     r._mxdmn = notNegativeOrNull(r._mxdmn);
     r._pnn50 = notNegativeOrNull(r._pnn50);
     r._amo50 = notNegativeOrNull(r._amo50);
+    r._mode = notNegativeOrNull(r._mode);
+    r._totalPow = notNegativeOrNull(r._totalPow);
+    r._hf = notNegativeOrNull(r._hf);
+    r._lf = notNegativeOrNull(r._lf);
+    r._vlf = notNegativeOrNull(r._vlf);
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -1034,11 +1041,11 @@
       _mxdmn: notNegativeOrNull(n(tm.mxDMn)),
       _pnn50: pnn50Mixed ? null : upPnn50,
       _amo50: notNegativeOrNull(n(tm.amo50)),
-      _mode: n(tm.mode),
-      _totalPow: n(fq.totalPower),
-      _hf: n(fq.hf),
-      _lf: n(fq.lf),
-      _vlf: n(fq.vlf),
+      _mode: notNegativeOrNull(n(tm.mode)),
+      _totalPow: notNegativeOrNull(n(fq.totalPower)),
+      _hf: notNegativeOrNull(n(fq.hf)),
+      _lf: notNegativeOrNull(n(fq.lf)),
+      _vlf: notNegativeOrNull(n(fq.vlf)),
       // Welltory-app-only subjective scores have no ECG equivalent — they are ABSENT here, not zero (§B2).
       _stress: null,
       _energy: null,

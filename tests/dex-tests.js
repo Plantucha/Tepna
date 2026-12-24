@@ -90318,6 +90318,38 @@
         T.eq('…and absent from a stored row', shares(H._bare._rowFromSeed({ tMs: D0, offsetMin: null, _mxdmn: -0.3, _pnn50: -20, _amo50: -40 })), [null, null, null]);
       }
 
+      /* …and for Mode and the band powers. A negative VLF halved both normalised shares. */
+      var bpHead = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,Mode,Total power,LF,HF,VLF';
+      var bpRow = function (cells) {
+        var rows = H.parseRows(bpHead + '\n2026-06-04,07:00:00,60,1000,62,45,' + cells + '\n');
+        H.derive(rows);
+        return rows[0];
+      };
+      var powers = function (r) {
+        return r && [r._mode, r._totalPow, r._lf, r._hf, r._vlf];
+      };
+      var none5 = [null, null, null, null, null];
+      T.eq('a negative Mode and negative band powers are absent from a table', powers(bpRow('-1,-3000,-800,-1200,-1000')), none5);
+      T.eq('CONTROL · a 0 of each stays 0', powers(bpRow('0,0,0,0,0')), [0, 0, 0, 0, 0]);
+      var negVlf = bpRow('1,3000,800,1200,-1000');
+      T.ok(
+        'a negative VLF gives no VLF share, no HF n.u. and no LF n.u.',
+        ![negVlf.d_vlf_pct, negVlf.d_hfnu, negVlf.d_lfnu].some(Number.isFinite),
+        [negVlf.d_vlf_pct, negVlf.d_hfnu, negVlf.d_lfnu].join(' / ')
+      );
+      T.eq('…and LF/HF stays, because its two bands were read', negVlf.d_lfhf, 800 / 1200);
+      var posVlf = bpRow('1,3000,800,1200,1000');
+      T.eq('CONTROL · a VLF of 1000 gives an HF n.u. of 60 % and an LF n.u. of 40 %', [Math.round(posVlf.d_hfnu), Math.round(posVlf.d_lfnu)], [60, 40]);
+      var bpExport = H.rowFromNodeExport({
+        schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+        recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0) },
+        hrv: { time: { hr: 60, meanRR: 1000, sdnn: 62, rmssd: 45, mode: -1 }, frequency: { totalPower: -3000, lf: -800, hf: -1200, vlf: -1000 } }
+      });
+      T.eq('…absent from a node export too', powers(bpExport), none5);
+      if (H._bare && H._bare._rowFromSeed) {
+        T.eq('…and absent from a stored row', powers(H._bare._rowFromSeed({ tMs: D0, offsetMin: null, _mode: -1, _totalPow: -3000, _lf: -800, _hf: -1200, _vlf: -1000 })), none5);
+      }
+
       /* 6 · S2 — a partial stage block */
       function viaStage(stage) {
         return H.rowFromNodeExport({
