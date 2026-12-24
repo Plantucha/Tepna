@@ -479,7 +479,7 @@ def test_polar_recordings_rejects_a_non_polar_address(tmp_path):
     app, *_ = _mk(tmp_path, devices=[RING])
 
     async def go(c):
-        r = await c.post("/api/polar/recordings", params={"address": RING["address"]})
+        r = await c.post("/api/polar/recordings", json={"address": RING["address"]})
         return r.status, await r.json()
 
     status, body = _serve(app, go)

@@ -982,7 +982,10 @@ def make_app(
     # was missed or a card that was swapped. It enforces the SAME streaming interlock as the poller —
     # a manual button is not a reason to put a 2.4 GHz transmitter next to a recording sensor
     # (measured 2026-07-26: 5-7 dB and 17 reconnects across three sensors during a pull).
-    _cpap_busy = {"running": False}
+    #
+    # ONE READER OF THE CARD, IN BOTH DIRECTIONS (`cpap_harvest.claim_card`). The two pulls share one
+    # radio and each tears the association down when it ends. The scheduled harvest waits for this one;
+    # this one answers 409 while the other holds the card.
 
     async def cpap_pull(req):
         import cpap_harvest
@@ -990,8 +993,6 @@ def make_app(
         ccfg = cfg.get("cpap") or {}
         if not ccfg.get("enabled"):
             return web.json_response({"ok": False, "error": "cpap harvest is disabled in config"}, status=400)
-        if _cpap_busy["running"]:
-            return web.json_response({"ok": False, "error": "a pull is already running"}, status=409)
         body = await _body(req)
         if body is BAD_BODY:
             return _bad_body_response()
@@ -1063,7 +1064,16 @@ def make_app(
             r["ok"] = r["state"] in ("ok", "partial")
             return r
 
-        _cpap_busy["running"] = True
+        # CHECK AND CLAIM IN ONE STEP, after the last `await` of the checks: a flag that was read before
+        # the body arrived let two requests pass together.
+        held = cpap_harvest.claim_card(cpap_harvest.CARD_MANUAL)
+        if held is not None:
+            return web.json_response({"ok": False, "error": f"{held} already reads the card"}, status=409)
+        # PUBLISHED, because `daemon_post` and the deploy script read this word before they end the daemon.
+        # The other keys stay. The old word comes back in the `finally`, or the result replaces it.
+        st = status.setdefault("cpap", {})
+        state_before = st.get("state")
+        st["state"] = "running"
         # ONE RADIO, ONE ASSOCIATION — same handover as the nightly loop in capture.py, INCLUDING the
         # "already reachable ⇒ associate nothing" rule. A card in station mode is reached over the
         # existing network, so the harvest never touches the radio and the uplink must not be dropped:
@@ -1086,13 +1096,22 @@ def make_app(
         except Exception as e:  # noqa: BLE001 — a manual pull must never 500 the monitor
             return web.json_response({"ok": False, "error": f"{type(e).__name__}: {e}"}, status=500)
         finally:
-            _cpap_busy["running"] = False
             # In the `finally` so it runs on the exception path too — that early `return` is exactly
             # the door through which a suspended uplink would otherwise never be restored.
-            if uplink_suspended is not None:
-                _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended, harvest_ok)
-                _log.info("cpap/pull: %s", rwhy)
-        st = status.setdefault("cpap", {})
+            try:
+                if uplink_suspended is not None:
+                    _, rwhy = await wifi_uplink.resume_after_harvest(root, uplink_suspended, harvest_ok)
+                    _log.info("cpap/pull: %s", rwhy)
+            finally:
+                # LAST, because the resume uses the same radio. `st` is read again: a restart of the
+                # poller replaces the block, and its new word must not be overwritten.
+                st = status.setdefault("cpap", {})
+                if st.get("state") == "running":
+                    if state_before is None:
+                        st.pop("state")
+                    else:
+                        st["state"] = state_before
+                cpap_harvest.release_card(cpap_harvest.CARD_MANUAL)
         st.update(
             state=res.get("state") or "error",
             **{
@@ -2611,7 +2630,7 @@ def make_app(
             status=409,
         )
 
-    def _timesync_worn(only_name=None):
+    def _worn_names(only_name=None):
         """On-body names, from SERVER state. The predicate is `telemetry.on_body` via
         `cpap_harvest.blocking_devices`, never `connected` — a docked sensor is connected and idle, and
         warning on that is the false positive that trains an operator to always force."""
@@ -2643,7 +2662,7 @@ def make_app(
         if not sync_time:
             return web.json_response({"ok": False, "error": "time sync unavailable"}, status=400)
         if not body.get("force"):
-            worn = _timesync_worn(only_name=dev.get("name"))
+            worn = _worn_names(only_name=dev.get("name"))
             if worn:
                 return _timesync_refuse(worn, "this device")
         try:
@@ -2663,7 +2682,7 @@ def make_app(
         if body is BAD_BODY:
             return _bad_body_response()
         if not body.get("force"):
-            worn = _timesync_worn()
+            worn = _worn_names()
             if worn:
                 return _timesync_refuse(worn, "host + devices")
         out = {"host": None, "devices": []}
@@ -2692,10 +2711,42 @@ def make_app(
             out["devices"].append(r)
         return web.json_response(out)
 
+    def _polar_refuse(dev, body):
+        """409 with the names while this Polar is on a body, or None when the request can go on.
+
+        Each PS-FTP operation goes through `_polar_run`, which pauses the live capture of the device, so a
+        look at its memory put a gap in the recording of a person who wore it. `force:true` is an explicit
+        act, not a bypass: a start of the H10 memory on a worn strap is a normal use."""
+        if body.get("force"):
+            return None
+        worn = _worn_names(only_name=dev.get("name"))
+        if not worn:
+            return None
+        return web.json_response(
+            {
+                "ok": False,
+                "worn": worn,
+                "error": f"refusing to pause {', '.join(worn)} — it is recording on-body, and this request "
+                "pauses its live capture. Re-send with force:true if you mean it.",
+            },
+            status=409,
+        )
+
     async def polar_recordings(req):
-        address = req.query.get("address", "")
-        if not _polar_dev(address):
+        """POST /api/polar/recordings {address, force?} — list the device's onboard recordings.
+
+        A POST, because it pauses the live capture: as a GET it passed the token check of `_auth`, and any
+        page load or link preview could stop a recording."""
+        body = await _body(req)
+        if body is BAD_BODY:
+            return _bad_body_response()
+        address = body.get("address", "")
+        dev = _polar_dev(address)
+        if not dev:
             return web.json_response({"ok": False, "error": "unknown or non-Polar address"}, status=400)
+        refused = _polar_refuse(dev, body)
+        if refused is not None:
+            return refused
         try:
             recs, listing = await _polar_run(address, lambda: polar_psftp.list_recordings_ex(address))
             # §∅ `ok` KEEPS ITS TRANSPORT MEANING and `complete` carries the population. A cut walk
@@ -2720,6 +2771,9 @@ def make_app(
         dev = _polar_dev(address)
         if not dev or not session.startswith("/"):
             return web.json_response({"ok": False, "error": "bad address or session path"}, status=400)
+        refused = _polar_refuse(dev, body)
+        if refused is not None:
+            return refused
         dev_id = dev.get("device_id") or address.replace(":", "")[-8:]
         out_dir = os.path.join(
             cfg.get("root", "/srv/tepna"),
@@ -2768,7 +2822,7 @@ def make_app(
             return web.json_response({"ok": False, "error": f"{type(e).__name__}: {e}"}, status=502)
 
     async def polar_recording(req):
-        """POST /api/polar/recording {address, action: status|start|stop, sample_type?: rr|hr}.
+        """POST /api/polar/recording {address, action: status|start|stop, sample_type?: rr|hr, force?}.
 
         The H10 ONBOARD-recording control (POLAR-ONBOARD-BACKUP §6 Q1 / FOLLOWUPS §4) — through
         `_polar_run`, so the op owns the device's single BLE link instead of racing run_polar; the
@@ -2781,13 +2835,17 @@ def make_app(
         if body is BAD_BODY:
             return _bad_body_response()
         address, action = body.get("address", ""), body.get("action", "")
-        if not _polar_dev(address):
+        dev = _polar_dev(address)
+        if not dev:
             return web.json_response({"ok": False, "error": "unknown or non-Polar address"}, status=400)
         if action not in ("status", "start", "stop"):
             return web.json_response({"ok": False, "error": "action must be status|start|stop"}, status=400)
         st_word = body.get("sample_type", "rr")
         if st_word not in ("rr", "hr"):
             return web.json_response({"ok": False, "error": "sample_type must be rr|hr"}, status=400)
+        refused = _polar_refuse(dev, body)
+        if refused is not None:
+            return refused
         st = polar_psftp.SAMPLE_TYPE_RR_INTERVAL if st_word == "rr" else polar_psftp.SAMPLE_TYPE_HEART_RATE
         try:
             out = await _polar_run(address, lambda: polar_psftp.recording_control(address, action, sample_type=st))
