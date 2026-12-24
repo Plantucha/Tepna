@@ -67090,6 +67090,10 @@
         T.eq('CONTROL · hours away from the edge keep their rounding', PF.hoursText(5000), '1.4 h');
         T.eq('CONTROL · ...and above it too', PF.hoursText(6670), '1.9 h');
         const ppgApp = (env.sources || {})['ppgdex-app.js'] || '';
+        // Tern #23140 · the cell runs as the page has it, on a null CV and on a number.
+        const cvCell = (/<td class="mono">\$\{(st\.cv[^}]*)\}(%?)<\/td>/.exec(ppgApp) || []).slice(1);
+        const cvText = (v) => (cvCell.length ? String(new Function('st', 'return ' + cvCell[0])({ cv: v })) + cvCell[1] : 'no cell');
+        T.eq('the CV cell of the cross-night table prints a dash for a null CV', [cvText(null), cvText(17.5)], ['—', '17.5%']);
         if (!ppgApp) T.skip('the two page call sites read the edge rule', 'ppgdex-app.js source not wired in this lane');
         else {
           T.ok('the Duration row of the table prints durMinText, not the rounded durMin', /\['Duration', window\.PPGProfile\.durMinText\(r\), 'min'/.test(ppgApp));
