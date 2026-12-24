@@ -80147,15 +80147,23 @@
         real = Float64Array.from(x);
       real.fill(NaN, 60 * SPE + 10, 60 * SPE + 10 + FS);
       real.fill(3200, 90 * SPE + 10, 90 * SPE + 10 + CLIP);
-      var kept = run(real, { clockSeams: [{ firstSample: 50 * SPE + 10, reason: 'clock-seam' }] }, true);
+      var kept = run(real, { range: { lo: null, hi: null }, clockSeams: [{ firstSample: 50 * SPE + 10, reason: 'clock-seam' }] }, true); // `railRangeOf` answers this when no rail is known
       T.eq('the page refuses a clock seam and a hole of one second, each with its reason', reason(kept, 50) + ' ' + reason(kept, 60), 'clock-seam partial-hole');
       T.eq('…and a short clip with no known rail refuses nothing', reason(kept, 90), 'none');
       T.ok('…and the stager reads the samples of all three as they are', kept.seen === real, 'the stager got a copy');
       T.eq('…and the mains share of the seam epoch is still read off the real signal', typeof kept.res.hypnogram[50].mainsShare, 'number');
 
-      /* Tern #23575 · with a known rail, the clip alone is absent. The band is 0.1 % of the range, 6.4 here. */
-      var y = Float64Array.from(real),
+      /* Tern #23575 and #23630 · with a known rail, the clip alone is absent, in each epoch. The band is 0.1 % of
+         the range, 6.4 here. The night ends with a part of an epoch. */
+      var RANGE = { lo: -3200, hi: 3200 },
+        y = new Float64Array(x.length + 100),
         k;
+      y.set(real);
+      for (k = x.length; k < y.length; k++) y[k] = 20 * Math.sin(k * k);
+      y[y.length - 1] = 3200;
+      y.fill(3200, 90 * SPE + 10, 90 * SPE + 10 + 2 * FS); // long enough for a held run too, and all of it at the rail
+      y.fill(3200, 60 * SPE + 1000, 60 * SPE + 1000 + CLIP); // a clip in the epoch that has a hole
+      y.fill(3200, 130 * SPE + 10, 130 * SPE + 13); // a clip too short for a rail run
       for (k = 70 * SPE; k < 71 * SPE; k++) y[k] = 200 * Math.sin((2 * Math.PI * 50 * k) / FS) + Math.sin(k * k);
       y.fill(500, 80 * SPE + 10, 80 * SPE + 10 + 2 * FS); // a held level away from the rail
       y.fill(3200, 100 * SPE + 10, 100 * SPE + 10 + CLIP);
@@ -80167,16 +80175,16 @@
       y.fill(3200, 120 * SPE + 10, 120 * SPE + 10 + CLIP);
       y.fill(500, 120 * SPE + 1000, 120 * SPE + 1000 + 2 * FS);
       var src = Float64Array.from(y),
-        mix = run(y, { range: { lo: -3200, hi: 3200 }, clockSeams: [{ firstSample: 70 * SPE + 10, reason: 'clock-seam' }] }, true),
-        want = { 60: FS, 70: SPE, 80: SPE, 90: CLIP, 100: CLIP + 2, 110: SPE, 120: SPE };
+        mix = run(y, { range: RANGE, clockSeams: [{ firstSample: 70 * SPE + 10, reason: 'clock-seam' }] }, true),
+        want = { 60: FS + CLIP, 70: SPE, 80: SPE, 90: 2 * FS, 100: CLIP + 2, 101: 1, 110: SPE, 120: SPE, 130: 3 };
       T.eq(
-        'the page names each fault: a hole, a tone inside a seam, a held run, a clip, a clip, all rail, a clip with a held run',
+        'the page names each fault: a hole, a tone inside a seam, a held run, a clip, a clip, one rail sample, all rail, a clip with a held run, a short clip',
         Object.keys(want)
           .map(function (e) {
             return reason(mix, e);
           })
           .join(' '),
-        'partial-hole clock-seam flat-run rail-run rail-run rail-run rail-run'
+        'partial-hole clock-seam flat-run rail-run rail-run none rail-run rail-run none'
       );
       T.eq(
         '∅ the stager lacks each false sample and no other: a full epoch of tone, of held run and of rail, and the clip alone beside real signal',
@@ -80195,6 +80203,9 @@
       }
       T.eq('…each sample that it reads is the measured one, and the array of the caller is not written', moved + ' ' + wrote, '0 0');
       T.eq('…and the clip is what left, while a sample outside the band stays', Number.isNaN(mix.seen[90 * SPE + 10]) + ' ' + mix.seen[100 * SPE + 1200], 'true 3193');
+
+      T.eq('…and a rail sample after the last full epoch leaves too', Number.isNaN(mix.seen[y.length - 1]) + ' ' + Number.isNaN(mix.seen[y.length - 2]), 'true false');
+      T.ok('…and a night with a known rail and no sample near it hands over the array it was given', run(x, { range: RANGE }, true).seen === x, 'the stager got a copy');
 
       var whole = Int16Array.from(x, function (v) {
         return Math.round(v * 10);

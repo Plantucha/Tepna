@@ -998,19 +998,30 @@
      the samples that a hole leaves and the samples on each side of a seam are real signal, and the model
      was fitted on nights that hold such epochs. So the mains share is asked beside the reason: a seam
      names the epoch first and must not hide a line tone.
-     A RAIL RUN IS THE THIRD CASE (Tern #23575): the clip is a false signal and the rest of the epoch is real.
-     Each sample near a known rail becomes absent and the others stay, as in the prepared set of the fit
-     (stage-lab `prep72.py`, 72.2d: within 0.1 % of the physical range). A held run away from the rail in the
-     same epoch still makes the whole epoch absent.
-     A night with no false epoch gives back the array it was given, so its bytes cannot move. The
+     A SAMPLE NEAR A KNOWN RAIL IS FALSE IN EVERY EPOCH (Tern #23575 and #23630), and the samples beside it
+     are real. So the clip alone becomes absent, also in an epoch with a hole and also when the clip is too
+     short to refuse the epoch. This is the rule of the prepared set of the fit (stage-lab `prep72.py`,
+     72.2d: within 0.1 % of the physical range, over the whole record). A rail-run epoch that also has a
+     held run away from the rail is absent in full.
+     `railRangeOf` answers `lo: null, hi: null` when no rail is known, and `v <= null` compares with 0. So the
+     range is read through `_rangeOf`, or each negative sample would leave.
+     A night with no false sample gives back the array it was given, so its bytes cannot move. The
      caller's array is never written: the bands, the spindles and the trend read it. */
   var FALSE_SIGNAL = { 'flat-signal': 1, 'flat-run': 1 };
   var RAIL_BAND = 0.001;
   function withoutFalse(sig, refusals, spe, fs, range) {
     var out = null,
-      band = range ? RAIL_BAND * (range.hi - range.lo) : 0;
+      rail = range ? _rangeOf(range.lo, range.hi) : null,
+      band = rail ? RAIL_BAND * (rail.hi - rail.lo) : 0;
+    /* An integer array cannot hold NaN and would store 0, so a typed array is copied to 64-bit floats, which
+       hold each of its values exactly. A plain list keeps its own entries: the same copy would turn a
+       null into 0. */
+    function copy() {
+      if (!out) out = Array.isArray(sig) ? sig.slice() : Float64Array.from(sig);
+      return out;
+    }
     function nearRail(v) {
-      return v <= range.lo + band || v >= range.hi - band;
+      return v <= rail.lo + band || v >= rail.hi - band;
     }
     function heldOffRail(from, to) {
       var held = [];
@@ -1024,16 +1035,10 @@
       var r = refusals[e],
         from = e * spe,
         to = from + spe,
-        rail = r.reason === 'rail-run';
-      if (!rail && !FALSE_SIGNAL[r.reason] && !(r.mainsShare != null && r.mainsShare >= MAINS_REFUSE_SHARE)) continue;
-      /* An integer array cannot hold NaN and would store 0, so a typed array is copied to 64-bit floats, which
-         hold each of its values exactly. A plain list keeps its own entries: the same copy would turn a
-         null into 0. */
-      if (!out) out = Array.isArray(sig) ? sig.slice() : Float64Array.from(sig);
-      if (rail && !heldOffRail(from, to)) {
-        for (var i = from; i < to; i++) if (nearRail(sig[i])) out[i] = NaN;
-      } else out.fill(NaN, from, to);
+        tone = r.mainsShare != null && r.mainsShare >= MAINS_REFUSE_SHARE;
+      if (FALSE_SIGNAL[r.reason] || tone || (r.reason === 'rail-run' && heldOffRail(from, to))) copy().fill(NaN, from, to);
     }
+    if (rail) for (var i = 0; i < sig.length; i++) if (nearRail(sig[i])) copy()[i] = NaN;
     return out || sig;
   }
 
