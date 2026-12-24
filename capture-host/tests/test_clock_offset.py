@@ -286,6 +286,21 @@ def test_the_floor_is_the_resolvability_one_not_the_correction_one():
     assert co.estimate(_plant(400.0, 20.0, n=3000, span=3700.0))["skew_quotable"] is True
 
 
+def test_a_rate_that_the_two_estimators_do_not_agree_on_is_NOT_quotable():
+    """The span alone says that a rate is resolvable, not that it is the clock's. One early last point
+    tilts the envelope by 17 ppm over 8 h and a 2 s step tilts it by 139, and the offsets disagree in
+    both. The rate stays readable as `slope_ppm`; only the flag refuses."""
+    clean = _plant(100.0, 20.0, jitter_ms=5.0)
+    assert co.estimate(clean)["skew_quotable"] is True
+    early = clean[:-1] + [(clean[-1][0], clean[-1][1] - 500.0)]
+    step = [(t, d + (2000.0 if i >= len(clean) // 2 else 0.0)) for i, (t, d) in enumerate(clean)]
+    for pts, wrong_by in ((early, 17.4), (step, 139.0)):
+        r = co.estimate(pts)
+        assert r["span_sec"] >= co.SPAN_MIN_SEC and r["certified"] is False, r
+        assert abs(r["slope_ppm"] - 20.0) == pytest.approx(wrong_by, abs=1.0), r
+        assert r["skew_quotable"] is False, r
+
+
 # ─── the pieces, directly ───────────────────────────────────────────────────────────────────────
 
 
