@@ -38811,9 +38811,9 @@
       }
       // the same rows, where the host clock steps back by `ms` after 150 s
       function stepBack(text, ms) {
-        return text.replace(/^(\d{4}-[^;]+);/gm, function (row, stamp) {
-          var t = Date.parse(stamp + 'Z');
-          return t < T0 + 150 * SEC ? row : new Date(t - ms).toISOString().slice(0, 23) + ';';
+        return text.replace(/^\d{4}-[^;]+;(\d+);/gm, function (row, ns) {
+          var t = T0 + Number(ns) / 1e6;
+          return t < T0 + 150 * SEC ? row : new Date(t - ms).toISOString().slice(0, 23) + ';' + ns + ';';
         });
       }
       var tallest = [];

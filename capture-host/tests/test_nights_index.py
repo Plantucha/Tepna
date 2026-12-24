@@ -3477,6 +3477,33 @@ def test_the_breathing_rate_column_does_not_count_a_signal_that_the_page_cannot_
     assert ni.night_entry(root, day)["Breathing rate"] is False
 
 
+def _breathing_rows(tmp_path):
+    """The rows of one night that starts with the ring, with both files of the card."""
+    card = os.path.join(str(tmp_path), "captures", "cpap", "DATALOG", "20261009")
+    _w(os.path.join(card, "20261009_220000_BRP.edf"), "x")
+    _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
+    rows = ni.index_nights(str(tmp_path), budget_s=None)
+    assert len(rows) == 1, [r.get("recording_start") for r in rows]
+    return rows[0]
+
+
+def test_the_breathing_rate_column_sees_a_signal_in_the_NEXT_folder(tmp_path):
+    """The strap starts after midnight, so its file is in the folder of the morning. Without the scope of the
+    recording the column reads no signal."""
+    c = os.path.join(str(tmp_path), "captures")
+    _put(c, "2026-10-09", "Wellue_O2Ring-S_SN02_20261009210000_SPO2.csv", ISO_ROWS, "20261010030000")
+    _put(c, "2026-10-10", "Polar_H10_02849638_20261010011500_ACC.txt", ISO_ROWS, "20261010060000")
+    assert _breathing_rows(tmp_path)["Breathing rate"] is True
+
+
+def test_the_breathing_rate_column_does_NOT_count_an_EMPTY_signal_of_the_same_night(tmp_path):
+    """The Verity connected and stored no row. The stamps of the recording leave its empty file out."""
+    c = os.path.join(str(tmp_path), "captures")
+    _put(c, "2026-10-09", "Wellue_O2Ring-S_SN02_20261009210000_SPO2.csv", ISO_ROWS, "20261009233000")
+    _w(os.path.join(c, "2026-10-09", "Polar_VeritySense_A1B2_20261009220000_PPG.txt"), "")
+    assert _breathing_rows(tmp_path)["Breathing rate"] is False
+
+
 # ── two requests, two threads (Dipper U21-2) ────────────────────────────────────────────────────────────
 
 
