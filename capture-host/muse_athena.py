@@ -21,7 +21,7 @@
 
 from __future__ import annotations
 import json as _json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 SERVICE = "0000fe8d-0000-1000-8000-00805f9b34fb"  # brief §6.2
 CONTROL_CHAR = "273e0001-4c4d-454d-96be-f03bac821358"  # write-without-response + notify: commands and JSON replies
@@ -309,18 +309,68 @@ def frame_counter(pkt: bytes) -> int | None:
     return pkt[1]
 
 
+def packet_seq(pkt: Packet) -> int:
+    """The 16-bit packet counter: +1 modulo 65536 from one packet to the next (brief §4, unit `musehdr`)."""
+    return pkt.counter + 256 * pkt.header[0]
+
+
+def header_folds(pkt: Packet) -> int:
+    """The device Unix time of the packet header, in units of 2^28 ns. It is 0 when the header has none,
+    and it can be STALE in the first packets of a stream."""
+    return int.from_bytes(pkt.header[1:6], "little")
+
+
+EEG_RECORD_NS = 78_125 * NS_PER_TICK  # one EEG record, 128 a second (brief §2.4)
+INDEX_CYCLE = 256  # records after which the per-tag index repeats
+# Past one index cycle a counted loss must also sit this close to the host gap. `eegdex-dsp.js` reads the
+# same header with the same bound (MUSE_GAP_HOST_TOL_NS).
+HOST_TOL_NS = 10_000_000_000
+
+
+@dataclass(frozen=True)
+class _EegMark:
+    """One EEG record on every clock that `TickClock` compares."""
+
+    index: int
+    header_ns: int  # header time + tick: the whole device time, folds included
+    clock_ns: int  # what TickClock gave this record
+    host_s: float  # arrival on the host's monotonic clock
+
+
+def _folds_lost(a: _EegMark, b: _EegMark) -> int:
+    """The ns that the folded tick lost between two EEG records, or 0 when the header step has no witness.
+
+    The header alone is no proof. On 22 recordings, 31 of the 40 header steps of 0.134 s or more had no
+    packet loss behind them, and most sat in the stale first packets of a stream (board #8326). So the
+    record index must confirm the step, and the host clock too when the step is longer than one index
+    cycle. A packet that the link delivers late steps BACK by its true age under the same rule."""
+    step = b.header_ns - a.header_ns
+    records = round(step / EEG_RECORD_NS)
+    if (records - 1 - lost_between(a.index, b.index)) % INDEX_CYCLE:
+        return 0
+    if abs(records) > INDEX_CYCLE and abs((b.host_s - a.host_s) * 1e9 - step) > HOST_TOL_NS:
+        return 0
+    return step - (b.clock_ns - a.clock_ns)
+
+
 class TickClock:
     """The device tick unwrapped into a running device time in nanoseconds.
 
     The tick field folds at 2^28 ns, so the clock works in ns, where the modulus is an exact integer.
-    Each step is read as a SIGNED step of less than half the modulus (0.134 s). A record a little older
-    than the last read steps back a little and never forward by a whole fold. A packet can carry a tick
-    one fold above the modulus, and the signed step absorbs it. A real silence longer than 0.134 s
-    aliases by a multiple of 0.268 s. The host stamp beside each row still carries the true gap, and
-    the seam sidecar compares the two clocks."""
+    `feed` reads each step as a SIGNED step of less than half the modulus (0.134 s). A record a little
+    older than the last read steps back a little and never forward by a whole fold. A packet can carry a
+    tick one fold above the modulus, and the signed step absorbs it.
+
+    A silence longer than 0.134 s loses whole folds of 0.268 s in that reading. `packet` puts them back
+    from the header time, after a break in the packet counter and only when `_folds_lost` finds a witness.
+    With no witness the clock keeps the signed step. A break in packets with no EEG record stays open until
+    the next EEG record."""
 
     def __init__(self) -> None:
         self.ns_now: int | None = None
+        self._seq: int | None = None
+        self._broken = False  # the packet counter broke since the last EEG record
+        self._eeg: _EegMark | None = None
 
     def feed(self, tick: int) -> int:
         """The unwrapped device time of `tick` in ns, exact to within the 100 ns of one tick."""
@@ -334,9 +384,26 @@ class TickClock:
             self.ns_now += step
         return self.ns_now
 
-    def ns(self, tick: int) -> int:
-        """The same read as `feed`, under the name the recorder calls."""
-        return self.feed(tick)
+    def packet(self, pkt: Packet, host_s: float) -> list[int]:
+        """The device time in ns of each record of `pkt`, in order. Call it once per packet."""
+        seq = packet_seq(pkt)
+        if self._seq is not None and seq != (self._seq + 1) % 65536:
+            self._broken = True
+        self._seq = seq
+        times = [self.feed(r.tick) for r in pkt.records]
+        base = header_folds(pkt) * WRAP_NS
+        marks = [
+            _EegMark(r.index, base + signed_tick(r.tick) * NS_PER_TICK, t, host_s)
+            for r, t in zip(pkt.records, times, strict=True)
+            if r.tag == TAG_EEG
+        ]
+        if not marks:
+            return times
+        lost = _folds_lost(self._eeg, marks[0]) if self._broken and self._eeg is not None else 0
+        self._broken = False
+        self.ns_now = times[-1] + lost
+        self._eeg = replace(marks[-1], clock_ns=marks[-1].clock_ns + lost)
+        return [t + lost for t in times]
 
 
 # ── The control channel (brief §6.3) ──────────────────────────────────────────────────────────────
@@ -395,11 +462,53 @@ def preset_name(ps: object) -> str | None:
     return f"p{ps:x}"
 
 
+# The longest reply measured is the `v6` reply, near 140 characters (brief §6.3).
+REPLY_MAX = 512
+
+
+def _scan_replies(text: str) -> tuple[list, str, bool]:
+    """(whole replies, the text of the reply still open, whether that open reply is torn).
+
+    A brace inside a JSON string is text. An open reply is TORN, so a fragment of it was lost, when it is
+    longer than REPLY_MAX, or when a `{` stands where JSON allows none: inside an object a `{` can only
+    follow a colon, a comma or a bracket, so any other one opens the next reply."""
+    out: list = []
+    depth = start = 0
+    in_text = escaped = False
+    prev = ""  # the last character that is not a space
+    for i, ch in enumerate(text):
+        if in_text:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_text = False
+        elif depth == 0:
+            if ch == "{":
+                start, depth = i, 1
+        elif ch == '"':
+            in_text = True
+        elif ch == "{":
+            if prev not in ":,[":
+                return out, text[start:], True
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                out.append(_reply(text[start : i + 1]))
+        if not ch.isspace():
+            prev = ch
+    rest = text[start:] if depth else ""
+    return out, rest, len(rest) > REPLY_MAX
+
+
 class ControlReplies:
     """Joins the fragments of the control channel into whole JSON replies.
 
     A fragment is [n][n bytes of text]; a reply is complete when its braces balance. Text that does not
-    parse is returned as a string, so a reply is never lost and never invented."""
+    parse is returned as a string. A torn reply is dropped, and the text after its first brace is read
+    again, so the whole replies behind it come out. An object nested in a torn reply can come out too."""
 
     def __init__(self) -> None:
         self._buf = ""
@@ -408,21 +517,11 @@ class ControlReplies:
         if not frag:
             return []
         self._buf += frag[1 : 1 + frag[0]].decode("ascii", errors="replace")  # the slice stops at the end
-        out: list = []
-        depth = 0
-        # `opened` (where the reply now open began) is bound at the first `{`: until then `depth` is 0,
-        # so neither read of it below can run first.
-        for i, ch in enumerate(self._buf):
-            if ch == "{":
-                if depth == 0:
-                    opened = i
-                depth += 1
-            elif ch == "}" and depth > 0:
-                depth -= 1
-                if depth == 0:
-                    out.append(_reply(self._buf[opened : i + 1]))
         # An open reply waits for its next fragment; text outside any reply is dropped.
-        self._buf = self._buf[opened:] if depth else ""
+        out, self._buf, torn = _scan_replies(self._buf)
+        while torn:  # each pass drops the first brace, so the text gets shorter
+            more, self._buf, torn = _scan_replies(self._buf[1:])
+            out += more
         return out
 
 

@@ -6215,9 +6215,9 @@ async def run_muse_athena(dev: dict, root: str):
                     n_rec = None
                     if pkt is not None:
                         n_rec = len(pkt.records)
-                        # One clock read per record, in order: TickClock unwraps by the step from the
-                        # previous read, so each record's tick is fed exactly once.
-                        rec_ns = [clock.ns(r.tick) for r in pkt.records]
+                        # One call per packet: TickClock feeds each record's tick once, in order, and
+                        # reads the header time after a break in the packet counter.
+                        rec_ns = clock.packet(pkt, mono)
                         first_ns, last_ns = rec_ns[0], rec_ns[-1]
                         for r, r_ns in zip(pkt.records, rec_ns, strict=True):
                             gauge = muse_athena.gauge(r)
