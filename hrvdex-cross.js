@@ -517,7 +517,7 @@
         }
         dropped.n++;
         const why = out || (m.id === 'hrRest' && r && _v(r._hr) != null ? 'not-at-rest' : 'no-value');
-        dropped.byReason[why] = (dropped.byReason[why] || 0) + 1;
+        dropped.byReason[why] = (dropped.byReason[why] || 0) + 1; // absence-ok: a tally starts at 0
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
         dropped.dates.push(_hrvFmtDateUTC(t));

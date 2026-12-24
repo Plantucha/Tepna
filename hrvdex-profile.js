@@ -289,7 +289,7 @@ function getProfile() {
          drew the "VO₂ Ground Truth" line and the delta against itself (board #23031, item 2). */
       vo2gt: Math.max(0, n(man.vo2, 0)),
       hrmax_manual: n(man.hrMax, 0) > 0 ? n(man.hrMax, 0) : 0,
-      hrrest_entered: Math.max(0, n(man.hrRest, 0)),
+      hrrest_entered: n(man.hrRest, 0) > 0 ? n(man.hrRest, 0) : null,
       hrrest_manual: detOr0('hrRest'),
       elev: p.elevation != null && isFinite(n(p.elevation, NaN)) ? n(p.elevation, 0) : null // §∅ — absent ≠ sea level
     };
@@ -316,7 +316,7 @@ function getProfile() {
     dbpKnown: parseFloat(document.getElementById('prof_dbp')?.value) > 0,
     vo2gt: parseFloat(document.getElementById('prof_vo2gt')?.value) || 0,
     hrmax_manual: parseFloat(document.getElementById('prof_hrmax')?.value) || 0,
-    hrrest_entered: parseFloat(document.getElementById('prof_hrrest')?.value) || 0,
+    hrrest_entered: parseFloat(document.getElementById('prof_hrrest')?.value) || null,
     hrrest_manual: parseFloat(document.getElementById('prof_hrrest')?.value) || 0,
     /* §∅ — 0 m IS A LEGAL ELEVATION, so `|| 0` writes a sea-level MEASUREMENT for an empty field and
        no consumer can tell the two apart. The DXP arm above already answers `null` here, and the two
