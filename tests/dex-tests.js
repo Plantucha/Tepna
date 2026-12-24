@@ -89328,6 +89328,98 @@
        strong readiness score: no surface read the shape flag of the DSP, and nothing read the
        perfusion index. Every twin here is synthetic: 175 s of a 125 Hz
        single-channel pleth. */
+    /* Board #22887 · A RECORD WITH NO PULSE CONTACT PUBLISHES NO SPECTRUM AND NO BREATHING RATE. Tern
+       read 13.62 br/min from 20 min of made-up noise: the rate and the rMSSD were refused, and the
+       frequency block still spoke. Each record here is made up: noise with no pulse at 20 and at
+       70 min, and a pulse with a swing at 15 per min as the control. */
+    group('PpgDex — no pulse contact gives no spectrum and no breathing rate (#22887)', 'ppgdex-dsp · no-pulse-contact · spectral · export-boundary', function (T) {
+      var P = env.PPGDSP;
+      if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function' || typeof P.buildNodeExport !== 'function') {
+        T.skip('PPGDSP.parsePPG + analyze + buildNodeExport reachable', 'not loaded');
+        return;
+      }
+      var FS = 50;
+      function finger(durSec, beats, amp, noise) {
+        var rows = ['Phone timestamp;sensor timestamp [ns];channel 0'],
+          bi = 0,
+          seed = 12345;
+        for (var k = 0; k < durSec * FS; k++) {
+          var tt = k / FS;
+          while (bi + 1 < beats.length && beats[bi + 1] <= tt) bi++;
+          var dt = beats.length && beats[bi] <= tt ? tt - beats[bi] : 9;
+          seed = (seed * 1103515245 + 12345) % 2147483648;
+          var v = 128 + amp * Math.exp(-Math.pow((dt - 0.12) / 0.06, 2)) + (seed / 2147483648 - 0.5) * noise;
+          var ms = k * 20,
+            s = Math.floor(ms / 1000);
+          rows.push(
+            '2031-03-04T' +
+              String(1 + Math.floor(s / 3600)).padStart(2, '0') +
+              ':' +
+              String(Math.floor(s / 60) % 60).padStart(2, '0') +
+              ':' +
+              String(s % 60).padStart(2, '0') +
+              '.' +
+              String(ms % 1000).padStart(3, '0') +
+              ';' +
+              (900351534233872000 + k * 20000000) +
+              ';' +
+              v.toFixed(2)
+          );
+        }
+        return P.analyze(P.parsePPG(rows.join('\n')));
+      }
+      function swing(durSec) {
+        var b = [],
+          tb = 0.5;
+        while (tb < durSec - 1) {
+          b.push(tb);
+          tb += 0.9 + 0.05 * Math.sin(2 * Math.PI * 0.25 * tb); // 0.25 Hz is 15 per min
+        }
+        return b;
+      }
+      var freqOf = function (r) {
+        return P.buildNodeExport(r, { rich: true }).hrv.frequency;
+      };
+      var MEASURED = ['vlf', 'lf', 'hf', 'totalPower', 'lfhf', 'hfRobustLowMotion', 'wholeRecordLf', 'wholeRecordHf', 'wholeRecordLfhf', 'respRate', 'respRateMethod', 'wholeRecordRespRate'];
+      [
+        ['20 min', 1200],
+        ['70 min', 4200]
+      ].forEach(function (c) {
+        var off = finger(c[1], [], 0, 0.1);
+        var f = freqOf(off);
+        var raw = P.epochRespMedian(off.epochs);
+        T.eq(c[0] + ' of noise · the record refuses with no pulse contact', JSON.stringify([off.site, off.hrvRefusal]), '["finger","no-pulse-contact"]');
+        T.ok(c[0] + ' · ANTI-VACUITY · the epochs of the noise hold a rate, so the cut has a value to cut', raw.rate != null && raw.n >= 3, JSON.stringify(raw));
+        T.eq(
+          c[0] + ' · each measured value of the frequency block is null',
+          JSON.stringify(
+            MEASURED.filter(function (k) {
+              return f[k] !== null;
+            })
+          ),
+          '[]'
+        );
+        T.eq(
+          c[0] + ' · the block, the rate and the whole-record rate name the reason',
+          JSON.stringify([f.reason, f.respRateReason, f.wholeRecordRespRateReason]),
+          '["no-pulse-contact","no-pulse-contact","no-pulse-contact"]'
+        );
+        T.eq(c[0] + ' · the two counts of epochs stay beside the null', JSON.stringify([f.respRateEpochs, f.respRateEpochsOf]), JSON.stringify([raw.n, raw.of]));
+        T.ok(c[0] + ' · no note says what an absent rate rests on', !('respRateNote' in f), JSON.stringify(f.respRateNote));
+        T.eq(
+          c[0] + ' · the record holds no spectrum and no band for the page',
+          JSON.stringify([off.freq, off.lfRobust, off.hfRobust, off.vlfRobust, off.tpRobust, off.lfhfRobust, off.hfRobustLowMotion]),
+          '[null,null,null,null,null,null,null]'
+        );
+      });
+      var on = finger(1200, swing(1200), 60, 0.1);
+      var g = freqOf(on);
+      T.eq('CONTROL · a pulse with a swing at 15 per min names no refusal', on.hrvRefusal, null);
+      T.ok('CONTROL · its rate is 15 per min within 0.5', Number.isFinite(g.respRate) && Math.abs(g.respRate - 15) <= 0.5, String(g.respRate));
+      T.ok('CONTROL · its bands and its spectrum stay', Number.isFinite(g.hf) && Number.isFinite(g.wholeRecordHf) && !!on.freq && !('reason' in g), JSON.stringify([g.hf, g.wholeRecordHf, g.reason]));
+      T.eq('CONTROL · 4 of 4 epochs, and the note of few epochs', JSON.stringify([g.respRateEpochs, g.respRateEpochsOf, g.respRateNote]), '[4,4,"rests on few epochs (4 of 4)"]');
+    });
+
     group('PpgDex short finger fragment — the shape test and the no-contact refusal (#18394)', 'ppgdex-dsp · ppgdex-shape · no-pulse-contact', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.parsePPG !== 'function' || typeof P.analyze !== 'function') {
