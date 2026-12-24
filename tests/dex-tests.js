@@ -81093,24 +81093,26 @@
       );
       T.eq('R5 · with no record counts it claims no number', U.reviewLossNote({ truncated: true, numRecords: null, recordsRead: null }), ' · the stored night is truncated');
       T.eq('R5 · a whole night, and one that did not say, add nothing', U.reviewLossNote({ truncated: false }) + U.reviewLossNote({ truncated: null }), '');
-      /* The whole review, over a stub page. The browser lane's own document accepts no stub. */
+      /* The whole review, over stub elements. A browser window accepts no stub document, so the leg covers only
+         `getElementById` with a property of its own, and the leg then runs in each lane. */
       var g = U.renderReview.constructor('return this')(),
-        dsc = Object.getOwnPropertyDescriptor(g, 'document'),
+        made = !g.document,
+        doc = made ? (g.document = {}) : g.document,
+        own = Object.getOwnPropertyDescriptor(doc, 'getElementById'),
         els = {};
-      if (dsc && !dsc.writable && !dsc.set) {
-        T.skip('the review writes the note on a stubbed page', 'Node lane only — the browser runs the render in a window whose document accepts no stub');
-        return;
-      }
-      g.document = {
-        getElementById: function (id) {
+      Object.defineProperty(doc, 'getElementById', {
+        configurable: true,
+        writable: true,
+        value: function (id) {
           return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
         }
-      };
+      });
       try {
         U.renderReview({ ok: true, view: { nEpochs: 2, truncated: true, numRecords: 10, recordsRead: 7, hypnogram: [] } });
       } finally {
-        if (dsc) Object.defineProperty(g, 'document', dsc);
-        else delete g.document;
+        if (made) delete g.document;
+        else if (own) Object.defineProperty(doc, 'getElementById', own);
+        else delete doc.getElementById;
       }
       T.ok('R5 · the status line of the review carries the note', /2 epochs · the stored night is truncated, 3 of 10 records absent$/.test(els.egStatus.textContent), els.egStatus.textContent);
     });
