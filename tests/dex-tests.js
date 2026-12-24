@@ -143633,6 +143633,63 @@
         }),
         ['bad', 'bad', 'warn', 'warn', 'ok', 'ok', 'warn', 'warn', 'bad']
       );
+      /* A VALUE THAT CANNOT EXIST HAS NO BAND (row 2026-12-23-the-cpapdex-tile-colours-have-no-limit-on-their-good-side).
+         `sev` and then `bandOf` had no limit on the good side, so an AHI of -1 and a nadir of 101 read ok. */
+      T.eq(
+        'each band row states the range of its value, and both edges lie inside it',
+        ids.filter(function (id) {
+          var b = R.BANDS[id],
+            v = b.valid,
+            edges = b.range ? b.range.concat(b.warnRange) : [b.good, b.warn];
+          return !(
+            Array.isArray(v) &&
+            v.length === 2 &&
+            v[0] < v[1] &&
+            edges.every(function (e) {
+              return e > v[0] && e < v[1];
+            })
+          );
+        }),
+        []
+      );
+      T.eq(
+        'a value outside its range has no band, on each side',
+        [
+          ['residualAHI', -1],
+          ['residualAHI', -0.01],
+          ['residualAHI', 360.5],
+          ['spo2Nadir', 101],
+          ['spo2Mean', 100.5],
+          ['spo2Nadir', -1],
+          ['usageHours', 24.5],
+          ['usageHours', -0.5],
+          ['compliancePct', 101],
+          ['largeLeakPct', -2],
+          ['medianLeak', -3],
+          ['respRateMedian', -1]
+        ].map(function (a) {
+          return R.bandOf(a[0], a[1]);
+        }),
+        ['neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral']
+      );
+      T.eq(
+        'CONTROL · each end of a range is a value, and it keeps its band',
+        [
+          ['residualAHI', 0],
+          ['residualAHI', 360],
+          ['spo2Nadir', 100],
+          ['spo2Nadir', 0],
+          ['usageHours', 24],
+          ['usageHours', 0],
+          ['compliancePct', 100],
+          ['medianLeak', 0],
+          ['medianLeak', 500]
+        ].map(function (a) {
+          return R.bandOf(a[0], a[1]);
+        }),
+        ['ok', 'bad', 'ok', 'bad', 'ok', 'bad', 'ok', 'ok', 'bad']
+      );
+      T.eq('a value with no band prints as it is, with no grade to keep', [R.fmtBand('residualAHI', -1, 1), R.fmtBand('spo2Nadir', 101, 0)], ['-1.0', '101']);
       T.eq(
         'a printed value stays in the band that it is graded in',
         [
