@@ -589,6 +589,7 @@
     "periodicBreathingPctReasonSet": null,
     "pbMaskOnHours": 6.2,
     "pbSecOffMaskOn": 0,
+    "pbClockReason": null,
     "pbMaskOnSessions": 1,
     "pbObservedHours": 6.2,
     "pbObservedSessions": 1,
@@ -676,6 +677,7 @@
       "spo2Mean": null,
       "desatCount": null,
       "artifactCount": null,
+      "levelChangeCount": null,
       "pulseLane": null,
       "selfGate": null
     }

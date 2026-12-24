@@ -170,7 +170,12 @@
             node: 'CPAPDex',
             conf: 0.8,
             sqi: sqi2,
-            meta: { durSec: Math.round(sp.durSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
+            meta: {
+              durSec: Math.round(sp.durSec),
+              pct: s.metrics ? s.metrics.periodicBreathingPct : null,
+              source: 'device-scored',
+              ...(s.pbClockReason && sp.onsetSec != null ? { clockReason: s.pbClockReason } : {})
+            }
           },
           stPb
         )
@@ -503,6 +508,8 @@
           spo2Mean: o.spo2Mean != null ? o.spo2Mean : null,
           desatCount: o.desatCount != null ? o.desatCount : null,
           artifactCount: o.artifactCount != null ? o.artifactCount : null,
+          // DESAT-SIDES — the events that the two-sides rule removed. `desatCount` is lower by this count.
+          levelChangeCount: o.levelChangeCount != null ? o.levelChangeCount : null,
           /* ∅ A2 — `selfGate: 'active'` was a LITERAL here, so every exported session claimed a
              perfusion self-gate that ran, including a session with no oximetry at all and a
              session whose device wrote no Pulse channel. The node already measures the fact
@@ -770,6 +777,7 @@
         r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
         r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
         r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
+        r(null, 'Level changes', _fmt(oxiS.oximetry.levelChangeCount), '', '—', '', 'Removed from ODI: SpO₂ did not fall into the event and come back out of it');
       }
     } else {
       sec('Oximetry QC Lane (SA2)');

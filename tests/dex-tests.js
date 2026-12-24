@@ -9651,6 +9651,92 @@
       });
     });
 
+    group('DESAT-SIDES · CPAPDex · the copy of the two-sides rule decides as the OxyDex rule does', 'cpapdex-dsp · cpapdex-render · oxydex-dsp · desaturation · baseline', function (T) {
+      var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OL = (_ol && _ol._bare) || _ol;
+      var C = env.CpapDsp || env.CPAPDSP || env.CPAPDex;
+      var CR = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!OL || typeof OL.desatHasTwoSides !== 'function' || !C || typeof C.desatHasTwoSides !== 'function' || typeof C.detectDesats !== 'function') {
+        T.ok('OxyDex and CPAPDex desatHasTwoSides are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* CPAPDex carries neither oxydex-util.js nor oxydex-dsp.js, so it holds a copy of the rule. Row
+         2026-12-23-the-cpapdex-spo2-baseline-follows-a-rise-longer-than-30-s; Tern #22236 D1 and D2. */
+      var N = 7200;
+      var mk = function (f) {
+        var a = [];
+        for (var t = 0; t < N; t++) a.push(f(t) == null ? null : Math.round(f(t)));
+        return a;
+      };
+      var dip = function (t, every, len, depth) {
+        var p = t % every;
+        if (p >= len) return 0;
+        var e = Math.min(p, len - 1 - p);
+        return -depth * Math.min(1, e / 5);
+      };
+      var nights = {
+        'a rise to 99 for 31 s each 10 min': mk(function (t) {
+          return t % 600 < 31 ? 99 : 96;
+        }),
+        'severe dips of 6 for 40 s each 50 s': mk(function (t) {
+          return 96 + dip(t, 50, 40, 6);
+        }),
+        'a slow fall of 3 points in 60 s each 600 s (Tern #22236 D1)': mk(function (t) {
+          var p = (t + 300) % 600;
+          return p < 60 ? 96 - (3 * p) / 60 : p < 85 ? 93 : p < 90 ? 93 + (3 * (p - 85)) / 5 : 96;
+        }),
+        'a dip of 6 after a gap of 90 s': mk(function (t) {
+          return t >= 940 && t < 1030 ? null : t >= 1030 && t < 1070 ? 90 : 96;
+        }),
+        'a plateau of 92 for 900 s with no rise': mk(function (t) {
+          return t < 3000 ? 96 : 92;
+        }),
+        'a dip of 6 that the record ends in': mk(function (t) {
+          return t >= N - 40 ? 90 : 96;
+        })
+      };
+      /* 1 · one verdict per event. The OxyDex events with the rule off are the shared input; the
+         CPAPDex field `terminal` stands for recSlopeReason 'record-ended'. */
+      Object.keys(nights).forEach(function (k) {
+        var a = nights[k];
+        var evs = OL.detectDesatEvents(a, { dropPct: 3, exitPct: 3, twoSides: false });
+        var ox = evs.map(function (e) {
+          return OL.desatHasTwoSides(a, e);
+        });
+        var cp = evs.map(function (e) {
+          return C.desatHasTwoSides(a, { startIdx: e.startIdx, endIdx: e.endIdx, nadirIdx: e.nadirIdx, terminal: e.recSlopeReason === 'record-ended' });
+        });
+        var differ = ox.filter(function (v, i) {
+          return v !== cp[i];
+        }).length;
+        var kept = ox.filter(Boolean).length;
+        T.ok('parity · ' + k + ' · ' + evs.length + ' events, CPAPDex decides each as OxyDex does', evs.length > 0 && differ === 0, 'kept ' + kept + ' of ' + evs.length + ' · ' + differ + ' differ');
+      });
+      /* 2 · the CPAPDex detector. */
+      var rise = C.detectDesats(nights['a rise to 99 for 31 s each 10 min'], 3, N);
+      T.eq('rule · CPAPDex removes 11 of the 12 events after the rises; the first event of the record stays', [rise.length, rise.levelChangeCount], [1, 11]);
+      var severe = C.detectDesats(nights['severe dips of 6 for 40 s each 50 s'], 3, N);
+      T.eq('true dips stay · CPAPDex keeps the 144 severe dips and removes none', [severe.length, severe.levelChangeCount], [144, 0]);
+      var slow = C.detectDesats(nights['a slow fall of 3 points in 60 s each 600 s (Tern #22236 D1)'], 3, N);
+      T.eq('slow fall · CPAPDex keeps the 12 dips and removes none (D1)', [slow.length, slow.levelChangeCount], [12, 0]);
+      var tail = C.detectDesats(nights['a dip of 6 that the record ends in'], 3, N);
+      T.eq('record end · CPAPDex keeps the dip that the record ends in', [tail.length, tail.levelChangeCount, tail[0] && tail[0].terminal], [1, 0, true]);
+      /* 3 · the lane and the card. */
+      var lane = C.oximetryLane({ signals: { 'SpO2.1s': { data: nights['a rise to 99 for 31 s each 10 min'], fs: 1 } } }, N);
+      T.eq('lane · the oximetry lane publishes the count beside desatCount', [lane.desatCount, lane.levelChangeCount], [1, 11]);
+      if (!CR || typeof CR.oximetryCard !== 'function') {
+        T.ok('CpapRender.oximetryCard is reachable', false, 'not loaded — the card legs cannot run');
+        return;
+      }
+      var card = function (o) {
+        var oxi = { available: true, coverage: 0.9, odi: 1, desatCount: 1 };
+        for (var k in o) oxi[k] = o[k];
+        return String(CR.oximetryCard({ metrics: {}, sessions: [{ oximetry: oxi }] }));
+      };
+      T.ok('card · 11 events removed as a change of level are named', card({ levelChangeCount: 11 }).indexOf('11 removed as a change of level') >= 0, '');
+      T.ok('card · 0 removed prints nothing', card({ levelChangeCount: 0 }).indexOf('change of level') < 0 && card({}).indexOf('change of level') < 0, '');
+    });
+
     group('OXY-L3 to L6 · a long desaturation keeps its length, and no uncited band paints a value', 'oxydex-dsp · oxydex-render · desaturation · absence', function (T) {
       var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OL = (_ol && _ol._bare) || _ol;
@@ -85180,6 +85266,15 @@
         T.ok('F3: three nights reading 12, null, 20 draw NO segment across the gap', lines === 0, lines + ' lineTo op(s) — a line still joins the two measured nights');
         T.ok('…and the absent night carries a drawn tick', opsOf(gap, 'fillRect').length >= 1, 'no tick over the absent slot');
         T.ok('…with at least one stroke call, so the drawer still ran', strokes >= 1, 'no stroke at all');
+        /* Tern #22507 b — the chart beside a trend figure draws the nights of that figure. */
+        var hydrated = function (now) {
+          var r = recCv(120);
+          r.cv.dataset = { trend: 'largeLeakPct' };
+          CR.hydrateHistory({ querySelectorAll: () => [r.cv] }, [mkN(0, 12), mkN(1, 16), mkN(2, 20), mkN(3650, 1)], now);
+          return opsOf(r, 'lineTo').length;
+        };
+        T.eq('a night dated in the future leaves the small trend chart', hydrated(T0 + 3 * 86400000), 2);
+        T.eq('…and with no time given it stays', hydrated(), 3);
         var solid = recCv(120);
         CR.drawNightTrend(solid.cv, [mkN(0, 12), mkN(1, 16), mkN(2, 20)], 'largeLeakPct');
         T.eq('control: three measured nights still draw one unbroken line', opsOf(solid, 'lineTo').length, 2);
@@ -86845,6 +86940,64 @@
       CN.reset();
     });
 
+    /* Clock Contract §2.7 — `Date.UTC` rolled a time that does not exist onto a later one. 24:00:00 is the one
+       legal overflow. Each start is 22:00, and each apnea sits where the surge must land. */
+    group('CPAPDex co-import — a surge time that does not exist is refused, not rolled', 'cpapdex-coimport · clock-contract · absence', function (T) {
+      var CN = env.CpapCoimport;
+      if (!CN || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 0);
+      function run(times, apneaSec) {
+        CN.reset();
+        CN.ingest(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: T0, durationMin: 480 },
+            hrv: { time: { rmssd: 42, sdnn: 76, hr: 58 } },
+            apnea: {},
+            cardiorespiratory: {},
+            ganglior_events: times.map(function (t) {
+              return { t: t, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 };
+            })
+          },
+          'ecg.json'
+        );
+        var out = CN.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 8 * 3600000, sessions: [{ t0Ms: T0, events: [{ type: 'OA', timeSec: apneaSec }] }] });
+        CN.reset();
+        return out || {};
+      }
+      // [time, seconds from 22:00 to the place where the former code put it]
+      [
+        ['25:00:00', 10800],
+        ['23:75:00', 8100],
+        ['23:10:75', 4275],
+        ['24:00:01', 7201],
+        ['24:10:00', 7800],
+        ['125:00:00', 10800],
+        ['23:10:599', 4259]
+      ].forEach(function (c) {
+        var bad = run([c[0]], c[1]);
+        T.eq(c[0] + ' · matches no apnea, and the match is null and not 0', [bad.surges, bad.matched, bad.corroboratedPct], [null, null, null]);
+        T.eq(c[0] + ' · the refused surge is counted', [bad.surgesUntimed, bad.surgesReason], [1, 'no-surge-has-a-readable-time']);
+      });
+      T.ok('the share reason names the unreadable time', /none of the 2 autonomic surges .* readable time/.test(run(['25:00:00', '99:99:99'], 0).corroboratedPctReason || ''));
+      [
+        ['24:00:00', 7200],
+        ['24:00', 7200],
+        ['23:59:59', 7199],
+        ['00:00:00', 7200],
+        ['1:05', 11100]
+      ].forEach(function (c) {
+        var good = run([c[0]], c[1]);
+        T.eq('CONTROL · ' + c[0] + ' lands on its own time', [good.matched, good.corroboratedPct, 'surgesUntimed' in good], [1, 100, false]);
+      });
+      var mixed = run(['23:00:00', '25:00:00'], 3600);
+      T.eq('mixed · the readable surge counts, and the other is stated beside it', [mixed.surges, mixed.corroboratedPct, mixed.surgesUntimed], [1, 100, 1]);
+      T.eq('CONTROL · a screen that ran and found no surge is still 0 %', run([], 3600).corroboratedPct, 0);
+    });
+
     group('CPAPDex co-import CC-1/F2 — a withheld surge screen publishes no corroboration share', 'cpapdex-coimport · autonomicCorroboration · ABSENCE-SURVEY', function (T) {
       var CN = env.CpapCoimport;
       if (!CN || typeof CN.ingest !== 'function' || typeof CN.autonomicCorroboration !== 'function') {
@@ -87159,6 +87312,29 @@
         T.eq('L2 · …and is not green', tile(c3), 'warn');
         T.eq('L2 · CONTROL · a full good month is green', tile(run60(2, 6)), 'good');
       }
+      /* Tern #22490 fault 2 — one night stamped 2036 owned the window that ends at the last night. */
+      var halfNights = nights(
+          Array.from({ length: 30 }, function (_, i) {
+            return [i, i % 2 ? 6 : 2];
+          })
+        ),
+        NOW = T0 + 30 * DAY,
+        bad36 = halfNights.concat(nights([[3650, 6]])),
+        lf = D.buildLongitudinal(bad36, NOW),
+        lh = D.buildLongitudinal(halfNights, NOW);
+      T.eq('F2 · a night dated in the future leaves the 30 days', [lf.compliancePct, lf.complianceNights, lf.complianceCalendarNights], [50, 30, 30]);
+      T.eq('F2 · …and is counted, beside the loaded nights', [lf.futureNights, lf.nights], [1, 31]);
+      T.eq('F2 · …and leaves the 7-day slope and its span', [lf.usageTrend7d, lf.usageTrend7dSpanDays], [lh.usageTrend7d, lh.usageTrend7dSpanDays]);
+      T.eq('F2 · the cross-night twin takes the same time', X.compliancePct(bad36, 4, NOW), 50);
+      T.eq('F2 · with no time given, nothing leaves', [D.buildLongitudinal(bad36).complianceNights, D.buildLongitudinal(bad36).futureNights], [1, 0]);
+      T.eq('F2 · a start up to one day after the given time stays', D.buildLongitudinal(halfNights, T0 + 28 * DAY).futureNights, 0);
+      T.eq('F2 · …and one millisecond more leaves', D.buildLongitudinal(halfNights, T0 + 28 * DAY - 1).futureNights, 1);
+      var allF = D.buildLongitudinal(nights([[3650, 6]]), NOW);
+      T.eq('F2 · when every night is in the future the share refuses and says why', [allF.compliancePct, allF.complianceReason, allF.futureNights], [null, 'future-stamp', 1]);
+      if (CR) {
+        T.ok('F2 · the tile prints the count', /30 calendar nights · 1 night dated in the future left out/.test(CR.renderHistory(bad36, NOW)));
+        T.ok('F2 · CONTROL · no count when no night left', !/dated in the future/.test(CR.renderHistory(halfNights, NOW)));
+      }
       T.eq(
         'L2 · a start before midnight and one after it are two nights, not three',
         D.complianceWindow([{ t0Ms: Date.UTC(2026, 5, 12, 23, 50) }, { t0Ms: Date.UTC(2026, 5, 14, 0, 10) }]).calendarNights,
@@ -87238,6 +87414,74 @@
         ),
         JSON.stringify([[null, 'no-event-offset', 300]])
       );
+
+      /* Tern #22490 fault 1 — an onset counts from the start of the CSL file, and that file does not
+         start with the therapy file. The event and the share both read the therapy clock. */
+      var cslAt = function (shiftSec, list) {
+        var set2 = set(
+          H4,
+          function () {
+            return 96;
+          },
+          {
+            csl: list.map(function (a) {
+              return Object.assign({ tMs: T0 + (shiftSec + a.onsetSec) * 1000 }, a);
+            })
+          }
+        );
+        var s = D.buildSessionFromEdf(set2);
+        var ev = F.cpapEvents({ sessions: [s] }).filter(function (e) {
+          return e.impulse === 'periodic_breathing';
+        });
+        return {
+          at: ev.map(function (e) {
+            return [(e.tMs - T0) / 1000, e.meta.durSec];
+          }),
+          reason: s.metrics.pbClockReason,
+          meta: ev[0] && ev[0].meta.clockReason,
+          on: s.metrics.pbMaskOnSec,
+          off: s.metrics.pbSecOffMaskOn,
+          pct: s.metrics.periodicBreathingPct
+        };
+      };
+      var SPAN = [{ class: 'Cheyne-Stokes', onsetSec: 50, durSec: 120 }],
+        early = cslAt(-40, SPAN),
+        late = cslAt(120, SPAN),
+        outside = cslAt(H4 + 600, SPAN),
+        openMark = cslAt(120, [{ class: 'Cheyne-Stokes', boundary: 'start', onsetSec: H4 - 620, durSec: 0 }]);
+      T.eq('F1 · a CSL file 40 s before the therapy file puts the span 40 s earlier', early.at, [[10, 120]]);
+      T.eq('F1 · a CSL file 120 s after it puts the span 120 s later', late.at, [[170, 120]]);
+      T.eq('F1 · …and the share still holds the whole span', [late.on, late.off, late.reason], [120, 0, null]);
+      T.eq('F1 · a span after the end of the session is off the mask, so its share is 0', [outside.on, outside.off, outside.pct], [0, 120, 0]);
+      T.eq('F1 · an open marker ends with the session, on the same clock', openMark.at, [[H4 - 500, 500]]);
+      var noClock = D.buildSessionFromEdf(
+          set(
+            H4,
+            function () {
+              return 96;
+            },
+            { csl: SPAN }
+          )
+        ),
+        noClockEv = F.cpapEvents({ sessions: [noClock] }).filter(function (e) {
+          return e.impulse === 'periodic_breathing';
+        })[0];
+      T.eq(
+        'F1 · with no clock in the CSL file the span keeps its written place and names the reason',
+        [(noClockEv.tMs - T0) / 1000, noClock.metrics.pbClockReason, noClockEv.meta.clockReason],
+        [50, 'csl-clock-absent-session-start-used', 'csl-clock-absent-session-start-used']
+      );
+      T.eq('F1 · CONTROL · a clocked span carries no reason on its event', late.meta, undefined);
+      if (CR) {
+        var pbTile = function (m) {
+          return CR.renderNight({ metrics: Object.assign({ residualAHI: 2, usageHours: 6, periodicBreathingPct: 1.2 }, m), therapyHours: 6, nSessions: 1, t0Ms: T0 });
+        };
+        T.ok(
+          'F1 · a measured share on a file with no start time says so on its tile',
+          /states no start time, so its spans are placed/.test(pbTile({ pbClockReason: 'csl-clock-absent-session-start-used' }))
+        );
+        T.ok('F1 · CONTROL · a clocked share does not', !/states no start time/.test(pbTile({ pbClockReason: null })));
+      }
 
       // L6 — a drift is not a step
       function cps(fn, n) {
@@ -102178,6 +102422,23 @@
               return o.selfGate + '/' + o.pulseLane;
             });
             T.eq('∅ A2 · selfGate reads the Pulse lane the node measured, and claims nothing where no lane answered', _sg.join(' '), 'active/present ungated/absent null/null');
+            /* DESAT-SIDES (Tern #22845) — the export gave a lower `desatCount` and no count of what the rule removed. */
+            var _lc = CF.cpapBuildExport({
+              t0Ms: Date.UTC(2026, 5, 12, 22, 0, 0),
+              metrics: { residualAHI: 4.2 },
+              sessions: [
+                { oximetry: { available: true, desatCount: 1, artifactCount: 0, levelChangeCount: 11 } },
+                { oximetry: { available: true, desatCount: 144, artifactCount: 0, levelChangeCount: 0 } },
+                { oximetry: { available: false, reason: 'no-sa2-file' } }
+              ]
+            });
+            T.eq(
+              '∅ the export gives the events removed as a change of level, a real 0 as 0, and null with no oximeter',
+              (_lc.oximetry || []).map(function (o) {
+                return o.levelChangeCount;
+              }),
+              [11, 0, null]
+            );
           }
         } else {
           T.ok('§20 · env.CpapFusion.cpapCrossMetrics available', false, 'not wired — gate skipped');

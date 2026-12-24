@@ -800,14 +800,14 @@
 
   /* compliancePct — % of nights meeting ≥4 h usage (CMS-style adherence) over the
    last 30 calendar nights. Separate from the per-metric trends (it's an aggregate count). */
-  function compliancePct(nights, thresholdH) {
+  function compliancePct(nights, thresholdH, nowMs) {
     thresholdH = thresholdH == null ? 4 : thresholdH;
     if (!nights || !nights.length) return null;
     var ok = 0,
       scored = 0;
     // CPAP-L2 — the same 30 calendar nights `buildLongitudinal` reads; whole list without the DSP.
     var dsp = global && global.CpapDsp;
-    var win = dsp && dsp.complianceWindow ? dsp.complianceWindow(nights).nights : nights;
+    var win = dsp && dsp.complianceWindow ? dsp.complianceWindow(nights, nowMs).nights : nights;
     win.forEach(function (n) {
       /* ∅ An absent usage datum is not a night of no therapy: it leaves BOTH sides of the
        ratio. The fallback here used to make such a night a scored night below the line. */
