@@ -478,6 +478,8 @@ def test_THE_POWER_LEDGER_SYNCS_ONLY_A_RING_WITH_NO_DATA_LEFT(tmp_path, monkeypa
         ({"new_files": [], "data_left": True}, {"new_files": [], "data_left": True}, False),
         ({"new_files": [], "data_left": True}, {"new_files": ["a"], "data_left": False}, True),
         ({"new_files": [], "data_left": True}, None, False),
+        ({"new_files": [], "data_left": True}, "no dict", False),
+        ({"new_files": ["a"]}, "no dict", True),
         ({"new_files": ["a"]}, {"new_files": [], "data_left": True}, True),
         (None, {"new_files": []}, True),
     ],

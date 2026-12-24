@@ -33,3 +33,5 @@ A pass that left data on the device is no longer a completed pull:
   reply, and a file that came back short. A loss that repeats on each pass does not change this state.
 - A ring that never appeared is a failed attempt in the power ledger. It was a success before, so the box did
   not try that ring again on the next event.
+- Such a failed attempt now counts toward the retry pause. That pause of up to 30 minutes can delay the next
+  event pull. The event is not lost, because the box reads the pause before it marks the event as used.

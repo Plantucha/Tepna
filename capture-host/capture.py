@@ -13748,7 +13748,9 @@ async def charger_pull_poller(cfg: dict, root: str):
                             drain = "ok" if attempt == 1 else "ok after %d attempt(s)" % attempt
                             lost = (more or {}).get("incomplete") if isinstance(more, dict) else None
                             # The sweep asks for each session that the disk lacks, so its answer is the last word.
-                            data_left = data_left and isinstance(more, dict) and bool(more.get("data_left"))
+                            # An answer that is no dict was not read, and it is no proof that the data came.
+                            if isinstance(more, dict):
+                                data_left = data_left and bool(more.get("data_left"))
                             if lost:
                                 drain = "incomplete: " + str(lost[0])
                             if drained:
