@@ -9552,6 +9552,42 @@
         )
       );
       T.eq('long event · the rule keeps each event of the plateau', [plOn.length, plOn.levelChangeCount], [plOff.length, 0]);
+      /* A SLOW FALL (Tern #22236 D1) · 4 h, 24 true dips of 90 s, one each 10 min: a 60 s fall, 25 s at
+         the bottom, a 5 s rise. Each step of the fall holds for 15 s or more, so a 15 s look back saw 1
+         point of fall and removed every dip. PRE_SEC is 60 s. */
+      var slowNight = function (d) {
+        var a = [];
+        for (var t = 0; t < 14400; t++) {
+          var p = (t + 300) % 600,
+            v = 96;
+          if (p < 60) v = 96 - (d * p) / 60;
+          else if (p < 85) v = 96 - d;
+          else if (p < 90) v = 96 - d + (d * (p - 85)) / 5;
+          a.push(Math.round(v));
+        }
+        return a;
+      };
+      [3, 4].forEach(function (d) {
+        var o = { dropPct: d, exitPct: d };
+        var sOn = OL.detectDesatEvents(slowNight(d), o);
+        T.eq(
+          'slow fall · CONTROL · without the rule, the ' + d + ' % detector finds the 24 dips of ' + d + ' points',
+          OL.detectDesatEvents(slowNight(d), { dropPct: d, exitPct: d, twoSides: false }).length,
+          24
+        );
+        T.eq('slow fall · the rule keeps the 24 dips of ' + d + ' points at ' + d + ' %', [sOn.length, sOn.levelChangeCount], [24, 0]);
+      });
+      /* A GAP THAT HIDES THE FALL (Tern #22236 D2) · a dip of 6 points whose first 90 s are absent, up to
+         its lowest level. The event opens at the first measured sample after the gap, and no sample in
+         front of it can show the fall: the rule removes nothing that it cannot see. */
+      var gapDip = [];
+      for (var gd = 0; gd < 7200; gd++) gapDip.push(gd >= 940 && gd < 1030 ? null : gd >= 1000 && gd < 1060 ? 90 : gd >= 1060 && gd < 1065 ? 90 + (gd - 1059) : 96);
+      [3, 4].forEach(function (d) {
+        var gOff = OL.detectDesatEvents(gapDip, { dropPct: d, exitPct: d, twoSides: false });
+        var gOn = OL.detectDesatEvents(gapDip, { dropPct: d, exitPct: d });
+        T.eq('gap · CONTROL · without the rule, the ' + d + ' % detector opens one event at the first sample after the gap', gOff.length + '@' + (gOff[0] && gOff[0].startIdx), '1@1030');
+        T.eq('gap · the rule keeps the dip after a gap of 90 s at ' + d + ' %', [gOn.length, gOn.levelChangeCount], [1, 0]);
+      });
     });
 
     group('OXY-L3 to L6 · a long desaturation keeps its length, and no uncited band paints a value', 'oxydex-dsp · oxydex-render · desaturation · absence', function (T) {

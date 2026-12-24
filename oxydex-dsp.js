@@ -5348,7 +5348,9 @@
      normal). A true dip falls into its nadir and comes back out of it; such an event does not. The
      rule examines each event and keeps the baseline as it is. m = median of 5 samples, L = the lowest
      m in the event. An event counts only when
-       1. fall  — the highest m from PRE_SEC before the start to the nadir is L + RISE or more;
+       1. fall  — the highest m from PRE_SEC before the start to the nadir is L + RISE or more, or the
+                  sample directly before the start is absent (the record start, or a gap that hides
+                  the fall);
        2. rise  — the highest m from the nadir to POST_SEC after the close is L + RISE or more, or the
                   record ended in the event;
        3. held  — for an event of HELD_SEC or more: the median SpO2 before the start (a window as long
@@ -5357,8 +5359,11 @@
                   so it removes nothing.
      Made-up nights, design board #22091 + Tern #22096: false events 753 → 37 at 3 %, 39 → 0 at 4 %,
      with no missed dip more at 3 % and 3 more at 4 %. HELD_LONG_WIN (60 min) is a chosen number with
-     no source. The removed events are counted (`levelChangeCount`), never dropped unseen. */
-  var DESAT_SIDES = { MED_W: 5, RISE: 2, PRE_SEC: 15, POST_SEC: 60, HELD_SEC: 150, HELD_WIN: 300, HELD_LONG_WIN: 3600 };
+     no source. The removed events are counted (`levelChangeCount`), never dropped unseen.
+     PRE_SEC is 60 s, equal to POST_SEC (Tern #22236 D1): a true dip that falls in 60 s opens at the
+     threshold with its last step held for more than 15 s, and a 15 s look back saw 1 point of fall
+     there, so it removed 24 of 24 such dips. Conditions 2 and 3 still remove the rises of 31–600 s. */
+  var DESAT_SIDES = { MED_W: 5, RISE: 2, PRE_SEC: 60, POST_SEC: 60, HELD_SEC: 150, HELD_WIN: 300, HELD_LONG_WIN: 3600 };
   function _sidesMedian(vals) {
     if (!vals.length) return null;
     vals.sort(function (a, b) {
@@ -5390,11 +5395,12 @@
     }
     if (low === Infinity) return true; // nothing measured to judge: the rule removes nothing
     var dur = ev.endIdx - ev.startIdx;
-    /* The record began in the event: no sample before it can show the fall, as no sample after a
-       record-ended event can show the rise. The rule removes nothing that it cannot see. */
-    var seenBefore = false;
-    for (i = 0; i < ev.startIdx && !seenBefore; i++) if (spo2[i] != null && isFinite(spo2[i])) seenBefore = true;
-    if (seenBefore) {
+    /* The sample directly before the start is absent: the record began in the event, or a gap hides
+       the fall (Tern #22236 D2). No sample there can show the fall, as no sample after a record-ended
+       event can show the rise. The rule removes nothing that it cannot see. It does not look back
+       across the gap to the last measured sample, because a gap can hide a change of level. */
+    var before = ev.startIdx > 0 ? spo2[ev.startIdx - 1] : null;
+    if (before != null && isFinite(before)) {
       var pre = -Infinity;
       for (i = Math.max(0, ev.startIdx - C.PRE_SEC); i <= ev.nadirIdx; i++) {
         v = _sidesMedAt(spo2, i);
