@@ -3274,6 +3274,12 @@
         /NOT applied, because the pooled fit moved CPAP/.test(banner(held)) && !/realigned/.test(banner(held)),
         banner(held)
       );
+      held.notApplied = [{ node: 'ECG', offsetSec: 1770, reason: 'pooled-fit-refused', movedNode: null, refusedNode: 'CPAP' }];
+      T.ok(
+        'OV-1 · a held finding behind a refused pooled fit says that neither clock was moved',
+        /NOT applied: the pooled fit chose CPAP instead, a rate check refused that shift, and neither clock was moved/.test(banner(held)) && !/realigned|fit moved/.test(banner(held)),
+        banner(held)
+      );
       held.findings = [{ node: 'ECG', offsetSec: 1770, againstNodes: ['host'], peakOverFloor: null, source: 'rtc-readback' }];
       T.ok('OV-1 · a readback of the same node was applied and still reads "realigned"', /Events were realigned/.test(banner(held)) && !/NOT applied/.test(banner(held)), banner(held));
       T.ok(
@@ -30697,6 +30703,11 @@
         '…and the outranked finding stays in the output, marked as not applied',
         vetoed.clockSkew.findings.map((f) => f.node).join() + '|' + vetoed.clockSkew.notApplied.map((f) => f.node).join(),
         'ECGDex|ECGDex'
+      );
+      T.eq(
+        '…with the reason that the pooled fit was refused, and no node named as moved',
+        JSON.stringify(vetoed.clockSkew.notApplied),
+        JSON.stringify([{ node: 'ECGDex', offsetSec: 1770, reason: 'pooled-fit-refused', movedNode: null, refusedNode: 'CPAPDex' }])
       );
 
       /* RULE 5: a readback of a node's own clock is a measurement and applies with one partner. */
