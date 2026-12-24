@@ -244,7 +244,7 @@ def current(rows: list[dict]) -> dict[str, dict]:
 
 
 def undrained(ledger_rows: list[dict], flash_sessions) -> list[str]:
-    """Flash sessions with no VERIFIED/COMMITTED row — what a drain still owes. PURE.
+    """Flash sessions with no COMMITTED row — what a drain still owes. PURE.
 
     ⚠️ NOT `reconcile()`, and the difference is the axis. `reconcile` answers ledger-vs-DISK ("do the
     bytes we hold still match what we recorded"); this answers ledger-vs-FLASH ("what is still on the
@@ -253,14 +253,12 @@ def undrained(ledger_rows: list[dict], flash_sessions) -> list[str]:
     once saw it.
 
     A DISCOVERED or PARTIAL or FAILED row therefore counts as UNDRAINED: those states mean the ring
-    listed it or a transfer began, not that anything survived. Only VERIFIED/COMMITTED retire a
-    session from the drain, which is the same bar `reconcile` uses for `verified` and for the same
-    reason — those are the two states in which bytes are known good."""
-    done = {
-        str(r.get("session"))
-        for r in (ledger_rows or [])
-        if isinstance(r, dict) and r.get("state") in (VERIFIED, COMMITTED)
-    }
+    listed it or a transfer began, not that anything survived.
+
+    A VERIFIED ROW DOES NOT RETIRE A SESSION EITHER. It says that the bytes were good in a `.part`, and
+    a crash before the commit leaves them there. `oxy_restart.plan` repairs that session, but only when
+    the pass hands it over. When this function dropped it, no `new` pass repaired it at all."""
+    done = {str(r.get("session")) for r in (ledger_rows or []) if isinstance(r, dict) and r.get("state") == COMMITTED}
     return sorted({str(x) for x in (flash_sessions or [])} - done)
 
 

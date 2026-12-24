@@ -520,16 +520,16 @@ class PolarPsFtp:
         import datetime as _dt
 
         raw = await self.query(GET_LOCAL_TIME)
-        f = _parse_pb_fields(raw)
-        d, t = f.get(1), f.get(2)
-        if not (isinstance(d, bytes) and isinstance(t, bytes)):
-            return None
-        dd, tt = _parse_pb_fields(d), _parse_pb_fields(t)
+        # §∅ A CUT REPLY IS NO TIME. Read without `strict`, a reply that lost its seconds gave 13:45:00 for
+        # 13:45:30, and one that lost its whole time gave midnight. The caller compares that value with the
+        # host clock, so an invented minute reads as a device that drifted. In the message definition of
+        # Polar the date, the hour, the minute and the seconds are `required`, thus a missing one refuses as
+        # well. Only the milliseconds are optional, with 0 as the declared default.
         try:
-            return _dt.datetime(
-                dd[1], dd[2], dd[3], tt.get(1, 0), tt.get(2, 0), tt.get(3, 0), (tt.get(4, 0) or 0) * 1000
-            )
-        except (KeyError, TypeError, ValueError):
+            f = dict(_iter_fields(raw, strict=True))
+            dd, tt = dict(_iter_fields(f[1], strict=True)), dict(_iter_fields(f[2], strict=True))
+            return _dt.datetime(dd[1], dd[2], dd[3], tt[1], tt[2], tt[3], tt.get(4, 0) * 1000)
+        except (KeyError, TypeError, ValueError):  # TruncatedProtobuf is a ValueError
             return None
 
     # ── onboard recording (H10 leg — POLAR-ONBOARD-BACKUP §6 Q1 / FOLLOWUPS §4) ─────────────────────
@@ -632,6 +632,14 @@ async def _with_retry(coro_factory, attempts: int = 3, backoff: float = 2.0, per
     # Holding the error in a `last` variable and raising it after the loop is what hid all of this —
     # from a reader, and from mypy, which reported `raise last` as `Exception must be derived from
     # BaseException` because `last` starts as None and nothing ruled out an empty loop.
+
+
+def leaves_the_folder(rel: str) -> bool:
+    """True when `rel`, a name the DEVICE chose, points outside the folder it is joined to.
+
+    An absolute name counts: `os.path.join` drops the folder in front of one. Such a name is refused, never
+    cleaned, because a cleaned name can fall on a file that is already there."""
+    return rel.startswith("/") or ".." in rel.split("/")
 
 
 def _session_meta(path: str) -> dict:
@@ -849,11 +857,15 @@ async def pull_recording(
     os.makedirs(out_dir, exist_ok=True)
     manifest = {"session": session, "out_dir": out_dir, "files": [], "total_bytes": 0}
     looks = 0
+    # What earlier attempts of THIS call put on disk, by name, with the digest of the bytes that arrived. A
+    # retry finds such a file at its full size and skips it, so without this record the manifest called a
+    # file that this call transferred an old one, with no digest.
+    landed: dict[str, str] = {}
 
     async def _once():
         nonlocal looks
         looks += 1
-        m = {"files": [], "new_files": [], "short": [], "total_bytes": 0}
+        m = {"files": [], "new_files": [], "short": [], "refused": [], "total_bytes": 0}
         async with PolarPsFtp(address, adapter) as fs:
             # A LISTING THAT DID NOT ANSWER IS NOT AN EMPTY DIRECTORY. `walk` yields (path, -1, False)
             # for a directory whose listing RAISED, and records a TRUNCATED one in `fs.truncated_dirs`
@@ -875,6 +887,10 @@ async def pull_recording(
             done = 0  # per-FILE completion — coarse but honest
             for full, size in files:
                 rel = full[len(session) :]
+                if leaves_the_folder(rel):
+                    m["refused"].append(rel)
+                    log.warning("PS-FTP %s: the name %r goes outside the output folder — not pulled", session, rel)
+                    continue
                 dst = os.path.join(out_dir, rel)
                 os.makedirs(os.path.dirname(dst) or out_dir, exist_ok=True)
                 # SKIP WHAT WE ALREADY HAVE, COMPLETE. `pull_polar_offline_all` has always DOCUMENTED
@@ -883,9 +899,14 @@ async def pull_recording(
                 # flash over BLE with live capture paused, and reported every file as new. The `.part`
                 # of a short read deliberately does NOT satisfy this, or a truncation is never repaired.
                 if os.path.exists(dst) and os.path.getsize(dst) == size:
+                    if rel in landed:
+                        m["new_files"].append(rel)
+                        old = {"sha256": landed[rel]}
+                    else:
+                        old = {"skipped": True, "sha256": None}
                     m["files"].append(
-                        # §∅ `sha256: None` IS THE POINT HERE. This branch matched a file by SIZE and read
-                        # none of its bytes, so it holds no digest of anything. Hashing the copy on disk
+                        # §∅ `sha256: None` IS THE POINT for a file of an EARLIER call. This branch matched it
+                        # by SIZE and read none of its bytes, so it holds no digest of anything. Hashing the copy on disk
                         # instead would answer a DIFFERENT question — what we hold, not what arrived —
                         # and filing that answer under the same key would make the two indistinguishable.
                         {
@@ -893,8 +914,7 @@ async def pull_recording(
                             "bytes": size,
                             "declared": size,
                             "ok": True,
-                            "skipped": True,
-                            "sha256": None,
+                            **old,
                             "dst": dst,
                         }
                     )
@@ -932,6 +952,7 @@ async def pull_recording(
                 else:
                     os.replace(part, dst)
                     m["new_files"].append(rel)
+                    landed[rel] = sha
                 m["files"].append(
                     {
                         "name": rel,
@@ -957,6 +978,7 @@ async def pull_recording(
     manifest["files"] = got["files"]
     manifest["new_files"] = got["new_files"]
     manifest["short"] = got["short"]
+    manifest["refused"] = got["refused"]
     manifest["unreadable_dirs"] = got["unreadable_dirs"]
     manifest["truncated_dirs"] = got["truncated_dirs"]
     # ONE verdict a caller can branch on. The per-file `ok` existed before and was read by nobody;
@@ -969,7 +991,7 @@ async def pull_recording(
     # object and read by nobody, the other was dropped by an `s >= 0` filter. The counts travel beside
     # the verdict so a caller can tell "nothing was missing" from "we could not tell".
     manifest["unenumerated"] = len(got["unreadable_dirs"]) + len(got["truncated_dirs"])
-    manifest["ok"] = not got["short"] and manifest["unenumerated"] == 0
+    manifest["ok"] = not got["short"] and not got["refused"] and manifest["unenumerated"] == 0
     manifest["total_bytes"] = got["total_bytes"]
     # a small sidecar so the pull is self-describing (mirrors pull_session.py's .meta.json)
     sess_meta = _session_meta(session)
@@ -1014,7 +1036,9 @@ def main():
     p.add_argument("--out", required=True, help="output directory")
     a = ap.parse_args()
 
-    async def run():
+    async def run() -> bool:
+        """True when the device holds nothing this run failed to bring. `list` answers True: it brings nothing."""
+        whole = True
         if a.cmd == "list":
             recs, enumeration = await list_recordings_ex(a.address, a.adapter)
             print(json.dumps({"recordings": recs, "enumeration": enumeration}, indent=2))
@@ -1040,6 +1064,7 @@ def main():
                 # whether the set it just pulled was the whole set.
                 recs, enumeration = await list_recordings_ex(a.address, a.adapter)
                 sessions = [r["path"] for r in recs]
+                whole = enumeration["complete"]
                 if not enumeration["complete"]:
                     print(
                         f"WARNING: this pull covers {len(sessions)} session(s) — AT LEAST. "
@@ -1054,6 +1079,9 @@ def main():
                 for f in m["files"]:
                     print(f"  {f['bytes']:>8}  {f['name']}  {'OK' if f['ok'] else 'MISMATCH'}")
                 print(f"  {len(m['files'])} files, {m['total_bytes']} bytes")
+                whole = whole and m["ok"]
+                for rel in m["refused"]:
+                    print(f"  REFUSED — {rel!r} goes outside the output folder, so it was not pulled")
                 # §∅: `pull_recording` computes `unenumerated` and gates `ok` on it, and this arm read
                 # neither. The pull-all arm above already warns about a session list it could not
                 # enumerate; nothing said the same about the files INSIDE the session a --session run
@@ -1066,7 +1094,12 @@ def main():
                         "counts above are over what it enumerated. Do not wipe the device on this run."
                     )
 
-    asyncio.run(run())
+        return whole
+
+    # THE EXIT CODE IS THE PART A SCRIPT READS, and it read 0 for a short file and for a cut list.
+    if not asyncio.run(run()):
+        print("INCOMPLETE — do not wipe the device on this run.")
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

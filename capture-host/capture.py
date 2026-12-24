@@ -8840,6 +8840,7 @@ async def pull_oxyii_session(
     out_dir = os.path.join(root, "captures", "stored")
     os.makedirs(out_dir, exist_ok=True)
     saved = []
+    report: dict = {}
     pw = _power_for(name, dev.get("address"))
     # ONE download at a time across ALL devices — a concurrent pull fights for the single radio and both
     # fail (2026-07-18 09:00: three overlapping ops → org.bluez.Error.InProgress). Raises OfflineBusy.
@@ -8899,6 +8900,7 @@ async def pull_oxyii_session(
                             wait=45,
                             on_progress=_prog,
                             device_id=dev.get("device_id"),
+                            report=report,
                         )
                         or []
                     )
@@ -8945,8 +8947,18 @@ async def pull_oxyii_session(
     # wired once rather than per trigger. It reads files and appends one journal row; it changes nothing
     # about the pull, and `_oxy_rec_confirm` swallows its own write failures.
     _oxy_rec_confirm_pulled(root, saved, device=name, device_id=dev.get("device_id"))
+    # A PASS THAT LOST SESSIONS RETURNS THE ONES THAT LANDED, so the list of files alone reads as the whole.
+    incomplete = list(report.get("incomplete") or [])
+    if incomplete:
+        log.warning(
+            "%s: the stored-session pull was not complete — %d fault(s): %s",
+            name,
+            len(incomplete),
+            "; ".join(incomplete[:3]),
+        )
     return {
         "ok": True,
+        "incomplete": incomplete,
         "new_files": [os.path.basename(f) for f in saved],
         "sessions": [session_meta(f, name) for f in saved],
         "out_dir": out_dir,
@@ -13224,7 +13236,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
     link (capture pauses, then resumes). Idempotent: pull_recording skips a file already on disk at the
     same size, so a repeat pull only fetches genuinely new bytes — true as of 2026-08-01; this docstring
     asserted it for months while the code re-downloaded the whole flash every time (audit F3b).
-    Returns {sessions, pulled, new_files, short, unenumerated, unanswered_sessions, unlisted, ok}. A truncated
+    Returns {sessions, pulled, new_files, short, refused, unenumerated, unanswered_sessions, unlisted, ok}. A truncated
     file is reported, never counted as
     pulled: these onboard recordings are the backup for a lossy live link, so one that looks complete
     and is not is the worst outcome available here."""
@@ -13244,6 +13256,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
         sessions, listing = await polar_psftp.list_recordings_ex(address, adapter=hci)
         unlisted = int(listing.get("unlisted") or 0)
         pulled, new_files, short = 0, [], []
+        refused: list = []
         unenumerated, unanswered_sessions = 0, 0
         for sess in sessions:
             path = sess.get("path")
@@ -13258,6 +13271,7 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             pulled += 1
             new_files.extend((m or {}).get("new_files") or [])
             short.extend((m or {}).get("short") or [])
+            refused.extend((m or {}).get("refused") or [])
             # §∅ ACROSS THE FOLD. Two absences were invisible here. (a) `unenumerated` — a session
             # whose listing was truncated or unreadable pulled a subset of unknown size, and this
             # aggregate RECOMPUTED `ok` from `short` alone rather than reading the per-session
@@ -13295,6 +13309,13 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
                 len(short),
                 "; ".join(short[:3]),
             )
+        if refused:
+            log.warning(
+                "%s: %d offline file name(s) go outside the output folder and were not pulled: %s",
+                dev.get("name") or address,
+                len(refused),
+                "; ".join(repr(x) for x in refused[:3]),
+            )
         if unenumerated or unanswered_sessions or unlisted:
             log.warning(
                 "%s: pull ran over an INCOMPLETE file set — %d unenumerated director(ies), "
@@ -13310,13 +13331,14 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             "pulled": pulled,
             "new_files": new_files,
             "short": short,
+            "refused": refused,
             "unenumerated": unenumerated,
             "unanswered_sessions": unanswered_sessions,
             # A separate axis, because the three absences answer different questions: how many
             # directories inside a session were cut, how many sessions gave no manifest, and whether
             # the SET OF SESSIONS is the whole set.
             "unlisted": unlisted,
-            "ok": not short and not unenumerated and not unanswered_sessions and not unlisted,
+            "ok": not short and not refused and not unenumerated and not unanswered_sessions and not unlisted,
         }
 
     # `presence_check_s` for the SAME reason the clock sync passes it: this runs unattended on a loop
@@ -13709,6 +13731,9 @@ async def charger_pull_poller(cfg: dict, root: str):
                             more = await pull_oxyii_session(dev, root, which="new", resume=resume_pull, trigger=trigger)
                             drained = len((more or {}).get("new_files", []) if isinstance(more, dict) else [])
                             drain = "ok" if attempt == 1 else "ok after %d attempt(s)" % attempt
+                            lost = (more or {}).get("incomplete") if isinstance(more, dict) else None
+                            if lost:
+                                drain = "incomplete: " + str(lost[0])
                             if drained:
                                 log.info(
                                     "auto-pull (%s): drained %d stranded fragment(s) from %s",

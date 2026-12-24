@@ -1097,7 +1097,14 @@ class _FakePsFtp:
         # fake must be able to express "the listing did not answer" — otherwise the aggregate's
         # refusal branch has no way to be reached from here.
         un = getattr(self, "_unenumerated", {}).get(path, 0)
-        return {"new_files": self._files.get(path, []), "short": sh, "unenumerated": un, "ok": not sh and not un}
+        refused = getattr(self, "_refused", {}).get(path, [])
+        return {
+            "new_files": self._files.get(path, []),
+            "short": sh,
+            "refused": refused,
+            "unenumerated": un,
+            "ok": not sh and not un and not refused,
+        }
 
 
 def _offline_all(tmp_path, monkeypatch, fake):
@@ -1212,6 +1219,7 @@ def test_every_onboard_recording_is_pulled_into_its_own_stamped_directory(tmp_pa
         "pulled": 2,
         "new_files": ["ECG.txt", "ACC.txt"],
         "short": [],
+        "refused": [],
         "unenumerated": 0,
         "unanswered_sessions": 0,
         "unlisted": 0,

@@ -261,6 +261,8 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # `open` call itself, so both mutants die and nothing stays to excuse.
 # host_clock.py enters at 1 on 2026-12-24 (#8786): the fifth decimal of the root dispersion in ms, which the
 # rounding of `_span_us` to 0.1 us leaves always at 0.
+# 2026-12-24 (a START with no reply): pull_session.py 12 -> 11. One entry excused the explicit 0 of
+# `file_start_frame(ts, 0)`. The one call that is left passes the offset, and the resume tests read it.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -346,7 +348,7 @@ RATCHET = {
     "probe_pmd_surface.py": 2,
     "probe_ring_adv.py": 4,
     "proc_util.py": 3,
-    "pull_session.py": 12,
+    "pull_session.py": 11,
     "pulsedex-dsp.js": 43,
     "qc_child.py": 2,
     # 8 -> 6 on 2026-11-02: the two `Collector._acl` entries excused `self._anchors.get(handle, [])`
