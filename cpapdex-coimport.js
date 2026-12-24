@@ -207,6 +207,9 @@
         cvhrEvents: ap.cvhrEvents != null ? ap.cvhrEvents : null,
         cvhrReason: _absenceReason(json.apnea, ap.cvhrIndex != null),
         surgesUntimed: surgesUntimed,
+        /* How many of those events rest mainly on corrected beats. The key exists only when the export
+           states a count, so an absent mark never reads as 0. */
+        ...(typeof ap.cvhrEventsOnCorrected === 'number' && isFinite(ap.cvhrEventsOnCorrected) && ap.cvhrEventsOnCorrected >= 0 ? { cvhrEventsOnCorrected: ap.cvhrEventsOnCorrected } : {}),
         surgeScreenRan: surgeScreenRan,
         surgeScreenReason: surgeScreenReason,
         /* estAHI / estAHIband / riskCategory are pinned null: ECGDex's `estimatedAHI` + `riskCategory`
@@ -477,6 +480,7 @@
         : null,
       cvhrIndex: ecg.cvhrIndex,
       cvhrEvents: ecg.cvhrEvents,
+      ...(ecg.cvhrEventsOnCorrected != null ? { cvhrEventsOnCorrected: ecg.cvhrEventsOnCorrected } : {}),
       cvhrReason: ecg.cvhrReason != null ? ecg.cvhrReason : null,
       estAHI: ecg.estAHI,
       estAHIband: ecg.estAHIband,

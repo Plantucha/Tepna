@@ -637,7 +637,7 @@ function oxyEcgFusionSection(n, ecg) {
       ap.cvhrIndex + '<span style="font-size:13px;color:var(--text3)"> /h</span>',
       'blue',
       'CVHR index (ECG)',
-      'cyclic HR variation — not an apnea count' + (ap.cvhrEvents != null ? ' · ' + ap.cvhrEvents + ' events' : '')
+      'cyclic HR variation — not an apnea count' + (ap.cvhrEvents != null ? ' · ' + ap.cvhrEvents + ' events' : '') + _cvhrMarkText(ap)
     );
   }
   // HR cross-check
@@ -1025,7 +1025,7 @@ function buildFullMetricsTable(n) {
     // 'ECG-estimated AHI' row retired (§10) — it carried a `<5` clinical target, which is AHI's
     // cut-point applied to a CVHR index that does not track AHI (r = −0.151). The row below is the
     // measured quantity, and it has no target to miss.
-    if (ap.cvhrIndex != null) r('CVHR index', _oxyFmt(ap.cvhrIndex, 1), '/h', '—', '', ap.cvhrEvents != null ? ap.cvhrEvents + ' cyclic events' : '');
+    if (ap.cvhrIndex != null) r('CVHR index', _oxyFmt(ap.cvhrIndex, 1), '/h', '—', '', (ap.cvhrEvents != null ? ap.cvhrEvents + ' cyclic events' : '') + _cvhrMarkText(ap));
   }
 
   // ── Flags ──
@@ -1249,6 +1249,17 @@ function handleEcgJson(file) {
    (residue 2026-10-06-no-committed-fixture-pairs-an-ecg). It lives here, beside the computation it
    maps, so the app and the fixture regenerator build the SAME block from ONE source. The mapping is
    byte-for-byte the app's — moving it is not an occasion to change a field. */
+/* The mark ECGDex puts beside the CVHR index: how many of its events rest mainly on corrected beats. Null
+   when the export states no count. */
+function _cvhrMarkCount(ap) {
+  var v = ap ? ap.cvhrEventsOnCorrected : null;
+  return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+}
+/* The mark in words, for the two places that print the index. An absent mark and a mark of 0 print nothing. */
+function _cvhrMarkText(ap) {
+  var v = _cvhrMarkCount(ap);
+  return v ? ' · ' + v + ' mainly on corrected beats' : '';
+}
 /* ECGDex's `estimatedAHI` and `riskCategory` are RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10) and
    ECGDex REMOVES them rather than nulling them (`ecgdex-dsp.js`), so a CURRENT export carries neither
    key and reading them here dropped out of `JSON.stringify` by luck. A LEGACY export still carrying
@@ -1260,6 +1271,9 @@ function handleEcgJson(file) {
 function _ecgApneaScreen(ap) {
   var out = { cvhrIndex: ap.cvhrIndex, cvhrEvents: ap.cvhrEvents };
   if (ap.cvhrHours != null) out.cvhrHours = ap.cvhrHours;
+  /* The count of events that rest mainly on corrected beats travels with the index, only where ECGDex
+     stated it. */
+  if (_cvhrMarkCount(ap) !== null) out.cvhrEventsOnCorrected = ap.cvhrEventsOnCorrected;
   return out;
 }
 
