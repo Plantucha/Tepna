@@ -523,11 +523,30 @@ def export_night(night: str, out_dir: str, kinds=STREAMS) -> dict:
     return manifest
 
 
+def kinds_among(known: tuple[str, ...]):
+    """The `type` of a `--streams` option: a comma-separated text → its kinds, all of them in `known`.
+
+    A kind that the tool does not know is refused by name. If it only selected no file, a wrong letter
+    would read as a stream that the night did not record. `night_xdf` and `night_bids` use it too."""
+
+    def kinds(text: str) -> tuple[str, ...]:
+        asked = tuple(part.strip() for part in text.split(","))
+        unknown = [kind for kind in asked if kind not in known]
+        if unknown:
+            named = ", ".join(repr(kind) for kind in unknown)
+            raise argparse.ArgumentTypeError(f"unknown stream kind {named} (known: {', '.join(known)})")
+        return asked
+
+    return kinds
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Export a night's ECG, PPG and EEG streams as EDF+D files.")
     ap.add_argument("night", help="the night folder")
     ap.add_argument("--out", required=True, help="the output folder (never the night folder)")
-    ap.add_argument("--streams", default=",".join(STREAMS), help="stream kinds, comma-separated")
+    ap.add_argument(
+        "--streams", type=kinds_among(STREAMS), default=",".join(STREAMS), help="stream kinds, comma-separated"
+    )
     a = ap.parse_args(argv)
     if not os.path.isdir(a.night):
         print(f"night_edf: no folder {a.night}", file=sys.stderr)
@@ -535,7 +554,7 @@ def main(argv: list[str] | None = None) -> int:
     if is_inside(a.out, a.night):
         print("night_edf: --out must not be inside the night folder", file=sys.stderr)
         return 2
-    m = export_night(a.night, a.out, tuple(a.streams.split(",")))
+    m = export_night(a.night, a.out, a.streams)
     for f in m["files"]:
         print(f"{f['source']}: {f['edf'] or 'REFUSED ' + str(f['refused'])}")
     return 0

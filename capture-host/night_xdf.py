@@ -273,7 +273,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Export a night's device streams as one XDF file.")
     ap.add_argument("night", help="the night folder")
     ap.add_argument("--out", required=True, help="the output folder (never the night folder)")
-    ap.add_argument("--streams", default=",".join(STREAMS), help="stream kinds, comma-separated")
+    ap.add_argument(
+        "--streams", type=E.kinds_among(STREAMS), default=",".join(STREAMS), help="stream kinds, comma-separated"
+    )
     a = ap.parse_args(argv)
     if not os.path.isdir(a.night):
         print(f"night_xdf: no folder {a.night}", file=sys.stderr)
@@ -281,7 +283,7 @@ def main(argv: list[str] | None = None) -> int:
     if E.is_inside(a.out, a.night):
         print("night_xdf: --out must not be inside the night folder", file=sys.stderr)
         return 2
-    m = export_night(a.night, a.out, tuple(a.streams.split(",")))
+    m = export_night(a.night, a.out, a.streams)
     for f in m["files"]:
         print(f"{f['source']}: " + (f"REFUSED {f['refused']}" if f["refused"] else f"{f['samples']} samples"))
     print(f"night_xdf: {m['xdf'] or 'no stream exported'}")
