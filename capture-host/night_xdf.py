@@ -175,7 +175,7 @@ def load_stream(path: str) -> tuple[dict, Loaded | None]:
     if not idx:
         entry["refused"] = "no-run-with-3-anchors"
         return entry, None
-    notes, counts = E.runs_annotations(base + "RUNS.txt", st, idx, t_ms, 1, rate)
+    notes, counts = E.runs_annotations(base + "RUNS.txt", st, idx, t_ms, 1, rate, {first for first, _n in kept})
     entry["runs_sidecar"] = dict(sorted(counts.items()))
     entry["runs_fault"] = runs_sidecar.fault(base + "RUNS.txt", st.rows)
     whole = all(is_int32(col) for col in st.values)

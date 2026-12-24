@@ -196,20 +196,55 @@ def test_runs_spans_become_annotations_on_exported_samples_only(tmp_path):
     d = night(tmp_path, lines, runs=runs)
     st = N.read_stream(str(d / f"{BASE}.txt"))
     starts, onsets, _ = N.plan_records(st, N.split_runs(st.pos, st.dev_ns, 10, set()), 10)
-    notes, counts = N.runs_annotations(str(d / f"{BASE}RUNS.txt"), st, starts, onsets, 10, 10)
+    notes, counts = N.runs_annotations(str(d / f"{BASE}RUNS.txt"), st, starts, onsets, 10, 10, {0})
     assert notes == [(1, onsets[1] + 200, 0.3, "stuck-run")]
     assert counts == {"annotated": 1, "not-exported": 1, "unplaced": 1, "unreadable": 1}
-    assert N.runs_annotations(str(d / "none"), st, starts, onsets, 10, 10) == ([], {})
+    assert N.runs_annotations(str(d / "none"), st, starts, onsets, 10, 10, {0}) == ([], {})
 
 
 def test_a_span_that_starts_before_a_record_is_annotated_from_the_record(tmp_path):
+    """Board #23208: the span starts in a run that exports nothing. The mark lasts as long as its own
+    3 exported samples, not as long as the 6 samples of the span."""
     lines = rows(5) + rows(30, start_ms=10_000, dev0=9_000_000_000)
     d = night(tmp_path, lines, runs=["x;ecg [uV];7;2;6;600;1;stuck;varied/varied;none"])
     st = N.read_stream(str(d / f"{BASE}.txt"))
-    starts, onsets, _ = N.plan_records(st, N.split_runs(st.pos, st.dev_ns, 10, set()), 10)
+    runs = N.split_runs(st.pos, st.dev_ns, 10, set())
+    starts, onsets, _ = N.plan_records(st, runs, 10)
     assert starts[0] == 5
-    notes, _ = N.runs_annotations(str(d / f"{BASE}RUNS.txt"), st, starts, onsets, 10, 10)
-    assert notes == [(0, onsets[0], 0.6, "stuck-run")]
+    notes, _ = N.runs_annotations(str(d / f"{BASE}RUNS.txt"), st, starts, onsets, 10, 10, N.run_breaks(starts, runs))
+    assert notes == [(0, onsets[0], 0.3, "stuck-run")]
+
+
+def test_a_span_over_a_gap_marks_the_samples_on_each_side(tmp_path):
+    """Board #23206 E1: the span holds the last 5 samples before a 7 s gap and the first 5 after it.
+    It gets one mark on each side, each of 0.5 s, and no mark covers the gap."""
+    lines = rows(30) + rows(30, start_ms=10_000)
+    d = night(tmp_path, lines, runs=["x;ecg [uV];7;25;10;1000;1;stuck;varied/varied;none"])
+    st = N.read_stream(str(d / f"{BASE}.txt"))
+    runs = N.split_runs(st.pos, st.dev_ns, 10, set())
+    starts, onsets, _ = N.plan_records(st, runs, 10)
+    assert starts == [0, 10, 20, 30, 40, 50] and N.run_breaks(starts, runs) == {0, 3}
+    notes, counts = N.runs_annotations(str(d / f"{BASE}RUNS.txt"), st, starts, onsets, 10, 10, {0, 3})
+    assert notes == [(2, onsets[2] + 500, 0.5, "stuck-run"), (3, onsets[3], 0.5, "stuck-run")]
+    assert counts == {"annotated": 1}
+    joined, _ = N.runs_annotations(str(d / f"{BASE}RUNS.txt"), st, starts, onsets, 10, 10, {0})
+    assert joined == [(2, onsets[2] + 500, 1.0, "stuck-run")]  # the run start is the only thing that splits them
+    out = tmp_path / "out"
+    (f,) = N.export_night(str(d), str(out))["files"]
+    t = tals(cpap_edf.read_edf((out / f["edf"]).read_bytes()))
+    assert [x for x in t[2] + t[3] if b"stuck" in x] == [
+        b"+2.5000\x150.5000\x14stuck-run\x14",
+        b"+10.0000\x150.5000\x14stuck-run\x14",
+    ]
+
+
+def test_a_record_that_is_not_exported_ends_a_mark(tmp_path):
+    """Inside one run the record of rows 10 to 19 is not in the file, so the span gets two marks."""
+    st = mkstream(["v"], [[0] * 30], [i * 100_000_000 for i in range(30)])
+    p = tmp_path / "r.txt"
+    p.write_text("h\nt;ecg;0;5;20;0;1;flat;;\n")
+    out, counts = N.runs_annotations(str(p), st, [0, 20], [0.0, 2000.0], 10, 10, {0})
+    assert out == [(0, 500.0, 0.5, "flat-run"), (1, 2000.0, 0.5, "flat-run")] and counts == {"annotated": 1}
 
 
 # ── the file ──────────────────────────────────────────────────────────────────────────────────────
@@ -280,9 +315,9 @@ def test_main(tmp_path, capsys):
     assert N.main([str(tmp_path / "none"), "--out", str(tmp_path / "o")]) == 2
     assert N.main([str(d), "--out", str(d)]) == 2
     assert N.main([str(d), "--out", str(tmp_path / "o")]) == 0
-    assert capsys.readouterr().out == f"{BASE}.txt: {BASE}.edf\n"
+    assert capsys.readouterr().out == f"{BASE}.txt: {BASE}.edf\nnight_edf: 1 of 1 stream files exported\n"
     night(tmp_path, ["x"], base="Polar_H10_TEST0001_20260102220000_PPG", head="time;x")
-    assert N.main([str(d), "--out", str(tmp_path / "o"), "--streams", "PPG"]) == 0
+    assert N.main([str(d), "--out", str(tmp_path / "o"), "--streams", "PPG"]) == 1
     assert "REFUSED not-psl-layout" in capsys.readouterr().out
 
 
@@ -437,8 +472,8 @@ def test_runs_annotations_every_branch_counted(tmp_path):
     ]
     p = tmp_path / "r.txt"
     p.write_text("\n".join(rows_) + "\n")
-    out, counts = N.runs_annotations(str(p), st, [0, 4, 10, 14], [0.0, 1000.0, 5000.0, 6000.0], 4, 4)
-    assert out == [(0, 250.0, 0.5, "stuck-run"), (2, 5000.0, 3.5, "bad-run")]
+    out, counts = N.runs_annotations(str(p), st, [0, 4, 10, 14], [0.0, 1000.0, 5000.0, 6000.0], 4, 4, {0, 2})
+    assert out == [(0, 250.0, 0.5, "stuck-run"), (2, 5000.0, 0.5, "bad-run")]  # 2 of its 14 rows are read
     assert counts == {"unreadable": 2, "unplaced": 2, "not-exported": 3, "annotated": 2}
 
 
@@ -480,7 +515,7 @@ def test_readers_do_not_depend_on_the_box_locale(tmp_path):
     script = (
         f"import json,sys; sys.path.insert(0,{os.path.dirname(os.path.abspath(N.__file__))!r}); import night_edf as N\n"
         f"st = N.read_stream({base + '.txt'!r})\n"
-        f"ann = N.runs_annotations({base + 'RUNS.txt'!r}, st, [0, 10, 20], [0.0, 1000.0, 2000.0], 10, 10)\n"
+        f"ann = N.runs_annotations({base + 'RUNS.txt'!r}, st, [0, 10, 20], [0.0, 1000.0, 2000.0], 10, 10, {{0}})\n"
         f"print(json.dumps([st.rows, list(st.pos), sorted(N.read_seams({base + 'SEAMS.txt'!r})),"
         f" N.read_rate({base!r}), N.read_rate({alt!r}), ann[0], dict(ann[1])]))"
     )
@@ -511,7 +546,7 @@ def test_every_text_open_declares_utf8_in_process(tmp_path, monkeypatch):
     base = str(d / BASE)
     monkeypatch.setattr(N, "open", spy, raising=False)
     st = N.read_stream(base + ".txt")
-    N.runs_annotations(base + "RUNS.txt", st, [0, 10, 20], [0.0, 1000.0, 2000.0], 10, 10)
+    N.runs_annotations(base + "RUNS.txt", st, [0, 10, 20], [0.0, 1000.0, 2000.0], 10, 10, {0})
     N.read_seams(base + "SEAMS.txt")
     assert N.read_rate(base) == 10 and N.read_rate(alt) == 10
     text = [c for c in seen if "b" not in c[1]]
@@ -537,11 +572,13 @@ def test_export_entry_and_manifest_bytes(tmp_path):
             "source": f"{BASE}.txt",
             "edf": f"{BASE}.edf",
             "refused": None,
+            "bad_byte_rows": 0,
             "rate": 10,
             "rows": 35,
             "runs": 1,
             "records": 3,
             "dropped": {"absent-row": 0, "short-tail": 5},
+            "overlap_ms": 0.0,
             "runs_sidecar": {},
             "runs_fault": None,
             "lossy": {},
@@ -575,8 +612,10 @@ def test_main_help_errors_and_stream_filter(tmp_path, capsys, monkeypatch):
         f"night_edf: no folder {tmp_path / 'none'}\n" + "night_edf: --out must not be inside the night folder\n" * 2
     )
     night(tmp_path, ["x"], base="Polar_H10_TEST0001_20260102220000_PPG", head="time;x")
-    assert N.main([str(d), "--out", str(tmp_path / "o"), "--streams", "PPG"]) == 0
-    assert capsys.readouterr().out == "Polar_H10_TEST0001_20260102220000_PPG.txt: REFUSED not-psl-layout\n"
+    assert N.main([str(d), "--out", str(tmp_path / "o"), "--streams", "PPG"]) == 1  # board #23206 E4
+    assert capsys.readouterr().out == (
+        "Polar_H10_TEST0001_20260102220000_PPG.txt: REFUSED not-psl-layout\nnight_edf: 0 of 1 stream files exported\n"
+    )
 
 
 #: Each state of a sidecar that does not account for its 35 rows, as `night` arguments, and its name.
@@ -625,3 +664,47 @@ def test_is_inside_reads_the_real_folder(tmp_path):
     assert [N.is_inside(str(p), str(n)) for p in inside] == [True] * 4
     assert N.is_inside(str(n / "x"), str(tmp_path / "link"))
     assert [N.is_inside(str(p), str(n)) for p in (tmp_path, tmp_path / "n2", tmp_path / "o")] == [False] * 3
+
+
+# ── board #23206 E2, E3 ───────────────────────────────────────────────────────────────────────────
+def test_a_run_that_starts_inside_the_last_record_drops_its_first_records():
+    """E2: the host clock steps back 0.9 s over a gap of 0.3 s. The second run starts 0.6 s before the
+    first run ends, so its first record is dropped. The record after it starts 0.4 s after that end."""
+    dev = [i * 500_000_000 for i in range(6)] + [3_300_000_000 + i * 500_000_000 for i in range(6)]
+    st = mkstream(["v"], [[0] * 12], dev)
+    for i in range(6, 12):
+        st.host_ms[i] -= 900
+    starts, onsets, dropped = N.plan_records(st, [(0, 6), (6, 12)], 2)
+    assert starts == [0, 2, 4, 8, 10] and onsets[2:4] == [2000.0, 3400.0]
+    assert dropped == {"short-tail": 0, "out-of-order": 2}
+
+
+@pytest.mark.parametrize("late_ms, kept", [(749, False), (750, False), (751, True)])
+def test_a_new_run_may_start_half_a_sample_before_the_last_record_ends(late_ms, kept):
+    """At 2 samples a second half a sample is 250 ms: the last record ends at 3000 ms."""
+    dev = [i * 500_000_000 for i in range(6)] + [(2_000 + late_ms) * 1_000_000 + i * 500_000_000 for i in range(6)]
+    st = mkstream(["v"], [[0] * 12], dev)
+    starts, _on, _d = N.plan_records(st, [(0, 6), (6, 12)], 2)
+    assert (6 in starts) is kept
+
+
+def test_overlap_is_measured_inside_a_run_only():
+    assert N.overlap_ms([0.0, 990.0, 2000.0, 2500.0], {0, 3}) == 10.0
+    assert N.overlap_ms([0.0, 1000.0, 2001.5], {0}) == 0.0
+    assert N.overlap_ms([0.0, 500.0], {0, 1}) is None and N.overlap_ms([0.0], {0}) is None
+    assert N.run_breaks([0, 10, 25, 35], [(0, 20), (25, 45)]) == {0, 2}
+
+
+def test_a_byte_that_is_not_utf8_makes_its_row_absent_and_counted(tmp_path):
+    """E3: one byte 0xFF in a value and one in a stamp. Before the repair the export raised
+    UnicodeDecodeError and wrote no manifest."""
+    d = night(tmp_path, rows(80))
+    p = d / f"{BASE}.txt"
+    raw = p.read_bytes().split(b"\n")
+    raw[3] = raw[3][:-1] + b"\xff"
+    raw[51] = b"\xff" + raw[51][1:]
+    p.write_bytes(b"\n".join(raw))
+    m = N.export_night(str(d), str(tmp_path / "out"))
+    (f,) = m["files"]
+    assert f["bad_byte_rows"] == 2 and f["dropped"]["absent-row"] == 2 and f["edf"] == f"{BASE}.edf"
+    assert json.loads((tmp_path / "out" / "NIGHT-EDF.json").read_text()) == m
