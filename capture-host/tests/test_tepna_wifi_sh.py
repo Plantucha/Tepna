@@ -15,6 +15,8 @@
 import os
 import subprocess
 
+import pytest
+
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "tepna-wifi.sh")
 PSK = "6a4c6233c07e5ca2a9eb92472aff2b8c200be20561592c9dcc5124d880ab49ec"
@@ -115,10 +117,49 @@ def test_AN_OPEN_NETWORK_IS_WRITTEN_WITH_NO_KEY_AT_ALL(tmp_path):
     assert "key_mgmt=NONE" in conf and "psk=" not in conf
 
 
-def test_THE_SSID_IS_QUOTED_SO_A_SPACE_DOES_NOT_SPLIT_THE_BLOCK(tmp_path):
-    proc, _c = _run(tmp_path, "join", "The Hotel WiFi", stdin=PSK + "\n")
-    assert proc.returncode == 0
-    assert 'ssid="The Hotel WiFi"' in (tmp_path / "tepna-uplink.conf").read_text()
+def _conf(tmp_path):
+    return (tmp_path / "tepna-uplink.conf").read_text()
+
+
+def test_THE_SSID_IS_WRITTEN_AS_HEX_SO_NO_CHARACTER_CAN_END_THE_LINE(tmp_path):
+    # wpa_supplicant takes `ssid="text"` and `ssid=hex`. A space, a quote and a backslash are plain bytes
+    # in the second form. Until 2026-12-24 this wrote the first form.
+    for name in ("The Hotel WiFi", 'a"b', "a\\x41", "Café", "é" * 16, "-n", "x" * 32):
+        for stdin, last in ((PSK + "\n", f"\tpsk={PSK}"), ("OPEN\n", "\tkey_mgmt=NONE")):
+            proc, _c = _run(tmp_path, "join", name, stdin=stdin)
+            assert proc.returncode == 0, (name, proc.stderr)
+            block = _conf(tmp_path).split("network={\n")[1].splitlines()
+            assert block == [f"\tssid={name.encode().hex()}", last, "}"], name
+
+
+def test_THE_HEX_ARGUMENT_IS_THE_NAME_WHEN_THE_CALLER_GIVES_IT(tmp_path):
+    proc, _c = _run(tmp_path, "join", "Caf\\xc3\\xa9", "436166c3a9", stdin=PSK + "\n")
+    assert proc.returncode == 0, proc.stderr
+    assert "\tssid=436166c3a9\n" in _conf(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "args,reason",
+    [
+        (('a"\nkey_mgmt=NONE',), "cannot be written safely"),
+        (("a\tb",), "cannot be written safely"),
+        (("a\x7fb",), "cannot be written safely"),
+        (("a\nb", "61"), "cannot be written safely"),
+        (("x" * 33,), "longer than 32 bytes"),
+        (("é" * 17,), "longer than 32 bytes"),
+        (("Net", "61" * 33), "longer than 32 bytes"),
+        (("Net", ""), "not hexadecimal"),
+        (("Net", "616"), "not hexadecimal"),
+        (("Net", "61\n62"), "not hexadecimal"),
+        (("Net", "6g"), "not hexadecimal"),
+    ],
+)
+def test_A_NAME_THE_SCRIPT_CANNOT_WRITE_SAFELY_IS_REFUSED_BEFORE_THE_CONFIG(tmp_path, args, reason):
+    # The script checks the name itself, because the monitor page is not its only caller.
+    proc, calls = _run(tmp_path, "join", *args, stdin=PSK + "\n")
+    assert proc.returncode == 4 and reason in proc.stderr
+    assert not (tmp_path / "tepna-uplink.conf").exists()
+    assert "terminate" not in calls and "wpa_supplicant" not in calls, "a refusal dropped the uplink"
 
 
 # ── status must observe, never act ────────────────────────────────────────────────────────────────
