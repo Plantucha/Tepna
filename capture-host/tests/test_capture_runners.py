@@ -2193,13 +2193,31 @@ def test_run_polar_records_the_FACTOR_the_device_states_and_does_not_apply_it(tm
         _run(capture.run_polar(_pdev(streams=["acc", "gyro"]), str(tmp_path)))
     (neg,) = (tmp_path / "captures").rglob("PMDNEG.csv")
     rows = {r[3]: r[9:] for r in (ln.split(";") for ln in neg.read_text().splitlines()[1:])}
-    assert rows == {"acc": ["", ""], "gyro": ["0.00856950041", blocks.hex()]}
+    assert rows == {"acc": ["", "", ""], "gyro": ["0.00856950041", blocks.hex(), "00"]}
     said = {m.split(" raw-to-physical")[0].split()[-1]: m for m in caplog.messages if "raw-to-physical" in m}
     assert said["gyro"].endswith("; the device states 0.0085695 per LSB, which is not applied")
     assert said["acc"].endswith("; the device states no factor")
     (gyro,) = (tmp_path / "captures").rglob("*_GYRO.txt")
     xyz = [float(v) for v in gyro.read_text().splitlines()[-1].split(";")[-3:]]
     assert xyz == pytest.approx([n * 2000 / 32768 for n in (1, 2, 3)], abs=1e-4)
+
+
+def test_run_polar_says_when_a_START_reply_has_more_frames_that_nothing_reads(tmp_path, monkeypatch, caplog):
+    """A reply can say that more frames follow. A blank factor is then an unread answer, and the night's
+    sidecar and the log must not show it as a device that states none."""
+    _polar_common(monkeypatch)
+    c = FlexPolarClient(data_frames=[_gyro_frame()], start_status=0x00)
+    c.start_params = {pmd.GYRO: b"\x01"}
+    _inject_connect(monkeypatch, c)
+    _stop_after(monkeypatch, 1)
+    with caplog.at_level(logging.INFO):
+        _run(capture.run_polar(_pdev(streams=["gyro"]), str(tmp_path)))
+    (neg,) = (tmp_path / "captures").rglob("PMDNEG.csv")
+    assert neg.read_text().splitlines()[1].split(";")[9:] == ["", "", "01"]
+    (said,) = [m for m in caplog.messages if "raw-to-physical" in m]
+    assert said.endswith(
+        "; the device states no factor in its first reply frame, and more frames follow that nothing reads"
+    )
 
 
 def test_run_polar_skips_a_frame_with_no_writer(tmp_path, monkeypatch):
