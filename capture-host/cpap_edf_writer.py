@@ -117,7 +117,7 @@ class EdfSink:
         self.clamped_press = 0
         self.unpaired_batches = 0  # batches carrying one channel only, skipped to keep flow/pressure aligned
         self._skipped_rows: list[str] = []  # one row of the `_SKIPPED.txt` sidecar for each of them
-        self._skip_file_holds_all = False  # the sidecar on disk has every earlier row, so one append is enough
+        self._skip_mode = "w"  # "a" once the sidecar on disk has every earlier row
         self._interval_ms = _CARD_INTERVAL_MS
         self._interval_checked = False  # the device's own interval, taken from the first batch that states it
         self.refused: str | None = None  # why this session writes no file
@@ -277,12 +277,12 @@ class EdfSink:
         self._skipped_rows.append(row)
         # The first row starts the file new: a killed session with the same start stamp can have left one. A
         # row after a failed write brings the lost rows with it.
-        mode, text = ("a", row) if self._skip_file_holds_all else ("w", self._skipped_text())
-        self._skip_file_holds_all = False
+        mode, self._skip_mode = self._skip_mode, "w"
+        text = row if mode == "a" else self._skipped_text()
         try:
             with open(self._skipped_path(), mode) as fh:
                 fh.write(text)
-            self._skip_file_holds_all = True
+            self._skip_mode = "a"
         except OSError as e:
             _log.warning("CPAP EDF sink: the skipped-batch file took no row (%s) — the close writes it again", e)
 
