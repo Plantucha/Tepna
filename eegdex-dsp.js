@@ -565,6 +565,19 @@
     return null;
   }
 
+  /* THE CLOCK BEHIND A HOLE THAT IS NOT FILLED (Tern #24090, finding G of #24078). The samples join across a
+     `hole-over-12h` seam, so an epoch time read from the sample index alone puts each later epoch early by
+     the whole hole: 13 h on a night with a 13 h hole. The part behind the seam keeps its own start, which
+     is the hole added to the epochs that start at the seam or behind it. A backward step moves NO
+     epoch, because two epochs would then hold one minute: it is named and measured, and the axis stays.
+     Give `Infinity` for the sum over the whole record. */
+  function holeMsBefore(seams, at) {
+    var ms = 0,
+      i;
+    for (i = 0; seams && i < seams.length; i++) if (seams[i] && seams[i].cause === 'hole-over-12h' && seams[i].firstSample <= at) ms += seams[i].stepMs;
+    return ms;
+  }
+
   /* RMS of a window, used for EMG tone and EOG activity. Null on an unusable window. */
   function rms(sig, from, to) {
     if (!sig) return null;
@@ -1191,14 +1204,16 @@
       devMs0 = typeof rec.devMs0 === 'number' && isFinite(rec.devMs0) ? rec.devMs0 : null,
       corrMs = null,
       corrWhy = null,
+      devMs = [], // the device time of each epoch start, counted from the first sample
       qc;
+    for (qc = 0; qc < nEp; qc++) devMs.push(qc * EPOCH_SEC * 1000 + holeMsBefore(rec.clockSeams, qc * spe));
     if (!hostCorr) corrWhy = 'no-host-disciplined-axis';
     else if (devMs0 === null) corrWhy = 'no-device-anchor';
     else {
       var corr0 = hostCorr.correctionAt(devMs0),
         cs = [];
       for (qc = 0; qc < nEp; qc++) {
-        var cq = hostCorr.correctionAt(devMs0 + qc * EPOCH_SEC * 1000);
+        var cq = hostCorr.correctionAt(devMs0 + devMs[qc]);
         if (!isFinite(cq) || !isFinite(corr0)) {
           cs = null;
           break;
@@ -1237,7 +1252,7 @@
         st2 = absAny || mainsOpen ? null : stages[i];
       hypnogram.push({
         epoch: i,
-        tMs: rec.t0Ms == null ? null : rec.t0Ms + i * EPOCH_SEC * 1000 + (corrMs ? corrMs[i] : 0),
+        tMs: rec.t0Ms == null ? null : rec.t0Ms + devMs[i] + (corrMs ? corrMs[i] : 0),
         stage: st2,
         conf: absAny || mainsOpen ? null : confs[i],
         /* THE DEEP SCORE BESIDE THE STAGE (brief §7 item 6). It is the deep class's posterior for
@@ -2100,6 +2115,7 @@
     out.restart = true;
     if (spanNs < 0) {
       out.backward = true;
+      out.stepMs = Math.round(spanNs / 1e6);
       out.missed = 0;
       out.spanNs = null;
       return;
@@ -2263,9 +2279,9 @@
         gap = museGap(lib, prev, cur);
         /* A HOLE OF MORE THAN 12 h IS NOT FILLED. No night holds one: it is a clock that moved, or two
            recordings in one drop. The filled hole took 559 MB at 24 h and threw at 30 days. The seam
-           refuses its epoch, as a backward step does, and its `cause` and `holeSec` say why. */
+           refuses its epoch, as a backward step does, and its `cause` and `stepMs` say why. */
         if (gap.missed * lib.EEG_RECORD_NS > MUSE_HOLE_MAX_NS) {
-          clockSeams.push({ firstSample: out.length, reason: 'clock-seam', cause: 'hole-over-12h', holeSec: Math.round((gap.missed * lib.EEG_RECORD_NS) / 1e9) });
+          clockSeams.push({ firstSample: out.length, reason: 'clock-seam', cause: 'hole-over-12h', stepMs: Math.round((gap.missed * lib.EEG_RECORD_NS) / 1e6) });
           gap.missed = 0;
           gap.spanNs = null;
         }
@@ -2281,7 +2297,7 @@
            hole and counts NO loss: nothing was lost, and the axis simply stopped being one axis. The
            sample offset travels to `analyze`, which refuses the one epoch holding it. The list has NO limit
            (Tern #23727, E1): it is what refuses, and with a limit of 64 the epoch of the 65th step got a stage. */
-        if (gap.backward) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
+        if (gap.backward) clockSeams.push({ firstSample: out.length, reason: 'clock-seam', cause: 'host-clock-back', stepMs: gap.stepMs });
         pendingLost = 0;
         seqBroken = false;
         if (missed) {
@@ -2482,7 +2498,15 @@
        says the amplitude unit is undeclared instead of asserting µV². */
     res.unit = frame.unit || null;
     if (frame.unitReason) res.unitReason = frame.unitReason;
-    res.durSec = +(sig.length / fs).toFixed(1);
+    /* From the first sample to the last one, so start plus duration is the end. A hole that is not
+       filled holds no samples, and it is still a part of that span. */
+    res.durSec = +(sig.length / fs + holeMsBefore(seams, Infinity) / 1000).toFixed(1);
+    /* The seams, by epoch, with the cause and the size of each. Absent when there is none. */
+    if (seams && seams.length) {
+      res.clockSeams = seams.map(function (s) {
+        return { epoch: Math.floor(s.firstSample / Math.round(EPOCH_SEC * fs)), cause: s.cause || null, stepMs: s.stepMs == null ? null : s.stepMs };
+      });
+    }
     /* ∅ · THE INGEST'S OWN COMPLETENESS FLAG, carried and never derived here (Tern batch 52 C4).
        The EDF road sets it when the last data record is cut, and the raw Muse road sets it when the
        stream lost records. A frame that declares no flag (a synthetic or a serialised frame) reads
@@ -3367,6 +3391,8 @@
         numRecords: summary.numRecords == null ? null : summary.numRecords,
         /* The reason the start stamp is absent, beside the absence itself. */
         t0Reason: summary.t0Reason || null,
+        /* Present only when the clock broke, so an export with one clean clock keeps its bytes. */
+        ...(summary.clockSeams ? { clockSeams: summary.clockSeams } : {}),
         /* THE PICK RULE rides `quality` and not `recording`: `export-schema.js` scrubs `recording` to an
            allow-list carried by 11 bundles, and `quality` is a declared envelope bag whose keys survive. */
         channelRule: summary.channelRule || null,
@@ -3473,6 +3499,7 @@
       recordsRead: eegKeep(q.recordsRead),
       numRecords: eegKeep(q.numRecords),
       t0Reason: eegKeep(q.t0Reason),
+      clockSeams: Array.isArray(q.clockSeams) ? q.clockSeams : null,
       channelRule: eegKeep(q.channelRule),
       channelCandidates: eegKeep(q.channelCandidates),
       refused: eegKeep(q.refused)
