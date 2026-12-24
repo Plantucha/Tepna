@@ -245,6 +245,17 @@ def looks_like_interval(ratio):
     return abs(ratio - round(ratio)) <= 0.05 * round(ratio)
 
 
+def csv_interval_s(samples, trailer) -> float:
+    """The seconds per sample a CSV of this recording is written at: the trailer's cadence, else 1.0.
+
+    ONE OWNER, because two callers write a CSV. The CLI below scaled the times and `o2ring._emit_csv` did
+    not, so one recording of a ring at `storage_interval=2` gave two CSV files with different clocks."""
+    ratio = implied_interval_s(samples, trailer)
+    if ratio is None or not looks_like_interval(ratio):
+        return 1.0
+    return float(round(ratio))
+
+
 def write_csv(path, samples, start_dt, interval_s=1.0):
     with open(path, "w", newline="") as f:
         w = csv.writer(f)
@@ -351,8 +362,7 @@ def main():
     out = a.out or (os.path.splitext(a.dat)[0] + ".csv")
     # The file states no cadence, so 1 s is an ASSUMPTION and is printed as one. The trailer is the
     # only witness that can contradict it; when it does, scale rather than emit wrong absolute times.
-    ratio = implied_interval_s(samples, trailer)
-    interval_s = float(round(ratio)) if looks_like_interval(ratio) else 1.0
+    interval_s = csv_interval_s(samples, trailer)
     if interval_s != 1.0:
         print(
             f"WARNING: the trailer implies {interval_s:g}s per sample, not 1s — this ring was "

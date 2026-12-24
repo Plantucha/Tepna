@@ -528,3 +528,13 @@ def test_the_cadence_tolerance_boundary_is_INCLUSIVE():
     assert parse_dat.looks_like_interval(9.5) is True
     # ...and just outside it is refused, so this pins a boundary rather than a direction.
     assert parse_dat.looks_like_interval(2.1) is False
+
+
+def test_the_csv_interval_has_one_owner_and_is_1_when_nothing_says_otherwise():
+    samples = [{"spo2": 97}] * 100
+    assert parse_dat.csv_interval_s(samples, {"total_seconds": 200}) == 2.0
+    assert parse_dat.csv_interval_s(samples, {"total_seconds": 203}) == 2.0, "whole seconds, never the ratio"
+    assert isinstance(parse_dat.csv_interval_s(samples, {"total_seconds": 200}), float)
+    for trailer in (None, {"total_seconds": 100}, {"total_seconds": 137}, {"total_seconds": 0}):
+        assert parse_dat.csv_interval_s(samples, trailer) == 1.0, trailer
+    assert parse_dat.csv_interval_s([], {"total_seconds": 200}) == 1.0

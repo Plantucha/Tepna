@@ -556,8 +556,9 @@ def _emit_csv(dat_path: str):
     meta, samples, trailer = parse_dat.parse_oxy_dat(data)
     start_dt = parse_dat.oxy_start_dt(dat_path)
     csv_path = dat_path.rsplit(".", 1)[0] + ".csv"
-    parse_dat.write_csv(csv_path, samples, start_dt)
-    print(f"  CSV: {csv_path}  ({meta['n_samples']} samples @1Hz)")
+    interval_s = parse_dat.csv_interval_s(samples, trailer)
+    parse_dat.write_csv(csv_path, samples, start_dt, interval_s)
+    print(f"  CSV: {csv_path}  ({meta['n_samples']} samples, {interval_s:g} s each)")
     if trailer:
         ok, _ = parse_dat.self_consistency(samples, trailer)
         print(
