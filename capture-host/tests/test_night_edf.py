@@ -693,6 +693,19 @@ def test_overlap_is_measured_inside_a_run_only():
     assert N.overlap_ms([0.0, 1000.0, 2001.5], {0}) == 0.0
     assert N.overlap_ms([0.0, 500.0], {0, 1}) is None and N.overlap_ms([0.0], {0}) is None
     assert N.run_breaks([0, 10, 25, 35], [(0, 20), (25, 45)]) == {0, 2}
+    assert N.overlap_ms([0.0, 1000.0], set()) == 0.0  # the first record has no record before it
+    assert N.overlap_ms([0.0, 999.87655], {0}) == 0.123  # three decimals, a float
+
+
+@pytest.mark.parametrize("step_ns, kept", [(350_000_000, [0, 2, 4]), (250_000, [0, 2, 4])])
+def test_a_record_inside_a_run_stays_when_it_starts_later(step_ns, kept):
+    """Mutants of #8794: inside one run the floor is the onset before it, not the end of that record.
+    A record 700 ms after the one before it overlaps it by 300 ms and stays; so does one 0.5 ms after it."""
+    dev = [i * step_ns for i in range(6)]
+    st = mkstream(["v"], [[0] * 6], dev)
+    starts, onsets, dropped = N.plan_records(st, [(0, 6)], 2)
+    assert starts == kept and dropped == {"short-tail": 0}
+    assert onsets == pytest.approx([2 * k * step_ns / 1e6 for k in range(3)])
 
 
 def test_a_byte_that_is_not_utf8_makes_its_row_absent_and_counted(tmp_path):

@@ -284,7 +284,7 @@ def plan_records(st: Stream, runs, spr: int) -> tuple[list[int], list[float], Co
     smoothed axis can make two records overlap a little. Those records stay, and the manifest gives
     the largest overlap (`overlap_ms`). A record inside a run is dropped only when it does not start
     later than the record before it."""
-    half_ms = 500 * RECORD_S / spr
+    half_ms = RECORD_S * 1000 / spr / 2  # half a sample; the record length over its samples, halved
     starts: list[int] = []
     onsets: list[float] = []
     dropped: Counter = Counter()
