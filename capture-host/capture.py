@@ -11959,7 +11959,9 @@ def _cpap_stream_watch_row(cfg, root, night_name):
                     # verdict is computed from. An unreadable file must cost a line in the log, not just a
                     # silently smaller denominator.
                     log.warning("cpap: %s is unreadable, contributing no stream minutes", fn, exc_info=True)
-                    continue  # unreadable file: contributes nothing to the measurement
+                    # A header with no values, so `stream_minutes` knows that the file exists: a night whose
+                    # only file cannot be read is not a night with no stream.
+                    headers.append(())
     out = cpap_stream_watch.assess(
         therapy,
         cpap_stream_watch.stream_minutes(headers, since_ms=_since, until_ms=_until),

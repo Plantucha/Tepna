@@ -98,6 +98,29 @@ def test_an_edf_with_NO_START_is_unreadable_and_all_such_is_unknown(tmp_path):
     assert _row(tmp_path, "2026-08-31")["stream_min"] == 350.0
 
 
+def test_a_good_file_of_the_NIGHT_BEFORE_does_not_hide_an_unplaced_file_of_this_night(tmp_path):
+    """The file of the night before is readable and adds 0 minutes, so "one file was read" is no proof."""
+    _therapy(tmp_path, ("20260831_230000", 941))
+    _edf(tmp_path, "20260830_230000", 480)
+    assert _row(tmp_path, "2026-08-31")["state"] == W.NEVER_STARTED  # that file alone: a measured zero
+    _edf(tmp_path, "", 480, folder="20260831")
+    got = _row(tmp_path, "2026-08-31")
+    assert got["state"] == W.UNKNOWN and got["stream_min"] is None and got["therapy_min"] == 470.0, got
+
+
+@pytest.mark.parametrize("before", [False, True])
+def test_a_file_of_this_night_that_CANNOT_BE_READ_is_not_a_night_with_no_stream(tmp_path, before):
+    """No header comes out of this file at all, so the poller itself must say that the file exists."""
+    _therapy(tmp_path, ("20260831_230000", 941))
+    if before:
+        _edf(tmp_path, "20260830_230000", 480)
+    p = tmp_path / "edf" / "DATALOG" / "20260831" / "a_BRP.edf"
+    p.parent.mkdir(parents=True)
+    p.write_bytes(b"torn")
+    got = _row(tmp_path, "2026-08-31")
+    assert got["state"] == W.UNKNOWN and got["stream_min"] is None, got
+
+
 def test_with_no_window_a_header_needs_no_start():
     assert W.stream_minutes([(2, 60.0)]) == 2.0
     assert W.stream_minutes([(2, 60.0)], since_ms=0.0) is None
