@@ -48798,6 +48798,18 @@
       var c3 = [];
       for (var q = 0; q < 30; q++) c3.push(q < 1 ? 96 : 86);
       T.eq('CADENCE · …and a 10-point step in 3 s is still a cliff', run(mk(0, c3, 3), true, 4).reason, 'nonphysiologic-kinetics');
+      /* Tern #23118 — only a hole longer than DESAT_SIDES.PRE_SEC (60 s) adds to the unseen fall; a
+         shorter hole proves a cliff when (step − 1) over its seconds is above FALL_RATE_MAX. `mk(gapS)`
+         puts the two measured stamps gapS + 1 s apart. */
+      T.eq('HOLE · stamps 60 s apart: the fall across the hole counts as shown, the event stays', run(mk(59, ramp), true, 4).artifact, false);
+      T.eq('HOLE · stamps 61 s apart: the fall was seen only across the hole', run(mk(60, ramp), true, 4).reason, 'fall-across-gap');
+      var held40 = function (v) {
+        var o = [];
+        for (var i = 0; i < 40; i++) o.push(v);
+        return o;
+      };
+      T.eq('HOLE · a step of 10 across 5 s is a cliff ((10 − 1) / 5 = 1.8 %/s)', run(mk(4, held40(86)), true, 4).reason, 'nonphysiologic-kinetics');
+      T.eq('CONTROL · a step of 4 across 5 s is not a cliff ((4 − 1) / 5 = 0.6 %/s)', run(mk(4, held40(92)), true, 4).artifact, false);
 
       /* processNight legs: 30 min at 95-96 %, a hole, the fall, 30 min at 95-96 %. */
       var t0 = Date.UTC(2026, 0, 1, 23, 0, 0);

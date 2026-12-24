@@ -6823,8 +6823,8 @@
        With stamps (`tSeries`, one per position): the rate is the fall over the time between the two
        stamps. A pair more than OX_STEP_HOLD_MAX_MS apart gives NO rate; the pairs on BOTH sides of a
        hole are read, so a cliff before a hole still reads as a cliff.
-       Tern #23017 — the fall that no row shows is the sum of the DOWNWARD steps across each hole on the
-       leading edge (last value before it → first value after it). The event stays when its depth less
+       Tern #23017 — the fall that no row shows is the sum of the DOWNWARD steps across each hole longer
+       than DESAT_SIDES.PRE_SEC (Tern #23118) on the leading edge (last value before it → first value after it). The event stays when its depth less
        that sum is still `needPct` (the detector's own drop) or more: a dropout inside a real desaturation
        keeps the event. Otherwise the fall was seen only across the hole: the event stays out with the
        reason `fall-across-gap`, and the nadir gate still masks it. A window with an unread stamp, and a
@@ -6843,12 +6843,25 @@
       // A window with an unread stamp keeps the 1 Hz reading: an unknown elapsed time is not a hole.
       for (var tw = Math.max(0, a - 2); timed && tw <= b; tw++) if (!_tOk(tw)) timed = false;
       if (timed) {
-        // each hole (measured stamps more than the hold limit apart) adds the step down across it: a fall nobody saw
-        var prevJ = -1;
+        /* Tern #23118 — only a hole longer than DESAT_SIDES.PRE_SEC (60 s, the longest fall of one dip)
+           adds its step down to `unseen`. A shorter hole has a measured value on each side: the rows show
+           the size of the fall, not its path. Such a hole still proves a cliff when (step − 1) over its
+           seconds is above FALL_RATE_MAX (the 1 allows for whole percents; the mean rate is the lowest
+           value the true peak rate can have). */
+        var prevJ = -1,
+          longHoleMs = DESAT_SIDES.PRE_SEC * 1000;
         for (var g = Math.max(0, a - 2); g <= b; g++) {
           var gv = spo2Series[g];
           if (gv == null || !isFinite(gv)) continue;
-          if (prevJ >= 0 && tSeries[g] - tSeries[prevJ] > OX_STEP_HOLD_MAX_MS) unseen += Math.max(0, spo2Series[prevJ] - gv);
+          if (prevJ >= 0) {
+            var holeMs = tSeries[g] - tSeries[prevJ],
+              stepDn = spo2Series[prevJ] - gv;
+            if (holeMs > longHoleMs) unseen += Math.max(0, stepDn);
+            else if (holeMs > OX_STEP_HOLD_MAX_MS) {
+              var holeRate = (stepDn - 1) / (holeMs / 1000);
+              if (holeRate > fallRate) fallRate = holeRate;
+            }
+          }
           prevJ = g;
         }
       }
