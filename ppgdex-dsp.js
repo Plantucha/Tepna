@@ -9300,7 +9300,9 @@
     const markers = (rec.markers || []).map((mk) => ({ relSec: mk.relSec, type: mk.type }));
 
     // events (Stage scaffold — autonomic_surge / perfusion_drop / motion_artifact)
-    const events = buildEvents({ epochs, nn, tt: corr.tt, t0Ms: rec.t0Ms, motion, det, sqi, peakSec, morph });
+    /* Board #23352 · the events of a refused record come from the cut epochs, so no `hrv_drop` and no
+       `autonomic_surge` rests on noise beats. The motion events come from the inertial sensor and stay. */
+    const events = buildEvents({ epochs: _epochsOut, nn, tt: corr.tt, t0Ms: rec.t0Ms, motion, det, sqi, peakSec, morph });
 
     P(92, 'Finalising…');
     /* PPGDEX-HR-WINDOW (residue 2026-11-22-ppgdex-publishes-an-epoch-median-hr-in-a-wholerecord-block):
@@ -9404,13 +9406,15 @@
       pnn50: hrvRefusal ? null : td.pnn50,
       lnRMSSD: hrvRefusal ? null : td.lnRMSSD,
       triIdx: hrvRefusal ? null : td.triIdx,
-      sdnnIndex,
+      sdnnIndex: hrvRefusal ? null : sdnnIndex, // #23352 — the mean of the epoch SDNN of noise beats is no SDNN
       sdnnRobust: hrvRefusal ? null : sdnnRobust,
       sdnnRobustNEpochs,
       // DA-IV §1 — which pool produced sdnnRobust: the quality gate, or the ungated fallback.
       sdnnRobustBasis,
-      cvhrIndex: _cvhr.index, // §Phase 4 — CVHR events/hour from the finger PPI NN series (autonomic apnea correlate)
-      cvhrEvents: _cvhr.events.length,
+      /* Board #23352 · a finger record with no pulse contact has no CVHR index and no count: 4 h of
+         noise gave 90 events per hour to the `apnea` block that the Integrator reads. */
+      cvhrIndex: hrvRefusal ? null : _cvhr.index, // §Phase 4 — CVHR events/hour from the finger PPI NN series (autonomic apnea correlate)
+      cvhrEvents: hrvRefusal ? null : _cvhr.events.length,
       /* The mask `cvhrFromNN` ran on, as `[first, n]` runs over the `nn` index space, so an outside
          recomputation scores the detector that shipped these numbers rather than one rebuilt from
          the beat axis. `PPGDSP.maskFromRuns(runs, nn.length)` is the decoder. Published on the
@@ -9424,10 +9428,10 @@
       ringRaw: !!rec.rawAxis,
       // The index's BASIS travels with it (F3 port) — present only when one was computed, so a
       // refusal path stays byte-stable and no committed fixture moves for an inert key.
-      ...(_cvhr.denomSec != null && _cvhr.denomSec > 0 ? { cvhrDenomSec: _cvhr.denomSec } : {}),
+      ...(!hrvRefusal && _cvhr.denomSec != null && _cvhr.denomSec > 0 ? { cvhrDenomSec: _cvhr.denomSec } : {}),
       // F10 — present ONLY when the span refusal fired, so a refused null is told apart from a
       // too-short one; absent otherwise (no committed fixture moves for an inert key).
-      ...(_cvhr.reason ? { cvhrReason: _cvhr.reason } : {}),
+      ...(hrvRefusal ? { cvhrReason: hrvRefusal } : _cvhr.reason ? { cvhrReason: _cvhr.reason } : {}),
       sd2Robust: hrvRefusal ? null : sd2Robust,
       /* Board #22887 · THE SPECTRUM OF NOISE BEATS IS NO SPECTRUM. A finger record with no pulse
          contact refused its rate and its rMSSD, and it still published band powers and a breathing
