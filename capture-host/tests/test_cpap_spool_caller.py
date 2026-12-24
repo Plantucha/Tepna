@@ -866,7 +866,7 @@ def test_a_harvest_hour_outside_the_day_names_its_key(bad):
     assert C.spool_arming(cfg)["why"] == f"cpap.at_hour={bad} is not an hour 0-23"
 
 
-@pytest.mark.parametrize("bad,shown", [("-1", "'-1'"), ("24", "'24'"), (1e30, "1e+30")])
+@pytest.mark.parametrize("bad,shown", [(-1.0, "-1.0"), ("24", "'24'"), (1e30, "1e+30")])
 def test_a_harvest_hour_outside_the_day_prints_the_value_as_the_config_states_it(bad, shown):
     """The reason printed the converted number: a string lost its quotes and 1e30 became 31 digits
     (board #20863). The other reason of this reader prints the stated value, and so does this one."""
@@ -896,7 +896,7 @@ def test_stated_limits_are_read_as_numbers():
 @pytest.mark.parametrize("key", ["max_run_sec", "timeout_sec"])
 @pytest.mark.parametrize("bad", ["long", None, True, 0, -1, float("inf"), float("nan"), [5], 10**400])
 def test_a_limit_that_bounds_nothing_refuses_by_name(key, bad):
-    assert C.harvest_limits({key: bad}) == (None, f"cpap.{key}={bad!r} is not a number of seconds above 0")
+    assert C.harvest_limits({key: bad}) == (None, f"cpap.{key}={C.shown(bad)} is not a number of seconds above 0")
 
 
 @pytest.mark.parametrize("bad", ["few", None, True, 2.5, -1])
@@ -938,7 +938,7 @@ def test_a_spool_hour_outside_the_day_prints_the_value_as_the_config_states_it(b
 
 @pytest.mark.parametrize(
     "bad,shown",
-    [(0, "0"), ("0", "'0'"), (-2.0, "-2.0"), ("-" + _LONG_HOUR, "'-" + "9" * 78 + "… (cut, 203 characters)")],
+    [(0, "0"), ("0", "'0'"), (-2.0, "-2.0"), (-int(_LONG_HOUR), "-" + "9" * 79 + "… (cut, 201 characters)")],
 )
 def test_a_spool_window_that_never_opens_prints_the_value_as_the_config_states_it(bad, shown):
     assert _armed(9, bad)["why"] == f"cpap.spool_pull.window_h={shown} would never open"
@@ -1010,7 +1010,7 @@ def test_a_window_of_more_than_a_day_does_not_arm(window_h, armed):
     if not armed:
         assert a == {
             "armed": False,
-            "why": f"cpap.spool_pull.window_h={int(window_h)} is more than the 24 hours of a day",
+            "why": f"cpap.spool_pull.window_h={window_h!r} is more than the 24 hours of a day",
             "at_hour": None,
             "window_h": None,
         }
@@ -1046,7 +1046,43 @@ def test_a_text_of_more_digits_than_int_converts_is_no_whole_number_and_does_not
     a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": long}}})
     assert a == {
         "armed": False,
-        "why": f"cpap.spool_pull.at_hour={long!r} is not a whole number",
+        "why": "cpap.spool_pull.at_hour='" + "9" * 79 + "… (cut, 5002 characters) is not a whole number",
         "at_hour": None,
         "window_h": None,
     }
+
+
+_LONG_WORD = "w" * 200
+_LONG_WORD_SHOWN = "'" + "w" * 79 + "… (cut, 202 characters)"
+
+
+@pytest.mark.parametrize(
+    "cpap,why",
+    [
+        (_LONG_WORD, f"cpap={_LONG_WORD_SHOWN} is no mapping"),
+        ({"spool_pull": _LONG_WORD}, f"cpap.spool_pull={_LONG_WORD_SHOWN} is no mapping"),
+        ({"spool_pull": {"enabled": _LONG_WORD}}, f"cpap.spool_pull.enabled={_LONG_WORD_SHOWN} is not true or false"),
+        (
+            {"spool_pull": {"enabled": True, "window_h": _LONG_HOUR}},
+            f"cpap.spool_pull.window_h={_LONG_HOUR_SHOWN} is more than the 24 hours of a day",
+        ),
+    ],
+)
+def test_each_reason_of_the_spool_pull_cuts_a_long_value(cpap, why):
+    assert C.spool_arming({"cpap": cpap})["why"] == why
+
+
+@pytest.mark.parametrize(
+    "key,rule",
+    [
+        ("retries", "is not a whole number of 0 or more"),
+        ("timeout_sec", "is not a number of seconds above 0"),
+        ("max_run_sec", "is not a number of seconds above 0"),
+    ],
+)
+def test_each_reason_of_the_harvest_limits_cuts_a_long_value(key, rule):
+    assert C.harvest_limits({key: _LONG_WORD}) == (None, f"cpap.{key}={_LONG_WORD_SHOWN} {rule}")
+
+
+def test_a_negative_hour_as_text_is_no_whole_number():
+    assert C.harvest_hour({"at_hour": "-1"}) == (None, "cpap.at_hour='-1' is not a whole number")

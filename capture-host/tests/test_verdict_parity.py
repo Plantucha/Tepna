@@ -110,7 +110,7 @@ MESSAGES = {
     "an evidence entry of blanks": "evidence must be a list of non-empty strings",
     "a tool of blanks": "producedBy must be {tool, commit[, commitReason]}",
     "a threshold above the float range": "criterion.threshold must be a finite number",
-    "a within pair with a limit above the float range": "criterion.threshold for 'within' must be a [lo, hi] pair",
+    "a within pair with a limit above the float range": "criterion.threshold for 'within' must be a finite [lo, hi] pair",
     "a judged value above the float range": f"a PASS holds {10**400} at result.x — the judged quantity must be a finite number",
     "a delta above the float range": "contributions input 'a': delta must be a finite number, or null with a reason",
     "a share above the float range": "contributions input 'a': share must be |delta| / sum of |delta| (0.75)",

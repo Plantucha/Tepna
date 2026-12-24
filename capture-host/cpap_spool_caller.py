@@ -164,7 +164,7 @@ def harvest_limits(ccfg: dict) -> "tuple[dict | None, str]":
         if key == "retries":
             count = whole_hour(raw)
             if count is None or count < 0:
-                return None, f"cpap.{key}={raw!r} is not a whole number of 0 or more"
+                return None, f"cpap.{key}={shown(raw)} is not a whole number of 0 or more"
             out[key] = count
         else:
             try:
@@ -172,7 +172,7 @@ def harvest_limits(ccfg: dict) -> "tuple[dict | None, str]":
             except (TypeError, ValueError, OverflowError):
                 seconds = math.nan
             if not (math.isfinite(seconds) and seconds > 0):
-                return None, f"cpap.{key}={raw!r} is not a number of seconds above 0"
+                return None, f"cpap.{key}={shown(raw)} is not a number of seconds above 0"
             out[key] = seconds
     return out, ""
 
@@ -221,10 +221,10 @@ def spool_arming(cfg: dict) -> dict:
     # for `spool_pull: {enabled: true}`, and it raised an AttributeError that named no key.
     ccfg = cfg.get("cpap") or {}
     if not isinstance(ccfg, dict):
-        return _not_armed(f"cpap={ccfg!r} is no mapping")
+        return _not_armed(f"cpap={shown(ccfg)} is no mapping")
     scfg = ccfg.get("spool_pull") or {}
     if not isinstance(scfg, dict):
-        return _not_armed(f"cpap.spool_pull={scfg!r} is no mapping")
+        return _not_armed(f"cpap.spool_pull={shown(scfg)} is no mapping")
     enabled = scfg.get("enabled")
     if enabled is not True:
         # Only the bool `true` arms (board #22604, C1). The test was the truth of the value, and the text
@@ -233,7 +233,7 @@ def spool_arming(cfg: dict) -> dict:
             return _not_armed("cpap.spool_pull.enabled absent -> defaults OFF (never inherits)")
         if enabled is False or enabled is None:
             return _not_armed("cpap.spool_pull.enabled=False")
-        return _not_armed(f"cpap.spool_pull.enabled={enabled!r} is not true or false")
+        return _not_armed(f"cpap.spool_pull.enabled={shown(enabled)} is not true or false")
     # A value that `int` cannot read is a refusal that names the flag (board #19366, N2). `null` raised
     # a TypeError and a word raised a ValueError, and the call is in the start path of the daemon.
     hours: dict[str, int] = {}
@@ -266,7 +266,7 @@ def spool_arming(cfg: dict) -> dict:
             "window_h": None,
         }
     if window_h > 24:
-        return _not_armed(f"cpap.spool_pull.window_h={window_h} is more than the 24 hours of a day")
+        return _not_armed(f"cpap.spool_pull.window_h={stated['window_h']} is more than the 24 hours of a day")
     # Only when the harvest is ENABLED can it contend. A disabled harvest's at_hour is a dormant
     # number, and refusing against it would block a legitimate config for a job that never runs.
     if ccfg.get("enabled"):
