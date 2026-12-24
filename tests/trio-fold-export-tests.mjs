@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import * as X from '../tools/trio-fold-export.mjs';
+import { mergeEcg } from '../tools/trio-fold-merge.mjs';
 
 const DexBuild = createRequire(import.meta.url)('../tools/build-core.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -160,6 +161,33 @@ same(
   true,
   'each deliberate drop states its reason'
 );
+
+/* ── A MERGED NIGHT HAS ONE CLOCK ── 61 fragments of 10 s, each 15 s after the one before, through the
+   real merge. The segments of `ECGDex.coverage` and the beats of `ECGDSP.analyze` must both put the last
+   fragment at its own stamp. Both walk `rec.gaps`, and one step kept for each join is 461 ms here. */
+{
+  const FS = 130;
+  const fragment = (k) => {
+    const int16 = new Int16Array(10 * FS);
+    for (let b = 0; b < 10; b++) int16.set([900, -300, 120], FS / 2 + b * FS);
+    return { int16, fs: FS, t0Ms: T0 + k * 15_000 };
+  };
+  const night = mergeEcg(
+    Array.from({ length: 61 }, (_, k) => fragment(k)),
+    { warn: noop }
+  );
+  same(night.gaps.length, 60, 'merged night: 60 joins are 60 gaps');
+  const cov = ctx.ECGDex.coverage(night);
+  same(cov.n, 61, 'merged night: each fragment is one segment');
+  same(Math.abs(cov.segments[60].startMs - (T0 + 900_000)) <= 1, true, 'merged night: the last segment starts at its stamp');
+  const beats = [...ctx.ECGDSP.analyze(night, null).times].filter((t) => t >= 895);
+  same(beats.length, 10, 'merged night: the last fragment holds its ten beats');
+  same(
+    beats.every((t, b) => Math.abs(t - (900.5 + b)) < 0.002),
+    true,
+    'merged night: the beat clock puts them at the same stamps'
+  );
+}
 
 /* ── THE FOLD CALLS BOTH ── */
 for (const k of ['ecg', 'ppg', 'oxy']) same(tb.includes(`stateUncutSettle('${k}', ex`), true, `trio-batch.mjs measures the ${k} leg before the scrub`);
