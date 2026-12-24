@@ -157,7 +157,7 @@ export function readCovisleepPsg(buf, { ecgLabel = null } = {}) {
   else if (!rec.signals[ecgLabel]) ecgReason = `the EDF has no channel "${ecgLabel}"`;
   else if (!(rec.signals[ecgLabel].fs > 0)) ecgReason = `the channel "${ecgLabel}" has no rate`;
   else if (rec.signals[ecgLabel].calibrated === false) ecgReason = `the channel "${ecgLabel}" has no calibration: each of its samples is absent`;
-  else ecg = { fs: rec.signals[ecgLabel].fs, data: rec.signals[ecgLabel].data, tsMs: stampsOf(rec.signals[ecgLabel], st.starts) };
+  else ecg = { fs: rec.signals[ecgLabel].fs, dim: rec.signals[ecgLabel].dim, data: rec.signals[ecgLabel].data, tsMs: stampsOf(rec.signals[ecgLabel], st.starts) };
   return {
     refused: null,
     rows,
@@ -273,7 +273,7 @@ export function readCovisleepRecording(name, psgBuf, hypBuf, opts = {}) {
     const hi = span.t0Ms + span.durSec * 1000;
     const keep = [];
     for (let i = 0; i < psg.ecg.tsMs.length; i++) if (psg.ecg.tsMs[i] >= lo && psg.ecg.tsMs[i] < hi) keep.push(i);
-    ecg = { fs: psg.ecg.fs, tsMs: Float64Array.from(keep, (i) => psg.ecg.tsMs[i]), data: Float32Array.from(keep, (i) => psg.ecg.data[i]) };
+    ecg = { fs: psg.ecg.fs, dim: psg.ecg.dim, tsMs: Float64Array.from(keep, (i) => psg.ecg.tsMs[i]), data: Float32Array.from(keep, (i) => psg.ecg.data[i]) };
   }
   return {
     ...out,
@@ -343,7 +343,7 @@ export function writeEdf({ startDate = '24.12.26', startTime = '22.00.00', recDu
   let o = 256;
   field(16, (g) => g.label);
   field(80, () => '');
-  field(8, (g) => (g.tals ? '' : 'g'));
+  field(8, (g) => (g.tals ? '' : g.dim || 'g'));
   field(8, (g) => (g.tals ? -1 : g.physMin));
   field(8, (g) => (g.tals ? 1 : g.physMax));
   field(8, (g) => (g.tals ? -32768 : (g.dig || digMinMax)[0]));
@@ -379,14 +379,32 @@ export function writeHypnogram(stages, { startDate = '24.12.26', startTime = '22
   return writeEdf({ startDate, startTime, recDur: 0, records: 1, plus: 'C', signals: [{ label: 'EDF Annotations', spr: Math.ceil(text.length / 2) + 1, tals: [text] }] });
 }
 const TEXT = { W: 'Sleep stage W', N2: 'Sleep stage 2', N1: 'Sleep stage 1', R: 'Sleep stage R' };
-const hypFrom = (labels, startTime) =>
+export const hypFrom = (labels, startTime) =>
   writeHypnogram(
     labels.map((l, i) => ({ on: i * LABEL_SEC, dur: LABEL_SEC, text: TEXT[l] })),
     { startTime }
   );
 
-/* A made-up COVISLEEP EDF from the rows of `madeUpNight`, with a lead of `leadSec` before them. */
-function psgFrom(night, { leadSec = 0, leadAmp = 0, labelsOver = null, ecg = false, ecgDig = null, plus = 'C', startTime = '22.30.00', recordOnsets = null, drop = null } = {}) {
+/* A made-up COVISLEEP EDF from the rows of `madeUpNight`, with a lead of `leadSec` before them.
+   `ecgValues(i, fs)` gives the ECG sample i, counted from the end of the lead, in the unit `ecgDim`. */
+export function psgFrom(
+  night,
+  {
+    leadSec = 0,
+    leadAmp = 0,
+    labelsOver = null,
+    ecg = false,
+    ecgDig = null,
+    ecgFs = 200,
+    ecgDim = 'mV',
+    ecgRange = 5,
+    ecgValues = null,
+    plus = 'C',
+    startTime = '22.30.00',
+    recordOnsets = null,
+    drop = null
+  } = {}
+) {
   const fs = night.fs;
   const lead = [];
   const rnd = mulberry32(7);
@@ -400,7 +418,16 @@ function psgFrom(night, { leadSec = 0, leadAmp = 0, labelsOver = null, ecg = fal
     { label: names[1], spr: fs, physMin: -4, physMax: 4, values: ax('y') },
     { label: names[2], spr: fs, physMin: -4, physMax: 4, values: ax('z') }
   ];
-  if (ecg) signals.push({ label: 'ECG', spr: 200, physMin: -5, physMax: 5, dig: ecgDig, values: Array.from({ length: records * 200 }, (_, i) => Math.sin(i / 10)) });
+  if (ecg)
+    signals.push({
+      label: 'ECG',
+      spr: ecgFs,
+      dim: ecgDim,
+      physMin: -ecgRange,
+      physMax: ecgRange,
+      dig: ecgDig,
+      values: Array.from({ length: records * ecgFs }, (_, i) => (ecgValues ? ecgValues(i - leadSec * ecgFs, ecgFs) : Math.sin(i / 10)))
+    });
   if (plus === 'D') signals.push({ label: 'EDF Annotations', spr: 16, tals: Array.from({ length: records }, (_, r) => (recordOnsets ? recordOnsets(r) : keepTal(r))) });
   return writeEdf({ startTime, records, signals, plus, ...(drop || {}) });
 }
