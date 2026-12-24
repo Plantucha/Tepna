@@ -43,6 +43,18 @@ import { EEGUI } from './eegdex-render.js';
   var BUILTIN_NET = null;
   var BUILTIN_NET_WHY = null;
 
+  /* THE NEWEST ACT OF THE READER WINS, whichever read ends last (Tern #23360, E1 and E2). A file read
+     has no fixed length, so a slow earlier drop used to paint over a later one, and a night came back
+     after Clear all. `SEQ` counts each drop, Demo and Clear all, and a read keeps the count it began
+     under. `NIGHT_SEQ` is the count of the act that owns the night on the page: a night read or an own
+     export under an older count writes nothing. A drop of a model file alone does NOT move it, because
+     that model joins the night that is still in its read. `CLEAR_SEQ` is the count of the last Clear
+     all, and no older read of any kind writes after it. `MODEL_SEQ` is the count of the loaded model. */
+  var SEQ = 0,
+    NIGHT_SEQ = 0,
+    CLEAR_SEQ = 0,
+    MODEL_SEQ = 0;
+
   /* THE PAGE'S OWN MODEL, READ FROM A DATA BLOCK AND NEVER FROM CODE. The element's type is not
      JavaScript, so nothing in it was ever evaluated; this function is the only thing that parses
      it, and a block that is absent or unparseable leaves `BUILTIN` null with a stated reason rather
@@ -151,8 +163,8 @@ import { EEGUI } from './eegdex-render.js';
             (m && m.schema === 'tepna.stage-formula/1' ? '. The fitted formula left this page on 2026-12-10' : '')
         };
       }
-      MODEL = m;
-      return { ok: true, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
+      /* The caller loads it: only the caller knows whether the drop is still the newest one. */
+      return { ok: true, model: m, why: file.name + ' — the fitted net ' + (m.id || 'unnamed') + ' loaded, and it scores this night in place of the built-in model' };
     });
   }
 
@@ -181,6 +193,18 @@ import { EEGUI } from './eegdex-render.js';
     setStatus(msg + (MODEL_NOTE ? ' · model file: ' + MODEL_NOTE : ''));
   }
 
+  function fileNames(list) {
+    return list
+      .map(function (f) {
+        return f.name;
+      })
+      .join(', ');
+  }
+
+  function ignoredNote(list) {
+    return list.length ? ' · ' + list.length + ' other file(s) ignored: ' + fileNames(list) : '';
+  }
+
   function ingestFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return;
@@ -195,27 +219,25 @@ import { EEGUI } from './eegdex-render.js';
       return !/\.json$/i.test(f.name);
     });
     var withRecording = files.length > 0;
+    var seq = ++SEQ;
+    if (withRecording) NIGHT_SEQ = seq;
     MODEL_NOTE = '';
     NIGHT_NOTE = '';
     /* ONE MODEL FILE PER DROP. A second `.json` is named, as a second recording is. */
-    var moreModels =
-      models.length > 1
-        ? ' · ' +
-          (models.length - 1) +
-          ' other .json file(s) ignored: ' +
-          models
-            .slice(1)
-            .map(function (f) {
-              return f.name;
-            })
-            .join(', ')
-        : '';
+    var moreModels = models.length > 1 ? ' · ' + (models.length - 1) + ' other .json file(s) ignored: ' + fileNames(models.slice(1)) : '';
     if (models.length) {
       takeModel(models[0]).then(function (r) {
+        if (seq < CLEAR_SEQ) return;
+        if (r.model) {
+          if (seq < MODEL_SEQ) return;
+          MODEL = r.model;
+          MODEL_SEQ = seq;
+        }
         /* SELF-INGEST: an own export REPLACES the night on screen with the stored one. The held
            frame and result are dropped, and the export button is disarmed, because a review holds
            no live result to write and a second export of a view would re-stamp a past computation. */
         if (r.review) {
+          if (seq < NIGHT_SEQ) return;
           /* A RECORDING IN THE SAME DROP WINS. The two reads finish in no fixed order, so a review
              painted here could land over the live night or under it; the recording is the richer
              answer, and the status line of that night is left alone. */
@@ -226,6 +248,7 @@ import { EEGUI } from './eegdex-render.js';
             if (NIGHT_NOTE) nightStatus(NIGHT_NOTE);
             return;
           }
+          NIGHT_SEQ = seq;
           FRAME = null;
           RESULT = null;
           setExportReady(false);
@@ -259,26 +282,21 @@ import { EEGUI } from './eegdex-render.js';
         return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
       });
     if (raws.length) {
-      ingestMuseFiles(raws);
+      /* Every other file is named, as beside an EDF (E3). The two sidecars of the recorder belong to
+         the Muse night and stay silent. */
+      var beside = files.filter(function (f) {
+        return !/_RAW(RUNS|SEAMS)?\.txt$/i.test(f.name);
+      });
+      ingestMuseFiles(raws, seq, ignoredNote(beside));
       return;
     }
     /* The ignore notice rides the final status line too: `showFrame` writes that line last, so a notice
        set here alone is overwritten before anyone reads it (Tern batch 65, A4). */
-    var ignored =
-      files.length > 1
-        ? ' · ' +
-          (files.length - 1) +
-          ' other file(s) ignored: ' +
-          files
-            .slice(1)
-            .map(function (f) {
-              return f.name;
-            })
-            .join(', ')
-        : '';
+    var ignored = ignoredNote(files.slice(1));
     if (ignored) setStatus('Reading ' + files[0].name + ' only' + ignored + '.');
     var file = files[0];
     readBuffer(file).then(function (buf) {
+      if (seq < NIGHT_SEQ) return;
       if (!buf) {
         /* A failed read keeps no night: the previous export must not stay armed over a surface that no
            longer shows it, as `showFrame` already guarantees for a refused frame. */
@@ -368,28 +386,37 @@ import { EEGUI } from './eegdex-render.js';
 
   /* The Muse frame files of one night, read one after another and handed to the ingest as one array.
      A file that cannot be read refuses the night by name: a night with a hole nobody measured is
-     not a night this node may stage. */
-  function ingestMuseFiles(raws) {
+     not a night this node may stage.
+
+     A PART WITH THE SAME TEXT AS AN EARLIER PART LEAVES, and the line names it (E4). A clock correction
+     can step the host stamps backward, but it cannot write two equal parts, so the second one is a copy
+     and not more signal. Two parts that overlap in part both stay: the line then counts the clock seams. */
+  function ingestMuseFiles(raws, seq, ignored) {
     var label = raws.length === 1 ? raws[0].name : raws[0].name + ' + ' + (raws.length - 1) + ' more';
     setStatus('Reading ' + label + '…');
     var texts = [],
+      copies = [],
       k = 0;
     function next() {
       if (k === raws.length) {
         var frame = EEGDSP.ingestMuseRaw(texts);
         texts = null;
         var fr = frame && frame.frames,
+          seams = fr && fr.clockSeams ? fr.clockSeams.length : 0,
           note = fr && fr.gapCount ? ' · ' + fr.gapCount + ' gap(s), ' + fr.lostRecords + ' records absent' + (fr.restarts ? ', ' + fr.restarts + ' reconnect(s)' : '') : '';
-        showFrame(frame, label, 'muse-unreadable', note);
+        if (seams) note += ' · ' + seams + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
+        showFrame(frame, label, 'muse-unreadable', note, (copies.length ? ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies) : '') + ignored);
         return;
       }
       var file = raws[k++];
       readText(file).then(function (txt) {
+        if (seq < NIGHT_SEQ) return;
         if (txt == null) {
-          showFrame({ ok: false, reason: 'file-unreadable: ' + file.name }, label, 'muse-unreadable', '');
+          showFrame({ ok: false, reason: 'file-unreadable: ' + file.name }, label, 'muse-unreadable', '', ignored);
           return;
         }
-        texts.push(txt);
+        if (texts.indexOf(txt) >= 0) copies.push(file);
+        else texts.push(txt);
         next();
       });
     }
@@ -397,6 +424,7 @@ import { EEGUI } from './eegdex-render.js';
   }
 
   function runDemo() {
+    NIGHT_SEQ = ++SEQ;
     /* THE OVERNIGHT SIMULATOR (owner order 2026-11-14, board #6256), not a recording. Eight hours of
        authored arithmetic: about 90 min per cycle, one spectrum per segment, spindles and
        K-complexes in spindle-rich light sleep, blinks in wake, movement bursts, electrode pops and
@@ -543,6 +571,7 @@ import { EEGUI } from './eegdex-render.js';
     // clear-all — drop the result and collapse every section back to its empty state
     if ($('egClear'))
       $('egClear').addEventListener('click', function () {
+        CLEAR_SEQ = NIGHT_SEQ = ++SEQ;
         RESULT = null;
         FRAME = null;
         MODEL = null;
