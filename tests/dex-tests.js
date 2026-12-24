@@ -65393,6 +65393,70 @@
       T.eq('SDNN · the tile and the table row call the one function', has('window.PPGProfile.sdnnBand('), 2);
       T.ok('SDNN · the hero subscore calls it', /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' : sdnnBand\(v\)\)/.test(profS), 'hero');
       T.ok('SDNN · the bench card calls it', /sdHold \? 'neutral' : sdnnBand\(sd\) === 'ok' \? 'good' : sdnnBand\(sd\)/.test(profS), 'bench');
+      /* Row 2026-12-23-ppgdex-hero-sdnn-rounds-across-its-own-limit (Lark): the hero printed SDNN with
+         no decimal and graded the value before it was rounded, so 49.6 ms read "50" in the warn colour.
+         These legs run the real renderHero in a DOM-stub realm. Control: 50.0 ms is ok and prints 50.0. */
+      var hfs = null,
+        hvm = null;
+      try {
+        hfs = require('fs');
+        hvm = require('vm');
+      } catch (_) {}
+      if (!hfs || !hvm) T.skip('SDNN · the hero prints the number it grades', 'Node-lane only');
+      else {
+        var hEls = {};
+        var hMk = function (id) {
+          return {
+            id: id,
+            innerHTML: '',
+            style: { setProperty: function () {} },
+            classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+            setAttribute: function () {},
+            dataset: {}
+          };
+        };
+        var hDoc = {
+          getElementById: function (id) {
+            if (!hEls[id]) hEls[id] = hMk(id);
+            return hEls[id];
+          },
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          addEventListener: function () {},
+          createElement: hMk
+        };
+        var hSb = { document: hDoc, console: console };
+        hSb.window = hSb;
+        hvm.createContext(hSb);
+        ['ppgdex-registry.js', 'ppgdex-profile.js'].forEach(function (f) {
+          hvm.runInContext(hfs.readFileSync(require('path').resolve(f), 'utf8'), hSb, { filename: f });
+        });
+        var hSub = function (sd) {
+          hSb.PPGProfile.renderHero({
+            dispRm: 40,
+            dispHr: 60,
+            rhrEff: 60,
+            expRmssd: 39,
+            expRHR: 61,
+            ageEntered: true,
+            profile: { age: 42 },
+            perfusionIndex: 2,
+            site: 'wrist',
+            hrvScore: 60,
+            durSec: 1800,
+            dispSd: sd
+          });
+          var m = /rs-val (\w+)">([^<]*)<\/div><div class="rs-label">SDNN/.exec(hEls.heroWrap.innerHTML);
+          return m ? m[1] + ' ' + m[2] : 'no SDNN subscore';
+        };
+        T.eq('SDNN · the hero prints 49.6 ms as 49.6, in the warn colour', hSub(49.6), 'warn 49.6');
+        T.eq('SDNN · CONTROL · 50 ms prints 50.0 and is ok', hSub(50), 'ok 50.0');
+        T.eq('SDNN · 29.9 ms prints 29.9 and is bad', hSub(29.9), 'bad 29.9');
+      }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
       T.ok('rMSSD · the card with no age reads the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')') >= 1);
       const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
