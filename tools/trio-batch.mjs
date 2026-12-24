@@ -120,7 +120,7 @@ import os from 'node:os';
 import { spawn, execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
-import { fitDatToSpo2Csv, readDat, readSpo2Csv, timefitDisagrees } from './o2ring-dat-timefit.mjs';
+import { fitDatToSpo2Csv, readDat, readSpo2Csv, ringClockErrorS, timefitDisagrees } from './o2ring-dat-timefit.mjs';
 import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
@@ -2328,6 +2328,55 @@ if (flag('--selftest')) {
         `${cn.driftAllowanceS}|${cn.driftAllowanceReason}|${cn.disagrees}`,
         'null|drift unmeasured (no ring-clock sidecar)|null'
       );
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  /* ── THE CROSS-CHECK READS A CLOCK ERROR, NOT A START DELAY (Tern #23997) ─────────────────────
+     The real reader on a made-up pair: the ring goes on 40 s before the host connects, and its clock runs
+     45 s ahead. The lag is 40 s. The readback says 45 s, so the two agree; a comparison of the lag with a
+     readback of 0 s could not see that this clock is wrong. */
+  {
+    const tmp = mkdtempSync(join(os.tmpdir(), 'trio-ringdat-'));
+    try {
+      const night = join(tmp, '2026-07-19');
+      mkdirSync(night);
+      mkdirSync(join(tmp, 'stored'));
+      const on = Date.UTC(2026, 6, 19, 22, 0, 0);
+      const p2 = (n) => String(n).padStart(2, '0');
+      const digits = (ms) => new Date(ms).toISOString().slice(0, 19).replace(/\D/g, '');
+      let seed = 1;
+      const roll = () => {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+      };
+      let s = 96;
+      let p = 60;
+      const bytes = new Array(10).fill(0);
+      const rows = ['Time,Oxygen Level,Pulse Rate,Motion'];
+      for (let i = 0; i < 1200; i++) {
+        if (roll() < 0.08) s = Math.max(90, Math.min(99, s + (roll() < 0.5 ? -1 : 1)));
+        if (roll() < 0.3) p = Math.max(50, Math.min(80, p + (roll() < 0.5 ? -2 : 1)));
+        bytes.push(s, p, 0);
+        const t = new Date(on + i * 1000);
+        if (i >= 40) rows.push(`${p2(t.getUTCHours())}:${p2(t.getUTCMinutes())}:${p2(t.getUTCSeconds())} 19/07/2026,${s},${p},0`);
+      }
+      writeFileSync(join(tmp, 'stored', `Wellue_O2Ring-S_${digits(on + 45000)}_STORED.dat`), Buffer.from([...bytes, 0xff, 0xff]));
+      writeFileSync(join(night, `Wellue_O2Ring-S_S8AW_${digits(on + 40000)}_SPO2.csv`), rows.join('\n') + '\n');
+      // A regex parser stands in for DexClock, as in the sidecar legs above.
+      const stub = {
+        fileStamp: (n) => {
+          const m = /_(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})_/.exec(n);
+          return m ? { tMs: Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) } : null;
+        }
+      };
+      const r = readDatTimefit([night], on, on + 1200000, { lastOffsetS: 45, driftS: 0 }, stub);
+      eq('dat cross-check · the pair converges', r.converged, true);
+      eq('dat cross-check · the clock error is the name stamp minus the fitted start, not the lag', `${r.offsetS}|${r.lagS}`, '45|40');
+      eq('dat cross-check · …so a readback of the same error agrees', `${r.deltaS}|${r.disagrees}`, '0|false');
+      const perfect = readDatTimefit([night], on, on + 1200000, { lastOffsetS: 0, driftS: 0 }, stub);
+      eq('dat cross-check · …and a readback of a good clock does not', `${perfect.deltaS}|${perfect.disagrees}`, '45|true');
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
@@ -4880,7 +4929,7 @@ function writeArrival(dir, key, p) {
       devices.map((d) => `  ${d.device.split(' ')[1] || d.device}:${d.ppm == null ? '—' : d.ppm + 'ppm'}/${d.spreadMs == null ? '—' : d.spreadMs + 'ms'}`).join('') +
       (ringClock ? `  ${ringClockLine(ringClock)}` : '') +
       (datTimefit
-        ? `  dat-timefit: ${datTimefit.converged ? datTimefit.lagS + 's' : 'unconverged'}${datTimefit.disagrees ? ' ⚠DISAGREES' : ''}${datTimefit.driftAllowanceReason && datTimefit.reportedOffsetS != null ? ` ${datTimefit.driftAllowanceReason}` : ''}`
+        ? `  dat-timefit: ${datTimefit.converged ? datTimefit.offsetS + 's' : 'unconverged'}${datTimefit.disagrees ? ' ⚠DISAGREES' : ''}${datTimefit.driftAllowanceReason && datTimefit.reportedOffsetS != null ? ` ${datTimefit.driftAllowanceReason}` : ''}`
         : '')
   );
   const artefact = { night: key, packets: rows, files: files.length, devices };
@@ -4910,7 +4959,7 @@ function writeArrival(dir, key, p) {
    ⚠️ maxLag is 4 h, and it is not generous. The observed lags across this corpus run to ±13509 s,
    so a narrow window does not merely miss a fit — it produces a boundary-pinned number that reads
    like one. `bestLag`'s `atBoundary` is what makes that visible; the width is what makes it rare. */
-function readDatTimefit(dirs, winLo, winHi, ringClock) {
+function readDatTimefit(dirs, winLo, winHi, ringClock, clock = null) {
   /* ⚠️ FUNCTION-SCOPED, NOT MODULE-SCOPED, AND THAT IS LOAD-BEARING. These began as module-level
      `const`s below `writeArrival` and crashed the first real run with `Cannot access
      'DAT_STAMP_SLOP_MS' before initialization`: this file starts spawning children during module
@@ -4920,8 +4969,9 @@ function readDatTimefit(dirs, winLo, winHi, ringClock) {
   const DAT_MAX_LAG_S = 14400;
   const DAT_STAMP_SLOP_MS = 12 * 3600 * 1000;
   if (!isFinite(winLo) || !isFinite(winHi)) return null; // no host window ⇒ nothing to fit against
-  loadDsps();
-  const _dc = ctx.DexClock;
+  // `clock` is for `--selftest`, which runs before this file's realm exists.
+  if (!clock) loadDsps();
+  const _dc = clock || ctx.DexClock;
   // Fail LOUD, the way the shared-registry lookup in signal-orchestrate.js does. A missing spine
   // module must not degrade into "no file carries a stamp", which reads as a clean empty result.
   if (!_dc || typeof _dc.fileStamp !== 'function') throw new Error('trio-batch: DexClock.fileStamp not found in the headless realm — clock.js must load before this runs');
@@ -4989,21 +5039,25 @@ function readDatTimefit(dirs, winLo, winHi, ringClock) {
          disagreement even below 0.5, because SpO2 barely moves overnight) while pulse error caps
          the disagreement at 8 s. Same reasoning as `AGREE_TOL_S`. */
       const err = fit.pulse ? fit.pulse.meanAbsErr : Infinity;
-      if (!best || err < best.err) best = { err, fit, dat: dd.f, csv: cc.f };
+      if (!best || err < best.err) best = { err, fit, dat: dd.f, datStampMs: dd.t, csv: cc.f };
     }
   }
   if (!best) return { converged: false, attempts, reason: 'no candidate .dat/_SPO2.csv pair produced a converged fit', dats: cands.length, csvs: csvs.length };
 
   const lagS = best.fit.chosen.lagS;
   /* THE CROSS-CHECK B4 ASKS FOR. `ringClock.lastOffsetS` is what the ring SAYS its clock is off by;
-     `lagS` is what its stored data SHOWS. They should match to the second, plus whatever the clock
-     drifted between the readback and the session. Beyond that the two disagree, and a disagreement
-     between two independent measurements of one quantity is the finding — not something to average. */
-  const cross = ringCrossCheck(lagS, ringClock);
+     `offsetS` is what its stored data SHOWS: the stamp in the `.dat` name, which that clock wrote, minus
+     the host instant of sample 0. `lagS` is the start delay between the two files and says nothing about
+     a clock; this line compared it until 2026-12-24 (Tern #23997). Beyond the fit's own tolerance and
+     the drift between the readback and the session, a disagreement between two independent measurements
+     of one quantity is the finding — not something to average. */
+  const offsetS = ringClockErrorS(best.datStampMs, best.fit.datStartHostMs);
+  const cross = ringCrossCheck(offsetS, ringClock);
   return {
     converged: true,
     attempts,
     lagS,
+    offsetS,
     datStartHostMs: best.fit.datStartHostMs,
     spo2LagS: best.fit.spo2 ? best.fit.spo2.lagS : null,
     pulseLagS: best.fit.pulse ? best.fit.pulse.lagS : null,
@@ -5016,16 +5070,16 @@ function readDatTimefit(dirs, winLo, winHi, ringClock) {
 }
 
 /* THE CROSS-CHECK'S ARITHMETIC, PURE, so `--selftest` pins it without a .dat or a fit.
-   `timefitDisagrees` widens its ±1 s floor by the drift the readback observed. When the readback
+   `timefitDisagrees` widens its floor of `AGREE_TOL_S` by the drift the readback observed. When the readback
    never measured that drift (no `ringClock`, or fewer than 2 offset reads, so `driftS` is null), the
    allowance is UNMEASURED, not 0: before Tern batch 46 this line wrote `driftAllowanceS: 0` and graded
-   an unmeasured free run at the 1 s floor. So an absent drift gives `driftAllowanceS: null` with a
+   an unmeasured free run at that floor. So an absent drift gives `driftAllowanceS: null` with a
    reason, and `disagrees: null`, because a comparison with an unknown allowance decides nothing.
    `null`, not `false`, when there is nothing to compare against: a consumer must be able to tell
    "the two measurements agree" from "there is only one". */
-function ringCrossCheck(lagS, ringClock) {
+function ringCrossCheck(offsetS, ringClock) {
   const reported = ringClock && ringClock.lastOffsetS != null ? ringClock.lastOffsetS : null;
-  const delta = reported != null && Number.isFinite(lagS) ? Math.round((lagS - reported) * 10) / 10 : null;
+  const delta = reported != null && Number.isFinite(offsetS) ? Math.round((offsetS - reported) * 10) / 10 : null;
   const driftS = ringClock && ringClock.driftS != null ? ringClock.driftS : null;
   if (driftS == null) {
     const why = ringClock && ringClock.driftSReason ? ` (${ringClock.driftSReason})` : ringClock ? '' : ' (no ring-clock sidecar)';
@@ -5036,7 +5090,7 @@ function ringCrossCheck(lagS, ringClock) {
     deltaS: delta,
     driftAllowanceS: Math.abs(driftS),
     driftAllowanceReason: null,
-    disagrees: timefitDisagrees(lagS, reported, driftS)
+    disagrees: timefitDisagrees(offsetS, reported, driftS)
   };
 }
 
