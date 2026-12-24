@@ -287,6 +287,14 @@
     const hold = gradeHold(r) || (ungated && !Number.isFinite(r.rmssd) ? 'not graded · no rMSSD on these beats' : r.hrvLowConfidence ? 'not graded · low confidence' : null);
     return { hold: hold, basis: basis };
   }
+  /* ONE SDNN FOR THE PAGE: the hero, the bench card, the KPI tile and the table row print and grade this
+     value. It is the median of the 5-minute values when the record has one, and the SDNN of the whole
+     record when it has none. The hero read the whole-record value, which runs high on an optical
+     record, so one page could show two values in two colours. */
+  function sdnnShown(r) {
+    if (r.sdnnRobust != null) return r.sdnnRobust;
+    return r.dispSd != null ? r.dispSd : r.sdnn;
+  }
   /* THE DURATION ON SCREEN IS THE ANALYSED SPAN. The edge-settle floor cuts the two ends of a long
      record before analysis, so a 30 min file read "21.2 min" on each surface and no surface named the
      cut. Reduced coverage annotates: the analysed span stays, with the recorded span beside it. */
@@ -453,7 +461,7 @@
       /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
          that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
          The tile and the bench card show the same decimal. */
-      { v: r.dispSd, fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
+      { v: sdnnShown(r), fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
@@ -528,7 +536,7 @@
       top.appendChild(host);
     }
     const rm = r.dispRm,
-      sd = r.dispSd,
+      sd = sdnnShown(r),
       sd1 = r.sd1,
       sd2 = r.sd2,
       pn = r.dispPn,
@@ -549,7 +557,9 @@
     const axisHold = !!benchHold || !!r.hrvLowConfidence;
     const rmOk = Number.isFinite(rm);
     const rmGraded = rmOk && !benchHold && !r.hrvLowConfidence;
-    const sdHold = sdnnGrade(r).hold;
+    const sdG = sdnnGrade(r);
+    const sdHold = sdG.hold;
+    const sdSub = [sdG.basis, sdHold || 'norm 50–100 ms'].filter(Boolean).join(' · ');
     const sev = !rmOk ? '' : rm >= exp ? 'proj-good' : rm >= exp * 0.7 ? 'proj-warn' : 'proj-bad';
     const vc = !rmOk ? '' : rm >= exp ? 'proj-val-good' : rm >= exp * 0.7 ? 'proj-val-warn' : 'proj-val-bad';
     const sevShown = rmGraded ? sev : '';
@@ -574,9 +584,15 @@
             : `<span class="proj-badge proj-good">validated</span></div>`) +
       `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
-      f('SDNN', sdHold || 'norm 50–100 ms', sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
+      f('SDNN', sdSub, sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
       f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', axisHold || sd1 == null ? 'neutral' : sd1 >= 20 ? 'good' : sd1 >= 10 ? 'warn' : 'bad') +
-      f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
+      f(
+        'SD2',
+        'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''),
+        sd2 != null ? sd2.toFixed(1) : null,
+        'ms',
+        axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad'
+      ) +
       `</div>` +
       `<div class="proj-extra">` +
       st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
@@ -703,6 +719,7 @@
     restingHold,
     gradeHold,
     sdnnGrade,
+    sdnnShown,
     sdnnBand,
     settleCut,
     durText,

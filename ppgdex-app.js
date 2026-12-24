@@ -704,7 +704,7 @@ import { PPGUI } from './ppgdex-render.js';
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
     const hold = window.PPGProfile.gradeHold(r);
     const sdG = window.PPGProfile.sdnnGrade(r);
-    const sdV = r.sdnnRobust != null ? r.sdnnRobust : r.sdnn;
+    const sdV = window.PPGProfile.sdnnShown(r);
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
@@ -1304,10 +1304,10 @@ import { PPGUI } from './ppgdex-render.js';
       ['Pulse rate', r.dispHr, 'bpm', '', hrStat(r.dispHr)],
       [
         'SDNN',
-        r.sdnnRobust != null ? r.sdnnRobust : r.sdnn,
+        window.PPGProfile.sdnnShown(r),
         'ms',
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        sdG.hold ? '' : window.PPGProfile.sdnnBand(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn)
+        sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
          this row printed a pill for the same number. */
