@@ -171398,7 +171398,11 @@
       T.ok('SHARE · the share rule withheld the windows that passed', mix.windowsWithheld > 0 && given(mix.series).length === 0, 'withheld=' + mix.windowsWithheld);
       T.ok('SHARE · …and the slower-period windows outnumber the rest', mix.windowsSlower > mix.windowsAperiodic, mix.windowsSlower + ' slower, ' + mix.windowsAperiodic + ' aperiodic');
       T.eq('SHARE · the token stays the larger count', mix.reason, 'slower-period');
-      T.eq('SHARE · the summary carries the token and the count', JSON.stringify([mixE.rateBrpm, mixE.respRateReason, mixE.respRateWithheld]), JSON.stringify([null, 'slower-period', mix.windowsWithheld]));
+      T.eq(
+        'SHARE · the summary carries the token and the count',
+        JSON.stringify([mixE.rateBrpm, mixE.respRateReason, mixE.respRateWithheld]),
+        JSON.stringify([null, 'slower-period', mix.windowsWithheld])
+      );
       var kept15 = MD.respiratoryEffort(chest(600, 1, sine(15)), T0, 600, 'mg');
       T.eq('SHARE · CONTROL · a rate with no withheld window carries no count', JSON.stringify([kept15.rateBrpm != null, 'respRateWithheld' in kept15]), '[true,false]');
       var mixChest = mixRows.slice();
@@ -171412,8 +171416,16 @@
       var whyW = env.MOTIONUI && env.MOTIONUI.respAbsenceWhy;
       if (!whyW) T.skip('SHARE · the words of the page', 'motiondex-render.js is not wired in this lane');
       else {
-        T.eq('SHARE · the words name the share rule', whyW({ hasData: false, respRateReason: 'slower-period', respRateWithheld: 5 }), 'the chest movement repeats more slowly than the measured band; 5 windows passed, but too few of the night to tell from noise');
-        T.eq('SHARE · one window is one window', whyW({ hasData: false, respRateReason: 'no-periodicity', respRateWithheld: 1 }), 'no periodic breathing in the measured band; 1 window passed, but too few of the night to tell from noise');
+        T.eq(
+          'SHARE · the words name the share rule',
+          whyW({ hasData: false, respRateReason: 'slower-period', respRateWithheld: 5 }),
+          'the chest movement repeats more slowly than the measured band; 5 windows passed, but too few of the night to tell from noise'
+        );
+        T.eq(
+          'SHARE · one window is one window',
+          whyW({ hasData: false, respRateReason: 'no-periodicity', respRateWithheld: 1 }),
+          'no periodic breathing in the measured band; 1 window passed, but too few of the night to tell from noise'
+        );
         T.eq('SHARE · with no count the words are the token alone', whyW({ hasData: false, respRateReason: 'no-periodicity' }), 'no periodic breathing in the measured band');
       }
       /* Tern #22876 FIX low · a run keeps the rate while the rule withholds the windows outside it. The export
@@ -171430,8 +171442,12 @@
         var keptV = MD.reviewSummary(keptX),
           clause = keptN + ' windows passed, but in no run, so the rate leaves them out',
           html = UI.reviewKpiHtml(keptV) + JSON.stringify(UI.reviewCardsHtml(keptV));
-        T.ok('SHARE · KEPT · the KPI and the card show the count beside the rate', html.split(clause).length - 1 === 2, (html.split(clause).length - 1) + ' of 2');
-        T.eq('SHARE · KEPT · the live card says it beside the breath count', UI.respKeptWithheld({ respRateWithheld: 1 }, '9 breaths'), '9 breaths; 1 window passed, but in no run, so the rate leaves them out');
+        T.ok('SHARE · KEPT · the KPI and the card show the count beside the rate', html.split(clause).length - 1 === 2, html.split(clause).length - 1 + ' of 2');
+        T.eq(
+          'SHARE · KEPT · the live card says it beside the breath count',
+          UI.respKeptWithheld({ respRateWithheld: 1 }, '9 breaths'),
+          '9 breaths; 1 window passed, but in no run, so the rate leaves them out'
+        );
         T.eq('SHARE · KEPT · CONTROL · no count leaves the words alone', UI.respKeptWithheld({}, '9 breaths'), '9 breaths');
       }
       var old3 = MD.respiratoryRate(chest(600, 1, third(6, 1)), T0, 'mg', { periodMin: 0 });
