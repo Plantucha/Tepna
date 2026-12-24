@@ -91317,6 +91317,57 @@
 
     /* Row 2026-12-23-hrvdex-three-columns-hold-one-number. A correlation between two columns that share
        an input is arithmetic. The page says which ones do; these legs hold the sentences to the code. */
+    /* Tern #23118 — the registry direction and the band table are two statements of one fact. */
+    group('HRVDex · the registry direction of a metric agrees with its band', 'hrvdex-registry · hrvdex-render · metric-registry', function (T) {
+      var rnd = (env.sources || {})['hrvdex-render.js'] || '';
+      var regSrc = (env.sources || {})['hrvdex-registry.js'] || '';
+      var spine = (env.sources || {})['metric-registry.js'] || '';
+      var bandSrc = /\nconst HRV_BANDS = \{[\s\S]*?\n\};/.exec(rnd);
+      if (!bandSrc || !regSrc || !spine) {
+        T.skip('band table and registry source', 'hrvdex-render.js, hrvdex-registry.js and metric-registry.js in env.sources');
+        return;
+      }
+      var bands = new Function(bandSrc[0] + '\nreturn HRV_BANDS;')();
+      var win = {};
+      new Function('window', 'globalThis', spine + '\n;' + regSrc)(win, win);
+      var R = win.HRV_REGISTRY || (win.HrvRegistry && win.HrvRegistry.REGISTRY) || {};
+      var snake = function (id) {
+        return id.replace(/[A-Z]/g, function (c) {
+          return '_' + c.toLowerCase();
+        });
+      };
+      var byKey = {};
+      Object.keys(R).forEach(function (id) {
+        [R[id].rendersAs, 'd_' + snake(id), '_' + snake(id), 'd_' + id.toLowerCase(), '_' + id.toLowerCase()].forEach(function (k) {
+          if (k && !byKey[k]) byKey[k] = id;
+        });
+      });
+      byKey._hr = 'hrRest';
+      var read = 0,
+        wrong = [],
+        noEntry = [];
+      Object.keys(bands).forEach(function (k) {
+        if (bands[k].dir !== 'up' && bands[k].dir !== 'down') return;
+        var id = byKey[k];
+        if (!id) {
+          noEntry.push(k);
+          return;
+        }
+        read++;
+        if (R[id].goodDirection !== bands[k].dir) wrong.push(id + ' registry ' + R[id].goodDirection + ', band ' + bands[k].dir);
+      });
+      T.ok('the test reads most of the bands', read >= 20, read + ' read; no entry: ' + noEntry.join(' '));
+      T.eq('no metric has a registry direction that its band contradicts', wrong, []);
+      T.eq('the DFA proxy falls when SD1/SD2 rises, so the two directions differ', [R.dfaAlpha1.goodDirection, R.sd1sd2.goodDirection], ['down', 'up']);
+    });
+    group('SD1/SD2 has one grade in the four nodes that surface it', 'hrvdex-registry · pulsedex-registry · ecgdex-registry · ppgdex-registry', function (T) {
+      ['hrvdex', 'pulsedex', 'ecgdex', 'ppgdex'].forEach(function (n) {
+        var s = (env.sources || {})[n + '-registry.js'] || '';
+        var e = /\bsd1sd2: \{([\s\S]*?)\}/.exec(s);
+        var g = e && /evidence: '(\w+)'/.exec(e[1]);
+        T.eq(n + ' grades SD1/SD2 as emerging', g && g[1], 'emerging');
+      });
+    });
     group('HRVDex · the correlation surfaces name the metrics that share an input (HQ-2)', 'hrvdex-dsp · hrvdex-render · HRVDex.src.html', function (T) {
       var H = env.HRVDex;
       var html = (env.srcHtml || {})['HRVDex.src.html'] || '',
@@ -191474,7 +191525,14 @@
             return new Date(Date.UTC(y, m - 1, d));
           };
           var two = span([{ _date: D(2026, 6, 10) }, { _date: D(2026, 7, 5) }]);
-          T.eq('346 · two dated rows span the real number of days', two.days, 25);
+          T.eq('346 · two dated rows span the calendar days, both ends counted', two.days, 26);
+          var at = function (ms) {
+            return { _date: new Date(ms), _tMs: ms };
+          };
+          var late = Date.UTC(2026, 5, 10, 21),
+            early = Date.UTC(2026, 5, 12, 6);
+          T.eq('346 · …as the export and the banner of the store count them', span([at(late), at(early)]).days, env.HRVDex._bare._calendarSpanDays(late, early));
+          T.eq('346 · two rows of one day give one day', span([at(early), at(early + 3600000)]).days, 1);
           T.eq('346 · …and the span names the rows it read', two.dated, 2);
           /* THE DEFECT. The old line filtered with `!isNaN(d)`, and `isNaN(null)` is FALSE, so a row
            carrying no date passed, `getTime` was never asked, and the sort put the row first —
@@ -191489,7 +191547,7 @@
           T.eq('346 · an unmeasurable span says so in words', phrase(3, { days: null, dated: 1 }), '3 measurements over an unrecorded span');
           T.eq('346 · reduced coverage ANNOTATES (owner ruling 2026-09-17)', phrase(3, { days: 4, dated: 2 }), '3 measurements over 4 days (span over 2 dated)');
           T.eq('346 · control · full coverage adds no clause', phrase(3, { days: 4, dated: 3 }), '3 measurements over 4 days');
-          T.eq('346 · control · a measured zero reads as one day, never as unrecorded', phrase(2, { days: 0, dated: 2 }), '2 measurements within one day');
+          T.eq('346 · control · one calendar day reads as one day, never as unrecorded', phrase(2, { days: 1, dated: 2 }), '2 measurements within one day');
         }
 
         // ── 348 (OxyDex) · the auto-detect pills ────────────────────────────────────────────────

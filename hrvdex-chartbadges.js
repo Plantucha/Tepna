@@ -72,7 +72,7 @@
     /* ch_htn_pattern (HRV→HTN-risk) + ch_map_est (HRV→MAP) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
     /* ── Poincaré & Toichi ── */
     ch_sd1_sd2: 'validated',
-    ch_sd1sd2_ratio: 'validated',
+    ch_sd1sd2_ratio: 'emerging',
     ch_cvi: 'validated',
     ch_csi: 'validated',
     ch_cvi_csi_scatter: 'validated',

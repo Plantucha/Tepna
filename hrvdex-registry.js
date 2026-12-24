@@ -5,16 +5,16 @@
    ────────────────────────────────────────────────────────────────────────
    Per-node DATA map for the System-Cohesion layer (COHESION-ROLLOUT-BRIEF).
    LOCAL to HRVDex — clone of oxydex-registry.js; SHARED logic lives in
-   metric-registry.js. HRVDex has no *-cross.js; labels mirror the
+   metric-registry.js. hrvdex-cross.js projects its trend rows; labels mirror the
    hrvdex-render.js KPI strip + readiness hero subscores.
 
    HRVDex ingests pre-computed daily HRV summaries (Welltory-style). The core
    HRV measures remain validated; the app layers many composites + projections.
 
    Evidence (brief §3):
-     validated    : established HRV — rMSSD, SDNN, LF/HF, HF n.u., SD1/SD2, Baevsky SI,
+     validated    : established HRV — rMSSD, SDNN, LF/HF, HF n.u., SD1, SD2, Baevsky SI,
                     Toichi CVI/CSI
-     emerging     : nonlinear / surrogate — spectral entropy, SDNN z,
+     emerging     : nonlinear / surrogate — SD1/SD2, spectral entropy, SDNN z,
                     HRV momentum, vagal efficiency, CAI
      experimental : composite scores — HRV/Stress/Energy/Coherence, ANS load, recovery
                     index/debt, EFC, ABS, restoration index, PTI, overtraining risk
@@ -54,7 +54,7 @@
     vlfPct: {
       label: 'VLF%',
       unit: '%',
-      goodDirection: 'up',
+      goodDirection: 'down',
       depth: 'research',
       evidence: 'validated',
       cite: 'VLF share of total power (Task Force 1996) — graded as ECGDex vlf and PulseDex vlf grade the same band'
@@ -70,7 +70,8 @@
     },
     /* Brennan 2001, 10.1109/10.959330: SD1² = ½·SDSD² and SD2² = 2·SDNN² − ½·SDSD². This node reads
        rMSSD for SDSD, which is the same number when the mean successive difference is 0. The identity
-       is exact, so both axes carry the grade of the ratio below that they form. */
+       is exact, so both axes are validated. The ratio below has a lower grade, because its reading
+       as a balance has no established norm (Tern #23118: one grade in all four nodes). */
     sd1: {
       rendersAs: 'd_sd1',
       label: 'SD1',
@@ -97,10 +98,12 @@
       unit: '',
       goodDirection: 'up',
       depth: 'research',
-      evidence: 'validated',
+      evidence: 'emerging',
       cite: 'Poincaré SD1/SD2 ratio — short/long balance'
     },
     si: { label: 'Baevsky SI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Baevsky stress index — established autonomic-load index' },
+    /* A tier belongs to the named index and its published norm. CVI and CSI use the same two axes as the
+       ratio above, and they keep `validated` because Toichi 1997 defines and tests them by name. */
     cvi: { label: 'Toichi CVI', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Cardiac vagal index (Toichi 1997)' },
     csi: { label: 'Toichi CSI', unit: '', goodDirection: 'down', depth: 'research', evidence: 'validated', cite: 'Cardiac sympathetic index (Toichi 1997)' },
 
@@ -109,9 +112,10 @@
       /* RENDERED AS `d_dfa_proxy` — the `d_` convention does not derive this key from the id.
          Confirmed by LABEL, not by name: registry 'DFA α1' ≡ render 'DFA α1~' (the `~` marks the approximation). */
       rendersAs: 'd_dfa_proxy',
+      /* The number is 1 − 0.5 × SD1/SD2, so it falls when the ratio rises, and the ratio reads `up`. */
       label: 'DFA α1',
       unit: '',
-      goodDirection: 'up',
+      goodDirection: 'down',
       depth: 'research',
       evidence: 'heuristic',
       cite: '1 − 0.5 × SD1/SD2 — no published formula, not a DFA exponent'
@@ -241,7 +245,14 @@
       evidence: 'experimental',
       cite: 'Focus/sympathetic-efficiency ratio (focus/(SNS+1)) — internal composite'
     },
-    pnsEff: { label: 'PNS Efficiency', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'Parasympathetic-efficiency ratio (rMSSD/(SDNN×pNN50)) — internal composite' },
+    pnsEff: {
+      label: 'PNS Efficiency',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Parasympathetic-efficiency ratio (rMSSD/(SDNN×pNN50)) — internal composite'
+    },
     ortho: {
       label: 'Orthostatic Load',
       unit: '',
