@@ -160122,6 +160122,44 @@
           [table, table]
         );
         T.eq('…and when the title is the whole head', why('OxyDex_x_summary.csv', 'OxyDex Night Summary'), table);
+        // The header of HRVDex comes from the shipped `TABLE_COLS`, so a renamed or moved column fails here.
+        var hrvCols = /const TABLE_COLS = \[([\s\S]*?)\n\];/.exec(String((env.sources || {})['hrvdex-render.js'] || ''));
+        if (hrvCols) {
+          var hrvLabels = (hrvCols[1].match(/label: '[^']+'/g) || []).map(function (l) {
+            return l.slice(8, -1);
+          });
+          var hrvHead = function (sep, q) {
+            return (
+              hrvLabels
+                .map(function (l) {
+                  return q + l + q;
+                })
+                .join(sep) + '\r\n'
+            );
+          };
+          T.ok(
+            'ANTI-VACUITY · the table of HRVDex has the names that the Welltory rule reads',
+            hrvLabels.length > 50 && /rMSSD/.test(hrvHead(',', '')) && /SDNN/.test(hrvHead(',', '')) && /pNN50/.test(hrvHead(',', '')),
+            hrvLabels.length + ' columns'
+          );
+          T.eq('🔴 the summary table of HRVDex is not a Welltory file', why('HRVDex_2026-06-01_0000_30d_summary.csv', '\uFEFF' + hrvHead(',', '')), table);
+          T.eq('…nor under a neutral name, nor under the name of the vendor', [why('table.csv', hrvHead(',', '')), why('welltory.csv', hrvHead(',', ''))], [table, table]);
+          T.eq('…nor when a spreadsheet saved it again', [why('table.csv', hrvHead(';', '')), why('table.csv', hrvHead(',', '"'))], [table, table]);
+          var moved = hrvLabels.slice();
+          moved.splice(1, 1);
+          T.eq('CONTROL · the same names without the first column of ours stay with the vendor rule', why('table.csv', moved.join(',') + '\r\n')[0], 'welltory-summary');
+        } else T.skip('the table of HRVDex is not reachable in this lane', 'needs env.sources with hrvdex-render.js');
+        T.eq(
+          'CONTROL · a Welltory file still goes to its adapter, also with our derived columns after its own',
+          [
+            'Date,Time,Stress(HRV),Energy(HRV),Focus,Coherence index,HRV Score,CV,Measurement HR,Mean RR,SDNN,rMSSD,MxDMn,pNN50,AMo50,Mode\r\n',
+            'Date,Time,CV,Mean RR,SDNN,rMSSD,pNN50,SD1,SD2,ln(rMSSD),Baevsky SI\r\n',
+            'Date,Stress,Energy,SDNN,rMSSD,pNN50\r\n'
+          ].map(function (h) {
+            return why('table.csv', h)[0];
+          }),
+          ['welltory-summary', 'welltory-summary', 'welltory-summary']
+        );
         T.eq('a head that holds one open bracket is JSON text', why('OxyDex_x_summary.json', '{'), [null, true, 'json-text']);
         T.eq(
           '…and so is an empty list or object',

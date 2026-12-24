@@ -97,9 +97,9 @@
   /* A TEPNA EXPORT IS NOT A VENDOR FILE. Each adapter reads rows of text, and a few of them claim a
      file by its name alone: `/glucodex/i` at 0.90, `/oxydex|o2ring/i` at 0.95. An export of our own
      node carries that name, so the host printed "Abbott / Dexcom" above it. The head of the file
-     declares more than its name does: no adapter reads JSON, and three fixed lines open the summary
-     tables that our nodes write: `Metric,Value,Unit,Normal Range`, `Date,Recorded h,Mask-on h` and
-     `OxyDex Night Summary`. Such a file has no vendor, and the route says why. */
+     declares more than its name does: no adapter reads JSON, and four fixed lines open the summary
+     tables that our nodes write: `Metric,Value,Unit,Normal Range`, `Date,Recorded h,Mask-on h`,
+     `Date,CV%,Stress,Energy,SDNN,rMSSD,ln(rMSSD)` and `OxyDex Night Summary`. Such a file has no vendor, and the route says why. */
   function notVendorFile(headText) {
     var h = String(headText || '').replace(/^[\s\uFEFF]+/, '');
     if (/^[{[]\s*(?:["{[\]}]|$)/.test(h)) return 'json-text';
@@ -108,6 +108,12 @@
        is part of the rule, because `Metric,Value,Unit` alone is a common start of a table. */
     if (/^"?Metric"?[,;]"?Value"?[,;]"?Unit"?[,;]"?Normal Range"?[,;]/.test(h)) return 'tepna-summary-table';
     if (/^"?Date"?[,;]"?Recorded h"?[,;]"?Mask-on h"?[,;]/.test(h)) return 'tepna-summary-table';
+    /* The table of HRVDex holds the names of an HRV summary, and a Welltory file has most of them too.
+       The ORDER is ours: a Welltory file opens with `Date,Time` and has no `CV%`. So the rule reads the
+       first seven cells, and it says nothing about a file that holds the same names in a different order.
+       The Welltory adapter could read this table, and it gave each row the time 00:00: the table holds a
+       date and no time. */
+    if (/^"?Date"?[,;]"?CV%"?[,;]"?Stress"?[,;]"?Energy"?[,;]"?SDNN"?[,;]"?rMSSD"?[,;]"?ln\(rMSSD\)"?[,;]/.test(h)) return 'tepna-summary-table';
     if (/^"?OxyDex Night Summary"?[,;]*[ \t]*(?:[\r\n]|$)/.test(h)) return 'tepna-summary-table';
     return null;
   }
