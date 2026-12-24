@@ -66224,6 +66224,9 @@
       var UI = {
         cvhrHoursText: env.ECGUI && env.ECGUI.cvhrHoursText,
         COLORS: COLORS,
+        breakPoints: function (p) {
+          return p;
+        },
         lineChart: function () {
           return '<svg-data/>';
         },
@@ -114347,6 +114350,92 @@
         T.ok('…and the caption counts the breaks', /where a window has no delineated beat/.test(app));
       } else {
         T.skip('the card source was read', 'ecgdex-app.js is not readable in this lane');
+      }
+    });
+
+    /* ── ∅ THE OTHER ECGDex TREND LINES BREAK AT A HOLE ─────
+       The tachogram, the PLV line, the stability line and the motion trace each drew one line through a
+       list that holds measured points only. */
+    group('∅ ECGDex — the tachogram and the trend lines break at a hole in the record', 'ecgdex-render · ecgdex-app · absence · regression', function (T) {
+      var EU = env.ECGUI,
+        E = env.ECGDSP || env.EcgDsp;
+      if (!EU || typeof EU.tachogramPoints !== 'function' || !E) {
+        T.skip('ECGUI.tachogramPoints + ECGDSP available', 'not loaded');
+        return;
+      }
+      var ys = function (pts) {
+          return JSON.stringify(
+            pts.map(function (p) {
+              return p.y;
+            })
+          );
+        },
+        nulls = function (pts) {
+          return pts.filter(function (p) {
+            return p.y === null;
+          }).length;
+        },
+        starts = function (svg) {
+          return (svg.match(/M[\d.]+ [\d.]+/g) || []).length;
+        };
+      /* the shared rule */
+      var pt = function (x, y) {
+        return { x: x, y: y };
+      };
+      T.eq('a step over the limit puts one null between the neighbours', ys(EU.breakPoints([pt(0, 1), pt(5, 2), pt(15, 3)], 5.5)), '[1,2,null,3]');
+      T.eq('…and the null sits between them on the time axis', EU.breakPoints([pt(5, 2), pt(15, 3)], 5.5)[1].x, 10);
+      T.eq('CONTROL · a step equal to the limit is no break', EU.breakPoints([pt(0, 1), pt(5.5, 2)], 5.5).length, 2);
+      T.eq('an empty or absent list gives no point', EU.breakPoints([], 5).length + EU.breakPoints(null, 5).length, 0);
+      /* the motion trace reads the bin length from its own stamps */
+      T.eq('motion · a bin that is not there is a break', ys(EU.motionPoints([pt(0.07, 4), pt(0.2, 5), pt(0.47, 6), pt(0.6, 7)])), '[4,5,null,6,7]');
+      T.eq('CONTROL · motion · the rounded stamps of 4 s bins give no break', nulls(EU.motionPoints([pt(0.03, 1), pt(0.1, 2), pt(0.17, 3), pt(0.23, 4), pt(0.3, 5)])), 0);
+      T.eq('motion · one bin or no list is no error', EU.motionPoints([pt(1, 2)]).length + EU.motionPoints(null).length, 1);
+      /* the tachogram */
+      var tt = [0, 1, 2, 3, 13, 14, 34, 35, 36],
+        nn = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008],
+        cut = [0, 0, 0, 0, 0, 0, 1, 0, 0];
+      T.eq('tachogram · a step of 20 s breaks the line, and a step of 10 s does not', ys(EU.tachogramPoints(tt, nn, null, 1600, 10)), '[1000,1001,1002,1003,1004,1005,null,1006,1007,1008]');
+      T.eq('…a value that is not an interval is not drawn', ys(EU.tachogramPoints(tt, nn, cut, 1600, 10)), '[1000,1001,1002,1003,1004,1005,null,1007,1008]');
+      T.eq('…and x is in minutes', EU.tachogramPoints(tt, nn, null, 1600, 10)[6].x, 24 / 60);
+      T.eq('…a marked value with no hole leaves the line whole', ys(EU.tachogramPoints([0, 1, 2], [1, 2, 3], [0, 1, 0], 1600, 10)), '[1,3]');
+      T.eq('thinned · every third beat shows, and the count starts again after the hole', ys(EU.tachogramPoints(tt, nn, cut, 3, 10)), '[1000,1003,null,1007]');
+      T.eq('…so the first beats after the hole show before the old count comes round', ys(EU.tachogramPoints(tt, nn, cut, 2, 10)), '[1000,1004,null,1007]');
+      T.eq('two holes with no drawn beat between them are one break', ys(EU.tachogramPoints([0, 20, 40, 41], [1, 2, 3, 4], [0, 1, 1, 0], 1600, 10)), '[1,null,4]');
+      T.eq('no beat gives no point', EU.tachogramPoints([], [], [], 1600, 10).length, 0);
+      /* a long record: two shown beats are always more than 10 s apart, and that is no hole */
+      var lt = [],
+        ln = [];
+      for (var i = 0; i < 32000; i++) {
+        lt.push(i * 0.9 + (i >= 16007 ? 600 : 0));
+        ln.push(900);
+      }
+      var lp = EU.tachogramPoints(lt, ln, null, 1600, 10);
+      T.eq('a long record with one hole has one break, and the thinning makes none', nulls(lp), 1);
+      T.ok('…and the shown count stays near the limit', lp.length >= 1600 && lp.length <= 1603, lp.length);
+      T.ok('…the break is inside the hole', lp.filter((p) => p.y === null)[0].x * 60 > 16006 * 0.9 && lp.filter((p) => p.y === null)[0].x * 60 < 16007 * 0.9 + 600, '');
+      /* through the engine: 60 s with no signal */
+      var clean = E.genSynthetic({ durSec: 300, seed: 20261224 }),
+        flat = E.genSynthetic({ durSec: 300, seed: 20261224 });
+      for (var k = Math.round(120 * flat.fs); k < Math.round(180 * flat.fs); k++) flat.int16[k] = 0;
+      var rc = E.analyze(clean),
+        rf = E.analyze(flat),
+        pc = EU.tachogramPoints(rc.tt, rc.nn, rc.nnSpansGap, 1600, 10),
+        pf = EU.tachogramPoints(rf.tt, rf.nn, rf.nnSpansGap, 1600, 10);
+      T.eq('engine · a minute with no signal is one break', nulls(pf), 1);
+      T.ok('…inside that minute', pf.filter((p) => p.y === null)[0].x > 2 && pf.filter((p) => p.y === null)[0].x < 3, JSON.stringify(pf.filter((p) => p.y === null)));
+      T.eq('CONTROL · engine · the same record with its signal has no break', nulls(pc), 0);
+      var o = { W: 680, H: 170 };
+      T.ok('…and the drawn line has one more start', starts(EU.lineChart(pf, '#0aa', o)) > starts(EU.lineChart(pc, '#0aa', o)) && EU.lineChart(pf, '#0aa', o).indexOf('NaN') < 0);
+      var app = (env.sources || {})['ecgdex-app.js'] || '',
+        dsp = (env.sources || {})['ecgdex-dsp.js'] || '';
+      if (app && dsp) {
+        T.ok('the tachogram card reads the helper with the beats, the mask and the limit', /UI\.tachogramPoints\(r\.tt, r\.nn, r\.nnSpansGap, 1600, 10\)/.test(app));
+        T.ok('…and the limit is the dropout limit of the engine', /const GAP_S = 10;/.test(dsp));
+        T.ok('the PLV card breaks at a step over one epoch', /UI\.breakPoints\(\s*c\.epochCRC\.map\([^;]*?,\s*5\.5\s*\)/.test(app));
+        T.ok('the stability card breaks at a step over one window', /UI\.breakPoints\(\s*hs\.series\.map\([^;]*?,\s*30\.5 \/ 60\s*\)/.test(app) && /const WIN_MIN = 30;/.test(dsp));
+        T.ok('the motion card reads the helper', /UI\.lineChart\(UI\.motionPoints\(a\.motionSeries\)/.test(app));
+      } else {
+        T.skip('the card sources were read', 'ecgdex-app.js or ecgdex-dsp.js is not readable in this lane');
       }
     });
 

@@ -1058,10 +1058,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   function renderCharts(r) {
-    // tachogram (downsample NN for display)
-    const stepT = Math.max(1, Math.floor(r.nn.length / 1600));
-    const tach = [];
-    for (let i = 0; i < r.nn.length; i += stepT) tach.push({ x: r.tt[i] / 60, y: r.nn[i] });
+    // tachogram (thinned for display; the line breaks where no beat was found for more than 10 s, `GAP_S` of the DSP)
+    const tach = UI.tachogramPoints(r.tt, r.nn, r.nnSpansGap, 1600, 10);
     $('tachoBody').innerHTML = UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 170, med: r.medianRR, xfmt: (x) => x.toFixed(0) + 'm', yfmt: (y) => y.toFixed(0) + ' ms' });
     // poincaré — plot the exact array SD1/SD2 were computed from (ellipse matches cloud)
     /* ∅ — THE SAME LINE AS PpgDex's, WITH A HARDER FAILURE: `r.ellArea.toLocaleString()` THROWS.
@@ -1152,7 +1150,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // per-epoch PLV trend (overnight)
     let epochChart = '';
     if (c.epochCRC && c.epochCRC.length >= 4) {
-      const ep = c.epochCRC.map((e) => ({ x: e.tMin, y: e.plv }));
+      // 5 min epochs; the half minute covers the rounded stamp
+      const ep = UI.breakPoints(
+        c.epochCRC.map((e) => ({ x: e.tMin, y: e.plv })),
+        5.5
+      );
       const surgeMarks = r.longRec && r.cvhr && r.cvhr.events ? r.cvhr.events.map((e) => e.sec / 60) : [];
       epochChart =
         `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Coupling strength (PLV) across the night <span class="mini-sub">red ticks = CVHR surges</span></div>` +
@@ -1479,7 +1481,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const hs = r.hrvStab;
     if (hs) {
       const sevColor = { good: UI.COLORS.green, warn: UI.COLORS.amber, bad: UI.COLORS.red, neutral: UI.COLORS.dim }[r.hrvLowConfidence ? 'neutral' : hs.severity];
-      const pts = hs.series.map((p) => ({ x: p.tMin / 60, y: p.lnSD }));
+      // 30 min windows; the half minute covers the rounded stamp
+      const pts = UI.breakPoints(
+        hs.series.map((p) => ({ x: p.tMin / 60, y: p.lnSD })),
+        30.5 / 60
+      );
       const slopeArrow = hs.sigma_lnRMSSD_slope > 0.015 ? '↗' : hs.sigma_lnRMSSD_slope < -0.015 ? '↘' : '→';
       const esc = r.surgeEsc;
       $('stabilityBody').innerHTML =
@@ -1712,7 +1718,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const span = a.durMin;
       motionChart =
         `<div class="mini-h" style="margin-top:14px">Motion / movement trace <span class="mini-sub">de-gravitated accel · ${a.nSamples.toLocaleString()} samples @ ${_fsReadable(a.accFs)} Hz${surgeMin.length ? ' · red ticks = CVHR clusters' : ''}</span></div>` +
-        UI.lineChart(a.motionSeries, UI.COLORS.purple, {
+        UI.lineChart(UI.motionPoints(a.motionSeries), UI.COLORS.purple, {
           W: 680,
           H: 140,
           ymn: 0,

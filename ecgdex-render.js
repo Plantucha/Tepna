@@ -606,11 +606,54 @@ window.evBadge = evBadge;
      `winMin` is the trend's own window length; the half-minute slack covers the one-decimal stamp. */
   function qtcTrendPoints(trend, winMin) {
     const w = winMin > 0 ? winMin : 15;
-    const pts = [];
-    for (let i = 0; i < (trend ? trend.length : 0); i++) {
-      const p = trend[i];
-      if (i > 0 && p.tMin - trend[i - 1].tMin > w + 0.5) pts.push({ x: (p.tMin + trend[i - 1].tMin) / 2, y: null });
-      pts.push({ x: p.tMin, y: p.qtc });
+    return breakPoints(
+      (trend || []).map((p) => ({ x: p.tMin, y: p.qtc })),
+      w + 0.5
+    );
+  }
+
+  /* ── ∅ A TREND LINE BREAKS WHERE ITS LIST LEFT A WINDOW OUT ──
+     A list that holds only the measured windows has no row for the others, so a line through the
+     list runs across them. This puts one null between two neighbours whose step on `x` is more than
+     `maxStep`, in the unit of `x`. The caller states the step of its own windows. */
+  function breakPoints(pts, maxStep) {
+    const out = [];
+    for (let i = 0; i < (pts ? pts.length : 0); i++) {
+      if (i > 0 && pts[i].x - pts[i - 1].x > maxStep) out.push({ x: (pts[i].x + pts[i - 1].x) / 2, y: null });
+      out.push(pts[i]);
+    }
+    return out;
+  }
+
+  /* The motion trace leaves out a bin with no sample and does not publish its bin length. Each stamp
+     is on the grid of the bins, so the smallest step between two neighbours is that length. */
+  function motionPoints(series) {
+    const s = series || [];
+    let step = Infinity;
+    for (let i = 1; i < s.length; i++) step = Math.min(step, s[i].x - s[i - 1].x);
+    return breakPoints(s, step * 1.5);
+  }
+
+  /* ── ∅ THE TACHOGRAM BREAKS WHERE NO BEAT WAS FOUND ──
+     The card shows each n-th beat, so a hole must be found on the full series: between two shown
+     beats of a long record the clock always steps by many seconds. A step of more than `maxGapSec`
+     between two neighbours is a hole (`GAP_S` in ecgdex-dsp.js, where `buildNN` counts a dropout by
+     the same rule). The count of beats starts again after a hole, so a short stretch between two holes
+     still shows. `noInterval[i]` is 1 where the value at `i` is not the interval between two beats;
+     that value is not drawn, and the next beat takes its place. `x` is in minutes. */
+  function tachogramPoints(tt, nn, noInterval, maxShown, maxGapSec) {
+    const n = nn ? nn.length : 0,
+      step = Math.max(1, Math.floor(n / maxShown)),
+      pts = [];
+    let next = 0;
+    for (let i = 0; i < n; i++) {
+      if (i > 0 && tt[i] - tt[i - 1] > maxGapSec) {
+        if (pts.length && pts[pts.length - 1].y != null) pts.push({ x: (tt[i] + tt[i - 1]) / 120, y: null });
+        next = i;
+      }
+      if (i < next || (noInterval && noInterval[i])) continue;
+      pts.push({ x: tt[i] / 60, y: nn[i] });
+      next = i + step;
     }
     return pts;
   }
@@ -935,6 +978,9 @@ window.evBadge = evBadge;
     cvhrHoursText,
     lineChart,
     qtcTrendPoints,
+    breakPoints,
+    motionPoints,
+    tachogramPoints,
     poincare,
     hypnogram,
     medianBeatChart,
