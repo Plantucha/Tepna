@@ -98240,6 +98240,122 @@
       T.ok('a condemned motion column prints the em-dash, the reason and no grade', /—/.test(mot(null)) && /no motion column in this file/.test(mot(null)) && !/null%|good/.test(mot(null)), mot(null));
     });
 
+    /* The Zone 2 and MAF places show at the depth of the registry. The group runs the shipped `renderAll` and
+       `renderSmartSummary` with the real registry, and reads the attribute of each chip and tile. A second
+       run moves the registry entry, so a literal typed at the site fails. */
+    group('OxyDex render — the Zone 2 and MAF places take the depth of the registry', 'oxydex-render · depth', function (T) {
+      var src = String((env.sources || {})['oxydex-render.js'] || '');
+      var MR = env.MetricRegistry,
+        REG = env.OXY_REGISTRY;
+      T.ok('ANTI-VACUITY · the source, the engine and the registry are here', src.length > 100000 && !!MR && !!REG && !!REG.z2win && !!REG.mafHr, src.length + ' chars');
+      if (!src || !MR || !REG) return;
+      var el = function () {
+        return { appendChild: function () {}, setAttribute: function () {}, addEventListener: function () {}, classList: { add: function () {}, remove: function () {} }, style: {} };
+      };
+      var none = function () {
+        return null;
+      };
+      var list = function () {
+        return [];
+      };
+      var str = function (v) {
+        return String(v == null ? '' : v);
+      };
+      var n = {
+        date: '2026-11-01',
+        flags: [],
+        stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 },
+        summary: { overallScore: null, impression: '', top5: [] },
+        karv: { readiness: 70, readinessColor: 'good', hrMax: 175, mafHR: 131, zones: { z2: { low: 118, high: 129 } } }
+      };
+      var page = function (reg) {
+        var sunk = {};
+        var deps = {
+          window: { MetricRegistry: MR, OXY_REGISTRY: reg, OxyDex: { _bare: { linReg: none, fmtDate: str, fmtTime: str, shortDate: str }, setHooks: function () {} } },
+          document: {
+            head: el(),
+            documentElement: el(),
+            body: el(),
+            getElementById: none,
+            querySelector: none,
+            querySelectorAll: list,
+            createElement: el,
+            addEventListener: none,
+            dispatchEvent: none
+          },
+          escHTML: str,
+          sanitizeFname: str,
+          smoothVals: function (v) {
+            return v.slice();
+          },
+          upSpo2Adj: function () {
+            return 0;
+          },
+          safeStyle: none,
+          setIfPresent: function (id, _prop, html) {
+            sunk[id] = html;
+          },
+          DexClock: {
+            sortEventsByClock: function (a) {
+              return a.slice();
+            }
+          },
+          allNights: { '2026-11-01': n },
+          _gcWin: 999,
+          _gcWindow: 0,
+          _gcSmooth: 0,
+          _lineChartCache: {}
+        };
+        var names = Object.keys(deps);
+        var M = new Function(names.join(','), src + '\nreturn { renderAll: renderAll, renderSmartSummary: renderSmartSummary };').apply(
+          null,
+          names.map(function (k) {
+            return deps[k];
+          })
+        );
+        M.renderAll();
+        var hero = str(sunk.results),
+          card = M.renderSmartSummary(n);
+        // the tier of the element that holds the text: 'none' = the element has no attribute, 'ABSENT' = no element
+        var tier = function (html, re) {
+          var m = re.exec(html);
+          if (!m) return 'ABSENT';
+          return (/ data-tier="([a-z]+)"/.exec(m[1]) || [null, 'none'])[1];
+        };
+        var disc = '(?:<span class="ev [^>]*>(?:</span>)?)?';
+        var tile = function (label) {
+          return tier(card, new RegExp('<div (class="ss-kpi [^>]*)><div class="ss-kpi-label">' + disc + label + '</div>'));
+        };
+        return {
+          z2Chip: tier(hero, new RegExp('<div (class="readiness-zone-chip [^>]*)>' + disc + 'Z2 118')),
+          mafChip: tier(hero, new RegExp('<div (class="readiness-zone-chip [^>]*)>' + disc + 'MAF ≤131')),
+          z2Tile: tile('Z2 Window'),
+          mafTile: tile('MAF HR'),
+          readinessTile: tile('Readiness')
+        };
+      };
+      var moved = function (depth) {
+        return Object.assign({}, REG, { z2win: Object.assign({}, REG.z2win, { depth: depth }), mafHr: Object.assign({}, REG.mafHr, { depth: depth }) });
+      };
+      var want = MR.depthToTier(REG.z2win.depth) || 'none',
+        wantMaf = MR.depthToTier(REG.mafHr.depth) || 'none';
+      var now = page(REG);
+      T.ok('CONTROL · the registry holds both back from a Core reader', !MR.visibleAtTier(REG.z2win.depth, 'core') && !MR.visibleAtTier(REG.mafHr.depth, 'core'), want + ' / ' + wantMaf);
+      T.eq('the Zone 2 chip takes the depth of the registry', now.z2Chip, want);
+      T.eq('the MAF chip takes the depth of the registry', now.mafChip, wantMaf);
+      T.eq('the Zone 2 tile takes the depth of the registry', now.z2Tile, want);
+      T.eq('the MAF tile takes the depth of the registry', now.mafTile, wantMaf);
+      T.eq('CONTROL · the Readiness tile beside them has no attribute', now.readinessTile, 'none');
+      var adv = page(moved('advanced'));
+      T.eq('an Advanced entry moves the four places to that depth', [adv.z2Chip, adv.mafChip, adv.z2Tile, adv.mafTile].join(' '), 'secondary secondary secondary secondary');
+      var basic = page(moved('basic'));
+      T.eq('a basic entry shows the four places at each depth', [basic.z2Chip, basic.mafChip, basic.z2Tile, basic.mafTile].join(' '), 'none none none none');
+      // the general tier rule draws a flex box, which would put the label of a tile beside its value
+      var html = String((env.srcHtml || {})['OxyDex.src.html'] || '');
+      if (html) T.ok('a summary tile keeps its block layout at the Research depth', /body\[data-mode="research"\]\s+\.ss-kpi\[data-tier="research"\]\s*\{ display:block !important; \}/.test(html));
+      else T.skip('a summary tile keeps its block layout at the Research depth', 'OxyDex.src.html is not in env.srcHtml');
+    });
+
     /* ABS-2 — the PAT-jitter figure of the QRS study. Its two statements are cut from the shipped source, and
        they run on the answers of the real Bland-Altman function, which refuses under three pairs. */
     group('ABS-2 · QRS study — no jitter figure without both comparisons', 'qrs-equiv-analysis · absence', function (T) {

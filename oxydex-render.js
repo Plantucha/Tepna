@@ -1269,8 +1269,8 @@ function renderAll() {
       if (last.karv && last.karv.zones && last.karv.zones.z2) {
         var z2 = last.karv.zones.z2;
         html += '<div class="readiness-zones">';
-        html += '<div class="readiness-zone-chip ok">' + evBadge('Z2 Window') + 'Z2 ' + z2.low + '–' + z2.high + ' bpm</div>';
-        if (last.karv.mafHR) html += '<div class="readiness-zone-chip warn">' + evBadge('MAF HR') + 'MAF ≤' + last.karv.mafHR + ' bpm</div>';
+        html += '<div class="readiness-zone-chip ok"' + _oxyTierAttr('z2win') + '>' + evBadge('Z2 Window') + 'Z2 ' + z2.low + '–' + z2.high + ' bpm</div>';
+        if (last.karv.mafHR) html += '<div class="readiness-zone-chip warn"' + _oxyTierAttr('mafHr') + '>' + evBadge('MAF HR') + 'MAF ≤' + last.karv.mafHR + ' bpm</div>';
         html += '</div>';
       }
 
@@ -2481,8 +2481,8 @@ function renderSmartSummary(n) {
   }
   if (n.karv && n.karv.zones && n.karv.zones.z2) {
     html += ssKPI('Readiness', cv(n.karv.readiness, null, null, '%'), n.karv.readinessColor || 'neutral');
-    html += ssKPI('Z2 Window', '<span class="text-blue">' + (n.karv.zones.z2.low || '?') + '–' + (n.karv.zones.z2.high || '?') + ' bpm</span>', 'neutral');
-    html += ssKPI('MAF HR', '<span class="text-yellow">' + (n.karv.mafHR || '?') + ' bpm</span>', 'neutral');
+    html += ssKPI('Z2 Window', '<span class="text-blue">' + (n.karv.zones.z2.low || '?') + '–' + (n.karv.zones.z2.high || '?') + ' bpm</span>', 'neutral', null, 'z2win');
+    html += ssKPI('MAF HR', '<span class="text-yellow">' + (n.karv.mafHR || '?') + ' bpm</span>', 'neutral', null, 'mafHr');
   }
   html += '</div>';
   html += '<p class="hrv-proxy-note">* = summary-mode proxy derived from 1Hz HR data, not raw RR intervals. Use for trend tracking only, not clinical HRV comparison.</p>';
@@ -2599,11 +2599,14 @@ function _vo2RangeHtml(v) {
   var see = typeof v.see === 'number' && isFinite(v.see) ? '(±' + v.see + ' SEE)' : '(SEE not reported)';
   return '<div class="proj-range">Range: ' + v.vo2Low + ' – ' + v.vo2High + ' ml/kg/min ' + see + '</div>';
 }
-function ssKPI(label, valHtml, cls, sublabel) {
+/* `tierId` names a registry entry, and the tile then shows at the depth of that entry. */
+function ssKPI(label, valHtml, cls, sublabel, tierId) {
   return (
     '<div class="ss-kpi ' +
     (cls || 'neutral') +
-    '">' +
+    '"' +
+    (tierId ? _oxyTierAttr(tierId) : '') +
+    '>' +
     '<div class="ss-kpi-label">' +
     evBadge(label) +
     label +
@@ -3377,6 +3380,13 @@ function _oxyBadgeById(id) {
   if (typeof window === 'undefined' || !window.MetricRegistry || !window.OXY_REGISTRY) return '';
   var d = window.MetricRegistry.entry(window.OXY_REGISTRY, id);
   return window.MetricRegistry.badge(d.evidence, d.cite);
+}
+/* The depth of a registry entry as the page attribute. A `basic` entry gives no attribute, so it shows
+   at each depth. An unloaded registry gives none also. */
+function _oxyTierAttr(id) {
+  if (typeof window === 'undefined' || !window.MetricRegistry || !window.OXY_REGISTRY) return '';
+  var t = window.MetricRegistry.depthToTier(window.MetricRegistry.entry(window.OXY_REGISTRY, id).depth);
+  return t ? ' data-tier="' + t + '"' : '';
 }
 /* THE BUILT-IN NETWORK'S SECTION — the node's one stage source
    (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, units KL-1 and KL-4a). The stager scores a night in

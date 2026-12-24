@@ -974,6 +974,11 @@ body[data-mode="advanced"] .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="secondary"],
 body[data-mode="research"]  .metric[data-tier="research"]  { display:block !important; }
 
+/* summary tiles put the label above the value, so they need block and not flex */
+body[data-mode="advanced"] .ss-kpi[data-tier="secondary"],
+body[data-mode="research"]  .ss-kpi[data-tier="secondary"],
+body[data-mode="research"]  .ss-kpi[data-tier="research"]  { display:block !important; }
+
 /* chart-wrap cards use block layout — same override so they participate in chart-grid cleanly */
 body[data-mode="advanced"] .chart-wrap[data-tier="secondary"],
 body[data-mode="research"]  .chart-wrap[data-tier="secondary"],
