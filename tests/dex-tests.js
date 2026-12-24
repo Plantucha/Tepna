@@ -56266,7 +56266,11 @@
          one divided alpha by that floor and entered a ratio in the hundreds, which lifted the night's
          median to 0.991. They now leave the ratio, and the median of the other 48 reads 0.551. */
       T.eq('the alpha-over-theta ratio', b.alphaTheta, 0.551);
-      T.eq('the ratio names the epochs it covers', JSON.stringify(b.population), JSON.stringify({ epochs: 60, withBands: 60, shareEpochs: 60, noBandPowerEpochs: 0, ratioEpochs: 48, sefEpochs: 60 }));
+      T.eq(
+        'the ratio names the epochs it covers',
+        JSON.stringify(b.population),
+        JSON.stringify({ epochs: 60, withBands: 60, mainsEpochs: 0, shareEpochs: 60, noBandPowerEpochs: 0, ratioEpochs: 48, sefEpochs: 60 })
+      );
       T.eq(
         'a nothing-to-band input refuses with its own reason, not a zero',
         JSON.stringify([D.nightBands(null, 100).reason, D.nightBands(fr.samples, 0).reason]),
@@ -56414,6 +56418,91 @@
         T.ok('a clean night carries no such sentence (EB-1)', noteA.indexOf('over 4 of 4 epochs') >= 0 && noteA.indexOf('epochs with a spectrum') < 0, noteA.slice(0, 400));
       } else {
         T.skip('env.EEGUI publishes bandHtml', 'eegdex-render.js did not load in this lane');
+      }
+    });
+
+    group('An EEGDex epoch that one mains tone holds enters no night median', 'eegdex · night bands · mains', function (T) {
+      var D = env.EEGDSP;
+      if (!(D && D.nightBands && D.compute)) {
+        T.skip('env.EEGDSP available', 'eegdex-dsp.js is not executed by this lane');
+        return;
+      }
+      var fs = 128,
+        step = D.EPOCH_SEC * fs;
+      /* `open` lists the open epochs: a 100-unit line tone over small noise. The others are 1/f noise. */
+      function night(nEp, open, hz, amp) {
+        var x = new Float64Array(nEp * step),
+          s = 7,
+          b = 0;
+        for (var i = 0; i < x.length; i++) {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          var w = s / 4294967296 - 0.5;
+          b = 0.95 * b + w;
+          x[i] = open.indexOf(Math.floor(i / step)) >= 0 ? amp * Math.sin((2 * Math.PI * hz * i) / fs) + w : 20 * b + 10 * w;
+        }
+        return x;
+      }
+      function values(b) {
+        return JSON.stringify([b.totalPower, b.sef95, b.bandCover, b.rel, b.relSum, b.alphaRel, b.thetaRel, b.alphaTheta]);
+      }
+      var x = night(10, [0, 1, 2, 3, 4, 5], 60, 100),
+        whole = D.nightBands(x, fs),
+        rest = D.nightBands(x.slice(6 * step), fs);
+      T.ok('ANTI-VACUITY · the four good epochs give every value', rest.totalPower > 0 && rest.sef95 > 0 && rest.alphaTheta > 0 && rest.rel.delta > 0, values(rest));
+      T.eq('a night with six open epochs of ten reads as its four good epochs', values(whole), values(rest));
+      T.eq(
+        'the open epochs are counted under their own name, and in no other population',
+        JSON.stringify(whole.population),
+        JSON.stringify({ epochs: 10, withBands: 4, mainsEpochs: 6, shareEpochs: 4, noBandPowerEpochs: 0, ratioEpochs: 4, sefEpochs: 4 })
+      );
+      T.eq('a 50 Hz lead leaves the medians too', D.nightBands(night(3, [1], 50, 100), fs).population.mainsEpochs, 1);
+      /* The limit is the stage's. A weak tone is under it, so the epoch keeps its stage and its values. */
+      var weak = night(4, [], 60, 0),
+        i;
+      for (i = 0; i < step; i++) weak[i] += 5 * Math.sin((2 * Math.PI * 60 * i) / fs);
+      var share = D.epochMainsShare(weak, 0, step, fs);
+      T.ok('ANTI-VACUITY · the weak tone has a share that is not zero and is under the limit', share > 0.02 && share < 0.5, String(share));
+      T.eq('an epoch under the limit stays in', JSON.stringify([D.nightBands(weak, fs).population.withBands, D.nightBands(weak, fs).population.mainsEpochs]), '[4,0]');
+      var res = D.compute({ samples: x, fs: fs, t0Ms: null }, { stages: ['light', 'light', 'light', 'light', 'light', 'light', 'light', 'light', 'light', 'light'] });
+      T.eq(
+        'the stage and the band series refuse the same epochs with the same reason',
+        JSON.stringify(
+          res.spectra.series.map(function (r) {
+            return r.reason;
+          })
+        ),
+        JSON.stringify(
+          res.hypnogram.map(function (h) {
+            return h.absentReason;
+          })
+        )
+      );
+      var r0 = res.spectra.series[0];
+      T.eq('a refused row draws nothing', JSON.stringify([r0.reason, r0.rel, r0.total, r0.sef95, r0.bins]), JSON.stringify(['mains-dominated', null, null, null, null]));
+      var all = D.compute({ samples: night(3, [0, 1, 2], 60, 100), fs: fs, t0Ms: null }, { stages: ['light', 'light', 'light'] });
+      T.eq(
+        'a night of open epochs only gives null and names the cause',
+        JSON.stringify([all.bands.reason, all.bands.totalPower, all.bands.sef95, all.bands.rel]),
+        JSON.stringify(['mains-dominated', null, null, null])
+      );
+      var mix = night(3, [0, 1], 60, 100);
+      for (i = 2 * step; i < 3 * step; i++) mix[i] = NaN;
+      var mixed = D.nightBands(mix, fs);
+      T.eq(
+        'two causes name neither, and the population has the split',
+        JSON.stringify([mixed.reason, mixed.population.epochs, mixed.population.mainsEpochs]),
+        JSON.stringify(['no-analyzable-epoch', 3, 2])
+      );
+      var U = env.EEGUI;
+      if (U && U.bandHtml && U.spectroHtml) {
+        T.ok('the band note counts the open epochs', U.bandHtml(res).indexOf('6 of the 10 epochs hold mostly a mains tone') >= 0, U.bandHtml(res).slice(0, 900));
+        T.ok('a night with no open epoch has no such sentence', U.bandHtml({ bands: rest }).indexOf('mains tone') < 0, 'the note names a tone');
+        T.ok('the band card of an all-open night names the cause', U.bandHtml(all).indexOf('mains-dominated') >= 0, U.bandHtml(all));
+        var why = (U.ABSENCE_WHY && U.ABSENCE_WHY['mains-dominated']) || 'mains-dominated';
+        T.ok('the spectrogram names the open epochs with their count', U.spectroHtml(res).indexOf(why + ' — 6 epochs') >= 0, U.spectroHtml(res).slice(-500));
+        T.ok('…and an all-open night names them also', U.spectroHtml(all).indexOf(why + ' — 3 epochs') >= 0, U.spectroHtml(all));
+      } else {
+        T.skip('env.EEGUI publishes bandHtml and spectroHtml', 'eegdex-render.js did not load in this lane');
       }
     });
 
@@ -56889,6 +56978,16 @@
       // 2 · ONE COLUMN PER LABEL THE FILE CARRIES, staged or not.
       var names = Object.keys(sq.channels).sort();
       T.eq('the table carries one column per channel label of the file', names.join('|'), 'EEG C4-A1|EEG O2-A1');
+      /* Tern #23774, M2: the cell said that this node runs no mains census, and the stage reads one. */
+      var mainsWhy = names.map(function (n) {
+        return sq.channels[n].mains.reason;
+      });
+      T.ok(
+        'the staged column says that the node measures a line share and not this ratio',
+        /measures the share of each epoch/.test(mainsWhy[0]) && /does not compute the ratio/.test(mainsWhy[0]),
+        mainsWhy[0]
+      );
+      T.ok('…and the other column says that nobody read its samples', /^not-staged: /.test(mainsWhy[1]), mainsWhy[1]);
       var measured = 0,
         named = 0,
         na = 0;

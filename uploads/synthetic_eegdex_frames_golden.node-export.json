@@ -151,6 +151,7 @@
       "population": {
         "epochs": 2,
         "withBands": 2,
+        "mainsEpochs": 0,
         "shareEpochs": 2,
         "noBandPowerEpochs": 0,
         "ratioEpochs": 1,

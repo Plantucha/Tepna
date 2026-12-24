@@ -1434,7 +1434,7 @@
       ratioReason: null,
       sef95: null,
       sefReason: null,
-      population: { epochs: 0, withBands: 0, shareEpochs: 0, noBandPowerEpochs: 0, ratioEpochs: 0, sefEpochs: 0 }
+      population: { epochs: 0, withBands: 0, mainsEpochs: 0, shareEpochs: 0, noBandPowerEpochs: 0, ratioEpochs: 0, sefEpochs: 0 }
     };
     if (!sig || !sig.length) {
       out.reason = 'no-samples';
@@ -1457,6 +1457,7 @@
       sefs = [],
       covers = [],
       noBand = 0,
+      mainsN = 0,
       k;
     var rows = sink ? [] : null;
     for (var i = 0; i < nEp; i++) {
@@ -1469,6 +1470,16 @@
            reason beside it, never a zero column. */
         if (rows)
           rows.push({ epoch: i, reason: epochAbsence(sig, i * step, (i + 1) * step, fs, bRange), rel: null, total: null, sef95: null, bins: null, flatShare: sh.flatShare, railShare: sh.railShare });
+        continue;
+      }
+      /* ∅ · AN OPEN LEAD IS NOT A QUIET EPOCH (Tern #23774, M1). The stage refuses an epoch whose
+         variance sits in one mains tone, and this summary kept it: with 12 of 20 epochs open, the
+         night total read 0.12 and not 849. The same share and the same limit as the stage are asked
+         here, so the two surfaces refuse the same epochs. No value of the epoch enters a median. */
+      var ms = epochMainsShare(sig, i * step, (i + 1) * step, fs);
+      if (ms != null && ms >= MAINS_REFUSE_SHARE) {
+        mainsN++;
+        if (rows) rows.push({ epoch: i, reason: 'mains-dominated', rel: null, total: null, sef95: null, bins: null, flatShare: sh.flatShare, railShare: sh.railShare });
         continue;
       }
       tot.push(b.total);
@@ -1491,12 +1502,15 @@
     }
     if (sink) sink.series = rows;
     out.population.withBands = tot.length;
+    out.population.mainsEpochs = mainsN;
     out.population.shareEpochs = per.delta.length;
     out.population.noBandPowerEpochs = noBand;
     out.population.ratioEpochs = ratio.length;
     out.population.sefEpochs = sefs.length;
     if (!tot.length) {
-      out.reason = 'no-analyzable-epoch';
+      /* One cause is named only when it accounts for EVERY epoch; a mixture keeps the general reason,
+         and the population carries the split. */
+      out.reason = mainsN > 0 && mainsN === nEp ? 'mains-dominated' : 'no-analyzable-epoch';
       return out;
     }
     out.totalPower = roundPower(median(tot));
@@ -3018,7 +3032,7 @@
   var EEG_NO_REF = 'no-reference: no second EEG instrument reaches this node, so nothing can be held against this stream';
   var EEG_NO_SNR = 'not-measured: this node computes a per-epoch band spectrum and no in-band-to-out-of-band ratio, so the ratio is uncomputed rather than absent from the signal';
   var EEG_NO_MAINS =
-    'not-measured: this node runs no mains census, so the share of power at the mains line is uncomputed — the rate does see the line, which is why this reads as uncomputed and not as unreachable';
+    'not-measured: this node measures the share of each epoch that one mains tone holds, and the stage and the band summary use it. It does not compute the ratio of mains-band to in-band power that this cell asks for';
   var EEG_NO_RAIL_RANGE =
     'no-declared-range: no full-scale range reaches this node on this road, and a rail census without a declared bound would count a loud sample as a clip (the ACC-rail rule, board #9467 item 4)';
 
@@ -3076,7 +3090,7 @@
           flatline: _sqCell(NaN, '% of samples inside a constant run', 'not-staged: this node scanned no sample of this channel for a constant run', EEG_NA),
           rail: _sqCell(NaN, '% of samples at the declared rail', 'not-staged: this node scanned no sample of this channel for a clip', EEG_NA),
           snr: _sqCell(NaN, 'ratio of in-band to out-of-band power', EEG_NO_SNR, EEG_NA),
-          mains: _sqCell(NaN, 'ratio of mains-band to in-band power', EEG_NO_MAINS, EEG_NA)
+          mains: _sqCell(NaN, 'ratio of mains-band to in-band power', 'not-staged: this node read no sample of this channel, so its mains power is uncomputed', EEG_NA)
         };
         return;
       }

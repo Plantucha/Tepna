@@ -506,6 +506,8 @@
         pop.noBandPowerEpochs > 0
           ? pop.noBandPowerEpochs + ' of the ' + (pop.withBands == null ? '—' : pop.withBands) + ' epochs with a spectrum hold too little power in the five bands, so they give no share. '
           : '',
+      /* ∅ · an epoch that the mains tone holds enters no median, so the note counts it (Tern #23774). */
+      mainsNote = pop.mainsEpochs > 0 ? pop.mainsEpochs + ' of the ' + (pop.epochs == null ? '—' : pop.epochs) + ' epochs hold mostly a mains tone, so they enter no value here. ' : '',
       bar = '',
       rows = '',
       i,
@@ -535,6 +537,7 @@
       ' of ' +
       (pop.epochs == null ? '—' : pop.epochs) +
       ' epochs. ' +
+      mainsNote +
       noBandNote +
       'The five medians are independent, and the bands stop at 30 Hz. They sum to ' +
       num(b.relSum, 1) +
@@ -816,7 +819,8 @@
         if (v > 0) all.push(Math.log10(v));
       }
     }
-    if (!all.length) return '<p class="eg-empty">No epoch in this night carries a spectrum.</p>';
+    /* The legend names each reason, so a night of open lead does not read as a night of no signal. */
+    if (!all.length) return '<p class="eg-empty">No epoch in this night has a spectrum to draw.</p>' + absenceLegend(rows);
     all.sort(function (a, b) {
       return a - b;
     });
