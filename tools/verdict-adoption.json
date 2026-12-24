@@ -4235,6 +4235,18 @@
     ]
    }
   },
+  "tools/git-env-selftests.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/git-env-selftests.mjs",
+     "--json"
+    ]
+   },
+   "note": "every script of the repository that runs `git init`, and whether it drops the git variables of its caller first. A hook or a peer exports GIT_DIR, and a self test then writes into the repository of the caller (board #21989, ruling #22020). It fails on one exposed file and names it; a population of 0 is not a pass."
+  },
   "tools/merge-base.mjs": {
    "bin": "word-only",
    "status": "exempt",

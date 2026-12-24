@@ -10,6 +10,9 @@
 # one that refuses nothing. Exit codes are the contract: 0 enabled · 1 a step failed · 2 refused.
 # shellcheck disable=SC2016  # every assertion is a single-quoted string that ok() evals on purpose
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/install-seq-suite-timer.sh"
 fail=0
 pass=0

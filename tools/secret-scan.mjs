@@ -66,6 +66,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { WriteRootRefusal, judgeRoot, verdictRefusalReason } from './write-root.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -512,6 +513,8 @@ if (process.argv.includes('--verdict-sample') && isCliEntry(import.meta.url)) {
   console.log(JSON.stringify(v, null, 2));
   process.exit(0);
 } else if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let bad = 0,
     ran = 0;
   const ck = (n, got, want) => {

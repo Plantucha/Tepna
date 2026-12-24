@@ -67,6 +67,7 @@ import {
   snapshotNights,
   unkeyableReason
 } from './corpus-scope-core.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 export * from './corpus-scope-core.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -177,6 +178,8 @@ export function gitCommitOfExec(cwd = ROOT) {
 }
 
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let pass = 0;
   let fail = 0;
   const ok = (n, c, d = '') => {
