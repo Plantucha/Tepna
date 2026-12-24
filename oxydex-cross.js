@@ -221,7 +221,9 @@
        full return then published a median, a range and a slope beside a null mean. A series whose
        weights sum to 0 (or to no number) takes the absent return, the same as a series of one. */
     let sumW = 0;
-    for (const p of pts) sumW += p.w != null ? p.w : 1;
+    // A weight below 0 is no weight: it put the mean outside the range of the values.
+    const wOf = (p) => (p.w != null ? Math.max(0, p.w) : 1);
+    for (const p of pts) sumW += wOf(p);
     if (n < 2 || !(sumW > 0))
       return {
         n,
@@ -252,7 +254,7 @@
         trendLabel: '—'
       };
     const vals = pts.map((p) => p.v),
-      w = pts.map((p) => (p.w != null ? p.w : 1));
+      w = pts.map(wOf);
     /* XS-1 — the recording axis is the item's POSITION in the population, not its rank among the
        observed points. The envelope writes `x: i` before it drops an absent value, so a series with
        one absent cell arrives with a hole in `x`; an index rebuilt from the filtered array closed
@@ -265,7 +267,8 @@
       s = wsd(vals, w);
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
-    const cv = s != null && m !== 0 ? Math.abs((100 * s) / m) : null;
+    // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps

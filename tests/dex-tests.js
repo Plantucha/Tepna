@@ -18384,6 +18384,12 @@
       var pop3 = {};
       T.eq('§∅ · a band-passed trace with nothing finite reports null, never a 0 perfusion', PM.perfusionIndex(new Float64Array(N).fill(Number.NaN), raw, amb, pop3), null);
       T.eq('…and it names the refusal rather than leaving the reader to guess', pop3.reason, 'ac-span-under-two-finite-samples');
+      var longRaw = new Float64Array(2 * N).fill(-1550000);
+      longRaw.set(raw);
+      var longAmb = new Float64Array(2 * N).fill(-650000);
+      var pop4 = {};
+      T.eq('a raw tail with no band-passed sample does not move the index', PM.perfusionIndex(bp, longRaw, longAmb, pop4), 1);
+      T.eq('…and the DC count stays inside the span', [pop4.nSpan, pop4.nCoveredDc], [N, N]);
     });
 
     /* PPGDEX-ALGORITHM-DEEP-DIVE §4 item 6 — the reference channel is chosen for the WHOLE night, so
@@ -67060,6 +67066,7 @@
         T.eq('a cut record reads the analysed span of the recorded span', PF.durText(cut), '21.2 of 30 min analysed');
         T.eq('...in hours when the file is long', PF.durText({ durMin: 111.2, durSec: 6670, settle: { applied: true, startSec: 270, endSec: 6940, recordedDurSec: 7200 } }), '1.9 of 2.0 h analysed');
         T.eq('CONTROL · a record with no cut reads as before', PF.durText({ durMin: 10, durSec: 600, settle: { applied: false, recordedDurSec: 600 } }), '10 min');
+        T.eq('a record with minutes and no seconds reads its minutes, never NaN', [PF.durText({ durMin: 120 }), PF.durText({ durMin: 10 })], ['2.0 h', '10 min']);
         T.eq('CONTROL · a record with no settle block reads as before', PF.durText({ durMin: 120, durSec: 7200 }), '2.0 h');
         // residue row 2026-12-23-ppgdex-prints-90-min-for-a-record-graded-as-short · made-up records only
         T.eq('a record of 5399.9 s, tier short, reads 89.9 min and never 1.5 h', PF.durText({ durMin: 90, durSec: 5399.9 }), '89.9 min');
@@ -114048,6 +114055,23 @@
         var W0 = [1, 1, 1, 1, 1, 1, 1, 0];
         T.eq(file + ' · F-4 a zero-weight outlier leaves the weighted delta', M.bootstrapDeltaCI(V, W0).delta, 0);
         T.eq(file + ' · F-4 control · with no weight the outlier moves the delta', M.bootstrapDeltaCI(V).delta, 10);
+        /* Tern #22613 · two guards of the shared engine. */
+        var signed = M.crossNight(pts([-10, 12, -8, 9, -1]), { good: 'up' });
+        T.eq(file + ' · a series that goes below 0 has a spread and no CV', [signed.cv, signed.sd > 0], [null, true]);
+        T.ok(file + ' · CONTROL · a series at or above 0 keeps its CV', M.crossNight(pts([0, 12, 8, 9, 1]), { good: 'up' }).cv > 0);
+        var weighed = function (w) {
+          return JSON.stringify(
+            M.crossNight(
+              [1, 2, 3].map(function (v, i) {
+                return { x: i, t: Date.UTC(2026, 0, 1 + i), v: v, w: w[i] };
+              }),
+              { good: 'up' }
+            )
+          );
+        };
+        T.eq(file + ' · a weight below 0 counts as a weight of 0', weighed([3, -2, 1]), weighed([3, 0, 1]));
+        T.eq(file + ' · …and the mean stays inside its values', JSON.parse(weighed([3, -2, 1])).mean, 1.5);
+        T.eq(file + ' · weights that are all below 0 measure nothing', JSON.parse(weighed([-1, -2, -1])).mean, null);
         T.eq(file + ' · F-4 control · unit weights give the unweighted answer exactly', JSON.stringify(M.bootstrapDeltaCI(RISE8, [1, 1, 1, 1, 1, 1, 1, 1])), JSON.stringify(M.bootstrapDeltaCI(RISE8)));
         T.eq(file + ' · F-4 the engine passes its weights to the delta', M.crossNight(pts(V, W0), { good: 'up' }).deltaHalves, 0);
         // F-6
