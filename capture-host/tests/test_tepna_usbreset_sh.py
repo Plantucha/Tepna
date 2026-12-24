@@ -208,5 +208,5 @@ def test_a_stop_signal_after_the_1_ends_the_wait(tmp_path, sig):
     auth = root / "1-4" / "authorized"
     auth.write_text("")  # the wait below must see the 1 of the script, not the 1 of the fixture
     env = dict(os.environ, TEPNA_USB_SYSFS=str(root), TEPNA_USB_SETTLE="0", TEPNA_USB_TIMEOUT="4")
-    rc, _ = _signal_after(auth, "1", ["bash", SH, "0da4:0008"], env, sig)
+    rc, _ = _signal_after(auth, "1", ["bash", SH, "0da4:0008"], env, sig, until_it_ends=True)
     assert rc == -sig
