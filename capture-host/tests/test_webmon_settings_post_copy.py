@@ -183,3 +183,28 @@ def test_a_key_that_its_task_reads_one_time_says_that_it_needs_a_restart(key):
     assert settings_schema.SETTINGS[key][3] is True
     row = next(r for r in settings_schema.describe({}) if r["key"] == key)
     assert row["needs_restart"] is True
+
+
+def test_the_answer_reads_the_restart_field_of_the_changed_key_and_no_other(tmp_path, monkeypatch):
+    """Each key in the table needs a restart now, so the table cannot show the other answer. A key
+    that is made up as live in a copy of the table gives `restart_needed: False`; a second key from
+    the real table in the same request gives `True`."""
+    row = list(settings_schema.SETTINGS["watchdog.interval_sec"])
+    row[3] = False
+    monkeypatch.setitem(
+        settings_schema.SETTINGS, "watchdog.interval_sec", type(settings_schema.SETTINGS["watchdog.interval_sec"])(row)
+    )
+    app, cfg, _st, _cfg_path, _bus = _mk(tmp_path)
+    (s1, b1), (s2, b2) = _posts(
+        app,
+        {"settings": {"watchdog.interval_sec": 90}},
+        {
+            "settings": {
+                "watchdog.interval_sec": 91,
+                "watchdog.enabled": not cfg.get("watchdog", {}).get("enabled", True),
+            }
+        },
+    )
+    assert (s1, b1["changed"], b1["restart_needed"]) == (200, ["watchdog.interval_sec"], False)
+    assert s2 == 200 and sorted(b2["changed"]) == ["watchdog.enabled", "watchdog.interval_sec"]
+    assert b2["restart_needed"] is True
