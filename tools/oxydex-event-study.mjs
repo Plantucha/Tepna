@@ -737,20 +737,25 @@ export function rmlScoring(text) {
     else if (type) events.push(e);
     else tally(other, a.Type || 'no type');
   }
-  /* A stage outside the five ends the sleep, and `otherStages` counts it (Tern #21876, item 2).
-     More than one staging block gives no single scoring, so the record is refused by name (item 3). */
-  const users = Array.from(text.matchAll(/<UserStaging>([\s\S]*?)<\/UserStaging>/g)),
-    blocks = users.reduce((n, u) => n + Array.from(u[1].matchAll(/<(\w*Staging)\b[^>]*>/g)).length, 0),
+  /* The reference is what a technologist scored, so only `UserStaging` counts: a record without it is
+     refused, and no machine stage enters (Tern #22567, F5 and F6). More than one staging block gives no
+     single scoring. A stage outside the five ends the sleep, and `otherStages` counts it; a stage with
+     no `Type` does the same as "no type" (F3). `NonREM4` of the old rules is sleep, as `NonREM3` (F4). */
+  const users = Array.from(text.matchAll(/<UserStaging\b[^>]*?(?:\/>|>([\s\S]*?)<\/UserStaging>)/g), (u) => u[1] || ''),
+    blocks = users.reduce((n, u) => n + Array.from(u.matchAll(/<(\w*Staging)\b[^>]*>/g)).length, 0),
+    marks = Array.from((users[0] || '').matchAll(/<Stage\b([^>]*)>/g), (m) => attrs(m[1])),
+    readable = (a) => /\S/.test(a.Start || '') && Number.isFinite(Number(a.Start)),
     otherStages = {},
-    stages = Array.from((users.length ? users[0][0] : text).matchAll(/<Stage\b([^>]*)>/g), (m) => attrs(m[1]))
-      .filter((a) => a.Type && Number.isFinite(Number(a.Start)))
-      .map((a) => {
-        const five = /^(Wake|NonREM1|NonREM2|NonREM3|REM)$/i.test(a.Type);
-        if (!five) tally(otherStages, a.Type);
-        return { startSec: Number(a.Start), sleep: five && !/^Wake$/i.test(a.Type) };
-      });
+    stages = marks.filter(readable).map((a) => {
+      const known = /^(Wake|NonREM[1-4]|REM)$/i.test(a.Type || '');
+      if (!known) tally(otherStages, a.Type || 'no type');
+      return { startSec: Number(a.Start), sleep: known && !/^Wake$/i.test(a.Type) };
+    });
   const out = { events, pb, stages: stages.length ? stages : null, other, otherStages };
-  if (users.length > 1 || blocks > 1) out.why = 'more than one staging block in UserStaging';
+  if (!users.length) out.why = 'no UserStaging block';
+  else if (users.length > 1 || blocks > 1) out.why = 'more than one staging block in UserStaging';
+  else if (!marks.every(readable)) out.why = 'a stage with no readable start';
+  else if (!stages.length) out.why = 'no scored stage';
   return out;
 }
 
@@ -838,18 +843,22 @@ export function ucddbScoring(eventText, stageText, startOfDaySec) {
     else tally(other, m[4]);
     if (e.type !== 'pb' && /^(PB|CS)$/i.test(m[5])) pb.push({ type: 'pb', startSec: e.startSec, endSec: e.endSec });
   }
-  /* One digit for each 30 s: 0 wake, 1 REM, 2 to 5 the stages of sleep, 6 and above not scored.
-     A digit outside 0 to 5 is no sleep, and `otherStages` counts it (Tern #21876, item 2). */
+  /* One line for each 30 s: 0 wake, 1 REM, 2 to 5 the stages of sleep, 6 and above not scored.
+     Each line keeps its 30 s. A line that is not one digit from 0 to 5 is no sleep, and `otherStages`
+     counts it; a deleted line moved each later epoch (Tern #22567, F1). Empty lines at the end of the
+     file are no epochs, and a file with no epoch refuses the record (F2). The scores end 30 s after the
+     start of the last line: a later second has no score, so it is no sleep (Tern #22612). */
   const otherStages = {},
-    stages = stageText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter((l) => /^\d$/.test(l))
-      .map((l, i) => {
-        if (+l > 5) tally(otherStages, 'stage ' + l);
-        return { startSec: i * REF.EPOCH_SEC, sleep: +l >= 1 && +l <= 5 };
-      });
-  return { events, pb, stages: stages.length ? stages : null, other, otherStages };
+    lines = stageText.trimEnd() ? stageText.trimEnd().split(/\r?\n/) : [],
+    stages = lines.map((line, i) => {
+      const l = line.trim();
+      if (!/^[0-5]$/.test(l)) tally(otherStages, l ? 'stage ' + l : 'an empty line');
+      return { startSec: i * REF.EPOCH_SEC, sleep: /^[1-5]$/.test(l) };
+    });
+  const out = { events, pb, stages: stages.length ? stages : null, other, otherStages };
+  if (!stages.length) out.why = 'no scored stage';
+  else stages.push({ startSec: lines.length * REF.EPOCH_SEC, sleep: false });
+  return out;
 }
 
 function* ucddbRecords(dir) {
@@ -1352,6 +1361,50 @@ export function selftest() {
   );
   ok('3 · two blocks in UserStaging refuse the record by name', rTwo.why === 'more than one staging block in UserStaging', rTwo.why);
   ok('3 · CONTROL · one block in UserStaging refuses nothing', rR.why === undefined && rml.why === undefined, [rR.why, rml.why]);
+  /* Tern #22567: the six repairs of the stage readers. */
+  const st = (t, at) => '<Stage Type="' + t + '" Start="' + at + '" />',
+    block = (x) => '<NeuroAdultAASMStaging>' + x + '</NeuroAdultAASMStaging>',
+    user = (x) => '<UserStaging>' + block(x) + '</UserStaging>',
+    machine = (x) => '<MachineStaging>' + block(x) + '</MachineStaging>',
+    asleepSec = (q, dur) => sleepMask(q.stages, dur).reduce((t, v) => t + v, 0),
+    slept = st('NonREM2', 0);
+  const f1 = ucddbScoring('', ['W', '', '10', '2', '2', '6', '0', '', ''].join('\n'), 0);
+  ok('F1 · each ucddb line keeps its 30 s', f1.stages.length === 8 && f1.stages.find((q) => q.sleep).startSec === 90 && asleepSec(f1, 300) === 60, f1.stages);
+  ok('F1 · each ucddb line outside 0 to 5 is counted', JSON.stringify(f1.otherStages) === '{"stage W":1,"an empty line":1,"stage 10":1,"stage 6":1}', f1.otherStages);
+  ok(
+    'F1 · the digits 1 to 5 are sleep, and 0 and 6 to 9 are not',
+    ucddbScoring('', '0123456789'.split('').join('\n'), 0)
+      .stages.map((q) => +q.sleep)
+      .join('') === '01111100000'
+  );
+  ok('F1 · a ucddb file with CRLF ends reads the same', JSON.stringify(ucddbScoring('', '0\r\n2\r\n\r\n', 0).stages) === JSON.stringify(ucddbScoring('', '0\n2\n', 0).stages));
+  const f1End = ucddbScoring('', new Array(480).fill('2').join('\n') + '\n', 0);
+  ok(
+    'F1 · the ucddb scores end after the last line: 4 h of lines beside 8 h give 4 h',
+    asleepSec(f1End, 8 * 3600) === 4 * 3600 && Object.keys(f1End.otherStages).length === 0,
+    asleepSec(f1End, 8 * 3600)
+  );
+  ok('F1 · a ucddb stage file longer than the recording stops at its end', asleepSec(f1End, 3 * 3600) === 3 * 3600 && sleepMask(f1End.stages, 3 * 3600).length === 3 * 3600);
+  ok('F2 · an empty ucddb stage file refuses the record', ucddbScoring('', '\n \n', 0).why === 'no scored stage' && uc.why === undefined, uc.why);
+  ok(
+    'F2 · an empty UserStaging refuses the record, also beside machine stages',
+    ['<UserStaging></UserStaging>', '<UserStaging/>', user('')].every((t) => rmlScoring(t + machine(slept)).why === 'no scored stage')
+  );
+  const f3 = rmlScoring(user(slept + '<Stage Start="300" />'));
+  ok('F3 · a stage with no type ends the sleep and is counted', f3.why === undefined && asleepSec(f3, 900) === 300 && f3.otherStages['no type'] === 1, f3);
+  ok(
+    'F3 · a stage with no readable start refuses the record',
+    [st('Wake', '0:05:00'), st('Wake', ''), '<Stage Type="Wake" />'].every((t) => rmlScoring(user(slept + t)).why === 'a stage with no readable start')
+  );
+  const f4 = rmlScoring(user(st('NonREM4', 0) + st('Wake', 300)));
+  ok('F4 · NonREM4 is sleep and is not counted', asleepSec(f4, 900) === 300 && Object.keys(f4.otherStages).length === 0, f4);
+  ok(
+    'F5 · a record with no UserStaging is refused, and no machine stage enters',
+    [machine(slept), slept, ''].every((t) => rmlScoring(t).why === 'no UserStaging block' && rmlScoring(t).stages === null)
+  );
+  const f6 = rmlScoring(user(slept + st('Wake', 300)).replace('<UserStaging>', '<UserStaging id="1">') + machine(st('NonREM2', 330)));
+  ok('F6 · a UserStaging tag with an attribute is read, and the machine stages are not', f6.why === undefined && f6.stages.length === 2 && asleepSec(f6, 900) === 300, f6);
+  ok('3 · two UserStaging parts with one staging block in total refuse the record', rmlScoring(user(slept) + '<UserStaging></UserStaging>').why === 'more than one staging block in UserStaging');
 
   const jh = joinHours(['/d/a[002].edf', '/d/a[001].edf', '/d/b[001].edf', '/d/b[003].edf', '/d/c.edf']);
   ok('the hour files join in order, and an absent hour is seen', jh[0].complete && jh[0].files[0] === '/d/a[001].edf' && !jh[1].complete && jh[2].complete, jh);
@@ -1395,6 +1448,8 @@ export function selftest() {
     '4 · 6 h of sleep with 3 h of valid saturation keeps the reason of note 1',
     scoreRecord(ctx, { spo2: { data: halfLow, fs: 1 }, pulse: null, events: [], pb: [], stages: asleep }).refused === 'under 4 h of valid saturation in scored sleep'
   );
+  const until = (sec) => scoreRecord(ctx, { spo2: flatAt(6, 95), pulse: null, events: [], pb: [], stages: [...asleep, { startSec: sec, sleep: false }] }).refused;
+  ok('4 · exactly 4 h of scored sleep passes, and 1 s less does not', until(4 * 3600) === undefined && until(4 * 3600 - 1) === 'under 4 h of scored sleep', until(4 * 3600));
   ok('4 · CONTROL · 6 h of sleep at 95 % is no refusal', scoreRecord(ctx, { spo2: flatAt(6, 95), pulse: null, events: [], pb: [], stages: asleep }).refused === undefined);
   const later = scoreRecord(ctx, rec, Date.UTC(2026, 0, 1, 22, 0, 0));
   ok('the shipped indices do not read the hour of the start', JSON.stringify(later.est) === JSON.stringify(row.est), later.est);
@@ -1461,7 +1516,7 @@ export function selftest() {
       if (h !== 1) writeEdf(join(pa, 'APNEA_EDF', 'rec2', 'rec2[00' + (h + 1) + '].edf'), [{ label: 'SpO2', ...cut(pbNight.x) }]);
       if (h === 0) writeEdf(join(dir, 'pa', 'V1', 'APNEA_EDF', 'rec9', 'rec9[001].edf'), [{ label: 'SpO2', ...cut(pbNight.x) }]);
     }
-    const rmlText = '<Stage Type="NonREM2" Start="0" /><Event Family="Respiratory" Type="Cheyne Stokes Respiration" Start="14400" Duration="3600" />';
+    const rmlText = '<UserStaging><Stage Type="NonREM2" Start="0" /></UserStaging><Event Family="Respiratory" Type="Cheyne Stokes Respiration" Start="14400" Duration="3600" />';
     writeFileSync(join(pa, 'APNEA_RML', 'rec1.rml'), rmlText);
     writeFileSync(join(pa, 'APNEA_RML', 'rec2.rml'), rmlText);
     /* decoys: a scoring with no episode in the folder that the tool must not read, and a recording in `V1` */
@@ -1473,7 +1528,7 @@ export function selftest() {
     writeEdf(join(dir, 'uc', 'ucddb002_lifecard.edf'), [{ label: 'SpO2', data: up(night.x), fs }]);
     const clock = (s) => [Math.floor(s / 3600) % 24, Math.floor(s / 60) % 60, s % 60].map((v) => String(v).padStart(2, '0')).join(':');
     writeFileSync(join(dir, 'uc', 'ucddb002_respevt.txt'), 'Time Type PB/CS Duration\n' + events.map((e) => clock(22 * 3600 + e.startSec) + ' APNEA-O - ' + (e.endSec - e.startSec)).join('\n') + '\n');
-    writeFileSync(join(dir, 'uc', 'ucddb002_stage.txt'), new Array(720).fill('2').join('\n') + '\n');
+    writeFileSync(join(dir, 'uc', 'ucddb002_stage.txt'), new Array(720).fill('2').join('\n') + '\n6\n');
 
     const res = readSets({ challenge: join(dir, 'ch'), 'psg-audio': join(dir, 'pa'), ucddb: join(dir, 'uc') }, ctx);
     const c = res.challenge,
@@ -1497,6 +1552,11 @@ export function selftest() {
       'ucddb files: one record, and the second recorder file is not a record',
       res.ucddb.found === 1 && u && !u.refused && near(u.ref.burden, row.ref.burden, 1e-9) && u.ref.lateShare === 0.75,
       u && (u.refused || u.ref)
+    );
+    ok('ucddb files: the digit 6 reaches the printed counts', JSON.stringify(setCounts('ucddb', res.ucddb).stageLabelsOutsideTheFive) === '{"stage 6":1}', setCounts('ucddb', res.ucddb));
+    ok(
+      'the printed counts say how many records have the recording for the sleep',
+      setCounts('ucddb', res.ucddb).sleepIsTheWholeRecording === 0 && setCounts('ucddb', { ...res.ucddb, rows: [row, { refused: 'x' }] }).sleepIsTheWholeRecording === 1
     );
     ok('a limit of records loads that count and still counts the set', readSets({ challenge: join(dir, 'ch') }, ctx, 1).challenge.rows.length === 1);
     const sum = summarize('challenge', c, SEED, 20);
@@ -1524,6 +1584,26 @@ export function selftest() {
 const VALUED = ['--challenge', '--psg-audio', '--ucddb', '--smoke'];
 const BOOLEAN = ['--selftest', '--verdict-sample', '--json'];
 const WORST = ['FAIL', 'UNKNOWN', 'UNDERPOWERED', 'NOT_RUN', 'PASS'];
+
+/** Pure: the counts of one set that the smoke run and the full run print. */
+export function setCounts(set, r) {
+  const scored = r.rows.filter((q) => !q.refused);
+  return {
+    found: r.found,
+    expected: SETS[set].expected,
+    excluded: r.excluded,
+    read: r.rows.length,
+    refused: r.refused,
+    withScoredPeriodicBreathing: scored.filter((q) => q.scoredPb > 0).length,
+    eventsWithNoBaseline: scored.reduce((t, q) => t + q.noBaseline, 0),
+    /* the records where the recording stands for the sleep, because the set scores no stage */
+    sleepIsTheWholeRecording: scored.filter((q) => q.noStages).length,
+    scoredTypesNotUsed: r.other,
+    stageLabelsOutsideTheFive: r.otherStages,
+    filesChanged: r.moved,
+    seconds: Math.round(r.sec)
+  };
+}
 
 function main(argv) {
   const has = (f) => argv.includes(f),
@@ -1573,27 +1653,7 @@ function main(argv) {
     }
   }
   const res = readSets(roots, makeStudyRealm(), limit);
-  const counts = Object.fromEntries(
-    Object.entries(res).map(([s, r]) => {
-      const scored = r.rows.filter((q) => !q.refused);
-      return [
-        s,
-        {
-          found: r.found,
-          expected: SETS[s].expected,
-          excluded: r.excluded,
-          read: r.rows.length,
-          refused: r.refused,
-          withScoredPeriodicBreathing: scored.filter((q) => q.scoredPb > 0).length,
-          eventsWithNoBaseline: scored.reduce((t, q) => t + q.noBaseline, 0),
-          scoredTypesNotUsed: r.other,
-          stageLabelsOutsideTheFive: r.otherStages,
-          filesChanged: r.moved,
-          seconds: Math.round(r.sec)
-        }
-      ];
-    })
-  );
+  const counts = Object.fromEntries(Object.entries(res).map(([s, r]) => [s, setCounts(s, r)]));
   if (has('--smoke')) {
     console.log('smoke of ' + limit + ' records in each set. No index and no correlation is printed.');
     console.log(JSON.stringify({ counts, peakMemoryMb: Math.round(process.resourceUsage().maxRSS / 1024) }, null, 1));
