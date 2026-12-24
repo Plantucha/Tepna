@@ -123,18 +123,29 @@
      throws (or does not load) posts no `ready`, so its boot waited for the full limit and its error
      went nowhere. Each worker now has an `onerror`: the error ends the boot of that worker at once
      and stays on its record as the reason. `bootCause` gives the reason of a pool with no ready
-     worker: the first error that a worker gave, else the fact that no worker answered in time. */
+     worker: the first error that a worker gave, else the fact that no worker answered in time.
+     AFTER the boot the same handler ends the open job of that worker at once, with the error as the
+     reason of the job (before, the job waited for its 120 s limit and ended as `timeout`). It leaves
+     `ready` alone there: an uncaught error does not end a worker, and a pool that boots one time
+     only would lose the worker until a reload. */
   var BOOT_LIMIT_MS = 15000;
   function workerErr(e) {
     var where = e && e.filename ? ' (' + e.filename + (e.lineno ? ':' + e.lineno : '') + ')' : '';
     return 'worker error: ' + ((e && e.message) || 'no message') + where;
   }
   function workerFailed(rec, e) {
-    rec.ready = false;
-    rec.err = workerErr(e);
     if (rec._res) {
+      rec.ready = false;
+      rec.err = workerErr(e);
       rec._res();
       rec._res = null;
+      return;
+    }
+    var p = rec.job != null ? pend.get(rec.job) : null;
+    if (p) {
+      pend.delete(rec.job);
+      rec.job = null;
+      p({ error: workerErr(e) });
     }
   }
   function bootCause(recs) {
@@ -147,7 +158,7 @@
     for (var i = 0; i < K; i++) {
       (function () {
         var w = new Worker('cohort-worker.js');
-        var rec = { w: w, ready: false, err: null, _res: null };
+        var rec = { w: w, ready: false, err: null, job: null, _res: null };
         arr.push(rec);
         readies.push(
           new Promise(function (r) {
@@ -222,6 +233,7 @@
     return new Promise(function (resolve) {
       var id = seq++;
       pend.set(id, resolve);
+      rec.job = id; // the open job of this worker: `workerFailed` ends it when the worker gives an error
       rec.w.postMessage({ type: 'job', reqId: id, seed: seed });
       setTimeout(function () {
         if (pend.has(id)) {

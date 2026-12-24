@@ -211192,7 +211192,15 @@
       var tail = page.lastIndexOf('})();');
       if (tail < 0) return null;
       var code = page.slice(0, tail) + '\n' + hook + '\n' + page.slice(tail);
-      new Function('setInterval', 'clearInterval', 'window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL', code)(
+      new Function('setTimeout', 'setInterval', 'clearInterval', 'window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL', code)(
+        /* With a made-up Worker the page starts its boot limit and its job limit. A real timer of
+           120 s would hold the Node lane open after the last group, so that realm gets a timer that
+           never fires. Each other group keeps the real one. */
+        WorkerCtor
+          ? function () {
+              return 0;
+            }
+          : setTimeout,
         function () {
           live[nextIv] = true;
           return nextIv++;
@@ -212663,7 +212671,7 @@
     var _POOL_HOOK_BOOT =
       'try { var __f = function (n) { try { return eval(n); } catch (e) { return null; } };' +
       " window.__T = { workerErr: __f('workerErr'), bootCause: __f('bootCause'), bootCauses: __f('bootCauses'), bootPool: __f('bootPool'), bootKind: __f('bootKind')," +
-      " runLocked: __f('runLocked'), run: __f('run'), bootFailed: __f('bootFailed')," +
+      " runLocked: __f('runLocked'), run: __f('run'), bootFailed: __f('bootFailed'), runSeed: __f('runSeed'), pend: __f('pend')," +
       " pools: function () { return { pool: __f('pool'), oxyPool: __f('oxyPool'), iccPool: __f('iccPool'), pulsePool: __f('pulsePool') }; } }; }" +
       ' catch (e) { window.__T = { err: String(e) }; }';
     [
@@ -212781,8 +212789,39 @@
         made[0].onmessage({ data: { type: 'ready', kind: C.pools[0][2] } });
         T.ok('CONTROL · a clean `ready` makes the worker ready and leaves no reason', recs[0][0].ready === true && recs[0][0].err === null);
         if (two) T.eq('CONTROL · the status names only the pool with no ready worker', P.bootCauses(), C.pools[1][0] + ': no worker answered in 15 s');
-        made[0].onerror({ message: 'out of memory' });
-        T.ok('an error after the boot takes the worker out of the ready set and keeps its reason', recs[0][0].ready === false && recs[0][0].err === 'worker error: out of memory');
+        /* after the boot (Tern #23948): the error ends the open job of that worker, and the worker stays */
+        made[0].onerror({ message: 'no job is open' });
+        T.ok('CONTROL · an error after the boot with no open job changes nothing', recs[0][0].ready === true && recs[0][0].err === null && P.pend.size === 0);
+        P.runSeed(recs[0][0], 7);
+        var job = made[0].sent[made[0].sent.length - 1];
+        T.ok('CONTROL · the job went to the worker and waits', job.type === 'job' && job.seed === 7 && P.pend.has(job.reqId), JSON.stringify(job));
+        var got = null;
+        P.pend.set(job.reqId, function (m) {
+          got = m;
+        });
+        made[0].onerror({ message: 'out of memory', filename: 'pulsedex-dsp.js', lineno: 9 });
+        T.eq(
+          '🔴 an error after the boot ends the open job at once, with the error as its reason (it was `timeout` after 120 s)',
+          JSON.stringify(got),
+          JSON.stringify({ error: 'worker error: out of memory (pulsedex-dsp.js:9)' })
+        );
+        T.ok('...and the job waits no more', !P.pend.has(job.reqId) && P.pend.size === 0);
+        T.ok(
+          '🔴 the worker stays ready, with no boot reason: an uncaught error does not end a worker',
+          recs[0][0].ready === true && recs[0][0].err === null,
+          JSON.stringify({ ready: recs[0][0].ready, err: recs[0][0].err })
+        );
+        got = null;
+        made[0].onerror({ message: 'a second error' });
+        T.eq('a second error with no open job ends nothing', got, null);
+        P.runSeed(recs[0][0], 8);
+        var job2 = made[0].sent[made[0].sent.length - 1];
+        var got2 = null;
+        P.pend.set(job2.reqId, function (m) {
+          got2 = m;
+        });
+        made[0].onmessage({ data: { type: 'done', reqId: job2.reqId, result: { ok: 1 } } });
+        T.ok('CONTROL · the same worker does its next job', got2 && got2.result && got2.result.ok === 1 && P.pend.size === 0);
       });
     });
 
