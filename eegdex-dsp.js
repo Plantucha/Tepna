@@ -974,6 +974,41 @@
     return out;
   }
 
+  /* WHY THE PAGE REFUSES ONE EPOCH, read off the signal alone: a hole or a held run, a clock seam, or a
+     line tone in place of a brain signal. It is asked once per epoch, BEFORE the stages, because the
+     stager must not read an epoch that the page refuses. */
+  function epochRefusal(rec, sig, from, to, fs, range) {
+    var sigAbs = epochDiscontinuity(sig, from, to, fs, range),
+      /* The seam is a SECOND discontinuity, and the samples never show it. It refuses the stage as a
+         hole does, and it leaves the measured shares alone: both sides are real signal, so
+         `mainsShare` still reads what it read. */
+      seamAbs = epochClockSeam(rec, from, to),
+      mainsShare = sigAbs ? null : epochMainsShare(sig, from, to, fs);
+    return {
+      reason: sigAbs || seamAbs || (mainsShare != null && mainsShare >= MAINS_REFUSE_SHARE ? 'mains-dominated' : null),
+      mainsShare: mainsShare
+    };
+  }
+
+  /* THE SIGNAL THE STAGER READS: the samples of each refused epoch are absent (NaN).
+     The feature block scales the night by its own amplitude and by medians over its epochs. A lead that
+     lay on a table after the night held flat zeros or a line tone, those epochs entered both, and the
+     GOOD epochs changed stage (Tern #23436, S1 and S2). A night with no refused epoch gives back the
+     array it was given, so its bytes cannot move. The caller's array is never written: the bands, the
+     spindles and the trend read it. */
+  function withoutRefused(sig, refusals, spe) {
+    var out = null;
+    for (var e = 0; e < refusals.length; e++) {
+      if (!refusals[e].reason) continue;
+      /* An integer array cannot hold NaN and would store 0, so a typed array is copied to 64-bit floats, which
+         hold each of its values exactly. A plain list keeps its own entries: the same copy would turn a
+         null into 0. */
+      if (!out) out = Array.isArray(sig) ? sig.slice() : Float64Array.from(sig);
+      out.fill(NaN, e * spe, (e + 1) * spe);
+    }
+    return out || sig;
+  }
+
   function analyze(rec, opts) {
     opts = opts || {};
     if (!rec || !rec.eeg || !(rec.fs > 0)) return { err: 'no EEG signal' };
@@ -992,6 +1027,8 @@
       i;
     var rng = rec.range || null;
     for (i = 0; i < nEp; i++) bands.push(epochBands(sig, i * spe, (i + 1) * spe, fs, rng ? { range: rng } : null));
+    var refusals = [];
+    for (i = 0; i < nEp; i++) refusals.push(epochRefusal(rec, sig, i * spe, (i + 1) * spe, fs, rng));
 
     /* ── THE STAGE SERIES ─────────────────────────────────────────────────────────────────────
        Two seams, and a caller gives at most one. `opts.model` is a parsed model file of the ONE
@@ -1057,7 +1094,7 @@
         reasons.push(gs == null ? 'not-in-given-series' : null);
       }
     } else if (opts.model) {
-      fs2 = stageSeries({ samples: sig, fs: fs, t0Ms: rec.t0Ms }, opts.model);
+      fs2 = stageSeries({ samples: withoutRefused(sig, refusals, spe), fs: fs, t0Ms: rec.t0Ms }, opts.model);
       if (fs2.err) {
         stageErr = fs2.err;
         /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` was the reason of
@@ -1169,30 +1206,23 @@
          epoch, so a stage kept here would be the ONE number on the page standing over a hole.
          A null stage then CARRIES ITS REASON: the signal's when the signal is absent, the
          evaluator's when the signal is whole and the fit still could not read it. */
-      var sigAbs = epochDiscontinuity(sig, i * spe, (i + 1) * spe, fs, rng),
-        /* The seam is a SECOND discontinuity, and the samples never show it. It refuses the stage for
-           the reason above, and it leaves the measured shares alone: both sides are real signal, so
-           `mainsShare` still reads what it read. */
-        seamAbs = epochClockSeam(rec, i * spe, (i + 1) * spe),
-        absAny = sigAbs || seamAbs,
+      var why = refusals[i].reason,
         shares = epochRunShares(sig, i * spe, (i + 1) * spe, fs, rng),
-        mainsShare = sigAbs ? null : epochMainsShare(sig, i * spe, (i + 1) * spe, fs),
-        mainsOpen = mainsShare != null && mainsShare >= MAINS_REFUSE_SHARE,
-        st2 = absAny || mainsOpen ? null : stages[i];
+        st2 = why ? null : stages[i];
       hypnogram.push({
         epoch: i,
         tMs: rec.t0Ms == null ? null : rec.t0Ms + i * EPOCH_SEC * 1000 + (corrMs ? corrMs[i] : 0),
         stage: st2,
-        conf: absAny || mainsOpen ? null : confs[i],
+        conf: why ? null : confs[i],
         /* THE DEEP SCORE BESIDE THE STAGE (brief §7 item 6). It is the deep class's posterior for
            THIS epoch, from the same model that named the stage, so a reader sees how near a light
            epoch came to deep rather than only the class that won. It is not a heart-signal figure
            and no cardiac input reaches it. */
-        deepScore: absAny || mainsOpen ? null : deeps[i],
-        absentReason: st2 == null ? absAny || (mainsOpen ? 'mains-dominated' : null) || reasons[i] || 'unscorable' : null,
+        deepScore: why ? null : deeps[i],
+        absentReason: st2 == null ? why || reasons[i] || 'unscorable' : null,
         flatShare: shares.flatShare,
         railShare: shares.railShare,
-        mainsShare: mainsShare
+        mainsShare: refusals[i].mainsShare
       });
       if (st2 == null) nNull++;
       else if (counts[st2] != null) counts[st2]++;

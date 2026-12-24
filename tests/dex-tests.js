@@ -56211,8 +56211,10 @@
       for (k in tally) if (tally[k] > best) best = tally[k];
       var constAcc = nScored ? best / nScored : 0;
       T.ok('the night was scored at all', nScored > 300, 'only ' + nScored + ' epochs were scored, so the agreement below describes almost nothing');
-      T.eq('(a) the net agrees with the plan on a pinned count of the scored epochs', nAgree + ' of ' + nScored, '152 of 356');
-      T.eq('…and the best constant answer on the same epochs is pinned beside it', constAcc.toFixed(3) + ' against ' + acc.toFixed(3), '0.615 against 0.427');
+      /* This night holds epochs that the page refuses. Since Tern #23436 the stager reads them as absent, which
+         moved the count from 152 to 155. It is one simulated night, so it is no measure of accuracy. */
+      T.eq('(a) the net agrees with the plan on a pinned count of the scored epochs', nAgree + ' of ' + nScored, '155 of 356');
+      T.eq('…and the best constant answer on the same epochs is pinned beside it', constAcc.toFixed(3) + ' against ' + acc.toFixed(3), '0.615 against 0.435');
       /* The truth of this night carries the fit's own four classes and no other, so a plan segment
          that still named an AASM stage would red here rather than pass as an unrecovered class. */
       T.eq(
@@ -80046,6 +80048,103 @@
       );
       T.eq('CONTROL · a rate below the line cannot see it, so the share is null and not 0', D.epochMainsShare(night(0, 0), 0, 30 * 100, 100), null);
       T.eq('CONTROL · a rate that holds both lines measures a share', typeof D.epochMainsShare(night(0, 0), 0, SPE, FS), 'number');
+    });
+    /* Tern #23436, S1 and S2. The feature block scales a night by its own amplitude and by medians over its
+       epochs, and it read the epochs that the page refuses. A lead on a table after the night then moved
+       the stages of the good epochs. The stager now reads each refused epoch as absent. */
+    group('EEGDex refused epochs — a flat tail or a mains tail does not move the stage of a good epoch', 'eegdex-dsp · absence · stages · refused-epochs', function (T) {
+      var D = env.EEGDSP,
+        F = env.EEGFEAT,
+        M = env.stageNet;
+      if (!D || !F || !M) {
+        T.skip('env.EEGDSP, env.EEGFEAT and env.stageNet available', 'the stage modules are not executed by this lane');
+        return;
+      }
+      var FS = 128,
+        SPE = 30 * FS,
+        NE = 168,
+        TAIL = 151,
+        x = Float64Array.from(D.genOvernight({ durSec: NE * 30, fs: FS, scenario: 'clean', seed: 7, t0Ms: Date.UTC(2026, 0, 1, 23) }).samples);
+      /* The signal the stager was handed, caught at the door of the feature block. */
+      function run(sig, more) {
+        var real = F.eegBlockExtract,
+          seen = null,
+          rec = { eeg: sig, fs: FS, t0Ms: 0 },
+          res;
+        Object.keys(more || {}).forEach(function (k) {
+          rec[k] = more[k];
+        });
+        F.eegBlockExtract = function (q) {
+          seen = q.signals.eeg.data;
+          return real.apply(F, arguments);
+        };
+        try {
+          res = D.analyze(rec, { model: M });
+        } finally {
+          F.eegBlockExtract = real;
+        }
+        return { res: res, seen: seen };
+      }
+      function tail(fill) {
+        var y = new Float64Array(x.length + TAIL * SPE);
+        y.set(x);
+        for (var i = x.length; i < y.length; i++) y[i] = fill(i);
+        return y;
+      }
+      function good(r) {
+        return JSON.stringify(
+          r.res.hypnogram.slice(0, NE).map(function (h) {
+            return [h.stage, h.conf, h.deepScore];
+          })
+        );
+      }
+      function absentEpochs(d) {
+        var out = [];
+        for (var e = 0; e < Math.floor(d.length / SPE); e++) {
+          var k = 0;
+          for (var i = e * SPE; i < (e + 1) * SPE; i++) if (Number.isNaN(d[i])) k++;
+          if (k) out.push(e + ':' + k);
+        }
+        return out.join(' ');
+      }
+
+      var clean = run(x);
+      T.eq('ANTI-VACUITY · the clean night has no refused epoch', JSON.stringify(clean.res.absentReasons), '{}');
+      T.ok('a night with no refused epoch hands the stager the very array it was given, so no byte can move', clean.seen === x, 'the stager got a copy');
+
+      var absent = good(
+        run(
+          tail(function () {
+            return NaN;
+          })
+        )
+      );
+      var zeros = tail(function () {
+        return 0;
+      });
+      var flat = run(zeros);
+      T.eq('ANTI-VACUITY · every epoch of the flat tail is refused', JSON.stringify(flat.res.absentReasons), JSON.stringify({ 'flat-signal': TAIL }));
+      T.ok('∅ a flat tail gives the good epochs the stage, the confidence and the deep score of an absent tail', good(flat) === absent, 'the flat tail moved a good epoch');
+      T.eq('the array of the caller is not written', zeros[zeros.length - 1], 0);
+      var mains = run(
+        tail(function (i) {
+          return 200 * Math.sin((2 * Math.PI * 50 * i) / FS) + Math.sin(i * i);
+        })
+      );
+      T.eq('ANTI-VACUITY · every epoch of the mains tail is refused', JSON.stringify(mains.res.absentReasons), JSON.stringify({ 'mains-dominated': TAIL }));
+      T.ok('∅ a mains tail gives the good epochs the same three values as an absent tail', good(mains) === absent, 'the mains tail moved a good epoch');
+      T.eq('…and a refused epoch still publishes the mains share it was refused for', mains.res.hypnogram[NE].mainsShare >= 0.99, true);
+
+      var seam = run(x, { clockSeams: [{ firstSample: 50 * SPE + 10, reason: 'clock-seam' }] });
+      T.eq('the epoch of a clock seam is refused, and it alone is absent for the stager', absentEpochs(seam.seen), '50:' + SPE);
+      T.eq('…with its own reason', seam.res.hypnogram[50].absentReason, 'clock-seam');
+      T.eq('…and its mains share is still read off the real signal', typeof seam.res.hypnogram[50].mainsShare, 'number');
+
+      var whole = Int16Array.from(x, function (v) {
+        return Math.round(v * 10);
+      });
+      whole.fill(500, 60 * SPE, 61 * SPE); // a held level that neither neighbour touches
+      T.eq('an integer array carries the absence too, and not a 0', absentEpochs(run(whole).seen), '60:' + SPE);
     });
     /* DXS-1a (Kestrel #14347, sizing #14342) · THE POSTERIOR FLOOR. The fit answers a posterior for
        every epoch it scores, including an epoch outside the domain it was fit on. An out-of-bed
