@@ -89629,6 +89629,30 @@
       /* THE SAME RECORD WITH A STRONG PULSE IS NOT REFUSED, AND NOTHING IS CUT. Tern rejected the band
          on each epoch of each record (#22929), because nobody measured it there. This leg holds
          that limit: the cut reads the refusal of the record first. */
+      /* Board #23352 · TWO MORE DOORS. Tern ran 4 h of this noise: the `apnea` block gave 90 events
+         per hour, and the bus got 4 `hrv_drop` and 4 `autonomic_surge`. */
+      var n4 = finger(MIX_SEC, [], 0, 0.1);
+      var n4Ex = P.buildNodeExport(n4, { rich: true });
+      var beatEv = function (ex) {
+        return (ex.ganglior_events || []).filter(function (e) {
+          return e.impulse === 'hrv_drop' || e.impulse === 'autonomic_surge';
+        }).length;
+      };
+      T.eq('4 h of noise · the record refuses, and it is long enough for the CVHR tier', JSON.stringify([n4.hrvRefusal, n4.durSec >= 5400, n4.epochs.length]), '["no-pulse-contact",true,48]');
+      T.eq(
+        '4 h of noise · #23352 · the record has no CVHR index, no count and no hours, and it names the reason',
+        JSON.stringify([n4.cvhrIndex, n4.cvhrEvents, 'cvhrDenomSec' in n4, n4.cvhrReason]),
+        '[null,null,false,"no-pulse-contact"]'
+      );
+      T.eq(
+        '4 h of noise · #23352 · the apnea block of the export gives the Integrator null with the reason',
+        JSON.stringify([n4Ex.apnea.cvhrIndex, n4Ex.apnea.cvhrEvents, 'cvhrHours' in n4Ex.apnea, n4Ex.apnea.cvhrReason]),
+        '[null,null,false,"no-pulse-contact"]'
+      );
+      T.eq('4 h of noise · #23352 · the bus gets no hrv_drop and no autonomic_surge', beatEv(n4Ex), 0);
+      T.eq('4 h of noise · #23352 · …and the record holds none', beatEv({ ganglior_events: n4.events }), 0);
+      T.eq('4 h of noise · #23352 · the SDNN index is null beside the other SDNN values', JSON.stringify([n4.sdnnIndex, n4Ex.hrv.time.sdnnIndex, n4.sdnnRobust]), '[null,null,null]');
+      T.ok('ANTI-VACUITY · 4 h of noise · the detector kept intervals, so each door had values to give', n4Ex.hrv.time.keptIntervals > 1000, String(n4Ex.hrv.time.keptIntervals));
       var mixHi = finger(MIX_SEC, swing(MIX_GOOD_SEC + MIX_FROM_SEC, MIX_FROM_SEC), 60, 0.1);
       T.ok(
         'LIMIT · with a strong pulse in the good hour the record is not refused, and its noise epochs keep their values',
