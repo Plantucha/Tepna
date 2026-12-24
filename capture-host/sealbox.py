@@ -514,6 +514,15 @@ def seal_or_reissue(
             None,
             f"seal revision {header.get('revision')} still matches the directory ({n_files} files, {n_bytes} bytes)",
         )
+    shrunk = _shrunk(header, sealed_signature(vpath, header), captured, n_files) if header is not None else None
+    if header is not None and shrunk is not None:
+        return _emit(
+            "UNKNOWN",
+            None,
+            f"the night holds fewer {shrunk} than seal revision {header['revision']} — a delete that stopped "
+            "half way leaves this, so the complete seal is NOT replaced: only an operator re-seals a smaller night",
+            checked=0,
+        )
     revision = 1 if header is None else int(header["revision"]) + 1
     if header is None:
         key_id, card_key = current_card_key(store)
@@ -599,6 +608,59 @@ def seal_or_reissue(
     return _emit("PASS", result, None)
 
 
+def _shrunk(header: dict, sealed: dict | None, captured: dict, n_files: int) -> str | None:
+    """What the night lost since its seal, as words for the reason (`captured files (4 of 6)`), or None.
+
+    A re-issue replaces the standing seal, and the seal is the record that stays after retention removes
+    the night. `prune_old_nights` can stop half way through a night (a permission error), and a re-issue
+    of what remains replaced the complete seal with a smaller one (Heron, read 30 B1). The write-time
+    record names the captured counts of the seal. With no record for this revision, the header's file
+    count decides, and not its bytes: those include the box's own records, which a re-judge rewrites."""
+    if sealed is not None:
+        for what in ("files", "bytes"):
+            if captured[what] < sealed[what]:
+                return f"captured {what} ({captured[what]} of {sealed[what]})"
+        return None
+    seen = header.get("files")
+    if seen is not None and n_files < int(seen):
+        return f"files ({n_files} of {int(seen)})"
+    return None
+
+
+def remove_partials(outbox: str, box_id: str) -> list[str]:
+    """Remove the temp files of a seal write that never finished: the names it returns.
+
+    The child writes `<seal>.part` or `<seal>.rev.part`, and `seal_night` adds one `.part` more. A child
+    killed at the time-out runs no more code, so those files stayed in the synced outbox, and a night that
+    retention removed first got no later seal to clean them up (Heron, read 30 B2). The poller seals one
+    night at a time, so before it starts a child no write of this box is in flight."""
+    partial = re.compile(re.escape(box_id) + r"-\d{4}-\d{2}-\d{2}\.tepna(\.rev)?\.part(\.part)?")
+    try:
+        names = sorted(os.listdir(outbox))
+    except FileNotFoundError:
+        return []
+    gone = []
+    for name in names:
+        if partial.fullmatch(name):
+            try:
+                os.unlink(os.path.join(outbox, name))
+            except FileNotFoundError:  # gone between the list and the unlink: nothing is left to remove
+                continue
+            gone.append(name)
+    return gone
+
+
+def _clear_partials(outbox: str, box_id: str) -> None:
+    """`remove_partials`, logged: before each child, and after a child that ended with no verdict."""
+    try:
+        gone = remove_partials(outbox, box_id)
+    except OSError as exc:  # a record of a failed write; it must not stop the seal of the next night
+        log.warning("seal: the temp files in %s were not removed (%s)", outbox, exc)
+        return
+    if gone:
+        log.warning("seal: removed %d temp file(s) of an unfinished seal write: %s", len(gone), ", ".join(gone))
+
+
 def _sha256_file(path: str) -> str:
     """The sealed file's own digest, streamed at constant memory. `hashlib.file_digest` owns the read
     loop: a hand-written sentinel loop turns into a loop that never ends under the mutation gate
@@ -669,6 +731,7 @@ def seal_in_subprocess(
     }
     evidence = [TOOL, "capture-host/seal.py", "capture-host/unseal.py", os.path.join(outbox, f"{box_id}-{night}.tepna")]
     argv = [python or sys.executable, os.path.abspath(__file__), "--seal-job"]
+    _clear_partials(outbox, box_id)
     try:
         r = (run or subprocess.run)(
             argv,
@@ -679,6 +742,7 @@ def seal_in_subprocess(
             cwd=os.path.dirname(os.path.abspath(__file__)),
         )
     except subprocess.TimeoutExpired:
+        _clear_partials(outbox, box_id)
         return _verdict.make(
             gate=GATE,
             status="UNKNOWN",
@@ -703,6 +767,7 @@ def seal_in_subprocess(
             reason=f"the seal child could not be started: {exc!r}",
         )
     if r.returncode != 0:
+        _clear_partials(outbox, box_id)
         tail = (r.stderr or "").strip().splitlines()[-1:] or ["(no stderr)"]
         return _verdict.make(
             gate=GATE,

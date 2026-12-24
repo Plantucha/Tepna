@@ -21,6 +21,31 @@ import verdict
 from tests.test_verdict import js_validate
 
 NIGHT = "2026-09-19"
+NAMED = {"boxId": "box1", "night": NIGHT}  # a stubbed header names the box and night of its file
+OTHER = "box1-2026-09-18.tepna"
+
+
+def _seal_other(cfg, dest):
+    """A seal of night 2026-09-18, written to `dest` only: an archive seal with no outbox seal of its name."""
+    night = os.path.join(cfg["root"], "captures", OTHER[5:15])
+    os.makedirs(night)
+    open(os.path.join(night, "Polar_H10_X_0_ECG.txt"), "w").write("a;b\n1;2\n")
+    kd = os.path.join(cfg["root"], "keys")
+    key, _ = sealbox.load_or_create_signing_key(kd)
+    store, _ = sealbox.load_or_create_card_store(kd)
+    out = os.path.join(cfg["root"], "elsewhere")
+    sealbox.seal_or_reissue(
+        night,
+        outbox=out,
+        box_id="box1",
+        night=OTHER[5:15],
+        store=store,
+        signing_key=key,
+        cfg={"seal": {"research_consent": None}},
+        version=None,
+        commit=None,
+    )
+    shutil.copy(os.path.join(out, OTHER), os.path.join(dest, OTHER))
 
 
 def _both(o):
@@ -263,15 +288,15 @@ def test_each_archive_dir_is_audited_once_and_an_archive_only_seal_goes_through_
     cfg, sp = _box(tmp_path)
     arch = tmp_path / "nas"
     arch.mkdir()
-    shutil.copy(sp, arch / "other.tepna")  # no outbox seal of this name: no reference hash, no revision
+    _seal_other(cfg, str(arch))  # no outbox seal of this name: no reference hash, no revision
     cfg["seal"]["audit_dirs"] = [os.path.dirname(sp), str(arch), str(arch)]
     o, moved = SA.run(cfg)
     # The reader passes the copy, but no outbox seal holds its revision: a stale copy would pass too.
     assert o["status"] == "UNKNOWN" and o["result"]["seals"] == 2
     assert o["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
     assert o["result"]["verified_by_hash"] == 1 and o["result"]["verified_by_reader"] == 0
-    assert o["result"]["not_judged"] == {"other.tepna": "unreferenced"} and "other.tepna (unreferenced)" in o["reason"]
-    assert [c["seal"] for c in moved] == [str(arch / "other.tepna"), sp]
+    assert o["result"]["not_judged"] == {OTHER: "unreferenced"} and f"{OTHER} (unreferenced)" in o["reason"]
+    assert [c["seal"] for c in moved] == [str(arch / OTHER), sp]
 
 
 def test_an_archive_copy_whose_name_the_outbox_holds_is_still_verified_by_the_reader(tmp_path):
@@ -702,7 +727,7 @@ def test_a_reader_that_examined_nothing_is_not_judged(tmp_path, monkeypatch, sta
 def test_a_header_keyId_that_is_not_an_integer_is_unverifiable(tmp_path, monkeypatch):
     cfg, sp = _box(tmp_path)
     pin, store = _keys(cfg)
-    monkeypatch.setattr(unseal, "read_header", lambda p: {"keyId": "1"})
+    monkeypatch.setattr(unseal, "read_header", lambda p: {**NAMED, "keyId": "1"})
     o = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
     assert o["state"] == "unverifiable"
 
@@ -802,7 +827,7 @@ def test_audit_one_keeps_the_reason_of_every_seal_it_could_not_verify(tmp_path, 
     d.mkdir()
     e = SA.audit_one(str(d), ref_sha=None, known_revision=None, store={}, pin="")
     assert e["state"] == "unreadable" and "d.tepna" in e["reason"]
-    f = tmp_path / "f.tepna"
+    f = tmp_path / f"box1-{NIGHT}.tepna"
     f.write_bytes(b"x")
 
     def gone(path):
@@ -811,7 +836,7 @@ def test_audit_one_keeps_the_reason_of_every_seal_it_could_not_verify(tmp_path, 
     monkeypatch.setattr(unseal, "read_header", gone)
     e = SA.audit_one(str(f), ref_sha=None, known_revision=None, store={}, pin="")
     assert e["state"] == "unreadable" and e["reason"] == "moved away mid-audit"
-    monkeypatch.setattr(unseal, "read_header", lambda path: {"keyId": 1})
+    monkeypatch.setattr(unseal, "read_header", lambda path: {**NAMED, "keyId": 1})
     monkeypatch.setattr(sealbox, "card_key_for", lambda store, k: b"k")
     for status, reason, state, kind in [
         ("FAIL", "oxum: a: b", "refused", "oxum"),
@@ -926,7 +951,7 @@ def test_audit_one_names_the_same_fields_on_every_path_it_can_return(tmp_path, m
     monkeypatch.setattr(unseal, "read_header", moved_away)
     moved = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
     assert set(moved) == rest and moved["how"] is None and moved["reason"] == "moved away mid-audit"
-    monkeypatch.setattr(unseal, "read_header", lambda path: {"keyId": 1})
+    monkeypatch.setattr(unseal, "read_header", lambda path: {**NAMED, "keyId": 1})
     monkeypatch.setattr(sealbox, "card_key_for", lambda store, k: b"k")
     monkeypatch.setattr(unseal, "verdict", lambda *a, **k: {"status": "FAIL", "reason": "oxum: a: b"})
     bad = SA.audit_one(sp, ref_sha=None, known_revision=None, store=store, pin=pin)
@@ -1040,3 +1065,37 @@ def test_the_outbox_is_the_outbox_however_the_config_spells_it(tmp_path):
         assert SA.absent_dirs([spelled], ob) == {}
     other = tmp_path / "nas"
     assert not SA.is_outbox(str(other), ob)
+
+
+@pytest.mark.parametrize("name", ["box1-2099-01-01.tepna", f"box2-{NIGHT}.tepna", f"{NIGHT}.tepna"])
+@pytest.mark.parametrize("with_record", [True, False])
+def test_a_seal_under_the_name_of_another_night_is_refused_as_name(tmp_path, name, with_record):
+    """Heron, read 23 S1. A copy of one night under the name of another passed as `verified`, so the
+    audit said that the other night had a good copy when none existed. With its write-time record beside
+    it, the copy took the hash road, so the name is compared before that road (Tern #23726)."""
+    cfg, sp = _box(tmp_path)
+    copy = os.path.join(os.path.dirname(sp), name)
+    shutil.copy(sp, copy)
+    if with_record:
+        shutil.copy(sp + ".verdict.json", copy + ".verdict.json")
+    o, _moved = SA.run(cfg)
+    _both(o)
+    assert o["status"] == "FAIL" and o["result"]["refused"] == {name: SA.NAME_KIND}
+    assert o["result"]["verified_by_hash"] == 1  # the seal under its own name still verifies
+    state = json.load(open(os.path.join(cfg["root"], SA.AUDIT_DIR, "state.json")))["seals"][copy]
+    assert (state["state"], state["how"], state["kind"]) == ("refused", "name", "name")
+    assert state["reason"] == f"the file name is not box1-{NIGHT}.tepna, the box and night in its header"
+
+
+def test_the_name_is_read_from_the_header_box_and_night_both(tmp_path, monkeypatch):
+    """The box of the name comes from the header, never from this box's config: a seal of box2 under its
+    own name verifies by hash, and the same bytes under the name of box1 are refused."""
+    cfg, sp = _box(tmp_path)
+    pin, store = _keys(cfg)
+    monkeypatch.setattr(unseal, "read_header", lambda p: {"boxId": "box2", "night": NIGHT, "keyId": 1})
+    own = tmp_path / f"box2-{NIGHT}.tepna"
+    shutil.copy(sp, own)
+    o = SA.audit_one(str(own), ref_sha=SA.sha256_file(sp), known_revision=None, store=store, pin=pin)
+    assert (o["state"], o["how"]) == ("verified", "hash")
+    o = SA.audit_one(sp, ref_sha=SA.sha256_file(sp), known_revision=None, store=store, pin=pin)
+    assert (o["state"], o["kind"]) == ("refused", "name") and f"box2-{NIGHT}.tepna" in o["reason"]
