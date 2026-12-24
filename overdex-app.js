@@ -251,6 +251,7 @@
     // Neither a node-export nor adapter-routable. Keep the two reasons distinct — "JSON we could not
     // fuse" and "nothing recognised it" are different problems for whoever reads the manifest.
     if (sawJSON) return { file: file, relPath: relPath, klass: 'unknown', note: 'JSON, but not a recognized node-export (no fusible records)' };
+    if (r.reason === 'tepna-summary-table') return { file: file, relPath: relPath, klass: 'unknown', note: 'a summary table that a Tepna node wrote — it holds results, not sensor samples' };
     return { file: file, relPath: relPath, klass: 'unknown', note: 'no adapter matched and not a node-export JSON — set aside, never guessed' };
   }
 
