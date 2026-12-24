@@ -172233,6 +172233,42 @@
       }
     });
 
+    /* The VO₂max card names the source of its resting rate (Jay, residue
+       2026-12-23-oxydex-names-a-night-rate-as-a-manual-entry-at-100-or-more). The estimate uses the
+       entry only above 30 and below 100. The card read only "above 30", so an entry of 120 printed
+       "manual" beside the 5th percentile of the night. This group runs the card's rule from the render
+       source at each limit, and pins the limits of the estimate in the DSP source, so a move of
+       either one reds here. */
+    group('OxyDex VO2max card · the resting rate source follows the rule of the estimate (extract-and-run)', 'oxydex-render · oxydex-dsp · vo2max · source', function (T) {
+      var R = String((env.sources || {})['oxydex-render.js'] || ''),
+        D = String((env.sources || {})['oxydex-dsp.js'] || '');
+      if (!R || !D) {
+        T.skip('oxydex-render.js and oxydex-dsp.js sources', 'sources not provided in this runner');
+        return;
+      }
+      var m = R.match(/function _vo2RestIsEntry\(up\) \{[\s\S]*?\n\}/);
+      T.ok('the card rule is one function in oxydex-render.js', !!m, 'function _vo2RestIsEntry not found');
+      if (!m) return;
+      var isEntry = new Function(m[0] + '\nreturn _vo2RestIsEntry;')();
+      var at = function (v) {
+        return isEntry({ hrRestOverride: v });
+      };
+      T.eq('an entry of 60 is the source', at(60), true);
+      T.eq('an entry of 99 is the source', at(99), true);
+      T.eq('an entry of 100 is not the source: the estimate takes the night (< 100 is strict)', at(100), false);
+      T.eq('an entry of 120 is not the source', at(120), false);
+      T.eq('an entry of 30 is not the source (> 30 is strict)', at(30), false);
+      T.eq('CONTROL · an entry of 31 is the source', at(31), true);
+      T.eq('no entry (0) is not the source', at(0), false);
+      T.eq('no profile is not the source', isEntry(null), false);
+      var est = (D.match(/var hrRest = UP && UP\.hrRestOverride && UP\.hrRestOverride > 30 && UP\.hrRestOverride < 100 \? UP\.hrRestOverride : hrRestNocturnal;/g) || []).length;
+      T.eq('the estimate still takes the entry only above 30 and below 100', est, 1);
+      var sites = (R.match(/_vo2RestIsEntry\(UP\) \? 'manual/g) || []).length,
+        bare = (R.match(/UP\.hrRestOverride > 30 \? 'manual/g) || []).length;
+      T.eq('both card sites read the one rule', sites, 2);
+      T.eq('no card site reads only the lower limit', bare, 0);
+    });
+
     /* ════ computeKarvonenZones — the second PSEUDO-TESTED clinical formula in this file ════
        Karvonen: a zone edge is a percentage of HEART RATE RESERVE added back to rest, not a
        percentage of HRmax. Getting that wrong shifts every zone by tens of bpm and still looks
