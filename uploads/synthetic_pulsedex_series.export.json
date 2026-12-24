@@ -91,7 +91,10 @@
           "dates": [
             "2026-06-13",
             "2026-06-14"
-          ]
+          ],
+          "byReason": {
+            "no-value": 2
+          }
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -152,7 +155,10 @@
           "dates": [
             "2026-06-13",
             "2026-06-14"
-          ]
+          ],
+          "byReason": {
+            "no-value": 2
+          }
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -202,7 +208,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -263,7 +270,10 @@
           "dates": [
             "2026-06-13",
             "2026-06-14"
-          ]
+          ],
+          "byReason": {
+            "no-value": 2
+          }
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -324,7 +334,10 @@
           "dates": [
             "2026-06-13",
             "2026-06-14"
-          ]
+          ],
+          "byReason": {
+            "no-value": 2
+          }
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -385,7 +398,10 @@
           "dates": [
             "2026-06-13",
             "2026-06-14"
-          ]
+          ],
+          "byReason": {
+            "no-value": 2
+          }
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -446,7 +462,10 @@
           "dates": [
             "2026-06-13",
             "2026-06-14"
-          ]
+          ],
+          "byReason": {
+            "no-value": 2
+          }
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -474,7 +493,17 @@
         }
       }
     ],
-    "headline": []
+    "headline": [],
+    "rowSelection": {
+      "rowClass": "spot",
+      "rowsGiven": 2,
+      "rowsTrended": 2,
+      "spotRows": 2,
+      "overnightRows": 0,
+      "continuousRows": 0,
+      "generatedExcluded": 0,
+      "generated": false
+    }
   },
   "recordings": [
     {

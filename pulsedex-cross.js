@@ -468,22 +468,73 @@
      it is just not a chronological one here, and one undated recording must not discard a trend
      measured over twenty dated ones. So the fix is a NAME: `orderBasis` tells a consumer what
      ordered the series it is reading. */
-  function _pxDroppedCensus(block, items) {
+  /* ONE RECORD LENGTH IN ONE TREND (Tern #23118). SDNN grows with the record length, so a run of
+     5-minute readings and then a run of whole nights reads as a rise that no body made. The block
+     trends the length class that has more recordings, and the longer class on a tie. It adds no
+     recording of another class to reach a floor. The limits are the ones of `classifyRecording` in
+     `pulsedex-dsp.js`, and a test holds the two together. A recording that states no length counts
+     as spot. A generated recording is not the wearer, so it leaves when a real recording is present.
+     A list of generated recordings alone stays, and `generated` marks it. */
+  const PX_OVERNIGHT_MIN = 90;
+  const PX_CONTINUOUS_MIN = 20 * 60;
+  function recordClass(s) {
+    const d = s && typeof s.durMin === 'number' && isFinite(s.durMin) ? s.durMin : null;
+    if (d == null) return 'spot';
+    return d >= PX_CONTINUOUS_MIN ? 'continuous' : d >= PX_OVERNIGHT_MIN ? 'overnight' : 'spot';
+  }
+  function selectRows(given) {
+    const list = Array.isArray(given) ? given : [];
+    const reasonOf = new Map();
+    const isGen = (s) => !!s && s.synthetic === true;
+    const real = list.filter((s) => !isGen(s));
+    const generated = list.length > 0 && real.length === 0;
+    if (!generated) for (const s of list) if (isGen(s)) reasonOf.set(s, 'generated');
+    const pool = generated ? list : real;
+    const counts = { spot: 0, overnight: 0, continuous: 0 };
+    for (const s of pool) counts[recordClass(s)]++;
+    let rowClass = null;
+    if (pool.length) {
+      rowClass = 'continuous';
+      if (counts.overnight > counts[rowClass]) rowClass = 'overnight';
+      if (counts.spot > counts[rowClass]) rowClass = 'spot';
+    }
+    const rows = pool.filter((s) => recordClass(s) === rowClass);
+    for (const s of pool) if (recordClass(s) !== rowClass) reasonOf.set(s, 'other-record-class');
+    return {
+      rows,
+      reasonOf,
+      summary: {
+        rowClass,
+        rowsGiven: list.length,
+        rowsTrended: rows.length,
+        spotRows: counts.spot,
+        overnightRows: counts.overnight,
+        continuousRows: counts.continuous,
+        generatedExcluded: list.length - pool.length,
+        generated
+      }
+    };
+  }
+  function _pxDroppedCensus(block, items, sel) {
     const rows = block && block.metrics;
     if (!rows || !Array.isArray(items)) return block;
+    block.rowSelection = sel.summary;
     for (const m of METRICS) {
       const row = rows[m.id];
       if (!row || typeof row !== 'object') continue;
-      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [], byReason: {} };
       let undatedKept = 0;
       for (const s of items) {
-        const v = m.get(s);
+        const out = sel.reasonOf.get(s) || null;
+        const v = out ? null : m.get(s);
         const t = s && typeof s.t0Ms === 'number' && isFinite(s.t0Ms) ? s.t0Ms : null;
         if (typeof v === 'number' && isFinite(v)) {
           if (t == null) undatedKept++;
           continue;
         }
         dropped.n++;
+        const why = out || 'no-value';
+        dropped.byReason[why] = (dropped.byReason[why] || 0) + 1; // absence-ok: a tally starts at 0
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
         dropped.dates.push(_fmtDateUTC(t));
@@ -494,7 +545,10 @@
     }
     return block;
   }
-  function crossNightBlock(list) {
+  function crossNightBlock(given) {
+    const all = Array.isArray(given) ? given : [];
+    const sel = selectRows(all);
+    const list = sel.rows;
     if (window.CrossNightEnvelope) {
       const block = window.CrossNightEnvelope.build({
         node: 'PulseDex',
@@ -513,7 +567,7 @@
         crossNight: crossNight,
         metrics: METRICS
       });
-      return _pxDroppedCensus(block, list);
+      return _pxDroppedCensus(block, all, sel);
     }
     // ── legacy fallback (pre-envelope shape) ──
     const sorted = [...list].sort(_byStamp('t0Ms'));
@@ -539,7 +593,7 @@
       }
       return row;
     });
-    return _pxDroppedCensus(out, sorted);
+    return _pxDroppedCensus(out, [...all].sort(_byStamp('t0Ms')), sel);
   }
 
   /* 166 F3 — THE CARD AND THE EXPORT READ ONE BLOCK. `renderCrossNightPx` held its own list of
@@ -603,6 +657,7 @@
     return {
       count: envelope ? block.window.count : rows.length,
       weightAbsentCount: (envelope ? block.window.weightAbsentCount : block.weightAbsentCount) ?? null,
+      rowSelection: block.rowSelection,
       metrics: metrics,
       headline: headline
     };
@@ -612,5 +667,5 @@
   function _zTxt(s) {
     return s.zSaturated ? (s.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(s.zLatest) : (s.zLatest > 0 ? '+' : '') + s.zLatest;
   }
-  global.PulseCross = { crossNight, MK_MIN_N, crossNightBlock, crossNightCard, cardZText: _zTxt, ols, mannKendall, bootstrapDeltaCI, METRICS, PULSE_DEFS };
+  global.PulseCross = { crossNight, MK_MIN_N, selectRows, recordClass, crossNightBlock, crossNightCard, cardZText: _zTxt, ols, mannKendall, bootstrapDeltaCI, METRICS, PULSE_DEFS };
 })(window);
