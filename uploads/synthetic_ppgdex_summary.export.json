@@ -357,9 +357,12 @@
         "ri": null,
         "pi": 1.23,
         "notch": false,
-        "notchReason": null
+        "notchReason": null,
+        "coveredSec": 40,
+        "reason": null
       }
-    ]
+    ],
+    "perWindowReason": null
   },
   "morphologyReason": null,
   "channelStability": null,
