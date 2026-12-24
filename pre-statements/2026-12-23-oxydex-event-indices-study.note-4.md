@@ -58,6 +58,7 @@ git show 1ed276f80:tools/ecg-physionet-differential.mjs | sha256sum
 - The second read runs one time, on the tool of this note, after the word of the reviewer (board #24050).
 - It writes the sums with `--sums` to a new file. Nobody opens that file while the verdicts do not exist.
 - When the verdicts exist, the sums file stays as the record of the read. When the run stops before the verdicts, `--from-sums` builds them from the file on the same tool. The writer opens no figure before that.
+- If the verdict step fails, a repaired tool can read the file. It must name the SHA-256 of the tool that wrote it. The reviewer reads that repair first.
 
 ## The self-test
 
