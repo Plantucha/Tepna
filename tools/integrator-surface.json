@@ -384,7 +384,7 @@
     "findings": "card — integrator-app.js:89-90 drives the permanent skew banner from it, and :65 reads it through the forwarded hop to decide whether the silence line is owed.",
     "applied": "card — since 2026-12-02 `skewAppliedLines(cs)` in integrator-app.js prints one line for each applied node that no finding names (a pooled shift was silent before), and overdex-app.js reads it to date a shifted node from its corrected window.",
     "notApplied": "card — `recompute()` in integrator-app.js reads it to say that a pairwise finding was held back because the pooled fit moved another node (#20964, OV-1).",
-    "unattributed": "card — `skewPairLines(cs, al)` in integrator-app.js prints one line for each skewed pair that names no node (#20964, OV-1). The line gives the size only when `fitAgrees` is true (#21065, P1).",
+    "unattributed": "card — `skewPairLines(cs, al)` in integrator-app.js prints one line for each skewed pair that names no node (#20964, OV-1). The line gives the size only when `fitAgrees` is true (#21065, P1). `reason` is `one-pair-only`, or `no-single-clock` when both nodes have two or more partners and no finding names either (#21029, P4).",
     "pairs": "export-only — the raw per-pair evidence behind a finding, carried for an offline reader and never drawn.",
     "fits": "card — integrator-app.js:116 refines the banner to seconds per node, with the spread and the z beside it.",
     "beatCheck": "export-only — wired into a consumed block rather than deleted, per the publish-site comment; no reader branches on it today.",
