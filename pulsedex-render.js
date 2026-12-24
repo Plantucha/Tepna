@@ -256,7 +256,7 @@ function renderGraphs(r) {
   const hrPts = tr.rows.map((w) => ({ x: w.tMin, y: w.hr }));
   wrap.innerHTML = `
     <div class="graph-card">
-      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm == null ? '—' : r.dispRm + ' ms'} · ${pdTrendCaption(tr)}</span></h4>
+      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm == null ? '—' : `${r.dispRm} ms`} · ${pdTrendCaption(tr)}</span></h4>
       ${lineChartSVG(rmPts, '#3DE0D0', r.dispRm)}
     </div>
     <div class="graph-card">
