@@ -28,10 +28,9 @@
  * list (the owned bundler leaves `export function` in place and strips `export const`'s binding).
  */
 import { EPOCH_S, harmonizeSpo2Covered, nightFeatures } from './tools/stage-lab-core.mjs';
-import { loadMembers, seqnetForward } from './tools/seqnet-infer.mjs';
+import { parseStageNet, seqnetForward, STAGE_NET_FORMAT, tensoriseByNames } from './tools/seqnet-infer.mjs';
 
 const BLOCKS_USED = ['spo2', 'pulse', 'motion'];
-const CLIP = 8;
 
 /** A 1 Hz series (OxyDex: numbers or null per second) → Float64Array with NaN for missing/out-of-range. */
 function seriesToSignal(series, lo, hi) {
@@ -63,49 +62,9 @@ function nightFromSeries(spo2Series, hrSeries) {
   return { nEpochs, signals };
 }
 
-/**
- * seqnet.py's tensorise, by NAME: the kept columns in the model's order, the per-epoch missing fraction,
- * one presence flag per block (1 when any epoch of any of the block's kept columns is finite), NaN → 0,
- * clip ±8. A name the layout does not produce is a refusal.
- */
-function tensoriseByNames(feat, names, prefixes) {
-  const idx = new Map(feat.names.map((nm, j) => [nm, j]));
-  const cols = names.map((nm) => {
-    const j = idx.get(nm);
-    if (j === undefined) throw new Error(`the weights file expects feature "${nm}", which this layout does not produce`);
-    return j;
-  });
-  const T = feat.X.length / feat.k;
-  const kk = cols.length;
-  const kin = kk + 1 + prefixes.length;
-  const presence = prefixes.map((pre) => {
-    let seen = false;
-    for (let c = 0; c < kk && !seen; c++) {
-      if (!names[c].startsWith(pre)) continue;
-      for (let t = 0; t < T; t++)
-        if (Number.isFinite(feat.X[t * feat.k + cols[c]])) {
-          seen = true;
-          break;
-        }
-    }
-    return seen ? 1 : 0;
-  });
-  const X = new Float32Array(T * kin);
-  for (let t = 0; t < T; t++) {
-    let miss = 0;
-    for (let c = 0; c < kk; c++) {
-      let v = feat.X[t * feat.k + cols[c]];
-      if (!Number.isFinite(v)) {
-        miss++;
-        v = 0;
-      }
-      X[t * kin + c] = v > CLIP ? CLIP : v < -CLIP ? -CLIP : v;
-    }
-    X[t * kin + kk] = miss / kk;
-    for (let b = 0; b < prefixes.length; b++) X[t * kin + kk + 1 + b] = presence[b];
-  }
-  return { X, kin, T, presence };
-}
+/* `tensoriseByNames` and the parse of the model file live in `tools/seqnet-infer.mjs`, one copy for
+   this stager and `ecgdex-stager.js` (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, open item after
+   KL-2). This module re-exports `tensoriseByNames`, so a reader of the OxyDex exports finds it here. */
 
 /* 30 s, from `stage-lab-core.mjs` and not retyped: the epoch width is the layout's fact. */
 const OXY_STAGE_EPOCH_S = EPOCH_S;
@@ -181,8 +140,7 @@ function stageStripSvg(epochs, classes, width, height, label) {
 
    THE WEIGHTS ARE STORED IN HALF PRECISION. `tests/oxydex-stager-tests.mjs` holds the page's file
    against posteriors of the UNROUNDED release weights and states the tolerance. */
-const NET_FORMAT = 'tepna-seqnet/2';
-const NET_DECODE = 'mean-argmax';
+const NET_FORMAT = STAGE_NET_FORMAT;
 
 /* THE LIMITS RIDE ON THE ANSWER, so the renderer holds no second copy.
    Sentence 2 is the one a reader cannot guess: the headline figure of the release is for the whole
@@ -200,23 +158,10 @@ const OXY_NET_LIMITS = [
   'A research aid, and not a diagnosis.'
 ];
 
-/** Parse + validate a `tepna-seqnet/2` model file. Throws with a plain reason; never a half-read model. */
+/** Parse + validate a `tepna-seqnet/2` model file for the 30 s layout of this node. Throws with a plain
+    reason; never a half-read model. The checks are `parseStageNet` in `tools/seqnet-infer.mjs`. */
 function parseNet(json) {
-  if (!json || json.format !== NET_FORMAT) throw new Error(`not a ${NET_FORMAT} model file`);
-  const names = json.inputs && json.inputs.names;
-  const prefixes = json.inputs && json.inputs.block_prefixes;
-  if (!Array.isArray(names) || !names.length) throw new Error('the model file names no inputs');
-  if (!Array.isArray(prefixes) || !prefixes.length) throw new Error('the model file names no input blocks');
-  if (json.decode !== NET_DECODE) throw new Error(`the model file asks for decode "${json.decode}", and this node knows ${NET_DECODE} only`);
-  if (json.epoch_seconds !== EPOCH_S) throw new Error(`the model file reads ${json.epoch_seconds} s epochs, and this layout makes ${EPOCH_S} s ones`);
-  const members = loadMembers(json);
-  const stem = members[0].w['stem.weight'];
-  if (!stem) throw new Error('the model file has no stem.weight');
-  const kin = stem.shape[1];
-  if (kin !== names.length + 1 + prefixes.length) throw new Error(`stem width ${kin} ≠ ${names.length} names + 1 missing-fraction + ${prefixes.length} presence flags`);
-  const K = json.arch && json.arch.K;
-  if (!Array.isArray(json.classes) || json.classes.length !== K) throw new Error('the class list is not as long as the head is wide');
-  return { id: json.id || null, members, names, prefixes, classes: json.classes, source: json.source || null, storage: json.storage || null };
+  return parseStageNet(json, EPOCH_S);
 }
 
 /** The file's own columns BY NAME, then `miss` and one presence flag per block of the FILE. */

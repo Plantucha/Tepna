@@ -196,6 +196,77 @@ function loadMembers(json) {
   });
 }
 
+/* ── THE STAGE-NETWORK FILE OF A PAGE, AND ITS INPUT TENSOR ──────────────────────────────────────
+   ONE COPY FOR EACH STAGER. `oxydex-stager.js` and `ecgdex-stager.js` held the same two functions until
+   `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md` (open item after KL-2) moved them here. Both stagers
+   already import this module, so no page gets a new script. The epoch width is the one fact of the node:
+   each stager hands its own in, so this module holds no copy of a layout. */
+const STAGE_NET_FORMAT = 'tepna-seqnet/2';
+const STAGE_NET_DECODE = 'mean-argmax';
+const STAGE_NET_CLIP = 8;
+
+/**
+ * Parse + validate a `tepna-seqnet/2` stage-network file for a layout of `epochS`-second epochs. Throws
+ * with a plain reason; never a half-read model.
+ */
+function parseStageNet(json, epochS) {
+  if (!json || json.format !== STAGE_NET_FORMAT) throw new Error(`not a ${STAGE_NET_FORMAT} model file`);
+  const names = json.inputs && json.inputs.names;
+  const prefixes = json.inputs && json.inputs.block_prefixes;
+  if (!Array.isArray(names) || !names.length) throw new Error('the model file names no inputs');
+  if (!Array.isArray(prefixes) || !prefixes.length) throw new Error('the model file names no input blocks');
+  if (json.decode !== STAGE_NET_DECODE) throw new Error(`the model file asks for decode "${json.decode}", and this node knows ${STAGE_NET_DECODE} only`);
+  if (json.epoch_seconds !== epochS) throw new Error(`the model file reads ${json.epoch_seconds} s epochs, and this layout makes ${epochS} s ones`);
+  const members = loadMembers(json);
+  const stem = members[0].w['stem.weight'];
+  if (!stem) throw new Error('the model file has no stem.weight');
+  const kin = stem.shape[1];
+  if (kin !== names.length + 1 + prefixes.length) throw new Error(`stem width ${kin} ≠ ${names.length} names + 1 missing-fraction + ${prefixes.length} presence flags`);
+  const K = json.arch && json.arch.K;
+  if (!Array.isArray(json.classes) || json.classes.length !== K) throw new Error('the class list is not as long as the head is wide');
+  return { id: json.id || null, members, names, prefixes, classes: json.classes, source: json.source || null, storage: json.storage || null };
+}
+
+/**
+ * seqnet.py's tensorise, by NAME: the file's columns in the file's order, then `miss` (the share of the
+ * epoch's columns that are not measured), then one presence flag per block (1 when any cell of the
+ * block's columns is measured anywhere in the night). Not measured → 0, values cut to ±8. A name the
+ * layout does not make is a refusal, never a zero column.
+ */
+function tensoriseByNames(feat, names, prefixes) {
+  const idx = new Map(feat.names.map((nm, j) => [nm, j]));
+  const cols = names.map((nm) => {
+    const j = idx.get(nm);
+    if (j === undefined) throw new Error(`the model file expects feature "${nm}", which this layout does not produce`);
+    return j;
+  });
+  const T = feat.X.length / feat.k;
+  const kk = cols.length;
+  const kin = kk + 1 + prefixes.length;
+  const presence = prefixes.map((pre) => {
+    for (let c = 0; c < kk; c++) {
+      if (!names[c].startsWith(pre)) continue;
+      for (let t = 0; t < T; t++) if (Number.isFinite(feat.X[t * feat.k + cols[c]])) return 1;
+    }
+    return 0;
+  });
+  const X = new Float32Array(T * kin);
+  for (let t = 0; t < T; t++) {
+    let miss = 0;
+    for (let c = 0; c < kk; c++) {
+      let v = feat.X[t * feat.k + cols[c]];
+      if (!Number.isFinite(v)) {
+        miss++;
+        v = 0;
+      }
+      X[t * kin + c] = v > STAGE_NET_CLIP ? STAGE_NET_CLIP : v < -STAGE_NET_CLIP ? -STAGE_NET_CLIP : v;
+    }
+    X[t * kin + kk] = miss / kk;
+    for (let b = 0; b < prefixes.length; b++) X[t * kin + kk + 1 + b] = presence[b];
+  }
+  return { X, kin, T, presence };
+}
+
 /** 1×1 conv: X[T][cin] → Y[T][cout]. weight [cout][cin][1], bias [cout]. */
 function conv1x1(X, T, cin, weight, bias, cout) {
   const Y = new Float32Array(T * cout);
@@ -405,4 +476,4 @@ function viterbi(P, T, K, logT, logPrior) {
 /* One export list, no `export function` / `export const`: the owned bundler leaves `export function` in place and
    rewrites `export const X =` to `__exports.X =` (dropping the local binding); plain declarations + this list serve
    node, the tests and the OxyDex bundle alike. */
-export { erf, loadWeights, loadMembers, b64ToBytes, halfToNumber, bytesToFloats, seqnetForward, foldOf, viterbi };
+export { erf, loadWeights, loadMembers, b64ToBytes, halfToNumber, bytesToFloats, seqnetForward, foldOf, viterbi, STAGE_NET_FORMAT, parseStageNet, tensoriseByNames };
