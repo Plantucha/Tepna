@@ -37,13 +37,17 @@
  * `judgeRootOrDie`.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseVerifiedBy } from './verified-by-core.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
-const ROOT = judgeRootOrDie(import.meta.url);
+/* The tool's own checkout until main() judges the run. The selftest judges planted rows
+   only, so it needs no judged root, and a caller's `GIT_DIR` cannot refuse it (residue
+   `2026-12-23-two-brief-gate-selftests-fail-when-git-dir-is-set`). */
+let ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 
 /** The first DONE date the requirement binds. It is the date of BRIEF-TEST-LINKS itself. */
@@ -126,7 +130,7 @@ function doneAt(ref, files) {
 
 function headSha() {
   try {
-    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
     return null;
   }
@@ -134,6 +138,7 @@ function headSha() {
 
 export function verdictOf(r, scanned, base) {
   const status = r.bound.length === 0 ? 'NOT_APPLICABLE' : r.missing.length ? 'FAIL' : 'PASS';
+  const commit = headSha();
   const v = Verdict.make({
     gate: 'brief-verified-by',
     status,
@@ -157,7 +162,7 @@ export function verdictOf(r, scanned, base) {
         : status === 'NOT_APPLICABLE'
           ? `no DONE brief is dated on or after ${FROM}${base ? ` or moved to DONE since ${base}` : ''}, so the requirement binds nothing`
           : `${r.missing.length} of ${r.bound.length} bound DONE brief(s) carry no VERIFIED-BY line: ${r.missing.map((m) => m.file).join(', ')}`,
-    producedBy: { tool: 'tools/brief-verified-by.mjs', commit: headSha() },
+    producedBy: { tool: 'tools/brief-verified-by.mjs', commit, ...(commit === null && { commitReason: 'git names no HEAD here' }) },
     at: new Date().toISOString()
   });
   const chk = Verdict.validate(v);
@@ -192,6 +197,13 @@ export function selftest() {
   ok(verdictOf(judge([b('briefs/B.md', 'DONE — 2026-11-01')], null), 1, null).status === 'NOT_APPLICABLE', 'a corpus the rule does not bind emits NOT_APPLICABLE, never PASS');
   ok(verdictOf(judge([b('briefs/A.md', 'DONE — 2026-12-05')], null), 1, null).status === 'FAIL', 'a miss emits FAIL');
 
+  /* A caller's `GIT_DIR` must not refuse the selftest. The child skips this leg, so it spawns no child. */
+  if (process.env.BRIEF_VERIFIED_BY_CHILD !== '1') {
+    const env = { ...process.env, GIT_DIR: join(ROOT, 'no-such-git-dir'), BRIEF_VERIFIED_BY_CHILD: '1' };
+    const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--selftest'], { cwd: ROOT, env, encoding: 'utf8' });
+    ok(child.status === 0, `the selftest passes with GIT_DIR set (got ${child.status})`);
+  }
+
   const line = fail.length ? `brief-verified-by selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -204,6 +216,8 @@ function main() {
     for (const f of r.fail) process.stdout.write(`  ✕ ${f}\n`);
     process.exit(r.ok ? 0 : 1);
   }
+  /* The verdict judges the checkout of the run, so a run from another checkout refuses here. */
+  ROOT = judgeRootOrDie(import.meta.url);
   const briefs = readBriefs();
   if (!briefs || briefs.length === 0) {
     process.stderr.write('✕ brief-verified-by: briefs/ is unreadable or empty — a gate that examined nothing is not a pass\n');

@@ -117024,6 +117024,29 @@
 
       /* ── a closure PR waits while a ready PR runs its checks (measured 2026-11-16, board #6670:
          closure PR #5112 merged ahead of #5094 and cancelled its capture-host mutation run) ───── */
+      var rif = env.pwResiduePrInFlight;
+      T.ok('the ledger hold reaches this lane — its absence is a wiring failure', typeof rif === 'function');
+      if (typeof rif === 'function') {
+        var ledger = 'briefs/RESIDUE.md';
+        var byNumber = { 1: ['tools/a.mjs'], 2: [ledger], 3: [ledger, 'tools/a.mjs'], 4: [] };
+        var asked = [];
+        var filesOf = function (n) {
+          asked.push(n);
+          if (!byNumber[n]) throw new Error('unreadable');
+          return byNumber[n];
+        };
+        var pr = function (n, branch) {
+          return { number: n, isDraft: true, branch: branch || 'claude/x-' + n };
+        };
+        T.eq('an open PR that edits only the ledger holds the closure, also as a draft', rif([pr(1), pr(2)], filesOf), { number: 2, unread: false });
+        T.eq('CONTROL: a PR that edits the ledger and code does not hold it', rif([pr(1), pr(3)], filesOf), null);
+        T.eq('CONTROL: a PR with no changed file does not hold it', rif([pr(4)], filesOf), null);
+        T.eq('CONTROL: no open PR holds nothing', rif([], filesOf), null);
+        asked = [];
+        T.eq('a walker closure PR is not read here, its own rule holds it', rif([pr(2, 'claude/residue-close-walker-1')], filesOf), null);
+        T.eq('…and no read was made for it', asked, []);
+        T.eq('a PR whose files are unreadable holds the closure and says so', rif([pr(9), pr(2)], filesOf), { number: 9, unread: true });
+      }
       var cwo = env.pwClosureWaitsOn;
       T.ok('the closure hold reaches this lane — its absence is a wiring failure', typeof cwo === 'function');
       if (typeof cwo === 'function') {

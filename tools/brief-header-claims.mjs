@@ -327,11 +327,15 @@ export function selftest() {
   });
   ok(pop.population.checked === 1 && pop.population.excluded === 1 && pop.result.briefsWithoutHeader === 1, 'a brief with no Status header is excluded, never checked');
   /* Shrike 492.3 — a --base that git cannot resolve exits 2, never a PASS with the growth half off.
-     The one child this selftest spawns: the refusal lives in main(), behind the CLI. */
-  const typo = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', 'refs/heads/no-such-base-492'], { cwd: ROOT, encoding: 'utf8' });
+     The refusal lives in main(), behind the CLI, so these legs spawn a child. A caller can hold `GIT_DIR` or
+     another `GIT_*` variable, and git then answers for that repository and not for `cwd`. The child runs
+     without them, and the planted `GIT_DIR` keeps that true on every run. A normal run keeps them (residue
+     `2026-12-23-two-brief-gate-selftests-fail-when-git-dir-is-set`). */
+  const env = Object.fromEntries(Object.entries({ ...process.env, GIT_DIR: join(ROOT, 'no-such-git-dir') }).filter(([k]) => !k.startsWith('GIT_')));
+  const typo = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', 'refs/heads/no-such-base-492'], { cwd: ROOT, env, encoding: 'utf8' });
   ok(typo.status === 2 && /does not resolve to a commit/.test(typo.stderr), `an unresolvable --base exits 2 (got ${typo.status})`);
 
-  const blank = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', ''], { cwd: ROOT, encoding: 'utf8' });
+  const blank = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', ''], { cwd: ROOT, env, encoding: 'utf8' });
   ok(blank.status === 2 && /names no ref/.test(blank.stderr), `an empty --base exits 2, never a PASS with the growth half off (got ${blank.status})`);
 
   /* THE FIXED GRAMMARS. Each digit shape below is never a count of the word after it, and the 09-23
