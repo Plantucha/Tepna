@@ -6449,21 +6449,27 @@
     //  error — biasing a VALIDATION toward agreement, the one direction that hides a fault.
     //  PpgDex's `holdOverGaps` does hold, and says exactly why it is allowed to: a hold may shape
     //  a filter tail, but "no REPORTED measurement rests on it". Every number this function
-    //  returns is a reported measurement, so nothing is held — uncovered seconds stay NaN,
-    //  `_rollMedian` skips them, and the `isFinite(d)` pairing guard below drops them.
+    //  returns is a reported measurement, so nothing is held — uncovered seconds stay NaN.
+    //  `_rollMedian` alone does NOT keep them so: it gives an absent second the median of its
+    //  neighbours. `smoothed` below puts the absence back, so a pair is two measured seconds.
     let devMeasuredSec = 0;
     for (let s = 0; s < M; s++) if (isFinite(dev[s])) devMeasuredSec++;
-    // device HR is firmware-smoothed; smooth the ECG instantaneous HR the same way + clip
-    // to a physiological window around the record's own median so artifact false-peaks
-    // (burst-noise spans → spurious 150–180 bpm) don't pollute the comparison.
-    const rawVals = Array.from(ecgHrSeries).filter((h) => h >= 30 && h <= 220);
+    // Smooth both series with one 9 s median. The ECG side also has a limit around the record's own
+    // median, so that false peaks (burst noise → spurious 150–180 bpm) don't pollute the comparison.
+    // The DEVICE side has no such limit: false peaks are an ECG fault, and a limit from the ECG
+    // median hid each device value that disagreed with the ECG by more than 45 bpm (Tern #21737, C2).
+    // It keeps only the range that `rawVals` uses.
+    const RAW_LO = 30,
+      RAW_HI = 220;
+    const rawVals = Array.from(ecgHrSeries).filter((h) => h >= RAW_LO && h <= RAW_HI);
     const hrMed = rawVals.length ? median(rawVals) : 60;
     const lo = Math.max(30, hrMed - 45),
       hi = Math.min(210, hrMed + 45);
-    const ecgC = Float64Array.from(ecgHrSeries, (h) => (h >= lo && h <= hi ? h : NaN));
-    const devC = Float64Array.from(dev, (h) => (h >= lo && h <= hi ? h : NaN));
-    const ecgS = _rollMedian(ecgC, 9),
-      devS = _rollMedian(devC, 9);
+    const within = (x, a, b) => Float64Array.from(x, (h) => (h >= a && h <= b ? h : NaN));
+    /* The median may READ the neighbours, but a second with no value of its own stays absent (C4). */
+    const smoothed = (x) => _rollMedian(x, 9).map((v, s) => (isFinite(x[s]) ? v : NaN));
+    const ecgS = smoothed(within(ecgHrSeries, lo, hi)),
+      devS = smoothed(within(dev, RAW_LO, RAW_HI));
     // EXCLUDE the electrode-settling lead-in from the CORRELATION (not the overlay): the first
     // ~60 s after strap-on is unreliable on BOTH sensors and, moving in opposite directions
     // (ECG-derived rising as the device dips), drags r toward zero. Only on records long enough
@@ -6471,10 +6477,15 @@
     const lead = M > 300 ? 60 : 0;
     const xs = [],
       ys = [];
+    // Seconds that HAD a value and lost it to the limit of their side, over the compared span.
+    let ecgLostSec = 0,
+      devLostSec = 0;
     for (let s = lead; s < M; s++) {
       const e = ecgS[s],
         d = devS[s];
-      if (isFinite(e) && isFinite(d) && e > 30 && d > 30) {
+      if (Number.isFinite(ecgHrSeries[s]) && !isFinite(e)) ecgLostSec++;
+      if (isFinite(dev[s]) && !isFinite(d)) devLostSec++;
+      if (isFinite(e) && isFinite(d)) {
         xs.push(e);
         ys.push(d);
       }
@@ -6509,7 +6520,18 @@
     const rMeaningful = xs.length >= 120 && sdE >= 1.5 && sdD >= 1.5;
     const step = Math.max(1, Math.floor(M / 240)),
       overlay = [];
-    for (let s = 0; s < M; s += step) overlay.push({ t: s, ecg: isFinite(ecgS[s]) ? +ecgS[s].toFixed(1) : null, dev: isFinite(devS[s]) ? +devS[s].toFixed(1) : null });
+    /* One point is the MEDIAN of its step window, with the seconds that carry it. It was the one
+       second at the start of the window, so a burst showed or not by where it fell (C1). A window
+       with no value is a gap. */
+    const windowMedian = (x, from) => {
+      const vals = Array.from(x.subarray(from, from + step)).filter((v) => isFinite(v));
+      return { v: vals.length ? +median(vals).toFixed(1) : null, sec: vals.length };
+    };
+    for (let s = 0; s < M; s += step) {
+      const e = windowMedian(ecgS, s),
+        d = windowMedian(devS, s);
+      overlay.push({ t: s, ecg: e.v, ecgSec: e.sec, dev: d.v, devSec: d.sec });
+    }
     // The compared count means nothing without the count it was drawn FROM (MotionDex publishes
     // the same denominator beside its rate coverage): `n` of `comparableSec` seconds carried a
     // real reading on BOTH sides. No threshold is imposed on `coverage` — a bar not derived from
@@ -6534,6 +6556,11 @@
       ecgMax: +arrMax(xs).toFixed(0),
       devMin: +arrMin(ys).toFixed(0),
       devMax: +arrMax(ys).toFixed(0),
+      ecgLimit: [+lo.toFixed(0), +hi.toFixed(0)],
+      devLimit: [RAW_LO, RAW_HI],
+      ecgLostSec,
+      devLostSec,
+      overlayStepSec: step,
       overlay
     };
   }

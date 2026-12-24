@@ -108335,6 +108335,34 @@
           );
         }
 
+        // ── 3b · the HR card prints what each side lost, what a point rests on, and the two averages ──
+        var hrCardOf = function (ecg, dev) {
+          Object.keys(els).forEach(function (k) {
+            delete els[k];
+          });
+          cap.renderHRValidation({ cvhr: { hrSeries: ecg }, deviceHR: dev, t0Ms: 1781128800000, source: 'h10' });
+          return el('hrBody').innerHTML;
+        };
+        var hrEcg = [],
+          hrDev = [],
+          hrDevThird = [];
+        for (var hq = 0; hq < 1200; hq++) {
+          hrEcg.push(hq >= 600 && hq < 620 ? 170 : 75 + 5 * Math.sin(hq / 60));
+          var hrRow = { tsMs: 1781128800000 + hq * 1000, hr: hq >= 700 && hq < 707 ? 240 : 75 + 5 * Math.sin(hq / 60) };
+          hrDev.push(hrRow);
+          if (hq < 300 && hq % 3 === 0) hrDevThird.push(hrRow);
+        }
+        var hrHtml = hrCardOf(hrEcg, hrDev);
+        T.ok('HR card · C2 · the Range row prints the seconds that each side lost', /left out: ECG 20 s \(outside 30–120\) · device 7 s \(outside 30–220\)/.test(hrHtml), hrHtml.slice(0, 900));
+        T.ok(
+          'HR card · C1 · the note names the window and its thinnest cover',
+          /median of a window of 5 s, and an empty window is a gap\. The thinnest drawn window holds \d+ s of ECG and \d+ s of device values/.test(hrHtml)
+        );
+        T.ok('HR card · C3 · the note names the two averages of the device value', /The device value has two averages/.test(hrHtml));
+        var hrDots = hrCardOf(hrEcg.slice(0, 300), hrDevThird);
+        T.eq('HR card · a device value in one second of three draws 100 dots, not an empty line', (hrDots.match(/h0\.01 /g) || []).length, 100);
+        T.ok('HR card · …and a short record, with one second in each point, names no window', !/median of a window/.test(hrDots));
+
         // ── 4 · A12 · the Bland–Altman plot has a null arm ──
         var BA = [
           { mean: 14, diff: 1 },
@@ -131806,10 +131834,11 @@
       var heldDev = [];
       for (var hd = 0; hd < devStopSec; hd++) heldDev.push({ tsMs: hd * 1000, hr: devBpm });
       var vHeld = E.validateHR(heldSeries, heldDev, 0);
-      // lead-in exclusion drops the first 60 s on a record this long; the device's last reading can
-      // still reach 293 s through the ±4 s median window, so 60…293 inclusive is 234 real pairs.
+      // lead-in exclusion drops the first 60 s on a record this long. The device's last reading is at
+      // 289 s, so 60…289 inclusive is 230 real pairs. This leg read 293 until the median stopped
+      // filling the four seconds after it (Tern #21737, C4).
       var leadSec = 60,
-        lastPairedSec = 293;
+        lastPairedSec = 289;
       var expPairs = lastPairedSec - leadSec + 1;
       var expComparable = recSec - leadSec;
       T.eq(
@@ -131817,7 +131846,7 @@
         JSON.stringify({ n: vHeld.n, cs: vHeld.comparableSec, dm: vHeld.devMeasuredSec }),
         JSON.stringify({ n: expPairs, cs: expComparable, dm: devStopSec })
       );
-      T.eq('…so coverage reports the 234-of-540 basis instead of implying a full night', vHeld.coverage, +(expPairs / expComparable).toFixed(3));
+      T.eq('…so coverage reports the 230-of-540 basis instead of implying a full night', vHeld.coverage, +(expPairs / expComparable).toFixed(3));
       // PRE-STATED: every surviving pair sits in the covered stretch, where the two series differ by
       // exactly devBpm-ecgBpm. Holding would have added 300 fabricated pairs at |frozen-held| = 2,
       // diluting a true 10.0 bpm error to 5.6 — a 44 % understatement, in the flattering direction.
@@ -188309,6 +188338,98 @@
       T.ok('F048 · ANTI-VACUITY · accAnalyze answers on a thin stream', !!an);
       T.eq('F048 · no epoch over the 30 s gate reads the activity median as null', an && an.activityMedian, null);
       T.ok('F048 · …and names why', !!(an && an.activityMedianReason), JSON.stringify(an && an.activityMedianReason));
+    });
+
+    group('ECGDex device HR card — the check does not hide the fault that it looks for (Tern #21737, C1 to C4)', 'ecgdex-dsp · device HR · ∅', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.validateHR === 'function')) {
+        T.skip('ECGDSP.validateHR available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      /* Made-up series of 6.3 h at about 75 bpm. The device repeats the ECG series, so each
+         difference below comes from the one plant of its case. */
+      var M = 22680,
+        T0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+      var bpm = function (s) {
+        return 75 + 5 * Math.sin(s / 300);
+      };
+      var run = function (ecgAt, devAt) {
+        var ecg = [],
+          dev = [];
+        for (var s = 0; s < M; s++) {
+          ecg.push(ecgAt ? ecgAt(s) : bpm(s));
+          var d = devAt ? devAt(s) : bpm(s);
+          if (d != null) dev.push({ tsMs: T0 + s * 1000, hr: d });
+        }
+        return D.validateHR(ecg, dev, T0);
+      };
+      var over100 = function (v) {
+        return v.overlay.filter(function (o) {
+          return o.ecg > 100;
+        }).length;
+      };
+
+      var clean = run();
+      T.eq('CONTROL · equal series agree on each compared second', JSON.stringify([clean.n, clean.maxErr, clean.r, clean.coverage]), '[22620,0,1,1]');
+      T.eq('CONTROL · …and no side lost a second', JSON.stringify([clean.ecgLostSec, clean.devLostSec]), '[0,0]');
+      T.eq('CONTROL · a drawn point covers 94 s here', clean.overlayStepSec, 94);
+
+      /* Cases 1 and 2 · a burst of 10 s at 110 bpm, on a drawn second and between two of them. */
+      var burst = function (from) {
+        return run(function (s) {
+          return s >= from && s < from + 10 ? 110 : bpm(s);
+        });
+      };
+      var onPoint = burst(9400 - 3),
+        between = burst(9400 + 40);
+      T.eq('C1 · a burst of 10 s on a drawn second does not decide the point', over100(onPoint), 0);
+      T.eq('C1 · …and the same burst between two drawn seconds reads the same', over100(between), 0);
+      T.ok('C1 · the largest error keeps the burst in both places', onPoint.maxErr >= 30 && between.maxErr >= 30, onPoint.maxErr + ' / ' + between.maxErr);
+      T.eq('C1 · each point states the seconds that carry it', JSON.stringify([between.overlay[100].t, between.overlay[100].ecgSec, between.overlay[100].devSec]), '[9400,94,94]');
+
+      /* Case 3 · 60 s of ECG noise from 90 to 180 bpm. */
+      var noise = run(function (s) {
+        return s >= 9400 && s < 9460 ? 90 + ((s * 37) % 91) : bpm(s);
+      });
+      var above = 0;
+      for (var k = 9400; k < 9460; k++) if (90 + ((k * 37) % 91) > 120) above++;
+      T.eq('C2 · the card states the two limits: 45 bpm around the ECG median of 75, and the device range', JSON.stringify([noise.ecgLimit, noise.devLimit]), '[[30,120],[30,220]]');
+      T.ok('C2 · ANTI-VACUITY · part of the noise is over the ECG limit', above > 10 && above < 60, above);
+      T.eq('C2 · the card says how many ECG seconds the limit removed', noise.ecgLostSec, above);
+      T.eq('C2 · …and the device lost none', noise.devLostSec, 0);
+      T.ok('C2 · CONTROL · the limit still holds on the ECG side', noise.ecgMax > 90 && noise.ecgMax <= 120, noise.ecgMax);
+
+      /* Case 4 · the device says 130 for 600 s. The ECG says about 75. */
+      var wrong = run(null, function (s) {
+        return s >= 9400 && s < 10000 ? 130 : bpm(s);
+      });
+      T.eq('C2 · a device value far from the ECG stays in the comparison', wrong.n, 22620);
+      T.ok('C2 · …so the largest error shows it', wrong.maxErr >= 50, wrong.maxErr);
+      T.eq('C2 · …and the device range reaches it', wrong.devMax, 130);
+      T.ok('C2 · …and the correlation is not 1', wrong.r < 0.8, wrong.r);
+      T.ok(
+        'C2 · …and the line draws it',
+        wrong.overlay.some(function (o) {
+          return o.dev === 130;
+        })
+      );
+      var broken = run(null, function (s) {
+        return s >= 9400 && s < 9410 ? 240 : bpm(s);
+      });
+      T.eq('C2 · a device value outside 30 to 220 is left out and counted', JSON.stringify([broken.devLostSec, broken.n]), '[10,22610]');
+
+      /* Case 5 · the device has a value in one second of three. */
+      var third = run(null, function (s) {
+        return s % 3 === 0 ? bpm(s) : null;
+      });
+      T.eq('C4 · only a second with a value on both sides is a pair', third.n, 7540);
+      T.eq('C4 · …so coverage is one third, not 1', third.coverage, 0.333);
+      T.ok('C4 · …and a drawn point states its 31 or 32 device seconds', third.overlay[100].devSec === 31 || third.overlay[100].devSec === 32, third.overlay[100].devSec);
+      var hole = run(function (s) {
+        return s >= 9400 && s < 9588 ? null : bpm(s);
+      });
+      T.eq('C4 · an ECG dropout is absent, and not a second lost to the limit', JSON.stringify([hole.n, hole.ecgLostSec]), '[22432,0]');
+      T.eq('C1 · a window with no value is a gap', JSON.stringify([hole.overlay[100].ecg, hole.overlay[100].ecgSec, hole.overlay[101].ecg]), '[null,0,null]');
     });
 
     group('ECGDex synthetic — a PVC drops its P wave at the template centre (API sweep F046)', 'ecgdex-dsp · synthetic · morphology', function (T) {
