@@ -2758,6 +2758,13 @@
          so the three numbers summarised the filler. `sqiFloor` is LAST and optional: a caller that
          passes none keeps the engine it had. A window with no per-beat quality has a null `sqi`,
          which is an absent measurement and convicts nothing.
+       · more than half of the beats in the rate sit in seconds that the 1 Hz heart-rate line refuses
+         ⇒ refused, `reason: 'untrusted-beats'` (Tern #21875). The beat filter takes its scale from the
+         same record, so when noise fills half of a record the noise passes it. Measured on made-up
+         noise: rows 40 bpm wrong at a quality of 0.41 to 0.87, all above `sqiFloor`. The count reads
+         the BEATS and not the seconds: a window that is half noise in a clean record has lost its
+         noisy beats already, and its rate is correct. `lineRefused` marks each kept beat, and it is
+         LAST and optional. The name comes after each older one, so no older refusal changes.
      A window with no beats at all is a dropout hole, already counted in gapSec, and stays silent. */
   /* ── THE SECONDS A 5-MIN WINDOW ACTUALLY COVERS (Tern batch 121 A3) ─────────────────────────────
      Sum of the within-window intervals that do not straddle an absence. `segSkip[k] === 1` marks the
@@ -2796,7 +2803,7 @@
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid) {
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, lineRefused) {
     winSec = winSec || 300;
     /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
        opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
@@ -2825,6 +2832,7 @@
         segSkip = [];
       let nAll = 0,
         gaps = 0,
+        nRefused = 0,
         dropped = false;
       while (i < N && tt[i] < w1) {
         nAll++;
@@ -2838,6 +2846,7 @@
         segT.push(tt[i]);
         segSkip.push(dropped ? 1 : 0);
         dropped = false;
+        if (lineRefused && lineRefused[i]) nRefused++;
         if (sqiPerBeat && Number.isFinite(sqiPerBeat[i])) segQ.push(sqiPerBeat[i]);
         i++;
       }
@@ -2852,7 +2861,8 @@
          window whose printed quality sits at the floor. */
       const epSqi = segQ.length ? +(segQ.reduce((a, b) => a + b, 0) / segQ.length).toFixed(3) : null;
       const lowSqi = Number.isFinite(sqiFloor) && epSqi != null && epSqi < sqiFloor;
-      if (seamHere || blankHere || seg.length < 20 || lowSqi) {
+      const untrusted = nRefused * 2 > seg.length;
+      if (seamHere || blankHere || seg.length < 20 || lowSqi || untrusted) {
         /* ∅ F2 (Tern batch 148) — A WINDOW THE DETECTOR NEVER ENTERED IS THE ONE THE SERIES MUST
            NAME. The push was gated `nAll > 0`, so a 300 s window holding no detected beat at all
            incremented nothing and left no row: the epoch list jumped from the window before it to the
@@ -2863,7 +2873,7 @@
            window the detector DID enter. A seam or a blanking run still wins the name, because each is
            the harder statement about the same window. */
         if (refusedOut) {
-          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : 'low-sqi';
+          const reason = seamHere ? 'clock-seam' : blankHere ? 'blanking-run' : nAll === 0 ? 'no-beats' : seg.length < 20 ? 'too-few-beats' : lowSqi ? 'low-sqi' : 'untrusted-beats';
           const row = { tMin: +(w0 / 60).toFixed(4), n: nAll, reason };
           // present only on the row it convicted, so every other refusal keeps its bytes
           if (reason === 'low-sqi') Object.assign(row, { sqi: epSqi });
@@ -5153,8 +5163,13 @@
     const ZERO_SPAN_NONLINEAR_REASON = 'zero-span — the beats of the record span no time';
 
     prog(72, '5-min epoch engine…');
+    /* The 1 Hz line comes FIRST, because a 5-min row refuses on the seconds that the line refuses. The
+       call reads the kept-beat series alone, so its place in this function changes no figure of it. */
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
+    const _lineOff = cvhrRaw.hrAbsentSec ? cvhrRaw.hrAbsent.filter((q) => q.reason === 'untrusted-beats') : [];
+    const lineRefused = Array.from(tt, (t) => (_lineOff.some((q) => Math.floor(t) >= q.from && Math.floor(t) <= q.to) ? 1 : 0));
     const epochsRefused = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid);
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, lineRefused);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -5176,7 +5191,7 @@
     let sidecarEpochEffect;
     if (_blankSec.length > 0 || _recSeamPlaced > 0) {
       const _refusedBefore = [];
-      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR, rec.epochGrid);
+      const _epochsBefore = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSecNode, _refusedBefore, [], EC_SQI_FLOOR, rec.epochGrid, lineRefused);
       /* THE WINDOWS THE SIDECARS TOOK, named by the window's own minute rather than by a difference of
          counts: a count cannot say WHICH window moved, and two refusals of different reasons can
          cancel inside one. */
@@ -5538,9 +5553,7 @@
 
     prog(92, 'CVHR / apnea detection…');
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
-    /* §∅ — `nnRes.spansGap` was already on hand here and simply not passed; `epochEngine` takes
-       the same mask a thousand lines up. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
+    // `cvhrRaw` is computed above the epoch engine, which reads the seconds that its line refuses.
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
