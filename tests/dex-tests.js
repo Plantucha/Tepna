@@ -77330,6 +77330,21 @@
       }
     });
 
+    /* Board #20370 part 6 — LF n.u. + HF n.u. is 100, so the two cannot both be better when high. ECGDex and
+       PulseDex print a target in the middle for the ratio. A node that loses its registry reds, it does not pass. */
+    group('LF/HF and its two parts have no better direction in ECGDex, PulseDex and PpgDex', 'ecgdex-registry · pulsedex-registry · ppgdex-registry · known-answer', function (T) {
+      [
+        ['ECGDex', env.ECG_REGISTRY],
+        ['PulseDex', env.PULSE_REGISTRY],
+        ['PpgDex', env.PPG_REGISTRY]
+      ].forEach(function (n) {
+        T.ok(n[0] + ' registry reaches this lane', !!n[1], 'the registry is absent from env');
+        ['lfhf', 'lfnu', 'hfnu'].forEach(function (id) {
+          T.eq(n[0] + ' ' + id + ' is neutral', n[1] && n[1][id] ? n[1][id].goodDirection : 'absent', 'neutral');
+        });
+      });
+    });
+
     group('HRVDex score source — the vendor alone gives the score, and each surface names it', 'hrvdex-render · hrvdex-dsp · hrvdex-registry · provenance · known-answer', function (T) {
       var src = (env.sources || {})['hrvdex-render.js'] || '';
       T.ok('the render source reaches this lane', !!src, 'hrvdex-render.js not in env.sources');

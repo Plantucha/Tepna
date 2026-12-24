@@ -594,10 +594,12 @@
       evidence: 'experimental',
       cite: 'Pulse-amplitude variability, LF/HF — only where both bands hold a wave above the noise; a healthy value sits near 5, not near 1 as for the interval — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
     },
+    /* LF/HF has a target in the middle, and LF n.u. and HF n.u. are the two parts of one sum. None of the
+       three has a better direction (board #20370 part 6). */
     lfhf: {
       label: 'LF/HF',
       unit: '',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'emerging',
       cite: 'LF/HF sympatho-vagal balance (PPI) — PRV freq-domain diverges from ECG-HRV under load (Schäfer & Vagedes 2013)'
@@ -605,7 +607,7 @@
     lfnu: {
       label: 'LF n.u.',
       unit: 'n.u.',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
       cite: 'LF normalized units (PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013)'
@@ -613,7 +615,7 @@
     hfnu: {
       label: 'HF n.u.',
       unit: 'n.u.',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
       cite: 'HF normalized units (PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013)'
