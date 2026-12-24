@@ -12049,6 +12049,7 @@
             notchTimeMs: m.notchTimeMs,
             sdppgBA: m.sdppgBA,
             sdppgAGI: m.sdppgAGI,
+            sdppgAGIReason: m.sdppgAGIReason != null ? m.sdppgAGIReason : null,
             perfusionIndexPct: m.perfusionIndexPct,
             /* THE POPULATION BEHIND THE INDEX, and behind the template. A reader cannot weigh either
                number without the span it covered and the beats it dropped. */
@@ -12062,6 +12063,11 @@
                   pre: m.medianBeat.pre,
                   nUsed: m.medianBeat.nUsed,
                   nEligible: m.medianBeat.nEligible != null ? m.medianBeat.nEligible : null,
+                  /* The template reads the first 600 clean pulses: the count it examined, and the span
+                     in seconds of the record that the used pulses cover. */
+                  nExamined: m.medianBeat.nExamined != null ? m.medianBeat.nExamined : null,
+                  usedFromSec: m.medianBeat.usedFromSec != null ? m.medianBeat.usedFromSec : null,
+                  usedToSec: m.medianBeat.usedToSec != null ? m.medianBeat.usedToSec : null,
                   nAbsentSkipped: m.medianBeat.nAbsentSkipped != null ? m.medianBeat.nAbsentSkipped : null,
                   nFlatSkipped: m.medianBeat.nFlatSkipped != null ? m.medianBeat.nFlatSkipped : null,
                   samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4))

@@ -940,7 +940,14 @@ import { PPGUI } from './ppgdex-render.js';
     if (d && d.valid && m.medianBeat) {
       $('medianBeatBody').innerHTML = UI.medianPulseChart(m.medianBeat, d);
       $('medianBeatStats').innerHTML =
-        `median of <b>${m.medianBeat.nUsed}</b> clean pulses · ${d.riseTimeMs == null ? 'rise —' : evBadge('Rise time') + 'rise <b>' + d.riseTimeMs + '</b> ms'} · ${d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
+        /* The template reads the first 600 clean pulses. On a longer record the caption gives the true
+           count of eligible pulses and the span that the 600 cover (Tern #22613, G2). A notch that the
+           next beat left no room to look for is "not resolved", never "absent" (G1). */
+        `median of <b>${m.medianBeat.nUsed}</b> clean pulses${
+          m.medianBeat.nEligible > m.medianBeat.nExamined && m.medianBeat.usedFromSec != null && m.medianBeat.usedToSec != null
+            ? ` (the first of <b>${m.medianBeat.nEligible}</b> eligible, minute ${+(m.medianBeat.usedFromSec / 60).toFixed(1)} to ${+(m.medianBeat.usedToSec / 60).toFixed(1)} of the record)`
+            : ''
+        } · ${d.riseTimeMs == null ? 'rise —' : evBadge('Rise time') + 'rise <b>' + d.riseTimeMs + '</b> ms'} · ${d.dicroticNotchPresent == null ? 'notch <b>not resolved</b>' : d.dicroticNotchPresent ? 'notch <b>present</b>' : 'notch <b>absent</b>'}${d.augmentationIndexPct != null ? ` · ${evBadge('Augmentation index')}AI <b>${d.augmentationIndexPct}%</b>` : ''}`;
     } else {
       $('medianBeatBody').innerHTML = `<div class="q-note" style="padding:24px 8px;text-align:center">Too few clean pulses for a stable median-beat template.</div>`;
       $('medianBeatStats').innerHTML = '';
@@ -958,7 +965,7 @@ import { PPGUI } from './ppgdex-render.js';
       ['Augmentation index', m.augmentationIndexPct, '%', '(reflected − systolic) ÷ systolic — arterial stiffness/tone'],
       ['Reflection index', m.reflectionIndex, '', 'diastolic ÷ systolic peak amplitude — wave reflection'],
       ['SDPPG b/a', m.sdppgBA, '', '2nd-derivative b/a ratio (Takazawa) — stiffness/aging; rises toward 0 with stiffness'],
-      ['Aging index', m.sdppgAGI, '', '(b−c−d−e)/a — SDPPG vascular-aging index'],
+      ['Aging index', m.sdppgAGI, '', m.sdppgAGI == null && m.sdppgAGIReason ? 'not resolved — ' + m.sdppgAGIReason : '(b−c−d−e)/a — SDPPG vascular-aging index'],
       ['Perfusion index', m.perfusionIndexPct, '%', 'AC ÷ DC — peripheral perfusion / contact']
     ];
     $('morphMetrics').innerHTML = rows
@@ -1363,7 +1370,7 @@ import { PPGUI } from './ppgdex-render.js';
         ['Augmentation index', r.morph.augmentationIndexPct, '%', 'stiffness/tone'],
         ['Reflection index', r.morph.reflectionIndex, '', 'wave reflection'],
         ['SDPPG b/a', r.morph.sdppgBA, '', 'stiffness/aging (Takazawa)'],
-        ['Aging index', r.morph.sdppgAGI, '', '(b−c−d−e)/a'],
+        ['Aging index', r.morph.sdppgAGI, '', r.morph.sdppgAGI == null && r.morph.sdppgAGIReason ? 'not resolved — ' + r.morph.sdppgAGIReason : '(b−c−d−e)/a'],
         ['Perfusion index', r.morph.perfusionIndexPct, '%', morphPb.why ? 'AC/DC · ' + morphPb.why : 'AC/DC', r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev]
       ]);
     html += sec('Quality', [

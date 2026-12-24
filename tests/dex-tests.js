@@ -17576,6 +17576,140 @@
       }
     });
 
+    /* THE NEXT BEAT IS NOT PART OF THIS PULSE (Tern #22613, findings G1, G2 and G3 of board #22593).
+       The template runs 0.55 s after the peak, so above about 85 bpm it holds the upstroke of the next
+       beat. A smooth pulse with no second bump then read "notch present" with a reflection index of
+       0.31 to 1. Each search of the tail now stops at the median foot of the next beat. All input here
+       is made-up: each beat ADDS a smooth shape, so the trace has no step. */
+    group('a pulse with no notch gets no notch at a fast rate, and the template names the pulses it read', 'ppgdex-morph · next-beat limit · known-answer', function (T) {
+      var PM = env.PPGMorph;
+      if (!PM || typeof PM.analyze !== 'function' || typeof PM.medianPulse !== 'function') {
+        T.skip('PPGMorph.analyze + PPGMorph.medianPulse reachable', 'not loaded');
+        return;
+      }
+      var FS = 200;
+      // kind 'bump': rise 0.2 s, fall 0.3 s. kind 'notch': rise 0.2 s, fall 0.2 s, and a second bump
+      // (0.3 high) 0.3 s after the peak. `riseOf` gives the rise of beat b in seconds.
+      function build(rrSec, nBeats, kind, riseOf) {
+        var rr = Math.round(rrSec * FS),
+          d = Math.round((kind === 'notch' ? 0.2 : 0.3) * FS),
+          n = (nBeats + 3) * rr + 600,
+          bp = new Float64Array(n),
+          peaks = [],
+          feet = [];
+        for (var b = 0; b < nBeats; b++) {
+          var r = Math.round((riseOf ? riseOf(b) : 0.2) * FS),
+            f = 200 + b * rr;
+          for (var i = 0; i <= r; i++) bp[f + i] += 0.5 - 0.5 * Math.cos((Math.PI * i) / r);
+          for (var j = 1; j <= d; j++) bp[f + r + j] += 0.5 + 0.5 * Math.cos((Math.PI * j) / d);
+          if (kind === 'notch')
+            for (var q = 0; q < 120; q++) {
+              var t = q / FS - 0.3;
+              bp[f + r + q] += 0.3 * Math.exp(-(t * t) / (2 * 0.035 * 0.035));
+            }
+          feet.push(f);
+          peaks.push(f + r);
+        }
+        var raw = new Float64Array(n);
+        for (var z = 0; z < n; z++) raw[z] = 1000;
+        return { bp: bp, raw: raw, det: { peaks: peaks, feet: feet } };
+      }
+      function run(bpm, kind) {
+        var x = build(60 / bpm, 40, kind);
+        return PM.analyze(x.bp, x.raw, x.det, FS, null, null);
+      }
+      function notchOf(a) {
+        return JSON.stringify({ n: a.dicroticNotchPresent, why: a.dicroticNotchReason, ai: a.augmentationIndexPct, ri: a.reflectionIndex, t: a.notchTimeMs });
+      }
+      var none = JSON.stringify({ n: false, why: null, ai: null, ri: null, t: null });
+      [50, 75].forEach(function (bpm) {
+        T.eq('CONTROL · a pulse with no second bump has no notch at ' + bpm + ' bpm', notchOf(run(bpm, 'bump')), none);
+      });
+      [90, 100, 110, 120, 150, 190].forEach(function (bpm) {
+        T.eq('🔴 G1 · a pulse with no second bump has no notch at ' + bpm + ' bpm, where the next beat is in the template', notchOf(run(bpm, 'bump')), none);
+      });
+      [50, 75, 90].forEach(function (bpm) {
+        T.eq(
+          'CONTROL · the limit removes no real notch: a second bump 0.3 s after the peak is found at ' + bpm + ' bpm',
+          notchOf(run(bpm, 'notch')),
+          JSON.stringify({ n: true, why: null, ai: -70, ri: 0.3, t: 400 })
+        );
+      });
+      var a110 = run(110, 'notch');
+      T.eq(
+        'G1 · at 110 bpm the second bump is before the next foot (345 ms), so it is still the notch',
+        JSON.stringify({ n: a110.dicroticNotchPresent, t: a110.notchTimeMs, nf: a110.delin.nextFootMs }),
+        JSON.stringify({ n: true, t: 400, nf: 345 })
+      );
+      T.ok('G1 · and its reflection index is of this beat, not the 1.0 of the next systolic peak', a110.reflectionIndex != null && a110.reflectionIndex < 0.5, 'got ' + a110.reflectionIndex);
+      /* At 230 bpm the next foot is 60 ms after the peak. The template peak of the pulse with the second
+         bump sits late, so under 3 samples stay to search. The pulse with no bump keeps 6 samples at
+         that rate and is searched: its answer is `false`, and the list above holds that arm to 190 bpm. */
+      var a230 = run(230, 'bump');
+      var n230 = run(230, 'notch');
+      T.eq(
+        '🔴 G1 · at 230 bpm the next foot leaves no search: the notch is null with its own reason, never false',
+        JSON.stringify({ n: n230.dicroticNotchPresent, why: n230.dicroticNotchReason, ai: n230.augmentationIndexPct, ri: n230.reflectionIndex }),
+        JSON.stringify({ n: null, why: 'next-foot-leaves-no-notch-search', ai: null, ri: null })
+      );
+      var pw230 = n230.perWindow || [];
+      T.ok(
+        'G1 · each window of that record reads null with the same reason',
+        pw230.length > 0 &&
+          pw230.every(function (w) {
+            return w.notch === null && w.notchReason === 'next-foot-leaves-no-notch-search';
+          }),
+        JSON.stringify(
+          pw230.map(function (w) {
+            return [w.notch, w.notchReason];
+          })
+        )
+      );
+      /* The c, d and e searches read the same tail. Before, the pulse with no second bump gave an aging
+         index of -2.43 at 230 bpm, from waves of the next beat. */
+      T.eq(
+        '🔴 G1 · the aging index is absent, with a reason, when the next foot cuts a wave search',
+        JSON.stringify({ v: a230.sdppgAGI, why: a230.sdppgAGIReason }),
+        JSON.stringify({ v: null, why: 'next-foot-cuts-the-wave-search' })
+      );
+      var a150 = run(150, 'notch');
+      T.eq(
+        'CONTROL · a wave search that the next foot does not cut keeps its value',
+        JSON.stringify({ v: a150.sdppgAGI, why: a150.sdppgAGIReason, ba: a150.sdppgBA }),
+        JSON.stringify({ v: -1.17, why: null, ba: -1.16 })
+      );
+      T.eq('CONTROL · b/a needs no tail and does not move at 230 bpm', a230.sdppgBA, -0.92);
+
+      /* G2 — 1500 beats, one per second. The rise is 150 ms for beats 0 to 699 and 250 ms after. The
+         template reads the first 600 clean pulses: the value stays, and the fields name the span. */
+      var long = build(1, 1500, 'bump', function (b) {
+        return b < 700 ? 0.15 : 0.25;
+      });
+      var aLong = PM.analyze(long.bp, long.raw, long.det, FS, null, null);
+      T.eq('G2 · the value of the template does not move: it is the rise of the first 600 pulses', aLong.riseTimeMs, 150);
+      T.eq(
+        '🔴 G2 · the template gives the true count of eligible pulses, the count it examined and the span it covers',
+        JSON.stringify({
+          u: aLong.medianBeat.nUsed,
+          e: aLong.medianBeat.nEligible,
+          x: aLong.medianBeat.nExamined,
+          from: aLong.medianBeat.usedFromSec,
+          to: aLong.medianBeat.usedToSec,
+          e2: aLong.medianBeatEligible
+        }),
+        JSON.stringify({ u: 600, e: 1498, x: 600, from: 2.2, to: 601.2, e2: 1498 })
+      );
+      var short = run(60, 'bump').medianBeat;
+      T.eq('CONTROL · on a record under 600 pulses the two counts are equal', JSON.stringify({ u: short.nUsed, e: short.nEligible, x: short.nExamined }), JSON.stringify({ u: 38, e: 38, x: 38 }));
+
+      /* G3 — a window whose samples are all absent names the ground that `medianPulse` found. */
+      var gap = build(1, 130, 'bump');
+      for (var g = 0; g < 60 * FS; g++) gap.bp[g] = Number.NaN;
+      var pwGap = PM.perWindowMorph(gap.bp, gap.raw, gap.det, FS, null, 60, null);
+      T.eq('🔴 G3 · a window over absent samples names its own ground', JSON.stringify([pwGap[0].notch, pwGap[0].notchReason]), JSON.stringify([null, 'every-eligible-beat-holds-an-absent-sample']));
+      T.eq('CONTROL · the next window of that record is measured and carries no reason', JSON.stringify([pwGap[1].notch, pwGap[1].notchReason]), JSON.stringify([false, null]));
+    });
+
     /* §∅ · THE DIVISOR IS THE SECOND HALF OF THE DEFECT (Shrike 373 A3). The whole-record
        `perfusionIndex` guarded its DC leg and refused an empty count, and then summed the
        band-passed trace across the WHOLE span and divided by `bp.length`. One absent sample made the

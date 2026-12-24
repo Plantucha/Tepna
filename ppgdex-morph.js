@@ -57,11 +57,25 @@
       nFlat = 0,
       nEligible = 0;
     const footOffs = [];
+    /* THE NEXT BEAT IS IN THE TEMPLATE AT A FAST RATE (Tern #22613, G1). The window runs 0.55 s
+       after the peak, so at a beat interval under about 0.7 s it holds the upstroke of the next beat.
+       `nextFootOffs` carries, for each beat of the template, the samples from its peak to the
+       detector's NEXT foot. `delineate` stops each search of the tail at the median of them. */
+    const nextFootOffs = [];
+    /* THE TEMPLATE IS THE FIRST 600 CLEAN PULSES, AND IT SAYS SO (G2). The loop stopped at 600, so
+       `nEligible` stopped too and no field named the span. The loop now counts each eligible pulse
+       of the record. `nExamined` is the count that the template read, and the two peak stamps give
+       the span that the 600 cover. No value moves. */
+    let nExamined = 0,
+      usedFromSamp = null,
+      usedToSamp = null;
     for (let k = 1; k < n - 1; k++) {
       if (sqi && sqi[k] < 0.5) continue;
       const p = peaks[k];
       if (p - pre < 0 || p + post >= bp.length) continue;
       nEligible++;
+      if (used >= 600) continue;
+      nExamined++;
       // normalise this beat foot→peak so amplitude differences don't smear the template
       const fi = Math.round(feet[k]);
       const footV = bp[Math.max(0, fi)];
@@ -99,8 +113,13 @@
          (CLAUDE.md §∅), because a fabricated offset here would read as a measured rise time. */
       const off = p - fi;
       if (Number.isFinite(off) && off >= 1 && off <= pre) footOffs.push(off);
+      /* The next foot, in samples after this peak. A foot that is absent, or not after the peak,
+         gives nothing: no default interval stands in for it (§∅). */
+      const nextOff = Math.round(feet[k + 1]) - p;
+      if (Number.isFinite(nextOff) && nextOff >= 1) nextFootOffs.push(nextOff);
+      if (usedFromSamp == null) usedFromSamp = p;
+      usedToSamp = p;
       used++;
-      if (used >= 600) break;
     }
     /* §∅ · A REFUSAL NAMES ITS OWN GROUND. The function answered a bare null here, so a caller
        learnt that no template exists and never why. The retired path reached a REASON by accident:
@@ -109,6 +128,7 @@
        travels in `out` — a new trailing optional parameter, so no older caller changes. */
     if (out) {
       out.nEligible = nEligible;
+      out.nExamined = nExamined;
       out.nUsed = used;
       out.nAbsentSkipped = nAbsent;
       out.nFlatSkipped = nFlat;
@@ -130,9 +150,26 @@
        built from. Under four surviving offsets there is no foot to carry, so it travels as null and
        `delineate` refuses with a named reason rather than inventing one. */
     const footOff = footOffs.length >= 4 ? Math.round(median(footOffs)) : null;
+    // Under four next feet there is no interval to carry: null, and `delineate` then has no limit to apply.
+    const nextFootOff = nextFootOffs.length >= 4 ? Math.round(median(nextFootOffs)) : null;
     const beat = new Float64Array(L);
     for (let j = 0; j < L; j++) beat[j] = median(cols[j]);
-    return { beat, pre, post, L, fs, nUsed: used, footOff, nEligible, nAbsentSkipped: nAbsent, nFlatSkipped: nFlat };
+    return {
+      beat,
+      pre,
+      post,
+      L,
+      fs,
+      nUsed: used,
+      footOff,
+      nextFootOff,
+      nEligible,
+      nExamined,
+      usedFromSec: usedFromSamp == null ? null : r1(usedFromSamp / fs),
+      usedToSec: usedToSamp == null ? null : r1(usedToSamp / fs),
+      nAbsentSkipped: nAbsent,
+      nFlatSkipped: nFlat
+    };
   }
 
   // ── delineate the median pulse → fiducials + indices ───────────────────────
@@ -163,8 +200,19 @@
     for (let i = 1; i < L; i++) d2[i] = d1[i] - d1[i - 1];
     // dicrotic notch: on the downslope after the peak, the notch is the local minimum
     // of the slope's recovery — strongest positive 2nd-derivative peak (inflection).
+    /* THE TAIL ENDS AT THE FOOT OF THE NEXT BEAT (Tern #22613, G1). With no limit, a smooth pulse
+       with no notch read "notch present" above about 85 bpm: the notch search took the foot of the
+       next beat, and the "diastolic peak" was the next upstroke. Same pulse, made-up, at 90, 100, 110,
+       120 and 150 bpm: reflection index 0.31, 0.79, 1, 1, 1. `endI` is the first sample that belongs
+       to the next beat, and no search of the tail reads it or a later one. A template with no next
+       foot (`nextFootOff` absent) keeps the whole window: that is a caller who built `mp` by hand.
+       WHEN THE NEXT FOOT LEAVES UNDER THREE SAMPLES TO SEARCH, THE NOTCH IS NOT MEASURED. It reads
+       null with its own reason, never `false`: "no notch" is a finding, and nothing looked. */
+    const hasEnd = Number.isFinite(mp.nextFootOff);
+    const endI = hasEnd ? Math.min(L - 1, pre + mp.nextFootOff) : L - 1;
     const ds = sysI + Math.round(fs * 0.06),
-      de = Math.min(L - 2, sysI + Math.round(fs * 0.4));
+      de = Math.min(L - 2, sysI + Math.round(fs * 0.4), hasEnd ? endI : L - 2);
+    const notchRefused = hasEnd && de - ds < 3 ? 'next-foot-leaves-no-notch-search' : null;
     let notchI = -1,
       notchScore = -Infinity;
     for (let i = ds; i < de; i++) {
@@ -178,14 +226,14 @@
     let diaI = -1,
       diaV = -Infinity;
     if (notchI > 0) {
-      for (let i = notchI; i < Math.min(L - 1, notchI + Math.round(fs * 0.3)); i++) {
+      for (let i = notchI; i < Math.min(L - 1, notchI + Math.round(fs * 0.3), hasEnd ? endI : L - 1); i++) {
         if (beat[i] > diaV) {
           diaV = beat[i];
           diaI = i;
         }
       }
     }
-    const notchPresent = notchI > 0 && diaI > notchI && diaV - beat[notchI] > 0.015 * amp;
+    const notchPresent = !notchRefused && notchI > 0 && diaI > notchI && diaV - beat[notchI] > 0.015 * amp;
     // half-amplitude pulse width
     const halfV = footV + amp * 0.5;
     let l = sysI,
@@ -232,6 +280,11 @@
       cI = -1,
       dI = -1,
       eI = -1;
+    /* The b, c, d and e searches read the same tail, so each stops before `endI` too. `tailCut` is
+       true when a search lost part of its span to the next beat. The full index needs all five
+       waves, so it is absent then; b/a needs a and b only and keeps its own test. */
+    const tailEnd = hasEnd ? endI - 1 : L - 1;
+    let tailCut = false;
     const aEnd = Math.min(L - 1, sysI + Math.round(fs * 0.03));
     for (let i = Math.max(1, footI); i <= aEnd; i++) {
       if (d2[i] > aV) {
@@ -240,7 +293,7 @@
       }
     }
     if (aI > 0) {
-      const bEnd = Math.min(L - 1, sysI + Math.round(fs * 0.22));
+      const bEnd = Math.min(L - 1, sysI + Math.round(fs * 0.22), tailEnd);
       for (let i = aI; i <= bEnd; i++) {
         if (d2[i] < bV) {
           bV = d2[i];
@@ -251,7 +304,7 @@
     if (aI > 0 && bI > aI && aV > 0) sdppgBA = r2(bV / aV); // negative; rises toward 0 with stiffness
     if (bI > aI) {
       let cV = -Infinity;
-      const cEnd = Math.min(L - 1, bI + Math.round(fs * 0.12));
+      const cEnd = Math.min(L - 1, bI + Math.round(fs * 0.12), tailEnd);
       for (let i = bI; i <= cEnd; i++) {
         if (d2[i] > cV) {
           cV = d2[i];
@@ -259,7 +312,7 @@
         }
       }
       let dV = Infinity;
-      const dEnd = cI > 0 ? Math.min(L - 1, cI + Math.round(fs * 0.12)) : -1;
+      const dEnd = cI > 0 ? Math.min(L - 1, cI + Math.round(fs * 0.12), tailEnd) : -1;
       for (let i = cI > 0 ? cI : 0; i <= dEnd; i++) {
         if (d2[i] < dV) {
           dV = d2[i];
@@ -267,14 +320,15 @@
         }
       }
       let eV = -Infinity;
-      const eEnd = dI > 0 ? Math.min(L - 1, dI + Math.round(fs * 0.14)) : -1;
+      const eEnd = dI > 0 ? Math.min(L - 1, dI + Math.round(fs * 0.14), tailEnd) : -1;
+      tailCut = hasEnd && (bI + Math.round(fs * 0.12) > tailEnd || (cI > 0 && cI + Math.round(fs * 0.12) > tailEnd) || (dI > 0 && dI + Math.round(fs * 0.14) > tailEnd));
       for (let i = dI > 0 ? dI : 0; i <= eEnd; i++) {
         if (d2[i] > eV) {
           eV = d2[i];
           eI = i;
         }
       }
-      if (aI > 0 && bI > aI && cI > bI && dI > cI && eI > dI && aV > 0) sdppgAGI = r2((bV - cV - dV - eV) / aV);
+      if (!tailCut && aI > 0 && bI > aI && cI > bI && dI > cI && eI > dI && aV > 0) sdppgAGI = r2((bV - cV - dV - eV) / aV);
     }
     return {
       valid: true,
@@ -286,7 +340,11 @@
       riseTimeMs: r1(riseTimeMs),
       crestTimeMs: r1(riseTimeMs),
       pulseWidthMs: r1(pulseWidthMs),
-      dicroticNotchPresent: notchPresent,
+      /* Three states: true and false are findings, and null says the next beat left no room to look. */
+      dicroticNotchPresent: notchRefused ? null : notchPresent,
+      dicroticNotchReason: notchRefused,
+      nextFootMs: hasEnd ? r1(ms(mp.nextFootOff)) : null,
+      sdppgAGIReason: sdppgAGI == null && tailCut ? 'next-foot-cuts-the-wave-search' : null,
       augmentationIndexPct: aiPct,
       reflectionIndex,
       notchTimeMs: notchPresent ? r1(ms(notchI - footI)) : null,
@@ -311,7 +369,10 @@
       if (idx.length < 4) continue;
       const sub = { peaks: idx.map((k) => det.peaks[k]), feet: idx.map((k) => det.feet[k]) };
       const subSqi = idx.map((k) => (sqi ? sqi[k] : 1));
-      const mp = medianPulse(bp, sub, fs, subSqi);
+      /* G3 — the window passes `out`, as the whole-record path does, so a refused window names the
+         ground that `medianPulse` found and not the generic one. */
+      const mpPop = {};
+      const mp = medianPulse(bp, sub, fs, subSqi, mpPop);
       const d = mp ? delineate(mp) : null;
       // PI within this window: AC (std of bp) ÷ DC (|mean raw|)
       // s0/s1 MUST be integers: winSamp = winSec*fs and fs is the median sensor-ns delta, so on a real
@@ -381,7 +442,7 @@
            dicrotic notch", which is a finding, and `delineate` had refused to look. The tri-state
            carries the refusal as null, and the reason travels beside it. */
         notch: d && d.valid ? d.dicroticNotchPresent : null,
-        notchReason: d && d.valid ? null : (d && d.reason) || 'no-median-template'
+        notchReason: d && d.valid ? d.dicroticNotchReason || null : (d && d.reason) || mpPop.reason || 'no-median-template'
       });
     }
     return out;
@@ -471,7 +532,11 @@
             L: mp.L,
             nUsed: mp.nUsed,
             footOff: mp.footOff,
+            nextFootOff: mp.nextFootOff,
             nEligible: mp.nEligible,
+            nExamined: mp.nExamined,
+            usedFromSec: mp.usedFromSec,
+            usedToSec: mp.usedToSec,
             nAbsentSkipped: mp.nAbsentSkipped,
             nFlatSkipped: mp.nFlatSkipped
           }
@@ -486,12 +551,13 @@
       riseTimeMs: del.valid ? del.riseTimeMs : null,
       crestTimeMs: del.valid ? del.crestTimeMs : null,
       dicroticNotchPresent: del.valid ? del.dicroticNotchPresent : null, // §∅ — a refusal is not "no notch"
-      dicroticNotchReason: del.valid ? null : del.reason || 'no-median-template',
+      dicroticNotchReason: del.valid ? del.dicroticNotchReason || null : del.reason || 'no-median-template',
       augmentationIndexPct: del.valid ? del.augmentationIndexPct : null,
       reflectionIndex: del.valid ? del.reflectionIndex : null,
       notchTimeMs: del.valid ? del.notchTimeMs : null,
       sdppgBA: del.valid ? del.sdppgBA : null,
       sdppgAGI: del.valid ? del.sdppgAGI : null,
+      sdppgAGIReason: del.valid ? del.sdppgAGIReason || null : null,
       pulseWidthMs: del.valid ? del.pulseWidthMs : null,
       perfusionIndexPct: pi,
       perfusionIndexSpan: piPop.nSpan,
