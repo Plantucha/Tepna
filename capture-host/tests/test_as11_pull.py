@@ -165,7 +165,7 @@ def test_get_date_time_returns_iso_string():
 
 # ── get_items ────────────────────────────────────────────────────────────────
 def test_get_items_returns_result_dict():
-    dev = FakeAS11([_enc({"id": 17, "result": {"FGState": "Therapy", "MaskPressure": 7.4}})])
+    dev = FakeAS11([_enc({"id": 12, "result": {"FGState": "Therapy", "MaskPressure": 7.4}})])
     got = _run(P.get_items(dev.write, dev.recv_frame, _seal, _unseal, ["FGState", "MaskPressure"]))
     assert got["FGState"] == "Therapy"
     assert got["MaskPressure"] == 7.4
@@ -1153,3 +1153,200 @@ def test_a_fragment_of_this_reader_is_read_when_one_id_is_text_and_one_is_a_numb
         P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT, start_id=14, pull_id=15)
     )
     assert got[0] == b"x" and got[1] is False
+
+
+# ── the five small limits of the pull reader (residue 2026-12-24-small-limits-of-the-as11-pull-reader) ──
+# Made-up frames, no device (Dipper, board #22699; Tern #22702). An empty FakeAS11 raises IndexError,
+# which stands in for the timeout of the caller: each test below fails with IndexError (or a plain
+# Python error) on the reader before the repair.
+def _round(frames, spool_type="Summary"):
+    dev = FakeAS11(frames)
+    return _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, spool_type, FROM_DT))
+
+
+_STARTED = _enc({"id": 14, "result": {"spoolId": 5}})
+
+
+@pytest.mark.parametrize("status", ["ERROR_INVALID_STATE", "ERROR_SPOOL_BUSY"])
+def test_each_error_status_ends_the_round_at_once(status):
+    with pytest.raises(P.As11Error, match=f"device status {status}"):
+        _round([_STARTED, _frag(0, None, status)])
+
+
+def test_data_unavailable_keeps_its_own_words():
+    with pytest.raises(P.As11Error, match="data unavailable"):
+        _round([_STARTED, _frag(0, None, "ERROR_DATA_UNAVAILABLE")])
+
+
+def test_a_status_that_is_not_an_error_and_not_done_is_read_as_before():
+    body, more, _nxt = _round(
+        [_STARTED, _frag(0, b"AA", "SPOOL_SOMETHING_NEW"), _frag(1, b"BB", "SPOOL_COMPLETE_NO_MORE_DATA")]
+    )
+    assert body == b"AABB" and more is False
+
+
+def _raw(payload: bytes):
+    return (L.VCID_ENC_RX, payload)
+
+
+@pytest.mark.parametrize(
+    "frame, words",
+    [
+        (_raw(b"{not json"), "is not JSON"),
+        (_raw(b"\xff\xfe"), "is not JSON"),
+        (_enc([1, 2]), "not a JSON object"),
+        (_enc({"method": "SpoolFragment"}), "no params object"),
+        (_enc({"method": "SpoolFragment", "params": [1]}), "no params object"),
+        (_enc({"method": "SpoolFragment", "params": {"spoolId": 5, "seq": 0}}), "has no status"),
+        (_enc({"method": "SpoolFragment", "params": {"spoolId": 5, "status": 3}}), "has no status"),
+    ],
+)
+def test_a_fragment_frame_of_the_wrong_shape_raises_As11Error(frame, words):
+    with pytest.raises(P.As11Error, match=words):
+        _round([_STARTED, frame])
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        _raw(b"<html>"),
+        _enc("text"),
+        _enc({"id": 14, "result": None}),
+        _enc({"id": 14, "result": {}}),
+        _enc({"id": 14, "result": {"spoolId": None}}),
+        _enc({"id": 14, "result": [5]}),
+    ],
+)
+def test_a_StartSpool_reply_of_the_wrong_shape_raises_As11Error(reply):
+    with pytest.raises(P.As11Error):
+        _round([reply])
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        None,
+        {},
+        {"Detail": {"fromDateTime": "x"}},
+        {"Summary": "x"},
+        {"Summary": {"fromDateTime": None}},
+        {"Summary": {"fromDateTime": ""}},
+        {"Summary": {"fromDateTime": 7}},
+    ],
+)
+def test_more_data_pending_with_no_usable_next_address_raises_As11Error(address):
+    p = {"spoolId": 5, "seq": 0, "status": "SPOOL_COMPLETE_MORE_DATA_PENDING", "data": base64.b64encode(b"x").decode()}
+    if address is not None:
+        p["nextSpoolAddress"] = address
+    with pytest.raises(P.As11Error, match="next address"):
+        _round([_STARTED, _enc({"method": "SpoolFragment", "params": p})])
+
+
+def test_the_wrong_shape_reaches_the_ledger_as_a_protocol_stop_not_transport(tmp_path):
+    import cpap_spool as S
+
+    frames = collections.deque([_STARTED, _enc({"method": "SpoolFragment", "params": {"spoolId": 5}})])
+    dev = FakeAS11(frames)
+
+    async def pull_round(spool_type, from_dt):
+        return await P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, spool_type, from_dt)
+
+    summary = _run(S.sync_spool(pull_round, str(tmp_path), device="d", session="s", epoch_start=FROM_DT, max_rounds=1))
+    assert summary["stopped"] == "data-unavailable", summary
+    assert summary["failure"] != "transport"
+
+
+# (3) `_await_result`
+def test_an_error_null_beside_a_good_result_is_the_result():
+    dev = FakeAS11([_enc({"id": 13, "error": None, "result": {"dateTime": "2026-08-12T14:25:31.000Z"}})])
+    assert _run(P.get_date_time(dev.write, dev.recv_frame, _seal, _unseal)) == "2026-08-12T14:25:31.000Z"
+
+
+def test_an_error_with_a_value_still_raises():
+    dev = FakeAS11([_enc({"id": 13, "error": {"code": -1}, "result": {"dateTime": "x"}})])
+    with pytest.raises(P.As11Error, match="RPC 13 failed"):
+        _run(P.get_date_time(dev.write, dev.recv_frame, _seal, _unseal))
+
+
+def test_an_answer_whose_id_is_text_answers_its_request():
+    dev = FakeAS11([_enc({"id": "13", "result": {"dateTime": "T"}})])
+    assert _run(P.get_date_time(dev.write, dev.recv_frame, _seal, _unseal)) == "T"
+
+
+def test_an_answer_with_no_id_is_still_skipped():
+    dev = FakeAS11([_enc({"result": {"dateTime": "no"}}), _enc({"id": 13, "result": {"dateTime": "T"}})])
+    assert _run(P.get_date_time(dev.write, dev.recv_frame, _seal, _unseal)) == "T"
+
+
+# (4) `spoolId`
+def _frag_sid(sid, seq, data, status):
+    p = {"spoolId": sid, "seq": seq, "status": status}
+    if data is not None:
+        p["data"] = base64.b64encode(data).decode()
+    return _enc({"method": "SpoolFragment", "params": p})
+
+
+def test_a_fragment_with_spoolId_null_is_read_like_one_with_no_spoolId():
+    body, more, _nxt = _round([_STARTED, _frag_sid(None, 0, b"nul", "SPOOL_COMPLETE_NO_MORE_DATA")])
+    assert body == b"nul" and more is False
+
+
+def test_an_unnamed_fragment_after_a_named_one_is_an_old_fragment_and_cannot_end_the_round():
+    body, _more, _nxt = _round(
+        [
+            _STARTED,
+            _frag_sid(5, 0, b"AA", "SPOOL_INCOMPLETE"),
+            _frag_of(None, 9, b"old", "SPOOL_COMPLETE_NO_MORE_DATA"),  # an old round's last fragment
+            _frag_sid(None, 3, b"old", "SPOOL_COMPLETE_NO_MORE_DATA"),
+            _frag_sid(5, 1, b"BB", "SPOOL_COMPLETE_NO_MORE_DATA"),
+        ]
+    )
+    assert body == b"AABB"
+
+
+def test_a_foreign_named_fragment_also_marks_the_device_as_one_that_names():
+    body, _more, _nxt = _round(
+        [
+            _STARTED,
+            _frag_sid(4, 0, b"old", "SPOOL_INCOMPLETE"),
+            _frag_of(None, 1, b"old", "SPOOL_COMPLETE_NO_MORE_DATA"),
+            _frag_sid(5, 0, b"mine", "SPOOL_COMPLETE_NO_MORE_DATA"),
+        ]
+    )
+    assert body == b"mine"
+
+
+@pytest.mark.parametrize("later", [5, 4])
+def test_an_unnamed_fragment_read_before_a_named_one_refuses_the_round(later):
+    with pytest.raises(P.As11Error, match="with and without a spoolId"):
+        _round(
+            [
+                _STARTED,
+                _frag_of(None, 0, b"who", "SPOOL_INCOMPLETE"),
+                _frag_sid(later, 1, b"BB", "SPOOL_COMPLETE_NO_MORE_DATA"),
+            ]
+        )
+
+
+# (5) the ids of `stream` and `get_items`
+def test_get_items_and_the_stream_subscription_send_different_ids_by_default():
+    dev = FakeAS11([_enc({"id": 12, "result": {}})])
+    _run(P.get_items(dev.write, dev.recv_frame, _seal, _unseal, ["FGState"]))
+    items_id = json.loads(L.fig_unframe(dev.written[0])[1])["id"]
+    assert items_id == 12
+
+    dev = FakeAS11(
+        [
+            _enc({"id": 17, "result": {}}),
+            _enc({"id": 16, "result": {"streamId": 1, "dataIds": [{"dataId": "PatientFlow", "valid": True}]}}),
+        ]
+    )
+
+    async def first():
+        agen = P.stream(dev.write, dev.recv_frame, _seal, _unseal, ["PatientFlow"], max_batches=0, subscribe=["_ZLE"])
+        async for _b in agen:
+            pass
+
+    _run(first())
+    sub_id = json.loads(L.fig_unframe(dev.written[0])[1])["id"]
+    assert sub_id == 17 and sub_id != items_id
