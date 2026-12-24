@@ -208,6 +208,46 @@ def _valid_mac(a) -> bool:
     return isinstance(a, str) and bool(_MAC_RE.fullmatch(a))
 
 
+def _address(a) -> str | None:
+    """A BLE address in its one form (upper case), or None when `a` is no BLE address.
+
+    `_MAC_RE` accepts both cases, and each endpoint compared the text as it came. A lower-case request
+    thus bonded a device, and then `remember` stored a second entry for it."""
+    return a.upper() if _valid_mac(a) else None
+
+
+def _entry_of(devices, a) -> dict | None:
+    """The config entry of the device with address `a`: the exact spelling first, then the same address.
+
+    Two old entries can hold one device in two spellings. They stay as they are, and each one is
+    reachable by its own spelling. A value that is no text finds nothing."""
+    if not isinstance(a, str):
+        return None
+    exact = [d for d in devices or [] if d.get("address") == a]
+    want = _address(a)
+    same = [d for d in devices or [] if want is not None and _address(d.get("address")) == want]
+    return next(iter(exact + same), None)
+
+
+def _spelling(devices, a) -> str:
+    """The address that the daemon knows this device by. The runners, the pause and the ring queues are
+    keyed by the text in config.yaml, so a request in another spelling must not reach them as it came."""
+    return (_entry_of(devices, a) or {"address": _address(a)})["address"]
+
+
+def _token_bytes(raw) -> tuple[bytes | None, str | None]:
+    """`(token, None)`, `(None, None)` for no token, or `(None, reason)` for a value that is no text.
+
+    Only an absent key, `null` and an empty text mean "no token". A `0` or a `false` was "no token" too, so
+    it left the control surface open. A number is never changed to text: YAML reads `0123` as 83, and the
+    text "83" is not what the operator wrote. Bytes, because `hmac.compare_digest` refuses text that is not ASCII."""
+    if raw is None or raw == "":
+        return None, None
+    if not isinstance(raw, str):
+        return None, "web.token in config.yaml is not text, so each control request is refused: put it in quotes"
+    return raw.encode("utf-8", "surrogatepass"), None
+
+
 _HCI_RE = re.compile(r"^hci[0-9]{1,2}$")
 _PAIR_ACTIONS = ("start", "passkey", "cancel", "status", "forget", "radios", "scan")
 #: The members of a pairing reply that say what HAPPENED — and none that carry a secret.
@@ -473,7 +513,9 @@ def make_app(
     # open so the monitor can still display without it. Default OFF (no token → current wide-open behaviour;
     # fine while the port is open to this machine only). Accepts `Authorization: Bearer <t>` or `X-Tepna-Token: <t>`; compared in
     # constant time so the check leaks no timing signal about the secret.
-    _token = (cfg.get("web") or {}).get("token")
+    _token, _token_fault = _token_bytes((cfg.get("web") or {}).get("token"))
+    if _token_fault:
+        _log.error("%s", _token_fault)
     # ONE GET IS ON THE CONTROL SURFACE (Shrike report 861 S2): the card page renders the card key,
     # a credential. "GET reads stay open" is a rule for readings; the key is not one, and this file
     # already refuses to echo the webhook URL to the LAN for the same reason. With a token set the page
@@ -490,12 +532,16 @@ def make_app(
 
     @web.middleware
     async def _auth(request, handler):
-        if _token and (request.method == "POST" or request.path in _gated_gets):
+        if (_token or _token_fault) and (request.method == "POST" or request.path in _gated_gets):
+            if _token is None:
+                return web.json_response({"ok": False, "error": _token_fault}, status=401)
             supplied = request.headers.get("X-Tepna-Token")
             auth = request.headers.get("Authorization", "")
             if not supplied and auth.startswith("Bearer "):
                 supplied = auth[7:]
-            if not (supplied and hmac.compare_digest(supplied, _token)):
+            # aiohttp gives a header byte that is no UTF-8 as a surrogate; `surrogatepass` keeps it a
+            # mismatch and not an exception.
+            if not (supplied and hmac.compare_digest(supplied.encode("utf-8", "surrogatepass"), _token)):
                 return web.json_response({"ok": False, "error": "unauthorized"}, status=401)
         return await handler(request)
 
@@ -1165,6 +1211,7 @@ def make_app(
             return web.json_response(
                 {"ok": False, "error": "ble_addr must be a BLE MAC (AA:BB:CC:DD:EE:FF)"}, status=400
             )
+        adapter, ble_addr = _address(adapter) or adapter, _address(ble_addr) or ""
         passkey = str(body.get("passkey", "")).strip()
         if action == "passkey" and not (passkey.isascii() and passkey.isdigit() and 4 <= len(passkey) <= 10):
             return web.json_response(
@@ -1226,7 +1273,7 @@ def make_app(
         radio = str(body.get("adapter") or "").strip()
         if radio and not _valid_mac(radio):
             return web.json_response({"ok": False, "error": "adapter must be a radio MAC"}, status=400)
-        found = await bonding.scan(radio or adapter_mac)
+        found = await bonding.scan(_address(radio) or adapter_mac)
         if found is None:  # ∅ bluetoothctl did not answer: an empty list would say the radio heard nothing
             return web.json_response({"ok": False, "error": "bluetoothctl did not answer"}, status=504)
         return web.json_response([f.__dict__ for f in found])
@@ -1237,7 +1284,7 @@ def make_app(
             return _bad_body_response()
         if not _valid_mac(body.get("address")):
             return web.json_response({"ok": False, "error": "invalid device address"}, status=400)
-        return web.json_response(await bonding.bond(body["address"], adapter_mac))
+        return web.json_response(await bonding.bond(_address(body["address"]), adapter_mac))
 
     async def forget(req):
         body = await _body(req)
@@ -1245,13 +1292,19 @@ def make_app(
             return _bad_body_response()
         if not _valid_mac(body.get("address")):
             return web.json_response({"ok": False, "error": "invalid device address"}, status=400)
-        res = await bonding.forget(body["address"], adapter_mac)
-        cfg["devices"] = [d for d in cfg.get("devices", []) if d.get("address") != body["address"]]
-        if not _save():
+        # THE WRITE IS FIRST. The bond went first, so a failed write left a device that the config still
+        # held and that had no bond. A failed write now changes nothing: no bond, no list, no runner.
+        gone = _address(body["address"])
+        held = cfg.get("devices") or []
+        keep = [d for d in held if _address(d.get("address")) != gone]
+        if not _save({**cfg, "devices": keep}):
             return web.json_response({"ok": False, "error": "config write failed (disk?)"}, status=500)
+        cfg["devices"] = keep
         if forget_device:  # stop the runner too — else it reconnects a dropped device
-            forget_device(body["address"])
-        return web.json_response(res)
+            # Each spelling, because a runner is keyed by the text of its own entry.
+            for addr in dict.fromkeys([d["address"] for d in held if _address(d.get("address")) == gone] or [gone]):
+                forget_device(addr)
+        return web.json_response(await bonding.forget(gone, adapter_mac))
 
     async def unbond(req):
         """POST /api/unbond {address} — remove BlueZ's bond for a device and KEEP it in config. The
@@ -1262,7 +1315,7 @@ def make_app(
             return _bad_body_response()
         if not _valid_mac(body.get("address")):
             return web.json_response({"ok": False, "error": "invalid device address"}, status=400)
-        return web.json_response(await bonding.forget(body["address"], adapter_mac))
+        return web.json_response(await bonding.forget(_address(body["address"]), adapter_mac))
 
     async def ring_buzz_h(req):
         """POST /api/ring/buzz {address} — fire ONE commanded vibration on the ring's next poll.
@@ -1276,7 +1329,7 @@ def make_app(
             return _bad_body_response()
         if not _valid_mac(body.get("address")):
             return web.json_response({"ok": False, "error": "invalid device address"}, status=400)
-        ring_buzz(body["address"])
+        ring_buzz(_spelling(cfg.get("devices"), body["address"]))
         return web.json_response(
             {
                 "ok": True,
@@ -1305,7 +1358,7 @@ def make_app(
         except (TypeError, ValueError):
             return web.json_response({"ok": False, "error": "value must be an integer"}, status=400)
         try:
-            ring_config(body["address"], field, value)
+            ring_config(_spelling(cfg.get("devices"), body["address"]), field, value)
         except ValueError as e:
             return web.json_response({"ok": False, "error": str(e)}, status=400)
         return web.json_response(
@@ -1348,10 +1401,13 @@ def make_app(
         #
         # A re-remember is how the UI handles an ordinary re-scan, so it must be IDEMPOTENT on
         # everything the caller did not explicitly send.
-        cfg.setdefault("devices", [])
+        held = cfg.get("devices") or []
         _KEYS = ("name", "vendor", "model", "device_id", "device_id_aliases", "name_aliases", "address", "streams")
         incoming = {k: dev[k] for k in _KEYS if k in dev}
-        existing = next((d for d in cfg["devices"] if d.get("address") == dev.get("address")), None)
+        existing = _entry_of(held, dev["address"])
+        # A known device keeps the spelling of its entry (the runner is keyed by it); a new one gets the
+        # one form.
+        incoming["address"] = existing["address"] if existing else _address(dev["address"])
         if existing:
             merged = {**existing, **incoming}
             # DEVICE_ID IS AN IDENTITY, NOT A FIELD TO REFRESH. It is interpolated into every capture
@@ -1367,11 +1423,11 @@ def make_app(
                         "remember: keeping established device_id %r for %s (ignoring incoming "
                         "%r — changing it would rename every future capture file)",
                         existing["device_id"],
-                        dev.get("address"),
+                        existing["address"],
                         incoming["device_id"],
                     )
                 merged["device_id"] = existing["device_id"]
-            cfg["devices"] = [merged if d is existing else d for d in cfg["devices"]]
+            new = [merged if d is existing else d for d in held]
             saved = merged
         else:
             # A NEW MUSE IS AN ATHENA. The browser's guess cannot tell the models apart by name, and the
@@ -1385,10 +1441,13 @@ def make_app(
             if incoming.get("vendor") == "Muse":
                 incoming["protocol"] = "athena"
                 incoming["optional"] = True
-            cfg["devices"].append(incoming)
+            new = [*held, incoming]
             saved = incoming
-        if not _save():
+        # The write gets the new list, and the live cfg gets it only after the write: a failed one left a
+        # device in memory that was not on the disk, and it was gone at the next restart.
+        if not _save({**cfg, "devices": new}):
             return web.json_response({"ok": False, "error": "config write failed (disk?)"}, status=500)
+        cfg["devices"] = new
         if spawn_device:  # hot-start capture without a restart
             # `saved`, not cfg["devices"][-1] — a MERGED device keeps its original position in the
             # list, so the old index-based lookup would hot-start whichever sensor happened to be last.
@@ -1579,17 +1638,15 @@ def make_app(
     # A Polar device holds ONE BLE link: if it's live-streaming, pause it first (Forget) or the pull fails.
     # Only remembered Polar addresses; bleak default controller.
     def _polar_dev(address):
-        for d in cfg.get("devices", []):
-            if d.get("address") == address and d.get("vendor") == "Polar":
-                return d
-        return None
+        dev = _entry_of(cfg.get("devices"), address)
+        return dev if dev and dev.get("vendor") == "Polar" else None
 
     async def _polar_run(address, op):
         # Pause the daemon's live capture of this Polar device (it holds the one BLE link) for the duration
         # of the PS-FTP op, then resume. Without this the pull races run_polar's reconnect loop and fails
         # with org.bluez.Error.InProgress. bonding + the op both run while capture is paused.
         async def _wrapped():
-            await bonding.ensure_bonded(address, adapter_mac)
+            await bonding.ensure_bonded(_address(address) or address, adapter_mac)
             return await op()
 
         if polar_pause:
@@ -1862,7 +1919,7 @@ def make_app(
                     if settings_schema.SETTINGS[key][3]:
                         restart_needed = True
             for addr, streams in (body.get("streams") or {}).items():
-                dev = next((d for d in work.get("devices", []) if d.get("address") == addr), None)
+                dev = _entry_of(work.get("devices"), addr)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
                 if not isinstance(streams, list) or not all(isinstance(x, str) for x in streams):
@@ -1897,7 +1954,7 @@ def make_app(
                     changed.append(f"{dev.get('name')}.streams")
                     restart_needed = True  # PMD START is negotiated at connect
             for addr, rates in (body.get("rates") or {}).items():
-                dev = next((d for d in work.get("devices", []) if d.get("address") == addr), None)
+                dev = _entry_of(work.get("devices"), addr)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
                 if not isinstance(rates, dict):
@@ -1950,7 +2007,7 @@ def make_app(
                     restart_needed = True  # rate is fixed at PMD START, i.e. at connect
 
             for addr, want in (body.get("sdk_mode") or {}).items():
-                dev = next((d for d in work.get("devices", []) if d.get("address") == addr), None)
+                dev = _entry_of(work.get("devices"), addr)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
                 if not isinstance(want, bool):
@@ -1995,7 +2052,7 @@ def make_app(
                         "while it is on"
                     )
             for addr, want in (body.get("muse_preset") or {}).items():
-                dev = next((d for d in work.get("devices", []) if d.get("address") == addr), None)
+                dev = _entry_of(work.get("devices"), addr)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
                 if dev.get("vendor") != "Muse" or dev.get("protocol") != "athena":
@@ -2046,7 +2103,7 @@ def make_app(
     # WHEN. It stores no secret: `storage_targets.validate` refuses a password field outright, so
     # nothing here can put one in config.yaml (world-readable) or echo one back over the LAN.
 
-    def _storage_cfg() -> dict:
+    async def _storage_cfg() -> dict:
         a = cfg.get("archive") or {}
         tgt = a.get("target") or None
         out = {
@@ -2060,7 +2117,7 @@ def make_app(
         }
         if tgt:
             try:
-                out["ready"] = storage_targets.dest_status(tgt)
+                out["ready"] = await storage_targets.dest_status_in_time(tgt)
                 if (tgt.get("kind") or "") == "mount" and tgt.get("protocol") != "local":
                     out["mount_unit"] = storage_targets.mount_unit(tgt)
             except storage_targets.StorageError as e:
@@ -2121,7 +2178,7 @@ def make_app(
         return web.json_response({"ok": True, "keyId": store["keyId"], "card": card})
 
     async def storage_get(_req):
-        return web.json_response(_storage_cfg())
+        return web.json_response(await _storage_cfg())
 
     async def storage_post(req):
         """Persist the offload target + schedule. Validated BEFORE anything is written, so a rejected
@@ -2174,7 +2231,7 @@ def make_app(
             a.pop("target", None)
         if not _save():
             return web.json_response({"ok": False, "error": "config write failed (disk?)"}, status=500)
-        return web.json_response({"ok": True, **_storage_cfg()})
+        return web.json_response({"ok": True, **await _storage_cfg()})
 
     async def storage_test(req):
         """Probe a target WITHOUT saving it, so the operator finds a wrong key or path here rather than
@@ -2407,7 +2464,8 @@ def make_app(
             buckets = _timeline.DEFAULT_BUCKETS
         captures = os.path.join(cfg.get("root", "/srv/tepna"), "captures")
         if not night:
-            night = newest_night(captures)  # the folder being written — see `newest_night`
+            # Off the loop, as the build below: it lists the captures directory and stats its night folders.
+            night = await asyncio.to_thread(newest_night, captures)  # the folder being written
         if not night or "/" in night or ".." in night:
             return web.json_response({"error": "no night"}, status=400)
         key = (night, buckets)
@@ -2568,7 +2626,7 @@ def make_app(
         on = body.get("on")
         if not isinstance(on, bool):
             return web.json_response({"ok": False, "error": "on must be true or false"}, status=400)
-        found = _probe_night_dir(str(body.get("night") or ""))
+        found = await asyncio.to_thread(_probe_night_dir, str(body.get("night") or ""))
         if found is None:
             return web.json_response({"ok": False, "error": "no night folder to mark"}, status=404)
         night, path = found
@@ -2647,9 +2705,10 @@ def make_app(
         if body is BAD_BODY:
             return _bad_body_response()
         address = body.get("address", "")
-        dev = next((d for d in cfg.get("devices", []) if d.get("address") == address), None)
+        dev = _entry_of(cfg.get("devices"), address)
         if not dev:
             return web.json_response({"ok": False, "error": "unknown address"}, status=400)
+        address = dev["address"]
         if dev.get("vendor") != "Polar":
             return web.json_response(
                 {
@@ -2744,6 +2803,7 @@ def make_app(
         dev = _polar_dev(address)
         if not dev:
             return web.json_response({"ok": False, "error": "unknown or non-Polar address"}, status=400)
+        address = dev["address"]  # the runner to pause is keyed by the spelling of the config
         refused = _polar_refuse(dev, body)
         if refused is not None:
             return refused
@@ -2771,6 +2831,7 @@ def make_app(
         dev = _polar_dev(address)
         if not dev or not session.startswith("/"):
             return web.json_response({"ok": False, "error": "bad address or session path"}, status=400)
+        address = dev["address"]
         refused = _polar_refuse(dev, body)
         if refused is not None:
             return refused
@@ -2838,6 +2899,7 @@ def make_app(
         dev = _polar_dev(address)
         if not dev:
             return web.json_response({"ok": False, "error": "unknown or non-Polar address"}, status=400)
+        address = dev["address"]  # the runner to pause is keyed by the spelling of the config
         if action not in ("status", "start", "stop"):
             return web.json_response({"ok": False, "error": "action must be status|start|stop"}, status=400)
         st_word = body.get("sample_type", "rr")

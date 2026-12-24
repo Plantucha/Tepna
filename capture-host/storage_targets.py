@@ -38,10 +38,12 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 import proc_util
+import concurrent.futures
 import datetime as _dt
 import os
 import re
 import shlex
+import threading
 
 # protocol -> (kind, label, default_port, transport-hint)
 PROTOCOLS: dict[str, tuple[str, str, int | None, str]] = {
@@ -443,6 +445,54 @@ def mount_target_of(acfg: object) -> dict | None:
     return {**t, "protocol": proto, "kind": "mount"}
 
 
+#: How long the monitor waits for a share. A mounted NAS answers in milliseconds.
+DEST_ANSWER_S = 5.0
+#: The newest `dest_status` call of each target. A dead share holds its thread for ever, so a target gets
+#: no second thread while the first one is still open.
+_open_calls: dict[str, concurrent.futures.Future] = {}
+
+
+def _open_call(target: dict) -> concurrent.futures.Future:
+    """The running `dest_status` call of this target, or a new one on its own daemon thread.
+
+    Not `asyncio.to_thread`: its pool is shared, and a few dead calls there would stop each other user of
+    it. The pool also waits for its threads at the exit of the process; a daemon thread does not."""
+    key = repr((target.get("kind"), target.get("protocol"), target.get("mountpoint")))
+    call = _open_calls.get(key)
+    if call is not None and not call.done():
+        return call
+    call = concurrent.futures.Future()
+    # Running from the start: a waiter that gives up cancels its future, and that must not cancel this one.
+    call.set_running_or_notify_cancel()
+
+    def _ask() -> None:
+        try:
+            call.set_result(dest_status(target))
+        except BaseException as e:  # noqa: BLE001 — handed to the waiter, who raises it
+            call.set_exception(e)
+
+    threading.Thread(target=_ask, name="dest-status", daemon=True).start()
+    _open_calls[key] = call
+    return call
+
+
+async def dest_status_in_time(target: dict, limit_s: float | None = None) -> dict:
+    """`dest_status` off the event loop, with a limit.
+
+    `os.path.ismount` on a share whose server is gone does not return. It ran on the loop of the daemon,
+    so an open Storage page stopped each capture. After the limit `ready` is None: nobody measured it."""
+    limit = DEST_ANSWER_S if limit_s is None else limit_s
+    try:
+        return await asyncio.wait_for(asyncio.wrap_future(_open_call(target)), limit)
+    except asyncio.TimeoutError:
+        return {
+            "ready": None,
+            "path": target.get("mountpoint"),
+            "checked": None,
+            "reason": f"the share did not answer in {limit:g} s",
+        }
+
+
 _UNIT_PLAIN = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789:_.")
 
 
@@ -756,7 +806,7 @@ async def test_target(target: dict, timeout: float = 25.0) -> dict:
     """Probe a target without moving a night. Mount kinds are a filesystem question; rsync actually
     talks to the server so a wrong key or path fails HERE rather than at 03:00."""
     if _mounts(target):
-        st = dest_status(target)
+        st = await dest_status_in_time(target)
         # NAMES THE TWO CHECKS THAT RAN, and never "writable". `dest_status` stats the path and does
         # nothing else, so this arm cannot answer the question the operator presses the button to ask.
         # The criterion comes FROM `dest_status`, which applied it: deriving it here from the protocol

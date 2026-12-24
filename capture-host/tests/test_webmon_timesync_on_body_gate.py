@@ -223,6 +223,25 @@ def test_the_polar_request_goes_on_when_it_costs_no_recording(tmp_path, monkeypa
     assert ran == [path], (st, body)
 
 
+@pytest.mark.parametrize("path,extra", _POLAR)
+def test_a_polar_request_in_the_other_case_pauses_the_runner_of_the_config(tmp_path, monkeypatch, path, extra):
+    """The pause is keyed by the text of config.yaml. BlueZ gets the one form."""
+    ran, low, bonded, paused = _polar_stubs(monkeypatch), H10["address"].lower(), [], []
+
+    async def bond(address, adapter):
+        bonded.append(address)
+        return True
+
+    async def pause(address, op):
+        paused.append(address)
+        return await op()
+
+    monkeypatch.setattr(webmon.bonding, "ensure_bonded", bond)
+    app = _mk(tmp_path, devices=[{**H10, "address": low}], polar_pause=pause)[0]
+    _post(app, path, {"address": H10["address"], **extra})
+    assert (ran, paused, bonded) == ([path], [low], [H10["address"]])
+
+
 def test_the_recordings_list_is_a_control_request(tmp_path, monkeypatch):
     """As a GET it passed the token check, so a page load could pause a recording."""
     ran = _polar_stubs(monkeypatch)

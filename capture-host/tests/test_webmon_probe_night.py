@@ -12,6 +12,7 @@ a guard that only inspects the string proves nothing about what `os.path.join` t
 
 import json
 import os
+import threading
 
 import probe_night as pn
 import webmon
@@ -347,3 +348,17 @@ def test_A_CAPTURES_TREE_WITH_NO_NIGHT_FOLDER_IN_IT_IS_NO_NIGHT(tmp_path):
     (cap / "2026-10-13").write_text("not a folder")
     status, j = _get(_mk(tmp_path)[0], "?night=2026-10-13")
     assert status == 200 and j["night"] is None and j["error"] == "no night folder"
+
+
+def test_the_post_lists_the_captures_directory_off_the_event_loop(tmp_path, monkeypatch):
+    _night(tmp_path)
+    on_loop, real = [], webmon.os.listdir
+
+    def listing(path="."):
+        if str(path).endswith("captures"):
+            on_loop.append(threading.current_thread() is threading.main_thread())
+        return real(path)
+
+    monkeypatch.setattr(webmon.os, "listdir", listing)
+    assert _post(_mk(tmp_path)[0], {"on": True})[0] == 200
+    assert on_loop and not any(on_loop)
