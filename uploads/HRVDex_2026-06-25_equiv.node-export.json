@@ -212,6 +212,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 48,
@@ -244,6 +245,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 37,
@@ -276,6 +278,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 46,
@@ -308,6 +311,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 65,
@@ -340,6 +344,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 32,
@@ -372,6 +377,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 39,
@@ -404,6 +410,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 35,
@@ -435,6 +442,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 49,
@@ -467,6 +475,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 31,
@@ -499,6 +508,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 40,
@@ -531,6 +541,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 56,
@@ -563,6 +574,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 66,
@@ -595,6 +607,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 46,
@@ -627,6 +640,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 44,
@@ -659,6 +673,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 48,
@@ -691,6 +706,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 51,
@@ -723,6 +739,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 30,
@@ -755,6 +772,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 33,
@@ -787,6 +805,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 66,
@@ -819,6 +838,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 55,
@@ -851,6 +871,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 28,
@@ -883,6 +904,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 36,
@@ -915,6 +937,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 44,
@@ -946,6 +969,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 46,
@@ -978,6 +1002,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 55,
@@ -1010,6 +1035,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 64,
@@ -1042,6 +1068,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 48,
@@ -1074,6 +1101,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 21,
@@ -1106,6 +1134,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 33,
@@ -1137,6 +1166,7 @@
       "validityReason": "no-upstream-export",
       "valueReason": null,
       "pnn50Reason": null,
+      "scoreReason": null,
       "analyzablePct": null,
       "composites": {
         "stress": 24,

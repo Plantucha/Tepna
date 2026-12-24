@@ -478,6 +478,8 @@
           r[k] = null;
         });
       }
+      // The mark that a merge reads: this build read the row, and its score is the vendor's. Null is not known.
+      r._vendorRead = r._upNode == null && r._hrv != null ? true : null;
       r._cv = numOrNull(r['CV']);
       // A generated row says so itself. A file with no such column does not state the opposite: null.
       r._synthetic = /^true$/i.test(String(r['Synthetic'] || '').trim()) ? true : null;
@@ -585,7 +587,7 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -660,31 +662,74 @@
   function _hrvSig(r) {
     return _hrvMeasuredSig(r) + '|' + _hrvNum(r._stress);
   }
+  /* An absent value makes an equal part in the key, so a key with few measured values shows little. Two rows
+     of ONE source with an equal key are still one row: a second import of a short file adds nothing. Two rows
+     of two KNOWN sources need this count of measured values, or a vendor row that holds only its minute and
+     its rMSSD gives its score away. The span and the eight metrics count, and the minute does not. Three is our
+     own choice: one or two values can be equal by chance. */
+  const HRV_TWIN_MIN_VALUES = 3;
+  function _hrvTwinEvidence(r) {
+    return [r._spanMin, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >= HRV_TWIN_MIN_VALUES;
+  }
+  // The writer of a row, or null when the row was stored before provenance travelled.
+  function _hrvSource(r) {
+    if (r._upNode != null) return r._upNode;
+    return r._upReason === 'no-upstream-export' ? 'vendor' : null;
+  }
   /* Merges `add` into `rows` in place, and skips a row that is already there. A PulseDex row of a
      Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
      the key, so a new import of that log would keep the old row and add its twin. Thus a PulseDex row
-     takes the place of a stored row that names no node and holds the same measured values. */
+     takes the place of a stored row that names no node and holds the same measured values. The two can
+     also come in the other order: then the PulseDex row stays, and the row with no node is the duplicate.
+     A vendor row with the mark `_vendorRead` is not such an old row, so its score is real. It and a node row
+     both stay, in each order and in a later import (row
+     2026-12-23-a-pulsedex-import-can-replace-a-real-vendor-row). A row stored before the mark keeps the old
+     rule, because nothing in it shows its source. */
   function _hrvMergeRows(rows, add) {
-    const seen = new Set(rows.map(_hrvSig));
+    const groups = new Map();
+    const groupOf = (r) => {
+      const key = _hrvMeasuredSig(r);
+      if (!groups.has(key)) groups.set(key, []);
+      return groups.get(key);
+    };
+    rows.forEach((r) => groupOf(r).push(r));
     const out = { added: 0, dup: 0, replaced: 0 };
     add.forEach((r) => {
-      if (r._upNode === 'PulseDex' && Number.isFinite(r._rmssd)) {
-        const key = _hrvMeasuredSig(r);
-        const at = rows.findIndex((x) => x._upNode == null && _hrvMeasuredSig(x) === key);
-        if (at >= 0) {
-          if (seen.has(_hrvSig(r)) && rows.some((x) => x._upNode != null && _hrvSig(x) === _hrvSig(r))) rows.splice(at, 1);
-          else rows[at] = r;
-          seen.add(_hrvSig(r));
+      const group = groupOf(r);
+      const enough = _hrvTwinEvidence(r);
+      const sig = _hrvSig(r);
+      const from = _hrvSource(r);
+      /* A marked vendor row is no old PulseDex row, so a row of a known node is not its duplicate. */
+      const bothStay = (x) => (r._vendorRead === true && x._upNode != null) || (x._vendorRead === true && r._upNode != null);
+      const isDup = (x) => {
+        if (bothStay(x)) return false;
+        if (enough && r._upNode == null && x._upNode === 'PulseDex') return true;
+        if (_hrvSig(x) !== sig) return false;
+        const other = _hrvSource(x);
+        return enough || from == null || other == null || from === other;
+      };
+      if (enough && r._upNode === 'PulseDex') {
+        const old = group.find((x) => x._upNode == null && !bothStay(x));
+        if (old) {
+          group.splice(group.indexOf(old), 1);
+          const at = rows.indexOf(old);
+          if (group.some((x) => x._upNode != null && _hrvSig(x) === sig)) rows.splice(at, 1);
+          else {
+            rows[at] = r;
+            group.push(r);
+          }
           out.replaced++;
           return;
         }
       }
-      const sig = _hrvSig(r);
-      if (seen.has(sig)) {
+      const twin = group.find(isDup);
+      if (twin) {
+        // The vendor file shows again that a row stored before the mark holds the vendor's own score.
+        if (r._vendorRead === true && twin._hrv === r._hrv && _hrvSig(twin) === sig) twin._vendorRead = true;
         out.dup++;
         return;
       }
-      seen.add(sig);
+      group.push(r);
       rows.push(r);
       out.added++;
     });
@@ -1662,7 +1707,10 @@
       // HQ-1 (238 S2) — the count of measured rMSSD days behind the slope, null when the window holds none
       r.d_hrv_momentum_n = lnrmssd14.length ? lnrmssd14.length : null;
 
-      // Cumulative Recovery Debt: count of ARI < 0.9 days in last 14 days
+      /* Recovery debt: the measured days in the last 14 whose Recovery Index is under the person's own
+         low line (`d_ari_line` 'low', the rule of the low alert). A fixed limit of 0.9 counted normal
+         days: with a stable spread of 20 % about 5 days in 14 were under it (residue row
+         2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
          the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
@@ -1670,10 +1718,8 @@
          its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
          "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,
          null exactly when the debt refuses. */
-      const ari14 = _dayWindow(arr, i, 14, _hasAri)
-        .map((x) => x.d_ari)
-        .filter((v) => Number.isFinite(v));
-      r.d_recovery_debt = ari14.length ? ari14.filter((v) => v < 0.9).length : NaN;
+      const ari14 = _dayWindow(arr, i, 14, _hasAri).filter((x) => Number.isFinite(x.d_ari));
+      r.d_recovery_debt = ari14.length ? ari14.filter((x) => x.d_ari_line === 'low').length : NaN;
       r.d_recovery_debt_n = ari14.length ? ari14.length : null;
     });
   }
@@ -2226,6 +2272,10 @@
              of the record the upstream's artefact gate kept. Both ride on every measurement, null
              when there is nothing to state, so an absent key is never read as a clean one. */
           pnn50Reason: typeof r._pnn50Reason === 'string' && r._pnn50Reason ? r._pnn50Reason : null,
+          /* Why the row holds no vendor score (HRV_SCORE_REASONS). `composites` leaves an absent score out,
+             so without this key a refused score and a file with no score column read the same. A row that
+             holds a score has no reason, and a row that never had one gives null. */
+          scoreReason: r._hrv == null && typeof r._scoreReason === 'string' && r._scoreReason ? r._scoreReason : null,
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key

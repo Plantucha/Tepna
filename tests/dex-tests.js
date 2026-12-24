@@ -69367,8 +69367,30 @@
       T.ok('the realm exposes decorate + MAP', !!(r.H && typeof r.H.decorate === 'function' && r.H.MAP), r.H ? 'api present' : 'no HrvChartBadges');
       if (!r.H) return;
       /* ∅ THE DEFECT. The overview twin of a graded card was graded by nothing and said nothing. */
-      T.eq('∅ · ch_ov_dfa2 is graded', r.H.MAP.ch_ov_dfa2, 'heuristic');
-      T.eq('∅ · …the same tier as its twin ch_ov_dfa', r.H.MAP.ch_ov_dfa2, r.H.MAP.ch_ov_dfa);
+      /* A CANVAS WITH NO WRITER IS AN EMPTY CARD. The page carried a second DFA card whose canvas no
+         code drew, under a disc and a caption. Each canvas of the page must have a call that draws it. */
+      var page = (env.srcHtml || {})['HRVDex.src.html'] || '';
+      var code = ['hrvdex-render.js', 'hrvdex-app.js', 'hrvdex-profile.js']
+        .map(function (f) {
+          return (env.sources || {})[f] || '';
+        })
+        .join('\n');
+      if (!page || !code.trim()) T.skip('HRVDex canvas writers · page or render source unavailable');
+      else {
+        var canvasIds = function (html) {
+          return (html.match(/<canvas\b[^>]*>/g) || []).map(function (tag) {
+            return (/\bid="([^"]+)"/.exec(tag) || [])[1] || '(no id)';
+          });
+        };
+        var unwritten = function (html) {
+          return canvasIds(html).filter(function (id) {
+            return !new RegExp('(?:mkChart|barChart|drawSimpleLine|getElementById)\\(\\s*[\'"]' + id.replace(/[^\w-]/g, '\\$&') + '[\'"]').test(code);
+          });
+        };
+        T.ok('the page has canvases to examine', canvasIds(page).length > 50, String(canvasIds(page).length));
+        T.eq('∅ · each canvas of the page has a writer in the code', unwritten(page).join(', '), '');
+        T.eq('plant · a canvas with no writer is named', unwritten(page + '<canvas id="ch_ov_dfa2"></canvas>').join(', '), 'ch_ov_dfa2');
+      }
       /* The intentional exclusions are a DECLARATION now, not a silence. */
       var U = r.H.UNGRADED || {};
       T.ok('UNGRADED declares the four explorers', !!(U.ch_corr && U.ch_hist && U.ch_weekday && U.corrHeatmap), Object.keys(U).join(', '));
@@ -70453,7 +70475,7 @@
       T.ok('the Low Energy alert guards a null energy with Number.isFinite', /Number\.isFinite\(\s*r\._energy\s*\)\s*&&\s*r\._energy\s*<\s*30/.test(rnd));
       T.ok('no bare `r._energy < 30` test remains (null < 30 is true)', !/if\s*\(\s*r\._energy\s*<\s*30/.test(rnd));
       T.ok('the recovery-debt chart no longer replaces an absent value with 0', !/d_recovery_debt\s*\|\|\s*0/.test(rnd));
-      // Behaviour: run the colour helper itself. A real 0 is green; null, undefined and NaN take no colour.
+      // Behaviour: run the colour helper itself. A real 0 is neutral; null, undefined and NaN take no colour.
       var m = rnd.match(/function debtColor\(v, a\) \{[\s\S]*?\n\}/);
       T.ok('debtColor helper present', !!m);
       if (!m) return;
@@ -70467,7 +70489,7 @@
       T.ok('ANTI-VACUITY · the band table and the fill helper are visible', bandFrom > 0 && bandTo > bandFrom && !!fillFn);
       if (!(bandFrom > 0 && bandTo > bandFrom && fillFn)) return;
       var debtColor = new Function('rgba', rnd.slice(bandFrom, bandTo) + fillFn[0] + m[0] + '; return debtColor;')(rgba);
-      T.eq('a real debt of 0 is green', debtColor(0, 1), 'green:1');
+      T.eq('a real debt of 0 takes the neutral colour', debtColor(0, 1), 'blue:1');
       T.eq('a debt of 7 is red', debtColor(7, 1), 'red:1');
       T.eq('a null debt takes no colour', debtColor(null, 1), 'rgba(0,0,0,0)');
       T.eq('an undefined debt takes no colour', debtColor(undefined, 1), 'rgba(0,0,0,0)');
@@ -77667,6 +77689,73 @@
       T.eq('a stored row with other values stays (control)', JSON.stringify([other.length, other[0]._hrv]), '[2,71]');
       T.eq('a vendor row never takes the place of a stored row (control)', JSON.stringify(B._hrvMergeRows([old()], [Object.assign(old(), { _stress: 9 })])), '{"added":1,"dup":0,"replaced":0}');
 
+      /* Residue rows of 2026-12-23: an absent value is not an equal value, and the order of a pair does not matter. */
+      var merged = function (stored, add) {
+        var out = B._hrvMergeRows(stored, add);
+        return JSON.stringify([out.added, out.dup, out.replaced, stored.map((r) => [r._upNode, r._hrv, r._stress])]);
+      };
+      var SHORT = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score,Recording mode,Duration min\n';
+      var short = function (cells, score, mode) {
+        return parse(SHORT + '2026-06-22,07:00:00,' + cells + ',' + score + ',' + mode + '\n');
+      };
+      var pulse = function (cells) {
+        return short(cells, 71, 'short,5');
+      };
+      var welltory = function (cells) {
+        return short(cells, 70, ',');
+      };
+      var BOTH = '[1,0,0,[[null,70,null],["PulseDex",null,null]]]',
+        BOTH2 = '[1,0,0,[["PulseDex",null,null],[null,70,null]]]';
+      T.eq('a vendor row with one shared value keeps its score', merged(welltory(',,,41'), pulse(',,,41')), BOTH);
+      T.eq('…and with two', merged(welltory(',,52,41'), pulse(',,52,41')), BOTH);
+      T.eq('…and it is added when it comes second', merged(pulse(',,,41'), welltory(',,,41')), BOTH2);
+      /* A vendor row stored before the mark `_vendorRead` can be an old PulseDex row, so the old rule stays for it. */
+      var unmarked = function (cells) {
+        return welltory(cells).map((r) => Object.assign(r, { _vendorRead: null }));
+      };
+      var FULL = '58,1034,52,41',
+        PAIR = '[[null,70,null],["PulseDex",null,null]]',
+        ONE = '[["PulseDex",null,null]]';
+      T.eq('three shared values show a twin', merged(unmarked('58,,52,41'), pulse('58,,52,41')), '[0,0,1,' + ONE + ']');
+      T.eq('…in the other order too', merged(pulse('58,,52,41'), unmarked('58,,52,41')), '[0,1,0,' + ONE + ']');
+      T.eq('…and with a stress in the vendor row', merged(parse(HEAD + PROW), [old()]), '[0,1,0,' + ONE + ']');
+      T.eq('a twin with no rMSSD is a twin', merged(unmarked('58,1034,52,'), pulse('58,1034,52,')), '[0,0,1,' + ONE + ']');
+      T.eq('a log that holds its row twice replaces one time', merged(unmarked(FULL), pulse(FULL).concat(pulse(FULL))), '[0,1,1,' + ONE + ']');
+      T.eq('a short vendor file imported again adds nothing', merged(welltory(',,,41'), welltory(',,,41')), '[0,1,0,[[null,70,null]]]');
+      T.eq('a short PulseDex log imported again adds nothing', merged(pulse(',,,41'), pulse(',,,41')), '[0,1,0,' + ONE + ']');
+      var unnamed = function (r) {
+        return [B._rowFromSeed(Object.assign(B._seedFromRow(r), { _upNode: null, _upReason: null }))];
+      };
+      T.eq('a short stored row that names no source is not doubled', merged(unnamed(pulse(',,,41')[0]), pulse(',,,41')), '[0,1,0,[[null,null,null]]]');
+      T.eq('…nor in the other order', merged(pulse(',,,41'), unnamed(pulse(',,,41')[0])), '[0,1,0,' + ONE + ']');
+
+      /* The mark: a vendor row that this build read keeps its score beside each node row (row
+         2026-12-23-a-pulsedex-import-can-replace-a-real-vendor-row). */
+      var viaStore = function (list) {
+        return list.map((r) => B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r)))));
+      };
+      T.eq(
+        'the mark: a scored vendor row has it, and a PulseDex row and a row with no score do not',
+        JSON.stringify([welltory(FULL)[0]._vendorRead, pulse(FULL)[0]._vendorRead, short(FULL, '', ',')[0]._vendorRead]),
+        '[true,null,null]'
+      );
+      T.eq('a pair in one import keeps the vendor score', merged([], welltory(FULL).concat(pulse(FULL))), '[2,0,0,' + PAIR + ']');
+      T.eq('…in the other order too', merged([], pulse(FULL).concat(welltory(FULL))), '[2,0,0,[["PulseDex",null,null],[null,70,null]]]');
+      T.eq('…and when the log comes after the store', merged(viaStore(welltory(FULL)), pulse(FULL)), '[1,0,0,' + PAIR + ']');
+      T.eq('…and when the vendor file comes after the store', merged(viaStore(pulse(FULL)), welltory(FULL)), '[1,0,0,[["PulseDex",null,null],[null,70,null]]]');
+      var both = viaStore(welltory(FULL).concat(pulse(FULL)));
+      T.eq('a later import of the log alone changes nothing', merged(both.slice(), pulse(FULL)), '[0,1,0,' + PAIR + ']');
+      T.eq('…nor does an import of the two files', merged(both.slice(), welltory(FULL).concat(pulse(FULL))), '[0,2,0,' + PAIR + ']');
+      T.eq('the vendor file gives the mark to its row in an old store', merged(unmarked(FULL), welltory(FULL).concat(pulse(FULL))), '[1,1,0,' + PAIR + ']');
+      var otherScore = unmarked(FULL);
+      otherScore[0]._hrv = 71;
+      B._hrvMergeRows(otherScore, welltory(FULL));
+      T.eq('…and gives none to a stored row with another score', otherScore[0]._vendorRead, null);
+      T.eq('a vendor row with no score is still a twin', merged(short(FULL, '', ','), pulse(FULL)), '[0,0,1,' + ONE + ']');
+      var ecg = [Object.assign(unmarked(FULL)[0], { _upNode: 'ECGDex', _hrv: null, _stress: 9 })];
+      T.eq('a row of another node takes no vendor row away (control)', merged(ecg.slice(), unmarked(FULL)), '[1,0,0,[["ECGDex",null,9],[null,70,null]]]');
+      T.eq('…and is not a twin when it comes second (control)', merged(unmarked(FULL), ecg), '[1,0,0,[[null,70,null],["ECGDex",null,9]]]');
+
       /* #20370 S2: the export writes the tier of the registry beside the vendor scores. */
       if (R && R.REGISTRY && typeof B.hrvBuildNodeExport === 'function') {
         var comps = B.hrvBuildNodeExport(parse(HEAD + VROW), {}).measurements[0].composites;
@@ -77674,6 +77763,36 @@
           T.eq('the export gives ' + k + ' the tier of the registry', [comps[k] > 0, comps.meta.tier].join('|'), 'true|' + R.REGISTRY[k].evidence);
         });
       } else T.skip('HrvRegistry and the export builder available', 'one of the two is not wired into this lane');
+
+      /* THE EXPORT SAYS WHY A ROW HOLDS NO SCORE (board #21601 A2). `composites` leaves an absent score
+         out, so a refused score and a file with no score read the same. */
+      if (typeof B.hrvBuildNodeExport === 'function') {
+        var exportOf = function (rows) {
+          return B.hrvBuildNodeExport(rows, {}).measurements.map(function (m) {
+            return [Object.prototype.hasOwnProperty.call(m, 'scoreReason'), m.scoreReason, m.composites ? m.composites.hrvScore == null : true];
+          });
+        };
+        var REFUSED = [true, 'score-source-not-vendor', true];
+        T.eq('export · a PulseDex row names the refusal, and the vendor row states none', JSON.stringify(exportOf(parse(HEAD + PROW + VROW))), JSON.stringify([[true, null, false], REFUSED]));
+        T.eq('export · a row with no score in its file gives null, never a refusal', JSON.stringify(exportOf(parse(HEAD + VROW.replace(',55,', ',,')))), JSON.stringify([[true, null, true]]));
+        T.eq('export · a PulseDex row that held no score gives null too', JSON.stringify(exportOf(parse(HEAD + PROW.replace(',71,', ',,')))), JSON.stringify([[true, null, true]]));
+        T.eq(
+          'export · the reason survives the store',
+          JSON.stringify(
+            exportOf(
+              parse(HEAD + PROW).map(function (r) {
+                return B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r))));
+              })
+            )
+          ),
+          JSON.stringify([REFUSED])
+        );
+        T.eq(
+          'export · a standing score carries no old reason',
+          JSON.stringify(exportOf([Object.assign(parse(HEAD + VROW)[0], { _scoreReason: 'score-source-not-vendor' })])),
+          JSON.stringify([[true, null, false]])
+        );
+      } else T.ok('export · the builder is there, so the score reason legs ran', false, 'hrvBuildNodeExport is missing');
 
       /* The cross-night change, on both arms: the shared envelope and the legacy shape. */
       var xsrc = (env.sources || {})['hrvdex-cross.js'] || '',
@@ -91706,6 +91825,57 @@
 
     /* Row 2026-12-23-hrvdex-three-columns-hold-one-number. A correlation between two columns that share
        an input is arithmetic. The page says which ones do; these legs hold the sentences to the code. */
+    /* Tern #23118 — the registry direction and the band table are two statements of one fact. */
+    group('HRVDex · the registry direction of a metric agrees with its band', 'hrvdex-registry · hrvdex-render · metric-registry', function (T) {
+      var rnd = (env.sources || {})['hrvdex-render.js'] || '';
+      var regSrc = (env.sources || {})['hrvdex-registry.js'] || '';
+      var spine = (env.sources || {})['metric-registry.js'] || '';
+      var bandSrc = /\nconst HRV_BANDS = \{[\s\S]*?\n\};/.exec(rnd);
+      if (!bandSrc || !regSrc || !spine) {
+        T.skip('band table and registry source', 'hrvdex-render.js, hrvdex-registry.js and metric-registry.js in env.sources');
+        return;
+      }
+      var bands = new Function(bandSrc[0] + '\nreturn HRV_BANDS;')();
+      var win = {};
+      new Function('window', 'globalThis', spine + '\n;' + regSrc)(win, win);
+      var R = win.HRV_REGISTRY || (win.HrvRegistry && win.HrvRegistry.REGISTRY) || {};
+      var snake = function (id) {
+        return id.replace(/[A-Z]/g, function (c) {
+          return '_' + c.toLowerCase();
+        });
+      };
+      var byKey = {};
+      Object.keys(R).forEach(function (id) {
+        [R[id].rendersAs, 'd_' + snake(id), '_' + snake(id), 'd_' + id.toLowerCase(), '_' + id.toLowerCase()].forEach(function (k) {
+          if (k && !byKey[k]) byKey[k] = id;
+        });
+      });
+      byKey._hr = 'hrRest';
+      var read = 0,
+        wrong = [],
+        noEntry = [];
+      Object.keys(bands).forEach(function (k) {
+        if (bands[k].dir !== 'up' && bands[k].dir !== 'down') return;
+        var id = byKey[k];
+        if (!id) {
+          noEntry.push(k);
+          return;
+        }
+        read++;
+        if (R[id].goodDirection !== bands[k].dir) wrong.push(id + ' registry ' + R[id].goodDirection + ', band ' + bands[k].dir);
+      });
+      T.ok('the test reads most of the bands', read >= 20, read + ' read; no entry: ' + noEntry.join(' '));
+      T.eq('no metric has a registry direction that its band contradicts', wrong, []);
+      T.eq('the DFA proxy falls when SD1/SD2 rises, so the two directions differ', [R.dfaAlpha1.goodDirection, R.sd1sd2.goodDirection], ['down', 'up']);
+    });
+    group('SD1/SD2 has one grade in the four nodes that surface it', 'hrvdex-registry · pulsedex-registry · ecgdex-registry · ppgdex-registry', function (T) {
+      ['hrvdex', 'pulsedex', 'ecgdex', 'ppgdex'].forEach(function (n) {
+        var s = (env.sources || {})[n + '-registry.js'] || '';
+        var e = /\bsd1sd2: \{([\s\S]*?)\}/.exec(s);
+        var g = e && /evidence: '(\w+)'/.exec(e[1]);
+        T.eq(n + ' grades SD1/SD2 as emerging', g && g[1], 'emerging');
+      });
+    });
     group('HRVDex · the correlation surfaces name the metrics that share an input (HQ-2)', 'hrvdex-dsp · hrvdex-render · HRVDex.src.html', function (T) {
       var H = env.HRVDex;
       var html = (env.srcHtml || {})['HRVDex.src.html'] || '',
@@ -93828,6 +93998,23 @@
       D.computeDerived(low);
       T.ok('control: day 5 ARI is under 0.9', low[5].d_ari < 0.9, String(low[5].d_ari));
       T.eq('control: day 5 counts one debt day', low[5].d_recovery_debt, 1);
+      /* The debt reads the person's own low line, not a fixed 0.9 (row
+         2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
+      var debtOf = function (vals) {
+        var a = vals.map(function (v, d) {
+          return mk(d, v);
+        });
+        D.computeDerived(a);
+        return a[a.length - 1];
+      };
+      var wide = debtOf([40, 50, 60, 41]);
+      T.ok('control: an index of 0.82 in a wide baseline is under 0.9', wide.d_ari < 0.9, String(wide.d_ari));
+      T.eq('…and it is a normal day, so it adds no debt', wide.d_recovery_debt + '/' + wide.d_recovery_debt_n, '0/1');
+      var narrow = debtOf([48, 50, 52, 41]);
+      T.eq('the same index under a narrow baseline is a debt day', narrow.d_recovery_debt + '/' + narrow.d_recovery_debt_n, '1/1');
+      T.eq('a high day is not a debt day', debtOf([48, 50, 52, 58]).d_recovery_debt, 0);
+      var twoLow = debtOf([48, 50, 52, 50, 49, 51, 30, 50, 29]);
+      T.eq('two low days in the window are a debt of 2, over each measured day', twoLow.d_recovery_debt + '/' + twoLow.d_recovery_debt_n, '2/6');
     });
 
     group('HRVDex helper floor — 13 + 2 drafts adopted: numeric honesty, persistence guards, the clock pad (mutation-derived)', 'hrvdex-dsp · known-answer · mutation-pinned', function (T) {
@@ -148908,7 +149095,7 @@
       T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
       T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
       T.ok('…and the column census with it', /if\s*\(opts\.replace\)\s*\{[^{}]*\{[^{}]*\};\s*columnsAcc\s*=\s*\{ files: 0, columns: \{\} \}/.test(s));
-      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /new Set\(rows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
+      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /_hrvSig\(x\) !== sig/.test(s) && /group\.find\(isDup\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
 
@@ -187282,6 +187469,13 @@
                   .join(' | ')
               : 'NO TABLE';
           };
+          /* A slow fall lowers the baseline too, so a low debt shows no recovery and takes no green (Tern #23407). */
+          T.eq(
+            'recovery debt 0, 2, 3, 6, 7: the chip, the tile and the table share one grade, and none is good',
+            H.run("[0, 2, 3, 6, 7].map((v) => [hrvChip('d_recovery_debt', v), hrvTone('d_recovery_debt', v), hrvPill('d_recovery_debt')(v)].join('/')).join(' ')"),
+            'neutral/neutral/ neutral/neutral/ warn/warn/yellow warn/warn/yellow bad/bad/red'
+          );
+          T.eq('…and its chart bars take the same bands', H.run("[2, 3, 7].map((v) => debtColor(v, 1) === rgba({ 2: 'blue', 3: 'yellow', 7: 'red' }[v], 1)).join(' ')"), 'true true true');
           var B = JSON.parse(H.run('JSON.stringify(HRV_BANDS)'));
           var mn = function (v) {
             return String(v).replace('-', '−');
@@ -187736,7 +187930,7 @@
           );
           S7.run('renderKPIs(allRows)');
           var debtN = debt[4].d_recovery_debt_n;
-          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('ARI<0.9 days/14d · n=' + debtN + '<') >= 0, String(debtN));
+          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('low Recov Index days/14d · n=' + debtN + '<') >= 0, String(debtN));
 
           /* Item 9: each named weekday carries its own count. 2026-06-01 is a Monday. */
           s7load(
@@ -192039,7 +192233,14 @@
             return new Date(Date.UTC(y, m - 1, d));
           };
           var two = span([{ _date: D(2026, 6, 10) }, { _date: D(2026, 7, 5) }]);
-          T.eq('346 · two dated rows span the real number of days', two.days, 25);
+          T.eq('346 · two dated rows span the calendar days, both ends counted', two.days, 26);
+          var at = function (ms) {
+            return { _date: new Date(ms), _tMs: ms };
+          };
+          var late = Date.UTC(2026, 5, 10, 21),
+            early = Date.UTC(2026, 5, 12, 6);
+          T.eq('346 · …as the export and the banner of the store count them', span([at(late), at(early)]).days, env.HRVDex._bare._calendarSpanDays(late, early));
+          T.eq('346 · two rows of one day give one day', span([at(early), at(early + 3600000)]).days, 1);
           T.eq('346 · …and the span names the rows it read', two.dated, 2);
           /* THE DEFECT. The old line filtered with `!isNaN(d)`, and `isNaN(null)` is FALSE, so a row
            carrying no date passed, `getTime` was never asked, and the sort put the row first —
@@ -192054,7 +192255,7 @@
           T.eq('346 · an unmeasurable span says so in words', phrase(3, { days: null, dated: 1 }), '3 measurements over an unrecorded span');
           T.eq('346 · reduced coverage ANNOTATES (owner ruling 2026-09-17)', phrase(3, { days: 4, dated: 2 }), '3 measurements over 4 days (span over 2 dated)');
           T.eq('346 · control · full coverage adds no clause', phrase(3, { days: 4, dated: 3 }), '3 measurements over 4 days');
-          T.eq('346 · control · a measured zero reads as one day, never as unrecorded', phrase(2, { days: 0, dated: 2 }), '2 measurements within one day');
+          T.eq('346 · control · one calendar day reads as one day, never as unrecorded', phrase(2, { days: 1, dated: 2 }), '2 measurements within one day');
         }
 
         // ── 348 (OxyDex) · the auto-detect pills ────────────────────────────────────────────────
