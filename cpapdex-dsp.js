@@ -4382,7 +4382,9 @@
     });
     if (!meas.length) return _ccNone(cover[0].reason || 'offset-absent', cover[0]);
     /* Two companions with an offset over one session would be two answers to one question. The windows
-       are ±6 h around starts a day apart, so this does not occur on the box; if it does, refuse. */
+       open 6 h before the first start of a night. They close 6 h after its last start, or 1 h after its
+       last end where that is later (`_window_end`, capture-host/cpap_clock_companion.py). A long
+       session can thus reach the window of the next night; where both hold the start, refuse. */
     if (meas.length > 1) return _ccNone('companions-overlap', meas[0]);
     var c = meas[0];
     /* CZJ-1 · a measured offset without ONE box zone cannot be placed, and the refusal travels under
