@@ -6355,9 +6355,11 @@
          So each axis keeps its own slow baseline, and the dynamic part is the size of the three-axis
          difference from it. A shake along gravity reads the same as before.
          This is the candidate that Swift read on three still nights before it went in the node (#20605,
-         word KEEPS in #20699): `motionRejectedPct` moved by at most 1.0 point on each night. That test
-         bounds no other output. The motion index of an epoch and the confidence of a beat also move,
-         because sensor noise on three axes now adds where one size difference cancelled part of it. */
+         word KEEPS in #20699): on each night `motionRejectedPct` stayed inside the line that the test set
+         before the read. That test bounds no other output. The motion index of an epoch and the
+         confidence of a beat also move, because sensor noise on three axes now adds where one size
+         difference cancelled part of it. So `hfRobustLowMotion` (epoch motion ≤ `MOT_STRICT`) closes at
+         a lower noise on a still wrist; the limit is unchanged (Tern #22941, LOG low). */
       const _bx = movavg(Float32Array.from(accRows.map((r) => r.x)), w),
         _by = movavg(Float32Array.from(accRows.map((r) => r.y)), w),
         _bz = movavg(Float32Array.from(accRows.map((r) => r.z)), w);
@@ -6374,7 +6376,7 @@
       accMag = accRows.map((r, i) => ({ s: _blank.length && _inBlank(r.tMs) ? null : relSecOf(r, _accBaseMs), v: Math.hypot(r.x - _bx[i], r.y - _by[i], r.z - _bz[i]) }));
     }
     /* ── THE GYRO'S ZERO-RATE BIAS IS NOT MOTION ──────────────────────────────────────────────────
-       ACC is de-gravitated three lines up — `|mag - movavg(mag, ~1s)|` — because a raw accelerometer
+       ACC is de-gravitated above — `‖a − movavg(a, ~1s)‖`, each axis against its own baseline — because a raw accelerometer
        magnitude is dominated by a constant it must not be credited for. The gyroscope had no such
        treatment and has exactly the same problem: a MEMS gyro at rest does not read zero.
 
