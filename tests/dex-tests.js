@@ -22696,6 +22696,19 @@
         un ? JSON.stringify(un.sigma2) : 'none in 399 draws'
       );
 
+      // a culprit so loud that BOTH other corners land at σ ≈ 0: they share equally, the culprit gets the floor share
+      var both = null;
+      for (var b = 1; b <= 20 && !both; b++) {
+        var sB = night(gen(b), 96, [1, 1, 100], 0),
+          rB = K.threeCorneredHat(sB[0], sB[1], sB[2], { labels: L });
+        if (rB.ok && rB.culprit === 'C' && rB.unresolved.length === 2) both = rB;
+      }
+      T.eq(
+        'a culprit with two unresolved corners · the two share equally and the culprit gets 1/26',
+        both && [both.unresolved.slice().sort().join(), +both.weights.A.toFixed(6), +both.weights.B.toFixed(6), +both.weights.C.toFixed(6)],
+        ['A,B', +(12.5 / 26).toFixed(6), +(12.5 / 26).toFixed(6), +(1 / 26).toFixed(6)]
+      );
+
       var R = env.IntegratorRender;
       if (R && R.tchNote && R.tchBars) {
         T.ok(
@@ -29910,7 +29923,7 @@
       T.eq('rec.rtcOffsetS is carried off the export', rec.rtcOffsetS, -1.8);
       T.eq('rec.timingSource is carried off the export', rec.timingSource, 'device+host-verified');
       T.eq('rec.rtcVerifiedAtMs is carried off the export', rec.rtcVerifiedAtMs, t0 - 1800000);
-      T.eq('rec.rtcResetSuspect defaults to false when absent', rec.rtcResetSuspect, false);
+      T.eq('an absent rec.rtcResetSuspect is false beside a verified read: the reset test ran first', rec.rtcResetSuspect, false);
       /* A small `|rtcOffsetS|` (below the default 120 s tolerance) MUST NOT emit a finding —
          a clock 1.8 s off the host is not a claim of skew, just a bookkeeping number. */
       var skClean = det([rec]);
@@ -111135,8 +111148,19 @@
       T.eq(
         'the reason that OxyDex writes today crosses with its null count',
         say(recsOf(exp('OxyDex', { validity: { seams: null, seamsReason: 'no-seam-sidecar' } }, one))[0]),
-        JSON.stringify([null, null, null, false, null, 'no-seam-sidecar'])
+        JSON.stringify([null, null, null, null, null, 'no-seam-sidecar'])
       );
+      // an absent reset field is null (nobody looked), unless a verified read proves that the reset test ran
+      var reset = function (rec) {
+        return ['OxyDex', 'PulseDex'].map(function (n) {
+          return recsOf(exp(n, rec, n === 'OxyDex' ? one : null))[0].rtcResetSuspect;
+        });
+      };
+      T.eq('an absent reset field with no verified read is null, not false', reset({}), [null, null]);
+      T.eq('…and an offset with no verified read does not make it false', reset({ rtcOffsetS: 1 }), [null, null]);
+      T.eq('an absent reset field beside a verified read is false', reset({ rtcVerifiedAtMs: t0 }), [false, false]);
+      T.eq('a declared false stays false', reset({ rtcResetSuspect: false }), [false, false]);
+      T.eq('CONTROL · a declared true stays true beside a verified read', reset({ rtcResetSuspect: true, rtcVerifiedAtMs: t0 }), [true, true]);
       T.eq('an export with no validity block says so', recsOf(exp('OxyDex', {}, one))[0].seamsReason, 'upstream-emitted-no-validity');
 
       // the consumer: a declared reset takes the ring out of the clock fit, and a declared offset is a finding
@@ -111147,6 +111171,7 @@
         };
         return JSON.stringify([sk.vetoes.map(src), sk.findings.map(src)]);
       };
+      T.eq('a reset field that nobody declared vetoes nothing', JSON.parse(sources({}))[0], []);
       T.eq('a declared reset vetoes the ring', sources({ rtcResetSuspect: true }), '[["OxyDex:rtc-reset-suspect"],[]]');
       T.eq('a recorded seam vetoes the ring', sources({ validity: { seams: 1, seamsReason: null } }), '[["OxyDex:clock-seam"],[]]');
       T.eq('a declared offset is a finding', sources({ timingSource: 'device+host-verified', rtcOffsetS: 600 }), '[[],["OxyDex:rtc-readback"]]');
