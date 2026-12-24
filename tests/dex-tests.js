@@ -78689,7 +78689,11 @@
         T.ok('ANTI-VACUITY · the envelope seeds a row', !!gone && gone._rmssd === 44, JSON.stringify(gone && gone._rmssd));
         T.eq('HRVDex reads the absent key as null, never 0', gone && gone._hrv, null);
         T.eq('…and an envelope with no personalization block reads null too', (envOf(null) || {})._hrv, null);
-        T.eq('CONTROL · an old export that holds the key still seeds its value', (envOf({ ansReadinessScore: 68 }) || {})._hrv, 68);
+        /* HRVDex on main (#8632) takes no score from an envelope: the scale is not the vendor's. An old
+           export that holds the key seeds null and names that reason; an absent key names none. */
+        var old = envOf({ ansReadinessScore: 68 }) || {};
+        T.eq('CONTROL · an old export that holds the key seeds null and names the reason (#8632)', JSON.stringify([old._hrv, old._scoreReason]), '[null,"score-source-not-vendor"]');
+        T.eq('…and the absent key names no reason', gone && gone._scoreReason, null);
       }
       var dsp = (env.sources && env.sources['ppgdex-dsp.js']) || '';
       T.ok('the DSP source is readable', dsp.length > 2000, String(dsp.length));
