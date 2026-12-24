@@ -183,7 +183,7 @@
       evidence: 'validated',
       cite: 'Poincaré SD2 = √(2·SDNN² − SD1²) — long-axis dispersion; base: the whole cleaned record, artifact beats replaced in place (export field sd2Base)'
     },
-    sd1sd2: { label: 'SD1/SD2', unit: '', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1/SD2 ratio — short/long balance' },
+    sd1sd2: { label: 'SD1/SD2', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Poincaré SD1/SD2 ratio — short/long balance' },
     ellArea: { label: 'Ellipse Area', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'π·SD1·SD2 — Poincaré complexity proxy' },
     si: { label: 'Baevsky SI', unit: '', goodDirection: 'down', depth: 'advanced', evidence: 'validated', cite: 'Baevsky stress index — established autonomic-load index' },
 

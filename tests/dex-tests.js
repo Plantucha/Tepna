@@ -3669,8 +3669,10 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "";\n' +
-        ['activeModel', 'takeModel', 'rescore', 'nightStatus', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
+        ['activeModel', 'takeModel', 'rescore', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'showFrame', '_sqObject', '_sqSet', 'renderSqTable', 'setExportReady', 'setStatus']
+          .map(sl)
+          .join('\n') +
         '\nreturn {ingest:ingestFiles,show:showFrame,sq:renderSqTable,builtin:function(b){BUILTIN_NET=b;}};';
       function mk(texts, computeFn) {
         var st = { els: {}, computed: [], bufRead: [], statuses: [] };
@@ -25618,6 +25620,133 @@
          else |uy| ≥ 0.55 → Upright (uy>0) / Head-down (uy<0)
          else → Left side (ux>0) / Right side
        Chest-strap convention: +z anterior, so lying face-up puts gravity on +z. */
+    group('ECGDex beat typing — the rhythm of a PVC does not refuse the PVC, and an unmatched false peak stays refused (synthetic)', 'ecgdex-morph · ecgdex-dsp · sqi type floor', function (T) {
+      /* Row 2026-12-20-ecgdex-types-a-real-pvc-as-a-pac, step 1 (Tern #20391 part 8, #22957). `computeSQI`
+         scores a beat with `rrPlaus`, which compares its interval with the two beside it. A PVC makes a short
+         interval and a pause, so the beat after it sat at the type floor of 0.55 and the second pass of
+         `classifyBeats` turned the PVC into 'U'. `sqiType` drops that term for a matched beat with a
+         plausible interval only. A made-up ECG at 130 Hz: a beat each 800 ms, a wide inverted PVC at 0.65
+         of the interval in each 10 beats, a pause of 1.35 after it, and uniform noise of ±225 counts. */
+      var D = env.ECGDSP,
+        M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
+      if (!D || typeof D.computeSQI !== 'function' || typeof D.bandpass !== 'function' || !M || typeof M.classifyBeats !== 'function') {
+        T.skip('ECGDSP.computeSQI + ECGMorph.classifyBeats exposed', 'ECGDex not co-loaded in this runner');
+        return;
+      }
+      var FS = 130;
+      function make(noise, falseAfterMs) {
+        var peaks = [],
+          isP = [],
+          t = 3 * FS,
+          L = 800;
+        for (var k = 0; k < 160; k++) {
+          var p = !falseAfterMs && k % 10 === 5;
+          var ms = p ? 0.65 * L : isP[k - 1] ? 1.35 * L : L;
+          t += (ms / 1000) * FS;
+          peaks.push(Math.round(t));
+          isP.push(p);
+        }
+        var len = peaks[peaks.length - 1] + 3 * FS,
+          x = new Int16Array(len),
+          s = 7;
+        for (var i = 0; i < len; i++) {
+          s = (s * 16807) % 2147483647;
+          x[i] = Math.round((s / 2147483647 - 0.5) * noise);
+        }
+        for (var b = 0; b < peaks.length; b++) {
+          var w = Math.round((((isP[b] ? 120 : 40) / 1000) * FS) / 2),
+            a = isP[b] ? -1400 : 1000;
+          for (var j = -3 * w; j <= 3 * w; j++) if (peaks[b] + j >= 0 && peaks[b] + j < len) x[peaks[b] + j] += Math.round(a * Math.exp(-0.5 * (j / w) * (j / w)));
+        }
+        var all = peaks.slice(),
+          fake = [];
+        if (falseAfterMs)
+          for (var f = 15; f < 160; f += 15) {
+            var at = peaks[f] + Math.round((falseAfterMs / 1000) * FS);
+            for (var d = -2; d <= 2; d++) x[at + d] += Math.round(700 * (1 - Math.abs(d) / 3));
+            fake.push(at);
+          }
+        all = all.concat(fake).sort(function (u, v) {
+          return u - v;
+        });
+        var times = all.map(function (q) {
+          return q / FS;
+        });
+        var q = D.computeSQI(x, FS, Int32Array.from(all), Float64Array.from(times), Int32Array.from(peaks));
+        var pvc = all.map(function (q2) {
+          var ix = peaks.indexOf(q2);
+          return ix >= 0 && isP[ix];
+        });
+        var isFake = all.map(function (q2) {
+          return fake.indexOf(q2) >= 0;
+        });
+        return { x: x, bp: D.bandpass(x, FS), all: all, q: q, pvc: pvc, fake: isFake };
+      }
+      function types(m, withType) {
+        return M.classifyBeats(m.x, m.bp, FS, m.all, Array.from(m.q.rr), m.q.sqi, undefined, 30, withType ? m.q.sqiType : undefined).types;
+      }
+      function count(ty, pick) {
+        var o = { V: 0, S: 0, N: 0, U: 0 };
+        for (var k = 2; k < ty.length - 2; k++) if (pick(k)) o[ty[k]]++;
+        return o;
+      }
+      var m = make(450, 0);
+      var isNormal = function (k) {
+        return !m.pvc[k] && !m.pvc[k - 1] && !m.pvc[k + 1];
+      };
+      var before = count(types(m, false), function (k) {
+        return m.pvc[k];
+      });
+      var after = count(types(m, true), function (k) {
+        return m.pvc[k];
+      });
+      T.eq('with sqiType all 16 PVCs read V', JSON.stringify(after), '{"V":16,"S":0,"N":0,"U":0}');
+      T.ok('without sqiType the floor still refuses PVCs by their rhythm, so the leg sees the fault (' + before.U + ' read U)', before.U > 0 && before.V + before.U === 16);
+      T.eq(
+        'the 108 normal beats read N either way',
+        JSON.stringify([count(types(m, false), isNormal), count(types(m, true), isNormal)]),
+        JSON.stringify([
+          { V: 0, S: 0, N: 108, U: 0 },
+          { V: 0, S: 0, N: 108, U: 0 }
+        ])
+      );
+      var same = true;
+      for (var k = 1; k < m.all.length; k++) {
+        var loc = (m.q.rr[k - 1] + m.q.rr[k + 1]) / 2,
+          dev = k < m.all.length - 1 && loc ? Math.abs(m.q.rr[k] - loc) / loc : 0;
+        if ((m.q.matchB[k] !== 1 || dev <= 0.2) && m.q.sqiType[k] !== m.q.sqi[k]) same = false;
+      }
+      T.ok('sqiType equals sqi on each unmatched beat and on each beat with a steady interval', same);
+      [250, 320].forEach(function (ms) {
+        var f = make(150, ms),
+          ty = types(f, true),
+          ty0 = types(f, false),
+          nf = 0,
+          bad = [];
+        /* `sqiType` must not lift a false peak over the floor. The leg compares with the old call, not with
+           'U': at 320 ms the old sqi already puts 3 of the 10 peaks over 0.55, and they read 'S' before
+           and after this change. That fault is separate from this remedy. */
+        for (var k2 = 0; k2 < f.all.length; k2++)
+          if (f.fake[k2]) {
+            nf++;
+            if (ty[k2] !== ty0[k2] || f.q.sqiType[k2] !== f.q.sqi[k2]) bad.push(k2);
+          }
+        T.ok('a false detection ' + ms + ' ms after a beat, unseen by the second detector, keeps its sqi and its old type (' + nf + ' of them)', nf === 10 && bad.length === 0);
+        if (ms === 250)
+          T.ok(
+            'a false detection 250 ms after a beat reads U',
+            f.all.every(function (_q, k3) {
+              return !f.fake[k3] || ty[k3] === 'U';
+            })
+          );
+      });
+      T.eq('an old call with no sqiType gives the types of the sqi floor', JSON.stringify(types(m, false)), JSON.stringify(M.classifyBeats(m.x, m.bp, FS, m.all, Array.from(m.q.rr), m.q.sqi).types));
+      if (typeof M.analyze === 'function') {
+        var gap = new Uint8Array(m.all.length);
+        var an = M.analyze(m.x, m.bp, FS, m.all, Array.from(m.q.rr), m.q.sqi, gap, { sqiType: m.q.sqiType });
+        T.eq('ECGMorph.analyze passes opts.sqiType to the type floor', JSON.stringify(an.types), JSON.stringify(types(m, true)));
+      }
+    });
     group('ECGDex beat typing — ∅ a beat too noisy to classify is not a NORMAL beat', 'ecgdex-morph · absence', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.classifyBeats !== 'function') {
@@ -60099,6 +60228,245 @@
       T.ok('Clear all holds no id list of its own', !/egHypnoCard|egArchCard|egBandsCard/.test(cl), 'a hard-coded card id is back in the Clear all handler');
     });
 
+    /* THE NEWEST ACT OF THE READER WINS (Tern #23360, E1 to E4). The whole app runs here over a stub
+       page, and each file read is held until the leg ends it, so the leg chooses the order. */
+    group('EEGDex app — the newest drop owns the page, and each file left out is named', 'eegdex-app · drop-order · clear-all · ignored-files · clock-seam', function (T) {
+      var src = (env.sources || {})['eegdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('eegdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var body = src.replace(/^import .*$/gm, '');
+      function mk() {
+        var st = { shown: null, scored: null, armed: false, held: [], given: null };
+        var els = {};
+        var el = function (id) {
+          if (!els[id])
+            els[id] = {
+              style: {},
+              on: {},
+              textContent: '',
+              classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+              addEventListener: function (k, f) {
+                this.on[k] = f;
+              }
+            };
+          return els[id];
+        };
+        /* A read that waits: `then` keeps the reader, and `end(name)` hands it the content. */
+        var Held = function (run) {
+          var wait = null,
+            next = null,
+            out = {
+              then: function (fn) {
+                wait = fn;
+                return {
+                  then: function (g2) {
+                    next = g2;
+                  }
+                };
+              }
+            };
+          run(function (v) {
+            var r = wait(v);
+            if (next) next(r);
+          });
+          return out;
+        };
+        function Reader() {}
+        Reader.prototype.readAsText = Reader.prototype.readAsArrayBuffer = function (f) {
+          var me = this;
+          st.held.push({
+            name: f.name,
+            end: function () {
+              me.result = f.data;
+              me.onload();
+            }
+          });
+        };
+        new Function('EEGDSP', 'EEGUI', 'document', 'window', 'location', 'FileReader', 'Promise', body)(
+          {
+            ingestEDF: function (buf) {
+              return { ok: true, id: buf, channel: 'C4' };
+            },
+            ingestMuseRaw: function (texts) {
+              st.given = texts;
+              return { ok: true, id: texts.join('+'), channel: 'TP9', frames: { gapCount: 0, clockSeams: st.seams || [] } };
+            },
+            genOvernight: function () {
+              return { ok: true, id: 'demo', channel: 'S' };
+            },
+            compute: function (frame, o) {
+              return { id: frame.id, net: o.model ? o.model.id : null };
+            },
+            loadOwnExport: function (m) {
+              return { ok: true, id: m.id };
+            },
+            buildNodeExport: function () {
+              return { signalQuality: {} };
+            }
+          },
+          {
+            renderSummary: function (r) {
+              st.shown = r ? r.id : null;
+              st.scored = r ? r.net : null;
+            },
+            renderReview: function (r) {
+              st.shown = 'review ' + r.id;
+            },
+            clearSummary: function () {
+              st.shown = null;
+            },
+            synthNote: function () {
+              return '';
+            },
+            sqTable: function () {
+              return '';
+            }
+          },
+          { getElementById: el, readyState: 'complete', body: el('body'), addEventListener: function () {} },
+          {},
+          { hash: '' },
+          Reader,
+          Held
+        );
+        st.drop = function () {
+          el('egInput').on.change({ target: { files: Array.prototype.slice.call(arguments) } });
+        };
+        st.end = function (name) {
+          for (var i = 0; i < st.held.length; i++) {
+            if (st.held[i].name === name) {
+              st.held.splice(i, 1)[0].end();
+              return;
+            }
+          }
+          T.ok('the leg ends a read that is held · ' + name, false, 'no read of that name is held');
+        };
+        st.click = function (id) {
+          el(id).on.click();
+        };
+        st.line = function () {
+          return el('egStatus').textContent;
+        };
+        st.exportOn = function () {
+          return el('egExport').disabled === false;
+        };
+        return st;
+      }
+      var file = function (name, data) {
+        return { name: name, data: data === undefined ? name : data };
+      };
+      var net = function (name, id) {
+        return file(name, JSON.stringify({ schema: 'tepna.stage-net/1', id: id }));
+      };
+      var own = function (name, id) {
+        return file(name, JSON.stringify({ schema: { name: 'ganglior.node-export' }, id: id }));
+      };
+
+      /* E1 */
+      var s = mk();
+      s.drop(file('slow.edf'));
+      s.drop(file('fast.edf'));
+      s.end('fast.edf');
+      T.eq('CONTROL · the later drop is on the page', s.shown, 'fast.edf');
+      s.end('slow.edf');
+      T.eq('a slower, earlier drop writes nothing over a later one', s.shown, 'fast.edf');
+      T.ok('…and the line still names the later file', /^fast\.edf/.test(s.line()), s.line());
+
+      s = mk();
+      s.drop(file('a_RAW.txt'), file('b_RAW.txt'));
+      s.end('a_RAW.txt');
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      s.end('b_RAW.txt');
+      T.eq('a Muse night that was still between two parts writes nothing', s.shown, 'n.edf');
+
+      s = mk();
+      s.drop(file('bad.edf', null));
+      s.drop(file('good.edf'));
+      s.end('good.edf');
+      s.end('bad.edf');
+      T.eq('an earlier read that FAILS does not take the later night away', s.shown, 'good.edf');
+
+      /* The limit of E1: a drop of a model file alone joins the night that is still in its read. */
+      s = mk();
+      s.drop(file('n.edf'));
+      s.drop(net('m.json', 'MINE'));
+      s.end('m.json');
+      s.end('n.edf');
+      T.eq('a model file dropped later does not stop the night', s.shown, 'n.edf');
+      T.eq('…and that model scores it', s.scored, 'MINE');
+      s = mk();
+      s.drop(net('m1.json', 'OLD'));
+      s.drop(net('m2.json', 'NEW'));
+      s.end('m2.json');
+      s.end('m1.json');
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      T.eq('of two model drops the later one scores, whichever read ends last', s.scored, 'NEW');
+
+      /* An own export that arrives alone replaces the night, in the order of the drops. */
+      s = mk();
+      s.drop(file('n.edf'));
+      s.drop(own('x.json', 'E'));
+      s.end('x.json');
+      s.end('n.edf');
+      T.eq('an own export dropped later stops the older read of a night', s.shown, 'review E');
+      s = mk();
+      s.drop(own('x.json', 'E'));
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      s.end('x.json');
+      T.eq('…and an own export dropped earlier does not replace the later night', s.shown, 'n.edf');
+
+      /* E2 */
+      ['n.edf', 'n_RAW.txt', 'x.json'].forEach(function (name) {
+        var c = mk();
+        c.drop(name === 'x.json' ? own(name, 'E') : file(name));
+        c.click('egClear');
+        c.end(name);
+        T.eq('after Clear all a late read writes no night · ' + name, c.shown, null);
+        T.eq('…the line stays · ' + name, c.line(), 'Cleared.');
+        T.eq('…and the export stays off · ' + name, c.exportOn(), false);
+      });
+      s = mk();
+      s.drop(net('m.json', 'MINE'));
+      s.click('egClear');
+      s.end('m.json');
+      T.eq('after Clear all a late model file writes no line', s.line(), 'Cleared.');
+      s.drop(file('n.edf'));
+      s.end('n.edf');
+      T.eq('…and it does not score the next night', s.scored, null);
+      s = mk();
+      s.drop(file('n.edf'));
+      s.click('egDemo');
+      s.end('n.edf');
+      T.eq('a late read writes nothing over the demo', s.shown, 'demo');
+
+      /* E3 */
+      s = mk();
+      s.drop(file('n.edf'), file('a_RAW.txt'), file('a_RAWRUNS.txt'), file('a_RAWSEAMS.txt'));
+      s.end('a_RAW.txt');
+      T.ok('an EDF beside a Muse night is named', / 1 other file\(s\) ignored: n\.edf$/.test(s.line()), s.line());
+
+      /* E4 */
+      s = mk();
+      s.drop(file('a_RAW.txt', 'T1'), file('b_RAW.txt', 'T1'), file('c_RAW.txt', 'T2'));
+      s.end('a_RAW.txt');
+      s.end('b_RAW.txt');
+      s.end('c_RAW.txt');
+      T.eq('a part with the text of an earlier part leaves', s.given.join(), 'T1,T2');
+      T.ok('…and the line names it', /1 part\(s\) left out, same text as an earlier part: b_RAW\.txt/.test(s.line()), s.line());
+      T.ok('CONTROL · with no clock seam the line has no seam note', !/clock seam/.test(s.line()), s.line());
+      s = mk();
+      s.seams = [{ firstSample: 9, reason: 'clock-seam' }];
+      s.drop(file('a_RAW.txt', 'T1'), file('b_RAW.txt', 'T2'));
+      s.end('a_RAW.txt');
+      s.end('b_RAW.txt');
+      T.eq('two parts that overlap in part both stay', s.given.join(), 'T1,T2');
+      T.ok('…and the line counts the clock seam', / 1 clock seam\(s\)/.test(s.line()), s.line());
+    });
+
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
        multi-file drop is overwritten by `showFrame`'s own last write, and a dropped model's reason is
        overwritten by the render `rescore` runs after it. */
@@ -60119,8 +60487,8 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "";\n' +
-        ['activeModel', 'rescore', 'nightStatus', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = "", NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
+        ['activeModel', 'rescore', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus'].map(sl).join('\n') +
         '\nreturn {ingest:ingestFiles};';
       function mk(frame, modelWhy) {
         var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
@@ -69603,8 +69971,30 @@
       T.ok('the realm exposes decorate + MAP', !!(r.H && typeof r.H.decorate === 'function' && r.H.MAP), r.H ? 'api present' : 'no HrvChartBadges');
       if (!r.H) return;
       /* ∅ THE DEFECT. The overview twin of a graded card was graded by nothing and said nothing. */
-      T.eq('∅ · ch_ov_dfa2 is graded', r.H.MAP.ch_ov_dfa2, 'heuristic');
-      T.eq('∅ · …the same tier as its twin ch_ov_dfa', r.H.MAP.ch_ov_dfa2, r.H.MAP.ch_ov_dfa);
+      /* A CANVAS WITH NO WRITER IS AN EMPTY CARD. The page carried a second DFA card whose canvas no
+         code drew, under a disc and a caption. Each canvas of the page must have a call that draws it. */
+      var page = (env.srcHtml || {})['HRVDex.src.html'] || '';
+      var code = ['hrvdex-render.js', 'hrvdex-app.js', 'hrvdex-profile.js']
+        .map(function (f) {
+          return (env.sources || {})[f] || '';
+        })
+        .join('\n');
+      if (!page || !code.trim()) T.skip('HRVDex canvas writers · page or render source unavailable');
+      else {
+        var canvasIds = function (html) {
+          return (html.match(/<canvas\b[^>]*>/g) || []).map(function (tag) {
+            return (/\bid="([^"]+)"/.exec(tag) || [])[1] || '(no id)';
+          });
+        };
+        var unwritten = function (html) {
+          return canvasIds(html).filter(function (id) {
+            return !new RegExp('(?:mkChart|barChart|drawSimpleLine|getElementById)\\(\\s*[\'"]' + id.replace(/[^\w-]/g, '\\$&') + '[\'"]').test(code);
+          });
+        };
+        T.ok('the page has canvases to examine', canvasIds(page).length > 50, String(canvasIds(page).length));
+        T.eq('∅ · each canvas of the page has a writer in the code', unwritten(page).join(', '), '');
+        T.eq('plant · a canvas with no writer is named', unwritten(page + '<canvas id="ch_ov_dfa2"></canvas>').join(', '), 'ch_ov_dfa2');
+      }
       /* The intentional exclusions are a DECLARATION now, not a silence. */
       var U = r.H.UNGRADED || {};
       T.ok('UNGRADED declares the four explorers', !!(U.ch_corr && U.ch_hist && U.ch_weekday && U.corrHeatmap), Object.keys(U).join(', '));
@@ -70689,7 +71079,7 @@
       T.ok('the Low Energy alert guards a null energy with Number.isFinite', /Number\.isFinite\(\s*r\._energy\s*\)\s*&&\s*r\._energy\s*<\s*30/.test(rnd));
       T.ok('no bare `r._energy < 30` test remains (null < 30 is true)', !/if\s*\(\s*r\._energy\s*<\s*30/.test(rnd));
       T.ok('the recovery-debt chart no longer replaces an absent value with 0', !/d_recovery_debt\s*\|\|\s*0/.test(rnd));
-      // Behaviour: run the colour helper itself. A real 0 is green; null, undefined and NaN take no colour.
+      // Behaviour: run the colour helper itself. A real 0 is neutral; null, undefined and NaN take no colour.
       var m = rnd.match(/function debtColor\(v, a\) \{[\s\S]*?\n\}/);
       T.ok('debtColor helper present', !!m);
       if (!m) return;
@@ -70703,7 +71093,7 @@
       T.ok('ANTI-VACUITY · the band table and the fill helper are visible', bandFrom > 0 && bandTo > bandFrom && !!fillFn);
       if (!(bandFrom > 0 && bandTo > bandFrom && fillFn)) return;
       var debtColor = new Function('rgba', rnd.slice(bandFrom, bandTo) + fillFn[0] + m[0] + '; return debtColor;')(rgba);
-      T.eq('a real debt of 0 is green', debtColor(0, 1), 'green:1');
+      T.eq('a real debt of 0 takes the neutral colour', debtColor(0, 1), 'blue:1');
       T.eq('a debt of 7 is red', debtColor(7, 1), 'red:1');
       T.eq('a null debt takes no colour', debtColor(null, 1), 'rgba(0,0,0,0)');
       T.eq('an undefined debt takes no colour', debtColor(undefined, 1), 'rgba(0,0,0,0)');
@@ -77903,6 +78293,73 @@
       T.eq('a stored row with other values stays (control)', JSON.stringify([other.length, other[0]._hrv]), '[2,71]');
       T.eq('a vendor row never takes the place of a stored row (control)', JSON.stringify(B._hrvMergeRows([old()], [Object.assign(old(), { _stress: 9 })])), '{"added":1,"dup":0,"replaced":0}');
 
+      /* Residue rows of 2026-12-23: an absent value is not an equal value, and the order of a pair does not matter. */
+      var merged = function (stored, add) {
+        var out = B._hrvMergeRows(stored, add);
+        return JSON.stringify([out.added, out.dup, out.replaced, stored.map((r) => [r._upNode, r._hrv, r._stress])]);
+      };
+      var SHORT = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score,Recording mode,Duration min\n';
+      var short = function (cells, score, mode) {
+        return parse(SHORT + '2026-06-22,07:00:00,' + cells + ',' + score + ',' + mode + '\n');
+      };
+      var pulse = function (cells) {
+        return short(cells, 71, 'short,5');
+      };
+      var welltory = function (cells) {
+        return short(cells, 70, ',');
+      };
+      var BOTH = '[1,0,0,[[null,70,null],["PulseDex",null,null]]]',
+        BOTH2 = '[1,0,0,[["PulseDex",null,null],[null,70,null]]]';
+      T.eq('a vendor row with one shared value keeps its score', merged(welltory(',,,41'), pulse(',,,41')), BOTH);
+      T.eq('…and with two', merged(welltory(',,52,41'), pulse(',,52,41')), BOTH);
+      T.eq('…and it is added when it comes second', merged(pulse(',,,41'), welltory(',,,41')), BOTH2);
+      /* A vendor row stored before the mark `_vendorRead` can be an old PulseDex row, so the old rule stays for it. */
+      var unmarked = function (cells) {
+        return welltory(cells).map((r) => Object.assign(r, { _vendorRead: null }));
+      };
+      var FULL = '58,1034,52,41',
+        PAIR = '[[null,70,null],["PulseDex",null,null]]',
+        ONE = '[["PulseDex",null,null]]';
+      T.eq('three shared values show a twin', merged(unmarked('58,,52,41'), pulse('58,,52,41')), '[0,0,1,' + ONE + ']');
+      T.eq('…in the other order too', merged(pulse('58,,52,41'), unmarked('58,,52,41')), '[0,1,0,' + ONE + ']');
+      T.eq('…and with a stress in the vendor row', merged(parse(HEAD + PROW), [old()]), '[0,1,0,' + ONE + ']');
+      T.eq('a twin with no rMSSD is a twin', merged(unmarked('58,1034,52,'), pulse('58,1034,52,')), '[0,0,1,' + ONE + ']');
+      T.eq('a log that holds its row twice replaces one time', merged(unmarked(FULL), pulse(FULL).concat(pulse(FULL))), '[0,1,1,' + ONE + ']');
+      T.eq('a short vendor file imported again adds nothing', merged(welltory(',,,41'), welltory(',,,41')), '[0,1,0,[[null,70,null]]]');
+      T.eq('a short PulseDex log imported again adds nothing', merged(pulse(',,,41'), pulse(',,,41')), '[0,1,0,' + ONE + ']');
+      var unnamed = function (r) {
+        return [B._rowFromSeed(Object.assign(B._seedFromRow(r), { _upNode: null, _upReason: null }))];
+      };
+      T.eq('a short stored row that names no source is not doubled', merged(unnamed(pulse(',,,41')[0]), pulse(',,,41')), '[0,1,0,[[null,null,null]]]');
+      T.eq('…nor in the other order', merged(pulse(',,,41'), unnamed(pulse(',,,41')[0])), '[0,1,0,' + ONE + ']');
+
+      /* The mark: a vendor row that this build read keeps its score beside each node row (row
+         2026-12-23-a-pulsedex-import-can-replace-a-real-vendor-row). */
+      var viaStore = function (list) {
+        return list.map((r) => B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r)))));
+      };
+      T.eq(
+        'the mark: a scored vendor row has it, and a PulseDex row and a row with no score do not',
+        JSON.stringify([welltory(FULL)[0]._vendorRead, pulse(FULL)[0]._vendorRead, short(FULL, '', ',')[0]._vendorRead]),
+        '[true,null,null]'
+      );
+      T.eq('a pair in one import keeps the vendor score', merged([], welltory(FULL).concat(pulse(FULL))), '[2,0,0,' + PAIR + ']');
+      T.eq('…in the other order too', merged([], pulse(FULL).concat(welltory(FULL))), '[2,0,0,[["PulseDex",null,null],[null,70,null]]]');
+      T.eq('…and when the log comes after the store', merged(viaStore(welltory(FULL)), pulse(FULL)), '[1,0,0,' + PAIR + ']');
+      T.eq('…and when the vendor file comes after the store', merged(viaStore(pulse(FULL)), welltory(FULL)), '[1,0,0,[["PulseDex",null,null],[null,70,null]]]');
+      var both = viaStore(welltory(FULL).concat(pulse(FULL)));
+      T.eq('a later import of the log alone changes nothing', merged(both.slice(), pulse(FULL)), '[0,1,0,' + PAIR + ']');
+      T.eq('…nor does an import of the two files', merged(both.slice(), welltory(FULL).concat(pulse(FULL))), '[0,2,0,' + PAIR + ']');
+      T.eq('the vendor file gives the mark to its row in an old store', merged(unmarked(FULL), welltory(FULL).concat(pulse(FULL))), '[1,1,0,' + PAIR + ']');
+      var otherScore = unmarked(FULL);
+      otherScore[0]._hrv = 71;
+      B._hrvMergeRows(otherScore, welltory(FULL));
+      T.eq('…and gives none to a stored row with another score', otherScore[0]._vendorRead, null);
+      T.eq('a vendor row with no score is still a twin', merged(short(FULL, '', ','), pulse(FULL)), '[0,0,1,' + ONE + ']');
+      var ecg = [Object.assign(unmarked(FULL)[0], { _upNode: 'ECGDex', _hrv: null, _stress: 9 })];
+      T.eq('a row of another node takes no vendor row away (control)', merged(ecg.slice(), unmarked(FULL)), '[1,0,0,[["ECGDex",null,9],[null,70,null]]]');
+      T.eq('…and is not a twin when it comes second (control)', merged(unmarked(FULL), ecg), '[1,0,0,[[null,70,null],["ECGDex",null,9]]]');
+
       /* #20370 S2: the export writes the tier of the registry beside the vendor scores. */
       if (R && R.REGISTRY && typeof B.hrvBuildNodeExport === 'function') {
         var comps = B.hrvBuildNodeExport(parse(HEAD + VROW), {}).measurements[0].composites;
@@ -77910,6 +78367,36 @@
           T.eq('the export gives ' + k + ' the tier of the registry', [comps[k] > 0, comps.meta.tier].join('|'), 'true|' + R.REGISTRY[k].evidence);
         });
       } else T.skip('HrvRegistry and the export builder available', 'one of the two is not wired into this lane');
+
+      /* THE EXPORT SAYS WHY A ROW HOLDS NO SCORE (board #21601 A2). `composites` leaves an absent score
+         out, so a refused score and a file with no score read the same. */
+      if (typeof B.hrvBuildNodeExport === 'function') {
+        var exportOf = function (rows) {
+          return B.hrvBuildNodeExport(rows, {}).measurements.map(function (m) {
+            return [Object.prototype.hasOwnProperty.call(m, 'scoreReason'), m.scoreReason, m.composites ? m.composites.hrvScore == null : true];
+          });
+        };
+        var REFUSED = [true, 'score-source-not-vendor', true];
+        T.eq('export · a PulseDex row names the refusal, and the vendor row states none', JSON.stringify(exportOf(parse(HEAD + PROW + VROW))), JSON.stringify([[true, null, false], REFUSED]));
+        T.eq('export · a row with no score in its file gives null, never a refusal', JSON.stringify(exportOf(parse(HEAD + VROW.replace(',55,', ',,')))), JSON.stringify([[true, null, true]]));
+        T.eq('export · a PulseDex row that held no score gives null too', JSON.stringify(exportOf(parse(HEAD + PROW.replace(',71,', ',,')))), JSON.stringify([[true, null, true]]));
+        T.eq(
+          'export · the reason survives the store',
+          JSON.stringify(
+            exportOf(
+              parse(HEAD + PROW).map(function (r) {
+                return B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r))));
+              })
+            )
+          ),
+          JSON.stringify([REFUSED])
+        );
+        T.eq(
+          'export · a standing score carries no old reason',
+          JSON.stringify(exportOf([Object.assign(parse(HEAD + VROW)[0], { _scoreReason: 'score-source-not-vendor' })])),
+          JSON.stringify([[true, null, false]])
+        );
+      } else T.ok('export · the builder is there, so the score reason legs ran', false, 'hrvBuildNodeExport is missing');
 
       /* The cross-night change, on both arms: the shared envelope and the legacy shape. */
       var xsrc = (env.sources || {})['hrvdex-cross.js'] || '',
@@ -81205,6 +81692,154 @@
        shipped model really answered over the simulator's night and picks a value strictly between
        the smallest and the largest. Both arms are then asserted non-empty, so neither the refusal
        nor the control can pass over an empty set. */
+    group('EEGDex render — a tie, a lone group, each absence reason, a short record and a truncated review say what they are (R1 to R5)', 'eegdex · charts · absence · review', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!D || !U) {
+        T.skip('env.EEGDSP and env.EEGUI available', 'eegdex-dsp.js or eegdex-render.js is not executed by this lane');
+        return;
+      }
+      // R1
+      T.eq('R1 · a tie of two classes takes the earlier one', U.hypModal(['wake', 'deep'], 0, 2) + ' ' + U.hypModal(['deep', 'wake'], 0, 2), 'wake deep');
+      T.eq('R1 · a tie with an unscored epoch reads as unscored', U.hypModal(['wake', null], 0, 2), null);
+      var hy = [];
+      for (var i = 0; i < 960; i++) hy.push({ epoch: i, tMs: null, stage: i % 2 ? 'deep' : 'wake', conf: null, absentReason: null });
+      var hh = U.hypnoHtml({ epochSec: 30, nEpochs: 960, durSec: 28800, t0Ms: null, hypnogram: hy, quality: {} });
+      T.ok('R1 · the note states both rules', hh.indexOf('A tie with an unscored epoch reads as unscored. A tie of two classes takes the earlier one.') >= 0, 'note absent');
+      // R2
+      function bandsOf(n, absent) {
+        var ser = [];
+        for (var q = 0; q < n; q++) ser.push(absent(q) ? { rel: null, bins: null, reason: 'partial-hole' } : { rel: { delta: 0.5, theta: 0.2, alpha: 0.1, sigma: 0.05, beta: 0.1 }, bins: null });
+        return U.bandSeriesHtml({ t0Ms: null, spectra: { epochSec: 30, binHz: 1, ceilHz: 45, series: ser } });
+      }
+      function count(h, re) {
+        return (h.match(re) || []).length;
+      }
+      var lone = bandsOf(9, function (q) {
+          return q % 2 === 0;
+        }),
+        whole = bandsOf(9, function () {
+          return false;
+        }),
+        edge = bandsOf(5, function (q) {
+          return q === 1;
+        });
+      T.eq('R2 · four lone groups draw one dot in each of five bands', count(lone, /<circle /g), 20);
+      T.ok('R2 · the note counts the dots', lone.indexOf('(4 per band)') >= 0, 'count absent');
+      T.eq('R2 · a whole night draws no dot', count(whole, /<circle /g), 0);
+      T.eq('R2 · a lone first group is a dot, and the run after the hole is a line', count(edge, /<circle /g), 5);
+      // R3 · the reasons come from the engine, so a new one reds here
+      var fs = 100,
+        spe = 3000,
+        reasons = {},
+        k;
+      function add(r) {
+        if (r) reasons[r] = 1;
+      }
+      function sine(n, hz, amp) {
+        var x = new Float64Array(n);
+        for (var q = 0; q < n; q++) x[q] = amp * Math.sin((2 * Math.PI * hz * q) / fs) + 0.3 * Math.sin((2 * Math.PI * 3.1 * q) / fs);
+        return x;
+      }
+      function reasonsOf(rec, o) {
+        var a = D.analyze(rec, o || {});
+        (a.hypnogram || []).forEach(function (e) {
+          if (e.stage == null) add(e.absentReason);
+        });
+      }
+      var good = sine(4 * spe, 10, 20),
+        hole = good.slice(),
+        flat = good.slice(),
+        gone = good.slice();
+      hole[100] = NaN;
+      for (i = 0; i < spe; i++) {
+        flat[i] = 5;
+        gone[i] = NaN;
+      }
+      var part = good.slice();
+      for (i = 0; i < 1500; i++) part[i] = 5;
+      [good, hole, flat, gone, part].forEach(function (x) {
+        add(D.epochAbsence(x, 0, spe, fs, null));
+      });
+      add(D.epochAbsence(part, 0, spe, fs, { lo: -100, hi: 5 }));
+      add(D.epochAbsence(null, 0, spe, fs, null));
+      add(D.epochAbsence(good, 0, spe, 0, null));
+      add(D.epochAbsence(good, 0, 100, fs, null));
+      reasonsOf({ eeg: good, fs: fs });
+      reasonsOf({ eeg: good, fs: fs }, { stages: ['wake', null, 'deep', 'light'] });
+      reasonsOf({ eeg: good, fs: fs }, { minPosterior: 7 });
+      reasonsOf({ eeg: good, fs: fs }, { model: { schema: 'tepna.stage-net/1' } });
+      reasonsOf({ eeg: good, fs: fs }, { model: { schema: 'tepna.stage-formula/1' } });
+      reasonsOf({ eeg: sine(4 * 1920, 10, 20), fs: 64 }, { model: { schema: 'tepna.stage-net/1' } });
+      reasonsOf({
+        eeg: sine(4 * 7500, 50, 200).map(function (v, q) {
+          return 200 * Math.sin((2 * Math.PI * 50 * q) / 250);
+        }),
+        fs: 250
+      });
+      T.ok('R3 · the engine gave at least 14 reasons', Object.keys(reasons).length >= 14, Object.keys(reasons).sort().join(' '));
+      /* These need a whole night, a seam mark or an engine fault, so they are named here. */
+      ['clock-seam', 'ambiguous-posterior', 'under-half-measured', 'no-measured-signal', 'unscorable'].forEach(add);
+      var all = Object.keys(reasons),
+        seen = {};
+      T.eq(
+        'R3 · each reason has words',
+        all
+          .filter(function (r) {
+            return !U.ABSENCE_WHY[r];
+          })
+          .join(' '),
+        ''
+      );
+      T.eq(
+        'R3 · each reason has a colour',
+        all
+          .filter(function (r) {
+            return !U.ABSENCE_COLOR[r];
+          })
+          .join(' '),
+        ''
+      );
+      for (k in U.ABSENCE_COLOR) seen[U.ABSENCE_COLOR[k]] = 1;
+      T.eq('R3 · no two reasons share a colour', Object.keys(seen).length, Object.keys(U.ABSENCE_COLOR).length);
+      T.eq('R3 · the words and the colours name the same reasons', Object.keys(U.ABSENCE_WHY).sort().join(' '), Object.keys(U.ABSENCE_COLOR).sort().join(' '));
+      // R4
+      function dur(s) {
+        return (U.qualityHtml({ durSec: s, quality: {} }).match(/>(\d+ (?:s|min))</) || [])[1];
+      }
+      T.eq('R4 · a record under 2 min prints seconds', [29, 119, 120, 5400].map(dur).join(' | '), '29 s | 119 s | 2 min | 90 min');
+      // R5
+      T.eq(
+        'R5 · the review names a truncated night and its absent records',
+        U.reviewLossNote({ truncated: true, numRecords: 10, recordsRead: 7 }),
+        ' · the stored night is truncated, 3 of 10 records absent'
+      );
+      T.eq('R5 · with no record counts it claims no number', U.reviewLossNote({ truncated: true, numRecords: null, recordsRead: null }), ' · the stored night is truncated');
+      T.eq('R5 · a whole night, and one that did not say, add nothing', U.reviewLossNote({ truncated: false }) + U.reviewLossNote({ truncated: null }), '');
+      /* The whole review, over stub elements. A browser window accepts no stub document, so the leg covers only
+         `getElementById` with a property of its own, and the leg then runs in each lane. */
+      var g = U.renderReview.constructor('return this')(),
+        made = !g.document,
+        doc = made ? (g.document = {}) : g.document,
+        own = Object.getOwnPropertyDescriptor(doc, 'getElementById'),
+        els = {};
+      Object.defineProperty(doc, 'getElementById', {
+        configurable: true,
+        writable: true,
+        value: function (id) {
+          return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
+        }
+      });
+      try {
+        U.renderReview({ ok: true, view: { nEpochs: 2, truncated: true, numRecords: 10, recordsRead: 7, hypnogram: [] } });
+      } finally {
+        if (made) delete g.document;
+        else if (own) Object.defineProperty(doc, 'getElementById', own);
+        else delete doc.getElementById;
+      }
+      T.ok('R5 · the status line of the review carries the note', /2 epochs · the stored night is truncated, 3 of 10 records absent$/.test(els.egStatus.textContent), els.egStatus.textContent);
+    });
+
     group('EEGDex DXS-1a — a posterior under the floor refuses the stage and keeps the posterior', 'eegdex-dsp · absence · posterior-floor', function (T) {
       var D = env.EEGDSP;
       if (!D || typeof D.analyze !== 'function' || typeof D.genOvernight !== 'function' || !env.stageNet) {
@@ -91794,6 +92429,57 @@
 
     /* Row 2026-12-23-hrvdex-three-columns-hold-one-number. A correlation between two columns that share
        an input is arithmetic. The page says which ones do; these legs hold the sentences to the code. */
+    /* Tern #23118 — the registry direction and the band table are two statements of one fact. */
+    group('HRVDex · the registry direction of a metric agrees with its band', 'hrvdex-registry · hrvdex-render · metric-registry', function (T) {
+      var rnd = (env.sources || {})['hrvdex-render.js'] || '';
+      var regSrc = (env.sources || {})['hrvdex-registry.js'] || '';
+      var spine = (env.sources || {})['metric-registry.js'] || '';
+      var bandSrc = /\nconst HRV_BANDS = \{[\s\S]*?\n\};/.exec(rnd);
+      if (!bandSrc || !regSrc || !spine) {
+        T.skip('band table and registry source', 'hrvdex-render.js, hrvdex-registry.js and metric-registry.js in env.sources');
+        return;
+      }
+      var bands = new Function(bandSrc[0] + '\nreturn HRV_BANDS;')();
+      var win = {};
+      new Function('window', 'globalThis', spine + '\n;' + regSrc)(win, win);
+      var R = win.HRV_REGISTRY || (win.HrvRegistry && win.HrvRegistry.REGISTRY) || {};
+      var snake = function (id) {
+        return id.replace(/[A-Z]/g, function (c) {
+          return '_' + c.toLowerCase();
+        });
+      };
+      var byKey = {};
+      Object.keys(R).forEach(function (id) {
+        [R[id].rendersAs, 'd_' + snake(id), '_' + snake(id), 'd_' + id.toLowerCase(), '_' + id.toLowerCase()].forEach(function (k) {
+          if (k && !byKey[k]) byKey[k] = id;
+        });
+      });
+      byKey._hr = 'hrRest';
+      var read = 0,
+        wrong = [],
+        noEntry = [];
+      Object.keys(bands).forEach(function (k) {
+        if (bands[k].dir !== 'up' && bands[k].dir !== 'down') return;
+        var id = byKey[k];
+        if (!id) {
+          noEntry.push(k);
+          return;
+        }
+        read++;
+        if (R[id].goodDirection !== bands[k].dir) wrong.push(id + ' registry ' + R[id].goodDirection + ', band ' + bands[k].dir);
+      });
+      T.ok('the test reads most of the bands', read >= 20, read + ' read; no entry: ' + noEntry.join(' '));
+      T.eq('no metric has a registry direction that its band contradicts', wrong, []);
+      T.eq('the DFA proxy falls when SD1/SD2 rises, so the two directions differ', [R.dfaAlpha1.goodDirection, R.sd1sd2.goodDirection], ['down', 'up']);
+    });
+    group('SD1/SD2 has one grade in the four nodes that surface it', 'hrvdex-registry · pulsedex-registry · ecgdex-registry · ppgdex-registry', function (T) {
+      ['hrvdex', 'pulsedex', 'ecgdex', 'ppgdex'].forEach(function (n) {
+        var s = (env.sources || {})[n + '-registry.js'] || '';
+        var e = /\bsd1sd2: \{([\s\S]*?)\}/.exec(s);
+        var g = e && /evidence: '(\w+)'/.exec(e[1]);
+        T.eq(n + ' grades SD1/SD2 as emerging', g && g[1], 'emerging');
+      });
+    });
     group('HRVDex · the correlation surfaces name the metrics that share an input (HQ-2)', 'hrvdex-dsp · hrvdex-render · HRVDex.src.html', function (T) {
       var H = env.HRVDex;
       var html = (env.srcHtml || {})['HRVDex.src.html'] || '',
@@ -93916,6 +94602,23 @@
       D.computeDerived(low);
       T.ok('control: day 5 ARI is under 0.9', low[5].d_ari < 0.9, String(low[5].d_ari));
       T.eq('control: day 5 counts one debt day', low[5].d_recovery_debt, 1);
+      /* The debt reads the person's own low line, not a fixed 0.9 (row
+         2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
+      var debtOf = function (vals) {
+        var a = vals.map(function (v, d) {
+          return mk(d, v);
+        });
+        D.computeDerived(a);
+        return a[a.length - 1];
+      };
+      var wide = debtOf([40, 50, 60, 41]);
+      T.ok('control: an index of 0.82 in a wide baseline is under 0.9', wide.d_ari < 0.9, String(wide.d_ari));
+      T.eq('…and it is a normal day, so it adds no debt', wide.d_recovery_debt + '/' + wide.d_recovery_debt_n, '0/1');
+      var narrow = debtOf([48, 50, 52, 41]);
+      T.eq('the same index under a narrow baseline is a debt day', narrow.d_recovery_debt + '/' + narrow.d_recovery_debt_n, '1/1');
+      T.eq('a high day is not a debt day', debtOf([48, 50, 52, 58]).d_recovery_debt, 0);
+      var twoLow = debtOf([48, 50, 52, 50, 49, 51, 30, 50, 29]);
+      T.eq('two low days in the window are a debt of 2, over each measured day', twoLow.d_recovery_debt + '/' + twoLow.d_recovery_debt_n, '2/6');
     });
 
     group('HRVDex helper floor — 13 + 2 drafts adopted: numeric honesty, persistence guards, the clock pad (mutation-derived)', 'hrvdex-dsp · known-answer · mutation-pinned', function (T) {
@@ -109578,7 +110281,7 @@
         if (dsp)
           T.ok(
             'S2 · the caller hands the mask to the morphology analyzer, and the blanking runs beside it',
-            /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap, \{ blankSpans: rec\.blankingSpans \}\)/.test(dsp),
+            /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap, \{\s*blankSpans: rec\.blankingSpans,\s*sqiType: _sqiTypeMorph\s*\}\)/.test(dsp),
             '∅ F2 (Tern batch 186) added the runs as an eighth argument, and the gap mask is still the seventh'
           );
 
@@ -149081,7 +149784,7 @@
       T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
       T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
       T.ok('…and the column census with it', /if\s*\(opts\.replace\)\s*\{[^{}]*\{[^{}]*\};\s*columnsAcc\s*=\s*\{ files: 0, columns: \{\} \}/.test(s));
-      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /new Set\(rows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
+      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /_hrvSig\(x\) !== sig/.test(s) && /group\.find\(isDup\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
 
@@ -159391,7 +160094,7 @@
         T.eq('both status lines carry it', tsrc.split('jobNote() + skipNote()').length - 1, 2);
         T.eq('the lane counts the skip under its own arm', tsrc.split('SKIPPED[item.grp][rec.skip] = (SKIPPED[item.grp][rec.skip] || 0) + 1;').length - 1, 1);
         T.eq('the counts ride both checkpoints', tsrc.split('skipped: SKIPPED,').length - 1, 2);
-        T.eq('a checkpoint without them is refused', tsrc.replace(/\s+/g, ' ').split('resumeCk.skipped && resumeCk.skipped.tx && resumeCk.skipped.flat').length - 1, 1);
+        T.eq('a checkpoint without them is refused', tsrc.replace(/\s+/g, ' ').split('ck.skipped && ck.skipped.tx && ck.skipped.flat').length - 1, 1);
         T.eq(
           'the export carries the totals and the reasons',
           ["txSkipped: skipTotal('tx'),", "flatSkipped: skipTotal('flat'),", 'skipReasons: SKIPPED,'].filter(function (x) {
@@ -188131,6 +188834,13 @@
                   .join(' | ')
               : 'NO TABLE';
           };
+          /* A slow fall lowers the baseline too, so a low debt shows no recovery and takes no green (Tern #23407). */
+          T.eq(
+            'recovery debt 0, 2, 3, 6, 7: the chip, the tile and the table share one grade, and none is good',
+            H.run("[0, 2, 3, 6, 7].map((v) => [hrvChip('d_recovery_debt', v), hrvTone('d_recovery_debt', v), hrvPill('d_recovery_debt')(v)].join('/')).join(' ')"),
+            'neutral/neutral/ neutral/neutral/ warn/warn/yellow warn/warn/yellow bad/bad/red'
+          );
+          T.eq('…and its chart bars take the same bands', H.run("[2, 3, 7].map((v) => debtColor(v, 1) === rgba({ 2: 'blue', 3: 'yellow', 7: 'red' }[v], 1)).join(' ')"), 'true true true');
           var B = JSON.parse(H.run('JSON.stringify(HRV_BANDS)'));
           var mn = function (v) {
             return String(v).replace('-', '−');
@@ -188585,7 +189295,7 @@
           );
           S7.run('renderKPIs(allRows)');
           var debtN = debt[4].d_recovery_debt_n;
-          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('ARI<0.9 days/14d · n=' + debtN + '<') >= 0, String(debtN));
+          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('low Recov Index days/14d · n=' + debtN + '<') >= 0, String(debtN));
 
           /* Item 9: each named weekday carries its own count. 2026-06-01 is a Monday. */
           s7load(
@@ -191375,6 +192085,182 @@
       T.eq('🔴 C6 · ...and frees the run button', P.el('run').disabled, false);
     });
 
+    /* Board #23398 T1 to T5 and T7, by Tern #23407. A name the page does not have is null in the hook,
+       so each leg fails by itself on the old page. */
+    var _POOL_HOOK_TR =
+      'try { var __f = function (n) { try { return eval(n); } catch (e) { return null; } };' +
+      ' window.__T = { setState: function (tx, flat) { TX = tx; FLAT = flat; minNights = 6; targetSubj = 45; }, analyze: analyze, detect: detect,' +
+      ' result: function () { return RESULT; }, published: function () { return window.TREATMENT_RESPONSE; },' +
+      " runBegin: __f('runBegin'), runEnd: __f('runEnd'), runFailed: __f('runFailed'), showRun: __f('showRun'), bootFailed: __f('bootFailed')," +
+      " setRun: __f('setRun'), resumable: __f('resumable'), resumePlan: __f('resumePlan'), needBoot: __f('needBoot') }; }" +
+      ' catch (e) { window.__T = { err: String(e) }; }';
+
+    group(
+      'treatment-response-analysis page · the end of a run, an empty run, the resume test, the boot (Grebe T1 T2 T3 T4 T5 T7)',
+      'treatment-response-analysis · pool-realm · absence · §∅',
+      function (T) {
+        var P = _poolPage('treatment-response-analysis.js', _POOL_HOOK_TR);
+        var src = (env.sources && env.sources['treatment-response-analysis.js']) || '';
+        if (!P) {
+          T.skip('treatment-response-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+          return;
+        }
+        T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+        if (P.err) return;
+        function fn(name) {
+          return typeof P[name] === 'function';
+        }
+        function patient(seed, arc) {
+          var odi = [],
+            rmssd = [];
+          for (var k = 0; k < 8; k++) {
+            var treated = arc === 'intervention' && k >= 4;
+            odi.push((treated ? 4 : 22) + ((seed + k * 3) % 4));
+            rmssd.push((treated ? 44 : 30) + ((seed * 2 + k) % 3));
+          }
+          var p = { seed: seed, nNights: 8, arc: arc, cp: arc === 'intervention' ? 4 : null, baseAHI: 24, age: 50, odi: odi, rmssd: rmssd };
+          p.det = P.detect(p);
+          return p;
+        }
+        function cohort() {
+          var tx = [],
+            flat = [];
+          for (var i = 0; i < 6; i++) {
+            tx.push(patient(i, 'intervention'));
+            flat.push(patient(100 + i, 'flat'));
+          }
+          return [tx, flat];
+        }
+        function good() {
+          var c = cohort();
+          P.setState(c[0], c[1]);
+          if (fn('showRun')) P.showRun();
+          else P.analyze();
+          return P.result();
+        }
+        function downloads() {
+          return [P.el('dlCsv').disabled, P.el('dlStats').disabled, P.el('dlFig').disabled].join('|');
+        }
+
+        var base = good();
+        T.ok(
+          'CONTROL · six patients in each arm give a result on the page',
+          !!(base && base.nIntervention === 6 && base.nFlatControl === 6 && P.published() === base && /hcard/.test(P.el('headline').innerHTML))
+        );
+
+        /* T1 — the two halves that `run` puts round every run. */
+        T.ok('🔴 T1 · the page has the start and the end of a run as two functions', fn('runBegin') && fn('runEnd'));
+        if (fn('runBegin') && fn('runEnd')) {
+          var hb = P.runBegin();
+          T.eq('T1 · a run starts ONE heartbeat', P.liveIntervals(), 1);
+          T.ok('T1 · ...holds the lock, and disables the run button', P.stored('txresp_lock') && P.el('run').disabled === true);
+          P.el('cancel').style.display = '';
+          P.runEnd(hb);
+          T.eq('🔴 T1 · the end of a run stops the heartbeat', P.liveIntervals(), 0);
+          T.eq('🔴 T1 · ...gives the lock back', P.stored('txresp_lock'), false);
+          T.eq('🔴 T1 · ...frees the run button', P.el('run').disabled, false);
+          T.eq('T1 · ...and hides the cancel button', P.el('cancel').style.display, 'none');
+        }
+        T.ok(
+          '🔴 T1 · `run` reaches the end of a run through a `finally`',
+          /try \{\s*await runLocked\(resumeCk\);\s*\} catch \(e\) \{\s*runFailed\(e\);\s*\} finally \{\s*runEnd\(hb\);\s*\}/.test(src)
+        );
+        T.ok(
+          '🔴 T1 · one lane with an error stops the other lanes',
+          /\.catch\(function \(e\) \{\s*if \(!laneErr\) laneErr = e;\s*CANCEL = true;/.test(src) && /if \(laneErr\) throw laneErr;/.test(src)
+        );
+        T.ok('🔴 T1 · a run that stops with an error has its own function', fn('runFailed'));
+        if (fn('runFailed')) {
+          good();
+          P.runFailed(new Error('made-up stop'));
+          T.ok('🔴 T1 · the status line names the error', /run stopped by an error: made-up stop/.test(P.el('status').textContent), P.el('status').textContent);
+          T.eq('🔴 T2 · a run that stops with an error leaves no result object of the run before it', P.result(), null);
+          T.eq('🔴 T2 · ...none on the page global', P.published(), null);
+          T.eq('🔴 T2 · ...no card and no table row', P.el('headline').innerHTML + P.el('tblBody').innerHTML, '');
+          T.eq('🔴 T2 · ...and the three downloads are closed', downloads(), 'true|true|true');
+        }
+
+        /* T2 — a run with no scored patient shows no result of the run before it. */
+        T.ok('🔴 T2 · the end of a run shows THIS run through one function', fn('showRun'));
+        if (fn('showRun')) {
+          T.eq('T2 · CONTROL · a run with patients opens the downloads', (good(), downloads()), 'false|false|false');
+          P.setState([], []);
+          P.showRun();
+          T.eq('🔴 T2 · a run with no scored patient leaves no result object', P.result(), null);
+          T.eq('🔴 T2 · ...none on the page global', P.published(), null);
+          T.eq('🔴 T2 · ...no card and no table row', P.el('headline').innerHTML + P.el('tblBody').innerHTML, '');
+          T.eq('T2 · ...and the three downloads are closed', downloads(), 'true|true|true');
+          var c = cohort();
+          P.setState([], c[1]);
+          P.showRun();
+          T.ok('T2 · CONTROL · a run with only the flat arm still has a result', !!(P.result() && P.result().nIntervention === 0 && P.result().nFlatControl === 6));
+        }
+        T.ok('🔴 T2 · a failed worker boot has its own function', fn('bootFailed'));
+        if (fn('bootFailed')) {
+          good();
+          P.bootFailed();
+          T.eq('🔴 T2 · a failed boot says so', P.el('status').textContent, 'worker boot failed');
+          T.eq('🔴 T2 · ...and leaves no result of the run before it', [P.result(), P.published(), P.el('headline').innerHTML, downloads()].join('#'), [null, null, '', 'true|true|true'].join('#'));
+        }
+
+        /* T3 — the result of a cancelled run had no mark. */
+        T.ok('🔴 T3 · the page keeps how the last run ended', fn('setRun'));
+        if (fn('setRun')) {
+          P.setRun(null);
+          var none = good();
+          T.eq('T3 · before a run ends the three fields are null, never false or 0', JSON.stringify([none.cancelled, none.total, none.finished]), '[null,null,null]');
+          P.setRun({ cancelled: true, total: 90, finished: 31 });
+          var part = good();
+          T.eq('🔴 T3 · the result of a cancelled run carries the mark and the two counts', JSON.stringify([part.cancelled, part.total, part.finished]), '[true,90,31]');
+          P.setRun({ cancelled: false, total: 90, finished: 90 });
+          T.eq('T3 · CONTROL · a complete run says so', good().cancelled, false);
+        }
+
+        /* T4 and T5 — one test for a checkpoint, and a reload that fails it starts no new run. */
+        var want = { ver: 'g1', targetSubj: 45, minNights: 6, total: 90 };
+        function ck(o) {
+          var c = { ver: 'g1', targetSubj: 45, minNights: 6, work: { total: 90, cursor: 40, open: [] }, TX: [], FLAT: [], skipped: { tx: {}, flat: {} } };
+          Object.keys(o || {}).forEach(function (k) {
+            if (o[k] === undefined) delete c[k];
+            else c[k] = o[k];
+          });
+          return c;
+        }
+        T.ok('🔴 T5 · the page tests a checkpoint in one function', fn('resumable'));
+        if (fn('resumable')) {
+          T.eq('T5 · CONTROL · a checkpoint of the same run is resumed', P.resumable(ck(), want), true);
+          T.eq('🔴 T5 · a checkpoint with no FLAT array is not resumed', P.resumable(ck({ FLAT: undefined }), want), false);
+          T.eq('T5 · ...and one with no TX array', P.resumable(ck({ TX: undefined }), want), false);
+          T.eq('T5 · CONTROL · the older preconditions still refuse: another patient count', P.resumable(ck({ targetSubj: 60 }), want), false);
+          T.eq('T5 · CONTROL · ...another night floor', P.resumable(ck({ minNights: 7 }), want), false);
+          T.eq('T5 · CONTROL · ...another generator', P.resumable(ck({ ver: 'g0' }), want), false);
+          T.eq('T5 · CONTROL · ...no work left', P.resumable(ck({ work: { total: 90, cursor: 90, open: [] } }), want), false);
+          T.eq('T5 · CONTROL · ...another work total', P.resumable(ck({ work: { total: 88, cursor: 40, open: [] } }), want), false);
+          T.eq('T5 · CONTROL · ...no skip counts, or one arm of them', [P.resumable(ck({ skipped: undefined }), want), P.resumable(ck({ skipped: { tx: {} } }), want)].join('|'), 'false|false');
+          T.eq('T5 · no checkpoint is no resume', P.resumable(null, want), false);
+        }
+        T.ok('🔴 T4 · the page decides what a start does in one function', fn('resumePlan'));
+        if (fn('resumePlan')) {
+          T.eq('T4 · CONTROL · a click on Run with no checkpoint starts a new run', P.resumePlan(undefined, want), 'fresh');
+          T.eq('T4 · CONTROL · a reload with a good checkpoint resumes it', P.resumePlan(ck(), want), 'resume');
+          T.eq('🔴 T4 · a reload with a checkpoint that fails the test starts NO run', P.resumePlan(ck({ skipped: undefined }), want), 'refuse');
+          T.eq('🔴 T4 · ...the same for a checkpoint of another patient count', P.resumePlan(ck({ work: { total: 88, cursor: 40, open: [] } }), want), 'refuse');
+          T.ok(
+            '🔴 T4 · `runLocked` returns on that answer before it clears the checkpoint',
+            /if \(plan === 'refuse'\) \{[^}]*return;\s*\}/.test(src) && src.indexOf("if (plan === 'refuse')") < src.indexOf('await ckptClear();', src.indexOf('async function runLocked'))
+          );
+        }
+
+        /* T7 — a pool with no ready worker must not stop a new boot. */
+        T.ok('🔴 T7 · the page asks each pool if it needs a boot', fn('needBoot'));
+        if (fn('needBoot')) {
+          T.eq('T7 · CONTROL · an empty pool needs a boot', P.needBoot([]), true);
+          T.eq('🔴 T7 · a pool of workers that are not ready needs a boot', P.needBoot([{ ready: false }, { ready: false }]), true);
+          T.eq('T7 · CONTROL · one ready worker is a pool', P.needBoot([{ ready: false }, { ready: true }]), false);
+        }
+      }
+    );
+
     group('resp-acc-analysis app · mutation-kill · 7 real survivors of the least-exercised file of the sweep', 'resp-acc-analysis-app · mutation-kill · absence · §∅', function (T) {
       var app = (env.sources || {})['resp-acc-analysis-app.js'] || '';
       if (!app) {
@@ -192712,7 +193598,14 @@
             return new Date(Date.UTC(y, m - 1, d));
           };
           var two = span([{ _date: D(2026, 6, 10) }, { _date: D(2026, 7, 5) }]);
-          T.eq('346 · two dated rows span the real number of days', two.days, 25);
+          T.eq('346 · two dated rows span the calendar days, both ends counted', two.days, 26);
+          var at = function (ms) {
+            return { _date: new Date(ms), _tMs: ms };
+          };
+          var late = Date.UTC(2026, 5, 10, 21),
+            early = Date.UTC(2026, 5, 12, 6);
+          T.eq('346 · …as the export and the banner of the store count them', span([at(late), at(early)]).days, env.HRVDex._bare._calendarSpanDays(late, early));
+          T.eq('346 · two rows of one day give one day', span([at(early), at(early + 3600000)]).days, 1);
           T.eq('346 · …and the span names the rows it read', two.dated, 2);
           /* THE DEFECT. The old line filtered with `!isNaN(d)`, and `isNaN(null)` is FALSE, so a row
            carrying no date passed, `getTime` was never asked, and the sort put the row first —
@@ -192727,7 +193620,7 @@
           T.eq('346 · an unmeasurable span says so in words', phrase(3, { days: null, dated: 1 }), '3 measurements over an unrecorded span');
           T.eq('346 · reduced coverage ANNOTATES (owner ruling 2026-09-17)', phrase(3, { days: 4, dated: 2 }), '3 measurements over 4 days (span over 2 dated)');
           T.eq('346 · control · full coverage adds no clause', phrase(3, { days: 4, dated: 3 }), '3 measurements over 4 days');
-          T.eq('346 · control · a measured zero reads as one day, never as unrecorded', phrase(2, { days: 0, dated: 2 }), '2 measurements within one day');
+          T.eq('346 · control · one calendar day reads as one day, never as unrecorded', phrase(2, { days: 1, dated: 2 }), '2 measurements within one day');
         }
 
         // ── 348 (OxyDex) · the auto-detect pills ────────────────────────────────────────────────

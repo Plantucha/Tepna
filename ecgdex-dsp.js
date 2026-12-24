@@ -1412,6 +1412,14 @@
     if (!rails.absent) for (let i = 0; i < int16.length; i++) if (rails.values.indexOf(int16[i]) >= 0) railSamples++;
     const n = peaks.length;
     const sqi = new Float32Array(n);
+    /* THE TYPE FLOOR READS NOISE, NOT RHYTHM (row 2026-12-20-ecgdex-types-a-real-pvc-as-a-pac, Tern #22957).
+       `rrPlaus` marks a beat down when its interval differs from the mean of the two beside it. A PVC
+       makes a short interval and a pause, so its own timing lowered its score and the score of the beat
+       after it, and `ECGMorph.classifyBeats` refused the PVC at its floor of 0.55. `sqiType` is the same
+       sum with `rrPlaus` set to 1, but only for a beat the second detector also found AND whose interval
+       is plausible (300 to 2000 ms). An unmatched detection keeps its `sqi`, so a false peak with a poor
+       interval still falls under the floor. `sqi` itself does not change. */
+    const sqiType = new Float32Array(n);
     // RR (ms) from refined times
     const rr = new Float64Array(n);
     for (let k = 1; k < n; k++) rr[k] = (times[k] - times[k - 1]) * 1000;
@@ -1489,6 +1497,11 @@
       let q = 0.3 * kSQI + 0.28 * matchB[k] + 0.24 * rrPlaus + 0.18 * ampOK;
       if (flatBad) q *= 0.15;
       sqi[k] = Math.max(0, Math.min(1, q));
+      if (matchB[k] === 1 && rrOK) {
+        let qType = 0.3 * kSQI + 0.28 + 0.24 + 0.18 * ampOK;
+        if (flatBad) qType *= 0.15;
+        sqiType[k] = Math.max(0, Math.min(1, qType));
+      } else sqiType[k] = sqi[k];
       sumK += kSQI;
       sumB += matchB[k];
       sumR += rrPlaus;
@@ -1520,7 +1533,7 @@
     };
     /* `matchB[k]` is 1 where the second detector found beat k too. `terms` holds only its mean, and
        the heart-rate line needs the mark of each beat (C5, see `detectCVHR`). */
-    return { sqi, rr, terms, matchB, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
+    return { sqi, sqiType, rr, terms, matchB, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -4769,7 +4782,7 @@
       }
     }
     prog(46, 'Per-beat signal-quality scoring…');
-    const { sqi, rr, terms: sqiTerms, matchB, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
+    const { sqi, sqiType, rr, terms: sqiTerms, matchB, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
     const _hrvConf = hrvConfidence(nnRes.analyzablePct, nnRes.correctionRate);
@@ -5625,12 +5638,15 @@
            map as `axis: 'device-offset'` rather than here. */
         const _t0c = rec.t0Ms || 0;
         const _sqiMorph = Array.from(sqi);
+        // the type floor reads `sqiType` (see `computeSQI`), under the same confidence mask
+        const _sqiTypeMorph = Array.from(sqiType);
         let _maskedBeats = 0;
         for (let k = 0; k < _sqiMorph.length && k < peaks.length; k++) {
           const _s = Math.floor((_t0c + (peaks[k] / fs) * 1000) / 1000);
           const _c = _conf.has(_s) ? _conf.get(_s) : 1;
           if (_c < 0.5) {
             _sqiMorph[k] = 0;
+            _sqiTypeMorph[k] = 0;
             _maskedBeats++;
           }
         }
@@ -5643,7 +5659,10 @@
            never measured. The runs go in as the box wrote them, in SAMPLES on the raw axis that
            `refIdx` indexes — never the folded beat-axis seconds the epoch engine reads, which sit a
            whole dead time early. The module tests them through `ECGDSP.intersectsRun`. */
-        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap, { blankSpans: rec.blankingSpans });
+        morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap, {
+          blankSpans: rec.blankingSpans,
+          sqiType: _sqiTypeMorph
+        });
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,

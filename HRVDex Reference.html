@@ -375,7 +375,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">SD1/SD2</span><span class="mf">Poincar&#xE9; Ratio</span></div><span class="mt tr">Research</span></div>
   <p class="md">Balance of short- to long-term variability from the Poincar&#xE9; plot.</p><div class="fb"><div class="fl">Formula</div><div class="ft">ratio = SD1 / SD2</div></div><div class="no-norm-note">Relative measure &#x2014; compare against your own baseline; no single clinical cut-point.</div>
-<span class="ev-corner ev-validated" title="Validated &#x2014; Poincar&#xE9; SD1/SD2 ratio &#x2014; short/long balance"></span></div>
+<span class="ev-corner ev-emerging" title="Emerging &#x2014; Poincar&#xE9; SD1/SD2 ratio &#x2014; short/long balance"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Baevsky SI</span><span class="mf">Stress Index</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">A geometric stress index that rises with sympathetic load / autonomic rigidity.</p><div class="fb"><div class="fl">Formula</div><div class="ft">SI = AMo / (2 &#xD7; Mode &#xD7; MxDMn)</div></div><div class="nt-wrap"><table class="nt"><tr><th>Baevsky SI</th><th>Read</th></tr><tr class="ok"><td>&lt;&#x202F;150</td><td class="nr">Balanced</td></tr><tr class="wn"><td>150&#x2013;250</td><td class="nr">Elevated load</td></tr><tr class="cr"><td>&#x2265;&#x202F;250</td><td class="nr">High sympathetic load</td></tr></table></div>
@@ -449,8 +449,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Autonomic recovery index vs baseline &#x2014; composite"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Recov Debt</span><span class="mf">Recovery Debt (days)</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Accumulated days of sub-baseline recovery over the last two weeks.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Recov Debt = count(days where ARI &lt; 0.9 in 14 d)</div></div><div class="no-norm-note">Internal &#x2014; directional; lower is better.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; Days with ARI&lt;0.9 over 14 d &#x2014; composite"></span></div>
+  <p class="md">Days in the last two weeks whose Recovery Index is below your usual day-to-day spread. A slow fall also lowers the baseline, so a low count does not show that you recovered.</p><div class="fb"><div class="fl">Formula</div><div class="ft">Recov Debt = count(days in 14 d where ARI &lt; 0.85 and ln rMSSD is under the one-sided 95 % prediction line of the baseline days)</div></div><div class="no-norm-note">Internal &#x2014; directional; lower is better.</div>
+<span class="ev-corner ev-experimental" title="Experimental &#x2014; Days with a Recov Index under your usual day-to-day spread, over 14 d &#x2014; composite"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Coherence</span><span class="mf">HRV Coherence</span></div><span class="mt tr">Research</span></div>
   <p class="md">The coherence score of the vendor. HRVDex reads it and does not compute it.</p><div class="fb"><div class="fl">Source</div><div class="ft">the Welltory file, and its method is not published; an import from a node carries none</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>

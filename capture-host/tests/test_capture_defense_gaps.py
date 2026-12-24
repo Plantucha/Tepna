@@ -352,6 +352,8 @@ def test_usb_path_set_but_ABSENT_from_the_bus_is_reported():
     # The ports that ARE present must be named: "wrong" without "here is the right value" is a warning
     # nobody can act on at 3 a.m.
     assert "1-3, 1-4, 1-5, 1-9" in hits[0], hits[0]
+    # The target comes from the watched radio, so a stale value stops no reset, and the text says so.
+    assert "takes the port from the radio that it watches" in hits[0] and "cannot fire" not in hits[0]
 
 
 def test_a_usb_path_that_IS_present_says_nothing():
@@ -426,3 +428,106 @@ def test_usb_rung_probe_ignores_a_radio_with_no_usb_segment(tmp_path):
     (bt / "hci0").symlink_to(real)
     present, ports = capture.usb_rung_probe("1-2", devices_dir=str(dev), bt_dir=str(bt))
     assert present is False and ports == (), (present, ports)
+
+
+# ── does the last recovery rung accept the radio in use? The installed helper answers, by `--check` ────
+_BTRESET = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tepna-btreset.sh")
+
+
+@pytest.fixture
+def usb_radio(tmp_path, monkeypatch):
+    """`hci1` on port 1-5 of a made-up bus, with the REAL helper. Returns a function that states the device."""
+    dev = tmp_path / "devices" / "1-5"
+    dev.mkdir(parents=True)
+    driver = tmp_path / "driver"
+    driver.mkdir()
+    monkeypatch.setenv("TEPNA_USB_SYSFS", str(tmp_path / "devices"))
+    monkeypatch.setattr(capture, "_USB_DRIVER_DIR", str(driver))
+    monkeypatch.setattr(capture, "adapter_usb_id", lambda hci: {"hci1": "1-5"}.get(hci))
+    monkeypatch.setattr(capture.helper_path, "resolve", lambda name: _BTRESET)
+
+    def state(cls, vid, pid, product):
+        for f, v in zip(("bDeviceClass", "bDeviceSubClass", "bDeviceProtocol"), cls.split(":")):
+            (dev / f).write_text(v + "\n")
+        for f, v in (("idVendor", vid), ("idProduct", pid), ("product", product)):
+            (dev / f).write_text(v + "\n")
+
+    return state
+
+
+@pytest.mark.parametrize(
+    "device,refused",
+    [
+        (("e0:01:01", "8087", "0026", "x"), None),
+        (("ef:02:01", "2fe3", "0004", "Tepna HCI UART"), None),
+        (("ef:02:01", "2fe3", "0004", "nRF Sniffer"), "class ef:02:01, id 2fe3:0004, is not a Bluetooth radio"),
+        (("ef:02:01", "046d", "0825", "HCI"), "class ef:02:01, id 046d:0825, is not a Bluetooth radio"),
+    ],
+)
+def test_the_start_check_gives_the_answer_of_the_helper_itself(usb_radio, device, refused):
+    """ONE rule. The daemon asks the script that does the reset, so this reds when the two could differ."""
+    usb_radio(*device)
+    got = asyncio.run(capture.usb_reset_refusal("hci1"))
+    assert got is None if refused is None else refused in got
+
+
+def test_a_radio_with_no_usb_port_is_a_refusal(usb_radio):
+    assert asyncio.run(capture.usb_reset_refusal("hci7")) == "no USB port can be found for hci7"
+
+
+def test_no_helper_and_a_direct_write_are_no_refusal(usb_radio, monkeypatch, tmp_path):
+    """The missing helper has its own warning, and with a direct write no helper runs."""
+    asked = []
+
+    async def run(*args, timeout):
+        asked.append((args, timeout))
+        return 2, "refusing"
+
+    monkeypatch.setattr(capture, "_run_helper", run)
+    monkeypatch.setattr(capture.helper_path, "resolve", lambda name: str(tmp_path / "none"))
+    assert asyncio.run(capture.usb_reset_refusal("hci1")) is None
+    monkeypatch.setattr(capture.helper_path, "resolve", lambda name: _BTRESET)
+    (tmp_path / "driver" / "unbind").write_text("")
+    assert asyncio.run(capture.usb_reset_refusal("hci1")) is None
+    assert asked == []
+    (tmp_path / "driver" / "unbind").unlink()
+    assert asyncio.run(capture.usb_reset_refusal("hci1")) == "refusing"
+    assert asked == [((_BTRESET, "--check", "1-5"), 10)], "no sudo, and a bounded wait"
+
+
+@pytest.mark.parametrize(
+    "rc,out,want",
+    [
+        (2, "bad usb bus-port: --check\n", "the installed tepna-btreset.sh is older than this daemon"),
+        (124, "timed out", "timed out"),
+        (3, " \n", "tepna-btreset.sh --check 1-5 ended with 3 and no text"),
+        (2, "z" * 900, "z" * 300),
+    ],
+)
+def test_an_answer_that_is_no_yes_is_told_as_it_is(usb_radio, monkeypatch, rc, out, want):
+    async def run(*args, timeout):
+        return rc, out
+
+    monkeypatch.setattr(capture, "_run_helper", run)
+    got = asyncio.run(capture.usb_reset_refusal("hci1"))
+    assert got.startswith(want) and len(got) <= 300
+
+
+def test_the_daemon_WARNS_at_the_start_and_names_the_class(usb_radio, monkeypatch, caplog):
+    monkeypatch.setattr(capture, "_usb_power_control_path", lambda _h: None)
+    monkeypatch.setattr(capture, "usb_rung_probe", lambda p: (True, ("1-5",)))
+
+    def warned(hci, cfg):
+        caplog.clear()
+        with caplog.at_level("WARNING"):
+            asyncio.run(capture.startup_defense_check(hci, cfg))
+        return [r.getMessage() for r in caplog.records if "CANNOT RESET the radio in use" in r.getMessage()]
+
+    armed = {"watchdog": {"usb_path": "1-5"}}
+    usb_radio("ef:02:01", "2fe3", "0004", "nRF Sniffer")
+    said = warned("hci1", armed)
+    assert len(said) == 1 and "class ef:02:01, id 2fe3:0004" in said[0]
+    assert warned("hci1", {"watchdog": {}}) == [], "a rung that is off has its own warning"
+    assert warned(None, armed) == []
+    usb_radio("ef:02:01", "2fe3", "0004", "Tepna HCI UART")
+    assert warned("hci1", armed) == []
