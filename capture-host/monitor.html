@@ -2952,8 +2952,9 @@ async function testStorage(btn){
 // Sidebar pill — visible in EVERY view, because the two states that lose data (target not ready,
 // retention held) are exactly the ones nobody goes looking for.
 // RADIO DISTRESS — the worst device's verdict, because the question a glance asks is "is any link
-// in trouble", not "what is the mean". A device with no baseline yet reports UNKNOWN and is counted
-// as neither ok nor bad: an unmeasured radio is not a calm one.
+// in trouble", not "what is the mean". A device with no baseline yet, or with a link that was down for
+// the whole hour (`reason: "link-down"`), reports UNKNOWN and is counted as neither ok nor bad: an
+// unmeasured radio is not a calm one.
 // AUTO-PULL EVIDENCE. Absent until one has fired — never a green "idle", because "no pull yet
 // tonight" and "the trigger is broken" are the two states this exists to tell apart, and a card that
 // looks the same in both would answer neither.
@@ -3017,6 +3018,7 @@ function renderRadioDistress(rd, adapterV, switches){
   pill.className = 'data-pill ' + cls;
   txt.textContent = av && av.state === 'distressed' ? `Radio distress · ADAPTER (${(av.distressed || []).join(', ')})`
                   : st === 'distressed' ? `Radio distress · ${worst.n}`
+                  : st === 'unknown' && worst.v.reason === 'link-down' ? `Radio: link down · ${worst.n}`
                   : st === 'unknown' ? 'Radio — no baseline yet'
                   : `Radio ok · ${names.length} link${names.length === 1 ? '' : 's'}`;
   // The NUMBERS, not just the verdict: a band without the observation it judged is unreadable.
