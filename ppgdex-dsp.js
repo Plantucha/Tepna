@@ -3446,8 +3446,8 @@
    * refractory. TERMA still finds every peak; the cadence only says how close two peaks may legitimately be.
    */
   // How strong a sub-multiple lag must be, relative to the winning lag, before the cadence is divided
-  // down to it (§3.2). MEASURED on synthetic ground truth, both directions — the two populations are
-  // cleanly separated, and by SIGN as much as by size:
+  // down to it (§3.2). MEASURED on synthetic ground truth, both directions — but ONLY on the sine model
+  // (sin + a notch sine), where the two populations separate by SIGN as much as by size:
   //
   //   pulsus alternans   corr[T]/corr[2T]   15% → 0.95 · 25% → 0.88 · 35% → 0.78 · 50% → 0.60 · 60% → 0.47
   //   dicrotic notch     corr[T/2]/corr[T]  0.3 → −0.83 · 0.45 → −0.66 · 0.6 → −0.47 · 0.9 → −0.10 · 1.2 → +0.18
@@ -3457,6 +3457,13 @@
   // keeping better than 2× margin above the worst (most extreme-notch) false-positive case.
   // Raise it and the halving comes back; lower it toward 0.18 and a monstrous notch could DOUBLE the
   // HR, which is the worse error — that is the failure PPGDEX-OPTICAL-DETECTOR §1 was written about.
+  //
+  // ⚠️ THE SEPARATION IS A PROPERTY OF THE SINE MODEL, NOT OF A PULSE (triage #22734). A diastolic
+  // wave on a Gaussian pulse is NOT in antiphase: at 48 bpm a wave of 0.25–0.42 × systole at phase
+  // 0.7 scores 0.41–0.93 at T/2, the division passes, and the HR reads 2× (94–96 for 48) with every
+  // quality row at 100 %. Alternans of 50 % scores 0.49–0.74. No fraction separates the two, so no
+  // value of SUBH_FRAC is right; the windows where both rates are possible are COUNTED instead
+  // (SUBH_DOUBT_HI below, `cadenceDoubtPct`), and the rate keeps its value.
   const SUBH_FRAC = 0.4;
   // THE REPEATED DIVISION (triage #22763). A clean pulse at 120–180 bpm fits 4–6 periods under lagMax,
   // and the ACF can win at any of them; one division left 4T at 2T and 5T at 2.5T/1.67T (no division
@@ -3466,8 +3473,20 @@
   // took 2T → T → T/2 and doubled a rate main read right. Made-up pulses, 350 cases + clean 40–180 bpm
   // at 55/125/176 Hz + jitter: every bar from 0.65 to 0.9 broke nothing and fixed the same 16; 0.6
   // doubled one wave, 0.95 lost one fix. 0.8 sits mid-plateau.
+  // ⚠️ KNOWN FAULT OF THE REPEAT (triage #22786, 1,467 made-up cases: 268 repaired, 4 broken). The 4 have
+  // one shape: 70 or 80 bpm, a diastolic wave of 0.5 × systole, width 0.2. The first pass scores
+  // 0.96–1.00 and the second 0.81–0.83, so the second pass divides onto the wave and the rate reads 2×.
+  // The doubt count below names those windows; a higher bar (0.85, 0.9) lost fixes and was rejected.
   const SUBH_REPEAT_FRAC = 0.8;
   const SUBH_DIVISORS = [3, 2, 5];
+  // CADENCE DOUBT (residue `2026-12-22-ppgdex-half-rate-with-a-perfect-quality-row`, triages #22734,
+  // #22763, #22786). A window is COUNTED when any division by 2 that ran, on any pass, scored a ratio of
+  // SUBH_DOUBT_HI or less. The low edge is the bar of that pass (SUBH_FRAC, then SUBH_REPEAT_FRAC): under
+  // it the division does not run, so the rate cannot be a doubled one. Above 0.95 the two lags are
+  // equal, which is a clean pulse whose ACF peaked at 2T by a rounding margin, and the division is sure.
+  // The doubt names a DOUBLED rate only; a half rate that the division missed is not counted. The window
+  // keeps its rate.
+  const SUBH_DOUBT_HI = 0.95;
   function cadenceSamples(bp, fs) {
     const n = bp.length;
     const WIN = Math.round(fs * 30),
@@ -3488,6 +3507,7 @@
       hd = Math.round(HOP / D);
     const ts = [],
       ws = [];
+    let nDoubt = 0;
     for (let s = 0; s + wd <= m; s += hd) {
       let mu = 0;
       for (let i = s; i < s + wd; i++) mu += x[i];
@@ -3526,13 +3546,15 @@
       // The test is deliberately asymmetric. Dividing is only allowed when the shorter lag is
       // NEARLY AS STRONG (≥ SUBH_FRAC), because the opposite error is the one this whole ACF exists
       // to prevent: a dicrotic notch is a harmonic at T/2, and dividing onto it would DOUBLE the HR
-      // — the failure that doubled whole nights (PPGDEX-OPTICAL-DETECTOR §1). A notch harmonic
-      // scores far below its fundamental, so a strict fraction separates the two cleanly; the gate
-      // pins both directions.
+      // — the failure that doubled whole nights (PPGDEX-OPTICAL-DETECTOR §1). A sine-model notch
+      // scores far below its fundamental, and the gate pins both directions on that model. A real
+      // diastolic wave can score as high as alternans does (see SUBH_FRAC), so the fraction does NOT
+      // separate them; the doubt count (SUBH_DOUBT_HI) reports the windows where it cannot.
       // REPEAT the division until no shorter lag passes (see SUBH_REPEAT_FRAC). On main one division
       // took 4T to 2T and stopped, so a clean 120 bpm read 60, 140 read 70 and 160 read 32.
       let divided = bl > 0 && best > 0;
       let pass = 0;
+      let doubtful = false;
       while (divided) {
         divided = false;
         const bar = pass === 0 ? SUBH_FRAC : SUBH_REPEAT_FRAC;
@@ -3556,12 +3578,14 @@
           }
           // `bc < bl`: the ±1 search may not land back on the lag it divides, or the loop never ends.
           if (bc < bl && bv >= bar * best) {
+            if (k === 2 && bv <= SUBH_DOUBT_HI * best) doubtful = true;
             bl = bc;
             divided = true;
             break; // first passing divisor in SUBH_DIVISORS order wins: 3T→T directly, never 3T→1.5T (not a period)
           }
         }
       }
+      if (doubtful) nDoubt++;
       if (bl) {
         ts.push(bl * D);
         ws.push(s * D + WIN / 2);
@@ -3569,7 +3593,7 @@
     }
     if (!ts.length) return null;
     // Piecewise-linear across window centres (HR drifts smoothly); flat outside the first/last centre.
-    const out = new Float32Array(n);
+    const out = /** @type {Float32Array & { cadWindows: number, cadDoubt: number }} */ (new Float32Array(n));
     let k = 0;
     for (let i = 0; i < n; i++) {
       while (k < ws.length - 2 && i > ws[k + 1]) k++;
@@ -3580,6 +3604,9 @@
         out[i] = ts[k] * (1 - f) + ts[k + 1] * f;
       }
     }
+    // The census of the doubt, carried on the array so every caller keeps its Float32Array contract.
+    out.cadWindows = ts.length;
+    out.cadDoubt = nDoubt;
     return out;
   }
   // A systolic peak cannot follow the previous one sooner than this fraction of a beat — an interval
@@ -3590,7 +3617,7 @@
   function detectBeats(bp, fs) {
     const n = bp.length;
     const peaks = [];
-    if (n < 3) return { peaks, feet: [], T: Math.round(fs * 0.85) };
+    if (n < 3) return { peaks, feet: [], T: Math.round(fs * 0.85), cadWindows: 0, cadDoubt: 0 };
     // FEATURE = positive-slope (systolic-upstroke) energy. The derivative removes any DC
     // offset AND slow baseline wander (≈0 slope), so — unlike a clipped-amplitude square —
     // it is robust to the large baseline drift + supra-physiologic transients real optical
@@ -3655,7 +3682,7 @@
       if (md > 0) T = Math.round(md);
     }
     const feet = refineFeet(bp, peaks, T);
-    return { peaks, feet, T };
+    return { peaks, feet, T, cadWindows: cad ? cad.cadWindows : 0, cadDoubt: cad ? cad.cadDoubt : 0 };
   }
   /* PF-1 — A PULSE-LESS SPAN IS FOUND IN THE RAW CHANNEL, WHERE NO FILTER HAS TOUCHED IT
      (residue `2026-12-03-ppg-bandpass-recovery-displaces-feet`). A sample is quiet when the raw range
@@ -3799,7 +3826,7 @@
     const sign = forceSign === 1 || forceSign === -1 ? forceSign : orientByRise(bp0, fs);
     const bp = sign === 1 ? bp0 : negate(bp0);
     const det = detectBeats(bp, fs);
-    return { bp, sign, peaks: det.peaks, feet: det.feet, T: det.T };
+    return { bp, sign, peaks: det.peaks, feet: det.feet, T: det.T, cadWindows: det.cadWindows, cadDoubt: det.cadDoubt };
   }
   // ════════════════════════════════════════════════════════════════════════
   //  3-LED CONSENSUS (PPGDEX-BEAT-DETECTION-PERF §1/§5) — optical bSQI
@@ -7985,6 +8012,12 @@
     const _voted = voterRefIdx(refIdxSnr, perChannel, rec.fs, _chSnr);
     const refIdxUsed = _voted.idx;
     const bp = perChannel[refIdxUsed].bp; // reference-channel band-passed waveform
+    /* CADENCE DOUBT (residue `2026-12-22-ppgdex-half-rate-with-a-perfect-quality-row`, triage #22734) —
+       the share of the reference channel's cadence windows whose ACF permits two rates. The rate keeps
+       its value: the share only says that the ACF could not choose. No window ran ⇒ null, never 0. */
+    const _cadW = perChannel[refIdxUsed].cadWindows > 0 ? perChannel[refIdxUsed].cadWindows : 0;
+    const cadenceDoubtWindows = _cadW > 0 ? _cadW : null;
+    const cadenceDoubtPct = _cadW > 0 ? Math.round((100 * (perChannel[refIdxUsed].cadDoubt || 0)) / _cadW) : null;
     const cons = consensusBeats(perChannel, refIdxUsed, rec.fs);
     // A source whose 8 Hz foot is noisy (`rec.footHiHz`, set by the app per device) re-times the same
     // voted beats in a narrower band. Absent ⇒ the consensus feet stand, byte-identical.
@@ -9520,6 +9553,8 @@
       refFlatReason,
       refSettleBeats,
       ppiAgreementPct: ppiAgreement == null ? null : Math.round(100 * ppiAgreement),
+      cadenceDoubtPct,
+      cadenceDoubtWindows,
       ppiCorrFootPct: r1n(_rateFoot),
       ppiCorrPeakPct: r1n(_ratePeak),
       ledAgreementPct,
@@ -9889,6 +9924,7 @@
       SUBH_FRAC: SUBH_FRAC,
       SUBH_REPEAT_FRAC: SUBH_REPEAT_FRAC,
       SUBH_DIVISORS: SUBH_DIVISORS,
+      SUBH_DOUBT_HI: SUBH_DOUBT_HI,
       ORIENT_SAMPLE_SEC: ORIENT_SAMPLE_SEC,
       ORIENT_MIN_BEATS: ORIENT_MIN_BEATS
     };
@@ -9907,7 +9943,7 @@
         .join('\n') +
       '\nself.onmessage=function(e){var d=e.data;var chan=new Float32Array(d.buf);' +
       'var r=detectChannel(chan,d.fs);' +
-      'self.postMessage({idx:d.idx,peaks:r.peaks,feet:r.feet,sign:r.sign,T:r.T,bp:r.bp.buffer},[r.bp.buffer]);};';
+      'self.postMessage({idx:d.idx,peaks:r.peaks,feet:r.feet,sign:r.sign,T:r.T,cadWindows:r.cadWindows,cadDoubt:r.cadDoubt,bp:r.bp.buffer},[r.bp.buffer]);};';
     try {
       _ppgWorkerURL = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
     } catch (_e) {
@@ -9950,7 +9986,7 @@
             workers.push(w);
             w.onmessage = function (e) {
               var m = e.data;
-              out[m.idx] = { bp: new Float32Array(m.bp), sign: m.sign, peaks: m.peaks, feet: m.feet, T: m.T };
+              out[m.idx] = { bp: new Float32Array(m.bp), sign: m.sign, peaks: m.peaks, feet: m.feet, T: m.T, cadWindows: m.cadWindows, cadDoubt: m.cadDoubt };
               try {
                 w.terminate();
               } catch (_) {}
@@ -11453,6 +11489,9 @@
         refSettleBeats: r.refSettleBeats > 0 ? r.refSettleBeats : undefined,
         footChannel: nz(r.footChannel),
         ppiAgreementPct: nz(r.ppiAgreementPct),
+        // The share travels with its window count: 100 % of 2 windows is not 100 % of a night.
+        cadenceDoubtPct: nz(r.cadenceDoubtPct),
+        cadenceDoubtWindows: nz(r.cadenceDoubtWindows),
         ppiCorrFootPct: nz(r.ppiCorrFootPct),
         ppiCorrPeakPct: nz(r.ppiCorrPeakPct),
         /* §∅ PINNED COVERAGE — how much of each optical channel was a rail reporting NOTHING.

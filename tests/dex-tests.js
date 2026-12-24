@@ -89101,6 +89101,154 @@
       });
     });
 
+    /* CADENCE DOUBT (residue `2026-12-22-ppgdex-half-rate-with-a-perfect-quality-row`, triage #22734).
+       On a Gaussian pulse a diastolic wave is NOT in antiphase with systole, so it scores as high at T/2
+       as alternans does at T. No SUBH_FRAC separates the two: at 48 bpm a 0.25–0.42 wave doubles the
+       HR while every quality row reads 100 %. The node cannot choose, so it COUNTS the windows where
+       both rates are possible and exports the share beside its window count. Made-up input only. */
+    group('PpgDex cadence doubt — the windows where two rates are possible are counted', 'ppgdex-dsp', function (T) {
+      var D = env.PPGDSP;
+      if (!(D && typeof D.cadenceSamples === 'function' && typeof D.compute === 'function')) {
+        T.ok('PPGDSP.cadenceSamples + compute exposed', false, 'export them from ppgdex-dsp.js');
+        return;
+      }
+      var FS = 125;
+      // Gaussian systole at phase 0.2 (width 0.09) + a diastolic wave of height h at phase p (width w,
+      // default 0.12); every other beat scaled by 1±alt.
+      var gauss = function (hr, h, p, alt, w) {
+        var N = FS * 90,
+          a = new Float32Array(N),
+          T0 = 60 / hr;
+        for (var i = 0; i < N; i++) {
+          var t = i / FS,
+            b = Math.floor(t / T0),
+            x = t / T0 - b,
+            amp = 1 + (alt || 0) * (b % 2 ? -1 : 1);
+          a[i] = amp * (Math.exp(-Math.pow((x - 0.2) / 0.09, 2)) + h * Math.exp(-Math.pow((x - p) / (w || 0.12), 2)));
+        }
+        return a;
+      };
+      var share = function (sig) {
+        var c = D.cadenceSamples(sig, FS);
+        return c && c.cadWindows > 0 ? { pct: Math.round((100 * c.cadDoubt) / c.cadWindows), n: c.cadWindows } : null;
+      };
+      var txt = function (v) {
+        return v == null ? 'null' : v.pct + '% of ' + v.n;
+      };
+      // the finding of #22728: each of these doubles the cadence on main, and each must carry the doubt.
+      // ANTI-VACUITY first: the cadence really is halved here (ratio ~0.5), or the leg is about nothing.
+      [
+        [48, 0.3, 0.7],
+        [48, 0.42, 0.75],
+        [40, 0.31, 0.65]
+      ].forEach(function (c) {
+        var sg = gauss(c[0], c[1], c[2], 0),
+          cad = D.cadenceSamples(sg, FS),
+          r = cad ? cad[Math.floor(cad.length / 2)] / ((FS * 60) / c[0]) : null;
+        T.ok(c[0] + ' bpm + a wave of ' + c[1] + ' ⇒ the cadence IS halved here (the HR reads 2×)', r != null && Math.abs(r - 0.5) < 0.05, 'ratio=' + (r == null ? 'null' : r.toFixed(2)));
+        var v = share(sg);
+        T.ok(c[0] + ' bpm + a diastolic wave of ' + c[1] + ' at phase ' + c[2] + ' ⇒ over half the windows carry the doubt', v != null && v.pct > 50, txt(v));
+      });
+      // #22763: a 0.20 wave scores under SUBH_FRAC at T/2, so the division does not run and the rate is
+      // right — the doubt must NOT fire there (a band from 0.2 warned on it).
+      // 0.25 at 48 bpm sits between 0.2 and SUBH_FRAC in this generator, so it is the leg that reds when the
+      // low edge falls back under SUBH_FRAC; 0.20 is the case #22763 named.
+      [0.2, 0.25].forEach(function (h) {
+        var low = share(gauss(48, h, 0.7, 0));
+        T.ok('48 bpm + a wave of ' + h + ' (rate right, no division) ⇒ no window carries the doubt', low != null && low.pct === 0 && low.n > 0, txt(low));
+      });
+      // #22786: the 4 faults of the repeated division have one shape — 70 or 80 bpm, a wave of 0.5, width
+      // 0.2. The first division by 2 scores ≥ 0.96 (no doubt), the SECOND 0.81–0.83 and doubles the rate.
+      // The doubt must count a division by 2 on any pass, or this leg reds.
+      var w70 = gauss(70, 0.5, 0.7, 0, 0.2),
+        c70 = D.cadenceSamples(w70, FS),
+        r70 = c70 ? c70[Math.floor(c70.length / 2)] / ((FS * 60) / 70) : null;
+      T.ok('70 bpm + a wave of 0.5, width 0.2 ⇒ the cadence IS halved here (the HR reads 2×)', r70 != null && Math.abs(r70 - 0.5) < 0.05, 'ratio=' + (r70 == null ? 'null' : r70.toFixed(2)));
+      var v70 = share(w70);
+      T.ok('70 bpm + a wave of 0.5, width 0.2 ⇒ over half the windows carry the doubt (the second pass doubled it)', v70 != null && v70.pct > 50, txt(v70));
+      // A division by 3 or 5 names no doubled rate: at 145 bpm the same wave lets 3T → T pass at a ratio
+      // under 0.95, and the rate is right. Only a division by 2 counts, or this leg reds.
+      var w145 = gauss(145, 0.5, 0.7, 0, 0.2),
+        c145 = D.cadenceSamples(w145, FS),
+        r145 = c145 ? c145[Math.floor(c145.length / 2)] / ((FS * 60) / 145) : null,
+        v145 = share(w145);
+      T.ok(
+        '145 bpm + a wave of 0.5, width 0.2 ⇒ the rate is right and at most half the windows carry the doubt',
+        r145 != null && Math.abs(r145 - 1) < 0.05 && v145 != null && v145.pct <= 50,
+        'ratio=' + (r145 == null ? 'null' : r145.toFixed(2)) + ' · ' + txt(v145)
+      );
+      // alternating beats: the division is right there, and the signal still permits two rates
+      var alt = share(gauss(75, 0, 0.6, 0.5));
+      T.ok('75 bpm + 50 % alternating beats ⇒ over half the windows carry the doubt', alt != null && alt.pct > 50, txt(alt));
+      // BOTH DIRECTIONS: a clean pulse carries none, or the legs above pass on a count that is always 100
+      [48, 75, 100].forEach(function (hr) {
+        var v = share(gauss(hr, 0, 0.6, 0));
+        T.ok('a clean ' + hr + ' bpm pulse ⇒ no window carries the doubt', v != null && v.pct === 0 && v.n > 0, txt(v));
+      });
+
+      // THE EXPORT: the share travels with its window count, and a clip too short for one window is null
+      var p2 = function (n) {
+          return String(n).padStart(2, '0');
+        },
+        p3 = function (n) {
+          return String(n).padStart(3, '0');
+        };
+      var rows = function (secs, hr, h) {
+        var base = Date.UTC(2026, 0, 5, 23, 0, 0),
+          fz = 55,
+          L = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < secs * fz; i++) {
+          var t = i / fz,
+            x = (t * hr) / 60 - Math.floor((t * hr) / 60),
+            pulse = Math.exp(-Math.pow((x - 0.2) / 0.09, 2)) + h * Math.exp(-Math.pow((x - 0.7) / 0.12, 2)),
+            d = new Date(base + Math.round(t * 1000));
+          var v = function (g, off) {
+            return Math.round(250000 + off - g * 4000 * pulse + 300 * Math.sin(2 * Math.PI * 0.05 * t));
+          };
+          L.push(
+            d.getUTCFullYear() +
+              '-' +
+              p2(d.getUTCMonth() + 1) +
+              '-' +
+              p2(d.getUTCDate()) +
+              'T' +
+              p2(d.getUTCHours()) +
+              ':' +
+              p2(d.getUTCMinutes()) +
+              ':' +
+              p2(d.getUTCSeconds()) +
+              '.' +
+              p3(d.getUTCMilliseconds()) +
+              ';' +
+              (600000000000000 + Math.round(t * 1e6)) +
+              '000;' +
+              v(1, 0) +
+              ';' +
+              v(0.9, 5000) +
+              ';' +
+              v(1.1, -4000) +
+              ';2000'
+          );
+        }
+        return L.join('\n');
+      };
+      var qOf = function (text) {
+        var ex = D.compute({ text: text }, { rich: true });
+        return (ex && ex.quality) || {};
+      };
+      var qd = qOf(rows(120, 48, 0.42));
+      T.ok('the export carries the share beside its window count', qd.cadenceDoubtPct > 50 && qd.cadenceDoubtWindows > 0, JSON.stringify([qd.cadenceDoubtPct, qd.cadenceDoubtWindows]));
+      var qc = qOf(rows(120, 48, 0));
+      T.eq('…and a clean pulse exports 0 of its windows, not null', JSON.stringify([qc.cadenceDoubtPct, qc.cadenceDoubtWindows > 0]), '[0,true]');
+      var qs = qOf(rows(30, 48, 0.42));
+      T.eq('a 30 s clip runs no window ⇒ the share and its count export null, never 0', JSON.stringify([qs.cadenceDoubtPct, qs.cadenceDoubtWindows]), '[null,null]');
+
+      // THE PAGE names the doubt in words over half, and keeps the rate
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      T.ok('the page source is loaded', app.length > 0, 'ppgdex-app.js not in env.sources');
+      if (app) T.ok('the page names the doubt in words when over half the windows carry it', /cadenceDoubtPct > 50\s*\?\s*'the rate can be two times the true one/.test(app), 'card text missing');
+    });
+
     group('PpgDex harmonic-outlier reference guard (OPTICAL-DETECTOR-AND-SIGMA-REDERIVE §1 residual)', 'ppgdex-dsp', function (T) {
       var D = env.PPGDSP;
       if (!(D && typeof D.harmonicOutlierRefIdx === 'function')) {

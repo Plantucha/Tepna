@@ -810,6 +810,16 @@ import { PPGUI } from './ppgdex-render.js';
            optical waveform is ambiguous enough that foot and peak found different beats. */
         s: r.ppiAgreementPct >= 97 ? 'ok' : r.ppiAgreementPct >= 90 ? 'warn' : 'bad'
       });
+    /* CADENCE DOUBT (triage #22734) — the ACF that sizes the refractory permitted two rates in this
+       share of its windows. Over half, the card says so in words. The rate keeps its value: the card
+       names the doubt and does not refuse the number. */
+    if (r.cadenceDoubtPct != null)
+      items.push({
+        l: 'Cadence doubt',
+        v: r.cadenceDoubtPct + '%',
+        sub: r.cadenceDoubtPct > 50 ? 'the rate can be two times the true one · ' + r.cadenceDoubtWindows + ' windows' : 'of ' + r.cadenceDoubtWindows + ' cadence windows',
+        s: r.cadenceDoubtPct > 50 ? 'warn' : 'ok'
+      });
     if (r.ledAgreementPct != null)
       items.push({
         l: ledLabel(r) + ' agree',
