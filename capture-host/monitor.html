@@ -5992,6 +5992,7 @@ async function wifiScan(btn){
     st.textContent = r.networks.length + ' found';
     $('#wifiList').innerHTML = r.networks.map(n =>
       '<div class="clk-row" style="cursor:pointer" data-wifi-ssid="' + esc(n.ssid) + '"' +
+      ' data-wifi-hex="' + esc(n.ssid_hex) + '"' +
       ' data-wifi-sec="' + esc(n.security) + '">' +
       '<span class="clk-lab">' + wifiSignalBars(n.signal) + ' ' +
       (n.security === 'open' ? '<span title="open network — no password, and anyone nearby can read the traffic">🔓</span>' : '🔒') +
@@ -6000,8 +6001,9 @@ async function wifiScan(btn){
   finally{ btn.disabled = false; }
 }
 
-function wifiSelect(ssid, security){
-  wifiPick = {ssid, security};
+function wifiSelect(ssid, security, ssidHex){
+  // `ssid` is the text to show. `ssidHex` is the name itself: a name can hold a byte that no text shows.
+  wifiPick = {ssid, security, ssidHex};
   $('#wifiJoinSsid').textContent = ssid;
   $('#wifiJoin').hidden = false;
   const pw = $('#wifiPass');
@@ -6017,7 +6019,7 @@ async function wifiConnect(btn){
   if(!wifiPick) return;
   const st = $('#wifiState'); st.textContent = 'connecting…'; btn.disabled = true;
   try{
-    const body = {ssid: wifiPick.ssid, security: wifiPick.security, remember: true};
+    const body = {ssid: wifiPick.ssid, ssid_hex: wifiPick.ssidHex, security: wifiPick.security, remember: true};
     const typed = $('#wifiPass').value;
     // Send the typed password, or NOTHING to mean "use the key you already hold". Posting an empty
     // string instead would read as a real (and invalid) passphrase and fail the reconnect.
@@ -6033,7 +6035,8 @@ async function wifiConnect(btn){
 
 document.addEventListener('click', (e)=>{
   const row = e.target.closest('[data-wifi-ssid]');
-  if(row) wifiSelect(row.getAttribute('data-wifi-ssid'), row.getAttribute('data-wifi-sec'));
+  if(row) wifiSelect(row.getAttribute('data-wifi-ssid'), row.getAttribute('data-wifi-sec'),
+                         row.getAttribute('data-wifi-hex'));
 });
 $('#wifiScanBtn').addEventListener('click', function(){ wifiScan(this); });
 $('#wifiConnectBtn').addEventListener('click', function(){ wifiConnect(this); });

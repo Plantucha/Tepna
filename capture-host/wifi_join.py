@@ -38,7 +38,9 @@ __all__ = [
     "derive_psk",
     "MIN_PSK_LEN",
     "MAX_PSK_LEN",
+    "name_bytes",
     "parse_scan_results",
+    "printed_bytes",
     "validate_passphrase",
     "OPEN",
     "SECURED",
@@ -52,19 +54,56 @@ MIN_PSK_LEN = 8
 MAX_PSK_LEN = 63
 
 
-# A wpa_cli ssid field that is nothing but escape sequences. Anchored to the WHOLE field: a real name
-# may legitimately contain an escape (a non-ASCII character in a café's network name arrives escaped
-# too), and dropping those would hide joinable networks — the opposite failure, and the worse one.
-_ALL_ESCAPES = re.compile(r"^(?:\\x[0-9a-fA-F]{2})+$")
+# 802.11: a network name is 1 to 32 BYTES. It is not text, and it is not always UTF-8.
+MAX_SSID_LEN = 32
+
+# What `wpa_cli` prints for a byte that it does not print as itself (hostap `printf_encode`): a quote,
+# a backslash, ESC, the line breaks and the tab have a short form, and every other byte outside
+# printable ASCII is `\xHH`. So `Café` arrives as `Caf\xc3\xa9`, and a real backslash as two.
+_PRINTED_ESCAPE = re.compile(rb'\\(x[0-9a-fA-F]{2}|["\\enrt])')
+_SHORT_ESCAPE = {b'"': b'"', b"\\": b"\\", b"e": b"\x1b", b"n": b"\n", b"r": b"\r", b"t": b"\t"}
 
 
-def _is_unprintable_ssid(ssid):
-    """True when the ssid is entirely escape sequences — a hidden network, not a name."""
-    return bool(_ALL_ESCAPES.match(ssid))
+def printed_bytes(printed):
+    """The bytes of a network name from the text that `wpa_cli` prints for it. PURE.
+
+    For a SCAN field only. A name that a person typed is not in this form: there a backslash is a
+    backslash, and reading it as an escape would join a different network."""
+
+    def one(m):
+        esc = m.group(1)
+        return _SHORT_ESCAPE.get(esc) or bytes.fromhex(esc[1:].decode("ascii"))
+
+    return _PRINTED_ESCAPE.sub(one, printed.encode("utf-8"))
+
+
+def name_bytes(ssid, ssid_hex=None):
+    """`(raw, error)` — the bytes of the network to join, or None and the reason for the refusal. PURE.
+
+    `ssid_hex` is the form that a scan row carries; with it, `ssid` is only the text to show. Without
+    it `ssid` is a name as typed. `ssid` goes to the root helper in both cases, so a control character
+    in it is refused in both cases."""
+    if not isinstance(ssid, str) or not ssid.strip():
+        return None, "choose a network first"
+    try:
+        raw = ssid.encode("utf-8")
+    except UnicodeEncodeError:  # half of a surrogate pair: JSON can carry it, and no bytes stand for it
+        return None, "that network name cannot be written safely"
+    if any(b < 0x20 or b == 0x7F for b in raw):
+        return None, "that network name cannot be written safely"
+    if ssid_hex is not None:
+        if not isinstance(ssid_hex, str) or not re.fullmatch(r"(?:[0-9a-fA-F]{2})+", ssid_hex):
+            return None, "that network name is not readable — scan again"
+        raw = bytes.fromhex(ssid_hex)
+    if len(raw) > MAX_SSID_LEN:
+        return None, "that SSID is longer than 802.11 allows (32 bytes)"
+    return raw, None
 
 
 def parse_scan_results(text):
-    """`[{ssid, signal, security, bssid}]` from `wpa_cli scan_results`, best signal first. PURE.
+    """`[{ssid, ssid_hex, signal, security, bssid}]` from `wpa_cli scan_results`, best signal first. PURE.
+
+    `ssid` is the text as `wpa_cli` prints it, to show. `ssid_hex` is the name itself, to join with.
 
     The command's output is TSV with a header: `bssid / frequency / signal level / flags / ssid`.
 
@@ -85,18 +124,20 @@ def parse_scan_results(text):
         if len(parts) < 5 or parts[0].lower().startswith("bssid"):
             continue
         bssid, _freq, sig, flags, ssid = parts[0], parts[1], parts[2], parts[3], "\t".join(parts[4:])
+        raw = printed_bytes(ssid)  # before the strip: a space at an end is a part of the name
         ssid = ssid.strip()
-        if not ssid or _is_unprintable_ssid(ssid):
-            continue  # hidden — not selectable by name
+        if not ssid or not raw.strip(b"\x00"):
+            continue  # hidden — not selectable by name. A name with no ASCII character is all escapes
+            # too, so the test is for zero bytes and never for "nothing but escapes"
         try:
             signal = int(sig)
         except ValueError:
             continue  # a scan row with no parseable signal cannot be ranked, and showing it
             # unranked would put an unknown-strength network among measured ones
         sec = SECURED if re.search(r"WPA|WEP|PSK|SAE", flags or "", re.I) else OPEN
-        prev = best.get(ssid)
+        prev = best.get(raw)
         if prev is None or signal > prev["signal"]:
-            best[ssid] = {"ssid": ssid, "signal": signal, "security": sec, "bssid": bssid}
+            best[raw] = {"ssid": ssid, "ssid_hex": raw.hex(), "signal": signal, "security": sec, "bssid": bssid}
     return sorted(best.values(), key=lambda n: (-n["signal"], n["ssid"]))
 
 
@@ -118,24 +159,24 @@ def _is_hex_psk(passphrase):
 # joins that network: possession of it is possession of access. Store it 0600 and never call it
 # "encrypted".
 def derive_psk(ssid, passphrase):
-    """The 64-hex WPA-PSK for `passphrase` on network `ssid`.
+    """The 64-hex WPA-PSK for `passphrase` on network `ssid` — the bytes of the name, or a typed text.
 
     A passphrase that is ALREADY a 64-hex PSK is returned lowercased and underived — deriving a
     derivation would silently produce a key that joins nothing."""
     if _is_hex_psk(passphrase):
         return passphrase.lower()
-    return hashlib.pbkdf2_hmac("sha1", passphrase.encode("utf-8"), ssid.encode("utf-8"), 4096, 32).hex()
+    salt = ssid if isinstance(ssid, bytes) else ssid.encode("utf-8")
+    return hashlib.pbkdf2_hmac("sha1", passphrase.encode("utf-8"), salt, 4096, 32).hex()
 
 
-def validate_passphrase(ssid, passphrase, security=SECURED):
+def validate_passphrase(ssid, passphrase, security=SECURED, ssid_hex=None):
     """`(ok, error)` before anything is derived or written. PURE.
 
     Checked HERE rather than letting `wpa_passphrase` fail, so the operator gets a sentence instead of
     a subprocess exit code — and so a too-short passphrase never reaches a command line at all."""
-    if not str(ssid or "").strip():
-        return False, "choose a network first"
-    if len(str(ssid).encode("utf-8")) > 32:
-        return False, "that SSID is longer than 802.11 allows (32 bytes)"
+    _, error = name_bytes(ssid, ssid_hex)
+    if error:
+        return False, error
     if security == OPEN:
         return (True, None) if not passphrase else (False, "that network is open — leave the password empty")
     p = passphrase if isinstance(passphrase, str) else ""
