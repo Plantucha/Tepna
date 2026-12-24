@@ -247,6 +247,16 @@
   function intervalOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
   }
+  /* ∅ JAY-HRV-2 — A NEGATIVE SDNN, rMSSD OR SCORE IS NOT A READING. A dispersion is a root of squares
+     and the vendor score starts at 0, so nothing below 0 can be measured. A row of −45 printed an
+     SD1/SD2 of −0.258 and a VEI of −0.74. A `0` stays: a dispersion of 0 ms is reachable, and the
+     render decides what it prints. pNN50, MxDMn and AMo50 are two shares and a range, so they read
+     through the same rule: a pNN50 of −20 gave a d_nn50 of −60 at 60 bpm. Mode
+     and the band powers too: a VLF of −1000 in a total of 3000 gave a VLF share of −33.3 % and
+     halved HF n.u. and LF n.u. */
+  function notNegativeOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+  }
   /* First PRESENT alias wins; absent everywhere ⇒ null (never a real-looking 0). The `a || b || 0`
    idiom this replaces conflated three different things — "not in this file", "blank cell", and "the
    vendor really scored 0" — and stored the last one for all three. DEEP-AUDIT-FOLLOWUPS §B3. */
@@ -424,16 +434,16 @@
       // partial Welltory row never fabricates a 0 that would pollute a rolling baseline (Finding 1).
       r._hr = rateOrNull(numOrNull(r['Measurement HR'] || r['HR'])); // §∅ — see rateOrNull: 0 bpm is absence
       r._meanRR = intervalOrNull(numOrNull(r['Mean RR'])); // §∅ — see intervalOrNull: 0 ms is absence
-      r._sdnn = numOrNull(r['SDNN']);
-      r._rmssd = numOrNull(r['rMSSD']);
-      r._mxdmn = numOrNull(r['MxDMn']);
-      r._pnn50 = numOrNull(r['pNN50']);
-      r._amo50 = numOrNull(r['AMo50']);
-      r._mode = numOrNull(r['Mode'] || r['Mode RR']);
-      r._totalPow = numOrNull(r['Total power'] || r['Total Power']);
-      r._hf = numOrNull(r['HF']);
-      r._lf = numOrNull(r['LF']);
-      r._vlf = numOrNull(r['VLF']);
+      r._sdnn = notNegativeOrNull(numOrNull(r['SDNN'])); // §∅ — see notNegativeOrNull
+      r._rmssd = notNegativeOrNull(numOrNull(r['rMSSD']));
+      r._mxdmn = notNegativeOrNull(numOrNull(r['MxDMn']));
+      r._pnn50 = notNegativeOrNull(numOrNull(r['pNN50']));
+      r._amo50 = notNegativeOrNull(numOrNull(r['AMo50']));
+      r._mode = notNegativeOrNull(numOrNull(r['Mode'] || r['Mode RR']));
+      r._totalPow = notNegativeOrNull(numOrNull(r['Total power'] || r['Total Power']));
+      r._hf = notNegativeOrNull(numOrNull(r['HF']));
+      r._lf = notNegativeOrNull(numOrNull(r['LF']));
+      r._vlf = notNegativeOrNull(numOrNull(r['VLF']));
       // SUBJECTIVE Welltory black-box columns KEEP ||0: computeDerived's _hasSubj gate relies on the
       // six moving as an all-or-none 0-seed group (WELLTORY-COMPOSITES quarantine); migrating them to
       // null is a separate decision. _hrv = Welltory's proprietary black-box HRV Score (not transparent).
@@ -453,7 +463,7 @@
       // DEEP-AUDIT §21 — `||0` turned an ABSENT vendor score into a real-looking 0, which the hero
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
-      r._hrv = numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']);
+      r._hrv = notNegativeOrNull(numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']));
       /* A PULSEDEX ROW IN A WELLTORY LOG (Tern #19940). PulseDex appends its own line to the user's log.
          Until 2026-12-22 it wrote its score and stress in the vendor's columns, and an old log still holds
          them. PulseDex alone fills `Recording mode` and
@@ -720,6 +730,17 @@
        Every producer now meets one rule here, where each row is rebuilt. */
     r._hr = rateOrNull(r._hr);
     r._meanRR = intervalOrNull(r._meanRR);
+    r._sdnn = notNegativeOrNull(r._sdnn);
+    r._rmssd = notNegativeOrNull(r._rmssd);
+    r._hrv = notNegativeOrNull(r._hrv);
+    r._mxdmn = notNegativeOrNull(r._mxdmn);
+    r._pnn50 = notNegativeOrNull(r._pnn50);
+    r._amo50 = notNegativeOrNull(r._amo50);
+    r._mode = notNegativeOrNull(r._mode);
+    r._totalPow = notNegativeOrNull(r._totalPow);
+    r._hf = notNegativeOrNull(r._hf);
+    r._lf = notNegativeOrNull(r._lf);
+    r._vlf = notNegativeOrNull(r._vlf);
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -774,6 +795,13 @@
     if (res.failed) return ' · ⚠ NOT saved to this browser (storage full or disabled) — kept for this session only.';
     return ' · ⚠ saved history capped to the most recent ' + res.capped + ' of ' + res.total + ' — browser storage is full; the full table is kept for this session only.';
   }
+  /* ∅ JAY-HRV-1 — the import line named the rows that it added and not the rows that it lost, so a
+     file of 30 rows read as a clean file of 20. The count is the rider of THIS contribution. A null
+     or a foreign rider is an unknown count, and the line says so instead of staying silent. */
+  function _dropNote(rider) {
+    if (!rider || typeof rider.total !== 'number') return ' · drop count unknown for this session';
+    return rider.total > 0 ? ' · ' + rider.total + ' row' + (rider.total === 1 ? '' : 's') + ' the reader could not use' : '';
+  }
   function restoreHRVRows() {
     let seeds = null;
     try {
@@ -823,7 +851,7 @@
     } else columnsAcc = null;
     const { added, dup, replaced } = _hrvMergeRows(allRows, newRows);
     if (!allRows.length) {
-      _ui.setStatus('⚠ No valid measurements found in that file.');
+      _ui.setStatus('⚠ No valid measurements found in that file.' + (_rider && _rider.total > 0 ? _dropNote(_rider) : ''));
       return;
     }
     allRows.sort((a, b) => a._tMs - b._tMs);
@@ -841,11 +869,11 @@
       // "✅ Added N measurements" and the user believed their history was saved.
       const note = (replaced ? ' ' + replaced + ' stored PulseDex row(s) lost the score that HRVDex does not take from a node.' : '') + _persistNote(_persisted);
       if (opts.restored) {
-        _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + note);
+        _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + _dropNote(_rider) + note);
       } else {
         const _cols = _colRider && _colRider.columns ? Object.keys(_colRider.columns) : [];
         const skip = (dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '') + (_cols.length ? ' · no column for ' + _cols.join(', ') : '');
-        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + ' — ' + allRows.length + ' total · ' + span + note);
+        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + _dropNote(_rider) + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
     /* A shell that lacks one of these panels skips that panel. An unguarded `.style` on a null
@@ -936,8 +964,8 @@
      existing gate reads identically; the difference is that an absent value is now stored as absent. */
     const n = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
     // Prefer whole-record SDNN/RMSSD for cross-node comparability (ECGDex's own guidance).
-    const sdnn = n(tm.wholeRecordSDNN != null ? tm.wholeRecordSDNN : tm.sdnn);
-    const rmssd = n(tm.wholeRecordRMSSD != null ? tm.wholeRecordRMSSD : tm.rmssd);
+    const sdnn = notNegativeOrNull(n(tm.wholeRecordSDNN != null ? tm.wholeRecordSDNN : tm.sdnn));
+    const rmssd = notNegativeOrNull(n(tm.wholeRecordRMSSD != null ? tm.wholeRecordRMSSD : tm.rmssd));
     // SPAN — how much of the circadian curve this row actually covers. Emitters differ in what they
     // publish, so read the strongest available evidence and fall through; NEVER guess. Absent ⇒ null,
     // which _hrvIsAllNight reads as "not provably all-night" (i.e. keep spot-sample treatment).
@@ -991,7 +1019,7 @@
        states a short record (`recording.longRecording === false`), where its display values ARE
        whole-record. An unstated length is not a short record. */
     const usesWholeRmssd = tm.wholeRecordRMSSD != null;
-    const upPnn50 = n(tm.pnn50);
+    const upPnn50 = notNegativeOrNull(n(tm.pnn50));
     const pnn50Mixed = upPnn50 != null && usesWholeRmssd && rec.longRecording !== false;
     /* ∅ — THE ARTEFACT SHARE TRAVELS AS AN ANNOTATION (B2). `quality.analyzablePct` is the share of
        the record the upstream's artefact gate kept. Reduced coverage annotates (owner ruling
@@ -1010,14 +1038,14 @@
       _meanRR: intervalOrNull(n(tm.meanRR)), // §∅ — see intervalOrNull: an upstream 0 ms is absence
       _sdnn: sdnn,
       _rmssd: rmssd,
-      _mxdmn: n(tm.mxDMn),
+      _mxdmn: notNegativeOrNull(n(tm.mxDMn)),
       _pnn50: pnn50Mixed ? null : upPnn50,
-      _amo50: n(tm.amo50),
-      _mode: n(tm.mode),
-      _totalPow: n(fq.totalPower),
-      _hf: n(fq.hf),
-      _lf: n(fq.lf),
-      _vlf: n(fq.vlf),
+      _amo50: notNegativeOrNull(n(tm.amo50)),
+      _mode: notNegativeOrNull(n(tm.mode)),
+      _totalPow: notNegativeOrNull(n(fq.totalPower)),
+      _hf: notNegativeOrNull(n(fq.hf)),
+      _lf: notNegativeOrNull(n(fq.lf)),
+      _vlf: notNegativeOrNull(n(fq.vlf)),
       // Welltory-app-only subjective scores have no ECG equivalent — they are ABSENT here, not zero (§B2).
       _stress: null,
       _energy: null,
@@ -1189,21 +1217,21 @@
         if (_baev.refused) r._siRefused = _baev.refused;
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
-        r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by CSI
+        r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by d_mxdmn_meanrr
       } else {
         r.d_si = r._amo50 && r._mode && r._mxdmn ? r._amo50 / (2 * r._mode * r._mxdmn) : NaN;
         r.d_si_ms = false;
         r.d_si_flagged = false;
         r._baevskyS = null;
       }
-      // MxDMn/MeanRR is the SAME quantity as d_csi below, and like it MUST divide the guard-normalized
+      // MxDMn/MeanRR MUST divide the guard-normalized
       // (seconds) MxDMn by meanRR in seconds. Reading raw _mxdmn (SECONDS in a Welltory export) against raw
       // _meanRR (ms) made this ratio 1000× LOW — the un-guarded sibling of the very mixed-unit trap
-      // DexUnits.guardBaevsky exists for (DEEP-AUDIT-2026-07-11 §4). Same operands as d_csi; do not re-fork.
+      // DexUnits.guardBaevsky exists for (DEEP-AUDIT-2026-07-11 §4). Do not re-fork.
       // The raw fallback is for a realm with no guard only: a guard that refused the MxDMn unit leaves it absent.
       var _mxdmnS0 = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
       // MeanRR routed through the SAME DexUnits.asSecondsRR detector the guard uses for Mode/MxDMn — so a
-      // vendor exporting MeanRR in SECONDS no longer mis-scales this ratio (and d_csi below) by ~10³× via
+      // vendor exporting MeanRR in SECONDS no longer mis-scales this ratio by ~10³× via
       // the old hard /1000. The adaptive detector leaves a real-ms MeanRR at ms→s (the mixed-convention
       // ingest path stays correct) and normalizes a real-seconds MeanRR — one detector, both operands
       // unit-safe. Falls back to the hard /1000 ONLY if quantity.js isn't loaded (DexUnits is canonical).
@@ -1264,33 +1292,24 @@
       // on a MeanRR-in-seconds vendor export; latent while both real ingest paths carried MeanRR in ms).
       const _mrrQ = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsRR ? DexUnits.asSecondsRR(r._meanRR) : null;
       const meanRR_s = _mrrQ ? _mrrQ.valueS : r._meanRR / 1000;
-      /* Toichi CVI: log10(rMSSD_ms × MeanRR_ms) — typical resting 3.5–4.5, and the render colour rule
-         (>4.4 good / >4.1 warn / else bad) is calibrated to that ms×ms band.
-         §2.1 — this read `_meanRR` RAW while its neighbours two lines up and down read it through the
-         asSecondsRR guard: SAME loop, SAME field, SAME row. On a MeanRR-in-seconds vendor row the KPI
-         went 4.58 → 1.58 and painted a red "bad" cardiac-vagal verdict while every guarded neighbour
-         stayed exactly invariant. DEEP-AUDIT-2026-07-22's REFUTED row dismissed this as "internally
-         consistent (both operands from the same vendor)" — ratio-cancellation reasoning, which does
-         NOT hold for a LOG OF A PRODUCT: log10(a_s·b_s) = log10(a_ms·b_ms) − 6. Compute in ONE
-         declared unit (seconds, via the same detector) and restate into the published ms×ms band.
-         F5 (DEEP-AUDIT-VI): rMSSD is a DISPERSION, not an RR interval — through the RR guard a
-         clinically real rMSSD < 10 ms read as SECONDS, inflated CVI by +3 log units, and rendered
-         severe-low-HRV green (8 ms, meanRR 880 → 6.85 'good'; truth 3.85 'bad'). It rides the
-         dispersion guard now, and the flag is SURFACED (d_cvi_flagged mirrors d_si_flagged) — under
-         the dispersion band it finally carries signal, where the RR band flagged every correct
-         value and taught call sites to discard it. */
-      const _rmsQ = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsDispersion ? DexUnits.asSecondsDispersion(r._rmssd) : null;
-      const rmssd_s = _rmsQ ? _rmsQ.valueS : r._rmssd / 1000;
-      r.d_cvi = rmssd_s > 0 && meanRR_s > 0 ? Math.log10(rmssd_s * meanRR_s) + 6 : NaN;
-      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_mrrQ && _mrrQ.flagged));
-      // CSI: MxDMn in SECONDS / meanRR in seconds. Uses the SAME guard-normalized MxDMn as d_si
-      // (was a hard "assumes seconds" → ~10³× mis-scale on a ms-unit file; -III §1). meanRR_s already
-      // converts meanRR ms→s above, so both operands are seconds; do NOT re-fork the threshold.
-      // F5: guardBaevsky now reads MxDMn through the dispersion guard (it is one), so a real
-      // MxDMn < 10 ms no longer arrives here 1000× large; the guard's verdict is surfaced.
-      var _mxdmnS = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
-      r.d_csi = meanRR_s > 0 && _mxdmnS != null ? _mxdmnS / meanRR_s : NaN;
-      r.d_csi_flagged = !!(r.d_si_flagged || (_mrrQ && _mrrQ.flagged));
+      /* Toichi 1997, from the Poincaré ellipse: L = 4 × SD2 and T = 4 × SD1. CVI = log10(L × T) with the
+         axes in ms, and CSI = L / T. Until 2026-12-22 the two columns held log10(rMSSD × MeanRR) and
+         MxDMn / MeanRR under these names. Two rows with one ellipse and two heart rates then read two
+         different values, and the long axis moved neither (board #19172). The MxDMn / MeanRR ratio keeps
+         its own column, `d_mxdmn_meanrr`.
+         UNITS: CSI is a ratio, so it has none. CVI is a log of a product, so a file in seconds would read
+         6 lower. rMSSD and SDNN each go through the dispersion guard, and a row whose two operands arrive
+         in different units has no ellipse, so both columns are absent. An absent or zero axis gives an
+         absent index. The guard verdict travels beside each value. */
+      const _dispQ = (v) => (typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsDispersion ? DexUnits.asSecondsDispersion(v) : { valueS: v / 1000, assumedMs: true, flagged: false });
+      const _rmsQ = _dispQ(r._rmssd);
+      const _sdnQ = _dispQ(r._sdnn);
+      const _ellipse = r.d_sd1 > 0 && r.d_sd2 > 0 && !!_rmsQ && !!_sdnQ && _rmsQ.assumedMs === _sdnQ.assumedMs;
+      const _toMs = _ellipse && !_rmsQ.assumedMs ? 1000 : 1;
+      r.d_cvi = _ellipse ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
+      r.d_csi = _ellipse ? r.d_sd2 / r.d_sd1 : NaN;
+      // One verdict for the pair: the CVI and the CSI read the same two operands.
+      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged));
 
       // ── Autonomic Balance Score ──
       r.d_abs = _all(r._sns, r._psns) && r._sns + r._psns > 0 ? (r._psns - r._sns) / (r._psns + r._sns) : NaN;
@@ -1541,6 +1560,17 @@
       const meanBaseRmssd = mean(rmssdBase);
       r.d_ari_n = rmssdBase.length ? rmssdBase.length : null;
       r.d_ari = r._rmssd > 0 && meanBaseRmssd > 0 && rmssdBase.length >= 3 ? r._rmssd / meanBaseRmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
+      /* THE ALERT LINE READS THE PERSON'S OWN SPREAD (row 2026-12-23-hrvdex-recovery-index-line-fires-on-stable-days).
+         The fixed 0.85 line alone fired on about 25 % of unchanged days at a day-to-day spread of 20 %,
+         and the 1.1 line on about 30 %. A line now needs BOTH the size limit and a one-sided prediction
+         line from the baseline days: ln(today) − mean ln(base) beyond t(0.05, n−1) · SD ln(base) · √(1 + 1/n).
+         On made-up independent days that holds a false line near 0.05 at each n and spread; with days
+         that depend on the day before it can be higher (Tern, board #22377), so no surface states a rate.
+         A baseline SD of 0 gives a prediction width of 0, and the size limit alone decides.
+         `d_ari_line` is 'low', 'high' or null; null when `d_ari` is absent. `d_ari_lnsd` is NaN then too. */
+      const lnBase = rmssdBase.map((v) => Math.log(v));
+      r.d_ari_lnsd = Number.isFinite(r.d_ari) ? std(lnBase) : NaN;
+      r.d_ari_line = _ariLine(r.d_ari, Number.isFinite(r.d_ari) ? Math.log(r._rmssd) - mean(lnBase) : NaN, r.d_ari_lnsd, rmssdBase.length);
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
          owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
@@ -1603,7 +1633,11 @@
       if (lnrmssd14.length >= 5) {
         const dates14 = rmssdRows14.map((x) => x._tMs / 86400000);
         r.d_hrv_momentum = linRegSlope(dates14, lnrmssd14);
-      } else r.d_hrv_momentum = NaN;
+        r.d_hrv_momentum_dir = slopeDirection(dates14, lnrmssd14);
+      } else {
+        r.d_hrv_momentum = NaN;
+        r.d_hrv_momentum_dir = null;
+      }
       // HQ-1 (238 S2) — the count of measured rMSSD days behind the slope, null when the window holds none
       r.d_hrv_momentum_n = lnrmssd14.length ? lnrmssd14.length : null;
 
@@ -1624,6 +1658,19 @@
   }
 
   /* ===== STATS HELPERS ===== */
+  /* One-sided Student t at alpha 0.05, by degrees of freedom. The baseline holds 3 to 7 days, so df is
+     2 to 6; a df outside the table returns null and the caller draws no line. */
+  const ARI_T05 = { 2: 2.92, 3: 2.353, 4: 2.132, 5: 2.015, 6: 1.943 };
+  /* The Recovery Index alert line: 'low', 'high' or null. `ari` is d_ari, `dLn` is ln(today) minus the
+     mean ln of the baseline, `sdLn` the SD of that ln baseline, `n` its day count. */
+  function _ariLine(ari, dLn, sdLn, n) {
+    const t = ARI_T05[n - 1];
+    if (!Number.isFinite(ari) || !Number.isFinite(dLn) || !Number.isFinite(sdLn) || t == null) return null;
+    const k = t * sdLn * Math.sqrt(1 + 1 / n);
+    if (ari < 0.85 && dLn < -k) return 'low';
+    if (ari > 1.1 && dLn > k) return 'high';
+    return null;
+  }
   function mean(arr) {
     return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : NaN;
   }
@@ -1655,6 +1702,26 @@
       dy += (y[i] - my) ** 2;
     }
     return dx * dy > 0 ? num / Math.sqrt(dx * dy) : NaN;
+  }
+  /* JAY-HRV-3 — A SLOPE IS A TREND ONLY AGAINST ITS OWN STANDARD ERROR. The band (> 0 up, > −0.01
+     steady) had one side, so 14 days of noise printed a trend in 50 to 66 % of the records (Tern
+     #19382). The answer is 1 or −1 when |slope| / SE passes the two-sided 5 % point of Student's t at
+     n − 2 degrees of freedom, 0 when it does not, and null with fewer than 3 points, no spread in x,
+     or more points than the table holds. `pxSlopeDirection` (pulsedex-overview.js) is the same rule. */
+  const T_975 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179];
+  function slopeDirection(x, y) {
+    const tCrit = T_975[x.length - 3];
+    const slope = linRegSlope(x, y);
+    if (tCrit === undefined || !Number.isFinite(slope)) return null;
+    const mx = mean(x),
+      my = mean(y);
+    const sxx = x.reduce((s, xi) => s + (xi - mx) ** 2, 0);
+    // Equal readings leave a slope of rounding size, over a standard error of the same size. The limit
+    // is absolute, so it assumes values of size 1, such as ln(rMSSD). A series of size 1e-12 reads 0.
+    if (Math.abs(slope) * Math.sqrt(sxx) < 1e-9) return 0;
+    const sse = x.reduce((s, xi, i) => s + (y[i] - my - slope * (xi - mx)) ** 2, 0);
+    const se = Math.sqrt(sse / (x.length - 2) / sxx);
+    return Math.abs(slope) > tCrit * se ? Math.sign(slope) : 0;
   }
   function linRegSlope(x, y) {
     const mx = mean(x),
@@ -2322,8 +2389,10 @@
     std,
     pearsonCorr,
     linRegSlope,
+    slopeDirection,
     smooth,
     getFilteredRows,
+    _calendarSpanDays,
     computeCAMQ,
     camqSympMeasured,
     camqParaCount,

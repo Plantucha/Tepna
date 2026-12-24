@@ -14,11 +14,12 @@
    Evidence (brief §3):
      validated    : established HRV — rMSSD, SDNN, LF/HF, HF n.u., SD1/SD2, Baevsky SI,
                     Toichi CVI/CSI
-     emerging     : nonlinear / surrogate — DFA α1 proxy, spectral entropy, SDNN z,
+     emerging     : nonlinear / surrogate — spectral entropy, SDNN z,
                     HRV momentum, vagal efficiency, CAI
      experimental : composite scores — HRV/Stress/Energy/Coherence, ANS load, recovery
                     index/debt, EFC, ABS, restoration index, PTI, overtraining risk
-     heuristic    : population projections — VO₂ estimates (ANS age + BP proxies
+     heuristic    : DFA α1 proxy (1 − 0.5 × SD1/SD2, no published formula);
+                    population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE hrvdex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
@@ -112,8 +113,8 @@
       unit: '',
       goodDirection: 'up',
       depth: 'research',
-      evidence: 'emerging',
-      cite: 'DFA short-term scaling proxy — device/length-dependent'
+      evidence: 'heuristic',
+      cite: '1 − 0.5 × SD1/SD2 — no published formula, not a DFA exponent'
     },
     spectralEnt: { label: 'Spectral Ent', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Spectral entropy — regulatory complexity' },
     sdnnZ: { label: 'SDNN Z-score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs the 7 days before the reading' },

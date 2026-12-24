@@ -2491,6 +2491,39 @@
           ]);
           H.ingestGangliorJSON(envs, { replace: true });
           T.eq('the dated envelope enters', (env.HRVDex.allRows || []).length, 1);
+          /* JAY-HRV-1 — the status line names the rows that the reader lost */
+          var said = [];
+          env.HRVDex.setHooks({
+            setStatus: function (s) {
+              said.push(String(s));
+            },
+            setProgress: function () {},
+            rerender: function () {},
+            inferFromData: function () {}
+          });
+          var last = function (rows, opts) {
+            said.length = 0;
+            H.commitRows(rows, opts);
+            return said[said.length - 1] || '';
+          };
+          var rider = function (n) {
+            var rows = [mk(11, 0, null)];
+            rows.rowsDropped = { total: n, short: 0, stamp: n, fields: 0 };
+            return rows;
+          };
+          T.ok('the import line names 10 lost rows', /Added 1 measurement · 10 rows the reader could not use —/.test(last(rider(10), { replace: true })), said.join(' | '));
+          T.ok('…and one lost row in the singular', / · 1 row the reader could not use —/.test(last(rider(1), { replace: true })), said.join(' | '));
+          T.ok('CONTROL · a clean file adds no words', /Added 1 measurement — 1 total/.test(last(rider(0), { replace: true })), said.join(' | '));
+          T.ok('an import with no counter says that the count is unknown', /drop count unknown for this session/.test(last([mk(11, 0, null)], { replace: true })), said.join(' | '));
+          T.ok(
+            'the Restored line says that the count is unknown',
+            /Restored 1 .*drop count unknown for this session/.test(last([mk(11, 0, null)], { replace: true, restored: true })),
+            said.join(' | ')
+          );
+          var none = [];
+          none.rowsDropped = { total: 3, short: 0, stamp: 3, fields: 0 };
+          T.ok('a file with no usable row names its lost rows', /No valid measurements.* · 3 rows the reader could not use/.test(last(none, { replace: true })), said.join(' | '));
+          H.ingestGangliorJSON(envs, { replace: true });
           T.eq(
             '∅ the undated envelope is counted under stamp, never dropped silently (D2)',
             JSON.stringify(env.HRVDex.allRows && env.HRVDex.allRows.rowsDropped),
@@ -8839,6 +8872,30 @@
       T.eq('PX-3 M2 · an unstamped row leaves the fit', K.pxMomentum(rows.concat([{ tMs: NaN, rmssd: 10 }])).n, 5);
       T.eq('PX-3 M2 · four rows at one stamp have no slope', K.pxMomentum([0, 1, 2, 3].map((k) => ({ tMs: T0, rmssd: 40 + k }))), null);
       T.eq('PX-3 M2 control · three placed rows are under the floor', K.pxMomentum(rows.slice(2)), null);
+      /* JAY-HRV-3 — the PulseDex chip reads the same tested direction as HRVDex */
+      T.eq('a rise inside its own noise has no direction', mo.dir, 0);
+      var day = function (ys) {
+        return ys.map(function (y, k) {
+          return { tMs: T0 + k * D, rmssd: Math.exp(y) };
+        });
+      };
+      var cases = [
+        [1, 2, 2, 4, 3],
+        [1, 2, 2, 4, 4],
+        [4, 4, 2, 2, 1],
+        [3, 3, 3, 3, 3]
+      ];
+      T.eq(
+        'known answers · none, up, down, none',
+        cases.map((y) => K.pxMomentum(day(y)).dir),
+        [0, 1, -1, 0]
+      );
+      if (env.HRVDex && env.HRVDex._bare && typeof env.HRVDex._bare.slopeDirection === 'function')
+        T.eq(
+          '…and HRVDex answers the same for each',
+          cases.map((y) => env.HRVDex._bare.slopeDirection([0, 1, 2, 3, 4], y)),
+          [0, 1, -1, 0]
+        );
     });
 
     /* ── §U3 THE MID-FILE SEAM ────────────────────────────────────────────────────────────────────
@@ -68321,7 +68378,7 @@
       T.ok('the realm exposes decorate + MAP', !!(r.H && typeof r.H.decorate === 'function' && r.H.MAP), r.H ? 'api present' : 'no HrvChartBadges');
       if (!r.H) return;
       /* ∅ THE DEFECT. The overview twin of a graded card was graded by nothing and said nothing. */
-      T.eq('∅ · ch_ov_dfa2 is graded', r.H.MAP.ch_ov_dfa2, 'emerging');
+      T.eq('∅ · ch_ov_dfa2 is graded', r.H.MAP.ch_ov_dfa2, 'heuristic');
       T.eq('∅ · …the same tier as its twin ch_ov_dfa', r.H.MAP.ch_ov_dfa2, r.H.MAP.ch_ov_dfa);
       /* The intentional exclusions are a DECLARATION now, not a silence. */
       var U = r.H.UNGRADED || {};
@@ -68346,7 +68403,7 @@
         }),
         b.warns.join(' | ')
       );
-      T.ok('a graded card still gets its disc', /class="ev ev-emerging"/.test(b.cards[2].h4.html), b.cards[2].h4.html);
+      T.ok('a graded card still gets its disc', /class="ev ev-heuristic"/.test(b.cards[2].h4.html), b.cards[2].h4.html);
       T.eq('an explorer gets no disc', b.cards[1].h4.html, '');
       T.eq('an already-badged card is not double-badged', b.cards[3].h4.html, '');
       b.H.decorate();
@@ -68911,8 +68968,9 @@
       T.ok('ANTI-VACUITY · the strip still carries its tile ladders', ladders.length >= 25, 'ladder count ' + ladders.length);
 
       // THE CENSUS · every ladder either routes through kgrade or carries its own absence arm.
+      // A tile whose colour is the constant 'neutral' gives no grade, so it has no ladder to guard.
       var unguarded = ladders.filter(function (l) {
-        return l.indexOf('kgrade(') === -1 && !/==\s*null/.test(l);
+        return l.indexOf('kgrade(') === -1 && !/==\s*null/.test(l) && !/^color: 'neutral',/.test(l);
       });
       T.eq('NO tile ladder grades a value with no absence arm', String(unguarded.length), '0');
       if (unguarded.length) {
@@ -68988,7 +69046,8 @@
       var graded = cols.filter(function (c) {
         return c.color && !c.noColor;
       });
-      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 25, 'graded column count ' + graded.length);
+      // 25 → 22 (board #19172, #19175): CVI, CSI and the DFA proxy have no published band, so no rule.
+      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 22, 'graded column count ' + graded.length);
 
       var painted = { nan: [], nul: [], und: [] };
       graded.forEach(function (c) {
@@ -90187,6 +90246,110 @@
       T.ok('…with no slope under the five-day floor', Number.isNaN(three[2].d_hrv_momentum), 'got ' + three[2].d_hrv_momentum);
       T.eq('a window with no rMSSD day has a null count', noRm[0].d_hrv_momentum_n, null);
 
+      /* JAY-HRV-3 — a slope is a trend only against its own standard error */
+      T.eq('six rising days with no scatter are a rise', six[5].d_hrv_momentum_dir, 1);
+      var fall = days(6, function (i) {
+        return { _rmssd: 60 - 4 * i };
+      });
+      T.eq('…and six falling days are a fall', fall[5].d_hrv_momentum_dir, -1);
+      var flat = days(6, function () {
+        return { _rmssd: 43.7 };
+      });
+      T.eq('six equal days have no direction', flat[5].d_hrv_momentum_dir, 0);
+      T.eq('under the five-day floor the direction is null', three[2].d_hrv_momentum_dir, null);
+      var noisy = days(8, function (i) {
+        return { _rmssd: [40, 62, 38, 60, 41, 65, 39, 63][i] };
+      });
+      T.ok('a slope above 0 inside its own noise is not a rise', noisy[7].d_hrv_momentum > 0 && noisy[7].d_hrv_momentum_dir === 0, noisy[7].d_hrv_momentum + ' / ' + noisy[7].d_hrv_momentum_dir);
+      /* Known answer, by hand: x 0..4, y 1 2 2 4 3 gives a slope of 0.6, SSE 1.6, SE 0.23094, t 2.598,
+         under the 3.182 of 3 degrees of freedom. With y 1 2 2 4 4 the slope is 0.8, SE 0.16330, t 4.899. */
+      T.eq('known answer · t 2.598 at 3 degrees of freedom is no trend', H._bare.slopeDirection([0, 1, 2, 3, 4], [1, 2, 2, 4, 3]), 0);
+      T.eq('known answer · t 4.899 is a trend', H._bare.slopeDirection([0, 1, 2, 3, 4], [1, 2, 2, 4, 4]), 1);
+      T.eq('two points have no standard error', H._bare.slopeDirection([0, 1], [1, 2]), null);
+      /* 2,000 records of 14 days with no trend, from a fixed seed: the rule prints a trend in about 5 %. */
+      var seed = 12345;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      var xs14 = [];
+      for (var d14 = 0; d14 < 14; d14++) xs14.push(d14);
+      var hits = 0;
+      for (var rep = 0; rep < 2000; rep++) {
+        var ys14 = xs14.map(function () {
+          return Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
+        });
+        if (H._bare.slopeDirection(xs14, ys14) !== 0) hits++;
+      }
+      T.ok('records with no trend read as a trend in 3 to 7 %', hits >= 60 && hits <= 140, hits + ' of 2000');
+
+      /* JAY-HRV-2 — a negative dispersion or score is not a reading, at each of the ingests */
+      var negHead = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score';
+      var neg = H.parseRows(negHead + '\n2026-06-04,07:00:00,58,1030,-90,-45,-5\n');
+      H.derive(neg);
+      T.eq('negative SDNN, rMSSD and score are absent', [neg[0]._sdnn, neg[0]._rmssd, neg[0]._hrv], [null, null, null]);
+      T.ok('…and they give no SD1/SD2 and no VEI', Number.isNaN(neg[0].d_sd1_sd2) && Number.isNaN(neg[0].d_vei), neg[0].d_sd1_sd2 + ' / ' + neg[0].d_vei);
+      var zed = H.parseRows(negHead + '\n2026-06-04,07:00:00,58,1030,0,0,0\n');
+      T.eq('CONTROL · a captured 0 stays 0 on the row', [zed[0]._sdnn, zed[0]._rmssd, zed[0]._hrv], [0, 0, 0]);
+      var negSeed = H._bare && H._bare._rowFromSeed ? H._bare._rowFromSeed({ tMs: D0, offsetMin: null, _sdnn: -90, _rmssd: -45, _hrv: -5 }) : null;
+      T.eq('a stored row meets the same rule', negSeed && [negSeed._sdnn, negSeed._rmssd, negSeed._hrv], [null, null, null]);
+
+      /* The same rule for the two shares and the range: pNN50, MxDMn and AMo50. */
+      var shHead = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,MxDMn,pNN50,AMo50,Mode';
+      var shares = function (r) {
+        return r && [r._mxdmn, r._pnn50, r._amo50];
+      };
+      var negSh = H.parseRows(shHead + '\n2026-06-04,07:00:00,60,1000,62,45,-0.3,-20,-40,1\n');
+      H.derive(negSh);
+      T.eq('a negative MxDMn, pNN50 and AMo50 are absent from a table', shares(negSh[0]), [null, null, null]);
+      T.ok('…so the row gives no count of NN50 and no Stress Index', !Number.isFinite(negSh[0].d_nn50) && !Number.isFinite(negSh[0].d_si), negSh[0].d_nn50 + ' / ' + negSh[0].d_si);
+      T.eq('…and the other readings of the row stay', [negSh[0]._sdnn, negSh[0]._rmssd, negSh[0]._mode], [62, 45, 1]);
+      T.eq('CONTROL · a 0 of each stays 0', shares(H.parseRows(shHead + '\n2026-06-04,07:00:00,60,1000,62,45,0,0,0,1\n')[0]), [0, 0, 0]);
+      var viaTime = function (time) {
+        return H.rowFromNodeExport({
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0), longRecording: false },
+          hrv: { time: time, frequency: {} }
+        });
+      };
+      T.eq('…absent from a node export too', shares(viaTime({ hr: 60, meanRR: 1000, sdnn: 62, rmssd: 45, mxDMn: -0.3, pnn50: -20, amo50: -40 })), [null, null, null]);
+      T.eq('CONTROL · a positive export keeps the three', shares(viaTime({ hr: 60, meanRR: 1000, sdnn: 62, rmssd: 45, mxDMn: 0.3, pnn50: 20, amo50: 40 })), [0.3, 20, 40]);
+      if (H._bare && H._bare._rowFromSeed) {
+        T.eq('…and absent from a stored row', shares(H._bare._rowFromSeed({ tMs: D0, offsetMin: null, _mxdmn: -0.3, _pnn50: -20, _amo50: -40 })), [null, null, null]);
+      }
+
+      /* …and for Mode and the band powers. A negative VLF halved both normalised shares. */
+      var bpHead = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,Mode,Total power,LF,HF,VLF';
+      var bpRow = function (cells) {
+        var rows = H.parseRows(bpHead + '\n2026-06-04,07:00:00,60,1000,62,45,' + cells + '\n');
+        H.derive(rows);
+        return rows[0];
+      };
+      var powers = function (r) {
+        return r && [r._mode, r._totalPow, r._lf, r._hf, r._vlf];
+      };
+      var none5 = [null, null, null, null, null];
+      T.eq('a negative Mode and negative band powers are absent from a table', powers(bpRow('-1,-3000,-800,-1200,-1000')), none5);
+      T.eq('CONTROL · a 0 of each stays 0', powers(bpRow('0,0,0,0,0')), [0, 0, 0, 0, 0]);
+      var negVlf = bpRow('1,3000,800,1200,-1000');
+      T.ok(
+        'a negative VLF gives no VLF share, no HF n.u. and no LF n.u.',
+        ![negVlf.d_vlf_pct, negVlf.d_hfnu, negVlf.d_lfnu].some(Number.isFinite),
+        [negVlf.d_vlf_pct, negVlf.d_hfnu, negVlf.d_lfnu].join(' / ')
+      );
+      T.eq('…and LF/HF stays, because its two bands were read', negVlf.d_lfhf, 800 / 1200);
+      var posVlf = bpRow('1,3000,800,1200,1000');
+      T.eq('CONTROL · a VLF of 1000 gives an HF n.u. of 60 % and an LF n.u. of 40 %', [Math.round(posVlf.d_hfnu), Math.round(posVlf.d_lfnu)], [60, 40]);
+      var bpExport = H.rowFromNodeExport({
+        schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+        recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0) },
+        hrv: { time: { hr: 60, meanRR: 1000, sdnn: 62, rmssd: 45, mode: -1 }, frequency: { totalPower: -3000, lf: -800, hf: -1200, vlf: -1000 } }
+      });
+      T.eq('…absent from a node export too', powers(bpExport), none5);
+      if (H._bare && H._bare._rowFromSeed) {
+        T.eq('…and absent from a stored row', powers(H._bare._rowFromSeed({ tMs: D0, offsetMin: null, _mode: -1, _totalPow: -3000, _lf: -800, _hf: -1200, _vlf: -1000 })), none5);
+      }
+
       /* 6 · S2 — a partial stage block */
       function viaStage(stage) {
         return H.rowFromNodeExport({
@@ -90234,6 +90397,95 @@
       T.ok('the momentum tile prints its count', /sub: hrvCountSub\('14d ln\(rMSSD\) slope', r\.d_hrv_momentum_n\)/.test(rnd));
       T.ok('the VO2 7-day tile prints its count', /sub: hrvCountSub\('rolling baseline', r\.d_vo2_roll7_n\)/.test(rnd));
       T.ok('the SDNN z alert prints its count', /personal rolling baseline\$\{hrvCountNote\(r\.d_sdnn7_n, 'day', 7\)\}/.test(rnd));
+    });
+
+    /* Row 2026-12-23-hrvdex-three-columns-hold-one-number. A correlation between two columns that share
+       an input is arithmetic. The page says which ones do; these legs hold the sentences to the code. */
+    group('HRVDex · the correlation surfaces name the metrics that share an input (HQ-2)', 'hrvdex-dsp · hrvdex-render · HRVDex.src.html', function (T) {
+      var H = env.HRVDex;
+      var html = (env.srcHtml || {})['HRVDex.src.html'] || '',
+        src = (env.sources || {})['hrvdex-render.js'] || '';
+      if (!H || typeof H.derive !== 'function' || typeof H.getHooks !== 'function' || !html || !src) {
+        T.ok('HRVDex, its page and its render source are reachable', false, 'this group examined nothing');
+        return;
+      }
+      var list = (src.match(/const HEATMAP_METRICS = \[([^\]]*)\]/) || ['', ''])[1];
+      var keys = (list.match(/'[^']+'/g) || []).map(function (k) {
+        return k.slice(1, -1);
+      });
+      T.ok('the heatmap list is readable', keys.length > 5, list);
+      var ratio = keys.filter(function (k) {
+        return k === 'd_csi' || k === 'd_sd1_sd2' || k === 'd_dfa_proxy';
+      });
+      T.eq('the heatmap holds one of the three SD1/SD2 columns', ratio.join(), 'd_csi');
+
+      function one(extra) {
+        var r = { _tMs: Date.UTC(2026, 5, 1, 7), _hr: 60, _rmssd: 40, _sdnn: 50, _meanRR: 1000, _stress: 30, _energy: 60, _sns: 40, _psns: 50 };
+        for (var k in extra || {}) r[k] = extra[k];
+        var saved = H.getHooks(); // the VO₂max estimate is absent until the profile has an entered age
+        try {
+          H.setHooks({
+            getProfile: function () {
+              return { age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: 0 };
+            }
+          });
+          H.derive([r]);
+        } finally {
+          H.setHooks(saved);
+        }
+        return r;
+      }
+      var base = one();
+      T.approx('CSI is the inverse of SD1/SD2', base.d_csi * base.d_sd1_sd2, 1, 1e-12);
+      T.approx('…and the DFA proxy is 1 − 0.5 / CSI', base.d_dfa_proxy, 1 - 0.5 / base.d_csi, 1e-12);
+      T.approx('SD1 is rMSSD / √2', base.d_sd1, 40 / Math.SQRT2, 1e-12);
+      T.approx('ln(rMSSD) is the logarithm of rMSSD', base.d_lnrmssd, Math.log(40), 1e-12);
+      T.approx('CVI is a function of CAI alone', base.d_cvi, Math.log10(16 * base.d_cai * base.d_cai), 1e-12);
+
+      /* HFnu reads the total power minus VLF. With a total that is the sum of the bands, it is
+         100 / (1 + LF/HF). A vendor total can differ from the sum, so the page says "almost". */
+      var bands = one({ _lf: 1400, _hf: 900, _vlf: 900, _totalPow: 3200 });
+      T.approx('HFnu is 100 / (1 + LF/HF) when the bands fill the total', bands.d_hfnu, 100 / (1 + bands.d_lfhf), 1e-9);
+
+      /* Which heatmap inputs move which computed heatmap column. The note names these pairs. */
+      var moved = function (field, val, key) {
+        var x = {};
+        x[field] = val;
+        var a = one(x)[key];
+        return Number.isFinite(a) && Number.isFinite(base[key]) && Math.abs(a - base[key]) > 1e-9;
+      };
+      [
+        ['d_cvi', ['_rmssd', '_sdnn']],
+        ['d_csi', ['_rmssd', '_sdnn']],
+        ['d_ans_load', ['_stress', '_energy']],
+        ['d_vo2_hrv', ['_rmssd', '_hr']]
+      ].forEach(function (c) {
+        var got = [
+          ['_rmssd', 30],
+          ['_sdnn', 70],
+          ['_hr', 50],
+          ['_stress', 45],
+          ['_energy', 80]
+        ]
+          .filter(function (f) {
+            return moved(f[0], f[1], c[0]);
+          })
+          .map(function (f) {
+            return f[0];
+          });
+        T.eq(c[0] + ' moves with these heatmap inputs and no other', got.sort().join(), c[1].slice().sort().join());
+      });
+
+      var text = function (id) {
+        return ((html.match(new RegExp('id="' + id + '">([\\s\\S]*?)</(?:span|p)>')) || ['', ''])[1] || '').replace(/<[^>]+>/g, '');
+      };
+      var shared = text('corrSharedInputs');
+      T.ok('the matrix names CVI and CSI with rMSSD and SDNN', /CVI and CSI from rMSSD and SDNN/.test(shared), shared || 'absent');
+      T.ok('…ANS Load with Stress and Energy', /ANS Load from Stress and Energy/.test(shared), shared || 'absent');
+      T.ok('…and VO₂max with Resting HR and rMSSD', /VO₂max \(HRV-adj\) from Resting HR and rMSSD/.test(shared), shared || 'absent');
+      var same = text('corrSameNumber');
+      T.ok('the explorer names the metrics that are one number', /rMSSD, ln\(rMSSD\) and SD1/.test(same) && /CVI and CAI/.test(same), same || 'absent');
+      T.ok('…and LF/HF with HFnu as an inverse', /LF\/HF and HFnu are almost one number, and the relation is inverse/.test(same), same || 'absent');
     });
 
     /* Tern #20309, B1 — over 2 to 4 earlier days the SD is so uncertain that a stable day falls below
@@ -90949,6 +91201,92 @@
       }
     });
 
+    group('HRVDex Toichi CVI and CSI — the two indices come from the Poincaré axes (board #19172)', 'hrvdex-dsp · hrvdex-render · known-answer · plant', function (T) {
+      var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!D || typeof D.computeDerived !== 'function') {
+        T.skip('computeDerived available', 'HRVDex._bare not loaded');
+        return;
+      }
+      var one = function (rmssd, sdnn, meanRR, over) {
+        var r = { _hr: 60, _rmssd: rmssd, _sdnn: sdnn, _meanRR: meanRR, _mxdmn: 250, _mode: meanRR, _amo50: 31, _tMs: Date.UTC(2026, 5, 10, 8, 0, 0) };
+        for (var k in over || {}) r[k] = over[k];
+        D.computeDerived([r]);
+        return r;
+      };
+      /* By hand, SD1² = rMSSD²/2 and SD2² = 2·SDNN² − SD1².
+         P: 800 and 4200 → CVI = ½·log10(256·800·4200) = 4.46729, CSI = √5.25 = 2.29129.
+         R: 800 and 28000 → CSI = √35 = 5.91608.  S: 3200 and 1800 → CSI = 0.75. */
+      var P = one(40, 50, 1000);
+      T.approx('P · CVI = log10(16 × SD1 × SD2)', P.d_cvi, 4.46729, 1e-5);
+      T.approx('P · CSI = SD2 / SD1', P.d_csi, 2.29129, 1e-5);
+      var Q = one(40, 50, 600);
+      T.eq('one ellipse at 60 and at 100 bpm reads one CVI', Q.d_cvi, P.d_cvi);
+      T.eq('…and one CSI', Q.d_csi, P.d_csi);
+      T.approx('R · a longer long axis moves the CSI', one(40, 120, 1000).d_csi, 5.91608, 1e-5);
+      T.approx('S · a short axis longer than the long axis reads below 1', one(80, 50, 600).d_csi, 0.75, 1e-12);
+      var sec = one(0.04, 0.05, 1);
+      T.approx('a file in seconds reads the CVI of the same file in ms', sec.d_cvi, P.d_cvi, 1e-9);
+      T.approx('…and its CSI', sec.d_csi, P.d_csi, 1e-9);
+      [
+        ['SDNN absent', one(40, null, 1000)],
+        ['rMSSD absent', one(null, 50, 1000)],
+        ['no real SD2 (rMSSD > 2 × SDNN)', one(110, 50, 1000)],
+        ['rMSSD 0, so no short axis', one(0, 50, 1000)],
+        ['rMSSD in ms and SDNN in seconds', one(40, 0.05, 1000)],
+        ['rMSSD in seconds and SDNN in ms', one(0.04, 50, 1000)]
+      ].forEach(function (c) {
+        T.ok(c[0] + ' → both indices absent', !Number.isFinite(c[1].d_cvi) && !Number.isFinite(c[1].d_csi), 'cvi=' + c[1].d_cvi + ' csi=' + c[1].d_csi);
+      });
+      T.ok('an absent mean RR does not remove the two indices', Number.isFinite(one(40, 50, null).d_cvi) && Number.isFinite(one(40, 50, null).d_csi));
+      T.eq('an SDNN above the plausible band flags the pair', one(40, 700, 1000).d_cvi_flagged, true);
+      T.ok('…with one flag, so no d_csi_flagged column', !('d_csi_flagged' in one(40, 700, 1000)));
+
+      /* The bands 4.4/4.1 and 0.25/0.4 belonged to the old numbers, and the DFA bands belong to a real
+         exponent. No surface may grade on them: not a tile, a table cell or a chart line. */
+      var src = (env.sources && env.sources['hrvdex-render.js']) || '';
+      if (!src) {
+        T.skip('hrvdex-render.js source readable', 'not in env.sources');
+        return;
+      }
+      ['d_cvi', 'd_csi', 'd_dfa_proxy'].forEach(function (k) {
+        T.ok(k + ' · no tile grades it', src.indexOf('kgrade(r.' + k) < 0);
+        var row = src.split('\n').filter(function (l) {
+          return l.indexOf("{ key: '" + k + "'") >= 0 && l.indexOf('fmt:') >= 0;
+        });
+        T.ok(k + ' · one table column, and it has no colour rule', row.length === 1 && row[0].indexOf('color:') < 0, row.join(' | ').slice(0, 160));
+      });
+      ["'Threshold 4.4'", "'Threshold 0.25'", 'Overreaching threshold (0.75)'].forEach(function (l) {
+        T.ok('no chart draws ' + l, src.indexOf(l) < 0);
+      });
+      var tile = src.slice(src.indexOf("label: 'Toichi CVI'"), src.indexOf("label: 'Toichi CVI'") + 420);
+      T.ok('the CVI tile states no verdict', tile.indexOf("color: 'neutral'") > 0, tile.slice(0, 200));
+      var reg = env.HRV_REGISTRY && (env.HRV_REGISTRY.dfaAlpha1 || (env.HRV_REGISTRY.metrics && env.HRV_REGISTRY.metrics.dfaAlpha1));
+      T.eq('the DFA proxy is heuristic, because no formula is published', reg && reg.evidence, 'heuristic');
+    });
+
+    group('HRVDex day span — every export of one ledger counts the same calendar days (board #19125)', 'hrvdex-dsp · hrvdex-app · export · known-answer', function (T) {
+      var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!D || typeof D._calendarSpanDays !== 'function') {
+        T.ok('_calendarSpanDays is on the _bare surface the app reads', false, 'absent');
+        return;
+      }
+      var at = function (d, h) {
+        return Date.UTC(2026, 2, d, h, 0, 0);
+      };
+      T.eq('07:00 and 21:00 of one day are 1 day', D._calendarSpanDays(at(1, 7), at(1, 21)), 1);
+      T.eq('23:00 and 01:00 of the next day are 2 days', D._calendarSpanDays(at(1, 23), at(2, 1)), 2);
+      T.eq('06:00 on day 1 to 20:00 on day 3 are 3 days', D._calendarSpanDays(at(1, 6), at(3, 20)), 3);
+      T.eq('seven mornings are 7 days', D._calendarSpanDays(at(1, 7), at(7, 7)), 7);
+      var app = (env.sources && env.sources['hrvdex-app.js']) || '';
+      if (!app) {
+        T.skip('hrvdex-app.js source readable', 'not in env.sources');
+        return;
+      }
+      T.eq('the CSV and the JSONL view exports both call it', app.split('? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null').length - 1, 2);
+      T.ok('no export rounds the elapsed time', !/Math\.round\([^\n]*864e5\)/.test(app));
+      T.ok('the app takes the function from the _bare surface', /const \{[^}]*_calendarSpanDays[^}]*\} = window\.HRVDex\._bare/.test(app));
+    });
+
     group('HRVDex rolling windows — the SPAN bound (residue 2026-11-15)', 'hrvdex-dsp · daywindow · span-bound', function (T) {
       var M = env.HRVDex;
       var D = (M && M._bare) || M;
@@ -91057,6 +91395,45 @@
       T.ok('d_rmssd_rolling_ln over 300 days ⇒ ln(40), NOT the 4-day mean 2.649', near(far[3].d_rmssd_rolling_ln, Math.log(40)), 'got ' + far[3].d_rmssd_rolling_ln);
       T.ok('d_ari REFUSES: the 7-day window holds 1 day, under its ≥4 gate', isNaN(far[3].d_ari), 'got ' + far[3].d_ari);
       T.ok('d_rmssd_cv7 refuses on a one-day window', isNaN(far[3].d_rmssd_cv7), 'got ' + far[3].d_rmssd_cv7);
+
+      /* ── the Recovery Index alert line reads the baseline's own spread (row
+         2026-12-23-hrvdex-recovery-index-line-fires-on-stable-days; rule Lark #22370, read by Tern #22377).
+         A line needs the size limit AND ln(today) beyond the one-sided t prediction line of the ln
+         baseline. Each case: baseline days, today, the line the rule gives by hand. */
+      var ariCase = function (base, today) {
+        var spec = base.map(function (v, k) {
+          return { d: k, rmssd: v };
+        });
+        spec.push({ d: base.length, rmssd: today });
+        var built = rows(spec);
+        if (today == null) delete built[built.length - 1]._rmssd; // the helper fills 41 ms by default
+        var out = derive(built);
+        return out[out.length - 1];
+      };
+      [
+        [[50, 50, 50], 40, 'low', 'a constant baseline has a width of 0, so the size limit alone decides'],
+        [[50, 50, 50], 44, null, 'a ratio of 0.88 is inside the size limit'],
+        [[40, 50, 60], 41, null, 'a ratio of 0.82 inside a wide baseline raises no line'],
+        [[48, 50, 52], 41, 'low', 'a ratio of 0.82 under a narrow baseline is low'],
+        [[48, 50, 52], 58, 'high', 'a ratio of 1.16 over a narrow baseline is high'],
+        [[40, 50, 60], 58, null, 'a ratio of 1.16 inside a wide baseline raises no line'],
+        [[48, 50], 30, null, 'two baseline days publish no index and no line']
+      ].forEach(function (c) {
+        var row = ariCase(c[0], c[1]);
+        T.eq('d_ari_line ' + JSON.stringify(c[0]) + ' / ' + c[1] + ': ' + c[3], row.d_ari_line, c[2]);
+      });
+      var noRead = ariCase([48, 50, 52], null);
+      T.eq('a day with no reading has no line, not a low one', noRead.d_ari_line, null);
+      T.ok('…and no baseline spread', isNaN(noRead.d_ari_lnsd), 'got ' + noRead.d_ari_lnsd);
+      var spreadRow = ariCase([48, 50, 52], 50);
+      var lnB = [48, 50, 52].map(Math.log);
+      var lnM = (lnB[0] + lnB[1] + lnB[2]) / 3;
+      var lnS = Math.sqrt(
+        lnB.reduce(function (a, v) {
+          return a + (v - lnM) * (v - lnM);
+        }, 0) / 2
+      );
+      T.ok('d_ari_lnsd is the sample SD of ln(baseline)', near(spreadRow.d_ari_lnsd, lnS), 'got ' + spreadRow.d_ari_lnsd + ', want ' + lnS);
 
       var mom = derive(
         rows([
@@ -91288,8 +91665,8 @@
         T.eq('a row with no count adds nothing', cov({}), '');
       }
       T.eq('both Recovery Index alerts carry the note', (rnd.match(/\$\{_ariCoverage\(r\)\}/g) || []).length, 2);
-      T.ok('the below-baseline alert states its coverage', /below 7-day baseline\$\{_ariCoverage\(r\)\}/.test(rnd));
-      T.ok('the above-baseline alert states its coverage', /above 7-day mean\$\{_ariCoverage\(r\)\}/.test(rnd));
+      T.ok('the below-baseline alert states its coverage', /over the 7 days before\$\{_ariCoverage\(r\)\}/.test(rnd));
+      T.ok('the above-baseline alert states its coverage', /usual day-to-day spread\$\{_ariCoverage\(r\)\}/.test(rnd));
       T.ok('the debt chip no longer prints a fixed /14d denominator', !/Recovery debt \$\{debt\}\/14d/.test(rnd));
       T.ok(
         '…it prints the measured-day count the DSP published',
@@ -91776,9 +92153,9 @@
         ['d_cai', 45.257670717872266],
         ['d_coh_energy', 0.16829999999999998],
         ['d_crs', 0.7822028805615997],
-        ['d_csi', 0.3305785123966942],
+        ['d_csi', 2.436950337664905],
         ['d_cv_calc', 5.578512396694215],
-        ['d_cvi', 4.598659214028129],
+        ['d_cvi', 4.515504379268229],
         ['d_dfa_proxy', 0.7948255275160421],
         ['d_efc', 0.043500000000000004],
         ['d_focus_eff', 2],
@@ -91817,8 +92194,7 @@
       var EXPECT_EXACT = [
         ['d_all_night', false],
         ['d_otr_sat', false],
-        ['d_csi_flagged', false], // F5: surfaced dispersion-guard verdict (mirrors d_si_flagged)
-        ['d_cvi_flagged', false], // F5: ditto — under the dispersion band the flag carries signal
+        ['d_cvi_flagged', false], // F5: the dispersion-guard verdict of the CVI and the CSI (mirrors d_si_flagged)
         ['d_si_flagged', false],
         ['d_si_ms', true],
         /* ∅ — THESE THREE MOVED, and the pin is why that is visible. This group runs on the
@@ -91898,7 +92274,18 @@
          it as 3, and d_sdnn7_n fell from 4 to 3 because it now counts the days before the row, so each
          sum moved by 2. The `_rmssd` digest has no d_ari_n. The `_sdnn` digest has no d_sdnn7_n and no
          d_cv_calc, because an SDNN of 0 ms is absent (#18898, #20370). */
-      T.eq('computeDerived still produces 74 derived columns', produced.length, 74);
+      /* Board #19172: d_cvi and d_csi now come from SD1 and SD2. By hand on this row, SD1² = 840.5 and
+         SD2² = 4991.5, so CSI = √(4991.5/840.5) = 2.43695 and CVI = ½·log10(256·840.5·4991.5) = 4.51550.
+         Each digest moved by the difference of the two pairs. The two columns now stay when the mean RR is
+         absent, and they go when the SDNN or the rMSSD is absent. */
+      // 74 → 75: `d_hrv_momentum_dir`, the tested direction of the momentum slope (JAY-HRV-3).
+      // 75 → 74 (Tern #20481 T1): d_csi_flagged was a copy of d_cvi_flagged, so one flag stays.
+      /* 74 → 76 (row 2026-12-23-hrvdex-recovery-index-line-fires-on-stable-days): d_ari_line, the
+         alert line of the Recovery Index ('low', 'high' or null), and d_ari_lnsd, the SD of the ln
+         baseline that sets it. The digests count finite numbers, so only d_ari_lnsd enters them: the
+         four rows are equal, so it is 0, each count gained 1 and each sum held. The `_rmssd` digest
+         has no d_ari and so no d_ari_lnsd. */
+      T.eq('computeDerived produces 76 derived columns', produced.length, 76);
     });
 
     group('HRVDex recovery debt — a window with no measured ARI day is absent, not 0 (residue 2026-11-08)', 'hrvdex-dsp · absence · known-answer', function (T) {
@@ -92513,13 +92900,13 @@
            The paired value-checksum row below moves 49 → 48 finite columns at an UNCHANGED
            1537.61639, which is the evidence that only this column moved. */
         ['_hr', 'd_bap d_hrv_momentum d_ortho d_sdnn_z d_stress_ac d_vei d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_meanRR', 'd_bap d_cv_calc d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         /* d_sd2 joins this set (2026-11-25): SDNN 0 beside a non-zero rMSSD gives a negative SD2²,
            an impossible pair, and the clamp to 0 that published a measured SD2 of 0 is gone. */
-        ['_sdnn', 'd_bap d_cai d_cv_calc d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_sdnn', 'd_bap d_cai d_csi d_cv_calc d_cvi d_dfa_proxy d_hrv_momentum d_ortho d_pns_eff d_rmssd_sdnn d_sd1_sd2 d_sd2 d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
-          'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+          'd_ari d_ari_lnsd d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
         ],
         ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_pnn50', 'd_bap d_hrv_momentum d_pns_eff d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
@@ -92588,27 +92975,27 @@
          enters no profile, so Tanaka runs on a population age and the VO2 family refuses it. The
          `_hr` digest is unchanged, because an absent heart rate already refused all four. */
       var DIGESTS = [
-        ['_hr', '56/1559.61639'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
-        ['_meanRR', '52/532.765117'],
-        ['_sdnn', '49/1429.72241'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
-        ['_rmssd', '45/1422.531966'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
-        ['_mxdmn', '57/1509.777829'],
-        ['_pnn50', '57/1996.119145'],
-        ['_amo50', '57/1510.438986'],
-        ['_mode', '57/1510.438986'],
-        ['_totalPow', '54/1432.582078'],
-        ['_hf', '48/555.340287'],
-        ['_lf', '50/1495.088828'],
-        ['_vlf', '55/1503.175039'],
-        ['_stress', '50/1459.63956'],
-        ['_energy', '49/1553.31796'],
-        ['_focus', '51/1557.653028'],
-        ['_sns', '51/1554.997182'],
-        ['_psns', '50/1553.045984'],
-        ['_coherence', '49/1455.893985'],
-        ['_hrv', '58/1561.425828'],
-        ['_cv', '58/1561.425828'],
-        ['_spanMin', '58/1561.425828']
+        ['_hr', '57/1561.639607'], // ∅ 49 → 48: d_ortho now refuses a 0 bpm HR; the checksum is unchanged, so nothing else moved
+        ['_meanRR', '55/539.717572'],
+        ['_sdnn', '48/1424.793173'], // d_sd2 was a finite 0, so the sum holds and the count drops by one
+        ['_rmssd', '44/1422.201387'], // §∅ unit shrabs: an absent rMSSD now drops d_vo2_hrv and d_vo2_roll7 too
+        ['_mxdmn', '58/1512.131624'],
+        ['_pnn50', '58/1998.142362'],
+        ['_amo50', '58/1512.462203'],
+        ['_mode', '58/1512.462203'],
+        ['_totalPow', '55/1434.605295'],
+        ['_hf', '49/557.363504'],
+        ['_lf', '51/1497.112045'],
+        ['_vlf', '56/1505.198256'],
+        ['_stress', '51/1461.662777'],
+        ['_energy', '50/1555.341177'],
+        ['_focus', '52/1559.676245'],
+        ['_sns', '52/1557.020399'],
+        ['_psns', '51/1555.069201'],
+        ['_coherence', '50/1457.917202'],
+        ['_hrv', '59/1563.449045'],
+        ['_cv', '59/1563.449045'],
+        ['_spanMin', '59/1563.449045']
       ];
       for (var q = 0; q < DIGESTS.length; q++) {
         T.eq('absent ' + DIGESTS[q][0] + ' → the surviving columns still compute the same values', digest(DIGESTS[q][0]), DIGESTS[q][1]);
@@ -92699,11 +93086,12 @@
         return rows[rows.length - 1];
       };
       var ref = run(800, 0.7);
-      T.eq('HRVDex gives no SI, CSI or MxDMn ratio over the refusal', JSON.stringify([ref.d_si, ref.d_csi, ref.d_mxdmn_meanrr].map(Number.isFinite)), '[false,false,false]');
+      T.eq('HRVDex gives no SI and no MxDMn ratio over the refusal', JSON.stringify([ref.d_si, ref.d_mxdmn_meanrr].map(Number.isFinite)), '[false,false]');
+      T.eq('the CSI is SD2 over SD1 and reads no MxDMn, so the refusal keeps it', Math.round(ref.d_csi * 1000) / 1000, 2.437);
       T.eq('HRVDex names the refusal on the night', ref._siRefused, 'mxdmn-unit-unsettled-by-ms-mode');
       var sec = run(0.8, 0.7);
       T.eq('HRVDex reads the seconds pair: SI 35.7, flagged', JSON.stringify([Math.round(sec.d_si * 10) / 10, sec.d_si_flagged]), '[35.7,true]');
-      T.eq('HRVDex reads the seconds pair: CSI is MxDMn over Mean RR in seconds', Math.round(sec.d_csi * 1000) / 1000, Math.round((0.7 / 0.968) * 1000) / 1000);
+      T.eq('HRVDex reads the seconds pair: the ratio is MxDMn over Mean RR in seconds', Math.round(sec.d_mxdmn_meanrr * 1000) / 1000, Math.round((0.7 / 0.968) * 1000) / 1000);
       var ctl = run(800, 300);
       T.ok('CONTROL · a milliseconds pair writes no refusal field', !('_siRefused' in ctl) && Number.isFinite(ctl.d_si), String(ctl._siRefused));
       var rnd = (env.sources || {})['hrvdex-render.js'] || '';
@@ -92816,10 +93204,10 @@
         ['_amo50', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_mode', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         ['_mxdmn', 'd_bap d_hrv_momentum d_sdnn_z d_si d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
-        ['_meanRR', 'd_bap d_csi d_cv_calc d_cvi d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
+        ['_meanRR', 'd_bap d_cv_calc d_hrv_momentum d_mxdmn_meanrr d_nn50 d_rsa d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'],
         [
           '_rmssd',
-          'd_ari d_bap d_cai d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
+          'd_ari d_ari_lnsd d_bap d_cai d_csi d_cvi d_hrv_momentum d_lnrmssd d_recovery_debt d_rmssd_cv7 d_rmssd_delta_pct d_rmssd_rolling_ln d_sdnn_z d_stress_ac d_vo2_base d_vo2_delta d_vo2_hrv d_vo2_roll7'
         ]
       ];
       for (var i = 0; i < FCASES.length; i++) {
@@ -92887,7 +93275,7 @@
 
       // The audit's exact repro: rMSSD 8 ms, meanRR 880 ms. Truth: log10(0.008 × 0.880) + 6 ≈ 3.848.
       var sick = mk({ _rmssd: 8 });
-      T.ok('rMSSD 8 ms · d_cvi ≈ 3.85 — the true "bad" verdict, not the inverted 6.85 "good"', near(sick.d_cvi, Math.log10(0.008 * 0.88) + 6, 0.01), 'd_cvi = ' + sick.d_cvi);
+      T.ok('rMSSD 8 ms · d_cvi ≈ 3.84, read in ms and not 1000× high', near(sick.d_cvi, 0.5 * Math.log10(256 * 32 * (2 * 54 * 54 - 32)), 1e-9), 'd_cvi = ' + sick.d_cvi);
       T.ok('…and 8 ms is clinically REAL, so the flag does NOT fire (the flag now carries signal)', sick.d_cvi_flagged === false, 'd_cvi_flagged = ' + sick.d_cvi_flagged);
 
       // Monotonic across the old boundary: 10.0 vs 9.9 ms differ by log10(10/9.9) ≈ 0.004, not 2.996.
@@ -92898,23 +93286,24 @@
       // The Baevsky siblings: MxDMn 9 ms. d_csi = 0.009/0.880 ≈ 0.01023 (was ~10.23, inverted with
       // no flag); d_si = 31/(2 × 0.95 × 0.009) ≈ 1812.9 (was 1000× low — extreme stress read 'ok').
       var mx = mk({ _mxdmn: 9 });
-      T.ok('MxDMn 9 ms · d_csi ≈ 0.0102, not 1000× high', near(mx.d_csi, 0.009 / 0.88, 0.0005), 'd_csi = ' + mx.d_csi);
+      T.ok('MxDMn 9 ms · d_mxdmn_meanrr ≈ 0.0102, not 1000× high', near(mx.d_mxdmn_meanrr, 0.009 / 0.88, 0.0005), 'd_mxdmn_meanrr = ' + mx.d_mxdmn_meanrr);
+      T.eq('…and MxDMn does not reach d_csi, which reads the Poincaré axes', mx.d_csi, mk({}).d_csi);
       T.ok('MxDMn 9 ms · d_si ≈ 1813 — extreme stress reads extreme, not "ok"', near(mx.d_si, 31 / (2 * 0.95 * 0.009), 1), 'd_si = ' + mx.d_si);
-      T.ok('…and 9 ms is real, so the Baevsky flag does not fire', mx.d_si_flagged === false && mx.d_csi_flagged === false, JSON.stringify({ si: mx.d_si_flagged, csi: mx.d_csi_flagged }));
+      T.ok('…and 9 ms is real, so the Baevsky flag does not fire', mx.d_si_flagged === false, 'd_si_flagged = ' + mx.d_si_flagged);
 
       // Flags exist, are surfaced, and FIRE on the genuinely implausible (rMSSD 700 ms > 0.5 s band).
       var normal = mk({});
-      T.ok(
-        'normal row · d_cvi_flagged and d_csi_flagged are surfaced and false',
-        normal.d_cvi_flagged === false && normal.d_csi_flagged === false,
-        JSON.stringify({ cvi: normal.d_cvi_flagged, csi: normal.d_csi_flagged })
-      );
+      T.ok('normal row · d_cvi_flagged is surfaced and false', normal.d_cvi_flagged === false, 'd_cvi_flagged = ' + normal.d_cvi_flagged);
       var absurd = mk({ _rmssd: 700 });
       T.ok('rMSSD 700 ms (past the dispersion band) fires d_cvi_flagged', absurd.d_cvi_flagged === true, 'd_cvi_flagged = ' + absurd.d_cvi_flagged);
 
       // Control: the normal fixture's values are UNTOUCHED by the guard change (41/320/880/950 all
       // sit on the same side of both thresholds) — this fix moves only the sub-10 ms clinical zone.
-      T.ok('control · normal-row d_cvi unchanged by the dispersion guard (≈ log10(0.041 × 0.880) + 6)', near(normal.d_cvi, Math.log10(0.041 * 0.88) + 6, 0.01), 'd_cvi = ' + normal.d_cvi);
+      T.ok(
+        'control · normal-row d_cvi unchanged by the dispersion guard (log10(16 × SD1 × SD2))',
+        near(normal.d_cvi, 0.5 * Math.log10(256 * 840.5 * (2 * 54 * 54 - 840.5)), 1e-9),
+        'd_cvi = ' + normal.d_cvi
+      );
     });
 
     /* ── THE BRANCHES A UNIFORM FIXTURE CANNOT REACH ────────────────────────────────────────────
@@ -137951,7 +138340,7 @@
      HRVDex in isolation + emits via emitSummaryNodeExport. Source-mirror + functional adapter/guard
      checks (both run in BOTH runners; compute() runs live in the browser render-coverage rig). */
     /* DEEP-AUDIT-2026-07-11 §3/§4 — HRVDex must never fabricate a spectral number from an absent band,
-       and MxDMn/MeanRR must be unit-guarded like its twin d_csi.
+       and MxDMn/MeanRR must be unit-guarded like d_si.
        §3: `(totalPow - vlf) || 0.001` treated an ABSENT band as 0 and then substituted a 1000×-too-small
            epsilon. ECGDex/PpgDex export lf/hf but NO totalPower/vlf, so on that documented ingest path
            HF n.u. surfaced as 125,000,000 % — a quantity that is 0–100 BY DEFINITION — and went NEGATIVE
@@ -137996,18 +138385,13 @@
       T.ok('§3 · full spectrum → HFnu + LFnu ≈ 100 (they are normalized units, by definition)', Math.abs(rFull.d_hfnu + rFull.d_lfnu - 100) < 1e-6, 'sum=' + (rFull.d_hfnu + rFull.d_lfnu));
 
       // (d) §4 METAMORPHIC: the same measurement expressed in SECONDS vs MILLISECONDS must give the SAME
-      //     ratio — and must equal d_csi, which is literally the same quantity.
+      //     ratio. d_csi held this same quantity until 2026-12-22 (board #19172).
       var seconds = HD.derive([HD.rowFromNodeExport(nodeExport({ lf: 780, hf: 1250, vlf: 900, totalPower: 2930 }))])[0];
       var msExport = nodeExport({ lf: 780, hf: 1250, vlf: 900, totalPower: 2930 });
       msExport.hrv.time.mxDMn = 418; // the SAME MxDMn, expressed in ms instead of s
       msExport.hrv.time.mode = 900;
       var millis = HD.derive([HD.rowFromNodeExport(msExport)])[0];
       T.ok('§4 · MxDMn/MeanRR is unit-INVARIANT (s-file == ms-file)', Math.abs(seconds.d_mxdmn_meanrr - millis.d_mxdmn_meanrr) < 1e-9, 's=' + seconds.d_mxdmn_meanrr + ' ms=' + millis.d_mxdmn_meanrr);
-      T.ok(
-        '§4 · MxDMn/MeanRR == d_csi (they ARE the same quantity — no un-guarded fork)',
-        Math.abs(seconds.d_mxdmn_meanrr - seconds.d_csi) < 1e-9,
-        'mxdmn_meanrr=' + seconds.d_mxdmn_meanrr + ' csi=' + seconds.d_csi
-      );
       T.ok('§4 · the ratio is physiological (~0.4), not 1000× low (~0.0004)', seconds.d_mxdmn_meanrr > 0.01, 'd_mxdmn_meanrr=' + seconds.d_mxdmn_meanrr);
 
       // (e) §4 POINCARÉ SD1 — the geometric ellipse MINOR axis is rMSSD/√2 (Brennan 2001). No other
@@ -138023,9 +138407,9 @@
       var sd2True = Math.sqrt(Math.max(0, 2 * 75.7 * 75.7 - sd1True * sd1True));
       T.approx('§4 · SD2 = √(2·SDNN² − SD1²) reflects the correct SD1 (propagation)', rFull.d_sd2, sd2True, 1e-9, 'd_sd2=' + rFull.d_sd2 + ' expected=' + sd2True);
 
-      // (f) FINDING E — Toichi CSI's MeanRR is now routed through the SAME DexUnits.asSecondsRR detector
-      //     as MxDMn/Mode, so d_csi is UNIT-INVARIANT across a whole-seconds vendor export and a whole-ms
-      //     one. The old hard `meanRR/1000` divided a SECONDS MeanRR (0.9) down to 0.0009 → d_csi ~10³× too
+      // (f) FINDING E — The MxDMn/MeanRR ratio's MeanRR is now routed through the SAME DexUnits.asSecondsRR detector
+      //     as MxDMn/Mode, so d_mxdmn_meanrr is UNIT-INVARIANT across a whole-seconds vendor export and a whole-ms
+      //     one. The old hard `meanRR/1000` divided a SECONDS MeanRR (0.9) down to 0.0009 → a ratio ~10³× too
       //     HIGH (277.78 for the row below) on any vendor exporting MeanRR in seconds; the mixed-convention
       //     path (MxDMn in s, MeanRR in ms) that both real ingests use is UNCHANGED, since asSecondsRR leaves
       //     a real-ms MeanRR at ms→s exactly as /1000 did. CSI = MxDMn(s) / MeanRR(s); 0.25/0.9 = 0.27778.
@@ -138035,18 +138419,18 @@
           recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0) },
           hrv: { time: { mode: 0.9, mxDMn: 0.25, meanRR: 0.9 } }
         })
-      ])[0].d_csi;
+      ])[0].d_mxdmn_meanrr;
       var _csiMs = HD.derive([
         HD.rowFromNodeExport({
           schema: { name: 'ganglior.node-export', node: 'ECGDex' },
           recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0) },
           hrv: { time: { mode: 900, mxDMn: 250, meanRR: 900 } }
         })
-      ])[0].d_csi;
-      T.approx('§E · CSI on a whole-SECONDS row (Mode/MxDMn/MeanRR all s) == MxDMn/MeanRR, NOT 10³× high', _csiSec, 0.25 / 0.9, 1e-6, 'd_csi(s)=' + _csiSec);
-      T.ok('§E · that seconds row is 0.278, not the pre-fix 277.78 (MeanRR no longer /1000-ed when already s)', _csiSec < 1, 'd_csi(s)=' + _csiSec);
-      T.approx('§E · CSI on the equivalent whole-MS row is unchanged (0.278) — mixed-convention path preserved', _csiMs, 0.25 / 0.9, 1e-6, 'd_csi(ms)=' + _csiMs);
-      T.ok('§E · CSI is unit-INVARIANT: whole-seconds row ≡ whole-ms row (metamorphic)', Math.abs(_csiSec - _csiMs) < 1e-9, 's=' + _csiSec + ' ms=' + _csiMs);
+      ])[0].d_mxdmn_meanrr;
+      T.approx('§E · MxDMn/MeanRR on a whole-SECONDS row (Mode/MxDMn/MeanRR all s) == MxDMn/MeanRR, NOT 10³× high', _csiSec, 0.25 / 0.9, 1e-6, 'd_mxdmn_meanrr(s)=' + _csiSec);
+      T.ok('§E · that seconds row is 0.278, not the pre-fix 277.78 (MeanRR no longer /1000-ed when already s)', _csiSec < 1, 'd_mxdmn_meanrr(s)=' + _csiSec);
+      T.approx('§E · MxDMn/MeanRR on the equivalent whole-MS row is unchanged (0.278) — mixed-convention path preserved', _csiMs, 0.25 / 0.9, 1e-6, 'd_mxdmn_meanrr(ms)=' + _csiMs);
+      T.ok('§E · MxDMn/MeanRR is unit-INVARIANT: whole-seconds row ≡ whole-ms row (metamorphic)', Math.abs(_csiSec - _csiMs) < 1e-9, 's=' + _csiSec + ' ms=' + _csiMs);
     });
 
     /* An ALL-NIGHT row is a different measurement unit from a spot reading: it integrates across the
@@ -138146,10 +138530,11 @@
         T.ok('hrvdex-dsp.js has a numOrNull helper (absent/blank → null)', /function\s+numOrNull\b/.test(dsp));
         /* MeanRR reads through `intervalOrNull(numOrNull(...))` since Tern batch 106 A1: the blank
            cell still parses to null, and a 0 ms mean interval now joins it, because a window with no
-           beat is absence. SDNN and rMSSD keep the bare helper — a dispersion of 0 ms is reachable. */
+           beat is absence. SDNN and rMSSD read through `notNegativeOrNull(numOrNull(...))` since JAY-HRV-2:
+           a dispersion of 0 ms is reachable and stays, a negative one is absence. */
         T.ok(
           'transparent SDNN/rMSSD/MeanRR parse via numOrNull (absent → null, not 0)',
-          /_sdnn\s*=\s*numOrNull\(/.test(dsp) && /_rmssd\s*=\s*numOrNull\(/.test(dsp) && /_meanRR\s*=\s*intervalOrNull\(numOrNull\(/.test(dsp)
+          /_sdnn\s*=\s*notNegativeOrNull\(numOrNull\(/.test(dsp) && /_rmssd\s*=\s*notNegativeOrNull\(numOrNull\(/.test(dsp) && /_meanRR\s*=\s*intervalOrNull\(numOrNull\(/.test(dsp)
         );
         /* ⚠️ REVERSED DELIBERATELY (DEEP-AUDIT-FOLLOWUPS §B3). This assertion used to REQUIRE the
            subjective columns to keep `|| 0`, on the stated grounds that "the _hasSubj presence gate
@@ -138286,7 +138671,7 @@
           'computeDerived guards Baevsky SI via DexUnits.guardBaevsky (single-source, not forked)',
           /DexUnits\.guardBaevsky\(r\._mode, r\._mxdmn\)/.test(dsp) && /DexUnits\.baevskySI\(r\._amo50, _baev\.modeS, _baev\.mxdmnS\)/.test(dsp)
         );
-        T.ok('computeDerived d_csi uses the guard-normalized (seconds) MxDMn, not the raw column', /_mxdmnS = \(?r\._baevskyS/.test(dsp) && /d_csi = \(?meanRR_s > 0 && _mxdmnS != null\)?/.test(dsp));
+        T.ok('computeDerived d_csi reads the two Poincaré axes, not MxDMn (board #19172)', /r\.d_csi = _ellipse \? r\.d_sd2 \/ r\.d_sd1 : NaN/.test(dsp));
         T.ok('computeDerived reads the canonical threshold (no forked RR_MS_THRESHOLD literal)', !/RR_MS_THRESHOLD\s*=/.test(dsp));
         // ── §8 #2: zero-seeded black-box composites must NOT surface a fabricated 0 on a raw recording ──
         /* ⚠️ WAS HOLLOW (DEEP-AUDIT-II §1.9). This read as a source regex over the CURRENT text —
@@ -184716,6 +185101,71 @@
           T.eq('hrvdex R5 · rMSSD at 60 % of the expected 30 ms is a bad projection (the warn cut is 70 %)', bench(18), 'proj-bad proj-val-bad');
           T.eq('hrvdex R5 · just below 70 % (20.9 ms) is still bad', bench(20.9), 'proj-bad proj-val-bad');
           T.eq('hrvdex R5 · at exactly 70 % (21 ms) it is a warning', bench(21), 'proj-warn proj-val-warn');
+          /* ── THE AREA FILL takes one colour per point · board #19161 ── */
+          var CH = realm(['hrvdex-chart.js'], {});
+          var paint = function (data, bg, xDays) {
+            var fills = [];
+            var path = [];
+            var style = '#000000';
+            var ctx = new Proxy(
+              {},
+              {
+                get: function (t, k) {
+                  if (k === 'fillStyle') return style;
+                  if (k === 'measureText') return () => ({ width: 10 });
+                  if (k === 'beginPath') return () => (path = []);
+                  if (k === 'moveTo' || k === 'lineTo') return (x, y) => path.push([x, y]);
+                  if (k === 'fill')
+                    return () => {
+                      if (path.length > 3) fills.push({ style: style, x0: path[0][0], x1: path[path.length - 1][0] });
+                    };
+                  return k in t ? t[k] : () => undefined;
+                },
+                set: function (t, k, v) {
+                  // The canvas rule: a value that is not one colour is ignored and the old one stays.
+                  if (k === 'fillStyle') {
+                    if (typeof v === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([^()]*\))$/i.test(v)) style = v;
+                  } else t[k] = v;
+                  return true;
+                }
+              }
+            );
+            CH.sb.__cv = {
+              clientWidth: 400,
+              clientHeight: 200,
+              width: 400,
+              height: 200,
+              style: {},
+              dataset: {},
+              parentNode: { clientWidth: 400, clientHeight: 200 },
+              getContext: () => ctx,
+              addEventListener: function () {},
+              getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 })
+            };
+            CH.sb.__cfg = {
+              type: 'line',
+              data: { labels: data.map((_, i) => 'd' + i), datasets: [{ label: 'a', data: data, borderColor: '#111111', backgroundColor: bg, fill: true, pointRadius: 0 }] },
+              options: { plugins: { legend: { display: false } }, ...(xDays ? { xDays: xDays } : {}) }
+            };
+            CH.run('new Chart(__cv, __cfg)');
+            return fills;
+          };
+          var hues = ['rgba(1,0,0,0.2)', 'rgba(2,0,0,0.2)', 'rgba(3,0,0,0.2)', 'rgba(4,0,0,0.2)', 'rgba(5,0,0,0.2)'];
+          var f5 = paint([2, -3, 4, -1, 5], hues);
+          T.eq('area · each point fills its own cell in its own colour', f5.map((f) => f.style).join(' '), hues.join(' '));
+          T.ok('area · each cell starts where the one before it ends', f5.length === 5 && f5.slice(1).every((f, i) => Math.abs(f.x0 - f5[i].x1) < 1e-9), JSON.stringify(f5));
+          var gap = paint([2, 3, null, 1, 5], hues);
+          T.eq('area · an absent point has no cell', gap.map((f) => f.style).join(' '), [hues[0], hues[1], hues[3], hues[4]].join(' '));
+          T.ok('area · and its own span stays empty', gap.length === 4 && gap[2].x0 - gap[1].x1 > 1, JSON.stringify(gap));
+          T.eq(
+            'area · CONTROL: one colour still paints one area',
+            paint([2, -3, 4], hues[0])
+              .map((f) => f.style)
+              .join(' '),
+            hues[0]
+          );
+          var byDay = paint([1, 2, 3], hues.slice(0, 3), [0, 1, 11]);
+          T.ok('area · on a day axis the cells follow the days', byDay.length === 3 && byDay[2].x1 - byDay[2].x0 > 5 * (byDay[0].x1 - byDay[0].x0), JSON.stringify(byDay));
           /* HR-3 F1 (Tern batch 192, board #12641). A row this node REFUSED (`_valueReason`) is not an
              import short one column: its tier names the refusal, and its bench card takes no band class.
              Controls: the same call with no reason keeps the Welltory sentence, and a measured rMSSD
@@ -184742,6 +185192,21 @@
           };
           T.ok('HR-3 F2 · a flagged row with no d_si raises no Baevsky unit alert', alertsFor({ d_si: NaN, d_si_flagged: true, _date: d0 }).indexOf('surfaced, not trusted') < 0);
           T.ok('CONTROL · a flagged row WITH a finite d_si still raises it', alertsFor({ d_si: 300, d_si_flagged: true, _date: d0 }).indexOf('surfaced, not trusted') >= 0);
+          /* Tern #20481 T1: the CVI and CSI flag has a reader, and an absent CVI raises nothing. */
+          var cviAlert = 'CVI and CSI surfaced, not trusted';
+          T.ok('T1 · a flagged row WITH a finite d_cvi raises the CVI and CSI alert', alertsFor({ d_cvi: 5.6, d_csi: 24, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) >= 0);
+          T.ok('T1 · a flagged row with no d_cvi raises none', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) < 0);
+          T.ok('CONTROL · an unflagged finite d_cvi raises none', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: false, _date: d0 }).indexOf(cviAlert) < 0);
+          /* The Recovery Index alerts read the line of the DSP, not the size of the index. */
+          var ariLow = 'below your usual day-to-day spread',
+            ariHigh = 'Recovery above baseline';
+          var ari = function (v, line) {
+            return alertsFor({ d_ari: v, d_ari_line: line, _rmssd: 40, _date: d0 });
+          };
+          T.ok('ARI · an index of 0.82 with no line raises no alert', ari(0.82, null).indexOf(ariLow) < 0);
+          T.ok('ARI · an index of 0.82 with the line low raises the alert', ari(0.82, 'low').indexOf(ariLow) >= 0);
+          T.ok('ARI · an index of 1.2 with no line raises no green line', ari(1.2, null).indexOf(ariHigh) < 0);
+          T.ok('ARI · an index of 1.2 with the line high raises the green line', ari(1.2, 'high').indexOf(ariHigh) >= 0);
           H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
           H.run('renderHrvBench(__rec)');
           var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {
