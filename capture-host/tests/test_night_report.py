@@ -723,6 +723,13 @@ def test_the_first_SENSOR_file_starts_the_night_and_not_a_file_of_the_host(tmp_p
     assert nr.read_night(str(tmp_path), "2026-09-10", str(sniff))["sniffer"] == "pass"
 
 
+def test_an_audit_that_runs_when_the_night_starts_is_not_the_audit_of_the_night():
+    """Its window opened with no sensor recording, and the verdict does not say how much of it the night shares."""
+    names = ["nightly-20261222-0300.verdict.txt"]
+    assert nr._audit_of(dt.datetime(2026, 12, 22, 3, 5), names) is None
+    assert nr._audit_of(dt.datetime(2026, 12, 22, 3, 0), names) == names[0]
+
+
 @pytest.mark.parametrize("first", [dt.datetime(2026, 12, 21, 22, 30, 37), dt.datetime(2026, 12, 21, 22, 30, 0, 5)])
 def test_the_night_ends_at_noon_to_the_microsecond(first):
     names = ["nightly-20261222-1200.verdict.txt"]
