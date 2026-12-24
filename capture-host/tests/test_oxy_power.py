@@ -10,12 +10,14 @@ every deadline here is exact.
 
 from __future__ import annotations
 
+import errno
 import json
 
 import pytest
 
 import oxy_lifecycle
 import oxy_power as P
+import oxy_presence
 from cpap_acq import FailureClass as F
 
 S = P.PowerState
@@ -871,3 +873,230 @@ def test_a_failed_manual_pull_never_ends_a_longer_hold_sooner():
     pw.attempt_started("manual", 280.0)
     pw.attempt_finished(300.0, ok=False, failure=F.TIMEOUT)
     assert pw.cache.cooldown_until == 300.0 + P.STRIKE_COOLDOWN_S and "strikes" in pw.cache.cooldown_reason
+
+
+# ── a pull that starts from a held link, and the live loop inside a hold (board #23573) ───────────
+def _held(pw, now=2.0):
+    """The live loop holds a link to a ring that nobody wears."""
+    _detected(pw)
+    pw.note_link(L.CONNECTING, "connecting", now)
+    pw.note_link(L.CONNECTED, "connected", now + 1.0)
+    pw.note_link(L.IDLE_UNWORN, "not worn", now + 2.0)
+    assert pw.state is S.CONNECTED_IDLE
+    return pw
+
+
+def test_a_pull_from_a_HELD_link_owns_the_radio_when_the_live_loop_lets_go():
+    pw, _ = _pw()
+    _held(pw)
+    pw.drain()
+    pw.attempt_started("charger", 10.0)
+    assert pw.state is S.CONNECTED_IDLE, "the live link is still up"
+    assert pw.counters.illegal_skipped == 0
+    pw.note_link(L.INTERRUPTED, "paused for a pull", 11.0)
+    pw.note_link(L.DISCONNECTED, "link closed", 12.0)
+    assert pw.state is S.CONNECTING
+    assert pw.cache.owner is not None and pw.cache.owner.owner == "pull_oxyii_session"
+    assert [(t.prev, t.new, t.reason) for t in pw.drain()] == [
+        (S.CONNECTED_IDLE, S.DISCONNECTING, "paused for a pull"),
+        (S.DISCONNECTING, S.CONNECTING, "harvest connect (charger)"),
+    ]
+    assert pw.counters.connect_failures == 0, "the live link worked"
+    assert pw.counters.connection_seconds == pytest.approx(8.0)
+    pw.attempt_finished(40.0, ok=True, files=1, bytes=10)
+    assert pw.state is S.RADIO_IDLE and pw.cache.owner is None
+    assert pw.counters.illegal_skipped == 0
+
+
+def test_a_live_connect_that_fails_under_a_pull_counts_once_and_the_pull_keeps_the_radio():
+    pw, _ = _pw()
+    _detected(pw)
+    pw.note_link(L.CONNECTING, "connecting", 2.0)
+    pw.attempt_started("manual", 3.0)
+    assert pw.state is S.CONNECTING
+    pw.note_link(L.ERROR, "connect failed", 4.0, failure=F.TIMEOUT)
+    pw.note_link(L.DISCONNECTED, "link closed", 5.0)
+    assert pw.counters.connect_failures == 1
+    assert pw.state is S.CONNECTING and pw.cache.owner.owner == "pull_oxyii_session"
+    # The failure class goes on the edge that ends the live connect.
+    assert [t.failure for t in pw.drain()][-2:] == [F.TIMEOUT, None]
+
+
+def test_the_live_loop_does_not_take_the_radio_from_a_pull_in_flight():
+    pw, _ = _pw()
+    _detected(pw)
+    pw.attempt_started("charger", 2.0)
+    pw.note_link(L.CONNECTING, "connecting", 3.0)
+    assert pw.cache.owner.owner == "pull_oxyii_session"
+
+
+def test_a_silent_ring_during_a_pull_is_no_absence_and_pardons_no_strike():
+    pw, _ = _pw()
+    _held(pw)
+    pw.attempt_started("charger", 10.0)
+    pw.note_link(L.INTERRUPTED, "paused for a pull", 11.0)
+    # The state is not a link state here, so the open pull alone carries the rule.
+    pw.to(S.DISCONNECTING, "pull closes its link")
+    pw.note_presence("pres_absent", 11.0 + 10 * oxy_presence.ABSENT_AFTER_S)
+    pw.attempt_finished(4000.0, ok=False, failure=F.TIMEOUT)
+    pw.note_backoff_over()
+    pw.note_presence("pres_present", 4300.0)
+    assert (pw.cache.generation, pw.cache.retry_count) == (1, 1)
+
+
+@pytest.mark.parametrize("hold", ["cooldown", "busy"])
+def test_live_capture_inside_a_hold_is_on_the_radio_and_the_hold_stays(hold):
+    pw, _ = _pw()
+    _detected(pw)
+    if hold == "cooldown":
+        pw.note_cooldown(1800.0, "3 strikes (timeout)")
+        value = "pw_cooldown"
+    else:
+        pw.note_busy(2.0, "another ring")
+        value = "pw_resource_wait"
+    assert pw.state.value == value
+    pw.drain()
+    pw.note_link(L.CONNECTING, "connecting", 5.0)
+    pw.note_link(L.CONNECTED, "connected", 6.0)
+    pw.note_link(L.LIVE, "streaming", 7.0)
+    assert pw.state is S.ACTIVE_CAPTURE and pw.snapshot()["radio_on"] is True
+    assert pw.counters.illegal_skipped == 0
+    first = pw.drain()[0]
+    assert first.new is S.RADIO_IDLE
+    assert first.reason == f"live capture connects — the hold on pulls stays ({value})"
+    if hold == "cooldown":
+        assert pw.cache.cooldown_until == 1800.0 and not pw.attempt_allowed(1799.0).allowed
+
+
+def test_a_shutdown_forgets_the_live_link_so_a_later_pull_shows_its_connect():
+    pw, _ = _pw()
+    _held(pw)
+    pw.note_link(L.SHUTTING_DOWN, "shutdown", 10.0)
+    pw.attempt_started("manual", 11.0)
+    assert pw.state is S.CONNECTING
+
+
+# ── the disk of the box is not the ring ───────────────────────────────────────────────────────────
+@pytest.mark.parametrize(
+    "exc, want",
+    [
+        (OSError(errno.ENOSPC, "No space left on device"), F.STORAGE_FAILURE),
+        (OSError(errno.EDQUOT, "Disk quota exceeded"), F.STORAGE_FAILURE),
+        (OSError(errno.EROFS, "Read-only file system"), F.STORAGE_FAILURE),
+        (OSError(errno.ENOENT, "No such file or directory", "x.dat"), F.STORAGE_FAILURE),
+        (OSError(errno.EACCES, "Permission denied", "author/x.dat"), F.STORAGE_FAILURE),
+        (OSError(errno.EIO, "Input/output error", "x.dat"), F.STORAGE_FAILURE),
+        # The D-Bus socket gives the same three, and it names no file.
+        (OSError(errno.ENOENT, "No such file or directory"), F.TRANSPORT_FAILURE),
+        (OSError(errno.EACCES, "Permission denied"), F.TRANSPORT_FAILURE),
+        (OSError(errno.EIO, "Input/output error"), F.TRANSPORT_FAILURE),
+        # A file name does not make each errno a storage failure.
+        (OSError(errno.ENODEV, "No such device", "hci0"), F.TRANSPORT_FAILURE),
+        (RuntimeError("Characteristic 1234 was not found!"), F.RECOVERABLE_ERROR),
+        (RuntimeError("Service 1234 not found"), F.RECOVERABLE_ERROR),
+        (RuntimeError("device not found"), F.DEVICE_UNAVAILABLE),
+        (RuntimeError("auth: no reply"), F.AUTHENTICATION_FAILURE),
+        (RuntimeError("Authentication Failed"), F.AUTHENTICATION_FAILURE),
+        (RuntimeError("Insufficient Authorization"), F.AUTHENTICATION_FAILURE),
+        (RuntimeError("the author field is short"), F.RECOVERABLE_ERROR),
+    ],
+)
+def test_a_disk_error_is_a_storage_failure_and_a_link_error_is_not(exc, want):
+    assert P.classify_exception(exc) is want
+
+
+def test_storage_failures_take_no_strike_and_each_pause_doubles_to_the_limit():
+    pw, _ = _pw()
+    _detected(pw)
+    now, pauses = 10.0, []
+    for _i in range(5):
+        _fail(pw, now, F.STORAGE_FAILURE)
+        assert pw.state is S.ERROR_BACKOFF
+        end = now + 1.0
+        pauses.append(pw.cache.backoff_until - end)
+        held = pw.attempt_allowed(pw.cache.backoff_until - 1.0)
+        assert not held.allowed and "a storage failure" in held.reason
+        now = pw.cache.backoff_until
+    assert pauses == [600.0, 1200.0, 1800.0, 1800.0, 1800.0]
+    assert pw.cache.retry_count == 0 and pw.counters.cooldowns == 0
+    pw.cache.storage_failures = 5000  # half a year of a full disk: the power has a bound
+    _fail(pw, now, F.STORAGE_FAILURE)
+    assert pw.cache.backoff_until == now + 1.0 + P.STRIKE_COOLDOWN_S
+
+
+def test_a_storage_pause_reasons_name_the_count_and_say_no_strike():
+    pw, _ = _pw()
+    _detected(pw)
+    _fail(pw, 10.0, F.STORAGE_FAILURE)
+    last = pw.drain()[-1]
+    assert last.reason == "storage failure 1 in a row, no strike — back off 600s"
+    assert last.failure is F.STORAGE_FAILURE
+
+
+@pytest.mark.parametrize("ender", ["success", "other failure"])
+def test_a_success_or_another_failure_ends_the_row_of_storage_failures(ender):
+    pw, _ = _pw()
+    _detected(pw)
+    _fail(pw, 10.0, F.STORAGE_FAILURE)
+    _fail(pw, 2000.0, F.STORAGE_FAILURE)
+    assert pw.cache.storage_failures == 2
+    if ender == "success":
+        pw.attempt_started("manual", 5000.0)
+        pw.attempt_finished(5010.0, ok=True)
+    else:
+        _fail(pw, 5000.0, F.TIMEOUT)
+        assert "strike 1" in pw.attempt_allowed(5002.0).reason
+    assert pw.cache.storage_failures == 0
+    pw.cache.backoff_until = None
+    _fail(pw, 9000.0, F.STORAGE_FAILURE)
+    assert pw.cache.backoff_until == 9001.0 + 600.0
+
+
+def test_a_storage_failure_ends_no_earlier_pause_and_no_cooldown_sooner():
+    pw, _ = _pw()
+    _detected(pw)
+    pw.cache.backoff_until = 5000.0
+    pw.attempt_started("manual", 10.0)
+    pw.attempt_finished(11.0, ok=False, failure=F.STORAGE_FAILURE)
+    assert pw.cache.backoff_until == 5000.0
+    pw.cache.backoff_until = None
+    pw.note_cooldown(9000.0, "restart storm")
+    pw.attempt_started("manual", 20.0)
+    pw.attempt_finished(21.0, ok=False, failure=F.STORAGE_FAILURE)
+    assert pw.state is S.COOLDOWN
+    assert (pw.cache.cooldown_until, pw.cache.cooldown_reason) == (9000.0, "restart storm")
+    assert pw.counters.cooldowns == 1
+    last = pw.drain()[-1]
+    assert (last.reason, last.failure) == (
+        "storage failure — cooldown kept (restart storm)",
+        F.STORAGE_FAILURE,
+    )
+    # A cooldown that is over at the end of the pull holds nothing.
+    pw.cache.cooldown_until = 30.0
+    pw.attempt_started("manual", 25.0)
+    pw.attempt_finished(30.0, ok=False, failure=F.STORAGE_FAILURE)
+    assert pw.state is S.ERROR_BACKOFF
+
+
+# ── a success ends the pause, and the list of attempts has a limit ────────────────────────────────
+def test_a_success_ends_the_backoff_and_keeps_the_storm_hold():
+    pw, _ = _pw()
+    _detected(pw)
+    _fail(pw, 10.0, F.PROTOCOL_FAILURE)
+    assert pw.cache.backoff_until is not None
+    pw.note_cooldown(9000.0, "restart storm")
+    pw.attempt_started("manual", 20.0)
+    pw.attempt_finished(30.0, ok=True)
+    assert pw.cache.backoff_until is None
+    assert pw.cache.cooldown_until == 9000.0
+    held = pw.attempt_allowed(40.0)
+    assert not held.allowed and "restart storm" in held.reason
+
+
+def test_the_list_of_attempts_keeps_the_newest_only():
+    pw, _ = _pw()
+    for i in range(P.ATTEMPTS_KEPT + 5):
+        pw.attempt_started(f"t{i}", float(i))
+        pw.attempt_finished(i + 0.5, ok=True)
+    assert len(pw.attempts) == P.ATTEMPTS_KEPT == 16
+    assert pw.snapshot()["last_attempt"]["trigger"] == f"t{P.ATTEMPTS_KEPT + 4}"
