@@ -6821,12 +6821,14 @@
        were read as two seconds apart, so a slow fall the rows after the hole show was a 7 %/s cliff,
        the event dropped as `nonphysiologic-kinetics`, and its nadir left `minSpo2`.
        With stamps (`tSeries`, one per position): the rate is the fall over the time between the two
-       stamps. A pair more than OX_STEP_HOLD_MAX_MS apart, or with an unread stamp, gives NO rate. When
-       a hole lies on the leading edge, the event stays only if the rows after the hole show the fall the
-       event needs (`needPct`, the detector's own drop): its rate then comes from those rows alone. A
-       fall seen only across the hole is not a measured fall: the event stays out, as before, with the
-       reason `fall-across-gap`, and the nadir gate still masks it. With no stamps the old 1 Hz reading
-       stands (two positions = two seconds), so a dense night is byte-identical. */
+       stamps. A pair more than OX_STEP_HOLD_MAX_MS apart gives NO rate; the pairs on BOTH sides of a
+       hole are read, so a cliff before a hole still reads as a cliff.
+       Tern #23017 — the fall that no row shows is the sum of the DOWNWARD steps across each hole on the
+       leading edge (last value before it → first value after it). The event stays when its depth less
+       that sum is still `needPct` (the detector's own drop) or more: a dropout inside a real desaturation
+       keeps the event. Otherwise the fall was seen only across the hole: the event stays out with the
+       reason `fall-across-gap`, and the nadir gate still masks it. A window with an unread stamp, and a
+       series with no stamps, keep the 1 Hz reading (two positions = two seconds). */
     var fallRate = 0,
       fallAcrossGap = false;
     if (spo2Series && spo2Series.length) {
@@ -6837,29 +6839,33 @@
           return t != null && isFinite(t);
         },
         timed = !!(tSeries && tSeries.length === spo2Series.length),
-        gapEnd = -1;
+        unseen = 0;
       // A window with an unread stamp keeps the 1 Hz reading: an unknown elapsed time is not a hole.
       for (var tw = Math.max(0, a - 2); timed && tw <= b; tw++) if (!_tOk(tw)) timed = false;
       if (timed) {
-        // the first measured position after the LAST hole on the leading edge (a step > the hold limit)
+        // each hole (measured stamps more than the hold limit apart) adds the step down across it: a fall nobody saw
         var prevJ = -1;
         for (var g = Math.max(0, a - 2); g <= b; g++) {
           var gv = spo2Series[g];
           if (gv == null || !isFinite(gv)) continue;
-          if (prevJ >= 0 && tSeries[g] - tSeries[prevJ] > OX_STEP_HOLD_MAX_MS) gapEnd = g;
+          if (prevJ >= 0 && tSeries[g] - tSeries[prevJ] > OX_STEP_HOLD_MAX_MS) unseen += Math.max(0, spo2Series[prevJ] - gv);
           prevJ = g;
         }
       }
       for (var k = a; k <= b; k++) {
-        if (gapEnd >= 0 && k - 2 < gapEnd) continue; // after a hole the rate comes from the rows after it
         /* A1 (Tern #11983) — a pair with an absent END has no fall. `97 - null` is 97 and read as a
            97 %/s cliff, which dropped a real desaturation. The middle sample is not read, so an
            absent middle row does not stop a fall between two present ends. */
         var s1 = spo2Series[k],
           p0 = k - 2;
         /* On a 3–4 s cadence two positions are 6–8 s, past the hold limit: the pair is then the row
-           before. At 1 Hz it is always the row two back, as before. */
-        if (timed && tSeries[k] - tSeries[p0] > OX_STEP_HOLD_MAX_MS) p0 = k - 1;
+           before. At 1 Hz it is always the row two back, as before. The row before counts only when it
+           is 2 s back or more: on a 1 s night the second row after a hole has a 1 s pair, and one
+           whole-percent step of 2 there reads as 2 %/s (Tern #23017 point 4). */
+        if (timed && tSeries[k] - tSeries[p0] > OX_STEP_HOLD_MAX_MS) {
+          p0 = k - 1;
+          if (tSeries[k] - tSeries[p0] < 2000) continue;
+        }
         var s0 = spo2Series[p0];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
         var d;
@@ -6870,15 +6876,20 @@
         } else d = (s0 - s1) / 2;
         if (d > fallRate) fallRate = d;
       }
-      if (gapEnd >= 0) {
-        var postTop = -Infinity,
-          nadV = spo2Series[b];
-        for (var q = gapEnd; q <= b; q++) {
-          var qv = spo2Series[q];
-          if (qv != null && isFinite(qv) && qv > postTop) postTop = qv;
+      if (unseen > 0) {
+        var need = needPct != null && isFinite(needPct) ? needPct : 3,
+          dep = desat.depth;
+        if (dep == null || !isFinite(dep)) {
+          // no depth on the event: the drop from the highest measured value in the window to the nadir
+          var top = -Infinity,
+            nadV = spo2Series[b];
+          for (var q = Math.max(0, a - 2); q <= b; q++) {
+            var qv = spo2Series[q];
+            if (qv != null && isFinite(qv) && qv > top) top = qv;
+          }
+          dep = nadV != null && isFinite(nadV) && isFinite(top) ? top - nadV : null;
         }
-        var need = needPct != null && isFinite(needPct) ? needPct : 3;
-        fallAcrossGap = !(nadV != null && isFinite(nadV) && postTop - nadV >= need);
+        fallAcrossGap = !(dep != null && dep - unseen >= need);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);

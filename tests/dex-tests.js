@@ -48835,6 +48835,57 @@
         T.eq('NIGHT · ' + c[0] + ' · ODI-4 count', r.odi4 && r.odi4.count, c[3]);
         T.eq('NIGHT · ' + c[0] + ' · minSpo2', r.stats && r.stats.minSpo2, c[4]);
       });
+
+      /* Tern #23017: a dropout INSIDE a real desaturation. The fall the sensor saw before the hole
+       * counts toward the drop; only the fall that nobody saw (the step across the hole) does not.
+       * Segments: an array of values, {gap: s} moves the clock, {nulls: n} adds stamped rows with no SpO2. */
+      var seg = function (parts) {
+        var rows = [],
+          ms = t0;
+        var push = function (v) {
+          rows.push({ t: new Date(ms), tMs: ms, spo2: v, hr: 60 + (rows.length % 3), motion: 0 });
+          ms += 1000;
+        };
+        for (var i = 0; i < 1800; i++) push(95 + (i % 2));
+        parts.forEach(function (p) {
+          if (Array.isArray(p)) p.forEach(push);
+          else if (p.gap) ms += p.gap * 1000;
+          else for (var n = 0; n < p.nulls; n++) push(null);
+        });
+        for (var j = 0; j < 1800; j++) push(95 + (j % 2));
+        return rows;
+      };
+      var down = function (a, b) {
+        var o = [];
+        for (var v = a; v >= b; v--) o.push(v, v, v);
+        return o;
+      };
+      var flat = function (v, n) {
+        var o = [];
+        for (var i = 0; i < n; i++) o.push(v);
+        return o;
+      };
+      var rise = function (a) {
+        var o = [];
+        for (var v = a; v <= 95; v += 2) o.push(v);
+        return o;
+      };
+      [
+        ['95 to 88, a 10 s gap, low 87', [down(95, 88), { gap: 10 }, flat(87, 15), rise(87)], 87],
+        ['95 to 87, 60 s at 87, a 10 s gap, low 86', [down(95, 87), flat(87, 60), { gap: 10 }, flat(86, 15), rise(86)], 86],
+        ['the same with a 600 s gap', [down(95, 87), flat(87, 60), { gap: 600 }, flat(86, 15), rise(86)], 86],
+        ['the same with a 4 s gap', [down(95, 87), flat(87, 60), { gap: 4 }, flat(86, 15), rise(86)], 86],
+        ['the same with 5 null rows and no gap', [down(95, 87), flat(87, 60), { nulls: 5 }, flat(86, 15), rise(86)], 86],
+        ['95 to 90, a 10 s gap, 88 to 85', [down(95, 90), { gap: 10 }, down(88, 85), flat(85, 15), rise(85)], 85],
+        ['95 to 93, a 10 s gap, 91 to 88', [down(95, 93), { gap: 10 }, down(91, 88), flat(88, 15), rise(88)], 88]
+      ].forEach(function (c) {
+        var r = OG.processNight(seg(c[1]), 'gap.csv');
+        T.eq('DROPOUT · ' + c[0] + ' · the event is kept (ODI-4 count)', r.odi4 && r.odi4.count, 1);
+        T.eq('DROPOUT · ' + c[0] + ' · minSpo2 is the true low', r.stats && r.stats.minSpo2, c[2]);
+      });
+      var cl = OG.processNight(seg([flat(84, 20), { gap: 10 }, flat(83, 15), rise(83)]), 'gap.csv');
+      T.eq('CONTROL · a cliff to 84 and a 10 s gap stays out (ODI-4 count)', cl.odi4 && cl.odi4.count, 0);
+      T.eq('CONTROL · …as nonphysiologic-kinetics', ((cl.desat && cl.desat.eventsAll) || [])[0] && cl.desat.eventsAll[0].reason, 'nonphysiologic-kinetics');
     });
 
     group('OxyDex OXS-1 — a file holding two sessions becomes two nights, and the .bin anchor names its source', 'oxydex-dsp · clock · session-split · known-answer', function (T) {
