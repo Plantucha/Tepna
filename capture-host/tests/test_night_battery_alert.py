@@ -125,7 +125,8 @@ def test_a_device_figure_from_1_to_100_is_used(own, pct):
 
 
 @pytest.mark.parametrize(
-    "own", ["40%", "", True, False, 0, 0.99, 100.5, 101, -5, float("nan"), float("inf"), "nan", [], {"pct": 40}]
+    "own",
+    ["40%", "", True, False, 0, 0.99, 100.5, 101, -5, float("nan"), float("inf"), "nan", [], {"pct": 40}, 10**400],
 )
 def test_a_device_figure_that_does_not_read_gives_the_figure_of_the_model(own):
     assert alerts.night_need_pct({"name": "D", "model": "H10", "night_need_pct": own}) == 30

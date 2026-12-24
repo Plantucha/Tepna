@@ -217,11 +217,16 @@ PAGE_CAP_PER_DAY = 3  # hard cap on counted pages per day; daemon-down and low-d
 def page_cap(value) -> int:
     """The configured `alerts.page_cap_per_day`. An absent key gives the default. A value that is not a
     whole number of 0 or more gives the default too, with one WARNING: `int(value)` at the daemon start
-    once raised on it, and a daemon that does not start records no night."""
+    once raised on it, and a daemon that does not start records no night. A text of 1 to 9 digits is
+    read as its number, because `int(value)` read it and a box can have the value in quotes."""
     if value is None:
         return PAGE_CAP_PER_DAY
     if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
         return value
+    if isinstance(value, str):
+        text = value.strip()
+        if text.isascii() and text.isdigit() and len(text) <= 9:
+            return int(text)
     _log.warning(
         "alerts.page_cap_per_day is %.80r, not a whole number of 0 or more; the default %d is used",
         value,
@@ -721,7 +726,7 @@ def _need_figure(own) -> int | None:
         return None
     try:
         v = float(own)
-    except ValueError:
+    except (ValueError, OverflowError):  # OverflowError: a whole number too large for a float
         return None
     return int(v) if _math.isfinite(v) and 1 <= v <= 100 else None
 

@@ -1181,11 +1181,12 @@ def test_under_the_cap_the_first_address_still_goes_on_the_push():
 def test_page_cap_reads_a_whole_number_of_0_or_more(caplog):
     with caplog.at_level(logging.WARNING, logger="alerts"):
         assert [alerts.page_cap(v) for v in (None, 0, 1, 7)] == [alerts.PAGE_CAP_PER_DAY, 0, 1, 7]
+        assert [alerts.page_cap(v) for v in ("5", " 12 ", "0", "007", "9" * 9)] == [5, 12, 0, 7, 999999999]
     assert [r for r in caplog.records if r.name == "tepna-capture"] == []
 
 
 def test_page_cap_gives_the_default_and_one_warning_for_a_bad_value(caplog):
-    for bad in ("many", "5", -1, 2.5, True, False, [3]):
+    for bad in ("many", "-1", "2.5", "", " ", "5 5", "\u0663", "\u00b2", "9" * 10, -1, 2.5, True, False, [3]):
         caplog.clear()
         with caplog.at_level(logging.WARNING, logger="alerts"):
             assert alerts.page_cap(bad) == alerts.PAGE_CAP_PER_DAY
