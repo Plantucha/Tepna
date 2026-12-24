@@ -543,7 +543,9 @@ def test_the_tally_counts_each_verdict_exactly_once(tmp_path, capsys):
     _rate_error(night, "20260725031500")  # rate-mismatch
     assert pgc.main([str(tmp_path)]) == 1
     out = capsys.readouterr().out
-    assert ("2 file(s) measured — 0 PHANTOM-GAP, 1 rate-mismatch, 0 lossy, 0 ok, 1 too short to judge") in out
+    assert (
+        "2 file(s) measured — 0 PHANTOM-GAP, 1 rate-mismatch, 0 short-grid, 0 lossy, 0 ok, 1 too short to judge"
+    ) in out
 
 
 def test_the_tally_names_no_unreadable_count_when_every_file_was_read(tmp_path, capsys):
@@ -691,3 +693,27 @@ def test_the_inert_scan_sort_mutant_is_unkillable_and_the_battery_can_PROVE_it(t
             f"{before!r} -> {after!r} IS distinguishable on this corpus — it is a test gap, not an "
             "equivalence, and the ledger entry must be withdrawn"
         )
+
+
+# ── a grid that claims LESS time than passed ────────────────────────────────────────────────────
+def test_a_grid_that_is_too_short_is_not_ok(tmp_path, capsys):
+    """THE DEFECT: the tolerance had an upper bound only, so a grid 5 % short read `ok` and exited 0."""
+    night = tmp_path / "2026-07-25"
+    night.mkdir()
+    n = int(600 * FS)
+    grid_s = (n - 1) * STEP / 1e9
+    f = _write(night, _name(), rows=n, wall_s=grid_s / 0.95)
+    assert pgc._verdict(pgc.grid_inflation(f), 0.2) == "short-grid"
+    assert pgc.main([str(tmp_path), "--quiet"]) == 1
+    out = capsys.readouterr().out
+    assert "<-- SHORT GRID (less time than passed)" in out
+    assert "1 short-grid, 0 lossy, 0 ok" in out
+    assert f"SHORT GRID (1 file(s), {grid_s - grid_s / 0.95:+.1f} s)." in out
+    assert pgc.main([str(tmp_path), "--threshold-pct", "9"]) == 0, "inside a tolerance of 9 %"
+
+
+def test_the_short_side_of_the_tolerance_is_inclusive():
+    m = {"wall_s": 600.0, "inflation": -0.25, "rows_per_wall": 125.0, "gaps": 0}
+    assert pgc._verdict(m, 25.0) == "ok"
+    assert pgc._verdict(m, 24.9) == "short-grid"
+    assert pgc._verdict({**m, "wall_s": 59.0}, 24.9) == "unjudgeable", "a short span is judged by nobody"
