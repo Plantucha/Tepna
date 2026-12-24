@@ -1148,6 +1148,21 @@ def test_an_empty_last_round_is_no_new_data_and_commits_nothing(tmp_path):
     assert sp.last_committed_cursor(root) == T1
 
 
+def test_each_stop_with_no_new_data_tells_the_listener_how_it_ended(tmp_path):
+    """The listener stayed in SYNCING after a pass that had ended (Tern, board #23077)."""
+    begin = ("SYNCING", f"spool sync from {T0}")
+    done = ("VERIFIED", f"spool Summary: no new data at {T0}")
+    empty, again = str(tmp_path / "empty"), str(tmp_path / "again")
+    assert _sync_logged(empty, [(b"", False, None)])[1] == [begin, done]
+    sync(again, scripted([(b"x", False, None)]))
+    assert _sync_logged(again, [(b"x", False, None)])[1] == [begin, done]
+    # MORE that points at an address of this pass: the pass ends, and nobody may read it as complete.
+    summary, log = _sync_logged(again, [(b"x", True, T0)])
+    assert (summary["stopped"], summary["failure"]) == ("no-new-data", None)
+    pending = f"spool Summary: more data pending, and {T0} was asked before in this pass"
+    assert log == [begin, ("SYNCING", pending)]
+
+
 def test_an_empty_round_with_more_still_moves_the_cursor(tmp_path):
     """Its next address is the only way past the empty span."""
     root = str(tmp_path)

@@ -440,6 +440,8 @@ async def sync_spool(
             # The device has nothing after this address. A row for it named a file of 0 bytes as a round.
             # With MORE an empty round still commits, because its next address is the only way on.
             summary["stopped"] = "no-new-data"
+            if on_transition is not None:
+                on_transition("VERIFIED", f"spool {spool_type}: no new data at {cursor}")
             break
         if more and not (isinstance(next_from, str) and next_from):
             # P-1 (Tern batch 25). MORE_DATA_PENDING with no usable next address. Committing it wrote
@@ -482,6 +484,14 @@ async def sync_spool(
                 continue
             summary["stopped"] = "no-new-data"
             summary["cursor"] = committed_cursor
+            if on_transition is not None:
+                if more:
+                    # The device says that data is pending and names only an address of this pass. The
+                    # pass ends, and the span is not complete, so the word is that of the byte budget.
+                    why = f"more data pending, and {next_from} was asked before in this pass"
+                    on_transition("SYNCING", f"spool {spool_type}: {why}")
+                else:
+                    on_transition("VERIFIED", f"spool {spool_type}: no new data at {cursor}")
             break
         part = write_part(root, filename, body)
         promote(root, part, filename, expected_sha=sha, expected_len=len(body))
