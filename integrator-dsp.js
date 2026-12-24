@@ -386,7 +386,10 @@ function _nodeSeamChannel(json) {
    carries `nights`) lost its RTC reset, its declared offset and its seam reason here. `detectClockSkew`
    then moved the other sensors to agree with a ring that had declared a clock defect.
    These fields describe ONE recording. An export of several nights states them for none of its nights,
-   so each night gets null and a reason. `rtcResetSuspect` is null there, not false: nobody looked. */
+   so each night gets null and a reason. `rtcResetSuspect` is null there, not false: nobody looked.
+   OxyDex writes `rtcResetSuspect` only when it is true, so an absent field alone does not say that
+   somebody looked. A verified RTC read does: OxyDex tests for a reset first, and a reset blocks the
+   verification. Thus an absent field is false beside `rtcVerifiedAtMs`, and null in all other cases. */
 function _nodeClockFields(json, severalNights) {
   if (severalNights) return { timingSource: null, rtcOffsetS: null, rtcVerifiedAtMs: null, rtcResetSuspect: null, seams: null, seamsReason: 'multi-night-export-states-no-clock-fields' };
   var rec = (json && json.recording) || {},
@@ -399,7 +402,7 @@ function _nodeClockFields(json, severalNights) {
       json && json.timingSource != null ? json.timingSource : (json && json.quality && json.quality.timingSource) || (json && json.hostAxis && json.hostAxis.timingSource) || rec.timingSource || null,
     rtcOffsetS: fin(rec.rtcOffsetS),
     rtcVerifiedAtMs: fin(rec.rtcVerifiedAtMs),
-    rtcResetSuspect: !!rec.rtcResetSuspect,
+    rtcResetSuspect: rec.rtcResetSuspect != null ? !!rec.rtcResetSuspect : fin(rec.rtcVerifiedAtMs) != null ? false : null,
     seams: seam.seams,
     seamsReason: seam.seamsReason
   };
