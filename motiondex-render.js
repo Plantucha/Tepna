@@ -657,11 +657,8 @@
     k += kpi('Supine time', pos.hasData ? pct(pos.supineFrac) : '—', supineNote(pos, 'positional-OSA target ↓'));
     k += kpi('Immobile time', act.hasData ? pct(act.immobileFrac) : '—', actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold'));
     k += kpi('Movement index', act.hasData ? num(act.movementIndex, 2) : '—', actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity'));
-    k += kpi(
-      'Respiratory rate',
-      eff.hasData && eff.rateBrpm != null ? num(eff.rateBrpm, 1) + ' br/min' : '—',
-      eff.hasData && eff.rateBrpm != null ? respKeptWithheld(eff, eff.nBreaths + ' breaths') : respAbsenceWhy(eff)
-    );
+    var rrKept = eff.hasData && eff.rateBrpm != null;
+    k += kpi('Respiratory rate', rrKept ? num(eff.rateBrpm, 1) + ' br/min' : '—', rrKept ? respKeptWithheld(eff, eff.nBreaths + ' breaths') : respAbsenceWhy(eff));
     k += kpi('Signal quality', sqi.conf != null ? num(sqi.conf, 2) + '×' : '—', sqi.flags && sqi.flags.length ? sqi.flags.join(', ') : 'clean');
     if (grid) grid.innerHTML = k;
     var kt = $('mxKPI');
