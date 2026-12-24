@@ -142289,6 +142289,56 @@
      and tagging Welltory's black-box composites provenance.derived:true. signal-orchestrate hosts
      HRVDex in isolation + emits via emitSummaryNodeExport. Source-mirror + functional adapter/guard
      checks (both run in BOTH runners; compute() runs live in the browser render-coverage rig). */
+    /* W1 and W2 of board #23810 — the headless road counted each repeat of a row as a measurement of its
+       own, and the adapter said that it surfaced an index where a value was absent. */
+    group('HRVDex headless road — a repeated row counts once', 'hrvdex-dsp · welltory-summary · regression', function (T) {
+      var H = env.HRVDex,
+        SA = env.SignalAdapters,
+        W = SA && SA.byId ? SA.byId('welltory-summary') : null;
+      T.ok('ANTI-VACUITY · the reader and the adapter are here', !!(H && H.compute && H.parseRows && W), 'HRVDex or the adapter is absent');
+      if (!H || !H.compute || !H.parseRows || !W) return;
+      var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,MxDMn,pNN50,AMo50,Mode,HRV Score,Stress(HRV)\n';
+      var day = function (d, rm) {
+        return '2026-06-' + d + ',07:00:00,58,1034,52,' + rm + ',0.3,20,35,1.0,55,80\n';
+      };
+      var A = day(20, 18),
+        three = HEAD + A + day(21, 41) + day(22, 41),
+        rep = three + A + A + A;
+      var frame = function (csv) {
+        return W.parse(csv, { parseRows: H.parseRows });
+      };
+      var gist = function (e) {
+        var c = e.crossNight && e.crossNight.metrics ? e.crossNight.metrics.rmssd : null;
+        return [e.recording.measurements, e.ganglior_events.length, e.recording.rowsRepeated, c ? c.central.mean : 'no-xn'].join('|');
+      };
+      var plain = H.compute({ text: three }, {}),
+        text = H.compute({ text: rep }, {}),
+        fr = frame(rep),
+        viaFrame = H.compute(fr, {});
+      T.eq('a file with no repeat counts 0 repeated rows', plain.recording.rowsRepeated, 0);
+      T.eq('ANTI-VACUITY · the first day raises both events and each other day one', plain.ganglior_events.length, 4);
+      T.eq('the text road counts the repeats and keeps three measurements', gist(text), gist(plain).replace('|0|', '|3|'));
+      T.eq('the adapter road gives the same', gist(viaFrame), gist(text));
+      T.eq('the frame holds as many samples as the export has measurements', fr.samples.length, viaFrame.recording.measurements);
+      T.eq('…and as many stamps', fr.tsMs.length, fr.samples.length);
+      T.eq('the content identity is that of the file with no repeat', viaFrame.recording.contentId, plain.recording.contentId);
+      T.ok('the frame tells the user of the three repeats', fr.provenance.warnings.join(' ').indexOf('3 repeated row(s)') >= 0, fr.provenance.warnings.join(' '));
+      T.eq('a frame with no repeat has no warning', frame(three).provenance.warnings.length, 0);
+      var bare = H.parseRows(three).slice(),
+        twice = H.compute(bare.concat(bare), {});
+      T.eq('a caller-supplied row list is merged too', [twice.recording.measurements, twice.recording.rowsRepeated].join('|'), '3|3');
+      T.eq('CONTROL · two readings of one minute with another rMSSD both stay', H.compute({ text: HEAD + A + day(20, 19) }, {}).recording.measurements, 2);
+      T.eq('a builder call on rows that no merge counted reads null, never 0', H.buildNodeExport(bare, {}).recording.rowsRepeated, null);
+      T.eq('the reader still counts the lines it dropped', H.compute({ text: rep + '2026-06-23,07:00:00,58\n' }, {}).recording.rowsDropped.total, 1);
+
+      var w2 = function (mx, am, mo) {
+        return frame('Date,Time,SDNN,rMSSD,MxDMn,AMo50,Mode\n2026-06-20,07:00:00,52,41,' + mx + ',' + am + ',' + mo + '\n').provenance.warnings.join(' ');
+      };
+      T.eq('an absent Mode and MxDMn give no range warning', w2('', '', ''), '');
+      T.eq('an absent Mode alone gives none', w2('0.3', '35', ''), '');
+      T.ok('CONTROL · a Mode of 9 s beside an index gives the warning', w2('0.3', '35', '9').indexOf('outside the plausible RR range') >= 0, w2('0.3', '35', '9'));
+    });
+
     /* DEEP-AUDIT-2026-07-11 §3/§4 — HRVDex must never fabricate a spectral number from an absent band,
        and MxDMn/MeanRR must be unit-guarded like d_si.
        §3: `(totalPow - vlf) || 0.001` treated an ABSENT band as 0 and then substituted a 1000×-too-small

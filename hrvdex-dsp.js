@@ -735,6 +735,23 @@
     });
     return out;
   }
+  /* ONE FILE, ONE COUNT PER MEASUREMENT. The app merges each import through `_hrvMergeRows`. The
+     headless road did not, so a row that a file repeats raised its events again and moved the
+     cross-night mean. Both roads now read this list. `rowsRepeated` is the count of the rows the
+     merge took out, and it adds to the count of an earlier pass over the same rows. */
+  function _hrvDistinctRows(rows) {
+    const from = /** @type {any} */ (rows);
+    const out = /** @type {any} */ ([]);
+    _hrvMergeRows(out, rows);
+    out.rowsRepeated = rows.length - out.length + (typeof from.rowsRepeated === 'number' ? from.rowsRepeated : 0);
+    out.rowsDropped = from.rowsDropped || null;
+    out.columnsAbsent = from.columnsAbsent || null;
+    if (from.undatedRows) out.undatedRows = from.undatedRows;
+    return out;
+  }
+  function _hrvParseDistinctRows(text) {
+    return _hrvDistinctRows(_hrvParseSummaryRows(text));
+  }
   /* WHOSE SCORE IS IT? A row stored before the owner's ruling of 2026-12-23 can hold the readiness score
      of a node in `_hrv`. Only a vendor row keeps its score. A row stored before provenance travelled
      names no source, so the vendor's own columns decide. An import never brought one: the first
@@ -2171,6 +2188,9 @@
            nothing dropped" from "no counter on this path" unless the clean case says so, so a parse
            ships the object and a caller-supplied row array ships `null`. */
         rowsDropped: _parseDropped,
+        /* The rows that the merge took out as repeats of a row it kept. `measurements` does not hold
+           them. `null` when no merge of this list counted them, as in the app, whose table joins files. */
+        rowsRepeated: rows && typeof (/** @type {any} */ (rows).rowsRepeated) === 'number' ? /** @type {any} */ (rows).rowsRepeated : null,
         /* ∅ — the metric columns the read files did not carry: `files` counts the files with one or
            more absent, `columns` counts the files per metric. `null` when no reader counted them. */
         columnsAbsent: (rows && /** @type {any} */ (rows).columnsAbsent) || null,
@@ -2332,11 +2352,12 @@
         return r && typeof r === 'object' && !_hrvStamped(r);
       });
       /** @type {any} */ (_kept).columnsAbsent = /** @type {any} */ (input).columnsAbsent || null;
-      return _kept;
+      /** @type {any} */ (_kept).rowsRepeated = /** @type {any} */ (input).rowsRepeated;
+      return _hrvDistinctRows(_kept);
     }
     if (input.samples != null) return _hrvRowsFromInput(input.samples);
     if (input.rows != null) return _hrvRowsFromInput(input.rows);
-    if (typeof input.text === 'string') return _hrvParseSummaryRows(input.text);
+    if (typeof input.text === 'string') return _hrvParseDistinctRows(input.text);
     return null;
   }
 
@@ -2390,7 +2411,7 @@
     if (!rows || !rows.length) return null;
     return hrvBuildNodeExport(rows, opts);
   };
-  HRVDex.parseRows = _hrvParseSummaryRows;
+  HRVDex.parseRows = _hrvParseDistinctRows;
   // Headless derivation surface (DEEP-AUDIT-2026-07-11 §3/§4): derive the d_* columns on caller-supplied
   // rows without touching app state, so both runners can gate the spectral presence-gates + the unit-guarded
   // MxDMn/MeanRR ratio directly. Also exposes the node-export→row seeding the ECGDex/Ganglior ingest uses.
