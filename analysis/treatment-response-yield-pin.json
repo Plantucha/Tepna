@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f7d3ee0c4b77",
-      "oxydex-dsp.js": "d7940b5b073f"
+      "oxydex-dsp.js": "7bce4e8663bd"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1074,11 +1074,18 @@
       "old": "e72a971aa6ca",
       "new": "d7940b5b073f",
       "reason": "A desaturation event needs a fall before it and a rise after it (DESAT-SIDES): the fall within 60 s before it, the rise within 60 s after it. An event whose sample before it is absent (the record start, or a gap) needs no fall, and an event of 150 s or more may rise at any later sample. ODI-1 and dip3Count opt out. The paper-scale rerun of 2026-12-24, on the tree with this file, holds 233 / 239."
+    },
+    {
+      "date": "2026-12-24",
+      "file": "oxydex-dsp.js",
+      "old": "d7940b5b073f",
+      "new": "7bce4e8663bd",
+      "reason": "The branch claude/oxy-grid-fill-jay moves this file in four commits: 8b8626649 (the stamps place each row on the 1 s grid, Tern #22496), 7c039a53e (the fall rate of a desaturation is read on the stamps, Tern #22925), 791e4b740 (a dropout inside a real desaturation keeps the event, Tern #23017) and 2784502a7 (only a hole longer than DESAT_SIDES.PRE_SEC, 60 s, hides a fall, Tern #23118). Statements moved, so the yield was RE-CUT at paper scale on 7e7a6cbd3 (2026-12-24): 233 tx / 239 flat, unchanged; skipped 667 / 661, all withheld by the generator, 0 by the detectors."
     }
   ],
-  "measuredAt": "2026-12-24T08:51:44.807Z",
+  "measuredAt": "2026-12-24T18:18:28.554Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "c7e0e8dee"
+    "commit": "7e7a6cbd3"
   }
 }
