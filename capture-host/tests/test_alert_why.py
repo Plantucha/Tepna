@@ -440,3 +440,18 @@ def test_the_boot_id_reads_as_absent_when_it_cannot_be_read(tmp_path, monkeypatc
     (tmp_path / "id").write_text("7f3a\n")
     monkeypatch.setattr(capture, "_BOOT_ID_PATH", str(tmp_path / "id"))
     assert capture._boot_id() == "7f3a"
+
+
+# ── read 15 (Tern #23436), F8: a saved stamp that is not a finite number is absent ────────────────────
+def test_a_stamp_that_is_not_finite_is_dropped_from_each_part_of_the_quiet_state():
+    nan, inf = float("nan"), float("inf")
+    saved = {
+        "pull_ok": {"a": nan, "b": inf, "c": -inf, "d": 10**400, "ok": 990.0},
+        "ended": {"a": nan, "b": inf, "c": -inf, "d": -(10**400), "ok": 400.0},
+        "night_began": nan,
+        "spans": {"a": [nan, 990.0], "b": [-inf, 990.0], "c": [980.0, nan], "ok": [980.0, 990.0]},
+    }
+    assert alerts.quiet_state_restored(saved, 100.0, 1000.0) == ({"ok": 90.0}, {"ok": -500.0})
+    assert alerts.night_began_restored(saved, 100.0, 1000.0) is None
+    assert alerts.night_began_restored({"night_began": -inf}, 100.0, 1000.0) is None
+    assert alerts.spans_restored(saved, 100.0, 1000.0) == {"ok": (80.0, 90.0)}
