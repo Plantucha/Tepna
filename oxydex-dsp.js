@@ -5889,15 +5889,31 @@
     var n = rows.length,
       flagged = [],
       spo2Series = [],
+      rowOf = [],
       si;
-    for (si = 0; si < n; si++) spo2Series.push(rows[si].spo2);
+    /* A HOLE WITH NO ROWS IS A HOLE. The detector counts places in this series as seconds, so the rows on
+       the two sides of a hole read as neighbours, and one episode ran across it. A hole longer than one
+       cycle can last holds no cycle: it goes in as absent readings, one more than the longest cycle, and
+       that ends the run. `rowOf` gives the row of each place. */
+    for (si = 0; si < n; si++) {
+      if (si > 0 && _rowTMs(rows[si]) - _rowTMs(rows[si - 1]) > CFG.PB_CYCLE_MAX_SEC * 1000) {
+        for (var hi = 0; hi <= CFG.PB_CYCLE_MAX_SEC; hi++) {
+          spo2Series.push(null);
+          rowOf.push(-1);
+        }
+      }
+      spo2Series.push(rows[si].spo2);
+      rowOf.push(si);
+    }
     var pb = detectSpO2Periodicity(spo2Series, CFG);
     for (var ei = 0; ei < pb.episodes.length; ei++) {
-      var ep = pb.episodes[ei],
+      // a crossing always falls on a measured reading, so each end of an episode has a row
+      var ep = Object.assign({}, pb.episodes[ei], { startIdx: rowOf[pb.episodes[ei].startIdx], endIdx: rowOf[pb.episodes[ei].endIdx] }),
         cross = 0,
         below = 0,
         motion = 0,
-        span = Math.max(ep.endIdx - ep.startIdx, 1);
+        span = Math.max(ep.endIdx - ep.startIdx, 1), // ROWS, for the share of rows with motion
+        lenMs = _rowTMs(rows[ep.endIdx]) - _rowTMs(rows[ep.startIdx]);
       for (var j = ep.startIdx + 1; j <= ep.endIdx && j < n; j++) {
         /* 🔴 A HOLE USED TO MANUFACTURE TWO CROSSINGS. `null >= 90` is false, so a dropout read as
            "below" on the way in and the recovery read as a crossing on the way out — fabricated
@@ -5918,7 +5934,7 @@
         start: fmtTimeFull(rows[ep.startIdx].t),
         startIdx: ep.startIdx,
         tMs: rows[ep.startIdx].tMs,
-        windowSec: span,
+        windowSec: lenMs > 0 ? +(lenMs / 1000).toFixed(3) : null, // SECONDS, from the two stamps; no usable stamp gives no length
         cycles: ep.cycles,
         cycleLen: ep.cycleLen,
         cycleCV: ep.cycleCV
@@ -11700,10 +11716,10 @@
         if (!ep) return;
         var tMs = ep.tMs != null ? ep.tMs : ep.startIdx != null && dt != null ? t0 + ep.startIdx * dt : null;
         if (tMs == null) return;
-        var W = ep.windowSec != null ? ep.windowSec : (typeof CFG !== 'undefined' && CFG.OSC_WINDOW_SEC) || 300;
+        var W = ep.windowSec !== undefined ? ep.windowSec : (typeof CFG !== 'undefined' && CFG.OSC_WINDOW_SEC) || 300;
         var cross = ep.cross != null ? ep.cross : null;
         // per-episode cycle-length estimate: W seconds / (#crossings/2 oscillations) = 2W/cross (s)
-        var cycleLen = cross && cross > 0 ? +((2 * W) / cross).toFixed(1) : null;
+        var cycleLen = W != null && cross && cross > 0 ? +((2 * W) / cross).toFixed(1) : null;
         out.push({ t: fmtTime(new Date(tMs)), tMs: tMs, impulse: 'periodic_breathing', node: 'OxyDex', conf: oxyPBConf(ep), meta: { cycleLen: cycleLen, crossings: cross, windowSec: W } });
       });
     });

@@ -3521,7 +3521,7 @@ function nightTraces(n) {
       hHi = _ntPct(hr, 0.995);
     if (hLo != null && hHi != null) {
       // Periodic-breathing episodes from the SpO₂ oscillation detector, shaded on the pulse trace — the oximetry analogue of ECGDex's cyclic-HR chart.
-      // windowSec counts rows; the detector itself reads a row as one second.
+      // windowSec is the length of the episode in seconds, from its two stamps.
       var osc = Array.isArray(n.oscEpisodes) ? n.oscEpisodes : [],
         oSpans = [];
       osc.forEach(function (e) {

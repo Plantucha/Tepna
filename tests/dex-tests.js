@@ -47639,6 +47639,64 @@
           return { tMs: t0 + i * 1000, t: new Date(t0 + i * 1000), spo2: v && v.s !== undefined ? v.s : v, hr: v && v.h !== undefined ? v.h : 60, motion: 0, pi: null };
         });
       };
+      // ── 0 · residue 2026-12-23-oxydex-episode-windowsec-counts-rows-and-not-seconds ──
+      if (typeof B.detectOscillations === 'function') {
+        /* 60 s cycles sampled at `at` (seconds); the length of an episode is compared with its own stamps. */
+        var epRows = function (at) {
+          return at.map(function (sec) {
+            return { tMs: t0 + sec * 1000, t: new Date(t0 + sec * 1000), spo2: Math.round(95 + 3 * Math.sin((2 * Math.PI * sec) / 60)), hr: 60, motion: 0, pi: null };
+          });
+        };
+        var epSecs = [];
+        for (var es = 0; es < 960; es++) epSecs.push(es);
+        var epOne = B.detectOscillations(epRows(epSecs)).episodes;
+        T.eq('control: one row each second gives one episode', epOne.length, 1);
+        /* One second in ten has no row. The cycles stay regular, so the detector still fires. */
+        var epThin = epRows(
+          epSecs.filter(function (v) {
+            return v % 10 !== 7;
+          })
+        );
+        var epT = B.detectOscillations(epThin).episodes;
+        T.eq('rows absent from the file: still one episode', epT.length, 1);
+        T.ok('its length is in seconds: within one cycle of the full record', Math.abs(epT[0].windowSec - epOne[0].windowSec) <= 60, epT[0].windowSec + ' vs ' + epOne[0].windowSec);
+        /* 20 min with no row, on a whole number of cycles, so the rows on the two sides join in phase. */
+        var epGap = B.detectOscillations(
+          epRows(
+            epSecs.concat(
+              epSecs.map(function (v) {
+                return v + 960 + 1200;
+              })
+            )
+          )
+        ).episodes;
+        T.eq('a hole longer than a cycle ends the episode: two, not one', epGap.length, 2);
+        T.ok(
+          'neither episode reaches into the hole',
+          epGap.every(function (e) {
+            var a = (e.tMs - t0) / 1000,
+              b = a + e.windowSec;
+            return b < 960 || a >= 2160;
+          }),
+          JSON.stringify(epGap)
+        );
+        T.ok(
+          'the second episode starts at its own row, within one cycle of the end of the hole',
+          epGap.length === 2 && epGap[1].startIdx >= 960 && epGap[1].startIdx <= 1020 && epGap[1].tMs === t0 + (epGap[1].startIdx + 1200) * 1000,
+          JSON.stringify(epGap[1])
+        );
+        var epStill = B.detectOscillations(
+          epRows(epSecs).map(function (r) {
+            return Object.assign({}, r, { tMs: t0, t: new Date(t0) });
+          })
+        ).episodes;
+        T.eq('stamps that do not advance: no length, and not a count of rows', epStill.length === 1 && epStill[0].windowSec, null);
+        if (typeof B.oxyBuildGangliorEvents === 'function') {
+          var epEv = B.oxyBuildGangliorEvents([{ t0Ms: t0, stats: { n: 100, durationMin: 60 }, oscEpisodes: [{ tMs: t0, startIdx: 0, cross: 8, windowSec: null }] }]);
+          T.eq('the event writes the absent length as null, never 300', epEv.length === 1 && epEv[0].meta.windowSec, null);
+          T.eq('and gives no cycle length from it', epEv.length === 1 && epEv[0].meta.cycleLen, null);
+        }
+      }
       // ── 1 · detectOscillations: a hole must not manufacture crossings ──
       if (typeof B.detectOscillations === 'function') {
         /* THE INPUT IS BUILT TO THE DETECTOR'S OWN ACCEPTANCE CONDITIONS, read from the source rather
