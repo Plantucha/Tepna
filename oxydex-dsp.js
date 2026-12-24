@@ -3487,7 +3487,7 @@
       var pulseSeries = rows.map(function (r) {
         return r.hr;
       });
-      nadirEvents = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, blArr: blArr }, pulseSeries)
+      nadirEvents = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, blArr: blArr }, pulseSeries, rows.map(_rowTMs))
         .map(function (e) {
           return { depth: e.depth, duration: e.durationSec };
         })
@@ -4442,7 +4442,7 @@
        basis stood on one unchanging value. */
     var _spo2Census = _spo2RunCensus(rows);
     var odi4 = detectODI(spo2s, odiDrop, _measuredN, blArr);
-    var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries);
+    var odi3 = detectODI(spo2s, 3, _measuredN, blArr, pulseSeries, rows.map(_rowTMs));
     // The Lapat term: the same detector and the same ceiling, with no pulse series and so no gate.
     var odi3u = detectODI(spo2s, 3, _measuredN, blArr);
     var hb = computeHypoxicBurden(rows);
@@ -5650,7 +5650,7 @@
     return kept;
   }
 
-  function detectODI(spo2, drop, n, blArr, pulseSeries) {
+  function detectODI(spo2, drop, n, blArr, pulseSeries, tSeries) {
     // ODI = ceiling-baseline desaturations ≥ drop% lasting ≥10s, per hour. Routed through the
     // ONE primitive with a SIMPLE re-rise close (exitPct === drop) so the count is event-for-
     // event identical to the v22.36 reference detector — ODI-4/ODI-3 are UNCHANGED by the
@@ -5659,7 +5659,9 @@
     // stays UNGATED here on purpose — processNight subtracts its artifacts via desat.artifactCount,
     // so gating here too would double-subtract. Back-compat: param is LAST + optional (absent ⇒
     // ungated, byte-identical to the old signature for every existing caller/test).
-    var events = pulseSeries ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries) : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr });
+    var events = pulseSeries
+      ? detectDesatEventsGated(spo2, { dropPct: drop, exitPct: drop, blArr: blArr }, pulseSeries, tSeries)
+      : detectDesatEvents(spo2, { dropPct: drop, exitPct: drop, blArr: blArr });
     /* §∅ N1-03 — `Math.max(hrs, 0.01)` TURNED "NO MEASURED HOURS" INTO A DENOMINATOR (residue
        2026-11-15-oxydex-detectodi-publishes-zero-over-all-null). `n` is the MEASURED sample count
        since the caller stopped passing `rows.length` (the ANALYZABLE HOURS note at the call site),
@@ -6747,7 +6749,7 @@
    a probe squeeze cliffs in 1–2 s and the pulse signal craters at the same instant
    (the optical path is occluded so BOTH channels die together). selfGateDesat
    annotates the SAME event:  .artifact (bool) · .reason ('perfusion-collapse' |
-   'nonphysiologic-kinetics') · .sqi (0.2 when artifact, for effConf = conf×sqi).
+   'nonphysiologic-kinetics' | 'fall-across-gap') · .sqi (0.2 when artifact, for effConf = conf×sqi).
    Artifact desats are EXCLUDED from ODI and NOT emitted as ganglior_events. */
   var SELFGATE = {
     WIN_SEC: 10, // ± window (s) around the desat onset at 1 Hz
@@ -6757,7 +6759,8 @@
     FALL_RATE_MAX: 1.5, // %/s — a real systemic desat falls over tens of s
     EDGE_PULSE_DROP: 40 // bpm step at the SpO2 edge that mirrors it (occlusion)
   };
-  function selfGateDesat(desat, pulseSeries, spo2Series) {
+  /** @param {any} desat @param {any} pulseSeries @param {any} spo2Series @param {any} [tSeries] @param {number} [needPct] */
+  function selfGateDesat(desat, pulseSeries, spo2Series, tSeries, needPct) {
     if (!desat) return desat;
     var onset = desat.onset != null ? desat.onset : desat.startIdx;
     var nadir = desat.nadirIdx != null ? desat.nadirIdx : onset;
@@ -6813,19 +6816,69 @@
        seconds a true rate r reads at most ceil(2r), so a rate of 1.5 %/s or less reads 1.5 or
        less and passes. A clean 3 % cliff in one second also reads 1.5 and passes: that boundary
        is chosen and pinned by a named test. A 4 % cliff reads 2 and is still dropped. */
-    var fallRate = 0;
+    /* FALL ACROSS A GAP (Tern #22925, FIX medium) — the pair was two ARRAY positions, and the rows
+       of a night with a hole are not on one grid: the row before a 10 min hole and the row after it
+       were read as two seconds apart, so a slow fall the rows after the hole show was a 7 %/s cliff,
+       the event dropped as `nonphysiologic-kinetics`, and its nadir left `minSpo2`.
+       With stamps (`tSeries`, one per position): the rate is the fall over the time between the two
+       stamps. A pair more than OX_STEP_HOLD_MAX_MS apart, or with an unread stamp, gives NO rate. When
+       a hole lies on the leading edge, the event stays only if the rows after the hole show the fall the
+       event needs (`needPct`, the detector's own drop): its rate then comes from those rows alone. A
+       fall seen only across the hole is not a measured fall: the event stays out, as before, with the
+       reason `fall-across-gap`, and the nadir gate still masks it. With no stamps the old 1 Hz reading
+       stands (two positions = two seconds), so a dense night is byte-identical. */
+    var fallRate = 0,
+      fallAcrossGap = false;
     if (spo2Series && spo2Series.length) {
       var a = Math.max(2, onset - 3),
-        b = Math.min(spo2Series.length - 1, nadir);
+        b = Math.min(spo2Series.length - 1, nadir),
+        _tOk = function (j) {
+          var t = tSeries[j];
+          return t != null && isFinite(t);
+        },
+        timed = !!(tSeries && tSeries.length === spo2Series.length),
+        gapEnd = -1;
+      // A window with an unread stamp keeps the 1 Hz reading: an unknown elapsed time is not a hole.
+      for (var tw = Math.max(0, a - 2); timed && tw <= b; tw++) if (!_tOk(tw)) timed = false;
+      if (timed) {
+        // the first measured position after the LAST hole on the leading edge (a step > the hold limit)
+        var prevJ = -1;
+        for (var g = Math.max(0, a - 2); g <= b; g++) {
+          var gv = spo2Series[g];
+          if (gv == null || !isFinite(gv)) continue;
+          if (prevJ >= 0 && tSeries[g] - tSeries[prevJ] > OX_STEP_HOLD_MAX_MS) gapEnd = g;
+          prevJ = g;
+        }
+      }
       for (var k = a; k <= b; k++) {
+        if (gapEnd >= 0 && k - 2 < gapEnd) continue; // after a hole the rate comes from the rows after it
         /* A1 (Tern #11983) — a pair with an absent END has no fall. `97 - null` is 97 and read as a
            97 %/s cliff, which dropped a real desaturation. The middle sample is not read, so an
            absent middle row does not stop a fall between two present ends. */
-        var s0 = spo2Series[k - 2],
-          s1 = spo2Series[k];
+        var s1 = spo2Series[k],
+          p0 = k - 2;
+        /* On a 3–4 s cadence two positions are 6–8 s, past the hold limit: the pair is then the row
+           before. At 1 Hz it is always the row two back, as before. */
+        if (timed && tSeries[k] - tSeries[p0] > OX_STEP_HOLD_MAX_MS) p0 = k - 1;
+        var s0 = spo2Series[p0];
         if (s0 == null || s1 == null || !isFinite(s0) || !isFinite(s1)) continue;
-        var d = (s0 - s1) / 2;
+        var d;
+        if (timed) {
+          var dtMs = tSeries[k] - tSeries[p0];
+          if (!(dtMs > 0) || dtMs > OX_STEP_HOLD_MAX_MS) continue;
+          d = (s0 - s1) / (dtMs / 1000);
+        } else d = (s0 - s1) / 2;
         if (d > fallRate) fallRate = d;
+      }
+      if (gapEnd >= 0) {
+        var postTop = -Infinity,
+          nadV = spo2Series[b];
+        for (var q = gapEnd; q <= b; q++) {
+          var qv = spo2Series[q];
+          if (qv != null && isFinite(qv) && qv > postTop) postTop = qv;
+        }
+        var need = needPct != null && isFinite(needPct) ? needPct : 3;
+        fallAcrossGap = !(nadV != null && isFinite(nadV) && postTop - nadV >= need);
       }
     } else if (desat.depth != null && desat.duration) {
       fallRate = desat.depth / Math.max(1, desat.duration);
@@ -6844,7 +6897,11 @@
       var atBad = atMeasured && (pAt < SELFGATE.PULSE_MIN || pAt > SELFGATE.PULSE_MAX || (beforeOk && pBefore - pAt >= SELFGATE.EDGE_PULSE_DROP));
       edgeCollapse = beforeOk && atBad;
     }
-    if (fallRate > SELFGATE.FALL_RATE_MAX) {
+    if (fallAcrossGap) {
+      desat.artifact = true;
+      desat.reason = 'fall-across-gap';
+      desat.sqi = 0.2;
+    } else if (fallRate > SELFGATE.FALL_RATE_MAX) {
       desat.artifact = true;
       desat.reason = 'nonphysiologic-kinetics';
       desat.sqi = 0.2;
@@ -6874,12 +6931,13 @@
      identical exclusion ODI-4 already trusts. desat.events CANNOT be reused here — those are the
      drop:4 set. Returns the SURVIVING (non-artifact) events; a no-op returning ALL events when no
      pulse series is available to judge them (same honesty as selfGateDesat's own no-pulse guard). */
-  function detectDesatEventsGated(spo2, opts, pulseSeries) {
+  /** @param {any} spo2 @param {any} opts @param {any} pulseSeries @param {any} [tSeries] stamps, one per position */
+  function detectDesatEventsGated(spo2, opts, pulseSeries, tSeries) {
     var events = detectDesatEvents(spo2, opts);
     if (!pulseSeries || !pulseSeries.length) return events;
     var gated = events.filter(function (e) {
       /** @type {any} */ (e).onset = e.startIdx;
-      selfGateDesat(e, pulseSeries, spo2);
+      selfGateDesat(e, pulseSeries, spo2, tSeries, opts && opts.dropPct);
       return !(/** @type {any} */ (e).artifact);
     });
     /** @type {any} */ (gated).levelChangeCount = /** @type {any} */ (events).levelChangeCount;
@@ -7001,9 +7059,10 @@
     var pulseSeries = rows.map(function (r) {
       return r.hr;
     });
+    var tSeries = rows.map(_rowTMs);
     nadirEvents.forEach(function (ev) {
       /** @type {any} */ (ev).onset = ev.startIdx;
-      selfGateDesat(ev, pulseSeries, spo2);
+      selfGateDesat(ev, pulseSeries, spo2, tSeries, _odiDropOf(odiDrop));
     });
     var artifactCount = nadirEvents.filter(function (e) {
       return /** @type {any} */ (e).artifact;
@@ -7057,7 +7116,7 @@
     // FINDING 1: gate the ≥3% dip count on the artifact self-gate (pulseSeries built above at the
     // profile's self-gate step) so dip3Rate inherits the same exclusion as ODI-4 — an artifact
     // desat is a ≥3% dip too, and was surviving here at the drop:3 threshold.
-    var dip3Count = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr, twoSides: false }, pulseSeries).length;
+    var dip3Count = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr, twoSides: false }, pulseSeries, rows.map(_rowTMs)).length;
     var dip3Rate = durationHr > 0 ? +(dip3Count / durationHr).toFixed(1) : 0;
 
     /* CLOCK: stamp each event with the REAL wall-clock time of its own row (DEEP-AUDIT-2026-07-11 §8).
@@ -10468,7 +10527,7 @@
       return v != null && isFinite(v);
     }).length;
     if (!nMeasured) return { pred3p: null, pred3pQ: null, pred3pReason: 'no measured SpO2 second' };
-    var totalDuration = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr }, pulseSeries).reduce(function (s, e) {
+    var totalDuration = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr }, pulseSeries, rows.map(_rowTMs)).reduce(function (s, e) {
       return s + e.durationSec;
     }, 0);
     var pred3p = +((totalDuration / nMeasured) * 100).toFixed(2);

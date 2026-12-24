@@ -48731,6 +48731,112 @@
       if (parity.length === 2) T.eq('MIRROR · OxyDex and CPAPDex read the same fall rate on every series', JSON.stringify(parity[1]), JSON.stringify(parity[0]));
     });
 
+    /* FALL ACROSS A GAP (Tern #22925) — the kinetics pair was two ARRAY positions, so the row before a
+       hole and the row after it read as two seconds apart. A slow fall that the rows after the hole show
+       was a cliff, the event dropped as `nonphysiologic-kinetics`, and its nadir left `minSpo2`. With
+       stamps the rate is the fall over the time between them, a pair more than 4 s apart gives no rate,
+       the rows after a hole keep the event when they show the drop it needs, and a fall seen only across
+       the hole stays out as `fall-across-gap`. Made-up nights only. */
+    group('selfGateDesat kinetics — a fall across a gap is read on the stamps (OxyDex)', 'oxydex-dsp · selfgate · kinetics · gap', function (T) {
+      var _og = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OG = (_og && _og._bare) || _og;
+      if (!OG || typeof OG.selfGateDesat !== 'function' || typeof OG.processNight !== 'function') {
+        T.ok('OxyDex.selfGateDesat and processNight are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* Direct legs: 100 rows at 96, a hole of `gapS` seconds, then `after`. Stamps one per position. */
+      var mk = function (gapS, after, stepS) {
+        var s = [],
+          t = [],
+          p = [],
+          ms = 0,
+          st = (stepS || 1) * 1000;
+        for (var i = 0; i < 100; i++) {
+          s.push(96);
+          t.push(ms);
+          p.push(60);
+          ms += st;
+        }
+        ms += gapS * 1000;
+        for (var j = 0; j < after.length; j++) {
+          s.push(after[j]);
+          t.push(ms);
+          p.push(60);
+          ms += st;
+        }
+        var nad = 100;
+        for (var k = 100; k < s.length; k++) if (s[k] < s[nad]) nad = k;
+        return { s: s, t: t, p: p, ev: { onset: 100, startIdx: 100, nadirIdx: nad, endIdx: Math.min(s.length - 1, nad + 10), depth: 96 - s[nad], duration: nad - 100 } };
+      };
+      var glide = function (from, to) {
+        var o = [];
+        for (var v = from; v >= to; v--) o.push(v, v, v);
+        for (var h = 0; h < 15; h++) o.push(to);
+        for (var u = to; u <= 96; u += 2) o.push(u);
+        return o;
+      };
+      var run = function (c, stamps, need) {
+        return OG.selfGateDesat(Object.assign({}, c.ev), c.p, c.s, stamps ? c.t : undefined, need);
+      };
+      var g = mk(600, glide(90, 82));
+      var kept = run(g, true, 4);
+      T.eq('GAP · a slow fall that the rows after a 600 s hole show is kept', kept.artifact, false);
+      T.ok('GAP · …its rate comes from those rows (<= 1.5 %/s)', kept.fallRate <= 1.5, String(kept.fallRate));
+      T.eq('CONTROL · the same series with no stamps keeps the old 1 Hz reading', run(g, false, 4).reason, 'nonphysiologic-kinetics');
+      var ramp = [];
+      [81, 82, 84, 86, 88, 90, 92, 93, 94, 95].forEach(function (v) {
+        ramp.push(v, v, v);
+      });
+      T.eq('GAP · a fall seen only across the hole stays out as fall-across-gap', run(mk(600, ramp), true, 4).reason, 'fall-across-gap');
+      T.eq('GAP · a 10 s hole is a hole too', run(mk(10, glide(90, 82)), true, 4).artifact, false);
+      T.eq('GAP · a drop of 3 after the hole is short of a need of 4', run(mk(600, glide(89, 86)), true, 4).reason, 'fall-across-gap');
+      T.eq('GAP · …and meets a need of 3', run(mk(600, glide(89, 86)), true, 3).artifact, false);
+      var cliff = [];
+      for (var c = 0; c < 40; c++) cliff.push(c < 3 ? 95 : 84);
+      T.eq('CONTROL · a true cliff after the hole is still nonphysiologic-kinetics', run(mk(600, cliff), true, 4).reason, 'nonphysiologic-kinetics');
+      T.eq('CADENCE · a 3 s night reads the row before: a slow glide is kept', run(mk(0, glide(95, 86), 3), true, 4).artifact, false);
+      var c3 = [];
+      for (var q = 0; q < 30; q++) c3.push(q < 1 ? 96 : 86);
+      T.eq('CADENCE · …and a 10-point step in 3 s is still a cliff', run(mk(0, c3, 3), true, 4).reason, 'nonphysiologic-kinetics');
+
+      /* processNight legs: 30 min at 95-96 %, a hole, the fall, 30 min at 95-96 %. */
+      var t0 = Date.UTC(2026, 0, 1, 23, 0, 0);
+      var night = function (gapS, fall) {
+        var rows = [],
+          ms = t0;
+        var push = function (v) {
+          rows.push({ t: new Date(ms), tMs: ms, spo2: v, hr: 60 + (rows.length % 3), motion: 0 });
+          ms += 1000;
+        };
+        for (var i = 0; i < 1800; i++) push(95 + (i % 2));
+        ms += gapS * 1000;
+        fall.forEach(push);
+        for (var j = 0; j < 1800; j++) push(95 + (j % 2));
+        return rows;
+      };
+      var slow = function (from, to) {
+        var o = [];
+        for (var v = from; v >= to; v--) o.push(v, v, v);
+        for (var h = 0; h < 15; h++) o.push(to);
+        for (var u = to; u <= 95; u += 2) o.push(u);
+        return o;
+      };
+      [
+        ['no gap, a glide from 95 to 86', 0, slow(95, 86), 1, 86],
+        ['no gap, a true cliff to 90, low 82', 0, slow(90, 82), 0, 95],
+        ['600 s gap, first 95, low 86', 600, slow(95, 86), 1, 86],
+        ['600 s gap, first 92, low 86', 600, slow(92, 86), 1, 86],
+        ['600 s gap, first 90, low 82', 600, slow(90, 82), 1, 82],
+        ['60 s gap, first 90, low 82', 60, slow(90, 82), 1, 82],
+        ['10 s gap, first 90, low 82', 10, slow(90, 82), 1, 82],
+        ['600 s gap, the settling ramp of nx947', 600, ramp, 0, 93]
+      ].forEach(function (c) {
+        var r = OG.processNight(night(c[1], c[2]), 'gap.csv');
+        T.eq('NIGHT · ' + c[0] + ' · ODI-4 count', r.odi4 && r.odi4.count, c[3]);
+        T.eq('NIGHT · ' + c[0] + ' · minSpo2', r.stats && r.stats.minSpo2, c[4]);
+      });
+    });
+
     group('OxyDex OXS-1 — a file holding two sessions becomes two nights, and the .bin anchor names its source', 'oxydex-dsp · clock · session-split · known-answer', function (T) {
       var O = env.OxyDex || null;
       var B = (O && O._bare) || null;
