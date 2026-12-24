@@ -276,6 +276,7 @@ def test_the_snapshot_carries_EXACTLY_the_keys_a_reader_JOINS_ON():
         "zle_rising_edges",
         "zle_first_value",
         "zle_value",
+        "zle_start_lag_s",
         "zle_rising_host",
         "zle_falling_host",
         "zle_rising_report",
@@ -336,6 +337,39 @@ def test_a_pause_inside_a_session_with_clean_edges_leaves_the_edges_as_the_witne
     assert (s["witness_start_delta_s"], s["witness_stop_delta_s"]) == (2.0, -2.0)
     assert s["witness_start_source"] == s["witness_stop_source"] == "_ZLE"
     assert (s["zle_first_value"], s["zle_rising_edges"]) == (0, 2)
+
+
+@pytest.mark.parametrize(
+    "rise_at, source, delta",
+    [
+        (1002.0, "_ZLE", 2.0),
+        (1061.0, "_ZLE", 61.0),  # 60 s after the row: the limit itself still reads as the start
+        (1061.5, "UsageEvents-TherapyStatusEvents:TherapyStart", 1.0),
+        (1300.0, "UsageEvents-TherapyStatusEvents:TherapyStart", 1.0),
+    ],
+)
+def test_a_recorder_that_opens_in_a_mask_pause_takes_the_start_from_the_therapy_row(rise_at, source, delta):
+    """Level 0 first, the therapy row, then one rise minutes later. The rise ends the pause. One rise and
+    a first level of 0 is also the normal night, so only the distance to the row separates the two."""
+    r = E.EventRecorder()
+    r.mark_trigger("start", host_epoch=1000.0)
+    r.note({"dataId": "_ZLE", "events": [_zle(0)]}, host_epoch=1000.5)
+    r.note(_status("TherapyStart"), host_epoch=1001.0)
+    r.note({"dataId": "_ZLE", "events": [_zle(1)]}, host_epoch=rise_at)
+    s = r.snapshot()
+    assert (s["witness_start_source"], s["witness_start_delta_s"]) == (source, delta)
+    assert s["zle_start_lag_s"] == rise_at - 1001.0, "the conflict has a number, and the edge keeps its own field"
+    assert s["zle_rising_host"] == rise_at
+
+
+def test_an_edge_before_the_therapy_row_stays_the_start():
+    r = E.EventRecorder()
+    r.mark_trigger("start", host_epoch=1000.0)
+    r.note({"dataId": "_ZLE", "events": [_zle(0)]}, host_epoch=1000.5)
+    r.note({"dataId": "_ZLE", "events": [_zle(1)]}, host_epoch=1002.0)
+    r.note(_status("TherapyStart"), host_epoch=1200.0)
+    s = r.snapshot()
+    assert (s["witness_start_source"], s["witness_start_delta_s"], s["zle_start_lag_s"]) == ("_ZLE", 2.0, -198.0)
 
 
 def test_a_pause_with_no_therapy_row_leaves_both_ends_ABSENT():
@@ -1071,6 +1105,7 @@ def test_the_snapshot_of_a_fresh_recorder_is_exact():
         "zle_first_value": None,
         "zle_edges": 0,
         "zle_rising_edges": 0,
+        "zle_start_lag_s": None,
         "zle_rising_host": None,
         "zle_falling_host": None,
         "zle_rising_report": None,
