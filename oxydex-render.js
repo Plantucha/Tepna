@@ -267,8 +267,13 @@ function oxyRecordedNote(s) {
    they were subtracted from. Empty when the gate struck none, so a clean night prints nothing new. */
 function oxyStruckNote(odi4) {
   var k = odi4 ? odi4.artifactExcluded : null;
-  if (k == null || !isFinite(k) || !(k > 0)) return '';
-  return k + ' struck as artifact';
+  /* DESAT-SIDES — the events the two-sides rule removed as a change of level (oxydex-dsp.js
+     desatHasTwoSides). A reader must see that the rule removed events; 0 prints nothing. */
+  var lc = odi4 ? odi4.levelChangeCount : null;
+  var parts = [];
+  if (k != null && isFinite(k) && k > 0) parts.push(k + ' struck as artifact');
+  if (lc != null && isFinite(lc) && lc > 0) parts.push(lc + ' removed as a change of level');
+  return parts.join(' · ');
 }
 
 /* The trend twin: one legend line that names each night whose point sits below its raw count. */
