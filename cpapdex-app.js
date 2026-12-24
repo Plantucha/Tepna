@@ -226,13 +226,15 @@ import { CpapRender } from './cpapdex-render.js';
     }
     if (!CURRENT) CURRENT = LOADED_NIGHTS[LOADED_NIGHTS.length - 1] || null; // no night is dated
     if (!CURRENT) return;
-    var history = LOADED_NIGHTS.length >= 2 && R.renderHistory ? R.renderHistory(LOADED_NIGHTS) : '';
+    // The computer time as floating wall-clock ms (Clock Contract §1): a night dated after it leaves the 30-day tiles.
+    var nowMs = Date.now() - new Date().getTimezoneOffset() * 60000;
+    var history = LOADED_NIGHTS.length >= 2 && R.renderHistory ? R.renderHistory(LOADED_NIGHTS, nowMs) : '';
     // Phase C: the acquisition envelope for THIS night, when one was paired. Empty string when absent,
     // so a drop with no sidecar renders byte-identically to before (contract §19).
     var acq = R.acqEvidencePanel ? R.acqEvidencePanel(CURRENT.acquisitionEvidence) : '';
     host.innerHTML = history + acq + R.renderNight(CURRENT);
     R.hydrate(host, CURRENT);
-    if (history && R.hydrateHistory) R.hydrateHistory(host, LOADED_NIGHTS);
+    if (history && R.hydrateHistory) R.hydrateHistory(host, LOADED_NIGHTS, nowMs);
     if (global.MetricRegistry)
       try {
         global.MetricRegistry.applyTier(global.MetricRegistry.getTier());
