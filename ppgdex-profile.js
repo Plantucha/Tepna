@@ -295,12 +295,32 @@
     if (!st || !st.applied || !(st.recordedDurSec > 0) || !Number.isFinite(r.durSec)) return null;
     return { recordedSec: st.recordedDurSec, startSec: Number.isFinite(st.startSec) ? st.startSec : null };
   }
+  /* THE PRINTED LENGTH NEVER REACHES A TIER LIMIT THAT THE RECORD DID NOT REACH (residue row
+     2026-12-23-ppgdex-prints-90-min-for-a-record-graded-as-short). `durMin` is rounded to 0.1 min, so a
+     record of 5397 s to 5399.9 s printed "90 min" and "1.5 h" beside the tier `short`. The tier reads the
+     exact length. At such an edge the page rounds the length down, as the CVHR reason does. */
+  const TIER_EDGE_MIN = [5, 90];
+  /** Minutes as the page prints them: `rounded` (0.1 min), or the length rounded down at a tier edge. */
+  function minOf(sec, rounded) {
+    return TIER_EDGE_MIN.some((b) => sec / 60 < b && rounded >= b) ? Math.floor(sec / 6) / 10 : rounded;
+  }
+  function durMinText(r) {
+    const m = r && r.durMin,
+      s = r && r.durSec;
+    return Number.isFinite(m) && Number.isFinite(s) ? minOf(s, m) : m;
+  }
+  /** Hours to 0.1 h. A length under 90 min never reads "1.5 h". */
+  function hoursText(sec) {
+    const h = (sec / 3600).toFixed(1);
+    return (sec < 5400 && +h >= 1.5 ? (Math.floor(sec / 360) / 10).toFixed(1) : h) + ' h';
+  }
   function durText(r) {
-    const span = (sec) => (sec >= 5400 ? (sec / 3600).toFixed(1) + ' h' : +(sec / 60).toFixed(1) + ' min');
+    const span = (sec) => (sec >= 5400 ? hoursText(sec) : +(sec / 60).toFixed(1) + ' min');
     const cut = settleCut(r);
-    if (!cut) return r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h' : r.durMin + ' min';
+    const long = Number.isFinite(r.durSec) ? r.durSec >= 5400 : r.durMin >= 90;
+    if (!cut) return long ? hoursText(r.durSec) : durMinText(r) + ' min';
     const both = cut.recordedSec >= 5400;
-    return both ? (r.durSec / 3600).toFixed(1) + ' of ' + span(cut.recordedSec) + ' analysed' : r.durMin + ' of ' + span(cut.recordedSec) + ' analysed';
+    return both ? hoursText(r.durSec).slice(0, -2) + ' of ' + span(cut.recordedSec) + ' analysed' : durMinText(r) + ' of ' + span(cut.recordedSec) + ' analysed';
   }
 
   function personalize(r) {
@@ -668,6 +688,24 @@
     }
   }
 
-  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand, rateBad, restingHold, gradeHold, sdnnGrade, sdnnBand, settleCut, durText };
+  global.PPGProfile = {
+    init,
+    render,
+    hide,
+    getProfile,
+    personalize,
+    renderHero,
+    perfusionBand,
+    rateBad,
+    restingHold,
+    gradeHold,
+    sdnnGrade,
+    sdnnBand,
+    settleCut,
+    durText,
+    durMinText,
+    hoursText,
+    minOf
+  };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
