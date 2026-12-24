@@ -103,7 +103,7 @@
    * @typedef {{ok: boolean, reason: (string|null), tsMs: number[], vals: (number|null)[],
    *   durSec: (number|null)[], offsetMin: (number|null)[], t0Ms: (number|null),
    *   rowsRead: number, duplicates: number, noStamp: number, malformed: number,
-   *   samplesAbsent: number, offsetsSeen: (number|null)[]}} BlockParse
+   *   samplesAbsent: number, samplesLost: number, offsetsSeen: (number|null)[]}} BlockParse
    */
   /**
    * Parse a whole `start,duration,value` export file into one flat per-sample series.
@@ -128,6 +128,7 @@
       noStamp: 0,
       malformed: 0,
       samplesAbsent: 0,
+      samplesLost: 0,
       offsetsSeen: []
     });
     /* The one parser (CLAUDE.md §🔒.2). No fallback: without it a stamp would have to be
@@ -164,6 +165,8 @@
         val = numArray(f[2]);
       if (!dur || !val || dur.length !== val.length || !dur.length) {
         res.malformed++;
+        // two arrays of different length pair no value with a duration, so the whole row is lost
+        if (dur && val) res.samplesLost += Math.max(dur.length, val.length);
         continue;
       }
       var st = CK.parseTimestamp(String(f[0]).trim());
@@ -186,6 +189,7 @@
            block rather than advance by a guessed step — the rest of the file is unaffected. */
         if (d === null) {
           res.malformed++;
+          res.samplesLost += dur.length - j - 1;
           break;
         }
         t += d * 1000;
@@ -248,6 +252,27 @@
     parseBlocks: parseBlocks,
     CODE_STAGE: CODE_STAGE,
     CODE_WAKE_SLEEP: CODE_WAKE_SLEEP,
+    /**
+     * The one sentence for rows that were not read whole, or null when each row was. The count
+     * stayed in `rowsDropped` alone, and a user read a short night as the whole night.
+     * @param {BlockParse} b
+     * @returns {string|null}
+     */
+    lossNote: function (b) {
+      if (!b.malformed) return null;
+      return (
+        b.malformed +
+        ' malformed row' +
+        (b.malformed === 1 ? '' : 's') +
+        ' (a missing duration, or lists of different length) not read whole; ' +
+        b.samplesLost +
+        ' sample' +
+        (b.samplesLost === 1 ? '' : 's') +
+        ' in them could not be placed in time and ' +
+        (b.samplesLost === 1 ? 'is' : 'are') +
+        ' left out'
+      );
+    },
     /**
      * One vendor code → a canonical stage name under the named stage set, or null.
      * @param {number|null} code

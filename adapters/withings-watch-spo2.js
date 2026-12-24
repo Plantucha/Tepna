@@ -82,6 +82,12 @@
       if (b.samplesAbsent) prov.warnings.push(b.samplesAbsent + ' sample' + (b.samplesAbsent === 1 ? '' : 's') + ' carried no value and read null, never 0');
       if (outOfRange) prov.warnings.push(outOfRange + ' sample' + (outOfRange === 1 ? '' : 's') + ' outside ' + SPO2_MIN + '–' + SPO2_MAX + ' %, counted and kept as the vendor wrote them');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var lost = W.lossNote(b);
+      if (lost) prov.warnings.push(lost);
+      // ∅ stamps with no value are not a recording: one sample must hold something to read
+      var hasValue = b.vals.some(function (v) {
+        return v !== null;
+      });
       var frame = root.SignalFrame.toSignalFrame(
         'spo2',
         {
@@ -90,14 +96,15 @@
           tsMs: b.tsMs,
           t0Ms: b.t0Ms,
           offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
-          usable: samples.length >= 1,
-          reason: samples.length >= 1 ? null : 'no stamped SpO2 spot read'
+          usable: hasValue,
+          reason: hasValue ? null : samples.length ? 'no SpO2 spot read holds a value (' + samples.length + ' stamped, all absent)' : 'no stamped SpO2 spot read'
         },
         prov
       );
       frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
+      frame.samplesLost = b.samplesLost;
       frame.outOfRange = outOfRange;
       frame.offsetsSeen = b.offsetsSeen;
       frame.spotReads = true;

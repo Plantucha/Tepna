@@ -85,6 +85,12 @@
       if (b.noStamp) prov.warnings.push(b.noStamp + ' row' + (b.noStamp === 1 ? '' : 's') + ' carried no readable stamp and were dropped, never anchored to a neighbour');
       if (unknownCodes) prov.warnings.push(unknownCodes + ' sample' + (unknownCodes === 1 ? '' : 's') + ' carried no stage this code table names and read null, never a neighbour');
       if (b.offsetsSeen.length > 1) prov.warnings.push('the file carries ' + b.offsetsSeen.length + ' distinct UTC offsets; each sample keeps its own in `offsetMin`');
+      var lost = W.lossNote(b);
+      if (lost) prov.warnings.push(lost);
+      // ∅ stamps with no value are not a recording: one sample must hold something to read
+      var hasValue = samples.some(function (s) {
+        return s.stage !== null;
+      });
       var frame = root.SignalFrame.toSignalFrame(
         'sleepstage',
         {
@@ -93,8 +99,8 @@
           tsMs: b.tsMs,
           t0Ms: b.t0Ms,
           offsetMin: b.offsetMin.length ? b.offsetMin[0] : null,
-          usable: samples.length >= 1,
-          reason: samples.length >= 1 ? null : 'no stamped stage sample'
+          usable: hasValue,
+          reason: hasValue ? null : samples.length ? 'no sample holds a stage (' + samples.length + ' stamped, all absent)' : 'no stamped stage sample'
         },
         prov
       );
@@ -102,6 +108,7 @@
       frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
+      frame.samplesLost = b.samplesLost;
       frame.unknownCodes = unknownCodes;
       frame.collapsedToSleep = collapsed;
       frame.offsetsSeen = b.offsetsSeen;
