@@ -1619,11 +1619,13 @@ def _five(caps, last_utc_s, east_min, **kw):
 
 
 def _controlled(caps, east_min=-240):
-    """A date in September with two agreeing start rows and files between them: a control that holds."""
+    """A date in September with two agreeing start rows and files between them: a control that holds.
+
+    The second row is more than one hour after the files, so it speaks against an offset one hour away."""
     base = _fl("2026-09-20T12:00:00")
     _start(caps, base, east_min)
     _five(caps, base + HOUR, east_min)
-    _start(caps, base + 2 * HOUR, east_min)
+    _start(caps, base + 3 * HOUR, east_min)
 
 
 def _answer(caps, day="2026-10-14", start=T0, end=T1):
@@ -1851,6 +1853,42 @@ def test_a_date_with_a_zone_change_or_with_one_start_row_is_no_control(tmp_path)
     assert C.OffsetArms(str(tmp_path)).control == (0, 0)
 
 
+def _changed(caps):
+    """Start rows at UTC-4, a change to UTC-5, and the first start row after it at `at`."""
+    at = _fl("2026-11-01T10:50:00")
+    for t, m in ((at - 24 * HOUR, -240), (at - 10 * HOUR, -240), (at, -300), (at + 10 * HOUR, -300)):
+        _start(caps, t, m)
+    return at
+
+
+@pytest.mark.parametrize("opened,closed", [(8 * HOUR, 420.0), (1800.0, 420.0)])
+def test_a_file_that_ended_just_before_a_change_of_the_offset_is_no_control(tmp_path, opened, closed):
+    """The night of 2026-10-31 in the archive (#22150). At -300 the last row lies between two -300 rows."""
+    at = _changed(tmp_path)
+    for k in range(3):
+        _file(tmp_path, at - closed + k, -240, opened=at - opened)
+    assert C.OffsetArms(str(tmp_path)).control == (0, 0)
+
+
+@pytest.mark.parametrize("after,east", [(-12 * HOUR, -240), (3 * HOUR, -300)])
+def test_a_file_between_two_start_rows_of_one_offset_is_a_control(tmp_path, after, east):
+    _five(tmp_path, _changed(tmp_path) + after, east)
+    assert C.OffsetArms(str(tmp_path)).control == (1, 0)
+
+
+def test_a_file_that_ran_across_the_change_is_no_control(tmp_path):
+    at = _changed(tmp_path)
+    for k in range(3):
+        _file(tmp_path, at + 3 * HOUR + k, -240, opened=at - 3 * HOUR)
+    assert C.OffsetArms(str(tmp_path)).control == (0, 0)
+
+
+def test_a_file_whose_first_row_has_no_stamp_is_no_control(tmp_path, monkeypatch):
+    _controlled(tmp_path)
+    monkeypatch.setattr(C, "file_first_row_floating_s", lambda _p: None)
+    assert C.OffsetArms(str(tmp_path)).control == (0, 0)
+
+
 def test_a_control_date_under_the_floor_of_the_vote_neither_agrees_nor_differs(tmp_path):
     base = _fl("2026-09-20T12:00:00")
     _start(tmp_path, base, -240)
@@ -1947,7 +1985,8 @@ def test_a_file_with_no_first_stamp_is_no_witness_of_the_end(tmp_path, monkeypat
     _controlled(tmp_path)
     _five(tmp_path, T0 - 5 * HOUR, -240)
     _five(tmp_path, T1 + 3 * HOUR, -240)
-    monkeypatch.setattr(C, "file_first_row_floating_s", lambda path: None)
+    real = C.file_first_row_floating_s  # the files of the control keep their first row
+    monkeypatch.setattr(C, "file_first_row_floating_s", lambda p: real(p) if "2026-09-20" in p else None)
     assert _answer(tmp_path) == (None, "zone-one-end", "offset-voted")
 
 

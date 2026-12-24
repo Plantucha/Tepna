@@ -499,10 +499,14 @@ def file_first_row_floating_s(path: str) -> float | None:
     return next((localstamp.floating_ms(t) / 1000.0 for t in stamps if t is not None), None)
 
 
-def file_times(captures_dir: str, day: str, name: str) -> tuple[str, float, float, float] | None:
-    """`(path, last row, file time, lag)` in seconds for a file whose time can speak, or None.
+# What `file_times` reads of one file: the first row or None, the last row, the file time and the lag.
+FileTimes = tuple[float | None, float, float, float]
 
-    The last row is a floating stamp. The file time minus the last row is `−offset + lag`, and a real
+
+def file_times(captures_dir: str, day: str, name: str) -> FileTimes | None:
+    """`(first row or None, last row, file time, lag)` in seconds for a file whose time can speak, or None.
+
+    The two rows are floating stamps. The file time minus the last row is `−offset + lag`, and a real
     offset is a whole number of quarter hours. So the remainder IS the lag, and only a lag of 0 to
     `VOTE_REMAINDER_S` speaks."""
     parsed = nightqc.parse_capture_name(name)
@@ -514,20 +518,19 @@ def file_times(captures_dir: str, day: str, name: str) -> tuple[str, float, floa
         return None  # no host stamp to hold the file time against
     mtime = os.stat(path).st_mtime
     lag = round(mtime - last, 3) % (ZONE_GRID_MIN * 60.0)  # to the millisecond: the stamps are no finer
-    return None if lag > VOTE_REMAINDER_S else (path, last, mtime, lag)
+    return None if lag > VOTE_REMAINDER_S else (file_first_row_floating_s(path), last, mtime, lag)
 
 
-def file_voter(day: str, name: str, times: tuple[str, float, float, float]) -> tuple[float, dict] | None:
+def file_voter(day: str, name: str, times: FileTimes) -> tuple[float, dict] | None:
     """`(UTC second of the last row, file record)` for the `file_times` of a file, or None when no zone
     has its offset.
 
     The last row is the file time minus the lag, with no zone. `east` is the vote of this
     one file, and `opened` is the UTC second of its first row, or None."""
-    path, last, mtime, lag = times
+    first, last, mtime, lag = times
     east = east_min(round(last + lag - mtime))  # `lag` took the part under a second
     if east is None:
         return None  # copied a day or more later: no civil zone gives this difference
-    first = file_first_row_floating_s(path)
     opened = None if first is None else first - east * 60.0
     return mtime - lag, {"file": os.path.join(day, name), "rows": 1, "mtime": mtime, "east": east, "opened": opened}
 
@@ -571,7 +574,7 @@ class OffsetArms:
         return sorted(out)
 
     @functools.cached_property
-    def times(self) -> list[tuple[str, str, tuple[str, float, float, float]]]:
+    def times(self) -> list[tuple[str, str, FileTimes]]:
         """`(date folder, name, file_times)` of each file whose time can speak. The one read of the files."""
         out = []
         for day in self.days:
@@ -592,28 +595,41 @@ class OffsetArms:
         got = nightqc.recover_writer_offset(self.captures_dir, files)["offset_sec"]
         return None if got is None else east_min(-got)
 
-    def _recorded(self, times: list[float], t: float) -> int | None:
-        """The offset that the start rows on the two sides of `t` agree on, or None."""
-        i = bisect.bisect_right(times, t)
-        return self.rows[i][1] if 0 < i < len(times) and self.rows[i - 1][1] == self.rows[i][1] else None
+    def _recorded(self, first: float, last: float) -> int | None:
+        """The offset that the start rows prove for a file from its first to its last row, or None.
+
+        The rows of the file name no zone, so each recorded offset gives them another instant. With one
+        offset the start rows speak for it or against it: the last one before the file, each one in it, and
+        the first one after it. The proof is that all of them have this offset, and that no other offset has
+        one that speaks for it. Near a change two offsets can hold, and a file that ran across the change
+        keeps the offset that it opened with. Such a file is no control (Kestrel, #22150)."""
+        utc = [t for t, _m, _d in self.rows]
+        held, proved = [], []
+        for m in sorted({m for _t, m, _d in self.rows}):
+            i, k = bisect.bisect_right(utc, first - m * 60.0), bisect.bisect_right(utc, last - m * 60.0)
+            seen = {row[1] for row in self.rows[max(i - 1, 0) : k + 1]}
+            if m in seen:
+                held.append(m)
+                if seen == {m} and 0 < i and k < len(utc):
+                    proved.append(m)
+        return proved[0] if len(held) == 1 and proved else None
 
     @functools.cached_property
     def control(self) -> tuple[int, int]:
         """`(dates that agree, dates that differ)`: the vote against the recorded offset of this archive.
 
         One copy job can move every file time by the same amount, and then each date votes the same wrong
-        zone. Only a date with a recorded offset shows it. A file counts here when the start row before it
-        and the start row after it recorded one offset, so a date with a zone change is no control. A date
-        whose files agree on an offset that no zone has is a date that differs."""
-        times = [t for t, _m, _d in self.rows]
+        zone. Only a date with a recorded offset shows it. A file counts here when the start rows prove its
+        offset (`_recorded`), so a file near a zone change is no control. A date whose files agree on an
+        offset that no zone has is a date that differs."""
         dates: dict[tuple[str, int], list[int]] = collections.defaultdict(list)
-        for day, _name, (_path, last, mtime, lag) in self.times:
-            # The instant comes from the last row and a recorded offset. The file time cannot give it,
-            # because a copy that moved that time puts the file beside the wrong start rows.
-            fits = [m for m in sorted({m for _t, m, _d in self.rows}) if self._recorded(times, last - m * 60.0) == m]
-            if len(fits) == 1:
+        for day, _name, (first, last, mtime, lag) in self.times:
+            # The instant comes from the rows of the file and a recorded offset. The file time cannot give
+            # it, because a copy that moved that time puts the file beside the wrong start rows.
+            m = None if first is None else self._recorded(first, last)
+            if m is not None:
                 # The plain difference, also when no zone has such an offset: a copy moved that file time.
-                dates[day, fits[0]].append(round((last + lag - mtime) / 60.0))
+                dates[day, m].append(round((last + lag - mtime) / 60.0))
         held = [got == m for got, m in ((_majority(fs), m) for (_d, m), fs in dates.items()) if got is not None]
         agree, differ = held.count(True), held.count(False)
         if differ or not agree:

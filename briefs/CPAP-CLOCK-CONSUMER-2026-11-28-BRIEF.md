@@ -60,6 +60,9 @@ between the witnesses (`capture_absorbed_sec`, 7.5 min or more) is a `clock-seam
 
 - A date whose files agree on an offset that no zone has counts as a date that differs. Such a date shows
   a copy that moved the file times, so the vote is off.
+- A file is a control only when the start rows prove its offset. The start rows before, in and after the
+  file must all have that offset, and no second recorded offset may fit. A file near a change of the
+  recorded offset is thus no control (board #22150).
 - A harvest writes a night with `zone-one-end` again while its capture folders still change. These are
   the folder of the night and those of the three days after it. The night thus gets a later witness.
 - A new write keeps an old `clock-seam`, as it keeps an old zone, when the two documents measured one
