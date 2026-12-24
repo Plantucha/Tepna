@@ -34,9 +34,8 @@ const DXP = () => window.DexProfile;
    The stored value came first before, so each file took the heart rate of the file before it
    (item 3). `prefillFrom` keeps the newest recording, and this order agrees with that. */
 function _hrvRestInfer(rows) {
-  const { _hrvIsAllNight } = window.HRVDex._bare;
   const hrs = rows
-    .filter((r) => _hrvIsAllNight(r) || (r._date && r._date.getUTCHours() < 10))
+    .filter(window.HRVDex._bare._hrvAtRest)
     .map((r) => r._hr)
     .filter((v) => v > 30 && v < 120)
     .sort((a, b) => a - b);

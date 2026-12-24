@@ -626,6 +626,14 @@
   function _hrvIsAllNight(row) {
     return !!(row && typeof row._spanMin === 'number' && isFinite(row._spanMin) && row._spanMin >= ALL_NIGHT_MIN_MIN);
   }
+  /* A reading at rest: an all-night record, or a reading before 10:00 on the floating clock. The profile
+     banner and the cross block both read this rule, so the two name one resting heart rate. A row with no
+     stamp and no proof of a whole night is not provably at rest. */
+  function _hrvAtRest(row) {
+    if (_hrvIsAllNight(row)) return true;
+    const t = row && typeof row._tMs === 'number' && isFinite(row._tMs) ? row._tMs : row && row._date ? +row._date : NaN;
+    return isFinite(t) && new Date(t).getUTCHours() < 10;
+  }
   function _hrvNum(v) {
     return typeof v === 'number' && isFinite(v) ? Math.round(v * 1000) / 1000 : '';
   }
@@ -2400,6 +2408,7 @@
     ingestGangliorJSON,
     computeDerived,
     _hrvIsAllNight,
+    _hrvAtRest,
     mean,
     std,
     pearsonCorr,

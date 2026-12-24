@@ -2125,6 +2125,82 @@
       } else T.skip('the envelope legs', 'HRVCross or CrossNightEnvelope is not loaded in this lane');
     });
 
+    /* Tern #23085, section 4. Each expected number is worked by hand from the rows below. */
+    group('HRVDex cross block — one record class, readings at rest, no generated rows', 'hrvdex-cross · row selection', function (T) {
+      var X = env.HRVCross;
+      if (!(X && env.CrossNightEnvelope && env.HRVDex && env.HRVDex._bare)) {
+        T.skip('the cross block', 'HRVCross, HRVDex or CrossNightEnvelope is not loaded in this lane');
+        return;
+      }
+      var D0 = Date.UTC(2026, 5, 1);
+      var row = function (day, hour, hr, sdnn, more) {
+        var t = D0 + day * 86400000 + hour * 3600000;
+        return Object.assign({ _tMs: t, _date: new Date(t), _hr: hr, _sdnn: sdnn, _rmssd: 40 }, more || {});
+      };
+      var many = function (n, from, hour, hr, sdnn, more) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(row(from + i, hour, hr, sdnn, more));
+        return out;
+      };
+      var spot = { _spanMin: 5 },
+        night = { _spanMin: 480 };
+      var facts = function (b, id) {
+        var m = b.metrics[id];
+        return JSON.stringify([m.n, m.central.mean, m.droppedItems.n, m.droppedItems.byReason]);
+      };
+
+      /* Rule 1 · one record class. */
+      var b1 = X.crossNightBlock(many(8, 0, 7, 60, 50, spot).concat(many(7, 8, 22, 55, 120, night)));
+      T.eq('🔴 1 · eight 5-minute rows and seven nights trend the eight, at SDNN 50', facts(b1, 'sdnn'), '[8,50,7,{"other-record-class":7}]');
+      T.eq('🔴 1 · the change is 0, where the mixed series rose by 70', b1.metrics.sdnn.change.deltaFirstHalfToSecond, 0);
+      T.eq(
+        '1 · the block names the class and counts both',
+        JSON.stringify(b1.rowSelection),
+        '{"rowClass":"spot","rowsGiven":15,"rowsTrended":8,"allNightRows":7,"spotRows":8,"generatedExcluded":0,"generated":false}'
+      );
+      var b2 = X.crossNightBlock(many(7, 0, 7, 60, 50, spot).concat(many(7, 7, 22, 55, 120, night)));
+      T.eq('1 · on a tie the all-night class stands', facts(b2, 'sdnn') + b2.rowSelection.rowClass, '[7,120,7,{"other-record-class":7}]all-night');
+      var b3 = X.crossNightBlock(many(2, 0, 22, 55, 120, night).concat(many(1, 2, 7, 60, 50, spot)));
+      T.eq('1 · two rows of a class give no trend, and the other class does not fill it', JSON.stringify([b3.metrics.sdnn.n, b3.metrics.sdnn.trend.mannKendall.tau]), '[2,null]');
+      T.eq('1 · the block validates', env.CrossNightEnvelope.validate(b1).errors.length, 0);
+
+      /* Rule 2 · a resting heart rate needs a reading at rest. The rule is for that metric only. */
+      var b4 = X.crossNightBlock(many(7, 0, 7, 60, 50).concat(many(7, 7, 15, 80, 50)));
+      T.eq('🔴 2 · seven mornings at 60 and seven afternoons at 80 give a resting HR of 60', facts(b4, 'hrRest'), '[7,60,7,{"not-at-rest":7}]');
+      T.eq('2 · CONTROL: the SDNN keeps all fourteen rows', facts(b4, 'sdnn'), '[14,50,0,{}]');
+      var b5 = X.crossNightBlock(many(4, 0, 15, 95, 50));
+      T.eq('🔴 2 · four afternoons at 95 give no resting HR', facts(b5, 'hrRest'), '[0,null,4,{"not-at-rest":4}]');
+      T.eq('2 · CONTROL: nights that start at 22:00 are at rest', facts(X.crossNightBlock(many(4, 0, 22, 55, 120, night)), 'hrRest'), '[4,55,0,{}]');
+      T.eq(
+        '2 · a reading at 10:00 is not a morning reading, and one at 09:00 is',
+        [facts(X.crossNightBlock(many(2, 0, 10, 60, 50)), 'hrRest'), facts(X.crossNightBlock(many(2, 0, 9, 60, 50)), 'hrRest')].join(' '),
+        '[0,null,2,{"not-at-rest":2}] [2,60,0,{}]'
+      );
+      T.eq('2 · an absent heart rate is an absent value, not a row out of rest', facts(X.crossNightBlock(many(3, 0, 15, null, 50)), 'hrRest'), '[0,null,3,{"no-value":3}]');
+
+      /* Rule 3 · a generated row is not the wearer. */
+      var gen = { _synthetic: true };
+      var b6 = X.crossNightBlock(many(7, 0, 7, 60, 50).concat(many(9, 7, 7, 80, 50, gen)));
+      T.eq('🔴 3 · nine generated rows leave a list that has real rows', facts(b6, 'hrRest'), '[7,60,9,{"generated":9}]');
+      T.eq('3 · and the block counts them', b6.rowSelection.generatedExcluded + '/' + b6.rowSelection.generated, '9/false');
+      var b7 = X.crossNightBlock(many(7, 0, 7, 80, 50, gen));
+      T.eq('3 · a list of generated rows alone stays, and the block says so', facts(b7, 'hrRest') + b7.rowSelection.generated, '[7,80,0,{}]true');
+
+      /* The arm with no envelope takes the same rows. */
+      var src = env.sources && env.sources['hrvdex-cross.js'];
+      if (!src) T.skip('the arm with no envelope', 'the source is not in this lane');
+      else {
+        var realm = { HRVDex: env.HRVDex };
+        new Function('window', 'module', 'DexKernel', 'DexClock', src)(realm, undefined, env.DexKernel, env.DexClock);
+        var old = realm.HRVCross.crossNightBlock(many(8, 0, 15, 95, 50, spot).concat(many(7, 8, 22, 55, 120, night), many(3, 15, 7, 60, 50, gen)));
+        T.eq(
+          'the arm with no envelope uses the three rules too',
+          JSON.stringify([old.metrics.sdnn.n, old.metrics.sdnn.mean, old.metrics.sdnn.droppedItems.byReason, old.metrics.hrRest.droppedItems.byReason]),
+          '[8,50,{"other-record-class":7,"generated":3},{"not-at-rest":8,"other-record-class":7,"generated":3}]'
+        );
+      }
+    });
+
     /* HS-1 — Tern batch 139 F1 and F2, the HRVDex summary reader. F1: the day-to-day delta took its
        gap from `Math.round` of the elapsed time, so two readings of one date 12 h to 36 h apart read
        as consecutive days. F2: a bare `split(',')` cut a quoted cell with a comma in two, so every
