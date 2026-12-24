@@ -46,7 +46,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
-import { mergeEcg, mergePpg } from './trio-fold-merge.mjs';
+import { mergeEcg, mergePpg, unmeasuredHoleRefusal } from './trio-fold-merge.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { exitFor } from './verdict-exit.mjs';
 
@@ -242,6 +242,13 @@ if (ecg.length) {
   }
   if (!rec) {
     console.error('[ECG] no part parsed into a record — nothing written');
+    process.exit(2);
+  }
+  /* ∅ The seconds after a hole with no measured length stand early by an unknown time, and this leg keys
+     each row by its absolute second. A wrong second is worse than an absent one, so the leg refuses. */
+  const holeRefusal = unmeasuredHoleRefusal(rec);
+  if (holeRefusal) {
+    console.error(`[ECG] REFUSED: ${holeRefusal} — no file written for ${date}`);
     process.exit(2);
   }
   if (erecs.length > 1) {
