@@ -116,6 +116,7 @@ def box(tmp_path):
         "defers": tmp_path / "update-defers",
         "unit": tmp_path / "tepna-capture.service",
         "unit_owed": tmp_path / "update-unit-owed",
+        "reload_owed": tmp_path / "reload-owed-systemd",
         "lock": tmp_path / "update.lock",
         # An EMPTY sysfs stand-in: a radio with no connections, which is what the interlock must allow.
         # Tests that need links create `hciN:HANDLE` entries in it.
@@ -172,6 +173,7 @@ def _run(box, *mode, **env):
         # Isolated for the same reason: the defaults are the live unit file and a live marker.
         "TEPNA_DAEMON_UNIT_FILE": str(box["unit"]),
         "TEPNA_UNIT_OWED_MARK": str(box["unit_owed"]),
+        "TEPNA_RELOAD_OWED_MARK": str(box["reload_owed"]),
         # Same isolation for the DEFERRAL streak marker, and for the same reason: the default path is
         # a live operational file on the box.
         "TEPNA_DEFER_MARK": str(box["defers"]),
@@ -530,6 +532,31 @@ def test_a_failed_restart_keeps_the_unit_debt(box):
     assert "daemon restarted" in _run(box, "--pending-only").stdout and not box["unit_owed"].exists()
 
 
+def test_a_unit_restart_WAITS_for_the_reload(box):
+    """🔴 Until systemd reloads, a restart starts the OLD unit again. It must not pay the debt."""
+    _late_unit_install(box)
+    box["reload_owed"].write_text("")
+    r = _run(box)
+    assert "waits — systemd has not reloaded" in r.stdout
+    assert not box["called"].exists() and box["unit_owed"].exists()
+    r = _run(box, "--pending-only")
+    assert r.stdout == "" and not box["called"].exists(), "no line each 2 minutes"
+    _advance(box)  # new code restarts the daemon, but still on the old unit
+    _run(box)
+    assert box["called"].exists() and box["unit_owed"].exists()
+    box["called"].unlink()
+    box["reload_owed"].unlink()
+    assert "daemon restarted" in _run(box, "--pending-only").stdout and not box["unit_owed"].exists()
+
+
+def test_an_ABSENT_helper_script_gets_one_warning_line_each_and_does_not_fail_the_run(box):
+    r = _run(box)
+    assert r.returncode == 0
+    lines = r.stderr.splitlines()
+    assert len(lines) == 2
+    assert "sync-apps.sh is absent" in lines[0] and "check-system-files.sh is absent" in lines[1]
+
+
 def test_a_missing_git_checkout_is_fatal(box, tmp_path):
     r = _run(box, TEPNA_REPO_DIR=str(tmp_path / "nope"))
     assert r.returncode == 1 and "no git checkout" in r.stderr
@@ -692,6 +719,8 @@ def test_a_healthy_run_emits_NO_stderr_NOISE(box):
 
     The earlier happy-path test asserted only that the RIGHT strings appear on stdout; nothing
     asserted that nothing EXTRA appears on stderr, which is why a clean suite shipped this."""
+    _upstream_sync_stub(box, box["repo"].parent / "synced", check_exit=0)
+    _upstream_checker(box, "#!/usr/bin/env bash\nexit 0\n")
     r = _run(box)
     assert r.returncode == 0
     assert "No such file or directory" not in r.stderr

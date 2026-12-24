@@ -181,6 +181,13 @@ def test_install_services_no_longer_writes_its_own_caddyfile():
 CHK = os.path.join(HERE, "deploy", "check-system-files.sh")
 
 
+def _real_modes(tmp_path, src):
+    """Give each INSTALLED fixture file the mode an install gives it; `write_text` leaves the umask's."""
+    for f in tmp_path.rglob("*"):
+        if f.is_file() and src not in f.parents:
+            f.chmod(0o755 if f.suffix == ".sh" else 0o644)
+
+
 def _chk(src, systemd, udev, *args, networkd=None):
     env = {**os.environ, "TEPNA_SRC": str(src), "TEPNA_ETC_SYSTEMD": str(systemd), "TEPNA_ETC_UDEV": str(udev)}
     # The networkd destination is redirected for the same reason as the other two: an install that
@@ -265,6 +272,7 @@ def _tree(tmp_path, capture_user_repo="tepna", capture_user_etc="tepna"):
         body = f"#!/usr/bin/env bash\n# {h}\n"
         (tmp_path / "capture-host" / h).write_text(body)
         (lib / h).write_text(body)
+    _real_modes(tmp_path, tmp_path / "capture-host")
     return tmp_path / "capture-host", systemd, udev
 
 
@@ -575,6 +583,7 @@ def _tree_two_sources(tmp_path, deploy_body, systemd_body, etc_body):
         body = f"#!/usr/bin/env bash\n# {h}\n"
         (src / h).write_text(body)
         (lib / h).write_text(body)
+    _real_modes(tmp_path, src)
     return src, systemd, udev
 
 
@@ -755,8 +764,10 @@ def test_the_reload_guard_names_the_real_host_paths():
     body = open(CHK).read()
     assert 'ETC_SYSTEMD="${TEPNA_ETC_SYSTEMD:-/etc/systemd/system}"' in body
     assert 'ETC_UDEV="${TEPNA_ETC_UDEV:-/etc/udev/rules.d}"' in body
-    assert '[ "$ETC_SYSTEMD" = "/etc/systemd/system" ]' in body
-    assert '[ "$ETC_UDEV" = "/etc/udev/rules.d" ]' in body
+    assert 'HOST_SYSTEMD="${TEPNA_HOST_SYSTEMD:-/etc/systemd/system}"' in body
+    assert 'HOST_UDEV="${TEPNA_HOST_UDEV:-/etc/udev/rules.d}"' in body
+    assert '[ "$ETC_SYSTEMD" = "$HOST_SYSTEMD" ]' in body
+    assert '[ "$ETC_UDEV" = "$HOST_UDEV" ]' in body
 
 
 def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
@@ -1218,3 +1229,140 @@ def test_THE_DROP_IN_CONTAINS_THE_READWRITEPATHS_THE_UNIT_SAYS_IT_DOES():
         f"enable-clock-control.sh writes {sorted(written) or 'none'} — missing {missing}. "
         f"Clock sync fails as root while chronyd is perfectly healthy."
     )
+
+
+# ── an owed reload, the file mode and the OPTIONAL rows (board #23811 F3, F4, F6) ────────────────
+
+
+def _live(tmp_path, src, systemd, udev, *args, rc=0):
+    """Run the checker with the redirected paths declared LIVE, so it reloads through stub tools only.
+
+    PATH holds the stubs FIRST and the log proves that they ran; no real reload tool is reached."""
+    stubs = tmp_path / "stubs"
+    stubs.mkdir(exist_ok=True)
+    for tool in ("systemctl", "udevadm", "networkctl"):
+        t = stubs / tool
+        t.write_text(f'#!/usr/bin/env bash\necho "{tool} $*" >> "{tmp_path}/reloads"\nexit {rc}\n')
+        t.chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{stubs}:{os.environ['PATH']}",
+        "TEPNA_SRC": str(src),
+        "TEPNA_ETC_SYSTEMD": str(systemd),
+        "TEPNA_HOST_SYSTEMD": str(systemd),
+        "TEPNA_ETC_UDEV": str(udev),
+        "TEPNA_HOST_UDEV": str(udev),
+        "TEPNA_ETC_NETWORKD": str(tmp_path / "etc-networkd"),
+        "TEPNA_ETC_NEEDRESTART": str(tmp_path / "etc-needrestart"),
+        "TEPNA_LIB_DIR": str(tmp_path / "lib-tepna"),
+    }
+    return subprocess.run(["bash", CHK, *args], env=env, capture_output=True, text=True, timeout=60)
+
+
+def _reloads(tmp_path):
+    f = tmp_path / "reloads"
+    got = f.read_text().splitlines() if f.exists() else []
+    f.unlink(missing_ok=True)
+    return got
+
+
+def _synced(tmp_path):
+    src, sd, ud = _tree_two_sources(tmp_path, UNIT_V, UNIT_V, UNIT_V)
+    _live(tmp_path, src, sd, ud, "--install")
+    _reloads(tmp_path)
+    r = _live(tmp_path, src, sd, ud)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return src, sd, ud
+
+
+def test_a_FAILED_reload_stays_red_until_a_later_install_reloads(tmp_path):
+    """🔴 The failure printed nothing and changed no exit code, and the next check found equal files."""
+    src, sd, ud = _synced(tmp_path)
+    (sd / "tepna-fold.service").write_text("old\n")
+    r = _live(tmp_path, src, sd, ud, "--install", rc=1)
+    assert r.returncode == 1 and "systemd reload FAILED (exit 1)" in r.stdout
+    assert _reloads(tmp_path) == ["systemctl daemon-reload"], "only the kind that was replaced"
+
+    r = _live(tmp_path, src, sd, ud, "--json")
+    rec = json.loads(r.stdout)
+    assert r.returncode == 1 and rec["reloadOwed"] == 1 and rec["managedDrifted"] == rec["drifted"] == 1
+    r = _live(tmp_path, src, sd, ud)
+    assert "systemd RELOAD OWED" in r.stdout and "1 RELOAD OWED" in r.stdout
+    assert _reloads(tmp_path) == [], "a check never reloads"
+
+    _live(tmp_path, src, sd, ud, "--install")  # nothing to install, and the reload is tried again
+    assert _reloads(tmp_path) == ["systemctl daemon-reload"]
+    assert _live(tmp_path, src, sd, ud).returncode == 0
+    _live(tmp_path, src, sd, ud, "--install")
+    assert _reloads(tmp_path) == [], "a paid reload is not repeated"
+
+
+def test_a_udev_rule_reloads_udev_and_NOT_systemd(tmp_path):
+    src, sd, ud = _synced(tmp_path)
+    (ud / "99-tepna-hidraw.rules").write_text("old\n")
+    r = _live(tmp_path, src, sd, ud, "--install")
+    assert "udev reloaded" in r.stdout
+    assert _reloads(tmp_path) == ["udevadm control --reload-rules"]
+
+
+def test_a_helper_script_owes_no_reload(tmp_path):
+    src, sd, ud = _synced(tmp_path)
+    (tmp_path / "lib-tepna" / "tepna-wifi.sh").write_text("old\n")
+    _live(tmp_path, src, sd, ud, "--install")
+    assert _reloads(tmp_path) == []
+    assert _live(tmp_path, src, sd, ud).returncode == 0
+
+
+def test_a_mark_that_cannot_be_made_REFUSES_the_install(tmp_path):
+    """Without its mark, a failed reload would be silent again, so the file must stay visibly stale."""
+    src, sd, ud = _synced(tmp_path)
+    (sd / "tepna-fold.service").write_text("old\n")
+    (tmp_path / "lib-tepna" / ".reload-owed-systemd").mkdir()
+    r = _live(tmp_path, src, sd, ud, "--install")
+    assert "cannot record the owed systemd reload" in r.stdout and r.returncode == 1
+    assert (sd / "tepna-fold.service").read_text() == "old\n"
+
+
+def test_a_WRONG_MODE_is_drift_and_the_install_repairs_it(tmp_path):
+    """Right bytes with no execute bit read "in sync", and each sudoers grant on that helper fails."""
+    src, sd, ud = _synced(tmp_path)
+    h = tmp_path / "lib-tepna" / "tepna-restart.sh"
+    h.chmod(0o644)
+    r = _live(tmp_path, src, sd, ud)
+    assert r.returncode == 1 and "WRONG MODE — 644, must be 755" in r.stdout and "1 drifted" in r.stdout
+    _live(tmp_path, src, sd, ud, "--install")
+    assert h.stat().st_mode & 0o777 == 0o755
+    assert _live(tmp_path, src, sd, ud).returncode == 0
+
+
+OPTIONAL = {
+    "tepna-btmon.sh": "tepna-btmon.sh",
+    "systemd/tepna-btattach@.service": "tepna-btattach@.service",
+    "systemd/tepna-seal-audit.service": "tepna-seal-audit.service",
+    "systemd/tepna-seal-audit.timer": "tepna-seal-audit.timer",
+}
+
+
+def test_an_OPTIONAL_file_is_never_ADDED_and_is_repaired_where_it_exists(tmp_path):
+    src, sd, ud = _synced(tmp_path)
+    for rel in OPTIONAL:
+        (src / rel).write_text("new\n")
+    dests = [(tmp_path / "lib-tepna" if n.endswith(".sh") else sd) / n for n in OPTIONAL.values()]
+    r = _live(tmp_path, src, sd, ud, "--install")
+    assert r.returncode == 0 and r.stdout.count("not used on this host") == 4, r.stdout
+    assert not any(d.exists() for d in dests), "an update must not install a unit the box does not use"
+
+    for d in dests:
+        d.write_text("old\n")
+    r = _live(tmp_path, src, sd, ud)
+    assert r.returncode == 1 and "4 drifted" in r.stdout, r.stdout
+    _live(tmp_path, src, sd, ud, "--install")
+    assert [d.read_text() for d in dests] == ["new\n"] * 4
+    assert _live(tmp_path, src, sd, ud).returncode == 0
+
+
+def test_every_manifest_source_EXISTS_in_this_repo():
+    """An OPTIONAL row with a mistyped source would read "not used on this host" for ever."""
+    rows = re.search(r'^MANIFEST="\n(.*?)^"$', open(CHK).read(), re.S | re.M).group(1).splitlines()
+    assert sum("|OPTIONAL|" in row for row in rows) == 4 and len(rows) > 25
+    assert [row for row in rows if not os.path.isfile(os.path.join(HERE, row.split("|")[0]))] == []

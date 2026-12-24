@@ -89,6 +89,11 @@ ETC_NEEDRESTART="${TEPNA_ETC_NEEDRESTART:-/etc/needrestart/conf.d}"
 # helper_path.SYSTEM_DIRS[0] — the ROOT-OWNED copies that hold the NOPASSWD sudoers grants, and the
 # ones `helper_path.resolve()` returns in preference to the in-repo copy.
 LIB_TEPNA="${TEPNA_LIB_DIR:-/usr/local/lib/tepna}"
+# The live paths. A reload touches host state, so it runs only when the destination IS the live path. Tests
+# move both sides together and put stub reload tools first on PATH.
+HOST_SYSTEMD="${TEPNA_HOST_SYSTEMD:-/etc/systemd/system}"
+HOST_UDEV="${TEPNA_HOST_UDEV:-/etc/udev/rules.d}"
+HOST_NETWORKD="${TEPNA_HOST_NETWORKD:-/etc/systemd/network}"
 INSTALL=0
 [ "${1:-}" = "--install" ] && INSTALL=1
 # `--json` emits ONE machine-readable line and suppresses the human report, so a scheduler can record
@@ -115,6 +120,10 @@ JSON=0
 # ⚠️ tepna-report.service/.timer are DELIBERATELY ABSENT from this manifest. They are USER-scope units
 # (~/.config/systemd/user), so they never appear under /etc/systemd — a MANAGED row for them would
 # report them absent every run, forever, and a check that is always red is a check nobody reads.
+#
+# ⚠️ An OPTIONAL row is checked and repaired like a MANAGED one, but ONLY where the file is already
+# installed. Its absence is no drift, and `--install` never adds it: a unit the box does not use must not
+# arrive with an update.
 #
 # (The manifest below has NO comment syntax — every line in it is parsed as a row.)
 MANIFEST="
@@ -144,6 +153,10 @@ tepna-rssi.sh|$LIB_TEPNA/tepna-rssi.sh|MANAGED|0755
 tepna-usbreset.sh|$LIB_TEPNA/tepna-usbreset.sh|MANAGED|0755
 tepna-btreset.sh|$LIB_TEPNA/tepna-btreset.sh|MANAGED|0755
 tepna-wifi.sh|$LIB_TEPNA/tepna-wifi.sh|MANAGED|0755
+tepna-btmon.sh|$LIB_TEPNA/tepna-btmon.sh|OPTIONAL|0755
+systemd/tepna-btattach@.service|$ETC_SYSTEMD/tepna-btattach@.service|OPTIONAL|0644
+systemd/tepna-seal-audit.service|$ETC_SYSTEMD/tepna-seal-audit.service|OPTIONAL|0644
+systemd/tepna-seal-audit.timer|$ETC_SYSTEMD/tepna-seal-audit.timer|OPTIONAL|0644
 "
 
 # A managed file with a second, DIFFERENT copy somewhere else in the repo means "which one is the
@@ -179,13 +192,55 @@ SUPERSEDED="
 $ETC_UDEV/99-polar-hidraw.rules|systemd/99-tepna-hidraw.rules
 "
 
-drift=0 managed=0 missing=0 installed=0 ambig=0 stale_etc=0 absent_src=0 not_inst=0
+# ── AN OWED RELOAD IS A STATE ──────────────────────────────────────────────────────────────────────
+# A reload that failed printed nothing and changed no exit code, and the next check found equal files, so
+# it was never tried again. The mark is made BEFORE the file is written and removed only by a reload that
+# worked, so an install that dies between the two is covered too.
+_kind_of() {
+  case "$1" in
+    "$ETC_UDEV"/*)     [ "$ETC_UDEV" = "$HOST_UDEV" ] && echo udev ;;
+    "$ETC_NETWORKD"/*) [ "$ETC_NETWORKD" = "$HOST_NETWORKD" ] && echo networkd ;;
+    "$ETC_SYSTEMD"/*)  [ "$ETC_SYSTEMD" = "$HOST_SYSTEMD" ] && echo systemd ;;
+  esac
+}
+_reload_mark() { printf '%s/.reload-owed-%s' "$LIB_TEPNA" "$1"; }
+_reload_live() {   # is this kind's destination the live path?
+  case "$1" in
+    udev)     [ "$ETC_UDEV" = "$HOST_UDEV" ] ;;
+    networkd) [ "$ETC_NETWORKD" = "$HOST_NETWORKD" ] ;;
+    systemd)  [ "$ETC_SYSTEMD" = "$HOST_SYSTEMD" ] ;;
+  esac
+}
+put() {   # put <mode> <src> <dest>
+  local kind mark
+  kind="$(_kind_of "$3")"
+  if [ -n "$kind" ]; then
+    mark="$(_reload_mark "$kind")"
+    if ! { mkdir -p "$LIB_TEPNA" && : > "$mark"; } 2>/dev/null; then
+      echo "      ✗ cannot record the owed $kind reload at $mark — not installed (need root?)"
+      return 1
+    fi
+  fi
+  if install -D -m "$1" "$2" "$3"; then
+    echo "      installed"
+    installed=$((installed + 1))
+  else
+    echo "      ✗ install failed (need root?)"
+    return 1
+  fi
+}
+
+drift=0 reload_owed=0 managed=0 missing=0 installed=0 ambig=0 stale_etc=0 absent_src=0 not_inst=0
 printf '  %-38s %-10s %s\n' "file" "class" "state"
 while IFS='|' read -r rel dest cls mode; do
   [ -n "$rel" ] || continue
   mode="${mode:-0644}"
   src="$SRC/$rel"
   name="$(basename "$rel")"
+  if [ ! -f "$dest" ] && [ "$cls" = "OPTIONAL" ]; then
+    printf '  %-38s %-10s %s\n' "$name" "$cls" "– not used on this host"
+    continue
+  fi
   if [ ! -f "$src" ]; then
     printf '  %-38s %-10s %s\n' "$name" "$cls" "✗ MISSING FROM REPO"
     # Counted apart from the box-absent state below. `--install` reads this file, so an absent source
@@ -196,7 +251,7 @@ while IFS='|' read -r rel dest cls mode; do
     printf '  %-38s %-10s %s\n' "$name" "$cls" "✗ NOT INSTALLED  → $dest"
     missing=$((missing + 1)); not_inst=$((not_inst + 1)); drift=$((drift + 1))
     if [ "$INSTALL" = "1" ] && [ "$cls" = "MANAGED" ]; then
-      install -D -m "$mode" "$src" "$dest" && { echo "      installed"; installed=$((installed + 1)); }
+      put "$mode" "$src" "$dest"
     fi
     continue
   fi
@@ -207,18 +262,19 @@ while IFS='|' read -r rel dest cls mode; do
   # which on the real box read as "3 managed, 1 drifted" with EVERY ROW GREEN and nothing to point at.
   amb=""
   ambiguous "$rel" || { ambig=$((ambig + 1)); drift=$((drift + 1)); amb="  ⚠ ambiguous source"; }
-  if cmp -s "$src" "$dest"; then
+  have_mode="$(stat -Lc %a "$dest" 2>/dev/null)"
+  if cmp -s "$src" "$dest" && [ "$have_mode" != "${mode#0}" ]; then
+    # Right bytes, wrong mode: a helper with no execute bit breaks its sudoers grant and read as in sync.
+    printf '  %-38s %-10s %s\n' "$name" "$cls" "✗ WRONG MODE — ${have_mode:-unreadable}, must be ${mode#0}"
+    drift=$((drift + 1))
+    if [ "$INSTALL" = "1" ]; then put "$mode" "$src" "$dest"; fi
+  elif cmp -s "$src" "$dest"; then
     printf '  %-38s %-10s %s\n' "$name" "$cls" "✓ content in sync$amb"
   else
     printf '  %-38s %-10s %s\n' "$name" "$cls" "✗ STALE — /etc differs from the repo"
     drift=$((drift + 1))
     if [ "$INSTALL" = "1" ]; then
-      if install -D -m "$mode" "$src" "$dest"; then
-        echo "      installed"
-        installed=$((installed + 1))
-      else
-        echo "      ✗ install failed (need root?)"
-      fi
+      put "$mode" "$src" "$dest"
     fi
   fi
 done <<< "$MANIFEST"
@@ -234,6 +290,24 @@ while IFS='|' read -r old_dest by_rel; do
     stale_etc=$((stale_etc + 1)); drift=$((drift + 1))
   fi
 done <<< "$SUPERSEDED"
+
+# An owed reload counts as drift, because `--install` is what clears it.
+for kind in udev networkd systemd; do
+  _reload_live "$kind" && [ -e "$(_reload_mark "$kind")" ] || continue
+  if [ "$INSTALL" = "1" ]; then
+    case "$kind" in
+      udev)     udevadm control --reload-rules ;;
+      networkd) networkctl reload ;;
+      systemd)  systemctl daemon-reload ;;
+    esac
+    rc=$?
+    if [ "$rc" = 0 ] && rm -f "$(_reload_mark "$kind")"; then echo "  $kind reloaded"; continue; fi
+    echo "  ✗ $kind reload FAILED (exit $rc) — the files are on disk and not in effect"
+  else
+    echo "  ✗ $kind RELOAD OWED — an earlier install could not reload, so its files are not in effect"
+  fi
+  reload_owed=$((reload_owed + 1)); drift=$((drift + 1))
+done
 
 echo
 if [ "$INSTALL" = "1" ] && [ "$installed" -gt 0 ]; then
@@ -252,27 +326,12 @@ if [ "$INSTALL" = "1" ] && [ "$installed" -gt 0 ]; then
   #
   # A redirected install has no business touching host state. Each reload is gated on ITS OWN path so a
   # partial redirect cannot leak either.
-  if [ "$ETC_UDEV" = "/etc/udev/rules.d" ]; then
-    udevadm control --reload-rules 2>/dev/null && echo "  udev rules reloaded"
-  else
-    echo "  udev NOT reloaded — installed to $ETC_UDEV, not the host path"
-  fi
-  # networkd only re-reads .network files on reload, and reloading it does NOT disturb an established
-  # link — the wired uplink keeps its lease. Gated on the real host path for the same reason as the
-  # other two: a redirected install has no business touching host state.
-  if [ "$ETC_NETWORKD" = "/etc/systemd/network" ]; then
-    networkctl reload 2>/dev/null && echo "  networkd config reloaded"
-  else
-    echo "  networkd NOT reloaded — installed to $ETC_NETWORKD, not the host path"
-  fi
-  if [ "$ETC_SYSTEMD" = "/etc/systemd/system" ]; then
-    systemctl daemon-reload 2>/dev/null && echo "  systemd units reloaded"
-  else
-    echo "  systemd NOT reloaded — installed to $ETC_SYSTEMD, not the host path"
-  fi
+  _reload_live udev     || echo "  udev NOT reloaded — installed to $ETC_UDEV, not the host path"
+  _reload_live networkd || echo "  networkd NOT reloaded — installed to $ETC_NETWORKD, not the host path"
+  _reload_live systemd  || echo "  systemd NOT reloaded — installed to $ETC_SYSTEMD, not the host path"
   echo "  $installed file(s) installed — nothing restarted, so a running capture is untouched"
 fi
-echo "  $managed managed, $drift drifted$([ "$ambig" -gt 0 ] && echo ", $ambig AMBIGUOUS")$([ "$stale_etc" -gt 0 ] && echo ", $stale_etc SUPERSEDED")$([ "$absent_src" -gt 0 ] && echo ", $absent_src ABSENT FROM THE REPO — --install cannot fix those")"
+echo "  $managed managed, $drift drifted$([ "$ambig" -gt 0 ] && echo ", $ambig AMBIGUOUS")$([ "$stale_etc" -gt 0 ] && echo ", $stale_etc SUPERSEDED")$([ "$reload_owed" -gt 0 ] && echo ", $reload_owed RELOAD OWED")$([ "$absent_src" -gt 0 ] && echo ", $absent_src ABSENT FROM THE REPO — --install cannot fix those")"
 if [ "$JSON" = "1" ]; then
   # ⚠️ `drifted` INCLUDES `superseded` — line ~168 increments both, which is why a SUPERSEDED leftover
   # exits 1. `managedDrifted` is published separately because the two need OPPOSITE responses: a managed
@@ -288,8 +347,8 @@ if [ "$JSON" = "1" ]; then
   # same reason `managedDrifted + superseded == drifted` does above. A `managedDrifted` row that is
   # really an absent source is a red no `--install` clears, and the header's own rule applies: a red
   # that no action clears stops being read.
-  printf '{"managed":%d,"drifted":%d,"managedDrifted":%d,"superseded":%d,"ambiguous":%d,"missing":%d,"sourceAbsent":%d,"notInstalled":%d}\n' \
-    "$managed" "$drift" "$((drift - stale_etc))" "$stale_etc" "$ambig" "$missing" "$absent_src" "$not_inst" >&3
+  printf '{"managed":%d,"drifted":%d,"managedDrifted":%d,"superseded":%d,"ambiguous":%d,"missing":%d,"sourceAbsent":%d,"notInstalled":%d,"reloadOwed":%d}\n' \
+    "$managed" "$drift" "$((drift - stale_etc))" "$stale_etc" "$ambig" "$missing" "$absent_src" "$not_inst" "$reload_owed" >&3
 fi
 [ "$drift" -eq 0 ] || exit 1
 exit 0

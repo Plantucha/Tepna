@@ -134,6 +134,8 @@ DEFER_WARN_HOURS="${TEPNA_DEFER_WARN_HOURS:-24}"
 # see this debt: the install can fail on the tick that merges and restarts, and work on a later tick with
 # no code change. The daemon then kept its old unit settings and nothing said so. Present = owed.
 DAEMON_UNIT_FILE="${TEPNA_DAEMON_UNIT_FILE:-/etc/systemd/system/tepna-capture.service}"
+# Made by deploy/check-system-files.sh. While it is there, a restart would load the OLD unit again.
+RELOAD_OWED_MARK="${TEPNA_RELOAD_OWED_MARK:-/usr/local/lib/tepna/.reload-owed-systemd}"
 UNIT_OWED_MARK="${TEPNA_UNIT_OWED_MARK:-/srv/tepna/.tepna-update-unit-owed}"
 # A recording that has not been heard from in this long means the DAEMON is gone, not that the box is
 # idle — see the fail-safe in `recording_state`.
@@ -676,6 +678,8 @@ if [ -f "$REPO_DIR/capture-host/deploy/sync-apps.sh" ]; then
     say "served bundles differ from ${after:0:12} — syncing"
     bash "$REPO_DIR/capture-host/deploy/sync-apps.sh" || { warn "bundle sync FAILED — the served apps are now older than the code"; drifted=1; }
   fi
+else
+  warn "deploy/sync-apps.sh is absent from $REPO_DIR — the served apps were NOT checked"
 fi
 
 # --- 4 · /etc + root-helper drift: install it FROM GITHUB through the helper, else report it ----
@@ -705,6 +709,8 @@ if [ -f "$REPO_DIR/capture-host/deploy/check-system-files.sh" ]; then   # -f, no
       : > "$UNIT_OWED_MARK" 2>/dev/null || warn "could not record the owed unit restart at $UNIT_OWED_MARK"
     fi
   fi
+else
+  warn "deploy/check-system-files.sh is absent from $REPO_DIR — /etc and the root helpers were NOT checked"
 fi
 
 [ "$held_for_fold" = 1 ] || FULL_RUN=1
@@ -866,7 +872,10 @@ if [ "$restart_owed" = 1 ]; then
   [ -n "$fallback_note" ] && say "$fallback_note"
   [ "$delta_rc" != 0 ] && say "cannot establish what changed between ${running_sha:0:12} and ${after:0:12} — restarting rather than assuming nothing did"
 fi
-if [ "$unit_owed" = 1 ]; then
+if [ "$unit_owed" = 1 ] && [ -e "$RELOAD_OWED_MARK" ]; then
+  # Not this tick: systemd still holds the old unit. The full run above is red and tries the reload again.
+  [ "$MODE" = --pending-only ] || say "the restart for ${DAEMON_UNIT_FILE##*/} waits — systemd has not reloaded its units"
+elif [ "$unit_owed" = 1 ]; then
   say "restart OWED — ${DAEMON_UNIT_FILE##*/} changed on disk and the daemon still runs with the old unit settings"
   restart_owed=1
 fi
@@ -918,7 +927,7 @@ else
       # reports a failed restart as a failure, so this does not need to re-check and must not assume.
       "${SUDO[@]}" "$RESTART_SH" restart || die "restart FAILED — the box is now running NEW code on disk with the OLD process, which is the exact state this script exists to prevent"
       printf '%s\n' "$after" > "$DEPLOYED_MARK" 2>/dev/null || warn "could not record the deployed SHA at $DEPLOYED_MARK"
-      if [ -e "$UNIT_OWED_MARK" ]; then rm -f "$UNIT_OWED_MARK" 2>/dev/null || warn "could not clear the owed unit restart at $UNIT_OWED_MARK"; fi
+      if [ -e "$UNIT_OWED_MARK" ] && [ ! -e "$RELOAD_OWED_MARK" ]; then rm -f "$UNIT_OWED_MARK" 2>/dev/null || warn "could not clear the owed unit restart at $UNIT_OWED_MARK"; fi
       say "daemon restarted on ${after:0:12}"
       _defer_clear
       ;;
