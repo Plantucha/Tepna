@@ -3181,7 +3181,20 @@
           /* IR-2 (A6) — `recompute` now syncs the Export buttons, and the three export paths read
              `_hasRecs`, so both helpers join the slice. Without them the sliced `recompute` throws
              a ReferenceError that reads as a defect in this group. */
-          ['skewSilenceLines', 'skewAppliedLines', 'skewPairLines', 'skewRefusedLines', 'clockAlignmentLines', 'recompute', 'csvCell', 'csvDoc', 'exportFusion', 'exportCSV', '_hasRecs', '_syncExportButtons']
+          [
+            'skewSilenceLines',
+            'skewAppliedLines',
+            'skewPairLines',
+            'skewRefusedLines',
+            'clockAlignmentLines',
+            'recompute',
+            'csvCell',
+            'csvDoc',
+            'exportFusion',
+            'exportCSV',
+            '_hasRecs',
+            '_syncExportButtons'
+          ]
             .map(sl)
             .join('\n') +
           '\nreturn {recompute:recompute,skew:skewSilenceLines,csvCell:csvCell,exportFusion:exportFusion,exportCSV:exportCSV};'
@@ -30620,7 +30633,17 @@
       T.eq('control · two nodes with no delay fuse all 40 events', same.findings.length, 40);
       T.eq('control · …and state no pair', same.clockSkew.unattributed.length, 0);
 
-      var three = fuse([oxy(0), ecg(1800), mot(0)]);
+      /* A pairwise shift needs a rate that confirms it, so two nodes carry one heart rate on their own
+         clocks. The waves share no period, so one shift alone lines them up. */
+      var withHr = function (r, sec) {
+        var pts = [];
+        for (var m = 0; m < 400; m += 5) pts.push({ tMs: t0 + (m * 60 + sec) * 1000, bpm: +(60 + 6 * Math.sin(m / 17) + 3.6 * Math.sin(m / 41 + 1)).toFixed(2) });
+        r.series = { hr: { pts: pts, epochSec: 300, winSec: 300 } };
+        r.endMs = t0 + (400 * 60 + sec) * 1000;
+        return r;
+      };
+      T.eq('three nodes with no rate: nothing confirms the shift, so no node moves', moved(fuse([oxy(0), ecg(1800), mot(0)])), '');
+      var three = fuse([withHr(oxy(0), 0), withHr(ecg(1800), 1800), mot(0)]);
       T.eq('three nodes, one 30 min late: that node alone moves', moved(three), 'ECGDex:-1800:pairwise');
       T.eq('…all 40 events fuse', three.findings.length, 40);
       T.eq('…and no pair is left without a node', three.clockSkew.unattributed.length, 0);
@@ -30634,7 +30657,7 @@
       T.eq('a second record of one node is not a second partner: no node moves', moved(twice), '');
 
       var ends = base.slice(0, 14).concat(base.slice(-14));
-      var chain = fuse([oxy(0, ends), ecg(1800, base.slice(0, 14)), mot(1800, base.slice(-14))]);
+      var chain = fuse([withHr(oxy(0, ends), 0), withHr(ecg(1800, base.slice(0, 14)), 1800), mot(1800, base.slice(-14))]);
       T.eq('A-B and B-C agree, A-C has no coincidence: only B moves', moved(chain), 'OxyDex:1800:pairwise');
 
       var fit = fuse([oxy(0), cpap(1800)]);
@@ -30655,6 +30678,25 @@
         JSON.stringify([{ node: 'ECGDex', offsetSec: 1770, reason: 'pooled-fit-moved-another-node', movedNode: 'CPAPDex' }])
       );
       T.eq('control · nothing is held back when no pooled fit moves a node', three.clockSkew.notApplied.length, 0);
+      /* The veto refuses that pooled shift. The outranked finding must not leave `findings` with it. */
+      var withResp = function (r) {
+        var pts = [];
+        for (var m = 0; m < 400; m++) pts.push({ tMs: t0 + m * 60000, brpm: +(15 + 2 * Math.sin(m / 3) + 1.2 * Math.sin(m / 7.3 + 1)).toFixed(2) });
+        r.series = { resp: { pts: pts, epochSec: 60, winSec: 60 } };
+        r.endMs = t0 + 400 * 60000;
+        return r;
+      };
+      var vetoed = fuse([withResp(oxy(0)), mot(-10), ecg(-1800), withResp(cpap(-135))]);
+      T.eq(
+        'the breathing rate refuses the pooled shift, so no node moves',
+        moved(vetoed) + '|' + vetoed.clockSkew.refused.map((r) => r.node + ':' + r.reason).join(),
+        '|CPAPDex:breathing-rate-contradicts-the-shift'
+      );
+      T.eq(
+        '…and the outranked finding stays in the output, marked as not applied',
+        vetoed.clockSkew.findings.map((f) => f.node).join() + '|' + vetoed.clockSkew.notApplied.map((f) => f.node).join(),
+        'ECGDex|ECGDex'
+      );
 
       /* RULE 5: a readback of a node's own clock is a measurement and applies with one partner. */
       var rtc = fuse([oxy(0, null, { rtcOffsetS: 1800 }), ecg(1800)]);
@@ -30725,7 +30767,7 @@
       T.eq('a third node that agrees with neither: three pairs exist, one is skewed', aside.clockSkew.pairs.length + '|' + aside.clockSkew.pairs.filter((p) => p.skewed).length, '3|1');
       T.eq('…no node moves', moved(aside), '');
       T.eq('…and the skewed pair is stated', said(aside), 'OxyDex/ECGDex:1800:no-single-clock');
-      var named = fuse([oxy(0, loose), ecg(1800, loose), mot(0, loose)]);
+      var named = fuse([withHr(oxy(0, loose), 0), withHr(ecg(1800, loose), 1800), mot(0, loose)]);
       T.eq(
         'control · a finding that names a node of the pair explains the pair',
         named.clockSkew.pairs.filter((p) => p.skewed).length + '|' + moved(named) + '|' + said(named),
