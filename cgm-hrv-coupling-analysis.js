@@ -295,6 +295,9 @@
         }, 0) / a.length
       : 0;
   }
+  function has(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
   // pearson (with Fisher-z CI) + partial correlation single-sourced in analysis-stats.js
   // (TEST-COVERAGE-ANALYSIS 2026-07-15) — known-answer tested in dex-tests.js. Aliased so call
   // sites are untouched; behavior is identical.
@@ -317,9 +320,63 @@
       $('run').disabled = false;
       return;
     }
+    var hb = runBegin();
+    try {
+      await runLocked(resumeCk);
+    } catch (e) {
+      /* An error stops the run, and the page says so. Without this the status line kept its last
+         progress text, so a stopped run read as a slow one. */
+      setStatus('run stopped by an error: ' + (e && e.message ? e.message : String(e)), 'idle');
+    } finally {
+      runEnd(hb);
+    }
+  }
+  /* The start and the end of a run. `run` calls `runEnd` in a `finally`, so each way out of a run
+     (the worker boot stop, an error in a lane, an error in a figure, the normal end) stops the
+     heartbeat, gives the lock back and frees the run button. Before, an error left all three. */
+  function runBegin() {
     lockBeat();
-    var _hb = setInterval(lockBeat, 2000);
     $('run').disabled = true;
+    return setInterval(lockBeat, 2000);
+  }
+  function runEnd(hb) {
+    clearInterval(hb);
+    lockRelease();
+    $('run').disabled = false;
+    if ($('cancel')) $('cancel').style.display = 'none';
+  }
+  /* The seed list of a run is a function of the three inputs and of the generator. A checkpoint is
+     resumed only for the SAME list: it holds the hypo box and the seeds, and both are compared here.
+     Before, the test read the count alone, and the two lists of one count are different patients,
+     so a reload with the box set measured part of one list and part of the other. A checkpoint from
+     before these two fields has neither, so it is not resumed and the run starts again.
+     The refusal counts are a precondition too, never a default (CLAUDE.md §∅): a zero default would
+     resume a checkpoint that never counted and publish 0 refusals for it. */
+  function sameSeeds(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+  function resumable(resumeCk, want) {
+    return !!(
+      resumeCk &&
+      resumeCk.ver === want.ver &&
+      resumeCk.targetSubj === want.targetSubj &&
+      resumeCk.minNights === want.minNights &&
+      resumeCk.hypoEnrich === want.hypoEnrich &&
+      sameSeeds(resumeCk.seeds, want.seeds) &&
+      AnalysisStats.workLeft(resumeCk.work) > 0 &&
+      resumeCk.work.total === want.seeds.length &&
+      Array.isArray(resumeCk.ROWS) &&
+      Array.isArray(resumeCk.SUBJ) &&
+      typeof resumeCk.noctErrors === 'number' &&
+      resumeCk.noctSkipped != null &&
+      typeof resumeCk.noctSkipped === 'object' &&
+      resumeCk.cgmUnread != null &&
+      typeof resumeCk.cgmUnread === 'object'
+    );
+  }
+  async function runLocked(resumeCk) {
     CANCEL = false;
     if ($('cancel')) {
       $('cancel').style.display = '';
@@ -338,9 +395,6 @@
     });
     if (!rdy.length) {
       setStatus('worker boot failed', 'idle');
-      $('run').disabled = false;
-      clearInterval(_hb);
-      lockRelease();
       return;
     }
 
@@ -363,25 +417,7 @@
     var total = seeds.length;
 
     var savedWork = null;
-    if (
-      resumeCk &&
-      resumeCk.ver === ver &&
-      resumeCk.targetSubj === targetSubj &&
-      resumeCk.minNights === minNights &&
-      AnalysisStats.workLeft(resumeCk.work) > 0 &&
-      resumeCk.work.total === total &&
-      Array.isArray(resumeCk.ROWS) &&
-      Array.isArray(resumeCk.SUBJ) &&
-      typeof resumeCk.noctErrors === 'number' &&
-      resumeCk.noctSkipped != null &&
-      typeof resumeCk.noctSkipped === 'object' &&
-      resumeCk.cgmUnread != null &&
-      typeof resumeCk.cgmUnread === 'object'
-    ) {
-      /* The refusal count is a RESUME PRECONDITION, not a defaulted field. A checkpoint written
-         before this count existed carries the same `ver`, so a zero-default on that read would have
-         resumed it and published 0 refusals for a stretch that was never counted (CLAUDE.md §∅).
-         The guard above refuses such a checkpoint, and the run starts fresh from a real 0. */
+    if (resumable(resumeCk, { ver: ver, targetSubj: targetSubj, minNights: minNights, hypoEnrich: hypoEnrich, seeds: seeds })) {
       ROWS = resumeCk.ROWS;
       SUBJ = resumeCk.SUBJ;
       JOB_ERRORS = Array.isArray(resumeCk.jobErrors) ? resumeCk.jobErrors : [];
@@ -434,6 +470,11 @@
               NOCT_SKIPPED[x.skipped] = (NOCT_SKIPPED[x.skipped] || 0) + 1; // absence-ok: a tally of skipped nights starts at a legal zero
               return;
             }
+            if (!x) {
+              // an entry that is not there has no night number: count it under its own reason
+              NOCT_SKIPPED['entry-absent'] = (NOCT_SKIPPED['entry-absent'] || 0) + 1; // absence-ok: a tally of skipped nights starts at a legal zero
+              return;
+            }
             nocB[x.n] = x.score;
           });
           var unread = res.cgmUnread || {};
@@ -483,6 +524,8 @@
             ver: ver,
             targetSubj: targetSubj,
             minNights: minNights,
+            hypoEnrich: hypoEnrich,
+            seeds: seeds,
             work: work.state(),
             ROWS: ROWS,
             SUBJ: SUBJ,
@@ -494,9 +537,18 @@
           });
       }
     }
-    await Promise.all(rdy.map(lane));
-    clearInterval(_hb);
-    lockRelease();
+    /* One lane with an error stops the other lanes, and the run waits for them. A lane that kept
+       its patient after the lock was free would add rows to the next run. */
+    var laneErr = null;
+    await Promise.all(
+      rdy.map(function (rec) {
+        return lane(rec).catch(function (e) {
+          if (!laneErr) laneErr = e;
+          CANCEL = true;
+        });
+      })
+    );
+    if (laneErr) throw laneErr;
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
     else
@@ -504,6 +556,8 @@
         ver: ver,
         targetSubj: targetSubj,
         minNights: minNights,
+        hypoEnrich: hypoEnrich,
+        seeds: seeds,
         work: work.state(),
         ROWS: ROWS,
         SUBJ: SUBJ,
@@ -523,10 +577,29 @@
     try {
       updEta();
     } catch {}
+    showRun();
+  }
+  /* The end of a run shows THIS run. A run with no row has no analysis, so it removes the result of
+     the run before it: the cards, the table, the figures and the published object. Before, the page
+     kept the last result under the status line of the new run. */
+  function showRun() {
     if (ROWS.length) analyze();
-    $('run').disabled = false;
+    else clearResult();
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
       $(id).disabled = !ROWS.length;
+    });
+  }
+  function clearResult() {
+    RESULT = null;
+    try {
+      window.CGM_HRV_COUPLING = null;
+    } catch {}
+    ['headline', 'tblBody', 'scatterLeg', 'hypoLeg'].forEach(function (id) {
+      $(id).innerHTML = '';
+    });
+    ['scatter', 'driver', 'hypo'].forEach(function (id) {
+      var cv = $(id);
+      clearC(cv.getContext('2d'), cv.width, cv.height);
     });
   }
 
@@ -560,9 +633,17 @@
       winA = [],
       btwG = [],
       btwM = [],
-      winPatients = 0;
+      winPatients = 0,
+      winAbsent = 0;
+    /* ∅ A night whose glucose value is absent has no residual. The CGM-CV is null when the slice has
+       no SD, and `null - mean` is the mean with its sign turned: such a night stood in the within arm
+       as a CV of 0. It now leaves the arm, and `winAbsent` counts it. The pooled leg refuses by name
+       on the same nights (`value-absent`). */
     SUBJ.forEach(function (su) {
-      var ns = su.nights;
+      var ns = su.nights.filter(function (r) {
+        return has(r[yvar]);
+      });
+      winAbsent += su.nights.length - ns.length;
       if (ns.length < 2) return;
       winPatients++;
       var mg = mean(
@@ -609,7 +690,8 @@
       hypoFlagHit = 0,
       hypoRecallN = 0,
       hypoFlagN = 0,
-      hypoEligible = 0;
+      hypoEligible = 0,
+      cvAbsent = 0;
     SUBJ.forEach(function (su) {
       var hyp = su.nights.filter(function (r) {
         return r.gluc === 'hypo';
@@ -641,24 +723,28 @@
               })
             )
         );
-        dCv.push(
-          mean(
-            hyp.map(function (r) {
-              return r.gCV;
-            })
-          ) -
-            mean(
-              flat.map(function (r) {
-                return r.gCV;
-              })
-            )
-        );
+        /* ∅ The CV contrast takes the nights that have a CV, and it needs one on each side. A null
+           CV was a 0 in the mean of its arm; now it leaves the arm and `cvAbsent` counts it. The
+           rMSSD contrast above does not read the CV, so it keeps all the nights of the pair. */
+        var hypCv = hyp
+          .map(function (r) {
+            return r.gCV;
+          })
+          .filter(has);
+        var flatCv = flat
+          .map(function (r) {
+            return r.gCV;
+          })
+          .filter(has);
+        cvAbsent += hyp.length + flat.length - hypCv.length - flatCv.length;
+        if (hypCv.length && flatCv.length) dCv.push(mean(hypCv) - mean(flatCv));
       }
     });
     var hypoRecall = hypoRecallN ? hypoRecallHit / hypoRecallN : null;
     var hypoFlagRecall = hypoFlagN ? hypoFlagHit / hypoFlagN : null;
 
     // ── headline ──
+    var winNote = winAbsent ? ' · ' + winAbsent + ' night(s) with no value left out' : '';
     var cards = '';
     cards += hcard(
       '#3DE0D0',
@@ -668,7 +754,7 @@
          the pooled r, under its own name. */
       within ? fmtR(within.r) : '—',
       'within-patient rMSSD ↔ ' + (yvar === 'gCV' ? 'CGM-CV' : 'nocturnal glucose'),
-      within ? 'night-level, ' + within.n + ' nights of ' + winPatients + ' patients · pooled ' + (pooled ? fmtR(pooled.r) : '—') : '—'
+      within ? 'night-level, ' + within.n + ' nights of ' + winPatients + ' patients' + winNote + ' · pooled ' + (pooled ? fmtR(pooled.r) : '—') : '—'
     );
     cards += hcard('#58A6FF', partWin != null ? fmtR(partWin) : '—', 'same coupling, partialling out apnea burden', 'shared-driver test — collapse ⇒ AHI-mediated');
     cards += hcard(
@@ -705,6 +791,8 @@
       coupling: {
         pooled: r2obj(pooled),
         within: r2obj(within),
+        withinNightsExcluded: winAbsent,
+        withinExcludedReason: 'the night has no value of the chosen glucose variable',
         between: r2obj(between),
         within_partial_AHI: partWin != null ? +partWin.toFixed(3) : null,
         glucose_vs_AHI: r2obj(rgA),
@@ -724,6 +812,8 @@
         excludedReason: 'window-local detector read no finite CGM value on the slice',
         pairedPatients: dRm.length,
         medianDeltaRmssd: median(dRm),
+        pairedPatientsCV: dCv.length,
+        cvNightsExcluded: cvAbsent,
         medianDeltaCV: median(dCv)
       }
     };
@@ -785,6 +875,17 @@
   }
 
   // ════════ figures ════════
+  /* The largest (`sign` 1) or the smallest (`sign` -1) number in `a`; ∓Infinity when there is none.
+     A loop, never `Math.max.apply`: the engine puts each argument on the stack, so about 130,000
+     nights gave `RangeError`, and the page permits 100,000 patients with 3 to 12 nights each. */
+  function spanOf(a, sign) {
+    var m = -Infinity;
+    for (var i = 0; i < a.length; i++) {
+      var v = a[i];
+      if (typeof v === 'number' && v * sign > m) m = v * sign;
+    }
+    return m * sign;
+  }
   function clearC(ctx, w, h) {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#0f141b';
@@ -827,7 +928,10 @@
     clearC(ctx, w, h);
     var pts = [];
     SUBJ.forEach(function (su) {
-      var ns = su.nights;
+      // the same nights as the within arm of `analyze`: a night with no value has no residual
+      var ns = su.nights.filter(function (r) {
+        return has(r[yvar]);
+      });
       if (ns.length < 2) return;
       var mg = mean(
           ns.map(function (r) {
@@ -855,8 +959,8 @@
       ys = pts.map(function (p) {
         return p.y;
       });
-    var xmax = Math.max(1, Math.max.apply(null, xs.map(Math.abs))) * 1.08;
-    var ymax = Math.max(1, Math.max.apply(null, ys.map(Math.abs))) * 1.08;
+    var xmax = Math.max(1, -spanOf(xs, -1), spanOf(xs, 1)) * 1.08;
+    var ymax = Math.max(1, -spanOf(ys, -1), spanOf(ys, 1)) * 1.08;
     var X = function (v) {
       return P + ((w - P - 16) * (v + xmax)) / (2 * xmax);
     };
@@ -1043,9 +1147,9 @@
       ys = pts.map(function (p) {
         return p.y;
       });
-    var xmax = Math.max.apply(null, xs) * 1.05,
-      ymin = Math.min.apply(null, ys),
-      ymax = Math.max.apply(null, ys);
+    var xmax = spanOf(xs, 1) * 1.05,
+      ymin = spanOf(ys, -1),
+      ymax = spanOf(ys, 1);
     var ylo = ymin - (ymax - ymin) * 0.08,
       yhi = ymax + (ymax - ymin) * 0.08;
     var X = function (v) {
@@ -1207,6 +1311,8 @@
         }
         if ($('nSubj')) $('nSubj').value = ck.targetSubj;
         if ($('minN')) $('minN').value = ck.minNights;
+        // the box changes the seed list, so the resume puts it back; a reload gives a clear box
+        if ($('hypoEnrich') && typeof ck.hypoEnrich === 'boolean') $('hypoEnrich').checked = ck.hypoEnrich;
         setStatus('resuming previous run ' + (ck.work.total - AnalysisStats.workLeft(ck.work)) + '…', 'run');
         run(ck);
       } catch {}
