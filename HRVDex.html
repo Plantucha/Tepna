@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2363410114f8" data-compute-hash="fffc0ac3988c">
+<html lang="en" data-manifest-hash="81837d4b5129" data-compute-hash="c8d6e236e7ae">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5Uavd2OhKuGJUlJVm4AyrmUh9HMD6bquk/wHjpbfLds=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0FTYmvEvBHm25oAY+ysuI6+nHLnZG7BWE60r93j4aM=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H4ReggFPp+cC8veC62xHwi9aWA23mAWgwwZhNJR4+DA=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OkJ3JPoTKf5np3g0X6mi62o/7tYXIESqr7rktaxsbec=' 'sha256-TOzUXI0r2n706iiQE1o3sxu/JoUoe6w1Mv3WwxVKDrw=' 'sha256-U+0uhuiq8eGdCMYq40Xrq8Yi/xfrMsPUjV9UrWpxgyo=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jYqIrYTlWehXSwm4dTVO736loA3rXDq3dJrnwmk7OOA=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mh4L9A8DA7aVL6MnyBYzvmCuN9YDSQJ+4ljBLmbjfxg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1HNqlg+XhNN8DSmNsxv43xvDpAgIrdtSkV55DjDlkek=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6+PmLCj2V9/vIcsiWISx84nnIsgdV/olSeTtf/mUQkU=' 'sha256-65xdITtMFWsmtpyiPIlXBrGNzjG4QYqqHGbyU7m0mU8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0FTYmvEvBHm25oAY+ysuI6+nHLnZG7BWE60r93j4aM=' 'sha256-DfeniA3mhVdowjSsE/lb5Jk25lZOSQmXUz0qcK9yl/4=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-KLkRndtBwpYoNYdxvftIMMfTXE2vcnvhJzw9977boZA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jYqIrYTlWehXSwm4dTVO736loA3rXDq3dJrnwmk7OOA=' 'sha256-kVVIi0OHxm+zq3J1R7NoV1YLlhDrnHxpc/9jWPBIUmI=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v4.0.0</title>
@@ -3283,6 +3283,7 @@ body.light #heroTop .proj-card .proj-waterfall {
 .readiness-zone-chip.ok   { background: rgba(45,212,191,.10);  color: var(--status-ok);      border: 1px solid rgba(45,212,191,.2); }
 .readiness-zone-chip.warn { background: rgba(245,158,11,.08);  color: var(--status-caution); border: 1px solid rgba(245,158,11,.2); }
 .readiness-zone-chip.bad  { background: rgba(248,113,113,.08); color: var(--status-concern); border: 1px solid rgba(248,113,113,.2); }
+.readiness-zone-chip.neutral { background: rgba(148,163,184,.08); color: var(--text); border: 1px solid rgba(148,163,184,.2); }
 
 /* Sidebar readiness badge — mirrors the hero score in the rail (OxyDex parity) */
 .sidebar-readiness-badge {
@@ -3912,12 +3913,12 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>Toichi CVI (Cardiac Vagal Index)</h4>
-        <p>log₁₀(rMSSD<sub>ms</sub> × MeanRR<sub>ms</sub>) — orthogonal to CSI; higher = more vagal tone. Thresholds: &gt;4.4 good · 4.1–4.4 moderate · &lt;4.1 suppressed</p>
+        <p>log₁₀(16 × SD1 × SD2), SD1 and SD2 in ms — the area of the Poincaré ellipse; higher = more vagal tone. No published band, so read it against your own baseline</p>
         <canvas id="ch_cvi"></canvas>
       </div>
       <div class="chart-card">
         <h4>Toichi CSI (Cardiac Sympathetic Index)</h4>
-        <p>MxDMn / MeanRR_s — independent sympathetic index; higher = more sympathetic drive</p>
+        <p>SD2 ÷ SD1 — the shape of the same Poincaré ellipse; higher = more sympathetic drive. No published band, so read it against your own baseline</p>
         <canvas id="ch_csi"></canvas>
       </div>
       <div class="chart-card">
@@ -4051,6 +4052,7 @@ body.light .topbar::after{ opacity:.25; }
       <div class="chart-card" data-cat="freq">
         <h4>Correlation Explorer</h4>
         <p>Pick any two metrics to see how they move together. <span id="corrStats" class="pattern-stat">—</span></p>
+        <p id="corrSameNumber">rMSSD, ln(rMSSD) and SD1 are one number in three forms, and so are CVI and CAI in two. LF/HF and HFnu are almost one number, and the relation is inverse. A pair of them gives a strong <em>r</em> on any data.</p>
         <div class="pattern-controls">
           <label for="corrX">X</label>
           <select id="corrX" data-act-change="renderScatterExplorer"></select>
@@ -4074,6 +4076,7 @@ body.light .topbar::after{ opacity:.25; }
     <div style="background:var(--surface2);border:1px solid rgba(34,211,238,0.3);border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:12px;line-height:1.8;color:var(--text2)">
       Pearson <em>r</em> across core metrics over the selected range.
       <strong style="color:var(--teal)">Teal</strong> = move together · <strong style="color:var(--red)">red</strong> = inverse relationship · deeper colour = stronger. Hover any cell for the exact value and for the pair count <em>n</em> behind it — a cell computed over few surviving pairs is a weaker claim.
+      <br><span id="corrSharedInputs"><strong>Shared inputs:</strong> HRVDex computes CVI and CSI from rMSSD and SDNN, ANS Load from Stress and Energy (with the SNS and PSNS scores), and VO₂max (HRV-adj) from Resting HR and rMSSD. A correlation inside one of these sets is partly arithmetic. It is not separate evidence about the body.</span>
     </div>
     <div class="chart-card">
       <div id="corrHeatmap" class="heatmap-wrap"></div>
@@ -4676,6 +4679,25 @@ body.light .topbar::after{ opacity:.25; }
         ctx.closePath();
         ctx.fillStyle = d.backgroundColor || 'rgba(120,120,120,0.1)';
         ctx.fill();
+      } else if (d.fill === true && Array.isArray(d.backgroundColor)) {
+        /* ONE COLOUR PER POINT (board #19161). A canvas ignores a `fillStyle` that is not one colour
+           and keeps the last one, so a list painted the whole area in the tick colour. Each point
+           fills its own cell in its own colour, from the midpoint before it to the midpoint after
+           it. An absent point has no cell, and a cell beside an absent point stays level. */
+        for (var c = 0; c < p.length; c++) {
+          if (!p[c]) continue;
+          var xl = c > 0 ? (xAt(c - 1) + p[c].x) / 2 : p[c].x,
+            xr = c < p.length - 1 ? (p[c].x + xAt(c + 1)) / 2 : p[c].x;
+          ctx.beginPath();
+          ctx.moveTo(xl, Y + H);
+          ctx.lineTo(xl, p[c - 1] ? (p[c - 1].y + p[c].y) / 2 : p[c].y);
+          ctx.lineTo(p[c].x, p[c].y);
+          ctx.lineTo(xr, p[c + 1] ? (p[c].y + p[c + 1].y) / 2 : p[c].y);
+          ctx.lineTo(xr, Y + H);
+          ctx.closePath();
+          ctx.fillStyle = at(d.backgroundColor, c, 'rgba(120,120,120,0.1)');
+          ctx.fill();
+        }
       } else if (d.fill === true) {
         ctx.beginPath();
         var s2 = false,
@@ -9407,11 +9429,12 @@ body.light .topbar::after{ opacity:.25; }
    Evidence (brief §3):
      validated    : established HRV — rMSSD, SDNN, LF/HF, HF n.u., SD1/SD2, Baevsky SI,
                     Toichi CVI/CSI
-     emerging     : nonlinear / surrogate — DFA α1 proxy, spectral entropy, SDNN z,
+     emerging     : nonlinear / surrogate — spectral entropy, SDNN z,
                     HRV momentum, vagal efficiency, CAI
      experimental : composite scores — HRV/Stress/Energy/Coherence, ANS load, recovery
                     index/debt, EFC, ABS, restoration index, PTI, overtraining risk
-     heuristic    : population projections — VO₂ estimates (ANS age + BP proxies
+     heuristic    : DFA α1 proxy (1 − 0.5 × SD1/SD2, no published formula);
+                    population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
    Load AFTER metric-registry.js, BEFORE hrvdex-render.js.
    ════════════════════════════════════════════════════════════════════════ */
@@ -9505,8 +9528,8 @@ body.light .topbar::after{ opacity:.25; }
       unit: '',
       goodDirection: 'up',
       depth: 'research',
-      evidence: 'emerging',
-      cite: 'DFA short-term scaling proxy — device/length-dependent'
+      evidence: 'heuristic',
+      cite: '1 − 0.5 × SD1/SD2 — no published formula, not a DFA exponent'
     },
     spectralEnt: { label: 'Spectral Ent', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'Spectral entropy — regulatory complexity' },
     sdnnZ: { label: 'SDNN Z-score', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs the 7 days before the reading' },
@@ -12925,6 +12948,16 @@ body.light .topbar::after{ opacity:.25; }
   function intervalOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
   }
+  /* ∅ JAY-HRV-2 — A NEGATIVE SDNN, rMSSD OR SCORE IS NOT A READING. A dispersion is a root of squares
+     and the vendor score starts at 0, so nothing below 0 can be measured. A row of −45 printed an
+     SD1/SD2 of −0.258 and a VEI of −0.74. A `0` stays: a dispersion of 0 ms is reachable, and the
+     render decides what it prints. pNN50, MxDMn and AMo50 are two shares and a range, so they read
+     through the same rule: a pNN50 of −20 gave a d_nn50 of −60 at 60 bpm. Mode
+     and the band powers too: a VLF of −1000 in a total of 3000 gave a VLF share of −33.3 % and
+     halved HF n.u. and LF n.u. */
+  function notNegativeOrNull(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+  }
   /* First PRESENT alias wins; absent everywhere ⇒ null (never a real-looking 0). The `a || b || 0`
    idiom this replaces conflated three different things — "not in this file", "blank cell", and "the
    vendor really scored 0" — and stored the last one for all three. DEEP-AUDIT-FOLLOWUPS §B3. */
@@ -13102,16 +13135,16 @@ body.light .topbar::after{ opacity:.25; }
       // partial Welltory row never fabricates a 0 that would pollute a rolling baseline (Finding 1).
       r._hr = rateOrNull(numOrNull(r['Measurement HR'] || r['HR'])); // §∅ — see rateOrNull: 0 bpm is absence
       r._meanRR = intervalOrNull(numOrNull(r['Mean RR'])); // §∅ — see intervalOrNull: 0 ms is absence
-      r._sdnn = numOrNull(r['SDNN']);
-      r._rmssd = numOrNull(r['rMSSD']);
-      r._mxdmn = numOrNull(r['MxDMn']);
-      r._pnn50 = numOrNull(r['pNN50']);
-      r._amo50 = numOrNull(r['AMo50']);
-      r._mode = numOrNull(r['Mode'] || r['Mode RR']);
-      r._totalPow = numOrNull(r['Total power'] || r['Total Power']);
-      r._hf = numOrNull(r['HF']);
-      r._lf = numOrNull(r['LF']);
-      r._vlf = numOrNull(r['VLF']);
+      r._sdnn = notNegativeOrNull(numOrNull(r['SDNN'])); // §∅ — see notNegativeOrNull
+      r._rmssd = notNegativeOrNull(numOrNull(r['rMSSD']));
+      r._mxdmn = notNegativeOrNull(numOrNull(r['MxDMn']));
+      r._pnn50 = notNegativeOrNull(numOrNull(r['pNN50']));
+      r._amo50 = notNegativeOrNull(numOrNull(r['AMo50']));
+      r._mode = notNegativeOrNull(numOrNull(r['Mode'] || r['Mode RR']));
+      r._totalPow = notNegativeOrNull(numOrNull(r['Total power'] || r['Total Power']));
+      r._hf = notNegativeOrNull(numOrNull(r['HF']));
+      r._lf = notNegativeOrNull(numOrNull(r['LF']));
+      r._vlf = notNegativeOrNull(numOrNull(r['VLF']));
       // SUBJECTIVE Welltory black-box columns KEEP ||0: computeDerived's _hasSubj gate relies on the
       // six moving as an all-or-none 0-seed group (WELLTORY-COMPOSITES quarantine); migrating them to
       // null is a separate decision. _hrv = Welltory's proprietary black-box HRV Score (not transparent).
@@ -13131,7 +13164,7 @@ body.light .topbar::after{ opacity:.25; }
       // DEEP-AUDIT §21 — `||0` turned an ABSENT vendor score into a real-looking 0, which the hero
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
-      r._hrv = numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']);
+      r._hrv = notNegativeOrNull(numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']));
       /* A PULSEDEX ROW IN A WELLTORY LOG (Tern #19940). PulseDex appends its own line to the user's log.
          Until 2026-12-22 it wrote its score and stress in the vendor's columns, and an old log still holds
          them. PulseDex alone fills `Recording mode` and
@@ -13398,6 +13431,17 @@ body.light .topbar::after{ opacity:.25; }
        Every producer now meets one rule here, where each row is rebuilt. */
     r._hr = rateOrNull(r._hr);
     r._meanRR = intervalOrNull(r._meanRR);
+    r._sdnn = notNegativeOrNull(r._sdnn);
+    r._rmssd = notNegativeOrNull(r._rmssd);
+    r._hrv = notNegativeOrNull(r._hrv);
+    r._mxdmn = notNegativeOrNull(r._mxdmn);
+    r._pnn50 = notNegativeOrNull(r._pnn50);
+    r._amo50 = notNegativeOrNull(r._amo50);
+    r._mode = notNegativeOrNull(r._mode);
+    r._totalPow = notNegativeOrNull(r._totalPow);
+    r._hf = notNegativeOrNull(r._hf);
+    r._lf = notNegativeOrNull(r._lf);
+    r._vlf = notNegativeOrNull(r._vlf);
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -13452,6 +13496,13 @@ body.light .topbar::after{ opacity:.25; }
     if (res.failed) return ' · ⚠ NOT saved to this browser (storage full or disabled) — kept for this session only.';
     return ' · ⚠ saved history capped to the most recent ' + res.capped + ' of ' + res.total + ' — browser storage is full; the full table is kept for this session only.';
   }
+  /* ∅ JAY-HRV-1 — the import line named the rows that it added and not the rows that it lost, so a
+     file of 30 rows read as a clean file of 20. The count is the rider of THIS contribution. A null
+     or a foreign rider is an unknown count, and the line says so instead of staying silent. */
+  function _dropNote(rider) {
+    if (!rider || typeof rider.total !== 'number') return ' · drop count unknown for this session';
+    return rider.total > 0 ? ' · ' + rider.total + ' row' + (rider.total === 1 ? '' : 's') + ' the reader could not use' : '';
+  }
   function restoreHRVRows() {
     let seeds = null;
     try {
@@ -13501,7 +13552,7 @@ body.light .topbar::after{ opacity:.25; }
     } else columnsAcc = null;
     const { added, dup, replaced } = _hrvMergeRows(allRows, newRows);
     if (!allRows.length) {
-      _ui.setStatus('⚠ No valid measurements found in that file.');
+      _ui.setStatus('⚠ No valid measurements found in that file.' + (_rider && _rider.total > 0 ? _dropNote(_rider) : ''));
       return;
     }
     allRows.sort((a, b) => a._tMs - b._tMs);
@@ -13519,11 +13570,11 @@ body.light .topbar::after{ opacity:.25; }
       // "✅ Added N measurements" and the user believed their history was saved.
       const note = (replaced ? ' ' + replaced + ' stored PulseDex row(s) lost the score that HRVDex does not take from a node.' : '') + _persistNote(_persisted);
       if (opts.restored) {
-        _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + note);
+        _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + _dropNote(_rider) + note);
       } else {
         const _cols = _colRider && _colRider.columns ? Object.keys(_colRider.columns) : [];
         const skip = (dup ? ' · ' + dup + ' duplicate' + (dup === 1 ? '' : 's') + ' skipped' : '') + (_cols.length ? ' · no column for ' + _cols.join(', ') : '');
-        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + ' — ' + allRows.length + ' total · ' + span + note);
+        _ui.setStatus('✅ Added ' + added + ' measurement' + (added === 1 ? '' : 's') + skip + _dropNote(_rider) + ' — ' + allRows.length + ' total · ' + span + note);
       }
     }
     /* A shell that lacks one of these panels skips that panel. An unguarded `.style` on a null
@@ -13614,8 +13665,8 @@ body.light .topbar::after{ opacity:.25; }
      existing gate reads identically; the difference is that an absent value is now stored as absent. */
     const n = (v) => (typeof v === 'number' && isFinite(v) ? v : null);
     // Prefer whole-record SDNN/RMSSD for cross-node comparability (ECGDex's own guidance).
-    const sdnn = n(tm.wholeRecordSDNN != null ? tm.wholeRecordSDNN : tm.sdnn);
-    const rmssd = n(tm.wholeRecordRMSSD != null ? tm.wholeRecordRMSSD : tm.rmssd);
+    const sdnn = notNegativeOrNull(n(tm.wholeRecordSDNN != null ? tm.wholeRecordSDNN : tm.sdnn));
+    const rmssd = notNegativeOrNull(n(tm.wholeRecordRMSSD != null ? tm.wholeRecordRMSSD : tm.rmssd));
     // SPAN — how much of the circadian curve this row actually covers. Emitters differ in what they
     // publish, so read the strongest available evidence and fall through; NEVER guess. Absent ⇒ null,
     // which _hrvIsAllNight reads as "not provably all-night" (i.e. keep spot-sample treatment).
@@ -13669,7 +13720,7 @@ body.light .topbar::after{ opacity:.25; }
        states a short record (`recording.longRecording === false`), where its display values ARE
        whole-record. An unstated length is not a short record. */
     const usesWholeRmssd = tm.wholeRecordRMSSD != null;
-    const upPnn50 = n(tm.pnn50);
+    const upPnn50 = notNegativeOrNull(n(tm.pnn50));
     const pnn50Mixed = upPnn50 != null && usesWholeRmssd && rec.longRecording !== false;
     /* ∅ — THE ARTEFACT SHARE TRAVELS AS AN ANNOTATION (B2). `quality.analyzablePct` is the share of
        the record the upstream's artefact gate kept. Reduced coverage annotates (owner ruling
@@ -13688,14 +13739,14 @@ body.light .topbar::after{ opacity:.25; }
       _meanRR: intervalOrNull(n(tm.meanRR)), // §∅ — see intervalOrNull: an upstream 0 ms is absence
       _sdnn: sdnn,
       _rmssd: rmssd,
-      _mxdmn: n(tm.mxDMn),
+      _mxdmn: notNegativeOrNull(n(tm.mxDMn)),
       _pnn50: pnn50Mixed ? null : upPnn50,
-      _amo50: n(tm.amo50),
-      _mode: n(tm.mode),
-      _totalPow: n(fq.totalPower),
-      _hf: n(fq.hf),
-      _lf: n(fq.lf),
-      _vlf: n(fq.vlf),
+      _amo50: notNegativeOrNull(n(tm.amo50)),
+      _mode: notNegativeOrNull(n(tm.mode)),
+      _totalPow: notNegativeOrNull(n(fq.totalPower)),
+      _hf: notNegativeOrNull(n(fq.hf)),
+      _lf: notNegativeOrNull(n(fq.lf)),
+      _vlf: notNegativeOrNull(n(fq.vlf)),
       // Welltory-app-only subjective scores have no ECG equivalent — they are ABSENT here, not zero (§B2).
       _stress: null,
       _energy: null,
@@ -13867,21 +13918,21 @@ body.light .topbar::after{ opacity:.25; }
         if (_baev.refused) r._siRefused = _baev.refused;
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
-        r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by CSI
+        r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by d_mxdmn_meanrr
       } else {
         r.d_si = r._amo50 && r._mode && r._mxdmn ? r._amo50 / (2 * r._mode * r._mxdmn) : NaN;
         r.d_si_ms = false;
         r.d_si_flagged = false;
         r._baevskyS = null;
       }
-      // MxDMn/MeanRR is the SAME quantity as d_csi below, and like it MUST divide the guard-normalized
+      // MxDMn/MeanRR MUST divide the guard-normalized
       // (seconds) MxDMn by meanRR in seconds. Reading raw _mxdmn (SECONDS in a Welltory export) against raw
       // _meanRR (ms) made this ratio 1000× LOW — the un-guarded sibling of the very mixed-unit trap
-      // DexUnits.guardBaevsky exists for (DEEP-AUDIT-2026-07-11 §4). Same operands as d_csi; do not re-fork.
+      // DexUnits.guardBaevsky exists for (DEEP-AUDIT-2026-07-11 §4). Do not re-fork.
       // The raw fallback is for a realm with no guard only: a guard that refused the MxDMn unit leaves it absent.
       var _mxdmnS0 = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
       // MeanRR routed through the SAME DexUnits.asSecondsRR detector the guard uses for Mode/MxDMn — so a
-      // vendor exporting MeanRR in SECONDS no longer mis-scales this ratio (and d_csi below) by ~10³× via
+      // vendor exporting MeanRR in SECONDS no longer mis-scales this ratio by ~10³× via
       // the old hard /1000. The adaptive detector leaves a real-ms MeanRR at ms→s (the mixed-convention
       // ingest path stays correct) and normalizes a real-seconds MeanRR — one detector, both operands
       // unit-safe. Falls back to the hard /1000 ONLY if quantity.js isn't loaded (DexUnits is canonical).
@@ -13942,33 +13993,24 @@ body.light .topbar::after{ opacity:.25; }
       // on a MeanRR-in-seconds vendor export; latent while both real ingest paths carried MeanRR in ms).
       const _mrrQ = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsRR ? DexUnits.asSecondsRR(r._meanRR) : null;
       const meanRR_s = _mrrQ ? _mrrQ.valueS : r._meanRR / 1000;
-      /* Toichi CVI: log10(rMSSD_ms × MeanRR_ms) — typical resting 3.5–4.5, and the render colour rule
-         (>4.4 good / >4.1 warn / else bad) is calibrated to that ms×ms band.
-         §2.1 — this read `_meanRR` RAW while its neighbours two lines up and down read it through the
-         asSecondsRR guard: SAME loop, SAME field, SAME row. On a MeanRR-in-seconds vendor row the KPI
-         went 4.58 → 1.58 and painted a red "bad" cardiac-vagal verdict while every guarded neighbour
-         stayed exactly invariant. DEEP-AUDIT-2026-07-22's REFUTED row dismissed this as "internally
-         consistent (both operands from the same vendor)" — ratio-cancellation reasoning, which does
-         NOT hold for a LOG OF A PRODUCT: log10(a_s·b_s) = log10(a_ms·b_ms) − 6. Compute in ONE
-         declared unit (seconds, via the same detector) and restate into the published ms×ms band.
-         F5 (DEEP-AUDIT-VI): rMSSD is a DISPERSION, not an RR interval — through the RR guard a
-         clinically real rMSSD < 10 ms read as SECONDS, inflated CVI by +3 log units, and rendered
-         severe-low-HRV green (8 ms, meanRR 880 → 6.85 'good'; truth 3.85 'bad'). It rides the
-         dispersion guard now, and the flag is SURFACED (d_cvi_flagged mirrors d_si_flagged) — under
-         the dispersion band it finally carries signal, where the RR band flagged every correct
-         value and taught call sites to discard it. */
-      const _rmsQ = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsDispersion ? DexUnits.asSecondsDispersion(r._rmssd) : null;
-      const rmssd_s = _rmsQ ? _rmsQ.valueS : r._rmssd / 1000;
-      r.d_cvi = rmssd_s > 0 && meanRR_s > 0 ? Math.log10(rmssd_s * meanRR_s) + 6 : NaN;
-      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_mrrQ && _mrrQ.flagged));
-      // CSI: MxDMn in SECONDS / meanRR in seconds. Uses the SAME guard-normalized MxDMn as d_si
-      // (was a hard "assumes seconds" → ~10³× mis-scale on a ms-unit file; -III §1). meanRR_s already
-      // converts meanRR ms→s above, so both operands are seconds; do NOT re-fork the threshold.
-      // F5: guardBaevsky now reads MxDMn through the dispersion guard (it is one), so a real
-      // MxDMn < 10 ms no longer arrives here 1000× large; the guard's verdict is surfaced.
-      var _mxdmnS = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
-      r.d_csi = meanRR_s > 0 && _mxdmnS != null ? _mxdmnS / meanRR_s : NaN;
-      r.d_csi_flagged = !!(r.d_si_flagged || (_mrrQ && _mrrQ.flagged));
+      /* Toichi 1997, from the Poincaré ellipse: L = 4 × SD2 and T = 4 × SD1. CVI = log10(L × T) with the
+         axes in ms, and CSI = L / T. Until 2026-12-22 the two columns held log10(rMSSD × MeanRR) and
+         MxDMn / MeanRR under these names. Two rows with one ellipse and two heart rates then read two
+         different values, and the long axis moved neither (board #19172). The MxDMn / MeanRR ratio keeps
+         its own column, `d_mxdmn_meanrr`.
+         UNITS: CSI is a ratio, so it has none. CVI is a log of a product, so a file in seconds would read
+         6 lower. rMSSD and SDNN each go through the dispersion guard, and a row whose two operands arrive
+         in different units has no ellipse, so both columns are absent. An absent or zero axis gives an
+         absent index. The guard verdict travels beside each value. */
+      const _dispQ = (v) => (typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsDispersion ? DexUnits.asSecondsDispersion(v) : { valueS: v / 1000, assumedMs: true, flagged: false });
+      const _rmsQ = _dispQ(r._rmssd);
+      const _sdnQ = _dispQ(r._sdnn);
+      const _ellipse = r.d_sd1 > 0 && r.d_sd2 > 0 && !!_rmsQ && !!_sdnQ && _rmsQ.assumedMs === _sdnQ.assumedMs;
+      const _toMs = _ellipse && !_rmsQ.assumedMs ? 1000 : 1;
+      r.d_cvi = _ellipse ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
+      r.d_csi = _ellipse ? r.d_sd2 / r.d_sd1 : NaN;
+      // One verdict for the pair: the CVI and the CSI read the same two operands.
+      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged));
 
       // ── Autonomic Balance Score ──
       r.d_abs = _all(r._sns, r._psns) && r._sns + r._psns > 0 ? (r._psns - r._sns) / (r._psns + r._sns) : NaN;
@@ -14219,6 +14261,17 @@ body.light .topbar::after{ opacity:.25; }
       const meanBaseRmssd = mean(rmssdBase);
       r.d_ari_n = rmssdBase.length ? rmssdBase.length : null;
       r.d_ari = r._rmssd > 0 && meanBaseRmssd > 0 && rmssdBase.length >= 3 ? r._rmssd / meanBaseRmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
+      /* THE ALERT LINE READS THE PERSON'S OWN SPREAD (row 2026-12-23-hrvdex-recovery-index-line-fires-on-stable-days).
+         The fixed 0.85 line alone fired on about 25 % of unchanged days at a day-to-day spread of 20 %,
+         and the 1.1 line on about 30 %. A line now needs BOTH the size limit and a one-sided prediction
+         line from the baseline days: ln(today) − mean ln(base) beyond t(0.05, n−1) · SD ln(base) · √(1 + 1/n).
+         On made-up independent days that holds a false line near 0.05 at each n and spread; with days
+         that depend on the day before it can be higher (Tern, board #22377), so no surface states a rate.
+         A baseline SD of 0 gives a prediction width of 0, and the size limit alone decides.
+         `d_ari_line` is 'low', 'high' or null; null when `d_ari` is absent. `d_ari_lnsd` is NaN then too. */
+      const lnBase = rmssdBase.map((v) => Math.log(v));
+      r.d_ari_lnsd = Number.isFinite(r.d_ari) ? std(lnBase) : NaN;
+      r.d_ari_line = _ariLine(r.d_ari, Number.isFinite(r.d_ari) ? Math.log(r._rmssd) - mean(lnBase) : NaN, r.d_ari_lnsd, rmssdBase.length);
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
          owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
@@ -14281,7 +14334,11 @@ body.light .topbar::after{ opacity:.25; }
       if (lnrmssd14.length >= 5) {
         const dates14 = rmssdRows14.map((x) => x._tMs / 86400000);
         r.d_hrv_momentum = linRegSlope(dates14, lnrmssd14);
-      } else r.d_hrv_momentum = NaN;
+        r.d_hrv_momentum_dir = slopeDirection(dates14, lnrmssd14);
+      } else {
+        r.d_hrv_momentum = NaN;
+        r.d_hrv_momentum_dir = null;
+      }
       // HQ-1 (238 S2) — the count of measured rMSSD days behind the slope, null when the window holds none
       r.d_hrv_momentum_n = lnrmssd14.length ? lnrmssd14.length : null;
 
@@ -14302,6 +14359,19 @@ body.light .topbar::after{ opacity:.25; }
   }
 
   /* ===== STATS HELPERS ===== */
+  /* One-sided Student t at alpha 0.05, by degrees of freedom. The baseline holds 3 to 7 days, so df is
+     2 to 6; a df outside the table returns null and the caller draws no line. */
+  const ARI_T05 = { 2: 2.92, 3: 2.353, 4: 2.132, 5: 2.015, 6: 1.943 };
+  /* The Recovery Index alert line: 'low', 'high' or null. `ari` is d_ari, `dLn` is ln(today) minus the
+     mean ln of the baseline, `sdLn` the SD of that ln baseline, `n` its day count. */
+  function _ariLine(ari, dLn, sdLn, n) {
+    const t = ARI_T05[n - 1];
+    if (!Number.isFinite(ari) || !Number.isFinite(dLn) || !Number.isFinite(sdLn) || t == null) return null;
+    const k = t * sdLn * Math.sqrt(1 + 1 / n);
+    if (ari < 0.85 && dLn < -k) return 'low';
+    if (ari > 1.1 && dLn > k) return 'high';
+    return null;
+  }
   function mean(arr) {
     return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : NaN;
   }
@@ -14333,6 +14403,26 @@ body.light .topbar::after{ opacity:.25; }
       dy += (y[i] - my) ** 2;
     }
     return dx * dy > 0 ? num / Math.sqrt(dx * dy) : NaN;
+  }
+  /* JAY-HRV-3 — A SLOPE IS A TREND ONLY AGAINST ITS OWN STANDARD ERROR. The band (> 0 up, > −0.01
+     steady) had one side, so 14 days of noise printed a trend in 50 to 66 % of the records (Tern
+     #19382). The answer is 1 or −1 when |slope| / SE passes the two-sided 5 % point of Student's t at
+     n − 2 degrees of freedom, 0 when it does not, and null with fewer than 3 points, no spread in x,
+     or more points than the table holds. `pxSlopeDirection` (pulsedex-overview.js) is the same rule. */
+  const T_975 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179];
+  function slopeDirection(x, y) {
+    const tCrit = T_975[x.length - 3];
+    const slope = linRegSlope(x, y);
+    if (tCrit === undefined || !Number.isFinite(slope)) return null;
+    const mx = mean(x),
+      my = mean(y);
+    const sxx = x.reduce((s, xi) => s + (xi - mx) ** 2, 0);
+    // Equal readings leave a slope of rounding size, over a standard error of the same size. The limit
+    // is absolute, so it assumes values of size 1, such as ln(rMSSD). A series of size 1e-12 reads 0.
+    if (Math.abs(slope) * Math.sqrt(sxx) < 1e-9) return 0;
+    const sse = x.reduce((s, xi, i) => s + (y[i] - my - slope * (xi - mx)) ** 2, 0);
+    const se = Math.sqrt(sse / (x.length - 2) / sxx);
+    return Math.abs(slope) > tCrit * se ? Math.sign(slope) : 0;
   }
   function linRegSlope(x, y) {
     const mx = mean(x),
@@ -15000,8 +15090,10 @@ body.light .topbar::after{ opacity:.25; }
     std,
     pearsonCorr,
     linRegSlope,
+    slopeDirection,
     smooth,
     getFilteredRows,
+    _calendarSpanDays,
     computeCAMQ,
     camqSympMeasured,
     camqParaCount,
@@ -15466,9 +15558,12 @@ function renderHero(r, prev) {
   let chips = '';
   const mom = num(r.d_hrv_momentum);
   if (mom != null) {
-    const c = mom > 0 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
-    const a = mom > 0 ? '↗' : mom > -0.01 ? '→' : '↘';
-    const t = mom > 0 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
+    /* JAY-HRV-3 — each momentum surface grades the DIRECTION that the DSP tested, never the slope. A
+       slope with no clear trend has no grade, so it is neutral and not a caution. */
+    const dir = r.d_hrv_momentum_dir;
+    const c = dir === 1 ? 'ok' : dir === -1 ? 'bad' : 'neutral';
+    const a = dir === 1 ? '↗' : dir === -1 ? '↘' : '→';
+    const t = dir === 1 ? 'HRV trending up' : dir !== -1 ? 'No clear HRV trend' : 'HRV trending down';
     chips += `<div class="readiness-zone-chip ${c}">${evBadge('HRV Momentum')}${a} ${t}${hrvCountNote(r.d_hrv_momentum_n, 'day', 14)}</div>`;
   }
   const debt = num(r.d_recovery_debt);
@@ -15746,16 +15841,16 @@ function renderKPIs(rows) {
     {
       label: 'Toichi CVI',
       val: r.d_cvi != null ? r.d_cvi.toFixed(2) : undefined,
-      sub: 'cardiac vagal (ms×ms)',
-      color: kgrade(r.d_cvi, (x) => (x > 4.4 ? 'good' : x > 4.1 ? 'warn' : 'bad')),
+      sub: 'log₁₀(16 × SD1 × SD2)',
+      color: 'neutral', // no published band for this formula, so no verdict
       delta: null,
       unit: ''
     },
     {
       label: 'Toichi CSI',
       val: r.d_csi != null ? r.d_csi.toFixed(3) : undefined,
-      sub: 'cardiac sympathetic',
-      color: kgrade(r.d_csi, (x) => (x < 0.25 ? 'good' : x < 0.4 ? 'warn' : 'bad')),
+      sub: 'SD2 ÷ SD1',
+      color: 'neutral', // no published band for this formula, so no verdict
       delta: null,
       unit: ''
     },
@@ -15808,7 +15903,7 @@ function renderKPIs(rows) {
       label: 'HRV Momentum',
       val: r.d_hrv_momentum != null && !isNaN(r.d_hrv_momentum) ? (r.d_hrv_momentum > 0 ? '+' : '') + r.d_hrv_momentum.toFixed(4) : undefined,
       sub: hrvCountSub('14d ln(rMSSD) slope', r.d_hrv_momentum_n),
-      color: kgrade(r.d_hrv_momentum, (x) => (x > 0 ? 'good' : x > -0.01 ? 'warn' : 'bad')),
+      color: kgrade(r.d_hrv_momentum_dir, (d) => (d > 0 ? 'good' : d < 0 ? 'bad' : 'neutral')),
       delta: null,
       unit: ''
     },
@@ -15823,8 +15918,8 @@ function renderKPIs(rows) {
     {
       label: 'DFA α1',
       val: r.d_dfa_proxy != null && !isNaN(r.d_dfa_proxy) ? r.d_dfa_proxy.toFixed(2) : undefined,
-      sub: 'fractal scaling proxy',
-      color: kgrade(r.d_dfa_proxy, (x) => (x > 0.8 ? 'good' : x > 0.7 ? 'warn' : 'bad')),
+      sub: '1 − 0.5 × SD1/SD2',
+      color: 'neutral', // a restatement of SD1/SD2; the published DFA bands do not apply to it
       delta: null,
       unit: ''
     },
@@ -16052,7 +16147,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>Baevsky SI not computed</strong> — MxDMn lies between 0.5 and 3, and Mode arrived in milliseconds, so the unit of MxDMn is not settled (${r._siRefused}). The Stress Index, CSI and the MxDMn ratio stay empty.`
+      msg: `<strong>Baevsky SI not computed</strong> — MxDMn lies between 0.5 and 3, and Mode arrived in milliseconds, so the unit of MxDMn is not settled (${r._siRefused}). The Stress Index and the MxDMn ratio stay empty.`
     });
   else if (r.d_si_ms) {
     /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about
@@ -16066,17 +16161,26 @@ function renderAlerts(rows) {
       msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; SI/CSI agree with a seconds-unit file).`
     });
   }
+  /* The dispersion guard also flags an absent operand, so the alert asks for a finite CVI. */
+  if (r.d_cvi_flagged && Number.isFinite(r.d_cvi))
+    alerts.push({
+      type: 'yellow',
+      icon: '📐',
+      msg: `<strong>CVI and CSI surfaced, not trusted</strong> — rMSSD or SDNN fell outside the plausible range after unit normalization. Both indices are shown but may be mis-scaled by the source file.`
+    });
   if (r.d_vlf_pct > 50)
     alerts.push({
       type: 'yellow',
       icon: '🌊',
       msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(0) : undefined}% of total power</strong> — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
     });
-  if (r.d_ari < 0.85)
+  /* The DSP decides the line (`d_ari_line`): the size limit AND the person's own day-to-day spread.
+     A low ratio inside the usual spread raises no alert; its tile still grades the value. */
+  if (r.d_ari_line === 'low')
     alerts.push({
       type: 'yellow',
       icon: '📉',
-      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari != null ? r.d_ari.toFixed(2) : undefined}</strong> — rMSSD significantly below 7-day baseline${_ariCoverage(r)}. Rest day indicated.`
+      msg: `<strong>${evBadge('Recov Index')}Recovery Index ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}. Rest day indicated.`
     });
   if (hrvSdnnZGraded(r) < -1.5)
     alerts.push({
@@ -16090,11 +16194,11 @@ function renderAlerts(rows) {
       icon: '✅',
       msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy')}Energy ${r._energy}. Excellent HRV regulation today.`
     });
-  if (r.d_ari > 1.1)
+  if (r.d_ari_line === 'high')
     alerts.push({
       type: 'green',
       icon: '🔋',
-      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above 7-day mean${_ariCoverage(r)}. Good day for higher intensity training.`
+      msg: `<strong>Recovery above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}. Good day for higher intensity training.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
@@ -16291,10 +16395,7 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false },
     { label: 'Optimal 0.45', data: rows.map(() => 0.45), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
   ]);
-  mkChart('ch_ov_dfa', labs, [
-    { label: 'DFA α1 proxy', data: Sf((r) => r.d_dfa_proxy), borderColor: rgba('blue', 1), fill: false },
-    { label: 'Overreaching threshold (0.75)', data: rows.map(() => 0.75), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 }
-  ]);
+  mkChart('ch_ov_dfa', labs, [{ label: 'DFA α1 proxy', data: Sf((r) => r.d_dfa_proxy), borderColor: rgba('blue', 1), fill: false }]);
   // ch_ov_age (Autonomic Age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23
   // (DEX-METRIC-REMOVAL-AUDIT 🔴 — population age-regression + cuffless BP from HRV).
 
@@ -16401,14 +16502,8 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'Lower opt (0.25)', data: rows.map(() => 0.25), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 },
     { label: 'Upper opt (0.35)', data: rows.map(() => 0.35), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
   ]);
-  mkChart('ch_cvi', labs, [
-    { label: 'CVI (Cardiac Vagal)', data: Sf((r) => r.d_cvi), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: true },
-    { label: 'Threshold 4.4', data: rows.map(() => 4.4), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 }
-  ]);
-  mkChart('ch_csi', labs, [
-    { label: 'CSI (Cardiac Sympathetic)', data: Sf((r) => r.d_csi), borderColor: rgba('red', 1), backgroundColor: rgba('red', 0.1), fill: true },
-    { label: 'Threshold 0.25', data: rows.map(() => 0.25), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
-  ]);
+  mkChart('ch_cvi', labs, [{ label: 'CVI (Cardiac Vagal)', data: Sf((r) => r.d_cvi), borderColor: rgba('green', 1), backgroundColor: rgba('green', 0.1), fill: true }]);
+  mkChart('ch_csi', labs, [{ label: 'CSI (Cardiac Sympathetic)', data: Sf((r) => r.d_csi), borderColor: rgba('red', 1), backgroundColor: rgba('red', 0.1), fill: true }]);
   // CVI vs CSI scatter
   if (charts['ch_cvi_csi_scatter']) charts['ch_cvi_csi_scatter'].destroy();
   charts['ch_cvi_csi_scatter'] = new Chart(document.getElementById('ch_cvi_csi_scatter'), {
@@ -16438,7 +16533,6 @@ function renderAllCharts(sessionRows, sm) {
     labs,
     [
       { label: 'DFA α1 proxy', data: Sf((r) => r.d_dfa_proxy), borderColor: rgba('blue', 1), fill: false },
-      { label: 'Overreaching threshold (0.75)', data: rows.map(() => 0.75), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
       { label: 'Power Law Slope', data: Sf((r) => r.d_plaw), borderColor: rgba('yellow', 0.8), fill: false, yAxisID: 'y2' }
     ],
     { y2: {} }
@@ -16615,7 +16709,7 @@ function renderAllCharts(sessionRows, sm) {
       label: 'HRV Momentum (14d slope)',
       data: Sf((r) => r.d_hrv_momentum),
       borderColor: rgba('teal', 1),
-      backgroundColor: rows.map((r) => hrvFillFor(r.d_hrv_momentum, (v) => (v > 0 ? rgba('green', 0.15) : rgba('red', 0.15)))),
+      backgroundColor: rows.map((r) => hrvFillFor(r.d_hrv_momentum_dir, (d) => (d > 0 ? rgba('green', 0.15) : d < 0 ? rgba('red', 0.15) : rgba('teal', 0.08)))),
       fill: true
     },
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
@@ -17042,8 +17136,8 @@ const TABLE_COLS = [
   { key: 'd_sd1', label: 'SD1 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd2', label: 'SD2 (ms)', fmt: (v) => fmt1(v) },
   { key: 'd_sd1_sd2', label: 'SD1/SD2', fmt: (v) => fmt3(v), color: (v) => (v > 0.2 && v < 0.5 ? 'green' : v > 0.15 ? 'yellow' : 'red') },
-  { key: 'd_cvi', label: 'CVI', fmt: (v) => fmt2(v), color: (v) => (v > 4.4 ? 'green' : v > 4.1 ? 'yellow' : 'red') },
-  { key: 'd_csi', label: 'CSI', fmt: (v) => fmt3(v), color: (v) => (v < 0.25 ? 'green' : v < 0.4 ? 'yellow' : 'red') },
+  { key: 'd_cvi', label: 'CVI', fmt: (v) => fmt2(v) },
+  { key: 'd_csi', label: 'CSI', fmt: (v) => fmt3(v) },
   { key: 'd_abs', label: 'ABS', fmt: (v) => fmt3(v) },
   { key: 'd_efc', label: 'EFC', fmt: (v) => fmt3(v), color: (v) => (v > 0.55 ? 'green' : v > 0.4 ? 'yellow' : 'red') },
   { key: 'd_crs', label: 'Resilience', fmt: (v) => fmt4(v) },
@@ -17053,7 +17147,7 @@ const TABLE_COLS = [
   { key: 'd_rmssd_circ', label: 'rMSSD Circ.Adj', fmt: (v) => fmtU(fmt1, v, 'ms') },
   { key: 'd_nn50', label: 'NN50 est.', fmt: (v) => fmt0(v) },
   /* d_auto_age (Auto Age) row REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
-  { key: 'd_dfa_proxy', label: 'DFA α1~', fmt: (v) => fmt3(v), color: (v) => (v > 0.85 ? 'green' : v > 0.75 ? 'yellow' : 'red') },
+  { key: 'd_dfa_proxy', label: 'DFA α1~', fmt: (v) => fmt3(v) },
   { key: 'd_plaw', label: 'Power Slope', fmt: (v) => fmt3(v) },
   { key: 'd_vlf_hf', label: 'VLF/HF', fmt: (v) => fmt2(v), color: (v) => (v < 2 ? 'green' : v < 3 ? 'yellow' : 'red') },
   { key: 'd_sai', label: 'Spec.Asym', fmt: (v) => fmt3(v) },
@@ -17073,7 +17167,7 @@ const TABLE_COLS = [
   { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: (v) => (v > 40 ? 'green' : v > 20 ? 'yellow' : 'red') },
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: (v) => (v > 5 ? 'green' : v < -10 ? 'red' : '') },
   { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
-  { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), color: (v) => (v > 0 ? 'green' : v > -0.01 ? 'yellow' : 'red') },
+  { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), gradeBy: 'd_hrv_momentum_dir', color: (v) => (v > 0 ? 'green' : v < 0 ? 'red' : '') },
   { key: 'd_recovery_debt', label: 'Recov Debt 14d', fmt: (v) => (isNaN(v) ? '—' : fmt0(v)), color: (v) => (v < 3 ? 'green' : v < 7 ? 'yellow' : 'red') },
   { key: 'd_recovery_debt_n', label: 'Recov Debt n', fmt: (v) => fmt0(v) }
 ];
@@ -17137,8 +17231,8 @@ function renderTable(rows) {
         TABLE_COLS.map((c) => {
           const shown = r[c.key];
           const displayed = c.fmt ? c.fmt(shown) : shown != null ? shown : '—';
-          // A column may take its grade from the row, such as the days behind the SDNN z. The value prints.
-          const raw = c.gradeBy ? c.gradeBy(r) : shown;
+          // JAY-HRV-3 — a column may grade a sibling field (a key) or read its grade from the row (a function). The value prints.
+          const raw = typeof c.gradeBy === 'function' ? c.gradeBy(r) : c.gradeBy ? r[c.gradeBy] : shown;
           /* ∅ A NaN IS A `number`, SO THIS GATE LET THE TABLE PAINT EVERY ABSENCE. `typeof raw ===
              'number'` stopped a null and let NaN through, and every `d_*` producer in hrvdex-dsp.js
              answers NaN when its inputs were not measured. The ladder below then fell to its LAST
@@ -19667,7 +19761,7 @@ __require('hrvdex-profile.js');
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { parseCSV, HRV_STORE_KEY, restoreHRVRows, ingestGangliorJSON, getFilteredRows, hrvBuildNodeExport } = window.HRVDex._bare;
+const { parseCSV, HRV_STORE_KEY, restoreHRVRows, ingestGangliorJSON, getFilteredRows, hrvBuildNodeExport, _calendarSpanDays } = window.HRVDex._bare;
 // mutable page state: bridge bare window.{allRows,windowDays,charts} ↔ the DSP-owned
 // HRVDex.* (the DSP's window proxies are spray-guarded and no longer install here;
 // hrvdex-render/-profile and this file read/write them bare).
@@ -20255,7 +20349,7 @@ function exportCSV() {
   // carries first-night + Nd span, not a single misleading export-click HHMM (EXPORT-HYGIENE-FOLLOWUPS §1).
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
   const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? Math.round((Math.max.apply(null, _tms) - Math.min.apply(null, _tms)) / 864e5) : null;
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
   const blob = new Blob([csvDoc(out)], { type: 'text/csv;charset=utf-8;' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -20293,7 +20387,7 @@ function exportJSONL() {
   // per-measurement ARRAY (multi-day window) → 'series'; span-aware name like the CSV view.
   const _tms = rows.map((r) => r._tMs).filter((v) => isFinite(v));
   const _aT0 = _tms.length ? Math.min.apply(null, _tms) : null;
-  const _aSpan = _tms.length > 1 ? Math.round((Math.max.apply(null, _tms) - Math.min.apply(null, _tms)) / 864e5) : null;
+  const _aSpan = _tms.length > 1 ? _calendarSpanDays(_aT0, Math.max.apply(null, _tms)) : null;
   const blob = new Blob([JSON.stringify(lines, null, 2)], { type: 'application/json;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -20632,10 +20726,10 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_ov_lfhf: 'validated',
     ch_ov_si: 'validated',
     ch_ov_vei: 'emerging',
-    ch_ov_dfa: 'emerging',
+    ch_ov_dfa: 'heuristic',
     /* ABSENCE-SURVEY 2026-11-28 F1: the overview twin of ch_ov_dfa. It shipped with no disc
        because the key was missing, not because anyone left it ungraded. */
-    ch_ov_dfa2: 'emerging',
+    ch_ov_dfa2: 'heuristic',
     /* ch_ov_age (ANS age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
     /* ── Time domain ── */
     ch_stressEnergy: 'experimental',
@@ -20683,7 +20777,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     ch_cvi: 'validated',
     ch_csi: 'validated',
     ch_cvi_csi_scatter: 'validated',
-    ch_dfa_plaw: 'emerging',
+    ch_dfa_plaw: 'heuristic' /* the lower grade of its two series */,
     ch_vlf_hf_sai: 'emerging',
     ch_cai: 'emerging' /* ch_auto_age REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */,
     /* ── Cognitive & resilience ── */
@@ -20809,7 +20903,7 @@ if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgres
     validated: 'Established HRV measure',
     emerging: 'Published, less standardized / device-dependent',
     experimental: 'HRVDex-derived score \u2014 not externally validated',
-    heuristic: 'Population-norm projection \u2014 directional only'
+    heuristic: 'No validated formula, or a population-norm projection \u2014 directional only'
   };
 
   function injectCss() {
