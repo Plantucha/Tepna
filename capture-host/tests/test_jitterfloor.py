@@ -1046,3 +1046,35 @@ def test_the_measured_gap_floor_is_ONE_BELOW_the_frame_floor():
     assert r is not None and r["n_measured"] == jf.MIN_FRAMES - 1
     shared = [*rows[:-1], (rows[-2][0], rows[-1][1])]
     assert jf.stream_jitter(shared) is None
+
+
+# ── the command names the cause when it read no stream, and a row with an impossible time is dropped ──
+
+
+def test_the_command_says_WHY_it_has_no_floor(tmp_path, capsys, monkeypatch):
+    """Each of these printed "under 100 frames", which sends the reader to look for frames that never lacked."""
+
+    def said(night):
+        assert jf.main([str(night)]) == 1
+        return capsys.readouterr().out.strip()
+
+    assert said(tmp_path / "none") == "no folder %s — nothing was read" % (tmp_path / "none")
+    assert said(tmp_path) == "no *_PMDARRIVAL.csv file in %s — no floor claimable for this night" % tmp_path
+    _write_night(tmp_path, "h10", _real_clock_stream()[:20])
+    assert "each has under 100 frames" in said(tmp_path)
+    for reason in jf.ZONE_REFUSALS:
+        monkeypatch.setattr(jf, "night_zone", lambda _d, reason=reason: (None, reason))
+        assert said(tmp_path) == (
+            "the night refuses its time zone (%s) — no stream was read, no floor claimable" % reason
+        )
+
+
+@pytest.mark.parametrize("stamp", ["2026-13-01T00:00:00.000", "2026-02-30T00:00:00.000", "2026-08-21T25:00:00.000"])
+def test_a_row_with_an_impossible_time_is_dropped_and_the_rest_is_read(tmp_path, stamp):
+    assert jf._parse_stamp(stamp) is None
+    p = tmp_path / "x_PMDARRIVAL.csv"
+    p.write_text(
+        "Phone timestamp;device;meas;first_sensor_ns;last_sensor_ns;n_samples;first_sample_idx\n"
+        "%s;H10;ecg;1;2;3;\n2026-08-21T21:47:00.915;H10;ecg;5;6;7;\n" % stamp
+    )
+    assert [ns for _, ns in jf.parse_pmdarrival(p)["H10|ecg"]] == [5]
