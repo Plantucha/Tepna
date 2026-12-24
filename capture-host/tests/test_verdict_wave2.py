@@ -44,6 +44,8 @@ def _sniff(total, crc_bad, data_channel, follow=None, fc=0, fa=0):
     return {
         "total": total,
         "crc_bad": crc_bad,
+        "no_crc_claim": 0,
+        "unclassified": 0,
         "adv_channel": total - crc_bad - data_channel,
         "data_channel": data_channel,
         "follow": follow,
