@@ -243,9 +243,43 @@
       $('run').disabled = false;
       return;
     }
+    var hb = runBegin();
+    try {
+      await runLocked(resumeCk);
+    } catch (e) {
+      runFailed(e);
+    } finally {
+      runEnd(hb);
+    }
+  }
+  /* An error stops the run, and the page says so. Without this the status line kept its last
+     progress text, so a stopped run read as a slow one. A stopped run also shows no result: the
+     rows are those of a part of this run, and the result on the page was that of the run before
+     it, so the downloads gave two different runs. The count tile reads a dash, because a partial
+     count is not the count of a run. */
+  function runFailed(e) {
+    setStatus('run stopped by an error: ' + (e && e.message ? e.message : String(e)), 'idle');
+    clearResult();
+    $('hN').textContent = '—';
+    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+      $(id).disabled = true;
+    });
+  }
+  /* The start and the end of a run. `run` calls `runEnd` in a `finally`, so each way out of a run
+     (the worker boot stop, an error in a lane, an error in a figure, the normal end) stops the
+     heartbeat, gives the lock back and frees the run button. Before, only the normal end did. */
+  function runBegin() {
     lockBeat();
-    var _hb = setInterval(lockBeat, 2000);
     $('run').disabled = true;
+    return setInterval(lockBeat, 2000);
+  }
+  function runEnd(hb) {
+    clearInterval(hb);
+    lockRelease();
+    $('run').disabled = false;
+    if ($('cancel')) $('cancel').style.display = 'none';
+  }
+  async function runLocked(resumeCk) {
     CANCEL = false;
     if ($('cancel')) {
       $('cancel').style.display = '';
@@ -260,7 +294,6 @@
     });
     if (!rdy.length) {
       setStatus('worker boot failed', 'idle');
-      $('run').disabled = false;
       return;
     }
     var ver = genVer();
@@ -327,9 +360,18 @@
         if (pdone % 256 === 0) ckptSave({ ver: ver, N: N, work: work.state(), pts: PTS, jobErrors: JOB_ERRORS, savedAt: Date.now() });
       }
     }
-    await Promise.all(rdy.map(lane));
-    clearInterval(_hb);
-    lockRelease();
+    /* One lane with an error stops the other lanes, and the run waits for them. A lane that kept
+       its patient after the lock was free would add rows to the next run. */
+    var laneErr = null;
+    await Promise.all(
+      rdy.map(function (rec) {
+        return lane(rec).catch(function (e) {
+          if (!laneErr) laneErr = e;
+          CANCEL = true;
+        });
+      })
+    );
+    if (laneErr) throw laneErr;
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
     else ckptSave({ ver: ver, N: N, work: work.state(), pts: PTS, jobErrors: JOB_ERRORS, savedAt: Date.now() });
@@ -354,10 +396,38 @@
     try {
       updEta();
     } catch {}
-    if (PTS.length >= 8) analyze();
-    $('run').disabled = false;
+    showRun();
+  }
+  /* The end of a run shows THIS run. A run with fewer than 8 nights has no analysis, so it removes
+     the result of the run before it: the tiles, the tables, the figures and the published object.
+     Before, the page kept the last result under the status line of the new run. */
+  function showRun() {
+    var enough = PTS.length >= 8;
+    if (enough) analyze();
+    else clearResult();
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
-      $(id).disabled = PTS.length < 8;
+      $(id).disabled = !enough;
+    });
+  }
+  function clearResult() {
+    RESULT = null;
+    try {
+      window.HRV_CONFOUND = null;
+    } catch {}
+    $('hN').textContent = String(PTS.length);
+    ['hAge', 'hAhi', 'hInter'].forEach(function (id) {
+      $(id).textContent = '—';
+    });
+    $('hInter').style.color = '';
+    ['regOut', 'ageLegend', 'ahiLegend', 'rocLegend'].forEach(function (id) {
+      $(id).textContent = '';
+    });
+    ['hAuc', 'rocTag'].forEach(function (id) {
+      $(id).textContent = '—';
+    });
+    ['vsAge', 'vsAhi', 'roc'].forEach(function (id) {
+      var cv = $(id);
+      clearC(cv.getContext('2d'), cv.width, cv.height);
     });
   }
   // auto-resume a recent (<20 min) compatible checkpoint after an accidental reload.
@@ -461,7 +531,8 @@
     $('hAhi').textContent = per10 != null ? per10.toFixed(1) + ' ms' : '—';
     var hI = $('hInter');
     hI.textContent = interP != null ? star(interP) : '—';
-    hI.style.color = interP != null && interP < 0.05 ? 'var(--amber)' : 'var(--green)';
+    // No colour when the test did not run: green said "no interaction" for a test with no p-value.
+    hI.style.color = interP == null ? '' : interP < 0.05 ? 'var(--amber)' : 'var(--green)';
 
     if (fit) {
       var labels4 = ['Intercept — rMSSD at mean age & AHI', 'age — per year (at mean AHI)', 'AHI — per event/h (at mean age)', 'age × AHI — effect modification'];
@@ -636,6 +707,17 @@
   }
 
   // ── figures ──
+  /* The largest finite value of field `k` in `rows`; -Infinity when there is none. A loop, never
+     `Math.max.apply`: the engine puts each argument on the stack, so a cohort of about 130,000 nights
+     gave `RangeError`, and the page permits 100,000 patients with 1 to 12 nights each. */
+  function maxOf(rows, k) {
+    var m = -Infinity;
+    for (var i = 0; i < rows.length; i++) {
+      var v = rows[i][k];
+      if (typeof v === 'number' && v > m) m = v;
+    }
+    return m;
+  }
   var SEV_COLOR = { none: '#39D98A', mild: '#3DE0D0', mod: '#FFB84D', severe: '#FF6B7A' };
   function ageColor(a) {
     if (a == null || !isFinite(a)) return '#8a94a3'; // no age: grey, never the colour of age 20
@@ -746,17 +828,7 @@
       h = cv.height,
       P = 44;
     clearC(ctx, w, h);
-    var xmax = Math.max(
-        30,
-        Math.ceil(
-          Math.max.apply(
-            null,
-            PTS.map(function (p) {
-              return p.ahi;
-            })
-          ) / 10
-        ) * 10
-      ),
+    var xmax = Math.max(30, Math.ceil(maxOf(PTS, 'ahi') / 10) * 10),
       ymax = 80;
     frame(ctx, P, w, h, 0, xmax, 0, ymax, 'true AHI (events/h)', 'measured rMSSD (ms)');
     var X = function (a) {
