@@ -167,8 +167,12 @@ export function parseHea(text) {
   for (let i = 1; i <= nsig && i < lines.length; i++) {
     const f = lines[i].split(/\s+/);
     /* gain may be `200`, `200(0)/mV`, or `200/mV`. A baseline in parentheses OVERRIDES adczero as the
-       physical zero; when it is absent adczero is the zero. Conflating them shifts the whole trace. */
-    const gm = /^([0-9.+-]+)(?:\(([0-9.+-]+)\))?/.exec(f[2] || '200');
+       physical zero; when it is absent adczero is the zero. Conflating them shifts the whole trace.
+       The gain may carry an exponent (`6.5535e+02(-32768)/%`). The field must read IN FULL: the old
+       rule stopped at the `e` and read 6.5535 for 655.35, so a field that this rule cannot read
+       whole is refused by name, never read in part (RESIDUE row of Tern #21876, item 1). */
+    const gm = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)(?:\(([+-]?\d+(?:\.\d*)?)\))?(?:\/\S*)?$/.exec(f[2] || '200');
+    if (!gm) throw new Error('a gain that the tool cannot read in full');
     const gain = gm && Number(gm[1]) ? Number(gm[1]) : 200;
     const baseline = gm && gm[2] !== undefined ? Number(gm[2]) : null;
     const adczero = Number(f[4]);
