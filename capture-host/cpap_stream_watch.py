@@ -411,9 +411,11 @@ def stream_minutes(headers, *, since_ms: float | None = None, until_ms: float | 
     all. (Brief runner's distinction, and it is the right one: absence from a source that WAS read is
     evidence; absence of a reading is not.)
 
-    Returns None when headers were given and NONE of them could be read: EDFs that exist but did not
-    parse are no measurement, and 0.0 there would read as "no stream this night"."""
+    Returns None when the readable headers give no minutes and at least one header could not be read or
+    placed: that file can be the stream of this night, so 0.0 would read as "no stream this night" on
+    no evidence. A readable file of the night BEFORE adds 0 here and must not hide it."""
     readable = []
+    unplaced = 0
     for h in headers or []:
         try:
             n, dur = float(h[0]), float(h[1])
@@ -422,11 +424,12 @@ def stream_minutes(headers, *, since_ms: float | None = None, until_ms: float | 
                 span_s = _inside_s(float(h[2]), span_s, since_ms, until_ms)
             readable.append(span_s)
         except (TypeError, ValueError, IndexError):
-            continue  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
+            unplaced += 1  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
             # classification is what distinguishes "no data" from "machine was off"
-    if headers and not readable:
+    total = sum(readable)
+    if unplaced and not total:
         return None
-    return sum(readable) / 60.0
+    return total / 60.0
 
 
 def _inside_s(start_ms: float, span_s: float, since_ms: float | None, until_ms: float | None) -> float:

@@ -141,7 +141,11 @@ def test_stream_minutes_zero_IS_a_measurement_unlike_therapy_None():
     assert W.stream_minutes([]) == 0.0
     assert W.stream_minutes([(1, 60.0)]) == 1.0  # the 08-27 one-record file
     assert W.stream_minutes([(315, 60.0), (233, 60.0)]) == 548.0
-    assert W.stream_minutes([(0, 60.0), ("x", "y"), None]) == 0.0
+    assert W.stream_minutes([(0, 60.0)]) == 0.0
+    # …and a file that EXISTS and could not be read takes that evidence away (Tern #23140). It takes
+    # nothing from minutes that were read.
+    assert W.stream_minutes([(0, 60.0), ("x", "y"), None]) is None
+    assert W.stream_minutes([(1, 60.0), ("x", "y"), None]) == 1.0
 
 
 def test_a_DUPLICATE_or_out_of_order_stamp_covers_no_time():
