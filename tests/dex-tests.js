@@ -194366,6 +194366,32 @@
         /noBeatsSub \|\| \(r\.hrvLowConfidence \? 'low confidence' : hold\)/.test(app) && /!r\.nPulses \? ' · no beats found' : hold \?/.test(app)
       );
       T.ok('the event section title takes no disc', !/#gangliorSection \.section-title/.test(app));
+
+      /* I (Tern #24212) — the decoder gives `refusedRows` and `unparsable` as one count per reason. The
+         note read numbers only, so neither reached the result line. The input here is what
+         `OpticsPpg.finish` gives over made-up lines, never a planted number. */
+      var M = env.MuseFrame;
+      var k0 = app.indexOf('  function museLossNote(name, info) {');
+      var k1 = k0 >= 0 ? app.indexOf('\n  }\n', k0) : -1;
+      T.ok('I · ppgdex-app declares museLossNote', k0 >= 0 && k1 > k0);
+      if (!M || !M.OpticsPpg) T.skip('I · env.MuseFrame available', 'muse-frame.js is not executed by this lane');
+      else if (k0 >= 0 && k1 > k0) {
+        var mln = new Function(app.slice(k0, k1 + 4) + '\nreturn museLossNote;')();
+        var dec = function (text) {
+          var o = new M.OpticsPpg({});
+          o.push(text);
+          return o.finish().info;
+        };
+        // 3 rows with a wrong column count, 1 with a payload that is not hex, 1 short packet
+        var info = dec('x\nx;y\na;b;c\n1;2;3;;zz\n1;2;3;2;0a0b\n');
+        T.eq('I · ANTI-VACUITY · the decoder gives refused rows of two reasons, as an object', JSON.stringify(info.refusedRows), '{"column-count":3,"payload-not-hex":1}');
+        T.eq('I · ANTI-VACUITY · …and one unparsable row', JSON.stringify(info.unparsable), '{"short":1}');
+        T.eq('I · the note prints the sum and the count of each reason', mln('m_RAW.txt', info), 'm_RAW.txt: 4 refused rows (column-count 3, payload-not-hex 1), 1 unparsable row (short 1)');
+        var clean = dec('');
+        T.eq('I · control · the tally of a file with no refused row is empty', JSON.stringify([clean.refusedRows, clean.unparsable, clean.lostRecords]), '[{},{},0]');
+        T.eq('I · …and it gives no note', mln('c_RAW.txt', clean), null);
+        T.eq('I · a number still prints (the older shape)', mln('n', { lostRecords: 2, refusedRows: 3 }), 'n: 2 lost records, 3 refused rows');
+      }
     });
 
     group('PPGDex ∅ — a missing counter, a sidecar span and an epoch bound stay on the device axis (API sweep B10)', 'ppgdex-dsp · known-answer · API sweep B10', function (T) {

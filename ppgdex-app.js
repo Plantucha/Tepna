@@ -96,8 +96,23 @@ import { PPGUI } from './ppgdex-render.js';
   function museLossNote(name, info) {
     if (!info) return null;
     const bits = [];
+    /* The decoder gives `refusedRows` and `unparsable` as one count per reason (`muse-frame.js`,
+       `OpticsPpg.finish`), and the other two as numbers. This read numbers only, so no refused row and
+       no unparsable row reached the line (Tern #24212, finding I of #24164). An object prints its sum
+       and the count of each reason. */
     const n = (k, word) => {
-      if (typeof info[k] === 'number' && info[k] > 0) bits.push(info[k] + ' ' + word + (info[k] === 1 ? '' : 's'));
+      const v = info[k];
+      if (typeof v === 'number') {
+        if (v > 0) bits.push(v + ' ' + word + (v === 1 ? '' : 's'));
+        return;
+      }
+      if (!v || typeof v !== 'object') return;
+      const parts = Object.keys(v)
+        .filter((r) => typeof v[r] === 'number' && v[r] > 0)
+        .sort();
+      if (!parts.length) return;
+      const sum = parts.reduce((a, r) => a + v[r], 0);
+      bits.push(sum + ' ' + word + (sum === 1 ? '' : 's') + ' (' + parts.map((r) => r + ' ' + v[r]).join(', ') + ')');
     };
     n('lostRecords', 'lost record');
     n('refusedRows', 'refused row');

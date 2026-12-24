@@ -14,4 +14,6 @@ Five more surfaces printed an absent value as a word or as a verdict:
 - The validation card gave a green "match" for an absent mean difference. `validatePPI` gives `dMean` null, not 0, when the device mean is absent, and the pill gives no verdict.
 - The context banner took its text from the duration only. A record with no beat now reads "No beats — no HRV figure is valid". A record below 5 min reads that its HRV values print with no grade, and its one epoch is not called a 5-min epoch. With no beat, the HRV Score tile and the rMSSD tile read "no beats found", not "low confidence".
 
+The result line of a Muse file now names its refused rows and its unparsable rows. The decoder gives each as one count per reason, and the note read numbers only, so neither was printed. The note prints the sum and the count of each reason.
+
 The event section title has no evidence disc; the chip count and the `conf` column keep theirs. `dMean` in an export changes only for a device mean of 0.
