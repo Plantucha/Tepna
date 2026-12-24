@@ -62720,6 +62720,24 @@
           var r6v = S.tchSigmasPairwiseFromVars(NaN, 20, 25, { ab: 0.2 });
           T.eq('HAT-6 · an absent variance is refused as absent, never as "no consistent σ triple"', JSON.stringify([r6v.ok, r6v.code, r6v.pair]), '[false,"pair-variance-absent","ab"]');
 
+          /* Lark · residue 2026-12-23-the-pairwise-hat-accepts-one-variance-near-zero. The variances 1e-12, 4
+             and 4 with ρbc 0.2 have no exact positive root, and the solve gave σb 5.6e-37 as ok. */
+          var r6z = S.tchSigmasPairwiseFromVars(1e-12, 4, 4, { bc: 0.2 });
+          T.eq('HAT-6 · a σ that moves its equations by less than the residual is refused by name', JSON.stringify([r6z.ok, r6z.code, r6z.corner]), '[false,"sigma-below-residual","b"]');
+          T.ok('HAT-6 · that refusal gives no σ', r6z.a === undefined && r6z.b === undefined && r6z.c === undefined, JSON.stringify(r6z));
+          var r6t = S.tchSigmasPairwiseFromVars(1e-12, 4, 4, {});
+          T.ok(
+            'HAT-6 · the same small variance at ρ 0 has an exact root, so it still solves (σ 7.07e-7, 7.07e-7 and 2)',
+            r6t.ok === true && near(r6t.a / 7.0710678e-7, 1, 1e-4) && near(r6t.b / 7.0710678e-7, 1, 1e-4) && near(r6t.c, 2, 1e-9),
+            JSON.stringify(r6t)
+          );
+          var r6s = S.tchSigmasPairwiseFromVars(13e-12, 20e-12, 25e-12, {});
+          T.ok(
+            'HAT-6 · the limit does not depend on the unit: the classic triple times 1e-6 still solves',
+            r6s.ok === true && near(r6s.a / 2e-6, 1, 1e-6) && near(r6s.c / 4e-6, 1, 1e-6),
+            JSON.stringify(r6s)
+          );
+
           // HAT-7 · the pairwise hat takes the same rule (review of Swift, board #20008 F2).
           var pwClean = S.tchSigmasPairwise(fH, fV, fO),
             pwNull = S.tchSigmasPairwise(fNull, fV, fO),
