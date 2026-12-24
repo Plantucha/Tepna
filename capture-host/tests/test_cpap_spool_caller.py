@@ -111,6 +111,11 @@ def test_recovery_outranks_everything_else():
     assert why == "adapter mid-recovery"
 
 
+def test_a_missing_key_outranks_a_recovery_because_no_wait_repairs_it():
+    why = C.pull_blocked(recovering=True, streaming=["H10"], cpap_capturing=True, paired=False)
+    assert why == "no pairing key: pair the CPAP again"
+
+
 def test_the_live_controller_outranks_a_merely_nearby_wearable():
     why = C.pull_blocked(recovering=False, streaming=["H10"], cpap_capturing=True)
     assert "one connection" in why, "the AS11's single socket is the tighter constraint"
@@ -182,6 +187,35 @@ async def _sync_ok(pull_round, root, **kw):
 
 async def _never_called(*_a, **_k):  # pragma: no cover — bound, never driven by these tests
     raise AssertionError("pull_round must be reached only through sync's injected seam")
+
+
+def test_a_cycle_reads_the_key_before_the_connect():
+    """An Unpair that lands during the connect must not become a KeyError on an open link."""
+    link, creds, got = _Link(), dict(CREDS), []
+
+    async def connect_and_forget():
+        conn = await link()
+        creds.clear()
+        return conn
+
+    async def establish(key, cid, _w, _r):
+        got.append((key, cid))
+        return b"k" * 32
+
+    out = _run(
+        C.spool_pull_cycle(
+            connect=connect_and_forget,
+            creds=creds,
+            root="/tmp/x",
+            epoch_start=C.SPOOL_EPOCH_START_DEFAULT,
+            establish=establish,
+            cipher_factory=_cipher,
+            pull_round=_never_called,
+            sync=_sync_ok,
+        )
+    )
+    assert out["rounds_committed"] == 1 and link.disconnected == 1
+    assert got == [(bytes.fromhex(CREDS["masterPairKey"]), CREDS["clientId"])]
 
 
 def test_a_cycle_returns_syncs_summary_and_always_disconnects():

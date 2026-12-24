@@ -779,7 +779,10 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # `stalled_waits`, `heap_stall_stop` and `_write_heap_report`, which `tests/test_heap_probe.py` drives
     # directly and through the probe. +3, the whole delta. `moduleFunctionsAtDeclaration` stays where it
     # is, per the note above.
-    assert n == 391, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 391 → 393 on 2026-12-24 (an Unpair reaches the key in memory, board #23192): `_as11_forget_creds` empties
+    # the dict of each running AS11 consumer, and `_note_cpap_no_key` clears each claim about a machine that
+    # nothing polls. +2, which is the whole delta.
+    assert n == 393, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

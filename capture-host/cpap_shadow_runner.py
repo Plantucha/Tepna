@@ -88,6 +88,9 @@ async def poll_cycle(
     are `cpap_detect.LEAK_*`; nothing classifies on them yet.
 
     `version` is an `as11_version.VersionLog`, or None. It writes its own file."""
+    # The key is read BEFORE the connect. An Unpair empties `creds` in place (`capture._as11_forget_creds`),
+    # and one that lands during the connect must not turn this poll into a KeyError on an open link.
+    pair_key, client_id = bytes.fromhex(creds["masterPairKey"]), creds["clientId"]
     # The unpack is INSIDE the try, deliberately. If `connect()` returns a malformed tuple the link is
     # already open, and unpacking outside the try would leak it exactly the way a raise inside
     # `_cpap_ble_connect` used to (see the LEAK GUARD there). Defence in depth: the transport closes
@@ -97,7 +100,7 @@ async def poll_cycle(
     # buries the real error under it.
     try:
         write, recv_frame, disconnect = conn
-        key = await establish(bytes.fromhex(creds["masterPairKey"]), creds["clientId"], write, recv_frame)
+        key = await establish(pair_key, client_id, write, recv_frame)
         seal, unseal = cipher_factory(key)
         host_s = float(host_epoch())
         try:
@@ -187,6 +190,7 @@ async def run_shadow_loop(
     should_stop,
     on_cycle=None,
     on_unreachable=None,
+    on_no_key=None,
     poll_cycle=poll_cycle,
     version=None,
 ):
@@ -199,9 +203,27 @@ async def run_shadow_loop(
     all — writes an UNREACHABLE row rather than nothing. ⚠️ That last clause described behaviour this
     function did not have until 2026-08-30: it said "records nothing but the unreachable decision"
     while both failure branches `continue`d before any write, so the journal held successes only. `on_cycle`, if given, receives
-    each `(decision, anchor)` (the seam a caller uses to accumulate anchors for as11_clock.analyze)."""
+    each `(decision, anchor)` (the seam a caller uses to accumulate anchors for as11_clock.analyze).
+
+    While `creds` holds no key the runner opens no link and writes no row: nothing was asked, so nothing
+    failed. `on_no_key()`, if given, runs on each such cycle, so a poll that was on the link when the key
+    went away cannot leave its answer behind."""
     with_version = {} if version is None else {"version": version}
+    keyless = False
     while not should_stop():
+        # BEFORE the connect: an Unpair empties `creds` in place, and a pairing fills it again.
+        if not creds.get("masterPairKey"):
+            if not keyless:
+                log.info("AS11 shadow detector: no pairing key — no poll until the CPAP is paired again")
+            keyless = True
+            _hold(supervisor, host_epoch)
+            if on_no_key is not None:
+                on_no_key()
+            await sleep(poll_interval_s)
+            continue
+        if keyless:
+            log.info("AS11 shadow detector: a pairing key is present — the polls start again")
+            keyless = False
         if is_capturing():
             # No row and no `on_unreachable`: nothing was asked, so nothing failed.
             _hold(supervisor, host_epoch)

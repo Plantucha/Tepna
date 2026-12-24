@@ -146,6 +146,8 @@ def _drive(
     therapy=None,
     harvest_hours=frozenset(),
     marker_path=None,
+    is_capturing=lambda: False,
+    creds=None,
     **more,
 ):
     """Run the loop for `ticks` minutes of injected time, then stop it. Returns (calls, states).
@@ -178,10 +180,10 @@ def _drive(
                 at_hour=10,
                 window_h=2,
                 root="/tmp/r",
-                creds=CREDS,
+                creds=CREDS if creds is None else creds,
                 connect_factory=None,
                 epoch_start="2026-08-01T00:00:00.000Z",
-                is_capturing=lambda: False,
+                is_capturing=is_capturing,
                 sleep=_sleep,
                 now=lambda: _dt.datetime(2026, 8, 26, hour, 30),
                 cycle=_cycle,
@@ -1020,3 +1022,25 @@ def test_a_window_pull_with_no_therapy_end_does_not_wait():
 )
 def test_window_pull_too_early(end_mono, after_s, now_mono, early):
     assert capture._window_pull_too_early(end_mono, after_s, now_mono) is early
+
+
+# ── no pairing key: an Unpair empties the dict this loop holds (board #23192, F1) ────────────────────
+def test_a_due_pull_with_no_key_opens_no_link_and_keeps_the_day():
+    calls, states = _drive(ticks=2, creds={})
+    assert calls == []
+    assert states == [{"state": "waiting", "detail": "no pairing key: pair the CPAP again"}] * 2
+
+
+def test_a_pull_with_no_key_keeps_the_post_therapy_trigger_and_runs_after_the_pairing():
+    held, minutes = {}, []
+
+    def is_capturing():
+        minutes.append(1)
+        if len(minutes) == 2:
+            held.update(CREDS)
+        return False
+
+    calls, states = _drive(
+        hour=6, end_mono=600.0, after_therapy_s=300.0, ticks=3, is_capturing=is_capturing, creds=held
+    )
+    assert len(calls) == 1 and states[0]["state"] == "waiting"

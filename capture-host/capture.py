@@ -14103,9 +14103,10 @@ async def _cpap_loop(
         if _STOP.is_set():
             break
         now = _dt.datetime.now()
-        # `.get("therapy")` is None whenever the detector cannot see the machine, and `observe` treats
-        # that as "no information" rather than "not in therapy" — the difference between harvesting
-        # after a session and harvesting in the MIDDLE of one.
+        # `.get("therapy")` is None when the detector read no state word or has no key, and `observe`
+        # treats that as "no information" rather than "not in therapy" — the difference between harvesting
+        # after a session and harvesting in the MIDDLE of one. It is NOT None after a failed connect: it
+        # then keeps the answer of the last poll, and `detector_host_ms` gives its age.
         watch = cpap_live.observe(watch, (STATUS.get("cpap") or {}).get("therapy"), _time.time() * 1000.0)
         end_due, end_why = cpap_live.harvest_due(watch, _time.time() * 1000.0, end_debounce_s)
         # ONE detector names the end of a therapy session (row
@@ -16059,13 +16060,14 @@ def unregister_runner(device_tasks: dict, tasks: list, status_devices: dict, add
 def _load_as11_creds(path: str):
     """The ResMed AS11 pairing credentials (masterPairKey/clientId/ble_addr), or None when absent or
     unreadable. None — never a partial dict — so the stream controller refuses cleanly rather than
-    KeyError'ing mid-connect. A malformed or missing file is 'not paired', not a crash."""
+    KeyError'ing mid-connect. A malformed or missing file is 'not paired', not a crash, and JSON that is
+    not an object (a list, a number, `null`) is malformed."""
     try:
         with open(path, encoding="utf-8") as f:
             creds = json.load(f)
     except (OSError, ValueError):
         return None
-    if not all(creds.get(k) for k in ("masterPairKey", "clientId", "ble_addr")):
+    if not isinstance(creds, dict) or not all(creds.get(k) for k in ("masterPairKey", "clientId", "ble_addr")):
         return None
     return creds
 
@@ -16413,6 +16415,26 @@ def _note_cpap_unreachable(exc):
         log.warning("CPAP poll unreachable (%s, streak %d): %s", type(exc).__name__, streak, msg or "no message")
 
 
+def _note_cpap_no_key():
+    """The detector has no pairing key, so it does not ask the machine. Publish NO claim about it.
+
+    A stale answer would stand for as long as the box is not paired: `therapy` True holds the harvest
+    watch in a session that ended, and a streak of old failures lets the watchdog treat a radio that
+    nothing polls. The next pairing starts from a blank record."""
+    STATUS.setdefault("cpap", {}).update(
+        therapy=None,
+        fg_state=None,
+        session=None,
+        reachable=None,
+        device_answered=None,
+        unreachable_streak=0,
+        last_unreachable_class=None,
+        last_unreachable_msg=None,
+        fault_kind=None,
+    )
+    _CPAP_UNREACHABLE_MEMO.pop("msg", None)
+
+
 class CpapReadRefused(Exception):
     """The AS11 completed the key exchange and then gave no state. Never raised: `poll_cycle` turns that
     read into an unreachable observation, and this class carries it to `_note_cpap_unreachable`."""
@@ -16432,7 +16454,8 @@ def _publish_therapy_state(decision, _anchor):
     machine answered with no state word this box knows (§2.6: a missing observation is visible, never a
     fabricated negative). The other two cases do not come through here. A connect that failed goes to
     `_note_cpap_unreachable`, and a cycle skipped for the stream calls nothing, so `therapy` then keeps
-    the answer of the last poll and `detector_host_ms` gives its age."""
+    the answer of the last poll and `detector_host_ms` gives its age. A cycle with no key goes to
+    `_note_cpap_no_key`, which clears it: no later poll will correct that answer."""
     import cpap_supervisor  # function-local: the module import lives inside _maybe_start_as11_shadow,
 
     # so a module-level reference here would NameError on the first poll — invisible until it fires.
@@ -16499,6 +16522,18 @@ def _as11_adopt_creds(new: dict) -> bool:
         return False
     log.info("AS11 re-paired: %d consumer(s) re-keyed live, none skipped", len(_AS11_CREDS_LIVE))
     return True
+
+
+def _as11_forget_creds() -> int:
+    """Empty the key of every running AS11 consumer IN PLACE, for an Unpair. The number that held one.
+
+    The mirror of `_as11_adopt_creds`: each loop sees an empty dict, skips its polls and says why, and a
+    later pairing fills the same dict again, so neither step needs a restart."""
+    held = [d for d in _AS11_CREDS_LIVE if d]
+    for d in held:
+        d.clear()
+    log.info("AS11 key forgotten: %d running consumer(s) held it and hold it no more", len(held))
+    return len(held)
 
 
 def _either_busy(primary, also=None):
@@ -16585,6 +16620,7 @@ def _build_cpap_pairer(cfg: dict, config_path: str, cpap_ctl, *, connect=None, o
         creds_path,
         other_busy=cpap_ctl._busy,
         on_paired=on_paired or _as11_adopt_creds,
+        on_forgotten=_as11_forget_creds,
         default_addr=default_addr,
         passkey_timeout_s=float(cbs.get("pair_timeout_sec", 120.0)),
         # Reported by `status()` so the pairing panel can NAME the radio it
@@ -16714,6 +16750,7 @@ def _maybe_start_as11_shadow(
                 should_stop=_STOP.is_set,
                 on_cycle=_publish_therapy_state,
                 on_unreachable=_note_cpap_unreachable,
+                on_no_key=_note_cpap_no_key,
             ),
             "AS11 shadow detector",
         )
@@ -16885,6 +16922,7 @@ async def _cpap_spool_loop(
             recovering=_RECOVER.is_set(),
             streaming=cpap_harvest.blocking_devices(STATUS["devices"]),
             cpap_capturing=bool(is_capturing()),
+            paired=bool(creds.get("masterPairKey")),
         )
         if why is not None:
             # Deliberately does NOT consume the day — see the docstring.
