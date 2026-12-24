@@ -1122,8 +1122,7 @@ function calculate() {
      call site (DA-V §2.6 F16). Absence propagates as null all the way to the render row, which prints
      an em-dash — the value never becomes a number anywhere along the way. */
   const _r1 = (v, d) => (v == null || !isFinite(v) ? null : +v.toFixed(d));
-  // `siCalc` divides, and `null / x` is 0, the best reading of this scale. So the refusal is read first.
-  const si = _geoRefused ? null : _r1(siCalc(cAmo, cMo, cMx), 1); // SI is a short-term index → representative window
+  const si = _r1(siCalc(cAmo, cMo, cMx), 1); // SI is a short-term index → representative window
   const _pp = typeof pxProfile === 'function' ? pxProfile() : {};
   /* §∅ — AN UNENTERED AGE IS NULL, AND TANAKA REFUSES. `|| 40` handed every reader who entered
      nothing a 40-year-old's HRmax, and that figure then set `hrmaxEff` and the whole VO₂ road.

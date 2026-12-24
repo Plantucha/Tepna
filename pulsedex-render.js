@@ -256,7 +256,7 @@ function renderGraphs(r) {
   const hrPts = tr.rows.map((w) => ({ x: w.tMin, y: w.hr }));
   wrap.innerHTML = `
     <div class="graph-card">
-      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm} ms · ${pdTrendCaption(tr)}</span></h4>
+      <h4>${evBadge('rMSSD')}rMSSD across the night <span class="gc-sub">median ${r.dispRm == null ? '—' : r.dispRm + ' ms'} · ${pdTrendCaption(tr)}</span></h4>
       ${lineChartSVG(rmPts, '#3DE0D0', r.dispRm)}
     </div>
     <div class="graph-card">
@@ -482,7 +482,14 @@ function renderTable(r) {
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
     ['HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Mean HR (lower at rest/sleep is better)'],
-    ['SDNN', r.sdnn, 'ms', sdnnRange, r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn), r.longRec ? 'Whole-night spread — use SDANN / SDNN-index instead' : 'Total HRV spread'],
+    [
+      'SDNN',
+      r.sdnn,
+      'ms',
+      sdnnRange,
+      r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn),
+      r.longRec ? 'Whole-night spread' + (r.sdann == null ? '' : ' — use SDANN / SDNN-index instead') : 'Total HRV spread'
+    ],
     ['rMSSD', r.rmssd, 'ms', pdNorm('rmssd'), pdBand('rmssd', r.rmssd), 'Parasympathetic HRV'],
     ['pNN50', r.pnn50, '%', pdNorm('pnn50'), pdBand('pnn50', r.pnn50), 'Beat-to-beat variability'],
     ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs with |diff|>50ms'],
@@ -567,7 +574,7 @@ function renderTable(r) {
       'br/min',
       pdNorm('resp'),
       pdRespGrade(r),
-      r.pb && r.pb.strong
+      r.respRate != null && r.pb && r.pb.strong
         ? 'From HF spectral peak (RSA) — ⚠ periodic breathing detected: the dominant HR oscillation is sub-HF (PB/CSR), so this RSA-derived resp rate is unreliable'
         : 'From HF spectral peak (RSA frequency)'
     ],

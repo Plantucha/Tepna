@@ -72904,6 +72904,24 @@
       T.ok('PRE · a longer record publishes 5-min windows', r.longRec === true && r.hrvReason === 'clock-seam', r.longRec + ' ' + r.hrvReason);
       T.eq('its figures over ALL windows refuse', [r.sdann, r.sdnnIdx, r.respRate, r.lsTP].join(), ',,,');
       T.ok('…and its SI stays, and names the one window it reads', r.si > 0 && r.siBasis === 'representative-window' && Number.isFinite(r.siWindowTMin), [r.si, r.siBasis, r.siWindowTMin].join());
+      /* The page text of the same record: a caption printed `median null ms`, the SDNN row sent the
+         reader to an SDANN that is absent, and the breathing row judged a rate it did not print. */
+      var ren = (env.sources || {})['pulsedex-render.js'] || '',
+        cap = (ren.match(/<span class="gc-sub">(median \$\{r\.dispRm[\s\S]*?)<\/span>/) || [])[1],
+        rowOf = function (label, end) {
+          var k = ren.indexOf(label);
+          return k < 0 ? '' : ren.slice(k, ren.indexOf(end, k));
+        };
+      var say = function (rr) {
+        return new Function('r', 'pdTrendCaption', 'tr', 'return `' + cap + '`;')(rr, String, 'W');
+      };
+      T.eq('the trend caption prints a dash for an absent median', cap ? say(r) + ' | ' + say({ dispRm: 21 }) : 'anchor moved', 'median — · W | median 21 ms · W');
+      T.ok('…the SDNN row names SDANN only when it is there', /r\.sdann == null \? '' : ' — use SDANN/.test(rowOf("['SDNN', r.sdnn, 'ms'", '],')), rowOf("['SDNN', r.sdnn, 'ms'", '],'));
+      T.ok(
+        '…and the breathing row warns only about a rate it prints',
+        /r\.respRate != null && r\.pb && r\.pb\.strong/.test(rowOf("'Resp Rate',", '    ],')),
+        rowOf("'Resp Rate',", '    ],').slice(0, 300)
+      );
       P = page();
       P.drop([[NAME, rec(12000, 7, 960)]]);
       r = P.r() || {};
