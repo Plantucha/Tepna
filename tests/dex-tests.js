@@ -170458,6 +170458,85 @@
       T.approx('2 rows/s for 20 min, then 25 rows/s for 1 h: the fast hour keeps its rate', slowStart.medianBrpm, 15, 0.5, String(slowStart.reason));
       T.eq('…and the slow windows are not recording', JSON.stringify([slowStart.windowsUncovered, slowStart.windowsTotal]), '[40,159]');
       T.eq('8 rows/s for 10 min, then 2 rows/s for 1 h: refused by name', JSON.stringify(rateOf(twoRates(8, 600, 2, 3600), 4200)), '[null,null,null,"chest-rate-too-low"]');
+      // Row 2026-12-23-a-short-fast-part-removes-the-slower-hours-of-the-breathing-rate: each stretch of one
+      // rate has its own filter and its own limit in the mask. Each part breathes at its own rate here.
+      function partsOf(parts, noise) {
+        var rows = [],
+          from = 0,
+          ns = 7919,
+          next = function () {
+            ns = (ns * 16807) % 2147483647;
+            return (noise || 0) * (ns / 2147483647 - 0.5);
+          };
+        parts.forEach(function (p) {
+          for (var k = 0; k < p[0] * p[1]; k++) rows.push({ tMs: T0 + (from + k / p[0]) * 1000, x: next(), y: next(), z: 1000 + sine(p[2])(k / p[0]) + next() });
+          from += p[1];
+        });
+        var r = MD.respiratoryRate(rows, T0, 'mg'),
+          end = 0;
+        var perPart = parts.map(function (p) {
+          var lo = T0 + (end + 90) * 1000, // the tracker blends two rates for 90 s, at a constant sample rate too
+            hi = T0 + (end + p[1] - 90) * 1000;
+          end += p[1];
+          var w = (r.series || []).filter((q) => q.tMs >= lo && q.tMs <= hi && q.brpm != null);
+          return w.length >= 10 && w.every((q) => Math.abs(q.brpm - p[2]) <= 0.7) ? 'right' : 'n=' + w.length;
+        });
+        return JSON.stringify([perPart, r.windowsUncovered]);
+      }
+      T.eq(
+        '25 rows/s for 1 h, then 200 rows/s for 20 min: each part has its rate',
+        partsOf([
+          [25, 3600, 14],
+          [200, 1200, 20]
+        ]),
+        '[["right","right"],0]'
+      );
+      T.eq(
+        '…and with the fast part first',
+        partsOf([
+          [200, 1200, 20],
+          [25, 3600, 14]
+        ]),
+        '[["right","right"],0]'
+      );
+      T.eq(
+        '…and with the fast part between two slow parts',
+        partsOf([
+          [25, 1200, 14],
+          [200, 1200, 20],
+          [25, 1200, 14]
+        ]),
+        '[["right","right","right"],0]'
+      );
+      T.eq(
+        'a slow part with fewer rows at 6 rows/s has its rate',
+        partsOf([
+          [25, 1800, 15],
+          [6, 1800, 12]
+        ]),
+        '[["right","right"],0]'
+      );
+      // The filter of the fast part removes a breath of 24 /min from the slow part, and noise is left: with the
+      // repair of the mask alone this read 11.8 /min (Tern, in the row).
+      T.eq(
+        'in noise, a slow hour at 24 /min keeps its rate beside a fast part',
+        partsOf(
+          [
+            [25, 3600, 24],
+            [200, 900, 15]
+          ],
+          10
+        ),
+        '[["right","right"],0]'
+      );
+      T.eq(
+        'a part at 2 rows/s is under the limit of the filter: not recording',
+        partsOf([
+          [200, 900, 15],
+          [2, 1800, 12]
+        ]),
+        '[["right","n=0"],59]'
+      );
       var two = twoRates(2, 900, 1, 0);
       [
         ['one row with no stamp at 2 rows/s', two, (k) => k === 900, 'chest-rate-too-low'],

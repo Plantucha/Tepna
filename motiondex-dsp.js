@@ -2353,6 +2353,12 @@
   // Stamp jitter puts the median step of a 4 rows/s stream on either side of 250 ms by chance, so the
   // rate limit accepts a step up to 2 % longer (255 ms). A slower stream is refused as before.
   var RR_RATE_TOL = 0.02;
+  // A record can change its sample rate. The step is read in blocks of this length, and a block whose
+  // median step differs by this factor from the stretch before it starts a new stretch.
+  var RR_RATE_BLOCK_SEC = 30,
+    RR_RATE_BLOCK_STEPS = 16, // fewer steps in a block (a dropout) name no rate, so the stretch goes on
+    RR_RATE_CHANGE = 2,
+    RR_STRETCH_MARGIN = 400; // rows of the neighbour stretch that the filter starts and ends on
   var RR_BAND_LO = 0.13,
     RR_BAND_HI = 0.5; // respiratory band-pass (Hz)
   var RR_F_LO = 0.1,
@@ -2541,6 +2547,35 @@
     }
   }
 
+  /* THE STRETCHES OF ONE RATE (row 2026-12-23-a-short-fast-part-removes-the-slower-hours-of-the-breathing-rate).
+     One step for the record removed each hour that was more than four times slower than the median row, and
+     the filter designed for the fast part removed the breath from it. → [{ a, b, step }], rows a..b-1.
+     A record with one rate gives one stretch, and its step is the median of the whole stream. */
+  function respRateStretches(tSec, d, dm) {
+    var n = tSec.length,
+      cuts = [0],
+      cur = NaN,
+      a = 1;
+    for (var i = 2; i <= n; i++) {
+      if (i < n && Math.floor((tSec[i] - tSec[0]) / RR_RATE_BLOCK_SEC) === Math.floor((tSec[a] - tSec[0]) / RR_RATE_BLOCK_SEC)) continue;
+      if (i - a >= RR_RATE_BLOCK_STEPS) {
+        var step = medianOfNight(d.subarray(a - 1, i - 1));
+        if (step > 0) {
+          if (step >= cur * RR_RATE_CHANGE || step <= cur / RR_RATE_CHANGE) {
+            cuts.push(a);
+            cur = step;
+          } else if (!isFinite(cur)) cur = step;
+        }
+      }
+      a = i;
+    }
+    if (cuts.length === 1) return [{ a: 0, b: n, step: dm }];
+    return cuts.map(function (c, j) {
+      var e = j + 1 < cuts.length ? cuts[j + 1] : n;
+      return { a: c, b: e, step: medianOfNight(d.subarray(Math.max(0, c - 1), e - 1)) };
+    });
+  }
+
   // Resample the chest stream onto a uniform RR_FS grid, anti-aliased at the NATIVE rate.
   // The native rate is MEASURED (median inter-sample interval), never assumed: the H10 ACC
   // runs ~25.3–25.4 Hz on 49/50 corpus nights but 202.9 Hz on one, and the Verity ~25.8 Hz.
@@ -2565,8 +2600,8 @@
     if (absent && n < RR_ROWS_MIN) return { reason: 'chest-stamps-absent' };
     var tSec = Float64Array.from(stamps);
     /* THE STEP IS THE MEDIAN OF THE WHOLE STREAM, not of its first 4000 rows. A slow start of 20 min refused
-       an hour that followed at 25 rows per second (board #20812). The coverage mask below leaves out the
-       windows that are slower than the median. */
+       an hour that followed at 25 rows per second (board #20812). This median decides only if the record has a
+       rate at all; the mask and the filter below take the step of each stretch. */
     var d = new Float64Array(Math.max(0, n - 1)),
       dRow = new Float64Array(d.length); // the step per ROW: the stamps left out between two stamped rows count
     for (i = 1; i < n; i++) {
@@ -2595,12 +2630,19 @@
        samples are further apart than a few native periods as NOT covered; `respiratoryRate` then
        refuses to measure a window that leans on them. */
     var covered = new Uint8Array(nOut);
-    var gapMaxSec = RR_GAP_NATIVE_PERIODS * dm;
-    var pc = 0;
+    var stretches = respRateStretches(tSec, d, dm);
+    // A stretch under the limit of the filter has no covered point. The step from row p to row p + 1 is of
+    // the stretch that holds row p + 1.
+    var gapMax = stretches.map(function (s) {
+      return 1 / s.step < fsLimit ? 0 : RR_GAP_NATIVE_PERIODS * s.step;
+    });
+    var pc = 0,
+      sc = 0;
     for (var kc = 0; kc < nOut; kc++) {
       var tc = tSec[0] + kc / RR_FS;
       while (pc < n - 2 && tSec[pc + 1] < tc) pc++;
-      covered[kc] = tSec[pc + 1] - tSec[pc] <= gapMaxSec ? 1 : 0;
+      while (sc < stretches.length - 1 && pc + 1 >= stretches[sc].b) sc++;
+      covered[kc] = tSec[pc + 1] - tSec[pc] <= gapMax[sc] ? 1 : 0;
     }
     /* ∅ THE SAME REFUSAL, REACHED BY THE SIDECAR INSTEAD OF BY A GAP. A blanked run KEEPS its rows —
        a NaN there would delete the ROW and turn an absence of VALUE into an absence of TIME — so the
@@ -2641,13 +2683,21 @@
     }
     // Below 2 × the corner the tan() pre-warp changes sign and the filter gives a wrong rate, so a rate
     // inside the tolerance gets the filter of a stream at exactly the limit.
-    var aa = butterSOS(6, RR_AA_HZ, Math.max(fsNative, 2 * RR_AA_HZ), 'low');
+    var aa = stretches.map(function (s) {
+      return butterSOS(6, RR_AA_HZ, Math.max(1 / s.step, 2 * RR_AA_HZ), 'low');
+    });
     var axes = ['x', 'y', 'z'],
       out = [];
     for (var a = 0; a < 3; a++) {
       var raw = new Float64Array(n);
       for (i = 0; i < n; i++) raw[i] = toG(rows[i][axes[a]], unit);
-      var f = sosfiltfilt(raw, aa);
+      var f = new Float64Array(n);
+      for (var si = 0; si < stretches.length; si++) {
+        var st = stretches[si],
+          from = Math.max(0, st.a - RR_STRETCH_MARGIN),
+          part = sosfiltfilt(raw.subarray(from, Math.min(n, st.b + RR_STRETCH_MARGIN)), aa[si]);
+        f.set(part.subarray(st.a - from, st.b - from), st.a);
+      }
       var col = new Float64Array(nOut),
         p = 0;
       for (var k = 0; k < nOut; k++) {
