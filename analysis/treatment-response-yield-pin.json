@@ -1090,9 +1090,9 @@
       "reason": "INTEGRATOR-COMPARATORS A4: the night object and the export carry the asleep or awake runs in a new key, sleepWake. No existing field changes. The paper-scale rerun of 2026-12-24 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-24T15:37:45.656Z",
+  "measuredAt": "2026-12-24T18:36:56.045Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "1d7aafdc1"
+    "commit": "cad494e6e"
   }
 }
