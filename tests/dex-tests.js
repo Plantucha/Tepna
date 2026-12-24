@@ -83981,16 +83981,17 @@
       }
     });
 
-    /* Tern #20323 — four registry entries are increasing functions of LF over HF, and one of the four said
-       `down`. HF n.u. is 100 − LFnu. The legs name each id, so one that drifts alone reds. */
-    group('HRVDex registry — one ratio has one good direction (Tern #20323)', 'hrvdex-registry · known-answer', function (T) {
+    /* Tern #20323 — four registry entries are increasing functions of LF over HF, and HF n.u. is a decreasing
+       one. The page target for the ratio is 0.4 to 2.5, so none of the five has a better direction (board
+       #22724). The legs name each id, so one that drifts alone reds. */
+    group('HRVDex registry — LF/HF and the values that follow it have no better direction', 'hrvdex-registry · known-answer', function (T) {
       var reg = env.HRV_REGISTRY;
       if (!reg) T.skip('the HRVDex registry reaches this lane', 'env.HRV_REGISTRY is absent');
       else {
-        ['lfhf', 'svi', 'specAsym', 'lfnu'].forEach(function (id) {
-          T.eq(id + ' rises with LF over HF, so it reads down', reg[id] && reg[id].goodDirection, 'down');
+        ['lfhf', 'svi', 'specAsym', 'lfnu', 'hfnu'].forEach(function (id) {
+          T.eq(id + ' follows a ratio with a target in the middle, so it reads neutral', reg[id] && reg[id].goodDirection, 'neutral');
         });
-        T.eq('hfnu falls with LF over HF, so it reads up', reg.hfnu && reg.hfnu.goodDirection, 'up');
+        T.eq('CONTROL · a value with a better direction keeps it', reg.pnn50 && reg.pnn50.goodDirection, 'up');
       }
     });
 
@@ -200346,6 +200347,8 @@
             'bands · each metric grades a measured value',
             ids
               .filter(function (id) {
+                // HF n.u. has decimals and no band (board #22724), and its own leg holds that.
+                if (id === 'd_hfnu') return false;
                 // A band with `above` states where a measurement starts (JAY-HRV-2), so its low probe sits over it.
                 return !H.run(
                   '(HRV_BANDS[' +
@@ -200397,8 +200400,12 @@
           T.eq('bands · an absent SDNN, CAI and HF have no band on the bench card', [gone.cell('SDNN'), gone.cell('CAI'), gone.cell('HF n.u.')].join(','), 'neutral,neutral,neutral');
           T.eq('bands · and none in their tiles', [gone.tileBand('SDNN'), gone.tileBand('CAI'), gone.tileBand('HF n.u.')].join(','), 'neutral,neutral,neutral');
           var mid = surfaces({ _sdnn: 55, d_cai: 45, d_hfnu: 35, _rmssd: 32 });
-          T.eq('bands · SDNN 55, CAI 45 and HF 35 are amber on the bench card, as in the tiles', [mid.cell('SDNN'), mid.cell('CAI'), mid.cell('HF n.u.')].join(','), 'warn,warn,warn');
-          T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'warn,warn,warn,warn');
+          T.eq(
+            'bands · SDNN 55 and CAI 45 are amber on the bench card, as in the tiles, and HF 35 has no colour',
+            [mid.cell('SDNN'), mid.cell('CAI'), mid.cell('HF n.u.')].join(','),
+            'warn,warn,neutral'
+          );
+          T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'warn,warn,neutral,warn');
           [
             [45, 'good', 'in the good band'],
             [44, 'warn', 'in the moderate band'],
@@ -200600,6 +200607,10 @@
             ),
             ''
           );
+          /* Board #22724 — an HF n.u. of 90 was green while its LF/HF of 0.11 was amber on the same page. */
+          T.eq('HF n.u. takes no colour at any level', H.run('[5, 25, 50, 90].map(function (v) { return hrvTone("d_hfnu", v); }).join()'), 'neutral,neutral,neutral,neutral');
+          T.eq('…and keeps its one decimal', H.run('hrvShow("d_hfnu", 39.1304)'), '39.1');
+          T.eq('CONTROL · LF/HF keeps its target in the middle', H.run('[0.11, 1, 9].map(function (v) { return hrvTone("d_lfhf", v); }).join()'), 'warn,good,warn');
           T.eq('HRV-4 · a whole vendor score prints with no closing zero', H.run('[hrvShow("_stress", 45), hrvShow("_stress", 45.5)].join()'), '45,45.5');
 
           /* JAY-HRV-2 — a vendor row of zeros is no reading on the cards. */

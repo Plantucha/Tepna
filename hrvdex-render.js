@@ -265,7 +265,8 @@ function rerender() {
    `dir: 'down'` — good below `good`, warn below `warn`, else bad.
    `dir: 'in'`   — good between `lo` and `hi`, else warn.
    `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
-   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. */
+   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band.
+   An entry with no `dir` has decimals and no grade: HF n.u. follows LF/HF, whose target is in the middle, and no source gives it a limit. */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
   _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
@@ -290,7 +291,7 @@ const HRV_BANDS = {
   d_hrv_momentum_dir: { dir: 'up', good: 0, warn: 0, inclWarn: true, mid: 'neutral' },
   d_pnn50_slope: { dir: 'up', good: 0, incl: true },
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
-  d_hfnu: { dir: 'up', dp: 1, good: 35, warn: 20 },
+  d_hfnu: { dp: 1 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
   d_cv_calc: { dir: 'up', dp: 1, good: 7, warn: 4 },
   d_vlf_pct: { dir: 'down', dp: 1, good: 35, warn: 50, incl: true },
@@ -334,7 +335,7 @@ function hrvCardRow(r) {
 /* The one grade of one value. An absent value has no grade, so it answers null, never `bad`. */
 function hrvGrade(id, value) {
   const b = HRV_BANDS[id];
-  if (!b || !Number.isFinite(value) || value <= b.above) return null;
+  if (!b || !b.dir || !Number.isFinite(value) || value <= b.above) return null;
   const v = hrvRounded(id, value);
   if (b.dir === 'in') return v > b.lo && v < b.hi ? 'good' : 'warn';
   const past = (limit, incl) => limit != null && ((b.dir === 'up' ? v > limit : v < limit) || (incl === true && v === limit));
