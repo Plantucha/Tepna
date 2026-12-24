@@ -14,3 +14,5 @@ The CPAP spool pull handles eight unusual inputs.
 - A waveform step with an unusual output states the fault, so the job goes back to idle.
 - An error of the disconnect is now a warning in the log. It no longer replaces the result of the pull.
 - The two time limits of the card read must be from 0.1 to 86,400 seconds.
+
+A pull that finds no new data now tells its listener that it ended. The listener stayed in the word `SYNCING` before.
