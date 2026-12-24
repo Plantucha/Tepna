@@ -7,6 +7,7 @@ when the run fails, when the task is cancelled, and when a previous run died mid
 
 import asyncio
 import datetime as dt
+import inspect
 import os
 import sys
 import threading
@@ -1289,3 +1290,34 @@ def test_a_harvest_hour_that_is_no_hour_starts_no_harvest_and_names_the_key(bad,
 def test_a_refused_harvest_hour_needs_no_notifier(tmp_path):
     _run(capture.cpap_poller({"cpap": {"enabled": True, "at_hour": None}}, str(tmp_path)))
     assert capture.STATUS["cpap"]["state"] == "error"
+
+
+@pytest.mark.parametrize("key, bad", [("max_run_sec", "long"), ("timeout_sec", None), ("retries", 2.5)])
+def test_a_harvest_limit_that_is_no_number_starts_no_harvest_and_names_the_key(key, bad, tmp_path, monkeypatch, caplog):
+    async def _loop(*a, **k):
+        raise AssertionError("the harvest loop started")
+
+    monkeypatch.setattr(capture, "_cpap_loop", _loop)
+    note = _Note()
+    with caplog.at_level("ERROR"):
+        _run(capture.cpap_poller({"cpap": {"enabled": True, "at_hour": 9, key: bad}}, str(tmp_path), note))
+    st = capture.STATUS["cpap"]
+    assert (st["enabled"], st["state"], st["at_hour"]) == (True, "error", 9), "the hour is good, so it stays"
+    assert st["detail"].startswith(f"cpap.{key}={bad!r} is not ")
+    assert len(note.sent) == 1 and st["detail"] in note.sent[0][1]
+    assert any(st["detail"] in r.getMessage() for r in caplog.records)
+
+
+def test_the_three_limits_of_the_config_reach_the_loop(tmp_path, monkeypatch):
+    seen = {}
+
+    async def _loop(*a, **k):
+        bound = inspect.signature(real).bind(*a, **k).arguments
+        seen.update({n: bound[n] for n in ("max_run", "timeout", "retries")})
+
+    real = capture._cpap_loop
+    monkeypatch.setattr(capture, "_cpap_loop", _loop)
+    monkeypatch.setattr(cpap_harvest, "wifi_down", lambda *a, **k: (True, ""))  # no command to this host
+    cfg = {"enabled": True, "max_run_sec": 60, "timeout_sec": "7.5", "retries": 2}
+    _run(capture.cpap_poller({"cpap": cfg}, str(tmp_path)))
+    assert seen == {"max_run": 60.0, "timeout": 7.5, "retries": 2}

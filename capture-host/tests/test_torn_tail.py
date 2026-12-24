@@ -304,6 +304,63 @@ def test_the_ring_lifecycle_log_with_no_whole_line_starts_again(tmp_path):
     assert path.read_bytes().startswith(b"# device=O2R-01\nhost_wall;")
 
 
+def _stream(path):
+    return writers.StreamWriter(str(path), "ppg1", timebase="host")
+
+
+def _seam(path):
+    w = writers._SeamSidecar(str(path), "ppg")
+    w.feed(dt.datetime(2026, 12, 22, 23, 0, 0), 1_000_000_000)
+    return w
+
+
+#: Each writer that puts a comment line above its column names, and the file that it writes.
+COMMENT_FIRST = {
+    "ring lifecycle": (lambda p: writers.OxyLifeLogWriter(str(p), device="O2R-01"), "X.txt"),
+    "stuck runs": (lambda p: writers._RunSidecar(str(p), "ppg", 5), "XRUNS.txt"),
+    "counter gaps": (lambda p: writers._CounterGapSidecar(str(p), "eeg"), "XRUNS.txt"),
+    "clock gaps": (lambda p: writers._ClockGapSidecar(str(p), "spo2"), "XRUNS.txt"),
+    "clock seams": (_seam, "XSEAMS.txt"),
+    "ring optical stream": (_stream, "X.txt"),
+}
+
+
+@pytest.mark.parametrize("name", COMMENT_FIRST)
+def test_a_file_with_a_torn_header_gets_its_header_on_the_resume(name, tmp_path):
+    """The kill kept the comment and a part of the column names. The resume cut that part away, and no
+    later process wrote the names, because the file was not empty."""
+    make, file_name = COMMENT_FIRST[name]
+    make(tmp_path / "X.txt").close()
+    path = tmp_path / file_name
+    comment, header = path.read_bytes().split(b"\n")[:2]
+    assert comment.startswith(b"#") and not header.startswith(b"#"), "the control: the shape of a whole file"
+    path.write_bytes(comment + b"\n" + header[:6])
+    make(tmp_path / "X.txt").close()
+    lines = path.read_bytes().split(b"\n")
+    assert lines[:2] == [comment, header]
+    # A second resume finds the names, so they stand one time and the comment stands one time.
+    make(tmp_path / "X.txt").close()
+    lines = path.read_bytes().split(b"\n")
+    assert (lines.count(header), lines.count(comment)) == (1, 1)
+
+
+@pytest.mark.parametrize(
+    "body, owed",
+    [
+        (b"", True),
+        (b"# a\n", True),
+        (b"# a\n# b\n", True),
+        (b"# a\nt;v\n", False),
+        (b"t;v\n# a later note\n", False),
+        (b"\n", False),
+    ],
+)
+def test_the_header_is_owed_only_while_each_line_is_a_comment(body, owed, tmp_path):
+    path = tmp_path / "x"
+    path.write_bytes(body)
+    assert torn_tail.header_absent(str(path)) is owed
+
+
 # ── the journals: opened again for each row, or at each start of the daemon ─────────────────────────
 
 

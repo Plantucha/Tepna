@@ -38,6 +38,15 @@ def cut_torn_tail(path: str) -> bool:
     return keep > 0
 
 
+def header_absent(path: str) -> bool:
+    """True when no line of `path` after its leading `#` comments exists, so the header is still owed.
+
+    A crash can leave a whole comment and a torn header. The cut keeps the comment and the file resumes,
+    and before this test no process ever wrote the column names. Call it after the cut."""
+    with open(path, "rb") as fh:
+        return all(line.startswith(b"#") for line in fh)
+
+
 def end_torn_line(path: str) -> None:
     """End a last line that has no newline, so that the next row does not fuse with it. No byte goes away."""
     if os.path.exists(path) and os.path.getsize(path) > 0:
