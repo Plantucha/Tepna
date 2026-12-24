@@ -1193,3 +1193,17 @@ def test_page_cap_gives_the_default_and_one_warning_for_a_bad_value(caplog):
         assert [r.getMessage() for r in caplog.records if r.name == "tepna-capture"] == [
             f"alerts.page_cap_per_day is {bad!r}, not a whole number of 0 or more; the default 3 is used"
         ]
+
+
+def test_the_held_email_carries_the_title_and_the_text_of_the_alert():
+    bodies = []
+
+    async def post(url, body, headers=None):
+        bodies.append(body)
+        return True
+
+    n = alerts.Notifier(_NTFY, enabled=True, _post=post, emails=list(_TWO), page_cap_per_day=1, _today=lambda: _D1)
+    assert _run(n.send("Tepna: first", "m", cap_counted=True)) is True
+    bodies.clear()
+    assert _run(n.send("Tepna: D battery 9 %", "the text", cap_counted=True, email=True)) is True
+    assert bodies == [{"title": "Tepna: D battery 9 %", "message": "the text", "topic": "phone-mail"}] * 2

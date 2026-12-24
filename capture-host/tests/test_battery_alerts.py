@@ -827,6 +827,7 @@ def test_validate_email_keeps_letters_marks_and_punctuation(value):
     "url, topic",
     [
         ("https://ntfy.example/t", True),
+        ("https://ntfy.example/X", True),
         ("https://ntfy.example/t/?auth=x", True),
         ("https://ntfy.example", False),
         ("https://ntfy.example/", False),
@@ -889,3 +890,18 @@ def test_the_cap_held_email_on_another_webhook_names_each_address(caplog):
         assert asyncio.run(n.send("T", "M", email=True, cap_counted=True)) is True
     assert seen == []
     assert "is not an ntfy topic, so 2 of 2 stored addresses get no email" in caplog.text
+
+
+def test_an_address_with_the_letter_x_in_each_part_is_one_address():
+    """The rule names its characters. A letter that is in no rule passes in the local part and in the domain."""
+    assert alerts.validate_email("Xa@X.org") == "Xa@X.org"
+    assert alerts.validate_email("a@example.orgX") == "a@example.orgX"
+
+
+def test_the_latch_of_the_missing_mail_topic_line_is_false_at_the_start_and_for_a_new_destination():
+    n, seen, url = _other_webhook(["a@example.org", "b@example.org"])
+    assert n._no_mail_topic_logged is False
+    asyncio.run(n.send("T", "M", email=True))
+    assert n._no_mail_topic_logged is True
+    n.configure(url + "2", True)
+    assert n._no_mail_topic_logged is False

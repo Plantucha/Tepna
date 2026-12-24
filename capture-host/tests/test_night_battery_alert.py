@@ -154,3 +154,13 @@ def test_a_bad_device_figure_does_not_stop_the_poller(poll):
     dev = _dev(name=NM, model="VeritySense", address="00:00:00:00:00:01")
     dev["night_need_pct"] = "40%"
     assert poll([(_at(4, 19), LOW), (_at(4, 20), OK)], dev=dev) == [TITLE]  # 35 % is below the model's 41 %
+
+
+def test_the_warning_shows_80_characters_of_a_long_bad_device_figure(caplog):
+    alerts._NEED_WARNED.clear()
+    bad = "x" * 200
+    with caplog.at_level("WARNING", logger="tepna-capture"):
+        alerts.night_need_pct({"name": "D", "night_need_pct": bad})
+    shown = [r.args[1] for r in caplog.records if r.name == "tepna-capture" and "night_need_pct" in r.msg]
+    assert shown == [repr(bad)[:80]]
+    alerts._NEED_WARNED.clear()

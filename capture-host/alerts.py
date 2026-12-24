@@ -99,16 +99,14 @@ def validate_email(value) -> str:
         return ""
     if len(v) > _MAX_EMAIL:
         raise AlertsError(f"email is too long (max {_MAX_EMAIL})")
-    if any(ord(c) <= 0x20 or ord(c) == 0x7F or c in ',;<>"' for c in v):
+    # EACH SPACE, CONTROL AND FORMAT CHARACTER OF UNICODE, not only the ASCII ones. U+00A0, U+0085, U+2028
+    # and U+202E passed the old ASCII rule. Categories Z (separators) and C (control, format and the code
+    # points with no character) have no place in an address that becomes an HTTP header.
+    if any(c in ',;<>"' or _unicodedata.category(c)[0] in ("Z", "C") for c in v):
         raise AlertsError("email contains a space, a separator or a control character")
     local, at, domain = v.rpartition("@")
     if not at or not local or "@" in local or "." not in domain.strip(".") or domain != domain.strip("."):
         raise AlertsError("email is not one address of the form name@example.org")
-    # EACH SPACE, CONTROL AND FORMAT CHARACTER OF UNICODE, not only the ASCII ones above. U+00A0, U+0085,
-    # U+2028 and U+202E passed the ASCII rule. Categories Z (separators) and C (control, format and the
-    # code points with no character) have no place in an address that becomes an HTTP header.
-    if any(_unicodedata.category(c)[0] in "ZC" for c in v):
-        raise AlertsError("email contains a space, a separator or a control character")
     return v
 
 
@@ -1502,10 +1500,9 @@ def _restored_stamp(wall, mono_now: float, wall_now: float, max_age: float | Non
     try:
         # The JSON reader accepts NaN, Infinity and an integer of any size. NaN passed both comparisons
         # below and came back as a NaN stamp, which `quiet_licence_holds` reads as a licence with no end.
-        finite = _math.isfinite(wall)
+        if not _math.isfinite(wall):
+            return None
     except OverflowError:
-        finite = False
-    if not finite:
         return None
     age = wall_now - wall
     if age < 0 or (max_age is not None and age >= max_age):
