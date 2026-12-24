@@ -3406,6 +3406,13 @@
       "key": "- first: float | None = None | + first: float | None = \"\"",
       "probe": "`first` is assigned exactly once, at `if prev is None: first = t`, and `prev = t` runs on the same rows — so `first is None` holds IFF `prev is None`. Enumerated the two exits: with no valid row the mutant reaches `first is None or prev is None` and the SECOND disjunct returns `None` identically; with at least one valid row `first` is a float before `prev <= first` is ever evaluated, so the `str`/`float` comparison the mutant would need is unreachable. Verified by running the suite on the mutant (40 passed) and by `test_a_stream_whose_span_is_zero_or_backwards_yields_none_not_a_division` + `test_a_stream_with_undecodable_bytes_is_read_not_raised`, which drive both exits.",
       "why": "`first is None` is a redundant guard kept for mypy — it cannot narrow `first: float | None` from the `prev is None` test alone — so no input can make the first disjunct decide the return. Removing the guard to make the mutant killable would red the type gate; the honest record is that the initialiser's value is unreachable, not untested."
+    },
+    {
+      "brief": "NIGHTS-INDEX read 26 / PR 8813",
+      "class": "no-distinguishing-input",
+      "key": "- prims: list[str] = [] | + prims: list[str] = None",
+      "probe": "`prims` has four uses in `night_entry`, all listed: `if prims:`, `max(prims, key=os.path.getsize)` under that `if`, the assignment `prims = got`, and `len(prims) if stats else summed`. `stats` starts as `None` and is assigned only under `if prims:`, so `len(prims)` runs only when `prims` is a non-empty list. With no primary file the mutant holds `None` where the original holds `[]`: `if prims:` is false for both, and the cell gives `summed`. Planted by hand: tests/test_nights_index.py and tests/test_webmon_nights.py gave 261 passed on the mutant. An inert control on the next line passed too, and the plant of the next line (`summed = \"\"`) failed test_a_cell_with_no_file_of_its_primary_has_no_count_of_primaries by name, so the run can fail. Run 2026-12-24 on the rig.",
+      "why": "A PROOF from the reads. The initial value is read only for its truth, and `None` and `[]` are both false. The one read of its length is behind `stats`, which is set only after `prims` became a non-empty list. No input makes the two values differ."
     }
   ],
   "oxy_inventory.py": [
