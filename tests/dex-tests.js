@@ -166492,6 +166492,15 @@
           .join(),
         '5 sleep,20 wake,null null'
       );
+      var refused = Object.assign({}, done, { _accEx: Object.assign({}, done._accEx, { motionVoteReason: 'no-motion-range' }) });
+      T.eq(
+        'the export of a night with no range keeps the index, drops the vote and names the reason',
+        E.buildNodeExport(refused, { rich: true })
+          .timeseries.epochs.slice(0, 3)
+          .map((e) => [e.motionIndex, e.motionVote, e.motionVoteReason].join(' '))
+          .join(),
+        '5  no-motion-range,20  no-motion-range,  '
+      );
       var raw = E.epochMotion(synth.deviceACC, synth.accFs, synth.t0Ms, synth.durSec, done.epochs);
       T.ok(
         '…and the index reaches the export with all its decimals',
