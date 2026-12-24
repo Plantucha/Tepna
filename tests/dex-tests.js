@@ -171236,6 +171236,35 @@
         'mg'
       );
       T.approx('…and one row with no stamp does not refuse them', fourHole.rateBrpm, 15, 0.5, String(fourHole.respRateReason));
+      // Stamp jitter moves the median step to either side of 250 ms; the limit has a tolerance of 2 % for it.
+      function jittered(perSec, jitMs, bpm, seed, noise) {
+        var js = seed * 7919,
+          next = function () {
+            js = (js * 16807) % 2147483647;
+            return js / 2147483647 - 0.5;
+          };
+        return Array.from({ length: Math.round(900 * perSec) }, function (_, k) {
+          var t = k / perSec + (2 * jitMs * next()) / 1000;
+          return { tMs: T0 + t * 1000, x: noise * next(), y: noise * next(), z: 1000 + (bpm ? sine(bpm)(t) : 0) + noise * next() };
+        });
+      }
+      function jitterRates(perSec, jitMs, bpm, noise) {
+        return [1, 2, 3, 4, 5, 6].map(function (seed) {
+          var e = MD.respiratoryEffort(jittered(perSec, jitMs, bpm, seed, noise), T0, 900, 'mg');
+          return e.rateBrpm == null ? e.respRateReason : Math.abs(e.rateBrpm - bpm) <= 0.5 ? 'right' : 'wrong ' + e.rateBrpm;
+        });
+      }
+      var all6 = (w) => JSON.stringify([w, w, w, w, w, w]);
+      [12, 15, 20].forEach(function (b) {
+        T.eq('4 rows in each second with 20 ms of stamp jitter keep ' + b + ' /min, 6 seeds', JSON.stringify(jitterRates(4, 20, b, 2)), all6('right'));
+      });
+      T.eq('…and with 40 ms of jitter', JSON.stringify(jitterRates(4, 40, 15, 2)), all6('right'));
+      // 3.95 is inside the tolerance and under twice the corner: a filter designed at that rate gives a wrong rate.
+      T.eq('3.95 rows in each second give the correct rate, not a wrong one', JSON.stringify(jitterRates(3.95, 20, 15, 2)), all6('right'));
+      [3.8, 2, 1].forEach(function (f) {
+        T.eq(f + ' rows in each second stay refused', JSON.stringify(jitterRates(f, 20, 15, 2)), all6('chest-rate-too-low'));
+      });
+      T.eq('jittered noise at 4 rows in each second has no rate', JSON.stringify(jitterRates(4, 20, 0, 20)), all6('no-periodicity'));
       var quick = night.slice(0, 2000).map((r, k) => ({ tMs: T0 + k * 5, x: r.x, y: r.y, z: r.z }));
       T.eq('10 s at 200 Hz is too short, not unstamped', JSON.stringify(rateOf(quick, 10)), '[null,null,null,"span-shorter-than-window"]');
 

@@ -2350,6 +2350,9 @@
   var ACT_DISORDER_SHARE = 0.01;
   var RR_FS = 5.0; // Hz — analysis rate after decimation
   var RR_AA_HZ = 0.8 * (RR_FS / 2); // corner of the anti-alias low-pass before the decimation
+  // Stamp jitter puts the median step of a 4 rows/s stream on either side of 250 ms by chance, so the
+  // rate limit accepts a step up to 2 % longer (255 ms). A slower stream is refused as before.
+  var RR_RATE_TOL = 0.02;
   var RR_BAND_LO = 0.13,
     RR_BAND_HI = 0.5; // respiratory band-pass (Hz)
   var RR_F_LO = 0.1,
@@ -2575,9 +2578,10 @@
     var fsNative = 1 / dm;
     /* The corner of the anti-alias filter must not pass half the native rate. Above it the filter folds the
        band: 1 or 2 rows in each second read a breath of 15 /min as 30 (board #20307). */
-    if (fsNative / 2 < RR_AA_HZ) {
+    var fsLimit = (2 * RR_AA_HZ) / (1 + RR_RATE_TOL);
+    if (fsNative < fsLimit) {
       // The absent stamps are the cause only when the rate of ALL the rows is high enough.
-      return { reason: absent && 1 / medianOfNight(dRow) / 2 >= RR_AA_HZ ? 'chest-stamps-absent' : 'chest-rate-too-low' };
+      return { reason: absent && 1 / medianOfNight(dRow) >= fsLimit ? 'chest-stamps-absent' : 'chest-rate-too-low' };
     }
     var dur = tSec[n - 1] - tSec[0];
     var nOut = Math.floor(dur * RR_FS) + 1;
@@ -2635,7 +2639,9 @@
         if (_k + 1 >= 0 && _k + 1 < nOut) covered[_k + 1] = 0;
       }
     }
-    var aa = butterSOS(6, RR_AA_HZ, fsNative, 'low');
+    // Below 2 × the corner the tan() pre-warp changes sign and the filter gives a wrong rate, so a rate
+    // inside the tolerance gets the filter of a stream at exactly the limit.
+    var aa = butterSOS(6, RR_AA_HZ, Math.max(fsNative, 2 * RR_AA_HZ), 'low');
     var axes = ['x', 'y', 'z'],
       out = [];
     for (var a = 0; a < 3; a++) {
