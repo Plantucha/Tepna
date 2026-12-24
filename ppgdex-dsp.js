@@ -3458,6 +3458,16 @@
   // Raise it and the halving comes back; lower it toward 0.18 and a monstrous notch could DOUBLE the
   // HR, which is the worse error — that is the failure PPGDEX-OPTICAL-DETECTOR §1 was written about.
   const SUBH_FRAC = 0.4;
+  // THE REPEATED DIVISION (triage #22763). A clean pulse at 120–180 bpm fits 4–6 periods under lagMax,
+  // and the ACF can win at any of them; one division left 4T at 2T and 5T at 2.5T/1.67T (no division
+  // at all). So the division repeats, and 5 joins the divisors after 3 and 2 (largest-first over 2–6
+  // lands on lags that are no period). A pass AFTER the first is held to SUBH_REPEAT_FRAC of the same
+  // winning correlation: at 60 bpm a diastolic wave of 0.42–0.53 scores 0.4–0.6 at T/2, so the old bar
+  // took 2T → T → T/2 and doubled a rate main read right. Made-up pulses, 350 cases + clean 40–180 bpm
+  // at 55/125/176 Hz + jitter: every bar from 0.65 to 0.9 broke nothing and fixed the same 16; 0.6
+  // doubled one wave, 0.95 lost one fix. 0.8 sits mid-plateau.
+  const SUBH_REPEAT_FRAC = 0.8;
+  const SUBH_DIVISORS = [3, 2, 5];
   function cadenceSamples(bp, fs) {
     const n = bp.length;
     const WIN = Math.round(fs * 30),
@@ -3519,8 +3529,15 @@
       // — the failure that doubled whole nights (PPGDEX-OPTICAL-DETECTOR §1). A notch harmonic
       // scores far below its fundamental, so a strict fraction separates the two cleanly; the gate
       // pins both directions.
-      if (bl && best > 0) {
-        for (let k = 3; k >= 2; k--) {
+      // REPEAT the division until no shorter lag passes (see SUBH_REPEAT_FRAC). On main one division
+      // took 4T to 2T and stopped, so a clean 120 bpm read 60, 140 read 70 and 160 read 32.
+      let divided = bl > 0 && best > 0;
+      let pass = 0;
+      while (divided) {
+        divided = false;
+        const bar = pass === 0 ? SUBH_FRAC : SUBH_REPEAT_FRAC;
+        pass++;
+        for (const k of SUBH_DIVISORS) {
           const cand = Math.round(bl / k);
           if (cand < lagMin) continue;
           // Search a ±1-lag neighbourhood, not the exact quotient. The ACF runs on a ~25 Hz decimated
@@ -3537,9 +3554,11 @@
               bc = c2;
             }
           }
-          if (bv >= SUBH_FRAC * best) {
+          // `bc < bl`: the ±1 search may not land back on the lag it divides, or the loop never ends.
+          if (bc < bl && bv >= bar * best) {
             bl = bc;
-            break; // smallest passing divisor wins: 3T→T directly, never 3T→1.5T (not a period)
+            divided = true;
+            break; // first passing divisor in SUBH_DIVISORS order wins: 3T→T directly, never 3T→1.5T (not a period)
           }
         }
       }
@@ -9865,7 +9884,14 @@
     // every FUNCTION it calls is shipped. (That is the second half of the same drift, and the static
     // call-graph check alone did not see it — only running the worker realm did.) Still single-sourced:
     // the VALUE is read from the live module here, never retyped.
-    var consts = { REFR_CADENCE_FRAC: REFR_CADENCE_FRAC, SUBH_FRAC: SUBH_FRAC, ORIENT_SAMPLE_SEC: ORIENT_SAMPLE_SEC, ORIENT_MIN_BEATS: ORIENT_MIN_BEATS };
+    var consts = {
+      REFR_CADENCE_FRAC: REFR_CADENCE_FRAC,
+      SUBH_FRAC: SUBH_FRAC,
+      SUBH_REPEAT_FRAC: SUBH_REPEAT_FRAC,
+      SUBH_DIVISORS: SUBH_DIVISORS,
+      ORIENT_SAMPLE_SEC: ORIENT_SAMPLE_SEC,
+      ORIENT_MIN_BEATS: ORIENT_MIN_BEATS
+    };
     var constSrc = Object.keys(consts)
       .map(function (k) {
         return 'const ' + k + '=' + JSON.stringify(consts[k]) + ';';

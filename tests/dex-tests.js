@@ -89043,6 +89043,64 @@
       );
     });
 
+    /* THE DIVISION REPEATS (triage #22763). A clean pulse at 120–180 bpm fits 4–6 periods under the
+       2.0 s lag ceiling, and the ACF can win at any of them. One division took 4T to 2T and stopped; 5T
+       has no divisor of 2 or 3 at all. Measured on main with these pulses: 120 bpm at 55 Hz read 59,
+       140 read 69 at both rates, 160 at 125 Hz read 32, and the beat count dropped with the cadence.
+       Made-up input only. */
+    group('PpgDex cadence divides again until no shorter lag passes (#22763)', 'ppgdex-dsp', function (T) {
+      var D = env.PPGDSP;
+      if (!(D && typeof D.cadenceSamples === 'function' && typeof D.detectChannel === 'function')) {
+        T.ok('PPGDSP.cadenceSamples + detectChannel exposed', false, 'export them from ppgdex-dsp.js');
+        return;
+      }
+      // Gaussian systole at phase 0.2 (width 0.09) + a diastolic wave of height h at phase 0.65; no jitter.
+      var pulse = function (hr, fs, h, secs) {
+        var N = Math.round(fs * (secs || 90)),
+          a = new Float32Array(N),
+          T0 = 60 / hr;
+        for (var i = 0; i < N; i++) {
+          var x = (i / fs / T0) % 1;
+          a[i] = Math.exp(-Math.pow((x - 0.2) / 0.09, 2)) + (h || 0) * Math.exp(-Math.pow((x - 0.65) / 0.12, 2));
+        }
+        return a;
+      };
+      var bpmOf = function (hr, fs, h) {
+        var c = D.cadenceSamples(pulse(hr, fs, h), fs);
+        return c ? (60 * fs) / c[Math.floor(c.length / 2)] : null;
+      };
+      var show = function (v) {
+        return v == null ? 'null' : v.toFixed(1) + ' bpm';
+      };
+      [
+        [120, 55],
+        [140, 55],
+        [140, 125],
+        [180, 55]
+      ].forEach(function (c) {
+        var v = bpmOf(c[0], c[1], 0);
+        T.ok('a clean ' + c[0] + ' bpm pulse at ' + c[1] + ' Hz ⇒ the cadence is the beat, not a multiple', v != null && Math.abs(v / c[0] - 1) < 0.08, show(v));
+      });
+      // 5T: no division by 2 or 3 reaches T from it, so this leg is the one that needs the divisor 5
+      [
+        [160, 125],
+        [180, 176]
+      ].forEach(function (c) {
+        var v = bpmOf(c[0], c[1], 0);
+        T.ok('a clean ' + c[0] + ' bpm pulse at ' + c[1] + ' Hz (the ACF wins at 5T) ⇒ the cadence is the beat', v != null && Math.abs(v / c[0] - 1) < 0.08, show(v));
+      });
+      // the beats follow the cadence: the refractory no longer drops every second beat
+      var det = D.detectChannel(pulse(140, 55, 0, 120), 55);
+      var perMin = det && det.peaks ? det.peaks.length / 2 : null;
+      T.ok('a clean 140 bpm pulse at 55 Hz ⇒ detectChannel finds ~140 beats a minute', perMin != null && Math.abs(perMin / 140 - 1) < 0.05, perMin == null ? 'null' : perMin + ' beats/min');
+      // THE OPPOSITE ERROR: a second pass can halve T onto a diastolic wave. At 60 bpm a wave of 0.42–0.53
+      // scores 0.4–0.6 at T/2; under the first pass's bar the division took 2T → T → T/2 and read 120.
+      [0.42, 0.525].forEach(function (h) {
+        var v = bpmOf(60, 125, h);
+        T.ok('60 bpm + a diastolic wave of ' + h + ' ⇒ the repeated division stops at the beat, never doubles it', v != null && Math.abs(v / 60 - 1) < 0.08, show(v));
+      });
+    });
+
     group('PpgDex harmonic-outlier reference guard (OPTICAL-DETECTOR-AND-SIGMA-REDERIVE §1 residual)', 'ppgdex-dsp', function (T) {
       var D = env.PPGDSP;
       if (!(D && typeof D.harmonicOutlierRefIdx === 'function')) {
