@@ -3010,7 +3010,11 @@
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
     /* The token of an estimator that ran and kept no window. The larger count names it. With neither count, each
-       recorded window was under the confidence floor. */
+       recorded window was under the confidence floor.
+       ∅ The share rule above has no token of its own (Tern #20271): a withheld window cannot be told
+       from noise. Its count, `windowsWithheld`, travels to the export beside the token, so a reader can
+       name the rule. The token stays the larger count: a slow breath whose third harmonic leads gives
+       withheld windows too, and `slower-period` is then the true cause. */
     var noRate = null;
     if (!kept.length) {
       if (recordedWindows === 0) noRate = 'no-recorded-window';
@@ -3290,7 +3294,10 @@
       respRateReason: rateReason,
       rateBrpmLegacy: legacyRate,
       // ── added 2026-11-16 (additive): chest samples with no instant, left out of every effort epoch ──
-      unstampedSamples: m.unstampedSamples
+      unstampedSamples: m.unstampedSamples,
+      /* ── added 2026-12-24 (additive): the windows that passed the floor and that the share rule
+         withheld. Present only when the rule withheld one or more, as `sensorOffEpochs` is. ── */
+      ...(!noEffort && spec.windowsWithheld > 0 ? { respRateWithheld: spec.windowsWithheld } : {})
     };
   }
 
@@ -4343,6 +4350,8 @@
            reason reads as "MotionDex had no chest ACC", which is wrong for a chest stream that
            recorded and carried no respiration. */
         respRateReason: summary.effort ? summary.effort.respRateReason || null : null,
+        // the windows that the share rule withheld, only when it withheld one or more (the rule names no token)
+        ...(summary.effort && summary.effort.respRateWithheld > 0 ? { respRateWithheld: summary.effort.respRateWithheld } : {}),
         // effort-presence series — a MotionDex standalone read AND the Integrator apnea-typing input (§1.1).
         // Coverage-honest: an epoch's `present` is null where chest ACC was not recording, never a false absent.
         effortSeries: summary.effort && summary.effort.series ? summary.effort.series : null,
@@ -4541,6 +4550,7 @@
         rateBrpm: motionKeep(m.respRateBrpm),
         respRateMethod: motionKeep(m.respRateMethod),
         respRateReason: motionKeep(m.respRateReason),
+        ...(m.respRateWithheld != null ? { respRateWithheld: motionKeep(m.respRateWithheld) } : {}),
         series: Array.isArray(m.effortSeries) ? m.effortSeries : null,
         cadenceSec: motionKeep(m.effortCadenceSec),
         floorG: motionKeep(m.effortFloorG),

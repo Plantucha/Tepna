@@ -64,10 +64,24 @@
   function respWhyWords(token) {
     return Object.prototype.hasOwnProperty.call(RESP_WHY, token) ? RESP_WHY[token] : token;
   }
+  /* ∅ The share rule has no token of its own (Tern #20271): its windows read `no-periodicity`. The
+     producer carries the count as `respRateWithheld`, and the words name the rule from it. */
+  function respWhyWithheld(eff, words) {
+    var n = eff ? eff.respRateWithheld : null;
+    return words && n > 0 ? words + '; ' + n + (n === 1 ? ' window' : ' windows') + ' passed, but too few of the night to tell from noise' : words;
+  }
+  /* The same count beside a rate that a run kept (Tern #22876): the rule withheld the windows outside
+     the run, and the rate leaves them out. */
+  function respKeptWithheld(eff, words) {
+    var n = eff ? eff.respRateWithheld : null;
+    if (!(n > 0)) return words;
+    var clause = n + (n === 1 ? ' window' : ' windows') + ' passed, but in no run, so the rate leaves them out';
+    return words ? words + '; ' + clause : clause;
+  }
   function respAbsenceWhy(eff) {
     if (!eff) return 'no chest ACC';
     var token = eff.respRateReason || eff.reason;
-    return token ? respWhyWords(token) : 'no chest ACC';
+    return token ? respWhyWithheld(eff, respWhyWords(token)) : 'no chest ACC';
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -506,7 +520,7 @@
     k += kpi(
       'Respiratory rate',
       eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
-      eff.rateBrpm == null ? respWhyWords(eff.respRateReason) || 'no rate in this export' : eff.respRateMethod || 'method ' + NOT_STORED
+      eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || 'no rate in this export' : respKeptWithheld(eff, eff.respRateMethod || 'method ' + NOT_STORED)
     );
     k += kpi('Signal quality', sqi.conf == null ? '—' : num(sqi.conf, 2) + '×', sqi.conf == null ? sqi.reason || 'no quality answer in this export' : 'flag list ' + NOT_STORED);
     return k;
@@ -530,7 +544,11 @@
     if (eff.hasData) {
       out.effort =
         effortSpark(eff.series) +
-        row('Respiratory rate', eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min', eff.rateBrpm == null ? respWhyWords(eff.respRateReason) || '' : eff.respRateMethod || '') +
+        row(
+          'Respiratory rate',
+          eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
+          eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || '' : respKeptWithheld(eff, eff.respRateMethod || '')
+        ) +
         mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
         effortPresentRow(eff.series);
     }
@@ -639,7 +657,8 @@
     k += kpi('Supine time', pos.hasData ? pct(pos.supineFrac) : '—', supineNote(pos, 'positional-OSA target ↓'));
     k += kpi('Immobile time', act.hasData ? pct(act.immobileFrac) : '—', actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold'));
     k += kpi('Movement index', act.hasData ? num(act.movementIndex, 2) : '—', actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity'));
-    k += kpi('Respiratory rate', eff.hasData && eff.rateBrpm != null ? num(eff.rateBrpm, 1) + ' br/min' : '—', eff.hasData && eff.rateBrpm != null ? eff.nBreaths + ' breaths' : respAbsenceWhy(eff));
+    var rrKept = eff.hasData && eff.rateBrpm != null;
+    k += kpi('Respiratory rate', rrKept ? num(eff.rateBrpm, 1) + ' br/min' : '—', rrKept ? respKeptWithheld(eff, eff.nBreaths + ' breaths') : respAbsenceWhy(eff));
     k += kpi('Signal quality', sqi.conf != null ? num(sqi.conf, 2) + '×' : '—', sqi.flags && sqi.flags.length ? sqi.flags.join(', ') : 'clean');
     if (grid) grid.innerHTML = k;
     var kt = $('mxKPI');
@@ -662,7 +681,7 @@
     // ── effort (incl. the per-epoch presence series — standalone read + the fusion's input) ──
     if (eff.hasData) {
       var e = effortSpark(eff.series);
-      e += eff.rateBrpm == null ? row('Respiratory rate', '—', respAbsenceWhy(eff)) : row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', eff.nBreaths + ' breaths');
+      e += eff.rateBrpm == null ? row('Respiratory rate', '—', respAbsenceWhy(eff)) : row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', respKeptWithheld(eff, eff.nBreaths + ' breaths'));
       e += row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
       // Was a SECOND row labelled 'Effort amplitude' — a coverage percentage under an amplitude
       // label and its 'RMS, 0.1–0.6 Hz band' unit context. Distinct quantity, so it gets its own
@@ -720,6 +739,8 @@
     mxRows: mxRows,
     absentEpochWhy: absentEpochWhy,
     respAbsenceWhy: respAbsenceWhy,
+    respWhyWithheld: respWhyWithheld,
+    respKeptWithheld: respKeptWithheld,
     renderReview: renderReview,
     reviewBannerText: reviewBannerText,
     reviewKpiHtml: reviewKpiHtml,
