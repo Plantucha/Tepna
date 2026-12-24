@@ -1335,8 +1335,11 @@ import { PPGUI } from './ppgdex-render.js';
        beneath them (brief §4, condition 7). A record with no valid window prints its reason. */
     if (r.pav) {
       const pv = r.pav;
-      const pvN = pv.nWindows == null ? pv.reason || '' : 'median of ' + pv.nWindowsValid + ' of ' + pv.nWindows + ' windows of ' + pv.windowSec + ' s' + (pv.reason ? ' · ' + pv.reason : '');
-      html += sec('Pulse-amplitude variability (Lomb–Scargle)', [
+      const pvN =
+        pv.lfhf != null
+          ? 'median of ' + pv.nWindowsValid + ' of ' + pv.nWindows + ' windows of ' + pv.windowSec + ' s'
+          : (pv.reason || '') + (pv.nWindowsReadable ? ' · ' + pv.nWindowsValid + ' of ' + pv.nWindowsReadable + ' readable windows hold a wave in both bands' : '');
+      html += sec('Pulse-amplitude variability (waves above the noise)', [
         ['Amplitude LF%', r.pavLfPct, '%', pvN],
         ['Amplitude HF%', r.pavHfPct, '%', ''],
         ['Amplitude LF/HF', r.pavLfhf, '', 'not the LF/HF of the interval']

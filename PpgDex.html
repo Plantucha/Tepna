@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="efa8828732bc" data-compute-hash="2ea3b831298c">
+<html lang="en" data-manifest-hash="fa2ed8a617b8" data-compute-hash="01bdff32b056">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+nejD6tHsHW7nbP0oswnVJ1VoquwftE3kMEN1R1L10=' 'sha256-N3eeVvEFzvm2PmyTpz7HX+V7w5EwSd3AdA7360HbDEk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mGcSEbCzOz355I+xkcfP4CNvmpg9s/vbGW+8bTPgP8A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+nejD6tHsHW7nbP0oswnVJ1VoquwftE3kMEN1R1L10=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-pi/QI4ZCaTkIqW0x0H5zvKEkNFwYTn5mv190oBW2FFs=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-w4Hcqv0d9NLkM5ay090Yq8lPz5D7AYYdBiz3oGqbfZY=' 'sha256-xkvER2eLHTD9auzqIuihv+sB2zsibgDGTqf2gFT9DaM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.14.0</title>
@@ -16793,26 +16793,60 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate (matches ECGDex)
     const events = [];
-    let lastT = -100;
+    /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
+       14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
+       such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
+       only inside a TRAIN: CVHR_TRAIN troughs or more, each 25 to 120 s from the next one (the cycle
+       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train.
+       The 4 troughs and the ratio of 1.5 are our own choice. No source gives them. */
+    const CVHR_TRAIN = 4,
+      CVHR_CYCLE_MIN_S = 25,
+      CVHR_CYCLE_MAX_S = 120,
+      CVHR_CYCLE_RATIO = 1.5;
+    const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
-      if (env[s] < ENV_ON) continue;
-      if (res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4) {
-        let pk = -Infinity,
-          pkAt = -1;
-        for (let u = s + 8; u < Math.min(M, s + 48); u++) {
-          if (res[u] > pk) {
-            pk = res[u];
-            pkAt = u;
-          }
-        }
-        const amp = pk - res[s];
+      if (env[s] < ENV_ON) continue; // not a sustained oscillation → skip (rejects sporadic LF)
+      if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
+      const rise = (from) => {
+        let pkAt = -1;
+        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
         const period = pkAt - s;
-        if (amp >= 5 && period >= 14 && period <= 46 && s - lastT > 14) {
-          events.push({ sec: s, ampBpm: +amp.toFixed(1), periodSec: period });
-          lastT = s;
-        }
+        return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
+      };
+      const slow = rise(8);
+      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+        dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
+        continue;
       }
+      let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
+      for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
+      const quick = rise(1);
+      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+    }
+    /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
+    let lastT = -100;
+    const kept = [];
+    for (const d of dips) {
+      if (d.fast) continue;
+      if (d.s - lastT > 14) {
+        kept.push(d);
+        lastT = d.s;
+      }
+    }
+    for (const d of dips) if (d.fast && !kept.some((k) => Math.abs(k.s - d.s) <= 14)) kept.push(d);
+    kept.sort((a, b) => a.s - b.s);
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0; // the length of the cycle before
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len < CVHR_CYCLE_MIN_S || len > CVHR_CYCLE_MAX_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      a = b;
     }
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3, ported from ECGDex).
        This divided by the wall span `tEnd`, so sensor DEAD TIME sat in the denominator of a metric
@@ -21495,7 +21529,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       // 0 confidence and the refusal was erased by its own rounding. `r2n` carries the null out.
       /* API sweep F015 — a stampless record has no wall clock. `t` is null, as ECGDex writes it, and
          the sort keeps the relative second beside each event so the order still holds. */
-      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
+      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, _sec: relSec, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
       _relOf.set(e, relSec);
       ev.push(e);
     }
@@ -23474,7 +23508,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            condition as `cvhrHours` above and for the same reason — attached only when it applies, so a
            night with an index carries no field it does not need. */
         ...(_cvIdx == null && _cvWhy ? { cvhrReason: _cvWhy } : {}),
-        cvhrMethod: 'CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)',
+        cvhrMethod: 'CVHR events/h from finger PPI NN (rise of 14–46 s, or a faster rise in a train of 4 or more troughs 25–120 s apart; ports ECGDex detectCVHR)',
         cvhrTier: 'emerging'
       };
       /* PER-BEAT INTERVALS ON THE BUS (INTERVAL-SERIES-EXPORT).
@@ -27041,12 +27075,32 @@ __exports.PPGUI = window.PPGUI;
     if (!st || !st.applied || !(st.recordedDurSec > 0) || !Number.isFinite(r.durSec)) return null;
     return { recordedSec: st.recordedDurSec, startSec: Number.isFinite(st.startSec) ? st.startSec : null };
   }
+  /* THE PRINTED LENGTH NEVER REACHES A TIER LIMIT THAT THE RECORD DID NOT REACH (residue row
+     2026-12-23-ppgdex-prints-90-min-for-a-record-graded-as-short). `durMin` is rounded to 0.1 min, so a
+     record of 5397 s to 5399.9 s printed "90 min" and "1.5 h" beside the tier `short`. The tier reads the
+     exact length. At such an edge the page rounds the length down, as the CVHR reason does. */
+  const TIER_EDGE_MIN = [5, 90];
+  /** Minutes as the page prints them: `rounded` (0.1 min), or the length rounded down at a tier edge. */
+  function minOf(sec, rounded) {
+    return TIER_EDGE_MIN.some((b) => sec / 60 < b && rounded >= b) ? Math.floor(sec / 6) / 10 : rounded;
+  }
+  function durMinText(r) {
+    const m = r && r.durMin,
+      s = r && r.durSec;
+    return Number.isFinite(m) && Number.isFinite(s) ? minOf(s, m) : m;
+  }
+  /** Hours to 0.1 h. A length under 90 min never reads "1.5 h". */
+  function hoursText(sec) {
+    const h = (sec / 3600).toFixed(1);
+    return (sec < 5400 && +h >= 1.5 ? (Math.floor(sec / 360) / 10).toFixed(1) : h) + ' h';
+  }
   function durText(r) {
-    const span = (sec) => (sec >= 5400 ? (sec / 3600).toFixed(1) + ' h' : +(sec / 60).toFixed(1) + ' min');
+    const span = (sec) => (sec >= 5400 ? hoursText(sec) : +(sec / 60).toFixed(1) + ' min');
     const cut = settleCut(r);
-    if (!cut) return r.durMin >= 90 ? (r.durSec / 3600).toFixed(1) + ' h' : r.durMin + ' min';
+    const long = Number.isFinite(r.durSec) ? r.durSec >= 5400 : r.durMin >= 90;
+    if (!cut) return long ? hoursText(r.durSec) : durMinText(r) + ' min';
     const both = cut.recordedSec >= 5400;
-    return both ? (r.durSec / 3600).toFixed(1) + ' of ' + span(cut.recordedSec) + ' analysed' : r.durMin + ' of ' + span(cut.recordedSec) + ' analysed';
+    return both ? hoursText(r.durSec).slice(0, -2) + ' of ' + span(cut.recordedSec) + ' analysed' : durMinText(r) + ' of ' + span(cut.recordedSec) + ' analysed';
   }
 
   function personalize(r) {
@@ -27176,7 +27230,10 @@ __exports.PPGUI = window.PPGUI;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
       { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (hold || r.hrvLowConfidence || !r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
-      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
+      /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
+         that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
+         The tile and the bench card show the same decimal. */
+      { v: r.dispSd, fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
@@ -27414,7 +27471,25 @@ __exports.PPGUI = window.PPGUI;
     }
   }
 
-  global.PPGProfile = { init, render, hide, getProfile, personalize, renderHero, perfusionBand, rateBad, restingHold, gradeHold, sdnnGrade, sdnnBand, settleCut, durText };
+  global.PPGProfile = {
+    init,
+    render,
+    hide,
+    getProfile,
+    personalize,
+    renderHero,
+    perfusionBand,
+    rateBad,
+    restingHold,
+    gradeHold,
+    sdnnGrade,
+    sdnnBand,
+    settleCut,
+    durText,
+    durMinText,
+    hoursText,
+    minOf
+  };
   Object.assign(global, { ppgProfileInput: onInput, ppgProfileToggle: toggle });
 })(window);
 </script>
@@ -29901,7 +29976,12 @@ const { PPGUI } = __require('ppgdex-render.js');
       ' pulses · ' +
       // #18394 — a refused or absent rate prints a dash, never "null bpm" (§∅).
       (Number.isFinite(r.dispHr) ? evBadge('Pulse HR') + r.dispHr + ' bpm · ' : 'pulse rate — · ') +
-      (window.PPGProfile.settleCut(r) ? window.PPGProfile.durText(r) : r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : (r.durSec / 60).toFixed(1) + ' min') +
+      // At a tier edge the length rounds DOWN, so a record under 90 min never reads "1.5 h" beside the tier `short`.
+      (window.PPGProfile.settleCut(r)
+        ? window.PPGProfile.durText(r)
+        : r.durSec >= 3600
+          ? window.PPGProfile.hoursText(r.durSec)
+          : window.PPGProfile.minOf(r.durSec, +(r.durSec / 60).toFixed(1)).toFixed(1) + ' min') +
       '<br>' +
       (r.hrvRefusal === 'no-pulse-contact'
         ? 'not analyzable — no pulse contact on the sensor'
@@ -30656,11 +30736,19 @@ const { PPGUI } = __require('ppgdex-render.js');
         chip('pulse_morphology_shift', 'warn') +
         chip('contact_loss', 'bad')
       : '<span class="g-chip ok">no events — clean window</span>';
+    /* A file with no clock holds each event's distance from its first sample, so the row prints that
+       and not the word `null` (JAY-ECG-2, the PpgDex twin). */
+    const elapsed = (s) => {
+      const n = Math.round(s),
+        p = (x) => String(x).padStart(2, '0');
+      return '+' + (n >= 3600 ? Math.floor(n / 3600) + ':' + p(Math.floor(n / 60) % 60) : Math.floor(n / 60)) + ':' + p(n % 60);
+    };
+    const evTime = (e) => (e.t != null ? e.t : Number.isFinite(e._sec) ? elapsed(e._sec) : '—');
     const rows = ev
       .slice(0, 60)
       .map(
         (e) =>
-          `<tr><td class="mono">${e.t}</td><td>${e.impulse}</td><td class="mono">${e.conf}</td><td class="mono dim">${
+          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse}</td><td class="mono">${e.conf}</td><td class="mono dim">${
             e.meta
               ? Object.entries(e.meta)
                   .map(([k, val]) => k + ':' + val)
@@ -30711,7 +30799,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       ],
       /* The value is the analysed span. When the edge-settle floor cut the record, the note names the
          recorded span, so no reader takes 21.2 min for the length of a 30 min file. */
-      ['Duration', r.durMin, 'min', r.tier + (cut ? ' · ' + window.PPGProfile.durText(r) + ' (edge-settle cut)' : ''), us ? 'warn' : 'ok'],
+      ['Duration', window.PPGProfile.durMinText(r), 'min', r.tier + (cut ? ' · ' + window.PPGProfile.durText(r) + ' (edge-settle cut)' : ''), us ? 'warn' : 'ok'],
       ['Sample rate', r.fs, 'Hz', 'median ns delta'],
       /* F1 — THE REASON IS PUBLISHED, SO NO SURFACE INVENTS ITS OWN. `channelReason` now names a
          second refusal beside the unscored one: a rank whose column the beat vote refuses. A row

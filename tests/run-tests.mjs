@@ -46,6 +46,7 @@ import {
 import { extractVerdicts as prExtractVerdicts, QUEUE_BRANCH_PREFIX as PC_QUEUE_BRANCH_PREFIX, queueBatch as pcQueueBatch } from '../tools/pr-compliance.mjs';
 import { decide as landDecide, requiredContexts as landRequired } from '../tools/land-pr.mjs';
 import { corpusSearch, ownedListing as regenOwnedListing } from '../tools/regen-goldens-core.mjs';
+import { dropCallerGitEnv, withoutCallerGitEnv } from '../tools/git-env.mjs';
 import {
   classify as qdClassify,
   pick as qdPick,
@@ -233,6 +234,9 @@ const RUN_TESTS_FLAGS = [
   { names: ['help', 'h'], help: '           this list' }
 ];
 if (isCliEntry(import.meta.url)) {
+  /* `tests/dex-tests.js` runs `git init` in scratch trees and cannot import the helper, because a browser
+     loads it also. With a `GIT_DIR` of the caller, those calls would write to the repository of the caller. */
+  dropCallerGitEnv();
   const rtArgv = process.argv.slice(2);
   const spell = (f) => f.names.map((n) => (n.length === 1 ? '-' : '--') + n).join('/');
   if (rtArgv.some((a) => /^--?h(elp)?$/i.test(a))) {
@@ -4644,7 +4648,7 @@ async function main() {
            need no git, and the one run that WRITES gets a tree it can agree with. */
         put('tools/write-root.mjs', readFileSync(join(ROOT, 'tools/write-root.mjs')));
         put('tools/argv-guard.mjs', readFileSync(join(ROOT, 'tools/argv-guard.mjs')));
-        spawnSync('git', ['init', '-q', base], { encoding: 'utf8' });
+        spawnSync('git', ['init', '-q', base], { encoding: 'utf8', env: withoutCallerGitEnv() });
         for (const rel of walkRel('docs')) {
           put(join('docs', rel), readFileSync(join(ROOT, 'docs', rel)));
           if (existsSync(join(ROOT, rel))) put(rel, readFileSync(join(ROOT, rel)));

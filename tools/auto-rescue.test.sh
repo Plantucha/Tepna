@@ -8,6 +8,9 @@
 # subcommand and passes every other call to the real git, so each case reaches exactly one exit.
 # A failed case must print its own message, exit 2, and leave no ref under refs/rescue/.
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/auto-rescue.sh"
 fail=0
 
@@ -15,7 +18,6 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 
 REAL_GIT="$(command -v git)"
 export REAL_GIT

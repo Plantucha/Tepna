@@ -106,6 +106,30 @@ def _file_attr(call: ast.Call, aliases: dict[str, str]) -> tuple[str, str] | Non
     return None
 
 
+# ⚠️ AND THE LOADER FORM NAMES A MODULE, NOT A FILE. `capture.__loader__.get_source("capture")` carries
+# neither `"capture.py"` nor `getsource(capture)` nor `__file__`, so all three shapes above miss it.
+# Measured 2026-12-23: that read, twice in `test_heap_probe.py`, counted a call in the generated
+# module and got a number no source holds, so 0 mutants were checked while THIS gate stayed green.
+#
+# The callee is compared WHOLE, on the AST: `get_source` is also the start of `ast.get_source_segment`,
+# which reads no module.
+
+
+def _loader_source(call: ast.Call, aliases: dict[str, str], mods: set[str]) -> str | None:
+    """The module file a `<loader>.get_source(<module name>)` call reads, else `None`.
+
+    The argument decides, whatever the loader is: a string names the module, and so does the
+    `__name__` of an imported one."""
+    if not (isinstance(call.func, ast.Attribute) and call.func.attr == "get_source"):
+        return None
+    for arg in [*call.args, *(k.value for k in call.keywords)]:
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value + ".py" in mods:
+            return arg.value + ".py"
+        if isinstance(arg, ast.Attribute) and arg.attr == "__name__" and isinstance(arg.value, ast.Name):
+            return aliases.get(arg.value.id)
+    return None
+
+
 # The three read shapes the gate keys on, as CALL names. Kept beside `READ_CALL` (the text form) because
 # the AST scan below matches on the call's own callee, not on the whole segment — an outer call that
 # merely CONTAINS a read (`json.loads(open(...).read())`) must not be reported twice.
@@ -132,6 +156,16 @@ def raw_reads(src: str, mods: set[str]) -> list[tuple[int, str]]:
     aliases = _module_aliases(tree, mods)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
+            continue
+        loaded = _loader_source(node, aliases, mods)
+        if loaded is not None:
+            out.append(
+                (
+                    node.lineno,
+                    f"reads {loaded} via a loader's `get_source` — names a module and no file, so "
+                    f"the filename match below cannot see it",
+                )
+            )
             continue
         f = node.func
         callee = f.id if isinstance(f, ast.Name) else f.attr if isinstance(f, ast.Attribute) else ""
@@ -249,6 +283,30 @@ def test_the_gate_sees_a_read_through_a_module_alias():
     assert raw_reads("def t():\n    s = open(__file__).read()\n", mods) == []
     # and the routed call stays silent
     assert raw_reads("import nightqc\ndef t():\n    s = module_source('nightqc.py')\n", mods) == []
+
+
+def test_the_gate_sees_a_read_through_a_module_loader():
+    """THE PLANT: the exact read `test_heap_probe.py` held twice. Under mutmut it hands back the
+    generated module, so a count over it is wrong and the run stops before the first mutant.
+
+    The mechanism is asserted beside the finding: none of the earlier shapes can see this read."""
+    mods = {"capture.py", "writers.py"}
+    src = 'import capture\ndef test_x():\n    src = capture.__loader__.get_source("capture")\n'
+    hits = raw_reads(src, mods)
+    assert [n for n, _ in hits] == [3], hits
+    assert "capture.py" in hits[0][1] and "get_source" in hits[0][1], hits
+    assert READ_CALL.search(src) is None and MODULE_OBJ.search(src) is None, "an earlier shape sees it"
+    assert "capture.py" not in src and "__file__" not in src, "it names no file"
+    # the same read, spelled three more ways
+    assert [n for n, _ in raw_reads("s = loader.get_source(\n    fullname='writers')\n", mods)] == [1]
+    assert [n for n, _ in raw_reads("import capture as c\ns = c.__loader__.get_source(c.__name__)\n", mods)] == [2]
+    assert [n for n, _ in raw_reads("s = capture.__spec__.loader.get_source('capture')\n", mods)] == [1]
+    # controls: a longer name that starts the same way, a module nobody mutates, and the routed call
+    assert raw_reads("import ast\ns = ast.get_source_segment('capture', node)\n", mods) == []
+    assert raw_reads("s = json.__loader__.get_source('json')\n", mods) == []
+    assert raw_reads("s = store.get_source(7)\n", mods) == []  # a number names no module
+    assert raw_reads("import json\ns = json.__loader__.get_source(json.__name__)\n", mods) == []
+    assert raw_reads("s = _srcscan.module_source('capture.py')\n", mods) == []
 
 
 def test_the_helper_actually_skips_on_a_generated_file(tmp_path, monkeypatch):

@@ -6,6 +6,9 @@
 # `stale-file.yml`. The first form of this test held a copy of the step, so a fault of the step was a
 # fault of the copy, and the copy printed its verdicts and always exited 0 (2026-12-23).
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 D="$(mktemp -d)" || exit 1
 trap 'rm -rf "$D"' EXIT
@@ -91,6 +94,20 @@ rm -rf "$D/work"
 CUT=1; ck "E · the same red in a clone with no file contents and no remote" "$(step "$PR" --filter=blob:none)" 1
 ck "E · and it names the old name" "$(grep -c '▸ briefs/X-BRIEF.md' "$D/out")" 1
 CUT=
+
+# G · names that git prints in quotes, and one with a space (board #20391). Each name is one file.
+# The last name holds a byte that is not UTF-8, and `grep` in a UTF-8 locale calls such a list binary.
+export LC_ALL=C.UTF-8
+for n in 'briefs/É-BRIEF.md' 'briefs/a "q"-BRIEF.md' $'briefs/a\tb-BRIEF.md' $'briefs/a\nb-BRIEF.md' 'briefs/a b-BRIEF.md' $'briefs/\xc9-BRIEF.md'; do
+  start; cp briefs/X-BRIEF.md "$n"; git add "$n"; git commit -qm "one more brief"
+  git switch -qc pr; echo "my edit" >> "$n"; git add "$n"; git commit -qm "my edit"; PR=$(git rev-parse HEAD)
+  git switch -q main; edit "$n" "their answer"
+  ck "G · ${n@Q} that moved on main is a red" "$(step "$PR")" 1
+  ck "G · the red names it on one line" "$(LC_ALL=C grep -acF "▸ ${n//$'\n'/?}" "$D/out")" 1
+  ck "G · and it shows the commit of main" "$(LC_ALL=C grep -ac '^      [0-9a-f]* their answer$' "$D/out")" 1
+  rm -rf "$D/work"; git switch -q pr; git rebase -q main > /dev/null 2>&1
+  ck "G · after a rebase it is not a red" "$(step "$(git rev-parse HEAD)")" 0
+done
 
 # F · git fails: a red, never "0 guarded files".
 rm -rf "$D/work"; git clone -q --no-local "file://$D/hub" "$D/work" 2>/dev/null

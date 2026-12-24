@@ -1496,6 +1496,13 @@ import { CpapDsp } from './cpapdex-dsp.js';
       /* The reason is the node's own. 14 events outside the mask-on runs read "No device-scored
          events parsed" here, beside a line that counted the 14. */
       note = nm.residualAHIReason ? 'No residual AHI: ' + _cpReason(nm.residualAHIReason) + '.' : 'No device-scored events parsed for this night.';
+    } else if (ahiBand === 'neutral') {
+      /* A VALUE THAT CANNOT EXIST HAS NO TIER (Tern #22130). `bandOf` gives no band outside the range of the
+         value, and the last `else` below read that as "Poorly controlled". This arm sits above the 4 h
+         floor, because no span of use makes the value possible. */
+      color = 'neutral';
+      tier = 'AHI out of range';
+      note = 'Residual AHI reads ' + fband('residualAHI', ahi, 1) + '/hr. An event index has 0 to 360 events in each hour, so this value cannot exist and no control tier is scored for it.';
     } else if (nm.usageHours == null || nm.usageHours < 4) {
       /* ∅ Tern batch 180 (189 A1 = 219 S1) — A TIER IS A VERDICT ON THE THERAPY, AND TEN MINUTES OF
          MASK-ON TIME DO NOT CARRY ONE. Four events over 10 min read "Poorly controlled", and the
@@ -2000,7 +2007,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
     }
     if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
       finding('largeLeakPct', 'Large-leak ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
-    if (m.centralIndex != null && bandOf('centralIndex', m.centralIndex) !== 'ok')
+    // Only a grade states "elevated": a central index that cannot exist has no band and no finding (Tern #22130).
+    var centralBand = bandOf('centralIndex', m.centralIndex);
+    if (centralBand === 'warn' || centralBand === 'bad')
       finding('centralIndex', 'Central apnea index ' + fband('centralIndex', m.centralIndex, 1) + '/hr \u2014 elevated; treatment-emergent central apnea warrants clinical review.');
     if (recHours != null && recHours < 4) finding('usageHours', 'Therapy ' + fband('usageHours', recHours, 1) + ' h \u2014 below the 4 h adherence threshold.');
     if (findings.length)

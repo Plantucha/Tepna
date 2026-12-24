@@ -21,7 +21,7 @@
 <header class="rail">
   <div class="rail-in">
     <a class="brand" href="How It's Wired - the Dex Suite.html"><svg class="brandmark" viewBox="0 0 100 100" aria-hidden="true" style="width:17px;height:17px;flex:none;filter:drop-shadow(0 0 5px rgba(61,224,208,.4))"><defs><linearGradient id="tgrad" x1="14" y1="10" x2="86" y2="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3DE0D0"/><stop offset=".58" stop-color="#58A6FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><g fill="none" stroke="url(#tgrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></g></svg>How it's wired <small>Tepna</small></a>
-    <nav class="rail-nodes"><a href="How It's Wired - OxyDex.html">OxyDex</a><a href="How It's Wired - ECGDex.html" class="cur">ECGDex</a><a href="How It's Wired - PulseDex.html">PulseDex</a><a href="How It's Wired - PpgDex.html">PpgDex</a><a href="How It's Wired - HRVDex.html">HRVDex</a><a href="How It's Wired - GlucoDex.html">GlucoDex</a><a href="How It's Wired - CPAPDex.html">CPAPDex</a></nav>
+    <nav class="rail-nodes"><a href="How It's Wired - OxyDex.html">OxyDex</a><a href="How It's Wired - ECGDex.html" class="cur">ECGDex</a><a href="How It's Wired - PulseDex.html">PulseDex</a><a href="How It's Wired - PpgDex.html">PpgDex</a><a href="How It's Wired - HRVDex.html">HRVDex</a><a href="How It's Wired - GlucoDex.html">GlucoDex</a><a href="How It's Wired - CPAPDex.html">CPAPDex</a><span class="tool-off">MotionDex</span><span class="tool-off">EEGDex</span></nav>
   </div>
 </header>
 
@@ -74,7 +74,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ecgdex-profile.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">ANS readiness hero and HRV-adjusted VO₂max. No BP fields — ECG alone has no pulse wave.</div>
+              <div class="fdesc">rMSSD hero with its age reference, HRV bench card, HRV-adjusted VO₂max. No BP fields — ECG alone has no pulse wave.</div>
             </div>
         </div>
       </div>
@@ -197,7 +197,7 @@
     <div class="use">
       <div class="usecard"><div class="ui">📂</div><div><h4>Open the instrument</h4><p>ECGDex is one self-contained file. Open <code>ECGDex.html</code> in any browser — online, offline, or from <code>file://</code>. Nothing installs, nothing phones home.</p><a class="open" href="../ECGDex.html">Open ECGDex →</a></div></div>
       <div class="usecard"><div class="ui">📥</div><div><h4>Drop your recording</h4><p>Drag a Polar H10 export (polar sensor logger csv/txt) onto the upload zone. It’s read in-browser and turned into metrics on your device alone.</p></div></div>
-      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the headline readiness and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
+      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the headline rMSSD and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
       <div class="usecard"><div class="ui">🔀</div><div><h4>Export onto Ganglior</h4><p>Export a <code>ganglior.node-export</code> JSON to feed the Integrator, or to upgrade a peer node’s read. Events carry a wall-clock <code>t</code>; consumers reconstruct absolute time from the recording start.</p><a class="open" href="../ECGDex Reference.html">ECGDex reference guide →</a></div></div>
       <div class="usecard"><div class="ui">🛠️</div><div><h4>If you’re changing it</h4><p>Edit the <code>ecgdex-*.js</code> files or <code>ECGDex.src.html</code> — <b>never the bundled <code>ECGDex.html</code></b> — then re-bundle. Run <code>Dex-Test-Suite.html</code> until all-green, and <code>verify-provenance.html</code> after re-bundling.</p></div></div>
     </div>
@@ -226,6 +226,6 @@
 
 </div>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.14.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v4.0.0</div>
 </body>
 </html>

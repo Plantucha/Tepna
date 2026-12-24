@@ -62,6 +62,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -281,6 +282,8 @@ export function run({ repo = ROOT, commit = 'origin/main', dest = DEFAULT_DEST, 
 
 /* ── selftest: a scratch repo and a scratch "NAS"; control, plants and a refusal ─────────── */
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let pass = 0;
   let fail = 0;
   const ok = (cond, msg) => {

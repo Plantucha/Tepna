@@ -374,6 +374,11 @@
      "wrapper": "judgeRoot",
      "reading": "it scans the tracked source of the tree it resolves, under that tree's own rules and allow-list, so a cross-checkout run would scan another work-unit's source and call the answer this branch's"
     },
+    "tools/git-env-selftests.mjs": {
+     "since": "2026-12-24",
+     "wrapper": "judgeRootOrDie",
+     "reading": "it reads the tracked self tests of the tree it resolves, so a cross-checkout run would judge another work-unit’s tests and call the answer this branch’s"
+    },
     "tools/bus-conf-provenance.mjs": {
      "since": "2026-11-12",
      "wrapper": "judgeRootOrDie",

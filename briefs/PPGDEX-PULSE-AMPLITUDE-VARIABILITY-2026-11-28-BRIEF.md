@@ -155,6 +155,25 @@ not tuned on the corpus it judges.
 - **The block is on the full analysis export** (`pulseAmplitudeVariability`), not on the
   `ganglior.node-export`.
 
+### 2.5 Correction of the estimator (2026-12-24, board #22239 to #22308)
+
+The periodogram of §2.4 also gives power to noise. A pulse height with no wave read an LF/HF near
+0.35, and a true ratio of 4 at a small depth read 0.80. This section replaces that estimator.
+
+- **Each window takes waves out one at a time.** A wave must be above the noise at a 5 % chance for
+  the full window. One joint least-squares fit then gives the power of all the waves.
+- **LF % and HF % are shares of the amplitude variance.** They do not add up to 100 when noise is present.
+- **A window has a ratio only with a wave in both bands.** The two strongest waves must also be
+  0.05 Hz or more apart. If not, the reason is `no-band-wave`, `no-lf-wave`, `no-hf-wave` or
+  `one-wave-at-the-band-border`.
+- **A record has a ratio only when 5 or more windows are readable and 90 % of them have one.** If not,
+  the reason is `too-few-windows` or the most frequent reason of the windows.
+
+The code came after the lines. One run on unread made-up seeds passed 21 of 21 lines. No recording
+was read. **Limits:** the HF wave can be a harmonic of a slow wave. A steady wave with noise of 0.01 %
+or less can still give a ratio near 100,000. Checks A and B of §5 judged the old estimator, and
+nobody ran them again.
+
 ## 3 · What is NOT in scope
 
 - 🔴 **The S index is out.** Kiselev's S index needs two signals from two instruments: the PPG and

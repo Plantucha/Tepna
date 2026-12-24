@@ -69,6 +69,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { isCliEntry } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { splitRowCells } from './residue-ids.mjs';
 import { committedUploadPath } from './regen-goldens-core.mjs';
 
@@ -708,6 +709,8 @@ export function verdictFor(r, commit) {
 /* ── selftest ─────────────────────────────────────────────────────────────────────────────────── */
 
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let n = 0;
   const ok = (what, got, want) => {
     n++;

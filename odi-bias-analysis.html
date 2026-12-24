@@ -20289,6 +20289,41 @@ const OxyDex = window.OxyDex;
     if (primary.fail === 'non-physical') return { ok: false, reason: 'solution is not physical (a σ is ≤ 0 or non-finite)' };
     x = primary.x;
     var worst = primary.residual;
+    /* A σ THAT THE DATA CANNOT TELL FROM 0 IS REFUSED (RESIDUE 2026-12-23-the-pairwise-hat-accepts-one-variance-near-zero).
+       The variances 1e-12, 4 and 4 with ρbc 0.2 have no exact positive root. The damped step above
+       halves a σ that would cross 0, so it walked σb down to 5.6e-37, and the solve left a residual
+       of 1.0e-12 (on bc), under the absolute acceptance of 1e-6. It returned σ 1.0e-6, 5.6e-37 and
+       2.0 as ok: a σ that no sensor made. The limit: each σ must move the equations that hold it by
+       more than the residual that the solve left. Its share of one equation is σk² + 2|ρ|σk·σj; the
+       test takes the larger of its two equations. Under that limit the σ could be 0, or any value up
+       to the limit, and the data say nothing about it. Both sides scale as a variance, so the limit
+       does not depend on the unit. An exact solve (residual 0) passes every positive σ. Only a NEW
+       refusal can come from this test, never a new number. */
+    var rr = { ab: Math.abs(rAB), ac: Math.abs(rAC), bc: Math.abs(rBC) },
+      share = [
+        Math.max(x[0] * x[0] + 2 * rr.ab * x[0] * x[1], x[0] * x[0] + 2 * rr.ac * x[0] * x[2]),
+        Math.max(x[1] * x[1] + 2 * rr.ab * x[1] * x[0], x[1] * x[1] + 2 * rr.bc * x[1] * x[2]),
+        Math.max(x[2] * x[2] + 2 * rr.ac * x[2] * x[0], x[2] * x[2] + 2 * rr.bc * x[2] * x[1])
+      ],
+      corner = ['a', 'b', 'c'],
+      low = share.indexOf(Math.min(share[0], share[1], share[2]));
+    // Some corner fails exactly when the corner with the smallest share fails, and the reason names it.
+    if (!(share[low] > worst))
+      return {
+        ok: false,
+        code: 'sigma-below-residual',
+        corner: corner[low],
+        reason:
+          'sigma-below-residual — σ' +
+          corner[low] +
+          ' ' +
+          x[low].toExponential(2) +
+          ' moves its equations by ' +
+          share[low].toExponential(2) +
+          ', not more than the residual ' +
+          worst.toExponential(2) +
+          ' that the solve left, so the data cannot tell it from 0'
+      };
     /* ── MULTI-ROOT HUNT (DEEP-AUDIT-VI F15) ──────────────────────────────────────────────────────
        With any ρ ≠ 0 this quadratic system frequently admits MORE THAN ONE positive triple that
        reproduces the observed variances exactly (measured on the production single-ρ shape: 12 of 53

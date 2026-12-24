@@ -565,7 +565,10 @@
     var culprit = separation && separation.p < SEPARABLE_P ? loudest : null;
     /* The weights leave "equal" for a culprit, or when the largest is separate from the smallest. That pair
        is the widest of three, so its limit is a third. An unresolved σ ≈ 0 must not earn the top weight:
-       without a culprit the weights stay equal, and with one that corner takes the σ² of the second. */
+       without a culprit the weights stay equal, and with one that corner takes the σ² of the second.
+       With a culprit and TWO unresolved corners, the second is itself unresolved. Both then go to the
+       floor of `inverseVarianceWeights` and share the weight equally, and the culprit keeps the share
+       that the floor leaves to it. The data does not order the two, so an equal share is the answer. */
     var weighted = culprit != null || (!unresolved.length && !!toSmallest && toSmallest.p < SEPARABLE_P / 3);
     var forWeights = {};
     labels.forEach(function (k) {

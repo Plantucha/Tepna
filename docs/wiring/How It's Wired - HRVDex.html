@@ -21,7 +21,7 @@
 <header class="rail">
   <div class="rail-in">
     <a class="brand" href="How It's Wired - the Dex Suite.html"><svg class="brandmark" viewBox="0 0 100 100" aria-hidden="true" style="width:17px;height:17px;flex:none;filter:drop-shadow(0 0 5px rgba(61,224,208,.4))"><defs><linearGradient id="tgrad" x1="14" y1="10" x2="86" y2="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3DE0D0"/><stop offset=".58" stop-color="#58A6FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><g fill="none" stroke="url(#tgrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></g></svg>How it's wired <small>Tepna</small></a>
-    <nav class="rail-nodes"><a href="How It's Wired - OxyDex.html">OxyDex</a><a href="How It's Wired - ECGDex.html">ECGDex</a><a href="How It's Wired - PulseDex.html">PulseDex</a><a href="How It's Wired - PpgDex.html">PpgDex</a><a href="How It's Wired - HRVDex.html" class="cur">HRVDex</a><a href="How It's Wired - GlucoDex.html">GlucoDex</a><a href="How It's Wired - CPAPDex.html">CPAPDex</a></nav>
+    <nav class="rail-nodes"><a href="How It's Wired - OxyDex.html">OxyDex</a><a href="How It's Wired - ECGDex.html">ECGDex</a><a href="How It's Wired - PulseDex.html">PulseDex</a><a href="How It's Wired - PpgDex.html">PpgDex</a><a href="How It's Wired - HRVDex.html" class="cur">HRVDex</a><a href="How It's Wired - GlucoDex.html">GlucoDex</a><a href="How It's Wired - CPAPDex.html">CPAPDex</a><span class="tool-off">MotionDex</span><span class="tool-off">EEGDex</span></nav>
   </div>
 </header>
 
@@ -134,8 +134,8 @@
     <div class="pipe">
         <div class="pstep"><div><h4>Load the recording</h4><p>Drag, drop or paste a Welltory CSV, an ECGDex export or an export of HRVDex itself. Each Welltory row is one day’s pre-computed HRV reading. An ECGDex export adds its rows, and an HRVDex export opens for review without a recompute.</p><div class="pf"><b>hrvdex-app.js → processFile()</b></div></div></div>
         <div class="pstep"><div><h4>Parse + window</h4><p>Rows are stamped to floating tMs and filtered to the chosen window (e.g. 7 days). Display uses getUTC* so the same data reads identically anywhere.</p><div class="pf"><b>hrvdex-dsp.js → row filtering</b></div></div></div>
-        <div class="pstep"><div><h4>Derive metrics</h4><p>computeDerived() builds the readiness composite (the HRV Score), age-norm framing and the cardiovascular research view (CAMQ) from the daily series.</p><div class="pf"><b>computeDerived()</b></div></div></div>
-        <div class="pstep"><div><h4>Render trends</h4><p>Charts, KPIs and the readiness hero are drawn; chartbadges overlays the evidence grade on each series.</p><div class="pf"><b>hrvdex-render.js + chartbadges.js</b></div></div></div>
+        <div class="pstep"><div><h4>Derive metrics</h4><p>computeDerived() adds the age-norm framing and the cardiovascular research view (CAMQ) to the daily series. HRVDex reads the HRV Score from the Welltory file and does not compute it.</p><div class="pf"><b>computeDerived()</b></div></div></div>
+        <div class="pstep"><div><h4>Render trends</h4><p>Charts, KPIs and the hero card are drawn. The hero card shows the HRV Score of the Welltory file; chartbadges overlays the evidence grade on each series.</p><div class="pf"><b>hrvdex-render.js + chartbadges.js</b></div></div></div>
         <div class="pstep"><div><h4>Export</h4><p>CSV/JSON export of the windowed series for downstream analysis or archival.</p><div class="pf"><b>hrvdex-app.js → exporters</b></div></div></div>
     </div>
   </section>
@@ -160,7 +160,7 @@
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
-          <span class="exs">HRV Score (the readiness composite) · Stress · Energy · CAMQ</span>
+          <span class="exs">HRV Score, Stress and Energy (scores of the Welltory file) · CAMQ</span>
         </div>
         <div class="evrow">
           <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
@@ -218,6 +218,6 @@
 
 </div>
 
-<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v3.14.0</div>
+<div data-tepna-ver style="position:fixed;right:8px;bottom:8px;z-index:2147483000;font:600 11px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#dbeafe;background:rgba(15,23,34,.82);border:1px solid rgba(120,170,220,.4);border-radius:999px;padding:2px 9px;letter-spacing:.03em;box-shadow:0 1px 4px rgba(0,0,0,.3);pointer-events:none;user-select:none" title="Tepna suite version">v4.0.0</div>
 </body>
 </html>

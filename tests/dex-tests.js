@@ -2270,7 +2270,11 @@
           var drawn = env.HrvKpiRows(week);
           T.eq('the strip draws the latest morning, not the evening row', env.HrvRowDay(drawn[drawn.length - 1]), '2026-06-07');
           T.eq('∅ a row with no date prints no date', env.HrvRowDay({ _date: null }), 'no date');
-          T.ok("the HRV Score tile prints the drawn row's day", /sub: hrvRowDay\(r\),\s*color: kgrade\(r\._hrv/.test(rsrcHs), 'the tile still prints a constant');
+          T.ok(
+            "the HRV Score tile prints the drawn row's day",
+            /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\),\s*color: kgrade\(r\._hrv/.test(rsrcHs),
+            'the tile still prints a constant'
+          );
           T.ok("no tile prints a constant 'Today' (ANTI-VACUITY)", !/sub: 'Today'/.test(rsrcHs), "a constant 'Today' survives");
         }
       }
@@ -9457,6 +9461,139 @@
       );
     });
 
+    group('DESAT-SIDES · a desaturation falls into its nadir and comes back out of it', 'oxydex-dsp · desaturation · baseline', function (T) {
+      var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OL = (_ol && _ol._bare) || _ol;
+      if (!OL || typeof OL.detectDesatEvents !== 'function' || typeof OL.desatHasTwoSides !== 'function') {
+        T.ok('OxyDex.detectDesatEvents and desatHasTwoSides are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* Made-up 2 h nights at 1 Hz. A dip has a 5 s fall, a flat bottom and a 5 s rise. Row
+         2026-12-23-the-cpapdex-spo2-baseline-follows-a-rise-longer-than-30-s; design board #22091, Tern #22096. */
+      var N = 7200;
+      var mk = function (f) {
+        var a = [];
+        for (var t = 0; t < N; t++) a.push(Math.round(f(t)));
+        return a;
+      };
+      var dip = function (t, every, len, depth) {
+        var p = t % every;
+        if (p >= len) return 0;
+        var e = Math.min(p, len - 1 - p);
+        return -depth * Math.min(1, e / 5);
+      };
+      var simple = { dropPct: 3, exitPct: 3 };
+      var off = { dropPct: 3, exitPct: 3, twoSides: false };
+      var rise = mk(function (t) {
+        return t % 600 < 31 ? 99 : 96;
+      });
+      var on = OL.detectDesatEvents(rise, simple);
+      T.eq('FAULT · without the rule, the usual level after each rise of 31 s is an event', OL.detectDesatEvents(rise, off).length, 12);
+      T.eq('rule · 11 of the 12 are a change of level; the first event of the record stays (limit 3)', [on.length, on.levelChangeCount], [1, 11]);
+      T.eq('rule · the 4 % detector keeps none', OL.detectDesatEvents(rise, { dropPct: 4, exitPct: 4 }).length, 0);
+      T.eq('opt-out · twoSides:false publishes no count', OL.detectDesatEvents(rise, off).levelChangeCount, undefined);
+      var nights = {
+        'severe dips of 6 for 40 s each 50 s': [
+          mk(function (t) {
+            return 96 + dip(t, 50, 40, 6);
+          }),
+          144
+        ],
+        'a train of 5 dips of 300 s with 120 s between (Tern #22096)': [
+          mk(function (t) {
+            return t >= 1200 && t < 3300 ? 96 + dip(t - 1200, 420, 300, 10) : 96;
+          }),
+          5
+        ],
+        'a REM dip of 4 points for 300 s': [
+          mk(function (t) {
+            return t >= 2000 && t < 2300 ? 96 + dip(t - 2000, 300, 300, 4) : 96;
+          }),
+          1
+        ],
+        'a long dip at 60 s, with no held window before it': [
+          mk(function (t) {
+            return t >= 60 && t < 360 ? 96 + dip(t - 60, 300, 300, 6) : 96;
+          }),
+          1
+        ]
+      };
+      Object.keys(nights).forEach(function (k) {
+        var r = OL.detectDesatEvents(nights[k][0], simple);
+        T.eq('true dips stay · ' + k, [r.length, r.levelChangeCount, OL.detectDesatEvents(nights[k][0], off).length], [nights[k][1], 0, nights[k][1]]);
+      });
+      if (typeof OL.detectDesatEventsGated === 'function') {
+        var pulse = rise.map(function () {
+          return 60;
+        });
+        T.eq('the gated detector carries the count', OL.detectDesatEventsGated(rise, simple, pulse).levelChangeCount, 11);
+      }
+      /* THE RECORD BEGINS IN THE EVENT · no sample before it can show the fall, so the rule keeps it, as
+         it keeps an event that the end of the record cuts. Control: one measured sample before it. */
+      var startLow = [];
+      for (var sl = 0; sl < 600; sl++) startLow.push(sl < 20 ? 90 : 97);
+      var flat97 = startLow.map(function () {
+        return 97;
+      });
+      var slOn = OL.detectDesatEvents(startLow, { dropPct: 3, exitPct: 3, blArr: flat97 });
+      T.eq('record start · an event at the first sample keeps its place', [slOn.length, slOn.levelChangeCount], [1, 0]);
+      var nullHead = [null].concat(startLow.slice(1));
+      T.eq('record start · absent samples before it show no fall either', OL.detectDesatEvents(nullHead, { dropPct: 3, exitPct: 3, blArr: flat97 }).length, 1);
+      /* A LONG EVENT THAT CLOSES STILL LOW · the rise may come after POST_SEC when the event is HELD_SEC
+         or longer. 96 %, a fall to 85 % for 2400 s with 5 dips to 79 %, then the rise. */
+      var plate = [];
+      for (var ps = 0; ps < 7200; ps++) plate.push(ps >= 1800 && ps < 4260 ? 85 : 96);
+      for (var pk = 0; pk < 5; pk++) for (var pj = 0; pj < 20; pj++) plate[2300 + 350 * pk + pj] = 79;
+      var plOff = OL.detectDesatEvents(plate, { dropPct: 4, exitPct: 4, twoSides: false });
+      var plOn = OL.detectDesatEvents(plate, { dropPct: 4, exitPct: 4 });
+      T.ok(
+        'long event · the first part of the plateau closes while SpO2 is still low',
+        plOff.length > 1 && plate[plOff[0].endIdx + 61] === 85,
+        JSON.stringify(
+          plOff.map(function (e) {
+            return [e.startIdx, e.endIdx];
+          })
+        )
+      );
+      T.eq('long event · the rule keeps each event of the plateau', [plOn.length, plOn.levelChangeCount], [plOff.length, 0]);
+      /* A SLOW FALL (Tern #22236 D1) · 4 h, 24 true dips of 90 s, one each 10 min: a 60 s fall, 25 s at
+         the bottom, a 5 s rise. Each step of the fall holds for 15 s or more, so a 15 s look back saw 1
+         point of fall and removed every dip. PRE_SEC is 60 s. */
+      var slowNight = function (d) {
+        var a = [];
+        for (var t = 0; t < 14400; t++) {
+          var p = (t + 300) % 600,
+            v = 96;
+          if (p < 60) v = 96 - (d * p) / 60;
+          else if (p < 85) v = 96 - d;
+          else if (p < 90) v = 96 - d + (d * (p - 85)) / 5;
+          a.push(Math.round(v));
+        }
+        return a;
+      };
+      [3, 4].forEach(function (d) {
+        var o = { dropPct: d, exitPct: d };
+        var sOn = OL.detectDesatEvents(slowNight(d), o);
+        T.eq(
+          'slow fall · CONTROL · without the rule, the ' + d + ' % detector finds the 24 dips of ' + d + ' points',
+          OL.detectDesatEvents(slowNight(d), { dropPct: d, exitPct: d, twoSides: false }).length,
+          24
+        );
+        T.eq('slow fall · the rule keeps the 24 dips of ' + d + ' points at ' + d + ' %', [sOn.length, sOn.levelChangeCount], [24, 0]);
+      });
+      /* A GAP THAT HIDES THE FALL (Tern #22236 D2) · a dip of 6 points whose first 90 s are absent, up to
+         its lowest level. The event opens at the first measured sample after the gap, and no sample in
+         front of it can show the fall: the rule removes nothing that it cannot see. */
+      var gapDip = [];
+      for (var gd = 0; gd < 7200; gd++) gapDip.push(gd >= 940 && gd < 1030 ? null : gd >= 1000 && gd < 1060 ? 90 : gd >= 1060 && gd < 1065 ? 90 + (gd - 1059) : 96);
+      [3, 4].forEach(function (d) {
+        var gOff = OL.detectDesatEvents(gapDip, { dropPct: d, exitPct: d, twoSides: false });
+        var gOn = OL.detectDesatEvents(gapDip, { dropPct: d, exitPct: d });
+        T.eq('gap · CONTROL · without the rule, the ' + d + ' % detector opens one event at the first sample after the gap', gOff.length + '@' + (gOff[0] && gOff[0].startIdx), '1@1030');
+        T.eq('gap · the rule keeps the dip after a gap of 90 s at ' + d + ' %', [gOn.length, gOn.levelChangeCount], [1, 0]);
+      });
+    });
+
     group('OXY-L3 to L6 · a long desaturation keeps its length, and no uncited band paints a value', 'oxydex-dsp · oxydex-render · desaturation · absence', function (T) {
       var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OL = (_ol && _ol._bare) || _ol;
@@ -9505,9 +9642,11 @@
           for (var s = 1800; s < a.length; s++) a[s] = Math.max(90, 96 - Math.floor((s - 1800) / 10));
         })
       );
+      /* DESAT-SIDES — a fall that never comes back has one side only: it is a change of level, counted
+         in `levelChangeCount`, and never an event of hours. */
       T.ok(
-        'L3 · a step that never returns is one event of under 300 s',
-        step.length === 1 && step[0].durationSec < 300,
+        'L3 · a step that never returns is no event of hours: the two-sides rule counts it as a change of level',
+        step.length === 0 && step.levelChangeCount === 1,
         JSON.stringify(
           step.map(function (e) {
             return e.durationSec;
@@ -22696,6 +22835,19 @@
         un ? JSON.stringify(un.sigma2) : 'none in 399 draws'
       );
 
+      // a culprit so loud that BOTH other corners land at σ ≈ 0: they share equally, the culprit gets the floor share
+      var both = null;
+      for (var b = 1; b <= 20 && !both; b++) {
+        var sB = night(gen(b), 96, [1, 1, 100], 0),
+          rB = K.threeCorneredHat(sB[0], sB[1], sB[2], { labels: L });
+        if (rB.ok && rB.culprit === 'C' && rB.unresolved.length === 2) both = rB;
+      }
+      T.eq(
+        'a culprit with two unresolved corners · the two share equally and the culprit gets 1/26',
+        both && [both.unresolved.slice().sort().join(), +both.weights.A.toFixed(6), +both.weights.B.toFixed(6), +both.weights.C.toFixed(6)],
+        ['A,B', +(12.5 / 26).toFixed(6), +(12.5 / 26).toFixed(6), +(1 / 26).toFixed(6)]
+      );
+
       var R = env.IntegratorRender;
       if (R && R.tchNote && R.tchBars) {
         T.ok(
@@ -29910,7 +30062,7 @@
       T.eq('rec.rtcOffsetS is carried off the export', rec.rtcOffsetS, -1.8);
       T.eq('rec.timingSource is carried off the export', rec.timingSource, 'device+host-verified');
       T.eq('rec.rtcVerifiedAtMs is carried off the export', rec.rtcVerifiedAtMs, t0 - 1800000);
-      T.eq('rec.rtcResetSuspect defaults to false when absent', rec.rtcResetSuspect, false);
+      T.eq('an absent rec.rtcResetSuspect is false beside a verified read: the reset test ran first', rec.rtcResetSuspect, false);
       /* A small `|rtcOffsetS|` (below the default 120 s tolerance) MUST NOT emit a finding —
          a clock 1.8 s off the host is not a claim of skew, just a bookkeeping number. */
       var skClean = det([rec]);
@@ -30391,6 +30543,51 @@
       T.ok('…AHEAD OF for the other direction', /OxyDex runs 30\.0 min AHEAD OF ECGDex/.test(pairLines(fuse([oxy(0), ecg(-1800)]).clockSkew, null)[0]));
       T.ok('…and names a node that other evidence moved', /Other evidence moved CPAPDex \(pooled\)\./.test(pairLines(fit.clockSkew, null)[0]), pairLines(fit.clockSkew, null)[0]);
       T.ok('…or a measured shift moved', /Other evidence moved OxyDex \(measured\)\./.test(pairLines(fuse([oxy(0), ecg(1800)]).clockSkew, { applied: [{ node: 'OxyDex' }] })[0]));
+      /* P4 (Tern #21029, #21065) — PARTNERS THAT NAME NO NODE. Three clocks that all disagree, or a third
+         node that takes no side, gave 0 findings and no word. The times have no period, so a lag has one
+         place to match. */
+      var spreadOut = function (seed, n) {
+        var out = [],
+          x = seed;
+        for (var q = 0; q < n; q++) {
+          x = (x * 48271) % 2147483647;
+          out.push(t0 + Math.round((x / 2147483647) * 27000) * 1000);
+        }
+        return out.sort(function (m, k) {
+          return m - k;
+        });
+      };
+      var loose = spreadOut(12345, 40);
+      var said = function (f) {
+        return f.clockSkew.unattributed
+          .map(function (p) {
+            return p.a + '/' + p.b + ':' + p.lagSec + ':' + p.reason;
+          })
+          .join(' ');
+      };
+      var allOut = fuse([oxy(0, loose), ecg(1800, loose), mot(-1200, loose)]);
+      T.eq('three clocks that all disagree: every pair is skewed', allOut.clockSkew.pairs.filter((p) => p.skewed).length, 3);
+      T.eq('…no node gets a finding and no node moves', allOut.clockSkew.findings.length + '|' + moved(allOut), '0|');
+      T.eq('…and each pair is stated with its own reason', said(allOut), 'OxyDex/ECGDex:1800:no-single-clock OxyDex/MotionDex:-1200:no-single-clock ECGDex/MotionDex:-3000:no-single-clock');
+      var la = pairLines(allOut.clockSkew, null, 120);
+      T.ok(
+        '…and the page prints one line for each, with the size and the limit',
+        la.length === 3 &&
+          la.every((l) => /The other nodes do not show which clock is wrong, so this check moved no events\.$/.test(l)) &&
+          /OxyDex runs 30\.0 min BEHIND ECGDex/.test(la[0]) &&
+          !/One pair cannot/.test(la.join('')),
+        la.join(' | ')
+      );
+      var aside = fuse([oxy(0, loose), ecg(1800, loose), mot(0, spreadOut(777, 40))]);
+      T.eq('a third node that agrees with neither: three pairs exist, one is skewed', aside.clockSkew.pairs.length + '|' + aside.clockSkew.pairs.filter((p) => p.skewed).length, '3|1');
+      T.eq('…no node moves', moved(aside), '');
+      T.eq('…and the skewed pair is stated', said(aside), 'OxyDex/ECGDex:1800:no-single-clock');
+      var named = fuse([oxy(0, loose), ecg(1800, loose), mot(0, loose)]);
+      T.eq(
+        'control · a finding that names a node of the pair explains the pair',
+        named.clockSkew.pairs.filter((p) => p.skewed).length + '|' + moved(named) + '|' + said(named),
+        '2|ECGDex:-1800:pairwise|'
+      );
       /* T1 (#21000) — two records of one node: both entries stay in the output, and the page prints one line. */
       T.eq('two records of one node leave two entries in the output', twice.clockSkew.unattributed.length, 2);
       var lt = pairLines(twice.clockSkew, null, 120);
@@ -65393,6 +65590,70 @@
       T.eq('SDNN · the tile and the table row call the one function', has('window.PPGProfile.sdnnBand('), 2);
       T.ok('SDNN · the hero subscore calls it', /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' : sdnnBand\(v\)\)/.test(profS), 'hero');
       T.ok('SDNN · the bench card calls it', /sdHold \? 'neutral' : sdnnBand\(sd\) === 'ok' \? 'good' : sdnnBand\(sd\)/.test(profS), 'bench');
+      /* Row 2026-12-23-ppgdex-hero-sdnn-rounds-across-its-own-limit (Lark): the hero printed SDNN with
+         no decimal and graded the value before it was rounded, so 49.6 ms read "50" in the warn colour.
+         These legs run the real renderHero in a DOM-stub realm. Control: 50.0 ms is ok and prints 50.0. */
+      var hfs = null,
+        hvm = null;
+      try {
+        hfs = require('fs');
+        hvm = require('vm');
+      } catch (_) {}
+      if (!hfs || !hvm) T.skip('SDNN · the hero prints the number it grades', 'Node-lane only');
+      else {
+        var hEls = {};
+        var hMk = function (id) {
+          return {
+            id: id,
+            innerHTML: '',
+            style: { setProperty: function () {} },
+            classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+            setAttribute: function () {},
+            dataset: {}
+          };
+        };
+        var hDoc = {
+          getElementById: function (id) {
+            if (!hEls[id]) hEls[id] = hMk(id);
+            return hEls[id];
+          },
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          addEventListener: function () {},
+          createElement: hMk
+        };
+        var hSb = { document: hDoc, console: console };
+        hSb.window = hSb;
+        hvm.createContext(hSb);
+        ['ppgdex-registry.js', 'ppgdex-profile.js'].forEach(function (f) {
+          hvm.runInContext(hfs.readFileSync(require('path').resolve(f), 'utf8'), hSb, { filename: f });
+        });
+        var hSub = function (sd) {
+          hSb.PPGProfile.renderHero({
+            dispRm: 40,
+            dispHr: 60,
+            rhrEff: 60,
+            expRmssd: 39,
+            expRHR: 61,
+            ageEntered: true,
+            profile: { age: 42 },
+            perfusionIndex: 2,
+            site: 'wrist',
+            hrvScore: 60,
+            durSec: 1800,
+            dispSd: sd
+          });
+          var m = /rs-val (\w+)">([^<]*)<\/div><div class="rs-label">SDNN/.exec(hEls.heroWrap.innerHTML);
+          return m ? m[1] + ' ' + m[2] : 'no SDNN subscore';
+        };
+        T.eq('SDNN · the hero prints 49.6 ms as 49.6, in the warn colour', hSub(49.6), 'warn 49.6');
+        T.eq('SDNN · CONTROL · 50 ms prints 50.0 and is ok', hSub(50), 'ok 50.0');
+        T.eq('SDNN · 29.9 ms prints 29.9 and is bad', hSub(29.9), 'bad 29.9');
+      }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
       T.ok('rMSSD · the card with no age reads the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')') >= 1);
       const nDf = (app.match(/r\.dfa1 >= [\d.]+ && r\.dfa1 <= [\d.]+ \? 'ok' : 'warn'/g) || []).length;
@@ -76237,6 +76498,187 @@
         T.eq('…and its unmeasured NaN still prints the em dash', col.fmt(NaN), '<span class="pill pill-gray">—</span>');
         if (hc) T.eq('the column routes its cell through the helper', col.fmt(0), hc(0));
       }
+    });
+
+    /* Tern #20323 — four registry entries are increasing functions of LF over HF, and one of the four said
+       `down`. HF n.u. is 100 − LFnu. The legs name each id, so one that drifts alone reds. */
+    group('HRVDex registry — one ratio has one good direction (Tern #20323)', 'hrvdex-registry · known-answer', function (T) {
+      var reg = env.HRV_REGISTRY;
+      if (!reg) T.skip('the HRVDex registry reaches this lane', 'env.HRV_REGISTRY is absent');
+      else {
+        ['lfhf', 'svi', 'specAsym', 'lfnu'].forEach(function (id) {
+          T.eq(id + ' rises with LF over HF, so it reads down', reg[id] && reg[id].goodDirection, 'down');
+        });
+        T.eq('hfnu falls with LF over HF, so it reads up', reg.hfnu && reg.hfnu.goodDirection, 'up');
+      }
+    });
+
+    group('HRVDex score source — the vendor alone gives the score, and each surface names it', 'hrvdex-render · hrvdex-dsp · hrvdex-registry · provenance · known-answer', function (T) {
+      var src = (env.sources || {})['hrvdex-render.js'] || '';
+      T.ok('the render source reaches this lane', !!src, 'hrvdex-render.js not in env.sources');
+      T.ok('the source constant names the vendor', /const HRV_SCORE_SOURCE = 'Welltory file';/.test(src));
+      T.ok('the hero names the source beside its label', /ANS Readiness\$\{score != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\}<\/div>/.test(src));
+      T.ok('the sidebar chip names the source', /srbNote\.textContent = score != null \? tier \+ ' · ' \+ HRV_SCORE_SOURCE : tier;/.test(src));
+      T.ok('the HRV Score tile names the source', /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\)/.test(src));
+      T.ok('the trend names the source of its score line', /label: 'HRV Score' \+ ' · ' \+ HRV_SCORE_SOURCE, data: S\('_hrv'\)/.test(src));
+      ['_stress', '_energy'].forEach(function (k) {
+        T.ok('the ' + k + ' tile names the source', src.indexOf('sub: r.' + k + ' != null ? HRV_SCORE_SOURCE : ') > 0);
+      });
+
+      var R = env.HrvRegistry;
+      if (R && R.REGISTRY) {
+        ['hrvScore', 'stress', 'energy', 'coherence'].forEach(function (k) {
+          T.eq('the ' + k + ' cite names the vendor and claims no computation', R.REGISTRY[k].cite, 'Vendor score, read from the Welltory file — HRVDex does not compute it');
+          T.eq('the ' + k + ' grade does not move', R.REGISTRY[k].evidence, 'experimental');
+        });
+      } else T.skip('HrvRegistry available', 'the node registry is not wired into this lane');
+
+      var B = (env.HRVDex && env.HRVDex._bare) || env.HRVDex || null;
+      if (!B || typeof B._rowFromSeed !== 'function' || typeof B._envToSeed !== 'function') {
+        T.skip('HRVDex seed functions available', 'the HRVDex DSP is not wired into this lane');
+        return;
+      }
+      var t0 = Date.UTC(2026, 5, 21, 23, 0, 0);
+      ['ECGDex', 'PpgDex'].forEach(function (node) {
+        var sd = B._envToSeed({
+          schema: { name: 'ganglior.node-export', node: node },
+          recording: { startEpochMs: t0, durationMin: 420, beats: 21000 },
+          hrv: { time: { rmssd: 44, sdnn: 96, hr: 61 } },
+          personalization: { ansReadinessScore: 68 }
+        });
+        T.eq('an old ' + node + ' export brings its rMSSD (ANTI-VACUITY)', sd && sd._rmssd, 44);
+        T.eq('an old ' + node + ' export brings no score', sd && sd._hrv, null);
+      });
+      var stored = function (over) {
+        return B._rowFromSeed(Object.assign({ tMs: t0, offsetMin: null, _rmssd: 44, _hrv: 68 }, over));
+      };
+      T.eq('a stored vendor row keeps its score', stored({ _upReason: 'no-upstream-export' })._hrv, 68);
+      T.eq('a stored vendor row with no vendor column but the score keeps it', stored({ _upReason: 'no-upstream-export', _stress: null })._hrv, 68);
+      var imp = stored({ _upNode: 'ECGDex', _upReason: 'upstream-emitted-no-validity' });
+      T.eq('a stored import loses the score of its node', imp._hrv, null);
+      T.eq('…and keeps its rMSSD', imp._rmssd, 44);
+      T.eq('a stored import with a validity block loses it too', stored({ _upNode: 'ECGDex', _upValidity: { seams: 0 } })._hrv, null);
+      T.eq('a named node outranks a vendor column', stored({ _upNode: 'ECGDex', _stress: 30 })._hrv, null);
+      T.eq('a stored export with no node name loses it', stored({ _upReason: 'upstream-emitted-no-validity', _stress: 30 })._hrv, null);
+      T.eq('an old row that names no source keeps the score beside a vendor value', stored({ _stress: 0, _coherence: 12 })._hrv, 68);
+      T.eq('the 0 that the first builds wrote on an import shows no vendor', stored({ _stress: 0, _energy: 0, _focus: 0, _sns: 0, _psns: 0, _coherence: 0 })._hrv, null);
+      T.eq('an old row that names no source and holds no vendor column loses it', stored({})._hrv, null);
+
+      /* A PulseDex row in a Welltory log, per row (Tern #19940). */
+      var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,HRV Score,Stress(HRV),Energy(HRV),Focus,ANS balance(SNS),ANS balance(PSNS),Coherence index,Recording mode,Duration min\n';
+      var VROW = '2026-06-20,07:00:00,58,1034,52,41,55,30,60,50,40,60,20,,\n',
+        PROW = '2026-06-21,07:00:00,57,1052,63,49,71,44,66,51,41,59,21,short,5\n';
+      var parse = function (csv) {
+        var out = env.HRVDex.parseRows(csv);
+        return Array.isArray(out) ? out : out.rows;
+      };
+      var log = parse(HEAD + PROW + VROW);
+      var by = function (list, rm) {
+        return list.filter(function (r) {
+          return r._rmssd === rm;
+        });
+      };
+      T.eq('a mixed log gives both rows (ANTI-VACUITY)', log.length, 2);
+      var v = by(log, 41)[0],
+        p = by(log, 49)[0];
+      T.eq('the vendor row of a mixed log keeps its score and stress', [v._upNode, v._upReason, v._hrv, v._stress].join('|'), '|no-upstream-export|55|30');
+      T.eq('the PulseDex row names its writer', [p._upNode, p._upReason].join('|'), 'PulseDex|upstream-emitted-no-validity');
+      T.eq('…and brings no vendor column', JSON.stringify([p._hrv, p._stress, p._energy, p._focus, p._sns, p._psns, p._coherence]), '[null,null,null,null,null,null,null]');
+      T.eq('…and keeps its measured columns', [p._hr, p._meanRR, p._sdnn, p._rmssd].join('|'), '57|1052|63|49');
+      ['short,', ',5'].forEach(function (cells) {
+        T.eq('one filled column names PulseDex: "' + cells + '"', parse(HEAD + PROW.replace('short,5', cells))[0]._upNode, 'PulseDex');
+      });
+      T.eq('two blank cells of spaces name no writer', parse(HEAD + VROW.replace(',,\n', ',  ,  \n'))[0]._upNode, null);
+
+      /* The stored case: the row that an older build stored as a vendor row, then a new import. */
+      var old = function () {
+        return B._rowFromSeed(Object.assign(B._seedFromRow(p), { _upNode: null, _upReason: 'no-upstream-export', _hrv: 71, _stress: 44, _energy: 66 }));
+      };
+      T.eq('the old store holds the PulseDex score as a vendor score (ANTI-VACUITY)', old()._hrv, 71);
+      var table = [B._rowFromSeed(B._seedFromRow(v)), old()];
+      var res = B._hrvMergeRows(table, parse(HEAD + PROW + VROW));
+      T.eq('a new import replaces the stored PulseDex row and adds no twin', JSON.stringify([table.length, res.added, res.dup, res.replaced]), '[2,0,1,1]');
+      T.eq('…and that row holds no score now', [by(table, 49).length, by(table, 49)[0]._upNode, by(table, 49)[0]._hrv].join('|'), '1|PulseDex|');
+      T.eq('…and the vendor row keeps its score', by(table, 41)[0]._hrv, 55);
+      T.eq('a second import changes nothing', JSON.stringify(B._hrvMergeRows(table, parse(HEAD + PROW + VROW))), '{"added":0,"dup":2,"replaced":0}');
+      var twin = [old(), parse(HEAD + PROW)[0]];
+      B._hrvMergeRows(twin, parse(HEAD + PROW));
+      T.eq('a stored twin pair becomes one row with no score', JSON.stringify([twin.length, twin[0]._upNode, twin[0]._hrv]), '[1,"PulseDex",null]');
+      var other = [B._rowFromSeed(Object.assign(B._seedFromRow(old()), { _rmssd: 48 }))];
+      B._hrvMergeRows(other, parse(HEAD + PROW));
+      T.eq('a stored row with other values stays (control)', JSON.stringify([other.length, other[0]._hrv]), '[2,71]');
+      T.eq('a vendor row never takes the place of a stored row (control)', JSON.stringify(B._hrvMergeRows([old()], [Object.assign(old(), { _stress: 9 })])), '{"added":1,"dup":0,"replaced":0}');
+
+      /* #20370 S2: the export writes the tier of the registry beside the vendor scores. */
+      if (R && R.REGISTRY && typeof B.hrvBuildNodeExport === 'function') {
+        var comps = B.hrvBuildNodeExport(parse(HEAD + VROW), {}).measurements[0].composites;
+        ['stress', 'energy', 'coherence', 'hrvScore'].forEach(function (k) {
+          T.eq('the export gives ' + k + ' the tier of the registry', [comps[k] > 0, comps.meta.tier].join('|'), 'true|' + R.REGISTRY[k].evidence);
+        });
+      } else T.skip('HrvRegistry and the export builder available', 'one of the two is not wired into this lane');
+
+      /* The cross-night change, on both arms: the shared envelope and the legacy shape. */
+      var xsrc = (env.sources || {})['hrvdex-cross.js'] || '',
+        esrc = (env.sources || {})['crossnight-envelope.js'] || '';
+      T.ok('the cross and envelope sources reach this lane', !!xsrc && !!esrc, 'cross=' + xsrc.length + ' envelope=' + esrc.length);
+      if (!xsrc || !esrc) return;
+      var day = 86400000;
+      var item = function (i, v, over) {
+        return Object.assign({ _tMs: t0 + i * day, _rmssd: 40 + i, _hrv: v, _upNode: null, _upValidity: null, _upReason: 'no-upstream-export' }, over);
+      };
+      var vendor = [item(0, 40), item(1, 42), item(2, 44), item(3, 46)];
+      var mixed = vendor.concat([
+        item(4, 90, { _upNode: 'ECGDex', _upReason: null }),
+        item(5, 91, { _upValidity: { seams: 0 }, _upReason: null }),
+        item(6, 92, { _upReason: 'upstream-emitted-no-validity' }),
+        item(7, null, { _upNode: 'PulseDex', _upReason: null })
+      ]);
+      ['envelope', 'legacy'].forEach(function (arm) {
+        var w = {};
+        if (arm === 'envelope') new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', esrc)(w, w, w, undefined, env.DexKernel, env.DexClock);
+        new Function('window', 'self', 'globalThis', 'module', 'DexKernel', 'DexClock', xsrc)(w, w, w, undefined, env.DexKernel, env.DexClock);
+        T.eq(arm + ' · the realm runs the arm it names (ANTI-VACUITY)', !!w.CrossNightEnvelope, arm === 'envelope');
+        var only = w.HRVCross.crossNightBlock(vendor).metrics,
+          both = w.HRVCross.crossNightBlock(mixed).metrics;
+        T.eq(arm + ' · the score reads the four vendor rows', both.hrvScore.n, 4);
+        T.eq(arm + ' · the imported scores do not move its mean', JSON.stringify(both.hrvScore.central), JSON.stringify(only.hrvScore.central));
+        T.eq(arm + ' · …nor its change', JSON.stringify(both.hrvScore.change), JSON.stringify(only.hrvScore.change));
+        T.eq(arm + ' · three scores were left out, and the blank import is not one', both.hrvScore.importScoresExcluded, 3);
+        T.eq(arm + ' · the dropped census holds all four rows', both.hrvScore.droppedItems.n, 4);
+        T.eq(arm + ' · a vendor-only list leaves out none', only.hrvScore.importScoresExcluded, 0);
+        T.eq(arm + ' · the rMSSD keeps each imported row (control)', both.rmssd.n, 8);
+        T.eq(arm + ' · no other metric carries the count', 'importScoresExcluded' in both.rmssd, false);
+
+        /* #20370 S1: the same count through the three real paths. The rows above are made by hand and
+           still hold the score that every ingest nulls, so they cannot see a count that reads 0. */
+        var countOf = function (rows) {
+          var h = w.HRVCross.crossNightBlock(rows).metrics.hrvScore;
+          return [h.n, h.importScoresExcluded].join('|');
+        };
+        var again = function (r) {
+          return B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r))));
+        };
+        var parsed = parse(HEAD + PROW + VROW);
+        T.eq(arm + ' · the parser: one vendor score read, one PulseDex score counted', countOf(parsed), '1|1');
+        T.eq(arm + ' · …and the store keeps the count', countOf(parsed.map(again)), '1|1');
+        T.eq(arm + ' · the restore: an old stored score is counted', countOf([stored({ _upNode: 'ECGDex' }), stored({ tMs: t0 + day, _upReason: 'no-upstream-export' })]), '1|1');
+        T.eq(arm + ' · …and a second restore keeps the count', countOf([again(stored({ _upNode: 'ECGDex' }))]), '0|1');
+        T.eq(arm + ' · a stored row that names no source and shows no vendor is counted', countOf([stored({})]), '0|1');
+        T.eq(arm + ' · a stored import that held no score is not counted', countOf([stored({ _upNode: 'ECGDex', _hrv: null })]), '0|0');
+        T.eq(arm + ' · a PulseDex row with a blank score is not counted', countOf(parse(HEAD + PROW.replace(',71,', ',,'))), '0|0');
+        var envRow = function (pers) {
+          return B._rowFromSeed(
+            B._envToSeed({
+              schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+              recording: { startEpochMs: t0, durationMin: 420, beats: 21000 },
+              hrv: { time: { rmssd: 44 } },
+              personalization: pers
+            })
+          );
+        };
+        T.eq(arm + ' · the import: the score of an old export is counted', countOf([envRow({ ansReadinessScore: 68 })]), '0|1');
+        T.eq(arm + ' · …and an export with no score is not', countOf([envRow({}), envRow(undefined)]), '0|0');
+      });
     });
 
     group('HRVDex trend chart — a day with no session is a gap on the day axis (§∅)', 'hrvdex-render', function (T) {
@@ -92215,6 +92657,59 @@
        RESTORATION IS IN A `finally` AND THEN ASSERTED. A global mutated by one group and left that
        way would silently change every group that runs after it, and the failure would surface
        somewhere unrelated. */
+    /* 2026-12-23-baevsky-range-in-seconds-is-read-as-milliseconds — MODE SETTLES THE MxDMn UNIT.
+       From 0.5 to below 3 an MxDMn is a possible value in either unit. A seconds Mode reads it as
+       seconds with the flag; a milliseconds Mode gives no MxDMn and a named refusal. Made-up pairs. */
+    group('guardBaevsky — Mode settles the unit of an MxDMn from 0.5 to below 3', 'quantity · hrvdex-dsp · residue', function (T) {
+      var Q = env.DexUnits;
+      if (!Q || typeof Q.guardBaevsky !== 'function') {
+        T.skip('DexUnits.guardBaevsky available', 'quantity.js not loaded');
+        return;
+      }
+      var g = function (mode, mx) {
+        var r = Q.guardBaevsky(mode, mx);
+        return JSON.stringify([r.mxdmnS, r.flagged, r.refused]);
+      };
+      T.eq('a seconds Mode reads MxDMn 0.7 as seconds, with the flag', g(0.8, 0.7), '[0.7,true,null]');
+      T.eq('a seconds Mode reads MxDMn 1.2 as seconds, with the flag', g(0.8, 1.2), '[1.2,true,null]');
+      T.eq('a seconds Mode reads MxDMn 0.5 as seconds (the lower limit is in the band)', g(0.8, 0.5), '[0.5,true,null]');
+      var gs = Q.guardBaevsky(0.8, 0.7);
+      T.eq('the SI of Mode 0.8, MxDMn 0.7, AMo50 40 is 35.7, not 35,714', Math.round(Q.baevskySI(40, gs.modeS, gs.mxdmnS) * 10) / 10, 35.7);
+      T.eq('a milliseconds Mode gives no MxDMn 0.7 and names the refusal', g(800, 0.7), '[null,true,"mxdmn-unit-unsettled-by-ms-mode"]');
+      T.eq('a milliseconds Mode gives no MxDMn 2.9 and names the refusal', g(800, 2.9), '[null,true,"mxdmn-unit-unsettled-by-ms-mode"]');
+      T.ok('the refusal carries a reason text', /not settled/.test(String(Q.guardBaevsky(800, 1.2).reason)), String(Q.guardBaevsky(800, 1.2).reason));
+      T.eq('CONTROL · MxDMn 3 is above the band and reads as milliseconds', g(800, 3), '[0.003,false,null]');
+      T.eq('CONTROL · MxDMn 0.49 is below the band and reads as seconds', g(800, 0.49), '[0.49,false,null]');
+      T.eq('CONTROL · a seconds pair keeps its reading', g(0.8, 0.3), '[0.3,false,null]');
+      T.eq('CONTROL · a milliseconds pair keeps its reading', g(800, 300), '[0.3,false,null]');
+      T.eq('CONTROL · with no Mode the old reading stays (another row)', g(null, 1.2), '[0.0012,true,null]');
+
+      var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!D || typeof D.computeDerived !== 'function') {
+        T.skip('computeDerived available', 'HRVDex._bare not loaded');
+        return;
+      }
+      var run = function (mode, mx) {
+        var rows = [];
+        for (var n = 0; n < 4; n++) {
+          var t = Date.UTC(2026, 5, 10, 3, 0, 0) + n * 86400000;
+          rows.push({ _hr: 62, _meanRR: 968, _sdnn: 54, _rmssd: 41, _mxdmn: mx, _amo50: 40, _mode: mode, _spanMin: 6, _tMs: t, _date: env.realmDate ? env.realmDate(t) : new Date(t) });
+        }
+        D.computeDerived(rows);
+        return rows[rows.length - 1];
+      };
+      var ref = run(800, 0.7);
+      T.eq('HRVDex gives no SI, CSI or MxDMn ratio over the refusal', JSON.stringify([ref.d_si, ref.d_csi, ref.d_mxdmn_meanrr].map(Number.isFinite)), '[false,false,false]');
+      T.eq('HRVDex names the refusal on the night', ref._siRefused, 'mxdmn-unit-unsettled-by-ms-mode');
+      var sec = run(0.8, 0.7);
+      T.eq('HRVDex reads the seconds pair: SI 35.7, flagged', JSON.stringify([Math.round(sec.d_si * 10) / 10, sec.d_si_flagged]), '[35.7,true]');
+      T.eq('HRVDex reads the seconds pair: CSI is MxDMn over Mean RR in seconds', Math.round(sec.d_csi * 1000) / 1000, Math.round((0.7 / 0.968) * 1000) / 1000);
+      var ctl = run(800, 300);
+      T.ok('CONTROL · a milliseconds pair writes no refusal field', !('_siRefused' in ctl) && Number.isFinite(ctl.d_si), String(ctl._siRefused));
+      var rnd = (env.sources || {})['hrvdex-render.js'] || '';
+      if (rnd) T.ok('the render names the refusal before the normalized note', /else if \(r\._siRefused\)[\s\S]{0,200}not computed[\s\S]*else if \(r\.d_si_ms\)/.test(rnd), 'no refusal note');
+    });
+
     group('HRVDex computeDerived — the quantity.js-absent fallback arms', 'hrvdex-dsp · known-answer · mutation-pinned', function (T) {
       var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
       if (!D || typeof D.computeDerived !== 'function') {
@@ -98787,6 +99282,11 @@
       /* OX-6 S1 — the struck count is printed beside the ODI figure it was subtracted from. */
       T.eq('OX-6 · a night with no struck desaturation gets no note', M.oxyStruckNote({ rate: 4.5, count: 36 }) + M.oxyStruckNote(null) + M.oxyStruckNote({ artifactExcluded: 0 }), '');
       T.eq('OX-6 · twelve struck desaturations are named', M.oxyStruckNote({ rate: 4.5, count: 36, artifactExcluded: 12 }), '12 struck as artifact');
+      T.eq(
+        'DESAT-SIDES · the events removed as a change of level are named, and 0 prints nothing',
+        [M.oxyStruckNote({ count: 1, levelChangeCount: 11 }), M.oxyStruckNote({ artifactExcluded: 2, levelChangeCount: 3 }), M.oxyStruckNote({ levelChangeCount: 0 })],
+        ['11 removed as a change of level', '2 struck as artifact · 3 removed as a change of level', '']
+      );
       var NS = { date: '2026-11-03', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36, artifactExcluded: 12 }, flags: [] };
       var NC = { date: '2026-11-04', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36 }, flags: [] };
       T.ok(
@@ -99851,7 +100351,7 @@
 
       // ── §2.2 · the event set the area is scored over ──
       var _canon = detFn(_spo2, { dropPct: 4, exitPct: 4 });
-      var _loose = detFn(_spo2, { dropPct: 1, exitPct: 1, minSec: 0 });
+      var _loose = detFn(_spo2, { dropPct: 1, exitPct: 1, minSec: 0, twoSides: false }); // the retired primitive, without the DESAT-SIDES rule (as ODI-1)
       T.eq('§2.2 · the canonical ODI primitive finds the 2 real desaturations', _canon.length, 2);
       T.ok('§2.2 · the retired 1 %/0 s primitive found hundreds of ripple "events" instead', _loose.length > 100, _loose.length + ' events on an hour of 1 % noise');
       T.approx('§2.2 · desSev = area of the 2 real desats only (6×30 + 8×40)/60 = 8.33 %-min/hr', desSevFn(_rows, null).desSev, 8.33, 0.05);
@@ -111473,8 +111973,19 @@
       T.eq(
         'the reason that OxyDex writes today crosses with its null count',
         say(recsOf(exp('OxyDex', { validity: { seams: null, seamsReason: 'no-seam-sidecar' } }, one))[0]),
-        JSON.stringify([null, null, null, false, null, 'no-seam-sidecar'])
+        JSON.stringify([null, null, null, null, null, 'no-seam-sidecar'])
       );
+      // an absent reset field is null (nobody looked), unless a verified read proves that the reset test ran
+      var reset = function (rec) {
+        return ['OxyDex', 'PulseDex'].map(function (n) {
+          return recsOf(exp(n, rec, n === 'OxyDex' ? one : null))[0].rtcResetSuspect;
+        });
+      };
+      T.eq('an absent reset field with no verified read is null, not false', reset({}), [null, null]);
+      T.eq('…and an offset with no verified read does not make it false', reset({ rtcOffsetS: 1 }), [null, null]);
+      T.eq('an absent reset field beside a verified read is false', reset({ rtcVerifiedAtMs: t0 }), [false, false]);
+      T.eq('a declared false stays false', reset({ rtcResetSuspect: false }), [false, false]);
+      T.eq('CONTROL · a declared true stays true beside a verified read', reset({ rtcResetSuspect: true, rtcVerifiedAtMs: t0 }), [true, true]);
       T.eq('an export with no validity block says so', recsOf(exp('OxyDex', {}, one))[0].seamsReason, 'upstream-emitted-no-validity');
 
       // the consumer: a declared reset takes the ring out of the clock fit, and a declared offset is a finding
@@ -111485,6 +111996,7 @@
         };
         return JSON.stringify([sk.vetoes.map(src), sk.findings.map(src)]);
       };
+      T.eq('a reset field that nobody declared vetoes nothing', JSON.parse(sources({}))[0], []);
       T.eq('a declared reset vetoes the ring', sources({ rtcResetSuspect: true }), '[["OxyDex:rtc-reset-suspect"],[]]');
       T.eq('a recorded seam vetoes the ring', sources({ validity: { seams: 1, seamsReason: null } }), '[["OxyDex:clock-seam"],[]]');
       T.eq('a declared offset is a finding', sources({ timingSource: 'device+host-verified', rtcOffsetS: 600 }), '[[],["OxyDex:rtc-readback"]]');
@@ -137071,8 +137583,13 @@
         )
       );
       T.ok(
-        'vendor composites tagged heuristic/derived ONLY when present (no tier upgrade)',
-        !!(envlp.measurements[1].composites && envlp.measurements[1].composites.meta && envlp.measurements[1].composites.meta.tier === 'heuristic' && envlp.measurements[1].composites.stress === 40) &&
+        'vendor composites tagged experimental/derived ONLY when present (the registry tier)',
+        !!(
+          envlp.measurements[1].composites &&
+          envlp.measurements[1].composites.meta &&
+          envlp.measurements[1].composites.meta.tier === 'experimental' &&
+          envlp.measurements[1].composites.stress === 40
+        ) &&
           envlp.measurements[0].composites === undefined &&
           envlp.measurements[2].composites === undefined
       );
@@ -137722,6 +138239,34 @@
           s0 && s0._baevsky ? 'si=' + s0._baevsky.si : 'no si'
         );
         T.ok('Welltory black-box composites tagged provenance.derived:true', fr.provenance && fr.provenance.derived === true);
+        T.ok('a guarded row with no refusal carries no refused field', !!(s0 && s0._baevsky && !('refused' in s0._baevsky)));
+        // A milliseconds Mode with MxDMn 0.7: the unit of MxDMn is not settled, so the row has no index.
+        var frR = SA.runAdapter(wa2, 'ignored', {
+          parseRows: function () {
+            return [{ _tMs: t0, _offsetMin: null, _mode: 800, _mxdmn: 0.7, _amo50: 40, _rmssd: 38, _sdnn: 55, _hr: 58, _stress: 72, _energy: 40 }];
+          },
+          files: ['welltory.csv']
+        });
+        var sR = frR && frR.samples && frR.samples[0],
+          bR = (sR && sR._baevsky) || {},
+          wR = (frR && frR.provenance && frR.provenance.warnings) || [];
+        T.eq(
+          'a milliseconds Mode with MxDMn 0.7 through the adapter gives no index and names the refusal',
+          JSON.stringify([bR.si, bR.mxdmnS, bR.refused, typeof bR.reason]),
+          '[null,null,"mxdmn-unit-unsettled-by-ms-mode","string"]'
+        );
+        T.eq(
+          'the refused row has a warning of its own and is not counted as flagged',
+          JSON.stringify([
+            wR.filter(function (w) {
+              return /1\/1 row\(s\) had MxDMn between 0\.5 and 3/.test(w);
+            }).length,
+            wR.filter(function (w) {
+              return /outside the plausible RR range/.test(w);
+            }).length
+          ]),
+          '[1,0]'
+        );
       }
       // The shared event builder tags the black-box stress_high event derived/heuristic and
       // the measured rMSSD-drop hrv_low — source-mirror (HRVDex's bare globals aren't headless-
@@ -144000,6 +144545,95 @@
         }),
         ['bad', 'bad', 'warn', 'warn', 'ok', 'ok', 'warn', 'warn', 'bad']
       );
+      /* A VALUE THAT CANNOT EXIST HAS NO BAND (row 2026-12-23-the-cpapdex-tile-colours-have-no-limit-on-their-good-side).
+         `sev` and then `bandOf` had no limit on the good side, so an AHI of -1 and a nadir of 101 read ok. */
+      T.eq(
+        'each band row states the range of its value, and both edges lie inside it',
+        ids.filter(function (id) {
+          var b = R.BANDS[id],
+            v = b.valid,
+            edges = b.range ? b.range.concat(b.warnRange) : [b.good, b.warn];
+          return !(
+            Array.isArray(v) &&
+            v.length === 2 &&
+            v[0] < v[1] &&
+            edges.every(function (e) {
+              return e > v[0] && e < v[1];
+            })
+          );
+        }),
+        []
+      );
+      T.eq(
+        'a value outside its range has no band, on each side',
+        [
+          ['residualAHI', -1],
+          ['residualAHI', -0.01],
+          ['residualAHI', 360.5],
+          ['spo2Nadir', 101],
+          ['spo2Mean', 100.5],
+          ['spo2Nadir', -1],
+          ['usageHours', 24.5],
+          ['usageHours', -0.5],
+          ['compliancePct', 101],
+          ['largeLeakPct', -2],
+          ['medianLeak', -3],
+          ['respRateMedian', -1]
+        ].map(function (a) {
+          return R.bandOf(a[0], a[1]);
+        }),
+        ['neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral', 'neutral']
+      );
+      T.eq(
+        'CONTROL · each end of a range is a value, and it keeps its band',
+        [
+          ['residualAHI', 0],
+          ['residualAHI', 360],
+          ['spo2Nadir', 100],
+          ['spo2Nadir', 0],
+          ['usageHours', 24],
+          ['usageHours', 0],
+          ['compliancePct', 100],
+          ['medianLeak', 0],
+          ['medianLeak', 500]
+        ].map(function (a) {
+          return R.bandOf(a[0], a[1]);
+        }),
+        ['ok', 'bad', 'ok', 'bad', 'ok', 'bad', 'ok', 'ok', 'bad']
+      );
+      T.eq('a value with no band prints as it is, with no grade to keep', [R.fmtBand('residualAHI', -1, 1), R.fmtBand('spo2Nadir', 101, 0)], ['-1.0', '101']);
+      /* THREE READERS OF `neutral` (Tern #22130). A number with no band read as a bad value in the hero and in
+         the central finding, and `ahiWord` gave it a word. */
+      T.eq(
+        'ahiWord · an AHI that cannot exist has no word, on each side; each end of the range keeps one',
+        [R.ahiWord(-1), R.ahiWord(400), typeof R.ahiWord(0), typeof R.ahiWord(360)],
+        [null, null, 'string', 'string']
+      );
+      if (CR) {
+        var heroAt = function (ahi) {
+          return CR.renderNight({ metrics: { residualAHI: ahi, usageHours: 8 }, therapyHours: 8, nSessions: 1, t0Ms: 0 });
+        };
+        var heroTier = function (html) {
+          var m = /<div class="readiness-tier">([^·<]*)/.exec(html);
+          return m ? m[1].trim() : 'NONE';
+        };
+        T.eq('the hero · an AHI that cannot exist gets no tier, on each side', [heroTier(heroAt(-1)), heroTier(heroAt(400))], ['AHI out of range', 'AHI out of range']);
+        T.ok(
+          'the hero · …its note says that the value cannot exist, and it names no control',
+          /this value cannot exist/.test(heroAt(-1)) && !/Poorly controlled|Well-controlled/.test(heroAt(-1)),
+          heroTier(heroAt(-1))
+        );
+        T.eq('CONTROL · the hero keeps its tier at each end of the range', [heroTier(heroAt(0)), heroTier(heroAt(360))], ['Well-controlled', 'Poorly controlled']);
+        var findingsAt = function (central, ahi) {
+          var s = CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: 0, therapyHours: 8 }, metrics: { residualAHI: ahi, centralIndex: central } }] });
+          var a = s.indexOf('ccl-impression'),
+            b = s.indexOf('Key Measurements');
+          return a < 0 ? 'NO FINDINGS BLOCK' : s.slice(a, b > a ? b : s.length);
+        };
+        T.ok('the summary · a central index that cannot exist states no central finding', !/Central apnea index/.test(findingsAt(-1, 2)), findingsAt(-1, 2));
+        T.ok('CONTROL · a central index of 7 per hour still states its finding', /Central apnea index 7\.0\/hr/.test(findingsAt(7, 2)), findingsAt(7, 2));
+        T.ok('the summary · an AHI that cannot exist prints "no band"', /residual AHI -1\.0\/hr \u2014 no band\./.test(findingsAt(0, -1)), findingsAt(0, -1));
+      }
       T.eq(
         'a printed value stays in the band that it is graded in',
         [
@@ -146079,7 +146713,7 @@
       T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
       T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
       T.ok('…and the column census with it', /if\s*\(opts\.replace\)\s*\{[^{}]*\{[^{}]*\};\s*columnsAcc\s*=\s*\{ files: 0, columns: \{\} \}/.test(s));
-      T.ok('commitRows dedups against existing rows by _hrvSig', /new Set\(allRows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
+      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /new Set\(rows\.map\(_hrvSig\)\)/.test(s) && /seen\.has\(sig\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
 
@@ -170734,6 +171368,35 @@
         T.eq('…and no window goes to the slower-period gate', e.windowsSlower, 0);
       });
 
+      // Board #20264 finding 5 · a slow breath whose third harmonic leads read at three times its rate: 6 /min read 18.
+      function third(brpm, h) {
+        return function (t) {
+          return sine(brpm)(t) + h * sine(3 * brpm)(t);
+        };
+      }
+      var thirdSeen = 0;
+      [5, 6, 7, 8, 9].forEach(function (b) {
+        [0.5, 1, 1.5].forEach(function (h) {
+          var e = MD.respiratoryEffort(chest(600, 1, third(b, h)), T0, 600, 'mg');
+          thirdSeen += e.respRateReason === 'slower-period' ? 1 : 0;
+          T.eq(b + ' /min with a third harmonic of ' + h * 100 + ' % has no rate, not three times the rate', JSON.stringify([e.rateBrpm, e.nBreaths, e.respRateMethod]), '[null,null,null]');
+          T.ok('…and the reason is one of the two period refusals', e.respRateReason === 'slower-period' || e.respRateReason === 'no-periodicity', String(e.respRateReason));
+        });
+      });
+      T.ok('at least one of these needs the third-period test', thirdSeen > 0, thirdSeen + ' of 15');
+      var lead = MD.respiratoryEffort(chest(600, 1, third(6, 2)), T0, 600, 'mg');
+      T.eq('6 /min with a third harmonic of 200 % has no rate', JSON.stringify([lead.rateBrpm, lead.respRateReason]), '[null,"slower-period"]');
+      var old3 = MD.respiratoryRate(chest(600, 1, third(6, 1)), T0, 'mg', { periodMin: 0 });
+      T.approx('with the gates off, 6 /min reads 18: the defect that the third-period test removes', old3.medianBrpm, 18, 0.5);
+      // the cost side: a third harmonic in the band keeps its rate and loses no window to the test
+      [11, 14, 18, 22, 26].forEach(function (b) {
+        [0.5, 1].forEach(function (h) {
+          var e = MD.respiratoryRate(chest(600, 1, third(b, h)), T0, 'mg');
+          T.approx(b + ' /min with a third harmonic of ' + h * 100 + ' % keeps its rate', e.medianBrpm, b, 1);
+          T.eq('…and no window goes to the slower-period gate', e.windowsSlower, 0);
+        });
+      });
+
       // Board #19971 finding 2 · an estimator that ran and kept no window has no rate from zero crossings.
       // A recording of 60 s has one window, and the tracker abstains on it by confidence alone.
       // Noise can repeat by chance, so a rate of the tracker itself is allowed here. A zero-crossing rate is not.
@@ -174715,11 +175378,141 @@
         var pvE = anE && anE.pav;
         T.ok('analyze returns the PPGV result on a parsed record, over whole windows only', !!pvE && pvE.nWindows === 3, pvE ? pvE.nWindows + ' windows, reason ' + pvE.reason : 'no pav');
         T.ok(
-          '…with a valid window whose LF share leads, from the beats the node accepted',
-          !!pvE && pvE.nWindowsValid >= 1 && pvE.lfPct > pvE.hfPct && pvE.nBeats > 250,
-          pvE ? JSON.stringify([pvE.nWindowsValid, pvE.lfPct, pvE.hfPct, pvE.nBeats, pvE.refusals]) : 'no pav'
+          '…its windows read the beats that the node accepted, and 3 windows are too few for a record value',
+          !!pvE && pvE.nWindowsReadable === 3 && pvE.nBeats > 250 && pvE.lfPct === null && pvE.lfhf === null && pvE.reason === 'too-few-windows',
+          pvE ? JSON.stringify([pvE.nWindowsReadable, pvE.lfPct, pvE.lfhf, pvE.nBeats, pvE.reason]) : 'no pav'
         );
       } else T.skip('PPGDSP wired with parsePPG + analyze', 'not in this lane');
+      /* A RATIO NEEDS A WAVE IN EACH BAND. A flat pulse height read LF/HF 0.35, the ratio of the band widths.
+         `noisy` adds white noise from a fixed seed: `waves` holds [depth, Hz], or [depth, Hz, from, to] in
+         seconds. The beats come at `step` seconds with a small regular jitter. */
+      function noisy(seed, waves, sd, endSec, step) {
+        var st = seed >>> 0;
+        function u() {
+          st = (st + 0x6d2b79f5) | 0;
+          var h = Math.imul(st ^ (st >>> 15), 1 | st);
+          h = (h + Math.imul(h ^ (h >>> 7), 61 | h)) ^ h;
+          return ((h ^ (h >>> 14)) >>> 0) / 4294967296;
+        }
+        var q = { t: [], a: [], ok: [] };
+        for (var k = 0, s = 0.4; s < endSec; k++, s += (step || 0.8) + 0.03 * Math.sin(k * 1.7)) {
+          var v = 1 + sd * Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+          waves.forEach(function (w) {
+            if (w[2] == null || (s >= w[2] && s < w[3])) v += w[0] * Math.sin(2 * Math.PI * w[1] * s + 1);
+          });
+          q.t.push(s);
+          q.a.push(3000 * v);
+          q.ok.push(true);
+        }
+        return PD.pulseAmpVariability(q.t, q.a, q.ok, { t0Sec: 0, t1Sec: endSec, seamSec: [], gapSpans: [] });
+      }
+      function none(x) {
+        return x.lfPct === null && x.hfPct === null && x.lfhf === null;
+      }
+      function say(x) {
+        return JSON.stringify([x.lfPct, x.hfPct, x.lfhf, x.reason, x.nWindowsValid, x.nWindowsReadable, x.refusals]);
+      }
+      [0.005, 0.01, 0.03].forEach(function (sd, i) {
+        var x = noisy(11 + i, [], sd, 1260);
+        T.ok('a flat pulse height with ' + sd * 100 + ' % noise has no ratio and no shares, reason no-band-wave', none(x) && x.reason === 'no-band-wave' && x.nWindowsReadable === 20, say(x));
+      });
+      var two = noisy(
+        21,
+        [
+          [0.02, 0.1],
+          [0.01, 0.25]
+        ],
+        0.01,
+        1260
+      );
+      T.ok('2 % at 0.1 Hz and 1 % at 0.25 Hz read near 4, where the periodogram read 0.8', two.reason === null && two.lfhf > 3 && two.lfhf < 5 && two.nWindowsValid === 20, say(two));
+      T.ok('…and the shares are those of the variance: 57 % and 14 %', Math.abs(two.lfPct - 57.1) <= 5 && Math.abs(two.hfPct - 14.3) <= 5, say(two));
+      var lfOnly = noisy(22, [[0.1, 0.1]], 0.01, 1260),
+        hfOnly = noisy(23, [[0.1, 0.25]], 0.01, 1260),
+        slow = noisy(24, [[0.2, 0.02]], 0.01, 1260);
+      T.ok('one wave in LF has no ratio, and the reason names the absent band', none(lfOnly) && lfOnly.reason === 'no-hf-wave', say(lfOnly));
+      T.ok('one wave in HF has no ratio, and the reason names the absent band', none(hfOnly) && hfOnly.reason === 'no-lf-wave', say(hfOnly));
+      T.ok('a wave below both bands gives neither of them a value', none(slow) && slow.reason === 'no-band-wave', say(slow));
+      T.ok('a refused window carries the reason and no number', lfOnly.windows[0].reason === 'no-hf-wave' && none(lfOnly.windows[0]), JSON.stringify(lfOnly.windows[0]));
+      /* ONE WAVE AT 0.15 Hz IS NOT TWO. A burst has wide sides, and they fall in both bands. */
+      var border = noisy(
+        25,
+        [
+          [0.1, 0.15, 0, 50],
+          [0.1, 0.15, 90, 170],
+          [0.1, 0.15, 205, 290],
+          [0.1, 0.15, 330, 420]
+        ],
+        0.01,
+        420
+      );
+      T.ok('one wave at the border of the bands has no ratio, and the reason says so', none(border) && border.reason === 'one-wave-at-the-band-border', say(border));
+      /* A wave above HF is found and stays out of both bands. */
+      var high = noisy(
+        26,
+        [
+          [0.02, 0.1],
+          [0.01, 0.25],
+          [0.03, 0.45]
+        ],
+        0.01,
+        1260
+      );
+      T.ok('a wave at 0.45 Hz does not move the ratio', high.lfhf > 3 && high.lfhf < 5, say(high));
+      /* THE SHARE RULE. HF stands in 17 of 20 windows, then in 18. */
+      var part = noisy(
+          27,
+          [
+            [0.05, 0.1],
+            [0.025, 0.25, 0, 980]
+          ],
+          0.01,
+          1260
+        ),
+        most = noisy(
+          28,
+          [
+            [0.05, 0.1],
+            [0.025, 0.25, 0, 1040]
+          ],
+          0.01,
+          1260
+        );
+      T.ok('a ratio in fewer than 90 % of the windows is no record value', none(part) && part.reason === 'no-hf-wave' && part.nWindowsValid === 17, say(part));
+      T.ok('…and at 90 % or more the record has its value', most.lfhf > 3 && most.lfhf < 5 && most.nWindowsValid === 18, say(most));
+      var four = noisy(
+          29,
+          [
+            [0.05, 0.1],
+            [0.025, 0.25]
+          ],
+          0.01,
+          300
+        ),
+        five = noisy(
+          29,
+          [
+            [0.05, 0.1],
+            [0.025, 0.25]
+          ],
+          0.01,
+          360
+        );
+      T.ok(
+        '4 readable windows are too few, and 5 are enough',
+        none(four) && four.reason === 'too-few-windows' && four.nWindowsReadable === 4 && five.lfhf > 0 && five.nWindowsReadable === 5,
+        say(four) + ' ' + say(five)
+      );
+      /* NEAR WAVES ARE NOT INDEPENDENT, so their powers can add up to more than the variance. */
+      var cutBeats = train(1, 0.2, 0.1),
+        worst = 0;
+      cutBeats.ok = cutBeats.t.map(function (x) {
+        return !(x % 60 > 20 && x % 60 < 40);
+      });
+      PD.pulseAmpVariability(cutBeats.t, cutBeats.a, cutBeats.ok, AX).windows.forEach(function (w) {
+        if (w.reason === null) worst = Math.max(worst, w.lfPct + w.hfPct);
+      });
+      T.ok('the two shares of a window with dropouts never pass 100 %', worst > 50 && worst <= 100.1, String(worst));
       T.ok('the caution travels with the module', typeof PD.PAV_CAUTION === 'string' && /not heart-rate variability/.test(PD.PAV_CAUTION), typeof PD.PAV_CAUTION);
     });
     group('An ABSENT value is not a measured zero — the || 0 fleet pattern (DEEP-AUDIT-IV §3)', 'oxydex-dsp · oxydex-render · integrator-dsp · fabricated-absence', function (T) {
@@ -182981,9 +183774,11 @@
       /* A numeric id is the other shape `eventId` accepts. */
       var rNum = OA.sensitivityReport({ events: [{ id: 7 }] }, { events: [{ id: 7 }] }, 2);
       T.eq('a numeric id matches the same way', rNum.nMasked + rNum.nPhantom, 0);
-      /* An id is the stronger claim than a span: the same id matches after its interval moved. */
+      /* A shared span decides over an id: an id is the place of the event in the list of its run,
+         so the same id at a span that moved is two events (residue row
+         2026-12-23-the-oxydex-accuracy-harness-compares-five-cases-wrongly, case 1). */
       var rMove = OA.sensitivityReport({ events: [{ id: 'ev2', startSec: 10, endSec: 40 }] }, { events: [{ id: 'ev2', startSec: 500, endSec: 560 }] }, 2);
-      T.eq('the same id still matches after its interval moved', rMove.nMasked + rMove.nPhantom, 0);
+      T.eq('the same id at a span that moved is one masked and one phantom event', [rMove.nMasked, rMove.nPhantom], [1, 1]);
       /* An event with neither an id nor an interval can be compared with nothing, so it is named
          rather than counted as one removal and one invention. */
       var rNone = OA.sensitivityReport({ events: [{}] }, { events: [{}] }, 2);
@@ -183013,6 +183808,56 @@
       T.eq('nPhantom is phantomEvents.length', rMix.nPhantom, rMix.phantomEvents.length);
       T.eq('the removed event b is the one named masked', rMix.maskedEvents, ['b']);
       T.eq('the identity-less pair is neither masked nor phantom', rMix.nMasked + rMix.nPhantom, 1);
+    });
+
+    /* ════ The OxyDex accuracy harness — five cases of residue row
+       2026-12-23-the-oxydex-accuracy-harness-compares-five-cases-wrongly, each on made-up input ════ */
+    group('OxyDex accuracy harness · a span decides a match, a limit opens its band, and a sample outside 0 to 100 stays absent (synthetic)', 'oxydex · math-correctness · known-answer', function (T) {
+      var OA = env.OxyAccuracy;
+      if (!OA || typeof OA.sensitivityReport !== 'function' || typeof OA.injectBias !== 'function') {
+        T.ok('OxyAccuracy is reachable', false, 'oxydex-accuracy.js not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      function ev(id, s0, s1) {
+        return { id: id, startSec: s0, endSec: s1 };
+      }
+      /* Case 1 · ids 1 and 2 at 10 s and 100 s, against ids 1 and 2 at 100 s and 500 s. */
+      var r1 = OA.sensitivityReport({ events: [ev(1, 10, 20), ev(2, 100, 110)] }, { events: [ev(1, 100, 110), ev(2, 500, 510)] }, 2);
+      T.eq('case 1 · the event at 10 s is masked', r1.maskedEvents, ['1']);
+      T.eq('case 1 · the event at 500 s is new', r1.phantomEvents, ['2']);
+      var r1c = OA.sensitivityReport({ events: [{ id: 'a' }] }, { events: [{ id: 'a' }] }, 2);
+      T.eq('case 1 CONTROL · with no span, an equal id still matches', r1c.nMasked + r1c.nPhantom, 0);
+      /* Case 2 · a bias joins two events into one, and a bias splits one event into two. */
+      var r2 = OA.sensitivityReport({ events: [ev(null, 10, 40), ev(null, 50, 80)] }, { events: [ev(null, 10, 80)] }, -2);
+      T.eq('case 2 · a join masks nothing and invents nothing', [r2.nMasked, r2.nPhantom], [0, 0]);
+      T.eq('case 2 · the join is counted', [r2.nJoined, r2.nSplit], [1, 0]);
+      var r2s = OA.sensitivityReport({ events: [ev(null, 10, 80)] }, { events: [ev(null, 10, 40), ev(null, 50, 80)] }, 2);
+      T.eq('case 2 · a split masks nothing and invents nothing', [r2s.nMasked, r2s.nPhantom], [0, 0]);
+      T.eq('case 2 · the split is counted', [r2s.nJoined, r2s.nSplit], [0, 1]);
+      T.eq(
+        'case 2 CONTROL · a report with no events counts no join and no split',
+        [OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).nJoined, OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).nSplit],
+        [0, 0]
+      );
+      /* Case 3 · a value on a limit is in the band above it; each passed limit is named. */
+      T.eq('case 3 · ODI 5 to 5.1 crosses no limit', OA.sensitivityReport({ odi4: 5 }, { odi4: 5.1 }, -1).deltas.odi4.boundaryCross, null);
+      T.eq('case 3 · ODI 5.1 to 5 crosses no limit', OA.sensitivityReport({ odi4: 5.1 }, { odi4: 5 }, 1).deltas.odi4.boundaryCross, null);
+      var c3 = OA.sensitivityReport({ odi4: 4 }, { odi4: 31 }, -3).deltas.odi4.boundaryCross;
+      T.eq('case 3 · ODI 4 to 31 crosses three limits, in order', c3 && [c3.crossings, c3.boundaries, c3.boundary, c3.direction], [3, [5, 15, 30], 5, 'up']);
+      var c3d = OA.sensitivityReport({ odi4: 31 }, { odi4: 14 }, 3).deltas.odi4.boundaryCross;
+      T.eq('case 3 · ODI 31 to 14 crosses two limits, from the top down', c3d && [c3d.crossings, c3d.boundaries, c3d.boundary, c3d.direction], [2, [30, 15], 30, 'down']);
+      var c3e = OA.sensitivityReport({ odi4: 4.9 }, { odi4: 5 }, -1).deltas.odi4.boundaryCross;
+      T.eq('case 3 CONTROL · ODI 4.9 to 5 crosses the limit 5', c3e && [c3e.crossings, c3e.boundary], [1, 5]);
+      /* Case 4 · a sample outside 0 to 100, or not finite, stays absent; a real sum still clamps. */
+      T.eq('case 4 · bias 0 on 96, 127, 255, -1 and Infinity', OA.injectBias([96, 127, 255, -1, Infinity, -Infinity], 0), [96, null, null, null, null, null]);
+      T.eq('case 4 CONTROL · the limits 0 and 100 are samples', OA.injectBias([0, 100], 0), [0, 100]);
+      T.eq('case 4 CONTROL · a real sample that the bias pushes past 100 saturates', OA.injectBias([98, 2], 4), [100, 6]);
+      T.eq('case 4 · a row with spo2 127 keeps its row and loses the value', OA.injectBias([{ spo2: 127, t: 5 }], 0), [{ spo2: null, t: 5 }]);
+      /* Case 5 · seconds and indexes are two units. */
+      var r5 = OA.sensitivityReport({ events: [{ startSec: 600, endSec: 660 }] }, { events: [{ startIdx: 150, endIdx: 640 }] }, 2);
+      T.eq('case 5 · 600 to 660 s does not match rows 150 to 640', [r5.nMasked, r5.nPhantom], [1, 1]);
+      var r5c = OA.sensitivityReport({ events: [{ startSec: 600, endSec: 660, startIdx: 1, endIdx: 2 }] }, { events: [{ startIdx: 2, endIdx: 9 }] }, 2);
+      T.eq('case 5 CONTROL · an event with both units matches on the unit the other carries', [r5c.nMasked, r5c.nPhantom], [0, 0]);
     });
 
     /* ════ OxyDex Target 1 — the known-answer fixture drives the REAL DSP helpers ════

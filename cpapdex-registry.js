@@ -749,29 +749,38 @@
      had three names. Each surface reads these cuts now, and a test holds the guide to them.
      `good` and `warn` are the two edges. A lower-is-better value is ok BELOW `good`; a `high` value is
      ok AT or above it. So 5.00 events per hour is never "<5". A `range` value is ok from lo to hi.
-     A metric with no source for a cut (flow-limited %, snore %, RERA index) has no row and no colour. */
+     A metric with no source for a cut (flow-limited %, snore %, RERA index) has no row and no colour.
+     `valid` is the range that the value can have BY ITS DEFINITION, ends included. A value outside it is a
+     fault of the input, not a good night, so it gets no colour: an AHI of -1 or a nadir of 101 % read ok
+     before (row 2026-12-23-the-cpapdex-tile-colours-have-no-limit-on-their-good-side). An event index
+     stops at 360 per hour, because a scored event lasts at least 10 s. A share stops at 100 %, a night at
+     24 h of use. A leak and a breathing rate have no upper end by definition, so they carry Infinity. */
+  var EVENTS_PER_H = [0, 360],
+    PCT = [0, 100],
+    NOT_NEGATIVE = [0, Infinity];
   var CPAP_BANDS = {
-    residualAHI: { good: 5, warn: 15 },
-    obstructiveIndex: { good: 5, warn: 15 },
-    centralIndex: { good: 5, warn: 10 },
-    hypopneaIndex: { good: 5, warn: 15 },
-    periodicBreathingPct: { good: 2, warn: 10 },
-    usageHours: { good: 4, warn: 2, high: true },
-    compliancePct: { good: 70, warn: 50, high: true },
-    medianLeak: { good: 12, warn: 24 },
-    p95Leak: { good: 18, warn: 24 },
-    largeLeakPct: { good: 2, warn: 5 },
-    odi: { good: 5, warn: 15 },
-    t90Pct: { good: 1, warn: 5 },
-    spo2Nadir: { good: 90, warn: 85, high: true },
-    spo2Mean: { good: 94, warn: 92, high: true },
-    respRateMedian: { range: [12, 20], warnRange: [8, 24] }
+    residualAHI: { good: 5, warn: 15, valid: EVENTS_PER_H },
+    obstructiveIndex: { good: 5, warn: 15, valid: EVENTS_PER_H },
+    centralIndex: { good: 5, warn: 10, valid: EVENTS_PER_H },
+    hypopneaIndex: { good: 5, warn: 15, valid: EVENTS_PER_H },
+    periodicBreathingPct: { good: 2, warn: 10, valid: PCT },
+    usageHours: { good: 4, warn: 2, high: true, valid: [0, 24] },
+    compliancePct: { good: 70, warn: 50, high: true, valid: PCT },
+    medianLeak: { good: 12, warn: 24, valid: NOT_NEGATIVE },
+    p95Leak: { good: 18, warn: 24, valid: NOT_NEGATIVE },
+    largeLeakPct: { good: 2, warn: 5, valid: PCT },
+    odi: { good: 5, warn: 15, valid: EVENTS_PER_H },
+    t90Pct: { good: 1, warn: 5, valid: PCT },
+    spo2Nadir: { good: 90, warn: 85, high: true, valid: PCT },
+    spo2Mean: { good: 94, warn: 92, high: true, valid: PCT },
+    respRateMedian: { range: [12, 20], warnRange: [8, 24], valid: NOT_NEGATIVE }
   };
 
   /* ∅ an absent value has no band: `null < good` is true and would grade it ok. */
   function bandOf(id, v) {
     var b = CPAP_BANDS[id];
     if (!b || typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    if (v < b.valid[0] || v > b.valid[1]) return 'neutral'; // a value that cannot exist has no band
     if (b.range) return v >= b.range[0] && v <= b.range[1] ? 'ok' : v >= b.warnRange[0] && v <= b.warnRange[1] ? 'warn' : 'bad';
     if (b.high) return v >= b.good ? 'ok' : v >= b.warn ? 'warn' : 'bad';
     return v < b.good ? 'ok' : v < b.warn ? 'warn' : 'bad';
@@ -794,6 +803,8 @@
   /* The clinical AHI ladder, 5, 15 and 30 per hour. Red starts at 15 and covers the last two words. */
   function ahiWord(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
+    // An AHI that cannot exist has no word, so the finding prints "no band" (Tern #22130).
+    if (v < CPAP_BANDS.residualAHI.valid[0] || v > CPAP_BANDS.residualAHI.valid[1]) return null;
     return v < 5 ? 'well controlled (AHI < 5)' : v < 15 ? 'mild residual events (AHI 5–15)' : v < 30 ? 'moderate residual events (AHI 15–30)' : 'severe residual events (AHI ≥ 30)';
   }
 

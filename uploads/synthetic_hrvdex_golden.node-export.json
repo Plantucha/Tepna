@@ -223,7 +223,7 @@
         "hrvScore": 56.803,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -255,7 +255,7 @@
         "hrvScore": 55.695,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -287,7 +287,7 @@
         "hrvScore": 54.603,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -319,7 +319,7 @@
         "hrvScore": 53.579,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -351,7 +351,7 @@
         "hrvScore": 52.674,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -383,7 +383,7 @@
         "hrvScore": 51.933,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -415,7 +415,7 @@
         "hrvScore": 51.392,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -447,7 +447,7 @@
         "hrvScore": 51.078,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -479,7 +479,7 @@
         "hrvScore": 51.005,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -511,7 +511,7 @@
         "hrvScore": 51.178,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -543,7 +543,7 @@
         "hrvScore": 51.589,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -575,7 +575,7 @@
         "hrvScore": 52.216,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -607,7 +607,7 @@
         "hrvScore": 53.029,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -639,7 +639,7 @@
         "hrvScore": 53.989,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -671,7 +671,7 @@
         "hrvScore": 55.047,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -703,7 +703,7 @@
         "hrvScore": 56.152,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -735,7 +735,7 @@
         "hrvScore": 57.25,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -767,7 +767,7 @@
         "hrvScore": 58.286,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -799,7 +799,7 @@
         "hrvScore": 59.21,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -831,7 +831,7 @@
         "hrvScore": 59.976,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -863,7 +863,7 @@
         "hrvScore": 60.546,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -895,7 +895,7 @@
         "hrvScore": 60.893,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -927,7 +927,7 @@
         "hrvScore": 60.999,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -959,7 +959,7 @@
         "hrvScore": 60.86,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -991,7 +991,7 @@
         "hrvScore": 60.481,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -1023,7 +1023,7 @@
         "hrvScore": 59.882,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -1055,7 +1055,7 @@
         "hrvScore": 59.092,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -1087,7 +1087,7 @@
         "hrvScore": 58.15,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -1119,7 +1119,7 @@
         "hrvScore": 57.102,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -1151,7 +1151,7 @@
         "hrvScore": 56,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     }
@@ -1541,6 +1541,7 @@
           "tMs": [],
           "dates": []
         },
+        "importScoresExcluded": 0,
         "undatedKept": 0,
         "orderBasis": "date"
       }

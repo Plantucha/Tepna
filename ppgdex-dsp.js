@@ -5122,6 +5122,10 @@
      baseline sample does not. (2) The series is non-equidistant and a rejected beat stays ABSENT, so
      the spectrum is a Lomb–Scargle periodogram on the accepted beats. A spline onto a 4 Hz grid
      would put a value where the gates refused one.
+     A BAND IS READ ONLY WHERE A WAVE STANDS ABOVE THE NOISE. The shares of a periodogram have a value for
+     any input: a flat amplitude read LF/HF 0.35, the ratio of the band widths. The source tests each
+     spectral component against band-limited noise at p = 0.05, and `pavWaves` holds that test. The rule
+     and its lines were frozen before one run on made-up beats (21 of 21 cells).
      §∅: a discontinuity refuses the window with its own named reason; reduced coverage annotates it
      with `n`, `nRejected` and `coveredSpanSec` (owner ruling 2026-09-17).
      `PAV_MIN_BEATS` was stated before any amplitude series was read: 60 beats in 120 s is a mean
@@ -5131,80 +5135,152 @@
   const PAV_MIN_BEATS = 60;
   const PAV_LF_HZ = [0.04, 0.15];
   const PAV_HF_HZ = [0.15, 0.4];
-  const PAV_DF_HZ = 0.002;
+  const PAV_ALPHA = 0.05; // the chance of one false wave in a window of noise
+  const PAV_MAX_WAVES = 12;
+  const PAV_OVERSAMPLE = 4; // search bins in each 1 / span
+  /* One wave near 0.15 Hz that is not a perfect sine needs two fitted waves, and they can fall on the two
+     sides of the border. So the strongest wave of each band must stand this far apart. The value has no
+     source: it is the only one that was tried. */
+  const PAV_MIN_SEP_HZ = 0.05;
+  const PAV_MIN_WINDOWS = 5;
+  const PAV_MIN_SHARE = 0.9; // of the readable windows, that hold a wave in both bands
   /* The caution prints beside the metric on every surface (brief §4, condition 7). */
   const PAV_CAUTION =
     'Pulse-amplitude variability is not heart-rate variability. The LF, HF and LF/HF of the amplitude and of the interval carry the same names and measure different things, and in the source study the same-named pairs were not correlated. A healthy LF/HF of the amplitude sits near 5, while a healthy LF/HF of the interval sits near 1.';
   const PAV_VAR_MIN = 1e-12; // on the median-normalised scale, where a beat reads about 1
-  /* Band powers of a non-equidistant series, in arbitrary units: the caller uses ratios only. TP
-     runs from the series' own resolution floor (1 / span) to the HF edge, after a linear detrend.
-     `null` when the series carries no variance or no span — a ratio over no power is not a number. */
-  function pavSpectrum(t, y) {
+  /* Solves the symmetric system `A x = b` in place, with row exchange. `null` when it is singular. */
+  function pavSolve(A, b) {
+    const n = b.length;
+    for (let i = 0; i < n; i++) {
+      let p = i;
+      for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+      [A[i], A[p]] = [A[p], A[i]];
+      [b[i], b[p]] = [b[p], b[i]];
+      if (Math.abs(A[i][i]) < 1e-9) return null;
+      for (let r = i + 1; r < n; r++) {
+        const f = A[r][i] / A[i][i];
+        for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
+        b[r] -= f * b[i];
+      }
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      for (let c = i + 1; c < n; c++) b[i] -= A[i][c] * b[c];
+      b[i] /= A[i][i];
+    }
+    return b;
+  }
+  const pavDot = (a, b) => {
+    let q = 0;
+    for (let i = 0; i < a.length; i++) q += a[i] * b[i];
+    return q;
+  };
+  /* The waves of one window. A constant, a trend and the waves found so far are fitted TOGETHER, so each
+     wave takes its own leakage with it. The strongest wave of the residual joins while its power is above
+     ln(M / alpha) times the variance that stays without it, and M counts the independent frequencies.
+     The search goes to 0.4 Hz, or to the mean Nyquist when that is higher: a wave above HF must be found,
+     or its leakage reads as HF. Returns the power of each band after its noise part, its share of the
+     variance about the trend, and the reason that a band has no value. `null` when the series has no variance or span. */
+  function pavWaves(t, y) {
     const N = y.length;
     if (N < 3) return null;
     const span = t[N - 1] - t[0];
     if (!(span > 0)) return null;
-    let st = 0,
-      sy = 0,
-      stt = 0,
-      sty = 0;
-    for (let i = 0; i < N; i++) {
-      const ti = t[i] - t[0];
-      st += ti;
-      sy += y[i];
-      stt += ti * ti;
-      sty += ti * y[i];
-    }
-    const den = N * stt - st * st;
-    if (!(den > 0)) return null;
-    const slope = (N * sty - st * sy) / den,
-      icpt = (sy - slope * st) / N;
-    const tr = new Float64Array(N),
-      d = new Float64Array(N);
-    let variance = 0;
-    for (let i = 0; i < N; i++) {
-      tr[i] = t[i] - t[0];
-      d[i] = y[i] - (slope * tr[i] + icpt);
-      variance += d[i] * d[i];
-    }
-    variance /= N;
-    if (!(variance >= PAV_VAR_MIN)) return null;
-    const kLo = Math.max(1, Math.ceil(1 / span / PAV_DF_HZ - 1e-9)),
-      kHi = Math.round(PAV_HF_HZ[1] / PAV_DF_HZ);
-    let lf = 0,
-      hf = 0,
-      tp = 0;
-    for (let k = kLo; k <= kHi; k++) {
-      const f = k * PAV_DF_HZ,
-        w = 2 * Math.PI * f;
-      let s2 = 0,
-        c2 = 0;
+    const steps = [];
+    for (let i = 1; i < N; i++) steps.push(t[i] - t[i - 1]);
+    const fMax = Math.max(PAV_HF_HZ[1], 0.5 / median(steps));
+    const df = 1 / (PAV_OVERSAMPLE * span);
+    const zMin = Math.log((fMax * span) / PAV_ALPHA);
+    const bins = [];
+    for (let k = PAV_OVERSAMPLE / 2; k <= Math.floor(fMax / df); k++) {
+      const c = new Float64Array(N),
+        s = new Float64Array(N);
       for (let i = 0; i < N; i++) {
-        s2 += Math.sin(2 * w * tr[i]);
-        c2 += Math.cos(2 * w * tr[i]);
+        const w = 2 * Math.PI * k * df * (t[i] - t[0]);
+        c[i] = Math.cos(w);
+        s[i] = Math.sin(w);
       }
-      const tau = Math.atan2(s2, c2) / (2 * w);
-      let yc = 0,
-        ys = 0,
-        cc = 0,
-        ss = 0;
-      for (let i = 0; i < N; i++) {
-        const a = w * (tr[i] - tau),
-          c = Math.cos(a),
-          s = Math.sin(a);
-        yc += d[i] * c;
-        ys += d[i] * s;
-        cc += c * c;
-        ss += s * s;
-      }
-      const p = 0.5 * ((cc > 0 ? (yc * yc) / cc : 0) + (ss > 0 ? (ys * ys) / ss : 0));
-      tp += p;
-      if (f >= PAV_LF_HZ[0] - 1e-9 && f < PAV_LF_HZ[1] - 1e-9) lf += p;
-      else if (f >= PAV_HF_HZ[0] - 1e-9) hf += p;
+      bins.push({ f: k * df, c, s, used: false });
     }
-    if (!(tp > 0)) return null;
-    return { lf, hf, tp };
+    const cols = [new Float64Array(N).fill(1), Float64Array.from(t, (x) => (x - t[0]) / span - 0.5)];
+    const gram = /** @type {number[][]} */ ([]);
+    const fit = () => {
+      const m = cols.length;
+      for (let a = gram.length; a < m; a++) gram.push(cols.slice(0, a + 1).map((q) => pavDot(cols[a], q)));
+      const A = cols.map((_, a) => cols.map((_q, b) => (b <= a ? gram[a][b] : gram[b][a])));
+      const beta = pavSolve(
+        A,
+        cols.map((q) => pavDot(q, y))
+      );
+      if (!beta) return null;
+      const res = Float64Array.from(y);
+      for (let a = 0; a < m; a++) for (let i = 0; i < N; i++) res[i] -= beta[a] * cols[a][i];
+      return { beta, res, s2: pavDot(res, res) / (N - m) };
+    };
+    let now = fit();
+    if (!now || !(now.s2 >= PAV_VAR_MIN)) return null;
+    const variance = now.s2;
+    const waves = /** @type {number[]} */ ([]);
+    while (waves.length < PAV_MAX_WAVES) {
+      let z = 0,
+        at = -1;
+      for (let k = 0; k < bins.length; k++) {
+        if (bins[k].used) continue;
+        const a = pavDot(now.res, bins[k].c),
+          b = pavDot(now.res, bins[k].s),
+          p = (a * a + b * b) / N;
+        if (p > z) {
+          z = p;
+          at = k;
+        }
+      }
+      // the variance WITHOUT the candidate, so a strong wave does not hide itself
+      const dof = N - cols.length;
+      const rest = Math.max(1e-300, (now.s2 * dof - 2 * z) / (dof - 2));
+      if (at < 0 || !(z / rest >= zMin)) break;
+      cols.push(bins[at].c, bins[at].s);
+      const next = fit();
+      if (!next) {
+        cols.length -= 2;
+        gram.length = cols.length;
+        bins[at].used = true;
+        continue;
+      }
+      now = next;
+      for (let k = Math.max(0, at - 1); k <= Math.min(bins.length - 1, at + 1); k++) bins[k].used = true;
+      waves.push(bins[at].f);
+    }
+    const band = (lo, hi) => {
+      let sum = 0,
+        top = 0,
+        topHz = NaN;
+      for (let j = 0; j < waves.length; j++) {
+        if (!(waves[j] >= lo && waves[j] < hi)) continue;
+        const a = now.beta[2 + 2 * j],
+          b = now.beta[3 + 2 * j],
+          p = Math.max(0, (a * a + b * b) / 2 - (2 * now.s2) / N);
+        sum += p;
+        if (p > top) {
+          top = p;
+          topHz = waves[j];
+        }
+      }
+      return { sum, topHz };
+    };
+    const lf = band(PAV_LF_HZ[0], PAV_LF_HZ[1]),
+      hf = band(PAV_HF_HZ[0], PAV_HF_HZ[1] + 1e-12);
+    let reason = /** @type {string|null} */ (null);
+    if (!(lf.sum > 0) && !(hf.sum > 0)) reason = 'no-band-wave';
+    else if (!(lf.sum > 0)) reason = 'no-lf-wave';
+    else if (!(hf.sum > 0)) reason = 'no-hf-wave';
+    else if (!(hf.topHz - lf.topHz >= PAV_MIN_SEP_HZ - 1e-9)) reason = 'one-wave-at-the-band-border';
+    /* THE SHARES DIVIDE THE VARIANCE THAT THE WHOLE FIT EXPLAINS. Two waves near each other are not
+       independent, so their powers can add up to more than the variance: a sum of 149 % was seen in a window
+       with a dropout. The waves share the explained part in proportion, and the ratio does not move. */
+    const all = band(0, Infinity).sum,
+      explained = all > 0 ? Math.max(0, 1 - now.s2 / variance) / all : 0;
+    return { lf: lf.sum, hf: hf.sum, lfShare: lf.sum * explained, hfShare: hf.sum * explained, reason };
   }
+  const PAV_WAVE_REASONS = ['no-band-wave', 'no-lf-wave', 'no-hf-wave', 'one-wave-at-the-band-border'];
   /* `beatSec[k]`, `amp[k]`, `ok[k]` describe beat k of the record's accepted fiducial list. `amp` is
      `null` where the beat has no amplitude; `ok` is the per-beat quality gate. `opts.t0Sec`/`t1Sec`
      bound the record's axis, `opts.seamSec` lists clock seams, and `opts.gapSpans` lists `[a, b]`
@@ -5212,7 +5288,7 @@
   function pulseAmpVariability(beatSec, amp, ok, opts) {
     const o = opts || {};
     const out = {
-      method: 'Lomb-Scargle on the per-beat amplitude, median-normalised (after Kiselev 2024)',
+      method: 'waves above the noise in the per-beat amplitude, joint least squares, median-normalised (after Kiselev 2024)',
       windowSec: PAV_WIN_SEC,
       stepSec: PAV_STEP_SEC,
       minBeats: PAV_MIN_BEATS,
@@ -5220,6 +5296,7 @@
       hfPct: /** @type {number|null} */ (null),
       lfhf: /** @type {number|null} */ (null),
       nWindows: /** @type {number|null} */ (null),
+      nWindowsReadable: /** @type {number|null} */ (null),
       nWindowsValid: /** @type {number|null} */ (null),
       nBeats: /** @type {number|null} */ (null),
       nBeatsRejected: /** @type {number|null} */ (null),
@@ -5294,17 +5371,17 @@
       if (!why) {
         const y = new Array(n);
         for (let i = 0; i < n; i++) y[i] = accA[iAcc + i] / med;
-        sp = pavSpectrum(wt, y);
-        if (!sp) why = 'no-amplitude-variance';
+        sp = pavWaves(wt, y);
+        why = sp ? sp.reason : 'no-amplitude-variance';
       }
       if (why || !sp) {
         rec.reason = why;
         const key = /** @type {string} */ (why);
         refusals[key] = key in refusals ? refusals[key] + 1 : 1;
       } else {
-        rec.lfPct = r1((100 * sp.lf) / sp.tp);
-        rec.hfPct = r1((100 * sp.hf) / sp.tp);
-        rec.lfhf = sp.hf > 0 ? r2(sp.lf / sp.hf) : null;
+        rec.lfPct = r1(100 * sp.lfShare);
+        rec.hfPct = r1(100 * sp.hfShare);
+        rec.lfhf = r2(sp.lf / sp.hf);
       }
       windows.push(rec);
     }
@@ -5317,14 +5394,28 @@
       out.reason = 'record-shorter-than-window';
       return out;
     }
-    if (!valid.length) {
+    /* A readable window has a usable signal. It is valid when it also holds a wave in both bands. */
+    const lacking = PAV_WAVE_REASONS.filter((k) => k in refusals);
+    out.nWindowsReadable = lacking.reduce((q, k) => q + refusals[k], valid.length);
+    if (!out.nWindowsReadable) {
       out.reason = 'no-valid-window';
+      return out;
+    }
+    if (out.nWindowsReadable < PAV_MIN_WINDOWS) {
+      out.reason = 'too-few-windows';
+      return out;
+    }
+    /* THE RECORD HAS A RATIO ONLY WHEN NEARLY EVERY READABLE WINDOW HAS ONE. A median over the few windows
+       that passed is a median of the lucky ones: a weak HF wave then reads 2 for a true 4. Where a value
+       is refused, the most frequent cause names it. No test against chance is added, because this share
+       over 5 or more windows already puts chance below 0.0002. */
+    if (valid.length / out.nWindowsReadable < PAV_MIN_SHARE) {
+      out.reason = lacking.reduce((q, k) => (refusals[k] > refusals[q] ? k : q));
       return out;
     }
     out.lfPct = r1(median(valid.map((w) => w.lfPct)));
     out.hfPct = r1(median(valid.map((w) => w.hfPct)));
-    const ratios = valid.map((w) => w.lfhf).filter((v) => v != null);
-    out.lfhf = ratios.length ? r2(median(ratios)) : null;
+    out.lfhf = r2(median(valid.map((w) => w.lfhf)));
     return out;
   }
   function ppgBandMs2(v) {
@@ -10003,7 +10094,7 @@
     ppgBandMs2,
     poincare,
     lombScargle,
-    pavSpectrum,
+    pavWaves,
     pulseAmpVariability,
     PAV_CAUTION,
     dfaAlpha1,
@@ -11973,6 +12064,7 @@
             stepSec: r.pav.stepSec,
             minBeats: r.pav.minBeats,
             nWindows: r.pav.nWindows,
+            nWindowsReadable: r.pav.nWindowsReadable,
             nWindowsValid: r.pav.nWindowsValid,
             nBeats: r.pav.nBeats,
             nBeatsRejected: r.pav.nBeatsRejected,

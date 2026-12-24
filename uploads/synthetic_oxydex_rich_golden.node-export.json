@@ -886,8 +886,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "31c3e0651ef3",
-        "computeHash": "d3b0f07276fd"
+        "manifestHash": "4a14a6a29344",
+        "computeHash": "d0deb8938100"
       },
       "evidence": {
         "envelopeRef": null,
@@ -915,8 +915,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "31c3e0651ef3",
-        "computeHash": "d3b0f07276fd"
+        "manifestHash": "4a14a6a29344",
+        "computeHash": "d0deb8938100"
       },
       "evidence": {
         "envelopeRef": null,
@@ -944,8 +944,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "31c3e0651ef3",
-        "computeHash": "d3b0f07276fd"
+        "manifestHash": "4a14a6a29344",
+        "computeHash": "d0deb8938100"
       },
       "evidence": {
         "envelopeRef": null,
@@ -973,8 +973,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "31c3e0651ef3",
-        "computeHash": "d3b0f07276fd"
+        "manifestHash": "4a14a6a29344",
+        "computeHash": "d0deb8938100"
       },
       "evidence": {
         "envelopeRef": null,
@@ -1167,6 +1167,7 @@
       }
     ],
     "artifactCount": 1,
+    "levelChangeCount": 0,
     "dip3Rate": 2
   },
   "hrProfile": {

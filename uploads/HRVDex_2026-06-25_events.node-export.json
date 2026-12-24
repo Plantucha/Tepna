@@ -119,7 +119,7 @@
         "hrvScore": 38,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -151,7 +151,7 @@
         "hrvScore": 55,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -183,7 +183,7 @@
         "hrvScore": 40,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     },
@@ -215,7 +215,7 @@
         "hrvScore": 60,
         "meta": {
           "derived": true,
-          "tier": "heuristic"
+          "tier": "experimental"
         }
       }
     }
@@ -490,6 +490,7 @@
           "tMs": [],
           "dates": []
         },
+        "importScoresExcluded": 0,
         "undatedKept": 0,
         "orderBasis": "date"
       }

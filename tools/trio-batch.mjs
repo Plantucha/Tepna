@@ -125,7 +125,7 @@ import { buildRecord, appendFold, LEDGER_NAME } from './fold-provenance.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { stateUncutSettle, unreviewedDrops } from './trio-fold-export.mjs';
-import { keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock } from './trio-fold-merge.mjs';
+import { keptOverlapHours, mergeEcg, mergePpg, sessionsLeftOutBlock, unmeasuredHoleRefusal } from './trio-fold-merge.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
 
 const __filename = fileURLToPath(import.meta.url); // re-spawned as the child (see DISPATCH)
@@ -5440,6 +5440,10 @@ for (const p of work) {
         p.ecg.map((f) => ECGDex.parseECGLines(readLinesBounded(f.full), { runsText: readRuns(f.full, 'ECG') })),
         { leaveOutOddRate: true }
       );
+      /* ∅ A hole with no measured length shifts the rest of its fragment by an unknown time. The node has
+         no window reason for that stretch, so the ECG leg of the night refuses, by name. */
+      const holeRefusal = unmeasuredHoleRefusal(rec);
+      if (holeRefusal) throw new Error(holeRefusal);
       const leftOut = rec && rec.sessionsLeftOut;
       if (leftOut) {
         /* A result line, because the dispatching parent drops a child's plain warnings. */

@@ -576,7 +576,7 @@
       goodDirection: 'neutral',
       depth: 'research',
       evidence: 'experimental',
-      cite: 'Pulse-amplitude variability, LF share of 0–0.4 Hz power — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+      cite: 'Pulse-amplitude variability, share of the amplitude variance in the LF waves above the noise — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
     },
     pavHfPct: {
       label: 'Amplitude HF%',
@@ -584,7 +584,7 @@
       goodDirection: 'neutral',
       depth: 'research',
       evidence: 'experimental',
-      cite: 'Pulse-amplitude variability, HF share of 0–0.4 Hz power — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+      cite: 'Pulse-amplitude variability, share of the amplitude variance in the HF waves above the noise — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
     },
     pavLfhf: {
       label: 'Amplitude LF/HF',
@@ -592,7 +592,7 @@
       goodDirection: 'neutral',
       depth: 'research',
       evidence: 'experimental',
-      cite: 'Pulse-amplitude variability, LF/HF — a healthy value sits near 5, not near 1 as for the interval — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
+      cite: 'Pulse-amplitude variability, LF/HF — only where both bands hold a wave above the noise; a healthy value sits near 5, not near 1 as for the interval — Kiselev et al. 2024, Biomedicines 12(9):2088, doi:10.3390/biomedicines12092088 — measured on finger PPG in cardiac patients; this node reads wrist, arm and forehead, on a per-beat series the paper does not use'
     },
     lfhf: {
       label: 'LF/HF',
