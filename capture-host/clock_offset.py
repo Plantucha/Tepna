@@ -242,6 +242,11 @@ def estimate(points):
     it is what the envelope measured — while the ppm is a rate quoted off too short a baseline, which is
     the error the Clock Contract calls out by name (the same H10 reads -20.3 ppm over 373 min and -65.8
     over 10.9). So the offset ships and the rate is marked, rather than the whole estimate being lost.
+
+    It also needs `certified`. The slope is the envelope's, and one point that is 500 ms early tilts that
+    line by 17 ppm over 8 h; a 2 s step tilts it by 139. The offsets disagree in both cases, so a rate
+    without that agreement is a number that only one estimator stands behind. ⚠️ A step or a bend under
+    `AGREE_MAX_MS` stays certified, so a quotable rate can still be wrong by that much over the span.
     """
     pts = _clean(points)
     n = len(pts)
@@ -299,5 +304,6 @@ def estimate(points):
         "certified": certified,
         # The envelope's slope: it uses every point, where Paxson's uses only the subset minima.
         "slope_ppm": round(ppm, 2),
-        "skew_quotable": bool(span >= SPAN_MIN_SEC),
+        # The span makes a rate resolvable, and the agreement says that the line is not one bad point's.
+        "skew_quotable": bool(certified and span >= SPAN_MIN_SEC),
     }

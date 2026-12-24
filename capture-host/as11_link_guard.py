@@ -50,6 +50,7 @@
 # It does not claim to have removed the cause.
 from __future__ import annotations
 
+import functools
 import logging
 
 log = logging.getLogger("tepna.cpap")
@@ -93,7 +94,11 @@ async def hold(who: str, connect):
     caller goes on using. Wrapping `disconnect` is the only placement that matches the real span.
 
     A failure in `connect()` releases immediately: a claim held by a connect that never opened would
-    block the link on behalf of nothing at all."""
+    block the link on behalf of nothing at all.
+
+    ONE LINK IS CLOSED ONCE. A second call of the same `disconnect` does nothing, also when the first
+    one raised: the claim is free after the first call, so the next actor can hold the link by then. A
+    second release would free THAT claim, and a second close would act on the device it is using."""
     global _holder
     if _holder is not None:
         log.info(declined_line(_holder))
@@ -105,10 +110,18 @@ async def hold(who: str, connect):
         _holder = None
         raise
 
+    unclosed = [disconnect]  # empty after the first call, so there is nothing left to close or release
+
+    # `wraps` also carries `link_down`, the drop probe that rides on this function. `cpap_stream._launch`
+    # reads it there, and a bare wrapper gave the live stream no probe, so no tail after a drop was counted.
+    @functools.wraps(disconnect)
     async def _disconnect():
         global _holder
+        if not unclosed:
+            return
+        close = unclosed.pop()
         try:
-            await disconnect()
+            await close()
         finally:
             _holder = None
 
