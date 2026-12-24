@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f7d3ee0c4b77",
-      "oxydex-dsp.js": "d7940b5b073f"
+      "oxydex-dsp.js": "6ed8636830e1"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1081,6 +1081,13 @@
       "old": "460fea8fce6e",
       "new": "d67ac367532a",
       "reason": "The parser reads a synthetic mark from a source line above the rows, and the result and the export carry the mark only when it is present. No beat or metric step changed. The paper-scale rerun of 2026-12-24, on the tree with this file, holds 233 / 239."
+    },
+    {
+      "date": "2026-12-24",
+      "file": "oxydex-dsp.js",
+      "old": "d7940b5b073f",
+      "new": "6ed8636830e1",
+      "reason": "INTEGRATOR-COMPARATORS A4: the night object and the export carry the asleep or awake runs in a new key, sleepWake. No existing field changes. The paper-scale rerun of 2026-12-24 on the synthetic cohort holds 233 / 239."
     }
   ],
   "measuredAt": "2026-12-24T15:37:45.656Z",
