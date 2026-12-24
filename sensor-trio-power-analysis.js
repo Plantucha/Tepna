@@ -631,8 +631,90 @@
   let seq = 1;
   let CANCEL = false;
   let _progHook = null;
-  function bootPool(K) {
+  /* A block gets two tries. After that it is LOST: the run counts it and does not say "done". */
+  const JOB_TRIES = 2;
+  let _hb = null;
+  function workerErr(e) {
+    return 'worker error: ' + ((e && e.message) || 'unknown');
+  }
+  /* Stops each worker of the pool and answers each job that waits. Cancel and a new boot use it. */
+  function stopPool() {
+    pool.forEach((r) => {
+      r.ready = false;
+      try {
+        r.w.terminate();
+      } catch {}
+    });
     pool = [];
+    const waits = Array.from(pend.values());
+    pend.clear();
+    waits.forEach((p) => p({ error: 'cancelled' }));
+  }
+  /* Gives the jobs to the ready workers. A worker takes a job only when one exists, so a job that
+     comes back is always read again: the index moves only when a job leaves the list. The stage
+     ends when no job is in a worker and none can start. `exec(rec, job, cb)` answers one time. */
+  function runLanes(recs, jobs, exec, onDone, cancelled, onEnd) {
+    let qi = 0,
+      flying = 0,
+      ended = false;
+    const lost = [];
+    function pump() {
+      for (const rec of recs) {
+        if (cancelled()) break;
+        if (rec.busy || !rec.ready || qi >= jobs.length) continue;
+        const j = jobs[qi++];
+        rec.busy = true;
+        flying++;
+        exec(rec, j, (r) => {
+          rec.busy = false;
+          flying--;
+          if (!cancelled()) {
+            if (!r || r.error) {
+              j.tries = (j.tries || 0) + 1; // absence-ok: a count of tries starts at a legal zero
+              if (j.tries < JOB_TRIES) jobs.push(j);
+              else lost.push({ key: j.key, error: String((r && r.error) || 'no result') });
+            } else onDone(j, r);
+          }
+          pump();
+        });
+      }
+      if (!flying && !ended) {
+        ended = true;
+        onEnd(lost);
+      }
+    }
+    pump();
+  }
+  /* The blocks of this run that did not finish, or null for a full run. `trialsNotRun` gives the
+     short count for each cell, so a reader sees which numbers stand on fewer trials. */
+  function shortRun(jobs, done, lost, recs) {
+    const seen = {},
+      cells = {};
+    let total = 0,
+      missing = 0;
+    for (const j of jobs) {
+      if (seen[j.key]) continue;
+      seen[j.key] = 1;
+      total++;
+      if (done[j.key]) continue;
+      missing++;
+      const cell = j.kind === 'rho' ? 'rho ' + j.rho : j.kind + ' ' + j.regime + ' ' + (j.kind === 'dur' ? j.winSec + ' s' : 'N=' + j.N);
+      cells[cell] = (cells[cell] || 0) + j.count; // absence-ok: a tally of trials starts at a legal zero
+    }
+    if (!missing) return null;
+    const dead = recs.find((r) => r.err);
+    const first = lost.length ? lost[0].error : dead ? dead.err : 'no worker took the job';
+    return { blocksLost: missing, blocksTotal: total, triedOut: lost.length, first: first, trialsNotRun: cells };
+  }
+  /* A run that threw must not keep the lock, the disabled Run button or the Cancel button. */
+  function abortRun() {
+    clearInterval(_hb);
+    lockRelease();
+    if ($('runBtn')) $('runBtn').disabled = false;
+    if ($('cancel')) $('cancel').style.display = 'none';
+  }
+  function bootPool(K) {
+    stopPool();
     const readies = [];
     for (let i = 0; i < K; i++) {
       (function () {
@@ -642,7 +724,7 @@
         } catch {
           return;
         }
-        const rec = { w: w, ready: false, _res: null };
+        const rec = { w: w, ready: false, busy: false, err: null, cur: null, _res: null };
         pool.push(rec);
         readies.push(
           new Promise((res) => {
@@ -671,10 +753,18 @@
             }
           }
         };
-        w.onerror = () => {
+        // a worker that fails takes no more jobs, and the job it held ends at once with the cause
+        w.onerror = (e) => {
+          rec.ready = false;
+          rec.err = workerErr(e);
           if (rec._res) {
             rec._res();
             rec._res = null;
+          }
+          const p = rec.cur != null ? pend.get(rec.cur) : null;
+          if (p) {
+            pend.delete(rec.cur);
+            p({ error: rec.err });
           }
         };
         w.postMessage({ type: 'init' });
@@ -686,6 +776,7 @@
     return new Promise((resolve) => {
       const id = seq++;
       pend.set(id, resolve);
+      rec.cur = id;
       rec.w.postMessage(Object.assign({ type: 'job', reqId: id, ar1: CFG.ar1, winSec: CFG.winSec }, job));
       setTimeout(() => {
         if (pend.has(id)) {
@@ -772,7 +863,7 @@
       return;
     }
     lockBeat();
-    const _hb = setInterval(lockBeat, 2000);
+    _hb = setInterval(lockBeat, 2000);
     $('runBtn').disabled = true;
     CANCEL = false;
     if ($('cancel')) {
@@ -801,7 +892,7 @@
     } else {
       const whyCpu = typeof TrioGPU !== 'undefined' ? ' (CPU fallback — ' + TrioGPU.why + ')' : '';
       setStatus('run', 'booting ' + K + '× worker realms…' + whyCpu);
-      if (!pool.length) await bootPool(K);
+      if (!pool.some((r) => r.ready)) await bootPool(K);
       rdy = pool.filter((r) => r.ready);
     }
     // 'h1|' = streaming-histogram accumulator format v1. Bumping this token invalidates any
@@ -864,6 +955,7 @@
 
     // ── GPU lane: one dispatch per cell, filling the SAME accumulators the pool fills,
     //    so finalize/render/CSV below are shared verbatim between the two lanes.
+    let lost = [];
     if (GPU_OK) {
       let dw = 0;
       const bump = (w) => {
@@ -956,49 +1048,46 @@
         return;
       }
 
-      let qi = 0,
-        lastCk = doneWork;
-      async function lane(rec) {
-        while (!CANCEL) {
-          const j = jobs[qi++];
-          if (!j) return;
-          const r = await runJob(rec, j);
-          if (r.error) {
-            jobs.push(j);
-            continue;
-          } // requeue a timed-out block
-          if (j.kind === 'cell' || j.kind === 'dur') {
-            const a = j.kind === 'dur' ? durAcc[j.regime][j.durIdx] : acc[j.regime][j.N];
-            for (const k of DKEYS) {
-              const src = r.med[k]; // worker blocks are BLK-bounded, so this stays small
-              for (let i = 0; i < src.length; i++) foldMedian(a, k, src[i]);
-              a.negCount[k] += r.negCount[k];
-              a.negTot[k] += r.negTot[k];
-              a.medFrom[k] += r.medFrom[k];
-              a.medN[k] += r.medN[k];
-              a.medThin[k] += r.medThin[k];
-              a.medNone[k] += r.medNone[k];
-            }
-          } else {
-            rhoAcc[j.rho].neg += r.neg;
-            rhoAcc[j.rho].M += r.count;
+      let lastCk = doneWork;
+      const fold = (j, r) => {
+        if (j.kind === 'cell' || j.kind === 'dur') {
+          const a = j.kind === 'dur' ? durAcc[j.regime][j.durIdx] : acc[j.regime][j.N];
+          for (const k of DKEYS) {
+            const src = r.med[k]; // worker blocks are BLK-bounded, so this stays small
+            for (let i = 0; i < src.length; i++) foldMedian(a, k, src[i]);
+            a.negCount[k] += r.negCount[k];
+            a.negTot[k] += r.negTot[k];
+            a.medFrom[k] += r.medFrom[k];
+            a.medN[k] += r.medN[k];
+            a.medThin[k] += r.medThin[k];
+            a.medNone[k] += r.medNone[k];
           }
-          done[j.key] = 1;
-          doneWork += j.work;
-          const el = (performance.now() - t0) / 1000,
-            rate = doneWork / el;
-          setStatus(
-            'run',
-            Math.round((100 * doneWork) / totalWork) + '% · ' + rdy.length + '× workers · ' + (rate / 1000).toFixed(0) + 'k win/s · ETA ' + fmtETA((totalWork - doneWork) / (rate || 1))
-          );
-          if (doneWork - lastCk > totalWork / 30) {
-            lastCk = doneWork;
-            ckptSave({ sig: sig, trials: CFG.trials, winSec: CFG.winSec, acc: acc, rhoAcc: rhoAcc, durAcc: durAcc, done: done, savedAt: Date.now() });
-            await new Promise((r) => setTimeout(r, 0));
-          }
+        } else {
+          rhoAcc[j.rho].neg += r.neg;
+          rhoAcc[j.rho].M += r.count;
         }
-      }
-      await Promise.all(rdy.map(lane));
+        done[j.key] = 1;
+        doneWork += j.work;
+        const el = (performance.now() - t0) / 1000,
+          rate = doneWork / el;
+        setStatus('run', Math.round((100 * doneWork) / totalWork) + '% · ' + rdy.length + '× workers · ' + (rate / 1000).toFixed(0) + 'k win/s · ETA ' + fmtETA((totalWork - doneWork) / (rate || 1)));
+        if (doneWork - lastCk > totalWork / 30) {
+          lastCk = doneWork;
+          ckptSave({ sig: sig, trials: CFG.trials, winSec: CFG.winSec, acc: acc, rhoAcc: rhoAcc, durAcc: durAcc, done: done, savedAt: Date.now() });
+        }
+      };
+      lost = await new Promise((res) =>
+        runLanes(
+          rdy,
+          jobs,
+          (rec, j, cb) => {
+            runJob(rec, j).then(cb);
+          },
+          fold,
+          () => CANCEL,
+          res
+        )
+      );
     } // ── end CPU-pool lane (the GPU lane above filled the same accumulators)
 
     clearInterval(_hb);
@@ -1010,7 +1099,11 @@
       if ($('cancel')) $('cancel').style.display = 'none';
       return;
     }
-    await ckptClear();
+    /* A run with a block that did not finish is not "done": the checkpoint stays, so a later run
+       can bring the rest, and the status and the export give the count. */
+    const short = shortRun(jobs, done, lost, rdy);
+    if (short) await ckptSave({ sig: sig, trials: CFG.trials, winSec: CFG.winSec, acc: acc, rhoAcc: rhoAcc, durAcc: durAcc, done: done, savedAt: Date.now() });
+    else await ckptClear();
 
     // finalize cells → the {regime,rho,target,dev:{k:{N:{…}}}} shape render() expects
     const tgtD = regimeTargets('dynamic'),
@@ -1029,12 +1122,16 @@
         rest.dev[k][N] = fR[k];
       }
     }
-    const rhoS = {};
+    const rhoS = {},
+      rhoReason = {};
     for (const rho of RHO_GRID) {
       const a = rhoAcc[rho];
-      const p = a.M ? a.neg / a.M : 0;
+      /* ∅ A row with no trial has no probability: null and a reason, never a 0 that reads as
+         "no negative variance in M trials". */
+      const p = a.M ? a.neg / a.M : null;
+      if (p == null) rhoReason[rho] = 'no-trial-ran';
       rhoS[rho] = {};
-      for (const N of N_GRID) rhoS[rho][N] = 1 - Math.pow(1 - p, N);
+      for (const N of N_GRID) rhoS[rho][N] = p == null ? null : 1 - Math.pow(1 - p, N);
     }
     // window-DURATION sweep → CI half-width vs window minutes (N=1) + min-minutes
     const durSweep = { gridSec: DUR_GRID, dynamic: { dev: {} }, resting: { dev: {} } };
@@ -1070,12 +1167,33 @@
     }
     assembleResult(dyn, rest, rhoS, real);
     RESULT.duration = durSweep;
+    RESULT.shortRun = short;
+    RESULT.rhoReason = rhoReason;
     RESULT.minMinutes = minMin;
     render();
     const secs = (performance.now() - t0) / 1000;
     persistRate(secs);
     const lane = GPU_OK ? 'WebGPU' : rdy.length + '× workers';
-    setStatus('done', 'done · ' + CFG.trials + ' trials/cell · win ' + CFG.winSec + 's · ' + lane + ' · ' + secs.toFixed(0) + 's · real N_windows=' + real.filter((w) => !w.skip).length);
+    if (short) {
+      const shortBy = Math.max.apply(null, Object.values(short.trialsNotRun));
+      const nShort = Object.keys(short.trialsNotRun).length;
+      setStatus(
+        'idle',
+        'stopped early · ' +
+          short.blocksLost +
+          ' of ' +
+          short.blocksTotal +
+          ' block(s) did not finish — first: ' +
+          short.first +
+          ' · ' +
+          nShort +
+          ' cell(s) short, by at most ' +
+          shortBy +
+          ' of ' +
+          CFG.trials +
+          ' trials · checkpoint kept (a reload in 20 min brings the rest)'
+      );
+    } else setStatus('done', 'done · ' + CFG.trials + ' trials/cell · win ' + CFG.winSec + 's · ' + lane + ' · ' + secs.toFixed(0) + 's · real N_windows=' + real.filter((w) => !w.skip).length);
     ['dlFig1', 'dlFig2', 'dlFig3', 'dlStats', 'dlCsv'].forEach((id) => {
       const e = $(id);
       if (e) e.disabled = false;
@@ -1098,7 +1216,11 @@
       if ($('trials')) $('trials').value = ck.trials;
       if ($('winSec')) $('winSec').value = ck.winSec;
       setStatus('run', 'resuming previous run…');
-      run(ck);
+      run(ck).catch((e) => {
+        console.error(e);
+        abortRun();
+        setStatus('idle', 'error: ' + e.message);
+      });
     } catch {}
   };
   function minNTable(sweep) {
@@ -1568,6 +1690,7 @@
       let st = false;
       for (const N of N_GRID) {
         const v = grid[rho][N];
+        if (v == null) continue; // ∅ a row with no trial has no point
         const px = sxLog(N, P, w),
           py = sy(v, y0, y1, P, h);
         st ? x.lineTo(px, py) : x.moveTo(px, py);
@@ -1576,6 +1699,7 @@
       x.stroke();
       for (const N of N_GRID) {
         const v = grid[rho][N];
+        if (v == null) continue; // ∅ a row with no trial has no point
         x.fillStyle = col;
         x.beginPath();
         x.arc(sxLog(N, P, w), sy(v, y0, y1, P, h), 2.5, 0, 7);
@@ -2324,12 +2448,14 @@
     $('runBtn').addEventListener('click', () =>
       run().catch((e) => {
         console.error(e);
+        abortRun();
         setStatus('idle', 'error: ' + e.message);
       })
     );
     if ($('cancel'))
       $('cancel').addEventListener('click', () => {
         CANCEL = true;
+        stopPool();
         setStatus('idle', 'cancelling…');
       });
     if ($('trials')) $('trials').addEventListener('input', updEta);
