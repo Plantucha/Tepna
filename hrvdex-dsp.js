@@ -478,6 +478,8 @@
           r[k] = null;
         });
       }
+      // The mark that a merge reads: this build read the row, and its score is the vendor's. Null is not known.
+      r._vendorRead = r._upNode == null && r._hrv != null ? true : null;
       r._cv = numOrNull(r['CV']);
       // A generated row says so itself. A file with no such column does not state the opposite: null.
       r._synthetic = /^true$/i.test(String(r['Synthetic'] || '').trim()) ? true : null;
@@ -585,7 +587,7 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic', '_vendorRead'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -678,7 +680,11 @@
      Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
      the key, so a new import of that log would keep the old row and add its twin. Thus a PulseDex row
      takes the place of a stored row that names no node and holds the same measured values. The two can
-     also come in the other order: then the PulseDex row stays, and the row with no node is the duplicate. */
+     also come in the other order: then the PulseDex row stays, and the row with no node is the duplicate.
+     A vendor row with the mark `_vendorRead` is not such an old row, so its score is real. It and a node row
+     both stay, in each order and in a later import (row
+     2026-12-23-a-pulsedex-import-can-replace-a-real-vendor-row). A row stored before the mark keeps the old
+     rule, because nothing in it shows its source. */
   function _hrvMergeRows(rows, add) {
     const groups = new Map();
     const groupOf = (r) => {
@@ -693,14 +699,17 @@
       const enough = _hrvTwinEvidence(r);
       const sig = _hrvSig(r);
       const from = _hrvSource(r);
+      /* A marked vendor row is no old PulseDex row, so a row of a known node is not its duplicate. */
+      const bothStay = (x) => (r._vendorRead === true && x._upNode != null) || (x._vendorRead === true && r._upNode != null);
       const isDup = (x) => {
+        if (bothStay(x)) return false;
         if (enough && r._upNode == null && x._upNode === 'PulseDex') return true;
         if (_hrvSig(x) !== sig) return false;
         const other = _hrvSource(x);
         return enough || from == null || other == null || from === other;
       };
       if (enough && r._upNode === 'PulseDex') {
-        const old = group.find((x) => x._upNode == null);
+        const old = group.find((x) => x._upNode == null && !bothStay(x));
         if (old) {
           group.splice(group.indexOf(old), 1);
           const at = rows.indexOf(old);
@@ -713,7 +722,10 @@
           return;
         }
       }
-      if (group.some(isDup)) {
+      const twin = group.find(isDup);
+      if (twin) {
+        // The vendor file shows again that a row stored before the mark holds the vendor's own score.
+        if (r._vendorRead === true && twin._hrv === r._hrv && _hrvSig(twin) === sig) twin._vendorRead = true;
         out.dup++;
         return;
       }

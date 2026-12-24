@@ -77468,23 +77468,52 @@
       T.eq('a vendor row with one shared value keeps its score', merged(welltory(',,,41'), pulse(',,,41')), BOTH);
       T.eq('…and with two', merged(welltory(',,52,41'), pulse(',,52,41')), BOTH);
       T.eq('…and it is added when it comes second', merged(pulse(',,,41'), welltory(',,,41')), BOTH2);
-      T.eq('three shared values show a twin', merged(welltory('58,,52,41'), pulse('58,,52,41')), '[0,0,1,[["PulseDex",null,null]]]');
-      T.eq('…in the other order too', merged(pulse('58,,52,41'), welltory('58,,52,41')), '[0,1,0,[["PulseDex",null,null]]]');
-      T.eq('…and with a stress in the vendor row', merged(parse(HEAD + PROW), [old()]), '[0,1,0,[["PulseDex",null,null]]]');
-      T.eq('a twin with no rMSSD is a twin', merged(welltory('58,1034,52,'), pulse('58,1034,52,')), '[0,0,1,[["PulseDex",null,null]]]');
+      /* A vendor row stored before the mark `_vendorRead` can be an old PulseDex row, so the old rule stays for it. */
+      var unmarked = function (cells) {
+        return welltory(cells).map((r) => Object.assign(r, { _vendorRead: null }));
+      };
+      var FULL = '58,1034,52,41',
+        PAIR = '[[null,70,null],["PulseDex",null,null]]',
+        ONE = '[["PulseDex",null,null]]';
+      T.eq('three shared values show a twin', merged(unmarked('58,,52,41'), pulse('58,,52,41')), '[0,0,1,' + ONE + ']');
+      T.eq('…in the other order too', merged(pulse('58,,52,41'), unmarked('58,,52,41')), '[0,1,0,' + ONE + ']');
+      T.eq('…and with a stress in the vendor row', merged(parse(HEAD + PROW), [old()]), '[0,1,0,' + ONE + ']');
+      T.eq('a twin with no rMSSD is a twin', merged(unmarked('58,1034,52,'), pulse('58,1034,52,')), '[0,0,1,' + ONE + ']');
+      T.eq('a log that holds its row twice replaces one time', merged(unmarked(FULL), pulse(FULL).concat(pulse(FULL))), '[0,1,1,' + ONE + ']');
       T.eq('a short vendor file imported again adds nothing', merged(welltory(',,,41'), welltory(',,,41')), '[0,1,0,[[null,70,null]]]');
-      T.eq('a short PulseDex log imported again adds nothing', merged(pulse(',,,41'), pulse(',,,41')), '[0,1,0,[["PulseDex",null,null]]]');
+      T.eq('a short PulseDex log imported again adds nothing', merged(pulse(',,,41'), pulse(',,,41')), '[0,1,0,' + ONE + ']');
       var unnamed = function (r) {
         return [B._rowFromSeed(Object.assign(B._seedFromRow(r), { _upNode: null, _upReason: null }))];
       };
       T.eq('a short stored row that names no source is not doubled', merged(unnamed(pulse(',,,41')[0]), pulse(',,,41')), '[0,1,0,[[null,null,null]]]');
-      T.eq('…nor in the other order', merged(pulse(',,,41'), unnamed(pulse(',,,41')[0])), '[0,1,0,[["PulseDex",null,null]]]');
-      T.eq('a pair in one import gives one row', merged([], welltory('58,1034,52,41').concat(pulse('58,1034,52,41'))), '[1,0,1,[["PulseDex",null,null]]]');
-      T.eq('…in the other order too', merged([], pulse('58,1034,52,41').concat(welltory('58,1034,52,41'))), '[1,1,0,[["PulseDex",null,null]]]');
-      var ecg = [Object.assign(welltory('58,1034,52,41')[0], { _upNode: 'ECGDex', _hrv: null, _stress: 9 })];
-      T.eq('a row of another node takes no vendor row away (control)', merged(ecg.slice(), welltory('58,1034,52,41')), '[1,0,0,[["ECGDex",null,9],[null,70,null]]]');
-      T.eq('…and is not a twin when it comes second (control)', merged(welltory('58,1034,52,41'), ecg), '[1,0,0,[[null,70,null],["ECGDex",null,9]]]');
-      T.eq('a log that holds its row twice replaces one time', merged(welltory('58,1034,52,41'), pulse('58,1034,52,41').concat(pulse('58,1034,52,41'))), '[0,1,1,[["PulseDex",null,null]]]');
+      T.eq('…nor in the other order', merged(pulse(',,,41'), unnamed(pulse(',,,41')[0])), '[0,1,0,' + ONE + ']');
+
+      /* The mark: a vendor row that this build read keeps its score beside each node row (row
+         2026-12-23-a-pulsedex-import-can-replace-a-real-vendor-row). */
+      var viaStore = function (list) {
+        return list.map((r) => B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r)))));
+      };
+      T.eq(
+        'the mark: a scored vendor row has it, and a PulseDex row and a row with no score do not',
+        JSON.stringify([welltory(FULL)[0]._vendorRead, pulse(FULL)[0]._vendorRead, short(FULL, '', ',')[0]._vendorRead]),
+        '[true,null,null]'
+      );
+      T.eq('a pair in one import keeps the vendor score', merged([], welltory(FULL).concat(pulse(FULL))), '[2,0,0,' + PAIR + ']');
+      T.eq('…in the other order too', merged([], pulse(FULL).concat(welltory(FULL))), '[2,0,0,[["PulseDex",null,null],[null,70,null]]]');
+      T.eq('…and when the log comes after the store', merged(viaStore(welltory(FULL)), pulse(FULL)), '[1,0,0,' + PAIR + ']');
+      T.eq('…and when the vendor file comes after the store', merged(viaStore(pulse(FULL)), welltory(FULL)), '[1,0,0,[["PulseDex",null,null],[null,70,null]]]');
+      var both = viaStore(welltory(FULL).concat(pulse(FULL)));
+      T.eq('a later import of the log alone changes nothing', merged(both.slice(), pulse(FULL)), '[0,1,0,' + PAIR + ']');
+      T.eq('…nor does an import of the two files', merged(both.slice(), welltory(FULL).concat(pulse(FULL))), '[0,2,0,' + PAIR + ']');
+      T.eq('the vendor file gives the mark to its row in an old store', merged(unmarked(FULL), welltory(FULL).concat(pulse(FULL))), '[1,1,0,' + PAIR + ']');
+      var otherScore = unmarked(FULL);
+      otherScore[0]._hrv = 71;
+      B._hrvMergeRows(otherScore, welltory(FULL));
+      T.eq('…and gives none to a stored row with another score', otherScore[0]._vendorRead, null);
+      T.eq('a vendor row with no score is still a twin', merged(short(FULL, '', ','), pulse(FULL)), '[0,0,1,' + ONE + ']');
+      var ecg = [Object.assign(unmarked(FULL)[0], { _upNode: 'ECGDex', _hrv: null, _stress: 9 })];
+      T.eq('a row of another node takes no vendor row away (control)', merged(ecg.slice(), unmarked(FULL)), '[1,0,0,[["ECGDex",null,9],[null,70,null]]]');
+      T.eq('…and is not a twin when it comes second (control)', merged(unmarked(FULL), ecg), '[1,0,0,[[null,70,null],["ECGDex",null,9]]]');
 
       /* #20370 S2: the export writes the tier of the registry beside the vendor scores. */
       if (R && R.REGISTRY && typeof B.hrvBuildNodeExport === 'function') {
@@ -148677,7 +148706,7 @@
       T.ok('commitRows wipes first only on {replace}', /if\s*\(opts\.replace\)\s*\{?\s*allRows\s*=\s*\[\]/.test(s));
       T.ok('…and the same wipe resets the drop-count accumulator, so a count never outlives its population', /if\s*\(opts\.replace\)\s*\{\s*allRows\s*=\s*\[\];\s*droppedAcc\s*=\s*\{/.test(s));
       T.ok('…and the column census with it', /if\s*\(opts\.replace\)\s*\{[^{}]*\{[^{}]*\};\s*columnsAcc\s*=\s*\{ files: 0, columns: \{\} \}/.test(s));
-      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /_hrvSig\(x\) !== sig/.test(s) && /group\.some\(isDup\)/.test(s));
+      T.ok('commitRows dedups against existing rows by _hrvSig', /= _hrvMergeRows\(allRows, newRows\);/.test(s) && /_hrvSig\(x\) !== sig/.test(s) && /group\.find\(isDup\)/.test(s));
       T.ok('commitRows sorts the merged table by floating tMs', /allRows\.sort\(\(a,\s*b\)\s*=>\s*a\._tMs\s*-\s*b\._tMs\)/.test(s));
       T.ok('commitRows mirrors to localStorage (persistHRVRows)', /persistHRVRows\(\)/.test(s));
 
