@@ -3798,6 +3798,85 @@
       /* A1 :117, A4 :201 and A5 :69 are not pinned: no input reaches them (an epoch-0 stamp the adapters
          refuse; a File always carries `size`; `route` reports `unknown` whenever nothing wins). */
     });
+    group('Data Unifier emit — a click with no export says which of its causes it has', 'data-unifier-app · signal-orchestrate · §∅ · absence · known-answer', function (T) {
+      var src = (env.sources || {})['data-unifier-app.js'] || '',
+        SO = env.SignalOrchestrate,
+        OX = env.OxyDex || env.OxyDSP || env.OXYDSP,
+        SA = env.SignalAdapters;
+      if (src.length < 1000 || !SO || typeof SO.exportRefusal !== 'function') {
+        T.skip('data-unifier-app.js and SignalOrchestrate.exportRefusal readable', 'not loaded in this lane');
+        return;
+      }
+      var body = _appSlice(T, src, 'emitOutcome');
+      var click = function (emit, why, down) {
+        return new Function('window', 'emitNodeExport', '_emitNote', '_hostFail', body + 'return emitOutcome;')(
+          {
+            SignalOrchestrate: {
+              exportRefusal: function () {
+                return why;
+              }
+            }
+          },
+          emit,
+          function () {
+            return 'the summary';
+          },
+          down || {}
+        )({ signalType: 'spo2' });
+      };
+      var gives = function (v) {
+        return function () {
+          return v;
+        };
+      };
+      var stops = function () {
+        throw new Error('Too few beats');
+      };
+      var doc = { schema: {} };
+      var good = click(gives(doc), null);
+      T.ok('CONTROL · an export reaches the download with its summary', good.exp === doc && good.note === 'the summary · drop into Integrator', good.note);
+      var said = click(gives(null), { reason: 'cadence-too-coarse', detail: 'one reading each 5 s' });
+      T.eq('a refusal by the node prints its own words', said.note, 'no export: the spo2 analysis refused this file: one reading each 5 s');
+      T.eq('…and no download', said.exp, null);
+      T.eq('a refusal with no detail prints its reason', click(gives(null), { reason: 'no-rows', detail: null }).note, 'no export: the spo2 analysis refused this file: no-rows');
+      var object = click(gives({ refused: true, reason: 'frame-not-usable' }), null);
+      T.ok('a refusal object from the emitter never reaches the download', object.exp === null && / refused this file: frame-not-usable$/.test(object.note), object.note);
+      T.eq('∅ no export and no reason: the card says so and names no cause', click(gives(null), null).note, 'no export: the spo2 analysis read this file and gave no result and no reason');
+      var threw = click(stops, null);
+      T.ok('an analysis that stops prints its message, and the click is not silent', threw.exp === null && threw.note === 'no export: the spo2 analysis stopped: Too few beats', threw.note);
+      T.eq('a host that did not boot stays the named cause', click(stops, null, { spo2: 'SyntaxError' }).note, 'no export: the spo2 parser host did not boot: SyntaxError');
+      T.eq('the page no longer says that a type has no emitter', src.indexOf('has no emitter on this page'), -1);
+      T.ok('the click handler prints the sentence', src.indexOf('var out = emitOutcome(res.frame);') > 0 && src.indexOf('      if (note) note.textContent = out.note;') > 0);
+
+      /* The same on the real modules: a made-up oximeter file, one reading each `step` seconds for an hour. */
+      if (!OX || typeof OX.computeRefusal !== 'function' || !SA || typeof OX.parseCSV !== 'function') {
+        T.skip('OxyDex and the adapters readable', 'not loaded in this lane');
+        return;
+      }
+      var host = { OxyDex: OX };
+      var oxy = SA.list().filter(function (x) {
+        return x.id === 'oxydex-spo2';
+      })[0];
+      var frameOf = function (step) {
+        var L = ['Time,Oxygen Level,Pulse Rate,Motion'],
+          z = function (v) {
+            return (v < 10 ? '0' : '') + v;
+          };
+        for (var t = 0; t < 3600; t += step) L.push('23:' + z(Math.floor(t / 60)) + ':' + z(t % 60) + ' 02/01/2026,' + (95 + (t % 3)) + ',' + (60 + (t % 5)) + ',0');
+        return SA.runAdapter(oxy, L.join('\n'), { files: ['O2Ring_20260102230000.csv'], parseCSV: OX.parseCSV });
+      };
+      var fine = frameOf(1),
+        coarse = frameOf(5);
+      T.ok('PRECONDITION · both frames are usable', fine.usable === true && coarse.usable === true, [fine.reason, coarse.reason].join());
+      T.eq('PRECONDITION · the emitter gives null for the coarse file', SO.emitNodeExport(coarse, host), null);
+      var named = SO.exportRefusal(coarse, host);
+      T.ok('the coarse file has its reason by name', !!named && named.reason === 'cadence-too-coarse' && /one reading each 5 s/.test(named.detail), JSON.stringify(named));
+      T.eq('CONTROL · the 1 s file has no refusal', SO.exportRefusal(fine, host), null);
+      T.eq('a host with no computeRefusal gives no reason', SO.exportRefusal(coarse, { OxyDex: {} }), null);
+      T.eq('a frame that the adapter refused keeps the reason of the adapter', SO.exportRefusal({ usable: false, reason: 'no rows', signalType: 'spo2' }, host).reason, 'no rows');
+      T.eq('a node that names no refusal gives null', SO.exportRefusal({ usable: true, signalType: 'ecg' }, host), null);
+    });
+
     /* ══ DU-1 — Tern batch 88 L1, L2, L3 and batch 157 S4 (Kestrel #12347) ══════════════════════
        The Data Unifier card is the only reader of a routed frame that a person sees before the
        export, and four of its rows stated a fact the frame does not carry. */
