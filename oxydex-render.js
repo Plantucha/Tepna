@@ -2574,7 +2574,7 @@ function renderSmartSummary(n) {
     html += '<div class="proj-main"><div class="proj-value proj-val-' + _vc + '">' + _v.vo2est + '</div><div class="proj-unit">ml/kg/min</div></div>';
     html += _vo2RangeHtml(_v);
     html += '<div class="ss-kpi-grid">';
-    var _hrRestSrc = UP.hrRestOverride && UP.hrRestOverride > 30 ? 'manual' : 'p5';
+    var _hrRestSrc = _vo2RestIsEntry(UP) ? 'manual' : 'p5';
     html += ssKPI('HR Rest', '<span class="cv-neutral">' + _v.hrRest + ' bpm</span>', 'neutral', _hrRestSrc);
     html += ssKPI('HR Max', '<span class="cv-neutral">' + _v.hrMax + ' bpm</span>', 'neutral', _v.hrMaxSource || 'Tanaka');
     if (_v.vo2Conf != null) html += ssKPI('Confidence', '<span class="cv-' + _vc + '">' + _v.vo2Conf + '%</span>', _vc);
@@ -2599,6 +2599,16 @@ function _vo2RangeHtml(v) {
   var see = typeof v.see === 'number' && isFinite(v.see) ? '(±' + v.see + ' SEE)' : '(SEE not reported)';
   return '<div class="proj-range">Range: ' + v.vo2Low + ' – ' + v.vo2High + ' ml/kg/min ' + see + '</div>';
 }
+/* The VO₂max card names the source of its resting rate. `computeVO2maxEstimate` (oxydex-dsp.js) uses
+   the entry only when it is above 30 and below 100, and else the 5th percentile of the night. This is
+   that same rule, so the card cannot name an entry that the estimate did not use. Before, the card
+   read only "above 30", and an entry of 120 printed "manual" beside the night's rate (residue
+   2026-12-23-oxydex-names-a-night-rate-as-a-manual-entry-at-100-or-more). */
+function _vo2RestIsEntry(up) {
+  var e = up && up.hrRestOverride;
+  return !!(e && e > 30 && e < 100);
+}
+
 function ssKPI(label, valHtml, cls, sublabel) {
   return (
     '<div class="ss-kpi ' +
@@ -3039,7 +3049,7 @@ function renderProjectionCards(n) {
     /* MSX-29 (Tern #17050) — the base and the two adjustments are terms of the vo2est formula, so
        each row carries the vo2est grade. That grade is heuristic, the lowest rung, so no input of a
        term (rmssd experimental, dfaAlpha1 emerging) can grade the term lower. */
-    var hrRestSrc = UP.hrRestOverride && UP.hrRestOverride > 30 ? 'manual entry' : 'nocturnal p5';
+    var hrRestSrc = _vo2RestIsEntry(UP) ? 'manual entry' : 'nocturnal p5';
     html += '<div class="proj-factor"><span>' + _oxyBadgeById('hrRest') + 'HR Rest (' + hrRestSrc + ')</span><span class="pf-val">' + v.hrRest + ' bpm</span></div>';
     html += '<div class="proj-factor"><span>' + _oxyBadgeById('hrMaxKpi') + 'HR Max (' + (v.hrMaxSource || 'Tanaka') + ')</span><span class="pf-val">' + v.hrMax + ' bpm</span></div>';
     if (v.hrMax && v.hrRest)
