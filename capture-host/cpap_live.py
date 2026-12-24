@@ -330,6 +330,10 @@ def journal_rows(text):
             # it belongs to — and guessing one would fabricate therapy time
         if parts[7].strip().lower() in ("false", "0"):
             continue  # the poll never reached the machine: it witnessed no state at all
+        if not parts[8].strip():
+            # Reached, and the state did not come back as a word this box knows. That is the same
+            # absence as the row above: read as a state, it would end a therapy that still runs.
+            continue
         rows.append((ms, parts[8].strip()))
     rows.sort()
     return rows

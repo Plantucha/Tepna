@@ -16419,7 +16419,10 @@ def _note_cpap_unreachable(exc):
     st["last_unreachable_msg"] = msg[:200] or None
     # THE KIND, not just the class — the discrimination `last_unreachable_class` cannot make, because
     # every AS11 protocol failure is one `As11Error` (see `as11_pull.KEY_REJECTED`).
-    kind = as11_pull.fault_kind(exc)
+    #
+    # ⚠️ THE KIND IS THAT OF THE LAST POLL, while the streak counts every poll that gave no state. In a mix
+    # of refused reads and silent polls the watchdog therefore follows the newest one.
+    kind = bluez_wedge.READ_REFUSED_FAULT if isinstance(exc, CpapReadRefused) else as11_pull.fault_kind(exc)
     st["fault_kind"] = kind
     # ⚠️ `reachable` STAYS FALSE, DELIBERATELY, and this is the one judgement call in the fix. A key
     # rejection means the device ANSWERED — so "unreachable" is the wrong word for it — but `reachable`
@@ -16427,7 +16430,7 @@ def _note_cpap_unreachable(exc):
     # therapy reading". Flipping it would publish a present tense we cannot source: we know the machine
     # is there, and nothing about whether therapy is running. So the answer is a SECOND field for the
     # second question, not a reused one for both — the same rule `_spool_st` follows one screen down.
-    st["device_answered"] = kind == as11_pull.KEY_REJECTED or None
+    st["device_answered"] = kind in (as11_pull.KEY_REJECTED, bluez_wedge.READ_REFUSED_FAULT) or None
     # RATE-LIMITED, because the poll is every 30 s and a persistent fault runs all night — 1320 polls
     # over those eleven hours, and a line per poll is not evidence, it is a reason to stop reading the
     # log. Logged on the FIRST failure, on any CHANGE of message (a fault becoming a different fault
@@ -16437,6 +16440,11 @@ def _note_cpap_unreachable(exc):
     if streak == 1 or msg != _CPAP_UNREACHABLE_MEMO.get("msg") or streak % 120 == 0:
         _CPAP_UNREACHABLE_MEMO["msg"] = msg
         log.warning("CPAP poll unreachable (%s, streak %d): %s", type(exc).__name__, streak, msg or "no message")
+
+
+class CpapReadRefused(Exception):
+    """The AS11 completed the key exchange and then gave no state. Never raised: `poll_cycle` turns that
+    read into an unreachable observation, and this class carries it to `_note_cpap_unreachable`."""
 
 
 def _publish_therapy_state(decision, _anchor):
@@ -16449,9 +16457,11 @@ def _publish_therapy_state(decision, _anchor):
     0.4 cmH₂O). And `cpap.state` reads "idle" throughout because that field belongs to the SD-HARVEST
     job, not the live stream. Two honest fields, both misread as one dishonest answer.
 
-    ⚠️ `therapy` is None, never False, while the detector cannot see the machine — the shadow poll
-    defers entirely during streaming, so "no reading" is the common case and must not render as
-    "not in therapy" (§2.6: a missing observation is visible, never a fabricated negative)."""
+    ⚠️ `therapy` is None, never False, for a poll that observed no state: the read was refused, or the
+    machine answered with no state word this box knows (§2.6: a missing observation is visible, never a
+    fabricated negative). The other two cases do not come through here. A connect that failed goes to
+    `_note_cpap_unreachable`, and a cycle skipped for the stream calls nothing, so `therapy` then keeps
+    the answer of the last poll and `detector_host_ms` gives its age."""
     import cpap_supervisor  # function-local: the module import lives inside _maybe_start_as11_shadow,
 
     # so a module-level reference here would NameError on the first poll — invisible until it fires.
@@ -16461,7 +16471,8 @@ def _publish_therapy_state(decision, _anchor):
     # "THERAPY" here would never match and would report every therapy session as standby.
     fg = ev.get("fg_state")
     st["fg_state"] = fg if fg is None else str(fg)
-    st["therapy"] = None if not ev.get("reachable") else (st["fg_state"] == cpap_supervisor.TherapyState.THERAPY.value)
+    # A read that failed has no state word either, so the word alone decides.
+    st["therapy"] = None if fg is None else st["fg_state"] == cpap_supervisor.TherapyState.THERAPY.value
     st["session"] = getattr(getattr(decision, "state", None), "name", None)
     st["detector_host_ms"] = getattr(decision, "host_ms", None)
     # A poll that RAN and ANSWERED. This is the only place `last_seen_ms` moves, and it is what
@@ -16482,6 +16493,11 @@ def _publish_therapy_state(decision, _anchor):
         # streak rule rather than a property of the memo, and a later change to either would silently
         # lose the first line of the next outage.
         _CPAP_UNREACHABLE_MEMO.pop("msg", None)
+    elif ev.get("reachable") is False:
+        # The poll connected, the key exchange completed and the state read failed. Without this branch
+        # `reachable` kept the True of the last good poll and the streak stayed 0, so a machine that
+        # refused every read all night looked healthy.
+        _note_cpap_unreachable(CpapReadRefused("answered the key exchange, gave no state"))
 
 
 # ── AS11 first-time pairing — the monitor's POST /api/cpap/pair (as11_pair.PairingSession) ──────────

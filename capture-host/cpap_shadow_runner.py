@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from cpap_detect import LEAK_REFUSED, extract_fields, extract_leak
+from cpap_detect import LEAK_REFUSED, extract_fields, extract_leak, raw_state
 from cpap_supervisor import Decision, Observation
 
 import as11_clock
@@ -138,6 +138,7 @@ async def poll_cycle(
                 mask_pressure=mask,
                 leak=leak,
                 leak_state=leak_state,
+                fg_raw=raw_state(get_result),
             )
         decision = supervisor.observe(obs)
 
@@ -202,6 +203,8 @@ async def run_shadow_loop(
     with_version = {} if version is None else {"version": version}
     while not should_stop():
         if is_capturing():
+            # No row and no `on_unreachable`: nothing was asked, so nothing failed.
+            _hold(supervisor, host_epoch)
             await sleep(poll_interval_s)
             continue
         try:
@@ -216,6 +219,7 @@ async def run_shadow_loop(
             # the LOG — but recorded in the journal, because "expected" is not "not worth knowing":
             # eleven consecutive hours of it is exactly what made 2026-08-29 unknowable.
             _write_unreachable(session_writer, host_epoch, e)
+            _hold(supervisor, host_epoch)
             _notify_unreachable(on_unreachable, e)
             await sleep(poll_interval_s)
             continue
@@ -230,6 +234,7 @@ async def run_shadow_loop(
             # keep polling. (CancelledError is a BaseException, so a clean shutdown still propagates.)
             log.warning("AS11 shadow poll failed (%s: %s) — skipping cycle", type(e).__name__, e)
             _write_unreachable(session_writer, host_epoch, e)
+            _hold(supervisor, host_epoch)
             _notify_unreachable(on_unreachable, e)
             await sleep(poll_interval_s)
             continue
@@ -240,6 +245,15 @@ async def run_shadow_loop(
         if on_cycle is not None:
             on_cycle(decision, anchor)
         await sleep(poll_interval_s)
+
+
+def _hold(supervisor, host_epoch) -> None:
+    """Tell the supervisor that this cycle saw NOTHING, so a Standby run does not span the gap.
+
+    The supervisor clears its Standby timer on an unreachable observation, and until 2026-12-24 a failed
+    connect and a cycle skipped for the stream never gave it one. Two Standby polls on the two sides of
+    a two-hour stream then read as two hours of Standby and closed the session."""
+    supervisor.observe(Observation(host_ms=int(host_epoch() * 1000), reachable=False))
 
 
 def _cancel_was_swallowed() -> bool:

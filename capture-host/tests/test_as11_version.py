@@ -282,7 +282,7 @@ def test_the_loop_hands_the_log_to_each_poll(version):
         R.run_shadow_loop(
             connect=None,
             creds=None,
-            supervisor=None,
+            supervisor=CPAPSessionSupervisor(),
             is_capturing=lambda: False,
             session_writer=Writer(),
             clock_writer=Writer(),

@@ -3335,7 +3335,7 @@ function cpapStatusLabel(c){
 // `^function NAME\(.*?\n` and runs them under node, so a multi-line body would be extracted
 // TRUNCATED and the test would evaluate a fragment. Kept on one line so the real shipped code is what
 // gets executed.
-function cpapFaultSentence(c){ const m = {'key-rejected': 'the machine answered but refused our pairing key — re-pair the AS11'}; return (c && m[c.fault_kind]) || ''; }
+function cpapFaultSentence(c){ const m = {'key-rejected': 'the machine answered but refused our pairing key — re-pair the AS11', 'read-refused': 'the machine answered but did not give its state — the pairing key is good'}; return (c && m[c.fault_kind]) || ''; }
 
 // CPAP harvest card. Hidden entirely unless the poller is enabled — an always-visible "—" invites the
 // reading that the harvest ran and found nothing, which is the exact failure this card exists to expose.
