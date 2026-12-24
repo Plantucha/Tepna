@@ -73754,6 +73754,48 @@
       }
     );
 
+    group('PCT-1 · the export of PulseDex names the refusal of its scores on a constant train', 'pulsedex-dsp · pulsedex-app · absence · export', function (T) {
+      var P = env.PulseDex;
+      if (!P || !P.computeResult || !P.buildNodeExport) {
+        T.skip('PulseDex.buildNodeExport available', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      function run(n, rr) {
+        var r = P.computeResult({
+          vals: Array.from({ length: n }, function (_, i) {
+            return rr(i);
+          })
+        });
+        return { r: r, x: P.buildNodeExport(r).summary };
+      }
+      [
+        ['a step of 20 ms at each 1800 beats', run(21600, (i) => 1000 + 20 * (Math.floor(i / 1800) % 2))],
+        ['a ramp of 10 ms at each 1800 beats', run(21600, (i) => 900 + 10 * Math.floor(i / 1800))]
+      ].forEach(function (c) {
+        T.eq('PCT-1 · ' + c[0] + ': the export has no Energy of 1, and it gives the reason', JSON.stringify([c[1].x.energy, c[1].x.focus, c[1].x.scoreReason]), '[null,null,"constant-train"]');
+        T.ok('PCT-1 · …and the measured variability stays', c[1].r.sdnn > 0 && c[1].r.rmssd > 0 && c[1].r.hrvReason == null, c[1].r.sdnn + ' / ' + c[1].r.rmssd);
+      });
+      var flat = run(21600, () => 1000);
+      T.eq(
+        'PCT-1 · a record of one value keeps its own refusal',
+        JSON.stringify([flat.r.hrvReason, flat.r.coherence, flat.r.scoreReason, 'scoreReason' in flat.x]),
+        '["zero-variance",null,null,false]'
+      );
+      [21600, 300].forEach(function (n) {
+        var ok = run(n, (i) => Math.round(900 + 25 * Math.sin(i / 2.5) + 8 * Math.sin(i / 0.9)));
+        T.ok(
+          'PCT-1 · control · ' + n + ' beats with variation keep the three scores',
+          ok.r.energy > 0 && ok.r.focus > 0 && ok.r.coherence > 0,
+          JSON.stringify([ok.r.energy, ok.r.focus, ok.r.coherence])
+        );
+        T.eq('PCT-1 · control · …and the export has no such key', 'scoreReason' in ok.x, false);
+      });
+      var src = env.sources || {},
+        line = 'const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);';
+      if (src['pulsedex-dsp.js'] && src['pulsedex-app.js']) T.ok('PCT-1 · the two roads use one test', src['pulsedex-dsp.js'].indexOf(line) > 0 && src['pulsedex-app.js'].indexOf(line) > 0);
+      else T.skip('the PulseDex sources', 'sources not provided in this runner');
+    });
+
     group('PZ-1 · a pair across a removed beat leaves the successive metrics, and the counts travel', 'pulsedex-dsp · known-answer · Tern batches 207 and 220', function (T) {
       var P = env.PulseDex;
       var B = (P && P._bare) || null;
