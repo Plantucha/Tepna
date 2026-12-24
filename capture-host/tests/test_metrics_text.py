@@ -22,6 +22,7 @@ FULL = {
             "battery": 80,
             "rows_lost": 0,
             "fsync_max_ms": 12.5,
+            "fsync_failures": 1,
             "retry": None,
         },
         {
@@ -63,9 +64,12 @@ tepna_device_battery_percent{name="Polar H10 TEST0001",model="H10"} 80
 # HELP tepna_device_rows_lost Rows the writer lost on the current link.
 # TYPE tepna_device_rows_lost gauge
 tepna_device_rows_lost{name="Polar H10 TEST0001",model="H10"} 0
-# HELP tepna_device_fsync_max_ms Slowest fsync paid on the event loop for this device, ms.
+# HELP tepna_device_fsync_max_ms Slowest disk barrier for this device, ms. It runs off the event loop.
 # TYPE tepna_device_fsync_max_ms gauge
 tepna_device_fsync_max_ms{name="Polar H10 TEST0001",model="H10"} 12.5
+# HELP tepna_device_fsync_failures Disk barriers that failed on the current link.
+# TYPE tepna_device_fsync_failures gauge
+tepna_device_fsync_failures{name="Polar H10 TEST0001",model="H10"} 1
 # HELP tepna_device_retry_attempt Reconnect attempt number while the runner waits.
 # TYPE tepna_device_retry_attempt gauge
 tepna_device_retry_attempt{name="Ring ABCD0001",model="O2Ring-S"} 3

@@ -146,10 +146,11 @@ DEVICE_KEYS = {
     "flush_failures",
     # Its two siblings (RESOURCE-ORCHESTRATION-AUDIT-2026-09-05 S1/S2): `rows_lost` counts the ROWS a
     # write refused — the loss itself, not the flush that noticed it — and `fsync_max_ms` the slowest
-    # fsync paid on the event loop. `retry` is the runner's current wait {attempt, why, wait_s,
+    # disk barrier, off the event loop. `fsync_failures` counts the barriers the disk refused. `retry` is the runner's current wait {attempt, why, wait_s,
     # next_at_ms}, null outside one, so a backoff no longer reads as a dead link.
     "rows_lost",
     "fsync_max_ms",
+    "fsync_failures",
     "retry",
     "clock_uncorrectable",
     "last_sample",

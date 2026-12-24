@@ -2249,8 +2249,8 @@ def test_the_minimum_gap_is_a_parameter_and_the_header_names_the_value_in_force(
 
 
 def test_a_resumed_clock_gap_file_writes_no_second_header_and_its_first_stamp_is_unexamined(tmp_path):
-    """A reconnect reopens the file. The 1 -> 600 step crosses the resume, so the sidecar judges it
-    never: the rows between the two runs are the writer's absence, not the ring's."""
+    """A reconnect reopens the file. Without a seed the sidecar does not judge the 1 -> 600 step that
+    crosses the resume. `Spo2CsvWriter` gives the seed when the data file ends in a whole row."""
     _clock(tmp_path, [0, 1])
     sc, p = _clock(tmp_path, [600, 601])
     text = open(p).read()

@@ -170,7 +170,9 @@ def test_A_SLOW_FSYNC_IS_A_NUMBER_IN_THE_WRITER_AND_ONE_WARNING(cls, tmp_path, m
         w.flush()
         w.flush()
     assert w.fsync_max_ms >= 20, (cls, w.fsync_max_ms)
-    assert caplog.text.count("SLOW fsync") == 1, "once per file — the max lives in STATUS"
+    # A strap's HR stream owns TWO files, and each has its own barrier: the HR rows and the RR rows.
+    files = 2 if cls == "StreamWriter" else 1
+    assert caplog.text.count("SLOW fsync") == files, "once per file — the max lives in STATUS"
     w.close()
 
 

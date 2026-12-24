@@ -5131,6 +5131,11 @@ async def run_polar(dev: dict, root: str):
                             "flush_failures": wr.flush_failures,
                             "rows_lost": wr.rows_lost,
                             "fsync_max_ms": wr.fsync_max_ms,
+                            # Over ALL files of this device: the system reports a failed barrier one
+                            # time, on one file, and the next packet of another stream must not hide it.
+                            "fsync_failures": sum(
+                                w.fsync_failures for w in [*writers.values(), hr_writer] if w is not None
+                            ),
                             "last_sample": samples[-1].phone.isoformat(),
                         },
                     )
@@ -6603,6 +6608,7 @@ async def run_viatom(dev: dict, root: str):
                             flush_failures=wr.flush_failures,
                             rows_lost=wr.rows_lost,
                             fsync_max_ms=wr.fsync_max_ms,
+                            fsync_failures=wr.fsync_failures,
                             spo2=pkt["spo2"],
                             pr=pkt["pr"],
                             battery=pkt["batt"],

@@ -870,6 +870,7 @@ def test_run_viatom_captures_a_packet(tmp_path, monkeypatch):
     _run(capture.run_viatom(_o2dev(name="Ring", protocol="legacy"), str(tmp_path)))
     st = capture.STATUS["devices"]["Ring"]
     assert st["spo2"] == 97 and st["pr"] == 58  # the spo2-present path (worn is set only when off)
+    assert st["fsync_failures"] == 0, "measured, and none failed"
 
 
 def test_run_viatom_backoff_grows_when_the_link_carries_no_data(tmp_path, monkeypatch):
@@ -6734,6 +6735,22 @@ def test_every_ecg_sample_in_a_frame_is_written(tmp_path, monkeypatch):
     assert capture.STATUS["devices"]["H10"][f"rows_{pmd.ECG}"] == 3, (
         "and the surfaced row count matches what was written"
     )
+
+
+def test_a_failed_barrier_of_any_file_of_the_strap_is_in_its_status(tmp_path, monkeypatch):
+    """The system reports a failed barrier one time, on one file. The status of a strap is written by the
+    stream that spoke last, so the count is over all its files, the HR and RR ones included."""
+    _polar_common(monkeypatch)
+    failed = {"ecg": 2, "hr": 5}
+    monkeypatch.setattr(
+        capture.StreamWriter, "fsync_failures", property(lambda self: failed.get(self.stream, 0)), raising=True
+    )
+    for streams, want in ((["ecg"], 2), (["ecg", "hr"], 7)):
+        capture._STOP.clear()
+        _inject_connect(monkeypatch, FakePolarClient(start_status=0x00))
+        _stop_after(monkeypatch, 1)
+        _run(capture.run_polar(_pdev(streams=streams), str(tmp_path / str(want))))
+        assert capture.STATUS["devices"]["H10"]["fsync_failures"] == want, streams
 
 
 def test_the_live_bus_push_carries_the_sample_values_not_the_sample_objects(tmp_path, monkeypatch):

@@ -1694,7 +1694,8 @@ def test_a_resumed_companion_appends_and_keeps_the_first_episode(tmp_path):
         second.write(WHEN + dt.timedelta(seconds=i), 95, 57, 0)
     second.close()
     text = runs.read_text()
-    assert len(_gap_rows(text)) == 2, text
+    assert len(_gap_rows(text)) == 3, "12 s in each episode, and the 88 s between them: " + text
+    assert "examined=2 rows=2 unexamined=0" in text, "the first step of the second episode was examined"
     assert text.count("Phone timestamp;") == 1, "the resumed file carries ONE column header, not one per episode"
     assert text.count("# final rule=clock-gap") == 2, "each episode states what it examined"
 
@@ -1772,3 +1773,60 @@ def test_a_doubled_close_does_not_retire_a_SIBLING_writer(tmp_path):
     assert _wr.sample_writers_idle_epoch() == epoch, "and it ends no session"
     assert str(tmp_path / "b_SPO2.csv") in _wr.open_writer_paths(), "the sibling stays under examination"
     b.close()
+
+
+# ── The step over a reconnect: the seed of the clock-gap sidecar ──────────────────────────────────────
+_T1 = dt.datetime(2026, 7, 19, 1, 0, 0)
+
+
+def _ring_episode(path, start, seconds=3):
+    w = Spo2CsvWriter(str(path), fsync=False)
+    for i in range(seconds):
+        w.write(start + dt.timedelta(seconds=i), 97, 60, 0)
+    w.close()
+
+
+def test_the_gap_between_two_links_is_a_row_of_the_companion(tmp_path):
+    """The longest gap of a night is the one between two links. The first row of the new link had no row
+    to step from, so the companion said `rows=0 unexamined=1` over a hole of 40 minutes."""
+    p = tmp_path / "x_SPO2.csv"
+    _ring_episode(p, _T1)
+    _ring_episode(p, _T1 + dt.timedelta(minutes=40))
+    text = (tmp_path / "x_SPO2RUNS.csv").read_text()
+    (row,) = _gap_rows(text)
+    assert row[4] == "2397" and row[5] == "2398000.0", "01:00:02 to 01:40:00, and the rows it holds"
+    assert text.rstrip().endswith("examined=3 rows=1 unexamined=0 backward=0 errors=0")
+
+
+def test_a_torn_last_row_gives_no_seed_and_the_first_step_stays_unexamined(tmp_path):
+    """The torn row is a second that the ring measured. A step from the row before it is not a step the
+    ring made, so nothing is claimed about it (§∅)."""
+    p = tmp_path / "x_SPO2.csv"
+    _ring_episode(p, _T1)
+    with open(p, "a") as fh:
+        fh.write("01:00:03 19/07/20")
+    _ring_episode(p, _T1 + dt.timedelta(minutes=40))
+    text = (tmp_path / "x_SPO2RUNS.csv").read_text()
+    assert _gap_rows(text) == [] and text.rstrip().endswith("examined=2 rows=0 unexamined=1 backward=0 errors=0")
+
+
+def test_a_ring_file_with_no_row_gives_no_seed(tmp_path):
+    head = tmp_path / "head_SPO2.csv"
+    head.write_text("Time,Oxygen Level,Pulse Rate,Motion\n")
+    empty = tmp_path / "empty_SPO2.csv"
+    empty.write_bytes(b"")
+    bad = tmp_path / "bad_SPO2.csv"
+    bad.write_bytes(b"01:00:00 19/07/2026,97,60,0\n\xff\xfe,97,60,0\n")
+    for p in (head, empty, bad, tmp_path / "absent_SPO2.csv"):
+        assert _w._last_spo2_ms(str(p)) is None, p.name
+
+
+def test_the_seed_is_the_last_row_of_a_short_file_and_of_a_long_one(tmp_path):
+    """One read of the tail, and no byte of a file shorter than the tail is skipped."""
+    one = tmp_path / "one.csv"
+    one.write_text("21:00:59 19/07/2026,97,60,0\n")
+    assert _w._last_spo2_ms(str(one)) == _w._phone_ms(dt.datetime(2026, 7, 19, 21, 0, 59))
+    long = tmp_path / "long.csv"
+    long.write_text("21:00:58 19/07/2026,97,60,0\n" * 400 + "21:00:59 19/07/2026,,,0\n")
+    assert long.stat().st_size > _w._SPO2_TAIL
+    assert _w._last_spo2_ms(str(long)) == _w._phone_ms(dt.datetime(2026, 7, 19, 21, 0, 59))
