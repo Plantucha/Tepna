@@ -44692,6 +44692,147 @@
         );
       }
     });
+    group('sensor-trio-power-analysis page · a block that fails comes back, a lost block is counted, Cancel stops the pool (Grebe P1 to P6)', 'sensor-trio · lost-block', function (T) {
+      var src = env.sources && env.sources['sensor-trio-power-analysis.js'];
+      T.ok("the tool's source is readable in this lane", !!src, 'sensor-trio-power-analysis.js not in env.sources');
+      if (!src) return;
+      var flat = src.replace(/\s+/g, ' ');
+      var a = src.indexOf('  function runLanes('),
+        b = src.indexOf('  function shortRun('),
+        c = src.indexOf('  function abortRun(');
+      T.ok('🔴 the page has one function that gives the jobs to the workers, and one that counts a short run', a > 0 && b > a && c > b);
+      if (!(a > 0 && b > a && c > b)) return;
+      var L = new Function('JOB_TRIES', src.slice(a, c) + '\nreturn { runLanes: runLanes, shortRun: shortRun };')(2);
+      /* Made-up jobs and made-up workers. `exec` keeps each answer, so a leg gives the answers in its own order. */
+      function rig(nRec, nJob) {
+        var o = { recs: [], jobs: [], open: [], calls: {}, done: {}, lost: null, ends: 0, cancel: false };
+        for (var i = 0; i < nRec; i++) o.recs.push({ id: i, ready: true, busy: false, err: null });
+        for (var k = 0; k < nJob; k++) o.jobs.push({ kind: 'rho', rho: 0.1, key: 'r|' + k, count: 256, i: k });
+        o.start = function () {
+          L.runLanes(
+            o.recs,
+            o.jobs,
+            function (rec, j, cb) {
+              o.calls[j.key] = (o.calls[j.key] || 0) + 1;
+              o.open.push({ rec: rec, j: j, cb: cb });
+            },
+            function (j) {
+              o.done[j.key] = 1;
+            },
+            function () {
+              return o.cancel;
+            },
+            function (lost) {
+              o.ends++;
+              o.lost = lost;
+            }
+          );
+        };
+        o.answer = function (key, r) {
+          for (var q = 0; q < o.open.length; q++)
+            if (o.open[q].j.key === key) {
+              var x = o.open.splice(q, 1)[0];
+              x.cb(r);
+              return x.rec;
+            }
+          return null;
+        };
+        o.nDone = function () {
+          return Object.keys(o.done).length;
+        };
+        return o;
+      }
+      var ok = { neg: 0, count: 256 };
+
+      /* P1: the last job fails one time, after the other workers found the list empty. */
+      var p1 = rig(3, 4);
+      p1.start();
+      T.eq('CONTROL · each ready worker takes one job', p1.open.length, 3);
+      p1.answer('r|0', ok);
+      p1.answer('r|1', ok);
+      p1.answer('r|2', ok);
+      T.eq('CONTROL · the stage does not end while a job is in a worker', p1.ends + '|' + p1.open.length, '0|1');
+      p1.answer('r|3', { error: 'timeout' });
+      T.eq('🔴 P1 · a job that fails late goes to a worker again', p1.calls['r|3'] + '|' + p1.open.length, '2|1');
+      p1.answer('r|3', ok);
+      T.eq('🔴 P1 · ...and the run ends one time with each block done and none lost', [p1.ends, p1.nDone(), p1.lost && p1.lost.length].join('|'), '1|4|0');
+      T.eq('a full run is not a short run', L.shortRun(p1.jobs, p1.done, p1.lost, p1.recs), null);
+
+      /* P2: one job fails each time. */
+      var p2 = rig(1, 3);
+      p2.start();
+      p2.answer('r|0', ok);
+      p2.answer('r|1', ok);
+      p2.answer('r|2', { error: 'made-up job error' });
+      T.eq('P2 · a failed job gets a second try', p2.calls['r|2'] + '|' + p2.ends, '2|0');
+      p2.answer('r|2', { error: 'made-up job error' });
+      T.eq('🔴 P2 · after two tries the job is lost and the run ends', [p2.calls['r|2'], p2.ends, JSON.stringify(p2.lost)].join('|'), '2|1|[{"key":"r|2","error":"made-up job error"}]');
+      var s2 = L.shortRun(p2.jobs, p2.done, p2.lost, p2.recs);
+      T.eq(
+        '🔴 P2 · the short run gives the lost blocks, the total, the cause and the short cell',
+        JSON.stringify(s2),
+        '{"blocksLost":1,"blocksTotal":3,"triedOut":1,"first":"made-up job error","trialsNotRun":{"rho 0.1":256}}'
+      );
+
+      /* P3: a worker that fails takes no more jobs; the others bring its job. */
+      var p3 = rig(2, 3);
+      p3.start();
+      p3.recs[0].ready = false;
+      p3.recs[0].err = 'worker error: made-up fault';
+      p3.answer('r|0', { error: p3.recs[0].err });
+      T.eq(
+        '🔴 P3 · the failed worker gets no job',
+        p3.open.filter(function (x) {
+          return x.rec.id === 0;
+        }).length,
+        0
+      );
+      p3.answer('r|1', ok);
+      p3.answer('r|2', ok);
+      p3.answer('r|0', ok);
+      T.eq('🔴 P3 · ...and the other worker brings each block', [p3.ends, p3.nDone(), p3.calls['r|0']].join('|'), '1|3|2');
+      var p3b = rig(1, 4);
+      p3b.start();
+      p3b.recs[0].ready = false;
+      p3b.recs[0].err = 'worker error: made-up fault';
+      p3b.answer('r|0', { error: p3b.recs[0].err });
+      T.eq('🔴 P3 · with no worker left the stage ends', p3b.ends, 1);
+      var s3 = L.shortRun(p3b.jobs, p3b.done, p3b.lost, p3b.recs);
+      T.eq(
+        '🔴 P3 · ...and the short run counts each block that did not start, with the cause',
+        s3 && [s3.blocksLost, s3.blocksTotal, s3.triedOut, s3.first, s3.trialsNotRun['rho 0.1']].join('|'),
+        '4|4|0|worker error: made-up fault|1024'
+      );
+
+      /* P4: Cancel. */
+      var p4 = rig(2, 6);
+      p4.start();
+      p4.cancel = true;
+      p4.answer('r|0', { error: 'cancelled' });
+      T.eq('P4 · after Cancel no worker takes a job, and the stage waits for the job that is out', p4.open.length + '|' + p4.ends, '1|0');
+      p4.answer('r|1', ok);
+      T.eq('🔴 P4 · ...then it ends, and an answer after Cancel is not counted', [p4.ends, p4.nDone(), p4.lost.length].join('|'), '1|0|0');
+      T.ok('🔴 P4 · the Cancel button stops the pool', /CANCEL = true; stopPool\(\);/.test(flat));
+      T.ok(
+        '🔴 P4 · stopPool terminates each worker and answers each job that waits',
+        /function stopPool\(\) \{.*?r\.w\.terminate\(\);.*?waits\.forEach\(\(p\) => p\(\{ error: 'cancelled' \}\)\);/.test(flat)
+      );
+
+      /* P3, P5, P6 and the run tail: text legs, because the realm starts no Worker. */
+      T.ok('🔴 P3 · a worker error ends the job it held, with the cause', /w\.onerror = \(e\) => \{ rec\.ready = false; rec\.err = workerErr\(e\);.*?p\(\{ error: rec\.err \}\);/.test(flat));
+      T.ok('🔴 P3 · a run boots a new pool when no worker is ready', /if \(!pool\.some\(\(r\) => r\.ready\)\) await bootPool\(K\);/.test(flat));
+      T.ok(
+        '🔴 P5 · a run that threw releases the lock and the buttons',
+        /run\(\)\.catch\(\(e\) => \{ console\.error\(e\); abortRun\(\);/.test(flat) && /function abortRun\(\) \{ clearInterval\(_hb\); lockRelease\(\);/.test(flat)
+      );
+      T.ok(
+        '🔴 P6 · a rho row with no trial gives null and a reason, not 0',
+        /const p = a\.M \? a\.neg \/ a\.M : null; if \(p == null\) rhoReason\[rho\] = 'no-trial-ran';/.test(flat) && flat.indexOf('a.neg / a.M : 0') < 0
+      );
+      T.ok('🔴 a short run keeps the checkpoint', /const short = shortRun\(jobs, done, lost, rdy\); if \(short\) await ckptSave\(/.test(flat));
+      T.ok('🔴 ...says "stopped early" in an idle status, and reaches the export', /setStatus\( 'idle', 'stopped early · '/.test(flat) && /RESULT\.shortRun = short;/.test(flat));
+      T.ok('CONTROL · the old lane, which put a failed job back with no limit, is gone', flat.indexOf('jobs.push(j); continue;') < 0);
+    });
     group("the paper's power tool and the gated TCH kernel compute the same hat", 'sensor-trio · tch-parity', function (T) {
       var K = env.IntegratorTCH;
       var src = env.sources && env.sources['sensor-trio-power-analysis.js'];
