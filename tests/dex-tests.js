@@ -183235,9 +183235,11 @@
       /* A numeric id is the other shape `eventId` accepts. */
       var rNum = OA.sensitivityReport({ events: [{ id: 7 }] }, { events: [{ id: 7 }] }, 2);
       T.eq('a numeric id matches the same way', rNum.nMasked + rNum.nPhantom, 0);
-      /* An id is the stronger claim than a span: the same id matches after its interval moved. */
+      /* A shared span decides over an id: an id is the place of the event in the list of its run,
+         so the same id at a span that moved is two events (residue row
+         2026-12-23-the-oxydex-accuracy-harness-compares-five-cases-wrongly, case 1). */
       var rMove = OA.sensitivityReport({ events: [{ id: 'ev2', startSec: 10, endSec: 40 }] }, { events: [{ id: 'ev2', startSec: 500, endSec: 560 }] }, 2);
-      T.eq('the same id still matches after its interval moved', rMove.nMasked + rMove.nPhantom, 0);
+      T.eq('the same id at a span that moved is one masked and one phantom event', [rMove.nMasked, rMove.nPhantom], [1, 1]);
       /* An event with neither an id nor an interval can be compared with nothing, so it is named
          rather than counted as one removal and one invention. */
       var rNone = OA.sensitivityReport({ events: [{}] }, { events: [{}] }, 2);
@@ -183267,6 +183269,56 @@
       T.eq('nPhantom is phantomEvents.length', rMix.nPhantom, rMix.phantomEvents.length);
       T.eq('the removed event b is the one named masked', rMix.maskedEvents, ['b']);
       T.eq('the identity-less pair is neither masked nor phantom', rMix.nMasked + rMix.nPhantom, 1);
+    });
+
+    /* ════ The OxyDex accuracy harness — five cases of residue row
+       2026-12-23-the-oxydex-accuracy-harness-compares-five-cases-wrongly, each on made-up input ════ */
+    group('OxyDex accuracy harness · a span decides a match, a limit opens its band, and a sample outside 0 to 100 stays absent (synthetic)', 'oxydex · math-correctness · known-answer', function (T) {
+      var OA = env.OxyAccuracy;
+      if (!OA || typeof OA.sensitivityReport !== 'function' || typeof OA.injectBias !== 'function') {
+        T.ok('OxyAccuracy is reachable', false, 'oxydex-accuracy.js not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      function ev(id, s0, s1) {
+        return { id: id, startSec: s0, endSec: s1 };
+      }
+      /* Case 1 · ids 1 and 2 at 10 s and 100 s, against ids 1 and 2 at 100 s and 500 s. */
+      var r1 = OA.sensitivityReport({ events: [ev(1, 10, 20), ev(2, 100, 110)] }, { events: [ev(1, 100, 110), ev(2, 500, 510)] }, 2);
+      T.eq('case 1 · the event at 10 s is masked', r1.maskedEvents, ['1']);
+      T.eq('case 1 · the event at 500 s is new', r1.phantomEvents, ['2']);
+      var r1c = OA.sensitivityReport({ events: [{ id: 'a' }] }, { events: [{ id: 'a' }] }, 2);
+      T.eq('case 1 CONTROL · with no span, an equal id still matches', r1c.nMasked + r1c.nPhantom, 0);
+      /* Case 2 · a bias joins two events into one, and a bias splits one event into two. */
+      var r2 = OA.sensitivityReport({ events: [ev(null, 10, 40), ev(null, 50, 80)] }, { events: [ev(null, 10, 80)] }, -2);
+      T.eq('case 2 · a join masks nothing and invents nothing', [r2.nMasked, r2.nPhantom], [0, 0]);
+      T.eq('case 2 · the join is counted', [r2.nJoined, r2.nSplit], [1, 0]);
+      var r2s = OA.sensitivityReport({ events: [ev(null, 10, 80)] }, { events: [ev(null, 10, 40), ev(null, 50, 80)] }, 2);
+      T.eq('case 2 · a split masks nothing and invents nothing', [r2s.nMasked, r2s.nPhantom], [0, 0]);
+      T.eq('case 2 · the split is counted', [r2s.nJoined, r2s.nSplit], [0, 1]);
+      T.eq(
+        'case 2 CONTROL · a report with no events counts no join and no split',
+        [OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).nJoined, OA.sensitivityReport({ odi3: 1 }, { odi3: 2 }, 2).nSplit],
+        [0, 0]
+      );
+      /* Case 3 · a value on a limit is in the band above it; each passed limit is named. */
+      T.eq('case 3 · ODI 5 to 5.1 crosses no limit', OA.sensitivityReport({ odi4: 5 }, { odi4: 5.1 }, -1).deltas.odi4.boundaryCross, null);
+      T.eq('case 3 · ODI 5.1 to 5 crosses no limit', OA.sensitivityReport({ odi4: 5.1 }, { odi4: 5 }, 1).deltas.odi4.boundaryCross, null);
+      var c3 = OA.sensitivityReport({ odi4: 4 }, { odi4: 31 }, -3).deltas.odi4.boundaryCross;
+      T.eq('case 3 · ODI 4 to 31 crosses three limits, in order', c3 && [c3.crossings, c3.boundaries, c3.boundary, c3.direction], [3, [5, 15, 30], 5, 'up']);
+      var c3d = OA.sensitivityReport({ odi4: 31 }, { odi4: 14 }, 3).deltas.odi4.boundaryCross;
+      T.eq('case 3 · ODI 31 to 14 crosses two limits, from the top down', c3d && [c3d.crossings, c3d.boundaries, c3d.boundary, c3d.direction], [2, [30, 15], 30, 'down']);
+      var c3e = OA.sensitivityReport({ odi4: 4.9 }, { odi4: 5 }, -1).deltas.odi4.boundaryCross;
+      T.eq('case 3 CONTROL · ODI 4.9 to 5 crosses the limit 5', c3e && [c3e.crossings, c3e.boundary], [1, 5]);
+      /* Case 4 · a sample outside 0 to 100, or not finite, stays absent; a real sum still clamps. */
+      T.eq('case 4 · bias 0 on 96, 127, 255, -1 and Infinity', OA.injectBias([96, 127, 255, -1, Infinity, -Infinity], 0), [96, null, null, null, null, null]);
+      T.eq('case 4 CONTROL · the limits 0 and 100 are samples', OA.injectBias([0, 100], 0), [0, 100]);
+      T.eq('case 4 CONTROL · a real sample that the bias pushes past 100 saturates', OA.injectBias([98, 2], 4), [100, 6]);
+      T.eq('case 4 · a row with spo2 127 keeps its row and loses the value', OA.injectBias([{ spo2: 127, t: 5 }], 0), [{ spo2: null, t: 5 }]);
+      /* Case 5 · seconds and indexes are two units. */
+      var r5 = OA.sensitivityReport({ events: [{ startSec: 600, endSec: 660 }] }, { events: [{ startIdx: 150, endIdx: 640 }] }, 2);
+      T.eq('case 5 · 600 to 660 s does not match rows 150 to 640', [r5.nMasked, r5.nPhantom], [1, 1]);
+      var r5c = OA.sensitivityReport({ events: [{ startSec: 600, endSec: 660, startIdx: 1, endIdx: 2 }] }, { events: [{ startIdx: 2, endIdx: 9 }] }, 2);
+      T.eq('case 5 CONTROL · an event with both units matches on the unit the other carries', [r5c.nMasked, r5c.nPhantom], [0, 0]);
     });
 
     /* ════ OxyDex Target 1 — the known-answer fixture drives the REAL DSP helpers ════

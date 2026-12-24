@@ -14,7 +14,8 @@
        Adds biasPct (±) to every measured SpO₂ sample. Results clamp to [0, 100]
        (real sensors saturate; an unclamped +4% on a 98% sample would be a
        non-physical 102%). Null samples stay null — the absence contract holds
-       under injection.
+       under injection. An input sample outside [0, 100] or not finite is no
+       saturation reading, so it is returned as null, never clamped.
 
      sensitivityReport(baseMetrics, biasedMetrics, biasPct)
        Compares two plain metric objects (as extracted from OxyDex DSP output)
@@ -55,9 +56,13 @@
     return v;
   }
 
+  /* The clamp is for the SUM: a real sample that the bias pushes past a limit saturates there.
+     A sample that is already outside 0 to 100, or not finite, is no saturation reading, so it
+     stays absent and never becomes the legal value 0 or 100 (§∅; residue row
+     2026-12-23-the-oxydex-accuracy-harness-compares-five-cases-wrongly, case 4). */
   function biasValue(v, biasPct) {
     if (v == null) return null;
-    if (typeof v !== 'number' || Number.isNaN(v)) return null;
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100) return null;
     return clamp100(v + biasPct);
   }
 
@@ -96,10 +101,13 @@
          phantomEvents: [<event ids>],   // absent in base, appear under -bias
          uncomparedEvents: [{ id, side }], // neither an id nor an interval — nothing to compare it with
          nMasked: <number>, nPhantom: <number>, nUncompared: <number>,
+         nJoined: <biased events that two or more base events match>,
+         nSplit: <base events that two or more biased events match>,
          reason: null | 'no-base-metrics' | 'no-biased-metrics' | 'no-shared-metric'
                                          // non-null = nothing was compared
        }
-     Events match by id equality, then by interval overlap. An event that carries neither
+     Events match by an overlap of spans in one unit (seconds, else indexes), and by id
+     equality only when no such span is shared. A match is many to many. An event that carries neither
      an id nor an interval is named in uncomparedEvents — it is never counted as a removal
      and an invention at once.
      Absence rules: absDelta is null when either side is null. relDelta is null
@@ -124,16 +132,22 @@
     return null;
   }
 
+  /* A limit opens the band above it: ODI 5 is in the 5 to 15 band, so 5 to 5.1 crosses nothing.
+     Each limit that the move passes is named in `boundaries`, in the order of the move; the first
+     one keeps the old `boundary` field (residue row 2026-12-23-the-oxydex-accuracy-harness-
+     compares-five-cases-wrongly, case 3). */
   function crossesBoundary(base, biased, bounds) {
+    var passed = [];
     for (var i = 0; i < bounds.length; i++) {
       var b = bounds[i];
-      var baseSide = base < b ? -1 : base > b ? 1 : 0;
-      var biasedSide = biased < b ? -1 : biased > b ? 1 : 0;
-      if (baseSide !== biasedSide) {
-        return { boundary: b, from: base, to: biased, direction: biasedSide > baseSide ? 'up' : 'down' };
-      }
+      if (base < b !== biased < b) passed.push(b);
     }
-    return null;
+    if (!passed.length) return null;
+    var up = biased > base;
+    passed.sort(function (x, y) {
+      return up ? x - y : y - x;
+    });
+    return { boundary: passed[0], boundaries: passed, crossings: passed.length, from: base, to: biased, direction: up ? 'up' : 'down' };
   }
 
   function eventId(ev, idx) {
@@ -143,13 +157,23 @@
     return 'idx-' + idx;
   }
 
-  function eventsOverlap(a, b) {
-    var a0 = a.startSec != null ? a.startSec : a.startIdx;
-    var a1 = a.endSec != null ? a.endSec : a.endIdx;
-    var b0 = b.startSec != null ? b.startSec : b.startIdx;
-    var b1 = b.endSec != null ? b.endSec : b.endIdx;
-    if (a0 == null || a1 == null || b0 == null || b1 == null) return false;
-    return a0 <= b1 && b0 <= a1;
+  /* A span in seconds and a span in row indexes are two units, so two events compare only in a
+     unit that both carry: seconds first, then indexes (case 5 of the residue row). */
+  function spanIn(ev, unit) {
+    if (!ev) return null;
+    var a0 = unit === 'sec' ? ev.startSec : ev.startIdx;
+    var a1 = unit === 'sec' ? ev.endSec : ev.endIdx;
+    return a0 != null && a1 != null ? [a0, a1] : null;
+  }
+
+  function sharedSpans(a, b) {
+    var units = ['sec', 'idx'];
+    for (var u = 0; u < units.length; u++) {
+      var sa = spanIn(a, units[u]);
+      var sb = spanIn(b, units[u]);
+      if (sa && sb) return [sa, sb];
+    }
+    return null;
   }
 
   function hasId(ev) {
@@ -157,18 +181,17 @@
   }
 
   function hasInterval(ev) {
-    if (!ev) return false;
-    var a0 = ev.startSec != null ? ev.startSec : ev.startIdx;
-    var a1 = ev.endSec != null ? ev.endSec : ev.endIdx;
-    return a0 != null && a1 != null;
+    return !!(spanIn(ev, 'sec') || spanIn(ev, 'idx'));
   }
 
-  /* One event, two ways to say so: an equal id is the stronger claim, an overlapping span the
-     weaker one, and either is enough. Without the id test an event carrying only an id — a shape
-     the docblock allows and eventId names — matched nothing, not even itself. */
+  /* When two events carry a span in one unit, the span decides: an id from a run is the place of
+     the event in that run's list, so id 1 of the clean run and id 1 of the biased run can be two
+     different desaturations. The id decides only when no shared span exists (case 1 of the
+     residue row 2026-12-23-the-oxydex-accuracy-harness-compares-five-cases-wrongly). */
   function sameEvent(a, b) {
-    if (hasId(a) && hasId(b) && String(a.id) === String(b.id)) return true;
-    return eventsOverlap(a, b);
+    var sp = sharedSpans(a, b);
+    if (sp) return sp[0][0] <= sp[1][1] && sp[1][0] <= sp[0][1];
+    return hasId(a) && hasId(b) && String(a.id) === String(b.id);
   }
 
   OxyAccuracy.sensitivityReport = function (baseMetrics, biasedMetrics, biasPct) {
@@ -182,6 +205,8 @@
       nMasked: 0,
       nPhantom: 0,
       nUncompared: 0,
+      nJoined: 0,
+      nSplit: 0,
       reason: null
     };
     // A report with no comparison in it is not a clean one, so it says why (§∅).
@@ -225,25 +250,37 @@
     }
 
     /* Event-list comparison: masked = in base, gone in biased; phantom = the reverse.
-       Events match by id, then by interval overlap. An unmatched event holding neither an id
+       Events match by a shared span, else by id. An unmatched event holding neither an id
        nor an interval has no identity to report a difference about, so it is named uncompared
        instead of being counted as a removal AND an invention. */
     var baseEvents = Array.isArray(baseMetrics.events) ? baseMetrics.events : [];
     var biasedEvents = Array.isArray(biasedMetrics.events) ? biasedMetrics.events : [];
+    /* A match is not one to one. Two clean events that the bias joins into one are both still
+       there, and one clean event that the bias splits in two invents nothing, so each side counts
+       every counterpart. The joins and the splits are counted on their own (case 2 of the row). */
     var matchedBiased = [];
     var i, j;
-    for (i = 0; i < baseEvents.length; i++) matchedBiased[i] = false;
-    var matchedBase = [];
-    for (j = 0; j < biasedEvents.length; j++) matchedBase[j] = false;
+    var baseHits = [];
+    var biasedHits = [];
+    for (i = 0; i < baseEvents.length; i++) baseHits[i] = 0;
+    for (j = 0; j < biasedEvents.length; j++) biasedHits[j] = 0;
     for (i = 0; i < baseEvents.length; i++) {
       for (j = 0; j < biasedEvents.length; j++) {
-        if (!matchedBase[j] && sameEvent(baseEvents[i], biasedEvents[j])) {
-          matchedBiased[i] = true;
-          matchedBase[j] = true;
-          break;
+        if (sameEvent(baseEvents[i], biasedEvents[j])) {
+          baseHits[i]++;
+          biasedHits[j]++;
         }
       }
     }
+    var matchedBase = [];
+    for (i = 0; i < baseEvents.length; i++) matchedBiased[i] = baseHits[i] > 0;
+    for (j = 0; j < biasedEvents.length; j++) matchedBase[j] = biasedHits[j] > 0;
+    report.nSplit = baseHits.filter(function (n) {
+      return n > 1;
+    }).length;
+    report.nJoined = biasedHits.filter(function (n) {
+      return n > 1;
+    }).length;
     for (i = 0; i < baseEvents.length; i++) {
       if (matchedBiased[i]) continue;
       if (hasId(baseEvents[i]) || hasInterval(baseEvents[i])) report.maskedEvents.push(eventId(baseEvents[i], i));
