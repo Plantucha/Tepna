@@ -25,10 +25,10 @@
     ch_ov_lfhf: 'validated',
     ch_ov_si: 'validated',
     ch_ov_vei: 'emerging',
-    ch_ov_dfa: 'emerging',
+    ch_ov_dfa: 'heuristic',
     /* ABSENCE-SURVEY 2026-11-28 F1: the overview twin of ch_ov_dfa. It shipped with no disc
        because the key was missing, not because anyone left it ungraded. */
-    ch_ov_dfa2: 'emerging',
+    ch_ov_dfa2: 'heuristic',
     /* ch_ov_age (ANS age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
     /* ── Time domain ── */
     ch_stressEnergy: 'experimental',
@@ -76,7 +76,7 @@
     ch_cvi: 'validated',
     ch_csi: 'validated',
     ch_cvi_csi_scatter: 'validated',
-    ch_dfa_plaw: 'emerging',
+    ch_dfa_plaw: 'heuristic' /* the lower grade of its two series */,
     ch_vlf_hf_sai: 'emerging',
     ch_cai: 'emerging' /* ch_auto_age REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */,
     /* ── Cognitive & resilience ── */
@@ -202,7 +202,7 @@
     validated: 'Established HRV measure',
     emerging: 'Published, less standardized / device-dependent',
     experimental: 'HRVDex-derived score \u2014 not externally validated',
-    heuristic: 'Population-norm projection \u2014 directional only'
+    heuristic: 'No validated formula, or a population-norm projection \u2014 directional only'
   };
 
   function injectCss() {
