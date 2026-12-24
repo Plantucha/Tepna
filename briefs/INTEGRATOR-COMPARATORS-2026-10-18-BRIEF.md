@@ -60,7 +60,7 @@ The paper's interpretive rule holds here: a model that scores below ~0.70 br/min
 
 ### 4.3 · Step 1 — score each surrogate against the CPAP flow (no model)
 
-- [ ] Extend `resp-acc-analysis.js` to score ECGDex EDR, ECGDex RSA and PpgDex RSA on the same aligned epochs. It already scores `MOTIONDSP.respiratoryRate` against the flow.
+- [x] (2026-12-24: `tools/breathing-source-score.mjs` does this work, in place of the file that this box names. Kestrel accepted that in board entry #22347.) Extend `resp-acc-analysis.js` to score ECGDex EDR, ECGDex RSA and PpgDex RSA on the same aligned epochs. It already scores `MOTIONDSP.respiratoryRate` against the flow.
 - [ ] Report per source: bias, 95 % limits, MAE, and the share of epochs > 3 br/min off. Split each by posture and movement. Split it also by the 8–12 br/min band that `ECGDEX-EDR-RESP-ACCURACY-2026-07-31` left open.
 - [x] Emit one `tepna.verdict/1` per source, with the criterion stated before the run.
 
@@ -80,7 +80,7 @@ The selftest rehearses the run on one made-up night. It writes the files of the 
 
 The chest acceleration misses the criterion. The ECG amplitude has too few scored nights. So the plan neither recommends step 2 nor advises against it, and step 2 is not started. A second run on newer nights needs a new plan and the word of the owner.
 
-- **Box 1 stays open.** The tool scores the sources in one set of windows, but nobody extended `resp-acc-analysis.js`, which the box names.
+- **Box 1 is met by a different file.** `tools/breathing-source-score.mjs` scores all five sources in the same windows. A second copy in `resp-acc-analysis.js` adds no result, so that file did not change.
 - **Box 2 stays open.** The report and its splits exist in a private file. Seven of the 11 parts hold too few nights to count. The question on the 8–12 br/min band has no answer.
 - **Box 3 is met.** Each source has one verdict, and the criterion is older than the run.
 
