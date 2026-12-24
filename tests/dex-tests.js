@@ -146813,6 +146813,12 @@
         '[0,null]'
       );
 
+      // a row that is no list has an unknown count, and the sentence never prints it as 0
+      var noList = W.parseBlocks(file(['2026-03-28T23:00:00+01:00,x,y', '2026-03-28T23:01:00+01:00', row('2026-03-28T23:20:00+01:00', [60], [2])]), {});
+      T.eq('a row with no list is counted apart', JSON.stringify([noList.malformed, noList.rowsUncounted, noList.samplesLost]), '[2,2,0]');
+      T.eq('…and its sample count is said to be unknown, not 0', W.lossNote(noList), '2 malformed rows with no list to read; the number of samples in them is not known');
+      var both = W.lossNote(W.parseBlocks(file(['2026-03-28T23:00:00+01:00,x,y', row('2026-03-28T23:20:00+01:00', [null, 60], [2, 2])]), {}));
+      T.ok('…and the two kinds are said apart', /^1 malformed row \(.* 1 sample in them .*; 1 malformed row with no list/.test(both), both);
       // ── 7b · each adapter: stamps with no value are not a recording, and a lost sample is said ──
       ['withings-bed-hr', 'withings-watch-spo2', 'withings-bed-sleep', 'withings-watch-sleep'].forEach(function (id) {
         var read = function (rows) {

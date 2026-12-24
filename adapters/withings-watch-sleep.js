@@ -105,7 +105,7 @@
         prov
       );
       frame.stageSet = STAGE_SET;
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
       frame.samplesLost = b.samplesLost;

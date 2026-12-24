@@ -99,7 +99,7 @@
       );
       // The frame SAYS which vocabulary it carries; a consumer never assumes the richer one.
       frame.stageSet = STAGE_SET;
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
       frame.samplesLost = b.samplesLost;

@@ -109,7 +109,7 @@
       /* `toSignalFrame` copies only the canonical fields, so the ingest census rides beside them
          (the shape `libre-cgm.js` established with `censored` / `rowsDropped`). Every member is a
          count this parse actually took, so a 0 here means "looked, found none". */
-      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed };
+      frame.rowsDropped = { duplicates: b.duplicates, noStamp: b.noStamp, malformed: b.malformed, uncounted: b.rowsUncounted };
       frame.rowsRead = b.rowsRead;
       frame.samplesAbsent = b.samplesAbsent;
       frame.samplesLost = b.samplesLost;
