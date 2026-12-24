@@ -84258,7 +84258,7 @@
       T.eq(
         'accExtras([],[]) returns the full shape with empty arrays and explicit nulls, not null',
         JSON.stringify(E.accExtras([], [])),
-        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"consensusReason":"no-ecg-start-stamp","gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"motionCoverage":null,"movementOnsets":[],"durMin":null}'
+        '{"rracc":[],"rraccSummary":null,"agreement":null,"consensus":null,"consensusReason":"no-ecg-start-stamp","gait":{"totalSteps":null,"walking":null,"reason":"lowfs","accFs":[],"bouts":[],"cadEpochs":[],"zonePct":[]},"gaitAxis":"acc-relative","off":null,"offReason":"no-ecg-start-stamp","accFs":[],"motionByTMin":null,"motionVoteReason":null,"motionCoverage":null,"movementOnsets":[],"durMin":null}'
       );
 
       /* The drafted projection is `out[0]`; the PROPERTY claims "an empty array". Those differ —
