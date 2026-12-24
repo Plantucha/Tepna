@@ -41642,13 +41642,10 @@
       T.eq(
         '8 rows of 5 ms make one row of their mean',
         JSON.stringify(thin([fast(16)])),
-        JSON.stringify({
-          rows: [
-            { tMs: 17.5, x: 3.5, y: 1, z: 2 },
-            { tMs: 57.5, x: 11.5, y: 1, z: 2 }
-          ],
-          back: false
-        })
+        JSON.stringify([
+          { tMs: 17.5, x: 3.5, y: 1, z: 2 },
+          { tMs: 57.5, x: 11.5, y: 1, z: 2 }
+        ])
       );
       T.eq('two pieces give the same rows as one', JSON.stringify(thin([fast(1000).slice(0, 333), fast(1000).slice(333)])), JSON.stringify(thin([fast(1000)])));
       T.eq(
@@ -41657,10 +41654,10 @@
           [0, 40, 80, 120].map(function (t) {
             return { tMs: t, x: 1, y: 1, z: 1 };
           })
-        ]).rows.length,
+        ]).length,
         4
       );
-      var holed = thin([fast(80).concat(fast(80, 10000))]).rows;
+      var holed = thin([fast(80).concat(fast(80, 10000))]);
       T.ok(
         'no average reaches across a hole',
         holed.every(function (r) {
@@ -41674,7 +41671,7 @@
         { t0Ms: 400, t1Ms: 800 },
         { t0Ms: 500, t1Ms: 600 }
       ];
-      var left = thin([blank]).rows.map(function (r) {
+      var left = thin([blank]).map(function (r) {
         return r.tMs;
       });
       T.ok(
@@ -41685,8 +41682,6 @@
           }),
         JSON.stringify(left)
       );
-      T.eq('a stamp 6 s back marks two clocks', thin([fast(100, 60000).concat(fast(100, 54000))]).back, true);
-      T.eq('a stamp 1 s back does not', thin([fast(100, 60000).concat(fast(100, 59400))]).back, false);
 
       // ── a file in pieces ──
       function file(text) {
@@ -41712,6 +41707,65 @@
       T.ok('a file of 10 s gives 250 rows', once.rows.length === 250 && once.rows[0].tMs === T0 + 17.5, JSON.stringify([once.rows.length, once.rows[0]]));
       T.eq('pieces that end inside a line give the same rows', JSON.stringify(R.readChest(file(body), undefined, 7001)), JSON.stringify(once));
       T.eq('and so does a file with no last line end', JSON.stringify(R.readChest(file(body.trimEnd()), undefined, 7001)), JSON.stringify(once));
+
+      // ── the host clock of one file: 6 min of rows, 4 a second. `lag(ms)` moves the host stamp, `jump(ms)` the counter ──
+      function strapBack(lag, jump, head, size) {
+        var out = [head || 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var ms = 0; ms < 360 * SEC; ms += 250) {
+          out.push(new Date(T0 + ms + lag(ms)).toISOString().slice(0, 23) + ';' + (600000 + ms + (jump ? jump(ms) : 0)) * 1e6 + ';1;10;-980');
+        }
+        return R.readChest(file(out.join('\n') + '\n'), undefined, size || 1e9).back;
+      }
+      function after(sec, by) {
+        return function (ms) {
+          return ms < sec * SEC ? 0 : by;
+        };
+      }
+      function twice(ms) {
+        return after(120, -3 * SEC)(ms) + after(240, -3 * SEC)(ms);
+      }
+      var bare = 'Phone timestamp;counter;X [mg];Y [mg];Z [mg]';
+      [
+        ['one step back of 6 s marks two clocks', strapBack(after(150, -6 * SEC)), true],
+        ['one of 1 s does not', strapBack(after(150, -SEC)), false],
+        ['two steps back of 3 s, 2 min apart, do', strapBack(twice), true],
+        ['and also where the file comes in pieces', strapBack(twice, null, null, 7001), true],
+        ['a header with no device time leaves only the stamps, so those two pass', strapBack(twice, null, bare), false],
+        ['and one step of 6 s still marks', strapBack(after(150, -6 * SEC), null, bare), true],
+        [
+          'packets that come up to 8 s late in the first 20 s, or in the middle, move no clock',
+          strapBack(function (ms) {
+            var into = ms < 20 * SEC ? ms : ms - 200 * SEC;
+            return into >= 0 && into < 20 * SEC ? 8 * SEC - into * 0.4 : 0;
+          }),
+          false
+        ],
+        [
+          'a counter that runs 20 parts in a million fast does not',
+          strapBack(
+            function () {
+              return 0;
+            },
+            function (ms) {
+              return ms * 2e-5;
+            }
+          ),
+          false
+        ],
+        [
+          'a counter that gets the real time after 150 s moves the device and not the host',
+          strapBack(
+            function () {
+              return 0;
+            },
+            after(150, 2792 * 86400 * SEC)
+          ),
+          false
+        ],
+        ['and two steps after that still mark', strapBack(twice, after(60, 2792 * 86400 * SEC)), true]
+      ].forEach(function (c) {
+        T.eq('strap file: ' + c[0], c[1], c[2]);
+      });
 
       // ── the planted night ──
       var own = R.analyse([flow(WAVE)], [companion()], [strap(WAVE)], 0);
@@ -42060,10 +42114,10 @@
         return x >= from && x < from + len ? size * Math.sin((Math.PI * (x - from)) / len) : 0;
       }
       // the same rows, where the host clock steps back by `ms` after 150 s
-      function stepBack(text, ms) {
+      function stepBack(text, ms, sec) {
         return text.replace(/^\d{4}-[^;]+;(\d+);/gm, function (row, ns) {
           var t = T0 + Number(ns) / 1e6;
-          return t < T0 + 150 * SEC ? row : new Date(t - ms).toISOString().slice(0, 23) + ';' + ns + ';';
+          return t < T0 + (sec || 150) * SEC ? row : new Date(t - ms).toISOString().slice(0, 23) + ';' + ns + ';';
         });
       }
       var tallest = [];
@@ -42113,6 +42167,26 @@
       );
       T.eq('…so a window that the hole half empties is off', ecgRate([ecgHoled], T0 + 90 * SEC).on, false);
       T.ok('CONTROL · a window after the hole still reads 15 breaths a minute', near(ecgRate([ecgHoled], T0 + 180 * SEC).rate, 15, 0.3), JSON.stringify(ecgRate([ecgHoled], T0 + 180 * SEC)));
+      // the same heart with the two electrodes the other way round
+      var turned = ecgText.replace(/;(-?\d+)$/gm, function (all, v) {
+          return ';' + -Number(v);
+        }),
+        fromTurned = R.ecgBeats(turned);
+      T.ok(
+        'with the electrodes the other way round each beat holds the depth of its own R peak',
+        fromTurned.t.length > 250 &&
+          fromTurned.t.every(function (t, i) {
+            return fromTurned.gone[i] || fromTurned.v[i] === tallest[Math.floor((t - T0) / 1000)];
+          }),
+        JSON.stringify([fromTurned.t.length, fromTurned.v.slice(0, 6), tallest.slice(0, 6)])
+      );
+      T.ok('and the window still reads 15 breaths a minute', near(ecgRate([fromTurned], T0 + 120 * SEC).rate, 15, 0.3), JSON.stringify(ecgRate([fromTurned], T0 + 120 * SEC)));
+      var both = [ecgText, turned].map(function (text) {
+        var got = env.ECGDSP.analyze(env.ECGDSP.parseECG(text));
+        return got.crc && got.crc.respFromEDR;
+      });
+      T.ok('ECGDex reads the breathing rate of both from the height of the beats', near(both[0], 15, 0.5) && near(both[1], 15, 0.5), JSON.stringify(both));
+      T.eq('a beat with no index has no height', JSON.stringify(env.ECGDSP.beatHeights([0, 1, 5, 1, 0], [2, null, NaN, 9], 130)), '[5,null,null,null]');
       var foot = [0];
       while (foot[foot.length - 1] < 301000) foot.push(foot[foot.length - 1] + 1000 + 50 * Math.sin((2 * Math.PI * foot[foot.length - 1]) / 4000));
       // `noise` is the noise of the sensor. Without it the trace is flat between two pulses, as a sensor that holds a value
@@ -42155,6 +42229,7 @@
           [3600 * SEC, 6 * SEC, SEC, 0].map(reasonAfter).join(' '),
           'clock-seam clock-seam too-few-windows too-few-windows'
         );
+        T.eq(c[0] + ' file: two steps back of 3 s, 1 min apart, also mark two clocks', c[1](stepBack(stepBack(c[2], 3 * SEC, 90), 6 * SEC, 210)).back, true);
         var said = null;
         try {
           c[1]('Phone timestamp;sensor timestamp [ns]\n');

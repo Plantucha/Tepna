@@ -43,6 +43,7 @@
   var THIN_MS = 40; // ms between two averaged rows
   var PIECE = 16 << 20; // bytes
   var BACK = 5000; // ms that a host stamp may step back before the night has two clocks
+  var RESYNC = 60000; // ms: a larger step of the device counter is its own, as in the parsers
   var COVER = 0.8; // part of a window that clean beats must cover, as in `tools/combinator.mjs`
 
   var N = root.NightWindows,
@@ -94,12 +95,11 @@
   }
 
   /* Averages the rows of one strap file. `add(rows)` takes the parsed rows of one piece, and `end()` gives
-     `{ rows, back }`. A row inside a blank span does not count, and a gap ends an average, so the hole stays a hole. */
+     the averages. A row inside a blank span does not count, and a gap ends an average, so the hole stays a hole. */
   function thinner() {
     var size = null,
       step = null,
       out = [],
-      back = false,
       g = null,
       last = null;
     function close() {
@@ -124,7 +124,6 @@
       }
       rows.forEach(function (r) {
         if (r.tMs === null) return;
-        if (last !== null && r.tMs < last - BACK) back = true;
         while (s < spans.length && spans[s].t0Ms <= r.tMs) until = Math.max(until, spans[s++].t1Ms);
         if (g && (g.n === size || r.tMs - last > 4 * step)) close();
         last = r.tMs;
@@ -141,20 +140,99 @@
       add: add,
       end: function () {
         close();
-        return { rows: out, back: back };
+        return out;
       }
     };
   }
-  /* One strap file, piece by piece → `thinner().end()` or a promise of it. A piece ends at the end of a line. */
+  /* DID THE HOST CLOCK OF THIS FILE LOSE MORE THAN `BACK`? `add(text)` takes whole lines, and a file can come in pieces.
+     A SEAMS file answers only for the capture host: Polar Sensor Logger writes none. Two tests, and one is enough:
+      · A stamp sorts before the stamp above it, by more than BACK. The stamps are ISO text, so only a stamp that sorts
+        before needs a parse. Two steps of 3 s pass this test, and so does a step that a gap covers.
+      · The host time minus the device time falls by more than BACK, and that difference keeps each step. A late packet
+        only raises it, so the least of each minute stands for the clock. A minute that falls more than BACK below an
+        earlier one marks the file. One row for each second of the host is enough, because a step stays in it. A
+        delivery that stays late by more than BACK for a full minute and then recovers marks the file too.
+     The device counter can also jump, as when the H10 gets the real time. A step above the resync limit of the parsers
+     starts the second test again. A file whose header names no device time has the first test only. */
+  function hostWatch() {
+    var last = '',
+      second = '',
+      column = -1,
+      back = false,
+      was = null, // the last row that gave a difference
+      minute = null, // { from, least } of the present minute
+      level = -Infinity; // the highest of the minutes before it
+    function parse(stamp) {
+      var t = root.DexClock.parseTimestamp(stamp);
+      return t ? t.tMs : null;
+    }
+    function compare(host, cells) {
+      var raw = String(cells[column] || '').trim(),
+        dev = Number(raw) / 1e6;
+      if (host === null || !raw || !isFinite(dev)) return;
+      if (was && (dev < was.dev || Math.abs(dev - was.dev - (host - was.host)) > RESYNC)) {
+        minute = null;
+        level = -Infinity;
+      }
+      was = { dev: dev, host: host };
+      if (minute && dev - minute.from >= WIN) {
+        level = Math.max(level, minute.least);
+        minute = null;
+      }
+      if (!minute) minute = { from: dev, least: Infinity };
+      minute.least = Math.min(minute.least, host - dev);
+      if (minute.least < level - BACK) back = true;
+    }
+    return {
+      add: function (text) {
+        for (var at = 0; at < text.length && !back; ) {
+          var end = text.indexOf('\n', at),
+            stop = text.indexOf(';', at);
+          if (end < 0) end = text.length;
+          var c = text.charCodeAt(at);
+          if (stop > at && stop < end && c >= 48 && c <= 57) {
+            var stamp = text.slice(at, stop);
+            if (stamp < last) {
+              var now = parse(stamp),
+                then = parse(last);
+              if (now !== null && then !== null && now < then - BACK) back = true;
+            }
+            last = stamp;
+            if (column > 0 && stamp.slice(0, 19) !== second) {
+              second = stamp.slice(0, 19);
+              compare(parse(stamp), text.slice(at, end).split(';'));
+            }
+          } else if (stop > at && stop < end) {
+            column = text
+              .slice(at, end)
+              .split(';')
+              .findIndex(function (name) {
+                return /^\s*sensor timestamp \[ns\]\s*$/i.test(name);
+              });
+          }
+          at = end + 1;
+        }
+      },
+      back: function () {
+        return back;
+      }
+    };
+  }
+  /* One strap file, piece by piece → `{ rows, back }` or a promise of it, with `back` from `hostWatch`. A piece ends at the end of a line. */
   function readChest(file, blanks, size) {
     var thin = thinner(),
+      watch = hostWatch(),
       step = size || PIECE,
       head = '',
       rest = '';
+    function add(text) {
+      watch.add(text);
+      thin.add(M.parseSensorXYZ(text, { runsText: blanks }));
+    }
     function piece(at) {
       if (at >= file.size) {
-        if (rest) thin.add(M.parseSensorXYZ(head + rest, { runsText: blanks }));
-        return thin.end();
+        if (rest) add(head + rest);
+        return { rows: thin.end(), back: watch.back() };
       }
       return file
         .slice(at, at + step)
@@ -165,7 +243,7 @@
           else all = head + all;
           var cut = all.lastIndexOf('\n') + 1;
           rest = all.slice(cut);
-          if (cut > head.length) thin.add(M.parseSensorXYZ(all.slice(0, cut), { runsText: blanks }));
+          if (cut > head.length) add(all.slice(0, cut));
           return piece(at + step);
         });
     }
@@ -188,28 +266,10 @@
     }
     return out;
   }
-  /* Does a host stamp of this file step back by more than BACK? The strap leg asks the same of its rows. A SEAMS file
-     answers only for the capture host: Polar Sensor Logger writes none. The stamps are ISO text, so a stamp that sorts
-     after the one before it is later, and only a stamp that sorts before it needs a parse. */
   function goesBack(text) {
-    var last = '';
-    for (var at = 0; at < text.length; ) {
-      var end = text.indexOf('\n', at),
-        stop = text.indexOf(';', at);
-      if (end < 0) end = text.length;
-      var c = text.charCodeAt(at);
-      if (stop > at && stop < end && c >= 48 && c <= 57) {
-        var stamp = text.slice(at, stop);
-        if (stamp < last) {
-          var now = root.DexClock.parseTimestamp(stamp),
-            then = root.DexClock.parseTimestamp(last);
-          if (now && then && now.tMs < then.tMs - BACK) return true;
-        }
-        last = stamp;
-      }
-      at = end + 1;
-    }
-    return false;
+    var watch = hostWatch();
+    watch.add(text);
+    return watch.back();
   }
   function parsed(rec, signal) {
     if (!rec || !rec[signal] || !N.known(rec.t0Ms)) throw new Error('no samples with a time');
@@ -221,12 +281,11 @@
       a = E.analyze(rec),
       k = 0;
     if (!a || !a.tt || !a.nn) return null;
-    var high = Array.from(a.tt, function (t) {
+    var idx = Array.from(a.tt, function (t) {
       while (k < a.timesSec.length && a.timesSec[k] < t - 1e-6) k++;
-      if (k === a.timesSec.length || Math.abs(a.timesSec[k] - t) > 1e-6) return null;
-      var c = Math.round(a.refIdx[k]);
-      return Math.max.apply(null, rec.int16.slice(Math.max(0, c - 2), c + 3));
+      return k === a.timesSec.length || Math.abs(a.timesSec[k] - t) > 1e-6 ? null : a.refIdx[k];
     });
+    var high = E.beatHeights(rec.int16, idx, rec.fs);
     /* An interval that spans a hole in the rows is the hole itself, so `beatRun` cannot see it by its time step, and its
        length counted as cover (Tern #22613). The engine marks such an interval in `nnSpansGap`, and it covers nothing. */
     var lost = Array.from(a.nn, function (_, i) {
