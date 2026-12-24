@@ -2,9 +2,19 @@
 # Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
 # Put capture-host/ on sys.path so tests can `import oxyii` etc. regardless of pytest version/cwd.
 import os
+import shutil
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# A caller can hold `GIT_DIR`, and a `git init` in a test would then write to that repository and not to its
+# `tmp_path` (tools/git-env.mjs, board #21989). Git names the variables. A box with no git runs no git test.
+if shutil.which("git"):
+    for _name in subprocess.run(
+        ["git", "rev-parse", "--local-env-vars"], check=True, capture_output=True, text=True
+    ).stdout.split():
+        os.environ.pop(_name, None)
 
 
 # ── recording subprocess double ──────────────────────────────────────────────────────────────────────

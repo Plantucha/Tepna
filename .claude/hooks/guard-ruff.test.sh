@@ -16,6 +16,9 @@
 # the failure this repo keeps paying for. Skipping says so out loud.
 # ═══════════════════════════════════════════════════════════════════════════════
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 
 # THE HOOK MUST NOT INHERIT THE RUNNING SESSION'S HATCH. `CLAUDE_ALLOW_UNFORMATTED_RUFF=1` is documented in
 # command position, and that is also the position which EXPORTS it to every child — `npm run

@@ -43,6 +43,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, producedByOf, snapshotNights } from './corpus-scope-core.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { trackedUploadPath } from './regen-goldens-core.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { writeRootOrDie } from './write-root.mjs';
@@ -1033,6 +1034,8 @@ function gitCommitShort(cwd = ROOT) {
 }
 
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let pass = 0;
   let fail = 0;
   const ok = (name, cond, extra = '') => {
