@@ -229,11 +229,13 @@ function loadRawFiles(fileList) {
       showPartGap(partsAbsentText(list.map((it) => it.name)));
       list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
       const _keysBefore = new Set(Object.keys(allRecordings));
+      const _unread = [];
       list.forEach((it) => {
         document.getElementById('rawPaste').value = it.text;
         _curFname = it.name;
         _curSeamsText = _pdPickSeams(it.name, _seamDrops);
-        calculate(); // stores into allRecordings + sets active
+        const _why = calculate(); // stores into allRecordings + sets active
+        if (_why) _unread.push(it.name + ' — ' + _why);
       });
       _curFname = null;
       _curSeamsText = null;
@@ -248,6 +250,9 @@ function loadRawFiles(fileList) {
         }
         if (_best != null && _best !== activeKey) selectRecordingPx(_best);
       }
+      /* Each `calculate` clears the alerts, so a refused file followed by a good one left no message. */
+      if (_unread.length && list.length > 1) showErr('Not loaded: ' + _unread.join(' · '));
+      if (!list.length && _seamDrops.length) showErr(_seamDrops.map((d) => d.name).join(', ') + ' — a clock-seam sidecar holds no beat intervals. Drop it together with the recording it belongs to.');
     })
     .catch((err) => {
       /* A file that cannot be read names itself (Shrike report 2332 A1). `Promise.all` had no rejection
@@ -284,7 +289,13 @@ let activeKey = null,
   _curFname = null,
   /* the sidecar BYTES for the stream `calculate()` is about to read, set by the drop lane beside
      `_curFname` and cleared with it — the same carrier idiom, so no call signature changes. */
-  _curSeamsText = null;
+  _curSeamsText = null,
+  /* The key a recomputation keeps. An undated record has no stamp to find itself again by. */
+  _curKey = null,
+  _rawSeen = null; // the text of the last calculation, as the input box holds it
+/* What each record was computed from: its text, its filename and its seam sidecar, under its key. It
+   stays outside the result object, because the JSON export writes that object as it is. */
+const _recInputs = new Map();
 const _PD_SEAM_NAME = /_(PPI|HR)SEAMS\b|_(PPI|HR)SEAMS\./i;
 /* The base a primary and its sidecar SHARE: the filename with its stream suffix removed. The box and
    Polar Sensor Logger both name a session `<vendor>_<device>_<stamp>_<STREAM>.txt`, so the base carries
@@ -756,16 +767,41 @@ function genSyntheticPatient() {
 // restore saved profile (manual entries persist across reloads)
 loadProfile();
 
+/* THE MODE CONTROL COMPUTES THE RECORD ON THE SCREEN, FROM ALL OF ITS INPUT. It called `calculate()`
+   after the drop had cleared the filename and the seam sidecar, so a record refused as `clock-seam`
+   came back with an rMSSD, a record dated by its filename came back undated as a second recording,
+   and a drop of several files computed the LAST file and moved the view to it. Text that the reader
+   typed after the last calculation is new input, and it is still computed as such. */
+function recalculateActive() {
+  const el = document.getElementById('rawPaste');
+  const src = activeKey != null && el.value === _rawSeen ? _recInputs.get(activeKey) : null;
+  if (!src) return calculate();
+  el.value = src.raw;
+  _curFname = src.fname;
+  _curSeamsText = src.seamsText;
+  _curKey = activeKey;
+  try {
+    return calculate();
+  } finally {
+    _curFname = null;
+    _curSeamsText = null;
+    _curKey = null;
+  }
+}
+
+/** Compute the text in the input box and show it. Returns the refusal sentence, or null when it computed. */
 function calculate() {
   clearAlerts();
   const raw = document.getElementById('rawPaste').value;
-  const parsed = parseRRInput(raw, _curSeamsText ? { seamsText: _curSeamsText } : undefined);
+  _rawSeen = raw;
+  const parsed = parseRRInput(raw, _curSeamsText != null ? { seamsText: _curSeamsText } : undefined);
   if (parsed.usable === false || !parsed.vals || parsed.vals.length < 10) {
     const why = parsed.reason || 'Need at least 10 RR values (ms).';
     // an empty / all-zero device onboard stream → point at the raw-waveform node
     const deviceEmpty = parsed.nRaw === 0 || (parsed.nUsable === 0 && parsed.nRaw > 0);
-    showErr(why + (deviceEmpty ? ' — analyze the raw optical waveform in PpgDex (`*_PPG.txt`) instead of the device onboard stream.' : ''));
-    return;
+    const msg = why + (deviceEmpty ? ' — analyze the raw optical waveform in PpgDex (`*_PPG.txt`) instead of the device onboard stream.' : '');
+    showErr(msg);
+    return msg;
   }
   // T5: RR content had no timestamp → try the filename so PulseDex can still be
   // placed on the shared clock and fused (was silently dropped as dateUnknown).
@@ -803,8 +839,9 @@ function calculate() {
     _hbD = pdExcludeRuns(a, _brkP, clean.refusedRuns).brk;
   const N = a.length;
   if (N < 10) {
-    showErr('Fewer than 10 usable RR values found.');
-    return;
+    const msg = 'Fewer than 10 usable RR values found.';
+    showErr(msg);
+    return msg;
   }
 
   // ── timing & coverage ──
@@ -871,16 +908,22 @@ function calculate() {
     nn50 = nn50c(_hv, _hbD);
   const hr = +(60000 / meanRR).toFixed(1),
     cv = sdnn == null ? null : +((sdnn / meanRR) * 100).toFixed(2);
-  const mx = +mxdmn(a).toFixed(1),
-    mo = modeV(a),
-    amo = +amo50(a, mo).toFixed(1);
+  /* Tern #24191 — the range and AMo50 of the whole record describe its spread, so they refuse with it.
+     The mode stays beside the mean: each says where the beats sit, not how far they spread. */
+  const mo = modeV(a),
+    mx = _pdRefuses ? null : +mxdmn(a).toFixed(1),
+    amo = _pdRefuses ? null : +amo50(a, mo).toFixed(1);
 
   // ── windowed (long recordings) ──
   let win = null,
     sdann = null,
     sdnnIdx = null,
     repSeg = _hv,
+    repTMin = null,
     winSpec = null;
+  // The two causes that refuse a figure drawn from ALL windows. An `ectopic-run` keeps the windows it left.
+  const _pdDiscont = _drop.discontinuous === true,
+    _pdNoMedian = _pdZeroVar || _pdDiscont;
   let dispRm = rm,
     dispSd = sdnn,
     dispHr = hr,
@@ -914,15 +957,14 @@ function calculate() {
          so it reads the median even where the record refuses to publish one. A null here made
          `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
       const _rmMedian = +medianOf(rmA).toFixed(2);
-      const _pdDiscont = _drop.discontinuous === true;
-      const _pdNoMedian = _pdZeroVar || _pdDiscont;
       dispRm = _pdNoMedian ? null : _rmMedian;
       dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
       dispHr = +medianOf(hrA).toFixed(1);
       dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
       dispMeanRR = +medianOf(rrA).toFixed(1);
-      sdann = +std(rrA).toFixed(2); // SD of 5-min mean-RR (long-recording index)
-      sdnnIdx = +mean(sdA).toFixed(2); // mean of 5-min SDNNs (long-recording index)
+      // Both read the same windows as the medians above, so they refuse with them (Tern #24191).
+      sdann = _pdNoMedian ? null : +std(rrA).toFixed(2); // SD of 5-min mean-RR (long-recording index)
+      sdnnIdx = _pdNoMedian ? null : +mean(sdA).toFixed(2); // mean of 5-min SDNNs (long-recording index)
       let bi = 0,
         bd = Infinity; // representative window = rmssd closest to night median
       for (let i = 0; i < rmA.length; i++) {
@@ -933,6 +975,7 @@ function calculate() {
         }
       }
       repSeg = win.segs[bi];
+      repTMin = win.wins[bi].tMin;
       // robust spectrum = MEDIAN of per-window Lomb–Scargle (detrended), not one window
       progress(60, 'Per-window spectra…');
       const sh = [],
@@ -1008,7 +1051,10 @@ function calculate() {
       ? { tp: winSpec.tp, hf: winSpec.hf, lf: winSpec.lf, vlf: winSpec.vlf, windows: winSpec.windows, basis: 'window-median', spanSec: winSpec.spanSec }
       : { tp: ls.tp, hf: ls.hf, lf: ls.lf, vlf: ls.vlf, windows: ls.tp == null ? 0 : 1, basis: 'whole-record', spanSec: ls.spanSec };
   const ans = ansBalance(sp.hf, sp.lf);
-  const respRate = winSpec ? winSpec.respRate : _runEx.keep ? null : ls.respRate;
+  /* The breathing rate and the four `ls*` bands come from the spectrum, so they refuse with it: over a
+     discontinuity always, and over an `ectopic-run` only when no window carries them (Tern #24191). */
+  const _lsRefused = _pdNoMedian || (_specRefuses && !winSpec);
+  const respRate = _lsRefused ? null : winSpec ? winSpec.respRate : ls.respRate;
   // The crude whole-night variance split (rmssd²-proxy) that fed the "VLF (night)"/"Total Pwr (night)"
   // display rows was REMOVED 2026-06-30 (DEEP-AUDIT-FIXES §1); Lomb–Scargle (ls) is the only PSD source.
   const cMeanRR = longRec ? dispMeanRR : meanRR;
@@ -1020,9 +1066,12 @@ function calculate() {
     cHr = longRec ? dispHr : hr;
   // representative geometric values for the comparable export line + the (short-term) Baevsky SI
   const gSeg = longRec ? repSeg : _hv;
-  const cMx = +mxdmn(gSeg).toFixed(1),
-    cMo = modeV(gSeg),
-    cAmo = +amo50(gSeg, cMo).toFixed(1);
+  // One published window is one stretch, so its SI stays. With no window, `gSeg` IS the refused record.
+  const _repIsWindow = !!(longRec && win && win.wins.length >= 3);
+  const _geoRefused = _pdRefuses && !_repIsWindow;
+  const cMo = modeV(gSeg),
+    cMx = _geoRefused ? null : +mxdmn(gSeg).toFixed(1),
+    cAmo = _geoRefused ? null : +amo50(gSeg, cMo).toFixed(1);
   const cCv = cSd == null ? null : +((cSd / cMeanRR) * 100).toFixed(2);
   const expSd1 = cRm == null ? null : +sd1(cRm).toFixed(2),
     expSd2 = cSd == null || cRm == null ? null : +sd2(cSd, cRm).toFixed(2);
@@ -1073,7 +1122,8 @@ function calculate() {
      call site (DA-V §2.6 F16). Absence propagates as null all the way to the render row, which prints
      an em-dash — the value never becomes a number anywhere along the way. */
   const _r1 = (v, d) => (v == null || !isFinite(v) ? null : +v.toFixed(d));
-  const si = _r1(siCalc(cAmo, cMo, cMx), 1); // SI is a short-term index → representative window
+  // `siCalc` divides, and `null / x` is 0, the best reading of this scale. So the refusal is read first.
+  const si = _geoRefused ? null : _r1(siCalc(cAmo, cMo, cMx), 1); // SI is a short-term index → representative window
   const _pp = typeof pxProfile === 'function' ? pxProfile() : {};
   /* §∅ — AN UNENTERED AGE IS NULL, AND TANAKA REFUSES. `|| 40` handed every reader who entered
      nothing a 40-year-old's HRmax, and that figure then set `hrmaxEff` and the whole VO₂ road.
@@ -1130,7 +1180,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
      refused record and refuse only when `repSeg` IS the whole record. That is the owner's
      2026-09-17 split: a per-window figure over an unrefused window stays. `researchReason` carries
      the name to the banner, which lists the rows that survived. */
-  const _repIsWindow = !!(longRec && win && win.wins.length >= 3);
   /* MSX-32 — DFA and sample entropy read the ORDER of the beats, so a cut series refuses them too. */
   const _repRefused = (_pdRefuses || !!_runEx.keep) && !_repIsWindow;
   const _repReason = _drop.reason || 'ectopic-run';
@@ -1296,6 +1345,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     hfnu,
     lfnu,
     si,
+    // A refused record keeps the SI of ONE window, and says which one it is.
+    ...(_pdRefuses && _repIsWindow ? { siBasis: 'representative-window', siWindowTMin: repTMin } : {}),
     vo2base: vo2b,
     vo2adj: vo2a,
     vo2gt,
@@ -1314,11 +1365,11 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     pnse,
     otr,
     rsa,
-    lsTP: ls.tp,
-    lsVLF: ls.vlf,
-    lsLF: ls.lf,
-    lsHF: ls.hf,
-    lsLFHF: ls.lfhf,
+    lsTP: _lsRefused ? null : ls.tp,
+    lsVLF: _lsRefused ? null : ls.vlf,
+    lsLF: _lsRefused ? null : ls.lf,
+    lsHF: _lsRefused ? null : ls.hf,
+    lsLFHF: _lsRefused ? null : ls.lfhf,
     respRate,
     dfa1,
     dfa1Basis: _dfa1Basis,
@@ -1368,9 +1419,10 @@ altitude factor then sat at 1 without saying whether a height was entered at all
       : null;
 
   // ── multi-day store: key by floating t0Ms (or a sequence if undated) ──
-  const _key = lastResult.t0Ms != null ? String(lastResult.t0Ms) : 'rec_' + ++_recSeq;
+  const _key = lastResult.t0Ms != null ? String(lastResult.t0Ms) : _curKey != null ? _curKey : 'rec_' + ++_recSeq;
   lastResult._key = _key;
   allRecordings[_key] = lastResult;
+  _recInputs.set(_key, { raw, fname: _curFname, seamsText: _curSeamsText });
   activeKey = _key;
 
   renderContext(lastResult);
@@ -1393,6 +1445,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     document.getElementById('prog').classList.remove('show');
     document.getElementById('proc').textContent = '';
   }, 700);
+  return null;
 }
 
 // ─── MULTI-DAY: switcher + cross-recording trends (additive; gated at ≥2) ─────
@@ -1492,7 +1545,7 @@ function renderRecSwitcherPx() {
           ' · ' +
           s.dispHr +
           ' bpm · rMSSD ' +
-          s.dispRm +
+          (s.dispRm == null ? '—' : s.dispRm) +
           '</div></button>'
         );
       })
@@ -1889,6 +1942,8 @@ function resetAll() {
   document.getElementById('proc').textContent = '';
   lastResult = null;
   allRecordings = {};
+  _recInputs.clear();
+  _rawSeen = null;
   activeKey = null;
   _recSeq = 0;
   _curFname = null;
@@ -2010,7 +2065,7 @@ if (window.DexActions)
       return toggleProfilePanel();
     },
     pulseModeOverride: function () {
-      if (window.lastResult) calculate();
+      if (window.lastResult) recalculateActive();
     }
   });
 

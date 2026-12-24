@@ -72736,6 +72736,235 @@
       T.eq('B.pdBuildNodeExport().schema.provenance → "null" (absent provenance is an explicit null, never a dropped key)', JSON.stringify(out.schema.provenance), 'null');
     });
 
+    /* Tern #24191 — THE MODE CONTROL AND THE REFUSED RECORD. The control computed the text left in the
+       input box, after the drop had cleared the filename and the seam sidecar. So a record refused as
+       `clock-seam` came back with an rMSSD, and a drop of two files moved the view to the last one.
+       This group RUNS the shipped drop lane, `calculate` and the control, over a stub page. */
+    group('PulseDex Mode control — it computes the record on the screen, and a refused record keeps no spread', 'pulsedex-app · pulsedex-dsp · runs the drop lane', function (T) {
+      var app = (env.sources || {})['pulsedex-app.js'] || '',
+        B = (env.PulseDex && env.PulseDex._bare) || null;
+      var cut = function (a, b) {
+        var i = app.indexOf(a),
+          j = i < 0 ? -1 : app.indexOf(b, i + a.length);
+        return j < 0 ? '' : app.slice(i, j);
+      };
+      var parts = {
+        lane: cut('function loadRawFiles(', '\n}\n') + '\n}\n',
+        state: cut('let allRecordings = {};', '\nfunction _pdPickSeams('),
+        pick: cut('function _pdPickSeams(', '\n}\n') + '\n}\n',
+        calc: cut('function recalculateActive(', '// ─── MULTI-DAY'),
+        stamp: cut('function _pdT0FromName(', '\n}\n') + '\n}\n',
+        select: cut('function selectRecordingPx(', '\n}\n') + '\n}\n'
+      };
+      var whole = Object.keys(parts).every(function (k) {
+        return parts[k].length > 60;
+      });
+      T.ok('the drop lane, the record store, `calculate` and the switcher are readable', whole, 'an anchor moved');
+      if (!whole) return;
+      if (!B || typeof B.parseRRInput !== 'function') {
+        T.skip('PulseDex._bare available', 'PulseDex not co-loaded in this runner');
+        return;
+      }
+      /* Every name the page would supply resolves here: the shipped DSP helpers first, then the page
+         state, then a function that does nothing (the draw calls). */
+      var page = function () {
+        var els = {},
+          errs = [],
+          store = Object.create(null);
+        var quiet = function () {
+          return null;
+        };
+        store.document = {
+          body: { classList: { add: quiet, remove: quiet } },
+          getElementById: function (id) {
+            return (els[id] = els[id] || { value: id === 'modeOverride' ? 'auto' : '', textContent: '', innerHTML: '', style: {}, classList: { add: quiet, remove: quiet } });
+          }
+        };
+        store.showErr = function (m) {
+          errs.push(m);
+        };
+        store.clearAlerts = function () {
+          errs.length = 0;
+        };
+        store.pxProfile = function () {
+          return {};
+        };
+        store.DexClock = env.DexClock;
+        store.console = { warn: quiet, log: quiet, info: quiet };
+        store.welltoryData = null;
+        store.cmpData = null;
+        store.lastResult = null;
+        store.setTimeout = quiet;
+        /* The lane is a promise chain. This one settles at once, so the test reads the result inline. */
+        var settled = function (v) {
+          return {
+            then: function (f) {
+              return settled(f(v));
+            },
+            catch: function () {
+              return settled(v);
+            },
+            now: v
+          };
+        };
+        store.Promise = {
+          all: function (list) {
+            return settled(
+              list.map(function (p) {
+                return p.now;
+              })
+            );
+          }
+        };
+        var scope = new Proxy(store, {
+          has: function (_t, k) {
+            return typeof k === 'string' && k !== '__out';
+          },
+          get: function (t, k) {
+            if (typeof k !== 'string') return undefined;
+            if (k in t) return t[k];
+            if (k in B) return B[k];
+            return k in globalThis && /^(Object|Array|Math|Number|String|Set|Map|Date|JSON|RegExp|Uint8Array|Float64Array|isFinite|isNaN|undefined|NaN|Infinity)$/.test(k) ? globalThis[k] : quiet;
+          }
+        });
+        store.window = scope;
+        var out = {};
+        new Function(
+          '__scope',
+          '__out',
+          'with (__scope) {' +
+            [parts.state, parts.stamp, parts.pick, parts.lane, parts.calc, parts.select].join('\n') +
+            ';__out.drop = loadRawFiles; __out.mode = recalculateActive; __out.select = selectRecordingPx; __out.all = () => allRecordings; __out.key = () => activeKey; }'
+        )(scope, out);
+        return {
+          drop: function (files) {
+            out.drop(
+              files.map(function (f) {
+                return {
+                  name: f[0],
+                  text: function () {
+                    return settled(f[1]);
+                  }
+                };
+              })
+            );
+          },
+          mode: function (m) {
+            els.modeOverride.value = m;
+            out.mode();
+          },
+          type: function (t) {
+            els.rawPaste.value = t;
+          },
+          keys: function () {
+            return Object.keys(out.all());
+          },
+          r: function () {
+            return store.lastResult;
+          },
+          errs: errs
+        };
+      };
+      var rec = function (beats, hour, base) {
+        var t = Date.UTC(2026, 5, 1, hour),
+          rows = ['Phone timestamp;RR-interval [ms]'];
+        for (var i = 0; i < beats; i++) {
+          var v = base + Math.round(30 * Math.sin(i / 2.1) + 12 * Math.sin(i / 7.7) + ((i * 7919) % 13));
+          t += v;
+          rows.push(new Date(t).toISOString().slice(0, 23) + ';' + v);
+        }
+        return rows.join('\n');
+      };
+      var seams =
+        '# schema=1 stream=rr rule=rate-diff\n' +
+        'phone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n' +
+        '2026-06-01T07:11:05.000;700;240000.0;7.7;239992.3;-12.0;312000.0\n';
+      var NAME = 'Polar_H10_AAAA_20260601_070000_RR.txt',
+        SIDE = 'Polar_H10_AAAA_20260601_070000_HRSEAMS.txt',
+        shortRec = rec(1200, 7, 950);
+      var P = page();
+      P.drop([
+        [NAME, shortRec],
+        [SIDE, seams]
+      ]);
+      var r = P.r() || {};
+      T.eq('a record with a clock seam refuses', r.hrvReason, 'clock-seam');
+      T.eq('…and with no 5-min window, no spread figure stays', [r.rmssd, r.si, r.mx, r.amo50, r.respRate, r.lsTP, r.lsHF, r.lsLFHF].join(), ',,,,,,,');
+      T.ok('…while the mean and the mode stay', r.meanRR > 900 && r.mode_ms > 900, r.meanRR + ' / ' + r.mode_ms);
+      P.mode('morning');
+      var m = P.r() || {};
+      T.eq('🔴 Mode keeps the refusal, the filename and one record', [m.mode, m.hrvReason, m.rmssd, m.fname, P.keys().length].join(), ['morning', 'clock-seam', null, NAME, 1].join());
+
+      P = page();
+      P.drop([
+        [NAME, rec(12000, 7, 960)],
+        [SIDE, seams]
+      ]);
+      r = P.r() || {};
+      T.ok('PRE · a longer record publishes 5-min windows', r.longRec === true && r.hrvReason === 'clock-seam', r.longRec + ' ' + r.hrvReason);
+      T.eq('its figures over ALL windows refuse', [r.sdann, r.sdnnIdx, r.respRate, r.lsTP].join(), ',,,');
+      T.ok('…and its SI stays, and names the one window it reads', r.si > 0 && r.siBasis === 'representative-window' && Number.isFinite(r.siWindowTMin), [r.si, r.siBasis, r.siWindowTMin].join());
+      P = page();
+      P.drop([[NAME, rec(12000, 7, 960)]]);
+      r = P.r() || {};
+      T.ok(
+        'CONTROL · the same record with no seam keeps them all',
+        r.hrvReason == null && r.sdann != null && r.sdnnIdx > 0 && r.respRate > 0 && r.lsTP > 0 && r.mx > 0 && r.amo50 > 0,
+        JSON.stringify([r.hrvReason, r.sdann, r.sdnnIdx, r.respRate, r.lsTP, r.mx, r.amo50])
+      );
+      T.ok('…and its result object carries no window note', !('siBasis' in r), JSON.stringify(r.siBasis));
+
+      P = page();
+      P.drop([
+        ['Polar_H10_AAAA_20260601_070000_RR.txt', rec(2400, 7, 960)],
+        ['Polar_H10_AAAA_20260601_130000_RR.txt', rec(900, 13, 880)]
+      ]);
+      T.eq('PRE · a drop of two shows the longer one', (P.r() || {}).fname, NAME);
+      P.mode('morning');
+      T.eq('🔴 Mode computes the record on the screen, not the last file', [(P.r() || {}).fname, P.keys().length].join(), NAME + ',2');
+
+      var plain = shortRec
+        .split('\n')
+        .slice(1)
+        .map(function (l) {
+          return l.split(';')[1];
+        })
+        .join('\n');
+      P = page();
+      P.drop([['plain.txt', plain]]);
+      P.mode('morning');
+      T.eq('an undated record keeps its place under Mode', [(P.r() || {}).fname, P.keys().length].join(), 'plain.txt,1');
+      P = page();
+      P.drop([[NAME, plain]]);
+      P.mode('morning');
+      T.eq('a record dated by its filename stays dated, and stays one record', [(P.r() || {}).t0Ms, P.keys().length].join(), Date.UTC(2026, 5, 1, 7) + ',1');
+      P = page();
+      P.drop([['plain.txt', plain]]);
+      P.type(plain.split('\n').slice(0, 700).join('\n'));
+      P.mode('spot');
+      T.ok('CONTROL · text typed after the last calculation is a new record', P.keys().length === 2 && !(P.r() || {}).fname, P.keys().join());
+
+      P = page();
+      P.drop([
+        ['bad_RR.txt', 'nothing here'],
+        [NAME, shortRec]
+      ]);
+      T.ok('a refused file in a drop is named beside the good one', /^Not loaded: bad_RR\.txt — /.test(P.errs.join('')) && (P.r() || {}).fname === NAME, P.errs.join(' | '));
+      P = page();
+      P.drop([[SIDE, seams]]);
+      T.ok('a sidecar dropped alone says so', /HRSEAMS\.txt — a clock-seam sidecar holds no beat intervals/.test(P.errs.join('')), P.errs.join(' | '));
+      P = page();
+      P.drop([
+        [NAME, shortRec],
+        [SIDE, '']
+      ]);
+      r = P.r() || {};
+      T.eq('∅ an empty sidecar is named, never read as no sidecar', [(r.seamState || {}).reason, (r.seamState || {}).seams].join(), 'sidecar-empty,');
+      P = page();
+      P.drop([[NAME, shortRec]]);
+      T.eq('CONTROL · a record with no sidecar keeps its own reason', ((P.r() || {}).seamState || {}).reason, 'no-seam-sidecar');
+    });
+
     /* The BD-1 leg read the TEXT `tierBadge('measured', 'Counted beats` and stayed green while the card
        threw: `tierBadge` was private to the render module, and the app module calls it by its bare name.
        So this group RUNS the card, and hands it only the names that the render module publishes. */

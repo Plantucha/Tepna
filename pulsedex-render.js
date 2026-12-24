@@ -119,10 +119,11 @@ function seamContextNote(r) {
        representative window IS the whole record and they refuse too. */
     if (r.researchReason)
       parts.push(
-        'The fragmentation indices, the two PRSA capacities and the triangular index read the whole series, so they refuse with it. ' +
+        'The fragmentation indices, the two PRSA capacities, the triangular index, AMo50 and MxDMn read the whole series, so they refuse with it. ' +
           (r.repSurvives
-            ? 'DFA α1 and SampEn stay: they read the representative 5-min window, which the window pass published.'
-            : 'DFA α1 and SampEn refuse too, because no 5-min window was adopted and the representative window IS the whole record.')
+            ? 'DFA α1 and SampEn stay, and so does the Baevsky SI: they read the representative 5-min window, which the window pass published.' +
+              (r.hrvReason === 'ectopic-run' ? '' : ' SDANN, the SDNN index and the breathing rate read every window, so they refuse.')
+            : 'DFA α1 and SampEn refuse too, and so does the Baevsky SI, because no 5-min window was adopted and the representative window IS the whole record.')
       );
   }
   /* MSX-32 — REDUCED COVERAGE ANNOTATES. The figures publish over the beats outside the runs, and the line
@@ -492,9 +493,9 @@ function renderTable(r) {
         ]
       : []),
     ['CV', r.cv, '%', '5–12 rest', 'neutral', 'SDNN/MeanRR×100'],
-    ['MxDMn', r.mx, 'ms', '—', 'neutral', 'Max−Min RR' + (r.longRec ? ' (whole-night range)' : '')],
+    ['MxDMn', r.mx == null ? '—' : r.mx, 'ms', '—', 'neutral', 'Max−Min RR' + (r.longRec ? ' (whole-night range)' : '')],
     ['Mode', r.mode_ms, 'ms', '≈mean', 'neutral', 'Most common RR bin (±10ms)'],
-    ['AMo50', r.amo50, '%', '20–50', 'neutral', '% beats within Mode±25ms'],
+    ['AMo50', r.amo50 == null ? '—' : r.amo50, '%', '20–50', 'neutral', '% beats within Mode±25ms'],
     ['Min RR', r.min, 'ms', '—', 'neutral', 'Shortest interval (post-clean)'],
     ['Max RR', r.max, 'ms', '—', 'neutral', 'Longest interval (post-clean)'],
     ['Q1 (25th)', r.q25, 'ms', '—', 'neutral', '25th percentile'],
@@ -526,7 +527,14 @@ function renderTable(r) {
        why. The note names the source, as the Baevsky SI and DFA rows already do. A refused
        representative rMSSD gives a null here, which is the refusal travelling with its source. */
     ['ln(rMSSD)', r.lnrmssd, '—', '≥3.5', r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad', 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')],
-    ['Baevsky SI', r.si != null ? r.si : '—', 'a.u.', pdNorm('si'), pdBand('si', r.si), 'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' : '')],
+    [
+      'Baevsky SI',
+      r.si != null ? r.si : '—',
+      'a.u.',
+      pdNorm('si'),
+      pdBand('si', r.si),
+      'Stress index AMo/(2·Mo·MxDMn) · Mo & MxDMn in seconds' + (r.longRec ? ' · rep. window' + (r.siWindowTMin != null ? ' at ' + r.siWindowTMin + ' min' : '') : '')
+    ],
     // SBP est / DBP est / HTN Pattern rows REMOVED 2026-06-22 (DEX-SUITE-EXTERNAL-REVIEW-v2 §🔴):
     // HRV→BP has no validity and these rendered unbadged after their registry entries were dropped.
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
@@ -555,7 +563,7 @@ function renderTable(r) {
     ['— ADVANCED / RESEARCH —', '', '', '', 'neutral', r.longRec ? 'Computed on a representative 5-min window; not Welltory-derived' : 'Single-segment metrics; not Welltory-derived'],
     [
       'Resp Rate',
-      r.respRate,
+      r.respRate == null ? '—' : r.respRate,
       'br/min',
       pdNorm('resp'),
       pdRespGrade(r),
@@ -742,9 +750,9 @@ function wtRowObj(r) {
     'Mean RR': useRR,
     SDNN: useSd,
     rMSSD: useRm,
-    MxDMn: +(r.expMx / 1000).toFixed(3),
+    MxDMn: r.expMx == null ? '' : +(r.expMx / 1000).toFixed(3),
     pNN50: usePn,
-    AMo50: r.expAmo,
+    AMo50: r.expAmo == null ? '' : r.expAmo,
     Mode: +(r.expMo / 1000).toFixed(3),
     'Total power': r.tp,
     HF: r.hf,
