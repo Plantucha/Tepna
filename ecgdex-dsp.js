@@ -3839,6 +3839,7 @@
       resSeries: Array.from(res),
       M,
       denomSec,
+      baseSec, // the seconds with beats, before the exclusion: `denomSec` is what stays of it
       coveredSec,
       excludedSec,
       reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
@@ -6137,6 +6138,7 @@
         hrSeries: cvhr.hrSeries,
         resSeries: cvhr.resSeries,
         denomSec: cvhr.denomSec,
+        baseSec: cvhr.baseSec,
         // absent on a refusal: that series is empty, so it has no second to give a cause for
         ...(cvhrRaw.hrAbsentSec ? { hrAbsent: cvhrRaw.hrAbsent, hrAbsentSec: cvhrRaw.hrAbsentSec } : {}),
         ...(cvhr.reason ? { reason: cvhr.reason } : {})

@@ -66222,6 +66222,7 @@
       };
       var COLORS = { green: '#0f0', amber: '#fa0', red: '#f00', dim: '#6F8096', blue: '#00f' };
       var UI = {
+        cvhrHoursText: env.ECGUI && env.ECGUI.cvhrHoursText,
         COLORS: COLORS,
         lineChart: function () {
           return '<svg-data/>';
@@ -73389,7 +73390,7 @@
          it — that one read `r.cvhr.events.length` with no guard at all and threw on a night with
          staging but no CVHR. */
       T.eq('the renderTable rows carry ONE CVHR index row literal', R.split("['CVHR index',").length - 1, 1);
-      T.ok('the surviving index row reads cvhr under a guard', R.indexOf("['CVHR index', r.cvhr ? r.cvhr.index : '—'") !== -1);
+      T.ok('the surviving index row reads cvhr under a guard', R.indexOf("['CVHR index', r.cvhr ? pv(r.cvhr.index) : '—'") !== -1);
       T.ok('the events row reads events.length under the same guard', R.indexOf("['CVHR events', r.cvhr ? r.cvhr.events.length") !== -1);
     });
 
@@ -189642,6 +189643,7 @@
       };
       var clean = night({});
       T.eq('CONTROL · a clean recording has no absent second', nulls(clean), 0);
+      T.ok('analyze passes the base of the CVHR hours on, with the hours in use', clean.baseSec > 0 && clean.denomSec === clean.baseSec, clean.denomSec + ' of ' + clean.baseSec);
       T.eq('the device card does not compare a second that the line leaves out', pairs(noise), pairs(clean) - Math.max(60, nulls(noise)));
       T.eq('GUARD · every second beat early, clean signal: no second is absent', nulls(night({ every: 2 })), 0);
       T.eq('GUARD · irregular rhythm, clean signal: no second is absent', nulls(night({ sd: 0.22 })), 0);
@@ -189787,6 +189789,50 @@
       if (app) T.ok('the card of the rate line prints the sentence', app.indexOf('UI.lowQualityNote(r.rateLineLowQuality)') > app.indexOf("$('cvhrBody').innerHTML"));
       else T.skip('ecgdex-app.js source', 'not fetched in this lane');
       T.eq('∅ no answer, no sentence', UI.lowQualityNote(null), '');
+    });
+
+    group('ECGDex CVHR index — each place that prints it gives the hours in use, or the cause (Tern #22819)', 'ecgdex-render · cvhrHoursText · ecgdex-dsp · baseSec · ∅', function (T) {
+      var D = env.ECGDSP,
+        UI = env.ECGUI;
+      if (!(D && typeof D.detectCVHR === 'function' && UI && typeof UI.cvhrHoursText === 'function')) {
+        T.skip('ECGUI.cvhrHoursText available', 'ecgdex-dsp or ecgdex-render not wired in this lane');
+        return;
+      }
+      // two hours, one beat in each second; the first `off` beats are replaced and have no trust
+      var rec = function (off, n) {
+        var nn = [],
+          tt = [],
+          m = { corrected: [], noTrust: [], removed: [], dropouts: [] };
+        for (var i = 0; i < (n || 7200); i++) {
+          nn.push(1000);
+          tt.push(i + 0.5);
+          m.corrected.push(i < off ? 1 : 0);
+          m.noTrust.push(i < off ? 1 : 0);
+          m.removed.push(0);
+        }
+        return D.detectCVHR(nn, tt, undefined, undefined, m);
+      };
+      var full = rec(0),
+        part = rec(2880),
+        none = rec(4320);
+      T.eq('a full record: all of its hours are in use', UI.cvhrHoursText(full), 'over 2.0 h of the 2.0 h with beats');
+      T.ok('60 % in use: the index stays', part.index === 0 && Math.abs(part.denomSec / part.baseSec - 0.6) < 0.01, part.denomSec + ' of ' + part.baseSec);
+      T.eq('…and the text gives the hours', UI.cvhrHoursText(part), 'over 1.2 h of the 2.0 h with beats');
+      T.eq('40 % in use: there is no index', none.index, null);
+      T.eq('…and the text gives the cause with the hours', UI.cvhrHoursText(none), 'no index: only 0.8 h of the 2.0 h with beats can be used');
+      T.eq('a short series: the text gives the beat count', UI.cvhrHoursText(rec(0, 30)), 'no index: 30 beats, and 60 are necessary');
+      T.eq('an impossible span has a sentence', UI.cvhrHoursText({ index: null, reason: 'implausible-span' }), 'no index: the time span of the recording is not plausible');
+      T.eq('a cause without a sentence goes out as it is', UI.cvhrHoursText({ index: null, reason: 'a < b' }), 'no index: a &lt; b');
+      T.eq('∅ an index with no hours gets no made-up hours', UI.cvhrHoursText({ index: 5 }), 'hours not recorded');
+      T.eq('∅ no answer says so', UI.cvhrHoursText(null), 'no index: the screen has no answer');
+      var app = String((env.sources || {})['ecgdex-app.js'] || ''),
+        prof = String((env.sources || {})['ecgdex-profile.js'] || '');
+      if (app) {
+        T.eq('the four places of the page print the text', app.split('UI.cvhrHoursText(r.cvhr)').length - 1, 4);
+        T.ok('no place prints the index without the test for an absent value', !/\$\{r\.cvhr\.index\}|\? r\.cvhr\.index :/.test(app));
+      } else T.skip('ecgdex-app.js source', 'not fetched in this lane');
+      if (prof) T.ok('the subscore on the first card prints it too', /label: 'CVHR\/h'[^\n]*note: global\.ECGUI\.cvhrHoursText\(r\.cvhr\)/.test(prof));
+      else T.skip('ecgdex-profile.js source', 'not fetched in this lane');
     });
 
     group('ECGDex CVHR card — a removed part shorter than one drawn step is a gap (Ibis F2)', 'ecgdex-render · thinSeries · ∅', function (T) {

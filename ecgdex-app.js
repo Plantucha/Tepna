@@ -768,7 +768,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        were `cvhrIndex` under AHI's name, units and cut-points, and §9 measured that index against
        device-scored residual AHI at r = −0.151 (p = 0.36). Replaced by the index itself, under its
        own name and with a neutral severity: there is no validated cut-point to colour it by. */
-    if (r.longRec && !r.ambulatory && r.cvhr) personalized.push({ l: 'CVHR index', v: pv(r.cvhr.index), sub: '/h · cyclic HR variation — not an apnea count', s: 'neutral' });
+    if (r.longRec && !r.ambulatory && r.cvhr)
+      personalized.push({ l: 'CVHR index', v: pv(r.cvhr.index), sub: '/h · cyclic HR variation — not an apnea count · ' + UI.cvhrHoursText(r.cvhr), s: 'neutral' });
     if (r.morph) {
       personalized.push({
         l: 'Ectopy',
@@ -887,7 +888,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* §10 retirement, second copy (residue 2026-11-08-ecgdex-cvhr-keeps-ahi-cut-points-in-two-render-copies):
            no validated cut-point exists for a CVHR index (r = −0.151 against device AHI), so the tile is
            neutral and names no apnea. The <5 / <15 ladder was AHI's. */
-        sub: r.ambulatory ? 'suppressed · ambulatory' : r.longRec && r.profile && r.profile.cpap ? 'surges/h · on CPAP' : 'surges/h · not an apnea count',
+        sub:
+          (r.ambulatory ? 'suppressed · ambulatory' : r.longRec && r.profile && r.profile.cpap ? 'surges/h · on CPAP' : 'surges/h · not an apnea count') +
+          (r.longRec && !r.ambulatory && r.cvhr ? ' · ' + UI.cvhrHoursText(r.cvhr) : ''),
         s: 'neutral'
       },
       { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
@@ -1106,7 +1109,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const pts = UI.thinSeries(hs, 1400);
       const marks = r.cvhr.events.map((e) => e.sec / 60);
       $('cvhrBody').innerHTML =
-        `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${r.cvhr.index}/h · axis spans this 1 Hz smoothed series' own minimum and maximum, so it can reach past the per-epoch mean HR range</span></div>` +
+        `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${pv(r.cvhr.index, '/h')} · ${UI.cvhrHoursText(r.cvhr)} · axis spans this 1 Hz smoothed series' own minimum and maximum, so it can reach past the per-epoch mean HR range</span></div>` +
         UI.lineChart(pts, UI.COLORS.amber, { W: 680, H: 150, marks, xfmt: (x) => (x / 60).toFixed(1) + 'h', yfmt: (y) => y.toFixed(0) + ' bpm' }) +
         /* The "Est. AHI ≈ N /h · Moderate" pill that stood here is retired (§10). The two pills that
            remain state provenance rather than a clinical grade. */
@@ -2399,7 +2402,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ...(r.longRec && !r.ambulatory
         ? [
             /* §10 retirement, second copy: no AHI target or ladder on a CVHR index (residue 2026-11-08). */
-            ['CVHR index', r.cvhr ? r.cvhr.index : '—', '/h', '—', 'neutral', 'Cyclic variation of HR — an autonomic signature, not an apnea count'],
+            ['CVHR index', r.cvhr ? pv(r.cvhr.index) : '—', '/h', '—', 'neutral', 'Cyclic variation of HR — an autonomic signature, not an apnea count · ' + UI.cvhrHoursText(r.cvhr)],
             ['CVHR events', r.cvhr ? r.cvhr.events.length : '—', 'count', '—', 'neutral', 'autonomic_surge events emitted'],
             ['Total sleep', r.totSleep == null ? '—' : r.totSleep.toFixed(0), 'min', '—', 'neutral', 'REM + NREM (built-in stage network)'],
             ['NREM', r.stageMin && r.stageMin.NREM != null ? r.stageMin.NREM.toFixed(0) : '—', 'min', '—', 'neutral', 'Light and deep sleep as one count'],

@@ -542,6 +542,22 @@ window.evBadge = evBadge;
     return 'The beat quality is low in one third of this recording or more. The filter that removes wrong seconds compares each part with the rest of the recording, so wrong seconds can stay in the line. ';
   }
 
+  /* THE HOURS UNDER THE CVHR INDEX, OR WHY THERE IS NO INDEX (Tern #22819). Less coverage annotates
+     (owner, 2026-09-17), so each place that prints the index prints this text beside it. A cause
+     that has no sentence here goes out as it is, never as silence. */
+  function cvhrHoursText(cvhr) {
+    if (!cvhr) return 'no index: the screen has no answer';
+    const h = (sec) => (sec / 3600).toFixed(1) + ' h';
+    const known = Number.isFinite(cvhr.denomSec) && Number.isFinite(cvhr.baseSec);
+    if (Number.isFinite(cvhr.index)) return known ? `over ${h(cvhr.denomSec)} of the ${h(cvhr.baseSec)} with beats` : 'hours not recorded';
+    const why = String(cvhr.reason || '');
+    if (why === 'cvhr-exclusion-covers-most-of-span')
+      return known && cvhr.baseSec > 0 ? `no index: only ${h(cvhr.denomSec)} of the ${h(cvhr.baseSec)} with beats can be used` : 'no index: no time with beats';
+    if (why === 'implausible-span') return 'no index: the time span of the recording is not plausible';
+    if (/^\d+ beats < 60$/.test(why)) return `no index: ${why.split(' ')[0]} beats, and 60 are necessary`;
+    return why ? 'no index: ' + why.replace(/&/g, '&amp;').replace(/</g, '&lt;') : 'no index: no cause is recorded';
+  }
+
   /* Ibis F2 (Tern #22613) — THE CVHR LINE IS THINNED TO ONE POINT IN `step` SECONDS. It read one
      second and none of the others, so a removed part shorter than `step` could fall between two
      points and the line ran across it. A point is now a gap when any second of its window is absent.
@@ -916,6 +932,7 @@ window.evBadge = evBadge;
     epochSeries,
     thinSeries,
     lowQualityNote,
+    cvhrHoursText,
     lineChart,
     qtcTrendPoints,
     poincare,
