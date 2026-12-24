@@ -92464,6 +92464,59 @@
        RESTORATION IS IN A `finally` AND THEN ASSERTED. A global mutated by one group and left that
        way would silently change every group that runs after it, and the failure would surface
        somewhere unrelated. */
+    /* 2026-12-23-baevsky-range-in-seconds-is-read-as-milliseconds — MODE SETTLES THE MxDMn UNIT.
+       From 0.5 to below 3 an MxDMn is a possible value in either unit. A seconds Mode reads it as
+       seconds with the flag; a milliseconds Mode gives no MxDMn and a named refusal. Made-up pairs. */
+    group('guardBaevsky — Mode settles the unit of an MxDMn from 0.5 to below 3', 'quantity · hrvdex-dsp · residue', function (T) {
+      var Q = env.DexUnits;
+      if (!Q || typeof Q.guardBaevsky !== 'function') {
+        T.skip('DexUnits.guardBaevsky available', 'quantity.js not loaded');
+        return;
+      }
+      var g = function (mode, mx) {
+        var r = Q.guardBaevsky(mode, mx);
+        return JSON.stringify([r.mxdmnS, r.flagged, r.refused]);
+      };
+      T.eq('a seconds Mode reads MxDMn 0.7 as seconds, with the flag', g(0.8, 0.7), '[0.7,true,null]');
+      T.eq('a seconds Mode reads MxDMn 1.2 as seconds, with the flag', g(0.8, 1.2), '[1.2,true,null]');
+      T.eq('a seconds Mode reads MxDMn 0.5 as seconds (the lower limit is in the band)', g(0.8, 0.5), '[0.5,true,null]');
+      var gs = Q.guardBaevsky(0.8, 0.7);
+      T.eq('the SI of Mode 0.8, MxDMn 0.7, AMo50 40 is 35.7, not 35,714', Math.round(Q.baevskySI(40, gs.modeS, gs.mxdmnS) * 10) / 10, 35.7);
+      T.eq('a milliseconds Mode gives no MxDMn 0.7 and names the refusal', g(800, 0.7), '[null,true,"mxdmn-unit-unsettled-by-ms-mode"]');
+      T.eq('a milliseconds Mode gives no MxDMn 2.9 and names the refusal', g(800, 2.9), '[null,true,"mxdmn-unit-unsettled-by-ms-mode"]');
+      T.ok('the refusal carries a reason text', /not settled/.test(String(Q.guardBaevsky(800, 1.2).reason)), String(Q.guardBaevsky(800, 1.2).reason));
+      T.eq('CONTROL · MxDMn 3 is above the band and reads as milliseconds', g(800, 3), '[0.003,false,null]');
+      T.eq('CONTROL · MxDMn 0.49 is below the band and reads as seconds', g(800, 0.49), '[0.49,false,null]');
+      T.eq('CONTROL · a seconds pair keeps its reading', g(0.8, 0.3), '[0.3,false,null]');
+      T.eq('CONTROL · a milliseconds pair keeps its reading', g(800, 300), '[0.3,false,null]');
+      T.eq('CONTROL · with no Mode the old reading stays (another row)', g(null, 1.2), '[0.0012,true,null]');
+
+      var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
+      if (!D || typeof D.computeDerived !== 'function') {
+        T.skip('computeDerived available', 'HRVDex._bare not loaded');
+        return;
+      }
+      var run = function (mode, mx) {
+        var rows = [];
+        for (var n = 0; n < 4; n++) {
+          var t = Date.UTC(2026, 5, 10, 3, 0, 0) + n * 86400000;
+          rows.push({ _hr: 62, _meanRR: 968, _sdnn: 54, _rmssd: 41, _mxdmn: mx, _amo50: 40, _mode: mode, _spanMin: 6, _tMs: t, _date: env.realmDate ? env.realmDate(t) : new Date(t) });
+        }
+        D.computeDerived(rows);
+        return rows[rows.length - 1];
+      };
+      var ref = run(800, 0.7);
+      T.eq('HRVDex gives no SI, CSI or MxDMn ratio over the refusal', JSON.stringify([ref.d_si, ref.d_csi, ref.d_mxdmn_meanrr].map(Number.isFinite)), '[false,false,false]');
+      T.eq('HRVDex names the refusal on the night', ref._siRefused, 'mxdmn-unit-unsettled-by-ms-mode');
+      var sec = run(0.8, 0.7);
+      T.eq('HRVDex reads the seconds pair: SI 35.7, flagged', JSON.stringify([Math.round(sec.d_si * 10) / 10, sec.d_si_flagged]), '[35.7,true]');
+      T.eq('HRVDex reads the seconds pair: CSI is MxDMn over Mean RR in seconds', Math.round(sec.d_csi * 1000) / 1000, Math.round((0.7 / 0.968) * 1000) / 1000);
+      var ctl = run(800, 300);
+      T.ok('CONTROL · a milliseconds pair writes no refusal field', !('_siRefused' in ctl) && Number.isFinite(ctl.d_si), String(ctl._siRefused));
+      var rnd = (env.sources || {})['hrvdex-render.js'] || '';
+      if (rnd) T.ok('the render names the refusal before the normalized note', /else if \(r\._siRefused\)[\s\S]{0,200}not computed[\s\S]*else if \(r\.d_si_ms\)/.test(rnd), 'no refusal note');
+    });
+
     group('HRVDex computeDerived — the quantity.js-absent fallback arms', 'hrvdex-dsp · known-answer · mutation-pinned', function (T) {
       var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
       if (!D || typeof D.computeDerived !== 'function') {

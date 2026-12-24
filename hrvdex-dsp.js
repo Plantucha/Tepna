@@ -1185,6 +1185,8 @@
            export bytes byte-identical. */
         if (_baev.modeAssumedMs) r._siMsMode = true;
         if (_baev.mxdmnAssumedMs) r._siMsMxdmn = true;
+        // A refusal names itself; written only when it fires, so every other night keeps its bytes.
+        if (_baev.refused) r._siRefused = _baev.refused;
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by CSI
@@ -1198,7 +1200,8 @@
       // (seconds) MxDMn by meanRR in seconds. Reading raw _mxdmn (SECONDS in a Welltory export) against raw
       // _meanRR (ms) made this ratio 1000× LOW — the un-guarded sibling of the very mixed-unit trap
       // DexUnits.guardBaevsky exists for (DEEP-AUDIT-2026-07-11 §4). Same operands as d_csi; do not re-fork.
-      var _mxdmnS0 = r._baevskyS && r._baevskyS.mxdmnS != null ? r._baevskyS.mxdmnS : r._mxdmn;
+      // The raw fallback is for a realm with no guard only: a guard that refused the MxDMn unit leaves it absent.
+      var _mxdmnS0 = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
       // MeanRR routed through the SAME DexUnits.asSecondsRR detector the guard uses for Mode/MxDMn — so a
       // vendor exporting MeanRR in SECONDS no longer mis-scales this ratio (and d_csi below) by ~10³× via
       // the old hard /1000. The adaptive detector leaves a real-ms MeanRR at ms→s (the mixed-convention
@@ -1285,7 +1288,7 @@
       // converts meanRR ms→s above, so both operands are seconds; do NOT re-fork the threshold.
       // F5: guardBaevsky now reads MxDMn through the dispersion guard (it is one), so a real
       // MxDMn < 10 ms no longer arrives here 1000× large; the guard's verdict is surfaced.
-      var _mxdmnS = r._baevskyS && r._baevskyS.mxdmnS != null ? r._baevskyS.mxdmnS : r._mxdmn;
+      var _mxdmnS = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
       r.d_csi = meanRR_s > 0 && _mxdmnS != null ? _mxdmnS / meanRR_s : NaN;
       r.d_csi_flagged = !!(r.d_si_flagged || (_mrrQ && _mrrQ.flagged));
 
