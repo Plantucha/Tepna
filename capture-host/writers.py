@@ -3017,10 +3017,13 @@ class HostClockLogWriter:
         # two polls. BLANK IS THE ABSENCE here, and it is the steady state — no shift is absorbed, so
         # there is no first affected stamp to name (§∅; row
         # 2026-12-02-the-absorbed-shift-reaches-only-a-poll-cadence-sidecar).
+        # last_sync_utc = the instant (UTC, not the local civil time of the first column) of the last
+        # reference update that chrony accepted. `timebase` refuses an old one, so the two stand side by
+        # side here. Blank on timesyncd, which reports no such instant.
         self._fh.write(
             "Phone timestamp;trust;absolute_ok;synchronized;server;stratum;reference;"
             "root_dispersion_ms;jitter_us;packet_count;reason;chrony_skew_ppm;timebase;"
-            "capture_absorbed_sec;capture_absorbed_since\n"
+            "capture_absorbed_sec;capture_absorbed_since;last_sync_utc\n"
         )
         self.rows = 0
         self._flush_interval = flush_interval
@@ -3058,6 +3061,7 @@ class HostClockLogWriter:
                     _f(st.get("timebase")),
                     _f(st.get("capture_absorbed_sec")),
                     _f(st.get("capture_absorbed_since")),
+                    _f(st.get("last_sync_utc")),
                 )
             )
             + "\n",
