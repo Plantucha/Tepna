@@ -450,7 +450,10 @@
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
       { v: r.dispRm, fmt: (v) => v.toFixed(0), label: 'rMSSD', cls: (v) => (hold || r.hrvLowConfidence || !r.ageEntered ? 'neutral' : v >= r.expRmssd ? 'ok' : v > r.expRmssd * 0.7 ? 'warn' : 'bad') },
-      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
+      /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
+         that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
+         The tile and the bench card show the same decimal. */
+      { v: r.dispSd, fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
