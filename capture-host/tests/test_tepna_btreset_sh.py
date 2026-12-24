@@ -203,9 +203,11 @@ def test_the_allowlist_is_a_literal_not_derived_from_the_argument():
     """Pins the invariant rather than a behaviour: if the class check ever starts interpolating the
     caller's input, every refusal test above would still pass while the surface became universal."""
     src = open(SH, encoding="utf-8").read()
-    line = next(l for l in src.splitlines() if '"${cls,,}"' in l and "!=" in l)
-    assert '"e0"' in line and '"01"' in line, f"class check must compare literals: {line}"
-    assert "$1" not in line and "$port" not in line
+    code = [l for l in src.splitlines() if not l.lstrip().startswith("#")]
+    lines = [l for l in code if "!=" in l and ("${cls,,}" in l or "${ident,,}" in l)]
+    assert '"e0:01:01"' in " ".join(lines), f"class check must compare literals: {lines}"
+    assert '"2fe3:0004"' in " ".join(lines), f"the id check must compare literals: {lines}"
+    assert not [l for l in lines if "$1" in l or "$port" in l]
 
 
 def test_its_allowlist_is_disjoint_from_the_polar_dock_helpers():
@@ -224,10 +226,13 @@ def test_its_allowlist_is_disjoint_from_the_polar_dock_helpers():
     assert "authorized" not in code, "btreset rebinds a driver; it must not toggle `authorized`"
 
 
-def _signal_after(path, wanted, argv, env, sig):
+def _signal_after(path, wanted, argv, env, sig, *, until_it_ends=False):
     """Start the helper, wait until `path` holds `wanted`, send `sig`, and return (exit code, stdout).
 
-    The whole group gets the signal, as from a terminal that closes. The `sleep` below the script gets it too."""
+    The whole group gets the signal, as from a terminal that closes. The `sleep` below the script gets it too.
+
+    `until_it_ends` sends the signal again until the helper is gone. The helper ignores a stop signal up to
+    the line after its last write, so one signal at the instant of that write can have no effect."""
 
     def _default_signals():
         # A shell keeps a signal ignored that was ignored when it started, and `nohup` starts a gate that way.
@@ -251,6 +256,11 @@ def _signal_after(path, wanted, argv, env, sig):
         else:
             raise AssertionError("the helper never wrote %r" % wanted)
         os.killpg(p.pid, sig)
+        for _ in range(500 if until_it_ends else 0):  # 10 s: longer than each time limit in this file
+            time.sleep(0.02)
+            if p.poll() is not None:
+                break
+            os.killpg(p.pid, sig)
         out, _ = p.communicate(timeout=20)
         return p.returncode, out
     finally:
@@ -275,7 +285,7 @@ def test_a_stop_signal_after_the_bind_ends_the_wait(tmp_path, sig):
     root, drv = _tree(tmp_path, {"1-2": BT})
     (root / "1-2" / "driver").rmdir()
     env = dict(os.environ, TEPNA_USB_SYSFS=str(root), TEPNA_USB_DRIVER=str(drv), TEPNA_USB_TIMEOUT="4")
-    rc, _ = _signal_after(drv / "bind", "1-2", ["bash", SH, "1-2"], env, sig)
+    rc, _ = _signal_after(drv / "bind", "1-2", ["bash", SH, "1-2"], env, sig, until_it_ends=True)
     assert rc == -sig
 
 
@@ -287,3 +297,68 @@ def test_a_radio_that_has_no_driver_gets_the_bind_and_no_unbind(tmp_path):
     assert (drv / "unbind").read_text() == ""
     assert (drv / "bind").read_text().strip() == "1-2"
     assert r.returncode == 5, "this made-up device never takes its driver back"
+
+
+# ── the Zephyr boards: HCI over a serial port, in the general class ef ──────────────────────────────
+ZEPHYR = ("ef", "02", "01")
+
+
+def _ident(root, port, vid, pid, product):
+    (root / port / "idVendor").write_text(vid + "\n")
+    (root / port / "idProduct").write_text(pid + "\n")
+    if product is not None:
+        (root / port / "product").write_text(product + "\n")
+
+
+def _check(root, drv, port="1-5"):
+    env = dict(os.environ, TEPNA_USB_SYSFS=str(root), TEPNA_USB_DRIVER=str(drv))
+    return subprocess.run(["bash", SH, "--check", port], capture_output=True, text=True, env=env, timeout=30)
+
+
+def test_a_zephyr_hci_board_is_re_bound(tmp_path):
+    """Both recording radios of the capture box are of this kind, and the helper refused them (board #23325)."""
+    root, drv = _tree(tmp_path, {"1-5": ZEPHYR})
+    _ident(root, "1-5", "2fe3", "0004", "Tepna HCI UART")
+    r = _run(root, drv, "1-5")
+    assert r.returncode == 0, r.stderr
+    assert "re-bound: 1-5 (2fe3:0004)" in r.stdout
+    assert ((drv / "unbind").read_text().strip(), (drv / "bind").read_text().strip()) == ("1-5", "1-5")
+
+
+@pytest.mark.parametrize(
+    "vid,pid,product",
+    [
+        ("2fe3", "0004", "nRF Sniffer for Bluetooth LE"),  # the same vendor id, and no radio of BlueZ
+        ("2fe3", "0004", None),
+        ("2fe3", "0004", "hci"),  # the udev rule reads the word with its case, and so does this
+        ("2fe3", "000a", "Tepna HCI UART"),
+        ("1d6b", "0004", "HCI camera"),
+        ("0da4", "0008", "HCI"),
+    ],
+    ids=["sniffer", "no-name", "lower-case", "other-product", "other-vendor", "polar-dock"],
+)
+def test_every_other_device_of_class_ef_stays_refused(tmp_path, vid, pid, product):
+    root, drv = _tree(tmp_path, {"1-5": ZEPHYR})
+    _ident(root, "1-5", vid, pid, product)
+    for r in (_run(root, drv, "1-5"), _check(root, drv)):
+        assert r.returncode == 2 and "class ef:02:01, id %s:%s, is not a Bluetooth radio" % (vid, pid) in r.stderr
+    assert ((drv / "unbind").read_text(), (drv / "bind").read_text()) == ("", "")
+
+
+def test_the_check_answers_and_writes_NOTHING(tmp_path):
+    root, drv = _tree(tmp_path, {"1-5": BT, "1-6": HUB}, driver_writable=False)  # and it needs no root
+    r = _check(root, drv)
+    assert (r.returncode, r.stdout) == (0, "accepts 1-5 (2357:0604)\n")
+    assert _check(root, drv, "1-6").returncode == 2
+    assert _check(root, drv, "1-7").returncode == 3
+    assert _check(root, drv, "../x").returncode == 2
+    assert ((drv / "unbind").read_text(), (drv / "bind").read_text()) == ("", "")
+
+
+def test_the_name_rule_is_the_one_of_the_udev_rule_that_attaches_the_board(tmp_path):
+    """A board that the helper resets must be one that udev attaches again."""
+    rules = open(os.path.join(HERE, "systemd", "99-tepna-btattach-hotplug.rules"), encoding="utf-8").read()
+    rule = next(l for l in rules.splitlines() if l.startswith("ACTION"))
+    assert 'ENV{ID_VENDOR_ID}=="2fe3"' in rule and 'ENV{ID_MODEL}=="*HCI*"' in rule
+    code = [l for l in open(SH, encoding="utf-8").read().splitlines() if not l.lstrip().startswith("#")]
+    assert any('"2fe3:0004"' in l and "*HCI*" in l for l in code)
