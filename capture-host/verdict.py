@@ -428,12 +428,17 @@ def provenance(v: dict) -> dict:
     ⚠️ THE COMMIT LIVES IN `producedBy`, not at the top level — §🧾's own shape. Reading `v["commit"]`
     publishes `null` for every real verdict while passing against a synthetic dict that carries a
     top-level key, which is an unmeasured field presented as measured (§∅). The top-level read stays as
-    a fallback for a hand-written or legacy object."""
+    a fallback for a hand-written or legacy object.
+
+    A `producedBy` that is not an object holds no commit. A prior verdict with a string there raised
+    `AttributeError`, and both callers withdraw before they replace, so the new verdict was not written
+    (#23724, W2)."""
+    produced = v.get("producedBy")
     return {
         "status": v.get("status"),
         "reason": v.get("reason"),
         "at": v.get("at"),
-        "commit": ((v.get("producedBy") or {}).get("commit")) or v.get("commit"),
+        "commit": (produced.get("commit") if isinstance(produced, dict) else None) or v.get("commit"),
     }
 
 
@@ -454,6 +459,15 @@ def withdraw(
     correct verdict, so the failure is reported in the return value and the replacement proceeds. Losing
     the record of a superseded claim is bad; refusing to publish the true one is worse.
 
+    THE RECORD ON DISK IS NEVER OPENED FOR WRITING. The lines go to `<record>.tmp`, and `os.replace` puts
+    that file in place. The record was opened with mode `w` before, which empties it first: a write
+    error then removed each earlier withdrawal also, and the entry reported the loss of the new one only
+    (#23724, W1). A record that does not read is left as it is.
+
+    THE LINES ARE BYTES. This function judges no earlier line, so it decodes none: a byte that is not
+    UTF-8 in the record raised `UnicodeDecodeError`, which is not an `OSError` (#23724, W2). A torn last
+    line gets its newline, so the new entry starts on a line of its own.
+
     This is the ONE copy of the mechanism. `solid_night` had it first (#3292) and the loss audit one
     layer down did not, which is how a published LOSS verdict could vanish under its own re-run."""
     try:
@@ -469,17 +483,28 @@ def withdraw(
         "reason": reason,
         "at": replacement.get("at"),
     }
-    kept: list[str] = []
+    kept: list[bytes] = []
+    tmp = record_path + ".tmp"
     try:
         if os.path.exists(record_path):
-            with open(record_path, encoding="utf-8") as fh:
-                kept = [ln for ln in fh if ln.strip()]
-        kept.append(json.dumps(entry) + "\n")
-        with open(record_path, "w", encoding="utf-8") as fh:
+            with open(record_path, "rb") as fh:
+                kept = [ln.rstrip(b"\r\n") + b"\n" for ln in fh if ln.strip()]
+        kept.append(json.dumps(entry).encode("utf-8") + b"\n")
+        with open(tmp, "wb") as fh:
             fh.writelines(kept[-keep:])
+        os.replace(tmp, record_path)
     except OSError as exc:
+        _remove_quietly(tmp)
         entry["recorded"] = False
         entry["record_error"] = str(exc)
         return entry
     entry["recorded"] = True
     return entry
+
+
+def _remove_quietly(path: str) -> None:
+    """Remove a temporary file that a failed write left. An absent file is the usual case."""
+    try:
+        os.remove(path)
+    except OSError:
+        pass
