@@ -89404,7 +89404,10 @@
         T.skip('PPGDSP.parsePPG + analyze + buildNodeExport reachable', 'not loaded');
         return;
       }
-      var FS = 50;
+      var FS = 50,
+        MIX_SEC = 14400,
+        MIX_FROM_SEC = 3600,
+        MIX_GOOD_SEC = 3600;
       function finger(durSec, beats, amp, noise) {
         var rows = ['Phone timestamp;sensor timestamp [ns];channel 0'],
           bi = 0,
@@ -89434,9 +89437,9 @@
         }
         return P.analyze(P.parsePPG(rows.join('\n')));
       }
-      function swing(durSec) {
+      function swing(durSec, fromSec) {
         var b = [],
-          tb = 0.5;
+          tb = (fromSec || 0) + 0.5;
         while (tb < durSec - 1) {
           b.push(tb);
           tb += 0.9 + 0.05 * Math.sin(2 * Math.PI * 0.25 * tb); // 0.25 Hz is 15 per min
@@ -89446,6 +89449,18 @@
       var freqOf = function (r) {
         return P.buildNodeExport(r, { rich: true }).hrv.frequency;
       };
+      /* `_respSeries` is the reader of the Integrator. It is a plain function of that file, so it is cut
+         out and run with the one constant it reads. */
+      var isrc = (env.sources && env.sources['integrator-dsp.js']) || '';
+      var ia = isrc.indexOf('function _respSeries(json, node) {');
+      var ib = ia >= 0 ? isrc.indexOf('\n}\n', ia) : -1;
+      var respSeries = null;
+      try {
+        respSeries = new Function('RESP_CELL_SEC', isrc.slice(ia, ib + 3) + '\nreturn _respSeries;')(300);
+      } catch (_e) {
+        respSeries = null;
+      }
+      T.ok('the breathing series reader of the Integrator is sliceable and evaluates on its own', ia >= 0 && ib > ia && typeof respSeries === 'function', 'the slice markers moved');
       var MEASURED = ['vlf', 'lf', 'hf', 'totalPower', 'lfhf', 'hfRobustLowMotion', 'wholeRecordLf', 'wholeRecordHf', 'wholeRecordLfhf', 'respRate', 'respRateMethod', 'wholeRecordRespRate'];
       [
         ['20 min', 1200],
@@ -89454,8 +89469,66 @@
         var off = finger(c[1], [], 0, 0.1);
         var f = freqOf(off);
         var raw = P.epochRespMedian(off.epochs);
+        var cutOf = function (e) {
+          return [e.hr, e.meanRR, e.rmssd, e.sdnn, e.pnn50, e.lf, e.hf, e.vlf, e.tp, e.lfhf, e.respRate];
+        };
         T.eq(c[0] + ' of noise · the record refuses with no pulse contact', JSON.stringify([off.site, off.hrvRefusal]), '["finger","no-pulse-contact"]');
-        T.ok(c[0] + ' · ANTI-VACUITY · the epochs of the noise hold a rate, so the cut has a value to cut', raw.rate != null && raw.n >= 3, JSON.stringify(raw));
+        T.ok(
+          c[0] + ' · ANTI-VACUITY · the detector placed beats in each epoch of the noise, so the cut has values to cut',
+          off.epochs.length === c[1] / 300 &&
+            off.epochs.every(function (e) {
+              return e.beats > 5 && Number.isFinite(e.pi) && e.pi < 0.4;
+            }),
+          JSON.stringify(
+            off.epochs.slice(0, 3).map(function (e) {
+              return [e.beats, e.pi];
+            })
+          )
+        );
+        T.eq(
+          c[0] + ' · #22929 · each epoch of the refused record gives null for its eleven values',
+          off.epochs.filter(function (e) {
+            return cutOf(e).some(function (v) {
+              return v !== null;
+            });
+          }).length,
+          0
+        );
+        T.ok(
+          c[0] + ' · #22929 · …and each one names the reason',
+          off.epochs.every(function (e) {
+            return e.contactReason === 'no-pulse-contact';
+          })
+        );
+        var ex = P.buildNodeExport(off, { rich: true });
+        var te = (ex.timeseries && ex.timeseries.epochs) || [];
+        T.ok('ANTI-VACUITY · ' + c[0] + ' · the export holds the epochs', te.length === off.epochs.length, String(te.length));
+        T.eq(
+          c[0] + ' · #22929 · the exported epochs give null for hr, rmssd, sdnn, lfhf and resp, with the reason',
+          te.filter(function (e) {
+            return e.hr !== null || e.rmssd !== null || e.sdnn !== null || e.lfhf !== null || e.resp !== null || e.contactReason !== 'no-pulse-contact';
+          }).length,
+          0
+        );
+        T.eq(c[0] + ' · #22929 · the Integrator reads no breathing series from it', respSeries ? respSeries(ex, 'PpgDex') : 'no reader', null);
+        T.eq(
+          c[0] + ' · #22929 · DFA, the sample entropy and the three amplitude shares are null with the reason',
+          JSON.stringify([
+            off.dfa1,
+            off.dfa1Reason,
+            off.sampen,
+            off.sampenReason,
+            off.pavLfPct,
+            off.pavHfPct,
+            off.pavLfhf,
+            off.pav.lfPct,
+            off.pav.hfPct,
+            off.pav.lfhf,
+            off.pav.windows,
+            off.pav.reason
+          ]),
+          '[null,"no-pulse-contact",null,"no-pulse-contact",null,null,null,null,null,null,null,"no-pulse-contact"]'
+        );
         T.eq(
           c[0] + ' · each measured value of the frequency block is null',
           JSON.stringify(
@@ -89484,6 +89557,91 @@
       T.ok('CONTROL · its rate is 15 per min within 0.5', Number.isFinite(g.respRate) && Math.abs(g.respRate - 15) <= 0.5, String(g.respRate));
       T.ok('CONTROL · its bands and its spectrum stay', Number.isFinite(g.hf) && Number.isFinite(g.wholeRecordHf) && !!on.freq && !('reason' in g), JSON.stringify([g.hf, g.wholeRecordHf, g.reason]));
       T.eq('CONTROL · 4 of 4 epochs, and the note of few epochs', JSON.stringify([g.respRateEpochs, g.respRateEpochsOf, g.respRateNote]), '[4,4,"rests on few epochs (4 of 4)"]');
+      var onEx = P.buildNodeExport(on, { rich: true });
+      T.ok(
+        'CONTROL · #22929 · a record with no refusal keeps each epoch as it is: no reason and each rate present',
+        on.epochs.every(function (e) {
+          return !('contactReason' in e) && Number.isFinite(e.hr) && Number.isFinite(e.respRate);
+        }) &&
+          onEx.timeseries.epochs.every(function (e) {
+            return !('contactReason' in e) && Number.isFinite(e.hr) && Number.isFinite(e.resp);
+          })
+      );
+      var onSeries = respSeries ? respSeries(onEx, 'PpgDex') : null;
+      T.ok(
+        'CONTROL · #22929 · the Integrator reads 4 breathing rates near 15 from it',
+        !!onSeries &&
+          onSeries.pts.length === 4 &&
+          onSeries.pts.every(function (p) {
+            return Math.abs(p.brpm - 15) <= 0.5;
+          }),
+        JSON.stringify(onSeries && onSeries.pts)
+      );
+      T.ok(
+        'CONTROL · #22929 · DFA and the sample entropy take no refusal reason',
+        on.dfa1Reason !== 'no-pulse-contact' && on.sampenReason !== 'no-pulse-contact' && on.pav.reason !== 'no-pulse-contact'
+      );
+      /* NOISE WITH ONE GOOD STRETCH. The record is refused as a whole. The epochs of the stretch
+         have their own perfusion index over the band, so they keep their values. */
+      var mix = finger(MIX_SEC, swing(MIX_GOOD_SEC + MIX_FROM_SEC, MIX_FROM_SEC), 3, 0.1);
+      var mixEx = P.buildNodeExport(mix, { rich: true });
+      var kept = mix.epochs.filter(function (e) {
+        return !e.contactReason;
+      });
+      T.eq('MIX · the record as a whole is refused', JSON.stringify([mix.hrvRefusal, mix.perfusionIndex < 0.4]), '["no-pulse-contact",true]');
+      T.ok(
+        'MIX · the epochs inside the good stretch keep their rate, and each has its own index over the band',
+        kept.length >= MIX_GOOD_SEC / 300 - 2 &&
+          kept.length <= MIX_GOOD_SEC / 300 + 2 &&
+          kept.every(function (e) {
+            return e.pi >= 0.4 && Number.isFinite(e.hr) && e.startSec >= MIX_FROM_SEC - 300 && e.startSec < MIX_FROM_SEC + MIX_GOOD_SEC;
+          }),
+        JSON.stringify(
+          mix.epochs.map(function (e) {
+            return [e.startSec, e.pi, e.hr, e.contactReason ? 1 : 0];
+          })
+        )
+      );
+      T.ok(
+        'MIX · each other epoch is cut',
+        mix.epochs.length - kept.length >= (MIX_SEC - MIX_GOOD_SEC) / 300 - 2 &&
+          mix.epochs.every(function (e) {
+            return !e.contactReason || (e.hr === null && e.respRate === null);
+          })
+      );
+      T.eq(
+        'MIX · #22929 · DFA and the sample entropy of the refused record are null with the reason',
+        JSON.stringify([mix.dfa1, mix.dfa1Reason, mix.sampen, mix.sampenReason]),
+        '[null,"no-pulse-contact",null,"no-pulse-contact"]'
+      );
+      var mixSeries = respSeries ? respSeries(mixEx, 'PpgDex') : null;
+      T.ok(
+        'MIX · the Integrator reads a rate only in the epochs that kept one',
+        !!mixSeries &&
+          mixSeries.pts.filter(function (p) {
+            return p.brpm != null;
+          }).length ===
+            kept.filter(function (e) {
+              return Number.isFinite(e.respRate);
+            }).length,
+        JSON.stringify(mixSeries && mixSeries.pts.length)
+      );
+      /* THE SAME RECORD WITH A STRONG PULSE IS NOT REFUSED, AND NOTHING IS CUT. Tern rejected the band
+         on each epoch of each record (#22929), because nobody measured it there. This leg holds
+         that limit: the cut reads the refusal of the record first. */
+      var mixHi = finger(MIX_SEC, swing(MIX_GOOD_SEC + MIX_FROM_SEC, MIX_FROM_SEC), 60, 0.1);
+      T.ok(
+        'LIMIT · with a strong pulse in the good hour the record is not refused, and its noise epochs keep their values',
+        mixHi.hrvRefusal === null &&
+          mixHi.epochs.some(function (e) {
+            return e.pi < 0.4 && Number.isFinite(e.hr);
+          }) &&
+          mixHi.epochs.every(function (e) {
+            return !('contactReason' in e);
+          }),
+        String(mixHi.hrvRefusal)
+      );
+      T.eq('MIX · the summary rate of the refused record stays null', JSON.stringify([mixEx.hrv.frequency.respRate, mixEx.hrv.frequency.respRateReason]), '[null,"no-pulse-contact"]');
     });
 
     group('PpgDex short finger fragment — the shape test and the no-contact refusal (#18394)', 'ppgdex-dsp · ppgdex-shape · no-pulse-contact', function (T) {
