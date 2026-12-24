@@ -60714,6 +60714,20 @@
          nothing was lost. `analyze` spends the list, and the group below measures that half. */
       T.eq('∅ a backward host step is listed as a clock seam, never as a loss of zero', JSON.stringify(back.frames.clockSeams), JSON.stringify([{ firstSample: 1400, reason: 'clock-seam' }]));
       T.eq('…and the frame stops calling itself whole', back.truncated, true);
+      /* E1 (Ibis #23712, Tern #23727) · the list held 64 seams, and it is the list that refuses. */
+      var EP = 3840, // the records of one 30 s epoch
+        many = ingest({
+          records: EP * 5,
+          /* 64 steps in the first epoch, then one in the second and one in the fourth. */
+          event: function (i) {
+            return (i % 50 === 25 && i < 3200) || i === EP + 1900 || i === EP * 3 + 1900 ? { lose: 1792, hostMs: -5000 } : {};
+          }
+        });
+      T.eq('66 backward steps give 66 listed seams', many.frames.clockSeams.length + ' of ' + many.frames.restarts, '66 of 66');
+      var staged66 = D.compute(many, { stages: new Array(5).fill('light') }).hypnogram.map(function (h) {
+        return h.stage || h.absentReason;
+      });
+      T.eq('…and each epoch that holds one has no stage', staged66.join(' '), 'clock-seam clock-seam light clock-seam light');
       T.eq('CONTROL · a whole stream lists no seam', JSON.stringify(clean.frames.clockSeams), '[]');
       var near = ingest(at(700, { lose: 924, hostMs: 0 }));
       T.eq('a host stamp that arrived late does not deny a 7.2 s loss', near.frames.lostRecords, 924);
