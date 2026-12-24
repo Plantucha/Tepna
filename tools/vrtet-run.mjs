@@ -581,7 +581,7 @@ export async function run(
       if (!rec.refused) readCount++;
       const f = rec.facts || {};
       log(
-        `  ${id} ← ${p.hyp}: ${rec.refused ? `refused: ${rec.refused}` : `clock ${f.clock}, start from ${f.startFrom}, empty slots ${f.emptySlots}, first row to first label ${f.firstRowToFirstLabelSec} s, span share with rows ${f.spanShareWithRows}`}`
+        `  ${id} ← ${p.hyp}: ${rec.refused ? `refused: ${rec.refused}` : `clock ${f.clock}, start from ${f.startFrom}, empty slots ${f.emptySlots}, slots with no row ${f.holeSlots}, EDF start offset ${f.edfStartOffsetSec} s, first row to first label ${f.firstRowToFirstLabelSec} s, span share with rows ${f.spanShareWithRows}`}`
       );
       log(`    otherTexts ${JSON.stringify(f.otherTexts || {})}`);
       const out = limits && !rec.refused ? outsideLimits(rec.facts, limits) : null;
