@@ -177684,7 +177684,8 @@
       var osrc = read('odi-bias-analysis.js');
       if (osrc) {
         var out = null;
-        var names = ['POINTS', 'REFUSED', 'COVERAGE_FLOOR', 'ols', 'mean', 'sd', 'median', 'looRMSE', 'powerFit', 'download'];
+        // `exportStats` downloads what `buildStats` returns (Grebe O4 O5), so the group reads `buildStats`
+        var names = ['POINTS', 'REFUSED', 'COVERAGE_FLOOR', 'ols', 'mean', 'sd', 'median', 'looRMSE', 'powerFit', 'ahiZeroCount', 'SYNTH_LOAD'];
         var nul = function () {
           return null;
         };
@@ -177697,9 +177698,21 @@
         ].map(function (p) {
           return { ahi: p[0], odi4: p[1], src: 'planted', sev: 'mild', cov: 1 };
         });
-        new Function(names.join(','), cut(osrc, 'function exportStats() {') + 'exportStats();')(pts, [], 0.5, S.ols, S.mean, S.sd, S.median, nul, nul, function (n, body) {
-          out = JSON.parse(body);
-        });
+        out = new Function(names.join(','), cut(osrc, 'function buildStats() {') + 'return buildStats();')(
+          pts,
+          [],
+          0.5,
+          S.ols,
+          S.mean,
+          S.sd,
+          S.median,
+          nul,
+          nul,
+          function () {
+            return 0;
+          },
+          null
+        );
         var ahi = pts.map(function (p) {
             return p.ahi;
           }),
@@ -178470,8 +178483,8 @@
           T.eq('327 · …and an absent duration is unmeasured too', span(null, 27600), null);
           T.eq('327 · control · a zero span cannot divide', span(460, 0), null);
         }
-        T.eq('327 · a short recording is refused by its own name', ob.split("reason: 'recording-shorter-than-reference'").length - 1, 1);
-        T.eq('327 · the SubjectA arm reads the reference span from the ground truth', ob.split('spanShareOf(durMin, gt.durSec)').length - 1, 1);
+        T.eq('327 · a short recording is refused by its own name', ob.split("refuse(bag, id, 'recording-shorter-than-reference', span)").length - 1, 1);
+        T.eq('327 · the SubjectA arm reads the reference span from the ground truth', ob.split('spanShareOf(durMin, it.gt.durSec)').length - 1, 1);
         T.eq('327 · the span refuses below the same floor as the row share', ob.split('if (span != null && span < COVERAGE_FLOOR) {').length - 1, 1);
       }
 
@@ -211084,7 +211097,7 @@
        IndexedDB and Worker stubbed (nothing boots a worker), appends a test hook INSIDE the page IIFE
        (the page keeps its closure; the hook only reads and writes it), and hands back that hook.
        Both lanes: it needs `env.sources` only, never `fs` or `vm`. Start: Shrike's work/an37/probe.mjs. */
-    function _poolPage(file, hook) {
+    function _poolPage(file, hook, opt) {
       var srcs = env.sources || {};
       var page = srcs[file];
       var stats = srcs['analysis-stats.js'];
@@ -211169,6 +211182,11 @@
       var live = {},
         nextIv = 1;
       var win = { AnalysisStats: box.AnalysisStats, __T: null };
+      // a page that needs more of the window names it in `opt.win`; `opt.idb` stands in for IndexedDB
+      if (opt && opt.win)
+        Object.keys(opt.win).forEach(function (k) {
+          win[k] = opt.win[k];
+        });
       win.window = win;
       win.self = win;
       var tail = page.lastIndexOf('})();');
@@ -211203,7 +211221,7 @@
             delete store[k];
           }
         },
-        {
+        (opt && opt.idb) || {
           open: function () {
             throw new Error('pool-realm: no idb');
           }
@@ -211232,6 +211250,8 @@
       return win.__T;
     }
     var _POOL_HOOK = {
+      // the odi-bias page: each new name goes through `typeof`, so the hook also runs on a page without the repair
+      ob: "try { window.__T = { points: function () { return POINTS; }, refused: function () { return REFUSED; }, loadSynthetic: loadSynthetic, bootstrap: function () { return window.__bootstrap; }, setBootstrap: function (v) { window.__bootstrap = v; }, minOf: typeof minOf === 'function' ? minOf : null, takeSubjectA: typeof takeSubjectA === 'function' ? takeSubjectA : null, takeNsrr: typeof nsrrOne === 'function' ? function (items) { var bag = newBag('nsrr'); items.forEach(function (it) { nsrrOne(bag, it); }); nsrrEnd(bag); } : null, statsOf: typeof buildStats === 'function' ? buildStats : null, csvOf: typeof buildCsv === 'function' ? buildCsv : null, bootBegin: typeof bootBegin === 'function' ? bootBegin : null, bootEnd: typeof bootEnd === 'function' ? bootEnd : null }; } catch (e) { window.__T = { err: String(e) }; }",
       hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.HRV_CONFOUND; }, maxOf: maxOf, drawVsAhi: drawVsAhi, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
       ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.CGM_HRV_COUPLING; }, spanOf: spanOf, resumable: resumable, drawScatter: drawScatter, drawDrivers: drawDrivers, driverLeft: driverLeft, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
       // each new name goes through `typeof`, so the hook also runs on a page without the repair
@@ -211838,6 +211858,322 @@
         var arm = src.indexOf("setStatus('worker boot failed'");
         T.ok('N10 · the boot stop of `run` calls it', arm > 0 && src.lastIndexOf('dropPools();', arm) > src.lastIndexOf('if (!oxyRdy.length || !iccRdy.length)', arm), String(arm));
       }
+    });
+
+    /* ── THE ODI-BIAS PAGE · THE LOADERS, THE DROPS, THE EXPORT (Grebe O1 to O7, board #23221, Tern #23229) ──
+       The page has three loaders and no group ran one. This group runs the shipped loaders in the page
+       realm. The database is a made-up one that fires its handlers at `flush()`. All values are made up.
+       NOT pinned here: `runBootstrap` calls `bootEnd` in a `finally`. It is an `async` function and a
+       group is synchronous, so the group measures `bootBegin` and `bootEnd` and reads the text for the
+       `finally`. A browser probe measured the real database (board #23221). */
+    function _odiFakeIdb(records) {
+      // records: null = no database; an array = a database with a `results` store that holds them
+      var S = { exists: records != null, hasStore: records != null, created: false, aborted: false, pending: [] };
+      function dbOf() {
+        return {
+          objectStoreNames: {
+            contains: function () {
+              return S.hasStore;
+            }
+          },
+          close: function () {},
+          transaction: function () {
+            return {
+              objectStore: function () {
+                return {
+                  openCursor: function () {
+                    var c = {};
+                    Object.defineProperty(c, 'onsuccess', {
+                      set: function (fn) {
+                        var i = 0,
+                          go = true;
+                        function next() {
+                          go = true;
+                        }
+                        while (go) {
+                          go = false;
+                          if (i < records.length) fn({ target: { result: { value: records[i++], continue: next } } });
+                          else fn({ target: { result: null } });
+                        }
+                      }
+                    });
+                    return c;
+                  }
+                };
+              }
+            };
+          }
+        };
+      }
+      return {
+        state: S,
+        open: function () {
+          var rq = {};
+          S.pending.push(rq);
+          return rq;
+        },
+        flush: function () {
+          var q = S.pending;
+          S.pending = [];
+          q.forEach(function (rq) {
+            if (!S.exists) {
+              var aborted = false;
+              rq.result = dbOf();
+              rq.transaction = {
+                abort: function () {
+                  aborted = true;
+                }
+              };
+              if (typeof rq.onupgradeneeded === 'function') rq.onupgradeneeded({ target: rq });
+              if (aborted) {
+                S.aborted = true;
+                rq.result = undefined;
+                rq.error = { name: 'AbortError' };
+                if (typeof rq.onerror === 'function') rq.onerror({ target: rq, preventDefault: function () {} });
+                return;
+              }
+              S.exists = true; // the browser makes the database, with no store
+              S.created = true;
+            }
+            rq.result = dbOf();
+            if (typeof rq.onsuccess === 'function') rq.onsuccess({ target: rq });
+          });
+        }
+      };
+    }
+    function _odiPage(idb) {
+      var N = env.NSRR;
+      return _poolPage('odi-bias-analysis.js', _POOL_HOOK.ob, {
+        idb: idb,
+        win: {
+          OxyDex: {
+            _bare: {
+              // the made-up night travels as JSON in the place of the CSV text
+              parseCSV: function (csv) {
+                return JSON.parse(csv);
+              },
+              processNight: function (rows) {
+                return rows;
+              }
+            }
+          },
+          NSRR: {
+            severityOf: N && N.severityOf,
+            analyzeRecord: function (o) {
+              return o.made;
+            }
+          }
+        }
+      });
+    }
+
+    group('odi-bias-analysis page · the loaders, the drops, the minimum, the export (Grebe O1 O2 O3 O4 O5 O6 O7)', 'odi-bias-analysis · pool-realm · absence · §∅', function (T) {
+      if (!(env.sources || {})['odi-bias-analysis.js'] || !env.NSRR) {
+        T.skip('odi-bias-analysis.js and the NSRR adapter are readable in this lane', 'not in env.sources, or env.NSRR is absent');
+        return;
+      }
+      function calib(n, zeros) {
+        var a = [];
+        for (var i = 0; i < n; i++) a.push({ odi: 5 + (i % 40), truthAHI: i < (zeros || 0) ? 0 : 6 + (i % 50) * 1.1, sev: 'mod' });
+        return a;
+      }
+      function pageWith(records) {
+        var idb = _odiFakeIdb(records);
+        var P = _odiPage(idb);
+        return { P: P, idb: idb };
+      }
+      function loadSynth(R) {
+        R.P.loadSynthetic();
+        R.idb.flush();
+      }
+      function nightJson(odi, n, nSpo2) {
+        return JSON.stringify({ odi4: { rate: odi }, stats: { minSpo2: 88, durationMin: 480, n: n, nSpo2: nSpo2 } });
+      }
+      function subjA() {
+        return [
+          { cfg: { n: 1, oxy: 'a.csv' }, gt: { ahiTarget: 12, durSec: 28800 }, csv: nightJson(9, 1000, 1000) },
+          { cfg: { n: 2, oxy: 'b.csv' }, gt: { ahiTarget: 30, durSec: 28800 }, csv: nightJson(21, 1000, 990) },
+          { cfg: { n: 3, oxy: 'c.csv' }, err: 'c.csv → 404' }
+        ];
+      }
+      function nsrr() {
+        return [
+          { id: 'rec-1', opts: { made: { odi4: 8, scoredAHI: 11, minSpo2: 90, durMin: 400, ahiSource: 'xml', spo2CoveragePct: 99 } } },
+          { id: 'rec,2 "b"', opts: { made: { odi4: 18, scoredAHI: 25, minSpo2: 85, durMin: 410, ahiSource: 'xml', spo2CoveragePct: 98 } } },
+          { id: 'rec-3', opts: { made: { err: 'no SpO2 signal' } } },
+          { id: 'rec-4', opts: { made: { odi4: 7, scoredAHI: null, spo2CoveragePct: 99 } } },
+          { id: 'rec-5', err: 'file read failed' }
+        ];
+      }
+      function reasons(P) {
+        var by = {};
+        P.refused().forEach(function (r) {
+          by[r.src + ':' + r.reason] = (by[r.src + ':' + r.reason] || 0) + 1;
+        });
+        return by;
+      }
+
+      // the page writes one console line for each drop; the group reads the counted rows in their place
+      var warn = console.warn;
+      console.warn = function () {};
+      try {
+        legs();
+      } finally {
+        console.warn = warn;
+      }
+      function legs() {
+        var R0 = pageWith(null);
+        T.ok('the page executes in the realm and hands its hook back', !!R0.P && !R0.P.err, (R0.P && R0.P.err) || 'no page');
+        if (!R0.P || R0.P.err) return;
+
+        // ── O2 · the page makes no database ──
+        loadSynth(R0);
+        T.eq('🔴 O2 · with no cohort database, the load makes none', R0.idb.state.created, false);
+        T.eq('O2 · ...and the status names the absence', R0.P.el('status').textContent, 'no cohort DB found');
+        var R1 = pageWith([{ seed: 1, pid: 'p1', oxy: { calib: calib(4) } }]);
+        loadSynth(R1);
+        T.eq('O2 · CONTROL · with a database the load reads its pairs', R1.P.points().length, 4);
+        T.eq('O2 · CONTROL · ...and it stops no upgrade, because no upgrade starts', R1.idb.state.aborted, false);
+
+        // ── O3 · a load replaces the pairs of its own source ──
+        loadSynth(R1);
+        T.eq('🔴 O3 · a second synthetic load gives the same n', R1.P.points().length, 4);
+        var hasTake = typeof R1.P.takeSubjectA === 'function' && typeof R1.P.takeNsrr === 'function';
+        T.ok('O3 · the SubjectA and NSRR loaders have a step that a group can call', hasTake);
+        if (hasTake) {
+          R1.P.takeSubjectA(subjA());
+          T.eq('O3 · CONTROL · SubjectA adds its 2 nights and keeps the 4 synthetic pairs', R1.P.points().length, 6);
+          R1.P.takeSubjectA(subjA());
+          T.eq('🔴 O3 · a second SubjectA load gives the same n', R1.P.points().length, 6);
+          R1.P.takeNsrr(nsrr());
+          T.eq('O3 · CONTROL · NSRR adds its 2 records', R1.P.points().length, 8);
+          R1.P.takeNsrr(nsrr());
+          T.eq('🔴 O3 · a second NSRR load gives the same n', R1.P.points().length, 8);
+          loadSynth(R1);
+          T.eq('O3 · a third synthetic load keeps the pairs of the other two sources', R1.P.points().length, 8);
+
+          // ── O4 · each drop has a reason and a count ──
+          var by = reasons(R1.P);
+          T.eq('🔴 O4 · a SubjectA night that did not load is a counted drop', by['subjectA:read-failed'], 1);
+          T.eq('🔴 O4 · an NSRR record that the adapter refused is a counted drop', by['nsrr:analysis-failed'], 1);
+          T.eq('🔴 O4 · an NSRR record with no reference AHI is a counted drop', by['nsrr:no-reference-ahi'], 1);
+          T.eq('🔴 O4 · an NSRR file that did not read is a counted drop', by['nsrr:read-failed'], 1);
+          T.eq('O4 · a second load does not count a drop two times', R1.P.refused().length, 4);
+        }
+        var R2 = pageWith([{ seed: 2, pid: 'p2', oxy: { calib: [{ odi: null, truthAHI: 9 }, { odi: 6, truthAHI: null }, null, { odi: 6, truthAHI: 9 }] } }]);
+        loadSynth(R2);
+        var by2 = reasons(R2.P);
+        T.eq('O4 · CONTROL · the complete synthetic pair is kept', R2.P.points().length, 1);
+        T.eq('🔴 O4 · a synthetic pair with no ODI is a counted drop (an empty entry is one too)', by2['synthetic:no-odi'], 2);
+        T.eq('🔴 O4 · a synthetic pair with no truth AHI is a counted drop', by2['synthetic:no-reference-ahi'], 1);
+        var hasStats = typeof R2.P.statsOf === 'function';
+        T.ok('O4 O5 · the export object comes from a function that a group can call', hasStats);
+        if (hasStats) {
+          var s2 = R2.P.statsOf();
+          T.eq('O4 · the export counts the three drops', s2.refused.n, 3);
+          T.eq('O4 · ...by reason', JSON.stringify(s2.refused.byReason), JSON.stringify({ 'no-odi': 2, 'no-reference-ahi': 1 }));
+          T.eq('O4 · the export says that the cap did not stop this load', JSON.stringify(s2.syntheticCap), JSON.stringify({ limit: 200000, reached: false }));
+          T.eq('O4 · a page with no synthetic load gives no cap verdict', R0.P.statsOf().syntheticCap, null);
+        }
+
+        // ── O5 · the pairs that a per-source fit drops ──
+        var R3 = pageWith([{ seed: 3, pid: 'p3', oxy: { calib: calib(12, 3) } }]);
+        loadSynth(R3);
+        if (hasStats) {
+          var s3 = R3.P.statsOf();
+          T.eq('O5 · CONTROL · the source holds 12 pairs', s3.sources.synthetic, 12);
+          T.eq('O5 · CONTROL · the per-source fit reads the 9 with an AHI above 0', s3.perSource.synthetic.n, 9);
+          T.eq('🔴 O5 · ...and the row counts the 3 that it drops', s3.perSource.synthetic.ahiZeroDropped, 3);
+          T.eq('🔴 O5 · the severity row counts them too', s3.bySeverity.none.ahiZeroDropped, 3);
+          T.eq('O5 · a severity with no such pair counts 0, because the page looked', s3.bySeverity.severe.ahiZeroDropped, 0);
+        }
+
+        // ── O7 · the CSV keeps its columns ──
+        var hasCsv = typeof R1.P.csvOf === 'function';
+        T.ok('O7 · the CSV text comes from a function that a group can call', hasCsv);
+        if (hasCsv && hasTake) {
+          var lines = R1.P.csvOf().split('\n');
+          var bad = lines.filter(function (ln) {
+            return ln.indexOf('rec,2') >= 0;
+          });
+          T.eq('O7 · CONTROL · the record with a comma and a quote in its name is in the file', bad.length, 1);
+          T.ok('🔴 O7 · ...and its name is one quoted field', bad.length === 1 && bad[0].indexOf('nsrr,"rec,2 ""b""",18,25,') === 0, bad[0] || '');
+          T.ok(
+            'O7 · a plain name stays without quotes',
+            lines.some(function (ln) {
+              return ln.indexOf('nsrr,rec-1,8,11,') === 0;
+            })
+          );
+        }
+
+        // ── O1 · the minimum of a large load ──
+        T.ok('🔴 O1 · the page has a minimum that loops', typeof R0.P.minOf === 'function');
+        if (typeof R0.P.minOf === 'function') {
+          T.eq('O1 · the minimum of made-up values', R0.P.minOf([3, -2.5, 7]), -2.5);
+          T.eq('O1 · no value gives no minimum', R0.P.minOf([]), null);
+        }
+        if (!_poolArgLimit()) T.skip('O1 · this engine refuses 300,000 arguments', 'the engine accepts them, so the old line would not throw here');
+        else {
+          var big = pageWith([{ seed: 4, pid: 'p4', oxy: { calib: calib(200001) } }]);
+          big.P.el('dlCsv').disabled = true; // the shipped page starts with the downloads shut
+          var threw = null;
+          try {
+            loadSynth(big);
+          } catch (e) {
+            threw = String(e);
+          }
+          T.eq('🔴 O1 · a load at the cap draws with no error', threw, null);
+          T.eq('O1 · ...it keeps 200,000 pairs', big.P.points().length, 200000);
+          T.ok('O1 · ...the status says that the cap stopped it', /capped/.test(big.P.el('status').textContent), big.P.el('status').textContent);
+          T.eq('O1 · ...and the downloads are open', big.P.el('dlCsv').disabled, false);
+          if (hasStats) T.eq('🔴 O4 · the export says that the cap stopped the load', JSON.stringify(big.P.statsOf().syntheticCap), JSON.stringify({ limit: 200000, reached: true }));
+        }
+
+        // ── O6 · the end of a bootstrap ──
+        var hasBoot = typeof R0.P.bootBegin === 'function' && typeof R0.P.bootEnd === 'function';
+        T.ok('🔴 O6 · the bootstrap has one start and one end', hasBoot);
+        if (hasBoot) {
+          R0.P.setBootstrap({ knee: { N: 20 } });
+          R0.P.bootBegin();
+          T.eq('O6 · the start shuts the button', R0.P.el('runPow').disabled, true);
+          T.eq('O6 · ...and removes the result of the earlier run', R0.P.bootstrap(), null);
+          R0.P.bootEnd();
+          T.eq('O6 · the end frees the button', R0.P.el('runPow').disabled, false);
+        }
+        var src = env.sources['odi-bias-analysis.js'];
+        var a = src.indexOf('async function runBootstrap()'),
+          b = src.indexOf('// ── wire up ──');
+        T.ok('🔴 O6 · `runBootstrap` calls the end in a `finally`', a >= 0 && b > a && /finally \{\s*bootEnd\(\);/.test(src.slice(a, b)));
+      }
+    });
+
+    group('cohort-runner page · a database with no result store has a name and a repair (Grebe O2, Tern #23229 text 2)', 'cohort-runner · odi-bias-analysis · absence', function (T) {
+      var SRC = (env.sources || {})['cohort-runner.html'];
+      if (!SRC) {
+        T.skip('cohort-runner.html is readable in this lane', 'not in env.sources');
+        return;
+      }
+      var a = SRC.indexOf('function cohortDbState('),
+        b = SRC.indexOf('} // end cohortDbState');
+      T.ok('🔴 the page has a verdict for the database it opened', a >= 0 && b > a);
+      if (!(a >= 0 && b > a)) return;
+      var state = new Function('STORE', SRC.slice(a, b + 1) + '; return cohortDbState;')('results');
+      function db(has) {
+        return {
+          objectStoreNames: {
+            contains: function (n) {
+              return has && n === 'results';
+            }
+          }
+        };
+      }
+      T.eq('a database with the store is ok', state(db(true)), 'ok');
+      T.eq('🔴 a database with no store has a named state', state(db(false)), 'no-store');
+      T.ok('the open refuses that state', /cohortDbState\(db\)\s*!==\s*'ok'\)\s*\{\s*db\.close\(\);\s*rej\(new Error\(DB_NO_STORE\)\)/.test(SRC));
+      var m = /const DB_NO_STORE\s*=\s*'([^']+)'/.exec(SRC);
+      T.ok('the message names the database and the repair', !!m && /ganglior_cohort_pilot/.test(m[1]) && /[Dd]elete/.test(m[1]) && /load this page again/.test(m[1]), m ? m[1] : 'no message');
+      T.ok('the first paint shows the message', /catch\(e\)\{\s*dbFault\(e\);\s*\}/.test(SRC));
+      T.ok('a run does not start on that database', /async function startRun\(\)\{\s*if\(running\) return;\s*if\(DB_FAULT\)\{/.test(SRC));
     });
 
     group('cgm-hrv-coupling-analysis page · the resume test, a null CV, the end of a run (Grebe C1 C2 C3 C5)', 'cgm-hrv-coupling-analysis · pool-realm · absence · §∅', function (T) {
