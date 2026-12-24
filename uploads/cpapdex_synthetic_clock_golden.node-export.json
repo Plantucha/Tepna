@@ -113,6 +113,7 @@
     "periodicBreathingPctReasonSet": null,
     "pbMaskOnHours": 0.167,
     "pbSecOffMaskOn": 0,
+    "pbClockReason": null,
     "pbMaskOnSessions": 1,
     "pbObservedHours": 0.167,
     "pbObservedSessions": 1,
