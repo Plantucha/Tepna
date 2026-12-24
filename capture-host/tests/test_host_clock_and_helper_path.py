@@ -620,6 +620,23 @@ def test_the_clock_of_the_age_is_utc():
     assert before <= got <= _dt.datetime.now(_dt.timezone.utc)
 
 
+def test_each_reason_of_the_timebase_is_stated_whole():
+    """The reason is what a person reads in the night file, so each one is held to its full text."""
+    idle = {**_disc(1, 0.35), "synchronized": False}
+    assert hc.classify(idle)["absolute_ok"] is False, "the made-up state must be one that the clock refuses"
+    for state, want in (
+        (idle, f"host clock not disciplined ({hc.classify(idle)['reason']}) — device crystal"),
+        (_disc(2, 0.35), "source-stratum 2 above the rate-trust bar (≤1) — device crystal"),
+        (_disc(1, 1.5), "chrony skew 1.5 ppm exceeds the 1.0 ppm bar — device crystal"),
+    ):
+        assert hc.timebase_decision(state) == {"timebase": "device-crystal", "reason": want}
+    no_skew = hc.timebase_decision({**_disc(1, None), "reference_age_s": 16})
+    assert no_skew == {
+        "timebase": "host-disciplined",
+        "reason": "stratum-1 reference, skew n/a — host rate trusted",
+    }
+
+
 def test_timebase_refuses_an_old_reference_and_one_from_the_future():
     """A reference that stopped days ago left the same stratum and the same skew, and the host kept the rate."""
     limit = hc.TIMEBASE_MAX_REFERENCE_AGE_S
