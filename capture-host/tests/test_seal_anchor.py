@@ -206,6 +206,7 @@ def test_a_calendar_that_holds_the_digest_with_no_block_yet_reads_pending():
 def test_a_proof_whose_only_attestation_nobody_knows_carries_no_attestation_of_ours():
     out = A.verify(_file(DIG, _att(b"\x02" * 8, b"")), SHA)
     assert out["state"] == "no-attestation" and out["proves"] is True
+    assert out["reason"] == "the proof carries 1 attestation(s), and none is of a kind this parser knows"
     assert out["attestations"] == [{"kind": "unknown", "tag": "0202020202020202"}]
 
 

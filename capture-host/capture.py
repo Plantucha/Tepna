@@ -12047,7 +12047,7 @@ def _cpap_stream_watch_row(cfg, root, night_name):
     import cpap_live
     import cpap_stream_watch
 
-    therapy = None
+    therapy, therapy_limit = None, False
     unreachable = None
     recoveries = []
     rows = []
@@ -12062,6 +12062,11 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # The EDF side below is cut at the SAME bounds, so the numerator and the denominator describe
         # the same stretch of time.
         therapy = cpap_stream_watch.therapy_minutes(text, since_ms=_since, until_ms=_until)
+        if therapy is None:
+            # Failed polls dominate an ordinary day with the machine off. The minutes that WERE observed
+            # still prove a capture that never started, and `assess` is told that they are a limit.
+            therapy = cpap_stream_watch.therapy_lower_limit(text, since_ms=_since, until_ms=_until)
+            therapy_limit = therapy is not None
         # WHY the journal could not be read, when it knows. Read from the SAME text so the reason
         # always describes the night the number came from — reading it separately would let the two
         # drift apart on a journal that rotated in between.
@@ -12136,6 +12141,8 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # is the one that knows: `_night_window_ms` fixed the bounds just above, and both halves
         # were cut at them. An unparseable name has no bounds, and then the sum is the whole journal.
         window_note="the whole journal" if _since is None else "the night, noon to noon",
+        therapy_lower_limit=therapy_limit,
+        stream_unread=cpap_stream_watch.headers_not_read(headers, since_ms=_since, until_ms=_until),
     )
     out["wedge_recoveries"] = recoveries
     return out

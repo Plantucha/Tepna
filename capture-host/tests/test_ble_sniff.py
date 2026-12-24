@@ -614,7 +614,7 @@ def test_audit_passes_a_full_window_with_only_our_own_connects():
 def test_audit_fails_a_capture_that_died_early_the_F2_shape():
     """2 h of a 7.4 h window read as 'the night' by mtime. The audit reads the packets."""
     s = _night(_adv(0x0), _adv(0x0), span_s=7168)
-    a = ble_sniff.audit(s, 26640, set(), set(), ran_full_window=False)
+    a = ble_sniff.audit(s, 26640, {RING}, set(), ran_full_window=False)
     assert not a["ok"]
     assert a["window"].startswith("captured 7168.0 s of 26640 s expected")
     assert "died 19472 s early" in a["window"]
@@ -624,9 +624,9 @@ def test_audit_fails_a_capture_that_died_early_the_F2_shape():
 def test_audit_accepts_the_handshake_and_teardown_shortfall():
     """A healthy 600 s run spans ~590 s (firmware handshake + SIGINT teardown). Not a red."""
     s = _night(_adv(0x0), _adv(0x0), span_s=0.8 * 600)
-    assert ble_sniff.audit(s, 600, set(), set())["ok"]
+    assert ble_sniff.audit(s, 600, {RING}, set())["ok"]
     s = _night(_adv(0x0), _adv(0x0), span_s=0.8 * 600 - 0.5)
-    assert not ble_sniff.audit(s, 600, set(), set())["ok"]
+    assert not ble_sniff.audit(s, 600, {RING}, set())["ok"]
 
 
 def test_audit_fails_an_empty_capture_by_name():
@@ -826,7 +826,7 @@ def test_a_short_window_after_a_FULL_run_names_falling_behind_not_dying():
     fell behind. Reporting 'died early' there sends the operator after a crash that never happened
     and hides a throughput deficit that is systematic."""
     s = _night(_adv(0x0), _adv(0x0), span_s=360)
-    a = ble_sniff.audit(s, 900, set(), set(), ran_full_window=True)
+    a = ble_sniff.audit(s, 900, {RING}, set(), ran_full_window=True)
     assert "FELL BEHIND real time" in a["window"]
     assert "the END of the window" in a["window"]
     assert "died" not in a["window"]
@@ -842,7 +842,7 @@ def test_a_short_window_after_an_EARLY_exit_still_names_dying():
     """The other fault is real too — a LockedException, a crash, an unplugged dongle — and it is what
     the flag's absence means. F2's 2-h-of-7.4-h capture is this case."""
     s = _night(_adv(0x0), _adv(0x0), span_s=7168)
-    a = ble_sniff.audit(s, 26640, set(), set(), ran_full_window=False)
+    a = ble_sniff.audit(s, 26640, {RING}, set(), ran_full_window=False)
     assert "the sniffer died 19472 s early" in a["window"]
     assert "FELL BEHIND" not in a["window"]
     assert not a["ok"], "a capture that ENDED early is the failure this check was built for"
@@ -855,13 +855,13 @@ def test_a_FULL_window_run_is_judged_against_the_FLOOR_not_the_fraction():
     the line, so it is judged against COVERAGE_FLOOR instead — below which the window is too thin for
     any verdict to rest on, which IS worth a red."""
     just_above = _night(_adv(0x0), _adv(0x0), span_s=0.30 * 900)
-    assert ble_sniff.audit(just_above, 900, set(), set(), ran_full_window=True)["ok"]
+    assert ble_sniff.audit(just_above, 900, {RING}, set(), ran_full_window=True)["ok"]
     just_below = _night(_adv(0x0), _adv(0x0), span_s=0.20 * 900)
-    a = ble_sniff.audit(just_below, 900, set(), set(), ran_full_window=True)
+    a = ble_sniff.audit(just_below, 900, {RING}, set(), ran_full_window=True)
     assert not a["ok"]
     assert "under 25 % of it, so no verdict here is worth anything" in a["window"]
     # …and the SAME span, from a capture that ended early, fails on the other rule.
-    assert not ble_sniff.audit(just_above, 900, set(), set(), ran_full_window=False)["ok"]
+    assert not ble_sniff.audit(just_above, 900, {RING}, set(), ran_full_window=False)["ok"]
 
 
 def test_an_invocation_that_does_not_SAY_refuses_to_attribute_a_cause():
@@ -871,7 +871,7 @@ def test_an_invocation_that_does_not_SAY_refuses_to_attribute_a_cause():
     on the audit's first real firing. Absent knowledge is now stated as absent, not defaulted to a
     fault, which is the same absent-vs-zero rule the coverage line follows."""
     s = _night(_adv(0x0), _adv(0x0), span_s=442.9)
-    a = ble_sniff.audit(s, 900, set(), set())  # no flag either way
+    a = ble_sniff.audit(s, 900, {RING}, set())  # no flag either way
     assert not a["ok"], "unknown provenance keeps the strict rule — it does not get the benefit"
     assert "did not say whether the capture process survived its window" in a["window"]
     assert "died" not in a["window"] and "FELL BEHIND" not in a["window"]
@@ -880,7 +880,7 @@ def test_an_invocation_that_does_not_SAY_refuses_to_attribute_a_cause():
 def test_main_accepts_the_flag_and_the_two_positional_form_is_untouched(tmp_path, capsys):
     p = tmp_path / "c.pcap"
     p.write_bytes(_pcap_ts((100, 0, _adv(0x0)), (460, 0, _adv(0x0))))
-    assert ble_sniff.main([str(p), "--expect-seconds", "900", "--ran-full-window"]) == 0
+    assert ble_sniff.main([str(p), "--expect-seconds", "900", "--ours", RING, "--ran-full-window"]) == 0
     assert "FELL BEHIND real time" in capsys.readouterr().out
     assert ble_sniff.main([str(p), "--expect-seconds", "900"]) == 3
     out = capsys.readouterr().out
@@ -898,12 +898,12 @@ def test_coverage_is_stated_on_every_audit_including_a_PASSING_one():
     the reader tell cover=1.0 from cover=0.5. Measured there: 0.41 unfiltered, 0.51 filtered — this
     rig's NORMAL state. So the fraction is printed whether the window check passed or failed, the
     same rule that already prints `foreign connects: 0`."""
-    passing = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=880), 900, set(), set())
+    passing = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=880), 900, {RING}, set())
     assert passing["ok"]
     assert passing["cover"] == pytest.approx(880 / 900, abs=1e-3)
     r = ble_sniff.format_audit(passing)
     assert "coverage        : 0.98" in r, r
-    behind = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=462), 900, set(), set(), ran_full_window=True)
+    behind = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=462), 900, {RING}, set(), ran_full_window=True)
     assert behind["ok"], "the fell-behind regime passes; the coverage line is how it is read"
     assert "coverage        : 0.51" in ble_sniff.format_audit(behind)
 
@@ -911,13 +911,13 @@ def test_coverage_is_stated_on_every_audit_including_a_PASSING_one():
 def test_an_empty_capture_reports_no_coverage_rather_than_zero():
     """`cover` is None, not 0.0, when there are no packets: a fraction of zero and 'we measured
     nothing' are different facts, and the window line already names the absence."""
-    a = ble_sniff.audit(ble_sniff.summarise(_pcap()), 600, set(), set())
+    a = ble_sniff.audit(ble_sniff.summarise(_pcap()), 600, {RING}, set())
     assert a["cover"] is None
     assert "coverage        : no packets at all" in ble_sniff.format_audit(a)
 
 
 def test_no_window_requested_means_no_coverage_claim():
-    a = ble_sniff.audit(_night(_adv(0x0), span_s=5), None, set(), set())
+    a = ble_sniff.audit(_night(_adv(0x0), span_s=5), None, {RING}, set())
     assert a["cover"] is None
     assert "coverage" not in ble_sniff.format_audit(a)
 
@@ -984,19 +984,19 @@ def test_a_device_that_only_ADVERTISES_is_heard():
 def test_the_passing_window_line_says_the_span_covers_it():
     """The PASS wording is a claim too, and nothing asserted it — so a mutant could blank it and the
     audit would report a window with no verdict at all."""
-    a = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=880), 900, set(), set())
+    a = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=880), 900, {RING}, set())
     assert "  window          : span covers the requested window" in ble_sniff.format_audit(a)
 
 
 def test_the_coverage_line_is_pinned_WHOLE_not_by_its_prefix():
     """A prefix assertion leaves the rest of the line unobserved: the seconds figure and the
     requested window can both be mutated while `coverage        : 0.51` still matches."""
-    a = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=462), 900, set(), set(), ran_full_window=True)
+    a = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=462), 900, {RING}, set(), ran_full_window=True)
     assert "  coverage        : 0.51 (462.0 s) of 900 s requested" in ble_sniff.format_audit(a)
 
 
 def test_the_fell_behind_line_names_HOW_MUCH_is_missing():
-    a = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=462), 900, set(), set(), ran_full_window=True)
+    a = ble_sniff.audit(_night(_adv(0x0), _adv(0x0), span_s=462), 900, {RING}, set(), ran_full_window=True)
     assert "the missing 438 s is the END of the window" in a["window"]
 
 
@@ -1053,9 +1053,9 @@ def test_the_flag_is_a_THREE_state_contract_not_a_boolean():
     assert parse("--exited-early") is False, "the caller watched it exit"
     # …and each maps to its own sentence, so the three states are observable in the output too.
     short = _night(_adv(0x0), _adv(0x0), span_s=442.9)
-    unknown = ble_sniff.audit(short, 900, set(), set())["window"]
-    ran = ble_sniff.audit(short, 900, set(), set(), ran_full_window=True)["window"]
-    early = ble_sniff.audit(short, 900, set(), set(), ran_full_window=False)["window"]
+    unknown = ble_sniff.audit(short, 900, {RING}, set())["window"]
+    ran = ble_sniff.audit(short, 900, {RING}, set(), ran_full_window=True)["window"]
+    early = ble_sniff.audit(short, 900, {RING}, set(), ran_full_window=False)["window"]
     assert "did not say" in unknown and "FELL BEHIND" not in unknown and "died" not in unknown
     assert "FELL BEHIND real time" in ran
     assert "the sniffer died" in early and "s early" in early
@@ -1068,7 +1068,7 @@ def test_a_capture_whose_packets_share_one_timestamp_spans_ZERO_not_one():
     captured. Distinct from the no-packets case, which the branch above it owns."""
     one = ble_sniff.summarise(_pcap_ts((100, 0, _adv(0x0))))
     assert one["duration_s"] == 0.0 and one["total"] == 1
-    a = ble_sniff.audit(one, 900, set(), set())
+    a = ble_sniff.audit(one, 900, {RING}, set())
     assert "captured 0.0 s of 900 s expected" in a["window"], a["window"]
     assert "900 s are missing" in a["window"], "the shortfall is the whole window, not 899"
 
@@ -1078,7 +1078,7 @@ def test_the_coverage_FLOOR_is_inclusive_at_its_boundary():
     that, or a capture sitting precisely on the boundary flips verdict depending on which one is
     read — the kind of disagreement that only ever shows up on the one night it matters."""
     at = _night(_adv(0x0), _adv(0x0), span_s=ble_sniff.COVERAGE_FLOOR * 900)
-    a = ble_sniff.audit(at, 900, set(), set(), ran_full_window=True)
+    a = ble_sniff.audit(at, 900, {RING}, set(), ran_full_window=True)
     assert a["ok"], "exactly at the floor still counts as covered"
     assert a["problems"] == []
     # …and the SENTENCE must agree with the verdict. The comparison and the problems guard are two
@@ -1088,7 +1088,7 @@ def test_the_coverage_FLOOR_is_inclusive_at_its_boundary():
     assert "FELL BEHIND real time" in a["window"], a["window"]
     assert "worth anything" not in a["window"]
     under = _night(_adv(0x0), _adv(0x0), span_s=ble_sniff.COVERAGE_FLOOR * 900 - 1)
-    b = ble_sniff.audit(under, 900, set(), set(), ran_full_window=True)
+    b = ble_sniff.audit(under, 900, {RING}, set(), ran_full_window=True)
     assert not b["ok"]
     assert b["window"] == (
         "captured 224.0 s of 900 s expected — the capture ran the whole window and still covered "
@@ -1107,7 +1107,7 @@ def test_the_below_floor_message_states_the_CONFIGURED_floor(monkeypatch):
     applied."""
     monkeypatch.setattr(ble_sniff, "COVERAGE_FLOOR", 0.70)
     under = _night(_adv(0x0), _adv(0x0), span_s=0.5 * 900)  # under 0.70, over the old 0.25
-    a = ble_sniff.audit(under, 900, set(), set(), ran_full_window=True)
+    a = ble_sniff.audit(under, 900, {RING}, set(), ran_full_window=True)
     assert not a["ok"], "0.50 is below a 0.70 floor"
     assert "covered under 70 % of it" in a["window"], a["window"]
 
@@ -1249,3 +1249,40 @@ def test_the_audit_states_the_count_that_nothing_classified_beside_the_foreign_c
     assert "  foreign connects: 0 (4 of 40 records not classified)" in ble_sniff.format_audit(a).splitlines()
     clean = ble_sniff.audit(ble_sniff.summarise(_pcap(adv)), None, {RESMED}, set())
     assert "  foreign connects: 0 (0 of 1 records not classified)" in ble_sniff.format_audit(clean).splitlines()
+
+
+# ── the audit needs a device to check, and an advertiser is the device that advertised (#23822) ──
+
+
+def test_an_audit_with_NO_DEVICE_TO_CHECK_is_a_problem_and_never_OK():
+    """The foreign connect is in the capture, and with an empty device list nothing can name it."""
+    s = _night(_adv(0x0), _connect_ind(PHONE_WIRE, RESMED_WIRE), span_s=600)
+    a = ble_sniff.audit(s, 600, set(), set())
+    assert a["problems"] == ["devices: the config names no device, so the audit cannot find a foreign connect"]
+    assert a["ok"] is False and a["foreign"] == []
+    assert "  foreign connects: not examined, no device to check" in ble_sniff.format_audit(a).splitlines()
+    named = ble_sniff.audit(s, 600, {RESMED}, set())
+    assert named["problems"] == ["1 foreign connect(s) to our devices"], "the control: the same capture, one device"
+
+
+def test_no_classified_record_is_said_before_the_absent_device_list_never_instead_of_it():
+    s = ble_sniff.summarise(_pcap(b"\x00" * 3))
+    a = ble_sniff.audit(s, None, set(), set())
+    assert [p.split(":")[0] for p in a["problems"]] == ["records", "devices"]
+    b = ble_sniff.audit(s, None, {RESMED}, set())
+    assert "  foreign connects: not examined, no record was classified" in ble_sniff.format_audit(b).splitlines()
+
+
+@pytest.mark.parametrize("pdu", range(16))
+def test_only_a_PDU_that_opens_with_the_advertiser_names_one(pdu):
+    """SCAN_REQ opens with the scanner. The extended types open with a header. Neither is an advertiser."""
+    s = ble_sniff.summarise(_pcap(_adv(pdu, PHONE_WIRE + RESMED_WIRE)))
+    want = {ble_sniff.mac(PHONE_WIRE): 1} if pdu in (0x0, 0x1, 0x2, 0x4, 0x6) else {}
+    assert s["advertisers"] == want
+    assert (s["adv_channel"], s["pdus"]) == (1, {pdu: 1}), "each PDU stays counted under its own type"
+
+
+def test_a_device_that_only_SCANS_was_not_heard_advertising():
+    s = ble_sniff.summarise(_pcap(_adv(0x3, RESMED_WIRE + PHONE_WIRE)), RESMED)
+    assert s["follow_adv_packets"] == 0
+    assert ble_sniff.audit(s, None, {RESMED}, set())["heard"] == []
