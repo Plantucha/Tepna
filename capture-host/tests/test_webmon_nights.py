@@ -593,7 +593,9 @@ def test_every_derived_tool_hands_over_files_rather_than_a_boolean(tmp_path):
     (d / "Wellue_O2Ring-S_77F1_20260919220000_SPO2.csv").write_text(
         "Time,SpO2,PR\n22:00:00 19/09/2026,97,58\n23:00:00 19/09/2026,96,57\n"
     )
-    (d / "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv").write_text("Phone timestamp;meas;last_sensor_ns\n")
+    (d / "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv").write_text(
+        "Phone timestamp;meas;last_sensor_ns\n2026-09-19T22:00:00.000;PPG;1\n"
+    )
     (d / "Polar_H10_SN01_20260919220000_RR.txt").write_text(ROWS)
     root = str(tmp_path)
     card = tmp_path / "cpap" / "DATALOG" / "20260919"
@@ -2209,7 +2211,9 @@ def test_the_clocks_click_hands_over_the_packet_logs_and_the_boxs_clock_log(tmp_
     d = _night(tmp_path)
     (d / "Tepna_20260919160000_CLOCK.csv").write_text("Phone timestamp;trust\n")
     assert ni.night_entry(str(tmp_path), str(d))["Clocks"] is False
-    (d / "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv").write_text("Phone timestamp;meas;last_sensor_ns\n")
+    (d / "Polar_H10_SN01_20260919220000_PMDARRIVAL.csv").write_text(
+        "Phone timestamp;meas;last_sensor_ns\n2026-09-19T22:00:00.000;PPG;1\n"
+    )
     row = ni.night_entry(str(tmp_path), str(d))
     assert row["Clocks"] is True
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
