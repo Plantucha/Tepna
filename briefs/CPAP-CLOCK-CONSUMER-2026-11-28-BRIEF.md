@@ -34,12 +34,24 @@ contract; this table is a projection of it.
 | `deviceZoneMin` | The fixed zone of the SD stamps, minutes east of UTC. −240 on this device (board #9613: 37 of 39 nights). |
 | `hostZoneMin` | The one zone of the therapy, minutes east of UTC. −240 before 2026-11-01, −300 after. `null` when the therapy crosses a zone change, when its end is unread (CC-ZONE), or when the night states no zone (TZ-4). |
 | `hostZoneStartMin`, `hostZoneEndMin` | The box zone at the host instant of the first EDF start and of the last EDF end (start + the header span). The end is `null` when an EDF header gives no span. |
-| `crossesZoneChange`, `hostZoneReason` | `true` when the two ends differ, `null` when the end is unread. The reason is `clock-seam`, `edf-span-unread` or `host-zone-unstated` when `hostZoneMin` is `null`. |
-| `hostZoneStated`, `hostZoneSource` | TZ-4. The first is `true` when the night itself stated a zone. The second names the arm that resolved it: `stated`, `configured`, `absent`, `no-sidecar`, `zone-changed`, `zone-unloadable` or `no-night-folder`. |
+| `crossesZoneChange`, `hostZoneReason` | `true` when the two ends differ, `null` when the end is unread. The reason is `clock-seam`, `edf-span-unread` `host-zone-unstated` or `zone-one-end` when `hostZoneMin` is `null`. `zone-one-end` says that only one end of the therapy has a witness for the offset. With a `clock-seam` from an offset arm the value is `true` and both ends are `null`. |
+| `hostZoneStated`, `hostZoneSource` | TZ-4. The first is `true` when the night itself stated a zone. The second names the arm that resolved it: `stated`, `carried`, `offset-recorded` or `offset-voted`. A night with no zone has `absent`, `no-sidecar`, `zone-changed`, `zone-unloadable` or `no-night-folder`, or the offset arm that refused it. Since generation 3 `configured` is not a word here. |
 | `windowDeviceEpochS` | `[lo, hi]`, the anchor window on the device axis: the first EDF start − 6 h to the last EDF start + 6 h, or to the last EDF end + 1 h where that is later. |
 | `anchors`, `spanS`, `measuredAtMs` | The evidence: anchor count, host span of the anchors, host time of the last anchor (floating ms). The stamp is floating in the zone the night states, and `null` when none does (TZ-4). |
 | `hostSync` | `{rows, absoluteOkRows, held, references, stratumMax, rootDispersionMsMax, absorbedUnknownRows}` from the box's own clock log over the anchor span in real host seconds, or `null`. `absorbedUnknownRows` counts the rows with no `capture_absorbed_sec` value. |
-| `hostSyncReason` | `no-host-clock-rows` when `hostSync` is `null`. |
+| `hostSyncReason` | `no-host-clock-rows` when `hostSync` is `null`. A night with no zone has its `hostZoneReason` here. |
+
+**A night with no zone name (generation 3, board #21331 and #21394).** The zone name starts in December
+2026. For an earlier night the companion reads the offset from the night's own files, in this order:
+
+1. `offset-recorded`: the `utc_offset_sec` column of `STARTS.csv`. The witnesses are the last start row
+   before the therapy and the first start row that is 2 h or more after it. Each is at most 48 h away.
+2. `offset-voted`: the vote of the file times (`nightqc.recover_writer_offset`), for an end with no start
+   row. Only a file that closed 0 to 60 s after its last row votes. The vote is off for an archive when
+   one date with a recorded offset gives a different vote, or when no such date exists.
+
+The two ends must agree, and so must each row and each vote between them. A value that differs is
+`clock-seam`. `hostZoneStated` stays `false` for both arms, because the night stated no zone name.
 
 ## 2 · The correction
 
