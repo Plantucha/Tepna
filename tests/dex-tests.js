@@ -9212,6 +9212,102 @@
         JSON.stringify([kept.rowsDropped, kept.stats.rowsDropped])
       );
     });
+    group('∅ OXY-L1b · the stamps place each row on the 1 s grid: absent rows and a change of cadence keep the event rate (Tern #22496)', 'oxydex-dsp · cadence · absence', function (T) {
+      var _oc = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OC = (_oc && _oc._bare) || _oc;
+      if (!OC || typeof OC.processNight !== 'function') {
+        T.ok('OxyDex.processNight is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      var val = function (s) {
+        var p = s % 360;
+        return p >= 100 && p < 120 ? 96 - (6 * (p - 100)) / 20 : p >= 120 && p < 130 ? 90 : p >= 130 && p < 150 ? 90 + (6 * (p - 130)) / 20 : 96;
+      };
+      /* 4 h, one 50 s dip of 6 points in each 360 s: true ODI-4 is 10 /h, 40 events. `stepAt(s)` gives the
+         step after second s, `keep(s)` drops a row, `stampOf(s)` writes its stamp. */
+      var mk = function (stepAt, keep, stampOf) {
+        var rows = [];
+        for (var s = 0; s < 14400; s += stepAt(s)) {
+          if (keep && !keep(s)) continue;
+          var st = stampOf ? stampOf(s) : s;
+          rows.push({ tMs: t0 + st * 1000, t: new Date(t0 + st * 1000), spo2: Math.round(val(s)), hr: 60 + (s % 5 === 0 ? 1 : 0), motion: 0 });
+        }
+        return rows;
+      };
+      var one = function () {
+        return 1;
+      };
+      var ctl = OC.processNight(mk(one), 'ctl.csv');
+      T.ok('CONTROL · the plain 1 s night finds the planted 10 /h and 40 events', Math.abs(ctl.odi4.rate - 10) <= 0.3 && ctl.odi4.count === 40, ctl.odi4.rate + ' /h, ' + ctl.odi4.count);
+      T.eq('CONTROL · the plain 1 s night keeps one row for each row, with no cadence or coarse key', [ctl.stats.n, ctl.stats.cadenceMs, ctl.stats.coarseSpanSec], [14400, undefined, undefined]);
+
+      var third = OC.processNight(
+        mk(one, function (s) {
+          return s % 3 !== 2;
+        }),
+        'third.csv'
+      );
+      T.ok('each third row absent · 10 /h, not 15 /h (the rate read the rows as seconds)', Math.abs(third.odi4.rate - 10) <= 0.3, String(third.odi4.rate));
+      T.eq('each third row absent · the 40 events stay', third.odi4.count, 40);
+
+      var seed = 11;
+      var rnd = function () {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      var rand = OC.processNight(
+        mk(one, function () {
+          return rnd() >= 0.45;
+        }),
+        'rand.csv'
+      );
+      /* 45 % absent at random leaves runs of 4 absent rows and more. Those steps are above 4 s, so they stay
+         holes and their time is not measured; the 40 events are all found. The rate is 11.2 here, where the
+         count of rows as seconds gave 17. */
+      T.eq('45 % absent at random · the 40 events stay', rand.odi4.count, 40);
+      T.ok('45 % absent at random · the rate is within 1.5 /h of 10 (holes above 4 s stay unmeasured)', Math.abs(rand.odi4.rate - 10) <= 1.5, String(rand.odi4.rate));
+
+      var four = OC.processNight(
+        mk(function (s) {
+          return s < 7200 ? 1 : 4;
+        }),
+        'four.csv'
+      );
+      T.eq('1 s and then 4 s · the 4 s part is held, so all 40 events stay', four.odi4.count, 40);
+      T.ok('1 s and then 4 s · 10 /h', Math.abs(four.odi4.rate - 10) <= 0.3, String(four.odi4.rate));
+      T.eq('1 s and then 4 s · no span is coarse', four.stats.coarseSpanSec, undefined);
+
+      var eight = OC.processNight(
+        mk(function (s) {
+          return s < 7200 ? 1 : 8;
+        }),
+        'eight.csv'
+      );
+      T.ok('1 s and then 8 s · 10 /h over the 1 s part', Math.abs(eight.odi4.rate - 10) <= 0.3, String(eight.odi4.rate));
+      T.ok('1 s and then 8 s · the 8 s part gives its span beside the ODI (about 2 h)', eight.stats.coarseSpanSec >= 7100 && eight.stats.coarseSpanSec <= 7200, String(eight.stats.coarseSpanSec));
+      T.ok(
+        '1 s and then 8 s · a flag names the unread span',
+        (eight.flags || []).some(function (f) {
+          return f.code === 'COARSE_SPAN_UNREAD(' + eight.stats.coarseSpanSec + 's)';
+        }),
+        JSON.stringify(
+          (eight.flags || []).map(function (f) {
+            return f.code;
+          })
+        )
+      );
+
+      // A ring that stamps whole seconds writes a doubled second, then skips one: stamps 0, 0, 2, 2, 4, 4 …
+      var pairs = OC.processNight(
+        mk(one, null, function (s) {
+          return s % 2 ? s - 1 : s;
+        }),
+        'pairs.csv'
+      );
+      T.eq('pairs of 0 s and 2 s steps · no row is added (the doubled second takes the skipped one)', pairs.stats.n, 14400);
+      T.ok('pairs of 0 s and 2 s steps · 10 /h', Math.abs(pairs.odi4.rate - 10) <= 0.3, String(pairs.odi4.rate));
+    });
 
     group('OXY · one night, repackaged, gives one answer: start time, absent rows, missing rows', 'oxydex-dsp · metamorphic · absence', function (T) {
       var _om = env.OxyDex || env.OxyDSP || env.OXYDSP;

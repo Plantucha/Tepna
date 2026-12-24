@@ -4221,25 +4221,85 @@
     if (step == null || step <= OX_STEP_HOLD_MAX_MS) return null;
     return 'cadence-too-coarse: one reading each ' + +(step / 1000).toFixed(1) + ' s; desaturation events need one each ' + OX_STEP_HOLD_MAX_MS / 1000 + ' s or faster';
   }
+  /* FAULTS A AND B (Tern #22496, the row 2026-09-29-oxydex-counts-rows-as-seconds) — THE STAMPS PLACE THE ROWS.
+     The median step alone decided the hold. A 1 s file with each third row absent has a median of 1 s, so
+     it got no hold, and 40 events over 1 h of stamps read 15 /h for 10 /h. A 1 s file that went on at 4 s
+     held nothing in the 4 s part. Now each row takes its place on the 1 s grid from its own stamp:
+     · A step of 4 s or less is held up to the next row, also when the median step is 1 s.
+     · A step above 4 s stays a hole: the reading is held for one median step at most, as before.
+     · The place is the next free second, never a second already taken. A ring that stamps whole seconds
+       writes a doubled second and then skips one (0 s beside 2 s), and that pair has no absent row.
+     · A reading with a step above 4 s on BOTH sides is not a measured second at this cadence: the
+       detector asks for 10 s of desaturation. It leaves the series, and `coarseSpanSec` gives the span
+       of those steps beside the ODI (reduced coverage annotates).
+     · A median step under 0.75 s keeps its present road: a file whose stamps hold minutes only has a
+       median of 0, and this function claims nothing about it.
+     A file that needs none of this returns the same array, so a plain 1 s night keeps each byte. */
+  var OX_GRID_MIN_STEP_MS = 750;
   function _oxyOneHz(rows) {
     var step = _oxyRowStepMs(rows);
-    if (step == null || step < OX_STEP_HOLD_MIN_MS) return rows;
-    var out = /** @type {any} */ ([]);
-    for (var i = 0; i < rows.length; i++) {
-      var t = _rowTMs(rows[i]),
-        next = i + 1 < rows.length ? _rowTMs(rows[i + 1]) - t : step;
-      out.push(rows[i]);
-      if (!isFinite(t) || !isFinite(next)) continue;
-      // Rounded on the time from the first row, so a step of 2.5 s gives 3 rows and then 2, not 3 each time.
-      var at = t - _rowTMs(rows[0]);
-      var held = Math.round((at + Math.min(next, step)) / 1000) - Math.round(at / 1000);
-      for (var k = 1; k < held; k++) out.push(Object.assign({}, rows[i], { tMs: t + k * 1000, t: new Date(t + k * 1000) }));
+    if (step == null || step < OX_GRID_MIN_STEP_MS) return rows;
+    var n = rows.length,
+      t0 = _rowTMs(rows[0]),
+      gap = function (i, j) {
+        var d = _rowTMs(rows[j]) - _rowTMs(rows[i]);
+        return isFinite(d) ? d : null;
+      };
+    // A row is coarse when each side that exists is a step above 4 s.
+    var coarse = new Uint8Array(n),
+      nCoarse = 0,
+      coarseMs = 0;
+    for (var c = 0; c < n; c++) {
+      var before = c > 0 ? gap(c - 1, c) : null,
+        after = c + 1 < n ? gap(c, c + 1) : null;
+      var bigB = before != null && before > OX_STEP_HOLD_MAX_MS,
+        bigA = after != null && after > OX_STEP_HOLD_MAX_MS;
+      if ((bigB || bigA) && (bigB || c === 0) && (bigA || c === n - 1)) {
+        coarse[c] = 1;
+        nCoarse++;
+      }
     }
+    for (var c2 = 1; c2 < n; c2++) {
+      var d2 = gap(c2 - 1, c2);
+      if ((coarse[c2 - 1] || coarse[c2]) && d2 != null && d2 > OX_STEP_HOLD_MAX_MS) coarseMs += d2;
+    }
+    if (!isFinite(t0)) return rows;
+    var out = /** @type {any} */ ([]),
+      added = 0,
+      last = -Infinity, // the last second taken
+      keep = [];
+    for (var i = 0; i < n; i++) if (!coarse[i]) keep.push(i);
+    for (var q = 0; q < keep.length; q++) {
+      var r = rows[keep[q]],
+        t = _rowTMs(r);
+      out.push(r);
+      if (!isFinite(t)) continue;
+      var slot = Math.max(Math.round((t - t0) / 1000), last + 1);
+      last = slot;
+      var nx = q + 1 < keep.length ? _rowTMs(rows[keep[q + 1]]) : NaN,
+        next = isFinite(nx) ? nx - t : step;
+      if (!(next >= 0)) continue;
+      // Held up to the next row for a step of 4 s or less; across a hole, for one median step at most.
+      var span = next <= OX_STEP_HOLD_MAX_MS ? next : Math.min(step, OX_STEP_HOLD_MAX_MS);
+      var end = Math.round((t - t0 + span) / 1000);
+      if (isFinite(nx)) end = Math.min(end, Math.round((nx - t0) / 1000));
+      for (var k = slot + 1; k < end; k++) {
+        out.push(Object.assign({}, r, { tMs: t0 + k * 1000, t: new Date(t0 + k * 1000) }));
+        added++;
+        last = k;
+      }
+    }
+    if (!added && !nCoarse && step < OX_STEP_HOLD_MIN_MS) return rows;
     // The parser hangs its own facts on the array (the dropped-row ledger, the source flags).
     Object.keys(rows).forEach(function (key) {
       if (!/^\d+$/.test(key)) out[key] = /** @type {any} */ (rows)[key];
     });
-    out.heldStepMs = step;
+    // `heldStepMs` names a FILE whose cadence is not 1 s; a 1 s file with held rows keeps its sample-to-sample measures.
+    if (step >= OX_STEP_HOLD_MIN_MS) out.heldStepMs = step;
+    if (nCoarse) {
+      out.coarseRows = nCoarse;
+      out.coarseSpanSec = Math.round(coarseMs / 1000);
+    }
     return out;
   }
 
@@ -4277,6 +4337,7 @@
     if (_cadRefusal) throw new Error(_cadRefusal);
     rows = _oxyOneHz(rows);
     var _heldStepMs = /** @type {any} */ (rows).heldStepMs || null;
+    var _coarse = /** @type {any} */ (rows).coarseRows ? { rows: /** @type {any} */ (rows).coarseRows, spanSec: /** @type {any} */ (rows).coarseSpanSec } : null;
     var warmupTrim = trimSensorWarmup(rows); // FIRST — drop device warm-up/cool-down placeholder edge rows (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2)
     var artifactsCleaned = cleanArtifactHR(rows); // then clean HR before any analysis
     const pulseDoubled = nullDoubledPulse(rows); // the slower-ramped doubling the line above cannot see
@@ -4320,6 +4381,11 @@
     if (_oorSpo2In > 0) stats.spo2OutOfRange = _oorSpo2In;
     stats.artifactHrCleaned = artifactsCleaned;
     if (_heldStepMs) stats.cadenceMs = _heldStepMs; // present only on a night whose rows were not one second apart
+    if (_coarse) {
+      // present only when a part of the file was too coarse to read; the ODI does not count that span
+      stats.coarseRows = _coarse.rows;
+      stats.coarseSpanSec = _coarse.spanSec;
+    }
     if (pulseDoubled > 0) stats.artifactHrDoubled = pulseDoubled; // present only when it fired, like the trim counts below
     // EXPORT-INVARIANCE (OXYDEX-HR-ARTIFACT-RUNAWAY-FIX Fix 2): attach the trim counts ONLY when a trim
     // actually fired. `stats` is serialized WHOLESALE into the export (oxyBuildNightElement: stats:n.stats),
@@ -6142,6 +6208,7 @@
       if (hrv.hrFloor > 65) f.push({ code: 'HRV_FLOOR_HIGH(' + hrv.hrFloor + ')', sev: 'info' });
     }
     if (stats.cadenceMs != null) f.push({ code: 'CADENCE_HELD(' + +(stats.cadenceMs / 1000).toFixed(1) + 's)', sev: 'info' });
+    if (stats.coarseSpanSec != null) f.push({ code: 'COARSE_SPAN_UNREAD(' + stats.coarseSpanSec + 's)', sev: 'warn' });
     if (stats.artifactHrCleaned > 0) f.push({ code: 'HR_ARTIFACT_CLEANED(' + stats.artifactHrCleaned + ')', sev: 'info' });
     if (stats.artifactHrDoubled > 0) f.push({ code: 'HR_DOUBLED_REMOVED(' + stats.artifactHrDoubled + ')', sev: 'info' });
     if (stats.artifactSpikesRemoved > 0) f.push({ code: 'CLOCK_SPIKES_REMOVED(' + stats.artifactSpikesRemoved + ')', sev: 'info' });
