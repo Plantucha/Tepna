@@ -24,6 +24,7 @@ import contextlib
 import fnmatch
 import json
 import logging
+import math
 import os
 import re
 from bisect import bisect_left
@@ -155,38 +156,46 @@ def _verdict_status(night_dir: str) -> str | None:
 SIDECARS_NAME = "SIDECARS.json"
 
 
-def collect_sidecars(night_dir: str) -> dict[str, Any]:
-    """Collect clock offsets and wear intervals for one night.
+def _clock_note(row: dict[str, str]) -> dict[str, Any] | None:
+    """The clock note of one CLOCKSYNC.csv row, or None when the row names no device or states no skew."""
+    if not row.get("device") or not row.get("skew_sec"):
+        return None
+    event = row.get("event") or None
+    if event == "unreadable":
+        return {"event": event, "skew_sec": None}
+    try:
+        skew = float(row["skew_sec"])
+    except ValueError:
+        return None  # not a number: absent, not zero
+    return {"event": event, "skew_sec": skew} if math.isfinite(skew) else None
 
-    Reads CLOCKSYNC.csv for per-device clock skew and LOSS-AUDIT.json for
-    wear intervals and gap info. Missing files yield empty dicts, never
-    fabricated values (absence contract).
+
+def collect_sidecars(night_dir: str) -> dict[str, Any]:
+    """Collect the clock notes and the wear intervals of one night.
+
+    A file that is absent gives an empty dict, never a made-up value (absence contract).
+
+    A clock note is the LAST row of CLOCKSYNC.csv that states a skew for a device: `{event, skew_sec}`. It
+    is a record of the clock INSIDE the device. Each stitched row has a host stamp, so no reader shifts a
+    stamp by it. The event tells an error before a repair (`resynced`) from one that stayed
+    (`uncorrectable`). An `unreadable` clock gave no usable value, so its `skew_sec` is None.
     """
-    sidecars: dict[str, Any] = {"clock_offsets": {}, "wear": {}}
+    sidecars: dict[str, Any] = {"clock_notes": {}, "wear": {}}
 
     # CLOCKSYNC.csv: Phone timestamp;device;address;event;skew_sec;detail
-    # The skew_sec column carries the measured clock offset per sync event.
-    # Keep the LAST skew per device (most recent measurement).
     cpath = os.path.join(night_dir, "CLOCKSYNC.csv")
     try:
         with open(cpath, encoding="utf-8", errors="replace") as fh:
             # Column names are stripped, so a CRLF header still finds its last column.
             cols = [c.strip() for c in fh.readline().split(";")]
             if "device" in cols and "skew_sec" in cols:
-                dev_i = cols.index("device")
-                skew_i = cols.index("skew_sec")
                 for line in fh:
-                    parts = line.split(";")
-                    if len(parts) > max(dev_i, skew_i):
-                        dev = parts[dev_i].strip()
-                        skew = parts[skew_i].strip()
-                        if dev and skew:
-                            try:
-                                sidecars["clock_offsets"][dev] = float(skew)
-                            except ValueError:
-                                pass  # empty or non-numeric skew: absent, not zero
+                    row = dict(zip(cols, (c.strip() for c in line.split(";")), strict=False))
+                    note = _clock_note(row)
+                    if note is not None:
+                        sidecars["clock_notes"][row["device"]] = note
     except OSError:
-        pass  # no clock record: offsets stay absent
+        pass  # no clock record: no notes
 
     # LOSS-AUDIT.json: per-device wear intervals and gap accounting.
     apath = os.path.join(night_dir, "LOSS-AUDIT.json")
@@ -609,9 +618,7 @@ def stitch_31d(
     verdict_path = os.path.join(stitched_dir, VERDICT_OUT_NAME)
     with contextlib.suppress(FileNotFoundError):
         os.remove(verdict_path)
-    # Collect sidecars once: clock offsets and wear intervals per night.
-    # The runner needs these to align timebases across nights before feeding
-    # the engine; without clock sync the 31-day stitch drifts.
+    # Collect sidecars once: the clock notes and the wear intervals per night.
     sidecars: dict[str, dict[str, Any]] = {}
     for night in nights:
         sidecars[night] = collect_sidecars(os.path.join(captures_dir, night))
@@ -622,8 +629,7 @@ def stitch_31d(
         manifest = stitch_tool(captures_dir, tool_dir, patterns, nights, not_solid, made)
         manifest_path = os.path.join(tool_dir, MANIFEST_NAME)
         _write_json(manifest_path, manifest, indent=2)
-        # SIDECARS.json beside MANIFEST.json: per-night clock offsets and
-        # wear intervals for this tool's nights.
+        # SIDECARS.json beside MANIFEST.json: the clock notes and the wear intervals of this tool's nights.
         sidecars_path = os.path.join(tool_dir, SIDECARS_NAME)
         _write_json(sidecars_path, {"nights": nights, "sidecars": sidecars}, indent=2)
         manifests[tool] = manifest

@@ -190,7 +190,6 @@ def test_solid_nights_skips_non_pass(tmp_path):
 def test_sidecars_collected_per_night(tmp_path):
     """Sidecars: CLOCKSYNC.csv skew and LOSS-AUDIT.json wear land in SIDECARS.json.
 
-    The runner needs per-night clock offsets to align timebases across nights.
     Missing sidecar files yield absent (not fabricated) entries.
     """
     captures = str(tmp_path / "captures")
@@ -233,14 +232,14 @@ def test_sidecars_collected_per_night(tmp_path):
         with open(spath) as fh:
             sc = json.load(fh)
         assert sc["nights"] == ["2026-10-16", "2026-10-17"]
-        # Night with sidecars: offsets and wear recorded.
+        # Night with sidecars: clock notes and wear recorded.
         n16 = sc["sidecars"]["2026-10-16"]
-        assert n16["clock_offsets"]["Polar H10 02849638"] == 1.25
-        assert n16["clock_offsets"]["Polar Sense 0C301E3F"] == -0.75
+        assert n16["clock_notes"]["Polar H10 02849638"] == {"event": "synced", "skew_sec": 1.25}
+        assert n16["clock_notes"]["Polar Sense 0C301E3F"] == {"event": "synced", "skew_sec": -0.75}
         assert n16["wear"]["Polar H10 02849638"]["span_min"] == 480
         # Night without sidecars: empty, not fabricated.
         n17 = sc["sidecars"]["2026-10-17"]
-        assert n17["clock_offsets"] == {}
+        assert n17["clock_notes"] == {}
         assert n17["wear"] == {}
 
 
@@ -254,7 +253,7 @@ def test_collect_sidecars_handles_malformed(tmp_path):
     with open(os.path.join(night_dir, "LOSS-AUDIT.json"), "w") as fh:
         fh.write("{not json")
     sc = stitch_31d.collect_sidecars(night_dir)
-    assert sc["clock_offsets"] == {}
+    assert sc["clock_notes"] == {}
     assert sc["wear"] == {}
 
 
@@ -276,7 +275,7 @@ def test_collect_sidecars_ignores_malformed_clockskew_rows(tmp_path):
             "NOISY;abc\n"  # non-numeric skew: skipped, not zero
         )
     sc = stitch_31d.collect_sidecars(night_dir)
-    assert sc["clock_offsets"] == {"H10": 0.5}
+    assert sc["clock_notes"] == {"H10": {"event": None, "skew_sec": 0.5}}
 
 
 def test_collect_sidecars_treats_non_dict_loss_audit_shapes_as_absence(tmp_path):
@@ -456,7 +455,7 @@ def test_undecodable_bytes_are_replaced_not_fatal(tmp_path):
         fh.write(b"Phone timestamp;device;address;event;skew_sec;detail\nt;H10;a;sync;0.25;\xff\n")
     with open(os.path.join(night, "Polar_H10_X_HR.txt"), "wb") as fh:
         fh.write(b"Phone timestamp;HR [bpm];\n2026-10-16T23:10:08.702;90\xff\n")
-    assert stitch_31d.collect_sidecars(night)["clock_offsets"] == {"H10": 0.25}
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {"H10": {"event": "sync", "skew_sec": 0.25}}
     m = stitch_31d.stitch_tool(str(tmp_path), str(tmp_path / "out"), ("Polar_H10_*_HR.txt",), ["2026-10-16"])
     assert m["inputs"]["Polar_H10_*_HR.txt"]["contributing"] == ["2026-10-16"]
 
@@ -465,7 +464,7 @@ def test_clocksync_column_names_are_matched_after_stripping(tmp_path):
     night = _make_night(
         str(tmp_path), "2026-10-16", "PASS", {"CLOCKSYNC.csv": "Phone timestamp; device ;skew_sec \nt;H10;0.5\n"}
     )
-    assert stitch_31d.collect_sidecars(night)["clock_offsets"] == {"H10": 0.5}
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {"H10": {"event": None, "skew_sec": 0.5}}
 
 
 def test_an_ABSENT_clocksync_leaves_the_OFFSETS_ABSENT_and_never_a_zero(tmp_path):
@@ -483,12 +482,12 @@ def test_an_ABSENT_clocksync_leaves_the_OFFSETS_ABSENT_and_never_a_zero(tmp_path
     night = _make_night(str(tmp_path), "2026-10-16", "PASS")
     assert not os.path.exists(os.path.join(night, "CLOCKSYNC.csv"))
     sc = stitch_31d.collect_sidecars(night)
-    assert sc["clock_offsets"] == {}, "an absent sidecar measured nothing"
+    assert sc["clock_notes"] == {}, "an absent sidecar measured nothing"
     assert sc["wear"] == {}, "and an absent LOSS-AUDIT.json fabricates no interval either"
 
     # UNREADABLE, by the same branch and without monkeypatching open(): a directory in its place.
     os.mkdir(os.path.join(night, "CLOCKSYNC.csv"))
-    assert stitch_31d.collect_sidecars(night)["clock_offsets"] == {}
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {}
 
     # The CONTROL, so the two empties above are the absence rather than a reader that reads nothing:
     # a real row still arrives, and a 0.0 skew arrives as a measured zero.
@@ -498,15 +497,15 @@ def test_an_ABSENT_clocksync_leaves_the_OFFSETS_ABSENT_and_never_a_zero(tmp_path
     with open(os.path.join(night, "CLOCKSYNC.csv"), "w") as fh:
         fh.write("Phone timestamp;device;skew_sec\nt;H10;0.0\n")
     sc = stitch_31d.collect_sidecars(night)
-    assert sc["clock_offsets"] == {"H10": 0.0}, "zero is a measurement, and it reads as one"
+    assert sc["clock_notes"] == {"H10": {"event": None, "skew_sec": 0.0}}, "zero is a measurement, and it reads as one"
     assert sc["wear"] == {"H10": {"span_min": 400}}
 
 
 def test_clocksync_without_a_skew_column_is_absence(tmp_path):
     night = _make_night(str(tmp_path), "2026-10-16", "PASS", {"CLOCKSYNC.csv": "Phone timestamp;device\nt;H10\n"})
-    assert stitch_31d.collect_sidecars(night)["clock_offsets"] == {}
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {}
     night = _make_night(str(tmp_path), "2026-10-17", "PASS", {"CLOCKSYNC.csv": "Phone timestamp;skew_sec\nt;0.5\n"})
-    assert stitch_31d.collect_sidecars(night)["clock_offsets"] == {}
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {}
 
 
 def test_a_non_string_verdict_status_is_absence(tmp_path):
@@ -1481,7 +1480,7 @@ def test_a_night_record_that_is_no_object_is_absent_and_stops_nothing(tmp_path, 
     _hr_nights(captures)
     bad = _make_night(captures, "2026-10-19", None, {"SOLID-VERDICT.json": body, "LOSS-AUDIT.json": body})
     assert stitch_31d._verdict_status(bad) is None
-    assert stitch_31d.collect_sidecars(bad) == {"clock_offsets": {}, "wear": {}}
+    assert stitch_31d.collect_sidecars(bad) == {"clock_notes": {}, "wear": {}}
     assert "2026-10-19" not in stitch_31d.solid_nights(captures)
 
 
@@ -1582,3 +1581,34 @@ def test_a_read_error_in_the_HEADER_is_the_source(tmp_path):
 
     with pytest.raises(stitch_31d._LostFile, match="^unreadable$"):
         stitch_31d._read_header(Bad())
+
+
+# ── read 20, S1 (board #23574, ruling #23579): a skew is a note, with its event ─────────────────────
+def _clock_night(tmp_path, *rows):
+    head = "Phone timestamp;device;address;event;skew_sec;detail\n"
+    return _make_night(str(tmp_path), "2026-10-16", "PASS", {"CLOCKSYNC.csv": head + "".join(r + "\n" for r in rows)})
+
+
+@pytest.mark.parametrize("event", ["resynced", "resync-failed", "uncorrectable"])
+def test_a_clock_note_names_the_event_of_its_skew(tmp_path, event):
+    night = _clock_night(tmp_path, f"t;H10;a;{event};3600.000;why")
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {"H10": {"event": event, "skew_sec": 3600.0}}
+
+
+def test_the_last_row_with_a_skew_is_the_note_and_a_row_without_one_changes_nothing(tmp_path):
+    night = _clock_night(
+        tmp_path, "t;H10;a;resynced;3600.000;", "t;H10;a;uncorrectable;7200.000;", "t;H10;a;synced;;attempt 1"
+    )
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {"H10": {"event": "uncorrectable", "skew_sec": 7200.0}}
+
+
+def test_an_unreadable_clock_is_a_note_with_no_number(tmp_path):
+    night = _clock_night(tmp_path, "t;H10;a;resynced;1.500;", "t;H10;a;unreadable;1e11;one read past the bound")
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {"H10": {"event": "unreadable", "skew_sec": None}}
+
+
+@pytest.mark.parametrize("skew", ["nan", "inf", "-inf"])
+def test_a_skew_that_is_not_finite_is_absent(tmp_path, skew):
+    """JSON has no such number, so the runner could not read the sidecar of ANY night."""
+    night = _clock_night(tmp_path, "t;H10;a;resynced;1.500;", f"t;H10;a;resynced;{skew};")
+    assert stitch_31d.collect_sidecars(night)["clock_notes"] == {"H10": {"event": "resynced", "skew_sec": 1.5}}
