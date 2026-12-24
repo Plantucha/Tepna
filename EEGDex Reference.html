@@ -893,7 +893,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="SOL — Sleep-onset latency from the staged hypnogram. It counts ELAPSED epochs, so an unscorable epoch before onset still costs the time it occupied — a latency is a clock fact rather than a scoring fact"></span>
+    <span class="ev-corner ev-experimental" title="SOL — Sleep-onset latency from the staged hypnogram. It counts ELAPSED epochs, so an unscorable epoch before onset still costs the time it occupied — a latency is a clock fact rather than a scoring fact. With no scored epoch before the onset it has no value, because nobody saw the onset"></span>
   </div>
 
   <div class="mc" data-tier="secondary">
@@ -911,7 +911,7 @@ body.light .mob-drawer-panel{background:#FFFFFF}
       
     </div>
     
-    <span class="ev-corner ev-experimental" title="REM Lat — REM latency from the staged hypnogram — it inherits the stager's REM tier, and a night with no REM epoch reports the absence with its own reason"></span>
+    <span class="ev-corner ev-experimental" title="REM Lat — REM latency from the staged hypnogram, with no value when no scored epoch comes before the onset — it inherits the stager's REM tier, and a night with no REM epoch reports the absence with its own reason"></span>
   </div>
 
   <div class="mc">
@@ -972,14 +972,14 @@ body.light .mob-drawer-panel{background:#FFFFFF}
     <div class="mh">
       <div class="mi">
         <span class="ma">SWA Decay</span>
-        <span class="mf">Change in NREM delta power per NREM stretch, against the first stretch</span>
+        <span class="mf">Change in NREM delta power per NREM stretch, against the first measured stretch</span>
       </div>
       <span class="mt tr">Research</span>
     </div>
     
     <div class="fb">
       <div class="fl">Formula</div>
-      <div class="ft">100 × leastSquaresSlope(median delta power vs stretch index) / first stretch's median</div>
+      <div class="ft">100 × leastSquaresSlope(median delta power vs number of the stretch in the night) / median of the first measured stretch</div>
       
     </div>
     

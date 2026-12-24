@@ -649,7 +649,15 @@
 
      An NREM stretch is the span from sleep onset or the end of the previous REM period to the start
      of the next REM period, and only its N2 and N3 epochs with a spectrum count. A stretch with no
-     such epoch is EXCLUDED and counted, never entered as a zero. */
+     such epoch is EXCLUDED and counted, never entered as a zero.
+
+     A STRETCH KEEPS ITS NUMBER IN THE NIGHT (Tern #23680, D1). The fit once read the index of the measured
+     list, so a night at 1000, 800, 600 and 400 with its second stretch absent read -30 % per period and
+     not -20. `period` is now the number of the stretch in the night, and the fit reads that number. An
+     edge between two REM periods takes no number when each of its epochs has a stage and none is NREM: it
+     is wake, and no NREM period is there. An edge that holds an unscored epoch can hide NREM, so it keeps
+     its number and counts as excluded. The percentage stays against the first MEASURED stretch: when an
+     earlier stretch is excluded, the line at number 0 is an extrapolation and nobody measured it. */
   var SWA_MIN_EPOCHS = 4; // 2 min of staged NREM, under which a stretch's median is not a stretch
 
   function swaTrend(bands, stages) {
@@ -681,6 +689,10 @@
       at = spans[i][1];
     }
     if (at < stages.length) edges.push([at, stages.length]);
+    edges = edges.filter(function (edge) {
+      for (var k = edge[0]; k < edge[1]; k++) if (stages[k] == null || stages[k] === 'light' || stages[k] === 'deep') return true;
+      return false;
+    });
     out.population.stretches = edges.length;
     var power = []; // the medians before rounding: the fit reads these
     for (i = 0; i < edges.length; i++) {
@@ -695,13 +707,13 @@
       out.population.measured++;
       var med = median(vals);
       power.push(med);
-      out.periods.push({ period: out.periods.length, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: roundPower(med) });
+      out.periods.push({ period: i, fromEpoch: edges[i][0], toEpoch: edges[i][1], epochs: vals.length, deltaPower: roundPower(med) });
     }
     if (out.periods.length < 2) {
       out.reason = 'under-two-nrem-stretches';
       return out;
     }
-    /* Least squares over the stretch index, reported against the FIRST stretch so the number is a
+    /* Least squares over the stretch number, reported against the FIRST stretch so the number is a
        percentage and not an amplitude. */
     var n = out.periods.length,
       sx = 0,
@@ -709,10 +721,11 @@
       sxx = 0,
       sxy = 0;
     for (i = 0; i < n; i++) {
-      sx += i;
+      var num = out.periods[i].period;
+      sx += num;
       sy += power[i];
-      sxx += i * i;
-      sxy += i * power[i];
+      sxx += num * num;
+      sxy += num * power[i];
     }
     var den = n * sxx - sx * sx;
     if (!(den > 0) || !(power[0] > 0)) {
@@ -855,6 +868,7 @@
       scored = 0,
       unkeyed = 0,
       nullBeforeOnset = false,
+      scoredBeforeOnset = false,
       first = -1,
       last = -1,
       firstRem = -1;
@@ -867,6 +881,7 @@
       scored++;
       if (tally[st] != null) tally[st]++;
       else unkeyed++;
+      if (first < 0 && !isSleepStage(st)) scoredBeforeOnset = true;
       if (isSleepStage(st)) {
         if (first < 0) first = i;
         last = i;
@@ -952,10 +967,16 @@
          the time it occupied. A latency is a clock fact rather than a scoring fact. */
       /* EG-8 (residue 2026-12-04-eegdex-rem-latency-zero-over-an-unobserved-onset) · at `first === 0` the record began
          asleep, so no epoch witnessed the onset and both latencies would measure from an instant nobody saw. Both read
-         null with the reason. A REM epoch after a witnessed onset keeps its distance, and so does REM at onset. */
+         null with the reason. A REM epoch after a witnessed onset keeps its distance, and so does REM at onset.
+         D2 (Tern #23680) · epochs with no stage saw nothing more than a record that began asleep. So with no SCORED
+         epoch before the onset both latencies read null too. One scored wake epoch before it keeps the elapsed time,
+         and `unscoredSpans` gives the count beside the number. */
       if (first === 0) {
         absence.latencySleepMin = 'record-began-asleep';
         absence.latencyRemMin = firstRem < 0 ? 'no-rem-epoch' : 'record-began-asleep';
+      } else if (!scoredBeforeOnset) {
+        absence.latencySleepMin = 'onset-unobserved';
+        absence.latencyRemMin = firstRem < 0 ? 'no-rem-epoch' : 'onset-unobserved';
       } else {
         arch.latencySleepMin = +(first * minPerEp).toFixed(1);
         if (firstRem < 0) absence.latencyRemMin = 'no-rem-epoch';
