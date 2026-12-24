@@ -3697,6 +3697,12 @@
         return st;
       }
 
+      /* The status line names the rule that chose the channel (Tern #23910). */
+      ['eeg-word-before-electrode-name', 'first-eeg-label-in-header-order', 'named'].forEach(function (rule, i) {
+        var pk = mk({});
+        pk.F.show({ ok: true, channel: 'EEG', channelRule: rule, channelCandidates: ['C3-A2', 'EEG'] }, 'n.edf', 'x', '', '');
+        T.eq('the status line states the rule ' + rule, pk.status(), 'n.edf · channel EEG (' + ['the first label with the word EEG', 'the first EEG label', 'named'][i] + '; also in the file: C3-A2)');
+      });
       /* A8 · :100 — the reader's dropped model wins over the page's built-in one. */
       var own = { schema: 'tepna.stage-net/1', id: 'mine' };
       var s8 = mk({ 'm.json': JSON.stringify(own) });
@@ -58325,6 +58331,53 @@
       );
       var chosen = D.ingestEDF(buildEegEdfBytes({ labels: ['EEG(sec)', 'EEG'] }), { channel: 'EEG' });
       T.eq('a named channel states the rule `named`', JSON.stringify([chosen.channel, chosen.channelRule]), JSON.stringify(['EEG', 'named']));
+      /* WHAT MAY STAND FOR AN EEG CHANNEL (Tern #23910). Each row: labels, units, then the answer. */
+      var pickOf = function (labels, units, o) {
+        var f = D.ingestEDF(
+          buildEegEdfBytes({
+            labels: labels,
+            records: 60,
+            dim: function (i) {
+              return units[i];
+            }
+          }),
+          o
+        );
+        return JSON.stringify(f.ok ? [f.channel, f.channelRule, f.channelCandidates, f.unitReason] : [f.reason]);
+      };
+      var HDR = 'first-eeg-label-in-header-order',
+        WORD = 'eeg-word-before-electrode-name';
+      [
+        ['an oxygen channel first in the header is not a candidate', ['O2 Sat', 'EEG C3-A2'], ['%', 'uV'], ['EEG C3-A2', HDR, ['EEG C3-A2'], null]],
+        ['an oxygen channel alone refuses and names the unit', ['O2 Sat'], ['%'], ['eeg-label-not-voltage']],
+        ['the word EEG does not excuse a unit that is no voltage', ['EEG'], ['%'], ['eeg-label-not-voltage']],
+        ['an absent unit refuses nothing and is named', ['C3-A2'], [''], ['C3-A2', HDR, ['C3-A2'], 'unit-not-stated']],
+        ['the word EEG goes before an earlier electrode name, and the rule says so', ['O2 Sat', 'C3-A2', 'EEG'], ['', 'uV', 'uV'], ['EEG', WORD, ['O2 Sat', 'C3-A2', 'EEG'], null]],
+        ['header order decides between two bare electrode names', ['O1-A2', 'C3-A2'], ['uV', 'uV'], ['O1-A2', HDR, ['O1-A2', 'C3-A2'], null]],
+        ['header order stays the rule when the EEG label stands first', ['EEG', 'C3-A2'], ['uV', 'uV'], ['EEG', HDR, ['EEG', 'C3-A2'], null]],
+        ['a label that names another signal is no candidate', ['ECG C4', 'EMG C3', 'EOG F7', 'Leg F4'], ['uV', 'uV', 'uV', 'uV'], ['no-eeg-channel']],
+        ['the word EEG keeps a label that also names another signal', ['EEG C4-ECG'], ['uV'], ['EEG C4-ECG', HDR, ['EEG C4-ECG'], null]]
+      ].forEach(function (c) {
+        T.eq(c[0], pickOf(c[1], c[2]), JSON.stringify(c[3]));
+      });
+      ['uV', 'mV', 'V', 'nV', 'UV', '\u00b5V', 'microvolt', 'microV', 'Volts'].forEach(function (u) {
+        T.eq('the unit ' + u + ' is a voltage', pickOf(['C3-A2'], [u]), JSON.stringify(['C3-A2', HDR, ['C3-A2'], null]));
+      });
+      ['%', 'mmHg', 'bpm', 'degC', 'uV/s', 'kV2'].forEach(function (u) {
+        T.eq('the unit ' + u + ' is no voltage', pickOf(['C3-A2'], [u]), JSON.stringify(['eeg-label-not-voltage']));
+      });
+      T.eq('a named channel with a unit that is no voltage refuses', pickOf(['O2 Sat', 'EEG'], ['%', 'uV'], { channel: 'O2 Sat' }), JSON.stringify(['named-channel-not-voltage']));
+      T.eq('a named channel goes before the pattern', pickOf(['ECG C4', 'EEG'], ['uV', 'uV'], { channel: 'ECG C4' }), JSON.stringify(['ECG C4', 'named', ['EEG'], null]));
+      T.ok(
+        'the page says that the word EEG decided the pick, and names the other candidate',
+        !env.EEGUI ||
+          /the word EEG in the label, before a bare electrode name; the file also carries C3-A2/.test(
+            env.EEGUI.qualityHtml({ channel: 'EEG', channelRule: WORD, channelCandidates: ['C3-A2', 'EEG'] })
+          ),
+        'the Channel row carries another text'
+      );
+      var noUnit = D.buildNodeExport(D.compute(D.ingestEDF(buildEegEdfBytes({ records: 60, dim: '' })), env.stageNet ? { model: env.stageNet } : {}), {});
+      T.eq('the export names a unit that the file does not state', noUnit.quality.unitReason, 'unit-not-stated');
       var twoRes = D.compute(two, env.stageNet ? { model: env.stageNet } : {});
       var twoExp = D.buildNodeExport(twoRes, {});
       T.eq(
@@ -58332,6 +58385,7 @@
         JSON.stringify([twoRes.channelRule, twoRes.channelCandidates, twoExp.quality.channelRule, twoExp.quality.channelCandidates]),
         JSON.stringify(['first-eeg-label-in-header-order', ['EEG(sec)', 'EEG'], 'first-eeg-label-in-header-order', ['EEG(sec)', 'EEG']])
       );
+      T.eq('an export of a file that states its unit carries no unit reason', 'unitReason' in twoExp.quality, false);
       T.eq(
         'a frame that states no rule exports null, never a guessed rule',
         JSON.stringify(D.buildNodeExport(D.compute({ ok: true, samples: two.samples, fs: two.fs, t0Ms: null, channel: 'EEG' }, env.stageNet ? { model: env.stageNet } : {}), {}).quality.channelRule),

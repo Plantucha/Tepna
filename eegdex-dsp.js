@@ -1819,6 +1819,44 @@
      NAMED refusal. A guard that quietly returned null here would turn a load-order bug into "this
      file has no EEG", which is the same class of lie one layer up. */
   var EEG_LABEL_RE = /\b(EEG|C3|C4|O1|O2|F3|F4|F7|F8|Fp1|Fp2|Fpz|Cz|Pz|AF7|AF8|TP9|TP10)\b/i;
+  /* WHAT MAY STAND FOR AN EEG CHANNEL (Tern #23910, finding N1 of #23877). A bare electrode name is a
+     weak match: `O2` is an occipital site and also the first word of `O2 Sat`, and a header that put the
+     oxygen channel first had it staged as a full hypnogram. So a label is a candidate when the pattern
+     matches, when it does not name another signal, and when its STATED unit is a voltage.
+     ∅ · AN ABSENT UNIT REFUSES NOTHING: many headers leave the field blank, and a blank is no statement
+     that the channel is something else. The frame then says `unit-not-stated`. */
+  var EEG_WORD_RE = /\bEEG\b/i,
+    OTHER_SIGNAL_RE = /ECG|EKG|EMG|EOG|\bLEG/i,
+    /* One optional prefix sign before the `V`. The micro sign arrives as U+00B5, U+03BC, `u`, or the
+       replacement character of a reader that could not decode the byte. The header field holds 8
+       characters, so `microvolt` arrives as `microvol`. */
+    VOLT_UNIT_RE = /^(?:[munµμ?\uFFFD]?V|(?:micro|milli|nano)-?(?:V|vol(?:ts?)?)|volts?)$/i;
+  function eegUnitState(dim) {
+    var u = dim == null ? '' : String(dim).trim();
+    return u === '' ? 'not-stated' : VOLT_UNIT_RE.test(u) ? 'voltage' : 'not-voltage';
+  }
+  /* The pick over the header, in the header's own order: `{ pick, rule, candidates, unitRefused }`.
+     A label with the word `EEG` goes before a bare electrode name, and header order decides inside one
+     class. `rule` says which of the two decided. */
+  function eegPickChannel(labels, signals) {
+    var out = { pick: null, rule: 'first-eeg-label-in-header-order', candidates: [], unitRefused: [] },
+      worded = null,
+      i;
+    for (i = 0; i < labels.length; i++) {
+      var word = EEG_WORD_RE.test(labels[i]);
+      if (!EEG_LABEL_RE.test(labels[i]) || (!word && OTHER_SIGNAL_RE.test(labels[i]))) continue;
+      if (eegUnitState(signals[labels[i]].dim) === 'not-voltage') {
+        out.unitRefused.push(labels[i]);
+        continue;
+      }
+      out.candidates.push(labels[i]);
+      if (word && worded === null) worded = labels[i];
+    }
+    if (!out.candidates.length) return out;
+    out.pick = worded === null ? out.candidates[0] : worded;
+    if (out.pick !== out.candidates[0]) out.rule = 'eeg-word-before-electrode-name';
+    return out;
+  }
 
   /* ── EDF+D: EACH RECORD AT ITS OWN ONSET (Tern batch 190 F1, EF-1) ──────────────────────────
      An `EDF+D` file states the onset of every data record, and the reader decodes the records end to
@@ -1902,29 +1940,21 @@
     var edf = lib.readEDF(arrayBuffer);
     if (!edf || !edf.signals) return { ok: false, reason: 'edf-unreadable' };
     var labels = Object.keys(edf.signals),
-      pick = null,
-      i;
+      auto = eegPickChannel(labels, edf.signals),
+      pick = auto.pick;
     if (opts.channel) {
       if (labels.indexOf(opts.channel) < 0) return { ok: false, reason: 'named-channel-absent', channels: labels };
       pick = opts.channel;
-    } else {
-      for (i = 0; i < labels.length; i++) {
-        if (EEG_LABEL_RE.test(labels[i])) {
-          pick = labels[i];
-          break;
-        }
-      }
+      if (eegUnitState(edf.signals[pick].dim) === 'not-voltage') return { ok: false, reason: 'named-channel-not-voltage', channel: pick, unit: edf.signals[pick].dim, channels: labels };
     }
-    if (!pick) return { ok: false, reason: 'no-eeg-channel', channels: labels };
+    if (!pick) return { ok: false, reason: auto.unitRefused.length ? 'eeg-label-not-voltage' : 'no-eeg-channel', channels: labels };
     /* THE PICK RULE IS STATED, NOT IMPLIED (row `2026-11-30-eegdex-channel-pick-follows-edf-header-order`).
-       With no name given, the node takes the FIRST label that matches `EEG_LABEL_RE` in the header's
-       own order. The pattern ranks no derivation over another, so on a file with two EEG labels the
-       header order decides which one stages: 5,081 of 5,136 SHHS1 headers carry more than one (board
-       #10281). The pick does not change here. What changes is that every successful ingest names its
-       rule and every label the pattern matched, so a reader sees that another derivation sat in the file. */
-    var candidates = [];
-    for (i = 0; i < labels.length; i++) if (EEG_LABEL_RE.test(labels[i])) candidates.push(labels[i]);
-    var rule = opts.channel ? 'named' : 'first-eeg-label-in-header-order';
+       `eegPickChannel` ranks the word `EEG` over a bare electrode name and ranks no derivation over
+       another, so on a file with two EEG labels the header order decides which one stages: 5,081 of 5,136
+       SHHS1 headers carry more than one (board #10281). Every successful ingest names its rule and every
+       candidate, so a reader sees that another derivation sat in the file. */
+    var candidates = auto.candidates;
+    var rule = opts.channel ? 'named' : auto.rule;
     var ch = edf.signals[pick];
     /* §∅ — the reader writes `fs: null` when the record duration is zero, which means "no periodic
        sampling", not "zero hertz". A rate we do not have is not recoverable from a sample count. */
@@ -1950,6 +1980,7 @@
       channelRule: rule,
       channelCandidates: candidates,
       unit: ch.dim || null,
+      unitReason: eegUnitState(ch.dim) === 'not-stated' ? 'unit-not-stated' : null,
       /* THE DECLARED FULL-SCALE RANGE, which only this road has. `cpapdex-edf.js` reads `physMin`
          and `physMax` per signal out of the header, and the rail census below cannot run without
          them: a clip is a sample AT A DECLARED BOUND, never a sample that looks loud. */
@@ -2378,6 +2409,7 @@
        print the power unit it actually has. A synthetic frame declares none, and a renderer then
        says the amplitude unit is undeclared instead of asserting µV². */
     res.unit = frame.unit || null;
+    if (frame.unitReason) res.unitReason = frame.unitReason;
     res.durSec = +(sig.length / fs).toFixed(1);
     /* ∅ · THE INGEST'S OWN COMPLETENESS FLAG, carried and never derived here (Tern batch 52 C4).
        The EDF road sets it when the last data record is cut, and the raw Muse road sets it when the
@@ -3282,6 +3314,7 @@
       out.quality.lossPosition = summary.lossPosition == null ? null : summary.lossPosition;
       out.quality.lossReason = summary.lossReason || null;
     }
+    if (summary.unitReason) out.quality.unitReason = summary.unitReason;
     if (summary.recordTime && summary.recordTime.continuity === 'D') {
       var rt = summary.recordTime;
       out.quality.recordTime = { placed: rt.placed, reason: rt.reason, gapCount: rt.gapCount, gapSec: rt.gapSec };

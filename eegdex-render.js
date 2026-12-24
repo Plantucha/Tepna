@@ -258,6 +258,7 @@
      A summary that carries no rule prints nothing, never a guessed rule. */
   var CHANNEL_RULE_TEXT = {
     'first-eeg-label-in-header-order': 'first EEG label in the header order',
+    'eeg-word-before-electrode-name': 'the word EEG in the label, before a bare electrode name',
     'first-electrode-in-packing-order': 'first electrode in the device packing order',
     named: 'named by the reader'
   };

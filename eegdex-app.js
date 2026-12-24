@@ -377,7 +377,13 @@ import { EEGUI } from './eegdex-render.js';
       label +
         ' · channel ' +
         (frame.channel || 'label absent') +
-        (others.length ? ' (' + (frame.channelRule === 'named' ? 'named' : 'the first EEG label') + '; also in the file: ' + others.join(', ') + ')' : '') +
+        (others.length
+          ? ' (' +
+            (frame.channelRule === 'named' ? 'named' : frame.channelRule === 'eeg-word-before-electrode-name' ? 'the first label with the word EEG' : 'the first EEG label') +
+            '; also in the file: ' +
+            others.join(', ') +
+            ')'
+          : '') +
         note +
         (ignored || '')
     );
