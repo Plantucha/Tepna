@@ -2061,7 +2061,27 @@
      that restarts inside a file puts the counter and the index back to 0, so no counter measures the
      silence and the device time alone does, held against the host stamps. */
   var MUSE_GAP_HOST_TOL_NS = 10e9, // a counted loss past one index cycle sits this close to the host gap
-    MUSE_RESTART_TOL_NS = 2e9; // past this the device clock itself moved at the restart
+    MUSE_RESTART_TOL_NS = 2e9, // past this the device clock itself moved at the restart
+    MUSE_HOLE_MAX_NS = 12 * 3600e9, // a longer hole is a seam between two recordings and is not filled
+    MUSE_RATIO_MIN_PACKETS = 64, // fewer packets than this state no EEG records per packet
+    MUSE_WITNESS_TOL = 0.1, // the packet witness agrees within a tenth of the device count,
+    MUSE_WITNESS_MIN = 16; // or within 16 records, which is a few packets at the edges of the loss
+
+  /* THE THIRD WITNESS OF A LOSS: THE PACKET COUNTER (Tern #23927, finding MU1 of #23911). When the host
+     clock steps inside a dropout, the index and the device time agree and the host gap does not, and the
+     reader then took the host gap: 300 lost records became a hole of an hour. The packet counter decides
+     between the two.
+     A PACKET IS NOT A RECORD, because one packet carries records of several tags. `eegPerPacket` is the
+     ratio this file showed before the loss, and it turns the packet loss into EEG records. The counter
+     turns over at 65536, so a device count that needs a whole turn is no count this witness can confirm.
+     Across a file seam, an unreadable row or a blank counter the packet loss is a part of the whole, so
+     it falls short of the device count and confirms nothing. */
+  function musePacketsConfirm(cur, missed) {
+    if (!(cur.eegPerPacket > 0)) return false;
+    var tol = Math.max(MUSE_WITNESS_MIN, MUSE_WITNESS_TOL * missed);
+    if ((missed + tol) / cur.eegPerPacket >= 65536) return false;
+    return Math.abs(cur.packetLoss * cur.eegPerPacket - missed) <= tol;
+  }
 
   /* One EEG record against the one before it: `{ missed, spanNs, restart }`. `missed` is the count of
      records between the two. `spanNs` is the device time between them, or `null` when the header does
@@ -2107,7 +2127,7 @@
       n = Math.round(dNs / lib.EEG_RECORD_NS);
     var agree = (n - 1 - m8) % 256 === 0;
     if (agree && n < 1 && n > -256) out.old = true;
-    else if (agree && n >= 1 && (n <= 256 || (hostNs !== null && Math.abs(hostNs - dNs) <= MUSE_GAP_HOST_TOL_NS))) {
+    else if (agree && n >= 1 && (n <= 256 || (hostNs !== null && (Math.abs(hostNs - dNs) <= MUSE_GAP_HOST_TOL_NS || musePacketsConfirm(cur, n - 1))))) {
       out.missed = n - 1;
       out.spanNs = dNs;
     } else if (cur.seqBroken && hostNs !== null) {
@@ -2172,6 +2192,8 @@
       prevTick = null,
       seqBroken = false,
       pendingLost = 0,
+      packets = 0,
+      packetEeg = 0,
       seq,
       base,
       cur,
@@ -2229,8 +2251,24 @@
           prevTick = null;
           continue;
         }
-        cur = { index: rec.index, tick: rec.tick, base: base, hostMs: hostMs, seqBroken: seqBroken };
+        cur = {
+          index: rec.index,
+          tick: rec.tick,
+          base: base,
+          hostMs: hostMs,
+          seqBroken: seqBroken,
+          packetLoss: pendingLost,
+          eegPerPacket: packets >= MUSE_RATIO_MIN_PACKETS ? packetEeg / packets : null
+        };
         gap = museGap(lib, prev, cur);
+        /* A HOLE OF MORE THAN 12 h IS NOT FILLED. No night holds one: it is a clock that moved, or two
+           recordings in one drop. The filled hole took 559 MB at 24 h and threw at 30 days. The seam
+           refuses its epoch, as a backward step does, and its `cause` and `holeSec` say why. */
+        if (gap.missed * lib.EEG_RECORD_NS > MUSE_HOLE_MAX_NS) {
+          clockSeams.push({ firstSample: out.length, reason: 'clock-seam', cause: 'hole-over-12h', holeSec: Math.round((gap.missed * lib.EEG_RECORD_NS) / 1e9) });
+          gap.missed = 0;
+          gap.spanNs = null;
+        }
         if (gap.old) {
           repeats++; // the link delivered one record twice
           continue;
@@ -2267,6 +2305,8 @@
         if (t0Row === null) t0Row = row;
         eegRecords++;
       }
+      packets++;
+      for (r = 0; r < pkt.packet.records.length; r++) if (pkt.packet.records[r].tag === lib.TAG_EEG) packetEeg++;
       if (rowTick === null) continue;
       /* §🔒.7 — an anchor is `{ devMs, hostMs }` from the SAME row, and a row with no parseable host
          stamp contributes none rather than a fabricated one. */
