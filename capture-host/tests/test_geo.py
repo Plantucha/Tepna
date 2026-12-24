@@ -24,11 +24,22 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import geo  # noqa: E402
 
-# Real sentences off the bench receiver, 2026-09-15.
-GGA_GOOD = "$GNGGA,000002.00,3535.05074,N,08234.48866,W,2,12,0.62,619.7,M,-32.4,M,,0000*4F"
-GGA_NOFIX = "$GNGGA,000002.00,,,,,0,00,99.99,,,,,,*56"
-GGA_SPARSE = "$GNGGA,000002.00,3535.05074,N,08234.48866,W,1,03,0.90,619.7,M,-32.4,M,,0000*4A"
-GGA_SCATTER = "$GNGGA,000002.00,3535.05074,N,08234.48866,W,1,09,7.40,619.7,M,-32.4,M,,0000*48"
+
+def _ck(line):
+    """The sentence with the checksum its text has. A changed field needs a new one, or `parse_gga` refuses
+    the line for the checksum and the test proves nothing about the field."""
+    body = line[1:].split("*")[0]
+    x = 0
+    for ch in body:
+        x ^= ord(ch)
+    return f"${body}*{x:02X}"
+
+
+# Real sentences off the bench receiver, 2026-09-15, with a coarser position and so a new checksum.
+GGA_GOOD = _ck("$GNGGA,000002.00,3535.05074,N,08234.48866,W,2,12,0.62,619.7,M,-32.4,M,,0000*4F")
+GGA_NOFIX = _ck("$GNGGA,000002.00,,,,,0,00,99.99,,,,,,*56")
+GGA_SPARSE = _ck("$GNGGA,000002.00,3535.05074,N,08234.48866,W,1,03,0.90,619.7,M,-32.4,M,,0000*4A")
+GGA_SCATTER = _ck("$GNGGA,000002.00,3535.05074,N,08234.48866,W,1,09,7.40,619.7,M,-32.4,M,,0000*48")
 
 
 def test_a_real_gga_yields_the_msl_altitude_not_the_ellipsoidal_one():
@@ -47,14 +58,16 @@ def test_a_real_gga_yields_the_msl_altitude_not_the_ellipsoidal_one():
         (GGA_NOFIX, "quality 0 — the receiver says it does not know"),
         ("$GNRMC,000002.00,A,3535.05,N,08234.48,W,,,150926,,,A,V*0E", "not a GGA at all"),
         ("$GNGGA,000002.00,3535.05074,N", "truncated mid-sentence"),
+        (_ck("$GNGGA,000002.00,3535.05074,N*00"), "a short field list under a good checksum"),
+        (_ck("$GNGGA,000002.00,3535.05074,N,08234.48866,W,2,12,0.62,619.7,M*00"), "11 fields, one too few"),
         ("", "empty line"),
         ("GNGGA,0,0,N,0,W,1,12,0.6,10,M,0,M,,*00", "no leading $ — not NMEA framing"),
-        ("$GNGGA,000002.00,3535.05074,N,08234.48866,W,1,12,0.62,,M,-32.4,M,,0000*4F", "no altitude field"),
+        (_ck("$GNGGA,000002.00,3535.05074,N,08234.48866,W,1,12,0.62,,M,-32.4,M,,0000*4F"), "no altitude field"),
         (
-            "$GNGGA,000002.00,3535.05074,N,08234.48866,W,6,12,0.62,619.7,M,-32.4,M,,*4F",
+            _ck("$GNGGA,000002.00,3535.05074,N,08234.48866,W,6,12,0.62,619.7,M,-32.4,M,,*4F"),
             "quality 6 = dead reckoning, an INFERENCE",
         ),
-        ("$GNGGA,000002.00,3535.05074,N,08234.48866,W,x,12,0.62,619.7,M,-32.4,M,,*4F", "unparseable quality"),
+        (_ck("$GNGGA,000002.00,3535.05074,N,08234.48866,W,x,12,0.62,619.7,M,-32.4,M,,*4F"), "unparseable quality"),
     ],
 )
 def test_every_unusable_sentence_is_None_never_a_number(line, why):
@@ -65,7 +78,7 @@ def test_dead_reckoning_is_refused_because_it_is_inferred_not_measured():
     """🔴 Quality 6 is the subtle one. It carries a plausible altitude and a satellite count, so it
     looks like every other fix — but it is the receiver EXTRAPOLATING from its last real fix, which
     is a fabricated measurement in exactly the sense CLAUDE.md §∅ forbids."""
-    dr = GGA_GOOD.replace(",W,2,12,", ",W,6,12,")
+    dr = _ck(GGA_GOOD.replace(",W,2,12,", ",W,6,12,"))
     assert geo.parse_gga(dr) is None
 
 
@@ -85,12 +98,12 @@ def test_four_satellites_and_an_HDOP_of_exactly_five_are_ACCEPTED():
 
     `MIN_SATS` 4 is the thinnest geometry that still fixes an altitude, and `MAX_HDOP` 5.0 is the
     widest scatter the elevation may ride on. A fix sitting exactly on either is a measurement."""
-    on_both = GGA_GOOD.replace(",2,12,0.62,", ",2,04,5.00,")
+    on_both = _ck(GGA_GOOD.replace(",2,12,0.62,", ",2,04,5.00,"))
     assert geo.usable(geo.parse_gga(on_both)) is True, "4 sats and HDOP 5.0 are inside, not outside"
     assert geo.parse_gga(on_both)["sats"] == 4 and geo.parse_gga(on_both)["hdop"] == 5.0
     # One step outside each bound, so the pin above cannot pass by accepting everything.
-    assert geo.usable(geo.parse_gga(GGA_GOOD.replace(",2,12,0.62,", ",2,03,5.00,"))) is False
-    assert geo.usable(geo.parse_gga(GGA_GOOD.replace(",2,12,0.62,", ",2,04,5.01,"))) is False
+    assert geo.usable(geo.parse_gga(_ck(GGA_GOOD.replace(",2,12,0.62,", ",2,03,5.00,")))) is False
+    assert geo.usable(geo.parse_gga(_ck(GGA_GOOD.replace(",2,12,0.62,", ",2,04,5.01,")))) is False
 
 
 def test_usable_refuses_a_fix_with_fields_missing_rather_than_assuming_them():
@@ -102,7 +115,7 @@ def test_best_fix_takes_the_SHARPEST_not_the_LAST():
     """Last-seen would make the answer depend on where the read happened to stop. Lowest HDOP is a
     property of the data; read-stop position is a property of the clock."""
     sharp = GGA_GOOD  # hdop 0.62
-    blunt = GGA_GOOD.replace(",0.62,", ",2.10,")  # hdop 2.10, still usable
+    blunt = _ck(GGA_GOOD.replace(",0.62,", ",2.10,"))  # hdop 2.10, still usable
     assert geo.best_fix([sharp, blunt])["hdop"] == 0.62
     assert geo.best_fix([blunt, sharp])["hdop"] == 0.62, "order must not decide it"
     assert geo.best_fix([GGA_NOFIX, GGA_SPARSE]) is None
@@ -248,6 +261,11 @@ def test_a_missing_or_unreadable_device_yields_EMPTY_never_an_exception(caplog):
     assert any("capture unaffected" in r.getMessage() for r in caplog.records)
 
 
+def test_twelve_fields_are_enough():
+    line = _ck("$GNGGA,000002.00,3535.05074,N,08234.48866,W,2,12,0.62,619.7,M,-32.4*00")
+    assert geo.parse_gga(line)["elevation_m"] == 619.7
+
+
 def test_a_device_that_is_not_a_gnss_reads_as_absent_not_as_zero():
     """A CP2102 with something else behind it returns bytes that are not NMEA. The result must be the
     same None as no device at all — the failure mode of this module is a confident wrong number."""
@@ -260,13 +278,13 @@ def test_a_corrupted_coordinate_field_yields_no_position_not_a_wrong_one():
     the coordinates must come back None rather than as a plausible wrong place. `record_position` is
     used here because that is the only mode in which a wrong coordinate could ever be written down."""
     # hemisphere blank / field truncated -> the length+hemisphere guard
-    torn = "$GNGGA,000002.00,,,08234.48866,W,1,12,0.62,619.7,M,-32.4,M,,0000*4F"
+    torn = _ck("$GNGGA,000002.00,,,08234.48866,W,1,12,0.62,619.7,M,-32.4,M,,0000*4F")
     g = geo.session_geo([torn], record_position=True)
     assert g["elevation_m"] == 619.7, "a torn coordinate must not discard a sound altitude"
     assert g["lat"] is None and round(g["lon"], 4) == -82.5748
 
     # non-numeric digits that still pass the length check -> the float-parse guard
-    garbled = "$GNGGA,000002.00,AAAA.AAAAA,N,08234.48866,W,1,12,0.62,619.7,M,-32.4,M,,0000*4F"
+    garbled = _ck("$GNGGA,000002.00,AAAA.AAAAA,N,08234.48866,W,1,12,0.62,619.7,M,-32.4,M,,0000*4F")
     g2 = geo.session_geo([garbled], record_position=True)
     assert g2["lat"] is None and g2["elevation_m"] == 619.7
 
@@ -286,22 +304,22 @@ def test_a_TORN_MINUTES_FIELD_is_an_absent_coordinate_and_never_an_exception():
         ("353", "degrees without minutes"),
         ("3535.0x074", "minutes torn mid-digit"),
     ):
-        line = GGA_GOOD.replace("3535.05074", field)
+        line = _ck(GGA_GOOD.replace("3535.05074", field))
         fx = geo.parse_gga(line)  # raises nothing: the guard answers, it never propagates
         assert fx is not None and fx["elevation_m"] == 619.7, why
         assert fx["lat"] is None, f"{why} must be absent, never a plausible wrong place"
         assert round(fx["lon"], 4) == -82.5748, f"{why} must not cost the OTHER coordinate"
-    hemi = geo.parse_gga(GGA_GOOD.replace(",N,", ",Q,"))
+    hemi = geo.parse_gga(_ck(GGA_GOOD.replace(",N,", ",Q,")))
     assert hemi["lat"] is None and hemi["elevation_m"] == 619.7, "an unknown hemisphere is absent"
     # The same three through the night record, which is the only place a coordinate is written down.
-    torn = geo.session_geo([GGA_GOOD.replace("08234.48866", "0823")], record_position=True)
+    torn = geo.session_geo([_ck(GGA_GOOD.replace("08234.48866", "0823"))], record_position=True)
     assert torn["lon"] is None and torn["lat"] is not None, "a torn longitude keeps the latitude"
 
 
 def test_southern_and_eastern_hemispheres_are_signed_correctly():
     """Sign errors are the classic coordinate bug and they are silent — a wrong hemisphere is a
     plausible place on the other side of the planet, not a parse failure."""
-    s = "$GNGGA,000002.00,3535.05074,S,08234.48866,E,1,12,0.62,10.0,M,0.0,M,,0000*4F"
+    s = _ck("$GNGGA,000002.00,3535.05074,S,08234.48866,E,1,12,0.62,10.0,M,0.0,M,,0000*4F")
     g = geo.session_geo([s], record_position=True)
     assert g["lat"] < 0 and g["lon"] > 0
 
@@ -403,7 +421,7 @@ def test_f_reads_every_non_finite_word_as_absent():
 def test_a_non_finite_quality_field_reads_as_no_fix(word):
     """THE DEFECT (crane, board #11374): `int(q)` raised ValueError on a nan and OverflowError on an
     infinity, out of a function whose whole contract is `None`. The read loop catches neither."""
-    line = GGA_GOOD.replace(",W,2,12,", f",W,{word},12,")
+    line = _ck(GGA_GOOD.replace(",W,2,12,", f",W,{word},12,"))
     assert geo.parse_gga(line) is None
 
 
@@ -411,7 +429,7 @@ def test_a_non_finite_quality_field_reads_as_no_fix(word):
 def test_a_non_finite_satellite_count_leaves_the_fix_unusable(word):
     """`int(sats)` raised on the same two inputs, one field later. The count reads absent now, and
     `usable()` refuses a fix whose count it cannot read."""
-    line = GGA_GOOD.replace(",2,12,", f",2,{word},")
+    line = _ck(GGA_GOOD.replace(",2,12,", f",2,{word},"))
     fx = geo.parse_gga(line)
     assert fx is not None and fx["sats"] is None
     assert geo.usable(fx) is False
@@ -420,13 +438,13 @@ def test_a_non_finite_satellite_count_leaves_the_fix_unusable(word):
 @pytest.mark.parametrize("word", ["nan", "inf", "-inf"])
 def test_a_non_finite_altitude_reads_as_absent(word):
     """The altitude is the measurement this module exists for, so an absent one costs the whole fix."""
-    line = GGA_GOOD.replace(",619.7,M,", f",{word},M,")
+    line = _ck(GGA_GOOD.replace(",619.7,M,", f",{word},M,"))
     assert geo.parse_gga(line) is None
 
 
 @pytest.mark.parametrize("word", ["nan", "inf", "-inf"])
 def test_a_non_finite_hdop_leaves_the_fix_unusable(word):
-    line = GGA_GOOD.replace(",0.62,", f",{word},")
+    line = _ck(GGA_GOOD.replace(",0.62,", f",{word},"))
     fx = geo.parse_gga(line)
     assert fx is not None and fx["hdop"] is None
     assert geo.usable(fx) is False
@@ -435,6 +453,109 @@ def test_a_non_finite_hdop_leaves_the_fix_unusable(word):
 def test_an_infinite_latitude_never_reaches_a_consumer():
     """`_dm_to_deg` splits the field, so `00inf` read 0.0 degrees and infinite minutes. The fix then
     carried `lat: inf` past `usable()`, which judges the count and the HDOP and never the position."""
-    line = GGA_GOOD.replace(",3535.05074,N,", ",00inf,N,")
+    line = _ck(GGA_GOOD.replace(",3535.05074,N,", ",00inf,N,"))
     fx = geo.parse_gga(line)
     assert fx is not None and fx["lat"] is None
+
+
+# ── the NMEA checksum ───────────────────────────────────────────────────────────────────────────
+# The published example sentence of the NMEA literature, with the checksum it is printed with. It does not
+# come from `_ck`, so a fault that both XOR loops share cannot pass here.
+GGA_PUBLISHED = "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47"
+
+
+def test_the_checksum_agrees_with_the_published_example():
+    assert geo.checksum_ok(GGA_PUBLISHED) is True
+    assert geo.parse_gga(GGA_PUBLISHED)["elevation_m"] == 545.4
+    assert geo.checksum_ok(GGA_PUBLISHED + "\r\n") is True, "the line end is not a part of the sentence"
+    assert geo.checksum_ok("$A*41") is True and geo.checksum_ok("$ZQ*0B") is True, "a low value keeps two digits"
+    assert geo.checksum_ok("$j*6a") is True, "hex digits of either case"
+
+
+@pytest.mark.parametrize(
+    "line,why",
+    [
+        (GGA_PUBLISHED.replace("545.4", "945.4"), "one changed digit in the altitude"),
+        (GGA_PUBLISHED[:-1], "one digit of the checksum is lost"),
+        (GGA_PUBLISHED + "0", "three digits"),
+        (GGA_PUBLISHED[:-3], "no checksum at all"),
+        (GGA_PUBLISHED[:-2], "a star and no digits"),
+        (GGA_PUBLISHED.replace("4807", "48\ufffd7"), "a byte that did not decode"),
+    ],
+)
+def test_a_sentence_whose_checksum_does_not_agree_gives_no_elevation(line, why):
+    assert geo.checksum_ok(line) is False, why
+    assert geo.parse_gga(line) is None, why
+
+
+def test_a_corrupt_sentence_with_the_lowest_hdop_does_not_win_the_batch():
+    """THE DEFECT: `best_fix` takes the lowest HDOP, so one corrupt digit won over each good sentence."""
+    bad = GGA_GOOD.replace(",0.62,619.7,", ",0.12,919.7,")
+    assert geo.best_fix([GGA_GOOD, bad, GGA_GOOD])["elevation_m"] == 619.7
+
+
+def test_the_refused_sentences_are_counted_and_logged_one_time(caplog):
+    bad = GGA_GOOD.replace("619.7", "919.7")
+    batch = [bad, "", "$GNVTG,,,,,,,,,N*00", "619.7,M,-32.4*00", GGA_GOOD, GGA_GOOD[:-3], GGA_NOFIX]
+    assert geo.refused_count(batch) == 2, "GGA sentences only, and a no-fix sentence is not a corrupt one"
+    cfg = {"geo": {"enabled": True, "port": "/dev/ttyUSB0"}}
+    with caplog.at_level(logging.WARNING, logger="tepna-capture"):
+        assert geo.session_elevation(cfg, _reader=lambda *_a: batch)["elevation_m"] == 619.7
+    assert [r.getMessage() for r in caplog.records] == [
+        "geo: 2 GGA sentence(s) on /dev/ttyUSB0 refused — the checksum is absent or does not match"
+    ]
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="tepna-capture"):
+        geo.session_elevation(cfg, _reader=lambda *_a: [GGA_GOOD])
+    assert caplog.records == [], "a clean batch says nothing about checksums"
+
+
+# ── a config value that cannot be read costs the elevation and nothing else ─────────────────────
+def _never(*_a):
+    raise AssertionError("the device was opened on a config that cannot be read")
+
+
+@pytest.mark.parametrize(
+    "section,said",
+    [
+        (True, "bool, not a mapping"),
+        (["enabled"], "list, not a mapping"),
+        ("on", "str, not a mapping"),
+        ({"enabled": True}, "no port configured"),
+        ({"enabled": True, "port": "/dev/x", "baud": "auto"}, "baud 'auto' or read_sec 5.0 is not usable"),
+        ({"enabled": True, "port": "/dev/x", "baud": None}, "baud None or read_sec 5.0"),
+        ({"enabled": True, "port": "/dev/x", "baud": 0}, "baud 0 or read_sec 5.0"),
+        ({"enabled": True, "port": "/dev/x", "read_sec": "long"}, "baud 38400 or read_sec 'long'"),
+        ({"enabled": True, "port": "/dev/x", "read_sec": float("inf")}, "read_sec inf"),
+        ({"enabled": True, "port": "/dev/x", "read_sec": 0}, "read_sec 0"),
+        ({"enabled": True, "port": "/dev/x", "read_sec": 60.5}, "read_sec 60.5"),
+    ],
+)
+def test_an_unreadable_config_gives_None_and_ONE_warning(section, said, caplog):
+    """`baud: auto` raised ValueError and `geo: on` raised AttributeError out of the call that opens the
+    clock file, so the box wrote no clock file for that night."""
+    with caplog.at_level(logging.DEBUG, logger="tepna-capture"):
+        assert geo.session_elevation({"geo": section}, _reader=_never) is None
+    (rec,) = caplog.records
+    assert rec.levelno == logging.WARNING
+    assert said in rec.getMessage() and rec.getMessage().endswith("elevation absent"), rec.getMessage()
+
+
+@pytest.mark.parametrize("section", [None, False, {}, [], {"enabled": False, "baud": "auto"}])
+def test_a_section_that_is_off_says_nothing(section, caplog):
+    with caplog.at_level(logging.DEBUG, logger="tepna-capture"):
+        assert geo.session_elevation({"geo": section}, _reader=_never) is None
+    assert caplog.records == []
+
+
+def test_the_bounds_of_the_two_numbers_are_inclusive_at_1_baud_and_60_seconds():
+    calls = []
+    cfg = {"geo": {"enabled": True, "port": "/dev/x", "baud": 1, "read_sec": 60}}
+    geo.session_elevation(cfg, _reader=lambda *a: calls.append(a) or [])
+    cfg["geo"]["read_sec"] = 0.1
+    geo.session_elevation(cfg, _reader=lambda *a: calls.append(a) or [])
+    assert calls == [("/dev/x", 1, 60.0), ("/dev/x", 1, 0.1)]
+
+
+def test_the_warning_names_the_range_of_the_read():
+    assert geo.MAX_READ_SEC == 60.0

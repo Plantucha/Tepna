@@ -12,6 +12,7 @@ import contextlib
 import json
 import logging
 import os
+import threading
 
 import pytest
 
@@ -2039,6 +2040,52 @@ def test_host_clock_poller_logs_a_trust_transition(tmp_path, monkeypatch):
     _stop_after(monkeypatch, 2)  # two iterations -> a disciplined->holdover transition
     _run(capture.host_clock_poller({}, str(tmp_path)))
     assert list((tmp_path / "captures").rglob("*_CLOCK.csv"))
+
+
+# ── host_clock_poller: the optional GNSS read ───────────────────────────────────────────────────────
+def test_host_clock_poller_reads_the_receiver_OFF_the_loop_and_writes_what_it_gave(tmp_path, monkeypatch):
+    """The read blocks for `read_sec`. On the loop it stopped each live stream for that time."""
+
+    async def fake_state():
+        return {"trust": "disciplined", "absolute_ok": True}
+
+    seen = []
+
+    def elevation(cfg):
+        seen.append((cfg, threading.current_thread() is threading.main_thread()))
+        return {"elevation_m": 412.0, "fix_quality": 1, "sats": 9, "hdop": 0.9, "source": "gnss"}
+
+    monkeypatch.setattr(capture.host_clock, "read_state", fake_state)
+    monkeypatch.setattr(capture._geo, "session_elevation", elevation)
+    _stop_after(monkeypatch, 3)
+    cfg = {"geo": {"enabled": True}}
+    _run(capture.host_clock_poller(cfg, str(tmp_path)))
+    assert seen == [(cfg, False)], "one read for the night, and never on the main thread"
+    (f,) = (tmp_path / "captures").rglob("*_CLOCK.csv")
+    assert "elevation_m=412.0" in f.read_text()
+
+
+def test_host_clock_poller_a_read_that_crosses_midnight_opens_the_NEW_night(tmp_path, monkeypatch):
+    """The first `await` in this place lets the folder change while the receiver is read."""
+
+    async def fake_state():
+        return {"trust": "disciplined", "absolute_ok": True}
+
+    now = {"t": _dt.datetime(2026, 7, 25, 23, 59, 58)}
+
+    def elevation(_cfg):
+        now["t"] = _dt.datetime(2026, 7, 26, 0, 0, 3)
+        return None
+
+    monkeypatch.setattr(capture.host_clock, "read_state", fake_state)
+    monkeypatch.setattr(capture, "_now", lambda: now["t"])
+    monkeypatch.setattr(capture._geo, "session_elevation", elevation)
+    old = capture.night_dir(str(tmp_path), now["t"])
+    _stop_after(monkeypatch, 2)
+    _run(capture.host_clock_poller({}, str(tmp_path)))
+    new = capture.night_dir(str(tmp_path), now["t"])
+    assert old != new and os.listdir(old) == []
+    assert os.listdir(new) == ["Tepna_20260726000003_CLOCK.csv"], "one file, in the night it belongs to"
 
 
 # ── main: spawn skips a device missing identity ─────────────────────────────────────────────────────

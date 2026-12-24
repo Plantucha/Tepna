@@ -11011,20 +11011,25 @@ async def host_clock_poller(cfg: dict, root: str | None = None):
                 if root:
                     night = night_dir(root, _now())
                     if writer is None or night != writer_night:
-                        # Roll at midnight: a writer opened at boot would otherwise append to the FIRST
-                        # night's folder forever. makedirs so the sidecar can lead on an idle night.
-                        if writer:
-                            writer.close()
-                        os.makedirs(night, exist_ok=True)
                         # Read the OPTIONAL receiver once per night, here rather than per poll: the
                         # box does not move mid-session, and a 5 s serial read on every clock poll
                         # would be a cost paid forever for a constant. `geo.session_elevation`
                         # short-circuits on absent/disabled config before touching any device, so a
                         # host without a receiver — which is nearly all of them — pays nothing.
                         # None means the header line is simply not written (∅, see the writer).
+                        # IN A THREAD: the read blocks for `read_sec`, and on the loop it stopped each
+                        # live stream for that time.
+                        elevation = await asyncio.to_thread(_geo.session_elevation, cfg)
+                        # The await can cross midnight, so the folder is read again after it.
+                        night = night_dir(root, _now())
+                        # Roll at midnight: a writer opened at boot would otherwise append to the FIRST
+                        # night's folder forever. makedirs so the sidecar can lead on an idle night.
+                        if writer:
+                            writer.close()
+                        os.makedirs(night, exist_ok=True)
                         writer = HostClockLogWriter(
                             os.path.join(night, f"Tepna_{_now():%Y%m%d%H%M%S}_CLOCK.csv"),
-                            geo=_geo.session_elevation(cfg),
+                            geo=elevation,
                         )
                         writer_night = night
                     writer.write(_now(), st)
