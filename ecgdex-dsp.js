@@ -4563,6 +4563,10 @@
           act = seen.filter((c) => c.cadence >= 20).length; // ≥20 steps/min epoch = ambulatory
         cadencePresentPct = seen.length ? Math.round((act / seen.length) * 100) : null;
       }
+    } else if (gait && gait.reason === 'lowfs') {
+      steps = null; // the step detector could not run, so none of the three is a measured 0
+      briskPct = null;
+      cadencePresentPct = null;
     }
     const cons = accEx && accEx.consensus;
     if (cons && cons.voteRows && cons.voteRows.length) {
@@ -4571,11 +4575,27 @@
     }
 
     // sustained activity → ambulatory. The duration/time-of-day heuristic CANNOT override this.
-    const sustainedGait = steps != null && cadencePresentPct != null && steps >= 500 && cadencePresentPct >= 30;
+    /* ∅ THE SHARE THAT DECIDES IS OVER THE RECORD, NOT OVER THE MEASURED MINUTES (Tern #23069). Ten
+       minutes of walking and ten still minutes before a hole of 460 min are 50 % of the measured
+       minutes, and that removed the sleep and apnea results of a night. So a minute with no cadence
+       is an unknown: the walk must hold 30 % of the record without it, and "not ambulatory" must
+       hold with each unknown minute counted as a walk. Between the two, nobody measured the answer,
+       and it is null with its cause. The mode then comes from the duration, as with no accelerometer. */
+    const _cad = (gait && gait.cadEpochs) || [],
+      _cadSeen = _cad.filter((c) => c.cadence !== null),
+      cadMin = { measured: _cadSeen.length, of: Math.max(_cad.length, durMin != null ? Math.floor(durMin) : 0) },
+      _walkMin = _cadSeen.filter((c) => c.cadence >= 20).length,
+      _openMin = cadMin.of - cadMin.measured;
+    const sustainedGait = steps != null && steps >= 500 && cadMin.of > 0 && _walkMin / cadMin.of >= 0.3;
+    const _notGait = (_openMin === 0 && !(steps != null && steps >= 500)) || (cadMin.of > 0 && (_walkMin + _openMin) / cadMin.of < 0.3);
     /* A second leg called the record ambulatory from 75 % wake votes. It is gone (Tern #19855, row R2):
        the vote puts the median epoch at 0, so with a stage in each epoch under half of them can
        read wake. The wake share stays as a channel of the score and as evidence in `modeWhy`. */
-    const ambulatory = accPresent ? sustainedGait : null;
+    const ambulatory = !accPresent ? null : sustainedGait ? true : _notGait ? false : null;
+    const ambulatoryReason = accPresent && ambulatory === null ? (gait && gait.reason === 'lowfs' ? 'accelerometer-rate' : 'accelerometer-coverage') : null;
+    const _openWhy = !ambulatoryReason
+      ? ''
+      : ' — walking not decided: ' + (ambulatoryReason === 'accelerometer-rate' ? 'the accelerometer is too slow for steps' : 'steps measured in ' + cadMin.measured + ' of ' + cadMin.of + ' min');
 
     // auditable activity scalar 0..1 (any strong channel saturates it)
     const sStep = steps != null ? Math.min(1, steps / 2500) : null;
@@ -4603,17 +4623,17 @@
     } else if (longRec && durMin != null) {
       mode = 'overnight';
       modeLabel = '🌙 Overnight';
-      modeWhy = (durMin / 60).toFixed(1) + ' h from ' + clockStr + _fileWhy;
+      modeWhy = (durMin / 60).toFixed(1) + ' h from ' + clockStr + _fileWhy + _openWhy;
       modeConf = 90;
     } else if (durMin != null && durMin >= 20) {
       mode = 'nap';
       modeLabel = '😴 Nap';
-      modeWhy = Math.round(durMin) + ' min from ' + clockStr + _fileWhy;
+      modeWhy = Math.round(durMin) + ' min from ' + clockStr + _fileWhy + _openWhy;
       modeConf = 80;
     } else {
       mode = 'short-reading';
       modeLabel = '⏱ Short reading';
-      modeWhy = durMin == null ? 'duration unmeasured — the beat series spans no time' : Math.round(durMin) + ' min reading' + _fileWhy;
+      modeWhy = durMin == null ? 'duration unmeasured — the beat series spans no time' : Math.round(durMin) + ' min reading' + _fileWhy + _openWhy;
       modeConf = 80;
     }
     return {
@@ -4622,11 +4642,13 @@
       modeWhy,
       modeConf,
       ambulatory,
+      ...(ambulatoryReason ? { ambulatoryReason } : {}),
       accPresent,
       activityScore,
       activityScoreReason,
       suppressReason: 'high-activity / ambulatory',
-      activity: { steps, briskPct, cadencePresentPct, accWakePct }
+      // `cadenceMin` only where a minute of the record has no cadence: `measured` of `of` minutes
+      activity: { steps, briskPct, cadencePresentPct, ...(accPresent && _openMin > 0 ? { cadenceMin: cadMin } : {}), accWakePct }
     };
   }
 
@@ -5889,6 +5911,7 @@
       modeWhy: modeInfo.modeWhy,
       modeConf: modeInfo.modeConf,
       ambulatory,
+      .../** @type {any} */ (modeInfo.ambulatoryReason ? { ambulatoryReason: modeInfo.ambulatoryReason } : {}),
       accPresent: modeInfo.accPresent,
       activityScore: modeInfo.activityScore,
       activityScoreReason: modeInfo.activityScoreReason,
@@ -8128,6 +8151,7 @@
            and `!!null` published `false` — the bus then read "measured, not ambulatory" over a
            record with no accelerometer. Consumers test `=== true`, so null costs them nothing. */
         ambulatory: r.ambulatory == null ? null : r.ambulatory,
+        ...(r.ambulatoryReason ? { ambulatoryReason: r.ambulatoryReason } : {}),
         activityScore: r.activityScore,
         ...(r.activityScoreReason ? { activityScoreReason: r.activityScoreReason } : {}),
         /* ∅ A ZERO ANCHOR IS AN ANCHOR, never absence. The DSP reshape carries a 0 through now

@@ -114492,7 +114492,12 @@
       T.eq('the zone shares are those of the 52 minutes with samples', share(hole), '33 0 0 67 0');
       T.eq('…and the counts agree', JSON.stringify(hole.g.zonePct.map((z) => z.epochs)), '[17,0,0,35,0]');
       T.eq('the present share reads those minutes only (was 27)', hole.mode.activity.cadencePresentPct, 67);
-      T.eq('…so a walk before a long hole is ambulatory, not a night', hole.mode.mode, 'ambulatory');
+      T.eq(
+        'a walk of 27 % beside a hole of 60 % is not decided, and the reason is named',
+        [hole.mode.ambulatory, hole.mode.ambulatoryReason, JSON.stringify(hole.mode.activity.cadenceMin)].join(' '),
+        ' accelerometer-coverage {"measured":52,"of":130}'
+      );
+      T.ok('…the mode sentence says it', / — walking not decided: steps measured in 52 of 130 min$/.test(hole.mode.modeWhy), hole.mode.modeWhy);
       T.eq('a minute with 45 of its 60 s gives the rate over those seconds', JSON.parse(row(part, 10)).coveredSec, 45);
       T.ok('…near 108 per minute, not three quarters of it', Math.abs(JSON.parse(row(part, 10)).cadence - 108) <= 5, row(part, 10));
       T.eq('a minute with 15 of its 60 s is null', row(part, 20), '{"tMin":20,"cadence":null,"reason":"no-accelerometer-samples","coveredSec":15}');
@@ -114504,6 +114509,49 @@
         })
       );
       T.eq('CONTROL · …and its shares are over all 50 minutes', share(whole), '30 0 0 70 0');
+      /* THE DECISION IS OVER THE RECORD (Tern #23069). `spec` is minutes of walking, still, hole and,
+         in the last two rows, minutes of the record after the end of the stream. */
+      var decide = function (spec, steps) {
+        var cad = [];
+        [100, 0, null].forEach(function (v, k) {
+          for (var i = 0; i < spec[k]; i++) cad.push(v === null ? { tMin: cad.length, cadence: null, reason: 'no-accelerometer-samples', coveredSec: 0 } : { tMin: cad.length, cadence: v });
+        });
+        var min = cad.length + (spec[3] || 0),
+          m = D.classifyMode(min * 60, T0, { gait: { walking: true, totalSteps: steps == null ? spec[0] * 100 : steps, zonePct: [], cadEpochs: cad } }, min >= 120);
+        return [m.ambulatory === null ? m.ambulatoryReason : m.ambulatory, m.mode].join(' ');
+      };
+      T.eq('8 h · 10 min of walking, 10 still, a hole of 460: a night, not a walk (was ambulatory)', decide([10, 10, 460]), 'accelerometer-coverage overnight');
+      T.eq('8 h · 10 min of walking, 230 still, a hole of 240', decide([10, 230, 240]), 'accelerometer-coverage overnight');
+      T.eq('8 h · the stream ends at 20 min (was ambulatory on main)', decide([10, 10, 0, 460]), 'accelerometer-coverage overnight');
+      T.eq('8 h · all minutes measured, 10 of walking', decide([10, 470, 0]), 'false overnight');
+      T.eq('1 h · all minutes measured, all walking', decide([60, 0, 0]), 'true ambulatory');
+      T.eq('at 30 % of the record the walk decides, with a hole beside it', decide([60, 0, 140]), 'true ambulatory');
+      T.eq('…and at 29 % it does not', decide([58, 0, 142]), 'accelerometer-coverage overnight');
+      T.eq('a small hole cannot make a walk: 10 and 40 of 200 min stay under 30 %', decide([10, 150, 40]), 'false overnight');
+      T.eq('…and at 30 % it can', decide([10, 140, 50]), 'accelerometer-coverage overnight');
+      T.eq('fewer than 500 steps with no hole is a measured false', decide([60, 60, 0], 499), 'false overnight');
+      T.eq('…and with a hole that could hold the others it is not decided', decide([60, 40, 20], 499), 'accelerometer-coverage overnight');
+      var slow = D.classifyMode(480 * 60, T0, { gait: { walking: null, totalSteps: null, reason: 'lowfs', cadEpochs: [], zonePct: [] } }, true);
+      T.eq(
+        'an accelerometer that is too slow for steps gives no count and no decision',
+        JSON.stringify([slow.ambulatory, slow.ambulatoryReason, slow.activity.steps, slow.activity.briskPct, slow.activity.cadencePresentPct]),
+        '[null,"accelerometer-rate",null,null,null]'
+      );
+      T.ok('…and the sentence names the cause', /the accelerometer is too slow for steps$/.test(slow.modeWhy), slow.modeWhy);
+      var noStream = D.classifyMode(480 * 60, T0, null, true);
+      T.ok(
+        'CONTROL · no accelerometer at all: no reason and no new words',
+        !('ambulatoryReason' in noStream) && !('cadenceMin' in noStream.activity) && !/walking/.test(noStream.modeWhy),
+        noStream.modeWhy
+      );
+      T.ok('CONTROL · no hole: no new field', !('ambulatoryReason' in whole.mode) && !('cadenceMin' in whole.mode.activity) && whole.mode.ambulatory === true, JSON.stringify(whole.mode.activity));
+      var dspSrc = (env.sources || {})['ecgdex-dsp.js'] || '';
+      if (dspSrc)
+        T.ok(
+          'the summary export writes the reason beside the null',
+          /ambulatory: r\.ambulatory == null \? null : r\.ambulatory,\n\s*\.\.\.\(r\.ambulatoryReason \? \{ ambulatoryReason: r\.ambulatoryReason \} : \{\}\)/.test(dspSrc)
+        );
+      else T.skip('the export pass-through was read', 'ecgdex-dsp.js is not readable in this lane');
       /* steps and no minute with a cadence: each share is absent, never 0 */
       var bare = [];
       for (var i = 0; i < 6; i++) for (var k = 0; k < 20 * FS; k++) bare.push({ tsMs: T0 + (i * 60 + k / FS) * 1000, x: 0, y: 20, z: 1000 + 180 * Math.sin((2 * Math.PI * 1.8 * k) / FS) });
@@ -114515,6 +114563,10 @@
       T.eq('…and the brisk and present shares are absent', JSON.stringify([bm.activity.briskPct, bm.activity.cadencePresentPct]), '[null,null]');
       var app = (env.sources || {})['ecgdex-app.js'] || '';
       if (app) {
+        T.ok(
+          'the banner says that the walk is not decided, with the measured minutes',
+          /if \(r\.ambulatoryReason\)[^;]*;\s*notes \+=[^;]*Walking is not decided: [^;]*\$\{cm\.measured\} of \$\{cm\.of\} min/.test(app)
+        );
         T.ok('the card counts the minutes with no value', /no value in \$\{cadHole\} min/.test(app));
         T.ok('…and prints a dash for an absent share', /z\.pct == null \? '—' : z\.pct \+ '%'/.test(app));
       } else T.skip('the card source was read', 'ecgdex-app.js is not readable in this lane');
@@ -130297,7 +130349,7 @@
       T.eq('a refused vote gives a null wake share', mode(still).activity.accWakePct, null);
       T.eq('control · a vote gives its share', mode(moved).activity.accWakePct, 11);
       var rows = all.map((e) => ({ tMin: e * 5, vote: 'Wake (motion)' }));
-      var onlyWake = mode({ gait: { walking: false }, consensus: { voteRows: rows } });
+      var onlyWake = mode({ gait: { walking: false, cadEpochs: Array.from({ length: EPS * 5 }, (_, i) => ({ tMin: i, cadence: 0 })) }, consensus: { voteRows: rows } });
       T.eq('a wake share of 100 % with no gait stays overnight', [onlyWake.activity.accWakePct, onlyWake.ambulatory, onlyWake.mode].join(' '), '100 false overnight');
 
       // The card names the cause it has. The shipped function runs here on the shipped results.
@@ -132966,7 +133018,12 @@
         T.eq('ambulatory is null — the veto has no evidence either way', noAcc.ambulatory, null);
         T.eq('the step count refuses with it', noAcc.activity.steps, null);
         T.eq('the mode itself is still classified from duration', noAcc.mode, 'overnight');
-        var withAcc = D.classifyMode(3 * 3600, Date.UTC(2026, 5, 1, 23, 30), { gait: { walking: true, totalSteps: 120, zonePct: [], cadEpochs: [] }, consensus: null }, true);
+        var withAcc = D.classifyMode(
+          3 * 3600,
+          Date.UTC(2026, 5, 1, 23, 30),
+          { gait: { walking: true, totalSteps: 120, zonePct: [], cadEpochs: Array.from({ length: 180 }, (_, i) => ({ tMin: i, cadence: i < 2 ? 60 : 0 })) }, consensus: null },
+          true
+        );
         T.eq('control: ACC present and quiet reads a MEASURED false', withAcc.ambulatory, false);
         T.ok('control: a measured score is a number', typeof withAcc.activityScore === 'number', 'score=' + withAcc.activityScore);
         T.eq('control: and carries no reason', withAcc.activityScoreReason, null);
@@ -133091,7 +133148,8 @@
       // 5 · overnight-unaffected — a normal sleep night still stages + screens as before
       var night = D.analyze(D.genSynthetic({ durSec: 3 * 3600, scenario: 'osa' }), function () {});
       T.eq('overnight stays mode==overnight', night.mode, 'overnight');
-      T.ok('overnight is NOT ambulatory', night.ambulatory === false, 'accWake=' + (night.activity && night.activity.accWakePct) + '%');
+      // The accelerometer of this made-up night is too slow for steps, so nothing measured a false (Tern #23069).
+      T.eq('overnight is NOT ambulatory, and the slow accelerometer is the named reason', [night.ambulatory, night.ambulatoryReason].join(' '), ' accelerometer-rate');
       T.eq('overnight sleepSuppressed is null (still staged)', night.sleepSuppressed, null);
       T.eq('overnight apneaSuppressed is null (still screened)', night.apneaSuppressed, null);
       T.ok('overnight publishes a hypnogram', Array.isArray(night.stages) && night.stages.length > 0);

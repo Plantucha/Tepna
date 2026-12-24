@@ -703,6 +703,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       notes = '<div class="ctx-note">Per-epoch medians are the representative value; whole-night spread feeds SDANN / SDNN-index. CVHR & sleep staging unlocked at this length.</div>';
     else if (r.tier === 'short')
       notes = '<div class="ctx-note">5-min standard window — full short-term suite valid (Task Force 1996). Overnight metrics (VLF, DFA α1, CVHR, staging) need ≥90 min.</div>';
+    if (r.ambulatoryReason) {
+      const cm = r.activity && r.activity.cadenceMin;
+      notes +=
+        '<div class="ctx-note">⚠ Walking is not decided: ' +
+        (r.ambulatoryReason === 'accelerometer-coverage' && cm ? `the accelerometer gave steps for ${cm.measured} of ${cm.of} min` : 'the accelerometer is too slow for steps') +
+        '. The type of this record comes from its length.</div>';
+    }
     const modeName = r.modeLabel || { insufficient: 'Insufficient', ['ultra-short']: 'Ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier];
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${modeName}</div>
