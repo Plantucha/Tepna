@@ -50,10 +50,16 @@
   var CI_ROLL_SLACK_MS = 43200000; // 12 h
   function _hmsToMs(startMs, t, prevMs) {
     if (startMs == null || !t) return null;
-    var m = /(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(String(t));
+    var m = /(?:^|[^\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d:])/.exec(String(t));
     if (!m) return null;
+    var hh = +m[1],
+      mm = +m[2],
+      ss = +(m[3] || 0);
+    // Clock Contract §2.7 — `Date.UTC` rolls 25:00 or 23:75 onto a later time that nobody wrote. The one
+    // legal overflow is 24:00:00, the next midnight, as in `clock.js`; so this is no bare `hh > 23` test.
+    if (hh > 24 || mm > 59 || ss > 59 || (hh === 24 && (mm || ss))) return null;
     var d = new Date(startMs);
-    var ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), +m[1], +m[2], +(m[3] || 0));
+    var ms = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), hh, mm, ss);
     // DEEP-AUDIT-II §6.4 — anchor to the RECORDING START before chaining. Event `t` is a wall-clock
     // time with no date (the export contract), so an overnight study starting 22:00 with a first
     // surge at 01:05 built 01:05 on the START date — 20.9 h EARLY — and every later surge inherited
@@ -163,6 +169,7 @@
     var dur = endMs != null ? (endMs - t0) / 60000 : null;
     // autonomic-surge event times (absolute floating ms)
     var surges = [],
+      surgesUntimed = 0,
       prev = null;
     if (Array.isArray(json.ganglior_events)) {
       json.ganglior_events.forEach(function (ev) {
@@ -171,7 +178,7 @@
         if (ms != null) {
           surges.push(ms);
           prev = ms;
-        }
+        } else surgesUntimed++;
       });
     }
     var rrStats = freq.respRateEpochStats || (json.hrv && json.hrv.respRateEpochStats) || null;
@@ -182,7 +189,7 @@
        published as "0 % of 6 scored apneas" — a confident corroboration failure for a screen that
        never ran. The screen DEMONSTRABLY ran only when the file shows it: an `apnea` block that does
        not say `reportable: false`, or at least one surge event. */
-    var surgeScreenRan = surges.length > 0 || (json.apnea != null && ap.reportable !== false);
+    var surgeScreenRan = surges.length > 0 || surgesUntimed > 0 || (json.apnea != null && ap.reportable !== false);
     var surgeScreenReason = surgeScreenRan ? null : ap.suppressedReason != null ? ap.suppressedReason : json.apnea == null ? 'not-in-node-export' : 'surge-screen-state-unknown';
     return [
       {
@@ -199,6 +206,7 @@
         cvhrIndex: ap.cvhrIndex != null ? ap.cvhrIndex : null,
         cvhrEvents: ap.cvhrEvents != null ? ap.cvhrEvents : null,
         cvhrReason: _absenceReason(json.apnea, ap.cvhrIndex != null),
+        surgesUntimed: surgesUntimed,
         surgeScreenRan: surgeScreenRan,
         surgeScreenReason: surgeScreenReason,
         /* estAHI / estAHIband / riskCategory are pinned null: ECGDex's `estimatedAHI` + `riskCategory`
@@ -428,30 +436,36 @@
        absent surge screen supplies none — so the share is refused, with the node's own reason,
        instead of being published as a zero. */
     var screenRan = ecg.surgeScreenRan !== false;
-    var corroboratedPct = endUnmeasured || !screenRan ? null : apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
+    /* ∅ A SURGE WITH NO READABLE TIME IS IN NO WINDOW. When no surge has one, the screen ran and found
+       surges, but none can be placed, so a share of 0 % would be a claim that nobody measured. */
+    var untimed = ecg.surgesUntimed || 0, // absence-ok: a count — a peer with no such field refused no time
+      noTimes = screenRan && untimed > 0 && !ecg.surges.length;
+    var corroboratedPct = endUnmeasured || !screenRan || noTimes ? null : apneas.length ? +((matched / apneas.length) * 100).toFixed(0) : null;
     var plvDrop = ecg.plvBaseline != null && ecg.plvDuringSurges != null ? +(ecg.plvBaseline - ecg.plvDuringSurges).toFixed(3) : null;
     var out = {
       source: 'ECGDex',
       overlapPct: _overlapPct(_nightWindow(night), ecg),
       apneasInWindow: endUnmeasured ? null : apneas.length,
-      surges: screenRan ? ecg.surges.length : null,
-      surgesReason: screenRan ? null : ecg.surgeScreenReason,
-      matched: endUnmeasured || !screenRan ? null : matched,
+      surges: screenRan && !noTimes ? ecg.surges.length : null,
+      surgesReason: noTimes ? 'no-surge-has-a-readable-time' : screenRan ? null : ecg.surgeScreenReason,
+      matched: endUnmeasured || !screenRan || noTimes ? null : matched,
       corroboratedPct: corroboratedPct,
       corroboratedPctReason:
         corroboratedPct != null
           ? null
           : !screenRan
             ? 'the ECGDex autonomic-surge screen did not run, or the export does not state that it ran (' + ecg.surgeScreenReason + '), so a corroboration share has no numerator'
-            : endUnmeasured
-              ? 'the shared apnea window is not measurable, so no share can be rated over it'
-              : unplaced
-                ? 'no device-scored apnea with a time falls inside the shared window, and ' +
-                  unplaced +
-                  ' had no time (' +
-                  Object.keys(unplacedReasons).sort().join(', ') +
-                  '), so the share has no denominator'
-                : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
+            : noTimes
+              ? 'none of the ' + untimed + ' autonomic surges in the ECGDex export has a readable time, so a corroboration share has no numerator'
+              : endUnmeasured
+                ? 'the shared apnea window is not measurable, so no share can be rated over it'
+                : unplaced
+                  ? 'no device-scored apnea with a time falls inside the shared window, and ' +
+                    unplaced +
+                    ' had no time (' +
+                    Object.keys(unplacedReasons).sort().join(', ') +
+                    '), so the share has no denominator'
+                  : 'no device-scored apnea falls inside the shared window, so the share has no denominator',
       /* §∅ THE REASON IS WRITTEN WHERE THE ABSENCE IS MADE. `null` when the numbers above are
          published, so a key that is present can never come to mean "this failed". */
       apneasInWindowReason: endUnmeasured
@@ -485,6 +499,7 @@
       out.apneasUnplaced = unplaced;
       out.apneasUnplacedReasons = unplacedReasons;
     }
+    if (untimed) out.surgesUntimed = untimed;
     return out;
   }
 

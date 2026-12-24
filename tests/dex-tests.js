@@ -86782,6 +86782,64 @@
       CN.reset();
     });
 
+    /* Clock Contract §2.7 — `Date.UTC` rolled a time that does not exist onto a later one. 24:00:00 is the one
+       legal overflow. Each start is 22:00, and each apnea sits where the surge must land. */
+    group('CPAPDex co-import — a surge time that does not exist is refused, not rolled', 'cpapdex-coimport · clock-contract · absence', function (T) {
+      var CN = env.CpapCoimport;
+      if (!CN || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 0);
+      function run(times, apneaSec) {
+        CN.reset();
+        CN.ingest(
+          {
+            schema: { node: 'ECGDex' },
+            recording: { startEpochMs: T0, durationMin: 480 },
+            hrv: { time: { rmssd: 42, sdnn: 76, hr: 58 } },
+            apnea: {},
+            cardiorespiratory: {},
+            ganglior_events: times.map(function (t) {
+              return { t: t, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8 };
+            })
+          },
+          'ecg.json'
+        );
+        var out = CN.autonomicCorroboration({ t0Ms: T0, endMs: T0 + 8 * 3600000, sessions: [{ t0Ms: T0, events: [{ type: 'OA', timeSec: apneaSec }] }] });
+        CN.reset();
+        return out || {};
+      }
+      // [time, seconds from 22:00 to the place where the former code put it]
+      [
+        ['25:00:00', 10800],
+        ['23:75:00', 8100],
+        ['23:10:75', 4275],
+        ['24:00:01', 7201],
+        ['24:10:00', 7800],
+        ['125:00:00', 10800],
+        ['23:10:599', 4259]
+      ].forEach(function (c) {
+        var bad = run([c[0]], c[1]);
+        T.eq(c[0] + ' · matches no apnea, and the match is null and not 0', [bad.surges, bad.matched, bad.corroboratedPct], [null, null, null]);
+        T.eq(c[0] + ' · the refused surge is counted', [bad.surgesUntimed, bad.surgesReason], [1, 'no-surge-has-a-readable-time']);
+      });
+      T.ok('the share reason names the unreadable time', /none of the 2 autonomic surges .* readable time/.test(run(['25:00:00', '99:99:99'], 0).corroboratedPctReason || ''));
+      [
+        ['24:00:00', 7200],
+        ['24:00', 7200],
+        ['23:59:59', 7199],
+        ['00:00:00', 7200],
+        ['1:05', 11100]
+      ].forEach(function (c) {
+        var good = run([c[0]], c[1]);
+        T.eq('CONTROL · ' + c[0] + ' lands on its own time', [good.matched, good.corroboratedPct, 'surgesUntimed' in good], [1, 100, false]);
+      });
+      var mixed = run(['23:00:00', '25:00:00'], 3600);
+      T.eq('mixed · the readable surge counts, and the other is stated beside it', [mixed.surges, mixed.corroboratedPct, mixed.surgesUntimed], [1, 100, 1]);
+      T.eq('CONTROL · a screen that ran and found no surge is still 0 %', run([], 3600).corroboratedPct, 0);
+    });
+
     group('CPAPDex co-import CC-1/F2 — a withheld surge screen publishes no corroboration share', 'cpapdex-coimport · autonomicCorroboration · ABSENCE-SURVEY', function (T) {
       var CN = env.CpapCoimport;
       if (!CN || typeof CN.ingest !== 'function' || typeof CN.autonomicCorroboration !== 'function') {
