@@ -2115,6 +2115,18 @@
     /* A plain list has intervals in each place. A column that holds something else (a heart rate, a
        running time, the decimals of a decimal comma) makes the rows records, and no name says of what. */
     const pairs = body.filter((l) => /,/.test(l)).map((l) => _pdSplitComma(l).map(Number));
+    /* `800,045` — no interval starts with a 0 and has more digits, so this cell is the decimals of
+       the one before it. A file of three-decimal values with no such cell cannot be told apart. */
+    if (
+      body.some(
+        (l) =>
+          /,/.test(l) &&
+          _pdSplitComma(l)
+            .slice(1)
+            .some((c) => /^0\d+$/.test(c))
+      )
+    )
+      return { split: null, why: 'a cell such as 045 holds decimals, so the comma is a decimal comma' };
     const k = pairs.length ? pairs[0].length : 0;
     if (pairs.length >= 2 && k >= 2 && pairs.every((c) => c.length === k && c.every(isFinite))) {
       for (let c = 0; c < k; c++) {

@@ -116464,6 +116464,13 @@
           }
         ],
         [
+          'a decimal comma with three decimals (one cell in the file starts with 0)',
+          '',
+          function (i) {
+            return rr(i) + ',' + (i === 7 ? '045' : 300 + i);
+          }
+        ],
+        [
           'a running time and an interval with no label',
           '',
           function (i) {
@@ -116493,6 +116500,17 @@
         );
       });
       // a plain list stays a plain list
+      T.eq(
+        'CONTROL · a value in seconds with a decimal comma keeps its reading',
+        P.parseRRInput(
+          file('', function (i) {
+            return '0,' + rr(i);
+          })
+        )
+          .vals.slice(0, 2)
+          .join(),
+        '800,801'
+      );
       T.eq('CONTROL · a list on one line', P.parseRRInput('800, 810, 805').vals.join(), '800,810,805');
       T.eq('CONTROL · a list on two lines of three', P.parseRRInput('800, 810, 805\n790, 795, 801').vals.join(), '800,810,805,790,795,801');
       T.eq('CONTROL · one value in ten outside the band does not refuse a list', P.parseRRInput('800, 810\n790, 60\n805, 802\n801, 803\n800, 799').vals.length, 10);
