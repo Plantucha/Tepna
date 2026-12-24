@@ -454,6 +454,19 @@
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
       r._hrv = numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']);
+      /* A PULSEDEX ROW IN A WELLTORY LOG (Tern #19940). PulseDex appends its own line to the user's log.
+         Until 2026-12-22 it wrote its score and stress in the vendor's columns, and an old log still holds
+         them. PulseDex alone fills `Recording mode` and
+         `Duration min`, so a value in either one names the writer. The rule reads each row, because one
+         log holds the rows of both. The measured columns stay. */
+      if (r['Recording mode'] || r['Duration min']) {
+        r._upNode = 'PulseDex';
+        r._upReason = 'upstream-emitted-no-validity';
+        if (r._hrv != null) r._scoreReason = HRV_SCORE_REASONS[0];
+        HRV_VENDOR_ONLY.concat('_hrv').forEach((k) => {
+          r[k] = null;
+        });
+      }
       r._cv = numOrNull(r['CV']);
       if (isFinite(r._tMs)) {
         rows.push(r);
@@ -559,11 +572,16 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
   const HRV_PNN50_REASONS = ['epoch-pnn50-beside-whole-record-rmssd'];
+  /* PRE-STATED AND CLOSED. The source rule left out a score that the row or the export HELD, because
+     nothing shows that the vendor gave it. The three refusal sites (the parser, the restore and the
+     envelope import) write this reason where they null the score, and `hrvdex-cross.js` counts it. The
+     null alone cannot be counted: a row that never held a score reads the same (#20370 S1). */
+  const HRV_SCORE_REASONS = ['score-source-not-vendor'];
   /* A row persisted before provenance travelled cannot say whether its upstream annotated anything.
      `'no-upstream-export'` would assert it came from a summary table, which is a claim about a file
      nobody read; this fourth term claims nothing (§∅). */
@@ -604,7 +622,7 @@
   // on the full `_tMs` became a second row, and the baseline counted it twice. The minute key
   // collapses it. `_spanMin` joins the key, so a spot row never hides a whole-night row that shares
   // its minute and its values.
-  function _hrvSig(r) {
+  function _hrvMeasuredSig(r) {
     return [
       Math.floor(r._tMs / 60000),
       _hrvNum(r._spanMin),
@@ -615,9 +633,52 @@
       _hrvNum(r._pnn50),
       _hrvNum(r._hf),
       _hrvNum(r._lf),
-      _hrvNum(r._vlf),
-      _hrvNum(r._stress)
+      _hrvNum(r._vlf)
     ].join('|');
+  }
+  function _hrvSig(r) {
+    return _hrvMeasuredSig(r) + '|' + _hrvNum(r._stress);
+  }
+  /* Merges `add` into `rows` in place, and skips a row that is already there. A PulseDex row of a
+     Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
+     the key, so a new import of that log would keep the old row and add its twin. Thus a PulseDex row
+     takes the place of a stored row that names no node and holds the same measured values. */
+  function _hrvMergeRows(rows, add) {
+    const seen = new Set(rows.map(_hrvSig));
+    const out = { added: 0, dup: 0, replaced: 0 };
+    add.forEach((r) => {
+      if (r._upNode === 'PulseDex' && Number.isFinite(r._rmssd)) {
+        const key = _hrvMeasuredSig(r);
+        const at = rows.findIndex((x) => x._upNode == null && _hrvMeasuredSig(x) === key);
+        if (at >= 0) {
+          if (seen.has(_hrvSig(r)) && rows.some((x) => x._upNode != null && _hrvSig(x) === _hrvSig(r))) rows.splice(at, 1);
+          else rows[at] = r;
+          seen.add(_hrvSig(r));
+          out.replaced++;
+          return;
+        }
+      }
+      const sig = _hrvSig(r);
+      if (seen.has(sig)) {
+        out.dup++;
+        return;
+      }
+      seen.add(sig);
+      rows.push(r);
+      out.added++;
+    });
+    return out;
+  }
+  /* WHOSE SCORE IS IT? A row stored before the owner's ruling of 2026-12-23 can hold the readiness score
+     of a node in `_hrv`. Only a vendor row keeps its score. A row stored before provenance travelled
+     names no source, so the vendor's own columns decide. An import never brought one: the first
+     builds wrote 0 in all six, and later builds wrote null. Thus only a value above 0 shows a vendor
+     row. An old file row with no such value loses its score, because nothing shows whose it is. */
+  const HRV_VENDOR_ONLY = ['_stress', '_energy', '_focus', '_sns', '_psns', '_coherence'];
+  function _hrvVendorRow(r) {
+    if (r._upNode != null) return false;
+    if (r._upReason === 'no-upstream-export') return true;
+    return r._upReason === HRV_PROV_UNKNOWN && HRV_VENDOR_ONLY.some((k) => r[k] > 0);
   }
   function _seedFromRow(r) {
     const s = { tMs: r._tMs, offsetMin: r._offsetMin == null ? null : r._offsetMin };
@@ -663,6 +724,10 @@
       r[k] = s[k] == null ? null : s[k];
     });
     if (r._upValidity == null && r._upReason == null) r._upReason = HRV_PROV_UNKNOWN;
+    if (r._hrv != null && !_hrvVendorRow(r)) {
+      r._hrv = null;
+      r._scoreReason = HRV_SCORE_REASONS[0];
+    }
     return r;
   }
   // → { ok:true } · { capped:<kept>, total:<n> } · { failed:true }
@@ -756,19 +821,7 @@
         columnsAcc.columns[k] = held === undefined ? _colRider.columns[k] : held + _colRider.columns[k];
       }
     } else columnsAcc = null;
-    const seen = new Set(allRows.map(_hrvSig));
-    let added = 0,
-      dup = 0;
-    newRows.forEach((r) => {
-      const sig = _hrvSig(r);
-      if (seen.has(sig)) {
-        dup++;
-        return;
-      }
-      seen.add(sig);
-      allRows.push(r);
-      added++;
-    });
+    const { added, dup, replaced } = _hrvMergeRows(allRows, newRows);
     if (!allRows.length) {
       _ui.setStatus('⚠ No valid measurements found in that file.');
       return;
@@ -786,7 +839,7 @@
       // §1.11: the persist outcome is APPENDED, not overwritten. This line used to unconditionally
       // replace whatever persistHRVRows had just painted, so a full/disabled store produced a clean
       // "✅ Added N measurements" and the user believed their history was saved.
-      const note = _persistNote(_persisted);
+      const note = (replaced ? ' ' + replaced + ' stored PulseDex row(s) lost the score that HRVDex does not take from a node.' : '') + _persistNote(_persisted);
       if (opts.restored) {
         _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + note);
       } else {
@@ -972,7 +1025,11 @@
       _sns: null,
       _psns: null,
       _coherence: null,
-      _hrv: n(env.personalization && env.personalization.ansReadinessScore),
+      /* The owner removed the readiness score of the nodes (2026-12-23). An old export still holds
+         `personalization.ansReadinessScore`, on a scale that is not the vendor's, so no key of an
+         envelope reaches `_hrv`. The reason states that the export held one. */
+      _hrv: null,
+      _scoreReason: /** @type {string | null} */ (n((env.personalization || {}).ansReadinessScore) == null ? null : HRV_SCORE_REASONS[0]),
       _cv: n(tm.cv),
       /* Beside the values, never inside them: `null` means the numbers stand. A row refused here
          carries the reason through storage (HRV_PROV_FIELDS) and onto the export, so a consumer
@@ -2035,7 +2092,7 @@
       // SELF-INGEST enrich (D2 path b, 2026-07-04): the per-measurement table — the whole HRVDex clinical
       // value — now travels so a reloaded export renders the HRV dashboard. Transparent fields stay null when
       // absent; SD1/SD2 derived from rMSSD/SDNN (same formula as computeDerived); vendor black-box composites
-      // ride under composites.meta{derived,tier:'heuristic'} ONLY when present (>0) — NO tier upgrade on reload.
+      // ride under composites.meta{derived,tier:'experimental'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
         /* ∅ HI-2 (Tern batch 184 F2): ONE ANSWER ON BOTH SURFACES. A 0 ms rMSSD or SDNN is a legal
            reading (report 194), and the row derives SD1 and SD2 from it. The export required a
@@ -2089,7 +2146,8 @@
         if (r._coherence > 0) comp.coherence = r._coherence;
         if (r._hrv > 0) comp.hrvScore = r._hrv;
         if (Object.keys(comp).length) {
-          comp.meta = { derived: true, tier: 'heuristic' };
+          // The tier that `hrvdex-registry.js` gives the vendor scores; the suite holds the two equal.
+          comp.meta = { derived: true, tier: 'experimental' };
           m.composites = comp;
         }
         return m;
@@ -2254,6 +2312,7 @@
     commitRows,
     _hrvRefreshChrome,
     _envToSeed,
+    _hrvMergeRows,
     ingestGangliorJSON,
     computeDerived,
     mean,
