@@ -10218,10 +10218,11 @@
          takes (it rebuilds `gaps` by hand and carries no ms column), i.e. the exact shape this whole
          brief is about — so it has to be the correct one, not the convenient one.
 
-         The merge writes `idx` as the LAST sample BEFORE the join while the parser writes the FIRST
-         sample AFTER the dropout. That is a one-sample disagreement — 7.7 ms at 130 Hz — against
-         segments measured in hours, so it is left alone rather than papered over with a heuristic
-         that would have to guess which producer it is reading. */
+         Both producers write `idx` as the FIRST sample AFTER the silence, and both write `ms` as the
+         time from one sample to the next, so a gap holds one normal step. The data before the gap
+         already counts that step (`dataMs` is n steps for n samples). The walk takes it off each gap,
+         as the beat clock in `analyze` does. Without that, each segment after a gap starts one step
+         late for each gap before it: 461 ms after 60 joins at 130 Hz. */
       var sorted = gaps
         .filter(function (x) {
           return x && x.idx != null && isFinite(x.idx) && x.ms != null && isFinite(x.ms) && x.ms > 0;
@@ -10229,13 +10230,14 @@
         .sort(function (a, b) {
           return a.idx - b.idx;
         });
-      var wall = 0,
+      var stepMs = 1000 / fs,
+        wall = 0,
         prevIdx = 0;
       for (var j = 0; j < sorted.length; j++) {
         var gi = Math.max(prevIdx, Math.min(nSamp, sorted[j].idx));
         var dataMs = ((gi - prevIdx) / fs) * 1000;
         if (dataMs > 0) segs.push([t0 + wall, t0 + wall + dataMs]);
-        wall += dataMs + sorted[j].ms;
+        wall += dataMs + Math.max(0, sorted[j].ms - stepMs);
         prevIdx = gi;
       }
       var tailMs = ((nSamp - prevIdx) / fs) * 1000;
