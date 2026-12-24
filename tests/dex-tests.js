@@ -64845,6 +64845,33 @@
         T.eq('...in hours when the file is long', PF.durText({ durMin: 111.2, durSec: 6670, settle: { applied: true, startSec: 270, endSec: 6940, recordedDurSec: 7200 } }), '1.9 of 2.0 h analysed');
         T.eq('CONTROL · a record with no cut reads as before', PF.durText({ durMin: 10, durSec: 600, settle: { applied: false, recordedDurSec: 600 } }), '10 min');
         T.eq('CONTROL · a record with no settle block reads as before', PF.durText({ durMin: 120, durSec: 7200 }), '2.0 h');
+        // residue row 2026-12-23-ppgdex-prints-90-min-for-a-record-graded-as-short · made-up records only
+        T.eq('a record of 5399.9 s, tier short, reads 89.9 min and never 1.5 h', PF.durText({ durMin: 90, durSec: 5399.9 }), '89.9 min');
+        T.eq('...and so does a record of 5397 s', PF.durText({ durMin: 90, durSec: 5397 }), '89.9 min');
+        T.eq('the table value of that record is 89.9', PF.durMinText({ durMin: 90, durSec: 5399.9 }), 89.9);
+        T.eq('a record of 299.9 s, tier ultra-short, reads 4.9 and never 5', PF.durMinText({ durMin: 5, durSec: 299.9 }), 4.9);
+        T.eq('CONTROL · a record of exactly 90 min reads 1.5 h', PF.durText({ durMin: 90, durSec: 5400 }), '1.5 h');
+        T.eq('CONTROL · a length away from a limit keeps its rounding', PF.durMinText({ durMin: 21.2, durSec: 1270 }), 21.2);
+        T.eq('CONTROL · an absent length stays absent', PF.durMinText({ durMin: null, durSec: null }), null);
+        T.eq(
+          'a cut record at the edge reads 1.4 of the recorded hours',
+          PF.durText({ durMin: 90, durSec: 5399.9, settle: { applied: true, startSec: 270, endSec: 5669.9, recordedDurSec: 6000 } }),
+          '1.4 of 1.7 h analysed'
+        );
+        T.eq(
+          'a cut record at the 5 min edge reads 4.9 of the recorded span',
+          PF.durText({ durMin: 5, durSec: 299.9, settle: { applied: true, startSec: 30, endSec: 329.9, recordedDurSec: 360 } }),
+          '4.9 of 6 min analysed'
+        );
+        T.eq('the sidebar minutes at 299.97 s read 4.9 and never 5.0', PF.minOf(299.97, +(299.97 / 60).toFixed(1)).toFixed(1), '4.9');
+        T.eq('CONTROL · hours away from the edge keep their rounding', PF.hoursText(5000), '1.4 h');
+        T.eq('CONTROL · ...and above it too', PF.hoursText(6670), '1.9 h');
+        const ppgApp = (env.sources || {})['ppgdex-app.js'] || '';
+        if (!ppgApp) T.skip('the two page call sites read the edge rule', 'ppgdex-app.js source not wired in this lane');
+        else {
+          T.ok('the Duration row of the table prints durMinText, not the rounded durMin', /\['Duration', window\.PPGProfile\.durMinText\(r\), 'min'/.test(ppgApp));
+          T.ok('the sidebar prints hoursText and minOf, not its own rounding', /window\.PPGProfile\.hoursText\(r\.durSec\)/.test(ppgApp) && /window\.PPGProfile\.minOf\(r\.durSec,/.test(ppgApp));
+        }
         T.eq('the start of the analysed span is published for the table note', PF.settleCut(cut).startSec, 270);
         // PPG-4 · the perfusion index leaves out a lost run and the filter edge beside it
         const P = env.PPGDSP;
