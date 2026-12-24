@@ -38749,6 +38749,16 @@
       stepped.seams = 1;
       var odd = night(WAVE, { ecg: late, ppg: stepped }).beside;
       T.eq('an ECG of another day, and a pulse with a clock step', JSON.stringify([odd[0].reason, odd[1].reason]), '["no-shared-time","clock-seam"]');
+      var rough = night(WAVE, {
+        ecg: beats(WAVE, 'ecg', function (s) {
+          return Math.floor(s) % 2 === 0;
+        })
+      }).beside[0];
+      T.eq(
+        'a sensor that recorded all night with half of its beats bad does not read as another time',
+        JSON.stringify([rough.reason, rough.eligible, rough.excluded]),
+        JSON.stringify(['too-few-windows', trio.beside[0].eligible, { 'the-ecg-holds-too-few-clean-beats': trio.beside[0].eligible }])
+      );
       var mute = night(WAVE, { ecg: { files: 1, seams: 0, runs: [] } }).beside[0];
       T.eq('an ECG file with no beat', mute.reason, 'no-beats');
       [odd[0], odd[1], mute, alone.beside[1]].forEach(function (leg) {
@@ -38799,6 +38809,13 @@
       function hump(x, from, len, size) {
         return x >= from && x < from + len ? size * Math.sin((Math.PI * (x - from)) / len) : 0;
       }
+      // the same rows, where the host clock steps back by `ms` after 150 s
+      function stepBack(text, ms) {
+        return text.replace(/^(\d{4}-[^;]+);/gm, function (row, stamp) {
+          var t = Date.parse(stamp + 'Z');
+          return t < T0 + 150 * SEC ? row : new Date(t - ms).toISOString().slice(0, 23) + ';';
+        });
+      }
       var tallest = [];
       var ecgText = rows('Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]', 130, function (ms) {
         var beat = Math.floor(ms / 1000),
@@ -38840,7 +38857,8 @@
           return [400000 + 9000 * v + shake(), 378000 + 7400 * v + shake(), 601000 + 12500 * v + shake(), -130].map(Math.round).join(';');
         });
       }
-      var fromPpg = R.ppgBeats(pulseText(60)),
+      var pulseRows = pulseText(60),
+        fromPpg = R.ppgBeats(pulseRows),
         held = R.ppgBeats(pulseText(0));
       T.ok(
         'a trace that holds one value between pulses gives beats and no rate',
@@ -38852,9 +38870,19 @@
       });
       T.ok('a pulse that breathes in its intervals reads 15 a minute', near(pulse.rate, 15, 0.3), JSON.stringify([pulse, fromPpg.t.length]));
       [
-        ['an ECG', R.ecgBeats],
-        ['a pulse', R.ppgBeats]
+        ['an ECG', R.ecgBeats, ecgText, 'ecg', 0],
+        ['a pulse', R.ppgBeats, pulseRows, 'ppg', 1]
       ].forEach(function (c) {
+        function reasonAfter(ms) {
+          var legs = {};
+          legs[c[3]] = { files: 1, seams: 0, runs: [c[1](stepBack(c[2], ms))] };
+          return night(WAVE, legs).beside[c[4]].reason;
+        }
+        T.eq(
+          c[0] + ' file with no SEAMS file: a step back of 1 h or 6 s refuses, and one of 1 s or none does not',
+          [3600 * SEC, 6 * SEC, SEC, 0].map(reasonAfter).join(' '),
+          'clock-seam clock-seam too-few-windows too-few-windows'
+        );
         var said = null;
         try {
           c[1]('Phone timestamp;sensor timestamp [ns]\n');

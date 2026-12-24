@@ -173,11 +173,12 @@
   }
 
   /* ── the beats ─────────────────────────────────────────────────────────────────────────────────── */
-  /* The beats of one recording → `{ t, nn, v, gone }`: the host time, the interval, the value that breathing moves, and
+  /* The beats of one recording → `{ t, nn, v, gone, back }`: the host time, the interval, the value that breathing moves, and
      a mark on each beat that covers nothing. Those are the intervals that the engine replaced, and the intervals that do
-     not match their own time step, because a removed beat or a gap is inside them. `null` when no beat was found. */
-  function beatRun(t0Ms, tt, nn, v, replaced) {
-    var out = { t: [], nn: [], v: [], gone: [] };
+     not match their own time step, because a removed beat or a gap is inside them. `back` says that the host clock
+     stepped back in the file. `null` when no beat was found. */
+  function beatRun(t0Ms, tt, nn, v, replaced, back) {
+    var out = { t: [], nn: [], v: [], gone: [], back: back };
     for (var i = 0; i < tt.length; i++) {
       var step = i ? (tt[i] - tt[i - 1]) * 1000 : nn[i];
       out.t.push(t0Ms + tt[i] * 1000);
@@ -186,6 +187,29 @@
       out.gone.push(!N.known(nn[i]) || !N.known(v[i]) || step >= 1.5 * nn[i] || !!(replaced && replaced[i]));
     }
     return out;
+  }
+  /* Does a host stamp of this file step back by more than BACK? The strap leg asks the same of its rows. A SEAMS file
+     answers only for the capture host: Polar Sensor Logger writes none. The stamps are ISO text, so a stamp that sorts
+     after the one before it is later, and only a stamp that sorts before it needs a parse. */
+  function goesBack(text) {
+    var last = '';
+    for (var at = 0; at < text.length; ) {
+      var end = text.indexOf('\n', at),
+        stop = text.indexOf(';', at);
+      if (end < 0) end = text.length;
+      var c = text.charCodeAt(at);
+      if (stop > at && stop < end && c >= 48 && c <= 57) {
+        var stamp = text.slice(at, stop);
+        if (stamp < last) {
+          var now = root.DexClock.parseTimestamp(stamp),
+            then = root.DexClock.parseTimestamp(last);
+          if (now && then && now.tMs < then.tMs - BACK) return true;
+        }
+        last = stamp;
+      }
+      at = end + 1;
+    }
+    return false;
   }
   function parsed(rec, signal) {
     if (!rec || !rec[signal] || !N.known(rec.t0Ms)) throw new Error('no samples with a time');
@@ -203,7 +227,7 @@
       var c = Math.round(a.refIdx[k]);
       return Math.max.apply(null, rec.int16.slice(Math.max(0, c - 2), c + 3));
     });
-    return beatRun(rec.t0Ms, a.tt, a.nn, high, a.nnCorrected);
+    return beatRun(rec.t0Ms, a.tt, a.nn, high, a.nnCorrected, goesBack(text));
   }
   function ppgBeats(text, blanks) {
     var rec = parsed(P.parsePPG(text, { runsText: blanks }), 'ch'),
@@ -216,7 +240,8 @@
       a.nn,
       Array.from(a.ppiClean || [], function (c) {
         return !c;
-      })
+      }),
+      goesBack(text)
     );
   }
   // the first beat at or after `t`
@@ -359,9 +384,16 @@
   }
   /* A leg that comes from beats. `got` is `{ files, runs, seams }`: the files read, the beats of each, the clock steps.
      Its windows are the windows of the strap, and the grid fills each place where the strap has none. */
+  // did a recording find a beat in the window from `a`? A beat that is not clean counts, because the sensor recorded
+  function beatIn(runs, a) {
+    return runs.some(function (r) {
+      var i = firstAt(r.t, a);
+      return i < r.t.length && r.t[i] < a + WIN;
+    });
+  }
   function beatLeg(leg, runs, got, strap) {
     if (!got || !got.files) leg.reason = 'no-signal-file';
-    else if (got.seams) leg.reason = 'clock-seam';
+    else if (got.seams || got.runs.some(pick('back'))) leg.reason = 'clock-seam';
     if (leg.reason) return leg;
     var at = {},
       shared = false;
@@ -375,7 +407,7 @@
       var b = beatRate(got.runs, tMs, SPECTRUM[leg.key]),
         w = { k: k, tMs: tMs, flow: f.rate, count: f.count, on: b.on };
       w[leg.key] = b.rate;
-      shared = shared || b.on;
+      shared = shared || beatIn(got.runs, tMs);
       leg.windows.push(w);
     }
     if (!shared) leg.windows = [];
