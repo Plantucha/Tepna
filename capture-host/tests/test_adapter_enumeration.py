@@ -114,14 +114,32 @@ def test_an_unenumerated_poll_writes_the_pinned_row_and_a_marker(tmp_path, monke
         rows = _run(capture._record_adapter_hci(cfg, "hci0", True, False, pinned_mac=PIN))
     t = rows[0]["probed_ms"]
     assert rows == [
-        {"probed_ms": t, "hci": "hci0", "mac": PIN, "pinned": True, "up": True, "responds": False, "probe_ms": None},
-        {"probed_ms": t, "hci": "", "mac": "", "pinned": False, "up": None, "responds": None, "probe_ms": None},
+        {
+            "probed_ms": t,
+            "hci": "hci0",
+            "mac": PIN,
+            "pinned": True,
+            "up": True,
+            "responds": False,
+            "probe_ms": None,
+            "bluez_lists": None,
+        },
+        {
+            "probed_ms": t,
+            "hci": "",
+            "mac": "",
+            "pinned": False,
+            "up": None,
+            "responds": None,
+            "probe_ms": None,
+            "bluez_lists": None,
+        },
     ]
     assert probed == []
     assert list(capture.STATUS["adapter_hci"]) == [PIN], "the marker is no radio"
     assert any("recorded as unenumerated" in r.getMessage() for r in caplog.records)
     lines = (tmp_path / H.FILE_NAME).read_text().splitlines()
-    assert lines[2].split(";")[1:] == ["", "", "0", "", "", ""]
+    assert lines[2].split(";")[1:] == ["", "", "0", "", "", "", ""]
 
 
 def test_an_unresolved_pin_on_an_unenumerated_poll_is_not_called_absent(tmp_path, monkeypatch):

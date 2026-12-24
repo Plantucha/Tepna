@@ -40,7 +40,7 @@ def _rows(flags, mac=PIN, hci="hci0", pinned=True, up=True):
 # ── the row format: absence is empty, never 0 ─────────────────────────────────────────────────────
 def test_row_writes_tri_state_as_empty_for_none_and_round_trips():
     r = H.row(T0 + 0.7, "hci1", "aa:bb:cc:dd:ee:ff", False, None, False, 12.9)
-    assert r == f"{T0};hci1;AA:BB:CC:DD:EE:FF;0;;0;12"
+    assert r == f"{T0};hci1;AA:BB:CC:DD:EE:FF;0;;0;12;"
     back = H.parse_row(r)
     assert back == {
         "probed_ms": T0,
@@ -50,10 +50,11 @@ def test_row_writes_tri_state_as_empty_for_none_and_round_trips():
         "up": None,
         "responds": False,
         "probe_ms": 12,
+        "bluez_lists": None,
     }
     # a synthesized row timed no probe: empty on disk, None back — never a measured 0 ms
     r0 = H.row(T0, "", "aa:bb:cc:dd:ee:ff", True, None, None, None)
-    assert r0 == f"{T0};;AA:BB:CC:DD:EE:FF;1;;;"
+    assert r0 == f"{T0};;AA:BB:CC:DD:EE:FF;1;;;;"
     assert H.parse_row(r0)["probe_ms"] is None
     assert H.parse_row(H.HEADER) is None and H.parse_row("") is None and H.parse_row("x;y") is None
     assert H.parse_row("abc;hci0;M;1;1;1;1") is None, "a torn line is None, not a crash"
@@ -64,10 +65,10 @@ def test_a_duration_for_a_probe_that_never_ran_is_written_empty_and_round_trips(
     (§∅). This column used to write `str(int(probe_ms))` unconditionally, so the two synthesized
     rows and the pinned row the recorder does not re-probe all published a measured 0."""
     r = H.row(T0, "", PIN, True, None, None, None)
-    assert r == f"{T0};;{PIN};1;;;", "the duration is empty, beside the two empty tri-states"
+    assert r == f"{T0};;{PIN};1;;;;", "the duration is empty, beside the two empty tri-states"
     assert H.parse_row(r)["probe_ms"] is None, "and it reads back as absent, not as 0"
     assert H.parse_row(r)["up"] is None, "the row still parses — an empty duration drops no row"
-    assert H.row(T0, "hci1", PIN, True, True, True, 0.4) == f"{T0};hci1;{PIN};1;1;1;0", (
+    assert H.row(T0, "hci1", PIN, True, True, True, 0.4) == f"{T0};hci1;{PIN};1;1;1;0;", (
         "a probe that cost under a millisecond still writes its measured 0, beside two measured "
         "tri-states — every column of a fully measured row, so no column may be read from a constant"
     )
@@ -78,10 +79,10 @@ def test_parse_row_declines_a_line_it_cannot_read_and_strips_the_newline_only():
     width and its stripping each need a witness.
 
     Each assertion below separates one surviving mutant of that guard. The mutants read the field
-    count as 8, or its test as an equality, and they read `rstrip` as a stripper of letters, or of
+    count as another number, or its test as an equality, and they read `rstrip` as a stripper of letters, or of
     whitespace, as well as of newlines."""
     assert H.parse_row(f"{T0};hci0;{PIN};1;1;1") is None, "six fields is not a row"
-    assert H.parse_row(f"{T0};hci0;{PIN};1;1;1;3;9") is None, "eight is not a row either"
+    assert H.parse_row(f"{T0};hci0;{PIN};1;1;1;3;1;9") is None, "nine is not a row either"
     assert H.parse_row(f"{T0};hci0;{PIN};1;1;1;12X") is None, (
         "a torn duration is declined — `rstrip` takes the NEWLINE off the line, never a digit's "
         "neighbour, so no character class turns garbage into a measurement"
@@ -263,6 +264,7 @@ def test_the_sample_judges_exactly_two_radios_over_ten_minutes_with_one_missed_p
             "up": True,
             "responds": responds,
             "probe_ms": ms,
+            "bluez_lists": None,
         }
 
     pinned = [want(i, "hci0", "AA:BB:CC:DD:E0:24", True, i != 7, 12) for i in range(10)]
@@ -419,6 +421,7 @@ def test_a_failed_enumeration_still_writes_the_pinned_radio_s_measured_row(tmp_p
             "up": False,
             "responds": False,
             "probe_ms": None,
+            "bluez_lists": None,
         },
         # L3: the poll had no radio list, so it carries the unenumerated marker.
         {
@@ -429,6 +432,7 @@ def test_a_failed_enumeration_still_writes_the_pinned_radio_s_measured_row(tmp_p
             "up": None,
             "responds": None,
             "probe_ms": None,
+            "bluez_lists": None,
         },
     ]
     assert (tmp_path / H.FILE_NAME).read_text().count("\n") == 3
@@ -734,7 +738,7 @@ def test_a_pin_gone_all_night_with_no_other_radio_is_UNKNOWN_never_a_pass():
 
 
 def test_row_writes_a_true_up_and_parse_row_reads_an_empty_last_field_with_its_newline():
-    assert H.row(T0, "hci0", "aa:bb:cc:dd:ee:ff", True, True, False, 5) == f"{T0};hci0;AA:BB:CC:DD:EE:FF;1;1;0;5"
+    assert H.row(T0, "hci0", "aa:bb:cc:dd:ee:ff", True, True, False, 5) == f"{T0};hci0;AA:BB:CC:DD:EE:FF;1;1;0;5;"
     back = H.parse_row(H.row(T0, "", "aa:bb:cc:dd:ee:ff", True, None, None, None) + "\n")
     assert back is not None and back["probe_ms"] is None, (
         "the trailing newline is stripped before the empty field is read"
@@ -743,7 +747,7 @@ def test_row_writes_a_true_up_and_parse_row_reads_an_empty_last_field_with_its_n
         "only the newline is stripped, so a stray letter is a torn field"
     )
     assert H.parse_row(f"{T0};probed_ms;M;1;1;1;5")["hci"] == "probed_ms", "only the first field names the header"
-    assert H.parse_row(f"{T0};hci0;M;1;1;1;5;9") is None, "eight fields is torn, not a row with a spare"
+    assert H.parse_row(f"{T0};hci0;M;1;1;1;5;9") is None, "an eighth field that is no tri-state is torn"
 
 
 def test_each_convicted_radio_is_one_reason_clause_and_clauses_join_on_a_semicolon():
@@ -878,3 +882,107 @@ def test_the_watchdog_gives_the_row_the_answer_it_acts_on(tmp_path, monkeypatch)
     with pytest.raises(asyncio.CancelledError):
         _run(asyncio.wait_for(capture.adapter_watchdog(PIN, cfg), 10))
     assert given == [(["hci0"], True)]
+
+
+# ── what BlueZ says of each radio, in the row and in the night verdict (Tern #24191) ──────────────
+OLD_HEADER = "probed_ms;hci;mac;pinned;up;responds;probe_ms"
+
+
+def _said(flags, *, responds=True, mac=PIN, hci="hci0", step=60_000):
+    """Rows of one radio through the writer and the parser: every probe answered, BlueZ says `flags`."""
+    return [H.parse_row(H.row(T0 + i * step, hci, mac, mac == PIN, True, responds, 9, f)) for i, f in enumerate(flags)]
+
+
+@pytest.mark.parametrize("lists, cell", [(True, "1"), (False, "0"), (None, "")])
+def test_a_row_carries_what_bluez_says_and_reads_it_back(lists, cell):
+    line = H.row(T0, "hci0", PIN, True, True, True, 9, lists)
+    assert line == f"{T0};hci0;{PIN};1;1;1;9;{cell}"
+    assert H.parse_row(line)["bluez_lists"] is lists
+
+
+def test_an_old_file_reads_null_and_its_verdict_does_not_change(tmp_path):
+    """A row from before the column. ∅ Nobody asked BlueZ, so no count of BlueZ is 0."""
+    for flags, status in (([1, 1, 1], "PASS"), ([1, 0, 1], "SHORTFALL"), ([1, 0, 0], "FAIL")):
+        old = [f"{T0 + i * 60_000};hci0;{PIN};1;1;{f};9" for i, f in enumerate(flags)]
+        (tmp_path / H.FILE_NAME).write_text("\n".join([OLD_HEADER, *old]) + "\n")
+        rows = H.read_rows(str(tmp_path), T0, T0 + 600_000)
+        assert [r["bluez_lists"] for r in rows] == [None] * 3
+        v = ok(H.verdict_object(rows, night="n", root="r"), status)
+        assert "BlueZ" not in json.dumps(v["reason"])
+        radio = v["result"]["radios"][PIN]
+        assert radio["bluez_polls"] == 0
+        for k in ("unlisted", "longest_unlisted_run", "isolated_unlisted", "first_unlisted_ms", "last_unlisted_ms"):
+            assert radio[k] is None, k
+
+
+@pytest.mark.parametrize("old", [f"{OLD_HEADER}\n", f"{OLD_HEADER}\n{T0};hci0;{PIN};1;1;1;9\n"])
+def test_an_old_file_gets_the_new_header_one_time_and_keeps_its_bytes(tmp_path, old):
+    p = tmp_path / H.FILE_NAME
+    p.write_text(old)
+    new = [H.row(T0 + i * 60_000, "hci0", PIN, True, True, True, 9, True) for i in (1, 2)]
+    for r in new:
+        assert H.append_rows(str(tmp_path), [r])
+    assert p.read_text() == old + "\n".join([H.HEADER, *new]) + "\n"
+    got = [r["bluez_lists"] for r in H.read_rows(str(tmp_path), T0, T0 + 600_000)]
+    assert got == [None] * (old.count("\n") - 1) + [True, True], "one file, both kinds of row"
+
+
+def test_a_long_old_file_gets_one_new_header(tmp_path):
+    p = tmp_path / H.FILE_NAME
+    p.write_text("\n".join([OLD_HEADER] + [f"{T0 + i};hci0;{PIN};1;1;1;9" for i in range(50)]) + "\n")
+    for i in range(60, 63):
+        assert H.append_rows(str(tmp_path), [H.row(T0 + i, "hci0", PIN, True, True, True, 9, True)])
+    assert p.read_text().count(H.HEADER + "\n") == 1
+
+
+def test_a_radio_that_answers_and_that_bluez_does_not_list_for_two_polls_is_FAIL():
+    v = ok(H.verdict_object(_said([True, False, False, None, True]), night="n", root="r"), "FAIL")
+    assert (
+        f"not listed by BlueZ at 2 of 4 polls, longest run 2, first at {T0 + 60_000} ms, last at {T0 + 120_000} ms"
+        in v["reason"]
+    )
+    assert "unanswered" not in v["reason"], "every probe answered"
+    radio = v["result"]["radios"][PIN]
+    assert (radio["bluez_polls"], radio["unlisted"], radio["longest_unlisted_run"]) == (4, 2, 2)
+    assert (radio["first_unlisted_ms"], radio["last_unlisted_ms"]) == (T0 + 60_000, T0 + 120_000)
+
+
+def test_one_poll_not_listed_is_SHORTFALL_and_none_is_no_verdict():
+    v = ok(H.verdict_object(_said([True, False, True]), night="n", root="r"), "SHORTFALL")
+    assert "not listed by BlueZ at 1 isolated poll(s) of 3" in v["reason"] and "unanswered" not in v["reason"]
+    assert v["result"]["radios"][PIN]["isolated_unlisted"] == 1
+    v = ok(H.verdict_object(_said([True, True]), night="n", root="r"), "PASS")
+    assert v["result"]["radios"][PIN]["unlisted"] == 0, "BlueZ was asked, so 0 is measured"
+    ok(H.verdict_object(_said([None, None]), night="n", root="r"), "PASS")
+
+
+def test_a_hole_in_the_polls_splits_the_run_of_bluez():
+    rows = _said([False, False], step=H.RUN_BREAK_MS + 1)
+    v = ok(H.verdict_object(rows, night="n", root="r"), "SHORTFALL")
+    assert "not listed by BlueZ at 2 isolated poll(s) of 2" in v["reason"]
+
+
+def test_the_two_witnesses_never_join_and_one_reason_names_both():
+    """One unanswered poll beside one unlisted poll is two single misses and no run."""
+    a, b = _said([True], responds=False)[0], _said([True, False])[1]
+    v = ok(H.verdict_object([a, b], night="n", root="r"), "SHORTFALL")
+    assert "1 isolated unanswered poll(s) of 2" in v["reason"]
+    assert "not listed by BlueZ at 1 isolated poll(s) of 2" in v["reason"]
+    v = ok(H.verdict_object(_said([False, False], responds=False), night="n", root="r"), "FAIL")
+    assert "2 of 2 polls unanswered" in v["reason"] and "not listed by BlueZ at 2 of 2 polls" in v["reason"]
+
+
+def test_a_radio_that_bluez_does_not_list_is_in_the_population_with_no_probe_answer():
+    v = ok(H.verdict_object(_said([False, False], responds=None), night="n", root="r"), "FAIL")
+    assert v["population"]["checked"] == 1
+    v = ok(H.verdict_object(_said([True, True], responds=None), night="n", root="r"), "UNKNOWN")
+    assert v["population"]["checked"] == 0, "a listed radio with no probe answer stays not examined"
+
+
+def test_the_recorder_writes_what_bluez_says_of_each_radio(tmp_path, monkeypatch):
+    cfg = _watchdog_rig(monkeypatch, tmp_path, other_responds=True)
+    _bluez_says(monkeypatch, False, [])
+    rows = _run(capture._record_adapter_hci(cfg, "hci0", True, True, pinned_mac=PIN, pinned_unlisted=True))
+    disk = H.read_rows(str(tmp_path), 0, 1 << 62)
+    assert {r["mac"]: r["bluez_lists"] for r in disk} == {PIN: False, OTHER: True}
+    assert {r["mac"]: r["bluez_lists"] for r in rows} == {PIN: False, OTHER: True}
