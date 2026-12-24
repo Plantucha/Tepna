@@ -409,12 +409,26 @@ export const REGISTRY = [
       {
         kind: 'box',
         file: 'capture-host/night_report.py',
-        anchor: 'def _read_clamps(',
+        anchor: 'def _read_sidecars(',
         onAbsent: 'the report says that the night has no clamp file',
         test: 'capture-host/tests/test_night_report.py::test_the_report_adds_up_the_clamped_samples_of_the_night'
       }
     ],
     note: 'counts per channel of one CPAP session, not a stream of the bedside ledger'
+  },
+  {
+    tag: 'SKIPPED',
+    writer: { file: 'capture-host/cpap_edf_writer.py', anchor: 'def _write_skipped_sidecar(' },
+    readers: [
+      {
+        kind: 'box',
+        file: 'capture-host/night_report.py',
+        anchor: 'def skipped_line(',
+        onAbsent: 'the report says that the night has no skip file',
+        test: 'capture-host/tests/test_night_report.py::test_the_report_adds_up_the_skipped_batches_of_the_night'
+      }
+    ],
+    note: 'one row per batch that a CPAP session left out, not a stream of the bedside ledger'
   },
   {
     tag: 'WORN',

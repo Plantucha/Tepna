@@ -906,3 +906,108 @@ def test_close_writes_no_file_when_no_sample_has_a_pair(tmp_path):
     sink._press_dig.append(1)
     sink.close()
     assert not os.path.exists(sink.path)
+
+
+# ── THE PLACE OF A SKIPPED BATCH ──────────────────────────────────────────────────────────────────────
+def _skipped(folder):
+    """The one skip file under `folder`, as text."""
+    (path,) = folder.rglob("*_SKIPPED.txt")
+    return path.read_text()
+
+
+def _one_channel(start, channel, n):
+    return {"start_time": start, "interval_ms": 40, "channels": {channel: [0.1] * n}}
+
+
+def test_a_skipped_batch_states_its_place_before_the_session_closes(tmp_path):
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    _feed(sink, _batch("2026-08-23T22:15:03", [0.1] * 25, [5.0] * 25))
+    assert not list(tmp_path.rglob("*_SKIPPED.txt"))
+    _feed(sink, _one_channel("2026-08-23T22:15:04", "PatientFlow", 25))
+    first = "samples before;device start time;flow samples;pressure samples\n25;2026-08-23T22:15:04;25;0\n"
+    assert _skipped(tmp_path) == first
+    _feed(sink, _batch("2026-08-23T22:15:05", [0.1] * 25, [5.0] * 25))
+    _feed(sink, _batch(None, [0.1] * 25, [5.0] * 20))
+    want = first + "50;;25;20\n"
+    assert _skipped(tmp_path) == want
+    sink.close()
+    assert _skipped(tmp_path) == want
+    assert os.path.exists(sink.path.removesuffix(".edf") + "_SKIPPED.txt")
+
+
+def test_a_session_whose_every_batch_was_skipped_has_a_skip_file_and_no_edf(tmp_path):
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    _feed(sink, _one_channel("2026-08-23T22:15:03", "MaskPressure", 25))
+    os.remove(next(tmp_path.rglob("*_SKIPPED.txt")))
+    sink.close()
+    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "0;2026-08-23T22:15:03;0;25\n"
+    assert not list(tmp_path.rglob("*.edf"))
+
+
+def test_a_session_that_skips_nothing_writes_no_skip_file(tmp_path):
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    _run(sink, 3)
+    assert os.path.exists(sink.path) and not list(tmp_path.rglob("*_SKIPPED.txt"))
+
+
+def test_the_first_row_replaces_the_skip_file_of_a_killed_session_with_the_same_start(tmp_path):
+    for _ in range(2):
+        sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+        _feed(sink, _one_channel("2026-08-23T22:15:03", "PatientFlow", 25))
+    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "0;2026-08-23T22:15:03;25;0\n"
+
+
+def test_a_skip_row_that_the_disk_refuses_does_not_stop_the_stream_and_the_close_writes_it(tmp_path, caplog):
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    _feed(sink, _batch("2026-08-23T22:15:03", [0.1] * 25, [5.0] * 25))
+    blocked = sink._skipped_path()
+    os.mkdir(blocked)
+    with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
+        _feed(sink, _one_channel("2026-08-23T22:15:04", "PatientFlow", 25))
+    refused = [r.getMessage() for r in caplog.records if "took no row" in r.getMessage()]
+    assert refused == [
+        "CPAP EDF sink: the skipped-batch file took no row "
+        f"([Errno 21] Is a directory: {blocked!r}) — the close writes it again"
+    ]
+    os.rmdir(blocked)
+    _feed(sink, _one_channel("2026-08-23T22:15:05", "PatientFlow", 25))
+    want = W.SKIPPED_HEAD + "25;2026-08-23T22:15:04;25;0\n25;2026-08-23T22:15:05;25;0\n"
+    assert _skipped(tmp_path) == want, "the next row brings the lost one with it"
+    os.remove(blocked)
+    sink.close()
+    assert _skipped(tmp_path) == want
+
+
+def test_a_later_row_is_an_append_and_does_not_write_the_whole_file_again(tmp_path):
+    """A night with one channel skips a batch each second. A whole write per row grows with the night."""
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    _feed(sink, _one_channel("2026-08-23T22:15:03", "PatientFlow", 25))
+    with open(sink._skipped_path(), "w") as fh:
+        fh.write("mark\n")
+    _feed(sink, _one_channel("2026-08-23T22:15:04", "PatientFlow", 25))
+    assert _skipped(tmp_path) == "mark\n0;2026-08-23T22:15:04;25;0\n"
+
+
+def test_a_row_that_fails_after_a_good_one_comes_back_with_the_next(tmp_path):
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    path = None
+    for second in (3, 4, 5):
+        if second == 4:
+            path = sink._skipped_path()
+            os.remove(path)
+            os.mkdir(path)
+        _feed(sink, _one_channel(f"2026-08-23T22:15:0{second}", "PatientFlow", 25))
+        if second == 4:
+            os.rmdir(path)
+    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "".join(f"0;2026-08-23T22:15:0{n};25;0\n" for n in (3, 4, 5))
+
+
+def test_the_edf_is_in_place_before_the_close_writes_the_skip_file(tmp_path, monkeypatch):
+    """A disk that refuses the sidecar must not cost the recording."""
+    sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
+    _feed(sink, _batch("2026-08-23T22:15:03", [0.1] * 25, [5.0] * 25))
+    _feed(sink, _one_channel("2026-08-23T22:15:04", "PatientFlow", 25))
+    seen = []
+    monkeypatch.setattr(sink, "_write_skipped_sidecar", lambda: seen.append(os.path.exists(sink.path)))
+    sink.close()
+    assert seen == [True]
