@@ -91,6 +91,12 @@
   var oxyPool = [],
     pulsePool = [];
   function bootKind(arr, kind, K) {
+    // a new boot replaces the pool: the workers it drops are stopped, never left to run
+    arr.forEach(function (r) {
+      try {
+        r.w.terminate();
+      } catch {}
+    });
     arr.length = 0;
     var readies = [];
     for (var i = 0; i < K; i++) {
@@ -324,16 +330,114 @@
     return { odi: bestSplit(p.odi), rmssd: bestSplit(p.rmssd), fused: bestSplit(fused) };
   }
 
+  /* Board #23398 T1 to T5 and T7. The names are those of the pool pages (hrv-confound, cgm-hrv-coupling).
+     `runBegin` and `runEnd` are the two halves that `run` puts round every run, so an error in the
+     run cannot keep the lock, the heartbeat or the disabled Run button. */
+  function runBegin() {
+    lockBeat();
+    $('run').disabled = true;
+    return setInterval(lockBeat, 2000);
+  }
+  function runEnd(hb) {
+    clearInterval(hb);
+    lockRelease();
+    $('run').disabled = false;
+    if ($('cancel')) $('cancel').style.display = 'none';
+  }
+  /* ∅ A run with no result shows none: the object, the page global, the cards, the table, the three
+     figures and the downloads of the run before it all go. */
+  function clearResult() {
+    RESULT = null;
+    try {
+      window.TREATMENT_RESPONSE = null;
+    } catch {}
+    $('headline').innerHTML = '';
+    $('tblBody').innerHTML = '';
+    ['example', 'acc', 'roc'].forEach(function (id) {
+      var cv = $(id),
+        c = cv && cv.getContext ? cv.getContext('2d') : null;
+      if (!c) return;
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, cv.width, cv.height);
+      c.restore();
+    });
+    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+      $(id).disabled = true;
+    });
+  }
+  function runFailed(e) {
+    setStatus('run stopped by an error: ' + (e && e.message ? e.message : String(e)), 'idle');
+    clearResult();
+  }
+  function bootFailed() {
+    setStatus('worker boot failed', 'idle');
+    clearResult();
+  }
+  // the end of a run shows THIS run: a result when a patient was scored, else nothing
+  function showRun() {
+    var any = TX.length > 0 || FLAT.length > 0;
+    if (any) analyze();
+    else clearResult();
+    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+      $(id).disabled = !any;
+    });
+  }
+  /* How the last run ended. null until a run ends, so a result made before that says "not known",
+     never "complete". */
+  var RUN = null;
+  function setRun(r) {
+    RUN = r;
+  }
+  // T7 — a pool with no READY worker needs a boot; a pool of workers that failed to boot is not a pool
+  function needBoot(pool) {
+    return !pool.some(function (r) {
+      return r.ready;
+    });
+  }
+  /* T5 — the one test for a checkpoint. The skip counts are a RESUME PRECONDITION: a checkpoint from
+     before they existed carries the same `ver`, and an empty default would publish "none skipped"
+     over patients nobody counted. The FLAT array is one too: without it the flat arm is `undefined`. */
+  function resumable(ck, want) {
+    return !!(
+      ck &&
+      ck.ver === want.ver &&
+      ck.targetSubj === want.targetSubj &&
+      ck.minNights === want.minNights &&
+      AnalysisStats.workLeft(ck.work) > 0 &&
+      ck.work.total === want.total &&
+      Array.isArray(ck.TX) &&
+      Array.isArray(ck.FLAT) &&
+      ck.skipped &&
+      ck.skipped.tx &&
+      ck.skipped.flat
+    );
+  }
+  /* T4 — what a start does. A click on Run carries no checkpoint and starts a new run. A reload
+     carries one: it is resumed, or it is refused. It never becomes a new run nobody asked for. */
+  function resumePlan(ck, want) {
+    if (ck == null) return 'fresh';
+    return resumable(ck, want) ? 'resume' : 'refuse';
+  }
+
   async function run(resumeCk) {
     if (lockHeldByOther()) {
       setStatus('another tab/instance is running this cohort — not duplicating', 'idle');
       $('run').disabled = false;
       return;
     }
-    lockBeat();
-    var _hb = setInterval(lockBeat, 2000);
-    $('run').disabled = true;
+    var hb = runBegin();
+    try {
+      await runLocked(resumeCk);
+    } catch (e) {
+      runFailed(e);
+    } finally {
+      runEnd(hb);
+    }
+  }
+  async function runLocked(resumeCk) {
     CANCEL = false;
+    setRun(null);
     if ($('cancel')) {
       $('cancel').style.display = '';
       $('cancel').disabled = false;
@@ -344,7 +448,7 @@
     var K = Math.max(1, Math.min(8, navigator.hardwareConcurrency || 4));
     setStatus('booting ' + K + '× OxyDex + ' + K + '× PulseDex realms…', 'run');
     setProg(0);
-    if (!oxyPool.length || !pulsePool.length) await bootPools(K);
+    if (needBoot(oxyPool) || needBoot(pulsePool)) await bootPools(K);
     var oxyRdy = oxyPool.filter(function (r) {
         return r.ready;
       }),
@@ -352,10 +456,7 @@
         return r.ready;
       });
     if (!oxyRdy.length || !pulseRdy.length) {
-      setStatus('worker boot failed', 'idle');
-      $('run').disabled = false;
-      clearInterval(_hb);
-      lockRelease();
+      bootFailed();
       return;
     }
 
@@ -390,21 +491,13 @@
     }
     var total = all.length;
 
-    var savedWork = null;
-    if (
-      resumeCk &&
-      resumeCk.ver === ver &&
-      resumeCk.targetSubj === targetSubj &&
-      resumeCk.minNights === minNights &&
-      AnalysisStats.workLeft(resumeCk.work) > 0 &&
-      resumeCk.work.total === total &&
-      Array.isArray(resumeCk.TX) &&
-      resumeCk.skipped &&
-      resumeCk.skipped.tx &&
-      resumeCk.skipped.flat
-    ) {
-      /* The skip counts are a RESUME PRECONDITION: a checkpoint from before they existed carries the
-         same `ver`, and an empty default would publish "none skipped" over patients nobody counted. */
+    var savedWork = null,
+      plan = resumePlan(resumeCk, { ver: ver, targetSubj: targetSubj, minNights: minNights, total: total });
+    if (plan === 'refuse') {
+      setStatus('the saved run does not fit this page: not resumed, and no new run started. Press Run for a new run.', 'idle');
+      return;
+    }
+    if (plan === 'resume') {
       SKIPPED = resumeCk.skipped;
       TX = resumeCk.TX;
       FLAT = resumeCk.FLAT;
@@ -459,10 +552,17 @@
     }
     var K2 = Math.min(oxyRdy.length, pulseRdy.length),
       lanes = [];
-    for (var i = 0; i < K2; i++) lanes.push(lane(oxyRdy[i], pulseRdy[i]));
+    // one lane with an error stops the other lanes; the error then ends the run through `runFailed`
+    var laneErr = null;
+    for (var i = 0; i < K2; i++)
+      lanes.push(
+        lane(oxyRdy[i], pulseRdy[i]).catch(function (e) {
+          if (!laneErr) laneErr = e;
+          CANCEL = true;
+        })
+      );
     await Promise.all(lanes);
-    clearInterval(_hb);
-    lockRelease();
+    if (laneErr) throw laneErr;
     var elapsed = (performance.now() - t0) / 1000;
     if (!CANCEL) await ckptClear();
     else ckptSave({ ver: ver, targetSubj: targetSubj, minNights: minNights, work: work.state(), TX: TX, FLAT: FLAT, jobErrors: JOB_ERRORS, skipped: SKIPPED, savedAt: Date.now() });
@@ -471,7 +571,7 @@
     } catch {}
 
     setProg(1);
-    if ($('cancel')) $('cancel').style.display = 'none';
+    setRun({ cancelled: CANCEL, total: total, finished: work.nDone() });
     setStatus(
       (CANCEL ? 'cancelled — partial · tx=' : 'done · tx=') + TX.length + ' flat=' + FLAT.length + ' in ' + fmtETA(elapsed) + jobNote() + skipNote(),
       CANCEL || JOB_ERRORS.length ? 'idle' : 'done'
@@ -479,11 +579,7 @@
     try {
       updEta();
     } catch {}
-    if (TX.length || FLAT.length) analyze();
-    $('run').disabled = false;
-    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
-      $(id).disabled = !TX.length && !FLAT.length;
-    });
+    showRun();
   }
 
   // ── analysis ──
@@ -593,6 +689,11 @@
          skips, and without this field that subtraction silently crosses two cohort sizes
          (board finding #4343). */
       targetSubj: targetSubj,
+      /* T3 — a cancelled run is a part of the cohort, and the result says so. `total` is the patients
+         the run had to score, `finished` those it did. All three are null before a run ends. */
+      cancelled: RUN ? RUN.cancelled : null,
+      total: RUN ? RUN.total : null,
+      finished: RUN ? RUN.finished : null,
       nIntervention: TX.length,
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
