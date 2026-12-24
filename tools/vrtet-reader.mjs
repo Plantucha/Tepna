@@ -70,12 +70,21 @@ export const SETS = Object.freeze({
   })
 });
 
-/* The person of a COVISLEEP recording: `S` (long COVID) or `T`, then the number (`edfs/S2_PSG.edf`).
-   The number is read as a number, so `S02` and `S2` are one person and the split refuses them. */
-const COVI_NAME = /^([ST])0*(\d+)_PSG\.edf$/i;
+/* The person of a COVISLEEP recording, from its code in the file name. The archive has three forms
+   (Kestrel #22553): `S<n>` (long COVID, `edfs/S2_PSG.edf`), `T1_<n>` and `T2_<n>`
+   (`edfs/T1_5_PSG.edf`). The code of `metadata_EN.csv` has one row for each of the 93 codes, and
+   the public page gives one night for each person. Thus each code is one person here. The number is
+   read as a number, so `S02` and `S2` are one person and the split refuses them. */
+const COVI_NAME = /^(S|T[12]_)0*(\d+)_PSG\.edf$/i;
 export function personOfCovisleep(name) {
   const m = COVI_NAME.exec(basename(String(name)));
   return m ? `${m[1].toUpperCase()}${m[2]}` : null;
+}
+/* The 93 names of the archive in their real forms, for the self-tests: 31 of each form. */
+export function covisleepNames(dir = 'edfs/') {
+  const out = [];
+  for (const p of ['S', 'T1_', 'T2_']) for (let k = 1; k <= 31; k++) out.push(`${dir}${p}${k}_PSG.edf`);
+  return out;
 }
 const DUAL_NAME = /^PSG_0*(\d+)\.csv$/i;
 export function personOfDualSleep(name) {
@@ -440,9 +449,13 @@ export function selftest() {
 
   // 1 · the person and the split
   ok('S2_PSG.edf is the person S2', personOfCovisleep('edfs/S2_PSG.edf') === 'S2');
-  ok('T41_PSG.edf is the person T41', personOfCovisleep('T41_PSG.edf') === 'T41');
+  ok('T1_5_PSG.edf is the person T1_5', personOfCovisleep('edfs/T1_5_PSG.edf') === 'T1_5');
+  ok('T2_31_PSG.edf is the person T2_31', personOfCovisleep('T2_31_PSG.edf') === 'T2_31');
+  ok('T1_1 and T1_10 are two persons', personOfCovisleep('T1_1_PSG.edf') === 'T1_1' && personOfCovisleep('T1_10_PSG.edf') === 'T1_10');
+  ok('T3_5 and a bare T41 give no person', personOfCovisleep('T3_5_PSG.edf') === null && personOfCovisleep('T41_PSG.edf') === null);
   ok('a name with no S or T gives no person', personOfCovisleep('X2_PSG.edf') === null);
-  const names = [...Array.from({ length: 31 }, (_, i) => `edfs/S${i + 1}_PSG.edf`), ...Array.from({ length: 62 }, (_, i) => `edfs/T${i + 1}_PSG.edf`)];
+  const names = covisleepNames();
+  ok('the real forms give 93 persons', names.length === 93 && new Set(names.map(personOfCovisleep)).size === 93 && !names.some((n) => personOfCovisleep(n) == null));
   const sp = splitCovisleep(names);
   ok('93 names split into 19 and 74', sp.refused === null && sp.tuning.length === 19 && sp.test.length === 74, sp.refused || '');
   ok('refusal: a count that is not 93', /92, not 93/.test(splitCovisleep(names.slice(1)).refused || ''));

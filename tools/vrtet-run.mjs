@@ -76,7 +76,7 @@ import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
-import { hypFrom, personOfCovisleep, psgFrom, readCovisleepRecording, splitCovisleep } from './vrtet-reader.mjs';
+import { covisleepNames, hypFrom, personOfCovisleep, psgFrom, readCovisleepRecording, splitCovisleep } from './vrtet-reader.mjs';
 import { labelsFor, madeUpNight, makeRealm, scoreQ1, scoreQ2, stageKappa, tableOf, verdictObject, verdictSample, voteNight, wakeShare } from './vrtet-score.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -279,14 +279,20 @@ export function listNames(dir) {
   return out.sort();
 }
 const PSG_NAME = /_PSG\.edf$/i;
-/* The person of a file that is not a recording: `S` or `T`, then all the digits that follow.
-   `S2_x` is S2; `S20_x` is S20, never S2 (the digits are greedy); `S02_x` is S2. */
-const OTHER_PERSON = /^([ST])0*(\d+)/i;
+/* The person of a file that is not a recording: `S`, `T1_` or `T2_`, then all the digits that follow
+   and no further digit. `S2_x` is S2; `S20_x` is S20, never S2; `S02_x` is S2; `T1_10_x` is T1_10,
+   never T1_1. */
+const OTHER_PERSON = /^(S|T[12]_)0*(\d+)(?!\d)/i;
 export function personOfOther(name) {
   const m = OTHER_PERSON.exec(basename(String(name)));
   return m ? `${m[1].toUpperCase()}${m[2]}` : null;
 }
-export function pairByName(names) {
+/* A Jupyter folder holds second copies of six hypnograms (Kestrel #22553). The pair step leaves
+   out each file under such a folder and counts it. */
+const IGNORED_DIR = /(^|\/)\.ipynb_checkpoints\//;
+export function pairByName(allNames) {
+  const ignored = allNames.filter((n) => IGNORED_DIR.test(String(n)));
+  const names = allNames.filter((n) => !IGNORED_DIR.test(String(n)));
   const psg = names.filter((n) => PSG_NAME.test(n));
   const byPerson = new Map();
   for (const n of names) {
@@ -306,7 +312,7 @@ export function pairByName(names) {
     else if (cand.length > 1) refused.push({ psg: n, reason: `${cand.length} files have the person of this recording: ${cand.join(', ')}` });
     else pairs.push({ psg: n, hyp: cand[0], person });
   }
-  return { psg, pairs, refused };
+  return { psg, pairs, refused, ignored: ignored.length };
 }
 
 /* ── 5 · the mark ───────────────────────────────────────────────────────────────────────────── */
@@ -515,6 +521,7 @@ export async function run(
     return stop('realm', `a realm did not load: ${(e && e.message) || e}`);
   }
   log(`part ${part}: ${inPart.size} recordings, ${pairs.length} pairs, ${refusedPairs.length} refused before any open`);
+  log(`  ignored ${pairing.ignored} files under .ipynb_checkpoints`);
   log(`  sha256 pre-statement ${preSha}`);
   log(`  sha256 note-1 ${noteSha}`);
   if (note2Sha) log(`  sha256 note-2 ${note2Sha}`);
@@ -533,7 +540,8 @@ export async function run(
     ecgLabel,
     hashes: actual,
     pairs,
-    refusedPairs
+    refusedPairs,
+    ignoredFiles: pairing.ignored
   });
   if (!mark.ok) return stop('mark', mark.reason);
   log(`mark ${mark.file}`);
@@ -615,12 +623,12 @@ export async function selftest() {
       'hyp/S2_hypnogram.edf',
       'edfs/S20_PSG.edf',
       'hyp/S20_hypnogram.edf',
-      'edfs/T3_PSG.edf',
-      'edfs/T4_PSG.edf',
-      'hyp/T4_a.edf',
-      'hyp/T4_b.edf',
-      'edfs/T7_PSG.edf',
-      'hyp/T07_hyp.edf',
+      'edfs/T1_3_PSG.edf',
+      'edfs/T1_4_PSG.edf',
+      'hyp/T1_4_a.edf',
+      'hyp/T1_4_b.edf',
+      'edfs/T2_7_PSG.edf',
+      'hyp/T2_07_hyp.edf',
       'README.md'
     ]);
     ok(
@@ -628,10 +636,25 @@ export async function selftest() {
       pr.pairs.find((p) => p.person === 'S2')?.hyp === 'hyp/S2_hypnogram.edf' && pr.pairs.find((p) => p.person === 'S20')?.hyp === 'hyp/S20_hypnogram.edf',
       JSON.stringify(pr.pairs)
     );
-    ok('pair · a recording with no hypnogram is refused', /no hypnogram/.test(pr.refused.find((r) => r.psg === 'edfs/T3_PSG.edf')?.reason || ''));
-    ok('pair · a recording with two candidate files is refused and names both', /2 files .*T4_a.*T4_b/.test(pr.refused.find((r) => r.psg === 'edfs/T4_PSG.edf')?.reason || ''));
-    ok('pair · T07 is the person T7', pr.pairs.find((p) => p.person === 'T7')?.hyp === 'hyp/T07_hyp.edf');
-    ok('pair · a name with no person stays out', pr.pairs.length === 3 && pr.refused.length === 2, `${pr.pairs.length}/${pr.refused.length}`);
+    ok('pair · a recording with no hypnogram is refused', /no hypnogram/.test(pr.refused.find((r) => r.psg === 'edfs/T1_3_PSG.edf')?.reason || ''));
+    ok('pair · a recording with two candidate files is refused and names both', /2 files .*T1_4_a.*T1_4_b/.test(pr.refused.find((r) => r.psg === 'edfs/T1_4_PSG.edf')?.reason || ''));
+    ok('pair · T2_07 is the person T2_7', pr.pairs.find((p) => p.person === 'T2_7')?.hyp === 'hyp/T2_07_hyp.edf');
+    ok('pair · a name with no person stays out', pr.pairs.length === 3 && pr.refused.length === 2 && pr.ignored === 0, `${pr.pairs.length}/${pr.refused.length}`);
+    /* the real name forms: 31 + 31 + 31 recordings, 93 hypnograms, and 6 second copies */
+    const realPsg = covisleepNames('edfs/');
+    const hypOf = (n) => n.replace('edfs/', 'cleaned_csv/').replace('_PSG.edf', '_Hypnogramme.csv');
+    const copies = [1, 2, 3, 10, 20, 31].map((k) => `cleaned_csv/.ipynb_checkpoints/S${k}_Hypnogramme-checkpoint.csv`);
+    const realPair = pairByName(['edfs/', 'cleaned_csv/', ...realPsg, ...realPsg.map(hypOf), ...copies]);
+    ok('pair · the real forms give 93 pairs and no refusal', realPair.pairs.length === 93 && realPair.refused.length === 0, `${realPair.pairs.length}/${JSON.stringify(realPair.refused.slice(0, 2))}`);
+    ok('pair · the 6 second copies are ignored and counted', realPair.ignored === 6 && !realPair.pairs.some((p) => /ipynb/.test(p.hyp)), String(realPair.ignored));
+    ok(
+      'pair · each recording takes its own hypnogram (T1_1 never T1_10)',
+      realPair.pairs.every((p) => p.hyp === hypOf(p.psg)) && realPair.pairs.find((p) => p.person === 'T1_1')?.hyp === 'cleaned_csv/T1_1_Hypnogramme.csv'
+    );
+    const realSplit = splitCovisleep(realPair.psg);
+    ok('split · the real forms give 19 and 74', !realSplit.refused && realSplit.tuning.length === 19 && realSplit.test.length === 74, realSplit.refused || '');
+    const withCopy = pairByName([...realPsg, ...realPsg.map(hypOf), 'cleaned_csv/S2_Hypnogramme-checkpoint.csv']);
+    ok('pair · a second copy outside the Jupyter folder still refuses its recording', /2 files/.test(withCopy.refused.find((r) => r.psg === 'edfs/S2_PSG.edf')?.reason || ''));
 
     /* GO */
     const runDir = join(tmp, 'run');
@@ -744,8 +767,7 @@ export async function selftest() {
     mkdirSync(join(arch, 'edfs'), { recursive: true });
     mkdirSync(join(arch, 'hyp'), { recursive: true });
     const names = [];
-    for (let k = 1; k <= 31; k++) names.push(`S${k}_PSG.edf`);
-    for (let k = 1; k <= 62; k++) names.push(`T${k}_PSG.edf`);
+    names.push(...covisleepNames(''));
     const split = splitCovisleep(names);
     ok('split · the made-up archive gives 19 tuning and 74 test names', !split.refused && split.tuning.length === 19 && split.test.length === 74);
     const wake = [0, 1, 2, 10, 11, 20, 21];
