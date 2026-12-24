@@ -91,7 +91,8 @@ class Ring:
             self.q.get_nowait()
         await self.c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(op, payload), response=False)
         loop = asyncio.get_running_loop()
-        deadline, remain, foreign = loop.time() + timeout, timeout, []
+        deadline, remain = loop.time() + timeout, timeout
+        foreign: list[bytes] = []
         while True:
             try:
                 frame = await asyncio.wait_for(self.q.get(), remain)
