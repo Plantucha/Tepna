@@ -1957,6 +1957,10 @@ function main() {
 const IS_CLI = isCliEntry(import.meta.url);
 
 if (IS_CLI && process.argv.includes('--selftest')) {
+  /* THE SCRATCH REPOSITORIES BELOW ANSWER FOR THEMSELVES. A git hook exports `GIT_DIR`, and `git init` then
+     writes to THAT repository: from a linked worktree it sets `core.bare = true` in the shared config, and
+     each checkout stops (board #21989). So no `GIT_*` variable of the caller stays in this run. */
+  for (const k of Object.keys(process.env)) if (k.startsWith('GIT_')) delete process.env[k];
   let ran = 0; // incremented by the assertion helper itself — a count is computed, never typed
   const assert = (c, m) => {
     ran++;
