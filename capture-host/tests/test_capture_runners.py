@@ -6753,6 +6753,67 @@ def test_a_failed_barrier_of_any_file_of_the_strap_is_in_its_status(tmp_path, mo
         assert capture.STATUS["devices"]["H10"]["fsync_failures"] == want, streams
 
 
+def test_a_row_lost_on_another_file_of_the_strap_stays_in_its_status(tmp_path, monkeypatch):
+    """The ECG packet is the last one, and its own file lost nothing. The ACC and HR files and the arrival
+    log did."""
+    _polar_common(monkeypatch)
+    lost = {"hr": 40, "acc": 6000}
+    monkeypatch.setattr(capture.StreamWriter, "rows_lost", property(lambda self: lost.get(self.stream, 0)))
+    monkeypatch.setattr(capture.PmdArrivalLogWriter, "rows_lost", property(lambda self: 500))
+    monkeypatch.setattr(capture.PmdArrivalLogWriter, "fsync_max_ms", property(lambda self: 77.0))
+    _inject_connect(monkeypatch, FakePolarClient(start_status=0x00))
+    _stop_after(monkeypatch, 1)
+    _run(capture.run_polar(_pdev(streams=["ecg", "acc", "hr"]), str(tmp_path)))
+    st = capture.STATUS["devices"]["H10"]
+    assert f"rows_{pmd.ACC}" not in st, "no ACC packet came"
+    assert (st["rows_lost"], st["fsync_max_ms"], st["flush_failures"]) == (6540, 77.0, 0)
+
+
+@pytest.mark.parametrize("worn", [True, False])
+def test_a_write_fault_of_any_file_of_the_ring_is_in_its_status(tmp_path, monkeypatch, worn):
+    """The ring published no write counter. Each file gives another power of ten, so a file that the sum
+    leaves out is seen by name; the ring off the finger writes its frame log too."""
+    capture._OXYII_PAUSE.clear()
+    capture._RECOVER.clear()
+    capture._OXYII_RTC_AT.clear()
+    want = 0
+    for n, cls in enumerate(
+        (capture.Spo2CsvWriter, capture.RingClockLogWriter, capture.OxyFrameLogWriter, capture.PmdArrivalLogWriter)
+    ):
+        monkeypatch.setattr(cls, "rows_lost", property(lambda self, v=10**n: v))
+        want += 10**n
+    stream = {"ppg1": 10**4, "ppg2w": 10**5, "pletha": 10**6, "accraw": 10**7}
+    seen = set()
+
+    def of_stream(self):
+        seen.add(self.stream)
+        return stream[self.stream]
+
+    monkeypatch.setattr(capture.StreamWriter, "rows_lost", property(of_stream))
+    c = FakeGattClient()
+    c.on_live = lambda data: (
+        c.notify(0, _o2ring_live_reply(spo2=96 if worn else 0, worn=worn)) if data[1] == oxyii.OP_LIVE else None
+    )
+    _inject_connect_scan(monkeypatch, c)
+    _stop_after(monkeypatch, 4)
+    _run(capture.run_oxyii(_o2dev(streams=["spo2", "ppg", "ppg2w", "pletha", "acc"]), str(tmp_path)))
+    st = capture.STATUS["devices"]["Ring"]
+    assert st["worn"] is worn
+    assert seen == set(stream), "each stream file of the ring is read"
+    assert st["rows_lost"] == want + sum(stream.values())
+    assert (st["flush_failures"], st["fsync_failures"]) == (0, 0), "measured, and none failed"
+
+
+def test_a_child_recorder_gives_no_write_counter_and_the_status_says_so(tmp_path, monkeypatch):
+    """`run_muse` starts a tool that writes its own file. A zero there would say that no write failed."""
+    monkeypatch.setattr(capture.asyncio, "create_subprocess_exec", _exec_writing({}))
+    _stop_after(monkeypatch, 1)
+    _run(capture.run_muse(_dev(name="Muse", vendor="Muse", model="S", muse_tool="muselsl"), str(tmp_path)))
+    st = capture.STATUS["devices"]["Muse"]
+    keys = ("flush_failures", "rows_lost", "fsync_max_ms", "fsync_failures")
+    assert [st[k] for k in keys] == [None] * 4
+
+
 def test_the_live_bus_push_carries_the_sample_values_not_the_sample_objects(tmp_path, monkeypatch):
     """`BUS.push(key, [s.values[0] for s in samples], hz)` — the monitor's live trace. Nulling the list
     or the rate leaves the chart drawing nothing while the file fills normally, so the operator watching

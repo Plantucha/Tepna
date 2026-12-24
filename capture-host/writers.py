@@ -38,7 +38,7 @@
 
 from __future__ import annotations
 import atexit as _atexit, calendar as _calendar, collections as _collections, itertools as _itertools, errno as _errno, logging, os, queue as _queue, re as _re, threading as _threading, datetime as _dt, time as _time
-from typing import Iterable, TextIO, cast
+from typing import Any, Iterable, TextIO, cast
 
 # The annotation values a device INSERTS into a stream live with the device, not here — the merge
 # rule takes them as a parameter so it never carries a marker literal. `oxyii` imports nothing local,
@@ -2881,6 +2881,26 @@ class StreamWriter:
         return sum(h.fsync_failures for h in (self._health, self._rr_health) if h)
 
 
+def write_health(files: Iterable[Any]) -> dict[str, float | None]:
+    """The four write counters of ONE DEVICE, over all the files that its link has open.
+
+    The counters are per file, and a status row is per device. A row that took them from the file of the
+    last packet showed a full gyro disk error for the time of one packet, until the next ECG packet put
+    that file's zeros over it. So the counts are sums, and the slowest barrier is the slowest of any file.
+
+    `None` in `files` is a stream that is not open, and it counts for nothing. With no file at all, each
+    value is `None`: nothing was written here, so nothing measured that no write failed (§∅)."""
+    open_files = [f for f in files if f is not None]
+    if not open_files:
+        return {"flush_failures": None, "rows_lost": None, "fsync_max_ms": None, "fsync_failures": None}
+    return {
+        "flush_failures": sum(f.flush_failures for f in open_files),
+        "rows_lost": sum(f.rows_lost for f in open_files),
+        "fsync_max_ms": max((f.fsync_max_ms for f in open_files if f.fsync_max_ms is not None), default=None),
+        "fsync_failures": sum(f.fsync_failures for f in open_files),
+    }
+
+
 # ── OXYFRAME column order — ONE definition, because two copies is how it went stale ──────────────────
 # The JS lane carries a fixture asserting `oxydex-dsp.parseCSV` ingests this layout byte-identically
 # (tests/dex-tests.js, the OXYFRAME group). That fixture is a hand-written string, so for as long as
@@ -3069,6 +3089,11 @@ class OxyFrameLogWriter:
 
         `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
+
+    @property
+    def fsync_failures(self) -> int:
+        """Disk barriers that failed on this file. See `_FlushHealth.note_fsync_failed`."""
+        return self._health.fsync_failures
 
 
 class HostClockLogWriter:
@@ -3759,6 +3784,11 @@ class RingClockLogWriter:
         `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
 
+    @property
+    def fsync_failures(self) -> int:
+        """Disk barriers that failed on this file. See `_FlushHealth.note_fsync_failed`."""
+        return self._health.fsync_failures
+
 
 # ── Which sidecars are the BOX's, and the note that says so inside the night ───────────────────────
 #
@@ -4278,6 +4308,11 @@ class PmdArrivalLogWriter:
 
         `None` until one completed. A barrier that failed gives no time: see `_FlushHealth`."""
         return self._health.fsync_max_ms
+
+    @property
+    def fsync_failures(self) -> int:
+        """Disk barriers that failed on this file. See `_FlushHealth.note_fsync_failed`."""
+        return self._health.fsync_failures
 
 
 def _unlink_owned(paths: list[str]) -> None:

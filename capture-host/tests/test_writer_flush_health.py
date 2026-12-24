@@ -10,6 +10,7 @@ success, and the night reads as complete while its tail is missing.
 
 import errno
 import os
+import types
 
 import pytest
 
@@ -503,3 +504,46 @@ def test_the_worker_runs_what_a_barrier_put_behind_the_sentinel(tmp_path, monkey
     assert q.empty() and not ha._fsync_pending and not hb._fsync_pending
     a.close()
     b.close()
+
+
+def _counted(flush=0, lost=0, slowest=None, fsync=0):
+    return types.SimpleNamespace(flush_failures=flush, rows_lost=lost, fsync_max_ms=slowest, fsync_failures=fsync)
+
+
+def test_the_write_health_of_a_device_is_the_sum_of_its_files_and_the_slowest_barrier():
+    files = [_counted(1, 20, 3.0, 5), None, _counted(2, 30, 9.0, 6), _counted(4, 40, None, 7)]
+    want = {"flush_failures": 7, "rows_lost": 90, "fsync_max_ms": 9.0, "fsync_failures": 18}
+    assert writers.write_health(files) == want
+    assert writers.write_health(f for f in files) == want, "a generator is read one time"
+
+
+def test_a_device_with_no_timed_barrier_has_no_slowest_one_and_a_device_with_no_file_has_no_count():
+    assert writers.write_health([_counted(), _counted()]) == {
+        "flush_failures": 0,
+        "rows_lost": 0,
+        "fsync_max_ms": None,
+        "fsync_failures": 0,
+    }, "zero is a measured count; no barrier completed, so no time"
+    for none_open in ([], [None, None]):
+        assert set(writers.write_health(none_open).values()) == {None}, none_open
+        assert set(writers.write_health(none_open)) == {"flush_failures", "rows_lost", "fsync_max_ms", "fsync_failures"}
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda d: writers.OxyFrameLogWriter(str(d / "X_OXYFRAME.csv")),
+        lambda d: writers.RingClockLogWriter(str(d / "X_RTC.csv")),
+        lambda d: writers.PmdArrivalLogWriter(str(d / "X_PMDARRIVAL.csv")),
+    ],
+    ids=["oxyframe", "ringclock", "arrival"],
+)
+def test_each_sidecar_of_a_link_counts_its_failed_barriers(tmp_path, make):
+    w = make(tmp_path)
+    try:
+        assert w.fsync_failures == 0
+        w._health.fsync_failures = 3
+        assert w.fsync_failures == 3
+        assert writers.write_health([w])["fsync_failures"] == 3
+    finally:
+        w.close()
