@@ -48,6 +48,7 @@ from typing import Any
 
 import argparse
 import asyncio
+import bisect
 import datetime as _dt
 import json
 import os
@@ -522,23 +523,34 @@ def frames_after_a_gap(b: bytes, anchor: _dt.datetime, frames: list) -> list[int
 
     The chain of that function compares each stamp with the last one it took. After such a gap no later
     stamp is close enough, so the span and the frame count describe the part before the gap only. A hit
-    here has the same type, a stamp inside the 24 h of the file, and a place behind the last frame. It is
-    also later than the hit before it, because a recording does not go back in time.
+    here has the same type, a stamp inside the 24 h of the file, and a place behind the last frame.
 
-    The count is an ESTIMATE: payload bytes can look like a later stamp."""
+    A recording does not go back in time, so the answer is the LONGEST run of hits in which each stamp is
+    later than the one before it. Payload bytes can look like a stamp of hours later. A rule that takes each
+    later stamp would take that one and then refuse each true frame behind it. Here it stands alone against
+    them, and it falls out. Of two runs of one length, the answer is the one that ends earlier.
+
+    The count is an ESTIMATE: a stamp from payload bytes that fits between two frames stays in."""
     last = frames[-1]
     # Whole nanoseconds. As a float, a stamp of this century has steps of 128 ns.
     floor = last["sensor_ns"] + 60_000_000_000
     hi = int((anchor - POLAR_EPOCH).total_seconds() * 1e9) - 60_000_000_000 + 86_400_000_000_000
     meas = b[last["offset"]]
-    out = []
+    ends: list[int] = []  # ends[k]: the earliest stamp that ends a run of k + 1 hits
+    runs: list[tuple] = []  # runs[k]: that run, as (stamp, the run before it)
     for i in range(last["offset"] + 10, len(b) - 9):
         if b[i] == meas:
             ns = struct.unpack_from("<Q", b, i + 1)[0]
             if floor <= ns < hi:
-                out.append(ns)
-                floor = ns + 1
-    return out
+                k = bisect.bisect_left(ends, ns)
+                ends[k : k + 1] = [ns]
+                runs[k : k + 1] = [(ns, runs[k - 1] if k else None)]
+    out: list[int] = []
+    run: Any = runs[-1] if runs else None
+    for _ in runs:
+        ns, run = run
+        out.append(ns)
+    return out[::-1]
 
 
 def decode_rec(path: str, expected_start_utc: _dt.datetime | None = None) -> dict:
