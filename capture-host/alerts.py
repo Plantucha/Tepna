@@ -1022,7 +1022,37 @@ def ring_barren_connects(
 #   has written something                          — a device that produced nothing all night is
 #                                                    `missing`, which already alerts. Two names for
 #                                                    one fault is noise.
-def arrival_canary(qc: dict, live: dict) -> list[str]:
+def _whole_count(v) -> int | None:
+    """A row count: a whole number of 0 or more. A boolean and each other value give None."""
+    return v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else None
+
+
+def sample_rows(st: dict) -> int | None:
+    """The sample rows that a device status shows, or None when it shows none.
+
+    The ring publishes `rows`. A Polar device publishes one `rows_<measurement number>` for each
+    stream and no `rows`. `rows_lost` counts refused rows and `arrival_rows` counts the sidecar, so
+    neither is a sample count.
+    """
+    got = []
+    for key, value in st.items():
+        if key == "rows" or (isinstance(key, str) and key.startswith("rows_") and key[5:].isdigit()):
+            count = _whole_count(value)
+            if count is not None:
+                got.append(count)
+    return sum(got) if got else None
+
+
+def arrival_snapshot(live: dict) -> dict[str, tuple[int | None, int | None]]:
+    """The (sample rows, sidecar rows) of each connected device, for `arrival_canary` at the next poll."""
+    out = {}
+    for name, st in (live or {}).items():
+        if isinstance(st, dict) and st.get("connected"):
+            out[name] = (sample_rows(st), _whole_count(st.get("arrival_rows")))
+    return out
+
+
+def arrival_canary(qc: dict, live: dict, prev: dict | None = None) -> list[str]:
     """THE CANARY for the packet-arrival sidecar — streams whose offset floor has stopped being a floor.
 
     The sidecar exists so `min(arrival - device)` recovers the per-connection BLE offset, which works
@@ -1050,6 +1080,12 @@ def arrival_canary(qc: dict, live: dict) -> list[str]:
                The write is wrapped in a bare `except: pass` (telemetry must never disturb the data
                callback), so a persistent failure is invisible by construction. It stayed correctly
                silent across all 159,607 rows of the first real night.
+
+    DEAD has two tests. The first is a sidecar with no rows while the device has sample rows. The
+    second needs `prev`, the `arrival_snapshot` of the poll before: the sample rows are above those of
+    `prev` and the sidecar rows are equal to those of `prev`. A sidecar that stops after its first row
+    passes the first test, and only the second one finds it. A count below that of `prev` is a new
+    session, which is no fault.
     """
     out = []
     for name, st in (live or {}).items():
@@ -1062,11 +1098,17 @@ def arrival_canary(qc: dict, live: dict) -> list[str]:
             raise TypeError(f"live status for {name!r} is {type(st).__name__}, not dict: {st!r:.120}")
         if not st or not st.get("connected"):
             continue
-        rows, arr = st.get("rows"), st.get("arrival_rows")
+        rows, arr = sample_rows(st), st.get("arrival_rows")
         # Only a device that is DEMONSTRABLY producing data can have a dead sidecar. `arrival_rows` is
         # absent on non-PMD devices and None before the first frame — neither is a fault.
         if arr is not None and rows and arr == 0:
             out.append(f"{name} — writing samples but the arrival sidecar has no rows")
+            continue
+        rows_before, arr_before = (prev or {}).get(name) or (None, None)
+        if rows is None or rows_before is None or arr_before is None:
+            continue
+        if rows > rows_before and _whole_count(arr) == arr_before:
+            out.append(f"{name} — writing samples but the arrival sidecar stopped at {arr_before} rows")
     return out
 
 

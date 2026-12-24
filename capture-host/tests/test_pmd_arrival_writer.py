@@ -2333,3 +2333,104 @@ def test_a_night_stamps_its_switch_at_the_minute_its_writer_wrote(tmp_path, monk
     w.close()
     ep = nightqc.arrival_quality(str(tmp_path))[0]["device_epoch"]
     assert (ep["switched_to"], ep["switched_at"]) == ("plausible", "22:00"), ep
+
+
+# ── F4 of read 15: a sidecar that stops AFTER its first row (two polls) ─────────────────────────────
+
+
+def _polar(rows_ecg, arr, **more):
+    return {"connected": True, "rows_0": rows_ecg, "arrival_rows": arr, **more}
+
+
+def test_canary_fires_when_samples_grow_and_the_sidecar_does_not():
+    import alerts
+
+    got = alerts.arrival_canary({}, {"Polar H10": _polar(1500, 40)}, {"Polar H10": (1000, 40)})
+    assert got == ["Polar H10 — writing samples but the arrival sidecar stopped at 40 rows"], got
+
+
+def test_canary_fires_on_one_more_sample_row():
+    import alerts
+
+    got = alerts.arrival_canary({}, {"Polar H10": _polar(1001, 40)}, {"Polar H10": (1000, 40)})
+    assert len(got) == 1 and "stopped at 40 rows" in got[0], got
+
+
+def test_canary_is_silent_when_the_sidecar_grows_with_the_samples():
+    import alerts
+
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(1500, 41)}, {"Polar H10": (1000, 40)}) == []
+
+
+def test_canary_is_silent_when_the_samples_do_not_grow():
+    import alerts
+
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(1000, 40)}, {"Polar H10": (1000, 40)}) == []
+
+
+def test_canary_reads_a_lower_count_as_a_new_session():
+    import alerts
+
+    prev = {"Polar H10": (1000, 40)}
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(200, 40)}, prev) == []
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(1500, 3)}, prev) == []
+
+
+def test_canary_needs_the_poll_before_for_the_second_test():
+    import alerts
+
+    live = {"Polar H10": _polar(1500, 40)}
+    assert alerts.arrival_canary({}, live) == []
+    assert alerts.arrival_canary({}, live, {}) == []
+    assert alerts.arrival_canary({}, live, {"Other": (1000, 40)}) == []
+    assert alerts.arrival_canary({}, live, {"Polar H10": (None, 40)}) == []
+    assert alerts.arrival_canary({}, live, {"Polar H10": (1000, None)}) == []
+    assert alerts.arrival_canary({}, {"Polar H10": _polar(1500, None)}, {"Polar H10": (1000, 40)}) == []
+    assert alerts.arrival_canary({}, {"COOSPO": {"connected": True}}, {"COOSPO": (1000, 40)}) == []
+
+
+def test_canary_gives_one_message_for_a_sidecar_with_no_rows_at_two_polls():
+    import alerts
+
+    got = alerts.arrival_canary({}, {"Polar H10": _polar(1500, 0)}, {"Polar H10": (1000, 0)})
+    assert got == ["Polar H10 — writing samples but the arrival sidecar has no rows"], got
+
+
+def test_canary_keeps_scanning_after_a_device_with_no_poll_before():
+    import alerts
+
+    live = {"Ring": {"connected": True, "rows": 9, "arrival_rows": 9}, "Polar H10": _polar(1500, 40)}
+    got = alerts.arrival_canary({}, live, {"Polar H10": (1000, 40)})
+    assert len(got) == 1 and got[0].startswith("Polar H10"), got
+
+
+def test_canary_reads_the_stream_rows_of_a_polar_device():
+    """A Polar status holds `rows_<measurement number>` and no `rows`, so the first test read no samples."""
+    import alerts
+
+    got = alerts.arrival_canary({}, {"Polar H10": _polar(500, 0, rows_2=10)})
+    assert got == ["Polar H10 — writing samples but the arrival sidecar has no rows"], got
+
+
+def test_sample_rows_adds_the_sample_counts_only():
+    import alerts
+
+    st = {"rows": 5, "rows_0": 2, "rows_lost": 9, "arrival_rows": 7, "rows_x": 4, "rows_1": True, "rows_2": -1, 3: 1}
+    assert alerts.sample_rows(st) == 7
+    assert alerts.sample_rows({"rows_lost": 9, "arrival_rows": 7}) is None
+    assert alerts.sample_rows({"rows": 0}) == 0
+    assert alerts.sample_rows({"rows": 2.0, "rows_": 4}) is None
+
+
+def test_arrival_snapshot_holds_the_connected_devices_only():
+    import alerts
+
+    live = {
+        "Polar H10": _polar(1500, 40, rows_2=10),
+        "Ring": {"connected": True, "rows": 9, "arrival_rows": True},
+        "Down": {"connected": False, "rows": 4, "arrival_rows": 4},
+        "Unknown": None,
+        "Bad": "connected",
+    }
+    assert alerts.arrival_snapshot(live) == {"Polar H10": (1510, 40), "Ring": (9, None)}
+    assert alerts.arrival_snapshot(None) == {}

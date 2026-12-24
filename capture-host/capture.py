@@ -12468,6 +12468,7 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
     first_seen: dict[str, float] = {}  # night → monotonic ts we first saw it with data
     frozen_alerted: set[str] = set()  # night:device — one warning per frozen sensor per night
     canary_alerted: set[str] = set()  # night:message — one warning per dead sidecar per night
+    canary_prev: dict[str, tuple[int | None, int | None]] = {}  # the row counts of the poll before
     # The digest day and the gap-alerted nights come back from disk, so a restart sends neither again
     # (`alerts.QC_LATCH_NAME` holds the measurement).
     latch_path = os.path.join(captures, alerts.QC_LATCH_NAME)
@@ -12649,7 +12650,10 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
             # box: 355 with a sidecar, ZERO that would fire. The 812 sessions without a sidecar at all
             # are entirely pre-2026-08-11, when the feature did not exist — every session on or after
             # that date has one, so the abstention is historical and not a live blind spot.
-            for _msg in alerts.arrival_canary(summ, STATUS.get("devices") or {}):
+            _live = STATUS.get("devices") or {}
+            _canary = alerts.arrival_canary(summ, _live, canary_prev)
+            canary_prev = alerts.arrival_snapshot(_live)
+            for _msg in _canary:
                 _ckey = f"{n}:{_msg}"
                 if _ckey in canary_alerted:
                     continue
