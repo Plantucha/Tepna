@@ -4,25 +4,38 @@
 /* ════════════════════════════════════════════════════════════════════════════════════════════════
    tools/vrtet-run.mjs — the run program of study 6 (Vrtet), in a separate file
        node tools/vrtet-run.mjs --selftest                 # made-up files only; opens no recording
-       node tools/vrtet-run.mjs tune --archive DIR --run DIR --ecg-label LABEL
-       node tools/vrtet-run.mjs test --archive DIR --run DIR --ecg-label LABEL
-   The pre-statement is `pre-statements/2026-12-24-vrtet-motion-vote-and-position.md` (stamped). The
-   scoring is `tools/vrtet-score.mjs`, and this file changes none of its lines (board #22161).
+       node tools/vrtet-run.mjs tune --archive DIR --run DIR --note NOTE1 --ecg-label LABEL [--pre FILE]
+       node tools/vrtet-run.mjs test --archive DIR --run DIR --note NOTE1 --ecg-label LABEL [--pre FILE]
+   The pre-statement is the stamped copy at `PRE_STATEMENT`; `--pre` names another copy, and its
+   SHA-256 must still be `PRE_STATEMENT_SHA256` (Tern #22423, item 4). Note-1 is the stamped text that
+   names the hash of each file in `HASHED` (lines `sha256 <path> <hex>`) and the ECG label (a line
+   `ecg-label: <label>`). The scoring is `tools/vrtet-score.mjs`, and this file changes none of its
+   lines (board #22161).
 
    THE ORDER OF ONE RUN. Each step stops the run when it does not pass, and a later step does not run.
-     1 · The GO file of the part (`GO-tune` or `GO-test` in the run folder). Its first line must be
-         `GO <part> <SHA-256 of the pre-statement>`. The coordinator writes it, never this tool.
-     2 · The stamp verify of the pre-statement (`tools/pre-statement-stamp.mjs verify --json`, which
-         sends nothing over the network). A status that is not PASS stops the run.
-     3 · The names of the archive. The tool lists them and opens no file.
-     4 · The split of the 93 names (`splitCovisleep`) and the pairs. Each recording of the part pairs
-         with its hypnogram by the person in the file name. A recording with no pair or with two pairs
-         is refused and counted, and no file of it opens.
-     5 · The mark. The tool writes `<part>.mark.json` BEFORE the first hypnogram opens, with the time,
-         the SHA-256 of each tool and the list of pairs. The test part has one mark: when it exists,
-         the run stops (one read of the test part). A tuning run takes the next free number.
-     6 · The read, one recording at a time. For each: the facts of the reader, its `otherTexts`, the
+   Steps 1 to 6 open no recording and no hypnogram, and write nothing.
+     1 · The pre-statement must have the pinned SHA-256.
+     2 · The GO file of the part (`GO-tune` or `GO-test` in the run folder). Its first line must be
+         `GO <part> <SHA-256 of the pre-statement> <SHA-256 of note-1>`. The coordinator writes it,
+         never this tool.
+     3 · The stamp verify of the pre-statement and of note-1 (`tools/pre-statement-stamp.mjs verify
+         --json`, which sends nothing over the network). A status that is not PASS stops the run.
+     4 · The hash of each file in `HASHED` must be the hash that note-1 gives: the three tools, the
+         build core, the files of the vote, the ECGDex files of the road and the weights. The ECG label
+         must be given, and must be the label of note-1.
+     5 · The names of the archive (the tool lists them and opens no file), the split of the 93 names
+         (`splitCovisleep`) and the pairs. Each recording of the part pairs with its hypnogram by the
+         person in the file name. A recording with no pair or with two pairs is refused and counted,
+         and no file of it opens.
+     6 · The two realms load. An error here stops the run before the mark, so the read is not spent.
+     7 · The mark. The tool writes `<part>.mark.json` BEFORE the first hypnogram opens, with the time,
+         both text hashes, the hash of each file in `HASHED`, the label and the pairs. The test part has
+         one mark: when it exists, the run stops (one read of the test part). A tuning run takes the
+         next free number.
+     8 · The read, one recording at a time. For each: the facts of the reader, its `otherTexts`, the
          vote of question 1, the road from the ECG to the heartbeat stage, and the row of question 2.
+         An error in one recording refuses that recording with its own reason, and the run goes on.
+         Each row goes to `<part>.rows.jsonl` beside the mark at once, so a stop keeps the rows read.
    DualSleep is NOT_RUN (board #22158): the set has no time column, so its rows have no time, and the
    reader refuses every file of it. The tool opens no file of that set.
 
@@ -52,7 +65,7 @@
    ════════════════════════════════════════════════════════════════════════════════════════════════ */
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
@@ -63,22 +76,69 @@ import { hypFrom, personOfCovisleep, psgFrom, readCovisleepRecording, splitCovis
 import { labelsFor, madeUpNight, makeRealm, scoreQ1, scoreQ2, stageKappa, tableOf, verdictObject, verdictSample, voteNight, wakeShare } from './vrtet-score.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const PRE_STATEMENT = 'pre-statements/2026-12-24-vrtet-motion-vote-and-position.md';
+export const PRE_STATEMENT = '/srv/scratch/rook-research/pre-statements/2026-12-24-vrtet-motion-vote-and-position.md';
+export const PRE_STATEMENT_SHA256 = '4e5c918f62fc0dc2c1d44b8a9ac04738788cf03913a76223e6afd2ba01a1d0bc';
 export const PARTS = Object.freeze(['tune', 'test']);
 export const TOOLS = Object.freeze(['tools/vrtet-score.mjs', 'tools/vrtet-reader.mjs', 'tools/vrtet-run.mjs']);
+/* The files that `makeRealm` of the score tool loads for the vote. */
+export const VOTE_FILES = Object.freeze(['clock.js', 'kernel-constants.js', 'ecgdex-dsp.js', 'motiondex-dsp.js']);
+/* The files of the ECG realm, in load order, as `tools/regen-ecgdex-goldens.mjs` loads them. */
+export const ECG_FILES = Object.freeze([
+  'kernel-constants.js',
+  'clock.js',
+  'sq-table.js',
+  'signal-frame.js',
+  'dex-export.js',
+  'metric-registry.js',
+  'ecgdex-registry.js',
+  'ecgdex-dsp.js',
+  'ecgdex-morph.js',
+  'ecgdex-stage-features.js'
+]);
+export const ECG_STAGER = 'ecgdex-stager.js';
+export const ECG_WEIGHTS = 'ecg-klimbat-feature-net-v0.4.0-f16.json';
+/* Each file whose bytes decide a row. Note-1 gives the hash of each, and the run compares them
+   before the mark (Tern #22423, items 1 and 5). */
+export const HASHED = Object.freeze([...new Set([...TOOLS, 'tools/build-core.js', ...VOTE_FILES, ...ECG_FILES, ECG_STAGER, ECG_WEIGHTS])]);
 export const DUALSLEEP = Object.freeze({
   status: 'NOT_RUN',
   reason: 'DualSleep has no time column, so its rows have no time and no grid; the reader refuses each file of it, and the tool opens none (board #22158)'
 });
 export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+export const hashesOf = (files, root = ROOT) => Object.fromEntries(files.map((f) => [f, sha256(readFileSync(join(root, f)))]));
+
+/* ── note-1: the hash of each file and the ECG label ───────────────────────────────────────── */
+const NOTE_HASH = /\bsha256\s+`?([^\s`]+)`?\s+`?([0-9a-f]{64})\b/;
+const NOTE_LABEL = /^\s*[-*]?\s*ecg-label:\s*`?([^`\r\n]+?)`?\s*$/m;
+export function readNote(text) {
+  const hashes = {};
+  const clash = [];
+  for (const line of String(text).split(/\r?\n/)) {
+    const m = NOTE_HASH.exec(line);
+    if (!m) continue;
+    if (hashes[m[1]] != null && hashes[m[1]] !== m[2]) clash.push(m[1]);
+    hashes[m[1]] = m[2];
+  }
+  const l = NOTE_LABEL.exec(String(text));
+  return { hashes, clash, label: l ? l[1].trim() : null };
+}
+export function compareHashes(note, actual) {
+  const bad = [];
+  for (const [f, h] of Object.entries(actual)) {
+    if (note.hashes[f] == null) bad.push(`${f}: note-1 gives no hash`);
+    else if (note.hashes[f] !== h) bad.push(`${f}: note-1 gives ${note.hashes[f].slice(0, 12)}…, and the file is ${h.slice(0, 12)}…`);
+  }
+  for (const f of note.clash) bad.push(`${f}: note-1 gives two hashes`);
+  return bad;
+}
 
 /* ── 1 · the GO file ────────────────────────────────────────────────────────────────────────── */
-export function checkGo(runDir, part, preSha, read = readFileSync, exists = existsSync) {
+export function checkGo(runDir, part, preSha, noteSha, read = readFileSync, exists = existsSync) {
   if (!PARTS.includes(part)) return { ok: false, reason: `the part "${part}" is not tune or test` };
   const f = join(runDir, `GO-${part}`);
   if (!exists(f)) return { ok: false, reason: `no GO file for the part ${part} (${f})` };
   const first = String(read(f, 'utf8')).split(/\r?\n/)[0].trim();
-  const want = `GO ${part} ${preSha}`;
+  const want = `GO ${part} ${preSha} ${noteSha}`;
   if (first !== want) return { ok: false, reason: `the GO file says "${first}", not "${want}"` };
   return { ok: true, reason: null };
 }
@@ -153,7 +213,7 @@ let ecgRealm = null;
 export async function makeEcgRealm(root = ROOT) {
   if (ecgRealm) return ecgRealm;
   const DexBuild = createRequire(join(root, 'tools/x.mjs'))('./build-core.js');
-  const { makeStageNight } = await import(pathToFileURL(join(root, 'ecgdex-stager.js')).href);
+  const { makeStageNight } = await import(pathToFileURL(join(root, ECG_STAGER)).href);
   const noop = () => {};
   const el = () => ({ style: {}, dataset: {}, classList: { add: noop, remove: noop, toggle: noop }, setAttribute: noop, appendChild: noop, addEventListener: noop });
   const store = new Map();
@@ -180,20 +240,8 @@ export async function makeEcgRealm(root = ROOT) {
   sb.globalThis = sb;
   const ctx = vm.createContext(sb);
   ctx.__DEX_NAMESPACED__ = true;
-  for (const f of [
-    'kernel-constants.js',
-    'clock.js',
-    'sq-table.js',
-    'signal-frame.js',
-    'dex-export.js',
-    'metric-registry.js',
-    'ecgdex-registry.js',
-    'ecgdex-dsp.js',
-    'ecgdex-morph.js',
-    'ecgdex-stage-features.js'
-  ])
-    vm.runInContext(DexBuild.classicify(readFileSync(join(root, f), 'utf8')), ctx, { filename: f });
-  ctx.ECGDexStager = { stageNight: makeStageNight(JSON.parse(readFileSync(join(root, 'ecg-klimbat-feature-net-v0.4.0-f16.json'), 'utf8'))) };
+  for (const f of ECG_FILES) vm.runInContext(DexBuild.classicify(readFileSync(join(root, f), 'utf8')), ctx, { filename: f });
+  ctx.ECGDexStager = { stageNight: makeStageNight(JSON.parse(readFileSync(join(root, ECG_WEIGHTS), 'utf8'))) };
   if (!ctx.ECGDSP || typeof ctx.ECGDSP.parseECGLines !== 'function' || typeof ctx.ECGDSP.analyze !== 'function') throw new Error('vrtet-run: ECGDSP did not load');
   ecgRealm = ctx;
   return ctx;
@@ -242,6 +290,7 @@ export function heartbeatStages(realm, ecg, t0Ms, durSec) {
   if (!st.length) return none(`the node gave no stage: ${(r && r.stagesReason) || 'no reason given'}`, { fsParsed: rec.fs });
   const nEp = Math.floor(durSec / 300);
   const stages = st.filter((s) => Number.isFinite(s.tMin) && s.tMin % 5 === 0 && s.tMin / 5 < nEp).map((s) => ({ tMin: s.tMin, stage: s.stage }));
+  if (!stages.length) return none(`the node gave ${st.length} stages, and none of them lies on the grid of the ${nEp} label epochs`, { fsParsed: rec.fs, lateSec, nodeStages: st.length });
   return { stages, reason: null, fsStated: ecg.fs, fsParsed: rec.fs, lateSec, nodeStages: st.length };
 }
 
@@ -261,20 +310,54 @@ export function scoreRecording(voteRealm, ecgCtx, rec) {
 }
 
 /* ── one run ────────────────────────────────────────────────────────────────────────────────── */
+const rowOut = (r) => ({
+  q1: r.q1,
+  q2: r.q2,
+  road: r.road && { epochs: r.road.stages ? r.road.stages.length : null, reason: r.road.reason, fsParsed: r.road.fsParsed ?? null, lateSec: r.road.lateSec ?? null },
+  facts: r.facts ?? null
+});
 export async function run(
   part,
-  { archive, runDir, ecgLabel = null, preStatement = join(ROOT, PRE_STATEMENT), verify = verifyStamp, readFile = readFileSync, log = console.log, ecgCtx = undefined } = {}
+  {
+    archive,
+    runDir,
+    note = null,
+    ecgLabel = null,
+    preStatement = PRE_STATEMENT,
+    preShaPin = PRE_STATEMENT_SHA256,
+    verify = verifyStamp,
+    readFile = readFileSync,
+    log = console.log,
+    ecgCtx = undefined,
+    hashes = null
+  } = {}
 ) {
   const stop = (step, reason) => {
     log(`STOP at ${step}: ${reason}`);
     return { stopped: step, reason };
   };
-  if (!runDir || !archive) return stop('arguments', 'both --archive and --run are required');
+  if (!runDir || !archive || !note) return stop('arguments', '--archive, --run and --note are required');
+  if (!existsSync(preStatement)) return stop('pre-statement', `no file at ${preStatement}`);
   const preSha = sha256(readFileSync(preStatement));
-  const go = checkGo(runDir, part, preSha);
+  if (preSha !== preShaPin) return stop('pre-statement', `${preStatement} has SHA-256 ${preSha}, not the pinned ${preShaPin}`);
+  if (!existsSync(note)) return stop('note-1', `no file at ${note}`);
+  const noteBuf = readFileSync(note);
+  const noteSha = sha256(noteBuf);
+  const go = checkGo(runDir, part, preSha, noteSha);
   if (!go.ok) return stop('GO', go.reason);
-  const stamp = verify(preStatement);
-  if (!stamp || stamp.status !== 'PASS') return stop('stamp', `the stamp verify gave ${stamp && stamp.status}${stamp && stamp.reason ? `: ${stamp.reason}` : ''}`);
+  for (const [what, file] of [
+    ['pre-statement', preStatement],
+    ['note-1', note]
+  ]) {
+    const st = verify(file);
+    if (!st || st.status !== 'PASS') return stop('stamp', `the stamp verify of the ${what} gave ${st && st.status}${st && st.reason ? `: ${st.reason}` : ''}`);
+  }
+  const noteRead = readNote(noteBuf.toString('utf8'));
+  const actual = hashes || hashesOf(HASHED);
+  const bad = compareHashes(noteRead, actual);
+  if (bad.length) return stop('hashes', bad.join('; '));
+  if (!ecgLabel) return stop('label', 'no --ecg-label: question 2 needs the ECG, and note-1 gives its label');
+  if (noteRead.label !== ecgLabel) return stop('label', `--ecg-label is "${ecgLabel}", and note-1 gives ${noteRead.label == null ? 'no label' : `"${noteRead.label}"`}`);
   const names = listNames(archive);
   const pairing = pairByName(names);
   const split = splitCovisleep(pairing.psg);
@@ -282,30 +365,65 @@ export async function run(
   const inPart = new Set(part === 'tune' ? split.tuning : split.test);
   const pairs = pairing.pairs.filter((p) => inPart.has(basename(p.psg)));
   const refusedPairs = pairing.refused.filter((p) => inPart.has(basename(p.psg)));
-  const tools = Object.fromEntries(TOOLS.map((t) => [t, sha256(readFileSync(join(ROOT, t)))]));
+  let voteRealm;
+  let ctx;
+  try {
+    voteRealm = makeRealm();
+    ctx = ecgCtx === undefined ? await makeEcgRealm() : typeof ecgCtx === 'function' ? await ecgCtx() : ecgCtx;
+  } catch (e) {
+    return stop('realm', `a realm did not load: ${(e && e.message) || e}`);
+  }
   log(`part ${part}: ${inPart.size} recordings, ${pairs.length} pairs, ${refusedPairs.length} refused before any open`);
-  for (const t of TOOLS) log(`  sha256 ${t} ${tools[t]}`);
+  log(`  sha256 pre-statement ${preSha}`);
+  log(`  sha256 note-1 ${noteSha}`);
+  for (const t of HASHED) log(`  sha256 ${t} ${actual[t]}`);
   for (const r of refusedPairs) log(`  refused ${r.psg}: ${r.reason}`);
   log(`DualSleep: ${DUALSLEEP.status} — ${DUALSLEEP.reason}`);
-  const mark = writeMark(runDir, part, { part, at: new Date().toISOString(), preStatementSha256: preSha, stamp: stamp.status, tools, pairs, refusedPairs });
+  const mark = writeMark(runDir, part, {
+    part,
+    at: new Date().toISOString(),
+    preStatementSha256: preSha,
+    note1Sha256: noteSha,
+    stamp: 'PASS',
+    ecgLabel,
+    hashes: actual,
+    pairs,
+    refusedPairs
+  });
   if (!mark.ok) return stop('mark', mark.reason);
   log(`mark ${mark.file}`);
-  const voteRealm = makeRealm();
-  const ctx = ecgCtx === undefined ? (ecgLabel ? await makeEcgRealm() : null) : ecgCtx;
-  const rows = refusedPairs.map((r) => ({ q1: { id: basename(r.psg), refused: r.reason, table: null }, q2: { id: basename(r.psg), refused: r.reason }, road: null }));
+  const rowsFile = mark.file.replace(/\.mark(\.\d+)?\.json$/, '.rows$1.jsonl');
+  writeFileSync(rowsFile, '', { flag: 'wx' });
+  const keep = (r) => appendFileSync(rowsFile, `${JSON.stringify(rowOut(r))}\n`);
+  const rows = [];
+  for (const r of refusedPairs) {
+    const row = { q1: { id: basename(r.psg), refused: r.reason, table: null }, q2: { id: basename(r.psg), refused: r.reason }, road: null };
+    rows.push(row);
+    keep(row);
+  }
   for (const p of pairs) {
-    const rec = readCovisleepRecording(basename(p.psg), readFile(join(archive, p.psg)), readFile(join(archive, p.hyp)), { ecgLabel });
-    rec.name = basename(p.psg);
-    const f = rec.facts || {};
-    log(
-      `  ${rec.name} ← ${p.hyp}: ${rec.refused ? `refused: ${rec.refused}` : `clock ${f.clock}, start from ${f.startFrom}, empty slots ${f.emptySlots}, first row to first label ${f.firstRowToFirstLabelSec} s, span share with rows ${f.spanShareWithRows}`}`
-    );
-    log(`    otherTexts ${JSON.stringify(f.otherTexts || {})}`);
-    const s = scoreRecording(voteRealm, ctx, rec);
-    log(
-      `    vote ${s.q1.refused ? `refused: ${s.q1.refused}` : `rate ${s.q1.rate}`} · stage ${s.road ? (s.road.stages ? `${s.road.stages.length} epochs, kappa ${s.q2.stageKappa}` : `none: ${s.road.reason}`) : 'none'}`
-    );
+    const id = basename(p.psg);
+    let s;
+    try {
+      const rec = readCovisleepRecording(id, readFile(join(archive, p.psg)), readFile(join(archive, p.hyp)), { ecgLabel });
+      rec.name = id;
+      const f = rec.facts || {};
+      log(
+        `  ${id} ← ${p.hyp}: ${rec.refused ? `refused: ${rec.refused}` : `clock ${f.clock}, start from ${f.startFrom}, empty slots ${f.emptySlots}, first row to first label ${f.firstRowToFirstLabelSec} s, span share with rows ${f.spanShareWithRows}`}`
+      );
+      log(`    otherTexts ${JSON.stringify(f.otherTexts || {})}`);
+      s = scoreRecording(voteRealm, ctx, rec);
+      s.facts = rec.facts || null;
+      log(
+        `    vote ${s.q1.refused ? `refused: ${s.q1.refused}` : `rate ${s.q1.rate}`} · stage ${s.road ? (s.road.stages ? `${s.road.stages.length} epochs, kappa ${s.q2.stageKappa}` : `none: ${s.road.reason}`) : 'none'}`
+      );
+    } catch (e) {
+      const why = `the read threw: ${(e && e.message) || e}`;
+      s = { q1: { id, refused: why, table: null, cause: null }, q2: { id, refused: why }, road: null };
+      log(`  ${id}: refused: ${why}`);
+    }
     rows.push(s);
+    keep(s);
   }
   const q1 = scoreQ1(
     rows.map((r) => r.q1),
@@ -325,7 +443,7 @@ export async function run(
     writeFileSync(join(runDir, 'test.verdict.json'), `${JSON.stringify(verdict, null, 2)}\n`, { flag: 'wx' });
     log(JSON.stringify(verdict));
   }
-  return { stopped: null, part, mark: mark.file, rows, q1, q2, verdict, dualsleep: DUALSLEEP };
+  return { stopped: null, part, mark: mark.file, rowsFile, rows, q1, q2, verdict, dualsleep: DUALSLEEP };
 }
 
 /* ── selftest: made-up files only ───────────────────────────────────────────────────────────── */
@@ -368,12 +486,21 @@ export async function selftest() {
     /* GO */
     const runDir = join(tmp, 'run');
     mkdirSync(runDir);
-    ok('GO · no GO file stops', !checkGo(runDir, 'tune', 'abc').ok);
-    writeFileSync(join(runDir, 'GO-tune'), 'GO tune abc\n');
-    ok('GO · the GO of tune opens tune', checkGo(runDir, 'tune', 'abc').ok);
-    ok('GO · the GO of tune does not open test', !checkGo(runDir, 'test', 'abc').ok);
-    ok('GO · a GO for another pre-statement stops', /not "GO tune def"/.test(checkGo(runDir, 'tune', 'def').reason || ''));
-    ok('GO · a part that is not tune or test stops', !checkGo(runDir, 'all', 'abc').ok);
+    ok('GO · no GO file stops', !checkGo(runDir, 'tune', 'abc', 'n1').ok);
+    writeFileSync(join(runDir, 'GO-tune'), 'GO tune abc n1\n');
+    ok('GO · the GO of tune opens tune', checkGo(runDir, 'tune', 'abc', 'n1').ok);
+    ok('GO · the GO of tune does not open test', !checkGo(runDir, 'test', 'abc', 'n1').ok);
+    ok('GO · a GO for another pre-statement stops', /not "GO tune def n1"/.test(checkGo(runDir, 'tune', 'def', 'n1').reason || ''));
+    ok('GO · a GO for another note-1 stops', /not "GO tune abc n2"/.test(checkGo(runDir, 'tune', 'abc', 'n2').reason || ''));
+    ok('GO · a part that is not tune or test stops', !checkGo(runDir, 'all', 'abc', 'n1').ok);
+
+    /* note-1 */
+    const h = 'a'.repeat(64);
+    const nr = readNote(`- sha256 \`a.js\` \`${h}\`\n- ecg-label: \`ECG Fp1\`\n`);
+    ok('note · a hash line and the label are read', nr.hashes['a.js'] === h && nr.label === 'ECG Fp1', JSON.stringify(nr));
+    ok('note · a file that note-1 does not name stops', /b\.js: note-1 gives no hash/.test(compareHashes(nr, { 'a.js': h, 'b.js': h }).join(';')));
+    ok('note · a file whose hash differs stops', /a\.js: note-1 gives aaaaaaaaaaaa…/.test(compareHashes(nr, { 'a.js': 'b'.repeat(64) }).join(';')));
+    ok('note · two hashes for one file stop', /two hashes/.test(compareHashes(readNote(`sha256 a.js ${h}\nsha256 a.js ${'c'.repeat(64)}`), {}).join(';')));
 
     /* the mark */
     const m1 = writeMark(runDir, 'test', { a: 1 });
@@ -406,6 +533,10 @@ export async function selftest() {
     const preStatement = join(tmp, 'pre.md');
     writeFileSync(preStatement, 'a made-up pre-statement\n');
     const preSha = sha256(readFileSync(preStatement));
+    const actual = hashesOf(HASHED);
+    const note = join(tmp, 'note-1.md');
+    writeFileSync(note, `# made-up note-1\n\n${HASHED.map((f) => `- sha256 \`${f}\` \`${actual[f]}\``).join('\n')}\n- ecg-label: ECG\n`);
+    const noteSha = sha256(readFileSync(note));
     const runB = join(tmp, 'runB');
     mkdirSync(runB);
     const opened = [];
@@ -415,24 +546,56 @@ export async function selftest() {
     };
     const quiet = [];
     const log = (s) => quiet.push(s);
-    let verified = 0;
-    const pass = () => {
-      verified++;
+    const verified = [];
+    const pass = (f) => {
+      verified.push(basename(f));
       return { status: 'PASS' };
     };
-    const r0 = await run('tune', { archive: arch, runDir: runB, preStatement, verify: pass, readFile: spyRead, log, ecgCtx: null });
-    ok('order · no GO: the run stops before the stamp verify and before any open', r0.stopped === 'GO' && verified === 0 && opened.length === 0);
+    const base0 = { archive: arch, runDir: runB, note, preStatement, preShaPin: preSha, verify: pass, readFile: spyRead, log, ecgLabel: 'ECG', ecgCtx: null };
+    const noMark = () => !existsSync(join(runB, 'tune.mark.json')) && !existsSync(join(runB, 'test.mark.json'));
+    const r0 = await run('tune', base0);
+    ok('order · no GO: the run stops before the stamp verify and before any open', r0.stopped === 'GO' && verified.length === 0 && opened.length === 0);
     writeFileSync(join(runB, 'GO-tune'), `GO tune ${preSha}\n`);
-    const r1 = await run('tune', { archive: arch, runDir: runB, preStatement, verify: () => ({ status: 'UNKNOWN', reason: 'a .tsr that does not parse' }), readFile: spyRead, log, ecgCtx: null });
-    ok('order · a stamp verify that is not PASS stops the run, and no file opens and no mark is written', r1.stopped === 'stamp' && opened.length === 0 && !existsSync(join(runB, 'tune.mark.json')));
-    const r2 = await run('test', { archive: arch, runDir: runB, preStatement, verify: pass, readFile: spyRead, log, ecgCtx: null });
+    const r0b = await run('tune', base0);
+    ok('order · a GO line without the hash of note-1 stops', r0b.stopped === 'GO' && verified.length === 0);
+    writeFileSync(join(runB, 'GO-tune'), `GO tune ${preSha} ${noteSha}\n`);
+    const rp = await run('tune', { ...base0, preShaPin: 'f'.repeat(64) });
+    ok('order · a pre-statement without the pinned hash stops before the GO', rp.stopped === 'pre-statement' && verified.length === 0 && opened.length === 0);
+    ok('pin · the pinned hash is the hash of the stamped copy (Tern #22423)', PRE_STATEMENT_SHA256 === '4e5c918f62fc0dc2c1d44b8a9ac04738788cf03913a76223e6afd2ba01a1d0bc');
+    const r1 = await run('tune', { ...base0, verify: (f) => (f === note ? { status: 'UNKNOWN', reason: 'a .tsr that does not parse' } : pass(f)) });
+    ok(
+      'order · a stamp verify of note-1 that is not PASS stops the run, and no file opens and no mark is written',
+      r1.stopped === 'stamp' && /of the note-1 gave UNKNOWN/.test(r1.reason) && opened.length === 0 && noMark(),
+      r1.reason
+    );
+    const r1b = await run('tune', { ...base0, verify: () => ({ status: 'FAIL' }) });
+    ok('order · a stamp verify of the pre-statement that is not PASS stops the run', r1b.stopped === 'stamp' && /pre-statement gave FAIL/.test(r1b.reason));
+    verified.length = 0;
+    const rh = await run('tune', { ...base0, hashes: { ...actual, 'ecgdex-dsp.js': '0'.repeat(64) } });
+    ok(
+      'order · a file whose hash is not the hash of note-1 stops before the mark',
+      rh.stopped === 'hashes' && /ecgdex-dsp\.js: note-1 gives/.test(rh.reason) && verified.join() === 'pre.md,note-1.md' && opened.length === 0 && noMark(),
+      rh.reason
+    );
+    const rl = await run('tune', { ...base0, ecgLabel: null });
+    ok('order · no --ecg-label stops before the mark', rl.stopped === 'label' && /no --ecg-label/.test(rl.reason) && opened.length === 0 && noMark());
+    const rl2 = await run('tune', { ...base0, ecgLabel: 'EKG' });
+    ok('order · a label that is not the label of note-1 stops before the mark', rl2.stopped === 'label' && /"ECG"/.test(rl2.reason) && noMark());
+    const rr = await run('tune', {
+      ...base0,
+      ecgCtx: () => {
+        throw new Error('made-up load error');
+      }
+    });
+    ok('order · a realm that does not load stops before the mark', rr.stopped === 'realm' && /made-up load error/.test(rr.reason) && opened.length === 0 && noMark());
+    const r2 = await run('test', base0);
     ok('order · the GO of tune does not run the test part', r2.stopped === 'GO' && opened.length === 0);
 
     /* the road, on the one made-up recording that opens */
     const ctx = await makeEcgRealm();
     const lines = [];
-    const r3 = await run('tune', { archive: arch, runDir: runB, preStatement, verify: pass, readFile: spyRead, log: (s) => lines.push(s), ecgLabel: 'ECG', ecgCtx: ctx });
-    ok('run · the tuning run ends and scores', r3.stopped === null && r3.rows.length === 19, `${r3.stopped} ${r3.rows && r3.rows.length}`);
+    const r3 = await run('tune', { ...base0, log: (s) => lines.push(s), ecgCtx: ctx });
+    ok('run · the tuning run ends and scores', r3.stopped === null && r3.rows.length === 19, `${r3.stopped} ${r3.reason || ''} ${r3.rows && r3.rows.length}`);
     ok('order · the mark is on disk before the first hypnogram opens', opened.length > 0 && opened.every((o) => o.markThere), JSON.stringify(opened.slice(0, 2)));
     ok(
       'order · only files of the tuning part open',
@@ -444,9 +607,11 @@ export async function selftest() {
     );
     ok('print · otherTexts is printed for each recording that opens', lines.filter((l) => /^\s+otherTexts /.test(l)).length === 18, String(lines.filter((l) => /otherTexts/.test(l)).length));
     ok(
-      'print · each tool hash is printed',
-      TOOLS.every((t) => lines.some((l) => l.includes(`sha256 ${t} `)))
+      'print · the hash of each file in HASHED is printed, and the mark holds them',
+      HASHED.every((t) => lines.some((l) => l.includes(`sha256 ${t} ${actual[t]}`))) && JSON.parse(readFileSync(r3.mark, 'utf8')).hashes['ecgdex-dsp.js'] === actual['ecgdex-dsp.js']
     );
+    const rowLines = readFileSync(r3.rowsFile, 'utf8').trim().split('\n');
+    ok('rows · each row of the tuning run is on disk', rowLines.length === 19 && rowLines.some((l) => JSON.parse(l).road?.epochs === 24), `${rowLines.length}`);
     ok(
       'DualSleep · NOT_RUN, with its reason, and no file of it opens',
       r3.dualsleep.status === 'NOT_RUN' && lines.some((l) => /^DualSleep: NOT_RUN/.test(l)) && !opened.some((o) => /\.csv$/i.test(o.f))
@@ -468,18 +633,32 @@ export async function selftest() {
       one && one.q2.refused == null && Number.isFinite(one.q2.rate) && (one.q2.stageKappa == null || Number.isFinite(one.q2.stageKappa)),
       JSON.stringify(one?.q2)
     );
-    const r4 = await run('tune', { archive: arch, runDir: runB, preStatement, verify: pass, readFile: (f) => readFileSync(f), log: () => {}, ecgCtx: null });
-    ok('mark · a second tuning run writes a second mark', r4.stopped === null && existsSync(join(runB, 'tune.mark.2.json')));
+    const r4 = await run('tune', { ...base0, readFile: (f) => readFileSync(f), log: () => {} });
+    ok('mark · a second tuning run writes a second mark and its own rows', r4.stopped === null && existsSync(join(runB, 'tune.mark.2.json')) && /tune\.rows\.2\.jsonl$/.test(r4.rowsFile));
     ok('verdict · the tuning part writes no verdict', r3.verdict === null && r4.verdict === null && !existsSync(join(runB, 'test.verdict.json')));
-    writeFileSync(join(runB, 'GO-test'), `GO test ${preSha}\n`);
-    const r5 = await run('test', { archive: arch, runDir: runB, preStatement, verify: pass, readFile: () => Buffer.alloc(0), log: () => {}, ecgCtx: null });
+    writeFileSync(join(runB, 'GO-test'), `GO test ${preSha} ${noteSha}\n`);
+    let reads = 0;
+    const failFifth = () => {
+      reads++;
+      if (reads === 5) throw new Error('made-up read error');
+      return Buffer.alloc(0);
+    };
+    const r5 = await run('test', { ...base0, readFile: failFifth, log: () => {} });
     const vd = r5.verdict;
+    ok(
+      'read · an error in one recording refuses it with its own reason, and the run goes on',
+      r5.stopped === null && r5.rows.filter((r) => /the read threw: made-up read error/.test(r.q1.refused || '')).length === 1,
+      r5.reason
+    );
+    ok('rows · each of the 74 rows of the test run is on disk', readFileSync(r5.rowsFile, 'utf8').trim().split('\n').length === 74);
     ok(
       'verdict · the test part writes one tepna.verdict/1 of gate vrtet-score, and counts the 74 recordings',
       vd && vd.schema === 'tepna.verdict/1' && vd.gate === 'vrtet-score' && vd.population.eligible === 74 && existsSync(join(runB, 'test.verdict.json')),
       JSON.stringify(vd && { s: vd.schema, g: vd.gate, p: vd.population })
     );
-    ok('verdict · 74 empty files give no scored recording and NOT_RUN', vd && vd.status === 'NOT_RUN' && vd.population.checked === 0, vd && vd.status);
+    ok('verdict · 74 empty or failed files give no scored recording and NOT_RUN', vd && vd.status === 'NOT_RUN' && vd.population.checked === 0, vd && vd.status);
+    const r6 = await run('test', { ...base0, log: () => {} });
+    ok('mark · a second test run stops at the mark', r6.stopped === 'mark');
 
     /* the road refuses what it cannot carry */
     const rec = readCovisleepRecording(tuneOne, psgBuf, hypBuf, { ecgLabel: 'ECG' });
@@ -494,6 +673,12 @@ export async function selftest() {
     ok('road · an ECG that starts 10 s after the span refuses', late.stages === null && /10\.000 s from the start/.test(late.reason || ''), late.reason);
     const short = heartbeatStages(ctx, { ...rec.ecg, tsMs: rec.ecg.tsMs.subarray(0, 128 * 1800), data: rec.ecg.data.subarray(0, 128 * 1800) }, t0Ms, durSec);
     ok('road · a span too short for the node gives no stage, with the reason of the node', short.stages === null && /the node gave no stage/.test(short.reason || ''), short.reason);
+    const offGrid = heartbeatStages(ctx, rec.ecg, t0Ms, 200);
+    ok(
+      'road · stages of which none lies on the label grid give no stage, with the reason',
+      offGrid.stages === null && /none of them lies on the grid of the 0 label epochs/.test(offGrid.reason || ''),
+      offGrid.reason
+    );
     const holes = Float32Array.from(rec.ecg.data);
     for (let i = 128 * 600; i < 128 * 900; i++) holes[i] = Number.NaN;
     const lineCount = [...polarLines({ ...rec.ecg, data: holes }, 1)].length;
@@ -523,9 +708,9 @@ if (isCliEntry(import.meta.url)) {
     return i >= 0 ? a[i + 1] : null;
   };
   if (!PARTS.includes(part)) {
-    console.error('usage: node tools/vrtet-run.mjs tune|test --archive DIR --run DIR --ecg-label LABEL, or --selftest');
+    console.error('usage: node tools/vrtet-run.mjs tune|test --archive DIR --run DIR --note NOTE1 --ecg-label LABEL [--pre FILE], or --selftest');
     process.exit(2);
   }
-  const out = await run(part, { archive: opt('--archive'), runDir: opt('--run'), ecgLabel: opt('--ecg-label') });
+  const out = await run(part, { archive: opt('--archive'), runDir: opt('--run'), note: opt('--note'), ecgLabel: opt('--ecg-label'), preStatement: opt('--pre') || PRE_STATEMENT });
   process.exit(out.stopped ? 2 : 0);
 }
