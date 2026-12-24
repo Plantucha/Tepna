@@ -2263,7 +2263,7 @@
       min = Math.round(Math.min((v.length * (c.gT[c.N - 1] - c.gT[0])) / (c.N - 1), endMs - startMs) / 60000);
     if (!v.length) return none('no-glucose-in-ecg-span', 0, ecgMin);
     if (min < NIGHT_CV_MIN_MEASURED) return none('glucose-night-too-short', min, ecgMin);
-    const m = mean(v);
+    const m = /** @type {number} */ (mean(v)); // 3 h of cells, never empty
     return { cv: +((std(v, m) / m) * 100).toFixed(1), reason: null, measuredMin: min, spanMin: ecgMin };
   }
 
