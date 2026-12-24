@@ -2,7 +2,7 @@
 bump: patch
 type: fixed
 ---
-A device `night_need_pct` that is not a number from 1 to 100 no longer stops the alert poller. The box uses the figure of the model and names the value in one warning. A boolean is refused.
+A device `night_need_pct` that is not a number from 1 to 100 no longer stops the alert poller. The box uses the figure of the model and names the value in one warning. The box refuses a boolean.
 
 The alert hint on the monitor shows the host and the port.
 
