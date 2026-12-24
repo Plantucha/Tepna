@@ -138389,6 +138389,46 @@
         T.eq('MSX-30 · CONTROL · …and the guard still gives no dose per event', zeroCv.dosePerEv, null);
         T.eq('MSX-30 · CONTROL · cvhrEvents 4 is the denominator', block(fourCv).doseDenominator, 4);
       }
+      /* Tern #23957 (Lark #23953 A1) · the CSV cell and the JSON block divide by the ECG-COVERED desaturations,
+         as the card does. Three pairings and one count at or below chance, each through the CSV and the block. */
+      var apCsv = typeof env.oxyConfirmedApneaCsv === 'function' ? env.oxyConfirmedApneaCsv : W.oxyConfirmedApneaCsv;
+      T.ok('A1 · oxyConfirmedApneaCsv is reachable', typeof apCsv === 'function');
+      if (typeof apCsv === 'function' && typeof block === 'function') {
+        var fz = function (c, d, cov, pct, below) {
+          return { confirmed: c, desN: d, coveredDesats: cov, confPct: pct, belowChance: below, expectedConfirmed: 0.8, pSpurious: 0.21, stageAgg: {}, latencies: [], t: {}, desIdxTimed: 0 };
+        };
+        var A1 = [
+          ['the ECG overlaps no desaturation', fz(0, 12, 0, null, true), '  Confirmed Apnea,not asserted: the paired ECG overlaps none of the desaturations', '0', 0],
+          ['the ECG has no usable window', fz(0, 12, null, null, true), '  Confirmed Apnea,not asserted: the paired ECG has no usable recording window', '', null],
+          ['4 of 12 desaturations covered, 3 confirmed', fz(3, 12, 4, 75, false), '  Confirmed Apnea,3 / 4 (75%)', '4', 4],
+          ['1 of 4 covered desaturations confirmed, at chance', fz(1, 12, 4, 25, true), '  Confirmed Apnea,1 / 4 (25%) at or below chance (expected 0.8; p 0.21): not asserted', '4', 4]
+        ];
+        A1.forEach(function (c) {
+          var L = apCsv(c[1]);
+          T.eq('A1 · CSV · ' + c[0], L[0], c[2]);
+          T.eq('A1 · CSV · ' + c[0] + ' · the covered count has its own line', L[1], '  ECG-Covered Desaturations,' + c[3]);
+          T.eq('A1 · CSV · ' + c[0] + ' · the count of the night has its own line', L[2], '  Desaturations (whole night),12');
+          T.ok(
+            'A1 · CSV · ' + c[0] + ' · each line is two cells',
+            L.every(function (l) {
+              return l.split(',').length === 2;
+            }),
+            L.join(' | ')
+          );
+          var J = block(c[1]).confirmedApnea;
+          T.eq(
+            'A1 · JSON · ' + c[0] + ' · the covered count, and the old keys keep their values',
+            [J.coveredDesaturations, J.desaturations, J.pct, J.confirmed],
+            [c[4], 12, c[1].confPct, c[1].confirmed]
+          );
+        });
+        T.eq('A1 · CSV · a night with no scored desaturation says so', apCsv(fz(0, 0, 0, null, true))[0], '  Confirmed Apnea,no scored desaturations this night');
+        // the producer half: a real pairing whose ECG window starts after the only desaturation
+        var off = G.oxyComputeFusion(nightAt([{ tMs: t0 + 1800000, depth: 6 }]), ecg({ startEpochMs: t0 + 5 * 3600000, durationMin: 60 }, []));
+        T.eq('A1 · a pairing with no overlap computes 0 covered desaturations', [off.desN, off.coveredDesats], [1, 0]);
+        T.eq('A1 · …and its CSV cell gives the reason, not 0 / 1', apCsv(off)[0], '  Confirmed Apnea,not asserted: the paired ECG overlaps none of the desaturations');
+        T.eq('A1 · …and its JSON block states 0 covered', block(off).confirmedApnea.coveredDesaturations, 0);
+      }
     });
 
     group(
