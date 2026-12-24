@@ -114222,10 +114222,11 @@
            the PPG leg's reach the parse as the witness its own rail derivation is compared against, and
            both legs print `validityLine`'s tally, because passing the sidecar is not reporting its
            absence (§∅).
-           The one file left is `geometry-passthrough`, which parses text it generates itself, beside
-           which no box wrote anything — a structural reason, not a deferral, which is why this pin's
-           reason no longer carries OPEN and the count below reads 0. */
-        var TOOLS_PIN = { files: 1, calls: 2, reason: 'research tools: text the tool generates itself, beside which no box wrote a sidecar' };
+           The two files left are `geometry-passthrough` and `vrtet-score` (4 calls in its self-test,
+           over the made-up rows of `synthAccText`). Each parses text it generates itself, beside which no
+           box wrote anything — a structural reason, not a deferral, which is why this pin's reason no
+           longer carries OPEN and the count below reads 0. */
+        var TOOLS_PIN = { files: 2, calls: 6, reason: 'research tools: text the tool generates itself, beside which no box wrote a sidecar' };
 
         function blank(s) {
           return s.replace(/[^\n]/g, '');
@@ -186165,6 +186166,9 @@
           'with the full recording the strong motion before the labels moves the scale, and no wake vote stays',
           'a hypnogram with no start time is refused',
           'absent samples at the start do not move the grid',
+          'stamps with a jitter of 0.1 s are refused: too many rows find a full slot',
+          'a share of rows in a full slot at the limit of 0.01 is not refused',
+          '…and one more such row is refused',
           '10 minutes of absent rows in the middle leave 12,000 empty slots',
           '…and no later epoch moves: 6 wake epochs of 6, no false wake vote, kappa 1',
           'the grid puts each row in the slot of its stamp, and counts the second row of a slot and the rows outside',
@@ -186179,10 +186183,40 @@
           'three known wake blocks: each moving epoch votes wake',
           'quiet wake lowers the sensitivity to 6 of 10',
           'an absent hour gives no vote for its 12 epochs',
-          'a night of noise gets no vote, and the refusal names the absent range',
+          'a night of noise is not refused, and its cause is no-motion-range',
+          '…each of its 36 epochs is covered and has no vote',
+          'a night of noise with 60 minutes absent has 24 covered epochs and 12 with no row',
           'a night with no wake in the reference has no kappa',
+          'a night with no movement range is not scored, and the voted share counts its 36 epochs',
+          'a night at 25.35 Hz with a stated rate of 25 is not refused: the rate comes from the stamps',
+          'a night at 50.71 Hz is not refused: a row within 1 ms of the edge takes the empty next slot',
+          '4 blocks of 10 s give no rate, and 5 blocks give the rate',
+          'the rate of the tool is the rate of the parser of the node on the same rows',
+          '…also with 0.9 s lost in each 5 s, on the clock of the device',
+          'with 0.2 s lost in each 5 s the rate stays 25.35 on the clock of the device, and on host stamps it is lower',
+          'a night with 0.9 s lost in each 5 s is not refused, and its 6 wake epochs stay',
+          'with one row lost in each 100 the rate stays 25.35 on the clock of the device, and on host stamps it is lower',
+          'with a step of 0.2 s back in each 5 s the rate stays 25.35 on the clock of the device',
+          'with a step of 1 s back in each 5 s the rate stays 25.35 on host stamps, and a step of 0.4 s back makes it higher',
+          '…and the parser of the node gives the same rate on the rows with the step back',
+          'on host stamps the parser of the node gives the rate of the tool with 0.2 s lost in each 5 s',
+          '…and with a step of 1 s back in each 5 s',
+          'a caller that does not state the clock gets an error, from the rate and from the night',
+          'the night takes the rule of its clock',
+          'a rate 5 % from the stated rate passes, and a rate above 5 % does not',
+          'a night that loses each second row is refused: the two rates differ',
+          '…and the strict kappa reads it: its 2 wake epochs count as wrong votes',
+          'a row 1 ms after the slot before takes that slot when its own is full',
+          '…and the tool counts its 36 epochs and its 2 reference wake epochs',
+          'NOT_RUN with a recording that the tool did not refuse names the count of such recordings',
           'the tool finds the known rotation',
           'a set with one posture only gives a tie, and the tool refuses the map',
+          'a rate of 500 Hz is refused by name: the edge rule of the grid has no room',
+          'a text whose stamp check passes is not refused',
+          'a text whose stamp check fails is refused, and the refusal names the reason',
+          'no text path is refused',
+          'a stamp check that throws is refused',
+          'the real check refuses an absent text',
           'no scored recording gives NOT_RUN and a null result'
         ];
         var r = probe('tools/vrtet-score.mjs', ['--selftest'], { timeoutMs: 120000 });
