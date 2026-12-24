@@ -891,6 +891,8 @@ import { CpapDsp } from './cpapdex-dsp.js';
           (o.artifactCount === 1 ? '' : 's') +
           ' self-gated as artifact</b> — coincident perfusion/pulse collapse or non-physiologic kinetics. Excluded from ODI and never emitted to the bus (the squeeze-artifact lesson).'
         : 'Self-gate active · no perfusion-collapse artifacts this night — every counted desat had a valid pulse.') +
+      /* DESAT-SIDES — a reader must see that the two-sides rule removed events; 0 prints nothing. */
+      (o.levelChangeCount > 0 ? ' · <b>' + o.levelChangeCount + ' removed as a change of level</b> — SpO2 did not fall into the event and come back out of it.' : '') +
       '</div></div>'
     );
   }

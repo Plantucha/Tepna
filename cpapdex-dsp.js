@@ -1430,6 +1430,94 @@
     }
     return out;
   }
+  /* DESAT-SIDES (row 2026-12-23-the-cpapdex-spo2-baseline-follows-a-rise-longer-than-30-s) — A
+     DESATURATION HAS TWO SIDES. This is a COPY of oxydex-dsp.js `desatHasTwoSides`: CPAPDex
+     carries neither oxydex-util.js nor oxydex-dsp.js. It has two changes only. A sample counts
+     when `_spo2Valid` (50..100) holds, and the event field `terminal` marks a record that ended
+     in the event. A shared test leg runs both copies on the same made-up nights.
+     The trailing p90 ceiling stays high for minutes after a rise of SpO2,
+     so the usual level after a rise of 31 s or more read as a 3 % fall: 24 events on a night with a
+     rise to 99 for 31 s each 10 min. The oximeter self-gate does not see them (pulse and fall rate are
+     normal). A true dip falls into its nadir and comes back out of it; such an event does not. The
+     rule examines each event and keeps the baseline as it is. m = median of 5 samples, L = the lowest
+     m in the event. An event counts only when
+       1. fall  — the highest m from PRE_SEC before the start to the nadir is L + RISE or more, or the
+                  sample directly before the start is absent (the record start, or a gap that hides
+                  the fall);
+       2. rise  — the highest m from the nadir to POST_SEC after the close is L + RISE or more, or the
+                  record ended in the event;
+       3. held  — for an event of HELD_SEC or more: the median SpO2 before the start (a window as long
+                  as the event, HELD_WIN or less) or the median of the HELD_LONG_WIN before the start is
+                  L + RISE or more. A window with fewer than HELD_SEC samples cannot show a held level,
+                  so it removes nothing.
+     Made-up nights, design board #22091 + Tern #22096: false events 753 → 37 at 3 %, 39 → 0 at 4 %,
+     with no missed dip more at 3 % and 3 more at 4 %. HELD_LONG_WIN (60 min) is a chosen number with
+     no source. The removed events are counted (`levelChangeCount`), never dropped unseen.
+     PRE_SEC is 60 s, equal to POST_SEC (Tern #22236 D1): a true dip that falls in 60 s opens at the
+     threshold with its last step held for more than 15 s, and a 15 s look back saw 1 point of fall
+     there, so it removed 24 of 24 such dips. Conditions 2 and 3 still remove the rises of 31–600 s. */
+  var DESAT_SIDES = { MED_W: 5, RISE: 2, PRE_SEC: 60, POST_SEC: 60, HELD_SEC: 150, HELD_WIN: 300, HELD_LONG_WIN: 3600 };
+  function _sidesMedian(vals) {
+    if (!vals.length) return null;
+    vals.sort(function (a, b) {
+      return a - b;
+    });
+    return vals[vals.length >> 1];
+  }
+  function _sidesMedAt(spo2, i) {
+    var h = DESAT_SIDES.MED_W >> 1,
+      a = [];
+    for (var j = i - h; j <= i + h; j++) if (j >= 0 && j < spo2.length && _spo2Valid(spo2[j])) a.push(spo2[j]);
+    return _sidesMedian(a);
+  }
+  function _sidesHeld(spo2, start, win, low) {
+    var a = [];
+    for (var j = Math.max(0, start - win); j < start; j++) if (_spo2Valid(spo2[j])) a.push(spo2[j]);
+    if (a.length < DESAT_SIDES.HELD_SEC) return null; // cannot show a held level
+    return _sidesMedian(a) - low >= DESAT_SIDES.RISE;
+  }
+  function desatHasTwoSides(spo2, ev) {
+    var C = DESAT_SIDES,
+      n = spo2.length,
+      low = Infinity,
+      v,
+      i;
+    for (i = ev.startIdx; i <= Math.min(n - 1, ev.endIdx); i++) {
+      v = _sidesMedAt(spo2, i);
+      if (v != null && v < low) low = v;
+    }
+    if (low === Infinity) return true; // nothing measured to judge: the rule removes nothing
+    var dur = ev.endIdx - ev.startIdx;
+    /* The sample directly before the start is absent: the record began in the event, or a gap hides
+       the fall (Tern #22236 D2). No sample there can show the fall, as no sample after a record-ended
+       event can show the rise. The rule removes nothing that it cannot see. It does not look back
+       across the gap to the last measured sample, because a gap can hide a change of level. */
+    var before = ev.startIdx > 0 ? spo2[ev.startIdx - 1] : null;
+    if (_spo2Valid(before)) {
+      var pre = -Infinity;
+      for (i = Math.max(0, ev.startIdx - C.PRE_SEC); i <= ev.nadirIdx; i++) {
+        v = _sidesMedAt(spo2, i);
+        if (v != null && v > pre) pre = v;
+      }
+      if (pre - low < C.RISE) return false;
+    }
+    if (!ev.terminal) {
+      /* A long event can close while SpO2 is still low (the ceiling of a long plateau falls to it).
+         For an event of HELD_SEC or more the rise may come at any later time, and rule 3 below judges
+         the level before it. A short event keeps the POST_SEC limit. */
+      var postEnd = dur >= C.HELD_SEC ? n - 1 : Math.min(n - 1, ev.endIdx + C.POST_SEC);
+      var post = -Infinity;
+      for (i = ev.nadirIdx; i <= postEnd && post - low < C.RISE; i++) {
+        v = _sidesMedAt(spo2, i);
+        if (v != null && v > post) post = v;
+      }
+      if (post - low < C.RISE) return false;
+    }
+    if (dur < C.HELD_SEC) return true;
+    var shortHeld = _sidesHeld(spo2, ev.startIdx, Math.min(dur, C.HELD_WIN), low);
+    var longHeld = _sidesHeld(spo2, ev.startIdx, C.HELD_LONG_WIN, low);
+    return !(shortHeld === false && longHeld === false);
+  }
   function detectDesats(spo2, drop, spanSec) {
     drop = drop || OXI.DROP;
     var n = spo2.length,
@@ -1503,7 +1591,15 @@
       }
     }
     close(n);
-    return events;
+    // DESAT-SIDES — keep the events with two sides; count the others as a change of level.
+    var kept = [],
+      levelChange = 0;
+    for (var ki = 0; ki < events.length; ki++) {
+      if (desatHasTwoSides(spo2, events[ki])) kept.push(events[ki]);
+      else levelChange++;
+    }
+    /** @type {any} */ (kept).levelChangeCount = levelChange;
+    return kept;
   }
   /* CPAP-L7 — THE LANE READS ITS OWN FILE'S CLOCK AND LENGTH. `durSec` is the THERAPY file's length:
      a 2 h SA2 file beside a 4 h therapy file halved its ODI, and a desaturation was stamped from the
@@ -1599,6 +1695,7 @@
       t0Reason: ownT0 == null ? 'sa2-clock-absent-session-start-used' : null,
       desatCount: real.length,
       artifactCount: artifactCount,
+      levelChangeCount: /** @type {any} */ (events).levelChangeCount, // DESAT-SIDES — removed as a change of level
       // The lane's OWN denominators, so a night that pools several sessions can weight them
       // (an index is a rate — you pool the numerator and the denominator, never the rates).
       // DEEP-AUDIT §20.
@@ -4616,6 +4713,7 @@
     pressureEnvelope: pressureEnvelope, // §F2 — gated in dex-tests.js
     classifyModeLongitudinal: classifyModeLongitudinal, // FOLLOWUPS §1 — the ONLY mode call
     selfGateDesat: selfGateDesat,
+    desatHasTwoSides: desatHasTwoSides,
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,

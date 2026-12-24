@@ -9594,6 +9594,92 @@
       });
     });
 
+    group('DESAT-SIDES · CPAPDex · the copy of the two-sides rule decides as the OxyDex rule does', 'cpapdex-dsp · cpapdex-render · oxydex-dsp · desaturation · baseline', function (T) {
+      var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OL = (_ol && _ol._bare) || _ol;
+      var C = env.CpapDsp || env.CPAPDSP || env.CPAPDex;
+      var CR = env.CpapRender;
+      if (!OL || typeof OL.desatHasTwoSides !== 'function' || !C || typeof C.desatHasTwoSides !== 'function' || typeof C.detectDesats !== 'function') {
+        T.ok('OxyDex and CPAPDex desatHasTwoSides are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* CPAPDex carries neither oxydex-util.js nor oxydex-dsp.js, so it holds a copy of the rule. Row
+         2026-12-23-the-cpapdex-spo2-baseline-follows-a-rise-longer-than-30-s; Tern #22236 D1 and D2. */
+      var N = 7200;
+      var mk = function (f) {
+        var a = [];
+        for (var t = 0; t < N; t++) a.push(f(t) == null ? null : Math.round(f(t)));
+        return a;
+      };
+      var dip = function (t, every, len, depth) {
+        var p = t % every;
+        if (p >= len) return 0;
+        var e = Math.min(p, len - 1 - p);
+        return -depth * Math.min(1, e / 5);
+      };
+      var nights = {
+        'a rise to 99 for 31 s each 10 min': mk(function (t) {
+          return t % 600 < 31 ? 99 : 96;
+        }),
+        'severe dips of 6 for 40 s each 50 s': mk(function (t) {
+          return 96 + dip(t, 50, 40, 6);
+        }),
+        'a slow fall of 3 points in 60 s each 600 s (Tern #22236 D1)': mk(function (t) {
+          var p = (t + 300) % 600;
+          return p < 60 ? 96 - (3 * p) / 60 : p < 85 ? 93 : p < 90 ? 93 + (3 * (p - 85)) / 5 : 96;
+        }),
+        'a dip of 6 after a gap of 90 s': mk(function (t) {
+          return t >= 940 && t < 1030 ? null : t >= 1030 && t < 1070 ? 90 : 96;
+        }),
+        'a plateau of 92 for 900 s with no rise': mk(function (t) {
+          return t < 3000 ? 96 : 92;
+        }),
+        'a dip of 6 that the record ends in': mk(function (t) {
+          return t >= N - 40 ? 90 : 96;
+        })
+      };
+      /* 1 · one verdict per event. The OxyDex events with the rule off are the shared input; the
+         CPAPDex field `terminal` stands for recSlopeReason 'record-ended'. */
+      Object.keys(nights).forEach(function (k) {
+        var a = nights[k];
+        var evs = OL.detectDesatEvents(a, { dropPct: 3, exitPct: 3, twoSides: false });
+        var ox = evs.map(function (e) {
+          return OL.desatHasTwoSides(a, e);
+        });
+        var cp = evs.map(function (e) {
+          return C.desatHasTwoSides(a, { startIdx: e.startIdx, endIdx: e.endIdx, nadirIdx: e.nadirIdx, terminal: e.recSlopeReason === 'record-ended' });
+        });
+        var differ = ox.filter(function (v, i) {
+          return v !== cp[i];
+        }).length;
+        var kept = ox.filter(Boolean).length;
+        T.ok('parity · ' + k + ' · ' + evs.length + ' events, CPAPDex decides each as OxyDex does', evs.length > 0 && differ === 0, 'kept ' + kept + ' of ' + evs.length + ' · ' + differ + ' differ');
+      });
+      /* 2 · the CPAPDex detector. */
+      var rise = C.detectDesats(nights['a rise to 99 for 31 s each 10 min'], 3, N);
+      T.eq('rule · CPAPDex removes 11 of the 12 events after the rises; the first event of the record stays', [rise.length, rise.levelChangeCount], [1, 11]);
+      var severe = C.detectDesats(nights['severe dips of 6 for 40 s each 50 s'], 3, N);
+      T.eq('true dips stay · CPAPDex keeps the 144 severe dips and removes none', [severe.length, severe.levelChangeCount], [144, 0]);
+      var slow = C.detectDesats(nights['a slow fall of 3 points in 60 s each 600 s (Tern #22236 D1)'], 3, N);
+      T.eq('slow fall · CPAPDex keeps the 12 dips and removes none (D1)', [slow.length, slow.levelChangeCount], [12, 0]);
+      var tail = C.detectDesats(nights['a dip of 6 that the record ends in'], 3, N);
+      T.eq('record end · CPAPDex keeps the dip that the record ends in', [tail.length, tail.levelChangeCount, tail[0] && tail[0].terminal], [1, 0, true]);
+      /* 3 · the lane and the card. */
+      var lane = C.oximetryLane({ signals: { 'SpO2.1s': { data: nights['a rise to 99 for 31 s each 10 min'], fs: 1 } } }, N);
+      T.eq('lane · the oximetry lane publishes the count beside desatCount', [lane.desatCount, lane.levelChangeCount], [1, 11]);
+      if (!CR || typeof CR.oximetryCard !== 'function') {
+        T.ok('CpapRender.oximetryCard is reachable', false, 'not loaded — the card legs cannot run');
+        return;
+      }
+      var card = function (o) {
+        var oxi = { available: true, coverage: 0.9, odi: 1, desatCount: 1 };
+        for (var k in o) oxi[k] = o[k];
+        return String(CR.oximetryCard({ metrics: {}, sessions: [{ oximetry: oxi }] }));
+      };
+      T.ok('card · 11 events removed as a change of level are named', card({ levelChangeCount: 11 }).indexOf('11 removed as a change of level') >= 0, '');
+      T.ok('card · 0 removed prints nothing', card({ levelChangeCount: 0 }).indexOf('change of level') < 0 && card({}).indexOf('change of level') < 0, '');
+    });
+
     group('OXY-L3 to L6 · a long desaturation keeps its length, and no uncited band paints a value', 'oxydex-dsp · oxydex-render · desaturation · absence', function (T) {
       var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OL = (_ol && _ol._bare) || _ol;
