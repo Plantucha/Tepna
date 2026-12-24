@@ -466,3 +466,32 @@ def test_update_streak_main_still_reads_an_ABSENT_or_EMPTY_alerts_block_as_off(t
         p.write_text(body)
         argv = ["update-streak", str(p), "back", "2", "1"]
         assert alerts.update_streak_main(argv, _post=never) == 0, f"{name} configures no alerting"
+
+
+def test_a_streak_start_past_the_clock_range_reads_as_unknown():
+    """`localtime` raised OverflowError on it, out of `update_streak_main` (read 15, F6)."""
+    far = 10**20
+    t, m = alerts.update_streak_text("lost", 2, far, 5000)
+    assert t == "Tepna: box update failing" and "failed 2 runs in a row, first at unknown (span unknown)" in m
+    t, m = alerts.update_streak_text("back", 2, far, far + 3600)
+    assert (t, m) == ("Tepna: box update recovered", "The box update ran clean after a failing streak.")
+
+
+def test_a_streak_start_in_range_keeps_its_text_exactly(monkeypatch):
+    monkeypatch.setattr(alerts._time, "localtime", lambda s: alerts._time.gmtime(s))
+    _, m = alerts.update_streak_text("lost", 2, 86400, 86400 + 3900)
+    assert m.startswith("The box update has failed 2 runs in a row, first at 1970-01-02 00:00 (1h5m). ")
+    _, m = alerts.update_streak_text("lost", 2, 86400, 86400 - 60)  # the clock stepped back past the start
+    assert "first at 1970-01-02 00:00 (span unknown)" in m
+
+
+def test_the_streak_cli_sends_the_alert_for_a_start_past_the_clock_range(tmp_path):
+    sent = []
+
+    async def post(url, payload, **kw):
+        sent.append(payload["message"])
+        return True
+
+    argv = ["update-streak", str(_cfg(tmp_path)), "lost", "2", "9" * 20]
+    assert alerts.update_streak_main(argv, _post=post, now=5000.0) == 0
+    assert len(sent) == 1 and "first at unknown (span unknown)" in sent[0]

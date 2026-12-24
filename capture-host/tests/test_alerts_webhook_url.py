@@ -135,3 +135,23 @@ def test_toggling_enabled_off_counts_as_a_change():
     n._last["k"] = 1.0
     n.configure("https://same/x", False)
     assert n.enabled is False and n._last == {}
+
+
+@pytest.mark.parametrize(
+    "url, hint",
+    [
+        ("https://alice:s3cretpw@ntfy.example.org/topicA", "https://ntfy.example.org"),
+        ("https://tk_abcdef@ntfy.example.org:8443/t", "https://ntfy.example.org:8443"),
+        ("http://alice:s3cretpw@[fd00::5]:8080/hook", "http://[fd00::5]:8080"),
+        ("http://[fd00::5]/hook", "http://[fd00::5]"),
+    ],
+)
+def test_hint_shows_the_host_and_the_port_and_never_the_userinfo(url, hint):
+    """`validate_webhook_url` accepts a URL with a user and a password, and the hint goes to the monitor."""
+    assert alerts.validate_webhook_url(url) == url
+    assert alerts.webhook_hint(url) == hint
+
+
+@pytest.mark.parametrize("url", ["https://h.example:99999/x", "https://h.example:port/x", "https://alice:pw@/x"])
+def test_hint_is_empty_for_a_port_or_a_host_that_does_not_read(url):
+    assert alerts.webhook_hint(url) == ""
