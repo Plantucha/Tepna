@@ -72383,6 +72383,33 @@
           return /rsa|hf[- ]peak/.test(m.toLowerCase());
         })
       );
+      /* Residue 2026-12-24-ecgdex-and-ppgdex-use-two-floors-for-one-breathing-rate-rule: the median
+         carries the epochs behind it, and the page says when they are few (3 to 11). */
+      var respN = function (x) {
+        return JSON.stringify([x.respRateEpochs, x.respRateEpochsOf]);
+      };
+      T.eq('the count of rated epochs is the count behind the median', r.respRateEpochs, r.respStats.n);
+      T.eq('…and the count of all epochs is beside it', r.respRateEpochsOf, r.epochs.length);
+      T.ok('a peak of one window has a count under 3', sh.respRateEpochs < 3 && sh.respRateEpochsOf === sh.epochs.length, respN(sh));
+      if (typeof D.buildNodeExport === 'function') T.eq('…and the node-export carries the two counts', respN(respFreq(r)), respN(r));
+      T.eq('…and the summary export carries them too', respN(respSum(r)), respN(r));
+      var few = function (n, rate) {
+        return D.respRateFewNote({ respRate: rate === undefined ? 14 : rate, respRateEpochs: n, respRateEpochsOf: 15 });
+      };
+      T.eq('3 rated epochs: the page says few', few(3), 'rests on few epochs (3 of 15)');
+      T.eq('11 rated epochs: the page says few', few(11), 'rests on few epochs (11 of 15)');
+      T.eq('12 rated epochs: no words', few(12), '');
+      T.eq('2 rated epochs: no median, so no words', few(2), '');
+      T.eq('no rate: no words', few(5, null), '');
+      T.eq('no record: no words', D.respRateFewNote(null), '');
+      /* The words reach a reader through two calls, and a leg over the function does not pin a call. */
+      var respApp = (env.sources || {})['ecgdex-app.js'] || '';
+      if (respApp) {
+        var tile = respApp.split("{ l: 'Resp Rate'")[1] || '';
+        var row = respApp.split("'Resp rate',")[1] || '';
+        T.ok('the Resp Rate tile calls the function', /respRateFewNote\(r\)/.test(tile.slice(0, 200)));
+        T.ok('…and so does the row of the metric table', /respRateFewNote\(r\)/.test(row.slice(0, 400)));
+      } else T.skip('ecgdex-app.js source in env.sources', 'not available in this runner');
       var none = D.analyze(D.genSynthetic({ durSec: 11, scenario: 'hour' }), function () {});
       T.eq('control: an 11 s record gives no rate', none && none.respRate, null);
       T.eq('…and no method beside it', none && none.respRateMethod, null);

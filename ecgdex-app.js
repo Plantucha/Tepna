@@ -891,7 +891,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         s: 'neutral'
       },
       { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: '0.9–1.2', s: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
-      { l: 'Resp Rate', v: r.respRate || '—', sub: 'br/min · EDR', s: 'neutral' },
+      { l: 'Resp Rate', v: r.respRate || '—', sub: 'br/min · ' + (ECGDSP.respRateFewNote(r) || 'RSA'), s: 'neutral' },
       ...(r.crc
         ? [
             {
@@ -2366,7 +2366,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['LF/HF', r.lfhf, 'ratio', '0.5–2.0', 'neutral', _specNote(r, r.lfhf, 'Sympathovagal balance')],
       ['HF nu', r.hfnu, 'nu', '40–60', 'neutral', 'HF normalized'],
       ['LF nu', r.lfnu, 'nu', '40–60', 'neutral', 'LF normalized'],
-      ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 12 && r.respRate <= 20 ? 'ok' : 'neutral', r.respRateReason || r.respRateMethod],
+      [
+        'Resp rate',
+        r.respRate != null ? r.respRate : 'no estimate',
+        'br/min',
+        '12–20',
+        r.respRate >= 12 && r.respRate <= 20 ? 'ok' : 'neutral',
+        r.respRateReason || [r.respRateMethod, ECGDSP.respRateFewNote(r)].filter(Boolean).join(' · ')
+      ],
       ['ln(rMSSD)', r.lnrmssd, '—', _lnRef, _lnRow.cls, 'Natural log of rMSSD · ' + _lnRow.tier],
       ['Tri index', r.triIdx, '—', '≥15', r.triIdx >= 15 ? 'ok' : r.triIdx >= 9 ? 'warn' : 'bad', 'HRV triangular index'],
       ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the NN histogram'],

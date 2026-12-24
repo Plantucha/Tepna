@@ -2796,6 +2796,21 @@
     return n ? +s.toFixed(1) : null;
   }
 
+  /* ONE FLOOR FOR THE MEDIAN BREATHING RATE, IN ECGDEX AND PPGDEX (Tern, board #22763 item 5). Reduced
+     coverage annotates, so 3 rated epochs give a median with its count beside it. Under RESP_FEW_EPOCHS the
+     page says that the rate rests on few epochs. On made-up beats (board #22761), where 3 epochs in 10 had a
+     wrong peak, a median of 3 was wrong by more than 2 breaths per minute in 15 % of draws, and a median of
+     12 in 1 %. */
+  const RESP_MIN_EPOCHS = 3,
+    RESP_FEW_EPOCHS = 12;
+  /** The words for a median that rests on few epochs, or '' when they do not apply.
+   *  @param {{respRate?: number|null, respRateEpochs?: number|null, respRateEpochsOf?: number|null}|null} r */
+  function respRateFewNote(r) {
+    const n = r ? r.respRateEpochs : null;
+    if (!r || r.respRate == null || n == null || n < RESP_MIN_EPOCHS || n >= RESP_FEW_EPOCHS) return '';
+    return 'rests on few epochs (' + n + ' of ' + r.respRateEpochsOf + ')';
+  }
+
   function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid) {
     winSec = winSec || 300;
     /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
@@ -5349,7 +5364,7 @@
     // cardiorespiratory coupling all report the same value. (Also fixes a latent
     // `||[0]` no-op — an empty array is truthy — that risked median([])→NaN.)
     const _respEpoch = epochs.filter((e) => e.resp != null && e.resp > 0).map((e) => e.resp);
-    const _respMedian = _respEpoch.length >= 3 ? +median(_respEpoch).toFixed(1) : null;
+    const _respMedian = _respEpoch.length >= RESP_MIN_EPOCHS ? +median(_respEpoch).toFixed(1) : null;
 
     let spec;
     /* ∅ S3 (Tern batch 194) — THE BASIS IS PART OF THE SPECTRUM. Three roads reach `spec`, and one
@@ -5980,6 +5995,10 @@
       /* TWO ESTIMATORS SHARE THE KEY, SO THE METHOD NAMES THE ONE THAT RAN: the median of the epoch rates,
          or the peak of one window when too few epochs have a rate. A null rate has no method. The words
          `RSA` and `HF peak` are what the Integrator reads to put the two in one family. */
+      /* THE POPULATION BEHIND THE RATE: the epochs that have a rate, and all the scored epochs. The two
+         stand beside a null rate too. */
+      respRateEpochs: _respEpoch.length,
+      respRateEpochsOf: epochs.length,
       respRateMethod: spec.respRate == null ? null : _respMedian != null ? 'RSA (median of the 5-min epoch HF peaks)' : 'RSA (HF-peak of RR spectrum)',
       respStats,
       // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).
@@ -8126,6 +8145,8 @@
           ...(r.ulf == null && r.ulfReason ? { ulfReason: r.ulfReason } : {}),
           hfnu: r.hfnu,
           respRate: r.respRate,
+          respRateEpochs: r.respRateEpochs ?? null,
+          respRateEpochsOf: r.respRateEpochsOf ?? null,
           respRateEpochStats: r.respStats || null,
           method: 'Lomb–Scargle',
           respRateMethod: r.respRateMethod ?? null,
@@ -8732,6 +8753,7 @@
        reaches them through this surface, and the internal call sites are unchanged. */
     poincareGeo,
     prsaCapacity,
+    respRateFewNote,
     epochEngine, // §∅ epoch gap-exclusion + seam refusal, gated directly
     placeRecordedSeams, // SEAM-SIDECAR-CONSUMPTION §4 — box-recorded seams onto this node's beat axis
     ecgDriftProfile: _ecgDriftProfile, // §3d drift strip — exported so the step, spike and no-reference arms are gateable without a 900 s text fixture
@@ -12590,6 +12612,8 @@
           ...(r.tp == null && r.bandsAbsentReason ? { bandsAbsentReason: r.bandsAbsentReason } : {}),
           method: 'Lomb–Scargle',
           respRate: nz(r.respRate),
+          respRateEpochs: nz(r.respRateEpochs),
+          respRateEpochsOf: nz(r.respRateEpochsOf),
           /* …and WHY, when there is no rate. The key rides the same conditional idiom
              `respFromEDRReason` uses a few blocks down, so a measuring night keeps today's bytes and
              a refused one names its cause instead of leaving a bare null. */
