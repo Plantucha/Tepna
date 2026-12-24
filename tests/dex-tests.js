@@ -77692,6 +77692,10 @@
         T.ok('§7.7 · the two effort rows are distinct metrics', idAmp !== idPres && !!idAmp && !!idPres);
         var reg = env.MOTION_REGISTRY || {};
         T.eq('§7.7 · the coverage metric is a percentage, not grams', reg.effortPresent && reg.effortPresent.unit, '%');
+        /* The cohort record `acc-resp-cohort-2026-09-22.json` holds 49 paired nights, and 14 of them have a
+           score. The cite is a claim of validation, so it states the scored nights and the paired nights. */
+        var respCite = String((reg.respRate && reg.respRate.cite) || '');
+        T.ok('the respiratory-rate cite states 14 scored nights of 49 paired', /validated against CPAP flow, 14 scored nights of 49 paired/.test(respCite), respCite.slice(0, 120));
 
         // Behavioural, not source-regex: the shipped render must actually badge the row it emits.
         var rsrc = (env.sources || {})['motiondex-render.js'];
