@@ -234,7 +234,7 @@ import { CpapRender } from './cpapdex-render.js';
     var acq = R.acqEvidencePanel ? R.acqEvidencePanel(CURRENT.acquisitionEvidence) : '';
     host.innerHTML = history + acq + R.renderNight(CURRENT);
     R.hydrate(host, CURRENT);
-    if (history && R.hydrateHistory) R.hydrateHistory(host, LOADED_NIGHTS);
+    if (history && R.hydrateHistory) R.hydrateHistory(host, LOADED_NIGHTS, nowMs);
     if (global.MetricRegistry)
       try {
         global.MetricRegistry.applyTier(global.MetricRegistry.getTier());

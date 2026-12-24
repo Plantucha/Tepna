@@ -4620,6 +4620,7 @@
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
     complianceWindow: complianceWindow,
+    withoutFutureNights: withoutFutureNights,
     eveEvents: eveEvents,
     eveClassToType: eveClassToType,
     periodicBreathingSec: periodicBreathingSec,

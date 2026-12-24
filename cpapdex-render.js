@@ -194,6 +194,12 @@ import { CpapDsp } from './cpapdex-dsp.js';
     'sessions-overlap': 'two sessions of this night overlap, so the summed hours count one stretch twice',
     unstated: 'the lane refused and stated no reason'
   };
+  /* The line under a periodic-breathing share: why there is none, or that its spans stand on a file with no
+     start time. The second is a fact about a share that WAS measured, so the null test alone hid it. */
+  function pbSub(nm, plain) {
+    if (nm.periodicBreathingPct == null) return nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : plain;
+    return nm.pbClockReason ? _cpReason(nm.pbClockReason) : plain;
+  }
   function _cpReason(token) {
     if (token == null) return '';
     var t = String(token);
@@ -385,7 +391,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
       'periodicBreathingPct',
       fband('periodicBreathingPct', nm.periodicBreathingPct, 1) + '<span class="kpi-u">%</span>',
       bandOf('periodicBreathingPct', nm.periodicBreathingPct),
-      nm.periodicBreathingPct == null && nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : 'Cheyne-Stokes / PB'
+      pbSub(nm, 'Cheyne-Stokes / PB')
     );
     // DEVICE SUMMARY (STR.edf) — device-DECLARED mode + prescription + device-scored RERA/CSR. Only
     // shown when a STR.edf was loaded; every value badged; the device declaration sits beside (never
@@ -718,7 +724,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         fband('periodicBreathingPct', nm.periodicBreathingPct, 2),
         bandOf('periodicBreathingPct', nm.periodicBreathingPct),
         // ∅ Tern batch 200 (244 M2) — the twin of the KPI above; the sub is the only line that can say why.
-        nm.periodicBreathingPct == null && nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : null
+        pbSub(nm, null)
       ) +
       '</div></div>'
     );
@@ -1696,8 +1702,10 @@ import { CpapDsp } from './cpapdex-dsp.js';
     });
   }
   /* hydrate the longitudinal trend sparklines (multi-night view) */
-  function hydrateHistory(container, nights) {
+  function hydrateHistory(container, nights, nowMs) {
     if (!container) return;
+    // The same nights as the trend figure beside each chart: a night dated in the future is in neither.
+    nights = D.withoutFutureNights(nights, nowMs);
     container.querySelectorAll('canvas[data-trend]').forEach(function (cv) {
       drawNightTrend(cv, nights, cv.dataset.trend);
     });

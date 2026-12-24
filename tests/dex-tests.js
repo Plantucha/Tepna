@@ -85117,6 +85117,15 @@
         T.ok('F3: three nights reading 12, null, 20 draw NO segment across the gap', lines === 0, lines + ' lineTo op(s) — a line still joins the two measured nights');
         T.ok('…and the absent night carries a drawn tick', opsOf(gap, 'fillRect').length >= 1, 'no tick over the absent slot');
         T.ok('…with at least one stroke call, so the drawer still ran', strokes >= 1, 'no stroke at all');
+        /* Tern #22507 b — the chart beside a trend figure draws the nights of that figure. */
+        var hydrated = function (now) {
+          var r = recCv(120);
+          r.cv.dataset = { trend: 'largeLeakPct' };
+          CR.hydrateHistory({ querySelectorAll: () => [r.cv] }, [mkN(0, 12), mkN(1, 16), mkN(2, 20), mkN(3650, 1)], now);
+          return opsOf(r, 'lineTo').length;
+        };
+        T.eq('a night dated in the future leaves the small trend chart', hydrated(T0 + 3 * 86400000), 2);
+        T.eq('…and with no time given it stays', hydrated(), 3);
         var solid = recCv(120);
         CR.drawNightTrend(solid.cv, [mkN(0, 12), mkN(1, 16), mkN(2, 20)], 'largeLeakPct');
         T.eq('control: three measured nights still draw one unbroken line', opsOf(solid, 'lineTo').length, 2);
@@ -87314,6 +87323,16 @@
         [50, 'csl-clock-absent-session-start-used', 'csl-clock-absent-session-start-used']
       );
       T.eq('F1 · CONTROL · a clocked span carries no reason on its event', late.meta, undefined);
+      if (CR) {
+        var pbTile = function (m) {
+          return CR.renderNight({ metrics: Object.assign({ residualAHI: 2, usageHours: 6, periodicBreathingPct: 1.2 }, m), therapyHours: 6, nSessions: 1, t0Ms: T0 });
+        };
+        T.ok(
+          'F1 · a measured share on a file with no start time says so on its tile',
+          /states no start time, so its spans are placed/.test(pbTile({ pbClockReason: 'csl-clock-absent-session-start-used' }))
+        );
+        T.ok('F1 · CONTROL · a clocked share does not', !/states no start time/.test(pbTile({ pbClockReason: null })));
+      }
 
       // L6 — a drift is not a step
       function cps(fn, n) {
