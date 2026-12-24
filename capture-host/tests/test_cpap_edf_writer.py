@@ -866,9 +866,10 @@ def test_a_batch_of_two_lengths_is_skipped_for_both_channels(tmp_path, caplog, n
     """Case A of the finding: the short channel ran 5 samples early for the rest of the night."""
     sink, clean = _pair_sink(tmp_path / "a"), _pair_sink(tmp_path / "b")
     good = _pair_batch([0.1] * 50, [5.0] * 50)
-    late = _pair_batch([0.4] * 50, [9.0] * 50)
+    late = {**_pair_batch([0.4] * 50, [9.0] * 50), "start_time": None}  # the stamps are not the subject here
+    lone = {**_pair_batch([0.2] * n_flow, [7.0] * n_press), "start_time": None}
     with caplog.at_level(logging.WARNING, logger="tepna.cpap"):
-        for b in (good, _pair_batch([0.2] * n_flow, [7.0] * n_press), late):
+        for b in (good, lone, late):
             sink.on_batch(b)
         for b in (good, late):
             clean.on_batch(b)
@@ -924,11 +925,14 @@ def test_a_skipped_batch_states_its_place_before_the_session_closes(tmp_path):
     _feed(sink, _batch("2026-08-23T22:15:03", [0.1] * 25, [5.0] * 25))
     assert not list(tmp_path.rglob("*_SKIPPED.txt"))
     _feed(sink, _one_channel("2026-08-23T22:15:04", "PatientFlow", 25))
-    first = "samples before;device start time;flow samples;pressure samples\n25;2026-08-23T22:15:04;25;0\n"
+    first = (
+        "samples before;device start time;flow samples;pressure samples;kind;length ms\n"
+        "25;2026-08-23T22:15:04;25;0;unpaired;\n"
+    )
     assert _skipped(tmp_path) == first
     _feed(sink, _batch("2026-08-23T22:15:05", [0.1] * 25, [5.0] * 25))
     _feed(sink, _batch(None, [0.1] * 25, [5.0] * 20))
-    want = first + "50;;25;20\n"
+    want = first + "50;;25;20;unpaired;\n"
     assert _skipped(tmp_path) == want
     sink.close()
     assert _skipped(tmp_path) == want
@@ -940,7 +944,7 @@ def test_a_session_whose_every_batch_was_skipped_has_a_skip_file_and_no_edf(tmp_
     _feed(sink, _one_channel("2026-08-23T22:15:03", "MaskPressure", 25))
     os.remove(next(tmp_path.rglob("*_SKIPPED.txt")))
     sink.close()
-    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "0;2026-08-23T22:15:03;0;25\n"
+    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "0;2026-08-23T22:15:03;0;25;unpaired;\n"
     assert not list(tmp_path.rglob("*.edf"))
 
 
@@ -954,7 +958,7 @@ def test_the_first_row_replaces_the_skip_file_of_a_killed_session_with_the_same_
     for _ in range(2):
         sink = W.EdfSink(str(tmp_path), SERIAL, flow_scale_verified=True)
         _feed(sink, _one_channel("2026-08-23T22:15:03", "PatientFlow", 25))
-    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "0;2026-08-23T22:15:03;25;0\n"
+    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "0;2026-08-23T22:15:03;25;0;unpaired;\n"
 
 
 def test_a_skip_row_that_the_disk_refuses_does_not_stop_the_stream_and_the_close_writes_it(tmp_path, caplog):
@@ -971,7 +975,7 @@ def test_a_skip_row_that_the_disk_refuses_does_not_stop_the_stream_and_the_close
     ]
     os.rmdir(blocked)
     _feed(sink, _one_channel("2026-08-23T22:15:05", "PatientFlow", 25))
-    want = W.SKIPPED_HEAD + "25;2026-08-23T22:15:04;25;0\n25;2026-08-23T22:15:05;25;0\n"
+    want = W.SKIPPED_HEAD + "25;2026-08-23T22:15:04;25;0;unpaired;\n25;2026-08-23T22:15:05;25;0;unpaired;\n"
     assert _skipped(tmp_path) == want, "the next row brings the lost one with it"
     os.remove(blocked)
     sink.close()
@@ -985,7 +989,7 @@ def test_a_later_row_is_an_append_and_does_not_write_the_whole_file_again(tmp_pa
     with open(sink._skipped_path(), "w") as fh:
         fh.write("mark\n")
     _feed(sink, _one_channel("2026-08-23T22:15:04", "PatientFlow", 25))
-    assert _skipped(tmp_path) == "mark\n0;2026-08-23T22:15:04;25;0\n"
+    assert _skipped(tmp_path) == "mark\n0;2026-08-23T22:15:04;25;0;unpaired;\n"
 
 
 def test_a_row_that_fails_after_a_good_one_comes_back_with_the_next(tmp_path):
@@ -999,7 +1003,9 @@ def test_a_row_that_fails_after_a_good_one_comes_back_with_the_next(tmp_path):
         _feed(sink, _one_channel(f"2026-08-23T22:15:0{second}", "PatientFlow", 25))
         if second == 4:
             os.rmdir(path)
-    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "".join(f"0;2026-08-23T22:15:0{n};25;0\n" for n in (3, 4, 5))
+    assert _skipped(tmp_path) == W.SKIPPED_HEAD + "".join(
+        f"0;2026-08-23T22:15:0{n};25;0;unpaired;\n" for n in (3, 4, 5)
+    )
 
 
 def test_the_edf_is_in_place_before_the_close_writes_the_skip_file(tmp_path, monkeypatch):
@@ -1011,3 +1017,108 @@ def test_the_edf_is_in_place_before_the_close_writes_the_skip_file(tmp_path, mon
     monkeypatch.setattr(sink, "_write_skipped_sidecar", lambda: seen.append(os.path.exists(sink.path)))
     sink.close()
     assert seen == [True]
+
+
+# ── A HOLE IN THE DEVICE STAMPS ───────────────────────────────────────────────────────────────────────
+def _after(ms):
+    """The device stamp `ms` after 22:15:00."""
+    return f"2026-08-23T22:{15 + ms // 60000:02d}:{ms // 1000 % 60:02d}.{ms % 1000:03d}Z"
+
+
+def _bytes(path):
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+def _second(ms, n=25):
+    return _batch(_after(ms), [0.1] * n, [5.0] * n)
+
+
+def _rows(folder):
+    return _skipped(folder).removeprefix(W.SKIPPED_HEAD).splitlines()
+
+
+def _sink(folder, *batches):
+    sink = W.EdfSink(str(folder), SERIAL, flow_scale_verified=True)
+    for batch in batches:
+        _feed(sink, batch)
+    return sink
+
+
+@pytest.mark.parametrize(
+    "start, row",
+    [
+        (2001, "25;2026-08-23T22:15:02.001Z;;;hole;1001"),
+        (3000, "25;2026-08-23T22:15:03.000Z;;;hole;2000"),
+        (0, None),
+        (2000, None),
+    ],
+)
+def test_a_hole_above_the_tolerance_gets_a_row_and_one_at_it_gets_none(tmp_path, start, row):
+    """The second batch is due at 1,000 ms."""
+    _sink(tmp_path, _second(0), _second(start))
+    assert W.HOLE_TOLERANCE_MS == 1000
+    if row is None:
+        assert not list(tmp_path.rglob("*_SKIPPED.txt"))
+    else:
+        assert _rows(tmp_path) == [row]
+
+
+def test_a_step_back_above_the_tolerance_is_an_overlap(tmp_path):
+    _sink(tmp_path, _second(5000), _second(4999), _second(5000))
+    # due 6,000, then 7,000: the first step back is 1,001 ms, and the batch after it is in time again
+    assert _rows(tmp_path) == ["25;2026-08-23T22:15:04.999Z;;;overlap;1001"]
+
+
+def test_the_batch_after_a_hole_is_due_from_the_hole(tmp_path):
+    _sink(tmp_path, _second(0), _second(61000), _second(62000), _second(65000))
+    assert _rows(tmp_path) == [
+        "25;2026-08-23T22:16:01.000Z;;;hole;60000",
+        "75;2026-08-23T22:16:05.000Z;;;hole;2000",
+    ]
+
+
+def test_small_moves_in_one_direction_add_up_to_a_row(tmp_path):
+    _sink(tmp_path, *(_second(n * 1400) for n in range(4)))
+    assert _rows(tmp_path) == ["75;2026-08-23T22:15:04.200Z;;;hole;1200"]
+
+
+def test_a_batch_with_no_stamp_or_no_pair_moves_the_time_that_is_due(tmp_path):
+    """Each of the two holds one second, so the batch at 3,000 ms is in time and the one at 6,000 ms is late."""
+    no_pair = {"start_time": _after(2000), "interval_ms": 40, "channels": {"MaskPressure": [5.0] * 25}}
+    _sink(tmp_path, _second(0), _batch(None, [0.1] * 25, [5.0] * 25), no_pair, _second(3000), _second(6000))
+    assert _rows(tmp_path) == [
+        "50;2026-08-23T22:15:02.000Z;0;25;unpaired;",
+        "75;2026-08-23T22:15:06.000Z;;;hole;2000",
+    ]
+
+
+def test_a_batch_of_the_other_channel_only_counts_by_its_own_samples(tmp_path):
+    no_pair = {"start_time": _after(1000), "interval_ms": 40, "channels": {"PatientFlow": [0.1] * 25}}
+    _sink(tmp_path, _second(0), no_pair, _second(2000 + 1000))
+    assert _rows(tmp_path) == ["25;2026-08-23T22:15:01.000Z;25;0;unpaired;"]
+
+
+def test_the_time_that_is_due_follows_the_rate_of_the_device(tmp_path):
+    batches = [{**_second(n * 5000), "interval_ms": 200} for n in range(3)]
+    _sink(tmp_path, *batches)
+    assert not list(tmp_path.rglob("*_SKIPPED.txt"))
+
+
+def test_a_stamp_with_no_zone_gets_no_row(tmp_path):
+    """The stamp of the device ends in Z. Another shape is not a device time, so it states no hole."""
+    _sink(tmp_path, _batch("2026-08-23T22:15:03", [0.1] * 25, [5.0] * 25), _second(300000), _second(301000))
+    assert not list(tmp_path.rglob("*_SKIPPED.txt"))
+
+
+def test_a_hole_changes_no_byte_of_the_edf_and_is_logged(tmp_path, caplog):
+    whole = _sink(tmp_path / "a", _second(0), _second(1000))
+    holed = _sink(tmp_path / "b", _second(0), _second(61000))
+    for sink in (whole, holed):
+        sink.close()
+    assert _bytes(whole.path) == _bytes(holed.path)
+    assert [r.getMessage() for r in caplog.records if "ms before the batch" in r.getMessage()] == [
+        "CPAP EDF sink: hole of 60000 ms before the batch of 2026-08-23T22:16:01.000Z — the file does not show it, "
+        "and every later sample stands at the wrong time by that length"
+    ]
+    assert _rows(tmp_path / "b") == ["25;2026-08-23T22:16:01.000Z;;;hole;60000"]

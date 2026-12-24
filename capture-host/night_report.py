@@ -257,22 +257,33 @@ def clamp_line(texts: list[str]) -> str:
 
 
 def skipped_line(texts: list[str]) -> str:
-    """How many batches the live CPAP EDFs of one night leave out. `texts` are the `_SKIPPED.txt` sidecars
-    (`cpap_edf_writer.EdfSink`). Every sample behind such a batch stands too early in its file. The writer
-    makes a sidecar only for a session that skipped a batch, so no file is not a count of 0."""
+    """What the live CPAP EDFs of one night leave out: whole batches, and holes in the device stamps.
+    `texts` are the `_SKIPPED.txt` sidecars (`cpap_edf_writer.EdfSink`). Every sample behind a batch or a
+    hole stands too early in its file, and behind an overlap too late. The writer makes a sidecar only for a
+    session that has such a row, so no file is not a count of 0. A row of four fields is from before the
+    kinds, and it is a batch."""
     if not texts:
         return "cpap edf skips: no skip file"
     batches = flow = pressure = 0
+    lengths: dict[str, list[int]] = {"hole": [], "overlap": []}
     try:
         for text in texts:
             for row in text.splitlines()[1:]:
-                _place, _start, f, p = row.split(";")
-                batches, flow, pressure = batches + 1, flow + int(f), pressure + int(p)
-    except ValueError:
+                _place, _start, f, p, *rest = row.split(";")
+                kind, length = rest or ("unpaired", "")
+                if kind == "unpaired":
+                    batches, flow, pressure = batches + 1, flow + int(f), pressure + int(p)
+                else:
+                    lengths[kind].append(int(length))
+    except (KeyError, ValueError):
         return "cpap edf skips: unknown"
-    if not batches:
+    if not (batches or any(lengths.values())):
         return "cpap edf skips: unknown"
-    return "cpap edf skips: %d batch(es) left out, with %d flow and %d pressure sample(s)" % (batches, flow, pressure)
+    line = "cpap edf skips: %d batch(es) left out, with %d flow and %d pressure sample(s)" % (batches, flow, pressure)
+    for kind, ms in lengths.items():
+        if ms:
+            line += "; %d %s(s), %.1f s in total" % (len(ms), kind, sum(ms) / 1000)
+    return line
 
 
 def build(

@@ -27,6 +27,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 
@@ -190,6 +191,19 @@ def reconcile_after_harvest(
     )
 
 
+def _replace_json(path: str, value: dict) -> None:
+    """Write `value` beside `path` and move it into place, so a write that fails leaves the old file whole.
+    The summary of the night holds more than this field, and a plain rewrite empties it first."""
+    part = path + ".cpap-inventory.part"
+    try:
+        with open(part, "w") as fh:
+            json.dump(value, fh, indent=2)
+        os.replace(part, path)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(part)  # it is there only when a step above failed
+
+
 def write_reports(res: dict, *, qc_path: str, journal_path: str) -> dict:
     """Write the QC-SUMMARY field and one journal line per discrepancy. Returns the QC payload.
 
@@ -203,8 +217,7 @@ def write_reports(res: dict, *, qc_path: str, journal_path: str) -> dict:
             with open(qc_path) as fh:
                 existing = json.load(fh)
         existing[QC_FIELD] = payload
-        with open(qc_path, "w") as fh:
-            json.dump(existing, fh, indent=2)
+        _replace_json(qc_path, existing)
     except (OSError, ValueError):
         pass  # the report is not the data; losing it must not look like losing the capture
     try:

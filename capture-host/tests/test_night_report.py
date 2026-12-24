@@ -620,13 +620,15 @@ def test_the_report_adds_up_the_skipped_batches_of_the_night(tmp_path):
     folder.mkdir(parents=True)
     head = cpap_edf_writer.SKIPPED_HEAD
     (folder / "a_BRP_SKIPPED.txt").write_text(head + "25;2026-12-10T22:15:04Z;25;0\n50;;25;20\n")
-    (folder / "b_BRP_SKIPPED.txt").write_text(head + "0;2026-12-11T02:00:00Z;0;5\n")
+    (folder / "b_BRP_SKIPPED.txt").write_text(head + "0;2026-12-11T02:00:00Z;0;5;unpaired;\n")
     (folder / "b_BRP_CLAMP.txt").write_text("channel;clamped samples;samples\nflow;3;9000\n")
     assert _clamp_line(tmp_path) == ["cpap edf rail: 3 flow and 0 pressure sample(s) clamped"]
     assert _skipped_line(tmp_path) == ["cpap edf skips: 3 batch(es) left out, with 50 flow and 25 pressure sample(s)"]
 
 
-@pytest.mark.parametrize("body", ["25;t;25", "25;t;x;0\n", "25;t;25;x\n", ""])
+@pytest.mark.parametrize(
+    "body", ["25;t;25", "25;t;x;0\n", "25;t;25;x\n", "", "25;t;;;hole;x\n", "25;t;;;gap;5\n", "25;t;;;hole\n"]
+)
 def test_a_skip_file_with_a_strange_row_or_no_row_is_unknown(tmp_path, body):
     folder = tmp_path / "cpap-ble" / "DATALOG" / "20261210"
     folder.mkdir(parents=True)
@@ -644,6 +646,18 @@ def test_the_report_reads_the_skip_file_that_the_sink_writes(tmp_path):
     sink.on_batch({"start_time": "2026-12-10T22:15:03", "interval_ms": 40, "channels": {"PatientFlow": [0.1] * 25}})
     sink.close()
     assert _skipped_line(tmp_path) == ["cpap edf skips: 1 batch(es) left out, with 25 flow and 0 pressure sample(s)"]
+
+
+def test_the_report_states_the_holes_and_the_overlaps_of_the_night(tmp_path):
+    sink = cpap_edf_writer.EdfSink(str(tmp_path / "cpap-ble"), "S", flow_scale_verified=True)
+    for stamp in ("22:15:03", "22:16:04", "22:16:07.500", "22:16:04"):
+        both = {"PatientFlow": [0.1] * 25, "MaskPressure": [5.0] * 25}
+        sink.on_batch({"start_time": f"2026-12-10T{stamp}Z", "interval_ms": 40, "channels": both})
+    sink.close()
+    assert _skipped_line(tmp_path) == [
+        "cpap edf skips: 0 batch(es) left out, with 0 flow and 0 pressure sample(s); 2 hole(s), 62.5 s in total; "
+        "1 overlap(s), 4.5 s in total"
+    ]
 
 
 def _audited(tmp_path, night, sensors, audits):

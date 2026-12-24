@@ -77,7 +77,8 @@ def silent_devices(status: dict, now: _dt.datetime, threshold: float = SILENT_SE
     """Return (faults, explained) as `name=<age>s` and `name=<age>s:<why>` strings.
 
     A fault is a connected device whose last sample is older than `threshold` and that nothing explains.
-    A device that is not connected, has no sample stamp, or has an unreadable one is neither."""
+    A device that is not connected is neither. A connected device with no readable sample stamp has no age:
+    it goes into the second list as `name=no-sample-stamp`, so the log names it, and it restarts nothing."""
     gates = _gates(status)
     paused = gates.get("polar_paused") or ()
     faults: list[str] = []
@@ -86,7 +87,10 @@ def silent_devices(status: dict, now: _dt.datetime, threshold: float = SILENT_SE
         if not isinstance(st, dict) or not st.get("connected"):
             continue  # absent != faulty
         age = sample_age_sec(st, now)
-        if age is None or age <= threshold:
+        if age is None:
+            explained.append(f"{name}=no-sample-stamp")
+            continue
+        if age <= threshold:
             continue
         why = alerts.explained_silence(st, paused) or gate_explanation(name, st, gates)
         if why:

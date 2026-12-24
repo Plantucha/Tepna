@@ -30,6 +30,8 @@ def test_marker_accepts_space_separator():
 
 def test_marker_none_for_non_string():
     assert D.parse_use_marker(None) is None
+    assert D.parse_use_marker("0000-01-01T00:00:00") is None  # the calendar starts at the year 1
+    assert D.parse_use_marker("0001-01-01T00:00:00") is not None
     assert D.parse_use_marker(12345) is None
 
 
