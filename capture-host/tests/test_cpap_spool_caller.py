@@ -942,3 +942,98 @@ def test_a_spool_hour_outside_the_day_prints_the_value_as_the_config_states_it(b
 )
 def test_a_spool_window_that_never_opens_prints_the_value_as_the_config_states_it(bad, shown):
     assert _armed(9, bad)["why"] == f"cpap.spool_pull.window_h={shown} would never open"
+
+
+# ── board #22604, C1 to C5 (ruling #22613) ────────────────────────────────────────────────────────
+@pytest.mark.parametrize("word", ["false", "no", "0", "off", "true", 1, 1.0, [True]])
+def test_only_the_bool_true_arms_the_pull(word):
+    """C1. The text "false" is true in Python, and it armed a pull from the device."""
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": word}}})
+    assert a == {
+        "armed": False,
+        "why": f"cpap.spool_pull.enabled={word!r} is not true or false",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+@pytest.mark.parametrize("off", [False, None, 0, ""])
+def test_an_enabled_key_that_is_off_keeps_its_message(off):
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": off, "at_hour": 9}}})
+    expected = (
+        "cpap.spool_pull.enabled=False"
+        if off is False or off is None
+        else f"cpap.spool_pull.enabled={off!r} is not true or false"
+    )
+    assert a == {"armed": False, "why": expected, "at_hour": None, "window_h": None}
+
+
+@pytest.mark.parametrize(
+    "cfg, why",
+    [
+        ({"cpap": "on"}, "cpap='on' is no mapping"),
+        ({"cpap": ["spool_pull"]}, "cpap=['spool_pull'] is no mapping"),
+        ({"cpap": {"spool_pull": True}}, "cpap.spool_pull=True is no mapping"),
+        ({"cpap": {"spool_pull": ["enabled"]}}, "cpap.spool_pull=['enabled'] is no mapping"),
+    ],
+)
+def test_a_config_value_that_is_no_mapping_names_itself(cfg, why):
+    """C2. Each of these raised an AttributeError that named no key."""
+    assert C.spool_arming(cfg) == {"armed": False, "why": why, "at_hour": None, "window_h": None}
+
+
+@pytest.mark.parametrize("empty", [None, {}, 0, ""])
+def test_an_empty_cpap_or_spool_pull_value_reads_as_absent(empty):
+    absent = "cpap.spool_pull.enabled absent -> defaults OFF (never inherits)"
+    assert C.spool_arming({"cpap": empty})["why"] == absent
+    assert C.spool_arming({"cpap": {"spool_pull": empty}})["why"] == absent
+
+
+@pytest.mark.parametrize(
+    "bad", ["1_0", "\u0663", b"9", " 9", "9 ", "-3", "+3", "9.0", "", [9], 9.5, float("nan"), float("inf")]
+)
+def test_a_value_that_int_reads_and_no_person_wrote_as_a_number_is_no_whole_number(bad):
+    """C3. `int` read "1_0" as 10, an Arabic-Indic digit as 3 and bytes as a number."""
+    assert C.whole_hour(bad) is None
+
+
+@pytest.mark.parametrize("raw, value", [(0, 0), (-3, -3), (9.0, 9), (-0.0, 0), ("9", 9), ("007", 7), (10**30, 10**30)])
+def test_an_int_a_float_with_no_fraction_and_a_text_of_ascii_digits_are_whole_numbers(raw, value):
+    got = C.whole_hour(raw)
+    assert got == value and type(got) is int
+
+
+@pytest.mark.parametrize("window_h, armed", [(24, True), (25, False), (1e30, False)])
+def test_a_window_of_more_than_a_day_does_not_arm(window_h, armed):
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "window_h": window_h}}})
+    assert a["armed"] is armed
+    if not armed:
+        assert a == {
+            "armed": False,
+            "why": f"cpap.spool_pull.window_h={int(window_h)} is more than the 24 hours of a day",
+            "at_hour": None,
+            "window_h": None,
+        }
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 10**400])
+def test_a_delay_that_is_no_finite_number_is_off(bad):
+    """C4. `nan` and `inf` passed as a delay, and an int above the float range raised."""
+    assert C.after_therapy_seconds({"after_therapy_s": bad}) is None
+
+
+def test_a_finite_delay_stays_a_float():
+    got = C.after_therapy_seconds({"after_therapy_s": 0})
+    assert got == 0.0 and type(got) is float
+    assert C.after_therapy_seconds({"after_therapy_s": 1e308}) == 1e308
+
+
+@pytest.mark.parametrize("bad", ["Summary ", " Summary", "Summary\n", "\tSummary"])
+def test_a_type_name_with_a_space_at_an_end_is_refused(bad):
+    """C5. A padded name went to the device and got a cursor of its own in the ledger."""
+    why = f"spool_type entry {bad!r} has a space at an end — the device matches the exact name"
+    for value in (bad, ["Summary", bad]):
+        with pytest.raises(ValueError) as exc:
+            C.spool_type_list(value)
+        assert str(exc.value) == why
+    assert C.spool_type_list(["Summary", "summary", "Sum mary"]) == ("Summary", "summary", "Sum mary")
