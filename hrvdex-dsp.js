@@ -55,7 +55,7 @@
     },
     inferFromData() {},
     calcVo2Cat(_vo2, _age, _sex) {
-      return '—';
+      return null;
     }
   };
   function setHooks(h) {
@@ -1493,7 +1493,7 @@
          label "ml/kg/min HRV-adj", which asserts that a modulation was measured and came out neutral.
          `_rmssd` is null on ordinary paths (`numOrNull` stores a blank Welltory cell as null, `n()`
          stores a missing `hrv.time.rmssd` as null), so the refusal has to travel: NaN through the
-         product, which `d_vo2_cat` already reads as '—' and the roll7 filter already skips. The
+         product, which `d_vo2_cat` already reads as absent and the roll7 filter already skips. The
          HR-only base estimate `d_vo2_base` still ships — it never needed an rMSSD. */
       const rmssd_adj = r._rmssd > 0 ? 1 + 0.08 * (Math.log(r._rmssd) - ln_rmssd_ref) : NaN;
       r.d_vo2_hrv = !isNaN(r.d_vo2_base) ? r.d_vo2_base * rmssd_adj : NaN;
@@ -1510,10 +1510,10 @@
       // VO2max fitness category, from the age and sex band table in `calcVo2Cat` (hrvdex-profile.js).
       /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
          road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
-         reason field of its own: the column is a string whose absent form is already '—', and the
+         reason field of its own: the column is a string whose absent form is null, and the
          VO2 reason beside it names the term. The band is also selected by sex, and an unset sex
          resolves to 'M', so the column refuses that too (board #23031, item 6). */
-      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
+      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? null : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
       // Delta from user-entered VO2max ground truth
       r.d_vo2_delta = !isNaN(r.d_vo2_hrv) && _p.vo2gt > 0 ? r.d_vo2_hrv - _p.vo2gt : NaN; // NaN when no GT entered
 
@@ -2299,14 +2299,16 @@
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
         if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
+        /* ∅ — the parser keeps a vendor 0, so a score of 0 has its key and a blank cell has none. A
+           negative score is no score. */
         var comp = {};
-        if (r._stress > 0) comp.stress = r._stress;
-        if (r._energy > 0) comp.energy = r._energy;
-        if (r._focus > 0) comp.focus = r._focus;
-        if (r._sns > 0) comp.sns = r._sns;
-        if (r._psns > 0) comp.psns = r._psns;
-        if (r._coherence > 0) comp.coherence = r._coherence;
-        if (r._hrv > 0) comp.hrvScore = r._hrv;
+        if (notNegativeOrNull(r._stress) != null) comp.stress = r._stress;
+        if (notNegativeOrNull(r._energy) != null) comp.energy = r._energy;
+        if (notNegativeOrNull(r._focus) != null) comp.focus = r._focus;
+        if (notNegativeOrNull(r._sns) != null) comp.sns = r._sns;
+        if (notNegativeOrNull(r._psns) != null) comp.psns = r._psns;
+        if (notNegativeOrNull(r._coherence) != null) comp.coherence = r._coherence;
+        if (notNegativeOrNull(r._hrv) != null) comp.hrvScore = r._hrv;
         if (Object.keys(comp).length) {
           // The tier that `hrvdex-registry.js` gives the vendor scores; the suite holds the two equal.
           comp.meta = { derived: true, tier: 'experimental' };
