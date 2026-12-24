@@ -26,9 +26,6 @@
     ch_ov_si: 'validated',
     ch_ov_vei: 'emerging',
     ch_ov_dfa: 'heuristic',
-    /* ABSENCE-SURVEY 2026-11-28 F1: the overview twin of ch_ov_dfa. It shipped with no disc
-       because the key was missing, not because anyone left it ungraded. */
-    ch_ov_dfa2: 'heuristic',
     /* ch_ov_age (ANS age) + ch_ov_map (HRV→MAP) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴) */
     /* ── Time domain ── */
     ch_stressEnergy: 'experimental',
@@ -101,9 +98,9 @@
      An id named HERE is a DECLARED exclusion — a user-selected explorer with no
      single graded metric behind it. Any other id that reaches decorate() without
      a CHART_EV tier is a MISS, and the decorator names it once. Before this map a
-     forgotten key and a decision were the same absence: ch_ov_dfa2, the overview
-     twin of the graded ch_ov_dfa, shipped with no disc, no caption and no line to
-     read (ABSENCE-SURVEY 2026-11-28 F1). Adding an id to this map is the only way
+     forgotten key and a decision were the same absence: a card with a missing key
+     shipped with no disc, no caption and no line to read (ABSENCE-SURVEY
+     2026-11-28 F1). Adding an id to this map is the only way
      to silence the report. corrHeatmap is a div, so it never reaches decorate();
      it is listed because the header above names it and a reader looks here. */
   var UNGRADED = {

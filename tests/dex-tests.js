@@ -69126,8 +69126,30 @@
       T.ok('the realm exposes decorate + MAP', !!(r.H && typeof r.H.decorate === 'function' && r.H.MAP), r.H ? 'api present' : 'no HrvChartBadges');
       if (!r.H) return;
       /* ∅ THE DEFECT. The overview twin of a graded card was graded by nothing and said nothing. */
-      T.eq('∅ · ch_ov_dfa2 is graded', r.H.MAP.ch_ov_dfa2, 'heuristic');
-      T.eq('∅ · …the same tier as its twin ch_ov_dfa', r.H.MAP.ch_ov_dfa2, r.H.MAP.ch_ov_dfa);
+      /* A CANVAS WITH NO WRITER IS AN EMPTY CARD. The page carried a second DFA card whose canvas no
+         code drew, under a disc and a caption. Each canvas of the page must have a call that draws it. */
+      var page = (env.srcHtml || {})['HRVDex.src.html'] || '';
+      var code = ['hrvdex-render.js', 'hrvdex-app.js', 'hrvdex-profile.js']
+        .map(function (f) {
+          return (env.sources || {})[f] || '';
+        })
+        .join('\n');
+      if (!page || !code.trim()) T.skip('HRVDex canvas writers · page or render source unavailable');
+      else {
+        var canvasIds = function (html) {
+          return (html.match(/<canvas\b[^>]*>/g) || []).map(function (tag) {
+            return (/\bid="([^"]+)"/.exec(tag) || [])[1] || '(no id)';
+          });
+        };
+        var unwritten = function (html) {
+          return canvasIds(html).filter(function (id) {
+            return !new RegExp('(?:mkChart|barChart|drawSimpleLine|getElementById)\\(\\s*[\'"]' + id.replace(/[^\w-]/g, '\\$&') + '[\'"]').test(code);
+          });
+        };
+        T.ok('the page has canvases to examine', canvasIds(page).length > 50, String(canvasIds(page).length));
+        T.eq('∅ · each canvas of the page has a writer in the code', unwritten(page).join(', '), '');
+        T.eq('plant · a canvas with no writer is named', unwritten(page + '<canvas id="ch_ov_dfa2"></canvas>').join(', '), 'ch_ov_dfa2');
+      }
       /* The intentional exclusions are a DECLARATION now, not a silence. */
       var U = r.H.UNGRADED || {};
       T.ok('UNGRADED declares the four explorers', !!(U.ch_corr && U.ch_hist && U.ch_weekday && U.corrHeatmap), Object.keys(U).join(', '));
