@@ -34,6 +34,8 @@ __all__ = [
     "ABSENT",
     "KEY_REJECTED",
     "KEY_REJECTED_FAULT",
+    "READ_REFUSED",
+    "READ_REFUSED_FAULT",
     "WATCHING",
     "UNKNOWN",
     "wedge_verdict",
@@ -64,6 +66,13 @@ KEY_REJECTED = "key-rejected"
 # import: this module is pure, standard-library-only and imported by the watchdog, and a protocol
 # module in its dependency list is a cycle waiting to be written.
 KEY_REJECTED_FAULT = "key-rejected"
+
+# THE SAME PROOF, ONE STEP LATER: the device completed the key exchange and then gave no state. The key
+# is good, so "re-pair" is the wrong instruction, and the radio carried the exchange, so a restart is the
+# wrong remedy. The publisher in `capture.py` (`_publish_therapy_state`) writes this kind itself, because
+# no exception reaches it on this path.
+READ_REFUSED = "read-refused"
+READ_REFUSED_FAULT = "read-refused"
 
 # A device must be missed this many consecutive rounds before absence is evidence of anything. The
 # watchdog polls at `interval_sec` (60 s by default), so 15 rounds ≈ 15 minutes. The deafness rung uses
@@ -102,6 +111,11 @@ def wedge_verdict(
         return KEY_REJECTED, (
             "the device ANSWERED and refused our pairing key — no radio remedy applies "
             "(a restart drops working links; the ladder re-offers the same key); re-pair at the machine"
+        )
+    if fault_kind == READ_REFUSED_FAULT:
+        return READ_REFUSED, (
+            "the device ANSWERED the key exchange and gave no state — no radio remedy applies "
+            "(a restart drops working links and the next read meets the same device)"
         )
     if not radio_healthy:
         # The whole-radio rung owns this. Claiming a per-device wedge while the receiver is deaf would

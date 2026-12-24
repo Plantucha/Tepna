@@ -122,7 +122,8 @@ def assess(
             "stream_min": stream_min,
             "cover": None,
             "unreachable": unreachable,
-            "detail": "no therapy duration measured (detector off, or its journal absent) — "
+            "detail": "no therapy duration measured (detector off, its journal absent, or its polls "
+            "carried no state) — "
             "this is not evidence that no therapy ran" + why,
         }
     if stream_min is None:
@@ -365,7 +366,9 @@ def therapy_minutes(
         # when it could not reach the machine (reachable=False, blank fg_state) — which is what makes
         # an outage visible at all. Counting those as "not in therapy" would be strictly WORSE than
         # the silence they replaced: the night would read as measured, and measured as fine.
-        if parts[7].strip().lower() in ("false", "0"):
+        # A reached poll with a BLANK state observed no more than a poll that failed, so it counts in the
+        # same tally: read as "not Therapy", it took minutes off the night and still read as measured.
+        if parts[7].strip().lower() in ("false", "0") or not parts[8].strip():
             unreachable += 1
             continue
         rows.append((ms, parts[8].strip()))
