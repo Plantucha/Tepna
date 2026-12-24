@@ -518,6 +518,18 @@ def test_a_capture_with_no_record_to_classify_is_not_run():
     assert v["reason"] == (
         "1 of 2 records failed CRC and 1 carry no CRC claim and no advertising address — nothing was classified"
     )
+    assert v["evidence"] == ["capture-host/ble_sniff.py", "x.pcap"]
+    assert v["producedBy"]["tool"] == "capture-host/ble_sniff.py"
+
+
+def test_the_reason_of_a_FAIL_is_the_whole_headline_on_one_line():
+    v = ble_sniff.verdict_object(ble_sniff.summarise(_pcap(_adv(0x0)), follow=RESMED), "x.pcap")
+    assert v["status"] == "FAIL"
+    assert v["reason"] == (
+        "VERDICT: 0 data-channel packets — NO connection was followed, so there is no GATT here. "
+        f"{RESMED} advertised 1 time(s) and nothing connected to it during this capture. "
+        "A sniffer can only follow a link it sees OPEN: capture across a fresh connect."
+    )
 
 
 def test_crc_bad_records_still_extend_the_span():
