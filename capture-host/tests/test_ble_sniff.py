@@ -675,7 +675,8 @@ def test_audit_reports_both_problems_when_both_hold():
     a = ble_sniff.audit(s, 600, {RING}, {SENA})
     assert len(a["problems"]) == 2
     assert a["problems"][0].startswith("window:")
-    assert "; " in ble_sniff.format_audit(a).splitlines()[1]
+    first, second = a["problems"]
+    assert ble_sniff.format_audit(a).splitlines()[1] == f"AIR AUDIT: FAILED — {first}; {second}"
 
 
 def test_audit_hears_a_device_that_only_appears_as_a_connect_target():

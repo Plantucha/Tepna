@@ -615,6 +615,15 @@ def test_a_start_or_a_zone_that_names_no_day_gives_None_and_main_counts_it(tmp_p
     assert lines[-1] == {"rounds": 1, "problems": 1}
 
 
+def test_main_counts_each_record_that_names_no_day(tmp_path, capsys):
+    lost = _m(2, _f(2, _NOON) + _f(4, _zz(1441)))
+    root = _store(tmp_path, [("a.bin", lost + lost, "Summary")])
+    assert D.main([root]) == 1
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert [x["day"] for x in lines[:2]] == [None, None]
+    assert lines[-1] == {"rounds": 1, "problems": 2}
+
+
 @pytest.mark.parametrize("tz,day", [(1440, "2026-01-02"), (-1440, "2025-12-31"), (0, "2026-01-01")])
 def test_a_zone_of_one_day_is_the_last_one_that_names_a_day(tz, day):
     rec = D.decode_record(_f(2, _NOON) + _f(4, _zz(tz)))

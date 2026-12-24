@@ -207,6 +207,11 @@ def _count(value) -> bool:
     return _number(value) and value >= 0 and (isinstance(value, int) or value.is_integer())
 
 
+def _off(got, want) -> bool:
+    """Whether `got` is further from `want` than `SHARE_TOL`. A NaN is off, because it is not near anything."""
+    return not abs(got - want) <= SHARE_TOL
+
+
 def _is_instant(at) -> bool:
     """`at` in the one form `YYYY-MM-DDTHH:MM:SS[.fff]Z`, with a date and a time that exist.
 
@@ -391,11 +396,11 @@ def _validate_contributions(c) -> None:
     share_sum = 0.0
     for i, w in zip(inputs, want):
         s = i["share"]
-        if not _number(s) or not abs(s - w) <= SHARE_TOL:
+        if not _number(s) or _off(s, w):
             raise ValueError(f"contributions input {i['key']!r}: share must be |delta| / sum of |delta| ({w})")
         share_sum += s
     # Each share can be inside the tolerance while the sum is outside it (board #20995, cause b).
-    if not abs(share_sum - 1) <= SHARE_TOL:
+    if _off(share_sum, 1):
         raise ValueError(f"contributions shares sum to {share_sum}, not 1 ± {SHARE_TOL}")
     if c["dominant"] not in [k for k, w in zip(keys, want) if w == max(want)]:
         raise ValueError("contributions.dominant must be the key with the largest |delta|")

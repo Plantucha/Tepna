@@ -1030,6 +1030,27 @@ def test_a_row_with_a_round_key_that_is_no_text_is_no_committed_row(tmp_path, ke
     assert out["stopped"] == "no-more-data" and out["cursor"] == T0  # the row is no restart authority
 
 
+def test_a_ledger_row_has_sorted_keys_and_its_file_names_its_encoding(tmp_path, monkeypatch):
+    """Two equal rows give equal bytes, whatever the order of their keys. The bytes are ASCII, so only the
+    call shows the encoding: without it the locale of the host decides."""
+    root = str(tmp_path)
+    sp.ensure_layout(root)
+    seen, real = [], open
+
+    def spy(file, *args, **kwargs):
+        if file == sp.ledger_path(root):
+            seen.append((args, kwargs))
+        return real(file, *args, **kwargs)
+
+    monkeypatch.setattr("builtins.open", spy)
+    sp.append_ledger(root, {"b": 1, "a": 2})
+    sp.append_ledger(root, {"a": 2, "b": 1})
+    monkeypatch.undo()
+    with open(sp.ledger_path(root), "rb") as fh:
+        assert fh.read() == b'{"a": 2, "b": 1}\n' * 2
+    assert [c for c in seen if c[0] == ("a",)] == [(("a",), {"encoding": "utf-8"})] * 2
+
+
 def test_a_row_with_no_round_key_stays_a_committed_row():
     row = {"round_seq": 0, "committed_cursor": T1, "round": {}}
     assert sp.committed_rows([row, {**row, "round": {"from": None, "sha256": None}}]) == [

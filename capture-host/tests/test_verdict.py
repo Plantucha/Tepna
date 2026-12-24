@@ -173,6 +173,7 @@ _BAD_PRODUCER = "producedBy must be {tool, commit[, commitReason]}"
         ),
         ({"producedBy": {"tool": "x", "commit": "main"}}, "producedBy.commit is a 7–40 hex sha or null"),
         ({"at": "2026-09-21T00:00:00+02:00"}, "at must be a real UTC instant, ISO-8601 with Z"),
+        ({"at": "2026-09-21T10:60:00Z"}, "at must be a real UTC instant, ISO-8601 with Z"),
     ],
 )
 def test_each_refusal_says_which_rule_the_object_broke(fields, message):
@@ -547,6 +548,14 @@ def test_a_share_may_sit_one_tolerance_off_and_no_further():
         verdict.validate({**_ok(), "contributions": _block(inputs=on_the_bar)})
     with pytest.raises(ValueError, match="share must be"):
         verdict.validate({**_ok(), "contributions": _block(inputs=_inputs(share=0.75 + 5e-9))})
+
+
+def test_a_share_exactly_one_tolerance_off_is_inside_it():
+    """`verdict.js` refuses only a distance ABOVE the tolerance. A share of 1e-9 for a delta of 0 is the
+    one distance that a float states exactly. The second share brings the sum back to the bar."""
+    a, b = _inputs(share=0.75 - 5e-10)
+    inputs = [a, b, {"key": "c", "share": verdict.SHARE_TOL, "delta": 0}]
+    verdict.validate({**_ok(), "contributions": _block(inputs=inputs)})
 
 
 # ── a null threshold is a stated absence, legal only where the status judges nothing ──

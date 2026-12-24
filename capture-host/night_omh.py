@@ -124,8 +124,9 @@ def read_measures(path: str, lay: Layout) -> tuple[list[list[tuple]], list[Count
     table = [line.split(lay.sep) for line in lines[1:] if not line.startswith("#")]
     if table and not data.endswith(b"\n") and not lines[-1].startswith("#"):
         # A last row with no line end is no row: `8` of `812` is still a number. Its stamp stays when a
-        # separator ends it, so only the intervals of its own notification lose their place.
-        table[-1][1:] = ["cut"] * (len(table[-1]) - 1)
+        # separator ends it, so only the intervals of its own notification lose their place. The separator
+        # stands for each cut cell: it is not empty, and it is no number.
+        table[-1][1:] = [lay.sep] * (len(table[-1]) - 1)
     stamps = [lay.stamp(cells[0]) if len(cells) == width else None for cells in table]
     got: list[list[tuple]] = []
     lost: list[Counter] = []
