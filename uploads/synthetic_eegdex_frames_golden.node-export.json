@@ -21,7 +21,7 @@
       "timingSource": "device+host",
       "independent": true,
       "anchors": 1920,
-      "spanMs": null,
+      "spanMs": 59968.749987999996,
       "ppm": -9.429020424486476,
       "spanPpm": null,
       "ppmEstimator": null,
@@ -167,6 +167,12 @@
     "recordsRead": null,
     "numRecords": null,
     "t0Reason": null,
+    "streamLoss": {
+      "gapCount": 0,
+      "lostRecords": 0,
+      "refusedRows": {},
+      "unparsable": {}
+    },
     "channelRule": "first-electrode-in-packing-order",
     "channelCandidates": [
       "left-ear",

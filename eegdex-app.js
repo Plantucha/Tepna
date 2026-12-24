@@ -406,7 +406,9 @@ import { EEGUI } from './eegdex-render.js';
           holes = seams.filter(function (s) {
             return s.cause === 'hole-over-12h';
           }).length,
-          note = fr && fr.gapCount ? ' · ' + fr.gapCount + ' gap(s), ' + fr.lostRecords + ' records absent' + (fr.restarts ? ', ' + fr.restarts + ' reconnect(s)' : '') : '';
+          /* X2: a refused row and an unreadable packet are named too, not only a counted gap. */
+          lossText = EEGUI.streamLossText(fr),
+          note = lossText ? ' · ' + lossText : '';
         if (seams.length > holes) note += ' · ' + (seams.length - holes) + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
         if (holes) note += ' · ' + holes + ' clock seam(s): a hole of more than 12 h, which is not filled';
         showFrame(frame, label, 'muse-unreadable', note, (copies.length ? ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies) : '') + ignored);
@@ -453,10 +455,13 @@ import { EEGUI } from './eegdex-render.js';
     FRAME = frame;
     EEGUI.renderSummary(RESULT, frame.truth);
     renderSqTable(RESULT);
-    setStatus(
-      'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.' +
-        (activeModel() ? '' : ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.')
-    );
+    /* X4: THE DEMO OWNS THE STATUS LINE. A model that arrives later writes `NIGHT_NOTE` again, so the
+       note holds the demo's line and never that of the night before it. The sentence about an absent
+       model stays out of the note, because that model can still arrive. */
+    var demoLine = 'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.';
+    MODEL_NOTE = '';
+    nightStatus(demoLine);
+    if (!activeModel()) setStatus(demoLine + ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
     setExportReady(true);
   }
 

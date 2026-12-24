@@ -2395,6 +2395,8 @@
         anchors: anchors.length,
         n: ax.n == null ? null : ax.n,
         ppm: ax.ppm == null ? null : ax.ppm,
+        /* The span the rate was measured over: §🔒.7 quotes no rate without it. */
+        spanMs: ax.spanMs == null ? null : ax.spanMs,
         independent: ax.independent == null ? null : ax.independent,
         /* ── THE FIVE FIELDS A TRIMMED AXIS DROPS, AND WHAT DROPPING THEM PUBLISHES ──────────────
            Measured 2026-11-15 against `dex-export.js timingBlock`, which is the one consumer of an
@@ -2479,6 +2481,16 @@
     res.lossReason = frame.lossReason == null ? null : frame.lossReason;
     res.recordTime = frame.recordTime && typeof frame.recordTime === 'object' ? frame.recordTime : null;
     res.source = frame.source || null;
+    /* X2: WHAT A TRUNCATED MUSE NIGHT LOST. `truncated` alone says that something is absent. The
+       reader counted it, so the counts travel. Present on the frame-file road only. */
+    if (res.source === 'muse-raw' && frame.frames) {
+      res.streamLoss = {
+        gapCount: eegKeep(frame.frames.gapCount),
+        lostRecords: eegKeep(frame.frames.lostRecords),
+        refusedRows: eegKeep(frame.frames.refusedRows),
+        unparsable: eegKeep(frame.frames.unparsable)
+      };
+    }
     /* EVERY LABEL THE FILE CARRIES, not only the one this node staged. The signal-quality table
        draws a column per channel, and a label this node did not read is a fact about the file that
        the analysed channel cannot state (SIGNAL-QUALITY-TABLE §3, board #9464). */
@@ -3095,6 +3107,12 @@
      reached this node unread. A label this node did not stage carries `not-applicable` on every
      fact, so `sq-table.js` drops the column and keeps its scope-card census — the ruling's first
      row, applied per channel instead of per node. */
+  /* THE ONE CALL OF THE TIMING BLOCK, so the export and the quality table state one timing source. */
+  function eegTimingBlock(summary) {
+    if (typeof DexExport === 'undefined' || !DexExport || !DexExport.timingBlock) return null;
+    return DexExport.timingBlock(summary.hostAxis ? { hostAxis: summary.hostAxis } : {});
+  }
+
   function eegSignalQuality(summary) {
     summary = summary || {};
     var q = summary.sqCensus || null;
@@ -3107,21 +3125,32 @@
        the measurement cannot be made, which is `failed` and DRAWS with its reason (board #9467 row
        4), not `not-applicable`. The raw-frame road hands over a real report and the cell is the
        measurement. */
-    var axPpm = ax && typeof ax.ppm === 'number' && isFinite(ax.ppm) ? ax.ppm : NaN;
+    /* X1: A RATE NEEDS TWO CLOCKS (§🔒.7: read `independent`, never a ~0 ppm). A host column that is
+       the device time rounded gives a rate near 0 and measures nothing, and a drawn device column is
+       no clock. An axis that gives no verdict is not a measured one, so only a plain `true` and a
+       plain `false` admit the rate. */
+    var twoClocks = !!ax && ax.ok === true && ax.independent === true && ax.deviceDrawn === false;
+    var axPpm = twoClocks && typeof ax.ppm === 'number' && isFinite(ax.ppm) ? ax.ppm : NaN;
+    var axBlock = ax ? eegTimingBlock(summary) : null;
+    var axWhy = ax
+      ? ax.reason || ax.drawnReason || ax.inertReason || (twoClocks ? 'the host axis placed no rate and named no reason' : 'the axis gives no verdict that the two columns are independent clocks')
+      : null;
     var timing = _sqCell(
       axPpm,
       'ppm of the device rate against the host axis',
-      ax
-        ? ax.reason || 'the host axis placed no rate and named no reason'
-        : 'no second clock on this input: an EDF header and a synthetic frame each carry one clock and no host stamp column, so there is nothing to measure the device rate against',
+      ax ? axWhy : 'no second clock on this input: an EDF header and a synthetic frame each carry one clock and no host stamp column, so there is nothing to measure the device rate against',
       {
         independent: ax && ax.independent != null ? ax.independent : null,
         anchors: ax && ax.anchors != null ? ax.anchors : null,
         spanMs: ax && ax.spanMs != null ? ax.spanMs : null,
-        timingSource: ax ? ax.timingSource || null : 'device',
-        resyncs: ax && ax.resyncs != null ? ax.resyncs : null
+        timingSource: ax ? (axBlock ? axBlock.timingSource : null) : 'device'
       }
     );
+    /* X3: THE RECORDER DOES WRITE TWO COMPANIONS beside each frame file. This node opens neither. */
+    var roadSidecars =
+      summary.source === 'muse-raw'
+        ? 'the recorder writes `_RAWRUNS.txt` and `_RAWSEAMS.txt` beside each frame file, and this node reads neither: it measures each gap from the frames themselves'
+        : 'an EDF file and a synthetic night carry no companion file, so this node has none to read and none to miss';
     var out = { epochSec: summary.epochSec == null ? EPOCH_SEC : summary.epochSec, channels: {} };
     labels.forEach(function (label) {
       var mine = label === picked;
@@ -3195,17 +3224,16 @@
           changed: [],
           unchanged: ['coverage', 'epochs', 'timing', 'drift', 'reference', 'flatline', 'rail', 'snr', 'mains', 'nodeSqi'],
           how: 'no sidecar reaches this node, so every cell’s before value and after value are one number',
-          population: 'the sidecar registry of `tools/sidecar-census.mjs`, read row by row: no RUNS row and no SEAMS row names an EEG stream, so this node reads none',
+          population: roadSidecars,
           measuredOn: null
         }
       };
     });
-    /* §3b — AN EMPTY LEDGER, AND THE REASON IT IS EMPTY. The census registry declares RUNS rows for
-       the ECG, optical and motion streams and SEAMS rows for five streams, and NONE of them names
-       an EEG stream. So the honest ledger is empty: a row per sidecar this node could read, of
-       which there are none. The table states the absence rather than drawing a clean ledger. */
+    /* §3b — AN EMPTY LEDGER, AND THE REASON IT IS EMPTY. A row is a companion file that this node
+       read, and it reads none on any road. The table states the reason of its own road rather than
+       drawing a clean ledger. */
     out.sidecars = [];
-    out.sidecarsReason = 'the box writes no EEG validity companion: `tools/sidecar-census.mjs` declares no RUNS row and no SEAMS row for an EEG stream, so this node has none to read and none to miss';
+    out.sidecarsReason = roadSidecars;
     return out;
   }
 
@@ -3270,7 +3298,7 @@
            Guarded like every other `DexExport` reach in this file; `dex-export.js` is inlined in
            every bundle that builds an export and co-loaded by every realm that does, so a `null`
            here is a load-order bug and the export-parity group reds on it. */
-        timing: typeof DexExport !== 'undefined' && DexExport && DexExport.timingBlock ? DexExport.timingBlock(summary.hostAxis ? { hostAxis: summary.hostAxis } : {}) : null
+        timing: eegTimingBlock(summary)
       },
       sleep: {
         epochSec: summary.epochSec == null ? EPOCH_SEC : summary.epochSec,
@@ -3351,6 +3379,7 @@
         t0Reason: summary.t0Reason || null,
         /* Present only when the clock broke, so an export with one clean clock keeps its bytes. */
         ...(summary.clockSeams ? { clockSeams: summary.clockSeams } : {}),
+        ...(summary.streamLoss ? { streamLoss: summary.streamLoss } : {}),
         /* THE PICK RULE rides `quality` and not `recording`: `export-schema.js` scrubs `recording` to an
            allow-list carried by 11 bundles, and `quality` is a declared envelope bag whose keys survive. */
         channelRule: summary.channelRule || null,
@@ -3457,6 +3486,7 @@
       numRecords: eegKeep(q.numRecords),
       t0Reason: eegKeep(q.t0Reason),
       clockSeams: Array.isArray(q.clockSeams) ? q.clockSeams : null,
+      streamLoss: q.streamLoss && typeof q.streamLoss === 'object' ? q.streamLoss : null,
       channelRule: eegKeep(q.channelRule),
       channelCandidates: eegKeep(q.channelCandidates),
       refused: eegKeep(q.refused)
