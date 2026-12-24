@@ -1323,7 +1323,7 @@ import { PPGUI } from './ppgdex-render.js';
       ['Ellipse area', r.ellArea, 'ms²', '']
     ]);
     html += sec('Frequency (Lomb–Scargle)', [
-      ['VLF', fq.vlf, 'ms²', ''],
+      ['VLF', fq.vlf, 'ms²', r.hrvRefusal ? 'no pulse contact' : ''],
       ['LF', fq.lf, 'ms²', ''],
       ['HF', fq.hf, 'ms²', ''],
       ['LF/HF', fq.lfhf, '', 'sympatho-vagal'],

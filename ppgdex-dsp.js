@@ -9414,12 +9414,16 @@
       // too-short one; absent otherwise (no committed fixture moves for an inert key).
       ...(_cvhr.reason ? { cvhrReason: _cvhr.reason } : {}),
       sd2Robust: hrvRefusal ? null : sd2Robust,
-      lfRobust,
-      hfRobust,
-      vlfRobust,
-      tpRobust,
-      lfhfRobust,
-      hfRobustLowMotion,
+      /* Board #22887 · THE SPECTRUM OF NOISE BEATS IS NO SPECTRUM. A finger record with no pulse
+         contact refused its rate and its rMSSD, and it still published band powers and a breathing
+         rate: Tern read 13.62 br/min from 20 min of made-up noise. The bands and the whole-record
+         spectrum rest on the same noise beats, so they take the same refusal. */
+      lfRobust: hrvRefusal ? null : lfRobust,
+      hfRobust: hrvRefusal ? null : hfRobust,
+      vlfRobust: hrvRefusal ? null : vlfRobust,
+      tpRobust: hrvRefusal ? null : tpRobust,
+      lfhfRobust: hrvRefusal ? null : lfhfRobust,
+      hfRobustLowMotion: hrvRefusal ? null : hfRobustLowMotion,
       hrvConfidence,
       nn,
       tt: corr.tt,
@@ -9440,7 +9444,7 @@
       sd2: hrvRefusal ? null : poin ? poin.sd2 : null,
       sd1sd2: hrvRefusal ? null : poin ? poin.sd1sd2 : null,
       ellArea: hrvRefusal ? null : poin ? poin.ellArea : null,
-      freq,
+      freq: hrvRefusal ? null : freq,
       pav,
       /* The three registry ids, flat, as every other KPI of this object is. `null` travels as it is. */
       pavLfPct: pav.lfPct,
@@ -11630,7 +11634,11 @@
          explicit wholeRecord* keys — labelled, not silently mixed in. */
         frequency: (function () {
           const epochScale = r.lfRobust != null && r.hfRobust != null;
-          const _rm = epochRespMedian(r.epochs);
+          /* Board #22887 · the epochs keep their own verdicts, so the median of their rates is cut
+             here: with no pulse contact the record publishes no rate, and the counts stay. */
+          const _held = r.hrvRefusal || null;
+          const _rm0 = epochRespMedian(r.epochs);
+          const _rm = _held ? { rate: null, n: _rm0.n, of: _rm0.of, reason: _held, few: false } : _rm0;
           return {
             vlf: epochScale ? nz(r.vlfRobust) : nz(fq.vlf),
             lf: epochScale ? nz(r.lfRobust) : nz(fq.lf),
@@ -11639,6 +11647,7 @@
             lfhf: epochScale ? nz(r.lfhfRobust) : nz(fq.lfhf),
             window: epochScale ? 'epochMedian5min' : 'wholeRecord',
             method: 'Lomb-Scargle',
+            ...(_held ? { reason: _held } : {}),
             lowConfidence: !!r.hrvLowConfidence,
             hfRobustLowMotion: nz(r.hfRobustLowMotion),
             wholeRecordLf: nz(fq.lf),
@@ -11675,7 +11684,7 @@
             wholeRecordRespRate: nz(fq.respRate),
             /* MET-2 · the cause beside a null whole-record rate. `r.freq` is null when `lombScargle`
                refused under 8 kept intervals, so the record had no spectrum to take a peak from. */
-            ...(fq.respRate == null ? { wholeRecordRespRateReason: r.freq ? fq.respRateReason || null : 'fewer-than-8-intervals' } : {}),
+            ...(fq.respRate == null ? { wholeRecordRespRateReason: _held ? _held : r.freq ? fq.respRateReason || null : 'fewer-than-8-intervals' } : {}),
             /* F1 · THE SUPPORT BEHIND THE WHOLE-RECORD RATE. `spanSec` runs first beat to last, so a
                night whose beats stop for an hour published that hour as support. The covered span and
                the largest beatless stretch travel beside the rate, which keeps its value because
