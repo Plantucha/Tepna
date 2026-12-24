@@ -3754,7 +3754,10 @@
        No source gives a share at which the index must refuse, so the index stays and two counts
        stand beside it. `correctedShare` is the part of the counted seconds that a corrected interval
        serves. `eventsOnCorrected` counts the events with more than half of their decision window on
-       such intervals, because a short run of early beats can hold each event and a small share. */
+       such intervals, because a short run of early beats can hold each event and a small share.
+       TWO LIMITS OF THE COUNT. An event outside it can still come from early beats: 20 % early at
+       random made 51 events, none counted. An event in it can be a true cycle: with every fourth beat
+       early, each event of a true 50 s cycle was counted. So it is a caution, and not a verdict. */
     let correctedShare = null,
       eventsOnCorrected = null;
     if (marks) {
