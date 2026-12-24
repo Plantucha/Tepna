@@ -27,10 +27,6 @@
   /* The weight a MEASURED near-zero coverage takes through the clamp below, and the weight the math
      takes for an UNMEASURED one. One absence, one number, and the row states which it took. */
   const W_FLOOR = 0.05;
-  /* The coverage, in percent, below which this envelope flags an item `lowQuality`. It is not
-     `DexKernel.K.QFLOOR`, which refuses a source in the Integrator. Both are 50 today, and a change to
-     one does not move the other. */
-  const LOW_QUALITY_PCT = 50;
   /* The smallest n at which the Mann–Kendall test can reach significance at all (Tern batch 58
      IN-6). The local engines test `p < SIGNIF_P` (0.1) with the continuity-corrected normal
      approximation. At n = 3 the most extreme ordering gives S = 3, var S = 3.67, z = 1.04,
@@ -85,7 +81,7 @@
        aggregates were coverage-weighted while every item weighed 1. The default now reads whether
        the caller passed a weight function. An explicit `coverageWeighted` still wins. */
     const coverageWeighted = opts.coverageWeighted != null ? opts.coverageWeighted !== false : typeof opts.weightOf === 'function';
-    const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : LOW_QUALITY_PCT;
+    const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : 50;
     const metricsDef = opts.metrics || [];
 
     // sort items ascending by floating t0Ms (items with no t0 sort last, stable)
