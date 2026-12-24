@@ -113,8 +113,14 @@ DERIVED: dict[str, tuple[str, ...]] = {
     "Event response": ("Polar_H10_*_RR.txt",),
     # the SpO2 during each stretch of high mask leak (`mask-leak-night.js`) — see `DERIVED_CPAP` too
     "Mask leak": ("Wellue_O2Ring-S_*_SPO2.csv",),
-    # the breathing rate of the chest strap beside the flow (`breathing-rate-night.js`) — see `DERIVED_CPAP` too
-    "Breathing rate": ("Polar_H10_*_ACC.txt",),
+    # the breathing rate of three body signals beside the flow (`breathing-rate-night.js`). No one of the three is
+    # required, so `DERIVED_ANY` holds them — see `DERIVED_CPAP` too
+    "Breathing rate": (),
+}
+# A DERIVED TOOL WITH LEGS THAT STAND ALONE needs at least ONE of these. The page answers for each signal that the
+# night holds and names the reason for each other one, so a night with the chest ECG and no chest movement can run it.
+DERIVED_ANY: dict[str, tuple[str, ...]] = {
+    "Breathing rate": ("Polar_H10_*_ACC.txt", "Polar_H10_*_ECG.txt", "Polar_VeritySense_*_PPG.txt"),
 }
 # WHAT A DERIVED TOOL ALSO NEEDS FROM THE CARD, as file-name ends. The card's tree is keyed by date and not by
 # session, so these files are read from the CPAPDex cell. The clock file is a requirement and not a courtesy:
@@ -1095,8 +1101,11 @@ def night_entry(
     # enumerates, or the row is assembled from two different definitions of "this night".
     for tool, required in DERIVED.items():
         card = (out.get("CPAPDex") or {"files": []})["files"]
-        out[tool] = all(_recording_files(night_dir, p, scope, stamps) for p in required) and all(
-            any(f.endswith(end) for f in card) for end in DERIVED_CPAP.get(tool, ())
+        either = DERIVED_ANY.get(tool)
+        out[tool] = (
+            all(_recording_files(night_dir, p, scope, stamps) for p in required)
+            and (either is None or any(_recording_files(night_dir, p, scope, stamps) for p in either))
+            and all(any(f.endswith(end) for f in card) for end in DERIVED_CPAP.get(tool, ()))
         )
     out["arrival"] = sorted(
         os.path.relpath(f, root) for p in ARRIVAL for f in _recording_files(night_dir, p, scope, stamps)
