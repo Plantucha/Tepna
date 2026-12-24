@@ -57,6 +57,7 @@
   var ROWS = []; // one per patient-night
   var SUBJ = []; // grouped per patient
   var RESULT = null;
+  var RUN_ACTIVE = false; // true from runBegin to runEnd
   var minNights, targetSubj;
 
   /* ∅ Row CW-1 F5: `SUBJ.length + ' patients · ' + ROWS.length + ' nights'` read as one
@@ -345,11 +346,13 @@
      heartbeat, gives the lock back and frees the run button. Before, an error left all three. */
   function runBegin() {
     lockBeat();
+    RUN_ACTIVE = true;
     $('run').disabled = true;
     return setInterval(lockBeat, 2000);
   }
   function runEnd(hb) {
     clearInterval(hb);
+    RUN_ACTIVE = false;
     lockRelease();
     $('run').disabled = false;
     if ($('cancel')) $('cancel').style.display = 'none';
@@ -1295,8 +1298,11 @@
       an.click();
     }, 'image/png');
   };
+  /* During a run a change of the glucose list does nothing. `RESULT` is then that of the run
+     before, and `ROWS` holds the part of this run that is ready, so an analysis here showed a
+     partial result with no mark. The end of the run reads the list and calls `analyze()`. */
   $('gvar').onchange = function () {
-    if (RESULT) analyze();
+    if (RESULT && !RUN_ACTIVE) analyze();
   };
   var CANCEL = false;
   $('run').onclick = function () {
