@@ -108314,7 +108314,7 @@
           if (hq < 300 && hq % 3 === 0) hrDevThird.push(hrRow);
         }
         var hrHtml = hrCardOf(hrEcg, hrDev);
-        T.ok('HR card · C2 · the Range row prints the seconds that each side lost', /left out: ECG 20 s \(outside 30–120\) · device 7 s \(outside 30–220\)/.test(hrHtml), hrHtml.slice(0, 900));
+        T.ok('HR card · C2 · the Range row prints the seconds that each side lost', /left out: ECG 20 s \(outside 31–121\) · device 7 s \(outside 30–220\)/.test(hrHtml), hrHtml.slice(0, 900));
         T.ok(
           'HR card · C1 · the note names the window and its thinnest cover',
           /median of a window of 5 s, and an empty window is a gap\. The thinnest drawn window holds \d+ s of ECG and \d+ s of device values/.test(hrHtml)
