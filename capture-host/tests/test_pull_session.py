@@ -809,10 +809,10 @@ def test_pull_hands_every_argument_to_the_attempt_in_order(tmp_path, monkeypatch
     # `device_id` rides as a keyword, None when the caller has no identity to offer (the CLI) — the
     # ledger then keys on the address, never on the auth serial (test_pull_identity_key).
     # `report` is a dict that `pull` makes when the caller hands none over, so a pass can always name its losses.
-    assert seen["kwargs"] == {"device_id": None, "report": {"incomplete": []}}
+    assert seen["kwargs"] == {"device_id": None, "report": {"incomplete": [], "left": []}}
     mine = {}
     _run(pull_session.pull("AA:BB:CC:DD:E0:10", str(tmp_path), device_id="2592302100", report=mine))
-    assert seen["kwargs"] == {"device_id": "2592302100", "report": {"incomplete": []}}
+    assert seen["kwargs"] == {"device_id": "2592302100", "report": {"incomplete": [], "left": []}}
     assert seen["kwargs"]["report"] is mine, "the dict of the caller is the one that is filled"
 
 

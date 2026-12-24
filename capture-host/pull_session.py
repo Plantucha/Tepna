@@ -51,6 +51,30 @@ async def _wait(q: asyncio.Queue, op: int, timeout: float = 20.0):
             return p
 
 
+# THE KIND OF EACH LOSS, AND WHETHER A LATER PASS CAN STILL BRING THAT DATA (board #23525). `True` withholds
+# the "last pull succeeded" stamp, because the silence of a ring that still holds data is a thing to report.
+# The kinds with `False` can come back on every pass over the same ring. If they withheld the stamp, the box
+# would send a false alert each day. They stay in the texts and in the log.
+LEAVES_DATA = {
+    "absent": True,  # the ring never appeared
+    "mute": True,  # START got no reply
+    "untried": True,  # the pass stopped before these sessions
+    "short": True,  # the bytes are not whole, or the resumed file was refused
+    "list-cut": False,
+    "refused-id": False,
+    "changed": False,
+    "bad-size": False,
+    "no-trailer": False,
+}
+
+
+def _lose(report, kind, text):
+    """Record one loss: its text for the reader, and its kind when that kind leaves data on the ring."""
+    report["incomplete"].append(text)
+    if LEAVES_DATA[kind]:
+        report["left"].append(kind)
+
+
 async def pull(
     address,
     out_dir,
@@ -68,7 +92,8 @@ async def pull(
     `report` is an optional dict that this call fills: `report["incomplete"]` is a list of texts, one for
     each session or part of the pass that did not end with trusted bytes on disk. An empty list says that
     the disk now holds each session this pass had to bring. The returned list alone cannot say that, because
-    a pass that lost sessions returns the ones that landed.
+    a pass that lost sessions returns the ones that landed. `report["left"]` holds the kind of each of those
+    losses that leaves data on the ring (`LEAVES_DATA`).
 
     `serial` is the 4-byte AUTH payload (the portable "0000" default) and nothing else. `device_id` is the
     caller's KNOWN identity of the ring (the daemon's `dev["device_id"]`), used to key the ledger when the
@@ -77,7 +102,7 @@ async def pull(
     loop = asyncio.get_running_loop()
     deadline = loop.time() + wait
     report = {} if report is None else report
-    report["incomplete"] = []
+    report["incomplete"], report["left"] = [], []
     while True:
         try:
             return await _pull_once(
@@ -86,7 +111,7 @@ async def pull(
         except BleakDeviceNotFoundError:
             if loop.time() >= deadline:
                 print("ring never appeared — wake it (USB charger / press button / re-wear) and rerun.", flush=True)
-                report["incomplete"].append("the ring never appeared")
+                _lose(report, "absent", "the ring never appeared")
                 return []
             print("ring not seen; scanning again … wear it (finger-in) with the phone app closed.", flush=True)
             await asyncio.sleep(2)
@@ -120,7 +145,9 @@ def _write_dat_sidecar(final, meta_j):
 async def _pull_once(
     address, out_dir, which, resume, adapter, serial, on_progress=None, lifecycle=None, device_id=None, report=None
 ):
-    incomplete = (report if report is not None else {}).setdefault("incomplete", [])
+    report = {} if report is None else report
+    report.setdefault("incomplete", [])
+    report.setdefault("left", [])
     # ⚠️ `resume` REPLACES what was called `ftype` here. That parameter's value went straight into
     # `file_start_frame`'s trailing u32 — an OFFSET — so the name promised a file type and delivered
     # a seek position. #2313 renamed the frame builder and removed the CLI flag but left THIS
@@ -235,7 +262,7 @@ async def _pull_once(
         if declared != len(sessions):
             cut = f"the session list is cut: the ring declared {declared}, and {len(sessions)} could be read"
             print(f"  ⚠ {cut}", flush=True)
-            incomplete.append(cut)
+            _lose(report, "list-cut", cut)
         if not sessions:
             print("no sessions found — nothing to pull.", flush=True)
             return []
@@ -291,11 +318,11 @@ async def _pull_once(
             path = os.path.abspath(os.path.join(out_dir, f"Wellue_O2Ring-S_{ts}_STORED.dat"))
             if not path.startswith(safe_root):
                 print(f"  ⚠ session id {ts!r} escapes the output dir — skipping.", flush=True)
-                incomplete.append(f"session id {ts!r} was refused")
+                _lose(report, "refused-id", f"session id {ts!r} was refused")
                 continue
             if not (ts.isdigit() and 8 <= len(ts) <= 14):
                 print(f"  ⚠ implausible session id {ts!r} — skipping.", flush=True)
-                incomplete.append(f"session id {ts!r} was refused")
+                _lose(report, "refused-id", f"session id {ts!r} was refused")
                 continue
             ident = oxy_inventory.identity(device_id, ts)
             part = path + ".part"
@@ -342,7 +369,7 @@ async def _pull_once(
             nonlocal mute_run
             mute_run += 1
             mutes.append(ts)
-            incomplete.append(f"session {ts}: no reply to START")
+            _lose(report, "mute", f"session {ts}: no reply to START")
             print(f"  ⚠ {ts}: the ring gave no reply to START — skipping this session.", flush=True)
             oxy_inventory.append_row(
                 ledger_path,
@@ -372,7 +399,7 @@ async def _pull_once(
                     f"  ⚠ {ts}: size changed under a verified record — quarantined; a human decides. Skipping.",
                     flush=True,
                 )
-                incomplete.append(f"session {ts}: its file changed after it was verified, and a human decides")
+                _lose(report, "changed", f"session {ts}: its file changed after it was verified, and a human decides")
                 continue
             # COMMIT — verified but never committed: the kill-window between the atomic rename and the
             # ledger write. commit() renames BEFORE recording, so the finished bytes are already at the
@@ -444,7 +471,7 @@ async def _pull_once(
                         failure="implausible_size",
                     ),
                 )
-                incomplete.append(f"session {ts}: implausible size {size}")
+                _lose(report, "bad-size", f"session {ts}: implausible size {size}")
                 mute_run = 0  # a bad answer is still an answer
                 await send(oxyii.file_end_frame())
                 await asyncio.sleep(0.3)
@@ -574,7 +601,7 @@ async def _pull_once(
                     except OSError:
                         pass  # best-effort: the next pass re-serves regardless, since the ledger
                         # row above already says FAILED rather than PARTIAL
-                    incomplete.append(f"session {ts}: the resumed file was refused ({vr.reason})")
+                    _lose(report, "short", f"session {ts}: the resumed file was refused ({vr.reason})")
                     continue
             # T3 — LAST BYTE RECEIVED (brief §11/§23). `VERIFYING` means exactly "bytes complete on disk,
             # validation in flight", so it is emitted ONLY for a complete transfer: a short pull's bytes are
@@ -645,14 +672,16 @@ async def _pull_once(
                     ),
                 )
             elif complete:
-                incomplete.append(f"session {ts}: no trailer, held until a second transfer reads the same bytes")
+                _lose(
+                    report, "no-trailer", f"session {ts}: no trailer, held until a second transfer reads the same bytes"
+                )
                 print(
                     f"  ⚠ NO TRAILER: {len(data)}/{size} bytes — kept as {os.path.basename(part)}, "
                     f"NOT written as a session. The next pull reads it again.",
                     flush=True,
                 )
             else:
-                incomplete.append(f"session {ts}: {len(data)} of {size} bytes")
+                _lose(report, "short", f"session {ts}: {len(data)} of {size} bytes")
                 print(
                     f"  ⚠ INCOMPLETE: {len(data)}/{size} bytes — kept as {os.path.basename(part)}, "
                     f"NOT written as a session. The next pull re-downloads it.",
@@ -720,7 +749,7 @@ async def _pull_once(
                 flush=True,
             )
         if untried:
-            incomplete.append(f"the pass stopped after two mute sessions, with {untried} session(s) not tried")
+            _lose(report, "untried", f"the pass stopped after two mute sessions, with {untried} session(s) not tried")
             print(f"  ⚠ two sessions in a row gave no reply — {untried} session(s) not tried.", flush=True)
         # NOTHING LANDED AND THE RING WAS MUTE: that is a failed pull, and the caller counts it as one.
         if mutes and not saved_paths:

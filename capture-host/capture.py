@@ -8910,7 +8910,12 @@ async def pull_oxyii_session(
             _t_bound = _time.monotonic()
             try:
                 saved = await asyncio.wait_for(_locked_pull(), timeout=_OFFLINE_OP_TIMEOUT_S)
-                _outcome["ok"] = True
+                # A RING THAT NEVER APPEARED RETURNS AN EMPTY LIST and raises nothing. Booked as a success it
+                # reset the strikes and marked the idle as synced, so no event trigger tried this ring again
+                # until it was worn, recorded and came off (board #23525).
+                _outcome["ok"] = "absent" not in (report.get("left") or [])
+                if not _outcome["ok"]:
+                    _outcome["failure"] = oxy_power.FailureClass.DEVICE_UNAVAILABLE
             except asyncio.TimeoutError as e:
                 _outcome["failure"] = oxy_power.classify_exception(e)
                 log.error(
@@ -8937,7 +8942,12 @@ async def pull_oxyii_session(
                 except OSError:
                     pass  # a file gone between rename and stat: the ledger says 0 bytes, not a raise
             pw.attempt_finished(
-                _time.monotonic(), ok=_outcome["ok"], failure=_outcome["failure"], files=len(saved), bytes=_nbytes
+                _time.monotonic(),
+                ok=_outcome["ok"],
+                failure=_outcome["failure"],
+                files=len(saved),
+                bytes=_nbytes,
+                data_left=bool(report.get("left")),
             )
             _power_flush(name)
             log.info("%s: stored-session pull finished — resuming live capture", name)
@@ -8959,6 +8969,7 @@ async def pull_oxyii_session(
     return {
         "ok": True,
         "incomplete": incomplete,
+        "data_left": bool(report.get("left")),
         "new_files": [os.path.basename(f) for f in saved],
         "sessions": [session_meta(f, name) for f in saved],
         "out_dir": out_dir,
@@ -13338,6 +13349,9 @@ async def pull_polar_offline_all(dev: dict, root: str) -> dict:
             # directories inside a session were cut, how many sessions gave no manifest, and whether
             # the SET OF SESSIONS is the whole set.
             "unlisted": unlisted,
+            # The losses that the next pass can bring. A refused name comes back on each pass, so it does not
+            # withhold the stamp that `powered_off_after_pull` reads.
+            "data_left": bool(short or unanswered_sessions or unenumerated or unlisted),
             "ok": not short and not refused and not unenumerated and not unanswered_sessions and not unlisted,
         }
 
@@ -13686,6 +13700,7 @@ async def charger_pull_poller(cfg: dict, root: str):
                 else:
                     res = await pull_polar_offline_all(dev, root)
                 new = (res or {}).get("new_files", []) if isinstance(res, dict) else []
+                data_left = bool(res.get("data_left")) if isinstance(res, dict) else False
                 if trigger == "presence" and new:
                     # §19 link 10 — stamped ONLY when the harvest produced a file. `artifact_committed`
                     # is the one link that means DATA SURVIVED, so a zero-file pull must not claim it;
@@ -13732,6 +13747,8 @@ async def charger_pull_poller(cfg: dict, root: str):
                             drained = len((more or {}).get("new_files", []) if isinstance(more, dict) else [])
                             drain = "ok" if attempt == 1 else "ok after %d attempt(s)" % attempt
                             lost = (more or {}).get("incomplete") if isinstance(more, dict) else None
+                            # The sweep asks for each session that the disk lacks, so its answer is the last word.
+                            data_left = data_left and isinstance(more, dict) and bool(more.get("data_left"))
                             if lost:
                                 drain = "incomplete: " + str(lost[0])
                             if drained:
@@ -13777,13 +13794,16 @@ async def charger_pull_poller(cfg: dict, root: str):
                         "drain": drain,
                     }
                 )
-                # HERE, and only here: the PRIMARY pull returned. This is what licenses
-                # `alerts.powered_off_after_pull` to read a following silence as the ring's idle timer
-                # rather than as an outage. Deliberately NOT set in the `except` arms below — a pull that
+                # HERE, and only here: the PRIMARY pull returned and left no data on the device. This is what
+                # licenses `alerts.powered_off_after_pull` to read a following silence as the ring's idle timer
+                # rather than as an outage. A pass that returned and left data (`data_left`: the ring never
+                # appeared, a mute session, a short file) does not move it, unless the sweep above brought the
+                # rest. Deliberately NOT set in the `except` arms below — a pull that
                 # hit OfflineBusy or a link error left data on the ring, so its silence is exactly the
                 # thing worth alerting about. A failed drain does not retract it: the comment above says
                 # the primary "already succeeded and is recorded", and the remainder stays reachable.
-                _LAST_PULL_OK[dev.get("name")] = _time.monotonic()
+                if not data_left:
+                    _LAST_PULL_OK[dev.get("name")] = _time.monotonic()
             except offline_lock.OfflineBusy:
                 _CHARGER_PULLED.discard(addr)  # slot held by another pull — retry next tick
                 _NOTWORN_PULLED.discard(addr)

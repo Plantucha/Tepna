@@ -1144,7 +1144,7 @@ def test_PLANT_an_unenumerated_session_refuses_the_aggregate_verdict(tmp_path, m
 # RESIDUE row `2026-11-07-list-recordings-publishes-a-partial-list-as-ok`. The two plants above
 # count absences INSIDE each session, but both fold over the sessions the walk happened to see. A
 # cut root listing shortened that set and reached no axis here, so this pull reported `ok` over a
-# session population of unknown size — and its `ok` is what stamps `_LAST_PULL_OK`, which licenses
+# session population of unknown size — and `data_left` withholds `_LAST_PULL_OK`, which licenses
 # `alerts.powered_off_after_pull` to call the device safely emptied.
 def test_PLANT_a_CUT_SESSION_LIST_refuses_the_aggregate_verdict(tmp_path, monkeypatch, caplog):
     fake = _FakePsFtp(
@@ -1223,6 +1223,7 @@ def test_every_onboard_recording_is_pulled_into_its_own_stamped_directory(tmp_pa
         "unenumerated": 0,
         "unanswered_sessions": 0,
         "unlisted": 0,
+        "data_left": False,
         "ok": True,
     }
     outs = [o for _p, o in fake.pulled]

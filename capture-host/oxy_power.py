@@ -613,10 +613,20 @@ class RingPower:
         return a
 
     def attempt_finished(
-        self, now: float, *, ok: bool, failure: FailureClass | None = None, files: int = 0, bytes: int = 0
+        self,
+        now: float,
+        *,
+        ok: bool,
+        failure: FailureClass | None = None,
+        files: int = 0,
+        bytes: int = 0,
+        data_left: bool = False,
     ) -> Attempt:
         """Close the open attempt. Success → synced_this_idle, strikes reset, RADIO_IDLE. Failure →
-        strike, failure-typed ERROR_BACKOFF, and on the third strike a COOLDOWN (§10/§11/§12)."""
+        strike, failure-typed ERROR_BACKOFF, and on the third strike a COOLDOWN (§10/§11/§12).
+
+        `data_left` is for a pass whose link worked and that still left sessions on the ring. It is no
+        strike, and the idle is NOT synced, so the next event trigger can bring the rest."""
         c = self.cache
         prev = self._open_attempt
         if prev is None:
@@ -631,7 +641,7 @@ class RingPower:
             self._try(_S.HARVESTING, "link taken")
         self._try(_S.DISCONNECTING, "harvest finished" if ok else "harvest failed", failure=failure)
         if ok:
-            c.last_success_at, c.retry_count, c.synced_this_idle = now, 0, True
+            c.last_success_at, c.retry_count, c.synced_this_idle = now, 0, not data_left
             c.rearm_stage = "idle"
             self.counters.harvests_ok += 1
             if a.duration_s is None:

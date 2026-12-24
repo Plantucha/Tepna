@@ -22,10 +22,12 @@ import pytest
 import acq_evidence_polar
 import capture
 import oxy_inventory
+import oxy_power
 import oxyii
 import polar_psftp as ps
 import pull_session
 import test_polar_psftp_client as PT
+from test_autopull_drain_and_evidence import _drive
 from test_capture_coverage_100 import _FakePsFtp, _offline_all
 from test_capture_runners import _o2dev
 from test_pull_session import FakeRing, _fin, _install, _run
@@ -185,9 +187,9 @@ def test_a_clean_pass_reports_NOTHING_and_a_ring_that_never_appears_reports_THAT
         return None
 
     monkeypatch.setattr(pull_session.BleakScanner, "find_device_by_filter", nobody)
-    report = {"incomplete": ["left by an earlier call"]}
+    report = {"incomplete": ["left by an earlier call"], "left": ["mute"]}
     assert _run(pull_session.pull(RING, str(tmp_path), wait=0, report=report)) == []
-    assert report["incomplete"] == ["the ring never appeared"]
+    assert report == {"incomplete": ["the ring never appeared"], "left": ["absent"]}
 
 
 # ── the ring: a session list that arrived cut ───────────────────────────────────────────────────────
@@ -217,6 +219,56 @@ def test_A_CUT_SESSION_LIST_NAMES_BOTH_COUNTS(tmp_path, monkeypatch, capsys, pay
 
 def test_a_list_that_declares_ZERO_sessions_is_whole(tmp_path, monkeypatch):
     assert _pull(monkeypatch, tmp_path, CutListRing({}, b"\x00")) == ({}, [])
+
+
+# ── the kind of each loss (board #23525): does a later pass still find that data on the ring? ─────────
+def _left(monkeypatch, out, ring, **kw):
+    """`(kinds that leave data, texts)` of one pass."""
+    os.makedirs(out, exist_ok=True)
+    _install(monkeypatch, ring)
+    report = {}
+    _run(pull_session._pull_once(RING, str(out), kw.get("which", "new"), kw.get("resume", 0), None, "0", report=report))
+    return report["left"], report["incomplete"]
+
+
+def test_A_LOSS_THAT_THE_NEXT_PASS_CAN_BRING_IS_LEFT_ON_THE_RING(tmp_path, monkeypatch):
+    blobs = {A: _blob(1), B: _blob(2), C: _blob(3), D: _blob(4)}
+    left, _ = _left(monkeypatch, tmp_path / "1", MuteRing(blobs))
+    assert left == [], "a clean pass leaves nothing"
+    left, _ = _left(monkeypatch, tmp_path / "2", MuteRing(blobs, mute=[B, C]))
+    assert left == ["mute", "mute", "untried"]
+    left, lost = _left(monkeypatch, tmp_path / "3", MuteRing(blobs, sizes={B: len(blobs[B]) + 10}))
+    assert left == ["short"] and f"{len(blobs[B])} of {len(blobs[B]) + 10} bytes" in lost[0]
+
+
+def test_A_RESUMED_FILE_THAT_WAS_REFUSED_IS_LEFT_ON_THE_RING(tmp_path, monkeypatch):
+    part = tmp_path / f"Wellue_O2Ring-S_{A}_STORED.dat.part"
+    part.write_bytes(b"\xff" * 512)
+    left, lost = _left(monkeypatch, tmp_path, MuteRing({A: _blob(4)}), resume=1)
+    assert left == ["short"] and "the resumed file was refused" in lost[0] and len(lost) == 1
+
+
+def test_A_LOSS_THAT_REPEATS_ON_EACH_PASS_IS_NAMED_AND_NOT_LEFT(tmp_path, monkeypatch):
+    """If one of these withheld the stamp of the last pull, the box would send a false alert each day."""
+    blobs = {A: _blob(1), B: _blob(2)}
+    left, lost = _left(monkeypatch, tmp_path / "1", MuteRing(blobs, sizes={A: 0}))
+    assert left == [] and "implausible size 0" in lost[0]
+    payload = b"\x03" + A.encode() + b"\0\0" + B.encode() + b"\0\0"
+    left, lost = _left(monkeypatch, tmp_path / "2", CutListRing(blobs, payload))
+    assert left == [] and "the session list is cut" in lost[0]
+    for n, bad in enumerate(("../../x", "notastamp")):
+        left, lost = _left(monkeypatch, tmp_path / f"id{n}", MuteRing(blobs), which=bad)
+        assert left == [] and lost == [f"session id {bad!r} was refused"]
+    headless = {A: _blob(1)[:-48] + bytes(48)}
+    left, lost = _left(monkeypatch, tmp_path / "3", MuteRing(headless))
+    assert left == [] and "no trailer" in lost[0]
+    out = tmp_path / "4"
+    _left(monkeypatch, out, MuteRing(blobs))
+    done = [os.path.join(d, f) for d, _s, fs in os.walk(out) for f in fs if A in f and f.endswith(".dat")]
+    with open(done[0], "ab") as fh:
+        fh.write(b"drift")
+    left, lost = _left(monkeypatch, out, MuteRing(blobs), which="all")
+    assert left == [] and "its file changed after it was verified" in lost[0]
 
 
 # ── the exit code of the ring CLI ───────────────────────────────────────────────────────────────────
@@ -382,3 +434,83 @@ def test_THE_POLAR_BUTTON_NAMES_WHAT_IS_NOT_WHOLE():
     text = _button("doPull", "doPull('a','s',btn)", {"ok": False, "manifest": manifest})
     assert text == "⚠ not complete — 1 short · 1 refused · 2 folder(s) not listed"
     assert _button("doPull", "doPull('a','s',btn)", {"ok": False, "error": "busy"}) == "failed: busy"
+
+
+# ── what the daemon does with data that a pass left behind ──────────────────────────────────────────
+@pytest.mark.parametrize(
+    "left, ok, synced, strikes",
+    [
+        ([], True, True, 0),
+        (["mute"], True, False, 0),
+        (["short", "untried"], True, False, 0),
+        (["absent"], False, False, 1),
+    ],
+)
+def test_THE_POWER_LEDGER_SYNCS_ONLY_A_RING_WITH_NO_DATA_LEFT(tmp_path, monkeypatch, left, ok, synced, strikes):
+    """A ring that never appeared was booked as a success, so no event trigger tried it again."""
+
+    async def pull(_address, _out, report=None, **_kw):
+        report["left"] = list(left)
+        return []
+
+    monkeypatch.setattr(pull_session, "pull", pull)
+    capture._OXYII_PAUSE.clear()
+    capture._POWER.pop("LeftRing", None)
+    capture.STATUS["devices"]["LeftRing"] = {"connected": False}
+    try:
+        r = _run(capture.pull_oxyii_session(_o2dev(name="LeftRing"), str(tmp_path), trigger="charger"))
+        pw = capture._POWER["LeftRing"]
+    finally:
+        capture.STATUS["devices"].pop("LeftRing", None)
+        capture._POWER.pop("LeftRing", None)
+    last = pw.attempts[-1]
+    assert r["data_left"] is bool(left)
+    assert (last.ok, pw.cache.synced_this_idle, pw.cache.retry_count) == (ok, synced, strikes)
+    assert last.failure is (None if ok else oxy_power.FailureClass.DEVICE_UNAVAILABLE)
+    assert pw.harvest_request(link_state=None, worn=False).allowed is not synced
+
+
+@pytest.mark.parametrize(
+    "primary, sweep, stamped",
+    [
+        ({"new_files": ["a"]}, {"new_files": []}, True),
+        ({"new_files": ["a"], "data_left": False, "incomplete": ["cut list"]}, {"incomplete": ["cut list"]}, True),
+        ({"new_files": [], "data_left": True}, {"new_files": [], "data_left": True}, False),
+        ({"new_files": [], "data_left": True}, {"new_files": ["a"], "data_left": False}, True),
+        ({"new_files": [], "data_left": True}, None, False),
+        ({"new_files": ["a"]}, {"new_files": [], "data_left": True}, True),
+        (None, {"new_files": []}, True),
+    ],
+)
+def test_THE_LAST_PULL_STAMP_MOVES_ONLY_WHEN_NO_DATA_WAS_LEFT(monkeypatch, primary, sweep, stamped):
+    """`powered_off_after_pull` reads the stamp, and a stamp over data left on the ring mutes the alert."""
+
+    async def pull(dev, root, which="latest", resume=False, trigger="manual"):
+        if which == "new":
+            if sweep is None:
+                raise RuntimeError("the ring went away")
+            return sweep
+        return primary
+
+    monkeypatch.setattr(capture, "_LAST_PULL_OK", {})
+    assert _drive(monkeypatch, pull).get("trigger") == "presence", "the control: the poller did pull"
+    assert ("Ring" in capture._LAST_PULL_OK) is stamped
+
+
+@pytest.mark.parametrize(
+    "fault, left",
+    [
+        ({}, False),
+        ({"_refused": {REC: ["../OUT.REC"]}}, False),
+        ({"_short": {REC: ["ACC.REC: declared 10, got 4 bytes"]}}, True),
+        ({"_no_manifest": (REC,)}, True),
+        ({"_unenumerated": {REC: 1}}, True),
+        ({"_listing": {"unlisted": 1}}, True),
+    ],
+)
+def test_A_POLAR_PASS_SAYS_WHETHER_IT_LEFT_DATA(tmp_path, monkeypatch, fault, left):
+    fake = _FakePsFtp([{"path": REC, "date": "20260719", "time": "034500"}], files={REC: ["HR.REC"]})
+    for k, v in fault.items():
+        setattr(fake, k, v)
+    r = _offline_all(tmp_path, monkeypatch, fake)
+    assert r["data_left"] is left and r["ok"] is (not fault)

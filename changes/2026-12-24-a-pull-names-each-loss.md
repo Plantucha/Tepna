@@ -26,3 +26,10 @@ The Polar sensors, `polar_psftp.py`:
 
 The capture daemon publishes `incomplete` and `refused`, and the drain text names the first loss. The two
 pull buttons of the monitor show a pull that is not whole.
+
+A pass that left data on the device is no longer a completed pull:
+
+- The box does not go quiet about that device. This covers a ring that never appeared, a session that gave no
+  reply, and a file that came back short. A loss that repeats on each pass does not change this state.
+- A ring that never appeared is a failed attempt in the power ledger. It was a success before, so the box did
+  not try that ring again on the next event.
