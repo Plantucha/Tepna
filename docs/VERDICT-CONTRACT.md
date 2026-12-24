@@ -77,9 +77,10 @@ examined, the other says something was and the rule does not bind. The validator
   `null` **with `commitReason`** (∅: absence says why). **`at`** is a real UTC instant with `Z` —
   provenance of the *run*, not a floating recording time, so the Clock Contract's floating rule does
   not apply here and the validator rejects a stamp without `Z`, or one that no calendar holds.
-- **Two validators** — `verdict.js` holds each rule here. `capture-host/verdict.py` does not yet hold four
-  of them: the `PASS` against its threshold, the empty result, the second status, and the order of a
-  `within` pair.
+- **Two validators** — `verdict.js` and `capture-host/verdict.py` hold each rule here. One list of made-up
+  objects, `capture-host/tests/vectors/verdict-cases.json`, holds the two to the same answer: a test in
+  each lane reads it. A key that this contract does not name is legal in `population`, `criterion` and
+  `producedBy`.
 - **`contributions`** — OPTIONAL, and the only optional block: what a **fused** figure is made of. The
   validator runs its leg, and so grows the `checked[]` denominator, **only for an object that carries
   it**, so a producer that attributes nothing emits the bytes it emitted before. The rules are below.

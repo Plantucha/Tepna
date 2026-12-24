@@ -64,6 +64,9 @@
   function _isInstant(s) {
     var m = ISO_UTC_RE.exec(typeof s === 'string' ? s : '');
     if (!m) return false;
+    /* No tool ran in year 0000. JavaScript holds that year, and the Python calendar starts at year 1,
+     * so the stamp got two answers (board #21000). */
+    if (m[1].slice(0, 4) === '0000') return false;
     var d = new Date(m[1] + 'Z');
     return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 19) === m[1];
   }
@@ -101,7 +104,7 @@
       return;
     }
     if (c.inputs.length < 2) push('contributions.inputs lists ' + c.inputs.length + ' input(s) — a figure with one input has nothing to attribute and carries NO block, so a block needs at least 2');
-    var seen = {};
+    var seen = Object.create(null); // no inherited name: a key `constructor` is not a second listing (board #21122)
     var unknown = 0;
     var sumAbs = 0;
     var sumShare = 0;

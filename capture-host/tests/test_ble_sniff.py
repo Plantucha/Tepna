@@ -675,13 +675,74 @@ def test_audit_reports_both_problems_when_both_hold():
     a = ble_sniff.audit(s, 600, {RING}, {SENA})
     assert len(a["problems"]) == 2
     assert a["problems"][0].startswith("window:")
-    assert "; " in ble_sniff.format_audit(a).splitlines()[1]
+    first, second = a["problems"]
+    assert ble_sniff.format_audit(a).splitlines()[1] == f"AIR AUDIT: FAILED — {first}; {second}"
 
 
 def test_audit_hears_a_device_that_only_appears_as_a_connect_target():
     """A device already being connected to may never advertise inside the window."""
     s = _night(_connect_ind(SENA_WIRE, RING_WIRE), _adv(0x0))
     assert ble_sniff.audit(s, None, {RING}, {SENA})["heard"] == [RING]
+
+
+def _bad_crc(payload: bytes) -> bytes:
+    """A v2 record around `payload` whose flags octet says the CRC failed."""
+    return _nordic(payload, flags=0x00)
+
+
+@pytest.mark.parametrize(
+    ("payloads", "why"),
+    [
+        ([_bad_crc(_adv(0x0, RING_WIRE, prefix=b""))] * 3, "all 3 records failed CRC — nothing was classified"),
+        (
+            [_bad_crc(_adv(ble_sniff.CONNECT_IND, STRANGER_WIRE + RING_WIRE, prefix=b""))] * 3,
+            "all 3 records failed CRC — nothing was classified",
+        ),
+        (
+            [b"\x01\x02\x03"] * 3,
+            "0 of 3 records failed CRC and 3 carry no CRC claim and no advertising address — nothing was classified",
+        ),
+    ],
+    ids=["bad-crc", "bad-crc-foreign-connect", "stray-bytes"],
+)
+def test_audit_of_a_full_window_with_no_classified_record_is_not_OK(payloads, why):
+    """The span counts every record, so 590 s of noise is a full window. The audit said OK there,
+    beside a NOT_RUN verdict: "0 foreign connects" over records that nothing could read."""
+    s = _night(*payloads)
+    a = ble_sniff.audit(s, 600, {RING}, {SENA}, ran_full_window=True)
+    assert a["window"] is None or "FELL BEHIND" in a["window"]
+    assert a["problems"] == ["records: " + why]
+    assert not a["ok"] and a["examined"] is False
+    r = ble_sniff.format_audit(a)
+    assert "AIR AUDIT: FAILED — records: " + why in r
+    assert "  foreign connects: not examined, no record was classified" in r
+    assert ble_sniff.verdict_object(s)["reason"] == why, "the audit and the verdict give one reason"
+
+
+def test_audit_with_one_classified_record_among_noise_is_examined():
+    """The control: one good record is enough, on either kind of channel."""
+    noise = _bad_crc(_adv(0x0, prefix=b""))
+    for good in (_nordic(_adv(0x0, RING_WIRE, prefix=b"")), _nordic(b"\x11\x22\x33\x44\x02\x03abc")):
+        a = ble_sniff.audit(_night(noise, good, noise), 600, {RING}, {SENA})
+        assert a["ok"] and a["problems"] == [] and a["examined"] is True
+        assert "  foreign connects: 0" in ble_sniff.format_audit(a).splitlines()
+
+
+def test_audit_of_an_empty_capture_names_the_absence_one_time():
+    """With a window the window line has the reason. With no window the records line has it: that
+    call said OK over a capture with no packet."""
+    empty = ble_sniff.summarise(_pcap())
+    assert ble_sniff.audit(empty, 600, {RING}, {SENA})["problems"] == ["window: no packets at all in a 600 s window"]
+    a = ble_sniff.audit(empty, None, {RING}, {SENA})
+    assert a["problems"] == ["records: the capture carried 0 records — nothing was classified"]
+
+
+def test_main_exits_3_when_no_record_was_classified(tmp_path, capsys):
+    """`tepna-sniff.sh` takes its exit code and its log line from here."""
+    p = tmp_path / "noise.pcap"
+    p.write_bytes(_pcap(_bad_crc(_adv(0x0, prefix=b""))))
+    assert ble_sniff.main([str(p), "--ours", RING]) == 3
+    assert "AIR AUDIT: FAILED — records: all 1 records failed CRC" in capsys.readouterr().out
 
 
 def test_device_addresses_reads_only_the_addresses(tmp_path):

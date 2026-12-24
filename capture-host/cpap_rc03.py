@@ -134,7 +134,7 @@ def read_blocks(root: str, signal: str, since: datetime | None = None) -> tuple[
         if since is not None and datetime.fromisoformat(row["ts"]) < since:
             continue
         if path is None:
-            problems.append(f"{row['file']}: the round file is absent")
+            problems.append(f"{row.get('file')}: the round file is absent")
             continue
         with open(path, "rb") as fh:
             raw = fh.read()

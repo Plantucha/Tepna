@@ -194,7 +194,17 @@ def _store(root, rounds):
     (root / "committed").mkdir(parents=True)
     rows = []
     for name, signal, raw, *ts in rounds:
-        rows.append(json.dumps({"file": name, "spool_type": signal, **({"ts": ts[0]} if ts else {})}))
+        rows.append(
+            json.dumps(
+                {
+                    "committed_cursor": "2026-10-03T00:00:00Z",
+                    "round_seq": 0,
+                    "file": name,
+                    "spool_type": signal,
+                    **({"ts": ts[0]} if ts else {}),
+                }
+            )
+        )
         if raw is not None:
             (root / "committed" / name).write_bytes(raw)
     (root / "cpap_spool_ledger.jsonl").write_text("\n".join(rows) + "\n")
