@@ -113201,10 +113201,11 @@
            the PPG leg's reach the parse as the witness its own rail derivation is compared against, and
            both legs print `validityLine`'s tally, because passing the sidecar is not reporting its
            absence (§∅).
-           The one file left is `geometry-passthrough`, which parses text it generates itself, beside
-           which no box wrote anything — a structural reason, not a deferral, which is why this pin's
-           reason no longer carries OPEN and the count below reads 0. */
-        var TOOLS_PIN = { files: 1, calls: 2, reason: 'research tools: text the tool generates itself, beside which no box wrote a sidecar' };
+           The two files left are `geometry-passthrough` and `vrtet-score` (4 calls in its self-test,
+           over the made-up rows of `synthAccText`). Each parses text it generates itself, beside which no
+           box wrote anything — a structural reason, not a deferral, which is why this pin's reason no
+           longer carries OPEN and the count below reads 0. */
+        var TOOLS_PIN = { files: 2, calls: 6, reason: 'research tools: text the tool generates itself, beside which no box wrote a sidecar' };
 
         function blank(s) {
           return s.replace(/[^\n]/g, '');
@@ -185111,6 +185112,12 @@
           'NOT_RUN with a recording that the tool did not refuse names the count of such recordings',
           'the tool finds the known rotation',
           'a set with one posture only gives a tie, and the tool refuses the map',
+          'a rate of 500 Hz is refused by name: the edge rule of the grid has no room',
+          'a text whose stamp check passes is not refused',
+          'a text whose stamp check fails is refused, and the refusal names the reason',
+          'no text path is refused',
+          'a stamp check that throws is refused',
+          'the real check refuses an absent text',
           'no scored recording gives NOT_RUN and a null result'
         ];
         var r = probe('tools/vrtet-score.mjs', ['--selftest'], { timeoutMs: 120000 });

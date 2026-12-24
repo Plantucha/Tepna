@@ -31,6 +31,7 @@ import { mulberry32, spearman } from './af-screen-rhythm-study.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { verify as verifyStamps } from './pre-statement-stamp.mjs';
 
 const require_ = createRequire(import.meta.url);
 const DexBuild = require_('./build-core.js');
@@ -134,6 +135,11 @@ export const MIN_RATE_BLOCKS = 5;
    half of its rate, fills the grid with no hole, and reads as complete. The real pairs of #20220 are
    1.4 % apart (25 and 25.35, 50 and 50.71, 200 and 202.77), so 5 % refuses none of them. */
 export const MAX_RATE_DIFF = 0.05;
+/* THE RATE HAS A LIMIT (row 2026-12-23-vrtet-edge-rule-can-move-a-row-backward; Heron, board #20652).
+   The 1 ms edge rule of gridByStamp needs a slot wider than 2 ms. At 500 Hz and above `edge` is 0 or
+   less, and a row with a full slot can then go to the slot before the slot of the row before it. The
+   tool refuses such a rate by name. The real rates of #20220 are 202.77 Hz and below. */
+export const MAX_GRID_FS = 500;
 export const rateDiff = (fsMeasured, fsStated) => (Number.isFinite(fsMeasured) && Number.isFinite(fsStated) && fsStated > 0 ? Math.abs(fsMeasured - fsStated) / fsStated : null);
 /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. It is the rule of the shipped
    parser (`_accBlockRate` in ecgdex-dsp.js at fcd8a5395, which the node does not export), written
@@ -200,7 +206,7 @@ export function gridByStamp(acc, fs, t0Ms, durSec) {
   /* A stamp is a whole number of ms. A row within 1 ms of an edge of its slot can belong to the slot
      on the other side of that edge: the next slot, or the slot before. It takes that slot when its
      own is full and that one is empty. The 1e-9 keeps a row at exactly 1 ms inside the rule.
-     At 500 Hz and above `edge` is 0 or less, and each row with a full slot can then move by one slot.
+     At 500 Hz and above `edge` is 0 or less, so voteNight refuses that rate (MAX_GRID_FS).
      A row with a stamp before the start of the span has pos < 0 and is outside the span. Without
      this condition, a row up to half a slot before the start rounds to slot 0. */
   const edge = 0.5 - fs / 1000 - 1e-9;
@@ -243,6 +249,7 @@ export function voteNight(realm, { acc: rawAcc, fs: fsStated, durSec, stages = n
       rows: [],
       epochs: epochs.length
     };
+  if (fs >= MAX_GRID_FS) return { refused: `the rate of ${fs.toFixed(2)} Hz is ${MAX_GRID_FS} Hz or more: the 1 ms edge rule of the grid has no room at this rate`, rows: [], epochs: epochs.length };
   const grid = gridByStamp(rawAcc, fs, t0, durSec);
   if (grid.placed === 0) return { refused: 'no sample has a stamp in the span', rows: [], epochs: epochs.length };
   if (grid.secondShare > MAX_SECOND_SHARE)
@@ -977,9 +984,15 @@ export function selftest() {
     `${blockRate(even.slice(0, 1250), false)} ${blockRate(even, false)}`
   );
   /* The copy of the rate rule against the parser of the node, on the same made-up rows (finding 3). */
-  const accText = (rows, device = true) =>
-    `Phone timestamp;${device ? 'sensor timestamp [ns];' : ''}X [mg];Y [mg];Z [mg]\n${rows.map((r) => `${new Date(r.tsMs).toISOString().replace('Z', '')};${device ? `${(r.tsMs - 1700000000000) * 1e6};` : ''}${(r.x * 1000).toFixed(1)};${(r.y * 1000).toFixed(1)};${(r.z * 1000).toFixed(1)}`).join('\n')}`;
-  const parsed25 = realm.ECGDSP.parseDeviceACC(accText(o25.acc), {});
+  /* The text of a made-up recording, which the tool writes itself: no box wrote a sidecar beside it. */
+  function synthAccText(rows, device = true) {
+    const head = `Phone timestamp;${device ? 'sensor timestamp [ns];' : ''}X [mg];Y [mg];Z [mg]`;
+    const body = rows.map(
+      (r) => `${new Date(r.tsMs).toISOString().replace('Z', '')};${device ? `${(r.tsMs - 1700000000000) * 1e6};` : ''}${(r.x * 1000).toFixed(1)};${(r.y * 1000).toFixed(1)};${(r.z * 1000).toFixed(1)}`
+    );
+    return [head, ...body].join('\n');
+  }
+  const parsed25 = realm.ECGDSP.parseDeviceACC(synthAccText(o25.acc), {});
   ok(
     'the rate of the tool is the rate of the parser of the node on the same rows',
     parsed25 != null && near(parsed25.accFs ?? parsed25.fs, blockRate(o25.acc, true), 1e-9),
@@ -987,7 +1000,7 @@ export function selftest() {
   );
   /* Losses at equal steps (board #20296): 0.9 s or 0.2 s absent in each 5 s. */
   const lossy = (lostMs) => o25.acc.filter((r) => (r.tsMs - 1700000000000) % 5000 >= lostMs);
-  const parsedLoss = realm.ECGDSP.parseDeviceACC(accText(lossy(900)), {});
+  const parsedLoss = realm.ECGDSP.parseDeviceACC(synthAccText(lossy(900)), {});
   ok(
     '…also with 0.9 s lost in each 5 s, on the clock of the device',
     near(parsedLoss.accFs ?? parsedLoss.fs, blockRate(lossy(900), true), 1e-9),
@@ -1026,7 +1039,7 @@ export function selftest() {
     near(blockRate(back(1000), false), 25.35, 0.02) && blockRate(back(400), false) > 26,
     `${blockRate(back(1000), false)} ${blockRate(back(400), false)}`
   );
-  const parsedBack = realm.ECGDSP.parseDeviceACC(accText(back(200).map((r) => ({ tsMs: Math.round(r.tsMs), x: 0, y: 0, z: 1 }))), {});
+  const parsedBack = realm.ECGDSP.parseDeviceACC(synthAccText(back(200).map((r) => ({ tsMs: Math.round(r.tsMs), x: 0, y: 0, z: 1 }))), {});
   ok(
     '…and the parser of the node gives the same rate on the rows with the step back',
     parsedBack != null &&
@@ -1042,7 +1055,7 @@ export function selftest() {
   );
   /* The host arm against the parser (board #20371, finding 2): a text with no column of the device. */
   const hostFs = (rows) => {
-    const p = realm.ECGDSP.parseDeviceACC(accText(rows, false), {});
+    const p = realm.ECGDSP.parseDeviceACC(synthAccText(rows, false), {});
     return p == null ? null : (p.accFs ?? p.fs);
   };
   const backHost = back(1000).map((r) => ({ tsMs: Math.round(r.tsMs), x: 0, y: 0, z: 1 }));
@@ -1088,6 +1101,24 @@ export function selftest() {
   ok('…and a row 2 ms after the slot before does not', g50(192).moved === 0 && g50(192).second === 1);
   ok('a row moves to no full slot', gridByStamp([{ tsMs: 200 }, { tsMs: 220 }, { tsMs: 209 }], 50, 0, 1).second === 1);
   ok('a row with a stamp before the start of the span is outside the span', gridByStamp([{ tsMs: -5 }, { tsMs: 0 }], 50, 0, 1).outside === 1);
+  /* 10 minutes at 500 Hz: a slot is 2 ms, so the edge rule has no room (Heron, board #20652). */
+  const n500 = voteNight(realm, { acc: Array.from({ length: 300000 }, (_, i) => ({ tsMs: 1700000000000 + i * 2, x: 0, y: 0, z: 1 })), fs: 500, durSec: 600, onDevice: false });
+  ok('a rate of 500 Hz is refused by name: the edge rule of the grid has no room', /500\.00 Hz is 500 Hz or more/.test(n500.refused || '') && n500.rows.length === 0, String(n500.refused));
+  /* The stamp check of the read (Kestrel, board #20490). */
+  const passed = () => ({ verdict: { status: 'PASS' }, rows: [{ why: [] }] });
+  const failed = () => ({ verdict: { status: 'FAIL' }, rows: [{ why: ['no service stamp'] }] });
+  ok('a text whose stamp check passes is not refused', stampRefusal('/x/PRE.md', passed) === null);
+  ok('a text whose stamp check fails is refused, and the refusal names the reason', /PRE\.md gives FAIL: no service stamp/.test(stampRefusal('/x/PRE.md', failed) || ''));
+  ok('no text path is refused', /no pre-statement path/.test(stampRefusal(null, passed) || ''));
+  ok(
+    'a stamp check that throws is refused',
+    /threw: boom/.test(
+      stampRefusal('/x/PRE.md', () => {
+        throw new Error('boom');
+      }) || ''
+    )
+  );
+  ok('the real check refuses an absent text', stampRefusal(join(ROOT, 'pre-statements', 'no-such-text.md')) !== null);
 
   // 6 · question 1 over recordings, with the interval
   const nights = [];
@@ -1307,6 +1338,23 @@ export function selftest() {
   return { pass, fails };
 }
 
+/* THE READ NEEDS THE STAMPS (Kestrel, board #20490). Before the one read, the tool checks the stamped
+   text with `verify` of tools/pre-statement-stamp.mjs. It refuses unless that check gives PASS. The
+   self-test gives `check` a made-up result. Returns null or the reason of the refusal. */
+export function stampRefusal(textPath, check = (f) => verifyStamps([f])) {
+  if (!textPath) return 'no pre-statement path: the read needs the stamped text (--pre <path>)';
+  let r;
+  try {
+    r = check(textPath);
+  } catch (e) {
+    return `the stamp check threw: ${e.message}`;
+  }
+  const st = r?.verdict?.status;
+  if (st === 'PASS') return null;
+  const why = (r?.rows || []).flatMap((x) => x.why || []);
+  return `the stamp check of ${basename(textPath)} gives ${st || 'no status'}${why.length ? `: ${why.join('; ')}` : ''}`;
+}
+
 /* ── cli ────────────────────────────────────────────────────────────────────────────────────── */
 function main(argv) {
   if (argv.includes('--selftest')) {
@@ -1319,8 +1367,11 @@ function main(argv) {
     console.log(JSON.stringify(verdictSample()));
     return 0;
   }
+  const i = argv.indexOf('--pre');
+  const refusal = i >= 0 ? stampRefusal(argv[i + 1] || null) : null;
+  if (refusal) console.error(`vrtet-score: ${refusal}`);
   const v = verdictObject(
-    { eligible: 0, scored: 0, result: 'not run', kappaReason: 'this tool has no reader of a real set yet: the read waits for the stamp of the pre-statement' },
+    { eligible: 0, scored: 0, result: 'not run', kappaReason: refusal || 'this tool has no reader of a real set yet: the read waits for the stamp of the pre-statement' },
     { commit: null, commitReason: 'no read', at: new Date().toISOString() }
   );
   console.log(JSON.stringify(v));
