@@ -385,6 +385,13 @@ function hrvRowDay(r) {
   return d && typeof d.getTime === 'function' && isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : 'no date';
 }
 
+/* The day and the clock time of a row. Two readings of one day differ only in the time. The parser
+   refuses a stamp with no time, so a row that has a date has a measured time too. */
+const hrvClockText = (d) => (d && typeof d.getTime === 'function' && isFinite(d.getTime()) ? ' ' + d.toISOString().slice(11, 16) : '');
+function hrvRowWhen(r) {
+  return hrvRowDay(r) + hrvClockText(r && r._date);
+}
+
 /* ∅ Shrike A2 — a scope that holds no measurement used to RETURN and clear nothing, so the previous
    scope's verdict stayed on every surface: the hero kept its score and its "Primed · Peak readiness",
    the strip kept its KPIs, the table kept its rows, and 65 charts kept their lines, for a window with
@@ -856,7 +863,7 @@ function renderKPIs(rows) {
     {
       label: 'Recov Debt',
       val: r.d_recovery_debt != null ? r.d_recovery_debt.toString() : undefined,
-      sub: 'ARI<0.9 days/14d',
+      sub: hrvCountSub('ARI<0.9 days/14d', r.d_recovery_debt_n),
       color: hrvTone('d_recovery_debt', r.d_recovery_debt),
       delta: null,
       unit: 'd'
@@ -1075,7 +1082,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'red',
       icon: '🚨',
-      msg: `<strong>${evBadge('Stress')}High Stress ${r._stress}</strong> — The stress score of ${hrvRowDay(r)} exceeds 70. Consider breathwork or reduced training load.`
+      msg: `<strong>${evBadge('Stress')}High Stress ${r._stress}</strong> — The stress score of ${hrvRowWhen(r)} exceeds 70. Consider breathwork or reduced training load.`
     });
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
@@ -1152,7 +1159,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'green',
       icon: '✅',
-      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy')}Energy ${r._energy}. Excellent HRV regulation on ${hrvRowDay(r)}.`
+      msg: `<strong>Optimal Coherence + Energy</strong> — ${evBadge('Coherence')}Coherence ${r._coherence}, ${evBadge('Energy')}Energy ${r._energy}. Excellent HRV regulation on ${hrvRowWhen(r)}.`
     });
   if (r.d_ari_line === 'high')
     alerts.push({
@@ -1250,10 +1257,17 @@ function hrvFillFor(v, pick) {
 /* #19212 F3 — a drawn limit reads the band that grades the metric. The LF/HF lines stood at 0.5 and 2.0
    while the tile graded at 0.4 and 2.5, and the SD1/SD2 lines at 0.25 and 0.35 while it graded at 0.2
    and 0.5. */
-function hrvLimitLine(id, key, label, rows, hue) {
+/* `applies` tells which rows the limit is for. The line breaks at each other row. A row that stands
+   alone between two breaks has no segment to draw, so it gets a point. */
+function hrvLimitLine(id, key, label, rows, hue, applies) {
   const limit = HRV_BANDS[id][key];
-  return { label: `${label} (${limit})`, data: rows.map(() => limit), borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: 0 };
+  const data = rows.map((r) => (!applies || applies(r) ? limit : null));
+  const alone = (i) => data[i] != null && data[i - 1] == null && data[i + 1] == null;
+  return { label: `${label} (${limit})`, data, borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: applies ? data.map((_, i) => (alone(i) ? 2 : 0)) : 0 };
 }
+/* The LF/HF band is a band for a morning reading. An all-night row keeps its value and gets no grade
+   and no limit, as its tile says. */
+const hrvMorningBand = (r) => r.d_all_night !== true;
 
 function barChart(id, labels, datasets, opts = {}) {
   opts.type = 'bar';
@@ -1355,8 +1369,8 @@ function renderAllCharts(sessionRows, sm) {
   // OVERVIEW — tiered Advanced/Research graphs (Core/Advanced/Research disclosure)
   mkChart('ch_ov_lfhf', labs, [
     { label: 'LF/HF', data: Sf((r) => r.d_lfhf), borderColor: rgba('orange', 1), fill: false },
-    hrvLimitLine('d_lfhf', 'lo', 'Lower opt', rows, 'green'),
-    hrvLimitLine('d_lfhf', 'hi', 'Upper opt', rows, 'green')
+    hrvLimitLine('d_lfhf', 'lo', 'Lower opt', rows, 'green', hrvMorningBand),
+    hrvLimitLine('d_lfhf', 'hi', 'Upper opt', rows, 'green', hrvMorningBand)
   ]);
   mkChart('ch_ov_si', labs, [{ label: 'Baevsky SI', data: Sf((r) => r.d_si), borderColor: rgba('orange', 1), backgroundColor: rgba('orange', 0.15), fill: true }]);
   mkChart('ch_ov_vei', labs, [{ label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false }, hrvLimitLine('d_vei', 'good', 'Optimal', rows, 'green')]);
@@ -1379,8 +1393,8 @@ function renderAllCharts(sessionRows, sm) {
   // FREQ DOMAIN
   mkChart('ch_lfhf', labs, [
     { label: 'LF/HF', data: Sf((r) => r.d_lfhf), borderColor: rgba('orange', 1), fill: false },
-    hrvLimitLine('d_lfhf', 'lo', 'Lower opt', rows, 'green'),
-    hrvLimitLine('d_lfhf', 'hi', 'Upper opt', rows, 'red')
+    hrvLimitLine('d_lfhf', 'lo', 'Lower opt', rows, 'green', hrvMorningBand),
+    hrvLimitLine('d_lfhf', 'hi', 'Upper opt', rows, 'red', hrvMorningBand)
   ]);
   mkChart('ch_lfhf_nu', labs, [
     { label: 'HFnu', data: Sf((r) => r.d_hfnu), borderColor: rgba('green', 1), fill: false },
@@ -1573,11 +1587,13 @@ function renderAllCharts(sessionRows, sm) {
 
   // VO2MAX & BP CHARTS
   // VO2max trend
+  const vo2gt = getProfile().vo2gt;
   mkChart('ch_vo2_trend', labs, [
     { label: 'VO2 Base (HR only)', data: S('d_vo2_base'), borderColor: rgba('blue', 0.6), borderDash: [3, 2], fill: false, pointRadius: 2 },
     { label: 'VO2 HRV-adj', data: S('d_vo2_hrv'), borderColor: rgba('green', 1), fill: false, borderWidth: 2 },
     { label: '7d Rolling Avg', data: S('d_vo2_roll7'), borderColor: rgba('cyan', 1), fill: false, borderDash: [5, 2], borderWidth: 2 },
-    { label: 'VO₂ Ground Truth', data: rows.map(() => getProfile().vo2gt), borderColor: rgba('yellow', 0.7), borderDash: [6, 3], pointRadius: 0, borderWidth: 1 },
+    // ∅ — the profile answers 0 when no ground truth was entered, and 0 is not a VO₂. Then no line.
+    ...(vo2gt > 0 ? [{ label: 'VO₂ Ground Truth', data: rows.map(() => vo2gt), borderColor: rgba('yellow', 0.7), borderDash: [6, 3], pointRadius: 0, borderWidth: 1 }] : []),
     { ...hrvLimitLine('d_vo2_hrv', 'good', 'Excellent threshold', rows, 'teal'), borderDash: [2, 4], borderWidth: 1 }
   ]);
   // VO2max delta
@@ -1843,7 +1859,10 @@ function renderHistogram() {
     if (i < 0) i = 0;
     bins[i]++;
   });
-  const dec = max - min < 10 ? 1 : 0;
+  /* The labels take their decimals from the BIN WIDTH. One decimal over a range of 0.1 printed the same
+     label on four bins, and a real spread as "σ 0.0". */
+  const dec = Math.max(max - min < 10 ? 1 : 0, Math.min(6, Math.ceil(-Math.log10(w))));
+  const sdec = Math.max(1, dec);
   const labels = bins.map((_, i) => (min + i * w).toFixed(dec));
   const mean = _patMean(vals),
     med = _patMedian(vals),
@@ -1855,12 +1874,12 @@ function renderHistogram() {
      holds — so one badge before that metric's name grades all four, and the name makes the
      badge's subject readable. The grade comes from the registry (hrvdex-registry.js), which this
      change taught to resolve the PATTERN_METRICS spellings. */
-  if (sub) sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · μ ' + mean.toFixed(1) + ' · median ' + med.toFixed(1) + ' · σ ' + sd.toFixed(1) + ' · n ' + vals.length;
+  if (sub) sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · μ ' + mean.toFixed(sdec) + ' · median ' + med.toFixed(sdec) + ' · σ ' + sd.toFixed(sdec) + ' · n ' + vals.length;
   barChart(
     'ch_hist',
     labels,
     [{ label: _patLabel(key) + ' frequency', data: bins, backgroundColor: rgba('teal', 0.5), borderColor: rgba('teal', 1), borderWidth: 1, barPercentage: 1.0, categoryPercentage: 0.97 }],
-    { yAxis: { title: { display: true, text: 'days', color: '#6e85a8', font: { size: 9 } } } }
+    { yAxis: { title: { display: true, text: 'readings', color: '#6e85a8', font: { size: 9 } } } }
   );
 }
 
@@ -1880,9 +1899,16 @@ function renderScatterExplorer() {
     pts.map((p) => p.x),
     pts.map((p) => p.y)
   );
+  // A metric that holds one value has no correlation. That is a different reason from too few pairs.
+  const still = [
+    ['x', kx],
+    ['y', ky]
+  ]
+    .filter(([axis]) => pts.length && pts.every((p) => p[axis] === pts[0][axis]))
+    .map(([, k]) => _patShort(k));
   const sub = document.getElementById('corrStats');
   if (sub) {
-    if (isFinite(r)) {
+    if (isFinite(r) && !still.length) {
       const strength = Math.abs(r) > 0.7 ? 'strong' : Math.abs(r) > 0.4 ? 'moderate' : Math.abs(r) > 0.2 ? 'weak' : 'negligible';
       const col = Math.abs(r) > 0.4 ? (r > 0 ? 'var(--status-ok)' : 'var(--status-concern)') : 'var(--text2)';
       /* The same defect as M3 on the sibling card, which the triage did not flag: Pearson r is a
@@ -1904,7 +1930,9 @@ function renderScatterExplorer() {
         (r < 0 ? ' (inverse)' : '') +
         ' · n ' +
         n;
-    } else sub.textContent = 'not enough paired data';
+    } else
+      sub.textContent =
+        pts.length >= PAT_MIN_PAIRS && still.length ? still.join(' and ') + (still.length > 1 ? ' do' : ' does') + ' not change here, so there is no correlation · n ' + n : 'not enough paired data';
   }
   if (charts['ch_corr']) charts['ch_corr'].destroy();
   const cv = document.getElementById('ch_corr');
@@ -1950,16 +1978,20 @@ function renderWeekday() {
       let hi = -Infinity,
         lo = Infinity,
         hiD = '',
+        hiN = 0,
+        loN = 0,
         loD = '';
       avgs.forEach((v, i) => {
         if (isFinite(v)) {
           if (v > hi) {
             hi = v;
             hiD = PATTERN_WEEKDAYS[i];
+            hiN = buckets[i].length;
           }
           if (v < lo) {
             lo = v;
             loD = PATTERN_WEEKDAYS[i];
+            loN = buckets[i].length;
           }
         }
       });
@@ -1972,10 +2004,14 @@ function renderWeekday() {
         hiD +
         '</strong> (' +
         hi.toFixed(1) +
+        ', n ' +
+        hiN +
         ') · lowest <strong style="color:var(--status-concern)">' +
         loD +
         '</strong> (' +
         lo.toFixed(1) +
+        ', n ' +
+        loN +
         ')';
     } else sub.textContent = 'not enough data';
   }
@@ -2063,7 +2099,11 @@ function renderPatterns() {
 
 /* ===== TABLE ===== */
 const TABLE_COLS = [
-  { key: '_date', label: 'Date', fmt: (v) => (v instanceof Date ? v.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' }) : '') },
+  {
+    key: '_date',
+    label: 'Date',
+    fmt: (v) => (v instanceof Date ? v.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' }) + hrvClockText(v) : '')
+  },
   { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_cv_calc') },
   { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: hrvPill('_stress') },
   { key: '_energy', label: 'Energy', fmt: (v) => fmt1(v), color: hrvPill('_energy') },
@@ -2072,7 +2112,7 @@ const TABLE_COLS = [
   { key: 'd_lnrmssd', label: 'ln(rMSSD)', fmt: (v) => fmt2(v) },
   { key: 'd_si', label: 'Baevsky SI', fmt: (v) => fmt0(v), color: hrvPill('d_si') },
   { key: 'd_rmssd_sdnn', label: 'rMSSD/SDNN', fmt: (v) => fmt2(v) },
-  { key: 'd_lfhf', label: 'LF/HF', fmt: (v) => fmt2(v), color: hrvPill('d_lfhf') },
+  { key: 'd_lfhf', label: 'LF/HF', fmt: (v) => fmt2(v), gradeBy: (r) => (hrvMorningBand(r) ? r.d_lfhf : null), color: hrvPill('d_lfhf') },
   { key: 'd_hfnu', label: 'HFnu', fmt: (v) => fmtU(fmt1, v, '%') },
   { key: 'd_lfnu', label: 'LFnu', fmt: (v) => fmtU(fmt1, v, '%') },
   { key: 'd_vlf_pct', label: 'VLF%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_vlf_pct') },
@@ -2171,8 +2211,8 @@ function pillClass(colorFn, val) {
 const HRV_TABLE_CAP = 60;
 function hrvTableCountText(total, cap) {
   const c = Number.isFinite(cap) ? cap : HRV_TABLE_CAP;
-  if (!Number.isFinite(total)) return 'No night count for this scope.';
-  return total > c ? c + ' of ' + total + ' nights, the most recent first.' : total + ' of ' + total + ' nights.';
+  if (!Number.isFinite(total)) return 'No reading count for this scope.';
+  return total > c ? c + ' of ' + total + ' readings, the most recent first.' : total + ' of ' + total + ' readings.';
 }
 function renderTable(rows) {
   const thead = document.getElementById('tableHead');

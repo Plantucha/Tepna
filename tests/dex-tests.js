@@ -145958,12 +145958,12 @@
 
           /* A4 — `slice(0, 60)` dropped every older night with no line on the page. */
           T.eq('A4 · the row cap is named once', env.HrvTableCap, 60);
-          T.eq('A4 · a 212-night import says how many of them the table prints', env.HrvTableCountText(212), '60 of 212 nights, the most recent first.');
-          T.eq('A4 · a 12-night import says all twelve are there', env.HrvTableCountText(12), '12 of 12 nights.');
-          T.eq('A4 · exactly 60 nights is not a truncation', env.HrvTableCountText(60), '60 of 60 nights.');
-          T.eq('A4 · 61 nights is', env.HrvTableCountText(61), '60 of 61 nights, the most recent first.');
-          T.eq('A4 · an absent count reports the absence, never a 0', env.HrvTableCountText(NaN), 'No night count for this scope.');
-          T.eq('A4 · the cap is a parameter, so a caller may state its own', env.HrvTableCountText(100, 10), '10 of 100 nights, the most recent first.');
+          T.eq('A4 · a 212-reading import says how many of them the table prints', env.HrvTableCountText(212), '60 of 212 readings, the most recent first.');
+          T.eq('A4 · a 12-reading import says all twelve are there', env.HrvTableCountText(12), '12 of 12 readings.');
+          T.eq('A4 · exactly 60 readings is not a truncation', env.HrvTableCountText(60), '60 of 60 readings.');
+          T.eq('A4 · 61 readings is', env.HrvTableCountText(61), '60 of 61 readings, the most recent first.');
+          T.eq('A4 · an absent count reports the absence, never a 0', env.HrvTableCountText(NaN), 'No reading count for this scope.');
+          T.eq('A4 · the cap is a parameter, so a caller may state its own', env.HrvTableCountText(100, 10), '10 of 100 readings, the most recent first.');
           T.ok('A4 · an empty scope clears the count, so no stale total survives', env.HrvClearedIds.indexOf('tableCount') >= 0, env.HrvClearedIds.join(','));
 
           /* A3 — the review card surfaced twelve numbers. Three read `experimental` while the
@@ -185771,6 +185771,200 @@
           H.sb.allRows = rows;
           H.run('rerender()');
           T.eq('hrvdex R1 control · only 2 morning rows fall back to every row', kp, [1, 2, 4]);
+        }
+
+        /* ── hrvdex-render.js over the REAL parser and DSP ── the seven surface repairs of Tern #23011. */
+        var drawn = [];
+        var S7 = null;
+        var S7Chart = function (cv, cfg) {
+          drawn.push(cfg);
+          this.destroy = function () {};
+        };
+        S7Chart.defaults = {};
+        try {
+          S7 = realm(['clock.js', 'kernel-constants.js', 'hrvdex-registry.js', 'hrvdex-dsp.js', 'hrvdex-render.js'], {
+            __DEX_NAMESPACED__: true,
+            charts: {},
+            localStorage: {
+              getItem: function () {
+                return null;
+              },
+              setItem: function () {},
+              removeItem: function () {}
+            },
+            Chart: S7Chart
+          });
+        } catch (e) {
+          T.ok('S7 · the parser, the DSP and the render file load in one realm', false, String((e && e.stack) || e));
+        }
+        if (S7) {
+          var s7prof = { age: 40, sex: 'M', weight: 75, height: 175, sbp: 120, dbp: 78, vo2gt: 0, hrmax: 180, hrrest: 60 };
+          S7.sb.getProfile = function () {
+            return s7prof;
+          };
+          S7.sb.HRVDex.setHooks({
+            getProfile: S7.sb.getProfile,
+            setStatus: function () {},
+            setProgress: function () {},
+            inferFromData: function () {},
+            renderAll: function () {},
+            rerender: function () {}
+          });
+          var s7load = function (list) {
+            var head = 'Date,Time,Stress(HRV),Energy(HRV),HRV Score,Measurement HR,Mean RR,SDNN,rMSSD,Total power,HF,LF,VLF';
+            var lines = list.map(function (o) {
+              var hf = o.hf || 500;
+              var lf = o.lf || 700;
+              return [o.d, o.t || '', o.st || 40, o.en || 60, 50, 60, 1000, 55, o.rm || 40, 2000, hf, lf, 800].join(',');
+            });
+            S7.sb.__csv = head + '\n' + lines.join('\n') + '\n';
+            S7.run('HRVDex._bare.parseCSV(__csv, { replace: true }); HRVDex.windowDays = 999; allRows = HRVDex.allRows;');
+            drawn.length = 0;
+            return S7.sb.HRVDex.allRows;
+          };
+          var s7html = function (id) {
+            return S7.doc.getElementById(id).innerHTML;
+          };
+          var s7series = function (label) {
+            var out = [];
+            drawn.forEach(function (c) {
+              c.data.datasets.forEach(function (d) {
+                if (String(d.label).indexOf(label) === 0) out.push(d);
+              });
+            });
+            return out;
+          };
+
+          /* Item 1: no ground truth entered means no line. */
+          s7load([
+            { d: '2026-06-01', t: '07:00:00' },
+            { d: '2026-06-02', t: '07:00:00' }
+          ]);
+          S7.run('renderAllCharts(allRows)');
+          T.ok('S7-1 · ANTI-VACUITY: the VO₂ trend draws', s7series('VO2 HRV-adj').length === 1, String(drawn.length));
+          T.eq('🔴 S7-1 · an empty field gives no VO₂ Ground Truth line', s7series('VO₂ Ground Truth').length, 0);
+          s7prof.vo2gt = 48;
+          drawn.length = 0;
+          S7.run('renderAllCharts(allRows)');
+          T.eq('S7-1 · a value of 48 gives the line at 48', JSON.stringify(s7series('VO₂ Ground Truth')[0].data), '[48,48]');
+          s7prof.vo2gt = 0;
+
+          /* Item 5: the time tells two readings of one day apart, and an absent time is not 00:00. */
+          var dateCells = function () {
+            S7.run('renderTable(allRows)');
+            return (s7html('tableBody').match(/<tr><td>[^<]*/g) || []).map(function (c) {
+              return c.replace('<tr><td>', '');
+            });
+          };
+          s7load([
+            { d: '2026-06-02', t: '07:05:00' },
+            { d: '2026-06-02', t: '21:30:00', st: 85 }
+          ]);
+          T.eq('🔴 S7-5 · two readings of one day show two times', dateCells().join(' | '), 'Jun 2, 26 21:30 | Jun 2, 26 07:05');
+          T.eq('S7-5 · the count line counts readings', S7.doc.getElementById('tableCount').textContent, '2 of 2 readings.');
+          S7.run('renderAlerts(allRows)');
+          T.ok('S7-5 · the alert names the time of its row', s7html('alertPanel').indexOf('The stress score of 2026-06-02 21:30 exceeds 70') >= 0, s7html('alertPanel').slice(-400));
+          s7load([{ d: '2026-06-02', t: '07:05:00' }, { d: '2026-06-03' }]);
+          T.eq('S7-5 · a row whose file gave no time is refused, so no 00:00 is made up', dateCells().join(' | '), 'Jun 2, 26 07:05');
+          s7load([{ d: '2026-06-02', t: '00:00:00' }]);
+          T.eq('S7-5 · CONTROL: a reading taken at midnight shows 00:00', dateCells().join(' | '), 'Jun 2, 26 00:00');
+
+          /* Item 6: the LF/HF band is a morning band. */
+          var three = s7load([
+            { d: '2026-06-01', t: '07:00:00', hf: 200, lf: 700 },
+            { d: '2026-06-02', t: '07:00:00', hf: 200, lf: 700 },
+            { d: '2026-06-03', t: '07:00:00', hf: 200, lf: 700 }
+          ]);
+          three[1].d_all_night = true;
+          S7.run('renderTable(allRows); renderAllCharts(allRows)');
+          var ratioCells = s7html('tableBody')
+            .split('<tr>')
+            .slice(1)
+            .map(function (tr) {
+              return (tr.match(/<td>(?:<span class="[^"]*">)?3\.50(?:<\/span>)?<\/td>/) || ['NONE'])[0];
+            });
+          T.eq('🔴 S7-6 · the all-night 3.50 has no colour in the table', ratioCells[1], '<td>3.50</td>');
+          T.ok('S7-6 · CONTROL: each morning 3.50 keeps its colour', /pill-yellow/.test(ratioCells[0]) && /pill-yellow/.test(ratioCells[2]), ratioCells.join(' '));
+          var limits = s7series('Lower opt (0.')
+            .concat(s7series('Upper opt (2.'))
+            .filter(function (d) {
+              return Array.isArray(d.pointRadius);
+            });
+          T.eq('S7-6 · ANTI-VACUITY: two charts draw two limits each', limits.length, 4);
+          T.ok(
+            '🔴 S7-6 · each limit line has a gap at the all-night row and keeps both mornings',
+            limits.every(function (d) {
+              return d.data[1] === null && d.data[0] > 0 && d.data[2] === d.data[0];
+            }),
+            JSON.stringify(
+              limits.map(function (d) {
+                return d.data;
+              })
+            )
+          );
+          T.eq('S7-6 · a morning alone between two gaps draws as a point', JSON.stringify(limits[0].pointRadius), '[2,0,2]');
+
+          /* Item 8: the debt tile names its measured days. */
+          var debt = s7load(
+            [1, 2, 3, 4, 5].map(function (n) {
+              return { d: '2026-06-0' + n, t: '07:00:00' };
+            })
+          );
+          S7.run('renderKPIs(allRows)');
+          var debtN = debt[4].d_recovery_debt_n;
+          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('ARI<0.9 days/14d · n=' + debtN + '<') >= 0, String(debtN));
+
+          /* Item 9: each named weekday carries its own count. 2026-06-01 is a Monday. */
+          s7load(
+            [{ d: '2026-06-01', t: '07:00:00', rm: 90 }].concat(
+              ['02', '09', '16'].map(function (n) {
+                return { d: '2026-06-' + n, t: '07:00:00' };
+              })
+            )
+          );
+          S7.run('renderWeekday()');
+          var wd = s7html('wdStats').replace(/<[^>]+>/g, '');
+          T.ok('🔴 S7-9 · the highest and the lowest day carry their counts', wd.indexOf('highest Mon (90.0, n 1)') >= 0 && wd.indexOf('lowest Tue (40.0, n 3)') >= 0, wd);
+
+          /* Item 10: the label decimals follow the bin width. */
+          var ent = s7load(
+            [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+              return { d: '2026-06-0' + n, t: '07:00:00' };
+            })
+          );
+          [0.887, 0.9, 0.915, 0.93, 0.945, 0.96, 0.975, 0.991].forEach(function (v, i) {
+            ent[i].d_spectral_ent = v;
+          });
+          S7.doc.getElementById('histMetric').dataset.filled = '1';
+          S7.doc.getElementById('histMetric').value = 'd_spectral_ent';
+          S7.run('renderHistogram()');
+          var hist = drawn[drawn.length - 1];
+          T.eq('🔴 S7-10 · 0.887 to 0.991 gives six different labels', hist.data.labels.length + ' ' + new Set(hist.data.labels).size, '6 6');
+          T.ok('S7-10 · and a σ that is not 0.0', /σ 0\.04/.test(s7html('histStats')), s7html('histStats'));
+          T.eq('S7-10 · the axis counts readings', hist.options.scales.y.title.text, 'readings');
+
+          /* Item 11: a metric that does not change is not a shortage of pairs. */
+          var pairText = function (x, y) {
+            ['corrX', 'corrY'].forEach(function (id, i) {
+              S7.doc.getElementById(id).dataset.filled = '1';
+              S7.doc.getElementById(id).value = [x, y][i];
+            });
+            S7.doc.getElementById('corrStats').textContent = '';
+            S7.run('renderScatterExplorer()');
+            return S7.doc.getElementById('corrStats').textContent;
+          };
+          s7load(
+            [1, 2, 3, 4, 5].map(function (n) {
+              return { d: '2026-06-0' + n, t: '07:00:00', en: 50 + n };
+            })
+          );
+          T.eq('🔴 S7-11 · five full pairs with a constant metric name that metric', pairText('_stress', '_energy'), 'Stress does not change here, so there is no correlation · n 5');
+          T.eq('S7-11 · two constant metrics are both named', pairText('_stress', '_hr'), 'Stress and Resting HR do not change here, so there is no correlation · n 5');
+          s7load([
+            { d: '2026-06-01', t: '07:00:00' },
+            { d: '2026-06-02', t: '07:00:00' }
+          ]);
+          T.eq('S7-11 · CONTROL: two pairs are still too few', pairText('_stress', '_energy'), 'not enough paired data');
         }
 
         /* ── pulsedex-render.js ── R1 (_ansPct) · R2 · R3 · R6 · R8 (renderTable rows) · R7 (reRender) */
