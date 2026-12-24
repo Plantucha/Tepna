@@ -163,6 +163,8 @@
       "ulfReason": "the record spans 0 h, and the ULF band needs at least 24 h",
       "hfnu": 98.7,
       "respRate": 13.2,
+      "respRateEpochs": 1,
+      "respRateEpochsOf": 1,
       "respRateEpochStats": null,
       "method": "Lomb–Scargle",
       "respRateMethod": "RSA (HF-peak of RR spectrum)",

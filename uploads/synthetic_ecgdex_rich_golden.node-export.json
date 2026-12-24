@@ -90,8 +90,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2bcc65550dfa",
-        "computeHash": "c6699f62023b"
+        "manifestHash": "434a7a85c672",
+        "computeHash": "1bbaf797e843"
       },
       "evidence": {
         "envelopeRef": null,
@@ -120,8 +120,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2bcc65550dfa",
-        "computeHash": "c6699f62023b"
+        "manifestHash": "434a7a85c672",
+        "computeHash": "1bbaf797e843"
       },
       "evidence": {
         "envelopeRef": null,
@@ -150,8 +150,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2bcc65550dfa",
-        "computeHash": "c6699f62023b"
+        "manifestHash": "434a7a85c672",
+        "computeHash": "1bbaf797e843"
       },
       "evidence": {
         "envelopeRef": null,
@@ -720,6 +720,8 @@
       "refusedWindows": 0,
       "method": "Lomb–Scargle",
       "respRate": 13.2,
+      "respRateEpochs": 1,
+      "respRateEpochsOf": 1,
       "respRateMethod": "RSA (HF-peak of RR spectrum)",
       "respFromEDR": null,
       "respFromEDRReason": "no dominant EDR period in the 2.5–10 s search band — respiration not recoverable from R-peak amplitude on this record",
