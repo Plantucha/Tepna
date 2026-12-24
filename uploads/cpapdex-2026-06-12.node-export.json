@@ -213,6 +213,7 @@
       "spo2Mean": null,
       "desatCount": null,
       "artifactCount": null,
+      "levelChangeCount": null,
       "pulseLane": null,
       "selfGate": null
     },
@@ -227,6 +228,7 @@
       "spo2Mean": null,
       "desatCount": null,
       "artifactCount": null,
+      "levelChangeCount": null,
       "pulseLane": null,
       "selfGate": null
     }

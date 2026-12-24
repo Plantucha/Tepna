@@ -12,3 +12,4 @@ CPAPDex no longer counts the usual level after a rise of SpO2 as a desaturation.
 - `oximetry.levelChangeCount` gives the count of removed events. The oximetry card names that count when it is more than 0.
 - ODI, `desatCount` and each figure that reads the same events can go down.
 - A shared test runs both copies of the rule on the same 6 made-up nights and finds no difference.
+- The export has the new field `levelChangeCount` beside `artifactCount` in each oximetry record. It is null when no oximeter gave a value. The metrics table has the same count.

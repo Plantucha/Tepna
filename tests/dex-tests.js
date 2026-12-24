@@ -102029,6 +102029,23 @@
               return o.selfGate + '/' + o.pulseLane;
             });
             T.eq('∅ A2 · selfGate reads the Pulse lane the node measured, and claims nothing where no lane answered', _sg.join(' '), 'active/present ungated/absent null/null');
+            /* DESAT-SIDES (Tern #22845) — the export gave a lower `desatCount` and no count of what the rule removed. */
+            var _lc = CF.cpapBuildExport({
+              t0Ms: Date.UTC(2026, 5, 12, 22, 0, 0),
+              metrics: { residualAHI: 4.2 },
+              sessions: [
+                { oximetry: { available: true, desatCount: 1, artifactCount: 0, levelChangeCount: 11 } },
+                { oximetry: { available: true, desatCount: 144, artifactCount: 0, levelChangeCount: 0 } },
+                { oximetry: { available: false, reason: 'no-sa2-file' } }
+              ]
+            });
+            T.eq(
+              '∅ the export gives the events removed as a change of level, a real 0 as 0, and null with no oximeter',
+              (_lc.oximetry || []).map(function (o) {
+                return o.levelChangeCount;
+              }),
+              [11, 0, null]
+            );
           }
         } else {
           T.ok('§20 · env.CpapFusion.cpapCrossMetrics available', false, 'not wired — gate skipped');

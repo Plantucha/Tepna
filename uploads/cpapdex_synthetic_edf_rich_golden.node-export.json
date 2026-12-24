@@ -1982,6 +1982,7 @@
       "spo2Mean": 96.4,
       "desatCount": 4,
       "artifactCount": 0,
+      "levelChangeCount": 0,
       "pulseLane": "present",
       "selfGate": "active"
     }

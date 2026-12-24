@@ -759,6 +759,7 @@
           "spo2Mean": 95.8,
           "desatCount": 1,
           "artifactCount": 0,
+          "levelChangeCount": 0,
           "pulseLane": "present",
           "selfGate": "active"
         }
@@ -1188,6 +1189,7 @@
           "spo2Mean": 95.8,
           "desatCount": 1,
           "artifactCount": 0,
+          "levelChangeCount": 0,
           "pulseLane": "present",
           "selfGate": "active"
         }
@@ -1617,6 +1619,7 @@
           "spo2Mean": 95.8,
           "desatCount": 1,
           "artifactCount": 0,
+          "levelChangeCount": 0,
           "pulseLane": "present",
           "selfGate": "active"
         }
