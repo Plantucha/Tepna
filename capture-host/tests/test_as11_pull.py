@@ -669,6 +669,10 @@ def _ok(*names):
         (["PatientFlow", "_LKF"], _ok("PatientFlow"), "'_LKF'"),
         (["PatientFlow", "_LKF", "_TGT"], _ok("PatientFlow", "Leak"), "'_LKF', '_TGT'"),
         (["MaskPressure", "_LKF"], _ok("Leak", "Other"), "'MaskPressure', '_LKF'"),
+        # A spare entry with no name says nothing about any tag (board #22763).
+        (["PatientFlow", "_LKF"], [*_ok("PatientFlow"), {"valid": True}], "'_LKF'"),
+        (["PatientFlow", "_LKF"], _ok("PatientFlow", ""), "'_LKF'"),
+        (["PatientFlow", "_LKF"], _ok("PatientFlow", 7), "'_LKF'"),
     ],
 )
 def test_an_ACK_THAT_LEAVES_OUT_AN_ID_is_a_refusal(asked, acks, missing):

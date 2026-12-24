@@ -283,7 +283,8 @@ def _check_stream_ack(ids: list, acks) -> None:
 
     ⚠️ A short `_XXX` tag is weaker, on purpose. No recorded live ack shows how the device spells one, and a
     strict comparison could refuse each stream of a night over an optional channel. So a tag with no entry
-    passes only when the ack holds a spare valid entry that can be that tag under another name.
+    passes only when the ack holds a spare valid entry that can be that tag under another name. An entry
+    with no name can be no tag.
     """
     if not isinstance(acks, list):
         raise As11Error("StartStream returned no dataIds list")
@@ -295,7 +296,7 @@ def _check_stream_ack(ids: list, acks) -> None:
     if rejected:
         raise As11Error(f"StartStream: device rejected dataId(s): {rejected}")
     missing = [i for i in ids if i not in valid]
-    spare = [n for n in valid if n not in ids]
+    spare = [n for n in valid if isinstance(n, str) and n and n not in ids]
     if len(missing) > len(spare) or not all(i.startswith("_") for i in missing):
         raise As11Error(f"StartStream: device did not confirm dataId(s): {missing}")
 
