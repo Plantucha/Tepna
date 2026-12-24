@@ -62,9 +62,12 @@ dev="$SYSFS/$port"
 [[ -w "$dev/authorized" ]] || { echo "cannot write $dev/authorized (run as root)" >&2; exit 4; }
 before=$(cat "$dev/devnum" 2>/dev/null || echo "?")
 
+# From the 0 to the 1 no stop signal may end this script: the dock would stay off (see tepna-btreset.sh).
+trap '' TERM HUP INT
 echo 0 > "$dev/authorized"
 sleep "$SETTLE"
 echo 1 > "$dev/authorized"
+trap - TERM HUP INT
 
 # Wait for it to come back rather than returning into a race — the caller's whole reason for calling
 # is to issue ONE request into a window that has just opened, and a premature return spends it on a
