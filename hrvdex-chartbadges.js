@@ -146,6 +146,7 @@
     ch_spectral_ent: ['spectralEnt'],
     ch_ari: ['recovIndex'],
     ch_sdnn_z: ['sdnnZ'],
+    ch_stress_auc: ['stressAuc', 'stressAucN'],
     ch_sd1_sd2: ['sd1', 'sd2'],
     ch_sd1sd2_ratio: ['sd1sd2'],
     ch_ans_load: ['ansLoad'],

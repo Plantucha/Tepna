@@ -386,8 +386,10 @@
           return d.yAxisID === 'y2';
         })
       : null;
-    var lo2 = rR ? rR[0] - (rR[1] - rR[0]) * 0.06 : 0,
-      hi2 = rR ? rR[1] + (rR[1] - rR[0]) * 0.06 : 1;
+    var y2Min = get(opts, ['scales', 'y2', 'min'], null),
+      y2Max = get(opts, ['scales', 'y2', 'max'], null);
+    var lo2 = y2Min != null ? y2Min : rR ? rR[0] - (rR[1] - rR[0]) * 0.06 : 0,
+      hi2 = y2Max != null ? y2Max : rR ? rR[1] + (rR[1] - rR[0]) * 0.06 : 1;
 
     /* ∅ — each side prints a scale only when a series on that side holds a point. */
     var onLeft = datasets.filter(function (d) {

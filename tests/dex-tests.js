@@ -71436,7 +71436,7 @@
       T.eq('§🎫 · …and CHART_METRIC names exactly the metrics that card draws', metricDrift.join(' | '), '');
       T.eq('∅ · a card drawing no graded series is graded by CHART_EV or declared UNGRADED', unmapped.join(' | '), '');
       /* THE CARD THE DEFECT WAS FOUND ON, by name, so a future rename cannot quietly drop it. */
-      T.eq('ch_hrv_sdnn is the one card whose series do NOT share a tier', spanning.join(','), 'ch_hrv_sdnn');
+      T.eq('two cards draw series that do NOT share a tier', spanning.sort().join(','), 'ch_hrv_sdnn,ch_stress_auc');
       T.eq('…and the four over-claiming cards now read heuristic', [H.MAP.ch_efc, H.MAP.ch_crs, H.MAP.ch_otr, H.MAP.ch_welfare].join(','), 'heuristic,heuristic,heuristic,heuristic');
       T.eq('…and the under-claiming one reads validated', H.MAP.ch_vlf_pct, 'validated');
       /* A label that the registry does not know hides its card from the loop above. `ANS Load Score` did
@@ -80255,6 +80255,30 @@
         return r.log;
       }
       var abc = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+
+      /* ── a fixed right axis (board #23873 N1) ── */
+      var rightTicks = function (y2) {
+        var r = recorder();
+        new ChartC(r.canvas, {
+          type: 'line',
+          data: { labels: ['a', 'b'], datasets: [{ data: [5, 6], yAxisID: 'y2' }] },
+          options: { plugins: { legend: { display: false } }, scales: { y2: y2 } }
+        });
+        return r.log.text.filter(function (t) {
+          return t !== 'a' && t !== 'b';
+        });
+      };
+      var fixedTicks = rightTicks({ min: 0, max: 7 });
+      T.ok(
+        'a right axis with a minimum and a maximum prints whole steps from 0',
+        fixedTicks[0] === '0' &&
+          fixedTicks.length > 2 &&
+          fixedTicks.every(function (t) {
+            return /^[0-7]$/.test(t);
+          }),
+        fixedTicks.join(',')
+      );
+      T.ok('CONTROL · a right axis with no limits still follows its data', rightTicks({}).length > 1 && rightTicks({}).indexOf('0') < 0, rightTicks({}).join(','));
 
       /* ── areas ── */
       var area = function (data) {
@@ -192062,6 +192086,40 @@
             });
             return out;
           };
+
+          /* Board #23873 N1: the 7-day stress sum covers the measured days only, so a day with no score
+             lowers it. The card draws the day count beside the sum. */
+          var aucRun = function (absent, sm) {
+            var list = [];
+            for (var i = 1; i <= 7; i++) list.push({ d: '2026-06-0' + i, t: '07:00:00', st: i > 7 - absent ? ' ' : 50 });
+            s7load(list);
+            S7.run('renderAllCharts(allRows, ' + (sm || 0) + ')');
+            var last = function (label) {
+              var d = s7series(label);
+              return d.length === 1 ? d[0].data[d[0].data.length - 1] : 'no series';
+            };
+            return last('Stress AUC 7d') + ' over ' + last('Stress AUC n');
+          };
+          T.eq('CONTROL · seven days at 50 give 350 over 7 days', aucRun(0), '350 over 7');
+          T.eq('the card draws the day count beside a sum with 2 absent days', aucRun(2), '250 over 5');
+          T.eq('…and beside a sum with 6 absent days', aucRun(6), '50 over 1');
+          aucRun(2, 3);
+          T.eq('a smoothed view keeps the true day count', s7series('Stress AUC n')[0].data.join(','), '1,2,3,4,5,5,5');
+          T.eq(
+            'a window with no score has no sum and no count',
+            [aucRun(7)]
+              .concat(s7series('Stress AUC n')[0].data.filter(Number.isFinite))
+              .join('|')
+              .replace(/NaN|null|undefined/g, '-'),
+            '- over -'
+          );
+          var aucCard = drawn.filter(function (c) {
+            return c.data.datasets.some(function (d) {
+              return d.label === 'Stress AUC n';
+            });
+          })[0];
+          var aucAxis = aucCard && aucCard.options && aucCard.options.scales && aucCard.options.scales.y2;
+          T.eq('the day count has a fixed axis from 0 to 7', aucAxis ? aucAxis.min + ' to ' + aucAxis.max : 'no axis', '0 to 7');
 
           /* Item 1: no ground truth entered means no line. */
           s7load([

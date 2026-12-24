@@ -1468,7 +1468,17 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'rMSSD (raw)', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [2, 2] },
     { label: 'ln(rMSSD) 7d mean', data: Sf((r) => r.d_rmssd_rolling_ln), borderColor: rgba('cyan', 1), fill: false, borderWidth: 2 }
   ]);
-  mkChart('ch_stress_auc', labs, [{ label: '7-day Stress AUC', data: Sf((r) => r.d_stress_auc), borderColor: rgba('orange', 1), backgroundColor: rgba('orange', 0.15), fill: true }]);
+  /* ∅ — THE SUM COVERS THE MEASURED DAYS ONLY, so a day with no score lowers it. The day count is
+     drawn beside it, from the rows and never smoothed: a smoothed count is not a count. */
+  mkChart(
+    'ch_stress_auc',
+    labs,
+    [
+      { label: 'Stress AUC 7d', data: Sf((r) => r.d_stress_auc), borderColor: rgba('orange', 1), backgroundColor: rgba('orange', 0.15), fill: true },
+      { label: 'Stress AUC n', data: rows.map((r) => r.d_stress_auc_n), borderColor: rgba('blue', 0.8), borderDash: [4, 2], fill: false, yAxisID: 'y2' }
+    ],
+    { y2: { min: 0, max: 7 } }
+  );
   mkChart('ch_rmssd_cv', labs, [{ label: '7d rMSSD CV%', data: Sf((r) => r.d_rmssd_cv7), borderColor: rgba('purple', 1), fill: false }]);
   mkChart('ch_stress_ac', labs, [
     { label: 'Stress Autocorrelation lag-1', data: Sf((r) => r.d_stress_ac), borderColor: rgba('yellow', 1), fill: false },
