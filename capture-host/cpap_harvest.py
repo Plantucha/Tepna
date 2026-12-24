@@ -400,7 +400,11 @@ def is_night_dir(entry: dict) -> bool:
     return bool(entry.get("isdir")) and bool(_NIGHT.fullmatch(entry.get("name", "")))
 
 
-def blocking_devices(status_devices: dict) -> list[str]:
+# What `blocking_devices` names when no device table was read. It is no device name.
+DEVICE_TABLE_UNREAD = "device table (not read)"
+
+
+def blocking_devices(status_devices: "dict | None") -> list[str]:
     """Devices actually STREAMING, which must stop the harvest. Returns names so a skip can say WHICH.
 
     `connected` alone is NOT streaming, and blocking on it was wrong. A sensor on its charger reports
@@ -414,7 +418,11 @@ def blocking_devices(status_devices: dict) -> list[str]:
     body, not merely when a link exists. A charging device cannot be on a body."""
     # Single-sourced on `telemetry.on_body` so the rule cannot drift from its other caller. Blocks on
     # UNKNOWN as well as on-body: refusing a harvest costs a retry, and this side can afford that.
-    out = [name for name, st in (status_devices or {}).items() if telemetry.on_body(st) is not False]
+    # NO TABLE IS UNKNOWN, AND UNKNOWN BLOCKS. `None` read as `{}` before, so an absent table permitted
+    # the pull, against the line above. An empty table is a true "no device" and permits it.
+    if status_devices is None:
+        return [DEVICE_TABLE_UNREAD]
+    out = [name for name, st in status_devices.items() if telemetry.on_body(st) is not False]
     return sorted(out)
 
 
@@ -549,16 +557,33 @@ class EzShare:
         return dest, len(data)
 
 
-def default_route_dev() -> str | None:
-    """The interface currently carrying the default route, or None. This is the box's lifeline: SSH, the
-    served monitor, NTP and the NAS pull all ride it, and the ez Share card is a dead end with no route
-    anywhere. Read it BEFORE associating and again after, and treat any change as a fault."""
+class _RouteUnread:
+    """The answer of a route probe that failed. Its own type, so it is never an interface name and
+    never the `None` of a box that has no default route."""
+
+    def __repr__(self) -> str:
+        return "<default route not read>"
+
+
+ROUTE_UNREAD = _RouteUnread()
+
+
+def default_route_dev() -> "str | None | _RouteUnread":
+    """The interface currently carrying the default route, None when the box has no default route, or
+    `ROUTE_UNREAD` when the probe failed. This is the box's lifeline: SSH, the served monitor, NTP and
+    the NAS pull all ride it, and the ez Share card is a dead end with no route anywhere. Read it
+    BEFORE associating and again after, and treat any change as a fault.
+
+    A FAILED PROBE IS NOT "NO ROUTE". Both gave None before, and `wifi_up` reads None as "no guard",
+    so a probe that timed out switched the guard off."""
     try:
         p = subprocess.run(["ip", "route", "show", "default"], capture_output=True, text=True, timeout=10)
-        m = re.search(r"\bdev\s+(\S+)", p.stdout or "")
-        return m.group(1) if m else None
     except Exception:  # noqa: BLE001 — never let a probe kill the task
-        return None
+        return ROUTE_UNREAD
+    if p.returncode != 0:
+        return ROUTE_UNREAD
+    m = re.search(r"\bdev\s+(\S+)", p.stdout or "")
+    return m.group(1) if m else None
 
 
 # Exit codes this daemon's privileged helpers actually produce. `sudo` reserves 1 for its own refusal
@@ -900,7 +925,7 @@ def harden_profile(profile: str) -> bool:
 def wifi_up(
     profile: str,
     timeout: float = 45.0,
-    guard_dev: str | None = None,
+    guard_dev: "str | None | _RouteUnread" = None,
     ssid: str = "ez Share",
     psk: str = "88888888",
     iface: str | None = None,
@@ -914,11 +939,18 @@ def wifi_up(
     CPAP files than strand the box on a network with no route out. The guard runs for BOTH backends:
     the wpa path cannot install a route by construction, but verifying beats reasoning about it.
 
+    `ROUTE_UNREAD` refuses before any association: a lifeline that was not read cannot be proved to
+    have survived. `None` is a box with no default route, and the route is read after the association
+    all the same: the card interface must not hold it, and that read must succeed.
+
     `iface` defaults to the box's first `wl*` rather than a literal (§E5); pass `cpap.wifi_iface` to
     override. It FAILS FAST with a reason naming the interface, because the previous behaviour was to
     fail deep inside `ip link` and be reported as a `wifi_profile` problem — a setting the wpa branch
     never reads."""
     iface = iface or default_wifi_iface()
+    if guard_dev is ROUTE_UNREAD:
+        log.error("cpap: the default route could not be read before associating — not associating")
+        return False
     if backend() == "nmcli":
         harden_profile(profile)
         if not _nmcli(["connection", "up", profile], timeout):
@@ -933,17 +965,20 @@ def wifi_up(
             return False
         if not _wpa_up(iface, ssid, psk, addr, timeout):
             return False
-    if guard_dev is None:
-        return True
     now = default_route_dev()
-    if now != guard_dev:
+    # With no default route before, only two answers are a fault: the card interface holds the
+    # default route, or the route could not be read.
+    moved = (now is ROUTE_UNREAD or now == iface) if guard_dev is None else now != guard_dev
+    if moved:
         log.error(
             "cpap: default route moved %r -> %r after associating — tearing down, the card must "
             "never carry the default route",
             guard_dev,
             now,
         )
-        wifi_down(profile, iface=iface)
+        # `root` goes to the teardown also. Without it the teardown reads a different control
+        # directory from the one `_wpa_up` used, and its `terminate` reaches no supplicant.
+        wifi_down(profile, iface=iface, root=root)
         return False
     return True
 
@@ -1036,6 +1071,9 @@ def harvest(
         # F3 (Tern batch 42): None until a DATALOG listing is read. 0 is an EMPTY DATALOG; a card with
         # no DATALOG, or a walk that never reached it, counted no nights and says so.
         "nights_on_card": None,
+        # The nights of the request that the card does not hold, as a sorted list. None when the
+        # request named no night, or when no DATALOG listing was read.
+        "nights_absent": None,
         "reaped": 0,
         # F2: what answered at the card root. "listing", or "not-a-listing" for a 200 page that is no
         # directory listing. Before this key, that page read as an empty card.
@@ -1136,6 +1174,8 @@ def harvest(
             continue
         found = [n for n in listed if is_night_dir(n)]
         st["nights_on_card"] = len(found)
+        if nights is not None:
+            st["nights_absent"] = sorted(nights - {n["name"] for n in found})
         # F5: `nights=set()` asks for no night. Only None means every night.
         todo = sorted((n for n in found if nights is None or n["name"] in nights), key=lambda x: x["name"])
         for n in todo:

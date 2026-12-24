@@ -883,6 +883,9 @@ def make_app(
             str(cfg.get("root", "/srv/tepna")), dest
         )
         profile = str(ccfg.get("wifi_profile", "ezshare"))
+        # `cpap.wifi_iface`, as the scheduled loop reads it. None lets `wifi_up` and `wifi_down` find
+        # the interface. Before, this pull did not read the key and used the first `wl*` interface.
+        wifi_iface = str(ccfg.get("wifi_iface") or "") or None
         # The reader that names a bad value, as at the scheduled read. A bare `float` was an error 500.
         limits, why = cpap_spool_caller.harvest_limits(ccfg)
         if limits is None:
@@ -906,7 +909,7 @@ def make_app(
             direct = direct_hint
             if not direct:
                 guard = cpap_harvest.default_route_dev()
-                if not cpap_harvest.wifi_up(profile, 45.0, guard, root=root):
+                if not cpap_harvest.wifi_up(profile, 45.0, guard, iface=wifi_iface, root=root):
                     return {"ok": False, "error": "could not associate to the card"}
             try:
                 r = cpap_harvest.harvest(
@@ -914,11 +917,13 @@ def make_app(
                     base,
                     nights,
                     __import__("time").monotonic() + limits["max_run_sec"],
+                    timeout=limits["timeout_sec"],
+                    retries=limits["retries"],
                     require_mount=require_mount,
                 )
             finally:
                 if not direct:
-                    cpap_harvest.wifi_down(profile, root=root)
+                    cpap_harvest.wifi_down(profile, iface=wifi_iface, root=root)
             # The SAME reading as the nightly loop (F2, Tern batch 42): a walk that found nothing is
             # `barren`, and `barren` is no success. A partial walk is no error; the next pull resumes it.
             r["state"] = cpap_harvest.outcome(r)

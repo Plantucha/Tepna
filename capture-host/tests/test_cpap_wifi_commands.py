@@ -16,6 +16,7 @@ def test_the_default_route_is_read_with_exactly_this_command(monkeypatch):
     seen = {}
 
     class P:
+        returncode = 0
         stdout = "default via 192.168.0.1 dev eno1 proto dhcp metric 100\n"
 
     def fake_run(argv, **kw):
@@ -33,6 +34,7 @@ def test_the_default_route_is_read_with_exactly_this_command(monkeypatch):
 
 def test_no_default_route_reads_as_none_not_as_a_crash(monkeypatch):
     class P:
+        returncode = 0
         stdout = ""
 
     monkeypatch.setattr(ch.subprocess, "run", lambda argv, **kw: P())
@@ -103,7 +105,7 @@ def test_a_moved_default_route_tears_down_the_interface_it_brought_up(monkeypatc
     monkeypatch.setattr(ch, "wifi_down", lambda profile, **kw: seen.update(profile=profile, **kw))
 
     assert ch.wifi_up("ezshare", guard_dev="eno1", iface="wlan9") is False
-    assert seen == {"profile": "ezshare", "iface": "wlan9"}
+    assert seen == {"profile": "ezshare", "iface": "wlan9", "root": None}
 
 
 def test_an_unmoved_default_route_is_left_alone(monkeypatch, tmp_path):

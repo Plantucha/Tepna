@@ -302,7 +302,8 @@ def test_default_route_dev_none_when_absent_or_broken(monkeypatch):
         raise OSError("no ip(8)")
 
     monkeypatch.setattr(ch.subprocess, "run", boom)
-    assert ch.default_route_dev() is None  # a probe failure is never fatal
+    # A probe failure is never fatal. It is also not "no route": see test_cpap_harvest_callers.py.
+    assert ch.default_route_dev() is ch.ROUTE_UNREAD
 
 
 def test_wifi_up_succeeds_when_route_unchanged(monkeypatch):
@@ -321,7 +322,7 @@ def test_wifi_up_tears_down_if_the_card_steals_the_default_route(monkeypatch):
     monkeypatch.setattr(ch, "harden_profile", lambda p: True)
     monkeypatch.setattr(ch, "_nmcli", lambda a, t: True)
     monkeypatch.setattr(ch, "default_route_dev", lambda: "wlp10s0")  # moved onto the card
-    monkeypatch.setattr(ch, "wifi_down", lambda p, timeout=30.0, iface=None: downs.append(p) or True)
+    monkeypatch.setattr(ch, "wifi_down", lambda p, timeout=30.0, iface=None, root=None: downs.append(p) or True)
     assert ch.wifi_up("ezshare", guard_dev="enp9s0") is False
     assert downs == ["ezshare"]  # and it did not leave it associated
 
@@ -332,17 +333,21 @@ def test_wifi_up_also_fails_if_the_route_vanishes(monkeypatch):
     monkeypatch.setattr(ch, "harden_profile", lambda p: True)
     monkeypatch.setattr(ch, "_nmcli", lambda a, t: True)
     monkeypatch.setattr(ch, "default_route_dev", lambda: None)
-    monkeypatch.setattr(ch, "wifi_down", lambda p, timeout=30.0, iface=None: downs.append(p) or True)
+    monkeypatch.setattr(ch, "wifi_down", lambda p, timeout=30.0, iface=None, root=None: downs.append(p) or True)
     assert ch.wifi_up("ezshare", guard_dev="enp9s0") is False
     assert downs == ["ezshare"]
 
 
-def test_wifi_up_without_a_guard_skips_the_check(monkeypatch):
+def test_wifi_up_without_a_guard_still_reads_the_route(monkeypatch):
+    """Was `..._skips_the_check`. A box with no default route before has a guard also: the card
+    interface must not hold the default route after. The cases are in test_cpap_harvest_callers.py."""
+    probes = []
     monkeypatch.setattr(ch, "backend", lambda: "nmcli")
     monkeypatch.setattr(ch, "harden_profile", lambda p: True)
     monkeypatch.setattr(ch, "_nmcli", lambda a, t: True)
-    monkeypatch.setattr(ch, "default_route_dev", lambda: (_ for _ in ()).throw(AssertionError("probed")))
-    assert ch.wifi_up("ezshare", guard_dev=None) is True
+    monkeypatch.setattr(ch, "default_route_dev", lambda: probes.append(1))
+    assert ch.wifi_up("ezshare", guard_dev=None, iface="wlp10s0") is True
+    assert probes == [1]
 
 
 def test_wifi_up_false_when_the_profile_will_not_come_up(monkeypatch):

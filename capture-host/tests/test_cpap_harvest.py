@@ -181,7 +181,8 @@ def test_a_streaming_device_blocks_the_harvest():
     assert ch.blocking_devices(devs) == ["Polar H10"]
     assert ch.blocking_devices({"a": {"connected": False}}) == []
     assert ch.blocking_devices({}) == []
-    assert ch.blocking_devices(None) == []
+    # No table is not an empty table. It was `[]` before, and that permitted the pull.
+    assert ch.blocking_devices(None) == [ch.DEVICE_TABLE_UNREAD]
 
 
 def test_a_charging_or_off_body_sensor_does_NOT_block():

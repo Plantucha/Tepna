@@ -461,7 +461,7 @@ def test_the_cpap_destination_falls_back_to_the_documented_defaults(tmp_path, mo
     seen = {}
     import cpap_harvest
 
-    def spy_harvest(dest, base, nights, deadline, require_mount=False):
+    def spy_harvest(dest, base, nights, deadline, require_mount=False, **_kw):
         seen["dest"], seen["require_mount"] = dest, require_mount
         return {
             "short": [],
@@ -474,7 +474,7 @@ def test_the_cpap_destination_falls_back_to_the_documented_defaults(tmp_path, mo
             "partial": False,
         }
 
-    def spy_wifi_up(profile, timeout, guard, root=None):
+    def spy_wifi_up(profile, timeout, guard, iface=None, root=None):
         seen["profile"], seen["root"] = profile, root
         return True
 
@@ -751,7 +751,7 @@ def test_the_cpap_run_deadline_has_a_default(tmp_path, monkeypatch):
 
     seen = {}
 
-    def spy_harvest(dest, base, nights, deadline, require_mount=False):
+    def spy_harvest(dest, base, nights, deadline, require_mount=False, **_kw):
         seen["deadline"] = deadline
         return {
             "short": [],
