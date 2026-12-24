@@ -296,3 +296,12 @@ def test_the_reader_declares_utf8(tmp_path, monkeypatch):
     monkeypatch.setattr(N, "open", spy, raising=False)
     read(tmp_path, recording([0]))
     assert seen == ["utf-8"]
+
+
+def test_a_last_packet_with_no_line_end_is_refused(tmp_path):
+    p = raw_file(tmp_path, recording(range(4))) / f"{BASE}.txt"
+    whole, tally, _breaks = N.read_muse_eeg(str(p), set())
+    p.write_text(p.read_text()[:-1])
+    cut, tally_cut, _breaks = N.read_muse_eeg(str(p), set())
+    assert (tally["rows"], tally["refused-row"]) == (4, 0) and (tally_cut["rows"], tally_cut["refused-row"]) == (4, 1)
+    assert 0 < len(cut.pos) < len(whole.pos)

@@ -278,8 +278,8 @@ def main(argv: list[str] | None = None) -> int:
     if not os.path.isdir(a.night):
         print(f"night_xdf: no folder {a.night}", file=sys.stderr)
         return 2
-    if os.path.realpath(a.out) == os.path.realpath(a.night):
-        print("night_xdf: --out must not be the night folder", file=sys.stderr)
+    if E.is_inside(a.out, a.night):
+        print("night_xdf: --out must not be inside the night folder", file=sys.stderr)
         return 2
     m = export_night(a.night, a.out, tuple(a.streams.split(",")))
     for f in m["files"]:

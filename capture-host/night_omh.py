@@ -116,11 +116,16 @@ def read_measures(path: str, lay: Layout) -> tuple[list[list[tuple]], list[Count
     """([(floating ms of the row, value, floating ms of the reading)] of each measure, its cells that give no
     measure, the data rows), or None when the header is not this layout."""
     # a byte that is no UTF-8 spoils its own cell, and not the file
-    lines = [raw.decode(errors="replace") for raw in pathlib.Path(path).read_bytes().splitlines()]
+    data = pathlib.Path(path).read_bytes()
+    lines = [raw.decode(errors="replace") for raw in data.splitlines()]
     if not lines or lines[0] != lay.head:
         return None
     width = lay.head.count(lay.sep) + 1
     table = [line.split(lay.sep) for line in lines[1:] if not line.startswith("#")]
+    if table and not data.endswith(b"\n") and not lines[-1].startswith("#"):
+        # A last row with no line end is no row: `8` of `812` is still a number. Its stamp stays when a
+        # separator ends it, so only the intervals of its own notification lose their place.
+        table[-1][1:] = ["cut"] * (len(table[-1]) - 1)
     stamps = [lay.stamp(cells[0]) if len(cells) == width else None for cells in table]
     got: list[list[tuple]] = []
     lost: list[Counter] = []
@@ -253,7 +258,7 @@ def checked_offset(a: argparse.Namespace, tool: str) -> tuple[int, str] | None:
     if not os.path.isdir(a.night):
         print(f"{tool}: no folder {a.night}", file=sys.stderr)
         return None
-    if os.path.commonpath([os.path.realpath(a.out), os.path.realpath(a.night)]) == os.path.realpath(a.night):
+    if E.is_inside(a.out, a.night):
         print(f"{tool}: --out must not be inside the night folder", file=sys.stderr)
         return None
     stated = a.utc_offset_min is not None
