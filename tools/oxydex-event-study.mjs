@@ -29,11 +29,12 @@
  * The self-test writes made-up files to a temporary folder and removes them. A run on data writes no
  * file. The tool downloads nothing. It prints pooled figures only, and no record name.
  */
-import { readFileSync, existsSync, readdirSync, openSync, readSync, closeSync, fstatSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync, openSync, readSync, closeSync, fstatSync, statSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { dirname, join, basename } from 'node:path';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { parseHea } from './ecg-physionet-differential.mjs';
 import { mulberry32, spearman } from './af-screen-rhythm-study.mjs';
@@ -465,9 +466,8 @@ export function proposeAcrossSets(list) {
 }
 
 /** Pure: the verdict of one family on one set. A partial set is never a pass. */
-export function judgeFamily(set, family, metrics, found, moved = false) {
-  const expected = SETS[set].expected,
-    scored = metrics.length ? Math.max(...metrics.map((m) => m.a.n)) : 0,
+export function judgeFamily(set, family, metrics, found, moved = false, expected = SETS[set].expected) {
+  const scored = metrics.length ? Math.max(...metrics.map((m) => m.a.n)) : 0,
     eligible = found ? Math.max(expected, found) : expected,
     base = { set, family, scored, eligible, metrics };
   if (!found) return { ...base, status: 'NOT_RUN', reason: 'the set ' + set + ' was not read' };
@@ -486,8 +486,11 @@ export function verdictObject(j, { commit, commitReason, at } = {}) {
     scope: 'internal',
     population: { checked: j.scored, eligible: j.eligible, excluded: j.eligible - j.scored },
     criterion: { name: 'gates of the pre-statement missed by the metrics of family ' + j.family + ' on ' + j.set, threshold: 0, unit: 'gates', direction: 'lte' },
+    /* NOT_RUN and NOT_APPLICABLE carry no result: the criterion does not bind (verdict contract).
+       The status of each metric stays in `sets` of the output. Residue of the read of 2026-12-24: a
+       secondary set gave NOT_APPLICABLE and the old test wrote a result, so makeVerdict threw after 5 h. */
     result:
-      j.status === 'NOT_RUN'
+      j.status === 'NOT_RUN' || j.status === 'NOT_APPLICABLE'
         ? null
         : {
             missed: j.metrics.reduce((s, m) => s + m.j.missed.length, 0),
@@ -564,7 +567,8 @@ export function summarize(set, res, seed = SEED, B = BOOT) {
         f,
         metrics.filter((m) => m.family === f),
         res.found,
-        res.moved
+        res.moved,
+        res.expected ?? SETS[set].expected
       )
     )
   };
@@ -1572,6 +1576,88 @@ export function selftest() {
       psum.periodicReference
     );
     ok('level 2 prints the share of the night that the scored episodes fill', near(psum.level2.scoredShareOfNight, 1 / 6, 1e-9) && psum.level2.hitShare === 1, psum.level2);
+
+    /* The verdict step, through `summarize` and `main`, on the made-up files of the three sets. The read of
+       2026-12-24 threw here after 5 h: a secondary set gave NOT_APPLICABLE and the verdict carried a result. */
+    const roots = ['--challenge', join(dir, 'ch'), '--psg-audio', join(dir, 'pa'), '--ucddb', join(dir, 'uc')],
+      full = { challenge: 2, 'psg-audio': 2, ucddb: 1 },
+      drive = (argv, expected = full, digest = () => 'made-up') => {
+        const lines = [];
+        let code,
+          threw = null;
+        try {
+          code = main(argv, { stamp: () => null, realm: () => ctx, expected, out: (l) => lines.push(l), digest });
+        } catch (e) {
+          threw = e.message;
+        }
+        return { code, threw, lines, json: argv.includes('--json') && !threw && lines.length ? JSON.parse(lines[0]) : null };
+      };
+    const sumsFile = join(dir, 'sums.json'),
+      run = drive([...roots, '--json', '--sums', sumsFile]);
+    const byGate = run.json ? Object.fromEntries(run.json.verdicts.map((v) => [v.gate, v])) : {},
+      gateOf = (f, s) => byGate['oxydex-event-study-' + f + '-' + s],
+      uc = ['H', 'P', 'D'].map((f) => gateOf(f, 'ucddb'));
+    ok('main on the three made-up sets builds each verdict and does not throw', !run.threw && run.json && run.json.verdicts.length === 9, run.threw || run.code);
+    ok(
+      'the secondary set gives NOT_APPLICABLE with result null on each family',
+      uc.every((v) => v && v.status === 'NOT_APPLICABLE' && v.result === null),
+      uc.map((v) => v && [v.status, v.result])
+    );
+    ok(
+      'a primary set with the expected count reaches a gate status, and its verdict carries a result',
+      ['challenge', 'psg-audio'].every((s) => ['H', 'P', 'D'].every((f) => gateOf(f, s) && !['NOT_APPLICABLE', 'UNKNOWN', 'NOT_RUN'].includes(gateOf(f, s).status) && gateOf(f, s).result != null)),
+      run.json && run.json.verdicts.map((v) => v.gate + ':' + v.status)
+    );
+    ok('the status of each metric of the secondary set stays in `sets` of the output', run.json && run.json.sets.find((s) => s.set === 'ucddb').metrics.every((m) => m.j.status === 'NOT_APPLICABLE'));
+    const partial = drive([...roots, '--json'], {});
+    ok(
+      'the true expected counts give UNKNOWN for partial data on each set, before any metric status',
+      partial.json && partial.json.verdicts.every((v) => v.status === 'UNKNOWN' && /^partial data/.test(v.reason)),
+      partial.threw || (partial.json && partial.json.verdicts.map((v) => v.status))
+    );
+    ok('the sums file is written with mode 600', existsSync(sumsFile) && (statSync(sumsFile).mode & 0o777) === 0o600, existsSync(sumsFile) && (statSync(sumsFile).mode & 0o777).toString(8));
+    const again = drive([...roots, '--json', '--sums', sumsFile]);
+    ok('a second run refuses a sums file that exists, before it reads a record', again.code === 2 && !again.lines.length, again.code);
+    const back = drive(['--from-sums', sumsFile, '--json']),
+      bare = (o) => o && JSON.stringify({ v: o.verdicts.map(({ at, ...v }) => v), p: o.proposals });
+    ok('--from-sums builds the same verdicts and proposals as the read that wrote the file', !back.threw && back.code === run.code && bare(back.json) === bare(run.json), back.threw || back.code);
+    const other = drive(['--from-sums', sumsFile, '--json'], full, () => 'other code');
+    ok('--from-sums refuses a file that other code wrote', other.code === 2 && !other.lines.length, other.code);
+    const smoke = drive([...roots, '--smoke', '1']),
+      gates = smoke.lines.filter((l) => /^oxydex-event-study-[HPD]-/.test(l));
+    ok('--smoke builds the verdicts too, and prints one status line for each gate', !smoke.threw && smoke.code === 0 && gates.length === 9, smoke.threw || smoke.lines);
+    ok('--smoke prints the gate and its status only, and no reason or figure', gates.length && gates.every((l) => /^oxydex-event-study-[HPD]-[a-z-]+: [A-Z_]+$/.test(l)), gates);
+
+    /* verdictObject for each status that judgeFamily gives, on each role */
+    for (const [role, set] of [
+      ['primary', 'challenge'],
+      ['secondary', 'ucddb']
+    ]) {
+      for (const status of ['NOT_RUN', 'NOT_APPLICABLE', 'UNKNOWN', 'FAIL', 'UNDERPOWERED', 'PASS']) {
+        const j = {
+          set,
+          family: 'H',
+          scored: status === 'NOT_RUN' ? 0 : 3,
+          eligible: 3,
+          metrics: status === 'NOT_RUN' ? [] : [{ metric: 'odi4', j: { status, missed: status === 'FAIL' ? ['R'] : [], outcome: null } }],
+          status,
+          reason: status === 'PASS' ? null : status === 'UNDERPOWERED' ? 'made-up: 3 records, under the minimum of 10' : 'made-up ' + status
+        };
+        let v = null,
+          threw = null;
+        try {
+          v = verdictObject(j);
+        } catch (e) {
+          threw = e.message;
+        }
+        const none = status === 'NOT_RUN' || status === 'NOT_APPLICABLE';
+        ok(
+          'verdictObject, ' + role + ' set, ' + status + ': ' + (none ? 'result null' : 'a result'),
+          !threw && v.status === status && (none ? v.result === null : v.result != null),
+          threw || v.result
+        );
+      }
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -1581,7 +1667,7 @@ export function selftest() {
 }
 
 /* ── command line ────────────────────────────────────────────────────────────────────────────── */
-const VALUED = ['--challenge', '--psg-audio', '--ucddb', '--smoke'];
+const VALUED = ['--challenge', '--psg-audio', '--ucddb', '--smoke', '--sums', '--from-sums'];
 const BOOLEAN = ['--selftest', '--verdict-sample', '--json'];
 const WORST = ['FAIL', 'UNKNOWN', 'UNDERPOWERED', 'NOT_RUN', 'PASS'];
 
@@ -1590,7 +1676,7 @@ export function setCounts(set, r) {
   const scored = r.rows.filter((q) => !q.refused);
   return {
     found: r.found,
-    expected: SETS[set].expected,
+    expected: r.expected ?? SETS[set].expected,
     excluded: r.excluded,
     read: r.rows.length,
     refused: r.refused,
@@ -1605,7 +1691,32 @@ export function setCounts(set, r) {
   };
 }
 
-function main(argv) {
+/**
+ * The verdicts and the proposals from the summed sets. `main` calls it after a read and after
+ * `--from-sums`, so the two give the same objects from the same sums.
+ */
+export function buildOutput(sums) {
+  const verdicts = sums.flatMap((s) => s.families.map((f) => verdictObject(f))),
+    proposals = METRICS.map((m) => ({ metric: m.metric, ...proposeAcrossSets(sums.map((s) => ({ set: s.set, role: s.role, j: s.metrics.find((q) => q.metric === m.metric).j }))) }));
+  return { verdicts, proposals };
+}
+
+/** The SHA-256 of this tool. The sums file carries it, and `--from-sums` refuses a file of other code. */
+export function toolDigest(file = fileURLToPath(import.meta.url)) {
+  return createHash('sha256').update(readFileSync(file)).digest('hex');
+}
+
+export const SUMS_SCHEMA = 'oxydex-event-study.sums/1';
+
+/**
+ * The command line. `inject` replaces the stamp check, the realm, the expected counts of the sets and
+ * the printer, so the selftest drives the whole path on made-up files. A run gives no `inject`.
+ */
+export function main(argv, inject = {}) {
+  const out = inject.out || console.log,
+    stamp = inject.stamp || stampRefusal,
+    realm = inject.realm || makeStudyRealm,
+    expected = inject.expected || {};
   const has = (f) => argv.includes(f),
     val = (f) => argv[argv.indexOf(f) + 1];
   for (const [i, a] of argv.entries()) {
@@ -1620,20 +1731,39 @@ function main(argv) {
   }
   if (has('--selftest')) return selftest();
   if (has('--verdict-sample')) {
-    console.log(JSON.stringify(verdictSample(), null, 2));
+    out(JSON.stringify(verdictSample(), null, 2));
     return 0;
   }
-  const json = has('--json'),
-    roots = Object.fromEntries(
-      Object.keys(SETS)
-        .filter((s) => has('--' + s))
-        .map((s) => [s, val('--' + s)])
-    );
+  const json = has('--json');
+  if (has('--from-sums')) {
+    const file = val('--from-sums');
+    let saved;
+    try {
+      saved = JSON.parse(readFileSync(file, 'utf8'));
+    } catch (e) {
+      console.error(TOOL + ': cannot read the sums file ' + file + ': ' + e.message);
+      return 2;
+    }
+    if (saved.schema !== SUMS_SCHEMA || !Array.isArray(saved.sets) || saved.counts == null) {
+      console.error(TOOL + ': ' + file + ' is no ' + SUMS_SCHEMA + ' file');
+      return 2;
+    }
+    if (saved.tool !== (inject.digest || toolDigest)()) {
+      console.error(TOOL + ': the sums file was written by other code (SHA-256 ' + saved.tool + '), so the tool builds no verdict from it');
+      return 2;
+    }
+    return report(saved.sets, saved.counts, json, out);
+  }
+  const roots = Object.fromEntries(
+    Object.keys(SETS)
+      .filter((s) => has('--' + s))
+      .map((s) => [s, val('--' + s)])
+  );
   if (!Object.keys(roots).length) {
     const v = Object.keys(SETS)
       .filter((s) => SETS[s].role === 'primary')
       .map((s) => verdictObject(judgeFamily(s, 'H', [], 0)));
-    console.log(json ? JSON.stringify(v, null, 2) : '⊘ NOT RUN: no set named. Give --challenge DIR and --psg-audio DIR. A skip is not a pass.');
+    out(json ? JSON.stringify(v, null, 2) : '⊘ NOT RUN: no set named. Give --challenge DIR and --psg-audio DIR. A skip is not a pass.');
     return exitFor('NOT_RUN');
   }
   const limit = has('--smoke') ? Number(val('--smoke')) : Infinity;
@@ -1641,7 +1771,12 @@ function main(argv) {
     console.error(TOOL + ': --smoke needs a whole number above 0');
     return 2;
   }
-  const refusal = stampRefusal();
+  const sumsFile = has('--sums') ? val('--sums') : null;
+  if (sumsFile && existsSync(sumsFile)) {
+    console.error(TOOL + ': the sums file ' + sumsFile + ' exists. The tool writes a new file only, and never over a read.');
+    return 2;
+  }
+  const refusal = stamp();
   if (refusal) {
     console.error(TOOL + ': ' + refusal);
     return 2;
@@ -1652,24 +1787,41 @@ function main(argv) {
       return 2;
     }
   }
-  const res = readSets(roots, makeStudyRealm(), limit);
+  const res = readSets(roots, realm(), limit);
+  for (const [s, n] of Object.entries(expected)) if (res[s]) res[s].expected = n;
   const counts = Object.fromEntries(Object.entries(res).map(([s, r]) => [s, setCounts(s, r)]));
+  const sums = Object.keys(res).map((s) => summarize(s, res[s]));
   if (has('--smoke')) {
-    console.log('smoke of ' + limit + ' records in each set. No index and no correlation is printed.');
-    console.log(JSON.stringify({ counts, peakMemoryMb: Math.round(process.resourceUsage().maxRSS / 1024) }, null, 1));
+    /* The smoke run builds the verdicts too, so a defect there shows on a few records. It prints the status of each gate and no figure. */
+    const { verdicts } = buildOutput(sums);
+    out('smoke of ' + limit + ' records in each set. No index and no correlation is printed.');
+    out(JSON.stringify({ counts, peakMemoryMb: Math.round(process.resourceUsage().maxRSS / 1024) }, null, 1));
+    for (const v of verdicts) out(v.gate + ': ' + v.status);
     return 0;
   }
-  const sums = Object.keys(res).map((s) => summarize(s, res[s])),
-    verdicts = sums.flatMap((s) => s.families.map((f) => verdictObject(f))),
-    proposals = METRICS.map((m) => ({ metric: m.metric, ...proposeAcrossSets(sums.map((s) => ({ set: s.set, role: s.role, j: s.metrics.find((q) => q.metric === m.metric).j }))) }));
-  if (json) console.log(JSON.stringify({ verdicts, proposals, counts, sets: sums }, null, 1));
+  /* The sums go to disk before the verdicts, so a later throw loses no read. Mode 600, and `wx` writes a new file only. */
+  if (sumsFile) {
+    try {
+      writeFileSync(sumsFile, JSON.stringify({ schema: SUMS_SCHEMA, tool: (inject.digest || toolDigest)(), counts, sets: sums }), { mode: 0o600, flag: 'wx' });
+    } catch (e) {
+      console.error(TOOL + ': cannot write the sums file ' + sumsFile + ': ' + e.message);
+      return 2;
+    }
+  }
+  return report(sums, counts, json, out);
+}
+
+/** Prints the verdicts, the proposals and the figures of the summed sets, and gives the exit code. */
+function report(sums, counts, json, out) {
+  const { verdicts, proposals } = buildOutput(sums);
+  if (json) out(JSON.stringify({ verdicts, proposals, counts, sets: sums }, null, 1));
   else {
-    console.log('oxydex-event-study · the shipped event indices against the scoring of a sleep laboratory');
-    console.log(JSON.stringify(counts, null, 1));
+    out('oxydex-event-study · the shipped event indices against the scoring of a sleep laboratory');
+    out(JSON.stringify(counts, null, 1));
     for (const s of sums) {
-      console.log('\n' + s.set + ' (' + s.role + ') · reference of periodic breathing: ' + s.periodicReference);
+      out('\n' + s.set + ' (' + s.role + ') · reference of periodic breathing: ' + s.periodicReference);
       for (const m of s.metrics) {
-        console.log(
+        out(
           m.metric +
             ': ' +
             JSON.stringify({
@@ -1683,15 +1835,15 @@ function main(argv) {
               ci: m.a.ci
             })
         );
-        console.log('  ' + m.j.status + (m.j.reason ? ', ' + m.j.reason : '') + '. Outcome on this set: ' + (m.j.outcome || 'none'));
+        out('  ' + m.j.status + (m.j.reason ? ', ' + m.j.reason : '') + '. Outcome on this set: ' + (m.j.outcome || 'none'));
       }
-      console.log('records with a scored episode: ' + s.recordsWithScoredEpisode + ' · records with no H reference: ' + s.burdenWithNoReference + ' · family D: ' + JSON.stringify(s.familyD));
-      console.log('no gate · figures: ' + JSON.stringify(s.figures));
-      console.log('no gate · csScore of 1 or more as a screen: ' + JSON.stringify(s.csScreen));
-      console.log('no gate · level 2, episodes: ' + JSON.stringify(s.level2));
+      out('records with a scored episode: ' + s.recordsWithScoredEpisode + ' · records with no H reference: ' + s.burdenWithNoReference + ' · family D: ' + JSON.stringify(s.familyD));
+      out('no gate · figures: ' + JSON.stringify(s.figures));
+      out('no gate · csScore of 1 or more as a screen: ' + JSON.stringify(s.csScreen));
+      out('no gate · level 2, episodes: ' + JSON.stringify(s.level2));
     }
-    for (const v of verdicts) console.log(v.gate + ': ' + v.status + (v.reason ? ', ' + v.reason : ''));
-    for (const q of proposals) console.log(q.metric + ' · proposed grade: ' + (q.proposal || 'none') + ' (' + q.reason + '; ' + (q.sets.join(', ') || 'no set') + ')');
+    for (const v of verdicts) out(v.gate + ': ' + v.status + (v.reason ? ', ' + v.reason : ''));
+    for (const q of proposals) out(q.metric + ' · proposed grade: ' + (q.proposal || 'none') + ' (' + q.reason + '; ' + (q.sets.join(', ') || 'no set') + ')');
   }
   const primary = verdicts.filter((v) => v.status !== 'NOT_APPLICABLE').map((v) => v.status);
   return exitFor(WORST.find((s) => primary.includes(s)) || 'NOT_RUN');
