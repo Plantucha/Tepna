@@ -289,6 +289,7 @@ function bundle(html, sink) {
        A function replacement receives the groups as arguments and interprets nothing. */
     html = html.replace(/(<script\b[^>]*\bdata-inline-src=)/i, (_m, p1) => shim + '\n' + p1);
   }
+  DexBuild.refuseSecondFile(html);
   return html;
 }
 
@@ -524,6 +525,17 @@ function selftest() {
   ])
     ok(inl(tag) === page(css), 'inline · read and filled: ' + tag);
   ok(inlineScripts(page(js + css)) === page(js + css), 'inline · a second run changes nothing');
+  /* THE WHOLE PAGE, through the function that a run calls. */
+  const whole = (tag) => {
+    try {
+      return bundle(page(tag));
+    } catch (e) {
+      return String(e.message);
+    }
+  };
+  for (const tag of ['<link rel="preload" href="cohort-worker.js" as="script">', '<style>@import "dex-badges.css";</style>', '<script src="no-such-file-psx2d.js">' + end])
+    ok(whole(tag).includes('needs a second file'), 'bundle · a reference to a second file stops the page: ' + tag);
+  ok(whole('<link rel="canonical" href="https://a.invalid/x">').includes('canonical'), 'bundle · CONTROL: a canonical link stays');
   for (const tag of [
     "<script src='cohort-worker.js'>" + end,
     '<script src=cohort-worker.js>' + end,

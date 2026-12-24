@@ -229,6 +229,49 @@ async function main() {
     ok(quote.err.includes('<p title="a><script src="x.js">') || quote.err.includes('a quote that does not close'), 'a quote with no end in another tag stops the build', quote.html);
     const css = run(shell('<script src="x.js">', '<link rel="stylesheet" href="s.css">'), { 'x.js': 'var x=1;', 's.css': 'p::before{content:"<!--<script "}' });
     ok(css.html.includes('content:"<!--<script "}</style>'), 'a style body has no script state, so that text in it builds', css.err);
+    /* `<!--` is text inside an attribute value, so the tag after it is live and is read as such. */
+    const wraps = [
+      ['<div title="<!--">x</div>', '<i title="-->">y</i>'],
+      ["<div title='<!--'>x</div>", '<!-- b -->'],
+      ['</div title="<!--">', '<!-- b -->'],
+      ['<!doctype html "<!--">', '<!-- b -->'],
+      ['<?a <!-- >', '<!-- b -->']
+    ];
+    for (const [before, after] of wraps) {
+      const at = JSON.stringify(before);
+      ok(run(shell(before + '<script src="x.js"></scr' + 'ipt>' + after)).html.includes('>var x=1;</scr' + 'ipt>'), 'a script after ' + at + ' is inlined');
+      ok(run(shell(before + '<script>var z=1;</scr' + 'ipt>' + after)).html.includes('data-inline-src="inline:script:0"'), 'an inline script after ' + at + ' gets a name');
+      ok(run(shell(before + '<script src="https://a.invalid/x.js"></scr' + 'ipt>' + after)).err !== '', 'a remote script after ' + at + ' stops the build');
+      ok(run(shell(before + '<link rel="stylesheet" href="https://a.invalid/x.css">' + after)).err !== '', 'a remote style after ' + at + ' stops the build');
+    }
+    /* The content of these elements is text, or markup in an SVG title: a comment start there stops the build. */
+    for (const el of ['title', 'TITLE', 'textarea', 'noscript', 'iframe', 'xmp', 'noembed', 'noframes', 'plaintext']) {
+      const r = run(shell('<' + el + '><!--</' + el + '><script src="x.js"></scr' + 'ipt><p>--></p>'));
+      ok(/holds markup|does not close there/.test(r.err), 'a comment start inside <' + el + '> stops the build', r.err || r.html);
+      const plain = run(shell('<' + el + '>a</' + el + '><!-- b --><script src="x.js"></scr' + 'ipt>'));
+      ok(plain.html.includes('>var x=1;</scr' + 'ipt>'), 'a comment after </' + el + '> is a comment', plain.err);
+    }
+    /* The text of these elements ends at the FIRST end tag, so a comment or a quote that runs over it hides a live script. */
+    const live = '<script>live()' + END;
+    for (const el of ['noscript', 'iframe', 'xmp', 'noembed', 'noframes', 'title', 'textarea']) {
+      for (const [open, shut] of [
+        ['<!-- x ', ' -->'],
+        ["<b a='", "'>"],
+        ['</b a="', '">'],
+        ['<b a=', '>']
+      ]) {
+        const r = run(shell('<' + el + '>' + open + '</' + el + '>' + live + shut));
+        if (open === '<b a=') ok(r.err !== '' || r.html.includes('data-inline-src="inline:script:0">live()'), 'a value with no quote hides no script after </' + el + '>', r.html);
+        else ok(/holds markup|does not close there/.test(r.err), 'text that runs over </' + el + '> stops the build: ' + JSON.stringify(open), r.err || r.html);
+      }
+      const whole = run(shell('<' + el + '><b a="x">y</b></' + el + '>' + live));
+      ok(whole.html.includes('data-inline-src="inline:script:0">live()'), 'CONTROL · a script after a whole <' + el + '> text gets a name', whole.err);
+    }
+    const kept = run(shell('<noscript><!-- a --><p>Scripts are off.</p></noscript>' + live));
+    ok(kept.html.includes('<noscript><!-- a --><p>') && kept.html.includes('inline:script:0'), 'CONTROL · a comment that closes inside <noscript> builds', kept.err);
+    ok(run(shell('<svg><title><script src="https://a.invalid/x.js"></scr' + 'ipt></title></svg>')).err !== '', 'a remote script inside an SVG title stops the build');
+    ok(/section/.test(run(shell('<svg><![CDATA[ > <!-- ]]></svg><script src="x.js"></scr' + 'ipt><p>--></p>')).err), 'a CDATA section stops the build');
+    for (const link of ['<link href="x.png">', '<link rel="" href="x.png">']) ok(run(shell(link)).html.includes(link), link + ' has no kind and stays as it is');
     /* ONE READER of the open tag. Each form below went through a pattern on the raw tag: the reference stayed
        in the output, the wrong file went in, or a legal page stopped the build. */
     const SRC = 'data-inline-src="x.js"';
@@ -291,6 +334,79 @@ async function main() {
     ]) {
       const r = run(shell('', link));
       ok(r.html.includes(link), 'a link of another kind stays verbatim: ' + JSON.stringify(link), r.err);
+    }
+    /* A REFERENCE TO A SECOND FILE inside a block or in a link that stays. Each of these built, and the page
+       then asked for a file that the bundle does not hold. */
+    const one = 'needs a second file';
+    for (const link of [
+      '<link rel="preload" href="x.js" as="script">',
+      '<link rel="modulepreload" href="x.js">',
+      '<link rel="PREFETCH" href="x.js">',
+      '<link rel="icon preload" href="x.js">',
+      '<link rel="preconnect" href="https://a.invalid">'
+    ]) {
+      const r = run(shell('', link));
+      ok(r.err.includes(one) && r.err.includes(link), 'a link that loads a file stops the build: ' + JSON.stringify(link), r.err || 'built');
+    }
+    for (const css of [
+      '@import "y.css";',
+      '@import url(y.css);',
+      "@IMPORT'y.css';",
+      '/* a */@import "y.css";',
+      'p{color:red}@import url("https://a.invalid/y.css");',
+      'p{background:url(y.png)}',
+      'p{background:url( "y.png" )}',
+      "p{background:URL('../y.png')}",
+      '@font-face{src:url(//a.invalid/y.woff2)}',
+      '@font-face{src:url(https://a.invalid/y.woff2)}',
+      'p{background:url(databank.png)}',
+      'p{content:"it\\"s"}q{background:url(y.png)}'
+    ]) {
+      const r = run(shell('', '<style>' + css + '</style>'));
+      ok(r.err.includes(one) && r.err.includes('"inline:style:0"'), 'a style that loads a file stops the build: ' + JSON.stringify(css), r.err || 'built');
+    }
+    for (const css of [
+      '/* no CDN @import. url(y.png) */p{color:red}',
+      'p::after{content:"@import url(y.png)"}',
+      "p::after{content:'a\\'@import'}",
+      'p{background:url("data:image/svg+xml,%3Csvg%3E")}',
+      'p{background:url(data:image/png;base64,AA==)}',
+      'p{fill:url(#grad)}',
+      '@import-note{}',
+      'p{background:url()}'
+    ]) {
+      const r = run(shell('', '<style>' + css + '</style>'));
+      ok(r.html.includes(css), 'a style that loads no file is built: ' + JSON.stringify(css), r.err);
+    }
+    for (const js of ['import("./y.js");', "x=1;import('./y.js')", 'const y = await import (`./y.js`);', 'p.then(()=>import(name))']) {
+      const r = run(shell('<script>' + js));
+      ok(r.err.includes(one) && r.err.includes('"inline:script:0"'), 'a script that imports a file stops the build: ' + JSON.stringify(js), r.err || 'built');
+    }
+    for (const js of ['/* the next import (A3) */var a=1;', 'db.import("x");', 'reimport("x");', '$import("x");', 'var imported=1;']) {
+      const r = run(shell('<script>' + js));
+      ok(r.html.includes(js), 'a script that imports no file is built: ' + JSON.stringify(js), r.err);
+    }
+    for (const type of ['type="module"', 'type=module', 'type=" MODULE "']) {
+      const r = run(shell('<script ' + type + '>import "./y.js";'));
+      ok(r.err.includes(one) && r.err.includes(type), 'a module script with its own body stops the build: ' + type, r.err || 'built');
+    }
+    {
+      let named = '';
+      try {
+        DexBuild.build({ srcHtml: shell('<script src="x.js">', '<link rel="stylesheet" href="s.css">'), assets: { 'x.js': 'var x=1;', 's.css': '@import "y.css";' } });
+      } catch (e) {
+        named = String(e.message);
+      }
+      ok(named.includes('"s.css" has @import "y.css"'), 'the refusal names the file and the reference', named || 'built');
+    }
+    for (const link of [
+      '<link rel="canonical" href="https://a.invalid/x">',
+      '<link rel="shortcut icon" href="data:,">',
+      '<link rel="Shortcut  ICON" href="data:,">',
+      '<link rel=" icon " href="data:,">'
+    ]) {
+      const r = run(shell('', link));
+      ok(r.html.includes(link), 'a link that loads no code and no style stays: ' + JSON.stringify(link), r.err);
     }
   }
   /* ── roadmap §3 projectCodeIdentity — the version stamp's sibling, same invariance, same decoy ──
