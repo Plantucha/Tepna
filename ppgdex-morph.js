@@ -347,10 +347,21 @@
     return pi;
   }
 
-  function _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec) {
+  /* THE SPAN IS REFUSED BEFORE THE LOOP SIZES ITSELF ON IT (Tern #23026). The clock loop makes one
+     row for each window of the CLOCK, so a device clock that jumps by days makes millions of rows and
+     the page stops: `ppgdex-dsp.js` names one file whose clock moved 2,792 days. The limit is the
+     DSP's own `PPG_MAX_SPAN_S` (48 h); the morph module loads apart from it and keeps the same number. */
+  const MORPH_MAX_SPAN_S = 48 * 3600;
+
+  function _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
     const { peaks } = det;
     const n = relSec.length,
       base = relSec[0];
+    const span = relSec[n - 1] - base;
+    if (!Number.isFinite(span) || span > MORPH_MAX_SPAN_S) {
+      if (pop) pop.reason = 'implausible-span';
+      return [];
+    }
     const tOf = (samp) => relSec[Math.max(0, Math.min(n - 1, Math.round(samp)))] - base;
     // The first sample at or after `t` seconds on the record's clock; `n` when none is.
     const firstAt = (t) => {
@@ -365,14 +376,19 @@
     };
     const nSpan = Math.min(raw.length, bp.length, n);
     const tEnd = tOf(peaks[peaks.length - 1]);
+    /* ONE PASS OVER THE BEATS: each beat goes to the window that its clock time falls in. A scan of
+       every beat for every window cost beats × windows. */
+    const nWin = Math.max(0, Math.ceil(tEnd / winSec));
+    const byWin = Array.from({ length: nWin }, () => []);
+    for (let k = 0; k < peaks.length; k++) {
+      const w = Math.floor(tOf(peaks[k]) / winSec);
+      if (w >= 0 && w < nWin) byWin[w].push(k);
+    }
     const out = [];
-    for (let t0 = 0; t0 < tEnd; t0 += winSec) {
-      const t1 = t0 + winSec;
-      const idx = [];
-      for (let k = 0; k < peaks.length; k++) {
-        const tk = tOf(peaks[k]);
-        if (tk >= t0 && tk < t1) idx.push(k);
-      }
+    for (let wi = 0; wi < nWin; wi++) {
+      const t0 = wi * winSec,
+        t1 = t0 + winSec;
+      const idx = byWin[wi];
       const s0 = firstAt(t0),
         s1 = firstAt(t1);
       const coveredSec = r1((s1 - s0) / fs);
@@ -404,7 +420,7 @@
   }
 
   // ── per-window AI/PI trend (stiffness/tone drift) ──────────────────────────
-  function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb, relSec) {
+  function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
     winSec = winSec || 60;
     const { peaks } = det;
     if (peaks.length < 8) return [];
@@ -417,7 +433,7 @@
        that a hole takes part of keeps its value with `coveredSec` beside it (reduced coverage
        annotates, owner ruling 2026-09-17), and a window with no value keeps a row with null values
        and a `reason`. Without it, the result is the one of the sample-count loop. */
-    if (relSec != null && relSec.length >= 2) return _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec);
+    if (relSec != null && relSec.length >= 2) return _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop);
     const out = [];
     const tEndSamp = peaks[peaks.length - 1];
     const winSamp = winSec * fs;
@@ -530,7 +546,8 @@
     const mpPop = {};
     const mp = medianPulse(bp, det, fs, sqi, mpPop);
     const del = mp ? delineate(mp) : { valid: false, reason: mpPop.reason || 'no-median-template' };
-    const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb, relSec);
+    const pwPop = {};
+    const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb, relSec, pwPop);
     const piPop = {};
     const pi = perfusionIndex(bp, raw, amb, piPop);
     return {
@@ -569,7 +586,9 @@
       perfusionIndexCoveredAc: piPop.nCoveredAc,
       perfusionIndexCoveredDc: piPop.nCoveredDc,
       perfusionIndexReason: piPop.reason,
-      perWindow
+      perWindow,
+      // Why `perWindow` is empty when the windows were refused (`implausible-span`); null otherwise.
+      perWindowReason: pwPop.reason || null
     };
   }
 

@@ -1000,6 +1000,10 @@ import { PPGUI } from './ppgdex-render.js';
           UI.lineChart(piPts, UI.COLORS.green, { W: 680, H: 130, xfmt: (x) => x.toFixed(0) + 'm' });
       $('morphTrendBody').innerHTML = html;
       $('morphTrendCard').style.display = html ? 'block' : 'none';
+    } else if (m.perWindowReason === 'implausible-span') {
+      // The windows were refused, so the card says why instead of hiding (Tern #23026).
+      $('morphTrendBody').innerHTML = '<div class="q-note">No drift windows: the record clock spans more than 48 h, the limit for one record, so the clock jumped.</div>';
+      $('morphTrendCard').style.display = 'block';
     } else $('morphTrendCard').style.display = 'none';
     $('morphSection').style.display = 'block';
   }

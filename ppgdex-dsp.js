@@ -12281,7 +12281,8 @@
                   samples: Array.from(m.medianBeat.beat).map((v) => +v.toFixed(4))
                 }
               : null,
-            perWindow: m.perWindow || []
+            perWindow: m.perWindow || [],
+            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null
           }
         : null,
       morphologyReason: r.morphReason != null ? r.morphReason : null,

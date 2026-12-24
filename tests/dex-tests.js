@@ -89393,6 +89393,38 @@
         !!w5 && w5.beats === 2 && w5.ai === null && w5.pi === null && w5.reason === 'under-four-beats',
         w5 ? JSON.stringify(w5) : 'no row at minute 5'
       );
+      // Tern #23026: the clock loop made one row for each minute of the CLOCK, with no limit.
+      var jumpRel = function (jumpSec) {
+        var r = new Float64Array(N);
+        for (var q = 0; q < N; q++) r[q] = q / FS + (q / FS >= 300 ? jumpSec : 0);
+        return r;
+      };
+      var popJ = {},
+        tJ = Date.now(),
+        pwJ = PM.perWindowMorph(bp, raw, det, FS, ones, 60, null, jumpRel(30 * 86400), popJ);
+      T.ok(
+        'a clock jump of 30 days gives no windows and the reason implausible-span',
+        Array.isArray(pwJ) && pwJ.length === 0 && popJ.reason === 'implausible-span',
+        pwJ.length + ' rows, reason ' + popJ.reason + ', ' + (Date.now() - tJ) + ' ms'
+      );
+      var popOk = {};
+      PM.perWindowMorph(bp, raw, det, FS, ones, 60, null, rel, popOk);
+      T.ok('...and a record inside the limit sets no reason', popOk.reason === undefined, 'reason ' + popOk.reason);
+      var hole47 = 47 * 3600 - 600,
+        pw47 = PM.perWindowMorph(bp, raw, det, FS, ones, 60, null, jumpRel(hole47));
+      var last47 = pw47[pw47.length - 1];
+      T.ok(
+        'a record of 47 h with a hole gives its rows, up to the last minute on the clock',
+        pw47.length === 47 * 60 && last47.tMin === 47 * 60 - 1 && Number.isFinite(pw47[0].ai) && pw47[5].reason === 'window-in-a-hole' && Number.isFinite(last47.ai),
+        pw47.length + ' rows, last tMin ' + (last47 && last47.tMin)
+      );
+      var aJ = PM.analyze(bp, raw, det, FS, ones, null, jumpRel(30 * 86400)),
+        aOk = PM.analyze(bp, raw, det, FS, ones, null, rel);
+      T.ok(
+        'analyze carries the reason beside an empty perWindow, and null when the windows ran',
+        aJ.perWindowReason === 'implausible-span' && aJ.perWindow.length === 0 && aOk.perWindowReason === null && aOk.perWindow.length === 10,
+        'jump: ' + aJ.perWindowReason + ' · clean: ' + aOk.perWindowReason
+      );
     });
     group('PpgDex motion gate sees a shake across gravity', 'ppgdex-dsp', function (T) {
       var D = env.PPGDSP;
