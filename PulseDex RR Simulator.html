@@ -477,7 +477,10 @@ function paintMetrics(m, beatCount, durSec) {
   ).join("");
 }
 
-function paintOutput(text, footer) {
+// PulseDex reads this first line and marks the recording as generated (PD_SYNTH_HEADER, pulsedex-dsp.js).
+const RR_SOURCE_LINE = "# source: synthetic\n";
+function paintOutput(series, footer) {
+  const text = RR_SOURCE_LINE + series;
   lastRRtext = text;
   const lines = text.trim().split("\n");
   const CAP = 400;
@@ -700,7 +703,7 @@ document.getElementById("downloadAllBtn").addEventListener("click", () => {
   if (!tls.length) { showToast("Generate first"); return; }
   tls.forEach((tl, i) => setTimeout(() => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([SYNTH.renderRR(tl)], { type: "text/plain" }));
+    a.href = URL.createObjectURL(new Blob([RR_SOURCE_LINE + SYNTH.renderRR(tl)], { type: "text/plain" }));
     a.download = SYNTH.fmtFileClock(tl.t0Ms) + ".txt"; a.click();
   }, i * 250));
   showToast("Downloading " + tls.length + " nights…");
