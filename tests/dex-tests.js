@@ -93542,6 +93542,23 @@
       D.computeDerived(low);
       T.ok('control: day 5 ARI is under 0.9', low[5].d_ari < 0.9, String(low[5].d_ari));
       T.eq('control: day 5 counts one debt day', low[5].d_recovery_debt, 1);
+      /* The debt reads the person's own low line, not a fixed 0.9 (row
+         2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
+      var debtOf = function (vals) {
+        var a = vals.map(function (v, d) {
+          return mk(d, v);
+        });
+        D.computeDerived(a);
+        return a[a.length - 1];
+      };
+      var wide = debtOf([40, 50, 60, 41]);
+      T.ok('control: an index of 0.82 in a wide baseline is under 0.9', wide.d_ari < 0.9, String(wide.d_ari));
+      T.eq('…and it is a normal day, so it adds no debt', wide.d_recovery_debt + '/' + wide.d_recovery_debt_n, '0/1');
+      var narrow = debtOf([48, 50, 52, 41]);
+      T.eq('the same index under a narrow baseline is a debt day', narrow.d_recovery_debt + '/' + narrow.d_recovery_debt_n, '1/1');
+      T.eq('a high day is not a debt day', debtOf([48, 50, 52, 58]).d_recovery_debt, 0);
+      var twoLow = debtOf([48, 50, 52, 50, 49, 51, 30, 50, 29]);
+      T.eq('two low days in the window are a debt of 2, over each measured day', twoLow.d_recovery_debt + '/' + twoLow.d_recovery_debt_n, '2/6');
     });
 
     group('HRVDex helper floor — 13 + 2 drafts adopted: numeric honesty, persistence guards, the clock pad (mutation-derived)', 'hrvdex-dsp · known-answer · mutation-pinned', function (T) {
@@ -187450,7 +187467,7 @@
           );
           S7.run('renderKPIs(allRows)');
           var debtN = debt[4].d_recovery_debt_n;
-          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('ARI<0.9 days/14d · n=' + debtN + '<') >= 0, String(debtN));
+          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('low Recov Index days/14d · n=' + debtN + '<') >= 0, String(debtN));
 
           /* Item 9: each named weekday carries its own count. 2026-06-01 is a Monday. */
           s7load(

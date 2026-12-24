@@ -1662,7 +1662,10 @@
       // HQ-1 (238 S2) — the count of measured rMSSD days behind the slope, null when the window holds none
       r.d_hrv_momentum_n = lnrmssd14.length ? lnrmssd14.length : null;
 
-      // Cumulative Recovery Debt: count of ARI < 0.9 days in last 14 days
+      /* Recovery debt: the measured days in the last 14 whose Recovery Index is under the person's own
+         low line (`d_ari_line` 'low', the rule of the low alert). A fixed limit of 0.9 counted normal
+         days: with a stable spread of 20 % about 5 days in 14 were under it (residue row
+         2026-12-24-hrvdex-recovery-debt-counts-stable-days). */
       /* A window with NO measured ARI day is absent, not a debt of 0 (§∅). The old line published
          `.length` over an empty list, so a fortnight of unmeasured days read as a clean, green "0" —
          the same answer as a fully measured healthy fortnight. Same shape as `d_stress_auc` above. */
@@ -1670,10 +1673,8 @@
          its denominator. A debt of 0 over 1 day and a debt of 0 over 14 days were the same green
          "0/14d"; `d_recovery_debt_n` is the number of measured ARI days the debt was counted over,
          null exactly when the debt refuses. */
-      const ari14 = _dayWindow(arr, i, 14, _hasAri)
-        .map((x) => x.d_ari)
-        .filter((v) => Number.isFinite(v));
-      r.d_recovery_debt = ari14.length ? ari14.filter((v) => v < 0.9).length : NaN;
+      const ari14 = _dayWindow(arr, i, 14, _hasAri).filter((x) => Number.isFinite(x.d_ari));
+      r.d_recovery_debt = ari14.length ? ari14.filter((x) => x.d_ari_line === 'low').length : NaN;
       r.d_recovery_debt_n = ari14.length ? ari14.length : null;
     });
   }

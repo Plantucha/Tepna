@@ -865,7 +865,7 @@ function renderKPIs(rows) {
     {
       label: 'Recov Debt',
       val: r.d_recovery_debt != null ? r.d_recovery_debt.toString() : undefined,
-      sub: hrvCountSub('ARI<0.9 days/14d', r.d_recovery_debt_n),
+      sub: hrvCountSub('low Recov Index days/14d', r.d_recovery_debt_n),
       color: hrvTone('d_recovery_debt', r.d_recovery_debt),
       delta: null,
       unit: 'd'
