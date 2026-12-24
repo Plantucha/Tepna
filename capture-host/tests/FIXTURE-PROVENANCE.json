@@ -1134,6 +1134,12 @@
       "kind": "device-protocol",
       "source": "probe output, Verity Sense (its address is in the file), probed_at 2026-08-10 (the file's own fields)",
       "sha256": "6cee78e6d1e140f69345175ee2413b40450fe1b73fe983053948c232cb285966"
+    },
+    "test_names_dirs_and_unit_escapes.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "a journal line head with an invented stamp and host name, built in the test; no provenance claim in the file",
+      "sha256": null
     }
   }
 }

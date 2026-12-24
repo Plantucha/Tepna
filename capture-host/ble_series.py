@@ -40,10 +40,17 @@ import journal_line
 SHAPES = {"backoff_rate": "windowed-rate-per-pid", "window_min": "window-of-the-point"}
 
 BLE_NEEDLE = "INFO ble: since last line "
+#: `blestats.log_line` joins its parts with this, and each pattern below must match ONE WHOLE part.
+_SEP = " · "
 #: `blestats.log_line`: `backoff rate <device> <X.X|null>/h over <N> min`.
-_RATE = re.compile(r"backoff rate (\S+) (null|\d+(?:\.\d+)?)/h over (\d+) min")
+#: THE DEVICE IS THE CONFIGURED NAME, AND A NAME HAS SPACES (board #23187 BL1): `Polar H10`, `Muse S`,
+#: `Polar Verity Sense`, `Wellue O2Ring-S` are the four names of `config.example.yaml`. The name was
+#: read with `\S+`, one word, so each such device gave no point and the card said that the journal
+#: had no backoff rate. The name is now all the text between `backoff rate ` and the rate (or the
+#: colon of the reason), and the part must end where the pattern ends.
+_RATE = re.compile(r"backoff rate (.+) (null|\d+(?:\.\d+)?)/h over (\d+) min")
 #: `retry_rate_report`'s own reason, which names its device: `backoff rate <device>: observed …`.
-_REASON = re.compile(r"backoff rate (\S+): observed (\d+) s of the (\d+) s window")
+_REASON = re.compile(r"backoff rate (.+): observed (\d+) s of the (\d+) s window")
 
 
 def parse_ble_line(line: str) -> dict | None:
@@ -63,14 +70,18 @@ def parse_ble_line(line: str) -> dict | None:
     # The reasons are appended at the END of the line rather than beside their segment, so they are
     # read first and matched back by the device each one names. A device with a measured rate carries
     # no reason, and `None` there is the absence of a reason, not an unread one.
-    reasons = {dev: f"observed {obs} s of the {win} s window" for dev, obs, win in _REASON.findall(body)}
+    # A later needle ends a part too (the line that carries the marker twice, above), and the space
+    # before it is not a part of the report.
+    parts = [part.strip() for seg in body.split(BLE_NEEDLE) for part in seg.split(_SEP)]
+    why = [m.groups() for m in map(_REASON.fullmatch, parts) if m]
+    reasons = {dev: f"observed {obs} s of the {win} s window" for dev, obs, win in why}
     rates = {
         dev: {
             "rate": None if rate == "null" else float(rate),
             "window_min": int(mins),
             "reason": reasons.get(dev),
         }
-        for dev, rate, mins in _RATE.findall(body)
+        for dev, rate, mins in [m.groups() for m in map(_RATE.fullmatch, parts) if m]
     }
     return dict(head, rates=rates)
 
