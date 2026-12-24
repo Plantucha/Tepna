@@ -25128,6 +25128,169 @@
         T.eq('ECGMorph.analyze passes opts.sqiType to the type floor', JSON.stringify(an.types), JSON.stringify(types(m, true)));
       }
     });
+    group('ECGDex R placement — an inverted beat lands on its main lobe, and the usual beat does not move (synthetic)', 'ecgdex-dsp · refinePeaks · polarity', function (T) {
+      /* Row 2026-12-24-ecgdex-places-an-inverted-beat-off-its-peak (Tern #22983, #23085, #23093). The first
+         pass of `refinePeaks` snaps to the largest `bp`, so an inverted beat sat on a side lobe, 50–105 ms off.
+         The second pass keeps each beat that matches the record's median beat (r ≥ 0.6), gives a beat that
+         does not match its lag to that median beat, and else takes a negative lobe over 1.3 times the
+         positive one. Made-up ECG at 130 Hz, Gaussian lobes, seeded Gaussian noise. `old` below is the first
+         pass alone — the placement main shipped — so each leg compares the two on the same detections. */
+      var D = env.ECGDSP;
+      if (!D || typeof D.refinePeaks !== 'function' || typeof D.bandpass !== 'function' || typeof D.detectPeaks !== 'function') {
+        T.skip('ECGDSP.refinePeaks + bandpass + detectPeaks exposed', 'ECGDex not co-loaded in this runner');
+        return;
+      }
+      var FS = 130;
+      function g(x, c, a, sdMs) {
+        var w = (sdMs / 1000) * FS;
+        for (var j = Math.floor(-4 * w); j <= 4 * w; j++) {
+          var i = Math.round(c) + j;
+          if (i >= 0 && i < x.length) x[i] += a * Math.exp(-0.5 * ((i - c) / w) * ((i - c) / w));
+        }
+      }
+      function make(o) {
+        var sr = o.sr === undefined ? 0.3 : o.sr,
+          every = o.pvcEvery === undefined ? 10 : o.pvcEvery,
+          s = o.seed || 101,
+          truth = [],
+          isP = [],
+          t = 3 * FS,
+          n = 120;
+        function rnd() {
+          s = (s * 16807) % 2147483647;
+          return s / 2147483647;
+        }
+        for (var k = 0; k < n; k++) {
+          var p = every === 2 ? k % 2 === 1 : every && k % every === 5;
+          t += (p ? 0.52 : isP[k - 1] ? 1.08 : 0.8 * (1 + 0.05 * (rnd() - 0.5))) * FS;
+          truth.push(t);
+          isP.push(!!p);
+        }
+        var len = Math.ceil(truth[n - 1] + 3 * FS),
+          x = new Float64Array(len);
+        truth.forEach(function (c, b) {
+          var sg = o.invertAll ? -1 : 1,
+            r = o.sr2 !== undefined && b >= n / 2 ? o.sr2 : sr;
+          if (isP[b]) {
+            g(x, c, sg * (o.pvcUp ? 1400 : -1400), 30);
+            g(x, c + 0.25 * FS, sg * (o.pvcUp ? -300 : 300), 70);
+          } else {
+            g(x, c - 0.025 * FS, sg * -100, 8);
+            g(x, c, sg * 1000, 10);
+            g(x, c + 0.03 * FS, sg * -1000 * r, 10);
+            g(x, c + 0.26 * FS, sg * 220, 55);
+          }
+        });
+        var noise = o.noise || 0;
+        for (var i = 0; i < len; i++) {
+          var u = rnd() || 1e-9,
+            v = rnd();
+          x[i] += noise * Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+        }
+        var x16 = Int16Array.from(x, Math.round),
+          bp = D.bandpass(x16, FS),
+          pk = Array.from(D.detectPeaks(x16, bp, FS));
+        return { truth: truth, isP: isP, bp: bp, pk: pk, now: D.refinePeaks(bp, pk, FS).refIdx, old: old(bp, pk) };
+      }
+      function old(bp, pk) {
+        var w = Math.round(0.04 * FS);
+        return pk.map(function (i0) {
+          var bi = i0,
+            bv = -Infinity;
+          for (var j = Math.max(1, i0 - w); j <= Math.min(bp.length - 2, i0 + w); j++)
+            if (bp[j] > bv) {
+              bv = bp[j];
+              bi = j;
+            }
+          var a = bp[bi - 1],
+            b = bp[bi],
+            c = bp[bi + 1],
+            den = a - 2 * b + c,
+            d = den !== 0 ? (0.5 * (a - c)) / den : 0;
+          if (!isFinite(d) || Math.abs(d) > 1) d = 0;
+          return bi + d;
+        });
+      }
+      // signed error in ms to the nearest true beat, and whether that beat is a PVC
+      function errs(m, ref) {
+        var o = [];
+        for (var k = 0; k < ref.length; k++) {
+          var bd = 1e9,
+            bj = 0;
+          for (var j = 0; j < m.truth.length; j++)
+            if (Math.abs(ref[k] - m.truth[j]) < Math.abs(bd)) {
+              bd = ref[k] - m.truth[j];
+              bj = j;
+            }
+          o.push({ ms: (bd / FS) * 1000, pvc: m.isP[bj] });
+        }
+        return o;
+      }
+      function off15(m, ref) {
+        return errs(m, ref).filter(function (e) {
+          return Math.abs(e.ms) > 15;
+        }).length;
+      }
+      function moved(m) {
+        var n = 0;
+        for (var k = 0; k < m.pk.length; k++) if (m.now[k] !== m.old[k]) n++;
+        return n;
+      }
+
+      [0.3, 0.8, 1.2, 1.6].forEach(function (sr) {
+        [0, 100].forEach(function (noise) {
+          var m = make({ sr: sr, noise: noise, pvcEvery: 0 });
+          T.eq('no PVC, S/R ' + sr + ', noise ' + noise + ': no usual beat moves (' + m.pk.length + ' beats)', moved(m), 0);
+        });
+      });
+
+      var deep = make({ sr: 1.6, pvcEvery: 0 });
+      T.eq('a deep S wave (S/R 1.6) does not pull a usual beat from R to S', off15(deep, deep.now), 0);
+
+      var inv = make({ sr: 0.3 }),
+        invNow = errs(inv, inv.now).filter(function (e) {
+          return e.pvc;
+        }),
+        invOld = errs(inv, inv.old).filter(function (e) {
+          return e.pvc;
+        });
+      T.ok(
+        'each inverted PVC lands within 15 ms of its main lobe (' + invNow.length + ' PVCs)',
+        invNow.length === 12 &&
+          invNow.every(function (e) {
+            return Math.abs(e.ms) <= 15;
+          })
+      );
+      T.ok(
+        'CONTROL · the first pass alone puts each inverted PVC more than 50 ms off',
+        invOld.length === 12 &&
+          invOld.every(function (e) {
+            return Math.abs(e.ms) > 50;
+          })
+      );
+      T.eq('…and only the 12 PVCs move: no normal beat of that record moves', moved(inv), 12);
+
+      var up = make({ sr: 0.3, pvcUp: true });
+      T.eq('an upright PVC does not move', moved(up), 0);
+
+      var invLead = make({ sr: 0.3, invertAll: true, noise: 100 });
+      T.ok(
+        'an inverted lead at noise 100: no more beats off than the first pass (' + off15(invLead, invLead.now) + ' vs ' + off15(invLead, invLead.old) + ')',
+        off15(invLead, invLead.now) <= off15(invLead, invLead.old)
+      );
+
+      var bigU = make({ sr: 0.3, pvcEvery: 2 });
+      T.eq('KNOWN LIMIT · upright bigeminy at no noise keeps the count of the first pass: the median beat is a mix', off15(bigU, bigU.now), off15(bigU, bigU.old));
+      var bigI = make({ sr: 0.3, pvcEvery: 2, invertAll: true });
+      T.ok('inverted bigeminy at no noise: no beat more than 15 ms off (first pass: ' + off15(bigI, bigI.old) + ')', off15(bigI, bigI.now) === 0 && off15(bigI, bigI.old) > 0);
+
+      var change = make({ sr: 0.3, sr2: 1.6 });
+      T.ok('the usual shape changes in the middle: no beat more than 15 ms off (first pass: ' + off15(change, change.old) + ')', off15(change, change.now) === 0 && off15(change, change.old) > 0);
+
+      var none = D.refinePeaks(new Float64Array(50), [], FS);
+      T.eq('no detection gives empty arrays', none.refIdx.length + none.times.length, 0);
+    });
+
     group('ECGDex beat typing — ∅ a beat too noisy to classify is not a NORMAL beat', 'ecgdex-morph · absence', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.classifyBeats !== 'function') {
