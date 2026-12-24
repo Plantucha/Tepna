@@ -188532,7 +188532,7 @@
         var n = DUR * FS,
           x = new Float64Array(n),
           beats = [];
-        for (var t = 0.5; t < DUR - 1; t += Math.max(0.33, (60 / 70) * (1 + (o.sd || 0.02) * G()))) if (!(o.gap && t >= o.gap[0] && t < o.gap[1])) beats.push({ t: t, early: false });
+        for (var t = 0.5; t < DUR - 1; t += Math.max(0.33, (60 / (o.hz || 70)) * (1 + (o.sd || 0.02) * G()))) if (!(o.gap && t >= o.gap[0] && t < o.gap[1])) beats.push({ t: t, early: false });
         for (var e = 5; o.every && e < beats.length; e += o.every) {
           beats[e].t -= 0.3;
           beats[e].early = true;
@@ -188579,6 +188579,16 @@
       T.eq('the device card does not compare a second that the line leaves out', pairs(noise), pairs(clean) - Math.max(60, nulls(noise)));
       T.eq('GUARD · every second beat early, clean signal: no second is absent', nulls(night({ every: 2 })), 0);
       T.eq('GUARD · irregular rhythm, clean signal: no second is absent', nulls(night({ sd: 0.22 })), 0);
+      // C6 · the start: no kept beat comes before these seconds
+      var control = night({ hz: 60 });
+      T.eq('CONTROL · a first beat at 0.5 s: the start loses no second', nulls(control), 0);
+      [45, 50, 60].forEach(function (hz) {
+        var head = night({ hz: hz, noise: [0, 90] });
+        T.eq('90 s of noise at the start, rate ' + hz + ': the line has no value in it', absentIn(head, 0, 90), 90);
+        T.ok('…and the cause is the beats, not a dropout, at rate ' + hz, !!head.hrAbsentSec && head.hrAbsentSec.dropout === 0 && absentIn(head, 0, 1) === 1, causes(head));
+      });
+      var flat = night({ gap: [0, 30] });
+      T.eq('a flat start of 30 s is absent as a dropout', absentIn(flat, 0, 30) + ' · ' + JSON.stringify(flat.hrAbsent && flat.hrAbsent[0]), '30 · {"from":0,"to":30,"reason":"dropout"}');
       var mixed = night({ noise: [200, 260], gap: [262, 290] });
       T.ok('noise beside a dropout: the count has both causes', !!mixed.hrAbsentSec && mixed.hrAbsentSec.dropout >= 20 && mixed.hrAbsentSec['untrusted-beats'] >= 55, causes(mixed));
     });
