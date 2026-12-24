@@ -3388,13 +3388,13 @@
       nEp = Math.floor(sig.length / Math.round(EPOCH_SEC * fs));
     if (nEp < 2) return { err: 'under two epochs of EEG' };
     /* ∅ · THE FEATURE BLOCK READS ONLY A RATE IT CAN WINDOW. `secondBins` needs at least 100 Hz and
-       a whole number of samples in its 2 s window, and it throws otherwise. The Muse ingest measures
+       an even whole number of samples in its 2 s window, and it throws otherwise. The Muse ingest measures
        its rate to four decimals, so 255.8748 Hz reached that throw, `compute` did not catch it, and
        the page kept the previous night (Tern batch 167 F1). The preflight refuses first, and it
        names the rate, so every epoch reads absent with a reason of its own. */
     if (F && typeof F.secondBinsRateOk === 'function' && !F.secondBinsRateOk(fs)) {
       return {
-        err: 'the feature block windows 2 s at a whole number of samples from 100 Hz up, and this EEG runs at ' + fs + ' Hz',
+        err: 'the feature block windows 2 s at an even whole number of samples from 100 Hz up, and this EEG runs at ' + fs + ' Hz',
         reason: 'sample-rate-unsupported'
       };
     }

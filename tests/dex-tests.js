@@ -54753,9 +54753,73 @@
       var bent = JSON.parse(JSON.stringify({ n: N.nets[0] })).n;
       bent['o.weight'] = { shape: [N.nets[0]['o.weight'].shape[1], N.nets[0]['o.weight'].shape[0]], data: N.nets[0]['o.weight'].data };
       var rBent = refused(function () {
-        E.runPrepared({ schema: N.schema, id: 'bent', classes: N.classes, mu: N.mu, sd: N.sd, hidden: N.hidden, nets: [bent] }, fx.inputs.slice(0, 4));
+        E.runPrepared({ schema: N.schema, id: 'bent', epoch_seconds: N.epoch_seconds, classes: N.classes, mu: N.mu, sd: N.sd, hidden: N.hidden, nets: [bent] }, fx.inputs.slice(0, 4));
       }, /o\.weight is/);
       T.ok('a transposed output matrix is refused by its shape', rBent === null, String(rBent));
+
+      /* THE VALUES ARE CHECKED TOO (Tern #23436, S3). Each leg spoils one number of the shipped file
+         and asks for a refusal that names the field, the place and the value. */
+      var spoiled = function (fn) {
+        var m = JSON.parse(JSON.stringify(N));
+        fn(m);
+        return m;
+      };
+      [
+        [
+          'a null in mu',
+          /mu\[4\] as null.*\(1 of 38 in mu\)/,
+          function (m) {
+            m.mu[4] = null;
+          }
+        ],
+        [
+          'an infinite sd',
+          /sd\[3\] as Infinity/,
+          function (m) {
+            m.sd[3] = Infinity;
+          }
+        ],
+        [
+          'a text bias of the last net',
+          /o\.bias\[1\] as "0\.5"/,
+          function (m) {
+            m.nets[m.nets.length - 1]['o.bias'].data[1] = '0.5';
+          }
+        ],
+        [
+          'two nulls in a reverse gate tensor',
+          /g\.weight_hh_l0_reverse\[7\] as null.*\(2 of /,
+          function (m) {
+            m.nets[0]['g.weight_hh_l0_reverse'].data[7] = null;
+            m.nets[0]['g.weight_hh_l0_reverse'].data[9] = null;
+          }
+        ],
+        [
+          'epochs of 20 s',
+          /epoch_seconds 20, and this node cuts epochs of 30 s/,
+          function (m) {
+            m.epoch_seconds = 20;
+          }
+        ],
+        [
+          'no epoch length',
+          /epoch_seconds undefined/,
+          function (m) {
+            delete m.epoch_seconds;
+          }
+        ]
+      ].forEach(function (c) {
+        var m = spoiled(c[2]);
+        var why = refused(function () {
+          E.runPrepared(m, fx.inputs.slice(0, 4));
+        }, c[1]);
+        T.ok('∅ a model file with ' + c[0] + ' is refused by name', why === null, String(why));
+      });
+      var asRead = E.runPrepared(
+        spoiled(function () {}),
+        fx.inputs
+      );
+      T.eq('CONTROL · an unspoiled copy gives the posteriors of the shipped file', JSON.stringify(asRead.posterior), JSON.stringify(out.posterior));
 
       /* THE SCHEMA IS THE GUARD BETWEEN THE TWO KINDS. Neither evaluator may read the other's
          file: the numbers would be read as something they are not and the answer would still look
@@ -55710,7 +55774,9 @@
         var at = function (fs) {
           return { samples: base.samples || base.eeg, fs: fs, t0Ms: base.t0Ms };
         };
-        [255.8748, 50].forEach(function (fs) {
+        /* 125.5 Hz gives a window of 251 samples (Tern #23436, S4): an odd window has no bin at half its
+           length, so alpha and arousal read 0 in every epoch and the 30-45 Hz column was empty. */
+        [255.8748, 50, 125.5].forEach(function (fs) {
           var st = null,
             thrown = null;
           try {
@@ -55740,6 +55806,24 @@
           );
         });
         var ok = D.stageSeries(at(base.fs), M);
+        if (env.EEGFEAT) {
+          T.eq(
+            'an even window passes the rate test and an odd one does not',
+            JSON.stringify(
+              [100, 125, 126, 128, 250, 256, 125.5, 128.5, 250.5].filter(function (fs) {
+                return env.EEGFEAT.secondBinsRateOk(fs);
+              })
+            ),
+            JSON.stringify([100, 125, 126, 128, 250, 256])
+          );
+          var oddThrow = null;
+          try {
+            env.EEGFEAT.epochEvidence(new Float64Array(3765 * 3), 125.5, { eye: null });
+          } catch (e) {
+            oddThrow = (e && e.message) || String(e);
+          }
+          T.ok('…and the evidence block refuses the odd window itself', /even whole number of samples/.test(String(oddThrow)), String(oddThrow));
+        } else T.skip('env.EEGFEAT available', 'eegdex-stage-features.js is not executed by this lane');
         T.ok('CONTROL · the same samples at the rate they carry do not refuse for the rate', !ok || ok.reason !== 'sample-rate-unsupported', ok ? String(ok.err) : 'no answer');
 
         /* F2 · a pure 10 Hz rhythm holds next to no theta, so its θ share prints as 0.0 %. */

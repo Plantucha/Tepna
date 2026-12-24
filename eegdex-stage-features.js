@@ -398,7 +398,7 @@
    or is flat. A band holds the bins lo ≤ f < hi. */
   function secondSpectra(x, fs, C = EVID72) {
     const N = Math.round(C.winS * fs);
-    if (!(fs >= 100) || Math.abs(N - C.winS * fs) > 1e-9) throw new Error('secondSpectra: fs must be at least 100 Hz with a whole number of samples per window');
+    if (!(fs >= 100) || N % 2 !== 0 || Math.abs(N - C.winS * fs) > 1e-9) throw new Error('secondSpectra: fs must be at least 100 Hz with an even whole number of samples per window');
     const S = Math.floor(x.length / fs),
       k0 = Math.ceil(C.lowSide[0] * C.winS),
       k1 = Math.ceil(C.hfBand[1] * C.winS) - 1,
@@ -687,16 +687,18 @@
 
   /* Per second k < S: the power of each 0.5 Hz bin in EEGBLOCK.band (a sine of amplitude A on a bin gives A^2/2 over its
    three bins). ok[k] = 0 when the window leaves the record, holds a sample that is not finite, or is flat. */
-  /* The one test of a rate the block can window: at least 100 Hz, and a whole number of samples in
-     the 2 s window. `eegdex-dsp.js stagePreflight` reads it to refuse before the block throws. */
+  /* The one test of a rate the block can window: at least 100 Hz, and an even whole number of
+     samples in the 2 s window. An odd window has no bin at half its length: the alpha, arousal and
+     30-45 Hz columns were read at a fractional index and came back empty or 0.
+     `eegdex-dsp.js stagePreflight` reads it to refuse before the block throws. */
   function secondBinsRateOk(fs) {
     const N = Math.round(EEG_SEC_WIN_S * fs);
-    return fs >= 100 && Math.abs(N - EEG_SEC_WIN_S * fs) <= 1e-9;
+    return fs >= 100 && N % 2 === 0 && Math.abs(N - EEG_SEC_WIN_S * fs) <= 1e-9;
   }
 
   function secondBins(x, fs, S) {
     const N = Math.round(EEG_SEC_WIN_S * fs);
-    if (!secondBinsRateOk(fs)) throw new Error(`secondBins: ${fs} Hz, expected >= 100 Hz and a whole number of samples per window`);
+    if (!secondBinsRateOk(fs)) throw new Error(`secondBins: ${fs} Hz, expected >= 100 Hz and an even whole number of samples per window`);
     const df = fs / N,
       m0 = Math.round(EEGBLOCK.band[0] / df),
       m1 = Math.round(EEGBLOCK.band[1] / df),

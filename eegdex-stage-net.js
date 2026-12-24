@@ -64,6 +64,7 @@
   const NDESIGN = 36;
   const IMISS = NDESIGN; // the column `prepare` writes the absent SHARE of the epoch into
   const NCLASS = 4;
+  const EPOCH_S = 30; // the epoch the feature block cuts, in seconds
   const GATES = 3; // reset, update, new — in that row order, which the layout states
 
   function _need(what) {
@@ -101,12 +102,38 @@
     return true;
   }
 
+  /* §∅ · A NUMBER THAT IS NOT FINITE IS REFUSED BY ITS NAME AND ITS PLACE. The lengths and the shapes
+     were checked and the values were not. JSON has no NaN, so a writer that meets one writes `null`,
+     and `null` multiplies as 0: the net then staged the night with four finite probabilities per epoch
+     and no error. A text weight made every posterior NaN. */
+  function _finite(name, a) {
+    let first = -1;
+    let bad = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (Number.isFinite(a[i])) continue;
+      if (first < 0) first = i;
+      bad++;
+    }
+    if (bad) {
+      const v = a[first];
+      const shown = typeof v === 'string' ? JSON.stringify(v) : String(v);
+      throw new Error('the model file gives ' + name + '[' + first + '] as ' + shown + ', not a finite number (' + bad + ' of ' + a.length + ' in ' + name + ')');
+    }
+  }
+
   function _check(model) {
     if (!model || model.schema !== SCHEMA) {
       throw new Error('the model file reads schema ' + (model && model.schema) + ', not ' + SCHEMA);
     }
     if (!Array.isArray(model.mu) || model.mu.length !== NIN || !Array.isArray(model.sd) || model.sd.length !== NIN) {
       throw new Error('the model file does not carry 38 numbers of mu and 38 of sd');
+    }
+    _finite('mu', model.mu);
+    _finite('sd', model.sd);
+    /* The feature block cuts epochs of 30 s and nothing else, so a net of another epoch length, or a
+       file that does not state one, reads inputs it was not fitted to. */
+    if (model.epoch_seconds !== EPOCH_S) {
+      throw new Error('the model file reads epoch_seconds ' + model.epoch_seconds + ', and this node cuts epochs of ' + EPOCH_S + ' s');
     }
     if (!Array.isArray(model.nets) || model.nets.length < 1) throw new Error('the model file carries no net');
     const H = model.hidden;
@@ -144,6 +171,7 @@
       if (t.shape[i] !== want[i]) throw new Error('tensor ' + key + ' is ' + t.shape.join('x') + ', ' + want.join('x') + ' expected');
     }
     if (t.data.length !== want.reduce((a, b) => a * b, 1)) throw new Error('tensor ' + key + ' holds ' + t.data.length + ' numbers, ' + want.reduce((a, b) => a * b, 1) + ' expected');
+    _finite(key, t.data);
     return t.data;
   }
 
