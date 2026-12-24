@@ -1331,8 +1331,12 @@
     var sp = summary && summary.spindles;
     if (!sp) return '<p class="eg-empty">This summary carries no spindle answer.</p>';
     var ev = sp.spindles || [],
-      dur = summary.durSec,
       hyp = summary.hypnogram || [],
+      tail = summary.quality ? summary.quality.tailSec : null,
+      /* THE LENGTH OF THE SAMPLES (Tern #24134): the epochs, and the tail that fills none. The stages and the
+         events count seconds of samples. `durSec` runs to the end of the record, so it includes a hole
+         that is not filled, and on a night with a 13 h hole it put each of them at the left edge. */
+      dur = hyp.length ? hyp.length * (summary.epochSec || 30) + (tail > 0 ? tail : 0) : summary.durSec,
       P = CH.P,
       H = 150,
       i,
