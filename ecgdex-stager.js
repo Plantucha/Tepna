@@ -36,21 +36,19 @@
  * epoch carries `stage: null` and its reason; the network still READ that epoch, with `miss` and the
  * presence flags as it was fitted.
  *
- * THE ARITHMETIC OF `tensorise` AND `parseNet` IS THE SAME AS IN `oxydex-stager.js`. It is repeated
- * here and not shared, because a shared copy would live in a module that OxyDex inlines, and one
- * line there moves OxyDex's code identity. Each copy is held by its own parity test against the
- * release code. `briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md` logs the lift as an open item.
+ * `tensoriseByNames` AND THE PARSE OF THE MODEL FILE ARE SHARED WITH `oxydex-stager.js`. Both live in
+ * `tools/seqnet-infer.mjs`, which both stagers already load (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`,
+ * open item after KL-2). `parseNet` below hands the epoch width of this node in. Each stager keeps its
+ * own parity test against the release code.
  *
  * Pure except the last block, which only runs inside a page.
  */
-import { loadMembers, seqnetForward } from './tools/seqnet-infer.mjs';
+import { parseStageNet, seqnetForward, STAGE_NET_FORMAT, tensoriseByNames } from './tools/seqnet-infer.mjs';
 
-const ECG_NET_FORMAT = 'tepna-seqnet/2';
-const ECG_NET_DECODE = 'mean-argmax';
+const ECG_NET_FORMAT = STAGE_NET_FORMAT;
 const ECG_NET_EPOCH_S = 30;
 const ECG_NET_BLOCKS = ['ecg-hrv', 'ecg-delta'];
 const ECG_NET_BLOCK_ID = 'ecBuiltinNet';
-const CLIP = 8;
 
 /* THE LIMITS RIDE ON THE ANSWER, so the page holds no second copy. Sentences 2 to 4 are the ones a
    reader cannot guess, and each is a statement of the release itself. */
@@ -66,62 +64,10 @@ const ECG_NET_LIMITS = [
   'A research aid, and not a diagnosis.'
 ];
 
-/** Parse + validate a `tepna-seqnet/2` model file. Throws with a plain reason; never a half-read model. */
+/** Parse + validate a `tepna-seqnet/2` model file for the 30 s layout of this node. Throws with a plain
+    reason; never a half-read model. The checks are `parseStageNet` in `tools/seqnet-infer.mjs`. */
 function parseNet(json) {
-  if (!json || json.format !== ECG_NET_FORMAT) throw new Error(`not a ${ECG_NET_FORMAT} model file`);
-  const names = json.inputs && json.inputs.names;
-  const prefixes = json.inputs && json.inputs.block_prefixes;
-  if (!Array.isArray(names) || !names.length) throw new Error('the model file names no inputs');
-  if (!Array.isArray(prefixes) || !prefixes.length) throw new Error('the model file names no input blocks');
-  if (json.decode !== ECG_NET_DECODE) throw new Error(`the model file asks for decode "${json.decode}", and this node knows ${ECG_NET_DECODE} only`);
-  if (json.epoch_seconds !== ECG_NET_EPOCH_S) throw new Error(`the model file reads ${json.epoch_seconds} s epochs, and this layout makes ${ECG_NET_EPOCH_S} s ones`);
-  const members = loadMembers(json);
-  const stem = members[0].w['stem.weight'];
-  if (!stem) throw new Error('the model file has no stem.weight');
-  const kin = stem.shape[1];
-  if (kin !== names.length + 1 + prefixes.length) throw new Error(`stem width ${kin} ≠ ${names.length} names + 1 missing-fraction + ${prefixes.length} presence flags`);
-  const K = json.arch && json.arch.K;
-  if (!Array.isArray(json.classes) || json.classes.length !== K) throw new Error('the class list is not as long as the head is wide');
-  return { id: json.id || null, members, names, prefixes, classes: json.classes, source: json.source || null, storage: json.storage || null };
-}
-
-/**
- * The file's columns BY NAME in the file's order, then `miss` (the share of the epoch's columns that
- * are not measured), then one presence flag per block (1 when any cell of the block is measured in
- * the night). Not measured → 0, values cut to ±8. A name the layout does not make is a refusal.
- */
-function tensoriseByNames(feat, names, prefixes) {
-  const idx = new Map(feat.names.map((nm, j) => [nm, j]));
-  const cols = names.map((nm) => {
-    const j = idx.get(nm);
-    if (j === undefined) throw new Error(`the model file expects feature "${nm}", which this layout does not produce`);
-    return j;
-  });
-  const T = feat.X.length / feat.k;
-  const kk = cols.length;
-  const kin = kk + 1 + prefixes.length;
-  const presence = prefixes.map((pre) => {
-    for (let c = 0; c < kk; c++) {
-      if (!names[c].startsWith(pre)) continue;
-      for (let t = 0; t < T; t++) if (Number.isFinite(feat.X[t * feat.k + cols[c]])) return 1;
-    }
-    return 0;
-  });
-  const X = new Float32Array(T * kin);
-  for (let t = 0; t < T; t++) {
-    let miss = 0;
-    for (let c = 0; c < kk; c++) {
-      let v = feat.X[t * feat.k + cols[c]];
-      if (!Number.isFinite(v)) {
-        miss++;
-        v = 0;
-      }
-      X[t * kin + c] = v > CLIP ? CLIP : v < -CLIP ? -CLIP : v;
-    }
-    X[t * kin + kk] = miss / kk;
-    for (let b = 0; b < prefixes.length; b++) X[t * kin + kk + 1 + b] = presence[b];
-  }
-  return { X, kin, T, presence };
+  return parseStageNet(json, ECG_NET_EPOCH_S);
 }
 
 /** The mean posterior of the members over one feature table (`{ X, k, names }`, NaN = not measured): Float64Array [T][K]. */

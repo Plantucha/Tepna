@@ -149,7 +149,8 @@ two are that night with one block blanked, and one comes from a seeded generator
 
 ### Open after KL-2
 
-- [ ] Move `parseNet` and `tensoriseByNames` into one shared module that both stagers load.
+- [x] Move `parseNet` and `tensoriseByNames` into one shared module that both stagers load. They are
+      `parseStageNet` and `tensoriseByNames` in `tools/seqnet-infer.mjs` (Kestrel #21469, decision #21488).
 - [ ] The hypnogram export of ECGDex does not carry the built-in network.
 - [ ] The network alone has no blind score on the current fit, and no score on a strap.
 
