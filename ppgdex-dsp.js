@@ -11876,6 +11876,15 @@
              a zero. */
           spansGapRuns: r.spansGapRuns || null
         };
+        /* Board #23454 · A RECORD WITH NO PULSE CONTACT GIVES NO INTERVALS. The Integrator turns `tSec`
+           into beat instants (`_beatTimes`) and reads no reason, so a reason beside the full series
+           stops nobody. The block keeps its shape: each series is empty, `n` is 0, and `reason` says
+           why. The counts in `hrv.time` still say how many intervals the detector kept. */
+        if (r.hrvRefusal) {
+          const _p = out.timeseries.ppi;
+          const _mt = (v) => (Array.isArray(v) ? [] : v);
+          out.timeseries.ppi = { ..._p, n: 0, tSec: [], ms: [], corrected: _mt(_p.corrected), conf: _mt(_p.conf), spansGapRuns: _mt(_p.spansGapRuns), reason: r.hrvRefusal };
+        }
       }
     }
     return out;

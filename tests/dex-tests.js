@@ -89653,6 +89653,31 @@
       T.eq('4 h of noise · #23352 · …and the record holds none', beatEv({ ganglior_events: n4.events }), 0);
       T.eq('4 h of noise · #23352 · the SDNN index is null beside the other SDNN values', JSON.stringify([n4.sdnnIndex, n4Ex.hrv.time.sdnnIndex, n4.sdnnRobust]), '[null,null,null]');
       T.ok('ANTI-VACUITY · 4 h of noise · the detector kept intervals, so each door had values to give', n4Ex.hrv.time.keptIntervals > 1000, String(n4Ex.hrv.time.keptIntervals));
+      /* Board #23454 · THE INTERVAL SERIES. `_beatTimes` of the Integrator turns `timeseries.ppi.tSec`
+         into beat instants and reads no reason. It is a plain function of that file, so it is cut out. */
+      var ja = isrc.indexOf('function _beatTimes(json, t0Ms) {');
+      var jb = ja >= 0 ? isrc.indexOf('\n}\n', ja) : -1;
+      var beatTimes = null;
+      try {
+        beatTimes = new Function(isrc.slice(ja, jb + 3) + '\nreturn _beatTimes;')();
+      } catch (_e2) {
+        beatTimes = null;
+      }
+      T.ok('the beat-instant reader of the Integrator is sliceable and evaluates on its own', ja >= 0 && jb > ja && typeof beatTimes === 'function', 'the slice markers moved');
+      var np = (n4Ex.timeseries && n4Ex.timeseries.ppi) || {};
+      T.eq(
+        '4 h of noise · #23454 · the interval block keeps its shape with empty series, n 0 and the reason',
+        JSON.stringify([np.n, np.tSec, np.ms, np.corrected, np.conf, np.spansGapRuns, np.reason, typeof np.doc]),
+        '[0,[],[],[],[],[],"no-pulse-contact","string"]'
+      );
+      T.eq('4 h of noise · #23454 · the Integrator gets no beat instants from that export', beatTimes ? beatTimes(n4Ex, n4Ex.recording.startEpochMs) : 'no reader', null);
+      var op = (onEx.timeseries && onEx.timeseries.ppi) || {};
+      var onBeats = beatTimes ? beatTimes(onEx, onEx.recording.startEpochMs) : null;
+      T.ok(
+        'CONTROL · #23454 · a record with contact keeps its intervals and no reason key, and the Integrator reads its beats',
+        op.n > 1000 && op.tSec.length === op.n && op.ms.length === op.n && !('reason' in op) && !!onBeats && onBeats.n > 1000 && onBeats.source === 'ppi',
+        JSON.stringify([op.n, onBeats && onBeats.n])
+      );
       var mixHi = finger(MIX_SEC, swing(MIX_GOOD_SEC + MIX_FROM_SEC, MIX_FROM_SEC), 60, 0.1);
       T.ok(
         'LIMIT · with a strong pulse in the good hour the record is not refused, and its noise epochs keep their values',
