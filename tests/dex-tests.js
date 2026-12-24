@@ -17590,16 +17590,18 @@
       var FS = 200;
       // kind 'bump': rise 0.2 s, fall 0.3 s. kind 'notch': rise 0.2 s, fall 0.2 s, and a second bump
       // (0.3 high) 0.3 s after the peak. `riseOf` gives the rise of beat b in seconds.
-      function build(rrSec, nBeats, kind, riseOf) {
+      function build(rrSec, nBeats, kind, riseOf, rrOf) {
         var rr = Math.round(rrSec * FS),
           d = Math.round((kind === 'notch' ? 0.2 : 0.3) * FS),
           n = (nBeats + 3) * rr + 600,
           bp = new Float64Array(n),
           peaks = [],
-          feet = [];
+          feet = [],
+          at = 200;
         for (var b = 0; b < nBeats; b++) {
           var r = Math.round((riseOf ? riseOf(b) : 0.2) * FS),
-            f = 200 + b * rr;
+            f = at;
+          at += rrOf ? Math.round(rrOf(b) * FS) : rr;
           for (var i = 0; i <= r; i++) bp[f + i] += 0.5 - 0.5 * Math.cos((Math.PI * i) / r);
           for (var j = 1; j <= d; j++) bp[f + r + j] += 0.5 + 0.5 * Math.cos((Math.PI * j) / d);
           if (kind === 'notch')
@@ -17642,6 +17644,22 @@
         JSON.stringify({ n: true, t: 400, nf: 345 })
       );
       T.ok('G1 · and its reflection index is of this beat, not the 1.0 of the next systolic peak', a110.reflectionIndex != null && a110.reflectionIndex < 0.5, 'got ' + a110.reflectionIndex);
+      /* UNEVEN BEATS (Tern #22653). Each second beat is early, so one half of the template holds an
+         upstroke before the median foot. With the median as the limit, the pulse with no second bump
+         read a notch at 510 ms, and the true notch of the other pulse read 565 ms. The limit is the
+         early foot (10th percentile). */
+      function uneven(kind, longSec, shortSec, every, phase) {
+        var x = build(longSec, 60, kind, null, function (b) {
+          return b % (every || 2) === (phase || 0) ? shortSec : longSec;
+        });
+        var a = PM.analyze(x.bp, x.raw, x.det, FS, null, null);
+        return JSON.stringify({ n: a.dicroticNotchPresent, t: a.notchTimeMs, nf: a.delin.nextFootMs });
+      }
+      T.eq('🔴 uneven beats · a pulse with no second bump has no notch, and the limit is the early foot (300 ms)', uneven('bump', 0.9, 0.5), JSON.stringify({ n: false, t: null, nf: 300 }));
+      T.eq('🔴 uneven beats · a true notch keeps its own time (400 ms), not a time in the next upstroke', uneven('notch', 0.9, 0.55), JSON.stringify({ n: true, t: 400, nf: 350 }));
+      T.eq('uneven beats · one early beat in five sets the limit (300 ms): the rank is 0.1 of the sorted list', uneven('bump', 0.9, 0.5, 5, 2), JSON.stringify({ n: false, t: null, nf: 300 }));
+      T.eq('uneven beats · one early beat in twenty does not: the limit is the common interval (700 ms)', uneven('bump', 0.9, 0.5, 20, 2), JSON.stringify({ n: false, t: null, nf: 700 }));
+      T.eq('uneven beats · CONTROL · even beats of 0.9 s give the one interval (700 ms) as the limit', uneven('notch', 0.9, 0.9), JSON.stringify({ n: true, t: 400, nf: 700 }));
       /* At 230 bpm the next foot is 60 ms after the peak. The template peak of the pulse with the second
          bump sits late, so under 3 samples stay to search. The pulse with no bump keeps 6 samples at
          that rate and is searched: its answer is `false`, and the list above holds that arm to 190 bpm. */

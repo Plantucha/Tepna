@@ -60,7 +60,10 @@
     /* THE NEXT BEAT IS IN THE TEMPLATE AT A FAST RATE (Tern #22613, G1). The window runs 0.55 s
        after the peak, so at a beat interval under about 0.7 s it holds the upstroke of the next beat.
        `nextFootOffs` carries, for each beat of the template, the samples from its peak to the
-       detector's NEXT foot. `delineate` stops each search of the tail at the median of them. */
+       detector's NEXT foot. `delineate` stops each search of the tail at the 10th percentile of them.
+       THE LIMIT IS THE EARLY FOOT, NOT THE MIDDLE ONE (Tern #22653). With uneven beats, an early beat
+       puts its upstroke before the median foot, and that upstroke is in the template. A true notch
+       then read `false`. The 10th percentile is the nearest-rank value at 0.1 of the sorted list. */
     const nextFootOffs = [];
     /* THE TEMPLATE IS THE FIRST 600 CLEAN PULSES, AND IT SAYS SO (G2). The loop stopped at 600, so
        `nEligible` stopped too and no field named the span. The loop now counts each eligible pulse
@@ -151,7 +154,7 @@
        `delineate` refuses with a named reason rather than inventing one. */
     const footOff = footOffs.length >= 4 ? Math.round(median(footOffs)) : null;
     // Under four next feet there is no interval to carry: null, and `delineate` then has no limit to apply.
-    const nextFootOff = nextFootOffs.length >= 4 ? Math.round(median(nextFootOffs)) : null;
+    const nextFootOff = nextFootOffs.length >= 4 ? nextFootOffs.slice().sort((x, y) => x - y)[Math.floor(0.1 * (nextFootOffs.length - 1))] : null;
     const beat = new Float64Array(L);
     for (let j = 0; j < L; j++) beat[j] = median(cols[j]);
     return {
