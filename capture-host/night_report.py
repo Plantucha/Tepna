@@ -256,6 +256,25 @@ def clamp_line(texts: list[str]) -> str:
     return "cpap edf rail: %d flow and %d pressure sample(s) clamped" % (total["flow"], total["pressure"])
 
 
+def skipped_line(texts: list[str]) -> str:
+    """How many batches the live CPAP EDFs of one night leave out. `texts` are the `_SKIPPED.txt` sidecars
+    (`cpap_edf_writer.EdfSink`). Every sample behind such a batch stands too early in its file. The writer
+    makes a sidecar only for a session that skipped a batch, so no file is not a count of 0."""
+    if not texts:
+        return "cpap edf skips: no skip file"
+    batches = flow = pressure = 0
+    try:
+        for text in texts:
+            for row in text.splitlines()[1:]:
+                _place, _start, f, p = row.split(";")
+                batches, flow, pressure = batches + 1, flow + int(f), pressure + int(p)
+    except ValueError:
+        return "cpap edf skips: unknown"
+    if not batches:
+        return "cpap edf skips: unknown"
+    return "cpap edf skips: %d batch(es) left out, with %d flow and %d pressure sample(s)" % (batches, flow, pressure)
+
+
 def build(
     night: str,
     summary: dict | None,
@@ -263,11 +282,13 @@ def build(
     backcheck_obj=None,
     cpap_versions: str | None = None,
     cpap_clamps: list[str] | None = None,
+    cpap_skips: list[str] | None = None,
 ) -> dict:
     """Everything the report says, as data. `line` is what the operator reads; `detail` is the file.
     `backcheck_obj` is the night's BACKCHECK-VERDICT.json when it exists: the object is read first and
     the class_b re-parse is only the fallback for nights written before the verdicts existed.
-    `cpap_versions` is the text of `as11_version.FILENAME`, and `cpap_clamps` goes to `clamp_line`."""
+    `cpap_versions` is the text of `as11_version.FILENAME`, `cpap_clamps` goes to `clamp_line`, and
+    `cpap_skips` goes to `skipped_line`."""
     hours = _hours_from_spo2(summary.get("devices") if isinstance(summary, dict) else None)
     from_obj = back_check_from_verdict(backcheck_obj)
     check, spans, held = from_obj if from_obj is not None else back_check(summary)
@@ -305,6 +326,7 @@ def build(
         # In the FILE for the same reason. A changed version is a finding to read, never a failed night.
         "cpap_firmware": as11_version.report_line(as11_version.for_night(cpap_versions, night)),
         "cpap_clamp": clamp_line(cpap_clamps or []),
+        "cpap_skipped": skipped_line(cpap_skips or []),
         "line": "%s: ring %s h, %s spans%s, back-check %s, sniffer coverage %s %s"
         % (
             night,
@@ -328,6 +350,7 @@ def render(report: dict) -> str:
         out.append(c)
     out.append(report["cpap_firmware"])
     out.append(report["cpap_clamp"])
+    out.append(report["cpap_skipped"])
     out.append("")
     out.append("Every field above is a reading or the word `unknown`. A missing input is never a 0 —")
     out.append("a night nobody watched must not read like a night that went well.")
@@ -350,11 +373,11 @@ def _read_versions(path: Path) -> str | None:
         return None
 
 
-def _read_clamps(folder: Path) -> list[str]:
-    """The text of each clamp sidecar of the night. A file that cannot be read gives a text that
-    `clamp_line` cannot count, so the line says `unknown` and never drops it."""
+def _read_sidecars(folder: Path, ending: str) -> list[str]:
+    """The text of each sidecar of the night whose name has this ending. A file that cannot be read gives a
+    text that `clamp_line` and `skipped_line` cannot count, so the line says `unknown` and never drops it."""
     out = []
-    for p in sorted(folder.glob("*_CLAMP.txt")):
+    for p in sorted(folder.glob("*" + ending)):
         try:
             out.append(p.read_bytes().decode(errors="replace"))
         except OSError:
@@ -470,13 +493,15 @@ def read_night(captures_root: str, night: str, sniffer_dir: str | None = None) -
         except OSError:
             verdict = None
     root = Path(captures_root)
+    cpap_edfs = root / "cpap-ble" / "DATALOG" / night.replace("-", "")
     return build(
         night,
         summary,
         verdict,
         _read_backcheck(root / night / "BACKCHECK-VERDICT.json"),
         _read_versions(root / as11_version.FILENAME),
-        _read_clamps(root / "cpap-ble" / "DATALOG" / night.replace("-", "")),
+        _read_sidecars(cpap_edfs, "_CLAMP.txt"),
+        _read_sidecars(cpap_edfs, "_SKIPPED.txt"),
     )
 
 
