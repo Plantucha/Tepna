@@ -2366,7 +2366,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['LF/HF', r.lfhf, 'ratio', '0.5–2.0', 'neutral', _specNote(r, r.lfhf, 'Sympathovagal balance')],
       ['HF nu', r.hfnu, 'nu', '40–60', 'neutral', 'HF normalized'],
       ['LF nu', r.lfnu, 'nu', '40–60', 'neutral', 'LF normalized'],
-      ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 12 && r.respRate <= 20 ? 'ok' : 'neutral', r.respRateReason || 'EDR — HF spectral peak'],
+      ['Resp rate', r.respRate != null ? r.respRate : 'no estimate', 'br/min', '12–20', r.respRate >= 12 && r.respRate <= 20 ? 'ok' : 'neutral', r.respRateReason || r.respRateMethod],
       ['ln(rMSSD)', r.lnrmssd, '—', _lnRef, _lnRow.cls, 'Natural log of rMSSD · ' + _lnRow.tier],
       ['Tri index', r.triIdx, '—', '≥15', r.triIdx >= 15 ? 'ok' : r.triIdx >= 9 ? 'warn' : 'bad', 'HRV triangular index'],
       ['TINN', r.tinn == null ? '—' : r.tinn, 'ms', '—', 'neutral', 'Base width of the triangle fitted to the NN histogram'],

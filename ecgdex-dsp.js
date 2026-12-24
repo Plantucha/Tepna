@@ -5977,6 +5977,10 @@
          refusal (`no-interval-series`) reaches here. */
       bandsAbsentReason: zeroSpan ? 'zero-span' : _rrOnly.length < 2 ? 'no-interval-series' : spec.tp != null ? null : spec.bandsAbsentReason || null,
       respRateReason: spec.respRate != null ? null : spec.respRateReason || 'no 5-min epoch produced a respiratory estimate',
+      /* TWO ESTIMATORS SHARE THE KEY, SO THE METHOD NAMES THE ONE THAT RAN: the median of the epoch rates,
+         or the peak of one window when too few epochs have a rate. A null rate has no method. The words
+         `RSA` and `HF peak` are what the Integrator reads to put the two in one family. */
+      respRateMethod: spec.respRate == null ? null : _respMedian != null ? 'RSA (median of the 5-min epoch HF peaks)' : 'RSA (HF-peak of RR spectrum)',
       respStats,
       // §10 names the scale, and ∅ S3 makes the name the transform that RAN (see the three arms above).
       specWindow: /** @type {any} */ (spec).window || null,
@@ -12547,8 +12551,8 @@
         },
         /* TCH-REFERENCE-VALIDATION §D2 — ECGDex derives respiration TWO independent ways and used to
          export NEITHER: this block carried only {lf,hf,lfhf,method}. Both now ride the bus.
-           respRate     — HF-peak of the RR spectrum (RSA). Same method PpgDex now uses (§D1), so the
-                          two nodes are directly comparable.
+           respRate     — from the HF peak of the RR spectrum (RSA): the median over the 5-min epochs, or one
+                          window on a short record. `respRateMethod` says which.
            respFromEDR  — R-peak AMPLITUDE modulation (cardiorespCoupling). A genuinely INDEPENDENT
                           estimator: morphology, not rhythm. Do not conflate the two.
          Validated against CPAP's measured flow-sensor respiration: the RSA route under-reads by
@@ -12589,7 +12593,7 @@
              `respFromEDRReason` uses a few blocks down, so a measuring night keeps today's bytes and
              a refused one names its cause instead of leaving a bare null. */
           ...(r.respRate == null && r.respRateReason ? { respRateReason: r.respRateReason } : {}),
-          respRateMethod: 'RSA (HF-peak of RR spectrum)',
+          respRateMethod: r.respRateMethod ?? null,
           respFromEDR: r.crc && r.crc.respFromEDR != null ? nz(r.crc.respFromEDR) : null,
           /* §1.10: a null `respFromEDR` is a REFUSAL and the export says why — but the reason is
              emitted ONLY when there is one. A `respFromEDRReason: null` on every measuring night

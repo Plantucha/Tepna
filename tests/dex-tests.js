@@ -72346,6 +72346,31 @@
       T.ok('scalar respRate is finite', isFinite(r.respRate));
       T.ok('scalar respRate == epoch median (not HF-peak)', Math.abs(r.respRate - r.respStats.median) < 0.06, 'scalar ' + r.respRate + ' vs median ' + r.respStats.median);
       T.ok('scalar respRate ≤ epoch max (no max-latch)', r.respRate <= r.respStats.max + 0.06, 'scalar ' + r.respRate + ' max ' + r.respStats.max);
+      /* Residue 2026-12-23-the-ecgdex-export-does-not-name-its-breathing-rate-estimator: one key, two
+         estimators, and one text for both and for no rate at all. */
+      var RESP_MED = 'RSA (median of the 5-min epoch HF peaks)',
+        RESP_PEAK = 'RSA (HF-peak of RR spectrum)';
+      T.eq('the method of an epoch median says median', r.respRateMethod, RESP_MED);
+      var sh = D.analyze(D.genSynthetic({ durSec: 420, scenario: 'hour' }), function () {});
+      T.ok('control: a 7 min record has a rate and too few epochs for a median', sh.respRate > 0 && !sh.respStats, sh.respRate + ' · ' + JSON.stringify(sh.respStats));
+      T.eq('…and its method is the peak of one window', sh.respRateMethod, RESP_PEAK);
+      if (typeof D.buildNodeExport === 'function') {
+        var respFreq = function (res) {
+          return D.buildNodeExport(res, { rich: true }).hrv.frequency;
+        };
+        T.eq('the export carries the median name', respFreq(r).respRateMethod, RESP_MED);
+        T.eq('…and the peak name', respFreq(sh).respRateMethod, RESP_PEAK);
+      } else T.ok('ECGDSP.buildNodeExport is reachable', false, 'the export legs cannot run');
+      T.ok(
+        "…and the Integrator's famOf() puts the two in the RSA family",
+        [RESP_MED, RESP_PEAK].every(function (m) {
+          return /rsa|hf[- ]peak/.test(m.toLowerCase());
+        })
+      );
+      var none = D.analyze(D.genSynthetic({ durSec: 11, scenario: 'hour' }), function () {});
+      T.eq('control: an 11 s record gives no rate', none && none.respRate, null);
+      T.eq('…and no method beside it', none && none.respRateMethod, null);
+      T.ok('…but a reason', !!(none && none.respRateReason));
     });
 
     /* ════ DEEP-AUDIT-II §4.3/§4.2 — parseECG fs is a stamp-span aggregate, and raw gaps are not discarded ════

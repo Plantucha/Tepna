@@ -6,7 +6,7 @@
     "node": "ECGDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-22T21:56:03.071Z",
+    "generated": "2026-12-24T04:17:02.596Z",
     "provenance": null,
     "doc": "ECGDex beat-derived events → Ganglior bus. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated."
   },
@@ -1046,7 +1046,7 @@
       "refusedWindows": 0,
       "method": "Lomb–Scargle",
       "respRate": 15,
-      "respRateMethod": "RSA (HF-peak of RR spectrum)",
+      "respRateMethod": "RSA (median of the 5-min epoch HF peaks)",
       "respFromEDR": null,
       "respFromEDRReason": "no dominant EDR period in the 2.5–10 s search band — respiration not recoverable from R-peak amplitude on this record",
       "respFromEDRMethod": "EDR (R-peak amplitude modulation)"
