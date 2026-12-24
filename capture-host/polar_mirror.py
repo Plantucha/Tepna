@@ -28,7 +28,8 @@
 #
 # ⚠️ PRIVACY. `/U/0/USERID.BPB` contains the owner's REAL NAME and Polar account UUID — measured
 # 2026-08-03. A mirror of this device is personal data. It is written to the gitignored capture root by
-# default, `--redact` blanks the known PII files, and nothing here should ever be committed. The export
+# default, `--redact` blanks the known PII files (and refuses a folder where an earlier run left one of them
+# in full), and nothing here should ever be committed. The export
 # pipeline scrubs serials with `dexScrubExport`; device files have no such pipeline, so the care has to
 # be here.
 #
@@ -59,9 +60,44 @@ import polar_psftp as psftp  # noqa: E402
 # device is bonded to, not just its own. That is a stronger reason to redact than the name in USERID.
 PII = {"/U/0/USERID.BPB"}
 PII_PREFIXES = ("/SYS/BT/",)
+PLACEHOLDER = "REDACTED — personal data or bonding key material\n"
 # Paths observed to hang rather than error over BLE; still attempted, but they must not eat the window.
 FILE_TIMEOUT = 45.0
 LIST_TIMEOUT = 40.0
+
+
+class UnredactedMirror(Exception):
+    """The folder of a `--redact` run already holds personal files in full. The argument is their paths."""
+
+
+def _is_pii(path: str) -> bool:
+    return path in PII or path.startswith(PII_PREFIXES)
+
+
+def unredacted_files(root: str) -> list[str]:
+    """The personal files under `root` that hold more than the placeholder, as paths of the device.
+
+    A file that cannot be read counts, because nobody can say that it is blank."""
+    found = []
+    for dirpath, _dirs, names in os.walk(root):
+        for name in names:
+            local = os.path.join(dirpath, name)
+            path = "/" + os.path.relpath(local, root).replace(os.sep, "/")
+            if not _is_pii(path):
+                continue
+            try:
+                with open(local, "rb") as fh:
+                    blank = fh.read() == PLACEHOLDER.encode("utf-8")
+            except OSError:
+                blank = False
+            if not blank:
+                found.append(path)
+    return sorted(found)
+
+
+def _leaves_the_folder(path: str) -> bool:
+    """A name of the DEVICE decides where this tool writes, so a path with a `..` is refused, not followed."""
+    return ".." in path.split("/")
 
 
 def ensure_trusted(address: str) -> str:
@@ -109,15 +145,18 @@ async def fetch_all(fs, out, root, redact):
     files = [(p + e["name"], e["size"]) for p, es in out["dirs"].items() for e in es if not e["name"].endswith("/")]
     out["n_files_seen"] = len(files)
     for path, size in files:
+        if _leaves_the_folder(path):
+            out["files"][path] = {"declared": size, "status": "REFUSED — the path goes outside the mirror folder"}
+            continue
         dest = os.path.join(root, path.lstrip("/"))
         os.makedirs(os.path.dirname(dest), exist_ok=True)
+        if redact and _is_pii(path):  # before the size question: a personal file is never "already local"
+            with open(dest, "w", encoding="utf-8") as fh:
+                fh.write(PLACEHOLDER)
+            out["files"][path] = {"bytes": size, "status": "REDACTED (personal data / bonding keys)"}
+            continue
         if os.path.exists(dest) and os.path.getsize(dest) == size and size:
             out["files"][path] = {"bytes": size, "status": "already local"}
-            continue
-        if redact and (path in PII or path.startswith(PII_PREFIXES)):
-            with open(dest, "w") as fh:
-                fh.write("REDACTED — personal data or bonding key material\n")
-            out["files"][path] = {"bytes": size, "status": "REDACTED (personal data / bonding keys)"}
             continue
         try:
             raw = await asyncio.wait_for(fs.get(path, timeout=FILE_TIMEOUT), FILE_TIMEOUT + 10)
@@ -127,7 +166,11 @@ async def fetch_all(fs, out, root, redact):
                 "bytes": len(raw),
                 "declared": size,
                 "sha256_12": hashlib.sha256(raw).hexdigest()[:12],
-                "status": "pulled" if len(raw) == size else "pulled (size differs)",
+                # A SHORT FILE IS NO PULLED FILE. Its bytes stay on disk and the next run takes it again. A
+                # longer one is whole: the device wrote on it after the listing.
+                "status": f"SHORT — {len(raw)} of {size} bytes"
+                if len(raw) < size
+                else ("pulled" if len(raw) == size else "pulled (size differs)"),
             }
         except TimeoutError:
             out["files"][path] = {"declared": size, "status": "TIMEOUT — device never answered"}
@@ -138,6 +181,10 @@ async def fetch_all(fs, out, root, redact):
 
 
 async def mirror(address, out_root, redact) -> dict:
+    # BEFORE ANY CONTACT, and it changes nothing. To blank the file here would destroy what can be the only
+    # copy of it, so the person takes a new folder.
+    if redact and (full := unredacted_files(out_root)):
+        raise UnredactedMirror(full)
     out = {
         "address": address,
         "started": _dt.datetime.now().isoformat(),
@@ -163,11 +210,25 @@ def main(argv=None) -> int:
     ap.add_argument("--redact", action="store_true", help="blank files known to carry personal data")
     a = ap.parse_args(argv)
     require_free_link()
-    res = asyncio.run(mirror(a.address, a.out, a.redact))
+    try:
+        res = asyncio.run(mirror(a.address, a.out, a.redact))
+    except UnredactedMirror as exc:
+        print(
+            f"REFUSED — {a.out} holds personal files of an earlier run in full:\n"
+            + "".join(f"  {p}\n" for p in exc.args[0])
+            + "Nothing was read from the device and nothing was changed. Use --redact with a new folder.",
+            file=sys.stderr,
+        )
+        return 2
     # `v["status"]`, never `.get("status", "")`: `walk` sets a status on EVERY entry it records (five
     # arms, five statuses), so the default stood for a state that cannot arise, and a default standing
-    # in for absence is the §∅ bug. Line 178 below already read the key directly.
+    # in for absence is the §∅ bug. The `failed` filter below reads the key directly too.
     pulled = sum(1 for v in res["files"].values() if str(v["status"]).startswith("pulled"))
+    failed = {
+        k: v["status"]
+        for k, v in res["files"].items()
+        if not str(v["status"]).startswith(("pulled", "already", "REDACTED"))
+    }
     print(
         json.dumps(
             {
@@ -183,11 +244,7 @@ def main(argv=None) -> int:
                 # MANIFEST.json always carried `errors`; the summary a person reads did not.
                 "unlisted": len(res["errors"]),
                 "unlisted_dirs": res["errors"],
-                "failed": {
-                    k: v["status"]
-                    for k, v in res["files"].items()
-                    if not str(v["status"]).startswith(("pulled", "already", "REDACTED"))
-                },
+                "failed": failed,
                 "manifest": os.path.join(a.out, "MANIFEST.json"),
             },
             indent=2,
@@ -199,7 +256,13 @@ def main(argv=None) -> int:
             "this mirror\nmay omit files the device holds. Every count above is over what this run "
             "enumerated.\nDo not wipe the device on this run."
         )
-    return 0
+    if failed:
+        print(
+            f"INCOMPLETE — {len(failed)} file(s) did not arrive whole. `failed` above names each one.\n"
+            "Do not wipe the device on this run.",
+            file=sys.stderr,
+        )
+    return 1 if failed or res["errors"] else 0
 
 
 if __name__ == "__main__":
