@@ -125,9 +125,9 @@ const journalPath = (file) => join(ROOT, '.mutate-journal', file.replace(/[/\\]/
 /*
  * ── A PID FILE IS A CLAIM, NOT AN OBSERVATION ──────────────────────────────────────────────────
  *
- * `suite.pid` is written when a sweep starts and unlinked when it exits cleanly. Every other exit —
- * a crash, a SIGKILL, a reboot — leaves the record behind, and it then reads exactly like a running
- * sweep. Measured 2026-08-20: the box rebooted at 14:12 while a sweep of `integrator-dsp.js` was
+ * `suite.pid` is written when a sweep starts, and the suite removes it when it ends or crashes
+ * (`dropOwnRecord`). A signal, a reboot, or a crash whose sweep child still runs leaves the record
+ * behind, and it then reads exactly like a running sweep. Measured 2026-08-20: the box rebooted at 14:12 while a sweep of `integrator-dsp.js` was
  * jammed; afterwards `--status` printed `running: {"pid":74542,…,"file":"integrator-dsp.js"}` while
  * the truth was that integrator had been dead for hours and a DIFFERENT file was being swept. Both
  * halves of the answer were wrong, and nothing said so. That is this repo's dominant defect shape —
@@ -179,6 +179,37 @@ const pidAlive = (pid) => {
     return !!e && e.code === 'EPERM';
   }
 };
+
+/**
+ * Remove a suite record, and only when it is dead weight: it names THIS suite, and its sweep child is
+ * gone. A second suite overwrites the one record, so the suite that ends first must leave the record of
+ * the other. A child can outlive its suite, and the record is then the only address `--kill` has for it.
+ * @param {string} path
+ * @param {number} self the pid of this suite
+ * @param {(pid: number) => boolean} isAlive
+ * @returns {'removed' | 'absent' | 'not-ours' | 'child-alive'}
+ */
+export function dropOwnRecord(path, self, isAlive) {
+  let rec;
+  try {
+    rec = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return 'absent';
+  }
+  if (!rec || rec.pid !== self) return 'not-ours';
+  if (isAlive(rec.child)) return 'child-alive';
+  try {
+    unlinkSync(path);
+  } catch {
+    return 'absent';
+  }
+  return 'removed';
+}
+
+/** @param {string} path resolved before the exit, because an exit hook must not start a git child */
+export function dropRecordAtExit(path) {
+  process.on('exit', () => dropOwnRecord(path, process.pid, pidAlive));
+}
 
 /** Read `suite.pid` and say whether it describes a process that is actually there. */
 function readSuiteRecord() {
@@ -520,11 +551,7 @@ async function runFile(file, ident, loaded, lane) {
     });
 
     if (!outcome.stuck) {
-      try {
-        unlinkSync(pidFile());
-      } catch {
-        /* fine */
-      }
+      dropOwnRecord(pidFile(), process.pid, pidAlive);
       const pr = spec.parsed && existsSync(jp) ? readJournalProgress(readFileSync(jp, 'utf8')) : { done: 0, killed: 0, survived: 0, invalid: 0, records: [] };
       if (!QUIET && spec.parsed) for (let i = printed; i < pr.records.length; i++) log(mutantLine(pr.records[i], file));
       const el = (Date.now() - t0) / 1000;
@@ -1644,6 +1671,39 @@ function selftest() {
   ck('…and an ORPHANED file still counts as being SWEPT, so nothing starts a second sweep of it', suiteRecordLiveness({ rec: fresh, bootMs: BOOT, pidAlive: false, childAlive: true }).sweeping, true);
   ck('…but it is NOT live: no watchdog, no stall-restart, and no done-marker will be written', suiteRecordLiveness({ rec: fresh, bootMs: BOOT, pidAlive: false, childAlive: true }).live, false);
   ck('a child alive from BEFORE the boot is impossible — the boot proof still wins', suiteRecordLiveness({ rec: stale, bootMs: BOOT, pidAlive: true, childAlive: true }).state, 'stale');
+  {
+    /* §7.3 · the record on each exit path. */
+    const dir = mkdtempSync(join(tmpdir(), 'suite-record-'));
+    const at = join(dir, 'suite.pid');
+    const drop = (rec, alive) => {
+      writeFileSync(at, typeof rec === 'string' ? rec : JSON.stringify(rec));
+      return [dropOwnRecord(at, 42, (pid) => alive.includes(pid)), existsSync(at)];
+    };
+    try {
+      ck('a suite removes its own record once its child is gone', drop({ pid: 42, child: 43 }, []), ['removed', false]);
+      ck('the record of ANOTHER suite stays — the newer one wrote over this one', drop({ pid: 77, child: 78 }, []), ['not-ours', true]);
+      ck('a child that outlives the suite keeps the record, or --kill cannot reach it', drop({ pid: 42, child: 43 }, [43]), ['child-alive', true]);
+      ck('a record of a failed spawn, with no child, is removed', drop({ pid: 42 }, []), ['removed', false]);
+      ck('a torn record is not touched', drop('{"pid":4', []), ['absent', true]);
+      /* A real crash: the child process writes a record of itself, sets the hook, and throws. */
+      const crash = (childPid) => {
+        const code = `import { writeFileSync } from 'node:fs';
+          import { dropRecordAtExit } from ${JSON.stringify(pathToFileURL(fileURLToPath(import.meta.url)).href)};
+          writeFileSync(${JSON.stringify(at)}, JSON.stringify({ pid: process.pid, child: ${childPid} }));
+          dropRecordAtExit(${JSON.stringify(at)});
+          throw new Error('planted crash');`;
+        const run = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: ROOT, encoding: 'utf8' });
+        return [/planted crash/.test(run.stderr), existsSync(at)];
+      };
+      ck('a CRASH leaves no record behind', crash('undefined'), [true, false]);
+      ck('a crash with a live child keeps the record', crash(String(process.pid)), [true, true]);
+      const src = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+      const hook = src.indexOf('dropRecordAt' + 'Exit(pidFile());');
+      ck('the run command sets the hook above its fleet loop', hook > 0 && hook < src.indexOf('await runFileUntil' + 'Done('), true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
 
   console.log('\nparseArgv — an unknown flag must not launch a multi-hour sweep');
   ck('--help is a known flag, and asks for help', parseArgv(['--help']), { unknown: [], help: true });
@@ -2799,6 +2859,9 @@ if (INVOKED_DIRECTLY) {
     log('kill it with: node tools/mutation-suite.mjs --kill   (by PID — never pkill, see CLAUDE.md §👥.4)\n');
     const results = [];
     let missing = 0;
+    /* A give-up, the end of the loop and a crash all come through here. A signal does not, and the reader
+       (`readSuiteRecord`) covers that one. */
+    dropRecordAtExit(pidFile());
     for (const f of targets) {
       if (!existsSync(join(ROOT, f))) {
         log('skip ' + f + ' (not found)');
