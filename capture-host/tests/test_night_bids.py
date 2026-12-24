@@ -11,6 +11,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import night_bids as B  # noqa: E402
+import night_edf as E  # noqa: E402
+import night_xdf as X  # noqa: E402
 import pytest  # noqa: E402
 from tests.test_night_edf import BASE, FAULTS, night, rows  # noqa: E402
 from tests.test_night_xdf import ACC, XYZ  # noqa: E402
@@ -223,3 +225,41 @@ def test_a_sidecar_that_does_not_account_for_its_stream_is_named_beside_its_samp
     side = js(tmp_path / "o" / "sub-01" / "ses-20260102" / "beh" / f"{name}_physio.json")
     assert f["runs_fault"] == fault and side.get("FlaggedSpansFault") == fault
     assert ("FlaggedSpansFault" in side) is (fault is not None)
+
+
+KNOWN = {
+    "night_edf": "ECG, PPG, EEG",
+    "night_xdf": "ECG, PPG, ACC, GYRO, MAG, MOTION",
+    "night_bids": "ECG, PPG, ACC, GYRO, MAG, MOTION",
+}
+
+
+@pytest.mark.parametrize("tool", [E, X, B], ids=["edf", "xdf", "bids"])
+@pytest.mark.parametrize(
+    "asked, named",
+    [
+        ("ECG,PGG", "'PGG'"),
+        ("PGG, ECG,acc", "'PGG', 'acc'"),
+        ("ECG,", "''"),
+        ("", "''"),
+    ],
+)
+def test_an_unknown_stream_kind_is_refused_by_name(tmp_path, capsys, monkeypatch, tool, asked, named):
+    """A kind that no exporter knows selects no file, and the reader would take that for a stream that the
+    night did not record. Nothing is written, and the good kind beside it is not exported alone."""
+    monkeypatch.setenv("COLUMNS", "300")
+    d = night(tmp_path, rows(30))
+    with pytest.raises(SystemExit) as e:
+        tool.main([str(d), "--out", str(tmp_path / "o"), "--streams", asked])
+    assert e.value.code == 2
+    want = f"argument --streams: unknown stream kind {named} (known: {KNOWN[tool.__name__]})\n"
+    got = capsys.readouterr()
+    assert got.err.endswith(want) and got.out == ""
+    assert not (tmp_path / "o").exists()
+
+
+@pytest.mark.parametrize("tool", [E, X, B], ids=["edf", "xdf", "bids"])
+def test_a_space_beside_a_stream_kind_does_not_drop_it(tmp_path, capsys, tool):
+    d = night(tmp_path, rows(30))
+    assert tool.main([str(d), "--out", str(tmp_path / "o"), "--streams", " PPG , ECG"]) == 0
+    assert f"{BASE}.txt: " in capsys.readouterr().out
