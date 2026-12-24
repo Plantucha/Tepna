@@ -18846,7 +18846,7 @@ async def main():
         _acfg.get("webhook_url"),
         enabled=bool(_acfg.get("enabled")),
         board_url=_acfg.get("board_webhook_url"),
-        page_cap_per_day=int(_acfg.get("page_cap_per_day", alerts.PAGE_CAP_PER_DAY)),
+        page_cap_per_day=alerts.page_cap(_acfg.get("page_cap_per_day")),
         emails=alerts.configured_emails(_acfg.get("emails")),
         # Rich-alert schema v1 Where/Handle footer: host and captures root are read at runtime so
         # the text stays true on any install computer; the board line names this deployment's

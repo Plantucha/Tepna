@@ -900,8 +900,8 @@ function toggleProfilePanel() {
 // toggleProfilePanel calls, and the updateProfile data-act wrapper).
 /* PFN-1 (Shrike 346 A3) · THE SPAN AND ITS SENTENCE, BOTH PURE AND BOTH TESTABLE.
    `hrvDaySpan` answers `{ days, dated }`: `days` is null when fewer than two rows carry a date, so
-   an unmeasurable span can never read as a measured 0, and `dated` is the population the span was
-   taken over. The date predicate asks for a finite `getTime()`, never the global `isNaN`, which
+   an unmeasurable span can never read as a measured one. It counts calendar days with both ends, as
+   the store banner and the export do. `dated` is the population the span was taken over. The date predicate asks for a finite `getTime()`, never the global `isNaN`, which
    accepts a null (see the call site), and never `instanceof Date`, which answers false for a Date
    built in another realm — the headless suite builds one. `hrvSpanPhrase` is the only place the
    two numbers become words. One measurement names no span, because a span needs two. */
@@ -910,12 +910,12 @@ function hrvDaySpan(rows) {
     .map((r) => (r && r._date && typeof r._date.getTime === 'function' ? r._date.getTime() : NaN))
     .filter((t) => Number.isFinite(t))
     .sort((a, b) => a - b);
-  return { days: ms.length > 1 ? Math.round((ms[ms.length - 1] - ms[0]) / 86400000) : null, dated: ms.length };
+  return { days: ms.length > 1 ? window.HRVDex._bare._calendarSpanDays(ms[0], ms[ms.length - 1]) : null, dated: ms.length };
 }
 function hrvSpanPhrase(nRows, span) {
   const s = span || { days: null, dated: 0 };
   if (nRows === 1) return '1 measurement';
-  const phrase = s.days == null ? ' over an unrecorded span' : s.days === 0 ? ' within one day' : ' over ' + s.days + ' days';
+  const phrase = s.days == null ? ' over an unrecorded span' : s.days === 1 ? ' within one day' : ' over ' + s.days + ' days';
   const cover = s.days != null && s.dated < nRows ? ' (span over ' + s.dated + ' dated)' : '';
   return nRows + ' measurements' + phrase + cover;
 }

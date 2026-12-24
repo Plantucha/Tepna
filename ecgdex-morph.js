@@ -73,7 +73,11 @@
      @param {{first:number,n:number}[]} [blankSpans]
      @param {number} [lobeFloorMs] the shortest plausible lobe width; 30 types the beats, 10 builds
      the template of the averaged beat (see `analyze`) */
-  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans, lobeFloorMs = 30) {
+  function classifyBeats(int16, bp, fs, refIdx, rr, sqi, blankSpans, lobeFloorMs = 30, sqiType) {
+    /* The type floor reads `sqiType` when the caller gives one (`ECGDSP.computeSQI`): the beat score
+       without the interval term, for a matched beat with a plausible interval. The rhythm of a PVC then
+       does not refuse the PVC. Without it the floor reads `sqi`, so an old caller gets the old types. */
+    const sqT = sqiType && sqiType.length === refIdx.length ? sqiType : sqi;
     const _blank = _blankSpans(blankSpans);
     let nBlanked = 0;
     const n = refIdx.length;
@@ -246,7 +250,7 @@
          burden DOWN, the reassuring direction: a real PVC inside a noisy stretch was counted as
          normal, AND it still inflated the denominator below. 'U' keeps the original refusal and
          drops the false claim. */
-      if (sqi[k] < SQI_TYPE_FLOOR) {
+      if (sqT[k] < SQI_TYPE_FLOOR) {
         types[k] = 'U';
         continue;
       }
@@ -301,12 +305,12 @@
         if (oneInterval && !wide && !_sameStrangeShape(k, k + 1) && !_sameStrangeShape(k, k - 1)) {
           types[k] = 'U';
           extra[k] = 1;
-        } else if (sqi[k - 1] < SQI_TYPE_FLOOR || sqi[k + 1] < SQI_TYPE_FLOOR) types[k] = 'U';
+        } else if (sqT[k - 1] < SQI_TYPE_FLOOR || sqT[k + 1] < SQI_TYPE_FLOOR) types[k] = 'U';
       } else if (extra[k - 1]) {
         // measure this beat from the beat BEFORE the extra detection
-        if (k < 2 || sqi[k - 2] < SQI_TYPE_FLOOR) types[k] = 'U';
+        if (k < 2 || sqT[k - 2] < SQI_TYPE_FLOOR) types[k] = 'U';
         else if (rr[k - 1] + rr[k] >= 0.84 * lm) types[k] = 'N';
-      } else if (sqi[k - 1] < SQI_TYPE_FLOOR) types[k] = 'U';
+      } else if (sqT[k - 1] < SQI_TYPE_FLOOR) types[k] = 'U';
     }
 
     // rhythm aggregation
@@ -1059,8 +1063,9 @@
     /* The published beat types and burdens read the floor of 30 ms. The averaged beat, the QTc trend
        and the alternans read the types of the 10 ms floor, so that a person with a narrow QRS keeps
        the intervals. See the floor in `classifyBeats`. */
-    const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank);
-    const tmplTypes = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank, 10).types;
+    const _sqT = opts && opts.sqiType ? opts.sqiType : undefined;
+    const cls = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank, 30, _sqT);
+    const tmplTypes = classifyBeats(int16, bp, fs, refIdx, rrArr, sqi, _blank, 10, _sqT).types;
     const mb = medianBeat(int16, fs, refIdx, rrArr, sqi, tmplTypes, _blank);
     const del = delineate(mb);
     const af = afScreen(rrArr, sqi, cls.types, spansGap);

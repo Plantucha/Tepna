@@ -1089,3 +1089,121 @@ def test_a_clock_absent_only_at_start_leaves_the_count_a_floor():
     n = alerts.Notifier(_PAGE, enabled=True, _post=p, page_cap_per_day=3, _today=lambda: today[0])
     today[0] = _D2
     assert n.stats()["pages_today_covers_day"] is False
+
+
+# ── read 15: the cap holds the page, not the email; the cap value itself ──────────────
+
+
+class _HeaderPoster:
+    def __init__(self, ok=True):
+        self.ok, self.calls = ok, []
+
+    async def __call__(self, url, body, headers=None):
+        self.calls.append((url, body.get("topic"), body["message"], headers))
+        return self.ok(len(self.calls)) if callable(self.ok) else self.ok
+
+
+_NTFY = "https://ntfy.example.org/phone"
+_NTFY_BOARD = "https://ntfy.example.org/board"
+_TWO = ["a@example.org", "b@example.org"]
+
+
+def _capped(p, **kw):
+    """A notifier whose daily cap of one page is used up."""
+    n = alerts.Notifier(_NTFY, enabled=True, _post=p, emails=list(_TWO), page_cap_per_day=1, _today=lambda: _D1, **kw)
+    assert _run(n.send("Tepna: first", "m", cap_counted=True)) is True
+    p.calls.clear()
+    return n
+
+
+def test_the_cap_holds_the_page_and_the_email_still_goes_to_each_address():
+    p = _HeaderPoster()
+    n = _capped(p, context="Where: box")
+    assert _run(n.send("Tepna: D battery 9 %", "m", cap_counted=True, email=True)) is True
+    root = "https://ntfy.example.org/"
+    assert p.calls == [
+        (root, "phone-mail", "m\n\nWhere: box", {"Email": "a@example.org"}),
+        (root, "phone-mail", "m\n\nWhere: box", {"Email": "b@example.org"}),
+    ]
+    st = n.stats()
+    assert (st["pages_today"], st["cap_held"], st["email_failed"], st["delivered"]) == (1, 1, 0, 1)
+
+
+def test_the_cap_sends_the_held_alert_to_the_board_and_the_email_beside_it():
+    p = _HeaderPoster()
+    n = _capped(p, board_url=_NTFY_BOARD)
+    assert _run(n.send("Tepna: D battery 9 %", "m", cap_counted=True, email=True)) is True
+    assert [(c[1], c[3]) for c in p.calls] == [
+        ("board", None),
+        ("phone-mail", {"Email": "a@example.org"}),
+        ("phone-mail", {"Email": "b@example.org"}),
+    ]
+    assert p.calls[1][2] == "m"  # the email has the alert text, without the held-by-the-cap line
+    assert n.stats()["pages_today"] == 1
+
+
+def test_a_held_alert_that_the_board_did_not_take_sends_no_email():
+    """The caller repeats an alert that returned False, so an email here would go out at each repeat."""
+    p = _HeaderPoster()
+    n = _capped(p, board_url=_NTFY_BOARD)
+    p.ok = False
+    assert _run(n.send("Tepna: D battery 9 %", "m", cap_counted=True, email=True)) is False
+    assert [c[1] for c in p.calls] == ["board"]
+
+
+def test_a_held_alert_without_the_email_flag_or_without_an_address_sends_no_email():
+    p = _HeaderPoster()
+    n = _capped(p)
+    assert _run(n.send("Tepna: x", "m", cap_counted=True)) is True
+    n.emails = []
+    assert _run(n.send("Tepna: x", "m", cap_counted=True, email=True)) is True
+    assert p.calls == []
+
+
+def test_a_held_email_that_fails_is_counted_and_the_alert_stays_handled():
+    p = _HeaderPoster()
+    n = _capped(p)
+    p.ok = lambda i: i != 1  # the first address is refused, the second one arrives
+    assert _run(n.send("Tepna: D battery 9 %", "m", cap_counted=True, email=True)) is True
+    assert len(p.calls) == 2 and n.stats()["email_failed"] == 1
+
+
+def test_under_the_cap_the_first_address_still_goes_on_the_push():
+    p = _HeaderPoster()
+    n = alerts.Notifier(_NTFY, enabled=True, _post=p, emails=list(_TWO), page_cap_per_day=3, _today=lambda: _D1)
+    assert _run(n.send("Tepna: D battery 9 %", "m", cap_counted=True, email=True)) is True
+    assert [(c[1], c[3]) for c in p.calls] == [
+        ("phone", {"Email": "a@example.org"}),
+        ("phone-mail", {"Email": "b@example.org"}),
+    ]
+
+
+def test_page_cap_reads_a_whole_number_of_0_or_more(caplog):
+    with caplog.at_level(logging.WARNING, logger="alerts"):
+        assert [alerts.page_cap(v) for v in (None, 0, 1, 7)] == [alerts.PAGE_CAP_PER_DAY, 0, 1, 7]
+        assert [alerts.page_cap(v) for v in ("5", " 12 ", "0", "007", "9" * 9)] == [5, 12, 0, 7, 999999999]
+    assert [r for r in caplog.records if r.name == "tepna-capture"] == []
+
+
+def test_page_cap_gives_the_default_and_one_warning_for_a_bad_value(caplog):
+    for bad in ("many", "-1", "2.5", "", " ", "5 5", "\u0663", "\u00b2", "9" * 10, -1, 2.5, True, False, [3]):
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger="alerts"):
+            assert alerts.page_cap(bad) == alerts.PAGE_CAP_PER_DAY
+        assert [r.getMessage() for r in caplog.records if r.name == "tepna-capture"] == [
+            f"alerts.page_cap_per_day is {bad!r}, not a whole number of 0 or more; the default 3 is used"
+        ]
+
+
+def test_the_held_email_carries_the_title_and_the_text_of_the_alert():
+    bodies = []
+
+    async def post(url, body, headers=None):
+        bodies.append(body)
+        return True
+
+    n = alerts.Notifier(_NTFY, enabled=True, _post=post, emails=list(_TWO), page_cap_per_day=1, _today=lambda: _D1)
+    assert _run(n.send("Tepna: first", "m", cap_counted=True)) is True
+    bodies.clear()
+    assert _run(n.send("Tepna: D battery 9 %", "the text", cap_counted=True, email=True)) is True
+    assert bodies == [{"title": "Tepna: D battery 9 %", "message": "the text", "topic": "phone-mail"}] * 2

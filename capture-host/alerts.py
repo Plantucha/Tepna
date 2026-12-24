@@ -15,8 +15,10 @@
 from __future__ import annotations
 import datetime as _datetime
 import logging
+import math as _math
 from collections.abc import Iterable
 import time as _time
+import unicodedata as _unicodedata
 from urllib.parse import urlsplit, urlunsplit
 
 _log = logging.getLogger("tepna-capture")
@@ -97,7 +99,10 @@ def validate_email(value) -> str:
         return ""
     if len(v) > _MAX_EMAIL:
         raise AlertsError(f"email is too long (max {_MAX_EMAIL})")
-    if any(ord(c) <= 0x20 or ord(c) == 0x7F or c in ',;<>"' for c in v):
+    # EACH SPACE, CONTROL AND FORMAT CHARACTER OF UNICODE, not only the ASCII ones. U+00A0, U+0085, U+2028
+    # and U+202E passed the old ASCII rule. Categories Z (separators) and C (control, format and the code
+    # points with no character) have no place in an address that becomes an HTTP header.
+    if any(c in ',;<>"' or _unicodedata.category(c)[0] in ("Z", "C") for c in v):
         raise AlertsError("email contains a space, a separator or a control character")
     local, at, domain = v.rpartition("@")
     if not at or not local or "@" in local or "." not in domain.strip(".") or domain != domain.strip("."):
@@ -142,6 +147,16 @@ def mail_topic_url(url: str) -> str:
     return urlunsplit((p.scheme, p.netloc, p.path.rstrip("/") + "-mail", p.query, p.fragment))
 
 
+def is_ntfy_topic(url: str) -> bool:
+    """Is `url` an ntfy topic URL, by the rule `ntfy_publish` uses: exactly one path segment? A URL that
+    does not parse is not one."""
+    try:
+        seg = urlsplit(url).path.strip("/")
+    except ValueError:
+        return False
+    return bool(seg) and "/" not in seg
+
+
 def ntfy_publish(url: str, payload: dict) -> tuple[str, dict]:
     """Where to POST `payload`, and in what shape, so an ntfy topic shows it as text and not as JSON.
 
@@ -161,7 +176,8 @@ def ntfy_publish(url: str, payload: dict) -> tuple[str, dict]:
 
 
 def webhook_hint(url: str | None) -> str:
-    """A safe, non-secret label for a configured URL: scheme://host[:port], PATH AND QUERY REMOVED.
+    """A safe, non-secret label for a configured URL: scheme://host[:port]. THE PATH, THE QUERY AND THE
+    USERINFO ARE REMOVED. A port that does not read gives no hint.
 
     The path is exactly where these services put the token (`/hooks/T00/B00/xxxx`,
     `/api/webhooks/<id>/<token>`), so returning it would defeat the point of not returning the URL.
@@ -170,9 +186,17 @@ def webhook_hint(url: str | None) -> str:
         return ""
     try:
         p = urlsplit(url)
+        host, port = p.hostname, p.port
     except ValueError:  # never produced by a validated value, but a STORED one can predate
         return ""  # this validation — degrade to no hint rather than raise
-    return f"{p.scheme}://{p.netloc}" if p.scheme and p.netloc else ""
+    if not p.scheme or not host:
+        return ""
+    # THE HOST AND THE PORT, NEVER `netloc`. `netloc` also holds the userinfo, and a URL of the form
+    # `https://user:password@host/topic` passes `validate_webhook_url`, so the old hint showed the
+    # password on the monitor. An IPv6 host gets its brackets back.
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{p.scheme}://{host}" + ("" if port is None else f":{port}")
 
 
 async def _http_post(url: str, payload: dict, headers: dict | None = None) -> bool:
@@ -202,6 +226,28 @@ OFFLINE_PAGE_SEC = 1800  # the 30-minute bar: one sensor absent this long may pa
 PAGE_CLUSTER_DEVICES = 3  # …or this many configured devices absent inside the cluster window
 PAGE_CLUSTER_WINDOW_SEC = 900  # the 15-minute cluster window
 PAGE_CAP_PER_DAY = 3  # hard cap on counted pages per day; daemon-down and low-disk are exempt
+
+
+def page_cap(value) -> int:
+    """The configured `alerts.page_cap_per_day`. An absent key gives the default. A value that is not a
+    whole number of 0 or more gives the default too, with one WARNING: `int(value)` at the daemon start
+    once raised on it, and a daemon that does not start records no night. A text of 1 to 9 digits is
+    read as its number, because `int(value)` read it and a box can have the value in quotes."""
+    if value is None:
+        return PAGE_CAP_PER_DAY
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        if text.isascii() and text.isdigit() and len(text) <= 9:
+            return int(text)
+    _log.warning(
+        "alerts.page_cap_per_day is %.80r, not a whole number of 0 or more; the default %d is used",
+        value,
+        PAGE_CAP_PER_DAY,
+    )
+    return PAGE_CAP_PER_DAY
+
 
 _UNSET = object()  # configure() sentinel: "leave the board destination as it is"
 
@@ -413,6 +459,7 @@ class Notifier:
         self.last_error: str | None = None  # why the last attempt failed; None once one succeeds
         self.last_title: str | None = None
         self.email_failed = 0  # extra-address publishes that did not arrive; the push itself did
+        self._no_mail_topic_logged = False  # the "not an ntfy topic" line went out for this destination
         self.board_delivered = 0  # the board-tier subset of `delivered`
         self.board_failed = 0  # the board-tier subset of `failed`
         # ⚠️ THE DESTINATION, NOT THE TIER. A BOARD alert on a box with no `board_url` goes to the
@@ -536,9 +583,19 @@ class Notifier:
                     f"{message}\n\nHeld by the daily page cap ({self._page_cap} per day) — "
                     "sent to the board instead of the phone."
                 )
-                return await self.send(title, held_message, key=key, dedupe_sec=dedupe_sec, now=now, tier=TIER_BOARD)
-            _log.warning("alert %r held by the daily page cap; no board destination configured", title)
-            return True
+                handled = await self.send(title, held_message, key=key, dedupe_sec=dedupe_sec, now=now, tier=TIER_BOARD)
+            else:
+                _log.warning("alert %r held by the daily page cap; no board destination configured", title)
+                handled = True
+            if handled and email and self.emails:
+                # THE CAP LIMITS PAGES TO THE PHONE, NOT EMAILS (Tern ruling, board #23436). The critical
+                # battery alert is the one that carries the email, and the cap dropped it with the page.
+                # Each address gets it through the email-only topic, so no page goes with it and the
+                # count of pages does not move. It goes out only when the held alert was handled: a
+                # caller repeats an alert that was not, and would email each address again.
+                text = f"{message}\n\n{self.context}" if self.context else message
+                await self._email_the_rest(dest, {"title": title, "message": text}, skip=0)
+            return handled
         if key is not None and dedupe_sec > 0:
             # ∅ An absent clock is refused, never read as t=0: a 0.0 stamp made every later repeat
             # compute `0.0 - 0.0 < dedupe_sec` and stay suppressed for good, not for one window.
@@ -613,10 +670,23 @@ class Notifier:
             await self._email_the_rest(dest, payload)
         return True
 
-    async def _email_the_rest(self, url: str, payload: dict) -> None:
-        """Email addresses 2..n through the email-only topic. A failure here is counted and logged; it
-        does not undo the push, which already arrived."""
-        for i, addr in enumerate(self.emails[1:], start=2):
+    async def _email_the_rest(self, url: str, payload: dict, skip: int = 1) -> None:
+        """Email the addresses after the first `skip` through the email-only topic. A failure here is
+        counted and logged; it does not undo the push, which already arrived. `skip=0` emails each
+        address: the page cap held the push that carries the first one."""
+        if len(self.emails) > skip and not is_ntfy_topic(url):
+            # `-mail` NAMES A SECOND NTFY TOPIC. On any other webhook the path is the token, so the old
+            # code posted each alert to `<token>-mail`, a URL that the service does not know, and counted
+            # a failed email each time. No publish goes out. The log says it once for each destination.
+            if not self._no_mail_topic_logged:
+                self._no_mail_topic_logged = True
+                _log.warning(
+                    "alert email: the webhook is not an ntfy topic, so %d of %d stored addresses get no email",
+                    len(self.emails) - skip,
+                    len(self.emails),
+                )
+            return
+        for i, addr in enumerate(self.emails[skip:], start=skip + 1):
             try:
                 post_url, body = ntfy_publish(mail_topic_url(url), payload)
                 ok = bool(await self._post(post_url, body, headers={"Email": addr}))
@@ -664,6 +734,7 @@ class Notifier:
         self._enabled_flag = bool(enabled)
         if changed:
             self._last.clear()
+            self._no_mail_topic_logged = False
 
 
 # ── WILL THE BATTERY LAST THE NIGHT? (owner, 2026-11-04) ─────────────────────────────────────────────
@@ -676,11 +747,40 @@ class Notifier:
 NIGHT_NEED_PCT = (("verity", 41), ("o2ring", 37), ("h10", 30))
 
 
+def _need_figure(own) -> int | None:
+    """One configured `night_need_pct` as a whole percent, or None when it is not a finite number
+    from 1 to 100. A boolean is refused: `True` is not 1 percent."""
+    if isinstance(own, bool) or not isinstance(own, (int, float, str)):
+        return None
+    try:
+        v = float(own)
+    except (ValueError, OverflowError):  # OverflowError: a whole number too large for a float
+        return None
+    return int(v) if _math.isfinite(v) and 1 <= v <= 100 else None
+
+
+_NEED_WARNED: set[tuple[str, str]] = set()  # (device, bad value) pairs the log already named
+
+
 def night_need_pct(dev: dict) -> int | None:
-    """PURE: the battery percent a night can use on this device, or None when no figure is known."""
+    """The battery percent a night can use on this device, or None when no figure is known.
+
+    A device figure that does not read falls back to the figure of the model, with one WARNING for each
+    device and value. `int(own)` once raised here. The caller is the device loop of `alert_poller`, which
+    has no handler, so one bad value stopped every alert for the devices after it."""
     own = dev.get("night_need_pct")
     if own is not None:
-        return int(own)
+        pct = _need_figure(own)
+        if pct is not None:
+            return pct
+        seen = (str(dev.get("name")), repr(own)[:80])
+        if seen not in _NEED_WARNED:
+            _NEED_WARNED.add(seen)
+            _log.warning(
+                "night_need_pct of %s is %s, not a number from 1 to 100; the figure of the model is used",
+                seen[0],
+                seen[1],
+            )
     model = str(dev.get("model") or "").lower()
     for key, pct in NIGHT_NEED_PCT:
         if key in model:
@@ -1393,8 +1493,16 @@ def quiet_state_to_save(
 
 
 def _restored_stamp(wall, mono_now: float, wall_now: float, max_age: float | None) -> float | None:
-    """One saved wall stamp as a monotonic one, or None for a non-number, a future or a too-old stamp."""
+    """One saved wall stamp as a monotonic one, or None for a non-number, a number that is not finite, a
+    future or a too-old stamp."""
     if isinstance(wall, bool) or not isinstance(wall, (int, float)):
+        return None
+    try:
+        # The JSON reader accepts NaN, Infinity and an integer of any size. NaN passed both comparisons
+        # below and came back as a NaN stamp, which `quiet_licence_holds` reads as a licence with no end.
+        if not _math.isfinite(wall):
+            return None
+    except OverflowError:
         return None
     age = wall_now - wall
     if age < 0 or (max_age is not None and age >= max_age):
@@ -1647,13 +1755,22 @@ def pps_alert_text(due: str, minutes: float, stratum, trust) -> tuple[str, str]:
 # succeeds after that alert. One failure is a blip and stays in the journal only.
 def update_streak_text(due: str, n: int, first_epoch: int, now: float) -> tuple[str, str]:
     """PURE: the title and message for a failing (`"lost"`) or recovered (`"back"`) update streak.
-    `first_epoch` 0 means the streak start is not known (the marker was already cleared). A clock that
+    `first_epoch` 0 means the streak start is not known (the marker was already cleared), and so does a
+    start past the range of the clock. A clock that
     stepped back past the start leaves the span unknown too: absence, never a 0 h 0 m span."""
     el = int(now) - int(first_epoch)
-    known = n > 0 and first_epoch > 0 and el >= 0
+    # A START PAST THE RANGE OF THE CLOCK IS NOT KNOWN. `localtime` raised OverflowError on it, out of
+    # `update_streak_main`, whose caller reads an exit code that the docstring does not list.
+    since = None
+    if first_epoch > 0:
+        try:
+            since = _time.strftime("%Y-%m-%d %H:%M", _time.localtime(first_epoch))
+        except (OverflowError, OSError, ValueError):
+            since = None
+    known = n > 0 and since is not None and el >= 0
     span = f"{el // 3600}h{(el % 3600) // 60}m" if known else "span unknown"
     if due == "lost":
-        since = _time.strftime("%Y-%m-%d %H:%M", _time.localtime(first_epoch)) if first_epoch > 0 else "unknown"
+        since = since or "unknown"
         return (
             "Tepna: box update failing",
             f"The box update has failed {n} runs in a row, first at {since} ({span}). "

@@ -118,13 +118,15 @@ class Stream:
         self.dev_ns = array("q")
         self.values = [array(code) for _ in names]
         self.rows = 0  # every data row the file holds, readable or not
+        self.bad_bytes = 0  # the data rows with a byte that is not UTF-8: each one is an absent row
 
 
 def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
     """Parse a PSL-layout stream file, or None when its header is not that layout. A `#` line above
     the header (the O2Ring `# timebase=` note) is a comment, as it is between rows. A last row with no
-    line end is an absent row: the cut can go through its value, and `-1` of `-1234` is still a number."""
-    with open(path, encoding="utf-8") as fh:
+    line end is an absent row: the cut can go through its value, and `-1` of `-1234` is still a number.
+    A byte that is not UTF-8 reads as U+FFFD, so its row is absent and counted, and the night goes on."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
         head: list[str] = []
         for line in fh:  # a for, never a while: a mutant of a while condition hangs the gate
             if not line.startswith("#"):
@@ -137,6 +139,7 @@ def read_stream(path: str, num=int, code: str = "q") -> Stream | None:
         for line in fh:
             if line.startswith("#"):
                 continue
+            st.bad_bytes += "\ufffd" in line
             whole = line.endswith("\n")
             got = _row(line.split(";"), len(head), cols, num) if whole else None  # int() reads past the line end
             if got is not None:
@@ -174,12 +177,13 @@ def eeg_names() -> list[str]:
 def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]] | None:
     """The EEG samples of a Muse raw-packet file, the packet tally, and the positions where a
     run ends: at a SEAMS row (`seams` holds packet rows), and at a time step that the record index does
-    not account for. None when the header is not that layout."""
+    not account for. None when the header is not that layout. A row with a byte that is not UTF-8 is
+    refused and counted, as in `read_stream`."""
     st = Stream(eeg_names(), "h")
     tally: Counter = Counter(rows=0)
     breaks: set[int] = set()
     last: tuple[int, int] | None = None  # (index, device ns) of the last record
-    with open(path, encoding="utf-8") as fh:
+    with open(path, encoding="utf-8", errors="replace") as fh:
         if [h.strip() for h in fh.readline().split(";")] != MUSE_HEAD:
             return None
         for line in fh:
@@ -188,6 +192,7 @@ def read_muse_eeg(path: str, seams: set[int]) -> tuple[Stream, Counter, set[int]
             if tally["rows"] in seams:
                 breaks.add(st.rows)
             tally["rows"] += 1
+            st.bad_bytes += "\ufffd" in line
             got = _muse_row(line)
             if isinstance(got, str):
                 tally[f"refused-{got}"] += 1
@@ -272,7 +277,14 @@ def axis_offsets(dev_ms, offs, block: int = AXIS_BLOCK, width: int = AXIS_WIN, a
 
 
 def plan_records(st: Stream, runs, spr: int) -> tuple[list[int], list[float], Counter]:
-    """The first-row index and floating onset (ms) of every whole record, and the samples dropped."""
+    """The first-row index and floating onset (ms) of every whole record, and the samples dropped.
+
+    Two runs never share a time. Until a run keeps its first record, a record that starts more than
+    half a sample before the last kept record ends is dropped as `out-of-order`. Inside a run the
+    smoothed axis can make two records overlap a little. Those records stay, and the manifest gives
+    the largest overlap (`overlap_ms`). A record inside a run is dropped only when it does not start
+    later than the record before it."""
+    half_ms = RECORD_S * 1000 / spr / 2  # half a sample; the record length over its samples, halved
     starts: list[int] = []
     onsets: list[float] = []
     dropped: Counter = Counter()
@@ -284,14 +296,29 @@ def plan_records(st: Stream, runs, spr: int) -> tuple[list[int], list[float], Co
         dropped["short-tail"] += (b - a) - len(firsts) * spr
         dev_ms = [st.dev_ns[i] / 1e6 for i in firsts]
         offs = axis_offsets(dev_ms, [st.host_ms[i] - d for i, d in zip(firsts, dev_ms)])
+        kept = len(starts)
         for i, off in zip(firsts, offs):
             onset = st.dev_ns[i] / 1e6 + off
-            if onsets and onset <= onsets[-1]:
+            floor = onsets[-1] + (RECORD_S * 1000 - half_ms if len(starts) == kept else 0) if onsets else None
+            if floor is not None and onset <= floor:
                 dropped["out-of-order"] += spr
                 continue
             starts.append(i)
             onsets.append(onset)
     return starts, onsets, dropped
+
+
+def run_breaks(starts, runs) -> set[int]:
+    """The numbers of the records that start a run. A run ends at a gap, so no mark goes over one."""
+    firsts = {a for a, _b in runs}
+    return {j for j, i in enumerate(starts) if i in firsts}
+
+
+def overlap_ms(onsets, breaks: set[int]) -> float | None:
+    """The largest overlap (ms) of a record with the record before it inside one run, or None when no
+    run has two records. Two runs do not overlap (`plan_records`)."""
+    over = [onsets[j - 1] + RECORD_S * 1000 - onsets[j] for j in range(1, len(onsets)) if j not in breaks]
+    return round(max(0.0, *over), 3) if over else None
 
 
 def read_seams(path: str) -> set[int]:
@@ -325,9 +352,14 @@ def read_rate(base: str) -> int | None:
     return None
 
 
-def runs_annotations(path: str, st: Stream, starts, onsets, spr: int, rate: int):
+def runs_annotations(path: str, st: Stream, starts, onsets, spr: int, rate: int, breaks: set[int]):
     """RUNS spans → ([(record, onset_ms, duration_s, label)], counts). A span over no exported sample
-    is counted, not annotated: those samples are not in the file."""
+    is counted, not annotated: those samples are not in the file.
+
+    A span gets one mark for each unbroken stretch of its exported samples, and each mark lasts as
+    long as its own samples. A stretch ends where a run starts (record numbers in `breaks`) and where
+    a record is not exported. So a span that goes over a gap marks the samples on both sides, and
+    no mark covers the gap. `annotated` counts the spans, not the marks."""
     out: list[tuple[int, float, float, str]] = []
     counts: Counter = Counter()
     if not os.path.exists(path):
@@ -350,11 +382,18 @@ def runs_annotations(path: str, st: Stream, starts, onsets, spr: int, rate: int)
         j = bisect.bisect_right(starts, ga) - 1
         if j < 0 or ga >= starts[j] + spr:
             j += 1
-            ga = starts[j] if j < len(starts) else gb
-        if ga >= gb:
+        marks: list[list[int]] = []  # [record, first row, end row] of each unbroken stretch
+        for r in range(j, bisect.bisect_left(starts, gb)):
+            lo, hi = max(ga, starts[r]), min(gb, starts[r] + spr)
+            if marks and r not in breaks and starts[r] == marks[-1][2]:
+                marks[-1][2] = hi
+            else:
+                marks.append([r, lo, hi])
+        if not marks:
             counts["not-exported"] += 1
             continue
-        out.append((j, onsets[j] + (ga - starts[j]) * 1000.0 / rate, n / rate, f"{rule}-run"))
+        for r, lo, hi in marks:
+            out.append((r, onsets[r] + (lo - starts[r]) * 1000.0 / rate, (hi - lo) / rate, f"{rule}-run"))
         counts["annotated"] += 1
     return out, counts
 
@@ -444,6 +483,7 @@ def export_file(path: str, out_dir: str) -> dict:
     if m is None or st is None:
         entry["refused"] = "empty" if os.path.getsize(path) == 0 else "not-psl-layout"
         return entry
+    entry["bad_byte_rows"] = st.bad_bytes
     if len(set(st.dev_ns)) < MIN_ANCHORS:
         entry["refused"] = "no-device-clock"  # one constant device stamp (O2Ring writes 0): no second clock
         return entry
@@ -462,6 +502,7 @@ def _export_eeg(path: str, out_dir: str, entry: dict, m: re.Match, base: str, se
         entry["refused"] = "empty" if os.path.getsize(path) == 0 else "not-muse-raw"
         return entry
     st, tally, breaks = got
+    entry["bad_byte_rows"] = st.bad_bytes
     entry["packets"] = dict(sorted(tally.items()))
     if not st.rows:
         entry["refused"] = "no-eeg-record"  # a preset without EEG, or no packet that reads
@@ -492,7 +533,9 @@ def _export_stream(
     if not starts:
         entry["refused"] = "no-whole-record"
         return entry
-    notes, counts = runs_annotations(base + "RUNS.txt", st, starts, onsets, spr, rate)
+    breaks = run_breaks(starts, runs)
+    entry["overlap_ms"] = overlap_ms(onsets, breaks)
+    notes, counts = runs_annotations(base + "RUNS.txt", st, starts, onsets, spr, rate, breaks)
     file_notes = [*notes_at_start] + [f"runs-{k} n={counts[k]}" for k in ("unplaced", "unreadable") if counts[k]]
     if fault:
         file_notes.append(f"runs-sidecar {fault}")
@@ -557,7 +600,9 @@ def main(argv: list[str] | None = None) -> int:
     m = export_night(a.night, a.out, a.streams)
     for f in m["files"]:
         print(f"{f['source']}: {f['edf'] or 'REFUSED ' + str(f['refused'])}")
-    return 0
+    done = sum(f["edf"] is not None for f in m["files"])
+    print(f"night_edf: {done} of {len(m['files'])} stream files exported")
+    return 0 if done else 1  # as night_xdf and night_bids: a night with no export is not a success
 
 
 if __name__ == "__main__":  # pragma: no cover

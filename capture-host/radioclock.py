@@ -36,7 +36,9 @@ from __future__ import annotations
 # ON PURPOSE: the diff-scoped mutation gate selects whole FUNCTIONS, so moving one line out of `main`
 # would pull this entry point's 27 pre-existing survivors into a blocking gate for a one-line change.
 # Residue `2026-10-30-the-mutation-gate-selects-a-whole-entry-point-for-one-line`.
+import errno
 import functools
+import itertools
 import os
 import re
 import struct
@@ -525,6 +527,19 @@ class RadioClockUnavailable(Exception):
     """
 
 
+class Retry(str):
+    """A reason of `decide` that a later probe can change: the adapter is absent, down or silent.
+
+    It is a `str`, so each reader of the reason reads it as before. `main` reads the type: it probes
+    again on `REARM_RETRY_S` and does not exit. A first start at boot meets exactly these outcomes
+    (board #23203 RC1), and `Restart=on-failure` never restarts a unit that exited 0."""
+
+
+#: The errors of a raw HCI socket that a later probe can change. A permission error (EPERM, EACCES) is
+#: not one of them: the unit lacks CAP_NET_RAW until a person changes it.
+RETRY_ERRNOS = frozenset({errno.ENETDOWN, errno.ENODEV, errno.EHOSTDOWN})
+
+
 def open_monitor_socket(socket_module=None):
     """A bound HCI monitor socket, or `RadioClockUnavailable` if this Python cannot open one.
 
@@ -720,6 +735,7 @@ class Collector:
         #: this collector does NOT write. A silent drop and a device that never spoke look identical.
         self.not_a_pmd_frame: dict[str, int] = {}
         self.handles = HandleMap()
+        self._offset_window = offset_window
         self.offsets = OffsetTracker(offset_window)
         #: Per handle, `(event_counter, anchor_us, vs_rx_ns)` in arrival order. The third member is
         #: the vendor event's OWN host arrival, which is the column §4 defines the offset on.
@@ -743,6 +759,9 @@ class Collector:
         """
         if index != self.adapter_index:
             return None  # another controller's traffic; not ours to record
+        if opcode in _MONITOR_OPCODES_INDEX:
+            self._forget_links()  # the adapter went away or came up: no link of before is still up
+            return None
         if opcode == MONITOR_OPCODE_EVENT:
             self._event(payload, host_ns)
             return None
@@ -750,12 +769,29 @@ class Collector:
             return self._acl(payload, host_ns)
         return None
 
+    def _forget_links(self) -> None:
+        """Drop every handle, anchor, last counter and offset sample. After a controller reset or a
+        change of the index no link of before is up, and a reset need not send a Disconnect event
+        (board #23203 RC2). An anchor of the old link under a new link is a wrong value, not an
+        absent one."""
+        self.handles = HandleMap()
+        self._anchors.clear()
+        self._last_counter.clear()
+        self.offsets = OffsetTracker(self._offset_window)
+
     def _event(self, payload: bytes, host_ns: int) -> None:
+        if parse_command_complete(payload, HCI_OPCODE_RESET) is not None:
+            self._forget_links()
+            return
         event = parse_hci_event(payload)
         if not event:
             return
         self.handles.apply(event)
         if event.get("kind") == "connect":
+            # A connect starts a new link on its handle, so the anchors of an older link on that
+            # handle go, also when no Disconnect event came (board #23203 RC2).
+            self._anchors.pop(event["handle"], None)
+            self._last_counter.pop(event["handle"], None)
             # A link that comes back is a NEW anchor series under a counter whose epoch survives
             # nothing, so the rows after it say which establishment they belong to. Counted only
             # for a device we configured: an address we did not ask for reaches no row, and it
@@ -1069,6 +1105,14 @@ REARM_RETRY_S = (0.25, 0.5, 1.0, 2.0, 5.0, 15.0, 60.0)
 
 #: The adapter is going away. A pending retry ends here; the packet that brings it back re-arms afresh.
 _MONITOR_OPCODES_GONE = (MONITOR_OPCODE_DEL_INDEX, MONITOR_OPCODE_CLOSE_INDEX)
+
+#: The adapter went away or came up. `Collector.feed` forgets every link on each of these.
+_MONITOR_OPCODES_INDEX = (
+    MONITOR_OPCODE_NEW_INDEX,
+    MONITOR_OPCODE_DEL_INDEX,
+    MONITOR_OPCODE_OPEN_INDEX,
+    MONITOR_OPCODE_CLOSE_INDEX,
+)
 
 
 def run(packets, collector: Collector, open_writer, flush_every: int = 64, rearm=None, clock=time.monotonic) -> dict:
@@ -1452,7 +1496,7 @@ def decide(cfg: dict, sysfs: str = SYSFS_BLUETOOTH, probe=probe_controller):
     address = rc_cfg.get("adapter") or (cfg or {}).get("adapter")
     index = adapter_index(address, sysfs)
     if index is None:
-        return None, {}, "no controller with address %r is present" % (address,)
+        return None, {}, Retry("no controller with address %r is present" % (address,))
     devices = {
         str(d["address"]): d.get("vendor")
         for d in ((cfg or {}).get("devices") or [])
@@ -1463,7 +1507,9 @@ def decide(cfg: dict, sysfs: str = SYSFS_BLUETOOTH, probe=probe_controller):
     try:
         manufacturer, status, error = probe(index)
     except RadioClockUnavailable as exc:
-        return None, {}, "radio clock unavailable on %s: %s" % (address, exc)
+        why = "radio clock unavailable on %s: %s" % (address, exc)
+        down = getattr(exc.__cause__, "errno", None) in RETRY_ERRNOS
+        return None, {}, Retry(why) if down else why
     # 🔴 ABSENCE IS NULL, never a value (`CLAUDE.md` §∅). `probe` returns `manufacturer=None` on two
     # outcomes: the controller answered Read Local Version with nothing at all, and it answered a
     # non-success status. Both used to fall into the comparison below, where `None != 89` holds, so a
@@ -1474,7 +1520,7 @@ def decide(cfg: dict, sysfs: str = SYSFS_BLUETOOTH, probe=probe_controller):
         return (
             None,
             {},
-            (
+            Retry(
                 "controller %s did not report a manufacturer: %s — absent, so whether it is Nordic "
                 "(%d) is UNKNOWN"
                 % (
@@ -1515,6 +1561,7 @@ def main(
     socket_module=None,
     packets=None,
     clock=time.monotonic,
+    sleep=time.sleep,
 ) -> int:
     """`radioclock.py --config config.yaml` — the collector's entry point.
 
@@ -1522,6 +1569,10 @@ def main(
     controller is the COMMON case, not an error, and a unit that went `failed` for it would put a
     permanent red in `systemctl --failed` on most boxes for a capability they never had. The one line
     it logs first says WHICH way, because the outcomes are otherwise indistinguishable.
+
+    An adapter that is absent, down or silent (a `Retry` reason) is probed again on `REARM_RETRY_S`,
+    with no end: at boot the adapter can be down when the unit starts (board #23203 RC1). The first
+    reason and each change of reason log at WARNING, and a repeat logs nothing.
     """
     import argparse
     import logging
@@ -1543,10 +1594,23 @@ def main(
         log.info("radio clock unavailable: %s is empty or not a YAML mapping", args.config)
         return 0
 
-    index, devices, why = decide(cfg, sysfs, probe)
+    last = None
+    # A for, never a while: a mutant of a while condition hangs the gate. The count has no end, so the
+    # loop leaves only by its break.
+    for tries in itertools.count():  # pragma: no branch
+        index, devices, why = decide(cfg, sysfs, probe)
+        if not isinstance(why, Retry):
+            break
+        wait = REARM_RETRY_S[min(tries, len(REARM_RETRY_S) - 1)]
+        if why != last:
+            log.warning("radio clock: %s — probing again, the next in %gs", why, wait)
+            last = why
+        sleep(wait)
     if why is not None:
         log.info("%s", why)
         return 0
+    if last is not None:
+        log.info("radio clock: the adapter answered after %d probe(s) that it did not", tries)
 
     root = cfg.get("root") or "/srv/tepna"
     address = cfg["radio_clock"].get("adapter") or cfg.get("adapter")  # `decide` refuses an absent block
