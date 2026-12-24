@@ -7,11 +7,20 @@
  * use this file except in compliance with the License. See the LICENSE and
  * NOTICE files at the project root, or http://www.apache.org/licenses/LICENSE-2.0
  *
- * DOES THE CHEST STRAP BREATHE WITH THE MACHINE? — one night (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §2a).
+ * DOES THE BODY SIGNAL BREATHE WITH THE MACHINE? — one night (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §2a).
  *
  * The chest strap stores the acceleration of the chest, and `MOTIONDSP.respiratoryRate` turns it into one breathing
  * rate per 60 s, every 30 s. The CPAP machine stores the airflow, and each breath starts where that flow turns
  * positive (`RespAccAnalysis.detectBreaths`). This page gives both the same 60 s and compares them.
+ *
+ * TWO MORE LEGS stand beside the strap, each with its own windows count, chance comparison and verdict:
+ *  · ECG: breathing moves the heart against the electrodes, so the height of the R peak rises and falls with it. The
+ *    page takes the height of each clean beat and `ECGDSP.lombScargle` finds the breathing peak of that series. The
+ *    whole-record rate of ECGDex (`edrResp`) refuses below 60 beats, so a slow heart would give no rate in 60 s.
+ *  · Pulse: breathing also moves the time between two beats. `PPGDSP.lombScargle` finds its breathing peak in the
+ *    pulse intervals, which is the breathing rate of PpgDex.
+ * Both spectra search from 9 to 24 breaths a minute, so a sleeper outside that range gives no peak or a wrong one.
+ * A leg uses the window of the strap where the strap has one, and else the same place on a grid from the mask-on time.
  *
  * FOUR FACTS SHAPE THE ANSWER:
  *  · A sleeper breathes at a nearly constant rate, so a fixed number is also close. The strap has to come closer to the
@@ -34,10 +43,13 @@
   var THIN_MS = 40; // ms between two averaged rows
   var PIECE = 16 << 20; // bytes
   var BACK = 5000; // ms that a host stamp may step back before the night has two clocks
+  var COVER = 0.8; // part of a window that clean beats must cover, as in `tools/combinator.mjs`
 
   var N = root.NightWindows,
     A = root.RespAccAnalysis,
-    M = root.MOTIONDSP;
+    M = root.MOTIONDSP,
+    E = root.ECGDSP,
+    P = root.PPGDSP;
   var mean = N.mean,
     median = A.median,
     has = N.has,
@@ -58,10 +70,15 @@
     if (/^Polar_H10_.*_ACCRUNS\.txt$/.test(base)) return 'blanks';
     if (/^Polar_H10_.*_ACCSEAMS\.txt$/.test(base)) return 'seams';
     if (/^Polar_H10_.*_ACC\.txt$/.test(base)) return 'chest';
+    if (/^Polar_(H10_.*_ECG|VeritySense_.*_PPG)RUNS\.txt$/.test(base)) return 'blanks';
+    if (/^Polar_H10_.*_ECGSEAMS\.txt$/.test(base)) return 'ecgSeams';
+    if (/^Polar_VeritySense_.*_PPGSEAMS\.txt$/.test(base)) return 'ppgSeams';
+    if (/^Polar_H10_.*_ECG\.txt$/.test(base)) return 'ecg';
+    if (/^Polar_VeritySense_.*_PPG\.txt$/.test(base)) return 'ppg';
     return null;
   }
-  // the validity files come first, because the rows of a strap file need the blank spans beside it
-  var ORDER = ['flow', 'clock', 'blanks', 'seams', 'chest'];
+  // the validity files come first, because the rows of a signal file need the blank spans beside it
+  var ORDER = ['flow', 'clock', 'blanks', 'seams', 'ecgSeams', 'ppgSeams', 'chest', 'ecg', 'ppg'];
   function inOrder(files) {
     return files.slice().sort(function (x, y) {
       return ORDER.indexOf(classify(x.name)) - ORDER.indexOf(classify(y.name));
@@ -155,6 +172,116 @@
     return piece(0);
   }
 
+  /* ── the beats ─────────────────────────────────────────────────────────────────────────────────── */
+  /* The beats of one recording → `{ t, nn, v, gone, back }`: the host time, the interval, the value that breathing moves, and
+     a mark on each beat that covers nothing. Those are the intervals that the engine replaced, and the intervals that do
+     not match their own time step, because a removed beat or a gap is inside them. `back` says that the host clock
+     stepped back in the file. `null` when no beat was found. */
+  function beatRun(t0Ms, tt, nn, v, replaced, back) {
+    var out = { t: [], nn: [], v: [], gone: [], back: back };
+    for (var i = 0; i < tt.length; i++) {
+      var step = i ? (tt[i] - tt[i - 1]) * 1000 : nn[i];
+      out.t.push(t0Ms + tt[i] * 1000);
+      out.nn.push(nn[i]);
+      out.v.push(v[i]);
+      out.gone.push(!N.known(nn[i]) || !N.known(v[i]) || step >= 1.5 * nn[i] || !!(replaced && replaced[i]));
+    }
+    return out;
+  }
+  /* Does a host stamp of this file step back by more than BACK? The strap leg asks the same of its rows. A SEAMS file
+     answers only for the capture host: Polar Sensor Logger writes none. The stamps are ISO text, so a stamp that sorts
+     after the one before it is later, and only a stamp that sorts before it needs a parse. */
+  function goesBack(text) {
+    var last = '';
+    for (var at = 0; at < text.length; ) {
+      var end = text.indexOf('\n', at),
+        stop = text.indexOf(';', at);
+      if (end < 0) end = text.length;
+      var c = text.charCodeAt(at);
+      if (stop > at && stop < end && c >= 48 && c <= 57) {
+        var stamp = text.slice(at, stop);
+        if (stamp < last) {
+          var now = root.DexClock.parseTimestamp(stamp),
+            then = root.DexClock.parseTimestamp(last);
+          if (now && then && now.tMs < then.tMs - BACK) return true;
+        }
+        last = stamp;
+      }
+      at = end + 1;
+    }
+    return false;
+  }
+  function parsed(rec, signal) {
+    if (!rec || !rec[signal] || !N.known(rec.t0Ms)) throw new Error('no samples with a time');
+    return rec;
+  }
+  // the R-peak height of each kept beat: `analyze` gives a sample for each beat, and the kept beats are some of those
+  function ecgBeats(text, blanks) {
+    var rec = parsed(E.parseECG(text, { runsText: blanks }), 'int16'),
+      a = E.analyze(rec),
+      k = 0;
+    if (!a || !a.tt || !a.nn) return null;
+    var high = Array.from(a.tt, function (t) {
+      while (k < a.timesSec.length && a.timesSec[k] < t - 1e-6) k++;
+      if (k === a.timesSec.length || Math.abs(a.timesSec[k] - t) > 1e-6) return null;
+      var c = Math.round(a.refIdx[k]);
+      return Math.max.apply(null, rec.int16.slice(Math.max(0, c - 2), c + 3));
+    });
+    return beatRun(rec.t0Ms, a.tt, a.nn, high, a.nnCorrected, goesBack(text));
+  }
+  function ppgBeats(text, blanks) {
+    var rec = parsed(P.parsePPG(text, { runsText: blanks }), 'ch'),
+      a = P.analyze(rec);
+    if (!a || !a.tt || !a.nn) return null;
+    return beatRun(
+      rec.t0Ms,
+      a.tt,
+      a.nn,
+      a.nn,
+      Array.from(a.ppiClean || [], function (c) {
+        return !c;
+      }),
+      goesBack(text)
+    );
+  }
+  // the first beat at or after `t`
+  function firstAt(list, t) {
+    var lo = 0,
+      hi = list.length;
+    while (lo < hi) {
+      var mid = (lo + hi) >> 1;
+      if (list[mid] < t) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  }
+  /* The breathing rate of the window [a, a + WIN) → `{ on, rate }`. The recording with the most clean beats in the window
+     counts, and `on` is false where those beats cover too little of it. */
+  function beatRate(runs, a, spectrum) {
+    var best = null;
+    runs.forEach(function (r) {
+      var o = { cover: 0, t: [], v: [] };
+      for (var i = firstAt(r.t, a); i < r.t.length && r.t[i] < a + WIN; i++) {
+        if (r.gone[i]) continue;
+        o.cover += r.nn[i] / WIN;
+        o.t.push((r.t[i] - a) / 1000);
+        o.v.push(r.v[i]);
+      }
+      if (!best || o.cover > best.cover) best = o;
+    });
+    if (!best || best.cover < COVER) return { on: false, rate: null };
+    var got = spectrum(best.t, best.v);
+    return { on: true, rate: got && N.known(got.respRate) ? got.respRate : null };
+  }
+  var SPECTRUM = {
+    ecg: function (t, v) {
+      return E.lombScargle(v, t);
+    },
+    ppg: function (t, v) {
+      return P.lombScargle(t, v);
+    }
+  };
+
   /* ── the two rates ─────────────────────────────────────────────────────────────────────────────── */
   // the breaths of each run of flow, as host times
   function breathsOf(runs) {
@@ -188,105 +315,149 @@
   }
 
   /* ── the night ─────────────────────────────────────────────────────────────────────────────────── */
-  // the mean distance of the strap from the flow, with the strap moved `by` windows round the night
-  function apart(w, by) {
+  // the mean distance of a leg from the flow, with the leg moved `by` windows round the night
+  function apart(w, key, by) {
     var n = w.length,
       d = [];
     for (var i = 0; i < n; i++) {
       var s = w[N.wrap(i - by, 0, n)];
-      if (w[i] && s && w[i].flow !== null && s.strap !== null) d.push(Math.abs(s.strap - w[i].flow));
+      if (w[i] && s && w[i].flow !== null && s[key] !== null) d.push(Math.abs(s[key] - w[i].flow));
     }
     return { n: d.length, by: mean(d) };
   }
-  function analyse(recs, companions, chest, seams) {
-    var got = N.machineRuns(recs, companions, 'Flow');
-    var out = {
-      reason: !got.found ? 'no-flow-file' : !got.runs.length ? 'no-cpap-clock' : !chest.length ? 'no-strap-file' : null,
-      clock: got.clock,
-      windows: [],
-      used: [],
-      eligible: 0,
-      excluded: {},
-      placements: null,
-      agree: null,
-      flowSelf: null,
-      change: null,
-      t0Ms: null,
-      t1Ms: null
-    };
-    if (out.reason) return out;
-    if (seams || chest.some(pick('back'))) {
-      out.reason = 'clock-seam';
-      return out;
-    }
-    var runs = breathsOf(got.runs),
-      seen = {},
+  // one leg with no answer yet; `reason` stays null while nothing refuses it
+  function newLeg(key, reason) {
+    return { key: key, reason: reason, windows: [], used: [], eligible: 0, excluded: {}, placements: null, agree: null, flowSelf: null, change: null, t0Ms: null, t1Ms: null, clock: null };
+  }
+  // the counts, the agreement and the chance comparison of a leg that has its windows; `empty` names a leg with none
+  function settle(leg, empty) {
+    var key = leg.key;
+    leg.windows.forEach(function (w) {
+      var r = w.flow === null ? 'the-flow-holds-too-few-breaths' : !w.on ? LEG[key].off : w[key] === null ? LEG[key].mute : null;
+      if (r) leg.excluded[r] = has(leg.excluded, r) ? leg.excluded[r] + 1 : 1;
+      else leg.used.push(w);
+    });
+    leg.eligible = leg.windows.length;
+    if (!leg.eligible) leg.reason = empty;
+    else if (leg.used.length < MIN_WINDOWS) leg.reason = 'too-few-windows';
+    if (leg.reason) return leg;
+    var flow = leg.used.map(pick('flow'));
+    leg.agree = A.agreement(leg.used.map(pick(key)), flow);
+    leg.flowSelf = A.agreement(leg.used.map(pick('count')), flow);
+    var grid = new Array(leg.windows[leg.windows.length - 1].k + 1).fill(null);
+    leg.windows.forEach(function (w) {
+      grid[w.k] = w;
+    });
+    var moved = N.placements(grid.length, leg.used.length, MIN_WINDOWS, function (shift) {
+      return apart(grid, key, Math.round(shift));
+    });
+    leg.placements = moved.length;
+    if (moved.length < N.MIN_SHIFTS) leg.reason = 'too-few-comparisons';
+    else leg.change = N.against(leg.agree.mae, moved.map(pick('by')));
+    return leg;
+  }
+  function strapLeg(leg, runs, chest, seams) {
+    if (!chest.length) leg.reason = 'no-signal-file';
+    else if (seams || chest.some(pick('back'))) leg.reason = 'clock-seam';
+    if (leg.reason) return leg;
+    var seen = {},
       why = null;
-    out.t0Ms = runs[0].from;
-    out.t1Ms = Math.max.apply(null, runs.map(pick('to')));
     chest.forEach(function (c) {
       var est = c.rows.length ? M.respiratoryRate(c.rows, c.rows[0].tMs, 'mg') : { reason: 'too-few-chest-rows', series: [] };
       why = why || est.reason || null;
       (est.series || []).forEach(function (s) {
         var f = flowRate(runs, s.tMs);
         if (!f) return;
-        var k = Math.round((s.tMs - out.t0Ms) / HOP);
+        var k = Math.round((s.tMs - leg.t0Ms) / HOP);
         if (seen[k] && seen[k].strap !== null) return;
         seen[k] = { k: k, tMs: s.tMs, strap: s.brpm, flow: f.rate, count: f.count, on: s.covered };
       });
     });
-    out.windows = Object.keys(seen)
+    leg.windows = Object.keys(seen)
       .map(function (k) {
         return seen[k];
       })
       .sort(function (x, y) {
         return x.k - y.k;
       });
-    out.windows.forEach(function (w) {
-      var r = w.flow === null ? 'the-flow-holds-too-few-breaths' : !w.on ? 'the-strap-did-not-record' : w.strap === null ? 'the-strap-gives-no-rate' : null;
-      if (r) out.excluded[r] = has(out.excluded, r) ? out.excluded[r] + 1 : 1;
-      else out.used.push(w);
+    return settle(leg, why === 'no-respiratory-effort' ? 'strap-still' : 'no-shared-time');
+  }
+  // did a recording find a beat in the window from `a`? A beat that is not clean counts, because the sensor recorded
+  function beatIn(runs, a) {
+    return runs.some(function (r) {
+      var i = firstAt(r.t, a);
+      return i < r.t.length && r.t[i] < a + WIN;
     });
-    out.eligible = out.windows.length;
-    if (!out.eligible) out.reason = why === 'no-respiratory-effort' ? 'strap-still' : 'no-shared-time';
-    else if (out.used.length < MIN_WINDOWS) out.reason = 'too-few-windows';
-    if (out.reason) return out;
-    var flow = out.used.map(pick('flow'));
-    out.agree = A.agreement(out.used.map(pick('strap')), flow);
-    out.flowSelf = A.agreement(out.used.map(pick('count')), flow);
-    var grid = new Array(out.windows[out.windows.length - 1].k + 1).fill(null);
-    out.windows.forEach(function (w) {
-      grid[w.k] = w;
+  }
+  /* A leg that comes from beats. `got` is `{ files, runs, seams }`: the files read, the beats of each, the clock steps.
+     Its windows are the windows of the strap, and the grid fills each place where the strap has none. */
+  function beatLeg(leg, runs, got, strap) {
+    if (!got || !got.files) leg.reason = 'no-signal-file';
+    else if (got.seams || got.runs.some(pick('back'))) leg.reason = 'clock-seam';
+    if (leg.reason) return leg;
+    var at = {},
+      shared = false;
+    strap.windows.forEach(function (w) {
+      at[w.k] = w.tMs;
     });
-    var moved = N.placements(grid.length, out.used.length, MIN_WINDOWS, function (shift) {
-      return apart(grid, Math.round(shift));
+    for (var k = 0; leg.t0Ms + k * HOP + WIN <= leg.t1Ms + HOP; k++) {
+      var tMs = has(at, k) ? at[k] : leg.t0Ms + k * HOP,
+        f = flowRate(runs, tMs);
+      if (!f) continue;
+      var b = beatRate(got.runs, tMs, SPECTRUM[leg.key]),
+        w = { k: k, tMs: tMs, flow: f.rate, count: f.count, on: b.on };
+      w[leg.key] = b.rate;
+      shared = shared || beatIn(got.runs, tMs);
+      leg.windows.push(w);
+    }
+    if (!shared) leg.windows = [];
+    return settle(leg, got.runs.length ? 'no-shared-time' : 'no-beats');
+  }
+  /* The strap leg, with the two others in `.beside`. A night with no flow or no clock refuses all three. */
+  function analyse(recs, companions, chest, seams, beats) {
+    var got = N.machineRuns(recs, companions, 'Flow'),
+      none = !got.found ? 'no-flow-file' : !got.runs.length ? 'no-cpap-clock' : null,
+      runs = none ? [] : breathsOf(got.runs);
+    var legs = Object.keys(LEG).map(function (key) {
+      var leg = newLeg(key, none);
+      leg.clock = got.clock;
+      if (none) return leg;
+      leg.t0Ms = runs[0].from;
+      leg.t1Ms = Math.max.apply(null, runs.map(pick('to')));
+      return leg;
     });
-    out.placements = moved.length;
-    if (moved.length < N.MIN_SHIFTS) out.reason = 'too-few-comparisons';
-    else out.change = N.against(out.agree.mae, moved.map(pick('by')));
-    return out;
+    var strap = legs[0];
+    if (!none) {
+      strapLeg(strap, runs, chest, seams);
+      legs.slice(1).forEach(function (leg) {
+        beatLeg(leg, runs, (beats || {})[leg.key], strap);
+      });
+    }
+    strap.beside = legs.slice(1);
+    return strap;
   }
   // closer than the other placements, and not farther
   function follows(r) {
     return !!r.change && r.change.resolved && r.change.value < r.change.chance;
   }
 
-  /* One verdict for the night (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §3). Both halves must hold: the strap follows
-     the flow, and its mean distance is at most LIMIT. A night that lacks an input examined nothing. */
+  /* One verdict for each leg (briefs/FUSION-REPORTS-2026-10-11-BRIEF.md §3). Both halves must hold: the leg follows the
+     flow, and its mean distance is at most LIMIT. A leg that lacks an input examined nothing. */
   function verdictOf(r) {
     var few = r.reason === 'too-few-windows' || r.reason === 'too-few-comparisons';
     var c = r.change,
+      leg = LEG[r.key],
       pass = follows(r) && r.agree.mae <= LIMIT;
     var used = c || few ? r.used.length : 0;
     return root.Verdict.make({
-      gate: 'breathing-rate-night',
+      gate: leg.gate,
       status: pass ? 'PASS' : c ? 'FAIL' : few ? 'UNDERPOWERED' : 'NOT_RUN',
       scope: 'internal',
       population: { checked: used, eligible: r.eligible, excluded: r.eligible - used },
-      criterion: { name: 'mean_absolute_difference_of_a_strap_that_follows_the_flow', threshold: LIMIT, unit: 'br/min', direction: 'lte' },
+      criterion: { name: leg.criterion, threshold: LIMIT, unit: 'br/min', direction: 'lte' },
       result: c ? { meanAbsDiff: r.agree.mae, bias: r.agree.bias, halfWidth95: r.agree.loa, chance: c.chance, p: c.p, pLimit: N.ALPHA, placements: c.shifts } : null,
-      evidence: ['breathing-rate-night.js', 'flow files, clock file and chest acceleration of the night'],
-      reason: pass ? null : c ? (follows(r) ? 'the mean difference is above the limit' : 'the strap does not follow the flow more closely than chance in this night') : why(r),
+      evidence: ['breathing-rate-night.js', 'flow files, clock file and ' + leg.input + ' of the night'],
+      reason: pass ? null : c ? (follows(r) ? 'the mean difference is above the limit' : 'the ' + leg.name + ' does not follow the flow more closely than chance in this night') : why(r),
       producedBy: { tool: 'breathing-rate-night.js', commit: null, commitReason: 'a page in a browser has no checkout' }
     });
   }
@@ -295,47 +466,91 @@
   var EV = {
     flow: ['validated', 'breathing rate from the airflow that the CPAP machine stored 25 times a second: 60 s over the middle length of its breaths'],
     strap: ['emerging', 'breathing rate from the movement of the chest, by the estimator of MotionDex'],
-    apart: ['experimental', 'strap less flow in the same 60 s, judged against the same strap moved round the same night']
+    ecg: ['experimental', 'breathing rate from the height of the R peaks in 60 s. The study against two effort belts read whole records, not 60 s'],
+    ppg: ['experimental', 'breathing rate from the time between pulse beats in 60 s, by the estimator of PpgDex'],
+    apart: ['experimental', 'the sensor less the flow in the same 60 s, judged against the same sensor moved round the same night']
   };
-  var WHY = {
-    'no-flow-file': 'None of these files holds the airflow of the CPAP card (…_BRP.edf).',
-    'no-cpap-clock': 'The clock of the CPAP machine is not known for this night, so the flow cannot be placed on the time of the strap.',
-    'no-strap-file': 'There is no chest acceleration from the H10 strap in these files (Polar_H10_…_ACC.txt).',
-    'clock-seam': 'A clock stepped during the strap recording, so one shift does not fit the whole night.',
-    'strap-still': 'The strap shows no breathing movement at all in this recording.',
-    'no-shared-time': 'The strap and the CPAP machine did not record at the same time.',
-    'too-few-windows': 'An answer needs at least ' + MIN_WINDOWS + ' windows where both give a rate, which is one hour.'
+  /* The three legs. `id` ends the element ids of the leg, `off` and `mute` name the windows that do not count, and `file`
+     is what a night without the leg lacks. */
+  var LEG = {
+    strap: {
+      id: '',
+      name: 'strap',
+      title: 'Strap',
+      off: 'the-strap-did-not-record',
+      mute: 'the-strap-gives-no-rate',
+      gate: 'breathing-rate-night',
+      criterion: 'mean_absolute_difference_of_a_strap_that_follows_the_flow',
+      input: 'chest acceleration',
+      file: 'There is no chest acceleration from the H10 strap in these files (Polar_H10_…_ACC.txt).'
+    },
+    ecg: {
+      id: 'Ecg',
+      name: 'ECG',
+      title: 'ECG',
+      off: 'the-ecg-holds-too-few-clean-beats',
+      mute: 'the-ecg-gives-no-rate',
+      gate: 'breathing-rate-night-ecg',
+      criterion: 'mean_absolute_difference_of_an_ecg_rate_that_follows_the_flow',
+      input: 'chest ECG',
+      file: 'There is no ECG from the H10 strap in these files (Polar_H10_…_ECG.txt).'
+    },
+    ppg: {
+      id: 'Ppg',
+      name: 'pulse',
+      title: 'Pulse',
+      off: 'the-pulse-holds-too-few-clean-beats',
+      mute: 'the-pulse-gives-no-rate',
+      gate: 'breathing-rate-night-ppg',
+      criterion: 'mean_absolute_difference_of_a_pulse_rate_that_follows_the_flow',
+      input: 'optical pulse',
+      file: 'There is no optical pulse from the Verity Sense in these files (Polar_VeritySense_…_PPG.txt).'
+    }
   };
   function why(r) {
+    var it = 'the ' + LEG[r.key].name;
     if (r.reason === 'too-few-comparisons') return N.fewPlacements(r.placements);
-    if (r.reason === 'too-few-windows') return WHY[r.reason] + ' This night has ' + r.used.length + '.';
-    return WHY[r.reason];
+    return {
+      'no-flow-file': 'None of these files holds the airflow of the CPAP card (…_BRP.edf).',
+      'no-cpap-clock': 'The clock of the CPAP machine is not known for this night, so the flow cannot be placed on the time of ' + it + '.',
+      'no-signal-file': LEG[r.key].file,
+      'clock-seam': 'A clock stepped during the recording of ' + it + ', so one shift does not fit the whole night.',
+      'strap-still': 'The strap shows no breathing movement at all in this recording.',
+      'no-beats': 'The recording of ' + it + ' holds no heartbeat that this page can read.',
+      'no-shared-time': 'The CPAP machine and ' + it + ' did not record at the same time.',
+      'too-few-windows': 'An answer needs at least ' + MIN_WINDOWS + ' windows where both give a rate, which is one hour. This night has ' + r.used.length + '.'
+    }[r.reason];
   }
   var LEFT = {
     'the-flow-holds-too-few-breaths': 'the flow holds under ' + BREATHS + ' breaths',
     'the-strap-did-not-record': 'the strap did not record',
-    'the-strap-gives-no-rate': 'the strap gives no clear rate'
+    'the-strap-gives-no-rate': 'the strap gives no clear rate',
+    'the-ecg-holds-too-few-clean-beats': 'the ECG has clean beats in under 80 % of the window',
+    'the-ecg-gives-no-rate': 'the ECG gives no clear rate',
+    'the-pulse-holds-too-few-clean-beats': 'the pulse has clean beats in under 80 % of the window',
+    'the-pulse-gives-no-rate': 'the pulse gives no clear rate'
   };
   var badge = N.badgeOf(EV);
   function one(v) {
     return v.toFixed(1);
   }
   function tiles(r) {
+    var leg = LEG[r.key];
     var left = Object.keys(r.excluded).map(function (k) {
       return r.excluded[k] + ': ' + LEFT[k];
     });
     var html =
-      N.tile(badge('strap'), 'Windows compared', r.used.length + ' of ' + r.eligible, left.length ? left.join(' · ') : 'each window of 60 s has both rates') +
-      N.tile(badge('flow'), 'Flow, typical minute', one(median(r.used.map(pick('flow')))) + ' br/min', 'strap: ' + one(median(r.used.map(pick('strap')))) + ' br/min in the same windows');
+      N.tile(badge(r.key), 'Windows compared', r.used.length + ' of ' + r.eligible, left.length ? left.join(' · ') : 'each window of 60 s has both rates') +
+      N.tile(badge('flow'), 'Flow, typical minute', one(median(r.used.map(pick('flow')))) + ' br/min', leg.name + ': ' + one(median(r.used.map(pick(r.key)))) + ' br/min in the same windows');
     if (!r.change) return html + '<div class="fn-card nw-tile">' + none(why(r)) + '</div>';
     var a = r.agree;
     return (
       html +
       N.tile(
         badge('apart'),
-        'Strap against flow',
+        leg.title + ' against flow',
         a.mae.toFixed(2) + ' br/min apart',
-        (follows(r) ? 'closer than chance: ' : 'not closer than chance: ') + 'the strap at other times of this night is ' + r.change.chance.toFixed(2) + ' apart'
+        (follows(r) ? 'closer than chance: ' : 'not closer than chance: ') + 'the ' + leg.name + ' at other times of this night is ' + r.change.chance.toFixed(2) + ' apart'
       ) +
       N.tile(
         badge('apart'),
@@ -347,19 +562,20 @@
   }
   function reading(r) {
     if (!r.change) return '';
+    var it = 'the ' + LEG[r.key].name;
     return (
       '<p class="nw-note">' +
       esc(
         !follows(r)
-          ? 'In this night the strap does not follow the changes of the flow more closely than chance. A close mean alone proves nothing, because a sleeper breathes at a nearly constant rate.'
+          ? 'In this night ' + it + ' does not follow the changes of the flow more closely than chance. A close mean alone proves nothing, because a sleeper breathes at a nearly constant rate.'
           : r.agree.mae <= LIMIT
-            ? 'The strap follows the breathing that the CPAP machine measured, and it is close enough to stand in for it over a night. A single minute can still be wrong.'
-            : 'The strap follows the changes of the flow, but it is more than ' + LIMIT + ' br/min away on average, so it cannot stand in for the flow in this night.'
+            ? 'In this night ' + it + ' follows the breathing that the CPAP machine measured, and it is close enough to stand in for it over a night. A single minute can still be wrong.'
+            : 'In this night ' + it + ' follows the changes of the flow, but it is more than ' + LIMIT + ' br/min away on average, so it cannot stand in for the flow in this night.'
       ) +
       '</p>'
     );
   }
-  var PAINT = { flow: '#F2B84B', strap: '#3DE0D0' };
+  var PAINT = { flow: '#F2B84B', strap: '#3DE0D0', ecg: '#8FB4FF', ppg: '#B98AFF' };
   /* Both rates over the night. A window without a rate breaks the line. */
   function chart(r, width) {
     var W = Math.max(320, Math.min(1180, Math.round(width || 1180))),
@@ -369,7 +585,7 @@
       B = 28;
     var all = r.windows
       .map(pick('flow'))
-      .concat(r.windows.map(pick('strap')))
+      .concat(r.windows.map(pick(r.key)))
       .filter(N.known);
     var lo = Math.floor(Math.min.apply(null, all) / 2) * 2,
       hi = Math.ceil(Math.max.apply(null, all) / 2) * 2;
@@ -382,7 +598,7 @@
     function y(v) {
       return T + ((H - T - B) * (hi - v)) / (hi - lo);
     }
-    var h = ['<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Breathing rate over the night from the CPAP flow and from the chest strap">'];
+    var h = ['<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Breathing rate over the night from the CPAP flow and from the ' + LEG[r.key].name + '">'];
     function text(px, py, anchor, s) {
       h.push('<text x="' + px.toFixed(1) + '" y="' + py.toFixed(1) + '" text-anchor="' + anchor + '" font-size="11" fill="#9FB0C3">' + esc(s) + '</text>');
     }
@@ -400,7 +616,7 @@
       rule(x(t), T, x(t), H - B);
       text(x(t), H - 10, 'middle', clock(t).slice(0, 5));
     }
-    ['flow', 'strap'].forEach(function (k) {
+    ['flow', r.key].forEach(function (k) {
       var d = '',
         prev = null;
       r.windows.forEach(function (w) {
@@ -413,11 +629,11 @@
     h.push('</svg>');
     return h.join('');
   }
-  function legend() {
+  function legend(r) {
     function key(k, name) {
       return '<span><svg width="18" height="8" aria-hidden="true"><path d="M1 4H17" stroke="' + PAINT[k] + '" stroke-width="2"/></svg> ' + badge(k) + ' ' + esc(name) + '</span>';
     }
-    return key('flow', 'CPAP flow') + ' · ' + key('strap', 'chest strap') + ' (breaths per minute)';
+    return key('flow', 'CPAP flow') + ' · ' + key(r.key, { strap: 'chest strap', ecg: 'ECG, height of the R peaks', ppg: 'pulse, time between beats' }[r.key]) + ' (breaths per minute)';
   }
   function hourTable(r) {
     var hours = {};
@@ -427,18 +643,18 @@
       hours[h].push(w);
     });
     return N.table(
-      ['hour from', 'windows', badge('flow') + ' flow (br/min)', badge('strap') + ' strap (br/min)', badge('apart') + ' apart (br/min)'],
+      ['hour from', 'windows', badge('flow') + ' flow (br/min)', badge(r.key) + ' ' + LEG[r.key].name + ' (br/min)', badge('apart') + ' apart (br/min)'],
       Object.keys(hours).map(function (h) {
         var w = hours[h];
         return row([
           clock(h * 3600000).slice(0, 5),
           w.length,
           cell(median(w.map(pick('flow'))), one),
-          cell(median(w.map(pick('strap'))), one),
+          cell(median(w.map(pick(r.key))), one),
           cell(
             mean(
               w.map(function (o) {
-                return Math.abs(o.strap - o.flow);
+                return Math.abs(o[r.key] - o.flow);
               })
             ),
             function (v) {
@@ -449,25 +665,31 @@
       })
     );
   }
-  function render(doc, r) {
-    var put = function (id, html) {
-      doc.getElementById(id).innerHTML = html;
+  function renderLeg(doc, r) {
+    var id = LEG[r.key].id;
+    var put = function (name, html) {
+      doc.getElementById(name + id).innerHTML = html;
     };
-    var show = function (id, on) {
-      doc.getElementById(id).hidden = !on;
+    var show = function (name, on) {
+      doc.getElementById(name + id).hidden = !on;
     };
     var some = r.used.length > 0;
-    show('result', true);
-    doc.getElementById('verdict').textContent = JSON.stringify(verdictOf(r), null, 1);
+    doc.getElementById('verdict' + id).textContent = JSON.stringify(verdictOf(r), null, 1);
     put('tiles', some ? tiles(r) : '<div class="fn-card">' + none(why(r)) + N.clockNote(r.clock, badge('flow')) + '</div>');
     show('cChart', some);
     show('cHours', some);
-    if (r.t0Ms !== null) doc.getElementById('nightTag').textContent = N.day(r.t0Ms) + ', mask on ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
     if (!some) return;
-    put('chartBadge', legend());
-    put('chart', chart(r, doc.getElementById('chart').clientWidth));
+    put('chartBadge', legend(r));
+    put('chart', chart(r, doc.getElementById('chart' + id).clientWidth));
     put('reading', reading(r));
     put('hours', hourTable(r) + N.clockNote(r.clock, badge('flow')));
+  }
+  function render(doc, r) {
+    doc.getElementById('result').hidden = false;
+    if (r.t0Ms !== null) doc.getElementById('nightTag').textContent = N.day(r.t0Ms) + ', mask on ' + clock(r.t0Ms) + ' to ' + clock(r.t1Ms);
+    [r].concat(r.beside).forEach(function (leg) {
+      renderLeg(doc, leg);
+    });
   }
 
   function run(doc, files) {
@@ -475,14 +697,27 @@
       companions = [],
       blanks = {},
       chest = [],
-      seams = 0;
+      seams = 0,
+      beats = { ecg: { files: 0, runs: [], seams: 0 }, ppg: { files: 0, runs: [], seams: 0 } };
     function strap(file, name) {
       return Promise.resolve(readChest(file, blanks[name])).then(function (c) {
         chest.push(c);
       });
     }
     strap.pieces = true;
-    doc.getElementById('status').textContent = 'reading, the strap file takes some time …';
+    function beatsWith(key, read) {
+      return function (body, name) {
+        var got = read(body, blanks[name]);
+        beats[key].files++;
+        if (got) beats[key].runs.push(got);
+      };
+    }
+    function steps(key) {
+      return function (body) {
+        beats[key].seams += seamCount(body);
+      };
+    }
+    doc.getElementById('status').textContent = 'reading, the signal files take some time …';
     return N.readAll(
       inOrder(files),
       classify,
@@ -499,11 +734,25 @@
         seams: function (body) {
           seams += seamCount(body);
         },
-        chest: strap
+        ecgSeams: steps('ecg'),
+        ppgSeams: steps('ppg'),
+        chest: strap,
+        ecg: beatsWith('ecg', ecgBeats),
+        ppg: beatsWith('ppg', ppgBeats)
       },
-      { flow: 'a flow file', clock: 'the clock file', blanks: 'a file of blank spans', seams: 'a file of clock steps', chest: 'a strap file' }
+      {
+        flow: 'a flow file',
+        clock: 'the clock file',
+        blanks: 'a file of blank spans',
+        seams: 'a file of clock steps',
+        ecgSeams: 'a file of clock steps',
+        ppgSeams: 'a file of clock steps',
+        chest: 'a strap file',
+        ecg: 'an ECG file',
+        ppg: 'a pulse file'
+      }
     ).then(function (status) {
-      var r = analyse(recs, companions, chest, seams);
+      var r = analyse(recs, companions, chest, seams, beats);
       render(doc, r);
       doc.getElementById('status').textContent = status;
       return r;
@@ -519,6 +768,9 @@
     thinner: thinner,
     readChest: readChest,
     flowRate: flowRate,
+    ecgBeats: ecgBeats,
+    ppgBeats: ppgBeats,
+    beatRate: beatRate,
     analyse: analyse,
     verdictOf: verdictOf,
     render: render,
