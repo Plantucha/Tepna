@@ -24,13 +24,18 @@
 # denial-of-service primitive, and the whole point of the fixed-surface helper pattern is to not have
 # one.
 #
-# ⚠️ THE DEVICE-CLASS ALLOWLIST IS THE SECURITY SURFACE. Unbinding the wrong device as root detaches
-# the boot disk or the network. The allowlist is USB class `e0:01:01` (Wireless Controller / RF
-# Controller / Bluetooth) — read from the device the caller named, never from the caller's argument.
-# It is a CLASS check rather than a VID:PID list on purpose: the box has already been through one
-# adapter swap (the nRF went away, the Intel renumbered), and a per-model list would have to be
-# re-edited as root each time — a list that must be maintained to stay safe eventually is not. Every
-# hub on this box reads class `09`, every disk `08`; only the two real radios read `e0`.
+# ⚠️ THE DEVICE ALLOWLIST IS THE SECURITY SURFACE. Unbinding the wrong device as root detaches the boot
+# disk or the network. Two kinds of device pass, and each is read from the device that the caller named,
+# never from the caller's argument:
+#   1. USB class `e0:01:01` (Wireless Controller / RF Controller / Bluetooth). It is a CLASS check and no
+#      VID:PID list on purpose: the box has already had two different dongles, and a list would refuse the
+#      third one on the night it is needed.
+#   2. A Zephyr board that carries HCI over a serial port: VID:PID `2fe3:0004` AND `HCI` in the product
+#      name. Its class is the general `ef:02:01`, which other devices use too, so the class cannot admit
+#      it. The name is necessary because a board with the nRF Sniffer image has the same vendor id and is
+#      no radio of BlueZ. `systemd/99-tepna-btattach-hotplug.rules` asks for the same word, and that rule
+#      starts `tepna-btattach@` again when the board comes back.
+# Until 2026-12-24 only kind 1 passed, so on the capture box this helper refused both recording radios.
 #
 # On TEPNA_USB_SYSFS / TEPNA_USB_DRIVER: they exist so the tests can drive a fake tree, and they are
 # not an escalation path — sudo's `env_reset` (default) strips both, and even with them set the script
@@ -41,7 +46,10 @@
 #     sudo install -D -o root -g root -m0755 <repo>/capture-host/tepna-btreset.sh \
 #          /usr/local/lib/tepna/tepna-btreset.sh
 #   sudoers:  vigil ALL=(root) NOPASSWD: /usr/local/lib/tepna/tepna-btreset.sh
-#   usage:    tepna-btreset.sh 1-2    → prints `re-bound: 1-2 (2357:0604)`
+#   usage:    tepna-btreset.sh 1-2          → prints `re-bound: 1-2 (2357:0604)`
+#             tepna-btreset.sh --check 1-2  → prints `accepts 1-2 (2357:0604)` or the refusal. It writes
+#                                             nothing and needs no root. The daemon asks it at each start,
+#                                             so the check and the reset cannot use two different rules.
 set -euo pipefail
 
 SYSFS="${TEPNA_USB_SYSFS:-/sys/bus/usb/devices}"
@@ -49,6 +57,11 @@ DRIVER="${TEPNA_USB_DRIVER:-/sys/bus/usb/drivers/usb}"
 SETTLE="${TEPNA_USB_SETTLE:-1.5}"         # seconds unbound, before re-binding
 TIMEOUT="${TEPNA_USB_TIMEOUT:-10}"        # seconds to wait for the driver to take it back
 
+check=""
+if [[ "${1:-}" == "--check" ]]; then
+  check=1
+  shift
+fi
 port="${1:?usage: tepna-btreset.sh <usb-bus-port>   e.g. 1-2}"
 # Validate BEFORE use — this string is written into a privileged sysfs file. A bus-port id is digits,
 # dots and one hyphen; anything else (a path traversal, a second argument, a metacharacter) is refused
@@ -65,11 +78,19 @@ cls=""; sub=""; proto=""
 [[ -r "$dev/bDeviceClass"    ]] && cls=$(cat "$dev/bDeviceClass" 2>/dev/null)
 [[ -r "$dev/bDeviceSubClass" ]] && sub=$(cat "$dev/bDeviceSubClass" 2>/dev/null)
 [[ -r "$dev/bDeviceProtocol" ]] && proto=$(cat "$dev/bDeviceProtocol" 2>/dev/null)
-if [[ "${cls,,}" != "e0" || "${sub,,}" != "01" || "${proto,,}" != "01" ]]; then
-  echo "refusing $port — class ${cls:-?}:${sub:-?}:${proto:-?} is not a Bluetooth radio (want e0:01:01)" >&2
+vid=$(cat "$dev/idVendor" 2>/dev/null || echo '?')
+pid=$(cat "$dev/idProduct" 2>/dev/null || echo '?')
+name=$(cat "$dev/product" 2>/dev/null || true)
+ident="$vid:$pid"
+if [[ "${cls,,}:${sub,,}:${proto,,}" != "e0:01:01" ]] && [[ "${ident,,}" != "2fe3:0004" || "$name" != *HCI* ]]; then
+  echo "refusing $port — class ${cls:-?}:${sub:-?}:${proto:-?}, id $ident, is not a Bluetooth radio" \
+    "(want class e0:01:01, or 2fe3:0004 with HCI in its name)" >&2
   exit 2
 fi
-ident="$(cat "$dev/idVendor" 2>/dev/null || echo '?'):$(cat "$dev/idProduct" 2>/dev/null || echo '?')"
+if [[ -n "$check" ]]; then
+  echo "accepts $port ($ident)"
+  exit 0
+fi
 
 # ── the rebind ───────────────────────────────────────────────────────────────────────────────────────
 [[ -w "$DRIVER/unbind" && -w "$DRIVER/bind" ]] || {
@@ -88,7 +109,7 @@ fi
 # The bind must be attempted even if it fails, and its failure must be REPORTED — leaving the adapter
 # unbound is strictly worse than the wedge we are clearing, on a box that is by construction remote.
 if ! echo "$port" > "$DRIVER/bind" 2>/dev/null; then
-  echo "UNBOUND $port but the re-bind FAILED — the adapter is now detached" >&2
+  echo "the bind of $port FAILED — the adapter is now detached" >&2
   exit 6
 fi
 trap - TERM HUP INT
