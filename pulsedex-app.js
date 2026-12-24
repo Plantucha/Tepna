@@ -540,6 +540,11 @@ function renderComparison() {
     B = res.statsB,
     ag = res.agreement,
     dc = res.discrepancy;
+  /* ∅ THE CARD KEEPS THE REFUSAL OF THE RECORD IT COMPARES. `compareIntervalSeries` reads the whole
+     primary series and knows no sidecar, so this column printed the SDNN, rMSSD and pNN50 that the
+     page above refuses. The beat-level figures stay: each one compares two readings of one beat. */
+  const refusal = lastResult.hrvReason || null;
+  const SPREAD = ['sdnn', 'rmssd', 'pnn50'];
   const rows = [
     ['Mean interval', 'meanRR', 'ms'],
     ['Rate', 'hr', 'bpm'],
@@ -564,8 +569,9 @@ function renderComparison() {
       .map((r) => {
         const a = A[r[1]],
           b = B[r[1]],
-          d = +(b - a).toFixed(1);
-        const dcol = Math.abs(d) < (r[1] === 'meanRR' ? 12 : r[1] === 'hr' ? 2 : r[1] === 'pnn50' ? 5 : 6) ? 'var(--green)' : 'var(--amber)';
+          d = +(b - a).toFixed(1),
+          refused = refusal != null && SPREAD.includes(r[1]);
+        const dcol = refused ? 'var(--text3)' : Math.abs(d) < (r[1] === 'meanRR' ? 12 : r[1] === 'hr' ? 2 : r[1] === 'pnn50' ? 5 : 6) ? 'var(--green)' : 'var(--amber)';
         return (
           '<tr style="border-top:1px solid rgba(255,255,255,.05);font-family:\'IBM Plex Mono\',monospace;text-align:right">' +
           '<td style="text-align:left;padding:8px 10px;font-family:inherit;color:var(--text2)">' +
@@ -580,7 +586,7 @@ function renderComparison() {
           r[2] +
           '</span></td>' +
           '<td style="padding:8px 10px;color:var(--text)">' +
-          a +
+          (refused ? '—' : a) +
           '</td>' +
           '<td style="padding:8px 10px;color:var(--text)">' +
           b +
@@ -588,13 +594,17 @@ function renderComparison() {
           '<td style="padding:8px 10px;color:' +
           dcol +
           '">' +
-          (d > 0 ? '+' : '') +
-          d +
+          (refused ? '—' : (d > 0 ? '+' : '') + d) +
           '</td></tr>'
         );
       })
       .join('') +
-    '</tbody></table>';
+    '</tbody></table>' +
+    (refusal != null
+      ? '<div style="font-size:12px;color:var(--text2);margin-top:8px;line-height:1.5">SDNN, rMSSD and pNN50 of the loaded recording are refused — <code>' +
+        escapeHTML(String(refusal)) +
+        '</code>. The figures below that need them read “—”.</div>'
+      : '');
 
   const agTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px">' +
@@ -608,16 +618,23 @@ function renderComparison() {
   /* §∅ — `null <= 15` is TRUE in JavaScript, so an unresolvable surrogate would paint itself the
      greenest colour on the card. The colour follows the absence instead of the coercion. */
   const pttvCol = dc.pttvMs == null ? 'var(--text3)' : dc.pttvMs <= 15 ? 'var(--green)' : dc.pttvMs <= 30 ? 'var(--amber)' : 'var(--red)';
+  const refusedSub = refusal != null ? 'refused — ' + escapeHTML(String(refusal)) : '';
   const discTiles =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">' +
-    _cmpTile('Δ rMSSD', (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD, 'ms', 'PRV − HRV over ' + (dc.dRMSSDBeats != null ? dc.dRMSSDBeats + ' ' : '') + 'matched beats', 'var(--text)') +
-    _cmpTile('rMSSD ratio', dc.rmssdRatio == null ? '—' : dc.rmssdRatio, '×', 'ref ÷ primary', 'var(--text)') +
+    _cmpTile(
+      'Δ rMSSD',
+      refusal != null ? '—' : (dc.dRMSSD > 0 ? '+' : '') + dc.dRMSSD,
+      'ms',
+      refusal != null ? refusedSub : 'PRV − HRV over ' + (dc.dRMSSDBeats != null ? dc.dRMSSDBeats + ' ' : '') + 'matched beats',
+      'var(--text)'
+    ) +
+    _cmpTile('rMSSD ratio', refusal != null || dc.rmssdRatio == null ? '—' : dc.rmssdRatio, '×', refusal != null ? refusedSub : 'ref ÷ primary', 'var(--text)') +
     _cmpTile(
       'Transit-time variability',
-      dc.pttvMs == null ? '—' : dc.pttvMs,
+      refusal != null || dc.pttvMs == null ? '—' : dc.pttvMs,
       'ms',
-      dc.pttvMs == null ? 'not resolvable — the pulse carries no excess variance over the ECG' : '√(PRV²−HRV²) · vascular tone surrogate',
-      pttvCol
+      refusal != null ? refusedSub : dc.pttvMs == null ? 'not resolvable — the pulse carries no excess variance over the ECG' : '√(PRV²−HRV²) · vascular tone surrogate',
+      refusal != null ? 'var(--text3)' : pttvCol
     ) +
     '</div>';
 
