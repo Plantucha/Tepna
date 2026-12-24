@@ -79784,7 +79784,7 @@
 
       // 3 · THE LEDGER — one row per file the census names, each in one of the four states.
       var rows = (sq && sq.sidecars) || [];
-      T.eq('the ledger carries one row per sidecar of the census', rows.length, 25);
+      T.eq('the ledger carries one row per sidecar of the census', rows.length, 27);
       var STATES = ['absent', 'not-applicable', 'not-read', 'read'];
       var seen = {},
         dup = [];
@@ -79799,6 +79799,20 @@
         seen[row.key] = 1;
       }
       T.eq('and no key appears twice', dup.join(','), '');
+      // The page opens the headband frame file without its two companions (board #24268).
+      [
+        ['RAWRUNS', '_RAWRUNS.txt', /packet-counter gaps .*without it/],
+        ['RAWSEAMS', '_RAWSEAMS.txt', /clock jumps .*without it/]
+      ].forEach(function (want) {
+        var hit = rows.filter(function (r) {
+          return r && r.key === want[0];
+        });
+        T.eq('ledger · ' + want[0] + ' has one row', hit.length, 1);
+        var got = hit[0] || {};
+        T.ok('…it names the companion file of the headband', String(got.file).slice(-want[1].length) === want[1], got.file);
+        T.eq('…its state says that this node does not read the file', got.state, 'not-read');
+        T.ok('…and the reason names what the file holds', want[2].test(String(got.reason)), got.reason);
+      });
 
       // 4 · THE LANE CONTRACT — the spine refuses a ledger the caller half-wired.
       var S = env.SQTable;

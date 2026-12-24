@@ -79,7 +79,7 @@ export const NOT_SIDECARS = {
 
 /** @typedef {{kind:'node'|'box'|'tool', file:string, anchor:string, onAbsent:string, test?:string|null, residue?:string|null}} Reader */
 /** @typedef {{name:string, file:string, label:string}} LedgerRow */
-/** @typedef {{tag:string, rows?:LedgerRow[], writer:{file:string, anchor:string}, readers:Reader[], residue?:string|null, note?:string}} Sidecar */
+/** @typedef {{tag:string, rows?:LedgerRow[], ledgers?:string[], writer:{file:string, anchor:string}, readers:Reader[], residue?:string|null, note?:string}} Sidecar */
 
 /** @type {Sidecar[]} */
 export const REGISTRY = [
@@ -430,11 +430,12 @@ export const REGISTRY = [
     ],
     note: 'one row per batch that a CPAP session left out, not a stream of the bedside ledger'
   },
-  /* THE TWO COMPANIONS OF THE HEADBAND FRAME FILE (Tern #24204). They carry no `rows`, because a row
-     is a line that each of the four node ledgers must print, and that changes four bundles and their
-     exports. PpgDex takes the frame file, so its ledger is the one that lacks a line. */
+  /* THE TWO COMPANIONS OF THE HEADBAND FRAME FILE (Tern #24204, #24268). `ledgers` names the one node
+     ledger that owes their line: PpgDex opens the frame file. ECGDex, OxyDex and MotionDex never do. */
   {
     tag: 'RAWRUNS',
+    rows: [{ name: 'RAWRUNS', file: '_RAWRUNS.txt', label: 'Signal gaps — headband frames' }],
+    ledgers: ['ppgdex-dsp.js'],
     writer: { file: 'capture-host/writers.py', anchor: 'class _CounterGapSidecar' },
     readers: [
       {
@@ -452,10 +453,12 @@ export const REGISTRY = [
         test: 'tests/dex-tests.js::an absent forehead sidecar reaches the parser as null, never as an empty text'
       }
     ],
-    note: 'packet-counter gaps of the headband frame file, in `<base>_RAWRUNS.txt`; EEGDex and PpgDex take the frame file and read neither companion, and no node ledger prints this one yet'
+    note: 'packet-counter gaps of the headband frame file, in `<base>_RAWRUNS.txt`; EEGDex and PpgDex take the frame file and read neither companion'
   },
   {
     tag: 'RAWSEAMS',
+    rows: [{ name: 'RAWSEAMS', file: '_RAWSEAMS.txt', label: 'Clock jumps — headband frames' }],
+    ledgers: ['ppgdex-dsp.js'],
     writer: { file: 'capture-host/writers.py', anchor: 'class _SeamSidecar' },
     readers: [
       {
@@ -473,7 +476,7 @@ export const REGISTRY = [
         test: 'tests/dex-tests.js::an absent forehead sidecar reaches the parser as null, never as an empty text'
       }
     ],
-    note: 'clock seams of the headband frame file, in `<base>_RAWSEAMS.txt`; EEGDex and PpgDex take the frame file and read neither companion, and no node ledger prints this one yet'
+    note: 'clock seams of the headband frame file, in `<base>_RAWSEAMS.txt`; EEGDex and PpgDex take the frame file and read neither companion'
   },
   {
     tag: 'WORN',
@@ -635,9 +638,12 @@ export function classify(name, registry, notSidecars = NOT_SIDECARS) {
  * below holds the projection against it, the way `registry-defs-parity` holds a node's `*_DEFS` against
  * its registry. Two hand-kept lists of one set drift apart, and the drift is silent in the direction
  * that reads as "the box writes no such file".
+ *
+ * An entry with `ledgers` owes its lines to those node files only. With `file` given, the answer is the
+ * set that this one node owes.
  */
-export function ledgerRows(registry = REGISTRY) {
-  return registry.flatMap((s) => s.rows || []);
+export function ledgerRows(registry = REGISTRY, file = null) {
+  return registry.filter((s) => file === null || !s.ledgers || s.ledgers.includes(file)).flatMap((s) => s.rows || []);
 }
 
 /**
@@ -672,7 +678,7 @@ export function nodeLedgerFindings(root, registry = REGISTRY, ledger = NODE_LEDG
     for (const m of body.matchAll(/key:\s*'([A-Z0-9]+)',\s*file:\s*'([^']+)',\s*label:\s*'([^']*)'/g)) {
       got.set(m[1], { file: m[2], label: m[3] });
     }
-    const rows = ledgerRows(registry);
+    const rows = ledgerRows(registry, L.file);
     for (const r of rows) {
       const g = got.get(r.name);
       if (!g) {
@@ -683,7 +689,7 @@ export function nodeLedgerFindings(root, registry = REGISTRY, ledger = NODE_LEDG
       if (g.label !== r.label) out.push(`${L.file}: row ${r.name} labels it "${g.label}", the registry labels it "${r.label}"`);
     }
     for (const name of got.keys()) {
-      if (!rows.some((r) => r.name === name)) out.push(`${L.file}: the sidecar ledger carries a row ${name}, which the registry does not declare`);
+      if (!rows.some((r) => r.name === name)) out.push(`${L.file}: the sidecar ledger carries a row ${name}, which the registry does not declare for it`);
     }
   }
   return out;
@@ -942,6 +948,15 @@ function selftest() {
     /* The drifted spelling is deliberately NOT of the `_<TAG>.<ext>` shape a reader compares against:
        the suffix-parity group in `tests/dex-tests.js` scans this source for that shape and asks the box
        writer to emit every one it finds, and a planted literal is no reader's expectation. */
+    /* AN ENTRY WITH `ledgers` OWES ITS LINE TO THE NAMED NODE ONLY. */
+    const two = [...PLANT_LEDGERS, { file: 'bar-node.js', anchor: 'var _BAR_LEDGER = [' }];
+    const FOO_ROW = "    { key: 'FOO', file: 'FOO.csv', label: 'Foo log' }\n";
+    const oneReg = () => PLANT_REG().map((s) => (s.tag === 'FOO' ? { ...s, ledgers: ['foo-node.js'] } : s));
+    const bare = { 'bar-node.js': 'var _BAR_LEDGER = [\n  ];\n' };
+    eq('a node that `ledgers` does not name owes no line', run(bare, oneReg(), { nodeLedgers: two }).status, 'PASS');
+    eq('…and it owes the line when the entry names no node', run(bare, PLANT_REG(), { nodeLedgers: two }).status, 'FAIL');
+    eq('…and a line it prints all the same FAILS', run({ 'bar-node.js': `var _BAR_LEDGER = [\n${FOO_ROW}  ];\n` }, oneReg(), { nodeLedgers: two }).status, 'FAIL');
+    eq('…and the named node still owes it', run({ ...bare, 'foo-node.js': 'var _FOO_LEDGER = [\n  ];\n' }, oneReg(), { nodeLedgers: two }).status, 'FAIL');
     const spell = run({ 'foo-node.js': "var _FOO_LEDGER = [\n    { key: 'FOO', file: 'foo-drifted.csv', label: 'Foo log' }\n  ];\n" });
     eq('a file spelling that drifts from the registry FAILS', [spell.status, spell.findings.some((f) => /spells the file "foo-drifted.csv"/.test(f))], ['FAIL', true]);
 

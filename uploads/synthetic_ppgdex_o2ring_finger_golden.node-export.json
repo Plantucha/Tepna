@@ -417,6 +417,20 @@
         "reason": "the box writes it beside the motion stream and MotionDex reads it; this node has no motion-seam reader"
       },
       {
+        "key": "RAWRUNS",
+        "file": "_RAWRUNS.txt",
+        "label": "Signal gaps — headband frames",
+        "state": "not-read",
+        "reason": "the box writes the packet-counter gaps beside the headband frame file, and this node reads that frame file without it"
+      },
+      {
+        "key": "RAWSEAMS",
+        "file": "_RAWSEAMS.txt",
+        "label": "Clock jumps — headband frames",
+        "state": "not-read",
+        "reason": "the box writes the clock jumps beside the headband frame file, and this node reads that frame file without it"
+      },
+      {
         "key": "ECGRUNS",
         "file": "_ECGRUNS.txt",
         "label": "Signal gaps — ECG",

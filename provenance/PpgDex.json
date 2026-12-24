@@ -63,7 +63,7 @@
       "inputs": [
         "synthetic_ppgdex_verity.txt"
       ],
-      "outputHash": "adb7966f12747ee7",
+      "outputHash": "936ffe668506e628",
       "inputHashes": {
         "synthetic_ppgdex_verity.txt": "277cb71eed902d44"
       }
@@ -76,7 +76,7 @@
       "inputs": [
         "synthetic_ppgdex_o2ring_finger.txt"
       ],
-      "outputHash": "e823b63c62982309",
+      "outputHash": "5d801725921f33ac",
       "inputHashes": {
         "synthetic_ppgdex_o2ring_finger.txt": "d73e38672ef5c375"
       }
@@ -89,7 +89,7 @@
       "inputs": [
         "synthetic_ppgdex_verity_inverted.txt"
       ],
-      "outputHash": "23ec0bb82cd08e76",
+      "outputHash": "d4e63d61357c8bb9",
       "inputHashes": {
         "synthetic_ppgdex_verity_inverted.txt": "1b02dcbda84baed4"
       }
@@ -102,7 +102,7 @@
       "inputs": [
         "synthetic_ppgdex_verity_twoclock.txt"
       ],
-      "outputHash": "d1d1141e835db737",
+      "outputHash": "61512ad537fd4f60",
       "inputHashes": {
         "synthetic_ppgdex_verity_twoclock.txt": "ccce0bad68803e50"
       }
