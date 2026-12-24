@@ -194188,6 +194188,186 @@
       );
     });
 
+    group('PpgDex ∅ — an empty event list names what was examined, and five surfaces print no absent value (Tern #24191)', 'ppgdex-dsp · ppgdex-app · absence · Tern #24191', function (T) {
+      /* WHY THIS EXISTS. Board #24164, findings A to G, ruled by Tern in #24191. An empty event list read
+         "no events — clean window" in green on a record with no beat and no inertial file. No detector had
+         an input there. The DSP now counts what each detector read (`eventScan`), and the card has three
+         states: events, no event found, not examined. The other legs pin the absent values that reached
+         the page as the words `null` and `undefined`, or as a green verdict. All input is made up. */
+      var P = env.PPGDSP;
+      var mk = function (epochs, motion) {
+        return { epochs: epochs, t0Ms: null, motion: motion, det: { peaks: [] }, sqi: [], peakSec: [], scan: null };
+      };
+      var c0 = mk([], null);
+      var ev0 = P.buildEvents(c0);
+      T.eq('A · no epoch and no motion: the list is empty', ev0.length, 0);
+      T.eq('A · …and the scan says no detector had an input', JSON.stringify(c0.scan), '{"hrvDropPairs":0,"surgePairs":0,"motionSegment":false,"movementOnset":false}');
+      var c2 = mk(
+        [
+          { tMin: 0, rmssd: 40, hr: 60 },
+          { tMin: 5, rmssd: 41, hr: 61 },
+          { tMin: 10, rmssd: null, hr: 61 }
+        ],
+        null
+      );
+      var ev2 = P.buildEvents(c2);
+      T.eq('A · two quiet pairs: the list is empty too (control for the first state)', ev2.length, 0);
+      T.eq('A · …one pair had both rMSSD values', c2.scan.hrvDropPairs, 1);
+      T.eq('A · …two pairs had both pulse rates', c2.scan.surgePairs, 2);
+      T.eq('A · …no inertial data, so no motion detector ran', c2.scan.motionSegment || c2.scan.movementOnset, false);
+      var c3 = mk(
+        [
+          { tMin: 0, rmssd: 50, hr: 60 },
+          { tMin: 5, rmssd: 20, hr: 60 }
+        ],
+        null
+      );
+      T.eq('A · a counted pair still emits its event (control)', P.buildEvents(c3).length, 1);
+
+      /* E — an absent device mean gives no percent. Three device intervals of 0 ms reach the mean. */
+      var vz = P.validatePPI([900, 910, 905, 900], [{ ppi: 0 }, { ppi: 0 }, { ppi: 0 }, { ppi: 0 }], {});
+      if (vz && vz.usable) T.eq('E · a device mean of 0 gives dMean null, never 0', vz.dMean, null);
+      else
+        T.ok('E · the DSP nulls the percent over an absent device mean', /dMean: dM \? r2\(\(100 \* Math\.abs\(sM - dM\)\) \/ dM\) : null,/.test(String((env.sources || {})['ppgdex-dsp.js'] || '')));
+
+      var app = String((env.sources || {})['ppgdex-app.js'] || '');
+      T.ok('ANTI-VACUITY · ppgdex-app.js reaches this group as text', app.length > 50000, app.length + ' chars');
+      if (app.length <= 50000) return;
+      var cut = function (name) {
+        var m = app.match(new RegExp('\\n  function ' + name + '\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n'));
+        return m ? m[0] : '';
+      };
+      var srcG = cut('_pgColDisc') + cut('renderGanglior') + cut('deviceBeatBlock') + cut('renderContext');
+      T.ok(
+        'ANTI-VACUITY · the four functions were cut from the source',
+        /function _pgColDisc/.test(srcG) && /function renderGanglior/.test(srcG) && /function deviceBeatBlock/.test(srcG) && /function renderContext/.test(srcG)
+      );
+      var els = {};
+      var $ = function (id) {
+        return els[id] || (els[id] = { innerHTML: '', style: {} });
+      };
+      var win = {
+        MetricRegistry: null,
+        PPGProfile: {
+          durText: function () {
+            return 'DUR';
+          }
+        }
+      };
+      var fns;
+      try {
+        fns = new Function(
+          '$',
+          'window',
+          'numTxt',
+          'evBadge',
+          'siteControlHtml',
+          'setDeclaredSite',
+          'renderSession',
+          "var _PG_CONF_CITE = 'c', _PG_COUNT_CITE = 'n';" + srcG + '\nreturn { g: renderGanglior, d: deviceBeatBlock, c: renderContext };'
+        )(
+          $,
+          win,
+          function (v) {
+            return Number.isFinite(v) ? v : '\u2014';
+          },
+          function () {
+            return '';
+          },
+          function () {
+            return '';
+          },
+          function () {},
+          function () {}
+        );
+      } catch (e) {
+        T.ok('the cut functions compile', false, e && e.message);
+        return;
+      }
+      var S = function () {
+        return String($('gangliorSummary').innerHTML);
+      };
+      var B = function () {
+        return String($('gangliorBody').innerHTML);
+      };
+      var none = { hrvDropPairs: 0, surgePairs: 0, motionSegment: false, movementOnset: false };
+      fns.g({ events: [], eventScan: none });
+      T.ok('A · nothing examined: the chip says so and is not the green one', /g-chip warn">not examined</.test(S()) && !/g-chip ok/.test(S()), S());
+      T.ok('A · …and the text does not call the list a clean result', /not a clean result/.test(B()) && /Not examined: HRV drop/.test(B()) && !/Examined:/.test(B()), B());
+      fns.g({ events: [], eventScan: { hrvDropPairs: 3, surgePairs: 4, motionSegment: false, movementOnset: false } });
+      T.ok('A · examined and empty: "no event found" in green', /g-chip ok">no event found</.test(S()), S());
+      T.ok('A · …names the detectors that ran with their population', /Examined: HRV drop \(3 epoch pairs\), autonomic surge \(4 epoch pairs\)\./.test(B()), B());
+      T.ok('A · …and the two that did not', /Not examined: motion artifact \(no inertial data\), movement onset \(no inertial data\)\./.test(B()), B());
+      T.ok('A · no text names a perfusion drop, which no detector reads', !/perfusion/i.test(B() + S()));
+      fns.g({ events: [] });
+      T.ok('A · a record with no scan claims neither state', /g-chip warn">not examined</.test(S()) && /does not state which detectors ran/.test(B()), B());
+      fns.g({
+        eventScan: { hrvDropPairs: 1, surgePairs: 1, motionSegment: true, movementOnset: true },
+        events: [
+          { t: '22:05:00', impulse: 'hrv_drop', conf: 0.7, meta: { rmssdFrom: 40, rmssdTo: 20, position: null, positionConf: undefined, magInterference: undefined } },
+          { t: null, _sec: 300, impulse: 'movement_onset', conf: null, meta: { streams: undefined, motionIndex: 0.6 } }
+        ]
+      });
+      T.ok('A · movement_onset has a chip', /1 movement_onset</.test(S()), S());
+      T.ok('B · an absent meta member prints nothing', !/null|undefined/.test(B()), B());
+      T.ok('B · …a present member stays (control)', /rmssdFrom:40 rmssdTo:20</.test(B()) && /motionIndex:0\.6/.test(B()), B());
+      T.ok('B · an absent conf is a dash', /movement_onset<\/td><td class="mono">\u2014</.test(B()), B());
+      T.ok(
+        'A · no chip for an impulse with no emitter',
+        !/cvhr_cluster|perfusion_drop|pulse_morphology_shift|contact_loss/.test(app.slice(app.indexOf('function renderGanglior'), app.indexOf('function renderTable')))
+      );
+
+      var db = {
+        ok: true,
+        latencyMedianMs: 20,
+        latencyMadMs: 3,
+        sampleMs: 8,
+        ppiDeltaMedianMs: null,
+        ppiDeltaWithinOneSample: null,
+        matched: 0,
+        unmatchedSelf: 0,
+        unmatchedDevice: 0,
+        latencySpreadMs: null
+      };
+      var dbH = String(fns.d(db));
+      T.ok(
+        'C · an absent PPI delta is a dash in a neutral tile',
+        dbH.length > 0 && !/null/.test(dbH) && /q-val neutral">\u2014<\/div><div class="q-lbl">PPI/.test(dbH) && /not computed/.test(dbH),
+        dbH.slice(0, 900)
+      );
+      db.ppiDeltaMedianMs = 4;
+      db.ppiDeltaWithinOneSample = true;
+      T.ok('C · a measured delta keeps its value and grade (control)', /q-val ok">4<\/div><div class="q-lbl">PPI/.test(String(fns.d(db))));
+
+      var ctxR = function (o) {
+        var r = { tier: 'short', tierMsg: 'TIERMSG', nPulses: 300, fs: 55, channel: 1, channelReason: null, epochs: [{}], durSec: 400 };
+        for (var k in o) r[k] = o[k];
+        fns.c(r);
+        return String($('ctxBanner').innerHTML);
+      };
+      var cOk = ctxR({});
+      T.ok('F · a 5-min record with beats keeps its banner (control)', /TIERMSG/.test(cOk) && /full short-term HRV suite valid/.test(cOk) && /1 × 5-min epoch</.test(cOk), cOk);
+      var cNo = ctxR({ nPulses: 0, epochs: [] });
+      T.ok('F · no beat: the banner calls no figure valid', /No beats/.test(cNo) && /No beat was found/.test(cNo) && !/suite valid/.test(cNo) && !/TIERMSG/.test(cNo), cNo);
+      var cSh = ctxR({ tier: 'ultra-short', durSec: 20, nPulses: 20 });
+      T.ok('F · under 5 min: the banner follows the grade hold', /print with no grade/.test(cSh) && !/are valid/.test(cSh) && !/withheld|TIERMSG/.test(cSh), cSh);
+      T.ok('F · …and the one epoch is not called a 5-min epoch', /1 epoch, shorter than 5 min/.test(cSh) && !/5-min epoch</.test(cSh), cSh);
+      T.ok('F · an unknown tier prints no "undefined"', !/undefined/.test(ctxR({ tier: 'other' })));
+
+      T.ok(
+        'D · the review title names the site of the export, or none',
+        /pgrv-title">PpgDex \\u2014 ' \+\n\s*\(typeof rec\.site === 'string' && rec\.site \? _pgesc\(rec\.site\.replace\(\/-\/g, ' '\)\) \+ '-' : ''\) \+\n\s*'PPG review<\/span>'/.test(app) &&
+          !/wrist-PPG review/.test(app)
+      );
+      T.ok('E · the Mean PPI pill gives no verdict over an absent percent', /\$\{v\.dMean == null \? '' : v\.dMean < 2 \?/.test(app));
+      T.ok('E · the validation table prints no bare field', !/\$\{v\.(selfMean|devMean|selfRMSSD|devRMSSD|selfSDNN|devSDNN|devRawRMSSD)\} ?(ms|→)/.test(app));
+      T.ok(
+        'G · with no beat the two tiles say so, before "low confidence"',
+        /noBeatsSub \|\| \(r\.hrvLowConfidence \? 'low confidence' : hold\)/.test(app) && /!r\.nPulses \? ' · no beats found' : hold \?/.test(app)
+      );
+      T.ok('the event section title takes no disc', !/#gangliorSection \.section-title/.test(app));
+    });
+
     group('PPGDex ∅ — a missing counter, a sidecar span and an epoch bound stay on the device axis (API sweep B10)', 'ppgdex-dsp · known-answer · API sweep B10', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.parsePPG !== 'function') {

@@ -7567,7 +7567,9 @@
       selfSDNN: r1(sS),
       devSDNN: r1(dS),
       // Δ as a PERCENT of the device value, the shape ECGDex's verdict pills read.
-      dMean: r2(dM ? (100 * Math.abs(sM - dM)) / dM : 0),
+      /* ∅ An absent device mean gives no percent. It read 0 here, and 0 is "the two means agree"
+         (Tern #24191, finding E of #24164). */
+      dMean: dM ? r2((100 * Math.abs(sM - dM)) / dM) : null,
       dRMSSD: pct(sR, dR),
       dSDNN: pct(sS, dS),
       // How much artifact each side carried, so a reader can see the correction rather than trust it.
@@ -9257,7 +9259,9 @@
     const markers = (rec.markers || []).map((mk) => ({ relSec: mk.relSec, type: mk.type }));
 
     // events (Stage scaffold — autonomic_surge / perfusion_drop / motion_artifact)
-    const events = buildEvents({ epochs, nn, tt: corr.tt, t0Ms: rec.t0Ms, motion, det, sqi, peakSec, morph });
+    const _evCtx = { epochs, nn, tt: corr.tt, t0Ms: rec.t0Ms, motion, det, sqi, peakSec, morph, scan: null };
+    const events = buildEvents(_evCtx);
+    const eventScan = _evCtx.scan;
 
     P(92, 'Finalising…');
     /* PPGDEX-HR-WINDOW (residue 2026-11-22-ppgdex-publishes-an-epoch-median-hr-in-a-wholerecord-block):
@@ -9662,6 +9666,12 @@
       piEpochs: _piEp.length,
       piPercentileReason,
       events,
+      /* ∅ WHAT EACH EVENT DETECTOR EXAMINED (Tern #24191, finding A of #24164). An empty `events` list
+         had two causes that no reader could separate: the detectors looked and found nothing, or no
+         detector had an input. `hrvDropPairs` and `surgePairs` count the consecutive epoch pairs each
+         test read; the two motion members say whether the inertial grid reached that detector. The
+         page reads this; the export does not carry it. */
+      eventScan,
       // clock fmt helpers exposed for render/export
       _fmt: { fmtClock, fmtClockSec, fmtDate, fmtDateTime }
     };
@@ -9672,6 +9682,9 @@
     const { epochs, t0Ms, motion, det, sqi, peakSec } = ctx;
     const node = 'PpgDex';
     const _relOf = new Map();
+    // Counted beside each test below, so the tally and the test cannot disagree.
+    const scan = { hrvDropPairs: 0, surgePairs: 0, motionSegment: false, movementOnset: false };
+    ctx.scan = scan;
     // local PPG signal quality near a time (mean SQI of beats within ±5 s)
     function sqiAt(relSec) {
       if (!sqi || !sqi.length || !peakSec) return null;
@@ -9701,6 +9714,7 @@
       const a = epochs[i - 1],
         b = epochs[i];
       if (a.rmssd && b.rmssd) {
+        scan.hrvDropPairs++;
         const drop = (a.rmssd - b.rmssd) / a.rmssd;
         if (drop > 0.35)
           evt(
@@ -9717,6 +9731,7 @@
             sqiAt(b.tMin * 60)
           );
       }
+      if (a.hr && b.hr) scan.surgePairs++;
       if (a.hr && b.hr && b.hr - a.hr > 8) {
         const amp = Math.round(b.hr - a.hr);
         evt(
@@ -9735,6 +9750,7 @@
     }
     // motion_artifact_segment — contiguous high-motion beats (quality flag; conf is its own low prior)
     if (motion && motion.hasData) {
+      scan.motionSegment = true;
       let runStart = null;
       for (let k = 0; k < det.peaks.length; k++) {
         const hi = peakSec[k] != null && motion.motionAtSec(peakSec[k]) > 0.5;
@@ -9759,6 +9775,7 @@
        the signal is strongest. Carries which inertial streams contributed, because a cross-device fit
        that cannot say WHICH sensor found an offset cannot be audited. */
     if (motion && motion.hasData && motion.grid && motion.dt) {
+      scan.movementOnset = true;
       /* ∅ COVERAGE REACHES THE DETECTOR, because `onsetGrid` holds a structural 0 for every cell no
          inertial sample reached and the local-maximum test read those as quiet. Built from the
          published accessor rather than a new field, so `analyzeMotion`'s contract does not move. */

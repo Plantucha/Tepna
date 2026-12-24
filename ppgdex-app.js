@@ -671,16 +671,22 @@ import { PPGUI } from './ppgdex-render.js';
   function renderContext(r) {
     const tierColor = { 'ultra-short': 'warn', short: 'ok', overnight: 'ok' }[r.tier] || 'neutral';
     let notes = '';
-    if (r.tier === 'ultra-short')
+    /* ∅ The tier reads the duration only (Tern #24191, finding F of #24164). A record with no beat
+       read "full short-term HRV suite valid", and a record under 5 min read "rMSSD valid" beside a
+       tile that holds its grade. The banner now follows the beats and `gradeHold`. */
+    const noBeats = !r.nPulses;
+    const under5 = r.tier === 'ultra-short';
+    if (noBeats) notes = '<div class="ctx-note">⚠ No beat was found in this recording, so no HRV figure and no pulse-wave index is valid for it.</div>';
+    else if (under5)
       notes =
-        '<div class="ctx-note">⚠ Ultra-short / spot recording — rMSSD, pNN50, SD1 &amp; pulse morphology are valid; SDNN, LF, VLF need ≥5 min and are flagged. Pulse-wave indices (rise time, dicrotic notch, AI, perfusion) are robust at this length.</div>';
+        '<div class="ctx-note">⚠ Ultra-short / spot recording — below 5 min each HRV value prints with no grade; SDNN, LF, VLF need ≥5 min. Pulse-wave indices (rise time, dicrotic notch, AI, perfusion) are robust at this length.</div>';
     else if (r.tier === 'short') notes = '<div class="ctx-note">5-min standard window — full short-term HRV suite valid (Task Force 1996). The overnight CVHR apnea screen needs ≥90 min.</div>';
     else if (r.tier === 'overnight')
       notes = '<div class="ctx-note">Overnight — per-epoch medians representative; CVHR apnea screen from the PPI bradycardia-rebound signature is unlocked at this length.</div>';
     $('ctxBanner').innerHTML = `<div class="ctx-main">
-      <div><div class="ctx-mode">${{ ['ultra-short']: 'Spot / ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier]} recording</div>
-      <div class="ctx-why">${window.PPGProfile.durText(r)} · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'no reference channel' : 'ch' + r.channel + (r.channelReason ? ' (best SNR, refused by the vote)' : ' (best SNR)')} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
-      <div class="ctx-conf ${tierColor}">${r.tierMsg}</div></div>${notes}${siteControlHtml(r)}`;
+      <div><div class="ctx-mode">${{ ['ultra-short']: 'Spot / ultra-short ', short: '5-min standard ', overnight: 'Overnight ' }[r.tier] || ''}recording</div>
+      <div class="ctx-why">${window.PPGProfile.durText(r)} · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'no reference channel' : 'ch' + r.channel + (r.channelReason ? ' (best SNR, refused by the vote)' : ' (best SNR)')} · ${under5 && r.epochs.length === 1 ? '1 epoch, shorter than 5 min' : r.epochs.length + ' × 5-min epoch' + (r.epochs.length === 1 ? '' : 's')}</div></div>
+      <div class="ctx-conf ${noBeats ? 'warn' : tierColor}">${noBeats ? 'No beats — no HRV figure is valid' : under5 ? 'Ultra-short — HRV values print with no grade' : r.tierMsg}</div></div>${notes}${siteControlHtml(r)}`;
     $('ctxBanner').style.display = 'flex';
     const sel = $('siteDecl');
     if (sel)
@@ -705,7 +711,9 @@ import { PPGUI } from './ppgdex-render.js';
     const hold = window.PPGProfile.gradeHold(r);
     const sdG = window.PPGProfile.sdnnGrade(r);
     const sdV = window.PPGProfile.sdnnShown(r);
-    const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
+    // ∅ With no beat the cause is the absent beats, not a low confidence (Tern #24191, finding G).
+    const noBeatsSub = !r.nPulses ? 'no beats found' : null;
+    const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : noBeatsSub || (r.hrvLowConfidence ? 'low confidence' : hold);
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
       /* #18394 — ONE VERDICT with the hero and the bench card: a refused record names the refusal, and a
@@ -1088,7 +1096,7 @@ import { PPGUI } from './ppgdex-render.js';
       <div class="q-grid" style="margin:8px 0">
         <div class="q-stat"><div class="q-val neutral">${b.latencyMedianMs}</div><div class="q-lbl">lag ms${typeof evBadge === 'function' ? evBadge('Device beat lag') : ''}</div><div class="q-sub">firmware detection latency — a device property, not an error</div></div>
         <div class="q-stat"><div class="q-val ${madOk ? 'ok' : 'warn'}">${b.latencyMadMs}</div><div class="q-lbl">lag MAD ms${typeof evBadge === 'function' ? evBadge('Beat lag MAD') : ''}</div><div class="q-sub">${madOk ? 'inside' : 'OUTSIDE'} one ADC sample (${b.sampleMs} ms)</div></div>
-        <div class="q-stat"><div class="q-val ${ppiOk ? 'ok' : 'warn'}">${b.ppiDeltaMedianMs}</div><div class="q-lbl">PPI &Delta; ms${typeof evBadge === 'function' ? evBadge('Beat PPI Δ') : ''}</div><div class="q-sub">latency-invariant; the ECGDex-comparable one</div></div>
+        <div class="q-stat"><div class="q-val ${b.ppiDeltaMedianMs == null ? 'neutral' : ppiOk ? 'ok' : 'warn'}">${numTxt(b.ppiDeltaMedianMs)}</div><div class="q-lbl">PPI &Delta; ms${typeof evBadge === 'function' ? evBadge('Beat PPI Δ') : ''}</div><div class="q-sub">${b.ppiDeltaMedianMs == null ? 'not computed · no interval pair' : 'latency-invariant; the ECGDex-comparable one'}</div></div>
         <div class="q-stat"><div class="q-val neutral">${b.matched}</div><div class="q-lbl">paired${typeof evBadge === 'function' ? evBadge('Beat PPI Δ') : ''}</div><div class="q-sub">${b.unmatchedSelf} ours / ${b.unmatchedDevice} device unmatched</div></div>
       </div>
       <span class="dim">Lag spread across deciles ${b.latencySpreadMs == null ? '—' : b.latencySpreadMs + ' ms'} — published rather than averaged away, because a pairing that decays with beat index leaves the whole-night median looking healthy. SAME sensor, SAME stream: a second estimator, not a second sensor, so this validates our detector's timing and is not evidence of device independence.</span></div>`;
@@ -1167,11 +1175,11 @@ import { PPGUI } from './ppgdex-render.js';
       body = `<table class="data-table">
       <tr><th>Metric</th><th>Self (waveform)</th><th>Firmware</th><th>Δ</th><th>Verdict</th></tr>
       <tr><td>Beats${MetricRegistry.badge('measured', 'Beat counts — self from the waveform, firmware from the device file; each a direct count')}</td><td class="mono">${v.nSelf}</td><td class="mono">${v.nDevice}</td><td class="mono dim">${((100 * Math.abs(v.nSelf - v.nDevice)) / v.nDevice).toFixed(1)}%</td><td>${nPill}</td></tr>
-      <tr><td>Mean PPI${evBadge('Mean PPI')}</td><td class="mono">${v.selfMean} ms</td><td class="mono">${v.devMean} ms</td>${cell(v.dMean)}<td>${v.dMean < 2 ? `<span class="pill pill-green">match</span>` : `<span class="pill pill-yellow">drift</span>`}</td></tr>
-      <tr><td>rMSSD${evBadge('rMSSD')}</td><td class="mono">${v.selfRMSSD} ms</td><td class="mono">${v.devRMSSD} ms</td>${cell(v.dRMSSD)}<td>${pill(v.dRMSSD, 5, 12)}</td></tr>
-      <tr><td>SDNN${evBadge('SDNN')}</td><td class="mono">${v.selfSDNN} ms</td><td class="mono">${v.devSDNN} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
+      <tr><td>Mean PPI${evBadge('Mean PPI')}</td><td class="mono">${numTxt(v.selfMean)} ms</td><td class="mono">${numTxt(v.devMean)} ms</td>${cell(v.dMean)}<td>${v.dMean == null ? '' : v.dMean < 2 ? `<span class="pill pill-green">match</span>` : `<span class="pill pill-yellow">drift</span>`}</td></tr>
+      <tr><td>rMSSD${evBadge('rMSSD')}</td><td class="mono">${numTxt(v.selfRMSSD)} ms</td><td class="mono">${numTxt(v.devRMSSD)} ms</td>${cell(v.dRMSSD)}<td>${pill(v.dRMSSD, 5, 12)}</td></tr>
+      <tr><td>SDNN${evBadge('SDNN')}</td><td class="mono">${numTxt(v.selfSDNN)} ms</td><td class="mono">${numTxt(v.devSDNN)} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
     </table>
-    <div class="q-note">Self-PPI (${v.nSelf} intervals from the optical waveform) against ${src}. <b>Both sides are artifact-corrected</b> with the same optical threshold, so the comparison measures the two detectors rather than one side's artifact rejection — ${v.devEctopyCorrected} firmware beat${v.devEctopyCorrected === 1 ? '' : 's'} corrected (raw firmware rMSSD ${v.devRawRMSSD} → ${v.devRMSSD} ms) against ${v.selfEctopyCorrected} on the self side. Uncorrected, this row can invert: a firmware series carrying more artifact reads as if <i>we</i> were over-smoothing.
+    <div class="q-note">Self-PPI (${v.nSelf} intervals from the optical waveform) against ${src}. <b>Both sides are artifact-corrected</b> with the same optical threshold, so the comparison measures the two detectors rather than one side's artifact rejection — ${v.devEctopyCorrected} firmware beat${v.devEctopyCorrected === 1 ? '' : 's'} corrected (raw firmware rMSSD ${numTxt(v.devRawRMSSD)} → ${numTxt(v.devRMSSD)} ms) against ${v.selfEctopyCorrected} on the self side. Uncorrected, this row can invert: a firmware series carrying more artifact reads as if <i>we</i> were over-smoothing.
     <span class="dim">Mean-only agreement ${v.deviceAgreementPct}% — that figure comes from the means alone and cannot see the rMSSD/SDNN rows above it. This is a validation lane only: self-PPI is never replaced by firmware PPI.</span></div>${
       /* ∅ F1 (item 319) · the count said rows left, and no surface said WHICH ARM lost them. The
          self column of this table reads the waveform's own beats, which no contact filter reached,
@@ -1218,16 +1226,29 @@ import { PPGUI } from './ppgdex-render.js';
       counts[e.impulse] = (counts[e.impulse] || 0) + 1;
     });
     const chip = (k, col) => (counts[k] ? `<span class="g-chip ${col}">${counts[k]} ${k}</span>` : '');
+    /* ∅ THREE STATES, NOT TWO (Tern #24191, finding A of #24164). An empty list read "no events —
+       clean window" in green on a record with no beat and no inertial file, where no detector had an
+       input. `r.eventScan` says what each detector read, so the card names the detectors that ran and
+       the ones that did not. A chip exists for each impulse the DSP can emit, and for no other. */
+    const scan = r.eventScan || null;
+    const ran = [],
+      notRan = [];
+    const pairs = (n) => n + ' epoch pair' + (n === 1 ? '' : 's');
+    if (scan) {
+      (scan.hrvDropPairs > 0 ? ran : notRan).push(scan.hrvDropPairs > 0 ? 'HRV drop (' + pairs(scan.hrvDropPairs) + ')' : 'HRV drop (no two consecutive epochs with an rMSSD)');
+      (scan.surgePairs > 0 ? ran : notRan).push(scan.surgePairs > 0 ? 'autonomic surge (' + pairs(scan.surgePairs) + ')' : 'autonomic surge (no two consecutive epochs with a pulse rate)');
+      (scan.motionSegment ? ran : notRan).push(scan.motionSegment ? 'motion artifact' : 'motion artifact (no inertial data)');
+      (scan.movementOnset ? ran : notRan).push(scan.movementOnset ? 'movement onset' : 'movement onset (no inertial data)');
+    }
+    const scanNote = !scan
+      ? 'This record does not state which detectors ran.'
+      : (ran.length ? 'Examined: ' + ran.join(', ') + '. ' : '') + (notRan.length ? 'Not examined: ' + notRan.join(', ') + '.' : '');
+    const examined = !!(scan && ran.length);
     $('gangliorSummary').innerHTML = ev.length
-      ? _pgColDisc(_PG_COUNT_CITE) +
-        chip('hrv_drop', 'bad') +
-        chip('autonomic_surge', 'warn') +
-        chip('cvhr_cluster', 'bad') +
-        chip('perfusion_drop', 'warn') +
-        chip('motion_artifact_segment', 'neutral') +
-        chip('pulse_morphology_shift', 'warn') +
-        chip('contact_loss', 'bad')
-      : '<span class="g-chip ok">no events — clean window</span>';
+      ? _pgColDisc(_PG_COUNT_CITE) + chip('hrv_drop', 'bad') + chip('autonomic_surge', 'warn') + chip('motion_artifact_segment', 'neutral') + chip('movement_onset', 'neutral')
+      : examined
+        ? '<span class="g-chip ok">no event found</span>'
+        : '<span class="g-chip warn">not examined</span>';
     /* A file with no clock holds each event's distance from its first sample, so the row prints that
        and not the word `null` (JAY-ECG-2, the PpgDex twin). */
     const elapsed = (s) => {
@@ -1240,9 +1261,11 @@ import { PPGUI } from './ppgdex-render.js';
       .slice(0, 60)
       .map(
         (e) =>
-          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse}</td><td class="mono">${e.conf}</td><td class="mono dim">${
+          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse}</td><td class="mono">${e.conf == null ? '—' : e.conf}</td><td class="mono dim">${
             e.meta
               ? Object.entries(e.meta)
+                  // ∅ an absent member prints nothing: `position:null` and `streams:undefined` are not values
+                  .filter(([, val]) => val != null)
                   .map(([k, val]) => k + ':' + val)
                   .join(' ')
               : ''
@@ -1250,8 +1273,8 @@ import { PPGUI } from './ppgdex-render.js';
       )
       .join('');
     $('gangliorBody').innerHTML = ev.length
-      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>${_pgColDisc(_PG_CONF_CITE)}conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}`
-      : `<div class="q-note" style="padding:16px 8px;text-align:center">No events emitted — no HRV collapse, perfusion drop, or sustained motion this session.</div>`;
+      ? `<table class="data-table"><thead><tr><th>t (wall)</th><th>impulse</th><th>${_pgColDisc(_PG_CONF_CITE)}conf</th><th>meta</th></tr></thead><tbody>${rows}</tbody></table>${ev.length > 60 ? `<div class="dim" style="padding:6px 4px">+${ev.length - 60} more in export</div>` : ''}<div class="dim" style="padding:6px 4px">${scanNote}</div>`
+      : `<div class="q-note" style="padding:16px 8px;text-align:center">${examined ? 'No event found. ' : scan ? 'No detector had an input, so the empty list is not a clean result. ' : 'No event emitted. '}${scanNote}</div>`;
     $('gangliorSection').style.display = 'block';
   }
 
@@ -1311,7 +1334,13 @@ import { PPGUI } from './ppgdex-render.js';
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
          this row printed a pill for the same number. */
-      ['rMSSD', r.rmssd, 'ms', 'parasympathetic · ≥30 good' + (hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''), hold || r.hrvLowConfidence ? '' : sc(r.rmssd, 30, 20)],
+      [
+        'rMSSD',
+        r.rmssd,
+        'ms',
+        'parasympathetic · ≥30 good' + (!r.nPulses ? ' · no beats found' : hold ? ' · ' + hold : r.hrvLowConfidence ? ' · low confidence' : ''),
+        hold || r.hrvLowConfidence ? '' : sc(r.rmssd, 30, 20)
+      ],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
@@ -1747,7 +1776,10 @@ import { PPGUI } from './ppgdex-render.js';
       '<button class="pgrv-print" type="button" data-act="print">\ud83d\udda8 Save clinical PDF</button></div>';
     h += '<div class="pgrv-card">';
     h +=
-      '<div class="pgrv-head"><span class="pgrv-title">PpgDex \u2014 wrist-PPG review</span>' +
+      /* The title names the site of the export, and no site when the export states none (Tern #24191, D). */
+      '<div class="pgrv-head"><span class="pgrv-title">PpgDex \u2014 ' +
+      (typeof rec.site === 'string' && rec.site ? _pgesc(rec.site.replace(/-/g, ' ')) + '-' : '') +
+      'PPG review</span>' +
       '<span class="pgrv-sub">' +
       _pgesc(rec.source || 'ppg') +
       (rec.durationMin != null ? ' \u00b7 ' + Math.round(rec.durationMin) + ' min' : '') +
@@ -2134,19 +2166,13 @@ import { PPGUI } from './ppgdex-render.js';
     $('zoomOut').addEventListener('click', zoomOut);
     $('fitAll').addEventListener('click', fitAll);
     document.querySelectorAll('[data-span]').forEach((b) => b.addEventListener('click', () => span(+b.getAttribute('data-span'))));
-    // Section-header evidence badges: raw waveform = directly measured signal; Ganglior
-    // events are detected straight off that measured signal (conf = SQI × motion gate).
+    // Section-header evidence badge: the raw waveform is the directly measured signal.
     // Routed through MetricRegistry.badge so the disc stays single-sourced (no hardcoded CSS).
     if (window.MetricRegistry) {
       const wf = document.querySelector('#scopeSection .section-title');
       if (wf && !wf.querySelector('.ev')) wf.insertAdjacentHTML('beforeend', ' ' + MetricRegistry.badge('measured', 'Raw optical PPG waveform — direct sensor signal'));
-      const ge = document.querySelector('#gangliorSection .section-title');
-      if (ge && !ge.querySelector('.ev')) {
-        const note = ge.querySelector('.st-note');
-        const b = MetricRegistry.badge('measured', 'Events detected directly off the measured signal · conf = SQI × motion gate');
-        if (note) note.insertAdjacentHTML('beforebegin', b + ' ');
-        else ge.insertAdjacentHTML('beforeend', ' ' + b);
-      }
+      /* The event section title takes no disc: the chip count and the `conf` column each carry their
+         own (Tern #24191). */
     }
   }
   // Event-delegation actions (CSP strict script-src — dex-actions.js). `print` is a DexActions
