@@ -187501,13 +187501,15 @@
           disabled: false,
           value: '',
           checked: false,
+          // keeps what the page writes, so a group can read a colour back; an unset property is ''
           style: new Proxy(
             {},
             {
-              get: function () {
-                return '';
+              get: function (o, p) {
+                return p in o ? o[p] : '';
               },
-              set: function () {
+              set: function (o, p, v) {
+                o[p] = v;
                 return true;
               }
             }
@@ -187548,13 +187550,24 @@
         documentElement: element()
       };
       var store = {};
+      /* The page's heartbeat runs on a COUNTED interval, never a real one: a real interval that a
+         group left live would hold the Node lane open, and a group could not count it. */
+      var live = {},
+        nextIv = 1;
       var win = { AnalysisStats: box.AnalysisStats, __T: null };
       win.window = win;
       win.self = win;
       var tail = page.lastIndexOf('})();');
       if (tail < 0) return null;
       var code = page.slice(0, tail) + '\n' + hook + '\n' + page.slice(tail);
-      new Function('window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL', code)(
+      new Function('setInterval', 'clearInterval', 'window', 'self', 'document', 'AnalysisStats', 'navigator', 'performance', 'localStorage', 'indexedDB', 'Worker', 'Blob', 'URL', code)(
+        function () {
+          live[nextIv] = true;
+          return nextIv++;
+        },
+        function (id) {
+          delete live[id];
+        },
         win,
         win,
         doc,
@@ -187596,11 +187609,17 @@
       win.__T.el = function (id) {
         return doc.getElementById(id);
       };
+      win.__T.liveIntervals = function () {
+        return Object.keys(live).length;
+      };
+      win.__T.stored = function (k) {
+        return Object.prototype.hasOwnProperty.call(store, k);
+      };
       return win.__T;
     }
     var _POOL_HOOK = {
-      hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }',
-      ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; } }; } catch (e) { window.__T = { err: String(e) }; }'
+      hf: 'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.HRV_CONFOUND; }, maxOf: maxOf, drawVsAhi: drawVsAhi, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }',
+      ch: 'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; }, published: function () { return window.CGM_HRV_COUPLING; }, spanOf: spanOf, resumable: resumable, drawScatter: drawScatter, drawDrivers: drawDrivers, driverLeft: driverLeft, showRun: showRun, runBegin: runBegin, runEnd: runEnd, runFailed: runFailed }; } catch (e) { window.__T = { err: String(e) }; }'
     };
 
     group('hrv-confound-analysis page · mutation-kill · the AHI < 5 healthy reference (Shrike HF7)', 'hrv-confound-analysis · pool-realm · mutation-kill · §∅', function (T) {
@@ -187677,6 +187696,291 @@
       var hyMean = (40 + 41 + 42 + 43) / 4;
       T.eq('CH1 · CONTROL · with one flat night the same patient pairs', b.pairedPatients, 1);
       T.ok('CH1 · CONTROL · ...and the rMSSD delta is the hypo mean minus the flat mean', Math.abs(b.medianDeltaRmssd - (hyMean - 38)) < 1e-9, String(b.medianDeltaRmssd));
+    });
+
+    /* ── THE POOL PAGES · THE END OF A RUN, THE RESUME TEST, THE MAXIMUM (Grebe, board #22594 #22605) ──
+       Read units of the two pages found faults that no group could see, because no group ran the
+       code. Each one below EXECUTES the shipped function in the page realm.
+       NOT pinned here, and why: `run` calls `runEnd` in a `finally`, and the lane loop counts an
+       absent `nocturnal` entry. Both live in an `async` function, and a group is synchronous. A probe
+       with a made-up worker measures them; this suite measures `runBegin` and `runEnd` themselves. */
+    function _poolArgLimit() {
+      // true when this engine refuses 300,000 arguments: the input the old `Math.max.apply` got
+      try {
+        Math.max.apply(null, new Array(300000).fill(1));
+        return false;
+      } catch {
+        return true;
+      }
+    }
+
+    group('hrv-confound-analysis page · the end of a run, a short run, the AHI maximum (Grebe K1 K2 K5 K6)', 'hrv-confound-analysis · pool-realm · absence · §∅', function (T) {
+      var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK.hf);
+      if (!P) {
+        T.skip('hrv-confound-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      function cohort(n, withIds) {
+        var pts = [];
+        for (var i = 0; i < n; i++) {
+          var age = 22 + ((i * 7) % 62);
+          var ahi = (i * 3) % 40;
+          var p = { age: age, ahi: ahi, rmssd: 58 - age * 0.32 - ahi * 0.28 + ((i % 5) - 2) * 2.5, sev: ahi < 5 ? 'none' : ahi < 15 ? 'mild' : ahi < 30 ? 'mod' : 'severe', cpap: i % 3 === 0 };
+          if (withIds) p.id = i;
+          pts.push(p);
+        }
+        return pts;
+      }
+
+      /* K1 — the AHI figure gave every night to `Math.max.apply`. */
+      T.eq('K1 · maxOf is the largest NUMBER of the field: a null, a NaN and an absent field are no candidate', P.maxOf([{ ahi: 3 }, { ahi: null }, { ahi: 41.5 }, { ahi: NaN }, {}], 'ahi'), 41.5);
+      T.ok('K1 · maxOf of no row is -Infinity, as `Math.max()` was, so the axis keeps its floor of 30', P.maxOf([], 'ahi') === -Infinity, String(P.maxOf([], 'ahi')));
+      T.eq('K1 · a negative maximum is not replaced by a zero', P.maxOf([{ ahi: -4 }, { ahi: -9 }], 'ahi'), -4);
+      var big = [];
+      for (var i = 0; i < 300000; i++) big.push({ id: i, age: 50, ahi: i % 60, rmssd: 30, sev: 'mod', cpap: false });
+      P.setPts(big);
+      var threw = null;
+      try {
+        P.drawVsAhi();
+      } catch (e) {
+        threw = String(e);
+      }
+      T.eq('🔴 K1 · the AHI figure draws 300,000 nights (the old argument list gave RangeError)', threw, null);
+      if (_poolArgLimit()) T.ok('K1 · anti-vacuity · this engine does refuse 300,000 arguments', true);
+      else T.skip('K1 · anti-vacuity · this engine refuses 300,000 arguments', 'it accepts them, so the row above cannot fail here');
+
+      /* K2/K3 — the two halves that `run` puts round every run. */
+      var hb = P.runBegin();
+      T.eq('K2 · a run starts ONE heartbeat', P.liveIntervals(), 1);
+      T.ok(
+        'K2 · ...holds the lock, and disables the run button',
+        P.stored('hrvconf_lock') && P.el('run').disabled === true,
+        JSON.stringify({ lock: P.stored('hrvconf_lock'), disabled: P.el('run').disabled })
+      );
+      P.runEnd(hb);
+      T.eq('🔴 K2 · the end of a run stops the heartbeat', P.liveIntervals(), 0);
+      T.eq('🔴 K2 · ...gives the lock back', P.stored('hrvconf_lock'), false);
+      T.eq('🔴 K3 · ...and frees the run button', P.el('run').disabled, false);
+
+      /* K6 — a test that did not run has no colour. Rows with no patient id refuse the inference by
+         name, so the interaction has no p-value; with one id for each row it has one. */
+      P.setPts(cohort(40, true));
+      P.showRun();
+      var ran = P.result();
+      T.ok(
+        'K6 · CONTROL · with a patient id on each row the interaction test runs, and its tile has a colour',
+        ran && ran.interaction_p != null && /^var\(--(green|amber)\)$/.test(P.el('hInter').style.color),
+        JSON.stringify({ p: ran && ran.interaction_p, colour: P.el('hInter').style.color })
+      );
+      T.ok('K5 · CONTROL · a run with 40 nights publishes its result and frees the downloads', P.published() === ran && P.el('dlCsv').disabled === false);
+      P.setPts(cohort(40, false));
+      P.showRun();
+      T.eq('K6 · anti-vacuity · with no patient id the interaction has no p-value', P.result().interaction_p, null);
+      T.eq('🔴 K6 · ...and the tile has NO colour (it was green, which reads "no interaction")', P.el('hInter').style.color, '');
+      T.eq('K6 · ...beside its dash', P.el('hInter').textContent, '—');
+
+      /* K5 — a run with fewer than 8 nights has no analysis, so it shows none. */
+      P.setPts(cohort(40, true));
+      P.showRun();
+      P.setPts(cohort(7, true));
+      P.showRun();
+      T.eq('🔴 K5 · a run with 7 nights leaves no result object of the run before it', P.result(), null);
+      T.eq('🔴 K5 · ...and none on the page global', P.published(), null);
+      T.eq('K5 · ...the count tile reads the 7 nights of THIS run', P.el('hN').textContent, '7');
+      T.eq('K5 · ...the effect tiles read a dash', [P.el('hAge').textContent, P.el('hAhi').textContent, P.el('hAuc').textContent].join('|'), '—|—|—');
+      T.eq('K5 · ...and the downloads are closed', P.el('dlCsv').disabled, true);
+
+      /* Tern change 1 — a run that stops with an error shows no result of the run before it. */
+      P.setPts(cohort(40, true));
+      P.showRun();
+      T.ok('K5 · CONTROL · a good run is on the page before the stop', P.result() && P.published() === P.result() && P.el('dlStats').disabled === false);
+      P.setPts(cohort(21, true));
+      P.runFailed(new Error('made-up stop'));
+      T.eq('🔴 K5 · a run that stops with an error leaves no result object of the run before it', P.result(), null);
+      T.eq('🔴 K5 · ...and none on the page global', P.published(), null);
+      T.eq('🔴 K5 · ...the three downloads are closed', [P.el('dlCsv').disabled, P.el('dlStats').disabled, P.el('dlFig').disabled].join('|'), 'true|true|true');
+      T.eq('🔴 K5 · ...and the count tile reads a dash, not the 21 nights of the part', P.el('hN').textContent, '—');
+    });
+
+    group('cgm-hrv-coupling-analysis page · the resume test, a null CV, the end of a run (Grebe C1 C2 C3 C5)', 'cgm-hrv-coupling-analysis · pool-realm · absence · §∅', function (T) {
+      var P = _poolPage('cgm-hrv-coupling-analysis.js', _POOL_HOOK.ch);
+      if (!P) {
+        T.skip('cgm-hrv-coupling-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      function row(o) {
+        var r = { seed: 0, age: 50, glyc: 'normal', arc: 'fast', night: 0, ahi: 10, gluc: 'flat', cpap: false, rmssd: 40, gMean: 100, gCV: 12, nHypo: null, nHypoWin: null, dawn: null };
+        Object.keys(o).forEach(function (k) {
+          r[k] = o[k];
+        });
+        return r;
+      }
+
+      /* C1 — the hypo box changes the seed list, and two lists of one count are different patients. */
+      var boxSeeds = [0, 2, 4, 6, 8];
+      var want = { ver: 'g1', targetSubj: 10, minNights: 5, hypoEnrich: true, seeds: boxSeeds };
+      function ck(o) {
+        var c = {
+          ver: 'g1',
+          targetSubj: 10,
+          minNights: 5,
+          hypoEnrich: true,
+          seeds: boxSeeds.slice(),
+          work: { total: 5, cursor: 3, open: [] },
+          ROWS: [],
+          SUBJ: [],
+          noctErrors: 0,
+          noctSkipped: {},
+          cgmUnread: {}
+        };
+        Object.keys(o || {}).forEach(function (k) {
+          if (o[k] === undefined) delete c[k];
+          else c[k] = o[k];
+        });
+        return c;
+      }
+      T.eq('C1 · CONTROL · a checkpoint of the same box and the same seeds is resumed', P.resumable(ck(), want), true);
+      T.eq('🔴 C1 · a checkpoint written with the box CLEAR is not resumed by a run with the box SET', P.resumable(ck({ hypoEnrich: false }), want), false);
+      T.eq('🔴 C1 · a checkpoint of OTHER seeds is not resumed, though the count is the same', P.resumable(ck({ seeds: [5, 6, 7, 8, 9] }), want), false);
+      T.eq('C1 · a checkpoint from before the two fields is not resumed: it cannot say which list it holds', P.resumable(ck({ hypoEnrich: undefined, seeds: undefined }), want), false);
+      T.eq('C1 · a seed list that is a prefix of the wanted one is a different list', P.resumable(ck({ seeds: [0, 2, 4, 6] }), want), false);
+      T.eq('C1 · CONTROL · the older preconditions still refuse: no work left', P.resumable(ck({ work: { total: 5, cursor: 5, open: [] } }), want), false);
+      T.eq('C1 · CONTROL · ...and a checkpoint with no refusal count', P.resumable(ck({ noctErrors: undefined }), want), false);
+      T.eq('C1 · no checkpoint is no resume', P.resumable(null, want), false);
+
+      /* C2 — three figure axes gave every night to `Math.max.apply` or `Math.min.apply`. */
+      T.eq('C2 · spanOf with sign 1 is the largest number; a null and a NaN are no candidate', P.spanOf([3, null, 41.5, NaN, -50], 1), 41.5);
+      T.eq('C2 · spanOf with sign -1 is the smallest', P.spanOf([3, null, 41.5, NaN, -50], -1), -50);
+      T.ok('C2 · no number gives -Infinity for the maximum and +Infinity for the minimum, as the old calls did', P.spanOf([], 1) === -Infinity && P.spanOf([], -1) === Infinity);
+      var many = [];
+      for (var i = 0; i < 300000; i++) many.push(row({ night: i, ahi: i % 60, rmssd: 30 + (i % 17), gMean: 90 + (i % 40), gCV: 10 + (i % 9), gluc: i % 5 ? 'flat' : 'hypo' }));
+      P.setState(many, [{ seed: 0, glyc: 'normal', age: 50, nights: many }], 3);
+      var threw = null;
+      try {
+        P.drawScatter('gMean', 'g', null);
+        P.drawDrivers('gMean');
+      } catch (e) {
+        threw = String(e);
+      }
+      T.eq('🔴 C2 · the scatter and the two driver panels draw 300,000 nights (the old argument lists gave RangeError)', threw, null);
+      if (_poolArgLimit()) T.ok('C2 · anti-vacuity · this engine does refuse 300,000 arguments', true);
+      else T.skip('C2 · anti-vacuity · this engine refuses 300,000 arguments', 'it accepts them, so the row above cannot fail here');
+
+      /* C3 — a night with no CGM-CV. `null - mean` is a number, so the night stood in the within arm
+         and in the hypo contrast as a CV of 0. */
+      function analyse(rows) {
+        P.el('gvar').value = 'gCV';
+        P.setState(rows, [{ seed: 0, glyc: 'normal', age: 50, nights: rows }], 3);
+        P.analyze();
+        return P.result();
+      }
+      var cvs = [10, 12, null, 14, null, 17];
+      var rms = [44, 41, 52, 37, 30, 35];
+      var withNull = cvs.map(function (c, i) {
+        return row({ night: i, ahi: 8 + i, rmssd: rms[i], gCV: c });
+      });
+      var measured = withNull.filter(function (r) {
+        return r.gCV != null;
+      });
+      var rAll = analyse(withNull),
+        rMeasured = analyse(measured);
+      T.eq('C3 · anti-vacuity · the four nights with a CV give a within-patient r on 4 nights', rMeasured.coupling.within && rMeasured.coupling.within.n, 4);
+      T.eq('🔴 C3 · two nights with a null CV leave the within arm: it holds the same 4 nights', rAll.coupling.within && rAll.coupling.within.n, 4);
+      T.eq('🔴 C3 · ...and gives the r of those 4 nights, not one with two CVs of 0', rAll.coupling.within && rAll.coupling.within.r, rMeasured.coupling.within && rMeasured.coupling.within.r);
+      T.eq('C3 · ...with a count of the nights that left', rAll.coupling.withinNightsExcluded, 2);
+      T.eq('C3 · CONTROL · nights that all have a CV leave none out', rMeasured.coupling.withinNightsExcluded, 0);
+      var pair = [
+        row({ night: 0, gluc: 'hypo', nHypo: 1, nHypoWin: 1, rmssd: 30, gCV: 20 }),
+        row({ night: 1, gluc: 'hypo', nHypo: 1, nHypoWin: 1, rmssd: 32, gCV: null }),
+        row({ night: 2, gluc: 'flat', nHypo: 0, nHypoWin: 0, rmssd: 40, gCV: 10 }),
+        row({ night: 3, gluc: 'flat', nHypo: 0, nHypoWin: 0, rmssd: 42, gCV: null })
+      ];
+      var h = analyse(pair).hypo;
+      T.eq('🔴 C3 · the CV contrast is hypo 20 minus flat 10 (a null as 0 gave 10 − 5 = 5)', h.medianDeltaCV, 10);
+      T.eq('C3 · ...over one patient, with the two nights that left counted', [h.pairedPatientsCV, h.cvNightsExcluded].join('|'), '1|2');
+      T.eq('C3 · CONTROL · the rMSSD contrast does not read the CV: it keeps all four nights', h.medianDeltaRmssd, 31 - 41);
+      pair[0].gCV = null;
+      var h0 = analyse(pair).hypo;
+      T.eq('🔴 C3 · a hypo arm with NO CV gives no CV contrast for the patient (it was 0 − 5)', [h0.pairedPatientsCV, h0.medianDeltaCV].join('|'), '0|');
+      T.eq('C3 · ...while the patient still pairs on rMSSD', h0.pairedPatients, 1);
+
+      /* C5 — a run with no row has no analysis, so it shows none. */
+      P.setState(measured, [{ seed: 0, glyc: 'normal', age: 50, nights: measured }], 3);
+      P.showRun();
+      var shown = P.result();
+      T.ok(
+        'C5 · CONTROL · a run with rows publishes its result, draws its cards and frees the downloads',
+        shown && P.published() === shown && P.el('headline').innerHTML !== '' && P.el('dlCsv').disabled === false
+      );
+      P.setState([], [], 3);
+      P.showRun();
+      T.eq('🔴 C5 · a run with no row leaves no result object of the run before it', P.result(), null);
+      T.eq('🔴 C5 · ...and none on the page global', P.published(), null);
+      T.eq('C5 · ...no card and no table row', P.el('headline').innerHTML + P.el('tblBody').innerHTML, '');
+      T.eq('C5 · ...and the downloads are closed', P.el('dlCsv').disabled, true);
+
+      /* Tern change 1 — a run that stops with an error shows no result of the run before it. */
+      P.setState(measured, [{ seed: 0, glyc: 'normal', age: 50, nights: measured }], 3);
+      P.showRun();
+      T.ok('C5 · CONTROL · a good run is on the page before the stop', P.result() && P.published() === P.result() && P.el('dlStats').disabled === false);
+      P.runFailed(new Error('made-up stop'));
+      T.eq('🔴 C5 · a run that stops with an error leaves no result object of the run before it', P.result(), null);
+      T.eq('🔴 C5 · ...and none on the page global', P.published(), null);
+      T.eq('🔴 C5 · ...the three downloads are closed', [P.el('dlCsv').disabled, P.el('dlStats').disabled, P.el('dlFig').disabled].join('|'), 'true|true|true');
+      T.eq('C5 · ...no card is left', P.el('headline').innerHTML, '');
+
+      /* Tern change 2 — the left driver panel has no dot for a night with no value. */
+      P.setState(withNull, [{ seed: 0, glyc: 'normal', age: 50, nights: withNull }], 3);
+      var leftPts = P.driverLeft('gCV');
+      T.eq('🔴 C3 · the left driver panel holds the 4 nights with a CV, not all 6', leftPts.length, 4);
+      T.eq(
+        '🔴 C3 · ...and no point with a null y (the axis put it at 0)',
+        leftPts.filter(function (p) {
+          return p.y == null;
+        }).length,
+        0
+      );
+      T.eq('C3 · CONTROL · the mean glucose has a value on all 6 nights, so that panel keeps 6', P.driverLeft('gMean').length, 6);
+      P.drawDrivers('gCV');
+      T.ok(
+        'C3 · the caption gives the left panel its own count beside the count of all nights',
+        /the left over the 4 nights with a glucose value, the right over all 6 nights/.test(P.el('hypoLeg').innerHTML),
+        P.el('hypoLeg').innerHTML.slice(0, 160)
+      );
+
+      /* Tern change 3 — the arm and its two counts give all nights of SUBJ. */
+      var a3 = [0, 1, 2].map(function (i) {
+        return row({ seed: 1, night: i, ahi: 5 + i, rmssd: 40 - i, gCV: i === 0 ? 11 : null });
+      });
+      var b3 = [0, 1, 2, 3].map(function (i) {
+        return row({ seed: 2, night: i, ahi: 9 + i, rmssd: 44 - 2 * i, gCV: 10 + i * i });
+      });
+      P.setState(
+        a3.concat(b3),
+        [
+          { seed: 1, glyc: 'normal', age: 50, nights: a3 },
+          { seed: 2, glyc: 'normal', age: 50, nights: b3 }
+        ],
+        3
+      );
+      P.analyze();
+      var c3 = P.result().coupling;
+      T.eq('C3 · anti-vacuity · the patient with 4 full nights is the within arm', c3.within && c3.within.n, 4);
+      T.eq('C3 · two nights with a null CV go to the first count', c3.withinNightsExcluded, 2);
+      T.eq('🔴 C3 · the one night that patient has left goes to a second count (no count held it)', c3.withinNightsSingle, 1);
+      T.eq('🔴 C3 · the arm and the two counts give all 7 nights', (c3.within ? c3.within.n : 0) + c3.withinNightsExcluded + c3.withinNightsSingle, 7);
+      T.ok('C3 · ...and the second count has its own reason', typeof c3.withinSingleReason === 'string' && c3.withinSingleReason !== c3.withinExcludedReason);
+
+      /* K2/K3/C6 — the two halves that `run` puts round every run. */
+      var hb = P.runBegin();
+      T.ok('K2 · a run starts one heartbeat, holds the lock and disables the run button', P.liveIntervals() === 1 && P.el('run').disabled === true);
+      P.runEnd(hb);
+      T.eq('🔴 K2 · the end of a run stops the heartbeat', P.liveIntervals(), 0);
+      T.eq('🔴 C6 · ...and frees the run button', P.el('run').disabled, false);
     });
 
     group('resp-acc-analysis app · mutation-kill · 7 real survivors of the least-exercised file of the sweep', 'resp-acc-analysis-app · mutation-kill · absence · §∅', function (T) {
