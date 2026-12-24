@@ -130,8 +130,15 @@ export function deviceNight(events) {
   return { present: true, spans: pb.length, totalSec, pct };
 }
 
-/* The 2x2 on PRESENCE. The burden correlation reads only nights where both fire AND the device burden
-   is present; a both-fire night with no burden is named, never scored as a burden of 0. */
+/* The OxyDex burden is the sum of the episode lengths. An episode with no `windowSec` has no known length:
+   it stays out of the sum and is counted, never read as 300 s. With no known length at all it is null. */
+export function oxyBurden(pb) {
+  const known = pb.map((e) => e.meta?.windowSec).filter((v) => typeof v === 'number' && Number.isFinite(v));
+  return { sec: known.length || !pb.length ? known.reduce((t, v) => t + v, 0) : null, noLength: pb.length - known.length };
+}
+
+/* The 2x2 on PRESENCE. The burden correlation reads only nights where both fire AND the two burdens
+   are present; a both-fire night with no burden is named, never scored as a burden of 0. */
 export function pbTable(rows) {
   const t = { a: 0, b: 0, c: 0, d: 0 };
   for (const r of rows) {
@@ -139,7 +146,7 @@ export function pbTable(rows) {
     else r.oxyN > 0 ? t.c++ : t.d++;
   }
   const fire = rows.filter((r) => r.devPresent && r.oxyN > 0);
-  return { ...t, both: fire.filter((r) => r.devSec != null), burdenAbsent: fire.filter((r) => r.devSec == null).map((r) => r.night) };
+  return { ...t, both: fire.filter((r) => r.devSec != null && r.oxySec !== null), burdenAbsent: fire.filter((r) => r.devSec == null || r.oxySec === null).map((r) => r.night) };
 }
 
 if (SELFTEST) {
@@ -149,6 +156,17 @@ if (SELFTEST) {
     if (!ok) bad++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${l}: got ${got}, want ${want} ±${tol}`);
   };
+  const ep = (w) => ({ meta: { windowSec: w } });
+  const eq = (l, got, want) => {
+    const ok = JSON.stringify(got) === JSON.stringify(want);
+    if (!ok) bad++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${l}: got ${JSON.stringify(got)}`);
+  };
+  eq('an episode with no length is out of the sum and counted', oxyBurden([ep(200), ep(null), {}]), { sec: 200, noLength: 2 });
+  eq('no known length gives no burden, not 0 and not 300', oxyBurden([ep(null)]), { sec: null, noLength: 1 });
+  eq('no episode is a burden of 0', oxyBurden([]), { sec: 0, noLength: 0 });
+  const noOxy = pbTable([{ night: 'n1', devPresent: true, oxyN: 1, oxySec: null, devSec: 500 }]);
+  eq('a night with no OxyDex burden leaves the correlation by name', [noOxy.a, noOxy.both.length, noOxy.burdenAbsent], [1, 0, ['n1']]);
   near('kappa perfect agreement', kappa(10, 0, 0, 10), 1, 1e-12);
   near('kappa chance-level', kappa(25, 25, 25, 25), 0, 1e-12);
   // the case this exists for: both raters mostly-yes, high raw agreement, NO real concordance
@@ -401,10 +419,9 @@ for (const night of snap.nights) {
     continue;
   }
   const pb = (j.ganglior_events || []).filter((e) => e.impulse === 'periodic_breathing');
-  // OxyDex PB events are per-WINDOW detections (meta.windowSec), so burden ≈ n * windowSec.
-  const oxySec = pb.reduce((s, e) => s + ((e.meta && e.meta.windowSec) || 300), 0);
+  const { sec: oxySec, noLength: oxyNoLength } = oxyBurden(pb);
   const D = dev.get(night);
-  rows.push({ night, oxyN: pb.length, oxySec, devPresent: D.present, devSpans: D.spans, devSec: D.totalSec, devPct: D.pct });
+  rows.push({ night, oxyN: pb.length, oxySec, oxyNoLength, devPresent: D.present, devSpans: D.spans, devSec: D.totalSec, devPct: D.pct });
 }
 
 const PT = pbTable(rows);
@@ -446,6 +463,8 @@ function printPopulation() {
   if (rl) console.log(rl);
   console.log(`  the read paired ${rows.length} of the ${snap.n} offered under ${DIR}${snap.ok ? '' : ` · ${snap.reason}`}`);
   console.log(`  ${eraCoverageLine(ERA)}`);
+  const noLength = rows.reduce((t, x) => t + x.oxyNoLength, 0);
+  if (noLength) console.log(`  ${noLength} OxyDex episode(s) had no length and are not in the burden`);
   if (dropped.length) console.log(`  it removed ${dropped.length}, by name: ${dropped.slice(0, 8).join(' · ')}${dropped.length > 8 ? ` · … (+${dropped.length - 8})` : ''}`);
 }
 
@@ -499,7 +518,7 @@ console.log(`\n  Cohen's kappa (chance-corrected agreement, n=${rows.length}): $
 console.log(`  OxyDex flags PB on ${a + c}/${rows.length} nights; the device on ${a + b}/${rows.length}.`);
 if (r != null) console.log(`  burden correlation where BOTH fire (n=${both.length}): r = ${r.toFixed(3)}`);
 else console.log(`  burden correlation: n=${both.length} nights where both fire — too few to report`);
-if (PT.burdenAbsent.length) console.log(`  ${PT.burdenAbsent.length} night(s) where both fire carry no device burden and leave the correlation: ${PT.burdenAbsent.join(' · ')}`);
+if (PT.burdenAbsent.length) console.log(`  ${PT.burdenAbsent.length} night(s) where both fire lack a burden on one side and leave the correlation: ${PT.burdenAbsent.join(' · ')}`);
 if (dropped.length) {
   console.log(`\n  the ${dropped.length} offered night(s) this run removed, with the reason each one carries:`);
   for (const line of dropped) console.log(`    ⊘ ${line}`);

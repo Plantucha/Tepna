@@ -47685,6 +47685,24 @@
           epGap.length === 2 && epGap[1].startIdx >= 960 && epGap[1].startIdx <= 1020 && epGap[1].tMs === t0 + (epGap[1].startIdx + 1200) * 1000,
           JSON.stringify(epGap[1])
         );
+        /* The clock goes back 1 h in the middle of 32 min of cycles: a seam, and no episode crosses it. */
+        var epBack = B.detectOscillations(
+          epRows(
+            epSecs.concat(
+              epSecs.map(function (v) {
+                return v + 960 - 3600;
+              })
+            )
+          )
+        ).episodes;
+        T.eq('a clock that steps back 1 h ends the episode: two, not one', epBack.length, 2);
+        T.ok(
+          'and each of the two has a length',
+          epBack.every(function (e) {
+            return e.windowSec > 0;
+          }),
+          JSON.stringify(epBack)
+        );
         var epStill = B.detectOscillations(
           epRows(epSecs).map(function (r) {
             return Object.assign({}, r, { tMs: t0, t: new Date(t0) });

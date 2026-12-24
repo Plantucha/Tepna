@@ -5894,9 +5894,11 @@
     /* A HOLE WITH NO ROWS IS A HOLE. The detector counts places in this series as seconds, so the rows on
        the two sides of a hole read as neighbours, and one episode ran across it. A hole longer than one
        cycle can last holds no cycle: it goes in as absent readings, one more than the longest cycle, and
-       that ends the run. `rowOf` gives the row of each place. */
+       that ends the run. A clock that steps back by more than `O2_SPLIT_BACK_MS` is a seam, and it ends
+       the run in the same way. `rowOf` gives the row of each place. */
     for (si = 0; si < n; si++) {
-      if (si > 0 && _rowTMs(rows[si]) - _rowTMs(rows[si - 1]) > CFG.PB_CYCLE_MAX_SEC * 1000) {
+      var stepMs = si > 0 ? _rowTMs(rows[si]) - _rowTMs(rows[si - 1]) : 0;
+      if (stepMs > CFG.PB_CYCLE_MAX_SEC * 1000 || stepMs < -O2_SPLIT_BACK_MS) {
         for (var hi = 0; hi <= CFG.PB_CYCLE_MAX_SEC; hi++) {
           spo2Series.push(null);
           rowOf.push(-1);
