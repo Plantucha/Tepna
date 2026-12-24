@@ -879,6 +879,7 @@ def test_the_shape_guard_changed_no_answer_for_a_well_formed_night(tmp_path):
     # on origin/main the two sides agree and the entry is inert; it is not a standing exemption from the control.
     changed_on_purpose = {
         "PAT fused": "gets the two Polar devices' ACC + arrival sidecars, as 'PAT' does (owner-ordered audit, 2026-09-28)",
+        "Breathing rate": "gets the ECG and the Verity pulse with their validity files, for the two new legs of the page",
     }
     for k in keys:
         if k in changed_on_purpose and new_out[k] != old_out[k]:
@@ -2330,9 +2331,9 @@ def test_the_mask_leak_click_hands_over_the_ring_the_leak_and_the_clock_and_no_f
     assert "node:'Mask leak', need:'ring SpO₂ with CPAP leak and clock'" in html
 
 
-def test_the_breathing_rate_click_hands_over_the_strap_its_validity_the_flow_and_the_clock(tmp_path):
-    """EXECUTED over the index's own row. The blank spans of the strap travel with it, because a blank that arrives
-    alone reads as a chest at rest. The same click carries no leak file and no file of another device."""
+def test_the_breathing_rate_click_hands_over_three_signals_their_validity_the_flow_and_the_clock(tmp_path):
+    """EXECUTED over the index's own row. The blank spans of each signal travel with it, because a blank that
+    arrives alone reads as a chest at rest or as a heart with no beat. The same click carries no leak file and no file of another device."""
     import json
     import shutil
     import subprocess
@@ -2348,8 +2349,11 @@ def test_the_breathing_rate_click_hands_over_the_strap_its_validity_the_flow_and
     d.mkdir(parents=True)
     (d / "Polar_H10_SN01_20260919220000_ECG.txt").write_text(ROWS)
     root = d.parent
-    for tag in ("ACCRUNS", "ACCSEAMS", "ECGRUNS"):
+    for tag in ("ACCRUNS", "ACCSEAMS", "ECGRUNS", "ECGSEAMS"):
         (d / f"Polar_H10_SN01_20260919220000_{tag}.txt").write_text("# stream\n")
+    for tag in ("PPGRUNS", "PPGSEAMS", "ACCRUNS"):
+        (d / f"Polar_VeritySense_SN03_20260919220000_{tag}.txt").write_text("# stream\n")
+    (d / "Polar_VeritySense_SN03_20260919220000_PPG.txt").write_text(ROWS)
     (d / "Polar_H10_SN01_20260919220000_ACC.txt").write_text(ROWS)
     (d / "Polar_VeritySense_SN03_20260919220000_ACC.txt").write_text(ROWS)
     card = root / "cpap" / "DATALOG" / "20260919"
@@ -2379,9 +2383,15 @@ def test_the_breathing_rate_click_hands_over_the_strap_its_validity_the_flow_and
         "Polar_H10_SN01_20260919220000_ACC.txt",
         "Polar_H10_SN01_20260919220000_ACCRUNS.txt",
         "Polar_H10_SN01_20260919220000_ACCSEAMS.txt",
+        "Polar_H10_SN01_20260919220000_ECG.txt",
+        "Polar_H10_SN01_20260919220000_ECGRUNS.txt",
+        "Polar_H10_SN01_20260919220000_ECGSEAMS.txt",
+        "Polar_VeritySense_SN03_20260919220000_PPG.txt",
+        "Polar_VeritySense_SN03_20260919220000_PPGRUNS.txt",
+        "Polar_VeritySense_SN03_20260919220000_PPGSEAMS.txt",
         "Tepna_CPAPCLOCK.json",
     ]
     assert sorted(os.path.basename(f) for f in whole) == want, whole
     assert sorted(one) == sorted(whole), one
     assert none == []
-    assert "node:'Breathing rate', need:'H10 chest motion with CPAP flow and clock'" in html
+    assert "node:'Breathing rate', need:'H10 chest motion, H10 ECG or Verity pulse with CPAP flow and clock'" in html

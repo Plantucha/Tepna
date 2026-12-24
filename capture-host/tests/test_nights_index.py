@@ -7,6 +7,7 @@ import datetime as _dt
 import json
 import os
 
+import pytest
 
 import nights_index as ni
 
@@ -3434,18 +3435,30 @@ def test_the_mask_leak_column_needs_the_ring_and_both_files_of_the_card(tmp_path
     assert ni.night_entry(root, day)["Mask leak"] is False  # no leak file
 
 
-def test_the_breathing_rate_column_needs_the_strap_and_both_files_of_the_card(tmp_path):
-    """The page puts the chest movement of the H10 beside the flow, so it needs the flow file AND the clock file beside
-    it. The wrist sensor also writes an `_ACC.txt`, and that one does not count."""
+def _breathing_night(tmp_path, *signals):
+    """One night with both files of the card and the named signal files."""
     root = str(tmp_path / "captures")
     day = os.path.join(root, "2026-09-19")
     card = os.path.join(root, "cpap", "DATALOG", "20260919")
-    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ECG.txt"), "Phone timestamp;v\n")
-    _w(os.path.join(day, "Polar_VeritySense_SN03_20260919220000_ACC.txt"), "Phone timestamp;v\n")
+    for name in signals:
+        _w(os.path.join(day, name), "Phone timestamp;v\n")
     _w(os.path.join(card, "20260919_220000_BRP.edf"), "x")
     _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
-    assert ni.night_entry(root, day)["Breathing rate"] is False  # the strap stored no chest movement
-    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_ACC.txt"), "Phone timestamp;v\n")
+    return root, day, card
+
+
+@pytest.mark.parametrize(
+    "signal",
+    [
+        "Polar_H10_SN01_20260919220000_ACC.txt",
+        "Polar_H10_SN01_20260919220000_ECG.txt",
+        "Polar_VeritySense_SN03_20260919220000_PPG.txt",
+    ],
+)
+def test_the_breathing_rate_column_needs_one_body_signal_and_both_files_of_the_card(tmp_path, signal):
+    """The page has one leg for each of the three signals, and each leg answers alone. So one signal is enough, and
+    the flow file AND the clock file beside it stay required."""
+    root, day, card = _breathing_night(tmp_path, signal)
     row = ni.night_entry(root, day)
     assert row["Breathing rate"] is True, row["CPAPDex"]
     assert row["Mask leak"] is False  # the two columns do not answer for each other
@@ -3454,6 +3467,41 @@ def test_the_breathing_rate_column_needs_the_strap_and_both_files_of_the_card(tm
     _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
     os.rename(os.path.join(card, "20260919_220000_BRP.edf"), os.path.join(card, "20260919_220000_PLD.edf"))
     assert ni.night_entry(root, day)["Breathing rate"] is False  # no flow file
+
+
+def test_the_breathing_rate_column_does_not_count_a_signal_that_the_page_cannot_read(tmp_path):
+    """The movement of the wrist sensor and the pulse of the ring have no leg on the page."""
+    root, day, _card = _breathing_night(
+        tmp_path, "Polar_VeritySense_SN03_20260919220000_ACC.txt", "Wellue_O2Ring-S_SN02_20260919220000_PPG.txt"
+    )
+    assert ni.night_entry(root, day)["Breathing rate"] is False
+
+
+def _breathing_rows(tmp_path):
+    """The rows of one night that starts with the ring, with both files of the card."""
+    card = os.path.join(str(tmp_path), "captures", "cpap", "DATALOG", "20261009")
+    _w(os.path.join(card, "20261009_220000_BRP.edf"), "x")
+    _w(os.path.join(card, "Tepna_CPAPCLOCK.json"), "{}")
+    rows = ni.index_nights(str(tmp_path), budget_s=None)
+    assert len(rows) == 1, [r.get("recording_start") for r in rows]
+    return rows[0]
+
+
+def test_the_breathing_rate_column_sees_a_signal_in_the_NEXT_folder(tmp_path):
+    """The strap starts after midnight, so its file is in the folder of the morning. Without the scope of the
+    recording the column reads no signal."""
+    c = os.path.join(str(tmp_path), "captures")
+    _put(c, "2026-10-09", "Wellue_O2Ring-S_SN02_20261009210000_SPO2.csv", ISO_ROWS, "20261010030000")
+    _put(c, "2026-10-10", "Polar_H10_02849638_20261010011500_ACC.txt", ISO_ROWS, "20261010060000")
+    assert _breathing_rows(tmp_path)["Breathing rate"] is True
+
+
+def test_the_breathing_rate_column_does_NOT_count_an_EMPTY_signal_of_the_same_night(tmp_path):
+    """The Verity connected and stored no row. The stamps of the recording leave its empty file out."""
+    c = os.path.join(str(tmp_path), "captures")
+    _put(c, "2026-10-09", "Wellue_O2Ring-S_SN02_20261009210000_SPO2.csv", ISO_ROWS, "20261009233000")
+    _w(os.path.join(c, "2026-10-09", "Polar_VeritySense_A1B2_20261009220000_PPG.txt"), "")
+    assert _breathing_rows(tmp_path)["Breathing rate"] is False
 
 
 # ── two requests, two threads (Dipper U21-2) ────────────────────────────────────────────────────────────

@@ -1675,7 +1675,7 @@ const NIGHT_FUSED = [
   {name:'PAT fused',    sub:'classic beside fused',       node:'PAT fused', view:'pat', needs:['h10','verity','ringppg'], sites:'sites', stitch:'pat_fused'},
   {name:'Event response', sub:'heart rate at each CPAP event', node:'Event response', need:'H10 beats with CPAP events and clock'},
   {name:'Mask leak', sub:'SpO₂ during high leak', node:'Mask leak', need:'ring SpO₂ with CPAP leak and clock'},
-  {name:'Breathing rate', sub:'chest strap vs CPAP flow', node:'Breathing rate', need:'H10 chest motion with CPAP flow and clock'},
+  {name:'Breathing rate', sub:'strap, ECG and pulse vs CPAP flow', node:'Breathing rate', need:'H10 chest motion, H10 ECG or Verity pulse with CPAP flow and clock'},
   /* Last, because it answers a question ABOUT the columns before it: each of them joins two device clocks.
      It names no device in `needs`, because any device that logs its packets is enough. */
   {name:'Clocks',       sub:'did the devices agree',      node:'Clocks', need:'packet arrival log'},
@@ -2258,9 +2258,11 @@ function nightFiles(n, node, rec, dev){
     ...nodeFileList(n,'CPAPDex').filter(f=>/(_EVE\.edf|Tepna_CPAPCLOCK\.json)$/.test(f))], reason: null };
   if(node==='Mask leak') return { files: [...nodeFileList(n,'OxyDex',rec).filter(f=>/Wellue_O2Ring-S_.*_SPO2\.csv$/.test(f)),
     ...nodeFileList(n,'CPAPDex').filter(f=>/(_PLD\.edf|Tepna_CPAPCLOCK\.json)$/.test(f))], reason: null };
-  // the strap's blank spans and clock steps travel with it, because the page must not read a blank as breathing
+  // the blank spans and clock steps of each signal travel with it, because the page must not read a blank as breathing
   if(node==='Breathing rate') return { files: [...nodeFileList(n,'MotionDex',rec).filter(f=>/Polar_H10_.*_ACC\.txt$/.test(f)),
-    ...SIDE(n).filter(f=>/Polar_H10_.*_ACC(RUNS|SEAMS)\.txt$/.test(f)),
+    ...nodeFileList(n,'ECGDex',rec).filter(f=>/Polar_H10_.*_ECG\.txt$/.test(f)),
+    ...nodeFileList(n,'PPGDex',rec).filter(f=>/Polar_VeritySense_.*_PPG\.txt$/.test(f)),
+    ...SIDE(n).filter(f=>/Polar_(H10_.*_(ACC|ECG)|VeritySense_.*_PPG)(RUNS|SEAMS)\.txt$/.test(f)),
     ...nodeFileList(n,'CPAPDex').filter(f=>/(_BRP\.edf|Tepna_CPAPCLOCK\.json)$/.test(f))], reason: null };
   const v = n && n[node];
   if(Array.isArray(v && v.files)){
