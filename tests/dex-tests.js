@@ -90126,7 +90126,9 @@
       var marked = withMark({ cvhrEventsOnCorrected: 70 }),
         plain = withMark({}),
         text = withMark({ cvhrEventsOnCorrected: '70' }),
-        zero = withMark({ cvhrEventsOnCorrected: 0 });
+        zero = withMark({ cvhrEventsOnCorrected: 0 }),
+        markup = withMark({ cvhrEventsOnCorrected: 70, cvhrEvents: '<img src=x>' });
+      T.eq('an event count that is text is absent', markup.aut && markup.aut.cvhrEvents, null);
       T.eq('the mark reaches the corroboration record', marked.aut && marked.aut.cvhrEventsOnCorrected, 70);
       T.eq('a mark of 0 stays a number', zero.aut && zero.aut.cvhrEventsOnCorrected, 0);
       T.ok('an export with no mark adds no key', !!plain.aut && !('cvhrEventsOnCorrected' in plain.aut));
@@ -90134,6 +90136,7 @@
       if (marked.card === null) T.skip('the cross-node card renders', 'CpapRender not reachable');
       else {
         T.ok('the card prints the mark under the index', /not an apnea count · 70 of 96 events mainly on corrected beats/.test(marked.card), marked.card);
+        T.ok('…and a text in the event count never reaches the page', /70 events mainly on corrected beats/.test(markup.card) && markup.card.indexOf('<img') < 0, markup.card);
         T.ok('…and prints nothing for an absent mark or a mark of 0', /not an apnea count/.test(plain.card) && !/corrected beats/.test(plain.card + zero.card));
       }
     });
@@ -139664,6 +139667,10 @@
           noMark = paired({});
         T.ok('the CVHR tile prints the corrected-beat mark', /96 events · 70 mainly on corrected beats/.test(withMark[0]), withMark[0]);
         T.ok('the CVHR row of the full table prints it', /96 cyclic events · 70 mainly on corrected beats/.test(withMark[1]));
+        var hostile = paired({ cvhrEvents: '<img src=x>' });
+        T.ok('a text in the event count reaches neither the tile nor the table as HTML', /CVHR index \(ECG\)/.test(hostile[0]) && hostile.join('').indexOf('<img') < 0, hostile[0]);
+        var badIndex = paired({ cvhrIndex: '<img src=x>' });
+        T.ok('…and a text in the index draws no tile', badIndex.join('').indexOf('<img') < 0 && !/CVHR index \(ECG\)/.test(badIndex[0]), badIndex[0]);
         T.ok('…and neither prints it when the export states none', /96 events/.test(noMark[0]) && /96 cyclic events/.test(noMark[1]) && !/corrected beats/.test(noMark.join('')));
       } else T.skip('the OxyDex fusion section renders', 'oxydex-fusion.js not co-loaded');
       /* OXF-1 (Shrike 320) · the export's stage depth mean divides by the events that carry a depth, a stage

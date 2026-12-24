@@ -134,6 +134,10 @@
     if (block == null) return 'not-in-node-export';
     return block.suppressedReason != null ? block.suppressedReason : 'the block is present and the value is not';
   }
+  /* A count that a file states, or null. The card prints it into HTML, so a text in the field is absent. */
+  function _fileCount(v) {
+    return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
+  }
 
   /* ECGDex export = single node-export object, in either the 2.0 or the 2.1 shape. */
   function normalizeEcg(json) {
@@ -204,12 +208,12 @@
         sdnn: t.sdnn != null ? t.sdnn : _mv(json, 'sdnn'),
         hr: t.hr != null ? t.hr : _mv(json, 'hr'),
         cvhrIndex: ap.cvhrIndex != null ? ap.cvhrIndex : null,
-        cvhrEvents: ap.cvhrEvents != null ? ap.cvhrEvents : null,
+        cvhrEvents: _fileCount(ap.cvhrEvents),
         cvhrReason: _absenceReason(json.apnea, ap.cvhrIndex != null),
         surgesUntimed: surgesUntimed,
         /* How many of those events rest mainly on corrected beats. The key exists only when the export
            states a count, so an absent mark never reads as 0. */
-        ...(typeof ap.cvhrEventsOnCorrected === 'number' && isFinite(ap.cvhrEventsOnCorrected) && ap.cvhrEventsOnCorrected >= 0 ? { cvhrEventsOnCorrected: ap.cvhrEventsOnCorrected } : {}),
+        ...(_fileCount(ap.cvhrEventsOnCorrected) !== null ? { cvhrEventsOnCorrected: ap.cvhrEventsOnCorrected } : {}),
         surgeScreenRan: surgeScreenRan,
         surgeScreenReason: surgeScreenReason,
         /* estAHI / estAHIband / riskCategory are pinned null: ECGDex's `estimatedAHI` + `riskCategory`
