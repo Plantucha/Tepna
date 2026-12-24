@@ -190055,6 +190055,182 @@
       T.eq('🔴 C6 · ...and frees the run button', P.el('run').disabled, false);
     });
 
+    /* Board #23398 T1 to T5 and T7, by Tern #23407. A name the page does not have is null in the hook,
+       so each leg fails by itself on the old page. */
+    var _POOL_HOOK_TR =
+      'try { var __f = function (n) { try { return eval(n); } catch (e) { return null; } };' +
+      ' window.__T = { setState: function (tx, flat) { TX = tx; FLAT = flat; minNights = 6; targetSubj = 45; }, analyze: analyze, detect: detect,' +
+      ' result: function () { return RESULT; }, published: function () { return window.TREATMENT_RESPONSE; },' +
+      " runBegin: __f('runBegin'), runEnd: __f('runEnd'), runFailed: __f('runFailed'), showRun: __f('showRun'), bootFailed: __f('bootFailed')," +
+      " setRun: __f('setRun'), resumable: __f('resumable'), resumePlan: __f('resumePlan'), needBoot: __f('needBoot') }; }" +
+      ' catch (e) { window.__T = { err: String(e) }; }';
+
+    group(
+      'treatment-response-analysis page · the end of a run, an empty run, the resume test, the boot (Grebe T1 T2 T3 T4 T5 T7)',
+      'treatment-response-analysis · pool-realm · absence · §∅',
+      function (T) {
+        var P = _poolPage('treatment-response-analysis.js', _POOL_HOOK_TR);
+        var src = (env.sources && env.sources['treatment-response-analysis.js']) || '';
+        if (!P) {
+          T.skip('treatment-response-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+          return;
+        }
+        T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+        if (P.err) return;
+        function fn(name) {
+          return typeof P[name] === 'function';
+        }
+        function patient(seed, arc) {
+          var odi = [],
+            rmssd = [];
+          for (var k = 0; k < 8; k++) {
+            var treated = arc === 'intervention' && k >= 4;
+            odi.push((treated ? 4 : 22) + ((seed + k * 3) % 4));
+            rmssd.push((treated ? 44 : 30) + ((seed * 2 + k) % 3));
+          }
+          var p = { seed: seed, nNights: 8, arc: arc, cp: arc === 'intervention' ? 4 : null, baseAHI: 24, age: 50, odi: odi, rmssd: rmssd };
+          p.det = P.detect(p);
+          return p;
+        }
+        function cohort() {
+          var tx = [],
+            flat = [];
+          for (var i = 0; i < 6; i++) {
+            tx.push(patient(i, 'intervention'));
+            flat.push(patient(100 + i, 'flat'));
+          }
+          return [tx, flat];
+        }
+        function good() {
+          var c = cohort();
+          P.setState(c[0], c[1]);
+          if (fn('showRun')) P.showRun();
+          else P.analyze();
+          return P.result();
+        }
+        function downloads() {
+          return [P.el('dlCsv').disabled, P.el('dlStats').disabled, P.el('dlFig').disabled].join('|');
+        }
+
+        var base = good();
+        T.ok(
+          'CONTROL · six patients in each arm give a result on the page',
+          !!(base && base.nIntervention === 6 && base.nFlatControl === 6 && P.published() === base && /hcard/.test(P.el('headline').innerHTML))
+        );
+
+        /* T1 — the two halves that `run` puts round every run. */
+        T.ok('🔴 T1 · the page has the start and the end of a run as two functions', fn('runBegin') && fn('runEnd'));
+        if (fn('runBegin') && fn('runEnd')) {
+          var hb = P.runBegin();
+          T.eq('T1 · a run starts ONE heartbeat', P.liveIntervals(), 1);
+          T.ok('T1 · ...holds the lock, and disables the run button', P.stored('txresp_lock') && P.el('run').disabled === true);
+          P.el('cancel').style.display = '';
+          P.runEnd(hb);
+          T.eq('🔴 T1 · the end of a run stops the heartbeat', P.liveIntervals(), 0);
+          T.eq('🔴 T1 · ...gives the lock back', P.stored('txresp_lock'), false);
+          T.eq('🔴 T1 · ...frees the run button', P.el('run').disabled, false);
+          T.eq('T1 · ...and hides the cancel button', P.el('cancel').style.display, 'none');
+        }
+        T.ok(
+          '🔴 T1 · `run` reaches the end of a run through a `finally`',
+          /try \{\s*await runLocked\(resumeCk\);\s*\} catch \(e\) \{\s*runFailed\(e\);\s*\} finally \{\s*runEnd\(hb\);\s*\}/.test(src)
+        );
+        T.ok(
+          '🔴 T1 · one lane with an error stops the other lanes',
+          /\.catch\(function \(e\) \{\s*if \(!laneErr\) laneErr = e;\s*CANCEL = true;/.test(src) && /if \(laneErr\) throw laneErr;/.test(src)
+        );
+        T.ok('🔴 T1 · a run that stops with an error has its own function', fn('runFailed'));
+        if (fn('runFailed')) {
+          good();
+          P.runFailed(new Error('made-up stop'));
+          T.ok('🔴 T1 · the status line names the error', /run stopped by an error: made-up stop/.test(P.el('status').textContent), P.el('status').textContent);
+          T.eq('🔴 T2 · a run that stops with an error leaves no result object of the run before it', P.result(), null);
+          T.eq('🔴 T2 · ...none on the page global', P.published(), null);
+          T.eq('🔴 T2 · ...no card and no table row', P.el('headline').innerHTML + P.el('tblBody').innerHTML, '');
+          T.eq('🔴 T2 · ...and the three downloads are closed', downloads(), 'true|true|true');
+        }
+
+        /* T2 — a run with no scored patient shows no result of the run before it. */
+        T.ok('🔴 T2 · the end of a run shows THIS run through one function', fn('showRun'));
+        if (fn('showRun')) {
+          T.eq('T2 · CONTROL · a run with patients opens the downloads', (good(), downloads()), 'false|false|false');
+          P.setState([], []);
+          P.showRun();
+          T.eq('🔴 T2 · a run with no scored patient leaves no result object', P.result(), null);
+          T.eq('🔴 T2 · ...none on the page global', P.published(), null);
+          T.eq('🔴 T2 · ...no card and no table row', P.el('headline').innerHTML + P.el('tblBody').innerHTML, '');
+          T.eq('T2 · ...and the three downloads are closed', downloads(), 'true|true|true');
+          var c = cohort();
+          P.setState([], c[1]);
+          P.showRun();
+          T.ok('T2 · CONTROL · a run with only the flat arm still has a result', !!(P.result() && P.result().nIntervention === 0 && P.result().nFlatControl === 6));
+        }
+        T.ok('🔴 T2 · a failed worker boot has its own function', fn('bootFailed'));
+        if (fn('bootFailed')) {
+          good();
+          P.bootFailed();
+          T.eq('🔴 T2 · a failed boot says so', P.el('status').textContent, 'worker boot failed');
+          T.eq('🔴 T2 · ...and leaves no result of the run before it', [P.result(), P.published(), P.el('headline').innerHTML, downloads()].join('#'), [null, null, '', 'true|true|true'].join('#'));
+        }
+
+        /* T3 — the result of a cancelled run had no mark. */
+        T.ok('🔴 T3 · the page keeps how the last run ended', fn('setRun'));
+        if (fn('setRun')) {
+          P.setRun(null);
+          var none = good();
+          T.eq('T3 · before a run ends the three fields are null, never false or 0', JSON.stringify([none.cancelled, none.total, none.finished]), '[null,null,null]');
+          P.setRun({ cancelled: true, total: 90, finished: 31 });
+          var part = good();
+          T.eq('🔴 T3 · the result of a cancelled run carries the mark and the two counts', JSON.stringify([part.cancelled, part.total, part.finished]), '[true,90,31]');
+          P.setRun({ cancelled: false, total: 90, finished: 90 });
+          T.eq('T3 · CONTROL · a complete run says so', good().cancelled, false);
+        }
+
+        /* T4 and T5 — one test for a checkpoint, and a reload that fails it starts no new run. */
+        var want = { ver: 'g1', targetSubj: 45, minNights: 6, total: 90 };
+        function ck(o) {
+          var c = { ver: 'g1', targetSubj: 45, minNights: 6, work: { total: 90, cursor: 40, open: [] }, TX: [], FLAT: [], skipped: { tx: {}, flat: {} } };
+          Object.keys(o || {}).forEach(function (k) {
+            if (o[k] === undefined) delete c[k];
+            else c[k] = o[k];
+          });
+          return c;
+        }
+        T.ok('🔴 T5 · the page tests a checkpoint in one function', fn('resumable'));
+        if (fn('resumable')) {
+          T.eq('T5 · CONTROL · a checkpoint of the same run is resumed', P.resumable(ck(), want), true);
+          T.eq('🔴 T5 · a checkpoint with no FLAT array is not resumed', P.resumable(ck({ FLAT: undefined }), want), false);
+          T.eq('T5 · ...and one with no TX array', P.resumable(ck({ TX: undefined }), want), false);
+          T.eq('T5 · CONTROL · the older preconditions still refuse: another patient count', P.resumable(ck({ targetSubj: 60 }), want), false);
+          T.eq('T5 · CONTROL · ...another night floor', P.resumable(ck({ minNights: 7 }), want), false);
+          T.eq('T5 · CONTROL · ...another generator', P.resumable(ck({ ver: 'g0' }), want), false);
+          T.eq('T5 · CONTROL · ...no work left', P.resumable(ck({ work: { total: 90, cursor: 90, open: [] } }), want), false);
+          T.eq('T5 · CONTROL · ...another work total', P.resumable(ck({ work: { total: 88, cursor: 40, open: [] } }), want), false);
+          T.eq('T5 · CONTROL · ...no skip counts, or one arm of them', [P.resumable(ck({ skipped: undefined }), want), P.resumable(ck({ skipped: { tx: {} } }), want)].join('|'), 'false|false');
+          T.eq('T5 · no checkpoint is no resume', P.resumable(null, want), false);
+        }
+        T.ok('🔴 T4 · the page decides what a start does in one function', fn('resumePlan'));
+        if (fn('resumePlan')) {
+          T.eq('T4 · CONTROL · a click on Run with no checkpoint starts a new run', P.resumePlan(undefined, want), 'fresh');
+          T.eq('T4 · CONTROL · a reload with a good checkpoint resumes it', P.resumePlan(ck(), want), 'resume');
+          T.eq('🔴 T4 · a reload with a checkpoint that fails the test starts NO run', P.resumePlan(ck({ skipped: undefined }), want), 'refuse');
+          T.eq('🔴 T4 · ...the same for a checkpoint of another patient count', P.resumePlan(ck({ work: { total: 88, cursor: 40, open: [] } }), want), 'refuse');
+          T.ok(
+            '🔴 T4 · `runLocked` returns on that answer before it clears the checkpoint',
+            /if \(plan === 'refuse'\) \{[^}]*return;\s*\}/.test(src) && src.indexOf("if (plan === 'refuse')") < src.indexOf('await ckptClear();', src.indexOf('async function runLocked'))
+          );
+        }
+
+        /* T7 — a pool with no ready worker must not stop a new boot. */
+        T.ok('🔴 T7 · the page asks each pool if it needs a boot', fn('needBoot'));
+        if (fn('needBoot')) {
+          T.eq('T7 · CONTROL · an empty pool needs a boot', P.needBoot([]), true);
+          T.eq('🔴 T7 · a pool of workers that are not ready needs a boot', P.needBoot([{ ready: false }, { ready: false }]), true);
+          T.eq('T7 · CONTROL · one ready worker is a pool', P.needBoot([{ ready: false }, { ready: true }]), false);
+        }
+      }
+    );
+
     group('resp-acc-analysis app · mutation-kill · 7 real survivors of the least-exercised file of the sweep', 'resp-acc-analysis-app · mutation-kill · absence · §∅', function (T) {
       var app = (env.sources || {})['resp-acc-analysis-app.js'] || '';
       if (!app) {
