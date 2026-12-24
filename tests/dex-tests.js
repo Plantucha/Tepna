@@ -75417,6 +75417,37 @@
       T.eq('the monitor reads no status token that it does not declare', undef.join(' '), '');
     });
 
+    /* Tern on #23116 — the general depth rule draws a tiered element as a flex row. A chart card stacks
+       a title, a caption and a canvas, so the row pushed the canvas past the edge of the card. */
+    group('A chart card with a depth tier keeps the block layout at each depth that shows it', 'ans-design · hrvdex · source-contract', function (T) {
+      var src = env.sources || {};
+      var css = src['ans-design.css'];
+      var page = (env.srcHtml || {})['HRVDex.src.html'];
+      if (typeof css !== 'string' || css.length < 5000 || typeof page !== 'string') {
+        T.skip('ans-design.css + HRVDex.src.html readable', 'ans-design.css is in env.sources and the page is in env.srcHtml');
+        return;
+      }
+      T.ok('the page holds chart cards with a tier, so the rule has a subject', /class="chart-card"[^>]*data-tier=/.test(page));
+      var rules = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g) || [];
+      var blocked = [];
+      rules.forEach(function (r) {
+        var cut = r.indexOf('{');
+        if (!/display:\s*block\s*!important/.test(r.slice(cut))) return;
+        r.slice(0, cut)
+          .split(',')
+          .forEach(function (s) {
+            blocked.push(s.trim().replace(/\s+/g, ' '));
+          });
+      });
+      [
+        ['advanced', 'secondary'],
+        ['research', 'secondary'],
+        ['research', 'research']
+      ].forEach(function (p) {
+        T.ok(p[0] + ' depth · a ' + p[1] + ' chart card is a block', blocked.indexOf('body[data-mode="' + p[0] + '"] .chart-card[data-tier="' + p[1] + '"]') >= 0);
+      });
+    });
+
     group('Entrance guard covers every from-opacity:0 selector ans-design.css animates (BLANK-ON-PRINT-FLEET §3)', 'ans-design · entrance-guard · source-scan · a11y-print', function (T) {
       var src = env.sources || {};
       var css = src['ans-design.css'];
