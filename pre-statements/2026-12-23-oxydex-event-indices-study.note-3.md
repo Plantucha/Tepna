@@ -26,7 +26,7 @@ The second smoke run and the read run on the tool of this note.
 | state of `tools/oxydex-event-study.mjs` | commit | SHA-256 |
 |---|---|---|
 | after PR #8700, named in note 2 | `dead72a16379508b8eee9d2bddd9e589b89369db` | `5f542b65592e4b5eae0809bd180fb9deeeb6f4ad94e327803b9d972767451588` |
-| after the repair of the stage readers, the tool of the second smoke run and of the read | after PR #8749 | `f5a96cbf6975340a4f22300d9fec27fa3142daf0` | `bf0cca50c2d101d98aa6dbc8ce9c59ffdb147509212a7d9c60c11cbb274173ea` |
+| after PR #8749, the repair of the stage readers: the tool of the second smoke run and of the read | `f5a96cbf6975340a4f22300d9fec27fa3142daf0` | `bf0cca50c2d101d98aa6dbc8ce9c59ffdb147509212a7d9c60c11cbb274173ea` |
 
 The repair does not change `tools/ecg-physionet-differential.mjs`. The parser of the read keeps the SHA-256 of note 2, `12e075953c56f82931d7e06dd31b8a3f071333c6b99698014476caebe4e7f512`.
 
