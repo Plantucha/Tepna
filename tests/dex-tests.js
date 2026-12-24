@@ -187832,7 +187832,7 @@
     );
 
     /* Finch · study 3 — the scoring tool of the AF screen study. The stamped pre-statement holds the SHA-256 of
-       the tool, so the tool does not change. Its --selftest holds the known answers of the scoring: this group
+       the tool as it was at the read, and git keeps that version. Its --selftest holds the known answers of the scoring: this group
        runs it, requires exit 0 and requires each named assertion to print as passed. */
     group(
       'Finch · AF screen study — the scoring tool proves its window cut, its gates and its verdict on known answers',
@@ -187861,6 +187861,75 @@
         }
       }
     );
+
+    /* Plover · a header with a gain that `parseHea` refuses. Both tools read a folder of records, and one such
+       header used to stop the whole read with a message that named no record. The made-up folders run each tool
+       from its command line, so the legs pin the call and not only a helper. */
+    group('Plover · an unreadable gain refuses its own record by name, and the study tools read on', 'tools · oracle-beat-statistics · af-screen-rhythm-study · refusal', function (T) {
+      var probe = env.probeToolArgv,
+        fs = env.nodeFs,
+        P = env.nodePath;
+      if (!probe || !fs || !P || !env.nodeOs) {
+        T.skip('the refusal legs', 'Node-lane only (spawns the tools)');
+        return;
+      }
+      var root = fs.mkdtempSync(P.join(env.nodeOs.tmpdir(), 'gain-refusal-'));
+      /* WFDB annotations: code in the top six bits, samples since the last mark in the low ten. */
+      var beats = function (n, seed) {
+        var b = Buffer.alloc(2 * n + 2),
+          s = seed;
+        for (var i = 0; i < n; i++) {
+          s = (s * 1103515245 + 12345) % 2147483648;
+          b.writeUInt16LE((1 << 10) | (95 + 2 * (Math.floor(s / 65536) % 20)), 2 * i);
+        }
+        return b;
+      };
+      var plant = function (dir, id, gain, n, seed) {
+        fs.writeFileSync(P.join(dir, id + '.hea'), id + ' 1 128 60000\n' + id + '.dat 212 ' + gain + ' 12 0 0 0 0 ECG\n');
+        fs.writeFileSync(P.join(dir, id + '.atr'), beats(n, seed));
+        fs.writeFileSync(P.join(dir, id + '.dat'), Buffer.alloc(30));
+      };
+      try {
+        var good = P.join(root, 'good'),
+          mixed = P.join(root, 'mixed'),
+          only = P.join(root, 'only');
+        [good, mixed, only].forEach(function (d) {
+          fs.mkdirSync(d);
+        });
+        [good, mixed].forEach(function (d) {
+          plant(d, 'a1', '200', 600, 11);
+          plant(d, 'c3', '200', 600, 12);
+          plant(d, 'd4', '200', 600, 13);
+        });
+        plant(mixed, 'b2', '6.5x5(0)/mV', 600, 14);
+        plant(only, 'b2', '6.5x5(0)/mV', 0, 14);
+        plant(only, 'c3', '6.5x6(0)/mV', 0, 14);
+
+        var read = function (d) {
+          var r = probe('tools/oracle-beat-statistics.mjs', ['--dir', d, '--json'], { timeoutMs: 60000 });
+          var line = r.out.split('\n').filter(function (l) {
+            return l.charAt(0) === '{';
+          })[0];
+          return { status: r.status, v: line ? JSON.parse(line) : null, out: r.out };
+        };
+        var g = read(good),
+          m = read(mixed);
+        T.ok('control: three readable records pass', g.v && g.v.status === 'PASS' && g.status === 0, g.out.slice(0, 300));
+        T.ok('one unreadable header leaves the other three read', m.v && m.v.population.checked === 3 && m.v.population.eligible === 4, m.out.slice(0, 300));
+        T.ok('…and the verdict is UNKNOWN with exit 1, never PASS', m.v && m.v.status === 'UNKNOWN' && m.status === 1);
+        T.ok('…and the reason names the record and the cause', m.v && /1 record\(s\) refused: b2 \(a gain that the tool cannot read in full\)/.test(m.v.reason), m.v && m.v.reason);
+        var o = read(only);
+        T.ok('a folder with unreadable headers only is NOT_RUN, and names both', o.v && o.v.status === 'NOT_RUN' && /b2 \(.*c3 \(/.test(o.v.reason), o.v && o.v.reason);
+
+        var a = probe('tools/af-screen-rhythm-study.mjs', ['--nsrdb', only, '--smoke', '2'], { timeoutMs: 60000 });
+        T.eq('the AF study reads past an unreadable header and exits 0', a.status, 0);
+        T.ok('…it names the first record', a.out.indexOf('nsrdb/b2: arm P refused: a gain that the tool cannot read in full') >= 0, a.out.slice(0, 400));
+        T.ok('…it goes on to the second record', a.out.indexOf('nsrdb/c3: arm P refused: a gain that the tool cannot read in full') >= 0);
+        T.ok('…and it counts both', a.out.indexOf('refused: 2') >= 0);
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
 
     /* Rook · study 6 (Vrtet) — the scoring core of the motion-vote study. Each night of the self-test is made up.
        This group runs it, requires exit 0 and requires each named assertion to print as passed. */
