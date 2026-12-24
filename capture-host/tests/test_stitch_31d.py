@@ -1363,3 +1363,112 @@ def test_run_verdict_is_not_run_when_each_solid_night_lost_every_file(tmp_path):
     assert v["status"] == "NOT_RUN"
     assert v["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
     assert v["reason"] == "no night with a PASS solid-night verdict gave a data row, so nothing was stitched"
+
+
+# ── one copy on the disk ─────────────────────────────────────────────────────────────────────────────
+
+ECG = "Polar_H10_*_ECG.txt"
+LINK_NIGHTS = ["2026-10-16", "2026-10-17"]
+
+
+def _two_inputs(captures):
+    _hr_nights(captures)
+    for night in LINK_NIGHTS:
+        with open(os.path.join(captures, night, "Polar_H10_X_ECG.txt"), "w", encoding="utf-8") as fh:
+            fh.write(f"Phone timestamp;ecg [uV]\n{night}T23:00:00.000;5\n")
+
+
+def _out(tool, pattern):
+    return os.path.join(tool, pattern.replace("*", "STITCHED"))
+
+
+def test_a_second_tool_links_a_shared_input_and_still_writes_its_own(tmp_path):
+    """HR is shared and ECG is not. ECG comes AFTER the linked input, so a loop that stops at the link
+    leaves it out."""
+    captures, a, b = (str(tmp_path / n) for n in "cab")
+    _two_inputs(captures)
+    made = {}
+    first = stitch_31d.stitch_tool(captures, a, (HR,), LINK_NIGHTS, (), made)
+    second = stitch_31d.stitch_tool(captures, b, (HR, ECG), LINK_NIGHTS, (), made)
+    assert os.path.samefile(_out(a, HR), _out(b, HR))
+    assert second["inputs"][HR] == first["inputs"][HR]
+    assert second == stitch_31d.stitch_tool(captures, str(tmp_path / "alone"), (HR, ECG), LINK_NIGHTS)
+    assert _read(_out(b, HR)) == _read(_out(str(tmp_path / "alone"), HR))
+    assert _read(_out(b, ECG)) == _read(_out(str(tmp_path / "alone"), ECG))
+    assert sorted(os.listdir(b)) == sorted(["STITCH-KEY.json", *(os.path.basename(_out(b, p)) for p in (HR, ECG))])
+    assert {p: v[1] for p, v in made.items()} == {HR: _out(a, HR), ECG: _out(b, ECG)}
+
+
+def test_an_input_that_moved_between_two_tools_is_written_again(tmp_path):
+    captures, a, b = (str(tmp_path / n) for n in "cab")
+    _two_inputs(captures)
+    made = {}
+    stitch_31d.stitch_tool(captures, a, (HR,), LINK_NIGHTS, (), made)
+    with open(os.path.join(captures, "2026-10-17", "Polar_H10_X_HR.txt"), "a", encoding="utf-8") as fh:
+        fh.write("2026-10-17T23:10:10.000;92\n")
+    stitch_31d.stitch_tool(captures, b, (HR,), LINK_NIGHTS, (), made)
+    assert not os.path.samefile(_out(a, HR), _out(b, HR))
+    assert _read(_out(b, HR)).endswith(";92\n") and not _read(_out(a, HR)).endswith(";92\n")
+    assert made[HR][1] == _out(b, HR)  # the newer file is the one that a third tool links
+
+
+def test_a_stored_tool_lends_its_outputs_and_a_second_name_of_one_file_leaves_no_tmp(tmp_path):
+    """The second folder lost its key, and its output is already a link of the first. The rename between
+    two names of one file does nothing, so the temporary name would stay."""
+    captures, a, b = (str(tmp_path / n) for n in "cab")
+    _two_inputs(captures)
+    made = {}
+    stitch_31d.stitch_tool(captures, a, (ECG, HR), LINK_NIGHTS, (), made)
+    first = stitch_31d.stitch_tool(captures, b, (HR,), LINK_NIGHTS, (), made)
+    os.remove(os.path.join(b, "STITCH-KEY.json"))
+    again = {}
+    stored = stitch_31d.stitch_tool(captures, a, (ECG, HR), LINK_NIGHTS, (), again)
+    assert again == {p: (made[p][0], _out(a, p), stored["inputs"][p]) for p in (ECG, HR)}
+    assert stitch_31d.stitch_tool(captures, b, (HR,), LINK_NIGHTS, (), again) == first
+    assert os.path.samefile(_out(a, HR), _out(b, HR))
+    assert sorted(os.listdir(b)) == sorted(["STITCH-KEY.json", os.path.basename(_out(b, HR))])
+
+
+def test_a_disk_without_links_gets_a_second_copy(tmp_path, monkeypatch):
+    captures, a, b = (str(tmp_path / n) for n in "cab")
+    _two_inputs(captures)
+    made = {}
+
+    def refuse(*_a, **_kw):
+        raise PermissionError("no links here")
+
+    monkeypatch.setattr(stitch_31d.os, "link", refuse)
+    first = stitch_31d.stitch_tool(captures, a, (HR,), LINK_NIGHTS, (), made)
+    assert stitch_31d.stitch_tool(captures, b, (HR,), LINK_NIGHTS, (), made) == first
+    assert not os.path.samefile(_out(a, HR), _out(b, HR))
+    assert _read(_out(a, HR)) == _read(_out(b, HR))
+
+
+def test_a_tmp_name_left_on_a_live_output_never_empties_it(tmp_path):
+    """A run died between the link and the rename. The next run writes that input itself, and the file of
+    the other tool must keep its bytes."""
+    captures, a, b = (str(tmp_path / n) for n in "cab")
+    _two_inputs(captures)
+    stitch_31d.stitch_tool(captures, a, (HR,), LINK_NIGHTS)
+    with open(_out(a, HR), "a", encoding="utf-8") as fh:
+        fh.write("mark\n")
+    held = _read(_out(a, HR))
+    os.makedirs(b)
+    os.link(_out(a, HR), _out(b, HR) + ".tmp")
+    stitch_31d.stitch_tool(captures, b, (HR,), LINK_NIGHTS)
+    assert _read(_out(a, HR)) == held
+    assert not _read(_out(b, HR)).endswith("mark\n")
+
+
+def test_the_six_tools_keep_one_copy_of_each_input(tmp_path, monkeypatch):
+    captures, out = str(tmp_path / "c"), str(tmp_path / "s")
+    _two_inputs(captures)
+    monkeypatch.setattr(stitch_31d, "solid_nights", lambda *_a: LINK_NIGHTS)
+    stitch_31d.stitch_31d(captures, out)
+    names: dict = {}
+    for tool, patterns in stitch_31d.TOOLS.items():
+        for pattern in patterns:
+            names.setdefault(pattern, []).append(_out(os.path.join(out, tool), pattern))
+    assert max(len(paths) for paths in names.values()) > 1
+    for paths in names.values():
+        assert len({os.stat(p).st_ino for p in paths}) == 1

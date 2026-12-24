@@ -362,12 +362,32 @@ def _read_header(fh: Any) -> tuple[list[str], str]:
     raise _LostFile("empty")
 
 
+def _discard(path: str) -> None:
+    """Remove `path` when it is there."""
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(path)
+
+
+def _linked(src: str, tmp_path: str, out_path: str) -> bool:
+    """Give the finished file `src` the second name `out_path`. False when the disk gives no link.
+
+    The link goes through `tmp_path` and a rename, so a reader sees the old file or the new one."""
+    try:
+        os.link(src, tmp_path)
+    except OSError:
+        return False
+    os.replace(tmp_path, out_path)
+    _discard(tmp_path)  # a rename between two names of ONE file does nothing and leaves both names
+    return True
+
+
 def stitch_tool(
     captures_dir: str,
     tool_dir: str,
     patterns: tuple[str, ...],
     nights: list[str],
     not_solid: tuple[str, ...] = (),
+    made: "dict[str, tuple[list, str, dict[str, Any]]] | None" = None,
 ) -> dict[str, Any]:
     """Stitch one tool's inputs across `nights` into `tool_dir`.
 
@@ -394,11 +414,20 @@ def stitch_tool(
     2026-10-19 that peak swapped the capture daemon out, and its event loop stalled 15.7, 25.1 and
     25.4 s. Each output is written to a temporary name and renamed when complete, so a reader never
     sees half a file. A file that fails mid-read is cut back to where it started and becomes a gap.
+
+    ONE COPY ON THE DISK. `made` is what the tools before this one hold: `{pattern: (sources, path,
+    manifest entry)}`. An input made from the same sources is linked and not written again, and this
+    call adds its own outputs. Six tools share five inputs: on vigil 2026-12-23 the copies held
+    30 GiB of a 43 GiB tree. No writer edits an output in place, so a link never changes under a reader.
     """
+    made = {} if made is None else made
     os.makedirs(tool_dir, exist_ok=True)
     sources = _sources(captures_dir, patterns, nights, not_solid)
     stored = _stored(tool_dir, sources, patterns)
     if stored is not None:
+        for pattern in patterns:
+            out_path = os.path.join(tool_dir, pattern.replace("*", "STITCHED"))
+            made[pattern] = (sources[pattern], out_path, stored["inputs"][pattern])
         return stored
     key_path = os.path.join(tool_dir, KEY_NAME)
     if os.path.exists(key_path):
@@ -415,6 +444,13 @@ def stitch_tool(
         out_name = pattern.replace("*", "STITCHED")
         out_path = os.path.join(tool_dir, out_name)
         tmp_path = out_path + ".tmp"
+        # A run that died after the link left a second name of a LIVE output here. To open it for
+        # writing would empty the file of the other tool.
+        _discard(tmp_path)
+        twin = made.get(pattern)
+        if twin is not None and twin[0] == sources[pattern] and _linked(twin[1], tmp_path, out_path):
+            manifest["inputs"][pattern] = twin[2]
+            continue
         contributing: list[str] = []
         gaps: list[str] = []
         files: list[dict[str, Any]] = []
@@ -491,6 +527,7 @@ def stitch_tool(
             "lost": lost,
             "mixed_identity": {night: sorted(found_ids) for night, found_ids in ids.items() if len(found_ids) > 1},
         }
+        made[pattern] = (sources[pattern], out_path, manifest["inputs"][pattern])
 
     _write_json(key_path, {"sources": sources, "manifest": manifest})
     return manifest
@@ -527,9 +564,10 @@ def stitch_31d(
     for night in nights:
         sidecars[night] = collect_sidecars(os.path.join(captures_dir, night))
     manifests: dict[str, dict[str, Any]] = {}
+    made: dict[str, tuple[list, str, dict[str, Any]]] = {}
     for tool, patterns in TOOLS.items():
         tool_dir = os.path.join(stitched_dir, tool)
-        manifest = stitch_tool(captures_dir, tool_dir, patterns, nights, not_solid)
+        manifest = stitch_tool(captures_dir, tool_dir, patterns, nights, not_solid, made)
         manifest_path = os.path.join(tool_dir, MANIFEST_NAME)
         _write_json(manifest_path, manifest, indent=2)
         # SIDECARS.json beside MANIFEST.json: per-night clock offsets and
