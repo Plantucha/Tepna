@@ -159,6 +159,18 @@ It is self-describing and never depends on its surrounding wrapper.
   (`p < 0.10` and `|tau| > 0.15`) **and** resolved against `goodDirection`; else `stable`;
   `insufficient` when `n < 4`. At `n = 3` the test cannot pass: the most extreme ordering gives
   `p = 0.30`. At `n = 4` it gives `p = 0.089` (Tern batch 58 IN-6, 2026-12-02).
+- **`trend.mannKendall.tau` is Kendall's tau-a, not tau-b** (board #20305 A2). Each `*-cross.js`
+  engine computes `tau = S / (n(n−1)/2)`, with no correction for ties. Two equal values give a
+  pair of 0 in `S` but stay in the denominator. Thus with ties `|tau|` is smaller than tau-b:
+  three values of 58 and then three of 64 give tau 0.6, where tau-b is 0.77.
+- **The `p` and the gate with ties.** The variance of `S`
+  in the `p` has no tie term either, so `p` is larger than with that term. With ties, both
+  parts of the `|tau| > 0.15` and `p < 0.10` gate are stricter, so a series with many equal
+  values reads `stable` more often. A reader must not compare this `tau` with a tau-b from other
+  software.
+- **A `NaN` reads as a tie.** The comparison `d > 0 ? 1 : d < 0 ? -1 : 0` reads a `NaN` difference as a tie.
+  No path reaches it, because `crossNight` drops each value that is not a finite number before
+  the call, in all eight engines.
 - **An undated order has no trend** (Tern batch 81 C1, 2026-12-03). When `trend.slopeBasis` is not
   `"day"`, at least one point carries no stamp, so the engine read the points in sort order. That
   order is not a measured sequence. `trend.label` is then `insufficient` with
