@@ -185066,6 +185066,16 @@
           T.ok('T1 · a flagged row WITH a finite d_cvi raises the CVI and CSI alert', alertsFor({ d_cvi: 5.6, d_csi: 24, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) >= 0);
           T.ok('T1 · a flagged row with no d_cvi raises none', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) < 0);
           T.ok('CONTROL · an unflagged finite d_cvi raises none', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: false, _date: d0 }).indexOf(cviAlert) < 0);
+          /* The Recovery Index alerts read the line of the DSP, not the size of the index. */
+          var ariLow = 'below your usual day-to-day spread',
+            ariHigh = 'Recovery above baseline';
+          var ari = function (v, line) {
+            return alertsFor({ d_ari: v, d_ari_line: line, _rmssd: 40, _date: d0 });
+          };
+          T.ok('ARI · an index of 0.82 with no line raises no alert', ari(0.82, null).indexOf(ariLow) < 0);
+          T.ok('ARI · an index of 0.82 with the line low raises the alert', ari(0.82, 'low').indexOf(ariLow) >= 0);
+          T.ok('ARI · an index of 1.2 with no line raises no green line', ari(1.2, null).indexOf(ariHigh) < 0);
+          T.ok('ARI · an index of 1.2 with the line high raises the green line', ari(1.2, 'high').indexOf(ariHigh) >= 0);
           H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
           H.run('renderHrvBench(__rec)');
           var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {
