@@ -98300,14 +98300,14 @@
               return a.slice();
             }
           },
-          allNights: { '2026-11-01': n },
+          allNights: { '2026-11-01': n, '2026-11-02': Object.assign({}, n, { date: '2026-11-02' }) },
           _gcWin: 999,
           _gcWindow: 0,
           _gcSmooth: 0,
           _lineChartCache: {}
         };
         var names = Object.keys(deps);
-        var M = new Function(names.join(','), src + '\nreturn { renderAll: renderAll, renderSmartSummary: renderSmartSummary };').apply(
+        var M = new Function(names.join(','), src + '\nreturn { renderAll: renderAll, renderSmartSummary: renderSmartSummary, nightRowInner: nightRowInner };').apply(
           null,
           names.map(function (k) {
             return deps[k];
@@ -98315,7 +98315,11 @@
         );
         M.renderAll();
         var hero = str(sunk.results),
-          card = M.renderSmartSummary(n);
+          card = M.renderSmartSummary(n),
+          row = str(M.nightRowInner(n));
+        var from = hero.indexOf('id="sec-karv"'),
+          mid = hero.indexOf('id="sec-karv-targets"'),
+          to = hero.indexOf('id="sec-trends-advanced"');
         // the tier of the element that holds the text: 'none' = the element has no attribute, 'ABSENT' = no element
         var tier = function (html, re) {
           var m = re.exec(html);
@@ -98331,7 +98335,13 @@
           mafChip: tier(hero, new RegExp('<div (class="readiness-zone-chip [^>]*)>' + disc + 'MAF ≤131')),
           z2Tile: tile('Z2 Window'),
           mafTile: tile('MAF HR'),
-          readinessTile: tile('Readiness')
+          readinessTile: tile('Readiness'),
+          rowTile: tier(row, new RegExp('<div (class="nr-kpi"[^>]*)><div class="nr-kpi-label">' + disc + 'Z2</div>')),
+          rowSpo2: tier(row, new RegExp('<div (class="nr-kpi"[^>]*)><div class="nr-kpi-label">' + disc + 'SpO₂</div>')),
+          chart: tier(hero, /<div (class="chart-wrap" id="sec-karv"[^>]*)>/),
+          targets: tier(hero, /<div (class="chart-wrap" id="sec-karv-targets"[^>]*)>/),
+          chartHtml: from > 0 && mid > from ? hero.slice(from, mid) : '',
+          targetsHtml: mid > 0 && to > mid ? hero.slice(mid, to) : ''
         };
       };
       var moved = function (depth) {
@@ -98346,7 +98356,15 @@
       T.eq('the Zone 2 tile takes the depth of the registry', now.z2Tile, want);
       T.eq('the MAF tile takes the depth of the registry', now.mafTile, wantMaf);
       T.eq('CONTROL · the Readiness tile beside them has no attribute', now.readinessTile, 'none');
+      T.eq('the Z2 tile of a night row takes the depth of the registry', now.rowTile, want);
+      T.eq('CONTROL · the SpO₂ tile of that row has no attribute', now.rowSpo2, 'none');
+      T.eq('the chart of the training targets takes the depth of the registry', now.targets, want);
+      T.eq('one chart holds both targets, so the two entries hold one depth', wantMaf, want);
+      T.ok('ANTI-VACUITY · that chart names both targets', /Zone 2/.test(now.targetsHtml) && /MAF/.test(now.targetsHtml), now.targetsHtml.length + ' chars');
+      T.eq('CONTROL · the Readiness chart stays at the Core depth', now.chart, 'none');
+      T.ok('the Readiness chart names no training target', /Readiness/.test(now.chartHtml) && !/Zone 2|Z2|MAF/.test(now.chartHtml), now.chartHtml.length + ' chars');
       var adv = page(moved('advanced'));
+      T.eq('an Advanced entry moves the row tile and the chart also', [adv.rowTile, adv.targets].join(' '), 'secondary secondary');
       T.eq('an Advanced entry moves the four places to that depth', [adv.z2Chip, adv.mafChip, adv.z2Tile, adv.mafTile].join(' '), 'secondary secondary secondary secondary');
       var basic = page(moved('basic'));
       T.eq('a basic entry shows the four places at each depth', [basic.z2Chip, basic.mafChip, basic.z2Tile, basic.mafTile].join(' '), 'none none none none');

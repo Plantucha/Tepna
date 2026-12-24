@@ -1617,10 +1617,16 @@ function renderAll() {
           return Math.round((n.karv.mafHR / n.karv.hrMax) * 100);
         });
         html += '<div class="chart-wrap" id="sec-karv">';
-        html += chartTitle('Readiness &amp; Zone 2 Target per Night (% HRmax)', 'Recovery Readiness');
+        html += chartTitle('Recovery Readiness per Night (/100)', 'Recovery Readiness');
+        html += lineChart([{ label: 'Readiness', color: C.teal, fill: true, values: kRead }], kDates, { yMin: 0, yMax: 100, dec: 0 });
+        html += '<div class="chart-legend">';
+        html += '<div class="legend-item"><div class="legend-line" style="background:' + C.teal + '"></div>Readiness /100</div>';
+        html += '</div></div>';
+        // The training targets have their own chart, because the registry gives them another depth than Readiness.
+        html += '<div class="chart-wrap" id="sec-karv-targets"' + _oxyTierAttr('z2win') + '>';
+        html += chartTitle('Zone 2 &amp; MAF Target per Night (% HRmax)', 'Z2 Window');
         html += lineChart(
           [
-            { label: 'Readiness', color: C.teal, fill: true, values: kRead },
             { label: 'Z2 Low', color: C.blue, dashed: true, values: kZ2lo },
             { label: 'Z2 High', color: C.blue, values: kZ2hi },
             { label: 'MAF HR', color: C.amber, dashed: true, values: kMAF }
@@ -1629,7 +1635,6 @@ function renderAll() {
           { yMin: 0, yMax: 100, dec: 0 }
         );
         html += '<div class="chart-legend">';
-        html += '<div class="legend-item"><div class="legend-line" style="background:' + C.teal + '"></div>Readiness /100</div>';
         html += '<div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div>Zone 2 window (% HRmax)</div>';
         html += '<div class="legend-item"><div class="legend-line" style="background:' + C.amber + ';border-top:2px dashed ' + C.amber + '"></div>MAF ceiling (% HRmax)</div>';
         html += '</div></div>';
@@ -2716,8 +2721,11 @@ function setGCSmooth(k) {
   renderAll();
 }
 
-function nrKpi(label, val, cls) {
-  return '<div class="nr-kpi"><div class="nr-kpi-label">' + evBadge(label) + label + '</div><div class="nr-kpi-val ' + stsCls(cls) + '">' + val + '</div></div>';
+/* `tierId` as in `ssKPI`. */
+function nrKpi(label, val, cls, tierId) {
+  return (
+    '<div class="nr-kpi"' + (tierId ? _oxyTierAttr(tierId) : '') + '><div class="nr-kpi-label">' + evBadge(label) + label + '</div><div class="nr-kpi-val ' + stsCls(cls) + '">' + val + '</div></div>'
+  );
 }
 /* §∅ · hunt-record R-11 — `nrKpi` and `nrChip` print the VALUE they are handed, and the CLASS
    comes from a comparison against that same value. So a field-level null inside a PRESENT
@@ -2778,7 +2786,7 @@ function nightRowInner(n) {
         return v < 5 ? 'g' : v < 15 ? 'w' : 'r';
       })
     );
-  if (n.karv && n.karv.zones && n.karv.zones.z2) centerHtml += nrKpi('Z2', n.karv.zones.z2.low + '–' + n.karv.zones.z2.high, 'g');
+  if (n.karv && n.karv.zones && n.karv.zones.z2) centerHtml += nrKpi('Z2', n.karv.zones.z2.low + '–' + n.karv.zones.z2.high, 'g', 'z2win');
   else if (n.hrv)
     centerHtml += nrKpi(
       'HR⌊',
