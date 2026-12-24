@@ -575,7 +575,7 @@ def test_build_reads_the_lowest_reading_per_hour_and_the_24h_change(tmp_path):
     out = battery_history.build(str(cap))
     h = out["devices"]["H10-01"]
     assert [p for _, p in h["points"]] == [80, 60]
-    assert h["last"] == 60 and h["d24"] == -20
+    assert h["last"] == 60 and h["d24"] == -40, "60 now, and 100 was the newest reading of that hour"
     assert out["devices"]["RING-01"]["d24"] is None, "less than 24 h of history"
     assert h["points"][0][0] == 1767261600000, "floating tMs of 2026-01-01 10:00"
 
@@ -752,6 +752,28 @@ def test_read_link_skips_a_bad_or_torn_row_and_keeps_reading(tmp_path):
     lows = {}
     battery_history.read_link(str(night / "Tepna_1_LINK.csv"), lows)
     assert lows == {"H10-01": {1767229200000: 50}}
+
+
+def test_the_last_level_is_the_newest_reading_and_not_the_low_of_its_hour(tmp_path):
+    """A charge inside the last hour: 20 % and then 90 %. The low outlived the charge, so the card showed
+    20 % and a fall of 70 % for a full device. The point of the hour stays the low."""
+    cap = tmp_path / "captures"
+    day1 = [_row("2026-01-01T10:05:00.000", "RING-01", 95), _row("2026-01-01T10:40:00.000", "RING-01", 88)]
+    _link(cap / "2026-01-01", "Tepna_1_LINK.csv", day1 + [_row("2026-01-01T10:20:00.000", "RING-01", 60)])
+    # Two files of one hour, and the file that sorts second holds the OLDER rows.
+    _link(cap / "2026-01-02", "Tepna_2_LINK.csv", [_row("2026-01-02T10:50:00.000", "RING-01", 90)])
+    _link(cap / "2026-01-02", "Tepna_3_LINK.csv", [_row("2026-01-02T10:10:00.000", "RING-01", 20)])
+    ring = battery_history.build(str(cap))["devices"]["RING-01"]
+    assert [p for _, p in ring["points"]] == [60, 20], "a point is the low of its hour"
+    assert ring["last"] == 90
+    assert ring["d24"] == 2, "reading against reading: 90 now, 88 the day before"
+
+
+def test_two_rows_of_one_stamp_give_the_row_written_last(tmp_path):
+    cap = tmp_path / "captures"
+    rows = [_row("2026-01-01T10:05:00.000", "RING-01", 40), _row("2026-01-01T10:05:00.000", "RING-01", 41)]
+    _link(cap / "2026-01-01", "Tepna_1_LINK.csv", rows)
+    assert battery_history.build(str(cap))["devices"]["RING-01"]["last"] == 41
 
 
 def test_read_link_replaces_undecodable_bytes_instead_of_raising(tmp_path):

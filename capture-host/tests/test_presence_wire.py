@@ -75,26 +75,27 @@ def _run_loop(scans, addresses=(A,)):
     return dict(capture._PRESENCE)
 
 
-def _run_loop_from_state(scans, addresses, start_mono):
+def _run_loop_from_state(scans, addresses, start_mono, *, scan_s=3.0, rest_s=0.0):
     """Like _run_loop but KEEPS the existing _PRESENCE and starts the monotonic clock at `start_mono`,
-    so a silence window can actually elapse."""
+    so a silence window can actually elapse. The clock moves only while the loop waits: `scan_s` for each
+    scan and `rest_s` for each pause between two scans."""
     calls = {"n": 0}
+    t = {"v": start_mono}
 
     async def _scan(_w):
         calls["n"] += 1
+        t["v"] += scan_s
         r = scans[calls["n"] - 1]
         if isinstance(r, Exception):
             raise r
         return r
 
     async def _sleep(_s):
+        t["v"] += rest_s
         if calls["n"] >= len(scans):
             capture._STOP.set()
 
-    t = {"v": start_mono}
-
     def _mono():
-        t["v"] += 1.0
         return t["v"]
 
     try:
@@ -446,12 +447,12 @@ def _present_at_2():
 
 def test_nine_failed_windows_then_one_empty_window_do_not_make_a_ring_ABSENT():
     """The fold reads the quiet time off the clock. Nine failed windows then one empty window passed
-    the limit on one window of listening. The test clock moves 1 s at each read and a round reads it
-    3 times. The empty window is 113 s after the last sighting; 24 s of that lay between failed
-    windows, so 89 s count."""
+    the limit on one window of listening. The clock starts 83 s after the last sighting and each scan
+    takes 3 s, so the empty window ends 113 s after it. The first failed window has no window before it
+    and adds nothing. The other eight are 24 s not listened, so 89 s count."""
     _present_at_2()
     fails = [RuntimeError("adapter busy")] * 9
-    _run_loop_from_state([*fails, {}], addresses=(A,), start_mono=P.ABSENT_AFTER_S - 3.0)
+    _run_loop_from_state([*fails, {}], addresses=(A,), start_mono=P.ABSENT_AFTER_S - 5.0)
     got = capture._PRESENCE[A]
     assert got.state is S.PRESENT and got.unheard_s == 24.0, got
     assert "silent 89s" in got.reason
@@ -460,7 +461,7 @@ def test_nine_failed_windows_then_one_empty_window_do_not_make_a_ring_ABSENT():
 def test_listened_windows_after_the_failed_ones_still_reach_ABSENT():
     _present_at_2()
     fails = [RuntimeError("adapter busy")] * 9
-    _run_loop_from_state([*fails, {}, {}], addresses=(A,), start_mono=P.ABSENT_AFTER_S - 3.0)
+    _run_loop_from_state([*fails, {}, {}], addresses=(A,), start_mono=P.ABSENT_AFTER_S - 5.0)
     got = capture._PRESENCE[A]
     assert got.state is S.ABSENT and "silent 92s" in got.reason, got
     back = capture.presence_fold(dict(capture._PRESENCE), {A: 200.0}, [A], 200.0)
@@ -482,3 +483,29 @@ def test_a_failed_window_after_a_good_one_counts_from_that_good_window():
 def test_a_failed_window_gives_a_ring_with_no_sighting_no_figure():
     out = _run_loop([RuntimeError("adapter busy"), RuntimeError("adapter busy")])
     assert out[A].state is S.UNKNOWN and out[A].unheard_s == 0.0 and out[A].last_seen is None
+
+
+# ── The pause between two windows is not silence ───────────────────────────────────────────────────
+def test_the_pause_between_two_empty_windows_does_not_make_a_ring_ABSENT():
+    """The radio listens 10 s and rests 50 s. Eight empty windows are 80 s of listening on 480 s of
+    clock, and the ring stays PRESENT. The ninth reaches the 90 s and the ring is ABSENT."""
+    _present_at_2()
+    _run_loop_from_state([{}] * 8, addresses=(A,), start_mono=2.0, scan_s=10.0, rest_s=50.0)
+    got = capture._PRESENCE[A]
+    assert got.state is S.PRESENT and "silent 80s" in got.reason, got
+    assert got.unheard_s == 400.0, "eight pauses of 50 s"
+    _present_at_2()
+    _run_loop_from_state([{}] * 9, addresses=(A,), start_mono=2.0, scan_s=10.0, rest_s=50.0)
+    got = capture._PRESENCE[A]
+    assert got.state is S.ABSENT and "silent 90s" in got.reason, got
+
+
+def test_a_pause_beside_a_failed_window_is_taken_out_one_time():
+    """A failed window counts from the end of the pause before it. Counted from the window before the
+    pause, the 50 s would leave the quiet time two times and a ring that left would read PRESENT."""
+    _present_at_2()
+    err = RuntimeError("adapter busy")
+    _run_loop_from_state([{}, err, {}], addresses=(A,), start_mono=2.0, scan_s=10.0, rest_s=50.0)
+    got = capture._PRESENCE[A]
+    assert got.unheard_s == 160.0, "three pauses of 50 s and one failed window of 10 s"
+    assert "silent 20s" in got.reason, got

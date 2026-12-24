@@ -7,7 +7,7 @@
 # A dropped subscriber or a slow browser never blocks capture: the per-subscriber queue drops oldest.
 
 from __future__ import annotations
-import asyncio, collections, datetime as _dt, logging, math, statistics, time
+import asyncio, collections, datetime as _dt, itertools, logging, math, statistics, time
 from dataclasses import dataclass
 
 log = logging.getLogger("tepna.telemetry")
@@ -1032,6 +1032,19 @@ def note_flat_battery(
     return bool(flat_window_closed(lvl, now - store[name], min_flat_s=min_flat_s))
 
 
+def _dev_stepped(frames) -> bool:
+    """True when the device clock jumped FORWARD between two neighbour frames of the rate window.
+
+    `frames` holds `(arrival_s, n_samples, dev_ns | None)`. Neighbours are compared, not the ends: a
+    backlog that arrives in one burst covers more device time than host time, frame by frame, and it is
+    a good reading. The limit is one whole window more than the host saw between the same two frames.
+    A smaller step cannot be told from samples the device lost, and it leaves the window in 5 s."""
+    return any(
+        d0 is not None and d1 is not None and (d1 - d0) / 1e9 > (t1 - t0) + _RATE_WIN_S
+        for (t0, _, d0), (t1, _, d1) in itertools.pairwise(frames)
+    )
+
+
 def stream_health(
     nominal_fs,
     eff_fs,
@@ -1187,7 +1200,9 @@ class TelemetryBus:
         Falls back to arrival times — with the off-by-one still fixed — for streams that push no device
         stamp (the O2Ring paths), and for a device clock that did not advance: the H10 resets to a 2019
         epoch whenever it leaves the strap (DEVICE-RATE-TRUTH §3), so a non-monotonic pair is a real
-        event, not a theoretical one, and 'refuse this reading' beats a negative rate.
+        event, not a theoretical one, and 'refuse this reading' beats a negative rate. The same holds for
+        a device clock that was SET FORWARD inside the window (`_dev_stepped`): its span is the step, not
+        the time the samples took, and one hour of step read as 0.07 Hz and `weak`.
 
         Returns None — never 0.0 — when there is no interval to measure over. `0.0` is a *measurement*
         of silence and reads downstream as a dead stream; "one frame so far" is not that.
@@ -1205,7 +1220,8 @@ class TelemetryBus:
         if len(w) < 2:
             return None, age, True
         dev0, devN = w[0][2], w[-1][2]
-        span = (devN - dev0) / 1e9 if (dev0 is not None and devN is not None and devN > dev0) else (w[-1][0] - w[0][0])
+        dev_ok = dev0 is not None and devN is not None and devN > dev0 and not _dev_stepped(w)
+        span = (devN - dev0) / 1e9 if dev_ok else (w[-1][0] - w[0][0])
         if span <= 0:
             return None, age, True  # simultaneous arrivals and no usable device stamp
         # frames[1:] — exactly the samples that closed inside (first, last]. The oldest frame's samples

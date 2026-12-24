@@ -18105,7 +18105,8 @@ async def _presence_scan_loop(*, addresses, window_s, scan, sleep=None, mono=Non
             # THE TIME OF A FAILED WINDOW IS NOT SILENCE (board #19406, U24-3). The fold computes the
             # quiet time on the clock, so nine failed windows before one empty window read as 100 s of
             # silence and the ring went ABSENT on 10 s of listening. Each ring with a sighting now
-            # carries the seconds since the window before this one as not listened.
+            # carries the seconds of the failed window as not listened (the pause before it is already
+            # taken out below).
             _t_fail = mono()
             for _a in [a for a in addresses if a in _PRESENCE and _t_prev is not None]:
                 _PRESENCE[_a] = oxy_presence.not_listened(_PRESENCE[_a], _t_fail - _t_prev)
@@ -18147,7 +18148,14 @@ async def _presence_scan_loop(*, addresses, window_s, scan, sleep=None, mono=Non
         # cadence of the NEXT window from it: LOW while every ring is absent, MODERATE once one is seen,
         # RESPONSIVE only while a harvest is expected (a ring that just closed a session). The fixed
         # `sleep(window_s)` this replaced was a 50 % duty cycle around the clock (gap analysis §7).
-        await sleep(_power_scan_pause(seen, window_s, mono()))
+        _t_pause = mono()
+        await sleep(_power_scan_pause(seen, window_s, _t_pause))
+        # THE PAUSE IS NOT SILENCE EITHER. The radio listens 10 s and rests 50 s, so on the bare clock two
+        # empty windows reached the 90 s of ABSENT on 20 s of listening. The measured rest is taken out,
+        # and the quiet time is the seconds a window really listened.
+        _t_prev = mono()
+        for _a, _p in _PRESENCE.items():
+            _PRESENCE[_a] = oxy_presence.not_listened(_p, _t_prev - _t_pause)
 
 
 def _power_scan_pause(seen: dict, window_s: float, now: float) -> float:

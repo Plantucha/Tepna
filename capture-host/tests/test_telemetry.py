@@ -422,6 +422,49 @@ def test_a_device_clock_that_went_BACKWARD_falls_back_instead_of_reporting_a_neg
     assert row["health"] in ("good", "weak"), "…and must not crash the health rollup"
 
 
+def _window(frames):
+    """`_stream_rate` over a window given as `(arrival_s, dev_s | None)` frames, read at the last arrival."""
+    bus = telemetry.TelemetryBus()
+    bus.register("ecg_h10", "ECG", "uV", _NOMINAL, chans=1)
+    bus._win["ecg_h10"] = telemetry.collections.deque(
+        (t, _PER_FRAME, None if d is None else round(d * 1e9)) for t, d in frames
+    )
+    return bus._stream_rate("ecg_h10", frames[-1][0])[0]
+
+
+def test_a_device_clock_set_FORWARD_inside_the_window_falls_back_to_the_arrivals():
+    """One hour of step read as 0.07 Hz and `weak` until the step left the window. The arrivals say
+    73 samples in 0.5 s for each frame, and that is the rate the card shows."""
+    hour = 3600.0
+    rate = _window([(100.0, 10.0), (100.5, 10.5), (101.0, 11.0 + hour), (101.5, 11.5 + hour)])
+    assert rate == _PER_FRAME * 3 / 1.5
+    # The step is found at the first pair and at the last pair of the window too.
+    assert _window([(100.0, 10.0), (100.5, 10.5 + hour), (101.0, 11.0 + hour)]) == _PER_FRAME * 2 / 1.0
+    assert _window([(100.0, 10.0), (100.5, 10.5), (101.0, 11.0 + hour)]) == _PER_FRAME * 2 / 1.0
+
+
+def test_the_step_limit_is_one_window_more_than_the_host_saw():
+    """At the limit the device clock still governs; past it the arrivals do."""
+    at = _window([(100.0, 10.0), (100.5, 15.5)])  # 5.5 s of device time on 0.5 s of host time
+    assert at == _PER_FRAME / 5.5
+    past = _window([(100.0, 10.0), (100.5, 15.75)])
+    assert past == _PER_FRAME / 0.5
+
+
+def test_a_backlog_in_one_burst_is_no_step():
+    """Twenty frames of 0.56 s arrive within 0.2 s: 10.7 s of device time in all, 0.56 s for each pair.
+    The device clock is right here, and the arrivals would report thousands of Hz."""
+    per = _PER_FRAME / _NOMINAL
+    rate = _window([(100.0 + i * 0.01, 10.0 + i * per) for i in range(20)])
+    assert abs(rate - _NOMINAL) < 1e-3
+
+
+def test_a_frame_with_no_device_stamp_does_not_hide_or_make_a_step():
+    per = _PER_FRAME / _NOMINAL
+    ok = _window([(100.0, 10.0), (100.0 + per, None), (100.0 + 2 * per, 10.0 + 2 * per)])
+    assert abs(ok - _NOMINAL) < 1e-3
+
+
 def test_the_window_ages_out_to_None_rather_than_to_a_measured_zero():
     """Everything older than the window is pruned. The old code returned 0.0 here — a stream that has
     gone quiet is caught by `age_s` (→ stall), so 0.0 added nothing and claimed a measurement."""
