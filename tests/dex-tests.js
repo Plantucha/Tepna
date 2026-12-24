@@ -114439,6 +114439,87 @@
       }
     });
 
+    /* ── ∅ A MINUTE WITH NO ACCELEROMETER SAMPLE HAS NO CADENCE ───── */
+    group('∅ ECGDex — a minute with no accelerometer sample has no cadence, and it is not sitting still', 'ecgdex-dsp · ecgdex-app · absence · regression', function (T) {
+      var D = env.ECGDSP || env.EcgDsp;
+      if (!D || typeof D.accExtras !== 'function' || typeof D.classifyMode !== 'function') {
+        T.skip('ECGDSP.accExtras + classifyMode available', 'not loaded');
+        return;
+      }
+      var FS = 10,
+        T0 = Date.UTC(2026, 11, 24, 22, 0, 0);
+      /* 35 min of walking at 108 steps/min, then a still wearer; the rows of `holes` (minutes) are absent */
+      var walk = function (min, holes) {
+        var acc = [];
+        for (var i = 0; i < min * 60 * FS; i++) {
+          var t = i / FS,
+            m = t / 60;
+          if (
+            holes.some(function (h) {
+              return m >= h[0] && m < h[1];
+            })
+          )
+            continue;
+          acc.push({ tsMs: T0 + t * 1000, x: 0, y: 20, z: 1000 + (m < 35 ? 180 * Math.sin(2 * Math.PI * 1.8 * t) : 0) });
+        }
+        var ex = D.accExtras(acc, FS, T0, min * 60, [], []);
+        return { g: ex.gait, mode: D.classifyMode(min * 60, T0, ex) };
+      };
+      var whole = walk(50, []),
+        hole = walk(130, [[50, 128]]),
+        part = walk(50, [
+          [10.25, 10.5],
+          [20.25, 21],
+          [30, 30.5]
+        ]);
+      var row = function (r, m) {
+        return JSON.stringify(
+          r.g.cadEpochs.filter(function (c) {
+            return c.tMin === m;
+          })[0]
+        );
+      };
+      var share = function (r) {
+        return r.g.zonePct
+          .map(function (z) {
+            return z.pct;
+          })
+          .join(' ');
+      };
+      T.eq('ANTI-VACUITY · the hole file spans 130 min', hole.g.cadEpochs.length, 130);
+      T.eq('a minute inside the hole is null, with its cause', row(hole, 90), '{"tMin":90,"cadence":null,"reason":"no-accelerometer-samples","coveredSec":0}');
+      T.eq('CONTROL · a still minute with all its samples is a measured 0', row(hole, 45), '{"tMin":45,"cadence":0}');
+      T.eq('the zone shares are those of the 52 minutes with samples', share(hole), '33 0 0 67 0');
+      T.eq('…and the counts agree', JSON.stringify(hole.g.zonePct.map((z) => z.epochs)), '[17,0,0,35,0]');
+      T.eq('the present share reads those minutes only (was 27)', hole.mode.activity.cadencePresentPct, 67);
+      T.eq('…so a walk before a long hole is ambulatory, not a night', hole.mode.mode, 'ambulatory');
+      T.eq('a minute with 45 of its 60 s gives the rate over those seconds', JSON.parse(row(part, 10)).coveredSec, 45);
+      T.ok('…near 108 per minute, not three quarters of it', Math.abs(JSON.parse(row(part, 10)).cadence - 108) <= 5, row(part, 10));
+      T.eq('a minute with 15 of its 60 s is null', row(part, 20), '{"tMin":20,"cadence":null,"reason":"no-accelerometer-samples","coveredSec":15}');
+      T.eq('a minute with one half of its samples keeps its value', JSON.parse(row(part, 30)).coveredSec + ' ' + (JSON.parse(row(part, 30)).cadence !== null), '30 true');
+      T.ok(
+        'CONTROL · a stream with no hole has no new field',
+        whole.g.cadEpochs.every(function (c) {
+          return Object.keys(c).join() === 'tMin,cadence';
+        })
+      );
+      T.eq('CONTROL · …and its shares are over all 50 minutes', share(whole), '30 0 0 70 0');
+      /* steps and no minute with a cadence: each share is absent, never 0 */
+      var bare = [];
+      for (var i = 0; i < 6; i++) for (var k = 0; k < 20 * FS; k++) bare.push({ tsMs: T0 + (i * 60 + k / FS) * 1000, x: 0, y: 20, z: 1000 + 180 * Math.sin((2 * Math.PI * 1.8 * k) / FS) });
+      for (var q = 0; q < 2; q++) bare.push({ tsMs: T0 + 359800 + q * 100, x: 0, y: 20, z: 1000 });
+      var bx = D.accExtras(bare, FS, T0, 360, [], []),
+        bm = D.classifyMode(360, T0, bx);
+      T.ok('ANTI-VACUITY · that record holds counted steps', bx.gait.walking === true, String(bx.gait.totalSteps));
+      T.eq('with no minute measured, no zone has a share', JSON.stringify(bx.gait.zonePct.map((z) => z.pct)), '[null,null,null,null,null]');
+      T.eq('…and the brisk and present shares are absent', JSON.stringify([bm.activity.briskPct, bm.activity.cadencePresentPct]), '[null,null]');
+      var app = (env.sources || {})['ecgdex-app.js'] || '';
+      if (app) {
+        T.ok('the card counts the minutes with no value', /no value in \$\{cadHole\} min/.test(app));
+        T.ok('…and prints a dash for an absent share', /z\.pct == null \? '—' : z\.pct \+ '%'/.test(app));
+      } else T.skip('the card source was read', 'ecgdex-app.js is not readable in this lane');
+    });
+
     group('§∅ the trio HR walk refuses an RR interval that touches a blanking run', 'ecgdex-dsp · sensor-trio · §∅ · source-scan · regression', function (T) {
       var E = env.ECGDSP || env.EcgDsp;
       if (!E) {

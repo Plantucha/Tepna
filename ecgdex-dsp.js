@@ -4552,10 +4552,16 @@
     const gait = accEx && accEx.gait;
     if (gait && gait.walking) {
       steps = gait.totalSteps != null && isFinite(gait.totalSteps) ? gait.totalSteps : null;
-      if (gait.zonePct) briskPct = gait.zonePct.filter((z) => z.zone === 'Brisk walk' || z.zone === 'Vigorous').reduce((s, z) => s + (z.pct || 0), 0);
+      /* ∅ Both shares are over the minutes with a cadence. A record with none has no share: `_gait`
+         gives each zone a null `pct`, and the present share is null too. */
+      if (gait.zonePct) {
+        const brisk = gait.zonePct.filter((z) => z.zone === 'Brisk walk' || z.zone === 'Vigorous');
+        briskPct = brisk.some((z) => z.pct === null) ? null : brisk.reduce((s, z) => s + (z.pct || 0), 0);
+      }
       if (gait.cadEpochs && gait.cadEpochs.length) {
-        const act = gait.cadEpochs.filter((c) => c.cadence >= 20).length; // ≥20 steps/min epoch = ambulatory
-        cadencePresentPct = Math.round((act / gait.cadEpochs.length) * 100);
+        const seen = gait.cadEpochs.filter((c) => c.cadence !== null),
+          act = seen.filter((c) => c.cadence >= 20).length; // ≥20 steps/min epoch = ambulatory
+        cadencePresentPct = seen.length ? Math.round((act / seen.length) * 100) : null;
       }
     }
     const cons = accEx && accEx.consensus;
@@ -7577,6 +7583,11 @@
     const totalSteps = boutObjs.reduce((s, b) => s + b.steps, 0);
     const epLen = Math.round(60 * fs),
       cadEp = [];
+    /* ∅ A MINUTE WITH NO SAMPLE HAS NO CADENCE. The rows of a hole hold no peak, so the count read 0
+       there: a wearer who sat still. That 0 also entered the zone shares and `cadencePresentPct`, which
+       decides if the record is ambulatory. A minute with less than half of its samples is null
+       with its cause. A minute with a smaller hole gives the steps per minute over the seconds it has,
+       and `coveredSec` states them. `pn` is the running count of samples present. */
     for (let e = 0; (e + 1) * epLen <= N; e++) {
       const s0 = e * epLen,
         s1 = (e + 1) * epLen;
@@ -7584,7 +7595,11 @@
       for (const p of peaks) {
         if (p >= s0 && p < s1) c++;
       }
-      cadEp.push({ tMin: +((e * 60 - off) / 60).toFixed(2), cadence: c });
+      const tMin = +((e * 60 - off) / 60).toFixed(2),
+        have = pn[s1] - pn[s0];
+      if (have === epLen) cadEp.push({ tMin, cadence: c });
+      else if (have * 2 < epLen) cadEp.push({ tMin, cadence: null, reason: 'no-accelerometer-samples', coveredSec: +(have / fs).toFixed(0) });
+      else cadEp.push({ tMin, cadence: Math.round((c * epLen) / have), coveredSec: +(have / fs).toFixed(0) });
     }
     /** @type {[string,number,number,string][]} */
     const zoneDef = [
@@ -7596,7 +7611,8 @@
     ];
     const zones = {};
     zoneDef.forEach((z) => (zones[z[0]] = 0));
-    cadEp.forEach((c) => {
+    const cadSeen = cadEp.filter((c) => c.cadence != null); // `null >= 0` is true, so a null would be Sedentary
+    cadSeen.forEach((c) => {
       for (const z of zoneDef) {
         if (c.cadence >= z[1] && c.cadence < z[2]) {
           zones[z[0]]++;
@@ -7604,8 +7620,8 @@
         }
       }
     });
-    const totalEp = cadEp.length || 1,
-      zonePct = zoneDef.map((z) => ({ zone: z[0], col: z[3], pct: Math.round((zones[z[0]] / totalEp) * 100), epochs: zones[z[0]] }));
+    // a record with no measured minute has no share, never a share of 0
+    const zonePct = zoneDef.map((z) => ({ zone: z[0], col: z[3], pct: cadSeen.length ? Math.round((zones[z[0]] / cadSeen.length) * 100) : null, epochs: zones[z[0]] }));
     return { totalSteps, walking: totalSteps >= 50, accFs: fs, bouts: boutObjs, cadEpochs: cadEp, zonePct };
   }
   // Orchestrator — returns the four feature payloads (or null if no usable ACC).

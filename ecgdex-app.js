@@ -2081,10 +2081,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       .filter((z) => z.pct > 0)
       .map((z) => `<div class="acc-zone-seg" style="width:${z.pct}%;background:${_zoneColor(z.col)}" title="${z.zone} ${z.pct}%">${z.pct >= 10 ? z.pct + '%' : ''}</div>`)
       .join('')}</div>
-    <div class="acc-zone-legend">${g.zonePct.map((z) => `<span><i style="background:${_zoneColor(z.col)}"></i>${z.zone} ${z.pct}%</span>`).join('')}</div>`;
+    <div class="acc-zone-legend">${g.zonePct.map((z) => `<span><i style="background:${_zoneColor(z.col)}"></i>${z.zone} ${z.pct == null ? '—' : z.pct + '%'}</span>`).join('')}</div>`;
+    const cadHole = g.cadEpochs.filter((c) => c.cadence == null).length;
     const cad =
       g.cadEpochs.length >= 3
-        ? `<div class="mini-h" style="margin-top:14px">Cadence <span class="mini-sub">steps / min · per 60-s epoch</span></div>${UI.lineChart(
+        ? `<div class="mini-h" style="margin-top:14px">Cadence <span class="mini-sub">steps / min · per 60-s epoch${cadHole ? ` · no value in ${cadHole} min, where the accelerometer has too few samples` : ''}</span></div>${UI.lineChart(
             g.cadEpochs.map((c) => ({ x: c.tMin, y: c.cadence })),
             UI.COLORS.amber,
             { W: 600, H: 120, ymn: 0, xfmt: (x) => (ex.durMin > 90 ? (x / 60).toFixed(1) + 'h' : x.toFixed(0) + 'm') }
