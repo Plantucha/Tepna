@@ -459,6 +459,26 @@ The judge never implemented §3.3's second clause, so any end other than `doff` 
   to FAIL: the sibling clause gave its H10 a worn interval, and inside it the judge found a `daemon:not-worn`
   drop. The old judge never examined that interval, so the FAIL is a defect that was there all along.
 
+**A9 · Three rules changed after nights had a verdict** (2026-12-24, Heron; Tern ruled FIX in board #23726).
+Section 3 asks for a dated line with the reason for each change. No bar of §3.4 moves.
+- **J1, the reset of the RTC.** `rtc_band` now FAILS on a `reset-suspect` row inside the night. The band read
+  the word `reset`, and no writer ever wrote that word. A lost clock therefore passed the band.
+- **K1, worn minutes with no witness.** `loss_audit` now gives the worn minutes that no recorded evidence covers,
+  and the highest fraction that these minutes permit. A night at or below the 2 % limit is UNKNOWN when that
+  highest fraction is above the limit. It was a PASS, although the audit had no evidence for those minutes.
+- **P3, the count of consecutive nights.** A calendar day with no verdict now ends the run. The old count went
+  across an absent night, so two nights with a gap between them counted as consecutive.
+
+Four more changes repair the judge under the rules that §3 already had:
+- **J2.** `unrecorded_shift` divides a night at each strong anchor. It then reports the strongest shift that is
+  not a PASS. One large shift no longer hides a second one.
+- **J3.** The audit window ends at the end of the night plus the time in which a cause can arrive. A late cause
+  is no longer lost.
+- **J4.** A file boundary with no judgement, inside the worn interval, gives UNKNOWN with the reason
+  `clock-log-unreadable`. The judge said nothing about it before.
+- **K2.** The cause in the verdict comes from the device with the most worn minutes lost, and only from its worn
+  loss.
+
 ## 4 · Assignments (issued 2026-09-23 ~19:30)
 
 | bird | lane | first unit |

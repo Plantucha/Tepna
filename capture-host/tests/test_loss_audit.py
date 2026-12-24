@@ -519,13 +519,13 @@ def test_read_journal_takes_a_name_or_every_key_and_ignores_an_empty_one():
 # below names the survivors it kills.
 
 
-def test_the_journal_window_is_the_night_minus_6h_to_plus_30h_and_a_trailing_slash_is_the_same_night(tmp_path):
-    # kills: the rstrip("/") mutants, the ±6 h / +30 h window mutants, the undated-night midnight mutants
+def test_the_journal_window_is_the_night_minus_6h_to_the_band_end_and_a_trailing_slash_is_the_same_night(tmp_path):
+    # kills: the rstrip("/") mutants, the ±6 h / band-end window mutants, the undated-night midnight mutants
     d = _night(tmp_path)
     seen = []
     a = loss_audit.audit_night(d + "/", DEV, journal=lambda keys, since, until: seen.append((since, until)) or [])
     assert a["night"] == "2026-09-20"
-    assert seen == [(dt.datetime(2026, 9, 19, 18, 0), dt.datetime(2026, 9, 21, 6, 0))]
+    assert seen == [(dt.datetime(2026, 9, 19, 18, 0), dt.datetime(2026, 9, 21, 10, 0, 3))]
     odd = tmp_path / "captures" / "not-a-date"
     odd.mkdir()
     _stream(str(odd / "Polar_H10_0284_20260920220000_ECG.txt"), ())
@@ -3472,7 +3472,7 @@ def test_the_audit_record_and_the_night_verdict_both_carry_the_journal_shape(tmp
     a = loss_audit.audit_night(
         d, DEV, journal=lambda *_a, **_k: [], clock_events=lambda *_a, **_k: [], journal_shape_of=_spy
     )
-    assert seen["window"] == (dt.datetime(2026, 9, 19, 18, 0), dt.datetime(2026, 9, 21, 6, 0)), seen
+    assert seen["window"] == (dt.datetime(2026, 9, 19, 18, 0), dt.datetime(2026, 9, 21, 10, 0, 3)), seen
     assert a["journal_shape"] == shape, "the record beside the night must carry it — it is written every night"
     v = loss_audit.night_verdict(a, night_dir=d, commit="deadbeef")
     js_validate(v)
@@ -6149,3 +6149,97 @@ def test_a_column_that_only_BEGINS_with_the_named_column_is_not_worn_evidence(tm
     hr = tmp_path / "captures" / "2026-09-20" / "Polar_H10_0284_20260920220000_HR.txt"
     hr.write_text("Phone timestamp;HR [bpm]X\n1;80\n")
     assert loss_audit._has_worn_evidence(d, "H10") is None
+
+
+# ── the minutes that no witness judged, and the device that the reason names (Tern #23726, read 28) ─────
+
+
+def _unseen_audit(lost, unseen, seam=0.0, span=1000.0):
+    a = _audit({"Ring": (span, lost, True), "Polar H10": (0.0, 0.0, False)})
+    a["devices"]["Ring"].update(worn_unwitnessed_min=unseen, worn_unwitnessed_seam_min=seam)
+    return a
+
+
+def test_UNWITNESSED_minutes_that_could_pass_the_bar_make_the_night_UNKNOWN():
+    """4 min lost of 1000 is a PASS. 20 more that no witness judged could make it 2.4 %, so nobody knows."""
+    o = loss_audit.night_verdict(_unseen_audit(4.0, 20.0), night_dir="/n")
+    assert o["status"] == "UNKNOWN", o
+    assert o["reason"] == (
+        "gap minutes that no witness could judge decide this night — Ring 20.0 min; "
+        "the worn loss is 0.4% without them and 2.4% with them (bar 1.0%)"
+    ), o["reason"]
+    assert o["result"]["worn_unwitnessed_min"] == {"Ring": 20.0}
+    assert o["result"]["worn_but_not_recorded_fraction"] == 0.004
+    assert o["result"]["worn_but_not_recorded_fraction_at_most"] == 0.024
+    assert o["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert o["criterion"] == loss_audit.CRITERION and o["evidence"][0] == loss_audit.TOOL
+    assert o["gate"] == loss_audit.GATE and o["producedBy"]["tool"] == loss_audit.TOOL
+
+
+def test_UNWITNESSED_minutes_that_cannot_move_the_status_leave_it_and_are_named():
+    """ONE CASE ONLY is UNKNOWN. At the bar with them is still a PASS, and over it without them is a FAIL."""
+    under = loss_audit.night_verdict(_unseen_audit(4.0, 6.0), night_dir="/n")
+    assert under["status"] == "PASS" and under["reason"] is None, under
+    assert under["result"]["worn_unwitnessed_min"] == {"Ring": 6.0}
+    assert under["result"]["worn_but_not_recorded_fraction_at_most"] == 0.01
+    over = loss_audit.night_verdict(_unseen_audit(30.0, 20.0), night_dir="/n")
+    assert over["status"] == "FAIL" and over["result"]["worn_unwitnessed_min"] == {"Ring": 20.0}, over
+
+
+def test_the_UNWITNESSED_minutes_between_two_files_join_the_span_as_well():
+    """They are in no file's extent. 11 min of 1000 is over the bar and 11 of 1100 is on it."""
+    assert loss_audit.night_verdict(_unseen_audit(0.0, 11.0), night_dir="/n")["status"] == "UNKNOWN"
+    o = loss_audit.night_verdict(_unseen_audit(0.0, 11.0, seam=100.0), night_dir="/n")
+    assert o["status"] == "PASS" and o["result"]["worn_but_not_recorded_fraction_at_most"] == 0.01, o
+
+
+def test_an_audit_from_before_the_UNWITNESSED_key_keeps_its_status():
+    o = loss_audit.night_verdict(_audit({"Ring": (1000.0, 4.0, True)}), night_dir="/n")
+    assert o["status"] == "PASS" and o["result"]["worn_unwitnessed_min"] == {}, o
+    assert o["result"]["worn_but_not_recorded_fraction_at_most"] == 0.004
+
+
+def test_a_night_with_no_fraction_states_no_upper_limit_for_it():
+    a = _audit({"Ring": (0.0, 0.0, True)})
+    a["devices"]["Gone"] = {"file": None, "night_absent": True}
+    o = loss_audit.night_verdict(a, night_dir="/n")
+    assert o["status"] == "UNKNOWN" and o["result"]["worn_but_not_recorded_fraction_at_most"] is None, o
+
+
+def test_a_FAIL_names_the_device_and_the_cause_of_the_WORN_loss():
+    """A device on its charger lost more minutes, and none of them are in the fraction that failed."""
+    a = _audit({"Verity": (400.0, 1.0, True), "Polar H10": (400.0, 20.0, True)})
+    a["devices"]["Verity"].update(lost_min=300.0, by_cause={"daemon:not-worn drop": 299.0})
+    a["devices"]["Polar H10"].update(
+        lost_min=90.0,
+        by_cause={"unattributed": 70.0, "link:disconnected": 20.0},
+        worn_by_cause={"link:disconnected": 20.0},
+    )
+    o = loss_audit.night_verdict(a, night_dir="/n")
+    assert o["status"] == "FAIL"
+    assert o["reason"].endswith("worst Polar H10: 20.0 min, top cause link:disconnected"), o["reason"]
+    del a["devices"]["Polar H10"]["worn_by_cause"]  # an audit from before the key has only the causes of all gaps
+    assert loss_audit.night_verdict(a, night_dir="/n")["reason"].endswith("20.0 min, top cause unattributed")
+
+
+def test_the_audit_counts_the_UNWITNESSED_minutes_INSIDE_the_wear_only(tmp_path, monkeypatch):
+    """The night has a 30 s gap that no witness judged. The part of it inside the wear is what the bar needs."""
+    d = _ring_stall_night(tmp_path, witness="absent", stall_at=100, stall_s=29)
+    t0 = dt.datetime(2026, 9, 22, 22, 39, 24)
+
+    def dev(end_s, worn=True):
+        end = {"at": (t0 + dt.timedelta(seconds=end_s)).isoformat()}
+        monkeypatch.setattr(loss_audit, "wear_ends", lambda *_a: {"worn_end": end, "ends": []})
+        monkeypatch.setattr(loss_audit, "_has_worn_evidence", lambda *_a: worn)
+        return loss_audit.audit_night(d, RING_DEV, journal=lambda *a: [])["devices"]["Ring"]
+
+    whole = dev(299)
+    assert (whole["unwitnessed_min"], whole["worn_unwitnessed_min"], whole["worn_unwitnessed_seam_min"]) == (
+        0.5,
+        0.5,
+        0.0,
+    )
+    cut = dev(111)
+    assert (cut["unwitnessed_min"], cut["worn_unwitnessed_min"]) == (0.5, 0.2), cut
+    off = dev(299, worn=False)
+    assert off["worn_unwitnessed_min"] is None and off["worn_unwitnessed_seam_min"] is None

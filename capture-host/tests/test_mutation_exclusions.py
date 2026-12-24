@@ -789,7 +789,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # job row and names the wait. +1, which is the whole delta.
     # 395 → 396 on 2026-12-24 (each night has its own stall cap, board #23630): `_stall_night` names the night
     # that the sampler counts by. +1, which is the whole delta.
-    assert n == 396, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 396 → 397 on 2026-12-24 (a failed 31-day stitch is seen, board #23726 P1): `_publish_stitch` puts the
+    # stitch of a poll in the journal and in the status. +1, which is the whole delta.
+    assert n == 397, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

@@ -3678,9 +3678,9 @@ def rtc_drift_summary(path: str | Sequence[str]) -> dict | None:
         event = p[1]
         if event == "push":
             pushes += 1
-        elif event == "reset-suspect":
+        elif event == writers.RTC_RESET_EVENT:
             resets += 1
-        if event in ("read", "reset-suspect"):
+        if event in ("read", writers.RTC_RESET_EVENT):
             try:
                 offsets.append(float(p[2]))
                 times.append(p[0])

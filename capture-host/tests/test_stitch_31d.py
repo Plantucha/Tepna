@@ -1612,3 +1612,72 @@ def test_a_skew_that_is_not_finite_is_absent(tmp_path, skew):
     """JSON has no such number, so the runner could not read the sidecar of ANY night."""
     night = _clock_night(tmp_path, "t;H10;a;resynced;1.500;", f"t;H10;a;resynced;{skew};")
     assert stitch_31d.collect_sidecars(night)["clock_notes"] == {"H10": {"event": "resynced", "skew_sec": 1.5}}
+
+
+# ── when a stitch is due (Tern #23726, read 29 P1 and P2) ───────────────────────────────────────────────
+
+
+def _due_tree(tmp_path, nights=("2026-10-16",)):
+    captures = tmp_path / "captures"
+    captures.mkdir(exist_ok=True)
+    for n in nights:
+        (captures / n).mkdir()
+        (captures / n / stitch_31d.VERDICT_NAME).write_text(json.dumps({"status": "PASS"}))
+    return str(captures), str(tmp_path / "stitched")
+
+
+def _tried(stitched, at):
+    os.makedirs(stitched, exist_ok=True)
+    p = os.path.join(stitched, stitch_31d.TRIED_NAME)
+    open(p, "w").close()
+    os.utime(p, (at, at))
+
+
+def test_a_stitch_is_due_until_one_run_ENDS_over_the_nights_on_disk(tmp_path):
+    captures, stitched = _due_tree(tmp_path)
+    assert stitch_31d.stitch_due(captures, stitched, 0.0) is True, "a solid night and no output"
+    stitch_31d.stitch_31d(captures, stitched)
+    assert stitch_31d.stitch_due(captures, stitched, 0.0) is False, "the outputs are current"
+    assert stitch_31d.stitch_due(captures, stitched, 0.0, True) is True, "a night was composed again"
+    os.remove(os.path.join(captures, "2026-10-16", stitch_31d.VERDICT_NAME))
+    assert stitch_31d.stitch_due(captures, stitched, 0.0) is True, "the set of nights is a different one"
+
+
+def test_nothing_stitched_and_no_solid_night_is_not_due_until_there_is_an_output_tree(tmp_path):
+    captures, stitched = _due_tree(tmp_path, ())
+    assert stitch_31d.stitch_due(captures, stitched, 0.0) is False
+    os.makedirs(stitched)
+    assert stitch_31d.stitch_due(captures, stitched, 0.0) is True, "old files must not stay as if current"
+
+
+def test_a_failed_try_holds_the_next_one_for_SIX_HOURS(tmp_path):
+    assert stitch_31d.RETRY_S == 21600.0
+    captures, stitched = _due_tree(tmp_path)
+    _tried(stitched, 1_000_000)
+    for age, want in ((0, False), (21599, False), (21600, True), (-1, True)):
+        assert stitch_31d.stitch_due(captures, stitched, 1_000_000.0 + age, True) is want, age
+
+
+def test_a_record_of_the_last_run_that_does_not_read_is_no_record(tmp_path):
+    captures, stitched = _due_tree(tmp_path)
+    stitch_31d.stitch_31d(captures, stitched)
+    manifest = os.path.join(stitched, next(iter(stitch_31d.TOOLS)), stitch_31d.MANIFEST_NAME)
+    for text in ("{", "[]", "{}"):
+        with open(manifest, "w") as fh:
+            fh.write(text)
+        assert stitch_31d._nights_stitched(stitched) is None, text
+    os.remove(manifest)
+    assert stitch_31d._nights_stitched(stitched) is None
+
+
+def test_the_try_is_recorded_BEFORE_the_work_and_again_at_each_try(tmp_path, monkeypatch):
+    captures, stitched = _due_tree(tmp_path)
+    _tried(stitched, 1_000_000)
+
+    def stop(*_a):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(stitch_31d, "stitch_tool", stop)
+    with pytest.raises(OSError):
+        stitch_31d.stitch_31d(captures, stitched)
+    assert os.path.getmtime(os.path.join(stitched, stitch_31d.TRIED_NAME)) > 1_000_000

@@ -1532,3 +1532,27 @@ def test_the_block_rides_every_settled_result_and_no_other_verdict():
         night="2026-09-20", settled=True, devices=two, evidence=EV, commit=SHA, at=AT, scope={"ok": False}
     )
     assert unresolved["status"] == "UNKNOWN" and "contributions" in unresolved
+
+
+# ── a date with no night (Tern #23726, read 29 P3) ──────────────────────────────────────────────────────
+
+
+def test_a_DATE_WITH_NO_NIGHT_ends_the_run_and_the_next_run_keeps_its_own_count():
+    """No folder, so no entry in the history. The run went across the hole and counted both sides as one."""
+    r = sn.consecutive(_days(1, [P, P, P]) + _days(5, [P, NA, P]))
+    assert (r["solid"], r["nights"], r["days"], r["first"], r["last"]) == (2, 3, 3, "2026-09-05", "2026-09-07"), r
+    assert r["statement"] == "2 solid of 3 nights over 3 days"
+
+
+def test_the_day_after_the_last_one_is_NOT_a_hole():
+    assert sn.consecutive(_days(1, [P, P]) + _days(3, [P]))["solid"] == 3
+
+
+def test_a_skip_before_the_hole_does_not_join_the_run_after_it():
+    r = sn.consecutive(_days(1, [P, NA]) + _days(5, [P]))
+    assert (r["solid"], r["nights"], r["days"]) == (1, 1, 1), r
+
+
+def test_a_hole_with_no_PASS_after_it_leaves_no_run():
+    r = sn.consecutive(_days(1, [P, P]) + _days(5, [NA]))
+    assert (r["solid"], r["nights"], r["first"]) == (0, 0, None), r

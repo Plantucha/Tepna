@@ -26,6 +26,7 @@ import json
 import logging
 import math
 import os
+import pathlib
 import re
 from bisect import bisect_left
 from collections.abc import Iterator
@@ -594,6 +595,51 @@ def stitch_tool(
     return manifest
 
 
+#: The time of the last try, as the time of this file: `stitch_31d` touches it before it writes an output.
+TRIED_NAME = "STITCH-TRIED"
+
+#: The least time between a try that failed and the next one. A judgement of Tern (#23726), not a measurement:
+#: a stitch writes many gigabytes, and a disk that was full at one poll is full at the next.
+RETRY_S = 6 * 3600.0
+
+
+def _nights_stitched(stitched_dir: str) -> list | None:
+    """The nights of the last run that ENDED, or None when no run did: `stitch_31d` removes the run's
+    verdict first and writes it last."""
+    if not os.path.exists(os.path.join(stitched_dir, VERDICT_OUT_NAME)):
+        return None
+    try:
+        with open(os.path.join(stitched_dir, next(iter(TOOLS)), MANIFEST_NAME), encoding="utf-8") as fh:
+            return json.load(fh)["nights"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def stitch_due(captures_dir: str, stitched_dir: str, now: float, composed: bool = False) -> bool:
+    """True when the outputs are not those of the solid nights on disk. `now` is in epoch seconds.
+
+    🔴 A FAILED STITCH WAS LOST (Tern #23726, read 29). A run started only in the poll that composed a PASS,
+    so after a failure nothing tried again until the next solid night (P1). And a night that LOST its PASS
+    started no run, so its rows stayed in the outputs (P2). The state on disk answers both:
+
+      · No run ended, and there is a solid night or an output tree: due, `RETRY_S` after the last try. A time
+        in the future is no reason to wait.
+      · A run ended over a different set of nights: due. This includes the set with no night, which leaves
+        empty outputs and a NOT_RUN verdict.
+      · `composed` says that a night got its PASS in this poll. Its files can be new under the same date."""
+    done = _nights_stitched(stitched_dir)
+    nights = solid_nights(captures_dir)
+    if done is not None:
+        return composed or done != nights
+    if not nights and not os.path.isdir(stitched_dir):
+        return False
+    try:
+        age = now - os.path.getmtime(os.path.join(stitched_dir, TRIED_NAME))
+    except OSError:
+        return True
+    return not 0 <= age < RETRY_S
+
+
 def stitch_31d(
     captures_dir: str,
     stitched_dir: str,
@@ -618,6 +664,8 @@ def stitch_31d(
     verdict_path = os.path.join(stitched_dir, VERDICT_OUT_NAME)
     with contextlib.suppress(FileNotFoundError):
         os.remove(verdict_path)
+    # THE TRY IS RECORDED BEFORE ITS WORK, so a run that a full disk or a restart ends still has a time.
+    pathlib.Path(stitched_dir, TRIED_NAME).touch()
     # Collect sidecars once: the clock notes and the wear intervals per night.
     sidecars: dict[str, dict[str, Any]] = {}
     for night in nights:
