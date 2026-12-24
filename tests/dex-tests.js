@@ -175378,11 +175378,141 @@
         var pvE = anE && anE.pav;
         T.ok('analyze returns the PPGV result on a parsed record, over whole windows only', !!pvE && pvE.nWindows === 3, pvE ? pvE.nWindows + ' windows, reason ' + pvE.reason : 'no pav');
         T.ok(
-          '…with a valid window whose LF share leads, from the beats the node accepted',
-          !!pvE && pvE.nWindowsValid >= 1 && pvE.lfPct > pvE.hfPct && pvE.nBeats > 250,
-          pvE ? JSON.stringify([pvE.nWindowsValid, pvE.lfPct, pvE.hfPct, pvE.nBeats, pvE.refusals]) : 'no pav'
+          '…its windows read the beats that the node accepted, and 3 windows are too few for a record value',
+          !!pvE && pvE.nWindowsReadable === 3 && pvE.nBeats > 250 && pvE.lfPct === null && pvE.lfhf === null && pvE.reason === 'too-few-windows',
+          pvE ? JSON.stringify([pvE.nWindowsReadable, pvE.lfPct, pvE.lfhf, pvE.nBeats, pvE.reason]) : 'no pav'
         );
       } else T.skip('PPGDSP wired with parsePPG + analyze', 'not in this lane');
+      /* A RATIO NEEDS A WAVE IN EACH BAND. A flat pulse height read LF/HF 0.35, the ratio of the band widths.
+         `noisy` adds white noise from a fixed seed: `waves` holds [depth, Hz], or [depth, Hz, from, to] in
+         seconds. The beats come at `step` seconds with a small regular jitter. */
+      function noisy(seed, waves, sd, endSec, step) {
+        var st = seed >>> 0;
+        function u() {
+          st = (st + 0x6d2b79f5) | 0;
+          var h = Math.imul(st ^ (st >>> 15), 1 | st);
+          h = (h + Math.imul(h ^ (h >>> 7), 61 | h)) ^ h;
+          return ((h ^ (h >>> 14)) >>> 0) / 4294967296;
+        }
+        var q = { t: [], a: [], ok: [] };
+        for (var k = 0, s = 0.4; s < endSec; k++, s += (step || 0.8) + 0.03 * Math.sin(k * 1.7)) {
+          var v = 1 + sd * Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+          waves.forEach(function (w) {
+            if (w[2] == null || (s >= w[2] && s < w[3])) v += w[0] * Math.sin(2 * Math.PI * w[1] * s + 1);
+          });
+          q.t.push(s);
+          q.a.push(3000 * v);
+          q.ok.push(true);
+        }
+        return PD.pulseAmpVariability(q.t, q.a, q.ok, { t0Sec: 0, t1Sec: endSec, seamSec: [], gapSpans: [] });
+      }
+      function none(x) {
+        return x.lfPct === null && x.hfPct === null && x.lfhf === null;
+      }
+      function say(x) {
+        return JSON.stringify([x.lfPct, x.hfPct, x.lfhf, x.reason, x.nWindowsValid, x.nWindowsReadable, x.refusals]);
+      }
+      [0.005, 0.01, 0.03].forEach(function (sd, i) {
+        var x = noisy(11 + i, [], sd, 1260);
+        T.ok('a flat pulse height with ' + sd * 100 + ' % noise has no ratio and no shares, reason no-band-wave', none(x) && x.reason === 'no-band-wave' && x.nWindowsReadable === 20, say(x));
+      });
+      var two = noisy(
+        21,
+        [
+          [0.02, 0.1],
+          [0.01, 0.25]
+        ],
+        0.01,
+        1260
+      );
+      T.ok('2 % at 0.1 Hz and 1 % at 0.25 Hz read near 4, where the periodogram read 0.8', two.reason === null && two.lfhf > 3 && two.lfhf < 5 && two.nWindowsValid === 20, say(two));
+      T.ok('…and the shares are those of the variance: 57 % and 14 %', Math.abs(two.lfPct - 57.1) <= 5 && Math.abs(two.hfPct - 14.3) <= 5, say(two));
+      var lfOnly = noisy(22, [[0.1, 0.1]], 0.01, 1260),
+        hfOnly = noisy(23, [[0.1, 0.25]], 0.01, 1260),
+        slow = noisy(24, [[0.2, 0.02]], 0.01, 1260);
+      T.ok('one wave in LF has no ratio, and the reason names the absent band', none(lfOnly) && lfOnly.reason === 'no-hf-wave', say(lfOnly));
+      T.ok('one wave in HF has no ratio, and the reason names the absent band', none(hfOnly) && hfOnly.reason === 'no-lf-wave', say(hfOnly));
+      T.ok('a wave below both bands gives neither of them a value', none(slow) && slow.reason === 'no-band-wave', say(slow));
+      T.ok('a refused window carries the reason and no number', lfOnly.windows[0].reason === 'no-hf-wave' && none(lfOnly.windows[0]), JSON.stringify(lfOnly.windows[0]));
+      /* ONE WAVE AT 0.15 Hz IS NOT TWO. A burst has wide sides, and they fall in both bands. */
+      var border = noisy(
+        25,
+        [
+          [0.1, 0.15, 0, 50],
+          [0.1, 0.15, 90, 170],
+          [0.1, 0.15, 205, 290],
+          [0.1, 0.15, 330, 420]
+        ],
+        0.01,
+        420
+      );
+      T.ok('one wave at the border of the bands has no ratio, and the reason says so', none(border) && border.reason === 'one-wave-at-the-band-border', say(border));
+      /* A wave above HF is found and stays out of both bands. */
+      var high = noisy(
+        26,
+        [
+          [0.02, 0.1],
+          [0.01, 0.25],
+          [0.03, 0.45]
+        ],
+        0.01,
+        1260
+      );
+      T.ok('a wave at 0.45 Hz does not move the ratio', high.lfhf > 3 && high.lfhf < 5, say(high));
+      /* THE SHARE RULE. HF stands in 17 of 20 windows, then in 18. */
+      var part = noisy(
+          27,
+          [
+            [0.05, 0.1],
+            [0.025, 0.25, 0, 980]
+          ],
+          0.01,
+          1260
+        ),
+        most = noisy(
+          28,
+          [
+            [0.05, 0.1],
+            [0.025, 0.25, 0, 1040]
+          ],
+          0.01,
+          1260
+        );
+      T.ok('a ratio in fewer than 90 % of the windows is no record value', none(part) && part.reason === 'no-hf-wave' && part.nWindowsValid === 17, say(part));
+      T.ok('…and at 90 % or more the record has its value', most.lfhf > 3 && most.lfhf < 5 && most.nWindowsValid === 18, say(most));
+      var four = noisy(
+          29,
+          [
+            [0.05, 0.1],
+            [0.025, 0.25]
+          ],
+          0.01,
+          300
+        ),
+        five = noisy(
+          29,
+          [
+            [0.05, 0.1],
+            [0.025, 0.25]
+          ],
+          0.01,
+          360
+        );
+      T.ok(
+        '4 readable windows are too few, and 5 are enough',
+        none(four) && four.reason === 'too-few-windows' && four.nWindowsReadable === 4 && five.lfhf > 0 && five.nWindowsReadable === 5,
+        say(four) + ' ' + say(five)
+      );
+      /* NEAR WAVES ARE NOT INDEPENDENT, so their powers can add up to more than the variance. */
+      var cutBeats = train(1, 0.2, 0.1),
+        worst = 0;
+      cutBeats.ok = cutBeats.t.map(function (x) {
+        return !(x % 60 > 20 && x % 60 < 40);
+      });
+      PD.pulseAmpVariability(cutBeats.t, cutBeats.a, cutBeats.ok, AX).windows.forEach(function (w) {
+        if (w.reason === null) worst = Math.max(worst, w.lfPct + w.hfPct);
+      });
+      T.ok('the two shares of a window with dropouts never pass 100 %', worst > 50 && worst <= 100.1, String(worst));
       T.ok('the caution travels with the module', typeof PD.PAV_CAUTION === 'string' && /not heart-rate variability/.test(PD.PAV_CAUTION), typeof PD.PAV_CAUTION);
     });
     group('An ABSENT value is not a measured zero — the || 0 fleet pattern (DEEP-AUDIT-IV §3)', 'oxydex-dsp · oxydex-render · integrator-dsp · fabricated-absence', function (T) {
