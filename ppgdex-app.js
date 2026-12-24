@@ -704,7 +704,7 @@ import { PPGUI } from './ppgdex-render.js';
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
     const hold = window.PPGProfile.gradeHold(r);
     const sdG = window.PPGProfile.sdnnGrade(r);
-    const sdV = r.sdnnRobust != null ? r.sdnnRobust : r.sdnn;
+    const sdV = window.PPGProfile.sdnnShown(r);
     const hrvVerdictSub = r.hrvRefusal === 'no-pulse-contact' ? 'refused · no pulse contact' : r.hrvLowConfidence ? 'low confidence' : hold;
     // ANS Age REMOVED 2026-06-21 (external-review WP-A)
     const items = [
@@ -1304,10 +1304,10 @@ import { PPGUI } from './ppgdex-render.js';
       ['Pulse rate', r.dispHr, 'bpm', '', hrStat(r.dispHr)],
       [
         'SDNN',
-        r.sdnnRobust != null ? r.sdnnRobust : r.sdnn,
+        window.PPGProfile.sdnnShown(r),
         'ms',
         sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        sdG.hold ? '' : window.PPGProfile.sdnnBand(r.sdnnRobust != null ? r.sdnnRobust : r.sdnn)
+        sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
       ],
       /* The tile above this table takes no grade under 5 min or under the low-confidence flag, and
          this row printed a pill for the same number. */
@@ -1489,9 +1489,11 @@ import { PPGUI } from './ppgdex-render.js';
     }
     card.style.display = 'block';
     const CN = window.PPGCross;
+    /* `name` is the printed text and `label` finds the badge. The trend keeps the whole-record SDNN on
+       every session, and the hero shows the 5-minute median, so the row names its window. */
     const metrics = [
       { k: 'rmssd', label: 'rMSSD', unit: 'ms', good: 'up', get: (s) => s.rmssd },
-      { k: 'sdnn', label: 'SDNN', unit: 'ms', good: 'up', get: (s) => s.sdnn },
+      { k: 'sdnn', label: 'SDNN', name: 'SDNN · whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn },
       { k: 'hr', label: 'Pulse HR', unit: 'bpm', good: 'down', get: (s) => s.dispHr },
       { k: 'pi', label: 'Perfusion', unit: '%', good: 'up', get: (s) => s.perfusionIndex },
       { k: 'ai', label: 'Aug. index', unit: '%', good: 'down', get: (s) => (s.morph ? s.morph.augmentationIndexPct : null) },
@@ -1522,7 +1524,7 @@ import { PPGUI } from './ppgdex-render.js';
       const zCol = st.zLatest == null ? 'neutral' : Math.abs(st.zLatest) >= DexKernel.K.Z_BAD ? 'bad' : Math.abs(st.zLatest) >= DexKernel.K.Z_WARN ? 'warn' : 'ok';
       const trCol = st.trendLabel === 'improving' ? 'ok' : st.trendLabel === 'declining' ? 'bad' : 'neutral';
       rows += `<tr>
-      <td class="cn-metric fmt-m">${evBadge(m.label)}${m.label}<span class="dim"> ${m.unit}</span></td>
+      <td class="cn-metric fmt-m">${evBadge(m.label)}${m.name || m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
       <td class="mono">${st.mean}<span class="dim"> ±${st.sd}</span></td>
       <td class="mono">${st.cv}%</td>
@@ -1532,8 +1534,8 @@ import { PPGUI } from './ppgdex-render.js';
       <td class="mono"><span class="cn-z ${zCol}">${st.zLatest == null ? '—' : (st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest) + 'σ'}</span></td>
     </tr>`;
       if (st.zLatest != null && Math.abs(st.zLatest) >= DexKernel.K.Z_HEADLINE)
-        headline.push(`${m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n}-session baseline`);
-      if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(`${m.label} shifted ${st.deltaHalves > 0 ? '+' : ''}${st.deltaHalves}${m.unit} (95% CI excludes 0)`);
+        headline.push(`${m.name || m.label} ${st.zSaturated ? (st.zLatest > 0 ? '≥ +' : '≤ −') + Math.abs(st.zLatest) : (st.zLatest > 0 ? '+' : '') + st.zLatest}σ vs your ${st.n}-session baseline`);
+      if (st.ci && (st.ci[0] > 0 || st.ci[1] < 0) && st.n >= 7) headline.push(`${m.name || m.label} shifted ${st.deltaHalves > 0 ? '+' : ''}${st.deltaHalves}${m.unit} (95% CI excludes 0)`);
     });
     $('crossNightTable').innerHTML =
       `<table class="data-table cn-table"><thead><tr><th>Metric</th><th>Trend</th><th>Mean</th><th>CV</th><th>Slope</th><th>Mann–Kendall</th><th>Direction</th><th>Latest z</th></tr></thead><tbody>${rows}</tbody></table>`;

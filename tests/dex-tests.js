@@ -66250,6 +66250,37 @@
         T.eq('SDNN · the hero prints 49.6 ms as 49.6, in the warn colour', hSub(49.6), 'warn 49.6');
         T.eq('SDNN · CONTROL · 50 ms prints 50.0 and is ok', hSub(50), 'ok 50.0');
         T.eq('SDNN · 29.9 ms prints 29.9 and is bad', hSub(29.9), 'bad 29.9');
+        /* ONE SDNN ON THE PAGE. The hero and the bench card read the whole-record value, and the tile and
+           the row read the 5-minute median, so 62 ms and 41 ms stood on one page in two colours. */
+        var hTwo = function (over) {
+          var r = Object.assign(
+            { dispRm: 40, rmssd: 40, sd1: 28.3, sd2: 83, dispPn: 12, dispHr: 60, rhrEff: 60, expRmssd: 39, expRHR: 61, ageEntered: true, profile: { age: 42 } },
+            { perfusionIndex: 2, site: 'wrist', hrvScore: 60, durSec: 1800, tier: 'short', dispSd: 62, sdnn: 62 },
+            over
+          );
+          hSb.PPGProfile.render(r);
+          var h = /rs-val (\w+)">([^<]*)<\/div><div class="rs-label">SDNN/.exec(hEls.heroWrap.innerHTML) || [];
+          var c = /SDNN <span style="opacity:.55">([^<]*)<\/span><\/span><span class="pf-val cv-(\w+)">([^<]*)</.exec(hEls.heroBenchPpg.innerHTML) || [];
+          var x = /SD2 <span style="opacity:.55">([^<]*)</.exec(hEls.heroBenchPpg.innerHTML) || [];
+          return { hero: h[1] + ' ' + h[2], bench: c[2] + ' ' + c[3], sub: c[1], sd2: x[1] };
+        };
+        var hRob = hTwo({ sdnnRobust: 41.2, sdnnRobustBasis: 'gated' });
+        T.eq('SDNN · the hero prints and grades the 5-minute median, as the tile does', hRob.hero, 'warn 41.2');
+        T.eq('SDNN · the bench card prints and grades the same value', hRob.bench, 'warn 41.2 ms');
+        T.eq('SDNN · the bench card names the window of the value', hRob.sub, 'robust · per-5-min median · norm 50–100 ms');
+        T.eq('SD2 · the bench card names its own window beside that SDNN', hRob.sd2, 'Poincaré long-axis · whole record');
+        var hWhole = hTwo({ sdnnRobust: null, sdnnRobustBasis: null });
+        T.eq('SDNN · CONTROL · with no median, both print the whole-record value', hWhole.hero + ' | ' + hWhole.bench, 'ok 62.0 | good 62 ms');
+        T.eq('SDNN · CONTROL · and the captions name no median', hWhole.sub + ' | ' + hWhole.sd2, 'norm 50–100 ms | Poincaré long-axis');
+        var hUng = hTwo({ sdnnRobust: 41.2, sdnnRobustBasis: 'ungated-fallback', rmssd: null });
+        T.eq('SDNN · a held grade keeps the value and takes no colour at the two places', hUng.hero + ' | ' + hUng.bench, 'neutral 41.2 | neutral 41.2 ms');
+        var hShown = hSb.PPGProfile.sdnnShown;
+        T.eq('SDNN · an absent value stays absent', [hShown({ sdnnRobust: null, dispSd: null, sdnn: null }), hShown({ sdnnRobust: null, sdnn: 50 })].join(), ',50');
+        T.eq('SDNN · the tile, the row and its grade read the one function', has('window.PPGProfile.sdnnShown(r)'), 3);
+        T.eq('SDNN · the cross-night row reads the whole-record value and names it', has("label: 'SDNN', name: 'SDNN · whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn }"), 1);
+        T.eq('SDNN · the cross-night row and its two headlines print that name', has('${m.name || m.label}'), 3);
+        T.eq('SDNN · the cross-night badge still reads the label', has('evBadge(m.label)}${m.name'), 1);
+        T.eq('SDNN · the page picks the value at no other place', has('r.sdnnRobust != null ? r.sdnnRobust : r.sdnn'), 0);
       }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
       T.ok('rMSSD · the card with no age reads the limits of the table', has('sc(r.rmssd, ' + B.rmssd.ok + ', ' + B.rmssd.warn + ')') >= 1);
