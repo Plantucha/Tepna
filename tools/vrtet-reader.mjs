@@ -156,6 +156,7 @@ export function readCovisleepPsg(buf, { ecgLabel = null } = {}) {
   if (ecgLabel == null) ecgReason = 'the text names no ECG channel, and the caller named none';
   else if (!rec.signals[ecgLabel]) ecgReason = `the EDF has no channel "${ecgLabel}"`;
   else if (!(rec.signals[ecgLabel].fs > 0)) ecgReason = `the channel "${ecgLabel}" has no rate`;
+  else if (rec.signals[ecgLabel].calibrated === false) ecgReason = `the channel "${ecgLabel}" has no calibration: each of its samples is absent`;
   else ecg = { fs: rec.signals[ecgLabel].fs, data: rec.signals[ecgLabel].data, tsMs: stampsOf(rec.signals[ecgLabel], st.starts) };
   return {
     refused: null,
@@ -193,12 +194,23 @@ export function readHypnogram(buf, { recordingStartMs = null } = {}) {
   const { rec, refused } = readEdf(buf);
   if (refused) return { refused: `the hypnogram: ${refused.replace(/^the EDF /, '')}` };
   const other = new Map();
+  const unknownStage = new Set();
   const stages = [];
   for (const a of rec.annotations || []) {
     const key = String(a.text).trim().toLowerCase();
     if (STAGE.has(key)) stages.push({ on: a.onsetSec, dur: a.durSec, label: STAGE.get(key), text: a.text });
+    else if (key.startsWith('sleep stage')) unknownStage.add(a.text);
     else other.set(a.text, (other.get(a.text) || 0) + 1);
   }
+  /* A stage text that the map does not hold is refused, never read as an empty slot (Tern #22158 R1):
+     an empty slot would drop the epoch from the reference and show only in `otherTexts`. */
+  if (unknownStage.size)
+    return {
+      refused: `the hypnogram holds a stage text that the reader does not know: ${[...unknownStage]
+        .slice(0, 8)
+        .map((t) => JSON.stringify(t))
+        .join(', ')}`
+    };
   if (!stages.length)
     return {
       refused: `the hypnogram has no stage text that the reader knows; its texts: ${
@@ -278,7 +290,11 @@ export function readCovisleepRecording(name, psgBuf, hypBuf, opts = {}) {
       otherTexts: hyp.otherTexts,
       rowsInFile: psg.rows.length,
       rowsInSpan: acc.length,
-      rowsBeforeSpan: psg.rows.filter((r) => r.tsMs < span.t0Ms).length
+      rowsBeforeSpan: psg.rows.filter((r) => r.tsMs < span.t0Ms).length,
+      /* Tern #22158 R4: the header of the hypnogram is the source of the time, so a shift is not a
+         refusal. These two facts show a wrong clock in the tuning part. */
+      firstRowToFirstLabelSec: psg.rows.length ? (span.t0Ms - psg.rows[0].tsMs) / 1000 : null,
+      spanShareWithRows: span.durSec > 0 ? acc.length / (span.durSec * psg.fs) : null
     }
   };
 }
@@ -330,8 +346,8 @@ export function writeEdf({ startDate = '24.12.26', startTime = '22.00.00', recDu
   field(8, (g) => (g.tals ? '' : 'g'));
   field(8, (g) => (g.tals ? -1 : g.physMin));
   field(8, (g) => (g.tals ? 1 : g.physMax));
-  field(8, (g) => (g.tals ? -32768 : digMinMax[0]));
-  field(8, (g) => (g.tals ? 32767 : digMinMax[1]));
+  field(8, (g) => (g.tals ? -32768 : (g.dig || digMinMax)[0]));
+  field(8, (g) => (g.tals ? 32767 : (g.dig || digMinMax)[1]));
   field(80, () => '');
   field(8, (g) => g.spr);
   field(32, () => '');
@@ -342,7 +358,7 @@ export function writeEdf({ startDate = '24.12.26', startTime = '22.00.00', recDu
         buf.fill(0, p, p + g.spr * 2);
         buf.write(g.tals[r] || '', p, g.spr * 2, 'latin1');
       } else {
-        const [d0, d1] = digMinMax;
+        const [d0, d1] = g.dig || digMinMax;
         for (let j = 0; j < g.spr; j++) {
           const v = g.values[r * g.spr + j];
           const d = Math.round(((v - g.physMin) / (g.physMax - g.physMin)) * (d1 - d0) + d0);
@@ -370,7 +386,7 @@ const hypFrom = (labels, startTime) =>
   );
 
 /* A made-up COVISLEEP EDF from the rows of `madeUpNight`, with a lead of `leadSec` before them. */
-function psgFrom(night, { leadSec = 0, leadAmp = 0, labelsOver = null, ecg = false, plus = 'C', startTime = '22.30.00', recordOnsets = null, drop = null } = {}) {
+function psgFrom(night, { leadSec = 0, leadAmp = 0, labelsOver = null, ecg = false, ecgDig = null, plus = 'C', startTime = '22.30.00', recordOnsets = null, drop = null } = {}) {
   const fs = night.fs;
   const lead = [];
   const rnd = mulberry32(7);
@@ -384,7 +400,7 @@ function psgFrom(night, { leadSec = 0, leadAmp = 0, labelsOver = null, ecg = fal
     { label: names[1], spr: fs, physMin: -4, physMax: 4, values: ax('y') },
     { label: names[2], spr: fs, physMin: -4, physMax: 4, values: ax('z') }
   ];
-  if (ecg) signals.push({ label: 'ECG', spr: 200, physMin: -5, physMax: 5, values: Array.from({ length: records * 200 }, (_, i) => Math.sin(i / 10)) });
+  if (ecg) signals.push({ label: 'ECG', spr: 200, physMin: -5, physMax: 5, dig: ecgDig, values: Array.from({ length: records * 200 }, (_, i) => Math.sin(i / 10)) });
   if (plus === 'D') signals.push({ label: 'EDF Annotations', spr: 16, tals: Array.from({ length: records }, (_, r) => (recordOnsets ? recordOnsets(r) : keepTal(r))) });
   return writeEdf({ startTime, records, signals, plus, ...(drop || {}) });
 }
@@ -440,11 +456,16 @@ export function selftest() {
   ok('a last epoch with fewer than 10 labels is not an epoch', odd.refused === null && odd.reference.length === 36 && odd.labels.length === 360);
 
   // 4 · the refusals of the channels
+  const half = madeUpNight({ hours: 1, fs: 20 });
   const other = readCovisleepRecording('S2_PSG.edf', psgFrom(night, { labelsOver: ['Accel X', 'Y Axis', 'Z Axis'] }), hypFrom(labels));
   ok('refusal: a recording with other channel names', /no channel "X Axis"/.test(other.refused || ''), other.refused);
-  const dupl = readCovisleepPsg(psgFrom(night, { labelsOver: ['X Axis', 'X Axis', 'Z Axis'] }));
-  ok('refusal: an axis channel two times (or an absent axis)', !!dupl.refused, dupl.refused);
-  const half = madeUpNight({ hours: 1, fs: 20 });
+  const dupl = readCovisleepPsg(
+    writeEdf({
+      records: 10,
+      signals: ['X Axis', 'X Axis', 'Y Axis', 'Z Axis'].map((label) => ({ label, spr: 20, physMin: -4, physMax: 4, values: half.acc.map((q) => q.z) }))
+    })
+  );
+  ok('refusal: an axis channel two times', /"?X Axis"? two times|X Axis two times/.test(dupl.refused || ''), dupl.refused);
   const mixed = writeEdf({
     records: 10,
     signals: [
@@ -528,6 +549,35 @@ export function selftest() {
   );
   const tie = referenceEpochs(['W', 'W', 'W', 'W', 'W', 'N2', 'N2', 'N2', 'N2', 'N2']);
   ok('5 wake and 5 sleep labels give no reference (the rule of the tool)', tie[0].ref === null);
+
+  const mixedStage = readHypnogram(
+    writeHypnogram([
+      { on: 0, dur: 30, text: 'Sleep stage W' },
+      { on: 30, dur: 30, text: 'Sleep stage N' },
+      { on: 60, dur: 30, text: 'Arousal' }
+    ])
+  );
+  ok('refusal: one known and one unknown stage text (Tern R1), and an event text stays allowed', /does not know: "Sleep stage N"$/.test(mixedStage.refused || ''), mixedStage.refused);
+  const uncalEcg = readCovisleepPsg(psgFrom(n1, { ecg: true, ecgDig: [0, 0] }), { ecgLabel: 'ECG' });
+  ok(
+    'an ECG with no calibration: the axes read, no ECG, with the reason (Tern R2)',
+    uncalEcg.refused === null && uncalEcg.ecg === null && /"ECG" has no calibration/.test(uncalEcg.ecgReason || ''),
+    `${uncalEcg.refused} ${uncalEcg.ecgReason}`
+  );
+
+  // 7b · the place of the first label (Tern R4): a shifted hypnogram header is read, and two facts show it
+  const shifted = readCovisleepRecording('S2_PSG.edf', psgFrom(night), hypFrom(labels, '23.30.00'));
+  ok('a hypnogram header one hour after the recording start is not refused', shifted.refused === null, shifted.refused);
+  ok(
+    '…the seconds from the first row to the first label are 3600',
+    r.facts.firstRowToFirstLabelSec === 0 && shifted.facts.firstRowToFirstLabelSec === 3600,
+    `${r.facts.firstRowToFirstLabelSec} ${shifted.facts.firstRowToFirstLabelSec}`
+  );
+  ok(
+    '…and the span holds rows for 2 of its 3 hours',
+    r.facts.spanShareWithRows === 1 && Math.abs(shifted.facts.spanShareWithRows - 2 / 3) < 1e-9,
+    `${r.facts.spanShareWithRows} ${shifted.facts.spanShareWithRows}`
+  );
 
   // 8 · DualSleep
   const dual = readDualSleepCsv('PSG_06.csv', 'back_x,back_y,back_z,thigh_x,thigh_y,thigh_z,temp_back,temp_thigh,label\n0,0,1,0,0,1,30,30,W\n');
