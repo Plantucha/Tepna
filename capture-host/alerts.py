@@ -18,6 +18,7 @@ import logging
 import math as _math
 from collections.abc import Iterable
 import time as _time
+import unicodedata as _unicodedata
 from urllib.parse import urlsplit, urlunsplit
 
 _log = logging.getLogger("tepna-capture")
@@ -103,6 +104,11 @@ def validate_email(value) -> str:
     local, at, domain = v.rpartition("@")
     if not at or not local or "@" in local or "." not in domain.strip(".") or domain != domain.strip("."):
         raise AlertsError("email is not one address of the form name@example.org")
+    # EACH SPACE, CONTROL AND FORMAT CHARACTER OF UNICODE, not only the ASCII ones above. U+00A0, U+0085,
+    # U+2028 and U+202E passed the ASCII rule. Categories Z (separators) and C (control, format and the
+    # code points with no character) have no place in an address that becomes an HTTP header.
+    if any(_unicodedata.category(c)[0] in "ZC" for c in v):
+        raise AlertsError("email contains a space, a separator or a control character")
     return v
 
 
@@ -141,6 +147,16 @@ def mail_topic_url(url: str) -> str:
     """The email-only ntfy topic beside `url`: the same server, the path plus `-mail`."""
     p = urlsplit(url)
     return urlunsplit((p.scheme, p.netloc, p.path.rstrip("/") + "-mail", p.query, p.fragment))
+
+
+def is_ntfy_topic(url: str) -> bool:
+    """Is `url` an ntfy topic URL, by the rule `ntfy_publish` uses: exactly one path segment? A URL that
+    does not parse is not one."""
+    try:
+        seg = urlsplit(url).path.strip("/")
+    except ValueError:
+        return False
+    return bool(seg) and "/" not in seg
 
 
 def ntfy_publish(url: str, payload: dict) -> tuple[str, dict]:
@@ -445,6 +461,7 @@ class Notifier:
         self.last_error: str | None = None  # why the last attempt failed; None once one succeeds
         self.last_title: str | None = None
         self.email_failed = 0  # extra-address publishes that did not arrive; the push itself did
+        self._no_mail_topic_logged = False  # the "not an ntfy topic" line went out for this destination
         self.board_delivered = 0  # the board-tier subset of `delivered`
         self.board_failed = 0  # the board-tier subset of `failed`
         # ⚠️ THE DESTINATION, NOT THE TIER. A BOARD alert on a box with no `board_url` goes to the
@@ -659,6 +676,18 @@ class Notifier:
         """Email the addresses after the first `skip` through the email-only topic. A failure here is
         counted and logged; it does not undo the push, which already arrived. `skip=0` emails each
         address: the page cap held the push that carries the first one."""
+        if len(self.emails) > skip and not is_ntfy_topic(url):
+            # `-mail` NAMES A SECOND NTFY TOPIC. On any other webhook the path is the token, so the old
+            # code posted each alert to `<token>-mail`, a URL that the service does not know, and counted
+            # a failed email each time. No publish goes out. The log says it once for each destination.
+            if not self._no_mail_topic_logged:
+                self._no_mail_topic_logged = True
+                _log.warning(
+                    "alert email: the webhook is not an ntfy topic, so %d of %d stored addresses get no email",
+                    len(self.emails) - skip,
+                    len(self.emails),
+                )
+            return
         for i, addr in enumerate(self.emails[skip:], start=skip + 1):
             try:
                 post_url, body = ntfy_publish(mail_topic_url(url), payload)
@@ -707,6 +736,7 @@ class Notifier:
         self._enabled_flag = bool(enabled)
         if changed:
             self._last.clear()
+            self._no_mail_topic_logged = False
 
 
 # ── WILL THE BATTERY LAST THE NIGHT? (owner, 2026-11-04) ─────────────────────────────────────────────
@@ -1465,8 +1495,17 @@ def quiet_state_to_save(
 
 
 def _restored_stamp(wall, mono_now: float, wall_now: float, max_age: float | None) -> float | None:
-    """One saved wall stamp as a monotonic one, or None for a non-number, a future or a too-old stamp."""
+    """One saved wall stamp as a monotonic one, or None for a non-number, a number that is not finite, a
+    future or a too-old stamp."""
     if isinstance(wall, bool) or not isinstance(wall, (int, float)):
+        return None
+    try:
+        # The JSON reader accepts NaN, Infinity and an integer of any size. NaN passed both comparisons
+        # below and came back as a NaN stamp, which `quiet_licence_holds` reads as a licence with no end.
+        finite = _math.isfinite(wall)
+    except OverflowError:
+        finite = False
+    if not finite:
         return None
     age = wall_now - wall
     if age < 0 or (max_age is not None and age >= max_age):
@@ -1719,13 +1758,22 @@ def pps_alert_text(due: str, minutes: float, stratum, trust) -> tuple[str, str]:
 # succeeds after that alert. One failure is a blip and stays in the journal only.
 def update_streak_text(due: str, n: int, first_epoch: int, now: float) -> tuple[str, str]:
     """PURE: the title and message for a failing (`"lost"`) or recovered (`"back"`) update streak.
-    `first_epoch` 0 means the streak start is not known (the marker was already cleared). A clock that
+    `first_epoch` 0 means the streak start is not known (the marker was already cleared), and so does a
+    start past the range of the clock. A clock that
     stepped back past the start leaves the span unknown too: absence, never a 0 h 0 m span."""
     el = int(now) - int(first_epoch)
-    known = n > 0 and first_epoch > 0 and el >= 0
+    # A START PAST THE RANGE OF THE CLOCK IS NOT KNOWN. `localtime` raised OverflowError on it, out of
+    # `update_streak_main`, whose caller reads an exit code that the docstring does not list.
+    since = None
+    if first_epoch > 0:
+        try:
+            since = _time.strftime("%Y-%m-%d %H:%M", _time.localtime(first_epoch))
+        except (OverflowError, OSError, ValueError):
+            since = None
+    known = n > 0 and since is not None and el >= 0
     span = f"{el // 3600}h{(el % 3600) // 60}m" if known else "span unknown"
     if due == "lost":
-        since = _time.strftime("%Y-%m-%d %H:%M", _time.localtime(first_epoch)) if first_epoch > 0 else "unknown"
+        since = since or "unknown"
         return (
             "Tepna: box update failing",
             f"The box update has failed {n} runs in a row, first at {since} ({span}). "

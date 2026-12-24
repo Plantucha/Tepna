@@ -232,7 +232,7 @@ def test_validate_email_refuses_each_separator_and_del_but_not_the_first_printab
     with pytest.raises(alerts.AlertsError, match="control character"):
         alerts.validate_email("a\x7fb@example.org")
     assert alerts.validate_email("a!b@example.org") == "a!b@example.org", "0x21 is the first printable, not a space"
-    assert alerts.validate_email("a\x80b@example.org") == "a\x80b@example.org", "only 0x7F is DEL"
+    assert alerts.validate_email("a\xe9b@example.org") == "a\xe9b@example.org", "only 0x7F is DEL; a letter passes"
 
 
 def test_configured_emails_logs_the_reason_and_warns_only_above_the_cap(caplog):
@@ -805,3 +805,87 @@ def test_every_poller_test_file_pins_the_wall_clock():
     # A scan that examined nothing is not a pass (CLAUDE.md §4b), so the population is asserted too.
     assert len(pollers) >= 4, f"the scan found only {len(pollers)} poller test file(s): {pollers}"
     assert unpinned == [], f"{len(unpinned)} of {len(pollers)} poller test file(s) read the runner's clock: {unpinned}"
+
+
+# ── read 15 (Tern #23436): F7 the Unicode characters, F5 the mail topic ────────────────────────────────
+@pytest.mark.parametrize("c", ["\u00a0", "\u0085", "\u2028", "\u2029", "\u202e", "\u200b", "\u3000", "\ue000", "\x80"])
+def test_validate_email_refuses_each_unicode_space_control_and_format_character(c):
+    for value in (f"a{c}b@example.org", f"ab@exa{c}mple.org"):
+        with pytest.raises(alerts.AlertsError) as e:
+            alerts.validate_email(value)
+        assert str(e.value) == "email contains a space, a separator or a control character"
+
+
+@pytest.mark.parametrize(
+    "value", ["z\u00fcrich@example.org", "a@b\u00fccher.example", "\u5f20@example.org", "a+b_c-d@example.org"]
+)
+def test_validate_email_keeps_letters_marks_and_punctuation(value):
+    assert alerts.validate_email(value) == value
+
+
+@pytest.mark.parametrize(
+    "url, topic",
+    [
+        ("https://ntfy.example/t", True),
+        ("https://ntfy.example/t/?auth=x", True),
+        ("https://ntfy.example", False),
+        ("https://ntfy.example/", False),
+        ("https://discord.example/api/webhooks/1/tok", False),
+        ("https://[bad/t", False),
+    ],
+)
+def test_is_ntfy_topic_is_exactly_one_path_segment(url, topic):
+    assert alerts.is_ntfy_topic(url) is topic
+
+
+def _other_webhook(emails):
+    seen = []
+
+    async def post(url, payload, **kw):
+        seen.append((url, kw.get("headers")))
+        return True
+
+    url = "https://discord.example/api/webhooks/1/tok"
+    return alerts.Notifier(url, enabled=True, _post=post, emails=emails), seen, url
+
+
+def test_a_webhook_that_is_not_an_ntfy_topic_gets_no_mail_topic_post_and_one_log_line(caplog):
+    n, seen, url = _other_webhook(["a@example.org", "b@example.org", "c@example.org"])
+    with caplog.at_level(logging.WARNING, logger="tepna-capture"):
+        for _ in range(3):
+            assert asyncio.run(n.send("T", "M", email=True)) is True
+    assert seen == [(url, {"Email": "a@example.org"})] * 3, "no post to <token>-mail"
+    assert n.stats()["email_failed"] == 0
+    lines = [r.getMessage() for r in caplog.records if "alert email" in r.getMessage()]
+    assert lines == ["alert email: the webhook is not an ntfy topic, so 2 of 3 stored addresses get no email"]
+    assert "example.org" not in caplog.text and "tok" not in caplog.text
+
+
+def test_one_address_on_another_webhook_logs_nothing(caplog):
+    n, seen, url = _other_webhook(["a@example.org"])
+    with caplog.at_level(logging.WARNING, logger="tepna-capture"):
+        assert asyncio.run(n.send("T", "M", email=True)) is True
+    assert len(seen) == 1 and "alert email" not in caplog.text
+
+
+def test_a_new_destination_logs_the_missing_mail_topic_again(caplog):
+    n, seen, url = _other_webhook(["a@example.org", "b@example.org"])
+    with caplog.at_level(logging.WARNING, logger="tepna-capture"):
+        asyncio.run(n.send("T", "M", email=True))
+        n.configure(url, True)  # the same destination: no new line
+        asyncio.run(n.send("T", "M", email=True))
+        n.configure(url + "2", True)
+        asyncio.run(n.send("T", "M", email=True))
+        n.configure("https://ntfy.example/t", True)
+        asyncio.run(n.send("T", "M", email=True))
+    assert sum("is not an ntfy topic, so 1 of 2" in r.getMessage() for r in caplog.records) == 2
+    assert seen[-1][0] == "https://ntfy.example/" and seen[-1][1] == {"Email": "b@example.org"}
+
+
+def test_the_cap_held_email_on_another_webhook_names_each_address(caplog):
+    n, seen, url = _other_webhook(["a@example.org", "b@example.org"])
+    n._page_cap = 0
+    with caplog.at_level(logging.WARNING, logger="tepna-capture"):
+        assert asyncio.run(n.send("T", "M", email=True, cap_counted=True)) is True
+    assert seen == []
+    assert "is not an ntfy topic, so 2 of 2 stored addresses get no email" in caplog.text
