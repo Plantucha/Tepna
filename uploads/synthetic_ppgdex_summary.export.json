@@ -176,7 +176,10 @@
   "personalization": {
     "profile": null,
     "assumedDefaults": null,
-    "ansAge": null
+    "ansAge": null,
+    "restingHRBasis": null,
+    "restingHRReason": null,
+    "vo2maxEstReason": null
   },
   "apnea": null,
   "morphology": {
