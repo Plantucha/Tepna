@@ -56115,6 +56115,137 @@
       T.eq('a declared dimension prints as a squared unit', env.EEGUI ? env.EEGUI.powerSub({ unit: 'uV' }) : 'EEGUI absent', 'median epoch · (uV)²');
     });
 
+    /* BAND POWER IS A VARIANCE (board #18989 F12). The scale was |X|^2 / N^2 over a Hann window, one side and a
+       padded length, so the total read 14 % to 18 % of the power, and the share changed with the sample rate. */
+    group('EEGDex band power is the variance of the signal, at each sample rate', 'eegdex-dsp · epoch-bands · units', function (T) {
+      var D = env.EEGDSP;
+      if (!(D && typeof D.epochBands === 'function')) {
+        T.skip('EEGDSP.epochBands available', 'eegdex-dsp not wired in this lane');
+        return;
+      }
+      var totals = [];
+      // 100 Hz pads 3000 samples to 4096, 128 Hz pads 3840 to 4096: two different old scales
+      [100, 128, 256, 500].forEach(function (fs) {
+        var n = 30 * fs,
+          sig = new Float64Array(n);
+        for (var i = 0; i < n; i++) sig[i] = 20 * Math.sin((2 * Math.PI * 2 * i) / fs) + 10 * Math.sin((2 * Math.PI * 10 * i) / fs);
+        var b = D.epochBands(sig, 0, n, fs, { bins: true });
+        totals.push(b.total);
+        T.approx(fs + ' Hz: the total is 20\u00b2/2 + 10\u00b2/2', b.total, 250, 1, String(b.total));
+        T.approx(fs + ' Hz: delta holds its own sine', b.abs.delta, 200, 1, String(b.abs.delta));
+        T.approx(fs + ' Hz: alpha holds its own sine', b.abs.alpha, 50, 1, String(b.abs.alpha));
+        T.approx(
+          fs + ' Hz: the 1 Hz bins sum to the total',
+          b.bins.reduce(function (x, y) {
+            return x + y;
+          }, 0),
+          b.total,
+          1e-6,
+          ''
+        );
+        T.approx(fs + ' Hz: CONTROL \u00b7 the shares do not move', b.rel.delta, 0.8, 0.002, String(b.rel.delta));
+        T.approx(fs + ' Hz: CONTROL \u00b7 the edge does not move', b.sef95, 10, 0.1, String(b.sef95));
+      });
+      T.ok('the sample rate does not change the total by 1 %', Math.max.apply(null, totals) / Math.min.apply(null, totals) < 1.01, totals.join(' '));
+    });
+
+    /* Swift F16 — a power is in the square of the unit of the file. Three fixed decimals wrote the power of a
+       night in mV or V as 0, and the trend then said that the first stretch had no power. */
+    group('EEGDex keeps a small power: a night in mV or V does not read as 0', 'eegdex-dsp \u00b7 eegdex-render \u00b7 known-answer', function (T) {
+      var D = env.EEGDSP;
+      if (!(D && D.swaTrend && D.nightBands)) {
+        T.skip('EEGDSP.swaTrend available', 'eegdex-dsp not wired in this lane');
+        return;
+      }
+      var FS = 128,
+        near = function (a, b) {
+          return Math.abs(a / b - 1) < 1e-3;
+        };
+      function total(k) {
+        var x = new Float64Array(120 * FS);
+        for (var i = 0; i < x.length; i++) x[i] = k * (20 * Math.sin((2 * Math.PI * 2 * i) / FS) + 10 * Math.sin((2 * Math.PI * 10 * i) / FS));
+        return D.nightBands(x, FS).totalPower;
+      }
+      var uV = total(1);
+      T.ok('the total power scales with the square of the unit, mV', near(total(1e-3) * 1e6, uV), uV + ' ' + total(1e-3));
+      T.ok('…and V', near(total(1e-6) * 1e12, uV), String(total(1e-6)));
+      function trend(k) {
+        var st = [],
+          bn = [];
+        [300, 240, 190, 150, 120].forEach(function (p) {
+          /* 40 epochs: a shorter gap joins two REM periods, and the stretches with them. */
+          for (var i = 0; i < 40; i++) {
+            st.push('light');
+            bn.push({ abs: { delta: k * p } });
+          }
+          for (var j = 0; j < 10; j++) {
+            st.push('REM');
+            bn.push({ abs: { delta: k * 15 } });
+          }
+        });
+        return D.swaTrend(bn, st);
+      }
+      var a = trend(1),
+        b = trend(1e-6),
+        c = trend(1e-12);
+      T.eq('the decay does not depend on the unit', [b.decayPctPerPeriod, c.decayPctPerPeriod, b.reason, c.reason], [a.decayPctPerPeriod, a.decayPctPerPeriod, null, null]);
+      T.ok('CONTROL \u00b7 the decay is the least-squares slope over the first stretch', a.decayPctPerPeriod === -15, String(a.decayPctPerPeriod));
+      T.eq(
+        'each stretch keeps its power',
+        b.periods.map((p) => p.deltaPower),
+        [0.0003, 0.00024, 0.00019, 0.00015, 0.00012]
+      );
+      T.eq('CONTROL \u00b7 a stretch with no power still refuses', trend(0).reason, 'no-first-stretch-power');
+      var R = env.EEGUI;
+      if (R && R.swaHtml) {
+        var h = R.swaHtml({ swa: b });
+        T.ok('the card draws the bars and prints the power', /0\.0003000/.test(h) && !/measured no delta power/.test(h) && !/delta power 0\.000 *</.test(h), h.slice(0, 200));
+      } else T.skip('EEGUI.swaHtml', 'eegdex-render not wired in this lane');
+    });
+
+    /* Swift F11 — the run search stopped at each 30 s edge, so one spindle across the edge gave two halves:
+       two detections, or none when a half was under the 0.4 s floor. */
+    group('EEGDex counts a spindle across an epoch edge one time, in the epoch of its onset', 'eegdex-dsp \u00b7 spindles \u00b7 known-answer', function (T) {
+      var D = env.EEGDSP;
+      if (!(D && typeof D.detectSpindles === 'function')) {
+        T.skip('EEGDSP.detectSpindles available', 'eegdex-dsp not wired in this lane');
+        return;
+      }
+      var FS = 128;
+      // a steady 13.5 Hz background of 1 and one burst of 8 that starts at `at` and lasts `dur` seconds
+      function night(at, dur) {
+        var n = 90 * FS,
+          sig = new Float64Array(n);
+        for (var i = 0; i < n; i++) sig[i] = (i / FS >= at && i / FS < at + dur ? 8 : 1) * Math.sin((2 * Math.PI * 13.5 * i) / FS);
+        return sig;
+      }
+      function run(at, dur, stages) {
+        return D.detectSpindles(
+          night(at, dur),
+          FS,
+          stages.map(function (x) {
+            return { stage: x };
+          })
+        );
+      }
+      var N2 = ['light', 'light', 'light'];
+      var mid = run(14.5, 1, N2),
+        edge = run(29.5, 1, N2);
+      T.eq('CONTROL \u00b7 one burst inside an epoch is one detection', mid.spindles.length, 1);
+      T.eq('one burst across the edge is one detection', edge.spindles.length, 1, JSON.stringify(edge.spindles));
+      T.eq('it belongs to the epoch of its onset', edge.spindles[0] && edge.spindles[0].epoch, 0);
+      T.approx('it has the length of the same burst in mid-epoch', edge.spindles[0] && edge.spindles[0].durSec, mid.spindles[0] && mid.spindles[0].durSec, 0.05, '');
+      T.eq('a 0.5 s burst across the edge is kept, although each half is under the floor', run(29.75, 0.5, N2).spindles.length, 1);
+      T.eq('a 4 s burst across the edge is over the limit, and its two halves are not two spindles', run(28, 4, N2).spindles.length, 0);
+      T.eq('CONTROL \u00b7 a 4 s burst in mid-epoch is over the limit too', run(13, 4, N2).spindles.length, 0);
+      var two = run(29.5, 1, ['light', 'deep', 'light']);
+      T.eq('light to deep: one detection, counted in the stage of its onset', JSON.stringify([two.spindles.length, two.spindles[0] && two.spindles[0].stage]), '[1,"light"]');
+      T.eq('\u2026and the deep rate stays zero over its own minutes', two.byStage.deep, 0);
+      var wake = run(29.5, 1, ['light', 'wake', 'light']);
+      T.eq('light to wake: the part inside the staged epoch stays one detection', wake.spindles.length, 1);
+      T.ok('\u2026and it ends at the edge', !!wake.spindles[0] && wake.spindles[0].atSec + wake.spindles[0].durSec <= 30.001, JSON.stringify(wake.spindles));
+    });
+
     group('The five EEGDex band shares are independent medians and say so', 'eegdex · bands · known-answer', function (T) {
       var D = env.EEGDSP;
       if (!D) {
@@ -60363,6 +60494,49 @@
 
     /* Tern batch 225 · EGB-1 — four EEGDex surfaces printed a number or drew a series with no disc (F1 to
        F4). The registry gains three measured ids, and the render puts a disc on each tally and series. */
+    /* Tern ruling #19566 — F5 (no stager is not 0 % analyzable) and JAY-EEG-1 to 3. */
+    group('EEGDex · an unread night, an unscored span and a dropped tail each say so', 'eegdex-dsp + render · absence', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!(D && U && D.compute && D.sleepArchitecture && U.archHtml && U.qualityHtml)) {
+        T.skip('EEGDSP + EEGUI available', 'EEGDex not co-loaded in this runner');
+        return;
+      }
+      var fs = 64,
+        n = fs * (30 * 4 + 29),
+        sig = new Float32Array(n);
+      for (var i = 0; i < n; i++) sig[i] = 20 * Math.sin((2 * Math.PI * 2 * i) / fs) + 8 * Math.sin((2 * Math.PI * 10 * i) / fs) + ((i * 7919) % 13) - 6;
+      var rec = { samples: sig, fs: fs, unit: 'uV', channel: 'EEG', t0Ms: Date.UTC(2026, 8, 24, 1, 0, 0) };
+      var none = D.compute(rec, {});
+      T.eq('F5 · with no model the share is absent and named', [none.quality.analyzablePct, none.quality.analyzablePctReason], [null, 'no-stage-model']);
+      var q = U.qualityHtml(none);
+      T.ok('F5 · the row says that no model read the record', /no stage model read this record/.test(q) && !/0 of 4 epochs scored/.test(q));
+      T.ok('JAY-EEG-2 · the Duration row names the 29 s tail', /the last 29\.0 s fill no whole epoch/.test(q));
+      var ex = D.buildNodeExport(none);
+      T.eq('F5 · the export carries the null and its reason', [ex.quality.analyzablePct, ex.quality.analyzablePctReason], [null, 'no-stage-model']);
+      var given = D.compute(rec, { stages: [null, null, null, null] });
+      T.eq('F5 · a stager that scored nothing is a true 0', [given.quality.analyzablePct, 'analyzablePctReason' in given.quality], [0, false]);
+
+      /* 3 unscored before onset, 2 inside the sleep period, 4 after the last sleep epoch: 9 in all. */
+      var st = [null, null, 'wake', null, 'light', 'wake', null, 'deep', null, 'light', null, null, null, null],
+        a = D.sleepArchitecture(st);
+      T.eq('JAY-EEG-1 · each span counts its own unscored epochs', a.unscoredSpans, { beforeOnset: { unscored: 3, epochs: 4 }, sleepPeriod: { unscored: 2, epochs: 6 } });
+      T.eq('JAY-EEG-1 · no sleep epoch, no span', D.sleepArchitecture(['wake', null, 'wake']).unscoredSpans, null);
+      var html = U.archHtml({ nEpochs: 14, epochSec: 30, architecture: a.arch, architectureAbsence: a.absence, architectureUnscoredSpans: a.unscoredSpans });
+      T.eq('JAY-EEG-1 · WASO, Awak and Shifts name the sleep period', (html.match(/2 of 6 epochs from the first to the last sleep epoch have no stage/g) || []).length, 3);
+      T.eq('JAY-EEG-1 · SOL names the epochs before onset', (html.match(/3 of 4 epochs before sleep onset have no stage/g) || []).length, 1);
+      var full = D.sleepArchitecture(['wake', 'light', 'wake', 'deep', 'light']);
+      T.ok(
+        'JAY-EEG-1 · a fully scored night prints no such line',
+        !/have no stage/.test(U.archHtml({ nEpochs: 5, epochSec: 30, architecture: full.arch, architectureAbsence: full.absence, architectureUnscoredSpans: full.unscoredSpans }))
+      );
+      var per = [
+        { period: 0, fromEpoch: 0, toEpoch: 9, epochs: 10, deltaPower: 4 },
+        { period: 1, fromEpoch: 20, toEpoch: 29, epochs: 10, deltaPower: 3 }
+      ];
+      var sw = U.swaHtml({ swa: { periods: per, fit: { slope: -1, intercept: 4 }, decayPctPerPeriod: -25, population: { measured: 2, stretches: 2, excluded: 0 } } });
+      T.ok('JAY-EEG-3 · the note bounds a stretch by REM, not by wake', /to the start of the next REM period/.test(sw) && /Wake does not end a stretch/.test(sw));
+    });
     group('Tern batch 225 · EGB-1 — EEGDex rows, tallies and the delta-power bars carry a disc', 'eegdex · render · badges · registry', function (T) {
       var D = env.EEGDSP,
         U = env.EEGUI,
@@ -60548,9 +60722,12 @@
          side changed. The 8 h night is the memoised pre-stated one, so this costs no generation. */
       var eight = eegPrestatedNight(D, 'on'),
         sw = eight.res.swa;
-      T.eq('the engine publishes the fitted line beside the percentage', JSON.stringify(sw.fit), JSON.stringify({ slope: -1.768, intercept: 11.321 }));
+      /* Swift F12: the power is a variance now. At 100 Hz the scale grew by 2 x 4096 / (0.375 x 3000) = 7.28,
+         and the slope, the intercept and the tolerance below grew by that same factor.
+         Swift F16: the fit reads the medians before rounding, which moved the intercept from 82.468. */
+      T.eq('the engine publishes the fitted line beside the percentage', JSON.stringify(sw.fit), JSON.stringify({ slope: -12.875, intercept: 82.467 }));
       T.eq('the fit covers the stretches the decay was read over', sw.periods.length, 6);
-      T.ok('the intercept is the fitted power at the first stretch', Math.abs(sw.fit.intercept - sw.periods[0].deltaPower) < 0.2, sw.fit.intercept + ' against ' + sw.periods[0].deltaPower);
+      T.ok('the intercept is the fitted power at the first stretch', Math.abs(sw.fit.intercept - sw.periods[0].deltaPower) < 1.456, sw.fit.intercept + ' against ' + sw.periods[0].deltaPower);
       var sw8 = U.swaHtml(eight.res);
       T.eq('the figure draws one bar per stretch', (sw8.match(/<rect /g) || []).length, 6);
       T.ok('and it draws the fitted line as a dashed line', sw8.indexOf('stroke-dasharray') >= 0);
