@@ -56,6 +56,19 @@ The two ends must agree, and so must each row and each single file between them.
 is a `clock-seam`, and the majority does not hide it. A clock log that says the stamps sat in an old zone
 between the witnesses (`capture_absorbed_sec`, 7.5 min or more) is a `clock-seam` too.
 
+**Generation 4 (board #21834, points R2 to R5).**
+
+- A date whose files agree on an offset that no zone has counts as a date that differs. Such a date shows
+  a copy that moved the file times, so the vote is off.
+- A file is a control only when the start rows prove its offset. The start rows before, in and after the
+  file must all have that offset, and no second recorded offset may fit. A file near a change of the
+  recorded offset is thus no control (board #22150).
+- A harvest writes a night with `zone-one-end` again while its capture folders still change. These are
+  the folder of the night and those of the three days after it. The night thus gets a later witness.
+- A new write keeps an old `clock-seam`, as it keeps an old zone, when the two documents measured one
+  device offset.
+- A new write also keeps the old zone when only the folder of a witness is gone. An old `offset-voted` zone does not hold in that case.
+
 **Limit.** The column `capture_absorbed_sec` exists since 2026-10-26. Before that date, sample files that
 overlap without a gap can carry the old offset past the therapy. Each file then votes the old zone, and
 nothing in the archive says so. The same holds for a shift that no row of the clock log recorded.
