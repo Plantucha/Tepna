@@ -146,6 +146,41 @@ for (const bad of [Number.NaN, null, undefined, Number.POSITIVE_INFINITY]) {
   same(kept.unmeasuredGaps, [{ idx: 650, endIdx: 13_000 }], 'the one session that the rate rule keeps names its hole too');
   same(kept.gaps, [], '…and holds no gap with no length');
 }
+/* ── THE READERS REFUSE OVER SUCH A HOLE (residue 2026-12-23-no-reader-refuses-over-an-unmeasured-ecg-hole) ──
+   The stretch after the hole stands early by an unknown time, and no window reason of the DSP covers it, so
+   the reason names the hole and the span it shifts. Each leg below fails on a helper that always gives null,
+   on one that ignores the union, and on one that refuses a record whose holes all have a length. */
+{
+  const R = Fold.unmeasuredHoleRefusal;
+  eq(typeof R, 'function', 'the merge exports the refusal of an unmeasured hole');
+  if (typeof R === 'function') {
+    const holed = mergeEcg([ecg(0, 1300), ecg(20_000, 1300, { gaps: [{ idx: 650, ms: Number.NaN }] }), ecg(60_000, 1300)], sink());
+    const why = R(holed);
+    ok(typeof why === 'string' && why.startsWith('ecg-unmeasured-hole: 1 hole(s)'), `a merged night with one such hole refuses by name: ${why}`);
+    /* 650 samples at 130 Hz = 5.0 s = 0.1 min: the stretch from the hole to the end of its fragment. */
+    ok(typeof why === 'string' && why.includes('0.1 min'), `and it gives the span that the hole shifts: ${why}`);
+    const two = mergeEcg(
+      [
+        ecg(0, 13_000, {
+          gaps: [
+            { idx: 650, ms: Number.NaN },
+            { idx: 6_500, ms: null }
+          ]
+        }),
+        ecg(200_000, 1300)
+      ],
+      sink()
+    );
+    const why2 = R(two);
+    /* Both holes shift one tail, 650 → 13,000: 12,350 samples = 95 s = 1.6 min, not 2.3 min (the sum). */
+    ok(typeof why2 === 'string' && why2.startsWith('ecg-unmeasured-hole: 2 hole(s)') && why2.includes('1.6 min'), `two holes in one fragment count their stretch once: ${why2}`);
+    eq(R(twoFrag), null, 'a merged night whose holes all have a length gives no refusal');
+    eq(R(mergeEcg([ecg(0, 1300, { gaps: [{ idx: 100, ms: 900 }] })], sink())), null, 'nor does the one fragment of a night with a measured hole');
+    eq(R(null), null, 'and an absent record is not refused here (its own reader says so)');
+    ok(String(R({ unmeasuredGaps: [{ idx: 0, endIdx: 40 }], fs: null })).includes('40 samples'), 'with no rate, the span is given in samples, never in a made-up time');
+  }
+}
+
 /* THE ERROR OF A JOIN MUST NOT ADD UP: 61 fragments of 10 s, each 5 s apart, with no hole inside. */
 {
   const many = mergeEcg(
@@ -384,6 +419,15 @@ ok(/mergeEcg\(\s*p\.ecg\.map\(/.test(tb), 'the fold still merges its ECG fragmen
 ok(/\{ leaveOutOddRate: true \}/.test(tb) && /sessionsLeftOutBlock\(rec\)/.test(tb), 'it keeps the longest time base, and the export names what was left out');
 ok(/const keptH = keptOverlapHours\(rec\.sessionsKept, legs\)/.test(tb), 'the fold reads the floor off that function');
 ok(/keptH < MIN_OVERLAP\) throw new Error\(`ecg-kept-overlap-short/.test(tb), 'and it refuses with a named reason when the kept sessions miss the overlap floor');
+ok(
+  imports(tb, 'unmeasuredHoleRefusal') && /const holeRefusal = unmeasuredHoleRefusal\(rec\);\s*if \(holeRefusal\) throw new Error\(holeRefusal\);/.test(tb),
+  'the fold refuses the ECG leg of a night with an unmeasured hole, by its reason'
+);
+ok(
+  imports(dsw, 'unmeasuredHoleRefusal') &&
+    /const holeRefusal = unmeasuredHoleRefusal\(rec\);\s*if \(holeRefusal\) \{\s*console\.error\(`\[ECG\] REFUSED: \$\{holeRefusal\}[^`]*`\);\s*process\.exit\(2\);/.test(dsw),
+  'and the sigma-window tool writes no ECG file over one'
+);
 ok(/mergePpg\(p\.ppg\.map\(/.test(tb), 'the fold still merges its PPG fragments');
 
 /* The sigma-window tool's own two rows: no text join of a night's parts, and no parser of its own.
