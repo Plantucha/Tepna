@@ -1266,7 +1266,7 @@ function hrvLimitLine(id, key, label, rows, hue, applies) {
   const limit = HRV_BANDS[id][key];
   const data = rows.map((r) => (!applies || applies(r) ? limit : null));
   const alone = (i) => data[i] != null && data[i - 1] == null && data[i + 1] == null;
-  return { label: `${label} (${limit})`, data, borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: applies ? data.map((_, i) => (alone(i) ? 2 : 0)) : 0 };
+  return { label: `${label} (${limit})`, data, limit: true, borderColor: rgba(hue, 0.4), borderDash: [4, 2], pointRadius: applies ? data.map((_, i) => (alone(i) ? 2 : 0)) : 0 };
 }
 /* The LF/HF band is a band for a morning reading. An all-night row keeps its value and gets no grade
    and no limit, as its tile says. */
@@ -1305,6 +1305,10 @@ function hileByMonth(rows) {
 function _hileBarTitle(count, measured) {
   if (!Number.isFinite(count) || !Number.isFinite(measured) || measured <= 0) return 'not measured';
   return count + ' of ' + measured + ' days with scores';
+}
+/* The chart engine has no tooltip, so the population of each bar stands in text under the chart. */
+function hileCountsText(hile) {
+  return hile.labels.map((l, i) => l + ': ' + _hileBarTitle(hile.counts[i], hile.measured[i])).join(' · ');
 }
 
 /* ∅ A DAY WITH NO SESSION IS A GAP, NOT A NEIGHBOUR. The canvas places point i by its index, so a trend
@@ -1386,8 +1390,8 @@ function renderAllCharts(sessionRows, sm) {
   mkChart('ch_cv', labs, [{ label: 'CV %', data: Sf((r) => r.d_cv_calc), borderColor: rgba('cyan', 1), fill: false }]);
   mkChart('ch_rmssd_sdnn', labs, [
     { label: 'rMSSD/SDNN', data: Sf((r) => r.d_rmssd_sdnn), borderColor: rgba('purple', 1), fill: false },
-    { label: 'Threshold 0.5', data: rows.map(() => 0.5), borderColor: rgba('yellow', 0.5), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Threshold 0.9', data: rows.map(() => 0.9), borderColor: rgba('green', 0.5), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Threshold 0.5', data: rows.map(() => 0.5), borderColor: rgba('yellow', 0.5), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: 'Threshold 0.9', data: rows.map(() => 0.9), borderColor: rgba('green', 0.5), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_mxdmn_meanrr', labs, [{ label: 'MxDMn/MeanRR', data: Sf((r) => r.d_mxdmn_meanrr), borderColor: rgba('blue', 1), fill: false }]);
   mkChart('ch_se_div', labs, [{ label: '|Stress−Energy|', data: Sf((r) => r.d_se_div), borderColor: rgba('yellow', 1), backgroundColor: rgba('yellow', 0.1), fill: true }]);
@@ -1414,7 +1418,7 @@ function renderAllCharts(sessionRows, sm) {
   ]);
   mkChart('ch_svi', labs, [
     { label: 'Sympathovagal Index', data: Sf((r) => r.d_svi), borderColor: rgba('blue', 1), fill: false },
-    { label: 'Zero (balanced)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero (balanced)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_spectral_ent', labs, [{ label: 'Spectral Entropy', data: Sf((r) => r.d_spectral_ent), borderColor: rgba('cyan', 1), fill: false }]);
   mkChart('ch_lfhf_total', labs, [{ label: '(LF+HF)/Total', data: Sf((r) => r.d_lfhf_totpow), borderColor: rgba('teal', 1), fill: false }]);
@@ -1435,7 +1439,7 @@ function renderAllCharts(sessionRows, sm) {
   mkChart('ch_vei', labs, [{ label: 'Vagal Efficiency (rMSSD/HR)', data: Sf((r) => r.d_vei), borderColor: rgba('blue', 1), fill: false }, hrvLimitLine('d_vei', 'good', 'Optimal', rows, 'green')]);
   mkChart('ch_sdi', labs, [
     { label: 'Sympathetic Dominance', data: Sf((r) => r.d_sdi), borderColor: rgba('red', 1), fill: false },
-    { label: 'Balanced (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Balanced (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
 
   // ROLLING
@@ -1447,7 +1451,7 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_ari', r.d_ari, 0.15)),
       fill: true
     },
-    { label: 'Baseline (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.6), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Baseline (1.0)', data: rows.map(() => 1.0), borderColor: rgba('yellow', 0.6), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_sdnn_z', labs, [
     {
@@ -1457,8 +1461,8 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_sdnn_z', hrvSdnnZGraded(r), 0.15, { good: 'blue' })),
       fill: true
     },
-    { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: '-1 SD', data: rows.map(() => -1), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: '+1 SD', data: rows.map(() => 1), borderColor: rgba('green', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: '-1 SD', data: rows.map(() => -1), borderColor: rgba('red', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_rmssd_rolling', labs, [
     { label: 'rMSSD (raw)', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [2, 2] },
@@ -1468,7 +1472,7 @@ function renderAllCharts(sessionRows, sm) {
   mkChart('ch_rmssd_cv', labs, [{ label: '7d rMSSD CV%', data: Sf((r) => r.d_rmssd_cv7), borderColor: rgba('purple', 1), fill: false }]);
   mkChart('ch_stress_ac', labs, [
     { label: 'Stress Autocorrelation lag-1', data: Sf((r) => r.d_stress_ac), borderColor: rgba('yellow', 1), fill: false },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
 
   // POINCARÉ & TOICHI
@@ -1547,7 +1551,7 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_abs', r.d_abs, 0.15)),
       fill: true
     },
-    { label: 'Balanced (0)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Balanced (0)', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_sfd', labs, [
     {
@@ -1557,7 +1561,7 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_sfd', r.d_sfd, 0.15)),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.3), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_focus_eff', labs, [{ label: 'Focus Efficiency', data: Sf((r) => r.d_focus_eff), borderColor: rgba('cyan', 1), fill: false }]);
   mkChart('ch_pns_eff', labs, [{ label: 'PNS Efficiency', data: Sf((r) => r.d_pns_eff), borderColor: rgba('purple', 1), fill: false }]);
@@ -1571,8 +1575,8 @@ function renderAllCharts(sessionRows, sm) {
       pointBackgroundColor: rows.map((r) => (r.d_otr_sat ? rgba('red', 1) : rgba('orange', 1))),
       pointRadius: rows.map((r) => (r.d_otr_sat ? 6 : 2))
     },
-    { label: `Caution (${OTR_HIGH})`, data: rows.map(() => OTR_HIGH), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Saturated (500)', data: rows.map(() => 500), borderColor: rgba('red', 0.2), borderDash: [2, 4], pointRadius: 0 }
+    { label: `Caution (${OTR_HIGH})`, data: rows.map(() => OTR_HIGH), borderColor: rgba('red', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: 'Saturated (500)', data: rows.map(() => 500), borderColor: rgba('red', 0.2), limit: true, borderDash: [2, 4], pointRadius: 0 }
   ]);
   mkChart('ch_rmssd_circ', labs, [
     { label: 'rMSSD Raw', data: S('_rmssd'), borderColor: rgba('teal', 0.5), fill: false, borderDash: [3, 2] },
@@ -1596,7 +1600,7 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'VO2 HRV-adj', data: S('d_vo2_hrv'), borderColor: rgba('green', 1), fill: false, borderWidth: 2 },
     { label: '7d Rolling Avg', data: S('d_vo2_roll7'), borderColor: rgba('cyan', 1), fill: false, borderDash: [5, 2], borderWidth: 2 },
     // ∅ — the profile answers 0 when no ground truth was entered, and 0 is not a VO₂. Then no line.
-    ...(vo2gt > 0 ? [{ label: 'VO₂ Ground Truth', data: rows.map(() => vo2gt), borderColor: rgba('yellow', 0.7), borderDash: [6, 3], pointRadius: 0, borderWidth: 1 }] : []),
+    ...(vo2gt > 0 ? [{ label: 'VO₂ Ground Truth', data: rows.map(() => vo2gt), borderColor: rgba('yellow', 0.7), limit: true, borderDash: [6, 3], pointRadius: 0, borderWidth: 1 }] : []),
     { ...hrvLimitLine('d_vo2_hrv', 'good', 'Excellent threshold', rows, 'teal'), borderDash: [2, 4], borderWidth: 1 }
   ]);
   // VO2max delta
@@ -1608,9 +1612,9 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_vo2_delta', r.d_vo2_delta, 0.2)),
       fill: true
     },
-    { label: '+3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.good), borderColor: rgba('green', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: '-3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.warn), borderColor: rgba('red', 0.4), borderDash: [4, 2], pointRadius: 0 },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.5), borderDash: [6, 2], pointRadius: 0 }
+    { label: '+3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.good), borderColor: rgba('green', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: '-3 band', data: rows.map(() => HRV_BANDS.d_vo2_delta.warn), borderColor: rgba('red', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 },
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.5), limit: true, borderDash: [6, 2], pointRadius: 0 }
   ]);
   // VO2 vs HR scatter
   if (charts['ch_vo2_hr_scatter']) charts['ch_vo2_hr_scatter'].destroy();
@@ -1662,7 +1666,7 @@ function renderAllCharts(sessionRows, sm) {
       }),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
 
   // BP CHARTS REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from HRV is
@@ -1682,7 +1686,7 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_pnn50_slope', r.d_pnn50_slope, 0.15)),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   // New v2.5 rolling charts
   mkChart('ch_hrv_momentum', labs, [
@@ -1693,7 +1697,7 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_hrv_momentum_dir', r.d_hrv_momentum_dir, 0.15)),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_welfare', labs, [
     { label: 'Welfare Index', data: Sf((r) => r.d_welfare), borderColor: rgba('blue', 1), fill: false },
@@ -1723,19 +1727,15 @@ function renderAllCharts(sessionRows, sm) {
       backgroundColor: rows.map((r) => hrvGradeFill('d_rmssd_delta_pct', r.d_rmssd_delta_pct, 0.15)),
       fill: true
     },
-    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), borderDash: [4, 2], pointRadius: 0 }
+    { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   // High-stress/low-energy bar
   const hile = hileByMonth(sessionRows);
   barChart('ch_hile', hile.labels, [{ label: 'High-Stress days (of days with scores)', data: hile.counts, backgroundColor: rgba('red', 0.6), borderColor: rgba('red', 1), borderWidth: 1 }], {
-    type: 'bar',
-    extra: {
-      plugins: {
-        legend: { labels: { color: '#6e85a8', font: { size: 10 }, boxWidth: 12 } },
-        tooltip: { callbacks: { label: (ctx) => _hileBarTitle(hile.counts[ctx.dataIndex], hile.measured[ctx.dataIndex]) } }
-      }
-    }
+    type: 'bar'
   });
+  const hileNote = document.getElementById('hileCounts');
+  if (hileNote) hileNote.textContent = hileCountsText(hile);
 
   // DISTRIBUTIONS & PATTERNS tab (histograms, weekday rhythm, correlation explorer + matrix)
   if (typeof renderPatterns === 'function') {
@@ -2301,10 +2301,6 @@ function renderCardiovascularResearch(rows) {
     pointRadii: camqPts.map(function (p) {
       return p.symp && p.para === 3 ? 2 : 4;
     }),
-    pointNotes: camqPts.map(function (p) {
-      if (p._gap) return 'no CAMQ score on this day';
-      return p.para + ' of 3 parasympathetic indicators' + (p.symp ? '' : ' · no sympathetic correction');
-    }),
     bands: [
       { from: 60, to: 100, color: 'rgba(57,217,138,.06)' },
       { from: 30, to: 60, color: 'rgba(255,184,77,.06)' },
@@ -2312,7 +2308,26 @@ function renderCardiovascularResearch(rows) {
     ]
   });
 
+  var camqNote = document.getElementById('camqCounts');
+  if (camqNote) camqNote.textContent = camqCountsText(camqPts);
+
   // ch_map_est (HRV→MAP regression) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
+}
+/* How many scores stand on 3, 2 or 1 indicators, and how many have no sympathetic correction. The
+   chart shows the case of each point by its shape, and this line gives the counts. */
+function camqCountsText(pts) {
+  const scored = pts.filter((p) => !p._gap);
+  if (!scored.length) return 'No CAMQ score.';
+  const parts = [3, 2, 1, 0].map((k) => [k, scored.filter((p) => p.para === k).length]).filter((x) => x[1] > 0);
+  const bare = scored.filter((p) => !p.symp).length;
+  return (
+    scored.length +
+    (scored.length === 1 ? ' score: ' : ' scores: ') +
+    parts.map((x) => x[1] + ' from ' + x[0] + ' of 3 parasympathetic indicators').join(', ') +
+    '. Without a sympathetic correction: ' +
+    bare +
+    '.'
+  );
 }
 
 /* HS-1 (Tern batch 144 F1) — the CAMQ card names three bands in its legend, and the chart drew
@@ -2395,16 +2410,7 @@ function drawSimpleLine(canvasId, dates, values, opts) {
       responsive: true,
       maintainAspectRatio: false,
       plugins: {
-        legend: { display: false },
-        tooltip: {
-          mode: 'index',
-          intersect: false,
-          callbacks: {
-            afterLabel: function (c) {
-              return opts.pointNotes ? opts.pointNotes[c.dataIndex] : undefined;
-            }
-          }
-        }
+        legend: { display: false }
       },
       scales: {
         y: {

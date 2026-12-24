@@ -50,6 +50,18 @@
     if (a === 0) return '0';
     return v.toFixed(2);
   }
+  /* ONE LABEL FOR EACH TICK. The number of decimals comes from the step between the ticks, because a
+     fixed number printed 3.75 and 3.80 as one "3.8". One tick has no step, so it takes `fmt`. */
+  function tickText(v, tk) {
+    var step = tk.length > 1 ? Math.abs(tk[1] - tk[0]) : 0;
+    if (!(step > 0)) return fmt(v);
+    if (v === 0) return '0';
+    for (var d = 0; d < 8; d++) {
+      var scaled = step * Math.pow(10, d);
+      if (scaled >= 0.999 && Math.abs(scaled - Math.round(scaled)) < 1e-6 * scaled) break;
+    }
+    return v.toFixed(d);
+  }
   // produce ~count "nice" tick values spanning [lo,hi]
   function ticks(lo, hi, count) {
     if (!(hi > lo)) {
@@ -66,9 +78,11 @@
     for (var t = start; t <= hi + step * 0.5; t += step) out.push(Math.round(t / step) * step);
     return out;
   }
-  // One finite value draws a point; a scatter point needs a finite x as well as a finite y.
+  /* One finite value draws a point; a scatter point needs a finite x as well as a finite y. A dataset
+     with `limit: true` is a line that nobody measured, so it does not earn a scale on its own. */
   function hasPoint(datasets, type) {
     return datasets.some(function (d) {
+      if (d.limit === true) return false;
       return (d.data || []).some(function (v) {
         if (type === 'scatter') return !!v && isNum(v.x) && isNum(v.y);
         return isNum(v && typeof v === 'object' ? v.y : v);
@@ -296,12 +310,12 @@
         ctx.fillStyle = tickC;
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
-        ctx.fillText(fmt(v), X - 6, py);
+        ctx.fillText(tickText(v, tk), X - 6, py);
       } else {
         ctx.fillStyle = tickC;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(fmt(v), X + W + 6, py);
+        ctx.fillText(tickText(v, tk), X + W + 6, py);
       }
     });
     ctx.textBaseline = 'alphabetic';
@@ -314,6 +328,36 @@
       ctx.font = TICK_FONT;
       ctx.fillText(title, 0, 0);
       ctx.restore();
+    }
+  }
+
+  // One point mark. `crossRot` and `star` are strokes in the colour of the point; the others are filled.
+  function mark(ctx, style, x, y, r) {
+    ctx.beginPath();
+    if (style === 'triangle') {
+      ctx.moveTo(x, y - r);
+      ctx.lineTo(x + r * 0.87, y + r / 2);
+      ctx.lineTo(x - r * 0.87, y + r / 2);
+      ctx.closePath();
+      ctx.fill();
+    } else if (style === 'crossRot' || style === 'star') {
+      var k = r * 0.71;
+      ctx.moveTo(x - k, y - k);
+      ctx.lineTo(x + k, y + k);
+      ctx.moveTo(x - k, y + k);
+      ctx.lineTo(x + k, y - k);
+      if (style === 'star') {
+        ctx.moveTo(x - r, y);
+        ctx.lineTo(x + r, y);
+        ctx.moveTo(x, y - r);
+        ctx.lineTo(x, y + r);
+      }
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.stroke();
+    } else {
+      ctx.arc(x, y, r, 0, 6.2832);
+      ctx.fill();
     }
   }
 
@@ -405,6 +449,23 @@
       return out;
     }
 
+    /* A caller can paint under the series, for example the three CAMQ bands. The hook gets the plot
+       area and the left scale only. */
+    (this.config.plugins || []).forEach(function (pl) {
+      if (!pl || typeof pl.beforeDatasetsDraw !== 'function') return;
+      pl.beforeDatasetsDraw({
+        ctx: ctx,
+        chartArea: { left: X, right: X + W, top: Y, bottom: Y + H },
+        scales: {
+          y: {
+            getPixelForValue: function (v) {
+              return yAt(v, false);
+            }
+          }
+        }
+      });
+    });
+
     datasets.forEach(function (d, di) {
       var p = pts(d);
       // band fill to next dataset
@@ -446,22 +507,17 @@
           ctx.fill();
         }
       } else if (d.fill === true) {
-        ctx.beginPath();
-        var s2 = false,
-          fx1 = null;
+        /* ∅ ONE AREA FOR EACH RUN of present points. One area over the whole line crossed each gap, and
+           gave a height to days that have no value. */
+        ctx.fillStyle = d.backgroundColor || 'rgba(120,120,120,0.1)';
         for (var k = 0; k < p.length; k++) {
-          if (!p[k]) continue;
-          if (!s2) {
-            ctx.moveTo(p[k].x, Y + H);
-            ctx.lineTo(p[k].x, p[k].y);
-            s2 = true;
-          } else ctx.lineTo(p[k].x, p[k].y);
-          fx1 = p[k].x;
-        }
-        if (s2) {
-          ctx.lineTo(fx1, Y + H);
+          if (!p[k] || p[k - 1]) continue;
+          var e = k;
+          ctx.beginPath();
+          ctx.moveTo(p[k].x, Y + H);
+          for (; p[e]; e++) ctx.lineTo(p[e].x, p[e].y);
+          ctx.lineTo(p[e - 1].x, Y + H);
           ctx.closePath();
-          ctx.fillStyle = d.backgroundColor || 'rgba(120,120,120,0.1)';
           ctx.fill();
         }
       }
@@ -490,9 +546,7 @@
         var pr = at(d.pointRadius, z, d.pointRadius != null ? d.pointRadius : prDef);
         if (!pr) continue;
         ctx.fillStyle = at(d.pointBackgroundColor, z, d.borderColor || '#58A6FF');
-        ctx.beginPath();
-        ctx.arc(p[z].x, p[z].y, pr, 0, 6.2832);
-        ctx.fill();
+        mark(ctx, at(d.pointStyle, z, 'circle'), p[z].x, p[z].y, pr);
       }
     });
   };
@@ -643,7 +697,7 @@
     };
     xtk.forEach(function (v) {
       if (v < xlo || v > xhi) return;
-      ctx.fillText(fmt(v), xAt(v), Y + H + 6);
+      ctx.fillText(tickText(v, xtk), xAt(v), Y + H + 6);
     });
     ctx.textBaseline = 'alphabetic';
     if (xTitle) {

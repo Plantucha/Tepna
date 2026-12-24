@@ -43,7 +43,7 @@
     ch_spectral_ent: 'emerging',
     ch_lfhf_total: 'emerging',
     /* ── Composite scores (HRVDex-derived) ── */
-    ch_ans_load: 'experimental',
+    ch_ans_load: 'heuristic' /* = REGISTRY.ansLoad */,
     ch_coh_energy: 'experimental',
     ch_pti: 'experimental',
     ch_incoherent_stress: 'experimental',
@@ -148,6 +148,7 @@
     ch_sdnn_z: ['sdnnZ'],
     ch_sd1_sd2: ['sd1', 'sd2'],
     ch_sd1sd2_ratio: ['sd1sd2'],
+    ch_ans_load: ['ansLoad'],
     ch_efc: ['efc'],
     ch_crs: ['crs'],
     ch_abs: ['abs'],

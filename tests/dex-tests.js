@@ -71439,6 +71439,19 @@
       T.eq('ch_hrv_sdnn is the one card whose series do NOT share a tier', spanning.join(','), 'ch_hrv_sdnn');
       T.eq('…and the four over-claiming cards now read heuristic', [H.MAP.ch_efc, H.MAP.ch_crs, H.MAP.ch_otr, H.MAP.ch_welfare].join(','), 'heuristic,heuristic,heuristic,heuristic');
       T.eq('…and the under-claiming one reads validated', H.MAP.ch_vlf_pct, 'validated');
+      /* A label that the registry does not know hides its card from the loop above. `ANS Load Score` did
+         that, and the card kept a better tier than `ansLoad` (board #23513, C6). So each declared card is
+         held to its declared metrics too. */
+      T.eq(
+        'each declared card states the weakest tier of its declared metrics',
+        Object.keys(H.METRIC)
+          .filter(function (id) {
+            return H.MAP[id] !== weakestOf(H.METRIC[id]);
+          })
+          .join(','),
+        ''
+      );
+      T.eq('…and the ANS load card is a declared card', (H.METRIC.ch_ans_load || []).join(',') + ':' + H.MAP.ch_ans_load, 'ansLoad:heuristic');
       T.eq('CONTROL · a card with no registry metric keeps its declared tier', H.MAP.ch_cv + ':' + !H.METRIC.ch_cv, 'validated:true');
     });
 
@@ -79617,7 +79630,22 @@
         T.eq('a month with no scores has no ratio to state', ht(null, null), 'not measured');
         T.eq('a scored month with no population falls back to absence, never a ratio', ht(1, 0), 'not measured');
       }
-      T.ok('the High-Stress bar passes its scored-day count to the tooltip', /_hileBarTitle\(hile\.counts\[/.test(src), 'the ch_hile call lost its population');
+      var ca = src.indexOf('function hileCountsText(hile) {');
+      var cb = ca >= 0 ? src.indexOf('\n}\n', ca) : -1;
+      T.ok('the count text is sliceable out of the render', ca >= 0 && cb > ca, 'the slice markers moved: update this group with them');
+      if (ta >= 0 && tb > ta && ca >= 0 && cb > ca) {
+        var ct = new Function(src.slice(ta, tb + 3) + src.slice(ca, cb + 3) + '\nreturn hileCountsText;')();
+        T.eq(
+          'the text under the bars states the population of each month',
+          ct({ labels: ['Mar 26', 'Apr 26'], counts: [1, null], measured: [20, null] }),
+          'Mar 26: 1 of 20 days with scores · Apr 26: not measured'
+        );
+      }
+      T.ok(
+        'the page gets that text',
+        /hileNote\.textContent = hileCountsText\(hile\)/.test(src) && /id="hileCounts"/.test((env.srcHtml || {})['HRVDex.src.html'] || ''),
+        'the ch_hile card lost its population'
+      );
       /* §∅ A MEASURED `0` IS NOT AN UNMEASURED DAY. `d_hile` is 1 / 0 / NaN, and the cell's truthy
          ternary answered the grey em dash for both 0 and NaN, so the table could not tell "measured and
          not high-stress" from "no subjective scores" while every sibling column separates the two
@@ -80171,6 +80199,197 @@
       T.eq('a list with no dated row still exports nothing', HC.compute({ rows: [row(null, 15)] }, { kernel: null }), null);
     });
 
+    group('HRVDex chart — bands, point shapes, areas, limit lines and tick labels reach the canvas', 'hrvdex-chart · hrvdex-render · absence · known-answer', function (T) {
+      /* Board #23513, C1 to C3 and C5. Each leg reads the canvas calls and not the source text, because
+         a leg over the text passed for a year of bands that no reader saw. */
+      var csrc = (env.sources || {})['hrvdex-chart.js'] || '';
+      var rsrc = (env.sources || {})['hrvdex-render.js'] || '';
+      T.ok('both sources reach this lane', !!csrc && !!rsrc, 'engine=' + csrc.length + ' render=' + rsrc.length);
+      if (!csrc || !rsrc) return;
+      var ChartC = new Function('window', csrc + '\nreturn window.Chart;')({ devicePixelRatio: 1, requestAnimationFrame: function () {} });
+      function recorder() {
+        var log = { text: [], rects: [], fills: [], strokes: [] },
+          path = [];
+        var ctx = {
+          measureText: function (t) {
+            return { width: String(t).length * 5 };
+          },
+          fillText: function (t) {
+            log.text.push(String(t));
+          },
+          fillRect: function (x, y, w, h) {
+            log.rects.push({ c: ctx.fillStyle, x: x, y: y, w: w, h: h });
+          },
+          beginPath: function () {
+            path = [];
+          },
+          moveTo: function (x, y) {
+            path.push(['M', x, y]);
+          },
+          lineTo: function (x, y) {
+            path.push(['L', x, y]);
+          },
+          arc: function (x, y, r) {
+            path.push(['A', x, y, r]);
+          },
+          fill: function () {
+            log.fills.push({ c: ctx.fillStyle, path: path.slice() });
+          },
+          stroke: function () {
+            log.strokes.push({ c: ctx.strokeStyle, path: path.slice() });
+          }
+        };
+        ['save', 'restore', 'translate', 'rotate', 'setTransform', 'clearRect', 'strokeRect', 'rect', 'closePath', 'setLineDash', 'clip', 'scale'].forEach(function (k) {
+          ctx[k] = function () {};
+        });
+        var canvas = { clientWidth: 600, clientHeight: 300, style: {}, width: 0, height: 0, parentElement: { clientWidth: 600 } };
+        canvas.getContext = function () {
+          return ctx;
+        };
+        ctx.canvas = canvas;
+        return { canvas: canvas, log: log };
+      }
+      function draw(type, datasets, labels) {
+        var r = recorder();
+        new ChartC(r.canvas, { type: type, data: { labels: labels, datasets: datasets }, options: { plugins: { legend: { display: false } } } });
+        return r.log;
+      }
+      var abc = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+
+      /* ── areas ── */
+      var area = function (data) {
+        return draw('line', [{ data: data, fill: true, backgroundColor: 'AREA', pointRadius: 0 }], abc).fills.filter(function (f) {
+          return f.c === 'AREA';
+        });
+      };
+      var split = area([50, 52, NaN, NaN, NaN, 51, 53]);
+      T.eq('a gap of three days splits the area in two', split.length, 2);
+      if (split.length === 2) {
+        var endX = split[0].path[split[0].path.length - 1][1],
+          startX = split[1].path[0][1];
+        T.eq('the days between the two areas have no fill', Math.round((startX - endX) / ((600 - 44 - 14) / 6)), 4);
+      }
+      var one = area([50, 52, 51, 53, 50, 51, 52]);
+      T.eq('CONTROL · a line with no gap has one area', one.length, 1);
+      T.eq('CONTROL · …over all seven points and two corners', one.length ? one[0].path.length : 0, 9);
+      T.eq('a line with no value has no area', area([NaN, NaN, NaN]).length, 0);
+
+      /* ── a limit line alone ── */
+      var limit = { data: [0, 0], limit: true, borderDash: [4, 2], pointRadius: 0 };
+      T.eq('a limit line alone prints no scale', draw('line', [{ data: [NaN, NaN] }, limit], ['a', 'b']).text.join('|'), 'no data');
+      T.ok('CONTROL · a limit line beside one value prints a scale', draw('line', [{ data: [NaN, 3] }, limit], ['a', 'b']).text.indexOf('no data') < 0);
+      var constant = rsrc.split('\n').filter(function (l) {
+        return /data: rows\.map\(\(\) =>/.test(l);
+      });
+      T.ok('ANTI-VACUITY · the render draws constant lines', constant.length >= 15, String(constant.length));
+      T.eq(
+        'each constant line of the render says that it is a limit',
+        constant
+          .filter(function (l) {
+            return !/limit: true/.test(l);
+          })
+          .join('|'),
+        ''
+      );
+      T.ok('…and so does the shared limit helper', /return \{ label: `\$\{label\} \(\$\{limit\}\)`, data, limit: true,/.test(rsrc));
+
+      /* ── tick labels ── */
+      var ticksOf = function (lo, hi) {
+        var r = recorder();
+        new ChartC(r.canvas, { type: 'line', data: { labels: [], datasets: [{ data: [lo, hi] }] }, options: { plugins: { legend: { display: false } }, scales: { y: { min: lo, max: hi } } } });
+        return r.log.text;
+      };
+      T.eq('a step of 0.05 prints two decimals', ticksOf(3.7, 3.9).join('|'), '3.70|3.75|3.80|3.85|3.90');
+      T.eq('a step of 0.5 above 10 prints one decimal', ticksOf(41, 43).join('|'), '41.0|41.5|42.0|42.5|43.0');
+      T.eq('CONTROL · a step of 20 prints whole numbers', ticksOf(0, 100).join('|'), '0|20|40|60|80|100');
+      var tt = csrc.indexOf('  function tickText(v, tk) {'),
+        te = tt >= 0 ? csrc.indexOf('\n  }\n', tt) : -1;
+      T.ok('the tick label helper is sliceable', tt >= 0 && te > tt, 'the slice markers moved: update this group with them');
+      if (tt >= 0 && te > tt) {
+        var tick = new Function('fmt', csrc.slice(tt, te + 5) + '\nreturn tickText;')(function (v) {
+          return 'fmt ' + v;
+        });
+        T.eq(
+          'a step of 0.25 prints two decimals',
+          [3.5, 3.75, 4, 0]
+            .map(function (v) {
+              return tick(v, [3.5, 3.75, 4]);
+            })
+            .join('|'),
+          '3.50|3.75|4.00|0'
+        );
+        T.eq('one tick has no step and takes the plain format', tick(7, [7]), 'fmt 7');
+      }
+
+      /* ── the CAMQ chart, end to end: the real `drawSimpleLine` over the real engine ── */
+      var cut = function (head) {
+        var a = rsrc.indexOf(head),
+          b = a >= 0 ? rsrc.indexOf('\n}\n', a) : -1;
+        return a >= 0 && b > a ? rsrc.slice(a, b + 3) : '';
+      };
+      var bandSrc = cut('function hrvBandRects(bands, yPix, area) {'),
+        lineSrc = cut('function drawSimpleLine(canvasId, ');
+      T.ok('both functions are sliceable out of the render', !!bandSrc && !!lineSrc, 'the slice markers moved: update this group with them');
+      if (!bandSrc || !lineSrc) return;
+      var rec = recorder();
+      var win = { Chart: ChartC };
+      new Function('document', 'window', 'Chart', 'charts', bandSrc + lineSrc + '\nreturn drawSimpleLine;')(
+        {
+          getElementById: function () {
+            return rec.canvas;
+          }
+        },
+        win,
+        ChartC,
+        {}
+      )('ch_camq', ['a', 'b', 'c', 'd'], [80, 50, 20, 60], {
+        yMin: 0,
+        yMax: 100,
+        pointRadii: [2, 4, 4, 4],
+        pointColors: ['P0', 'P1', 'P2', 'P3'],
+        pointStyles: ['circle', 'triangle', 'crossRot', 'star'],
+        bands: [
+          { from: 60, to: 100, color: 'HIGH' },
+          { from: 30, to: 60, color: 'MID' },
+          { from: 0, to: 30, color: 'LOW' }
+        ]
+      });
+      var bands = rec.log.rects.filter(function (r) {
+        return /^(HIGH|MID|LOW)$/.test(r.c);
+      });
+      T.eq(
+        'the canvas gets the three bands',
+        bands
+          .map(function (b) {
+            return b.c;
+          })
+          .join(','),
+        'HIGH,MID,LOW'
+      );
+      if (bands.length === 3) {
+        T.ok('…from top to bottom with no space between', Math.abs(bands[0].y + bands[0].h - bands[1].y) < 0.01 && Math.abs(bands[1].y + bands[1].h - bands[2].y) < 0.01, JSON.stringify(bands));
+        T.eq('…each as high as its share of the scale', Math.round((100 * bands[0].h) / (bands[0].h + bands[1].h + bands[2].h)), 40);
+      }
+      var shape = function (list, c) {
+        return list
+          .filter(function (f) {
+            return f.c === c;
+          })
+          .map(function (f) {
+            return f.path
+              .map(function (q) {
+                return q[0];
+              })
+              .join('');
+          })
+          .join(' ');
+      };
+      T.eq('a full point is a circle', shape(rec.log.fills, 'P0'), 'A');
+      T.eq('a point from fewer indicators is a triangle', shape(rec.log.fills, 'P1'), 'MLL');
+      T.eq('a point with no correction is a cross', shape(rec.log.strokes, 'P2'), 'MLML');
+      T.eq('a point with both gaps is a star', shape(rec.log.strokes, 'P3'), 'MLMLMLML');
+    });
+
     group('HRVDex trend chart — two sessions on one day share one x (HT-1)', 'hrvdex-chart · hrvdex-render · date axis', function (T) {
       /* Residue row 2026-12-05-hrvdex-trend-sessions-on-one-day-take-one-day-width-each. The engine text
          runs in a `new Function` realm with a canvas that records each path op of the line stroke. */
@@ -80304,10 +80523,11 @@
       var cvSrc = cut('function renderCardiovascularResearch(rows) {');
       T.ok('both functions are sliceable out of the render', !!axSrc && !!cvSrc, 'the slice markers moved: update this group with them');
       if (!axSrc || !cvSrc) return;
-      var calls = [];
+      var calls = [],
+        note = { textContent: '' };
       var run = null;
       try {
-        run = new Function('computeCAMQ', 'camqSympMeasured', 'camqParaCount', 'drawSimpleLine', axSrc + '\n' + cvSrc + '\nreturn renderCardiovascularResearch;')(
+        run = new Function('computeCAMQ', 'camqSympMeasured', 'camqParaCount', 'drawSimpleLine', 'document', 'camqCountsText', axSrc + '\n' + cvSrc + '\nreturn renderCardiovascularResearch;')(
           function (r) {
             return r.camq;
           },
@@ -80319,6 +80539,20 @@
           },
           function (id, dates, values, opts) {
             calls.push({ id: id, dates: dates, values: values, opts: opts });
+          },
+          {
+            getElementById: function (id) {
+              return id === 'camqCounts' ? note : null;
+            }
+          },
+          function (pts) {
+            return (
+              pts.filter(function (p) {
+                return !p._gap;
+              }).length +
+              ' scored of ' +
+              pts.length
+            );
           }
         );
       } catch (_e) {
@@ -80344,9 +80578,8 @@
       }).length;
       T.eq('the 17 empty days are NaN, which breaks the stroke', gaps, 17);
       T.eq('slot 3 is Nov 3', c.dates[2].toISOString().slice(0, 10), '2026-11-03');
-      T.eq('every marker list has one entry per slot', [c.opts.pointStyles.length, c.opts.pointColors.length, c.opts.pointRadii.length, c.opts.pointNotes.length].join(','), '20,20,20,20');
-      T.eq('an empty day names itself in its note', c.opts.pointNotes[2], 'no CAMQ score on this day');
-      T.eq('a measured point keeps its coverage note', c.opts.pointNotes[0], '3 of 3 parasympathetic indicators');
+      T.eq('every marker list has one entry per slot', [c.opts.pointStyles.length, c.opts.pointColors.length, c.opts.pointRadii.length].join(','), '20,20,20');
+      T.eq('the count text gets the scores and the gaps', note.textContent, '3 scored of 20');
       calls.length = 0;
       run([r('2026-11-01', 50), r('2026-11-02', null), r('2026-11-03', 60)]);
       T.eq('a day whose only session has no score is a gap too', calls.length === 1 && Number.isNaN(calls[0].values[1]) && calls[0].values.length === 3, true);
@@ -97114,7 +97347,7 @@
           T.ok('…and so is ' + k, rnd.indexOf("key: '" + k + "'") > 0);
         });
         T.ok('ch_camq marks each point by the coverage answer', /pointStyles: camqPts\.map/.test(rnd) && /camqSympMeasured\(r\)/.test(rnd));
-        T.ok('ch_camq carries the indicator count on each point', /para: camqParaCount\(r\)/.test(rnd) && /pointNotes: camqPts\.map/.test(rnd));
+        T.ok('ch_camq carries the indicator count on each point', /para: camqParaCount\(r\)/.test(rnd));
         /* Drive the marker functions themselves, so each leg of the two-way coverage has its own shape. */
         var fnOf = function (name) {
           var m = rnd.match(new RegExp(name + ': camqPts\\.map\\(function \\(p\\) \\{([\\s\\S]*?)\\n    \\}\\)'));
@@ -97122,17 +97355,29 @@
         };
         var st = fnOf('pointStyles'),
           col = fnOf('pointColors'),
-          rad = fnOf('pointRadii'),
-          note = fnOf('pointNotes');
+          rad = fnOf('pointRadii');
         T.eq('full coverage draws a circle', st({ symp: true, para: 3 }), 'circle');
         T.eq('an unmeasured sympathetic leg draws a cross', st({ symp: false, para: 3 }), 'crossRot');
         T.eq('fewer than three indicators draw a triangle', st({ symp: true, para: 2 }), 'triangle');
         T.eq('both gaps draw a star', st({ symp: false, para: 1 }), 'star');
         T.ok('a partial point is grey, as the cross is', col({ symp: true, para: 2 }) === col({ symp: false, para: 3 }) && col({ symp: true, para: 3 }) !== col({ symp: true, para: 2 }));
         T.ok('…and larger than a full one', rad({ symp: true, para: 2 }) > rad({ symp: true, para: 3 }));
-        T.eq('the tooltip states the count', note({ symp: true, para: 2 }), '2 of 3 parasympathetic indicators');
-        T.eq('…and the absent correction', note({ symp: false, para: 3 }), '3 of 3 parasympathetic indicators · no sympathetic correction');
-        T.ok('drawSimpleLine prints that note in the tooltip', /opts\.pointNotes \? opts\.pointNotes\[c\.dataIndex\]/.test(rnd));
+        var cta = rnd.indexOf('function camqCountsText(pts) {'),
+          ctb = cta >= 0 ? rnd.indexOf('\n}\n', cta) : -1;
+        T.ok('the CAMQ count text is sliceable out of the render', cta >= 0 && ctb > cta, 'the slice markers moved: update this group with them');
+        if (cta >= 0 && ctb > cta) {
+          var cct = new Function(rnd.slice(cta, ctb + 3) + '\nreturn camqCountsText;')();
+          T.eq(
+            'the text gives the count of each case and leaves out the gaps',
+            cct([{ symp: true, para: 3 }, { _gap: true }, { symp: false, para: 3 }, { symp: true, para: 2 }]),
+            '3 scores: 2 from 3 of 3 parasympathetic indicators, 1 from 2 of 3 parasympathetic indicators. Without a sympathetic correction: 1.'
+          );
+          T.eq('a list with gaps only names no count', cct([{ _gap: true }]), 'No CAMQ score.');
+        }
+        T.ok(
+          'the card holds a place for that text, and no longer asks for a pointer',
+          /id="camqCounts"/.test((env.srcHtml || {})['HRVDex.src.html'] || '') && !/Hover a point/.test((env.srcHtml || {})['HRVDex.src.html'] || '')
+        );
         T.ok('…and drawSimpleLine honours that per-point style', /pointStyle: opts\.pointStyles/.test(rnd));
         T.ok('…and the per-point colour too, because shape alone can be hard to see', /pointBackgroundColor: opts\.pointColors/.test(rnd));
       }
