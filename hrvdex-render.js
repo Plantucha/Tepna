@@ -2009,17 +2009,18 @@ function renderWeekday() {
         }
       });
       // The third card of the same shape: two weekday averages of one series, so the series is named
-      // once and graded once.
+      // once and graded once. The two days carry no status colour: the highest day is the worst day for
+      // Stress and the best day for rMSSD.
       sub.innerHTML =
         evBadge(_patLabel(key)) +
         _patLabel(key) +
-        ' · highest <strong style="color:var(--status-ok)">' +
+        ' · highest <strong>' +
         hiD +
         '</strong> (' +
         hi.toFixed(1) +
         ', n ' +
         hiN +
-        ') · lowest <strong style="color:var(--status-concern)">' +
+        ') · lowest <strong>' +
         loD +
         '</strong> (' +
         lo.toFixed(1) +
@@ -2282,9 +2283,23 @@ function renderCardiovascularResearch(rows) {
      The parasympathetic leg is marked too: a score over fewer than three indicators draws a triangle,
      a score that lacks both draws a star, and the tooltip states the count. */
   var camqPts = [];
+  var camqDay = function (r) {
+    return Math.floor(r._date.getTime() / 86400000);
+  };
+  var camqScored = {};
+  rows.forEach(function (r) {
+    if (computeCAMQ(r) != null) camqScored[camqDay(r)] = true;
+  });
   rows.forEach(function (r) {
     var v = computeCAMQ(r);
-    if (v == null) return;
+    if (v == null) {
+      /* A day with rows and no score keeps ONE empty slot. Without it the chart ended at the last score,
+         and the reader did not see that the newest days have none. */
+      if (camqScored[camqDay(r)]) return;
+      camqScored[camqDay(r)] = true;
+      camqPts.push({ _gap: true, _date: r._date, v: NaN });
+      return;
+    }
     camqPts.push({ _date: r._date, v: v, symp: camqSympMeasured(r), para: camqParaCount(r) });
   });
   /* ∅ A DAY WITH NO CAMQ SCORE IS A GAP. The canvas places point i by its index, so a day with no

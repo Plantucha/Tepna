@@ -80443,6 +80443,22 @@
       );
     });
 
+    group('HRVDex smoothing control names points and gives the true count', 'hrvdex-app · hrvdex-dsp · smoothing · known-answer', function (T) {
+      var asrc = (env.sources || {})['hrvdex-app.js'] || '';
+      var a = asrc.indexOf('function hrvSmoothText(k) {'),
+        b = a >= 0 ? asrc.indexOf('\n}\n', a) : -1;
+      T.ok('the text function is sliceable out of the app', b > a && a >= 0, 'the slice markers moved: update this group with them');
+      if (!(b > a && a >= 0)) return;
+      var txt = new Function(asrc.slice(a, b + 2) + '\nreturn hrvSmoothText;')();
+      T.eq('step 0 is off', txt(0), 'off');
+      T.eq('step 3 is a mean of up to 4 points', txt(3), 'up to 4');
+      T.ok('the control writes this text', /textContent = hrvSmoothText\(\+el\.value\)/.test(asrc));
+      var html = (env.srcHtml || {})['HRVDex.src.html'] || '';
+      T.ok('the label names a trailing mean in points, and the first text is off', /Trailing mean \(points\)/.test(html) && /id="smoothVal">off</.test(html), String(html.length));
+      if (env.HRVDex && env.HRVDex._bare && typeof env.HRVDex._bare.smooth === 'function')
+        T.eq('CONTROL · step 3 averages 4 points in the smoother', env.HRVDex._bare.smooth([0, 4, 8, 12, 100], 3)[3], 6);
+    });
+
     group('HRVDex trend chart — two sessions on one day share one x (HT-1)', 'hrvdex-chart · hrvdex-render · date axis', function (T) {
       /* Residue row 2026-12-05-hrvdex-trend-sessions-on-one-day-take-one-day-width-each. The engine text
          runs in a `new Function` realm with a canvas that records each path op of the line stroke. */
@@ -80633,6 +80649,14 @@
       T.eq('slot 3 is Nov 3', c.dates[2].toISOString().slice(0, 10), '2026-11-03');
       T.eq('every marker list has one entry per slot', [c.opts.pointStyles.length, c.opts.pointColors.length, c.opts.pointRadii.length].join(','), '20,20,20');
       T.eq('the count text gets the scores and the gaps', note.textContent, '3 scored of 20');
+      calls.length = 0;
+      run([r('2026-11-01', null), r('2026-11-02', 50), r('2026-11-03', 55), r('2026-11-05', null), r('2026-11-06', null)]);
+      T.eq('a first day and two last days with no score keep their slots', calls[0] && calls[0].values.join(','), 'NaN,50,55,NaN,NaN,NaN');
+      T.eq('…so the chart ends on the newest day', calls[0] && calls[0].dates[5].toISOString().slice(0, 10), '2026-11-06');
+      T.eq('…and the count text counts the two scores only', note.textContent, '2 scored of 6');
+      calls.length = 0;
+      run([r('2026-11-01', 50), r('2026-11-02', null), r('2026-11-02', 55), r('2026-11-03', 60), r('2026-11-04', null), r('2026-11-04', null)]);
+      T.eq('a second session with no score opens no gap on a scored day, and an empty day takes one slot', calls[0] && calls[0].values.join(','), '50,55,60,NaN');
       calls.length = 0;
       run([r('2026-11-01', 50), r('2026-11-02', null), r('2026-11-03', 60)]);
       T.eq('a day whose only session has no score is a gap too', calls.length === 1 && Number.isNaN(calls[0].values[1]) && calls[0].values.length === 3, true);
@@ -192244,6 +192268,7 @@
           );
           S7.run('renderWeekday()');
           var wd = s7html('wdStats').replace(/<[^>]+>/g, '');
+          T.ok('the highest and the lowest weekday carry no status colour', s7html('wdStats').indexOf('highest <strong>') >= 0 && s7html('wdStats').indexOf('--status') < 0, s7html('wdStats'));
           T.ok('🔴 S7-9 · the highest and the lowest day carry their counts', wd.indexOf('highest Mon (90.0, n 1)') >= 0 && wd.indexOf('lowest Tue (40.0, n 3)') >= 0, wd);
 
           /* Item 10: the label decimals follow the bin width. */

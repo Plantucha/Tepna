@@ -961,10 +961,16 @@ if (window.DexActions)
     },
     hrvSmoothInput: function (el) {
       var o = document.getElementById('smoothVal');
-      if (o) o.textContent = el.value;
+      if (o) o.textContent = hrvSmoothText(+el.value);
       window.rerender();
     }
   });
+
+/* `smooth(arr, k)` takes the mean of a point and up to k points before it, so step 3 is up to 4 points.
+   Points are readings and not days: two sessions on one day are two points. */
+function hrvSmoothText(k) {
+  return k > 0 ? 'up to ' + (k + 1) : 'off';
+}
 
 // ESM-MIGRATION deep-3: app is now an ES module — publish the cross-file surface
 // (hrvdex-dsp's export/clear/progress reach-ins + the uploadZone element it inspects,
