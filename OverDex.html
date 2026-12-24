@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e73dadcd1d7b" data-compute-hash="a67da24b5a22"><head>
+<html lang="en" data-manifest-hash="133ddf11d90c" data-compute-hash="7728155bb3f7"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-CTtBs6ROg+ziKCwc/N2cQhHnJBDB8oSHxWKrWlP2qAs=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PkLNhWDHb6ll75JuBds38wTLGP25EnvGYs2J6axjpr4=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iEYoU0v0lQIHJ0kb1XUjtr1JhWLSvhSV2bRpVbhC/ug=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vUiB6irimCugv1yd2dcNcH/dKvZSk2+/IzpZ+uxmVRA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7XX7CFt8haum3tmnD28IGtAysy9jDUQg1iOH/7RA0Es=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-CTtBs6ROg+ziKCwc/N2cQhHnJBDB8oSHxWKrWlP2qAs=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PkLNhWDHb6ll75JuBds38wTLGP25EnvGYs2J6axjpr4=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vUiB6irimCugv1yd2dcNcH/dKvZSk2+/IzpZ+uxmVRA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xkvER2eLHTD9auzqIuihv+sB2zsibgDGTqf2gFT9DaM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -51954,26 +51954,60 @@ __exports.GlucoDex = window.GlucoDex;
     }
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate (matches ECGDex)
     const events = [];
-    let lastT = -100;
+    /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
+       14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
+       such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
+       only inside a TRAIN: CVHR_TRAIN troughs or more, each 25 to 120 s from the next one (the cycle
+       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train.
+       The 4 troughs and the ratio of 1.5 are our own choice. No source gives them. */
+    const CVHR_TRAIN = 4,
+      CVHR_CYCLE_MIN_S = 25,
+      CVHR_CYCLE_MAX_S = 120,
+      CVHR_CYCLE_RATIO = 1.5;
+    const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
-      if (env[s] < ENV_ON) continue;
-      if (res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4) {
-        let pk = -Infinity,
-          pkAt = -1;
-        for (let u = s + 8; u < Math.min(M, s + 48); u++) {
-          if (res[u] > pk) {
-            pk = res[u];
-            pkAt = u;
-          }
-        }
-        const amp = pk - res[s];
+      if (env[s] < ENV_ON) continue; // not a sustained oscillation → skip (rejects sporadic LF)
+      if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
+      const rise = (from) => {
+        let pkAt = -1;
+        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
         const period = pkAt - s;
-        if (amp >= 5 && period >= 14 && period <= 46 && s - lastT > 14) {
-          events.push({ sec: s, ampBpm: +amp.toFixed(1), periodSec: period });
-          lastT = s;
-        }
+        return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
+      };
+      const slow = rise(8);
+      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+        dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
+        continue;
       }
+      let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
+      for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
+      const quick = rise(1);
+      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+    }
+    /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
+    let lastT = -100;
+    const kept = [];
+    for (const d of dips) {
+      if (d.fast) continue;
+      if (d.s - lastT > 14) {
+        kept.push(d);
+        lastT = d.s;
+      }
+    }
+    for (const d of dips) if (d.fast && !kept.some((k) => Math.abs(k.s - d.s) <= 14)) kept.push(d);
+    kept.sort((a, b) => a.s - b.s);
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0; // the length of the cycle before
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len < CVHR_CYCLE_MIN_S || len > CVHR_CYCLE_MAX_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      a = b;
     }
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3, ported from ECGDex).
        This divided by the wall span `tEnd`, so sensor DEAD TIME sat in the denominator of a metric
@@ -56656,7 +56690,7 @@ __exports.GlucoDex = window.GlucoDex;
       // 0 confidence and the refusal was erased by its own rounding. `r2n` carries the null out.
       /* API sweep F015 — a stampless record has no wall clock. `t` is null, as ECGDex writes it, and
          the sort keeps the relative second beside each event so the order still holds. */
-      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
+      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, _sec: relSec, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
       _relOf.set(e, relSec);
       ev.push(e);
     }
@@ -58635,7 +58669,7 @@ __exports.GlucoDex = window.GlucoDex;
            condition as `cvhrHours` above and for the same reason — attached only when it applies, so a
            night with an index carries no field it does not need. */
         ...(_cvIdx == null && _cvWhy ? { cvhrReason: _cvWhy } : {}),
-        cvhrMethod: 'CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)',
+        cvhrMethod: 'CVHR events/h from finger PPI NN (rise of 14–46 s, or a faster rise in a train of 4 or more troughs 25–120 s apart; ports ECGDex detectCVHR)',
         cvhrTier: 'emerging'
       };
       /* PER-BEAT INTERVALS ON THE BUS (INTERVAL-SERIES-EXPORT).
@@ -60423,6 +60457,17 @@ __exports.PpgDex = window.PpgDex;
   //  PAN-TOMPKINS R-PEAK DETECTION (adaptive double-threshold)
   //  returns raw integer peak indices on the original signal
   // ════════════════════════════════════════════════════════════════════════
+  /* THE T-WAVE RULE (Pan & Tompkins 1985, DOI 10.1109/TBME.1985.325532). A candidate 200 to 360 ms after
+     an accepted beat, with a steepest slope below half of the slope of that beat, is the T wave of that
+     beat. A tall narrow T wave passed each amplitude test and was counted as a second beat. */
+  const EC_T_WIN_SEC = 0.36,
+    EC_T_SLOPE = 0.5;
+  /** The steepest slope of `bp` from `a` to `b`. @param {ArrayLike<number>} bp @param {number} a @param {number} b */
+  function _maxSlope(bp, a, b) {
+    let m = 0;
+    for (let j = Math.max(1, a); j <= Math.min(bp.length - 1, b); j++) m = Math.max(m, Math.abs(bp[j] - bp[j - 1]));
+    return m;
+  }
   function detectPeaks(int16, bp, fs) {
     const N = int16.length;
     const integ = ptFeature(bp, fs);
@@ -60438,7 +60483,9 @@ __exports.PpgDex = window.PpgDex;
       NPKI = 0.1 * init,
       THRI = NPKI + 0.25 * (SPKI - NPKI);
     const peaks = [];
+    const tWin = Math.round(EC_T_WIN_SEC * fs);
     let last = -refractory,
+      lastSlope = 0,
       before = SPKI; // the signal level before the last peak updated it
     // STALL-RECOVERY (ECGDEX-FOLLOWUPS-II §1). SPKI only updates when a peak FIRES, so a
     // single supra-physiologic IN-BAND transient — a multi-kµV electrode-settling/motion
@@ -60481,8 +60528,11 @@ __exports.PpgDex = window.PpgDex;
     for (let i = 1; i < N - 1; i++) {
       if (integ[i] > integ[i - 1] && integ[i] >= integ[i + 1] && integ[i] > THRI) {
         if (i - last > refractory) {
+          const slope = _maxSlope(bp, i - back, i);
+          if (peaks.length && i - last <= tWin && slope < EC_T_SLOPE * lastSlope) continue; // the T wave of the last beat
           peaks.push(localR(i));
           last = i;
+          lastSlope = slope;
           before = SPKI;
           SPKI = 0.125 * integ[i] + 0.875 * SPKI;
         } else if (integ[i] > integ[last]) {
@@ -60491,6 +60541,7 @@ __exports.PpgDex = window.PpgDex;
              One beat updates the signal level ONCE: the update of the bump goes out with the bump. */
           peaks[peaks.length - 1] = localR(i);
           last = i;
+          lastSlope = _maxSlope(bp, i - back, i);
           SPKI = 0.125 * integ[i] + 0.875 * before;
         } else {
           NPKI = 0.125 * integ[i] + 0.875 * NPKI;
@@ -60569,7 +60620,10 @@ __exports.PpgDex = window.PpgDex;
     /* The reference is capped at `mx` by construction, so it can only ever LOWER a threshold — it
        cannot make this detector stricter than it was, on any input. */
     const ref = _ampRefB(bp, fs, mx);
+    const tWin = Math.round(EC_T_WIN_SEC * fs),
+      qrs = Math.round(0.05 * fs);
     let thr = 0.35 * ref,
+      lastSlope = 0,
       last = -refractory;
     const peaks = [];
     // running amplitude estimate
@@ -60579,8 +60633,11 @@ __exports.PpgDex = window.PpgDex;
       env = 0.999 * env + 0.001 * a;
       const t = Math.max(0.3 * env, 0.18 * ref);
       if (bp[i] > bp[i - 1] && bp[i] >= bp[i + 1] && bp[i] > t && i - last > refractory) {
+        const slope = _maxSlope(bp, i - qrs, i + qrs);
+        if (peaks.length && i - last <= tWin && slope < EC_T_SLOPE * lastSlope) continue; // the T-wave rule above
         peaks.push(i);
         last = i;
+        lastSlope = slope;
       }
     }
     return peaks;
@@ -60981,13 +61038,26 @@ __exports.PpgDex = window.PpgDex;
     }
     return out;
   }
-  /* THE JUMP LIMIT of the 20 % test. The twin of `_pdJumpLimit` in pulsedex-dsp.js, with the same three
+  /* THE JUMP LIMIT of the 20 % test. The twin of `_pdJumpLimit` in pulsedex-dsp.js, with the same four
      constants; a test holds the two to the same flags. The limit is EC_JUMP_SCALE times the quartile
      deviation of the quiet beat-to-beat differences, over EC_JUMP_QUIET of them, and never above
      EC_JUMP_CAP of the local median. A difference is quiet when neither of its two intervals fails
-     the old rule. */
+     the old rule. A strong swing in a short record leaves too few quiet differences. The scale then
+     comes from all differences between two intervals in range, and from EC_JUMP_MIN of them at least.
+     This short branch is only for a swing. In a slow swing a rise follows a rise, so most pairs of
+     differences in a row have the same sign. In noise and in an irregular rhythm most pairs change sign,
+     and the scale of all differences would then hide the beats that the 20 % rule replaces: the old rule
+     stays. The count takes the sign and not the product, or a few large early beats decide for the whole
+     record (Tern #20634). The limit of 0, as many pairs with one sign as with two, is our own choice.
+     A known limit: an irregular rhythm in which each interval is close to the one before it can also
+     pass as a swing. In made-up records with a correlation of 0.8, about one in four did (Tern #20634).
+     The same rhythm in a longer record leaves enough quiet differences, so this test does not run. The
+     limit comes from those differences, and none of 200 such records of 200 intervals got the mark.
+     The test has an edge at 4 beats for each breath: there the two signs come equally often, so a
+     swing that fast keeps the old rule (Lark #21067). */
   const EC_JUMP_SCALE = 7,
     EC_JUMP_QUIET = 91,
+    EC_JUMP_MIN = 30,
     EC_JUMP_CAP = 0.4;
   /** Linear percentile of a sorted array, as numpy's default. @param {Float64Array} w @param {number} p */
   const _ecPct = (w, p) => {
@@ -60997,17 +61067,26 @@ __exports.PpgDex = window.PpgDex;
     return w[lo] + (w[hi] - w[lo]) * (x - lo);
   };
   /** @param {ArrayLike<number>} v @param {Uint8Array} f old flags @param {Float64Array} m local medians
-   *  @returns {{d:Float64Array, th:Float64Array}|null} null with too few quiet differences */
-  function _ecJumpLimit(v, f, m) {
+   *  @param {Uint8Array} hard 1 where the interval is out of range, below the SQI floor or across a gap
+   *  @returns {{d:Float64Array, th:Float64Array}|null} null with fewer than EC_JUMP_MIN differences in range,
+   *  or when the short branch finds no swing */
+  function _ecJumpLimit(v, f, m, hard) {
     const n = v.length,
-      d = new Float64Array(n + 1),
-      g = [];
+      d = new Float64Array(n + 1);
+    let g = [];
     for (let i = 1; i < n; i++) d[i] = v[i] - v[i - 1];
     for (let i = 0; i < n; i++) if (!f[i] && !(i > 0 && f[i - 1]) && isFinite(d[i])) g.push(i);
+    if (g.length < EC_JUMP_QUIET) {
+      g = [];
+      for (let i = 1; i < n; i++) if (!hard[i] && !hard[i - 1] && isFinite(d[i])) g.push(i);
+      if (g.length < EC_JUMP_MIN) return null;
+      let runs = 0;
+      for (let j = 1; j < g.length; j++) if (g[j] === g[j - 1] + 1) runs += Math.sign(d[g[j]] * d[g[j - 1]]);
+      if (!(runs > 0)) return null;
+    }
     const L = g.length;
-    if (L < EC_JUMP_QUIET) return null;
-    const H = EC_JUMP_QUIET >> 1,
-      w = new Float64Array(EC_JUMP_QUIET),
+    const H = Math.min(EC_JUMP_QUIET >> 1, L - 1), // the reflection below needs H < L
+      w = new Float64Array(2 * H + 1),
       q = new Float64Array(L);
     for (let j = 0; j < L; j++) {
       for (let k = -H; k <= H; k++) {
@@ -61032,6 +61111,28 @@ __exports.PpgDex = window.PpgDex;
       th[i] = Math.min(EC_JUMP_SCALE * s, EC_JUMP_CAP * m[i]);
     }
     return { d, th };
+  }
+  /** The physiological range of one interval, in ms. @param {number} v */
+  const _rrInRange = (v) => v >= 300 && v <= 2000;
+  /** 1 where an interval outside that range agrees with the median of all its usable neighbours. Near an end
+   *  or a gap one side holds too few, so the search takes more from the other side, up to 10 slots away. The
+   *  nearest judged interval must not answer for it: a real pause can be the last interval of a record.
+   *  @param {ArrayLike<number>} rr @param {number} thr the relative limit @param {(k:number)=>boolean} usable */
+  function _steadyRhythm(rr, thr, usable) {
+    const n = rr.length,
+      out = new Uint8Array(n);
+    for (let k = 0; k < n; k++) {
+      if (_rrInRange(rr[k]) || !(rr[k] > 0) || !usable(k)) continue;
+      const all = [];
+      for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) if (j !== k && usable(j) && rr[j] > 0) all.push(rr[j]);
+      for (let d = 6; d <= 10 && all.length < EC_PAIR_MIN_NEIGHBOURS; d++) for (const j of [k - d, k + d]) if (j >= 0 && j < n && usable(j) && rr[j] > 0) all.push(rr[j]);
+      if (all.length < EC_PAIR_MIN_NEIGHBOURS) continue;
+      all.sort((a, b) => a - b);
+      const h = all.length >> 1,
+        m = all.length % 2 ? all[h] : (all[h - 1] + all[h]) / 2; // the middle of an even set: its upper half must not answer alone
+      if (Math.abs(rr[k] - m) <= thr * m) out[k] = 1;
+    }
+    return out;
   }
   function buildNN(times, rr, sqi, sqiThr, ectopyThr) {
     sqiThr = sqiThr == null ? EC_SQI_FLOOR : sqiThr;
@@ -61073,31 +61174,40 @@ __exports.PpgDex = window.PpgDex;
     // GAP_S is module-scope (declared beside CVHR_MAX_SPAN_S) — ONE cut for the whole file.
     const spansGap = new Uint8Array(n);
     for (let k = 1; k < n; k++) if (times[k] - times[k - 1] > GAP_S) spansGap[k] = 1;
+    /* A RHYTHM THAT IS STEADY OUTSIDE 300-2000 ms IS A RHYTHM. The range test replaced each interval over
+       2000 ms, so a heart at 31 bpm lost half of its SDNN. An interval outside the range is `steady`, and
+       stays, when it agrees with the median of ALL its neighbours, in range or not. One long interval
+       between normal beats does not agree, so it is repaired as before and is reported below. */
+    const inRange = _rrInRange,
+      steady = _steadyRhythm(rr, ectopyThr, (k) => !spansGap[k] && sqi[k] >= sqiThr);
     const _med = new Float64Array(n),
       _rb = new Uint8Array(n),
       _ect = new Uint8Array(n),
+      _hard = new Uint8Array(n),
       _old = new Uint8Array(n);
     for (let k = 0; k < n; k++) {
       const seg = [];
       // …and an absence must not be a NEIGHBOUR either: it would drag the local median it is judged against.
       for (let j = Math.max(0, k - 5); j < Math.min(n, k + 6); j++) {
-        if (j !== k && !spansGap[j] && sqi[j] >= sqiThr && rr[j] >= 300 && rr[j] <= 2000) seg.push(rr[j]);
+        if (j !== k && !spansGap[j] && sqi[j] >= sqiThr && (inRange(rr[j]) || steady[j])) seg.push(rr[j]);
       }
       seg.sort((a, b) => a - b);
       const med = seg.length ? seg[seg.length >> 1] : 0;
       const dev = med ? Math.abs(nn[k] - med) / med : 0; // deviation from local median (relative-plausibility gate)
-      const rangeBad = sqi[k] < sqiThr || nn[k] < 300 || nn[k] > 2000;
+      const rangeBad = sqi[k] < sqiThr || (!steady[k] && (nn[k] < 300 || nn[k] > 2000));
       const ectopic = med && dev > ectopyThr;
       _med[k] = med;
       _rb[k] = rangeBad ? 1 : 0;
       _ect[k] = ectopic ? 1 : 0;
-      _old[k] = spansGap[k] || rangeBad || ectopic ? 1 : 0;
+      _hard[k] = spansGap[k] || rangeBad ? 1 : 0;
+      _old[k] = _hard[k] || ectopic ? 1 : 0;
     }
     /* THE 20 % TEST CORRECTS A BEAT ONLY BESIDE A SUDDEN JUMP — the PulseDex rule, held once against
        slpdb by a stamped read (PASS; Kestrel #18023, #18025). A smooth swing of a strong rhythm change
        is a real beat. An interval that fails the SQI floor or the 300-2000 ms range is corrected as
-       before, and with too few quiet differences the old rule applies. */
-    const _jl = _ecJumpLimit(rr, _old, _med);
+       before, and with fewer than EC_JUMP_MIN differences in range the old rule applies. */
+    const replaced = new Uint8Array(n); // the slots that got a new value; `corrected` also marks a slot that kept its own
+    const _jl = _ecJumpLimit(rr, _old, _med, _hard);
     for (let k = 0; k < n; k++) {
       const med = _med[k],
         rangeBad = _rb[k] === 1;
@@ -61115,9 +61225,12 @@ __exports.PpgDex = window.PpgDex;
            of a span that is no interval, in range or not, and read as a repaired beat. Only a
            neighbour that crosses no gap and sits in the physiological range may fill the slot. With
            no such neighbour the slot keeps its measured value and its `corrected` mark. */
-        const _usable = (j) => j >= 0 && j < n && !spansGap[j] && nn[j] >= 300 && nn[j] <= 2000;
+        const _usable = (j) => j >= 0 && j < n && !spansGap[j] && inRange(nn[j]);
         const repl = med || (_usable(k + 1) ? nn[k + 1] : _usable(k - 1) ? nn[k - 1] : 0);
-        if (repl) nn[k] = repl;
+        if (repl) {
+          nn[k] = repl;
+          replaced[k] = 1;
+        }
         corrected[k] = 1;
         if (ectopic && !rangeBad) nEctopy++;
       }
@@ -61133,13 +61246,27 @@ __exports.PpgDex = window.PpgDex;
         if (!pairMark[j] && !corrected[j] && !spansGap[j]) seg.push(rr[j]);
       }
       seg.sort((a, b) => a - b);
-      if (seg.length) nn[k] = seg[seg.length >> 1];
+      if (seg.length) {
+        nn[k] = seg[seg.length >> 1];
+        replaced[k] = 1;
+      }
       pairMark[k] = 2;
       nLongShort++;
     }
     for (let k = 0; k < n; k++) if (pairMark[k] === 2) corrected[k] = 1;
     let nCorr = 0;
-    for (let k = 0; k < n; k++) nCorr += corrected[k];
+    for (let k = 0; k < n; k++) nCorr += replaced[k]; // the rate counts the intervals that CHANGED
+    /* THE LONG INTERVALS, REPORTED WITH NO CAUSE. One interval over 2000 ms between normal beats can be a
+       pause, a beat that the detector missed or a short loss of contact, and the interval alone cannot say
+       which. The NN series holds a repair in its place. So the measured length goes out under its own name,
+       as `maxRRGapSpanning` does. Both beats at its ends must pass the signal-quality floor. */
+    let nLongRR = 0,
+      longestRR = 0;
+    for (let k = 1; k < n; k++) {
+      if (spansGap[k] || steady[k] || !(rr[k] > SHORT_GAP_S * 1000) || !(sqi[k] >= sqiThr && sqi[k - 1] >= sqiThr)) continue;
+      nLongRR++;
+      longestRR = Math.max(longestRR, rr[k]);
+    }
     let nGood = 0;
     for (let k = 0; k < n; k++) if (sqi[k] >= sqiThr) nGood++;
     // ── gap-aware coverage ──────────────────────────────────────────────────────
@@ -61212,6 +61339,8 @@ __exports.PpgDex = window.PpgDex;
       coveragePct,
       coveragePctReason,
       nCorrected: nCorr,
+      nLongRR,
+      longestRR: nLongRR ? Math.round(longestRR) : null,
       nEctopyCorrected: nEctopy,
       /* Intervals that ONLY the long-short rule took out. A partner that the first pass already
          replaced counts there, so the two counts never hold one interval twice. */
@@ -62390,7 +62519,10 @@ __exports.PpgDex = window.PpgDex;
       counts[k]++;
     }
     const perHour = counts.map((c) => +(c / (third / 3600)).toFixed(1));
-    const escal = perHour[0] > 0 ? +(((perHour[2] - perHour[0]) / perHour[0]) * 100).toFixed(0) : perHour[2] > 0 ? 100 : 0;
+    /* ∅ With no surge in the first third the ratio has no divisor. The old code wrote 100 or 0 there, so
+       one late surge read as an instability signature (Tern #19575). The three rates still show the rise. */
+    if (!(perHour[0] > 0)) return { perHourThirds: perHour, escalationPct: null, escalationReason: 'no-surge-in-first-third', label: 'No surge in the first third, so no percentage' };
+    const escal = +(((perHour[2] - perHour[0]) / perHour[0]) * 100).toFixed(0);
     return {
       perHourThirds: perHour,
       escalationPct: escal,
@@ -62924,26 +63056,60 @@ __exports.PpgDex = window.PpgDex;
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate
     // detect dip→rebound cycles ONLY where the envelope says a train is active
     const events = [];
-    let lastT = -100;
+    /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
+       14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
+       such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
+       only inside a TRAIN: CVHR_TRAIN troughs or more, each 25 to 120 s from the next one (the cycle
+       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train.
+       The 4 troughs and the ratio of 1.5 are our own choice. No source gives them. */
+    const CVHR_TRAIN = 4,
+      CVHR_CYCLE_MIN_S = 25,
+      CVHR_CYCLE_MAX_S = 120,
+      CVHR_CYCLE_RATIO = 1.5;
+    const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
       if (env[s] < ENV_ON) continue; // not a sustained oscillation → skip (rejects sporadic LF)
-      if (res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4) {
-        let pk = -Infinity,
-          pkAt = -1;
-        for (let u = s + 8; u < Math.min(M, s + 48); u++) {
-          if (res[u] > pk) {
-            pk = res[u];
-            pkAt = u;
-          }
-        }
-        const amp = pk - res[s];
+      if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
+      const rise = (from) => {
+        let pkAt = -1;
+        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
         const period = pkAt - s;
-        if (amp >= 5 && period >= 14 && period <= 46 && s - lastT > 14) {
-          events.push({ sec: s, ampBpm: +amp.toFixed(1), periodSec: period });
-          lastT = s;
-        }
+        return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
+      };
+      const slow = rise(8);
+      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+        dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
+        continue;
       }
+      let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
+      for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
+      const quick = rise(1);
+      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+    }
+    /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
+    let lastT = -100;
+    const kept = [];
+    for (const d of dips) {
+      if (d.fast) continue;
+      if (d.s - lastT > 14) {
+        kept.push(d);
+        lastT = d.s;
+      }
+    }
+    for (const d of dips) if (d.fast && !kept.some((k) => Math.abs(k.s - d.s) <= 14)) kept.push(d);
+    kept.sort((a, b) => a.s - b.s);
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0; // the length of the cycle before
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len < CVHR_CYCLE_MIN_S || len > CVHR_CYCLE_MAX_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      a = b;
     }
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3). This divided by the
        wall span `tEnd` — the gap-folded end stamp — so sensor DEAD TIME sat in the denominator: a
@@ -64004,6 +64170,7 @@ __exports.PpgDex = window.PpgDex;
     const { sqi, rr, terms: sqiTerms, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
+    const _hrvConf = hrvConfidence(nnRes.analyzablePct, nnRes.correctionRate);
     // TCH-FUSED-ROBUST-HAT: exclude SUSTAINED-artifact windows the per-beat gate misses (a burst of
     // spurious detections passes SQI≥0.30 individually yet is collectively nonsense). beatConfidence
     // fires only where beat-density is an upper outlier AND SQI is depressed (both vs the record's own
@@ -65052,6 +65219,8 @@ __exports.PpgDex = window.PpgDex;
          dash owes the reader the cause of it. `buildNN` names each one. */
       analyzablePctReason: nnRes.analyzablePctReason,
       correctionRate: nnRes.correctionRate,
+      hrvLowConfidence: _hrvConf.low,
+      hrvLowConfidenceReason: _hrvConf.reason,
       nCorrected: nnRes.nCorrected,
       nEctopyCorrected: nnRes.nEctopyCorrected,
       nLongShortCorrected: nnRes.nLongShortCorrected,
@@ -65095,6 +65264,8 @@ __exports.PpgDex = window.PpgDex;
          exists to show. The unit is in the name. */
       shortGapSec: nnRes.shortGapSec,
       nShortGaps: nnRes.nShortGaps,
+      nLongRR: nnRes.nLongRR,
+      longestRR: nnRes.longestRR,
       lowCoverage,
       nBeats: N,
       meanSQI: +mean(Array.from(sqi)).toFixed(3),
@@ -65322,16 +65493,28 @@ __exports.PpgDex = window.PpgDex;
     const n = vals.length,
       out = vals.slice(),
       W = 5;
+    const steady = _steadyRhythm(vals, 0.2, () => true); // the rule of buildNN, so both series keep the same beats
     let nc = 0;
+    const meds = new Float64Array(n),
+      hard = new Uint8Array(n),
+      old = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
       const seg = [];
       for (let j = Math.max(0, i - W); j <= Math.min(n - 1, i + W); j++) {
-        if (j !== i && vals[j] >= 300 && vals[j] <= 2000) seg.push(vals[j]);
+        if (j !== i && (_rrInRange(vals[j]) || steady[j])) seg.push(vals[j]);
       }
       seg.sort((a, b) => a - b);
       const med = seg.length ? seg[seg.length >> 1] : 0;
-      const dev = med ? Math.abs(vals[i] - med) / med : 0;
-      if (vals[i] < 300 || vals[i] > 2000 || dev > 0.2) {
+      meds[i] = med;
+      hard[i] = !steady[i] && !_rrInRange(vals[i]) ? 1 : 0;
+      old[i] = hard[i] || (med && Math.abs(vals[i] - med) / med > 0.2) ? 1 : 0;
+    }
+    /* The jump limit of buildNN. Without it the strap lost the beats of a slow swing that the ECG kept,
+       and two equal series read as a mismatch. */
+    const _jl = _ecJumpLimit(vals, old, meds, hard);
+    for (let i = 0; i < n; i++) {
+      const med = meds[i];
+      if (hard[i] || (old[i] && !(_jl && Math.max(Math.abs(_jl.d[i]), Math.abs(_jl.d[i + 1])) <= _jl.th[i]))) {
         /* ⚠️ `|| 1000` was a FABRICATION — a hardcoded 60 bpm written into the DEVICE series exactly
            where the ±5-beat neighbourhood held nothing to interpolate from, and it then flowed into
            devRMSSD, devSDNN and every self-vs-device delta this function reports. buildNN's twin
@@ -65394,6 +65577,36 @@ __exports.PpgDex = window.PpgDex;
       selfHR: selfMean != null && selfMean > 0 ? +(60000 / selfMean).toFixed(1) : null,
       devHR: devMean != null && devMean > 0 ? +(60000 / devMean).toFixed(1) : null
     };
+  }
+
+  /* ONE TRAIN FOR EVERY COMPARISON WITH THE STRAP (JAY-ECG-1). An interval that spans a dropout is
+     no interval, and `validateRR` cannot see that: it receives numbers alone. The export cut those
+     intervals and the validation card and the cohort worker did not, so one dropout graded the
+     detector "off" on a night that agreed with the strap. Every caller comes here, and no caller
+     gives `validateRR` a node train itself. */
+  function validateNight(r, deviceRR) {
+    if (!r || !Array.isArray(r.nn)) return null;
+    const dev = deviceRR || r.deviceRR;
+    const mask = Array.isArray(r.nnSpansGap) && r.nnSpansGap.length === r.nn.length ? r.nnSpansGap : null;
+    const nn = mask ? r.nn.filter((_, i) => !mask[i]) : r.nn;
+    const v = validateRR(nn, dev);
+    return v ? { v, nn, gapCutBeats: r.nn.length - nn.length } : null;
+  }
+
+  /* THE RECORD'S OWN DOUBT ABOUT ITS HRV (JAY-ECG-6). A record of random noise read "ANS Readiness
+     94 · Primed": the score knew the rMSSD and nothing about the beats under it. The two limits are
+     the PpgDex rule (`hrvLowConfidence` there): under 60 % of the night analyzable, or more than
+     20 % of the intervals replaced. An absent share is doubt too, and it is named as absent. The
+     number stays; the grade and the verdict words do not. */
+  const HRV_MIN_ANALYZABLE_PCT = 60,
+    HRV_MAX_CORRECTED_PCT = 20;
+  function hrvConfidence(analyzablePct, correctionRate) {
+    const why = [];
+    if (!Number.isFinite(analyzablePct)) why.push('the analyzable share was not measured');
+    else if (analyzablePct < HRV_MIN_ANALYZABLE_PCT) why.push('only ' + analyzablePct + '% of the record is analyzable (limit ' + HRV_MIN_ANALYZABLE_PCT + '%)');
+    if (!Number.isFinite(correctionRate)) why.push('the correction rate was not measured');
+    else if (correctionRate > HRV_MAX_CORRECTED_PCT) why.push(correctionRate + '% of the intervals were replaced (limit ' + HRV_MAX_CORRECTED_PCT + '%)');
+    return { low: why.length > 0, reason: why.length ? why.join(' · ') : null };
   }
 
   /* ── PER-BEAT alignment against the strap's OWN detector (2026-08-13) ───────────────────────────
@@ -65900,6 +66113,11 @@ __exports.PpgDex = window.PpgDex;
     };
   }
 
+  /* THE FLOOR OF A BREATHING RHYTHM. The band filter makes its own rhythm from noise, near the centre of
+     its pass band. The old floor of 0.1 accepted it, so a record with no breathing in the R height read
+     18 to 19 /min. In synthetic beat series of 5 min, 30 min and 2 h, the peak of pure noise reached
+     0.28. A rhythm with a peak under 0.3 read a wrong rate, and from 0.4 the rate was correct. */
+  const EC_RESP_AC_FLOOR = 0.3;
   function _autocorrPeriod(x, fs, loSec, hiSec, beforeFilter) {
     // classic pitch-detection: autocorrelate, skip to the first negative-going zero
     // crossing (past the central lobe), then take the lag of the largest peak. Avoids
@@ -65927,7 +66145,7 @@ __exports.PpgDex = window.PpgDex;
         bestLag = lag;
       }
     }
-    if (!(bestLag > 0 && best > 0.1)) return null;
+    if (!(bestLag > 0 && best >= EC_RESP_AC_FLOOR)) return null;
 
     /* ── HARMONIC CHECK (ECGDEX-EDR-RESP-ACCURACY §4 option 2) ─────────────────────────────────────
        The zero-crossing skip above defeats half-period SIDELOBES, but not a genuinely stronger
@@ -66521,6 +66739,10 @@ __exports.PpgDex = window.PpgDex;
     return out;
   }
   // Feature 4 — step detection + gait on the NATIVE-fs de-gravitated magnitude
+  /* THE FLOOR OF A STEP, in mg of the 0.5-3.5 Hz band. The limit was relative to the peaks of the signal
+     itself, so sensor noise of 3 mg on a still chest gave 13 000 steps in 4 h. A walking step is 200 to
+     500 mg at the chest, and the noise is 1 to 10 mg. The floor of 25 mg is our own choice between the two. */
+  const EC_STEP_FLOOR_MG = 25;
   function _gait(vm, fs, off) {
     const N = vm.length,
       stepBandOK = fs >= 7;
@@ -66560,7 +66782,7 @@ __exports.PpgDex = window.PpgDex;
     for (let i = 1; i < N - 1; i++) {
       if (Number.isFinite(vm[i]) && F[i] > F[i - 1] && F[i] >= F[i + 1]) {
         const rms = recent.length ? Math.sqrt(recent.reduce((s, v) => s + v * v, 0) / recent.length) : 0,
-          thr = 0.6 * rms;
+          thr = Math.max(EC_STEP_FLOOR_MG, 0.6 * rms);
         if (F[i] > thr && i - lastPk >= minGap) {
           peaks.push(i);
           lastPk = i;
@@ -67184,6 +67406,8 @@ __exports.PpgDex = window.PpgDex;
         /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
         ...(r.hrvAbsentReason ? { absentReason: r.hrvAbsentReason } : {}),
         time: {
+          /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
+          ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: r.dispHr,
           meanRR: r.meanRR,
           medianRR: r.medianRR,
@@ -67197,6 +67421,8 @@ __exports.PpgDex = window.PpgDex;
           maxRR: r.maxRR,
           // The longest REMOVED span, so a consumer of the export can also tell the two apart.
           maxRRGapSpanning: r.maxRRGapSpanning,
+          longestRR: r.longestRR,
+          longRRCount: r.nLongRR,
           q25RR: r.q25,
           q75RR: r.q75,
           sdann: r.sdann,
@@ -67337,7 +67563,6 @@ __exports.PpgDex = window.PpgDex;
             note: 'null = the user supplied this field, so no default was needed. A non-null value here is NOT a measurement of this person.'
           };
         })(),
-        ansReadinessScore: r.hrvScore ?? null,
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); key kept null for node-export back-compat (consumers tolerate null). */,
         restingHR: r.rhrEff ?? null,
         restingHRNocturnalFloor: r.hrFloor ?? null,
@@ -67698,6 +67923,7 @@ __exports.PpgDex = window.PpgDex;
        string reads as "no CVHR cycle occurred". The ambulatory branch carries its own
        `suppressed` flag, so this attaches only to the computed branch. */
     if (out.apnea && !r.ambulatory && out.apnea.cvhrIndex == null && r.cvhr && r.cvhr.reason) out.apnea.cvhrReason = r.cvhr.reason;
+    if (out.apnea && !r.ambulatory && r.surgeEsc && r.surgeEsc.escalationReason) out.apnea.surgeEscalationReason = r.surgeEsc.escalationReason;
     return out;
   }
 
@@ -67756,6 +67982,8 @@ __exports.PpgDex = window.PpgDex;
     analyze,
     classifyMode,
     validateRR,
+    validateNight,
+    hrvConfidence,
     alignFirmwareRR,
     firmwareRREpochs,
     validateHR,
@@ -71514,16 +71742,16 @@ __exports.PpgDex = window.PpgDex;
          published dRMSSDPct at 65 797.8 against 7.1 % on the gap-cut train; a consumer reading
          `validation` as "does our detector agree with the strap" got NO on every gappy night for a
          reason that had nothing to do with either detector. `gapCutBeats` says how many were cut. */
-      const _gapMask = Array.isArray(r.nnSpansGap) && r.nnSpansGap.length === r.nn.length ? r.nnSpansGap : null;
-      const _nnCut = _gapMask ? r.nn.filter((_, i) => !_gapMask[i]) : r.nn;
-      const _v = validateRR(_nnCut, r.deviceRR);
-      if (_v) {
+      const _night = validateNight(r);
+      if (_night) {
+        const _v = _night.v,
+          _nnCut = _night.nn;
         const _al = alignFirmwareRR(_nnCut, r.deviceRR, { fs: r.fs });
         out.validation = {
           source: 'device-rr',
           beatsCompared: _v.nSelf,
           // intervals the node marked as straddling a dropout, excluded from BOTH legs of this block
-          gapCutBeats: r.nn.length - _nnCut.length,
+          gapCutBeats: _night.gapCutBeats,
           nDevice: _v.nDev,
           /* The refusal and the absent count travel WHEN PRESENT, the no-null-key discipline this
              block already applies above, so a measuring night keeps today's bytes. */
@@ -71646,6 +71874,8 @@ __exports.PpgDex = window.PpgDex;
         /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
         ...(r.hrvAbsentReason ? { absentReason: r.hrvAbsentReason } : {}),
         time: {
+          /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
+          ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: nz(r.dispHr),
           meanRR: nz(r.meanRR),
           sdnn: nz(r.dispSd),
@@ -71936,6 +72166,7 @@ __exports.PpgDex = window.PpgDex;
          cycle occurred". The ambulatory branch carries its own `suppressedReason`, so this
          attaches only to the computed branch. */
       if (out.apnea && !r.ambulatory && out.apnea.cvhrIndex == null && r.cvhr && r.cvhr.reason) out.apnea.cvhrReason = r.cvhr.reason;
+      if (out.apnea && !r.ambulatory && r.surgeEsc && r.surgeEsc.escalationReason) out.apnea.surgeEscalationReason = r.surgeEsc.escalationReason;
       out.hrvStability = r.hrvStab
         ? {
             sigma_lnRMSSD_slope: r.hrvStab.sigma_lnRMSSD_slope,

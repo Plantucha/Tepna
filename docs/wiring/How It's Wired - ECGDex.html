@@ -74,7 +74,7 @@
             </div>
             <div class="fcard">
               <div class="fc-top"><span class="fname">ecgdex-profile.js</span><span class="ftag">DSP</span></div>
-              <div class="fdesc">ANS readiness hero and HRV-adjusted VO₂max. No BP fields — ECG alone has no pulse wave.</div>
+              <div class="fdesc">rMSSD hero with its age reference, HRV bench card, HRV-adjusted VO₂max. No BP fields — ECG alone has no pulse wave.</div>
             </div>
         </div>
       </div>
@@ -197,7 +197,7 @@
     <div class="use">
       <div class="usecard"><div class="ui">📂</div><div><h4>Open the instrument</h4><p>ECGDex is one self-contained file. Open <code>ECGDex.html</code> in any browser — online, offline, or from <code>file://</code>. Nothing installs, nothing phones home.</p><a class="open" href="../ECGDex.html">Open ECGDex →</a></div></div>
       <div class="usecard"><div class="ui">📥</div><div><h4>Drop your recording</h4><p>Drag a Polar H10 export (polar sensor logger csv/txt) onto the upload zone. It’s read in-browser and turned into metrics on your device alone.</p></div></div>
-      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the headline readiness and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
+      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read at your depth</h4><p>Start in <b>Core</b> for the headline rMSSD and a plain-language line. Step up to <b>Advanced</b> for full tables and charts, or <b>Research</b> for composites and the full dump. Each metric’s evidence dot tells you how far to trust it.</p></div></div>
       <div class="usecard"><div class="ui">🔀</div><div><h4>Export onto Ganglior</h4><p>Export a <code>ganglior.node-export</code> JSON to feed the Integrator, or to upgrade a peer node’s read. Events carry a wall-clock <code>t</code>; consumers reconstruct absolute time from the recording start.</p><a class="open" href="../ECGDex Reference.html">ECGDex reference guide →</a></div></div>
       <div class="usecard"><div class="ui">🛠️</div><div><h4>If you’re changing it</h4><p>Edit the <code>ecgdex-*.js</code> files or <code>ECGDex.src.html</code> — <b>never the bundled <code>ECGDex.html</code></b> — then re-bundle. Run <code>Dex-Test-Suite.html</code> until all-green, and <code>verify-provenance.html</code> after re-bundling.</p></div></div>
     </div>
