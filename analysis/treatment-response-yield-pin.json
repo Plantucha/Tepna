@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
-      "pulsedex-dsp.js": "460fea8fce6e"
+      "pulsedex-dsp.js": "d67ac367532a"
     }
   },
   "yield": {
@@ -1074,11 +1074,18 @@
       "old": "e72a971aa6ca",
       "new": "d7940b5b073f",
       "reason": "A desaturation event needs a fall before it and a rise after it (DESAT-SIDES): the fall within 60 s before it, the rise within 60 s after it. An event whose sample before it is absent (the record start, or a gap) needs no fall, and an event of 150 s or more may rise at any later sample. ODI-1 and dip3Count opt out. The paper-scale rerun of 2026-12-24, on the tree with this file, holds 233 / 239."
+    },
+    {
+      "date": "2026-12-24",
+      "file": "pulsedex-dsp.js",
+      "old": "460fea8fce6e",
+      "new": "d67ac367532a",
+      "reason": "The parser reads a synthetic mark from a source line above the rows, and the result and the export carry the mark only when it is present. No beat or metric step changed. The paper-scale rerun of 2026-12-24, on the tree with this file, holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-24T08:51:44.807Z",
+  "measuredAt": "2026-12-24T15:37:45.656Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "c7e0e8dee"
+    "commit": "1d7aafdc1"
   }
 }
