@@ -2,7 +2,7 @@
 Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS — 2026-12-22 (the owner released the brief on 2026-12-22, relayed by Kestrel in board entry #18610. Magpie holds Part A, in the order A1 to A4; A1, A2 and A3 are built, and A4 stays open. Heron holds the first step of Part B, and the second one waits for that result) · Previously: PROPOSED (deferred 2026-10-18 — owner: drain briefs and residue first; re-verified 2026-11-04 (Magpie): nothing in Part A or Part B has landed. `summary.respRateBrpm` still reads the ECG's RSA with a cross-node motion fallback beside it, and no `cpap-flow` method string exists anywhere in `integrator-dsp.js`, so A1's CPAPDex leg is absent. The owner's drain order holds this brief, not a technical blocker) · **Created:** 2026-10-18
+**Status:** IN-PROGRESS — 2026-12-24 (the owner released the brief on 2026-12-22, relayed by Kestrel in board entry #18610. Magpie holds Part A, in the order A1 to A4; A1, A2 and A3 are built, and A4 stays open. Step 1 of Part B ran on 2026-12-24 and gave `no-decision`, so step 2 is not started, §4.3) · Previously: PROPOSED (deferred 2026-10-18 — owner: drain briefs and residue first; re-verified 2026-11-04 (Magpie): nothing in Part A or Part B has landed. `summary.respRateBrpm` still reads the ECG's RSA with a cross-node motion fallback beside it, and no `cpap-flow` method string exists anywhere in `integrator-dsp.js`, so A1's CPAPDex leg is absent. The owner's drain order holds this brief, not a technical blocker) · **Created:** 2026-10-18
 
 > **Owner ask, 2026-10-18:** "integrator definitely should have come comparators for each shared metrics like ecgdex have … all wit table and graphs", then "are we able create neural network that will make it better, similar to oxydex sleep network?", then "for now just write brief. we return to it."
 
@@ -62,11 +62,34 @@ The paper's interpretive rule holds here: a model that scores below ~0.70 br/min
 
 - [ ] Extend `resp-acc-analysis.js` to score ECGDex EDR, ECGDex RSA and PpgDex RSA on the same aligned epochs. It already scores `MOTIONDSP.respiratoryRate` against the flow.
 - [ ] Report per source: bias, 95 % limits, MAE, and the share of epochs > 3 br/min off. Split each by posture and movement. Split it also by the 8–12 br/min band that `ECGDEX-EDR-RESP-ACCURACY-2026-07-31` left open.
-- [ ] Emit one `tepna.verdict/1` per source, with the criterion stated before the run.
+- [x] Emit one `tepna.verdict/1` per source, with the criterion stated before the run.
 
 **State on 2026-12-22 (Heron).** The code of the three boxes is `tools/breathing-source-score.mjs`, in place of an extension of `resp-acc-analysis.js`. It scores five sources in windows of five minutes, with each split of the second box. It emits one verdict for each source. The boxes stay open because no night has a score yet. That run waits for the word of the owner on the nights.
 
 The selftest rehearses the run on one made-up night. It writes the files of the strap, the armband, the ring, the flow and the clock, and reads them back. The flow and the five sources give the known rate in each window. A clock step with a wrong sign, without the zone or without the offset fails there.
+
+**State on 2026-12-24 (Heron).** The run is done. It ran one time, on 66 nights, with the plan and the tool stamped before the start. The result for step 2 is `no-decision`.
+
+| source | status |
+|---|---|
+| `chest-acc` | SHORTFALL |
+| `ecg-amplitude` | UNDERPOWERED |
+| `ecg-rsa` | SHORTFALL |
+| `verity-rsa` | SHORTFALL |
+| `ring-rsa` | SHORTFALL |
+
+The chest acceleration misses the criterion. The ECG amplitude has too few scored nights. So the plan neither recommends step 2 nor advises against it, and step 2 is not started. A second run on newer nights needs a new plan and the word of the owner.
+
+- **Box 1 stays open.** The tool scores the sources in one set of windows, but nobody extended `resp-acc-analysis.js`, which the box names.
+- **Box 2 stays open.** The report and its splits exist in a private file. Seven of the 11 parts hold too few nights to count. The question on the 8–12 br/min band has no answer.
+- **Box 3 is met.** Each source has one verdict, and the criterion is older than the run.
+
+Limits of this result:
+
+- **Nights:** the plan counted 69 nights, and the run read 66. The clock files that came after the plan refuse three more nights, as a net count.
+- **Voted zone:** the clock offset of 36 of the 66 nights comes from a vote of the file times. The box recorded the offset of the other 30.
+- **Moved code:** #8554, #8573, #8595, #8646 and #8662 landed between the first GO and the run. The run used the tree `ad99f6afe`, and the result holds for that code.
+- **Optical jump limit:** the row `2026-12-22-the-optical-jump-limit-drops-the-beats-of-deep-breathing` was open at the run. It touches `verity-rsa` and `ring-rsa`, so a repair can change their status.
 
 If one surrogate tracks the flow well and the other does not, a quality-weighted fusion may suffice and Step 2 is not needed. Step 1 decides that.
 
