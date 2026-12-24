@@ -9598,7 +9598,7 @@
       var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OL = (_ol && _ol._bare) || _ol;
       var C = env.CpapDsp || env.CPAPDSP || env.CPAPDex;
-      var CR = env.CpapRender;
+      var CR = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
       if (!OL || typeof OL.desatHasTwoSides !== 'function' || !C || typeof C.desatHasTwoSides !== 'function' || typeof C.detectDesats !== 'function') {
         T.ok('OxyDex and CPAPDex desatHasTwoSides are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
         return;
