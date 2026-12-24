@@ -329,9 +329,9 @@ export const ALLOW = [
   },
   {
     file: 'hrvdex-render.js',
-    match: "sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · μ ' + mean.toFixed(1) + ' · median ' + med.toFixed(1) + ' · σ ' + sd.toFixed(1) + ' · n ' + vals.length",
+    match: "sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · μ ' + mean.toFixed(sdec) + ' · median ' + med.toFixed(sdec) + ' · σ ' + sd.toFixed(sdec) + ' · n ' + vals.length",
     reason:
-      "the histogram stat line of the Distributions and Patterns tab, read when this diff gave it the badge the card carried nowhere. Every interpolated value is a number through toFixed(1) or Array.length, except the metric name: _patLabel() looks the key up in PATTERN_METRICS and returns that table's own in-source label, and the key itself comes from the select whose options the page wrote from the same table, so no file name and no parsed cell reaches the markup. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key, and that helper escapes its own attributes."
+      "the histogram stat line of the Distributions and Patterns tab, read when this diff gave it the badge the card carried nowhere. Every interpolated value is a number through toFixed(sdec), where sdec is a whole number from 1 to 6 that the bin width gives, or Array.length, except the metric name: _patLabel() looks the key up in PATTERN_METRICS and returns that table's own in-source label, and the key itself comes from the select whose options the page wrote from the same table, so no file name and no parsed cell reaches the markup. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key, and that helper escapes its own attributes."
   },
   {
     file: 'hrvdex-render.js',

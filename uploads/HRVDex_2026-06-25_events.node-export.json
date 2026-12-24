@@ -288,7 +288,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -338,7 +339,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -388,7 +390,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -438,7 +441,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -488,7 +492,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "importScoresExcluded": 0,
         "undatedKept": 0,
@@ -561,7 +566,16 @@
       "SDNN +2.76σ vs your 3-recording baseline",
       "Resting HR -2.08σ vs your 3-recording baseline",
       "rMSSD +1.83σ vs your 3-recording baseline"
-    ]
+    ],
+    "rowSelection": {
+      "rowClass": "spot",
+      "rowsGiven": 4,
+      "rowsTrended": 4,
+      "allNightRows": 0,
+      "spotRows": 4,
+      "generatedExcluded": 0,
+      "generated": false
+    }
   },
   "ganglior_events": [
     {

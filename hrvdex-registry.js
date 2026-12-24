@@ -376,7 +376,7 @@
       goodDirection: 'down',
       depth: 'research',
       evidence: 'heuristic',
-      cite: 'Population regression on HR, age, blood pressure, weight and height — not a measurement'
+      cite: 'Population regression on HR, age, blood pressure, weight and height — not a measurement. Formula and classes as printed in Konstantinova 2019, Yakut Medical Journal (1):24-27, doi:10.25789/YMJ.2019.65.07'
     },
     hiStress: {
       rendersAs: 'd_hile',

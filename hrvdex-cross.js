@@ -439,10 +439,15 @@
      the fold. `stress` and `hrvScore` are vendor composites, graded `experimental` here because the
      registry grades them so and the registry is what the badge reads — the same two ids PulseDex
      already trends. */
+  /* THE RULES THAT SELECT ROWS (Tern #23085). The predicates are the ones of `hrvdex-dsp.js`, read at
+     call time. Without that module no row is provably all-night or at rest. */
+  const _dsp = () => (global.HRVDex && global.HRVDex._bare) || {};
+  const _allNight = (r) => typeof _dsp()._hrvIsAllNight === 'function' && _dsp()._hrvIsAllNight(r);
+  const _atRest = (r) => typeof _dsp()._hrvAtRest === 'function' && _dsp()._hrvAtRest(r);
   const METRICS = [
     { id: 'rmssd', label: 'rMSSD', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._rmssd) },
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._sdnn) },
-    { id: 'hrRest', label: 'Resting HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (r) => _v(r._hr) },
+    { id: 'hrRest', label: 'Resting HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (r) => (_atRest(r) ? _v(r._hr) : null) },
     { id: 'stress', label: 'Stress', unit: '', goodDirection: 'down', evidence: 'experimental', get: (r) => _v(r._stress) },
     { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (r) => (_isImport(r) ? null : _v(r._hrv)) }
   ];
@@ -475,22 +480,44 @@
       p2 = (x) => (x < 10 ? '0' : '') + x;
     return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate());
   }
-  function _hrvDroppedCensus(block, items) {
+  /* ONE KIND OF ROW IN ONE TREND (Tern #23085). SDNN grows with the record length, so seven 5-minute
+     rows and then seven 8 h rows read as a rise of 70 ms with p 0.012. The block trends the class that
+     has more rows, and the all-night class on a tie. It adds no row of the other class to reach a floor.
+     A generated row is not the wearer, so it leaves when a real row is present. A list of generated rows
+     alone stays, and `generated` marks it. `reasonOf` keeps why each row left. */
+  function _hrvSelectRows(list) {
+    const reasonOf = new Map();
+    const real = list.filter((r) => !(r && r._synthetic === true));
+    const generated = list.length > 0 && real.length === 0;
+    if (!generated) for (const r of list) if (r && r._synthetic === true) reasonOf.set(r, 'generated');
+    const pool = generated ? list : real;
+    const allNight = pool.filter(_allNight).length;
+    const spot = pool.length - allNight;
+    const rowClass = pool.length ? (allNight >= spot ? 'all-night' : 'spot') : null;
+    const rows = pool.filter((r) => _allNight(r) === (rowClass === 'all-night'));
+    for (const r of pool) if (_allNight(r) !== (rowClass === 'all-night')) reasonOf.set(r, 'other-record-class');
+    return { rows, reasonOf, summary: { rowClass, rowsGiven: list.length, rowsTrended: rows.length, allNightRows: allNight, spotRows: spot, generatedExcluded: list.length - pool.length, generated } };
+  }
+  function _hrvDroppedCensus(block, items, sel) {
     const rows = block && block.metrics;
     if (!rows || !Array.isArray(items)) return block;
+    block.rowSelection = sel.summary;
     for (const m of METRICS) {
       const row = rows[m.id];
       if (!row || typeof row !== 'object') continue;
-      const dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      const dropped = { n: 0, undated: 0, tMs: [], dates: [], byReason: {} };
       let undatedKept = 0;
       for (const r of items) {
-        const v = m.get(r);
+        const out = sel.reasonOf.get(r) || null;
+        const v = out ? null : m.get(r);
         const t = r && typeof r._tMs === 'number' && isFinite(r._tMs) ? r._tMs : null;
         if (typeof v === 'number' && isFinite(v)) {
           if (t == null) undatedKept++;
           continue;
         }
         dropped.n++;
+        const why = out || (m.id === 'hrRest' && r && _v(r._hr) != null ? 'not-at-rest' : 'no-value');
+        dropped.byReason[why] = (dropped.byReason[why] || 0) + 1; // absence-ok: a tally starts at 0
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
         dropped.dates.push(_hrvFmtDateUTC(t));
@@ -506,7 +533,10 @@
     }
     return block;
   }
-  function crossNightBlock(list) {
+  function crossNightBlock(given) {
+    const all = Array.isArray(given) ? given : [];
+    const sel = _hrvSelectRows(all);
+    const list = sel.rows;
     if (global.CrossNightEnvelope) {
       const block = global.CrossNightEnvelope.build({
         node: 'HRVDex',
@@ -525,7 +555,7 @@
         crossNight: crossNight,
         metrics: METRICS
       });
-      return _hrvDroppedCensus(block, list);
+      return _hrvDroppedCensus(block, all, sel);
     }
     // ── legacy fallback (pre-envelope shape) ──
     /* ∅ §6 — the former `(a._tMs || 0)` key read an undated entry as 1970-01-01, so it sorted
@@ -544,7 +574,7 @@
       const ser = sorted.map((r, i) => ({ x: i, t: r._tMs, v: m.get(r), w: 1 }));
       out.metrics[m.id] = crossNight(ser, { good: m.goodDirection });
     }
-    return _hrvDroppedCensus(out, sorted);
+    return _hrvDroppedCensus(out, all, sel);
   }
 
   global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };

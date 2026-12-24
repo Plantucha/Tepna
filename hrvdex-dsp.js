@@ -334,7 +334,8 @@
     'Coherence',
     'HRV Score',
     'HRV',
-    'CV'
+    'CV',
+    'Synthetic'
   ];
   /* A HEADER IS READ WITHOUT REGARD TO CASE. The reader found a column by its exact spelling, so a
      file with the header `RMSSD` lost the column and every rMSSD in it read as absent. An exact
@@ -478,6 +479,8 @@
         });
       }
       r._cv = numOrNull(r['CV']);
+      // A generated row says so itself. A file with no such column does not state the opposite: null.
+      r._synthetic = /^true$/i.test(String(r['Synthetic'] || '').trim()) ? true : null;
       if (isFinite(r._tMs)) {
         rows.push(r);
       } else {
@@ -582,7 +585,7 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -622,6 +625,14 @@
   const ALL_NIGHT_MIN_MIN = 180;
   function _hrvIsAllNight(row) {
     return !!(row && typeof row._spanMin === 'number' && isFinite(row._spanMin) && row._spanMin >= ALL_NIGHT_MIN_MIN);
+  }
+  /* A reading at rest: an all-night record, or a reading before 10:00 on the floating clock. The profile
+     banner and the cross block both read this rule, so the two name one resting heart rate. A row with no
+     stamp and no proof of a whole night is not provably at rest. */
+  function _hrvAtRest(row) {
+    if (_hrvIsAllNight(row)) return true;
+    const t = row && typeof row._tMs === 'number' && isFinite(row._tMs) ? row._tMs : row && row._date ? +row._date : NaN;
+    return isFinite(t) && new Date(t).getUTCHours() < 10;
   }
   function _hrvNum(v) {
     return typeof v === 'number' && isFinite(v) ? Math.round(v * 1000) / 1000 : '';
@@ -1189,9 +1200,13 @@
          `Mean RR` in seconds gave a CV of 5682 %. An SDNN of 0 is absent here, as in
          `_hasSdnn`, so it gives no CV. */
       const _cvU = typeof DexUnits !== 'undefined' && DexUnits ? DexUnits : null;
-      const _cvRR = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR).valueS : r._meanRR / 1000;
-      const _cvSd = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn).valueS : r._sdnn / 1000;
-      r.d_cv_calc = r._sdnn > 0 && r._meanRR > 0 && _cvRR > 0 ? (_cvSd / _cvRR) * 100 : NaN;
+      const _cvRRq = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR) : { valueS: r._meanRR / 1000, assumedMs: true };
+      const _cvSdQ = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn) : { valueS: r._sdnn / 1000, assumedMs: true };
+      const _hasCv = r._sdnn > 0 && r._meanRR > 0 && _cvRRq.valueS > 0;
+      /* An SDNN that reads as seconds beside a mean RR in ms can be in either unit, and the two CV are
+         1000 times apart. Such a row has no CV, and this field lets the page give the reason. */
+      r._cvUnitDoubt = _hasCv && _cvRRq.assumedMs && !_cvSdQ.assumedMs;
+      r.d_cv_calc = _hasCv && !r._cvUnitDoubt ? (_cvSdQ.valueS / _cvRRq.valueS) * 100 : NaN;
       r.d_rmssd_sdnn = _all(r._rmssd, r._sdnn) && r._sdnn ? r._rmssd / r._sdnn : NaN;
       r.d_se_div = _hasSubj ? Math.abs(r._stress - r._energy) : NaN;
       r.d_lnrmssd = r._rmssd > 0 ? Math.log(r._rmssd) : NaN;
@@ -1300,16 +1315,20 @@
          UNITS: CSI is a ratio, so it has none. CVI is a log of a product, so a file in seconds would read
          6 lower. rMSSD and SDNN each go through the dispersion guard, and a row whose two operands arrive
          in different units has no ellipse, so both columns are absent. An absent or zero axis gives an
-         absent index. The guard verdict travels beside each value. */
+         absent index. The guard verdict travels beside each value.
+         THE MEAN RR OF THE ROW IS THE WITNESS. Two dispersions under 0.5 read as seconds, but a mean RR
+         in ms contradicts that: 0.3 ms and 0.3 s are both possible, and the two CVI are 6 apart. So such
+         a row has no CVI, and the flag says so. The CSI is the same in each unit, so it stays. */
       const _dispQ = (v) => (typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsDispersion ? DexUnits.asSecondsDispersion(v) : { valueS: v / 1000, assumedMs: true, flagged: false });
       const _rmsQ = _dispQ(r._rmssd);
       const _sdnQ = _dispQ(r._sdnn);
       const _ellipse = r.d_sd1 > 0 && r.d_sd2 > 0 && !!_rmsQ && !!_sdnQ && _rmsQ.assumedMs === _sdnQ.assumedMs;
       const _toMs = _ellipse && !_rmsQ.assumedMs ? 1000 : 1;
-      r.d_cvi = _ellipse ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
+      const _unitDoubt = _ellipse && !_rmsQ.assumedMs && !!_mrrQ && _mrrQ.assumedMs;
+      r.d_cvi = _ellipse && !_unitDoubt ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
       r.d_csi = _ellipse ? r.d_sd2 / r.d_sd1 : NaN;
       // One verdict for the pair: the CVI and the CSI read the same two operands.
-      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged));
+      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged) || _unitDoubt);
 
       // ── Autonomic Balance Score ──
       r.d_abs = _all(r._sns, r._psns) && r._sns + r._psns > 0 ? (r._psns - r._sns) / (r._psns + r._sns) : NaN;
@@ -1430,8 +1449,9 @@
       /* ∅ — the ACSM band is SELECTED BY age, so this column refuses a substituted age on every
          road, including the one where an entered HRmax keeps `d_vo2_base` publishable. It needs no
          reason field of its own: the column is a string whose absent form is already '—', and the
-         VO2 reason beside it names the term. */
-      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
+         VO2 reason beside it names the term. The band is also selected by sex, and an unset sex
+         resolves to 'M', so the column refuses that too (board #23031, item 6). */
+      r.d_vo2_cat = isNaN(r.d_vo2_hrv) || _vo2AgeSub || _p.sexKnown !== true ? '—' : _ui.calcVo2Cat(r.d_vo2_hrv, _p.age, _p.sex);
       // Delta from user-entered VO2max ground truth
       r.d_vo2_delta = !isNaN(r.d_vo2_hrv) && _p.vo2gt > 0 ? r.d_vo2_hrv - _p.vo2gt : NaN; // NaN when no GT entered
 
@@ -1442,11 +1462,12 @@
       // user-entered profile SBP/DBP, not an estimate, so it stays.
 
       // Clinical
-      // Full Baevsky AP: 0.011×HR + 0.014×age + 0.008×SBP + 0.014×DBP - 0.009×weight - 0.009×height - 0.27
+      // Full Baevsky AP: 0.011×HR + 0.014×SBP + 0.008×DBP + 0.014×age + 0.009×weight - 0.009×height - 0.27
+      // Formula and classes as printed in Konstantinova 2019, Yakut Medical Journal (1):24-27, doi:10.25789/YMJ.2019.65.07.
       // ∅ WHY d_bap IS ABSENT, when it is: no resting heart rate, or a profile term we substituted.
       r._bapReason = !(r._hr > 0) ? 'no-hr' : _bapPop.length ? 'profile-population-default:' + _bapPop.join('+') : null; // §∅ — `_all(0)` is true; a rate is not
       // Full Baevsky AP, all 7 terms, and only over inputs the wearer entered or we detected
-      r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * AGE + 0.008 * _p.sbp + 0.014 * _p.dbp - 0.009 * _p.weight - 0.009 * _p.height - 0.27;
+      r.d_bap = r._bapReason ? NaN : 0.011 * r._hr + 0.014 * _p.sbp + 0.008 * _p.dbp + 0.014 * AGE + 0.009 * _p.weight - 0.009 * _p.height - 0.27;
       r.d_ortho = r._sdnn > 0 && r._hr > 0 ? r._hr * (1 / r._sdnn) : NaN; // §∅ — the same rate guard its three siblings use
       r.d_hile = _hasSubj ? (r._stress > 60 && r._energy < 40 ? 1 : 0) : NaN;
 
@@ -2207,6 +2228,7 @@
           pnn50Reason: typeof r._pnn50Reason === 'string' && r._pnn50Reason ? r._pnn50Reason : null,
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
+        if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
         var comp = {};
         if (r._stress > 0) comp.stress = r._stress;
         if (r._energy > 0) comp.energy = r._energy;
@@ -2385,6 +2407,8 @@
     _hrvMergeRows,
     ingestGangliorJSON,
     computeDerived,
+    _hrvIsAllNight,
+    _hrvAtRest,
     mean,
     std,
     pearsonCorr,
