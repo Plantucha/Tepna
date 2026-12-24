@@ -106,6 +106,7 @@ import { dirname, join } from 'node:path';
 import { cpus } from 'node:os';
 import { launch } from './pw-launch.mjs';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
@@ -790,6 +791,8 @@ async function main(argv) {
 
 /* ── selftest ═════════════════════════════════════════════════════════════════════════════════ */
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let bad = 0,
     good = 0;
   const A = (n, c, d) => {

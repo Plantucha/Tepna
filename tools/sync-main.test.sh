@@ -12,6 +12,9 @@
 # the contract: 0 synced/current · 2 skipped · 3 refused.
 # ═══════════════════════════════════════════════════════════════════════════════
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 S="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sync-main.sh"
 fail=0
 
