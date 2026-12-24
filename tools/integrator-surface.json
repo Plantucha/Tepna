@@ -372,6 +372,8 @@
    "surfaces": {
     "findings": "card",
     "applied": "card",
+    "notApplied": "card",
+    "unattributed": "card",
     "pairs": "export-only",
     "fits": "card",
     "beatCheck": "export-only",
@@ -381,6 +383,8 @@
    "notes": {
     "findings": "card — integrator-app.js:89-90 drives the permanent skew banner from it, and :65 reads it through the forwarded hop to decide whether the silence line is owed.",
     "applied": "card — since 2026-12-02 `skewAppliedLines(cs)` in integrator-app.js prints one line for each applied node that no finding names (a pooled shift was silent before), and overdex-app.js reads it to date a shifted node from its corrected window.",
+    "notApplied": "card — `recompute()` in integrator-app.js reads it to say that a pairwise finding was held back because the pooled fit moved another node (#20964, OV-1).",
+    "unattributed": "card — `skewPairLines(cs, al)` in integrator-app.js prints one line for each skewed pair that names no node (#20964, OV-1). The line gives the size only when `fitAgrees` is true (#21065, P1).",
     "pairs": "export-only — the raw per-pair evidence behind a finding, carried for an offline reader and never drawn.",
     "fits": "card — integrator-app.js:116 refines the banner to seconds per node, with the spread and the z beside it.",
     "beatCheck": "export-only — wired into a consumed block rather than deleted, per the publish-site comment; no reader branches on it today.",
@@ -407,7 +411,7 @@
       "offsetSec": "card",
       "peakOverFloor": "card",
       "rtcVerifiedAtMs": "export-only",
-      "source": "export-only"
+      "source": "card"
      },
      "notes": {
       "againstNodes": "integrator-app.js:102 — the banner names every node the skewed one was measured against",
@@ -417,7 +421,7 @@
       "offsetSec": "integrator-app.js:91, :98 and :100 — the magnitude and the direction of the correction",
       "peakOverFloor": "integrator-app.js:104 — the evidence ratio the banner quotes as `N× over chance`",
       "rtcVerifiedAtMs": "no realm reads it off an element. The RTC readback's own stamp rides the export so a consumer can age the claim",
-      "source": "no realm reads it off an element. It separates `rtc-readback` from `pairwise`/`pooled` for a consumer of the export, and the banner quotes `method` instead"
+      "source": "integrator-app.js reads it in the banner callback, so that a held pairwise finding does not mark the `rtc-readback` finding of the same node as not applied (#20964, OV-1). It also separates the two passes for a consumer of the export"
      }
     },
     "veto": {

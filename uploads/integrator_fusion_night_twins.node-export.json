@@ -130,13 +130,18 @@
             "z": 16.56
           }
         },
+        "notApplied": [],
         "pairs": [
           {
             "a": "OxyDex",
+            "aRec": 0,
             "b": "ECGDex",
+            "bRec": 1,
             "floor": 8.71,
             "hits": 40,
             "lagSec": 30,
+            "nA": 40,
+            "nB": 52,
             "peakOverFloor": 4.59,
             "skewed": false
           }
@@ -166,7 +171,8 @@
             "seamsReason": "upstream-emitted-no-validity",
             "vetoed": false
           }
-        ]
+        ],
+        "unattributed": []
       },
       "confirmedApneaIndex": 5,
       "confirmedApneaIndexContributions": {
@@ -2139,13 +2145,18 @@
             "z": 3.71
           }
         },
+        "notApplied": [],
         "pairs": [
           {
             "a": "OxyDex",
+            "aRec": 0,
             "b": "ECGDex",
+            "bRec": 1,
             "floor": 7.99,
             "hits": 16,
             "lagSec": 4590,
+            "nA": 40,
+            "nB": 52,
             "peakOverFloor": 2,
             "skewed": false
           }
@@ -2175,7 +2186,8 @@
             "seamsReason": "upstream-emitted-no-validity",
             "vetoed": false
           }
-        ]
+        ],
+        "unattributed": []
       },
       "confirmedApneaIndex": 0.63,
       "confirmedApneaIndexContributions": {
@@ -3102,6 +3114,7 @@
         },
         "findings": [],
         "fits": {},
+        "notApplied": [],
         "pairs": [],
         "seamCensus": [
           {
@@ -3122,7 +3135,8 @@
             "seamsReason": "upstream-emitted-no-validity",
             "vetoed": false
           }
-        ]
+        ],
+        "unattributed": []
       },
       "confirmedApneaIndex": null,
       "confirmedApneaIndexContributions": null,
