@@ -128,7 +128,7 @@ class GapCounters:
     #
     # `stalls` NOW HAS A DETECTOR — `cpap_continuity.ContinuityTracker.stalls`, written onto this
     # record by `cpap_stream.stream_to_bus`. It counts frames whose device clock lands more than one
-    # interval past the sample the previous frame owed, which is the §30 condition measured on the
+    # interval from the sample the previous frame owed, which is the §30 condition measured on the
     # device's own stamps. It stays None on a pump running without a continuity tracker, because that
     # pump compared nothing.
     #

@@ -163,17 +163,74 @@ def test_stays_UNVERIFIED_when_the_predecessor_left_no_usable_clock():
     assert t2.status is C.RESUMED_UNVERIFIED
 
 
-def test_stays_UNVERIFIED_when_the_first_post_drop_frame_has_no_usable_clock():
+def _resumed():
+    """A tracker whose predecessor owed T0+400, after a drop and a new session."""
     t = cc.ContinuityTracker()
     t.note_start()
     t.note_frame(T0, 10, 40.0)
     t.note_end(clean=False)
     t.note_start()
-    t.note_frame(None, 10, 40.0)  # the verifying frame itself is unstamped
-    assert t.status is C.RESUMED_UNVERIFIED
-    # and a LATER good frame does not retroactively verify — the resume moment has passed
-    t.note_frame(_stamp(_ms(T0), 400), 10, 40.0)
-    assert t.status is C.RESUMED_UNVERIFIED
+    return t
+
+
+def test_an_unstamped_first_frame_after_a_drop_leaves_the_answer_to_the_NEXT_stamp():
+    """The unstamped frame moves the owed time by its own 10 x 40 ms, so the next stamp can verify."""
+    for offset, status, gap in ((800, C.VERIFIED_CONTINUOUS, 0), (5800, C.VERIFIED_GAP, 5000)):
+        t = _resumed()
+        t.note_frame(None, 10, 40.0)
+        assert t.status is C.RESUMED_UNVERIFIED and t.gap_ms is None
+        t.note_frame(_stamp(_ms(T0), offset), 10, 40.0)
+        assert (t.status, t.gap_ms) == (status, gap), offset
+        assert t.stalls is None, "the verifying frame is the resume, not a mid-session comparison"
+
+
+def test_an_unstamped_frame_inside_a_session_is_not_a_stall():
+    t = cc.ContinuityTracker()
+    t.note_start()
+    t.note_frame(T0, 10, 40.0)
+    t.note_frame("not-a-stamp", 10, 40.0)
+    t.note_frame(_stamp(_ms(T0), 800), 10, 40.0)
+    assert t.stalls == 0
+    t.note_frame(None, 10, 40.0)
+    t.note_frame(_stamp(_ms(T0), 1641), 10, 40.0)
+    assert t.stalls == 1, "one interval and one ms past the owed sample"
+
+
+def test_an_unstamped_frame_with_no_usable_span_moves_nothing():
+    t = cc.ContinuityTracker()
+    t.note_start()
+    t.note_frame(T0, 10, 40.0)
+    owed = t._expected_next_ms
+    t.note_frame(None, 10, 0)
+    t.note_frame(None, 10, -40.0)
+    t.note_frame(None, "ten", 40.0)
+    assert t._expected_next_ms == owed
+
+
+def test_a_step_BACK_after_a_drop_is_a_seam_and_never_verified_continuous():
+    """Inside the tolerance an early stamp is batching. Past it the device clock moved, so the stamps
+    measure no gap. The boundary is inclusive on the continuous side, as it is for a late stamp."""
+    for offset, status, gap in (
+        (400 - 40, C.VERIFIED_CONTINUOUS, 0),
+        (400 - 41, C.RESUMED_UNVERIFIED, None),
+        (400 - 3_600_000, C.RESUMED_UNVERIFIED, None),
+    ):
+        t = _resumed()
+        t.note_frame(_stamp(_ms(T0), offset), 10, 40.0)
+        assert (t.status, t.gap_ms) == (status, gap), offset
+        t.note_frame(_stamp(_ms(T0), offset + 400), 10, 40.0)
+        assert (t.status, t.gap_ms) == (status, gap), "the resume moment has passed"
+        assert t.stalls == 0, "contiguous on the new clock"
+
+
+def test_a_step_BACK_inside_a_session_is_a_break_and_not_a_contiguous_zero():
+    for offset, breaks in ((400 - 40, 0), (400 - 41, 1), (400 - 3_600_000, 1)):
+        t = cc.ContinuityTracker()
+        t.note_start()
+        t.note_frame(T0, 10, 40.0)
+        t.note_frame(_stamp(_ms(T0), offset), 10, 40.0)
+        assert t.stalls == breaks, offset
+        assert t.status is C.CONTINUOUS
 
 
 def test_unusable_sample_count_or_interval_does_not_move_the_owed_clock():

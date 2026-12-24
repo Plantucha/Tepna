@@ -4238,6 +4238,10 @@ def _set(name, **kv):
     if "connected" in kv and bool(kv["connected"]) and not bool(d.get("connected")):
         _LINK_EPOCH[name] = _LINK_EPOCH.get(name, 0) + 1  # a fresh connection — count it even if a poll missed the drop
         kv = {**kv, "link_epoch": _LINK_EPOCH[name]}  # surfaced for the LINK sidecar (E5)
+    if kv.get("last_sample"):
+        # `last_sample` is a `_now()` stamp, which holds the frame its recording opened in across a DST
+        # change. The box watchdog ages it from another process, so real time rides beside it.
+        kv = {**kv, "last_sample_ms": heartbeat_ms()}
     d.update(kv)
 
 

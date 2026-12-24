@@ -35,6 +35,7 @@ import pytest
 
 import capture
 import status_union
+import watchdog_silence
 import writers
 
 # Real America/New_York transitions. Spring-forward 2026-03-08: 02:00 EST → 03:00 EDT (01:59 + 90 s of
@@ -155,3 +156,43 @@ def test_the_absorb_branch_still_protects_an_open_recording(zone):
             f"{label}: stamps must advance by real elapsed time, not by the wall-clock jump"
         )
         assert t1 > t0, f"{label}: an open recording's stamps must never rewind"
+
+
+# ── the box watchdog reads a sample age across the same transition ─────────────────────────────────
+def _sample(state, at):
+    """Publish one sample at civil time `at` through the real `_set`, on the real capture clock."""
+    state["mono"] += (at.astimezone() - state["wall"].astimezone()).total_seconds()
+    state["wall"] = at
+    capture._set("Strap A", connected=True, last_sample=capture._now().isoformat())
+
+
+@pytest.mark.parametrize("transition", [SPRING, FALL], ids=["spring", "fall"])
+@pytest.mark.parametrize("closed", [False, True], ids=["recording-open", "shift-expired"])
+def test_the_watchdog_ages_a_sample_in_real_time_across_the_transition(zone, monkeypatch, transition, closed):
+    """The last sample is 5 min old, then 25 min old. Only the second is a fault, in spring and in fall,
+    and also when the files close, the absorbed shift expires and no new sample re-stamps the device."""
+    monkeypatch.setitem(capture.STATUS, "devices", {})
+    before, after, _ = transition
+    zone["wall"], zone["mono"] = before, 1000.0
+    capture._now()
+    zone["wall"], zone["mono"] = after, 1000.0 + REAL_ELAPSED_S
+    capture._now()
+    assert capture.absorbed_shift_sec() != 0.0, "the transition was absorbed, or this tests nothing"
+    last = after + dt.timedelta(hours=2)
+    _sample(zone, last)
+    for minutes, faults in ((5, []), (25, ["Strap A=1500s"])):
+        now = last + dt.timedelta(minutes=minutes)
+        if closed:
+            monkeypatch.setattr(writers, "_open_sample_writers", 0)
+            zone["mono"] += (now - zone["wall"]).total_seconds()
+            zone["wall"] = now
+            capture._now()
+            assert capture.absorbed_shift_sec() == 0.0
+        assert watchdog_silence.silent_devices(capture.STATUS, now)[0] == faults
+
+
+def test_only_a_sample_stamps_the_real_time_of_a_sample(monkeypatch):
+    monkeypatch.setitem(capture.STATUS, "devices", {})
+    capture._set("Strap A", connected=True)
+    capture._set("Strap A", last_sample=None)
+    assert "last_sample_ms" not in capture.STATUS["devices"]["Strap A"]

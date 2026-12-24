@@ -54,11 +54,30 @@ def gate_explanation(name: str, st: dict, gates: dict) -> str | None:
     return None
 
 
+def sample_age_sec(st: dict, now: _dt.datetime) -> float | None:
+    """Seconds since the last sample of one device, or None when its status holds no readable stamp.
+
+    `last_sample_ms` is real time, so it decides when it is there. `last_sample` is a stamp of the capture
+    clock, which keeps its old offset across a summer-time change while a recording is open: read against
+    civil time it is an hour wrong, for a live stream as for a dead one. It stays as the fallback for a
+    daemon that publishes no `last_sample_ms`."""
+    ms = st.get("last_sample_ms")
+    if isinstance(ms, (int, float)) and not isinstance(ms, bool):
+        return now.timestamp() - ms / 1000.0
+    ls = st.get("last_sample")
+    if not ls:
+        return None
+    try:
+        return (now - _dt.datetime.fromisoformat(ls)).total_seconds()
+    except (TypeError, ValueError):  # an unreadable stamp is not judgeable: neither fault nor skip
+        return None
+
+
 def silent_devices(status: dict, now: _dt.datetime, threshold: float = SILENT_SEC) -> tuple[list[str], list[str]]:
     """Return (faults, explained) as `name=<age>s` and `name=<age>s:<why>` strings.
 
-    A fault is a connected device whose `last_sample` is older than `threshold` and that nothing explains.
-    A device that is not connected, has no `last_sample`, or has an unreadable one is neither."""
+    A fault is a connected device whose last sample is older than `threshold` and that nothing explains.
+    A device that is not connected, has no sample stamp, or has an unreadable one is neither."""
     gates = _gates(status)
     paused = gates.get("polar_paused") or ()
     faults: list[str] = []
@@ -66,14 +85,8 @@ def silent_devices(status: dict, now: _dt.datetime, threshold: float = SILENT_SE
     for name, st in (status.get("devices") or {}).items():
         if not isinstance(st, dict) or not st.get("connected"):
             continue  # absent != faulty
-        ls = st.get("last_sample")
-        if not ls:
-            continue
-        try:
-            age = (now - _dt.datetime.fromisoformat(ls)).total_seconds()
-        except (TypeError, ValueError):  # an unreadable stamp is not judgeable: neither fault nor skip
-            continue
-        if age <= threshold:
+        age = sample_age_sec(st, now)
+        if age is None or age <= threshold:
             continue
         why = alerts.explained_silence(st, paused) or gate_explanation(name, st, gates)
         if why:
