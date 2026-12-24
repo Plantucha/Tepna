@@ -9457,6 +9457,103 @@
       );
     });
 
+    group('DESAT-SIDES · a desaturation falls into its nadir and comes back out of it', 'oxydex-dsp · desaturation · baseline', function (T) {
+      var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
+      var OL = (_ol && _ol._bare) || _ol;
+      if (!OL || typeof OL.detectDesatEvents !== 'function' || typeof OL.desatHasTwoSides !== 'function') {
+        T.ok('OxyDex.detectDesatEvents and desatHasTwoSides are reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      /* Made-up 2 h nights at 1 Hz. A dip has a 5 s fall, a flat bottom and a 5 s rise. Row
+         2026-12-23-the-cpapdex-spo2-baseline-follows-a-rise-longer-than-30-s; design board #22091, Tern #22096. */
+      var N = 7200;
+      var mk = function (f) {
+        var a = [];
+        for (var t = 0; t < N; t++) a.push(Math.round(f(t)));
+        return a;
+      };
+      var dip = function (t, every, len, depth) {
+        var p = t % every;
+        if (p >= len) return 0;
+        var e = Math.min(p, len - 1 - p);
+        return -depth * Math.min(1, e / 5);
+      };
+      var simple = { dropPct: 3, exitPct: 3 };
+      var off = { dropPct: 3, exitPct: 3, twoSides: false };
+      var rise = mk(function (t) {
+        return t % 600 < 31 ? 99 : 96;
+      });
+      var on = OL.detectDesatEvents(rise, simple);
+      T.eq('FAULT · without the rule, the usual level after each rise of 31 s is an event', OL.detectDesatEvents(rise, off).length, 12);
+      T.eq('rule · 11 of the 12 are a change of level; the first event of the record stays (limit 3)', [on.length, on.levelChangeCount], [1, 11]);
+      T.eq('rule · the 4 % detector keeps none', OL.detectDesatEvents(rise, { dropPct: 4, exitPct: 4 }).length, 0);
+      T.eq('opt-out · twoSides:false publishes no count', OL.detectDesatEvents(rise, off).levelChangeCount, undefined);
+      var nights = {
+        'severe dips of 6 for 40 s each 50 s': [
+          mk(function (t) {
+            return 96 + dip(t, 50, 40, 6);
+          }),
+          144
+        ],
+        'a train of 5 dips of 300 s with 120 s between (Tern #22096)': [
+          mk(function (t) {
+            return t >= 1200 && t < 3300 ? 96 + dip(t - 1200, 420, 300, 10) : 96;
+          }),
+          5
+        ],
+        'a REM dip of 4 points for 300 s': [
+          mk(function (t) {
+            return t >= 2000 && t < 2300 ? 96 + dip(t - 2000, 300, 300, 4) : 96;
+          }),
+          1
+        ],
+        'a long dip at 60 s, with no held window before it': [
+          mk(function (t) {
+            return t >= 60 && t < 360 ? 96 + dip(t - 60, 300, 300, 6) : 96;
+          }),
+          1
+        ]
+      };
+      Object.keys(nights).forEach(function (k) {
+        var r = OL.detectDesatEvents(nights[k][0], simple);
+        T.eq('true dips stay · ' + k, [r.length, r.levelChangeCount, OL.detectDesatEvents(nights[k][0], off).length], [nights[k][1], 0, nights[k][1]]);
+      });
+      if (typeof OL.detectDesatEventsGated === 'function') {
+        var pulse = rise.map(function () {
+          return 60;
+        });
+        T.eq('the gated detector carries the count', OL.detectDesatEventsGated(rise, simple, pulse).levelChangeCount, 11);
+      }
+      /* THE RECORD BEGINS IN THE EVENT · no sample before it can show the fall, so the rule keeps it, as
+         it keeps an event that the end of the record cuts. Control: one measured sample before it. */
+      var startLow = [];
+      for (var sl = 0; sl < 600; sl++) startLow.push(sl < 20 ? 90 : 97);
+      var flat97 = startLow.map(function () {
+        return 97;
+      });
+      var slOn = OL.detectDesatEvents(startLow, { dropPct: 3, exitPct: 3, blArr: flat97 });
+      T.eq('record start · an event at the first sample keeps its place', [slOn.length, slOn.levelChangeCount], [1, 0]);
+      var nullHead = [null].concat(startLow.slice(1));
+      T.eq('record start · absent samples before it show no fall either', OL.detectDesatEvents(nullHead, { dropPct: 3, exitPct: 3, blArr: flat97 }).length, 1);
+      /* A LONG EVENT THAT CLOSES STILL LOW · the rise may come after POST_SEC when the event is HELD_SEC
+         or longer. 96 %, a fall to 85 % for 2400 s with 5 dips to 79 %, then the rise. */
+      var plate = [];
+      for (var ps = 0; ps < 7200; ps++) plate.push(ps >= 1800 && ps < 4260 ? 85 : 96);
+      for (var pk = 0; pk < 5; pk++) for (var pj = 0; pj < 20; pj++) plate[2300 + 350 * pk + pj] = 79;
+      var plOff = OL.detectDesatEvents(plate, { dropPct: 4, exitPct: 4, twoSides: false });
+      var plOn = OL.detectDesatEvents(plate, { dropPct: 4, exitPct: 4 });
+      T.ok(
+        'long event · the first part of the plateau closes while SpO2 is still low',
+        plOff.length > 1 && plate[plOff[0].endIdx + 61] === 85,
+        JSON.stringify(
+          plOff.map(function (e) {
+            return [e.startIdx, e.endIdx];
+          })
+        )
+      );
+      T.eq('long event · the rule keeps each event of the plateau', [plOn.length, plOn.levelChangeCount], [plOff.length, 0]);
+    });
+
     group('OXY-L3 to L6 · a long desaturation keeps its length, and no uncited band paints a value', 'oxydex-dsp · oxydex-render · desaturation · absence', function (T) {
       var _ol = env.OxyDex || env.OxyDSP || env.OXYDSP;
       var OL = (_ol && _ol._bare) || _ol;
@@ -9505,9 +9602,11 @@
           for (var s = 1800; s < a.length; s++) a[s] = Math.max(90, 96 - Math.floor((s - 1800) / 10));
         })
       );
+      /* DESAT-SIDES — a fall that never comes back has one side only: it is a change of level, counted
+         in `levelChangeCount`, and never an event of hours. */
       T.ok(
-        'L3 · a step that never returns is one event of under 300 s',
-        step.length === 1 && step[0].durationSec < 300,
+        'L3 · a step that never returns is no event of hours: the two-sides rule counts it as a change of level',
+        step.length === 0 && step.levelChangeCount === 1,
         JSON.stringify(
           step.map(function (e) {
             return e.durationSec;
@@ -98851,6 +98950,11 @@
       /* OX-6 S1 — the struck count is printed beside the ODI figure it was subtracted from. */
       T.eq('OX-6 · a night with no struck desaturation gets no note', M.oxyStruckNote({ rate: 4.5, count: 36 }) + M.oxyStruckNote(null) + M.oxyStruckNote({ artifactExcluded: 0 }), '');
       T.eq('OX-6 · twelve struck desaturations are named', M.oxyStruckNote({ rate: 4.5, count: 36, artifactExcluded: 12 }), '12 struck as artifact');
+      T.eq(
+        'DESAT-SIDES · the events removed as a change of level are named, and 0 prints nothing',
+        [M.oxyStruckNote({ count: 1, levelChangeCount: 11 }), M.oxyStruckNote({ artifactExcluded: 2, levelChangeCount: 3 }), M.oxyStruckNote({ levelChangeCount: 0 })],
+        ['11 removed as a change of level', '2 struck as artifact · 3 removed as a change of level', '']
+      );
       var NS = { date: '2026-11-03', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36, artifactExcluded: 12 }, flags: [] };
       var NC = { date: '2026-11-04', stats: { durationMin: 480, meanSpo2: 96, minSpo2: 91 }, odi4: { rate: 4.5, count: 36 }, flags: [] };
       T.ok(
@@ -99915,7 +100019,7 @@
 
       // ── §2.2 · the event set the area is scored over ──
       var _canon = detFn(_spo2, { dropPct: 4, exitPct: 4 });
-      var _loose = detFn(_spo2, { dropPct: 1, exitPct: 1, minSec: 0 });
+      var _loose = detFn(_spo2, { dropPct: 1, exitPct: 1, minSec: 0, twoSides: false }); // the retired primitive, without the DESAT-SIDES rule (as ODI-1)
       T.eq('§2.2 · the canonical ODI primitive finds the 2 real desaturations', _canon.length, 2);
       T.ok('§2.2 · the retired 1 %/0 s primitive found hundreds of ripple "events" instead', _loose.length > 100, _loose.length + ' events on an hour of 1 % noise');
       T.approx('§2.2 · desSev = area of the 2 real desats only (6×30 + 8×40)/60 = 8.33 %-min/hr', desSevFn(_rows, null).desSev, 8.33, 0.05);
