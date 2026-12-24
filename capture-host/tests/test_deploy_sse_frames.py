@@ -111,6 +111,8 @@ class _SseHandler(http.server.BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass  # the client under test hung up — that is the scenario, not a fault
             return
+        if self.path == "/late":  # the response itself is late, as on a loaded runner
+            time.sleep(0.5)
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Cache-Control", "no-cache")
@@ -143,6 +145,24 @@ def _run(url, secs=3):
     return r
 
 
+def _reach(url, secs):
+    """Run the script with a window that covers curl's connect, and return (result, window, elapsed).
+
+    A short window has two parts: the connect, and the frames. A loaded runner can spend all of a
+    0.2 s window on the connect, and the script then correctly reports status 3 for a stream it did
+    not reach. That state says nothing about the property under test, so the window doubles and the
+    run repeats. Only the curl timeout before a response repeats. Each other status returns at once,
+    and a script that always reports status 3 still fails after the last window.
+    """
+    for window in (secs * 2**k for k in range(6)):
+        t0 = time.monotonic()
+        r = _run(url, window)
+        elapsed = time.monotonic() - t0
+        if not (r.returncode == 3 and "(curl exit 28)" in r.stderr):
+            break
+    return r, window, elapsed
+
+
 # ── the defect ────────────────────────────────────────────────────────────────────────────────
 def test_a_live_stream_is_counted_and_not_reported_as_zero(server):
     """THE bug. The inline version returned 0 here, on a stream that was delivering frames.
@@ -154,7 +174,7 @@ def test_a_live_stream_is_counted_and_not_reported_as_zero(server):
     cover curl's connect under load, and nothing else, because the frames are already in flight.
     `test_the_count_scales_with_the_window` is where the budget belongs, and it keeps `/stream`.
     """
-    r = _run(server + "/burst", 1.0)
+    r, _, _ = _reach(server + "/burst", 1.0)
     n = int(r.stdout.strip())
     assert n == BURST_FRAMES, (
         f"a reached stream must count every frame it was sent: got {n} of {BURST_FRAMES} (rc {r.returncode}, stderr {r.stderr!r})"
@@ -164,7 +184,7 @@ def test_a_live_stream_is_counted_and_not_reported_as_zero(server):
 def test_exit_status_is_success_even_though_curl_times_out(server):
     """curl exits 28 by design here. The script must not propagate that as failure, or every caller
     that checks `$?` concludes the stream is broken."""
-    r = _run(server + "/stream", 0.2)
+    r, _, _ = _reach(server + "/stream", 0.2)
     assert r.returncode == 0, f"script failed with {r.returncode}: {r.stderr!r}"
 
 
@@ -175,14 +195,11 @@ def test_the_count_scales_with_the_window(server):
     the SHORT count toward the long one, so the margin has to absorb an overshoot. The elapsed times
     ride in the message, because the next tie must name its own cause instead of needing a rerun.
     """
-    t0 = time.monotonic()
-    short = int(_run(server + "/stream", 0.2).stdout.strip())
-    short_s = time.monotonic() - t0
-    t1 = time.monotonic()
-    long = int(_run(server + "/stream", 2.0).stdout.strip())
-    long_s = time.monotonic() - t1
+    short_r, short_w, short_s = _reach(server + "/stream", 0.2)
+    long_r, long_w, long_s = _reach(server + "/stream", 10 * short_w)
+    short, long = int(short_r.stdout.strip()), int(long_r.stdout.strip())
     assert long > short, (
-        f"2.0 s ({long} frames over {long_s:.2f} s) should out-count 0.2 s ({short} frames over "
+        f"{long_w} s ({long} frames over {long_s:.2f} s) should out-count {short_w} s ({short} frames over "
         f"{short_s:.2f} s); an elapsed time well past its own window means the runner delivered the "
         f"kill late, and the short run then counts what the long one does"
     )
@@ -191,7 +208,7 @@ def test_the_count_scales_with_the_window(server):
 # ── it must still be able to say no ───────────────────────────────────────────────────────────
 def test_a_stream_with_no_data_frames_counts_zero(server):
     """Keepalive comments are not frames. Fixing the false negative must not create a false green."""
-    r = _run(server + "/empty", 0.2)
+    r, _, _ = _reach(server + "/empty", 0.2)
     assert r.stdout.strip() == "0"
     assert r.returncode == 0
 
@@ -212,7 +229,7 @@ def test_an_unreachable_url_REFUSES_instead_of_counting_zero(server):
 def test_a_rejected_endpoint_is_not_reported_as_an_empty_stream(server):
     """A 401 behind the auth block answered and carried no frames. Counting 0 there blames the
     encoder for a credential fault."""
-    r = _run(server + "/deny", 0.5)
+    r, _, _ = _reach(server + "/deny", 0.5)
     assert r.returncode == 4, f"expected the non-2xx status, got {r.returncode}: {r.stderr!r}"
     assert r.stdout.strip() == "", f"a count was printed for a refused endpoint: {r.stdout!r}"
     assert "401" in r.stderr
@@ -220,8 +237,8 @@ def test_a_rejected_endpoint_is_not_reported_as_an_empty_stream(server):
 
 def test_the_three_absent_frame_states_are_DISTINGUISHABLE(server):
     """The defect was one observable result for three causes. Hold all three apart in one place."""
-    empty = _run(server + "/empty", 0.2)
-    denied = _run(server + "/deny", 0.5)
+    empty, _, _ = _reach(server + "/empty", 0.2)
+    denied, _, _ = _reach(server + "/deny", 0.5)
     gone = subprocess.run(["bash", SCRIPT, "http://127.0.0.1:1/nope", "2"], capture_output=True, text=True, timeout=30)
     seen = {(r.stdout.strip(), r.returncode) for r in (empty, denied, gone)}
     assert len(seen) == 3, f"three causes produced {len(seen)} distinct result(s): {seen}"
@@ -232,11 +249,26 @@ def test_the_window_and_not_the_belt_ends_the_run(server):
     """`timeout` is the belt over `--max-time` and must fire later. Were it firing first it would
     SIGTERM curl before the --write-out line, and a live stream would read as no response. So the
     run ends on the window, and the belt stays well clear of it."""
-    t0 = time.monotonic()
-    r = _run(server + "/stream", 0.3)
-    elapsed = time.monotonic() - t0
+    r, window, elapsed = _reach(server + "/stream", 0.3)
     assert r.returncode == 0, f"a reached stream reported status {r.returncode}: {r.stderr!r}"
-    assert elapsed < 3.0, f"the run took {elapsed:.2f} s for a 0.3 s window — the belt fired first"
+    assert elapsed < window + 2.7, f"the run took {elapsed:.2f} s for a {window} s window — the belt fired first"
+
+
+def test_a_stream_that_answers_late_gets_a_wider_window(server):
+    """`/late` answers after 0.5 s, which stands for a connect on a loaded runner. The first window
+    must report status 3, because the script reached nothing. The wider window then counts frames."""
+    first = _run(server + "/late", 0.2)
+    assert (first.returncode, first.stdout) == (3, ""), f"the first window reached a stream: {first!r}"
+    r, window, _ = _reach(server + "/late", 0.2)
+    assert r.returncode == 0, f"a late stream reported status {r.returncode}: {r.stderr!r}"
+    assert window > 0.5, f"a {window} s window cannot reach a stream that answers after 0.5 s"
+    assert int(r.stdout.strip()) > 0
+
+
+def test_a_refused_connection_does_not_repeat():
+    """Only a timeout before a response widens the window. A refusal is an answer about the target."""
+    r, window, _ = _reach("http://127.0.0.1:1/nope", 0.2)
+    assert (r.returncode, window) == (3, 0.2), f"status {r.returncode} after a {window} s window: {r.stderr!r}"
 
 
 # ── the properties the installer depends on ───────────────────────────────────────────────────
