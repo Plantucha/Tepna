@@ -219,7 +219,7 @@ function rerender() {
    `dir: 'down'` — good below `good`, warn below `warn`, else bad.
    `dir: 'in'`   — good between `lo` and `hi`, else warn.
    `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
-   the middle band. A missing `good` or `warn` limit means that the metric has no such band. The OTR
+   the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band. The OTR
    ladder keeps its own two constants (`otrRank`). */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
@@ -246,7 +246,8 @@ const HRV_BANDS = {
   // The tested direction: 1 rises, −1 falls, and 0 is no clear trend, which has no verdict.
   d_hrv_momentum_dir: { dir: 'up', good: 0, warn: 0, inclWarn: true, mid: 'neutral' },
   d_pnn50_slope: { dir: 'up', good: 0, incl: true },
-  d_recovery_debt: { dir: 'down', dp: 0, good: 3, warn: 7 },
+  // A slow fall lowers the baseline too, so a low count does not show recovery and has no verdict (Tern #23407).
+  d_recovery_debt: { dir: 'down', dp: 0, good: 3, warn: 7, best: 'neutral' },
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
   d_hfnu: { dir: 'up', dp: 1, good: 35, warn: 20 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
@@ -296,7 +297,7 @@ function hrvGrade(id, value) {
   const v = hrvRounded(id, value);
   if (b.dir === 'in') return v > b.lo && v < b.hi ? 'good' : 'warn';
   const past = (limit, incl) => limit != null && ((b.dir === 'up' ? v > limit : v < limit) || (incl === true && v === limit));
-  return past(b.good, b.incl) ? 'good' : past(b.warn, b.incl || b.inclWarn) ? b.mid || 'warn' : 'bad';
+  return past(b.good, b.incl) ? b.best || 'good' : past(b.warn, b.incl || b.inclWarn) ? b.mid || 'warn' : 'bad';
 }
 
 /* The class word each surface family uses for a grade. An absent value is `neutral` in all of them. */
@@ -865,7 +866,7 @@ function renderKPIs(rows) {
     {
       label: 'Recov Debt',
       val: r.d_recovery_debt != null ? r.d_recovery_debt.toString() : undefined,
-      sub: hrvCountSub('ARI<0.9 days/14d', r.d_recovery_debt_n),
+      sub: hrvCountSub('low Recov Index days/14d', r.d_recovery_debt_n),
       color: hrvTone('d_recovery_debt', r.d_recovery_debt),
       delta: null,
       unit: 'd'
@@ -1240,7 +1241,7 @@ function mkChart(id, labels, datasets, opts = {}) {
   });
 }
 
-/* Recovery-debt bar colour. A non-finite debt is absent and takes no colour, never the green of 0. */
+/* Recovery-debt bar colour. A non-finite debt is absent and takes no colour, never the blue of 0. */
 function debtColor(v, a) {
   if (!Number.isFinite(v)) return 'rgba(0,0,0,0)';
   return hrvGradeFill('d_recovery_debt', v, a);
