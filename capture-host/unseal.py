@@ -116,6 +116,10 @@ def _split(blob: bytes) -> tuple[dict, bytes, bytes, bytes]:
         )
     if len(payload) != plen:
         raise SealRefused("payload", "payload truncated: %d of %d bytes" % (len(payload), plen))
+    # The signature holds the header and the payload only. Bytes after them are outside every check, so a
+    # reader that ignored them passed a seal with a second copy of itself appended (Heron, read 23 S2).
+    if len(blob) != p + plen:
+        raise SealRefused("payload", "%d bytes follow the payload, outside the signature" % (len(blob) - p - plen))
     return header, header_bytes, sig, payload
 
 

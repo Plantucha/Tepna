@@ -160487,6 +160487,18 @@
           }).length,
         10
       );
+      // ── bytes after the payload: outside the signature, so refused as unseal.py and verify-seals.mjs refuse them ──
+      [
+        ['zeros', 4096],
+        ['copy', R.tails && R.tails.size]
+      ].forEach(function (c) {
+        var o = R.tails && R.tails[c[0]];
+        T.eq(
+          'bytes after the payload (' + c[0] + ') are refused as payload',
+          o && o.ok === false ? o.kind + ': ' + o.detail : 'OPENED',
+          'payload: ' + c[1] + ' bytes follow the payload, outside the signature'
+        );
+      });
       // ── the vocabulary is the Node twin's, byte for byte ──
       var m = /KINDS\s*=\s*\[([^\]]*)\]/.exec(R.kindsSource || '');
       var nodeKinds = m

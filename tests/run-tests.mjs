@@ -2282,6 +2282,14 @@ async function runSealReader(ctx) {
   for (const [name, pl] of Object.entries(V.plants)) out.plants[name] = { expect: pl.expect, ...(await run(pl.bytes, good)) };
   out.plants['wrong card key'] = { expect: 'card-key', ...(await run(V.vector, { cardKey: NS.fromHex('101112131415161718191a1b1c1d1e1f'), pinnedFingerprint: exp.boxKeyFingerprint })) };
   out.plants['stale revision'] = { expect: 'revision', ...(await run(V.vector, { ...good, knownRevision: 2 })) };
+  // Bytes after the payload sit outside the signature, so all three readers refuse them (Tern #23753).
+  const withTail = (extra) => {
+    const b = new Uint8Array(V.vector.length + extra.length);
+    b.set(V.vector);
+    b.set(extra, V.vector.length);
+    return b;
+  };
+  out.tails = { size: V.vector.length, zeros: await run(withTail(new Uint8Array(4096)), good), copy: await run(withTail(V.vector), good) };
   const blob = V.vector;
   const n = 10,
     dv = new DataView(blob.buffer, blob.byteOffset, blob.byteLength);

@@ -1067,3 +1067,218 @@ def test_a_night_of_box_records_alone_is_not_sealed(tmp_path):
     assert o["status"] == "NOT_RUN" and "only 1 record(s) the box wrote" in o["reason"]
     assert o["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
     assert not os.path.exists(os.path.join(ob, "box1-2026-09-19.tepna"))
+
+
+# ── a night that lost files keeps its complete seal (Heron, read 30 B1) ─────────────────────────────
+
+
+def _three(tmp_path):
+    """A night sealed at revision 2 over three captured files; returns (box, seal path, its sha256)."""
+    box = _box(tmp_path)
+    _kd, ob, k, store, night = box
+    assert _run(tmp_path, ob, k, store, night)["status"] == "PASS"
+    for i in (1, 2):
+        open(os.path.join(night, f"Polar_H10_0284_2026091{i}_ACC.txt"), "w").write("x;y\n3;4\n")
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "PASS" and o["result"]["captured"]["files"] == 3
+    sp = os.path.join(ob, "box1-2026-09-19.tepna")
+    return box, sp, sealbox._sha256_file(sp)
+
+
+@pytest.mark.parametrize("record", [True, False])
+def test_a_night_with_FEWER_files_than_its_seal_keeps_the_complete_seal(tmp_path, record):
+    (_kd, ob, k, store, night), sp, sha = _three(tmp_path)
+    if not record:  # no write-time record for this revision: the header's file count decides
+        os.unlink(sp + ".verdict.json")
+    os.unlink(os.path.join(night, "Polar_H10_0284_20260912_ACC.txt"))  # a prune that stopped half way
+    o = _run(tmp_path, ob, k, store, night)
+    _both(o)
+    lost = "captured files (2 of 3)" if record else "files (3 of 4)"
+    assert o["status"] == "UNKNOWN" and o["population"] == {"checked": 0, "eligible": 1, "excluded": 1}
+    assert o["reason"] == (
+        f"the night holds fewer {lost} than seal revision 2 — a delete that stopped half way leaves this, "
+        "so the complete seal is NOT replaced: only an operator re-seals a smaller night"
+    )
+    assert sealbox._sha256_file(sp) == sha and unseal.read_header(sp)["revision"] == 2
+    assert not os.path.exists(sp + ".rev.part")
+
+
+def test_a_night_with_FEWER_captured_bytes_keeps_the_seal_and_more_bytes_re_issue(tmp_path):
+    (_kd, ob, k, store, night), sp, sha = _three(tmp_path)
+    ecg = os.path.join(night, "Polar_H10_0284_20260919_ECG.txt")
+    open(ecg, "w").write("a;b\n")  # 8 bytes became 4, the count of files stays 3
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "UNKNOWN" and "fewer captured bytes (20 of 24) than seal revision 2" in o["reason"]
+    assert sealbox._sha256_file(sp) == sha
+    open(ecg, "w").write("a;b\n1;2\n5;6\n")  # now more bytes than the seal: new data, a re-issue
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "PASS" and o["result"]["revision"] == 3 and o["result"]["captured"]["bytes"] == 28
+
+
+def test_equal_captures_with_a_new_box_record_re_issue_and_without_a_record_bytes_do_not_decide(tmp_path):
+    """The bound is strict: the same captured counts are not fewer. With no write-time record, a smaller
+    count of BYTES re-issues, because the header's bytes hold box records that a re-judge rewrites."""
+    (_kd, ob, k, store, night), sp, _sha = _three(tmp_path)
+    open(os.path.join(night, "BACKCHECK-VERDICT.json"), "w").write("{}")
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "PASS" and o["result"]["revision"] == 3
+    os.unlink(sp + ".verdict.json")
+    open(os.path.join(night, "QC-SUMMARY.json"), "w").write("")  # 2 bytes became 0, the files stay
+    o = _run(tmp_path, ob, k, store, night)
+    assert o["status"] == "PASS" and o["result"]["revision"] == 4
+
+
+# ── a killed seal child leaves no temp file in the outbox (Heron, read 30 B2) ────────────────────────
+
+PARTIALS = [
+    "box1-2026-09-19.tepna.part",
+    "box1-2026-09-19.tepna.part.part",
+    "box1-2026-09-19.tepna.rev.part",
+    "box1-2026-09-19.tepna.rev.part.part",
+]
+KEPT = [
+    "box1-2026-09-19.tepna",
+    "box1-2026-09-19.tepna.verdict.json",
+    "box2-2026-09-19.tepna.part",
+    "xbox1-2026-09-19.tepna.part",
+    "box1-2026-09-19.tepna.part.bak",
+    "box1-2026-9-19.tepna.part",
+    "box1-2026-09-19.tepna.part.part.part",
+    "box12026-09-19.tepna.part",
+]
+
+
+def test_remove_partials_takes_the_temp_names_of_this_box_only(tmp_path):
+    ob = tmp_path / "outbox"
+    ob.mkdir()
+    for n in PARTIALS + KEPT:
+        (ob / n).write_text("x")
+    assert sealbox.remove_partials(str(ob), "box1") == sorted(PARTIALS)
+    assert sorted(os.listdir(ob)) == sorted(KEPT)
+    assert sealbox.remove_partials(str(tmp_path / "absent"), "box1") == []
+
+
+def test_remove_partials_skips_a_name_that_went_between_the_list_and_the_unlink(tmp_path, monkeypatch):
+    monkeypatch.setattr(sealbox.os, "listdir", lambda d: [PARTIALS[0]])
+    assert sealbox.remove_partials(str(tmp_path), "box1") == []
+
+
+@pytest.mark.parametrize("end", ["timeout", "exit"])
+def test_a_child_killed_in_its_write_leaves_no_temp_file_and_none_waits_before_the_next(tmp_path, end, caplog):
+    import subprocess
+
+    job = _job(tmp_path)
+    os.makedirs(job["outbox"])
+    left = os.path.join(job["outbox"], "box1-2026-09-18.tepna.rev.part.part")  # an older child's
+    open(left, "w").write("x")
+    seen = []
+
+    def child(*a, **k):
+        seen.append(os.path.exists(left))
+        open(os.path.join(job["outbox"], PARTIALS[1]), "w").write("half")  # killed in its write
+        if end == "timeout":
+            raise subprocess.TimeoutExpired(cmd="x", timeout=k.get("timeout"))
+
+        class _R:
+            returncode, stdout, stderr = -9, "", ""
+
+        return _R()
+
+    kw = {k: job[k] for k in ("outbox", "box_id", "night", "key_dir", "cfg", "version", "commit")}
+    with caplog.at_level(logging.WARNING, logger=sealbox.log.name):
+        o = sealbox.seal_in_subprocess(job["night_dir"], run=child, **kw)
+    assert o["status"] == "UNKNOWN" and seen == [False]
+    assert [n for n in os.listdir(job["outbox"]) if n.endswith(".part")] == []
+    assert "removed 1 temp file(s) of an unfinished seal write: " + PARTIALS[1] in caplog.text
+
+
+def test_a_temp_file_that_cannot_be_removed_is_logged_and_the_seal_still_runs(tmp_path, monkeypatch, caplog):
+    job = _job(tmp_path)
+
+    def denied(outbox, box_id):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(sealbox, "remove_partials", denied)
+    kw = {k: job[k] for k in ("outbox", "box_id", "night", "key_dir", "cfg", "version", "commit")}
+    with caplog.at_level(logging.WARNING, logger=sealbox.log.name):
+        o = sealbox.seal_in_subprocess(job["night_dir"], **kw)
+    assert o["status"] == "PASS"
+    assert f"the temp files in {job['outbox']} were not removed (denied)" in caplog.text
+
+
+def test_a_name_that_went_does_not_hide_the_temp_files_after_it(tmp_path, monkeypatch, caplog):
+    """The listing is sorted, so the name that went is the FIRST one; the log names each removed file."""
+    for name in sorted(PARTIALS)[1:]:
+        (tmp_path / name).write_bytes(b"x")
+    monkeypatch.setattr(os, "listdir", lambda path: list(PARTIALS))
+    with caplog.at_level("WARNING"):
+        sealbox._clear_partials(str(tmp_path), "box1")
+    assert [name for name in PARTIALS if (tmp_path / name).exists()] == []
+    left = sorted(PARTIALS)[1:]
+    assert f"removed {len(left)} temp file(s) of an unfinished seal write: {', '.join(left)}" in caplog.text
+
+
+class _Child:
+    def __init__(self, returncode, stdout="", stderr=""):
+        self.returncode, self.stdout, self.stderr = returncode, stdout, stderr
+
+
+def _spawned(tmp_path, child, cfg, **kw):
+    """One call with a stand-in for `subprocess.run`: (the verdict, the job on stdin, the keywords)."""
+    seen = {}
+
+    def run(argv, **k):
+        seen.update(k)
+        if isinstance(child, BaseException):
+            raise child
+        return child
+
+    ob = tmp_path / "ob"
+    ob.mkdir(exist_ok=True)
+    o = sealbox.seal_in_subprocess(
+        str(tmp_path),
+        outbox=str(ob),
+        box_id="box1",
+        night="2026-09-19",
+        key_dir="k",
+        cfg=cfg,
+        version="2.6.0",
+        commit="abc1234",
+        run=run,
+        **kw,
+    )
+    return o, json.loads(seen["input"]), seen
+
+
+def test_the_child_gets_the_two_config_blocks_the_time_limit_and_its_own_directory(tmp_path):
+    cfg = {"devices": [{"kind": "h10"}], "seal": {"research_consent": True}, "other": 1}
+    _, job, seen = _spawned(tmp_path, _Child(1), cfg, timeout_s=7)
+    assert job["cfg"] == {"devices": [{"kind": "h10"}], "seal": {"research_consent": True}}
+    assert seen["timeout"] == 7
+    assert seen["cwd"] == os.path.dirname(os.path.abspath(sealbox.__file__))
+    _, job, seen = _spawned(tmp_path, _Child(1), {})
+    assert job["cfg"] == {"devices": [], "seal": {}}
+    assert seen["timeout"] == sealbox.SEAL_SUBPROCESS_TIMEOUT_S
+
+
+def test_each_failed_child_names_the_commit_and_the_files_it_speaks_for(tmp_path):
+    import subprocess
+
+    failed = [_Child(1), _Child(0, "not json"), subprocess.TimeoutExpired(cmd="x", timeout=7), OSError("no")]
+    for child in failed:
+        o, _, _ = _spawned(tmp_path, child, {})
+        _both(o)
+        assert o["status"] == "UNKNOWN" and o["producedBy"]["commit"] == "abc1234", repr(child)
+        assert o["evidence"] == [
+            sealbox.TOOL,
+            "capture-host/seal.py",
+            "capture-host/unseal.py",
+            str(tmp_path / "ob" / "box1-2026-09-19.tepna"),
+        ], repr(child)
+
+
+def test_a_dead_child_is_quoted_by_its_last_line_up_to_200_characters(tmp_path):
+    o, _, _ = _spawned(tmp_path, _Child(1, "", "first\nsecond\n" + "e" * 300), {})
+    assert o["reason"] == "the seal child exited 1: " + "e" * 200
+    o, _, _ = _spawned(tmp_path, _Child(1), {})
+    assert o["reason"] == "the seal child exited 1: (no stderr)"
