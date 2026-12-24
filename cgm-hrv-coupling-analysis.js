@@ -348,6 +348,14 @@
     lockBeat();
     RUN_ACTIVE = true;
     $('run').disabled = true;
+    /* A run starts with no result and no download. Before, after a first run the three download
+       buttons stayed live during the second: the table download gave the rows that were ready, and
+       the statistics download gave the result of the first run, with no mark. The end of the run
+       sets the result and the buttons again. */
+    clearResult();
+    ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+      $(id).disabled = true;
+    });
     return setInterval(lockBeat, 2000);
   }
   function runEnd(hb) {

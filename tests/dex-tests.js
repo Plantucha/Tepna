@@ -191072,37 +191072,74 @@
       var r2 = P.result();
       T.eq('CONTROL · with no run active, a change of the list analyses again on the new metric', [r2 !== r1, r2 && r2.glucoseVar], [true, 'gCV']);
 
-      /* The second run is active and has 4 of its nights. The result on the page is still the first. */
+      /* The second run starts. It has no result and no download (Tern #23653 part 3). */
+      ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+        P.el(id).disabled = false;
+      });
       var hb = P.runBegin();
+      T.eq('🔴 the start of a run clears the result of the run before it', [P.result(), P.published()], [null, null]);
+      T.eq(
+        '🔴 ...and disables the three downloads (before: they stayed live and gave two different runs)',
+        ['dlCsv', 'dlStats', 'dlFig'].map(function (id) {
+          return P.el(id).disabled;
+        }),
+        [true, true, true]
+      );
       var part = rowsOf(4, 7);
       P.setState(part, [{ seed: 7, glyc: 'normal', age: 50, nights: part }], 3);
       P.el('gvar').value = 'gMean';
       change();
+      T.eq('🔴 a change of the list during a run makes no result from the 4 nights that are ready', [P.result(), P.published()], [null, null]);
+
+      /* The end of the run analyses its rows, as `runLocked` does before `runEnd`. */
+      P.analyze();
       var r3 = P.result();
-      T.ok(
-        '🔴 a change of the list during a run leaves the result as it was (before: an analysis of the 4 nights that were ready)',
-        r3 === r2,
-        r3 && r3.glucoseVar + ' · within n ' + (r3.coupling.within && r3.coupling.within.n)
-      );
-      T.ok('🔴 ...and the published object is not replaced', P.published() === r2 || (P.published() && P.published().glucoseVar === 'gCV'));
-
-      /* The end of the run frees the handler; `runLocked` calls `analyze()` itself before that. */
       P.runEnd(hb);
-      change();
-      var r4 = P.result();
-      T.eq(
-        'after the end of the run, a change analyses the rows of that run on the metric of the list',
-        [r4 !== r2, r4 && r4.glucoseVar, r4 && r4.coupling.within && r4.coupling.within.n],
-        [true, 'gMean', 4]
-      );
-
-      /* A second begin after an end holds the handler again: the mark is not a one-time latch. */
-      var hb2 = P.runBegin();
+      T.eq('the end of the run gives the result of its own rows on the metric of the list', [r3 && r3.glucoseVar, r3 && r3.coupling.within && r3.coupling.within.n], ['gMean', 4]);
       P.el('gvar').value = 'gCV';
       change();
-      T.ok('a second run holds the handler again', P.result() === r4);
+      var r4 = P.result();
+      T.eq('after the end of the run, a change analyses again', [r4 !== r3, r4 && r4.glucoseVar, r4 && r4.coupling.within && r4.coupling.within.n], [true, 'gCV', 4]);
+
+      /* The run mark is not a one-time latch. With a result set by hand during a second run, the
+         handler still does nothing. */
+      var hb2 = P.runBegin();
+      P.analyze();
+      var r5 = P.result();
+      P.el('gvar').value = 'gMean';
+      change();
+      T.ok('a second run holds the handler again', P.result() === r5 && r5 && r5.glucoseVar === 'gCV');
       P.runEnd(hb2);
       T.eq('...and its end stops the heartbeat', P.liveIntervals(), 0);
+
+      /* The same start on the confound page. */
+      var H = _poolPage('hrv-confound-analysis.js', _POOL_HOOK.hf);
+      if (!H || H.err) T.skip('hrv-confound-analysis.js runs in this lane', (H && H.err) || 'not in env.sources');
+      else {
+        var pts = [];
+        for (var q = 0; q < 40; q++) pts.push({ seed: q, age: 30 + q, ahi: q % 2 ? 2 : 20 + q, sev: q % 2 ? 'none' : 'moderate', rmssd: 60 - q * 0.7 + (q % 3), rmssdAR: 58 - q * 0.6, nights: 3 });
+        H.setPts(pts);
+        var hErr = null;
+        try {
+          H.analyze();
+        } catch (e) {
+          hErr = String(e);
+        }
+        T.ok('anti-vacuity · the confound page has a result before the run starts', !hErr && !!H.result(), hErr || '');
+        ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
+          H.el(id).disabled = false;
+        });
+        var hh = H.runBegin();
+        T.eq('🔴 confound page · the start of a run clears the result', [H.result(), H.published()], [null, null]);
+        T.eq(
+          '🔴 confound page · ...and disables the three downloads',
+          ['dlCsv', 'dlStats', 'dlFig'].map(function (id) {
+            return H.el(id).disabled;
+          }),
+          [true, true, true]
+        );
+        H.runEnd(hh);
+      }
 
       var src = (env.sources || {})['cgm-hrv-coupling-analysis.js'] || '';
       T.ok('the end of a run still analyses its own rows', /if \(ROWS\.length\) analyze\(\);/.test(src));
