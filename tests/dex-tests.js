@@ -72352,7 +72352,7 @@
         RESP_PEAK = 'RSA (HF-peak of RR spectrum)';
       T.eq('the method of an epoch median says median', r.respRateMethod, RESP_MED);
       var sh = D.analyze(D.genSynthetic({ durSec: 420, scenario: 'hour' }), function () {});
-      T.ok('control: a 7 min record has a rate and too few epochs for a median', sh.respRate > 0 && !sh.respStats, sh.respRate + ' · ' + JSON.stringify(sh.respStats));
+      T.ok('control: a 7 min record has a rate and too few epochs for a median', sh.respRate > 0 && !sh.respStats, sh.respRate + ' br/min, epoch median ' + (sh.respStats ? 'built' : 'not built'));
       T.eq('…and its method is the peak of one window', sh.respRateMethod, RESP_PEAK);
       if (typeof D.buildNodeExport === 'function') {
         var respFreq = function (res) {
