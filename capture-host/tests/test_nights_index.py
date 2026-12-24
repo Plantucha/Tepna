@@ -3747,3 +3747,56 @@ def test_a_list_of_primary_streams_names_only_streams_of_the_same_node_and_no_tr
         assert all(isinstance(p, str) for p in pats), node
         assert set(prim) <= set(pats), node
         assert prim[0].startswith("Polar_VeritySense_"), node
+
+
+# ── CI mutation survivors of PR #8813: the chain filter of `_stamped`, and a cell with no primary file ──
+STAMPED_ROW = "Phone timestamp;v\n2026-09-19T22:00:00.000;1\n"
+H10_LATE = "Polar_H10_SN01_20260919220000_ECG.txt"
+SENSE_EARLY = "Polar_VeritySense_SN03_20260919200000_PPG.txt"
+
+
+def test_stamped_reads_only_the_files_of_the_recording(tmp_path):
+    """`_stamped(..., stamps)` → `None`, named by CI. A file of another recording in the same folder has a
+    stamped row, so only the chain filter keeps it out."""
+    day = str(tmp_path / "captures" / "2026-09-19")
+    _w(os.path.join(day, H10_LATE), STAMPED_ROW)
+    mine = ni.session_epoch(H10_LATE)
+    assert ni._stamped(day, "Polar_H10_*_ECG.txt", None, frozenset({mine})) is True
+    assert ni._stamped(day, "Polar_H10_*_ECG.txt", None, frozenset({mine + 3600.0})) is False
+    assert ni._stamped(day, "Polar_H10_*_ECG.txt", None, None) is True
+
+
+def test_a_required_input_of_another_recording_gives_no_derived_tool(tmp_path):
+    """The `required` leg of the DERIVED loop passes the chain on, named by CI. The chest strap recorded the
+    night and the wrist sensor recorded an earlier session, in one folder. The night has no PAT."""
+    root = str(tmp_path / "captures")
+    day = os.path.join(root, "2026-09-19")
+    _w(os.path.join(day, H10_LATE), STAMPED_ROW)
+    _w(os.path.join(day, SENSE_EARLY), STAMPED_ROW)
+    night = frozenset({ni.session_epoch(H10_LATE)})
+    assert ni.night_entry(root, day, None, night)["PAT"] is False
+    both = night | {ni.session_epoch(SENSE_EARLY)}
+    assert ni.night_entry(root, day, None, both)["PAT"] is True
+
+
+def test_an_either_input_of_another_recording_gives_no_derived_tool(tmp_path):
+    """The `either` leg of the DERIVED loop passes the chain on, named by CI. The card has both files for
+    the night, and the one body signal is of an earlier session."""
+    earlier = "Polar_H10_SN01_20260919200000_ECG.txt"
+    root, day, _card = _breathing_night(tmp_path, earlier)
+    night = frozenset({ni.session_epoch(H10_LATE)})
+    assert ni.night_entry(root, day, None, night)["Breathing rate"] is False
+    both = night | {ni.session_epoch(earlier)}
+    assert ni.night_entry(root, day, None, both)["Breathing rate"] is True
+
+
+def test_a_cell_with_no_file_of_its_primary_has_no_count_of_primaries(tmp_path):
+    """`summed: int | None = None` → `""`, named by CI. The cell holds the heart rate file only, and the
+    primary of the cell is the ECG file. Nothing was measured, so the count is `None`."""
+    root = str(tmp_path / "captures")
+    day = os.path.join(root, "2026-09-19")
+    _w(os.path.join(day, "Polar_H10_SN01_20260919220000_HR.txt"), STAMPED_ROW)
+    cell = ni.night_entry(root, day)["ECGDex"]
+    assert cell["bytes"] > 0
+    assert cell["hours"] is None
+    assert cell["primaries"] is None
