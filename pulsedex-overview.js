@@ -586,7 +586,8 @@ function renderKpiGridPx(r) {
     { l: 'Coherence', v: r.coherence, s: 'PulseDex-native', c: _triCls(pdBand('coherence', r.coherence)) },
     { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad' },
     { l: 'SD1/SD2', v: r.sd1sd2, s: pdNorm('sd1sd2') + ' typical', c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)) },
-    { l: 'HF n.u.', v: r.hfnu, s: 'parasympathetic %', c: _kc(r.hfnu, 35, 20) },
+    // HF n.u. follows LF/HF, whose target is in the middle, and no source gives it a limit: no grade (Tern #23573).
+    { l: 'HF n.u.', v: r.hfnu, s: 'parasympathetic %', c: 'neutral' },
     { l: 'VO₂max Est', v: r.vo2adj, s: 'ml/kg/min', c: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'good' : r.vo2adj >= 40 ? 'warn' : 'bad' },
     /* SBP Est / DBP Est rows REMOVED 2026-06-21 (external-review WP-A) — cuffless BP from HRV. */
     { l: 'ABS', v: r.abs, s: '−1=SNS +1=PSNS', c: _triCls(pdAbsGrade(r.abs)) },

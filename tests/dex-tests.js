@@ -9235,7 +9235,11 @@
         } else {
           T.ok('ANTI-VACUITY · the KPI array is in the source this leg reads', ovw.indexOf("l: 'Baevsky SI'") > 0, 'the SI tile sits at offset ' + ovw.indexOf("l: 'Baevsky SI'"));
           T.ok('the Baevsky SI tile grades through pdBand', /c: _triCls\(pdBand\('si', r\.si\)\)/.test(ovw), 'no pdBand call on the SI tile');
-          T.ok('the HF n.u. tile grades through _kc', /c: _kc\(r\.hfnu, 35, 20\)/.test(ovw), (ovw.match(/c: _kc\(r\.hfnu[^)]*\)/) || ['no _kc call on the HF n.u. tile'])[0]);
+          T.ok(
+            'the HF n.u. tile has no grade: it follows LF/HF, whose target is in the middle',
+            /l: 'HF n\.u\.', v: r\.hfnu, s: '[^']*', c: 'neutral' \}/.test(ovw),
+            (ovw.match(/l: 'HF n\.u\.'[^\n]*/) || ['no HF n.u. tile'])[0]
+          );
           T.ok('the ABS tile grades through pdAbsGrade', /c: _triCls\(pdAbsGrade\(r\.abs\)\)/.test(ovw), 'no pdAbsGrade call on the ABS tile');
           T.ok('the LF/HF tile takes the null first', /c: r\.lfhf == null \? 'neutral'/.test(ovw), (ovw.match(/c: r\.lfhf == null \? '\w+'/) || ['no null arm on the LF/HF tile'])[0]);
           T.ok('the Resp Rate tile takes the null first', /c: r\.respRate == null \? 'neutral'/.test(ovw), (ovw.match(/c: r\.respRate == null \? '\w+'/) || ['no null arm on the Resp Rate tile'])[0]);
