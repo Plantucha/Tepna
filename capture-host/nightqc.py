@@ -1305,7 +1305,7 @@ def _carried_zone_name(night_dir: str) -> str:
     return ""
 
 
-def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
+def night_zone(night_dir: str, *, configured: bool = True) -> tuple[ZoneInfo | None, str]:
     """`(zone, reason)` — the zone that WROTE this night's stamps, from the night's own `STARTS.csv`.
 
     🔴 THE NIGHT STATES ITS ZONE, AND A READER NEVER BORROWS ITS OWN (owner, 2026-12-04; brief
@@ -1320,7 +1320,8 @@ def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
         day, and its CPAP clock companion then refused under `host-zone-unstated`. One case stays
         open: a zone set from the settings page while the daemon runs appends no start row.
       · `configured` — the sidecar names none, and `TEPNA_CAPTURE_TZ` does. The deployment answers
-        for a night that predates the column.
+        for a night that predates the column. `configured=False` leaves it out, for a reader that
+        must not put one zone on each old night by hand; the reason is then `absent` or `no-sidecar`.
       · `absent` / `no-sidecar` — nothing names a zone, so the answer is `None` (§∅). The caller
         reads its own `zone_stated` as false and says so.
       · `zone-changed` — the night holds TWO zone names, so no single zone describes it. A travelling
@@ -1336,7 +1337,7 @@ def night_zone(night_dir: str) -> tuple[ZoneInfo | None, str]:
     def _configured(why: str) -> tuple[ZoneInfo | None, str]:
         # ONE call, because `capture_zone()` RAISES on a name it cannot load and a second call would
         # read the variable twice for one answer.
-        cfg = capture_zone()
+        cfg = capture_zone() if configured else None
         return (cfg, "configured") if cfg is not None else (None, why)
 
     rows, why = _start_zone_names(night_dir), "stated"
