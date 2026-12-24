@@ -136,7 +136,9 @@ def _enc_delta(meas, last_ns, channels, ref_bits, ref, blocks):
     for i, b in enumerate(bits):
         if b:
             payload[i >> 3] |= 1 << (i & 7)
-    return bytes([meas]) + _struct.pack("<Q", last_ns) + bytes([0x80]) + bytes(payload)
+    # ACC compressed is type 1 (milli-G); the other streams use type 0
+    kind = 0x81 if meas == pmd.ACC else 0x80
+    return bytes([meas]) + _struct.pack("<Q", last_ns) + bytes([kind]) + bytes(payload)
 
 
 _ARR = _dt.datetime(2026, 7, 25, 2, 0, 0)
@@ -184,7 +186,7 @@ def test_the_legacy_helper_still_returns_a_bare_list():
 
 @pytest.mark.parametrize(
     "meas, channels, ref_bits",
-    [(pmd.ECG, 1, 24), (pmd.PPG, 4, 24), (pmd.ACC, 3, 16), (pmd.GYRO, 3, 16), (pmd.MAG, 3, 16)],
+    [(pmd.PPG, 4, 24), (pmd.ACC, 3, 16), (pmd.GYRO, 3, 16), (pmd.MAG, 3, 16)],
 )
 def test_a_truncated_delta_frame_names_its_own_measurement(meas, channels, ref_bits):
     """The refusal reaches `last_error`, so it names WHICH stream dropped a frame — on every delta branch."""

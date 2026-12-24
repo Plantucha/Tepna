@@ -4592,7 +4592,8 @@ async def run_polar(dev: dict, root: str):
         stream_fs: dict[int, float] = {}  # actual negotiated sample rate per meas (ACC differs per device)
         stream_scale: dict[int, float] = {}  # raw-int → physical-unit factor per meas (GYRO dps / MAG gauss)
         _DRIFT[name] = drift_new()  # per link session, like prev_ns below
-        prev_ns: dict[int, int] = {}  # previous frame's device timestamp per meas — lets decode_frame
+        no_sample: dict[int | None, int] = {}  # frames of this link that held no whole sample, per meas
+        prev_ns: dict[int, int | None] = {}  # previous frame's device timestamp per meas — lets decode_frame
         # back-time off the device's own clock instead of the nominal
         # rate. Per-connection scope: a reconnect must NOT carry a stale
         # seam across the gap (the guard would reject it anyway).
@@ -4829,6 +4830,12 @@ async def run_polar(dev: dict, root: str):
                             prev_last_ns=prev_ns.get(data[0]),
                             scale=stream_scale.get(data[0]),
                         )
+                    except pmd.FrameTypeRefused as e:
+                        # EACH frame of this type is lost, so the stream is empty all night while the link
+                        # and its siblings look healthy. The record is what `alert_watchdog` reads.
+                        _refused = pmd.refused_step(STATUS["devices"].get(name, {}).get("pmd_refused"), e)
+                        _set(name, last_error=str(e), pmd_refused=_refused)
+                        return
                     except Exception as e:  # a truncated/empty frame raises IndexError/struct.error, not
                         _set(name, last_error=str(e))
                         return  # only ValueError — a decoder must never disturb the callback
@@ -4869,6 +4876,14 @@ async def run_polar(dev: dict, root: str):
                             )
                         except Exception:  # telemetry must never disturb the data callback
                             pass
+                    else:
+                        # A frame with no whole sample is a gap. It is counted and named, never silent.
+                        no_sample[meas] = no_sample.get(meas, 0) + 1
+                        _set(
+                            name,
+                            last_error=f"PMD {pmd.MEAS_NAME.get(meas, 'unnamed')} frame of {len(data)} bytes "
+                            f"holds no whole sample ({no_sample[meas]} on this link)",
+                        )
                     # Diagnostic (inert unless PMD_FRAME_PROBE names a file): records what each frame
                     # ACTUALLY carried vs how many samples we got out of it. Written to answer the Verity
                     # IMU starvation — ACC/GYRO/MAG deliver ~35-44% of nominal with no decode error, so we
@@ -5457,6 +5472,7 @@ async def run_polar(dev: dict, root: str):
                             # The parser's OWN guard, asked directly rather than copied: UNREAD means
                             # nothing parseable arrived, and never that the menu is empty.
                             _unread = not pmd.is_settings_response(_reply)
+                            _part = pmd.settings_menu_is_part(_reply)
                             # Log the device's OWN menu of options — the same list Polar Sensor Logger shows
                             # in its per-stream dialog. This is authoritative (read off the hardware) and it
                             # is what makes a rate CHOICE possible: H10 ACC defaults to 200 Hz = 369 MB/night,
@@ -5518,7 +5534,13 @@ async def run_polar(dev: dict, root: str):
                             # at 200, and the monitor chip drew `acc 200/52 Hz` under the sentence "the
                             # device did NOT offer the configured rate and is capturing at a LOWER one".
                             # 7 of the retention's 3086 warnings are this shape (6 acc, 1 mag).
-                            _menu = settings.get(0x00) if settings else None
+                            #
+                            # A PART OF A MENU IS NOT A MENU either. With the `more` flag set, the START
+                            # below still takes a rate from the values that arrived, because the device
+                            # really offers each of them and the fixed table can ask one it refuses (a
+                            # Verity refuses ACC at 200 Hz). But no text, status key or night record may
+                            # then call those values the offer of the device.
+                            _menu = settings.get(0x00) if settings and not _part else None
                             # ∅ AN UNREAD MENU IS SAID OUT LOUD FOR EVERY STREAM, config or no
                             # config. The warning below it fires only for a stream whose configured
                             # rate went unmet, so a stream with no `rates` entry reached the whole
@@ -5542,6 +5564,17 @@ async def run_polar(dev: dict, root: str):
                                     len(_reply),
                                     used_fs,
                                     f" The configured {_prefer} Hz went unchecked." if _prefer is not None else "",
+                                )
+                            elif _part:
+                                log.warning(
+                                    "%s %s: the device sent only PART of its settings menu (its 'more' flag "
+                                    "is set, and one frame is read). START asks %s Hz from the rates that "
+                                    "arrived: %s.%s A rate that is not in this list is NOT refused.",
+                                    name,
+                                    pmd.MEAS_NAME.get(meas, meas),
+                                    used_fs,
+                                    settings.get(0x00),
+                                    f" The configured rate is {_prefer} Hz." if _prefer is not None else "",
                                 )
                             elif _prefer is not None and _prefer != used_fs and not _menu:
                                 log.warning(
@@ -5669,7 +5702,7 @@ async def run_polar(dev: dict, root: str):
                                     addr,
                                     pmd.MEAS_NAME.get(meas, str(meas)),
                                     requested=_prefer,
-                                    offered=settings.get(0x00) if settings else None,
+                                    offered=_menu,
                                     chosen=used_fs,
                                     ack=pmd.CTRL_STATUS.get(st, hex(st)),
                                     how=how,
@@ -5695,6 +5728,7 @@ async def run_polar(dev: dict, root: str):
                                 writers[meas].note_pmd(
                                     rate=used_fs,
                                     offered=settings.get(0x00) or [],
+                                    part=_part,
                                     configured=_prefer,
                                     default=pmd.SAMPLE_HZ.get(meas),
                                 )
@@ -11389,6 +11423,7 @@ async def alert_poller(cfg: dict, notifier: "alerts.Notifier"):
     dock_since: dict[str, float] = {}
     dock_stream_alerted: set[str] = set()
     not_worn_alerted: set[str] = set()
+    refused_alerted: set[tuple[str, str]] = set()  # (device, stream) whose refused frame type was sent
     returned_unworn: set[str] = set()  # came back from a gap unworn: the next worn poll begins an episode
     down_since: dict[str, float] = {}
     alerted: set[str] = set()
@@ -11567,6 +11602,12 @@ async def alert_poller(cfg: dict, notifier: "alerts.Notifier"):
                         not_worn_alerted.add(name)
             elif worn_since is None:
                 not_worn_alerted.discard(name)  # worn again (or unknown): the next stretch alerts again
+            for stream, kind, frames in alerts.refused_streams(dst):
+                if (name, stream) not in refused_alerted:
+                    log.warning("alert: %s sends %s frames of type %s, and all are refused", name, stream, kind)
+                    delivered = await notifier.send(*alerts.refused_stream_text(name, stream, kind, frames))
+                    if delivered or not notifier.enabled:
+                        refused_alerted.add((name, stream))
             # RECORDING, not merely LINKED. Keying recovery on `connected` turned a 4.5 h outage into
             # four "resolved" blips, because an unbonded H10 is briefly connected inside every doomed
             # connect→drop cycle. Only flowing samples clear the alarm.

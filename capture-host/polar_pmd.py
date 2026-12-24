@@ -413,6 +413,14 @@ def is_settings_response(value: bytes) -> bool:
     return len(value) >= 5 and value[0] == 0xF0 and value[3] == 0x00
 
 
+def settings_menu_is_part(value: bytes) -> bool:
+    """True when a settings reply ARRIVED and its `more` flag says that another frame follows.
+
+    The vendor SDK reads frames until the flag is 0. This daemon reads one, so each value in it is really
+    offered, and a value that is NOT in it can still be offered by the device."""
+    return is_settings_response(value) and value[4] != 0
+
+
 def parse_settings_response_ex(value: bytes) -> tuple[dict[int, list[int]], dict[int, int]]:
     """`(settings, cut)` — the values that ARRIVED, and `{setting_id: declared_count}` for each setting
     whose value list came back shorter than the count the device declared for it.
@@ -792,6 +800,38 @@ def _whole_delta(meas: int, payload: bytes, channels: int, ref_bits: int) -> lis
     return raw
 
 
+class FrameTypeRefused(ValueError):
+    """A frame whose type has no reader here. It carries `meas` and `frame_type`, because each frame of a
+    refused type is lost: the caller must tell this from one damaged frame."""
+
+    def __init__(self, meas: int, frame_type: int):
+        super().__init__(f"PMD meas={meas} frame_type={frame_type:#04x} not decoded (see SDK).")
+        self.meas = meas
+        self.frame_type = frame_type
+
+
+def refused_step(refused: "dict[str, dict] | None", exc: FrameTypeRefused) -> "dict[str, dict]":
+    """The refused-frame record of one device with this frame added: `{stream: {"type", "frames"}}`. PURE.
+    The count is never cleared by a good frame: a stream that alternates between two types loses the
+    refused half all night."""
+    stream = MEAS_NAME.get(exc.meas, f"meas {exc.meas}")
+    before = (refused or {}).get(stream) or {"frames": 0}
+    return {**(refused or {}), stream: {"type": f"{exc.frame_type:#04x}", "frames": before["frames"] + 1}}
+
+
+def _sample_offsets(meas: int, payload: bytes, size: int) -> range:
+    """The offset of each sample of an UNCOMPRESSED frame; a frame that ends inside a sample raises.
+
+    The stamp of a frame is the time of its LAST sample. When that sample is cut, the samples before it
+    have no certain time, which is the case `_whole_delta` refuses for a compressed frame."""
+    if len(payload) % size:
+        raise ValueError(
+            f"PMD meas={meas} frame ends inside a sample ({len(payload)} bytes, {size} for each sample) — "
+            f"dropped (the stamp belongs to the lost sample, so the others cannot be placed in time)"
+        )
+    return range(0, len(payload), size)
+
+
 def decode_frame(
     data: bytes,
     arrival: _dt.datetime,
@@ -821,20 +861,22 @@ def decode_frame(
     raw: list[tuple] = []
     delta = bool(frame_type & 0x80)  # PMD high bit = compressed/delta frame
     base = frame_type & 0x7F
-    if meas == ECG and delta:
-        raw = _whole_delta(meas, payload, channels=1, ref_bits=24)
-    elif meas == ECG and base == 0:
-        for o in range(0, len(payload) - 2, 3):
+    # EACH TYPE IS MATCHED EXACTLY, compressed or not. The vendor SDK has five shapes for compressed PPG
+    # (types 0, 7, 8, 10 and 13), reads compressed ACC type 0 in G and type 1 in milli-G, and refuses each
+    # compressed ECG frame. One reader for all of them returned plausible, wrong numbers. The frame census
+    # of one night (board #15333) shows ECG 0x00, PPG 0x80, ACC 0x01 and 0x81, and each has its reader here.
+    if meas == ECG and frame_type == 0:
+        for o in _sample_offsets(meas, payload, 3):
             raw.append((_i24(payload, o),))
-    elif meas == PPG and delta:  # Verity streams delta PPG (3 LEDs + ambient)
+    elif meas == PPG and frame_type == 0x80:  # Verity streams delta PPG (3 LEDs + ambient)
         raw = _whole_delta(meas, payload, channels=4, ref_bits=24)
-    elif meas == PPG and base == 0:
-        for o in range(0, len(payload) - 11, 12):  # uncompressed: 3 channels + ambient, int24 each
+    elif meas == PPG and frame_type == 0:
+        for o in _sample_offsets(meas, payload, 12):  # uncompressed: 3 channels + ambient, int24 each
             raw.append((_i24(payload, o), _i24(payload, o + 3), _i24(payload, o + 6), _i24(payload, o + 9)))
-    elif meas == ACC and delta:
+    elif meas == ACC and frame_type == 0x81:  # milli-G
         raw = _whole_delta(meas, payload, channels=3, ref_bits=16)
-    elif meas == ACC and base == 1:
-        for o in range(0, len(payload) - 5, 6):  # int16 x,y,z (mg)
+    elif meas == ACC and frame_type == 1:
+        for o in _sample_offsets(meas, payload, 6):  # int16 x,y,z (mg)
             raw.append(struct.unpack_from("<hhh", payload, o))
     # FRAME TYPE 0 ONLY, and the `base == 0` is the whole point. Both of these types have a defined
     # type-1 compressed frame with a DIFFERENT shape — GYRO type 1 is 3 channels x 32-bit IEEE-754
@@ -847,7 +889,7 @@ def decode_frame(
     elif meas in (GYRO, MAG) and delta and base == 0:  # Verity IMU streams delta frames (like PPG/ACC)
         raw = _whole_delta(meas, payload, channels=3, ref_bits=16)
     elif meas in (GYRO, MAG) and base == 0:
-        for o in range(0, len(payload) - 5, 6):  # int16 x,y,z (gyro dps / mag gauss, raw)
+        for o in _sample_offsets(meas, payload, 6):  # int16 x,y,z (gyro dps / mag gauss, raw)
             raw.append(struct.unpack_from("<hhh", payload, o))
     elif meas == PPI and frame_type == 0:
         # Type 0 only: a frame the device marked compressed (0x80) refuses, as the vendor SDK does. The
@@ -864,7 +906,7 @@ def decode_frame(
                 )
             )
     else:
-        raise ValueError(f"PMD meas={meas} frame_type={frame_type:#04x} not decoded (see SDK).")
+        raise FrameTypeRefused(meas, frame_type)
 
     n = len(raw)
     out: list[Sample] = []
@@ -906,8 +948,10 @@ def decode_frame(
 
     if scale is None:
         scale = axis_scale(meas)
-    # §∅: a zero stamp on a NO_SAMPLE_TIME_BY_DESIGN stream is the vendor's "missing", not 2000-01-01.
-    no_time = meas in NO_SAMPLE_TIME_BY_DESIGN and last_ns == 0
+    # §∅: a zero stamp is "missing" on every stream, not 2000-01-01. By design on PPI; on the others the
+    # device sends it now and then, and back-timing from it wrote NEGATIVE stamps. The samples and their
+    # host time stay, and the device column is empty.
+    no_time = last_ns == 0
     for i, vals in enumerate(raw):
         # Subtract an INTEGER offset — never pull last_ns through float arithmetic. Polar ns-since-2000
         # is ~8.4e17, far past float64's 2^53 exact-integer limit, so `last_ns - back*step_ns` in floats

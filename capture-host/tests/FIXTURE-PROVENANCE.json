@@ -709,6 +709,12 @@
       "source": "\"real GYRO frame, 219 B payload\" (the file's comment)",
       "sha256": null
     },
+    "test_pmd_refusals_reach_the_operator.py": {
+      "class": "authored",
+      "kind": "constructed-stamps",
+      "source": "made-up PMD frames and settings replies built in the test",
+      "sha256": null
+    },
     "test_polar_pmd.py": {
       "class": "captured",
       "kind": "device-protocol",

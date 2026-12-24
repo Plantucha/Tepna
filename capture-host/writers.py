@@ -1389,7 +1389,7 @@ class _SeamSidecar:
             self._fh = None
         return self._fh is not None
 
-    def note_pmd(self, *, rate=None, offered=None, configured=None, default=None) -> None:
+    def note_pmd(self, *, rate=None, offered=None, configured=None, default=None, part=False) -> None:
         """What this stream was NEGOTIATED at — a clock fact, recorded beside the stream.
 
         The daemon logs `START ppg (negotiated) -> ok` and publishes the menu to STATUS, but neither
@@ -1418,7 +1418,8 @@ class _SeamSidecar:
 
         Absence is an empty field, the convention `_ns_col` sets for this module: `offered=` empty
         means the device reported no menu, `configured=` empty means the config expressed no
-        preference. Written per successful negotiation, not once per file: a reconnect RE-negotiates,
+        preference. With `part`, only some of the menu was read: `rate=` stands, because the device
+        offered it and START asked it, and `offered=` is empty, because no whole menu is known. Written per successful negotiation, not once per file: a reconnect RE-negotiates,
         and a rate that changed mid-set is exactly the event this exists to make visible.
 
         Deferred until the sidecar opens on its own first clocked sample — it never FORCES a file.
@@ -1426,7 +1427,7 @@ class _SeamSidecar:
         negotiated but delivered nothing has no clock fact to report."""
         negotiated = bool(offered)
         rate_s = f"{rate:g}" if negotiated and rate else ""
-        offered_s = ",".join(f"{r:g}" for r in offered) if negotiated else ""
+        offered_s = ",".join(f"{r:g}" for r in offered) if negotiated and not part else ""
         cfg_s = f"{configured:g}" if configured is not None else ""
         assumed_s = "" if negotiated else (f"{default:g}" if default else "")
         self._pmd_note = (
@@ -2393,9 +2394,11 @@ class StreamWriter:
     #   export). ECGDex's headless parseECGText infers fs from this column's STEP, so it must NOT be
     #   rounded to integer ms (7.692→7/8 makes the parser read 143/125 Hz instead of 130) and must NOT be
     #   the absolute device-clock ms. Emit fractional, relative, trailing-zeros stripped → "0.0" first row.
-    def _rel_ms(self, sensor_ns: int) -> str:
+    def _rel_ms(self, sensor_ns: int | None) -> str:
         if self._rel_anchor_lost:
             return ""  # the resumed file's anchor is unknown: absent, never a restarted 0.0
+        if sensor_ns is None:
+            return ""  # no device stamp on this row, and it must not become the anchor of the file
         if self._first_ns is None:
             self._first_ns = sensor_ns
         v = (sensor_ns - self._first_ns) / 1e6
@@ -2408,7 +2411,7 @@ class StreamWriter:
     # `t_ms` is accepted for call-site compatibility but the emitted ms column is derived from
     # `sensor_ns` via `_rel_ms` so it exactly matches PSL's relative/fractional semantics.
 
-    def write_ecg(self, phone: _dt.datetime, sensor_ns: int, t_ms: float, uv: int) -> None:
+    def write_ecg(self, phone: _dt.datetime, sensor_ns: int | None, t_ms: float, uv: int) -> None:
         self._seams.feed(phone, sensor_ns)
         # THE FEED IS THE HALF THAT IS EASY TO FORGET, and forgetting it has shipped here before: a
         # stream with a `RUN_MIN_BY_STREAM` key but no `feed` call writes a sidecar reading `runs=0
@@ -2417,7 +2420,7 @@ class StreamWriter:
         # run row can never name a column the data file does not have.
         #
         # IT FOLLOWS THE ROW, and only a landed row is fed: the sidecar describes the FILE.
-        landed = self._row(f"{_phone_ts(phone)};{sensor_ns};{self._rel_ms(sensor_ns)};{uv}\n", phone)
+        landed = self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{self._rel_ms(sensor_ns)};{uv}\n", phone)
         if landed and self._runs is not None:
             self._runs.feed("ecg [uV]", uv, phone)
 
@@ -2467,7 +2470,9 @@ class StreamWriter:
             self._runs.feed("channel 0", ch0, phone)
             self._runs.feed("channel 1", ch1, phone)
 
-    def write_ppg(self, phone: _dt.datetime, sensor_ns: int, t_ms: float, ch: Iterable[int], ambient: int) -> None:
+    def write_ppg(
+        self, phone: _dt.datetime, sensor_ns: int | None, t_ms: float, ch: Iterable[int], ambient: int
+    ) -> None:
         self._seams.feed(phone, sensor_ns)
         # ONE optical column stays ONE column (PPGDEX-O2RING-FINGER-SITE §3/§7). The O2Ring streams a
         # single reflectance path; this used to be fanned across ppg0/1/2 so it could ride the 3-LED
@@ -2480,10 +2485,10 @@ class StreamWriter:
         # already-captured replicated file, and for a future device that replicates.)
         cols = list(ch)
         if len(cols) == 1:
-            landed = self._row(f"{_phone_ts(phone)};{sensor_ns};{cols[0]}\n", phone)
+            landed = self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{cols[0]}\n", phone)
         else:
             c0, c1, c2 = cols[:3]
-            landed = self._row(f"{_phone_ts(phone)};{sensor_ns};{c0};{c1};{c2};{ambient}\n", phone)
+            landed = self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{c0};{c1};{c2};{ambient}\n", phone)
         # Run tracking follows the SAME column count the row above wrote, so the sidecar can never
         # describe a layout the file does not have. `ambient` is excluded: it is not an optical wave,
         # and a held ambient reading is not the absence this rule is looking for. A row the disk
@@ -2496,13 +2501,13 @@ class StreamWriter:
     # raw int16 into a float, so these two cannot use the integer formatting ACC keeps. `:.6g` holds the
     # full significance of a 16-bit sample (gyro 0.061 dps/LSB, mag 0.0015 G/LSB) without printing the
     # binary-fraction tail of the multiply.
-    def write_gyro(self, phone: _dt.datetime, sensor_ns: int, t_ms: float, x: float, y: float, z: float) -> None:
+    def write_gyro(self, phone: _dt.datetime, sensor_ns: int | None, t_ms: float, x: float, y: float, z: float) -> None:
         self._seams.feed(phone, sensor_ns)
-        self._row(f"{_phone_ts(phone)};{sensor_ns};{x:.6g};{y:.6g};{z:.6g}\n", phone)
+        self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{x:.6g};{y:.6g};{z:.6g}\n", phone)
 
-    def write_mag(self, phone: _dt.datetime, sensor_ns: int, t_ms: float, x: float, y: float, z: float) -> None:
+    def write_mag(self, phone: _dt.datetime, sensor_ns: int | None, t_ms: float, x: float, y: float, z: float) -> None:
         self._seams.feed(phone, sensor_ns)
-        self._row(f"{_phone_ts(phone)};{sensor_ns};{x:.6g};{y:.6g};{z:.6g}\n", phone)
+        self._row(f"{_phone_ts(phone)};{_ns_col(sensor_ns)};{x:.6g};{y:.6g};{z:.6g}\n", phone)
 
     def write_muse(self, phone: _dt.datetime, sensor_ns: int | None, counter: int | None, payload: bytes) -> None:
         """One raw notification, written as it arrived. The device clock goes to the seam sidecar and the
