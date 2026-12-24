@@ -62,7 +62,7 @@
     /* The one line a reader needs when NOTHING came back: the pass ran, it refused, and the quiet
        above is refusal rather than agreement. Only when no finding survived, because a night with
        both a finding and a veto already shows the reader that the pass spoke. */
-    if (vetoes.length && !(cs.findings && cs.findings.length)) {
+    if (vetoes.length && !(cs.findings && cs.findings.length) && !(cs.unattributed && cs.unattributed.length)) {
       out.push('\u23f1 The clock-skew pass compared nothing after excluding ' + vetoes.length + ' recording(s), so the absence of a correction above is NOT agreement between the clocks.');
     }
     return out;
@@ -83,6 +83,7 @@
     (cs.findings || []).forEach(function (f) {
       if (f && f.node) named[f.node] = true;
     });
+    var _pairSpoke = (cs.findings && cs.findings.length) || (cs.unattributed && cs.unattributed.length);
     cs.applied.forEach(function (a) {
       if (!a || !a.node || named[a.node] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
       var abs = Math.abs(a.offsetSec);
@@ -98,10 +99,77 @@
           (a.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
           ' the other nodes. The fusion moved its events by that amount before it compared anything (' +
           how.join(', ') +
-          '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
+          '). ' +
+          (_pairSpoke ? 'The pairwise check did not name this node.' : 'The pairwise check named no node, so this line is the only notice of the correction.') +
+          ' Fix the device clock — this correction is fitted from the data, not authoritative.'
       );
     });
     return out;
+  }
+
+  /* ── TWO CLOCKS DISAGREE AND ONE PAIR CANNOT SAY WHICH IS WRONG (board #20964, OV-1) ────────────
+     `cs.unattributed` holds each skewed pair that names no node. Its line states the pair and says
+     whether other evidence moved one of the two; it never picks a side itself. A pair that no
+     confident fit confirms (`fitAgrees` is not true) gets a line with no size and no direction. */
+  function skewPairLines(cs, al, tolSec) {
+    var moved = {};
+    ((al && al.applied) || []).forEach(function (m) {
+      if (m && m.node) moved[m.node] = 'measured';
+    });
+    ((cs && cs.applied) || []).forEach(function (m) {
+      if (m && m.node) moved[m.node] = m.source || 'unstated';
+    });
+    /* T1 (Tern #21000) — two records of one node give two entries for the same two clocks. The reader
+       gets ONE line for each pair of nodes: one lag when the entries agree inside the match tolerance
+       (the entry with the best evidence speaks), and every lag when they do not. */
+    var tol = tolSec != null ? tolSec : 120;
+    var pairs = [],
+      byKey = {};
+    ((cs && cs.unattributed) || []).forEach(function (p) {
+      var turned = p.a > p.b;
+      var key = JSON.stringify(turned ? [p.b, p.a] : [p.a, p.b]);
+      if (!byKey[key]) pairs.push((byKey[key] = { a: p.a, b: p.b, lags: [] }));
+      var g = byKey[key];
+      /* P1 (Tern #21065) — only an entry that a confident fit confirms has a size to print. */
+      if (p.fitAgrees === true) g.lags.push({ sec: g.a === p.a ? p.lagSec : -p.lagSec, peak: p.peakOverFloor });
+    });
+    return pairs.map(function (g) {
+      var by = [g.a, g.b]
+        .filter(function (n) {
+          return Object.prototype.hasOwnProperty.call(moved, n);
+        })
+        .map(function (n) {
+          return ' Other evidence moved ' + n + ' (' + moved[n] + ').';
+        })
+        .join('');
+      if (!g.lags.length) return '⏱ The events of ' + g.a + ' and ' + g.b + ' are too few or too weak to compare the two clocks. This check states no difference and moved no events.' + by;
+      var secs = g.lags.map(function (l) {
+        return l.sec;
+      });
+      var agree = Math.max.apply(null, secs) - Math.min.apply(null, secs) <= tol;
+      var best = g.lags.reduce(function (x, y) {
+        return y.peak > x.peak ? y : x;
+      });
+      var said = (agree ? [best] : g.lags)
+        .map(function (l) {
+          var abs = Math.abs(l.sec);
+          return (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') + ' ' + (l.sec > 0 ? 'BEHIND' : 'AHEAD OF') + ' ' + g.b + ' (evidence: ' + l.peak + '× over chance)';
+        })
+        .join(' in one record pair, and ');
+      return (
+        '⏱ The clocks of ' +
+        g.a +
+        ' and ' +
+        g.b +
+        ' disagree: ' +
+        g.a +
+        ' runs ' +
+        said +
+        (agree ? '' : ' in another') +
+        '. One pair cannot show which clock is wrong, so this check moved no events.' +
+        by
+      );
+    });
   }
 
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
@@ -172,6 +240,9 @@
     if (cs && cs.findings && cs.findings.length) {
       cs.findings.forEach(function (f) {
         var mins = Math.abs(f.offsetSec) / 60;
+        var held = (cs.notApplied || []).filter(function (n) {
+          return n.node === f.node && f.source !== 'rtc-readback';
+        })[0];
         warnAll.push(
           '⏱ ' +
             f.node +
@@ -181,7 +252,7 @@
             (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
             ' ' +
             f.againstNodes.join(' + ') +
-            '. Events were realigned by that amount before fusing (evidence: ' +
+            (held ? '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode + ' (evidence: ' : '. Events were realigned by that amount before fusing (evidence: ') +
             f.peakOverFloor +
             '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.'
         );
@@ -238,6 +309,8 @@
     var _applied = skewAppliedLines(cs);
     for (var _a = 0; _a < _applied.length; _a++) warnAll.push(_applied[_a]);
     var _al = FUSION && FUSION.clockAlignment;
+    var _pairs = skewPairLines(cs, _al, TOL);
+    for (var _p = 0; _p < _pairs.length; _p++) warnAll.push(_pairs[_p]);
     var _measured = clockAlignmentLines(_al);
     for (var _m = 0; _m < _measured.length; _m++) warnAll.push(_measured[_m]);
     R.renderAll(RECS, FUSION, warnAll);
