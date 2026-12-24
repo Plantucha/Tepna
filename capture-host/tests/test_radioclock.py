@@ -639,8 +639,9 @@ def test_a_DISCONNECT_drops_the_handle_AND_its_anchors():
     for counter, us in ((10, 1_000_000), (11, 1_050_000), (12, 1_100_000)):
         c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _anchor_event(0x0040, counter, us)), host_ns=(us + 300) * 1000)
     assert c._anchors[0x40]
+    assert c._last_counter[0x40] == 12
     c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _disconnect(0x0040)), host_ns=9)
-    assert 0x40 not in c._anchors
+    assert 0x40 not in c._anchors and 0x40 not in c._last_counter
 
     # The same handle, now the Verity: its packet must not borrow the H10's anchors.
     c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _le_conn_complete(0x0040, VERITY)), host_ns=10)
@@ -1346,6 +1347,7 @@ def test_main_runs_the_collector_and_reports_its_telemetry(tmp_path, caplog):
         assert rc.main(["--config", cfg], sysfs, probe=lambda i: (rc.NORDIC_COMPANY_ID, 0, None), packets=stream) == 0
     assert "1 row(s)" in caplog.text and H10 in caplog.text
     assert "3 anchor(s) missed" in caplog.text, "reported as telemetry, never interpolated"
+    assert "answered after" not in caplog.text, "an adapter that answered the first probe recovered from nothing"
     written = list((root / "captures").rglob("*_RADIOCLOCK.csv"))
     assert len(written) == 1, "one sidecar, beside the night"
     body = written[0].read_text(encoding="utf-8").splitlines()
