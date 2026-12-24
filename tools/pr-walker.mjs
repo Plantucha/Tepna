@@ -1611,6 +1611,27 @@ export function closureWaitsOn(rows) {
   return (rows || []).find((r) => r && !r.draft && r.state === 'pending' && !(r.branch || '').startsWith(CLOSE_BRANCH_PREFIX)) || null;
 }
 
+/* ONE RESIDUE-ONLY PR IS IN FLIGHT, AND A BIRD CAN OWN IT. The closure and that PR both write
+   `briefs/RESIDUE.md`, and both can close the same row (residue
+   `2026-12-23-the-walker-opens-a-closure-beside-an-open-residue-pr`). A draft counts, because the bird
+   already wrote its rows. `filesOf(number)` gives the changed paths, and it throws when they are unreadable:
+   an unread PR holds the closure and says so, because a closure costs nothing to delay.
+   Returns `{ number, unread }`, or null. */
+export function residuePrInFlight(prs, filesOf) {
+  for (const p of prs || []) {
+    if ((p.branch || '').startsWith(CLOSE_BRANCH_PREFIX)) continue;
+    let files;
+    try {
+      files = filesOf(p.number);
+    } catch {
+      return { number: p.number, unread: true };
+    }
+    if (files.length === 1 && files[0] === 'briefs/RESIDUE.md') return { number: p.number, unread: false };
+  }
+  return null;
+}
+const prFiles = (n) => JSON.parse(gh(['pr', 'view', String(n), '--json', 'files', '--jq', '[.files[].path]']));
+
 /* A CLOSURE THAT WAITS MUST NOT LEAVE THE WINDOW WHILE IT WAITS. `closureWaitsOn` holds a closure as
    long as any ready PR has checks in progress, and that can last a whole day: on 2026-12-23 four closures
    waited more than 5 h, and the 30 newest merges spanned 6.1 h. A key that leaves the window is lost, and its
@@ -1734,8 +1755,11 @@ export function pass(opts) {
     if (pc.close.length) {
       const inFlight = snap.prs.find((p) => (p.branch || '').startsWith(CLOSE_BRANCH_PREFIX));
       const waitOn = closureWaitsOn(rows);
+      /* One read for each open PR, so only a closure that nothing else holds pays for it. */
+      const ledgerPr = inFlight || waitOn ? null : residuePrInFlight(snap.prs, prFiles);
       if (inFlight) resLines.push(`RESIDUE ${pc.close.length} closure(s) wait: walker closure PR #${inFlight.number} is open`);
       else if (waitOn) resLines.push(`RESIDUE ${pc.close.length} closure(s) wait: #${waitOn.number} is out of draft and its required checks run`);
+      else if (ledgerPr) resLines.push(`RESIDUE ${pc.close.length} closure(s) wait: #${ledgerPr.number} ${ledgerPr.unread ? 'gave no list of its files' : 'edits only briefs/RESIDUE.md and is open'}`);
       else if (opts.dryRun) resLines.push(`RESIDUE would close: ${pc.close.map((c) => `${c.key} → fixed #${c.number}`).join(' · ')}`);
       else {
         const cr = closeResidue(pc.close, opts.worktree, now);
