@@ -1566,8 +1566,9 @@ import { PPGUI } from './ppgdex-render.js';
     const _tcUnread = _tc && _tc.unknownSource ? ` · ${_tc.unknownSource} of ${_tc.items} sessions carry no timing verdict to read` : '';
     const _tcNote = _tc && _tc.basis ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
     const _heldN = weightedList.filter((s) => CN.hrvHeld(s)).length;
+    const _heldNote = _heldN ? ' · <b>' + _heldN + ' of ' + weightedList.length + '</b> sessions are low-confidence and are not in the rMSSD and SDNN rows' : '';
     $('crossNightNote').innerHTML =
-      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}${_heldN ? ` · <b>${_heldN} of ${weightedList.length}</b> sessions are low-confidence and are not in the rMSSD and SDNN rows` : ''}${_tcNote}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
+      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}${_heldNote}${_tcNote}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
   }
   function trendColor(label, good) {
     if (label === 'improving') return UI.COLORS.green;

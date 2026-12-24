@@ -110331,7 +110331,8 @@
            27. The count stays per node, because the `crossNight` engine region is byte-identical
            across the six SHARED_ENGINE files (group "Cross-Dex constant drift (P12)") and every
            annotation lives outside it. */
-        var a6Keys = 27;
+        /* PpgDex adds a fourth, `lowConfidenceHeld`, on its three HRV metrics (board #22613, H2). */
+        var a6Keys = n === 'PpgDex' ? 28 : 27;
         T.eq(n + ' · A6 a one-item metric in the fallback block keeps ' + a6Keys + ' keys', Object.keys(JSON.parse(JSON.stringify(nan.metrics.rmssd))).length, a6Keys);
       });
       /* ECGDex exports its date helpers, and they share the guard. */
