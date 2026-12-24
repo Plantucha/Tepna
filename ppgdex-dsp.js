@@ -115,21 +115,25 @@
      91.4 % within 2, where the whole-record peak had -1.19 and 79.0 %
      (`pre-statements/2026-12-22-ppgdex-resp-rate-round-2.result.md`). The set was not new to the
      idea, so the result supports this change and no higher grade.
-     An epoch with no rate is not a zero: it leaves the list. Fewer than 12 epochs with a rate give
-     `null` and a named reason, never a median of a few windows. The 12 is a choice: it is the window
-     floor of the reference of that study, no record of the study was below it, and no measurement
-     set it. `n` travels beside the value, and `of` is the count of the epochs that exist, with a
-     rate or with none, so a reader sees how many of them the median left out (Lark S1, board
-     #20325). A 5-min window with fewer than 5 beats makes no epoch, so a dropout is in neither
+     An epoch with no rate is not a zero: it leaves the list. Fewer than 3 epochs with a rate give
+     `null` and a named reason, because two values have no middle one. The floor was 12, and Tern
+     moved it to 3 (board #22763): the owner ruling of 2026-09-17 says that a short window gives
+     the value with its `n`, and only a discontinuity refuses. A record with 3 to 11 rated epochs is
+     a short record. No record of the study was below 12, so its bias and its share within 2 are
+     claims about 12 epochs and more. From 3 to 11 `few` is true, and the export says in
+     `respRateNote` that the rate rests on few epochs. `n` travels beside the value, and `of` is the
+     count of the epochs that exist, with a rate or with none, so a reader sees how many of them the
+     median left out (Lark S1, board #20325). A 5-min window with fewer than 5 beats makes no epoch, so a dropout is in neither
      count. The lost time of a dropout is in `recording.coverage` of the export, as `recordedSec`
      against `spanSec` (Lark R1, board #20588). */
-  const PPG_RESP_MIN_EPOCHS = 12;
-  const PPG_RESP_NO_RATE = 'under-12-epochs-with-a-rate';
+  const PPG_RESP_MIN_EPOCHS = 3;
+  const PPG_RESP_FEW_EPOCHS = 12;
+  const PPG_RESP_NO_RATE = 'under-3-epochs-with-a-rate';
   function epochRespMedian(epochs) {
     const list = Array.isArray(epochs) ? epochs : [];
     const rates = list.map((e) => (e ? e.respRate : null)).filter((v) => Number.isFinite(v));
     const ok = rates.length >= PPG_RESP_MIN_EPOCHS;
-    return { rate: ok ? median(rates) : null, n: rates.length, of: list.length, reason: ok ? null : PPG_RESP_NO_RATE };
+    return { rate: ok ? median(rates) : null, n: rates.length, of: list.length, reason: ok ? null : PPG_RESP_NO_RATE, few: ok && rates.length < PPG_RESP_FEW_EPOCHS };
   }
   function quantile(a, q) {
     if (!a.length) return NaN;
@@ -10121,6 +10125,7 @@
     hrvShapeViolates,
     epochRespMedian,
     PPG_RESP_MIN_EPOCHS,
+    PPG_RESP_FEW_EPOCHS,
     gapBeats,
     pickChannel,
     harmonicOutlierRefIdx,
@@ -11664,6 +11669,9 @@
             respRateEpochs: _rm.n,
             respRateEpochsOf: _rm.of,
             ...(_rm.rate == null ? { respRateReason: _rm.reason } : {}),
+            /* Board #22763 · from 3 to 11 rated epochs the rate stands, and these words say what it
+               rests on. They are the words of the ECGDex tile, so the two nodes read alike. */
+            ...(_rm.few ? { respRateNote: 'rests on few epochs (' + _rm.n + ' of ' + _rm.of + ')' } : {}),
             wholeRecordRespRate: nz(fq.respRate),
             /* MET-2 · the cause beside a null whole-record rate. `r.freq` is null when `lombScargle`
                refused under 8 kept intervals, so the record had no spectrum to take a peak from. */

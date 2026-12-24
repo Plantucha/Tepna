@@ -558,7 +558,8 @@
        `pre-statements/2026-12-19-breathing-rate-study.result.md`) that peak had a bias of −1.19 br/min
        and 79.0 % within 2, and it missed two of five gates.
        CHANGED 2026-12-22 (board #19859): the rate is now the median of the 5-min epoch rates, and
-       under 12 epochs with a rate it is null. On the same 81 recordings the median had a bias of
+       under 3 epochs with a rate it is null (the floor was 12 until board #22763; from 3 to 11 the
+       export says that the rate rests on few epochs). On the same 81 recordings the median had a bias of
        −0.45 br/min and 91.4 % within 2 (`pre-statements/2026-12-22-ppgdex-resp-rate-round-2.result.md`).
        The set was not new to the idea, so the result supports the change and no higher grade: the
        grade stays `experimental`. No run has tested an arm or wrist site. `neutral`: a breathing
@@ -570,7 +571,7 @@
       goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Respiration rate as the median of the HF peaks of the 5-min pulse-interval spectra (RSA, Lomb–Scargle); null under 12 epochs with a rate. The floor of 12 is a choice, and no measurement set it. Against two effort belts on 81 finger-clip night recordings it read 0.45 br/min too low on average, with 91.4 % within 2. Those recordings were not new to the method, and no other PPG site was tested'
+      cite: 'Respiration rate as the median of the HF peaks of the 5-min pulse-interval spectra (RSA, Lomb–Scargle); null under 3 epochs with a rate. From 3 to 11 epochs the rate rests on few epochs, and the export says so. Against two effort belts on 81 finger-clip night recordings it read 0.45 br/min too low on average, with 91.4 % within 2. Those recordings were not new to the method, each had 12 epochs or more, and no other PPG site was tested'
     },
     /* PPGV — the variability of the pulse AMPLITUDE, not of the interval. `experimental`: the source
        validated finger PPG in a clinical cohort, and no site this node reads is in it. `neutral`:
