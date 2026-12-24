@@ -477,6 +477,16 @@ def test_a_pld_file_is_scored_for_its_own_two_signals(tmp_path, capsys, monkeypa
     assert [(g["signal"], g["blocks"]) for g in got] == [("Leak0p5Hz", 1), ("InspiratoryPressure0p5Hz", 0)]
 
 
+def test_a_name_of_no_known_type_is_a_run_that_could_not_look(tmp_path, capsys):
+    """Exit 1 is for a problem in the store. Nothing was compared here, so the exit is 2 and it says so."""
+    root = _store(tmp_path / "s", [])
+    edf = tmp_path / "n_SA2.edf"  # it is not opened, so it need not exist
+    assert R.main([root, str(edf), "--tz-min", "0"]) == 2
+    shown = capsys.readouterr()
+    assert shown.out == ""
+    assert shown.err == f"{edf}: the name does not end in _BRP.edf or _PLD.edf, so nothing was compared\n"
+
+
 def test_the_offset_is_asked_for_and_never_assumed(tmp_path, capsys):
     root, edf = _night(tmp_path)
     with pytest.raises(SystemExit):

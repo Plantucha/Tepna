@@ -24,11 +24,15 @@
 #   · A later pull can bring a signal that failed before, and then the spans move. A file of an earlier
 #     run that overlaps a new one gets the suffix `.superseded`, so no hour counts twice.
 #   · A run that could not read each round replaces nothing. The earlier file can hold more than it can.
+#   · A sidecar that does not read is named. The file beside it stays, and no new file is written over its
+#     time. A new file with the same bytes writes the sidecar again, so the fault then ends by itself.
+#   · A block that an EDF of this layout cannot hold is refused by name, and the rest is written.
 from __future__ import annotations
 
 import argparse
 import itertools
 import json
+import math
 import os
 import pathlib
 import sys
@@ -44,11 +48,30 @@ _SPAN = 32768
 # CPAPDex joins files whose names lie within 60 s of each other into one session. The margin holds one
 # 2 s sample and the rounding of the name to a whole second.
 _SHORTEST_MS = 64_000
+_ROUNDING = timedelta(seconds=1)
 # file suffix -> ((spool type, EDF label, unit), …)
 FILES = {
     "BRP": (("RespiratoryFlow6p25Hz", "Flow.160ms", "L/s"), ("MaskPressure6p25Hz", "Press.160ms", "cmH2O")),
     "PLD": (("InspiratoryPressure0p5Hz", "Press.2s", "cmH2O"), ("Leak0p5Hz", "Leak.2s", "L/s")),
 }
+
+
+def _limits(scale: float) -> tuple[str, str]:
+    """The physical minimum and maximum of the header, for the full range of the 16-bit samples."""
+    return f"{-_SPAN * scale:.6g}", f"{(_SPAN - 1) * scale:.6g}"
+
+
+def unfit(block: dict) -> str | None:
+    """Why no EDF of this layout can hold the block, or None when one can. Each case is a wrong file or a
+    stopped run, not a gap: a field of more than 8 characters is cut, and then the scale is another one."""
+    step, scale = block["interval_ms"], block["scale"]
+    if _RECORD_MS % step:
+        return f"a record of {_RECORD_S} s holds no whole number of {step} ms samples"
+    if scale == 0 or not math.isfinite(_SPAN * scale) or max(len(t) for t in _limits(scale)) > 8:
+        return f"the header cannot state the scale {scale:g}"
+    if not all(-_SPAN - 0.5 < v / scale < _SPAN - 0.5 for v in block["values"]):
+        return "a sample does not fit 16 bits"
+    return None
 
 
 def runs(signal: str, blocks: list[dict]) -> list[dict]:
@@ -110,7 +133,7 @@ def build(channels: list[tuple[str, str, dict]], lo: int, hi: int, tz_min: int) 
     signals = []
     for label, unit, run in channels:
         raw = run["raw"][first[label] : first[label] + records * spr]
-        low, high = f"{-_SPAN * run['scale']:.6g}", f"{(_SPAN - 1) * run['scale']:.6g}"
+        low, high = _limits(run["scale"])
         signals.append(cpap_edf.Signal(label, "", unit, low, high, str(-_SPAN), str(_SPAN - 1), "", spr, "", raw))
     signals.append(cpap_edf._crc_signal(records))
     start_ms = min(starts.values())
@@ -143,7 +166,10 @@ def _publish(path: pathlib.Path, data: bytes) -> bool:
         return False
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_name(path.name + ".part")
-    part.write_bytes(data)
+    with open(part, "wb") as fh:
+        fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())  # before the rename: a power cut otherwise leaves the name on an empty file
     os.replace(part, path)
     return True
 
@@ -154,13 +180,31 @@ def _extent(sidecar: dict) -> tuple[int, int]:
     return start, start + sidecar["samples"] * sidecar["intervalMs"]
 
 
-def written_before(out: str) -> dict[pathlib.Path, tuple[int, int]]:
-    """`{EDF path: its extent}` for each file of an earlier run. A file with no sidecar is not ours."""
-    return {
-        side.with_suffix(".edf"): _extent(json.loads(side.read_bytes()))
-        for side in pathlib.Path(out, "DATALOG").glob("*/*.json")
-        if side.with_suffix(".edf").exists()
-    }
+def _header_extent(path: pathlib.Path) -> tuple[datetime, datetime] | None:
+    """`(start, end)` in the civil time of the file name, from the EDF alone. None for a file that states no
+    record: a power cut can empty both files, and such a file has nothing to keep."""
+    try:
+        start = datetime.strptime(path.stem[:15], "%Y%m%d_%H%M%S")
+        count, seconds = cpap_edf.read_span(path.read_bytes())
+        end = start + timedelta(seconds=count * float(seconds))
+    except (OSError, ValueError):
+        return None
+    return (start, end) if end > start else None
+
+
+def written_before(out: str) -> tuple[dict[pathlib.Path, tuple[int, int]], dict]:
+    """`({EDF path: its extent}, {EDF path whose sidecar does not read: its header extent})` for each file of
+    an earlier run. A file with no sidecar is not ours."""
+    before, unread = {}, {}
+    for side in pathlib.Path(out, "DATALOG").glob("*/*.json"):
+        path = side.with_suffix(".edf")
+        if not path.exists():
+            continue
+        try:
+            before[path] = _extent(json.loads(side.read_bytes()))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            unread[path] = _header_extent(path)
+    return before, unread
 
 
 def newest_round(root: str) -> datetime | None:
@@ -176,18 +220,24 @@ def write_store(root: str, out: str, days: int | None = None) -> dict:
     # One day more, because the device clock and the clock of the box can differ.
     since = cut - timedelta(days=1) if cut is not None else None
     cut_ms = round(cut.timestamp() * 1000) if cut is not None else None
-    before = written_before(out)
+    before, unread = written_before(out)
     superseded: set[pathlib.Path] = set()
     written: set[pathlib.Path] = set()
     periods = read_periods(root)
-    files, problems, samples, all_runs = [], [], {}, []
+    files, problems, refused, samples, all_runs = [], [], [], {}, []
     for signal in (s for specs in FILES.values() for s, _label, _unit in specs):
         blocks, bad = cpap_rc03.read_blocks(root, signal, since)
         problems += bad
-        found = runs(signal, blocks)
+        reasons = [unfit(b) for b in blocks]
+        refused += [f"{signal} block at {b['start_ms']}: {r}" for b, r in zip(blocks, reasons, strict=True) if r]
+        found = runs(signal, [b for b, r in zip(blocks, reasons, strict=True) if not r])
         samples[signal] = {"read": sum(len(r["raw"]) for r in found), "written": 0}
         all_runs += found
     complete = not problems
+    # After `complete`. A block that no EDF can hold was in no earlier file either. And a sidecar that does not
+    # read holds back the files that share its time, below: one of an old night must not stop tonight's file.
+    problems += refused
+    problems += [f"{p.parent.name}/{p.stem}.json: the sidecar does not read" for p in sorted(unread)]
     for lo, hi, covering in spans(all_runs):
         if cut_ms is not None and lo < cut_ms:
             continue
@@ -215,6 +265,17 @@ def write_store(root: str, out: str, days: int | None = None) -> dict:
             overlap = {
                 p for p, (a, b) in before.items() if p.stem.endswith(suffix) and a < last and first < b and p != path
             }
+            length = timedelta(milliseconds=last - first)
+            # The two headers are rounded to a second, so files that touch can seem to share one.
+            held = [
+                p
+                for p, x in unread.items()
+                if x and p.stem.endswith(suffix) and x[0] + _ROUNDING < start + length and start + _ROUNDING < x[1]
+            ]
+            if held and (held != [path] or path.read_bytes() != data):
+                stays = ", ".join(sorted(p.name for p in held))
+                problems.append(f"{day}/{stem.name}.edf: not written, because {stays} has a sidecar that does not read")
+                continue
             changes = overlap or (path in before and path.read_bytes() != data)
             if changes and not complete:
                 problems.append(f"{day}/{stem.name}.edf: an earlier file stays, because a round did not read")

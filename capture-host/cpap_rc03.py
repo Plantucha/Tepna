@@ -224,12 +224,15 @@ def main(argv=None) -> int:
     ap.add_argument("edf", help="one BRP or PLD file from the card")
     ap.add_argument("--tz-min", type=int, required=True, help="the device's offset in minutes east of UTC")
     a = ap.parse_args(argv)
+    chosen = [s for s in SIGNALS.values() if a.edf.endswith(f"_{s[1]}.edf")]
+    if not chosen:
+        names = " or ".join(sorted({f"_{suffix}.edf" for _s, suffix, _l, _r in SIGNALS.values()}))
+        print(f"{a.edf}: the name does not end in {names}, so nothing was compared", file=sys.stderr)
+        return 2
     with open(a.edf, "rb") as fh:
         raw = fh.read()
     code = 0
-    for signal, suffix, label, ratio in SIGNALS.values():
-        if not a.edf.endswith(f"_{suffix}.edf"):
-            continue
+    for signal, _suffix, label, ratio in chosen:
         blocks, problems = read_blocks(a.root, signal)
         start, step, card = card_signal(raw, label, a.tz_min)
         stop = start + len(card) * step

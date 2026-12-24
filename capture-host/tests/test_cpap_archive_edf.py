@@ -434,3 +434,145 @@ def test_the_header_names_no_patient_no_transducer_and_no_filter(tmp_path, monke
         assert edf.patient_id.split()[:-2] == ["X", "X", "X", "X"]
         for s in edf.signals[:-1]:
             assert (s.transducer.strip(), s.prefilter.strip(), s.reserved.strip()) == ("", "", "")
+
+
+# ── a sidecar that does not read ───────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("bad", [b"", b"{", b"\xff\xfe", b"[]", b"{}", b'{"startMs": {}}', b'{"startMs": 5}', b'"x"'])
+def test_a_torn_sidecar_is_named_and_the_same_samples_write_it_again(tmp_path, bad):
+    """The rest of the store is still written, and the next run has nothing left to report."""
+    name = _names(_run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 80))]))[0]
+    side = (tmp_path / "out" / "DATALOG" / name).with_suffix(".json")
+    good = side.read_bytes()
+    side.write_bytes(bad)
+    res = _add(tmp_path, FLOW, _signal(FLOW, NIGHT + 160_000, 80))
+    assert res["problems"] == [f"{DAY}190000_BRP.json: the sidecar does not read"]
+    assert [(f["file"], f["new"]) for f in res["files"]] == [(name, False), (f"{DAY}190240_BRP.edf", True)]
+    assert side.read_bytes() == good
+    assert A.write_store(str(tmp_path / "s"), str(tmp_path / "out"))["problems"] == []
+
+
+def test_a_sidecar_with_a_text_for_a_number_or_no_permission_is_a_torn_one_too(tmp_path):
+    name = _names(_run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 80))]))[0]
+    path = tmp_path / "out" / "DATALOG" / name
+    path.with_suffix(".json").write_text('{"startMs": {"a": "5"}, "samples": 1, "intervalMs": 1}')
+    assert A.written_before(str(tmp_path / "out")) == (
+        {},
+        {path: (A.datetime(2026, 10, 3, 19, 0, 0), A.datetime(2026, 10, 3, 19, 1, 20))},
+    )
+    path.with_suffix(".json").unlink()
+    path.with_suffix(".json").mkdir()  # an error of the file system, for any user
+    assert list(A.written_before(str(tmp_path / "out"))[1]) == [path]
+
+
+def test_other_samples_do_not_replace_a_file_whose_sidecar_is_torn(tmp_path):
+    """Its extent on the device clock is not known, so nobody can say what the new file would drop. A file
+    under a new name that shares its time would count those hours twice. The other type is free."""
+    _run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 400)), (LEAK, _signal(LEAK, NIGHT, 400))])
+    (tmp_path / "out" / "DATALOG" / f"{DAY}190000_BRP.json").write_bytes(b"")
+    old = _tree(tmp_path)
+    held = "not written, because 20261003_190000_BRP.edf has a sidecar that does not read"
+    torn = f"{DAY}190000_BRP.json: the sidecar does not read"
+    res = _add(tmp_path, MASK, _signal(MASK, NIGHT + 160_000, 240))
+    assert res["problems"] == [torn, f"{DAY}190000_BRP.edf: {held}", f"{DAY}190240_BRP.edf: {held}"]
+    assert [f["file"][-7:-4] for f in res["files"]] == ["PLD", "PLD"]
+    now = _tree(tmp_path)
+    assert all(now[n] == old[n] for n in old if "BRP" in n) and len([n for n in now if "BRP" in n]) == 2
+    # A file that only touches it is written, before it and after it.
+    res = _add(tmp_path, FLOW, _signal(FLOW, NIGHT - 80_160, 80))
+    res = _add(tmp_path, FLOW, _signal(FLOW, NIGHT + 400_160, 80))
+    assert {f"{DAY}185840_BRP.edf", f"{DAY}190640_BRP.edf"} <= set(_names(res))
+
+
+def test_a_torn_sidecar_of_an_old_night_does_not_stop_the_file_of_tonight(tmp_path):
+    """The box writes the last seven days only. A bad sidecar before that is named at each run and never
+    written again, and the file of the current night must still grow."""
+    day = 86400000
+    first = [(FLOW, _signal(FLOW, NIGHT, 80)), (FLOW, _signal(FLOW, NIGHT + day, 80))]
+    _run(tmp_path, first, summary=_summary() + _summary(T0 + day))
+    old = tmp_path / "out" / "DATALOG" / f"{DAY}190000_BRP.json"
+    old.write_bytes(b"")
+    for p in (tmp_path / "s" / "committed").glob("0.bin"):  # its round no longer holds those samples
+        p.write_bytes(_signal(LEAK, NIGHT, 8))
+    res = _add(tmp_path, FLOW, _signal(FLOW, NIGHT + day + 80_000, 80, at=500))
+    assert res["problems"] == [f"{DAY}190000_BRP.json: the sidecar does not read"]
+    assert [(f["file"], f["new"]) for f in res["files"]] == [("20261004/20261004_190000_BRP.edf", True)]
+    assert _open(tmp_path, "20261004/20261004_190000_BRP.edf")[1]["samples"] == 1000
+
+
+@pytest.mark.parametrize("left", [b"", b"x" * 300])
+def test_a_file_that_states_no_record_is_written_again(tmp_path, left):
+    """A power cut can empty the two files together. There is nothing in them to keep."""
+    name = _names(_run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 80))]))[0]
+    path = tmp_path / "out" / "DATALOG" / name
+    good = _tree(tmp_path)
+    path.write_bytes(left)
+    path.with_suffix(".json").write_bytes(b"")
+    res = A.write_store(str(tmp_path / "s"), str(tmp_path / "out"))
+    assert res["problems"] == [f"{DAY}190000_BRP.json: the sidecar does not read"]
+    assert [f["new"] for f in res["files"]] == [True] and _tree(tmp_path) == good
+
+
+def test_the_extent_from_the_header_needs_a_name_with_a_time_and_a_record(tmp_path):
+    name = _names(_run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 80))]))[0]
+    raw = (tmp_path / "out" / "DATALOG" / name).read_bytes()
+    other = tmp_path / "note.edf"
+    other.write_bytes(raw)
+    assert A._header_extent(other) is None
+    none = tmp_path / "20261003_190000_BRP.edf"
+    none.write_bytes(raw[:236] + b"0       " + raw[244:])
+    assert A._header_extent(none) is None
+
+
+def test_the_data_is_on_the_disk_before_the_name_is(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(A.os, "fsync", lambda fd: calls.append(("fsync", A.os.fstat(fd).st_size)))
+    real = A.os.replace
+    monkeypatch.setattr(A.os, "replace", lambda a, b: (calls.append(("rename", b.name)), real(a, b))[1])
+    assert A._publish(tmp_path / "d" / "x.edf", b"12345") is True
+    assert calls == [("fsync", 5), ("rename", "x.edf")]
+
+
+# ── a block that no EDF of this layout can hold ────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "block, reason",
+    [
+        ({}, None),
+        ({"interval_ms": 4000}, None),
+        ({"interval_ms": 5000}, "a record of 4 s holds no whole number of 5000 ms samples"),
+        ({"interval_ms": 3000}, "a record of 4 s holds no whole number of 3000 ms samples"),
+        ({"scale": 0.0}, "the header cannot state the scale 0"),
+        ({"scale": 1e304, "values": [1e304]}, "the header cannot state the scale 1e+304"),
+        ({"scale": float("inf"), "values": [float("nan")]}, "the header cannot state the scale inf"),
+        # -32768 x 2e-5 is "-0.65536", which is 8 characters; one decade less is cut
+        ({"scale": 2e-5, "values": [2e-5]}, None),
+        ({"scale": 2e-6, "values": [2e-6]}, "the header cannot state the scale 2e-06"),
+        ({"values": [-327.68, 327.67]}, None),
+        ({"values": [0.0, 327.68]}, "a sample does not fit 16 bits"),
+        ({"values": [-327.69, 0.0]}, "a sample does not fit 16 bits"),
+    ],
+)
+def test_a_block_that_the_layout_cannot_hold_has_a_reason(block, reason):
+    assert A.unfit({"interval_ms": 160, "scale": 0.01, "values": [0.0], **block}) == reason
+
+
+def test_a_refused_block_is_named_and_the_rest_is_written(tmp_path):
+    """It stops nothing else: not the other block, not the other signal, and not a file that grows."""
+    _run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 80)), (MASK, _outer(19, NIGHT, 3000, [1] * 40, PARAMS))])
+    zero = _outer(20, NIGHT, 2000, [1] * 40, (0, -2, -100, 150, 8, 2))
+    _add(tmp_path, LEAK, zero)
+    res = _add(tmp_path, FLOW, _signal(FLOW, NIGHT + 80_000, 80, at=500))
+    assert res["problems"] == [
+        f"{MASK} block at {NIGHT}: a record of 4 s holds no whole number of 3000 ms samples",
+        f"{LEAK} block at {NIGHT}: the header cannot state the scale 0",
+    ]
+    assert [(f["file"], f["new"], f["signals"]) for f in res["files"]] == [
+        (f"{DAY}190000_BRP.edf", True, ["Flow.160ms"])
+    ]
+    assert res["samples"] == {
+        FLOW: {"read": 1000, "written": 1000},
+        **{s: {"read": 0, "written": 0} for s in (MASK, INSP, LEAK)},
+    }
