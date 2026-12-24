@@ -23,7 +23,7 @@
 
 from __future__ import annotations
 
-from typing import TypedDict
+from typing import NamedTuple, TypedDict
 
 import calendar
 import datetime as _dt
@@ -44,6 +44,8 @@ __all__ = [
     "DEVICE_QUANTUM_S",
     "MIN_RATE_ANCHORS",
     "offset_for_envelope",
+    "split_steps",
+    "STEP_S",
     "ENVELOPE_REFERENCE",
     "ENVELOPE_METHOD",
 ]
@@ -310,8 +312,45 @@ def anchor_rows(text) -> list[tuple[float, float]]:
     return rows
 
 
+# A change of the offset above this, between two rows in sequence, is a step when the next row holds it. The
+# limit is a ruling and has no study (Tern, board #24268). It lies above the drift of 100 ppm over
+# `ENVELOPE_WINDOW_S`, which is 4.3 s.
+STEP_S = 10.0
+
+
+class Split(NamedTuple):
+    """The anchors of `split_steps`, with each step and each bad row named."""
+
+    kept: list[tuple[float, float]]  # the rows of the two clocks, in file order
+    steps: list[int]  # the index in `kept` of the first row after each step
+    strays: list[tuple[float, float]]  # for each bad row, the row of `kept` before it
+    pending: bool  # the last row jumped and no row after it says if that is a step
+
+
+def split_steps(rows) -> Split:
+    """Find where the two clocks moved apart, in rows that are in file order. PURE.
+
+    One row that jumps and comes back is a bad row: it is left out and counted. A jump that the next row
+    holds is a step. The rows hold only the difference of the clocks, so they never say WHICH clock moved."""
+    kept: list[tuple[float, float]] = []
+    steps, strays, pending = [], [], False
+    for i, (host_s, dev_s) in enumerate(rows):
+        off = dev_s - host_s
+        if kept and abs(off - (kept[-1][1] - kept[-1][0])) > STEP_S:
+            if i + 1 == len(rows):
+                pending = True
+                break
+            if abs(rows[i + 1][1] - rows[i + 1][0] - off) > STEP_S:
+                strays.append(kept[-1])
+                continue
+            steps.append(len(kept))
+        kept.append((host_s, dev_s))
+    return Split(kept, steps, strays, pending)
+
+
 def offset_for_envelope(text, *, analyze_fn=None, window_s=ENVELOPE_WINDOW_S):
-    """`{offset_sec, measured_at_ms, reference, method, anchors, span_s, window_s}` or None. PURE.
+    """`{offset_sec, measured_at_ms, reference, method, anchors, span_s, window_s, step, bad_rows,
+    later_rows}` or None. PURE.
 
     None means "not measured" and the caller must render that as `ClockOffset.unknown()` — never as a
     zero, which asserts a measured agreement that never happened (`ClockOffset`'s own docstring makes
@@ -323,13 +362,25 @@ def offset_for_envelope(text, *, analyze_fn=None, window_s=ENVELOPE_WINDOW_S):
 
     The median is taken over the anchors within `window_s` of that newest anchor, NOT over the whole
     file — see `ENVELOPE_WINDOW_S` for the measurement that forced it. `anchors`, `span_s` and
-    `window_s` publish the population the value rests on."""
-    rows = anchor_rows(text)
-    if len(rows) < 2:
-        return None  # `analyze` refuses below two anchors; so do we, for its reason
-    last_host_s = max(h for h, _ in rows)
+    `window_s` publish the population the value rests on.
+
+    THE NEWEST ANCHOR IS THE LAST ROW OF THE FILE, not the row with the latest host time. After a step of
+    the host clock back, the rows from before it have a later time than now. Taken as the newest, one of them
+    held the window in the future and gave the old offset. `later_rows` counts the rows that are left out.
+
+    THE CALLER ASKS FOR THE OFFSET OF NOW, so only the rows after the last step answer. `step` names that
+    step when it lies in the window: how far the two clocks moved apart, and the host time of the first row
+    after it. It does not say which clock moved. `bad_rows` counts the single rows in the window that jumped
+    and came back (`split_steps`). When the last row of the file jumped, no row says yet what the offset of
+    now is, so the answer is None."""
+    split = split_steps(rows := anchor_rows(text))
+    if split.pending or not rows:
+        return None
+    last_host_s = rows[-1][0]
     # SCOPED to the session window — see the note above. The whole file answers a different question.
-    scoped = [r for r in rows if r[0] >= last_host_s - float(window_s)]
+    first_host_s = last_host_s - float(window_s)
+    start = split.steps[-1] if split.steps else 0
+    scoped = [r for r in split.kept[start:] if first_host_s <= r[0] <= last_host_s]
     if len(scoped) < 2:
         return None  # the newest anchor stands alone in its window: nothing to take a median over
     res = (analyze_fn or analyze)(scoped)
@@ -346,7 +397,18 @@ def offset_for_envelope(text, *, analyze_fn=None, window_s=ENVELOPE_WINDOW_S):
         "anchors": len(scoped),
         "span_s": last_host_s - min(h for h, _ in scoped),
         "window_s": float(window_s),
+        "step": _step(split.kept[start - 1], split.kept[start])
+        if start and first_host_s <= split.kept[start][0] <= last_host_s
+        else None,
+        "bad_rows": sum(first_host_s <= h <= last_host_s for h, _ in split.strays),
+        "later_rows": sum(h > last_host_s for h, _ in rows),
     }
+
+
+def _step(before: tuple[float, float], after: tuple[float, float]) -> dict:
+    """The change of device − host from one row to the next, and the host time of the second one."""
+    moved = (after[1] - after[0]) - (before[1] - before[0])
+    return {"moved_sec": round(moved, 3), "seen_at_ms": _host_epoch_to_floating_ms(after[0])}
 
 
 def _host_epoch_to_floating_ms(epoch_s: float) -> float:

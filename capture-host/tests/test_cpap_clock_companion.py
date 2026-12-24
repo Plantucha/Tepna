@@ -7,6 +7,7 @@ import calendar
 import datetime as dt
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import time
@@ -574,6 +575,7 @@ def test_the_NO_ANCHORS_document_carries_EVERY_KEY_a_consumer_reads():
         "windowDeviceEpochS",
         "edfFiles",
         "anchors",
+        "anchorsLeftOut",
         "offsetSec",
         "spanS",
         "measuredAtMs",
@@ -2446,7 +2448,7 @@ def test_a_companion_of_generation_2_that_stated_no_zone_is_written_again_with_i
     old = {"generation": 2, "edfFiles": 2, "hostZoneMin": None, "hostZoneSource": "absent"}
     (tmp_path / "cpap" / "DATALOG" / NIGHT / C.FILENAME).write_text(json.dumps(old))
     assert C.write_companions(dest, clock, caps, jrnl) == 1
-    assert (_doc_of(dest)["generation"], _doc_of(dest)["hostZoneMin"]) == (4, -300)
+    assert (_doc_of(dest)["generation"], _doc_of(dest)["hostZoneMin"]) == (5, -300)
 
 
 # ── the survivors of the mutation gate on the offset arms (#8669) ─────────────────────────────────────
@@ -2571,3 +2573,107 @@ def test_the_help_of_the_rig_command_says_what_it_does_and_what_each_argument_is
         "--out OUT a folder that does not exist yet",
     ):
         assert part in text
+
+
+# ── a step of the clocks in the night ──────────────────────────────────────────────────────────
+
+
+def _moved_at(dev_s, rows=None, by=60.0):
+    """The rows of a normal night, where each row from `dev_s` on has another offset."""
+    return [(h - by, d) if d >= dev_s else (h, d) for h, d in (rows or _anchors(DEV0 - 8 * 3600, DEV1 + 12 * 3600))]
+
+
+@pytest.mark.parametrize("hours", [-5, 0, 3, 8, 9])
+def test_a_step_in_the_window_refuses_the_offset_under_its_own_word(hours):
+    """The median of both sides is the offset of no moment, and it read as a measured one."""
+    doc = _doc_long(_moved_at(DEV0 + hours * 3600))
+    assert (doc["offsetSec"], doc["spanS"], doc["reason"]) == (None, None, "clock-seam")
+    assert doc["anchors"] > 80 and doc["anchorsLeftOut"] == 0 and doc["deviceZoneMin"] == -240
+
+
+@pytest.mark.parametrize("hours, ahead", [(-7, AHEAD_S + 60.0), (10, AHEAD_S)])
+def test_a_step_before_or_after_the_window_leaves_the_offset_of_the_night(hours, ahead):
+    doc = _doc_long(_moved_at(DEV0 + hours * 3600))
+    assert (doc["offsetSec"], doc["reason"]) == (ahead, None)
+
+
+def test_a_step_between_the_rows_around_the_therapy_refuses_with_rows_on_one_side_only():
+    """The box saw no clock row from before the window to the end of the therapy. The therapy can lie on
+    either side of the step, so the offset of the rows after it proves nothing."""
+    end = DEV1 + 8 * 3600
+    old = _anchors(DEV0 - 9 * 3600, DEV0 - 7 * 3600)
+    assert _doc_long(_moved_at(DEV0, old + _anchors(end - 1, end + 4 * 3600)))["reason"] == "clock-seam"
+    # The first row comes with the start of the therapy, so all of the therapy lies after the step.
+    doc = _doc_long(_moved_at(DEV0 - 1, old + _anchors(DEV0, end + 4 * 3600)))
+    assert (doc["offsetSec"], doc["reason"]) == (AHEAD_S + 60.0, None)
+    # The same at the other end: the last row before the step comes with the end of the therapy.
+    late = _anchors(end + 7200, end + 4 * 3600)
+    for last, reason in ((end, None), (end - 1, "clock-seam")):
+        rows = [(d - AHEAD_S, d) for d in (last - 1200, last - 600, last)] + late
+        assert _doc_long(_moved_at(end + 7200, rows))["reason"] == reason, last
+
+
+def test_an_unread_span_puts_the_end_of_the_therapy_at_the_end_of_the_window():
+    """The rows end 1 h after the therapy and the step comes after the window. With no span the end of the
+    therapy is not known, so the rows do not show that it came before the step."""
+    after = DEV1 + 12 * 3600
+    rows = [(d - AHEAD_S, d) for d in (DEV0 - 600, DEV0, DEV1 + 2 * 3600)] + _anchors(after, after + 3600)
+    assert _doc_long(_moved_at(after, rows), spans=SPANS)["offsetSec"] == AHEAD_S
+    assert _doc_long(_moved_at(after, rows), spans=None)["reason"] == "clock-seam"
+
+
+def test_a_device_clock_set_back_one_year_leaves_the_nights_from_before_it():
+    """The row before the step has a later device time than the row after it. No night lies between them."""
+    year = 365 * 86400.0
+    rows = _around() + [(h + 86400.0, d + 86400.0 - year) for h, d in _around()]
+    assert C.night_companion(NIGHT, EDFS, rows, [], onset_readings=ON)["offsetSec"] == AHEAD_S
+
+
+def test_a_bad_row_is_left_out_and_counted_in_the_night_that_holds_it():
+    rows = _around()
+    i = next(k for k, (_h, d) in enumerate(rows) if d >= DEV0)
+    outside = next(k for k, (_h, d) in enumerate(rows) if d >= DEV1 + C.PAD_S + 1200)
+    bad = [(rows[k][0] + 1, rows[k][1] + 5000.0) for k in (i, i + 1, outside)]
+    rows[i + 1 : i + 1] = bad[:1]
+    rows[i + 3 : i + 3] = bad[1:2]
+    rows[outside + 3 : outside + 3] = bad[2:]
+    doc = C.night_companion(NIGHT, EDFS, rows, [], onset_readings=ON)
+    good = C.night_companion(NIGHT, EDFS, _around(), [], onset_readings=ON)
+    assert (doc["anchorsLeftOut"], good["anchorsLeftOut"]) == (2, 0)
+    assert {**doc, "anchorsLeftOut": 0} == good
+
+
+def test_a_last_row_that_jumped_does_not_close_the_window():
+    """No row says yet if it is a bad one. The next harvest has the row after it."""
+    hi = DEV1 + C.PAD_S
+    before = _anchors(DEV0 - 3600, hi - 1)
+    assert C.night_companion(NIGHT, EDFS, before + [(hi, hi + 9000.0)], [], onset_readings=ON) is None
+
+
+def test_the_writer_takes_no_zone_from_a_bad_row_and_no_offset_across_a_step(tmp_path):
+    """The bad row stands nearest to the start of the session, so its reading gave the zone of the night."""
+    onset = DEV0 - AHEAD_S
+    rows = [r for r in _around() if r[0] != onset]
+    k = next(i for i, (h, _d) in enumerate(rows) if h > onset)
+    rows.insert(k, (onset, onset + 9000.0))
+    dest, clock, caps, jrnl = _box(tmp_path, anchors=rows)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    path = pathlib.Path(dest, "DATALOG", NIGHT, C.FILENAME)
+    doc = json.loads(path.read_text())
+    assert (doc["deviceZoneMin"], doc["offsetSec"], doc["anchorsLeftOut"]) == (-240, AHEAD_S, 1)
+    path.unlink()
+    pathlib.Path(clock).write_text(
+        "\n".join([HDR] + [f"w;{h};iso;{d};{h - d}" for h, d in _moved_at(DEV0 + 7200, _around())]) + "\n"
+    )
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    assert json.loads(path.read_text())["reason"] == "clock-seam"
+
+
+def test_the_rows_are_split_one_time_for_all_the_nights(tmp_path, monkeypatch):
+    """The file holds each read since August, and a new generation writes each night again."""
+    calls = []
+    real = as11_clock.split_steps
+    monkeypatch.setattr(as11_clock, "split_steps", lambda rows: (calls.append(len(rows)), real(rows))[1])
+    dest, clock, caps, jrnl = _box(tmp_path, nights=(NIGHT, "20261126"))
+    assert C.write_companions(dest, clock, caps, jrnl) == 2
+    assert calls == [len(_around())]

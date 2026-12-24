@@ -65,6 +65,12 @@
 # real instant: its stamp plus `capture_absorbed_sec` gives civil time, and `localstamp.
 # LocalStampResolver` resolves that civil time, the repeated hour by continuity.
 #
+# 🔴 A STEP REFUSES THE NIGHT (Tern, board #24268). One offset describes the night only when the two clocks
+# kept it. A change of more than `as11_clock.STEP_S` that the next row holds is a step. With a step in the
+# window, `offsetSec` is null under `clock-seam`: a median of the rows on both sides is the offset of no
+# moment. The rows do not say which clock moved. One row that jumps and comes back is a bad row, and
+# `anchorsLeftOut` counts it.
+#
 # ABSENCE (§∅). A night with fewer than two anchors in its window gets `offsetSec: null` and a reason,
 # never a zero: a zero says the clocks agreed. No host clock rows in the anchor span gives
 # `hostSync: null` and a reason, and a consumer must then treat the value as host-relative (#9603
@@ -106,7 +112,8 @@ DEVICE_ZONE_MIN = -240
 # 2: the anchor window reaches past the end of the therapy (`_window_end`).
 # 3: a night with no zone name states its offset from its own files (`OffsetArms`).
 # 4: the control of the vote counts an offset that no zone has, and a new write keeps an old seam.
-GENERATION = 4
+# 5: a step of the clocks in the window refuses the offset, and a single bad row is left out.
+GENERATION = 5
 # A civil zone is a multiple of 15 min (UTC+5:45 and UTC+12:45 are real), from UTC−12 to UTC+14.
 ZONE_GRID_MIN = 15
 ZONE_LO_MIN = -12 * 60
@@ -735,6 +742,7 @@ def night_companion(
     host_zone_reason=None,
     prior_zone_min=None,
     offset_arm=None,
+    split=None,
 ):
     """The companion document for one night, or None when there is nothing to write yet. PURE.
 
@@ -755,6 +763,8 @@ def night_companion(
     `offset_arm` answers for a night that names no zone (`OffsetArms.answer` for that night). It gets the
     host instants of the therapy, because an offset is true at one instant. An offset that it proves is a
     fixed zone for this document. `hostZoneStated` stays false, and `hostZoneSource` names the arm.
+
+    `anchors` is in file order. `split` is `as11_clock.split_steps(anchors)`, for a caller with many nights.
 
     None when the folder holds no stamped EDF (no night to place), or when no anchor exists past the
     window's end: the night's after-therapy anchors are not in yet, so the window is still open. A
@@ -779,6 +789,7 @@ def night_companion(
         "windowDeviceEpochS": None,
         "edfFiles": stamped,
         "anchors": None,
+        "anchorsLeftOut": None,
         "offsetSec": None,
         "spanS": None,
         "measuredAtMs": None,
@@ -795,7 +806,8 @@ def night_companion(
         "hostSyncReason": None,
         "reason": zone["reason"],
     }
-    newest = max((d for _, d in anchors), default=None)
+    split = split or as11_clock.split_steps(anchors)
+    newest = max((d for _, d in split.kept), default=None)
     if zone_min is None:
         if newest is None or newest < _window_end(edf_names, 0, edf_spans, pad_s) - ZONE_LO_MIN * 60.0:
             return None
@@ -804,8 +816,15 @@ def night_companion(
     lo, hi = starts[0] - pad_s, _window_end(edf_names, zone_min, edf_spans, pad_s)
     if newest is None or newest < hi:
         return None
-    scoped = [(h, d) for h, d in anchors if lo <= d <= hi]
-    doc.update({"windowDeviceEpochS": [lo, hi], "anchors": len(scoped), "reason": "no-anchors-in-window"})
+    inside = [i for i, (_, d) in enumerate(split.kept) if lo <= d <= hi]
+    scoped = [split.kept[i] for i in inside]
+    left_out = sum(lo <= d <= hi for _, d in split.strays)
+    doc.update({"windowDeviceEpochS": [lo, hi], "anchors": len(scoped), "anchorsLeftOut": left_out})
+    end = edf_device_end(edf_names, zone_min, edf_spans)
+    if _seam(split, inside, starts[0], hi if end is None else end):
+        doc["reason"] = "clock-seam"
+        return doc
+    doc["reason"] = "no-anchors-in-window"
     if len(scoped) < 2:
         return doc
     res = (analyze_fn or as11_clock.analyze)(scoped)
@@ -817,7 +836,6 @@ def night_companion(
     # NEGATED, as in `offset_for_envelope`: analyze gives host − device, the file device − host.
     off = -float(res["offset_s"])
     # C-1: the box zone at the host instants of the first EDF start and the last EDF end.
-    end = edf_device_end(edf_names, zone_min, edf_spans)
     unstated = "host-zone-unstated"
     if host_zone is None and offset_arm is not None and end is not None:
         arm = offset_arm(starts[0] - off, end - off)
@@ -857,6 +875,18 @@ def night_companion(
         }
     )
     return doc
+
+
+def _seam(split: as11_clock.Split, inside: list[int], start_s: float, end_s: float) -> bool:
+    """Did the two clocks move apart inside this night? PURE. `inside` holds the rows of the window.
+
+    A step lies between two rows. It is inside when the window has a row on each side of it. It also counts
+    when no row of the therapy `[start_s, end_s]` says on which side of the step the therapy lies: the row
+    before the step comes before the end, and the row after it comes after the start."""
+    return any(
+        (bool(inside) and inside[0] < s <= inside[-1]) or (split.kept[s - 1][1] < end_s and split.kept[s][1] > start_s)
+        for s in split.steps
+    )
 
 
 def host_zone_of(captures_dir: str, night: str) -> tuple[ZoneInfo | None, str]:
@@ -1017,7 +1047,8 @@ def _documents(
         with open(clock_csv_path, encoding="utf-8", errors="replace") as fh:
             anchors = as11_clock.anchor_rows(fh.read())
         with open(journal_path, encoding="utf-8", errors="replace") as fh:
-            readings = onset_device_readings(anchors, witnessed_onsets_s(fh.read()))
+            split = as11_clock.split_steps(anchors)
+            readings = onset_device_readings(split.kept, witnessed_onsets_s(fh.read()))
     except OSError:
         return  # no detector or no journal: no zone has a measurement, and a consumer falls back (#9603 rung 3)
     for n, names in todo:
@@ -1037,6 +1068,7 @@ def _documents(
             prior_zone_min=_prior_zone(written, sorted(os.listdir(written)), n),
             # A night that named two zones, or one that does not load, has answered: no arm overrules it.
             offset_arm=functools.partial(arms.answer, day) if hz_why in NO_NAME_WORDS else None,
+            split=split,
         )
         if doc is not None and not os.path.isdir(os.path.join(captures_dir, day)):
             _keep_zone(nd, doc)

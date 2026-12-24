@@ -8,6 +8,7 @@ host-stamped night read the AS11's ~21 fast minutes as a real gap."""
 import acq_evidence as ae
 import as11_clock as A
 import capture
+import pytest
 
 HDR = "host_wall;host_epoch_s;device_iso;device_epoch_s;offset_s"
 H0 = 1_787_000_000.0
@@ -329,7 +330,7 @@ def test_the_offset_ACTUALLY_REACHES_the_emitted_envelope():
 
 
 def _walking_sidecar():
-    """The box's own file in miniature: an old block, a 60-day gap, then last night's block.
+    """The box's own file in miniature: an old block, one after 30 days, then last night's block.
 
     Shaped from the real measurement (2026-10-29): `AS11CLOCK.csv` held 93,990 anchors over 1562.9 h
     and the RTC had walked −19.8 s end to end, so the whole-file median sat 11.8 s away from the
@@ -338,7 +339,10 @@ def _walking_sidecar():
     old = [f"w;{H0 + i * 30.0};iso;{H0 + i * 30.0 + 1276.0};{-1276.0}" for i in range(60)]
     recent_t0 = H0 + 60 * 86400.0
     recent = [f"w;{recent_t0 + i * 30.0};iso;{recent_t0 + i * 30.0 + 1296.0};{-1296.0}" for i in range(60)]
-    return "\n".join([HDR] + old + recent), recent_t0
+    # Between them the box polled all the time, so no two rows in sequence lie more than `STEP_S` apart.
+    mid_t0 = H0 + 30 * 86400.0
+    mid = [f"w;{mid_t0 + i * 30.0};iso;{mid_t0 + i * 30.0 + 1286.0};{-1286.0}" for i in range(60)]
+    return "\n".join([HDR] + old + mid + recent), recent_t0
 
 
 def test_the_OFFSET_IS_THE_NEWEST_SESSION_not_the_whole_file():
@@ -383,3 +387,110 @@ def test_the_WINDOW_BOUNDARY_is_inclusive_on_both_sides_of_one_step():
     inside = "\n".join([HDR, f"w;{H0};iso;{H0 + AHEAD_S}", f"w;{H0 + 100.0};iso;{H0 + 100.0 + AHEAD_S}"])
     assert A.offset_for_envelope(inside, window_s=100.0)["anchors"] == 2
     assert A.offset_for_envelope(inside, window_s=99.0) is None
+
+
+# ── a step, a bad row, and a row from later than now ───────────────────────────────────────────
+
+
+def _rows(*offsets, t0=H0, step=30.0):
+    """One anchor each `step` seconds of host time, with these values of device − host."""
+    return [(t0 + i * step, t0 + i * step + off) for i, off in enumerate(offsets)]
+
+
+def _text(rows):
+    return "\n".join([HDR] + [f"w;{h};iso;{d};{h - d}" for h, d in rows])
+
+
+@pytest.mark.parametrize(
+    "offsets, kept, steps, strays, pending",
+    [
+        ([], [], [], [], False),
+        ([0], [0], [], [], False),
+        ([0, 0, 0], [0, 0, 0], [], [], False),
+        # 10 s is not above the limit, in one direction or the other; a slow walk never is
+        ([0, 10, 0, 10, 20, 30], [0, 10, 0, 10, 20, 30], [], [], False),
+        # the next row holds it: a step, and the row that holds it can itself lie 10 s away
+        ([0, 0, 10.5, 10.5], [0, 0, 10.5, 10.5], [2], [], False),
+        ([0, 0, -10.5, -20.5], [0, 0, -10.5, -20.5], [2], [], False),
+        # it comes back: a bad row, wherever the next row lies
+        ([0, 0, 90, 0, 0], [0, 0, 0, 0], [], [1], False),
+        ([0, 90, -90, 0, 0], [0, 0, 0], [], [0, 0], False),
+        ([0, 90, 0, 90, 90], [0, 0, 90, 90], [2], [0], False),
+        # there and back are two steps when each is held
+        ([0, 0, 90, 90, 0, 0], [0, 0, 90, 90, 0, 0], [2, 4], [], False),
+        # the last row jumped, and no row after it speaks
+        ([0, 0, 90], [0, 0], [], [], True),
+    ],
+)
+def test_a_step_is_held_by_the_next_row_and_a_bad_row_is_not(offsets, kept, steps, strays, pending):
+    got = A.split_steps(_rows(*offsets))
+    assert [d - h for h, d in got.kept] == kept
+    assert (got.steps, got.pending) == (steps, pending)
+    assert len(got.strays) == len(strays) and all(s in got.kept for s in got.strays)
+    assert [got.kept.index(s) for s in got.strays] == strays
+
+
+def test_the_limit_of_a_step_lies_above_the_drift_of_the_window():
+    assert A.STEP_S == 10.0 and A.STEP_S > 100e-6 * A.ENVELOPE_WINDOW_S
+
+
+def test_the_offset_of_now_uses_the_rows_after_the_last_step_and_names_it():
+    """The median of all rows was the offset from before the step for as long as those rows were more."""
+    rows = _rows(*[1260.0] * 9, *[1200.0] * 2, *[1290.0] * 3)
+    got = A.offset_for_envelope(_text(rows))
+    assert (got["offset_sec"], got["anchors"], got["span_s"]) == (1290.0, 3, 60.0)
+    assert got["step"] == {"moved_sec": 90.0, "seen_at_ms": A._host_epoch_to_floating_ms(H0 + 11 * 30.0)}
+    assert (got["bad_rows"], got["later_rows"]) == (0, 0)
+
+
+def test_a_step_outside_the_window_is_not_named():
+    rows = _rows(*[1260.0] * 3, *[1290.0] * 5)
+    assert A.offset_for_envelope(_text(rows), window_s=120.0)["step"]["moved_sec"] == 30.0
+    later = A.offset_for_envelope(_text(rows), window_s=119.0)
+    assert (later["offset_sec"], later["anchors"], later["step"]) == (1290.0, 4, None)
+    assert A.offset_for_envelope(_sidecar())["step"] is None
+
+
+def test_a_step_with_ONE_row_after_it_has_no_offset_yet():
+    """The last row jumped. It can be a bad row or the first row after a step, and nothing says which."""
+    rows = _rows(*[1260.0] * 9, 1290.0, 1290.0)
+    assert A.offset_for_envelope(_text(rows[:-1])) is None
+    assert A.offset_for_envelope(_text(rows))["offset_sec"] == 1290.0
+
+
+def test_a_bad_row_is_left_out_and_counted_only_in_the_window():
+    rows = _rows(1260.0, 1260.0, 5000.0, 1260.0, 1260.0, -7.0, 1260.0)
+    got = A.offset_for_envelope(_text(rows))
+    assert (got["offset_sec"], got["anchors"], got["bad_rows"], got["step"]) == (1260.0, 5, 2, None)
+    # The row before the bad one places it, because the time of the bad one says nothing.
+    assert A.offset_for_envelope(_text(rows), window_s=60.0)["bad_rows"] == 1
+    assert A.offset_for_envelope(_text(rows), window_s=59.0) is None
+
+
+def test_a_host_clock_that_went_back_does_not_hold_the_window_in_the_future():
+    """The host clock ran one day ahead, and then it was set right. The rows from before that have a host
+    time later than now. The latest of them held the window, so the old offset answered for a day."""
+    ahead = _rows(*[1260.0 - 86400.0] * 5, t0=H0 + 86400.0)
+    now = _rows(*[1260.0] * 3, t0=H0 + 600.0)
+    got = A.offset_for_envelope(_text(ahead + now))
+    assert (got["offset_sec"], got["anchors"], got["later_rows"]) == (1260.0, 3, 5)
+    assert got["measured_at_ms"] == A._host_epoch_to_floating_ms(H0 + 660.0)
+    assert got["step"]["moved_sec"] == 86400.0
+
+
+def test_a_small_step_back_leaves_out_the_rows_that_are_later_than_the_last_one():
+    rows = [(H0, H0), (H0 + 5, H0 + 5), (H0 + 6, H0 + 6), (H0 + 2, H0 + 7), (H0 + 5, H0 + 10)]
+    got = A.offset_for_envelope(_text(rows))
+    assert (got["offset_sec"], got["anchors"], got["later_rows"], got["step"]) == (2.5, 4, 1, None)
+
+
+def test_the_provider_says_that_the_clocks_moved_apart_and_not_which_one(tmp_path, caplog):
+    (tmp_path / "AS11CLOCK.csv").write_text(_text(_rows(*[1260.0] * 9, *[1200.0] * 2)))
+    assert capture._as11_clock_offset(str(tmp_path)).offset_sec == 1200.0
+    assert [r.getMessage() for r in caplog.records] == [
+        "AS11 clock: the device clock and the host clock moved apart by -60.0 s in this window; the offset "
+        "is from the rows after that step"
+    ]
+    caplog.clear()
+    (tmp_path / "AS11CLOCK.csv").write_text(_sidecar())
+    assert capture._as11_clock_offset(str(tmp_path)).offset_sec == AHEAD_S and not caplog.records

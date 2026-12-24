@@ -16620,6 +16620,12 @@ def _as11_clock_offset(root):
         got = None  # the detector never ran, or its sidecar is gone: UNKNOWN
     if not got:
         return ae.ClockOffset.unknown()
+    if got["step"]:
+        log.warning(
+            "AS11 clock: the device clock and the host clock moved apart by %+.1f s in this window; the offset "
+            "is from the rows after that step",
+            got["step"]["moved_sec"],
+        )
     return ae.ClockOffset(got["offset_sec"], got["measured_at_ms"], got["reference"], got["method"])
 
 
