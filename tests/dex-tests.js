@@ -1414,6 +1414,7 @@
       };
       box.window = box;
       box.globalThis = box;
+      box.GlucoRegistry = env.GlucoRegistry; // the page loads it before the app; the bands live there
       var badgeCalls = [];
       box.evBadge = function (label, fallback) {
         badgeCalls.push([label, fallback]);
@@ -5855,7 +5856,9 @@
 
       /* G23 — with an hour that IS warm-up, activeCells drops the suppressed cells. Not dropping
          them overstates active time and pctActive. */
-      var a23 = G.analyze(frame(flat(12, 50).concat(flat(36, 78)), 5), null, {});
+      var f23 = frame(flat(12, 50).concat(flat(36, 78)), 5);
+      f23.declaredChanges = [f23.tMs[0]];
+      var a23 = G.analyze(f23, null, {});
       T.eq('a 28 mg/dL climb IS warm-up', a23.warmupMin, 60);
       T.eq('…and the warm-up cells are not counted active', a23.activeMin, 180);
       T.approx('…so pctActive is 75, not 100', a23.pctActive, 75, 1e-9);
@@ -77339,7 +77342,7 @@
       /* A1 — the bound a warm-up hour has to fall under IS the hypoglycemia threshold (70), not
          55. A sensor opening at 60 mg/dL and settling at 120 is the textbook warm-up artefact,
          and the old bound published it as an hour of measured Level-1 hypoglycemia. */
-      var a1 = G.analyze(frame(flat(12, 60).concat(flat(36, 120)), 5), null, {});
+      var a1 = G.analyze(Object.assign(frame(flat(12, 60).concat(flat(36, 120)), 5), { declaredChanges: [T0] }), null, {});
       T.eq('an opening hour at 60 mg/dL against a 120 plateau is warm-up', a1.warmupMin, 60);
       T.eq('…suppressed on exactly one wear', a1.warmupWears, 1);
       T.approx('…so none of the record reads as Level-1 hypoglycemia', a1.tir.tbr1, 0, 1e-9);
@@ -77347,7 +77350,7 @@
       /* …and the climb test is what keeps a REAL opening-hour low: 60 → 70 is a 10 mg/dL settle,
          far under the 25 the rule demands, so the hour stays measured. This leg is the one that
          stops A1 from becoming a licence to erase every low first hour. */
-      var a1b = G.analyze(frame(flat(12, 60).concat(flat(36, 70)), 5), null, {});
+      var a1b = G.analyze(Object.assign(frame(flat(12, 60).concat(flat(36, 70)), 5), { declaredChanges: [T0] }), null, {});
       T.eq('a 10 mg/dL settle is not warm-up, whatever the opening value', a1b.warmupMin, 0);
       T.approx('…so the opening hour keeps its time-below share', a1b.tir.tbr1, 25, 1e-9);
 
@@ -77357,7 +77360,7 @@
       var g1v = flat(36, 120).concat(flat(12, 50)).concat(flat(36, 120)),
         g1t = [];
       for (var i1 = 0; i1 < g1v.length; i1++) g1t.push(T0 + (i1 < 36 ? i1 * 5 : 175 + 120 + (i1 - 36) * 5) * M);
-      var g1 = G.analyze({ tMs: g1t, vMgdl: g1v, unit: 'mg/dL', t0Ms: g1t[0] }, null, {});
+      var g1 = G.analyze({ tMs: g1t, vMgdl: g1v, unit: 'mg/dL', t0Ms: g1t[0], declaredChanges: [g1t[36]] }, null, {});
       T.eq('the opening hour of the second wear is tested too', g1.warmupMin, 60);
       T.eq('…and the pass reports which wear it fired on', g1.warmupWears, 1);
       // 23 bridgeless cells lie between the two wears: the 120-min hole, less the cadence that carries
@@ -77371,7 +77374,7 @@
       for (var k2 = 0; k2 < 6; k2++) a2rows.push(row(k2 * 5, 'Low'));
       for (var k2b = 0; k2b < 6; k2b++) a2rows.push(row(30 + k2b * 5, '45'));
       for (var k2c = 0; k2c < 36; k2c++) a2rows.push(row(60 + k2c * 5, '120'));
-      var a2 = G.analyze(csv(a2rows), null, {});
+      var a2 = G.analyze(Object.assign(csv(a2rows), { declaredChanges: [T0] }), null, {});
       T.eq('a censored-then-45 opening hour is warm-up', a2.warmupMin, 60);
       T.eq('…the grid carries no out-of-range cell afterwards', a2.outOfRange.below, 0);
       T.eq('…and the six Low cells the pass overwrote are counted', a2.warmedOver.below, 6);
@@ -77384,7 +77387,7 @@
       var g1crows = [];
       for (var k3 = 0; k3 < 12; k3++) g1crows.push(row(k3 * 5, 'Low'));
       for (var k3b = 0; k3b < 36; k3b++) g1crows.push(row(60 + k3b * 5, '120'));
-      var g1c = G.analyze(csv(g1crows), null, {});
+      var g1c = G.analyze(Object.assign(csv(g1crows), { declaredChanges: [T0] }), null, {});
       T.eq('an all-censored opening hour is warm-up with no mean to compute', g1c.warmupMin, 60);
       T.eq('…on one wear', g1c.warmupWears, 1);
       T.eq('…and all twelve censored cells are published', g1c.warmedOver.below, 12);
@@ -77574,20 +77577,20 @@
       }
 
       // B3 leg a — a 2-h warm-up at 50 mg/dL: the second hour no longer publishes as a hypo
-      var b3a = G.analyze(rec(5, 288, 24, 50), null, {});
-      T.eq('B3a: an undeclared 2-h warm-up is suppressed whole', b3a.warmupMin, 120);
+      var b3a = G.analyze(Object.assign(rec(5, 288, 24, 50), { declaredChanges: [T0] }), null, {});
+      T.eq('B3a: a 2-h warm-up of undeclared length, after a declared change, is suppressed whole', b3a.warmupMin, 120);
       T.eq('…so no time below 54 survives it', b3a.tir.tbr2, 0);
       T.eq('…and no nocturnal hypo is built from its second hour', hypos(b3a), 0);
       T.eq('…and the window names the default that ran', (b3a.warmupWindow || {}).source, 'default');
-      var b3a1 = G.analyze(rec(5, 288, 12, 50), null, {});
+      var b3a1 = G.analyze(Object.assign(rec(5, 288, 12, 50), { declaredChanges: [T0] }), null, {});
       T.eq('a 1-h warm-up still stops after its hour', b3a1.warmupMin, 60);
 
       // the extension stops at the cap: a 3-h low opening is beyond any declared warm-up
-      var b3cap = G.analyze(rec(5, 288, 36, 50), null, {});
+      var b3cap = G.analyze(Object.assign(rec(5, 288, 36, 50), { declaredChanges: [T0] }), null, {});
       T.ok('a 3-h low opening is not all warm-up (the cap is 2 h)', b3cap.warmupMin <= 120);
 
       // B3 leg b — a 15-min export: four cells an hour now clear the time floor
-      var b3b = G.analyze(rec(15, 96, 4, 50), null, {});
+      var b3b = G.analyze(Object.assign(rec(15, 96, 4, 50), { declaredChanges: [T0] }), null, {});
       T.eq('B3b: a 15-min export suppresses its 1-h warm-up', b3b.warmupMin, 60);
       T.eq('…and publishes no hypo from it', hypos(b3b), 0);
 
@@ -77614,7 +77617,7 @@
       T.eq('B1: an off-grid High is counted above range', (b1h.outOfRange.offGrid || {}).above, 1);
       T.ok('…and holds time above 250', b1h.tir.tar2 > 0);
       // an off-grid Low inside a suppressed warm-up moves to the warmedOver census
-      var b1w = G.analyze(rec(5, 288, 12, 50, [{ tMs: T0 + 3 * 5 * M + M, side: 'low' }]), null, {});
+      var b1w = G.analyze(Object.assign(rec(5, 288, 12, 50, [{ tMs: T0 + 3 * 5 * M + M, side: 'low' }]), { declaredChanges: [T0] }), null, {});
       T.eq('an off-grid Low inside a warm-up is out of the share', b1w.outOfRange.below, 0);
       T.eq('…and counted where the suppressed census lives', b1w.warmedOver.below, 1);
     });
@@ -80682,7 +80685,8 @@
       }
       c.N = c.gT.length;
       var pp = G._postprandial(c, [{ label: 'Lunch', category: 'lunch', minOfDay: 720 }]);
-      T.ok('postprandial still measures the peak of a record that ends at +30 min', !!(pp && pp[0] && pp[0].peakDelta > 0), JSON.stringify(pp));
+      /* GLU-L4 — the curve still rises on its last cell, so the peak was never seen. The meal is still counted. */
+      T.eq('a record that ends at +30 min, still rising, has no peak', JSON.stringify(pp && pp[0] && [pp[0].nDays, pp[0].peakOf, pp[0].peakDelta]), '[1,0,null]');
       T.eq('a record that ends at +30 min has no 2 h delta (it published the +30 min value)', JSON.stringify(pp && pp[0] && pp[0].delta2h), 'null');
 
       var e = { N: 0, gT: [], gV: [], gF: [], FLAG: FLAG, cadence: 5 };
@@ -124901,6 +124905,107 @@
       }
     });
 
+    /* Jay GLU-1 and GLU-2. The stability score reads time in range, time below range and CV. Its card said
+       "tight, in-range control" at a mean of 166 mg/dL, and "high variability / hypo burden" at a constant
+       300 mg/dL. Each case below gives the three inputs, and the label must name the one that cost most. */
+    group('GlucoDex · the stability card names the term that lowered the score (GLU-1, GLU-2)', 'glucodex-profile · label · score', function (T) {
+      var G = env.GLUProfile;
+      if (!G || typeof G.stabilityTier !== 'function') {
+        T.ok('GLUProfile.stabilityTier is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var tier = function (tir, below, cv) {
+        var r = { tir: { tir: tir, tbr1: below, tbr2: 0 }, cv: cv };
+        r.stabilityScore = G.stabilityScore(r);
+        var t = G.stabilityTier(r);
+        return [r.stabilityScore, t.color, t.tier];
+      };
+      T.eq('GLU-1 · 74.8 % in range, CV 16.3 % scores 86 and claims no tight control', tier(74.8, 0, 16.3), [86, 'good', 'Stable · by time in range and CV; the mean is not in this score']);
+      T.eq('GLU-2 · a constant 300 mg/dL names time above range', tier(0, 0, 0), [45, 'bad', 'Low · most points lost to time above range']);
+      T.eq('GLU-2 · a constant 50 mg/dL names time below range', tier(0, 100, 0), [17, 'bad', 'Low · most points lost to time below range']);
+      T.eq('a wide trace with half of its time in range names the variability', tier(55, 1, 60), [25, 'bad', 'Low · most points lost to glucose variability (CV)']);
+      T.eq('the middle tiers name a term too: a level trace 20 % in range is not "Variable"', tier(20, 0, 5), [56, 'warn', 'Mixed · most points lost to time above range']);
+      T.eq('…and one 40 % in range is not "largely in-range"', tier(40, 0, 5), [67, 'good', 'Steady · most points lost to time above range']);
+      /* 8 % below and 12 % above: out-of-range time alone would name the high side. The penalty decides. */
+      T.eq('time below range carries its penalty, so 8 % below outweighs 12 % above', tier(80, 8, 20)[2], 'Mixed · most points lost to time below range');
+    });
+
+    group('GlucoDex · one band table grades the card, the table and the guide (GREBE-GLU F1 to F5)', 'glucodex-registry · guide · bands', function (T) {
+      var R = env.GlucoRegistry;
+      if (!R || typeof R.bandOf !== 'function') {
+        T.ok('GlucoRegistry.bandOf is reachable', false, 'not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var ids = Object.keys(R.BANDS);
+      T.ok(
+        'every band belongs to a metric with two ordered limits',
+        ids.length >= 17 &&
+          ids.every(function (id) {
+            return R.BANDS[id].good < R.BANDS[id].warn;
+          }),
+        ids.join(' ')
+      );
+      T.eq(
+        'the limits are half-open: below good, below warn, at warn',
+        [39.9, 40, 60].map(function (v) {
+          return R.bandOf('modd', v);
+        }),
+        ['ok', 'warn', 'bad']
+      );
+      T.eq(
+        'an absent value has no band, for each id and each kind of absence',
+        ids.filter(function (id) {
+          return [null, undefined, NaN, '\u2014'].some(function (v) {
+            return R.bandOf(id, v) !== 'neutral';
+          });
+        }),
+        []
+      );
+      T.eq('an unknown id has no band', R.bandOf('no-such-metric', 5), 'neutral');
+
+      var app = (env.sources || {})['glucodex-app.js'] || '';
+      if (!app) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+      else {
+        /* a ladder written beside the table is how one value got two colours */
+        var ladder = /r\.(mean|gmi|ea1c|sd|cv|mage|modd|gvp|jIndex|lbgi|hbgi|adrr|magRate|conga[124]|grade\.score|tir\.tbr1) < [\d.]+ \? '(ok|warn)'/g;
+        T.eq('no surface keeps its own ladder for a metric of the table', app.match(ladder) || [], []);
+        T.ok('…and the scan can see one', ladder.test("r.cv < 45 ? 'warn' : 'bad'"));
+        T.ok('the sensor bias states its direction in words on both surfaces', (app.match(/biasText\(r\.calib\.bias\)/g) || []).length === 2);
+      }
+
+      var guide = (env.docs || {})['GlucoDex Reference.html'];
+      if (guide == null) T.skip('GlucoDex guide readable', 'env.docs entry missing in this lane');
+      else {
+        var cards = { mean: 'Mean glucose', gmi: 'GMI', ea1c: 'Est. HbA1c', cv: 'CV', timeAbove: 'Time Above', jIndex: 'J-index', lbgi: 'LBGI', dawnRise: 'Dawn rise' };
+        Object.keys(cards).forEach(function (id) {
+          var i = guide.indexOf('class="ma">' + cards[id] + '<');
+          var card = i < 0 ? '' : guide.slice(i, guide.indexOf('</table>', i));
+          var bad = /<tr class="cr"><td>&#x2265;&#x202F;([\d.]+)/.exec(card);
+          /* the last ok row ends where the first warn row starts */
+          var warn = /<tr class="wn"><td>([\d.]+)&#x2013;([\d.]+)/.exec(card);
+          T.eq('the guide prints the limits of the table: ' + cards[id], [warn && +warn[1], warn && +warn[2], bad && +bad[1]], [R.BANDS[id].good, R.BANDS[id].warn, R.BANDS[id].warn]);
+        });
+        T.ok('no build flag reaches the page', guide.indexOf('_m:true') < 0);
+        T.ok('the guide gives the bias the sign of the code', guide.indexOf('bias = eAG(lab A1c) &#x2212; sensor mean') > 0);
+      }
+
+      var D = env.GLUDSP || env.GlucoDSP;
+      if (!D || typeof D.analyze !== 'function') T.ok('the GlucoDex DSP is reachable', false, 'no DSP in this lane');
+      else {
+        var rec = function (min) {
+          var a = ['Glucose Value (mg/dL),Timestamp (YYYY-MM-DDThh:mm:ss)'];
+          for (var k = 0; k * 5 < min; k++) a.push(110 + (k % 7) + ',' + new Date(Date.UTC(2026, 0, 5) + k * 300000).toISOString().slice(0, 19));
+          return D.analyze(D.parseCSV(a.join('\n')));
+        };
+        var five = rec(1465),
+          short = rec(1455),
+          two = rec(2880);
+        T.eq('MODD from five pairs says five', [five.modd != null, five.moddPairs], [true, 5]);
+        T.ok('a record of one day has no MODD and no fabricated count', short.modd == null && !(short.moddPairs > 4), String(short.moddPairs));
+        T.ok('two days give about one day of pairs', two.moddPairs > 250 && two.moddPairs <= 288, String(two.moddPairs));
+      }
+    });
+
     /* ── genSynthetic: THE BOOTSTRAP KILL ────────────────────────────────────────────────────────
        This group exists because of a limitation the mutation programme found rather than a defect in
        the code. `genSynthetic` carried NINETY surviving mutants and ZERO kills, and a function with
@@ -124916,15 +125021,169 @@
        ⚠️ THE GENERATOR IS UNSEEDED — gaussian noise and per-day meal jitter, no seed option. So every
        assertion here is STRUCTURAL or STATISTICAL. An exact expected series would be flaky, and a
        tolerance wide enough to hide that would also hide the mutants. */
+    group('GlucoDex · one glucose trace, six readings that were wrong (GLU-L1 to L6)', 'glucodex-dsp · absence · units · cadence · meals', function (T) {
+      var G = env.GLUDSP;
+      if (!G || typeof G.analyze !== 'function' || typeof G.correlateNutrition !== 'function') {
+        T.skip('GLUDSP available', 'GlucoDex not co-loaded in this runner');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 5, 1);
+      function rec(days, cad, f, unit, extra) {
+        var t = [],
+          v = [];
+        for (var m = 0; m < days * 1440; m += cad) {
+          var g = f(m);
+          if (g == null) continue;
+          t.push(T0 + m * M);
+          v.push(g);
+        }
+        var o = { tMs: t, vMgdl: v, unit: unit || 'mg/dL', t0Ms: t[0] };
+        for (var k in extra || {}) o[k] = extra[k];
+        return o;
+      }
+      // ── L1: each mmol/L cell in the band that the consensus prints for it
+      var want = { 2.9: 'tbr2', '3.0': 'tbr1', 3.8: 'tbr1', 3.9: 'tir', 7.8: 'tir', 7.9: 'tir', '10.0': 'tir', 10.1: 'tar1', 13.9: 'tar1', '14.0': 'tar2' };
+      Object.keys(want).forEach(function (cell) {
+        var rows = ['Timestamp,Glucose (mmol/L)'];
+        for (var m = 0; m < 1440; m += 5) rows.push(new Date(T0 + m * M).toISOString().slice(0, 19).replace('T', ' ') + ',' + cell);
+        var r = G.analyze(G.parseCSV(rows.join('\n')), null, {});
+        T.eq('L1 · a file of ' + cell + ' mmol/L is all in ' + want[cell], r.tir[want[cell]], 100);
+        if (cell === '7.8') T.eq('L1 · …and 7.8 is inside the tight range', r.titr, 100);
+        if (cell === '7.9') T.eq('L1 · …and 7.9 is outside it', r.titr, 0);
+        if (cell === '10.0') T.eq('L1 · …with no episode above range and no area', JSON.stringify([r.episodes.hyperEpisodes.n, r.auc.aucAbove180]), '[0,0]');
+      });
+      T.eq(
+        'L1 control · 180.18 in a mg/dL file is above range',
+        G.analyze(
+          rec(1, 5, () => 180.18),
+          null,
+          {}
+        ).tir.tar1,
+        100
+      );
+      // ── L2: one flat wearer, integer cells, three cadences
+      var seed = 11;
+      var flat = function () {
+        seed = (seed * 16807) % 2147483647;
+        return Math.round(110.5 + 0.49 * (2 * (seed / 2147483647) - 1));
+      };
+      var one = G.analyze(rec(3, 1, flat), null, {}),
+        five = G.analyze(rec(3, 5, flat), null, {});
+      T.ok('L2 · a flat wearer reads flat at 1 min (GVP under 2)', one.gvp != null && one.gvp < 2, 'gvp ' + one.gvp);
+      T.ok('L2 · …within 2 points of the 5-min file', Math.abs(one.gvp - five.gvp) < 2, one.gvp + ' against ' + five.gvp);
+      T.eq('L2 · …and the basis is stated', JSON.stringify([one.pathCadenceMin, five.pathCadenceMin]), '[5,5]');
+      var sine = function (m) {
+        return Math.round(120 + 40 * Math.sin((2 * Math.PI * m) / 240));
+      };
+      T.approx('L2 control · a real swing keeps its GVP of 23.4 at 1 min', G.analyze(rec(3, 1, sine), null, {}).gvp, 23.4, 0.5);
+      var holed = G.analyze(
+        rec(3, 1, (m) => (m > 1000 && m < 1300 ? null : sine(m))),
+        null,
+        {}
+      );
+      T.ok('L2 · no line is drawn across a hole of 5 h', holed.gvpPairs < holed.gvpComparable - 55, holed.gvpPairs + ' of ' + holed.gvpComparable);
+      // ── L3: a real low at the file start, and after a lost signal
+      var base = (m) => 110 + 15 * Math.sin((2 * Math.PI * m) / 300);
+      var lowAt = (s) => (m) => (m >= s && m < s + 50 ? 58 : m >= s + 50 && m < s + 90 ? 58 + ((base(m) - 58) * (m - s - 50)) / 40 : base(m));
+      var open = G.analyze(rec(4, 5, lowAt(0)), null, {}),
+        later = G.analyze(rec(4, 5, lowAt(1440)), null, {});
+      T.eq(
+        'L3 · a low at the start of the file counts the same as one a day later',
+        JSON.stringify([open.tir.tbr1, open.min, (open.nocturnalHypo || []).length, open.warmupMin]),
+        JSON.stringify([later.tir.tbr1, 58, 1, 0])
+      );
+      T.eq('L3 · …and it is named', JSON.stringify((open.warmupSuspect || []).map((w) => [w.startMs, w.at])), JSON.stringify([[T0, 'file-start']]));
+      T.eq('L3 control · the low inside the record is not named', JSON.stringify(later.warmupSuspect), '[]');
+      var lost = G.analyze(
+        rec(4, 5, (m) => (m >= 1440 && m < 1590 ? null : lowAt(1590)(m))),
+        null,
+        {}
+      );
+      T.eq('L3 · a low after 150 min of lost signal is kept and named', JSON.stringify([lost.min, lost.warmupMin, (lost.warmupSuspect || []).map((w) => w.at)]), '[58,0,["after-gap"]]');
+      var decl = G.analyze(rec(4, 5, lowAt(0), 'mg/dL', { declaredChanges: [T0 - 30 * M] }), null, {});
+      T.eq('L3 control · a declared sensor change still removes its first hour', JSON.stringify([decl.warmupMin, decl.warmupSuspect]), '[60,[]]');
+      var old = G.analyze(rec(4, 5, lowAt(0), 'mg/dL', { declaredChanges: [T0 - 1440 * M] }), null, {});
+      T.eq('L3 · a change one day before the file explains nothing in it', old.warmupMin, 0);
+      // ── L4: one meal response, any time of day
+      var resp = (x, amp) => (x <= 0 || x >= 150 ? 0 : amp * (x < 75 ? Math.sin((Math.PI * x) / 150) : Math.sin((Math.PI * (150 - x)) / 150)));
+      var mealRec = (at) =>
+        rec(10, 5, function (m) {
+          var x = m - at;
+          return 100 + resp(((x % 1440) + 1440) % 1440, x < 0 ? 0 : 80);
+        });
+      var four = (at) => {
+        var p = (G.analyze(mealRec(at), null, { mealMarkers: [{ label: 'x', category: 'medium', minOfDay: at }] }).postprandial || [])[0] || {};
+        return [p.peakDelta, p.timeToPeakMin, p.returnedPct];
+      };
+      T.eq('L4 control · a noon meal', JSON.stringify(four(720)), '[80,75,100]');
+      T.eq('L4 · the same meal at 23:00', JSON.stringify(four(1380)), '[80,75,100]');
+      T.eq('L4 · the same meal at 23:30', JSON.stringify(four(1410)), '[80,75,100]');
+      var hand = (G.analyze(mealRec(1410), null, { mealMarkers: [{ label: 'x', category: 'medium', minOfDay: 1410 }] }).postprandial || [])[0];
+      T.eq('L4 · the last night is cut by the file, so 9 of 10 windows can say "returned"', JSON.stringify([hand.nDays, hand.returnedOf, hand.basis]), '[10,9,"assumed-daily"]');
+      // ── L6: the log keeps its dates
+      var row = (d, hm, g, c) => '2026-06-' + ('0' + d).slice(-2) + ',' + hm + ',' + g + ',' + c;
+      var log = ['Date,Time,Group,Carbs (g)'];
+      for (var d = 1; d <= 10; d++) log.push(row(d, d % 2 ? '18:50' : '19:10', 'Dinner', 20), row(d, d % 2 ? '18:55' : '19:15', 'Dinner', 20), row(d, d % 2 ? '19:00' : '19:20', 'Dinner', 20));
+      log.push(row(4, '15:30', 'Cake', 80));
+      var mk = G.parseNutrition(log.join('\n')).mealMarkers;
+      T.eq(
+        'L6 · dinner of three foods, at 18:50 or 19:10, is one marker of 60 g eaten 10 times',
+        JSON.stringify(mk.map((x) => [x.label, x.minOfDay, x.carbsAvg, x.category, x.occurrences])),
+        '[["Cake",930,80,"heavy",1],["Dinner",1140,60,"medium",10]]'
+      );
+      var cakeAt = 3 * 1440 + 930;
+      var cake = (G.analyze(
+        rec(10, 5, (m) => 100 + resp(m - cakeAt, 90)),
+        null,
+        { mealMarkers: mk }
+      ).postprandial || [])[0];
+      T.eq('L6 · a cake eaten once is scored on that one day', JSON.stringify([cake.label, cake.nDays, cake.peakDelta, cake.basis]), '["Cake",1,90,"log"]');
+      var late = G.parseNutrition(['Date,Time,Group,Carbs (g)', row(1, '23:50', 'Snack', 20), row(3, '00:10', 'Snack', 20)].join('\n')).mealMarkers;
+      T.eq('L6 · 23:50 and 00:10 are one snack at midnight', JSON.stringify(late.map((x) => [x.minOfDay, x.occurrences])), '[[0,2]]');
+      // ── L5: a word only above the 5 % critical r
+      [
+        [3, 0.99692],
+        [5, 0.87834],
+        [7, 0.75449],
+        [14, 0.53241],
+        [30, 0.36101]
+      ].forEach(function (c) {
+        T.approx('L5 · the critical r at ' + c[0] + ' days gives p 0.05', G.pearsonP(c[1], c[0]), 0.05, 2e-4);
+      });
+      T.eq('L5 · 6 days give no word, whatever the r', JSON.stringify(G.corrStrength(0.99, 6, 0.0001)), '{"word":null,"reason":"too-few-days"}');
+      T.eq('L5 · 0.70 at 7 days is not told from none', G.corrStrength(0.7, 7, G.pearsonP(0.7, 7)).reason, 'not-distinguishable-from-none');
+      T.eq('L5 · 0.70 at 14 days is strong', G.corrStrength(0.7, 14, G.pearsonP(0.7, 14)).word, 'strong');
+      var u = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+        words = 0;
+      for (var q = 0; q < 1000; q++) {
+        var xs = [],
+          ys = [],
+          meta = {};
+        for (var i = 0; i < 10; i++) {
+          xs.push(u() + u() + u());
+          ys.push(u() + u() + u());
+        }
+        if (G.corrStrength(G.pearson(xs, ys, meta), 10, meta.p).word) words++;
+      }
+      T.ok('L5 · 1000 records of 10 days with no relation: at most 7 % get a word', words <= 70, words + ' of 1000');
+      var dd = [],
+        gd = [];
+      for (var e = 0; e < 10; e++) {
+        dd.push({ key: '2026-6-' + (e + 1), ms: T0 + e * 864e5, netCarbs: 100 + 10 * e, fiber: e < 4 ? 20 + e : null, sugars: null });
+        gd.push({ startMs: T0 + e * 864e5, mean: 110 + 2 * e, tir: 90 - e, cv: 20 + (e % 3), tar: 5 + e });
+      }
+      var cs = G.correlateNutrition({ daily: dd }, gd).corrStats;
+      T.eq('L5 · each pair states its own day count', JSON.stringify([cs.carbsVsMean.n, cs.carbsVsMean.word, cs.fiberVsTIR.n, cs.fiberVsTIR.reason]), '[10,"strong",4,"too-few-days"]');
+    });
+
     /* ════ carbCategory — PSEUDO-TESTED, reached through parseNutrition's meal clustering ═════
        `carbCategory` labels every meal marker light / medium / heavy, and the label is what a user
        sees against each meal. Nothing asserted the bands, and nothing asserted the CLUSTERING that
        decides what a "meal" is in the first place.
 
-       Servings are bucketed by `Math.round(minOfDay / 45)`, so 07:00 (420 ⇒ 9.33 ⇒ 9) and 07:05
-       (425 ⇒ 9.44 ⇒ 9) are ONE meal while 07:20 (440 ⇒ 9.78 ⇒ 10) would be another. The first meal
-       below is deliberately a 29 g serving plus a 1 g serving five minutes later: merged it is 30 g
-       and reads `medium`, unmerged the 29 g would read `light`. One fixture, two properties. */
+       Servings within 45 min of the first one of a meal are ONE meal, and their carbohydrate is summed
+       (GLU-L6). The breakfast below is 22 + 8 + 7 g: merged it reads `medium`, by its average food `light`. */
     group('GlucoDex carbCategory + the 45-minute meal clustering', 'glucodex-dsp · nutrition · carbs', function (T) {
       var G = env.GLUDSP || env.GlucoDex;
       var pn = G && G.parseNutrition;
@@ -124947,8 +125206,8 @@
         ].join('\n');
         var out = pn(csv) || {};
         var mm = out.mealMarkers || [];
-        T.eq('seven servings become FIVE meals — one merge, one sub-threshold row dropped', mm.length, 5);
-        T.eq('a 7 g serving is below the 8 g floor and is not a meal', out.nServings, 6);
+        T.eq('seven servings become FOUR meals — servings within 45 min of the first are one meal (GLU-L6)', mm.length, 4);
+        T.eq('the 8 g floor reads the meal, so a 7 g side of a breakfast is a part of it', out.nServings, 7);
         T.eq('…and the shape is reported as servings, not daily', out.shape, 'servings');
         var cats = mm.map(function (m) {
           return m.category;
@@ -124959,29 +125218,27 @@
         var totals = mm.map(function (m) {
           return m.carbsTotal;
         });
-        T.eq('the merged meal totals 22 + 8 = 30 g (the 8 g serving is admitted — the floor is inclusive)', totals[0], 30);
-        T.eq('…and its per-occurrence average is 30 / 2 = 15 g — the field the name promises (F3)', avgs[0], 15);
+        T.eq('the merged breakfast totals 22 + 8 + 7 = 37 g', totals[0], 37);
+        T.eq('…and it was eaten once, so its per-meal average is 37 g', avgs[0], 37);
         /* THE TWO BAND EDGES, both strict-less, each pinned from both sides on the PER-OCCURRENCE figure:
            `g < 30 ? light : g < 75 ? medium : heavy`
              30 g  ⇒ NOT light (the dedicated one-serving file below)   74 g ⇒ medium
              75 g  ⇒ NOT medium, i.e. heavy                             0 g ⇒ light  */
-        T.eq('15 g is light — the merged breakfast is graded on ONE serving, not on the day-summed total', cats[0], 'light');
+        T.eq('37 g is medium — the breakfast is graded as one meal, not by its average food', cats[0], 'medium');
         var edge30 = pn('Date,Time,Group,Carbs (g)\n2026-06-13,09:00,Snack,30') || {};
         T.eq('30 g is NOT light — the lower band is exclusive', ((edge30.mealMarkers || [])[0] || {}).category, 'medium');
-        T.eq('74 g is still medium', cats[1], 'medium');
+        T.eq('the lunch and the side eaten 40 min later are one meal of 84 g, which is heavy', cats[1], 'heavy');
         /* 12:40 is 760 min ⇒ 760/45 = 16.89, which ROUNDS to bucket 17 and FLOORS to 16. Rounded it is
            its own meal; floored it would merge into the 12:00 lunch and make it 84 g. Without this row
            the two agree on every bucket in the fixture and `Math.round → Math.floor` survives. */
-        T.eq('12:40 rounds UP into its own bucket, it does not floor into the 12:00 lunch', cats[2], 'light');
-        T.eq('75 g tips to heavy — the upper band is exclusive too', cats[3], 'heavy');
-        T.eq('29 g is light — under the lower band', cats[4], 'light');
-        T.eq('carbsAvg carries the per-occurrence averages in order', JSON.stringify(avgs), '[15,74,10,75,29]');
-        T.eq('carbsTotal keeps the old quantity under its own name', JSON.stringify(totals), '[30,74,10,75,29]');
+        T.eq('75 g tips to heavy — the upper band is exclusive too', cats[2], 'heavy');
+        T.eq('29 g is light — under the lower band', cats[3], 'light');
+        T.eq('carbsAvg carries the per-occurrence averages in order', JSON.stringify(avgs), '[37,84,75,29]');
+        T.eq('carbsTotal keeps the old quantity under its own name', JSON.stringify(totals), '[37,84,75,29]');
         /* F3 — `carbsAvg` was a multi-day TOTAL under an average name, and `carbCategory` graded that
            total. The ⚠ assertion that used to live here pinned the SUM as current behaviour and said
-           so; the fix divides by `m.n`, which is now the pin above: merged 30 g over 2 servings is
-           15 g, and 15 g is light where the summed 30 g read medium. */
-        T.eq('occurrences names the divisor the average was taken over', mm[0].occurrences, 2);
+           so. The divisor is the number of MEALS (GLU-L6): three foods of one breakfast are one meal. */
+        T.eq('occurrences names the divisor the average was taken over', mm[0].occurrences, 1);
         /* THE COST, on the file shape that triggers it: one 20 g breakfast on each of ten days is ONE
            bucket (08:00 ⇒ round(480/45) = 11), so the bucket's carbs are 200 g and `m.n` is 10. Graded
            on the total this is `heavy`; every one of those breakfasts was `light`. */
@@ -125000,7 +125257,7 @@
           var g = m.carbsAvg;
           return (g < 30 ? 'light' : g < 75 ? 'medium' : 'heavy') === m.category;
         });
-        T.eq('F3 · every category is the band of its own carbsAvg (one graded quantity, not two)', JSON.stringify(graded), '[true,true,true,true,true]');
+        T.eq('F3 · every category is the band of its own carbsAvg (one graded quantity, not two)', JSON.stringify(graded), '[true,true,true,true]');
         /* §∅ THE ABSENT GRAM COUNT (residue
            `2026-11-28-glucodex-carb-category-grades-an-absent-gram-count-as-medium`). The old form
            read `g == null ? 'medium'`, so a meal with NO gram figure took the grade of a measured
@@ -125985,15 +126242,13 @@
         })
       });
       T.eq('a record that opens on a Low starts at that Low', edge.recording.startEpochMs, T0);
-      /* GX-1 (A2 / G1) — the OPENING run is a wear warm-up now. A sensor whose first hour reads
-         `Low` with no numeric cell is the censored-opening artefact, and that hour used to reach
-         the panel as an hour of measured Level-2 hypoglycemia. The closing run is untouched: it
-         is not a wear boundary. Both ends are still on the grid, which is what this leg has
-         always been about, and the suppressed cells are counted rather than erased (§∅). */
-      T.eq('the closing Low run stays 12 out-of-range cells on the grid', cellsOf(edge, 5).length, 12);
-      T.eq('…and the published out-of-range census counts those 12 alone', edge.recording.outOfRange.below, 12);
-      T.eq('…and the census of what the suppression overwrote is published', edge.recording.warmedOver.below, 12);
-      T.eq('…so the time below 54 is 12/276 = 4.3 %, over the hours that remain', edge.glucose.tir.tbr2, 4.3);
+      /* GLU-L3 — this file declares no sensor change, so its opening Low hour can be a real low. Both
+         runs stay in the count, and the opening one is named for the reader. */
+      T.eq('both Low runs stay on the grid as out-of-range cells', cellsOf(edge, 5).length, 24);
+      T.eq('…and the published out-of-range census counts all 24', edge.recording.outOfRange.below, 24);
+      T.eq('…nothing was suppressed', edge.recording.warmedOver.below, 0);
+      T.eq('…so the time below 54 is 24/288 = 8.3 %', edge.glucose.tir.tbr2, 8.3);
+      T.eq('…and the opening hour is named, with its low minutes', JSON.stringify(edge.recording.warmupSuspect), JSON.stringify([{ startMs: T0, min: 60, lowMin: 60, at: 'file-start' }]));
 
       // ── a dip that leaves the range has no nadir, so the compression test must not run on its descent
       var dip = G.compute({

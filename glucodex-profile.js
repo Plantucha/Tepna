@@ -182,6 +182,25 @@
     const base = 0.55 * tir + 0.45 * cvScore;
     return Math.round(clamp(base - hypoPenalty, 0, 100));
   }
+  /* THE TIER CLAIMS ONLY WHAT THE SCORE READS (Jay GLU-1 and GLU-2). The score has three terms: time in
+     range, CV and time below range. It reads no mean and no tight range, so a level record at 166 mg/dL
+     read "tight, in-range control" beside a GMI graded bad. A low score named two causes at all times,
+     so a constant 300 mg/dL read "high variability / hypo burden" at CV 0 % and 0 % below range. Below
+     the top tier the label names the term that took the most points. */
+  function stabilityTier(r) {
+    const score = r.stabilityScore,
+      low = r.tir.tbr1 + r.tir.tbr2,
+      lost = [
+        [0.55 * (100 - r.tir.tir - low), 'time above range'],
+        // Time below range costs twice: it is out of range, and it has a penalty of its own.
+        [0.55 * low + Math.min(28, low * 5), 'time below range'],
+        [0.45 * (100 - clamp(100 - (r.cv - 25) * 3, 0, 100)), 'glucose variability (CV)']
+      ].sort((a, b) => b[0] - a[0])[0][1];
+    if (score >= 80) return { color: 'good', tier: 'Stable · by time in range and CV; the mean is not in this score' };
+    if (score >= 65) return { color: 'good', tier: `Steady · most points lost to ${lost}` };
+    if (score >= 50) return { color: 'warn', tier: `Mixed · most points lost to ${lost}` };
+    return { color: 'bad', tier: `Low · most points lost to ${lost}` };
+  }
   // Metabolic Age composite REMOVED 2026-06-21 (external-review WP-A) — a mean+CV+TIR
   // heuristic dressed as a personal age. Validated TIR/GMI/CV KPIs carry the glycemic story.
   function expectedGMI(diab) {
@@ -268,20 +287,7 @@
     if (!wrap) return;
     const score = r.stabilityScore,
       p = r.profile;
-    let color, tier;
-    if (score >= 80) {
-      color = 'good';
-      tier = 'Stable · tight, in-range control';
-    } else if (score >= 65) {
-      color = 'good';
-      tier = 'Steady · largely in-range';
-    } else if (score >= 50) {
-      color = 'warn';
-      tier = 'Variable · room to smooth excursions';
-    } else {
-      color = 'bad';
-      tier = 'Unstable · high variability / hypo burden';
-    }
+    const { color, tier } = stabilityTier(r);
     const css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : 'var(--status-concern)';
 
     // status/therapy-relative note — the personalization payoff
@@ -423,6 +429,6 @@
     }
   }
 
-  global.GLUProfile = { init, render, hide, getProfile, personalize, renderHero };
+  global.GLUProfile = { init, render, hide, getProfile, personalize, renderHero, stabilityScore, stabilityTier };
   Object.assign(global, { gluProfileInput: onInput, gluProfileToggle: toggle });
 })(window);

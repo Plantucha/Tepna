@@ -135,7 +135,14 @@
     pctActive: { label: '% Sensor active', unit: '%', goodDirection: 'up', depth: 'basic', evidence: 'measured', cite: 'Fraction of period with sensor data — direct coverage' },
     duration: { label: 'Active duration', unit: 'days', goodDirection: 'up', depth: 'advanced', evidence: 'measured', cite: 'Total active recording span — direct' },
     compression: { label: 'Compression flagged', unit: 'min', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Positional nocturnal artifact minutes — direct, held out of TBR' },
-    dataConf: { label: 'Data confidence', unit: '×', goodDirection: 'up', depth: 'research', evidence: 'measured', cite: 'Recording data-quality confidence — direct' },
+    dataConf: {
+      label: 'Data confidence',
+      unit: '×',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'heuristic',
+      cite: 'Coverage less 1.5 × the compression share, plus 0.08, held between 0.4 and 1 — constants internal to this app'
+    },
     nocHypo: { label: 'Nocturnal hypo', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of nocturnal <70 mg/dL episodes — direct detection' },
     excursions: { label: 'Excursions', unit: 'count', goodDirection: 'down', depth: 'research', evidence: 'measured', cite: 'Slope-detected excursion count — direct' },
     /* MET-1 — THE POSTPRANDIAL RESPONSE AND THE AGP BANDS NOW LEAVE THE NODE, SO THEY OWE A GRADE.
@@ -535,10 +542,45 @@
     return global.MetricRegistry ? global.MetricRegistry.entry(GLU_REGISTRY, id).depth : null;
   }
 
+  /* One band table for each metric that more than one surface grades (Grebe #19421 F3). `good` and `warn`
+     are upper limits: below `good` is ok, below `warn` is warn, else bad. The KPI card, the results table
+     and the day-part strip all read it, and the guide prints the same limits.
+     J-index 30 and 40 are the good and poor limits of Wójcicki 1995; LBGI 2.5 and 5 close the low and
+     the moderate band of Kovatchev. TBR 4, TAR 25 and CV 36 are the consensus goals; each other limit
+     is internal to this app. */
+  var GLU_BANDS = {
+    mean: { good: 140, warn: 160 },
+    gmi: { good: 6, warn: 6.5 },
+    ea1c: { good: 6, warn: 6.5 },
+    sd: { good: 50, warn: 65 },
+    cv: { good: 36, warn: 42 },
+    tbr1: { good: 4, warn: 5 },
+    timeAbove: { good: 25, warn: 40 },
+    mage: { good: 60, warn: 100 },
+    modd: { good: 40, warn: 60 },
+    gvp: { good: 20, warn: 35 },
+    jIndex: { good: 30, warn: 40 },
+    lbgi: { good: 2.5, warn: 5 },
+    hbgi: { good: 4.5, warn: 9 },
+    mag: { good: 30, warn: 55 },
+    grade: { good: 5, warn: 10 },
+    adrr: { good: 20, warn: 40 },
+    dawnRise: { good: 20, warn: 30 }
+  };
+
+  /* ∅ an absent value has no band: `null < good` is true and would grade it ok. */
+  function bandOf(id, v) {
+    var b = GLU_BANDS[id];
+    if (!b || typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    return v < b.good ? 'ok' : v < b.warn ? 'warn' : 'bad';
+  }
+
   global.GLU_REGISTRY = GLU_REGISTRY;
   global.GlucoRegistry = {
     REGISTRY: GLU_REGISTRY,
     ALIAS: GLU_LABEL_ALIAS,
+    BANDS: GLU_BANDS,
+    bandOf: bandOf,
     idForLabel: idForLabel,
     badgeForLabel: badgeForLabel,
     depthForLabel: depthForLabel
