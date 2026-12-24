@@ -75,14 +75,23 @@ ident="$(cat "$dev/idVendor" 2>/dev/null || echo '?'):$(cat "$dev/idProduct" 2>/
 [[ -w "$DRIVER/unbind" && -w "$DRIVER/bind" ]] || {
   echo "cannot write $DRIVER/{unbind,bind} (run as root)" >&2; exit 4; }
 
-echo "$port" > "$DRIVER/unbind"
-sleep "$SETTLE"
+# From the unbind to the bind no stop signal may end this script: the radio would stay detached, and this
+# is the last recovery step. The caller sends SIGTERM through `sudo` when its time is up, and a `sudo` that
+# dies can close a terminal under the script (SIGHUP). `sleep` inherits the ignored signals.
+trap '' TERM HUP INT
+# A radio that already has no driver (an earlier run ended between the two writes) needs the bind only. An
+# unbind of it is an error, and `set -e` would then end the script before the bind, on each later attempt.
+if [[ -e "$dev/driver" ]]; then
+  echo "$port" > "$DRIVER/unbind"
+  sleep "$SETTLE"
+fi
 # The bind must be attempted even if it fails, and its failure must be REPORTED — leaving the adapter
 # unbound is strictly worse than the wedge we are clearing, on a box that is by construction remote.
 if ! echo "$port" > "$DRIVER/bind" 2>/dev/null; then
   echo "UNBOUND $port but the re-bind FAILED — the adapter is now detached" >&2
   exit 6
 fi
+trap - TERM HUP INT
 
 # Wait for the driver to actually take it back rather than returning into a race: the caller's next
 # move is to reconnect sensors, and a premature success sends it at a device that is not there yet.

@@ -15,7 +15,12 @@
 #      yet, which looks exactly like "USB does not work".
 
 import os
+import signal
 import subprocess
+
+import pytest
+
+from tests.test_tepna_btreset_sh import _signal_after
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "tepna-usbreset.sh")
@@ -185,3 +190,23 @@ def test_the_allowlist_is_a_literal_not_derived_from_the_argument(tmp_path):
     line = next(l for l in src.splitlines() if l.startswith("ALLOWED="))
     assert "$" not in line, f"allowlist must be a literal: {line}"
     assert "0da4:0008" in line
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
+def test_a_stop_signal_after_the_0_does_not_leave_the_dock_off(tmp_path, sig):
+    root = _sysfs(tmp_path, {"1-4": POLAR + (7,)})
+    auth = root / "1-4" / "authorized"
+    env = dict(os.environ, TEPNA_USB_SYSFS=str(root), TEPNA_USB_SETTLE="0.5")
+    rc, out = _signal_after(auth, "0", ["bash", SH, "0da4:0008"], env, sig)
+    assert auth.read_text().strip() == "1", "the dock stayed off"
+    assert rc == 0 and "re-enumerated: 1-4" in out
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
+def test_a_stop_signal_after_the_1_ends_the_wait(tmp_path, sig):
+    root = _sysfs(tmp_path, {"1-4": POLAR + (7,)}, devnum=False)
+    auth = root / "1-4" / "authorized"
+    auth.write_text("")  # the wait below must see the 1 of the script, not the 1 of the fixture
+    env = dict(os.environ, TEPNA_USB_SYSFS=str(root), TEPNA_USB_SETTLE="0", TEPNA_USB_TIMEOUT="4")
+    rc, _ = _signal_after(auth, "1", ["bash", SH, "0da4:0008"], env, sig)
+    assert rc == -sig

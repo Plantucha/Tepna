@@ -18,7 +18,11 @@
 #      obvious future "cleanup" is to merge them into one reset-any-device helper.
 
 import os
+import signal
 import subprocess
+import time
+
+import pytest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SH = os.path.join(HERE, "tepna-btreset.sh")
@@ -170,8 +174,6 @@ def test_running_unprivileged_says_so_instead_of_failing_obscurely(tmp_path):
     """This is the whole bug, at helper scope: capture.py's own version of these writes failed exactly
     here and reported nothing above INFO."""
     if os.geteuid() == 0:
-        import pytest
-
         pytest.skip("root can write a 0444 file")
     root, drv = _tree(tmp_path, {"1-2": BT}, driver_writable=False)
     r = _run(root, drv)
@@ -220,3 +222,68 @@ def test_its_allowlist_is_disjoint_from_the_polar_dock_helpers():
     )
     assert "0da4" not in code, "btreset must not know about the Polar dock"
     assert "authorized" not in code, "btreset rebinds a driver; it must not toggle `authorized`"
+
+
+def _signal_after(path, wanted, argv, env, sig):
+    """Start the helper, wait until `path` holds `wanted`, send `sig`, and return (exit code, stdout).
+
+    The whole group gets the signal, as from a terminal that closes. The `sleep` below the script gets it too."""
+
+    def _default_signals():
+        # A shell keeps a signal ignored that was ignored when it started, and `nohup` starts a gate that way.
+        for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(s, signal.SIG_DFL)
+
+    p = subprocess.Popen(
+        argv,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+        preexec_fn=_default_signals,
+    )
+    try:
+        for _ in range(500):
+            if path.read_text().strip() == wanted:
+                break
+            time.sleep(0.01)
+        else:
+            raise AssertionError("the helper never wrote %r" % wanted)
+        os.killpg(p.pid, sig)
+        out, _ = p.communicate(timeout=20)
+        return p.returncode, out
+    finally:
+        if p.poll() is None:
+            p.kill()
+            p.wait()
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
+def test_a_stop_signal_after_the_unbind_does_not_leave_the_radio_detached(tmp_path, sig):
+    """The caller sends SIGTERM through `sudo` at its time limit. The script must still get to the bind."""
+    root, drv = _tree(tmp_path, {"1-2": BT})
+    env = dict(os.environ, TEPNA_USB_SYSFS=str(root), TEPNA_USB_DRIVER=str(drv), TEPNA_USB_SETTLE="0.5")
+    rc, out = _signal_after(drv / "unbind", "1-2", ["bash", SH, "1-2"], env, sig)
+    assert (drv / "bind").read_text().strip() == "1-2", "the radio stayed detached"
+    assert rc == 0 and "re-bound: 1-2" in out
+
+
+@pytest.mark.parametrize("sig", [signal.SIGTERM, signal.SIGHUP, signal.SIGINT])
+def test_a_stop_signal_after_the_bind_ends_the_wait(tmp_path, sig):
+    """Only the time between the two writes is protected: the wait for the driver holds nothing detached."""
+    root, drv = _tree(tmp_path, {"1-2": BT})
+    (root / "1-2" / "driver").rmdir()
+    env = dict(os.environ, TEPNA_USB_SYSFS=str(root), TEPNA_USB_DRIVER=str(drv), TEPNA_USB_TIMEOUT="4")
+    rc, _ = _signal_after(drv / "bind", "1-2", ["bash", SH, "1-2"], env, sig)
+    assert rc == -sig
+
+
+def test_a_radio_that_has_no_driver_gets_the_bind_and_no_unbind(tmp_path):
+    """The state that a stopped run left behind. The kernel refuses an unbind there, and that ended the script."""
+    root, drv = _tree(tmp_path, {"1-2": BT})
+    (root / "1-2" / "driver").rmdir()
+    r = _run(root, drv, timeout="1")
+    assert (drv / "unbind").read_text() == ""
+    assert (drv / "bind").read_text().strip() == "1-2"
+    assert r.returncode == 5, "this made-up device never takes its driver back"
