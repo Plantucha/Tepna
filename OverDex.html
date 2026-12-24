@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="133ddf11d90c" data-compute-hash="7728155bb3f7"><head>
+<html lang="en" data-manifest-hash="52b7cac9e62b" data-compute-hash="fe2496122253"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7XX7CFt8haum3tmnD28IGtAysy9jDUQg1iOH/7RA0Es=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-CTtBs6ROg+ziKCwc/N2cQhHnJBDB8oSHxWKrWlP2qAs=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PkLNhWDHb6ll75JuBds38wTLGP25EnvGYs2J6axjpr4=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vUiB6irimCugv1yd2dcNcH/dKvZSk2+/IzpZ+uxmVRA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xkvER2eLHTD9auzqIuihv+sB2zsibgDGTqf2gFT9DaM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0FTYmvEvBHm25oAY+ysuI6+nHLnZG7BWE60r93j4aM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-JrEoG+MGhRnaRHoynPBftb4KYtemaAGZjafTQv9xVXE=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PzcxptT6fgwPkVE4dVxrGcrx3dqKl7Y5pVyxkoqxFBE=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-U2xlstUUgex+DPUAnrc6FRdW4u2f4RuGdwwniiTZ6/U=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jZoniX+KXelDIuEpJ+UPJFVa8kF4OywjZprcfKCFYFM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xkvER2eLHTD9auzqIuihv+sB2zsibgDGTqf2gFT9DaM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -6580,7 +6580,10 @@ function _nodeSeamChannel(json) {
    carries `nights`) lost its RTC reset, its declared offset and its seam reason here. `detectClockSkew`
    then moved the other sensors to agree with a ring that had declared a clock defect.
    These fields describe ONE recording. An export of several nights states them for none of its nights,
-   so each night gets null and a reason. `rtcResetSuspect` is null there, not false: nobody looked. */
+   so each night gets null and a reason. `rtcResetSuspect` is null there, not false: nobody looked.
+   OxyDex writes `rtcResetSuspect` only when it is true, so an absent field alone does not say that
+   somebody looked. A verified RTC read does: OxyDex tests for a reset first, and a reset blocks the
+   verification. Thus an absent field is false beside `rtcVerifiedAtMs`, and null in all other cases. */
 function _nodeClockFields(json, severalNights) {
   if (severalNights) return { timingSource: null, rtcOffsetS: null, rtcVerifiedAtMs: null, rtcResetSuspect: null, seams: null, seamsReason: 'multi-night-export-states-no-clock-fields' };
   var rec = (json && json.recording) || {},
@@ -6593,7 +6596,7 @@ function _nodeClockFields(json, severalNights) {
       json && json.timingSource != null ? json.timingSource : (json && json.quality && json.quality.timingSource) || (json && json.hostAxis && json.hostAxis.timingSource) || rec.timingSource || null,
     rtcOffsetS: fin(rec.rtcOffsetS),
     rtcVerifiedAtMs: fin(rec.rtcVerifiedAtMs),
-    rtcResetSuspect: !!rec.rtcResetSuspect,
+    rtcResetSuspect: rec.rtcResetSuspect != null ? !!rec.rtcResetSuspect : fin(rec.rtcVerifiedAtMs) != null ? false : null,
     seams: seam.seams,
     seamsReason: seam.seamsReason
   };
@@ -34421,6 +34424,14 @@ __exports.OxyDex = window.OxyDex;
     return typeof x === 'number' && isFinite(x) ? x : null;
   }
 
+  /* A NODE'S SCORE IS NOT THE VENDOR'S SCORE (#19931 section 2). `_hrv` could hold the readiness score of
+     another node, on its own scale, so a change across the two was a change of the source. A row that
+     an import wrote states it in one of three fields: the node name, the validity block, or the reason
+     that the import carried none. The HRV Score reads the other rows only. */
+  function _isImport(r) {
+    return !!r && (r._upNode != null || r._upValidity != null || r._upReason === 'upstream-emitted-no-validity');
+  }
+
   /* Each metric self-describes its `evidence` tier so the Integrator Longitudinal view BADGES the
      trend cards (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a
      COVERAGE-MANDATE gap). Every field here is COPIED FROM `hrvdex-registry.js`, which is the source:
@@ -34445,7 +34456,7 @@ __exports.OxyDex = window.OxyDex;
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._sdnn) },
     { id: 'hrRest', label: 'Resting HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (r) => _v(r._hr) },
     { id: 'stress', label: 'Stress', unit: '', goodDirection: 'down', evidence: 'experimental', get: (r) => _v(r._stress) },
-    { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (r) => _v(r._hrv) }
+    { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (r) => (_isImport(r) ? null : _v(r._hrv)) }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys
   // and falls back to REG[defId] when idForLabel misses). Same objects, no second source of truth.
@@ -34497,6 +34508,11 @@ __exports.OxyDex = window.OxyDex;
         dropped.dates.push(_hrvFmtDateUTC(t));
       }
       row.droppedItems = dropped;
+      /* A score that the source rule left out is a value that exists, so it has its own count beside
+         `droppedItems.n`, which holds it too. 0 states that the rule looked and left out no score. */
+      /* The ingest nulls the score before a row reaches this block, so it leaves `_scoreReason` behind.
+         A row that still holds a score beside an import field counts too. */
+      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter((r) => !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null))).length;
       row.undatedKept = undatedKept;
       row.orderBasis = undatedKept ? 'arrival' : 'date';
     }
@@ -36265,6 +36281,19 @@ __exports.OxyDex = window.OxyDex;
       // rendered as a genuine reading ("0 · Strained · Prioritize rest") for a file that simply never
       // carried the column. Absence is null; the renderer already prints '—' for null.
       r._hrv = numOrNull(r['HRV Score'] != null && String(r['HRV Score']).trim() !== '' ? r['HRV Score'] : r['HRV']);
+      /* A PULSEDEX ROW IN A WELLTORY LOG (Tern #19940). PulseDex appends its own line to the user's log.
+         Until 2026-12-22 it wrote its score and stress in the vendor's columns, and an old log still holds
+         them. PulseDex alone fills `Recording mode` and
+         `Duration min`, so a value in either one names the writer. The rule reads each row, because one
+         log holds the rows of both. The measured columns stay. */
+      if (r['Recording mode'] || r['Duration min']) {
+        r._upNode = 'PulseDex';
+        r._upReason = 'upstream-emitted-no-validity';
+        if (r._hrv != null) r._scoreReason = HRV_SCORE_REASONS[0];
+        HRV_VENDOR_ONLY.concat('_hrv').forEach((k) => {
+          r[k] = null;
+        });
+      }
       r._cv = numOrNull(r['CV']);
       if (isFinite(r._tMs)) {
         rows.push(r);
@@ -36370,11 +36399,16 @@ __exports.OxyDex = window.OxyDex;
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
   const HRV_PNN50_REASONS = ['epoch-pnn50-beside-whole-record-rmssd'];
+  /* PRE-STATED AND CLOSED. The source rule left out a score that the row or the export HELD, because
+     nothing shows that the vendor gave it. The three refusal sites (the parser, the restore and the
+     envelope import) write this reason where they null the score, and `hrvdex-cross.js` counts it. The
+     null alone cannot be counted: a row that never held a score reads the same (#20370 S1). */
+  const HRV_SCORE_REASONS = ['score-source-not-vendor'];
   /* A row persisted before provenance travelled cannot say whether its upstream annotated anything.
      `'no-upstream-export'` would assert it came from a summary table, which is a claim about a file
      nobody read; this fourth term claims nothing (§∅). */
@@ -36415,7 +36449,7 @@ __exports.OxyDex = window.OxyDex;
   // on the full `_tMs` became a second row, and the baseline counted it twice. The minute key
   // collapses it. `_spanMin` joins the key, so a spot row never hides a whole-night row that shares
   // its minute and its values.
-  function _hrvSig(r) {
+  function _hrvMeasuredSig(r) {
     return [
       Math.floor(r._tMs / 60000),
       _hrvNum(r._spanMin),
@@ -36426,9 +36460,52 @@ __exports.OxyDex = window.OxyDex;
       _hrvNum(r._pnn50),
       _hrvNum(r._hf),
       _hrvNum(r._lf),
-      _hrvNum(r._vlf),
-      _hrvNum(r._stress)
+      _hrvNum(r._vlf)
     ].join('|');
+  }
+  function _hrvSig(r) {
+    return _hrvMeasuredSig(r) + '|' + _hrvNum(r._stress);
+  }
+  /* Merges `add` into `rows` in place, and skips a row that is already there. A PulseDex row of a
+     Welltory log was once stored as a vendor row, with the PulseDex score and stress. The stress is in
+     the key, so a new import of that log would keep the old row and add its twin. Thus a PulseDex row
+     takes the place of a stored row that names no node and holds the same measured values. */
+  function _hrvMergeRows(rows, add) {
+    const seen = new Set(rows.map(_hrvSig));
+    const out = { added: 0, dup: 0, replaced: 0 };
+    add.forEach((r) => {
+      if (r._upNode === 'PulseDex' && Number.isFinite(r._rmssd)) {
+        const key = _hrvMeasuredSig(r);
+        const at = rows.findIndex((x) => x._upNode == null && _hrvMeasuredSig(x) === key);
+        if (at >= 0) {
+          if (seen.has(_hrvSig(r)) && rows.some((x) => x._upNode != null && _hrvSig(x) === _hrvSig(r))) rows.splice(at, 1);
+          else rows[at] = r;
+          seen.add(_hrvSig(r));
+          out.replaced++;
+          return;
+        }
+      }
+      const sig = _hrvSig(r);
+      if (seen.has(sig)) {
+        out.dup++;
+        return;
+      }
+      seen.add(sig);
+      rows.push(r);
+      out.added++;
+    });
+    return out;
+  }
+  /* WHOSE SCORE IS IT? A row stored before the owner's ruling of 2026-12-23 can hold the readiness score
+     of a node in `_hrv`. Only a vendor row keeps its score. A row stored before provenance travelled
+     names no source, so the vendor's own columns decide. An import never brought one: the first
+     builds wrote 0 in all six, and later builds wrote null. Thus only a value above 0 shows a vendor
+     row. An old file row with no such value loses its score, because nothing shows whose it is. */
+  const HRV_VENDOR_ONLY = ['_stress', '_energy', '_focus', '_sns', '_psns', '_coherence'];
+  function _hrvVendorRow(r) {
+    if (r._upNode != null) return false;
+    if (r._upReason === 'no-upstream-export') return true;
+    return r._upReason === HRV_PROV_UNKNOWN && HRV_VENDOR_ONLY.some((k) => r[k] > 0);
   }
   function _seedFromRow(r) {
     const s = { tMs: r._tMs, offsetMin: r._offsetMin == null ? null : r._offsetMin };
@@ -36474,6 +36551,10 @@ __exports.OxyDex = window.OxyDex;
       r[k] = s[k] == null ? null : s[k];
     });
     if (r._upValidity == null && r._upReason == null) r._upReason = HRV_PROV_UNKNOWN;
+    if (r._hrv != null && !_hrvVendorRow(r)) {
+      r._hrv = null;
+      r._scoreReason = HRV_SCORE_REASONS[0];
+    }
     return r;
   }
   // → { ok:true } · { capped:<kept>, total:<n> } · { failed:true }
@@ -36567,19 +36648,7 @@ __exports.OxyDex = window.OxyDex;
         columnsAcc.columns[k] = held === undefined ? _colRider.columns[k] : held + _colRider.columns[k];
       }
     } else columnsAcc = null;
-    const seen = new Set(allRows.map(_hrvSig));
-    let added = 0,
-      dup = 0;
-    newRows.forEach((r) => {
-      const sig = _hrvSig(r);
-      if (seen.has(sig)) {
-        dup++;
-        return;
-      }
-      seen.add(sig);
-      allRows.push(r);
-      added++;
-    });
+    const { added, dup, replaced } = _hrvMergeRows(allRows, newRows);
     if (!allRows.length) {
       _ui.setStatus('⚠ No valid measurements found in that file.');
       return;
@@ -36597,7 +36666,7 @@ __exports.OxyDex = window.OxyDex;
       // §1.11: the persist outcome is APPENDED, not overwritten. This line used to unconditionally
       // replace whatever persistHRVRows had just painted, so a full/disabled store produced a clean
       // "✅ Added N measurements" and the user believed their history was saved.
-      const note = _persistNote(_persisted);
+      const note = (replaced ? ' ' + replaced + ' stored PulseDex row(s) lost the score that HRVDex does not take from a node.' : '') + _persistNote(_persisted);
       if (opts.restored) {
         _ui.setStatus('↻ Restored ' + allRows.length + ' measurements from your last session (' + span + '). Import more — they accumulate.' + note);
       } else {
@@ -36783,7 +36852,11 @@ __exports.OxyDex = window.OxyDex;
       _sns: null,
       _psns: null,
       _coherence: null,
-      _hrv: n(env.personalization && env.personalization.ansReadinessScore),
+      /* The owner removed the readiness score of the nodes (2026-12-23). An old export still holds
+         `personalization.ansReadinessScore`, on a scale that is not the vendor's, so no key of an
+         envelope reaches `_hrv`. The reason states that the export held one. */
+      _hrv: null,
+      _scoreReason: /** @type {string | null} */ (n((env.personalization || {}).ansReadinessScore) == null ? null : HRV_SCORE_REASONS[0]),
       _cv: n(tm.cv),
       /* Beside the values, never inside them: `null` means the numbers stand. A row refused here
          carries the reason through storage (HRV_PROV_FIELDS) and onto the export, so a consumer
@@ -37846,7 +37919,7 @@ __exports.OxyDex = window.OxyDex;
       // SELF-INGEST enrich (D2 path b, 2026-07-04): the per-measurement table — the whole HRVDex clinical
       // value — now travels so a reloaded export renders the HRV dashboard. Transparent fields stay null when
       // absent; SD1/SD2 derived from rMSSD/SDNN (same formula as computeDerived); vendor black-box composites
-      // ride under composites.meta{derived,tier:'heuristic'} ONLY when present (>0) — NO tier upgrade on reload.
+      // ride under composites.meta{derived,tier:'experimental'} ONLY when present (>0) — NO tier upgrade on reload.
       measurements: dated.map(function (r) {
         /* ∅ HI-2 (Tern batch 184 F2): ONE ANSWER ON BOTH SURFACES. A 0 ms rMSSD or SDNN is a legal
            reading (report 194), and the row derives SD1 and SD2 from it. The export required a
@@ -37900,7 +37973,8 @@ __exports.OxyDex = window.OxyDex;
         if (r._coherence > 0) comp.coherence = r._coherence;
         if (r._hrv > 0) comp.hrvScore = r._hrv;
         if (Object.keys(comp).length) {
-          comp.meta = { derived: true, tier: 'heuristic' };
+          // The tier that `hrvdex-registry.js` gives the vendor scores; the suite holds the two equal.
+          comp.meta = { derived: true, tier: 'experimental' };
           m.composites = comp;
         }
         return m;
@@ -38065,6 +38139,7 @@ __exports.OxyDex = window.OxyDex;
     commitRows,
     _hrvRefreshChrome,
     _envToSeed,
+    _hrvMergeRows,
     ingestGangliorJSON,
     computeDerived,
     mean,
@@ -40782,6 +40857,9 @@ __exports.HRVDex = window.HRVDex;
   }
 
   // Beat times (seconds): real wall-clock if present, else cumulative RR.
+  // A stamp span under this share of the beat sum measures no envelope (see `spanReason`).
+  const PD_SPAN_MIN_SHARE = 0.5;
+
   function beatTimes(a, tsEpoch) {
     const t = new Array(a.length);
     if (tsEpoch && tsEpoch.length === a.length && isFinite(tsEpoch[0])) {
@@ -41472,7 +41550,7 @@ __exports.HRVDex = window.HRVDex;
        is resolved by LABELLING rather than by deletion: `durationBasis` states which of the two a given
        `durationMin` is, and `spanMin`/`recordedMin` publish them separately and unambiguously. */
     const times = beatTimes(a, f.tsMs);
-    const durSec = times[N - 1] || (N * mean(a)) / 1000;
+    let durSec = times[N - 1] || (N * mean(a)) / 1000;
     /* §∅ PU-2 — TWO DIFFERENT QUESTIONS, WHICH ONE TEST USED TO ANSWER FOR BOTH.
        `timedAxis` CLAIMS that the beats sit on a clock, and it tested the first stamp and the last.
        An absent stamp anywhere between them passed, so the claim outran the evidence.
@@ -41493,7 +41571,17 @@ __exports.HRVDex = window.HRVDex;
     let rrSumSec = 0;
     for (let i = 0; i < N; i++) rrSumSec += a[i] / 1000;
     // ENVELOPE — wall span. Unknowable without timestamps, so null, never estimated from the beats.
-    const spanSec = _axisEnds ? (f.tsMs[N - 1] - f.tsMs[0]) / 1000 : null;
+    /* A stamp axis holds each beat, so its span is at least the sum of the beats, less a drift of
+       parts per million. A gap makes the span longer, never shorter. A span under half of the beat
+       sum thus measures no envelope: a column that holds one time and moves its last stamp by 1 ms
+       gave `durMin` 0 with a coverage of 100 % and no reason. That record now reads as the column
+       with one constant time does: the length is the beat sum, the envelope and the coverage are
+       null, and `spanReason` names the cause (residue
+       2026-12-23-a-stamp-column-that-moves-1-ms-gives-a-pulsedex-record-of-0-min). */
+    const _stampSpan = _axisEnds ? (f.tsMs[N - 1] - f.tsMs[0]) / 1000 : null;
+    const spanReason = _stampSpan != null && !(_stampSpan >= PD_SPAN_MIN_SHARE * rrSumSec) ? 'stamp-span-under-beat-sum' : null;
+    const spanSec = spanReason ? null : _stampSpan;
+    if (spanReason) durSec = rrSumSec;
     // COVERAGE — data over envelope. Needs BOTH, so it is null exactly when the envelope is.
     const coverage = spanSec != null && spanSec > 0 ? +Math.min(100, (rrSumSec / spanSec) * 100).toFixed(1) : null;
 
@@ -41759,7 +41847,8 @@ __exports.HRVDex = window.HRVDex;
       // The two, named apart (FOLLOWUPS-II §1). `durationBasis` says which one `durMin` equals.
       spanMin: spanSec != null ? +(spanSec / 60).toFixed(1) : null,
       recordedMin: +(rrSumSec / 60).toFixed(1),
-      durationBasis: _axisEnds ? 'envelope' : 'beat-sum',
+      durationBasis: _axisEnds && !spanReason ? 'envelope' : 'beat-sum',
+      spanReason,
       coverage,
       /* PZ-1 (257 F1) — `coverage` and `recordedMin` sum the CLEAN intervals, so a corrected beat
          counts as measured time. The value stays; the basis and the corrected seconds travel beside
@@ -42124,6 +42213,7 @@ __exports.HRVDex = window.HRVDex;
         spanMin: r.spanMin ?? null,
         recordedMin: r.recordedMin ?? null,
         durationBasis: r.durationBasis ?? null,
+        spanReason: r.spanReason ?? null,
         mode: r.mode,
         modeLabel: r.modeLabel,
         longRecording: r.longRec,
@@ -60977,7 +61067,9 @@ __exports.PpgDex = window.PpgDex;
       // null, not 0, when no rail qualified: an unmeasured record is not an unsaturated one (§∅)
       samples: rails.absent ? null : railSamples
     };
-    return { sqi, rr, terms, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
+    /* `matchB[k]` is 1 where the second detector found beat k too. `terms` holds only its mean, and
+       the heart-rate line needs the mark of each beat (C5, see `detectCVHR`). */
+    return { sqi, rr, terms, matchB, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -61324,6 +61416,9 @@ __exports.PpgDex = window.PpgDex;
       nn,
       tt,
       corrected,
+      /* nn-aligned: 1 where the quality of beat k or the range of interval k was the reason to refuse
+         it, not its distance from the local median. */
+      rangeBad: _rb,
       /* nn-aligned: 1 where interval k straddles a >GAP_S dropout, i.e. real time passed with no
          signal between beat k-1 and beat k. Such an interval is a true elapsed time and NOT a
          beat-to-beat measurement, so every successive-difference statistic must skip the pair.
@@ -62914,7 +63009,25 @@ __exports.PpgDex = window.PpgDex;
      exported series, events landing on them are not counted, and `coveredSec` is published.
      `spansGap` is OPTIONAL and LAST so every existing caller keeps working (§🧪); without it the
      mask is all-covered and behaviour is exactly as before. */
-  function detectCVHR(nn, tt, activeSec, spansGap) {
+  /* §∅ C5 — A LINE OF REPLACEMENTS IS NOT A MEASURED RATE (Tern #21773). `buildNN` replaces a bad
+     interval with the local median. That is correct for the interval statistics, but in noise the
+     heart-rate line then drew a rate that no beat supported. A second of `hrSeries` is `null`, with
+     the reason `untrusted-beats`, when BOTH hold over the five seconds that its mean reads:
+       A · a corrected interval supplies more than half of those seconds;
+       B · at least one beat or interval there has no trust (`noTrust`).
+     A alone would delete a real irregular rhythm, whose beats are clean and still corrected. Over
+     half is the arithmetic: the mean then holds more replacements than measurements.
+     A second that is HELD across beats that the confidence filter removed meets both: no interval
+     supplies it, and the filter removed those beats for lack of trust. In strong noise that is the
+     usual case, because the filter leaves no beat there and the line repeated the last value.
+     `marks` holds arrays aligned with `nn` (the kept beats). `removed[k]` speaks for the stretch
+     BEFORE beat k, so it is read at the next beat. `dropouts` holds `[from, to]` spans in seconds. `marks` is OPTIONAL and LAST:
+     without it `hrSeries` is as before. The band-pass keeps the held values, so events and index do
+     not move. */
+  /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
+      @param {{ corrected: ArrayLike<number>, noTrust: ArrayLike<number>,
+      dropouts?: number[][], removed?: ArrayLike<number> } | null} [marks] */
+  function detectCVHR(nn, tt, activeSec, spansGap, marks) {
     const N = nn.length;
     /* REFUSE (§2.6). `index: 0` IS the exported `cvhrIndex`, and 0 reads as "we looked for cyclic
        variation and there was none" — a clinically meaningful negative — when the truth is that
@@ -62949,10 +63062,12 @@ __exports.PpgDex = window.PpgDex;
        count — which is the same shape buildNN chose for `spansGap` ("neither fill it better nor
        drop it; the raw value is the honest one — mark it"). */
     const covered = new Uint8Array(M);
+    const servedBy = new Int32Array(M); // the interval that `hr[s]` reads
     let j = 0;
     for (let s = 0; s < M; s++) {
       while (j < N - 1 && tt[j + 1] < s) j++;
       const k = Math.min(j, N - 1);
+      servedBy[s] = k;
       hr[s] = 60000 / nn[k];
       /* `spansGap` is nn-ALIGNED and marks the interval ENDING at beat k (buildNN:
          `if (times[k] - times[k-1] > GAP_S) spansGap[k] = 1`). Second `s` sits between beats j and
@@ -63148,7 +63263,40 @@ __exports.PpgDex = window.PpgDex;
        mix held and measured samples. Nulling those too would widen every gap by 4 s on the display;
        the boundary contamination is bounded and named instead. */
     const hrOut = new Array(M);
-    for (let s = 0; s < M; s++) hrOut[s] = covered[s] ? sm[s] : null;
+    /** @param {ArrayLike<number> | undefined} mask @param {number} s */
+    const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
+    /* C6 — THE START HAS NO BEAT BEFORE IT. A second up to the first kept beat reads the interval of
+       that beat. Where the filter removed each beat before it, that value is not a measurement. */
+    /** @param {number} s */
+    const unledStart = (s) => !!(marks && marks.removed && marks.removed[0] && s <= tt[0]);
+    /** @param {number} s */
+    const untrusted = (s) => {
+      if (!marks) return false;
+      if (unledStart(s)) return true;
+      const a = Math.max(0, s - 2),
+        b = Math.min(M - 1, s + 2);
+      let replaced = 0;
+      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
+      if (replaced * 2 <= b - a + 1) return false;
+      for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
+      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) return true;
+      return false;
+    };
+    /* Why each second is absent: spans for a reader of the series, counts for the two cards. A
+       dropout keeps its own cause where both apply. */
+    /** @type {{ from: number, to: number, reason: string }[]} */
+    const hrAbsent = [];
+    const hrAbsentSec = { dropout: 0, 'untrusted-beats': 0 };
+    for (let s = 0; s < M; s++) {
+      const lost = marks && marks.dropouts ? marks.dropouts.some((d) => s > d[0] && s <= d[1]) : !covered[s];
+      const why = lost ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
+      hrOut[s] = why ? null : sm[s];
+      if (!why) continue;
+      hrAbsentSec[why]++;
+      const last = hrAbsent[hrAbsent.length - 1];
+      if (last && last.reason === why && last.to === s - 1) last.to = s;
+      else hrAbsent.push({ from: s, to: s, reason: why });
+    }
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
        own tsc pin: an OPTIONAL property on this return blocks TypeScript's subtype reduction, so
        every refusal return above becomes a live union member and `.denomSec` stops existing. The
@@ -63162,7 +63310,9 @@ __exports.PpgDex = window.PpgDex;
       denomSec,
       coveredSec,
       excludedSec,
-      reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null
+      reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
+      hrAbsent,
+      hrAbsentSec
     };
   }
 
@@ -64167,7 +64317,7 @@ __exports.PpgDex = window.PpgDex;
       }
     }
     prog(46, 'Per-beat signal-quality scoring…');
-    const { sqi, rr, terms: sqiTerms, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
+    const { sqi, rr, terms: sqiTerms, matchB, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
     const _hrvConf = hrvConfidence(nnRes.analyzablePct, nnRes.correctionRate);
@@ -64230,7 +64380,16 @@ __exports.PpgDex = window.PpgDex;
          reassuring value in that range. The per-beat terms keep the number; this mask is how the
          interval statistics refuse it, and it stays OUT of `nnSpansGap` so the dropout census
          (`nSpansGap`) keeps counting dropouts alone. */
-      nnNoInt = [];
+      nnNoInt = [],
+      /* C5, same frame: 1 where the second detector did not find the beat, or `buildNN` marked its
+         interval `rangeBad`. Read with `nnCorr` by the heart-rate line in `detectCVHR`. */
+      nnNoTrust = [],
+      /* Same frame: 1 where the confidence filter removed a beat between this beat and the one before.
+         For the first kept beat: 1 where it removed each beat before it. */
+      nnRemoved = [],
+      /* Each dropout as `[from, to]` in seconds. It comes from the frame BEFORE the filter, because the
+         filter often removes the first beat after a dropout, and the dropout then has no kept beat. */
+      dropoutSpans = [];
     let _lastKept = -1;
     let artifactSec = 0,
       _pSec = null;
@@ -64238,6 +64397,9 @@ __exports.PpgDex = window.PpgDex;
       /* ∅ The base MIRRORS the map's — see the note at the `_t0c` reader below. */
       const secAbs = Math.floor(((rec.t0Ms || 0) + (peaks[i] / fs) * 1000) / 1000);
       const c = _conf.has(secAbs) ? _conf.get(secAbs) : 1;
+      if (i > 0 && nnRes.spansGap && nnRes.spansGap[i]) dropoutSpans.push([nnRes.tt[i - 1], nnRes.tt[i]]);
+      // C6 — no beat for more than `GAP_S` at the start. A span leaves out its `from`, so -1 keeps second 0.
+      if (i === 0 && nnRes.tt[0] > GAP_S) dropoutSpans.push([-1, nnRes.tt[0]]);
       if (c >= 0.5) {
         nn.push(nnRes.nn[i]);
         tt.push(nnRes.tt[i]);
@@ -64252,6 +64414,8 @@ __exports.PpgDex = window.PpgDex;
         nnSpansGap.push(nn.length === 1 ? 0 : (nnRes.spansGap && nnRes.spansGap[i]) || i !== _lastKept + 1 ? 1 : 0);
         // ∅ F1 — only raw beat 0 carries the copied slot; a later first survivor carries a real elapsed time
         nnNoInt.push(i === 0 ? 1 : 0);
+        nnNoTrust.push(!matchB[i] || nnRes.rangeBad[i] ? 1 : 0);
+        nnRemoved.push(i !== _lastKept + 1 ? 1 : 0);
         _lastKept = i;
       } else if (secAbs !== _pSec) {
         artifactSec++;
@@ -64925,7 +65089,7 @@ __exports.PpgDex = window.PpgDex;
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
     /* §∅ — `nnRes.spansGap` was already on hand here and simply not passed; `epochEngine` takes
        the same mask a thousand lines up. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap);
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
@@ -65438,6 +65602,8 @@ __exports.PpgDex = window.PpgDex;
         hrSeries: cvhr.hrSeries,
         resSeries: cvhr.resSeries,
         denomSec: cvhr.denomSec,
+        // absent on a refusal: that series is empty, so it has no second to give a cause for
+        ...(cvhrRaw.hrAbsentSec ? { hrAbsent: cvhrRaw.hrAbsent, hrAbsentSec: cvhrRaw.hrAbsentSec } : {}),
         ...(cvhr.reason ? { reason: cvhr.reason } : {})
       },
       hrvStab,
@@ -65908,21 +66074,27 @@ __exports.PpgDex = window.PpgDex;
     //  error — biasing a VALIDATION toward agreement, the one direction that hides a fault.
     //  PpgDex's `holdOverGaps` does hold, and says exactly why it is allowed to: a hold may shape
     //  a filter tail, but "no REPORTED measurement rests on it". Every number this function
-    //  returns is a reported measurement, so nothing is held — uncovered seconds stay NaN,
-    //  `_rollMedian` skips them, and the `isFinite(d)` pairing guard below drops them.
+    //  returns is a reported measurement, so nothing is held — uncovered seconds stay NaN.
+    //  `_rollMedian` alone does NOT keep them so: it gives an absent second the median of its
+    //  neighbours. `smoothed` below puts the absence back, so a pair is two measured seconds.
     let devMeasuredSec = 0;
     for (let s = 0; s < M; s++) if (isFinite(dev[s])) devMeasuredSec++;
-    // device HR is firmware-smoothed; smooth the ECG instantaneous HR the same way + clip
-    // to a physiological window around the record's own median so artifact false-peaks
-    // (burst-noise spans → spurious 150–180 bpm) don't pollute the comparison.
-    const rawVals = Array.from(ecgHrSeries).filter((h) => h >= 30 && h <= 220);
+    // Smooth both series with one 9 s median. The ECG side also has a limit around the record's own
+    // median, so that false peaks (burst noise → spurious 150–180 bpm) don't pollute the comparison.
+    // The DEVICE side has no such limit: false peaks are an ECG fault, and a limit from the ECG
+    // median hid each device value that disagreed with the ECG by more than 45 bpm (Tern #21737, C2).
+    // It keeps only the range that `rawVals` uses.
+    const RAW_LO = 30,
+      RAW_HI = 220;
+    const rawVals = Array.from(ecgHrSeries).filter((h) => h >= RAW_LO && h <= RAW_HI);
     const hrMed = rawVals.length ? median(rawVals) : 60;
     const lo = Math.max(30, hrMed - 45),
       hi = Math.min(210, hrMed + 45);
-    const ecgC = Float64Array.from(ecgHrSeries, (h) => (h >= lo && h <= hi ? h : NaN));
-    const devC = Float64Array.from(dev, (h) => (h >= lo && h <= hi ? h : NaN));
-    const ecgS = _rollMedian(ecgC, 9),
-      devS = _rollMedian(devC, 9);
+    const within = (x, a, b) => Float64Array.from(x, (h) => (h >= a && h <= b ? h : NaN));
+    /* The median may READ the neighbours, but a second with no value of its own stays absent (C4). */
+    const smoothed = (x) => _rollMedian(x, 9).map((v, s) => (isFinite(x[s]) ? v : NaN));
+    const ecgS = smoothed(within(ecgHrSeries, lo, hi)),
+      devS = smoothed(within(dev, RAW_LO, RAW_HI));
     // EXCLUDE the electrode-settling lead-in from the CORRELATION (not the overlay): the first
     // ~60 s after strap-on is unreliable on BOTH sensors and, moving in opposite directions
     // (ECG-derived rising as the device dips), drags r toward zero. Only on records long enough
@@ -65930,10 +66102,15 @@ __exports.PpgDex = window.PpgDex;
     const lead = M > 300 ? 60 : 0;
     const xs = [],
       ys = [];
+    // Seconds that HAD a value and lost it to the limit of their side, over the compared span.
+    let ecgLostSec = 0,
+      devLostSec = 0;
     for (let s = lead; s < M; s++) {
       const e = ecgS[s],
         d = devS[s];
-      if (isFinite(e) && isFinite(d) && e > 30 && d > 30) {
+      if (Number.isFinite(ecgHrSeries[s]) && !isFinite(e)) ecgLostSec++;
+      if (isFinite(dev[s]) && !isFinite(d)) devLostSec++;
+      if (isFinite(e) && isFinite(d)) {
         xs.push(e);
         ys.push(d);
       }
@@ -65968,7 +66145,18 @@ __exports.PpgDex = window.PpgDex;
     const rMeaningful = xs.length >= 120 && sdE >= 1.5 && sdD >= 1.5;
     const step = Math.max(1, Math.floor(M / 240)),
       overlay = [];
-    for (let s = 0; s < M; s += step) overlay.push({ t: s, ecg: isFinite(ecgS[s]) ? +ecgS[s].toFixed(1) : null, dev: isFinite(devS[s]) ? +devS[s].toFixed(1) : null });
+    /* One point is the MEDIAN of its step window, with the seconds that carry it. It was the one
+       second at the start of the window, so a burst showed or not by where it fell (C1). A window
+       with no value is a gap. */
+    const windowMedian = (x, from) => {
+      const vals = Array.from(x.subarray(from, from + step)).filter((v) => isFinite(v));
+      return { v: vals.length ? +median(vals).toFixed(1) : null, sec: vals.length };
+    };
+    for (let s = 0; s < M; s += step) {
+      const e = windowMedian(ecgS, s),
+        d = windowMedian(devS, s);
+      overlay.push({ t: s, ecg: e.v, ecgSec: e.sec, dev: d.v, devSec: d.sec });
+    }
     // The compared count means nothing without the count it was drawn FROM (MotionDex publishes
     // the same denominator beside its rate coverage): `n` of `comparableSec` seconds carried a
     // real reading on BOTH sides. No threshold is imposed on `coverage` — a bar not derived from
@@ -65993,6 +66181,11 @@ __exports.PpgDex = window.PpgDex;
       ecgMax: +arrMax(xs).toFixed(0),
       devMin: +arrMin(ys).toFixed(0),
       devMax: +arrMax(ys).toFixed(0),
+      ecgLimit: [+lo.toFixed(0), +hi.toFixed(0)],
+      devLimit: [RAW_LO, RAW_HI],
+      ecgLostSec,
+      devLostSec,
+      overlayStepSec: step,
       overlay
     };
   }
@@ -69677,10 +69870,11 @@ __exports.PpgDex = window.PpgDex;
          takes (it rebuilds `gaps` by hand and carries no ms column), i.e. the exact shape this whole
          brief is about — so it has to be the correct one, not the convenient one.
 
-         The merge writes `idx` as the LAST sample BEFORE the join while the parser writes the FIRST
-         sample AFTER the dropout. That is a one-sample disagreement — 7.7 ms at 130 Hz — against
-         segments measured in hours, so it is left alone rather than papered over with a heuristic
-         that would have to guess which producer it is reading. */
+         Both producers write `idx` as the FIRST sample AFTER the silence, and both write `ms` as the
+         time from one sample to the next, so a gap holds one normal step. The data before the gap
+         already counts that step (`dataMs` is n steps for n samples). The walk takes it off each gap,
+         as the beat clock in `analyze` does. Without that, each segment after a gap starts one step
+         late for each gap before it: 461 ms after 60 joins at 130 Hz. */
       var sorted = gaps
         .filter(function (x) {
           return x && x.idx != null && isFinite(x.idx) && x.ms != null && isFinite(x.ms) && x.ms > 0;
@@ -69688,13 +69882,14 @@ __exports.PpgDex = window.PpgDex;
         .sort(function (a, b) {
           return a.idx - b.idx;
         });
-      var wall = 0,
+      var stepMs = 1000 / fs,
+        wall = 0,
         prevIdx = 0;
       for (var j = 0; j < sorted.length; j++) {
         var gi = Math.max(prevIdx, Math.min(nSamp, sorted[j].idx));
         var dataMs = ((gi - prevIdx) / fs) * 1000;
         if (dataMs > 0) segs.push([t0 + wall, t0 + wall + dataMs]);
-        wall += dataMs + sorted[j].ms;
+        wall += dataMs + Math.max(0, sorted[j].ms - stepMs);
         prevIdx = gi;
       }
       var tailMs = ((nSamp - prevIdx) / fs) * 1000;
