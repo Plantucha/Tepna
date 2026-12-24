@@ -90294,6 +90294,30 @@
       var negSeed = H._bare && H._bare._rowFromSeed ? H._bare._rowFromSeed({ tMs: D0, offsetMin: null, _sdnn: -90, _rmssd: -45, _hrv: -5 }) : null;
       T.eq('a stored row meets the same rule', negSeed && [negSeed._sdnn, negSeed._rmssd, negSeed._hrv], [null, null, null]);
 
+      /* The same rule for the two shares and the range: pNN50, MxDMn and AMo50. */
+      var shHead = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,MxDMn,pNN50,AMo50,Mode';
+      var shares = function (r) {
+        return r && [r._mxdmn, r._pnn50, r._amo50];
+      };
+      var negSh = H.parseRows(shHead + '\n2026-06-04,07:00:00,60,1000,62,45,-0.3,-20,-40,1\n');
+      H.derive(negSh);
+      T.eq('a negative MxDMn, pNN50 and AMo50 are absent from a table', shares(negSh[0]), [null, null, null]);
+      T.ok('…so the row gives no count of NN50 and no Stress Index', !Number.isFinite(negSh[0].d_nn50) && !Number.isFinite(negSh[0].d_si), negSh[0].d_nn50 + ' / ' + negSh[0].d_si);
+      T.eq('…and the other readings of the row stay', [negSh[0]._sdnn, negSh[0]._rmssd, negSh[0]._mode], [62, 45, 1]);
+      T.eq('CONTROL · a 0 of each stays 0', shares(H.parseRows(shHead + '\n2026-06-04,07:00:00,60,1000,62,45,0,0,0,1\n')[0]), [0, 0, 0]);
+      var viaTime = function (time) {
+        return H.rowFromNodeExport({
+          schema: { name: 'ganglior.node-export', node: 'ECGDex' },
+          recording: { startEpochMs: Date.UTC(2026, 5, 14, 22, 0, 0), longRecording: false },
+          hrv: { time: time, frequency: {} }
+        });
+      };
+      T.eq('…absent from a node export too', shares(viaTime({ hr: 60, meanRR: 1000, sdnn: 62, rmssd: 45, mxDMn: -0.3, pnn50: -20, amo50: -40 })), [null, null, null]);
+      T.eq('CONTROL · a positive export keeps the three', shares(viaTime({ hr: 60, meanRR: 1000, sdnn: 62, rmssd: 45, mxDMn: 0.3, pnn50: 20, amo50: 40 })), [0.3, 20, 40]);
+      if (H._bare && H._bare._rowFromSeed) {
+        T.eq('…and absent from a stored row', shares(H._bare._rowFromSeed({ tMs: D0, offsetMin: null, _mxdmn: -0.3, _pnn50: -20, _amo50: -40 })), [null, null, null]);
+      }
+
       /* 6 · S2 — a partial stage block */
       function viaStage(stage) {
         return H.rowFromNodeExport({

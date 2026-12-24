@@ -250,7 +250,8 @@
   /* ∅ JAY-HRV-2 — A NEGATIVE SDNN, rMSSD OR SCORE IS NOT A READING. A dispersion is a root of squares
      and the vendor score starts at 0, so nothing below 0 can be measured. A row of −45 printed an
      SD1/SD2 of −0.258 and a VEI of −0.74. A `0` stays: a dispersion of 0 ms is reachable, and the
-     render decides what it prints. */
+     render decides what it prints. pNN50, MxDMn and AMo50 are two shares and a range, so they read
+     through the same rule: a pNN50 of −20 gave a d_nn50 of −60 at 60 bpm. */
   function notNegativeOrNull(v) {
     return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
   }
@@ -433,9 +434,9 @@
       r._meanRR = intervalOrNull(numOrNull(r['Mean RR'])); // §∅ — see intervalOrNull: 0 ms is absence
       r._sdnn = notNegativeOrNull(numOrNull(r['SDNN'])); // §∅ — see notNegativeOrNull
       r._rmssd = notNegativeOrNull(numOrNull(r['rMSSD']));
-      r._mxdmn = numOrNull(r['MxDMn']);
-      r._pnn50 = numOrNull(r['pNN50']);
-      r._amo50 = numOrNull(r['AMo50']);
+      r._mxdmn = notNegativeOrNull(numOrNull(r['MxDMn']));
+      r._pnn50 = notNegativeOrNull(numOrNull(r['pNN50']));
+      r._amo50 = notNegativeOrNull(numOrNull(r['AMo50']));
       r._mode = numOrNull(r['Mode'] || r['Mode RR']);
       r._totalPow = numOrNull(r['Total power'] || r['Total Power']);
       r._hf = numOrNull(r['HF']);
@@ -730,6 +731,9 @@
     r._sdnn = notNegativeOrNull(r._sdnn);
     r._rmssd = notNegativeOrNull(r._rmssd);
     r._hrv = notNegativeOrNull(r._hrv);
+    r._mxdmn = notNegativeOrNull(r._mxdmn);
+    r._pnn50 = notNegativeOrNull(r._pnn50);
+    r._amo50 = notNegativeOrNull(r._amo50);
     HRV_PROV_FIELDS.forEach((k) => {
       r[k] = s[k] == null ? null : s[k];
     });
@@ -1008,7 +1012,7 @@
        states a short record (`recording.longRecording === false`), where its display values ARE
        whole-record. An unstated length is not a short record. */
     const usesWholeRmssd = tm.wholeRecordRMSSD != null;
-    const upPnn50 = n(tm.pnn50);
+    const upPnn50 = notNegativeOrNull(n(tm.pnn50));
     const pnn50Mixed = upPnn50 != null && usesWholeRmssd && rec.longRecording !== false;
     /* ∅ — THE ARTEFACT SHARE TRAVELS AS AN ANNOTATION (B2). `quality.analyzablePct` is the share of
        the record the upstream's artefact gate kept. Reduced coverage annotates (owner ruling
@@ -1027,9 +1031,9 @@
       _meanRR: intervalOrNull(n(tm.meanRR)), // §∅ — see intervalOrNull: an upstream 0 ms is absence
       _sdnn: sdnn,
       _rmssd: rmssd,
-      _mxdmn: n(tm.mxDMn),
+      _mxdmn: notNegativeOrNull(n(tm.mxDMn)),
       _pnn50: pnn50Mixed ? null : upPnn50,
-      _amo50: n(tm.amo50),
+      _amo50: notNegativeOrNull(n(tm.amo50)),
       _mode: n(tm.mode),
       _totalPow: n(fq.totalPower),
       _hf: n(fq.hf),
