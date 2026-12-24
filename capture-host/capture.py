@@ -1741,8 +1741,8 @@ def defense_warnings(
     # #23325): both recording radios are Zephyr boards of class ef:02:01, and tepna-btreset.sh took e0:01:01 only.
     if reset_refusal:
         out.append(
-            f"the last recovery rung CANNOT RESET the radio in use: {reset_refusal}. When this radio stops "
-            "answering, nothing on this box can bring it back until somebody unplugs it."
+            f"the last recovery rung CANNOT RESET the radio in use: {reset_refusal}. "
+            "This step cannot reset the radio when it stops answering."
         )
     # §P1.4 item (c) — the archive destination. A box that never offloads holds the ONLY copy of every
     # night, and that failure is silent by construction: capture keeps working perfectly.
