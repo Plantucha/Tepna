@@ -1390,12 +1390,13 @@ def cpap_escalation_gate(cfg: dict, cpap_mac: "str | None", status_devices: dict
     CONFIGURATION — it exists for the day that stops being true, which is exactly when a global
     predicate would take the wearables down with it.
 
-    ⚠️ THE RUNGS ABOVE ARE btusb-SHAPED, AND THAT IS THIS LADDER'S WHOLE REACH. Soft power off/on,
-    `hciconfig reset`, `_usb_rebind` and a VBUS cut all act on a USB Bluetooth device bound to btusb.
-    A Zephyr board on cdc_acm is not one: it carries HCI over a tty, so `hciconfig <hci> reset`
-    answering `Can't init device: Connection timed out (110)` there is a HUNG TRANSPORT, not a rung
-    that merely failed. Such a board is recovered by its own systemd unit, not from here — the daemon
-    does not carry hardware-class knowledge, and a cdc_acm branch here would only defer that.
+    ⚠️ THE SOFT RUNGS ARE btusb-SHAPED. Soft power off/on and `hciconfig reset` act on a USB Bluetooth
+    device bound to btusb. A Zephyr board on cdc_acm is not one: it carries HCI over a tty, so
+    `hciconfig <hci> reset` answering `Can't init device: Connection timed out (110)` there is a HUNG
+    TRANSPORT, not a rung that merely failed. `_usb_rebind` works one level lower: it takes the whole USB
+    device from the kernel and gives it back, so the board gets a new tty. The daemon then does nothing
+    more. `tepna-btattach@<serial>` stops with the old tty, and the udev rule of the new one starts it.
+    NOBODY HAS MEASURED THAT ATTACH AFTER A REBIND (2026-12-24, board #23333).
     Measured on vigil 2026-09-11: the pinned adapter resolved to hci0, hci0 was a Zephyr board, and
     760 `0x200c tx timeout` followed — so the reset logged at 19:43 could not have worked. The earlier
     "RTL8761B-class" wording named the UB500 unplugged 2026-09-07 20:08:27 (`usb 1-2` disconnect; zero
@@ -1649,6 +1650,7 @@ def defense_warnings(
     archive_enabled=_UNCHECKED,
     usb_path_present: "bool | None" = None,
     usb_bus_ports=(),
+    reset_refusal: "str | None" = None,
     archive_dest_ready: "bool | None" = None,
     helper_warnings=(),
     trusted_sensors=(),
@@ -1711,9 +1713,8 @@ def defense_warnings(
     # The two checks above cover UNSET and INCAPABLE. Neither looks at whether the configured bus-port
     # EXISTS, and this is the variant that was live: measured on vigil 2026-09-16, `usb_path: 1-2` with
     # `/sys/bus/usb/devices/1-2` absent, while the four Bluetooth radios sat at 1-3, 1-4, 1-5 and 1-9.
-    # So the last rung was armed against nothing and could not have fired for ANY of them — which is the
-    # unresolved half of residue `2026-09-11-dead-adapter-goes-unnoticed`, where a radio wedged for 15
-    # minutes and no reset was attempted.
+    # The key named the rung's target in those days. Since `adapter_usb_id` the target comes from the watched
+    # radio, so a stale value stops nothing. It is still a wrong statement in the config, and it is named.
     #
     # It is the same defect the check above was added for, one cause further along: that comment already
     # says "a configured-but-inoperable rung is worse than a disabled one: it reads as armed", and a
@@ -1726,8 +1727,8 @@ def defense_warnings(
     if usb_path is not _UNCHECKED and usb_path and usb_path_present is False:
         have = ", ".join(sorted(str(b) for b in usb_bus_ports if b))
         out.append(
-            f"watchdog.usb_path is set to {usb_path} but NO SUCH USB DEVICE is on the bus, so the last "
-            "recovery rung is armed against nothing and cannot fire for any radio. "
+            f"watchdog.usb_path is set to {usb_path} but NO SUCH USB DEVICE is on the bus. The value only "
+            "arms the last recovery rung: the daemon takes the port from the radio that it watches. "
             + (
                 f"The Bluetooth radios on this box are at: {have}. "
                 if have
@@ -1735,6 +1736,13 @@ def defense_warnings(
             )
             + "A bus-port changes when a dongle is moved to another socket "
             "(VIGIL-OVERNIGHT-FINDINGS §P1.3)."
+        )
+    # FOURTH VARIANT — set, capable, and the helper REFUSES the radio in use. Measured on vigil 2026-12-24 (board
+    # #23325): both recording radios are Zephyr boards of class ef:02:01, and tepna-btreset.sh took e0:01:01 only.
+    if reset_refusal:
+        out.append(
+            f"the last recovery rung CANNOT RESET the radio in use: {reset_refusal}. When this radio stops "
+            "answering, nothing on this box can bring it back until somebody unplugs it."
         )
     # §P1.4 item (c) — the archive destination. A box that never offloads holds the ONLY copy of every
     # night, and that failure is silent by construction: capture keeps working perfectly.
@@ -1910,6 +1918,7 @@ async def startup_defense_check(hci: "str | None", cfg: "dict | None" = None) ->
         kw["usb_path"] = wcfg.get("usb_path")
         if kw["usb_path"]:
             kw["usb_path_present"], kw["usb_bus_ports"] = usb_rung_probe(str(kw["usb_path"]))
+            kw["reset_refusal"] = await usb_reset_refusal(hci) if hci else None
         kw["archive_enabled"] = bool(acfg.get("enabled")) and bool(acfg.get("dest") or acfg.get("target"))
         dest = acfg.get("dest")
         if kw["archive_enabled"] and dest:
@@ -9536,6 +9545,26 @@ def usb_rebind_available() -> "tuple[bool, str]":
         "no write access to %s and tepna-btreset.sh is not installed — run "
         "deploy/enable-clock-control.sh once" % _USB_DRIVER_DIR
     )
+
+
+async def usb_reset_refusal(hci: str) -> "str | None":
+    """Why the last recovery rung would refuse the radio `hci`, or None when it accepts it.
+
+    IT ASKS `tepna-btreset.sh --check` AND HOLDS NO RULE OF ITS OWN. The helper that resets the radio answers,
+    in the copy that is installed, so this cannot say "accepted" about a radio that the helper refuses. The
+    check writes nothing and needs no `sudo`. None also when a direct write works, because then no helper
+    runs, and when no helper is installed, because `usb_rebind_available` names that."""
+    port = adapter_usb_id(hci)
+    if not port:
+        return f"no USB port can be found for {hci}"
+    if os.access(os.path.join(_USB_DRIVER_DIR, "unbind"), os.W_OK) or not usb_rebind_available()[0]:
+        return None
+    rc, out = await _run_helper(helper_path.resolve("tepna-btreset.sh"), "--check", port, timeout=10)
+    if rc == 0:
+        return None
+    if "bad usb bus-port" in out:  # a copy from before `--check` reads the flag as the port
+        return "the installed tepna-btreset.sh is older than this daemon and cannot say if it accepts the radio"
+    return out.strip()[:300] or f"tepna-btreset.sh --check {port} ended with {rc} and no text"
 
 
 async def _usb_rebind(dev_id: str) -> bool:
