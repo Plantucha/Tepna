@@ -334,7 +334,8 @@
     'Coherence',
     'HRV Score',
     'HRV',
-    'CV'
+    'CV',
+    'Synthetic'
   ];
   /* A HEADER IS READ WITHOUT REGARD TO CASE. The reader found a column by its exact spelling, so a
      file with the header `RMSSD` lost the column and every rMSSD in it read as absent. An exact
@@ -478,6 +479,8 @@
         });
       }
       r._cv = numOrNull(r['CV']);
+      // A generated row says so itself. A file with no such column does not state the opposite: null.
+      r._synthetic = /^true$/i.test(String(r['Synthetic'] || '').trim()) ? true : null;
       if (isFinite(r._tMs)) {
         rows.push(r);
       } else {
@@ -582,7 +585,7 @@
      That is the right filter for a metric, and it silently deletes a string or an object. The
      upstream validity block and the node name that owns it are neither, so they need their own copy
      or persistence drops exactly the annotation the row travels to carry. */
-  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason'];
+  const HRV_PROV_FIELDS = ['_upNode', '_upValidity', '_upReason', '_valueReason', '_pnn50Reason', '_analyzablePct', '_spanReason', '_scoreReason', '_synthetic'];
   /* PRE-STATED AND CLOSED. One fact refuses a transcribed pNN50 on its own: the row holds the
      upstream's WHOLE-RECORD rMSSD, and the only pNN50 the upstream offers is the median of its
      5-minute epochs. `null` means the pNN50 stands, or that the upstream offered none. */
@@ -2215,6 +2218,7 @@
           pnn50Reason: typeof r._pnn50Reason === 'string' && r._pnn50Reason ? r._pnn50Reason : null,
           analyzablePct: typeof r._analyzablePct === 'number' && isFinite(r._analyzablePct) ? r._analyzablePct : null
         };
+        if (r._synthetic === true) m.synthetic = true; // only a marked row carries the key
         var comp = {};
         if (r._stress > 0) comp.stress = r._stress;
         if (r._energy > 0) comp.energy = r._energy;

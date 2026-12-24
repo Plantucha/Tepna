@@ -795,7 +795,7 @@
       );
       T.ok('A3 · the dropped-file path leaves review mode before it ingests', /_hrvLeaveReviewMode\(\);\s*\n\s*if \(looksJSON && typeof ingestGangliorJSON/.test(src));
       T.ok('A3 · the pasted path leaves it too', /_hrvLeaveReviewMode\(\); \/\/ A3/.test(src));
-      T.ok('A3 · Clear leaves it as well', /_hrvLeaveReviewMode\(\); \/\/ A1\/A2/.test(src));
+      T.ok('A3 · Clear leaves it as well', /_hrvLeaveReviewMode\(\);/.test(slice('clearAll')));
     });
 
     /* ── RC-1 · THE PULSEDEX AND GLUCODEX REVIEW-CARD PRINT RULES (residue
@@ -69827,7 +69827,7 @@
             'a graded column reads bare, or a badge sits under another label'
           );
         }
-        var body = hApp.match(/'<tr><td>' \+ _hrvD\(m\.tMs\)[\s\S]{0,400}?<\/tr>'/);
+        var body = hApp.match(/'<tr><td>' \+\s*mWhen\(m\)[\s\S]{0,400}?<\/tr>'/);
         T.ok('4 · the review table body row is extractable', !!body, 'the body anchor stopped matching');
         if (body) T.eq('4 · and no disc is repeated per cell', (body[0].match(/_hrvBadge\(|evBadge\(/g) || []).length, 0);
 
@@ -91268,6 +91268,197 @@
       var reg = env.HRV_REGISTRY && (env.HRV_REGISTRY.dfaAlpha1 || (env.HRV_REGISTRY.metrics && env.HRV_REGISTRY.metrics.dfaAlpha1));
       T.eq('the DFA proxy is heuristic, because no formula is published', reg && reg.evidence, 'heuristic');
     });
+
+    group(
+      'HRVDex app — a generated row keeps its mark, and five smaller surfaces (Tern #22957)',
+      'hrvdex-app · hrvdex-dsp · hrvdex-render · synthetic · export · review-mode · known-answer',
+      function (T) {
+        var app = (env.sources || {})['hrvdex-app.js'] || '';
+        var ren = (env.sources || {})['hrvdex-render.js'] || '';
+        var B = env.HRVDex && env.HRVDex._bare;
+        if (app.length < 1000 || ren.length < 1000) {
+          T.skip('hrvdex-app.js and hrvdex-render.js readable', 'env.sources entry missing in this lane');
+          return;
+        }
+        if (!B || typeof B._hrvParseSummaryRows !== 'function') {
+          T.ok('the _bare surface carries the row parser', false, 'absent');
+          return;
+        }
+        function slice(src, name) {
+          var i = src.indexOf('\nfunction ' + name + '(');
+          var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+          T.ok('the slice marker is present · ' + name, i >= 0 && j > i);
+          return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
+        }
+        var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,pNN50';
+        var CSV = HEAD + '\n2026-12-01,07:05:09,60,1000,50,42,20\n2026-12-01,21:30:00,64,937,44,35,14\n';
+
+        /* 1 · the mark, from the generator's text to every surface. */
+        var mark = new Function(slice(app, '_hrvMarkSynthetic') + 'return _hrvMarkSynthetic;')();
+        var gen = B._hrvParseSummaryRows(mark(CSV));
+        var real = B._hrvParseSummaryRows(CSV);
+        T.eq('1 · both generated rows parse', gen.length, 2);
+        T.ok('1 · each generated row carries the mark', gen[0]._synthetic === true && gen[1]._synthetic === true);
+        T.eq('1 · the column moves no measured value', gen[0]._rmssd + '/' + gen[1]._pnn50, real[0]._rmssd + '/' + real[1]._pnn50);
+        T.eq('1 · a CRLF text is marked too', B._hrvParseSummaryRows(mark(CSV.replace(/\n/g, '\r\n')))[1]._synthetic, true);
+        T.eq('1 · ∅ a file with no such column is not known, never false', real[0]._synthetic, null);
+        T.ok('1 · the generator button marks its text', /value = _hrvMarkSynthetic\(SYNTH\.renderHRVAll\(r\.tls\)\)/.test(app));
+        var trip = function (r) {
+          return B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r))));
+        };
+        T.eq('1 · the mark survives the browser store', trip(gen[0])._synthetic, true);
+        T.eq('1 · a real row stays not known through the store', trip(real[0])._synthetic, null);
+        var old = JSON.parse(JSON.stringify(B._seedFromRow(real[0])));
+        delete old._synthetic;
+        T.eq('1 · ∅ a row stored before the mark is not known', B._rowFromSeed(old)._synthetic, null);
+        var mixed = [gen[0], real[1]];
+        var ms = B.hrvBuildNodeExport(mixed, {}).measurements;
+        T.eq('1 · the bus names the generated measurement', ms[0].synthetic, true);
+        T.ok('1 · and adds no key to the other', !('synthetic' in ms[1]));
+        var el = {};
+        new Function('document', 'TABLE_COLS', 'evBadge', 'HRV_TABLE_CAP', 'hrvTableCountText', 'pillClass', slice(ren, 'renderTable') + 'return renderTable;')(
+          {
+            getElementById: function (id) {
+              return (el[id] = el[id] || {});
+            }
+          },
+          [
+            {
+              key: '_date',
+              label: 'Date',
+              fmt: function (d) {
+                return d.toISOString().slice(0, 10);
+              }
+            },
+            { key: '_rmssd', label: 'rMSSD' }
+          ],
+          function () {
+            return '';
+          },
+          60,
+          String,
+          String
+        )(mixed);
+        T.eq('1 · the table names the generated row and no other', el.tableBody.innerHTML, '<tr><td>2026-12-01</td><td>35</td></tr><tr><td>2026-12-01 · synthetic</td><td>42</td></tr>');
+
+        /* 1 and 6 · the two view exports. */
+        // The parser runs in another realm in the Node lane, and `instanceof Date` is false across realms.
+        var here = mixed.map(function (r) {
+          return Object.assign({}, r, { _date: new Date(r._tMs) });
+        });
+        function runExport(name) {
+          var got = null;
+          new Function(
+            'rows',
+            'got',
+            'var _hrvExportRefusedInReview = function () { return false; }, _hrvViewRowsOrRefuse = function () { return rows; };' +
+              'var TABLE_COLS = [{ key: "_date", label: "Date" }, { key: "_rmssd", label: "rMSSD" }];' +
+              'var csvDoc = function (a) { return a; }, exportName = String, _calendarSpanDays = Number, _hrvClickAndRevoke = Number;' +
+              'var Blob = function (p) { got(p[0]); }, URL = { createObjectURL: String }, document = { createElement: function () { return {}; } };' +
+              slice(app, '_hrvRowTime') +
+              slice(app, name) +
+              name +
+              '();'
+          )(here, function (v) {
+            got = v;
+          });
+          return got;
+        }
+        var csv = runExport('exportCSV');
+        T.eq('6 · the CSV puts the time and the mark last', csv[0].join(), 'Date,rMSSD,Time,Synthetic');
+        T.eq('6 · two readings of one day differ in time, and one is marked', csv[1].join() + ' | ' + csv[2].join(), '2026-12-01,42,07:05:09,true | 2026-12-01,35,21:30:00,');
+        var jl = JSON.parse(runExport('exportJSONL'));
+        T.eq('6 · the JSONL carries the time', jl[0].time + ' ' + jl[1].time, '07:05:09 21:30:00');
+        T.ok('1 · the JSONL carries the mark, and null for not known', jl[0].synthetic === true && jl[1].synthetic === null);
+        var again = B._hrvParseSummaryRows(HEAD + ',Synthetic\n2026-12-01,07:05:09,60,1000,50,42,20,\n');
+        T.eq('1 · ∅ a blank cell of that column is not known', again[0]._synthetic, null);
+
+        /* 3, 4, 5, 6 · the review card. */
+        var V = new Function(
+          'DexClock',
+          'window',
+          'evBadge',
+          ['_hrvesc', '_hrvD', '_hrvFmtGen', '_hrvBadge', '_hrvEvDisc', 'hrvReviewView'].map(slice.bind(null, app)).join('\n') + '\nreturn {v:hrvReviewView,g:_hrvFmtGen};'
+        )(env.DexClock, {}, undefined);
+        var t0 = Date.UTC(2026, 11, 1, 22, 0, 0);
+        function view(hours, events, meas) {
+          return V.v({ measurements: meas || [], recording: { startEpochMs: t0, firstTMs: t0, lastTMs: t0 + hours * 3600000, spanDays: 1 }, events: events });
+        }
+        function evs(n) {
+          var a = [];
+          for (var i = 0; i < n; i += 1) a.push({ tMs: t0 + i * 1000, t: '22:00:00', impulse: 'hrv_low', conf: 0.7 });
+          return a;
+        }
+        T.ok('3 · 35 events say that 5 more exist', view(1, evs(35)).indexOf('+ 5 more events<') > 0);
+        T.ok('3 · 31 events use the singular', view(1, evs(31)).indexOf('+ 1 more event<') > 0);
+        T.ok('3 · CONTROL · 30 events add no line', view(1, evs(30)).indexOf('more event') < 0);
+        var tOnly = [{ t: '01:15:00', impulse: 'hrv_low', conf: 0.7 }];
+        T.ok('4 · a clock-only event of a one-night record gets the date it sorts by', view(8, tOnly).indexOf('2026-12-02 01:15:00') > 0);
+        T.ok('4 · ∅ in a record of 24 hours or more its day is not known', view(24, tOnly).indexOf('\u2014 01:15:00') > 0);
+        T.ok('4 · an absolute stamp keeps its date in a long record', view(72, [{ tMs: t0 + 48 * 3600000, t: '22:00:00' }]).indexOf('2026-12-03 22:00:00') > 0);
+        T.ok('4 · ∅ a stamp of 0 is no stamp, and prints no 1970', view(72, [{ tMs: 0, t: '22:00:00' }]).indexOf('1970') < 0);
+        T.eq('5 · the milliseconds go and the zone stays', V.g('2026-12-02T08:00:00.123Z'), '2026-12-02 08:00:00 UTC');
+        T.eq('5 · an offset stays', V.g('2026-12-02T08:00:00.123+02:00'), '2026-12-02 08:00:00+02:00');
+        T.eq('5 · CONTROL · a stamp with no fraction is unchanged', V.g('2026-12-02T08:00:00Z'), '2026-12-02 08:00:00 UTC');
+        var two = view(
+          1,
+          [],
+          [
+            { tMs: t0, rmssd: 40, synthetic: true },
+            { tMs: t0 + 1800000, rmssd: 41 }
+          ]
+        );
+        T.ok('6 · two readings of one day show two times, and the mark', two.indexOf('<td>2026-12-01 22:00 · synthetic</td>') > 0 && two.indexOf('<td>2026-12-01 22:30</td>') > 0);
+        T.ok('6 · ∅ a measurement with no stamp shows no time', view(1, [], [{ tMs: null, rmssd: 40 }]).indexOf('<td>\u2014</td><td>40</td>') > 0);
+
+        /* 2 · Clear from review mode, run over the real leave function. */
+        var els = {};
+        ['exportBar', 'mainUI', 'synthChip'].forEach(function (id) {
+          els[id] = {
+            style: { display: id === 'exportBar' ? 'none' : '' },
+            textContent: 'Synthetic',
+            cls: {},
+            classList: {
+              add: function (c) {
+                els[id].cls[c] = true;
+              },
+              remove: function (c) {
+                delete els[id].cls[c];
+              },
+              toggle: function (c, on) {
+                if (on) els[id].cls[c] = true;
+                else delete els[id].cls[c];
+              }
+            }
+          };
+        });
+        var after = new Function(
+          'document',
+          'confirm',
+          'localStorage',
+          'window',
+          'var allRows = [1], _hrvReviewing = true, _hrvBarBeforeReview = { show: true, display: "flex" }, _hrvClearPrintChain = Number;' +
+            slice(app, 'showSynthChip') +
+            slice(app, '_hrvLeaveReviewMode') +
+            slice(app, 'clearAll') +
+            'clearAll(); return { n: allRows.length, reviewing: _hrvReviewing };'
+        )(
+          {
+            getElementById: function (id) {
+              return els[id] || null;
+            }
+          },
+          function () {
+            return true;
+          },
+          { removeItem: function () {} },
+          { scrollTo: function () {} }
+        );
+        T.ok('2 · Clear empties the store and leaves review mode', after.n === 0 && after.reviewing === false);
+        T.ok('2 · and the export bar stays hidden over no data', els.exportBar.style.display === 'none' && !els.exportBar.cls.show, els.exportBar.style.display);
+        T.eq('2 · and the chip names no generated patient', els.synthChip.textContent, '');
+      }
+    );
 
     group('HRVDex day span — every export of one ledger counts the same calendar days (board #19125)', 'hrvdex-dsp · hrvdex-app · export · known-answer', function (T) {
       var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;

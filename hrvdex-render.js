@@ -2074,7 +2074,7 @@ function renderTable(rows) {
         '<tr>' +
         TABLE_COLS.map((c) => {
           const shown = r[c.key];
-          const displayed = c.fmt ? c.fmt(shown) : shown != null ? shown : '—';
+          const displayed = (c.fmt ? c.fmt(shown) : shown != null ? shown : '—') + (c.key === '_date' && r._synthetic === true ? ' · synthetic' : '');
           // JAY-HRV-3 — a column may grade a sibling field (a key) or read its grade from the row (a function). The value prints.
           const raw = typeof c.gradeBy === 'function' ? c.gradeBy(r) : c.gradeBy ? r[c.gradeBy] : shown;
           /* ∅ A NaN IS A `number`, SO THIS GATE LET THE TABLE PAINT EVERY ABSENCE. `typeof raw ===
