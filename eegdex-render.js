@@ -66,7 +66,7 @@
     'no-rem-epoch': 'no epoch was scored REM',
     'under-two-scored-epochs': 'under two scored epochs, so no transition exists',
     'record-began-asleep': 'the first scored epoch is already sleep, so nothing measured how long sleep took to begin',
-    'onset-unobserved': 'REM is the first sleep seen, after epochs that nobody scored, so the true onset is unknown',
+    'onset-unobserved': 'epochs that nobody scored come before the first sleep seen, so the true onset is unknown',
     'unknown-stage-name': 'the stage model gave a name that this page does not know, so no figure is computed',
     'scored-minority-of-record': 'the unscored epochs outnumber the scored ones, so a share over the scored epochs describes the minority of the record'
   };
@@ -584,7 +584,7 @@
       );
     if (!sw) out += row('SWA Decay', '—', 'this summary carries no slow-wave trend');
     else if (sw.decayPctPerPeriod == null) out += row('SWA Decay', '—', sw.reason || 'absent, with no reason given');
-    else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, against the first');
+    else out += row('SWA Decay', num(sw.decayPctPerPeriod, 2) + ' %/period', 'least squares over ' + (sw.population ? sw.population.measured : '—') + ' NREM stretches, ' + swaAgainst(sw));
     return out + '<p class="chart-note">Every number here comes from the staged series, so each one inherits the stager and none of them is a polysomnogram score. A dash carries its own reason.</p>';
   }
 
@@ -1125,6 +1125,20 @@
      fits anything: `swa.fit` carries the slope and the intercept that produced the published
      percentage, so the line a reader sees is the line the number came from. A second fit here would
      be a second calculation of one claim, and the two would part the moment either side changed. */
+  /* The number of a stretch in the night, counted from 0. An export from before D1 numbered its measured list, and one
+     with no number at all takes the place in the list. */
+  function swaNumber(per, i) {
+    var k = per[i].period;
+    return typeof k === 'number' && isFinite(k) ? k : i;
+  }
+  /* What the percentage is a percentage OF. When an earlier stretch is excluded, the start of the line is not a
+     measurement, and the row says so. */
+  function swaAgainst(sw) {
+    var per = sw.periods || [],
+      k = per.length ? swaNumber(per, 0) : 0;
+    return k > 0 ? 'against stretch ' + (k + 1) + ', the first measured one; the line before it is an extrapolation' : 'against the first stretch';
+  }
+
   function swaHtml(summary) {
     var sw = summary && summary.swa;
     if (!sw) return '<p class="eg-empty">This summary carries no slow-wave trend.</p>';
@@ -1133,6 +1147,8 @@
     var P = CH.P,
       H = 170,
       ymx = 0,
+      last = swaNumber(per, per.length - 1),
+      slots = Math.max(last + 1, (sw.population && sw.population.stretches) || 0), // an excluded stretch keeps an empty place
       i,
       v;
     for (i = 0; i < per.length; i++) {
@@ -1140,18 +1156,18 @@
       if (v != null && isFinite(v) && v > ymx) ymx = v;
     }
     if (sw.fit) {
-      v = sw.fit.intercept + sw.fit.slope * (per.length - 1);
+      v = sw.fit.intercept + sw.fit.slope * last;
       if (v > ymx) ymx = v;
       if (sw.fit.intercept > ymx) ymx = sw.fit.intercept;
     }
     if (!(ymx > 0)) return '<p class="eg-empty">Every NREM stretch in this night measured no delta power.</p>';
     var span = CH.W - P.l - P.r,
-      bw = (span / per.length) * 0.62,
+      bw = (span / slots) * 0.62,
       sy = function (y) {
         return H - P.b - (y / ymx) * (H - P.t - P.b);
       },
       cx = function (k) {
-        return P.l + ((k + 0.5) / per.length) * span;
+        return P.l + ((k + 0.5) / slots) * span;
       };
     var body = frameOf(H, ymx >= 1 ? num(ymx, 2) : pow(ymx), '0'),
       bars = '',
@@ -1161,7 +1177,7 @@
       if (v == null || !isFinite(v)) continue;
       bars +=
         '<rect x="' +
-        (cx(i) - bw / 2).toFixed(1) +
+        (cx(swaNumber(per, i)) - bw / 2).toFixed(1) +
         '" y="' +
         sy(v).toFixed(1) +
         '" width="' +
@@ -1171,9 +1187,9 @@
         '" fill="' +
         BAND_COLOR.delta +
         '" opacity=".72" rx="2"><title>' +
-        esc('stretch ' + (i + 1) + ' · epochs ' + per[i].fromEpoch + '–' + per[i].toEpoch + ' · ' + per[i].epochs + ' epochs · delta power ' + pow(v)) +
+        esc('stretch ' + (swaNumber(per, i) + 1) + ' · epochs ' + per[i].fromEpoch + '–' + per[i].toEpoch + ' · ' + per[i].epochs + ' epochs · delta power ' + pow(v)) +
         '</title></rect>';
-      labs += tx(cx(i).toFixed(1), H - 6, String(i + 1), 'middle');
+      labs += tx(cx(swaNumber(per, i)).toFixed(1), H - 6, String(swaNumber(per, i) + 1), 'middle');
     }
     body += bars + labs;
     if (sw.fit) {
@@ -1183,18 +1199,14 @@
         '" y1="' +
         sy(sw.fit.intercept).toFixed(1) +
         '" x2="' +
-        cx(per.length - 1).toFixed(1) +
+        cx(last).toFixed(1) +
         '" y2="' +
-        sy(sw.fit.intercept + sw.fit.slope * (per.length - 1)).toFixed(1) +
+        sy(sw.fit.intercept + sw.fit.slope * last).toFixed(1) +
         '" stroke="#FF6B7A" stroke-width="1.6" stroke-dasharray="5 3"/>';
     }
     var pop = sw.population || {};
     return (
-      row(
-        'SWA Decay',
-        sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period',
-        sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : 'against the first stretch'
-      ) +
+      row('SWA Decay', sw.decayPctPerPeriod == null ? '—' : num(sw.decayPctPerPeriod, 2) + ' %/period', sw.decayPctPerPeriod == null ? sw.reason || 'absent, with no reason given' : swaAgainst(sw)) +
       svg(H, body) +
       /* EGB-1 F4 · the bars are absolute delta power, a measured series. The only disc on this card
          graded the slope, which is the dashed line. Each series now carries its own disc. */
@@ -1213,7 +1225,7 @@
           (pop.stretches == null ? '—' : pop.stretches) +
           ' measured and ' +
           (pop.excluded == null ? '—' : pop.excluded) +
-          ' excluded. '
+          ' excluded. An excluded stretch keeps its number and its empty place. '
       ) +
       (sw.fit
         ? esc(
@@ -1221,11 +1233,11 @@
               pow(sw.fit.slope) +
               ' a stretch from ' +
               pow(sw.fit.intercept) +
-              ' at the first, which is the fit the percentage above reports. '
+              ' at stretch 1, which is the fit the percentage above reports. '
           )
         : esc('No line is drawn, because this summary carries no fit — ' + (sw.reason || 'no reason given') + '. ')) +
       esc(
-        'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch. The x axis counts stretches and not hours.'
+        'A stretch runs from sleep onset, or from the end of a REM period, to the start of the next REM period or the end of the record, and it reads only its light and deep epochs. Wake does not end a stretch, and a span of wake alone between two REM periods is not one. The x axis counts stretches and not hours.'
       ) +
       '</p>'
     );
