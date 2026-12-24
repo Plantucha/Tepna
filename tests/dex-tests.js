@@ -138029,6 +138029,34 @@
           s0 && s0._baevsky ? 'si=' + s0._baevsky.si : 'no si'
         );
         T.ok('Welltory black-box composites tagged provenance.derived:true', fr.provenance && fr.provenance.derived === true);
+        T.ok('a guarded row with no refusal carries no refused field', !!(s0 && s0._baevsky && !('refused' in s0._baevsky)));
+        // A milliseconds Mode with MxDMn 0.7: the unit of MxDMn is not settled, so the row has no index.
+        var frR = SA.runAdapter(wa2, 'ignored', {
+          parseRows: function () {
+            return [{ _tMs: t0, _offsetMin: null, _mode: 800, _mxdmn: 0.7, _amo50: 40, _rmssd: 38, _sdnn: 55, _hr: 58, _stress: 72, _energy: 40 }];
+          },
+          files: ['welltory.csv']
+        });
+        var sR = frR && frR.samples && frR.samples[0],
+          bR = (sR && sR._baevsky) || {},
+          wR = (frR && frR.provenance && frR.provenance.warnings) || [];
+        T.eq(
+          'a milliseconds Mode with MxDMn 0.7 through the adapter gives no index and names the refusal',
+          JSON.stringify([bR.si, bR.mxdmnS, bR.refused, typeof bR.reason]),
+          '[null,null,"mxdmn-unit-unsettled-by-ms-mode","string"]'
+        );
+        T.eq(
+          'the refused row has a warning of its own and is not counted as flagged',
+          JSON.stringify([
+            wR.filter(function (w) {
+              return /1\/1 row\(s\) had MxDMn between 0\.5 and 3/.test(w);
+            }).length,
+            wR.filter(function (w) {
+              return /outside the plausible RR range/.test(w);
+            }).length
+          ]),
+          '[1,0]'
+        );
       }
       // The shared event builder tags the black-box stress_high event derived/heuristic and
       // the measured rMSSD-drop hrv_low — source-mirror (HRVDex's bare globals aren't headless-
