@@ -576,7 +576,7 @@
       }
       row.droppedItems = dropped;
       row.undatedKept = undatedKept;
-      row.orderBasis = undatedKept ? 'arrival' : 'date';
+      row.orderBasis = row.n ? (undatedKept ? 'arrival' : 'date') : null; // no value, so no axis ordered one (#24191 D4)
     }
     return block;
   }
