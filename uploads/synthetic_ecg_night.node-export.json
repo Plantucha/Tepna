@@ -6,7 +6,7 @@
     "node": "ECGDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-22T21:56:03.071Z",
+    "generated": "2026-12-24T15:22:46.395Z",
     "provenance": null,
     "doc": "ECGDex beat-derived events → Ganglior bus. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated."
   },
@@ -1073,6 +1073,7 @@
         "coveredSec": 298.7,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1094,6 +1095,7 @@
         "coveredSec": 299.1,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1115,6 +1117,7 @@
         "coveredSec": 299.7,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1136,6 +1139,7 @@
         "coveredSec": 298.3,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1157,6 +1161,7 @@
         "coveredSec": 298.6,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1178,6 +1183,7 @@
         "coveredSec": 298.6,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1199,6 +1205,7 @@
         "coveredSec": 299.7,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1220,6 +1227,7 @@
         "coveredSec": 298.7,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1241,6 +1249,7 @@
         "coveredSec": 299.1,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1262,6 +1271,7 @@
         "coveredSec": 298.7,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1283,6 +1293,7 @@
         "coveredSec": 299.3,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1304,6 +1315,7 @@
         "coveredSec": 297.8,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1325,6 +1337,7 @@
         "coveredSec": 299.1,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1346,6 +1359,7 @@
         "coveredSec": 299.1,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1367,6 +1381,7 @@
         "coveredSec": 299,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1388,6 +1403,7 @@
         "coveredSec": 299.4,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1409,6 +1425,7 @@
         "coveredSec": 298.3,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1430,6 +1447,7 @@
         "coveredSec": 298.4,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1451,6 +1469,7 @@
         "coveredSec": 299.3,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1472,6 +1491,7 @@
         "coveredSec": 299.3,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1493,6 +1513,7 @@
         "coveredSec": 298.5,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1514,6 +1535,7 @@
         "coveredSec": 299.2,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       },
@@ -1535,6 +1557,7 @@
         "coveredSec": 157.5,
         "shortGapSec": 0,
         "motionIndex": null,
+        "motionVote": null,
         "position": "unknown",
         "positionReason": "no-acc-stream"
       }
