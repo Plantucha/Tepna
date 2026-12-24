@@ -2200,8 +2200,9 @@
         else lostFrames += pendingLost;
         /* ∅ · THE SEAM THE AXIS CANNOT CARRY. A backward host step names no span, so this writes NO
            hole and counts NO loss: nothing was lost, and the axis simply stopped being one axis. The
-           sample offset travels to `analyze`, which refuses the one epoch holding it. */
-        if (gap.backward && clockSeams.length < 64) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
+           sample offset travels to `analyze`, which refuses the one epoch holding it. The list has NO limit
+           (Tern #23727, E1): it is what refuses, and with a limit of 64 the epoch of the 65th step got a stage. */
+        if (gap.backward) clockSeams.push({ firstSample: out.length, reason: 'clock-seam' });
         pendingLost = 0;
         seqBroken = false;
         if (missed) {
