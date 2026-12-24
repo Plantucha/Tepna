@@ -196,15 +196,30 @@ def test_an_unstamped_frame_inside_a_session_is_not_a_stall():
     assert t.stalls == 1, "one interval and one ms past the owed sample"
 
 
-def test_an_unstamped_frame_with_no_usable_span_moves_nothing():
-    t = cc.ContinuityTracker()
-    t.note_start()
-    t.note_frame(T0, 10, 40.0)
-    owed = t._expected_next_ms
-    t.note_frame(None, 10, 0)
-    t.note_frame(None, 10, -40.0)
-    t.note_frame(None, "ten", 40.0)
-    assert t._expected_next_ms == owed
+BAD_SPANS = (("ten", 40.0), (10, 0), (10, -40.0), (10, None))
+
+
+def test_a_frame_with_no_usable_span_after_a_drop_leaves_the_resume_unverified():
+    """The stream lost nothing. The span of one frame is unknown, so the next stamp measures no gap."""
+    for n, iv in BAD_SPANS:
+        t = _resumed()
+        t.note_frame(None, n, iv)
+        t.note_frame(_stamp(_ms(T0), 1400), 10, 40.0)
+        assert (t.status, t.gap_ms, t.stalls) == (C.RESUMED_UNVERIFIED, None, None), (n, iv)
+
+
+def test_a_frame_with_no_usable_span_inside_a_session_is_not_a_stall():
+    for stamp in (None, _stamp(_ms(T0), 400)):
+        for n, iv in BAD_SPANS:
+            t = cc.ContinuityTracker()
+            t.note_start()
+            t.note_frame(T0, 10, 40.0)
+            t.note_frame(stamp, n, iv)
+            before = t.stalls
+            t.note_frame(_stamp(_ms(T0), 1400), 10, 40.0)
+            assert t.stalls == before, "nothing is owed after an unknown span"
+            t.note_frame(_stamp(_ms(T0), 1800), 10, 40.0)
+            assert t.stalls == 0, "the next usable frame starts the comparison again"
 
 
 def test_a_step_BACK_after_a_drop_is_a_seam_and_never_verified_continuous():
@@ -231,18 +246,6 @@ def test_a_step_BACK_inside_a_session_is_a_break_and_not_a_contiguous_zero():
         t.note_frame(_stamp(_ms(T0), offset), 10, 40.0)
         assert t.stalls == breaks, offset
         assert t.status is C.CONTINUOUS
-
-
-def test_unusable_sample_count_or_interval_does_not_move_the_owed_clock():
-    """A frame with a bad `n_samples`/`interval_ms` must not advance the owed sample to a guess."""
-    t = cc.ContinuityTracker()
-    t.note_start()
-    t.note_frame(T0, 10, 40.0)
-    owed = t._expected_next_ms
-    t.note_frame(_stamp(_ms(T0), 400), "ten", 40.0)  # bad n
-    t.note_frame(_stamp(_ms(T0), 800), 10, 0)  # bad interval
-    t.note_frame(_stamp(_ms(T0), 1200), 10, None)
-    assert t._expected_next_ms == owed
 
 
 def test_resume_hint_makes_a_fresh_tracker_start_UNVERIFIED_after_a_daemon_restart():

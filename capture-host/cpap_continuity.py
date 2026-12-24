@@ -135,7 +135,8 @@ class ContinuityTracker:
         """Called per OK frame. The FIRST frame after an armed drop performs the verification; every
         frame advances the owed-sample clock. A frame with no usable stamp moves the owed time by its own
         samples, and the next stamp answers: after a drop the verification waits for that stamp. A frame
-        whose span is unusable leaves the clock untouched rather than moving it to a guess."""
+        whose span is unusable clears the owed time: its samples arrived and nobody knows how many, so a
+        comparison across it would report them as lost."""
         start = parse_device_stamp_ms(start_time)
         try:
             n = int(n_samples)
@@ -163,7 +164,8 @@ class ContinuityTracker:
                 1 if abs(start - self._expected_next_ms) > TOLERANCE_INTERVALS * self._interval_ms else 0
             )
         if iv <= 0:
-            return  # no usable span on this frame; the owed sample stays where it was
+            self._expected_next_ms = None
+            return
         if start is None:
             if self._expected_next_ms is not None:
                 self._expected_next_ms += n * iv
