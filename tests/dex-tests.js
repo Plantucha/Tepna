@@ -87272,6 +87272,42 @@
         T.ok('F2 · the tile prints the count', /30 calendar nights · 1 night dated in the future left out/.test(CR.renderHistory(bad36, NOW)));
         T.ok('F2 · CONTROL · no count when no night left', !/dated in the future/.test(CR.renderHistory(halfNights, NOW)));
       }
+      /* Tern #22507 · the cross-night export leaves out the same nights as the tiles, and counts them. */
+      var expOf = function (days, now) {
+        var l = nights(
+          days.map(function (d) {
+            return [d, 6];
+          })
+        );
+        l.forEach(function (n, i) {
+          n.metrics.residualAHI = days[i] > 1000 ? 90 : 2 + i;
+        });
+        return F.cpapBuildMultiNightExport(l, now);
+      };
+      var ahiOf = function (x) {
+        var a = x.crossNight.metrics.residualAHI;
+        return [a.n, a.central.mean, a.trend.slopePerDay];
+      };
+      var noStamps = function (x) {
+        return JSON.stringify(x, function (k, v) {
+          return k === 'generated' ? undefined : v;
+        });
+      };
+      var e4 = expOf([0, 1, 2, 3], NOW),
+        e36 = expOf([0, 1, 2, 3, 3650], NOW);
+      T.eq('export · a night of 2036 leaves the mean and the slope', ahiOf(e36), ahiOf(e4));
+      T.ok('export · …and that slope is the slope of the true nights', Math.abs(ahiOf(e36)[2] - 1) < 1e-6, ahiOf(e36)[2]);
+      T.eq('export · …it is counted, and it stays in the list of nights', [e36.crossNight.futureNights, e36.nightCount, e36.nights.length], [1, 5, 5]);
+      T.eq('export · …the window counts the nights it read', [e36.crossNight.window.count, e36.crossNight.window.spanDays], [4, 3]);
+      T.ok('export · CONTROL · no key where no night left', !('futureNights' in e4.crossNight));
+      T.eq('export · CONTROL · with no time given the file is as before', noStamps(expOf([0, 1, 2, 3], undefined)), noStamps(e4));
+      T.eq('export · with no time given a night of 2036 stays in the mean', [ahiOf(expOf([0, 1, 2, 3, 3650]))[0], 'futureNights' in expOf([0, 1, 2, 3, 3650]).crossNight], [5, false]);
+      var e0 = expOf([3650, 3651, 3652], NOW).crossNight;
+      T.eq('export · where each night is in the future there is no mean, and the count says why', [e0.metrics.residualAHI.central.mean, e0.window.count, e0.futureNights], [null, 0, 3]);
+      T.ok(
+        'export · the app gives the floating computer time',
+        /cpapBuildMultiNightExport\(chrono, Date\.now\(\) - new Date\(\)\.getTimezoneOffset\(\) \* 60000\)/.test((env.sources || {})['cpapdex-app.js'] || '')
+      );
       T.eq(
         'L2 · a start before midnight and one after it are two nights, not three',
         D.complianceWindow([{ t0Ms: Date.UTC(2026, 5, 12, 23, 50) }, { t0Ms: Date.UTC(2026, 5, 14, 0, 10) }]).calendarNights,

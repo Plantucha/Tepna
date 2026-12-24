@@ -589,8 +589,15 @@
    GangliorProvenance / CPAPCross) read at CALL time, as exportNight did; the
    app guard (chrono.length>=3 && CPAPCross && CrossNightEnvelope) still fronts it.
    ════════════════════════════════════════════════════════════════════════ */
-  function cpapBuildMultiNightExport(chrono) {
+  /* The app gives `nowMs`, the floating computer time. A night dated after it stays in `nights` and leaves
+     the cross-night means, as it leaves the 30-day tiles; `crossNight.futureNights` counts those nights.
+     The key is there only where a night left, and a call with no `nowMs` compares nothing. */
+  function cpapBuildMultiNightExport(chrono, nowMs) {
     if (!chrono || !chrono.length) return null;
+    var D = global.CpapDsp,
+      dated = D && D.withoutFutureNights ? D.withoutFutureNights(chrono, nowMs) : chrono,
+      crossNight = global.CPAPCross.crossNightBlock(dated);
+    if (crossNight && dated.length < chrono.length) crossNight.futureNights = chrono.length - dated.length;
     return {
       kernel: global.DexKernel ? { version: global.DexKernel.VERSION, hash: global.DexKernel.HASH } : null,
       schema: {
@@ -605,7 +612,7 @@
       },
       generated: new Date().toISOString(),
       nightCount: chrono.length,
-      crossNight: global.CPAPCross.crossNightBlock(chrono),
+      crossNight: crossNight,
       nights: chrono.map(function (n) {
         return cpapBuildExport(n);
       })

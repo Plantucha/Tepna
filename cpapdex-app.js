@@ -959,7 +959,7 @@ import { CpapRender } from './cpapdex-render.js';
       // CpapFusion.cpapBuildMultiNightExport (lifted beside cpapBuildExport) so the gate
       // exercises the SAME builder the app runs (the -III in-test reconstruction + 4-assert
       // source-pin is retired). The guard above confirmed CPAPCross + CrossNightEnvelope present.
-      payload = global.CpapFusion.cpapBuildMultiNightExport(chrono);
+      payload = global.CpapFusion.cpapBuildMultiNightExport(chrono, Date.now() - new Date().getTimezoneOffset() * 60000);
       // EXPORT-HYGIENE §2: name through the shared exportName() (the cpapdex- D.fmtDate stamp was already
       // recording-anchored/Clock-Contract-clean — this is vocab + single-source adoption). series + span.
       fname = exportName({
