@@ -412,6 +412,14 @@
     return typeof x === 'number' && isFinite(x) ? x : null;
   }
 
+  /* A NODE'S SCORE IS NOT THE VENDOR'S SCORE (#19931 section 2). `_hrv` could hold the readiness score of
+     another node, on its own scale, so a change across the two was a change of the source. A row that
+     an import wrote states it in one of three fields: the node name, the validity block, or the reason
+     that the import carried none. The HRV Score reads the other rows only. */
+  function _isImport(r) {
+    return !!r && (r._upNode != null || r._upValidity != null || r._upReason === 'upstream-emitted-no-validity');
+  }
+
   /* Each metric self-describes its `evidence` tier so the Integrator Longitudinal view BADGES the
      trend cards (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a
      COVERAGE-MANDATE gap). Every field here is COPIED FROM `hrvdex-registry.js`, which is the source:
@@ -436,7 +444,7 @@
     { id: 'sdnn', label: 'SDNN', unit: 'ms', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r._sdnn) },
     { id: 'hrRest', label: 'Resting HR', unit: 'bpm', goodDirection: 'down', evidence: 'measured', get: (r) => _v(r._hr) },
     { id: 'stress', label: 'Stress', unit: '', goodDirection: 'down', evidence: 'experimental', get: (r) => _v(r._stress) },
-    { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (r) => _v(r._hrv) }
+    { id: 'hrvScore', label: 'HRV Score', unit: '', goodDirection: 'up', evidence: 'experimental', get: (r) => (_isImport(r) ? null : _v(r._hrv)) }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys
   // and falls back to REG[defId] when idForLabel misses). Same objects, no second source of truth.
@@ -488,6 +496,11 @@
         dropped.dates.push(_hrvFmtDateUTC(t));
       }
       row.droppedItems = dropped;
+      /* A score that the source rule left out is a value that exists, so it has its own count beside
+         `droppedItems.n`, which holds it too. 0 states that the rule looked and left out no score. */
+      /* The ingest nulls the score before a row reaches this block, so it leaves `_scoreReason` behind.
+         A row that still holds a score beside an import field counts too. */
+      if (m.id === 'hrvScore') row.importScoresExcluded = items.filter((r) => !!r && (r._scoreReason != null || (_isImport(r) && _v(r._hrv) != null))).length;
       row.undatedKept = undatedKept;
       row.orderBasis = undatedKept ? 'arrival' : 'date';
     }
