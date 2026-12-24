@@ -27,6 +27,29 @@ HEAD = "# stream=ppg min_run=4\nPhone timestamp;stream\n"
         ("# runs=0 errors=0 examined=2 channels=1\n# runs=1 errors=0 examined=3 channels=1\n", 5, None),
         # an episode that was fed nothing reports 0 channels, and it does not lower the count owed
         ("# runs=0 errors=0 examined=10 channels=2\n# runs=0 errors=0 examined=0 channels=0\n", 5, None),
+        # a writer that was never fed a row says nothing about the rows of the stream
+        ("# runs=0 errors=0 examined=0 channels=0\n", 5, "errors=0 examined=0 of 5"),
+        # each episode has its own channel count: 2 rows of 3 channels, then 3 rows of 1
+        ("# runs=0 errors=0 examined=6 channels=3\n# runs=0 errors=0 examined=3 channels=1\n", 5, None),
+        (
+            "# runs=0 errors=0 examined=6 channels=3\n# runs=0 errors=0 examined=2 channels=1\n",
+            5,
+            "errors=0 rows=4 of 5",
+        ),
+        # 15 samples as the plain product wants, but 2 rows of 3 and 9 of 1 are 11 rows and not 5
+        (
+            "# runs=0 errors=0 examined=6 channels=3\n# runs=0 errors=0 examined=9 channels=1\n",
+            5,
+            "errors=0 rows=11 of 5",
+        ),
+        (
+            "# runs=0 errors=1 examined=6 channels=3\n# runs=0 errors=0 examined=3 channels=1\n",
+            None,
+            "errors=1 rows=5 of unknown",
+        ),
+        ("# runs=0 errors=0 examined=14 channels=3\n", 5, "errors=0 examined=14 of 15"),
+        # 14 samples of 3 channels are 4 rows and a part of one: the part is not dropped
+        ("# runs=0 errors=0 examined=14 channels=3\n", 4, "errors=0 examined=14 of 12"),
         ("# runs=0 errors=0 examined=3 channels=1\n", 5, "errors=0 examined=3 of 5"),
         ("# runs=0 errors=0 examined=6 channels=1\n", 5, "errors=0 examined=6 of 5"),
         (

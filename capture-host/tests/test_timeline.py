@@ -1165,3 +1165,38 @@ def test_build_PREFERS_THE_RECORDED_OFFSET_over_the_one_it_could_infer(tmp_path)
     assert wo["offset_sec"] == 14400.0, f"the RECORDED offset must win over anything inference would produce: {wo}"
     assert wo["basis"] == "declared", f"a recorded offset is a premise, never a measurement: {wo}"
     assert wo["frame"] == "absolute", wo
+
+
+def test_a_device_with_no_id_has_no_coverage_figure_and_says_why(tmp_path):
+    """No filename can name such a device, so nobody looked for its files: 0 % would be a measurement
+    that no one made. The control beside it HAS an id and no file, and its 0 % is a true zero."""
+    _capture_file(tmp_path, "20260726230000", "ecg", 130 * 600, 130)
+    nameless = [_dev(["ecg"], did=None), _dev(["ecg"], did="  ")]
+    out = _build(str(tmp_path), [*nameless, _dev(["ecg"], did="09999999"), _dev(["ecg"])], buckets=12)
+    got = [[d["streams"]["ecg"][k] for k in ("coverage_pct", "covered_sec", "coverage_reason")] for d in out["devices"]]
+    assert got == [[None, None, "no-device-id"]] * 2 + [[0.0, 0, None], [100.0, 600, None]]
+    # With no writer offset either, the id is the reason to name: the offset would not have helped it.
+    unframed = timeline.build(str(tmp_path), nameless[:1], buckets=12)["devices"][0]["streams"]["ecg"]
+    assert unframed["coverage_reason"] == "no-device-id", unframed
+
+
+def test_a_past_id_alone_is_enough_to_find_the_files(tmp_path):
+    """The rule asks for any id the files can carry, so a device known by an alias keeps its figure."""
+    _capture_file(tmp_path, "20260726230000", "ecg", 130 * 600, 130)
+    dev = {**_dev(["ecg"], did=None), "device_id_aliases": ["02849638"]}
+    st = _build(str(tmp_path), [dev], buckets=12)["devices"][0]["streams"]["ecg"]
+    assert (st["coverage_pct"], st["coverage_reason"]) == (100.0, None), st
+
+
+def test_two_link_samples_of_one_millisecond_do_not_stop_the_sort(tmp_path):
+    """One of the two rows has no RSSI. A sort on the whole sample compares None with a number and
+    raises; on the time alone the rows of one instant keep the order in which they were written."""
+    row = "2026-07-26T01:00:00.000;H10;1;{};80;;;1;AA\n"
+    early = "2026-07-26T00:59:00.000;H10;1;-60;80;;;1;AA\n"
+    _link_csv(tmp_path, [row.format("-70"), row.format(""), early])
+    got = timeline.read_link_samples(str(tmp_path))["AA"]
+    assert [(c, r) for _, c, r in got] == [(1, -60.0), (1, -70.0), (1, None)]
+    assert got[0][0] == got[1][0] - 60
+
+    link = {"AA": [(5.0, 1, -70.0)], "H10": [(5.0, 1, None), (4.0, 0, None)]}
+    assert timeline.merge_link_samples(link, ["AA", "H10"]) == [(4.0, 0, None), (5.0, 1, -70.0), (5.0, 1, None)]

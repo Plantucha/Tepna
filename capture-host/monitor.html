@@ -5200,8 +5200,9 @@ function tlForStream(key){
 function coverageText(st){
   const p = st.coverage_pct, un = st.coverage_unmeasured|0;
   if(p === null || p === undefined)
-    return st.coverage_reason === 'no-duration-basis'
-      ? 'no rate to measure against' : 'coverage not measurable';
+    return st.coverage_reason === 'no-duration-basis' ? 'no rate to measure against'
+      : st.coverage_reason === 'no-device-id' ? 'no device id, so no file can be matched'
+      : 'coverage not measurable';
   return p.toFixed(1)+'% captured'+(un ? ' ('+un+' file'+(un>1?'s':'')+' unmeasured)' : '');
 }
 

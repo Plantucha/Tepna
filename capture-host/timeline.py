@@ -319,8 +319,9 @@ def bucket_link(
 def apply_link_states(states: list[str], conn: list[int | None], wedged: list[bool]) -> list[str]:
     """Layer the radio's story onto the stream's.
 
-    Only ever REPLACES `idle` — a bucket that genuinely wrote data stays `captured`/`degraded` whatever
-    the link sampler thought, because bytes on disk outrank a 34 s poll. An idle bucket becomes
+    Only ever REPLACES `idle` — a `captured`/`degraded` bucket keeps its state whatever the link sampler
+    thought, because bytes on disk outrank a 34 s poll. `idle` is not "no data": `bucket_stream` gives it
+    to a bucket covered 2 % or less (at most 2.4 s of a 2-minute bucket). An idle bucket becomes
     `nosignal` when this device was disconnected, or `wedged` when the adapter itself was down, and
     stays `idle` when nothing was recording at all."""
     out = list(states)
@@ -349,7 +350,7 @@ def merge_link_samples(link: dict, keys) -> list[tuple[float, int, float | None]
             continue
         seen.add(k)
         out.extend(link.get(k) or [])
-    out.sort()
+    out.sort(key=lambda s: s[0])  # the time only: an RSSI can be None, and None does not compare
     return out
 
 
@@ -440,7 +441,7 @@ def read_link_samples(
         if key:
             out.setdefault(key, []).append((ts, c, r))
     for v in out.values():
-        v.sort()
+        v.sort(key=lambda s: s[0])  # as in `merge_link_samples`
     return out
 
 
@@ -713,16 +714,18 @@ def build(
             unmeasured = unmeasurable_files(data, ids, nightqc.stream_file_tags(s), fs)
             streams[s] = {
                 "states": st,
-                "covered_sec": round(covered),
+                "covered_sec": round(covered) if ids else None,
                 # Against the SESSION span, not the wall-clock night: a sensor worn from 22:30 is not
                 # 60 % complete because midnight-to-midnight exists.
                 # ∅ AND AN UNKNOWN FRAME REFUSES TOO. Without a recovered offset the window is built
                 # from floating stamps plus the files' own durations, so `t1 − t0` collapses toward
                 # `covered` and the ratio tends to 1 by construction — a coverage figure that cannot go
                 # down is not a measurement. Refusing names the cause; measuring would hide it.
+                # ∅ AND SO DOES A DEVICE WITH NO ID. No filename can name it, so no file can be found for it:
+                # nobody looked, and that is not a sensor that recorded nothing.
                 "coverage_pct": (
                     round(100 * covered / (t1 - t0), 1)
-                    if t1 > t0 and (iv or not unmeasured) and _offset is not None
+                    if ids and t1 > t0 and (iv or not unmeasured) and _offset is not None
                     else None
                 ),
                 # How many files with rows carry no duration this could be measured from. 0 for every
@@ -732,7 +735,9 @@ def build(
                 # opened late is painted early by exactly that gap; the count says how many bars risk it.
                 "start_source": start_sources(data, ids, nightqc.stream_file_tags(s), fs),
                 "coverage_reason": (
-                    "writer-offset-unrecoverable"
+                    "no-device-id"
+                    if not ids
+                    else "writer-offset-unrecoverable"
                     if _offset is None
                     else None
                     if (iv or not unmeasured)

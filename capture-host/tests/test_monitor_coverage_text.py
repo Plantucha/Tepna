@@ -29,6 +29,7 @@ from test_monitor_device_cards import _extract  # noqa: E402
 
 CASES = {
     "no_basis": {"coverage_pct": None, "coverage_reason": "no-duration-basis", "coverage_unmeasured": 1},
+    "no_id": {"coverage_pct": None, "coverage_reason": "no-device-id", "coverage_unmeasured": 0},
     "unmeasurable": {"coverage_pct": None, "coverage_reason": None, "coverage_unmeasured": 0},
     "measured": {"coverage_pct": 30.6, "coverage_reason": None, "coverage_unmeasured": 0},
     "partial_one": {"coverage_pct": 30.6, "coverage_reason": None, "coverage_unmeasured": 1},
@@ -73,6 +74,10 @@ def test_an_absent_denominator_is_NAMED_and_never_rendered_as_a_percentage():
     assert got["no_basis"] == "no rate to measure against", got
     assert "%" not in got["no_basis"], got
     assert got["unmeasurable"] == "coverage not measurable", got
+
+
+def test_a_device_with_no_id_says_so_and_not_zero_percent():
+    assert _render()["no_id"] == "no device id, so no file can be matched"
 
 
 def test_a_REAL_zero_still_reads_as_a_measurement():
