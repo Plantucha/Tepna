@@ -72916,7 +72916,7 @@
         return new Function('r', 'pdTrendCaption', 'tr', 'return `' + cap + '`;')(rr, String, 'W');
       };
       T.eq('the trend caption prints a dash for an absent median', cap ? say(r) + ' | ' + say({ dispRm: 21 }) : 'anchor moved', 'median — · W | median 21 ms · W');
-      T.ok('…the SDNN row names SDANN only when it is there', /r\.sdann == null \? '' : ' — use SDANN/.test(rowOf("['SDNN', r.sdnn, 'ms'", '],')), rowOf("['SDNN', r.sdnn, 'ms'", '],'));
+      T.ok('…the SDNN row names SDANN only when it is there', /r\.sdann == null \? '' : ' — use SDANN/.test(rowOf("'Whole-night spread'", 'Total HRV')), rowOf("'Whole-night spread'", 'Total HRV'));
       T.ok(
         '…and the breathing row warns only about a rate it prints',
         /r\.respRate != null && r\.pb && r\.pb\.strong/.test(rowOf("'Resp Rate',", '    ],')),
