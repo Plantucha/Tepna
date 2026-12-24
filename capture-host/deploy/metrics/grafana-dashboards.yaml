@@ -1,0 +1,9 @@
+# tepna-capture — deploy/metrics/grafana-dashboards.yaml
+# Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+# Installed as /etc/grafana/provisioning/dashboards/tepna.yaml.
+apiVersion: 1
+providers:
+  - name: tepna
+    type: file
+    options:
+      path: /etc/grafana/tepna
