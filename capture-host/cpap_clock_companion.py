@@ -512,7 +512,7 @@ def file_voter(captures_dir: str, day: str, name: str) -> tuple[float, dict] | N
     lag = round(mtime - last, 3) % (ZONE_GRID_MIN * 60.0)  # to the millisecond: the stamps are no finer
     if lag > VOTE_REMAINDER_S:
         return None
-    east = east_min(round(last + lag - mtime, 3))
+    east = east_min(round(last + lag - mtime))  # `lag` took the part under a second
     if east is None:
         return None  # copied a day or more later: no civil zone gives this difference
     first = file_first_row_floating_s(path)
@@ -667,7 +667,7 @@ class OffsetArms:
                 return None, "zone-one-end", word
         if any(lo <= t - first * 60.0 <= hi for t in self.shifts):
             return None, "clock-seam", word
-        return first, None, word
+        return last, None, word  # the two ends agree here
 
 
 def night_companion(

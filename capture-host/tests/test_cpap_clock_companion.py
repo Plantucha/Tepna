@@ -1646,6 +1646,7 @@ def test_start_offsets_reads_no_blank_torn_or_impossible_row_and_goes_on():
     rows = [
         "2026-10-14T20:00:00.000;1;a;no;h;",  # a blank is not a zero
         "2026-10-14T20:00:00.000;1;a",
+        "2026-10-14T20:00:00.000;1;a;no;h",  # torn at the offset itself
         "2026-10-14T20:00:00.000;1;a;no;h;x",
         "2026-10-14T20:00:00.000;1;a;no;h;77",
         "2026-11-31T20:00:00.000;1;a;no;h;0",
@@ -1664,7 +1665,7 @@ def test_start_offsets_reads_its_columns_by_NAME():
 
 @pytest.mark.parametrize("east", [-240, 540])
 @pytest.mark.parametrize(
-    "lag,votes", [(0.0, True), (60.0, True), (60.5, False), (-0.5, False), (-0.0001, True), (900.0, True)]
+    "lag,votes", [(0.0, True), (5.25, True), (60.0, True), (60.5, False), (-0.5, False), (-0.0001, True), (900.0, True)]
 )
 def test_only_a_file_closed_within_a_minute_of_its_last_row_votes(tmp_path, east, lag, votes):
     day, name = _file(tmp_path, T0, east, lag=lag)
@@ -2288,3 +2289,127 @@ def test_a_companion_of_generation_2_that_stated_no_zone_is_written_again_with_i
     (tmp_path / "cpap" / "DATALOG" / NIGHT / C.FILENAME).write_text(json.dumps(old))
     assert C.write_companions(dest, clock, caps, jrnl) == 1
     assert (_doc_of(dest)["generation"], _doc_of(dest)["hostZoneMin"]) == (3, -300)
+
+
+# ── the survivors of the mutation gate on the offset arms (#8669) ─────────────────────────────────────
+
+
+def test_a_bad_byte_in_the_first_rows_does_not_hide_the_first_stamp(tmp_path):
+    (tmp_path / "f").write_bytes(b"Phone timestamp;x\n2026-10-14T20:00:00.000;\xff\n")
+    assert C.file_first_row_floating_s(str(tmp_path / "f")) == _fl("2026-10-14T20:00:00")
+
+
+def test_the_reach_of_the_vote_INCLUDES_both_of_its_ends(tmp_path):
+    _controlled(tmp_path)
+    _file(tmp_path, T0, -240)
+    _file(tmp_path, T1, -240)
+    assert [t for t, _f in C.OffsetArms(str(tmp_path))._cast(T0, T1)] == [T0, T1]
+
+
+def test_a_file_that_ends_AT_an_end_of_the_therapy_votes_for_that_end(tmp_path):
+    _controlled(tmp_path)
+    for at in (T0, T1 + C.WITNESS_AFTER_S):
+        for _k in range(5):
+            _file(tmp_path, at, -240)
+    assert _answer(tmp_path, day="none") == (-240, None, "offset-voted")
+
+
+def test_a_start_row_ends_the_reach_of_the_vote_BEFORE_the_therapy(tmp_path):
+    """The files before the last start row can sit in another zone. The row is the nearer witness."""
+    _controlled(tmp_path)
+    _start(tmp_path, T0 - 60 * HOUR, -300)
+    _five(tmp_path, T0 - 10 * HOUR, -300)
+    _start(tmp_path, T0 - HOUR, -240)
+    _five(tmp_path, T1 + 5 * HOUR, -240)
+    assert _answer(tmp_path, day="none") == (-240, None, "offset-voted")
+
+
+def test_a_start_row_ends_the_reach_of_the_vote_AFTER_the_therapy(tmp_path):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _start(tmp_path, T1 + 3 * HOUR, -240)
+    _five(tmp_path, T1 + 10 * HOUR, -300)
+    _start(tmp_path, T1 + 60 * HOUR, -300)
+    assert _answer(tmp_path, day="none") == (-240, None, "offset-voted")
+
+
+@pytest.mark.parametrize("row_at,files_at", [(T0 - 2 * HOUR, T0 - HOUR), (T1 + 4 * HOUR, T1 + 3 * HOUR)])
+def test_an_end_with_a_start_row_asks_no_vote_so_the_word_stays_recorded(tmp_path, row_at, files_at):
+    _controlled(tmp_path)
+    _start(tmp_path, row_at, -240)
+    _five(tmp_path, files_at, -240)
+    assert _answer(tmp_path, day="none") == (None, "zone-one-end", "offset-recorded")
+
+
+def test_a_shift_AT_the_witness_after_the_therapy_is_a_clock_seam(tmp_path):
+    _start(tmp_path, T0 - 5 * HOUR, -240)
+    _start(tmp_path, T1 + 3 * HOUR, -240)
+    _log(tmp_path, T1 + 3 * HOUR, -240, "-3600.0")
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-recorded")
+
+
+def test_the_zone_of_a_night_never_asks_the_configured_zone(tmp_path, monkeypatch):
+    asked = []
+    monkeypatch.setattr(C.nightqc, "night_zone", lambda d, **kw: asked.append((d, kw)) or (None, "absent"))
+    assert C.host_zone_of(str(tmp_path), NIGHT) == (None, "absent")
+    assert asked == [(str(tmp_path / NIGHT_DIR), {"configured": False})]
+
+
+def test_each_night_gets_the_zone_of_the_WRITTEN_nights_and_an_arm_for_its_own_date(tmp_path, monkeypatch):
+    dest, clock, caps, jrnl = _offset_box(tmp_path)
+    prior, arm = [], []
+    monkeypatch.setattr(C, "_prior_zone", lambda folder, nights, n: prior.append((folder, nights, n)))
+    monkeypatch.setattr(C, "night_companion", lambda *_a, **kw: arm.append(kw["offset_arm"].args))
+    assert C.write_companions(dest, clock, caps, jrnl) == 0
+    card = os.path.join(dest, "DATALOG")
+    assert prior == [(card, [NIGHT], NIGHT)]
+    assert arm == [(NIGHT_DIR,)]
+
+
+def test_the_rig_command_counts_EACH_night_and_goes_on_after_one_with_no_document(tmp_path, monkeypatch, capsys):
+    box = _offset_box(tmp_path)
+    docs = {"20261101": None, "20261102": None, "20261103": "zone-one-end", "20261104": "zone-one-end"}
+    monkeypatch.setattr(C, "_nights", lambda _d: [(n, []) for n in docs])
+    made = [(n, w and {"hostZoneMin": None, "reason": None, "hostZoneReason": w}) for n, w in docs.items()]
+    monkeypatch.setattr(C, "_documents", lambda *_a: iter(made))
+    assert C.main(_argv(tmp_path, box)) == 0
+    want = {"nights": 4, "control": [0, 0], "no document": 2, "refused zone-one-end": 2}
+    assert json.loads(capsys.readouterr().out) == want
+
+
+def test_the_rig_command_states_two_refusals_in_one_line(tmp_path, capsys):
+    dest, clock, caps, jrnl = _offset_box(tmp_path)
+    assert C.main(_argv(tmp_path, (dest, str(tmp_path / "x"), caps, str(tmp_path / "y")))) == 2
+    assert capsys.readouterr().err == (
+        f"cpap_clock_companion: refused, nothing written: {tmp_path / 'x'} is not a file; "
+        f"{tmp_path / 'y'} is not a file\n"
+    )
+
+
+@pytest.mark.parametrize("flag", ["--cpap", "--clock", "--journal", "--captures", "--out"])
+def test_the_rig_command_needs_every_argument(tmp_path, capsys, flag):
+    argv = _argv(tmp_path, _offset_box(tmp_path))
+    at = argv.index(flag)
+    with pytest.raises(SystemExit) as stop:
+        C.main(argv[:at] + argv[at + 2 :])
+    assert stop.value.code == 2
+    assert f"the following arguments are required: {flag}\n" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
+def test_the_help_of_the_rig_command_says_what_it_does_and_what_each_argument_is(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "200")
+    with pytest.raises(SystemExit) as stop:
+        C.main(["--help"])
+    assert stop.value.code == 0
+    text = " ".join(capsys.readouterr().out.split())
+    assert text.startswith("usage: cpap_clock_companion ")
+    for part in (
+        "Write the companion of each night of an ARCHIVE into a NEW folder.",
+        "--cpap CPAP the DATALOG folder: one YYYYMMDD folder per night",
+        "--clock CLOCK AS11CLOCK.csv",
+        "--journal JOURNAL SESSIONDETECT.csv",
+        "--captures CAPTURES the captures folder: one YYYY-MM-DD folder per date",
+        "--out OUT a folder that does not exist yet",
+    ):
+        assert part in text
