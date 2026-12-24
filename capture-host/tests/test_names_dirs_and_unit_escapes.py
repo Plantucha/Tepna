@@ -87,6 +87,13 @@ def test_a_name_that_looks_like_a_rate_is_read_up_to_the_last_rate_of_its_part()
     assert got["rates"] == {"A 1.0/h over 2 min": {"rate": 7.5, "window_min": 60, "reason": None}}
 
 
+def test_a_report_before_the_marker_of_the_line_is_not_read():
+    """The body starts at the marker. Text before it is the prefix of the logger, not a report."""
+    head = "2026-01-02T23:28:22-04:00 synthbox python[111]: x · backoff rate Q 9.0/h over 1 min · INFO "
+    got = ble_series.parse_ble_line(head + "ble: since last line backoff rate A 1.0/h over 2 min")
+    assert got["rates"] == {"A": {"rate": 1.0, "window_min": 2, "reason": None}}
+
+
 # ── A1: an audit directory that the audit cannot list ───────────────────────────────────────────────
 def _archive(tmp_path, cfg, seal):
     arch = tmp_path / "nas"
@@ -192,6 +199,23 @@ def test_a_directory_that_the_audit_cannot_look_at_is_unreadable_and_not_absent(
     assert SA.absent_dirs([str(hidden)], str(ob)) == {}
     monkeypatch.setattr(SA.os, "stat", stat)
     assert SA.absent_dirs([str(hidden)], str(ob)) == {str(hidden): "is unreadable"}
+
+
+def test_a_directory_that_the_audit_cannot_look_at_does_not_end_the_scan(tmp_path, monkeypatch):
+    """The directory that `os.stat` refuses is FIRST, and the absent one after it gets its reason too."""
+    ob, hidden, gone = tmp_path / "outbox", tmp_path / "parent" / "nas", tmp_path / "gone"
+    ob.mkdir()
+    hidden.mkdir(parents=True)
+    real = os.stat
+
+    def stat(p, *a, **k):
+        if str(p) == str(hidden):
+            raise PermissionError(13, "Permission denied", str(p))
+        return real(p, *a, **k)
+
+    monkeypatch.setattr(SA.os, "stat", stat)
+    got = SA.absent_dirs([str(hidden), str(gone)], str(ob))
+    assert got == {str(hidden): "is unreadable", str(gone): "is absent"}
 
 
 def test_seal_files_still_reads_an_absent_directory_as_no_seal(tmp_path):

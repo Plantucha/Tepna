@@ -114,7 +114,8 @@ def absent_dirs(archive_dirs: list[str], outbox: str) -> dict[str, str]:
         try:
             is_dir = stat.S_ISDIR(os.stat(d).st_mode)
         except (FileNotFoundError, NotADirectoryError):
-            is_dir = False
+            out[d] = UNAVAILABLE_ABSENT
+            continue
         except OSError:
             out[d] = UNAVAILABLE_UNREADABLE
             continue
