@@ -249,7 +249,7 @@ def test_therapy_end_factory_defaults_flow_eps_when_neither_key_is_set():
     import capture
 
     f = capture._therapy_end_factory({"auto_stop": {"enabled": True}})
-    assert f(asyncio.Event())._flow_eps == 0.5
+    assert f(asyncio.Event())._flow_eps == 0.1
 
 
 # ══ NEVER RUN A KEY HANDSHAKE ON AN UNMEASURED MTU (2026-10-05) ════════════════════════════════════

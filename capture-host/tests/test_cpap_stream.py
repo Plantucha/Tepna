@@ -2178,13 +2178,13 @@ def test_therapy_end_sink_times_from_SAMPLES_not_wall_clock():
 
 def test_therapy_end_sink_keeps_its_default_rate_on_a_bad_fs():
     # `open` is handed whatever the pump computed; a non-positive or non-numeric fs must not become the
-    # divisor for the hold, or the stop threshold silently changes with a malformed rate.
+    # time of a sample, or the stop threshold silently changes with a malformed rate.
     ev = asyncio.Event()
     s = CS.TherapyEndSink(ev, hold_s=2.0)
     s.open(CS.BRP_CHANNELS, 0)
-    assert s._fs == 25.0
+    assert s._iv_ms == 40.0
     s.open(CS.BRP_CHANNELS, None)
-    assert s._fs == 25.0
+    assert s._iv_ms == 40.0
 
 
 def test_therapy_end_sink_is_idempotent_after_firing():
@@ -3862,3 +3862,127 @@ def test_a_stop_that_RAISES_leaves_the_controller_free():
         assert c._busy() is False
 
     _run(go())
+
+
+def test_a_CANCELLED_stop_still_closes_the_link():
+    """`_stop_op` takes `disconnect` out of the controller before it waits, so a cancel in that wait left the
+    one link of the machine with nobody to close it."""
+
+    async def go():
+        connect, events = _connector()
+        bus = _ControllerBus()
+        c = CS.LiveStreamController(bus, connect, _creds, _idle_devices, pump=_deaf_pump)
+        await c.op("start")
+        pump = c._task
+        stop = asyncio.create_task(c.op("stop"))
+        await asyncio.sleep(0.02)
+        assert events["disconnected"] == 0
+        stop.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await stop
+        assert events["disconnected"] == 1
+        assert bus.unregistered == ["cpap_flow", "cpap_pressure"]
+        pump.cancel()
+
+    _run(go())
+
+
+def test_a_stream_that_ends_ON_ITS_OWN_takes_its_cards_away():
+    async def go():
+        bus = _ControllerBus()
+        c = CS.LiveStreamController(bus, _connector()[0], _creds, _idle_devices, pump=_pump_that_ends)
+        await c.op("start")
+        await c._task
+        assert bus.unregistered == ["cpap_flow", "cpap_pressure"]
+
+    _run(go())
+
+
+def test_a_pump_that_FAILS_says_why_and_a_clean_end_does_not(caplog):
+    async def failing(*_a, **_k):
+        raise ValueError("the key exchange was refused")
+
+    async def go(pump):
+        c = CS.LiveStreamController(_ControllerBus(), _connector()[0], _creds, _idle_devices, pump=pump)
+        await c.op("start")
+        await asyncio.wait([c._task])
+        return c._task.exception()
+
+    caplog.set_level(logging.WARNING)
+    assert _run(go(_pump_that_ends)) is None
+    assert caplog.records == []
+    assert isinstance(_run(go(failing)), ValueError), "the error still ends the task"
+    said = [r.getMessage() for r in caplog.records if r.name == "tepna.cpap"]
+    assert said == ["CPAP stream ended with an error — ValueError: the key exchange was refused"]
+
+
+@pytest.mark.parametrize("n_bad", [1, 2])
+def test_a_sample_that_the_LIVE_VIEW_refuses_does_not_end_the_stream(n_bad, caplog):
+    """The real bus calls `float()` on each sample. One `null` raised through the pump and ended the night."""
+    import telemetry
+
+    bus = telemetry.TelemetryBus()
+    bad = _data([0.1, None], [8.0, 8.1])
+    dev = FakeDev([*_handshake(), _ack(), *[bad] * n_bad, _data([0.2, 0.3], [8.2, 8.3])])
+    sink = _RecordingSink()
+    with caplog.at_level(logging.INFO):
+        n = _run(
+            CS.stream_to_bus(
+                bus,
+                dev.write,
+                dev.recv_frame,
+                PAIR_KEY,
+                "cid",
+                cipher_factory=_identity_factory,
+                extra_sinks=[sink],
+                max_batches=n_bad + 1,
+            )
+        )
+    assert n == n_bad + 1, "each batch is delivered"
+    assert bus.snapshot("cpap_flow")["v"] == [0.2, 0.3], "the good batch after it is shown"
+    assert len(bus.snapshot("cpap_pressure")["v"]) == 2 * (n_bad + 1), "the other channel of the bad batch is shown"
+    refused = [r for r in caplog.records if "live view refused" in r.getMessage()]
+    assert len(refused) == 1, "one time in each session"
+    assert refused[0].getMessage() == "CPAP live view refused a batch of cpap_flow — the stream continues"
+    line = next(r for r in caplog.records if "gap accounting" in r.getMessage())
+    assert line.levelno == logging.WARNING and f"'view_errors': {n_bad}}}" in line.getMessage()
+
+
+def test_a_session_that_the_live_view_took_whole_has_no_view_errors_field(caplog):
+    dev = FakeDev([*_handshake(), _ack(), _data([0.1], [8.0])])
+    with caplog.at_level(logging.INFO):
+        _run(
+            CS.stream_to_bus(
+                FakeBus(),
+                dev.write,
+                dev.recv_frame,
+                PAIR_KEY,
+                "cid",
+                cipher_factory=_identity_factory,
+                max_batches=1,
+            )
+        )
+    line = next(r for r in caplog.records if "gap accounting" in r.getMessage())
+    assert line.levelno == logging.INFO and "view_errors" not in line.getMessage()
+
+
+def test_the_DEFAULT_flow_limit_does_not_end_the_stream_of_a_calm_sleeper():
+    """A sine breath of 0.5 L at 15 per minute has a peak of 0.39 L/s. The old default of 0.5 L/s read ten
+    minutes of it as no therapy; a breath that is half as deep must also pass."""
+    import math
+
+    for peak in (0.39, 0.2):
+        s = CS.TherapyEndSink(asyncio.Event())
+        s.open(CS.BRP_CHANNELS, 25.0)
+        s.on_batch(_batch([peak * math.sin(2 * math.pi * i / 100) for i in range(600 * 25)]))
+        assert s.fired is False, peak
+
+
+def test_the_hold_adds_the_TIME_of_each_sample_across_a_change_of_rate():
+    s = CS.TherapyEndSink(asyncio.Event(), flow_eps=0.1, hold_s=2.0)
+    s.open(CS.BRP_CHANNELS, 25.0)
+    s.on_batch({"channels": {"PatientFlow": [0.0] * 25}, "interval_ms": 40})  # 1 s
+    s.on_batch({"channels": {"PatientFlow": [0.0] * 4}, "interval_ms": 200})  # 0.8 s
+    assert s.fired is False, "29 samples hold 1.8 s"
+    s.on_batch({"channels": {"PatientFlow": [0.0]}, "interval_ms": 200})
+    assert s.fired is True

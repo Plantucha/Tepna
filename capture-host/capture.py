@@ -16694,7 +16694,7 @@ def _therapy_end_factory(cbs):
             "compared in L/s despite its name — rename it to flow_eps_lps (same number)"
         )
     else:
-        eps = 0.5
+        eps = cpap_stream.DEFAULT_FLOW_EPS_LPS
     hold = float(ac.get("hold_sec", 120.0))
     log.info("CPAP auto-stop ARMED — stream ends after |flow| <= %.2f L/s for %.0f s", eps, hold)
     return lambda stop_ev: cpap_stream.TherapyEndSink(stop_ev, flow_eps=eps, hold_s=hold)
