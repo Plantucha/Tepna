@@ -68632,7 +68632,7 @@
             gotOpts = { opts: opts, runsText: runsText, text: text };
             return { t0Ms: 0, fs: 55, n: foreT.length, durSec: NW * 300, validity: null, times: foreT, recordedSeams: foreSeams, recordedSeamsReason: foreSeams ? null : 'no sidecar was given' };
           });
-          function runFore(fin4) {
+          function runFore(fin4, bare) {
             return Wk.foreheadCorner({
               dec: { text: 'planted', reason: null, info: { rows: foreT.length } },
               ecg: { times: gridT },
@@ -68641,10 +68641,12 @@
               cp: flatLeg(300),
               cpF: fin4 ? flatLeg(220) : null,
               cpFA: fin4 ? flatLeg(80) : null,
-              runsText: 'RUNS-TEXT',
-              seamsText: 'SEAMS-TEXT'
+              runsText: bare ? null : 'RUNS-TEXT',
+              seamsText: bare ? null : 'SEAMS-TEXT'
             });
           }
+          runFore(true, true);
+          T.eq('an absent forehead sidecar reaches the parser as null, never as an empty text', JSON.stringify(gotOpts && [gotOpts.runsText, gotOpts.opts.seamsText]), '[null,null]');
           var f4 = runFore(true);
           T.ok(
             'the forehead parser is called with the PpgDex constants and both sidecar texts, never with a default',
