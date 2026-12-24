@@ -21132,6 +21132,15 @@ const PulseDex = window.PulseDex;
       const numericOpening = wc * step > WARMUP_FLOOR_MIN && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
       return censoredOpening || numericOpening;
     };
+    /* GLU-L3 · a wear start that no row DECLARED is a guess: an export of a date range opens inside a wear,
+       and a lost Bluetooth link is not a new sensor. The pass removed a measured hypoglycaemia at both. So
+       only a declared sensor change, or a declared warm-up length, removes a block. At any other start the
+       readings stay in every figure and the block is published in `warmupSuspect`, for the reader to judge.
+       The warm-up runs from the change, so a change more than WARMUP_MAX_MIN before the first cell has
+       nothing left to suppress there. */
+    const _changes = Array.isArray(parsed.declaredChanges) ? parsed.declaredChanges.filter((d) => isFinite(d)) : [];
+    const startDeclared = (s) => _changes.some((d) => d <= gT[s] && gT[s] - d < WARMUP_MAX_MIN * 60000);
+    const warmupSuspect = [];
     let warmedOverBelow = 0,
       warmedOverAbove = 0,
       warmupWears = 0;
@@ -21150,6 +21159,12 @@ const PulseDex = window.PulseDex;
           const next = cellAt(s, Math.min(WARMUP_MAX_MIN * 60000, gT[end] - gT[s] + hourMs));
           if (next <= end || !blockFires(end, next)) break;
           end = next;
+        }
+        if (!startDeclared(s)) {
+          let lowCells = 0;
+          for (let i = s; i < end; i++) if (gF[i] === FLAG.BELOW || (gF[i] === FLAG.OK && gV[i] < cutsFor(unit).low)) lowCells++;
+          warmupSuspect.push({ startMs: gT[s], min: Math.round((gT[end - 1] - gT[s]) / 60000 + step), lowMin: Math.round(lowCells * step), at: s === 0 ? 'file-start' : 'after-gap' });
+          continue;
         }
       }
       for (let i = s; i < end; i++) {
@@ -21336,6 +21351,7 @@ const PulseDex = window.PulseDex;
       warmedOverBelow: Array.isArray(parsed.censored) ? warmedOverBelow : null,
       warmedOverAbove: Array.isArray(parsed.censored) ? warmedOverAbove : null,
       warmupWears,
+      warmupSuspect,
       // B3 — the warm-up block the pass tested: the device's declared length, or the 60-min default
       warmupWindow: {
         min: warmupDeclared != null ? warmupDeclared : WARMUP_DEFAULT_MIN,
@@ -21580,6 +21596,14 @@ const PulseDex = window.PulseDex;
   //  CORE GLYCEMIC METRICS
   // ════════════════════════════════════════════════════════════════════════
   const TIR_CUT = { vlow: 54, low: 70, high: 180, vhigh: 250 }; // mg/dL consensus 2019
+  const TIGHT_HIGH = 140; // mg/dL, time in tight range
+  /* GLU-L1 · the consensus states each edge in both units (3.0 / 3.9 / 7.8 / 10.0 / 13.9 mmol/L), and the
+     pairs are not exact conversions: 10.0 mmol/L is 180.18 mg/dL. The grid holds mg/dL, so a mmol/L file
+     was counted against edges that its own cells sit just above. A file in mmol/L reads its own edges.
+     Each one is multiplied here, never typed: 13.9 x 18.018 is 250.4502 and a rounded 250.45 fails. */
+  const CUTS_MGDL = { vlow: TIR_CUT.vlow, low: TIR_CUT.low, tight: TIGHT_HIGH, high: TIR_CUT.high, vhigh: TIR_CUT.vhigh };
+  const CUTS_MMOL = { vlow: 3.0 * MGDL_PER_MMOL, low: 3.9 * MGDL_PER_MMOL, tight: 7.8 * MGDL_PER_MMOL, high: 10.0 * MGDL_PER_MMOL, vhigh: 13.9 * MGDL_PER_MMOL };
+  const cutsFor = (unit) => (unit === 'mmol/L' ? CUTS_MMOL : CUTS_MGDL);
 
   /* ── ∅ ONE PREDICATE FOR "THIS IS A GLUCOSE READING" (A5) ─────────────────────────────────
      A CGM reports a concentration, so 0 and every negative number name no reading. The module asked
@@ -21593,7 +21617,8 @@ const PulseDex = window.PulseDex;
     return typeof v === 'number' && Number.isFinite(v) && v > 0;
   }
 
-  function coreMetrics(vals, outOfRange) {
+  function coreMetrics(vals, outOfRange, unit) {
+    const cut = cutsFor(unit);
     /* §∅ — the panel is computed over MEASURED readings only. The old body fed every entry to the
        TIR loop (`null < 54` is true, so ten nulls read as 100 % time below range) and divided by
        `vals.length || 1`, so zero readings published GMI 3.3 and eHbA1c 1.6 over n 1. A non-finite
@@ -21658,15 +21683,15 @@ const PulseDex = window.PulseDex;
       tar1 = 0,
       tar2 = 0;
     for (const g of vals) {
-      if (g < TIR_CUT.vlow) tbr2++;
-      else if (g < TIR_CUT.low) tbr1++;
-      else if (g <= TIR_CUT.high) tir++;
-      else if (g <= TIR_CUT.vhigh) tar1++;
+      if (g < cut.vlow) tbr2++;
+      else if (g < cut.low) tbr1++;
+      else if (g <= cut.high) tir++;
+      else if (g <= cut.vhigh) tar1++;
       else tar2++;
     }
     let tight = 0;
     for (const g of vals) {
-      if (g >= 70 && g <= 140) tight++;
+      if (g >= cut.low && g <= cut.tight) tight++;
     } // Time in Tight Range (2023 consensus addition)
     tbr2 += nBelow;
     tar2 += nAbove;
@@ -21767,7 +21792,9 @@ const PulseDex = window.PulseDex;
   }
 
   // MODD: mean of |G(t) − G(t−24h)|
-  function modd(c) {
+  /* `meta` is an optional last parameter (as in `gvp`): it receives the pair count, because five pairs —
+     25 minutes past the first day — already give a value. */
+  function modd(c, meta) {
     const lag = Math.round((24 * 60) / c.cadence);
     if (lag < 1 || c.N <= lag) return null;
     const diffs = [];
@@ -21775,6 +21802,7 @@ const PulseDex = window.PulseDex;
       if (!_ana(c, i) || !_ana(c, i - lag)) continue;
       diffs.push(Math.abs(c.gV[i] - c.gV[i - lag]));
     }
+    if (meta) meta.pairs = diffs.length;
     if (diffs.length < 5) return null;
     return round(meanOf(diffs), 0);
   }
@@ -21789,7 +21817,35 @@ const PulseDex = window.PulseDex;
      guard BOTH endpoints; gvp was the only one of the four that did not.
      `meta` is an optional LAST param (§🧪 back-compat): the scalar contract is unchanged, and a caller
      that wants the basis passes an object to receive the pair counts. */
-  function gvp(c, meta) {
+  /* GLU-L2 · GVP and MAG are path lengths, so at a cadence under 5 min they measured the integer rounding
+     of the file: a wearer flat at 110.5 mg/dL read GVP 22.4 at 1 min and 1.4 at 5 min. Both are defined
+     on 5-min traces, so a denser grid is read as the mean of the analysable cells of each 5-min bin. A
+     bin with under half of its cells is absent, so a hole stays a hole. `pathCadenceMin` states the basis. */
+  const PATH_CADENCE_MIN = 5;
+  function _pathView(c) {
+    if (c.cadence == null || c.cadence >= PATH_CADENCE_MIN || !c.N) return c;
+    const binMs = PATH_CADENCE_MIN * 60000;
+    const nb = Math.floor((c.gT[c.N - 1] - c.gT[0]) / binMs) + 1;
+    const sum = new Float64Array(nb),
+      cnt = new Uint32Array(nb),
+      gV = new Float64Array(nb),
+      gF = new Uint8Array(nb);
+    for (let i = 0; i < c.N; i++) {
+      if (!_ana(c, i)) continue;
+      const b = Math.floor((c.gT[i] - c.gT[0]) / binMs);
+      sum[b] += c.gV[i];
+      cnt[b]++;
+    }
+    const need = PATH_CADENCE_MIN / c.cadence / 2;
+    for (let b = 0; b < nb; b++) {
+      const ok = cnt[b] > 0 && cnt[b] >= need;
+      gV[b] = ok ? sum[b] / cnt[b] : NaN;
+      gF[b] = ok ? c.FLAG.OK : c.FLAG.GAP_LONG;
+    }
+    return { N: nb, gV, gF, cadence: PATH_CADENCE_MIN, FLAG: c.FLAG };
+  }
+  function gvp(rec, meta) {
+    const c = _pathView(rec);
     let L = 0,
       L0 = 0,
       pairs = 0,
@@ -21843,7 +21899,9 @@ const PulseDex = window.PulseDex;
     const _conga2 = conga(c, 2, _why.conga2h);
     const _conga4 = conga(c, 4, _why.conga4h);
     const _mag = magRate(c, _why.mag);
-    const _grade = grade(ana.vals, _why.grade);
+    const _grade = grade(ana.vals, _why.grade, c.unit);
+    // null = no lag of one day exists in this record, so no pair was looked for
+    const _moddMeta = { pairs: null };
     const _jIndex = round(0.001 * Math.pow(core.mean + sd, 2), 1);
     if (_jIndex == null) _reasons.jIndex = core.mean == null || sd == null ? 'mean-or-sd-absent' : 'not-finite';
     for (const k of Object.keys(_why)) if (_why[k].reason) _reasons[k] = _why[k].reason;
@@ -21852,9 +21910,12 @@ const PulseDex = window.PulseDex;
       conga1: _conga1,
       conga2: _conga2,
       conga4: _conga4,
-      modd: modd(c),
+      modd: modd(c, _moddMeta),
+      moddPairs: _moddMeta.pairs,
       gvp: gvp(c, _gvpMeta),
       // the path length means nothing without the steps it was drawn over
+      // GLU-L2 · the step of the trace GVP and MAG were read on, and the step the file has
+      pathCadenceMin: c.cadence == null ? null : Math.max(c.cadence, PATH_CADENCE_MIN),
       gvpPairs: _gvpMeta.pairs,
       gvpComparable: _gvpMeta.comparable,
       jIndex: _jIndex,
@@ -21871,7 +21932,8 @@ const PulseDex = window.PulseDex;
   }
 
   // MAG — mean absolute glucose change per hour (rate of change magnitude)
-  function magRate(c, sink) {
+  function magRate(rec, sink) {
+    const c = _pathView(rec);
     let sum = 0,
       hrs = 0;
     for (let i = 1; i < c.N; i++) {
@@ -21888,7 +21950,8 @@ const PulseDex = window.PulseDex;
   }
 
   // GRADE — Glycaemic Risk Assessment Diabetes Equation (Hill 2007), + zone contributions
-  function grade(vals, sink) {
+  function grade(vals, sink, unit) {
+    const cut = cutsFor(unit);
     let sum = 0,
       n = 0,
       hypo = 0,
@@ -21904,8 +21967,8 @@ const PulseDex = window.PulseDex;
       g = Math.min(50, g);
       sum += g;
       n++;
-      if (bg < 70) hypo += g;
-      else if (bg <= 140) eu += g;
+      if (bg < cut.low) hypo += g;
+      else if (bg <= cut.tight) eu += g;
       else hyper += g;
     }
     /* MET-1 §∅ — the GRADE domain floor is not an absence test (see above), so a record can hold
@@ -21962,20 +22025,46 @@ const PulseDex = window.PulseDex;
       if (sink) sink.reason = 'no-meal-markers';
       return null;
     }
-    const days = byDay(c);
-    const acc = meals.map((m) => ({ label: m.label, category: m.category, minOfDay: m.minOfDay, baselines: [], peaks: [], ttp: [], d2h: [], ret: [] }));
-    for (const [, cells] of days) {
-      for (let mi = 0; mi < meals.length; mi++) {
-        const m = meals[mi];
+    /* GLU-L4 / GLU-L6 · each meal is a STAMP, and its window walks the grid by time, so it crosses midnight.
+       A marker from a food log carries `events`, the stamps it was eaten at, and is scored at those alone.
+       A marker typed by hand has a time of day and no date, so it is assumed eaten on every day. */
+    const acc = meals.map((m) => ({
+      label: m.label,
+      category: m.category,
+      dated: Array.isArray(m.events),
+      nEvents: 0,
+      baselines: [],
+      peaks: [],
+      ttp: [],
+      d2h: [],
+      ret: []
+    }));
+    const minAt = (ms) => Math.floor(ms / 60000);
+    const DAY_MIN = 1440;
+    const firstDay = c.N ? Math.floor(minAt(c.gT[0]) / DAY_MIN) : 0,
+      lastDay = c.N ? Math.floor(minAt(c.gT[c.N - 1]) / DAY_MIN) : -1;
+    for (let mi = 0; mi < meals.length; mi++) {
+      const stamps = [];
+      if (acc[mi].dated) for (const e of meals[mi].events) stamps.push(minAt(e));
+      else for (let d = firstDay; d <= lastDay; d++) stamps.push(d * DAY_MIN + meals[mi].minOfDay);
+      acc[mi].nEvents = stamps.length;
+      for (const at of stamps) {
         const base = [];
         const seq = [];
-        for (const i of cells) {
+        // the first cell at or after 30 min before the meal, by bisection on the grid's own clock
+        let lo = 0,
+          hi = c.N;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (minAt(c.gT[mid]) < at - 30) lo = mid + 1;
+          else hi = mid;
+        }
+        for (let i = lo; i < c.N; i++) {
+          const rel = minAt(c.gT[i]) - at;
+          if (rel > 180) break;
           if (!_ana(c, i)) continue;
-          const d = new Date(c.gT[i]);
-          const mod = d.getUTCHours() * 60 + d.getUTCMinutes();
-          const rel = mod - m.minOfDay;
-          if (rel >= -30 && rel < 0) base.push(c.gV[i]);
-          if (rel >= 0 && rel <= 180) seq.push({ rel, v: c.gV[i] });
+          if (rel < 0) base.push(c.gV[i]);
+          else seq.push({ rel, v: c.gV[i] });
         }
         if (seq.length < 6 || base.length < 2) continue;
         seq.sort((a, b) => a.rel - b.rel);
@@ -22000,19 +22089,29 @@ const PulseDex = window.PulseDex;
           }
         }
         const ret = seq.some((s) => s.rel > ttp && s.v <= baseline + 15);
+        // a window that the record's end or a hole cuts did not see 3 h, so it cannot say "never returned"
+        const reached = seq[seq.length - 1].rel >= 165;
         const pm = acc[mi];
         pm.baselines.push(baseline);
-        pm.peaks.push(peak - baseline);
-        pm.ttp.push(ttp);
+        // a maximum on the last cell of a cut window is where the data stopped, not a peak
+        if (reached || ttp < seq[seq.length - 1].rel) {
+          pm.peaks.push(peak - baseline);
+          pm.ttp.push(ttp);
+        }
         if (v2 != null) pm.d2h.push(v2 - baseline);
-        pm.ret.push(ret ? 1 : 0);
+        if (reached) pm.ret.push(ret ? 1 : 0);
       }
     }
     const out = acc
       .map((pm) => ({
         label: pm.label,
         category: pm.category,
-        nDays: pm.peaks.length,
+        nDays: pm.baselines.length,
+        peakOf: pm.peaks.length,
+        // `log` = scored at the stamps of the food log; `assumed-daily` = a hand-typed time, scored on each day
+        basis: pm.dated ? 'log' : 'assumed-daily',
+        nEvents: pm.nEvents,
+        returnedOf: pm.ret.length,
         baseline: pm.baselines.length ? round(meanOf(pm.baselines), 0) : null,
         peakDelta: pm.peaks.length ? round(meanOf(pm.peaks), 0) : null,
         timeToPeakMin: pm.ttp.length ? round(meanOf(pm.ttp), 0) : null,
@@ -22126,7 +22225,7 @@ const PulseDex = window.PulseDex;
       const night = h < 6;
       // a Low cell is below the sensor range, so it is below 70 and it has no value to take a minimum over
       const below = c.gF[i] === c.FLAG.BELOW;
-      const lo = below || (_ana(c, i) && c.gV[i] < 70);
+      const lo = below || (_ana(c, i) && c.gV[i] < cutsFor(c.unit).low);
       if (night && lo) {
         if (!run) run = { s: i, min: Infinity, below: false };
         if (below) run.below = true;
@@ -22173,15 +22272,18 @@ const PulseDex = window.PulseDex;
      compression) is a discontinuity: it closes an open episode as `endedBy: 'gap'` and restarts
      the recovery count, because nothing says what the glucose did across it. */
   const EPISODE_DEFS = {
-    hypoEpisodes: { side: 'low', enter: 70, exit: 70 },
-    hypo2Episodes: { side: 'low', enter: 54, exit: 70 },
-    hyperEpisodes: { side: 'high', enter: 180, exit: 180 },
-    hyper2Episodes: { side: 'high', enter: 250, exit: 250 }
+    hypoEpisodes: { side: 'low', enter: 70, exit: 70, enterCut: 'low', exitCut: 'low' },
+    hypo2Episodes: { side: 'low', enter: 54, exit: 70, enterCut: 'vlow', exitCut: 'low' },
+    hyperEpisodes: { side: 'high', enter: 180, exit: 180, enterCut: 'high', exitCut: 'high' },
+    hyper2Episodes: { side: 'high', enter: 250, exit: 250, enterCut: 'vhigh', exitCut: 'vhigh' }
   };
   function glucoseEpisodes(c, def) {
     if (c.cadence == null) return { n: null, totalMin: null, episodes: null, reason: 'cadence-unmeasured' };
     const minCells = Math.max(1, Math.round(15 / c.cadence));
     const low = def.side === 'low';
+    const cut = cutsFor(c.unit);
+    const enter = def.enterCut ? cut[def.enterCut] : def.enter;
+    const exit = def.exitCut ? cut[def.exitCut] : def.exit;
     const eps = [];
     let run = /** @type {any} */ (null); // candidate or open episode
     let rec = 0; // consecutive recovered cells inside an open episode
@@ -22210,8 +22312,8 @@ const PulseDex = window.PulseDex;
       }
       seen++;
       const v = c.gV[i];
-      const beyond = cens || (!otherCens && (low ? v < def.enter : v > def.enter));
-      const recovered = otherCens || (!cens && (low ? v >= def.exit : v <= def.exit));
+      const beyond = cens || (!otherCens && (low ? v < enter : v > enter));
+      const recovered = otherCens || (!cens && (low ? v >= exit : v <= exit));
       if (!run) {
         if (beyond) run = { s: i, last: i, x: cens ? null : v, censored: cens, open: minCells <= 1 };
         continue;
@@ -22250,6 +22352,7 @@ const PulseDex = window.PulseDex;
      `isFloor` says the published area is a lower bound. Fewer than one analysable hour → null. */
   function glucoseAuc(c) {
     if (c.cadence == null) return { aucBelow70: null, aucAbove180: null, measuredHours: null, censoredBelow: null, censoredAbove: null, reason: 'cadence-unmeasured' };
+    const cut = cutsFor(c.unit);
     let below = 0,
       above = 0,
       cells = 0,
@@ -22261,8 +22364,8 @@ const PulseDex = window.PulseDex;
       if (!_ana(c, i)) continue;
       cells++;
       const v = c.gV[i];
-      if (v < 70) below += 70 - v;
-      else if (v > 180) above += v - 180;
+      if (v < cut.low) below += cut.low - v;
+      else if (v > cut.high) above += v - cut.high;
     }
     const hours = (cells * c.cadence) / 60;
     if (hours < 1) return { aucBelow70: null, aucAbove180: null, measuredHours: round(hours, 2), censoredBelow: cb, censoredAbove: ca, reason: 'under-1-measured-hour' };
@@ -22536,7 +22639,7 @@ const PulseDex = window.PulseDex;
         if (refused) refused.push({ day: k, n: nMeasured, reason: 'under-6-readings' });
         continue;
       }
-      const cm = coreMetrics(vals, _censoredIn(c, cells));
+      const cm = coreMetrics(vals, _censoredIn(c, cells), c.unit);
       // §∅ — the day's count is its MEASURED readings; a day of fewer than 6 is skipped as before.
       const { tbr1, tbr2, tar1, tar2 } = cm.tir;
       if (cm.n < 6 || tbr1 == null || tbr2 == null || tar1 == null || tar2 == null) {
@@ -22842,7 +22945,7 @@ const PulseDex = window.PulseDex;
     // RAW means pre-CLEANING (warm-up, gaps, compression), not pre-absence: an absent reading is not
     // at the clip rail, and `Math.min` over a null reads 0, which is a floor no sensor reported.
     const clampSat = detectClampSaturation(frame.vMgdl);
-    const core = coreMetrics(ana.vals, _censoredIn(c, null));
+    const core = coreMetrics(ana.vals, _censoredIn(c, null), c.unit);
     /* GD-2 · a bridged short-gap cell (`FLAG.GAP`) is interpolated, and `_ana` admits it, so it sits inside
        `n`, the mean, the GMI and the TIR share. The record states how many of its `n` cells the sensor read
        and how many the bridge drew. Reduced coverage annotates: no figure changes, and a consumer reads the
@@ -22963,6 +23066,8 @@ const PulseDex = window.PulseDex;
             },
       // how many wears the warm-up pass fired on; 0 means it looked at every wear and suppressed none
       warmupWears: c.warmupWears,
+      // GLU-L3 · opening blocks that read like a warm-up at a start no row declared; counted, not removed
+      warmupSuspect: c.warmupSuspect,
       // B3 — the warm-up block the pass tested, and whether a producer declared it or the default ran
       warmupWindow: c.warmupWindow,
       clampSat,
@@ -23131,7 +23236,45 @@ const PulseDex = window.PulseDex;
   //   · TIMESTAMPED SERVINGS (rows with a time): times → meal markers (carb g →
   //     light/medium/heavy) for excursion tagging.
   // ════════════════════════════════════════════════════════════════════════
-  function pearson(xs, ys) {
+  /* GLU-L5 · two-sided p of r = 0 over n independent pairs: Student t with n - 2 degrees of freedom, by the
+     finite series that holds for a whole number of them, so no table and no approximation. */
+  function pearsonP(r, n) {
+    if (r == null || !(n >= 3)) return null;
+    const df = n - 2;
+    if (Math.abs(r) >= 1) return 0;
+    const cos2 = 1 - r * r, // cos² of atan(t / √df)
+      sin = Math.abs(r);
+    let term = 1,
+      sum = 0;
+    if (df % 2 === 0) {
+      for (let k = 0; k < df / 2; k++) {
+        if (k) term *= (cos2 * (2 * k - 1)) / (2 * k);
+        sum += term;
+      }
+      return Math.max(0, 1 - sin * sum);
+    }
+    for (let k = 0; k < (df - 1) / 2; k++) {
+      if (k) term *= (cos2 * 2 * k) / (2 * k + 1);
+      sum += term;
+    }
+    return Math.max(0, 1 - (2 / Math.PI) * (Math.asin(sin) + sin * Math.sqrt(cos2) * sum));
+  }
+  /* A strength word needs an r that chance gives in at most 5 % of records of this length. Of 3-day records
+     with no relation in them, 59 % read "strong". Under 7 days a true r of 0.7 passes in fewer than half of
+     the records, so the answer there is "too few days", which is not "no relation". */
+  const CORR_MIN_DAYS = 7;
+  function corrStrength(r, n, p) {
+    if (r == null) return { word: null, reason: 'no-correlation' };
+    if (n < CORR_MIN_DAYS) return { word: null, reason: 'too-few-days' };
+    if (p == null || p > 0.05) return { word: null, reason: 'not-distinguishable-from-none' };
+    const a = Math.abs(r);
+    return { word: a < 0.4 ? 'weak' : a < 0.6 ? 'moderate' : 'strong', reason: null };
+  }
+  function pearson(xs, ys, meta) {
+    if (meta) {
+      meta.n = Math.min(xs.length, ys.length);
+      meta.p = null;
+    }
     const n = Math.min(xs.length, ys.length);
     if (n < 3) return null;
     let sx = 0,
@@ -23153,7 +23296,9 @@ const PulseDex = window.PulseDex;
       dy += b * b;
     }
     if (dx === 0 || dy === 0) return null;
-    return +(num / Math.sqrt(dx * dy)).toFixed(2);
+    const rr = num / Math.sqrt(dx * dy);
+    if (meta) meta.p = pearsonP(rr, n);
+    return +rr.toFixed(2);
   }
   /* §∅ ABSENCE IS NULL — an unmeasured meal has no carbohydrate band. The old form read
      `g == null ? 'medium'`, so a meal with NO gram figure took the same grade as a measured 30-74 g
@@ -23279,7 +23424,7 @@ const PulseDex = window.PulseDex;
         fat: num(cells, ci.fat)
       };
       const key = dayKeyStr(ms);
-      if (hasTime && carbVal != null && carbVal >= 8) {
+      if (hasTime && carbVal != null && carbVal > 0) {
         const d = new Date(ms);
         servings.push({ ms, minOfDay: d.getUTCHours() * 60 + d.getUTCMinutes(), carbs: carbVal, label: cells[ci.group] || 'Meal' });
       }
@@ -23296,34 +23441,68 @@ const PulseDex = window.PulseDex;
       }
     }
 
-    // build meal markers from timestamped servings (cluster within 45 min → one meal)
-    let mealMarkers = null;
+    /* GLU-L6 · meal markers from the log. The old form kept a time-of-day bin and dropped the dates, so a cake
+       eaten once was scored on every day, a dinner of three foods was graded by one food, and a dinner at 18:50
+       or 19:10 became two meals. Now: servings within MEAL_JOIN_MIN of the first one are ONE meal event, with
+       their carbohydrate summed; the 8 g floor reads the meal, not the food. Events then group into markers by
+       time of day, on a gap and a width limit, never on a fixed bin. `events` holds each event's own stamp.
+       `carbsAvg` is per meal, `carbsTotal` over all of them, and `occurrences` names the divisor. */
+    const MEAL_JOIN_MIN = 45,
+      MEAL_FLOOR_G = 8,
+      DAY_MIN = 1440;
+    let mealMarkers = null,
+      nServings = 0;
     if (hasTime && servings.length) {
-      servings.sort((a, b) => a.minOfDay - b.minOfDay);
-      const byMeal = new Map();
-      for (const s of servings) {
-        const bucket = Math.round(s.minOfDay / 45);
-        const k = bucket;
-        if (!byMeal.has(k)) byMeal.set(k, { minSum: 0, carbs: 0, n: 0, label: s.label });
-        const m = byMeal.get(k);
-        m.minSum += s.minOfDay;
-        m.carbs += s.carbs;
-        m.n++;
+      servings.sort((x, y) => x.ms - y.ms);
+      const joined = [];
+      for (const sv of servings) {
+        const ev = joined[joined.length - 1];
+        if (ev && sv.ms - ev.ms <= MEAL_JOIN_MIN * 60000) {
+          ev.carbs += sv.carbs;
+          ev.n++;
+        } else joined.push({ ms: sv.ms, at: sv.minOfDay, carbs: sv.carbs, n: 1, label: sv.label });
       }
-      mealMarkers = [...byMeal.values()].map((m) => {
-        const mod = Math.round(m.minSum / m.n);
-        /* F3 — `m.carbs` sums EVERY serving in this bucket across EVERY day of the file: the bucket is a
-           time of day (round(minOfDay / 45)), not a calendar day, so ten breakfasts merge into one. The
-           old expression divided that total by `m.n * 0 + 1`, a constant 1, and the forEach below then
-           re-graded the same rounded total — so the field named `carbsAvg` carried a multi-day total and
-           `carbCategory` graded it: ten 20 g breakfasts read `heavy` at 200 g where each was `light`.
-           Divided by the occurrence count, so the average is an average and the grade is a meal-sized
-           number. `carbsTotal` keeps the old quantity under its own name and `occurrences` names the
-           divisor, so a reader can tell an average over ten days from one over a single serving. */
-        const carbsTotal = Math.round(m.carbs);
-        const carbsAvg = Math.round(m.carbs / m.n);
-        return { minOfDay: mod, category: carbCategory(carbsAvg), label: m.label, carbsAvg, carbsTotal, occurrences: m.n };
+      const events = joined.filter((ev) => ev.carbs >= MEAL_FLOOR_G).sort((x, y) => x.at - y.at || x.ms - y.ms);
+      for (const ev of events) nServings += ev.n;
+      // the day is a circle: open it at its widest empty stretch, so a snack near midnight stays one marker
+      let open = 0,
+        widest = -1;
+      for (let i = 0; i < events.length; i++) {
+        const before = i ? events[i].at - events[i - 1].at : events[0].at + DAY_MIN - events[events.length - 1].at;
+        if (before > widest) {
+          widest = before;
+          open = i;
+        }
+      }
+      const groups = [];
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[(open + i) % events.length];
+        const at = ev.at + (open + i >= events.length ? DAY_MIN : 0);
+        const g = groups[groups.length - 1];
+        if (g && at - g.last <= MEAL_JOIN_MIN && at - g.first <= 2 * MEAL_JOIN_MIN) {
+          g.last = at;
+          g.sum += at;
+          g.list.push(ev);
+        } else groups.push({ first: at, last: at, sum: at, list: [ev] });
+      }
+      const markers = groups.map((g) => {
+        const n = g.list.length;
+        const carbs = g.list.reduce((t, ev) => t + ev.carbs, 0);
+        const names = new Map();
+        for (const ev of g.list) names.set(ev.label, (names.get(ev.label) || 0) + 1); // absence-ok: a tally of food names starts at a legal zero
+        const label = [...names.entries()].sort((x, y) => y[1] - x[1])[0][0];
+        const carbsAvg = Math.round(carbs / n);
+        return {
+          minOfDay: Math.round(g.sum / n) % DAY_MIN,
+          category: carbCategory(carbsAvg),
+          label,
+          carbsAvg,
+          carbsTotal: Math.round(carbs),
+          occurrences: n,
+          events: g.list.map((ev) => ev.ms).sort((x, y) => x - y)
+        };
       });
+      if (markers.length) mealMarkers = markers.sort((x, y) => x.minOfDay - y.minOfDay);
     }
 
     const daily = [...days.values()]
@@ -23348,7 +23527,7 @@ const PulseDex = window.PulseDex;
       daily,
       mealMarkers,
       nDays: daily.length,
-      nServings: servings.length,
+      nServings,
       // GQ-1 F1 · rows refused because the file proved both day orders; the reason is null when it did not.
       rowsDropped: { dayOrder: nutDayOrderDropped },
       dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null
@@ -23388,6 +23567,7 @@ const PulseDex = window.PulseDex;
     const col = (k) => matched.map((m) => m[k]);
     const carbsKey = matched.some((m) => m.netCarbs != null) ? 'netCarbs' : 'carbs';
     const carbs = col(carbsKey).map((v) => (v == null ? NaN : v));
+    const stats = [];
     const pair = (a, b) => {
       const xs = [],
         ys = [];
@@ -23397,7 +23577,10 @@ const PulseDex = window.PulseDex;
           ys.push(b[i]);
         }
       }
-      return pearson(xs, ys);
+      const meta = { n: 0, p: null };
+      const rv = pearson(xs, ys, meta);
+      stats.push(Object.assign({ n: meta.n, p: meta.p }, corrStrength(rv, meta.n, meta.p)));
+      return rv;
     };
     const corr = {
       carbsVsMean: pair(carbs, col('mean')),
@@ -23413,7 +23596,10 @@ const PulseDex = window.PulseDex;
         col('tir')
       )
     };
-    return { matchedDays: matched.length, carbsKey, matched, corr, overlap: matched.length };
+    // one row for each pair: its own day count (a pair drops the days where its nutrient is absent), p and word
+    const corrStats = /** @type {Record<string, any>} */ ({});
+    Object.keys(corr).forEach((k, i) => (corrStats[k] = stats[i]));
+    return { matchedDays: matched.length, carbsKey, matched, corr, corrStats, overlap: matched.length };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -23547,6 +23733,7 @@ const PulseDex = window.PulseDex;
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
         warmupWears: r.warmupWears,
+        warmupSuspect: r.warmupSuspect || null,
         warmupWindow: r.warmupWindow || null,
         // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
@@ -23626,6 +23813,7 @@ const PulseDex = window.PulseDex;
         conga2h: r.conga2,
         conga4h: r.conga4,
         modd: r.modd,
+        moddPairs: r.moddPairs == null ? null : r.moddPairs,
         gvp: r.gvp,
         jIndex: r.jIndex,
         lbgi: r.lbgi,
@@ -24142,6 +24330,8 @@ const PulseDex = window.PulseDex;
         warmedOver: r.warmedOver || null,
         // B3 — the warm-up block the pass tested: { min, maxMin, source: 'declared' | 'default' }
         warmupWindow: r.warmupWindow || null,
+        // GLU-L3 · opening blocks that read like a warm-up where no sensor change is declared; still counted
+        warmupSuspect: r.warmupSuspect || null,
         /* §F1.1 — CONTINUOUS coverage, the sibling of HRVDex's sparse block (§6.2). GlucoDex declared no
            duration key `adaptEnvelopeNode` reads, so a well-controlled ZERO-EVENT CGM record collapsed to
            a point at t0Ms — the healthiest record was the one that dropped out of fusion.
@@ -24237,6 +24427,7 @@ const PulseDex = window.PulseDex;
         titr: r.titr,
         mage: r.mage == null ? null : r.mage,
         modd: r.modd == null ? null : r.modd,
+        moddPairs: r.moddPairs == null ? null : r.moddPairs,
         adrr: r.adrr == null ? null : r.adrr,
         // the days the mean averaged, of the calendar days the record holds — a 2-of-7 mean is not a week
         adrrDays: r.adrrDays == null ? null : r.adrrDays,
@@ -24244,6 +24435,7 @@ const PulseDex = window.PulseDex;
         gvp: r.gvp == null ? null : r.gvp,
         // the path length's basis — steps actually traced, of steps in the grid. Without it a
         // consumer cannot tell a fully-observed night from one mostly reconstructed across gaps.
+        pathCadenceMin: r.pathCadenceMin == null ? null : r.pathCadenceMin,
         gvpPairs: r.gvpPairs == null ? null : r.gvpPairs,
         gvpComparable: r.gvpComparable == null ? null : r.gvpComparable,
         /* MET-1 — COMPUTED, AND OFF THE BUS. `variability()` computes CONGA at 1 h, 2 h and 4 h,
@@ -24449,7 +24641,11 @@ const PulseDex = window.PulseDex;
     _quantile: quantile,
     hhmm,
     parseNutrition,
+    correlateNutrition,
     pearson,
+    pearsonP,
+    corrStrength,
+    cutsFor,
     // exposed for the §∅ absence group: `carbCategory`'s absent arm is unreachable through
     // parseNutrition, because the serving push drops a serving with no carb figure before it can
     // reach a meal bucket. The grade is this function's contract, so the group asserts it here.

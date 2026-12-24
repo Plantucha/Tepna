@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="65e5954fa95b" data-compute-hash="100c64006d61"><head>
+<html lang="en" data-manifest-hash="63ea9e4f5211" data-compute-hash="371540dbb16d"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-K/sQoRzzDAWCAfDPfAj+vjy+2VP5dzz3V1HxKRBF0Do=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-YRjQLp3AKcTFvAeo27kqg8jD9t+aNFxOL6Sus9B17kc=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-ktSH18HYZa3oS/S2BE7jKxmcGkiYMmBNmHwTR9ntN1w=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mj+wIRSJ1LaWYCWTCzqmLe7Jdc9KnkogrjsF55GcxvA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-K/sQoRzzDAWCAfDPfAj+vjy+2VP5dzz3V1HxKRBF0Do=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-URw/GvMRYav0WKzm9SgWCti/Ycjfd2LQ3vCQVXGIi1M=' 'sha256-dByhA/nJJ6DnEmnWdjMGXPamXOQc/kAUeDq7DCkZcuY=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-mj+wIRSJ1LaWYCWTCzqmLe7Jdc9KnkogrjsF55GcxvA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vUiB6irimCugv1yd2dcNcH/dKvZSk2+/IzpZ+uxmVRA='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v3.14.0</title>
@@ -17213,9 +17213,15 @@ function detectClockSkew(recs, opts) {
       pairs.push({
         a: dated[i].node,
         b: dated[j].node,
+        /* The place of each record in `recs`. A node can have two records, so its name does not say which
+           one gave the lag (Tern #21181). */
+        aRec: recs.indexOf(dated[i]),
+        bRec: recs.indexOf(dated[j]),
         lagSec: est.lagSec,
         peakOverFloor: est.peakOverFloor,
         hits: est.hits,
+        nA: est.nA,
+        nB: est.nB,
         floor: est.floor,
         skewed: Math.abs(est.lagSec) > tolSec && est.peakOverFloor != null && est.peakOverFloor >= minPeak
       });
@@ -17229,11 +17235,22 @@ function detectClockSkew(recs, opts) {
     (byNode[p.a] = byNode[p.a] || []).push({ other: p.b, lagSec: p.lagSec, skewed: p.skewed, peakOverFloor: p.peakOverFloor });
     (byNode[p.b] = byNode[p.b] || []).push({ other: p.a, lagSec: -p.lagSec, skewed: p.skewed, peakOverFloor: p.peakOverFloor });
   });
+  /* ONE PAIR NAMES NO CLOCK (board #20964, OV-1). A lag between two nodes is one number about BOTH
+     clocks. With a single partner, the two sides each pass every test below with opposite signs, so
+     both got a finding, both moved, and the delay came back inverted. A finding needs two DISTINCT
+     partner nodes; a second record of the same node is not a second witness. */
+  var _partners = function (node) {
+    var seen = {};
+    (byNode[node] || []).forEach(function (r) {
+      if (r.other !== node) seen[r.other] = 1;
+    });
+    return Object.keys(seen).length;
+  };
   var findings = [];
   Object.keys(byNode).forEach(function (node) {
     var rel = byNode[node];
     if (
-      rel.length < 1 ||
+      _partners(node) < 2 ||
       !rel.every(function (r) {
         return r.skewed;
       })
@@ -17285,6 +17302,31 @@ function detectClockSkew(recs, opts) {
       note: node + ' timestamps appear ' + Math.abs(Math.round(medLag / 60)) + ' min ' + (medLag > 0 ? 'BEHIND' : 'AHEAD OF') + ' every other node — its internal clock is wrong, not its physiology.'
     });
   });
+  /* A skewed pair that the rule above leaves without a node is STATED, never dropped: the clocks do
+     disagree, and the reader must know that nothing says which one is wrong. `lagSec` is the shift to
+     ADD to `a` to line it up with `b`. Read before the RTC pass below, which is other evidence. */
+  var unattributed = pairs
+    .filter(function (p) {
+      return p.skewed && p.a !== p.b && (_partners(p.a) < 2 || _partners(p.b) < 2);
+    })
+    .map(function (p) {
+      /* `fitAgrees` is the chance test of the pair, and `runFusion` sets it from a fit of the two records. With
+         few events, two hits by chance pass the peak floor (Petrel #21029, P1), so the peak alone is
+         no evidence of a fault. `null` here says that no fit has examined the pair. */
+      return {
+        a: p.a,
+        b: p.b,
+        aRec: p.aRec,
+        bRec: p.bRec,
+        lagSec: p.lagSec,
+        peakOverFloor: p.peakOverFloor,
+        hits: p.hits,
+        nA: p.nA,
+        nB: p.nB,
+        fitAgrees: /** @type {boolean | null} */ (null),
+        reason: 'one-pair-only'
+      };
+    });
   /* FINISHED-WORK-IMPROVEMENTS §A 2b — declared RTC-readback findings. A rec that carries a
      `rtcOffsetS` above the same tolerance the pairwise estimator uses is a claim from a DEVICE+HOST
      RTC readback (the ring's crystal watched against the host, `_rtclog.csv` via
@@ -17308,7 +17350,7 @@ function detectClockSkew(recs, opts) {
       note: r.node + ' RTC readback declares clock ' + Math.abs(Math.round(o)) + 's ' + (o > 0 ? 'BEHIND' : 'AHEAD OF') + ' host — declared, not silently corrected.'
     });
   });
-  return { pairs: pairs, findings: findings, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
+  return { pairs: pairs, findings: findings, unattributed: unattributed, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
 }
 
 /* ── BEAT-LEVEL CORROBORATION OF THE EVENT-DERIVED SKEW (§F6) ──────────────────────────────────────
@@ -17627,32 +17669,38 @@ function runFusion(recs, opts) {
      channel agrees at the same large offset (a sharp confident peak), while for a healthy node its
      channel set is split — the offender pulls one way, its peers sit at zero — and the peak lands at
      ~0. The offender is therefore simply the confident fit with the largest |offset|. */
+  var _timesOf = function (r) {
+    return r.events
+      .map(function (e) {
+        return e.tMs;
+      })
+      .filter(function (t) {
+        return t != null && isFinite(t);
+      });
+  };
+  var _chansOf = function (r) {
+    var byImpulse = {};
+    r.events.forEach(function (e) {
+      if (e.tMs == null || !isFinite(e.tMs)) return;
+      var k = e.impulse || 'event';
+      (byImpulse[k] = byImpulse[k] || []).push(e.tMs);
+    });
+    return Object.keys(byImpulse)
+      .sort()
+      .map(function (imp) {
+        return { node: r.node, channel: imp, times: byImpulse[imp] };
+      });
+  };
   var _fitFor = function (node) {
     /** @type {any} */ var anchor = null;
     /** @type {any[]} */ var chans = [];
     (recs || []).forEach(function (r) {
       if (!r || r.dateUnknown || !r.events || !r.events.length) return;
       if (r.node === node) {
-        anchor = r.events
-          .map(function (e) {
-            return e.tMs;
-          })
-          .filter(function (t) {
-            return t != null && isFinite(t);
-          });
+        anchor = _timesOf(r);
         return;
       }
-      var byImpulse = {};
-      r.events.forEach(function (e) {
-        if (e.tMs == null || !isFinite(e.tMs)) return;
-        var k = e.impulse || 'event';
-        (byImpulse[k] = byImpulse[k] || []).push(e.tMs);
-      });
-      Object.keys(byImpulse)
-        .sort()
-        .forEach(function (imp) {
-          chans.push({ node: r.node, channel: imp, times: byImpulse[imp] });
-        });
+      chans = chans.concat(_chansOf(r));
     });
     /* POOLED, not voted (POOLED-CLOCK-FIT-2026-07-31-BRIEF §5.5). A REPORTED refinement only —
        `skewApplied` below shifts events by `skew.findings[].offsetSec` from `detectClockSkew`, never by
@@ -17704,6 +17752,26 @@ function runFusion(recs, opts) {
      node the evidence cannot place. */
   var UNDISCIPLINED_NODES = { CPAPDex: 'no user-settable clock, no NTP — its offset is permanent and must be measured' };
   var _tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
+  /* P1 (Tern #21065) — A PAIR IS STATED AS A FAULT ONLY WHEN A FIT CONFIRMS IT. The pooled fit has its
+     own null test, so a confident fit of either node whose shift agrees with the lag of the pair is
+     the evidence that the lag is not chance. A fit states the shift to ADD to its own node: the lag
+     itself for `a`, and the opposite sign for `b`.
+     The fit reads the TWO RECORDS of the entry (R1, Petrel #21164), not `skewFits`. That one is for a
+     node: with two records of one node it anchors on the last record and pools both as channels, so the
+     order of the files decided if the lag of the other record was confirmed. */
+  (skew.unattributed || []).forEach(function (p) {
+    var two = [recs[p.aRec], recs[p.bRec]];
+    var sides = [
+      { fit: fitClockOffsetPooled(_timesOf(two[0]), _chansOf(two[1]), opts), want: p.lagSec },
+      { fit: fitClockOffsetPooled(_timesOf(two[1]), _chansOf(two[0]), opts), want: -p.lagSec }
+    ].filter(function (s) {
+      return !!s.fit;
+    });
+    if (!sides.length) return;
+    p.fitAgrees = sides.some(function (s) {
+      return s.fit.confident === true && s.fit.offsetSec != null && isFinite(s.fit.offsetSec) && Math.abs(s.fit.offsetSec - s.want) <= _tolSec;
+    });
+  });
   var _cands = Object.keys(skewFits)
     .filter(function (n) {
       return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n];
@@ -17748,12 +17816,21 @@ function runFusion(recs, opts) {
   }
 
   var skewApplied = [];
+  /* A pairwise finding that the pooled fit outranks: it stays in `findings` and is listed here. */
+  var skewNotApplied = [];
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
     var byNode = {};
     skew.findings.forEach(function (f) {
       /* The coarse finding's own number is superseded by the pooled one for the SAME node — same
          correction, measured better — so a night the coarse detector did accept is not shifted twice
          nor shifted by the blunter estimate. */
+      /* ONE relative shift, ONE node moved (#20964, OV-1 rule 4). The pooled fit already lines its
+         node up with the others, so a pairwise move of a SECOND node counts the same shift twice. An
+         `rtc-readback` finding is a measurement of that node's own clock and still applies. */
+      if (_pooledPick && f.node !== _pooledPick.node && f.source !== 'rtc-readback') {
+        skewNotApplied.push({ node: f.node, offsetSec: f.offsetSec, reason: 'pooled-fit-moved-another-node', movedNode: _pooledPick.node });
+        return;
+      }
       byNode[f.node] = f;
     });
     if (_pooledPick) {
@@ -18183,6 +18260,10 @@ function runFusion(recs, opts) {
     clockSkew: {
       findings: skew.findings,
       applied: skewApplied,
+      /* Always arrays (#20964, OV-1). An empty array does NOT say that the clocks agree: a night with
+         too few events in each node has no pair to compare, and only an empty `pairs` shows that. */
+      notApplied: skewNotApplied,
+      unattributed: skew.unattributed || [],
       pairs: skew.pairs,
       fits: skewFits,
       beatCheck: skew.beatCheck || null,
@@ -24336,7 +24417,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     /* The one line a reader needs when NOTHING came back: the pass ran, it refused, and the quiet
        above is refusal rather than agreement. Only when no finding survived, because a night with
        both a finding and a veto already shows the reader that the pass spoke. */
-    if (vetoes.length && !(cs.findings && cs.findings.length)) {
+    if (vetoes.length && !(cs.findings && cs.findings.length) && !(cs.unattributed && cs.unattributed.length)) {
       out.push('\u23f1 The clock-skew pass compared nothing after excluding ' + vetoes.length + ' recording(s), so the absence of a correction above is NOT agreement between the clocks.');
     }
     return out;
@@ -24357,6 +24438,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     (cs.findings || []).forEach(function (f) {
       if (f && f.node) named[f.node] = true;
     });
+    var _pairSpoke = (cs.findings && cs.findings.length) || (cs.unattributed && cs.unattributed.length);
     cs.applied.forEach(function (a) {
       if (!a || !a.node || named[a.node] || a.offsetSec == null || !isFinite(a.offsetSec)) return;
       var abs = Math.abs(a.offsetSec);
@@ -24372,10 +24454,77 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           (a.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
           ' the other nodes. The fusion moved its events by that amount before it compared anything (' +
           how.join(', ') +
-          '). The pairwise check named no node, so this line is the only notice of the correction. Fix the device clock — this correction is fitted from the data, not authoritative.'
+          '). ' +
+          (_pairSpoke ? 'The pairwise check did not name this node.' : 'The pairwise check named no node, so this line is the only notice of the correction.') +
+          ' Fix the device clock — this correction is fitted from the data, not authoritative.'
       );
     });
     return out;
+  }
+
+  /* ── TWO CLOCKS DISAGREE AND ONE PAIR CANNOT SAY WHICH IS WRONG (board #20964, OV-1) ────────────
+     `cs.unattributed` holds each skewed pair that names no node. Its line states the pair and says
+     whether other evidence moved one of the two; it never picks a side itself. A pair that no
+     confident fit confirms (`fitAgrees` is not true) gets a line with no size and no direction. */
+  function skewPairLines(cs, al, tolSec) {
+    var moved = {};
+    ((al && al.applied) || []).forEach(function (m) {
+      if (m && m.node) moved[m.node] = 'measured';
+    });
+    ((cs && cs.applied) || []).forEach(function (m) {
+      if (m && m.node) moved[m.node] = m.source || 'unstated';
+    });
+    /* T1 (Tern #21000) — two records of one node give two entries for the same two clocks. The reader
+       gets ONE line for each pair of nodes: one lag when the entries agree inside the match tolerance
+       (the entry with the best evidence speaks), and every lag when they do not. */
+    var tol = tolSec != null ? tolSec : 120;
+    var pairs = [],
+      byKey = {};
+    ((cs && cs.unattributed) || []).forEach(function (p) {
+      var turned = p.a > p.b;
+      var key = JSON.stringify(turned ? [p.b, p.a] : [p.a, p.b]);
+      if (!byKey[key]) pairs.push((byKey[key] = { a: p.a, b: p.b, lags: [] }));
+      var g = byKey[key];
+      /* P1 (Tern #21065) — only an entry that a confident fit confirms has a size to print. */
+      if (p.fitAgrees === true) g.lags.push({ sec: g.a === p.a ? p.lagSec : -p.lagSec, peak: p.peakOverFloor });
+    });
+    return pairs.map(function (g) {
+      var by = [g.a, g.b]
+        .filter(function (n) {
+          return Object.prototype.hasOwnProperty.call(moved, n);
+        })
+        .map(function (n) {
+          return ' Other evidence moved ' + n + ' (' + moved[n] + ').';
+        })
+        .join('');
+      if (!g.lags.length) return '⏱ The events of ' + g.a + ' and ' + g.b + ' are too few or too weak to compare the two clocks. This check states no difference and moved no events.' + by;
+      var secs = g.lags.map(function (l) {
+        return l.sec;
+      });
+      var agree = Math.max.apply(null, secs) - Math.min.apply(null, secs) <= tol;
+      var best = g.lags.reduce(function (x, y) {
+        return y.peak > x.peak ? y : x;
+      });
+      var said = (agree ? [best] : g.lags)
+        .map(function (l) {
+          var abs = Math.abs(l.sec);
+          return (abs >= 60 ? (abs / 60).toFixed(1) + ' min' : Math.round(abs) + ' s') + ' ' + (l.sec > 0 ? 'BEHIND' : 'AHEAD OF') + ' ' + g.b + ' (evidence: ' + l.peak + '× over chance)';
+        })
+        .join(' in one record pair, and ');
+      return (
+        '⏱ The clocks of ' +
+        g.a +
+        ' and ' +
+        g.b +
+        ' disagree: ' +
+        g.a +
+        ' runs ' +
+        said +
+        (agree ? '' : ' in another') +
+        '. One pair cannot show which clock is wrong, so this check moved no events.' +
+        by
+      );
+    });
   }
 
   /* ── A MEASURED CLOCK AND ITS CHECK (CPAP-CLOCK-CONSUMER §5) ────────────────────────────────────
@@ -24446,6 +24595,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (cs && cs.findings && cs.findings.length) {
       cs.findings.forEach(function (f) {
         var mins = Math.abs(f.offsetSec) / 60;
+        var held = (cs.notApplied || []).filter(function (n) {
+          return n.node === f.node && f.source !== 'rtc-readback';
+        })[0];
         warnAll.push(
           '⏱ ' +
             f.node +
@@ -24455,7 +24607,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
             ' ' +
             f.againstNodes.join(' + ') +
-            '. Events were realigned by that amount before fusing (evidence: ' +
+            (held ? '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode + ' (evidence: ' : '. Events were realigned by that amount before fusing (evidence: ') +
             f.peakOverFloor +
             '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.'
         );
@@ -24512,6 +24664,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var _applied = skewAppliedLines(cs);
     for (var _a = 0; _a < _applied.length; _a++) warnAll.push(_applied[_a]);
     var _al = FUSION && FUSION.clockAlignment;
+    var _pairs = skewPairLines(cs, _al, TOL);
+    for (var _p = 0; _p < _pairs.length; _p++) warnAll.push(_pairs[_p]);
     var _measured = clockAlignmentLines(_al);
     for (var _m = 0; _m < _measured.length; _m++) warnAll.push(_measured[_m]);
     R.renderAll(RECS, FUSION, warnAll);
