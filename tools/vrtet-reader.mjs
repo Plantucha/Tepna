@@ -73,7 +73,9 @@ export const SETS = Object.freeze({
 /* The code of a COVISLEEP recording, from its file name. The archive has three forms
    (Kestrel #22553): `S<n>` (long COVID, `edfs/S2_PSG.edf`), `T1_<n>` and `T2_<n>`
    (`edfs/T1_5_PSG.edf`). The code pairs a recording with its hypnogram. The number is read as a
-   number, so `S02` and `S2` are one code and the split refuses them. */
+   number, so `S02` and `S2` are one code and the split refuses them. The function keeps its old name
+   for its callers: it gives the code of a recording, not a person. The person question stays open
+   (note-1r), and the split reads the group of `groupOfCovisleep`. */
 const COVI_NAME = /^(S|T[12]_)0*(\d+)_PSG\.edf$/i;
 export function personOfCovisleep(name) {
   const m = COVI_NAME.exec(basename(String(name)));
@@ -111,9 +113,9 @@ const byteSort = (arr) => arr.slice().sort((x, y) => Buffer.compare(Buffer.from(
 export function splitCovisleep(names, step = SPLIT_STEP) {
   const base = names.map((n) => basename(String(n)));
   const bad = base.filter((n) => personOfCovisleep(n) == null);
-  if (bad.length) return { refused: `${bad.length} names give no person: ${bad.slice(0, 3).join(', ')}` };
+  if (bad.length) return { refused: `${bad.length} names give no code: ${bad.slice(0, 3).join(', ')}` };
   if (new Set(base).size !== base.length) return { refused: 'two recordings have one base name' };
-  if (new Set(base.map(personOfCovisleep)).size !== base.length) return { refused: 'two recordings have one person code' };
+  if (new Set(base.map(personOfCovisleep)).size !== base.length) return { refused: 'two recordings have one code' };
   if (base.length !== SETS.covisleep.count) return { refused: `the count of recordings is ${base.length}, not ${SETS.covisleep.count}` };
   const byGroup = new Map();
   for (const n of base) {
@@ -472,14 +474,14 @@ export function selftest() {
   const ok = (name, cond, detail = '') => (cond ? pass++ : fails.push(`${name}${detail ? ` — ${detail}` : ''}`));
 
   // 1 · the person and the split
-  ok('S2_PSG.edf is the person S2', personOfCovisleep('edfs/S2_PSG.edf') === 'S2');
-  ok('T1_5_PSG.edf is the person T1_5', personOfCovisleep('edfs/T1_5_PSG.edf') === 'T1_5');
-  ok('T2_31_PSG.edf is the person T2_31', personOfCovisleep('T2_31_PSG.edf') === 'T2_31');
-  ok('T1_1 and T1_10 are two persons', personOfCovisleep('T1_1_PSG.edf') === 'T1_1' && personOfCovisleep('T1_10_PSG.edf') === 'T1_10');
-  ok('T3_5 and a bare T41 give no person', personOfCovisleep('T3_5_PSG.edf') === null && personOfCovisleep('T41_PSG.edf') === null);
-  ok('a name with no S or T gives no person', personOfCovisleep('X2_PSG.edf') === null);
+  ok('S2_PSG.edf is the code S2', personOfCovisleep('edfs/S2_PSG.edf') === 'S2');
+  ok('T1_5_PSG.edf is the code T1_5', personOfCovisleep('edfs/T1_5_PSG.edf') === 'T1_5');
+  ok('T2_31_PSG.edf is the code T2_31', personOfCovisleep('T2_31_PSG.edf') === 'T2_31');
+  ok('T1_1 and T1_10 are two codes', personOfCovisleep('T1_1_PSG.edf') === 'T1_1' && personOfCovisleep('T1_10_PSG.edf') === 'T1_10');
+  ok('T3_5 and a bare T41 give no code', personOfCovisleep('T3_5_PSG.edf') === null && personOfCovisleep('T41_PSG.edf') === null);
+  ok('a name with no S or T gives no code', personOfCovisleep('X2_PSG.edf') === null);
   const names = covisleepNames();
-  ok('the real forms give 93 persons', names.length === 93 && new Set(names.map(personOfCovisleep)).size === 93 && !names.some((n) => personOfCovisleep(n) == null));
+  ok('the real forms give 93 codes', names.length === 93 && new Set(names.map(personOfCovisleep)).size === 93 && !names.some((n) => personOfCovisleep(n) == null));
   ok('T1_5 and T2_5 are the group T5, S2 is the group S2', groupOfCovisleep('T1_5_PSG.edf') === 'T5' && groupOfCovisleep('edfs/T2_5_PSG.edf') === 'T5' && groupOfCovisleep('S2_PSG.edf') === 'S2');
   ok('a row of the run gives its group from its id', groupOfRow({ id: 'T2_10_PSG.edf' }) === 'T10' && groupOfRow({}) === null);
   ok('the real forms give 62 groups', new Set(names.map(groupOfCovisleep)).size === COVI_GROUPS);
@@ -503,11 +505,11 @@ export function selftest() {
   );
   ok('refusal: a count that is not 93', /92, not 93/.test(splitCovisleep(names.slice(1)).refused || ''));
   ok(
-    'refusal: one person code has two recordings (S02 and S2)',
-    /one person code/.test(splitCovisleep([...names.slice(1), 'edfs/S02_PSG.edf']).refused || ''),
+    'refusal: one code has two recordings (S02 and S2)',
+    /one code/.test(splitCovisleep([...names.slice(1), 'edfs/S02_PSG.edf']).refused || ''),
     splitCovisleep([...names.slice(1), 'edfs/S02_PSG.edf']).refused
   );
-  ok('refusal: a name that gives no person', /give no person/.test(splitCovisleep([...names.slice(1), 'edfs/notes.edf']).refused || ''));
+  ok('refusal: a name that gives no code', /give no code/.test(splitCovisleep([...names.slice(1), 'edfs/notes.edf']).refused || ''));
   ok('PSG_06.csv is the person P6', personOfDualSleep('PSG_06.csv') === 'P6');
 
   // 2 · a good recording, read back from its bytes
