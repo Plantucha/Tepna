@@ -145418,12 +145418,16 @@
         return out.join(',');
       };
       var clean = run(null);
+      var parts = function (r) {
+        return r.nEctopyCorrected + r.nLongShortCorrected <= r.nCorrected;
+      };
       T.eq('a clean series keeps every interval', marks(clean) + '/' + clean.nLongShortCorrected, '/0');
       var late = run(function (t) {
         t[40] += 150;
       });
       T.eq('a peak 150 ms late marks both intervals', marks(late), '40,41');
       T.eq('…and the count names the two', late.nLongShortCorrected, 2);
+      T.ok('the two part counts are never more than the count of corrected intervals', parts(late) && parts(clean), late.nEctopyCorrected + '+' + late.nLongShortCorrected + ' of ' + late.nCorrected);
       T.eq('…and neither counts as ectopy', late.nEctopyCorrected, 0);
       T.ok('…and each takes the local median', Math.abs(late.nn[40] - 1100) <= 10 && Math.abs(late.nn[41] - 1100) <= 10, late.nn[40] + ' ' + late.nn[41]);
       var early = run(function (t) {
@@ -189565,7 +189569,7 @@
       var FS = 130,
         DUR = 420,
         T0 = Date.UTC(2026, 0, 2, 22);
-      var night = function (o) {
+      var record = function (o) {
         var seed = 7;
         var R = function () {
           seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -189608,8 +189612,22 @@
         // the signal is flat in a dropout
         for (var k = 0; k < n; k++)
           y[k] = o.gap && k >= o.gap[0] * FS && k < o.gap[1] * FS ? 0 : Math.round(x[k] + (o.noise && k >= o.noise[0] * FS && k < o.noise[1] * FS ? o.noiseSd || 500 : 12) * G());
-        return D.analyze({ int16: y, fs: FS, t0Ms: T0, source: 'synthetic', durSec: LEN, n: n }).cvhr;
+        return D.analyze({ int16: y, fs: FS, t0Ms: T0, source: 'synthetic', durSec: LEN, n: n });
       };
+      var night = function (o) {
+        return record(o).cvhr;
+      };
+      /* The low-quality mark (Tern #22663). The filter compares a record with itself, so it is blind when
+         much of the record is noise. The mark is absolute. Both sides of its limit of one third. */
+      var low = function (o) {
+        return record(o).rateLineLowQuality;
+      };
+      T.eq('low quality · CONTROL · a clean record has no mark', low({}), false);
+      T.eq('low quality · noise in 25 % of the record: no mark', low({ noise: [0, 105] }), false);
+      T.eq('low quality · noise in 45 % of the record: the mark', low({ noise: [0, 189] }), true);
+      T.eq('low quality · noise in the full record: the mark', low({ noise: [0, 420] }), true);
+      T.eq('low quality · GUARD · an irregular rhythm with noise of 200 has no mark', low({ hz: 90, sd: 0.25, noise: [0, 420], noiseSd: 200 }), false);
+      T.eq('low quality · GUARD · an early beat in each 3 has no mark', low({ every: 3 }), false);
       var absentIn = function (c, from, to) {
         return nulls({ hrSeries: c.hrSeries.slice(from, to) });
       };
@@ -189711,6 +189729,42 @@
         JSON.stringify(spanned.hrAbsent) + ' · ' + spanned.coveredSec + ' of ' + spanned.M,
         '[{"from":151,"to":160,"reason":"dropout"}] · ' + (spanned.M - 10) + ' of ' + spanned.M
       );
+    });
+
+    group('ECGDex rate line — a record with low quality in a third of its windows gets a sentence', 'ecgdex-dsp · ecgdex-render · ∅', function (T) {
+      var D = env.ECGDSP,
+        UI = env.ECGUI;
+      T.ok('ECGDSP.rateLineLowQuality exposed', !!D && typeof D.rateLineLowQuality === 'function');
+      if (!D || typeof D.rateLineLowQuality !== 'function') return;
+      // one beat each second for 600 s at 130 Hz; the first `bad` beats have the quality `q`
+      var share = function (bad, q, none) {
+        var peaks = [],
+          sqi = [];
+        for (var i = 0; i < 600; i++) {
+          peaks.push(i * 130);
+          if (!none) sqi.push(i < bad ? q : 0.9);
+        }
+        return D.beatConfidence(peaks, sqi, 130, 0).lowQualityShare;
+      };
+      T.eq('no low beat: the share is 0', share(0, 0.3), 0);
+      T.eq('each beat low: the share is 1', share(600, 0.3), 1);
+      T.ok('half of the beats low: the share is about one half', Math.abs(share(300, 0.3) - 0.5) < 0.03, share(300, 0.3));
+      T.eq('a quality of 0.57 is low', share(600, 0.57), 1);
+      T.eq('a quality of 0.59 is not low', share(600, 0.59), 0);
+      T.eq('∅ no beat with a quality: the share is absent, never 0', share(0, 0, true), null);
+      T.eq('a share of one third has the mark', D.rateLineLowQuality(1 / 3), true);
+      T.eq('…a share just below it does not', D.rateLineLowQuality(0.333), false);
+      T.eq('∅ an absent share gives no answer', D.rateLineLowQuality(null), null);
+      if (!(UI && typeof UI.lowQualityNote === 'function')) {
+        T.skip('ECGUI.lowQualityNote available', 'ecgdex-render not wired in this lane');
+        return;
+      }
+      T.ok('the sentence says that wrong seconds can stay', /wrong seconds can stay in the line/.test(UI.lowQualityNote(true)));
+      T.eq('no mark, no sentence', UI.lowQualityNote(false), '');
+      var app = String((env.sources || {})['ecgdex-app.js'] || '');
+      if (app) T.ok('the card of the rate line prints the sentence', app.indexOf('UI.lowQualityNote(r.rateLineLowQuality)') > app.indexOf("$('cvhrBody').innerHTML"));
+      else T.skip('ecgdex-app.js source', 'not fetched in this lane');
+      T.eq('∅ no answer, no sentence', UI.lowQualityNote(null), '');
     });
 
     group('ECGDex CVHR card — a removed part shorter than one drawn step is a gap (Ibis F2)', 'ecgdex-render · thinSeries · ∅', function (T) {

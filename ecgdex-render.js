@@ -535,6 +535,13 @@ window.evBadge = evBadge;
     return null;
   }
 
+  /* The confidence filter compares each minute with the record itself. When much of the record is noise, it
+     has too little clean signal to compare with. The sentence says what can stay, not that the rate is wrong. */
+  function lowQualityNote(low) {
+    if (low !== true) return '';
+    return 'The beat quality is low in one third of this recording or more. The filter that removes wrong seconds compares each part with the rest of the recording, so wrong seconds can stay in the line. ';
+  }
+
   /* Ibis F2 (Tern #22613) — THE CVHR LINE IS THINNED TO ONE POINT IN `step` SECONDS. It read one
      second and none of the others, so a removed part shorter than `step` could fall between two
      points and the line ran across it. A point is now a gap when any second of its window is absent.
@@ -908,6 +915,7 @@ window.evBadge = evBadge;
     beatMarkLabel,
     epochSeries,
     thinSeries,
+    lowQualityNote,
     lineChart,
     qtcTrendPoints,
     poincare,

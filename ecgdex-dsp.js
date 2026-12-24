@@ -1792,9 +1792,9 @@
       if (seg.length) {
         nn[k] = seg[seg.length >> 1];
         replaced[k] = 1;
+        nLongShort++; // counted only with its repair, so the parts never pass `nCorrected`
       }
       pairMark[k] = 2;
-      nLongShort++;
     }
     for (let k = 0; k < n; k++) if (pairMark[k] === 2) corrected[k] = 1;
     let nCorr = 0;
@@ -1922,6 +1922,16 @@
   //  Returns Map(absoluteSecond → confidence) aligned to the per-second HR the hat consumes. An
   //  absent t0Ms keys the map in OFFSETS from the first sample and says so in `axis`/`axisReason`.
   // ════════════════════════════════════════════════════════════════════════
+  /* The two limits of the low-quality note, our own choice, from made-up records only (Tern #22663). A window
+     is low when its mean beat quality is below 0.58, and the note shows when a third of the windows are low.
+     With seeds not used for the choice, 45 of 45 noise records with over 1 % wrong seconds got the note, and
+     0 of 45 guard records did. A record with noise in 40 % also gets it while its line is still correct. */
+  const BC_LOW_QUALITY = 0.58;
+  const BC_LOW_QUALITY_SHARE = 1 / 3;
+  /** Can wrong seconds stay in the rate line? null when no beat had a quality. @param {number|null|undefined} share */
+  function rateLineLowQuality(share) {
+    return typeof share === 'number' && Number.isFinite(share) ? share >= BC_LOW_QUALITY_SHARE : null;
+  }
   function beatConfidence(peaks, sqi, fs, t0Ms, winSec, beatMs) {
     winSec = winSec || 60;
     const n = peaks.length;
@@ -1929,7 +1939,7 @@
        the per-second weights and the calibration verdict travel together without a wrapper object
        that every caller would have to unpack. The cast states them; the Map itself is unchanged. */
     const out =
-      /** @type {Map<number, any> & { nBeats: number, nSqi: number, nQBelow: number, sqiMedian: number|null, sqiSource: string|null, calibrated: boolean, axis: string|null, axisReason: string|null, reason: string|null }} */ (
+      /** @type {Map<number, any> & { nBeats: number, nSqi: number, nQBelow: number, lowQualityShare: number|null, sqiMedian: number|null, sqiSource: string|null, calibrated: boolean, axis: string|null, axisReason: string|null, reason: string|null }} */ (
         new Map()
       );
     /* ∅ AN ABSENT RECORDING START IS NOT SECOND ZERO. The old spelling read an absent `t0Ms` as
@@ -2095,6 +2105,12 @@
     out.nBeats = n;
     out.nSqi = nSqi;
     out.nQBelow = nQBelow;
+    /* THE CUE IS RELATIVE, SO IT CANNOT SEE A RECORD THAT IS NOISY IN MOST PARTS. `qMed` and `madQ` come
+       from the record itself: when much of it is noise, noise is the normal quality and `sQ` stays low.
+       This share is absolute. It changes no trust value; the rate line prints a sentence from it. */
+    let nLowQ = 0;
+    for (const _qi of active) if (winSqi[_qi] < BC_LOW_QUALITY) nLowQ++;
+    out.lowQualityShare = nSqi && active.length ? nLowQ / active.length : null;
     out.sqiMedian = nSqi ? qMed : null;
     out.sqiSource = nSqi === 0 ? 'absent' : nSqi < n ? 'partial' : 'per-beat';
     out.calibrated = nSqi > 0 && nQBelow > 0;
@@ -5895,6 +5911,7 @@
       artifactSec: _conf.calibrated ? artifactSec : null,
       artifactSecReason: _conf.calibrated ? null : _conf.reason,
       artifactGate: { calibrated: !!_conf.calibrated, sqiSource: _conf.sqiSource || null, nSqi: _conf.nSqi != null ? _conf.nSqi : null },
+      rateLineLowQuality: rateLineLowQuality(_conf.lowQualityShare),
       spanMin: spanSec == null ? null : +(spanSec / 60).toFixed(1),
       /* THE FILE'S OWN LENGTH, beside the span of its beats — see the measurement block at the top
          of `analyze`. `spanMin` is the beats, `activeMin` is the time between them, and neither is
@@ -8728,6 +8745,7 @@
     buildNN,
     longShortPairs,
     beatConfidence,
+    rateLineLowQuality,
     hrConfidence,
     median,
     quant,
