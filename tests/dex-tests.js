@@ -130440,6 +130440,18 @@
           JSON.stringify(stat(pn('Date,Carbs (g)\n13/01/2026,45\n01/13/2026,45'))),
           '{"ok":false,"text":"No row of the nutrition log was read · 2 row(s) refused: the file proves both day orders"}'
         );
+        [
+          ['empty carbohydrate cells', 'Dinner,'],
+          ['a group Water with 0 g', 'Water,0'],
+          ['one serving under the 8 g floor', 'Snack,4']
+        ].forEach(function (c) {
+          var none = stat(pn('Date,Time,Group,Carbs (g)\n2026-07-13,6:30 PM,' + c[1]));
+          T.eq(
+            'food log · ' + c[0] + ' gives no day and no meal, so no tick',
+            JSON.stringify(none),
+            '{"ok":false,"text":"Nothing to use in the nutrition log: 1 row(s) had a date, but no daily total and no meal of 8 g of carbohydrate or more"}'
+          );
+        });
         T.eq('food log control · a clean daily log names no refusal', JSON.stringify(stat(pn('Date,Carbs (g)\n2026-07-13,45'))), '{"ok":true,"text":"✅ 1-day daily summary"}');
         var zeroAdded = pn('Date,Energy (kcal),Carbs (g),Added Sugar (g)\n2026-07-13,2100,200,0\n2026-07-14,1950,180,');
         T.eq('F2 · a MEASURED 0 g added sugar answers 0, never null (a day with no added sugar is a real reading)', JSON.stringify(zeroAdded.daily[0].added), '0');

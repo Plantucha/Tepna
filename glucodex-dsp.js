@@ -3158,7 +3158,7 @@
     const h = (+m[1] % 12) + (m[4].toLowerCase() === 'p' ? 12 : 0);
     return String(h).padStart(2, '0') + ':' + m[2] + (m[3] || '');
   }
-  /* The status line of a food log. `ok` is false when the file gave no row: the page then shows an error
+  /* The status line of a food log. `ok` is false when the file gave no row, or no day and no meal: the page then shows an error
      and no tick, and it keeps the log that it had. */
   function nutritionStatus(nut) {
     const d = nut.rowsDropped || {};
@@ -3166,6 +3166,13 @@
     if (d.dayOrder) lost.push(d.dayOrder + ' row(s) refused: the file proves both day orders');
     if (d.stamp) lost.push(d.stamp + ' row(s) refused: the date or the time could not be read');
     if (!nut.rowsRead) return { ok: false, text: ['No row of the nutrition log was read'].concat(lost).join(' · ') };
+    // rows with a date and nothing to use: no day for the correlation and no meal for the markers
+    if (!nut.nDays && !(nut.mealMarkers && nut.mealMarkers.length)) {
+      return {
+        ok: false,
+        text: ['Nothing to use in the nutrition log: ' + nut.rowsRead + ' row(s) had a date, but no daily total and no meal of 8 g of carbohydrate or more'].concat(lost).join(' · ')
+      };
+    }
     const what = nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary';
     return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost).join(' · ') };
   }
