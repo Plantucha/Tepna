@@ -30,6 +30,7 @@
   "spanMin": 30,
   "recordedMin": 30,
   "durationBasis": "envelope",
+  "spanReason": null,
   "coverage": 100,
   "coverageBasis": "beat-sum-with-corrected",
   "correctedSec": 0,

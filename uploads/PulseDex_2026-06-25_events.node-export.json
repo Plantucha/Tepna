@@ -67,6 +67,7 @@
     "spanMin": 92,
     "recordedMin": 92,
     "durationBasis": "envelope",
+    "spanReason": null,
     "mode": "overnight",
     "modeLabel": "🌙 Overnight",
     "longRecording": true,
