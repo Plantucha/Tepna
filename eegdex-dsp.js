@@ -998,19 +998,41 @@
      the samples that a hole leaves and the samples on each side of a seam are real signal, and the model
      was fitted on nights that hold such epochs. So the mains share is asked beside the reason: a seam
      names the epoch first and must not hide a line tone.
+     A RAIL RUN IS THE THIRD CASE (Tern #23575): the clip is a false signal and the rest of the epoch is real.
+     Each sample near a known rail becomes absent and the others stay, as in the prepared set of the fit
+     (stage-lab `prep72.py`, 72.2d: within 0.1 % of the physical range). A held run away from the rail in the
+     same epoch still makes the whole epoch absent.
      A night with no false epoch gives back the array it was given, so its bytes cannot move. The
      caller's array is never written: the bands, the spindles and the trend read it. */
-  var FALSE_SIGNAL = { 'flat-signal': 1, 'flat-run': 1, 'rail-run': 1 };
-  function withoutFalse(sig, refusals, spe) {
-    var out = null;
+  var FALSE_SIGNAL = { 'flat-signal': 1, 'flat-run': 1 };
+  var RAIL_BAND = 0.001;
+  function withoutFalse(sig, refusals, spe, fs, range) {
+    var out = null,
+      band = range ? RAIL_BAND * (range.hi - range.lo) : 0;
+    function nearRail(v) {
+      return v <= range.lo + band || v >= range.hi - band;
+    }
+    function heldOffRail(from, to) {
+      var held = [];
+      runCensus(sig, from, to, fs, null, null, held);
+      return held.some(function (h) {
+        for (var i = h.from; i < h.to; i++) if (!nearRail(sig[i])) return true;
+        return false;
+      });
+    }
     for (var e = 0; e < refusals.length; e++) {
-      var r = refusals[e];
-      if (!FALSE_SIGNAL[r.reason] && !(r.mainsShare != null && r.mainsShare >= MAINS_REFUSE_SHARE)) continue;
+      var r = refusals[e],
+        from = e * spe,
+        to = from + spe,
+        rail = r.reason === 'rail-run';
+      if (!rail && !FALSE_SIGNAL[r.reason] && !(r.mainsShare != null && r.mainsShare >= MAINS_REFUSE_SHARE)) continue;
       /* An integer array cannot hold NaN and would store 0, so a typed array is copied to 64-bit floats, which
          hold each of its values exactly. A plain list keeps its own entries: the same copy would turn a
          null into 0. */
       if (!out) out = Array.isArray(sig) ? sig.slice() : Float64Array.from(sig);
-      out.fill(NaN, e * spe, (e + 1) * spe);
+      if (rail && !heldOffRail(from, to)) {
+        for (var i = from; i < to; i++) if (nearRail(sig[i])) out[i] = NaN;
+      } else out.fill(NaN, from, to);
     }
     return out || sig;
   }
@@ -1100,7 +1122,7 @@
         reasons.push(gs == null ? 'not-in-given-series' : null);
       }
     } else if (opts.model) {
-      fs2 = stageSeries({ samples: withoutFalse(sig, refusals, spe), fs: fs, t0Ms: rec.t0Ms }, opts.model);
+      fs2 = stageSeries({ samples: withoutFalse(sig, refusals, spe, fs, rng), fs: fs, t0Ms: rec.t0Ms }, opts.model);
       if (fs2.err) {
         stageErr = fs2.err;
         /* THE REFUSAL NAMES THE ENGINE THAT REFUSED. `stage-model-refused` was the reason of

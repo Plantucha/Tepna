@@ -80065,7 +80065,8 @@
         TAIL = 151,
         x = Float64Array.from(D.genOvernight({ durSec: NE * 30, fs: FS, scenario: 'clean', seed: 7, t0Ms: Date.UTC(2026, 0, 1, 23) }).samples);
       /* The signal the stager was handed, caught at the door of the feature block. */
-      function run(sig, more) {
+      var block = null; // the feature block of the clean night
+      function run(sig, more, reuse) {
         var real = F.eegBlockExtract,
           seen = null,
           rec = { eeg: sig, fs: FS, t0Ms: 0 },
@@ -80075,7 +80076,10 @@
         });
         F.eegBlockExtract = function (q) {
           seen = q.signals.eeg.data;
-          return real.apply(F, arguments);
+          if (reuse) return block;
+          var out = real.apply(F, arguments);
+          block = block || out; // the clean night is the first run
+          return out;
         };
         try {
           res = D.analyze(rec, { model: M });
@@ -80134,40 +80138,69 @@
       T.ok('∅ a mains tail gives the good epochs the same three values as an absent tail', good(mains) === absent, 'the mains tail moved a good epoch');
       T.eq('…and a refused epoch still publishes the mains share it was refused for', mains.res.hypnogram[NE].mainsShare >= 0.99, true);
 
-      var seam = run(x, { clockSeams: [{ firstSample: 50 * SPE + 10, reason: 'clock-seam' }] });
-      T.eq('the page refuses the epoch of a clock seam with its own reason', seam.res.hypnogram[50].absentReason, 'clock-seam');
-      T.ok('…and the stager still reads its samples, which are real signal', seam.seen === x, 'the stager got a copy');
-      T.eq('…and its mains share is still read off the real signal', typeof seam.res.hypnogram[50].mainsShare, 'number');
+      /* The legs below read what the stager is handed and what the page refuses, never a stage. So the feature
+         block of the clean night answers for each, and one night carries every fault, each in its own epoch. */
+      function reason(r, e) {
+        return r.res.hypnogram[e].absentReason || 'none';
+      }
+      var CLIP = Math.round(0.4 * FS), // long enough for a rail run, and too short for a flat run
+        real = Float64Array.from(x);
+      real.fill(NaN, 60 * SPE + 10, 60 * SPE + 10 + FS);
+      real.fill(3200, 90 * SPE + 10, 90 * SPE + 10 + CLIP);
+      var kept = run(real, { clockSeams: [{ firstSample: 50 * SPE + 10, reason: 'clock-seam' }] }, true);
+      T.eq('the page refuses a clock seam and a hole of one second, each with its reason', reason(kept, 50) + ' ' + reason(kept, 60), 'clock-seam partial-hole');
+      T.eq('…and a short clip with no known rail refuses nothing', reason(kept, 90), 'none');
+      T.ok('…and the stager reads the samples of all three as they are', kept.seen === real, 'the stager got a copy');
+      T.eq('…and the mains share of the seam epoch is still read off the real signal', typeof kept.res.hypnogram[50].mainsShare, 'number');
 
-      var holed = Float64Array.from(x);
-      holed.fill(NaN, 50 * SPE + 10, 50 * SPE + 10 + FS);
-      var hole = run(holed);
-      T.eq('the page refuses an epoch with a hole of one second', hole.res.hypnogram[50].absentReason, 'partial-hole');
-      T.ok('…and the stager still reads the 29 s that were measured', hole.seen === holed, 'the stager got a copy');
-
-      var toned = Float64Array.from(x);
-      for (var k = 50 * SPE; k < 51 * SPE; k++) toned[k] = 200 * Math.sin((2 * Math.PI * 50 * k) / FS) + Math.sin(k * k);
-      var both = run(toned, { clockSeams: [{ firstSample: 50 * SPE + 10, reason: 'clock-seam' }] });
-      T.eq('a line tone in the epoch of a seam: the seam names the epoch', both.res.hypnogram[50].absentReason, 'clock-seam');
-      T.eq('…and it does not hide the tone from the stager', absentEpochs(both.seen), '50:' + SPE);
-
-      var held = Float64Array.from(x);
-      held.fill(500, 50 * SPE + 10, 50 * SPE + 10 + 2 * FS);
-      var run2 = run(held);
-      T.eq('a held run of two seconds refuses its epoch', run2.res.hypnogram[50].absentReason, 'flat-run');
-      T.eq('…and the whole epoch is absent for the stager', absentEpochs(run2.seen), '50:' + SPE);
-
-      var railed = Float64Array.from(x);
-      railed.fill(3200, 50 * SPE + 10, 50 * SPE + 10 + Math.round(0.4 * FS)); // at the rail, and too short for a flat run
-      var rail = run(railed, { range: { lo: -3200, hi: 3200 } });
-      T.eq('a run at the rail refuses its epoch', rail.res.hypnogram[50].absentReason, 'rail-run');
-      T.eq('…and the whole epoch is absent for the stager too', absentEpochs(rail.seen), '50:' + SPE);
+      /* Tern #23575 · with a known rail, the clip alone is absent. The band is 0.1 % of the range, 6.4 here. */
+      var y = Float64Array.from(real),
+        k;
+      for (k = 70 * SPE; k < 71 * SPE; k++) y[k] = 200 * Math.sin((2 * Math.PI * 50 * k) / FS) + Math.sin(k * k);
+      y.fill(500, 80 * SPE + 10, 80 * SPE + 10 + 2 * FS); // a held level away from the rail
+      y.fill(3200, 100 * SPE + 10, 100 * SPE + 10 + CLIP);
+      y[100 * SPE + 1000] = 3194; // inside the band
+      y[100 * SPE + 1100] = -3194;
+      y[100 * SPE + 1200] = 3193; // outside it
+      y[101 * SPE + 1000] = 3194; // inside it, in an epoch that the page does not refuse
+      for (k = 110 * SPE; k < 111 * SPE; k++) y[k] = 3200 - (k % 200 < 100 ? 0 : 1 + (k % 3));
+      y.fill(3200, 120 * SPE + 10, 120 * SPE + 10 + CLIP);
+      y.fill(500, 120 * SPE + 1000, 120 * SPE + 1000 + 2 * FS);
+      var src = Float64Array.from(y),
+        mix = run(y, { range: { lo: -3200, hi: 3200 }, clockSeams: [{ firstSample: 70 * SPE + 10, reason: 'clock-seam' }] }, true),
+        want = { 60: FS, 70: SPE, 80: SPE, 90: CLIP, 100: CLIP + 2, 110: SPE, 120: SPE };
+      T.eq(
+        'the page names each fault: a hole, a tone inside a seam, a held run, a clip, a clip, all rail, a clip with a held run',
+        Object.keys(want)
+          .map(function (e) {
+            return reason(mix, e);
+          })
+          .join(' '),
+        'partial-hole clock-seam flat-run rail-run rail-run rail-run rail-run'
+      );
+      T.eq(
+        '∅ the stager lacks each false sample and no other: a full epoch of tone, of held run and of rail, and the clip alone beside real signal',
+        absentEpochs(mix.seen),
+        Object.keys(want)
+          .map(function (e) {
+            return e + ':' + want[e];
+          })
+          .join(' ')
+      );
+      var moved = 0,
+        wrote = 0;
+      for (k = 0; k < y.length; k++) {
+        if (!Number.isNaN(mix.seen[k]) && mix.seen[k] !== src[k]) moved++;
+        if (!Object.is(y[k], src[k])) wrote++;
+      }
+      T.eq('…each sample that it reads is the measured one, and the array of the caller is not written', moved + ' ' + wrote, '0 0');
+      T.eq('…and the clip is what left, while a sample outside the band stays', Number.isNaN(mix.seen[90 * SPE + 10]) + ' ' + mix.seen[100 * SPE + 1200], 'true 3193');
 
       var whole = Int16Array.from(x, function (v) {
         return Math.round(v * 10);
       });
       whole.fill(500, 60 * SPE, 61 * SPE); // a held level that neither neighbour touches
-      T.eq('an integer array carries the absence too, and not a 0', absentEpochs(run(whole).seen), '60:' + SPE);
+      T.eq('an integer array carries the absence too, and not a 0', absentEpochs(run(whole, null, true).seen), '60:' + SPE);
     });
     /* DXS-1a (Kestrel #14347, sizing #14342) · THE POSTERIOR FLOOR. The fit answers a posterior for
        every epoch it scores, including an epoch outside the domain it was fit on. An out-of-bed
