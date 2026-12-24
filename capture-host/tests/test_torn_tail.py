@@ -531,18 +531,58 @@ NO_RULE = {
 }
 
 
+def _scoped(node, scope="<module>"):
+    """(scope, node) for each node under `node`, with the INNERMOST function as its scope."""
+    for child in ast.iter_child_nodes(node):
+        yield scope, child
+        named = isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef)
+        yield from _scoped(child, child.name if named else scope)
+
+
+def _targets(call):
+    """(path, mode) of each reading of an `open` call: `open(p, m)`, `gzip.open(p, m)` and `p.open(m)`.
+
+    An `open` with a dot can be a method of a device link, so there the mode must be a text."""
+    dotted = isinstance(call.func, ast.Attribute)
+    if getattr(call.func, "attr", getattr(call.func, "id", None)) != "open":
+        return
+    args = [*call.args, *(k.value for k in call.keywords if k.arg == "mode")]
+    pairs = list(zip(args[:1], args[1:2], strict=False))
+    if dotted:
+        pairs += [(call.func.value, a) for a in args[:1]]
+    yield from ((path, mode) for path, mode in pairs if not dotted or isinstance(mode, ast.Constant))
+
+
+def _can_append(mode, held):
+    """True when a mode can append. `held` is what the function assigns to each name. A name that it does
+    not assign can hold anything, so it counts."""
+    if isinstance(mode, ast.Name):
+        return mode.id not in held or any(_can_append(value, {}) for value in held[mode.id])
+    words = [n.value for n in ast.walk(mode) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+    return any("a" in w and set(w) <= set("abt+") for w in words)
+
+
 def _appends(tree):
-    """(function, has a rule) for each `open` whose mode can append."""
-    for fn in ast.walk(tree):
-        if not isinstance(fn, ast.FunctionDef | ast.AsyncFunctionDef):
-            continue
-        calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call)]
-        names = {getattr(c.func, "attr", getattr(c.func, "id", None)) for c in calls}
-        for c in calls:
-            if getattr(c.func, "id", None) == "open" and len(c.args) > 1:
-                modes = {n.value for n in ast.walk(c.args[1]) if isinstance(n, ast.Constant)}
-                if modes & {"a", "ab", "at", "a+", "ab+"}:
-                    yield fn.name, bool(names & RULES)
+    """(function, has a rule) for each `open` that can append.
+
+    A rule counts when it names the SAME path as the `open`, in the same function, and stands BEFORE it."""
+    nodes = list(_scoped(tree))
+    calls = [(scope, n) for scope, n in nodes if isinstance(n, ast.Call)]
+    held: dict = {}
+    for scope, n in nodes:
+        for target in n.targets if isinstance(n, ast.Assign) else []:
+            if isinstance(target, ast.Name):
+                held.setdefault(scope, {}).setdefault(target.id, []).append(n.value)
+    ruled = [
+        (scope, ast.dump(c.args[0]), (c.lineno, c.col_offset))
+        for scope, c in calls
+        if c.args and getattr(c.func, "attr", getattr(c.func, "id", None)) in RULES
+    ]
+    for scope, c in calls:
+        for path, mode in _targets(c):
+            if _can_append(mode, held.get(scope, {})):
+                here = (c.lineno, c.col_offset)
+                yield scope, any((s, p) == (scope, ast.dump(path)) and at < here for s, p, at in ruled)
 
 
 def test_each_file_that_opens_for_append_applies_one_of_the_two_rules():
@@ -565,3 +605,38 @@ def test_each_file_that_opens_for_append_applies_one_of_the_two_rules():
 def test_the_scan_sees_an_append_with_no_rule():
     src = "def f(p, r):\n    open(p, 'a' if r else 'w')\ndef g(p):\n    torn_tail.end_torn_line(p)\n    open(p, 'ab')\n"
     assert list(_appends(ast.parse(src))) == [("f", False), ("g", True)]
+
+
+@pytest.mark.parametrize(
+    ("body", "want"),
+    [
+        pytest.param("torn_tail.end_torn_line(q)\n open(p, 'a')", [False], id="the rule is on another path"),
+        pytest.param("open(p, 'a')\n torn_tail.end_torn_line(p)", [False], id="the rule comes after the open"),
+        pytest.param("open(p, mode='a')", [False], id="the mode is a keyword"),
+        pytest.param("open(p, encoding='utf-8', mode='a')", [False], id="the mode is a later keyword"),
+        pytest.param("p.open('a')", [False], id="a path method"),
+        pytest.param("p.open(mode='ab')", [False], id="a path method with a keyword"),
+        pytest.param("gzip.open(p, 'ab')", [False], id="the open of a module"),
+        pytest.param("open(p, how)", [False], id="the mode is an argument"),
+        pytest.param(
+            "how = 'w'\n how = 'ab' if q else how\n open(p, how)", [False], id="a name that can hold an append"
+        ),
+        pytest.param("how = 'r+b' if q else 'wb'\n open(p, how)", [], id="a name that holds no append"),
+        pytest.param("open(p, 'a+b')", [False], id="a plus before the b"),
+        pytest.param(
+            "def g():\n  torn_tail.end_torn_line(p)\n open(p, 'a')", [False], id="the rule is in an inner function"
+        ),
+        pytest.param("torn_tail.end_torn_line(p)\n p.open('a')", [True], id="a ruled path method"),
+        pytest.param("torn_tail.end_torn_line(self.p)\n open(self.p, mode='a')", [True], id="a ruled attribute path"),
+        pytest.param("open(p)\n open(p, 'rb')\n p.open()\n open(p, 'w', encoding='ascii')", [], id="no append"),
+        pytest.param("link.open(p, how)\n link.open(how)", [], id="the open of a device link"),
+        pytest.param("cal.open('calendar')\n web.open(make('a b'))", [], id="a word that is no mode"),
+    ],
+)
+def test_the_scan_judges_each_form_of_an_append(body, want):
+    assert list(_appends(ast.parse(f"def f(p, q, how, self):\n {body}\n"))) == [("f", w) for w in want]
+
+
+def test_the_scan_sees_an_append_at_module_scope():
+    assert list(_appends(ast.parse("open(P, 'a')\n"))) == [("<module>", False)]
+    assert list(_appends(ast.parse("torn_tail.cut_torn_tail(P)\nopen(P, 'a')\n"))) == [("<module>", True)]
