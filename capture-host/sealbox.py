@@ -515,7 +515,7 @@ def seal_or_reissue(
             f"seal revision {header.get('revision')} still matches the directory ({n_files} files, {n_bytes} bytes)",
         )
     shrunk = _shrunk(header, sealed_signature(vpath, header), captured, n_files) if header is not None else None
-    if shrunk is not None:
+    if header is not None and shrunk is not None:
         return _emit(
             "UNKNOWN",
             None,
@@ -644,7 +644,7 @@ def remove_partials(outbox: str, box_id: str) -> list[str]:
         if partial.fullmatch(name):
             try:
                 os.unlink(os.path.join(outbox, name))
-            except FileNotFoundError:
+            except FileNotFoundError:  # gone between the list and the unlink: nothing is left to remove
                 continue
             gone.append(name)
     return gone
