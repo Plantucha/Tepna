@@ -1489,8 +1489,21 @@ def test_the_count_after_a_gap_keeps_the_24_hours_of_the_file_and_its_one_type()
 
 
 def test_a_stamp_that_goes_back_in_time_is_not_a_frame():
-    assert _after([1, 2, 3, 500, 200, 499]) == [500.0]
+    assert _after([1, 2, 3, 500, 200]) == [200.0], "one against one: the earlier stamp"
+    assert _after([1, 2, 3, 200, 500, 499]) == [200.0, 499.0]
     assert _after([1, 200, 200, 201]) == [200.0, 201.0], "the same stamp again is not a later one"
+
+
+def test_one_late_stamp_does_not_hide_the_true_frames_behind_it():
+    true = [500, 501, 502, 503, 504]
+    assert _after([1, 80_000, *true]) == true
+    assert _after([1, 500, 501, 80_000, 502, 503, 504]) == true
+    assert _after([1, 80_000, 80_001, *true]) == true, "two of them do not outvote five"
+    assert _after([1, *true, 80_000]) == [*true, 80_000], "behind the last frame nothing speaks against it"
+
+
+def test_one_early_stamp_does_not_replace_the_run_before_it():
+    assert _after([1, 500, 501, 502, 100, 503]) == [500.0, 501.0, 502.0, 503.0]
 
 
 def test_a_cut_frame_at_the_end_of_the_file_is_not_counted():

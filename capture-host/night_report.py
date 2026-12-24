@@ -456,6 +456,11 @@ def _audit_of(first: _dt.datetime | None, names) -> str | None:
     of its own date ran 19 h before it. With no audit in the night the answer is None, so the report says
     `unknown`: the clean air of another night is not the clean air of this one.
 
+    An audit that starts before `first` is not the answer, also when the night starts while it runs. That
+    audit judged a window with no sensor in its first part, and its verdict does not say which part of the
+    window the night shares. The answer `unknown` is thus correct there (RESIDUE
+    `2026-12-23-two-limits-of-the-capture-notes`).
+
     A name with `.absent.` says that no instrument looked. It is the answer only when no audit of the
     night did look. A failed audit is a look, so it stays in front of a later good one."""
     if first is None:
