@@ -166492,10 +166492,10 @@
           .join(),
         '5 sleep,20 wake,null null'
       );
-      var refused = Object.assign({}, done, { _accEx: Object.assign({}, done._accEx, { motionVoteReason: 'no-motion-range' }) });
+      var noRange = Object.assign({}, done, { _accEx: Object.assign({}, done._accEx, { motionVoteReason: 'no-motion-range' }) });
       T.eq(
         'the export of a night with no range keeps the index, drops the vote and names the reason',
-        E.buildNodeExport(refused, { rich: true })
+        E.buildNodeExport(noRange, { rich: true })
           .timeseries.epochs.slice(0, 3)
           .map((e) => [e.motionIndex, e.motionVote, e.motionVoteReason].join(' '))
           .join(),
@@ -166529,7 +166529,10 @@
       // the node says why no window votes, and the comparison repeats that reason
       var mute = function (extra) {
         return mk('ECGDex', {
-          timeseries: { epochs: Array.from({ length: N }, (_, k) => Object.assign({ tMin: k * 5, hr: 60, beats: 280, position: 'unknown', motionVote: null }, extra)), sleepStages: null },
+          timeseries: {
+            epochs: Array.from({ length: N }, (_, k) => Object.assign({ tMin: k * 5, hr: 60, beats: 280, position: 'unknown', motionVote: null }, typeof extra === 'function' ? extra(k) : extra)),
+            sleepStages: null
+          },
           sleep: {}
         });
       };
@@ -166537,8 +166540,19 @@
       T.eq('a night with no range names the range, and not a missing accelerometer', whyMute({ motionVoteReason: 'no-motion-range' }), 'no-motion-range');
       T.eq('absent strap rows keep their own reason', whyMute({ motionIndexReason: 'low-acc-coverage' }), 'low-acc-coverage');
       T.eq('control · with no reason the accelerometer is absent', whyMute({}), 'no-accelerometer');
-      T.eq('two equal networks agree in full', [pair(c, 'ecg-network', 'eeg-network').agreePct, pair(c, 'ecg-network', 'eeg-network').kappa].join(), '100,1');
-      // 22 shared windows, 20 the same: po = 20/22; pe = (4*2 + 18*20)/484; kappa = 0.62
+      var range = { motionVoteReason: 'no-motion-range' },
+        thin = { motionIndexReason: 'low-acc-coverage' };
+      T.eq(
+        'one window with no index does not speak for a night with no range',
+        whyMute((k) => (k ? range : {})),
+        'no-motion-range'
+      );
+      T.eq(
+        'most windows with low coverage name the coverage, and two with no range do not',
+        whyMute((k) => (k < 2 ? range : thin)),
+        'low-acc-coverage'
+      );
+      T.eq('on a tie the first reason stands', whyMute((k) => (k < N / 2 ? thin : range)) + ' ' + whyMute((k) => (k < N / 2 ? range : thin)), 'low-acc-coverage no-motion-range');
       T.eq(
         'two equal networks agree in full, and 24 windows are few for kappa',
         [pair(c, 'ecg-network', 'eeg-network').agreePct, pair(c, 'ecg-network', 'eeg-network').kappa, pair(c, 'ecg-network', 'eeg-network').kappaFew].join(),

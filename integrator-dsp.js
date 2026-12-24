@@ -1186,6 +1186,20 @@ function _beatIntervalSeries(json, node) {
      posture     supine, prone, lateral or upright. MotionDex tells left from right, and ECGDex does not. */
 var STAGE_CLS = { wake: 'wake', nrem: 'nrem', light: 'nrem', deep: 'nrem', rem: 'rem', asleep: 'sleep' };
 var POSTURE_CLS = { supine: 'supine', prone: 'prone', lateral: 'lateral', left: 'lateral', right: 'lateral', upright: 'upright' };
+/* The reason of a source with no answer at all: the reason that most of its windows give, and the first
+   one on a tie. One odd window at the start of a night does not speak for the night. */
+function _topReason(pts) {
+  var n = new Map(),
+    top = null;
+  pts.forEach(function (p) {
+    var why = p.reason || 'no-window-with-a-class';
+    n.set(why, (n.get(why) || 0) + 1);
+  });
+  n.forEach(function (count, why) {
+    if (top == null || count > n.get(top)) top = why;
+  });
+  return top;
+}
 function _clsSeries(epochSec, pts, noneReason) {
   var dated = pts.filter(function (p) {
     return p.tMs != null && isFinite(p.tMs);
@@ -1194,7 +1208,7 @@ function _clsSeries(epochSec, pts, noneReason) {
   var any = dated.some(function (p) {
     return p.cls != null;
   });
-  return any ? { epochSec: epochSec, pts: dated } : { reason: dated[0].reason || 'no-window-with-a-class' };
+  return any ? { epochSec: epochSec, pts: dated } : { reason: _topReason(dated) };
 }
 function _runPts(runs, stepMs) {
   var out = [];
