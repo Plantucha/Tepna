@@ -255,10 +255,12 @@ def assemble_live(
     # ── completeness (§6), INDEPENDENT of validation. A live capture is COMPLETE when the session
     # ended on its own terms and rows were written; an interrupted one is PARTIAL. Without a
     # clean-stop signal we say UNKNOWN rather than guessing from row count alone — a long session and
-    # a truncated one both have many rows. ──
+    # a truncated one both have many rows. A resumed file is not COMPLETE by this instance, which
+    # did not see its beginning: the Polar rail gives UNKNOWN for the same facts, and this envelope
+    # already reports no start and no count for such a file (#23724, E1). ──
     if stopped_cleanly is False:
         completeness = ae.PARTIAL
-    elif stopped_cleanly is True and artifact_rows:
+    elif stopped_cleanly is True and artifact_rows and not resumed:
         completeness = ae.COMPLETE
     else:
         completeness = ae.UNKNOWN

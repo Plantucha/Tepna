@@ -633,3 +633,132 @@ def test_a_result_names_the_place_of_a_number_that_is_not_finite(x):
 def test_a_finite_or_null_result_passes_at_every_depth():
     o = _ok(result={"n": None, "by": {"a": 0.5, "s": "NaN", "t": True}, "rows": [1, [2.5, None]]})
     assert json.loads(json.dumps(o, allow_nan=False)) == o
+
+
+# ── reads 31 and 32 (#23724) · W1 and W2 ────────────────────────────────────────────────────────────
+def _six_lines(tmp_path):
+    """A record of six withdrawals, as bytes, and the path of a published verdict to withdraw."""
+    path = _published(tmp_path, _ok(status="FAIL", reason="r"))
+    for i in range(6):
+        new = _ok(status="PASS")
+        new["at"] = f"2026-10-05T0{i}:00:00Z"
+        assert verdict.withdraw(path, _rec(tmp_path), new, reason="r")["recorded"] is True
+    return path, Path(_rec(tmp_path)).read_bytes()
+
+
+def test_a_withdrawal_that_cannot_be_written_keeps_each_earlier_line_of_the_record(tmp_path):
+    """W1. The record was opened with mode `w`, so a write error left 0 of 6 lines."""
+    path, before = _six_lines(tmp_path)
+    assert before.count(b"\n") == 6
+    os.mkdir(_rec(tmp_path) + ".tmp")  # the temporary file cannot be opened: IsADirectoryError
+    entry = verdict.withdraw(path, _rec(tmp_path), _ok(), reason="r")
+    assert entry["recorded"] is False and "Is a directory" in entry["record_error"]
+    assert Path(_rec(tmp_path)).read_bytes() == before
+
+
+def test_a_write_that_fails_part_way_keeps_the_record_and_removes_the_temporary_file(tmp_path, monkeypatch):
+    path, before = _six_lines(tmp_path)
+    real = open
+
+    class Full:
+        def __init__(self, fh):
+            self.fh = fh
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.fh.close()
+
+        def writelines(self, lines):
+            self.fh.write(lines[0])
+            raise OSError(28, "No space left on device")
+
+    def fake(file, mode="r", *a, **kw):
+        fh = real(file, mode, *a, **kw)
+        return Full(fh) if str(file).endswith(".tmp") else fh
+
+    monkeypatch.setattr("builtins.open", fake)
+    entry = verdict.withdraw(path, _rec(tmp_path), _ok(), reason="r")
+    monkeypatch.undo()
+    assert entry["recorded"] is False and "No space left" in entry["record_error"]
+    assert Path(_rec(tmp_path)).read_bytes() == before
+    assert not os.path.exists(_rec(tmp_path) + ".tmp")
+
+
+def test_a_replace_that_fails_keeps_the_record_and_removes_the_temporary_file(tmp_path, monkeypatch):
+    path, before = _six_lines(tmp_path)
+
+    def refuse(src, dst):
+        raise OSError(30, "Read-only file system")
+
+    monkeypatch.setattr(verdict.os, "replace", refuse)
+    entry = verdict.withdraw(path, _rec(tmp_path), _ok(), reason="r")
+    assert entry["recorded"] is False and "Read-only" in entry["record_error"]
+    assert Path(_rec(tmp_path)).read_bytes() == before
+    assert not os.path.exists(_rec(tmp_path) + ".tmp")
+
+
+def test_the_record_is_read_as_bytes_and_only_the_temporary_file_is_opened_for_writing(tmp_path, monkeypatch):
+    path, before = _six_lines(tmp_path)
+    real, seen = open, []
+
+    def spy(file, mode="r", *a, **kw):
+        seen.append((os.path.basename(str(file)), mode))
+        return real(file, mode, *a, **kw)
+
+    monkeypatch.setattr("builtins.open", spy)
+    entry = verdict.withdraw(path, _rec(tmp_path), _ok(), reason="r")
+    monkeypatch.undo()
+    assert entry["recorded"] is True
+    assert seen == [
+        ("A-VERDICT.json", "r"),
+        ("A-VERDICT-WITHDRAWN.jsonl", "rb"),
+        ("A-VERDICT-WITHDRAWN.jsonl.tmp", "wb"),
+    ]
+    after = Path(_rec(tmp_path)).read_bytes()
+    assert after.startswith(before) and after.count(b"\n") == 7
+    assert not os.path.exists(_rec(tmp_path) + ".tmp")
+
+
+def test_a_record_with_a_byte_that_is_not_utf8_keeps_that_line_and_takes_the_new_entry(tmp_path):
+    """W2. `UnicodeDecodeError` is not an `OSError`, so `withdraw` raised and the verdict was not written."""
+    path = _published(tmp_path, _ok(status="FAIL", reason="r"))
+    Path(_rec(tmp_path)).write_bytes(b'{"at": "\xff\xfe"}\n{"at": "good"}\n')
+    new = _ok(status="PASS")
+    new["at"] = "2026-10-05T04:50:00Z"
+    entry = verdict.withdraw(path, _rec(tmp_path), new, reason="r")
+    assert entry["recorded"] is True
+    lines = Path(_rec(tmp_path)).read_bytes().split(b"\n")
+    assert lines[:2] == [b'{"at": "\xff\xfe"}', b'{"at": "good"}'] and lines[3:] == [b""]
+    assert json.loads(lines[2])["at"] == "2026-10-05T04:50:00Z"
+
+
+def test_a_torn_last_line_and_a_crlf_line_each_end_in_one_newline_and_a_blank_line_goes(tmp_path):
+    path = _published(tmp_path, _ok(status="FAIL", reason="r"))
+    Path(_rec(tmp_path)).write_bytes(b'{"a": 1}\r\n \n\n{"torn')
+    assert verdict.withdraw(path, _rec(tmp_path), _ok(), reason="r")["recorded"] is True
+    lines = Path(_rec(tmp_path)).read_bytes().split(b"\n")
+    assert lines[:2] == [b'{"a": 1}', b'{"torn'] and len(lines) == 4 and lines[3] == b""
+    assert json.loads(lines[2])["reason"] == "r"
+
+
+@pytest.mark.parametrize("produced", ["a tool name", ["t", "abc1234"], 7])
+def test_a_producedBy_that_is_not_an_object_holds_no_commit_and_does_not_raise(tmp_path, produced):
+    prior = _ok(status="FAIL", reason="r")
+    prior["producedBy"] = produced
+    new = _ok(status="PASS")
+    new["producedBy"] = produced
+    new["commit"] = "0ddba11"
+    entry = verdict.withdraw(_published(tmp_path, prior), _rec(tmp_path), new, reason="r")
+    assert entry["recorded"] is True
+    assert entry["withdrawn"]["commit"] is None, "no commit was read, so none is stated"
+    assert entry["replaced_by"]["commit"] == "0ddba11", "the top-level commit stays the fallback"
+
+
+def test_an_absent_temporary_file_is_removed_quietly(tmp_path):
+    verdict._remove_quietly(str(tmp_path / "absent.tmp"))
+    there = tmp_path / "there.tmp"
+    there.write_bytes(b"x")
+    verdict._remove_quietly(str(there))
+    assert not there.exists()
