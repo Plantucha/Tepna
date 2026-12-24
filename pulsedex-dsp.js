@@ -1784,11 +1784,12 @@
      frame and a key it did not carry would be a sidecar read and then discarded (#4441). */
   function attachPdSeams(obj, seams) {
     if (!obj) return obj;
-    const sc = typeof seams === 'string' ? parsePdSeams(seams) : seams && typeof seams === 'object' && Array.isArray(seams.rows) ? seams : null;
+    const sc = typeof seams === 'string' ? parsePdSeams(seams) : seams && typeof seams === 'object' && (Array.isArray(seams.rows) || seams.err) ? seams : null;
     if (!sc) return obj;
     /* ∅ A PRESENT, EMPTY sidecar: the validity is absent, and the reason says so rather than
        letting the refusal read as a sidecar that examined intervals and kept nothing. */
     if (sc.err) {
+      obj._seamsErr = sc.err; // read by `_pdSeamState`, so the page and the export name it too
       obj._recordedSeams = null;
       obj._recordedSeamsReason =
         'seam sidecar present and empty (' + sc.err + ') — the header is stamped on open, so 0 bytes is a capture that stopped before the first flush: validity ABSENT, never zero seams';
@@ -1906,7 +1907,7 @@
   }
   function _pdSeamState(src, placed, unplaced) {
     const sc = src && src._seamsSidecar;
-    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: 'no-seam-sidecar' };
+    if (!sc) return { deviceAxis: null, seams: null, examined: null, placed: null, unplaced: null, flatRows: null, boundMs: null, stream: null, reason: (src && src._seamsErr) || 'no-seam-sidecar' };
     /* Before the basis arm: that arm would name `seam-basis-no-device-clock`, which is a statement
        about a stream this file never named. A borrowed reason is the same fault as a borrowed zero. */
     if (_pdSeamSidecarUnreadable(sc)) {
@@ -4244,7 +4245,7 @@
            a sidecar was read lets a reader count absent blocks as clean nights, which is the zero this
            ruling exists to forbid. `seams: null` with `seamsReason: 'no-seam-sidecar'` is the honest
            shape of a night nobody recorded seams for. The vocabulary is pre-stated and closed —
-           `no-seam-sidecar`, `seam-rows-unplaced`, `seams-unplaced-on-axis`,
+           `no-seam-sidecar`, `sidecar-empty` (the file is there and holds nothing), `seam-rows-unplaced`, `seams-unplaced-on-axis`,
            `seam-basis-no-device-clock`, `seam-sidecar-unreadable`, or `null` beside a measured count — and the same keys ECGDex,
            PpgDex and MotionDex publish, plus this node's `seamsFlatRows` (see `_pdSeamState`). */
         validity: {
