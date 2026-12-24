@@ -98268,6 +98268,12 @@
         summary: { overallScore: null, impression: '', top5: [] },
         karv: { readiness: 70, readinessColor: 'good', hrMax: 175, mafHR: 131, zones: { z2: { low: 118, high: 129 } } }
       };
+      // the same night with the zones table, for the detail line of the Training Zones card
+      var z2 = { name: 'Zone 2', low: 118, high: 129, color: '#0f0' };
+      var nd = Object.assign({}, n, {
+        summary: null,
+        karv: Object.assign({}, n.karv, { hrRest: 52, hrr: 123, lthr: 154, lthrNote: '', method: '', scores: {}, allZones: [z2], recZones: [z2] })
+      });
       var page = function (reg) {
         var sunk = {};
         var deps = {
@@ -98307,7 +98313,7 @@
           _lineChartCache: {}
         };
         var names = Object.keys(deps);
-        var M = new Function(names.join(','), src + '\nreturn { renderAll: renderAll, renderSmartSummary: renderSmartSummary, nightRowInner: nightRowInner };').apply(
+        var M = new Function(names.join(','), src + '\nreturn { renderAll: renderAll, renderSmartSummary: renderSmartSummary, nightRowInner: nightRowInner, nightDetail: nightDetail };').apply(
           null,
           names.map(function (k) {
             return deps[k];
@@ -98316,7 +98322,8 @@
         M.renderAll();
         var hero = str(sunk.results),
           card = M.renderSmartSummary(n),
-          row = str(M.nightRowInner(n));
+          row = str(M.nightRowInner(n)),
+          line = (/<div class="proj-range">((?:(?!<\/div>)[\s\S])*LTHR~(?:(?!<\/div>)[\s\S])*)<\/div>/.exec(str(M.nightDetail(nd, 0))) || [null, ''])[1];
         var from = hero.indexOf('id="sec-karv"'),
           mid = hero.indexOf('id="sec-karv-targets"'),
           to = hero.indexOf('id="sec-trends-advanced"');
@@ -98341,7 +98348,12 @@
           chart: tier(hero, /<div (class="chart-wrap" id="sec-karv"[^>]*)>/),
           targets: tier(hero, /<div (class="chart-wrap" id="sec-karv-targets"[^>]*)>/),
           chartHtml: from > 0 && mid > from ? hero.slice(from, mid) : '',
-          targetsHtml: mid > 0 && to > mid ? hero.slice(mid, to) : ''
+          targetsHtml: mid > 0 && to > mid ? hero.slice(mid, to) : '',
+          mafPart: tier(line, new RegExp('<(span[^>]*)> · ' + disc + 'MAF 131</span>')),
+          line: line,
+          // the line as a reader sees it where the depth hides its MAF part, and where it does not
+          lineWithout: line.replace(new RegExp('<span[^>]*> · ' + disc + 'MAF 131</span>'), '').replace(/<[^>]*>/g, ''),
+          lineWith: line.replace(/<[^>]*>/g, '')
         };
       };
       var moved = function (depth) {
@@ -98363,15 +98375,25 @@
       T.ok('ANTI-VACUITY · that chart names both targets', /Zone 2/.test(now.targetsHtml) && /MAF/.test(now.targetsHtml), now.targetsHtml.length + ' chars');
       T.eq('CONTROL · the Readiness chart stays at the Core depth', now.chart, 'none');
       T.ok('the Readiness chart names no training target', /Readiness/.test(now.chartHtml) && !/Zone 2|Z2|MAF/.test(now.chartHtml), now.chartHtml.length + ' chars');
+      T.eq('the MAF part of the Training Zones line takes the depth of the registry', now.mafPart, wantMaf);
+      T.eq('one element of that line has a depth, so its other values stay', (now.line.match(/ data-tier=/g) || []).length, 1);
+      T.eq('a reader below that depth gets a whole line without the MAF part', now.lineWithout, 'HRrest 52 · HRmax 175 · HRR 123 · LTHR~ 154 bpm');
+      T.eq('a Research reader gets the line as it was', now.lineWith, 'HRrest 52 · HRmax 175 · HRR 123 · MAF 131 · LTHR~ 154 bpm');
       var adv = page(moved('advanced'));
+      T.eq('an Advanced entry moves the MAF part of the line also', adv.mafPart, 'secondary');
       T.eq('an Advanced entry moves the row tile and the chart also', [adv.rowTile, adv.targets].join(' '), 'secondary secondary');
       T.eq('an Advanced entry moves the four places to that depth', [adv.z2Chip, adv.mafChip, adv.z2Tile, adv.mafTile].join(' '), 'secondary secondary secondary secondary');
       var basic = page(moved('basic'));
+      T.eq('a basic entry shows the MAF part of the line at each depth', basic.mafPart, 'none');
       T.eq('a basic entry shows the four places at each depth', [basic.z2Chip, basic.mafChip, basic.z2Tile, basic.mafTile].join(' '), 'none none none none');
       // the general tier rule draws a flex box, which would put the label of a tile beside its value
       var html = String((env.srcHtml || {})['OxyDex.src.html'] || '');
       if (html) T.ok('a summary tile keeps its block layout at the Research depth', /body\[data-mode="research"\]\s+\.ss-kpi\[data-tier="research"\]\s*\{ display:block !important; \}/.test(html));
       else T.skip('a summary tile keeps its block layout at the Research depth', 'OxyDex.src.html is not in env.srcHtml');
+      // the same rule would put the MAF part on a line of its own
+      if (html)
+        T.ok('the MAF part stays in its text line at the Research depth', /body\[data-mode="research"\]\s+\.proj-range > span\[data-tier="research"\]\s*\{ display:inline !important; \}/.test(html));
+      else T.skip('the MAF part stays in its text line at the Research depth', 'OxyDex.src.html is not in env.srcHtml');
     });
 
     /* ABS-2 — the PAT-jitter figure of the QRS study. Its two statements are cut from the shipped source, and

@@ -979,6 +979,11 @@ body[data-mode="advanced"] .ss-kpi[data-tier="secondary"],
 body[data-mode="research"]  .ss-kpi[data-tier="secondary"],
 body[data-mode="research"]  .ss-kpi[data-tier="research"]  { display:block !important; }
 
+/* one part of a text line stays in that line, so it needs inline and not flex */
+body[data-mode="advanced"] .proj-range > span[data-tier="secondary"],
+body[data-mode="research"]  .proj-range > span[data-tier="secondary"],
+body[data-mode="research"]  .proj-range > span[data-tier="research"]  { display:inline !important; }
+
 /* chart-wrap cards use block layout — same override so they participate in chart-grid cleanly */
 body[data-mode="advanced"] .chart-wrap[data-tier="secondary"],
 body[data-mode="research"]  .chart-wrap[data-tier="secondary"],

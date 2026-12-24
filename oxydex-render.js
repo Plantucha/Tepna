@@ -3864,10 +3864,14 @@ function nightDetail(n, idx) {
       k.hrMax +
       ' · HRR ' +
       k.hrr +
-      ' · ' +
+      // the span holds its own separator, so the line stays whole where the depth hides the MAF part
+      '<span' +
+      _oxyTierAttr('mafHr') +
+      '> · ' +
       _oxyBadgeById('mafHr') +
       'MAF ' +
       k.mafHR +
+      '</span>' +
       ' · LTHR~ ' +
       k.lthr +
       ' bpm' +
