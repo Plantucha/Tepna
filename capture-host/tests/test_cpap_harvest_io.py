@@ -1068,8 +1068,8 @@ def test_harvest_gives_the_client_its_default_timeout_and_retries(tmp_path, monk
         def __init__(self, base, timeout, retries, ignore):
             seen.update(timeout=timeout, retries=retries)
 
-        def listing_page(self, href):
-            return None
+        def listing_checked(self, href):
+            return None, None
 
     monkeypatch.setattr(ch, "EzShare", _Client)
     ch.harvest(str(tmp_path))

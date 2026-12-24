@@ -62,7 +62,10 @@ _NIGHT = re.compile(r"\d{8}")
 
 # The footer every listing page ends with, an empty directory included. A page with no row and no footer
 # is some other page: a captive portal, or a router's catch-all answer.
-_FOOTER = re.compile(r"Total\s+Entries:\s*\d+", re.I)
+_FOOTER = re.compile(r"Total\s+Entries:\s*(\d+)", re.I)
+
+# The name of the first listing in the walk. A failure there is the card that does not answer.
+CARD_ROOT = "card root"
 
 
 # ── pure ────────────────────────────────────────────────────────────────────────────────────────────
@@ -90,6 +93,28 @@ def is_listing_page(text: str) -> bool:
     for an empty directory AND for a page that is no listing at all, so a 200 from a captive portal read
     as an empty card. A listing has a row or the `Total Entries:` footer; any other page has neither."""
     return bool(_ROW.search(text or "") or _FOOTER.search(text or ""))
+
+
+def unread_rows(text: str) -> "int | None":
+    """How many entries the footer counts that no row was read for. PURE. None when the page has no
+    footer, because then nothing states how many rows there were.
+
+    THE FOOTER COUNTS EACH ROW OF THE PAGE, the `.` and `..` rows included: the stored page of night
+    20260725 says `Total Entries: 7` over 5 files and those 2 rows. `_ROW` needs a size token, so a
+    row with no size, or with a size such as `1,024KB`, matched nothing and left no record: the walk
+    read `ok` over a file it never fetched. Only a footer ABOVE the row count is reported. One stored
+    page is the evidence for what the footer counts, so a footer below the count convicts nothing."""
+    m = _FOOTER.search(text or "")
+    if not m:
+        return None
+    return max(0, int(m.group(1)) - len(_ROW.findall(text or "")))
+
+
+def href_leaves(base: str, href: str) -> bool:
+    """Does this address from the listing point away from the card? PURE. `urljoin` accepts a full
+    address, so a row can name any host. The real card writes full addresses of its own host."""
+    b, u = urllib.parse.urlsplit(base), urllib.parse.urlsplit(urllib.parse.urljoin(base + "/", href))
+    return (u.scheme.lower(), u.netloc.lower()) != (b.scheme.lower(), b.netloc.lower())
 
 
 def outcome(res: dict) -> str:
@@ -464,9 +489,15 @@ class EzShare:
 
     def listing_page(self, href: str = "dir?dir=A:") -> "list[dict] | None":
         """The rows of one listing, or None when the page that answered is no listing (F2)."""
+        return self.listing_checked(href)[0]
+
+    def listing_checked(self, href: str = "dir?dir=A:") -> "tuple[list[dict] | None, int | None]":
+        """`listing_page`, with the count of footer entries that no row was read for (`unread_rows`)."""
         url = urllib.parse.urljoin(self.base + "/", href)
         text = self._get(url).decode("utf-8", "replace")
-        return parse_listing(text, self.ignore) if is_listing_page(text) else None
+        if not is_listing_page(text):
+            return None, None
+        return parse_listing(text, self.ignore), unread_rows(text)
 
     def fetch(self, entry: dict, dest_dir: str) -> tuple[str, int]:
         """Download one entry. Returns (path, bytes). Writes via a .part temp then renames, so
@@ -1040,6 +1071,8 @@ def harvest(
                 continue
             # BEFORE `should_fetch`, which already reads the joined path: no bad name reaches the disk.
             why = name_refusal(e["name"])
+            if why is None and href_leaves(base, e["href"]):
+                why = f"{e['name']!r}: refused, its address leaves the card"
             if why is not None:
                 st["errors"].append(why)
                 continue
@@ -1064,12 +1097,27 @@ def harvest(
 
     def ls(href: str, where: str) -> "list[dict] | None":
         # A page that is no listing is an error, so the job stays owed. It is never an empty directory.
-        rows = ez.listing_page(href)
+        if href_leaves(base, href):
+            st["errors"].append(f"{where}: refused, the address of the listing leaves the card")
+            return None
+        try:
+            rows, unread = ez.listing_checked(href)
+        except Exception as ex:  # noqa: BLE001 — one listing must not end the run
+            # F1. A card that gives no ROOT listing did not answer: that error leaves the walk as it
+            # did, and the caller alerts. A LATER listing that fails is one directory lost. Before
+            # this arm it ended the walk, and the counts of the files already fetched went with it.
+            if where == CARD_ROOT:
+                raise
+            st["errors"].append(f"{where}: {ex}")
+            return None
         if rows is None:
             st["errors"].append(f"{where}: the card answered with a page that is not a directory listing")
+        elif unread:
+            # F2. The rows that were read are still walked; the job stays owed for the others.
+            st["errors"].append(f"{where}: the footer counts {unread} more entries than the rows that were read")
         return rows
 
-    root = ls("dir?dir=A:", "card root")
+    root = ls("dir?dir=A:", CARD_ROOT)
     if root is None:
         st["answered"] = "not-a-listing"
         return st
