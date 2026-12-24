@@ -10366,6 +10366,14 @@ function runFusion(recs, opts) {
         rateTests: w.tests
       });
     });
+    /* The rate refused the pooled shift, so the outranked finding was held back for a move that did not happen.
+       Its reason says so: neither clock moved (Tern #22957). */
+    if (_pooledPick && !byNode[_pooledPick.node]) {
+      var _refusedNode = _pooledPick.node;
+      skewNotApplied = skewNotApplied.map(function (m) {
+        return { node: m.node, offsetSec: m.offsetSec, reason: 'pooled-fit-refused', movedNode: null, refusedNode: _refusedNode };
+      });
+    }
     if (skewRefused.length) {
       skew = Object.assign({}, skew, {
         /* A finding that the pooled fit outranks is in `notApplied`, and it stays in `findings` (OV-1). */

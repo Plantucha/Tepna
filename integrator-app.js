@@ -325,7 +325,11 @@
             (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
             ' ' +
             f.againstNodes.join(' + ') +
-            (held ? '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode + ' (evidence: ' : '. Events were realigned by that amount before fusing (evidence: ') +
+            (!held
+              ? '. Events were realigned by that amount before fusing (evidence: '
+              : held.reason === 'pooled-fit-refused'
+                ? '. This finding was NOT applied: the pooled fit chose ' + held.refusedNode + ' instead, a rate check refused that shift, and neither clock was moved (evidence: '
+                : '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode + ' (evidence: ') +
             f.peakOverFloor +
             '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.'
         );
