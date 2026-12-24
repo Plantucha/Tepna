@@ -3573,9 +3573,17 @@
        cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
        below) explains it. */
     const _hrvRefused = cRm == null || cSd == null;
-    const energy = _hrvRefused ? null : energyEst(cSd, cRm),
-      focus = _hrvRefused ? null : focusEst(cSd, cRm),
-      coh = _hrvRefused ? null : cohEst(cRm, cSd);
+    /* ∅ THE CONSTANT TRAIN REFUSES ON THIS ROAD TOO (residue
+       2026-12-23-the-pulsedex-dsp-road-has-no-constant-train-refusal). The page road (`pulsedex-app.js`)
+       refuses the three scores when the SDNN or the rMSSD they read is 0. That zero is the end of the
+       scale, not a measurement of the heart. This road tested only for an absent value, so Coherence
+       was null with no reason, and `cohEst(0, sd)` gave 0. The test and the reason are now the same
+       on both roads. The variability rows keep the measured zero. */
+    const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
+    const _scoreRefused = _hrvRefused || _constantTrain;
+    const energy = _scoreRefused ? null : energyEst(cSd, cRm),
+      focus = _scoreRefused ? null : focusEst(cSd, cRm),
+      coh = _scoreRefused ? null : cohEst(cRm, cSd);
     const sdsdv = sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
@@ -3754,6 +3762,8 @@
       energy,
       focus,
       coherence: coh,
+      /* The reason of the page road for the three scores, null when they are not refused for it. */
+      scoreReason: _constantTrain ? 'constant-train' : null,
       sns: ans.sns,
       psns: ans.psns,
       snsBal: ans.snsBal,

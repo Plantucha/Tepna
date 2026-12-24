@@ -73729,6 +73729,31 @@
       }
     );
 
+    group(
+      'PCT-1 · the DSP road refuses the three scores on a constant train, with the reason of the page road',
+      'pulsedex-dsp · absence · residue 2026-12-23-the-pulsedex-dsp-road-has-no-constant-train-refusal',
+      function (T) {
+        var P = env.PulseDex;
+        if (!P || typeof P.computeResult !== 'function') {
+          T.skip('PulseDex.computeResult available', 'PulseDex not co-loaded in this runner');
+          return;
+        }
+        /* 6 h of beats that hold one value for 1800 beats and then step by 20 ms. Most windows are
+         constant, so the scores read a zero, which is the end of their scale. */
+        var vals = [];
+        for (var i = 0; i < 27000; i++) vals.push(800 + 20 * (Math.floor(i / 1800) % 5));
+        var r = P.computeResult({ vals: vals });
+        T.eq('PCT-1 · the reason is the token of the page road', r.scoreReason, 'constant-train');
+        T.ok('PCT-1 · …and Energy, Focus and Coherence are null', r.energy === null && r.focus === null && r.coherence === null, JSON.stringify({ e: r.energy, f: r.focus, c: r.coherence }));
+        /* A control with beat-to-beat variation keeps its scores and gives no reason. */
+        var ctl = [];
+        for (var k = 0; k < 2000; k++) ctl.push(800 + ((k * 37) % 41) - 20);
+        var c = P.computeResult({ vals: ctl });
+        T.eq('PCT-1 · control · a varied train gives no score reason', c.scoreReason, null);
+        T.ok('PCT-1 · control · …and keeps its Coherence', typeof c.coherence === 'number' && isFinite(c.coherence), 'coherence ' + c.coherence);
+      }
+    );
+
     group('PZ-1 · a pair across a removed beat leaves the successive metrics, and the counts travel', 'pulsedex-dsp · known-answer · Tern batches 207 and 220', function (T) {
       var P = env.PulseDex;
       var B = (P && P._bare) || null;

@@ -106,6 +106,7 @@
   "energy": 36,
   "focus": 44,
   "coherence": 92,
+  "scoreReason": null,
   "sns": 0,
   "psns": 100,
   "snsBal": 0.001,
