@@ -119,7 +119,10 @@ def whole_hour(raw) -> "int | None":
     if isinstance(raw, float):
         return int(raw) if raw.is_integer() else None
     if isinstance(raw, str) and raw.isascii() and raw.isdigit():
-        return int(raw)
+        try:
+            return int(raw)
+        except ValueError:  # more digits than `int` converts (Tern #22653): no hour, and no raise at the start
+            return None
     return None
 
 

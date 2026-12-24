@@ -1037,3 +1037,16 @@ def test_a_type_name_with_a_space_at_an_end_is_refused(bad):
             C.spool_type_list(value)
         assert str(exc.value) == why
     assert C.spool_type_list(["Summary", "summary", "Sum mary"]) == ("Summary", "summary", "Sum mary")
+
+
+def test_a_text_of_more_digits_than_int_converts_is_no_whole_number_and_does_not_raise():
+    """Tern #22653. `int` raises a ValueError above its digit limit, and `spool_arming` is in the start path."""
+    long = "9" * 5000
+    assert C.whole_hour(long) is None
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": long}}})
+    assert a == {
+        "armed": False,
+        "why": f"cpap.spool_pull.at_hour={long!r} is not a whole number",
+        "at_hour": None,
+        "window_h": None,
+    }
