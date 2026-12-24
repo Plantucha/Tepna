@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="738ad8a94925" data-compute-hash="2a97d0cd1970">
+<html lang="en" data-manifest-hash="eb8ec686a44d" data-compute-hash="ffc777ceb08f">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3/0Tv8Mv2A/yJseRfA/ib55UeUn0LU8+37kda85L/dY=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7FzEAxE+o66ABWcmKxukZRBbC8f7OodS1z+ZSkNGR54=' 'sha256-7YBscvnGG8W0ETJ+V4AOFMGVjFNRZ9DXMuofcMHJtCA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-BRLlHxMFIWEuU8oAcpJAyas6D0SrkJS7jPsTjP0ILTY=' 'sha256-DrT1ux/FBZk5Zmi6uVaEeGQg29G6db0Q/mWR4YFQv9w=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Vuox/PifrGAlb1REuwS4OvcFzmOHyDVkClUoi9aEntI=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xWtH+R9zOxfSqvfje/mKa5BtzX1/JFX/VWReZ7wBBK8='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+SJlVh63PW/vq7JkVEzWQ3ZxIyUVCRGzhwYaorLHgCM=' 'sha256-2BFrzHAbEHzyYWkm4Rlyi6qP/rPldFkHLGj08/oL+AY=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3LUNwvppCIN+2nAaxzgMhWu0QBmAL3d09bk3zOp7X5s=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-Tj2nYDWEJfzWvlyWH+2uqP70FkVs1N/iQhjX+JPZCME=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-lXNI34P+TSrYu0w+3XAkjDs1BEHWYnCQHiyGWkS+irQ=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-yLTYpLdyV3O/9jWEkk1Uujf5NQV7uE8Vds+XL4Wdirk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v3.14.0</title>
@@ -6076,7 +6076,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
        weight is absent like an unmeasured coverage: `weightAbsent` true and `lowQuality` null. */
     const measuredAny = items.map((x) => !metricsDef.length || metricsDef.some((m) => _safe(m.get(x.it)) != null));
     const wAbsent = wRaw.map((w, i) => w == null || !isFinite(w) || !measuredAny[i]);
-    const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
+    /* The floor belongs to a node that weighs by coverage. When `coverageWeighted` is false no item
+       has a share, so an absent weight fits as 1 and only the flag marks it (#18925): five rows at
+       40 with a count and five at 80 without one gave a mean of 41.9 for a true 60. */
+    const absentW = coverageWeighted ? W_FLOOR : 1;
+    const weights = wRaw.map((w, i) => (wAbsent[i] ? absentW : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
     /* ── per-metric weight (Tern batch 77 A4) ──
@@ -6173,7 +6177,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         const zSat = !!(M.baseline && M.baseline.zSaturated);
         const zTxt = zSat ? (z > 0 ? '≥ +' : '≤ −') + Math.abs(z) : (z > 0 ? '+' : '') + z;
         /* A2 — the baseline holds the PRIOR items, `n − 1`, never `n` (`baseline.window` says so). */
-        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-night baseline` });
+        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-${opts.unit || 'session'} baseline` });
       }
       if (M.change && M.change.significant)
         cand.push({
@@ -6392,8 +6396,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       const mn = env.metrics[id].n;
       if (mn != null && env.window) E(mn <= env.window.count, `metric "${id}" n ${mn} > window.count ${env.window.count}`);
     });
+    const absentWant = env.window && env.window.coverageWeighted === false ? 1 : _round(W_FLOOR, 3);
     ser.forEach((it, i) => {
-      if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      if (it.weightAbsent === true) E(it.weight === absentWant, `series[${i}] weightAbsent but weight ${it.weight} ≠ ${absentWant === 1 ? 'the uniform weight' : 'W_FLOOR'} ${absentWant}`);
     });
     ser.forEach((it, i) => {
       (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
@@ -6661,7 +6666,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       goodDirection: 'up',
       depth: 'basic',
       evidence: 'validated',
-      cite: 'Nights ≥4 h / nights with a usage datum, over a 30 d window. CMS PAP adherence: ≥4 h on ≥70% of nights across any 90-day window'
+      cite: 'Nights ≥4 h / nights with a usage datum, over the last 30 calendar nights that end at the last loaded one; the recorded and calendar counts travel beside it. CMS PAP adherence: ≥4 h on ≥70% of nights across any 90-day window'
     },
     maskOnLatency: { label: 'Mask-On Latency', unit: 'min', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Time to first delivered pressure — direct' },
 
@@ -7202,11 +7207,69 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return CPAP_GLOSSARY[abbr] || CPAP_GLOSSARY[String(abbr || '').toUpperCase()] || null;
   }
 
+  /* ONE BAND TABLE (GREBE-CPAP F1 to F3, JAY-CPAP-2, JAY-CPAP-3). The hero, the tiles, the clinical
+     summary, the Full Metrics table and the reference guide each held their own cuts, so an AHI of 12
+     had three names. Each surface reads these cuts now, and a test holds the guide to them.
+     `good` and `warn` are the two edges. A lower-is-better value is ok BELOW `good`; a `high` value is
+     ok AT or above it. So 5.00 events per hour is never "<5". A `range` value is ok from lo to hi.
+     A metric with no source for a cut (flow-limited %, snore %, RERA index) has no row and no colour. */
+  var CPAP_BANDS = {
+    residualAHI: { good: 5, warn: 15 },
+    obstructiveIndex: { good: 5, warn: 15 },
+    centralIndex: { good: 5, warn: 10 },
+    hypopneaIndex: { good: 5, warn: 15 },
+    periodicBreathingPct: { good: 2, warn: 10 },
+    usageHours: { good: 4, warn: 2, high: true },
+    compliancePct: { good: 70, warn: 50, high: true },
+    medianLeak: { good: 12, warn: 24 },
+    p95Leak: { good: 18, warn: 24 },
+    largeLeakPct: { good: 2, warn: 5 },
+    odi: { good: 5, warn: 15 },
+    t90Pct: { good: 1, warn: 5 },
+    spo2Nadir: { good: 90, warn: 85, high: true },
+    spo2Mean: { good: 94, warn: 92, high: true },
+    respRateMedian: { range: [12, 20], warnRange: [8, 24] }
+  };
+
+  /* ∅ an absent value has no band: `null < good` is true and would grade it ok. */
+  function bandOf(id, v) {
+    var b = CPAP_BANDS[id];
+    if (!b || typeof v !== 'number' || !isFinite(v)) return 'neutral';
+    if (b.range) return v >= b.range[0] && v <= b.range[1] ? 'ok' : v >= b.warnRange[0] && v <= b.warnRange[1] ? 'warn' : 'bad';
+    if (b.high) return v >= b.good ? 'ok' : v >= b.warn ? 'warn' : 'bad';
+    return v < b.good ? 'ok' : v < b.warn ? 'warn' : 'bad';
+  }
+  /* The normal range as text, for the table. */
+  function normalOf(id) {
+    var b = CPAP_BANDS[id];
+    if (!b) return null;
+    return b.range ? b.range[0] + '–' + b.range[1] : (b.high ? '≥' : '<') + b.good;
+  }
+  /* A PRINTED VALUE SITS IN THE BAND THAT IT IS GRADED IN. 3.98 h printed "4.0 h" beside "under 4 h".
+     The number keeps `dec` decimals unless the rounding crosses an edge; it then takes the first
+     decimal that does not. The stored value is graded, so 3.98 h never becomes 4 h of use. */
+  function fmtBand(id, v, dec) {
+    if (typeof v !== 'number' || !isFinite(v)) return '—';
+    var want = bandOf(id, v);
+    for (var d = dec; d < 6; d++) if (bandOf(id, +v.toFixed(d)) === want) return v.toFixed(d);
+    return String(v);
+  }
+  /* The clinical AHI ladder, 5, 15 and 30 per hour. Red starts at 15 and covers the last two words. */
+  function ahiWord(v) {
+    if (typeof v !== 'number' || !isFinite(v)) return null;
+    return v < 5 ? 'well controlled (AHI < 5)' : v < 15 ? 'mild residual events (AHI 5–15)' : v < 30 ? 'moderate residual events (AHI 15–30)' : 'severe residual events (AHI ≥ 30)';
+  }
+
   global.CPAP_REGISTRY = CPAP_REGISTRY;
   global.CpapRegistry = {
     REGISTRY: CPAP_REGISTRY,
     ALIAS: CPAP_LABEL_ALIAS,
     WARNING: CPAP_WARNING,
+    BANDS: CPAP_BANDS,
+    bandOf: bandOf,
+    normalOf: normalOf,
+    fmtBand: fmtBand,
+    ahiWord: ahiWord,
     GLOSSARY: CPAP_GLOSSARY,
     glossary: glossary,
     idForLabel: idForLabel,
@@ -10001,6 +10064,35 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return +((n * sxy - sx * sy) / den).toFixed(3);
   }
 
+  /* CPAP-L2 — the nights of the last 30 CALENDAR nights, ending at the last loaded one. A night runs
+     noon to noon, so a start at 23:50 and one at 00:10 the next evening are two nights and not three.
+     A night with no stamp has no place in a window: it is left out where any night is dated, and a
+     list with no dated night is returned whole with a null calendar span. */
+  var COMPLIANCE_WINDOW_D = 30;
+  function complianceWindow(nights) {
+    var DAY = 86400000;
+    var day = function (n) {
+      return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
+    };
+    var lastD = null,
+      firstD = null;
+    nights.forEach(function (n) {
+      var d = day(n);
+      if (d == null) return;
+      if (lastD == null || d > lastD) lastD = d;
+      if (firstD == null || d < firstD) firstD = d;
+    });
+    if (lastD == null || firstD == null) return { nights: nights, calendarNights: null, recordedNights: null };
+    var from = Math.max(firstD, lastD - COMPLIANCE_WINDOW_D + 1),
+      seen = {};
+    var inWin = nights.filter(function (n) {
+      var d = day(n);
+      if (d == null || d < from) return false;
+      seen[d] = true;
+      return true;
+    });
+    return { nights: inWin, calendarNights: lastD - from + 1, recordedNights: Object.keys(seen).length };
+  }
   /* Multi-night longitudinal roll-up (OxyDex-style). Accepts an array of night
    objects (buildNight outputs) OR lightweight {therapyHours} stubs (back-compat).
    Returns:
@@ -10052,10 +10144,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      one night below the 4 h line. Reduced coverage ANNOTATES (CLAUDE.md §∅): the percentage
      publishes the population it scored, and it refuses with its own token when it scored
      nothing. `cpapdex-cross.js compliancePct` carries the same shape. */
-    var scored = nights.filter(function (n) {
+    /* CPAP-L2 — THE 30-DAY FIGURE READS 30 DAYS. It read every loaded night, so a good first month and
+       a good last month gave one number. A night with no file is not a night of zero hours, and this
+       node cannot tell it from a night nobody exported, so the ratio stays over the recorded nights
+       and the calendar span travels beside it. */
+    var cw = complianceWindow(nights);
+    var scored = cw.nights.filter(function (n) {
       return usageH(n) != null;
     }).length;
-    var qualifying = nights.filter(function (n) {
+    var qualifying = cw.nights.filter(function (n) {
       var h = usageH(n);
       return h != null && h >= 4;
     }).length;
@@ -10162,6 +10259,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     return {
       compliancePct: compliancePct,
       complianceNights: scored,
+      complianceQualifyingNights: qualifying,
+      complianceCalendarNights: cw.calendarNights,
+      complianceRecordedNights: cw.recordedNights,
       complianceReason: scored ? null : 'no-usage-datum',
       nights: nights.length,
       usageTrend7d: usageTrend7d,
@@ -10392,14 +10492,43 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
    are detected with a trailing-baseline ODI-3 detector, then SELF-GATED before
    ODI: artifact desats are excluded and never emitted downstream.
    ════════════════════════════════════════════════════════════════════════ */
-  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 180, COVERAGE_FLOOR: 0.5 };
+  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 300, BASE_PCT: 0.9, COVERAGE_FLOOR: 0.5 };
   function _spo2Valid(v) {
     return v != null && isFinite(v) && v >= OXI.SPO2_MIN && v <= OXI.SPO2_MAX;
+  }
+  /* CPAP-L1 — THE REFERENCE IS A ROBUST CEILING, NOT THE HIGHEST SAMPLE. The maximum of the trailing
+     window let ONE sample above the level set the reference for the whole window, and each later
+     sample at the normal level then read as a 3 % fall: 96 % with ±1 jitter and one 99 each 30 min
+     published ODI 11.75 over a night where nothing fell. The trailing p90 of 300 s is the ceiling
+     OxyDex already uses (`oxydex-util.js` computeCeilingBaselineArr). A dip sits in the low tail and
+     a short upward blip in the top tenth, so neither moves it. Missing samples take no part.
+     Returns one ceiling per index over the samples BEFORE it, `null` where the window holds none. */
+  function _spo2Ceiling(spo2) {
+    var n = spo2.length,
+      W = OXI.BASE_WIN,
+      out = new Array(n),
+      win = []; // the valid samples of the window, ascending
+    function at(v) {
+      var a = 0,
+        b = win.length;
+      while (a < b) {
+        var m = (a + b) >> 1;
+        if (win[m] < v) a = m + 1;
+        else b = m;
+      }
+      return a;
+    }
+    for (var i = 0; i < n; i++) {
+      if (i > 0 && _spo2Valid(spo2[i - 1])) win.splice(at(spo2[i - 1]), 0, spo2[i - 1]);
+      if (i > W && _spo2Valid(spo2[i - W - 1])) win.splice(at(spo2[i - W - 1]), 1);
+      out[i] = win.length ? win[Math.ceil(OXI.BASE_PCT * win.length) - 1] : null;
+    }
+    return out;
   }
   function detectDesats(spo2, drop, spanSec) {
     drop = drop || OXI.DROP;
     var n = spo2.length,
-      W = OXI.BASE_WIN,
+      ceil = _spo2Ceiling(spo2),
       events = [];
     var inEv = false,
       st = 0,
@@ -10452,20 +10581,14 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         close(i);
         continue;
       } // missing breaks any event
-      var bmax = -Infinity,
-        lo = Math.max(0, i - W);
-      for (var j = lo; j < i; j++) {
-        var v = spo2[j];
-        if (_spo2Valid(v) && v > bmax) bmax = v;
-      }
-      if (bmax === -Infinity) bmax = spo2[i];
-      if (spo2[i] <= bmax - drop) {
+      var ref = ceil[i] == null ? spo2[i] : ceil[i]; // no sample before it: it is its own reference
+      if (spo2[i] <= ref - drop) {
         if (!inEv) {
           inEv = true;
           st = i;
           nad = spo2[i];
           nadIdx = i;
-          base = bmax;
+          base = ref;
         } else if (spo2[i] < nad) {
           nad = spo2[i];
           nadIdx = i;
@@ -10477,7 +10600,19 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     close(n);
     return events;
   }
+  /* CPAP-L7 — THE LANE READS ITS OWN FILE'S CLOCK AND LENGTH. `durSec` is the THERAPY file's length:
+     a 2 h SA2 file beside a 4 h therapy file halved its ODI, and a desaturation was stamped from the
+     therapy start although the oximeter file states its own. `durSec` stays as the fallback for a
+     file that states no length, and `spanBasis` then says so. */
+  function _sa2SpanSec(sa2) {
+    var rec = sa2 && sa2.recDurSec,
+      nRec = sa2 && sa2.recordsRead;
+    return rec > 0 && isFinite(rec) && nRec > 0 && isFinite(nRec) ? rec * nRec : null;
+  }
   function oximetryLane(sa2, durSec) {
+    var ownSpan = _sa2SpanSec(sa2);
+    if (ownSpan != null) durSec = ownSpan;
+    var ownT0 = sa2 && sa2.clock && typeof sa2.clock.t0Ms === 'number' && isFinite(sa2.clock.t0Ms) ? sa2.clock.t0Ms : null;
     var spo2Ch = chan(sa2, 'SpO2'),
       pulseCh = chan(sa2, 'Pulse');
     /* API sweep F053 — no channel examined nothing, so its coverage is null. A channel that exists and
@@ -10553,6 +10688,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       coverage: +coverage.toFixed(3),
       odi: hours > 0 ? +(real.length / hours).toFixed(2) : null,
       odiReason: spanOk ? null : 'no-session-duration',
+      // Which file each of the lane's two time facts came from; `t0Ms` is null when SA2 states none.
+      spanBasis: ownSpan != null ? 'sa2-file' : spanOk ? 'therapy-file' : null,
+      t0Ms: ownT0,
+      t0Reason: ownT0 == null ? 'sa2-clock-absent-session-start-used' : null,
       desatCount: real.length,
       artifactCount: artifactCount,
       // The lane's OWN denominators, so a night that pools several sessions can weight them
@@ -10595,8 +10734,26 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     // running mean via prefix sums
     var breaths = 0,
       lastSign = 0,
-      inspSamp = 0,
-      expSamp = 0;
+      prevOnset = -1, // the last onset with no mask-off or non-finite sample since
+      ieRatios = [];
+    /* CPAP-L4 — I:E IS TIMED PER BREATH. The former ratio counted samples above +noise over samples
+       below −noise, so the slow end of an expiration sat inside the band and in NEITHER count: a true
+       0.50 read 0.68 to 0.89. One breath is one onset to the next. Its zero is its OWN mean flow,
+       because the ±4 s baseline does not span a whole number of breaths. Inspiration is the run above
+       that zero that holds the breath's peak, expiration is the rest, and the figure is the median. */
+    function timeBreath(from, to) {
+      var zero = (ps[to] - ps[from]) / (to - from) + noise / 10,
+        pk = from;
+      for (var q = from; q < to; q++) if (flow[q] > flow[pk]) pk = q;
+      if (!(flow[pk] > zero)) return;
+      var a0 = pk,
+        b0 = pk;
+      while (a0 > 0 && flow[a0 - 1] > zero) a0--;
+      while (b0 < to && flow[b0] > zero) b0++;
+      var ti = b0 - a0,
+        te = to - from - ti;
+      if (ti > 0 && te > 0) ieRatios.push(ti / te);
+    }
     /* ∅ A LANE'S LENGTH IS NOT A SAMPLE (Tern batch 111 A1). The guard above tests `data.length`,
        and the floor below averaged EVERY cell, so a lane whose cells are all NaN — what `readEDF`
        writes for an uncalibrated signal — gave a NaN floor, every comparison read false, and the
@@ -10639,11 +10796,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         var mi = Math.min(mOn.length - 1, Math.floor(i * mRatio));
         if (!mOn[mi]) {
           lastSign = 0;
+          prevOnset = -1; // a cut breath has no measured length
           continue;
         }
       }
       if (!isFinite(flow[i])) {
         lastSign = 0;
+        prevOnset = -1;
         continue;
       }
       var lo = Math.max(0, i - W),
@@ -10651,19 +10810,20 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       var nBase = pc[hi] - pc[lo];
       if (!nBase) {
         lastSign = 0;
+        prevOnset = -1;
         continue;
       }
       var base = (ps[hi] - ps[lo]) / nBase;
       var d = flow[i] - base;
       if (d > noise) {
-        inspSamp++;
         if (lastSign <= 0 && (lastCrossIdx < 0 || i - lastCrossIdx >= minBreathSamp)) {
           breaths++;
+          if (prevOnset >= 0) timeBreath(prevOnset, i);
+          prevOnset = i;
           lastCrossIdx = i;
         }
         lastSign = 1;
       } else if (d < -noise) {
-        expSamp++;
         lastSign = -1;
       }
     }
@@ -10692,7 +10852,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         : onSec > 0
           ? null
           : 'mask never on — no measured time to divide by';
-    var ieRatio = expSamp > 0 ? +(inspSamp / expSamp).toFixed(2) : null;
+    var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
        beside it. A fully finite lane carries no share, so its export does not move. */
@@ -10729,6 +10889,25 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       default:
         return null; // Unclassified / timekeeping (leak / mask-off / clock TALs)
     }
+  }
+  /* ∅ JAY-CPAP-1 — A TEXT THAT THE CLASSIFIER DOES NOT KNOW IS COUNTED. It fell out of the events with
+     no trace, so a new device label read as a quiet night. "Recording starts" is the device's own
+     timekeeping text and is on each normal night, so it is not counted. No lane gives `null`. */
+  function unknownAnnotations(lanes) {
+    var seen = false,
+      n = 0,
+      texts = [];
+    lanes.forEach(function (list) {
+      if (!list) return;
+      seen = true;
+      list.forEach(function (a) {
+        var t = String((a && a.text) || '').trim();
+        if (!t || a.class !== 'Unclassified' || /^recording starts$/i.test(t)) return;
+        n++;
+        if (texts.indexOf(t) < 0) texts.push(t);
+      });
+    });
+    return { n: seen ? n : null, texts: texts.sort() };
   }
   // EVE annotations (absolute tMs) → session-relative events {type,timeSec,durSec,class}
   function eveEvents(annotations, sessionT0Ms) {
@@ -11024,6 +11203,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
     // ── events from EVE; PB span from CSL ──
     var eveAll = eveEvents(set.EVE && set.EVE.annotations, t0Ms);
+    var unknownAnn = unknownAnnotations([set.EVE && set.EVE.annotations, set.CSL && set.CSL.annotations]);
     /* The mask-on runs in wall-clock ms, hoisted here because the event partition below reads them
        and the session object republishes the same array. */
     var maskOnSpans = _cpMaskOnSpans(maskOn, fs, t0Ms);
@@ -11221,6 +11401,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: nEventsOffMaskOn,
       nEventsUnplaced: nEventsUnplaced,
+      nAnnotationsUnknown: unknownAnn.n,
+      annotationsUnknownTexts: unknownAnn.texts,
       /* ∅ The reason a consumer reads beside the four nulls above. An absent lane, an
          unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
          THREE different absences, so each names itself. */
@@ -11424,6 +11606,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       oximetry: oxi,
       events: events,
       pbSec: pbSec,
+      // CPAP-L5 — WHERE each span sits, so the event writer stamps the span and not the session.
+      pbSpans: pbParts.intervals.map(function (iv) {
+        return { onsetSec: iv.a, durSec: iv.b - iv.a };
+      }),
+      pbSecUnplaced: pbParts.secUnplaced,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
          reads [] there, and the row printed "0 events" for a night nobody scored. An EVE file
@@ -11451,6 +11638,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         nRE: aCount('RE'),
         // Tern batch 191 S3 — the dropped count travels, so the night can state it too.
         nEventsOffMaskOn: nEventsOffMaskOn,
+        nAnnotationsUnknown: unknownAnn.n,
+        annotationsUnknownTexts: unknownAnn.texts,
         pbSec: pbSec,
         /* ∅ Tern batch 200 (244 M2) — the night recomputes the share, so both halves travel: the
            clipped numerator and the mask-on denominator the session divided by. `null` on either
@@ -11879,6 +12068,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var breathTokens = {};
     /* Tern batch 191 S3 — the night sums what the sessions dropped, and only over the sessions that
        could answer. No session with a known set of runs leaves the sum `null`, never 0. */
+    var annUnknown = 0,
+      annKnown = 0,
+      annTexts = [];
     var offMaskEvents = 0,
       offMaskKnown = 0;
     pools.forEach(function (p) {
@@ -11914,6 +12106,13 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         }
       }
       if (p.eveObserved) eveLanes++;
+      if (p.nAnnotationsUnknown != null && isFinite(p.nAnnotationsUnknown)) {
+        annUnknown += p.nAnnotationsUnknown;
+        annKnown++;
+        (p.annotationsUnknownTexts || []).forEach(function (t) {
+          if (annTexts.indexOf(t) < 0) annTexts.push(t);
+        });
+      }
       if (p.nEventsOffMaskOn != null && isFinite(p.nEventsOffMaskOn)) {
         offMaskEvents += p.nEventsOffMaskOn;
         offMaskKnown++;
@@ -12031,6 +12230,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          population that could place them. A night where no session knew its runs says so. */
       nEventsOffMaskOn: offMaskKnown ? offMaskEvents : null,
       nEventsOffMaskOnSessions: offMaskKnown,
+      nAnnotationsUnknown: annKnown ? annUnknown : null,
+      annotationsUnknownTexts: annTexts.sort(),
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
@@ -13489,6 +13690,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
+    complianceWindow: complianceWindow,
     eveEvents: eveEvents,
     eveClassToType: eveClassToType,
     periodicBreathingSec: periodicBreathingSec,
@@ -14344,13 +14546,16 @@ __exports.CPAPDex = window.CPAPDex;
   }
 
   /* compliancePct — % of nights meeting ≥4 h usage (CMS-style adherence) over the
-   loaded window. Separate from the per-metric trends (it's an aggregate count). */
+   last 30 calendar nights. Separate from the per-metric trends (it's an aggregate count). */
   function compliancePct(nights, thresholdH) {
     thresholdH = thresholdH == null ? 4 : thresholdH;
     if (!nights || !nights.length) return null;
     var ok = 0,
       scored = 0;
-    nights.forEach(function (n) {
+    // CPAP-L2 — the same 30 calendar nights `buildLongitudinal` reads; whole list without the DSP.
+    var dsp = global && global.CpapDsp;
+    var win = dsp && dsp.complianceWindow ? dsp.complianceWindow(nights).nights : nights;
+    win.forEach(function (n) {
       /* ∅ An absent usage datum is not a night of no therapy: it leaves BOTH sides of the
        ratio. The fallback here used to make such a night a scored night below the line. */
       var h = nightUsageHours(n);
@@ -14452,6 +14657,57 @@ __exports.CPAPDex = window.CPAPDex;
 
     cps.sort(function (a, b) {
       return a.k - b.k;
+    });
+    /* CPAP-L6 — A DRIFT IS NOT A STEP. Both guards above compare a split with ONE flat level, and a
+       ramp always beats that, so a slow drift came back as one or two dated steps. Each point now has
+       to beat a straight line over its two adjacent segments. The test is local, so a staircase of
+       real steps keeps each of them. The weakest point goes first and its neighbours are re-tested. */
+    function lineCost(lo, hi) {
+      var sl = [];
+      for (var p = lo; p < hi; p++) for (var q = p + 1; q < hi; q++) if (xs[q] !== xs[p]) sl.push((vals[q] - vals[p]) / (xs[q] - xs[p]));
+      var m = sl.length ? med(sl, 0, sl.length) : 0;
+      var res = [];
+      for (var r = lo; r < hi; r++) res.push(vals[r] - m * xs[r]);
+      return l1cost(res, 0, res.length);
+    }
+    function edge(i) {
+      return i < 0 ? 0 : i >= cps.length ? n : cps[i].k;
+    }
+    for (;;) {
+      var worst = 0,
+        worstI = -1;
+      for (var w = 0; w < cps.length; w++) {
+        var lo0 = edge(w - 1),
+          hi0 = edge(w + 1);
+        var gain = lineCost(lo0, hi0) - (l1cost(vals, lo0, cps[w].k) + l1cost(vals, cps[w].k, hi0));
+        if (gain <= worst) {
+          worst = gain;
+          worstI = w;
+        }
+      }
+      if (worstI < 0) break;
+      cps.splice(worstI, 1);
+    }
+    /* CPAP-L6 — MINLEN bounds the EVIDENCE, not the date. A step in the last nights was dated MINLEN
+       nights before the end. With the two levels known, the date is the split within ±MINLEN that
+       costs least against them. */
+    var levels = cps.map(function (cp, i) {
+      return { b: med(vals, edge(i - 1), cp.k), a: med(vals, cp.k, edge(i + 1)) };
+    });
+    levels.forEach(function (L, i) {
+      var lo1 = Math.max(edge(i - 1) + 1, cps[i].k - MINLEN),
+        hi1 = Math.min(edge(i + 1) - 1, cps[i].k + MINLEN),
+        bestC = Infinity,
+        bestAt = cps[i].k;
+      for (var k1 = lo1; k1 <= hi1; k1++) {
+        var c1 = 0;
+        for (var t1 = lo1; t1 < hi1; t1++) c1 += Math.abs(vals[t1] - (t1 < k1 ? L.b : L.a));
+        if (c1 < bestC) {
+          bestC = c1;
+          bestAt = k1;
+        }
+      }
+      cps[i].k = bestAt;
     });
     // DEEP-AUDIT-II §6.1 — recompute before/after from the FINAL segment boundaries, NOT from each
     // recursion's [lo,hi]. Binary segmentation nests: the top split stored `after = med(k1, n)`, a
@@ -14874,10 +15130,16 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
   function unit(id, fb) {
     return REG && REG.REGISTRY[id] && REG.REGISTRY[id].unit != null ? REG.REGISTRY[id].unit : fb || '';
   }
-  function sev(good, warn, val, lower) {
-    if (val == null || !isFinite(val)) return 'neutral';
-    if (lower) return val <= good ? 'ok' : val <= warn ? 'warn' : 'bad';
-    return val >= good ? 'ok' : val >= warn ? 'warn' : 'bad';
+  /* The one band table lives in the registry. With no registry there is no grade. */
+  function bandOf(id, v) {
+    return REG && REG.bandOf ? REG.bandOf(id, v) : 'neutral';
+  }
+  function fband(id, v, dec) {
+    return REG && REG.fmtBand ? REG.fmtBand(id, v, dec) : fnum(v, dec);
+  }
+  // CPAP-L3 — only the two one-sided verdicts warn; a low or thin pair compares nothing.
+  function concordOk(v) {
+    return v !== 'ahi-led' && v !== 'odi-led';
   }
   var KPI_CLS = { ok: 'good', warn: 'warn', bad: 'bad', neutral: 'neutral' };
 
@@ -15114,8 +15376,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var s0 = (night.sessions && night.sessions[0]) || {};
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
     var out = '';
-    var ahiS = sev(5, 15, nm.residualAHI, true);
-    out += kpiTile('residualAHI', fnum(nm.residualAHI, 1) + '<span class="kpi-u">/hr</span>', ahiS, _cpAhiSub(nm, night));
+    var ahiS = bandOf('residualAHI', nm.residualAHI);
+    out += kpiTile('residualAHI', fband('residualAHI', nm.residualAHI, 1) + '<span class="kpi-u">/hr</span>', ahiS, _cpAhiSub(nm, night));
     /* §∅ — `usageHours` is mask-on hours (pressure > 0). When the DSP could not measure
        them it publishes `usageReason` and nulls the pooled figure; drawing the recording
        envelope under this label would answer the refused question with a different one.
@@ -15142,8 +15404,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
        envelope is still a fact, so it keeps its own place in the sub. */ else
       out += kpiTile(
         'usageHours',
-        fnum(nm.usageHours, 1) + '<span class="kpi-u">hr</span>',
-        sev(4, 2, nm.usageHours),
+        fband('usageHours', nm.usageHours, 1) + '<span class="kpi-u">hr</span>',
+        bandOf('usageHours', nm.usageHours),
         night.nSessions + ' session' + (night.nSessions === 1 ? '' : 's') + (night.therapyHours != null ? ' \u00b7 ' + fnum(night.therapyHours, 1) + ' h recorded' : '')
       );
     out += kpiTile('medianPressure', fnum(nm.medianPressure, 1) + '<span class="kpi-u">cmH₂O</span>', 'neutral', (s0.mode || '—') + ' · p95 ' + fnum(nm.p95Pressure, 1));
@@ -15154,11 +15416,11 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         ? kpiTile('largeLeakPct', '—', 'neutral', _cpReason(nm.leakReason))
         : kpiTile(
             'largeLeakPct',
-            fnum(nm.largeLeakPct, 1) + '<span class="kpi-u">%</span>',
-            sev(2, 5, nm.largeLeakPct, true),
-            'median ' + fnum(nm.medianLeak, 1) + ' L/min' + (_cpLeakPopulation(night) ? ' · ' + _cpLeakPopulation(night) : '')
+            fband('largeLeakPct', nm.largeLeakPct, 1) + '<span class="kpi-u">%</span>',
+            bandOf('largeLeakPct', nm.largeLeakPct),
+            'median ' + fband('medianLeak', nm.medianLeak, 1) + ' L/min' + (_cpLeakPopulation(night) ? ' · ' + _cpLeakPopulation(night) : '')
           );
-    if (cross && cross.oximetryAvailable) out += kpiTile('odi', fnum(cross.odi, 1) + '<span class="kpi-u">/hr</span>', sev(5, 15, cross.odi, true), 'SA2 · self-gated');
+    if (cross && cross.oximetryAvailable) out += kpiTile('odi', fband('odi', cross.odi, 1) + '<span class="kpi-u">/hr</span>', bandOf('odi', cross.odi), 'SA2 · self-gated');
     else
       out +=
         '<div class="kpi neutral"' +
@@ -15176,8 +15438,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
        draws. A measured share carries no reason and keeps the original sub. */
     out += kpiTile(
       'periodicBreathingPct',
-      fnum(nm.periodicBreathingPct, 1) + '<span class="kpi-u">%</span>',
-      sev(2, 10, nm.periodicBreathingPct, true),
+      fband('periodicBreathingPct', nm.periodicBreathingPct, 1) + '<span class="kpi-u">%</span>',
+      bandOf('periodicBreathingPct', nm.periodicBreathingPct),
       nm.periodicBreathingPct == null && nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : 'Cheyne-Stokes / PB'
     );
     // DEVICE SUMMARY (STR.edf) — device-DECLARED mode + prescription + device-scored RERA/CSR. Only
@@ -15393,7 +15655,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         ctx.fillStyle = 'rgba(125,133,144,.10)';
         ctx.fillRect(rx, padT, rw, gh);
       } else {
-        ctx.fillStyle = v === 0 ? 'rgba(125,133,144,.22)' : v <= 1 ? green : v <= 3 ? amber : red;
+        ctx.fillStyle = v === 0 ? 'rgba(125,133,144,.22)' : { ok: green, warn: amber, bad: red }[bandOf('residualAHI', v)] || txt;
         ctx.fillRect(rx, ry, rw, Math.max(bh, 2));
       }
       ctx.fillStyle = txt;
@@ -15475,23 +15737,41 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     return '<div class="card-h">' + (id ? evBadge(id) : '') + esc(title) + (note ? ' <span class="card-sub">' + esc(note) + '</span>' : '') + '</div>';
   }
 
+  /* JAY-CPAP-1 — the texts that the event classifier does not know, so a reader can see that the
+     indices above do not hold them. Nothing prints at 0 or when no lane was read. */
+  function _cpUnknownAnnotations(nm) {
+    var n = nm.nAnnotationsUnknown;
+    if (!(n > 0)) return '';
+    return (
+      '<div class="legend-row">⚠ ' +
+      n +
+      (n === 1 ? ' annotation has' : ' annotations have') +
+      ' a text that CPAPDex does not know, and no index counts ' +
+      (n === 1 ? 'it' : 'them') +
+      ': ' +
+      esc((nm.annotationsUnknownTexts || []).join(' · ')) +
+      '</div>'
+    );
+  }
+
   function residualCard(night) {
     var nm = night.metrics || {};
     return (
       '<div class="card">' +
       cardHead('Residual Events', 'device-scored EVE/CSL · the airflow ground truth', 'residualAHI') +
       '<canvas class="chart" data-chart="ahi" style="width:100%;height:150px;display:block;margin:4px 0 8px"></canvas>' +
-      '<div class="legend-row">apneas + hypopneas per therapy hour · <span style="color:var(--green)">green ≤1</span> · <span style="color:var(--amber)">amber ≤3</span> · <span style="color:var(--red)">red &gt;3</span></div>' +
+      '<div class="legend-row">apneas + hypopneas per therapy hour · <span style="color:var(--green)">green &lt;5</span> · <span style="color:var(--amber)">amber 5–15</span> · <span style="color:var(--red)">red ≥15</span></div>' +
+      _cpUnknownAnnotations(nm) +
       '<div class="metric-grid" style="margin-top:14px">' +
-      metricTile('residualAHI', fnum(nm.residualAHI, 2), sev(5, 15, nm.residualAHI, true)) +
-      metricTile('obstructiveIndex', fnum(nm.obstructiveIndex, 2), sev(5, 15, nm.obstructiveIndex, true)) +
-      metricTile('centralIndex', fnum(nm.centralIndex, 2), sev(5, 10, nm.centralIndex, true)) +
-      metricTile('hypopneaIndex', fnum(nm.hypopneaIndex, 2), sev(5, 15, nm.hypopneaIndex, true)) +
-      metricTile('reraIndex', fnum(nm.reraIndex, 2), sev(5, 15, nm.reraIndex, true)) +
+      metricTile('residualAHI', fband('residualAHI', nm.residualAHI, 2), bandOf('residualAHI', nm.residualAHI)) +
+      metricTile('obstructiveIndex', fband('obstructiveIndex', nm.obstructiveIndex, 2), bandOf('obstructiveIndex', nm.obstructiveIndex)) +
+      metricTile('centralIndex', fband('centralIndex', nm.centralIndex, 2), bandOf('centralIndex', nm.centralIndex)) +
+      metricTile('hypopneaIndex', fband('hypopneaIndex', nm.hypopneaIndex, 2), bandOf('hypopneaIndex', nm.hypopneaIndex)) +
+      metricTile('reraIndex', fnum(nm.reraIndex, 2), 'neutral') +
       metricTile(
         'periodicBreathingPct',
-        fnum(nm.periodicBreathingPct, 2),
-        sev(2, 10, nm.periodicBreathingPct, true),
+        fband('periodicBreathingPct', nm.periodicBreathingPct, 2),
+        bandOf('periodicBreathingPct', nm.periodicBreathingPct),
         // ∅ Tern batch 200 (244 M2) — the twin of the KPI above; the sub is the only line that can say why.
         nm.periodicBreathingPct == null && nm.periodicBreathingPctReason ? _cpReason(nm.periodicBreathingPctReason) : null
       ) +
@@ -15561,9 +15841,9 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
          has a reader. Without the list the legend named a mixture and not one fact in it. */
       (nm.leakReason ? '<div class="legend-row">leak unmeasured · ' + esc(_cpLeakReasonText(nm)) + '</div>' : '') +
       '<div class="metric-grid">' +
-      metricTile('medianLeak', fnum(nm.medianLeak, 1), sev(12, 24, nm.medianLeak, true), pop) +
-      metricTile('p95Leak', fnum(nm.p95Leak, 1), sev(18, 24, nm.p95Leak, true), pop) +
-      metricTile('largeLeakPct', fnum(nm.largeLeakPct, 1), sev(2, 5, nm.largeLeakPct, true), pop) +
+      metricTile('medianLeak', fband('medianLeak', nm.medianLeak, 1), bandOf('medianLeak', nm.medianLeak), pop) +
+      metricTile('p95Leak', fband('p95Leak', nm.p95Leak, 1), bandOf('p95Leak', nm.p95Leak), pop) +
+      metricTile('largeLeakPct', fband('largeLeakPct', nm.largeLeakPct, 1), bandOf('largeLeakPct', nm.largeLeakPct), pop) +
       metricTile('leakCV', fnum(nm.leakCV, 1), 'neutral', pop) +
       '</div></div>'
     );
@@ -15607,8 +15887,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       metricTile('ieRatio', fnum(m.ieRatio, 2)) +
       metricTile('tidVolMedian', fnum(m.tidVolMedian, 2)) +
       metricTile('minVentMedian', fnum(m.minVentMedian, 1)) +
-      metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), sev(10, 25, m.flowLimitedPct, true), flReason) +
-      metricTile('snorePct', fnum(m.snorePct, 1), sev(5, 15, m.snorePct, true), snReason) +
+      metricTile('flowLimitedPct', fnum(m.flowLimitedPct, 1), 'neutral', flReason) +
+      metricTile('snorePct', fnum(m.snorePct, 1), 'neutral', snReason) +
       '</div></div>'
     );
   }
@@ -15646,10 +15926,10 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       '<div class="card">' +
       cardHead('Oximetry QC Lane', 'SA2 · ' + Math.round(o.coverage * 100) + '% coverage · self-gated', 'odi') +
       '<div class="metric-grid">' +
-      metricTile('odi', fnum(o.odi, 2), sev(5, 15, o.odi, true)) +
-      metricTile('t90Pct', fnum(o.t90Pct, 2), sev(1, 5, o.t90Pct, true)) +
-      metricTile('spo2Nadir', fnum(o.spo2Nadir), sev(90, 85, o.spo2Nadir)) +
-      metricTile('spo2Mean', fnum(o.spo2Mean, 1), sev(94, 92, o.spo2Mean)) +
+      metricTile('odi', fband('odi', o.odi, 2), bandOf('odi', o.odi)) +
+      metricTile('t90Pct', fband('t90Pct', o.t90Pct, 2), bandOf('t90Pct', o.t90Pct)) +
+      metricTile('spo2Nadir', fband('spo2Nadir', o.spo2Nadir, 0), bandOf('spo2Nadir', o.spo2Nadir)) +
+      metricTile('spo2Mean', fband('spo2Mean', o.spo2Mean, 1), bandOf('spo2Mean', o.spo2Mean)) +
       metricTile('pulseMedian', fnum(o.pulseMedian)) +
       '</div>' +
       '<div class="qc-note">🛡 ' +
@@ -15690,8 +15970,16 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         'AHI ↔ ODI: ' + cross.concordance,
         /* ∅ Tern batch 215 (266 S1) — three graded numbers, no disc. Every number a reader sees
            carries the grade of the metric it belongs to, and these are the registry's own ids. */
-        'Residual AHI <b>' + evBadge('residualAHI') + fnum(cross.ahi, 1) + '/hr</b> vs ODI <b>' + evBadge('odi') + fnum(cross.odi, 1) + '/hr</b> — ' + esc(cross.concordanceNote) + '.',
-        cross.concordance === 'concordant' ? 'ok' : 'warn'
+        'Residual AHI <b>' +
+          evBadge('residualAHI') +
+          fband('residualAHI', cross.ahi, 1) +
+          '/hr</b> vs ODI <b>' +
+          evBadge('odi') +
+          fband('odi', cross.odi, 1) +
+          '/hr</b> — ' +
+          esc(cross.concordanceNote) +
+          '.',
+        concordOk(cross.concordance) ? 'ok' : 'warn'
       );
     } else {
       rows += row('🔗', 'AHI ↔ ODI', esc(cross.concordanceNote || 'No oximeter this night.'), 'blue');
@@ -15700,7 +15988,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       rows += row(
         '💨',
         'Leak ↔ AHI: ' + (cross.leakImpact === 'leak-confounded' ? 'treat the leak first' : cross.leakImpact === 'leak-ok' ? 'leak not confounding' : 'watch the seal'),
-        esc(cross.leakNote) + ' (large-leak ' + evBadge('largeLeakPct') + fnum(cross.largeLeakPct, 1) + '% of therapy).',
+        esc(cross.leakNote) + ' (large-leak ' + evBadge('largeLeakPct') + fband('largeLeakPct', cross.largeLeakPct, 1) + '% of therapy).',
         cross.leakImpact === 'leak-confounded' ? 'bad' : cross.leakImpact === 'leak-high-ahi-ok' ? 'warn' : 'ok'
       );
     }
@@ -15730,7 +16018,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           /* ∅ Tern batch 215 (266 S3) — the row prints the node's own mask-on hours, which the
              registry grades, and carried no disc. The badge sits before the number it grades. */
           evBadge('usageHours') +
-          fnum(s.usageHours, 2) +
+          fband('usageHours', s.usageHours, 2) +
           ' h · ' +
           (s.mode || '—') +
           '</span>' +
@@ -15934,7 +16222,16 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
    nights reads as though every loaded night had counted. */
   function complianceSub(lng) {
     if (lng.compliancePct == null) return lng.complianceReason || 'not scored';
-    return lng.complianceNights != null && lng.complianceNights < lng.nights ? '≥4 h of ' + lng.complianceNights + ' scored nights' : '≥4 h nights';
+    var sub = '≥4 h on ' + lng.complianceQualifyingNights + ' of ' + lng.complianceNights + ' scored nights';
+    return lng.complianceCalendarNights == null ? sub : sub + ' · ' + lng.complianceRecordedNights + ' recorded of ' + lng.complianceCalendarNights + ' calendar nights';
+  }
+  /* CPAP-L2 — NOT GREEN OVER A MONTH THAT IS MOSTLY MISSING. Three good nights in 30 days read a green
+     100 %. Under 70 % of the calendar nights recorded, the share cannot support the 70 % line it is
+     coloured by, so green falls to amber and the sub-line carries the counts. */
+  function complianceSev(lng) {
+    var c = bandOf('compliancePct', lng.compliancePct);
+    var thin = lng.complianceCalendarNights != null && lng.complianceRecordedNights < 0.7 * lng.complianceCalendarNights;
+    return c === 'ok' && thin ? 'warn' : c;
   }
 
   /* ∅ The tile names the nights the slope fitted and the calendar span they cover, because a slope
@@ -15973,7 +16270,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       evBadge('nights') +
       nights.length +
       '</div><div class="kpi-label">Nights</div></div>' +
-      kpiTile('compliancePct', fnum(lng.compliancePct, 0) + '<span class="kpi-u">%</span>', sev(70, 50, lng.compliancePct), complianceSub(lng)) +
+      kpiTile('compliancePct', fband('compliancePct', lng.compliancePct, 0) + '<span class="kpi-u">%</span>', complianceSev(lng), complianceSub(lng)) +
       '<div class="kpi ' +
       utCls +
       '"><div class="kpi-val ' +
@@ -15990,7 +16287,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       (lng.ahiTrend30d
         ? '<div class="kpi"><div class="kpi-val neutral">' +
           evBadge('residualAHI') +
-          fnum(lng.ahiTrend30d.mean, 1) +
+          fband('residualAHI', lng.ahiTrend30d.mean, 1) +
           '<span class="kpi-u">±' +
           fnum(lng.ahiTrend30d.sd, 1) +
           '</span></div><div class="kpi-label">' +
@@ -16043,7 +16340,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           .map(function (c) {
             var lbl = REG && REG.REGISTRY[c.metric] ? REG.REGISTRY[c.metric].label : c.metric;
             return (
-              '<div style="font-size:13px;color:var(--text2);line-height:1.7">⚙ <b style="color:var(--text)">Device setting changed</b> · ' +
+              '<div style="font-size:13px;color:var(--text2);line-height:1.7">⚙ <b style="color:var(--text)">Delivered pressure stepped</b> · ' +
               evBadge(c.metric) +
               esc(lbl) +
               ' ' +
@@ -16084,7 +16381,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           '<span class="sess-ev">' +
           evBadge('residualAHI') +
           'AHI ' +
-          fnum(nm.residualAHI, 1) +
+          fband('residualAHI', nm.residualAHI, 1) +
           /* ∅ Tern batch 200 (236 S1) — the row states the sessions this night could not measure a
              mask-on hour for, the same clause the tile carries. The rate is pooled over the measured
              ones only, so the count is the coverage of the number beside it. */
@@ -16097,7 +16394,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           'leak ' +
           /* ∅ CLH-1 F1 — the span the share divided over, which the row carried for no other
              value on it. A row states the exposure beside every rate it prints. */
-          (nm.largeLeakPct == null ? '—' : fnum(nm.largeLeakPct, 0) + '%' + (nm.leakMaskOnHours != null ? ' of ' + fnum(nm.leakMaskOnHours, 1) + ' h' : '')) +
+          (nm.largeLeakPct == null ? '—' : fband('largeLeakPct', nm.largeLeakPct, 0) + '%' + (nm.leakMaskOnHours != null ? ' of ' + fnum(nm.leakMaskOnHours, 1) + ' h' : '')) +
           ' · ' +
           ((n.sessions || []).some(function (s) {
             return s.oximetry && s.oximetry.available;
@@ -16162,19 +16459,19 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         nativeNote +
         '.</div>' +
         '<div class="metric-grid" style="margin-top:8px">' +
-        metricTile('odi', fnum(oxi.odi, 2), sev(5, 15, oxi.odi, true), oxi.odiBasis || 'external') +
-        metricTile('t90Pct', fnum(oxi.t90, 2), sev(1, 5, oxi.t90, true), 'OxyDex') +
-        metricTile('spo2Nadir', fnum(oxi.nadir), sev(90, 85, oxi.nadir), 'OxyDex') +
-        metricTile('spo2Mean', fnum(oxi.mean, 1), sev(94, 92, oxi.mean), 'OxyDex') +
+        metricTile('odi', fband('odi', oxi.odi, 2), bandOf('odi', oxi.odi), oxi.odiBasis || 'external') +
+        metricTile('t90Pct', fband('t90Pct', oxi.t90, 2), bandOf('t90Pct', oxi.t90), 'OxyDex') +
+        metricTile('spo2Nadir', fband('spo2Nadir', oxi.nadir, 0), bandOf('spo2Nadir', oxi.nadir), 'OxyDex') +
+        metricTile('spo2Mean', fband('spo2Mean', oxi.mean, 1), bandOf('spo2Mean', oxi.mean), 'OxyDex') +
         '</div>';
       if (cn.concordance)
         body +=
           '<div class="xn-conc xn-' +
-          (cn.concordance === 'concordant' ? 'ok' : 'warn') +
+          (concordOk(cn.concordance) ? 'ok' : 'warn') +
           '">🔗 AHI ' +
           fnum(cn.ahi, 1) +
           ' ↔ external ODI ' +
-          fnum(oxi.odi, 1) +
+          fband('odi', oxi.odi, 1) +
           ': <b>' +
           esc(cn.concordance) +
           '</b> — ' +
@@ -16246,11 +16543,15 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var nm = night.metrics || {};
     var ahi = nm.residualAHI;
     var cross = global.CpapFusion ? global.CpapFusion.cpapCrossMetrics(night) : null;
+    var ahiBand = bandOf('residualAHI', ahi),
+      ahiText = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
     var color, tier, note;
     if (ahi == null || !isFinite(ahi)) {
       color = 'neutral';
       tier = 'AHI unavailable';
-      note = 'No device-scored events parsed for this night.';
+      /* The reason is the node's own. 14 events outside the mask-on runs read "No device-scored
+         events parsed" here, beside a line that counted the 14. */
+      note = nm.residualAHIReason ? 'No residual AHI: ' + _cpReason(nm.residualAHIReason) + '.' : 'No device-scored events parsed for this night.';
     } else if (nm.usageHours == null || nm.usageHours < 4) {
       /* ∅ Tern batch 180 (189 A1 = 219 S1) — A TIER IS A VERDICT ON THE THERAPY, AND TEN MINUTES OF
          MASK-ON TIME DO NOT CARRY ONE. Four events over 10 min read "Poorly controlled", and the
@@ -16266,24 +16567,24 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       var heroSpan = _cpScoredSpan(nm);
       note =
         'Residual AHI reads ' +
-        fnum(ahi, 1) +
+        fband('residualAHI', ahi, 1) +
         '/hr over ' +
         (heroSpan == null ? 'a span this night never stated' : fnum(heroSpan.h, 2) + heroSpan.word) +
         '. The night states ' +
-        (nm.usageHours == null ? 'no mask-on time' : fnum(nm.usageHours, 2) + ' h of mask-on time') +
+        (nm.usageHours == null ? 'no mask-on time' : fband('usageHours', nm.usageHours, 2) + ' h of mask-on time') +
         ', below the 4 h adherence floor this card applies, so no control tier is scored for it.';
-    } else if (ahi < 5) {
+    } else if (ahiBand === 'ok') {
       color = 'good';
       tier = 'Well-controlled';
-      note = 'Residual AHI is in the controlled range (<5/hr) — therapy is suppressing events effectively.';
-    } else if (ahi < 15) {
+      note = 'Residual AHI: ' + ahiText + '. Therapy is suppressing events effectively.';
+    } else if (ahiBand === 'warn') {
       color = 'warn';
       tier = 'Borderline control';
-      note = 'Residual AHI sits in the 5–15/hr band — review mask fit, pressure and leak before escalating.';
+      note = 'Residual AHI: ' + ahiText + '. Review mask fit, pressure and leak before escalating.';
     } else {
       color = 'bad';
       tier = 'Poorly controlled';
-      note = 'Residual AHI exceeds 15/hr — therapy is not controlling events; a pressure/fit review is warranted.';
+      note = 'Residual AHI: ' + ahiText + '. Therapy is not controlling events; a pressure/fit review is warranted.';
     }
     var css = color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'bad' ? 'var(--status-concern)' : 'var(--blue)';
 
@@ -16296,7 +16597,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         '<div class="rs-val ' +
         sevCls +
         '">' +
-        fnum(val, val >= 100 ? 0 : 1) +
+        fband(id, val, val >= 100 ? 0 : 1) +
         unitTxt +
         '</div>' +
         '<div class="rs-label">' +
@@ -16305,11 +16606,11 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     };
     /* §∅ — a refused usage buys no Usage subscore and no adherence verdict: both would
        grade the recording envelope under a label the registry defines as mask-on hours. */
-    if (!nm.usageReason) sub(nm.usageHours, ' h', 'Usage', 'usageHours', sev(4, 2, nm.usageHours));
-    sub(nm.largeLeakPct, '%', 'Large Leak', 'largeLeakPct', sev(2, 5, nm.largeLeakPct, true));
+    if (!nm.usageReason) sub(nm.usageHours, ' h', 'Usage', 'usageHours', bandOf('usageHours', nm.usageHours));
+    sub(nm.largeLeakPct, '%', 'Large Leak', 'largeLeakPct', bandOf('largeLeakPct', nm.largeLeakPct));
     sub(nm.medianPressure, '', 'Med. Pressure', 'medianPressure', 'neutral');
-    if (cross && cross.oximetryAvailable && cross.odi != null) sub(cross.odi, '/h', 'ODI', 'odi', sev(5, 15, cross.odi, true));
-    else sub(nm.centralIndex, '/h', 'Central', 'centralIndex', sev(5, 10, nm.centralIndex, true));
+    if (cross && cross.oximetryAvailable && cross.odi != null) sub(cross.odi, '/h', 'ODI', 'odi', bandOf('odi', cross.odi));
+    else sub(nm.centralIndex, '/h', 'Central', 'centralIndex', bandOf('centralIndex', nm.centralIndex));
 
     var chips = '';
     if (nm.usageReason) {
@@ -16321,8 +16622,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       chips += '<div class="readiness-zone-chip ' + (compOk ? 'ok' : 'warn') + '">' + (compOk ? '✓ ≥4 h compliant' : '⚠ under 4 h') + '</div>';
     }
     if (nm.periodicBreathingPct != null) {
-      var pbC = nm.periodicBreathingPct < 2 ? 'ok' : nm.periodicBreathingPct < 10 ? 'warn' : 'bad';
-      chips += '<div class="readiness-zone-chip ' + pbC + '">' + evBadge('periodicBreathingPct') + 'Periodic breathing ' + fnum(nm.periodicBreathingPct, 1) + '%</div>';
+      var pbC = bandOf('periodicBreathingPct', nm.periodicBreathingPct);
+      chips += '<div class="readiness-zone-chip ' + pbC + '">' + evBadge('periodicBreathingPct') + 'Periodic breathing ' + fband('periodicBreathingPct', nm.periodicBreathingPct, 1) + '%</div>';
     }
     if (nm.obstructiveIndex != null && nm.centralIndex != null)
       chips +=
@@ -16331,11 +16632,11 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
         '">' +
         evBadge('obstructiveIndex') +
         'OA ' +
-        fnum(nm.obstructiveIndex, 1) +
+        fband('obstructiveIndex', nm.obstructiveIndex, 1) +
         ' · ' +
         evBadge('centralIndex') +
         'CA ' +
-        fnum(nm.centralIndex, 1) +
+        fband('centralIndex', nm.centralIndex, 1) +
         '/h</div>';
 
     return (
@@ -16358,7 +16659,7 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       '<div class="readiness-score" style="color:' +
       css +
       '">' +
-      fnum(ahi, 1) +
+      fband('residualAHI', ahi, 1) +
       '</div>' +
       '<div class="readiness-tier">' +
       esc(tier) +
@@ -16589,7 +16890,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     var m = e.meta,
       bits = [];
     if (e.impulse === 'periodic_breathing') {
-      if (m.totalSec != null) bits.push(m.totalSec + 's total');
+      if (m.durSec != null) bits.push(m.durSec + 's');
+      if (m.totalSec != null) bits.push(m.totalSec + 's total'); // an export written before CPAP-L5
       if (m.pct != null) bits.push(m.pct + '%');
     } else if (e.impulse === 'desat_event') {
       if (m.depthPct != null) bits.push('\u2212' + m.depthPct + '%');
@@ -16724,12 +17026,6 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       m = recent.metrics || {},
       recHours = recent.recording ? recent.recording.therapyHours : null;
 
-    function sev(v, good, warn, lowerBetter) {
-      if (v == null || !isFinite(v)) return '';
-      if (lowerBetter === false) return v >= good ? 'ok' : v >= warn ? 'warn' : 'bad';
-      return v <= good ? 'ok' : v <= warn ? 'warn' : 'bad';
-    }
-
     var h = '<section class="cpap-clinical" aria-label="Clinical summary (from export · review mode)">';
     // header
     h += '<div class="ccl-head">';
@@ -16755,15 +17051,14 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
     }
     var ahi = m.residualAHI;
     if (ahi != null) {
-      var band =
-        ahi < 5 ? 'well controlled (AHI < 5)' : ahi < 15 ? 'mild residual events (AHI 5\u201315)' : ahi < 30 ? 'moderate residual events (AHI 15\u201330)' : 'severe residual events (AHI \u2265 30)';
-      finding('residualAHI', 'Latest night: residual AHI ' + fnum(ahi, 1) + '/hr \u2014 ' + band + '.');
+      var band = REG && REG.ahiWord ? REG.ahiWord(ahi) : null;
+      finding('residualAHI', 'Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr \u2014 ' + (band || 'no band') + '.');
     }
-    if (m.largeLeakPct != null && m.largeLeakPct > 5)
-      finding('largeLeakPct', 'Large-leak ' + fnum(m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
-    if (m.centralIndex != null && m.centralIndex > 5)
-      finding('centralIndex', 'Central apnea index ' + fnum(m.centralIndex, 1) + '/hr \u2014 elevated; treatment-emergent central apnea warrants clinical review.');
-    if (recHours != null && recHours < 4) finding('usageHours', 'Therapy ' + fnum(recHours, 1) + ' h \u2014 below the 4 h adherence threshold.');
+    if (bandOf('largeLeakPct', m.largeLeakPct) === 'bad')
+      finding('largeLeakPct', 'Large-leak ' + fband('largeLeakPct', m.largeLeakPct, 1) + '% of therapy \u2014 seal may be corrupting event scoring; address the mask before titrating pressure.');
+    if (m.centralIndex != null && bandOf('centralIndex', m.centralIndex) !== 'ok')
+      finding('centralIndex', 'Central apnea index ' + fband('centralIndex', m.centralIndex, 1) + '/hr \u2014 elevated; treatment-emergent central apnea warrants clinical review.');
+    if (recHours != null && recHours < 4) finding('usageHours', 'Therapy ' + fband('usageHours', recHours, 1) + ' h \u2014 below the 4 h adherence threshold.');
     if (findings.length)
       h +=
         '<div class="ccl-impression">' +
@@ -16774,7 +17069,8 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
           .join('<br>') +
         '</div>';
     else if (ahi != null)
-      h += '<div class="ccl-impression">' + evBadge('residualAHI') + esc('Latest night: residual AHI ' + fnum(ahi, 1) + '/hr — well controlled; leak and usage within range.') + '</div>';
+      h +=
+        '<div class="ccl-impression">' + evBadge('residualAHI') + esc('Latest night: residual AHI ' + fband('residualAHI', ahi, 1) + '/hr — well controlled; leak and usage within range.') + '</div>';
     else h += '<div class="ccl-none">No summary metrics in this export.</div>';
 
     // KPIs — each carries an inline evidence badge (coverage mandate)
@@ -16796,15 +17092,16 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       );
     }
     h += '<div class="ccl-kpis">';
-    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fnum(m.residualAHI, 1) + '/hr', 'target < 5', sev(m.residualAHI, 5, 15));
-    if (m.obstructiveIndex != null) h += kpi('obstructiveIndex', 'Obstructive', fnum(m.obstructiveIndex, 1) + '/hr', 'OA/hr', sev(m.obstructiveIndex, 5, 15));
-    if (m.centralIndex != null) h += kpi('centralIndex', 'Central', fnum(m.centralIndex, 1) + '/hr', 'CA/hr', sev(m.centralIndex, 5, 10));
-    if (m.periodicBreathingPct != null) h += kpi('periodicBreathingPct', 'Periodic Breathing', fnum(m.periodicBreathingPct, 1) + '%', 'CSL spans', sev(m.periodicBreathingPct, 2, 10));
+    if (m.residualAHI != null) h += kpi('residualAHI', 'Residual AHI', fband('residualAHI', m.residualAHI, 1) + '/hr', 'target < 5', bandOf('residualAHI', m.residualAHI));
+    if (m.obstructiveIndex != null) h += kpi('obstructiveIndex', 'Obstructive', fband('obstructiveIndex', m.obstructiveIndex, 1) + '/hr', 'OA/hr', bandOf('obstructiveIndex', m.obstructiveIndex));
+    if (m.centralIndex != null) h += kpi('centralIndex', 'Central', fband('centralIndex', m.centralIndex, 1) + '/hr', 'CA/hr', bandOf('centralIndex', m.centralIndex));
+    if (m.periodicBreathingPct != null)
+      h += kpi('periodicBreathingPct', 'Periodic Breathing', fband('periodicBreathingPct', m.periodicBreathingPct, 1) + '%', 'CSL spans', bandOf('periodicBreathingPct', m.periodicBreathingPct));
     /* Review mode renders the export's own stored values. The export carries BOTH figures, and
        this tile wears the `usageHours` badge, so it draws the mask-on one. When the export says
        mask-on went unmeasured, the value refuses and the sub names the envelope it does hold —
        the same shape the live page uses above. */
-    if (m.usageHours != null) h += kpi('usageHours', 'Usage Hours', fnum(m.usageHours, 1) + ' h', '\u2265 4 h mask-on', sev(m.usageHours, 4, 2, false));
+    if (m.usageHours != null) h += kpi('usageHours', 'Usage Hours', fband('usageHours', m.usageHours, 1) + ' h', '\u2265 4 h mask-on', bandOf('usageHours', m.usageHours));
     else if (recHours != null)
       h += kpi('usageHours', 'Usage Hours', '\u2014', (m.usageReason ? _cpReason(m.usageReason) : 'mask-on unmeasured') + ' \u00b7 ' + fnum(recHours, 1) + ' h recorded', 'neutral');
     if (m.medianPressure != null)
@@ -16816,17 +17113,17 @@ const { CpapDsp } = __require('cpapdex-dsp.js');
       h += kpi(
         'largeLeakPct',
         'Large Leak',
-        fnum(m.largeLeakPct, 1) + '%',
-        'median ' + (m.medianLeak != null ? fnum(m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
-        sev(m.largeLeakPct, 2, 5)
+        fband('largeLeakPct', m.largeLeakPct, 1) + '%',
+        'median ' + (m.medianLeak != null ? fband('medianLeak', m.medianLeak, 1) + ' L/min' : '\u2014') + (m.leakMaskOnHours != null ? ' \u00b7 ' + fnum(m.leakMaskOnHours, 1) + ' h mask-on' : ''),
+        bandOf('largeLeakPct', m.largeLeakPct)
       );
     var oxi = (recent.oximetry || []).filter(function (o) {
       return o && o.available;
     })[0];
     if (oxi) {
-      if (oxi.odi != null) h += kpi('odi', 'ODI (3%)', fnum(oxi.odi, 1) + '/hr', 'SA2 lane', sev(oxi.odi, 5, 15));
-      if (oxi.t90Pct != null) h += kpi('t90Pct', 'T90', fnum(oxi.t90Pct, 1) + '%', 'below 90%', sev(oxi.t90Pct, 1, 5));
-      if (oxi.spo2Nadir != null) h += kpi('spo2Nadir', 'SpO\u2082 Nadir', fnum(oxi.spo2Nadir) + '%', 'lowest valid', sev(oxi.spo2Nadir, 90, 85, false));
+      if (oxi.odi != null) h += kpi('odi', 'ODI (3%)', fband('odi', oxi.odi, 1) + '/hr', 'SA2 lane', bandOf('odi', oxi.odi));
+      if (oxi.t90Pct != null) h += kpi('t90Pct', 'T90', fband('t90Pct', oxi.t90Pct, 1) + '%', 'below 90%', bandOf('t90Pct', oxi.t90Pct));
+      if (oxi.spo2Nadir != null) h += kpi('spo2Nadir', 'SpO\u2082 Nadir', fband('spo2Nadir', oxi.spo2Nadir, 0) + '%', 'lowest valid', bandOf('spo2Nadir', oxi.spo2Nadir));
     }
     h += '</div>';
 
@@ -17239,9 +17536,14 @@ __exports.CpapRender = window.CpapRender;
         )
       );
     });
-    // ── periodic breathing (CSL spans) — one event marking the night's PB burden ──
-    if (s.pbSec && s.pbSec > 0) {
-      var stPb = _stampAt(s.t0Ms, 0);
+    /* ── periodic breathing (CSL) — CPAP-L5: ONE EVENT PER SPAN, STAMPED AT ITS ONSET. One event per
+       session carried the session start, and a consumer compares nodes by that stamp. Seconds the
+       device scored with no onset have a length and no place, so they leave as one unplaced event. */
+    var pbList = (s.pbSpans || []).slice();
+    var pbLoose = s.pbSpans ? s.pbSecUnplaced : s.pbSec;
+    if (pbLoose > 0) pbList.push({ onsetSec: null, durSec: pbLoose });
+    pbList.forEach(function (sp) {
+      var stPb = _stampAt(s.t0Ms, sp.onsetSec);
       out.push(
         _stamped(
           {
@@ -17251,18 +17553,21 @@ __exports.CpapRender = window.CpapRender;
             node: 'CPAPDex',
             conf: 0.8,
             sqi: sqi2,
-            meta: { totalSec: Math.round(s.pbSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
+            meta: { durSec: Math.round(sp.durSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
           },
           stPb
         )
       );
-    }
+    });
     // ── SA2 desats (only the ones NOT self-gated as artifact) ──
     var oxi = s.oximetry;
     if (oxi && oxi.available && oxi.events) {
       oxi.events.forEach(function (d) {
         if (d.artifact) return; // §4.4 — never emit a squeeze
-        var stD = _stampAt(s.t0Ms, d.nadirIdx != null ? d.nadirIdx : d.startIdx); // 1 Hz, so the index is seconds
+        /* CPAP-L7 — the oximeter file's own start, and the ELAPSED second of the nadir. With no clock
+           in that file the session start stands in, and the lane's `t0Reason` says so. An event that
+           carries no `nadirSec` key at all is a hand-built 1 Hz one, whose index is its second. */
+        var stD = _stampAt(oxi.t0Ms != null ? oxi.t0Ms : s.t0Ms, d.nadirSec !== undefined ? d.nadirSec : d.nadirIdx != null ? d.nadirIdx : d.startIdx);
         out.push(
           _stamped(
             {
@@ -17303,6 +17608,21 @@ __exports.CpapRender = window.CpapRender;
     return out;
   }
 
+  /* CPAP-L3 — A RATIO OF TWO NEAR-ZERO RATES IS NOISE. One desaturation in 8 h over an AHI of 0 read
+     `odi-led` and warned of hypoxaemia; no event at all read "coherent obstructive picture". Both
+     rates under 5 per hour (the least AHI that is called abnormal) is `both-low`, and fewer than 10
+     events in all is `too-few-events`; neither is a warning. The counts are null when the caller has
+     only the rates. The ratio compares two RATES and no stamp, so the note says "agree in rate". */
+  var CONCORD_MIN_RATE = 5,
+    CONCORD_MIN_EVENTS = 10;
+  function ahiOdiVerdict(ahi, odi, nEvents) {
+    if (ahi < CONCORD_MIN_RATE && odi < CONCORD_MIN_RATE) return { verdict: 'both-low', note: 'both indices are low; no pattern to compare' };
+    if (nEvents != null && nEvents < CONCORD_MIN_EVENTS) return { verdict: 'too-few-events', note: 'only ' + nEvents + ' scored events and desaturations together; too few to compare the two rates' };
+    var ratio = odi > 0 ? ahi / odi : Infinity;
+    if (ratio >= 0.7 && ratio <= 1.5) return { verdict: 'concordant', note: 'scored apneas and desaturations agree in rate' };
+    if (ratio > 1.5) return { verdict: 'ahi-led', note: 'AHI exceeds ODI — events without deep desats (central / brief / well-oxygenated)' };
+    return { verdict: 'odi-led', note: 'desats exceed scored apneas — possible flow-limit / non-apneic hypoxemia, or a leak masking scoring' };
+  }
   /* ════════════════════════════════════════════════════════════════════════
    CROSS-METRICS — AHI↔ODI concordance + leak↔AHI ("treat the leak")
    ════════════════════════════════════════════════════════════════════════ */
@@ -17321,6 +17641,7 @@ __exports.CpapRender = window.CpapRender;
     });
     var odi = null,
       t90 = null,
+      nDesat = 0,
       oxiAvailable = oxiSessions.length > 0;
     if (oxiAvailable) {
       var desats = 0,
@@ -17338,6 +17659,7 @@ __exports.CpapRender = window.CpapRender;
           validSamp += o.validSamples;
         }
       });
+      nDesat = desats;
       if (oxiHours > 0) odi = +(desats / oxiHours).toFixed(2);
       if (validSamp > 0) t90 = +((below90 / validSamp) * 100).toFixed(2);
     }
@@ -17345,17 +17667,13 @@ __exports.CpapRender = window.CpapRender;
     var concordance = null,
       concordanceNote = null;
     if (oxiAvailable && ahi != null && odi != null) {
-      var ratio = odi > 0 ? ahi / odi : ahi > 0 ? Infinity : 1;
-      if (ratio >= 0.7 && ratio <= 1.5) {
-        concordance = 'concordant';
-        concordanceNote = 'scored apneas track desaturations — coherent obstructive picture';
-      } else if (ratio > 1.5) {
-        concordance = 'ahi-led';
-        concordanceNote = 'AHI exceeds ODI — events without deep desats (central / brief / well-oxygenated)';
-      } else {
-        concordance = 'odi-led';
-        concordanceNote = 'desats exceed scored apneas — possible flow-limit / non-apneic hypoxemia, or a leak masking scoring';
-      }
+      var nScored = null;
+      (night.sessions || []).forEach(function (s) {
+        if (s._pool && s._pool.eveObserved && s._pool.nApnea != null) nScored = nScored == null ? s._pool.nApnea : nScored + s._pool.nApnea;
+      });
+      var v = ahiOdiVerdict(ahi, odi, nScored == null ? null : nScored + nDesat);
+      concordance = v.verdict;
+      concordanceNote = v.note;
     } else if (!oxiAvailable) {
       concordanceNote = 'no oximeter this night — AHI stands on the airflow scoring alone';
     } else if (ahi == null) {
@@ -17575,6 +17893,9 @@ __exports.CpapRender = window.CpapRender;
              consumer's own warning there — do not read `artifactCount: 0` as "no artifacts" when
              the lane is absent — needs exactly this token to be readable. */
           pulseLane: o.pulseLane || null,
+          // CPAP-L7 — written only when a time fact did NOT come from the oximeter's own file.
+          ...(o.t0Reason ? { t0Reason: o.t0Reason } : {}),
+          ...(o.spanBasis === 'therapy-file' ? { spanBasis: o.spanBasis } : {}),
           selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
         };
       }),
@@ -17670,10 +17991,19 @@ __exports.CpapRender = window.CpapRender;
   /* ════════════════════════════════════════════════════════════════════════
    FULL METRICS TABLE — 6 columns, evidence badge leads the metric-name cell
    ════════════════════════════════════════════════════════════════════════ */
-  function _sev(good, warn, val, lowerBetter) {
-    if (val == null || !isFinite(val)) return '';
-    if (lowerBetter) return val <= good ? 'ok' : val <= warn ? 'warn' : 'bad';
-    return val >= good ? 'ok' : val >= warn ? 'warn' : 'bad';
+  /* The one band table lives in the registry: the same cut grades this table, the hero and the tiles. */
+  function _band(id, val) {
+    var R = global.CpapRegistry,
+      b = R && R.bandOf ? R.bandOf(id, val) : 'neutral';
+    return b === 'neutral' ? '' : b;
+  }
+  function _bandRange(id) {
+    var R = global.CpapRegistry;
+    return (R && R.normalOf && R.normalOf(id)) || '—';
+  }
+  function _bandFmt(id, v, dec) {
+    var R = global.CpapRegistry;
+    return R && R.fmtBand ? R.fmtBand(id, v, dec) : _fmt(v, dec);
   }
   function _fmt(v, dec) {
     if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
@@ -17712,10 +18042,10 @@ __exports.CpapRender = window.CpapRender;
     r(
       'usageHours',
       'Usage Hours',
-      _fmt(usageH, 2),
+      _bandFmt('usageHours', usageH, 2),
       'hr',
-      '≥4',
-      _sev(4, 2, usageH),
+      _bandRange('usageHours'),
+      _band('usageHours', usageH),
       (usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')) +
         (night.therapyHours != null ? ' · ' + _fmt(night.therapyHours, 2) + ' h recorded' : '')
     );
@@ -17729,12 +18059,28 @@ __exports.CpapRender = window.CpapRender;
         : nm.usageHours != null && isFinite(nm.usageHours)
           ? _fmt(nm.usageHours, 2) + ' h mask-on'
           : 'scored span unstated';
-    r('residualAHI', 'Residual AHI', _fmt(nm.residualAHI, 2), '/hr', '<5', _sev(5, 15, nm.residualAHI, true), 'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan);
-    r('obstructiveIndex', 'Obstructive Index', _fmt(nm.obstructiveIndex, 2), '/hr', '<5', _sev(5, 15, nm.obstructiveIndex, true), 'OA / hr');
-    r('centralIndex', 'Central Apnea Index', _fmt(nm.centralIndex, 2), '/hr', '<5', _sev(5, 10, nm.centralIndex, true), 'CA / hr');
-    r('hypopneaIndex', 'Hypopnea Index', _fmt(nm.hypopneaIndex, 2), '/hr', '<5', _sev(5, 15, nm.hypopneaIndex, true), 'H / hr');
-    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '<5', _sev(5, 15, nm.reraIndex, true), 'Respiratory-effort arousals / hr');
-    r('periodicBreathingPct', 'Periodic Breathing', _fmt(nm.periodicBreathingPct, 2), '%', '<2', _sev(2, 10, nm.periodicBreathingPct, true), '% therapy in CSL Cheyne-Stokes/PB spans');
+    r(
+      'residualAHI',
+      'Residual AHI',
+      _bandFmt('residualAHI', nm.residualAHI, 2),
+      '/hr',
+      _bandRange('residualAHI'),
+      _band('residualAHI', nm.residualAHI),
+      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan
+    );
+    r('obstructiveIndex', 'Obstructive Index', _bandFmt('obstructiveIndex', nm.obstructiveIndex, 2), '/hr', _bandRange('obstructiveIndex'), _band('obstructiveIndex', nm.obstructiveIndex), 'OA / hr');
+    r('centralIndex', 'Central Apnea Index', _bandFmt('centralIndex', nm.centralIndex, 2), '/hr', _bandRange('centralIndex'), _band('centralIndex', nm.centralIndex), 'CA / hr');
+    r('hypopneaIndex', 'Hypopnea Index', _bandFmt('hypopneaIndex', nm.hypopneaIndex, 2), '/hr', _bandRange('hypopneaIndex'), _band('hypopneaIndex', nm.hypopneaIndex), 'H / hr');
+    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', 'Respiratory-effort arousals / hr');
+    r(
+      'periodicBreathingPct',
+      'Periodic Breathing',
+      _bandFmt('periodicBreathingPct', nm.periodicBreathingPct, 2),
+      '%',
+      _bandRange('periodicBreathingPct'),
+      _band('periodicBreathingPct', nm.periodicBreathingPct),
+      '% therapy in CSL Cheyne-Stokes/PB spans'
+    );
 
     sec('Pressure');
     // mode: the NIGHT-level, stability-guarded call (CPAP-REAL-CORPUS §F2) — null unless every
@@ -17755,8 +18101,8 @@ __exports.CpapRender = window.CpapRender;
     r('eprDelta', 'EPR Delta', _fmt(m.eprDelta, 1), 'cmH₂O', '—', '', 'Median expiratory pressure relief (session 1)');
 
     sec('Leak');
-    r('medianLeak', 'Median Leak', _fmt(nm.medianLeak, 1), 'L/min', '<24', _sev(12, 24, nm.medianLeak, true), 'P50 mask leak (L/s→L/min)');
-    r('p95Leak', '95th-%ile Leak', _fmt(nm.p95Leak, 1), 'L/min', '<24', _sev(18, 24, nm.p95Leak, true), 'P95 mask leak');
+    r('medianLeak', 'Median Leak', _bandFmt('medianLeak', nm.medianLeak, 1), 'L/min', _bandRange('medianLeak'), _band('medianLeak', nm.medianLeak), 'P50 mask leak (L/s→L/min)');
+    r('p95Leak', '95th-%ile Leak', _bandFmt('p95Leak', nm.p95Leak, 1), 'L/min', _bandRange('p95Leak'), _band('p95Leak', nm.p95Leak), 'P95 mask leak');
     /* Shrike 2059 A3 · the share divides leak cells, so the note names the span they cover. */
     var _leakSpan =
       nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours)
@@ -17764,11 +18110,19 @@ __exports.CpapRender = window.CpapRender;
         : nm.leakMaskOnHoursReason
           ? ' · span unmeasured: ' + _fmt(nm.leakMaskOnHoursReason)
           : ' · span unstated';
-    r('largeLeakPct', 'Large Leak %', _fmt(nm.largeLeakPct, 2), '%', '<5', _sev(2, 5, nm.largeLeakPct, true), '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan);
+    r(
+      'largeLeakPct',
+      'Large Leak %',
+      _bandFmt('largeLeakPct', nm.largeLeakPct, 2),
+      '%',
+      _bandRange('largeLeakPct'),
+      _band('largeLeakPct', nm.largeLeakPct),
+      '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan
+    );
     r('leakCV', 'Leak CV', _fmt(nm.leakCV, 1), '%', '—', '', 'Seal stability (SD/mean)');
 
     sec('Ventilation & Flow');
-    r('respRateMedian', 'Resp Rate', _fmt(m.respRateMedian, 1), '/min', '12–20', _sev(20, 24, m.respRateMedian, true), 'Device P50 respiratory rate');
+    r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', m.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', m.respRateMedian), 'Device P50 respiratory rate');
     r('breathRate', 'Breath Rate (flow-derived)', _fmt(m.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
     r('ieRatio', 'I:E Ratio', _fmt(m.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
     r('tidVolMedian', 'Tidal Volume', _fmt(m.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
@@ -17781,23 +18135,23 @@ __exports.CpapRender = window.CpapRender;
       'Flow-Limited %',
       _fmt(m.flowLimitedPct, 1),
       '%',
-      '<10',
-      _sev(10, 25, m.flowLimitedPct, true),
+      '—',
+      '',
       m.flowLimitedPct == null && m.flowLimReason ? 'no share: ' + m.flowLimReason : '% therapy with flow-limitation >0.3'
     );
-    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '<5', _sev(5, 15, m.snorePct, true), m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
+    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '—', '', m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
 
     // ── Oximetry QC lane (only when an oximeter was connected) ──
     if (cross && cross.oximetryAvailable) {
       sec('Oximetry QC Lane (SA2 · self-gated)');
-      r('odi', 'ODI (3%)', _fmt(cross.odi, 2), '/hr', '<5', _sev(5, 15, cross.odi, true), 'Self-gated desaturation index — squeeze artifacts excluded');
-      r('t90Pct', 'T90', _fmt(cross.t90, 2), '%', '<1', _sev(1, 5, cross.t90, true), '% valid SpO₂ below 90%');
+      r('odi', 'ODI (3%)', _bandFmt('odi', cross.odi, 2), '/hr', _bandRange('odi'), _band('odi', cross.odi), 'Self-gated desaturation index — squeeze artifacts excluded');
+      r('t90Pct', 'T90', _bandFmt('t90Pct', cross.t90, 2), '%', _bandRange('t90Pct'), _band('t90Pct', cross.t90), '% valid SpO₂ below 90%');
       var oxiS = (night.sessions || []).filter(function (s) {
         return s.oximetry && s.oximetry.available;
       })[0];
       if (oxiS) {
-        r('spo2Nadir', 'SpO₂ Nadir', _fmt(oxiS.oximetry.spo2Nadir), '%', '≥88', _sev(90, 85, oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
-        r('spo2Mean', 'Mean SpO₂', _fmt(oxiS.oximetry.spo2Mean, 1), '%', '≥94', _sev(94, 92, oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
+        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
+        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
         r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
       }
     } else {
@@ -17953,6 +18307,7 @@ __exports.CpapRender = window.CpapRender;
     LARGE_LEAK_LPM: LARGE_LEAK_LPM,
     fmtClockHMS: fmtClockHMS,
     cpapEvents: cpapEvents,
+    ahiOdiVerdict: ahiOdiVerdict,
     cpapCrossMetrics: cpapCrossMetrics,
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,
@@ -18463,17 +18818,10 @@ __exports.CpapRender = window.CpapRender;
       concordance = null,
       concNote = null;
     if (oxi && oxi.odi != null && ahi != null && oxi.overlapPct != null && oxi.overlapPct >= MIN_CONCORD_OVERLAP_PCT) {
-      var ratio = oxi.odi > 0 ? ahi / oxi.odi : ahi > 0 ? Infinity : 1;
-      if (ratio >= 0.7 && ratio <= 1.5) {
-        concordance = 'concordant';
-        concNote = 'scored apneas track the borrowed desaturations — coherent obstructive picture';
-      } else if (ratio > 1.5) {
-        concordance = 'ahi-led';
-        concNote = 'AHI exceeds external ODI — events without deep desats (central / brief / well-oxygenated)';
-      } else {
-        concordance = 'odi-led';
-        concNote = 'external desats exceed scored apneas — non-apneic hypoxemia or leak-masked scoring';
-      }
+      // CPAP-L3 — one verdict for the native and the borrowed pair. The peer export states no count.
+      var v = global.CpapFusion.ahiOdiVerdict(ahi, oxi.odi, null);
+      concordance = v.verdict;
+      concNote = v.note + ' (borrowed oximetry)';
     } else if (oxi && oxi.odi != null && ahi != null) {
       /* §∅ — the two numbers are real and the comparison is not. Say which, and say how much of the
          night the borrowed record actually covers, so a reader can tell "nothing shared" from a
@@ -18849,12 +19197,16 @@ const { CpapRender } = __require('cpapdex-render.js');
     var clusters = groupEdfFiles(entries);
     if (!clusters.length) throw new Error('no recognizable AirSense EDF files (expected *_BRP/PLD/SA2/EVE/CSL.edf)');
     var sessions = [];
+    var badClock = [];
     clusters.forEach(function (c) {
       var set = {};
       FILE_TYPES.forEach(function (t) {
         if (c.files[t]) {
           try {
             set[t] = global.CpapEdf.readEDF(c.files[t].buf);
+            /* A header stamp that is no calendar moment is the reason to state. The message named a
+               missing pressure channel for a set that held both. */
+            if (set[t] && !set[t].clock) badClock.push(c.files[t].name + ' ("' + set[t].startDate + ' ' + set[t].startTime + '")');
           } catch (err) {
             set[t] = null;
             console.warn('readEDF failed for', c.files[t].name, err);
@@ -18885,7 +19237,12 @@ const { CpapRender } = __require('cpapdex-render.js');
         sessions.push(sess);
       }
     });
-    if (!sessions.length) throw new Error('no therapy session could be built (missing PLD/BRP pressure channel?)');
+    if (!sessions.length)
+      throw new Error(
+        badClock.length
+          ? 'no therapy session could be built: the header start date or time is not a valid one in ' + badClock.join(', ')
+          : 'no therapy session could be built (missing PLD/BRP pressure channel?)'
+      );
     sessions.sort(_cpByStamp('t0Ms'));
     // split sessions into nights on a >12 h gap
     var groups = [],

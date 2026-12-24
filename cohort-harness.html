@@ -24689,23 +24689,26 @@ const GlucoDex = window.GlucoDex;
       var parsed = PulseDex._bare.parseRRInput(payload.rrText || ''); // real PulseDex parser
       var vals = parsed.vals || [];
       if (vals.length < 20) throw new Error('too few RR (' + vals.length + ')');
-      var cl = PulseDex._bare.artifactClean(vals);                          // real artifact corrector
-      var clean = cl.clean;
-      var meanRR = clean.reduce(function (s, v) { return s + v; }, 0) / clean.length;
-      var rm = PulseDex._bare.rmssd(clean), sd = PulseDex._bare.std(clean);                // real DSP helpers
+      /* The whole-record rule is PulseDex's own (`beatMetrics`), as in `cohort-worker.js`: the clean,
+         the run exclusion, the premature-beat skip and the refusals. This page held a short copy, so a
+         repair of the rule did not reach it. A refused record has null values and the reason. */
+      var m = PulseDex.beatMetrics(parsed);
+      if (!m) throw new Error('PulseDex gives no metrics for ' + vals.length + ' RR');
       var durMin = (parsed.tsMs && parsed.tsMs.length)
         ? (parsed.tsMs[parsed.tsMs.length - 1] - parsed.tsMs[0]) / 60000
-        : clean.reduce(function (s, v) { return s + v; }, 0) / 60000;
+        : (m.meanRR * m.nBeats) / 60000;
+      var rm1 = m.rmssd == null ? null : +m.rmssd.toFixed(1), sd1 = m.sdnn == null ? null : +m.sdnn.toFixed(1);
       var t0 = parsed.t0Ms;
       var envelope = {
         schema: { name: 'ganglior.node-export', node: 'PulseDex' }, bus: 'ganglior',
-        recording: { startEpochMs: t0, durationMin: +durMin.toFixed(1), offsetMin: parsed.offsetMin },
-        hrv: { time: { rmssd: +rm.toFixed(1), sdnn: +sd.toFixed(1), meanRR: +meanRR.toFixed(1) } },
-        quality: { analyzablePct: +(100 * (1 - cl.pct / 100)).toFixed(1) },
+        recording: { startEpochMs: t0, durationMin: +durMin.toFixed(1), offsetMin: parsed.offsetMin, hrvReason: m.hrvReason },
+        hrv: { time: { rmssd: rm1, sdnn: sd1, meanRR: +m.meanRR.toFixed(1) } },
+        quality: { analyzablePct: +(100 * (1 - m.artifactPct / 100)).toFixed(1) },
         kernel: kern(),
-        ganglior_events: [],
+        /* No `ganglior_events` key. This page never runs the PulseDex event detection, and an empty
+           list says that a detector ran and found nothing. */
       };
-      var score = { rmssd: +rm.toFixed(1), sdnn: +sd.toFixed(1), nBeats: vals.length, artifactPct: cl.pct, durationMin: +durMin.toFixed(1), t0Ms: t0 };
+      var score = { rmssd: rm1, sdnn: sd1, hrvReason: m.hrvReason, nBeats: vals.length, artifactPct: m.artifactPct, durationMin: +durMin.toFixed(1), t0Ms: t0 };
       return { envelope: envelope, score: score };
     },
 
