@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f7d3ee0c4b77",
-      "oxydex-dsp.js": "d7940b5b073f"
+      "oxydex-dsp.js": "6ed8636830e1"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1074,11 +1074,18 @@
       "old": "e72a971aa6ca",
       "new": "d7940b5b073f",
       "reason": "A desaturation event needs a fall before it and a rise after it (DESAT-SIDES): the fall within 60 s before it, the rise within 60 s after it. An event whose sample before it is absent (the record start, or a gap) needs no fall, and an event of 150 s or more may rise at any later sample. ODI-1 and dip3Count opt out. The paper-scale rerun of 2026-12-24, on the tree with this file, holds 233 / 239."
+    },
+    {
+      "date": "2026-12-24",
+      "file": "oxydex-dsp.js",
+      "old": "d7940b5b073f",
+      "new": "6ed8636830e1",
+      "reason": "INTEGRATOR-COMPARATORS A4: the night object and the export carry the asleep or awake runs in a new key, sleepWake. No existing field changes. The paper-scale rerun of 2026-12-24 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-24T08:51:44.807Z",
+  "measuredAt": "2026-12-24T14:37:45.209Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "c7e0e8dee"
+    "commit": "5032a4131"
   }
 }
