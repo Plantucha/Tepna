@@ -223,8 +223,9 @@ function hrvPaintChartRowsNote(plot) {
   const el = document.getElementById('chartRowsNote');
   if (!el) return;
   const text = hrvChartRowsText(plot);
-  el.innerHTML = text ? evBadge('SDNN') + ' ' + escapeHTML(text) : '';
   el.style.display = text ? '' : 'none';
+  if (text) el.innerHTML = evBadge('SDNN') + ' ' + escapeHTML(text);
+  else el.innerHTML = '';
 }
 
 /* ===== MAIN RENDER ===== */
