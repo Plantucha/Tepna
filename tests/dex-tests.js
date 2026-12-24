@@ -90442,6 +90442,11 @@
       T.approx('ln(rMSSD) is the logarithm of rMSSD', base.d_lnrmssd, Math.log(40), 1e-12);
       T.approx('CVI is a function of CAI alone', base.d_cvi, Math.log10(16 * base.d_cai * base.d_cai), 1e-12);
 
+      /* HFnu reads the total power minus VLF. With a total that is the sum of the bands, it is
+         100 / (1 + LF/HF). A vendor total can differ from the sum, so the page says "almost". */
+      var bands = one({ _lf: 1400, _hf: 900, _vlf: 900, _totalPow: 3200 });
+      T.approx('HFnu is 100 / (1 + LF/HF) when the bands fill the total', bands.d_hfnu, 100 / (1 + bands.d_lfhf), 1e-9);
+
       /* Which heatmap inputs move which computed heatmap column. The note names these pairs. */
       var moved = function (field, val, key) {
         var x = {};
@@ -90480,6 +90485,7 @@
       T.ok('…and VO₂max with Resting HR and rMSSD', /VO₂max \(HRV-adj\) from Resting HR and rMSSD/.test(shared), shared || 'absent');
       var same = text('corrSameNumber');
       T.ok('the explorer names the metrics that are one number', /rMSSD, ln\(rMSSD\) and SD1/.test(same) && /CVI and CAI/.test(same), same || 'absent');
+      T.ok('…and LF/HF with HFnu as an inverse', /LF\/HF and HFnu are almost one number, and the relation is inverse/.test(same), same || 'absent');
     });
 
     /* Tern #20309, B1 — over 2 to 4 earlier days the SD is so uncertain that a stable day falls below
