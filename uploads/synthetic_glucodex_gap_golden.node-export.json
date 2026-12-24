@@ -50,6 +50,7 @@
       "maxMin": 120,
       "source": "default"
     },
+    "warmupSuspect": [],
     "coverage": {
       "kind": "continuous",
       "spanSec": 258900,
@@ -114,10 +115,12 @@
     "titr": 94.8,
     "mage": 51,
     "modd": 0,
+    "moddPairs": 290,
     "adrr": 4.1,
     "adrrDays": 3,
     "adrrDaysOf": 3,
     "gvp": 8.6,
+    "pathCadenceMin": 5,
     "gvpPairs": 695,
     "gvpComparable": 863,
     "conga1h": 20,

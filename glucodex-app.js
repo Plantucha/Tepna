@@ -203,6 +203,15 @@ import './glucodex-profile.js';
   //  stored `glucose` summary block (mean/GMI/CV/TIR/MODD/ADRR/dawn) + events.
   //  No recompute, no re-stamp; the full-resolution per-reading trace is greyed.
   // ════════════════════════════════════════════════════════════════════════
+  /* The band of a metric is one row of the registry, so the card and the table cannot disagree. */
+  const bandOf = (id, v) => window.GlucoRegistry.bandOf(id, v);
+  /* MODD over less than 2 days compares minutes of overlap, not days. The value and its pair count stay;
+     the grade waits for the 2 days. A record of no known length gets no grade. */
+  const moddBand = (r) => (r.durDays != null && r.durDays >= 2 ? bandOf('modd', r.modd) : 'neutral');
+  const moddCount = (r) => (r.moddPairs == null ? '' : ' · ' + r.moddPairs.toLocaleString() + ' pairs');
+  /* `bias` is lab-implied mean less sensor mean, so + means that the sensor reads LOW. A bare "+38" reads
+     as the opposite; the words carry the direction. */
+  const biasText = (b) => (b === 0 ? '0' : 'reads ' + window.GluDisp.spread(Math.abs(b)) + (b > 0 ? ' low' : ' high'));
   /* GD-1 D2 · under 14 d of wear the GMI reads the registry's short-record label, so it carries the badge `gmiShort`
      holds. The literal stands when the registry is absent. */
   function gmiLabel(r) {
@@ -580,17 +589,16 @@ import './glucodex-profile.js';
         l: gmiLabel(r),
         v: UI.pctText(r.gmi),
         sub: 'lab-A1c proxy' + (r.gmiDays == null ? '' : ' · ' + r.gmiDays + ' d of wear'),
-        s: UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad'))
+        s: bandOf('gmi', r.gmi)
       },
-      { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: r.ea1c < 6 ? 'ok' : r.ea1c < 6.5 ? 'warn' : 'bad' }
+      { l: 'Est. HbA1c', v: r.ea1c + '%', sub: 'ADAG · differs from GMI', s: bandOf('ea1c', r.ea1c) }
     ];
     if (r.gmiCheck)
       personalized.push({ l: 'GMI vs Lab', v: (r.gmiCheck.delta > 0 ? '+' : '') + r.gmiCheck.delta + '%', sub: 'GMI ' + r.gmi + ' vs lab ' + r.gmiCheck.lab, s: r.gmiCheck.agree ? 'ok' : 'warn' });
     if (r.calib) {
       if (r.calib.applied)
         personalized.push({ l: 'Calibrated', v: (r.calib.appliedOffset > 0 ? '+' : '') + window.GluDisp.delta(r.calib.appliedOffset), sub: window.GluDisp.label() + ' · lab-A1c shift', s: 'ok' });
-      else if (r.calib.magnitude !== 'small')
-        personalized.push({ l: 'Sensor bias', v: (r.calib.bias > 0 ? '+' : '') + window.GluDisp.delta(r.calib.bias), sub: window.GluDisp.label() + ' vs lab A1c', s: 'warn' });
+      else if (r.calib.magnitude !== 'small') personalized.push({ l: 'Sensor bias', v: biasText(r.calib.bias), sub: window.GluDisp.label() + ' vs lab A1c', s: 'warn' });
     }
     if (r.fusion) personalized.push({ l: 'IR-risk band', v: r.fusion.irBand, sub: 'autonomic+glycemic · directional', s: r.fusion.irSev });
     if (r.fusion && r.fusion.morph && r.fusion.morph.qtc != null)
@@ -601,7 +609,7 @@ import './glucodex-profile.js';
         s: r.fusion.morph.hypoQtcRisk === 'elevated' ? 'bad' : r.fusion.morph.qtcProlonged ? 'warn' : 'ok'
       });
     const items = personalized.concat([
-      { l: 'Mean glucose', v: window.GluDisp.val(r.mean), sub: window.GluDisp.label(), s: r.mean < 140 ? 'ok' : r.mean < 160 ? 'warn' : 'bad' },
+      { l: 'Mean glucose', v: window.GluDisp.val(r.mean), sub: window.GluDisp.label(), s: bandOf('mean', r.mean) },
       { l: 'Time in Range', v: r.tir.tir + '%', sub: window.GluDisp.range(70, 180) + ' · goal >70', s: sevTIR(r.tir.tir) },
       { l: 'Tight Range', v: r.titr + '%', sub: window.GluDisp.range(70, 140) + ' · 2023 target', s: r.titr >= 50 ? 'ok' : r.titr >= 30 ? 'warn' : 'bad' },
       {
@@ -616,26 +624,29 @@ import './glucodex-profile.js';
         l: 'Time Above',
         v: (r.tir.tar1 + r.tir.tar2).toFixed(1) + '%',
         sub: window.GluDisp.cmp('>', 180) + ' · goal <25',
-        s: r.tir.tar1 + r.tir.tar2 < 25 ? 'ok' : r.tir.tar1 + r.tir.tar2 < 40 ? 'warn' : 'bad'
+        s: bandOf('timeAbove', r.tir.tar1 + r.tir.tar2)
       },
-      { l: 'CV', v: r.cv + '%', sub: '<36 stable', s: r.cv < 36 ? 'ok' : r.cv < 42 ? 'warn' : 'bad' },
-      { l: 'SD', v: window.GluDisp.spread(r.sd), sub: window.GluDisp.label(), s: r.sd < 50 ? 'ok' : r.sd < 65 ? 'warn' : 'bad' },
+      { l: 'CV', v: r.cv + '%', sub: '<36 stable', s: bandOf('cv', r.cv) },
+      { l: 'SD', v: window.GluDisp.spread(r.sd), sub: window.GluDisp.label(), s: bandOf('sd', r.sd) },
       {
         l: 'MAGE',
         v: r.mage == null ? '—' : window.GluDisp.spread(r.mage),
         sub: window.GluDisp.label() + ' · excursions',
-        s: r.mage == null ? 'neutral' : r.mage < 60 ? 'ok' : r.mage < 100 ? 'warn' : 'bad'
+        s: bandOf('mage', r.mage)
       },
       {
         l: 'GVP',
         v: r.gvp == null ? '—' : r.gvp + '%',
-        sub: r.gvpPairs == null || r.gvpComparable == null ? 'path-length var' : 'path-length var · ' + r.gvpPairs + '/' + r.gvpComparable + ' steps',
-        s: r.gvp == null ? 'neutral' : r.gvp < 20 ? 'ok' : r.gvp < 35 ? 'warn' : 'bad'
+        sub:
+          r.gvpPairs == null || r.gvpComparable == null
+            ? 'path-length var'
+            : 'path-length var · ' + r.gvpPairs + '/' + r.gvpComparable + ' steps' + (r.pathCadenceMin == null ? '' : ' of ' + r.pathCadenceMin + ' min'),
+        s: bandOf('gvp', r.gvp)
       },
-      ...(r.modd != null ? [{ l: 'MODD', v: window.GluDisp.spread(r.modd), sub: window.GluDisp.label() + ' · day-to-day', s: r.modd < 40 ? 'ok' : r.modd < 60 ? 'warn' : 'bad' }] : []),
-      { l: 'LBGI', v: r.lbgi, sub: 'low-BG risk', s: r.lbgi == null ? 'neutral' : r.lbgi < 2.5 ? 'ok' : r.lbgi < 5 ? 'warn' : 'bad' },
-      { l: 'HBGI', v: r.hbgi, sub: 'high-BG risk', s: r.hbgi == null ? 'neutral' : r.hbgi < 4.5 ? 'ok' : r.hbgi < 9 ? 'warn' : 'bad' },
-      ...(r.dawn.present ? [{ l: 'Dawn rise', v: '+' + window.GluDisp.val(r.dawn.medianDelta), sub: window.GluDisp.label() + ' · median', s: r.dawn.medianDelta < 30 ? 'warn' : 'bad' }] : []),
+      ...(r.modd != null ? [{ l: 'MODD', v: window.GluDisp.spread(r.modd), sub: window.GluDisp.label() + ' · day-to-day' + moddCount(r), s: moddBand(r) }] : []),
+      { l: 'LBGI', v: r.lbgi, sub: 'low-BG risk', s: bandOf('lbgi', r.lbgi) },
+      { l: 'HBGI', v: r.hbgi, sub: 'high-BG risk', s: bandOf('hbgi', r.hbgi) },
+      ...(r.dawn.present ? [{ l: 'Dawn rise', v: '+' + window.GluDisp.val(r.dawn.medianDelta), sub: window.GluDisp.label() + ' · median', s: bandOf('dawnRise', r.dawn.medianDelta) }] : []),
       ...(r.nocturnalHypo && r.nocturnalHypo.length ? [{ l: 'Nocturnal hypo', v: r.nocturnalHypo.length, sub: 'episodes ' + window.GluDisp.cmp('<', 70), s: 'bad' }] : []),
       {
         l: '% Sensor active',
@@ -732,14 +743,22 @@ import './glucodex-profile.js';
     }
     const cc = n.corr;
     const carbLbl = n.carbsKey === 'netCarbs' ? 'Net carbs' : 'Carbs';
-    const strength = (v) => (v == null ? '—' : Math.abs(v) < 0.2 ? 'none' : Math.abs(v) < 0.4 ? 'weak' : Math.abs(v) < 0.6 ? 'moderate' : 'strong');
-    const sev = (v, invert) => {
-      if (v == null) return 'neutral';
+    /* GLU-L5 · the word and the colour come from the DSP, which gives them only above the 5 % critical r for
+       the pair's own day count. A result saved before that field has no word. */
+    const st = n.corrStats || {};
+    const strength = (v, s) =>
+      s && s.word
+        ? s.word + (v > 0 ? ' positive' : ' negative') + ' · ' + s.n + ' days'
+        : s && s.reason === 'not-distinguishable-from-none'
+          ? 'not distinguishable from no relation at ' + s.n + ' days'
+          : 'too few days to tell' + (s ? ' · ' + s.n + ' days' : '');
+    const sev = (v, invert, s) => {
+      if (v == null || !s || !s.word) return 'neutral';
       const a = invert ? -v : v;
       return a > 0.4 ? 'bad' : a > 0.2 ? 'warn' : 'ok';
     };
-    const cell = (lbl, v, sub, invert) =>
-      `<div class="q-stat">${typeof evBadge === 'function' ? evBadge('dietCorr') : ''}<div class="q-val ${sev(v, invert)}">${v == null ? '—' : (v > 0 ? '+' : '') + v}</div><div class="q-lbl">${lbl}</div><div class="q-sub">${v == null ? 'insufficient variance' : strength(v) + (v > 0 ? ' positive' : ' negative') + ' · ' + sub}</div></div>`;
+    const cell = (lbl, v, sub, invert, s) =>
+      `<div class="q-stat">${typeof evBadge === 'function' ? evBadge('dietCorr') : ''}<div class="q-val ${sev(v, invert, s)}">${v == null ? '—' : (v > 0 ? '+' : '') + v}</div><div class="q-lbl">${lbl}</div><div class="q-sub">${v == null ? 'insufficient variance' : strength(v, s) + (s && s.word ? ' · ' + sub : '')}</div></div>`;
     // scatter: carbs (x) vs daily mean (y)
     const pts = n.matched.filter((m) => m[n.carbsKey] != null && m.mean != null).map((m) => ({ x: m[n.carbsKey], y: m.mean }));
     const scatter =
@@ -762,15 +781,15 @@ import './glucodex-profile.js';
       .join('');
     $('nutBody').innerHTML = `
     <div class="q-grid" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr))">
-      ${cell(carbLbl + ' → mean', cc.carbsVsMean, 'higher carbs, higher mean')}
-      ${cell(carbLbl + ' → TIR', cc.carbsVsTIR, 'higher carbs, less in-range', true)}
-      ${cell(carbLbl + ' → CV', cc.carbsVsCV, 'higher carbs, more variability')}
-      ${cell('Sugars → mean', cc.sugarsVsMean, 'added/total sugar effect')}
-      ${cell('Fiber → TIR', cc.fiberVsTIR, 'more fiber, more in-range')}
+      ${cell(carbLbl + ' → mean', cc.carbsVsMean, 'higher carbs, higher mean', false, st.carbsVsMean)}
+      ${cell(carbLbl + ' → TIR', cc.carbsVsTIR, 'higher carbs, less in-range', true, st.carbsVsTIR)}
+      ${cell(carbLbl + ' → CV', cc.carbsVsCV, 'higher carbs, more variability', false, st.carbsVsCV)}
+      ${cell('Sugars → mean', cc.sugarsVsMean, 'added/total sugar effect', false, st.sugarsVsMean)}
+      ${cell('Fiber → TIR', cc.fiberVsTIR, 'more fiber, more in-range', false, st.fiberVsTIR)}
     </div>
     ${scatter ? `<div class="mini-h" style="margin-top:8px">${evBadge('Mean glucose')}${carbLbl} vs daily mean glucose <span class="mini-sub">${pts.length} shared days · r = ${cc.carbsVsMean == null ? '—' : cc.carbsVsMean}</span></div>${scatter}` : ''}
     <div class="tbl-wrap show" style="margin-top:10px"><table><thead><tr><th>Day</th><th>${carbLbl}</th><th>Sugar</th><th>Fiber</th><th>Mean</th><th>TIR</th><th>CV</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="q-note" style="margin-top:10px">Pearson correlation across <b>${n.matchedDays}</b> days where both logs overlap. A positive ${carbLbl.toLowerCase()}→mean / negative ${carbLbl.toLowerCase()}→TIR is the expected diet-glucose link; fiber often protects TIR. <b>Directional, n is small, and day-totals can't see meal timing</b> — a day's carbs and its glucose are only loosely coupled without meal-level alignment. For per-meal tagging, export Cronometer's <i>timestamped servings</i> instead and it auto-seeds meal markers. <span style="opacity:.7">Correlation ≠ causation — confounded by activity, sleep, stress.</span></div>`;
+    <div class="q-note" style="margin-top:10px">Pearson correlation across <b>${n.matchedDays}</b> days where both logs overlap; each tile states its own day count. A strength word appears from 7 days, and only when chance alone gives an r this large in at most 5 % of records. Real days are not independent, so the true rate is higher. A positive ${carbLbl.toLowerCase()}→mean / negative ${carbLbl.toLowerCase()}→TIR is the expected diet-glucose link; fiber often protects TIR. <b>Directional, n is small, and day-totals can't see meal timing</b> — a day's carbs and its glucose are only loosely coupled without meal-level alignment. For per-meal tagging, export Cronometer's <i>timestamped servings</i> instead and it auto-seeds meal markers. <span style="opacity:.7">Correlation ≠ causation — confounded by activity, sleep, stress.</span></div>`;
   }
 
   function renderQuality(r) {
@@ -779,14 +798,31 @@ import './glucodex-profile.js';
     <div class="q-grid">
       <div class="q-stat">${evBadge('Sensor active')}<div class="q-val ${r.pctActive >= 70 ? 'ok' : r.pctActive >= 50 ? 'warn' : 'bad'}">${r.pctActive}%</div><div class="q-lbl">Sensor active</div><div class="q-sub">AGP needs ≥70%</div></div>
       <div class="q-stat"><div class="q-val neutral">${UI.activeText(r)}</div><div class="q-lbl">${evBadge('Active time')}Active time</div><div class="q-sub">${r.activeMin == null ? UI.cadText(r) + ' · minutes need a measured rate' : `of ${(r.spanMin / 1440).toFixed(1)}d span${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}`}</div></div>
-      <div class="q-stat"><div class="q-val ${r.warmupMin > 0 ? 'warn' : 'ok'}">${r.warmupMin}m</div><div class="q-lbl">${evBadge('Warm-up suppressed')}Warm-up suppressed</div><div class="q-sub">fresh-sensor low/garbage</div></div>
+      <div class="q-stat"><div class="q-val ${r.warmupMin > 0 ? 'warn' : 'ok'}">${r.warmupMin}m</div><div class="q-lbl">${evBadge('Warm-up suppressed')}Warm-up suppressed</div><div class="q-sub">declared sensor starts only</div></div>
       <div class="q-stat"><div class="q-val ${r.compMin > 0 ? 'warn' : 'ok'}">${r.compMin}m</div><div class="q-lbl">${evBadge('Compression lows')}Compression lows</div><div class="q-sub">flagged · not deleted${r.compDayCandidates && r.compDayCandidates.count ? ` · ${r.compDayCandidates.count} daytime candidate${r.compDayCandidates.count === 1 ? '' : 's'}, still counted` : ''}</div></div>
     </div>
     ${!agpOk ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Sensor active ${r.pctActive}%</b> — below the 70% AGP-validity floor over this period. Percentile bands and time-in-range are computed on the usable signal only; treat them as indicative.</div>` : ''}
     ${r.clampSat && r.clampSat.detected == null ? `<div class="q-note"><b>Clip check not run.</b> ${r.clampSat.reason === 'no-spread' ? 'Every reading has the same value' : 'The record has too few readings'}, so a pile-up at a device limit cannot be told from the data.</div>` : ''}
     ${r.clampSat && r.clampSat.detected ? `<div class="q-note" style="color:var(--red);border:1px solid rgba(255,107,122,.28);background:rgba(255,107,122,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Clipped export${r.clampSat.vendor === 'lingo' ? ' · Abbott Lingo (55–200 mg/dL)' : ''}.</b> ${r.clampSat.note} The blind metrics below read against the clip, not your true extremes — interpret them as floors, not facts.</div>` : ''}
     ${r.outOfRange && r.outOfRange.below + r.outOfRange.above > 0 ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Outside the sensor range</b> — ${r.outOfRange.below} cell(s) read Low and ${r.outOfRange.above} read High. They count as time below 54 and above 250 mg/dL. They carry no value, so the mean, GMI, SD, CV and percentiles leave them out, and GlucoDex cannot test a Low for a compression artifact.</div>` : ''}
-    <div class="q-note"><b>% sensor active</b> = analyzable cells ÷ total timeline (the CGM honesty metric). Warm-up (first ~1 h of a fresh sensor reading low/garbage) is <b>suppressed</b>; gaps (sensor off / out of range) are <b>flagged & bridged</b> by linear interpolation and greyed on the trace; nocturnal compression lows (sleeping on the sensor) are <b>flagged</b>, not deleted. Excluded spans never enter the distribution metrics, and the <code>conf</code> of every Ganglior event scales with local completeness.</div>`;
+    ${
+      r.warmupSuspect && r.warmupSuspect.length
+        ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low first hour, no declared sensor change</b>: ${r.warmupSuspect
+            .map(
+              (w) =>
+                new Date(w.startMs).toISOString().slice(0, 10) +
+                ' ' +
+                new Date(w.startMs).toISOString().slice(11, 16) +
+                ' (' +
+                w.lowMin +
+                ' min low, ' +
+                (w.at === 'file-start' ? 'start of the file' : 'after a signal loss') +
+                ')'
+            )
+            .join('; ')}. These readings count as measured lows. If a new sensor started there, they can be warm-up.</div>`
+        : ''
+    }
+    <div class="q-note"><b>% sensor active</b> = analyzable cells ÷ total timeline (the CGM honesty metric). Warm-up (the first ~1 h of a fresh sensor) is <b>suppressed</b> only where the file declares a sensor change; elsewhere a low opening hour is <b>counted and named</b>; gaps (sensor off / out of range) are <b>flagged & bridged</b> by linear interpolation and greyed on the trace; nocturnal compression lows (sleeping on the sensor) are <b>flagged</b>, not deleted. Excluded spans never enter the distribution metrics, and the <code>conf</code> of every Ganglior event scales with local completeness.</div>`;
     $('qualitySection').style.display = 'block';
   }
 
@@ -818,7 +854,7 @@ import './glucodex-profile.js';
            window, and the card printed no count: a figure from six cells read like one from a full window. */
         const dpN = (x) => (x && x.n != null ? ' · n ' + x.n.toLocaleString() : '');
         const cv = s && s.cv != null ? s.cv : null;
-        const sev = cv == null ? 'neutral' : cv < 36 ? 'ok' : cv < 45 ? 'warn' : 'bad';
+        const sev = bandOf('cv', cv);
         return `<div class="q-stat"><div class="q-val ${sev}">${evBadge(lbl + ' CV')}${cv == null ? '—' : cv + '<span style="font-size:12px;font-weight:600;color:var(--text3)">%</span>'}</div><div class="q-lbl">${lbl} CV</div><div class="q-sub">${win}${s && s.mean ? ' · mean ' + window.GluDisp.val(s.mean) : ''}${dpN(s)}</div></div>`;
       })
       .join('');
@@ -831,18 +867,18 @@ import './glucodex-profile.js';
       `<div class="q-stat">${evBadge(label)}<div class="q-val ${sev}">${val == null ? '—' : val}${val != null && unit ? `<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${unit}</span>` : ''}</div><div class="q-lbl">${label}</div><div class="q-sub">${sub}</div></div>`;
     $('variBody').innerHTML = `
     <div class="q-grid">
-      ${eb('MAGE', window.GluDisp.spread(r.mage), window.GluDisp.label(), 'mean excursion >1 SD', r.mage == null ? 'neutral' : r.mage < 60 ? 'ok' : r.mage < 100 ? 'warn' : 'bad')}
-      ${eb('CONGA-1h', window.GluDisp.spread(r.conga1), window.GluDisp.label(), 'SD of 1-h Δ', r.conga1 == null ? 'neutral' : r.conga1 < 25 ? 'ok' : 'warn')}
-      ${eb('CONGA-2h', window.GluDisp.spread(r.conga2), window.GluDisp.label(), 'SD of 2-h Δ', r.conga2 == null ? 'neutral' : r.conga2 < 35 ? 'ok' : 'warn')}
-      ${eb('CONGA-4h', window.GluDisp.spread(r.conga4), window.GluDisp.label(), 'SD of 4-h Δ', r.conga4 == null ? 'neutral' : r.conga4 < 45 ? 'ok' : 'warn')}
-      ${eb('MODD', window.GluDisp.spread(r.modd), window.GluDisp.label(), 'mean |day-to-day Δ|', r.modd == null ? 'neutral' : r.modd < 40 ? 'ok' : r.modd < 60 ? 'warn' : 'bad')}
-      ${eb('GVP', r.gvp, '%', 'trace path-length', r.gvp == null ? 'neutral' : r.gvp < 20 ? 'ok' : r.gvp < 35 ? 'warn' : 'bad')}
-      ${eb('J-index', r.jIndex, '', '0.001·(mean+SD)²', r.jIndex == null ? 'neutral' : r.jIndex < 30 ? 'ok' : r.jIndex < 45 ? 'warn' : 'bad')}
-      ${eb('LBGI', r.lbgi, '', 'Kovatchev low-risk', r.lbgi == null ? 'neutral' : r.lbgi < 2.5 ? 'ok' : r.lbgi < 5 ? 'warn' : 'bad')}
-      ${eb('HBGI', r.hbgi, '', 'Kovatchev high-risk', r.hbgi == null ? 'neutral' : r.hbgi < 4.5 ? 'ok' : r.hbgi < 9 ? 'warn' : 'bad')}
-      ${eb('MAG', window.GluDisp.spread(r.magRate), window.GluDisp.label() + '/h', 'mean abs rate', r.magRate == null ? 'neutral' : r.magRate < 30 ? 'ok' : r.magRate < 55 ? 'warn' : 'bad')}
-      ${eb('GRADE', r.grade ? r.grade.score : null, '', 'glycemic risk score', r.grade == null ? 'neutral' : r.grade.score < 5 ? 'ok' : r.grade.score < 10 ? 'warn' : 'bad')}
-      ${eb('ADRR', r.adrr, '', 'avg daily risk range', r.adrr == null ? 'neutral' : r.adrr < 20 ? 'ok' : r.adrr < 40 ? 'warn' : 'bad')}
+      ${eb('MAGE', window.GluDisp.spread(r.mage), window.GluDisp.label(), 'mean excursion >1 SD', bandOf('mage', r.mage))}
+      ${eb('CONGA-1h', window.GluDisp.spread(r.conga1), window.GluDisp.label(), 'SD of 1-h Δ', 'neutral')}
+      ${eb('CONGA-2h', window.GluDisp.spread(r.conga2), window.GluDisp.label(), 'SD of 2-h Δ', 'neutral')}
+      ${eb('CONGA-4h', window.GluDisp.spread(r.conga4), window.GluDisp.label(), 'SD of 4-h Δ', 'neutral')}
+      ${eb('MODD', window.GluDisp.spread(r.modd), window.GluDisp.label(), 'mean |day-to-day Δ|' + moddCount(r), moddBand(r))}
+      ${eb('GVP', r.gvp, '%', 'trace path-length', bandOf('gvp', r.gvp))}
+      ${eb('J-index', r.jIndex, '', '0.001·(mean+SD)²', r.jIndex == null ? 'neutral' : bandOf('jIndex', r.jIndex))}
+      ${eb('LBGI', r.lbgi, '', 'Kovatchev low-risk', bandOf('lbgi', r.lbgi))}
+      ${eb('HBGI', r.hbgi, '', 'Kovatchev high-risk', bandOf('hbgi', r.hbgi))}
+      ${eb('MAG', window.GluDisp.spread(r.magRate), window.GluDisp.label() + '/h', 'mean abs rate' + (r.pathCadenceMin == null ? '' : ' · ' + r.pathCadenceMin + '-min steps'), bandOf('mag', r.magRate))}
+      ${eb('GRADE', r.grade ? r.grade.score : null, '', 'glycemic risk score', bandOf('grade', r.grade ? r.grade.score : null))}
+      ${eb('ADRR', r.adrr, '', 'avg daily risk range', bandOf('adrr', r.adrr))}
     </div>
     ${r.grade ? `<div class="q-note" style="margin:-2px 0 10px">GRADE risk attribution — <b style="color:var(--red)">${r.grade.hypoPct}%</b> from hypo · <b style="color:var(--green)">${r.grade.euPct}%</b> from target · <b style="color:var(--amber)">${r.grade.hyperPct}%</b> from hyper (where your risk score actually comes from).</div>` : ''}
     ${renderDaypart(r)}
@@ -925,17 +961,17 @@ import './glucodex-profile.js';
         const sev = m.peakDelta == null ? 'neutral' : m.peakDelta < 40 ? 'ok' : m.peakDelta < 70 ? 'warn' : 'bad';
         const ret = m.returnedPct;
         return `<div class="q-stat" style="border-left:3px solid ${col}">
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><div class="q-lbl" style="margin:0">${typeof evBadge === 'function' ? evBadge(m.label, false) : ''}${m.label}</div><span style="font-size:9.5px;color:var(--text4);font-family:'IBM Plex Mono',monospace">${m.nDays}d · ${m.category}</span></div>
-      <div class="q-val ${sev}" style="margin-top:6px">+${m.peakDelta == null ? '—' : window.GluDisp.val(m.peakDelta)}<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${window.GluDisp.label()} peak</span></div>
+      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px"><div class="q-lbl" style="margin:0">${typeof evBadge === 'function' ? evBadge(m.label, false) : ''}${m.label}</div><span style="font-size:9.5px;color:var(--text4);font-family:'IBM Plex Mono',monospace">${m.basis === 'log' ? m.nDays + (m.nDays === 1 ? ' meal' : ' meals') + ' in the log' : m.nDays + 'd · assumed daily'} · ${m.category}</span></div>
+      <div class="q-val ${sev}" style="margin-top:6px">${m.peakDelta == null ? '—' : '+' + window.GluDisp.val(m.peakDelta)}<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${window.GluDisp.label()} peak</span></div>
       <div class="q-sub" style="margin-top:5px;line-height:1.7">
         peak at <b style="color:var(--text2)">${m.timeToPeakMin == null ? '—' : m.timeToPeakMin} min</b> · +2 h Δ <b style="color:var(--text2)">${m.delta2h == null ? '—' : (m.delta2h > 0 ? '+' : '') + window.GluDisp.val(m.delta2h)}</b><br>
-        returned to baseline <b style="color:${ret >= 70 ? 'var(--green)' : ret >= 40 ? 'var(--amber)' : 'var(--red)'}">${ret == null ? '—' : ret + '%'}</b> of days within 3 h
+        returned to baseline <b style="color:${ret >= 70 ? 'var(--green)' : ret >= 40 ? 'var(--amber)' : 'var(--red)'}">${ret == null ? '—' : ret + '%'}</b>${m.returnedOf == null ? ' of days' : ' of ' + m.returnedOf} within 3 h
       </div></div>`;
       })
       .join('');
     $('ppgrBody').innerHTML = `
     <div class="q-grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${cards}</div>
-    <div class="q-note" style="margin-top:6px">For each meal marker, GlucoDex takes the 30-min pre-meal <b>baseline</b>, then measures the <b>peak rise</b>, <b>time-to-peak</b>, the <b>+2 h delta</b> (how much is still elevated two hours later — the classic postprandial-control number), and how often glucose <b>returned to baseline</b> within 3 h. A lower peak, earlier time-to-peak, small +2 h delta and high return % all signal a well-handled meal. Averaged across every day the meal appears. <span style="opacity:.7">Directional — depends on your meal markers being roughly accurate; v1 has no carb-quantity input.</span></div>`;
+    <div class="q-note" style="margin-top:6px">For each meal marker, GlucoDex takes the 30-min pre-meal <b>baseline</b>, then measures the <b>peak rise</b>, <b>time-to-peak</b>, the <b>+2 h delta</b> (how much is still elevated two hours later — the classic postprandial-control number), and how often glucose <b>returned to baseline</b> within 3 h. A lower peak, earlier time-to-peak, small +2 h delta and high return % all signal a well-handled meal. A meal from a food log is scored on the days it was eaten. A marker that you type has no date, so it is <b>assumed daily</b>. <span style="opacity:.7">Directional — depends on your meal markers being roughly accurate; v1 has no carb-quantity input.</span></div>`;
   }
 
   function renderDaily(r) {
@@ -1012,7 +1048,7 @@ import './glucodex-profile.js';
       st.classList.add('ok');
       $('nutLoad').classList.add('loaded');
       if (nut.shape === 'servings' && nut.mealMarkers && nut.mealMarkers.length) {
-        MEALS = nut.mealMarkers.map((m) => ({ minOfDay: m.minOfDay, category: m.category, label: m.label }));
+        MEALS = nut.mealMarkers.map((m) => ({ minOfDay: m.minOfDay, category: m.category, label: m.label, events: m.events }));
         saveMeals();
         renderMealList();
       }
@@ -1635,94 +1671,45 @@ import './glucodex-profile.js';
       ['Data confidence', r.dataQualityConf, '×', '≥0.85', r.dqLabel === 'high' ? 'ok' : r.dqLabel === 'moderate' ? 'warn' : 'bad', 'Scales stability-score interpretation'],
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
-      ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.cmp('<', 154), r.mean < 140 ? 'ok' : r.mean < 160 ? 'warn' : 'bad', 'Average sensor glucose'],
-      [
-        gmiLabel(r),
-        r.gmi == null ? '\u2014' : r.gmi,
-        r.gmi == null ? '' : '%',
-        '<6.0',
-        UI.gradeOf(r.gmi, (g) => (g < 6 ? 'ok' : g < 6.5 ? 'warn' : 'bad')),
-        '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'
-      ],
-      ['Est. HbA1c', r.ea1c, '%', '<6.0', r.ea1c < 6 ? 'ok' : r.ea1c < 6.5 ? 'warn' : 'bad', '(mean+46.7)/28.7 ADAG — differs from GMI'],
-      ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', r.sd < 50 ? 'ok' : 'warn', 'Standard deviation'],
-      ['CV', r.cv, '%', '<36', r.cv < 36 ? 'ok' : r.cv < 42 ? 'warn' : 'bad', 'SD/mean — stability threshold'],
+      ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.cmp('<', 140), bandOf('mean', r.mean), 'Average sensor glucose'],
+      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
+      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c), '(mean+46.7)/28.7 ADAG — differs from GMI'],
+      ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
+      ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
       ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range'],
       ['TITR 70–140', r.titr, '%', '—', r.titr >= 50 ? 'ok' : r.titr >= 30 ? 'warn' : 'bad', 'Time in tight range (2023 consensus)'],
-      ['TBR 54–69', r.tir.tbr1, '%', '<4', r.tir.tbr1 < 3 ? 'ok' : r.tir.tbr1 < 5 ? 'warn' : 'bad', 'Time below range (low)'],
+      ['TBR 54–69', r.tir.tbr1, '%', '<4', bandOf('tbr1', r.tir.tbr1), 'Time below range (low)'],
       ['TBR <54', r.tir.tbr2, '%', '<1', r.tir.tbr2 < 1 ? 'ok' : 'bad', 'Time below range (very low)'],
       ['TAR 181–250', r.tir.tar1, '%', '<25', r.tir.tar1 < 25 ? 'ok' : 'warn', 'Time above range (high)'],
       ['TAR >250', r.tir.tar2, '%', '<5', r.tir.tar2 < 5 ? 'ok' : 'bad', 'Time above range (very high)'],
       ['— Variability —', '', '', '', 'neutral', 'full series, not decimated'],
-      [
-        'MAGE',
-        r.mage == null ? '—' : window.GluDisp.spread(r.mage),
-        window.GluDisp.label(),
-        '—',
-        r.mage == null ? 'neutral' : r.mage < 60 ? 'ok' : r.mage < 100 ? 'warn' : 'bad',
-        'Mean amplitude of excursions >1 SD'
-      ],
+      ['MAGE', r.mage == null ? '—' : window.GluDisp.spread(r.mage), window.GluDisp.label(), '—', bandOf('mage', r.mage), 'Mean amplitude of excursions >1 SD'],
       ['CONGA-1h', r.conga1 == null ? '—' : window.GluDisp.spread(r.conga1), window.GluDisp.label(), '—', 'neutral', 'SD of 1-h differences'],
       ['CONGA-2h', r.conga2 == null ? '—' : window.GluDisp.spread(r.conga2), window.GluDisp.label(), '—', 'neutral', 'SD of 2-h differences'],
       ['CONGA-4h', r.conga4 == null ? '—' : window.GluDisp.spread(r.conga4), window.GluDisp.label(), '—', 'neutral', 'SD of 4-h differences'],
-      ['MODD', r.modd == null ? '—' : window.GluDisp.spread(r.modd), window.GluDisp.label(), '—', r.modd == null ? 'neutral' : r.modd < 40 ? 'ok' : 'warn', 'Mean of daily differences (needs ≥2 d)'],
-      ['GVP', r.gvp == null ? '—' : r.gvp, '%', '—', r.gvp == null ? 'neutral' : r.gvp < 20 ? 'ok' : r.gvp < 35 ? 'warn' : 'bad', 'Glucose variability percentage'],
+      ['MODD', r.modd == null ? '—' : window.GluDisp.spread(r.modd), window.GluDisp.label(), '—', moddBand(r), 'Mean of daily differences (graded from 2 d)' + moddCount(r)],
+      ['GVP', r.gvp == null ? '—' : r.gvp, '%', '—', bandOf('gvp', r.gvp), 'Glucose variability percentage'],
       ...(r.daypart
         ? [
-            [
-              'CV · overnight',
-              r.daypart.overnight.cv == null ? '—' : r.daypart.overnight.cv,
-              '%',
-              '<36',
-              r.daypart.overnight.cv == null ? 'neutral' : r.daypart.overnight.cv < 36 ? 'ok' : 'warn',
-              '00–06h' + dpNote(r.daypart.overnight)
-            ],
-            [
-              'CV · morning',
-              r.daypart.morning.cv == null ? '—' : r.daypart.morning.cv,
-              '%',
-              '<36',
-              r.daypart.morning.cv == null ? 'neutral' : r.daypart.morning.cv < 36 ? 'ok' : 'warn',
-              '06–12h' + dpNote(r.daypart.morning)
-            ],
-            [
-              'CV · afternoon',
-              r.daypart.afternoon.cv == null ? '—' : r.daypart.afternoon.cv,
-              '%',
-              '<36',
-              r.daypart.afternoon.cv == null ? 'neutral' : r.daypart.afternoon.cv < 36 ? 'ok' : 'warn',
-              '12–18h' + dpNote(r.daypart.afternoon)
-            ],
-            [
-              'CV · evening',
-              r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv,
-              '%',
-              '<36',
-              r.daypart.evening.cv == null ? 'neutral' : r.daypart.evening.cv < 36 ? 'ok' : 'warn',
-              '18–24h' + dpNote(r.daypart.evening)
-            ]
+            ['CV · overnight', r.daypart.overnight.cv == null ? '—' : r.daypart.overnight.cv, '%', '<36', bandOf('cv', r.daypart.overnight.cv), '00–06h' + dpNote(r.daypart.overnight)],
+            ['CV · morning', r.daypart.morning.cv == null ? '—' : r.daypart.morning.cv, '%', '<36', bandOf('cv', r.daypart.morning.cv), '06–12h' + dpNote(r.daypart.morning)],
+            ['CV · afternoon', r.daypart.afternoon.cv == null ? '—' : r.daypart.afternoon.cv, '%', '<36', bandOf('cv', r.daypart.afternoon.cv), '12–18h' + dpNote(r.daypart.afternoon)],
+            ['CV · evening', r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv, '%', '<36', bandOf('cv', r.daypart.evening.cv), '18–24h' + dpNote(r.daypart.evening)]
           ]
         : []),
-      ['J-index', r.jIndex, '—', '<30', r.jIndex < 30 ? 'ok' : r.jIndex < 45 ? 'warn' : 'bad', '0.001·(mean+SD)²'],
-      [
-        'MAG',
-        r.magRate == null ? '—' : window.GluDisp.spread(r.magRate),
-        window.GluDisp.label() + '/h',
-        '—',
-        r.magRate == null ? 'neutral' : r.magRate < 30 ? 'ok' : r.magRate < 55 ? 'warn' : 'bad',
-        'Mean absolute glucose rate of change'
-      ],
-      ['GRADE', r.grade ? r.grade.score : '—', '—', '<5', r.grade == null ? 'neutral' : r.grade.score < 5 ? 'ok' : r.grade.score < 10 ? 'warn' : 'bad', 'Glycaemic risk score (Hill 2007)'],
-      ['ADRR', r.adrr == null ? '—' : r.adrr, '—', '<20', r.adrr == null ? 'neutral' : r.adrr < 20 ? 'ok' : r.adrr < 40 ? 'warn' : 'bad', 'Average daily risk range (needs ≥2 d)'],
-      ['LBGI', r.lbgi, '—', '<2.5', r.lbgi == null ? 'neutral' : r.lbgi < 2.5 ? 'ok' : r.lbgi < 5 ? 'warn' : 'bad', 'Kovatchev low-BG index'],
-      ['HBGI', r.hbgi, '—', '<4.5', r.hbgi == null ? 'neutral' : r.hbgi < 4.5 ? 'ok' : r.hbgi < 9 ? 'warn' : 'bad', 'Kovatchev high-BG index'],
+      ['J-index', r.jIndex, '—', '<30', bandOf('jIndex', r.jIndex), '0.001·(mean+SD)²'],
+      ['MAG', r.magRate == null ? '—' : window.GluDisp.spread(r.magRate), window.GluDisp.label() + '/h', '—', bandOf('mag', r.magRate), 'Mean absolute glucose rate of change'],
+      ['GRADE', r.grade ? r.grade.score : '—', '—', '<5', bandOf('grade', r.grade ? r.grade.score : null), 'Glycaemic risk score (Hill 2007)'],
+      ['ADRR', r.adrr == null ? '—' : r.adrr, '—', '<20', bandOf('adrr', r.adrr), 'Average daily risk range (needs ≥2 d)'],
+      ['LBGI', r.lbgi, '—', '<2.5', bandOf('lbgi', r.lbgi), 'Kovatchev low-BG index'],
+      ['HBGI', r.hbgi, '—', '<4.5', bandOf('hbgi', r.hbgi), 'Kovatchev high-BG index'],
       ['— Patterns —', '', '', '', 'neutral', 'event-level → Ganglior'],
       [
         'Dawn phenomenon',
         r.dawn.present === true ? 'Present' : r.dawn.present === false ? 'Not flagged' : '—',
         r.dawn.medianDelta != null ? '+' + window.GluDisp.val(r.dawn.medianDelta) + ' ' + window.GluDisp.label() : '—',
         '≥20 flags',
-        r.dawn.present == null ? 'neutral' : r.dawn.present ? 'warn' : 'ok',
+        r.dawn.present == null ? 'neutral' : bandOf('dawnRise', r.dawn.medianDelta),
         'Nadir(03–06h)→pre-breakfast rise'
       ],
       [
@@ -1767,7 +1754,7 @@ import './glucodex-profile.js';
         ? [
             [
               'Sensor bias vs lab A1c',
-              (r.calib.bias > 0 ? '+' : '') + window.GluDisp.delta(r.calib.bias),
+              biasText(r.calib.bias),
               window.GluDisp.label(),
               '±' + window.GluDisp.spread(8),
               r.calib.magnitude === 'small' ? 'ok' : 'warn',
@@ -1784,11 +1771,19 @@ import './glucodex-profile.js';
             ['— Postprandial —', '', '', '', 'neutral', 'per meal marker · ' + r.postprandial.length + ' meals'],
             ...r.postprandial.map((m) => [
               'PPGR · ' + m.label,
-              '+' + window.GluDisp.val(m.peakDelta),
+              m.peakDelta == null ? '—' : '+' + window.GluDisp.val(m.peakDelta),
               window.GluDisp.label() + ' peak',
               '—',
-              m.peakDelta < 40 ? 'ok' : m.peakDelta < 70 ? 'warn' : 'bad',
-              'peak @' + m.timeToPeakMin + 'min · +2h Δ' + (m.delta2h > 0 ? '+' : '') + m.delta2h + ' · returned ' + m.returnedPct + '% of ' + m.nDays + 'd'
+              m.peakDelta == null ? 'neutral' : m.peakDelta < 40 ? 'ok' : m.peakDelta < 70 ? 'warn' : 'bad',
+              'peak @' +
+                (m.timeToPeakMin == null ? '— ' : m.timeToPeakMin) +
+                'min · +2h Δ' +
+                (m.delta2h == null ? '—' : (m.delta2h > 0 ? '+' : '') + m.delta2h) +
+                ' · returned ' +
+                (m.returnedPct == null ? '— ' : m.returnedPct) +
+                '% of ' +
+                (m.returnedOf == null ? m.nDays : m.returnedOf) +
+                (m.basis === 'log' ? ' logged meals' : 'd, assumed daily')
             ])
           ]
         : []),
