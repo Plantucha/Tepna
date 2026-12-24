@@ -1928,6 +1928,51 @@
      0 of 45 guard records did. A record with noise in 40 % also gets it while its line is still correct. */
   const BC_LOW_QUALITY = 0.58;
   const BC_LOW_QUALITY_SHARE = 1 / 3;
+  /* THE QUALITY CUE OF `beatConfidence` IS RELATIVE, SO IT CANNOT SEE A RECORD THAT IS NOISY IN MOST PARTS.
+     It compares a window with the median of the record, and there the median is noise too. This share is
+     absolute. It reads the same windows: each second from the first beat to the last, 30 s on each side,
+     with a beat that has no quality counted as 1. It stands outside `beatConfidence`, whose body is one text
+     with the PpgDex copy, and the limit below was found on ECG only. */
+  /** Share of the windows with beats whose mean quality is low; null when no beat had a quality.
+   * @param {ArrayLike<number>} peaks @param {ArrayLike<number>|null} sqi @param {number} fs @param {number|null} [t0Ms] */
+  function lowQualityShare(peaks, sqi, fs, t0Ms) {
+    const n = peaks ? peaks.length : 0,
+      half = 30;
+    if (n < 20 || !sqi) return null;
+    const t0 = Number.isFinite(t0Ms) ? Number(t0Ms) : 0;
+    const secAt = (k) => Math.floor((t0 + (peaks[k] / fs) * 1000) / 1000);
+    const s0 = secAt(0),
+      S = secAt(n - 1) - s0 + 1;
+    if (!(S >= 1)) return null;
+    // running sums: the beats and the quality before second i
+    const cnt = new Float64Array(S + 1),
+      sum = new Float64Array(S + 1);
+    let nSqi = 0;
+    for (let k = 0; k < n; k++) {
+      const s = secAt(k) - s0;
+      if (!(s >= 0 && s < S)) continue;
+      const has = Number.isFinite(sqi[k]);
+      if (has) nSqi++;
+      cnt[s + 1]++;
+      sum[s + 1] += has ? sqi[k] : 1;
+    }
+    if (!nSqi) return null;
+    for (let i = 0; i < S; i++) {
+      cnt[i + 1] += cnt[i];
+      sum[i + 1] += sum[i];
+    }
+    let active = 0,
+      low = 0;
+    for (let i = 0; i < S; i++) {
+      const a = Math.max(0, i - half),
+        b = Math.min(S, i + half + 1),
+        c = cnt[b] - cnt[a];
+      if (c <= 0) continue;
+      active++;
+      if ((sum[b] - sum[a]) / c < BC_LOW_QUALITY) low++;
+    }
+    return active ? low / active : null;
+  }
   /** Can wrong seconds stay in the rate line? null when no beat had a quality. @param {number|null|undefined} share */
   function rateLineLowQuality(share) {
     return typeof share === 'number' && Number.isFinite(share) ? share >= BC_LOW_QUALITY_SHARE : null;
@@ -1939,7 +1984,7 @@
        the per-second weights and the calibration verdict travel together without a wrapper object
        that every caller would have to unpack. The cast states them; the Map itself is unchanged. */
     const out =
-      /** @type {Map<number, any> & { nBeats: number, nSqi: number, nQBelow: number, lowQualityShare: number|null, sqiMedian: number|null, sqiSource: string|null, calibrated: boolean, axis: string|null, axisReason: string|null, reason: string|null }} */ (
+      /** @type {Map<number, any> & { nBeats: number, nSqi: number, nQBelow: number, sqiMedian: number|null, sqiSource: string|null, calibrated: boolean, axis: string|null, axisReason: string|null, reason: string|null }} */ (
         new Map()
       );
     /* ∅ AN ABSENT RECORDING START IS NOT SECOND ZERO. The old spelling read an absent `t0Ms` as
@@ -2105,12 +2150,6 @@
     out.nBeats = n;
     out.nSqi = nSqi;
     out.nQBelow = nQBelow;
-    /* THE CUE IS RELATIVE, SO IT CANNOT SEE A RECORD THAT IS NOISY IN MOST PARTS. `qMed` and `madQ` come
-       from the record itself: when much of it is noise, noise is the normal quality and `sQ` stays low.
-       This share is absolute. It changes no trust value; the rate line prints a sentence from it. */
-    let nLowQ = 0;
-    for (const _qi of active) if (winSqi[_qi] < BC_LOW_QUALITY) nLowQ++;
-    out.lowQualityShare = nSqi && active.length ? nLowQ / active.length : null;
     out.sqiMedian = nSqi ? qMed : null;
     out.sqiSource = nSqi === 0 ? 'absent' : nSqi < n ? 'partial' : 'per-beat';
     out.calibrated = nSqi > 0 && nQBelow > 0;
@@ -5911,7 +5950,7 @@
       artifactSec: _conf.calibrated ? artifactSec : null,
       artifactSecReason: _conf.calibrated ? null : _conf.reason,
       artifactGate: { calibrated: !!_conf.calibrated, sqiSource: _conf.sqiSource || null, nSqi: _conf.nSqi != null ? _conf.nSqi : null },
-      rateLineLowQuality: rateLineLowQuality(_conf.lowQualityShare),
+      rateLineLowQuality: rateLineLowQuality(lowQualityShare(peaks, sqi, fs, rec.t0Ms)),
       spanMin: spanSec == null ? null : +(spanSec / 60).toFixed(1),
       /* THE FILE'S OWN LENGTH, beside the span of its beats — see the measurement block at the top
          of `analyze`. `spanMin` is the beats, `activeMin` is the time between them, and neither is
@@ -8745,6 +8784,7 @@
     buildNN,
     longShortPairs,
     beatConfidence,
+    lowQualityShare,
     rateLineLowQuality,
     hrConfidence,
     median,

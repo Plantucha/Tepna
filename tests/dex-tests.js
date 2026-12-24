@@ -189744,7 +189744,7 @@
           peaks.push(i * 130);
           if (!none) sqi.push(i < bad ? q : 0.9);
         }
-        return D.beatConfidence(peaks, sqi, 130, 0).lowQualityShare;
+        return D.lowQualityShare(peaks, sqi, 130, 0);
       };
       T.eq('no low beat: the share is 0', share(0, 0.3), 0);
       T.eq('each beat low: the share is 1', share(600, 0.3), 1);
@@ -189752,6 +189752,7 @@
       T.eq('a quality of 0.57 is low', share(600, 0.57), 1);
       T.eq('a quality of 0.59 is not low', share(600, 0.59), 0);
       T.eq('∅ no beat with a quality: the share is absent, never 0', share(0, 0, true), null);
+      T.eq('∅ fewer than 20 beats: the share is absent', D.lowQualityShare([0, 130, 260], [0.3, 0.3, 0.3], 130, 0), null);
       T.eq('a share of one third has the mark', D.rateLineLowQuality(1 / 3), true);
       T.eq('…a share just below it does not', D.rateLineLowQuality(0.333), false);
       T.eq('∅ an absent share gives no answer', D.rateLineLowQuality(null), null);
