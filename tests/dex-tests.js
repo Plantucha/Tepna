@@ -28250,6 +28250,45 @@
       T.eq('…and an fs of 0 is a non-rate, not a rate', X.coverage(_mkRec(0)), null);
       var _cov = X.coverage(_mkRec(130));
       T.eq('BACK-COMPAT · a rec that CARRIES its rate still declares its two segments', _cov && _cov.n, 2);
+      /* A gap's `ms` runs from the last sample before the silence to the first one after it, so it holds
+         one normal step, and the samples before the gap count that step too. The walk takes it off each
+         gap. 61 stretches of 10 s, each 15 s after the one before: the error of a walk that keeps the
+         step is 60 steps, 461 ms. */
+      var _joins = { t0Ms: CT0, fs: 130, gaps: [], int16: { length: 61 * 1300 } };
+      for (var _jk = 1; _jk <= 60; _jk++) _joins.gaps.push({ idx: _jk * 1300, ms: 5000 + 1000 / 130 });
+      var _jc = X.coverage(_joins);
+      T.eq('61 stretches with a silence between them are 61 segments', _jc && _jc.n, 61);
+      T.approx('…and the last one starts at its own stamp, with no step added for each gap', _jc && _jc.segments[60].startMs - CT0, 900000, 1);
+      /* A gap shorter than one step moves nothing. It must not pull the next segment back. */
+      var _tiny = X.coverage({
+        t0Ms: CT0,
+        fs: 130,
+        gaps: [
+          { idx: 1300, ms: 2 },
+          { idx: 2600, ms: 5000 + 1000 / 130 }
+        ],
+        int16: { length: 3900 }
+      });
+      T.approx('a gap entry shorter than one step does not move the clock back', _tiny && _tiny.segments[_tiny.segments.length - 1].startMs - CT0, 25000, 1);
+      /* CONTROL: a rec with the parser's own edges takes the exact branch, whatever its `ms` says. */
+      var _exact = X.coverage({
+        t0Ms: CT0,
+        fs: 130,
+        firstRelMs: 500,
+        lastRelMs: 35500,
+        gaps: [{ idx: 1300, ms: 9999, atRelMs: 10500, endRelMs: 25500 }],
+        int16: { length: 2600 }
+      });
+      T.eq(
+        'CONTROL · a rec with `atRelMs` keeps the segments of its own edges',
+        _exact &&
+          JSON.stringify(
+            _exact.segments.map(function (s) {
+              return [s.startMs - CT0, s.durSec];
+            })
+          ),
+        '[[0,10],[25000,10]]'
+      );
 
       /* ── B · the RSA efficiency ratio over an absent floor (survey ecgdex-dsp.js:2111) ────────
          `: 1` stated "inspiratory HR equals expiratory HR" for a record whose RSA swing exceeds
