@@ -120,10 +120,10 @@ def parse_scan_results(text):
     that is what a hidden network was IMAGINED to look like; nothing had asked the hardware."""
     best = {}
     for line in str(text or "").splitlines():
-        parts = line.rstrip("\n").split("\t")
+        parts = line.split("\t")
         if len(parts) < 5 or parts[0].lower().startswith("bssid"):
             continue
-        bssid, _freq, sig, flags, ssid = parts[0], parts[1], parts[2], parts[3], "\t".join(parts[4:])
+        bssid, sig, flags, ssid = parts[0], parts[2], parts[3], "\t".join(parts[4:])
         raw = printed_bytes(ssid)  # before the strip: a space at an end is a part of the name
         ssid = ssid.strip()
         if not ssid or not raw.strip(b"\x00"):

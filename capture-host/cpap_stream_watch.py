@@ -384,10 +384,8 @@ def therapy_minutes(
     for (t0, fg), (t1, _) in zip(rows, rows[1:]):
         if fg != "Therapy":
             continue
-        gap = (t1 - t0) / 1000.0
-        if gap <= 0:
-            continue  # duplicate or out-of-order stamp: covers no time
-        elif gap <= float(max_gap_s):
+        gap = (t1 - t0) / 1000.0  # never below 0: the rows are sorted, and a repeated stamp adds 0
+        if gap <= float(max_gap_s):
             total += gap  # a normal ~30 s poll interval — the observation covers it
         else:
             # 🔴 A LONG GAP IS A DETECTOR OUTAGE, NOT A LONG TREATMENT. The link drops often on this
@@ -417,9 +415,9 @@ def stream_minutes(headers, *, since_ms: float | None = None, until_ms: float | 
     Returns None when the readable headers give no minutes and at least one header could not be read or
     placed: that file can be the stream of this night, so 0.0 would read as "no stream this night" on
     no evidence. A readable file of the night BEFORE adds 0 here and must not hide it."""
+    headers = list(headers or [])
     readable = []
-    unplaced = 0
-    for h in headers or []:
+    for h in headers:
         try:
             n, dur = float(h[0]), float(h[1])
             span_s = n * dur if n > 0 and dur > 0 else 0.0
@@ -427,10 +425,10 @@ def stream_minutes(headers, *, since_ms: float | None = None, until_ms: float | 
                 span_s = _inside_s(float(h[2]), span_s, since_ms, until_ms)
             readable.append(span_s)
         except (TypeError, ValueError, IndexError):
-            unplaced += 1  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
+            continue  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
             # classification is what distinguishes "no data" from "machine was off"
     total = sum(readable)
-    if unplaced and not total:
+    if not total and len(readable) < len(headers):
         return None
     return total / 60.0
 

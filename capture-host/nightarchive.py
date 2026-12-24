@@ -61,7 +61,7 @@ def subtree_names(raw: object) -> tuple[list[str], list[str]]:
     refused: list[str] = []
     for entry in raw:
         name = os.path.normpath(entry) if isinstance(entry, str) else "."
-        top = name.split("/", 1)[0]
+        top = name.partition("/")[0]
         if top in ("", ".", "..") or top in _INELIGIBLE_SUBTREES or diskguard._NIGHT_RE.match(top):
             refused.append(repr(entry))
         elif name not in names:
@@ -450,7 +450,7 @@ def pending_nights(
         if n in skip:
             continue  # still being written — not done yet
         nd = os.path.join(captures_dir, n)
-        if os.path.exists(os.path.join(nd, marker)) and not _grew_since_marker(nd, marker):
+        if not _grew_since_marker(nd, marker):  # a night with no marker counts as grown
             # Mirrored, and unchanged since. BUT IS THE COPY WHERE WE COPY TO TODAY? A new backup disk is
             # empty and a new target holds nothing, and the marker alone cannot say so.
             if (target is not None and _names_other_target(nd, target, marker)) or (
@@ -604,7 +604,7 @@ def mirror_subtree(captures_dir: str, name: str, dest: str, _copy=shutil.copy) -
         return 0  # not every box has every subtree
     dst = os.path.join(dest, name)
     copied = 0
-    rels = rel_files(src, _MARKER)
+    rels = rel_files(src)
     _drop_parts(dst, rels)
     for rel in rels:
         sp, dp = os.path.join(src, rel), os.path.join(dst, rel)
