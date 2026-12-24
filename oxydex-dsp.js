@@ -2326,7 +2326,6 @@
     var W10 = 600; // 10-min
     var W30 = 1800; // 30-min
     var W5 = 300; // 5-min
-    var durationHr = n / 3600;
 
     /* §∅ N1-08 — THE WORST WINDOW WAS THE EMPTIEST WINDOW (residue
        2026-11-15-oxydex-rolling-metrics-read-null-windows-as-worst). Three statistics in this
@@ -2389,34 +2388,6 @@
       // the SD is non-null here because `_avgPresent` above already found present samples.
       if (/** @type {number} */ (_sdPresent(_s5)) < 1) stableWins++;
     }
-
-    // CDI: Cyclic Desaturation Index — SpO2 oscillations crossing mean±2SD per hour
-    /* §∅ API-sweep triage row oxydex-cdi-mean-over-nulls — the mean and SD reduced over the raw column,
-       so each absent second added 0 to the sum and a full `(0 - mean)^2` to the spread, which moved
-       both thresholds. They are over the MEASURED samples now, through the house helpers, under the
-       same support floor as the windows above; below it the CDI refuses (null), never a 0. The
-       threshold fallbacks below are never read: the crossing loop does not run when `_cdiOK` is false. */
-    var _cdiM = _avgPresent(spo2);
-    var _cdiOK = !!_cdiM && _cdiM.n >= ROLL_MIN_MEASURED;
-    var globalMean = _cdiM && _cdiOK ? _cdiM.mean : 0;
-    var globalSD = _cdiOK ? /** @type {number} */ (_sdPresent(spo2)) : 0;
-    var hiThresh = globalMean + 2 * globalSD,
-      loThresh = globalMean - 2 * globalSD;
-    var cdiCross = 0,
-      cdiState = 0;
-    for (var i = 0; _cdiOK && i < n; i++) {
-      /* §∅ · an absent sample is not an excursion. `loThresh` is globalMean − 2·SD, always POSITIVE
-         for SpO₂, so `null < loThresh` is ALWAYS TRUE: every null forced the state to −1 and each
-         entry bumped `cdiCross`, the CDI's own count — a dropout manufactured cyclical
-         desaturation out of nothing measured (measured: cdi 1 on a flat-healthy night with a gap). */
-      if (spo2[i] == null) continue;
-      var newState = spo2[i] > hiThresh ? 1 : spo2[i] < loThresh ? -1 : cdiState;
-      if (newState !== cdiState && newState !== 0) {
-        cdiCross++;
-        cdiState = newState;
-      }
-    }
-    var cdi = !_cdiOK ? null : durationHr > 0 ? +(cdiCross / durationHr / 2).toFixed(2) : 0; // /2 = full cycles
 
     // Post-dip HR response: mean HR change 60s after each nadir
     var postDipDeltas = [];
@@ -2603,7 +2574,6 @@
       worst10minSpo2: worst10,
       worst30minT95: worstT95,
       spo2StableWindows: _stableScored > 0 ? stableWins : null,
-      cdi: cdi,
       postDipHrResponse: postDipHrResponse,
       hrDecelRuns: _hrSeen ? hrDecelRuns : null,
       spo2HrDecouplingPct: spo2HrDecouplingPct,
@@ -3769,7 +3739,7 @@
     // Each entry: { key, label, value, displayVal, score (0=best,10=worst), sev ('g'/'w'/'r') }
     var metrics = [];
 
-    var spo2Keys = ['minSpo2', 'meanSpo2', 't95', 't90', 'odi4', 'odi3', 'odi1', 'hb', 'sbii', 'pred3p', 'desSev', 'wtdsi', 'cdi'];
+    var spo2Keys = ['minSpo2', 'meanSpo2', 't95', 't90', 'odi4', 'odi3', 'odi1', 'hb', 'sbii', 'pred3p', 'desSev', 'wtdsi'];
     var hrKeys = ['hrSpikes', 'nsi', 'sfi', 'hrnDip', 'rmssd', 'hrFloor'];
     var sleepKeys = ['wasoMin', 'waso', 'sleepEff', 'solMin', 'sol', 'motPct', 'lcsp', 'remProxy', 'nremDeep', 'osc', 'breathI'];
     function push(key, label, val, score, displayVal, sev) {
@@ -3816,8 +3786,6 @@
         n.rolling.worst10minSpo2 >= 95 ? 0 : n.rolling.worst10minSpo2 >= 93 ? 2 : n.rolling.worst10minSpo2 >= 90 ? 5 : n.rolling.worst10minSpo2 >= 87 ? 7 : 10,
         n.rolling.worst10minSpo2 + '%'
       );
-    if (n.rolling && n.rolling.cdi != null)
-      push('cdi', 'CDI/hr', n.rolling.cdi, n.rolling.cdi < 3 ? 0 : n.rolling.cdi < 8 ? 2 : n.rolling.cdi < 15 ? 5 : n.rolling.cdi < 25 ? 7 : 10, n.rolling.cdi + '/hr');
     if (n.oxyCrash)
       push(
         'oxyCrash',
@@ -4018,9 +3986,6 @@
       worst10: function () {
         // ∅ null reaches the reader as the text "null%" unless the absence is stated.
         return n.rolling && n.rolling.worst10minSpo2 != null ? 'worst 10-min SpO₂ ' + n.rolling.worst10minSpo2 + '%' : 'worst 10-min SpO₂ unavailable';
-      },
-      cdi: function () {
-        return n.rolling && n.rolling.cdi != null ? 'CDI ' + n.rolling.cdi + '/hr' : 'CDI unavailable';
       },
       nsi: function () {
         return n.comp && n.comp.nsi != null ? 'NSI ' + n.comp.nsi : 'NSI unavailable';

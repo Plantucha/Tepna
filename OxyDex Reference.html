@@ -751,7 +751,7 @@ body.light .ev-measured { border-color:var(--surface); }
         <div class="qj-metrics">
           <a href="#spo2-basics" class="qm">SpO&#x2082;</a><a href="#spo2-basics" class="qm">ODI-1/2/3/4</a>
           <a href="#spo2-thresh" class="qm">T95–T80</a><a href="#spo2-thresh" class="qm">AUC-90</a>
-          <a href="#spo2-profile" class="qm">CDI</a><a href="#spo2-profile" class="qm">WtDSI</a><a href="#spo2-profile" class="qm">ODRI</a><a href="#spo2-profile" class="qm">&Delta;-Index</a><a href="#spo2-profile" class="qm">DesSev</a><a href="#spo2-profile" class="qm">pRED-3p</a><a href="#spo2-profile" class="qm">MODL</a><a href="#spo2-profile" class="qm">Dip Slope</a><a href="#spo2-profile" class="qm">Recovery Slope</a><a href="#spo2-profile" class="qm">Clustering Index</a>
+          <a href="#spo2-profile" class="qm">WtDSI</a><a href="#spo2-profile" class="qm">ODRI</a><a href="#spo2-profile" class="qm">&Delta;-Index</a><a href="#spo2-profile" class="qm">DesSev</a><a href="#spo2-profile" class="qm">pRED-3p</a><a href="#spo2-profile" class="qm">MODL</a><a href="#spo2-profile" class="qm">Dip Slope</a><a href="#spo2-profile" class="qm">Recovery Slope</a><a href="#spo2-profile" class="qm">Clustering Index</a>
           <a href="#spo2-adv" class="qm">DFA &alpha;1</a><a href="#spo2-adv" class="qm">SampEn</a><a href="#spo2-adv" class="qm">SpO&#x2082; FFT</a><a href="#spo2-adv" class="qm">SpO&#x2082; Drift</a><a href="#spo2-adv" class="qm">T-AUC Wt</a><a href="#spo2-adv" class="qm">SpO&#x2082; CoV</a><a href="#spo2-adv" class="qm">AC lag-1</a><a href="#spo2-adv" class="qm">Kurtosis/Skew</a><a href="#spo2-adv" class="qm">Cond.&lt;94</a><a href="#spo2-adv" class="qm">Nadir Bins</a><a href="#spo2-adv" class="qm">SpO&#x2082; IQR</a><a href="#spo2-adv" class="qm">IEI</a><a href="#spo2-adv" class="qm">Recovery CV</a><a href="#spo2-adv" class="qm">Des.Asym</a><a href="#spo2-adv" class="qm">Nadir Timing</a><a href="#spo2-adv" class="qm">SpO&#x2082; Ceiling</a><a href="#spo2-adv" class="qm">O&#x2082;-HR Eff</a><a href="#spo2-adv" class="qm">Post-Dip HR</a><a href="#spo2-adv" class="qm">OxyCrash</a><a href="#spo2-adv" class="qm">AHI Est.</a><a href="#spo2-adv" class="qm">Worst 10-min</a><a href="#spo2-adv" class="qm">Worst 30-min T95</a><a href="#spo2-adv" class="qm">Stable Windows</a>
         </div>
       </div>
@@ -917,13 +917,6 @@ body.light .ev-measured { border-color:var(--surface); }
 <div class="rs" id="spo2-profile">
 <div class="sh"><div class="si spo2">&#x1F52C;</div><div><div class="st">Desaturation Profile</div><div class="sd">Per-event characterization and severity indices</div></div></div>
 <div class="mg">
-
-<div class="mc" data-tier="secondary">
-  <div class="mh"><div class="mi"><span class="ma">CDI</span><span class="mf">Cyclic Desaturation Index</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">Full cycles of SpO&#x2082; between a high level and a low level, per hour. The high level is the recording mean + 2&#x202F;SD and the low level is the mean &#x2212; 2&#x202F;SD, over the measured samples.</p>
-<div class="fn" style="color:var(--text4);font-style:italic;font-size:11px;margin-top:4px;">Citation pending independent verification. CDI is used in oximetry literature (cf. Netzer 2001, Chiner 1999) — full attribution being confirmed.</div>
-  <div class="fb"><div class="fl">Formula</div><div class="ft">CDI = level_changes(mean &#xB1; 2&#xB7;SD) / 2 / recording_hours</div><div class="fn">A level change is a move from one side of the band to the other side. Two level changes make one cycle.</div></div>
-<span class="ev-corner ev-experimental" title="Experimental — a node composite, not externally validated"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">WtDSI</span><span class="mf">Weighted Desaturation Severity Index</span></div><span class="mt ta">Advanced</span></div>
@@ -2769,7 +2762,7 @@ body.light .ev-measured { border-color:var(--surface); }
 var abbrs=[
   ["AAI","Autonomic Arousal Index"],["AC-1","SpO\u2082 Autocorrelation lag-1"],["AHI","Apnea-Hypopnea Index (estimate)"],
   ["ApEn","Approximate Entropy (Pincus 1991)"],["AUC","Area Under the Curve"],["AUC-90","AUC below SpO\u2082 90%"],
-  ["BP","Blood Pressure"],["bpm","Beats per minute (HR metrics only — not breathing)"],["brpm","Breaths per minute (respiratory rate)"],["CDI","Cyclic Desaturation Index"],["CRC","Cardiorespiratory Coupling Index"],
+  ["BP","Blood Pressure"],["bpm","Beats per minute (HR metrics only — not breathing)"],["brpm","Breaths per minute (respiratory rate)"],["CRC","Cardiorespiratory Coupling Index"],
   ["CS","Cheyne-Stokes respiration"],["CT<90","Cumulative Time below 90%"],["CV","Coefficient of Variation"],
   ["DBP","Diastolic Blood Pressure"],["DecelCap","HR Deceleration Capacity"],["DesSev","Desaturation Severity Index (Kulkas)"],
   ["DFA","Detrended Fluctuation Analysis"],["DFT","Discrete Fourier Transform"],["FFT","Fast Fourier Transform"],
@@ -2797,7 +2790,7 @@ var abbrs=[
 /* ── Abbr section map ── */
 var abbrSectionMap={
   "SpO₂":"spo2-basics","ODI":"spo2-basics","AUC-90":"spo2-thresh","T95/T90…":"spo2-thresh",
-  "CT<90":"spo2-thresh","TIR":"spo2-thresh","CDI":"spo2-profile","WtDSI":"spo2-profile",
+  "CT<90":"spo2-thresh","TIR":"spo2-thresh","WtDSI":"spo2-profile",
   "ODRI":"spo2-profile","DesSev":"spo2-profile","pRED-3p":"spo2-profile","MODL":"spo2-profile",
   "Δ-Index":"spo2-profile","DFA":"spo2-adv","FFT":"spo2-adv","DFT":"spo2-adv",
   "AC-1":"spo2-adv","IEI":"spo2-adv","IQR":"spo2-adv","CV":"spo2-adv","LCSP":"spo2-adv",

@@ -29393,25 +29393,6 @@
         }
       }
 
-      // ── 2 · P-B · the CDI state machine: loThresh is positive, so `null < loThresh` was ALWAYS
-      // true — every null forced state −1 and bumped the crossing count.
-      if (typeof B.computeRollingMetrics === 'function') {
-        var rmF = B.computeRollingMetrics(flat);
-        var rmH = B.computeRollingMetrics(holed);
-        if (rmF && rmH && 'cdi' in rmF) {
-          T.eq('ANTI-VACUITY · the flat night has a CDI figure at all', typeof rmF.cdi, 'number');
-          T.eq('P-B · 60 absent seconds create NO cyclical-desaturation index', rmH.cdi, rmF.cdi);
-        } else {
-          T.skip(
-            'P-B · computeRollingMetrics exposes cdi',
-            'not present in this build: ' +
-              Object.keys(rmF || {})
-                .slice(0, 8)
-                .join(',')
-          );
-        }
-      }
-
       // ── 3 · IQR: `(a,b) => a-b` sorts nulls to the FRONT, so p25 could BE null and `p75 - null`
       // was p75 — an IQR of 96 for a night whose true spread is 0.
       if (typeof B.computeSpO2Advanced === 'function') {
@@ -48539,7 +48520,7 @@
       ['sp.baseline', 'sp.peak', 'sp.duration', 'sp.spo2'].forEach(function (f) {
         T.ok('spike cell ' + f + ' is routed through csvNum', app.indexOf('csvNum(' + f + ')') >= 0, 'still concatenated raw ⇒ prints the text null');
       });
-      ['worst10minSpo2', 'worst30minT95', 'spo2StableWindows', 'cdi', 'hrDecelRuns', 'spo2HrDecouplingPct'].forEach(function (f) {
+      ['worst10minSpo2', 'worst30minT95', 'spo2StableWindows', 'hrDecelRuns', 'spo2HrDecouplingPct'].forEach(function (f) {
         T.ok('rolling field ' + f + ' is routed through csvNum', app.indexOf('csvNum(ro.' + f + ')') >= 0, 'still concatenated raw ⇒ prints the text null');
       });
       /* CONTROL · the two fields that ALREADY guarded must keep their guard — this unit extended a
@@ -97225,7 +97206,7 @@
           odi3: { rate: 1 },
           odi1: { odi1Rate: 1 },
           osc: { episodeCount: 0 },
-          rolling: { worst10minSpo2: 95, cdi: 1 },
+          rolling: { worst10minSpo2: 95 },
           oxyCrash: { oxyCrashRate: 0 },
           hb: { rate: 0.1 },
           hypLoad: { hypoxicLoad: 0 },
@@ -97417,20 +97398,6 @@
           ]
         ],
         [
-          'cdi',
-          'rolling.cdi',
-          [
-            [2.9, 0],
-            [3, 2],
-            [7.9, 2],
-            [8, 5],
-            [14.9, 5],
-            [15, 7],
-            [24.9, 7],
-            [25, 10]
-          ]
-        ],
-        [
           'ahiLapatA2a',
           'ahiEst.ahiLapatA2a',
           [
@@ -97543,8 +97510,8 @@
          from counting nested brackets and this leg failed loudly rather than passing on a wrong premise. */
       T.ok(
         'ANTI-VACUITY · the threshold table is intact (an empty one silently raises no assertions)',
-        TABLE.length >= 19,
-        'rows=' + TABLE.length + ' (expected ≥ 19 — each row raises several assertions; 19 rows ⇒ 168)'
+        TABLE.length >= 18,
+        'rows=' + TABLE.length + ' (expected ≥ 18 — each row raises several assertions; 18 rows ⇒ 164)'
       );
       var r, c, i, j, set, patch;
       for (i = 0; i < TABLE.length; i++) {
@@ -97993,7 +97960,7 @@
          landed the ALARM band. Each field has a producer null path — the Lapat estimate when its term
          stays absent, `alpha1` on a degenerate fit — and in both the CONTAINER still exists, so
          `if (n.ahiEst)` and `if (n.dfa)` cannot stand in for the guard.
-         KEYED TO THE FIELD, never to a count: the sibling chips (SSI, CDI, HypLoad, RecIdx,
+         KEYED TO THE FIELD, never to a count: the sibling chips (SSI, HypLoad, RecIdx,
          OxyCrash) are exempt because their containers go null as a WHOLE on the self-ingest path,
          which the `if` already catches. A field-level null inside a present container is the shape
          this scan exists for. The other consumers of the estimate are already safe —
@@ -187474,42 +187441,32 @@
       T.eq('the published crc is the coupling over the KEPT-frame sample indices', pick(r.crc), pick(want));
     });
 
-    /* §∅ API-sweep triage row oxydex-cdi-mean-over-nulls — THE CDI THRESHOLDS READ A DROPOUT AS A
-       SATURATION OF 0. `computeRollingMetrics` reduced the global mean and SD of the CDI over the raw
-       spo2 column, so each absent second added 0 to the sum, counted in `/ n`, and added a full
-       `(0 - mean)^2` to the spread. A 600-second hole moved `loThresh` far below every real dip and the
-       CDI read 0 on a night that cycles 18 times an hour. The twin fills the same hole with the
-       baseline, which crosses nothing, so the two CDIs must agree; the anti-vacuity line proves the
-       twin measures cycles at all. A night with fewer measured samples than the file's 60-sample floor
-       refuses the CDI (null), never a 0 over nothing measured. */
-    group('§∅ · OxyDex CDI — the mean±2SD thresholds are over the measured samples only', 'oxydex-dsp · absence · cdi-mean-over-nulls', function (T) {
+    /* Residue 2026-12-23-oxydex-cdi-reads-near-zero-on-steady-cycles. CDI counted the crossings of the mean
+       ± 2 SD. Steady cycles make the SD large, so a night that cycles 60 times an hour read 0, and the
+       summary scored that 0 as its best part. The metric is gone from each surface. The legs run the
+       functions on that night, because a scan of the source would pass on a renamed copy. */
+    group('OxyDex · CDI is gone, so steady cycles add no best-value part to the summary', 'oxydex-dsp · rolling · summary · cdi', function (T) {
       var B = (env.OxyDex && env.OxyDex._bare) || null;
-      if (!B || typeof B.computeRollingMetrics !== 'function') {
-        T.skip('OxyDex._bare.computeRollingMetrics reachable', 'not wired in this lane');
+      if (!B || typeof B.computeRollingMetrics !== 'function' || typeof B.computeSmartSummary !== 'function') {
+        T.skip('OxyDex._bare.computeRollingMetrics and computeSmartSummary reachable', 'not wired in this lane');
         return;
       }
-      // 200-s cycle: 10 s at 100, 90 s at 95, 10 s at 90, 90 s at 95 — one excursion each side.
-      var cyc = function (i) {
-        var p = i % 200;
-        return p < 10 ? 100 : p >= 100 && p < 110 ? 90 : 95;
+      var rows = [];
+      for (var i = 0; i < 7200; i++) rows.push({ spo2: i % 60 < 30 ? 96 : 88, hr: 60 });
+      var ro = B.computeRollingMetrics(rows);
+      T.ok('ANTI-VACUITY · the steady night has its rolling windows', !!ro && typeof ro.worst10minSpo2 === 'number', ro && ro.worst10minSpo2);
+      T.ok('the rolling block has no cdi key', !!ro && !('cdi' in ro), ro && Object.keys(ro).join(','));
+      // A night that an older build stored still holds the key.
+      var part = function (r) {
+        var out = B.computeSmartSummary({ stats: { minSpo2: 88, t95pct: 50, meanSpo2: 92 }, rolling: r });
+        return JSON.stringify(out);
       };
-      var mk = function (holeVal) {
-        var r = [];
-        for (var i = 0; i < 4200; i++) {
-          // the hole sits in a flat 95 stretch between two whole cycles' worth of samples
-          var inHole = i >= 1800 && i < 2400;
-          r.push({ spo2: inHole ? holeVal : cyc(i), hr: 70 });
-        }
-        return r;
-      };
-      var filled = B.computeRollingMetrics(mk(95));
-      var holed = B.computeRollingMetrics(mk(null));
-      T.ok('ANTI-VACUITY · the gap-free twin measures cyclic desaturation', !!(filled && typeof filled.cdi === 'number' && filled.cdi > 0), filled && filled.cdi);
-      T.eq('a 600-s dropout does not move the CDI (thresholds over measured samples only)', holed && holed.cdi, filled && filled.cdi);
-      var sparse = [];
-      for (var j = 0; j < 1800; j++) sparse.push({ spo2: j < 59 ? cyc(j) : null, hr: 70 });
-      var rs = B.computeRollingMetrics(sparse);
-      T.eq('59 measured samples are below the 60-sample floor: the CDI refuses (null), never 0', rs && rs.cdi, null);
+      var now = part({ worst10minSpo2: 92 });
+      T.ok('ANTI-VACUITY · the summary scores the rolling block', /worst10/.test(now), now && now.slice(0, 160));
+      T.eq('a stored cdi changes nothing in the summary', part({ worst10minSpo2: 92, cdi: 0 }), now);
+      var R = env.OxyRegistry || env.OXY_REGISTRY || (env.OxyDex && env.OxyDex.registry) || null;
+      if (R) T.ok('the registry has no cdiIdx entry', !JSON.stringify(R).includes('cdiIdx'), 'cdiIdx is still there');
+      else T.ok('the registry source has no cdiIdx entry', !/cdiIdx/.test((env.sources && env.sources['oxydex-registry.js']) || 'cdiIdx'), 'cdiIdx is still there, or the source is absent');
     });
 
     /* API sweep, 2026-12-13 — oxydex-dsp.js computeHRV, the RSA proxy window loop. The clean filter

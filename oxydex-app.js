@@ -553,7 +553,6 @@ function exportCSV() {
         '  Worst 10-min SpO2 (%),' + csvNum(ro.worst10minSpo2),
         '  Worst 30-min T95 (%),' + csvNum(ro.worst30minT95),
         '  SpO2 Stable Windows (5min),' + csvNum(ro.spo2StableWindows),
-        '  CDI (/hr),' + csvNum(ro.cdi),
         '  Post-Dip HR Response (bpm),' + (ro.postDipHrResponse !== null ? ro.postDipHrResponse : ''),
         '  HR Decel Runs,' + csvNum(ro.hrDecelRuns),
         '  SpO2-HR Decoupling (%),' + csvNum(ro.spo2HrDecouplingPct),

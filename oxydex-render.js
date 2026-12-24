@@ -2906,7 +2906,6 @@ function nightRowInner(n) {
       )
     );
   if (n.ssi) chipsArr.push(nrChip('SSI', n.ssi.ssi, n.ssi.ssi < 0.5 ? 'g' : 'w'));
-  if (n.rolling && n.rolling.cdi != null) chipsArr.push(nrChip('CDI', n.rolling.cdi + '/h', n.rolling.cdi < 5 ? 'g' : n.rolling.cdi < 15 ? 'w' : 'r'));
   /* §∅ — `null < 1` is TRUE, so a REFUSED hypoxic load painted the reassuring GREEN band and
      printed the literal text `null`: the same chip a MEASURED 0 renders. `computeHypoxicLoad` nulls
      the member and keeps the object, so `if (n.hypLoad)` cannot stand in for the guard. The em-dash

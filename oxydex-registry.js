@@ -357,7 +357,6 @@
       evidence: 'experimental',
       cite: "Sympathetic-surge index (oxydex-dsp.js computeSympSurge: 0.4·spikeRate + 0.4·postDipAct + 0.2·aaiLoad, each term limited to 0-1, divided by the weight that was measured), surfaced as 'Symp Surge' — this suite's own construction. NOT a sleep-stability index, which is what this cite said while the DSP scored it as surge; direction corrected with it (the DSP scores <0.3 as severity 0, so LOWER is better)"
     },
-    cdiIdx: { label: 'CDI', unit: '/h', goodDirection: 'down', depth: 'research', evidence: 'experimental', cite: 'Cyclic desaturation index, bespoke detector' },
     hypLoad: {
       label: 'HypLoad',
       unit: '%·min',
@@ -1266,7 +1265,6 @@
     confidence: 'vo2Conf',
     dfa: 'dfaAlpha1',
     ssi: 'ssiIdx',
-    cdi: 'cdiIdx',
     hypload: 'hypLoad',
     recidx: 'recIdx',
     oxycrash: 'oxyCrash',
