@@ -77,15 +77,43 @@ class Ring:
 
         await self.c.start_notify(oxyii.OXYII_NOTIFY, on)
 
-    async def send(self, op: int, payload: bytes = b"", timeout: float | None = None):
+    async def exchange(self, op: int, payload: bytes = b"", timeout: float | None = None):
+        """Send `op` and wait for ITS reply → `(frame | None, foreign frames)`.
+
+        A REPLY IS A FRAME THAT DECODES WITH THE OPCODE ASKED FOR. The ring does not number its replies,
+        and it answered FILE_LIST in 4.14 s on hardware against a 2.5 s timeout here, so a late reply to
+        the op before can arrive during this wait. Taken as the reply, it made a silent op a responder,
+        and in place of a live snapshot it could hide the effect the snapshot exists to see (Rook #24340
+        P2/P3). Any other frame, or one that does not decode, is kept as FOREIGN and the wait goes on for
+        the rest of the timeout."""
         timeout = REPLY_TIMEOUT_S if timeout is None else timeout
         while not self.q.empty():
             self.q.get_nowait()
         await self.c.write_gatt_char(oxyii.OXYII_WRITE, oxyii.encode(op, payload), response=False)
-        try:
-            return await asyncio.wait_for(self.q.get(), timeout)
-        except asyncio.TimeoutError:
-            return None
+        loop = asyncio.get_running_loop()
+        deadline, remain, foreign = loop.time() + timeout, timeout, []
+        while True:
+            try:
+                frame = await asyncio.wait_for(self.q.get(), remain)
+            except asyncio.TimeoutError:
+                return None, foreign
+            decoded = oxyii.decode_full(frame)
+            if decoded is not None and decoded.op == op:
+                return frame, foreign
+            foreign.append(frame)
+            remain = deadline - loop.time()
+
+    async def send(self, op: int, payload: bytes = b"", timeout: float | None = None):
+        return (await self.exchange(op, payload, timeout))[0]
+
+
+def _foreign_record(frames: list) -> list:
+    """Each foreign frame as `{op, frame}`; `op` is null for a frame that does not decode."""
+    out = []
+    for fr in frames:
+        decoded = oxyii.decode_full(fr)
+        out.append({"op": f"{decoded.op:#04x}" if decoded else None, "frame": fr.hex()[:80]})
+    return out
 
 
 async def _cycle_adapter() -> bool:
@@ -110,10 +138,16 @@ async def _cycle_adapter() -> bool:
         return False
 
 
-async def snapshot(r):
-    """The live frame is the only cheap read-back — it carries SpO2/HR/battery/contact."""
+async def snapshot(r, width: int | None = None):
+    """The live frame is the only cheap read-back — it carries SpO2/HR/battery/contact.
+
+    Only a valid LIVE frame counts (`Ring.send` matches the opcode), and, given `width`, only one of the
+    baseline's length: `_changed` skips each position past a frame's end, so a short frame would read
+    the positions it lacks as unmoved. Anything else is null, and the caller treats it as unseen."""
     f = await r.send(oxyii.OP_LIVE)
-    return f.hex() if f else None
+    if f is None or (width is not None and len(f) != width):
+        return None
+    return f.hex()
 
 
 # How many live frames to sample, and how far apart, before deciding which bytes are the device's own
@@ -300,14 +334,19 @@ async def run(address, adapter, lo, hi, dry, limit=None, skip=(), json_path=None
             }
             if not stable:
                 # Never sweep behind a detector that cannot fail — it would read as "nothing changed".
+                # TWO CAUSES, named apart: a ring that sent no live frame was not seen at all, which is
+                # not the same fact as a frame whose every byte moves.
                 out["detector_blind"] = (
-                    "every byte of the live frame moves on its own, so a state "
+                    "no live frame came back during the baseline, so no byte could testify — refusing to sweep"
+                    if base_frame is None
+                    else "every byte of the live frame moves on its own, so a state "
                     "change cannot be attributed to any opcode — refusing to sweep"
                 )
                 return out
+            width = len(base_frame)
             for op in plan:
                 try:
-                    f = await r.send(op)
+                    f, foreign = await r.exchange(op)
                     res[f"{op:#04x}"] = {
                         "replied": f is not None,
                         "frame": f.hex()[:80] if f else None,
@@ -315,17 +354,23 @@ async def run(address, adapter, lo, hi, dry, limit=None, skip=(), json_path=None
                         # one command instead of an estimate from elapsed time.
                         "at": _dt.datetime.now().strftime("%H:%M:%S.%f")[:12],
                     }
+                    if foreign:
+                        # Not a reply, since the opcode differs, but an unknown op may answer under
+                        # another opcode, so the frame is recorded and the effect is still checked.
+                        res[f"{op:#04x}"]["foreign_frames"] = _foreign_record(foreign)
                     _flush(json_path, out)
-                    if f is not None:
+                    if f is not None or foreign:
                         # The verification snapshot is INSIDE the guard too — a link that dies while
                         # confirming an op's effect must not cost the ops already mapped.
-                        after = await snapshot(r)
+                        after = await snapshot(r, width)
                         if after is None:
                             # ∅ ABSENCE-SURVEY 7214c8dc2397: no live frame came back, and `_changed` read that
                             # as "no byte moved" — a clean verdict for an op whose effect nobody saw. It is
                             # UNVERIFIED, and the sweep stops: poking further past an unobserved effect is the
                             # one thing this probe exists not to do.
-                            res[f"{op:#04x}"]["effect"] = "UNVERIFIED — no live frame came back after the op"
+                            res[f"{op:#04x}"]["effect"] = (
+                                "UNVERIFIED — no valid live frame of the baseline length came back after the op"
+                            )
                             out["aborted_at"] = f"{op:#04x}"
                             out["abort_reason"] = (
                                 "the verification snapshot was not answered, so this op's effect is "
@@ -342,7 +387,7 @@ async def run(address, adapter, lo, hi, dry, limit=None, skip=(), json_path=None
                             # responding, so the control is fired again and only what survives it
                             # convicts. Everything else is recorded as drift and the sweep goes on.
                             await r.send(CONTROL_OP)
-                            ctrl = await snapshot(r)
+                            ctrl = await snapshot(r, width)
                             drifting = set(_changed(bytes.fromhex(after), ctrl, stable))
                             real = [i for i in moved if i not in drifting]
                             if not real:
@@ -367,13 +412,25 @@ async def run(address, adapter, lo, hi, dry, limit=None, skip=(), json_path=None
                                     "a byte that held constant across the baseline "
                                     "moved and did NOT move again under the control "
                                     "command — stopping rather than poking further"
+                                    if ctrl is not None
+                                    # A silent control still convicts, which is the safe side, but
+                                    # "did not move again" was not seen, so it is not said.
+                                    else "a byte that held constant across the baseline moved, and the "
+                                    "control snapshot gave no frame, so drift was not ruled out — "
+                                    "stopping rather than poking further"
                                 )
                                 break
                 except Exception as exc:  # noqa: BLE001
-                    res[f"{op:#04x}"] = {"error": f"{type(exc).__name__}: {exc}"}
+                    # ADD the error, never replace the record: a reply measured before the raise is a
+                    # fact, and `responders` reads it (Rook #24340 P4).
+                    res.setdefault(f"{op:#04x}", {})["error"] = f"{type(exc).__name__}: {exc}"
                     out["aborted_at"] = f"{op:#04x}"
+                    out["abort_reason"] = (
+                        f"{type(exc).__name__} while sending or checking this op — stopping rather than poking further"
+                    )
+                    _flush(json_path, out)
                     break
-            out["live_after"] = await snapshot(r)
+            out["live_after"] = await snapshot(r, width)
     except Exception as exc:  # noqa: BLE001
         out["link_lost"] = f"{type(exc).__name__}: {exc}"
     out["responders"] = [k for k, v in res.items() if v.get("replied")]
@@ -419,6 +476,8 @@ def main(argv=None) -> int:
         with open(a.json_path, "w") as fh:
             fh.write(text + "\n")
     print(text)
+    if res.get("detector_blind"):
+        return 2  # the tool could not look: no opcode was sent, so this is neither a pass nor a finding
     return 1 if res.get("error") or res.get("aborted_at") or res.get("link_lost") else 0
 
 
