@@ -60,9 +60,11 @@ up: a number recalled from a narrower population than the claim it carries.
 - [x] **§7.1 · two tests judge a pid record — a boot test, then a signal test.**
       `suiteRecordLiveness` in `tools/mutation-suite.mjs`.
 - [x] **§7.2 · the stall was the whole pool, and the cost was never the mutants'.**
-- [ ] **§7.3 · the pid file unlinks on every exit path.** Still exactly one `unlinkSync(pidFile())`,
-      at `tools/mutation-suite.mjs:490`. A tidy-up only: §7.1's reader-side check already covers
-      every path, including `SIGKILL`.
+- [x] **§7.3 · the pid file unlinks on every exit path.** Done 2026-12-24 (Ibis). The suite removes its
+      record when it ends, crashes or has no restart left. The function is `dropRecordAtExit` in
+      `tools/mutation-suite.mjs`. It keeps the record of another suite. It also keeps a record when the
+      sweep child still runs, because `--kill` finds that child there. A signal runs no exit hook, and
+      the check of §7.1 covers that path.
 - [x] **§7.5 · the journal persists a lap duration.** Done 2026-11-04 (Magpie): every mutant
       verdict record carries `ms`, the lap from the START record to the verdict. An unstamped start
       or a clock that ran backwards reads `null`, never 0 (§∅), because a 0 would read as a cheap
