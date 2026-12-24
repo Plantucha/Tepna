@@ -986,3 +986,29 @@ def test_the_recorder_writes_what_bluez_says_of_each_radio(tmp_path, monkeypatch
     disk = H.read_rows(str(tmp_path), 0, 1 << 62)
     assert {r["mac"]: r["bluez_lists"] for r in disk} == {PIN: False, OTHER: True}
     assert {r["mac"]: r["bluez_lists"] for r in rows} == {PIN: False, OTHER: True}
+
+
+@pytest.mark.parametrize("flags, status", [([False, False, True], "FAIL"), ([False, True, True], "SHORTFALL")])
+def test_the_criterion_names_bluez_when_bluez_alone_caused_the_status(flags, status):
+    v = ok(H.verdict_object(_said(flags), night="n", root="r"), status)
+    assert v["criterion"] == {
+        "name": "consecutive_unlisted_polls",
+        "threshold": 1,
+        "unit": "polls",
+        "direction": "lte",
+    }
+    if status == "FAIL":  # a single missed probe on another radio did not cause the FAIL
+        other = _rows([True, False, True], mac=OTHER, hci="hci1", pinned=False)
+        v = ok(H.verdict_object(_said(flags) + other, night="n", root="r"), "FAIL")
+        assert v["criterion"]["name"] == "consecutive_unlisted_polls"
+
+
+@pytest.mark.parametrize("flags, status", [([False, False, True], "FAIL"), ([False, True, True], "SHORTFALL")])
+def test_the_criterion_keeps_its_name_when_the_probe_caused_the_status_alone_or_with_bluez(flags, status):
+    both = [{**r, "responds": r["bluez_lists"]} for r in _said(flags)]
+    for rows in (_rows(flags), both):
+        v = ok(H.verdict_object(rows, night="n", root="r"), status)
+        assert v["criterion"]["name"] == "consecutive_unanswered_polls"
+    assert "not listed by BlueZ" in v["reason"], "the last night held both causes"
+    v = ok(H.verdict_object(_said([True, True]), night="n", root="r"), "PASS")
+    assert v["criterion"]["name"] == "consecutive_unanswered_polls"

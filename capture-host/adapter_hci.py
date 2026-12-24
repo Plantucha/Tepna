@@ -58,6 +58,9 @@ import verdict as VD
 
 GATE = "adapter-hci"
 CRITERION = {"name": "consecutive_unanswered_polls", "threshold": 1, "unit": "polls", "direction": "lte"}
+# The same limit for the second witness. It is named only when BlueZ alone caused the status, so a verdict never
+# cites a run that its own result does not hold, and the series of the name above stays whole (Tern #24270).
+UNLISTED_CRITERION = {**CRITERION, "name": "consecutive_unlisted_polls"}
 FILE_NAME = "ADAPTERHCI.csv"
 VERDICT_NAME = "ADAPTERHCI-VERDICT.json"
 HEADER = "probed_ms;hci;mac;pinned;up;responds;probe_ms;bluez_lists"
@@ -404,7 +407,7 @@ def verdict_object(
             gate=GATE,
             status="FAIL",
             population=pop,
-            criterion=CRITERION,
+            criterion=CRITERION if dead else UNLISTED_CRITERION,
             result=result,
             evidence=ev,
             tool=TOOL,
@@ -428,7 +431,7 @@ def verdict_object(
             gate=GATE,
             status="SHORTFALL",
             population=pop,
-            criterion=CRITERION,
+            criterion=CRITERION if missed else UNLISTED_CRITERION,
             result=result,
             evidence=ev,
             tool=TOOL,
