@@ -11,6 +11,9 @@
 # same discipline as guard-format.test.sh.
 # ═══════════════════════════════════════════════════════════════════════════════
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 H="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/guard-trailer.sh"
 # ⚠ THE WRITER-FATE PAYLOAD IS SIZED FROM THE KERNEL, NOT FROM A ROUND NUMBER. `--probe-bytes` returns
 # four times this box's `fs.pipe-max-size` with a 4 MiB floor, and nothing past that ceiling can be

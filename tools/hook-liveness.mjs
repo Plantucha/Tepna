@@ -61,6 +61,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { makeVerdict } from './verdict-emit.mjs';
 
 const TOOL = 'tools/hook-liveness.mjs';
@@ -439,6 +440,8 @@ function plant() {
 }
 
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let pass = 0;
   let fail = 0;
   const ok = (name, cond, detail) => {

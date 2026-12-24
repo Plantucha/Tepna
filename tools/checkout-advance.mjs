@@ -61,6 +61,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..');
@@ -292,6 +293,8 @@ export function primaryCheckout(from = ROOT) {
 // ── selftest ─────────────────────────────────────────────────────────────────────────────────────
 
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let pass = 0;
   let fail = 0;
   const ok = (n, c, d = '') => {
