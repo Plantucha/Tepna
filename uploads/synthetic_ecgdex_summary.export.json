@@ -165,7 +165,8 @@
       "respRate": 13.2,
       "respRateEpochStats": null,
       "method": "Lomb–Scargle",
-      "respRateNote": "respRate = whole-night scalar; respRateEpochStats = per-5-min EDR spread (min/max/median/sd) for resp-rate-instability screening (CPAPDex)"
+      "respRateMethod": "RSA (HF-peak of RR spectrum)",
+      "respRateNote": "respRate = whole-night scalar; respRateEpochStats = per-5-min RSA (HF-peak) spread (min/max/median/sd) for resp-rate-instability screening (CPAPDex)"
     },
     "nonlinear": {
       "dfaAlpha1": 0.178,
