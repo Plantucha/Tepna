@@ -938,13 +938,13 @@ body.light .topbar::after{ opacity:.25; }
       <div class="chart-card" data-cat="freq" data-tier="secondary">
         <span class="tier-pill">Advanced</span>
         <h4>LF/HF Ratio</h4>
-        <p>Sympathovagal balance. Optimal 0.5–2.0 (morning rest)</p>
+        <p>Sympathovagal balance. Optimal 0.4–2.5 (morning rest)</p>
         <canvas id="ch_ov_lfhf"></canvas>
       </div>
       <div class="chart-card" data-cat="stress" data-tier="secondary">
         <span class="tier-pill">Advanced</span>
         <h4>Baevsky Stress Index</h4>
-        <p>AMo50² / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150</p>
+        <p>AMo50 / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150</p>
         <canvas id="ch_ov_si"></canvas>
       </div>
       <div class="chart-card" data-cat="hrv" data-tier="secondary">
@@ -980,7 +980,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card" data-cat="stress">
         <h4>Baevsky Stress Index (SI)</h4>
-        <p>AMo50² / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150, stress &gt;200</p>
+        <p>AMo50 / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150, stress ≥250</p>
         <canvas id="ch_si"></canvas>
       </div>
       <div class="chart-card" data-cat="hrv">
@@ -1016,7 +1016,7 @@ body.light .topbar::after{ opacity:.25; }
     <div class="chart-grid">
       <div class="chart-card" data-cat="freq">
         <h4>LF/HF Ratio</h4>
-        <p>SNS/PSNS balance. Optimal 0.5–2.0 (morning rest)</p>
+        <p>SNS/PSNS balance. Optimal 0.4–2.5 (morning rest)</p>
         <canvas id="ch_lfhf"></canvas>
       </div>
       <div class="chart-card">
@@ -1072,7 +1072,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card" data-cat="hrv">
         <h4>Vagal Efficiency Index = rMSSD / HR</h4>
-        <p>HR-corrected parasympathetic output. Optimal &gt;0.5</p>
+        <p>HR-corrected parasympathetic output. Optimal &gt;0.45</p>
         <canvas id="ch_vei"></canvas>
       </div>
       <div class="chart-card">
@@ -1088,12 +1088,12 @@ body.light .topbar::after{ opacity:.25; }
     <div class="chart-grid">
       <div class="chart-card">
         <h4>Autonomic Recovery Index (rMSSD ratio)</h4>
-        <p>Today ÷ mean of the 7 days before. &gt;1.05 = better than baseline</p>
+        <p>Each day ÷ mean of the 7 days before. &gt;1 = above baseline</p>
         <canvas id="ch_ari"></canvas>
       </div>
       <div class="chart-card" data-cat="hrv">
         <h4>7-day SDNN Z-Score</h4>
-        <p>Deviation from personal rolling baseline (±1SD flags)</p>
+        <p>Deviation from personal rolling baseline, in SD</p>
         <canvas id="ch_sdnn_z"></canvas>
       </div>
       <div class="chart-card">
@@ -1144,7 +1144,7 @@ body.light .topbar::after{ opacity:.25; }
     <div class="chart-grid">
       <div class="chart-card" data-cat="fitness">
         <h4>Baevsky Adaptation Potential</h4>
-        <p>0.011×HR + 0.014×age <strong>(HR+Age component only)</strong> — full formula needs SBP/DBP. Trend direction valid; absolute threshold not applicable without BP input.</p>
+        <p>0.011×HR + 0.014×SBP + 0.008×DBP + 0.014×age + 0.009×weight − 0.009×height − 0.27. Good at 2.1 and below, and red above 3.2 (Konstantinova 2019, doi:10.25789/YMJ.2019.65.07). No value is shown until you enter each profile term.</p>
         <canvas id="ch_bap"></canvas>
       </div>
       <div class="chart-card">
@@ -1218,7 +1218,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>SD1/SD2 Ratio</h4>
-        <p>0.25–0.35 = typical resting; &lt;0.25 = LF/sympathetic dominance; &gt;0.5 = vagal dominant</p>
+        <p>0.2–0.5 = typical resting; &lt;0.2 = LF/sympathetic dominance; &gt;0.5 = vagal dominant</p>
         <canvas id="ch_sd1sd2_ratio"></canvas>
       </div>
       <div class="chart-card">
@@ -1244,7 +1244,7 @@ body.light .topbar::after{ opacity:.25; }
       <!-- Autonomic Age Estimate chart-card REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴). -->
       <div class="chart-card">
         <h4>VLF/HF Ratio & Spectral Asymmetry</h4>
-        <p>VLF/HF &gt;3 = slow regulatory dominance · SAI: −1=vagal, +1=sympathetic</p>
+        <p>VLF/HF ≥3 = slow regulatory dominance · SAI: −1=vagal, +1=sympathetic</p>
         <canvas id="ch_vlf_hf_sai"></canvas>
       </div>
       <div class="chart-card">
@@ -1315,7 +1315,7 @@ body.light .topbar::after{ opacity:.25; }
       <strong style="color:var(--blue)">Method:</strong> Uth-Sørensen (2004) — 15.3 × (HRmax/HRrest), HRmax = Tanaka formula (208 − 0.7×age), altitude-corrected above 1500 m.
       <strong style="color:var(--cyan)">HRV-adjusted</strong> = base × rMSSD ln-modifier (±8% band). Enter your VO₂max ground truth in the User Profile to anchor the delta chart.
       <strong style="color:var(--yellow)">Accuracy: ±4–5 ml/kg/min SEE</strong> — use for trend direction, not exact value.
-      Categories follow ACSM age- and sex-adjusted norms.
+      Categories follow ACSM age- and sex-adjusted norms, so a category needs your age and your sex in the profile.
     </div>
     <div class="chart-grid">
       <div class="chart-card">
@@ -1325,7 +1325,7 @@ body.light .topbar::after{ opacity:.25; }
       </div>
       <div class="chart-card">
         <h4>VO₂max Delta from Ground Truth</h4>
-        <p>Daily deviation from profile VO₂max. ⚠ If GT was auto-inferred (not from a real test), this chart shows daily HR+rMSSD variation vs your median — not deviation from a true VO₂max measurement.</p>
+        <p>Daily deviation from the VO₂max test result that you enter in the profile. With no entry, this chart has no points.</p>
         <canvas id="ch_vo2_delta"></canvas>
       </div>
       <div class="chart-card">
@@ -1396,7 +1396,7 @@ body.light .topbar::after{ opacity:.25; }
   <!-- RAW TABLE TAB -->
   <div class="tab-content" id="tab-raw">
     <div class="section-title">📋 Full Derived Metrics Table</div>
-    <p>The table prints one row per night. <span id="tableCount" class="pattern-stat">—</span></p>
+    <p>The table prints one row per reading. <span id="tableCount" class="pattern-stat">—</span></p>
     <div class="table-wrap">
       <table id="derivedTable">
         <thead><tr id="tableHead"></tr></thead>

@@ -102,6 +102,13 @@ function showSynthChip(text) {
   el.textContent = text || '';
   el.classList.toggle('show', !!text);
 }
+// Adds the `Synthetic` column that the row parser reads to a generated CSV.
+function _hrvMarkSynthetic(csv) {
+  return String(csv)
+    .split('\n')
+    .map((line, i) => (line.trim() ? line.replace(/\r$/, '') + (i ? ',true' : ',Synthetic') : line))
+    .join('\n');
+}
 // HRV is multi-day by nature → render N nights for one patient as a Welltory CSV.
 function genSyntheticPatient() {
   if (!window.DexPatientGen || !window.SYNTH) {
@@ -109,7 +116,9 @@ function genSyntheticPatient() {
   }
   const r = DexPatientGen.fromControls('genScenario', 'genDays');
   if (!r) return;
-  document.getElementById('pasteArea').value = SYNTH.renderHRVAll(r.tls);
+  /* The mark is a COLUMN, on each row. The chip belongs to the page, and a real import after this one
+     joins the same table; the store and the exports then held generated rows that nothing named. */
+  document.getElementById('pasteArea').value = _hrvMarkSynthetic(SYNTH.renderHRVAll(r.tls));
   /* §∅ — THIS NODE PUBLISHED THE GENERATOR'S OUTPUT AS MEASURED. The six sibling nodes each say
      "synthetic" somewhere — a chip, a filename, or a schema field — and this one said nothing, so a
      generated patient entered the table through the same path a dropped Welltory export takes. The
@@ -225,7 +234,7 @@ function _hrvD(tMs) {
 function _hrvFmtGen(g) {
   if (!g) return '';
   try {
-    return String(g).replace('T', ' ').replace(/\..*$/, '').replace(/Z$/, ' UTC');
+    return String(g).replace('T', ' ').replace(/\.\d+/, '').replace(/Z$/, ' UTC');
   } catch {
     return String(g);
   }
@@ -359,6 +368,12 @@ function hrvReviewView(review) {
     ' bpm' +
     (meanRm != null ? ' \u00b7 ' + _hrvBadge('Mean rMSSD') + 'window mean rMSSD ' + meanRm + ' ms' : '') +
     '. Rendered from the export\u2019s stored per-measurement table \u2014 no re-analysis.</div>';
+  // Two readings of one day differ only in the clock, and a generated one says so.
+  var mWhen = function (m) {
+    var d = new Date(m.tMs);
+    var hm = m.tMs == null ? '' : ' ' + ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+    return _hrvD(m.tMs) + hm + (m.synthetic === true ? ' \u00b7 synthetic' : '');
+  };
   var kpis = [
     ['rMSSD (latest)', nv(last.rmssd), 'ms'],
     ['SDNN (latest)', nv(last.sdnn), 'ms'],
@@ -416,9 +431,7 @@ function hrvReviewView(review) {
       'pNN50</th></tr></thead><tbody>' +
       rowsDesc
         .map(function (m) {
-          return (
-            '<tr><td>' + _hrvD(m.tMs) + '</td><td>' + _hrvesc(nv(m.rmssd)) + '</td><td>' + _hrvesc(nv(m.sdnn)) + '</td><td>' + _hrvesc(nv(m.hr)) + '</td><td>' + _hrvesc(nv(m.pnn50)) + '</td></tr>'
-          );
+          return '<tr><td>' + mWhen(m) + '</td><td>' + _hrvesc(nv(m.rmssd)) + '</td><td>' + _hrvesc(nv(m.sdnn)) + '</td><td>' + _hrvesc(nv(m.hr)) + '</td><td>' + _hrvesc(nv(m.pnn50)) + '</td></tr>';
         })
         .join('') +
       '</tbody></table>' +
@@ -430,6 +443,13 @@ function hrvReviewView(review) {
      so an event this view could not place LED the timeline. The shared key rebuilds the stamp from
      `recording.startEpochMs`, rolling past midnight, and sorts an unplaceable event last. */
   var evs = DexClock.sortEventsByClock(review.events, rec.startEpochMs);
+  /* The date comes from the key that sorts. That key puts a `t`-only event in the first 24 hours of
+     the record, so in a longer record its day is not known, and the row shows no date. */
+  var oneDay = typeof rec.startEpochMs === 'number' && typeof rec.lastTMs === 'number' && rec.lastTMs - rec.startEpochMs < 86400000;
+  var evDay = function (e) {
+    var k = DexClock.eventSortKeyMs(e, rec.startEpochMs);
+    return _hrvD(k != null && (k === e.tMs || oneDay) ? k : null);
+  };
   if (evs.length) {
     h +=
       '<div class="hrvrv-tl">' +
@@ -438,7 +458,7 @@ function hrvReviewView(review) {
         .map(function (e) {
           return (
             '<div class="hrvrv-tlrow"><span class="tl-t">' +
-            _hrvesc(_hrvD(e.tMs) + ' ' + (e.t || '')) +
+            _hrvesc(evDay(e) + ' ' + (e.t || '')) +
             '</span><span>' +
             _hrvEvDisc(e) +
             _hrvesc(e.impulse || 'event') +
@@ -448,7 +468,8 @@ function hrvReviewView(review) {
           );
         })
         .join('') +
-      '</div>';
+      '</div>' +
+      (evs.length > 30 ? '<div class="hrvrv-none">+ ' + (evs.length - 30) + ' more event' + (evs.length === 31 ? '' : 's') + '</div>' : '');
   } else h += '<div class="hrvrv-none">No scored events in this export.</div>';
   h +=
     '<div class="hrvrv-disc">' +
@@ -584,12 +605,16 @@ function _hrvViewRowsOrRefuse(what) {
 }
 
 /* ===== EXPORT CSV ===== */
+// The clock time of a row, from the same floating stamp as its date. A row with no stamp has none.
+function _hrvRowTime(r) {
+  return r._date instanceof Date && isFinite(r._date.getTime()) ? r._date.toISOString().slice(11, 19) : null;
+}
 function exportCSV() {
   if (_hrvExportRefusedInReview('the CSV export')) return;
   const rows = _hrvViewRowsOrRefuse('the CSV export');
   if (!rows) return;
   const keys = TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.key);
-  const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.label)]];
+  const out = [['Date', ...TABLE_COLS.filter((c) => c.key !== '_date').map((c) => c.label), 'Time', 'Synthetic']];
   rows.forEach((r) => {
     const date = r._date instanceof Date ? r._date.toISOString().split('T')[0] : '';
     // keep 4-dp precision for finite numbers; missing→blank, real 0→"0" (csvCell)
@@ -597,7 +622,8 @@ function exportCSV() {
       const v = r[k];
       return typeof v === 'number' && isFinite(v) ? +v.toFixed(4) : v;
     });
-    out.push([date, ...vals]);
+    // Two readings of one day need the time. A row with no mark leaves the last cell blank: not known.
+    out.push([date, ...vals, _hrvRowTime(r) || '', r._synthetic === true ? 'true' : '']);
   });
   // Span-aware filename (EXPORT-HYGIENE §2.4): CSV/JSONL export the dashboard WINDOW view, so the name
   // carries first-night + Nd span, not a single misleading export-click HHMM (EXPORT-HYGIENE-FOLLOWUPS §1).
@@ -636,6 +662,8 @@ function exportJSONL() {
       var v = r[k];
       o[k] = v === undefined || (typeof v === 'number' && isNaN(v)) ? null : v;
     });
+    o.time = _hrvRowTime(r);
+    o.synthetic = r._synthetic === true ? true : null;
     return o;
   });
   // per-measurement ARRAY (multi-day window) → 'series'; span-aware name like the CSV view.
@@ -714,6 +742,9 @@ function exportGanglior() {
 // Clear all accumulated data + wipe the saved history mirror, then return to upload
 function clearAll() {
   if (!confirm('Clear all accumulated measurements and wipe the saved history from this browser? This cannot be undone.')) return;
+  // Review mode ends FIRST: it gives the export bar back as it was, and the lines below then hide it.
+  _hrvLeaveReviewMode();
+  showSynthChip('');
   allRows = [];
   try {
     localStorage.removeItem(typeof HRV_STORE_KEY !== 'undefined' ? HRV_STORE_KEY : 'hrvdex_rows_v1');
@@ -734,7 +765,6 @@ function clearAll() {
   // A12: empty the surfaces a hidden `mainUI` does not cover — the review card, the hero, the KPI
   // strip, the alerts, the table and every live chart.
   if (typeof hrvClearReviewCard === 'function') hrvClearReviewCard(document.getElementById('hrvReviewCard'));
-  _hrvLeaveReviewMode(); // A1/A2 — the print chain and the export bar belong to the card, so they go with it
   if (typeof hrvClearSurfaces === 'function') hrvClearSurfaces();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

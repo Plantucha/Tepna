@@ -795,7 +795,7 @@
       );
       T.ok('A3 · the dropped-file path leaves review mode before it ingests', /_hrvLeaveReviewMode\(\);\s*\n\s*if \(looksJSON && typeof ingestGangliorJSON/.test(src));
       T.ok('A3 · the pasted path leaves it too', /_hrvLeaveReviewMode\(\); \/\/ A3/.test(src));
-      T.ok('A3 · Clear leaves it as well', /_hrvLeaveReviewMode\(\); \/\/ A1\/A2/.test(src));
+      T.ok('A3 · Clear leaves it as well', /_hrvLeaveReviewMode\(\);/.test(slice('clearAll')));
     });
 
     /* ── RC-1 · THE PULSEDEX AND GLUCODEX REVIEW-CARD PRINT RULES (residue
@@ -2075,6 +2075,11 @@
       var cv = run([at(1, 8, { _meanRR: 880 }), at(2, 8, { _meanRR: 0.88 }), at(3, 8, { _sdnn: 0 })]);
       T.approx('Mean RR in ms: CV 5.68 %', cv[0].d_cv_calc, 5.6818, 1e-3);
       T.approx('Mean RR in seconds gives the same CV', cv[1].d_cv_calc, 5.6818, 1e-3);
+      var cvu = run([at(1, 8, { _sdnn: 0.3, _meanRR: 900 }), at(2, 8, { _sdnn: 0.045, _meanRR: 0.9 }), at(3, 8, { _sdnn: 45, _meanRR: 900 }), at(4, 8, { _sdnn: 0.4, _rmssd: 0.6, _meanRR: 880 })]);
+      T.ok('🔴 an SDNN of 0.3 beside a mean RR of 900 has no settled unit, so it gives no CV', Number.isNaN(cvu[0].d_cv_calc), String(cvu[0].d_cv_calc));
+      T.approx('CONTROL · SDNN 0.045 beside 0.9 keeps its CV', cvu[1].d_cv_calc, 5, 1e-9);
+      T.approx('CONTROL · SDNN 45 beside 900 keeps its CV', cvu[2].d_cv_calc, 5, 1e-9);
+      T.eq('only the row in doubt carries the reason', cvu.map((r) => r._cvUnitDoubt).join(), 'true,false,false,true');
       T.ok('an SDNN of 0 is absent, so it gives no CV', Number.isNaN(cv[2].d_cv_calc), String(cv[2].d_cv_calc));
 
       // #18899 · calendar span
@@ -2118,6 +2123,82 @@
         var hl = env.HRVCross.crossNightBlock(three).headline.join(' | ');
         T.ok('the headline names the unit of the block', /vs your 9-recording baseline/.test(hl) && !/night/.test(hl), hl);
       } else T.skip('the envelope legs', 'HRVCross or CrossNightEnvelope is not loaded in this lane');
+    });
+
+    /* Tern #23085, section 4. Each expected number is worked by hand from the rows below. */
+    group('HRVDex cross block — one record class, readings at rest, no generated rows', 'hrvdex-cross · row selection', function (T) {
+      var X = env.HRVCross;
+      if (!(X && env.CrossNightEnvelope && env.HRVDex && env.HRVDex._bare)) {
+        T.skip('the cross block', 'HRVCross, HRVDex or CrossNightEnvelope is not loaded in this lane');
+        return;
+      }
+      var D0 = Date.UTC(2026, 5, 1);
+      var row = function (day, hour, hr, sdnn, more) {
+        var t = D0 + day * 86400000 + hour * 3600000;
+        return Object.assign({ _tMs: t, _date: new Date(t), _hr: hr, _sdnn: sdnn, _rmssd: 40 }, more || {});
+      };
+      var many = function (n, from, hour, hr, sdnn, more) {
+        var out = [];
+        for (var i = 0; i < n; i++) out.push(row(from + i, hour, hr, sdnn, more));
+        return out;
+      };
+      var spot = { _spanMin: 5 },
+        night = { _spanMin: 480 };
+      var facts = function (b, id) {
+        var m = b.metrics[id];
+        return JSON.stringify([m.n, m.central.mean, m.droppedItems.n, m.droppedItems.byReason]);
+      };
+
+      /* Rule 1 · one record class. */
+      var b1 = X.crossNightBlock(many(8, 0, 7, 60, 50, spot).concat(many(7, 8, 22, 55, 120, night)));
+      T.eq('🔴 1 · eight 5-minute rows and seven nights trend the eight, at SDNN 50', facts(b1, 'sdnn'), '[8,50,7,{"other-record-class":7}]');
+      T.eq('🔴 1 · the change is 0, where the mixed series rose by 70', b1.metrics.sdnn.change.deltaFirstHalfToSecond, 0);
+      T.eq(
+        '1 · the block names the class and counts both',
+        JSON.stringify(b1.rowSelection),
+        '{"rowClass":"spot","rowsGiven":15,"rowsTrended":8,"allNightRows":7,"spotRows":8,"generatedExcluded":0,"generated":false}'
+      );
+      var b2 = X.crossNightBlock(many(7, 0, 7, 60, 50, spot).concat(many(7, 7, 22, 55, 120, night)));
+      T.eq('1 · on a tie the all-night class stands', facts(b2, 'sdnn') + b2.rowSelection.rowClass, '[7,120,7,{"other-record-class":7}]all-night');
+      var b3 = X.crossNightBlock(many(2, 0, 22, 55, 120, night).concat(many(1, 2, 7, 60, 50, spot)));
+      T.eq('1 · two rows of a class give no trend, and the other class does not fill it', JSON.stringify([b3.metrics.sdnn.n, b3.metrics.sdnn.trend.mannKendall.tau]), '[2,null]');
+      T.eq('1 · the block validates', env.CrossNightEnvelope.validate(b1).errors.length, 0);
+
+      /* Rule 2 · a resting heart rate needs a reading at rest. The rule is for that metric only. */
+      var b4 = X.crossNightBlock(many(7, 0, 7, 60, 50).concat(many(7, 7, 15, 80, 50)));
+      T.eq('🔴 2 · seven mornings at 60 and seven afternoons at 80 give a resting HR of 60', facts(b4, 'hrRest'), '[7,60,7,{"not-at-rest":7}]');
+      T.eq('2 · CONTROL: the SDNN keeps all fourteen rows', facts(b4, 'sdnn'), '[14,50,0,{}]');
+      var b5 = X.crossNightBlock(many(4, 0, 15, 95, 50));
+      T.eq('🔴 2 · four afternoons at 95 give no resting HR', facts(b5, 'hrRest'), '[0,null,4,{"not-at-rest":4}]');
+      T.eq('2 · CONTROL: nights that start at 22:00 are at rest', facts(X.crossNightBlock(many(4, 0, 22, 55, 120, night)), 'hrRest'), '[4,55,0,{}]');
+      T.eq(
+        '2 · a reading at 10:00 is not a morning reading, and one at 09:00 is',
+        [facts(X.crossNightBlock(many(2, 0, 10, 60, 50)), 'hrRest'), facts(X.crossNightBlock(many(2, 0, 9, 60, 50)), 'hrRest')].join(' '),
+        '[0,null,2,{"not-at-rest":2}] [2,60,0,{}]'
+      );
+      T.eq('2 · an absent heart rate is an absent value, not a row out of rest', facts(X.crossNightBlock(many(3, 0, 15, null, 50)), 'hrRest'), '[0,null,3,{"no-value":3}]');
+
+      /* Rule 3 · a generated row is not the wearer. */
+      var gen = { _synthetic: true };
+      var b6 = X.crossNightBlock(many(7, 0, 7, 60, 50).concat(many(9, 7, 7, 80, 50, gen)));
+      T.eq('🔴 3 · nine generated rows leave a list that has real rows', facts(b6, 'hrRest'), '[7,60,9,{"generated":9}]');
+      T.eq('3 · and the block counts them', b6.rowSelection.generatedExcluded + '/' + b6.rowSelection.generated, '9/false');
+      var b7 = X.crossNightBlock(many(7, 0, 7, 80, 50, gen));
+      T.eq('3 · a list of generated rows alone stays, and the block says so', facts(b7, 'hrRest') + b7.rowSelection.generated, '[7,80,0,{}]true');
+
+      /* The arm with no envelope takes the same rows. */
+      var src = env.sources && env.sources['hrvdex-cross.js'];
+      if (!src) T.skip('the arm with no envelope', 'the source is not in this lane');
+      else {
+        var realm = { HRVDex: env.HRVDex };
+        new Function('window', 'module', 'DexKernel', 'DexClock', src)(realm, undefined, env.DexKernel, env.DexClock);
+        var old = realm.HRVCross.crossNightBlock(many(8, 0, 15, 95, 50, spot).concat(many(7, 8, 22, 55, 120, night), many(3, 15, 7, 60, 50, gen)));
+        T.eq(
+          'the arm with no envelope uses the three rules too',
+          JSON.stringify([old.metrics.sdnn.n, old.metrics.sdnn.mean, old.metrics.sdnn.droppedItems.byReason, old.metrics.hrRest.droppedItems.byReason]),
+          '[8,50,{"other-record-class":7,"generated":3},{"not-at-rest":8,"other-record-class":7,"generated":3}]'
+        );
+      }
     });
 
     /* HS-1 — Tern batch 139 F1 and F2, the HRVDex summary reader. F1: the day-to-day delta took its
@@ -2272,7 +2353,7 @@
           T.eq('∅ a row with no date prints no date', env.HrvRowDay({ _date: null }), 'no date');
           T.ok(
             "the HRV Score tile prints the drawn row's day",
-            /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\),\s*color: kgrade\(r\._hrv/.test(rsrcHs),
+            /sub: hrvRowDay\(r\) \+ \(r\._hrv != null \? ' · ' \+ HRV_SCORE_SOURCE : ''\),\s*color: hrvTone\('_hrv', r\._hrv\)/.test(rsrcHs),
             'the tile still prints a constant'
           );
           T.ok("no tile prints a constant 'Today' (ANTI-VACUITY)", !/sub: 'Today'/.test(rsrcHs), "a constant 'Today' survives");
@@ -69429,7 +69510,8 @@
       // THE CENSUS · every ladder either routes through kgrade or carries its own absence arm.
       // A tile whose colour is the constant 'neutral' gives no grade, so it has no ladder to guard.
       var unguarded = ladders.filter(function (l) {
-        return l.indexOf('kgrade(') === -1 && !/==\s*null/.test(l) && !/^color: 'neutral',/.test(l);
+        // `hrvTone` grades from the band table and answers 'neutral' for an absence (board #19107).
+        return !/(kgrade|hrvTone)\(/.test(l) && !/^color: 'neutral',/.test(l);
       });
       T.eq('NO tile ladder grades a value with no absence arm', String(unguarded.length), '0');
       if (unguarded.length) {
@@ -69495,8 +69577,11 @@
          lifted column closures need that declaration lexically or the call throws a ReferenceError. */
       var ladderSrc = /\nconst OTR_CAUTION = [\s\S]*?\nconst otrRank = [^\n]*\n/.exec(rnd);
       T.ok('ANTI-VACUITY · the OTR ladder declarations are visible', !!ladderSrc, 'otrRank block located');
-      if (!ladderSrc) return;
-      var cols = new Function(ladderSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
+      // The other columns grade from the one band table (board #19107), which the closures need too.
+      var bandSrc = /\nconst HRV_BANDS = [\s\S]*?\nconst hrvPill = [^\n]*\n/.exec(rnd);
+      T.ok('ANTI-VACUITY · the band table is visible', !!bandSrc, 'HRV_BANDS block located');
+      if (!ladderSrc || !bandSrc) return;
+      var cols = new Function(bandSrc[0] + ladderSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
       var expr = pillSite[0]
         .trim()
         .replace(/^const cls = /, '')
@@ -69723,16 +69808,12 @@
       T.ok('a null Recovery index no longer PASSES the strong-recovery gate', !/ari\s*==\s*null\s*\|\|\s*ari\s*>=\s*1/.test(rnd), 'the permissive `(ari == null || ari >= 1)` is still present');
       /* …and the replacement demands the measurement positively, rather than merely dropping the
          null-check (which would let an absent ari throw or coerce). */
-      T.ok('…it requires a MEASURED index instead', /ari\s*!=\s*null\s*&&\s*ari\s*>=\s*1/.test(rnd), 'expected `ari != null && ari >= 1`');
+      T.ok('…it requires a MEASURED index in the green band instead', /hrvGrade\(\s*'d_ari',\s*ari\s*\)\s*===\s*'good'/.test(rnd), 'expected the band table to grade the index');
       /* The fall-through must still exist, or the fix trades a false green for a missing note. */
       /* Shrike A1 (2026-12-02) hoisted the whole note ladder out of `renderHero` into `hrvHeroNote`,
          so the fall-through now RETURNS the balanced note instead of assigning it. The contract this
          leg guards is unchanged: an absent index must still reach a note. Both shapes pass. */
-      T.ok(
-        'an absent index falls through to the measured `score >= 45` note',
-        /score\s*>=\s*45\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd),
-        'the balanced-state fall-through is gone'
-      );
+      T.ok('an absent index falls through to the note of the good band', /band === 'good'\)\s*(note\s*=|return)\s*'Balanced autonomic state/.test(rnd), 'the balanced-state fall-through is gone');
       /* And the DSP guard this rests on must stay — if `d_ari` stopped being NaN on an absent row,
          the render change would be guarding a state that no longer occurs, and Finding 5's red would
          be back. Gated here because the two halves are only correct together. */
@@ -69930,7 +70011,13 @@
       var rgba = function (c, a) {
         return c + ':' + a;
       };
-      var debtColor = new Function('rgba', m[0] + '; return debtColor;')(rgba);
+      // The helper paints from the band table (board #19107), so the lift carries the table block.
+      var bandFrom = rnd.indexOf('\nconst HRV_BANDS = {');
+      var bandTo = rnd.indexOf('\n// The rMSSD class of the hero subscore');
+      var fillFn = /\nconst HRV_ABSENT_FILL = [^\n]*\nfunction hrvFillFor[\s\S]*?\n\}/.exec(rnd);
+      T.ok('ANTI-VACUITY · the band table and the fill helper are visible', bandFrom > 0 && bandTo > bandFrom && !!fillFn);
+      if (!(bandFrom > 0 && bandTo > bandFrom && fillFn)) return;
+      var debtColor = new Function('rgba', rnd.slice(bandFrom, bandTo) + fillFn[0] + m[0] + '; return debtColor;')(rgba);
       T.eq('a real debt of 0 is green', debtColor(0, 1), 'green:1');
       T.eq('a debt of 7 is red', debtColor(7, 1), 'red:1');
       T.eq('a null debt takes no colour', debtColor(null, 1), 'rgba(0,0,0,0)');
@@ -70281,7 +70368,7 @@
             'a graded column reads bare, or a badge sits under another label'
           );
         }
-        var body = hApp.match(/'<tr><td>' \+ _hrvD\(m\.tMs\)[\s\S]{0,400}?<\/tr>'/);
+        var body = hApp.match(/'<tr><td>' \+\s*mWhen\(m\)[\s\S]{0,400}?<\/tr>'/);
         T.ok('4 · the review table body row is extractable', !!body, 'the body anchor stopped matching');
         if (body) T.eq('4 · and no disc is repeated per cell', (body[0].match(/_hrvBadge\(|evBadge\(/g) || []).length, 0);
 
@@ -72448,7 +72535,7 @@
       var oldPulse = RMSSD / (SDNN * PNN50);
       T.ok('§PNS-eff · control · the old raw-percent form was 100× off (proves the fix is real)', Math.abs(hrvVal / oldPulse - 100) < 0.5, 'ratio=' + (hrvVal / oldPulse).toFixed(2));
       // render grade bands must match: HRVDex d_pns_eff green<4/yellow<7 ⇔ PulseDex PNS-Effic ok<4/warn<7
-      var hBand = hRnd.match(/key:\s*'d_pns_eff'[\s\S]*?v\s*<\s*(\d+)\s*\?\s*'green'\s*:\s*v\s*<\s*(\d+)\s*\?\s*'yellow'/);
+      var hBand = hRnd.match(/d_pns_eff: \{ dir: 'down', dp: \d, good: (\d+), warn: (\d+) \}/);
       var pBand = pRnd.match(/r\.pnse\s*<\s*(\d+)\s*\?\s*'ok'\s*:\s*r\.pnse\s*<\s*(\d+)\s*\?\s*'warn'/);
       T.ok('HRVDex render band for d_pns_eff extractable', !!hBand, hBand ? hBand[0] : 'no match');
       T.ok('PulseDex render band for PNS Effic extractable (recalibrated to lower-is-better)', !!pBand, pBand ? pBand[0] : 'no match');
@@ -91123,12 +91210,15 @@
       var alert = /\n  if \(([^\n]+)\)\n    alerts\.push\(\{\n[^\n]*\n[^\n]*\n[^\n]*SDNN Z-score/.exec(rnd);
       var fill = /label: 'SDNN Z-score',\n[^\n]*\n[^\n]*\n\s*backgroundColor: ([^\n]+),\n/.exec(rnd);
       var col = /\n  (\{ key: 'd_sdnn_z', [^\n]+\})[,\n]/.exec(rnd);
+      // The band table and its readers, which the tile, the chart and the table call by name.
+      var bandSrc = /\nconst HRV_BANDS = [\s\S]*?\nconst hrvGradeFill = [^\n]*\n/.exec(rnd);
       var rawSite = /\n\s*const raw = ([^\n]+);\n/.exec(rnd);
-      T.ok('ANTI-VACUITY · the function and the four places are visible', !!(fnSrc && tile && alert && fill && col && rawSite), [fnSrc, tile, alert, fill, col, rawSite].map(Boolean).join());
-      if (!(fnSrc && tile && alert && fill && col && rawSite)) return;
-      var kgrade = function (v, pick) {
-        return Number.isFinite(v) ? pick(v) : 'neutral';
-      };
+      T.ok(
+        'ANTI-VACUITY · the function and the four places are visible',
+        !!(fnSrc && tile && alert && fill && col && rawSite && bandSrc),
+        [fnSrc, tile, alert, fill, col, rawSite, bandSrc].map(Boolean).join()
+      );
+      if (!(fnSrc && tile && alert && fill && col && rawSite && bandSrc)) return;
       var hrvFillFor = function (v, pick) {
         return Number.isFinite(v) ? pick(v) : 'absent';
       };
@@ -91139,15 +91229,15 @@
         return v.toFixed(2);
       };
       var graded = new Function(fnSrc[0] + ' return hrvSdnnZGraded;')();
-      var tileColor = new Function('hrvSdnnZGraded', 'kgrade', 'r', 'return (' + tile[1] + ');');
-      var alertOn = new Function('hrvSdnnZGraded', 'r', 'return (' + alert[1] + ');');
-      var fillOf = new Function('hrvSdnnZGraded', 'hrvFillFor', 'rgba', 'rows', 'return (' + fill[1] + ');');
-      var column = new Function('hrvSdnnZGraded', 'fmt2', 'return (' + col[1] + ');')(graded, fmt2);
+      var tileColor = new Function('hrvSdnnZGraded', 'r', bandSrc[0] + ' return (' + tile[1] + ');');
+      var alertOn = new Function('hrvSdnnZGraded', 'r', bandSrc[0] + ' return (' + alert[1] + ');');
+      var fillOf = new Function('hrvSdnnZGraded', 'hrvFillFor', 'rgba', 'rows', bandSrc[0] + ' return (' + fill[1] + ');');
+      var column = new Function('hrvSdnnZGraded', 'fmt2', bandSrc[0] + ' return (' + col[1] + ');')(graded, fmt2);
       var rawOf = new Function('c', 'r', 'shown', 'return (' + rawSite[1] + ');');
       var at = function (n, z) {
         var r = { d_sdnn_z: z, d_sdnn7_n: n };
         var raw = rawOf(column, r, z);
-        return [tileColor(graded, kgrade, r), alertOn(graded, r), fillOf(graded, hrvFillFor, rgba, [r])[0], Number.isFinite(raw) ? column.color(raw) : 'none'].join(' ');
+        return [tileColor(graded, r), alertOn(graded, r), fillOf(graded, hrvFillFor, rgba, [r])[0], Number.isFinite(raw) ? column.color(raw) : 'none'].join(' ');
       };
       T.eq('4 days, z −2: tile, alert, chart and table have no grade', at(4, -2), 'neutral false absent none');
       T.eq('5 days, z −2: each of the four grades it', at(5, -2), 'bad true red red');
@@ -91885,6 +91975,197 @@
       T.eq('the DFA proxy is heuristic, because no formula is published', reg && reg.evidence, 'heuristic');
     });
 
+    group(
+      'HRVDex app — a generated row keeps its mark, and five smaller surfaces (Tern #22957)',
+      'hrvdex-app · hrvdex-dsp · hrvdex-render · synthetic · export · review-mode · known-answer',
+      function (T) {
+        var app = (env.sources || {})['hrvdex-app.js'] || '';
+        var ren = (env.sources || {})['hrvdex-render.js'] || '';
+        var B = env.HRVDex && env.HRVDex._bare;
+        if (app.length < 1000 || ren.length < 1000) {
+          T.skip('hrvdex-app.js and hrvdex-render.js readable', 'env.sources entry missing in this lane');
+          return;
+        }
+        if (!B || typeof B._hrvParseSummaryRows !== 'function') {
+          T.ok('the _bare surface carries the row parser', false, 'absent');
+          return;
+        }
+        function slice(src, name) {
+          var i = src.indexOf('\nfunction ' + name + '(');
+          var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+          T.ok('the slice marker is present · ' + name, i >= 0 && j > i);
+          return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
+        }
+        var HEAD = 'Date,Time,Measurement HR,Mean RR,SDNN,rMSSD,pNN50';
+        var CSV = HEAD + '\n2026-12-01,07:05:09,60,1000,50,42,20\n2026-12-01,21:30:00,64,937,44,35,14\n';
+
+        /* 1 · the mark, from the generator's text to every surface. */
+        var mark = new Function(slice(app, '_hrvMarkSynthetic') + 'return _hrvMarkSynthetic;')();
+        var gen = B._hrvParseSummaryRows(mark(CSV));
+        var real = B._hrvParseSummaryRows(CSV);
+        T.eq('1 · both generated rows parse', gen.length, 2);
+        T.ok('1 · each generated row carries the mark', gen[0]._synthetic === true && gen[1]._synthetic === true);
+        T.eq('1 · the column moves no measured value', gen[0]._rmssd + '/' + gen[1]._pnn50, real[0]._rmssd + '/' + real[1]._pnn50);
+        T.eq('1 · a CRLF text is marked too', B._hrvParseSummaryRows(mark(CSV.replace(/\n/g, '\r\n')))[1]._synthetic, true);
+        T.eq('1 · ∅ a file with no such column is not known, never false', real[0]._synthetic, null);
+        T.ok('1 · the generator button marks its text', /value = _hrvMarkSynthetic\(SYNTH\.renderHRVAll\(r\.tls\)\)/.test(app));
+        var trip = function (r) {
+          return B._rowFromSeed(JSON.parse(JSON.stringify(B._seedFromRow(r))));
+        };
+        T.eq('1 · the mark survives the browser store', trip(gen[0])._synthetic, true);
+        T.eq('1 · a real row stays not known through the store', trip(real[0])._synthetic, null);
+        var old = JSON.parse(JSON.stringify(B._seedFromRow(real[0])));
+        delete old._synthetic;
+        T.eq('1 · ∅ a row stored before the mark is not known', B._rowFromSeed(old)._synthetic, null);
+        var mixed = [gen[0], real[1]];
+        var ms = B.hrvBuildNodeExport(mixed, {}).measurements;
+        T.eq('1 · the bus names the generated measurement', ms[0].synthetic, true);
+        T.ok('1 · and adds no key to the other', !('synthetic' in ms[1]));
+        var el = {};
+        new Function('document', 'TABLE_COLS', 'evBadge', 'HRV_TABLE_CAP', 'hrvTableCountText', 'pillClass', slice(ren, 'renderTable') + 'return renderTable;')(
+          {
+            getElementById: function (id) {
+              return (el[id] = el[id] || {});
+            }
+          },
+          [
+            {
+              key: '_date',
+              label: 'Date',
+              fmt: function (d) {
+                return d.toISOString().slice(0, 10);
+              }
+            },
+            { key: '_rmssd', label: 'rMSSD' }
+          ],
+          function () {
+            return '';
+          },
+          60,
+          String,
+          String
+        )(mixed);
+        T.eq('1 · the table names the generated row and no other', el.tableBody.innerHTML, '<tr><td>2026-12-01</td><td>35</td></tr><tr><td>2026-12-01 · synthetic</td><td>42</td></tr>');
+
+        /* 1 and 6 · the two view exports. */
+        // The parser runs in another realm in the Node lane, and `instanceof Date` is false across realms.
+        var here = mixed.map(function (r) {
+          return Object.assign({}, r, { _date: new Date(r._tMs) });
+        });
+        function runExport(name) {
+          var got = null;
+          new Function(
+            'rows',
+            'got',
+            'var _hrvExportRefusedInReview = function () { return false; }, _hrvViewRowsOrRefuse = function () { return rows; };' +
+              'var TABLE_COLS = [{ key: "_date", label: "Date" }, { key: "_rmssd", label: "rMSSD" }];' +
+              'var csvDoc = function (a) { return a; }, exportName = String, _calendarSpanDays = Number, _hrvClickAndRevoke = Number;' +
+              'var Blob = function (p) { got(p[0]); }, URL = { createObjectURL: String }, document = { createElement: function () { return {}; } };' +
+              slice(app, '_hrvRowTime') +
+              slice(app, name) +
+              name +
+              '();'
+          )(here, function (v) {
+            got = v;
+          });
+          return got;
+        }
+        var csv = runExport('exportCSV');
+        T.eq('6 · the CSV puts the time and the mark last', csv[0].join(), 'Date,rMSSD,Time,Synthetic');
+        T.eq('6 · two readings of one day differ in time, and one is marked', csv[1].join() + ' | ' + csv[2].join(), '2026-12-01,42,07:05:09,true | 2026-12-01,35,21:30:00,');
+        var jl = JSON.parse(runExport('exportJSONL'));
+        T.eq('6 · the JSONL carries the time', jl[0].time + ' ' + jl[1].time, '07:05:09 21:30:00');
+        T.ok('1 · the JSONL carries the mark, and null for not known', jl[0].synthetic === true && jl[1].synthetic === null);
+        var again = B._hrvParseSummaryRows(HEAD + ',Synthetic\n2026-12-01,07:05:09,60,1000,50,42,20,\n');
+        T.eq('1 · ∅ a blank cell of that column is not known', again[0]._synthetic, null);
+
+        /* 3, 4, 5, 6 · the review card. */
+        var V = new Function(
+          'DexClock',
+          'window',
+          'evBadge',
+          ['_hrvesc', '_hrvD', '_hrvFmtGen', '_hrvBadge', '_hrvEvDisc', 'hrvReviewView'].map(slice.bind(null, app)).join('\n') + '\nreturn {v:hrvReviewView,g:_hrvFmtGen};'
+        )(env.DexClock, {}, undefined);
+        var t0 = Date.UTC(2026, 11, 1, 22, 0, 0);
+        function view(hours, events, meas) {
+          return V.v({ measurements: meas || [], recording: { startEpochMs: t0, firstTMs: t0, lastTMs: t0 + hours * 3600000, spanDays: 1 }, events: events });
+        }
+        function evs(n) {
+          var a = [];
+          for (var i = 0; i < n; i += 1) a.push({ tMs: t0 + i * 1000, t: '22:00:00', impulse: 'hrv_low', conf: 0.7 });
+          return a;
+        }
+        T.ok('3 · 35 events say that 5 more exist', view(1, evs(35)).indexOf('+ 5 more events<') > 0);
+        T.ok('3 · 31 events use the singular', view(1, evs(31)).indexOf('+ 1 more event<') > 0);
+        T.ok('3 · CONTROL · 30 events add no line', view(1, evs(30)).indexOf('more event') < 0);
+        var tOnly = [{ t: '01:15:00', impulse: 'hrv_low', conf: 0.7 }];
+        T.ok('4 · a clock-only event of a one-night record gets the date it sorts by', view(8, tOnly).indexOf('2026-12-02 01:15:00') > 0);
+        T.ok('4 · ∅ in a record of 24 hours or more its day is not known', view(24, tOnly).indexOf('\u2014 01:15:00') > 0);
+        T.ok('4 · an absolute stamp keeps its date in a long record', view(72, [{ tMs: t0 + 48 * 3600000, t: '22:00:00' }]).indexOf('2026-12-03 22:00:00') > 0);
+        T.ok('4 · ∅ a stamp of 0 is no stamp, and prints no 1970', view(72, [{ tMs: 0, t: '22:00:00' }]).indexOf('1970') < 0);
+        T.eq('5 · the milliseconds go and the zone stays', V.g('2026-12-02T08:00:00.123Z'), '2026-12-02 08:00:00 UTC');
+        T.eq('5 · an offset stays', V.g('2026-12-02T08:00:00.123+02:00'), '2026-12-02 08:00:00+02:00');
+        T.eq('5 · CONTROL · a stamp with no fraction is unchanged', V.g('2026-12-02T08:00:00Z'), '2026-12-02 08:00:00 UTC');
+        var two = view(
+          1,
+          [],
+          [
+            { tMs: t0, rmssd: 40, synthetic: true },
+            { tMs: t0 + 1800000, rmssd: 41 }
+          ]
+        );
+        T.ok('6 · two readings of one day show two times, and the mark', two.indexOf('<td>2026-12-01 22:00 · synthetic</td>') > 0 && two.indexOf('<td>2026-12-01 22:30</td>') > 0);
+        T.ok('6 · ∅ a measurement with no stamp shows no time', view(1, [], [{ tMs: null, rmssd: 40 }]).indexOf('<td>\u2014</td><td>40</td>') > 0);
+
+        /* 2 · Clear from review mode, run over the real leave function. */
+        var els = {};
+        ['exportBar', 'mainUI', 'synthChip'].forEach(function (id) {
+          els[id] = {
+            style: { display: id === 'exportBar' ? 'none' : '' },
+            textContent: 'Synthetic',
+            cls: {},
+            classList: {
+              add: function (c) {
+                els[id].cls[c] = true;
+              },
+              remove: function (c) {
+                delete els[id].cls[c];
+              },
+              toggle: function (c, on) {
+                if (on) els[id].cls[c] = true;
+                else delete els[id].cls[c];
+              }
+            }
+          };
+        });
+        var after = new Function(
+          'document',
+          'confirm',
+          'localStorage',
+          'window',
+          'var allRows = [1], _hrvReviewing = true, _hrvBarBeforeReview = { show: true, display: "flex" }, _hrvClearPrintChain = Number;' +
+            slice(app, 'showSynthChip') +
+            slice(app, '_hrvLeaveReviewMode') +
+            slice(app, 'clearAll') +
+            'clearAll(); return { n: allRows.length, reviewing: _hrvReviewing };'
+        )(
+          {
+            getElementById: function (id) {
+              return els[id] || null;
+            }
+          },
+          function () {
+            return true;
+          },
+          { removeItem: function () {} },
+          { scrollTo: function () {} }
+        );
+        T.ok('2 · Clear empties the store and leaves review mode', after.n === 0 && after.reviewing === false);
+        T.ok('2 · and the export bar stays hidden over no data', els.exportBar.style.display === 'none' && !els.exportBar.cls.show, els.exportBar.style.display);
+        T.eq('2 · and the chip names no generated patient', els.synthChip.textContent, '');
+      }
+    );
+
     group('HRVDex day span — every export of one ledger counts the same calendar days (board #19125)', 'hrvdex-dsp · hrvdex-app · export · known-answer', function (T) {
       var D = (env.HRVDex && env.HRVDex._bare) || env.HRVDex;
       if (!D || typeof D._calendarSpanDays !== 'function') {
@@ -92509,13 +92790,23 @@
       T.eq('with all five entered, every flag reports the wearer', [p2.ageKnown, p2.sbpKnown, p2.dbpKnown, p2.weightKnown, p2.heightKnown].join(','), 'true,true,true,true,true');
       var r2 = bapRow(62);
       T.eq('the AP is computed again, and it carries no reason', JSON.stringify(r2._bapReason), 'null');
-      T.approx(
-        'it equals the seven-term Baevsky regression over those inputs',
-        r2.d_bap,
-        0.011 * 62 + 0.014 * p2.age + 0.008 * p2.sbp + 0.014 * p2.dbp - 0.009 * p2.weight - 0.009 * p2.height - 0.27,
-        1e-12
-      );
-      T.eq('…and it is BYTE-FOR-BYTE the value this suite pinned before the origin gate existed', String(r2.d_bap), '0.6833000000000005');
+      /* By hand from Konstantinova 2019, doi:10.25789/YMJ.2019.65.07, page 25:
+         0.682 + 1.68 + 0.64 + 0.588 + 0.8082 - 1.5885 - 0.27 = 2.5397. The old 0.6833 came from a
+         formula with the two pressure terms swapped and a minus sign on the weight. */
+      T.approx('🔴 the AP is the published 2.5397, worked by hand', r2.d_bap, 2.5397, 1e-9);
+      var apWith = function (k, v) {
+        var old = getProfile()[k];
+        P.setManual(k, v);
+        var out = bapRow(62).d_bap;
+        P.setManual(k, old);
+        return out - r2.d_bap;
+      };
+      T.approx('10 mmHg more systolic adds 0.14', apWith('sbp', 130), 0.14, 1e-9);
+      T.approx('10 mmHg more diastolic adds 0.08', apWith('dbp', 90), 0.08, 1e-9);
+      T.approx('🔴 10 kg more weight adds 0.09, and does not lower the AP', apWith('weight', 99.8), 0.09, 1e-9);
+      T.approx('10 cm more height takes 0.09 away', apWith('height', 186.5), -0.09, 1e-9);
+      var bapPanel = env.HrvDerivedRows ? env.HrvDerivedRows(getProfile(), [62]).bapFull : 'HrvDerivedRows not wired';
+      T.eq('the profile panel gives the same AP as the column', bapPanel, '2.540');
 
       /* ── THE OTHER ABSENCE KEEPS ITS OWN NAME (§∅: never a borrowed reason) ────────────────── */
       /* Both shapes of an absent HR, and they must answer identically. `null` is what the ingest
@@ -92633,7 +92924,10 @@
       var r1 = vo2Row(62);
       T.ok('the estimate is computed again ⇒ Tanaka 173.7, so 15.3 × 173.7/62 = 42.86', near(r1.d_vo2_base, 42.8647), 'got ' + r1.d_vo2_base);
       T.eq('…and it carries no reason', JSON.stringify(r1._vo2Reason), 'null');
-      T.ok('the band is graded again, over an age the wearer gave us', r1.d_vo2_cat !== '—' && typeof r1.d_vo2_cat === 'string', 'got ' + JSON.stringify(r1.d_vo2_cat));
+      T.eq('an entered age with no entered sex gives no band, because the norms are per sex', r1.d_vo2_cat, '—');
+      P.setManual('sex', 'M');
+      r1 = vo2Row(62);
+      T.ok('the band is graded again, over an age and a sex the wearer gave us', r1.d_vo2_cat !== '—' && typeof r1.d_vo2_cat === 'string', 'got ' + JSON.stringify(r1.d_vo2_cat));
 
       /* ── THE LEG A SOURCE PIN CANNOT SEE ───────────────────────────────────────────────────────
          An accepted manual HRmax REPLACES Tanaka, so the estimate rests on nothing we substituted
@@ -92711,16 +93005,16 @@
         (dSrc.match(/_vo2Reason[^\n]*/) || ['no site'])[0]
       );
       T.ok(
-        'the band gate is the WIDER one, and tests the flag alone',
-        /d_vo2_cat\s*=\s*isNaN\(r\.d_vo2_hrv\)\s*\|\|\s*_vo2AgeSub\s*\?\s*'—'/.test(dSrc),
+        'the band gate is the WIDER one, and tests the two flags alone',
+        /d_vo2_cat\s*=\s*isNaN\(r\.d_vo2_hrv\)\s*\|\|\s*_vo2AgeSub\s*\|\|\s*_p\.sexKnown !== true\s*\?\s*'—'/.test(dSrc),
         (dSrc.match(/d_vo2_cat =[^\n]*/) || ['no site'])[0]
       );
       T.ok(
         "the panel's own VO2 rows still refuse on the same fact, so one app gives one answer",
-        /label: 'VO₂ category', value: _dv\.age \?/.test(pSrc),
+        /label: 'VO₂ category', value: _dv\.age && _dv\.sex \?/.test(pSrc),
         'hrvdex-profile.js no longer gates the VO₂ category row on _dv.age'
       );
-      T.ok('and the inference road still withholds a prefill that rests on the default age', /_vo2OnDefaultAge \? null : vo2Est/.test(pSrc), 'hrvdex-profile.js no longer guards the VO₂ prefill');
+      T.ok('and the inference road still withholds a prefill that rests on the default age', /vo2OnDefaultAge \? null : own\.vo2Est/.test(pSrc), 'hrvdex-profile.js no longer guards the VO₂ prefill');
 
       P._setStore(null); // the shared store is read by later groups — put the module's own back
     });
@@ -93925,6 +94219,20 @@
         near(normal.d_cvi, 0.5 * Math.log10(256 * 840.5 * (2 * 54 * 54 - 840.5)), 1e-9),
         'd_cvi = ' + normal.d_cvi
       );
+
+      // Two dispersions under 0.5 are in seconds only if the mean RR does not say ms.
+      var doubt = mk({ _rmssd: 0.3, _sdnn: 0.4, _meanRR: 880 });
+      T.ok('🔴 both dispersions under 0.5 beside a mean RR in ms give no CVI', Number.isNaN(doubt.d_cvi), 'd_cvi = ' + doubt.d_cvi);
+      T.eq('…and the flag says that the unit is not settled', doubt.d_cvi_flagged, true);
+      T.ok('…and the CSI stays, because a ratio has no unit', near(doubt.d_csi, Math.sqrt((2 * 0.16 - 0.045) / 0.045), 1e-9), 'd_csi = ' + doubt.d_csi);
+      var inMs = mk({ _rmssd: 41, _sdnn: 54, _meanRR: 880 });
+      var secs = mk({ _rmssd: 0.041, _sdnn: 0.054, _meanRR: 0.88 });
+      T.ok('CONTROL · a row in seconds reads the CVI of the same row in ms', near(secs.d_cvi, inMs.d_cvi, 1e-9), secs.d_cvi + ' / ' + inMs.d_cvi);
+      T.eq('CONTROL · …with no flag', secs.d_cvi_flagged, false);
+      var alone = mk({ _rmssd: 0.041, _sdnn: 0.054, _meanRR: null });
+      T.ok('CONTROL · with no mean RR nothing contradicts the seconds, so the CVI stays', near(alone.d_cvi, inMs.d_cvi, 1e-9), 'd_cvi = ' + alone.d_cvi);
+      var low = mk({ _rmssd: 0.6, _sdnn: 0.7, _meanRR: 880 });
+      T.ok('CONTROL · both at 0.5 or more read as ms, as before', near(low.d_cvi, 0.5 * Math.log10(256 * 0.18 * (0.98 - 0.18)), 1e-9), 'd_cvi = ' + low.d_cvi);
     });
 
     /* ── THE BRANCHES A UNIFORM FIXTURE CANNOT REACH ────────────────────────────────────────────
@@ -112209,11 +112517,15 @@
         var colsStart = rnd.indexOf('const TABLE_COLS = [');
         var colsEnd = colsStart === -1 ? -1 : rnd.indexOf('\n];', colsStart);
         var ladderSrc = /\nconst OTR_CAUTION = [\s\S]*?\nconst otrRank = [^\n]*\n/.exec(rnd);
+        var bandSrc = /\nconst HRV_BANDS = [\s\S]*?\nconst hrvPill = [^\n]*\n/.exec(rnd);
         var fmtSrc = /\nconst fmt0 = [\s\S]*?\nconst fmtU = [\s\S]*?\n\};\n/.exec(rnd);
         var hileSrc = /\nfunction _hileCell\(v\) \{[\s\S]*?\n\}\n/.exec(rnd);
-        T.ok('table · ANTI-VACUITY the TABLE_COLS block, the ladder, the formatters and the flag cell are visible', colsStart !== -1 && colsEnd > colsStart && !!ladderSrc && !!fmtSrc && !!hileSrc);
-        if (colsStart === -1 || colsEnd <= colsStart || !ladderSrc || !fmtSrc || !hileSrc) return;
-        var cols = new Function(ladderSrc[0] + fmtSrc[0] + hileSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
+        T.ok(
+          'table · ANTI-VACUITY the TABLE_COLS block, the ladder, the formatters and the flag cell are visible',
+          colsStart !== -1 && colsEnd > colsStart && !!bandSrc && !!ladderSrc && !!fmtSrc && !!hileSrc
+        );
+        if (colsStart === -1 || colsEnd <= colsStart || !bandSrc || !ladderSrc || !fmtSrc || !hileSrc) return;
+        var cols = new Function(bandSrc[0] + ladderSrc[0] + fmtSrc[0] + hileSrc[0] + ' return ' + rnd.slice(colsStart + 'const TABLE_COLS = '.length, colsEnd) + '\n];')();
         var byKey = {};
         cols.forEach(function (c) {
           byKey[c.key] = c;
@@ -146251,7 +146563,7 @@
         /* A4 added `tableCount` to the list, so the leg counts the LIST rather than a literal:
            a new verdict surface must be cleared, and the count follows the declaration. */
         T.eq('A2 · an empty scope clears every verdict surface the list names', res.cleared, env.HrvClearedIds.length);
-        T.eq('A2 · and the list names six of them', env.HrvClearedIds.length, 6);
+        T.eq('A2 · and the list names seven of them, with the heatmap (board #19106)', env.HrvClearedIds.length, 7);
         T.eq('A2 · it destroys every live chart', res.destroyed, 2);
         T.eq('A2 · and empties the registry it destroyed', Object.keys(reg).length, 0);
         T.eq('A2 · both charts got the destroy call', killed.join(','), 'ch_a,ch_b');
@@ -146373,12 +146685,12 @@
 
           /* A4 — `slice(0, 60)` dropped every older night with no line on the page. */
           T.eq('A4 · the row cap is named once', env.HrvTableCap, 60);
-          T.eq('A4 · a 212-night import says how many of them the table prints', env.HrvTableCountText(212), '60 of 212 nights, the most recent first.');
-          T.eq('A4 · a 12-night import says all twelve are there', env.HrvTableCountText(12), '12 of 12 nights.');
-          T.eq('A4 · exactly 60 nights is not a truncation', env.HrvTableCountText(60), '60 of 60 nights.');
-          T.eq('A4 · 61 nights is', env.HrvTableCountText(61), '60 of 61 nights, the most recent first.');
-          T.eq('A4 · an absent count reports the absence, never a 0', env.HrvTableCountText(NaN), 'No night count for this scope.');
-          T.eq('A4 · the cap is a parameter, so a caller may state its own', env.HrvTableCountText(100, 10), '10 of 100 nights, the most recent first.');
+          T.eq('A4 · a 212-reading import says how many of them the table prints', env.HrvTableCountText(212), '60 of 212 readings, the most recent first.');
+          T.eq('A4 · a 12-reading import says all twelve are there', env.HrvTableCountText(12), '12 of 12 readings.');
+          T.eq('A4 · exactly 60 readings is not a truncation', env.HrvTableCountText(60), '60 of 60 readings.');
+          T.eq('A4 · 61 readings is', env.HrvTableCountText(61), '60 of 61 readings, the most recent first.');
+          T.eq('A4 · an absent count reports the absence, never a 0', env.HrvTableCountText(NaN), 'No reading count for this scope.');
+          T.eq('A4 · the cap is a parameter, so a caller may state its own', env.HrvTableCountText(100, 10), '10 of 100 readings, the most recent first.');
           T.ok('A4 · an empty scope clears the count, so no stale total survives', env.HrvClearedIds.indexOf('tableCount') >= 0, env.HrvClearedIds.join(','));
 
           /* A3 — the review card surfaced twelve numbers. Three read `experimental` while the
@@ -146442,7 +146754,7 @@
           });
           T.eq('A10 · the sweep population is the fifteen per-point fills the file holds', fillLines.length, 15);
           var unguarded = fillLines.filter(function (l) {
-            return l.indexOf('hrvFillFor(') < 0 && l.indexOf('debtColor(') < 0 && l.indexOf('=> {') < 0;
+            return l.indexOf('hrvFillFor(') < 0 && l.indexOf('hrvGradeFill(') < 0 && l.indexOf('debtColor(') < 0 && l.indexOf('=> {') < 0;
           });
           T.eq('A10 · every one of them tests Number.isFinite before it picks a colour', unguarded.length, 0);
           T.ok('A10 · ANTI-VACUITY: the bare VLF comparison is gone', rsrc.indexOf('rows.map((r) => (r.d_vlf_pct > 50') < 0);
@@ -155963,10 +156275,10 @@
       /* THE PRODUCER, against the source — `inferFromData` is DOM-touching (it reads module-scope
          `allRows` and writes a banner element), so it is not reachable headless. The limit is stated
          rather than worked around. */
-      T.ok('the median refuses when no reading is plausible', /hrs\.length \? hrs\[Math\.floor\(hrs\.length \/ 2\)\] : null/.test(R));
-      T.ok('no `: 60` fallback survives on that line', !/hrs\.length \? hrs\[Math\.floor\(hrs\.length \/ 2\)\] : 60/.test(R));
-      T.ok('the VO₂ estimate refuses without a denominator', /_hrRestV > 0 \? Math\.round\(15\.3/.test(R));
-      T.ok('the HRmax guard will not compare against an absent resting HR', /_hrRestV != null && _pp\.hrmax_manual > _hrRestV \+ 45/.test(R));
+      T.ok('the median refuses when no reading is plausible', /hrs\.length >= 3 \? hrs\[Math\.floor\(hrs\.length \/ 2\)\] : null/.test(R));
+      T.ok('no `: 60` fallback survives on that line', !/hrs\[Math\.floor\(hrs\.length \/ 2\)\] : 60/.test(R));
+      T.ok('the VO₂ estimate refuses without a denominator', /rest > 0 \? Math\.round\(15\.3/.test(R));
+      T.ok('the HRmax guard will not compare against an absent resting HR', /rest != null && p\.hrmax_manual > rest \+ 45/.test(R));
       T.ok('the banner says "not detected" rather than printing a number', /restingHR != null \? restingHR \+ ' bpm' : 'not detected'/.test(R));
 
       /* THE COERCIONS THE GUARDS EXIST FOR, as arithmetic. */
@@ -156139,11 +156451,12 @@
       T.eq('VO₂ percentile · the Cooper band is too', bare.row('VO₂ percentile').formula, 'no age entered');
       /* The regression VALUE is computed over the population terms and then withheld. That is the
          shape to keep: the gate lives on the origin flag, not on whether the arithmetic ran. */
-      T.eq('…and BAP had a finite number to publish, which the flag withheld', bare.bapFull, '0.683');
+      T.eq('…and BAP had a finite number to publish, which the flag withheld', bare.bapFull, '2.540');
       T.eq('…because the gate reads the four origins, not the number', bare.bapOk, false);
 
       /* ── EVERY TERM ENTERED · the known answers the panel prints ─────────────────────────────
-         49-year-old male, 80 kg, 180 cm, 118/76, VO₂ ground truth 44 mL/kg/min, resting 55/57/56. */
+         49-year-old male, 80 kg, 180 cm, 118/76, VO₂ ground truth 44 mL/kg/min, resting 55/57/56.
+         BAP by hand: 0.616 + 1.652 + 0.608 + 0.686 + 0.72 - 1.62 - 0.27 = 2.392. */
       var full = panel({ age: 49, sex: 'M', weight: 80, height: 180, sbp: 118, dbp: 76, vo2: 44 }, [55, 57, 56]);
       T.eq(
         'with every term entered the panel publishes all eleven',
@@ -156152,7 +156465,7 @@
             return full.row(l).value;
           })
         ),
-        JSON.stringify(['24.7 (Normal)', '75.0 kg', '2.00 m²', '1685 kcal', '174 bpm', '90 mmHg', '42 mmHg', '0.700', '3.52 L/min', 'Excellent', '~66th'])
+        JSON.stringify(['24.7 (Normal)', '75.0 kg', '2.00 m²', '1685 kcal', '174 bpm', '90 mmHg', '42 mmHg', '2.392', '3.52 L/min', 'Excellent', '~66th'])
       );
       T.eq('BMI · kg ÷ m² = 80 ÷ 1.80²', full.row('BMI').formula, 'kg ÷ m² = 80 ÷ 1.80²');
       T.eq('IBW · Devine over the height in inches', full.row('IBW').formula, 'Devine: 50 + 2.3·(71in−60)');
@@ -156161,7 +156474,7 @@
       T.eq('HRmax · Tanaka names the age it used', full.row('HRmax').formula, 'Tanaka: 208−0.7·49');
       T.eq('MAP · diastolic plus a third of the pulse pressure', full.row('MAP').formula, 'DBP + ⅓(SBP−DBP)');
       T.eq('Pulse pressure · the subtraction, with its operands', full.row('Pulse pressure').formula, 'SBP − DBP = 118−76');
-      T.eq('BAP · the regression is named once it publishes', full.row('BAP (full)').formula, 'Baevsky 1984 regression');
+      T.eq('BAP · the regression is named once it publishes', full.row('BAP (full)').formula, 'Baevsky regression (Konstantinova 2019)');
       T.eq('VO₂ absolute · 44 mL/kg/min over 80 kg = 3.52 L/min', full.vo2_abs, '3.52 L/min');
       T.eq('…the altitude factor is 1 at the default elevation, so the litres are the raw product', full.altFactor, 1);
       T.eq('VO₂ category · the ACSM band for a 49-year-old male at 44', full.vo2CatStr, 'Excellent');
@@ -156172,18 +156485,31 @@
          age-keyed row publishes and the two that also need a VO₂ or a body measurement do not. */
       var ageOnly = panel({ age: 49 }, hrs);
       T.eq(
-        'age entered, nothing else · HRmax publishes, and the VO₂ band cell carries a prompt',
+        'age entered, nothing else · only HRmax publishes, because the VO₂ norms also need a sex',
         JSON.stringify(
           LABELS.filter(function (l) {
             return ageOnly.row(l).value !== '—';
           })
         ),
-        JSON.stringify(['HRmax', 'VO₂ category'])
+        JSON.stringify(['HRmax'])
       );
       T.eq('…HRmax reads the entered age', ageOnly.row('HRmax').value, '174 bpm');
-      T.eq('…and the VO₂ category cell is a PROMPT, not a band', ageOnly.row('VO₂ category').value, '(enter VO₂ GT)');
+      T.eq('…and the VO₂ category names the absent sex', ageOnly.row('VO₂ category').formula, 'no sex entered');
+      T.eq('…with an age and a sex, the VO₂ category cell is a PROMPT, not a band', panel({ age: 49, sex: 'M' }, hrs).row('VO₂ category').value, '(enter VO₂ GT)');
       T.eq('…so no ACSM band was assigned over a ground truth nobody entered', ageOnly.vo2Perc, null);
       T.eq('…and BAP still refuses, because an age alone is not four terms', ageOnly.bapOk, false);
+
+      /* Every entry but the sex. The four rows with a per-sex constant or table refuse, and name it. */
+      var noSex = panel({ age: 49, weight: 80, height: 180, sbp: 118, dbp: 76, vo2: 44 }, hrs);
+      T.eq(
+        'no sex entered · the four per-sex rows refuse and name the sex, and no other row does',
+        JSON.stringify(
+          LABELS.filter(function (l) {
+            return noSex.row(l).value === '—' && noSex.row(l).formula === 'no sex entered';
+          })
+        ),
+        JSON.stringify(['IBW', 'BMR', 'VO₂ category', 'VO₂ percentile'])
+      );
 
       var bpOnly = panel({ sbp: 118, dbp: 76 }, hrs);
       T.eq(
@@ -156203,7 +156529,7 @@
          Every profile term is entered here. The absent input is the data: no loaded row carries a
          heart rate. So the refusal names the measurement rather than an entry field, and it is the
          only row of the eleven that changes. */
-      var noHr = panel({ age: 49, weight: 80, height: 180, sbp: 118, dbp: 76 }, []);
+      var noHr = panel({ age: 49, sex: 'M', weight: 80, height: 180, sbp: 118, dbp: 76 }, []);
       T.eq('no row carries a heart rate, so there is no mean to take', noHr.hrRest, null);
       T.eq('…and the count the caption would print is 0, not the row count', noHr.hrRestN, 0);
       T.eq('BAP · the caption names the MEASUREMENT, not a profile field', noHr.row('BAP (full)').formula, 'no resting HR measured');
@@ -156263,7 +156589,7 @@
         T.eq('no usable heart rate ⇒ the observed maximum is null', hrMaxOf([]), null);
         T.eq('CONTROL · rows carrying heart rate ⇒ the real maximum', hrMaxOf([52, 71, 64]), 71);
       }
-      var b = src.match(/Max HR observed: <strong>' \+ ([^,]+) \+ '<\/strong>'/);
+      var b = src.match(/Max HR observed: '\) \+ '<strong>' \+ (\([^)]+\)) \+ '<\/strong>/);
       T.ok('ANTI-VACUITY · the banner value was extracted', !!b, 'the Max HR banner line moved');
       if (b) {
         var bannerOf = new Function('hrMax', 'return ' + b[1] + ';');
@@ -156293,7 +156619,8 @@
       if (m) {
         var bapOf = new Function('hrRest', 'p', 'return ' + m[1] + ';');
         T.eq('no measured resting HR ⇒ the Baevsky AP is null', bapOf(null, body), null);
-        T.ok('CONTROL · a measured resting HR yields the seven-term value', Math.abs(parseFloat(bapOf(58, body)) - 0.66) < 0.0005, 'the control value moved: ' + bapOf(58, body));
+        // By hand: 0.638 + 1.68 + 0.624 + 0.49 + 0.675 - 1.575 - 0.27 = 2.262.
+        T.ok('CONTROL · a measured resting HR yields the seven-term value', Math.abs(parseFloat(bapOf(58, body)) - 2.262) < 0.0005, 'the control value moved: ' + bapOf(58, body));
         T.ok('a null resting HR does not read as 0 bpm', bapOf(null, body) !== bapOf(0, body), 'null and 0 bpm produce one answer');
       }
       T.ok('the unguarded seven-term line is gone', !/const bap_full = \(0\.011 \* hrRest/.test(src), 'bap_full computes over hrRest with no guard');
@@ -156303,7 +156630,7 @@
       T.ok('the card prints an em dash for an absent AP', /_bapOk \? bap_full : '—'/.test(src), 'the BAP card value lost its guard');
       T.ok('the guard still refuses a null resting HR first', /const _bapOk = bap_full != null &&/.test(src), 'the AP guard dropped its resting-HR term');
       T.ok('the card hint names the absent resting HR', /'no resting HR measured'/.test(src), 'the BAP hint does not name the absence');
-      T.ok('CONTROL · the card still cites Baevsky for a real value', /'Baevsky 1984 regression'/.test(src), 'the citation went away with the guard');
+      T.ok('CONTROL · the card still names the paper of the formula for a real value', /'Baevsky regression \(Konstantinova 2019\)'/.test(src), 'the citation went away with the guard');
     });
 
     /* §∅ M7 — the two arms of getProfile() disagreed about an absent elevation. The DXP arm answers
@@ -156333,10 +156660,10 @@
          so each answered 1 before too — by a coercion of null to 0, not by a rule. These legs pin the
          rule AND the numbers, because a guard that moved a shipped number would be a different change. */
       T.eq('both altitude factors in this file state the absent case', (src.match(/\.elev == null \|\| !isFinite\(/g) || []).length, 2);
-      var a = src.match(/const _altF = ([^;]+);/);
-      T.ok('ANTI-VACUITY · the _altF expression was extracted', !!a, 'the const _altF line moved');
+      var a = src.match(/const altF = ([^;]+);/);
+      T.ok('ANTI-VACUITY · the altF expression was extracted', !!a, 'the const altF line moved');
       if (a) {
-        var altOf = new Function('_pp', 'return ' + a[1] + ';');
+        var altOf = new Function('p', 'return ' + a[1] + ';');
         T.eq('an absent elevation corrects nothing, so the factor is 1', altOf({ elev: null }), 1);
         T.eq('CONTROL · sea level answers 1 as well', altOf({ elev: 0 }), 1);
         T.eq('CONTROL · 1500 m answers 1', altOf({ elev: 1500 }), 1);
@@ -156527,9 +156854,9 @@
         'the _entered predicate no longer reads resolve().origin'
       );
       T.ok('the DOM fallback arm reports it too', /ageKnown: parseFloat\(document\.getElementById\('prof_age'\)\?\.value\) > 0/.test(src), 'the DOM arm reports no age marker');
-      T.ok('the consumer reads the marker, never the substituted age', /_pp\.ageKnown === true/.test(src), 'the age default reads as a measurement again');
-      T.ok('the identity write refuses an estimate over a default age', /vo2: _vo2OnDefaultAge \? null : vo2Est/.test(src), 'prefillFrom writes the estimate unguarded');
-      T.ok('the ground-truth field refuses it too, as the second surface of the one row', /if \(!_vo2OnDefaultAge\) setIfEmpty\('prof_vo2gt'/.test(src), 'the vo2gt prefill lost its guard');
+      T.ok('the consumer reads the marker, never the substituted age', /const _ageKnown = p\.ageKnown === true/.test(src), 'the age default reads as a measurement again');
+      T.ok('the identity write refuses an estimate over a default age', /vo2: own\.vo2OnDefaultAge \? null : own\.vo2Est/.test(src), 'prefillFrom writes the estimate unguarded');
+      T.ok('no estimate fills the ground-truth field at all (Tern #23041, item 2)', !/setIfEmpty\('prof_vo2gt'/.test(src), 'an estimate fills the ground-truth field again');
       T.ok('the unguarded identity write is gone', !/prefillFrom\(\{ hrRest: restingHR, vo2: vo2Est \}\)/.test(src), 'the unguarded prefillFrom is back');
     });
 
@@ -156587,7 +156914,7 @@
       T.ok('the DOM fallback arm reports the height too', /heightKnown: parseFloat\(document\.getElementById\('prof_height'\)\?\.value\) > 0/.test(src), 'the DOM arm reports no height marker');
       T.ok('the panel resolves the markers once, before any card', /const _dv = _profDerivable\(p\);/.test(src), 'the panel reads the raw numbers again');
       T.ok('the BMI card refuses without a height and a weight', /_dv\.height && _dv\.weight \? bmi\.toFixed\(1\)/.test(src), 'BMI renders over a population body');
-      T.ok('the ideal-weight card refuses without a height', /_dv\.height \? ibw\.toFixed\(1\)/.test(src), 'the Devine weight renders over a population height');
+      T.ok('the ideal-weight card refuses without a height', /_dv\.height && _dv\.sex \? ibw\.toFixed\(1\)/.test(src), 'the Devine weight renders over a population height');
       T.ok('the pressure cards refuse without both pressures', /_dv\.bp \? map_ \+ ' mmHg'/.test(src), 'MAP renders over a population pressure');
       T.ok('the refusal names the input it waits for', /const _ab = \(what\) => 'no ' \+ what \+ ' entered'/.test(src), 'the refusal text is gone or unnamed');
       T.ok('the unguarded BMI card is gone', !/di\('BMI', bmi\.toFixed/.test(src), 'the unguarded BMI card is back');
@@ -186134,9 +186461,293 @@
             var m = /proj-card (proj-\w+)"[^]*?proj-value (proj-val-\w+)"/.exec(H.doc.els.heroBenchHrv.innerHTML);
             return m && m[1] + ' ' + m[2];
           };
-          T.eq('hrvdex R5 · rMSSD at 60 % of the expected 30 ms is a bad projection (the warn cut is 70 %)', bench(18), 'proj-bad proj-val-bad');
-          T.eq('hrvdex R5 · just below 70 % (20.9 ms) is still bad', bench(20.9), 'proj-bad proj-val-bad');
-          T.eq('hrvdex R5 · at exactly 70 % (21 ms) it is a warning', bench(21), 'proj-warn proj-val-warn');
+          /* Board #19107: the bench card had its own rMSSD limits (30, and 70 % of 30), so 32 ms was green
+             here and amber in the tile. It now reads the limits of the tile. */
+          T.eq('hrvdex R5 · an rMSSD of 18 ms is a bad projection', bench(18), 'proj-bad proj-val-bad');
+          T.eq('hrvdex R5 · at the warn limit (20 ms) it is still bad', bench(20), 'proj-bad proj-val-bad');
+          T.eq('hrvdex R5 · just above it (20.1 ms) it is a warning', bench(20.1), 'proj-warn proj-val-warn');
+          T.eq('hrvdex R5 · 32 ms is a warning, as in the tile', bench(32), 'proj-warn proj-val-warn');
+          T.eq('hrvdex R5 · above the good limit (35.1 ms) it is good', bench(35.1), 'proj-good proj-val-good');
+
+          /* ── ONE BAND TABLE · board #19107, #19111 ── */
+          var ids = H.run('Object.keys(HRV_BANDS)');
+          T.ok('bands · ANTI-VACUITY the table holds its metrics', ids.length >= 34, String(ids.length));
+          T.eq(
+            'bands · an absent value has no grade, for each metric',
+            ids
+              .filter(function (id) {
+                return !H.run('[null, undefined, NaN].every(function (v) { return hrvGrade(' + JSON.stringify(id) + ', v) === null; })');
+              })
+              .join(','),
+            ''
+          );
+          T.eq(
+            'bands · each metric grades a measured value',
+            ids
+              .filter(function (id) {
+                // A band with `above` states where a measurement starts (JAY-HRV-2), so its low probe sits over it.
+                return !H.run(
+                  '(HRV_BANDS[' +
+                    JSON.stringify(id) +
+                    '].above === 0 ? [0.1, 1, 1e4] : [-1e4, 0, 1e4]).every(function (v) { return /^(good|warn|bad|neutral)$/.test(hrvGrade(' +
+                    JSON.stringify(id) +
+                    ', v)); })'
+                );
+              })
+              .join(','),
+            ''
+          );
+          var surfaces = function (over) {
+            var rec = { _hrv: 50, _rmssd: 50, _sdnn: 70, _hr: 55, d_cai: 50, d_hfnu: 40, d_lfhf: 1, d_ari: 1.2, d_si: 100, _date: d0 };
+            Object.keys(over).forEach(function (k) {
+              rec[k] = over[k];
+            });
+            H.sb.__rec = rec;
+            H.run('renderKPIs([__rec])');
+            var html = H.doc.els.kpiStrip.innerHTML;
+            var tile = function (label) {
+              var m = html.split('<div class="kpi ').filter(function (x) {
+                return x.indexOf('>' + label + '</div>') >= 0 || x.indexOf(label + '</div><div class="kpi-val"') >= 0;
+              })[0];
+              return m || '';
+            };
+            var cell = function (label) {
+              var m = H.doc.els.heroBenchHrv.innerHTML.split('proj-factor').filter(function (x) {
+                return x.indexOf(label + ' <span') >= 0;
+              })[0];
+              return ((m || '').match(/pf-val cv-(\w+)/) || [])[1];
+            };
+            var heroSub = function (label) {
+              var m = H.doc.els.heroWrap.innerHTML.split('readiness-subscore').filter(function (x) {
+                return x.indexOf('rs-label">' + label + '<') >= 0;
+              })[0];
+              return ((m || '').match(/rs-val (\w+)/) || [])[1];
+            };
+            var pill = function (key) {
+              return H.run(
+                '(function () { var c = TABLE_COLS.filter(function (x) { return x.key === ' + JSON.stringify(key) + '; })[0]; return c && c.color ? c.color(__rec.' + key + ') : "none"; })()'
+              );
+            };
+            return { tile: tile, tileBand: (l) => tile(l).split('"')[0], cell: cell, heroSub: heroSub, pill: pill, hero: H.doc.els.heroWrap.innerHTML };
+          };
+          var full = surfaces({});
+          T.eq('bands · ANTI-VACUITY the probe finds a tile, a bench cell and a hero subscore', [full.tileBand('SDNN'), full.cell('SDNN'), full.heroSub('SDNN')].join(','), 'good,good,ok');
+          var gone = surfaces({ _sdnn: null, d_cai: NaN, d_hfnu: null });
+          T.eq('bands · an absent SDNN, CAI and HF have no band on the bench card', [gone.cell('SDNN'), gone.cell('CAI'), gone.cell('HF n.u.')].join(','), 'neutral,neutral,neutral');
+          T.eq('bands · and none in their tiles', [gone.tileBand('SDNN'), gone.tileBand('CAI'), gone.tileBand('HF n.u.')].join(','), 'neutral,neutral,neutral');
+          var mid = surfaces({ _sdnn: 55, d_cai: 45, d_hfnu: 35, _rmssd: 32 });
+          T.eq('bands · SDNN 55, CAI 45 and HF 35 are amber on the bench card, as in the tiles', [mid.cell('SDNN'), mid.cell('CAI'), mid.cell('HF n.u.')].join(','), 'warn,warn,warn');
+          T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'warn,warn,warn,warn');
+          [
+            [45, 'good', 'Ready'],
+            [44, 'warn', 'Moderate'],
+            [33, 'warn', 'Moderate'],
+            [32, 'bad', 'Strained']
+          ].forEach(function (c) {
+            var x = surfaces({ _hrv: c[0] });
+            T.eq('bands · a score of ' + c[0] + ' takes one band in the hero and in the tile', x.tileBand('HRV Score') + ' ' + (x.hero.indexOf(c[2]) >= 0), c[1] + ' true');
+          });
+          T.ok('bands · the LF/HF caption prints the limits that grade it', full.tile('LF/HF').indexOf('0.4–2.5 optimal') >= 0, full.tile('LF/HF').slice(0, 300));
+          T.ok('bands · the Recov Index caption prints its good limit', full.tile('Recov Index').indexOf('>1 = above baseline') >= 0, full.tile('Recov Index').slice(0, 300));
+          T.ok('bands · the SDNN tile prints the day of its row, not "today"', full.tile('SDNN').indexOf('ms — 2026-01-05') >= 0, full.tile('SDNN').slice(0, 300));
+          T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('moderate band (33–45)') >= 0);
+          /* THE PLANT: one moved limit moves each surface that shows the metric. */
+          var probe = { _sdnn: 66, d_ari: 1.1, d_lfhf: 2.4 };
+          var before = surfaces(probe);
+          var was = [
+            before.heroSub('SDNN'),
+            before.tileBand('SDNN'),
+            before.cell('SDNN'),
+            before.heroSub('Recovery'),
+            before.tileBand('Recov Index'),
+            before.pill('d_ari'),
+            before.tileBand('LF/HF')
+          ].join(',');
+          H.run('HRV_BANDS._sdnn.good = 68; HRV_BANDS.d_ari.good = 1.15; HRV_BANDS.d_lfhf.hi = 2.3;');
+          var after = surfaces(probe);
+          var now = [after.heroSub('SDNN'), after.tileBand('SDNN'), after.cell('SDNN'), after.heroSub('Recovery'), after.tileBand('Recov Index'), after.pill('d_ari'), after.tileBand('LF/HF')].join(
+            ','
+          );
+          var caps = [
+            after.tile('Recov Index').indexOf('>1.15 = above') >= 0,
+            after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0,
+            H.doc.els.heroBenchHrv.innerHTML.indexOf('good above 68 ms') >= 0
+          ].join(',');
+          H.run('HRV_BANDS._sdnn.good = 60; HRV_BANDS.d_ari.good = 1; HRV_BANDS.d_lfhf.hi = 2.5;');
+          T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,ok,good,green,good');
+          T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,warn,warn,yellow,warn');
+          T.eq('bands · PLANT: and so do the three captions', caps, 'true,true,true');
+          /* ── THE GUIDE, THE PAGE CAPTIONS AND THE DRAWN LIMITS · board #19212 F1–F4, #19191 F1–F3 ──
+             The guide held its own limits (rMSSD 42 beside a tile at 35) and a formula for scores that the
+             source app supplies. Each limit below is built from the live table, so a moved limit reds. */
+          var plain = function (html) {
+            return html
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/&#x([0-9A-Fa-f]+);/g, function (_, h) {
+                return String.fromCodePoint(parseInt(h, 16));
+              })
+              .replace(/&lt;/g, '<')
+              .replace(/&gt;/g, '>')
+              .replace(/&amp;/g, '&')
+              .replace(/[\u202f\s]+/g, ' ');
+          };
+          var guide = fs.readFileSync(env.repoRoot + '/HRVDex Reference.html', 'utf8');
+          var page = fs.readFileSync(env.repoRoot + '/HRVDex.src.html', 'utf8');
+          var gRows = function (head) {
+            var t = guide.split('<table class="nt"><tr><th>' + head + '</th>')[1];
+            return t
+              ? (t.split('</table>')[0].match(/<tr class="\w+"><td>.*?<\/td>/g) || [])
+                  .map(function (r) {
+                    return /class="(\w+)"/.exec(r)[1] + ' ' + plain(r).trim();
+                  })
+                  .join(' | ')
+              : 'NO TABLE';
+          };
+          var B = JSON.parse(H.run('JSON.stringify(HRV_BANDS)'));
+          var mn = function (v) {
+            return String(v).replace('-', '−');
+          };
+          var upRows = function (b, sep) {
+            return 'ok > ' + mn(b.good) + ' | nm ' + mn(b.warn) + sep + mn(b.good) + ' | cr ≤ ' + mn(b.warn);
+          };
+          T.eq('guide · rMSSD limits are the tile limits', gRows('rMSSD (ms)'), upRows(B._rmssd, '–'));
+          T.eq('guide · SDNN limits are the tile limits', gRows('SDNN (ms)'), upRows(B._sdnn, '–'));
+          T.eq('guide · SDNN Z limits are the tile limits', gRows('SDNN Z'), upRows(B.d_sdnn_z, ' to '));
+          T.eq('guide · LF/HF limits are the tile limits', gRows('LF/HF'), 'ok ' + B.d_lfhf.lo + '–' + B.d_lfhf.hi + ' | wn ≥ ' + B.d_lfhf.hi + ' | wn ≤ ' + B.d_lfhf.lo);
+          T.eq('guide · Baevsky limits are the tile limits', gRows('Baevsky SI'), 'ok < ' + B.d_si.good + ' | wn ' + B.d_si.good + '–' + B.d_si.warn + ' | cr ≥ ' + B.d_si.warn);
+          T.eq('guide · Momentum names the tested direction and no slope limit', gRows('Momentum'), 'ok Rising | nm No clear trend | cr Falling');
+          var card = function (name) {
+            var at = guide.indexOf('<span class="ma">' + name + '</span>');
+            return at < 0 ? '' : plain(guide.slice(at, guide.indexOf('ev-corner', at)));
+          };
+          ['HRV Score', 'Stress', 'Energy', 'Coherence'].forEach(function (n) {
+            var c = card(n);
+            T.ok('guide · ' + n + ' is a vendor score with no method of ours', /its method is not published/.test(c) && !/Formula|Method|blend/.test(c), c.slice(0, 300) || 'NO CARD');
+          });
+          T.ok('guide · no source line number', !/\.js:\d+/.test(guide));
+          var chartP = function (id) {
+            var at = page.indexOf('<canvas id="' + id + '"');
+            return at < 0 ? '' : plain(page.slice(page.lastIndexOf('<p>', at), at));
+          };
+          var capWant = {
+            ch_ov_lfhf: B.d_lfhf.lo + '–' + B.d_lfhf.hi,
+            ch_lfhf: B.d_lfhf.lo + '–' + B.d_lfhf.hi,
+            ch_ov_vei: '>' + B.d_vei.good,
+            ch_vei: '>' + B.d_vei.good,
+            ch_sd1sd2_ratio: B.d_sd1_sd2.lo + '–' + B.d_sd1_sd2.hi,
+            ch_cai: '>' + B.d_cai.good + ' good · ' + B.d_cai.warn + '–' + B.d_cai.good,
+            ch_vlf_hf_sai: 'VLF/HF ≥' + B.d_vlf_hf.warn,
+            ch_bap: 'at ' + B.d_bap.good + ' and below, and red above ' + B.d_bap.warn
+          };
+          T.eq(
+            'page captions · each stated limit is the table limit',
+            Object.keys(capWant)
+              .filter(function (id) {
+                return chartP(id).indexOf(capWant[id]) < 0;
+              })
+              .map(function (id) {
+                return id + ': ' + chartP(id);
+              })
+              .join(' | '),
+            ''
+          );
+          var siCaps = (page.match(/<p>AMo50[^\n]*<\/p>/g) || []).map(plain);
+          T.ok(
+            'page captions · Baevsky has no square and the table limits',
+            siCaps.length === 2 &&
+              siCaps.every(function (c) {
+                return c.indexOf('AMo50 / (2 × Mode × MxDMn)') >= 0 && c.indexOf('<' + B.d_si.good) >= 0 && (c.indexOf('stress') < 0 || c.indexOf('stress ≥' + B.d_si.warn) >= 0);
+              }),
+            siCaps.join(' | ')
+          );
+          H.run('HRV_BANDS.d_lfhf.hi = 2.3;');
+          var line = JSON.parse(H.run('JSON.stringify(hrvLimitLine("d_lfhf", "hi", "Upper opt", [1, 2], "green"))'));
+          H.run('HRV_BANDS.d_lfhf.hi = 2.5;');
+          T.eq('drawn limits · PLANT: the line and its label follow the table', line.label + ' ' + line.data.join(), 'Upper opt (2.3) 2.3,2.3');
+
+          /* JAY-HRV-4 — the number that prints is the number that is graded. */
+          var h546 = hero({ _hrv: 54.603, _date: d0 });
+          T.ok('HRV-4 · 54.603 prints 54.6 and is not Primed', />54\.6</.test(h546) && h546.indexOf('Primed') < 0, h546.slice(0, 300));
+          var h5496 = hero({ _hrv: 54.96, _date: d0 });
+          T.ok('HRV-4 · 54.96 prints 55.0 and is Primed', />55\.0</.test(h5496) && h5496.indexOf('Primed') >= 0, h5496.slice(0, 300));
+          T.eq(
+            'HRV-4 · for each metric with decimals, a value grades as its printed text does',
+            H.run(
+              '(function () { var bad = []; Object.keys(HRV_BANDS).forEach(function (id) { var b = HRV_BANDS[id]; if (b.dp == null) return; [b.good, b.warn, b.lo, b.hi].forEach(function (L) { if (L == null) return; var e = 0.3 * Math.pow(10, -b.dp); [L - e, L, L + e].forEach(function (v) { if (hrvGrade(id, v) !== hrvGrade(id, Number(hrvShow(id, v)))) bad.push(id + ":" + v); }); }); }); return bad.join(); })()'
+            ),
+            ''
+          );
+          T.eq('HRV-4 · a whole vendor score prints with no closing zero', H.run('[hrvShow("_stress", 45), hrvShow("_stress", 45.5)].join()'), '45,45.5');
+
+          /* JAY-HRV-2 — a vendor row of zeros is no reading on the cards. */
+          var zeros = { _hrv: 0, _rmssd: 0, _sdnn: 0, _stress: 0, _energy: 0, _date: d0 };
+          var hZ = hero(zeros);
+          T.ok('HRV-2 · a row of zeros shows a dash and no tier', hZ.indexOf('class="readiness-score">—<') >= 0 && hZ.indexOf('Strained') < 0, hZ.slice(0, 300));
+          T.ok('HRV-2 · …and no zero rMSSD, SDNN or Stress', hZ.indexOf('rs-val') < 0, hZ.slice(0, 600));
+          T.eq('HRV-2 · the bench card takes no colour', bench(0), null);
+          H.sb.__rec = { _hrv: 0, _rmssd: 42, _sdnn: 55, _stress: 0 };
+          T.eq('HRV-2 CONTROL · a score of 0 beside real dispersions stays', H.run('JSON.stringify(hrvCardRow(__rec))'), JSON.stringify(H.sb.__rec));
+          H.sb.__rec = { _hrv: 60, _rmssd: 42, _sdnn: 0, _stress: 30 };
+          T.eq('HRV-2 CONTROL · one blank SDNN leaves the other readings', H.run('JSON.stringify(hrvCardRow(__rec))'), JSON.stringify({ _hrv: 60, _rmssd: 42, _sdnn: null, _stress: 30 }));
+          H.sb.__rec = zeros;
+          T.ok('HRV-2 · the captured row is not changed', H.run('hrvCardRow(__rec) !== __rec && __rec._rmssd === 0'));
+
+          /* JAY-HRV-3 — each momentum surface reads the tested direction. */
+          var chip = function (dir) {
+            return (
+              /readiness-zone-chip (\w+)">.*?(HRV trending up|No clear HRV trend|HRV trending down)/.exec(
+                hero({ _hrv: 50, d_hrv_momentum: 0.004, d_hrv_momentum_dir: dir, d_hrv_momentum_n: 9, _date: d0 })
+              ) || []
+            )
+              .slice(1)
+              .join(' · ');
+          };
+          T.eq('HRV-3 · the chip follows the direction, not the slope', [1, 0, -1].map(chip).join(' | '), 'ok · HRV trending up | neutral · No clear HRV trend | bad · HRV trending down');
+          /* THE SCAN: no colour expression in the file compares a value with a number. */
+          var rsB = String((env.sources || {})['hrvdex-render.js'] || '');
+          var LADDER = /[<>]=?\s*-?\d[\d.]*\)?\s*\?\s*(?:'(?:good|ok|warn|bad|green|yellow|red|proj-[\w-]+)'|rgba\()/;
+          var lits = rsB.split('\n').filter(function (l) {
+            return LADDER.test(l) && l.indexOf('PATTERN_WEEKDAYS.map(') < 0; // that one compares a weekday index
+          });
+          T.eq('bands · SCAN: no surface holds its own limit', lits.length + (lits[0] || ''), '0');
+          T.ok(
+            'bands · SCAN control: the pattern finds the retired forms',
+            LADDER.test("sd > 50 ? 'good' : 'bad'") && LADDER.test("(v > -1.5 ? rgba('red', 0.2)") && LADDER.test("rm >= 30 ? 'proj-good'")
+          );
+          T.eq(
+            'bands · each id that a surface asks for is in the table',
+            (rsB.match(/hrv(?:Grade|Tone|Chip|Pill|GradeFill)\('\w+'/g) || [])
+              .map(function (x) {
+                return x.split("'")[1];
+              })
+              .filter(function (id) {
+                return ids.indexOf(id) < 0;
+              })
+              .join(','),
+            ''
+          );
+
+          /* ── AN EMPTY SCOPE leaves no number of the previous scope · board #19106 ── */
+          surfaces({});
+          var benchEl = H.doc.els.heroBenchHrv;
+          var removed = [];
+          benchEl.parentNode = {
+            removeChild: function (n) {
+              removed.push(n.id);
+            }
+          };
+          ['histStats', 'corrStats', 'wdStats'].forEach(function (id) {
+            H.doc.getElementById(id).textContent = 'n 12';
+          });
+          H.doc.getElementById('corrHeatmap').innerHTML = '<table>stale</table>';
+          rows = [];
+          H.sb.charts = {};
+          H.sb.escapeHTML = String;
+          H.run('rerender()');
+          T.eq('scope · an empty scope removes the bench card', removed.join(','), 'heroBenchHrv');
+          T.eq('scope · the three pattern statistics return to the dash', [H.doc.els.histStats, H.doc.els.corrStats, H.doc.els.wdStats].map((e) => e.textContent).join(','), '—,—,—');
+          T.eq('scope · the heatmap is empty', H.doc.els.corrHeatmap.innerHTML, '');
+
           /* ── THE AREA FILL takes one colour per point · board #19161 ── */
           var CH = realm(['hrvdex-chart.js'], {});
           var paint = function (data, bg, xDays) {
@@ -186232,6 +186843,14 @@
           var cviAlert = 'CVI and CSI surfaced, not trusted';
           T.ok('T1 · a flagged row WITH a finite d_cvi raises the CVI and CSI alert', alertsFor({ d_cvi: 5.6, d_csi: 24, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) >= 0);
           T.ok('T1 · a flagged row with no d_cvi raises none', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) < 0);
+          var noCvi = 'No CVI and no CV%',
+            noCv = '<strong>No CV% for this row';
+          var both = alertsFor({ d_cvi: NaN, d_csi: 2.4, d_cvi_flagged: true, _cvUnitDoubt: true, _date: d0 });
+          var sdOnly = alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: false, _cvUnitDoubt: true, _date: d0 });
+          var none = alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _cvUnitDoubt: false, _date: d0 });
+          T.ok('🔴 a row whose two dispersions are in doubt says why the CVI and the CV are absent', both.indexOf(noCvi) >= 0);
+          T.ok('🔴 a row whose SDNN alone is in doubt names the CV and not the CVI', sdOnly.indexOf(noCv) >= 0 && sdOnly.indexOf(noCvi) < 0);
+          T.ok('CONTROL · a row with no doubt claims none', none.indexOf(noCvi) < 0 && none.indexOf(noCv) < 0);
           T.ok('CONTROL · an unflagged finite d_cvi raises none', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: false, _date: d0 }).indexOf(cviAlert) < 0);
           /* The Recovery Index alerts read the line of the DSP, not the size of the index. */
           var ariLow = 'below your usual day-to-day spread',
@@ -186243,6 +186862,32 @@
           T.ok('ARI · an index of 0.82 with the line low raises the alert', ari(0.82, 'low').indexOf(ariLow) >= 0);
           T.ok('ARI · an index of 1.2 with no line raises no green line', ari(1.2, null).indexOf(ariHigh) < 0);
           T.ok('ARI · an index of 1.2 with the line high raises the green line', ari(1.2, 'high').indexOf(ariHigh) >= 0);
+          /* Tern #20481 B1: an alert on a banded metric fires at the value that prints, as its tile does. */
+          var firesAt = function (label, rec) {
+            return alertsFor(Object.assign({ _date: d0 }, rec)).indexOf(label) >= 0;
+          };
+          var zDays = function (z, n) {
+            return { d_sdnn_z: z, d_sdnn7_n: n };
+          };
+          [
+            ['VLF 50.04 prints 50.0', 'of total power', { d_vlf_pct: 50.04 }, false],
+            ['VLF 50.06 prints 50.1', 'of total power', { d_vlf_pct: 50.06 }, true],
+            ['SI 249.4 prints 249', 'Baevsky SI 249', { d_si: 249.4 }, false],
+            ['SI 249.6 prints 250', 'Baevsky SI 250', { d_si: 249.6 }, true],
+            ['SI 250.4 prints 250', 'Baevsky SI 250', { d_si: 250.4 }, true],
+            ['SDNN Z -1.498 prints -1.50', 'SDNN Z-score -1.50', zDays(-1.498, 6), true],
+            ['SDNN Z -1.49', 'SDNN Z-score', zDays(-1.49, 6), false],
+            ['SDNN Z -3 with 4 earlier days has no grade', 'SDNN Z-score', zDays(-3, 4), false],
+            ['Energy 55.04 prints 55', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.04 }, false],
+            ['Energy 55.06 prints 55.1', 'Optimal Coherence + Energy', { _coherence: 80, _energy: 55.06 }, true],
+            ['an absent SI', 'Baevsky SI', { d_si: NaN }, false],
+            ['an absent VLF', 'of total power', { d_vlf_pct: NaN }, false],
+            ['an absent Recovery Index', 'Recovery Index', { d_ari: NaN }, false],
+            ['an absent SDNN Z', 'SDNN Z-score', zDays(NaN, 6), false]
+          ].forEach(function (c) {
+            T.eq('B1 · ' + c[0] + (c[3] ? ' → alert' : ' → no alert'), firesAt(c[1], c[2]), c[3]);
+          });
+          T.eq('B2 · the strong-recovery note needs the green Recovery band', H.run("[1, 1.01].map(function (a) { return hrvHeroNote(60, a).split(' ')[0]; }).join()"), 'Balanced,Strong');
           H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
           H.run('renderHrvBench(__rec)');
           var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {
@@ -186266,6 +186911,374 @@
           H.sb.allRows = rows;
           H.run('rerender()');
           T.eq('hrvdex R1 control · only 2 morning rows fall back to every row', kp, [1, 2, 4]);
+        }
+
+        /* ── hrvdex-render.js over the REAL parser and DSP ── the seven surface repairs of Tern #23011. */
+        var drawn = [];
+        var S7 = null;
+        var S7Chart = function (cv, cfg) {
+          drawn.push(cfg);
+          this.destroy = function () {};
+        };
+        S7Chart.defaults = {};
+        try {
+          S7 = realm(['clock.js', 'kernel-constants.js', 'hrvdex-registry.js', 'hrvdex-dsp.js', 'hrvdex-render.js'], {
+            __DEX_NAMESPACED__: true,
+            charts: {},
+            localStorage: {
+              getItem: function () {
+                return null;
+              },
+              setItem: function () {},
+              removeItem: function () {}
+            },
+            Chart: S7Chart
+          });
+        } catch (e) {
+          T.ok('S7 · the parser, the DSP and the render file load in one realm', false, String((e && e.stack) || e));
+        }
+        if (S7) {
+          var s7prof = { age: 40, sex: 'M', weight: 75, height: 175, sbp: 120, dbp: 78, vo2gt: 0, hrmax: 180, hrrest: 60 };
+          S7.sb.getProfile = function () {
+            return s7prof;
+          };
+          S7.sb.HRVDex.setHooks({
+            getProfile: S7.sb.getProfile,
+            setStatus: function () {},
+            setProgress: function () {},
+            inferFromData: function () {},
+            renderAll: function () {},
+            rerender: function () {}
+          });
+          var s7load = function (list) {
+            var head = 'Date,Time,Stress(HRV),Energy(HRV),HRV Score,Measurement HR,Mean RR,SDNN,rMSSD,Total power,HF,LF,VLF';
+            var lines = list.map(function (o) {
+              var hf = o.hf || 500;
+              var lf = o.lf || 700;
+              return [o.d, o.t || '', o.st || 40, o.en || 60, 50, 60, 1000, 55, o.rm || 40, 2000, hf, lf, 800].join(',');
+            });
+            S7.sb.__csv = head + '\n' + lines.join('\n') + '\n';
+            S7.run('HRVDex._bare.parseCSV(__csv, { replace: true }); HRVDex.windowDays = 999; allRows = HRVDex.allRows;');
+            drawn.length = 0;
+            return S7.sb.HRVDex.allRows;
+          };
+          var s7html = function (id) {
+            return S7.doc.getElementById(id).innerHTML;
+          };
+          var s7series = function (label) {
+            var out = [];
+            drawn.forEach(function (c) {
+              c.data.datasets.forEach(function (d) {
+                if (String(d.label).indexOf(label) === 0) out.push(d);
+              });
+            });
+            return out;
+          };
+
+          /* Item 1: no ground truth entered means no line. */
+          s7load([
+            { d: '2026-06-01', t: '07:00:00' },
+            { d: '2026-06-02', t: '07:00:00' }
+          ]);
+          S7.run('renderAllCharts(allRows)');
+          T.ok('S7-1 · ANTI-VACUITY: the VO₂ trend draws', s7series('VO2 HRV-adj').length === 1, String(drawn.length));
+          T.eq('🔴 S7-1 · an empty field gives no VO₂ Ground Truth line', s7series('VO₂ Ground Truth').length, 0);
+          s7prof.vo2gt = 48;
+          drawn.length = 0;
+          S7.run('renderAllCharts(allRows)');
+          T.eq('S7-1 · a value of 48 gives the line at 48', JSON.stringify(s7series('VO₂ Ground Truth')[0].data), '[48,48]');
+          s7prof.vo2gt = 0;
+
+          /* Item 5: the time tells two readings of one day apart, and an absent time is not 00:00. */
+          var dateCells = function () {
+            S7.run('renderTable(allRows)');
+            return (s7html('tableBody').match(/<tr><td>[^<]*/g) || []).map(function (c) {
+              return c.replace('<tr><td>', '');
+            });
+          };
+          s7load([
+            { d: '2026-06-02', t: '07:05:00' },
+            { d: '2026-06-02', t: '21:30:00', st: 85 }
+          ]);
+          T.eq('🔴 S7-5 · two readings of one day show two times', dateCells().join(' | '), 'Jun 2, 26 21:30 | Jun 2, 26 07:05');
+          T.eq('S7-5 · the count line counts readings', S7.doc.getElementById('tableCount').textContent, '2 of 2 readings.');
+          S7.run('renderAlerts(allRows)');
+          T.ok('S7-5 · the alert names the time of its row', s7html('alertPanel').indexOf('The stress score of 2026-06-02 21:30 exceeds 70') >= 0, s7html('alertPanel').slice(-400));
+          s7load([{ d: '2026-06-02', t: '07:05:00' }, { d: '2026-06-03' }]);
+          T.eq('S7-5 · a row whose file gave no time is refused, so no 00:00 is made up', dateCells().join(' | '), 'Jun 2, 26 07:05');
+          s7load([{ d: '2026-06-02', t: '00:00:00' }]);
+          T.eq('S7-5 · CONTROL: a reading taken at midnight shows 00:00', dateCells().join(' | '), 'Jun 2, 26 00:00');
+
+          /* Item 6: the LF/HF band is a morning band. */
+          var three = s7load([
+            { d: '2026-06-01', t: '07:00:00', hf: 200, lf: 700 },
+            { d: '2026-06-02', t: '07:00:00', hf: 200, lf: 700 },
+            { d: '2026-06-03', t: '07:00:00', hf: 200, lf: 700 }
+          ]);
+          three[1].d_all_night = true;
+          S7.run('renderTable(allRows); renderAllCharts(allRows)');
+          var ratioCells = s7html('tableBody')
+            .split('<tr>')
+            .slice(1)
+            .map(function (tr) {
+              return (tr.match(/<td>(?:<span class="[^"]*">)?3\.50(?:<\/span>)?<\/td>/) || ['NONE'])[0];
+            });
+          T.eq(
+            'the AP grade follows the classes of Konstantinova 2019: 2.10 good, 2.11 and 3.20 amber, 3.21 red',
+            S7.run("[2.1, 2.11, 2.7, 3.2, 3.21].map((v) => hrvGrade('d_bap', v)).join(' ')"),
+            'good warn warn warn bad'
+          );
+          T.eq('🔴 S7-6 · the all-night 3.50 has no colour in the table', ratioCells[1], '<td>3.50</td>');
+          T.ok('S7-6 · CONTROL: each morning 3.50 keeps its colour', /pill-yellow/.test(ratioCells[0]) && /pill-yellow/.test(ratioCells[2]), ratioCells.join(' '));
+          var limits = s7series('Lower opt (0.')
+            .concat(s7series('Upper opt (2.'))
+            .filter(function (d) {
+              return Array.isArray(d.pointRadius);
+            });
+          T.eq('S7-6 · ANTI-VACUITY: two charts draw two limits each', limits.length, 4);
+          T.ok(
+            '🔴 S7-6 · each limit line has a gap at the all-night row and keeps both mornings',
+            limits.every(function (d) {
+              return d.data[1] === null && d.data[0] > 0 && d.data[2] === d.data[0];
+            }),
+            JSON.stringify(
+              limits.map(function (d) {
+                return d.data;
+              })
+            )
+          );
+          T.eq('S7-6 · a morning alone between two gaps draws as a point', JSON.stringify(limits[0].pointRadius), '[2,0,2]');
+
+          /* Item 8: the debt tile names its measured days. */
+          var debt = s7load(
+            [1, 2, 3, 4, 5].map(function (n) {
+              return { d: '2026-06-0' + n, t: '07:00:00' };
+            })
+          );
+          S7.run('renderKPIs(allRows)');
+          var debtN = debt[4].d_recovery_debt_n;
+          T.ok('🔴 S7-8 · the Recov Debt tile prints its count of measured days', debtN > 0 && s7html('kpiStrip').indexOf('ARI<0.9 days/14d · n=' + debtN + '<') >= 0, String(debtN));
+
+          /* Item 9: each named weekday carries its own count. 2026-06-01 is a Monday. */
+          s7load(
+            [{ d: '2026-06-01', t: '07:00:00', rm: 90 }].concat(
+              ['02', '09', '16'].map(function (n) {
+                return { d: '2026-06-' + n, t: '07:00:00' };
+              })
+            )
+          );
+          S7.run('renderWeekday()');
+          var wd = s7html('wdStats').replace(/<[^>]+>/g, '');
+          T.ok('🔴 S7-9 · the highest and the lowest day carry their counts', wd.indexOf('highest Mon (90.0, n 1)') >= 0 && wd.indexOf('lowest Tue (40.0, n 3)') >= 0, wd);
+
+          /* Item 10: the label decimals follow the bin width. */
+          var ent = s7load(
+            [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) {
+              return { d: '2026-06-0' + n, t: '07:00:00' };
+            })
+          );
+          [0.887, 0.9, 0.915, 0.93, 0.945, 0.96, 0.975, 0.991].forEach(function (v, i) {
+            ent[i].d_spectral_ent = v;
+          });
+          S7.doc.getElementById('histMetric').dataset.filled = '1';
+          S7.doc.getElementById('histMetric').value = 'd_spectral_ent';
+          S7.run('renderHistogram()');
+          var hist = drawn[drawn.length - 1];
+          T.eq('🔴 S7-10 · 0.887 to 0.991 gives six different labels', hist.data.labels.length + ' ' + new Set(hist.data.labels).size, '6 6');
+          T.ok('S7-10 · and a σ that is not 0.0', /σ 0\.04/.test(s7html('histStats')), s7html('histStats'));
+          T.eq('S7-10 · the axis counts readings', hist.options.scales.y.title.text, 'readings');
+
+          /* Item 11: a metric that does not change is not a shortage of pairs. */
+          var pairText = function (x, y) {
+            ['corrX', 'corrY'].forEach(function (id, i) {
+              S7.doc.getElementById(id).dataset.filled = '1';
+              S7.doc.getElementById(id).value = [x, y][i];
+            });
+            S7.doc.getElementById('corrStats').textContent = '';
+            S7.run('renderScatterExplorer()');
+            return S7.doc.getElementById('corrStats').textContent;
+          };
+          s7load(
+            [1, 2, 3, 4, 5].map(function (n) {
+              return { d: '2026-06-0' + n, t: '07:00:00', en: 50 + n };
+            })
+          );
+          T.eq('🔴 S7-11 · five full pairs with a constant metric name that metric', pairText('_stress', '_energy'), 'Stress does not change here, so there is no correlation · n 5');
+          T.eq('S7-11 · two constant metrics are both named', pairText('_stress', '_hr'), 'Stress and Resting HR do not change here, so there is no correlation · n 5');
+          s7load([
+            { d: '2026-06-01', t: '07:00:00' },
+            { d: '2026-06-02', t: '07:00:00' }
+          ]);
+          T.eq('S7-11 · CONTROL: two pairs are still too few', pairText('_stress', '_energy'), 'not enough paired data');
+        }
+
+        /* ── hrvdex-profile.js over the REAL shared record (Tern #23041, items 2 to 7) ──────────
+           The page has no profile fields of its own, so `prof_*` answers null as it does there. Each
+           expected number is worked by hand. Uth-Sørensen is 15.3 × HRmax ÷ resting HR, and Tanaka
+           at 40 years is 180. */
+        var S8 = null;
+        var s8draws = 0;
+        try {
+          S8 = realm(['clock.js', 'kernel-constants.js', 'dex-profile.js', 'metric-registry.js', 'hrvdex-registry.js', 'hrvdex-dsp.js'], {
+            __DEX_NAMESPACED__: true,
+            charts: {}
+          });
+          var s8get = S8.doc.getElementById;
+          S8.doc.getElementById = function (id) {
+            return /^prof_|^profileZones|ansAge/.test(id) ? null : s8get(id);
+          };
+          S8.sb.rerender = function () {
+            s8draws++;
+          };
+          Object.defineProperty(S8.sb, 'allRows', {
+            configurable: true,
+            get: function () {
+              return S8.sb.HRVDex.allRows;
+            }
+          });
+          S8.run(fs.readFileSync(require('path').resolve('hrvdex-profile.js'), 'utf8').replace(/^export /gm, ''));
+        } catch (e) {
+          T.ok('S8 · the shared record, the DSP and the profile file load in one realm', false, String((e && e.stack) || e));
+          S8 = null;
+        }
+        if (S8) {
+          var s8P = S8.sb.DexProfile;
+          S8.sb.HRVDex.setHooks({
+            getProfile: S8.sb.getProfile,
+            calcVo2Cat: S8.sb.calcVo2Cat,
+            setStatus: function () {},
+            setProgress: function () {},
+            inferFromData: S8.sb.inferFromData,
+            renderAll: function () {},
+            rerender: S8.sb.rerender
+          });
+          var s8rows = function (list, synthetic) {
+            var lines = list.map(function (o) {
+              return ['2026-06-0' + o.d, o.t || '07:00:00', 40, 60, 50, o.hr, 1000, 55, 40, 2000, 500, 700, 800, synthetic ? 'true' : ''].join(',');
+            });
+            S8.sb.HRVDex._bare.parseCSV('Date,Time,Stress(HRV),Energy(HRV),HRV Score,Measurement HR,Mean RR,SDNN,rMSSD,Total power,HF,LF,VLF,Synthetic\n' + lines.join('\n'), { replace: true });
+            return S8.sb.HRVDex.allRows;
+          };
+          var s8four = function (hr, t) {
+            return [1, 2, 3, 4].map(function (d) {
+              return { d: d, t: t, hr: hr };
+            });
+          };
+          var s8reset = function (entries) {
+            var m = {};
+            s8P._setStore({
+              getItem: function (k) {
+                return Object.prototype.hasOwnProperty.call(m, k) ? m[k] : null;
+              },
+              setItem: function (k, v) {
+                m[k] = String(v);
+              },
+              removeItem: function (k) {
+                delete m[k];
+              }
+            });
+            Object.keys(entries || {}).forEach(function (k) {
+              s8P.setManual(k, entries[k]);
+            });
+          };
+          var s8det = function () {
+            var d = s8P.getRecord().detected || {};
+            return JSON.stringify([d.hrRest == null ? null : d.hrRest, d.vo2 == null ? null : d.vo2]);
+          };
+          var s8text = function (id) {
+            return String(s8get(id).innerHTML)
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/&nbsp;/g, ' ')
+              .replace(/\s+/g, ' ');
+          };
+
+          /* Items 2 and 3: an estimate is never the test result, and the file in hand sets the rate. */
+          s8reset({ age: 40 });
+          var s8a = s8rows(s8four(70));
+          T.eq('S8-3 · ANTI-VACUITY: file A at 70 bpm stores 70 and 15.3 × 180 ÷ 70 = 39.3', s8det(), '[70,39.3]');
+          T.eq('🔴 S8-2 · an estimate is not a VO₂ ground truth', S8.sb.getProfile().vo2gt, 0);
+          T.ok('🔴 S8-2 · and no row has a deviation from one', isNaN(s8a[3].d_vo2_delta), String(s8a[3].d_vo2_delta));
+          s8rows(s8four(50));
+          T.eq('🔴 S8-3 · file B at 50 bpm gives 15.3 × 180 ÷ 50 = 55.1 on its FIRST load', s8det(), '[50,55.1]');
+          s8reset({ age: 40, hrRest: 60, vo2: 44 });
+          var s8e = s8rows(s8four(50));
+          T.eq('S8-3 · an entered resting HR of 60 comes before the file: 15.3 × 180 ÷ 60 = 45.9', JSON.stringify(s8P.getRecord().detected.vo2), '45.9');
+          T.eq('S8-2 · an entered test result is the ground truth', S8.sb.getProfile().vo2gt, 44);
+          T.ok('S8-2 · and the deviation is a number again', isFinite(s8e[3].d_vo2_delta), String(s8e[3].d_vo2_delta));
+
+          /* Item 4: a generated file is not the wearer. */
+          s8reset({ age: 40 });
+          s8P.prefillFrom({ hrRest: 58, vo2: 47.5 });
+          var s8s = s8rows(s8four(88), true);
+          T.ok('S8-4 · ANTI-VACUITY: the rows carry the synthetic flag', s8s.length === 4 && s8s[0]._synthetic === true, String(s8s.length));
+          T.eq('🔴 S8-4 · a synthetic file writes no detected value', s8det(), '[58,47.5]');
+
+          /* Item 5: a changed profile computes the columns again, and an unchanged one does not. */
+          s8reset({ age: 40, sex: 'M', weight: 80, height: 178, sbp: 120, dbp: 80 });
+          var s8c = s8rows(s8four(60));
+          var s8bap = s8c[3].d_bap;
+          T.ok('S8-5 · ANTI-VACUITY: 15.3 × 180 ÷ 60 = 45.9 at 40 years', Math.abs(s8c[3].d_vo2_base - 45.9) < 1e-9, String(s8c[3].d_vo2_base));
+          s8P.setManual('age', 70);
+          s8P.setManual('sbp', 160);
+          var s8n = s8draws;
+          S8.sb.updateProfile();
+          T.ok('🔴 S8-5 · at 70 years the same row reads 15.3 × 159 ÷ 60 = 40.545', Math.abs(S8.sb.HRVDex.allRows[3].d_vo2_base - 40.545) < 1e-9, String(S8.sb.HRVDex.allRows[3].d_vo2_base));
+          T.ok(
+            '🔴 S8-5 · the adaptation potential moves by 0.014 × 30 + 0.014 × 40 = 0.98',
+            Math.abs(S8.sb.HRVDex.allRows[3].d_bap - s8bap - 0.98) < 1e-9,
+            s8bap + ' → ' + S8.sb.HRVDex.allRows[3].d_bap
+          );
+          T.eq('S8-5 · and the page draws once', s8draws - s8n, 1);
+          S8.sb.HRVDex.allRows[3].d_vo2_base = -1;
+          S8.sb.updateProfile();
+          T.eq('S8-5 · an unchanged profile computes nothing', S8.sb.HRVDex.allRows[3].d_vo2_base, -1);
+
+          /* Item 6: the ACSM norms are per sex. The same 38 is Fair for a man and Excellent for a woman. */
+          s8reset({ age: 40 });
+          T.eq('🔴 S8-6 · no entered sex gives no category', s8rows(s8four(72))[3].d_vo2_cat, '—');
+          s8reset({ age: 40, sex: 'M' });
+          var s8m = s8rows(s8four(72))[3].d_vo2_cat;
+          s8reset({ age: 40, sex: 'F' });
+          var s8f = s8rows(s8four(72))[3].d_vo2_cat;
+          T.ok('S8-6 · CONTROL: each entered sex gives a category, and the two differ', s8m !== '—' && s8f !== '—' && s8m !== s8f, s8m + ' / ' + s8f);
+          var s8panel = s8text('profileDerived');
+          T.ok('S8-6 · ANTI-VACUITY: the derived panel draws', s8panel.indexOf('VO₂ category') >= 0, s8panel.slice(0, 200));
+
+          /* Item 7: a resting heart rate needs a reading at rest. */
+          s8reset({ age: 40 });
+          s8rows(s8four(95, '15:00:00'));
+          T.ok(
+            '🔴 S8-7 · four afternoon readings at 95 bpm are not a resting HR',
+            /Resting HR: not detected \(0 morning or all-night readings, 3 needed\)/.test(s8text('inferBanner')),
+            s8text('inferBanner')
+          );
+          T.eq('🔴 S8-7 · and nothing is stored', s8det(), '[null,null]');
+          s8rows([
+            { d: 1, hr: 55 },
+            { d: 2, hr: 57 },
+            { d: 3, t: '15:00:00', hr: 95 }
+          ]);
+          T.ok('S8-7 · two morning readings are too few', /not detected \(2 morning or all-night readings, 3 needed\)/.test(s8text('inferBanner')), s8text('inferBanner'));
+          s8rows([
+            { d: 1, hr: 55 },
+            { d: 2, hr: 57 },
+            { d: 3, hr: 61 },
+            { d: 4, t: '15:00:00', hr: 95 }
+          ]);
+          var s8b = s8text('inferBanner');
+          T.ok('S8-7 · three give their median and their own range', /Resting HR: 57 bpm \(3 morning or all-night readings\)/.test(s8b) && s8b.indexOf('55–61 bpm') >= 0, s8b);
+          T.ok('S8-7 · the maximum reads all four rows', /Max HR observed: 95 bpm \(n 4\)/.test(s8b), s8b);
+          T.eq('S8-7 · each heart rate of the banner has its badge', (String(s8get('inferBanner').innerHTML).match(/class="ev /g) || []).length, 3);
+          var s8r = s8rows([
+            { d: 1, t: '22:00:00', hr: 55 },
+            { d: 2, t: '22:00:00', hr: 57 },
+            { d: 3, t: '22:00:00', hr: 61 }
+          ]);
+          T.ok('S8-7 · CONTROL: three evening readings give none', /not detected/.test(s8text('inferBanner')), s8text('inferBanner'));
+          s8r.forEach(function (r) {
+            r._spanMin = 480;
+          });
+          T.eq('S8-7 · a record of the whole night is a reading at rest at any start hour', S8.sb._hrvRestInfer(s8r).restingHR, 57);
         }
 
         /* ── pulsedex-render.js ── R1 (_ansPct) · R2 · R3 · R6 · R8 (renderTable rows) · R7 (reRender) */

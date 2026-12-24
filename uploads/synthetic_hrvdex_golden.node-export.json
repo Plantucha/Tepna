@@ -1247,7 +1247,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -1320,7 +1321,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -1393,7 +1395,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -1466,7 +1469,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "undatedKept": 0,
         "orderBasis": "date"
@@ -1539,7 +1543,8 @@
           "n": 0,
           "undated": 0,
           "tMs": [],
-          "dates": []
+          "dates": [],
+          "byReason": {}
         },
         "importScoresExcluded": 0,
         "undatedKept": 0,
@@ -2002,7 +2007,16 @@
       "SDNN shifted +22.85ms (95% CI excludes 0)",
       "rMSSD shifted +9.46ms (95% CI excludes 0)",
       "Stress shifted +8.63 (95% CI excludes 0)"
-    ]
+    ],
+    "rowSelection": {
+      "rowClass": "spot",
+      "rowsGiven": 30,
+      "rowsTrended": 30,
+      "allNightRows": 0,
+      "spotRows": 30,
+      "generatedExcluded": 0,
+      "generated": false
+    }
   },
   "ganglior_events": [],
   "nEventsWithheld": 0,
