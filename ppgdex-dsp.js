@@ -8017,7 +8017,9 @@
        its value: the share only says that the ACF could not choose. No window ran ⇒ null, never 0. */
     const _cadW = perChannel[refIdxUsed].cadWindows > 0 ? perChannel[refIdxUsed].cadWindows : 0;
     const cadenceDoubtWindows = _cadW > 0 ? _cadW : null;
-    const cadenceDoubtPct = _cadW > 0 ? Math.round((100 * (perChannel[refIdxUsed].cadDoubt || 0)) / _cadW) : null;
+    // A count that did not arrive (a worker path that lost the field) is absent, never a zero share.
+    const _cadD = perChannel[refIdxUsed].cadDoubt;
+    const cadenceDoubtPct = _cadW > 0 && Number.isFinite(_cadD) ? Math.round((100 * _cadD) / _cadW) : null;
     const cons = consensusBeats(perChannel, refIdxUsed, rec.fs);
     // A source whose 8 Hz foot is noisy (`rec.footHiHz`, set by the app per device) re-times the same
     // voted beats in a narrower band. Absent ⇒ the consensus feet stand, byte-identical.
