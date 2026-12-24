@@ -451,6 +451,30 @@ def test_a_record_too_short_for_a_nordic_header_is_counted_and_witnesses_nothing
     assert "  no crc claim    : 3 (2 not classified)" in ble_sniff.format_report(s)
 
 
+def test_a_summary_with_no_device_to_follow_counts_none_for_it():
+    s = ble_sniff.summarise(_pcap(_adv(0x0), _connect_ind(PHONE_WIRE, RESMED_WIRE)))
+    assert (s["follow"], s["follow_adv_packets"], s["follow_connects"]) == (None, 0, 0)
+    assert len(s["connects"]) == 1 and s["advertisers"] == {RESMED: 1}
+
+
+def test_the_sample_object_states_each_of_its_values():
+    v = ble_sniff.verdict_sample()
+    assert v["population"] == {"checked": 2, "eligible": 3, "excluded": 1}
+    assert v["result"] == {
+        "total": 3,
+        "crc_bad": 1,
+        "no_crc_claim": 0,
+        "unclassified": 0,
+        "adv_channel": 1,
+        "data_channel": 1,
+        "follow": None,
+        "follow_adv_packets": 0,
+        "follow_connects": 0,
+    }
+    assert v["evidence"] == ["capture-host/ble_sniff.py", "<synthetic summary>"]
+    assert v["producedBy"]["tool"] == "capture-host/ble_sniff.py"
+
+
 def test_an_unknown_verdict_keeps_the_two_counts_of_the_followed_device():
     """The counts are the only pointer to the PHY or to a link that never opened. The causes stay out,
     because a record that nothing classified can also be a CONNECT_IND or an advertisement."""

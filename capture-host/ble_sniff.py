@@ -141,8 +141,7 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
     a radio packet, so it is no witness for a connection. Three stray bytes gave a PASS before.
     """
     total = adv = data_channel = crc_bad = no_crc_claim = unclassified = 0
-    first_ts: float | None = None
-    last_ts: float | None = None
+    span: tuple[float, float] | None = None
     pdus: Counter = Counter()
     advertisers: Counter = Counter()
     connects: list[tuple[str, str]] = []
@@ -153,8 +152,7 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
         # min/max, not first/last-seen: the span exists to expose a capture that died early, and a
         # writer that flushed out of order must not be able to shrink it. CRC-bad records still
         # extend it — a corrupted record is still a record in time.
-        first_ts = ts if first_ts is None else min(first_ts, ts)
-        last_ts = ts if last_ts is None else max(last_ts, ts)
+        span = (ts, ts) if span is None else (min(span[0], ts), max(span[1], ts))
         crc = crc_ok(pkt)
         if crc is False:
             # A failed CRC means the BYTES are noise — excluding the record from every content
@@ -186,22 +184,23 @@ def summarise(data: bytes, follow: str | None = None) -> dict:
         elif len(body) >= _ADDR_LEN:
             advertisers[mac(body[:_ADDR_LEN])] += 1
 
-    followed = sum(1 for _, advertiser in connects if advertiser == want) if want else 0
+    # With no device to follow, `want` is None, and no address equals it: both counts are then 0.
+    followed = sum(1 for _, advertiser in connects if advertiser == want)
     return {
         "total": total,
         "crc_bad": crc_bad,
         "no_crc_claim": no_crc_claim,
         "unclassified": unclassified,
-        "first_ts": first_ts,
-        "last_ts": last_ts,
-        "duration_s": None if first_ts is None or last_ts is None else last_ts - first_ts,
+        "first_ts": None if span is None else span[0],
+        "last_ts": None if span is None else span[1],
+        "duration_s": None if span is None else span[1] - span[0],
         "adv_channel": adv,
         "data_channel": data_channel,
         "pdus": dict(pdus),
         "advertisers": dict(advertisers),
         "connects": connects,
         "follow": want,
-        "follow_adv_packets": advertisers.get(want, 0) if want else 0,
+        "follow_adv_packets": advertisers[want],
         "follow_connects": followed,
     }
 
