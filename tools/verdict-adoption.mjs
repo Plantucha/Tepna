@@ -69,6 +69,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeRootOrDie } from './write-root.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { CLS_CODE, blankComments, classify } from './js-lex.mjs';
 import { declaresSelftest } from './selftest-all.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
@@ -1503,6 +1504,8 @@ export function triage(root, files) {
 }
 
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   const fails = [];
   let ran = 0;
   const ok = (c, m) => {

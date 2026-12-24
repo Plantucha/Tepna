@@ -59,6 +59,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { measuredDenominator } from './mutate.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
@@ -176,6 +177,8 @@ export function revertAll(root, deps) {
 }
 
 function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   let pass = 0;
   let fail = 0;
   const ck = (name, got, want) => {

@@ -6,6 +6,9 @@
 # out of `format.yml`, with the real Biome of this checkout. Biome reads a git that failed as "0 files" and
 # exits 0, so a step that ends green can have checked nothing. The text of the step cannot show that.
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 D="$(mktemp -d)" || exit 1

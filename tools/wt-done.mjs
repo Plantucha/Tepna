@@ -39,6 +39,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, positionalArgs, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 
 /* ONE spec, read twice: the guard refuses an undeclared flag with it, and `positionalArgs`
    skips each valued flag's VALUE with it, so a flag written before the positional cannot be
@@ -1133,6 +1134,8 @@ function main(argv) {
 
 /* self-test: node tools/wt-done.mjs --selftest (pure core only — no repo, no gh) */
 if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   /* COUNTED, not narrated. This line read `selftest: 6/6 ok` as a hardcoded string while the file
      carried fourteen assertions — the same defect as an advisory row that prints its baseline
      instead of its measurement: a summary that cannot be wrong is not a summary. */

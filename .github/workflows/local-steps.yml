@@ -172,6 +172,9 @@ jobs:
       - name: verify:bus-conf-provenance
         if: ${{ !cancelled() }}
         run: npm run -s verify:bus-conf-provenance
+      - name: verify:git-env-selftests
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:git-env-selftests
       - name: verify:module-carriers
         if: ${{ !cancelled() }}
         run: npm run -s verify:module-carriers
