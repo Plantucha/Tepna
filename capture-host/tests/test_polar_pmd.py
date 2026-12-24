@@ -1565,6 +1565,7 @@ def test_stated_factor_text_keeps_an_unread_frame_apart_from_a_factor_the_device
     assert (
         pmd.stated_factor_text(split) == "no factor in its first reply frame, and more frames follow that nothing reads"
     )
+    assert pmd.stated_factor_text(whole + b"\x01") == "no factor", "the settings after byte 4 are not that mark"
     stated = "0.0085695 per LSB, which is not applied"
     assert pmd.stated_factor_text(_start_reply(_FACTOR)) == stated
     assert pmd.stated_factor_text(split + _FACTOR) == stated, "a factor in the first frame is read all the same"
