@@ -7,6 +7,7 @@ when it should not is worse than no updater at all: the box was already survivin
 failure this could newly introduce is a destroyed night."""
 
 import contextlib
+import fcntl
 import json
 import os
 import subprocess
@@ -462,6 +463,51 @@ def test_a_SECOND_consecutive_failure_names_the_streak(box, tmp_path):
     assert r.returncode == 1
     assert "failure 2 IN A ROW" in r.stderr
     assert box["fails"].read_text().split()[0] == "2"
+
+
+def _alerts(box):
+    return box["alert_calls"].read_text().splitlines() if box["alert_calls"].exists() else []
+
+
+def test_a_PENDING_tick_between_two_failures_does_not_clear_the_streak(box, tmp_path):
+    """🔴 The box runs `--pending-only` every 2 minutes and the full tick every hour. The pending tick does
+    not fetch or install, so its exit 0 is no evidence that the failed step works again. It cleared the
+    mark each time, so the hourly run never got to failure 2 and the phone alert could not be sent."""
+    _fail(box, tmp_path)
+    p = _run(box, "--pending-only")
+    assert p.returncode == 0
+    assert "recovered" not in p.stdout, "nothing that failed was tried again"
+    r = _fail(box, tmp_path)
+    assert "failure 2 IN A ROW" in r.stderr
+    assert box["fails"].read_text().split()[0] == "2"
+    assert len(_alerts(box)) == 1
+    # The latch is the other half: a pending tick after the alert must not send "back".
+    _run(box, "--pending-only")
+    assert len(_alerts(box)) == 1
+
+
+def test_a_tick_that_finds_the_LOCK_BUSY_does_not_clear_the_streak(box, tmp_path):
+    """It exits 0 before it does any work, so it is no evidence of a recovery either."""
+    _fail(box, tmp_path)
+    with open(box["lock"], "w") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        r = _run(box)
+    assert r.returncode == 0 and "holds the lock" in r.stdout
+    assert "recovered" not in r.stdout
+    assert box["fails"].read_text().split()[0] == "1"
+
+
+def test_a_FULL_run_that_succeeds_still_clears_the_streak_and_says_so_once(box, tmp_path):
+    """The control. A streak that nothing clears would be the opposite fault."""
+    _fail(box, tmp_path)
+    _fail(box, tmp_path)
+    assert len(_alerts(box)) == 1
+    r = _run(box)
+    assert r.returncode == 0 and "recovered after 2 consecutive" in r.stdout
+    assert not box["fails"].exists()
+    assert len(_alerts(box)) == 2, "one lost, one back"
+    _run(box)
+    assert len(_alerts(box)) == 2
 
 
 def test_the_streak_counts_a_NON_die_failure_too(box):
