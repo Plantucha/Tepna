@@ -6319,22 +6319,7 @@
       "why": "`default=None` restates argparse's own default. `add_argument` stores None when no `default` is given, so `a.adapter` is None under both forms for every argv, and no observer of `main` can tell them apart. The kwarg stays because it states the intent the help text promises — an omitted adapter means the BlueZ default, not an error. The CONTRAST is the value's journey: mutants that drop the adapter on the way to `list_recordings_ex` or `pull_recording` are killed by `test_the_listing_cli_passes_the_address_and_adapter_through`."
     }
   ],
-  "stallsampler.py": [
-    {
-      "class": "no-distinguishing-input",
-      "key": "- frames = [f\"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]] | + frames = [f\"{s.name} ({s.filename.rsplit('/', )[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]]",
-      "function": "thread_stacks",
-      "probe": "applied each mutant to stallsampler.py by hand and ran the module's own suite (`pytest tests/test_stallsampler.py`, 33 tests) against each: both stayed green. The same pass killed all 17 other survivors #3654 reported, including `[-1]` -> `[+1]` and `[-1]` -> `[-2]` on this very expression, so the suite does observe the segment this line selects. The frames it saw were real `traceback.extract_stack` frames from three shapes of filename: an absolute test path with many separators, the module path of a parked worker thread, and a synthetic `<probe>` name with no separator at all (`test_a_SYNTHETIC_filename_with_NO_directory_still_renders`).",
-      "why": "`maxsplit` cannot reach the value. `s.rsplit('/', n)[-1]` is the text after the last separator for every n >= 1 and for the unbounded default, because the index counts from the end and each larger maxsplit only adds elements to the FRONT of the list. A name with no separator returns a one-element list under all three, and the basename is that element. So no filename distinguishes them. The literal 1 stays because one split is the only split this line needs, which is a cost argument and not a behavioural one. The contrast is the index itself: `[+1]` raises on a separator-less name and `[-2]` returns the directory, and the suite kills both."
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- frames = [f\"{s.name} ({s.filename.rsplit('/', 1)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]] | + frames = [f\"{s.name} ({s.filename.rsplit('/', 2)[-1]}:{s.lineno})\" for s in _tb.extract_stack(frame)[-limit:]]",
-      "function": "thread_stacks",
-      "probe": "applied each mutant to stallsampler.py by hand and ran the module's own suite (`pytest tests/test_stallsampler.py`, 33 tests) against each: both stayed green. The same pass killed all 17 other survivors #3654 reported, including `[-1]` -> `[+1]` and `[-1]` -> `[-2]` on this very expression, so the suite does observe the segment this line selects. The frames it saw were real `traceback.extract_stack` frames from three shapes of filename: an absolute test path with many separators, the module path of a parked worker thread, and a synthetic `<probe>` name with no separator at all (`test_a_SYNTHETIC_filename_with_NO_directory_still_renders`).",
-      "why": "`maxsplit` cannot reach the value. `s.rsplit('/', n)[-1]` is the text after the last separator for every n >= 1 and for the unbounded default, because the index counts from the end and each larger maxsplit only adds elements to the FRONT of the list. A name with no separator returns a one-element list under all three, and the basename is that element. So no filename distinguishes them. The literal 1 stays because one split is the only split this line needs, which is a cost argument and not a behavioural one. The contrast is the index itself: `[+1]` raises on a separator-less name and `[-2]` returns the directory, and the suite kills both."
-    }
-  ],
+  "stallsampler.py": [],
   "qc_child.py": [
     {
       "line": 44,

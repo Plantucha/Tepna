@@ -787,7 +787,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # nothing polls. +2, which is the whole delta.
     # 394 → 395 on 2026-12-24 (a failed card read waits, board #23170): `_cpap_fail_job` puts the reason on the
     # job row and names the wait. +1, which is the whole delta.
-    assert n == 395, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 395 → 396 on 2026-12-24 (each night has its own stall cap, board #23630): `_stall_night` names the night
+    # that the sampler counts by. +1, which is the whole delta.
+    assert n == 396, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

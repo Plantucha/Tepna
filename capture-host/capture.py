@@ -1335,6 +1335,10 @@ def note_data(name: str, mono: float) -> None:
     _LAST_DATA[name] = mono
 
 
+#: Busy scans in a row after which the watchdog says once that its deafness check has no answer.
+_BUSY_ROUNDS_WARN = 3
+
+
 def radio_looks_deaf(seen: int, connected_any: bool, consecutive_silent: int, min_silent_rounds: int = 2) -> bool:
     """PURE: is the radio DEAF — up, unwedged by every existing test, and hearing nothing?
 
@@ -10079,6 +10083,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
     consecutive = cycles = silent = healthy_run = failovers = 0
     unanswered = 0  # power-cycles bluetoothctl never answered: refunded from `cycles`, but only so far
     deaf_restarts, deaf_day = 0, None  # deafness-rung restart budget, reset each day
+    busy_rounds = 0  # scans in a row that another scan kept from listening
     distress_fired = False  # rising-edge latch for the adapter-level distress log (once per episode)
     absent_fired = False  # the same latch for the ABSENT-pin cause: one line per episode
     unlisted_run = 0  # consecutive polls on which BlueZ lacked the pinned radio that the kernel has
@@ -10244,7 +10249,7 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
             # and it is also the only state where probing cannot contend with our own connects.
             connected_any = any(d["connected"] for d in devs)
             if connected_any:
-                silent = 0
+                silent = busy_rounds = 0
             else:
                 refused = ""
                 try:
@@ -10261,10 +10266,24 @@ async def adapter_watchdog(adapter_mac, cfg: dict):
                     # and the text names it.
                     if n_seen == 0 and found is not None and found.refused:
                         refused = f" — the scan did not start: {found.refused}"
-                        n_seen = -1 if found.busy else 0
+                        if found.busy:
+                            n_seen = -1
+                            # A SCAN THAT STAYS BUSY FOR HOURS adds no silent round, so nothing else would
+                            # say that this rung cannot answer (Tern #23630). ONE warning and no restart:
+                            # another program can hold the scan, and a restart would break its work.
+                            busy_rounds += 1
+                            if busy_rounds == _BUSY_ROUNDS_WARN:
+                                log.warning(
+                                    "watchdog: %d scans in a row heard nothing because another scan holds the "
+                                    "radio (%s) — the deafness check cannot answer until that scan ends",
+                                    busy_rounds,
+                                    found.refused,
+                                )
                 except Exception as e:
                     n_seen = -1  # a failed PROBE is not evidence about the radio
                     log.debug("watchdog: deafness probe failed: %r", e)
+                if n_seen >= 0:
+                    busy_rounds = 0  # this scan listened, so the row of busy scans ended
                 if n_seen == 0:
                     silent += 1
                     log.warning(
@@ -15110,18 +15129,26 @@ async def loop_monitor(period_s: float = 1.0):
             )
 
 
-def _stall_sink(captures: str, settle_s: float):
+def _stall_night(captures: str, settle_s: float):
+    """The night a stall belongs to, asked PER ROW rather than once at arm time.
+
+    The sampler outlives the night boundary: a watch armed at 21:00 is still running when the next
+    night's directory appears, and a night captured at arm time would file every later stall into the
+    wrong one. The sampler counts its cap by this answer, and the row carries it to the sink."""
+    return lambda: _current_night(captures, settle_s, capturing_only=True)
+
+
+def _stall_sink(captures: str):
     """The file half of the stall sampler: one JSON line into `<night>/STALLS.jsonl`.
 
-    It resolves the night PER ROW rather than once at arm time, because the sampler outlives the night
-    boundary — a watch armed at 21:00 is still running when the next night's directory appears, and a
-    path captured at arm time would file every later stall into the wrong night.
+    The row names its night (`_stall_night`). A closing row names the night that LOST the rows, which
+    can be over by then, so the sink must not ask for the current one.
 
     ⚠️ A STALL WITH NOWHERE TO FILE IT STILL REACHES THE JOURNAL. Before the first night directory
     exists there is no file to append to, and a sampler that returned quietly there would lose exactly
     the stalls that happen during start-up — the ones with the most threads doing first-time work.
 
-    It asks for a CAPTURING night and files nothing without one. A night a device still writes is the
+    `_stall_night` asks for a CAPTURING night, and a row with none files nothing. A night a device still writes is the
     only night a stall belongs to. An idle box filed its stalls into the newest finished night, and that
     write kept the finished night active, so the rows and the folder disagreed (board 14000)."""
 
@@ -15132,7 +15159,7 @@ def _stall_sink(captures: str, settle_s: float):
         #: whether it waited on a page fault (residue
         #: `2026-12-08-the-worst-loop-stall-is-a-blocking-frame-and-not-the-parse-it-names`).
         faults = stallsampler.fault_note(row)
-        night = _current_night(captures, settle_s, capturing_only=True)
+        night = row["night"]
         if night is None:
             log.warning(
                 "stall sampler: %.0f ms stall and NO night dir is CAPTURING, so the journal holds it — %s — threads: %s",
@@ -15180,10 +15207,12 @@ async def stall_sampler_watch(cfg: dict, root: str):
     if not scfg.get("enabled", False):
         log.info("stall sampler: OFF — stall_sampler.enabled is false")
         return
+    captures = os.path.join(root, "captures")
     sampler = stallsampler.StallSampler(
         float(scfg.get("threshold_ms", stallsampler.THRESHOLD_MS)),
         int(scfg.get("max_rows", stallsampler.MAX_ROWS)),
         loop_ident=threading.get_ident(),  # this coroutine runs on the loop thread
+        night=_stall_night(captures, float((cfg.get("storage") or {}).get("settle_sec", _NIGHT_SETTLE_S))),
     )
     beat = stallsampler.LoopBeat()
     stop = threading.Event()
@@ -15191,10 +15220,7 @@ async def stall_sampler_watch(cfg: dict, root: str):
         target=sampler.run,
         args=(
             lambda: beat.mono,
-            _stall_sink(
-                os.path.join(root, "captures"),
-                float((cfg.get("storage") or {}).get("settle_sec", _NIGHT_SETTLE_S)),
-            ),
+            _stall_sink(captures),
             stop.is_set,
         ),
         name="stall_sampler",
@@ -15203,7 +15229,7 @@ async def stall_sampler_watch(cfg: dict, root: str):
     th.start()
     log.info(
         "stall sampler: ON — a stall >= %.0f ms writes ONE row naming every thread to "
-        "<night>/STALLS.jsonl (cap %d rows, tick %.0f ms)",
+        "<night>/STALLS.jsonl (cap %d rows a night, tick %.0f ms)",
         sampler.threshold_ms,
         sampler.max_rows,
         sampler.interval_ms,

@@ -265,6 +265,15 @@ def test_WXT13_only_a_TRUE_closing_row_with_an_INT_count_answers(tmp_path, close
     assert loss_audit.stall_rows(night)["dropped_past_cap"] is None
 
 
+def test_TWO_closing_rows_in_one_file_lost_their_SUM(tmp_path):
+    """Tern #23630, S1. A night that stops and starts again, or a daemon that restarts, closes twice, and
+    each closing row counts from the one before it."""
+    night = str(tmp_path / "2026-09-25")
+    closing = [_row(capped=True, closes_cap=True, dropped_before=n) for n in (7, 2)]
+    _jsonl(night, _row(capped=True, dropped_before=0), *closing)
+    assert loss_audit.stall_rows(night)["dropped_past_cap"] == 9
+
+
 def test_WXT13_an_UNCAPPED_file_keeps_its_count(tmp_path):
     night = str(tmp_path / "2026-09-25")
     _jsonl(night, _row(dropped_before=0), _row(dropped_before=0))
