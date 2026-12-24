@@ -3484,8 +3484,8 @@
      usual case, because the filter leaves no beat there and the line repeated the last value.
      `marks` holds arrays aligned with `nn` (the kept beats). `removed[k]` speaks for the stretch
      BEFORE beat k, so it is read at the next beat. `dropouts` holds `[from, to]` spans in seconds. `marks` is OPTIONAL and LAST:
-     without it `hrSeries` is as before. The band-pass keeps the held values, so events and index do
-     not move. */
+     without it `hrSeries` is as before. The band-pass keeps the held values, so `corrected`, `noTrust`
+     and `removed` move no event and no index. `dropouts` does: it replaces `spansGap` as the mask. */
   /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
       @param {{ corrected: ArrayLike<number>, noTrust: ArrayLike<number>,
       dropouts?: number[][], removed?: ArrayLike<number> } | null} [marks] */
@@ -3536,6 +3536,13 @@
          j+1, so the entry that describes it is `spansGap[j + 1]`, not `spansGap[j]` — indexing the
          pre-gap beat would have marked the dropout COVERED and left the fix inert. */
       covered[s] = spansGap && spansGap[Math.min(j + 1, N - 1)] ? 0 : 1;
+    }
+    /* `dropouts` WINS OVER `spansGap`. A mask by beat index is correct only for the same beats. The
+       confidence filter removes beats from `nn`, and one removed beat moves each later dropout to a
+       wrong place. A span in seconds has no index, so it needs no beat to carry it. */
+    if (marks && marks.dropouts) {
+      covered.fill(1);
+      for (const d of marks.dropouts) for (let s = Math.max(0, Math.floor(d[0]) + 1); s < M && s <= d[1]; s++) covered[s] = 0;
     }
     let coveredSec = 0;
     for (let s = 0; s < M; s++) coveredSec += covered[s];
@@ -3754,8 +3761,7 @@
     const hrAbsent = [];
     const hrAbsentSec = { dropout: 0, 'untrusted-beats': 0 };
     for (let s = 0; s < M; s++) {
-      const lost = marks && marks.dropouts ? marks.dropouts.some((d) => s > d[0] && s <= d[1]) : !covered[s];
-      const why = lost ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
+      const why = !covered[s] ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
       hrOut[s] = why ? null : sm[s];
       if (!why) continue;
       hrAbsentSec[why]++;
@@ -5170,7 +5176,7 @@
     prog(72, '5-min epoch engine…');
     /* The 1 Hz line comes FIRST, because a 5-min row refuses on the seconds that the line refuses. The
        call reads the kept-beat series alone, so its place in this function changes no figure of it. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, null, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
     const _lineOff = cvhrRaw.hrAbsentSec ? cvhrRaw.hrAbsent.filter((q) => q.reason === 'untrusted-beats') : [];
     const lineRefused = Array.from(tt, (t) => (_lineOff.some((q) => Math.floor(t) >= q.from && Math.floor(t) <= q.to) ? 1 : 0));
     const epochsRefused = [];
