@@ -10,6 +10,8 @@ import re
 
 #: `_RunSidecar.close` writes this line once per writer, last. A resumed file holds one per episode.
 _CLOSE = re.compile(rb"^# runs=\d+ errors=(\d+) examined=(\d+) channels=(\d+)$")
+#: The packet-counter sidecar of a Muse raw file closes on this line (`writers._CounterGapSidecar`).
+_COUNTER_CLOSE = re.compile(rb"^# final rule=counter-gap examined=(\d+) rows=\d+ unexamined=(\d+) errors=(\d+)$")
 
 
 def closes(path: str) -> list[tuple[int, int, int]]:
@@ -41,3 +43,17 @@ def fault(path: str, rows: int | None) -> str | None:
     if not errors and examined == owed:
         return None
     return f"errors={errors} examined={examined} of {'unknown' if owed is None else owed}"
+
+
+def counter_fault(path: str, rows: int) -> str | None:
+    """`fault` for the packet-counter sidecar of a raw file of `rows` packets, in the same words. That form
+    counts packets, and the first packet of an episode has no packet before it: it is `unexamined`, and it
+    is accounted for. Held on the archived raw files."""
+    if not os.path.exists(path):
+        return "absent"
+    with open(path, "rb") as fh:
+        found = [m for line in fh if (m := _COUNTER_CLOSE.match(line))]
+    if not found:
+        return "no-close-line"
+    seen, errors = sum(int(m[1]) + int(m[2]) for m in found), sum(int(m[3]) for m in found)
+    return None if not errors and seen == rows else f"errors={errors} examined={seen} of {rows}"
