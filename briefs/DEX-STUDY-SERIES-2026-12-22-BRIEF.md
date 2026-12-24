@@ -3,7 +3,7 @@ Copyright 2026 Michal Planicka
 SPDX-License-Identifier: Apache-2.0
 -->
 
-**Status:** IN-PROGRESS — 2026-12-23 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. The stamped pre-statement of Modrat is on main, #8593. Vrtet has none on main, and neither tool has read a real record. Round 2 of study 2 is read, #8524) · **Created:** 2026-12-22
+**Status:** IN-PROGRESS — 2026-12-23 (the scoring tool of Modrat is on main, #8508, and the scoring core of Vrtet, #8513. The stamped pre-statement of Modrat is on main, #8593. Vrtet has none on main, and neither tool has read a real record. Round 2 of study 2 is read, #8524. Prist is read: FAIL, 2026-12-24) · **Created:** 2026-12-22
 
 # The study series after studies 1 to 3: names, order, sessions and the home of each part
 
@@ -66,7 +66,7 @@ stage refit Klimbat at 100. On that scale study 1 (Chrupat) was 15, Lapat was 50
 | Vrtet | Rook | Rook | 2026-12-22, with the licence and sensor-site check |
 | Tepat | Swift | Swift | after its open PpgDex pull requests |
 | Drimat | Osprey | Osprey | after Tepat has a result |
-| Prist | not assigned | not assigned | after the owner permits the download of the open set |
+| Prist | Rook | Rook; Ibis repaired the channel rule (#8654) | read 2026-12-24: FAIL, see `pre-statements/2026-12-24-spindle-count-study.result.md` |
 | Study 2, round 2 | Lark | none; the estimator is a function of the tool | 2026-12-22 |
 
 A pre-statement is research work. The coordinator gives it to a session on the research model
@@ -94,7 +94,7 @@ A variant of a closed idea is a new idea with new lines.
 4. Bodovat: one sheet for each of the 10 scores, then the ruling of the owner.
 5. Tepat: pre-statement, stamp, development, one read.
 6. Drimat: starts after Tepat has a result.
-7. Prist: starts after the owner permits the download.
+7. Prist: done 2026-12-24. One read, status FAIL: L1, L3 and L5 do not pass. No third run.
 
 ## Acceptance
 
@@ -112,4 +112,4 @@ on the same day.
 ## Notes
 
 - Study 5 has two names because part 2 needs the result of part 1.
-- Prist is not in the chart of the evidence brief. Its open set is not on disk.
+- Prist is not in the chart of the evidence brief. Its open set is on the rig only, and no file of it is in a repository.
