@@ -83501,7 +83501,9 @@
       var remMeasured = D.sleepArchitecture(['wake', 'REM', 'light']);
       T.eq('control: REM at onset behind a scored wake epoch keeps its measured 0', remMeasured.arch.latencyRemMin, 0);
       var remLater = D.sleepArchitecture([null, 'light', 'light', 'REM']);
-      T.eq('control: REM after a light onset keeps its distance, unscored epoch or not', remLater.arch.latencyRemMin, 1);
+      /* Tern #23680 · this leg once held 1 min. The unscored epoch saw no onset, so the distance has no start. */
+      T.eq('REM after a light onset that only an unscored epoch comes before reads null', [remLater.arch.latencyRemMin, remLater.absence.latencyRemMin].join('|'), '|onset-unobserved');
+      T.eq('control: a wake epoch before the unscored one keeps the distance', D.sleepArchitecture(['wake', null, 'light', 'light', 'REM']).arch.latencyRemMin, 1);
     });
     group('EEGDex EN-1 — the flat and rail shares divide by the samples the census examined', 'eegdex-dsp · absence · census', function (T) {
       var M = env.EEGDSP;
@@ -83567,6 +83569,156 @@
       T.eq('CONTROL · …and a measured REM latency', wakeFirst.arch.latencyRemMin, 0.5);
       var remMeasured = D.sleepArchitecture(['wake', 'REM', 'light']);
       T.eq('CONTROL · REM at a witnessed onset keeps its measured 0', remMeasured.arch.latencyRemMin, 0);
+    });
+    /* D2 (Ibis #23673, Tern #23680) · 240 unscored epochs before the first sleep epoch gave a sleep latency of
+       120 min, and no scored epoch had seen the person awake. At epoch 0 the same night refused. */
+    group('EEGDex D2 — with no scored epoch before the onset, neither latency has a value', 'eegdex-dsp · absence · latency', function (T) {
+      var D = env.EEGDSP;
+      function before(list) {
+        var o = D.sleepArchitecture(list.concat(['light', 'light', 'REM', 'light'])),
+          a = o.arch,
+          b = o.absence;
+        return [a.latencySleepMin, b.latencySleepMin || '-', a.latencyRemMin, b.latencyRemMin || '-'].join(' ');
+      }
+      T.eq('one unscored epoch before the onset: both read null with the reason', before([null]), ' onset-unobserved  onset-unobserved');
+      T.eq('…and 240 of them too', before(new Array(240).fill(null)), ' onset-unobserved  onset-unobserved');
+      T.eq('CONTROL · no epoch before the onset keeps its own reason', before([]), ' record-began-asleep  record-began-asleep');
+      T.eq('CONTROL · a wake epoch and then unscored ones keep the elapsed time', before(['wake', null, null]), '1.5 - 1 -');
+      T.eq('CONTROL · unscored epochs and then a wake epoch keep it too', before([null, null, 'wake']), '1.5 - 1 -');
+      var noRem = D.sleepArchitecture([null, 'light', 'wake']);
+      T.eq('with no REM, the REM latency names REM as the absent thing', noRem.absence.latencySleepMin + ' ' + noRem.absence.latencyRemMin, 'onset-unobserved no-rem-epoch');
+      T.eq('…and the count of the unscored epochs stays published', JSON.stringify(noRem.unscoredSpans.beforeOnset), JSON.stringify({ unscored: 1, epochs: 1 }));
+      var U = env.EEGUI;
+      if (U && U.archHtml)
+        T.ok(
+          'the page gives the reason in words',
+          /epochs that nobody scored come before the first sleep seen/.test(
+            U.archHtml({ nEpochs: 3, epochSec: 30, architecture: noRem.arch, architectureAbsence: noRem.absence, architectureUnscoredSpans: noRem.unscoredSpans })
+          )
+        );
+      else T.skip('EEGUI.archHtml', 'eegdex-render not wired in this lane');
+    });
+    /* D1 (Ibis #23673, Tern #23680) · the fit read the index of the MEASURED list. The night below falls by 200
+       a stretch from 1000, so the answer is -20 % per period, and with one stretch absent it read -30. */
+    group('EEGDex D1 — an excluded stretch keeps its number, so the slow-wave slope does not close the gap', 'eegdex-dsp · eegdex-render · slow-wave · known-answer', function (T) {
+      var D = env.EEGDSP;
+      var POWER = [1000, 800, 600, 400];
+      /* Four stretches of 60 deep epochs with REM between them. `gone` lists the stretches with no stage, except the
+         first epoch of the first one, which holds the onset. */
+      function night(gone) {
+        var st = [],
+          bn = [];
+        POWER.forEach(function (p, k) {
+          for (var i = 0; i < 60; i++) {
+            st.push(gone.indexOf(k) >= 0 && !(k === 0 && i === 0) ? null : 'deep');
+            bn.push({ abs: { delta: p } });
+          }
+          for (i = 0; k < 3 && i < 20; i++) {
+            st.push('REM');
+            bn.push({ abs: { delta: 50 } });
+          }
+        });
+        return D.swaTrend(bn, st);
+      }
+      function told(r) {
+        return (
+          r.decayPctPerPeriod +
+          ' · ' +
+          r.periods
+            .map(function (q) {
+              return q.period;
+            })
+            .join(',') +
+          ' · ' +
+          [r.population.stretches, r.population.measured, r.population.excluded].join('/')
+        );
+      }
+      T.eq('CONTROL · with each stretch measured the night falls by 20 % per period', told(night([])), '-20 · 0,1,2,3 · 4/4/0');
+      T.eq('the second stretch absent: the slope is the same, and the others keep their numbers', told(night([1])), '-20 · 0,2,3 · 4/3/1');
+      T.eq('the third stretch absent: the same', told(night([2])), '-20 · 0,1,3 · 4/3/1');
+      T.eq('the last stretch absent: the same', told(night([3])), '-20 · 0,1,2 · 4/3/1');
+      var late = night([0]);
+      T.eq('the first stretch absent: the percentage is against the first MEASURED stretch, 200 of 800', told(late), '-25 · 1,2,3 · 4/3/1');
+      T.eq('…and the line reaches number 0 at a value that nobody measured', JSON.stringify(late.fit), JSON.stringify({ slope: -200, intercept: 1000 }));
+
+      /* Two kinds of edge between two REM periods. */
+      function edge(mid) {
+        var st = [].concat(new Array(10).fill('deep'), ['REM'], mid, ['REM'], new Array(10).fill('deep')),
+          bn = st.map(function (_, i) {
+            return { abs: { delta: i < 11 ? 1000 : 800 } };
+          });
+        return told(D.swaTrend(bn, st));
+      }
+      T.eq('an edge of scored wake alone is not a stretch and takes no number', edge(new Array(12).fill('wake')), '-20 · 0,1 · 2/2/0');
+      T.eq('an edge with one unscored epoch can hide NREM, so it keeps its number', edge(new Array(11).fill('wake').concat([null])), '-10 · 0,2 · 3/2/1');
+      T.eq('an edge with one NREM epoch is a stretch, too short to measure', edge(new Array(11).fill('wake').concat(['light'])), '-10 · 0,2 · 3/2/1');
+
+      var U = env.EEGUI;
+      if (!U || typeof U.swaHtml !== 'function') {
+        T.skip('EEGUI.swaHtml', 'eegdex-render not wired in this lane');
+        return;
+      }
+      function drawn(r) {
+        var h = U.swaHtml({ swa: r }),
+          x = [],
+          re = /<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*><title>stretch (\d+)/g,
+          m;
+        while ((m = re.exec(h))) x.push({ n: +m[3], mid: +m[1] + +m[2] / 2 });
+        var ln = h
+          .match(/<line x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)" stroke="#FF6B7A"/)
+          .slice(1)
+          .map(Number);
+        return { html: h, bars: x, line: ln };
+      }
+      var all = drawn(night([])),
+        gap = drawn(night([1])),
+        cut = drawn(night([3]));
+      function mids(d) {
+        return d.bars
+          .map(function (b) {
+            return b.n + '@' + Math.round(b.mid);
+          })
+          .join(' ');
+      }
+      var four = mids(all).split(' ');
+      T.eq('the page draws each bar at its number and leaves the place of the absent one empty', mids(gap), [four[0], four[2], four[3]].join(' '));
+      T.eq(
+        '…and the label under each bar is that number',
+        (gap.html.match(/text-anchor="middle"[^>]*>\d+</g) || [])
+          .map(function (q) {
+            return q.replace(/^.*>(\d+)<$/, '$1');
+          })
+          .join(','),
+        '1,3,4'
+      );
+      T.eq('…and also the place of an absent last stretch', mids(cut), four.slice(0, 3).join(' '));
+      T.eq('…and the line is the line of the full night', gap.line.join(' '), all.line.join(' '));
+      T.ok('…and it ends at the last measured stretch', Math.abs(cut.line[2] - cut.bars[2].mid) < 0.2, cut.line[2] + ' against ' + cut.bars[2].mid);
+      var first = drawn(late).html;
+      T.ok(
+        'with the first stretch absent, the row says that the start of the line is an extrapolation',
+        /against stretch 2, the first measured one; the line before it is an extrapolation/.test(first),
+        first.slice(0, 300)
+      );
+      T.ok(
+        '…and the row of the architecture card says it too',
+        /against stretch 2, the first measured one/.test(U.archHtml({ nEpochs: 300, epochSec: 30, architecture: {}, architectureAbsence: {}, swa: late }))
+      );
+      T.ok('CONTROL · a full night does not say so', /against the first stretch/.test(all.html) && !/extrapolation/.test(all.html));
+      var bare = night([1]).periods.map(function (q) {
+        return { fromEpoch: q.fromEpoch, toEpoch: q.toEpoch, epochs: q.epochs, deltaPower: q.deltaPower };
+      });
+      T.eq(
+        'a stretch with no number takes its place in the list',
+        (U.swaHtml({ swa: { periods: bare, decayPctPerPeriod: null, reason: 'x' } }).match(/<title>stretch \d/g) || []).join(' '),
+        '<title>stretch 1 <title>stretch 2 <title>stretch 3'
+      );
+      /* An export from before this change numbered its measured list, and carries neither the fit nor the counts. */
+      T.eq(
+        'an export with no counts still draws',
+        (U.swaHtml({ swa: { periods: night([1]).periods, decayPctPerPeriod: -20, reason: null } }).match(/<title>stretch \d/g) || []).join(' '),
+        '<title>stretch 1 <title>stretch 3 <title>stretch 4'
+      );
     });
     group('EEGDex mains · an open lead carrying only a line tone is not staged as sleep', 'eegdex-dsp · absence · mains', function (T) {
       var D = env.EEGDSP || env.EegDex || env.EEGDex;
