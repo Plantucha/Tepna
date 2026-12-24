@@ -2918,3 +2918,129 @@ def test_a_THREE_byte_disconnection_with_status_zero_still_names_its_link():
     params = b"\x00" + struct.pack("<H", 0x0040)
     ev = bytes([rc.HCI_EVT_DISCONNECT_COMPLETE, len(params)]) + params
     assert rc.parse_hci_event(ev) == {"kind": "disconnect", "handle": 0x40}
+
+
+# ── board #23203 RC1: a first start that meets an absent, down or silent adapter probes again ───────
+def _oserror(code):
+    """A `RadioClockUnavailable` raised from an OSError, as `probe_controller` raises it."""
+    try:
+        raise OSError(code, os.strerror(code))
+    except OSError as exc:
+        try:
+            raise rc.RadioClockUnavailable("cannot send on hci1: %s" % exc) from exc
+        except rc.RadioClockUnavailable as wrapped:
+            return wrapped
+
+
+def test_decide_marks_only_an_absent_down_or_silent_adapter_for_a_retry(tmp_path):
+    import errno
+
+    sysfs = _sysfs(tmp_path, {"hci1": OURS})
+    for got, again in (
+        (_oserror(errno.ENETDOWN), True),
+        (_oserror(errno.ENODEV), True),
+        (_oserror(errno.EHOSTDOWN), True),
+        ((None, None, None), True),
+        (_oserror(errno.EPERM), False),
+        (_oserror(errno.EACCES), False),
+        (rc.RadioClockUnavailable("this Python has no AF_BLUETOOTH support"), False),
+        ((0x02, 0, None), False),
+    ):
+        _i, _d, why = rc.decide(CFG, sysfs, probe=_flaky_probe([got]))
+        assert isinstance(why, rc.Retry) is again, (got, why)
+    gone = "AA:BB:CC:DD:E0:01"
+    _i, _d, why = rc.decide(dict(CFG, adapter=gone), sysfs, probe=_ok_probe)
+    assert isinstance(why, rc.Retry) and why == "no controller with address %r is present" % gone
+
+
+def test_main_probes_again_until_the_adapter_answers(tmp_path, caplog):
+    """The adapter is down at boot, then silent twice, then up. Each change of reason logs one
+    WARNING, a repeat logs nothing, and the waits follow `REARM_RETRY_S`."""
+    import errno
+
+    sysfs = _sysfs(tmp_path, {"hci1": OURS})
+    cfg = _cfg_file(tmp_path, dict(CFG, root=str(tmp_path / "srv")))
+    waits = []
+    probe = _flaky_probe(
+        [_oserror(errno.ENETDOWN), _oserror(errno.ENETDOWN), (None, None, None), (None, None, None), _ok_probe(1)]
+    )
+    with caplog.at_level("INFO"):
+        assert rc.main(["--config", cfg], sysfs, probe=probe, packets=iter(()), sleep=waits.append) == 0
+    assert waits == list(rc.REARM_RETRY_S[:4])
+    warned = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert len(warned) == 2 and "Network is down" in warned[0].getMessage()
+    assert "did not report a manufacturer" in warned[1].getMessage()
+    assert "the adapter answered after 4 probe(s) that it did not" in caplog.text
+    assert "row(s) for" in caplog.text
+
+
+def test_main_keeps_the_last_wait_and_exits_0_on_a_reason_that_is_not_a_retry(tmp_path, caplog):
+    import errno
+
+    sysfs = _sysfs(tmp_path, {"hci1": OURS})
+    cfg = _cfg_file(tmp_path, dict(CFG, root=str(tmp_path / "srv")))
+    n = len(rc.REARM_RETRY_S) + 2
+    waits = []
+    probe = _flaky_probe([(None, None, None)] * n + [_oserror(errno.EPERM)])
+    with caplog.at_level("INFO"):
+        assert rc.main(["--config", cfg], sysfs, probe=probe, packets=iter(()), sleep=waits.append) == 0
+    assert waits == list(rc.REARM_RETRY_S) + [rc.REARM_RETRY_S[-1]] * 2
+    assert [r.levelname for r in caplog.records] == ["WARNING", "INFO"]
+    assert "Operation not permitted" in caplog.records[-1].getMessage()
+    assert not (tmp_path / "srv").exists()
+
+
+def test_main_does_not_wait_on_a_permission_error(tmp_path, caplog):
+    import errno
+
+    sysfs = _sysfs(tmp_path, {"hci1": OURS})
+    cfg = _cfg_file(tmp_path, dict(CFG, root=str(tmp_path / "srv")))
+    waits = []
+    with caplog.at_level("INFO"):
+        rc.main(
+            ["--config", cfg], sysfs, probe=_flaky_probe([_oserror(errno.EPERM)]), packets=iter(()), sleep=waits.append
+        )
+    assert waits == [] and [r.levelname for r in caplog.records] == ["INFO"]
+
+
+# ── board #23203 RC2: a link of before keeps no anchor ────────────────────────────────────────────
+def test_a_connect_on_a_used_handle_drops_the_anchors_of_the_old_link():
+    c = _connected(_collector(), 0x40, H10)
+    for k in range(5):
+        c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _anchor_event(0x40, 100 + k, 1_000_000 + k * 50_000)), host_ns=10 + k)
+    assert len(c._anchors[0x40]) == 5 and c._last_counter[0x40] == 104
+    _connected(c, 0x40, H10)  # a controller reset that sent no Disconnect event
+    assert 0x40 not in c._anchors and 0x40 not in c._last_counter
+    c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _anchor_event(0x40, 7, 9_000_000)), host_ns=99)
+    assert c.missed_anchors == 0, "the new link's counter starts again, and that is not a loss"
+
+
+@pytest.mark.parametrize(
+    "packet",
+    [
+        _mon(rc.MONITOR_OPCODE_EVENT, _reset_complete()),
+        _mon_index(rc.MONITOR_OPCODE_NEW_INDEX)[:3],
+        _mon_index(rc.MONITOR_OPCODE_DEL_INDEX)[:3],
+        _mon_index(rc.MONITOR_OPCODE_OPEN_INDEX)[:3],
+        _mon_index(rc.MONITOR_OPCODE_CLOSE_INDEX)[:3],
+    ],
+)
+def test_a_reset_or_an_index_change_forgets_every_link(packet):
+    c = _connected(_collector(devices=(H10, VERITY)), 0x40, H10)
+    _connected(c, 0x41, VERITY)
+    for k in range(3):
+        c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _anchor_event(0x40, k, 1_000_000 + k * 50_000)), host_ns=10 + k)
+        c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _anchor_event(0x41, k, 2_000_000 + k * 50_000)), host_ns=20 + k)
+    assert c.offsets.n == 6 and len(c.handles) == 2
+    c.feed(*packet, host_ns=50)
+    assert c._anchors == {} and c._last_counter == {} and c.offsets.n == 0 and len(c.handles) == 0
+    assert c.handles.address(0x40) is None
+
+
+def test_another_adapters_reset_forgets_nothing():
+    c = _connected(_collector(), 0x40, H10)
+    c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _anchor_event(0x40, 1, 1_000_000)), host_ns=10)
+    c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, _reset_complete(), index=ADAPTER + 1), host_ns=11)
+    c.feed(*_mon_index(rc.MONITOR_OPCODE_DEL_INDEX, index=ADAPTER + 1)[:3], host_ns=12)
+    c.feed(*_mon(rc.MONITOR_OPCODE_EVENT, b"\x3f\x00"), host_ns=13)  # an event that this module does not read
+    assert len(c._anchors[0x40]) == 1 and c.handles.address(0x40) == H10
