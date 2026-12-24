@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="efa8828732bc" data-compute-hash="2ea3b831298c">
+<html lang="en" data-manifest-hash="8d9a39a923ac" data-compute-hash="01bdff32b056">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+nejD6tHsHW7nbP0oswnVJ1VoquwftE3kMEN1R1L10=' 'sha256-N3eeVvEFzvm2PmyTpz7HX+V7w5EwSd3AdA7360HbDEk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mGcSEbCzOz355I+xkcfP4CNvmpg9s/vbGW+8bTPgP8A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GzXiX/1+9wnl0Nfuprwa+rZpkit6zL8NhQUZZ1AK/JQ=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L/hpKRjF0dHzJB4uTmAlYCw0EfBDMxGvq8dhqFB2/Os=' 'sha256-L1JhneqLXNWDCp35LTLw9ybmdhbSpEAy0nY7DeG/xoY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-M+nejD6tHsHW7nbP0oswnVJ1VoquwftE3kMEN1R1L10=' 'sha256-Xr82CHPvlsru4xm8feBc3wdzQ8gX0Ml/8tmC+ptHoCw=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-j4jR0bWcHBHCm0usuydJhQTkSnjpY5TG53798/VwV8E=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mGcSEbCzOz355I+xkcfP4CNvmpg9s/vbGW+8bTPgP8A=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xkvER2eLHTD9auzqIuihv+sB2zsibgDGTqf2gFT9DaM=' 'sha256-zdxR/kiUFzphpXB74HNm5ziW/J5KuE5Op/YMSMhjzUQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v3.14.0</title>
@@ -16828,26 +16828,60 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     }
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate (matches ECGDex)
     const events = [];
-    let lastT = -100;
+    /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
+       14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
+       such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
+       only inside a TRAIN: CVHR_TRAIN troughs or more, each 25 to 120 s from the next one (the cycle
+       lengths of Hayano 2011), and no cycle more than 1.5 times its neighbour. One arousal also has a fast rise, and it makes no train.
+       The 4 troughs and the ratio of 1.5 are our own choice. No source gives them. */
+    const CVHR_TRAIN = 4,
+      CVHR_CYCLE_MIN_S = 25,
+      CVHR_CYCLE_MAX_S = 120,
+      CVHR_CYCLE_RATIO = 1.5;
+    const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
-      if (env[s] < ENV_ON) continue;
-      if (res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4) {
-        let pk = -Infinity,
-          pkAt = -1;
-        for (let u = s + 8; u < Math.min(M, s + 48); u++) {
-          if (res[u] > pk) {
-            pk = res[u];
-            pkAt = u;
-          }
-        }
-        const amp = pk - res[s];
+      if (env[s] < ENV_ON) continue; // not a sustained oscillation → skip (rejects sporadic LF)
+      if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
+      const rise = (from) => {
+        let pkAt = -1;
+        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
         const period = pkAt - s;
-        if (amp >= 5 && period >= 14 && period <= 46 && s - lastT > 14) {
-          events.push({ sec: s, ampBpm: +amp.toFixed(1), periodSec: period });
-          lastT = s;
-        }
+        return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
+      };
+      const slow = rise(8);
+      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+        dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
+        continue;
       }
+      let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
+      for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
+      const quick = rise(1);
+      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+    }
+    /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
+    let lastT = -100;
+    const kept = [];
+    for (const d of dips) {
+      if (d.fast) continue;
+      if (d.s - lastT > 14) {
+        kept.push(d);
+        lastT = d.s;
+      }
+    }
+    for (const d of dips) if (d.fast && !kept.some((k) => Math.abs(k.s - d.s) <= 14)) kept.push(d);
+    kept.sort((a, b) => a.s - b.s);
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0; // the length of the cycle before
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len < CVHR_CYCLE_MIN_S || len > CVHR_CYCLE_MAX_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      a = b;
     }
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3, ported from ECGDex).
        This divided by the wall span `tEnd`, so sensor DEAD TIME sat in the denominator of a metric
@@ -21530,7 +21564,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       // 0 confidence and the refusal was erased by its own rounding. `r2n` carries the null out.
       /* API sweep F015 — a stampless record has no wall clock. `t` is null, as ECGDex writes it, and
          the sort keeps the relative second beside each event so the order still holds. */
-      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
+      const e = { t: tMs != null ? fmtClockSec(tMs) : null, tMs, _sec: relSec, impulse, node, conf: r2n(conf), sqi: sqiVal !== undefined ? sqiVal : null, meta: meta || undefined };
       _relOf.set(e, relSec);
       ev.push(e);
     }
@@ -23509,7 +23543,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
            condition as `cvhrHours` above and for the same reason — attached only when it applies, so a
            night with an index carries no field it does not need. */
         ...(_cvIdx == null && _cvWhy ? { cvhrReason: _cvWhy } : {}),
-        cvhrMethod: 'CVHR events/h from finger PPI NN (Hayano apnea-band 20–45 s; ports ECGDex detectCVHR)',
+        cvhrMethod: 'CVHR events/h from finger PPI NN (rise of 14–46 s, or a faster rise in a train of 4 or more troughs 25–120 s apart; ports ECGDex detectCVHR)',
         cvhrTier: 'emerging'
       };
       /* PER-BEAT INTERVALS ON THE BUS (INTERVAL-SERIES-EXPORT).
@@ -30691,11 +30725,19 @@ const { PPGUI } = __require('ppgdex-render.js');
         chip('pulse_morphology_shift', 'warn') +
         chip('contact_loss', 'bad')
       : '<span class="g-chip ok">no events — clean window</span>';
+    /* A file with no clock holds each event's distance from its first sample, so the row prints that
+       and not the word `null` (JAY-ECG-2, the PpgDex twin). */
+    const elapsed = (s) => {
+      const n = Math.round(s),
+        p = (x) => String(x).padStart(2, '0');
+      return '+' + (n >= 3600 ? Math.floor(n / 3600) + ':' + p(Math.floor(n / 60) % 60) : Math.floor(n / 60)) + ':' + p(n % 60);
+    };
+    const evTime = (e) => (e.t != null ? e.t : Number.isFinite(e._sec) ? elapsed(e._sec) : '—');
     const rows = ev
       .slice(0, 60)
       .map(
         (e) =>
-          `<tr><td class="mono">${e.t}</td><td>${e.impulse}</td><td class="mono">${e.conf}</td><td class="mono dim">${
+          `<tr><td class="mono">${evTime(e)}</td><td>${e.impulse}</td><td class="mono">${e.conf}</td><td class="mono dim">${
             e.meta
               ? Object.entries(e.meta)
                   .map(([k, val]) => k + ':' + val)
