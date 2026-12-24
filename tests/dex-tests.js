@@ -211378,6 +211378,217 @@
       }
     }
 
+    /* Residue row 2026-12-24-five-small-limits-of-the-two-confound-pages. The two hooks below add to
+       `_POOL_HOOK.hf` and `.ch`; a name the page does not have is null, so each leg fails by itself. */
+    var _POOL_HOOK_LIMITS = {
+      hf:
+        'try { window.__T = { setPts: function (p) { PTS = p; }, analyze: analyze, showRun: showRun, result: function () { return RESULT; },' +
+        " sevOf: sevOf, setRun: typeof setRun === 'function' ? setRun : null, buildCsv: typeof buildCsv === 'function' ? buildCsv : null }; }" +
+        ' catch (e) { window.__T = { err: String(e) }; }',
+      ch:
+        'try { window.__T = { setState: function (r, s, mn) { ROWS = r; SUBJ = s; minNights = mn; }, analyze: analyze, result: function () { return RESULT; },' +
+        " setRun: typeof setRun === 'function' ? setRun : null, driverRight: typeof driverRight === 'function' ? driverRight : null, driverLeft: driverLeft }; }" +
+        ' catch (e) { window.__T = { err: String(e) }; }'
+    };
+
+    group(
+      'hrv-confound-analysis page · a night with no AHI, the two AUCs, the patient column, the mark of a cancelled run (Grebe K4 K7 K8)',
+      'hrv-confound-analysis · pool-realm · absence · §∅',
+      function (T) {
+        var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK_LIMITS.hf);
+        if (!P) {
+          T.skip('hrv-confound-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+          return;
+        }
+        T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+        if (P.err) return;
+        function cohort(n) {
+          var pts = [];
+          for (var i = 0; i < n; i++) {
+            var age = 22 + ((i * 7) % 62);
+            var ahi = (i * 3) % 40;
+            pts.push({
+              id: i,
+              age: age,
+              ahi: ahi,
+              rmssd: 58 - age * 0.32 - ahi * 0.28 + ((i % 5) - 2) * 2.5,
+              sev: ahi < 5 ? 'none' : ahi < 15 ? 'mild' : ahi < 30 ? 'mod' : 'severe',
+              cpap: i % 3 === 0
+            });
+          }
+          return pts;
+        }
+        function run(pts) {
+          P.setPts(pts);
+          P.showRun();
+          return P.result();
+        }
+        var base = run(cohort(40));
+        T.ok(
+          'CONTROL · 40 nights with an age and an AHI give a model and two AUCs',
+          !!(base && base.model && base.aucRaw != null && base.aucAdj != null),
+          JSON.stringify(base && { raw: base.aucRaw, adj: base.aucAdj })
+        );
+        if (!base || !base.model) return;
+
+        /* Point 1 — a night with no ground-truth AHI. `null < 5` is true and `null - mean` is a number,
+         so the night stood in the healthy reference, the model and the ROC as an AHI of 0. */
+        T.eq('🔴 P1 · the severity of no AHI is null, not "none"', P.sevOf(null), null);
+        T.eq('🔴 P1 · ...and so is the severity of an absent field', P.sevOf(undefined), null);
+        T.eq('P1 · CONTROL · an AHI of 0 is a measured value with a severity', P.sevOf(0), 'none');
+        T.eq('P1 · CONTROL · the four bands keep their limits', [P.sevOf(4.9), P.sevOf(5), P.sevOf(15), P.sevOf(30)].join('|'), 'none|mild|mod|severe');
+        var noAhi = [];
+        for (var i = 0; i < 6; i++) noAhi.push({ id: 900 + i, age: 30 + i, ahi: null, rmssd: 6 + i, sev: null, cpap: false });
+        var withNull = run(cohort(40).concat(noAhi));
+        T.ok('P1 · the 46 nights give a result', !!withNull);
+        if (withNull) {
+          T.eq('🔴 P1 · six nights with no AHI leave the analysis: it counts the same 40 nights', withNull.n, 40);
+          T.eq('🔴 P1 · ...the result names how many it left out', withNull.ahiAbsentN, 6);
+          T.eq('🔴 P1 · ...the model is the model of the 40 nights, not one with six AHIs of 0', JSON.stringify(withNull.model && withNull.model.beta), JSON.stringify(base.model.beta));
+          T.eq('🔴 P1 · ...the healthy reference is the same line', JSON.stringify(withNull.ref), JSON.stringify(base.ref));
+          T.eq('🔴 P1 · ...and the raw AUC is the same', withNull.aucRaw, base.aucRaw);
+          T.ok('🔴 P1 · ...the count tile names the six nights', /6 night\(s\) without an AHI/.test(P.el('hN').textContent), P.el('hN').textContent);
+        }
+        T.eq('P1 · CONTROL · a cohort with an AHI on each night leaves none out', base.ahiAbsentN, 0);
+        var few = run(cohort(7).concat(noAhi));
+        T.eq('🔴 P1 · 7 nights with an AHI and 6 with none are a short run: no result', few, null);
+
+        /* Point 2 — the raw AUC took all nights and the adjusted AUC the nights with an age, and the
+         page put the two side by side. The comparison takes the same nights on both sides. */
+        var noAge = [];
+        for (var j = 0; j < 12; j++) noAge.push({ id: 700 + j, age: null, ahi: j % 2 ? 35 : 1, rmssd: j % 2 ? 70 + j : 5 + j, sev: j % 2 ? 'severe' : 'none', cpap: false });
+        var mixed = run(cohort(40).concat(noAge));
+        T.ok('P2 · the 52 nights give a result', !!mixed);
+        if (mixed) {
+          T.ok(
+            'P2 · anti-vacuity · the 12 nights with no age move the raw AUC of all nights',
+            mixed.aucRaw != null && Math.abs(mixed.aucRaw - base.aucRaw) > 0.05,
+            JSON.stringify({ all: mixed.aucRaw, aged: base.aucRaw })
+          );
+          T.eq('🔴 P2 · the result has the raw AUC of the nights with an age', mixed.aucRawAged, base.aucRaw);
+          T.eq('P2 · ...and the adjusted AUC of the same nights', mixed.aucAdj, base.aucAdj);
+          T.eq('🔴 P2 · the tile compares the two AUCs of the same nights', P.el('hAuc').textContent, base.aucRaw.toFixed(2) + ' → ' + base.aucAdj.toFixed(2));
+          T.ok('🔴 P2 · ...and the legend of the figure gives the count of those nights', /40 nights with an age/.test(P.el('rocLegend').innerHTML), P.el('rocLegend').innerHTML);
+        }
+        T.eq('🔴 P2 · CONTROL · with an age on each night the two raw AUCs are one number', base.aucRawAged, base.aucRaw);
+
+        /* Point 3 — the CSV had no patient column, so its rows could not be grouped by patient. */
+        T.ok('🔴 P3 · the page builds its CSV in one function', typeof P.buildCsv === 'function');
+        if (typeof P.buildCsv === 'function') {
+          P.setPts([
+            { id: 11, age: 40, ahi: 12.5, rmssd: 33, sev: 'mild', cpap: true },
+            { id: 12, age: null, ahi: null, rmssd: 21, sev: null, cpap: false }
+          ]);
+          var lines = P.buildCsv().split('\n');
+          T.eq('🔴 P3 · the header keeps its five columns and adds the patient LAST', lines[0], 'age,ahi,rmssd_measured,severity,cpap,patient');
+          T.eq('🔴 P3 · a row gives the patient id', lines[1], '40,12.5,33,mild,1,11');
+          T.eq('P3 · an absent age, AHI and severity are empty cells, never a 0', lines[2], ',,21,,0,12');
+        }
+
+        /* Point 4 — the result of a cancelled run had no mark. */
+        T.ok('🔴 P4 · the page keeps how the last run ended', typeof P.setRun === 'function');
+        if (typeof P.setRun === 'function') {
+          P.setRun(null);
+          var none = run(cohort(40));
+          T.eq('P4 · before a run ends the three fields are null, never false or 0', JSON.stringify([none.cancelled, none.total, none.finished]), '[null,null,null]');
+          P.setRun({ cancelled: true, total: 250, finished: 97 });
+          var part = run(cohort(40));
+          T.eq('🔴 P4 · the result of a cancelled run carries the mark and the two counts', JSON.stringify([part.cancelled, part.total, part.finished]), '[true,250,97]');
+          P.setRun({ cancelled: false, total: 250, finished: 250 });
+          var full = run(cohort(40));
+          T.eq('P4 · CONTROL · a complete run says so', JSON.stringify([full.cancelled, full.total, full.finished]), '[false,250,250]');
+        }
+      }
+    );
+
+    group('cgm-hrv-coupling-analysis page · a patient with no AHI, the mark of a cancelled run (Grebe C4 C7)', 'cgm-hrv-coupling-analysis · pool-realm · absence · §∅', function (T) {
+      var P = _poolPage('cgm-hrv-coupling-analysis.js', _POOL_HOOK_LIMITS.ch);
+      if (!P) {
+        T.skip('cgm-hrv-coupling-analysis.js is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+        return;
+      }
+      T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+      if (P.err) return;
+      function patient(seed, withAhi) {
+        var nights = [];
+        for (var k = 0; k < 5; k++) {
+          var ahi = 4 + seed * 6 + ((k * 5 + seed) % 7);
+          var r = {
+            seed: seed,
+            age: 40 + seed,
+            glyc: 'normal',
+            arc: 'fast',
+            night: k,
+            gluc: 'flat',
+            cpap: false,
+            rmssd: 52 - ahi * 0.5 + ((k * 3 + seed) % 4),
+            gMean: 95 + ahi * 0.6 + ((k + seed * 2) % 5),
+            gCV: 12 + k,
+            nHypo: 0,
+            nHypoWin: 0,
+            dawn: null
+          };
+          if (withAhi) r.ahi = ahi;
+          nights.push(r);
+        }
+        return { seed: seed, glyc: 'normal', age: 40 + seed, nights: nights };
+      }
+      function analyse(subj) {
+        var rows = [];
+        subj.forEach(function (s) {
+          rows = rows.concat(s.nights);
+        });
+        P.el('gvar').value = 'gMean';
+        P.setState(rows, subj, 3);
+        P.analyze();
+        return P.result();
+      }
+      var four = [patient(0, true), patient(1, true), patient(2, true), patient(3, true)];
+      var base = analyse(four);
+      T.ok(
+        'CONTROL · four patients with an AHI on each night give the three AHI legs',
+        !!(base && base.coupling.glucose_vs_AHI && base.coupling.glucose_vs_AHI.r != null && base.coupling.rmssd_vs_AHI.r != null && base.coupling.within_partial_AHI != null),
+        JSON.stringify(base && base.coupling)
+      );
+      if (!base) return;
+
+      /* Point 5 — one patient with no ground truth. An absent AHI made the two pooled AHI legs refuse
+         for all patients, and the page gave no reason. */
+      var mixed = analyse(four.concat([patient(4, false)]));
+      T.eq('P5 · the glucose leg does not read the AHI: it keeps the 25 nights', mixed.coupling.pooled && mixed.coupling.pooled.n, 25);
+      T.eq('🔴 P5 · the glucose and AHI leg is the leg of the four patients with an AHI', JSON.stringify(mixed.coupling.glucose_vs_AHI), JSON.stringify(base.coupling.glucose_vs_AHI));
+      T.eq('🔴 P5 · ...and so is the rMSSD and AHI leg', JSON.stringify(mixed.coupling.rmssd_vs_AHI), JSON.stringify(base.coupling.rmssd_vs_AHI));
+      T.eq('🔴 P5 · ...and the within-patient partial r', mixed.coupling.within_partial_AHI, base.coupling.within_partial_AHI);
+      T.eq('🔴 P5 · the result counts the nights with no AHI', mixed.coupling.ahiNightsExcluded, 5);
+      T.eq('🔴 P5 · ...and gives the reason', mixed.coupling.ahiExcludedReason, 'the night has no ground-truth AHI');
+      T.ok('🔴 P5 · the page names the nights it left out', /5 night\(s\) with no AHI left out/.test(P.el('headline').innerHTML), P.el('headline').innerHTML.slice(-260));
+      T.eq('🔴 P5 · CONTROL · an AHI on each night leaves none out', base.coupling.ahiNightsExcluded, 0);
+      T.ok('🔴 P5 · the right driver panel has its own list', typeof P.driverRight === 'function');
+      if (typeof P.driverRight === 'function') {
+        T.eq('🔴 P5 · ...of the 20 nights with an AHI: a night with none has no place on the AHI axis', P.driverRight().length, 20);
+        T.eq('🔴 P5 · ...and the left panel has the same 20', P.driverLeft('gMean').length, 20);
+      }
+      /* a patient with one night with an AHI has no within-patient AHI contrast */
+      var one = patient(4, false);
+      one.nights[0].ahi = 20;
+      var oneNight = analyse(four.concat([one]));
+      T.eq('P5 · one night with an AHI gives the patient no place in the partial r', oneNight.coupling.within_partial_AHI, base.coupling.within_partial_AHI);
+      T.eq('P5 · ...and the count is of the four nights with none', oneNight.coupling.ahiNightsExcluded, 4);
+
+      /* Point 4 — the result of a cancelled run had no mark. */
+      T.ok('🔴 P4 · the page keeps how the last run ended', typeof P.setRun === 'function');
+      if (typeof P.setRun === 'function') {
+        P.setRun(null);
+        var none = analyse(four);
+        T.eq('P4 · before a run ends the three fields are null, never false or 0', JSON.stringify([none.cancelled, none.total, none.finished]), '[null,null,null]');
+        P.setRun({ cancelled: true, total: 40, finished: 13 });
+        var part = analyse(four);
+        T.eq('🔴 P4 · the result of a cancelled run carries the mark and the two counts', JSON.stringify([part.cancelled, part.total, part.finished]), '[true,40,13]');
+        P.setRun({ cancelled: false, total: 40, finished: 40 });
+        T.eq('P4 · CONTROL · a complete run says so', analyse(four).cancelled, false);
+      }
+    });
+
     group('hrv-confound-analysis page · the end of a run, a short run, the AHI maximum (Grebe K1 K2 K5 K6)', 'hrv-confound-analysis · pool-realm · absence · §∅', function (T) {
       var P = _poolPage('hrv-confound-analysis.js', _POOL_HOOK.hf);
       if (!P) {

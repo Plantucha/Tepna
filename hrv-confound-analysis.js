@@ -324,8 +324,16 @@
     $('run').disabled = false;
     if ($('cancel')) $('cancel').style.display = 'none';
   }
+  /* How the last run ended: `{ cancelled, total, finished }`. `total` is the count of patients the
+     run asked for, and `finished` the count with an answer. null until a run ends. The same three
+     names as `nights-icc-analysis.js`. */
+  var RUN = null;
+  function setRun(r) {
+    RUN = r;
+  }
   async function runLocked(resumeCk) {
     CANCEL = false;
+    setRun(null);
     if ($('cancel')) {
       $('cancel').style.display = '';
       $('cancel').disabled = false;
@@ -388,7 +396,10 @@
             if (!ps || ps.rmssd == null || !isFinite(ps.rmssd)) return;
             var gn = gtN[ps.n];
             if (!gn) return;
-            PTS.push({ id: seed, age: age, ahi: gn.ahiTruth, rmssd: ps.rmssd, sev: sevOf(gn.ahiTruth), cpap: !!gn.cpap });
+            /* ∅ A night with no ground-truth AHI keeps a null. It stays in the list, so the CSV shows
+               it, and `knownOf` keeps it out of every figure and number. */
+            var ahi = has(gn.ahiTruth) ? gn.ahiTruth : null;
+            PTS.push({ id: seed, age: age, ahi: ahi, rmssd: ps.rmssd, sev: sevOf(ahi), cpap: !!gn.cpap });
           });
         }
         var totalDone = work.nDone();
@@ -441,13 +452,14 @@
     try {
       updEta();
     } catch {}
+    setRun({ cancelled: CANCEL, total: N, finished: work.nDone() });
     showRun();
   }
   /* The end of a run shows THIS run. A run with fewer than 8 nights has no analysis, so it removes
      the result of the run before it: the tiles, the tables, the figures and the published object.
      Before, the page kept the last result under the status line of the new run. */
   function showRun() {
-    var enough = PTS.length >= 8;
+    var enough = knownOf(PTS).known.length >= 8;
     if (enough) analyze();
     else clearResult();
     ['dlCsv', 'dlStats', 'dlFig'].forEach(function (id) {
@@ -501,7 +513,13 @@
     for (var i = 0; i < pts.length; i++) if (!pts[i] || AnalysisStats.clusterIdAbsent(pts[i].id)) return false;
     return true;
   }
+  function has(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+  /* The severity band of an AHI; null when there is no AHI. `null < 5` is true, so an absent AHI was
+     the band "none", and an absent field was "severe". */
   function sevOf(a) {
+    if (!has(a)) return null;
     return a < 5 ? 'none' : a < 15 ? 'mild' : a < 30 ? 'mod' : 'severe';
   }
 
@@ -530,12 +548,24 @@
     });
     return { aged: aged, ageAbsentN: pts.length - aged.length };
   }
+  /* ∅ A night with no ground-truth AHI has no place in a model of the AHI, in the healthy reference
+     or in a ROC of the AHI. JavaScript reads a null AHI as 0, so such a night was a healthy night.
+     Every number and figure takes the nights WITH an AHI, and the page and the result count the others. */
+  function knownOf(pts) {
+    var known = pts.filter(function (p) {
+      return has(p.ahi);
+    });
+    return { known: known, ahiAbsentN: pts.length - known.length };
+  }
   function analyze() {
-    var n = PTS.length;
-    var AG = agedOf(PTS),
+    var KN = knownOf(PTS),
+      ALL = KN.known,
+      ahiAbsentN = KN.ahiAbsentN;
+    var n = ALL.length;
+    var AG = agedOf(ALL),
       AGED = AG.aged,
       ageAbsentN = AG.ageAbsentN;
-    $('hN').textContent = n + (ageAbsentN ? ' (' + ageAbsentN + ' without an age)' : '');
+    $('hN').textContent = n + (ageAbsentN ? ' (' + ageAbsentN + ' without an age)' : '') + (ahiAbsentN ? ' · ' + ahiAbsentN + ' night(s) without an AHI left out' : '');
     if (!n) return;
     var ages = AGED.map(function (p) {
         return p.age;
@@ -670,10 +700,10 @@
     };
 
     // ROC — full-N threshold sweep (NOT subgroups): raw rMSSD vs age-adjusted residual
-    var pos = PTS.map(function (p) {
+    var pos = ALL.map(function (p) {
       return p.ahi >= 15;
     });
-    var rawScore = PTS.map(function (p) {
+    var rawScore = ALL.map(function (p) {
       return -p.rmssd;
     });
     var adjRefused = !ref;
@@ -687,11 +717,24 @@
     });
     var rRaw = roc(rawScore, pos),
       rAdj = adjRefused ? { auc: null, pts: [] } : roc(adjScore, adjPos);
-    $('hAuc').textContent = (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + ' → ' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
-    $('rocTag').textContent = 'AUC ' + (rRaw.auc != null ? rRaw.auc.toFixed(2) : '—') + '→' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
+    /* A comparison takes the same nights on both sides. The raw AUC of all nights stood beside the
+       adjusted AUC of the nights with an age, so a part of the difference was the other nights.
+       `rRawAged` is the raw screen on the nights of the adjusted arm; with an age on each night it
+       is `rRaw`. The tile, the tag and the figure compare `rCmp` with the adjusted arm. */
+    var rRawAged = ageAbsentN
+      ? roc(
+          AGED.map(function (p) {
+            return -p.rmssd;
+          }),
+          adjPos
+        )
+      : rRaw;
+    var rCmp = adjRefused ? rRaw : rRawAged;
+    $('hAuc').textContent = (rCmp.auc != null ? rCmp.auc.toFixed(2) : '—') + ' → ' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
+    $('rocTag').textContent = 'AUC ' + (rCmp.auc != null ? rCmp.auc.toFixed(2) : '—') + '→' + (rAdj.auc != null ? rAdj.auc.toFixed(2) : '—');
 
     // secondary (export only): raw-screen quartile misattribution — a full-sample quantity
-    var sorted = PTS.slice().sort(function (a, b) {
+    var sorted = ALL.slice().sort(function (a, b) {
       return a.rmssd - b.rmssd;
     });
     var flagged = sorted.slice(0, Math.round(n * 0.25));
@@ -704,6 +747,10 @@
       n: n,
       nAged: AGED.length,
       ageAbsentN: ageAbsentN,
+      ahiAbsentN: ahiAbsentN,
+      cancelled: RUN ? RUN.cancelled : null,
+      total: RUN ? RUN.total : null,
+      finished: RUN ? RUN.finished : null,
       jobErrors: JOB_ERRORS.length,
       jobErrorFirst: JOB_ERRORS.length ? String(JOB_ERRORS[0]) : null,
       model: fit
@@ -731,6 +778,7 @@
       interaction_p: interP,
       ref: ref,
       aucRaw: rRaw.auc,
+      aucRawAged: rRawAged.auc,
       aucAdj: rAdj.auc,
       misattrFrac: misattr,
       flaggedN: flagged.length,
@@ -748,7 +796,7 @@
 
     drawVsAge(ref);
     drawVsAhi();
-    drawRoc(rRaw, rAdj);
+    drawRoc(rCmp, rAdj, !adjRefused && ageAbsentN ? AGED.length : null);
   }
 
   // ── figures ──
@@ -849,6 +897,7 @@
     ctx.globalAlpha = st.a;
     PTS.forEach(function (p) {
       if (p.age == null || !isFinite(p.age)) return; // no age: no place on the age axis
+      if (!has(p.ahi)) return; // no AHI: no severity colour
       ctx.fillStyle = SEV_COLOR[p.sev];
       dot(ctx, X(p.age), Y(p.rmssd), st);
     });
@@ -885,13 +934,14 @@
     var st = ptStyle();
     ctx.globalAlpha = st.a;
     PTS.forEach(function (p) {
+      if (!has(p.ahi)) return; // no AHI: no place on the AHI axis
       ctx.fillStyle = ageColor(p.age);
       dot(ctx, X(p.ahi), Y(p.rmssd), st);
     });
     ctx.globalAlpha = 1;
     $('ahiLegend').innerHTML = 'Colour = age (blue young → red old). At any AHI the age spread is wide — a young severe-OSA patient can out-score an old healthy one.';
   }
-  function drawRoc(rRaw, rAdj) {
+  function drawRoc(rRaw, rAdj, nCmp) {
     var cv = $('roc'),
       ctx = cv.getContext('2d'),
       w = cv.width,
@@ -930,7 +980,9 @@
     ctx.fillText('raw rMSSD  AUC ' + (rRaw.auc != null ? rRaw.auc.toFixed(3) : '—'), X(0.42), Y(0.18));
     ctx.fillStyle = '#3DE0D0';
     ctx.fillText('age-adjusted  AUC ' + (rAdj.auc != null ? rAdj.auc.toFixed(3) : '—'), X(0.42), Y(0.1));
-    $('rocLegend').innerHTML = 'Detecting moderate+ OSA (AHI≥15). Age-adjustment (residual vs expected-for-age) lifts the curve — the same sensor, de-confounded.';
+    $('rocLegend').innerHTML =
+      'Detecting moderate+ OSA (AHI≥15). Age-adjustment (residual vs expected-for-age) lifts the curve — the same sensor, de-confounded.' +
+      (nCmp != null ? ' Both curves use the ' + nCmp + ' nights with an age.' : '');
   }
 
   // ── exports ──
@@ -944,20 +996,22 @@
       URL.revokeObjectURL(a.href);
     }, 1500);
   }
-  $('dlCsv').onclick = function () {
-    var rows = [['age', 'ahi', 'rmssd_measured', 'severity', 'cpap']];
+  /* One row for each night. `patient` is the last column, so the five older columns keep their
+     places; it lets a reader group the nights by patient. An absent age, AHI or severity is an
+     empty cell (`join` writes a null as nothing). */
+  function buildCsv() {
+    var rows = [['age', 'ahi', 'rmssd_measured', 'severity', 'cpap', 'patient']];
     PTS.forEach(function (p) {
-      rows.push([p.age, p.ahi, p.rmssd, p.sev, p.cpap ? 1 : 0]);
+      rows.push([p.age, p.ahi, p.rmssd, p.sev, p.cpap ? 1 : 0, p.id]);
     });
-    dl(
-      'hrv-confound-results.csv',
-      rows
-        .map(function (r) {
-          return r.join(',');
-        })
-        .join('\n'),
-      'text/csv'
-    );
+    return rows
+      .map(function (r) {
+        return r.join(',');
+      })
+      .join('\n');
+  }
+  $('dlCsv').onclick = function () {
+    dl('hrv-confound-results.csv', buildCsv(), 'text/csv');
   };
   $('dlStats').onclick = function () {
     dl(
