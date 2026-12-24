@@ -1311,7 +1311,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos };'
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
       );
 
       var els = {};
@@ -1536,6 +1536,12 @@
         sortEventsByClock: function (e) {
           return e;
         },
+        // the real count: the alignment verdict and the hypo scope both rest on it
+        spanCoverage: env.GLUDSP
+          ? env.GLUDSP.spanCoverage
+          : function () {
+              return null;
+            },
         hypoQtcRead: function () {
           return { nNocturnalHypo: 0, minNightGlucose: null, hypoQtcRisk: 'none', hypoQtcNote: 'no hypo' };
         },
@@ -1780,7 +1786,13 @@
       function fusionFixture() {
         var fx = fixture();
         fx.pctActive = 80;
-        fx.series = { N: 2, gT: [CGM0, CGM1], gV: [120, 130], gF: [0, 0], cadence: 5, FLAG: { WARMUP: 1, COMPRESSION: 3, GAP_LONG: 4 } };
+        // a 5-min grid from 00:00 to 08:00, each cell measured
+        fx.series = { N: 97, gT: [], gV: [], gF: [], cadence: 5, FLAG: { OK: 0, WARMUP: 1, GAP: 2, COMPRESSION: 3, GAP_LONG: 4, BELOW: 5, ABOVE: 6 } };
+        for (var gi = 0; gi < 97; gi++) {
+          fx.series.gT.push(CGM0 + gi * 300000);
+          fx.series.gV.push(120 + (gi % 7));
+          fx.series.gF.push(0);
+        }
         fx.t0Ms = CGM0;
         fx.nocturnalHypo = [
           { startMs: Date.UTC(2026, 5, 10, 2, 0, 0), endMs: Date.UTC(2026, 5, 10, 2, 30, 0), min: 58, durMin: 30, belowRange: false },
@@ -1935,6 +1947,160 @@
         var nScoped = realHypoQtcRead([], 500, 450, 470, 'M', { reason: null }).hypoQtcNote;
         T.ok('a scoped read says WHICH night held no low', nScoped.indexOf('on the ECG night') >= 0, 'note=' + JSON.stringify(nScoped));
         T.ok('…while an unscoped read still says the period', realHypoQtcRead([], 500, 450, 470, 'M').hypoQtcNote.indexOf('this period') >= 0);
+      }
+
+      /* 10j · THE ENDS OF THE CGM FILE ARE NOT A MEASUREMENT (Tern #24048). A sensor gap over the ECG night
+         read as "Aligned night" and "no nocturnal hypos on the ECG night". `flagged` marks the cells from
+         hour `h0` to hour `h1` with one flag, so each leg states what the sensor did in that time. */
+      if (!realHypoQtcRead || !env.GLUDSP.spanCoverage) {
+        T.skip('GLUDSP.spanCoverage reachable', 'glucodex-dsp not co-loaded in this runner');
+      } else {
+        var flagged = function (h0, h1, flag, value) {
+          var fx = fusionFixture();
+          fx.nocturnalHypo = [];
+          for (var i = 0; i < fx.series.N; i++) {
+            var h = i / 12;
+            if (h >= h0 && h < h1) {
+              fx.series.gF[i] = fx.series.FLAG[flag];
+              if (value !== undefined) fx.series.gV[i] = value;
+            }
+          }
+          return fx;
+        };
+        var ecgOf = function (h0, h1, qtc) {
+          var j = ecgJson(CGM0 + h0 * HOUR, { durSec: (h1 - h0) * 3600 });
+          j.morphology.intervals.qtcBazett = qtc;
+          return j;
+        };
+        var pageOf = function (fx, json) {
+          fx.fusion = cap.computeFusion(fx, json);
+          cap.renderFusion(fx);
+          return Object.keys(els)
+            .map(function (k) {
+              return els[k].innerHTML;
+            })
+            .join(' ');
+        };
+        var sc = env.GLUDSP.spanCoverage;
+        var min = function (cv) {
+          return JSON.stringify([cv.all.measuredMin, cv.all.spanMin, cv.all.full, cv.night.measuredMin, cv.night.spanMin, cv.night.full]);
+        };
+        T.eq('coverage · a measured night counts each minute once', min(sc(fusionFixture().series, CGM0 + HOUR, CGM0 + 7 * HOUR)), '[360,360,true,300,300,true]');
+        T.eq('coverage · a grid that is out of phase with the span is still full', sc(fusionFixture().series, CGM0 + 61000, CGM0 + HOUR + 61000).all.full, true);
+        T.eq('coverage · a long gap is not measured', min(sc(flagged(2, 4, 'GAP_LONG').series, CGM0 + HOUR, CGM0 + 7 * HOUR)), '[240,360,false,180,300,false]');
+        T.eq(
+          'coverage · a compression low and a warm-up are not measured',
+          sc(flagged(1, 7, 'COMPRESSION').series, CGM0 + HOUR, CGM0 + 7 * HOUR).all.cells + sc(flagged(1, 7, 'WARMUP').series, CGM0 + HOUR, CGM0 + 7 * HOUR).all.cells,
+          0
+        );
+        T.eq(
+          'CONTROL · a Low cell and a High cell ARE measured',
+          JSON.stringify([sc(flagged(1, 7, 'BELOW', NaN).series, CGM0 + HOUR, CGM0 + 7 * HOUR).all.full, sc(flagged(1, 7, 'ABOVE', NaN).series, CGM0 + HOUR, CGM0 + 7 * HOUR).all.full]),
+          '[true,true]'
+        );
+        T.eq('coverage · a span past the end of the CGM file is not full', min(sc(fusionFixture().series, CGM0 + 5 * HOUR, CGM0 + 13 * HOUR)), '[185,480,false,60,60,true]');
+        T.eq('coverage · a span over two midnights holds two nights', sc(fusionFixture().series, CGM0 - 24 * HOUR, CGM0 + 24 * HOUR).night.spanMin, 720);
+        T.eq('coverage · no span, no count', JSON.stringify([sc(fusionFixture().series, null, CGM1), sc(fusionFixture().series, CGM0, null)]), '[null,null]');
+
+        // no measured cell over the ECG night
+        var gapFx = flagged(1, 7, 'GAP_LONG');
+        var gapPage = pageOf(gapFx, ecgOf(1, 7, 420));
+        var fGap = gapFx.fusion;
+        T.eq('no glucose on the ECG night · no overlap verdict, with its own reason', JSON.stringify([fGap.nightOverlap, fGap.alignReason]), '[null,"no-glucose-in-ecg-span"]');
+        T.eq('…and no hypo count, with its own reason', JSON.stringify([fGap.morph.nNocturnalHypo, fGap.morph.hypoScopeReason, fGap.morph.hypoQtcRisk]), '[null,"no-glucose-on-ecg-night","none"]');
+        T.ok(
+          '…and the page claims neither an aligned night nor a clear one',
+          gapPage.indexOf('Aligned night') < 0 && gapPage.indexOf('no nocturnal hypos') < 0 && gapPage.indexOf('No glucose during the ECG') >= 0,
+          gapPage.slice(0, 300)
+        );
+        T.ok(
+          '…and the note names the CGM, not the cadence',
+          fGap.morph.hypoQtcNote.indexOf('holds no glucose reading on the ECG night') >= 0 && fGap.morph.hypoQtcNote.indexOf('cadence') < 0,
+          fGap.morph.hypoQtcNote
+        );
+
+        // some measured cells: the result stays, and the covered share stands beside it
+        var partFx = flagged(2, 6, 'GAP_LONG');
+        var partPage = pageOf(partFx, ecgOf(0, 8, 420));
+        var fPart = partFx.fusion;
+        T.eq('a partly covered night keeps its verdicts', JSON.stringify([fPart.nightOverlap, fPart.morph.nNocturnalHypo, fPart.morph.hypoQtcRisk]), '[true,0,"clear"]');
+        T.ok(
+          '…says "in the covered part" and never clears the whole night',
+          fPart.morph.hypoQtcNote.indexOf('no nocturnal hypos in the covered part of the ECG night (120 of 360 min') >= 0 && fPart.morph.hypoQtcNote.indexOf('is absent') < 0,
+          fPart.morph.hypoQtcNote
+        );
+        T.ok(
+          '…and the page puts the share beside both',
+          partPage.indexOf('Aligned night, partly covered') >= 0 && partPage.indexOf('240 of 480 min') >= 0 && partPage.indexOf('120 of 360 min covered') >= 0,
+          partPage.slice(0, 400)
+        );
+        var partLong = pageOf(flagged(2, 6, 'GAP_LONG'), ecgOf(0, 8, 500));
+        T.ok('…a prolonged QTc says the same', partLong.indexOf('no nocturnal hypos were measured in the covered part of the ECG night') >= 0, '');
+        var lowFx = flagged(3, 6, 'GAP_LONG');
+        lowFx.nocturnalHypo = fusionFixture().nocturnalHypo;
+        T.ok(
+          '…and a found low states the coverage too',
+          pageOf(lowFx, ecgOf(0, 8, 500)).indexOf('Glucose covers 180 of 360 min of the ECG night') >= 0 && lowFx.fusion.morph.hypoQtcRisk === 'elevated',
+          String(lowFx.fusion.morph.hypoQtcNote)
+        );
+
+        var fullFx = flagged(0, 0, 'GAP_LONG');
+        var fullPage = pageOf(fullFx, ecgOf(1, 7, 420));
+        T.ok(
+          'CONTROL · a fully covered night reads as before',
+          fullPage.indexOf('✓ <b>Aligned night.</b> The ECG recording falls inside') >= 0 &&
+            fullPage.indexOf('no nocturnal hypos on the ECG night — the hypo⟷QTc arrhythmic pattern is absent.') >= 0 &&
+            fullPage.indexOf('min covered') < 0,
+          String(fullFx.fusion.morph.hypoQtcNote)
+        );
+
+        var dayFx = flagged(0, 0, 'GAP_LONG');
+        T.eq('an ECG with no time from 00:00 to 06:00 counts no nocturnal hypo', cap.computeFusion(dayFx, ecgOf(6, 8, 420)).morph.hypoScopeReason, 'ecg-outside-night-hours');
+        T.eq('…and is still an aligned recording', cap.computeFusion(dayFx, ecgOf(6, 8, 420)).nightOverlap, true);
+
+        // the refusal of the CGM itself keeps its own words
+        var noNight = realHypoQtcRead(null, 420, 450, 470, 'M', { reason: 'no-night-covered' }).hypoQtcNote;
+        T.ok('a CGM with no night says so, and not "no measured cadence"', noNight.indexOf('holds no night') >= 0 && noNight.indexOf('cadence') < 0, noNight);
+
+        // an absent nocturnal risk prints a dash on both surfaces
+        var riskFx = flagged(0, 6, 'GAP_LONG');
+        var riskPage = pageOf(riskFx, ecgOf(6, 8, 420));
+        T.eq('no night glucose, no nocturnal risk', riskFx.fusion.nocturnalGlucoseRisk, null);
+        T.ok('…the pill prints a dash and not "null"', riskPage.indexOf('nocturnal_glucose_risk</b> —') >= 0 && riskPage.indexOf('nocturnal_glucose_risk</b> null') < 0, '');
+        cap.renderTable(riskFx);
+        var riskRow = box.__summaryRows.filter(function (row) {
+          return row[0] === '→ nocturnal_glucose_risk';
+        })[0];
+        T.eq('…and so does the table row', riskRow && riskRow[1], '—');
+
+        // a compression low is no spread of glucose
+        T.eq('a night of compression lows alone has no night CV', cap.computeFusion(flagged(0, 6, 'COMPRESSION', 45), ecgOf(1, 7, 420)).nightCV, null);
+        T.ok('CONTROL · a measured night has one', cap.computeFusion(flagged(0, 0, 'COMPRESSION'), ecgOf(1, 7, 420)).nightCV != null, '');
+
+        // an empty meal time adds no meal; it was read as 07:30
+        cap.setLoaded(null, null);
+        $id('mealList').innerHTML = '';
+        $id('mealTime').focus = function () {};
+        $id('mealTime').value = '';
+        $id('mealCat').value = 'medium';
+        $id('mealLabel').value = 'Soup';
+        cap.addMeal();
+        T.eq(
+          'an empty meal time adds no meal, and the page asks for the time',
+          JSON.stringify([$id('mealList').innerHTML, $id('aErrmsg').textContent]),
+          '["","Enter the time of the meal first. No meal was added."]'
+        );
+        $id('mealTime').value = '12:10';
+        cap.addMeal();
+        T.ok('CONTROL · a stated time adds one, at that time', $id('mealList').innerHTML.indexOf('12:10') >= 0 && $id('mealList').innerHTML.indexOf('07:30') < 0, $id('mealList').innerHTML);
+
+        // a new analysis redraws the fusion card, which kept the numbers of the old one
+        box.__fixture = flagged(2, 6, 'GAP_LONG');
+        cap.setLoaded({}, ecgOf(0, 8, 420));
+        $id('fusionBody').innerHTML = 'the old card';
+        cap.reanalyzeMeals(true);
+        T.ok('a new analysis redraws the fusion card', $id('fusionBody').innerHTML.indexOf('partly covered') >= 0, $id('fusionBody').innerHTML.slice(0, 120));
+        cap.setLoaded(null, null);
       }
     });
 

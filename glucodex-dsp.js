@@ -2218,6 +2218,33 @@
       .sort();
   }
 
+  /* §∅ (Tern #24048) — HOW MUCH OF A SPAN THE CGM MEASURED. The first and the last cell of the file say
+     nothing about the time between them: a sensor gap over the whole ECG night still "overlapped" it, and a
+     night with no reading read as a night with no low. One count serves both questions. A cell counts when it
+     is analyzable or outside the sensor range; a Low cell and a High cell were both measured. `night` is the
+     00:00–06:00 part, the only part `nocturnalHypo` searches. `full` allows for the grid phase: a half-open
+     span of L minutes holds at least floor(L / step) cells. */
+  function spanCoverage(c, startMs, endMs) {
+    if (startMs == null || endMs == null || !(endMs > startMs) || !c || !(c.N > 1)) return null;
+    const stepMin = (c.gT[c.N - 1] - c.gT[0]) / (c.N - 1) / 60000;
+    let cells = 0,
+      nightCells = 0;
+    for (let i = 0; i < c.N; i++) {
+      if (c.gT[i] < startMs || c.gT[i] >= endMs) continue;
+      if (!(_ana(c, i) || c.gF[i] === c.FLAG.BELOW || c.gF[i] === c.FLAG.ABOVE)) continue;
+      cells++;
+      if (hourOf(c.gT[i]) < 6) nightCells++;
+    }
+    // 00:00–06:00 time before an instant; the difference of two is the night time of the span, with no loop over days
+    const nightBefore = (ms) => Math.floor(ms / 86400000) * 6 * 3600000 + Math.min(ms - Math.floor(ms / 86400000) * 86400000, 6 * 3600000);
+    const nightMs = nightBefore(endMs) - nightBefore(startMs);
+    const part = (n, ms) => {
+      const spanMin = ms / 60000;
+      return { measuredMin: Math.round(Math.min(n * stepMin, spanMin)), spanMin: Math.round(spanMin), cells: n, full: n > 0 && n >= Math.floor(spanMin / stepMin + 1e-9) };
+    };
+    return { all: part(cells, endMs - startMs), night: part(nightCells, nightMs) };
+  }
+
   // ─── hypo⟷QTc: the app reads a prolonged QTc beside the night's lows ───
   //     `hypos` is null when the rate was refused: no episode was looked for, so nothing is clear.
   /* §∅ (Tern batch 134 F2) — `scope` is optional and last, so a caller that passes nothing keeps the
@@ -2231,9 +2258,19 @@
         ? 'the nocturnal hypos could not be scoped to the ECG night (the ECG export declares no duration)'
         : scopeReason === 'ecg-start-absent'
           ? 'the nocturnal hypos could not be scoped to the ECG night (the ECG export carries no start timestamp)'
-          : 'the nocturnal hypos could not be counted (no measured cadence)';
+          : scopeReason === 'no-night-covered'
+            ? 'the nocturnal hypos could not be counted (the CGM record holds no night)'
+            : scopeReason === 'no-glucose-on-ecg-night'
+              ? 'the nocturnal hypos could not be counted (the CGM record holds no glucose reading on the ECG night)'
+              : scopeReason === 'ecg-outside-night-hours'
+                ? 'the nocturnal hypos could not be counted (the ECG recording holds no time between 00:00 and 06:00)'
+                : 'the nocturnal hypos could not be counted (no measured cadence)';
     const scoped = !!scope && scopeReason == null;
-    const window_ = scoped ? 'on the ECG night' : 'this period';
+    // a partly covered night: "none" holds for the covered part only, and each sentence says so
+    const night = (scoped && scope.coverage && scope.coverage.night) || null;
+    const partly = night && !night.full ? night.measuredMin + ' of ' + night.spanMin + ' min' : null;
+    const window_ = partly ? 'in the covered part of the ECG night (' + partly + ' between 00:00 and 06:00)' : scoped ? 'on the ECG night' : 'this period';
+    const partlyNote = partly ? ' Glucose covers ' + partly + ' of the ECG night between 00:00 and 06:00.' : '';
     const qtcProlonged = qtc != null && qtc > qtcBorderline;
     const nNocturnalHypo = hypos ? hypos.length : null;
     // an episode that left the sensor range has no nadir, so the night has no minimum either
@@ -2251,7 +2288,8 @@
           (minNightGlucose == null ? ', nadir below the sensor range' : ', nadir ' + minNightGlucose + ' mg/dL') +
           ') coincides with a prolonged QTc (' +
           qtc +
-          ' ms). Hypoglycemia is a recognised QTc-prolonging trigger — this same-night coincidence is the arrhythmic-risk pattern behind "dead-in-bed". Directional, single-lead — confirm with a clinician/12-lead.';
+          ' ms). Hypoglycemia is a recognised QTc-prolonging trigger — this same-night coincidence is the arrhythmic-risk pattern behind "dead-in-bed". Directional, single-lead — confirm with a clinician/12-lead.' +
+          partlyNote;
       } else if (qtcProlonged) {
         hypoQtcRisk = 'qtc-only';
         hypoQtcNote =
@@ -2271,12 +2309,13 @@
           'Nocturnal hypos present but QTc (' +
           qtc +
           ' ms) is within range — no repolarisation amplification seen ' +
-          (scoped ? 'on the ECG night. The pair is watched on the same night.' : 'on this (possibly different) night. Keep aligned-night data to watch the pair.');
+          (scoped ? 'on the ECG night. The pair is watched on the same night.' : 'on this (possibly different) night. Keep aligned-night data to watch the pair.') +
+          partlyNote;
       } else if (nNocturnalHypo == null) {
         hypoQtcNote = 'QTc ' + qtc + ' ms within range. ' + noCount.charAt(0).toUpperCase() + noCount.slice(1) + ', so the hypo⟷QTc pattern is not assessed.';
       } else {
         hypoQtcRisk = 'clear';
-        hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos ' + (scoped ? 'on the ECG night' : 'this period') + ' — the hypo⟷QTc arrhythmic pattern is absent.';
+        hypoQtcNote = 'QTc ' + qtc + ' ms within range and no nocturnal hypos ' + window_ + (partly ? ' — the rest of the night was not measured.' : ' — the hypo⟷QTc arrhythmic pattern is absent.');
       }
     }
     return { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote };
@@ -3893,6 +3932,16 @@
                `null`, with `alignmentReason`, when the ECG export declares no span to intersect. */
             nightOverlap: f.nightOverlap,
             overlapMin: f.overlapMs == null ? null : Math.round(f.overlapMs / 60000),
+            /* the minutes of the ECG span that hold a measured glucose cell, and the same for its
+               00:00–06:00 part; null = no span to count over */
+            glucoseCoverage: f.glucoseCoverage
+              ? {
+                  measuredMin: f.glucoseCoverage.all.measuredMin,
+                  ecgSpanMin: f.glucoseCoverage.all.spanMin,
+                  nightMeasuredMin: f.glucoseCoverage.night.measuredMin,
+                  nightSpanMin: f.glucoseCoverage.night.spanMin
+                }
+              : null,
             ecgSpan: { startEpochMs: f.ecgStartMs, endEpochMs: f.ecgEndMs, basis: f.ecgSpanBasis },
             alignment: f.alignNote,
             alignmentReason: f.alignReason,
@@ -4551,6 +4600,7 @@
     mealPeakNote,
     _excursions: excursions,
     hypoQtcRead: hypoQtcRead,
+    spanCoverage: spanCoverage,
     _ckParse, // exposed for the Clock Contract §2.7 range-validation regression gate
     // Clock Contract §6 — the SELF-INGEST event order, read by the review view in glucodex-app.js so
     // the two surfaces cannot drift. `_evSortKeyMs` is the key the §∅ regression group drives directly.

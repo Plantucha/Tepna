@@ -1171,15 +1171,19 @@ import './glucodex-profile.js';
 
   /* §∅ (Tern batch 134 F2) — the nocturnal episodes that intersect the ECG span, with the count this
      scoping dropped. A refusal states WHY: no episode list at all, no ECG start, or no ECG span. An
-     episode with no stamps cannot be placed either, so it is counted on its own line. */
-  function ecgNightHypos(hypos, startMs, endMs, nullReason) {
-    const refuse = (reason) => ({ hypos: /** @type {any[]|null} */ (null), nInEcgNight: null, nOutsideEcgNight: null, nUnstamped: null, reason });
+     episode with no stamps cannot be placed either, so it is counted on its own line.
+     (Tern #24048) — `coverage` is `DSP.spanCoverage` of the ECG span. A night with no measured cell holds
+     no answer, so it refuses; a partly measured night keeps its count and carries the coverage. */
+  function ecgNightHypos(hypos, startMs, endMs, nullReason, coverage) {
+    const refuse = (reason) => ({ hypos: /** @type {any[]|null} */ (null), nInEcgNight: null, nOutsideEcgNight: null, nUnstamped: null, coverage: coverage || null, reason });
     if (hypos == null) return refuse(nullReason || 'hypo-cadence-unmeasured');
     if (startMs == null) return refuse('ecg-start-absent');
     if (endMs == null) return refuse('ecg-span-unknown');
+    if (coverage && coverage.night.spanMin === 0) return refuse('ecg-outside-night-hours');
+    if (coverage && coverage.night.cells === 0) return refuse('no-glucose-on-ecg-night');
     const stamped = hypos.filter((h) => h && typeof h.startMs === 'number' && typeof h.endMs === 'number');
     const kept = stamped.filter((h) => h.endMs >= startMs && h.startMs <= endMs);
-    return { hypos: kept, nInEcgNight: kept.length, nOutsideEcgNight: stamped.length - kept.length, nUnstamped: hypos.length - stamped.length, reason: null };
+    return { hypos: kept, nInEcgNight: kept.length, nOutsideEcgNight: stamped.length - kept.length, nUnstamped: hypos.length - stamped.length, coverage: coverage || null, reason: null };
   }
 
   function computeFusion(r, json) {
@@ -1235,7 +1239,9 @@ import './glucodex-profile.js';
        a night 34 hours away raised the same-night hypo⟷QTc flag. The episodes are scoped to the ECG
        span first, the dropped count is published, and an unscopable span sends its own reason into the
        reader so the note never borrows the cadence refusal. */
-    const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs, r.nocturnalHypoReason);
+    /* (Tern #24048) — counted once, and read by the hypo scope here and by the alignment verdict below. */
+    const glucoseCoverage = DSP.spanCoverage(r.series, ecgStartMs, ecgEndMs);
+    const hypoScope = ecgNightHypos(r.nocturnalHypo, ecgStartMs, ecgEndMs, r.nocturnalHypoReason, glucoseCoverage);
     const { nNocturnalHypo, minNightGlucose, hypoQtcRisk, hypoQtcNote } = DSP.hypoQtcRead(hypoScope.hypos, qtc, qtcBorderline, qtcLong, sex, hypoScope);
     const morph = mInt
       ? {
@@ -1250,6 +1256,7 @@ import './glucodex-profile.js';
           pPresent: json.morphology && json.morphology.intervals ? json.morphology.intervals.pWaveResolved : null,
           hypoQtcRisk,
           hypoQtcNote,
+          hypoPartly: hypoScope.reason == null && glucoseCoverage && !glucoseCoverage.night.full ? glucoseCoverage.night.measuredMin + ' of ' + glucoseCoverage.night.spanMin + ' min covered' : null,
           nNocturnalHypo,
           minNightGlucose,
           nHyposOutsideEcgNight: hypoScope.nOutsideEcgNight,
@@ -1422,15 +1429,24 @@ import './glucodex-profile.js';
         const cgmStartMs = r.series.gT[0],
           cgmEndMs = r.series.gT[r.series.N - 1];
         overlapMs = Math.min(cgmEndMs, ecgEndMs) - Math.max(cgmStartMs, ecgStartMs);
-        nightOverlap = overlapMs > 0;
-        alignNote = nightOverlap
-          ? 'ECG night (' +
+        /* (Tern #24048) — the ends of the CGM file do not say that it measured glucose between them.
+           Two spans that intersect with no measured cell inside carry no verdict: null, with its reason. */
+        const noGlucose = overlapMs > 0 && !(glucoseCoverage && glucoseCoverage.all.cells > 0);
+        nightOverlap = noGlucose ? null : overlapMs > 0;
+        if (noGlucose) alignReason = 'no-glucose-in-ecg-span';
+        alignNote = noGlucose
+          ? 'The CGM record holds no glucose reading during the ECG recording (' +
             new Date(ecgStartMs).toLocaleDateString(undefined, { timeZone: 'UTC' }) +
-            ') overlaps the CGM window by ' +
-            Math.round(overlapMs / 60000) +
-            ' min — aligned by shared wall-clock' +
-            (ecgSpanBasis === 'declared-duration' ? ', the ECG end read from its declared duration.' : '.')
-          : 'ECG and CGM appear to be different nights — comparing typical-night profiles, not the same night (directional).';
+            ') — comparing typical-night profiles, not the same night (directional).'
+          : nightOverlap
+            ? 'ECG night (' +
+              new Date(ecgStartMs).toLocaleDateString(undefined, { timeZone: 'UTC' }) +
+              ') overlaps the CGM window by ' +
+              Math.round(overlapMs / 60000) +
+              ' min — aligned by shared wall-clock' +
+              (ecgSpanBasis === 'declared-duration' ? ', the ECG end read from its declared duration.' : '.') +
+              (glucoseCoverage && !glucoseCoverage.all.full ? ' Glucose was measured for ' + glucoseCoverage.all.measuredMin + ' of ' + glucoseCoverage.all.spanMin + ' min of the ECG recording.' : '')
+            : 'ECG and CGM appear to be different nights — comparing typical-night profiles, not the same night (directional).';
       }
     } else {
       alignReason = 'ecg-start-absent';
@@ -1444,7 +1460,8 @@ import './glucodex-profile.js';
       const nv = [];
       for (let i = 0; i < r.series.N; i++) {
         const f = r.series.gF[i];
-        if (f === r.series.FLAG.WARMUP || f === r.series.FLAG.GAP_LONG || !isFinite(r.series.gV[i])) continue;
+        // …and a compression low is the sensor under a sleeper, so it is no spread of glucose (Tern #24048)
+        if (f === r.series.FLAG.WARMUP || f === r.series.FLAG.GAP_LONG || f === r.series.FLAG.COMPRESSION || !isFinite(r.series.gV[i])) continue;
         const h = new Date(r.series.gT[i]).getUTCHours();
         if (h < 6) nv.push(r.series.gV[i]);
       }
@@ -1489,6 +1506,7 @@ import './glucodex-profile.js';
           nadirMgdl: morph.minNightGlucose,
           nightOverlap: nightOverlap,
           overlapMin: overlapMs == null ? null : Math.round(overlapMs / 60000),
+          glucoseMin: glucoseCoverage ? glucoseCoverage.all.measuredMin : null,
           ecgSpanBasis: ecgSpanBasis
         }
       });
@@ -1513,6 +1531,7 @@ import './glucodex-profile.js';
       alignNote,
       alignReason,
       overlapMs,
+      glucoseCoverage,
       ecgEndMs,
       ecgSpanBasis,
       hypoScope,
@@ -1565,7 +1584,7 @@ import './glucodex-profile.js';
     }[f.concordance];
 
     $('fusionBody').innerHTML = `
-    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? '⚠ <b>Overlap not measured.</b> ' + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.</div>`}
+    ${f.nightOverlap !== true ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.28);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.nightOverlap == null ? (f.alignReason === 'no-glucose-in-ecg-span' ? '⚠ <b>No glucose during the ECG.</b> ' : '⚠ <b>Overlap not measured.</b> ') + f.alignNote + ' The page states no night alignment it did not measure,' : "⚠ <b>Different nights.</b> This ECG export and the CGM window don't share a calendar night,"} so the readout compares <i>typical-night</i> autonomic profile against <i>average</i> glycemic variability — not the same night. Until a Ganglior <b>Integrator</b> timestamp-aligns the two nodes to one night, treat the IR-risk band as directional. It's the single biggest thing to solve for clinical value, and it's a known v1 limitation — not a modelling error.</div>` : `<div class="q-note" style="color:var(--green);border:1px solid rgba(57,217,138,.25);background:rgba(57,217,138,.06);border-radius:8px;padding:10px 13px;margin-bottom:12px">${f.glucoseCoverage && !f.glucoseCoverage.all.full ? `✓ <b>Aligned night, partly covered.</b> Glucose was measured for ${f.glucoseCoverage.all.measuredMin} of ${f.glucoseCoverage.all.spanMin} min of the ECG recording.` : `✓ <b>Aligned night.</b> The ECG recording falls inside the CGM window — this compares the same night's autonomic and glycemic signals.`}</div>`}
     <div class="ch-grid">
       <div>
         <div class="mini-h">Autonomic ⟷ Glycemic <span class="mini-sub">ECGDex-predicted instability vs GlucoDex-measured variability</span></div>
@@ -1595,7 +1614,7 @@ import './glucodex-profile.js';
         ${m.pr != null ? `<div class="gang-pill">PR <b>${m.pr} ms</b></div>` : ''}
         ${m.qrsDur != null ? `<div class="gang-pill">QRS <b>${m.qrsDur} ms</b></div>` : ''}
         ${m.stLevel != null ? `<div class="gang-pill">ST <b>${m.stLevel > 0 ? '+' : ''}${m.stLevel} µV</b></div>` : ''}
-        <div class="gang-pill" style="border-color:${rc};color:${rc}"><b>hypo⟷QTc ${{ elevated: 'ELEVATED', ['qtc-only']: 'QTc watch', ['hypo-only']: 'hypo only', clear: 'clear', none: '—' }[m.hypoQtcRisk]}</b></div>
+        <div class="gang-pill" style="border-color:${rc};color:${rc}"><b>hypo⟷QTc ${{ elevated: 'ELEVATED', ['qtc-only']: 'QTc watch', ['hypo-only']: 'hypo only', clear: 'clear', none: '—' }[m.hypoQtcRisk]}</b>${m.hypoPartly ? ' · ' + m.hypoPartly : ''}</div>
       </div>
       ${m.hypoQtcRisk === 'elevated' ? `<div class="q-note" style="color:var(--red);border:1px solid rgba(255,107,122,.3);background:rgba(255,107,122,.06);border-radius:8px;padding:10px 13px">🫀 <b>Hypoglycemia ⟷ QTc-prolongation pattern.</b> ${m.hypoQtcNote}</div>` : `<div class="q-note">🫀 <b>Hypoglycemia ⟷ QTc:</b> ${m.hypoQtcNote} Nocturnal hypoglycemia is a recognised QTc-prolonging trigger (sympathoadrenal + hypokalemia) — GlucoDex measures the hypos, ECGDex 1.1 now exports QTc, so the same-night coincidence becomes a cross-node arrhythmic-risk read neither node makes alone.</div>`}
       ${(() => {
@@ -1619,7 +1638,7 @@ import './glucodex-profile.js';
         : ''
     }
     <div class="gang-summary">
-      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ nocturnal_glucose_risk</b> ${f.nocturnalGlucoseRisk}</div>
+      <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ nocturnal_glucose_risk</b> ${f.nocturnalGlucoseRisk == null ? '—' : f.nocturnalGlucoseRisk}</div>
       <div class="gang-pill" style="border-color:${UI.COLORS.blue}"><b>→ glucose_autonomic_correlation</b> ${f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation}</div>
       <div class="gang-pill">producer-side · feeds ECGDex reserved slot</div>
     </div>
@@ -1818,7 +1837,8 @@ import './glucodex-profile.js';
                   ],
                   [
                     'Hypo⟷QTc risk',
-                    { elevated: 'Elevated', 'qtc-only': 'QTc watch', 'hypo-only': 'Hypo only', clear: 'Clear', none: '—' }[f.morph.hypoQtcRisk],
+                    { elevated: 'Elevated', 'qtc-only': 'QTc watch', 'hypo-only': 'Hypo only', clear: 'Clear', none: '—' }[f.morph.hypoQtcRisk] +
+                      (f.morph.hypoPartly ? ' (' + f.morph.hypoPartly + ')' : ''),
                     '—',
                     'Clear',
                     f.morph.hypoQtcRisk === 'elevated' ? 'bad' : f.morph.hypoQtcRisk === 'clear' ? 'ok' : f.morph.hypoQtcRisk === 'none' ? 'neutral' : 'warn',
@@ -1826,7 +1846,7 @@ import './glucodex-profile.js';
                   ]
                 ]
               : []),
-            ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', 'Producer-side · for ECGDex reserved slot'],
+            ['→ nocturnal_glucose_risk', f.nocturnalGlucoseRisk == null ? '—' : f.nocturnalGlucoseRisk, '0–1', '—', 'neutral', 'Producer-side · for ECGDex reserved slot'],
             ['→ glucose_autonomic_correlation', f.glucoseAutonomicCorrelation == null ? '—' : f.glucoseAutonomicCorrelation, '−1..1', '—', 'neutral', 'Producer-side handshake value']
           ]
         : [])
@@ -2023,9 +2043,17 @@ import './glucodex-profile.js';
       })
     );
   }
+  const NO_MEAL_TIME = 'Enter the time of the meal first. No meal was added.';
   function addMeal() {
-    const t = $('mealTime').value || '07:30',
-      cat = $('mealCat').value,
+    // an empty time is not 07:30: a meal the user did not place would move the meal figures
+    const t = $('mealTime').value;
+    if (!t) {
+      showErr(NO_MEAL_TIME);
+      $('mealTime').focus();
+      return;
+    }
+    if ($('aErrmsg').textContent === NO_MEAL_TIME) $('aErr').classList.remove('show');
+    const cat = $('mealCat').value,
       lbl = $('mealLabel').value.trim();
     MEALS.push({ minOfDay: minOfDay(t), category: cat, label: lbl || { light: 'Snack', medium: 'Meal', heavy: 'Large meal' }[cat] });
     $('mealLabel').value = '';
@@ -2066,6 +2094,7 @@ import './glucodex-profile.js';
     renderPPGR(r);
     renderNutrition(r);
     renderSessions(r);
+    if (r.fusion) renderFusion(r);
     renderGanglior(r);
     renderTable(r);
     if (SCOPE) SCOPE.setData(r);
