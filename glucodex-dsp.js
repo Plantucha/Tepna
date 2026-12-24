@@ -1864,7 +1864,7 @@
       for (const at of stamps) {
         const base = [];
         const seq = [];
-        let above = false; // a reading above the sensor range, inside the 3 h window
+        let above = 0; // readings above the sensor range, inside the 3 h window
         // the first cell at or after 30 min before the meal, by bisection on the grid's own clock
         let lo = 0,
           hi = c.N;
@@ -1876,14 +1876,16 @@
         for (let i = lo; i < c.N; i++) {
           const rel = minAt(c.gT[i]) - at;
           if (rel > 180) break;
-          if (rel >= 0 && c.gF[i] === c.FLAG.ABOVE) above = true;
+          if (rel >= 0 && c.gF[i] === c.FLAG.ABOVE) above++;
           if (!_ana(c, i)) continue;
           if (rel < 0) base.push(c.gV[i]);
           /* `edge` = the cell before or after this one, inside the window, could not be read: a hole wider
              than a bridge, or a cell that the grid took out. The curve may be higher there. */ else
             seq.push({ rel, v: c.gV[i], edge: (rel > 0 && i > 0 && minAt(c.gT[i - 1]) >= at && !_ana(c, i - 1)) || (i + 1 < c.N && minAt(c.gT[i + 1]) - at <= 180 && !_ana(c, i + 1)) });
         }
-        if (seq.length < 6 || base.length < 2) continue;
+        /* A reading above the range is a reading, so it counts for the floor of 6. Without it the longest
+           highs left the meal count, and nothing said that the mean had lost them. */
+        if (seq.length + above < 6 || base.length < 2) continue;
         seq.sort((a, b) => a.rel - b.rel);
         const baseline = meanOf(base);
         let peak = -1,
@@ -1907,7 +1909,8 @@
         }
         const ret = seq.some((s) => s.rel > ttp && s.v <= baseline + 15);
         // a window whose last reading is before +165 min did not see 3 h, so it cannot say "never returned"
-        const reached = seq[seq.length - 1].rel >= 165;
+        // `seq` is empty when each reading of the window was above the range; `above` then decides below
+        const reached = seq.length > 0 && seq[seq.length - 1].rel >= 165;
         const pm = acc[mi];
         pm.baselines.push(baseline);
         /* A maximum where the data stop is not a peak: on the last cell of a window that the record cuts,

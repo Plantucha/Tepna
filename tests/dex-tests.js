@@ -130746,9 +130746,9 @@
       T.eq('F4 · a hole away from the peak keeps it', JSON.stringify(holedMeal(90, 120)), '[90,45,1,null,1]');
       T.eq('F4 · one missed reading beside the peak is bridged, so the peak stays', JSON.stringify(holedMeal(50, 50)), '[90,45,1,null,1]');
       // six days, one meal each day; `f(day, x)` answers a reading, null for a hole or 'HI'
-      var sixMeals = (f) => {
+      var sixMeals = (f, step) => {
         var censored = [];
-        var recd = rec(7, 5, (m) => {
+        var recd = rec(7, step || 5, (m) => {
           var x = (m - 720) % 1440,
             day = Math.floor((m - 720) / 1440),
             v = m < 720 || day > 5 ? 95 : f(day, x);
@@ -130772,6 +130772,23 @@
       T.eq('F4 · …and the note says that the true mean is higher', three.note, 'peak on 3 of 6 meals; 3 went above the range of the sensor, so the true mean is higher');
       T.eq('F4 · six of six above the range give no peak and name the range, not a hole', JSON.stringify(all6.row), '[6,0,6,null,0,"peak-above-the-sensor-range"]');
       T.eq('F4 · …in words', all6.note, 'no peak: glucose went above the range of the sensor');
+      // the longest highs: fewer than 6 readings in range are left, and the meal must still be counted
+      var highFor = (len, step) => sixMeals((d, x) => (d % 2 && x >= (len < 180 ? 15 : 0) && x <= len + 14 ? 'HI' : rise(x, 60)), step);
+      [
+        [130, 15],
+        [165, 5],
+        [180, 5],
+        [180, 15]
+      ].forEach((h) => {
+        var g = highFor(h[0], h[1]);
+        T.eq('F4 · three meals above the range for ' + h[0] + ' min at ' + h[1] + ' min stay in the count', JSON.stringify(g.row), '[6,3,3,60,3,null]');
+        T.eq('F4 · …and the note states them (' + h[0] + ' min at ' + h[1] + ' min)', g.note, three.note);
+      });
+      T.eq(
+        'F4 · six meals above the range for the full 3 h give no peak and name the range',
+        JSON.stringify(sixMeals((d, x) => (x >= 0 && x <= 185 ? 'HI' : 95)).row),
+        '[6,0,6,null,0,"peak-above-the-sensor-range"]'
+      );
       T.eq('F4 · a hole on two days of six leaves four, and claims nothing of the mean', JSON.stringify([two.row, two.note]), '[[6,4,0,60,4,null],"peak on 4 of 6 meals"]');
       T.eq('F4 · a hole before the meal is not a hole beside its peak', JSON.stringify(holedMeal(-25, -20)), '[90,45,1,null,1]');
       // ── L5: a word only above the 5 % critical r
