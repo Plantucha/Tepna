@@ -256,6 +256,9 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # `count` never needed, so four entries lost the line that they excused.
 # writers.py goes 90 -> 87 on 2026-12-23: the worn log and the ring lifecycle log call `torn_tail` too, so
 # the three entries over their `resumed = False` lines named code that is gone.
+# 2026-12-24 (the report crash code): night_report.py 8 -> 6. Two entries excused the `encoding=` of the
+# sniffer verdict because each host of the suite runs a UTF-8 locale. A test now reads the keywords of the
+# `open` call itself, so both mutants die and nothing stays to excuse.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -315,7 +318,7 @@ RATCHET = {
     "mutation_pure.py": 5,
     "mutation_sweep.py": 4,
     "mutation_triage.py": 2,
-    "night_report.py": 8,
+    "night_report.py": 6,
     "nightarchive.py": 1,
     # nightqc.py drops 4 on 2026-12-22: tests now kill the dropped and None scans at three daemon_starts calls.
     "nightqc.py": 48,
