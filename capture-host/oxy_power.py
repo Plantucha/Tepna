@@ -582,14 +582,14 @@ class RingPower:
             if now < c.cooldown_until:
                 self.counters.deferrals_policy += 1
                 return Decision(DEFER, f"cooldown ({c.cooldown_reason}) until +{c.cooldown_until - now:.0f}s")
-            self.cooldown_over()
+            self.cooldown_over(now)
         if c.backoff_until is not None:
             if now < c.backoff_until:
                 self.counters.deferrals_policy += 1
                 return Decision(DEFER, f"backoff after strike {c.retry_count} until +{c.backoff_until - now:.0f}s")
             c.backoff_until = None  # strikes are KEPT — the backoff is a pause, not a pardon
             self.note_backoff_over()
-        if c.retry_count >= MAX_ATTEMPTS:  # pragma: no cover — the third strike always sets a cooldown
+        if c.retry_count >= MAX_ATTEMPTS:  # the third strike sets a cooldown, so this is the second lock
             self.counters.deferrals_policy += 1
             return Decision(DEFER, "strikes exhausted")
         return Decision(ALLOW, f"attempt {c.retry_count + 1} of {MAX_ATTEMPTS}")
@@ -646,8 +646,8 @@ class RingPower:
         c.retry_count += 1
         if c.retry_count >= MAX_ATTEMPTS:
             # A pull that fails INSIDE a cooldown is a new failure, so the silence starts again from it. A
-            # storm hold can reach past this strike, and then its later deadline stays. The other order is
-            # not covered here: the live loop calls `note_cooldown` with the hold it stands in, sooner or not.
+            # storm hold can reach past this strike, and then its later deadline stays. `note_cooldown` holds
+            # the other order: a hold that ends before this strike does not move the deadline.
             until, reason = (
                 now + STRIKE_COOLDOWN_S,
                 f"{MAX_ATTEMPTS} strikes ({failure.label if failure else 'unknown'})",
@@ -672,8 +672,15 @@ class RingPower:
 
     def note_cooldown(self, until: float, reason: str) -> bool:
         """An externally declared hold (the restart-storm hold). Idempotent on `until`, so the live
-        loop re-entering the hold branch every iteration counts ONE cooldown, not one per second."""
-        if self.cache.cooldown_until == until:
+        loop re-entering the hold branch every iteration counts ONE cooldown, not one per second.
+
+        A LATER DEADLINE STAYS. Three failed pulls can already hold the ring past the end of this hold,
+        and a shorter hold must not end that silence sooner. The state still goes to COOLDOWN, because
+        the ring is left alone from now on."""
+        held = self.cache.cooldown_until
+        if held is not None and held >= until:
+            if held != until:
+                self._try(_S.COOLDOWN, f"{reason} — later cooldown kept ({self.cache.cooldown_reason})")
             return False
         self._cooldown(until, reason)
         return True
@@ -684,12 +691,20 @@ class RingPower:
         self._try(_S.RESOURCE_WAIT, f"radio held by {holder}")
         self.cache.last_failure_at = now
 
-    def cooldown_over(self) -> None:
+    def cooldown_over(self, now: float) -> bool:
         """The hold has expired (the live loop's "restart-storm hold over", or `attempt_allowed` finding
-        the deadline passed). Strikes reset: a cooldown IS the pardon a backoff is not."""
+        the deadline passed). Strikes reset: a cooldown IS the pardon a backoff is not.
+
+        The storm hold can end while the deadline of three failed pulls still runs. The live loop then
+        goes on through RADIO_IDLE, and the deadline and the strikes stay, so the automatic pollers stay
+        silent until it passes. False says that a deadline was kept."""
         c = self.cache
+        if c.cooldown_until is not None and now < c.cooldown_until:
+            self._try(_S.RADIO_IDLE, f"hold over — cooldown kept ({c.cooldown_reason})")
+            return False
         c.cooldown_until, c.cooldown_reason, c.retry_count = None, None, 0
         self._try(_S.RADIO_IDLE, "cooldown over")
+        return True
 
     def note_backoff_over(self) -> None:
         self._try(_S.RADIO_IDLE, "backoff over")

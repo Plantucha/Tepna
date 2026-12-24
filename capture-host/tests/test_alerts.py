@@ -4,6 +4,7 @@ import types
 import sys
 import asyncio
 
+import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -70,6 +71,62 @@ def test_notifier_dedupes_within_the_window():
     assert _run(n.send("t", "m", key="H10", dedupe_sec=60, now=130.0)) is False  # 30 s < 60 s → suppressed
     assert _run(n.send("t", "m", key="H10", dedupe_sec=60, now=200.0)) is True  # window elapsed → fires
     assert calls["n"] == 2
+
+
+def _failing(how, until):
+    """A poster that fails `until` times, then delivers, and the count of its calls."""
+    calls = {"n": 0}
+
+    async def post(url, payload):
+        calls["n"] += 1
+        if calls["n"] > until:
+            return True
+        if how == "raises":
+            raise OSError("no route")
+        return False
+
+    return post, calls
+
+
+@pytest.mark.parametrize("how", ["raises", "non-2xx"])
+def test_an_alert_that_did_not_arrive_is_tried_again_before_its_window_ends(how):
+    """The stamp stood before the post, so one failed post held each repeat for the whole window."""
+    post, calls = _failing(how, until=2)
+    n = alerts.Notifier(url="https://hook", enabled=True, _post=post)
+    wait = alerts.FAILED_ALERT_RETRY_SEC
+
+    def at(t):
+        return _run(n.send("t", "m", key="H10", dedupe_sec=3600, now=t))
+
+    assert at(100.0) is False and calls["n"] == 1
+    assert at(100.0 + wait - 1) is False and calls["n"] == 1, "a dead webhook is not tried at each poll"
+    assert at(100.0 + wait) is False and calls["n"] == 2
+    second = 100.0 + 2 * wait
+    assert at(second) is True and calls["n"] == 3
+    assert at(second + wait) is False and calls["n"] == 3, "after a delivery the full window runs"
+    assert at(second + 3600) is True
+    assert (n.failed, n.suppressed) == (2, 2)
+
+
+def test_a_failure_never_makes_a_short_window_longer():
+    post, calls = _failing("raises", until=1)
+    n = alerts.Notifier(url="https://hook", enabled=True, _post=post)
+    assert _run(n.send("t", "m", key="H10", dedupe_sec=60, now=100.0)) is False
+    assert _run(n.send("t", "m", key="H10", dedupe_sec=60, now=160.0)) is True
+
+
+@pytest.mark.parametrize("during", ["reset", "newer"])
+def test_a_failed_post_does_not_undo_what_happened_to_the_key_meanwhile(during):
+    async def post(url, payload):
+        if during == "reset":
+            n.reset("H10")
+        else:
+            n._last["H10"] = 5000.0
+        return False
+
+    n = alerts.Notifier(url="https://hook", enabled=True, _post=post)
+    assert _run(n.send("t", "m", key="H10", dedupe_sec=3600, now=100.0)) is False
+    assert n._last == ({} if during == "reset" else {"H10": 5000.0})
 
 
 def test_notifier_reset_reopens_the_dedupe_window():

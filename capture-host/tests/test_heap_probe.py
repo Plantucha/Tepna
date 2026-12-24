@@ -791,7 +791,7 @@ def test_only_a_STALL_counts_and_no_other_wait(_no_retries):
 
 
 def test_the_counter_is_fed_by_the_wait_the_runners_take(monkeypatch, _no_retries):
-    """The word `stalled` is spelled at the runners' call sites, and the probe reads that word back."""
+    """The wait that a runner takes after a stall raises the count that the probe reads."""
 
     async def at_once(_s):
         return None
@@ -799,7 +799,11 @@ def test_the_counter_is_fed_by_the_wait_the_runners_take(monkeypatch, _no_retrie
     monkeypatch.setattr(capture.asyncio, "sleep", at_once)
     _run(capture._retry_sleep("ring", capture._STALL_RECONNECT_S, "stalled", 0))
     assert capture.stalled_waits() == {"ring": 1}
-    src = capture.__loader__.get_source("capture")
+
+
+def test_each_of_the_four_runners_spells_the_word_the_counter_reads():
+    """Alone, because the helper skips on a file of mutants, where a count of copies means nothing."""
+    src = _srcscan.module_source("capture.py")
     assert src.count('_STALL_RECONNECT_S, "stalled", attempt)') == 4, "each of the four runners names its stall"
 
 
