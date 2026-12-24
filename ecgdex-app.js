@@ -1103,9 +1103,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // CVHR
     if (r.longRec && !r.ambulatory && r.cvhr && r.cvhr.hrSeries && r.cvhr.hrSeries.length > 30) {
       const hs = r.cvhr.hrSeries;
-      const stepC = Math.max(1, Math.floor(hs.length / 1400));
-      const pts = [];
-      for (let i = 0; i < hs.length; i += stepC) pts.push({ x: i / 60, y: hs[i] });
+      const pts = UI.thinSeries(hs, 1400);
       const marks = r.cvhr.events.map((e) => e.sec / 60);
       $('cvhrBody').innerHTML =
         `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${r.cvhr.index}/h · axis spans this 1 Hz smoothed series' own minimum and maximum, so it can reach past the per-epoch mean HR range</span></div>` +

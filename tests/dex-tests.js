@@ -189493,6 +189493,27 @@
       T.eq('two replaced seconds of five keep the value', nulls(two), 0);
       T.eq('three replaced seconds of five make their three means absent', nulls(three) + ' · ' + causes(three), '3 · 0,3');
       T.eq('…and the span names the seconds and the cause', JSON.stringify(three.hrAbsent), '[{"from":101,"to":103,"reason":"untrusted-beats"}]');
+      // Ibis F1: with each interval replaced, the share of beats without trust decides
+      var share = function (every) {
+        return nulls(
+          line(function (m) {
+            fill(m.corrected, 0, 200);
+            for (var i = 0; i < 200; i += every) m.noTrust[i] = 1;
+          })
+        );
+      };
+      T.eq('F1 · each interval replaced, 1 beat in 5 without trust: no second is absent', share(5), 0);
+      T.eq('F1 · …and 1 beat in 3: no second is absent', share(3), 0);
+      T.ok('F1 · CONTROL · …and each beat: all seconds are absent', share(1) >= 198, share(1));
+      T.ok(
+        'F1 · a beat that the filter removed is sufficient, with no share',
+        nulls(
+          line(function (m) {
+            fill(m.corrected, 0, 200);
+            m.removed[100] = 1;
+          })
+        ) > 0
+      );
       T.eq(
         'GUARD · every interval replaced, each beat trusted: no second is absent',
         nulls(
@@ -189570,7 +189591,8 @@
         });
         var y = new Int16Array(n);
         // the signal is flat in a dropout
-        for (var k = 0; k < n; k++) y[k] = o.gap && k >= o.gap[0] * FS && k < o.gap[1] * FS ? 0 : Math.round(x[k] + (o.noise && k >= o.noise[0] * FS && k < o.noise[1] * FS ? 500 : 12) * G());
+        for (var k = 0; k < n; k++)
+          y[k] = o.gap && k >= o.gap[0] * FS && k < o.gap[1] * FS ? 0 : Math.round(x[k] + (o.noise && k >= o.noise[0] * FS && k < o.noise[1] * FS ? o.noiseSd || 500 : 12) * G());
         return D.analyze({ int16: y, fs: FS, t0Ms: T0, source: 'synthetic', durSec: DUR, n: n }).cvhr;
       };
       var absentIn = function (c, from, to) {
@@ -189590,6 +189612,10 @@
       T.eq('the device card does not compare a second that the line leaves out', pairs(noise), pairs(clean) - Math.max(60, nulls(noise)));
       T.eq('GUARD · every second beat early, clean signal: no second is absent', nulls(night({ every: 2 })), 0);
       T.eq('GUARD · irregular rhythm, clean signal: no second is absent', nulls(night({ sd: 0.22 })), 0);
+      /* Ibis F1: early beats occur often and the noise is mild. The rate is correct on the full line.
+         The rule of one beat removed 192 of 418 seconds here. */
+      var often = night({ every: 4, noise: [0, 420], noiseSd: 100 });
+      T.ok('F1 · 1 early beat in 4, mild noise: under 5 % of the seconds are absent', nulls(often) < 0.05 * often.hrSeries.length, nulls(often) + ' of ' + often.hrSeries.length);
       // C6 · the start: no kept beat comes before these seconds
       var control = night({ hz: 60 });
       T.eq('CONTROL · a first beat at 0.5 s: the start loses no second', nulls(control), 0);
@@ -189602,6 +189628,36 @@
       T.eq('a flat start of 30 s is absent as a dropout', absentIn(flat, 0, 30) + ' · ' + JSON.stringify(flat.hrAbsent && flat.hrAbsent[0]), '30 · {"from":0,"to":30,"reason":"dropout"}');
       var mixed = night({ noise: [200, 260], gap: [262, 290] });
       T.ok('noise beside a dropout: the count has both causes', !!mixed.hrAbsentSec && mixed.hrAbsentSec.dropout >= 20 && mixed.hrAbsentSec['untrusted-beats'] >= 55, causes(mixed));
+    });
+
+    group('ECGDex CVHR card — a removed part shorter than one drawn step is a gap (Ibis F2)', 'ecgdex-render · thinSeries · ∅', function (T) {
+      var UI = env.ECGUI;
+      if (!(UI && typeof UI.thinSeries === 'function')) {
+        T.skip('ECGUI.thinSeries available', 'ecgdex-render not wired in this lane');
+        return;
+      }
+      // 8 h at 1 Hz: one point in 20 s
+      var pts = function (from, to) {
+        var h = [];
+        for (var s = 0; s < 28800; s++) h.push(s >= from && s < to ? null : 60 + (s % 7));
+        return UI.thinSeries(h, 1400);
+      };
+      var gaps = function (p) {
+        return p
+          .map(function (q, i) {
+            return q.y === null ? i : -1;
+          })
+          .filter(function (i) {
+            return i >= 0;
+          })
+          .join();
+      };
+      var full = pts(0, 0);
+      T.eq('CONTROL · a full series has 1440 points and no gap', full.length + ' · ' + gaps(full), '1440 · ');
+      T.eq('CONTROL · a point is the first second of its window, in minutes', JSON.stringify(full[3]), '{"x":1,"y":64}');
+      T.eq('5 absent seconds between two drawn seconds are a gap', gaps(pts(2005, 2010)), '100');
+      T.eq('…and across a window border, both points are a gap', gaps(pts(2015, 2025)), '100,101');
+      T.eq('a series under the limit keeps each second', UI.thinSeries([60, null, 61], 1400).length, 3);
     });
 
     group('ECGDex synthetic — a PVC drops its P wave at the template centre (API sweep F046)', 'ecgdex-dsp · synthetic · morphology', function (T) {

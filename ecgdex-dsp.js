@@ -3475,7 +3475,8 @@
      heart-rate line then drew a rate that no beat supported. A second of `hrSeries` is `null`, with
      the reason `untrusted-beats`, when BOTH hold over the five seconds that its mean reads:
        A · a corrected interval supplies more than half of those seconds;
-       B · at least one beat or interval there has no trust (`noTrust`).
+       B · more than half of the beats there have no trust (`noTrust`), or the confidence filter
+           removed a beat there (`removed`).
      A alone would delete a real irregular rhythm, whose beats are clean and still corrected. Over
      half is the arithmetic: the mean then holds more replacements than measurements.
      A second that is HELD across beats that the confidence filter removed meets both: no interval
@@ -3740,8 +3741,12 @@
       for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
       if (replaced * 2 <= b - a + 1) return false;
       for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
-      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) return true;
-      return false;
+      /* Ibis F1 (Tern #22613) — ONE BEAT IS NOT ENOUGH. With an early beat in each two to four, half A
+         is true almost all the time, and in mild noise the second detector misses single good beats.
+         One such beat then removed a correct second. */
+      let noTrust = 0;
+      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) noTrust++;
+      return noTrust * 2 > servedBy[b] - servedBy[a] + 1;
     };
     /* Why each second is absent: spans for a reader of the series, counts for the two cards. A
        dropout keeps its own cause where both apply. */

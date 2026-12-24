@@ -535,6 +535,21 @@ window.evBadge = evBadge;
     return null;
   }
 
+  /* Ibis F2 (Tern #22613) — THE CVHR LINE IS THINNED TO ONE POINT IN `step` SECONDS. It read one
+     second and none of the others, so a removed part shorter than `step` could fall between two
+     points and the line ran across it. A point is now a gap when any second of its window is absent.
+     The drawn value stays the first second of the window. */
+  function thinSeries(series, maxPts) {
+    const step = Math.max(1, Math.floor(series.length / maxPts));
+    const pts = [];
+    for (let i = 0; i < series.length; i += step) {
+      let y = series[i];
+      for (let k = i; k < Math.min(series.length, i + step); k++) if (!Number.isFinite(series[k])) y = null;
+      pts.push({ x: i / 60, y });
+    }
+    return pts;
+  }
+
   /* ∅ S4 (Tern batch 156) — A REFUSED EPOCH IS A HOLE, NOT A MISSING ROW. The trend read
      `r.epochs` alone, and a refused window is not in that array: it is in `epochsRefused`. The line
      therefore ran straight across the refusal, which is a claim about a window the engine declined
@@ -892,6 +907,7 @@ window.evBadge = evBadge;
     correctionCause,
     beatMarkLabel,
     epochSeries,
+    thinSeries,
     lineChart,
     qtcTrendPoints,
     poincare,
