@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="52b7cac9e62b" data-compute-hash="fe2496122253"><head>
+<html lang="en" data-manifest-hash="d0ebf1a255e4" data-compute-hash="f2169b9a77e4"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0FTYmvEvBHm25oAY+ysuI6+nHLnZG7BWE60r93j4aM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-JrEoG+MGhRnaRHoynPBftb4KYtemaAGZjafTQv9xVXE=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PzcxptT6fgwPkVE4dVxrGcrx3dqKl7Y5pVyxkoqxFBE=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-U2xlstUUgex+DPUAnrc6FRdW4u2f4RuGdwwniiTZ6/U=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jZoniX+KXelDIuEpJ+UPJFVa8kF4OywjZprcfKCFYFM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-xkvER2eLHTD9auzqIuihv+sB2zsibgDGTqf2gFT9DaM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-2sZJa0/K36UO1nGjUb0tK9Ut0Cbb0wF3r8ZmQfGlR9U=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9zmOy8uC5u0oJfwYrEi+Y1dia9l/Jr/WqIaESPd1bto=' 'sha256-A0FTYmvEvBHm25oAY+ysuI6+nHLnZG7BWE60r93j4aM=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-CuRJgk/dOPpvlFRn31kSOaMi2r5xl8LBLqlgBXT61jI=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-H4ReggFPp+cC8veC62xHwi9aWA23mAWgwwZhNJR4+DA=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-JrEoG+MGhRnaRHoynPBftb4KYtemaAGZjafTQv9xVXE=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PzcxptT6fgwPkVE4dVxrGcrx3dqKl7Y5pVyxkoqxFBE=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-k5hScGabJ48ti2J/MGnqyTniq8NyGU9QAmDUK/o9N/E=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-q4C8z2Etr5yLCc3U6qYbXIEbkRnMd7JWyX4eTflUv7Q=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM=' 'sha256-ziWhs1WiQH8QooGIXz/Rk13Es4Lq+qNoqjMLIboKL1U='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -15199,10 +15199,21 @@ function detectClockSkew(recs, opts) {
   });
   /* A skewed pair that the rule above leaves without a node is STATED, never dropped: the clocks do
      disagree, and the reader must know that nothing says which one is wrong. `lagSec` is the shift to
-     ADD to `a` to line it up with `b`. Read before the RTC pass below, which is other evidence. */
+     ADD to `a` to line it up with `b`. Read before the RTC pass below, which is other evidence.
+     Two reasons, and a finding is the only thing that explains a pair away (Tern #21029, P4):
+       one-pair-only    a node of the pair has no second partner, so nothing can name a clock;
+       no-single-clock  both nodes have two or more partners, and those partners name neither node.
+                        Three clocks that all disagree give three such pairs, and gave no word. */
+  var _named = {};
+  findings.forEach(function (f) {
+    _named[f.node] = 1;
+  });
+  var _onePair = function (p) {
+    return _partners(p.a) < 2 || _partners(p.b) < 2;
+  };
   var unattributed = pairs
     .filter(function (p) {
-      return p.skewed && p.a !== p.b && (_partners(p.a) < 2 || _partners(p.b) < 2);
+      return p.skewed && p.a !== p.b && (_onePair(p) || (!_named[p.a] && !_named[p.b]));
     })
     .map(function (p) {
       /* `fitAgrees` is the chance test of the pair, and `runFusion` sets it from a fit of the two records. With
@@ -15219,7 +15230,7 @@ function detectClockSkew(recs, opts) {
         nA: p.nA,
         nB: p.nB,
         fitAgrees: /** @type {boolean | null} */ (null),
-        reason: 'one-pair-only'
+        reason: _onePair(p) ? 'one-pair-only' : 'no-single-clock'
       };
     });
   /* FINISHED-WORK-IMPROVEMENTS §A 2b — declared RTC-readback findings. A rec that carries a
@@ -17819,14 +17830,21 @@ window.IntegratorDSP = {
   // boundary, and recompute a unit-safe Stress Index. Returns a small audit.
   function applyBaevskyGuard(rows) {
     var Q = root.DexUnits;
-    var audit = { applied: !!(Q && Q.guardBaevsky), flagged: 0, msNormalized: 0, total: rows.length };
+    var audit = { applied: !!(Q && Q.guardBaevsky), flagged: 0, refused: 0, msNormalized: 0, total: rows.length };
     if (!(Q && Q.guardBaevsky)) return audit; // degrade gracefully if quantity.js isn't loaded
     rows.forEach(function (r) {
       var g = Q.guardBaevsky(r._mode, r._mxdmn);
       var si = Q.baevskySI(r._amo50, g.modeS, g.mxdmnS);
       r._baevsky = { modeS: g.modeS, mxdmnS: g.mxdmnS, si: si, assumedMs: g.assumedMs, flagged: g.flagged };
+      /* A refused row has no index: the unit of its MxDMn is not settled. The refusal and its reason
+         travel only when they occur, and the audit counts a refused row apart from a flagged one. */
+      if (g.refused) {
+        r._baevsky.refused = g.refused;
+        r._baevsky.reason = g.reason;
+      }
       if (g.assumedMs) audit.msNormalized++;
-      if (g.flagged) audit.flagged++;
+      if (g.refused) audit.refused++;
+      else if (g.flagged) audit.flagged++;
     });
     return audit;
   }
@@ -17878,6 +17896,8 @@ window.IntegratorDSP = {
       var ba = applyBaevskyGuard(rows);
       if (ba.applied) {
         if (ba.msNormalized) prov.warnings.push('Baevsky guard: ' + ba.msNormalized + '/' + ba.total + ' row(s) had ms-scale Mode/MxDMn normalized to seconds before the Stress Index.');
+        if (ba.refused)
+          prov.warnings.push('Baevsky guard: ' + ba.refused + '/' + ba.total + ' row(s) had MxDMn between 0.5 and 3 with Mode in milliseconds — the unit of MxDMn is not settled, so no Stress Index.');
         if (ba.flagged) prov.warnings.push('Baevsky guard: ' + ba.flagged + '/' + ba.total + ' row(s) had Mode/MxDMn outside the plausible RR range — Stress Index surfaced, not silently scaled.');
       }
       // ── correctness item 2: Welltory subjective scores are black-box composites ──
@@ -20117,7 +20137,8 @@ window.IntegratorDSP = {
      always < ~3; a ms value always > ~50), so a single threshold disambiguates.
        asSecondsRR(v) → seconds, dividing by 1000 iff v landed in the ms band.
        guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
-                                     mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged }
+                                     mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged,
+                                     refused, reason }
      `flagged` = the post-conversion value is outside a plausible RR range
      ([0.05, 3.0] s) → surface (never silently use), per the epistemic creed. */
   var RR_MS_THRESHOLD = 10; // a seconds RR-quantity is < ~3; ms is > ~50 — 10 is a safe split
@@ -20163,13 +20184,32 @@ window.IntegratorDSP = {
     return { valueS: valueS, assumedMs: assumedMs, flagged: flagged };
   }
 
+  /* 2026-12-23-baevsky-range-in-seconds-is-read-as-milliseconds — MODE SETTLES THE MxDMn UNIT.
+     From DISP_MS_THRESHOLD up to below this limit, an MxDMn is a possible value in either unit: 1.2
+     is a max-min of 1.2 s or of 1.2 ms. The dispersion guard alone read it as milliseconds, so Mode
+     0.8 with MxDMn 0.7 (AMo50 40) gave an SI of 35,714 for 35.7, and MxDMn 1.2 gave 20,833 with no
+     flag. Mode is an RR magnitude, and its unit is never in doubt. A seconds Mode reads the MxDMn as
+     seconds, with the flag. A milliseconds Mode cannot settle it, because a known file form sends
+     Mode in ms and MxDMn in s (Kestrel #20346, Ibis #20342): the guard gives no MxDMn and a named
+     refusal. The limit 3 is Tern's (#20370 part 3). With no Mode the old reading stays; that case
+     is the row 2026-12-23-hrvdex-csi-reads-ms-as-s-with-no-mode. */
+  var BAEVSKY_MXDMN_UNSETTLED_BELOW = 3;
+  var BAEVSKY_MXDMN_UNSETTLED = 'mxdmn-unit-unsettled-by-ms-mode';
+
   function guardBaevsky(mode, mxdmn) {
     /* Mode IS an RR magnitude (the most-frequent RR interval) — the RR guard is right for it.
        MxDMn is a dispersion (max−min of RR) — the RR guard misread every real MxDMn < 10 ms as
        seconds (d_csi 1000× high, verdict inverted with NO flag; d_si 1000× low). Each operand gets
        the guard for the quantity it actually is. */
     var m = asSecondsRR(mode),
-      x = asSecondsDispersion(mxdmn);
+      x = asSecondsDispersion(mxdmn),
+      refused = null;
+    if (m.valueS != null && x.valueS != null && mxdmn >= DISP_MS_THRESHOLD && mxdmn < BAEVSKY_MXDMN_UNSETTLED_BELOW) {
+      if (m.assumedMs) {
+        x = { valueS: null, assumedMs: false, flagged: true };
+        refused = BAEVSKY_MXDMN_UNSETTLED;
+      } else x = { valueS: mxdmn, assumedMs: false, flagged: true };
+    }
     return {
       modeS: m.valueS,
       mxdmnS: x.valueS,
@@ -20183,7 +20223,12 @@ window.IntegratorDSP = {
       flagged: m.flagged || x.flagged,
       modeFlagged: m.flagged,
       mxdmnFlagged: x.flagged,
-      reason: m.flagged || x.flagged ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled' : null
+      refused: refused,
+      reason: refused
+        ? 'Baevsky MxDMn between 0.5 and 3 with Mode in milliseconds — its unit is not settled, so no index'
+        : m.flagged || x.flagged
+          ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled'
+          : null
     };
   }
 
@@ -22544,7 +22589,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     // ODI-1 keeps its definitional 1% entry + shallow 0.5% re-rise exit and counts every
     // qualifying dip (minSec:0, no 10s floor) — but now shares the ONE ceiling-baseline
     // primitive instead of a private trailing-mean loop. (DEX-EVENT-UNIFY Task A)
-    var events = detectDesatEvents(spo2, { dropPct: 1, exitPct: 0.5, minSec: 0, blArr: blArr }).length;
+    var events = detectDesatEvents(spo2, { dropPct: 1, exitPct: 0.5, minSec: 0, blArr: blArr, twoSides: false }).length;
     /* THE BASE IS THE MEASURED SAMPLES, as ODI-3 and ODI-4 already take it (`_measuredN`). A row
        carrying no SpO₂ is an hour nobody measured, and dividing by the row count made ODI-1 a rate
        over time the sensor never saw (Tern batch 56, B3). */
@@ -25801,6 +25846,91 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   // on edge data (a dip re-rising into the hysteresis band but not past the entry threshold). This is
   // intentional and is tagged at each call site — do NOT collapse to one mode without re-validating
   // every satellite, since the count family is contractually tied to ODI and the satellites are not.
+  /* DESAT-SIDES (row 2026-12-23-the-cpapdex-spo2-baseline-follows-a-rise-longer-than-30-s) — A
+     DESATURATION HAS TWO SIDES. The trailing p90 ceiling stays high for minutes after a rise of SpO2,
+     so the usual level after a rise of 31 s or more read as a 3 % fall: 24 events on a night with a
+     rise to 99 for 31 s each 10 min. The oximeter self-gate does not see them (pulse and fall rate are
+     normal). A true dip falls into its nadir and comes back out of it; such an event does not. The
+     rule examines each event and keeps the baseline as it is. m = median of 5 samples, L = the lowest
+     m in the event. An event counts only when
+       1. fall  — the highest m from PRE_SEC before the start to the nadir is L + RISE or more, or the
+                  sample directly before the start is absent (the record start, or a gap that hides
+                  the fall);
+       2. rise  — the highest m from the nadir to POST_SEC after the close is L + RISE or more, or the
+                  record ended in the event;
+       3. held  — for an event of HELD_SEC or more: the median SpO2 before the start (a window as long
+                  as the event, HELD_WIN or less) or the median of the HELD_LONG_WIN before the start is
+                  L + RISE or more. A window with fewer than HELD_SEC samples cannot show a held level,
+                  so it removes nothing.
+     Made-up nights, design board #22091 + Tern #22096: false events 753 → 37 at 3 %, 39 → 0 at 4 %,
+     with no missed dip more at 3 % and 3 more at 4 %. HELD_LONG_WIN (60 min) is a chosen number with
+     no source. The removed events are counted (`levelChangeCount`), never dropped unseen.
+     PRE_SEC is 60 s, equal to POST_SEC (Tern #22236 D1): a true dip that falls in 60 s opens at the
+     threshold with its last step held for more than 15 s, and a 15 s look back saw 1 point of fall
+     there, so it removed 24 of 24 such dips. Conditions 2 and 3 still remove the rises of 31–600 s. */
+  var DESAT_SIDES = { MED_W: 5, RISE: 2, PRE_SEC: 60, POST_SEC: 60, HELD_SEC: 150, HELD_WIN: 300, HELD_LONG_WIN: 3600 };
+  function _sidesMedian(vals) {
+    if (!vals.length) return null;
+    vals.sort(function (a, b) {
+      return a - b;
+    });
+    return vals[vals.length >> 1];
+  }
+  function _sidesMedAt(spo2, i) {
+    var h = DESAT_SIDES.MED_W >> 1,
+      a = [];
+    for (var j = i - h; j <= i + h; j++) if (j >= 0 && j < spo2.length && spo2[j] != null && isFinite(spo2[j])) a.push(spo2[j]);
+    return _sidesMedian(a);
+  }
+  function _sidesHeld(spo2, start, win, low) {
+    var a = [];
+    for (var j = Math.max(0, start - win); j < start; j++) if (spo2[j] != null && isFinite(spo2[j])) a.push(spo2[j]);
+    if (a.length < DESAT_SIDES.HELD_SEC) return null; // cannot show a held level
+    return _sidesMedian(a) - low >= DESAT_SIDES.RISE;
+  }
+  function desatHasTwoSides(spo2, ev) {
+    var C = DESAT_SIDES,
+      n = spo2.length,
+      low = Infinity,
+      v,
+      i;
+    for (i = ev.startIdx; i <= Math.min(n - 1, ev.endIdx); i++) {
+      v = _sidesMedAt(spo2, i);
+      if (v != null && v < low) low = v;
+    }
+    if (low === Infinity) return true; // nothing measured to judge: the rule removes nothing
+    var dur = ev.endIdx - ev.startIdx;
+    /* The sample directly before the start is absent: the record began in the event, or a gap hides
+       the fall (Tern #22236 D2). No sample there can show the fall, as no sample after a record-ended
+       event can show the rise. The rule removes nothing that it cannot see. It does not look back
+       across the gap to the last measured sample, because a gap can hide a change of level. */
+    var before = ev.startIdx > 0 ? spo2[ev.startIdx - 1] : null;
+    if (before != null && isFinite(before)) {
+      var pre = -Infinity;
+      for (i = Math.max(0, ev.startIdx - C.PRE_SEC); i <= ev.nadirIdx; i++) {
+        v = _sidesMedAt(spo2, i);
+        if (v != null && v > pre) pre = v;
+      }
+      if (pre - low < C.RISE) return false;
+    }
+    if (ev.recSlopeReason !== 'record-ended') {
+      /* A long event can close while SpO2 is still low (the ceiling of a long plateau falls to it).
+         For an event of HELD_SEC or more the rise may come at any later time, and rule 3 below judges
+         the level before it. A short event keeps the POST_SEC limit. */
+      var postEnd = dur >= C.HELD_SEC ? n - 1 : Math.min(n - 1, ev.endIdx + C.POST_SEC);
+      var post = -Infinity;
+      for (i = ev.nadirIdx; i <= postEnd && post - low < C.RISE; i++) {
+        v = _sidesMedAt(spo2, i);
+        if (v != null && v > post) post = v;
+      }
+      if (post - low < C.RISE) return false;
+    }
+    if (dur < C.HELD_SEC) return true;
+    var shortHeld = _sidesHeld(spo2, ev.startIdx, Math.min(dur, C.HELD_WIN), low);
+    var longHeld = _sidesHeld(spo2, ev.startIdx, C.HELD_LONG_WIN, low);
+    return !(shortHeld === false && longHeld === false);
+  }
+
   function detectDesatEvents(spo2, opts) {
     opts = opts || {};
     var n = spo2.length;
@@ -25946,7 +26076,17 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       }
     }
     if (inEv) pushEvent(n); // flush a desat still open at EOF
-    return events;
+    // DESAT-SIDES — ODI-1 and the minSec:0 dip count opt out (`twoSides: false`); a rise of 2 is too
+    // large for a drop of 1. See desatHasTwoSides.
+    if (opts.twoSides === false) return events;
+    var kept = [],
+      levelChange = 0;
+    for (var ki = 0; ki < events.length; ki++) {
+      if (desatHasTwoSides(spo2, events[ki])) kept.push(events[ki]);
+      else levelChange++;
+    }
+    /** @type {any} */ (kept).levelChangeCount = levelChange;
+    return kept;
   }
 
   function detectODI(spo2, drop, n, blArr, pulseSeries) {
@@ -25982,6 +26122,8 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     return {
       count: events.length,
       rate: +(events.length / Math.max(hrs, 0.01)).toFixed(1),
+      // DESAT-SIDES — the events that the two-sides rule removed as a change of level.
+      levelChangeCount: /** @type {any} */ (events).levelChangeCount,
       ceilingUnjudgedSec: unjudged,
       /* SPN-1 — the samples the ceiling histogram turned away: a number outside its 0..100 domain, or
          a non-finite one. Written only when something was refused, so a clean night's export bytes
@@ -27173,11 +27315,13 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   function detectDesatEventsGated(spo2, opts, pulseSeries) {
     var events = detectDesatEvents(spo2, opts);
     if (!pulseSeries || !pulseSeries.length) return events;
-    return events.filter(function (e) {
+    var gated = events.filter(function (e) {
       /** @type {any} */ (e).onset = e.startIdx;
       selfGateDesat(e, pulseSeries, spo2);
       return !(/** @type {any} */ (e).artifact);
     });
+    /** @type {any} */ (gated).levelChangeCount = /** @type {any} */ (events).levelChangeCount;
+    return gated;
   }
 
   // 1. DESATURATION PROFILE — 8 SpO2-derived metrics
@@ -27257,7 +27401,9 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     // ODI-4 (detectODI) — nadir.count now agrees with ODI-4 by construction instead of
     // drifting on a private trailing-MEAN loop. The recovery look-forward (secs back to the
     // onset baseline − 1) + the oximeter self-gate are preserved on top of the shared set.
-    var nadirEvents = detectDesatEvents(spo2, { dropPct: _odiDropOf(odiDrop), exitPct: _odiDropOf(odiDrop), blArr: blArr }).map(function (e) {
+    var _nadirRaw = detectDesatEvents(spo2, { dropPct: _odiDropOf(odiDrop), exitPct: _odiDropOf(odiDrop), blArr: blArr });
+    var levelChangeCount = /** @type {any} */ (_nadirRaw).levelChangeCount;
+    var nadirEvents = _nadirRaw.map(function (e) {
       /* §∅ — AN IN-BAND SENTINEL THE FILE ITSELF READS TWO OPPOSITE WAYS. When the look-forward
          window expires without SpO2 returning to baseline-1, recovery was NOT OBSERVED — but `0`
          is a legal recovery time, so `meanRecovery` averaged it in as "recovered instantly" (and
@@ -27349,7 +27495,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
     // FINDING 1: gate the ≥3% dip count on the artifact self-gate (pulseSeries built above at the
     // profile's self-gate step) so dip3Rate inherits the same exclusion as ODI-4 — an artifact
     // desat is a ≥3% dip too, and was surviving here at the drop:3 threshold.
-    var dip3Count = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr }, pulseSeries).length;
+    var dip3Count = detectDesatEventsGated(spo2, { dropPct: 3, exitPct: 3, minSec: 0, blArr: blArr, twoSides: false }, pulseSeries).length;
     var dip3Rate = durationHr > 0 ? +(dip3Count / durationHr).toFixed(1) : 0;
 
     /* CLOCK: stamp each event with the REAL wall-clock time of its own row (DEEP-AUDIT-2026-07-11 §8).
@@ -27386,6 +27532,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
       events: realEvents, // SURVIVING desats only — feeds O2HR efficiency, nadir trend, IEI, recovery-CV, Integrator emit
       eventsAll: nadirEvents, // full set incl. self-gated artifacts (UI shows artifacts struck-through with .reason)
       artifactCount: artifactCount,
+      levelChangeCount: levelChangeCount, // DESAT-SIDES — removed as a change of level, not as artifacts
       dip3Rate: dip3Rate
     };
   }
@@ -33316,6 +33463,7 @@ function computeCeilingBaselineArr(spo2, WIN, pct) {
   // on the bare-global spray below — which now serves ONLY the non-namespaced classic realms
   // (the test suite + the six workers, a deliberate test-access surface, not debt).
   var BARE = {
+    desatHasTwoSides,
     CFG,
     APP_VERSION,
     _parserSource,
@@ -37012,6 +37160,8 @@ __exports.OxyDex = window.OxyDex;
            export bytes byte-identical. */
         if (_baev.modeAssumedMs) r._siMsMode = true;
         if (_baev.mxdmnAssumedMs) r._siMsMxdmn = true;
+        // A refusal names itself; written only when it fires, so every other night keeps its bytes.
+        if (_baev.refused) r._siRefused = _baev.refused;
         // Flag only a value that exists: an absent Mode or MxDMn is an absence, not an implausible reading (HR-3 F2).
         r.d_si_flagged = _baev.flagged && r._mode != null && r._mxdmn != null;
         r._baevskyS = { modeS: _baev.modeS, mxdmnS: _baev.mxdmnS }; // seconds-normalized, reused by CSI
@@ -37025,7 +37175,8 @@ __exports.OxyDex = window.OxyDex;
       // (seconds) MxDMn by meanRR in seconds. Reading raw _mxdmn (SECONDS in a Welltory export) against raw
       // _meanRR (ms) made this ratio 1000× LOW — the un-guarded sibling of the very mixed-unit trap
       // DexUnits.guardBaevsky exists for (DEEP-AUDIT-2026-07-11 §4). Same operands as d_csi; do not re-fork.
-      var _mxdmnS0 = r._baevskyS && r._baevskyS.mxdmnS != null ? r._baevskyS.mxdmnS : r._mxdmn;
+      // The raw fallback is for a realm with no guard only: a guard that refused the MxDMn unit leaves it absent.
+      var _mxdmnS0 = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
       // MeanRR routed through the SAME DexUnits.asSecondsRR detector the guard uses for Mode/MxDMn — so a
       // vendor exporting MeanRR in SECONDS no longer mis-scales this ratio (and d_csi below) by ~10³× via
       // the old hard /1000. The adaptive detector leaves a real-ms MeanRR at ms→s (the mixed-convention
@@ -37112,7 +37263,7 @@ __exports.OxyDex = window.OxyDex;
       // converts meanRR ms→s above, so both operands are seconds; do NOT re-fork the threshold.
       // F5: guardBaevsky now reads MxDMn through the dispersion guard (it is one), so a real
       // MxDMn < 10 ms no longer arrives here 1000× large; the guard's verdict is surfaced.
-      var _mxdmnS = r._baevskyS && r._baevskyS.mxdmnS != null ? r._baevskyS.mxdmnS : r._mxdmn;
+      var _mxdmnS = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
       r.d_csi = meanRR_s > 0 && _mxdmnS != null ? _mxdmnS / meanRR_s : NaN;
       r.d_csi_flagged = !!(r.d_si_flagged || (_mrrQ && _mrrQ.flagged));
 
@@ -52343,6 +52494,10 @@ __exports.GlucoDex = window.GlucoDex;
      baseline sample does not. (2) The series is non-equidistant and a rejected beat stays ABSENT, so
      the spectrum is a Lomb–Scargle periodogram on the accepted beats. A spline onto a 4 Hz grid
      would put a value where the gates refused one.
+     A BAND IS READ ONLY WHERE A WAVE STANDS ABOVE THE NOISE. The shares of a periodogram have a value for
+     any input: a flat amplitude read LF/HF 0.35, the ratio of the band widths. The source tests each
+     spectral component against band-limited noise at p = 0.05, and `pavWaves` holds that test. The rule
+     and its lines were frozen before one run on made-up beats (21 of 21 cells).
      §∅: a discontinuity refuses the window with its own named reason; reduced coverage annotates it
      with `n`, `nRejected` and `coveredSpanSec` (owner ruling 2026-09-17).
      `PAV_MIN_BEATS` was stated before any amplitude series was read: 60 beats in 120 s is a mean
@@ -52352,80 +52507,152 @@ __exports.GlucoDex = window.GlucoDex;
   const PAV_MIN_BEATS = 60;
   const PAV_LF_HZ = [0.04, 0.15];
   const PAV_HF_HZ = [0.15, 0.4];
-  const PAV_DF_HZ = 0.002;
+  const PAV_ALPHA = 0.05; // the chance of one false wave in a window of noise
+  const PAV_MAX_WAVES = 12;
+  const PAV_OVERSAMPLE = 4; // search bins in each 1 / span
+  /* One wave near 0.15 Hz that is not a perfect sine needs two fitted waves, and they can fall on the two
+     sides of the border. So the strongest wave of each band must stand this far apart. The value has no
+     source: it is the only one that was tried. */
+  const PAV_MIN_SEP_HZ = 0.05;
+  const PAV_MIN_WINDOWS = 5;
+  const PAV_MIN_SHARE = 0.9; // of the readable windows, that hold a wave in both bands
   /* The caution prints beside the metric on every surface (brief §4, condition 7). */
   const PAV_CAUTION =
     'Pulse-amplitude variability is not heart-rate variability. The LF, HF and LF/HF of the amplitude and of the interval carry the same names and measure different things, and in the source study the same-named pairs were not correlated. A healthy LF/HF of the amplitude sits near 5, while a healthy LF/HF of the interval sits near 1.';
   const PAV_VAR_MIN = 1e-12; // on the median-normalised scale, where a beat reads about 1
-  /* Band powers of a non-equidistant series, in arbitrary units: the caller uses ratios only. TP
-     runs from the series' own resolution floor (1 / span) to the HF edge, after a linear detrend.
-     `null` when the series carries no variance or no span — a ratio over no power is not a number. */
-  function pavSpectrum(t, y) {
+  /* Solves the symmetric system `A x = b` in place, with row exchange. `null` when it is singular. */
+  function pavSolve(A, b) {
+    const n = b.length;
+    for (let i = 0; i < n; i++) {
+      let p = i;
+      for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+      [A[i], A[p]] = [A[p], A[i]];
+      [b[i], b[p]] = [b[p], b[i]];
+      if (Math.abs(A[i][i]) < 1e-9) return null;
+      for (let r = i + 1; r < n; r++) {
+        const f = A[r][i] / A[i][i];
+        for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
+        b[r] -= f * b[i];
+      }
+    }
+    for (let i = n - 1; i >= 0; i--) {
+      for (let c = i + 1; c < n; c++) b[i] -= A[i][c] * b[c];
+      b[i] /= A[i][i];
+    }
+    return b;
+  }
+  const pavDot = (a, b) => {
+    let q = 0;
+    for (let i = 0; i < a.length; i++) q += a[i] * b[i];
+    return q;
+  };
+  /* The waves of one window. A constant, a trend and the waves found so far are fitted TOGETHER, so each
+     wave takes its own leakage with it. The strongest wave of the residual joins while its power is above
+     ln(M / alpha) times the variance that stays without it, and M counts the independent frequencies.
+     The search goes to 0.4 Hz, or to the mean Nyquist when that is higher: a wave above HF must be found,
+     or its leakage reads as HF. Returns the power of each band after its noise part, its share of the
+     variance about the trend, and the reason that a band has no value. `null` when the series has no variance or span. */
+  function pavWaves(t, y) {
     const N = y.length;
     if (N < 3) return null;
     const span = t[N - 1] - t[0];
     if (!(span > 0)) return null;
-    let st = 0,
-      sy = 0,
-      stt = 0,
-      sty = 0;
-    for (let i = 0; i < N; i++) {
-      const ti = t[i] - t[0];
-      st += ti;
-      sy += y[i];
-      stt += ti * ti;
-      sty += ti * y[i];
-    }
-    const den = N * stt - st * st;
-    if (!(den > 0)) return null;
-    const slope = (N * sty - st * sy) / den,
-      icpt = (sy - slope * st) / N;
-    const tr = new Float64Array(N),
-      d = new Float64Array(N);
-    let variance = 0;
-    for (let i = 0; i < N; i++) {
-      tr[i] = t[i] - t[0];
-      d[i] = y[i] - (slope * tr[i] + icpt);
-      variance += d[i] * d[i];
-    }
-    variance /= N;
-    if (!(variance >= PAV_VAR_MIN)) return null;
-    const kLo = Math.max(1, Math.ceil(1 / span / PAV_DF_HZ - 1e-9)),
-      kHi = Math.round(PAV_HF_HZ[1] / PAV_DF_HZ);
-    let lf = 0,
-      hf = 0,
-      tp = 0;
-    for (let k = kLo; k <= kHi; k++) {
-      const f = k * PAV_DF_HZ,
-        w = 2 * Math.PI * f;
-      let s2 = 0,
-        c2 = 0;
+    const steps = [];
+    for (let i = 1; i < N; i++) steps.push(t[i] - t[i - 1]);
+    const fMax = Math.max(PAV_HF_HZ[1], 0.5 / median(steps));
+    const df = 1 / (PAV_OVERSAMPLE * span);
+    const zMin = Math.log((fMax * span) / PAV_ALPHA);
+    const bins = [];
+    for (let k = PAV_OVERSAMPLE / 2; k <= Math.floor(fMax / df); k++) {
+      const c = new Float64Array(N),
+        s = new Float64Array(N);
       for (let i = 0; i < N; i++) {
-        s2 += Math.sin(2 * w * tr[i]);
-        c2 += Math.cos(2 * w * tr[i]);
+        const w = 2 * Math.PI * k * df * (t[i] - t[0]);
+        c[i] = Math.cos(w);
+        s[i] = Math.sin(w);
       }
-      const tau = Math.atan2(s2, c2) / (2 * w);
-      let yc = 0,
-        ys = 0,
-        cc = 0,
-        ss = 0;
-      for (let i = 0; i < N; i++) {
-        const a = w * (tr[i] - tau),
-          c = Math.cos(a),
-          s = Math.sin(a);
-        yc += d[i] * c;
-        ys += d[i] * s;
-        cc += c * c;
-        ss += s * s;
-      }
-      const p = 0.5 * ((cc > 0 ? (yc * yc) / cc : 0) + (ss > 0 ? (ys * ys) / ss : 0));
-      tp += p;
-      if (f >= PAV_LF_HZ[0] - 1e-9 && f < PAV_LF_HZ[1] - 1e-9) lf += p;
-      else if (f >= PAV_HF_HZ[0] - 1e-9) hf += p;
+      bins.push({ f: k * df, c, s, used: false });
     }
-    if (!(tp > 0)) return null;
-    return { lf, hf, tp };
+    const cols = [new Float64Array(N).fill(1), Float64Array.from(t, (x) => (x - t[0]) / span - 0.5)];
+    const gram = /** @type {number[][]} */ ([]);
+    const fit = () => {
+      const m = cols.length;
+      for (let a = gram.length; a < m; a++) gram.push(cols.slice(0, a + 1).map((q) => pavDot(cols[a], q)));
+      const A = cols.map((_, a) => cols.map((_q, b) => (b <= a ? gram[a][b] : gram[b][a])));
+      const beta = pavSolve(
+        A,
+        cols.map((q) => pavDot(q, y))
+      );
+      if (!beta) return null;
+      const res = Float64Array.from(y);
+      for (let a = 0; a < m; a++) for (let i = 0; i < N; i++) res[i] -= beta[a] * cols[a][i];
+      return { beta, res, s2: pavDot(res, res) / (N - m) };
+    };
+    let now = fit();
+    if (!now || !(now.s2 >= PAV_VAR_MIN)) return null;
+    const variance = now.s2;
+    const waves = /** @type {number[]} */ ([]);
+    while (waves.length < PAV_MAX_WAVES) {
+      let z = 0,
+        at = -1;
+      for (let k = 0; k < bins.length; k++) {
+        if (bins[k].used) continue;
+        const a = pavDot(now.res, bins[k].c),
+          b = pavDot(now.res, bins[k].s),
+          p = (a * a + b * b) / N;
+        if (p > z) {
+          z = p;
+          at = k;
+        }
+      }
+      // the variance WITHOUT the candidate, so a strong wave does not hide itself
+      const dof = N - cols.length;
+      const rest = Math.max(1e-300, (now.s2 * dof - 2 * z) / (dof - 2));
+      if (at < 0 || !(z / rest >= zMin)) break;
+      cols.push(bins[at].c, bins[at].s);
+      const next = fit();
+      if (!next) {
+        cols.length -= 2;
+        gram.length = cols.length;
+        bins[at].used = true;
+        continue;
+      }
+      now = next;
+      for (let k = Math.max(0, at - 1); k <= Math.min(bins.length - 1, at + 1); k++) bins[k].used = true;
+      waves.push(bins[at].f);
+    }
+    const band = (lo, hi) => {
+      let sum = 0,
+        top = 0,
+        topHz = NaN;
+      for (let j = 0; j < waves.length; j++) {
+        if (!(waves[j] >= lo && waves[j] < hi)) continue;
+        const a = now.beta[2 + 2 * j],
+          b = now.beta[3 + 2 * j],
+          p = Math.max(0, (a * a + b * b) / 2 - (2 * now.s2) / N);
+        sum += p;
+        if (p > top) {
+          top = p;
+          topHz = waves[j];
+        }
+      }
+      return { sum, topHz };
+    };
+    const lf = band(PAV_LF_HZ[0], PAV_LF_HZ[1]),
+      hf = band(PAV_HF_HZ[0], PAV_HF_HZ[1] + 1e-12);
+    let reason = /** @type {string|null} */ (null);
+    if (!(lf.sum > 0) && !(hf.sum > 0)) reason = 'no-band-wave';
+    else if (!(lf.sum > 0)) reason = 'no-lf-wave';
+    else if (!(hf.sum > 0)) reason = 'no-hf-wave';
+    else if (!(hf.topHz - lf.topHz >= PAV_MIN_SEP_HZ - 1e-9)) reason = 'one-wave-at-the-band-border';
+    /* THE SHARES DIVIDE THE VARIANCE THAT THE WHOLE FIT EXPLAINS. Two waves near each other are not
+       independent, so their powers can add up to more than the variance: a sum of 149 % was seen in a window
+       with a dropout. The waves share the explained part in proportion, and the ratio does not move. */
+    const all = band(0, Infinity).sum,
+      explained = all > 0 ? Math.max(0, 1 - now.s2 / variance) / all : 0;
+    return { lf: lf.sum, hf: hf.sum, lfShare: lf.sum * explained, hfShare: hf.sum * explained, reason };
   }
+  const PAV_WAVE_REASONS = ['no-band-wave', 'no-lf-wave', 'no-hf-wave', 'one-wave-at-the-band-border'];
   /* `beatSec[k]`, `amp[k]`, `ok[k]` describe beat k of the record's accepted fiducial list. `amp` is
      `null` where the beat has no amplitude; `ok` is the per-beat quality gate. `opts.t0Sec`/`t1Sec`
      bound the record's axis, `opts.seamSec` lists clock seams, and `opts.gapSpans` lists `[a, b]`
@@ -52433,7 +52660,7 @@ __exports.GlucoDex = window.GlucoDex;
   function pulseAmpVariability(beatSec, amp, ok, opts) {
     const o = opts || {};
     const out = {
-      method: 'Lomb-Scargle on the per-beat amplitude, median-normalised (after Kiselev 2024)',
+      method: 'waves above the noise in the per-beat amplitude, joint least squares, median-normalised (after Kiselev 2024)',
       windowSec: PAV_WIN_SEC,
       stepSec: PAV_STEP_SEC,
       minBeats: PAV_MIN_BEATS,
@@ -52441,6 +52668,7 @@ __exports.GlucoDex = window.GlucoDex;
       hfPct: /** @type {number|null} */ (null),
       lfhf: /** @type {number|null} */ (null),
       nWindows: /** @type {number|null} */ (null),
+      nWindowsReadable: /** @type {number|null} */ (null),
       nWindowsValid: /** @type {number|null} */ (null),
       nBeats: /** @type {number|null} */ (null),
       nBeatsRejected: /** @type {number|null} */ (null),
@@ -52515,17 +52743,17 @@ __exports.GlucoDex = window.GlucoDex;
       if (!why) {
         const y = new Array(n);
         for (let i = 0; i < n; i++) y[i] = accA[iAcc + i] / med;
-        sp = pavSpectrum(wt, y);
-        if (!sp) why = 'no-amplitude-variance';
+        sp = pavWaves(wt, y);
+        why = sp ? sp.reason : 'no-amplitude-variance';
       }
       if (why || !sp) {
         rec.reason = why;
         const key = /** @type {string} */ (why);
         refusals[key] = key in refusals ? refusals[key] + 1 : 1;
       } else {
-        rec.lfPct = r1((100 * sp.lf) / sp.tp);
-        rec.hfPct = r1((100 * sp.hf) / sp.tp);
-        rec.lfhf = sp.hf > 0 ? r2(sp.lf / sp.hf) : null;
+        rec.lfPct = r1(100 * sp.lfShare);
+        rec.hfPct = r1(100 * sp.hfShare);
+        rec.lfhf = r2(sp.lf / sp.hf);
       }
       windows.push(rec);
     }
@@ -52538,14 +52766,28 @@ __exports.GlucoDex = window.GlucoDex;
       out.reason = 'record-shorter-than-window';
       return out;
     }
-    if (!valid.length) {
+    /* A readable window has a usable signal. It is valid when it also holds a wave in both bands. */
+    const lacking = PAV_WAVE_REASONS.filter((k) => k in refusals);
+    out.nWindowsReadable = lacking.reduce((q, k) => q + refusals[k], valid.length);
+    if (!out.nWindowsReadable) {
       out.reason = 'no-valid-window';
+      return out;
+    }
+    if (out.nWindowsReadable < PAV_MIN_WINDOWS) {
+      out.reason = 'too-few-windows';
+      return out;
+    }
+    /* THE RECORD HAS A RATIO ONLY WHEN NEARLY EVERY READABLE WINDOW HAS ONE. A median over the few windows
+       that passed is a median of the lucky ones: a weak HF wave then reads 2 for a true 4. Where a value
+       is refused, the most frequent cause names it. No test against chance is added, because this share
+       over 5 or more windows already puts chance below 0.0002. */
+    if (valid.length / out.nWindowsReadable < PAV_MIN_SHARE) {
+      out.reason = lacking.reduce((q, k) => (refusals[k] > refusals[q] ? k : q));
       return out;
     }
     out.lfPct = r1(median(valid.map((w) => w.lfPct)));
     out.hfPct = r1(median(valid.map((w) => w.hfPct)));
-    const ratios = valid.map((w) => w.lfhf).filter((v) => v != null);
-    out.lfhf = ratios.length ? r2(median(ratios)) : null;
+    out.lfhf = r2(median(valid.map((w) => w.lfhf)));
     return out;
   }
   function ppgBandMs2(v) {
@@ -57224,7 +57466,7 @@ __exports.GlucoDex = window.GlucoDex;
     ppgBandMs2,
     poincare,
     lombScargle,
-    pavSpectrum,
+    pavWaves,
     pulseAmpVariability,
     PAV_CAUTION,
     dfaAlpha1,
@@ -59194,6 +59436,7 @@ __exports.GlucoDex = window.GlucoDex;
             stepSec: r.pav.stepSec,
             minBeats: r.pav.minBeats,
             nWindows: r.pav.nWindows,
+            nWindowsReadable: r.pav.nWindowsReadable,
             nWindowsValid: r.pav.nWindowsValid,
             nBeats: r.pav.nBeats,
             nBeatsRejected: r.pav.nBeatsRejected,
@@ -75022,11 +75265,14 @@ __exports.ECGDex = window.ECGDex;
      removes the breath and keeps the harmonic, so the ridge and the autocorrelation peak agree on two times
      the true rate: 6 /min read 12. This gate reads the signal from RR_WIDE_LO up. When the autocorrelation at two
      periods is higher than at one period by more than the margin, the breath has two of these periods, and
-     the window has no rate.
+     the window has no rate. A third harmonic gives three times the rate (6 /min read 18), and the third-period
+     test below reads that case.
      Margin: synthetic breathing at 11 to 28 /min, with jitter, drift and unequal breath depth, gave 0.48 or
      less. Breathing at 6 and 7 /min that read as double gave 0.88 or more in 95 % of its windows. */
   var RR_WIDE_LO = 0.08, // Hz
-    RR_SLOWER_MARGIN = 0.6;
+    RR_SLOWER_MARGIN = 0.6,
+    RR_THIRD_SHARE = 0.05,
+    RR_THIRD_DROP = 0.5;
 
   // Butterworth SOS via bilinear transform (order must be even).
   function butterSOS(order, fcHz, fsHz, type) {
@@ -75429,6 +75675,20 @@ __exports.ECGDex = window.ECGDex;
     return r[0] > 0 ? (r[2 * L] - r[L]) / r[0] : 0;
   }
 
+  /* THE THIRD-PERIOD TEST (board #20264 finding 5). A slow breath whose third harmonic leads reads at three times
+     its rate: 6 /min read 18. Its share of the power does not show it, because a large harmonic also keeps the
+     value after one period high. So the test asks two things of the gain after three periods over one period:
+     more than RR_THIRD_SHARE of the power, and more than RR_THIRD_DROP of the drop after one period.
+     Limits: synthetic breathing at 11 to 28 /min with jitter, unequal depth, drift, noise of 1 to 6 mg and a
+     second or third harmonic up to 100 % gave 1 of 1150 windows over 0.04 and 0.3, and none over 0.04 and 0.5.
+     Breathing at 5 to 9 /min with a third harmonic of 50 to 300 % passed 0.05 and 0.5 in about 7 of 10 windows. */
+  function respThirdPeriod(wide, i0, nWin, brpm) {
+    var L = Math.round((60 * RR_FS) / brpm);
+    var r = respAutocorr(wide, i0, nWin, 3 * L);
+    var gain = r[3 * L] - r[L];
+    return r[0] > 0 && gain > RR_THIRD_SHARE * r[0] && gain > RR_THIRD_DROP * (r[0] - r[L]);
+  }
+
   // Viterbi ridge track: maximise Σ log S[t,f] − (Δbrpm)²/(2σ²).
   function respViterbi(specs, grid, bias) {
     var W = specs.length,
@@ -75571,7 +75831,7 @@ __exports.ECGDex = window.ECGDex;
         // the ridge without the caller's bias, because the peak carries none
         var per = periodMin > 0 ? respPeriodicity(chans, starts[i], nWin) : null;
         if (per && !(per.height > periodMin && Math.abs(per.brpm - (v.rr[i] - bias)) <= RR_PERIOD_AGREE_BRPM)) why = 'no-periodicity';
-        else if (per && respSlowerExcess(wide, starts[i], nWin, per.brpm) > RR_SLOWER_MARGIN) why = 'slower-period';
+        else if (per && (respSlowerExcess(wide, starts[i], nWin, per.brpm) > RR_SLOWER_MARGIN || respThirdPeriod(wide, starts[i], nWin, per.brpm))) why = 'slower-period';
         if (why === 'no-periodicity') nAperiodic++;
         else if (why) nSlower++;
         else {
