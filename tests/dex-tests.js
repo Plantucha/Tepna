@@ -130401,6 +130401,46 @@
            MEASURED 0 g total became "not recorded" and the day dropped out of the correlation. These
            legs pin the two states apart: a 0 g cell answers 0, an empty cell or an absent column
            answers null. A measured 0 is a reading; null is the absence of one. */
+        // ── a food log with 12-hour times, and the rows that the parser refuses (Tern #22543)
+        var clockOf = function (t) {
+          var o = pn('Date,Time,Group,Carbs (g)\n2026-07-13,' + t + ',Meal,45');
+          return [o.mealMarkers && o.mealMarkers[0].minOfDay, o.rowsRead, o.rowsDropped.stamp];
+        };
+        [
+          ['6:30 PM', 1110],
+          ['6:30PM', 1110],
+          ['06:30:15 pm', 1110],
+          ['6:30 p.m.', 1110],
+          ['6:30\u202fPM', 1110],
+          ['6:30 AM', 390],
+          ['12:00 AM', 0],
+          ['12:30 AM', 30],
+          ['12:00 PM', 720],
+          ['18:30', 1110]
+        ].forEach(function (c) {
+          T.eq('food log · ' + JSON.stringify(c[0]) + ' is minute ' + c[1] + ' of the day', JSON.stringify(clockOf(c[0])), JSON.stringify([c[1], 1, 0]));
+        });
+        ['13:00 PM', '0:30 AM', '6:75 PM'].forEach(function (t) {
+          T.eq('food log · ' + t + ' is no time, so its row is refused and counted', JSON.stringify(clockOf(t)), '[null,0,1]');
+        });
+        var stat = env.GLUDSP.nutritionStatus;
+        var half = pn('Date,Time,Group,Carbs (g)\n2026-07-13,6:30 PM,Dinner,45\n2026-07-14,evening,Dinner,45');
+        T.eq(
+          'food log · the status line names a refused row',
+          JSON.stringify(stat(half)),
+          '{"ok":true,"text":"✅ 0-day servings → 1 meal markers · 1 row(s) refused: the date or the time could not be read"}'
+        );
+        T.eq(
+          'food log · a file with no row read has no tick',
+          JSON.stringify(stat(pn('Date,Carbs (g)\nsoon,45\nlater,45'))),
+          '{"ok":false,"text":"No row of the nutrition log was read · 2 row(s) refused: the date or the time could not be read"}'
+        );
+        T.eq(
+          'food log · both day orders keep their own reason',
+          JSON.stringify(stat(pn('Date,Carbs (g)\n13/01/2026,45\n01/13/2026,45'))),
+          '{"ok":false,"text":"No row of the nutrition log was read · 2 row(s) refused: the file proves both day orders"}'
+        );
+        T.eq('food log control · a clean daily log names no refusal', JSON.stringify(stat(pn('Date,Carbs (g)\n2026-07-13,45'))), '{"ok":true,"text":"✅ 1-day daily summary"}');
         var zeroAdded = pn('Date,Energy (kcal),Carbs (g),Added Sugar (g)\n2026-07-13,2100,200,0\n2026-07-14,1950,180,');
         T.eq('F2 · a MEASURED 0 g added sugar answers 0, never null (a day with no added sugar is a real reading)', JSON.stringify(zeroAdded.daily[0].added), '0');
         T.eq('F2 · the same column with an EMPTY cell answers null on the next day (absent is not turned into 0)', JSON.stringify(zeroAdded.daily[1].added), 'null');

@@ -1029,6 +1029,7 @@ import './glucodex-profile.js';
   function loadNutrition(file) {
     const fr = new FileReader();
     fr.onload = (e) => {
+      clearAlertsExceptInfo(); // an error of the file before this one must not stay beside a good load
       let nut;
       try {
         nut = DSP.parseNutrition(e.target.result);
@@ -1036,16 +1037,15 @@ import './glucodex-profile.js';
         showErr('Could not parse nutrition CSV: ' + (err.message || err));
         return;
       }
+      // a file that gave no row changes nothing: the page keeps the log it had, and says what was refused
+      const status = DSP.nutritionStatus(nut);
+      if (!status.ok) {
+        showErr(status.text + '.');
+        return;
+      }
       NUTRITION = nut;
       const st = $('nutStatus');
-      // GQ-1 F1 · a file that proved both day orders refused its slash dates; the status says how many.
-      const nutRefused = nut.rowsDropped && nut.rowsDropped.dayOrder ? nut.rowsDropped.dayOrder : 0;
-      st.textContent =
-        '✅ ' +
-        nut.nDays +
-        '-day ' +
-        (nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary') +
-        (nutRefused ? ' · ' + nutRefused + ' row(s) refused: the file proves both day orders' : '');
+      st.textContent = status.text;
       st.classList.add('ok');
       $('nutLoad').classList.add('loaded');
       if (nut.shape === 'servings' && nut.mealMarkers && nut.mealMarkers.length) {

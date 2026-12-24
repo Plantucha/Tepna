@@ -3150,6 +3150,25 @@
     return d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
   }
 
+  /* A clock time of the food log with AM or PM, as 24-hour text: 12 AM is 00, 12 PM is 12. An hour outside
+     1 to 12 stays as written, and the shared clock then refuses the row. This form is for the food log only. */
+  function _nutTime(raw) {
+    const m = /^\s*(\d{1,2}):(\d{2})(:\d{2})?\s*([ap])\.?\s?m\.?\s*$/i.exec(raw);
+    if (!m || +m[1] < 1 || +m[1] > 12) return raw;
+    const h = (+m[1] % 12) + (m[4].toLowerCase() === 'p' ? 12 : 0);
+    return String(h).padStart(2, '0') + ':' + m[2] + (m[3] || '');
+  }
+  /* The status line of a food log. `ok` is false when the file gave no row: the page then shows an error
+     and no tick, and it keeps the log that it had. */
+  function nutritionStatus(nut) {
+    const d = nut.rowsDropped || {};
+    const lost = [];
+    if (d.dayOrder) lost.push(d.dayOrder + ' row(s) refused: the file proves both day orders');
+    if (d.stamp) lost.push(d.stamp + ' row(s) refused: the date or the time could not be read');
+    if (!nut.rowsRead) return { ok: false, text: ['No row of the nutrition log was read'].concat(lost).join(' · ') };
+    const what = nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary';
+    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost).join(' · ') };
+  }
   function parseNutrition(text) {
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
     if (lines.length < 2) throw new Error('Nutrition file has too few rows.');
@@ -3214,14 +3233,16 @@
     for (let r = 1; r < lines.length; r++) {
       const c = splitRow(lines[r]);
       if (c.length < 2 || !c[ci.date]) continue;
-      nutStamps.push(hasTime && c[ci.time] ? c[ci.date] + ' ' + c[ci.time] : c[ci.date]);
+      nutStamps.push(hasTime && c[ci.time] ? c[ci.date] + ' ' + _nutTime(c[ci.time]) : c[ci.date]);
     }
     const nutOrder = _ckResolveDMY(nutStamps, false);
     /* GQ-1 F1 · the same gap as the CGM path: the flag was computed and dropped, so a file that proved
        both orders resolved each row alone. Its slash dates now refuse, and `rowsDropped.dayOrder` counts them. */
     const nutContradictory = nutOrder.contradictory === true;
     const nutOpts = { preferDMY: nutOrder.dmy, dmyLocked: nutOrder.locked, dmyContradictory: nutContradictory };
-    let nutDayOrderDropped = 0;
+    let nutDayOrderDropped = 0,
+      nutStampDropped = 0,
+      nutRowsRead = 0;
 
     const days = new Map();
     const servings = [];
@@ -3235,12 +3256,15 @@
       /* §5.5 — file-locked order (not the per-row parseTimestamp default), and a date-only cell is a
          DAY anchored at midnight UTC rather than an unparseable instant that silently drops the row. */
       const _hasT = hasTime && cells[ci.time];
-      const _p = _hasT ? _ckParse(dateRaw + ' ' + cells[ci.time], nutOpts) : null;
+      const stamp = _hasT ? dateRaw + ' ' + _nutTime(cells[ci.time]) : dateRaw;
+      const _p = _hasT ? _ckParse(stamp, nutOpts) : null;
       const ms = _hasT ? (_p ? _p.tMs : NaN) : _ckDateOnly(dateRaw, nutOpts);
       if (!isFinite(ms)) {
-        if (nutContradictory && _ckIsSlashOrder(_hasT ? dateRaw + ' ' + cells[ci.time] : dateRaw)) nutDayOrderDropped++;
+        if (nutContradictory && _ckIsSlashOrder(stamp)) nutDayOrderDropped++;
+        else nutStampDropped++;
         continue;
       }
+      nutRowsRead++;
       // daily summary rows are usually Group=Total; skip per-food rows from totals aggregation
       const rec = {
         energy: num(cells, ci.energy),
@@ -3374,8 +3398,10 @@
       mealMarkers,
       nDays: daily.length,
       nServings,
-      // GQ-1 F1 · rows refused because the file proved both day orders; the reason is null when it did not.
-      rowsDropped: { dayOrder: nutDayOrderDropped },
+      rowsRead: nutRowsRead,
+      // GQ-1 F1 · `dayOrder` = refused because the file proved both day orders (the reason is null when it did
+      // not); `stamp` = refused because the date or the time could not be read.
+      rowsDropped: { dayOrder: nutDayOrderDropped, stamp: nutStampDropped },
       dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null
     };
   }
@@ -4495,6 +4521,7 @@
     _quantile: quantile,
     hhmm,
     parseNutrition,
+    nutritionStatus,
     correlateNutrition,
     pearson,
     pearsonP,
