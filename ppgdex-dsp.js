@@ -8511,6 +8511,18 @@
     /* §∅ — `null` when there is no kept series at all, because `[]` over an empty series would
        claim "no interval spans a gap" about a series that does not exist. */
     const _spansGapRuns = kIdx && kIdx.length ? runsFromMask(_spansGap) : null;
+    /* THE MARK OF A DROPPED INTERVAL SURVIVES FOR THE CHART (Tern #23058, Lark #23053). The projection
+       above keeps the mark of a KEPT interval only. `correctRR` drops an interval that spans a hole of
+       1 s or more, so its mark went with it, and the tachogram drew one line across the hole. Kept
+       interval `j` is marked when any input interval from `keptIdx[j-1] + 1` to `keptIdx[j]` spans a
+       gap. Interval 0 has no line before it, so it takes no mark. A dropped artefact with no gap marks
+       nothing. The field rides on `r` for the page only; the export does not carry it. */
+    const _gapBefore = kIdx.map((ki, j) => {
+      if (j === 0) return false;
+      for (let i = kIdx[j - 1] + 1; i <= ki; i++) if (spansGapIn[i]) return true;
+      return false;
+    });
+    const _gapBeforeRuns = kIdx && kIdx.length ? runsFromMask(_gapBefore) : null;
     const _spansPin = kIdx.map((i) => spansPinIn[i]);
     /* ⚠️ BOTH CONSUMERS, because `timeDomain` excludes through TWO separate channels and they feed
        different metrics: `omit` filters the base that SDNN/meanRR/HR are computed over, while
@@ -9440,6 +9452,10 @@
          refusal paths too: the mask describes the series whether or not the detector consumed it,
          and `cvhrReason` already names a refusal. */
       spansGapRuns: _spansGapRuns,
+      /* For the page only, not the export: the kept-frame mark of a gap that a DROPPED interval spanned
+         (see `_gapBefore`), and the epoch length, so the charts break their lines at a hole. */
+      gapBeforeRuns: _gapBeforeRuns,
+      epochSec: _PPG_EPOCH_SEC,
       /* The O2Ring's two-channel raw file, not its 125 Hz pleth. The app set this flag on the
          session AFTER `analyze`, and `ppgBuildSummaryExport` reads it for the device string. It
          belongs to the session, so `analyze` declares it once and both roads read one value. A

@@ -891,11 +891,10 @@ import { PPGUI } from './ppgdex-render.js';
   }
 
   function renderCharts(r) {
-    const stepT = Math.max(1, Math.floor(r.nn.length / 1600));
-    const tach = [];
-    for (let i = 0; i < r.nn.length; i += stepT) tach.push({ x: r.tt[i] / 60, y: r.nn[i] });
+    // A hole breaks the line: `gapBeforeRuns` keeps the mark of a dropped gap interval (Tern #23058).
+    const tach = UI.tachoPoints(r.nn, r.tt, r.gapBeforeRuns, 1600);
     $('tachoBody').innerHTML =
-      tach.length > 2
+      tach.filter((p) => Number.isFinite(p.y)).length > 2
         ? UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 170, med: r.meanRR, xfmt: (x) => x.toFixed(1) + 'm' })
         : `<div class="q-note" style="padding:24px 8px;text-align:center">Too few pulse intervals to plot a tachogram.</div>`;
     /* ∅ — AN ABSENT POINCARE AXIS IS NAMED, NEVER "null ms" AND NEVER A MEASURED 0 ms².
@@ -916,8 +915,9 @@ import { PPGUI } from './ppgdex-render.js';
       `${evBadge('SD1')}SD1 ${pcv(r.sd1)} ms · ${evBadge('SD2')}SD2 ${pcv(r.sd2)} ms · ${evBadge('SD1/SD2')}SD1/SD2 ${pcv(r.sd1sd2)} · area ${pcArea} ms²` +
       (pcOk(r.sd1) && pcOk(r.sd2) ? '' : ` <span class="dim">· no Poincaré pair${pcNN.length < 3 ? ` — ${pcNN.length} pulse interval${pcNN.length === 1 ? '' : 's'}` : ''}</span>`);
     if (r.epochs.length >= 3) {
-      const rmPts = r.epochs.map((e) => ({ x: e.tMin, y: e.rmssd })),
-        hrPts = r.epochs.map((e) => ({ x: e.tMin, y: e.hr }));
+      // Two rows more than one epoch apart break the line: an epoch in a hole has no row (Tern #23058).
+      const rmPts = UI.epochPoints(r.epochs, 'rmssd', r.epochSec),
+        hrPts = UI.epochPoints(r.epochs, 'hr', r.epochSec);
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${r.rmssd} ms</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.rmssd, xfmt: (x) => (x / 60).toFixed(1) + 'h' }) +

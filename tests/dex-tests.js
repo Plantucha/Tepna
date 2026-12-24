@@ -27161,8 +27161,23 @@
       T.ok('ppgdex-app.js is readable in this lane', !!app, 'not in env.sources — list it in BOTH lanes');
       T.ok(
         'the app still hands the chart EVERY epoch — which is why the filter belongs in the chart',
-        /r\.epochs\.map\(\(e\) => \(\{ x: e\.tMin, y: e\.rmssd \}\)\)/.test(app) && /r\.epochs\.map\(\(e\) => \(\{ x: e\.tMin, y: e\.hr \}\)\)/.test(app),
-        'the unfiltered epoch maps moved out of the app'
+        /* Since Tern #23058 the app hands the epochs through `UI.epochPoints`, which keeps EVERY row and
+           adds a null point only where a hole lies between two rows. Pinned in the group "PpgDex
+           tachogram and epoch trend break the line at a hole". */
+        /UI\.epochPoints\(r\.epochs, 'rmssd', r\.epochSec\)/.test(app) &&
+          /UI\.epochPoints\(r\.epochs, 'hr', r\.epochSec\)/.test(app) &&
+          !/r\.epochs\.filter\(/.test(app) &&
+          typeof U.epochPoints === 'function' &&
+          U.epochPoints(
+            [
+              { tMin: 0, hr: 60 },
+              { tMin: 5, hr: null },
+              { tMin: 10, hr: 62 }
+            ],
+            'hr',
+            300
+          ).length === 3,
+        'the app does not hand every epoch to the chart through UI.epochPoints'
       );
 
       /* ── THE APP'S ONE ABSENT-VALUE VOCABULARY, EXTRACTED AND RUN ────────────────────────────────
@@ -89274,6 +89289,121 @@
     /* THE MOTION GATE READS THE VECTOR (residue `2026-12-22-the-optical-motion-gate-does-not-see-a-shake-across-gravity`,
        board #19528 L2, Swift #20605 and #20699). The gate read |‖a‖ − movavg(‖a‖)|, so a shake across gravity
        hardly moved it: 300 mg on X with 1000 mg on Z rejected 0 % of the beats. Made-up rows only. */
+    group('PpgDex tachogram and epoch trend break the line at a hole', 'ppgdex-render', function (T) {
+      /* Tern #23058, Lark #23053. `lineChart` breaks a line only at a non-finite point, and neither
+         series put one at a hole. The kept `spansGap` mask loses the mark of an interval that
+         `correctRR` drops, and it drops each interval across a hole of 1 s or more. */
+      var D = env.PPGDSP,
+        U = env.PPGUI;
+      if (!(D && typeof D.analyze === 'function' && U && typeof U.tachoPoints === 'function' && typeof U.epochPoints === 'function')) {
+        T.ok('PPGDSP.analyze and PPGUI.tachoPoints + epochPoints exposed', false, 'load ppgdex-dsp.js and ppgdex-render.js');
+        return;
+      }
+      var pad = function (n, k) {
+        return String(n).padStart(k || 2, '0');
+      };
+      var stamp = function (ms) {
+        var d = new Date(Date.UTC(2026, 5, 20, 1, 0, 0) + ms);
+        return (
+          d.getUTCFullYear() +
+          '-' +
+          pad(d.getUTCMonth() + 1) +
+          '-' +
+          pad(d.getUTCDate()) +
+          'T' +
+          pad(d.getUTCHours()) +
+          ':' +
+          pad(d.getUTCMinutes()) +
+          ':' +
+          pad(d.getUTCSeconds()) +
+          '.' +
+          pad(d.getUTCMilliseconds(), 3)
+        );
+      };
+      // 600 s at 55 Hz. `gap`: both stamps jump by `gap` s at 150 s. `miss`: the pulse at 400 s is flat.
+      var run = function (gap, miss) {
+        var o = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i < 600 * 55; i++) {
+          var t = i / 55;
+          if (gap && t >= 150) t += gap;
+          var ph = t % 1;
+          var p = Math.exp(-Math.pow(ph - 0.25, 2) / 0.006) + 0.35 * Math.exp(-Math.pow(ph - 0.55, 2) / 0.012);
+          if (miss && t >= 400 && t < 401) p = 0.05;
+          var v = Math.round(300000 - 6000 * p);
+          o.push(stamp(t * 1000) + ';' + Math.round(t * 1e9) + ';' + v + ';' + (v + 500) + ';' + (v - 500) + ';1000');
+        }
+        return D.analyze(D.parsePPG(o.join('\n') + '\n'));
+      };
+      var nulls = function (pts) {
+        return pts.filter(function (q) {
+          return !Number.isFinite(q.y);
+        }).length;
+      };
+      var keptJumps = function (r) {
+        var k = r.ppiKeptIdx || [],
+          out = [];
+        for (var j = 1; j < k.length; j++) if (k[j] - k[j - 1] > 1) out.push(j);
+        return out;
+      };
+      // 85 points over ~600 intervals: the chart draws every 7th interval, and no mark here falls on one.
+      var MAXP = 85;
+      [0.5, 1, 120].forEach(function (gap) {
+        var r = run(gap, false);
+        var runs = r.gapBeforeRuns || [];
+        var stepT = Math.max(1, Math.floor(r.nn.length / MAXP));
+        var pts = U.tachoPoints(r.nn, r.tt, r.gapBeforeRuns, MAXP);
+        T.ok('a hole of ' + gap + ' s marks one interval in gapBeforeRuns', runs.length === 1 && runs[0][1] === 1, JSON.stringify(runs) + ' · spansGapRuns ' + JSON.stringify(r.spansGapRuns));
+        T.ok(
+          '...the mark falls on an interval the chart does not draw, and the tachogram still breaks once',
+          runs.length === 1 && runs[0][0] % stepT !== 0 && nulls(pts) === 1,
+          'mark at ' + (runs[0] && runs[0][0]) + ', stepT ' + stepT + ', null points ' + nulls(pts)
+        );
+      });
+      var r120 = run(120, false);
+      T.ok(
+        'ANTI-VACUITY · at 120 s the kept spansGap mask is empty: only gapBeforeRuns sees the hole',
+        (r120.spansGapRuns || []).length === 0 && keptJumps(r120).length === 1,
+        'spansGapRuns ' + JSON.stringify(r120.spansGapRuns) + ' · kept jumps ' + JSON.stringify(keptJumps(r120))
+      );
+      var rMiss = run(0, true);
+      T.ok(
+        'a dropped artefact with no hole marks nothing and does not break the tachogram',
+        keptJumps(rMiss).length >= 1 && (rMiss.gapBeforeRuns || []).length === 0 && nulls(U.tachoPoints(rMiss.nn, rMiss.tt, rMiss.gapBeforeRuns, MAXP)) === 0,
+        'kept jumps ' + JSON.stringify(keptJumps(rMiss)) + ' · gapBeforeRuns ' + JSON.stringify(rMiss.gapBeforeRuns)
+      );
+      var r0 = run(0, false);
+      T.ok(
+        'CONTROL · with no hole the tachogram has no null point',
+        nulls(U.tachoPoints(r0.nn, r0.tt, r0.gapBeforeRuns, MAXP)) === 0 && (r0.gapBeforeRuns || []).length === 0,
+        'gapBeforeRuns ' + JSON.stringify(r0.gapBeforeRuns)
+      );
+      // The epoch trend: the DSP gives no row for an epoch in a hole.
+      var r1200 = run(1200, false);
+      var ep = U.epochPoints(r1200.epochs, 'beats', r1200.epochSec);
+      T.ok('epochSec reads the DSP epoch length, 300 s', r1200.epochSec === 300, 'epochSec ' + r1200.epochSec);
+      T.ok(
+        'a 20 min hole: the rows at minutes 0 and 20 have one null point between them',
+        nulls(ep) === 1 && ep.length === 4 && ep[1].x === 20 && !Number.isFinite(ep[1].y) && Number.isFinite(ep[0].y) && Number.isFinite(ep[2].y),
+        'rows ' +
+          JSON.stringify(
+            r1200.epochs.map(function (e) {
+              return e.tMin;
+            })
+          ) +
+          ' · points ' +
+          JSON.stringify(ep)
+      );
+      var ep120 = U.epochPoints(r120.epochs, 'beats', r120.epochSec);
+      T.ok('...and adjacent epochs do not break: the 120 s hole leaves rows 0, 5 and 10', ep120.length === 3 && nulls(ep120) === 0, JSON.stringify(ep120));
+      // Neither field goes into the export.
+      var ex = D.buildNodeExport(r120, { rich: true });
+      var txt = JSON.stringify(ex);
+      T.ok(
+        'the node export carries neither gapBeforeRuns nor a top-level epochSec',
+        txt.indexOf('gapBeforeRuns') < 0 && !('epochSec' in ex),
+        'gapBeforeRuns in export: ' + (txt.indexOf('gapBeforeRuns') >= 0) + ' · top-level epochSec: ' + ('epochSec' in ex)
+      );
+    });
     group('PpgDex drift windows ride the clock across a gap', 'ppgdex-morph', function (T) {
       /* Tern #22992, Lark #22987. `perWindowMorph` cut its windows on the sample count, so a BLE hole
          moved every later window early by the hole, and a window with under four beats left no row. */
