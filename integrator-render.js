@@ -2363,6 +2363,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'no-beats': 'the ECG holds no beat',
     'too-few-beats': 'the ECG holds too few beats',
     'low-sqi': 'the ECG quality is too low',
+    'untrusted-beats': 'the ECG beats are mostly not reliable',
     'zero-span': 'the ECG holds a flat stretch of zeros',
     'no-firmware-interval': 'the firmware wrote no interval',
     'no-measured-interval': 'the ECG gave no measured interval',

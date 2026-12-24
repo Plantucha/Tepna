@@ -189332,6 +189332,122 @@
       T.eq('C1 · a window with no value is a gap', JSON.stringify([hole.overlay[100].ecg, hole.overlay[100].ecgSec, hole.overlay[101].ecg]), '[null,0,null]');
     });
 
+    /* THE 5-MIN ROW IN A RECORDING THAT IS MOSTLY NOISE (Tern #21875, arm E3 of study #21866). The beat
+       filter takes its scale from the same record, so noise that fills half of a record passes it, and
+       the quality floor of 0.3 convicts none of those rows. Made-up signals only. */
+    group('ECGDex epoch engine — a rate that rests on refused beats is refused as untrusted-beats (Tern #21875, E3)', 'ecgdex-dsp · epochs · ∅', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.epochEngine === 'function' && typeof D.analyze === 'function')) {
+        T.skip('ECGDSP.epochEngine available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      /* PART 1 · the rule alone: 3 windows of 300 beats at 60 bpm, `k` refused beats in the second. */
+      var run = function (k, o) {
+        o = o || {};
+        var nn = [],
+          tt = [],
+          q = [],
+          off = [],
+          ref = [];
+        for (var i = 0; i < 900; i++) {
+          if (o.hole && i >= 300 && i < 600) continue;
+          nn.push(1000);
+          tt.push(i + 0.5);
+          q.push(o.q != null && i >= 300 && i < 600 ? o.q : 0.8);
+          off.push(i >= 300 && i < 300 + k ? 1 : 0);
+        }
+        var ep = D.epochEngine(nn, tt, 300, q, null, o.seam || [], ref, [], 0.3, null, o.none ? undefined : off);
+        return (
+          ep
+            .map(function (e) {
+              return e.tMin;
+            })
+            .join() +
+          ' · ' +
+          ref
+            .map(function (e) {
+              return e.tMin + ' ' + e.n + ' ' + e.reason;
+            })
+            .join()
+        );
+      };
+      T.eq('CONTROL · no refused beat keeps each window', run(0), '0,5,10 · ');
+      T.eq('exactly half of the beats does not refuse', run(150), '0,5,10 · ');
+      T.eq('one beat more than half refuses, with its own name', run(151), '0,10 · 5 300 untrusted-beats');
+      T.eq('a caller that passes no marks keeps the engine it had', run(300, { none: true }), '0,5,10 · ');
+      T.eq('a window with no beats keeps the name no-beats', run(300, { hole: true }), '0,10 · 5 0 no-beats');
+      T.eq('a low quality keeps the name low-sqi', run(300, { q: 0.1 }), '0,10 · 5 300 low-sqi');
+      T.eq('a clock seam keeps the name clock-seam', run(300, { seam: [400] }), '0,10 · 5 300 clock-seam');
+
+      /* PART 2 · through `analyze`: 30 min of made-up ECG at 70 bpm, white noise in one block. */
+      var FS = 130,
+        DUR = 1800;
+      var night = function (from, to) {
+        var seed = 11;
+        var R = function () {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        var G = function () {
+          return Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
+        };
+        var n = DUR * FS,
+          x = new Float64Array(n),
+          y = new Int16Array(n);
+        // [centre s, width s, height] of each wave
+        var WAVES = [
+          [-0.16, 0.02, 90],
+          [-0.028, 0.009, -120],
+          [0, 0.011, 1000],
+          [0.03, 0.009, -200],
+          [0.26, 0.045, 220]
+        ];
+        for (var t = 0.5; t < DUR - 1; t += (60 / 70) * (1 + 0.02 * G()))
+          WAVES.forEach(function (w) {
+            var c = t + w[0],
+              hi = Math.min(n, (c + 4 * w[1]) * FS);
+            for (var i = Math.max(0, Math.floor((c - 4 * w[1]) * FS)); i < hi; i++) x[i] += w[2] * Math.exp(-Math.pow((i / FS - c) / w[1], 2) / 2);
+          });
+        for (var k = 0; k < n; k++) y[k] = Math.round(x[k] + (k >= from * FS && k < to * FS ? 500 : 12) * G());
+        return D.analyze({ int16: y, fs: FS, t0Ms: Date.UTC(2026, 0, 2, 22), source: 'synthetic', durSec: DUR, n: n });
+      };
+      var wrong = function (r) {
+        return r.epochs
+          .filter(function (e) {
+            return Math.abs(e.hr - 70) > 5;
+          })
+          .map(function (e) {
+            return e.tMin + ' min ' + e.hr;
+          })
+          .join();
+      };
+      var mins = function (rows) {
+        return rows
+          .map(function (e) {
+            return e.tMin;
+          })
+          .join();
+      };
+      var most = night(600, 1800);
+      T.eq('noise in 1,200 s of 1,800 s: no row shows a wrong rate', wrong(most), '');
+      T.eq('…the two clean windows stay', mins(most.epochs), '0,5');
+      T.eq(
+        '…and each noisy window names the cause',
+        most.epochsRefused
+          .map(function (e) {
+            return e.tMin + ' ' + e.reason;
+          })
+          .join(),
+        '10 untrusted-beats,15 untrusted-beats,20 untrusted-beats,25 untrusted-beats'
+      );
+      var some = night(900, 1620);
+      var half = some.epochs.filter(function (e) {
+        return e.tMin === 25;
+      })[0];
+      T.ok('noise in 40 %: the window that is part noise keeps its correct row', !!half && Math.abs(half.hr - 70) <= 1, half ? String(half.hr) : 'no row');
+      T.eq('…and no row shows a wrong rate', wrong(some), '');
+      T.ok('CONTROL · the 1 Hz line refuses seconds of that window', some.cvhr.hrAbsentSec['untrusted-beats'] > 0, JSON.stringify(some.cvhr.hrAbsentSec));
+    });
     group('ECGDex heart-rate line — a second that no beat supports is absent, with its cause (Tern #21773, C5)', 'ecgdex-dsp · cvhr.hrSeries · ∅', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.detectCVHR === 'function' && typeof D.analyze === 'function')) {
