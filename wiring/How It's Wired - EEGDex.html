@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!--
+  How It's Wired - EEGDex · Tepna / the -Dex suite
+  Copyright 2026 Michal Planicka
+  SPDX-License-Identifier: Apache-2.0
+  Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE.
+  A reference doc — explains how the EEGDex node is wired. Edit freely;
+  it loads no app code and ships no buildHash (not a bundled instrument).
+-->
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How It's Wired - EEGDex</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22tg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%22100%22%20y2%3D%22100%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%233DE0D0%22%2F%3E%3Cstop%20offset%3D%22.62%22%20stop-color%3D%22%2358A6FF%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23A78BFA%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22100%22%20height%3D%22100%22%20rx%3D%2224%22%20fill%3D%22url(%23tg)%22%2F%3E%3Cg%20transform%3D%22translate(50%2050)%20scale(.72)%20translate(-50%20-50)%22%20fill%3D%22none%22%20stroke%3D%22%2306121A%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpolyline%20points%3D%2215%2C33%2052%2C33%2060%2C15%2066%2C49%2071%2C33%2086%2C33%22%2F%3E%3Cline%20x1%3D%2249%22%20y1%3D%2233%22%20x2%3D%2249%22%20y2%3D%2286%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<meta name="description" content="EEGDex: Raw EEG analyzer for band powers and sleep stages. How the node is wired: signal, file stack, data flow, evidence ladder, limitations and how to use it.">
+<link rel="stylesheet" href="../dex-wired.css">
+</head>
+<body>
+
+<header class="rail">
+  <div class="rail-in">
+    <a class="brand" href="How It's Wired - the Dex Suite.html"><svg class="brandmark" viewBox="0 0 100 100" aria-hidden="true" style="width:17px;height:17px;flex:none;filter:drop-shadow(0 0 5px rgba(61,224,208,.4))"><defs><linearGradient id="tgrad" x1="14" y1="10" x2="86" y2="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3DE0D0"/><stop offset=".58" stop-color="#58A6FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><g fill="none" stroke="url(#tgrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></g></svg>How it's wired <small>Tepna</small></a>
+    <nav class="rail-nodes"><a href="How It's Wired - OxyDex.html">OxyDex</a><a href="How It's Wired - ECGDex.html">ECGDex</a><a href="How It's Wired - PulseDex.html">PulseDex</a><a href="How It's Wired - PpgDex.html">PpgDex</a><a href="How It's Wired - HRVDex.html">HRVDex</a><a href="How It's Wired - GlucoDex.html">GlucoDex</a><a href="How It's Wired - CPAPDex.html">CPAPDex</a><a href="How It's Wired - MotionDex.html">MotionDex</a><a href="How It's Wired - EEGDex.html" class="cur">EEGDex</a></nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <header class="dochead">
+    <div class="eyebrow"><a class="back" href="How It's Wired - the Dex Suite.html">← the -Dex suite</a> · node wiring</div>
+    <h1><span class="glyph">⚡</span><span class="g">EEGDex</span></h1>
+    <p class="lede">EEGDex senses one signal: the <b>electrical activity of the brain</b>, from one channel of a dry-electrode headband. It computes the power in each EEG band, and a fitted model gives a sleep stage to each 30-second epoch.</p>
+    <div class="specsheet">
+      <div class="cell"><div class="k">Signal sensed</div><div class="v">EEG<small>one scalp channel</small></div></div>
+      <div class="cell"><div class="k">Device</div><div class="v">Muse<small>dry-electrode headband</small></div></div>
+      <div class="cell"><div class="k">Input format</div><div class="v">EDF recording<small>or the Muse _RAW.txt files of one night</small></div></div>
+      <div class="cell"><div class="k">Produces</div><div class="v">Band powers + sleep stages<small>→ ganglior.node-export</small></div></div>
+    </div>
+  </header>
+
+  <!-- 01 WHAT IT SENSES -->
+  <section class="sec">
+    <div class="sec-num">01 — WHAT IT'S FOR</div>
+    <h2 class="sec-h">A single-signal receptor</h2>
+    <p class="sec-d">Read the suite as a reflex arc: <b>receptors → relay → integration → insight</b>. EEGDex is an <b>afferent receptor</b> — it does exactly one transduction well and reports inward. It never reaches into another node; cross-signal work happens only through the Ganglior export, consumed by the Integrator.</p>
+    <div class="callout"><span class="ci">🧠</span><div><b>One signal per node.</b> EEGDex senses EEG and nothing else. It stages sleep from the EEG alone. The Integrator puts those stages beside heart, breathing and oxygen data.</div></div>
+  </section>
+
+  <!-- 02 THE WIRING -->
+  <section class="sec">
+    <div class="sec-num">02 — THE WIRING</div>
+    <h2 class="sec-h">The file stack</h2>
+    <p class="sec-d">EEGDex is built from external <code>*.js</code> files referenced by <code>EEGDex.src.html</code> and bundled to a standalone <code>EEGDex.html</code>. Dependencies point downhill only — <b>UI → DSP → Core</b> — and each file owns exactly one job. <b>Edit the <code>.js</code> + <code>.src.html</code>, never the bundle; re-bundle after changes.</b></p>
+    <div class="flow">
+      <div class="flow-row" style="--lc:var(--L-dsp)">
+        <div class="flow-rail"><span class="lz">DSP</span><span class="spine"></span><span class="node-dot"></span><span class="spine"></span></div>
+        <div class="flow-cards">
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">eegdex-dsp.js</span><span class="ftag">DSP</span></div>
+              <div class="fdesc">EEG math: the EDF and Muse ingest, the epochs, the band powers, the sleep-architecture metrics, spindles, and the export builder.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">eegdex-stage-features.js</span><span class="ftag">DSP</span></div>
+              <div class="fdesc">Computes 35 feature columns for each 30-second epoch.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">eegdex-stage-model.js + stage-formula.js</span><span class="ftag">DSP</span></div>
+              <div class="fdesc">Prepares the input of the model, and holds the rule that refuses an epoch with no measured stretch of signal.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">eegdex-stage-net.js</span><span class="ftag">DSP</span></div>
+              <div class="fdesc">Evaluates the stage network from its file of coefficients. The page carries one such file.</div>
+            </div>
+        </div>
+      </div>
+      <div class="flow-row" style="--lc:var(--L-core)">
+        <div class="flow-rail"><span class="lz">Core</span><span class="spine"></span><span class="node-dot"></span><span class="spine"></span></div>
+        <div class="flow-cards">
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">kernel-constants.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">The frozen physiology kernel: one source for each threshold that the fleet shares. A hash of its content goes into each export, so two bundles with different rules cannot silently agree.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">ganglior-provenance.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">Loads before the DSP files. It installs the read-hook that ties each export to the code and the inputs that made it (the <code>buildHash</code> stamp).</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">signal-frame.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">The shared container for a sampled signal: samples, rate, start time and gaps.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">dex-export.js + export-schema.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">The shared export contract: the timing block, the guards for the recording fields, and the file that the Integrator reads.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">metric-registry.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">The shared half of the evidence system: the badge shape and the badge CSS. The registry of the node gives the grades.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">clock.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">The shared clock, <code>DexClock</code>: one time parser, and the host-disciplined axis for a stream that carries a device clock.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">sq-table.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">The shared signal-quality table: the shape of one cell and the rules that each node reads.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">muse-frame.js</span><span class="ftag">Core</span></div>
+              <div class="fdesc">Decodes the raw frames of the Muse headband.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">cpapdex-edf.js</span><span class="ftag">Core · shared</span></div>
+              <div class="fdesc">The EDF decoder that CPAPDex also uses. It reads the header, the records and the EDF time stamps.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">codegen/generated/eegdex-registry.js</span><span class="ftag">Core · generated</span></div>
+              <div class="fdesc">The grade, unit and label of each EEGDex metric. A generator writes this file, so change its source.</div>
+            </div>
+        </div>
+      </div>
+      <div class="flow-row" style="--lc:var(--L-render)">
+        <div class="flow-rail"><span class="lz">Render · UI</span><span class="spine"></span><span class="node-dot"></span><span class="spine"></span></div>
+        <div class="flow-cards">
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">eegdex-render.js</span><span class="ftag">Render · UI</span></div>
+              <div class="fdesc">The DOM and SVG builders: the hypnogram, the summary cards, the band-power charts and the signal-quality table.</div>
+            </div>
+        </div>
+      </div>
+      <div class="flow-row" style="--lc:var(--L-app)">
+        <div class="flow-rail"><span class="lz">App · glue</span><span class="spine"></span><span class="node-dot"></span><span class="spine"></span></div>
+        <div class="flow-cards">
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">eegdex-app.js</span><span class="ftag">App · glue</span></div>
+              <div class="fdesc">Reads the dropped files, accepts a replacement model file, runs the DSP, and writes the export.</div>
+            </div>
+        </div>
+      </div>
+    </div>
+    <div class="callout clock"><span class="ci">🕒</span><div><b>The Clock Contract.</b> EEGDex keeps time as floating wall-clock <code>tMs</code> (local civil time encoded as if UTC) and reads it back with <code>getUTC*</code>. The EDF decoder reads the stamps of an EDF file. The shared <code>clock.js</code> (<code>DexClock</code>) supplies the time axis for raw Muse frames.</div></div>
+  </section>
+
+  <!-- 03 DATA FLOW -->
+  <section class="sec">
+    <div class="sec-num">03 — HOW IT'S ACHIEVED</div>
+    <h2 class="sec-h">From file drop to Ganglior event</h2>
+    <p class="sec-d">The pipeline is the same shape across the suite: ingest → parse on the canonical clock → compute in DSP → grade &amp; render in UI → emit onto the bus. No number is computed in the render layer; it asks DSP for the value and the registry for how to show it.</p>
+    <div class="pipe">
+        <div class="pstep"><div><h4>Load one night</h4><p>Drop one EDF recording, or all the Muse <code>_RAW.txt</code> files of the night. A refused file names the reason and the channels that it holds.</p><div class="pf"><b>eegdex-app.js</b></div></div></div>
+        <div class="pstep"><div><h4>Decode onto the clock</h4><p>The node puts the samples of one channel on the clock. A gap between two files or two records stays a gap.</p><div class="pf"><b>EEGDSP.ingestEDF() · ingestMuseRaw()</b></div></div></div>
+        <div class="pstep"><div><h4>Compute the spectrum and the stages</h4><p>Each epoch gets its band powers and 35 features. The model then gives it one of four classes: wake, light, deep or REM.</p><div class="pf"><b>EEGDSP.compute()</b></div></div></div>
+        <div class="pstep"><div><h4>Grade and draw</h4><p>The render file asks the registry how to show each value. It computes no metric.</p><div class="pf"><b>EEGUI.renderSummary()</b></div></div></div>
+        <div class="pstep"><div><h4>Emit onto Ganglior</h4><p>The export carries one <code>stage_…</code> event for each change of stage. An epoch with no stage breaks the run.</p><div class="pf"><b>ganglior.node-export</b></div></div></div>
+    </div>
+  </section>
+
+  <!-- 04 EVIDENCE -->
+  <section class="sec">
+    <div class="sec-num">04 — HOW MUCH TO TRUST IT</div>
+    <h2 class="sec-h">The evidence ladder</h2>
+    <p class="sec-d">Every metric EEGDex surfaces carries an <b>evidence grade</b> — a non-hue badge whose <b>fill is the confidence ladder</b>: solid bullseye for a raw reading, down to a dashed ring for a friendly estimate. A measurement and a projection must never look alike. Grades live in <code>codegen/generated/eegdex-registry.js</code>, the one source of truth.</p>
+    <div class="evladder">
+        <div class="evrow">
+          <span class="evname"><span class="ev ev-measured big"></span><b>Measured</b></span>
+          <span class="exs">Analyzable share · total power · SEF95 · duration · sample rate</span>
+        </div>
+        <div class="evrow">
+          <span class="evname"><span class="ev ev-validated big"></span><b>Validated</b></span>
+          <span class="exs">Relative power of the δ, θ, α, σ and β bands</span>
+        </div>
+        <div class="evrow">
+          <span class="evname"><span class="ev ev-emerging big"></span><b>Emerging</b></span>
+          <span class="exs">α/θ ratio</span>
+        </div>
+        <div class="evrow">
+          <span class="evname"><span class="ev ev-experimental big"></span><b>Experimental</b></span>
+          <span class="exs">Hypnogram · TST · sleep efficiency · REM, light, deep and wake share · latency · WASO</span>
+        </div>
+        <div class="evrow">
+          <span class="evname"><span class="ev ev-heuristic big"></span><b>Heuristic</b></span>
+          <span class="exs">Spindle rate · awakenings · stage changes · slow-wave decay</span>
+        </div>
+    </div>
+  </section>
+
+  <!-- 05 LIMITATIONS -->
+  <section class="sec">
+    <div class="sec-num">05 — LIMITATIONS &amp; CONSIDERATIONS</div>
+    <h2 class="sec-h">What it can and can't say</h2>
+    <p class="sec-d">Honesty is architectural: a guess is never dressed as a measurement, a missing value stays <code>null</code> rather than fabricated, and confidence is kept separate from signal quality. The node-specific caveats:</p>
+    <div class="notes">
+        <div class="note warn"><h4>A stage is the answer of a model<span class="tagi">caution</span></h4><p>The stages come from one EEG channel and a fitted model. A sleep laboratory uses more channels and a trained scorer. The stage metrics are thus <b>experimental</b>.</p></div>
+        <div class="note info"><h4>Light is one class<span class="tagi">note</span></h4><p>The model has four classes. <b>Light</b> does not separate N1 from N2.</p></div>
+        <div class="note good"><h4>A short recording gets no stages<span class="tagi">by design</span></h4><p>The model needs 160 epochs, which is 80 minutes. A shorter recording gets a refusal with its reason, not a guess.</p></div>
+        <div class="note info"><h4>Three metrics are not computed<span class="tagi">note</span></h4><p>Contact share, frontal asymmetry and calm have a card in the guide. The node does not compute them, and each card gives the reason.</p></div>
+        <div class="note info"><h4>Dry electrodes<span class="tagi">note</span></h4><p>A consumer headband has more artifacts than clinical electrodes. Read the analyzable share before you read the stages.</p></div>
+        <div class="note info"><h4>No in-bed window<span class="tagi">note</span></h4><p>The recording does not say when you went to bed. Sleep efficiency thus uses the scored epochs, not the time in bed.</p></div>
+    </div>
+  </section>
+
+  <!-- 06 HOW TO USE -->
+  <section class="sec">
+    <div class="sec-num">06 — HOW TO USE IT</div>
+    <h2 class="sec-h">For the curious, and for the next coder</h2>
+    <div class="use">
+      <div class="usecard"><div class="ui">📂</div><div><h4>Open the instrument</h4><p>EEGDex is one self-contained file. Open <code>EEGDex.html</code> in any browser — online, offline, or from <code>file://</code>. Nothing installs, nothing phones home.</p><a class="open" href="../EEGDex.html">Open EEGDex →</a></div></div>
+      <div class="usecard"><div class="ui">📥</div><div><h4>Drop your recording</h4><p>Put one EDF file, or the Muse <code>_RAW.txt</code> files of one night, on the drop area. The browser reads them on your device alone. No file? <b>Demo</b> loads a synthetic recording.</p></div></div>
+      <div class="usecard"><div class="ui">🎚️</div><div><h4>Read the badge first</h4><p>Each metric has an evidence badge. The band powers are <b>validated</b>. The stages are <b>experimental</b>, so compare them with your own nights and not with a clinical report.</p></div></div>
+      <div class="usecard"><div class="ui">🔀</div><div><h4>Export onto Ganglior</h4><p>Export a <code>ganglior.node-export</code> JSON to feed the Integrator, or to upgrade a peer node’s read. Events carry a wall-clock <code>t</code>; consumers reconstruct absolute time from the recording start.</p><a class="open" href="../EEGDex Reference.html">EEGDex reference guide →</a></div></div>
+      <div class="usecard"><div class="ui">🛠️</div><div><h4>If you’re changing it</h4><p>Edit the <code>eegdex-*.js</code> files or <code>EEGDex.src.html</code> — <b>never the bundled <code>EEGDex.html</code></b> — then re-bundle. Run <code>Dex-Test-Suite.html</code> until all-green, and <code>verify-provenance.html</code> after re-bundling.</p></div></div>
+    </div>
+  </section>
+
+  <!-- PAGER -->
+  <section class="sec" style="border-top:none;padding-top:8px;">
+      <div class="pager">
+        <a href="How It's Wired - MotionDex.html"><div class="pl">← Previous node</div><div class="pt">MotionDex</div></a>
+        <a class="nx" href="How It's Wired - Integrator.html"><div class="pl">Fusion layer →</div><div class="pt">The Integrator</div></a>
+      </div>
+  </section>
+
+  <footer class="docfoot">
+    <div class="fl">
+      <a href="How It's Wired - the Dex Suite.html">◈ Wiring index</a>
+      <a href="../EEGDex.html">EEGDex app</a>
+      <a href="../EEGDex Reference.html">EEGDex reference</a>
+      <a href="../templates/Visual-Language-Spec.html">Visual language</a>
+      <a href="../Integrator.html">Integrator</a>
+      <a href="../index.html">Tepna</a>
+    </div>
+    <div class="fn"><b>EEGDex</b> — Raw EEG analyzer for band powers and sleep stages · part of Tepna / the -Dex suite. 100% local · no network · system fonts only.</div>
+    <div class="disc">Not a medical device. Read-outs are for personal wellness and curiosity, not diagnosis. If something feels wrong, talk to a clinician.</div>
+  </footer>
+
+</div>
+</body>
+</html>
