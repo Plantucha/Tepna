@@ -34,9 +34,12 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import os
 import sys
+
+log = logging.getLogger("tepna.cpap")
 
 # The morning window. Therapy has ended (the owner is up), and it clears the 13:00 Wi-Fi harvest
 # window [13,15) by a full hour on the near side. It is a DEFAULT, not a constraint: `at_hour` is
@@ -148,6 +151,10 @@ def harvest_hour(ccfg: dict) -> "tuple[int | None, str]":
     return hour, ""
 
 
+# The two time limits stay inside these bounds, in seconds. Below 0.1 s each request ends before its answer
+# can come, and a limit above one day does not end a run before the next one is due.
+HARVEST_SECONDS = (0.1, 86400.0)
+
 # The three limits of a card read, each with the value that applies when the config states none.
 HARVEST_LIMITS = {"max_run_sec": 5400.0, "timeout_sec": 20.0, "retries": 5}
 
@@ -157,7 +164,7 @@ def harvest_limits(ccfg: dict) -> "tuple[dict | None, str]":
 
     A bare `float` or `int` raised on a word or a null and did not name the key. `keep_running` starts
     the task again, so one such word was a crash loop. `inf` is no limit, and `nan` compares false with
-    each clock, so neither bounds a run. The client makes one attempt for `retries: 0`."""
+    each clock, so neither bounds a run. A time near 0 or far above a day is no limit in use either. The client makes one attempt for `retries: 0`."""
     out: dict = {}
     for key, default in HARVEST_LIMITS.items():
         raw = ccfg.get(key, default)
@@ -171,8 +178,9 @@ def harvest_limits(ccfg: dict) -> "tuple[dict | None, str]":
                 seconds = math.nan if isinstance(raw, bool) else float(raw)
             except (TypeError, ValueError, OverflowError):
                 seconds = math.nan
-            if not (math.isfinite(seconds) and seconds > 0):
-                return None, f"cpap.{key}={shown(raw)} is not a number of seconds above 0"
+            low, high = HARVEST_SECONDS
+            if not low <= seconds <= high:
+                return None, f"cpap.{key}={shown(raw)} is not a number of seconds from {low:g} to {high:g}"
             out[key] = seconds
     return out, ""
 
@@ -367,13 +375,14 @@ def spool_type_list(value) -> tuple[str, ...]:
 STOPPED_RANK: dict[str | None, int] = {
     "transport": 1,
     "data-unavailable": 2,
-    "no-next-cursor": 3,
-    "unzoned-cursor": 4,
-    "byte-budget": 5,
-    "max-rounds": 6,
-    "no-new-data": 7,
-    "no-more-data": 8,
-    None: 9,
+    "no-body": 3,
+    "no-next-cursor": 4,
+    "unzoned-cursor": 5,
+    "byte-budget": 6,
+    "max-rounds": 7,
+    "no-new-data": 8,
+    "no-more-data": 9,
+    None: 10,
 }
 UNKNOWN_STOPPED_RANK = 0
 
@@ -468,10 +477,14 @@ async def write_archive_edf(run, root: str, types: tuple[str, ...]) -> dict | No
     rc, text = await run(sys.executable, tool, root, os.path.join(root, "edf"), *days, timeout=300)
     try:
         result = json.loads(text)
-    except ValueError:
-        return {"files": None, "new": None, "problems": [f"exit {rc}: {text.strip()[-200:]}"]}
-    files = result["files"]
-    return {"files": len(files), "new": sum(f["new"] for f in files), "problems": result["problems"]}
+        files, problems = result["files"], result["problems"]
+        if not (isinstance(files, list) and isinstance(problems, list)):
+            raise TypeError("files and problems must be lists")
+        return {"files": len(files), "new": sum(f["new"] for f in files), "problems": problems}
+    except (ValueError, TypeError, KeyError):
+        # No JSON, or JSON with another shape. The pull is on disk already, so this step states the
+        # fault and does not raise: a raise here left the pull in the state "running".
+        return {"files": None, "new": None, "problems": [f"exit {rc}: {str(text).strip()[-200:]}"]}
 
 
 async def spool_pull_cycle(
@@ -571,6 +584,9 @@ async def spool_pull_cycle(
                 # ISOLATED, and only with more than one type configured: the brief requires type 3 to
                 # be attempted after type 2 fails. The link is already open, so the next type costs
                 # no reconnect, and each type's cursor is its own transaction.
+                # A `transport` stop does not end the pull either. That word covers a lost link and a
+                # time-out, and one slow type would then block each type after it, every day. On a lost
+                # link the cost is one time-out for each type that is left.
                 passes.append({"spool_type": stype, "error": f"{type(exc).__name__}: {exc}"})
             # A failed pass spent real seconds on the link, so it carries them too. Brief section 8.2
             # wants wall seconds per selector, and a type that burned 90 s and gave nothing is the
@@ -579,4 +595,10 @@ async def spool_pull_cycle(
         return _merge_passes(types, passes)
     finally:
         if disconnect is not None:
-            await disconnect()
+            try:
+                await disconnect()
+            except Exception as exc:  # noqa: BLE001 — logged; the rounds are on disk and the answer stays
+                # A raise here replaced a good summary, and it replaced `LinkBusy`, which gives the day
+                # back. The line is a warning, because the link can still be open: then the device does
+                # not advertise, and each later pull finds no device.
+                log.warning("CPAP spool pull: the disconnect failed: %s: %s", type(exc).__name__, exc)

@@ -1105,3 +1105,88 @@ def test_two_committed_rounds_that_point_at_each_other_end_the_pass(tmp_path):
     assert pull.calls == [("Summary", T0), ("Summary", T1)]
     assert out["stopped"] == "no-new-data" and out["rounds_committed"] == 0 and out["cursor"] == T0
     assert len(before.splitlines()) == len(sp.read_ledger(root)) == 2
+
+
+# ── the small limits of the spool (Dipper, board #22599) ───────────────────────
+
+
+def test_a_subclass_of_the_device_error_stops_the_driver_too(tmp_path):
+    """It read as `transport`, which a driver tries again. A plain error stays a transport stop."""
+
+    class Rejected(FakeAs11Error):
+        pass
+
+    s = sync(str(tmp_path), scripted([(Rejected("no such spool"), None, None)]))
+    assert (s["stopped"], s["failure"]) == ("data-unavailable", FailureClass.PROTOCOL_FAILURE.label)
+    s = sync(str(tmp_path), scripted([(RuntimeError("link lost"), None, None)]))
+    assert (s["stopped"], s["failure"]) == ("transport", FailureClass.TRANSPORT_FAILURE.label)
+
+
+@pytest.mark.parametrize("body,name", [(None, "NoneType"), ("text", "str"), ([], "list")])
+@pytest.mark.parametrize("more", [True, False])
+def test_a_round_with_no_bytes_object_is_a_protocol_stop(tmp_path, body, name, more):
+    seen = []
+    s = sync(str(tmp_path), scripted([(body, more, T1)]), on_transition=lambda *a: seen.append(a))
+    assert (s["stopped"], s["failure"], s["rounds_committed"]) == (
+        "no-body",
+        FailureClass.PROTOCOL_FAILURE.label,
+        0,
+    )
+    assert seen[-1] == ("ERROR", f"spool Summary: the round carries no bytes but {name}")
+    assert committed_files(str(tmp_path)) == [] and sp.read_ledger(str(tmp_path)) == []
+
+
+def test_a_round_with_no_bytes_object_needs_no_listener(tmp_path):
+    assert sync(str(tmp_path), scripted([(None, False, None)]))["stopped"] == "no-body"
+
+
+def test_an_empty_last_round_is_no_new_data_and_commits_nothing(tmp_path):
+    root = str(tmp_path)
+    s = sync(root, scripted([(b"one", True, T1), (b"", False, None)]))
+    assert (s["stopped"], s["failure"], s["rounds_committed"], s["cursor"]) == ("no-new-data", None, 1, T1)
+    assert len(committed_files(root)) == 1 and len(sp.read_ledger(root)) == 1
+    assert sp.last_committed_cursor(root) == T1
+
+
+def test_an_empty_round_with_more_still_moves_the_cursor(tmp_path):
+    """Its next address is the only way past the empty span."""
+    root = str(tmp_path)
+    s = sync(root, scripted([(b"", True, T1), (b"two", False, None)]))
+    assert (s["stopped"], s["rounds_committed"]) == ("no-more-data", 2)
+    assert [r["committed_cursor"] for r in sp.read_ledger(root)] == [T1, T1]
+
+
+def test_round_seq_continues_from_the_highest_and_not_from_the_last(tmp_path):
+    root = str(tmp_path)
+    for seq in (7, -3):
+        row = sp.make_row(
+            device=None,
+            session=None,
+            spool_type="Summary",
+            cursor_in=T0,
+            committed_cursor=T1,
+            round_seq=seq,
+            data=b"x%d" % seq,
+            status=sp.STATUS_MORE,
+            filename="x",
+        )
+        sp.append_ledger(root, row)
+    sync(root, scripted([(b"new", False, None)]))
+    assert [r["round_seq"] for r in sp.read_ledger(root)] == [7, -3, 8]
+
+
+def test_the_first_row_of_a_ledger_has_number_0(tmp_path):
+    sync(str(tmp_path), scripted([(b"one", False, None)]))
+    assert [r["round_seq"] for r in sp.read_ledger(str(tmp_path))] == [0]
+
+
+@pytest.mark.parametrize("count", [0, -1])
+def test_a_pass_of_no_rounds_is_refused_before_it_says_syncing(tmp_path, count):
+    seen = []
+    with pytest.raises(ValueError, match="^max_rounds must be a positive round count$"):
+        sync(str(tmp_path), scripted([]), max_rounds=count, on_transition=lambda *a: seen.append(a))
+    assert seen == []
+
+
+def test_a_pass_of_one_round_is_legal(tmp_path):
+    assert sync(str(tmp_path), scripted([(b"one", True, T1)]), max_rounds=1)["stopped"] == "max-rounds"
