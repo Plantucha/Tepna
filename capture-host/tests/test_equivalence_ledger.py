@@ -282,7 +282,7 @@ RATCHET = {
     "cpap_ingest.py": 1,
     "cpap_live.py": 1,
     "cpap_record.py": 2,
-    "cpap_spool.py": 3,
+    "cpap_spool.py": 1,
     "cpap_spool_decode.py": 1,
     "cpap_stream.py": 4,
     "cpapdex-dsp.js": 25,

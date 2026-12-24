@@ -396,6 +396,35 @@ def test_round_accepts_a_DATA_LESS_fragment_between_two_data_fragments():
     assert body == b"AABB" and more is False
 
 
+def _raw_frag(seq, text, status="SPOOL_COMPLETE_NO_MORE_DATA"):
+    """A fragment whose `data` goes on the wire as given, and not through the encoder."""
+    p = {"spoolId": 5, "seq": seq, "status": status, "data": text}
+    return _enc({"jsonrpc": "2.0", "method": "SpoolFragment", "params": p})
+
+
+def _pull_one(*frags):
+    dev = FakeAS11([_enc({"id": 14, "result": {"spoolId": 5}}), *frags])
+    return _run(P.pull_spool_round(dev.write, dev.recv_frame, _seal, _unseal, "Summary", FROM_DT))
+
+
+@pytest.mark.parametrize("text", ["QUJD!!!!REVG", "????", "QUJ", "QUJD\u00e9", 7, ["QUJD"]])
+def test_round_refuses_a_fragment_that_is_NOT_VALID_BASE64(text):
+    """Board #22699, P1. `b64decode` without `validate` drops each character outside its alphabet, so the
+    first text decoded to the short body `ABCDEF` and the second to nothing, and the round committed."""
+    with pytest.raises(P.As11Error, match="^spool Summary: fragment 1 is not valid Base64$"):
+        _pull_one(_frag(0, b"AA", "SPOOL_INCOMPLETE"), _raw_frag(1, text))
+
+
+def test_round_refuses_a_fragment_with_text_and_NO_BYTES():
+    with pytest.raises(P.As11Error, match="^spool Summary: fragment 0 holds text and no bytes$"):
+        _pull_one(_raw_frag(0, " \r\n", "SPOOL_INCOMPLETE"), _raw_frag(1, "REVG"))
+
+
+def test_round_reads_a_fragment_that_holds_LINE_BREAKS():
+    """The control. No record shows that the device sends no line breaks, so they are no damage."""
+    assert _pull_one(_raw_frag(0, "QU JD\r\n\tREVG\n")) == (b"ABCDEF", False, None)
+
+
 # ── pull_spool (multi-round) ─────────────────────────────────────────────────
 def test_pull_spool_single_round():
     dev = FakeAS11(
@@ -615,6 +644,95 @@ def test_an_ACK_THAT_REPORTS_NO_dataIds_LIST_is_a_refusal(result):
                 P.stream(dev.write, dev.recv_frame, _seal, _unseal, ["PatientFlow"], start_id=_START_ID, max_batches=1)
             )
         )
+
+
+def _open_stream(asked, acks):
+    """Ask for `asked`, answer with the list `acks`, and read one batch."""
+    dev = FakeAS11(
+        [_enc({"id": _START_ID, "result": {"dataIds": acks, "streamId": 1}}), _stream_data({"PatientFlow": [0.25]})]
+    )
+    return _run(_collect(P.stream(dev.write, dev.recv_frame, _seal, _unseal, asked, start_id=_START_ID, max_batches=1)))
+
+
+def _ok(*names):
+    return [{"dataId": n, "valid": True} for n in names]
+
+
+@pytest.mark.parametrize(
+    ("asked", "acks", "missing"),
+    [
+        (["PatientFlow", "MaskPressure"], [], "'PatientFlow', 'MaskPressure'"),
+        (["PatientFlow", "MaskPressure"], _ok("PatientFlow"), "'MaskPressure'"),
+        # A long name is echoed as we request it, so another name in its place is no confirmation.
+        (["PatientFlow", "MaskPressure"], _ok("PatientFlow", "SpO2"), "'MaskPressure'"),
+        # A short tag may come back under another name, but not with no entry at all.
+        (["PatientFlow", "_LKF"], _ok("PatientFlow"), "'_LKF'"),
+        (["PatientFlow", "_LKF", "_TGT"], _ok("PatientFlow", "Leak"), "'_LKF', '_TGT'"),
+        (["MaskPressure", "_LKF"], _ok("Leak", "Other"), "'MaskPressure', '_LKF'"),
+        # A spare entry with no name says nothing about any tag (board #22763).
+        (["PatientFlow", "_LKF"], [*_ok("PatientFlow"), {"valid": True}], "'_LKF'"),
+        (["PatientFlow", "_LKF"], _ok("PatientFlow", ""), "'_LKF'"),
+        (["PatientFlow", "_LKF"], _ok("PatientFlow", 7), "'_LKF'"),
+    ],
+)
+def test_an_ACK_THAT_LEAVES_OUT_AN_ID_is_a_refusal(asked, acks, missing):
+    """Board #22699, P2: only the entries that were present were read, so an empty or a short list passed."""
+    with pytest.raises(P.As11Error) as e:
+        _open_stream(asked, acks)
+    assert str(e.value) == f"StartStream: device did not confirm dataId(s): [{missing}]"
+
+
+@pytest.mark.parametrize("valid", ["false", "true", 1, None])
+def test_only_the_bool_TRUE_confirms_an_id(valid):
+    with pytest.raises(P.As11Error, match=r"rejected dataId\(s\): \['PatientFlow'\]"):
+        _open_stream(["PatientFlow"], [{"dataId": "PatientFlow", "valid": valid}])
+
+
+def test_an_ack_entry_that_is_NO_OBJECT_is_a_refusal():
+    with pytest.raises(P.As11Error, match=r"rejected dataId\(s\): \['PatientFlow'\]"):
+        _open_stream(["PatientFlow"], ["PatientFlow"])
+
+
+@pytest.mark.parametrize(
+    ("asked", "acked"),
+    [
+        (["PatientFlow", "_LKF"], ["PatientFlow", "_LKF"]),
+        (["PatientFlow", "_LKF"], ["Leak", "PatientFlow"]),  # the tag under another name: no refusal
+        (("PatientFlow",), ["PatientFlow", "SpO2"]),  # one entry more than we asked for
+    ],
+)
+def test_an_ack_that_can_CONFIRM_EACH_ID_streams(asked, acked):
+    """The control. No recorded ack shows how the device spells a short tag, so a strict comparison could
+    refuse each stream of a night over an optional channel."""
+    assert [b["channels"] for b in _open_stream(asked, _ok(*acked))] == [{"PatientFlow": [0.25]}]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        [{"PatientFlow": [1.0, 2.0]}, {"PatientFlow": [3.0]}],
+        [{"PatientFlow": [1.0, 2.0]}, 7],
+        [{"PatientFlow": [1.0, 2.0]}, "PatientFlow"],
+    ],
+)
+def test_a_frame_with_a_REPEATED_CHANNEL_or_no_object_is_counted_and_the_stream_goes_on(data):
+    """Board #22699, P3: the merge kept `[3.0]` and lost two samples with no count."""
+    from cpap_ingest import GapCounters
+
+    c = GapCounters()
+    params = {"data": data, "intervalMs": 40, "startTime": "2026-08-23T01:30:28.730Z", "streamId": 1}
+    dev = FakeAS11(
+        [
+            _ack([("PatientFlow", True)]),
+            _enc({"jsonrpc": "2.0", "method": "StreamData", "params": params}),
+            _stream_data({"PatientFlow": [9.0]}),
+        ]
+    )
+    agen = P.stream(
+        dev.write, dev.recv_frame, _seal, _unseal, ["PatientFlow"], start_id=_START_ID, max_batches=1, counters=c
+    )
+    assert [b["channels"] for b in _run(_collect(agen))] == [{"PatientFlow": [9.0]}]
+    assert (c.malformed, c.frames_ok, c.samples_ok) == (1, 1, 1)
 
 
 def test_stream_skips_a_non_streamdata_notification():

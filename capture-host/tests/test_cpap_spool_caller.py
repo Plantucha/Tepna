@@ -866,6 +866,13 @@ def test_a_harvest_hour_outside_the_day_names_its_key(bad):
     assert C.spool_arming(cfg)["why"] == f"cpap.at_hour={bad} is not an hour 0-23"
 
 
+@pytest.mark.parametrize("bad,shown", [(-1.0, "-1.0"), ("24", "'24'"), (1e30, "1e+30")])
+def test_a_harvest_hour_outside_the_day_prints_the_value_as_the_config_states_it(bad, shown):
+    """The reason printed the converted number: a string lost its quotes and 1e30 became 31 digits
+    (board #20863). The other reason of this reader prints the stated value, and so does this one."""
+    assert C.harvest_hour({"at_hour": bad}) == (None, f"cpap.at_hour={shown} is not an hour 0-23")
+
+
 def test_the_harvest_window_is_two_hours_and_wraps_midnight():
     assert C.harvest_window({"enabled": True}) == frozenset({13, 14})
     assert C.harvest_window({"enabled": True, "at_hour": 23}) == frozenset({23, 0})
@@ -889,9 +896,193 @@ def test_stated_limits_are_read_as_numbers():
 @pytest.mark.parametrize("key", ["max_run_sec", "timeout_sec"])
 @pytest.mark.parametrize("bad", ["long", None, True, 0, -1, float("inf"), float("nan"), [5], 10**400])
 def test_a_limit_that_bounds_nothing_refuses_by_name(key, bad):
-    assert C.harvest_limits({key: bad}) == (None, f"cpap.{key}={bad!r} is not a number of seconds above 0")
+    assert C.harvest_limits({key: bad}) == (None, f"cpap.{key}={C.shown(bad)} is not a number of seconds above 0")
 
 
 @pytest.mark.parametrize("bad", ["few", None, True, 2.5, -1])
 def test_a_count_of_retries_that_is_no_count_refuses_by_name(bad):
     assert C.harvest_limits({"retries": bad}) == (None, f"cpap.retries={bad!r} is not a whole number of 0 or more")
+
+
+def test_shown_prints_a_value_of_80_characters_whole_and_cuts_one_of_81():
+    """A reason goes into an alert. A value of 20,000 characters gave an alert of 20,158 (board #20957)."""
+    assert C.SHOWN_MAX == 80
+    assert C.shown("x" * 78) == "'" + "x" * 78 + "'"
+    assert C.shown("x" * 79) == "'" + "x" * 79 + "… (cut, 81 characters)"
+    assert C.shown(13.5) == "13.5" and C.shown(None) == "None"
+
+
+_LONG_WORD = "w" * 200
+_LONG_WORD_SHOWN = "'" + "w" * 79 + "… (cut, 202 characters)"
+_LONG_HOUR = "9" * 200
+_LONG_HOUR_SHOWN = "'" + "9" * 79 + "… (cut, 202 characters)"
+
+
+def test_each_reason_of_the_harvest_hour_cuts_a_long_value():
+    assert C.harvest_hour({"at_hour": _LONG_WORD}) == (None, f"cpap.at_hour={_LONG_WORD_SHOWN} is not a whole number")
+    assert C.harvest_hour({"at_hour": _LONG_HOUR}) == (None, f"cpap.at_hour={_LONG_HOUR_SHOWN} is not an hour 0-23")
+
+
+@pytest.mark.parametrize("key", ["at_hour", "window_h"])
+def test_a_spool_value_that_is_no_whole_number_cuts_a_long_value(key):
+    why = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, key: _LONG_WORD}}})["why"]
+    assert why == f"cpap.spool_pull.{key}={_LONG_WORD_SHOWN} is not a whole number"
+
+
+@pytest.mark.parametrize("bad,shown", [("24", "'24'"), (1e30, "1e+30"), (-1.0, "-1.0"), (_LONG_HOUR, _LONG_HOUR_SHOWN)])
+def test_a_spool_hour_outside_the_day_prints_the_value_as_the_config_states_it(bad, shown):
+    """This reason printed the converted number, and its twin for the harvest hour printed the stated
+    value (board #20937). A string of 200 digits printed 200 digits."""
+    assert _armed(bad, 2)["why"] == f"cpap.spool_pull.at_hour={shown} is not an hour 0-23"
+
+
+@pytest.mark.parametrize(
+    "bad,shown",
+    [(0, "0"), ("0", "'0'"), (-2.0, "-2.0"), (-int(_LONG_HOUR), "-" + "9" * 79 + "… (cut, 201 characters)")],
+)
+def test_a_spool_window_that_never_opens_prints_the_value_as_the_config_states_it(bad, shown):
+    assert _armed(9, bad)["why"] == f"cpap.spool_pull.window_h={shown} would never open"
+
+
+# ── board #22604, C1 to C5 (ruling #22613) ────────────────────────────────────────────────────────
+@pytest.mark.parametrize("word", ["false", "no", "0", "off", "true", 1, 1.0, [True]])
+def test_only_the_bool_true_arms_the_pull(word):
+    """C1. The text "false" is true in Python, and it armed a pull from the device."""
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": word}}})
+    assert a == {
+        "armed": False,
+        "why": f"cpap.spool_pull.enabled={word!r} is not true or false",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+@pytest.mark.parametrize("off", [False, None, 0, ""])
+def test_an_enabled_key_that_is_off_keeps_its_message(off):
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": off, "at_hour": 9}}})
+    expected = (
+        "cpap.spool_pull.enabled=False"
+        if off is False or off is None
+        else f"cpap.spool_pull.enabled={off!r} is not true or false"
+    )
+    assert a == {"armed": False, "why": expected, "at_hour": None, "window_h": None}
+
+
+@pytest.mark.parametrize(
+    "cfg, why",
+    [
+        ({"cpap": "on"}, "cpap='on' is no mapping"),
+        ({"cpap": ["spool_pull"]}, "cpap=['spool_pull'] is no mapping"),
+        ({"cpap": {"spool_pull": True}}, "cpap.spool_pull=True is no mapping"),
+        ({"cpap": {"spool_pull": ["enabled"]}}, "cpap.spool_pull=['enabled'] is no mapping"),
+    ],
+)
+def test_a_config_value_that_is_no_mapping_names_itself(cfg, why):
+    """C2. Each of these raised an AttributeError that named no key."""
+    assert C.spool_arming(cfg) == {"armed": False, "why": why, "at_hour": None, "window_h": None}
+
+
+@pytest.mark.parametrize("empty", [None, {}, 0, ""])
+def test_an_empty_cpap_or_spool_pull_value_reads_as_absent(empty):
+    absent = "cpap.spool_pull.enabled absent -> defaults OFF (never inherits)"
+    assert C.spool_arming({"cpap": empty})["why"] == absent
+    assert C.spool_arming({"cpap": {"spool_pull": empty}})["why"] == absent
+
+
+@pytest.mark.parametrize(
+    "bad", ["1_0", "\u0663", b"9", " 9", "9 ", "-3", "+3", "9.0", "", [9], 9.5, float("nan"), float("inf")]
+)
+def test_a_value_that_int_reads_and_no_person_wrote_as_a_number_is_no_whole_number(bad):
+    """C3. `int` read "1_0" as 10, an Arabic-Indic digit as 3 and bytes as a number."""
+    assert C.whole_hour(bad) is None
+
+
+@pytest.mark.parametrize("raw, value", [(0, 0), (-3, -3), (9.0, 9), (-0.0, 0), ("9", 9), ("007", 7), (10**30, 10**30)])
+def test_an_int_a_float_with_no_fraction_and_a_text_of_ascii_digits_are_whole_numbers(raw, value):
+    got = C.whole_hour(raw)
+    assert got == value and type(got) is int
+
+
+@pytest.mark.parametrize("window_h, armed", [(24, True), (25, False), (1e30, False)])
+def test_a_window_of_more_than_a_day_does_not_arm(window_h, armed):
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "window_h": window_h}}})
+    assert a["armed"] is armed
+    if not armed:
+        assert a == {
+            "armed": False,
+            "why": f"cpap.spool_pull.window_h={window_h!r} is more than the 24 hours of a day",
+            "at_hour": None,
+            "window_h": None,
+        }
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), 10**400])
+def test_a_delay_that_is_no_finite_number_is_off(bad):
+    """C4. `nan` and `inf` passed as a delay, and an int above the float range raised."""
+    assert C.after_therapy_seconds({"after_therapy_s": bad}) is None
+
+
+def test_a_finite_delay_stays_a_float():
+    got = C.after_therapy_seconds({"after_therapy_s": 0})
+    assert got == 0.0 and type(got) is float
+    assert C.after_therapy_seconds({"after_therapy_s": 1e308}) == 1e308
+
+
+@pytest.mark.parametrize("bad", ["Summary ", " Summary", "Summary\n", "\tSummary"])
+def test_a_type_name_with_a_space_at_an_end_is_refused(bad):
+    """C5. A padded name went to the device and got a cursor of its own in the ledger."""
+    why = f"spool_type entry {bad!r} has a space at an end — the device matches the exact name"
+    for value in (bad, ["Summary", bad]):
+        with pytest.raises(ValueError) as exc:
+            C.spool_type_list(value)
+        assert str(exc.value) == why
+    assert C.spool_type_list(["Summary", "summary", "Sum mary"]) == ("Summary", "summary", "Sum mary")
+
+
+def test_a_text_of_more_digits_than_int_converts_is_no_whole_number_and_does_not_raise():
+    """Tern #22653. `int` raises a ValueError above its digit limit, and `spool_arming` is in the start path."""
+    long = "9" * 5000
+    assert C.whole_hour(long) is None
+    a = C.spool_arming({"cpap": {"spool_pull": {"enabled": True, "at_hour": long}}})
+    assert a == {
+        "armed": False,
+        "why": "cpap.spool_pull.at_hour='" + "9" * 79 + "… (cut, 5002 characters) is not a whole number",
+        "at_hour": None,
+        "window_h": None,
+    }
+
+
+_LONG_WORD = "w" * 200
+_LONG_WORD_SHOWN = "'" + "w" * 79 + "… (cut, 202 characters)"
+
+
+@pytest.mark.parametrize(
+    "cpap,why",
+    [
+        (_LONG_WORD, f"cpap={_LONG_WORD_SHOWN} is no mapping"),
+        ({"spool_pull": _LONG_WORD}, f"cpap.spool_pull={_LONG_WORD_SHOWN} is no mapping"),
+        ({"spool_pull": {"enabled": _LONG_WORD}}, f"cpap.spool_pull.enabled={_LONG_WORD_SHOWN} is not true or false"),
+        (
+            {"spool_pull": {"enabled": True, "window_h": _LONG_HOUR}},
+            f"cpap.spool_pull.window_h={_LONG_HOUR_SHOWN} is more than the 24 hours of a day",
+        ),
+    ],
+)
+def test_each_reason_of_the_spool_pull_cuts_a_long_value(cpap, why):
+    assert C.spool_arming({"cpap": cpap})["why"] == why
+
+
+@pytest.mark.parametrize(
+    "key,rule",
+    [
+        ("retries", "is not a whole number of 0 or more"),
+        ("timeout_sec", "is not a number of seconds above 0"),
+        ("max_run_sec", "is not a number of seconds above 0"),
+    ],
+)
+def test_each_reason_of_the_harvest_limits_cuts_a_long_value(key, rule):
+    assert C.harvest_limits({key: _LONG_WORD}) == (None, f"cpap.{key}={_LONG_WORD_SHOWN} {rule}")
+
+
+def test_a_negative_hour_as_text_is_no_whole_number():
+    assert C.harvest_hour({"at_hour": "-1"}) == (None, "cpap.at_hour='-1' is not a whole number")

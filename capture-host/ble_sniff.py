@@ -218,6 +218,21 @@ VERDICT_GATE = "ble-sniff-follow"
 VERDICT_CRITERION = {"name": "data_channel_packets", "threshold": 1, "unit": "packets", "direction": "gte"}
 
 
+def nothing_classified(s: dict) -> str | None:
+    """PURE over `summarise()`'s dict: why the capture classified no record, or None when it classified
+    one or more. The verdict object and the nightly audit both ask it, so they cannot disagree."""
+    if s["adv_channel"] + s["data_channel"]:
+        return None
+    if not s["total"]:
+        return "the capture carried 0 records — nothing was classified"
+    if not s["unclassified"]:
+        return f"all {s['total']} records failed CRC — nothing was classified"
+    return (
+        f"{s['crc_bad']} of {s['total']} records failed CRC and {s['unclassified']} carry no CRC "
+        "claim and no advertising address — nothing was classified"
+    )
+
+
 def verdict_object(s: dict, path: str = "<capture>") -> dict:
     """PURE over `summarise()`'s dict: PASS a link was followed · FAIL no data channel (the prose
     `_verdict` lines are the reason, joined) · UNKNOWN no data channel, and records that nothing could
@@ -238,7 +253,8 @@ def verdict_object(s: dict, path: str = "<capture>") -> dict:
     }
     excluded = s["crc_bad"] + s["unclassified"]
     pop = {"checked": s["total"] - excluded, "eligible": s["total"], "excluded": excluded}
-    if pop["checked"] == 0:
+    nothing = nothing_classified(s)
+    if nothing is not None:
         return VD.make(
             gate=VERDICT_GATE,
             status="NOT_RUN",
@@ -246,14 +262,7 @@ def verdict_object(s: dict, path: str = "<capture>") -> dict:
             criterion=VERDICT_CRITERION,
             result=None,
             evidence=["capture-host/ble_sniff.py", path],
-            reason=(
-                "the capture carried 0 records — nothing was classified"
-                if not s["total"]
-                else f"all {s['total']} records failed CRC — nothing was classified"
-                if not s["unclassified"]
-                else f"{s['crc_bad']} of {s['total']} records failed CRC and {s['unclassified']} carry no CRC "
-                "claim and no advertising address — nothing was classified"
-            ),
+            reason=nothing,
             tool="capture-host/ble_sniff.py",
         )
     lines = _verdict(s)
@@ -488,6 +497,12 @@ def audit(
             )
         if window and not (ran_full_window and span is not None and span >= COVERAGE_FLOOR * expect_s):
             problems.append("window: " + window)
+    # The span counts every record, also a record that failed CRC, so a full window does not say that a
+    # record was read. With no classified record "0 foreign connects" was not examined, and the audit
+    # said OK beside a NOT_RUN verdict (Wren, 2026-12-24). An empty capture with a window has that line.
+    nothing = nothing_classified(s)
+    if nothing is not None and not (window and span is None):
+        problems.append("records: " + nothing)
     foreign = [(i, a) for i, a in s["connects"] if a in ours and i not in adapters]
     if foreign:
         problems.append("%d foreign connect(s) to our devices" % len(foreign))
@@ -502,6 +517,7 @@ def audit(
         "cover": cover,
         "window": window,
         "foreign": foreign,
+        "examined": nothing is None,
         "ours": sorted(ours),
         "adapters": sorted(adapters),
         "heard": sorted(heard),
@@ -534,7 +550,9 @@ def format_audit(a: dict) -> str:
         out.append("  our adapters    : NONE listed — every connect to our devices counts as foreign")
     else:
         out.append("  our adapters    : %s" % ", ".join(a["adapters"]))
-    out.append("  foreign connects: %d" % len(a["foreign"]))
+    out.append(
+        "  foreign connects: %s" % (len(a["foreign"]) if a["examined"] else "not examined, no record was classified")
+    )
     for initiator, advertiser in a["foreign"]:
         out.append("    %s -> %s  <-- NOT one of our adapters" % (initiator, advertiser))
     return "\n".join(out)
