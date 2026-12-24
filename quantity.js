@@ -163,7 +163,8 @@
      always < ~3; a ms value always > ~50), so a single threshold disambiguates.
        asSecondsRR(v) → seconds, dividing by 1000 iff v landed in the ms band.
        guardBaevsky(mode, mxdmn) → { modeS, mxdmnS, assumedMs, modeAssumedMs,
-                                     mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged }
+                                     mxdmnAssumedMs, flagged, modeFlagged, mxdmnFlagged,
+                                     refused, reason }
      `flagged` = the post-conversion value is outside a plausible RR range
      ([0.05, 3.0] s) → surface (never silently use), per the epistemic creed. */
   var RR_MS_THRESHOLD = 10; // a seconds RR-quantity is < ~3; ms is > ~50 — 10 is a safe split
@@ -209,13 +210,32 @@
     return { valueS: valueS, assumedMs: assumedMs, flagged: flagged };
   }
 
+  /* 2026-12-23-baevsky-range-in-seconds-is-read-as-milliseconds — MODE SETTLES THE MxDMn UNIT.
+     From DISP_MS_THRESHOLD up to below this limit, an MxDMn is a possible value in either unit: 1.2
+     is a max-min of 1.2 s or of 1.2 ms. The dispersion guard alone read it as milliseconds, so Mode
+     0.8 with MxDMn 0.7 (AMo50 40) gave an SI of 35,714 for 35.7, and MxDMn 1.2 gave 20,833 with no
+     flag. Mode is an RR magnitude, and its unit is never in doubt. A seconds Mode reads the MxDMn as
+     seconds, with the flag. A milliseconds Mode cannot settle it, because a known file form sends
+     Mode in ms and MxDMn in s (Kestrel #20346, Ibis #20342): the guard gives no MxDMn and a named
+     refusal. The limit 3 is Tern's (#20370 part 3). With no Mode the old reading stays; that case
+     is the row 2026-12-23-hrvdex-csi-reads-ms-as-s-with-no-mode. */
+  var BAEVSKY_MXDMN_UNSETTLED_BELOW = 3;
+  var BAEVSKY_MXDMN_UNSETTLED = 'mxdmn-unit-unsettled-by-ms-mode';
+
   function guardBaevsky(mode, mxdmn) {
     /* Mode IS an RR magnitude (the most-frequent RR interval) — the RR guard is right for it.
        MxDMn is a dispersion (max−min of RR) — the RR guard misread every real MxDMn < 10 ms as
        seconds (d_csi 1000× high, verdict inverted with NO flag; d_si 1000× low). Each operand gets
        the guard for the quantity it actually is. */
     var m = asSecondsRR(mode),
-      x = asSecondsDispersion(mxdmn);
+      x = asSecondsDispersion(mxdmn),
+      refused = null;
+    if (m.valueS != null && x.valueS != null && mxdmn >= DISP_MS_THRESHOLD && mxdmn < BAEVSKY_MXDMN_UNSETTLED_BELOW) {
+      if (m.assumedMs) {
+        x = { valueS: null, assumedMs: false, flagged: true };
+        refused = BAEVSKY_MXDMN_UNSETTLED;
+      } else x = { valueS: mxdmn, assumedMs: false, flagged: true };
+    }
     return {
       modeS: m.valueS,
       mxdmnS: x.valueS,
@@ -229,7 +249,12 @@
       flagged: m.flagged || x.flagged,
       modeFlagged: m.flagged,
       mxdmnFlagged: x.flagged,
-      reason: m.flagged || x.flagged ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled' : null
+      refused: refused,
+      reason: refused
+        ? 'Baevsky MxDMn between 0.5 and 3 with Mode in milliseconds — its unit is not settled, so no index'
+        : m.flagged || x.flagged
+          ? 'Baevsky Mode/MxDMn outside its plausible range after unit normalization — value surfaced, not silently scaled'
+          : null
     };
   }
 
