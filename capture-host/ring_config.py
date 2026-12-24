@@ -125,10 +125,7 @@ def judge_write(field: str, value: int, before: bytes, after: bytes) -> tuple[bo
     return False, f"changes outside the alarm bitfield bytes: {[(o, hex(a), hex(b)) for o, a, b in changed]}"
 
 
-def show(cfg: dict | None, raw: bytes | None):
-    if cfg is None or raw is None:
-        print("  (unparseable)")
-        return
+def show(cfg: dict, raw: bytes):
     for k, v in cfg.items():
         print(f"  {k:24s} {v}")
     print(f"  raw: {raw.hex()}")
@@ -144,7 +141,13 @@ async def run_get(address: str) -> int:
         if raw is None:
             print("  GET_CONFIG: NO REPLY")
             return 1
-        show(oxyii.parse_config(raw), raw)
+        cfg = oxyii.parse_config(raw)
+        if cfg is None:
+            # The bytes ARE the evidence of a short reply, and a run that read no config did not succeed.
+            print(f"  GET_CONFIG: {len(raw)} bytes, too short to decode")
+            print(f"  raw: {raw.hex()}")
+            return 1
+        show(cfg, raw)
         return 0
 
 

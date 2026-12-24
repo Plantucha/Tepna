@@ -248,9 +248,15 @@ def test_judge_unparseable_readback_is_a_failure():
     assert not ok and "unparseable" in detail
 
 
-def test_show_handles_an_unparseable_struct(capsys):
-    rc.show(None, None)
-    assert "(unparseable)" in capsys.readouterr().out
+def test_a_get_reply_too_short_to_decode_shows_its_bytes_and_exits_1(monkeypatch, capsys):
+    """It printed "(unparseable)", dropped the bytes and exited 0, so a run that read no config succeeded."""
+    ring = _Ring()
+    ring.cfg = bytearray(range(1, 20))
+    _install(monkeypatch, ring)
+    assert _run(rc.run_get("MAC")) == 1
+    assert capsys.readouterr().out == (
+        "  GET_CONFIG: 19 bytes, too short to decode\n  raw: 0102030405060708090a0b0c0d0e0f10111213\n"
+    )
 
 
 def test_ask_skips_a_decoy_frame(monkeypatch, capsys):
