@@ -60841,8 +60841,8 @@
       T.ok('…and says the input carries no second clock', !!(mine.timing && /no second clock/.test(mine.timing.reason)), mine.timing && mine.timing.reason);
 
       // 5 · THE LEDGER IS EMPTY, AND THE TABLE SAYS WHY.
-      T.eq('no sidecar row is drawn, because the box writes no EEG validity companion', JSON.stringify(sq.sidecars), '[]');
-      T.ok('…and the empty ledger names the census it was read against', !!(sq.sidecarsReason && /sidecar-census/.test(sq.sidecarsReason)), sq.sidecarsReason);
+      T.eq('no sidecar row is drawn, because this node reads no companion file', JSON.stringify(sq.sidecars), '[]');
+      T.ok('…and the empty ledger states the reason of an EDF night', !!(sq.sidecarsReason && /EDF file .* carry no companion file/.test(sq.sidecarsReason)), sq.sidecarsReason);
 
       // 6 · SOURCE MIRRORS — each leg reds when its site comes back.
       var src = (env.sources && env.sources['eegdex-dsp.js']) || '';
@@ -63967,7 +63967,7 @@
             },
             ingestMuseRaw: function (texts) {
               st.given = texts;
-              return { ok: true, id: texts.join('+'), channel: 'TP9', frames: { gapCount: 0, clockSeams: st.seams || [] } };
+              return { ok: true, id: texts.join('+'), channel: 'TP9', frames: Object.assign({ gapCount: 0, clockSeams: st.seams || [] }, st.loss) };
             },
             genOvernight: function () {
               return { ok: true, id: 'demo', channel: 'S' };
@@ -63996,6 +63996,7 @@
             synthNote: function () {
               return '';
             },
+            streamLossText: (env.EEGUI || {}).streamLossText,
             sqTable: function () {
               return '';
             }
@@ -64125,6 +64126,35 @@
       s.click('egDemo');
       s.end('n.edf');
       T.eq('a late read writes nothing over the demo', s.shown, 'demo');
+
+      /* X4 (Tern #24204): a model file that ends its read after the demo started joins the DEMO line. */
+      s = mk();
+      s.drop(file('n.edf'), net('m.json', 'MINE'));
+      s.end('n.edf');
+      s.click('egDemo');
+      T.ok('with no model the demo says so', /^Demo — .*No model reached this page/.test(s.line()), s.line());
+      s.end('m.json');
+      T.ok('a late model joins the demo line, not the line of the old night', /^Demo — .* · model file: m\.json/.test(s.line()) && !/n\.edf/.test(s.line()), s.line());
+      T.ok('…and the line no longer says that no model reached the page', !/No model reached/.test(s.line()), s.line());
+      s = mk();
+      s.drop(file('n.edf'), net('m.json', 'MINE'));
+      s.end('m.json');
+      s.end('n.edf');
+      T.ok('CONTROL · the night line names its model file', /model file: m\.json/.test(s.line()), s.line());
+      s.click('egDemo');
+      T.ok('the demo drops the model note of the night before it', /^Demo — /.test(s.line()) && !/m\.json/.test(s.line()), s.line());
+
+      /* X2: the line of a Muse night names each kind of loss with its cause. */
+      s = mk();
+      s.loss = { refusedRows: { 'bad-hex': 2, 'column-count': 3 }, unparsable: { 'length-mismatch': 4 } };
+      s.drop(file('a_RAW.txt', 'T1'));
+      s.end('a_RAW.txt');
+      T.ok('refused rows and unreadable packets are named with counts', / · 5 refused row\(s\) \(bad-hex 2, column-count 3\), 4 unreadable packet\(s\) \(length-mismatch 4\)/.test(s.line()), s.line());
+      s = mk();
+      s.loss = { gapCount: 2, lostRecords: 7, restarts: 1, refusedRows: {}, unparsable: {} };
+      s.drop(file('a_RAW.txt', 'T1'));
+      s.end('a_RAW.txt');
+      T.ok('CONTROL · a night with gaps only names the gaps only', / · 2 gap\(s\), 7 records absent, 1 reconnect\(s\)$/.test(s.line()), s.line());
 
       /* E3 */
       s = mk();
@@ -64994,6 +65024,79 @@
       s.api.clear();
       r.end('slow.csv');
       T.eq('after Clear all an older read shows nothing', s.shown + ' ' + s.chip, 'null null');
+    });
+
+    /* X1 to X3 (Tern #24204): the export of a frame-file night. */
+    group('EEGDex export — a rate needs two clocks, and a lost part of the stream is counted', 'eegdex · export · timing · muse-raw · sidecars', function (T) {
+      var D = env.EEGDSP;
+      if (!D || !env.MuseFrame || !env.DexExport) {
+        T.skip('env.EEGDSP, env.MuseFrame and env.DexExport available', 'not executed by this lane');
+        return;
+      }
+      function sum(axis, source) {
+        return { channel: 'TP9', channels: ['TP9'], source: source || 'muse-raw', hostAxis: axis };
+      }
+      function ax(o) {
+        return Object.assign({ ok: true, anchors: 900, ppm: 12.5, spanMs: 9000, independent: true, deviceDrawn: false, drawnReason: null, inertReason: null, reason: null }, o);
+      }
+      function read(o) {
+        var e = D.buildNodeExport(sum(ax(o)), { rich: true });
+        return { cell: e.signalQuality.channels.TP9.timing, block: e.recording.timing };
+      }
+      var good = read({});
+      T.eq('CONTROL · two independent clocks publish the rate', good.cell.value, 12.5);
+      T.eq('…with the anchors and the span beside it', [good.cell.anchors, good.cell.spanMs].join(), '900,9000');
+      T.eq('…and the block carries the same rate, span and source', [good.block.ppm, good.block.spanMs, good.block.timingSource].join(), [12.5, 9000, good.cell.timingSource].join());
+      T.ok('…and the source is stated', typeof good.cell.timingSource === 'string', String(good.cell.timingSource));
+      [
+        ['a host column that is the device time rounded', { independent: false, ppm: -0.8, inertReason: 'INERT' }, 'INERT'],
+        ['a drawn device column', { deviceDrawn: true, drawnReason: 'DRAWN' }, 'DRAWN'],
+        ['an axis with no verdict on independence', { independent: null }, 'the axis gives no verdict that the two columns are independent clocks'],
+        ['an axis with no verdict on the device column', { deviceDrawn: null }, 'the axis gives no verdict that the two columns are independent clocks'],
+        ['a refused axis', { ok: false, reason: 'too-few-anchors' }, 'too-few-anchors']
+      ].forEach(function (c) {
+        var r = read(c[1]);
+        T.eq('∅ ' + c[0] + ' publishes no rate, with its reason', JSON.stringify([r.cell.value, r.cell.reason]), JSON.stringify([null, c[2]]));
+        T.eq('…and the cell and the block name one timing source · ' + c[0], r.cell.timingSource, r.block.timingSource);
+      });
+
+      /* The real reader. The synthetic ticks are regular, so the axis is drawn. */
+      var text = buildMuseRawText({ records: 9000, gapAt: 4000, gapLen: 60, base0: 6634441000 });
+      var frame = D.ingestMuseRaw(text);
+      T.ok('the frame carries the span of its axis', frame.hostAxis.spanMs > 60000, String(frame.hostAxis.spanMs));
+      var night = D.compute(frame);
+      var e = D.buildNodeExport(night, { rich: true });
+      T.eq('regular ticks publish no rate in the cell or the block', JSON.stringify([e.signalQuality.channels[night.channel].timing.value, e.recording.timing.ppm]), '[null,null]');
+      T.eq('the export counts the loss', JSON.stringify([e.quality.truncated, e.quality.streamLoss]), JSON.stringify([true, { gapCount: 1, lostRecords: 60, refusedRows: {}, unparsable: {} }]));
+      var lines = text.split('\n');
+      lines.splice(700, 0, 'not a row');
+      var broken = D.compute(D.ingestMuseRaw(lines.join('\n')));
+      var tally = broken.streamLoss.refusedRows;
+      T.eq('a refused row reaches the export by its reason', JSON.stringify(D.buildNodeExport(broken, {}).quality.streamLoss.refusedRows), JSON.stringify(tally));
+      T.eq(
+        '…and one row was refused',
+        Object.keys(tally)
+          .map(function (k) {
+            return tally[k];
+          })
+          .join(),
+        '1'
+      );
+      var rv = D.loadOwnExport(JSON.parse(JSON.stringify(e)));
+      T.eq('the stored view keeps the counts', JSON.stringify(rv.ok && rv.view.streamLoss), JSON.stringify(e.quality.streamLoss));
+      var synth = D.compute(D.genSynthetic());
+      T.ok('CONTROL · another road has no such key', !('streamLoss' in D.buildNodeExport(synth, {}).quality) && !('streamLoss' in synth));
+      T.ok('the stored view names the loss', / · the stored night is truncated: 1 gap\(s\), 60 records absent/.test(env.EEGUI.reviewLossNote(rv.view)), env.EEGUI.reviewLossNote(rv.view));
+
+      /* X3 */
+      var sc = e.signalQuality.sidecarsReason,
+        pop = e.signalQuality.channels[night.channel].sidecarEffect;
+      T.eq('the ledger stays empty', JSON.stringify(e.signalQuality.sidecars), '[]');
+      [sc, pop && pop.population].forEach(function (s) {
+        T.ok('the text names both companions and says that the node reads neither', /_RAWRUNS\.txt/.test(s) && /_RAWSEAMS\.txt/.test(s) && /reads neither/.test(s) && !/writes no/.test(s), String(s));
+      });
+      var other = D.buildNodeExport(synth, { rich: true }).signalQuality.sidecarsReason;
+      T.ok('CONTROL · a road with no frame file names no companion file', !/_RAWRUNS/.test(other), other);
     });
 
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
