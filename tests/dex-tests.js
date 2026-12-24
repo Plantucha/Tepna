@@ -70234,7 +70234,7 @@
       T.ok('the Low Energy alert guards a null energy with Number.isFinite', /Number\.isFinite\(\s*r\._energy\s*\)\s*&&\s*r\._energy\s*<\s*30/.test(rnd));
       T.ok('no bare `r._energy < 30` test remains (null < 30 is true)', !/if\s*\(\s*r\._energy\s*<\s*30/.test(rnd));
       T.ok('the recovery-debt chart no longer replaces an absent value with 0', !/d_recovery_debt\s*\|\|\s*0/.test(rnd));
-      // Behaviour: run the colour helper itself. A real 0 is green; null, undefined and NaN take no colour.
+      // Behaviour: run the colour helper itself. A real 0 is neutral; null, undefined and NaN take no colour.
       var m = rnd.match(/function debtColor\(v, a\) \{[\s\S]*?\n\}/);
       T.ok('debtColor helper present', !!m);
       if (!m) return;
@@ -70248,7 +70248,7 @@
       T.ok('ANTI-VACUITY · the band table and the fill helper are visible', bandFrom > 0 && bandTo > bandFrom && !!fillFn);
       if (!(bandFrom > 0 && bandTo > bandFrom && fillFn)) return;
       var debtColor = new Function('rgba', rnd.slice(bandFrom, bandTo) + fillFn[0] + m[0] + '; return debtColor;')(rgba);
-      T.eq('a real debt of 0 is green', debtColor(0, 1), 'green:1');
+      T.eq('a real debt of 0 takes the neutral colour', debtColor(0, 1), 'blue:1');
       T.eq('a debt of 7 is red', debtColor(7, 1), 'red:1');
       T.eq('a null debt takes no colour', debtColor(null, 1), 'rgba(0,0,0,0)');
       T.eq('an undefined debt takes no colour', debtColor(undefined, 1), 'rgba(0,0,0,0)');
@@ -187080,6 +187080,13 @@
                   .join(' | ')
               : 'NO TABLE';
           };
+          /* A slow fall lowers the baseline too, so a low debt shows no recovery and takes no green (Tern #23407). */
+          T.eq(
+            'recovery debt 0, 2, 3, 6, 7: the chip, the tile and the table share one grade, and none is good',
+            H.run("[0, 2, 3, 6, 7].map((v) => [hrvChip('d_recovery_debt', v), hrvTone('d_recovery_debt', v), hrvPill('d_recovery_debt')(v)].join('/')).join(' ')"),
+            'neutral/neutral/ neutral/neutral/ warn/warn/yellow warn/warn/yellow bad/bad/red'
+          );
+          T.eq('…and its chart bars take the same bands', H.run("[2, 3, 7].map((v) => debtColor(v, 1) === rgba({ 2: 'blue', 3: 'yellow', 7: 'red' }[v], 1)).join(' ')"), 'true true true');
           var B = JSON.parse(H.run('JSON.stringify(HRV_BANDS)'));
           var mn = function (v) {
             return String(v).replace('-', '−');
