@@ -982,7 +982,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>Baevsky SI not computed</strong> — MxDMn lies between 0.5 and 3, and Mode arrived in milliseconds, so the unit of MxDMn is not settled (${r._siRefused}). The Stress Index, CSI and the MxDMn ratio stay empty.`
+      msg: `<strong>Baevsky SI not computed</strong> — MxDMn lies between 0.5 and 3, and Mode arrived in milliseconds, so the unit of MxDMn is not settled (${r._siRefused}). The Stress Index and the MxDMn ratio stay empty.`
     });
   else if (r.d_si_ms) {
     /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about

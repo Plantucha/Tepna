@@ -93086,11 +93086,12 @@
         return rows[rows.length - 1];
       };
       var ref = run(800, 0.7);
-      T.eq('HRVDex gives no SI, CSI or MxDMn ratio over the refusal', JSON.stringify([ref.d_si, ref.d_csi, ref.d_mxdmn_meanrr].map(Number.isFinite)), '[false,false,false]');
+      T.eq('HRVDex gives no SI and no MxDMn ratio over the refusal', JSON.stringify([ref.d_si, ref.d_mxdmn_meanrr].map(Number.isFinite)), '[false,false]');
+      T.eq('the CSI is SD2 over SD1 and reads no MxDMn, so the refusal keeps it', Math.round(ref.d_csi * 1000) / 1000, 2.437);
       T.eq('HRVDex names the refusal on the night', ref._siRefused, 'mxdmn-unit-unsettled-by-ms-mode');
       var sec = run(0.8, 0.7);
       T.eq('HRVDex reads the seconds pair: SI 35.7, flagged', JSON.stringify([Math.round(sec.d_si * 10) / 10, sec.d_si_flagged]), '[35.7,true]');
-      T.eq('HRVDex reads the seconds pair: CSI is MxDMn over Mean RR in seconds', Math.round(sec.d_csi * 1000) / 1000, Math.round((0.7 / 0.968) * 1000) / 1000);
+      T.eq('HRVDex reads the seconds pair: the ratio is MxDMn over Mean RR in seconds', Math.round(sec.d_mxdmn_meanrr * 1000) / 1000, Math.round((0.7 / 0.968) * 1000) / 1000);
       var ctl = run(800, 300);
       T.ok('CONTROL · a milliseconds pair writes no refusal field', !('_siRefused' in ctl) && Number.isFinite(ctl.d_si), String(ctl._siRefused));
       var rnd = (env.sources || {})['hrvdex-render.js'] || '';

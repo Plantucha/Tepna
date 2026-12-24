@@ -1224,14 +1224,14 @@
         r.d_si_flagged = false;
         r._baevskyS = null;
       }
-      // MxDMn/MeanRR is the SAME quantity as d_csi below, and like it MUST divide the guard-normalized
+      // MxDMn/MeanRR MUST divide the guard-normalized
       // (seconds) MxDMn by meanRR in seconds. Reading raw _mxdmn (SECONDS in a Welltory export) against raw
       // _meanRR (ms) made this ratio 1000× LOW — the un-guarded sibling of the very mixed-unit trap
-      // DexUnits.guardBaevsky exists for (DEEP-AUDIT-2026-07-11 §4). Same operands as d_csi; do not re-fork.
+      // DexUnits.guardBaevsky exists for (DEEP-AUDIT-2026-07-11 §4). Do not re-fork.
       // The raw fallback is for a realm with no guard only: a guard that refused the MxDMn unit leaves it absent.
       var _mxdmnS0 = r._baevskyS ? r._baevskyS.mxdmnS : r._mxdmn;
       // MeanRR routed through the SAME DexUnits.asSecondsRR detector the guard uses for Mode/MxDMn — so a
-      // vendor exporting MeanRR in SECONDS no longer mis-scales this ratio (and d_csi below) by ~10³× via
+      // vendor exporting MeanRR in SECONDS no longer mis-scales this ratio by ~10³× via
       // the old hard /1000. The adaptive detector leaves a real-ms MeanRR at ms→s (the mixed-convention
       // ingest path stays correct) and normalizes a real-seconds MeanRR — one detector, both operands
       // unit-safe. Falls back to the hard /1000 ONLY if quantity.js isn't loaded (DexUnits is canonical).
