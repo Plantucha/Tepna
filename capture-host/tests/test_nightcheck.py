@@ -477,7 +477,8 @@ def test_every_check_that_needs_an_unread_input_is_not_run_and_names_it():
 @pytest.mark.parametrize(
     "name, not_run",
     [
-        ("config", {0, 6, 8}),
+        ("config", {0, 1, 5, 6, 8}),
+        ("RADIOCLOCK sidecars", {0, 1}),
         ("system journal", {2, 7, 8}),
         ("watchdog log", {6}),
         ("an input no check reads", set()),
@@ -611,9 +612,11 @@ def test_check2_fails_when_one_device_reads_outside_the_band_and_the_other_insid
     both_halves(v)
 
 
-def test_check2_excludes_a_polar_device_whose_rows_were_too_few_to_judge():
+def test_check2_is_a_shortfall_for_a_polar_device_whose_rows_were_too_few_to_judge():
     v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight(4))])
-    assert v["status"] == "PASS" and v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert (v["status"], v["reason"]) == ("SHORTFALL", "no judgement for ['Sense']")
+    assert v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert (v["result"]["eligible"], v["result"]["unjudged"]) == (["H10", "Sense"], ["Sense"])
     both_halves(v)
 
 
@@ -746,22 +749,40 @@ def test_check6_reports_each_streams_size_and_last_write_with_its_name_scrubbed(
         nc.FileStat("/srv/tepna/captures/x/Polar_H10_ABCD1234_ECG.txt", "H10", 9_400_000, at(5, 44)),
         nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 1_200, at(5, 42)),
     ]
-    v, lines = nc.check_coverage_census(files, DEVICES)
-    assert v["status"] == "PASS"
-    assert v["result"] == {"files": 2, "devices": ["H10", "ring"], "empty_files": 0, "empty_devices": []}
+    v, lines = nc.check_coverage_census(files, [RING, H10])
+    assert v["status"] == "PASS" and v["reason"] is None
+    assert v["result"] == {
+        "files": 2,
+        "devices": ["H10", "ring"],
+        "missing_devices": [],
+        "empty_files": 0,
+        "empty_devices": [],
+    }
     assert v["population"] == {"checked": 2, "eligible": 2, "excluded": 0}
+    assert v["criterion"] == {
+        "name": "devices_with_a_stream_file",
+        "threshold": 2,
+        "unit": "devices",
+        "direction": "gte",
+    }
     assert lines[0] == "- H10 `Polar_H10_<serial>_ECG.txt`: 9,400,000 B, last write 11-02 05:44"
     both_halves(v)
 
 
-def test_check6_excludes_a_stream_file_of_0_bytes_and_names_it_in_the_result():
+def test_check6_is_a_shortfall_for_a_device_whose_only_stream_file_holds_0_bytes():
     files = [
         nc.FileStat("/srv/tepna/captures/x/Polar_H10_ABCD1234_ECG.txt", "H10", 9_400_000, at(5, 44)),
         nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 0, at(5, 42)),
     ]
-    v, lines = nc.check_coverage_census(files, DEVICES)
-    assert v["status"] == "PASS" and v["reason"] is None
-    assert v["result"] == {"files": 1, "devices": ["H10"], "empty_files": 1, "empty_devices": ["ring"]}
+    v, lines = nc.check_coverage_census(files, [RING, H10])
+    assert (v["status"], v["reason"]) == ("SHORTFALL", "no stream file with bytes for ['ring']")
+    assert v["result"] == {
+        "files": 1,
+        "devices": ["H10"],
+        "missing_devices": ["ring"],
+        "empty_files": 1,
+        "empty_devices": ["ring"],
+    }
     assert v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
     assert lines[1] == "- ring `ring_SPO2.dat`: 0 B, last write 11-02 05:42 (empty)"
     both_halves(v)
@@ -772,9 +793,15 @@ def test_check6_fails_when_every_stream_file_in_the_window_holds_0_bytes():
         nc.FileStat("/srv/tepna/captures/x/Polar_H10_ABCD1234_ECG.txt", "H10", 0, at(5, 44)),
         nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 0, at(5, 42)),
     ]
-    v, lines = nc.check_coverage_census(files, DEVICES)
+    v, lines = nc.check_coverage_census(files, [RING, H10])
     assert v["status"] == "FAIL" and v["reason"] == "all 2 stream file(s) in the window hold 0 bytes"
-    assert v["result"] == {"files": 0, "devices": [], "empty_files": 2, "empty_devices": ["H10", "ring"]}
+    assert v["result"] == {
+        "files": 0,
+        "devices": [],
+        "missing_devices": ["ring", "H10"],
+        "empty_files": 2,
+        "empty_devices": ["H10", "ring"],
+    }
     assert v["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
     assert lines[0] == "- H10 `Polar_H10_<serial>_ECG.txt`: 0 B, last write 11-02 05:44 (empty)"
     both_halves(v)
@@ -783,9 +810,9 @@ def test_check6_fails_when_every_stream_file_in_the_window_holds_0_bytes():
 def test_check6_counts_a_stream_file_of_exactly_1_byte_as_written():
     # The boundary: only 0 bytes is empty. A cut at `> 1` would call a 1-byte file empty.
     files = [nc.FileStat("/srv/tepna/captures/x/ring_SPO2.dat", "ring", 1, at(5, 42))]
-    v, lines = nc.check_coverage_census(files, DEVICES)
+    v, lines = nc.check_coverage_census(files, [RING])
     assert v["status"] == "PASS" and v["reason"] is None
-    assert v["result"] == {"files": 1, "devices": ["ring"], "empty_files": 0, "empty_devices": []}
+    assert v["result"]["files"] == 1 and v["result"]["missing_devices"] == []
     assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
     assert lines == ["- ring `ring_SPO2.dat`: 1 B, last write 11-02 05:42"]
     both_halves(v)
@@ -1176,7 +1203,8 @@ def test_check2_keeps_judging_the_other_devices_after_one_with_too_few_rows():
     v, lines = nc.check_radio_anchor_spread([sidecar("H10", IRREGULAR_DELTAS[:5]), sidecar("Sense", IRREGULAR_DELTAS)])
     both_halves(v)
     assert v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
-    assert list(v["result"]["devices"]) == ["Sense"] and v["status"] == "PASS"
+    assert list(v["result"]["devices"]) == ["Sense"] and v["status"] == "SHORTFALL"
+    assert v["reason"] == "no judgement for ['H10']"
     assert lines[0] == "- H10: 5 frame-change rows — below the 21 the median needs"
     assert lines[1].startswith("- Sense: n=40")
 
@@ -1396,7 +1424,7 @@ def test_every_criterion_is_the_one_the_brief_published():
         {"name": "offline_alert_within_10min_of_start", "threshold": 0, "unit": "starts", "direction": "lte"},
         {"name": "false_night_ended_after_mid_pull_idle_off", "threshold": 0, "unit": "alerts", "direction": "lte"},
         {"name": "abs_push_minus_log_time", "threshold": 2.0, "unit": "s", "direction": "lte"},
-        {"name": "stream_files_written", "threshold": 1, "unit": "files", "direction": "gte"},
+        {"name": "devices_with_a_stream_file", "threshold": 3, "unit": "devices", "direction": "gte"},
         {"name": "silent_restart_explained_by_daemon_state", "threshold": 0, "unit": "devices", "direction": "lte"},
         {"name": "update_restart_during_worn_hours_21_07", "threshold": 0, "unit": "restarts", "direction": "lte"},
         {"name": "h10_connect_timeouts_in_the_worst_hour", "threshold": 19, "unit": "per hour", "direction": "lte"},
@@ -1433,6 +1461,7 @@ def test_the_synthetic_night_is_the_published_fixture_the_adoption_gate_runs():
     assert i.files == [
         nc.FileStat("/<root>/captures/2026-11-01/ring_SPO2.txt", "ring", 1_200_000, at(5, 42)),
         nc.FileStat("/<root>/captures/2026-11-01/H10_ECG.txt", "H10", 9_400_000, at(5, 44)),
+        nc.FileStat("/<root>/captures/2026-11-01/Sense_PPG.txt", "Sense", 31_000_000, at(5, 45)),
     ]
     assert [(s.path, s.label, s.rows, s.first, s.last, len(s.deltas)) for s in i.sidecars] == [
         ("/<root>/captures/2026-11-01/H10_RADIOCLOCK.csv", "H10", 40, "18:10:00", "05:40:00", 40),
@@ -1861,3 +1890,295 @@ def test_run_gives_check9_the_daemon_starts_of_the_system_journal():
     v, lines = nc.run(early)[8]
     assert (v["gate"], v["status"], v["reason"]) == ("nightcheck-h10-connect-rate", "UNKNOWN", START_KNOWN_WHY)
     assert lines[-1] == START_KNOWN_LINE
+
+
+# ── read 25 (#23700) · N1 to N4 ─────────────────────────────────────────────────────────────────────
+
+SPARE = nc.Device("Sense", "Polar Sense EFGH5678", "AA:BB:CC:DD:EE:03", True)
+
+
+def _stream(label, name, size=1_000):
+    return nc.FileStat(f"/srv/tepna/captures/x/{name}", label, size, at(5, 42))
+
+
+def test_check6_is_a_shortfall_when_a_device_of_the_config_wrote_no_stream_file():
+    """N1. One file of the ring gave PASS for a night with no chest strap file."""
+    v, lines = nc.check_coverage_census([_stream("ring", "ring_SPO2.dat")], [RING, H10])
+    assert (v["status"], v["reason"]) == ("SHORTFALL", "no stream file with bytes for ['H10']")
+    assert v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert v["result"]["devices"] == ["ring"] and v["result"]["missing_devices"] == ["H10"]
+    assert v["criterion"]["threshold"] == 2
+    both_halves(v)
+
+
+def test_check6_names_each_missing_device_in_config_order():
+    v, _ = nc.check_coverage_census([_stream("H10", "H10_ECG.txt")], [RING, H10, SENSE])
+    assert v["reason"] == "no stream file with bytes for ['ring', 'Sense']"
+    assert v["population"] == {"checked": 1, "eligible": 3, "excluded": 2}
+
+
+def test_check6_does_not_ask_an_optional_device_for_a_stream_file():
+    files = [_stream("ring", "ring_SPO2.dat"), _stream("H10", "H10_ECG.txt")]
+    v, _ = nc.check_coverage_census(files, [RING, H10, SPARE])
+    assert v["status"] == "PASS" and v["population"] == {"checked": 2, "eligible": 2, "excluded": 0}
+    assert v["result"]["missing_devices"] == []
+    # The same night with the Sense required is a shortfall: the flag is the only difference.
+    assert nc.check_coverage_census(files, [RING, H10, SENSE])[0]["status"] == "SHORTFALL"
+    both_halves(v)
+
+
+def test_check6_still_lists_the_file_an_optional_device_wrote():
+    files = [_stream("ring", "ring_SPO2.dat"), _stream("Sense", "Sense_PPG.txt")]
+    v, lines = nc.check_coverage_census(files, [RING, SPARE])
+    assert v["status"] == "PASS" and v["result"]["devices"] == ["Sense", "ring"]
+    assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0} and len(lines) == 2
+
+
+@pytest.mark.parametrize("devices", [[], [SPARE]])
+def test_check6_is_not_applicable_when_the_config_names_no_device_that_must_record(devices):
+    v, _ = nc.check_coverage_census([_stream("Sense", "Sense_PPG.txt")], devices)
+    assert (v["status"], v["reason"]) == ("NOT_APPLICABLE", "the config names no device that must record")
+    assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+    both_halves(v)
+
+
+def test_check6_reads_all_files_empty_as_a_fail_before_it_names_a_missing_device():
+    """The files were read and hold no sample: that is measured, so it is not a shortfall."""
+    v, _ = nc.check_coverage_census([_stream("ring", "ring_SPO2.dat", 0)], [RING, H10])
+    assert v["status"] == "FAIL" and v["result"]["missing_devices"] == ["ring", "H10"]
+
+
+def test_the_config_marks_an_optional_device_and_each_other_device_must_record():
+    cfg = {
+        "devices": [
+            {"name": "Wellue O2Ring-S", "address": "aa:bb:cc:dd:ee:01"},
+            {"name": "Polar Sense EFGH5678", "address": "aa:bb:cc:dd:ee:03", "optional": True},
+            {"name": "Polar H10 ABCD1234", "address": "aa:bb:cc:dd:ee:02", "optional": False},
+            {"name": "Polar H10 ABCD1234", "address": "aa:bb:cc:dd:ee:02"},
+        ]
+    }
+    devices = nc.devices_from_config(cfg)
+    assert [d.optional for d in devices] == [False, True, False, False]
+    assert nc.expected_labels(devices) == ["ring", "H10"]  # config order, no repeat, no optional device
+    assert RING.optional is False
+
+
+def test_check2_is_a_shortfall_for_a_polar_device_of_the_config_with_no_sidecar():
+    """N2. The population was the devices WITH a sidecar, so a PASS over one of two said nothing of the other."""
+    v, lines = nc.check_radio_anchor_spread([sidecar("H10", tight())], DEVICES)
+    assert (v["status"], v["reason"]) == ("SHORTFALL", "no judgement for ['Sense']")
+    assert v["population"] == {"checked": 1, "eligible": 2, "excluded": 1}
+    assert v["result"]["eligible"] == ["H10", "Sense"] and v["result"]["unjudged"] == ["Sense"]
+    assert lines[-1] == "- Sense: no sidecar in the night folders — not judged"
+    both_halves(v)
+
+
+def test_check2_passes_when_each_polar_device_of_the_config_was_judged():
+    v, lines = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight())], DEVICES)
+    assert v["status"] == "PASS" and v["reason"] is None and v["result"]["unjudged"] == []
+    assert v["population"] == {"checked": 2, "eligible": 2, "excluded": 0} and len(lines) == 2
+    both_halves(v)
+
+
+def test_check2_fails_on_a_device_above_the_band_before_it_names_an_unjudged_device():
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", wide())], DEVICES)
+    assert v["status"] == "FAIL" and "radio band" in v["reason"]
+    assert v["result"]["unjudged"] == ["Sense"]
+    both_halves(v)
+
+
+def test_check2_is_not_run_when_the_config_names_a_polar_device_and_no_sidecar_exists():
+    v, lines = nc.check_radio_anchor_spread([], DEVICES)
+    assert (v["status"], v["reason"]) == ("NOT_RUN", "no Polar sidecar in the night folders")
+    assert v["population"] == {"checked": 0, "eligible": 2, "excluded": 2}
+    assert lines == [
+        "- H10: no sidecar in the night folders — not judged",
+        "- Sense: no sidecar in the night folders — not judged",
+    ]
+    both_halves(v)
+
+
+def test_check2_is_not_applicable_with_no_polar_device_and_no_polar_sidecar():
+    v, lines = nc.check_radio_anchor_spread([sidecar("ring", tight())], [RING])
+    assert v["status"] == "NOT_APPLICABLE"
+    assert v["reason"] == "no Polar device in the config and no Polar sidecar in the night folders"
+    assert v["population"] == {"checked": 0, "eligible": 0, "excluded": 0}
+    assert nc.check_radio_anchor_spread([], [])[1] == ["- no sidecar to judge"]
+    both_halves(v)
+
+
+def test_check2_counts_a_polar_sidecar_of_a_device_the_config_does_not_name():
+    """Config order first, then each other label in sorted order: no label counts twice."""
+    v, _ = nc.check_radio_anchor_spread([sidecar("Sense", tight()), sidecar("H10", tight())], [RING])
+    assert v["result"]["eligible"] == ["H10", "Sense"] and v["status"] == "PASS"
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight())], [SENSE, RING])
+    assert v["result"]["eligible"] == ["Sense", "H10"] and v["status"] == "SHORTFALL"
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight())], [H10])
+    assert v["result"]["eligible"] == ["H10"] and v["population"]["eligible"] == 1
+
+
+def test_run_hands_check2_the_devices_of_the_config():
+    sample = nc.sample_inputs()
+    v, _ = nc.run(sample._replace(sidecars=[s for s in sample.sidecars if s.label == "H10"]))[1]
+    assert (v["gate"], v["status"]) == ("nightcheck-radio-anchor-spread", "SHORTFALL")
+    assert v["reason"] == "no judgement for ['Sense']"
+
+
+def test_a_pull_is_closed_by_each_abandon_line_the_daemon_writes():
+    """N3. The usual abandon fires 30 s after the open, on a bound INSIDE the op. The check knew the
+    whole-op form only, so that pull closed nothing. The lines are built by the daemon's own function."""
+    import capture
+
+    for elapsed in (30.1, 300.0):
+        line = f"ring: stored-session pull {capture._abandon_reason(elapsed, 300)} — resuming live capture."
+        assert nc.pull_spans([(at(22, 0), nc.MARK_PULL_OPEN), (at(22, 5), line)]) == [(at(22, 0), at(22, 5))], line
+    assert "was abandoned after 30.1s" in capture._abandon_reason(30.1, 300)
+    assert "exceeded its 300s" in capture._abandon_reason(300.0, 300)
+
+
+def test_check4_judges_a_false_night_ended_inside_a_pull_that_was_abandoned_early():
+    import capture
+
+    line = f"ring: stored-session pull {capture._abandon_reason(30.1, 300)} — resuming live capture."
+    rows = [
+        (at(22, 12, 0), nc.MARK_PULL_OPEN),
+        (at(22, 12, 10), nc.MARK_IDLE_OFF),
+        (at(22, 12, 20), nc.MARK_NIGHT_ENDED),
+        (at(22, 12, 30), line),
+    ]
+    v, _ = nc.check_idle_off_mid_pull(rows, DEVICES)
+    assert v["status"] == "FAIL" and v["result"] == {"pulls": 1, "idle_off_inside": 1, "false_alerts": 1}
+    both_halves(v)
+
+
+def _box_with_a_bad_sidecar(tmp_path):
+    root = str(tmp_path / "srv")
+    folder = nc.night_folders(root, "2026-11-01")[0]
+    _touch(os.path.join(folder, "H10_ECG.txt"), "ecg", when=at(22, 0))
+    bad = _touch(os.path.join(folder, "H10_RADIOCLOCK.csv"), "", when=at(22, 0))
+    with open(bad, "wb") as fh:
+        fh.write(SIDECAR_HEADER.encode() + b"\n1;2;\xff\xfe\n")
+    stamp = at(22, 0).timestamp()
+    os.utime(bad, (stamp, stamp))
+    cfg = _touch(
+        str(tmp_path / "config.yaml"), "devices:\n  - name: Polar H10 ABCD1234\n    address: aa:bb:cc:dd:ee:02\n"
+    )
+    return root, cfg
+
+
+SIDECAR_UNREAD = "a RADIOCLOCK sidecar did not read (UnicodeDecodeError)"
+
+
+def test_collect_names_a_sidecar_that_is_not_utf8_unread_and_keeps_the_rest_of_the_night(tmp_path):
+    """N4. One bad byte in a sidecar gave exit 2 and no report for the whole night."""
+    root, cfg = _box_with_a_bad_sidecar(tmp_path)
+    got = nc.collect("2026-11-01", root=root, config=cfg, runner=FakeRun(ROW))
+    assert got.unread == (("RADIOCLOCK sidecars", SIDECAR_UNREAD),)
+    assert got.sidecars == [] and [f.label for f in got.files] == ["H10"]
+    status = {v["gate"]: (v["status"], v["reason"]) for v, _ in nc.run(got)}
+    why = f"the RADIOCLOCK sidecars did not read: {SIDECAR_UNREAD}"
+    assert status["nightcheck-radioclock-census"] == ("NOT_RUN", why)
+    assert status["nightcheck-radio-anchor-spread"] == ("NOT_RUN", why)
+    assert status["nightcheck-coverage-census"] == ("PASS", None)
+
+
+def test_main_writes_the_report_for_a_night_with_a_sidecar_that_is_not_utf8(tmp_path, monkeypatch, capsys):
+    root, cfg = _box_with_a_bad_sidecar(tmp_path)
+    monkeypatch.setattr(nc, "read_journal", lambda *a, **kw: [])
+    out = str(tmp_path / "out")
+    assert nc.main(["2026-11-01", "--root", root, "--config", cfg, "--out", out]) == 0
+    assert capsys.readouterr().err == ""
+    objs = json.load(open(os.path.join(out, "2026-11-01.verdicts.json"), encoding="utf-8"))
+    assert {o["gate"]: o["status"] for o in objs}["nightcheck-radioclock-census"] == "NOT_RUN"
+    assert SIDECAR_UNREAD in open(os.path.join(out, "2026-11-01.md"), encoding="utf-8").read()
+
+
+def test_a_sidecar_that_does_not_open_is_unread_and_names_the_error_type(tmp_path):
+    with pytest.raises(nc.Unread) as got:
+        nc.read_sidecars([str(tmp_path / "absent_RADIOCLOCK.csv")], DEVICES)
+    assert str(got.value) == "a RADIOCLOCK sidecar did not read (FileNotFoundError)"
+    assert got.value.__suppress_context__
+
+
+def test_main_does_not_call_a_reader_error_a_bad_night_date(monkeypatch, capsys):
+    """Only the date is judged as a date. Another `ValueError` of `collect` keeps its own name."""
+
+    def boom(*a, **kw):
+        raise ValueError("a reader broke")
+
+    monkeypatch.setattr(nc, "collect", boom)
+    with pytest.raises(ValueError, match="a reader broke"):
+        nc.main(["2026-11-01"])
+    assert "is not a night date" not in capsys.readouterr().err
+    assert nc.main(["2026-13-01"]) == 2
+    assert "'2026-13-01' is not a night date" in capsys.readouterr().err
+
+
+# ── Tern #23774 · an optional device with no sidecar is out of checks 1 and 2 ───────────────────────
+BACKUP = nc.Device("Sense", "Polar Sense EFGH5678", "AA:BB:CC:DD:EE:03", True)
+
+
+def test_judged_labels_leaves_out_an_optional_device_only_when_it_has_no_sidecar():
+    assert nc.judged_labels([RING, H10, BACKUP], [sidecar("H10", tight())]) == ["H10"]
+    assert nc.judged_labels([RING, H10, BACKUP], [sidecar("Sense", [], rows=0)]) == ["H10", "Sense"]
+    # a second entry for the label that is not optional keeps the device in
+    assert nc.judged_labels([H10, BACKUP, SENSE], []) == ["H10", "Sense"]
+    assert nc.judged_labels([RING, BACKUP], []) == []
+
+
+def test_check_1_gives_no_shortfall_for_an_optional_device_with_no_sidecar():
+    v, _ = nc.check_radioclock_census([sidecar("H10", tight())], [RING, H10, BACKUP])
+    assert (v["status"], v["reason"]) == ("PASS", None)
+    assert v["population"] == {"checked": 1, "eligible": 1, "excluded": 0}
+    assert v["criterion"]["threshold"] == 1
+
+
+def test_check_1_keeps_an_optional_device_whose_sidecar_exists_with_no_row():
+    v, _ = nc.check_radioclock_census([sidecar("H10", tight()), sidecar("Sense", [], rows=0)], [RING, H10, BACKUP])
+    assert v["status"] == "SHORTFALL"
+    assert v["reason"] == "no sidecar with rows for ['Sense']"
+    assert v["population"]["eligible"] == 2
+
+
+def test_check_1_names_the_optional_device_when_no_other_polar_device_is_in_the_config():
+    v, _ = nc.check_radioclock_census([], [RING, BACKUP])
+    assert v["status"] == "NOT_APPLICABLE"
+    assert v["reason"] == (
+        "each Polar device of the config is optional and has no sidecar, and only a Polar row carries a device clock"
+    )
+    v, _ = nc.check_radioclock_census([], [RING])
+    assert v["reason"] == "no Polar device in the config, and only a Polar row carries a device clock"
+
+
+def test_check_2_gives_no_shortfall_for_an_optional_device_with_no_sidecar():
+    v, lines = nc.check_radio_anchor_spread([sidecar("H10", tight())], [RING, H10, BACKUP])
+    assert (v["status"], v["reason"]) == ("PASS", None)
+    assert v["result"]["eligible"] == ["H10"]
+    assert v["result"]["unjudged"] == []
+    assert not [ln for ln in lines if "Sense" in ln]
+
+
+def test_check_2_keeps_an_optional_device_whose_sidecar_exists():
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight(3))], [RING, H10, BACKUP])
+    assert v["status"] == "SHORTFALL"
+    assert v["reason"] == "no judgement for ['Sense']"
+    assert v["result"]["eligible"] == ["H10", "Sense"]
+
+
+def test_check_2_names_the_optional_device_when_no_other_polar_device_is_in_the_config():
+    v, _ = nc.check_radio_anchor_spread([], [RING, BACKUP])
+    assert v["status"] == "NOT_APPLICABLE"
+    assert v["reason"] == (
+        "each Polar device of the config is optional and has no sidecar and no Polar sidecar in the night folders"
+    )
+    v, _ = nc.check_radio_anchor_spread([], [RING])
+    assert v["reason"] == "no Polar device in the config and no Polar sidecar in the night folders"
+
+
+def test_the_spread_result_counts_the_devices_it_judged():
+    """`judged` is the number of devices with a verdict of their own, beside the names in `unjudged`.
+    A consumer reads the key by name (CI mutation survivors 114 and 115 of PR 8814)."""
+    v, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight(3))], [RING, H10, BACKUP])
+    assert v["result"]["judged"] == 1 and v["result"]["unjudged"] == ["Sense"]
+    v2, _ = nc.check_radio_anchor_spread([sidecar("H10", tight()), sidecar("Sense", tight())], DEVICES)
+    assert v2["result"]["judged"] == 2 and v2["result"]["unjudged"] == []
