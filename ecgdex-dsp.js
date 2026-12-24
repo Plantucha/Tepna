@@ -3484,8 +3484,8 @@
      usual case, because the filter leaves no beat there and the line repeated the last value.
      `marks` holds arrays aligned with `nn` (the kept beats). `removed[k]` speaks for the stretch
      BEFORE beat k, so it is read at the next beat. `dropouts` holds `[from, to]` spans in seconds. `marks` is OPTIONAL and LAST:
-     without it `hrSeries` is as before. The band-pass keeps the held values, so `corrected`, `noTrust`
-     and `removed` move no event and no index. `dropouts` does: it replaces `spansGap` as the mask. */
+     without it `hrSeries` is as before. The band-pass keeps the held values, but a second
+     that the line refuses holds no event and leaves the denominator. `dropouts` replaces `spansGap` as the mask. */
   /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
       @param {{ corrected: ArrayLike<number>, noTrust: ArrayLike<number>,
       dropouts?: number[][], removed?: ArrayLike<number> } | null} [marks] */
@@ -3578,6 +3578,35 @@
     }
     let contamSec = 0;
     for (let s = 0; s < M; s++) contamSec += contam[s];
+    /** @param {ArrayLike<number> | undefined} mask @param {number} s */
+    const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
+    /* C6 — THE START HAS NO BEAT BEFORE IT. A second up to the first kept beat reads the interval of
+       that beat. Where the filter removed each beat before it, that value is not a measurement. */
+    /** @param {number} s */
+    const unledStart = (s) => !!(marks && marks.removed && marks.removed[0] && s <= tt[0]);
+    /** @param {number} s */
+    const untrusted = (s) => {
+      if (!marks) return false;
+      if (unledStart(s)) return true;
+      const a = Math.max(0, s - 2),
+        b = Math.min(M - 1, s + 2);
+      let replaced = 0;
+      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
+      if (replaced * 2 <= b - a + 1) return false;
+      for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
+      /* Ibis F1 (Tern #22613) — ONE BEAT IS NOT ENOUGH. With an early beat in each two to four, half A
+         is true almost all the time, and in mild noise the second detector misses single good beats.
+         One such beat then removed a correct second. */
+      let noTrust = 0;
+      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) noTrust++;
+      return noTrust * 2 > servedBy[b] - servedBy[a] + 1;
+    };
+    /* The seconds that the heart-rate line refuses. They carry no measured rate, so they hold no event
+       and they are not observed time (Tern #21973). Not a hole in `covered`: the widening around a
+       hole is 109 s, and one bad second would then remove almost two minutes. */
+    const refused = Uint8Array.from({ length: M }, (_, s) => (covered[s] && untrusted(s) ? 1 : 0));
+    let refusedSec = 0; // a second that the hole mask already takes is not taken again
+    for (let s = 0; s < M; s++) if (refused[s] && !contam[s]) refusedSec++;
     // smooth (5 s) for the display series
     const sm = new Float64Array(M);
     for (let s = 0; s < M; s++) {
@@ -3692,7 +3721,7 @@
         if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
         prev = len;
       }
-      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      for (let k = a; k < b; k++) if ((!kept[k].fast || b - a >= CVHR_TRAIN) && !refused[kept[k].s]) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
       a = b;
     }
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3). This divided by the
@@ -3711,7 +3740,7 @@
        hardest on the records where the exclusion is widest. `activeSec` is beat-covered time, and
        the seconds this widen adds to the holes are beat-covered seconds beside them, so the two are
        one population and the subtraction is sound. */
-    const excludedSec = Math.max(0, contamSec - (M - coveredSec));
+    const excludedSec = Math.max(0, contamSec - (M - coveredSec)) + refusedSec;
     const baseSec = activeSec > 0 ? activeSec : tEnd;
     const denomSec = Math.max(0, baseSec - excludedSec);
     /* A RECORD THE EXCLUSION SWALLOWS OWES A NAMED REFUSAL, NOT A LOW NUMBER. Measured over 350
@@ -3732,36 +3761,13 @@
        mix held and measured samples. Nulling those too would widen every gap by 4 s on the display;
        the boundary contamination is bounded and named instead. */
     const hrOut = new Array(M);
-    /** @param {ArrayLike<number> | undefined} mask @param {number} s */
-    const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
-    /* C6 — THE START HAS NO BEAT BEFORE IT. A second up to the first kept beat reads the interval of
-       that beat. Where the filter removed each beat before it, that value is not a measurement. */
-    /** @param {number} s */
-    const unledStart = (s) => !!(marks && marks.removed && marks.removed[0] && s <= tt[0]);
-    /** @param {number} s */
-    const untrusted = (s) => {
-      if (!marks) return false;
-      if (unledStart(s)) return true;
-      const a = Math.max(0, s - 2),
-        b = Math.min(M - 1, s + 2);
-      let replaced = 0;
-      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
-      if (replaced * 2 <= b - a + 1) return false;
-      for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
-      /* Ibis F1 (Tern #22613) — ONE BEAT IS NOT ENOUGH. With an early beat in each two to four, half A
-         is true almost all the time, and in mild noise the second detector misses single good beats.
-         One such beat then removed a correct second. */
-      let noTrust = 0;
-      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) noTrust++;
-      return noTrust * 2 > servedBy[b] - servedBy[a] + 1;
-    };
     /* Why each second is absent: spans for a reader of the series, counts for the two cards. A
        dropout keeps its own cause where both apply. */
     /** @type {{ from: number, to: number, reason: string }[]} */
     const hrAbsent = [];
     const hrAbsentSec = { dropout: 0, 'untrusted-beats': 0 };
     for (let s = 0; s < M; s++) {
-      const why = !covered[s] ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
+      const why = !covered[s] ? 'dropout' : refused[s] ? 'untrusted-beats' : null;
       hrOut[s] = why ? null : sm[s];
       if (!why) continue;
       hrAbsentSec[why]++;

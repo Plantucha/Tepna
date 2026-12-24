@@ -65952,10 +65952,22 @@
           rG.cvhr && Math.abs(rG.cvhr.denomSec - rB.cvhr.denomSec) < 0.02 * rB.cvhr.denomSec && rG.cvhr.denomSec < spanG - HOUR,
           'denom base ' + rB.cvhr.denomSec + ' gap ' + (rG.cvhr && rG.cvhr.denomSec) + ' span ' + spanG
         );
+        /* The base refuses seconds of its own (Tern #21973), and some of them are in the mirror window.
+           They left its denominator already, so the fold does not take them again. The leg adds them. */
+        var foldAt = ((rG.cvhr && rG.cvhr.hrAbsent) || []).filter(function (q) {
+          return q.reason === 'dropout';
+        })[0];
+        var already = foldAt
+          ? rB.cvhr.hrSeries.slice(foldAt.from - 72, foldAt.from).filter(function (v) {
+              return v === null;
+            }).length
+          : -1;
+        var foldCost = rB.cvhr.denomSec - rG.cvhr.denomSec + already;
+        T.ok('analyze · ANTI-VACUITY · the base refuses a part of the mirror window', already > 0 && already < 72, already + ' s');
         T.ok(
           'analyze · …and the whole difference IS the fold edge’s MIRROR window — about 110 s, never the 5400 s the fold added',
-          rG.cvhr && Math.abs(rG.cvhr.denomSec - rB.cvhr.denomSec) <= 112 && Math.abs(rG.cvhr.denomSec - rB.cvhr.denomSec) > 100,
-          'difference ' + (rG.cvhr && +(rB.cvhr.denomSec - rG.cvhr.denomSec).toFixed(2)) + ' s'
+          foldCost > 100 && foldCost <= 112,
+          'difference ' + foldCost.toFixed(2) + ' s, with ' + already + ' s that the base refused'
         );
         T.ok(
           'analyze · the index therefore moves by < 5 % across the fold (it fell by a third before F3)',
@@ -189562,10 +189574,12 @@
         var G = function () {
           return Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
         };
-        var n = DUR * FS,
+        var LEN = o.dur || DUR,
+          n = LEN * FS,
           x = new Float64Array(n),
           beats = [];
-        for (var t = 0.5; t < DUR - 1; t += Math.max(0.33, (60 / (o.hz || 70)) * (1 + (o.sd || 0.02) * G()))) if (!(o.gap && t >= o.gap[0] && t < o.gap[1])) beats.push({ t: t, early: false });
+        for (var t = 0.5; t < LEN - 1; t += Math.max(0.33, (60 / ((o.hz || 70) + (o.cycle ? 10 * Math.sin((2 * Math.PI * t) / o.cycle) : 0))) * (1 + (o.sd || 0.02) * G())))
+          if (!(o.gap && t >= o.gap[0] && t < o.gap[1])) beats.push({ t: t, early: false });
         for (var e = 5; o.every && e < beats.length; e += o.every) {
           beats[e].t -= 0.3;
           beats[e].early = true;
@@ -189594,7 +189608,7 @@
         // the signal is flat in a dropout
         for (var k = 0; k < n; k++)
           y[k] = o.gap && k >= o.gap[0] * FS && k < o.gap[1] * FS ? 0 : Math.round(x[k] + (o.noise && k >= o.noise[0] * FS && k < o.noise[1] * FS ? o.noiseSd || 500 : 12) * G());
-        return D.analyze({ int16: y, fs: FS, t0Ms: T0, source: 'synthetic', durSec: DUR, n: n }).cvhr;
+        return D.analyze({ int16: y, fs: FS, t0Ms: T0, source: 'synthetic', durSec: LEN, n: n }).cvhr;
       };
       var absentIn = function (c, from, to) {
         return nulls({ hrSeries: c.hrSeries.slice(from, to) });
@@ -189636,7 +189650,51 @@
       };
       var quiet = denom(night({ gap: [320, 350] }));
       T.ok('ANTI-VACUITY · the dropout alone takes more than its own 30 s from the denominator', quiet > 0 && quiet < denom(clean) - 60, quiet + ' vs ' + denom(clean));
-      T.eq('noise, then a dropout: the denominator is that of the same signal with no noise', denom(night({ noise: [200, 260], gap: [320, 350] })), quiet);
+      // the noise leaves the denominator too, one time: not where the mask of the dropout holds the second
+      var twice = night({ noise: [200, 260], gap: [320, 350] });
+      var hole = (twice.hrAbsent || []).filter(function (q) {
+        return q.reason === 'dropout';
+      })[0] || { from: 0, to: 0 };
+      var outside = absentIn(twice, 0, hole.from - 72) + absentIn(twice, hole.to + 38, DUR);
+      T.ok(
+        'ANTI-VACUITY · a part of the noise is in the mask of the dropout, and a part is not',
+        outside > 0 && outside < twice.hrAbsentSec['untrusted-beats'],
+        outside + ' of ' + twice.hrAbsentSec['untrusted-beats']
+      );
+      T.eq('noise, then a dropout: each second leaves the denominator one time', denom(twice), quiet - outside);
+      /* The hours of the index (Tern #21973): 30 min with a cycle of 50 s, so the true index is 72. */
+      var cyclic = night({ dur: 1800, cycle: 50 });
+      var part = night({ dur: 1800, cycle: 50, noise: [600, 1140] });
+      var off = part.hrAbsentSec['untrusted-beats'];
+      T.ok('CONTROL · the cyclic signal with no noise has an index near 72', Math.abs(cyclic.index - 72) < 3, String(cyclic.index));
+      T.ok('noise in 30 % of it: the index stays near 72', part.index !== null && Math.abs(part.index - 72) < 6, part.index + ' with ' + part.events.length + ' events in ' + denom(part) + ' s');
+      T.eq('…the refused seconds left the denominator', denom(cyclic) - denom(part), off);
+      T.eq(
+        '…and no event sits in a refused second',
+        part.events.filter(function (v) {
+          return part.hrSeries[v.sec] === null;
+        }).length,
+        0
+      );
+      // the rule alone: beats a second apart with a swing of 10 bpm, and one trough refused
+      var swing = function (bad) {
+        var nn = [],
+          tt = [],
+          m = { corrected: [], noTrust: [], removed: [], dropouts: [] };
+        for (var i = 0; i < 900; i++) {
+          nn.push(60000 / (70 + 10 * Math.sin((2 * Math.PI * i) / 50)));
+          tt.push(i + 0.5);
+          m.corrected.push(bad !== undefined && Math.abs(i - bad) <= 3 ? 1 : 0);
+          m.noTrust.push(m.corrected[i]);
+          m.removed.push(0);
+        }
+        return D.detectCVHR(nn, tt, undefined, undefined, m);
+      };
+      var whole = swing();
+      var cut = whole.events[Math.floor(whole.events.length / 2)];
+      var less = swing(cut ? cut.sec : 0);
+      T.eq('one refused trough takes its own event and no other', whole.events.length - less.events.length, 1);
+      T.eq('…and only its own seconds', whole.denomSec - less.denomSec, less.hrAbsentSec['untrusted-beats']);
       var spanned = D.detectCVHR(
         Array(200).fill(1000),
         Array.from({ length: 200 }, function (_, i) {
