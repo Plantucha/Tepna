@@ -1556,6 +1556,20 @@ def test_start_reply_factor_is_NONE_and_never_one_when_the_device_states_no_usab
     assert pmd.start_reply_factor(reply) is None
 
 
+def test_stated_factor_text_keeps_an_unread_frame_apart_from_a_factor_the_device_omits():
+    whole = _start_reply(b"")
+    assert whole[4:5] == b"\x00", "the control: this reply is whole"
+    split = whole[:4] + b"\x01"
+    assert pmd.stated_factor_text(whole) == "no factor"
+    assert pmd.stated_factor_text(whole[:4]) == "no factor", "a reply that ends at the status has no such byte"
+    assert (
+        pmd.stated_factor_text(split) == "no factor in its first reply frame, and more frames follow that nothing reads"
+    )
+    stated = "0.0085695 per LSB, which is not applied"
+    assert pmd.stated_factor_text(_start_reply(_FACTOR)) == stated
+    assert pmd.stated_factor_text(split + _FACTOR) == stated, "a factor in the first frame is read all the same"
+
+
 # ── one tokenizer: the menu parser and the START-reply reader agree on every width ───────────────────
 
 _HDR = bytes([0xF0, 0x01, 0x05, 0x00, 0x00])
