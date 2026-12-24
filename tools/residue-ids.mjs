@@ -61,6 +61,7 @@ import { isCliEntry } from './argv-guard.mjs';
    reader borrows that judgement rather than keeping a second copy, so the two tools can never
    disagree about what `moved` means. */
 import { citations, identifiers, idsForCite, judge, suffixCandidates, toLines, trySpellings } from './residue-cite-drift.mjs';
+import { mergeBaseOf, runIn, toolWithImports, withMadeUpHistory } from './merge-base.mjs';
 
 /* `verdict.js` is CommonJS and sits at the repo root; this is the idiom `tools/mutate.mjs` uses. */
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -1841,16 +1842,17 @@ function main() {
 
   let baseText;
   let tipText;
-  let mergeBase = base;
+  let mergeBase = null;
   try {
     git(['rev-parse', '--verify', base]);
     // Removals/edits are judged against the MERGE BASE (what this branch started from); a branch
     // that is merely BEHIND has removed nothing. Collisions are judged against the tip.
-    try {
-      mergeBase = git(['merge-base', 'HEAD', base]).trim() || base;
-    } catch {
-      mergeBase = base;
-    }
+    mergeBase = mergeBaseOf(process.cwd(), base);
+    // At the tip instead, each row that main added reads as "removed from the ledger" (board #21456).
+    if (mergeBase === null)
+      refuse(`HEAD and \`${base}\` have no merge base, so it is not known which rows this branch removed.`, [
+        'Fetch the full history (`git fetch --unshallow origin`) or pass --base <ref> with a commit in common.'
+      ]);
     baseText = readAt(mergeBase);
     tipText = readAt(base);
   } catch {
@@ -1955,6 +1957,10 @@ function main() {
 const IS_CLI = isCliEntry(import.meta.url);
 
 if (IS_CLI && process.argv.includes('--selftest')) {
+  /* THE SCRATCH REPOSITORIES BELOW ANSWER FOR THEMSELVES. A git hook exports `GIT_DIR`, and `git init` then
+     writes to THAT repository: from a linked worktree it sets `core.bare = true` in the shared config, and
+     each checkout stops (board #21989). So no `GIT_*` variable of the caller stays in this run. */
+  for (const k of Object.keys(process.env)) if (k.startsWith('GIT_')) delete process.env[k];
   let ran = 0; // incremented by the assertion helper itself — a count is computed, never typed
   const assert = (c, m) => {
     ran++;
@@ -2647,7 +2653,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const here = path.dirname(fileURLToPath(import.meta.url));
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
         copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const K = '2026-10-20-a-scratch-row';
@@ -2733,7 +2739,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const here = path.dirname(fileURLToPath(import.meta.url));
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
         copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
@@ -2795,7 +2801,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     try {
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
         copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
@@ -2837,6 +2843,29 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
+  }
+
+  /* BLACK BOX: WHICH COMMIT A REMOVAL IS READ AT. Main added a row after the branch point. The branch did
+     not remove it, and with no merge base the run cannot know that, so it refuses (board #21456). */
+  {
+    const line = (id) => `| ${id} | 2026-01-03 | \`src\` | a made-up defect | ev | OPEN |\n`;
+    const [KEPT, LANDED] = ['2026-01-03-a', '2026-01-03-b'].map(line);
+    const point = { ...toolWithImports('residue-ids.mjs'), 'briefs/RESIDUE.md': KEPT };
+    const judged = (dir, ref) => runIn(dir, 'tools/residue-ids.mjs', '--base', ref);
+    withMadeUpHistory({ point, main: { 'briefs/RESIDUE.md': KEPT + LANDED }, branch: { 'x.txt': 'x\n' } }, (dir, { tip, unrelated }) => {
+      const behind = judged(dir, tip);
+      assert(behind.code === 0, `BLACK BOX: a row that main added is not a removal by an older branch (exit ${behind.code}: ${behind.err})`);
+      const lone = judged(dir, unrelated);
+      assert(lone.code === 2 && lone.err.includes('no merge base'), `BLACK BOX: no merge base exits 2 and says so (exit ${lone.code}: ${lone.err})`);
+      assert(!(lone.out + lone.err).includes('removed from the ledger'), 'BLACK BOX: no merge base accuses the branch of no removal');
+    });
+    withMadeUpHistory({ point: { ...point, 'briefs/RESIDUE.md': KEPT + LANDED }, main: { 'y.txt': 'y\n' }, branch: { 'briefs/RESIDUE.md': KEPT } }, (dir, { tip }) => {
+      const cut = judged(dir, tip);
+      assert(
+        cut.code === 1 && cut.err.includes('2026-01-03-b') && cut.err.includes('removed from the ledger'),
+        `BLACK BOX: a row that the branch removed is still named (exit ${cut.code}: ${cut.err})`
+      );
+    });
   }
 
   // Phrased so `selftest-all.mjs` can PARSE the count: a tool that silently drops from 8
