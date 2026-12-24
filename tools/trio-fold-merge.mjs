@@ -56,6 +56,24 @@ export function keptOverlapHours(sessionsKept, legs) {
   return ivSpan(legs.reduce((acc, l) => ivIntersect(acc, l), kept)) / 3600e3;
 }
 
+/** ∅ THE REFUSAL OF A MERGED ECG RECORD THAT HOLDS A HOLE WITH NO FINITE LENGTH (residue
+ *  2026-12-23-no-reader-refuses-over-an-unmeasured-ecg-hole). The samples from each hole to the end of its
+ *  fragment stand early by a time that nobody measured. That is a discontinuity, and by the owner's ruling
+ *  of 2026-09-17 a discontinuity refuses. The DSP has no window reason for this stretch, so a window over it
+ *  gives a number at the wrong time. Until a window reason exists, the reader refuses the ECG leg of the
+ *  night, and this text names the reason.
+ *  A record with no `unmeasuredGaps` field is the one fragment of a night with a length for each hole
+ *  (`oneFragment`), so it gives no refusal. No parser writes such a hole today.
+ *  @returns {string|null} the reason, `ecg-unmeasured-hole: …`, or null when each hole has a length */
+export function unmeasuredHoleRefusal(rec) {
+  const um = rec && rec.unmeasuredGaps;
+  if (!Array.isArray(um) || !um.length) return null;
+  /* Two holes in one fragment shift the same tail, so the span is the union of the stretches. */
+  const span = ivSpan(mergeIv(um.map((g) => [g.idx, g.endIdx])));
+  const len = rec.fs > 0 ? `${(span / rec.fs / 60).toFixed(1)} min` : `${span} samples`;
+  return `ecg-unmeasured-hole: ${um.length} hole(s) with no measured length; ${len} of ECG after them stand early by an unknown time, and no window can refuse that stretch`;
+}
+
 /** What the export says about the sessions `mergeEcg` left out, for `recording.timing`; `null` when none was. */
 export function sessionsLeftOutBlock(rec) {
   const out = rec && rec.sessionsLeftOut;
