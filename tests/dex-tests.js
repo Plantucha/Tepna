@@ -65473,7 +65473,8 @@
            argument", which is what F3 actually asserts. A guard that tests spelling fails on every
            correct change that passes near it. */
         T.ok('analyze() calls detectCVHR with nnRes.activeSec — the same seconds durSec is built from', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec\s*[,)]/.test(src));
-        T.ok('…and hands it nnRes.spansGap, the mask epochEngine already takes', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec,\s*nnRes\.spansGap\s*[,)]/.test(src));
+        // `nnRes.spansGap` has the index of ALL beats and `nn` holds the kept ones, so the mask is in seconds (Tern #21786)
+        T.ok('…and hands it the dropouts in seconds, not a mask with the index of all beats', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec,\s*null,\s*\{[^}]*\bdropouts:\s*dropoutSpans\b/.test(src));
         T.ok('the export attaches apnea.cvhrHours from cvhr.denomSec, only when the index was computed', /out\.apnea\.cvhrIndex\s*!=\s*null[^\n]*denomSec\s*>\s*0[^\n]*cvhrHours\s*=/.test(src));
       } else T.skip('ecgdex-dsp.js source in env.sources', 'not available in this runner');
       /* End-to-end through analyze() on the real synthetic. NOTE the geometry: a `rec.gaps` entry is
@@ -188645,6 +188646,30 @@
       T.eq('a flat start of 30 s is absent as a dropout', absentIn(flat, 0, 30) + ' · ' + JSON.stringify(flat.hrAbsent && flat.hrAbsent[0]), '30 · {"from":0,"to":30,"reason":"dropout"}');
       var mixed = night({ noise: [200, 260], gap: [262, 290] });
       T.ok('noise beside a dropout: the count has both causes', !!mixed.hrAbsentSec && mixed.hrAbsentSec.dropout >= 20 && mixed.hrAbsentSec['untrusted-beats'] >= 55, causes(mixed));
+      /* The event mask (Tern #21786, finding 2). The filter removes the noise beats, so a mask with the
+         index of all beats points at a wrong place after them. */
+      var denom = function (c) {
+        return Math.round(c.denomSec);
+      };
+      var quiet = denom(night({ gap: [320, 350] }));
+      T.ok('ANTI-VACUITY · the dropout alone takes more than its own 30 s from the denominator', quiet > 0 && quiet < denom(clean) - 60, quiet + ' vs ' + denom(clean));
+      T.eq('noise, then a dropout: the denominator is that of the same signal with no noise', denom(night({ noise: [200, 260], gap: [320, 350] })), quiet);
+      var spanned = D.detectCVHR(
+        Array(200).fill(1000),
+        Array.from({ length: 200 }, function (_, i) {
+          return i + 0.5;
+        }),
+        undefined,
+        Array.from({ length: 200 }, function (_, i) {
+          return i === 40 ? 1 : 0;
+        }),
+        { corrected: [], noTrust: [], dropouts: [[150.5, 160.5]] }
+      );
+      T.eq(
+        'a span in seconds replaces the mask by index',
+        JSON.stringify(spanned.hrAbsent) + ' · ' + spanned.coveredSec + ' of ' + spanned.M,
+        '[{"from":151,"to":160,"reason":"dropout"}] · ' + (spanned.M - 10) + ' of ' + spanned.M
+      );
     });
 
     group('ECGDex synthetic — a PVC drops its P wave at the template centre (API sweep F046)', 'ecgdex-dsp · synthetic · morphology', function (T) {
