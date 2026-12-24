@@ -76,7 +76,7 @@ import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry } from './argv-guard.mjs';
-import { covisleepNames, hypFrom, personOfCovisleep, psgFrom, readCovisleepRecording, splitCovisleep } from './vrtet-reader.mjs';
+import { covisleepNames, groupOfRow, hypFrom, personOfCovisleep, psgFrom, readCovisleepRecording, splitCovisleep } from './vrtet-reader.mjs';
 import { labelsFor, madeUpNight, makeRealm, scoreQ1, scoreQ2, stageKappa, tableOf, verdictObject, verdictSample, voteNight, wakeShare } from './vrtet-score.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -290,6 +290,22 @@ export function personOfOther(name) {
 /* A Jupyter folder holds second copies of six hypnograms (Kestrel #22553). The pair step leaves
    out each file under such a folder and counts it. */
 const IGNORED_DIR = /(^|\/)\.ipynb_checkpoints\//;
+/* The two questions over the rows of one part. The bootstrap draws GROUPS (Kestrel #22591): the
+   group of a row comes from its `id`, the base name of the recording. `T1_<n>` and `T2_<n>` are one
+   group. Until 2026-12-24 the run gave the row itself to `personOfCovisleep`, which reads a name:
+   each row gave no person, all rows fell into one group, and each interval was absent. */
+export function scorePart(rows) {
+  return {
+    q1: scoreQ1(
+      rows.map((r) => r.q1),
+      { personOf: groupOfRow }
+    ),
+    q2: scoreQ2(
+      rows.map((r) => r.q2),
+      { personOf: groupOfRow }
+    )
+  };
+}
 export function pairByName(allNames) {
   const ignored = allNames.filter((n) => IGNORED_DIR.test(String(n)));
   const names = allNames.filter((n) => !IGNORED_DIR.test(String(n)));
@@ -522,6 +538,7 @@ export async function run(
   }
   log(`part ${part}: ${inPart.size} recordings, ${pairs.length} pairs, ${refusedPairs.length} refused before any open`);
   log(`  ignored ${pairing.ignored} files under .ipynb_checkpoints`);
+  log(`  groups ${(part === 'tune' ? split.tuningGroups : split.testGroups).length} (S<n>, and T1_<n> with T2_<n>)`);
   log(`  sha256 pre-statement ${preSha}`);
   log(`  sha256 note-1 ${noteSha}`);
   if (note2Sha) log(`  sha256 note-2 ${note2Sha}`);
@@ -583,14 +600,7 @@ export async function run(
     rows.push(s);
     keep(s);
   }
-  const q1 = scoreQ1(
-    rows.map((r) => r.q1),
-    { personOf: personOfCovisleep }
-  );
-  const q2 = scoreQ2(
-    rows.map((r) => r.q2),
-    { personOf: personOfCovisleep }
-  );
+  const { q1, q2 } = scorePart(rows);
   log(`question 1 (${part}): ${q1.result}${part === 'tune' ? ' — the tuning part enters no gate' : ''}`);
   log(`question 2 (${part}): ${q2.result}, ${q2.n} of ${q2.eligible} recordings`);
   let verdict = null;
@@ -654,6 +664,16 @@ export async function selftest() {
     const realSplit = splitCovisleep(realPair.psg);
     ok('split · the real forms give 19 and 74', !realSplit.refused && realSplit.tuning.length === 19 && realSplit.test.length === 74, realSplit.refused || '');
     const withCopy = pairByName([...realPsg, ...realPsg.map(hypOf), 'cleaned_csv/S2_Hypnogramme-checkpoint.csv']);
+    /* the bootstrap draws groups: four made-up rows in three groups, one of them a T pair */
+    const tab = (a, b, c, d) => ({ a, b, c, d, abstained: 0, abstainedWake: 0, abstainedSleep: 0, noReference: 0, noVote: 0 });
+    const madeRows = [
+      ['S1_PSG.edf', tab(30, 5, 4, 60)],
+      ['S2_PSG.edf', tab(20, 10, 8, 70)],
+      ['T1_3_PSG.edf', tab(25, 6, 9, 50)],
+      ['T2_3_PSG.edf', tab(15, 12, 3, 80)]
+    ].map(([id, table]) => ({ q1: { id, refused: null, table, cause: null }, q2: { id, refused: 'made-up' } }));
+    const partRes = scorePart(madeRows);
+    ok('score · the interval of question 1 draws 3 groups and is present', partRes.q1.lo != null && partRes.q1.hi != null, JSON.stringify({ lo: partRes.q1.lo, hi: partRes.q1.hi }));
     ok('pair · a second copy outside the Jupyter folder still refuses its recording', /2 files/.test(withCopy.refused.find((r) => r.psg === 'edfs/S2_PSG.edf')?.reason || ''));
 
     /* GO */

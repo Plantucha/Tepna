@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { mulberry32 } from './af-screen-rhythm-study.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { EPOCH_SEC, LABEL_SEC, SPLIT_COUNT, cutToSpan, kappa2, labelSpan, labelsFor, madeUpNight, makeRealm, referenceEpochs, splitByName, tableOf, voteNight } from './vrtet-score.mjs';
+import { EPOCH_SEC, LABEL_SEC, SPLIT_COUNT, SPLIT_STEP, cutToSpan, kappa2, labelSpan, labelsFor, madeUpNight, makeRealm, referenceEpochs, tableOf, voteNight } from './vrtet-score.mjs';
 
 /* The shipped EDF reader, in a realm with no `process`: under `--selftest` a plain require also runs
    the selftest of `cpapdex-edf.js`, which reads the same flag. */
@@ -70,16 +70,26 @@ export const SETS = Object.freeze({
   })
 });
 
-/* The person of a COVISLEEP recording, from its code in the file name. The archive has three forms
+/* The code of a COVISLEEP recording, from its file name. The archive has three forms
    (Kestrel #22553): `S<n>` (long COVID, `edfs/S2_PSG.edf`), `T1_<n>` and `T2_<n>`
-   (`edfs/T1_5_PSG.edf`). The code of `metadata_EN.csv` has one row for each of the 93 codes, and
-   the public page gives one night for each person. Thus each code is one person here. The number is
-   read as a number, so `S02` and `S2` are one person and the split refuses them. */
+   (`edfs/T1_5_PSG.edf`). The code pairs a recording with its hypnogram. The number is read as a
+   number, so `S02` and `S2` are one code and the split refuses them. */
 const COVI_NAME = /^(S|T[12]_)0*(\d+)_PSG\.edf$/i;
 export function personOfCovisleep(name) {
   const m = COVI_NAME.exec(basename(String(name)));
   return m ? `${m[1].toUpperCase()}${m[2]}` : null;
 }
+/* The GROUP of a COVISLEEP recording (Kestrel #22591). Each `S<n>` is one group, and `T1_<n>` with
+   `T2_<n>` is one group `T<n>`. The public text does not say if the two `T` nights of one number
+   are one person, so the split and the bootstrap keep them together. The rule is safe for both
+   answers. 31 + 31 = 62 groups. */
+export const COVI_GROUPS = 62;
+export function groupOfCovisleep(name) {
+  const code = personOfCovisleep(name);
+  return code == null ? null : code.replace(/^T[12]_/, 'T');
+}
+/* The group of a scored row of the run: the row holds the base name in `id`. */
+export const groupOfRow = (row) => groupOfCovisleep(row && row.id);
 /* The 93 names of the archive in their real forms, for the self-tests: 31 of each form. */
 export function covisleepNames(dir = 'edfs/') {
   const out = [];
@@ -92,17 +102,31 @@ export function personOfDualSleep(name) {
   return m ? `P${m[1]}` : null;
 }
 
-/* The split of COVISLEEP: each name must give a person, then the rule of the tool. */
-export function splitCovisleep(names) {
-  const bad = names.filter((n) => personOfCovisleep(n) == null);
-  if (bad.length)
-    return {
-      refused: `${bad.length} names give no person: ${bad
-        .slice(0, 3)
-        .map((n) => basename(String(n)))
-        .join(', ')}`
-    };
-  return splitByName(names, SETS.covisleep.count, personOfCovisleep);
+/* THE SPLIT OF COVISLEEP BY GROUP (Kestrel #22591; note-1r). This rule replaces the rule by name of
+   the stamped pre-statement. Each name must give a code, and no two names may give one code. The
+   tool needs 93 recordings in 62 groups. It sorts the 62 group keys as byte strings and numbers
+   them from 0. A group with a number that divides by 5 goes to the tuning part with all its
+   recordings. The other groups go to the test part. */
+const byteSort = (arr) => arr.slice().sort((x, y) => Buffer.compare(Buffer.from(x), Buffer.from(y)));
+export function splitCovisleep(names, step = SPLIT_STEP) {
+  const base = names.map((n) => basename(String(n)));
+  const bad = base.filter((n) => personOfCovisleep(n) == null);
+  if (bad.length) return { refused: `${bad.length} names give no person: ${bad.slice(0, 3).join(', ')}` };
+  if (new Set(base).size !== base.length) return { refused: 'two recordings have one base name' };
+  if (new Set(base.map(personOfCovisleep)).size !== base.length) return { refused: 'two recordings have one person code' };
+  if (base.length !== SETS.covisleep.count) return { refused: `the count of recordings is ${base.length}, not ${SETS.covisleep.count}` };
+  const byGroup = new Map();
+  for (const n of base) {
+    const g = groupOfCovisleep(n);
+    if (!byGroup.has(g)) byGroup.set(g, []);
+    byGroup.get(g).push(n);
+  }
+  if (byGroup.size !== COVI_GROUPS) return { refused: `the count of groups is ${byGroup.size}, not ${COVI_GROUPS}` };
+  const keys = byteSort([...byGroup.keys()]);
+  const tuningGroups = keys.filter((_, i) => i % step === 0);
+  const testGroups = keys.filter((_, i) => i % step !== 0);
+  const take = (gs) => byteSort(gs.flatMap((g) => byGroup.get(g)));
+  return { refused: null, tuning: take(tuningGroups), test: take(testGroups), tuningGroups, testGroups };
 }
 
 /* ── the EDF of a recording ─────────────────────────────────────────────────────────────────── */
@@ -456,12 +480,31 @@ export function selftest() {
   ok('a name with no S or T gives no person', personOfCovisleep('X2_PSG.edf') === null);
   const names = covisleepNames();
   ok('the real forms give 93 persons', names.length === 93 && new Set(names.map(personOfCovisleep)).size === 93 && !names.some((n) => personOfCovisleep(n) == null));
+  ok('T1_5 and T2_5 are the group T5, S2 is the group S2', groupOfCovisleep('T1_5_PSG.edf') === 'T5' && groupOfCovisleep('edfs/T2_5_PSG.edf') === 'T5' && groupOfCovisleep('S2_PSG.edf') === 'S2');
+  ok('a row of the run gives its group from its id', groupOfRow({ id: 'T2_10_PSG.edf' }) === 'T10' && groupOfRow({}) === null);
+  ok('the real forms give 62 groups', new Set(names.map(groupOfCovisleep)).size === COVI_GROUPS);
   const sp = splitCovisleep(names);
-  ok('93 names split into 19 and 74', sp.refused === null && sp.tuning.length === 19 && sp.test.length === 74, sp.refused || '');
+  ok(
+    '62 groups split into 13 and 49, with 19 and 74 recordings',
+    sp.refused === null && sp.tuningGroups.length === 13 && sp.testGroups.length === 49 && sp.tuning.length === 19 && sp.test.length === 74,
+    sp.refused || ''
+  );
+  const tuneSet = new Set(sp.tuning || []);
+  ok(
+    'no T number has a night in each part',
+    Array.from({ length: 31 }, (_, i) => i + 1).every((k) => tuneSet.has(`T1_${k}_PSG.edf`) === tuneSet.has(`T2_${k}_PSG.edf`)),
+    (sp.tuning || []).join(' ')
+  );
+  ok('the tuning groups are the sorted keys 0, 5, 10 and on', (sp.tuningGroups || []).join(' ') === 'S1 S14 S19 S23 S28 S4 S9 T13 T18 T22 T27 T31 T8', (sp.tuningGroups || []).join(' '));
+  ok(
+    'refusal: 93 recordings in 63 groups',
+    /63, not 62/.test(splitCovisleep([...names.filter((n) => !/T2_31_/.test(n)), 'edfs/T2_32_PSG.edf']).refused || ''),
+    splitCovisleep([...names.filter((n) => !/T2_31_/.test(n)), 'edfs/T2_32_PSG.edf']).refused
+  );
   ok('refusal: a count that is not 93', /92, not 93/.test(splitCovisleep(names.slice(1)).refused || ''));
   ok(
-    'refusal: one person has two recordings (S02 and S2)',
-    /one person/.test(splitCovisleep([...names.slice(1), 'edfs/S02_PSG.edf']).refused || ''),
+    'refusal: one person code has two recordings (S02 and S2)',
+    /one person code/.test(splitCovisleep([...names.slice(1), 'edfs/S02_PSG.edf']).refused || ''),
     splitCovisleep([...names.slice(1), 'edfs/S02_PSG.edf']).refused
   );
   ok('refusal: a name that gives no person', /give no person/.test(splitCovisleep([...names.slice(1), 'edfs/notes.edf']).refused || ''));
