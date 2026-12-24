@@ -61,12 +61,6 @@
         "why": "presence-test"
       },
       {
-        "file": "capture-host/ble_sniff.py",
-        "match": "advertisers.get(want, 0)",
-        "ordinal": 0,
-        "why": "tally"
-      },
-      {
         "file": "capture-host/blestats.py",
         "match": "store.get(key, 0)",
         "ordinal": 0,
