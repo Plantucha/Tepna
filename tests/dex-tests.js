@@ -90399,6 +90399,89 @@
       T.ok('the SDNN z alert prints its count', /personal rolling baseline\$\{hrvCountNote\(r\.d_sdnn7_n, 'day', 7\)\}/.test(rnd));
     });
 
+    /* Row 2026-12-23-hrvdex-three-columns-hold-one-number. A correlation between two columns that share
+       an input is arithmetic. The page says which ones do; these legs hold the sentences to the code. */
+    group('HRVDex · the correlation surfaces name the metrics that share an input (HQ-2)', 'hrvdex-dsp · hrvdex-render · HRVDex.src.html', function (T) {
+      var H = env.HRVDex;
+      var html = (env.srcHtml || {})['HRVDex.src.html'] || '',
+        src = (env.sources || {})['hrvdex-render.js'] || '';
+      if (!H || typeof H.derive !== 'function' || typeof H.getHooks !== 'function' || !html || !src) {
+        T.ok('HRVDex, its page and its render source are reachable', false, 'this group examined nothing');
+        return;
+      }
+      var list = (src.match(/const HEATMAP_METRICS = \[([^\]]*)\]/) || ['', ''])[1];
+      var keys = (list.match(/'[^']+'/g) || []).map(function (k) {
+        return k.slice(1, -1);
+      });
+      T.ok('the heatmap list is readable', keys.length > 5, list);
+      var ratio = keys.filter(function (k) {
+        return k === 'd_csi' || k === 'd_sd1_sd2' || k === 'd_dfa_proxy';
+      });
+      T.eq('the heatmap holds one of the three SD1/SD2 columns', ratio.join(), 'd_csi');
+
+      function one(extra) {
+        var r = { _tMs: Date.UTC(2026, 5, 1, 7), _hr: 60, _rmssd: 40, _sdnn: 50, _meanRR: 1000, _stress: 30, _energy: 60, _sns: 40, _psns: 50 };
+        for (var k in extra || {}) r[k] = extra[k];
+        var saved = H.getHooks(); // the VO₂max estimate is absent until the profile has an entered age
+        try {
+          H.setHooks({
+            getProfile: function () {
+              return { age: 49, ageKnown: true, hrmax_manual: 0, hrrest_manual: 0, elev: 0 };
+            }
+          });
+          H.derive([r]);
+        } finally {
+          H.setHooks(saved);
+        }
+        return r;
+      }
+      var base = one();
+      T.approx('CSI is the inverse of SD1/SD2', base.d_csi * base.d_sd1_sd2, 1, 1e-12);
+      T.approx('…and the DFA proxy is 1 − 0.5 / CSI', base.d_dfa_proxy, 1 - 0.5 / base.d_csi, 1e-12);
+      T.approx('SD1 is rMSSD / √2', base.d_sd1, 40 / Math.SQRT2, 1e-12);
+      T.approx('ln(rMSSD) is the logarithm of rMSSD', base.d_lnrmssd, Math.log(40), 1e-12);
+      T.approx('CVI is a function of CAI alone', base.d_cvi, Math.log10(16 * base.d_cai * base.d_cai), 1e-12);
+
+      /* Which heatmap inputs move which computed heatmap column. The note names these pairs. */
+      var moved = function (field, val, key) {
+        var x = {};
+        x[field] = val;
+        var a = one(x)[key];
+        return Number.isFinite(a) && Number.isFinite(base[key]) && Math.abs(a - base[key]) > 1e-9;
+      };
+      [
+        ['d_cvi', ['_rmssd', '_sdnn']],
+        ['d_csi', ['_rmssd', '_sdnn']],
+        ['d_ans_load', ['_stress', '_energy']],
+        ['d_vo2_hrv', ['_rmssd', '_hr']]
+      ].forEach(function (c) {
+        var got = [
+          ['_rmssd', 30],
+          ['_sdnn', 70],
+          ['_hr', 50],
+          ['_stress', 45],
+          ['_energy', 80]
+        ]
+          .filter(function (f) {
+            return moved(f[0], f[1], c[0]);
+          })
+          .map(function (f) {
+            return f[0];
+          });
+        T.eq(c[0] + ' moves with these heatmap inputs and no other', got.sort().join(), c[1].slice().sort().join());
+      });
+
+      var text = function (id) {
+        return ((html.match(new RegExp('id="' + id + '">([\\s\\S]*?)</(?:span|p)>')) || ['', ''])[1] || '').replace(/<[^>]+>/g, '');
+      };
+      var shared = text('corrSharedInputs');
+      T.ok('the matrix names CVI and CSI with rMSSD and SDNN', /CVI and CSI from rMSSD and SDNN/.test(shared), shared || 'absent');
+      T.ok('…ANS Load with Stress and Energy', /ANS Load from Stress and Energy/.test(shared), shared || 'absent');
+      T.ok('…and VO₂max with Resting HR and rMSSD', /VO₂max \(HRV-adj\) from Resting HR and rMSSD/.test(shared), shared || 'absent');
+      var same = text('corrSameNumber');
+      T.ok('the explorer names the metrics that are one number', /rMSSD, ln\(rMSSD\) and SD1/.test(same) && /CVI and CAI/.test(same), same || 'absent');
+    });
+
     /* Tern #20309, B1 — over 2 to 4 earlier days the SD is so uncertain that a stable day falls below
        −1.5 too often. Below 5 days the z keeps its value and its count, and it has no grade. Each leg
        lifts the shipped expression of one place and runs it at 4 and at 5 days, with z at −2. */
