@@ -145,14 +145,14 @@ def test_refuses_too_few_points():
 
 def test_refuses_when_every_point_shares_one_t():
     r = co.estimate([(0.0, float(i)) for i in range(200)])
-    assert r["ok"] is False and r["reason"] == "no-span"
+    assert r == {"ok": False, "reason": "no-span", "n": 200}
 
 
 def test_refuses_an_implausible_skew():
     """Past 5% these two columns are not the two clocks we think they are — a misparse, a unit
     mismatch, a shifted column. Correcting by that much fabricates a timebase (Clock Contract §7)."""
     r = co.estimate([(t / 10.0, t * 1000.0) for t in range(200)])
-    assert r["ok"] is False and r["reason"] == "implausible-skew"
+    assert r["ok"] is False and r["reason"] == "implausible-skew" and r["n"] == 200
     assert abs(r["slope_ppm"]) > co.MAX_PPM
 
 

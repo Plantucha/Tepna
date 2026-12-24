@@ -110,19 +110,18 @@ async def hold(who: str, connect):
         _holder = None
         raise
 
-    closed = False
+    unclosed = [disconnect]  # empty after the first call, so there is nothing left to close or release
 
     # `wraps` also carries `link_down`, the drop probe that rides on this function. `cpap_stream._launch`
     # reads it there, and a bare wrapper gave the live stream no probe, so no tail after a drop was counted.
     @functools.wraps(disconnect)
     async def _disconnect():
         global _holder
-        nonlocal closed
-        if closed:
+        if not unclosed:
             return
-        closed = True
+        close = unclosed.pop()
         try:
-            await disconnect()
+            await close()
         finally:
             _holder = None
 
