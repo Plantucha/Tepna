@@ -1300,16 +1300,20 @@
          UNITS: CSI is a ratio, so it has none. CVI is a log of a product, so a file in seconds would read
          6 lower. rMSSD and SDNN each go through the dispersion guard, and a row whose two operands arrive
          in different units has no ellipse, so both columns are absent. An absent or zero axis gives an
-         absent index. The guard verdict travels beside each value. */
+         absent index. The guard verdict travels beside each value.
+         THE MEAN RR OF THE ROW IS THE WITNESS. Two dispersions under 0.5 read as seconds, but a mean RR
+         in ms contradicts that: 0.3 ms and 0.3 s are both possible, and the two CVI are 6 apart. So such
+         a row has no CVI, and the flag says so. The CSI is the same in each unit, so it stays. */
       const _dispQ = (v) => (typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsDispersion ? DexUnits.asSecondsDispersion(v) : { valueS: v / 1000, assumedMs: true, flagged: false });
       const _rmsQ = _dispQ(r._rmssd);
       const _sdnQ = _dispQ(r._sdnn);
       const _ellipse = r.d_sd1 > 0 && r.d_sd2 > 0 && !!_rmsQ && !!_sdnQ && _rmsQ.assumedMs === _sdnQ.assumedMs;
       const _toMs = _ellipse && !_rmsQ.assumedMs ? 1000 : 1;
-      r.d_cvi = _ellipse ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
+      const _unitDoubt = _ellipse && !_rmsQ.assumedMs && !!_mrrQ && _mrrQ.assumedMs;
+      r.d_cvi = _ellipse && !_unitDoubt ? Math.log10(16 * r.d_sd1 * _toMs * (r.d_sd2 * _toMs)) : NaN;
       r.d_csi = _ellipse ? r.d_sd2 / r.d_sd1 : NaN;
       // One verdict for the pair: the CVI and the CSI read the same two operands.
-      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged));
+      r.d_cvi_flagged = !!((_rmsQ && _rmsQ.flagged) || (_sdnQ && _sdnQ.flagged) || _unitDoubt);
 
       // ── Autonomic Balance Score ──
       r.d_abs = _all(r._sns, r._psns) && r._sns + r._psns > 0 ? (r._psns - r._sns) / (r._psns + r._sns) : NaN;

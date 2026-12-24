@@ -93304,6 +93304,20 @@
         near(normal.d_cvi, 0.5 * Math.log10(256 * 840.5 * (2 * 54 * 54 - 840.5)), 1e-9),
         'd_cvi = ' + normal.d_cvi
       );
+
+      // Two dispersions under 0.5 are in seconds only if the mean RR does not say ms.
+      var doubt = mk({ _rmssd: 0.3, _sdnn: 0.4, _meanRR: 880 });
+      T.ok('🔴 both dispersions under 0.5 beside a mean RR in ms give no CVI', Number.isNaN(doubt.d_cvi), 'd_cvi = ' + doubt.d_cvi);
+      T.eq('…and the flag says that the unit is not settled', doubt.d_cvi_flagged, true);
+      T.ok('…and the CSI stays, because a ratio has no unit', near(doubt.d_csi, Math.sqrt((2 * 0.16 - 0.045) / 0.045), 1e-9), 'd_csi = ' + doubt.d_csi);
+      var inMs = mk({ _rmssd: 41, _sdnn: 54, _meanRR: 880 });
+      var secs = mk({ _rmssd: 0.041, _sdnn: 0.054, _meanRR: 0.88 });
+      T.ok('CONTROL · a row in seconds reads the CVI of the same row in ms', near(secs.d_cvi, inMs.d_cvi, 1e-9), secs.d_cvi + ' / ' + inMs.d_cvi);
+      T.eq('CONTROL · …with no flag', secs.d_cvi_flagged, false);
+      var alone = mk({ _rmssd: 0.041, _sdnn: 0.054, _meanRR: null });
+      T.ok('CONTROL · with no mean RR nothing contradicts the seconds, so the CVI stays', near(alone.d_cvi, inMs.d_cvi, 1e-9), 'd_cvi = ' + alone.d_cvi);
+      var low = mk({ _rmssd: 0.6, _sdnn: 0.7, _meanRR: 880 });
+      T.ok('CONTROL · both at 0.5 or more read as ms, as before', near(low.d_cvi, 0.5 * Math.log10(256 * 0.18 * (0.98 - 0.18)), 1e-9), 'd_cvi = ' + low.d_cvi);
     });
 
     /* ── THE BRANCHES A UNIFORM FIXTURE CANNOT REACH ────────────────────────────────────────────
@@ -185196,6 +185210,10 @@
           var cviAlert = 'CVI and CSI surfaced, not trusted';
           T.ok('T1 · a flagged row WITH a finite d_cvi raises the CVI and CSI alert', alertsFor({ d_cvi: 5.6, d_csi: 24, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) >= 0);
           T.ok('T1 · a flagged row with no d_cvi raises none', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) < 0);
+          var noCvi = 'No CVI for this row';
+          T.ok('🔴 a flagged row with a CSI and no CVI says why the CVI is absent', alertsFor({ d_cvi: NaN, d_csi: 2.4, d_cvi_flagged: true, _date: d0 }).indexOf(noCvi) >= 0);
+          T.ok('CONTROL · a row with neither index does not claim a unit doubt', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(noCvi) < 0);
+          T.ok('CONTROL · a flagged row with both indices does not claim one', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: true, _date: d0 }).indexOf(noCvi) < 0);
           T.ok('CONTROL · an unflagged finite d_cvi raises none', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: false, _date: d0 }).indexOf(cviAlert) < 0);
           /* The Recovery Index alerts read the line of the DSP, not the size of the index. */
           var ariLow = 'below your usual day-to-day spread',
