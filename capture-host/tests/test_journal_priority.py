@@ -18,6 +18,7 @@
 
 import io
 import logging
+import sys
 
 import journal_logging as jl
 from _srcscan import module_source
@@ -158,3 +159,32 @@ def test_capture_installs_logging_through_the_shared_module():
 
 def test_the_shared_module_holds_exactly_one_basicconfig():
     assert module_source("journal_logging.py").count("logging.basicConfig(") == 1
+
+
+# ── a record of more than one line ──────────────────────────────────────────────────────────────
+def _record(msg, level=logging.ERROR, exc_info=None):
+    return logging.LogRecord("tepna-capture", level, __file__, 1, msg, None, exc_info)
+
+
+def test_every_line_of_a_traceback_carries_the_priority_of_its_record():
+    """journald parses the prefix of each line alone. With a prefix on the first line only, the message was
+    filed at priority 3 and its traceback at 6, so `journalctl -p err` hid the cause."""
+    try:
+        raise ValueError("made-up fault")
+    except ValueError:
+        rec = _record("the poll failed", exc_info=sys.exc_info())
+    lines = jl.PriorityFormatter(jl.LOG_FORMAT).format(rec).split("\n")
+    assert len(lines) >= 4 and lines[1] == "<3>Traceback (most recent call last):", lines
+    assert lines[-1] == "<3>ValueError: made-up fault", lines
+    assert all(ln.startswith("<3>") for ln in lines), lines
+
+
+def test_a_record_of_one_line_is_byte_equal_to_the_prefix_and_the_plain_text():
+    plain = logging.Formatter("%(levelname)s %(message)s")
+    fmt = jl.PriorityFormatter("%(levelname)s %(message)s")
+    # A carriage return and a Unicode line separator do not end a line for journald.
+    for msg in ("one line", "", "a\rb", "a\u2028b"):
+        rec = _record(msg, logging.WARNING)
+        assert fmt.format(rec) == "<4>" + plain.format(rec)
+    rec = _record("a\nb", logging.WARNING)
+    assert fmt.format(rec) == "<4>WARNING a\n<4>b"
