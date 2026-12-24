@@ -1619,11 +1619,13 @@ def _five(caps, last_utc_s, east_min, **kw):
 
 
 def _controlled(caps, east_min=-240):
-    """A date in September with two agreeing start rows and files between them: a control that holds."""
+    """A date in September with two agreeing start rows and files between them: a control that holds.
+
+    The second row is more than one hour after the files, so it speaks against an offset one hour away."""
     base = _fl("2026-09-20T12:00:00")
     _start(caps, base, east_min)
     _five(caps, base + HOUR, east_min)
-    _start(caps, base + 2 * HOUR, east_min)
+    _start(caps, base + 3 * HOUR, east_min)
 
 
 def _answer(caps, day="2026-10-14", start=T0, end=T1):
@@ -1663,13 +1665,18 @@ def test_start_offsets_reads_its_columns_by_NAME():
     assert C.start_offsets("pid;utc_offset_sec\n2026-10-14T20:00:00.000;0\n") == []
 
 
+def _vote(root, day, name):
+    times = C.file_times(str(root), day, name)
+    return times and C.file_voter(day, name, times)
+
+
 @pytest.mark.parametrize("east", [-240, 540])
 @pytest.mark.parametrize(
     "lag,votes", [(0.0, True), (5.25, True), (60.0, True), (60.5, False), (-0.5, False), (-0.0001, True), (900.0, True)]
 )
 def test_only_a_file_closed_within_a_minute_of_its_last_row_votes(tmp_path, east, lag, votes):
     day, name = _file(tmp_path, T0, east, lag=lag)
-    got = C.file_voter(str(tmp_path), day, name)
+    got = _vote(tmp_path, day, name)
     assert (got is not None) is votes
     if votes:
         # A lag of one whole quarter hour cannot be told from a zone: that is what the control is for.
@@ -1685,11 +1692,11 @@ def test_only_a_file_closed_within_a_minute_of_its_last_row_votes(tmp_path, east
 
 def test_a_sidecar_an_unparsed_name_and_a_file_with_no_stamp_cast_no_vote(tmp_path):
     day, name = _file(tmp_path, T0, -240, tag="CLOCK")
-    assert C.file_voter(str(tmp_path), day, name) is None
+    assert _vote(tmp_path, day, name) is None
     (tmp_path / day / "notes").write_text("x")
     (tmp_path / day / "Polar_H10_Y_ECG.txt").write_text("Phone timestamp;ecg\n")
-    assert C.file_voter(str(tmp_path), day, "notes") is None
-    assert C.file_voter(str(tmp_path), day, "Polar_H10_Y_ECG.txt") is None
+    assert _vote(tmp_path, day, "notes") is None
+    assert _vote(tmp_path, day, "Polar_H10_Y_ECG.txt") is None
 
 
 @pytest.mark.parametrize("east", [-240, 540])
@@ -1807,6 +1814,35 @@ def test_ONE_date_that_differs_turns_the_vote_off(tmp_path):
     assert arms.answer("2026-10-14", T0, T1) is None
 
 
+@pytest.mark.parametrize("hours", [2, 7, 8, 9, 12, 24, 72])
+def test_a_date_that_a_copy_moved_by_ANY_whole_hours_turns_the_vote_off(tmp_path, hours):
+    """From 8 h on at UTC-4 the difference is an offset that no zone has. It counts as a date that differs."""
+    _three_dates(tmp_path, recorded=True, lag=5.0)
+    base = _fl("2026-09-25T12:00:00")
+    _start(tmp_path, base, -240)
+    _five(tmp_path, base + HOUR, -240, lag=hours * HOUR)
+    _start(tmp_path, base + 9 * HOUR, -240)
+    arms = C.OffsetArms(str(tmp_path))
+    assert arms.control == (1, 1)
+    assert arms.answer("2026-10-14", T0, T1) is None
+
+
+@pytest.mark.parametrize(
+    "easts,want",
+    [
+        ([-240], None),
+        ([-240, -240], -240),
+        ([-240, -300], None),
+        ([-240, -240, -300], -240),
+        ([-240, -240, -300, -300], None),
+        ([-1680, -1680], -1680),
+        ([-240, -1680, -3120], None),  # files with random new times agree on nothing
+    ],
+)
+def test_a_date_speaks_with_more_than_half_of_its_files(easts, want):
+    assert C._majority(easts) == want
+
+
 def test_a_date_with_a_zone_change_or_with_one_start_row_is_no_control(tmp_path):
     base = _fl("2026-09-20T12:00:00")
     _five(tmp_path, base - HOUR, -240)  # before the first row
@@ -1814,6 +1850,72 @@ def test_a_date_with_a_zone_change_or_with_one_start_row_is_no_control(tmp_path)
     _five(tmp_path, base + HOUR, -300)  # between two offsets
     _start(tmp_path, base + 9 * HOUR, -300)
     _five(tmp_path, base + 10 * HOUR, -300)  # after the last row
+    assert C.OffsetArms(str(tmp_path)).control == (0, 0)
+
+
+def _changed(caps):
+    """Start rows at UTC-4, a change to UTC-5, and the first start row after it at `at`."""
+    at = _fl("2026-11-01T10:50:00")
+    for t, m in ((at - 24 * HOUR, -240), (at - 10 * HOUR, -240), (at, -300), (at + 10 * HOUR, -300)):
+        _start(caps, t, m)
+    return at
+
+
+@pytest.mark.parametrize("opened,closed", [(8 * HOUR, 420.0), (1800.0, 420.0)])
+def test_a_file_that_ended_just_before_a_change_of_the_offset_is_no_control(tmp_path, opened, closed):
+    """The night of 2026-10-31 in the archive (#22150). At -300 the last row lies between two -300 rows."""
+    at = _changed(tmp_path)
+    for k in range(3):
+        _file(tmp_path, at - closed + k, -240, opened=at - opened)
+    assert C.OffsetArms(str(tmp_path)).control == (0, 0)
+
+
+@pytest.mark.parametrize("after,east", [(-12 * HOUR, -240), (3 * HOUR, -300)])
+def test_a_file_between_two_start_rows_of_one_offset_is_a_control(tmp_path, after, east):
+    _five(tmp_path, _changed(tmp_path) + after, east)
+    assert C.OffsetArms(str(tmp_path)).control == (1, 0)
+
+
+def test_a_file_that_ran_across_the_change_is_no_control(tmp_path):
+    at = _changed(tmp_path)
+    for k in range(3):
+        _file(tmp_path, at + 3 * HOUR + k, -240, opened=at - 3 * HOUR)
+    assert C.OffsetArms(str(tmp_path)).control == (0, 0)
+
+
+@pytest.mark.parametrize(
+    "rows, want",
+    [
+        # The last start row before the file came 30 s before it, so an older row of another offset is out of reach.
+        ([(-HOUR, 60), (-30, 120), (3 * HOUR, 120)], 120),
+        # The first start row after the file has another offset, and a row in its last minute does not hide it.
+        ([(-HOUR, 120), (570, 120), (660, 60), (720, 120), (3 * HOUR, 120)], None),
+        # The very first start row of the archive is the one before the file, and it has another offset.
+        ([(-60, 60), (660, 120), (3 * HOUR, 120)], None),
+        # No start row comes before the file, or none after it: one side is no proof.
+        ([(660, 120), (3 * HOUR, 120)], None),
+        ([(-60, 120)], None),
+        ([(-60, 120), (660, 120)], 120),
+    ],
+)
+def test_the_start_rows_beside_a_file_prove_its_offset(tmp_path, rows, want):
+    """The file runs for 10 minutes from UTC second `H0`. Its rows are floating, two hours east."""
+    arms = C.OffsetArms(str(tmp_path))
+    arms.rows = [(H0 + t, m, "2026-09-10") for t, m in rows]
+    assert arms._recorded(H0 + 2 * HOUR, H0 + 2 * HOUR + 600) == want
+
+
+def test_a_majority_that_is_not_unanimous_needs_the_higher_floor(monkeypatch):
+    assert C._majority([-240, 60, -240]) == -240
+    assert C._majority([-240, 60]) is None
+    monkeypatch.setattr(C.nightqc, "_OFFSET_MIN_VOTERS", 4)
+    assert C._majority([-240, 60, -240]) is None
+    assert C._majority([-240, -240]) == -240
+
+
+def test_a_file_whose_first_row_has_no_stamp_is_no_control(tmp_path, monkeypatch):
+    _controlled(tmp_path)
+    monkeypatch.setattr(C, "file_first_row_floating_s", lambda _p: None)
     assert C.OffsetArms(str(tmp_path)).control == (0, 0)
 
 
@@ -1913,7 +2015,8 @@ def test_a_file_with_no_first_stamp_is_no_witness_of_the_end(tmp_path, monkeypat
     _controlled(tmp_path)
     _five(tmp_path, T0 - 5 * HOUR, -240)
     _five(tmp_path, T1 + 3 * HOUR, -240)
-    monkeypatch.setattr(C, "file_first_row_floating_s", lambda path: None)
+    real = C.file_first_row_floating_s  # the files of the control keep their first row
+    monkeypatch.setattr(C, "file_first_row_floating_s", lambda p: real(p) if "2026-09-20" in p else None)
     assert _answer(tmp_path) == (None, "zone-one-end", "offset-voted")
 
 
@@ -1928,7 +2031,7 @@ def test_ONE_file_that_differs_in_reach_of_the_witnesses_is_a_clock_seam(tmp_pat
 
 def test_a_file_copied_a_DAY_later_has_no_vote_and_is_no_seam(tmp_path):
     day, name = _file(tmp_path, T0, -240, lag=24 * HOUR)
-    assert C.file_voter(str(tmp_path), day, name) is None
+    assert _vote(tmp_path, day, name) is None
 
 
 @pytest.mark.parametrize(
@@ -2177,9 +2280,64 @@ def test_an_old_zone_that_was_no_fact_of_the_night_is_not_kept(tmp_path, old):
     assert (new["hostZoneMin"], new["hostZoneReason"]) == (None, "host-zone-unstated")
 
 
-def test_a_folder_that_is_still_THERE_answers_for_itself(tmp_path):
-    _first, new = _aged(tmp_path, gone=False)
-    assert new["hostZoneMin"] is None
+@pytest.mark.parametrize(
+    "word,kept", [("stated", True), ("carried", True), ("offset-recorded", True), ("offset-voted", False)]
+)
+def test_a_night_whose_WITNESS_folder_is_gone_keeps_a_zone_that_was_no_vote(tmp_path, word, kept):
+    """The night's own folder is there. The files in it can vote again, so an old vote does not hold."""
+    first, new = _aged(tmp_path, gone=False, hostZoneSource=word)
+    assert new["hostZoneMin"] == (first["hostZoneMin"] if kept else None)
+
+
+def test_a_folder_that_names_TWO_zones_overrules_the_old_zone(tmp_path, monkeypatch):
+    monkeypatch.setattr(C, "host_zone_of", lambda *_a: (None, "zone-changed"))
+    _first, new = _aged(tmp_path, gone=False, hostZoneSource="stated")
+    assert (new["hostZoneMin"], new["hostZoneSource"]) == (None, "zone-changed")
+
+
+def test_witnesses_that_disagree_overrule_the_old_zone(tmp_path):
+    dest, clock, caps, jrnl = _offset_box(tmp_path, (H0 - HOUR, -300), (H0 + 4 * HOUR, -240))
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
+    old = {**_doc_of(dest), "generation": C.GENERATION - 1, "hostZoneMin": -300, "hostZoneReason": None}
+    with open(path, "w") as fh:
+        json.dump(old, fh)
+    assert C.write_companions(dest, clock, caps, jrnl) == 1
+    assert (_doc_of(dest)["hostZoneMin"], _doc_of(dest)["hostZoneReason"]) == (None, "clock-seam")
+
+
+@pytest.mark.parametrize("gone", [True, False])
+def test_an_old_seam_keeps_its_reason(tmp_path, gone):
+    seam = {"hostZoneMin": None, "hostZoneReason": "clock-seam", "hostZoneStartMin": -240, "crossesZoneChange": True}
+    _first, new = _aged(tmp_path, gone=gone, hostZoneSource="stated", **seam)
+    assert {k: new[k] for k in seam} == seam
+
+
+def test_a_night_with_ONE_witness_reads_the_witness_that_comes_later(tmp_path):
+    box = dest, clock, caps, jrnl = _offset_box(tmp_path, (H0 - HOUR, -300))
+    assert C.write_companions(*box) == 1
+    assert _doc_of(dest)["hostZoneReason"] == "zone-one-end"
+    path = os.path.join(dest, "DATALOG", NIGHT, C.FILENAME)
+    late = os.stat(path).st_mtime + 60.0
+    os.utime(path, (late, late))
+    assert C.write_companions(*box) == 0, "no file changed since"
+    _start(tmp_path / "captures", H0 + 4 * HOUR, -300)
+    os.utime(path, (1.0, 1.0))
+    assert C.write_companions(*box) == 1
+    assert (_doc_of(dest)["hostZoneMin"], _doc_of(dest)["hostZoneReason"]) == (-300, None)
+    os.utime(path, (1.0, 1.0))
+    assert C.write_companions(*box) == 0, "a night with a zone is complete"
+
+
+@pytest.mark.parametrize("day,seen", [("11-26", False), ("11-27", True), ("11-30", True), ("12-01", False)])
+def test_a_later_witness_is_looked_for_in_the_days_in_reach(tmp_path, day, seen):
+    (tmp_path / f"2026-{day}").mkdir()
+    f = tmp_path / f"2026-{day}" / "x"
+    f.write_text("x")
+    at = f.stat().st_mtime
+    assert C._witness_later(str(tmp_path), NIGHT, at - 1.0) is seen
+    assert C._witness_later(str(tmp_path), NIGHT, at) is False, "a file of the same instant was read"
+    assert C._witness_later(str(tmp_path), "SETTINGS", 0.0) is False
 
 
 def test_a_gone_night_with_no_old_companion_keeps_nothing(tmp_path):
@@ -2288,7 +2446,7 @@ def test_a_companion_of_generation_2_that_stated_no_zone_is_written_again_with_i
     old = {"generation": 2, "edfFiles": 2, "hostZoneMin": None, "hostZoneSource": "absent"}
     (tmp_path / "cpap" / "DATALOG" / NIGHT / C.FILENAME).write_text(json.dumps(old))
     assert C.write_companions(dest, clock, caps, jrnl) == 1
-    assert (_doc_of(dest)["generation"], _doc_of(dest)["hostZoneMin"]) == (3, -300)
+    assert (_doc_of(dest)["generation"], _doc_of(dest)["hostZoneMin"]) == (4, -300)
 
 
 # ── the survivors of the mutation gate on the offset arms (#8669) ─────────────────────────────────────
