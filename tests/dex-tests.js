@@ -65512,7 +65512,7 @@
            argument", which is what F3 actually asserts. A guard that tests spelling fails on every
            correct change that passes near it. */
         T.ok('analyze() calls detectCVHR with nnRes.activeSec — the same seconds durSec is built from', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec\s*[,)]/.test(src));
-        T.ok('…and hands it nnRes.spansGap, the mask epochEngine already takes', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec,\s*nnRes\.spansGap\)/.test(src));
+        T.ok('…and hands it nnRes.spansGap, the mask epochEngine already takes', /detectCVHR\(nn,\s*tt,\s*nnRes\.activeSec,\s*nnRes\.spansGap\s*[,)]/.test(src));
         T.ok('the export attaches apnea.cvhrHours from cvhr.denomSec, only when the index was computed', /out\.apnea\.cvhrIndex\s*!=\s*null[^\n]*denomSec\s*>\s*0[^\n]*cvhrHours\s*=/.test(src));
       } else T.skip('ecgdex-dsp.js source in env.sources', 'not available in this runner');
       /* End-to-end through analyze() on the real synthetic. NOTE the geometry: a `rec.gaps` entry is
@@ -108336,11 +108336,11 @@
         }
 
         // ── 3b · the HR card prints what each side lost, what a point rests on, and the two averages ──
-        var hrCardOf = function (ecg, dev) {
+        var hrCardOf = function (ecg, dev, absentSec) {
           Object.keys(els).forEach(function (k) {
             delete els[k];
           });
-          cap.renderHRValidation({ cvhr: { hrSeries: ecg }, deviceHR: dev, t0Ms: 1781128800000, source: 'h10' });
+          cap.renderHRValidation({ cvhr: { hrSeries: ecg, hrAbsentSec: absentSec }, deviceHR: dev, t0Ms: 1781128800000, source: 'h10' });
           return el('hrBody').innerHTML;
         };
         var hrEcg = [],
@@ -108358,6 +108358,11 @@
           'HR card · C1 · the note names the window and its thinnest cover',
           /median of a window of 5 s, and an empty window is a gap\. The thinnest drawn window holds \d+ s of ECG and \d+ s of device values/.test(hrHtml)
         );
+        T.ok(
+          'HR card · C5 · the note prints the seconds that the ECG line leaves out, for each cause',
+          /has a gap of 12 s in total for dropouts, and of 34 s where most of the rate came from replaced or removed beats/.test(hrCardOf(hrEcg, hrDev, { dropout: 12, 'untrusted-beats': 34 }))
+        );
+        T.ok('HR card · C5 · …and prints nothing when the line leaves out no second', !/has a gap of/.test(hrCardOf(hrEcg, hrDev, { dropout: 0, 'untrusted-beats': 0 })));
         T.ok('HR card · C3 · the note names the two averages of the device value', /The device value has two averages/.test(hrHtml));
         var hrDots = hrCardOf(hrEcg.slice(0, 300), hrDevThird);
         T.eq('HR card · a device value in one second of three draws 100 dots, not an empty line', (hrDots.match(/h0\.01 /g) || []).length, 100);
@@ -188430,6 +188435,152 @@
       });
       T.eq('C4 · an ECG dropout is absent, and not a second lost to the limit', JSON.stringify([hole.n, hole.ecgLostSec]), '[22432,0]');
       T.eq('C1 · a window with no value is a gap', JSON.stringify([hole.overlay[100].ecg, hole.overlay[100].ecgSec, hole.overlay[101].ecg]), '[null,0,null]');
+    });
+
+    group('ECGDex heart-rate line — a second that no beat supports is absent, with its cause (Tern #21773, C5)', 'ecgdex-dsp · cvhr.hrSeries · ∅', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.detectCVHR === 'function' && typeof D.analyze === 'function')) {
+        T.skip('ECGDSP.detectCVHR available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      /* PART 1 · the rule alone, on a made-up series of one beat per second at 60 bpm. */
+      var line = function (mark) {
+        var nn = [],
+          tt = [],
+          m = { corrected: [], noTrust: [], removed: [], dropouts: [] };
+        for (var i = 0; i < 200; i++) {
+          nn.push(1000);
+          tt.push(i + 0.5);
+          m.corrected.push(0);
+          m.noTrust.push(0);
+          m.removed.push(0);
+        }
+        if (mark) mark(m, nn);
+        return D.detectCVHR(nn, tt, undefined, undefined, m);
+      };
+      var nulls = function (r) {
+        return r.hrSeries.filter(function (v) {
+          return v === null;
+        }).length;
+      };
+      var causes = function (r) {
+        return r.hrAbsentSec ? [r.hrAbsentSec.dropout, r.hrAbsentSec['untrusted-beats']].join() : 'no counts';
+      };
+      var fill = function (a, from, to) {
+        for (var i = from; i < to; i++) a[i] = 1;
+      };
+      T.eq('CONTROL · a clean series has no absent second', nulls(line()) + ' · ' + causes(line()), '0 · 0,0');
+      // two replaced seconds never fill more than half of five; three do, for the three means that hold them all
+      var two = line(function (m) {
+        fill(m.corrected, 100, 102);
+        fill(m.noTrust, 100, 102);
+      });
+      var three = line(function (m) {
+        fill(m.corrected, 100, 103);
+        fill(m.noTrust, 100, 103);
+      });
+      T.eq('two replaced seconds of five keep the value', nulls(two), 0);
+      T.eq('three replaced seconds of five make their three means absent', nulls(three) + ' · ' + causes(three), '3 · 0,3');
+      T.eq('…and the span names the seconds and the cause', JSON.stringify(three.hrAbsent), '[{"from":101,"to":103,"reason":"untrusted-beats"}]');
+      T.eq(
+        'GUARD · every interval replaced, each beat trusted: no second is absent',
+        nulls(
+          line(function (m) {
+            fill(m.corrected, 0, 200);
+          })
+        ),
+        0
+      );
+      T.eq(
+        'GUARD · beats without trust, no interval replaced: no second is absent',
+        nulls(
+          line(function (m) {
+            fill(m.noTrust, 0, 200);
+          })
+        ),
+        0
+      );
+      T.eq(
+        'GUARD · a clean burst of 20 beats at 150 bpm stays in the line',
+        nulls(
+          line(function (m, nn) {
+            for (var i = 100; i < 120; i++) nn[i] = 400;
+          })
+        ),
+        0
+      );
+      var both = line(function (m) {
+        fill(m.corrected, 90, 130);
+        fill(m.noTrust, 90, 130);
+        m.dropouts.push([100.5, 110.5]);
+      });
+      T.eq('a dropout inside the bad beats keeps its own cause', causes(both), '10,30');
+
+      /* PART 2 · the same rule through `analyze`, on made-up ECG of 7 min at 70 bpm. */
+      var FS = 130,
+        DUR = 420,
+        T0 = Date.UTC(2026, 0, 2, 22);
+      var night = function (o) {
+        var seed = 7;
+        var R = function () {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        var G = function () {
+          return Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
+        };
+        var n = DUR * FS,
+          x = new Float64Array(n),
+          beats = [];
+        for (var t = 0.5; t < DUR - 1; t += Math.max(0.33, (60 / 70) * (1 + (o.sd || 0.02) * G()))) if (!(o.gap && t >= o.gap[0] && t < o.gap[1])) beats.push({ t: t, early: false });
+        for (var e = 5; o.every && e < beats.length; e += o.every) {
+          beats[e].t -= 0.3;
+          beats[e].early = true;
+        }
+        // [centre s, width s, height] of each wave
+        var NORMAL = [
+            [-0.16, 0.02, 90],
+            [-0.028, 0.009, -120],
+            [0, 0.011, 1000],
+            [0.03, 0.009, -200],
+            [0.26, 0.045, 220]
+          ],
+          WIDE = [
+            [0, 0.028, 1100],
+            [0.08, 0.03, -400],
+            [0.3, 0.05, -200]
+          ];
+        beats.forEach(function (b) {
+          (b.early ? WIDE : NORMAL).forEach(function (w) {
+            var c = b.t + w[0],
+              hi = Math.min(n, (c + 4 * w[1]) * FS);
+            for (var i = Math.max(0, Math.floor((c - 4 * w[1]) * FS)); i < hi; i++) x[i] += w[2] * Math.exp(-Math.pow((i / FS - c) / w[1], 2) / 2);
+          });
+        });
+        var y = new Int16Array(n);
+        // the signal is flat in a dropout
+        for (var k = 0; k < n; k++) y[k] = o.gap && k >= o.gap[0] * FS && k < o.gap[1] * FS ? 0 : Math.round(x[k] + (o.noise && k >= o.noise[0] * FS && k < o.noise[1] * FS ? 500 : 12) * G());
+        return D.analyze({ int16: y, fs: FS, t0Ms: T0, source: 'synthetic', durSec: DUR, n: n }).cvhr;
+      };
+      var absentIn = function (c, from, to) {
+        return nulls({ hrSeries: c.hrSeries.slice(from, to) });
+      };
+      var noise = night({ noise: [200, 260] });
+      T.eq('60 s of noise: the line has no value in it', absentIn(noise, 200, 260), 60);
+      T.ok('…the count names the cause', !!noise.hrAbsentSec && noise.hrAbsentSec['untrusted-beats'] >= 60 && noise.hrAbsentSec.dropout === 0, causes(noise));
+      T.eq('…and the line comes back after it', absentIn(noise, 300, 410), 0);
+      var device = [];
+      for (var s = 0; s < DUR; s++) device.push({ tsMs: T0 + s * 1000, hr: 70 });
+      var pairs = function (c) {
+        return D.validateHR(c.hrSeries, device, T0).n;
+      };
+      var clean = night({});
+      T.eq('CONTROL · a clean recording has no absent second', nulls(clean), 0);
+      T.eq('the device card does not compare a second that the line leaves out', pairs(noise), pairs(clean) - Math.max(60, nulls(noise)));
+      T.eq('GUARD · every second beat early, clean signal: no second is absent', nulls(night({ every: 2 })), 0);
+      T.eq('GUARD · irregular rhythm, clean signal: no second is absent', nulls(night({ sd: 0.22 })), 0);
+      var mixed = night({ noise: [200, 260], gap: [262, 290] });
+      T.ok('noise beside a dropout: the count has both causes', !!mixed.hrAbsentSec && mixed.hrAbsentSec.dropout >= 20 && mixed.hrAbsentSec['untrusted-beats'] >= 55, causes(mixed));
     });
 
     group('ECGDex synthetic — a PVC drops its P wave at the template centre (API sweep F046)', 'ecgdex-dsp · synthetic · morphology', function (T) {
