@@ -44884,6 +44884,28 @@
       );
     });
 
+    /* A chip class with no rule has no background and no border (Tern #22490). The classes come from the
+       source of the overview, so a new class with no rule fails here. */
+    group('PpgDex gives each readiness chip a style', 'ppgdex · overview · chip', function (T) {
+      var src = env.sources || {},
+        prof = src['ppgdex-profile.js'] || '',
+        css = (src['ans-design.css'] || '') + ((env.srcHtml && env.srcHtml['PpgDex.src.html']) || '');
+      if (!prof || !css) {
+        T.skip('the overview source and the page styles are readable', 'this lane does not carry them');
+        return;
+      }
+      var seen = {};
+      (prof.match(/readiness-zone-chip [a-z]+(?=")|sev: '[a-z]+'/g) || []).forEach(function (m) {
+        seen[m.replace(/^readiness-zone-chip |^sev: '|'$/g, '')] = 1;
+      });
+      ['ok', 'warn', 'bad', 'neutral'].forEach(function (k) {
+        T.ok('CONTROL · the overview uses the class ' + k, seen[k] === 1, Object.keys(seen).join());
+      });
+      Object.keys(seen).forEach(function (k) {
+        var rule = (new RegExp('\\.readiness-zone-chip\\.' + k + '\\s*\\{([^}]*)\\}').exec(css) || [])[1] || '';
+        T.ok('the chip ' + k + ' has a background, a colour and a border', /background:/.test(rule) && /(^|[;\s])color:/.test(rule) && /border:/.test(rule), rule || 'no rule');
+      });
+    });
     /* ── #9465 / #9466 · PpgDex NAMES ITS SOURCE DEVICE, ONCE ─────────────────────────────────────
        @kestrel read the page against the owner's complaint that PpgDex does not say clearly or
        visibly what recorded a session, and named four defects. Every one of them is a surface
