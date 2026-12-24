@@ -1472,3 +1472,113 @@ def test_the_six_tools_keep_one_copy_of_each_input(tmp_path, monkeypatch):
     assert max(len(paths) for paths in names.values()) > 1
     for paths in names.values():
         assert len({os.stat(p).st_ino for p in paths}) == 1
+
+
+# ── read 20, S2 and S3 (board #23574, ruling #23579) ────────────────────────────────────────────────
+@pytest.mark.parametrize("body", ["[1, 2]", '"PASS"', "7", "null"])
+def test_a_night_record_that_is_no_object_is_absent_and_stops_nothing(tmp_path, body):
+    captures = str(tmp_path / "c")
+    _hr_nights(captures)
+    bad = _make_night(captures, "2026-10-19", None, {"SOLID-VERDICT.json": body, "LOSS-AUDIT.json": body})
+    assert stitch_31d._verdict_status(bad) is None
+    assert stitch_31d.collect_sidecars(bad) == {"clock_offsets": {}, "wear": {}}
+    assert "2026-10-19" not in stitch_31d.solid_nights(captures)
+
+
+class _Full:
+    """An output on a disk that fills: the write after `room` writes raises, as a flush does with ENOSPC."""
+
+    def __init__(self, fh, room):
+        self.fh, self.room = fh, room
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.fh.close()
+
+    def write(self, text):
+        self.room -= 1
+        if self.room < 0:
+            raise OSError(28, "No space left on device")
+        return self.fh.write(text)
+
+    def __getattr__(self, name):
+        return getattr(self.fh, name)
+
+
+def _full_disk(monkeypatch, name, room):
+    real = open
+
+    def fake(path, mode="r", *a, **kw):
+        fh = real(path, mode, *a, **kw)
+        return _Full(fh, room) if mode == "w" and os.path.basename(str(path)).startswith(name) else fh
+
+    monkeypatch.setattr(stitch_31d, "open", fake, raising=False)
+
+
+@pytest.mark.parametrize("room", [0, 1, 2])
+def test_a_FULL_DISK_ends_the_stitch_and_the_old_output_stays(tmp_path, monkeypatch, room):
+    """It read as a bad source file: a gap in the output, and a key that kept the gap for good."""
+    captures, tool = str(tmp_path / "c"), str(tmp_path / "t")
+    nights = LINK_NIGHTS
+    _two_inputs(captures)
+    stitch_31d.stitch_tool(captures, tool, (HR, ECG), nights)
+    old = _read(_out(tool, ECG))
+    _make_night(captures, nights[-1], "PASS", {"Polar_H10_X_ECG.txt": "Phone timestamp;ecg [uV]\n2026-10-17T1;9\n"})
+    with monkeypatch.context() as m:
+        _full_disk(m, "Polar_H10_STITCHED_ECG", room)
+        with pytest.raises(OSError, match="No space left"):
+            stitch_31d.stitch_tool(captures, tool, (HR, ECG), nights)
+    assert _read(_out(tool, ECG)) == old
+    assert not [n for n in os.listdir(tool) if n.endswith(".tmp")], "a partial file keeps a full disk full"
+    assert not os.path.exists(os.path.join(tool, stitch_31d.KEY_NAME)), "the outputs come from two runs"
+    entry = stitch_31d.stitch_tool(captures, tool, (HR, ECG), nights)["inputs"][ECG]
+    assert entry["gaps"] == [] and entry["lost"] == []
+
+
+def test_an_unreadable_file_leaves_no_key_and_the_next_run_reads_it(tmp_path, monkeypatch, caplog):
+    captures, tool = str(tmp_path / "c"), str(tmp_path / "t")
+    _hr_nights(captures)
+    nights = stitch_31d.solid_nights(captures)
+    real = open
+
+    def fails(path, *a, **kw):
+        if nights[1] in str(path):
+            raise OSError(5, "Input/output error")
+        return real(path, *a, **kw)
+
+    with monkeypatch.context() as m, caplog.at_level("WARNING"):
+        m.setattr(stitch_31d, "open", fails, raising=False)
+        entry = stitch_31d.stitch_tool(captures, tool, (HR,), nights)["inputs"][HR]
+    name = entry["lost"][0]["file"]
+    assert entry["lost"] == [{"night": nights[1], "file": name, "reason": "unreadable"}] and entry["gaps"] == [
+        nights[1]
+    ]
+    assert not os.path.exists(os.path.join(tool, stitch_31d.KEY_NAME))
+    [record] = caplog.records
+    assert record.getMessage() == (
+        f"stitch: {tool} holds no key, so the next run reads all nights again — unreadable: ['{name}']"
+    )
+    caplog.clear()
+    assert stitch_31d.stitch_tool(captures, tool, (HR,), nights)["inputs"][HR]["lost"] == []
+    assert os.path.exists(os.path.join(tool, stitch_31d.KEY_NAME)) and not caplog.records
+
+
+def test_a_file_that_is_lost_for_its_CONTENT_keeps_the_key(tmp_path):
+    """An empty file does not change without a new time or size, so the key still answers for it."""
+    captures, tool = str(tmp_path / "c"), str(tmp_path / "t")
+    _hr_nights(captures)
+    _make_night(captures, "2026-10-19", "PASS", {"Polar_H10_X_HR.txt": ""})
+    nights = stitch_31d.solid_nights(captures)
+    assert stitch_31d.stitch_tool(captures, tool, (HR,), nights)["inputs"][HR]["lost"][0]["reason"] == "empty"
+    assert os.path.exists(os.path.join(tool, stitch_31d.KEY_NAME))
+
+
+def test_a_read_error_in_the_HEADER_is_the_source(tmp_path):
+    class Bad:
+        def readline(self):
+            raise OSError(5, "Input/output error")
+
+    with pytest.raises(stitch_31d._LostFile, match="^unreadable$"):
+        stitch_31d._read_header(Bad())

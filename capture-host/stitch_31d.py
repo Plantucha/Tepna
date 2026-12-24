@@ -23,12 +23,16 @@ from __future__ import annotations
 import contextlib
 import fnmatch
 import json
+import logging
 import os
 import re
 from bisect import bisect_left
+from collections.abc import Iterator
 from typing import Any
 
 import writers
+
+log = logging.getLogger("tepna-capture")
 
 TOOL = "capture-host/stitch_31d.py"
 VERDICT_NAME = "SOLID-VERDICT.json"
@@ -143,7 +147,8 @@ def _verdict_status(night_dir: str) -> str | None:
             obj = json.load(fh)
     except (OSError, json.JSONDecodeError, UnicodeDecodeError):
         return None
-    status = obj.get("status")
+    # A list or a bare word is JSON too. It holds no status, and it must not stop the stitch of 31 nights.
+    status = obj.get("status") if isinstance(obj, dict) else None
     return status if isinstance(status, str) else None
 
 
@@ -188,7 +193,7 @@ def collect_sidecars(night_dir: str) -> dict[str, Any]:
     try:
         with open(apath, encoding="utf-8") as fh:
             audit = json.load(fh)
-        devices = audit.get("devices")
+        devices = audit.get("devices") if isinstance(audit, dict) else None
         if isinstance(devices, dict):
             for dev_name, info in devices.items():
                 if not isinstance(info, dict):
@@ -348,6 +353,26 @@ class _LostFile(Exception):
     """A file that gives no rows to the stitch. The argument is the reason the manifest states."""
 
 
+def _open_source(path: str) -> Any:
+    """The open source file. An OSError is a `_LostFile("unreadable")`, here and in the two readers below.
+
+    🔴 A READ ERROR AND A WRITE ERROR ARE BOTH `OSError` (Tern #23579, S2). One `except OSError` around the
+    two took a full output disk for a bad source file: the night became a gap, the key kept that result,
+    and no later run looked again. So only the calls that touch the source convert the error."""
+    try:
+        return open(path, encoding="utf-8", errors="replace")
+    except OSError as exc:
+        raise _LostFile("unreadable") from exc
+
+
+def _rows(fh: Any) -> Iterator[str]:
+    """The lines of an open source from where it stands. An error in the body of the caller never comes here."""
+    try:
+        yield from fh
+    except OSError as exc:
+        raise _LostFile("unreadable") from exc
+
+
 def _read_header(fh: Any) -> tuple[list[str], str]:
     """`(comments, header)` of an open stream: the leading `#` lines, then the column-name line.
 
@@ -355,11 +380,26 @@ def _read_header(fh: Any) -> tuple[list[str], str]:
     that line left the stitched file with no column names on line 0 and with one column-name line
     among the data of every night."""
     comments: list[str] = []
-    for line in iter(fh.readline, ""):
-        if not line.startswith("#"):
-            return comments, line.rstrip("\n")
-        comments.append(line.rstrip("\n"))
+    try:
+        for line in iter(fh.readline, ""):
+            if not line.startswith("#"):
+                return comments, line.rstrip("\n")
+            comments.append(line.rstrip("\n"))
+    except OSError as exc:
+        raise _LostFile("unreadable") from exc
     raise _LostFile("empty")
+
+
+@contextlib.contextmanager
+def _output(tmp_path: str) -> Iterator[Any]:
+    """The temporary output, open for writing. A stitch that ends early leaves none: a partial file of some
+    GB on a full disk keeps the disk full."""
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as out:
+            yield out
+    except BaseException:
+        _discard(tmp_path)
+        raise
 
 
 def _discard(path: str) -> None:
@@ -415,6 +455,10 @@ def stitch_tool(
     25.4 s. Each output is written to a temporary name and renamed when complete, so a reader never
     sees half a file. A file that fails mid-read is cut back to where it started and becomes a gap.
 
+    A WRITE ERROR ENDS THE STITCH, and the old output stays. The tool then has no key, because the outputs
+    before the error are new and the others are old, so the next run writes all of them. An `unreadable`
+    file also leaves no key: each run reads all nights of that tool again until the file reads.
+
     ONE COPY ON THE DISK. `made` is what the tools before this one hold: `{pattern: (sources, path,
     manifest entry)}`. An input made from the same sources is linked and not written again, and this
     call adds its own outputs. Six tools share five inputs: on vigil 2026-12-23 the copies held
@@ -458,7 +502,7 @@ def stitch_tool(
         # (delimiter, column names), set with the first header; a gap row needs both.
         fmt: tuple[str, list[str]] | None = None
 
-        with open(tmp_path, "w", encoding="utf-8") as out:
+        with _output(tmp_path) as out:
             for night in sorted([*nights, *not_solid]):
                 found: list[str | None] = []
                 absent = "not-solid"
@@ -472,7 +516,7 @@ def stitch_tool(
                     try:
                         if src is None:
                             raise _LostFile(absent)
-                        with open(src, encoding="utf-8", errors="replace") as fh:
+                        with _open_source(src) as fh:
                             comments, header = _read_header(fh)
                             if fmt is None:
                                 delimiter = _detect_delimiter(header)
@@ -481,7 +525,7 @@ def stitch_tool(
                             elif header.split(fmt[0]) != fmt[1]:
                                 raise _LostFile("header-differs")
                             rows = 0
-                            for line in fh:
+                            for line in _rows(fh):
                                 stripped = line.rstrip("\n")
                                 if stripped:
                                     out.write(stripped + "\n")
@@ -491,11 +535,11 @@ def stitch_tool(
                                     last = stripped
                             if rows == 0:
                                 raise _LostFile("no-rows")
-                    except (OSError, _LostFile) as exc:
+                    except _LostFile as exc:  # an OSError here is the OUTPUT disk, and it ends the stitch
                         out.seek(mark)
                         out.truncate()
                         fmt = held  # a header this file wrote went with it
-                        reason = "unreadable" if isinstance(exc, OSError) else str(exc)
+                        reason = str(exc)
                         lost.append({"night": night, "file": src and os.path.basename(src), "reason": reason})
                         # Gap row needs column count; use the header's if known.
                         if fmt is not None:
@@ -529,7 +573,15 @@ def stitch_tool(
         }
         made[pattern] = (sources[pattern], out_path, manifest["inputs"][pattern])
 
-    _write_json(key_path, {"sources": sources, "manifest": manifest})
+    unread = [e["file"] for entry in manifest["inputs"].values() for e in entry["lost"] if e["reason"] == "unreadable"]
+    if unread:
+        # NO KEY, so the next run reads again. The size and the time of a file do not move when its disk
+        # answers again, and a key over them would keep the gap for good.
+        log.warning(
+            "stitch: %s holds no key, so the next run reads all nights again — unreadable: %s", tool_dir, unread
+        )
+    else:
+        _write_json(key_path, {"sources": sources, "manifest": manifest})
     return manifest
 
 
