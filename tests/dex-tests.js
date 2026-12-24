@@ -143690,6 +143690,38 @@
         ['ok', 'bad', 'ok', 'bad', 'ok', 'bad', 'ok', 'ok', 'bad']
       );
       T.eq('a value with no band prints as it is, with no grade to keep', [R.fmtBand('residualAHI', -1, 1), R.fmtBand('spo2Nadir', 101, 0)], ['-1.0', '101']);
+      /* THREE READERS OF `neutral` (Tern #22130). A number with no band read as a bad value in the hero and in
+         the central finding, and `ahiWord` gave it a word. */
+      T.eq(
+        'ahiWord · an AHI that cannot exist has no word, on each side; each end of the range keeps one',
+        [R.ahiWord(-1), R.ahiWord(400), typeof R.ahiWord(0), typeof R.ahiWord(360)],
+        [null, null, 'string', 'string']
+      );
+      if (CR) {
+        var heroAt = function (ahi) {
+          return CR.renderNight({ metrics: { residualAHI: ahi, usageHours: 8 }, therapyHours: 8, nSessions: 1, t0Ms: 0 });
+        };
+        var heroTier = function (html) {
+          var m = /<div class="readiness-tier">([^·<]*)/.exec(html);
+          return m ? m[1].trim() : 'NONE';
+        };
+        T.eq('the hero · an AHI that cannot exist gets no tier, on each side', [heroTier(heroAt(-1)), heroTier(heroAt(400))], ['AHI out of range', 'AHI out of range']);
+        T.ok(
+          'the hero · …its note says that the value cannot exist, and it names no control',
+          /this value cannot exist/.test(heroAt(-1)) && !/Poorly controlled|Well-controlled/.test(heroAt(-1)),
+          heroTier(heroAt(-1))
+        );
+        T.eq('CONTROL · the hero keeps its tier at each end of the range', [heroTier(heroAt(0)), heroTier(heroAt(360))], ['Well-controlled', 'Poorly controlled']);
+        var findingsAt = function (central, ahi) {
+          var s = CR.cpapClinicalSummary({ elements: [{ recording: { startEpochMs: 0, therapyHours: 8 }, metrics: { residualAHI: ahi, centralIndex: central } }] });
+          var a = s.indexOf('ccl-impression'),
+            b = s.indexOf('Key Measurements');
+          return a < 0 ? 'NO FINDINGS BLOCK' : s.slice(a, b > a ? b : s.length);
+        };
+        T.ok('the summary · a central index that cannot exist states no central finding', !/Central apnea index/.test(findingsAt(-1, 2)), findingsAt(-1, 2));
+        T.ok('CONTROL · a central index of 7 per hour still states its finding', /Central apnea index 7\.0\/hr/.test(findingsAt(7, 2)), findingsAt(7, 2));
+        T.ok('the summary · an AHI that cannot exist prints "no band"', /residual AHI -1\.0\/hr \u2014 no band\./.test(findingsAt(0, -1)), findingsAt(0, -1));
+      }
       T.eq(
         'a printed value stays in the band that it is graded in',
         [

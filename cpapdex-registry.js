@@ -803,6 +803,8 @@
   /* The clinical AHI ladder, 5, 15 and 30 per hour. Red starts at 15 and covers the last two words. */
   function ahiWord(v) {
     if (typeof v !== 'number' || !isFinite(v)) return null;
+    // An AHI that cannot exist has no word, so the finding prints "no band" (Tern #22130).
+    if (v < CPAP_BANDS.residualAHI.valid[0] || v > CPAP_BANDS.residualAHI.valid[1]) return null;
     return v < 5 ? 'well controlled (AHI < 5)' : v < 15 ? 'mild residual events (AHI 5–15)' : v < 30 ? 'moderate residual events (AHI 15–30)' : 'severe residual events (AHI ≥ 30)';
   }
 
