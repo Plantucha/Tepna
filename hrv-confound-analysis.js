@@ -252,9 +252,6 @@
       runEnd(hb);
     }
   }
-  /* The start and the end of a run. `run` calls `runEnd` in a `finally`, so each way out of a run
-     (the worker boot stop, an error in a lane, an error in a figure, the normal end) stops the
-     heartbeat, gives the lock back and frees the run button. Before, only the normal end did. */
   /* An error stops the run, and the page says so. Without this the status line kept its last
      progress text, so a stopped run read as a slow one. A stopped run also shows no result: the
      rows are those of a part of this run, and the result on the page was that of the run before
@@ -268,6 +265,9 @@
       $(id).disabled = true;
     });
   }
+  /* The start and the end of a run. `run` calls `runEnd` in a `finally`, so each way out of a run
+     (the worker boot stop, an error in a lane, an error in a figure, the normal end) stops the
+     heartbeat, gives the lock back and frees the run button. Before, only the normal end did. */
   function runBegin() {
     lockBeat();
     $('run').disabled = true;
