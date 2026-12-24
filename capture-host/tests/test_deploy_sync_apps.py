@@ -986,6 +986,12 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
     #     every argument it receives is one of those stubs;
     #   • TEPNA_PYTHON points the scan at a stub, so /tmp/scan.py and /tmp/rprobe.py are only arguments.
     #     It writes nothing but the stub call log under tmp_path.
+    # deploy/enable-metrics.sh added 2026-12-22 (test_enable_metrics.py) — it installs packages and units,
+    # so it reaches apt, systemd and /etc. The confirmation:
+    #   • every path it writes sits under TEPNA_METRICS_ETC, and `_box()` sets it into tmp_path;
+    #   • `_box()` stubs `apt-get`, `systemctl`, `dpkg`, `curl`, `gpg` and `sleep` onto PATH, so a seamed
+    #     run installs, starts and downloads nothing;
+    #   • the ONE unseamed test proves the root check: exit 1 before any step, skipped when euid == 0.
     assert executed <= {
         "check-system-files.sh",
         "tepna-watchdog.sh",
@@ -1014,6 +1020,7 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         # 2026-11-29: the enabler beside it. Read the confirmation above before adding another.
         "enable-fold-timer.sh",
         "enable-night-seal.sh",
+        "enable-metrics.sh",
         "fix-web-origin.sh",
         "unwedge.sh",
     }, (
