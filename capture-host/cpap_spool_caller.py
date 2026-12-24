@@ -301,7 +301,7 @@ def spool_arming(cfg: dict) -> dict:
     return {"armed": True, "why": "", "at_hour": at_hour, "window_h": window_h}
 
 
-def pull_blocked(*, recovering: bool, streaming: list[str], cpap_capturing: bool) -> str | None:
+def pull_blocked(*, recovering: bool, streaming: list[str], cpap_capturing: bool, paired: bool = True) -> str | None:
     """WHY a due pull must defer this minute, or None when it is clear to run. PURE.
 
     Ordered most-fundamental first so the reported reason is the one an operator should act on: a
@@ -313,6 +313,9 @@ def pull_blocked(*, recovering: bool, streaming: list[str], cpap_capturing: bool
     A deferral must NOT consume the day — that belongs to the caller and is why this returns a
     reason rather than a decision to skip. `cpap_harvest.due_now` learned it the same way: a daily
     job that burns its one chance on a late-sleeping user silently skips days."""
+    if not paired:
+        # First: an Unpair empties the key while the daemon runs, and no wait repairs that.
+        return "no pairing key: pair the CPAP again"
     if recovering:
         return "adapter mid-recovery"
     if cpap_capturing:
@@ -541,11 +544,15 @@ async def spool_pull_cycle(
     # BEFORE the radio: a config error must refuse without opening the link (WU2).
     types = spool_type_list(spool_type)
 
+    # Also before the radio: an Unpair empties `creds` in place, and one that lands during the connect must
+    # not become a KeyError on an open link.
+    pair_key, client_id = bytes.fromhex(creds["masterPairKey"]), creds["clientId"]
+
     conn = await connect()
     disconnect = None
     try:
         write, recv_frame, disconnect = conn
-        key = await establish(bytes.fromhex(creds["masterPairKey"]), creds["clientId"], write, recv_frame)
+        key = await establish(pair_key, client_id, write, recv_frame)
         seal, unseal = cipher_factory(key)
 
         async def _round(stype, from_dt):

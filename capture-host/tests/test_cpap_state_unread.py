@@ -152,7 +152,7 @@ def _loop(script, *, step_s=60.0):
     asyncio.run(
         R.run_shadow_loop(
             connect=None,
-            creds=None,
+            creds={"masterPairKey": "aa"},
             supervisor=sup,
             is_capturing=lambda: script[clock["i"]] == "stream",
             session_writer=sink,
