@@ -44,6 +44,28 @@
   //   order-invariant (regression / ROC over the full set) → identical to serial; only PTS
   //   push order differs. Worker 'done' messages route by reqId through the shared pend map.
   var pool = [];
+  /* A worker that fails. The page showed "worker boot failed" and no cause. A worker whose script
+     throws (or does not load) posts no `ready`, so its boot waited for the full limit and its error
+     went nowhere. Each worker now has an `onerror`: the error ends the boot of that worker at once
+     and stays on its record as the reason. `bootCause` gives the reason of a pool with no ready
+     worker: the first error that a worker gave, else the fact that no worker answered in time. */
+  var BOOT_LIMIT_MS = 15000;
+  function workerErr(e) {
+    var where = e && e.filename ? ' (' + e.filename + (e.lineno ? ':' + e.lineno : '') + ')' : '';
+    return 'worker error: ' + ((e && e.message) || 'no message') + where;
+  }
+  function workerFailed(rec, e) {
+    rec.ready = false;
+    rec.err = workerErr(e);
+    if (rec._res) {
+      rec._res();
+      rec._res = null;
+    }
+  }
+  function bootCause(recs) {
+    for (var i = 0; i < recs.length; i++) if (recs[i].err) return String(recs[i].err);
+    return recs.length ? 'no worker answered in ' + BOOT_LIMIT_MS / 1000 + ' s' : 'no worker started';
+  }
   function bootPool(K) {
     pool = [];
     var readies = [];
@@ -76,13 +98,16 @@
             }
           }
         };
+        w.onerror = function (e) {
+          workerFailed(rec, e);
+        };
         w.postMessage({ type: 'init', kind: 'pulse' });
       })();
     }
     return Promise.race([
       Promise.all(readies),
       new Promise(function (r) {
-        setTimeout(r, 15000);
+        setTimeout(r, BOOT_LIMIT_MS);
       })
     ]);
   }
@@ -301,7 +326,7 @@
       return r.ready;
     });
     if (!rdy.length) {
-      setStatus('worker boot failed', 'idle');
+      setStatus('worker boot failed — ' + bootCause(pool), 'idle');
       return;
     }
     var ver = genVer();

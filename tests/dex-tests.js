@@ -211097,7 +211097,7 @@
        IndexedDB and Worker stubbed (nothing boots a worker), appends a test hook INSIDE the page IIFE
        (the page keeps its closure; the hook only reads and writes it), and hands back that hook.
        Both lanes: it needs `env.sources` only, never `fs` or `vm`. Start: Shrike's work/an37/probe.mjs. */
-    function _poolPage(file, hook, opt) {
+    function _poolPage(file, hook, opt, WorkerCtor) {
       var srcs = env.sources || {};
       var page = srcs[file];
       var stats = srcs['analysis-stats.js'];
@@ -211226,9 +211226,11 @@
             throw new Error('pool-realm: no idb');
           }
         },
-        function () {
-          throw new Error('pool-realm: no worker');
-        },
+        // a group that tests the boot gives its own made-up Worker; each other group gets none
+        WorkerCtor ||
+          function () {
+            throw new Error('pool-realm: no worker');
+          },
         function () {},
         {
           createObjectURL: function () {
@@ -211855,7 +211857,7 @@
         P.dropPools();
         T.eq('🔴 N10 · after a failed boot the two pools are empty, so `run` boots them again', [pools[0].length, pools[1].length], [0, 0]);
         T.eq('N10 · ...and each worker got its stop (an error in one stop does not keep the others)', ended, 3);
-        var arm = src.indexOf("setStatus('worker boot failed'");
+        var arm = src.indexOf("setStatus('worker boot failed");
         T.ok('N10 · the boot stop of `run` calls it', arm > 0 && src.lastIndexOf('dropPools();', arm) > src.lastIndexOf('if (!oxyRdy.length || !iccRdy.length)', arm), String(arm));
       }
     });
@@ -212469,7 +212471,8 @@
         if (fn('bootFailed')) {
           good();
           P.bootFailed();
-          T.eq('🔴 T2 · a failed boot says so', P.el('status').textContent, 'worker boot failed');
+          // the cause after the dash is unit H (Tern #23507): no worker started in this realm, so each pool says that
+          T.eq('🔴 T2 · a failed boot says so, and names the cause of each pool', P.el('status').textContent, 'worker boot failed — OxyDex: no worker started · PulseDex: no worker started');
           T.eq('🔴 T2 · ...and leaves no result of the run before it', [P.result(), P.published(), P.el('headline').innerHTML, downloads()].join('#'), [null, null, '', 'true|true|true'].join('#'));
         }
 
@@ -212651,6 +212654,136 @@
 
       var src = (env.sources || {})['cgm-hrv-coupling-analysis.js'] || '';
       T.ok('the end of a run still analyses its own rows', /if \(ROWS\.length\) analyze\(\);/.test(src));
+    });
+
+    /* Tern #23507 part 3, the four cohort pages. A worker whose script throws posts no `ready`, and the
+       page said "worker boot failed" with no cause after the full limit. The Worker here is made up:
+       it keeps each message and the group calls its handlers. A name the page does not have is null in
+       the hook, so each leg fails by itself on the old page. */
+    var _POOL_HOOK_BOOT =
+      'try { var __f = function (n) { try { return eval(n); } catch (e) { return null; } };' +
+      " window.__T = { workerErr: __f('workerErr'), bootCause: __f('bootCause'), bootCauses: __f('bootCauses'), bootPool: __f('bootPool'), bootKind: __f('bootKind')," +
+      " runLocked: __f('runLocked'), run: __f('run'), bootFailed: __f('bootFailed')," +
+      " pools: function () { return { pool: __f('pool'), oxyPool: __f('oxyPool'), iccPool: __f('iccPool'), pulsePool: __f('pulsePool') }; } }; }" +
+      ' catch (e) { window.__T = { err: String(e) }; }';
+    [
+      { file: 'hrv-confound-analysis.js', pools: [['', 'pool', 'pulse']], stop: 'runLocked' },
+      { file: 'cgm-hrv-coupling-analysis.js', pools: [['', 'pool', 'cgmcouple']], stop: 'runLocked' },
+      {
+        file: 'nights-icc-analysis.js',
+        pools: [
+          ['OxyDex', 'oxyPool', 'oxy'],
+          ['PulseDex+GlucoDex', 'iccPool', 'iccpg']
+        ],
+        stop: 'run'
+      },
+      {
+        file: 'treatment-response-analysis.js',
+        pools: [
+          ['OxyDex', 'oxyPool', 'oxy'],
+          ['PulseDex', 'pulsePool', 'pulse']
+        ],
+        stop: 'bootFailed'
+      }
+    ].forEach(function (C) {
+      group(C.file.replace(/\.js$/, '') + ' page · a worker that fails names its cause (Grebe H, Tern #23507)', C.file.replace(/\.js$/, '') + ' · pool-realm · absence · §∅', function (T) {
+        var made = [];
+        function FakeWorker(src) {
+          this.src = src;
+          this.sent = [];
+          made.push(this);
+        }
+        FakeWorker.prototype.postMessage = function (m) {
+          this.sent.push(m);
+        };
+        FakeWorker.prototype.terminate = function () {};
+        var P = _poolPage(C.file, _POOL_HOOK_BOOT, null, FakeWorker);
+        if (!P) {
+          T.skip(C.file + ' is readable in this lane', 'not in env.sources, or its IIFE tail moved');
+          return;
+        }
+        T.ok('the page executes in the realm and hands its hook back', !P.err, P.err || '');
+        if (P.err) return;
+        var two = C.pools.length === 2;
+        T.ok(
+          '🔴 the page has workerErr and bootCause' + (two ? ' and bootCauses' : ''),
+          typeof P.workerErr === 'function' && typeof P.bootCause === 'function' && (!two || typeof P.bootCauses === 'function')
+        );
+        if (typeof P.workerErr !== 'function' || typeof P.bootCause !== 'function' || (two && typeof P.bootCauses !== 'function')) return;
+        var recs = C.pools.map(function (p) {
+          return P.pools()[p[1]];
+        });
+        function boot(n) {
+          made.length = 0;
+          if (two)
+            C.pools.forEach(function (p, i) {
+              P.bootKind(recs[i], p[2], n);
+            });
+          else P.bootPool(n);
+          recs = C.pools.map(function (p) {
+            return P.pools()[p[1]];
+          });
+        }
+        function status() {
+          return P.el('status').textContent;
+        }
+        function stop() {
+          P[C.stop]();
+          return status();
+        }
+        var pre = two ? C.pools[0][0] + ': ' : '';
+
+        T.eq('no worker started · the reason of an empty pool', P.bootCause([]), 'no worker started');
+        boot(2);
+        T.eq(
+          'CONTROL · the made-up Worker got ' + 2 * C.pools.length + ' workers, each with an init of its kind',
+          made
+            .map(function (w) {
+              return w.sent.length === 1 && w.sent[0].type === 'init' ? w.sent[0].kind : '?';
+            })
+            .join(','),
+          C.pools
+            .map(function (p) {
+              return p[2] + ',' + p[2];
+            })
+            .join(',')
+        );
+        T.ok(
+          '🔴 each worker has an onerror',
+          made.every(function (w) {
+            return typeof w.onerror === 'function';
+          })
+        );
+        T.eq('no answer yet · the reason is the limit, with its number', P.bootCause(recs[0]), 'no worker answered in 15 s');
+
+        /* the first worker throws while its script loads */
+        made[0].onerror({ message: 'ReferenceError: escapeHTML is not defined', filename: 'cohort-worker.js', lineno: 41 });
+        var r0 = recs[0][0];
+        T.eq('🔴 the error is the reason on the record of that worker, with file and line', r0.err, 'worker error: ReferenceError: escapeHTML is not defined (cohort-worker.js:41)');
+        T.ok('🔴 the error ends the boot of that worker at once (the wait was the full limit)', r0._res === null && r0.ready === false, JSON.stringify({ res: r0._res === null, ready: r0.ready }));
+        T.ok('CONTROL · the second worker still waits', typeof recs[0][1]._res === 'function' && recs[0][1].err === null);
+        made[1].onerror({});
+        T.eq('an error event with no message says so (a script that did not load gives none)', recs[0][1].err, 'worker error: no message');
+        T.eq('an error with a file and no line gives the file only', P.workerErr({ message: 'x', filename: 'a.js' }), 'worker error: x (a.js)');
+        T.eq('the pool reason is the FIRST error of the pool', P.bootCause(recs[0]), 'worker error: ReferenceError: escapeHTML is not defined (cohort-worker.js:41)');
+        var want =
+          'worker boot failed — ' + pre + 'worker error: ReferenceError: escapeHTML is not defined (cohort-worker.js:41)' + (two ? ' · ' + C.pools[1][0] + ': no worker answered in 15 s' : '');
+        T.eq('🔴 the status of the stopped run names the cause' + (two ? ' of each pool, with its realm' : ''), stop(), want);
+
+        /* the worker answers `ready` with an error of its own boot */
+        boot(1);
+        made[0].onmessage({ data: { type: 'ready', kind: C.pools[0][2], err: 'importScripts failed: pulsedex-dsp.js' } });
+        T.eq('🔴 a `ready` that carries an error is the reason too', P.bootCause(recs[0]), 'importScripts failed: pulsedex-dsp.js');
+        T.ok('...and that worker is not ready', recs[0][0].ready === false && recs[0][0]._res === null);
+
+        /* anti-vacuity: a good boot has no reason, and a late error takes the worker out */
+        boot(1);
+        made[0].onmessage({ data: { type: 'ready', kind: C.pools[0][2] } });
+        T.ok('CONTROL · a clean `ready` makes the worker ready and leaves no reason', recs[0][0].ready === true && recs[0][0].err === null);
+        if (two) T.eq('CONTROL · the status names only the pool with no ready worker', P.bootCauses(), C.pools[1][0] + ': no worker answered in 15 s');
+        made[0].onerror({ message: 'out of memory' });
+        T.ok('an error after the boot takes the worker out of the ready set and keeps its reason', recs[0][0].ready === false && recs[0][0].err === 'worker error: out of memory');
+      });
     });
 
     group('resp-acc-analysis app · mutation-kill · 7 real survivors of the least-exercised file of the sweep', 'resp-acc-analysis-app · mutation-kill · absence · §∅', function (T) {
