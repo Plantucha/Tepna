@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d4aaf18bcdbc" data-compute-hash="c5297bb0ceed"><head>
+<html lang="en" data-manifest-hash="e73dadcd1d7b" data-compute-hash="a67da24b5a22"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-+nlRGV0ILVCtcnLDQysDJuqrJ4G0Lq+FDAMw0l9xkOE=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-CTtBs6ROg+ziKCwc/N2cQhHnJBDB8oSHxWKrWlP2qAs=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PkLNhWDHb6ll75JuBds38wTLGP25EnvGYs2J6axjpr4=' 'sha256-RrsR//tDBceSr5GgmL/qduKLV+U86gGXn5z1aRPV80o=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-YRjQLp3AKcTFvAeo27kqg8jD9t+aNFxOL6Sus9B17kc=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZlBLLIjx7RVmm9oKaUShGwdjCebsXWR8LCpWKFpKZs=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5C8loGmha99x38IQ9Ie4pYbfUnIQ/nLmsoVj1RxUEsA=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-CTtBs6ROg+ziKCwc/N2cQhHnJBDB8oSHxWKrWlP2qAs=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PkLNhWDHb6ll75JuBds38wTLGP25EnvGYs2J6axjpr4=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-dybmtHjdRrubOT3MvCG32JOrZ7TPvQLzzCzq0m2TySg=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-f8YBCHedHAH7V3+ewhnzdLbcFhR/bRsLuoYS7Q0pW0I=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-hz+w+IbfvzJ+LZNqL/EByLVCRdPqhH28PmLq76H5iUE=' 'sha256-iEYoU0v0lQIHJ0kb1XUjtr1JhWLSvhSV2bRpVbhC/ug=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vUiB6irimCugv1yd2dcNcH/dKvZSk2+/IzpZ+uxmVRA=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -15105,9 +15105,15 @@ function detectClockSkew(recs, opts) {
       pairs.push({
         a: dated[i].node,
         b: dated[j].node,
+        /* The place of each record in `recs`. A node can have two records, so its name does not say which
+           one gave the lag (Tern #21181). */
+        aRec: recs.indexOf(dated[i]),
+        bRec: recs.indexOf(dated[j]),
         lagSec: est.lagSec,
         peakOverFloor: est.peakOverFloor,
         hits: est.hits,
+        nA: est.nA,
+        nB: est.nB,
         floor: est.floor,
         skewed: Math.abs(est.lagSec) > tolSec && est.peakOverFloor != null && est.peakOverFloor >= minPeak
       });
@@ -15121,11 +15127,22 @@ function detectClockSkew(recs, opts) {
     (byNode[p.a] = byNode[p.a] || []).push({ other: p.b, lagSec: p.lagSec, skewed: p.skewed, peakOverFloor: p.peakOverFloor });
     (byNode[p.b] = byNode[p.b] || []).push({ other: p.a, lagSec: -p.lagSec, skewed: p.skewed, peakOverFloor: p.peakOverFloor });
   });
+  /* ONE PAIR NAMES NO CLOCK (board #20964, OV-1). A lag between two nodes is one number about BOTH
+     clocks. With a single partner, the two sides each pass every test below with opposite signs, so
+     both got a finding, both moved, and the delay came back inverted. A finding needs two DISTINCT
+     partner nodes; a second record of the same node is not a second witness. */
+  var _partners = function (node) {
+    var seen = {};
+    (byNode[node] || []).forEach(function (r) {
+      if (r.other !== node) seen[r.other] = 1;
+    });
+    return Object.keys(seen).length;
+  };
   var findings = [];
   Object.keys(byNode).forEach(function (node) {
     var rel = byNode[node];
     if (
-      rel.length < 1 ||
+      _partners(node) < 2 ||
       !rel.every(function (r) {
         return r.skewed;
       })
@@ -15177,6 +15194,31 @@ function detectClockSkew(recs, opts) {
       note: node + ' timestamps appear ' + Math.abs(Math.round(medLag / 60)) + ' min ' + (medLag > 0 ? 'BEHIND' : 'AHEAD OF') + ' every other node — its internal clock is wrong, not its physiology.'
     });
   });
+  /* A skewed pair that the rule above leaves without a node is STATED, never dropped: the clocks do
+     disagree, and the reader must know that nothing says which one is wrong. `lagSec` is the shift to
+     ADD to `a` to line it up with `b`. Read before the RTC pass below, which is other evidence. */
+  var unattributed = pairs
+    .filter(function (p) {
+      return p.skewed && p.a !== p.b && (_partners(p.a) < 2 || _partners(p.b) < 2);
+    })
+    .map(function (p) {
+      /* `fitAgrees` is the chance test of the pair, and `runFusion` sets it from a fit of the two records. With
+         few events, two hits by chance pass the peak floor (Petrel #21029, P1), so the peak alone is
+         no evidence of a fault. `null` here says that no fit has examined the pair. */
+      return {
+        a: p.a,
+        b: p.b,
+        aRec: p.aRec,
+        bRec: p.bRec,
+        lagSec: p.lagSec,
+        peakOverFloor: p.peakOverFloor,
+        hits: p.hits,
+        nA: p.nA,
+        nB: p.nB,
+        fitAgrees: /** @type {boolean | null} */ (null),
+        reason: 'one-pair-only'
+      };
+    });
   /* FINISHED-WORK-IMPROVEMENTS §A 2b — declared RTC-readback findings. A rec that carries a
      `rtcOffsetS` above the same tolerance the pairwise estimator uses is a claim from a DEVICE+HOST
      RTC readback (the ring's crystal watched against the host, `_rtclog.csv` via
@@ -15200,7 +15242,7 @@ function detectClockSkew(recs, opts) {
       note: r.node + ' RTC readback declares clock ' + Math.abs(Math.round(o)) + 's ' + (o > 0 ? 'BEHIND' : 'AHEAD OF') + ' host — declared, not silently corrected.'
     });
   });
-  return { pairs: pairs, findings: findings, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
+  return { pairs: pairs, findings: findings, unattributed: unattributed, beatCheck: _beatSkewCheck(recs, pairs, opts), vetoes: vetoes, seamCensus: seamCensus };
 }
 
 /* ── BEAT-LEVEL CORROBORATION OF THE EVENT-DERIVED SKEW (§F6) ──────────────────────────────────────
@@ -15519,32 +15561,38 @@ function runFusion(recs, opts) {
      channel agrees at the same large offset (a sharp confident peak), while for a healthy node its
      channel set is split — the offender pulls one way, its peers sit at zero — and the peak lands at
      ~0. The offender is therefore simply the confident fit with the largest |offset|. */
+  var _timesOf = function (r) {
+    return r.events
+      .map(function (e) {
+        return e.tMs;
+      })
+      .filter(function (t) {
+        return t != null && isFinite(t);
+      });
+  };
+  var _chansOf = function (r) {
+    var byImpulse = {};
+    r.events.forEach(function (e) {
+      if (e.tMs == null || !isFinite(e.tMs)) return;
+      var k = e.impulse || 'event';
+      (byImpulse[k] = byImpulse[k] || []).push(e.tMs);
+    });
+    return Object.keys(byImpulse)
+      .sort()
+      .map(function (imp) {
+        return { node: r.node, channel: imp, times: byImpulse[imp] };
+      });
+  };
   var _fitFor = function (node) {
     /** @type {any} */ var anchor = null;
     /** @type {any[]} */ var chans = [];
     (recs || []).forEach(function (r) {
       if (!r || r.dateUnknown || !r.events || !r.events.length) return;
       if (r.node === node) {
-        anchor = r.events
-          .map(function (e) {
-            return e.tMs;
-          })
-          .filter(function (t) {
-            return t != null && isFinite(t);
-          });
+        anchor = _timesOf(r);
         return;
       }
-      var byImpulse = {};
-      r.events.forEach(function (e) {
-        if (e.tMs == null || !isFinite(e.tMs)) return;
-        var k = e.impulse || 'event';
-        (byImpulse[k] = byImpulse[k] || []).push(e.tMs);
-      });
-      Object.keys(byImpulse)
-        .sort()
-        .forEach(function (imp) {
-          chans.push({ node: r.node, channel: imp, times: byImpulse[imp] });
-        });
+      chans = chans.concat(_chansOf(r));
     });
     /* POOLED, not voted (POOLED-CLOCK-FIT-2026-07-31-BRIEF §5.5). A REPORTED refinement only —
        `skewApplied` below shifts events by `skew.findings[].offsetSec` from `detectClockSkew`, never by
@@ -15596,6 +15644,26 @@ function runFusion(recs, opts) {
      node the evidence cannot place. */
   var UNDISCIPLINED_NODES = { CPAPDex: 'no user-settable clock, no NTP — its offset is permanent and must be measured' };
   var _tolSec = opts.toleranceSec != null ? opts.toleranceSec : 120;
+  /* P1 (Tern #21065) — A PAIR IS STATED AS A FAULT ONLY WHEN A FIT CONFIRMS IT. The pooled fit has its
+     own null test, so a confident fit of either node whose shift agrees with the lag of the pair is
+     the evidence that the lag is not chance. A fit states the shift to ADD to its own node: the lag
+     itself for `a`, and the opposite sign for `b`.
+     The fit reads the TWO RECORDS of the entry (R1, Petrel #21164), not `skewFits`. That one is for a
+     node: with two records of one node it anchors on the last record and pools both as channels, so the
+     order of the files decided if the lag of the other record was confirmed. */
+  (skew.unattributed || []).forEach(function (p) {
+    var two = [recs[p.aRec], recs[p.bRec]];
+    var sides = [
+      { fit: fitClockOffsetPooled(_timesOf(two[0]), _chansOf(two[1]), opts), want: p.lagSec },
+      { fit: fitClockOffsetPooled(_timesOf(two[1]), _chansOf(two[0]), opts), want: -p.lagSec }
+    ].filter(function (s) {
+      return !!s.fit;
+    });
+    if (!sides.length) return;
+    p.fitAgrees = sides.some(function (s) {
+      return s.fit.confident === true && s.fit.offsetSec != null && isFinite(s.fit.offsetSec) && Math.abs(s.fit.offsetSec - s.want) <= _tolSec;
+    });
+  });
   var _cands = Object.keys(skewFits)
     .filter(function (n) {
       return Object.prototype.hasOwnProperty.call(UNDISCIPLINED_NODES, n) && !_measuredNodes[n];
@@ -15640,12 +15708,21 @@ function runFusion(recs, opts) {
   }
 
   var skewApplied = [];
+  /* A pairwise finding that the pooled fit outranks: it stays in `findings` and is listed here. */
+  var skewNotApplied = [];
   if ((skew.findings.length || _pooledPick) && opts.applyClockSkew !== false) {
     var byNode = {};
     skew.findings.forEach(function (f) {
       /* The coarse finding's own number is superseded by the pooled one for the SAME node — same
          correction, measured better — so a night the coarse detector did accept is not shifted twice
          nor shifted by the blunter estimate. */
+      /* ONE relative shift, ONE node moved (#20964, OV-1 rule 4). The pooled fit already lines its
+         node up with the others, so a pairwise move of a SECOND node counts the same shift twice. An
+         `rtc-readback` finding is a measurement of that node's own clock and still applies. */
+      if (_pooledPick && f.node !== _pooledPick.node && f.source !== 'rtc-readback') {
+        skewNotApplied.push({ node: f.node, offsetSec: f.offsetSec, reason: 'pooled-fit-moved-another-node', movedNode: _pooledPick.node });
+        return;
+      }
       byNode[f.node] = f;
     });
     if (_pooledPick) {
@@ -16075,6 +16152,10 @@ function runFusion(recs, opts) {
     clockSkew: {
       findings: skew.findings,
       applied: skewApplied,
+      /* Always arrays (#20964, OV-1). An empty array does NOT say that the clocks agree: a night with
+         too few events in each node has no pair to compare, and only an empty `pairs` shows that. */
+      notApplied: skewNotApplied,
+      unattributed: skew.unattributed || [],
       pairs: skew.pairs,
       fits: skewFits,
       beatCheck: skew.beatCheck || null,
@@ -43395,6 +43476,15 @@ __exports.PulseDex = window.PulseDex;
       const numericOpening = wc * step > WARMUP_FLOOR_MIN && warmMean != null && postMean != null && warmMean < TIR_CUT.low && warmMean < postMean - 25;
       return censoredOpening || numericOpening;
     };
+    /* GLU-L3 · a wear start that no row DECLARED is a guess: an export of a date range opens inside a wear,
+       and a lost Bluetooth link is not a new sensor. The pass removed a measured hypoglycaemia at both. So
+       only a declared sensor change, or a declared warm-up length, removes a block. At any other start the
+       readings stay in every figure and the block is published in `warmupSuspect`, for the reader to judge.
+       The warm-up runs from the change, so a change more than WARMUP_MAX_MIN before the first cell has
+       nothing left to suppress there. */
+    const _changes = Array.isArray(parsed.declaredChanges) ? parsed.declaredChanges.filter((d) => isFinite(d)) : [];
+    const startDeclared = (s) => _changes.some((d) => d <= gT[s] && gT[s] - d < WARMUP_MAX_MIN * 60000);
+    const warmupSuspect = [];
     let warmedOverBelow = 0,
       warmedOverAbove = 0,
       warmupWears = 0;
@@ -43413,6 +43503,12 @@ __exports.PulseDex = window.PulseDex;
           const next = cellAt(s, Math.min(WARMUP_MAX_MIN * 60000, gT[end] - gT[s] + hourMs));
           if (next <= end || !blockFires(end, next)) break;
           end = next;
+        }
+        if (!startDeclared(s)) {
+          let lowCells = 0;
+          for (let i = s; i < end; i++) if (gF[i] === FLAG.BELOW || (gF[i] === FLAG.OK && gV[i] < cutsFor(unit).low)) lowCells++;
+          warmupSuspect.push({ startMs: gT[s], min: Math.round((gT[end - 1] - gT[s]) / 60000 + step), lowMin: Math.round(lowCells * step), at: s === 0 ? 'file-start' : 'after-gap' });
+          continue;
         }
       }
       for (let i = s; i < end; i++) {
@@ -43599,6 +43695,7 @@ __exports.PulseDex = window.PulseDex;
       warmedOverBelow: Array.isArray(parsed.censored) ? warmedOverBelow : null,
       warmedOverAbove: Array.isArray(parsed.censored) ? warmedOverAbove : null,
       warmupWears,
+      warmupSuspect,
       // B3 — the warm-up block the pass tested: the device's declared length, or the 60-min default
       warmupWindow: {
         min: warmupDeclared != null ? warmupDeclared : WARMUP_DEFAULT_MIN,
@@ -43843,6 +43940,14 @@ __exports.PulseDex = window.PulseDex;
   //  CORE GLYCEMIC METRICS
   // ════════════════════════════════════════════════════════════════════════
   const TIR_CUT = { vlow: 54, low: 70, high: 180, vhigh: 250 }; // mg/dL consensus 2019
+  const TIGHT_HIGH = 140; // mg/dL, time in tight range
+  /* GLU-L1 · the consensus states each edge in both units (3.0 / 3.9 / 7.8 / 10.0 / 13.9 mmol/L), and the
+     pairs are not exact conversions: 10.0 mmol/L is 180.18 mg/dL. The grid holds mg/dL, so a mmol/L file
+     was counted against edges that its own cells sit just above. A file in mmol/L reads its own edges.
+     Each one is multiplied here, never typed: 13.9 x 18.018 is 250.4502 and a rounded 250.45 fails. */
+  const CUTS_MGDL = { vlow: TIR_CUT.vlow, low: TIR_CUT.low, tight: TIGHT_HIGH, high: TIR_CUT.high, vhigh: TIR_CUT.vhigh };
+  const CUTS_MMOL = { vlow: 3.0 * MGDL_PER_MMOL, low: 3.9 * MGDL_PER_MMOL, tight: 7.8 * MGDL_PER_MMOL, high: 10.0 * MGDL_PER_MMOL, vhigh: 13.9 * MGDL_PER_MMOL };
+  const cutsFor = (unit) => (unit === 'mmol/L' ? CUTS_MMOL : CUTS_MGDL);
 
   /* ── ∅ ONE PREDICATE FOR "THIS IS A GLUCOSE READING" (A5) ─────────────────────────────────
      A CGM reports a concentration, so 0 and every negative number name no reading. The module asked
@@ -43856,7 +43961,8 @@ __exports.PulseDex = window.PulseDex;
     return typeof v === 'number' && Number.isFinite(v) && v > 0;
   }
 
-  function coreMetrics(vals, outOfRange) {
+  function coreMetrics(vals, outOfRange, unit) {
+    const cut = cutsFor(unit);
     /* §∅ — the panel is computed over MEASURED readings only. The old body fed every entry to the
        TIR loop (`null < 54` is true, so ten nulls read as 100 % time below range) and divided by
        `vals.length || 1`, so zero readings published GMI 3.3 and eHbA1c 1.6 over n 1. A non-finite
@@ -43921,15 +44027,15 @@ __exports.PulseDex = window.PulseDex;
       tar1 = 0,
       tar2 = 0;
     for (const g of vals) {
-      if (g < TIR_CUT.vlow) tbr2++;
-      else if (g < TIR_CUT.low) tbr1++;
-      else if (g <= TIR_CUT.high) tir++;
-      else if (g <= TIR_CUT.vhigh) tar1++;
+      if (g < cut.vlow) tbr2++;
+      else if (g < cut.low) tbr1++;
+      else if (g <= cut.high) tir++;
+      else if (g <= cut.vhigh) tar1++;
       else tar2++;
     }
     let tight = 0;
     for (const g of vals) {
-      if (g >= 70 && g <= 140) tight++;
+      if (g >= cut.low && g <= cut.tight) tight++;
     } // Time in Tight Range (2023 consensus addition)
     tbr2 += nBelow;
     tar2 += nAbove;
@@ -44030,7 +44136,9 @@ __exports.PulseDex = window.PulseDex;
   }
 
   // MODD: mean of |G(t) − G(t−24h)|
-  function modd(c) {
+  /* `meta` is an optional last parameter (as in `gvp`): it receives the pair count, because five pairs —
+     25 minutes past the first day — already give a value. */
+  function modd(c, meta) {
     const lag = Math.round((24 * 60) / c.cadence);
     if (lag < 1 || c.N <= lag) return null;
     const diffs = [];
@@ -44038,6 +44146,7 @@ __exports.PulseDex = window.PulseDex;
       if (!_ana(c, i) || !_ana(c, i - lag)) continue;
       diffs.push(Math.abs(c.gV[i] - c.gV[i - lag]));
     }
+    if (meta) meta.pairs = diffs.length;
     if (diffs.length < 5) return null;
     return round(meanOf(diffs), 0);
   }
@@ -44052,7 +44161,35 @@ __exports.PulseDex = window.PulseDex;
      guard BOTH endpoints; gvp was the only one of the four that did not.
      `meta` is an optional LAST param (§🧪 back-compat): the scalar contract is unchanged, and a caller
      that wants the basis passes an object to receive the pair counts. */
-  function gvp(c, meta) {
+  /* GLU-L2 · GVP and MAG are path lengths, so at a cadence under 5 min they measured the integer rounding
+     of the file: a wearer flat at 110.5 mg/dL read GVP 22.4 at 1 min and 1.4 at 5 min. Both are defined
+     on 5-min traces, so a denser grid is read as the mean of the analysable cells of each 5-min bin. A
+     bin with under half of its cells is absent, so a hole stays a hole. `pathCadenceMin` states the basis. */
+  const PATH_CADENCE_MIN = 5;
+  function _pathView(c) {
+    if (c.cadence == null || c.cadence >= PATH_CADENCE_MIN || !c.N) return c;
+    const binMs = PATH_CADENCE_MIN * 60000;
+    const nb = Math.floor((c.gT[c.N - 1] - c.gT[0]) / binMs) + 1;
+    const sum = new Float64Array(nb),
+      cnt = new Uint32Array(nb),
+      gV = new Float64Array(nb),
+      gF = new Uint8Array(nb);
+    for (let i = 0; i < c.N; i++) {
+      if (!_ana(c, i)) continue;
+      const b = Math.floor((c.gT[i] - c.gT[0]) / binMs);
+      sum[b] += c.gV[i];
+      cnt[b]++;
+    }
+    const need = PATH_CADENCE_MIN / c.cadence / 2;
+    for (let b = 0; b < nb; b++) {
+      const ok = cnt[b] > 0 && cnt[b] >= need;
+      gV[b] = ok ? sum[b] / cnt[b] : NaN;
+      gF[b] = ok ? c.FLAG.OK : c.FLAG.GAP_LONG;
+    }
+    return { N: nb, gV, gF, cadence: PATH_CADENCE_MIN, FLAG: c.FLAG };
+  }
+  function gvp(rec, meta) {
+    const c = _pathView(rec);
     let L = 0,
       L0 = 0,
       pairs = 0,
@@ -44106,7 +44243,9 @@ __exports.PulseDex = window.PulseDex;
     const _conga2 = conga(c, 2, _why.conga2h);
     const _conga4 = conga(c, 4, _why.conga4h);
     const _mag = magRate(c, _why.mag);
-    const _grade = grade(ana.vals, _why.grade);
+    const _grade = grade(ana.vals, _why.grade, c.unit);
+    // null = no lag of one day exists in this record, so no pair was looked for
+    const _moddMeta = { pairs: null };
     const _jIndex = round(0.001 * Math.pow(core.mean + sd, 2), 1);
     if (_jIndex == null) _reasons.jIndex = core.mean == null || sd == null ? 'mean-or-sd-absent' : 'not-finite';
     for (const k of Object.keys(_why)) if (_why[k].reason) _reasons[k] = _why[k].reason;
@@ -44115,9 +44254,12 @@ __exports.PulseDex = window.PulseDex;
       conga1: _conga1,
       conga2: _conga2,
       conga4: _conga4,
-      modd: modd(c),
+      modd: modd(c, _moddMeta),
+      moddPairs: _moddMeta.pairs,
       gvp: gvp(c, _gvpMeta),
       // the path length means nothing without the steps it was drawn over
+      // GLU-L2 · the step of the trace GVP and MAG were read on, and the step the file has
+      pathCadenceMin: c.cadence == null ? null : Math.max(c.cadence, PATH_CADENCE_MIN),
       gvpPairs: _gvpMeta.pairs,
       gvpComparable: _gvpMeta.comparable,
       jIndex: _jIndex,
@@ -44134,7 +44276,8 @@ __exports.PulseDex = window.PulseDex;
   }
 
   // MAG — mean absolute glucose change per hour (rate of change magnitude)
-  function magRate(c, sink) {
+  function magRate(rec, sink) {
+    const c = _pathView(rec);
     let sum = 0,
       hrs = 0;
     for (let i = 1; i < c.N; i++) {
@@ -44151,7 +44294,8 @@ __exports.PulseDex = window.PulseDex;
   }
 
   // GRADE — Glycaemic Risk Assessment Diabetes Equation (Hill 2007), + zone contributions
-  function grade(vals, sink) {
+  function grade(vals, sink, unit) {
+    const cut = cutsFor(unit);
     let sum = 0,
       n = 0,
       hypo = 0,
@@ -44167,8 +44311,8 @@ __exports.PulseDex = window.PulseDex;
       g = Math.min(50, g);
       sum += g;
       n++;
-      if (bg < 70) hypo += g;
-      else if (bg <= 140) eu += g;
+      if (bg < cut.low) hypo += g;
+      else if (bg <= cut.tight) eu += g;
       else hyper += g;
     }
     /* MET-1 §∅ — the GRADE domain floor is not an absence test (see above), so a record can hold
@@ -44225,20 +44369,46 @@ __exports.PulseDex = window.PulseDex;
       if (sink) sink.reason = 'no-meal-markers';
       return null;
     }
-    const days = byDay(c);
-    const acc = meals.map((m) => ({ label: m.label, category: m.category, minOfDay: m.minOfDay, baselines: [], peaks: [], ttp: [], d2h: [], ret: [] }));
-    for (const [, cells] of days) {
-      for (let mi = 0; mi < meals.length; mi++) {
-        const m = meals[mi];
+    /* GLU-L4 / GLU-L6 · each meal is a STAMP, and its window walks the grid by time, so it crosses midnight.
+       A marker from a food log carries `events`, the stamps it was eaten at, and is scored at those alone.
+       A marker typed by hand has a time of day and no date, so it is assumed eaten on every day. */
+    const acc = meals.map((m) => ({
+      label: m.label,
+      category: m.category,
+      dated: Array.isArray(m.events),
+      nEvents: 0,
+      baselines: [],
+      peaks: [],
+      ttp: [],
+      d2h: [],
+      ret: []
+    }));
+    const minAt = (ms) => Math.floor(ms / 60000);
+    const DAY_MIN = 1440;
+    const firstDay = c.N ? Math.floor(minAt(c.gT[0]) / DAY_MIN) : 0,
+      lastDay = c.N ? Math.floor(minAt(c.gT[c.N - 1]) / DAY_MIN) : -1;
+    for (let mi = 0; mi < meals.length; mi++) {
+      const stamps = [];
+      if (acc[mi].dated) for (const e of meals[mi].events) stamps.push(minAt(e));
+      else for (let d = firstDay; d <= lastDay; d++) stamps.push(d * DAY_MIN + meals[mi].minOfDay);
+      acc[mi].nEvents = stamps.length;
+      for (const at of stamps) {
         const base = [];
         const seq = [];
-        for (const i of cells) {
+        // the first cell at or after 30 min before the meal, by bisection on the grid's own clock
+        let lo = 0,
+          hi = c.N;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (minAt(c.gT[mid]) < at - 30) lo = mid + 1;
+          else hi = mid;
+        }
+        for (let i = lo; i < c.N; i++) {
+          const rel = minAt(c.gT[i]) - at;
+          if (rel > 180) break;
           if (!_ana(c, i)) continue;
-          const d = new Date(c.gT[i]);
-          const mod = d.getUTCHours() * 60 + d.getUTCMinutes();
-          const rel = mod - m.minOfDay;
-          if (rel >= -30 && rel < 0) base.push(c.gV[i]);
-          if (rel >= 0 && rel <= 180) seq.push({ rel, v: c.gV[i] });
+          if (rel < 0) base.push(c.gV[i]);
+          else seq.push({ rel, v: c.gV[i] });
         }
         if (seq.length < 6 || base.length < 2) continue;
         seq.sort((a, b) => a.rel - b.rel);
@@ -44263,19 +44433,29 @@ __exports.PulseDex = window.PulseDex;
           }
         }
         const ret = seq.some((s) => s.rel > ttp && s.v <= baseline + 15);
+        // a window that the record's end or a hole cuts did not see 3 h, so it cannot say "never returned"
+        const reached = seq[seq.length - 1].rel >= 165;
         const pm = acc[mi];
         pm.baselines.push(baseline);
-        pm.peaks.push(peak - baseline);
-        pm.ttp.push(ttp);
+        // a maximum on the last cell of a cut window is where the data stopped, not a peak
+        if (reached || ttp < seq[seq.length - 1].rel) {
+          pm.peaks.push(peak - baseline);
+          pm.ttp.push(ttp);
+        }
         if (v2 != null) pm.d2h.push(v2 - baseline);
-        pm.ret.push(ret ? 1 : 0);
+        if (reached) pm.ret.push(ret ? 1 : 0);
       }
     }
     const out = acc
       .map((pm) => ({
         label: pm.label,
         category: pm.category,
-        nDays: pm.peaks.length,
+        nDays: pm.baselines.length,
+        peakOf: pm.peaks.length,
+        // `log` = scored at the stamps of the food log; `assumed-daily` = a hand-typed time, scored on each day
+        basis: pm.dated ? 'log' : 'assumed-daily',
+        nEvents: pm.nEvents,
+        returnedOf: pm.ret.length,
         baseline: pm.baselines.length ? round(meanOf(pm.baselines), 0) : null,
         peakDelta: pm.peaks.length ? round(meanOf(pm.peaks), 0) : null,
         timeToPeakMin: pm.ttp.length ? round(meanOf(pm.ttp), 0) : null,
@@ -44389,7 +44569,7 @@ __exports.PulseDex = window.PulseDex;
       const night = h < 6;
       // a Low cell is below the sensor range, so it is below 70 and it has no value to take a minimum over
       const below = c.gF[i] === c.FLAG.BELOW;
-      const lo = below || (_ana(c, i) && c.gV[i] < 70);
+      const lo = below || (_ana(c, i) && c.gV[i] < cutsFor(c.unit).low);
       if (night && lo) {
         if (!run) run = { s: i, min: Infinity, below: false };
         if (below) run.below = true;
@@ -44436,15 +44616,18 @@ __exports.PulseDex = window.PulseDex;
      compression) is a discontinuity: it closes an open episode as `endedBy: 'gap'` and restarts
      the recovery count, because nothing says what the glucose did across it. */
   const EPISODE_DEFS = {
-    hypoEpisodes: { side: 'low', enter: 70, exit: 70 },
-    hypo2Episodes: { side: 'low', enter: 54, exit: 70 },
-    hyperEpisodes: { side: 'high', enter: 180, exit: 180 },
-    hyper2Episodes: { side: 'high', enter: 250, exit: 250 }
+    hypoEpisodes: { side: 'low', enter: 70, exit: 70, enterCut: 'low', exitCut: 'low' },
+    hypo2Episodes: { side: 'low', enter: 54, exit: 70, enterCut: 'vlow', exitCut: 'low' },
+    hyperEpisodes: { side: 'high', enter: 180, exit: 180, enterCut: 'high', exitCut: 'high' },
+    hyper2Episodes: { side: 'high', enter: 250, exit: 250, enterCut: 'vhigh', exitCut: 'vhigh' }
   };
   function glucoseEpisodes(c, def) {
     if (c.cadence == null) return { n: null, totalMin: null, episodes: null, reason: 'cadence-unmeasured' };
     const minCells = Math.max(1, Math.round(15 / c.cadence));
     const low = def.side === 'low';
+    const cut = cutsFor(c.unit);
+    const enter = def.enterCut ? cut[def.enterCut] : def.enter;
+    const exit = def.exitCut ? cut[def.exitCut] : def.exit;
     const eps = [];
     let run = /** @type {any} */ (null); // candidate or open episode
     let rec = 0; // consecutive recovered cells inside an open episode
@@ -44473,8 +44656,8 @@ __exports.PulseDex = window.PulseDex;
       }
       seen++;
       const v = c.gV[i];
-      const beyond = cens || (!otherCens && (low ? v < def.enter : v > def.enter));
-      const recovered = otherCens || (!cens && (low ? v >= def.exit : v <= def.exit));
+      const beyond = cens || (!otherCens && (low ? v < enter : v > enter));
+      const recovered = otherCens || (!cens && (low ? v >= exit : v <= exit));
       if (!run) {
         if (beyond) run = { s: i, last: i, x: cens ? null : v, censored: cens, open: minCells <= 1 };
         continue;
@@ -44513,6 +44696,7 @@ __exports.PulseDex = window.PulseDex;
      `isFloor` says the published area is a lower bound. Fewer than one analysable hour → null. */
   function glucoseAuc(c) {
     if (c.cadence == null) return { aucBelow70: null, aucAbove180: null, measuredHours: null, censoredBelow: null, censoredAbove: null, reason: 'cadence-unmeasured' };
+    const cut = cutsFor(c.unit);
     let below = 0,
       above = 0,
       cells = 0,
@@ -44524,8 +44708,8 @@ __exports.PulseDex = window.PulseDex;
       if (!_ana(c, i)) continue;
       cells++;
       const v = c.gV[i];
-      if (v < 70) below += 70 - v;
-      else if (v > 180) above += v - 180;
+      if (v < cut.low) below += cut.low - v;
+      else if (v > cut.high) above += v - cut.high;
     }
     const hours = (cells * c.cadence) / 60;
     if (hours < 1) return { aucBelow70: null, aucAbove180: null, measuredHours: round(hours, 2), censoredBelow: cb, censoredAbove: ca, reason: 'under-1-measured-hour' };
@@ -44799,7 +44983,7 @@ __exports.PulseDex = window.PulseDex;
         if (refused) refused.push({ day: k, n: nMeasured, reason: 'under-6-readings' });
         continue;
       }
-      const cm = coreMetrics(vals, _censoredIn(c, cells));
+      const cm = coreMetrics(vals, _censoredIn(c, cells), c.unit);
       // §∅ — the day's count is its MEASURED readings; a day of fewer than 6 is skipped as before.
       const { tbr1, tbr2, tar1, tar2 } = cm.tir;
       if (cm.n < 6 || tbr1 == null || tbr2 == null || tar1 == null || tar2 == null) {
@@ -45105,7 +45289,7 @@ __exports.PulseDex = window.PulseDex;
     // RAW means pre-CLEANING (warm-up, gaps, compression), not pre-absence: an absent reading is not
     // at the clip rail, and `Math.min` over a null reads 0, which is a floor no sensor reported.
     const clampSat = detectClampSaturation(frame.vMgdl);
-    const core = coreMetrics(ana.vals, _censoredIn(c, null));
+    const core = coreMetrics(ana.vals, _censoredIn(c, null), c.unit);
     /* GD-2 · a bridged short-gap cell (`FLAG.GAP`) is interpolated, and `_ana` admits it, so it sits inside
        `n`, the mean, the GMI and the TIR share. The record states how many of its `n` cells the sensor read
        and how many the bridge drew. Reduced coverage annotates: no figure changes, and a consumer reads the
@@ -45226,6 +45410,8 @@ __exports.PulseDex = window.PulseDex;
             },
       // how many wears the warm-up pass fired on; 0 means it looked at every wear and suppressed none
       warmupWears: c.warmupWears,
+      // GLU-L3 · opening blocks that read like a warm-up at a start no row declared; counted, not removed
+      warmupSuspect: c.warmupSuspect,
       // B3 — the warm-up block the pass tested, and whether a producer declared it or the default ran
       warmupWindow: c.warmupWindow,
       clampSat,
@@ -45394,7 +45580,45 @@ __exports.PulseDex = window.PulseDex;
   //   · TIMESTAMPED SERVINGS (rows with a time): times → meal markers (carb g →
   //     light/medium/heavy) for excursion tagging.
   // ════════════════════════════════════════════════════════════════════════
-  function pearson(xs, ys) {
+  /* GLU-L5 · two-sided p of r = 0 over n independent pairs: Student t with n - 2 degrees of freedom, by the
+     finite series that holds for a whole number of them, so no table and no approximation. */
+  function pearsonP(r, n) {
+    if (r == null || !(n >= 3)) return null;
+    const df = n - 2;
+    if (Math.abs(r) >= 1) return 0;
+    const cos2 = 1 - r * r, // cos² of atan(t / √df)
+      sin = Math.abs(r);
+    let term = 1,
+      sum = 0;
+    if (df % 2 === 0) {
+      for (let k = 0; k < df / 2; k++) {
+        if (k) term *= (cos2 * (2 * k - 1)) / (2 * k);
+        sum += term;
+      }
+      return Math.max(0, 1 - sin * sum);
+    }
+    for (let k = 0; k < (df - 1) / 2; k++) {
+      if (k) term *= (cos2 * 2 * k) / (2 * k + 1);
+      sum += term;
+    }
+    return Math.max(0, 1 - (2 / Math.PI) * (Math.asin(sin) + sin * Math.sqrt(cos2) * sum));
+  }
+  /* A strength word needs an r that chance gives in at most 5 % of records of this length. Of 3-day records
+     with no relation in them, 59 % read "strong". Under 7 days a true r of 0.7 passes in fewer than half of
+     the records, so the answer there is "too few days", which is not "no relation". */
+  const CORR_MIN_DAYS = 7;
+  function corrStrength(r, n, p) {
+    if (r == null) return { word: null, reason: 'no-correlation' };
+    if (n < CORR_MIN_DAYS) return { word: null, reason: 'too-few-days' };
+    if (p == null || p > 0.05) return { word: null, reason: 'not-distinguishable-from-none' };
+    const a = Math.abs(r);
+    return { word: a < 0.4 ? 'weak' : a < 0.6 ? 'moderate' : 'strong', reason: null };
+  }
+  function pearson(xs, ys, meta) {
+    if (meta) {
+      meta.n = Math.min(xs.length, ys.length);
+      meta.p = null;
+    }
     const n = Math.min(xs.length, ys.length);
     if (n < 3) return null;
     let sx = 0,
@@ -45416,7 +45640,9 @@ __exports.PulseDex = window.PulseDex;
       dy += b * b;
     }
     if (dx === 0 || dy === 0) return null;
-    return +(num / Math.sqrt(dx * dy)).toFixed(2);
+    const rr = num / Math.sqrt(dx * dy);
+    if (meta) meta.p = pearsonP(rr, n);
+    return +rr.toFixed(2);
   }
   /* §∅ ABSENCE IS NULL — an unmeasured meal has no carbohydrate band. The old form read
      `g == null ? 'medium'`, so a meal with NO gram figure took the same grade as a measured 30-74 g
@@ -45542,7 +45768,7 @@ __exports.PulseDex = window.PulseDex;
         fat: num(cells, ci.fat)
       };
       const key = dayKeyStr(ms);
-      if (hasTime && carbVal != null && carbVal >= 8) {
+      if (hasTime && carbVal != null && carbVal > 0) {
         const d = new Date(ms);
         servings.push({ ms, minOfDay: d.getUTCHours() * 60 + d.getUTCMinutes(), carbs: carbVal, label: cells[ci.group] || 'Meal' });
       }
@@ -45559,34 +45785,68 @@ __exports.PulseDex = window.PulseDex;
       }
     }
 
-    // build meal markers from timestamped servings (cluster within 45 min → one meal)
-    let mealMarkers = null;
+    /* GLU-L6 · meal markers from the log. The old form kept a time-of-day bin and dropped the dates, so a cake
+       eaten once was scored on every day, a dinner of three foods was graded by one food, and a dinner at 18:50
+       or 19:10 became two meals. Now: servings within MEAL_JOIN_MIN of the first one are ONE meal event, with
+       their carbohydrate summed; the 8 g floor reads the meal, not the food. Events then group into markers by
+       time of day, on a gap and a width limit, never on a fixed bin. `events` holds each event's own stamp.
+       `carbsAvg` is per meal, `carbsTotal` over all of them, and `occurrences` names the divisor. */
+    const MEAL_JOIN_MIN = 45,
+      MEAL_FLOOR_G = 8,
+      DAY_MIN = 1440;
+    let mealMarkers = null,
+      nServings = 0;
     if (hasTime && servings.length) {
-      servings.sort((a, b) => a.minOfDay - b.minOfDay);
-      const byMeal = new Map();
-      for (const s of servings) {
-        const bucket = Math.round(s.minOfDay / 45);
-        const k = bucket;
-        if (!byMeal.has(k)) byMeal.set(k, { minSum: 0, carbs: 0, n: 0, label: s.label });
-        const m = byMeal.get(k);
-        m.minSum += s.minOfDay;
-        m.carbs += s.carbs;
-        m.n++;
+      servings.sort((x, y) => x.ms - y.ms);
+      const joined = [];
+      for (const sv of servings) {
+        const ev = joined[joined.length - 1];
+        if (ev && sv.ms - ev.ms <= MEAL_JOIN_MIN * 60000) {
+          ev.carbs += sv.carbs;
+          ev.n++;
+        } else joined.push({ ms: sv.ms, at: sv.minOfDay, carbs: sv.carbs, n: 1, label: sv.label });
       }
-      mealMarkers = [...byMeal.values()].map((m) => {
-        const mod = Math.round(m.minSum / m.n);
-        /* F3 — `m.carbs` sums EVERY serving in this bucket across EVERY day of the file: the bucket is a
-           time of day (round(minOfDay / 45)), not a calendar day, so ten breakfasts merge into one. The
-           old expression divided that total by `m.n * 0 + 1`, a constant 1, and the forEach below then
-           re-graded the same rounded total — so the field named `carbsAvg` carried a multi-day total and
-           `carbCategory` graded it: ten 20 g breakfasts read `heavy` at 200 g where each was `light`.
-           Divided by the occurrence count, so the average is an average and the grade is a meal-sized
-           number. `carbsTotal` keeps the old quantity under its own name and `occurrences` names the
-           divisor, so a reader can tell an average over ten days from one over a single serving. */
-        const carbsTotal = Math.round(m.carbs);
-        const carbsAvg = Math.round(m.carbs / m.n);
-        return { minOfDay: mod, category: carbCategory(carbsAvg), label: m.label, carbsAvg, carbsTotal, occurrences: m.n };
+      const events = joined.filter((ev) => ev.carbs >= MEAL_FLOOR_G).sort((x, y) => x.at - y.at || x.ms - y.ms);
+      for (const ev of events) nServings += ev.n;
+      // the day is a circle: open it at its widest empty stretch, so a snack near midnight stays one marker
+      let open = 0,
+        widest = -1;
+      for (let i = 0; i < events.length; i++) {
+        const before = i ? events[i].at - events[i - 1].at : events[0].at + DAY_MIN - events[events.length - 1].at;
+        if (before > widest) {
+          widest = before;
+          open = i;
+        }
+      }
+      const groups = [];
+      for (let i = 0; i < events.length; i++) {
+        const ev = events[(open + i) % events.length];
+        const at = ev.at + (open + i >= events.length ? DAY_MIN : 0);
+        const g = groups[groups.length - 1];
+        if (g && at - g.last <= MEAL_JOIN_MIN && at - g.first <= 2 * MEAL_JOIN_MIN) {
+          g.last = at;
+          g.sum += at;
+          g.list.push(ev);
+        } else groups.push({ first: at, last: at, sum: at, list: [ev] });
+      }
+      const markers = groups.map((g) => {
+        const n = g.list.length;
+        const carbs = g.list.reduce((t, ev) => t + ev.carbs, 0);
+        const names = new Map();
+        for (const ev of g.list) names.set(ev.label, (names.get(ev.label) || 0) + 1); // absence-ok: a tally of food names starts at a legal zero
+        const label = [...names.entries()].sort((x, y) => y[1] - x[1])[0][0];
+        const carbsAvg = Math.round(carbs / n);
+        return {
+          minOfDay: Math.round(g.sum / n) % DAY_MIN,
+          category: carbCategory(carbsAvg),
+          label,
+          carbsAvg,
+          carbsTotal: Math.round(carbs),
+          occurrences: n,
+          events: g.list.map((ev) => ev.ms).sort((x, y) => x - y)
+        };
       });
+      if (markers.length) mealMarkers = markers.sort((x, y) => x.minOfDay - y.minOfDay);
     }
 
     const daily = [...days.values()]
@@ -45611,7 +45871,7 @@ __exports.PulseDex = window.PulseDex;
       daily,
       mealMarkers,
       nDays: daily.length,
-      nServings: servings.length,
+      nServings,
       // GQ-1 F1 · rows refused because the file proved both day orders; the reason is null when it did not.
       rowsDropped: { dayOrder: nutDayOrderDropped },
       dayOrderReason: nutContradictory ? DAY_ORDER_CONTRADICTORY : null
@@ -45651,6 +45911,7 @@ __exports.PulseDex = window.PulseDex;
     const col = (k) => matched.map((m) => m[k]);
     const carbsKey = matched.some((m) => m.netCarbs != null) ? 'netCarbs' : 'carbs';
     const carbs = col(carbsKey).map((v) => (v == null ? NaN : v));
+    const stats = [];
     const pair = (a, b) => {
       const xs = [],
         ys = [];
@@ -45660,7 +45921,10 @@ __exports.PulseDex = window.PulseDex;
           ys.push(b[i]);
         }
       }
-      return pearson(xs, ys);
+      const meta = { n: 0, p: null };
+      const rv = pearson(xs, ys, meta);
+      stats.push(Object.assign({ n: meta.n, p: meta.p }, corrStrength(rv, meta.n, meta.p)));
+      return rv;
     };
     const corr = {
       carbsVsMean: pair(carbs, col('mean')),
@@ -45676,7 +45940,10 @@ __exports.PulseDex = window.PulseDex;
         col('tir')
       )
     };
-    return { matchedDays: matched.length, carbsKey, matched, corr, overlap: matched.length };
+    // one row for each pair: its own day count (a pair drops the days where its nutrient is absent), p and word
+    const corrStats = /** @type {Record<string, any>} */ ({});
+    Object.keys(corr).forEach((k, i) => (corrStats[k] = stats[i]));
+    return { matchedDays: matched.length, carbsKey, matched, corr, corrStats, overlap: matched.length };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -45810,6 +46077,7 @@ __exports.PulseDex = window.PulseDex;
         outOfRange: r.outOfRange || null,
         warmedOver: r.warmedOver || null,
         warmupWears: r.warmupWears,
+        warmupSuspect: r.warmupSuspect || null,
         warmupWindow: r.warmupWindow || null,
         // §∅ A5 — readings of 0 or less, dropped at the absence gate. null = the producer never looked.
         nNonPositiveIn: r.nNonPositiveIn != null ? r.nNonPositiveIn : null,
@@ -45889,6 +46157,7 @@ __exports.PulseDex = window.PulseDex;
         conga2h: r.conga2,
         conga4h: r.conga4,
         modd: r.modd,
+        moddPairs: r.moddPairs == null ? null : r.moddPairs,
         gvp: r.gvp,
         jIndex: r.jIndex,
         lbgi: r.lbgi,
@@ -46405,6 +46674,8 @@ __exports.PulseDex = window.PulseDex;
         warmedOver: r.warmedOver || null,
         // B3 — the warm-up block the pass tested: { min, maxMin, source: 'declared' | 'default' }
         warmupWindow: r.warmupWindow || null,
+        // GLU-L3 · opening blocks that read like a warm-up where no sensor change is declared; still counted
+        warmupSuspect: r.warmupSuspect || null,
         /* §F1.1 — CONTINUOUS coverage, the sibling of HRVDex's sparse block (§6.2). GlucoDex declared no
            duration key `adaptEnvelopeNode` reads, so a well-controlled ZERO-EVENT CGM record collapsed to
            a point at t0Ms — the healthiest record was the one that dropped out of fusion.
@@ -46500,6 +46771,7 @@ __exports.PulseDex = window.PulseDex;
         titr: r.titr,
         mage: r.mage == null ? null : r.mage,
         modd: r.modd == null ? null : r.modd,
+        moddPairs: r.moddPairs == null ? null : r.moddPairs,
         adrr: r.adrr == null ? null : r.adrr,
         // the days the mean averaged, of the calendar days the record holds — a 2-of-7 mean is not a week
         adrrDays: r.adrrDays == null ? null : r.adrrDays,
@@ -46507,6 +46779,7 @@ __exports.PulseDex = window.PulseDex;
         gvp: r.gvp == null ? null : r.gvp,
         // the path length's basis — steps actually traced, of steps in the grid. Without it a
         // consumer cannot tell a fully-observed night from one mostly reconstructed across gaps.
+        pathCadenceMin: r.pathCadenceMin == null ? null : r.pathCadenceMin,
         gvpPairs: r.gvpPairs == null ? null : r.gvpPairs,
         gvpComparable: r.gvpComparable == null ? null : r.gvpComparable,
         /* MET-1 — COMPUTED, AND OFF THE BUS. `variability()` computes CONGA at 1 h, 2 h and 4 h,
@@ -46712,7 +46985,11 @@ __exports.PulseDex = window.PulseDex;
     _quantile: quantile,
     hhmm,
     parseNutrition,
+    correlateNutrition,
     pearson,
+    pearsonP,
+    corrStrength,
+    cutsFor,
     // exposed for the §∅ absence group: `carbCategory`'s absent arm is unreachable through
     // parseNutrition, because the serving push drops a serving with no carb figure before it can
     // reach a meal bucket. The grade is this function's contract, so the group asserts it here.
@@ -62765,6 +63042,85 @@ __exports.PpgDex = window.PpgDex;
     return acc && acc._accFsSource ? acc._accFsSource : null;
   }
 
+  /* ∅ ABSENT ROWS KEEP THEIR PLACE (Heron #20121 finding 5, Tern #20131). Every reader below turns a
+     sample INDEX into a time through the rate, so rows that the strap file does not hold moved each
+     later sample to an earlier epoch: a file with no rows from 40 to 50 min put motion of 75 min at
+     65 min, and the last epochs of the night read no motion. This lays the rows on one grid by their
+     stamps. A step of more than 1 s between two rows is a hole, and NaN rows fill it, never 0. A
+     shorter step stays as it is: a host stamp carries arrival jitter of up to about 0.2 s, and a
+     grid that followed the jitter would add rows that no device lost.
+     SHORT LOSSES ADD UP (Tern #20159). 300 losses of 0.72 s each stay below that limit and move the
+     end of a night by 216 s, and a true rate of 24.9 Hz read as 25 does the same with no loss. So
+     `_accSum` then compares the time between the first and the last stamp with the rows between them.
+     A stream with no hole and an agreeing sum comes back as the SAME array, so nothing moves on it.
+     Hole rows carry no stamp, so a second call finds no hole and changes nothing. A step past the longest span this node
+     accepts is no hole in a night: the rows after it have no place, and they are not laid out. */
+  const ACC_HOLE_MS = 1000;
+  const _ACC_HOLE_ROW = Object.freeze({ tsMs: null, x: NaN, y: NaN, z: NaN });
+  function _accGrid(acc, fs) {
+    if (!acc || !(fs > 0)) return acc;
+    const minMs = Math.max(ACC_HOLE_MS, 3000 / fs);
+    let out = null;
+    for (let i = 1; i < acc.length; i++) {
+      const a = acc[i - 1].tsMs,
+        b = acc[i].tsMs;
+      if (Number.isFinite(a) && Number.isFinite(b) && b - a > minMs) {
+        if (!out) {
+          out = acc.slice(0, i);
+          for (const k of ['_blankSpans', '_accFsSource']) if (acc[k] !== undefined) out[k] = acc[k];
+        }
+        if (b - a > CVHR_MAX_SPAN_S * 1000) break;
+        for (let n = Math.round(((b - a) * fs) / 1000) - 1; n > 0; n--) out.push(_ACC_HOLE_ROW);
+      }
+      if (out) out.push(acc[i]);
+    }
+    return _accSum(out || acc, fs);
+  }
+
+  /* The second test of `_accGrid`. Within ACC_SUM_MS (one tenth of an epoch) it does nothing: a usual
+     crystal error must not add rows to a clean night. Past it, a row more than 1 s late against its
+     stamp gets NaN rows before it, and a row more than 1 s early is left out. Every shift that remains
+     is below 1 s, so a second call changes nothing. `_gridSum` carries both counts.
+     A stamp that steps BACK by more than 1 s is a clock that was set, not a surplus of rows: the rows
+     after it keep their order, and none is left out for it. */
+  const ACC_SUM_MS = 30000;
+  function _accSum(acc, fs) {
+    const step = 1000 / fs;
+    let first = -1,
+      last = -1;
+    for (let i = 0; i < acc.length && first < 0; i++) if (Number.isFinite(acc[i].tsMs)) first = i;
+    for (let i = acc.length - 1; i > first && last < 0; i--) if (Number.isFinite(acc[i].tsMs)) last = i;
+    if (first < 0 || last < 0) return acc;
+    if (Math.abs(acc[last].tsMs - acc[first].tsMs - (last - first) * step) <= ACC_SUM_MS) return acc;
+    const out = acc.slice(0, first);
+    let zero = acc[first].tsMs - first * step, // the stamp of grid row 0
+      prev = null,
+      added = 0,
+      leftOut = 0;
+    for (let i = first; i < acc.length; i++) {
+      const t = acc[i].tsMs;
+      if (Number.isFinite(t)) {
+        if (prev != null && prev - t > ACC_HOLE_MS) zero += t - prev - step;
+        prev = t;
+        const late = t - (zero + out.length * step);
+        if (late < -ACC_HOLE_MS) {
+          leftOut++;
+          continue;
+        }
+        if (late > ACC_HOLE_MS)
+          for (let n = Math.round(late / step); n > 0; n--) {
+            out.push(_ACC_HOLE_ROW);
+            added++;
+          }
+      }
+      out.push(acc[i]);
+    }
+    if (!added && !leftOut) return acc;
+    for (const k of ['_blankSpans', '_accFsSource']) if (acc[k] !== undefined) out[k] = acc[k];
+    /** @type {any} */ (out)._gridSum = { rowsAdded: added, rowsLeftOut: leftOut };
+    return out;
+  }
+
   function epochMotion(deviceACC, accFs, ecgT0Ms, durSec, epochs, accFsSource) {
     /* ∅ — every window below is seconds-per-sample arithmetic, so this function spends the RATE as a
        TIMEBASE. A rate the parser assumed is not a timebase: `fs * 30` would read 120 fabricated
@@ -62774,6 +63130,7 @@ __exports.PpgDex = window.PpgDex;
     if (accFsSource === 'assumed') return null;
     const fs = accFs || 4;
     if (!deviceACC || !epochs || !epochs.length || deviceACC.length < fs * 30) return null;
+    deviceACC = _accGrid(deviceACC, fs);
     const N = deviceACC.length;
     const vm = new Float64Array(N);
     for (let i = 0; i < N; i++) vm[i] = Math.hypot(deviceACC[i].x, deviceACC[i].y, deviceACC[i].z);
@@ -63290,7 +63647,7 @@ __exports.PpgDex = window.PpgDex;
   //  The mode decision must consult the activity/gait/ACC evidence the node ALREADY
   //  computes — a high-motion daytime walk must NOT fall through a duration/time-of-day
   //  heuristic into "overnight" and unlock sleep-only analyses. Activity WINS: when
-  //  sustained gait or ACC-wake dominates, the recording is `ambulatory` and the
+  //  sustained gait is present, the recording is `ambulatory` and the
   //  duration/time heuristic cannot override it. Low-activity records keep the existing
   //  overnight / nap / short-reading classes. Decision is recorded transparently in modeWhy.
   // ════════════════════════════════════════════════════════════════════════
@@ -63347,8 +63704,10 @@ __exports.PpgDex = window.PpgDex;
 
     // sustained activity → ambulatory. The duration/time-of-day heuristic CANNOT override this.
     const sustainedGait = steps != null && cadencePresentPct != null && steps >= 500 && cadencePresentPct >= 30;
-    const accWakeDominant = accWakePct != null && accWakePct >= 75;
-    const ambulatory = accPresent ? sustainedGait || accWakeDominant : null;
+    /* A second leg called the record ambulatory from 75 % wake votes. It is gone (Tern #19855, row R2):
+       the vote puts the median epoch at 0, so with a stage in each epoch under half of them can
+       read wake. The wake share stays as a channel of the score and as evidence in `modeWhy`. */
+    const ambulatory = accPresent ? sustainedGait : null;
 
     // auditable activity scalar 0..1 (any strong channel saturates it)
     const sStep = steps != null ? Math.min(1, steps / 2500) : null;
@@ -65750,6 +66109,7 @@ __exports.PpgDex = window.PpgDex;
       });
       return epochs.map((e) => ({ tMin: e.tMin, position: 'unknown', reason: why }));
     }
+    deviceACC = _accGrid(deviceACC, fs);
     const xs = deviceACC.map((d) => d.x),
       ys = deviceACC.map((d) => d.y),
       zs = deviceACC.map((d) => d.z);
@@ -65774,6 +66134,7 @@ __exports.PpgDex = window.PpgDex;
         ey = [],
         ez = [];
       for (let i = s0; i < s1; i++) {
+        if (!Number.isFinite(xs[i])) continue; // a hole of `_accGrid`
         ex.push(xs[i]);
         ey.push(ys[i]);
         ez.push(zs[i]);
@@ -65813,6 +66174,8 @@ __exports.PpgDex = window.PpgDex;
     if (accFsSource === 'assumed') return null;
     const fs = accFs || 4;
     if (!deviceACC || deviceACC.length < fs * 30) return null;
+    const nRows = deviceACC.length;
+    deviceACC = _accGrid(deviceACC, fs);
     const xs = deviceACC.map((d) => d.x),
       ys = deviceACC.map((d) => d.y),
       zs = deviceACC.map((d) => d.z);
@@ -65825,7 +66188,8 @@ __exports.PpgDex = window.PpgDex;
     const _placed = _pl.offSec != null;
     const off = _placed ? _pl.offSec : 0;
     // posture — robust gravity vector (per-axis median) → body position + tilt
-    const overall = _posture(median(xs), median(ys), median(zs));
+    const _seen = (a) => a.filter(Number.isFinite);
+    const overall = _posture(median(_seen(xs)), median(_seen(ys)), median(_seen(zs)));
     // respiration: breathing is only cleanly visible when STILL, so locate the quietest
     // ~2-min window (lowest motion) and estimate the dominant respiratory period there.
     const winN = Math.min(vm.length, Math.round(Math.min(durSec, 120) * fs));
@@ -65891,13 +66255,14 @@ __exports.PpgDex = window.PpgDex;
       let m = 0,
         c = 0;
       for (let i = i0; i < Math.min(vm.length, i1); i++) {
+        if (!Number.isFinite(vm[i])) continue; // a hole of `_accGrid`
         m += vm[i];
         c++;
       }
       if (!c) continue;
       const mn = m / c;
       let v = 0;
-      for (let i = i0; i < Math.min(vm.length, i1); i++) v += (vm[i] - mn) ** 2;
+      for (let i = i0; i < Math.min(vm.length, i1); i++) if (Number.isFinite(vm[i])) v += (vm[i] - mn) ** 2;
       motionSeries.push({ x: +(((b + 0.5) * binSec - off) / 60).toFixed(2), y: +Math.sqrt(v / c).toFixed(1) });
     }
     const mvVals = motionSeries.map((p) => p.y),
@@ -65914,6 +66279,7 @@ __exports.PpgDex = window.PpgDex;
           ez = [],
           seg = [];
         for (let i = Math.max(0, s0); i < Math.min(vm.length, s1); i++) {
+          if (!Number.isFinite(vm[i])) continue;
           seg.push(vm[i]);
           ex.push(xs[i]);
           ey.push(ys[i]);
@@ -65964,8 +66330,8 @@ __exports.PpgDex = window.PpgDex;
       activityMedian: _placed && actMed != null ? +actMed.toFixed(1) : null,
       ...(_placed && actMed == null ? { activityMedianReason: 'no epoch held 30 s of motion samples' } : {}),
       highMotionEpochs: _placed ? highMotion : null,
-      nSamples: deviceACC.length,
-      durMin: +(deviceACC.length / fs / 60).toFixed(1)
+      nSamples: nRows,
+      durMin: +(nRows / fs / 60).toFixed(1)
     };
   }
 
@@ -66089,9 +66455,14 @@ __exports.PpgDex = window.PpgDex;
     for (let i = 0; i < N; i++) {
       const a = Math.max(0, i - half),
         b = Math.min(N, i + half + 1);
-      let s = 0;
-      for (let k = a; k < b; k++) s += wr[k];
-      d[i] = wr[i] - s / (b - a);
+      let s = 0,
+        c = 0;
+      for (let k = a; k < b; k++) {
+        if (!Number.isFinite(wr[k])) continue; // a hole of `_accGrid`
+        s += wr[k];
+        c++;
+      }
+      d[i] = wr[i] - s / c;
     }
     const epochLen = Math.round(30 * wfs);
     if (epochLen < 8 || N < epochLen) return [];
@@ -66109,6 +66480,8 @@ __exports.PpgDex = window.PpgDex;
       let mu = 0;
       for (let i = 0; i < epochLen; i++) mu += d[s0 + i];
       mu /= epochLen;
+      /* A spectrum needs one continuous stretch, so 30 s that hold a hole give no rate. */
+      if (!Number.isFinite(mu)) continue;
       for (let i = 0; i < epochLen; i++) {
         const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (epochLen - 1));
         re[i] = (d[s0 + i] - mu) * w;
@@ -66163,12 +66536,20 @@ __exports.PpgDex = window.PpgDex;
     const win = Math.max(1, Math.round(30 * fs)),
       half = win >> 1,
       ps = new Float64Array(N + 1),
+      pn = new Float64Array(N + 1),
       V = new Float64Array(N);
-    for (let i = 0; i < N; i++) ps[i + 1] = ps[i] + vm[i];
+    /* A hole of `_accGrid` enters neither the baseline nor the filter: one NaN would stay in the
+       recursive filter to the end of the night. It reads 0 there, which is "at the baseline", and
+       no peak inside a hole counts as a step. */
+    for (let i = 0; i < N; i++) {
+      const seen = Number.isFinite(vm[i]);
+      ps[i + 1] = ps[i] + (seen ? vm[i] : 0);
+      pn[i + 1] = pn[i] + (seen ? 1 : 0);
+    }
     for (let i = 0; i < N; i++) {
       const a = Math.max(0, i - half),
         b = Math.min(N, i + half + 1);
-      V[i] = vm[i] - (ps[b] - ps[a]) / (b - a);
+      V[i] = Number.isFinite(vm[i]) ? vm[i] - (ps[b] - ps[a]) / (pn[b] - pn[a]) : 0;
     }
     const F = _biquadBand(V, fs, Math.sqrt(0.5 * 3.5), 3.0);
     const minGap = Math.round(0.25 * fs),
@@ -66177,7 +66558,7 @@ __exports.PpgDex = window.PpgDex;
     let lastPk = -1e9;
     const recent = [];
     for (let i = 1; i < N - 1; i++) {
-      if (F[i] > F[i - 1] && F[i] >= F[i + 1]) {
+      if (Number.isFinite(vm[i]) && F[i] > F[i - 1] && F[i] >= F[i + 1]) {
         const rms = recent.length ? Math.sqrt(recent.reduce((s, v) => s + v * v, 0) / recent.length) : 0,
           thr = 0.6 * rms;
         if (F[i] > thr && i - lastPk >= minGap) {
@@ -66340,12 +66721,18 @@ __exports.PpgDex = window.PpgDex;
     return out;
   }
 
+  /* The least ratio of the 95th percentile to the median of the epoch jerk at which the motion vote
+     speaks. Rule posted before the runs (board #19863): 1 + 2 × (M − 1), rounded up to one decimal,
+     where M is the highest ratio of 240 made-up nights with no body movement. M = 1.0555. */
+  const MOTION_VOTE_MIN_RANGE = 1.2;
   function accExtras(deviceACC, accFs, ecgT0Ms, durSec, epochs, stages) {
     // Declared at function scope so the epoch motion series survives the staging block it is built in
     // (that block is conditional; a night with no HRV stages still has ACC observations worth exporting).
     let motionByTMin = null;
     const fs = accFs || 4;
     if (!deviceACC || deviceACC.length < fs * 30) return null;
+    const nRows = deviceACC.length;
+    deviceACC = _accGrid(deviceACC, fs);
     const N = deviceACC.length,
       xs = deviceACC.map((d) => d.x),
       ys = deviceACC.map((d) => d.y),
@@ -66453,9 +66840,34 @@ __exports.PpgDex = window.PpgDex;
        network's, and a realm that does not load the network holds no stage. A motion observation
        does not depend on that, so the index is taken here, for every epoch the ACC observed. */
     if (epochs && epochs.length) motionByTMin = epochMotion(deviceACC, fs, ecgT0Ms, durSec, epochs);
+    /* REDUCED COVERAGE ANNOTATES (owner ruling 2026-09-17). Present only when the stream has a hole,
+       or when the strap misses more than 30 s of the recording at an edge (Tern #20220), so a file with
+       neither keeps its bytes. `refused` names the epochs that too few rows reached, and the reason
+       stands only beside such an epoch. An epoch counts up to the end of the recording. */
+    let motionCoverage = null;
+    const gridSum = /** @type {any} */ (deviceACC)._gridSum || null;
+    if (epochs && epochs.length) {
+      const refused = [];
+      let seen = 0,
+        want = 0,
+        edge = 0;
+      for (const e of epochs) {
+        const s0 = Math.round((e.tMin * 60 - off) * fs),
+          s1 = Math.round((Math.min(e.tMin * 60 + 300, Number.isFinite(durSec) ? durSec : Infinity) - off) * fs);
+        let c = 0;
+        for (let i = Math.max(0, s0); i < Math.min(N, s1); i++) if (Number.isFinite(vm[i])) c++;
+        seen += c;
+        want += Math.max(0, s1 - s0);
+        edge += Math.max(0, Math.min(0, s1) - s0) + Math.max(0, s1 - Math.max(N, s0));
+        if (!motionByTMin || !motionByTMin.has(e.tMin.toFixed(1))) refused.push(e.tMin);
+      }
+      if (want > 0 && (N > nRows || gridSum || edge * 1000 > ACC_SUM_MS * fs))
+        motionCoverage = { observedPct: +((100 * seen) / want).toFixed(1), refused, reason: refused.length ? 'low-acc-coverage' : null, ...(gridSum || {}) };
+    }
 
     // ── Feature 3: sleep-stage consensus (ACC motion vote vs the stage series) ──
     let consensus = null;
+    let consensusReason = /** @type {string | null} */ ('no-stage-series');
     if (epochs && epochs.length && stages && stages.length) {
       const stageBy = {};
       stages.forEach((s) => (stageBy[s.tMin.toFixed(1)] = s.stage));
@@ -66486,6 +66898,12 @@ __exports.PpgDex = window.PpgDex;
       const qOf = (p) => (actVals.length ? actVals[Math.min(actVals.length - 1, Math.floor(actVals.length * p))] : 0);
       const floor = qOf(0.5),
         top = qOf(0.95),
+        /* THE VOTE NEEDS A NIGHT WITH A RANGE (Tern #19855, row R1). The index below scales the night by
+           its own median and 95th percentile. When fewer than about 5 % of the epochs move, or most
+           of them do, both numbers sit on one level and the index stretches the sensor noise over
+           0–100: a night with no motion then voted Wake in a third of its epochs.
+           A median of 0 under a positive 95th percentile is a range; two zeros are not. */
+        hasRange = top > 0 && top >= floor * MOTION_VOTE_MIN_RANGE,
         span = Math.max(top - floor, 1e-6); // typical-sleep median → 0, p95 → 100
       let agreed = 0,
         total = 0,
@@ -66536,7 +66954,9 @@ __exports.PpgDex = window.PpgDex;
       // can never be confused, and `nAbstained` is published so a mostly-ambiguous night is visible
       // as thin evidence rather than as a confident score.
       const nVoted = total - abstained;
-      if (nVoted >= 3) consensus = { rate: Math.round((agreed / nVoted) * 100), n: total, nVoted, nAbstained: abstained, nConflict: conflicts.length, conflicts: conflicts.slice(0, 40), voteRows };
+      consensusReason = !actVals.length ? 'no-motion-data' : !hasRange ? 'no-motion-range' : nVoted < 3 ? 'too-few-votes' : null;
+      if (consensusReason == null)
+        consensus = { rate: Math.round((agreed / nVoted) * 100), n: total, nVoted, nAbstained: abstained, nConflict: conflicts.length, conflicts: conflicts.slice(0, 40), voteRows };
     }
 
     // ── Feature 4: step count & gait ──
@@ -66551,14 +66971,17 @@ __exports.PpgDex = window.PpgDex;
       rraccSummary: _placed ? rraccSummary : null,
       agreement: _placed ? agreement : null,
       consensus: _placed ? consensus : null,
+      // Why `consensus` is null, or null beside a vote. An unplaced stream names its own reason.
+      consensusReason: _placed ? consensusReason : _pl.reason,
       gait,
       gaitAxis: _placed ? 'ecg-relative' : 'acc-relative',
       off: _placed ? off : null,
       offReason: _pl.reason,
       accFs: fs,
       motionByTMin: _placed ? motionByTMin : null,
+      motionCoverage: _placed ? motionCoverage : null,
       movementOnsets: _placed ? movementOnsets : [],
-      durMin: +(N / fs / 60).toFixed(1)
+      durMin: +(nRows / fs / 60).toFixed(1)
     };
   }
 
@@ -67134,7 +67557,7 @@ __exports.PpgDex = window.PpgDex;
           : null,
       acc: accEx
         ? {
-            sampleRateHz: accEx.accFs,
+            sampleRateHz: _fs2(accEx.accFs),
             durationMin: accEx.durMin,
             respiratoryRate: accEx.rraccSummary
               ? {
@@ -67175,10 +67598,13 @@ __exports.PpgDex = window.PpgDex;
                   conflicts: accEx.consensus.nConflict,
                   conflictEpochs: accEx.consensus.conflicts.map((c) => ({ tMin: c.tMin, hrvStage: c.hrv, accVote: c.vote, direction: c.dir })),
                   method:
-                    'gross-motion vote (jerk mean|ΔVM|, normalised 0–100): Wake>20 / Ambiguous 5–20 / Sleep<5, cross-checked vs the HRV+EDR stage. Ambiguous is an ABSTENTION: it is excluded from both sides of consensusRatePct.',
+                    'gross-motion vote (jerk mean|ΔVM|, normalised 0–100): Wake>20 / Ambiguous 5–20 / Sleep<5, cross-checked vs the HRV+EDR stage. No vote when the 95th percentile of the night is under ' +
+                    MOTION_VOTE_MIN_RANGE +
+                    ' times its median. Ambiguous is an ABSTENTION: it is excluded from both sides of consensusRatePct.',
                   note: 'Conflicts may indicate PLMS, brief arousals without a sustained HR change, or sensor shift.'
                 }
               : null,
+            sleepStageConsensusReason: accEx.consensusReason,
             gait: accEx.gait
               ? accEx.gait.walking
                 ? {
@@ -67198,7 +67624,7 @@ __exports.PpgDex = window.PpgDex;
                     totalSteps: accEx.gait.totalSteps != null ? accEx.gait.totalSteps : null,
                     reason:
                       accEx.gait.reason === 'lowfs'
-                        ? 'ACC sample rate ' + accEx.gait.accFs + ' Hz < 7 Hz needed to resolve the 0.5–3.5 Hz step band'
+                        ? 'ACC sample rate ' + _fs2(accEx.gait.accFs) + ' Hz < 7 Hz needed to resolve the 0.5–3.5 Hz step band'
                         : 'fewer than 50 steps detected (sleep / still recording)'
                   }
               : null,
@@ -69251,6 +69677,67 @@ __exports.PpgDex = window.PpgDex;
     return out;
   }
 
+  /* A surface shows two decimals of the rate. The code that places samples uses the full number. */
+  function _fs2(fs) {
+    return fs == null ? null : +(+fs).toFixed(2);
+  }
+
+  /* The median rate of the 10 s blocks of `rows`, or null under 5 blocks. The rate of a block is the
+     count of its kept steps divided by their sum (Tern #20296). A longer step is a loss and is left out:
+     with a loss in most blocks, no median over the blocks can remove it. On the device clock the limit
+     is 1.5 median steps, because one lost row makes a step of two (Tern #20318). On host stamps the
+     arrival jitter alone makes such steps, so there a loss is above two median steps and longer than
+     0.5 s, and a shorter loss on host stamps still lowers the rate. A step back makes the sum smaller
+     and the rate larger, so it is left out above the same floor. Below 0.5 s on host stamps it stays:
+     it is one half of the jitter, and without it a clean 202.77 Hz file reads 185. A stamp before the
+     start of its block starts a new block, and a row with no stamp counts as a row. */
+  function _accBlockRate(rows, onDevice) {
+    var rates = [],
+      floorMs = onDevice ? 0 : 500,
+      dt = [],
+      n = [],
+      t0 = null,
+      prev = -1;
+    var close = function () {
+      var per = dt
+        .map(function (d, k) {
+          return d / n[k];
+        })
+        .sort(function (a, b) {
+          return a - b;
+        });
+      var lim = (onDevice ? 1.5 : 2) * per[per.length >> 1],
+        count = 0,
+        sum = 0;
+      for (var k = 0; k < dt.length; k++) {
+        if (dt[k] < 0 ? -dt[k] > floorMs : lim > 0 && dt[k] > floorMs && dt[k] / n[k] > lim) continue;
+        count += n[k];
+        sum += dt[k];
+      }
+      if (sum > 0) rates.push((count * 1000) / sum);
+    };
+    for (var i = 0; i < rows.length; i++) {
+      var t = rows[i].tsMs;
+      if (!Number.isFinite(t)) continue;
+      if (t0 != null && t >= t0) {
+        dt.push(t - rows[prev].tsMs);
+        n.push(i - prev);
+        prev = i;
+        if (t - t0 < 10000) continue;
+        close();
+      }
+      t0 = t;
+      prev = i;
+      dt = [];
+      n = [];
+    }
+    if (rates.length < 5) return null;
+    rates.sort(function (a, b) {
+      return a - b;
+    });
+    return rates[rates.length >> 1];
+  }
+
   function parseDeviceACC(text, opts) {
     var lines = String(text == null ? '' : text).split(/\r?\n/),
       out = [],
@@ -69549,6 +70036,7 @@ __exports.PpgDex = window.PpgDex;
       timingSource: accAx.independent == null ? null : accAx.independent === false ? (_accDrawn ? 'none' : 'device') : _accDrawn ? 'host' : 'device+host',
       timingSourceReason: accAx.independent == null ? 'no host axis resolved on this stream, so no timing source can be named' : null
     };
+    var allOnDevice = false;
     if (anchor >= 0 && accClockSteps === 0) {
       var nNs = 0;
       for (var b = 0; b < out.length; b++) if (isFinite(out[b].relNs)) nNs++;
@@ -69558,6 +70046,8 @@ __exports.PpgDex = window.PpgDex;
         for (var c = 0; c < out.length; c++) {
           if (isFinite(out[c].relNs)) out[c].tsMs = tA + (out[c].relNs - rA) / 1e6;
         }
+        // One row that keeps its host stamp puts host jitter between two device stamps.
+        allOnDevice = nNs === out.length;
       }
     }
     /* ∅ F2 — A RATE NOTHING MEASURED IS NOT A RATE. The 4 below is a shape default, so the loops
@@ -69589,6 +70079,12 @@ __exports.PpgDex = window.PpgDex;
       if (md > 0) {
         fs = Math.max(1, Math.min(200, Math.round(1000 / md)));
         accFsSource = 'ms-delta';
+        /* THE RATE IS NOT ROUNDED (Tern #20220). Read as 25, a strap of 25.35 Hz put the end of a night
+           into an earlier epoch. The median step alone cannot give the fraction: stamps in whole ms read
+           39 ms, which is 25.64 Hz. So each block of 10 s gives its kept steps divided by their time, and
+           the rate is the median of the blocks (`_accBlockRate`). */
+        var blockFs = _accBlockRate(out, allOnDevice);
+        if (blockFs != null) fs = Math.max(1, Math.min(500, blockFs));
       }
     }
     if (!Number.isFinite(out[0].tsMs)) {
@@ -70638,7 +71134,7 @@ __exports.PpgDex = window.PpgDex;
         blankMs: accBlankMs,
         spanMs: accSpanMs,
         samples: acc ? acc.length : null,
-        fs: r.accFs != null ? r.accFs : null,
+        fs: r.accFs != null ? _fs2(r.accFs) : null,
         complementOf: 'flatline',
         state: accNa(accFlatPct != null ? +(100 - accFlatPct).toFixed(3) : null),
         /* §6's before-and-after for a fact the sidecar CREATES rather than moves: the box's run census
@@ -71251,6 +71747,12 @@ __exports.PpgDex = window.PpgDex;
          PPI) and exported none of them, which is why its alignment work has been fighting +/-45 s
          plateaus. */
       out.timeseries = {
+        // The share of the night that the strap rows cover. Present only when rows are absent.
+        ...(r._accEx && r._accEx.motionCoverage ? { motionObservedPct: r._accEx.motionCoverage.observedPct } : {}),
+        // The rows that the sum of the stamps added or left out. Present only when that test acted.
+        ...(r._accEx && r._accEx.motionCoverage && r._accEx.motionCoverage.rowsAdded != null
+          ? { motionRowsAdded: r._accEx.motionCoverage.rowsAdded, motionRowsLeftOut: r._accEx.motionCoverage.rowsLeftOut }
+          : {}),
         doc: 'Per-5-min-epoch aggregates — the primary cross-node feed (posture rides on epochs[].position; motionIndex = chest-ACC activity, night-normalised median→0 p95→100, null where the ACC did not observe that epoch; vlf·lf·hf·totalPower are absolute band powers in ms² on ONE scale, mirroring the night-level frequency block, so tp = vlf+lf+hf holds per epoch and a consumer can form VLF/LF or normalized units without a collapsed denominator — lfhf alone cannot see the VLF band where CVHR lives).',
         // §D2: the internal epoch already carried `resp` (ls.respRate) — this map dropped it, so no
         // per-epoch respiration ever reached the bus. It is the per-epoch series any cross-node
@@ -71318,6 +71820,8 @@ __exports.PpgDex = window.PpgDex;
             coveredSec: e.coveredSec == null ? null : e.coveredSec,
             shortGapSec: e.shortGapSec == null ? null : e.shortGapSec,
             motionIndex: _mot == null ? null : _mot,
+            // Present only where absent strap rows cost this epoch its motion value.
+            ...(_mot == null && _ax && _ax.motionCoverage && _ax.motionCoverage.refused.indexOf(e.tMin) >= 0 ? { motionIndexReason: _ax.motionCoverage.reason } : {}),
             position: e.position || 'unknown',
             /* The reason rides this seam as well, because the exported epoch is built separately
                from the internal one and a field added only to the builder never leaves the node —
