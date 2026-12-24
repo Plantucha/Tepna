@@ -11842,13 +11842,14 @@ def _wedge_recoveries(root, journal_text):
 
 
 def _night_window_ms(night_name):
-    """`(since_ms, until_ms)` covering `night_name` +/- one day, or `(None, None)` if unparseable.
+    """`(since_ms, until_ms)` from noon of `night_name` to the next noon, or `(None, None)` if unparseable.
 
-    The +/-1 day is not a choice made here — it MIRRORS the EDF folder walk in
-    `_cpap_stream_watch_row`, which reads DATALOG/<d-1|d0|d+1>. A ratio between two measurements is
-    only meaningful when both cover the same stretch, and the EDF side already fixed what that is.
+    NOON TO NOON IS THE NIGHT KEY (owner ruling 2026-10-13, `nightqc.night_key_band`). The window was the
+    night +/- one day, which held three nights: a stream of the night before gave `ok` to a night with
+    470 minutes of therapy and no stream at all (board #23113). The EDF walk still reads three folders,
+    because the folder is the date of the device clock; each file is then cut at these bounds.
 
-    Local midnight, because a night FOLDER is named by the local date while the journal stamps are
+    Local noon, because a night FOLDER is named by the local date while the journal stamps are
     epoch ms. `(None, None)` on an unparseable name keeps the old whole-journal behaviour rather
     than silently measuring nothing — a window we could not compute must not read as an empty night.
     """
@@ -11858,8 +11859,8 @@ def _night_window_ms(night_name):
         d0 = _d.datetime.strptime(str(night_name), "%Y-%m-%d").date()
     except (ValueError, TypeError):
         return (None, None)
-    start = _d.datetime.combine(d0 - _d.timedelta(days=1), _d.time.min)
-    end = _d.datetime.combine(d0 + _d.timedelta(days=2), _d.time.min)
+    start = _d.datetime.combine(d0, _d.time(12))
+    end = _d.datetime.combine(d0 + _d.timedelta(days=1), _d.time(12))
     return (start.timestamp() * 1000.0, end.timestamp() * 1000.0)
 
 
@@ -11923,13 +11924,13 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         # box, so an unscoped read sums every night in it — and `cover` then divides ONE night's
         # stream minutes by the WHOLE journal's therapy. Measured on vigil 2026-09-01: 951 min of
         # therapy (6.45 days' worth) against 321 stream min, reported as "died-early, 25.2 %".
-        # The bounds are the SAME d-1..d+1 span the EDF glob below already walks, so the numerator
-        # and the denominator finally describe the same stretch of time.
+        # The EDF side below is cut at the SAME bounds, so the numerator and the denominator describe
+        # the same stretch of time.
         therapy = cpap_stream_watch.therapy_minutes(text, since_ms=_since, until_ms=_until)
         # WHY the journal could not be read, when it knows. Read from the SAME text so the reason
         # always describes the night the number came from — reading it separately would let the two
         # drift apart on a journal that rotated in between.
-        unreachable = cpap_stream_watch.unreachable_reason(text)
+        unreachable = cpap_stream_watch.unreachable_reason(text, since_ms=_since, until_ms=_until)
         # What the wedge rung did, and whether it worked. This is what will eventually license a
         # therapy ZERO: only a firing whose device never came back establishes "the machine was off"
         # rather than "bluez lost it" — see bluez_wedge.recovery_outcome.
@@ -11939,7 +11940,7 @@ def _cpap_stream_watch_row(cfg, root, night_name):
         pass  # detector off, or journal absent — stays None, i.e. UNKNOWN
     # Auto-start's attempt record, but ONLY if it describes a therapy session this night's figures
     # cover. The record is keyed by therapy-start, and the key is matched against the Therapy-run
-    # onsets the journal observed inside the SAME d-1..d+1 window `therapy` was just summed over —
+    # onsets the journal observed inside the SAME noon-to-noon window `therapy` was just summed over —
     # not against the journal's observed span. That span is the never-rotated file's first-to-last
     # row (6.45 days on vigil, 2026-09-01), so it admitted ~every record: DEEP-AUDIT-VI F18 reproduced
     # a marker from a failed night four days earlier relabelling tonight's honest NEVER_STARTED as
@@ -11977,7 +11978,11 @@ def _cpap_stream_watch_row(cfg, root, night_name):
                 try:
                     with open(fn, "rb") as fh:
                         n_rec, dur = cpap_edf.read_span_file(fh)
-                    headers.append((n_rec, float(dur)))
+                        fh.seek(0)
+                        start = cpap_edf.read_start(fh.read(256))
+                    # The stamp is the DEVICE's clock, ~21 min from the host's. It places the file against
+                    # two noons and nothing finer, so the offset moves no night's verdict.
+                    headers.append((n_rec, float(dur), None if start is None else start.timestamp() * 1000.0))
                 except (OSError, ValueError):
                     # SHRINKS THE MEASUREMENT, and the measurement is therapy minutes — the number the night-QC
                     # verdict is computed from. An unreadable file must cost a line in the log, not just a
@@ -11986,16 +11991,14 @@ def _cpap_stream_watch_row(cfg, root, night_name):
                     continue  # unreadable file: contributes nothing to the measurement
     out = cpap_stream_watch.assess(
         therapy,
-        cpap_stream_watch.stream_minutes(headers),
+        cpap_stream_watch.stream_minutes(headers, since_ms=_since, until_ms=_until),
         attempts=attempts,
         last_error=last_error,
         unreachable=unreachable,
         # THE WINDOW BOTH HALVES WERE SUMMED OVER, said in the sentence a person reads. This caller
-        # is the one that knows: `_night_window_ms` fixed the bounds just above, and it fixed them
-        # to mirror the EDF walk over DATALOG/<d-1|d0|d+1> so numerator and denominator describe the
-        # same stretch. Without these words "775 of 776 therapy min" beside a 6.75 h EDF reads as a
-        # broken counter rather than a correct ratio over a wider span (measured 2026-09-28).
-        window_note="the ±1-day window that mirrors the EDF DATALOG walk",
+        # is the one that knows: `_night_window_ms` fixed the bounds just above, and both halves
+        # were cut at them. An unparseable name has no bounds, and then the sum is the whole journal.
+        window_note="the whole journal" if _since is None else "the night, noon to noon",
     )
     out["wedge_recoveries"] = recoveries
     return out
@@ -12224,7 +12227,10 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
             # is built to notice it, which is the class that also hid a never-successful archive-pull
             # and a Verity that held a link for 4 h 25 m writing zero bytes.
             # Reads here, decides in `cpap_stream_watch` (pure, tested). Off the loop like summarize.
-            summ["cpap_stream"] = await asyncio.to_thread(_cpap_stream_watch_row, cfg, root, current)
+            # THE NIGHT, NOT THE FOLDER. A file set that opened after midnight has a folder of the next
+            # date, and noon to noon from THAT date misses the session. `digest_night` names the evening.
+            cpap_night = nightqc.digest_night(summ) or current
+            summ["cpap_stream"] = await asyncio.to_thread(_cpap_stream_watch_row, cfg, root, cpap_night)
             STATUS["qc"] = summ
             # 🔴 THE NIGHT'S REPORTS GO IN THE BAND'S FOLDER, NOT IN THE JUDGED ONE (decision #3178).
             # The writer names a folder by the date its file set started, so a set opening after midnight
