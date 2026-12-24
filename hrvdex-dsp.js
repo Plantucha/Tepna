@@ -663,8 +663,8 @@
   /* An absent value makes an equal part in the key, so a key with few measured values shows little. Two rows
      of ONE source with an equal key are still one row: a second import of a short file adds nothing. Two rows
      of two KNOWN sources need this count of measured values, or a vendor row that holds only its minute and
-     its rMSSD gives its score away. The span and the nine metrics count, and the minute does not. Three is our
-     own choice: a PulseDex log fills ten, and one or two values can be equal by chance. */
+     its rMSSD gives its score away. The span and the eight metrics count, and the minute does not. Three is our
+     own choice: one or two values can be equal by chance. */
   const HRV_TWIN_MIN_VALUES = 3;
   function _hrvTwinEvidence(r) {
     return [r._spanMin, r._hr, r._meanRR, r._sdnn, r._rmssd, r._pnn50, r._hf, r._lf, r._vlf].filter((v) => _hrvNum(v) !== '').length >= HRV_TWIN_MIN_VALUES;
