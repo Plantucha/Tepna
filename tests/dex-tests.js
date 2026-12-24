@@ -65737,6 +65737,9 @@
         var hShown = hSb.PPGProfile.sdnnShown;
         T.eq('SDNN · an absent value stays absent', [hShown({ sdnnRobust: null, dispSd: null, sdnn: null }), hShown({ sdnnRobust: null, sdnn: 50 })].join(), ',50');
         T.eq('SDNN · the tile, the row and its grade read the one function', has('window.PPGProfile.sdnnShown(r)'), 3);
+        T.eq('SDNN · the cross-night row reads the whole-record value and names it', has("label: 'SDNN', name: 'SDNN · whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn }"), 1);
+        T.eq('SDNN · the cross-night row and its two headlines print that name', has('${m.name || m.label}'), 3);
+        T.eq('SDNN · the cross-night badge still reads the label', has('evBadge(m.label)}${m.name'), 1);
         T.eq('SDNN · the page picks the value at no other place', has('r.sdnnRobust != null ? r.sdnnRobust : r.sdnn'), 0);
       }
       T.eq('SDNN · no place keeps a limit of its own', (profS.match(/> 35 \? 'warn'/g) || []).length + has('sc(sdV, 50, 30)') + has('r.sdnn, 50, 30)'), 0);
