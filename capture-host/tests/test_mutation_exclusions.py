@@ -782,7 +782,9 @@ def test_the_covered_function_count_is_MEASURED_from_the_ast_not_quoted():
     # 391 → 392 on 2026-12-24 (does the last recovery rung accept the radio in use? board #23333):
     # `usb_reset_refusal`, which `tests/test_capture_defense_gaps.py` drives with the real helper. +1, the
     # whole delta. `moduleFunctionsAtDeclaration` stays where it is, per the note above.
-    assert n == 392, f"capture.py now defines {n} functions — update the declaration's note deliberately"
+    # 392 → 393 on 2026-12-24 (a stop by hand goes on record before and after the stop, board #24367):
+    # +`_cpap_note_hand_stop`.
+    assert n == 393, f"capture.py now defines {n} functions — update the declaration's note deliberately"
 
 
 def test_count_functions_counts_nested_and_methods_and_refuses_nothing():

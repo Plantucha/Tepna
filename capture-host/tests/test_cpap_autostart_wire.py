@@ -11,6 +11,7 @@ import pytest
 
 import capture
 import cpap_live as L
+import cpap_stream
 
 # The nights these tests judge are 2026-08-29, and the journal rows must fall INSIDE that night —
 # they did not before. A fixed epoch (2026-08-17) only ever worked because `therapy_minutes` summed
@@ -505,6 +506,273 @@ def test_a_HAND_stop_records_manual_intent_for_this_session(tmp_path):
     assert asyncio.run(wrapped("stop")) == {"ok": True}
     assert capture._CPAP_AUTOSTART["watch"].manual_stop_for == float(T0)
     assert json.loads(open(capture._cpap_autostart_path(str(tmp_path))).read())["manual_stop"] is True
+
+
+def test_a_HAND_stop_is_on_record_WHILE_the_stop_runs(tmp_path):
+    """The loop polls while the stop waits for the pump and the link. Without the intent it judged a false
+    start and deleted the recording that the person had just ended."""
+    capture._CPAP_AUTOSTART["watch"] = L.StartWatch(float(T0))
+    during = []
+
+    async def op(_a):
+        during.append(capture._CPAP_AUTOSTART["watch"].manual_stop_for)
+        return {"ok": True}
+
+    asyncio.run(capture._cpap_autostart_wrap_op(op, str(tmp_path))("start"))
+    asyncio.run(capture._cpap_autostart_wrap_op(op, str(tmp_path))("stop"))
+    assert during == [None, float(T0)]
+
+
+def test_ANOTHER_persons_start_is_not_counted_and_its_files_are_not_judged(tmp_path, caplog):
+    """The controller answers `already` for a start in progress. The loop read it as its own success, judged
+    a false start one poll later, and deleted the files that the controller still named."""
+    unlinked = []
+    with caplog.at_level("INFO"):
+        calls = _loop(
+            tmp_path,
+            [True, True, True],
+            [{"ok": True, "starting": True, "already": True}] * 2,
+            running_seq=[False, False, True],
+            paths=["/x/earlier_BRP.edf"],
+            unlinked=unlinked,
+        )
+    assert unlinked == []
+    assert calls == ["start", "start"], "it asks again until a stream runs"
+    w = capture._CPAP_AUTOSTART["watch"]
+    assert (w.attempts, w.fired_for) == (0, None)
+    assert "stream started" not in caplog.text
+    assert "another start has the stream — not counted, not judged" in caplog.text
+
+
+def test_a_hand_stop_that_FAILS_keeps_the_intent(tmp_path):
+    capture._CPAP_AUTOSTART["watch"] = L.StartWatch(float(T0))
+
+    async def op(_a):
+        capture._CPAP_AUTOSTART["watch"] = L.StartWatch(float(T0))  # the loop writes its own copy
+        raise RuntimeError("the link did not answer")
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(capture._cpap_autostart_wrap_op(op, str(tmp_path))("stop"))
+    assert capture._CPAP_AUTOSTART["watch"].manual_stop_for == float(T0)
+    assert json.loads(open(capture._cpap_autostart_path(str(tmp_path))).read())["manual_stop"] is True
+
+
+# ── the REAL loop over the REAL controller (board #24360: a click on Start deleted an earlier recording) ──
+class _FileSink:
+    """A sink that owns one real file, as the EDF writer does."""
+
+    def __init__(self, path):
+        self.path = str(path)
+        path.write_text("a night")
+
+    def open(self, _channels, _fs):
+        pass
+
+    def on_batch(self, _batch):
+        pass
+
+    def close(self):
+        pass
+
+
+class _Rig:
+    """One controller, one loop, and one clock. `poll()` lets the loop take one poll of 5 s and settle."""
+
+    def __init__(self, tmp_path, *, armed=False):
+        self.dir, self.root = tmp_path / "edf", str(tmp_path)
+        self.dir.mkdir()
+        self.link = asyncio.Event()  # the connect waits on this
+        self.link.set()
+        self.closed = asyncio.Event()  # the close of the link waits on this
+        self.closed.set()
+        self.error = None
+        self.ms = T0
+        self.sent = []
+        self._go = asyncio.Queue()
+        sinks = {"therapy_end_factory": self._end_sink} if armed else {}
+        self.ctl = cpap_stream.LiveStreamController(
+            _Bus(),
+            self._connect,
+            lambda: {"masterPairKey": "aa" * 32, "clientId": "cid"},
+            dict,
+            pump=self._pump,
+            edf_sink_factory=lambda: _FileSink(self.dir / f"n{len(self.files()) + 1}_BRP.edf"),
+            **sinks,
+        )
+        self.op = capture._cpap_autostart_wrap_op(self.ctl.op, self.root)
+        self.loop = None
+
+    @staticmethod
+    def _end_sink(stop):
+        return cpap_stream.TherapyEndSink(stop)
+
+    def files(self):
+        return sorted(p.name for p in self.dir.iterdir())
+
+    async def _connect(self):
+        await self.link.wait()
+        if self.error:
+            raise self.error
+
+        async def close():
+            await self.closed.wait()
+
+        return None, None, close
+
+    @staticmethod
+    async def _pump(*_a, should_stop, **_k):
+        await should_stop.wait()
+
+    async def _sleep(self, _s):
+        await self._go.get()
+        self.ms += 5000
+
+    async def _notify(self, title, _message):
+        self.sent.append(title)
+        return True
+
+    async def start_loop(self):
+        self.loop = asyncio.create_task(
+            capture._cpap_autostart_loop(
+                root=self.root,
+                op=self.ctl.op,
+                is_running=self.ctl._running,
+                retain_s=120.0,
+                hold_s=120.0,
+                max_attempts=3,
+                get_last_paths=lambda: list(self.ctl.last_sink_paths),
+                get_ended_on_flow=lambda: self.ctl.ended_on_flow,
+                sleep=self._sleep,
+                now_ms=lambda: self.ms,
+                get_therapy=lambda: True,
+                notify=self._notify,
+            )
+        )
+        await asyncio.sleep(0.05)  # the boot read runs in a thread
+
+    async def poll(self, n=1):
+        for _ in range(n):
+            self._go.put_nowait(None)
+            await asyncio.sleep(0.01)
+
+    async def ends_by_itself(self):
+        self.ctl._stop.set()
+        await self.ctl._task
+
+    async def done(self):
+        if self.loop is not None:
+            assert not self.loop.done(), self.loop
+            self.loop.cancel()
+        await self.ctl.op("stop")
+
+
+class _Bus:
+    def unregister(self, _key):
+        pass
+
+
+@pytest.mark.parametrize("fails", [True, False])
+def test_a_CLICK_on_start_keeps_the_recording_of_the_session_before(tmp_path, fails):
+    async def go():
+        rig = _Rig(tmp_path)
+        await rig.op("start")
+        await rig.ends_by_itself()
+        assert rig.files() == ["n1_BRP.edf"]
+        rig.link.clear()
+        click = asyncio.create_task(rig.op("start"))
+        await asyncio.sleep(0)
+        await rig.start_loop()
+        await rig.poll(2)  # one poll asks for a start, the next one judges
+        assert rig.files() == ["n1_BRP.edf"], "while the click connects"
+        rig.error = RuntimeError("Device not found") if fails else None
+        rig.link.set()
+        assert (await click)["ok"] is not fails
+        rig.error = None
+        await rig.poll(1)
+        assert "n1_BRP.edf" in rig.files(), "after the click"
+        await rig.done()
+
+    asyncio.run(go())
+
+
+def test_a_START_DURING_A_STOP_keeps_the_recording_that_just_ended(tmp_path):
+    """The answer `starting` made the loop count a start that never came, and delete the session at its end."""
+
+    async def go():
+        rig = _Rig(tmp_path)
+        await rig.op("start")
+        rig.closed.clear()
+        stop = asyncio.create_task(rig.ctl.op("stop"))  # with no record of intent: the loop itself must not delete
+        await rig.start_loop()
+        await rig.poll(3)
+        assert rig.files() == ["n1_BRP.edf"], "while the stop runs"
+        rig.closed.set()
+        await stop
+        await rig.poll(1)
+        assert "n1_BRP.edf" in rig.files(), "after the stop"
+        await rig.done()
+
+    asyncio.run(go())
+
+
+def test_a_HAND_stop_of_a_SHORT_stream_keeps_its_recording(tmp_path):
+    async def go():
+        rig = _Rig(tmp_path)
+        await rig.start_loop()
+        await rig.poll(2)
+        assert rig.ctl._running() and rig.files() == ["n1_BRP.edf"]
+        rig.closed.clear()
+        stop = asyncio.create_task(rig.op("stop"))
+        await asyncio.sleep(0.01)
+        await rig.poll(2)
+        assert rig.files() == ["n1_BRP.edf"], "while the stop runs"
+        rig.closed.set()
+        await stop
+        await rig.poll(2)
+        assert rig.files() == ["n1_BRP.edf"] and not rig.ctl._running(), "after it, with no restart"
+        await rig.done()
+
+    asyncio.run(go())
+
+
+def test_a_HAND_stop_that_WAITS_BEHIND_a_start_of_the_loop_is_not_lost(tmp_path):
+    async def go():
+        rig = _Rig(tmp_path)
+        rig.link.clear()
+        await rig.start_loop()
+        await rig.poll(1)  # the loop connects
+        stop = asyncio.create_task(rig.op("stop"))
+        await asyncio.sleep(0.01)
+        rig.link.set()
+        assert (await stop)["ok"] is True
+        await rig.poll(3)
+        assert not rig.ctl._running(), "the person said stop, so nothing starts it again"
+        await rig.done()
+
+    asyncio.run(go())
+
+
+def test_a_CLICK_after_a_DROP_does_not_turn_the_drop_into_the_end_of_the_night(tmp_path):
+    """The click connects when the loop judges the stream that dropped. `ended_on_flow` must still answer
+    for THAT stream: with no answer the loop reads the end of the night and sends the alert."""
+
+    async def go():
+        rig = _Rig(tmp_path, armed=True)
+        await rig.start_loop()
+        await rig.poll(1)
+        rig.ms += 3_600_000  # an hour of stream
+        await rig.ends_by_itself()  # not by the flow
+        rig.link.clear()
+        click = asyncio.create_task(rig.op("start"))
+        await asyncio.sleep(0)
+        await rig.poll(1)
+        assert rig.sent == [], "therapy still runs"
+        assert rig.files() == ["n1_BRP.edf"]
+        rig.link.set()
+        await click
+        await rig.done()
+
+    asyncio.run(go())
 
 
 def test_a_hand_START_records_nothing(tmp_path):
