@@ -579,9 +579,17 @@
       lo = Math.min(0, Math.min.apply(null, sums));
       hi = Math.max(0, Math.max.apply(null, sums));
     } else {
-      var r = range(datasets, null);
-      lo = Math.min(0, r[0]);
-      hi = Math.max(0, r[1]);
+      /* A bar scale always holds 0, so it needs no pad for a flat series. The pad of `range` gave a
+         month of zero counts a scale from -1 to 1. */
+      lo = 0;
+      hi = 0;
+      datasets.forEach(function (d) {
+        (d.data || []).forEach(function (v) {
+          if (!isNum(v)) return;
+          if (v < lo) lo = v;
+          if (v > hi) hi = v;
+        });
+      });
     }
     if (yMin != null) lo = yMin;
     if (yMax != null) hi = yMax;
@@ -591,8 +599,9 @@
     var yAt = function (v) {
       return Y + H - ((v - lo) / (hi - lo)) * H;
     };
+    // A bar stands on 0, or on the edge nearest to 0 when a set limit leaves 0 off the scale.
     var band = W / n,
-      base = yAt(lo);
+      base = yAt(Math.min(hi, Math.max(lo, 0)));
 
     var xC = get(opts, ['scales', 'x', 'ticks', 'color'], '#3d5070');
     var maxT = get(opts, ['scales', 'x', 'ticks', 'maxTicksLimit'], 8);

@@ -80412,6 +80412,35 @@
       T.eq('a point from fewer indicators is a triangle', shape(rec.log.fills, 'P1'), 'MLL');
       T.eq('a point with no correction is a cross', shape(rec.log.strokes, 'P2'), 'MLML');
       T.eq('a point with both gaps is a star', shape(rec.log.strokes, 'P3'), 'MLMLMLML');
+
+      /* ── a bar stands on 0 ── A month with 0 high-stress days was a full bar on a scale from -1 to 1. */
+      var bars = function (data) {
+        var log = draw('bar', [{ data: data, backgroundColor: 'BAR' }], ['a', 'b', 'c']);
+        return {
+          text: log.text,
+          r: log.rects.filter(function (q) {
+            return q.c === 'BAR';
+          })
+        };
+      };
+      var zero = bars([0, 0, NaN]);
+      T.eq('two zero counts draw two bars, and the absent one draws none', zero.r.length, 2);
+      T.ok(
+        'a zero count has no height',
+        zero.r.every(function (q) {
+          return q.h === 0;
+        }),
+        JSON.stringify(zero.r)
+      );
+      T.ok('a scale of zero counts prints no negative tick', !/-/.test(zero.text.join(' ')), zero.text.join(' '));
+      var up = bars([0, 2, 4]).r;
+      T.ok('CONTROL · a count of 4 is two times as high as a count of 2', up.length === 3 && up[1].h > 0 && Math.abs(up[2].h - 2 * up[1].h) < 1e-6, JSON.stringify(up));
+      var sign = bars([-5, 0, 10]).r;
+      T.ok(
+        'a negative bar hangs from the line that a positive bar stands on',
+        sign.length === 3 && Math.abs(sign[0].y - (sign[2].y + sign[2].h)) < 1e-6 && Math.abs(sign[2].h - 2 * sign[0].h) < 1e-6 && sign[0].h > 0,
+        JSON.stringify(sign)
+      );
     });
 
     group('HRVDex trend chart — two sessions on one day share one x (HT-1)', 'hrvdex-chart · hrvdex-render · date axis', function (T) {
