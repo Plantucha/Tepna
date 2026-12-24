@@ -343,6 +343,7 @@
     "tools/unit-health.mjs",
     "tools/verify-drafts.mjs",
     "tools/verify-fixtures.mjs",
+    "tools/vrtet-run.mjs",
     "tools/wearable-sync.mjs",
     "tools/wild-anchor-census.mjs",
     "tools/zotero-fill.mjs"
@@ -609,7 +610,8 @@
     "tools/trio-batch.mjs": "The only Git child asks `git rev-parse --short HEAD` at the tool root and stamps the commit. The verdict judges the nights under the `--src` that the caller names.",
     "tools/unit-health.mjs": "The verdict judges the timers of the host and the primary checkout, which Git names from any worktree. The other Git calls compare the copy of the tool itself with `origin/main`.",
     "tools/defect-bench-solve.mjs": "The `--repo` and `--bench` options name the subject, and the default is the checkout of the tool itself on purpose. The directory of the caller cannot pick it.",
-    "tools/rebase-safe.mjs": "Its own guard `refuseForeignCheckout` refuses two disagreeing checkouts with exit 4 before `main` does any work. It came before the shared wrapper and keeps its own exit code."
+    "tools/rebase-safe.mjs": "Its own guard `refuseForeignCheckout` refuses two disagreeing checkouts with exit 4 before `main` does any work. It came before the shared wrapper and keeps its own exit code.",
+    "tools/vrtet-run.mjs": "Two children run at the tool root. `git rev-parse --short=12 HEAD` feeds `producedBy.commit`, which names the code that produced the verdict. `tools/pre-statement-stamp.mjs verify --json` judges the pre-statement that the tool names by an absolute path, so the directory of the caller cannot point it at a wrong tree."
    },
    "pending": []
   }
