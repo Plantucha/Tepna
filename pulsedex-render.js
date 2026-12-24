@@ -982,7 +982,9 @@ function _pulseReviewSeries(review) {
     '<div class="prv-series" role="note">Series export · ' +
     (typeof tierBadge === 'function' ? tierBadge('measured', '') : '') +
     ss.length +
-    ' recordings, one card each. The cross-night aggregate stays in the export, and this view does not draw it.</div>';
+    ' recordings, one card each.' +
+    (review.dropped > 0 ? ' ' + (typeof tierBadge === 'function' ? tierBadge('measured', '') : '') + review.dropped + ' more element(s) carry no recording, and this view does not show them.' : '') +
+    ' The cross-night aggregate stays in the export, and this view does not draw it.</div>';
   ss.forEach(function (s) {
     h += pulseReviewView(
       { recording: s.recording, hrv: s.hrv, summary: s.summary, events: s.events, provenance: review.provenance, derivedFrom: review.derivedFrom, generated: review.generated },

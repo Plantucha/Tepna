@@ -138977,6 +138977,13 @@
       T.ok('CONTROL · the same export read on the old road draws 8 or more unexplained dashes', count(PD.reviewView(flat), NO_WHY) >= 8, String(count(PD.reviewView(flat), NO_WHY)));
       var line = (/<div class="prv-series"[^]*?<\/div>/.exec(html) || [''])[0];
       T.ok('A1 · the count of recordings on the series line carries a tier disc or names why it has none', /class="ev[ "-]/.test(line) && line.indexOf('2 recordings') >= 0, line);
+      T.eq('A1 · a full series drops no element, and its line says nothing of one', JSON.stringify([rv.dropped, /no recording/.test(line)]), JSON.stringify([0, false]));
+      var withNull = JSON.parse(JSON.stringify(series));
+      withNull.recordings.push(null, {});
+      var rvN = PD.loadOwnExport(withNull);
+      var lineN = (/<div class="prv-series"[^]*?<\/div>/.exec(PD.reviewView(rvN)) || [''])[0];
+      T.eq('A1 · two elements with no recording are dropped and counted', JSON.stringify([rvN.ok, rvN.sessions && rvN.sessions.length, rvN.dropped]), JSON.stringify([true, 2, 2]));
+      T.ok('A1 · …and the series line states that count with its own disc', lineN.indexOf('2 more element(s) carry no recording') >= 0 && (lineN.match(/class="ev[ "-]/g) || []).length === 2, lineN);
     });
     group('Self-ingest (PulseDex) — pulseLoadOwnExport clinical reload', 'pulsedex-dsp · dex-export · self-ingest', function (T) {
       var PD = env.PulseDex,

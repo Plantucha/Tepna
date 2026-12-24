@@ -4192,7 +4192,9 @@
     var _isSession = function (el) {
       return !!(el && typeof el === 'object' && ((el.recording && typeof el.recording === 'object') || Number.isFinite(el.N)));
     };
+    var _nCarried = carrier.length;
     carrier = carrier.filter(_isSession);
+    var dropped = _nCarried - carrier.length;
     if (!carrier.length) return { ok: false, reason: 'no-session', node: node, message: 'This PulseDex export holds no recording, so there is nothing to review.' };
     var elements = carrier.map(function (el) {
       var e = JSON.parse(JSON.stringify(el)); // deep clone — never mutate the caller
@@ -4251,7 +4253,8 @@
       scrubbed: !!(json.schema && json.schema.scrubbed),
       multiNight: elements.length > 1,
       raw: json,
-      sessions: sessions
+      sessions: sessions,
+      dropped: dropped
     };
   }
 
