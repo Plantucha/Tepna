@@ -482,7 +482,7 @@ async def write_archive_edf(run, root: str, types: tuple[str, ...]) -> dict | No
         result = json.loads(text)
         files, problems = result["files"], result["problems"]
         if not (isinstance(files, list) and isinstance(problems, list)):
-            raise TypeError("files and problems must be lists")
+            raise TypeError  # caught two lines down, where the reason of a bad answer is written
         return {"files": len(files), "new": sum(f["new"] for f in files), "problems": problems}
     except (ValueError, TypeError, KeyError):
         # No JSON, or JSON with another shape. The pull is on disk already, so this step states the

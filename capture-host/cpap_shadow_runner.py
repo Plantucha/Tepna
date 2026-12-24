@@ -209,21 +209,21 @@ async def run_shadow_loop(
     failed. `on_no_key()`, if given, runs on each such cycle, so a poll that was on the link when the key
     went away cannot leave its answer behind."""
     with_version = {} if version is None else {"version": version}
-    keyless = False
+    had_key = True
     while not should_stop():
         # BEFORE the connect: an Unpair empties `creds` in place, and a pairing fills it again.
-        if not creds.get("masterPairKey"):
-            if not keyless:
-                log.info("AS11 shadow detector: no pairing key — no poll until the CPAP is paired again")
-            keyless = True
+        has_key = bool(creds.get("masterPairKey"))
+        if had_key and not has_key:
+            log.info("AS11 shadow detector: no pairing key — no poll until the CPAP is paired again")
+        elif has_key and not had_key:
+            log.info("AS11 shadow detector: a pairing key is present — the polls start again")
+        had_key = has_key
+        if not has_key:
             _hold(supervisor, host_epoch)
             if on_no_key is not None:
                 on_no_key()
             await sleep(poll_interval_s)
             continue
-        if keyless:
-            log.info("AS11 shadow detector: a pairing key is present — the polls start again")
-            keyless = False
         if is_capturing():
             # No row and no `on_unreachable`: nothing was asked, so nothing failed.
             _hold(supervisor, host_epoch)

@@ -32,6 +32,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import itertools
 import math
 import re
 import statistics
@@ -110,8 +111,7 @@ def counter_growth(epochs):
     DISTINCT values, so two reconnects between two samples were one there and two in the live rate, and a
     device looked worse than its own history. A step down is a restart that set the counter back: it is no
     reconnect, and the steps before and after it still count."""
-    seq = list(epochs)
-    return sum(max(0, b - a) for a, b in zip(seq, seq[1:], strict=False))
+    return sum(max(0, b - a) for a, b in itertools.pairwise(epochs))
 
 
 def assess(
@@ -142,7 +142,7 @@ def assess(
         # nothing. `math.isfinite` is the check; `>= 0` catches a negative rate, which is not a
         # measurement either. Found by the test, not by reading the code.
         if not (math.isfinite(obs) and math.isfinite(held)) or obs < 0 or held < 0:
-            raise ValueError("non-finite or negative")
+            raise ValueError  # non-finite or negative
     except (TypeError, ValueError):
         return {
             "state": UNKNOWN,

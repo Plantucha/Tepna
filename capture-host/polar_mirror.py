@@ -87,11 +87,11 @@ def unredacted_files(root: str) -> list[str]:
                 continue
             try:
                 with open(local, "rb") as fh:
-                    blank = fh.read() == PLACEHOLDER.encode("utf-8")
+                    if fh.read() == PLACEHOLDER.encode("utf-8"):
+                        continue
             except OSError:
-                blank = False
-            if not blank:
-                found.append(path)
+                pass  # it counts: see above
+            found.append(path)
     return sorted(found)
 
 

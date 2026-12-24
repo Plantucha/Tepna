@@ -259,6 +259,8 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # 2026-12-24 (the report crash code): night_report.py 8 -> 6. Two entries excused the `encoding=` of the
 # sniffer verdict because each host of the suite runs a UTF-8 locale. A test now reads the keywords of the
 # `open` call itself, so both mutants die and nothing stays to excuse.
+# host_clock.py enters at 1 on 2026-12-24 (#8786): the fifth decimal of the root dispersion in ms, which the
+# rounding of `_span_us` to 0.1 us leaves always at 0.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -371,6 +373,7 @@ RATCHET = {
     "verity_sdk_config.py": 5,
     # wifi_join.py enters on 2026-12-15 with the one stand-in that no input tells apart.
     "wifi_join.py": 1,
+    "host_clock.py": 1,
     # writers.py RISES to 92 on 2026-12-04 (#6943): the ring's SpO2 clock-gap companion added three
     # sites whose mutants have no distinguishing input. `self.unexamined += 1` runs at most once per
     # sidecar object, measured over 1554 stamp sequences. `int(gap_ms // 1000.0)` sits under a
