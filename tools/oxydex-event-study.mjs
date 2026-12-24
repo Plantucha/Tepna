@@ -846,7 +846,8 @@ export function ucddbScoring(eventText, stageText, startOfDaySec) {
   /* One line for each 30 s: 0 wake, 1 REM, 2 to 5 the stages of sleep, 6 and above not scored.
      Each line keeps its 30 s. A line that is not one digit from 0 to 5 is no sleep, and `otherStages`
      counts it; a deleted line moved each later epoch (Tern #22567, F1). Empty lines at the end of the
-     file are no epochs, and a file with no epoch refuses the record (F2). */
+     file are no epochs, and a file with no epoch refuses the record (F2). The scores end 30 s after the
+     start of the last line: a later second has no score, so it is no sleep (Tern #22612). */
   const otherStages = {},
     lines = stageText.trimEnd() ? stageText.trimEnd().split(/\r?\n/) : [],
     stages = lines.map((line, i) => {
@@ -856,6 +857,7 @@ export function ucddbScoring(eventText, stageText, startOfDaySec) {
     });
   const out = { events, pb, stages: stages.length ? stages : null, other, otherStages };
   if (!stages.length) out.why = 'no scored stage';
+  else stages.push({ startSec: lines.length * REF.EPOCH_SEC, sleep: false });
   return out;
 }
 
@@ -1367,15 +1369,22 @@ export function selftest() {
     asleepSec = (q, dur) => sleepMask(q.stages, dur).reduce((t, v) => t + v, 0),
     slept = st('NonREM2', 0);
   const f1 = ucddbScoring('', ['W', '', '10', '2', '2', '6', '0', '', ''].join('\n'), 0);
-  ok('F1 · each ucddb line keeps its 30 s', f1.stages.length === 7 && f1.stages.find((q) => q.sleep).startSec === 90 && asleepSec(f1, 300) === 60, f1.stages);
+  ok('F1 · each ucddb line keeps its 30 s', f1.stages.length === 8 && f1.stages.find((q) => q.sleep).startSec === 90 && asleepSec(f1, 300) === 60, f1.stages);
   ok('F1 · each ucddb line outside 0 to 5 is counted', JSON.stringify(f1.otherStages) === '{"stage W":1,"an empty line":1,"stage 10":1,"stage 6":1}', f1.otherStages);
   ok(
     'F1 · the digits 1 to 5 are sleep, and 0 and 6 to 9 are not',
     ucddbScoring('', '0123456789'.split('').join('\n'), 0)
       .stages.map((q) => +q.sleep)
-      .join('') === '0111110000'
+      .join('') === '01111100000'
   );
   ok('F1 · a ucddb file with CRLF ends reads the same', JSON.stringify(ucddbScoring('', '0\r\n2\r\n\r\n', 0).stages) === JSON.stringify(ucddbScoring('', '0\n2\n', 0).stages));
+  const f1End = ucddbScoring('', new Array(480).fill('2').join('\n') + '\n', 0);
+  ok(
+    'F1 · the ucddb scores end after the last line: 4 h of lines beside 8 h give 4 h',
+    asleepSec(f1End, 8 * 3600) === 4 * 3600 && Object.keys(f1End.otherStages).length === 0,
+    asleepSec(f1End, 8 * 3600)
+  );
+  ok('F1 · a ucddb stage file longer than the recording stops at its end', asleepSec(f1End, 3 * 3600) === 3 * 3600 && sleepMask(f1End.stages, 3 * 3600).length === 3 * 3600);
   ok('F2 · an empty ucddb stage file refuses the record', ucddbScoring('', '\n \n', 0).why === 'no scored stage' && uc.why === undefined, uc.why);
   ok(
     'F2 · an empty UserStaging refuses the record, also beside machine stages',
