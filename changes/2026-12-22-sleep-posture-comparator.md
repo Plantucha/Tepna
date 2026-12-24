@@ -16,3 +16,5 @@ The registries of ECGDex and OxyDex now hold the grade of the motion vote and of
 The chest motion vote ranks the windows of one night, so its count of wake windows is not time awake. The card says so, and the common share of all sources leaves the vote out. Below 48 shared windows (4 h), the card marks the agreement beyond chance with "few windows".
 
 ECGDex takes the vote from the motion index before it rounds the index. On a night where the motion has no range, no window has a vote, and the card names that reason.
+
+The motion index of ECGDex compares epochs inside one night. Its level does not give an amount of motion. A night with no range now states that reason beside the index.
