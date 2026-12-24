@@ -45,7 +45,7 @@ import {
    the right failure for a module whose exported surface other tools now depend on. */
 import { extractVerdicts as prExtractVerdicts, QUEUE_BRANCH_PREFIX as PC_QUEUE_BRANCH_PREFIX, queueBatch as pcQueueBatch } from '../tools/pr-compliance.mjs';
 import { decide as landDecide, requiredContexts as landRequired } from '../tools/land-pr.mjs';
-import { corpusSearch, ownedListing as regenOwnedListing } from '../tools/regen-goldens-core.mjs';
+import { corpusSearch, diff as regenDiff, merge as regenMerge, ownedListing as regenOwnedListing } from '../tools/regen-goldens-core.mjs';
 import { dropCallerGitEnv, withoutCallerGitEnv } from '../tools/git-env.mjs';
 import {
   classify as qdClassify,
@@ -4267,6 +4267,8 @@ async function main() {
        driven by value below — `ownedListing` produces the rows, `parseOwnedListing` reads them back,
        `classifyOwnedFixtures` splits them, and `unrestoredFrom` is the proof the restore happened. */
     regenOwnedListing: regenOwnedListing,
+    regenMerge: regenMerge,
+    regenDiff: regenDiff,
     rebaseParseOwnedListing: rebaseParseOwnedListing,
     rebaseClassifyOwnedFixtures: rebaseClassifyOwnedFixtures,
     rebaseUnrestoredFrom: rebaseUnrestoredFrom,

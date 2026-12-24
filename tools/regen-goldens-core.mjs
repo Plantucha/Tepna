@@ -87,16 +87,24 @@ export function ownedListing(fixtures, fixturesDir, repo) {
 /* The volatile keys the equivalence gate EXCLUDES — preserved verbatim from the committed file. */
 export const VOLATILE = new Set(['file', 'provenance', 'kernel', 'generated', 'vo2est', 'karv']);
 
+/* `file` names the INPUT of an export, and there it is volatile. In a row of a `sidecars` ledger the same
+   key names the companion that the row is about, so there it is content. Kept by position, one inserted
+   row gave each later row the file name of its neighbour, and `--check` skipped the key and called the
+   fixture current (board #24281, #24321). The PLACE decides, never the shape of the row: `place` is
+   'ledger' for the value of a `sidecars` key that is a list, and 'row' for an element of that list. */
+const placeOf = (key, value, place) => (place === 'ledger' ? 'row' : key === 'sidecars' && Array.isArray(value) ? 'ledger' : undefined);
+const isVolatile = (key, place) => VOLATILE.has(key) && !(place === 'row' && key === 'file');
+
 /* Recursively rebuild `fresh` but keep the COMMITTED value for every VOLATILE key. */
-export function merge(fresh, old) {
+export function merge(fresh, old, place) {
   if (Array.isArray(fresh)) {
-    return fresh.map((v, i) => merge(v, Array.isArray(old) ? old[i] : undefined));
+    return fresh.map((v, i) => merge(v, Array.isArray(old) ? old[i] : undefined, placeOf(i, v, place)));
   }
   if (fresh && typeof fresh === 'object') {
     const out = {};
     for (const k of Object.keys(fresh)) {
       const oldHas = old && typeof old === 'object' && Object.prototype.hasOwnProperty.call(old, k);
-      out[k] = VOLATILE.has(k) && oldHas ? old[k] : merge(fresh[k], oldHas ? old[k] : undefined);
+      out[k] = isVolatile(k, place) && oldHas ? old[k] : merge(fresh[k], oldHas ? old[k] : undefined, placeOf(k, fresh[k], place));
     }
     return out;
   }
@@ -104,7 +112,7 @@ export function merge(fresh, old) {
 }
 
 /* physiological diff (volatile excluded) — what actually MOVED */
-export function diff(a, b, p, out) {
+export function diff(a, b, p, out, place) {
   if (out.length > 30) return;
   if (a === b) return;
   const ta = typeof a,
@@ -119,8 +127,8 @@ export function diff(a, b, p, out) {
   }
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const k of keys) {
-    if (VOLATILE.has(k)) continue;
-    diff(a[k], b[k], p ? `${p}.${k}` : k, out);
+    if (isVolatile(k, place)) continue;
+    diff(a[k], b[k], p ? `${p}.${k}` : k, out, placeOf(k, a[k], place));
   }
 }
 

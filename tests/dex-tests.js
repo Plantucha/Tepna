@@ -121828,6 +121828,62 @@
       T.ok('…and no longer throws out of a raw execFileSync rebase --continue', !/execFileSync\('git', \['-c', 'core\.editor=true', 'rebase', '--continue'\]/.test(src));
     });
 
+    group('Fixture regenerator — the file name in a ledger row is content, and the name of the input is not', 'tools · fixtures · regen-core', function (T) {
+      var merge = env.regenMerge,
+        diff = env.regenDiff;
+      if (typeof merge !== 'function' || typeof diff !== 'function') {
+        T.skip('the merge and the diff of the regenerator are wired into this lane', 'Node-lane only (an ESM import of tools/regen-goldens-core.mjs) — the browser lane SKIPs');
+        return;
+      }
+      function row(key, file) {
+        return { key: key, file: file, state: 'not-read' };
+      }
+      function doc(rows, input) {
+        return { file: input, signalQuality: { sidecars: rows } };
+      }
+      function names(d) {
+        return d.signalQuality.sidecars
+          .map(function (r) {
+            return r.key + '=' + r.file;
+          })
+          .join(' ');
+      }
+      function moved(fresh, old) {
+        var out = [];
+        diff(fresh, old, '', out);
+        return out;
+      }
+      var old = doc([row('A', '_A.txt'), row('B', '_B.txt')], 'first.csv');
+
+      var more = doc([row('N', '_N.txt'), row('A', '_A.txt'), row('B', '_B.txt')], 'first.csv');
+      T.eq('a row put in front keeps its own file name, and so does each row behind it', names(merge(more, old)), 'N=_N.txt A=_A.txt B=_B.txt');
+      T.eq('…and a second look at the merged file finds no difference', moved(more, merge(more, old)).length, 0);
+
+      var renamed = doc([row('A', '_A.txt'), row('B', '_B2.txt')], 'first.csv');
+      T.eq('a row with a new file name only takes that name', names(merge(renamed, old)), 'A=_A.txt B=_B2.txt');
+      T.eq('…and the check reports that one field', moved(renamed, old).join(' | '), 'signalQuality.sidecars.1.file: "_B.txt" → "_B2.txt"');
+
+      var other = doc([row('A', '_A.txt'), row('B', '_B.txt')], 'second.csv');
+      T.eq('CONTROL · the name of the input stays as the file on disk has it', merge(other, old).file, 'first.csv');
+      T.eq('…and the check reports nothing for it', moved(other, old).length, 0);
+      T.eq('CONTROL · a list with another name holds no ledger rows', merge({ nights: [{ file: 'b' }] }, { nights: [{ file: 'a' }] }).nights[0].file, 'a');
+      T.eq('…and the check skips its file names', moved({ nights: [{ file: 'b' }] }, { nights: [{ file: 'a' }] }).length, 0);
+
+      var stamped = row('A', '_A.txt');
+      stamped.generated = 'now';
+      var was = row('A', '_A.txt');
+      was.generated = 'then';
+      T.eq('in a ledger row the other volatile keys stay volatile', merge(doc([stamped], 'x'), doc([was], 'x')).signalQuality.sidecars[0].generated, 'then');
+      T.eq('…for the check too', moved(doc([stamped], 'x'), doc([was], 'x')).length, 0);
+
+      var deep = row('A', '_A.txt'),
+        deepOld = row('A', '_A.txt');
+      deep.source = { file: 'b' };
+      deepOld.source = { file: 'a' };
+      T.eq('a file key below a ledger row names an input again', merge(doc([deep], 'x'), doc([deepOld], 'x')).signalQuality.sidecars[0].source.file, 'a');
+      T.eq('…for the check too', moved(doc([deep], 'x'), doc([deepOld], 'x')).length, 0);
+    });
+
     group('Rebase-safe — a regenerator-owned golden is GENERATED only when the rebuild can restore it (REBASE-SAFE)', 'tools · rebase-safe', function (T) {
       var mkRows = env.regenOwnedListing;
       var parse = env.rebaseParseOwnedListing;
