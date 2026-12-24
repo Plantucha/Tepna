@@ -1601,13 +1601,14 @@ def _start(caps, utc_s, east_min, *, stamp=None, day=None):
         fh.write(f"{stamp};1;abc;no;hci0;{int(east_min * 60)}\n")
 
 
-def _file(caps, last_utc_s, east_min, *, lag=5.0, day=None, tag="ECG"):
-    """One data file: its last row, then its close `lag` seconds later."""
+def _file(caps, last_utc_s, east_min, *, lag=5.0, day=None, tag="ECG", opened=None):
+    """One data file: its first row at `opened`, its last row, then its close `lag` seconds later."""
     stamp = _civil(last_utc_s, east_min)
     folder = caps / (day or stamp[:10])
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"Polar_H10_X{len(list(folder.iterdir()))}_{tag}.txt"
-    path.write_text(f"Phone timestamp;ecg\n{stamp};1\n", encoding="utf-8")
+    first = "" if opened is None else f"{_civil(opened, east_min)};1\n"
+    path.write_text(f"Phone timestamp;ecg\n{first}{stamp};1\n", encoding="utf-8")
     os.utime(path, (last_utc_s + lag, last_utc_s + lag))
     return folder.name, path.name
 
@@ -1671,8 +1672,14 @@ def test_only_a_file_closed_within_a_minute_of_its_last_row_votes(tmp_path, east
     assert (got is not None) is votes
     if votes:
         # A lag of one whole quarter hour cannot be told from a zone: that is what the control is for.
-        assert got[0] == pytest.approx(T0 + (900.0 if lag == 900.0 else 0.0), abs=1e-3)
-        assert got[1] == {"file": f"{day}/{name}", "rows": 1, "mtime": os.stat(tmp_path / day / name).st_mtime}
+        at = pytest.approx(T0 + (900.0 if lag == 900.0 else 0.0), abs=1e-3)
+        assert (got[0], got[1].pop("opened")) == (at, at)
+        assert got[1] == {
+            "file": f"{day}/{name}",
+            "rows": 1,
+            "mtime": os.stat(tmp_path / day / name).st_mtime,
+            "east": east - (15 if lag == 900.0 else 0),
+        }
 
 
 def test_a_sidecar_an_unparsed_name_and_a_file_with_no_stamp_cast_no_vote(tmp_path):
@@ -1692,7 +1699,7 @@ def test_two_agreeing_start_rows_state_the_recorded_offset(tmp_path, east):
 
 
 def test_the_two_witnesses_that_DIFFER_are_a_clock_seam_and_no_vote_is_asked(tmp_path, monkeypatch):
-    monkeypatch.setattr(C.OffsetArms, "_vote", lambda *a: pytest.fail("the vote was asked"))
+    monkeypatch.setattr(C.OffsetArms, "_cast", lambda *a: pytest.fail("the vote was asked"))
     _start(tmp_path, T0 - HOUR, -240)
     _start(tmp_path, T1 + 3 * HOUR, -300)
     assert _answer(tmp_path) == (None, "clock-seam", "offset-recorded")
@@ -1863,6 +1870,136 @@ def test_the_files_of_the_NIGHT_must_agree_with_two_equal_witnesses(tmp_path):
     _five(tmp_path, T1, -300)
     _five(tmp_path, T1 + 5 * HOUR, -240)
     assert _answer(tmp_path) == (None, "clock-seam", "offset-voted")
+
+
+CHANGE = _fl("2026-11-01T06:00:00")  # −240 → −300 inside a therapy of 02:00 to 10:00 UTC
+C0, C1 = CHANGE - 4 * HOUR, CHANGE + 4 * HOUR
+
+
+@pytest.mark.parametrize(
+    "old,new,want",
+    [
+        (0, 5, "clock-seam"),
+        (2, 5, "clock-seam"),
+        (3, 3, "clock-seam"),
+        (4, 3, "clock-seam"),
+        (5, 3, "clock-seam"),
+        (5, 1, "clock-seam"),
+        (5, 0, "zone-one-end"),
+    ],
+)
+def test_files_that_stayed_OPEN_over_a_zone_change_never_carry_the_old_zone_to_the_end(tmp_path, old, new, want):
+    """Avocet's table (#21834). `capture.py` keeps the old offset until no sample file is open, so a file
+    of the night can close 2 h or more after the therapy and vote the zone of before the change."""
+    _controlled(tmp_path)
+    _five(tmp_path, C0 - 5 * HOUR, -240)
+    for k in range(old):
+        _file(tmp_path, C1 + 3 * HOUR + k, -240, opened=C0 - HOUR)
+    for k in range(new):
+        _file(tmp_path, C1 + 6 * HOUR + k, -300, opened=C1 + 5 * HOUR)
+    assert _answer(tmp_path, "2026-10-31", C0, C1) == (None, want, "offset-voted")
+
+
+@pytest.mark.parametrize("opened,want", [(T1 - 1.0, (None, "zone-one-end")), (T1, (-240, None))])
+def test_a_witness_of_the_end_OPENED_after_the_therapy(tmp_path, opened, want):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240, opened=T0 - 9 * HOUR)
+    _five(tmp_path, T1 + 3 * HOUR, -240, opened=opened)
+    assert _answer(tmp_path) == (*want, "offset-voted")
+
+
+def test_a_file_with_no_first_stamp_is_no_witness_of_the_end(tmp_path, monkeypatch):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _five(tmp_path, T1 + 3 * HOUR, -240)
+    monkeypatch.setattr(C, "file_first_row_floating_s", lambda path: None)
+    assert _answer(tmp_path) == (None, "zone-one-end", "offset-voted")
+
+
+@pytest.mark.parametrize("at", [T0 - 47 * HOUR, T0 - HOUR, T0 + HOUR, T1 + HOUR, T1 + 47 * HOUR])
+def test_ONE_file_that_differs_in_reach_of_the_witnesses_is_a_clock_seam(tmp_path, at):
+    _controlled(tmp_path)
+    _five(tmp_path, T0 - 5 * HOUR, -240)
+    _five(tmp_path, T1 + 3 * HOUR, -240)
+    _file(tmp_path, at, -300)
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-voted")
+
+
+def test_a_file_copied_a_DAY_later_has_no_vote_and_is_no_seam(tmp_path):
+    day, name = _file(tmp_path, T0, -240, lag=24 * HOUR)
+    assert C.file_voter(str(tmp_path), day, name) is None
+
+
+@pytest.mark.parametrize(
+    "text,want",
+    [
+        ("# elevation_m=1\n\nx;Phone timestamp \r\n1\n1;torn\n1;2026-10-15T02:00:00.500\n", T0 + 0.5),
+        ("Phone timestamp;ecg\n", None),
+        ("ecg\n1\n", None),
+        ("", None),
+        ("# only\n", None),
+        ("Phone timestamp\n" + "x\n" * 5000 + "2026-10-15T02:00:00.000\n", None),
+    ],
+)
+def test_the_first_stamp_of_a_file(tmp_path, text, want):
+    (tmp_path / "f").write_text(text)
+    assert C.file_first_row_floating_s(str(tmp_path / "f")) == want
+
+
+def _log(
+    caps, at_utc_s, east_min, shift, *, name="Tepna_HOST_1_CLOCK.csv", head="Phone timestamp;x;capture_absorbed_sec"
+):
+    folder = caps / _civil(at_utc_s, east_min)[:10]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text(f"# elevation_m=1\n{head}\ntorn\n{_civil(at_utc_s, east_min)};1;{shift}\nx;1;-3600.0\n")
+
+
+@pytest.mark.parametrize("arm", ["offset-voted", "offset-recorded"])
+@pytest.mark.parametrize(
+    "at,shift,seam",
+    [
+        (T0 + HOUR, "-3600.0", True),
+        (T0 + HOUR, "3600.0", True),
+        (T0 + HOUR, "-450.0", True),
+        (T0 + HOUR, "-449.9", False),  # a step of the clock and not a zone
+        (T0 + HOUR, "0.0", False),
+        (T0 + HOUR, "", False),
+        (T0 - 60 * HOUR, "-3600.0", False),
+        (T1 + 60 * HOUR, "-3600.0", False),
+    ],
+)
+def test_an_ABSORBED_shift_between_the_witnesses_is_a_clock_seam(tmp_path, arm, at, shift, seam):
+    """Files that overlap can hand the old offset on past the therapy, so every one of them agrees."""
+    if arm == "offset-voted":
+        _controlled(tmp_path)
+        _five(tmp_path, T0 - 5 * HOUR, -240)
+        _five(tmp_path, T1 + 3 * HOUR, -240)
+    else:
+        _start(tmp_path, T0 - 5 * HOUR, -240)
+        _start(tmp_path, T1 + 3 * HOUR, -240)
+    _log(tmp_path, at, -240, shift)
+    assert _answer(tmp_path) == ((None, "clock-seam", arm) if seam else (-240, None, arm))
+
+
+def test_a_shift_is_placed_by_the_offset_of_its_own_stamps(tmp_path):
+    """The stamp of a shifted row sits in the old zone: at UTC+9 a row 1 h before the first witness is out."""
+    _start(tmp_path, T0 - 5 * HOUR, 540)
+    _start(tmp_path, T1 + 3 * HOUR, 540)
+    _log(tmp_path, T0 - 6 * HOUR, 540, "3600.0")
+    assert _answer(tmp_path) == (540, None, "offset-recorded")
+    _log(tmp_path, T0 - 5 * HOUR, 540, "3600.0")
+    assert _answer(tmp_path) == (None, "clock-seam", "offset-recorded")
+
+
+def test_a_clock_log_with_no_such_column_or_that_does_not_open_states_no_shift(tmp_path):
+    _log(tmp_path, T0, -240, "-3600.0", name="Tepna_A_CLOCK.csv", head="Phone timestamp;x;other")
+    _log(tmp_path, T0, -240, "-3600.0", name="Tepna_B_CLOCK.csv", head="other;x;capture_absorbed_sec")
+    day = tmp_path / _civil(T0, -240)[:10]
+    (day / "Tepna_C_CLOCK.csv").mkdir()
+    (day / "Tepna_D_CLOCK.csv").write_text("")
+    assert C.OffsetArms(str(tmp_path)).shifts == []
+    _log(tmp_path, T0, -240, "-3600.0", name="Tepna_E_CLOCK.csv")
+    assert C.OffsetArms(str(tmp_path)).shifts == [T0 - 4 * HOUR]
 
 
 @pytest.mark.parametrize("row_at,vote_at", [(T0 - HOUR, T1 + 5 * HOUR), (T1 + 5 * HOUR, T0 - 5 * HOUR)])
@@ -2086,6 +2223,7 @@ def test_the_rig_command_writes_a_NEW_folder_and_leaves_the_archive_as_it_was(tm
     assert os.readlink(out / NIGHT / EDFS[0]) == str(card / NIGHT / EDFS[0])
     assert json.loads(capsys.readouterr().out) == {
         "nights": 3,
+        "control": [0, 0],
         "no document": 1,
         "refused no-witnessed-session-start": 1,
         "zone offset-recorded": 1,
@@ -2095,7 +2233,15 @@ def test_the_rig_command_writes_a_NEW_folder_and_leaves_the_archive_as_it_was(tm
 def test_the_rig_command_counts_a_refused_ZONE_under_its_reason(tmp_path, capsys):
     box = _offset_box(tmp_path, (H0 - HOUR, -300))
     assert C.main(_argv(tmp_path, box)) == 0
-    assert json.loads(capsys.readouterr().out) == {"nights": 1, "refused zone-one-end": 1}
+    assert json.loads(capsys.readouterr().out) == {"nights": 1, "control": [0, 0], "refused zone-one-end": 1}
+
+
+def test_the_rig_command_prints_what_the_CONTROL_of_the_vote_found(tmp_path, capsys):
+    """A vote that is off and a night with no evidence give the same refusal, so the report says which."""
+    box = _offset_box(tmp_path)
+    _controlled(tmp_path / "captures")
+    assert C.main(_argv(tmp_path, box)) == 0
+    assert json.loads(capsys.readouterr().out) == {"nights": 1, "control": [1, 0], "refused host-zone-unstated": 1}
 
 
 def test_the_rig_command_holds_a_night_against_the_zone_it_wrote_for_the_night_before(tmp_path, monkeypatch):

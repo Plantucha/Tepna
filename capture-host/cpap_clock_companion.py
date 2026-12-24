@@ -143,6 +143,9 @@ WITNESS_AFTER_S = 2 * 3600.0
 # A file is closed a few seconds after its last row, so a true vote lies just above a quarter hour. A copy
 # that sets a new file time gives any remainder.
 VOTE_REMAINDER_S = 60.0
+# An absorbed shift from this size on is a change of zone and not a step of the clock: a half of the
+# smallest zone step, so a change and a small step together still count.
+SHIFT_MIN_S = ZONE_GRID_MIN * 30.0
 # The words of `hostZoneSource` that say the zone is a fact of the night. `configured` is not one.
 ZONE_WORDS = ("stated", "carried", "offset-recorded", "offset-voted")
 # Two device offsets this near are one measurement (`_keep_zone`).
@@ -475,12 +478,29 @@ def start_offsets(text: str) -> list[tuple[float, int]]:
     return out
 
 
+def file_first_row_floating_s(path: str) -> float | None:
+    """The file's FIRST host stamp as floating seconds, or None when its first 8 kB hold none.
+
+    The twin of `nightqc.file_last_row_floating_s`. A file keeps the offset that it opened with, so the
+    first row says from when that offset is."""
+    with open(path, "rb") as fh:
+        lines = fh.read(1 << 13).decode("utf-8", "replace").splitlines()
+    rows = [ln.split(";") for ln in lines if ln and not ln.startswith("#")]
+    head = [c.strip().lower() for c in rows[0]] if rows else []
+    if "phone timestamp" not in head:
+        return None
+    k = head.index("phone timestamp")
+    stamps = (_stamp(cells[k]) for cells in rows[1:] if len(cells) > k)
+    return next((localstamp.floating_ms(t) / 1000.0 for t in stamps if t is not None), None)
+
+
 def file_voter(captures_dir: str, day: str, name: str) -> tuple[float, dict] | None:
     """`(UTC second of the last row, file record)` for a file whose time can vote, or None.
 
     The file time minus the last row is `−offset + lag`, and a real offset is a whole number of quarter
     hours. So the remainder IS the lag, and only a lag of 0 to `VOTE_REMAINDER_S` votes. The last row is
-    then the file time minus that lag, with no zone."""
+    then the file time minus that lag, with no zone. `east` is the vote of this one file, and `opened` is
+    the UTC second of its first row, or None."""
     parsed = nightqc.parse_capture_name(name)
     if not parsed or nightqc.is_sidecar(parsed[0]):
         return None
@@ -492,7 +512,12 @@ def file_voter(captures_dir: str, day: str, name: str) -> tuple[float, dict] | N
     lag = round(mtime - last, 3) % (ZONE_GRID_MIN * 60.0)  # to the millisecond: the stamps are no finer
     if lag > VOTE_REMAINDER_S:
         return None
-    return mtime - lag, {"file": os.path.join(day, name), "rows": 1, "mtime": mtime}
+    east = east_min(round(last + lag - mtime, 3))
+    if east is None:
+        return None  # copied a day or more later: no civil zone gives this difference
+    first = file_first_row_floating_s(path)
+    opened = None if first is None else first - east * 60.0
+    return mtime - lag, {"file": os.path.join(day, name), "rows": 1, "mtime": mtime, "east": east, "opened": opened}
 
 
 class OffsetArms:
@@ -564,20 +589,48 @@ class OffsetArms:
             )
         return agree, differ
 
-    def _vote(self, lo_s: float, hi_s: float) -> int | None:
-        """The vote of the files whose last row lies in `[lo_s, hi_s]`. None while the control is not held."""
+    def _cast(self, lo_s: float, hi_s: float) -> list[tuple[float, dict]]:
+        """The voters whose last row lies in `[lo_s, hi_s]`. Empty while the control is not held."""
         agree, differ = self.control
         if differ or not agree:
-            return None
-        return self._tally([f for t, f in self.voters if lo_s <= t <= hi_s])
+            return []
+        return [(t, f) for t, f in self.voters if lo_s <= t <= hi_s]
+
+    @functools.cached_property
+    def shifts(self) -> list[float]:
+        """The floating second of each clock-log row that says the stamps sit in an OLD zone.
+
+        `capture._now` keeps the old offset after a zone change until no sample file is open. Files that
+        overlap can carry it for hours, and then each of them votes the old zone. The log has no such
+        column before 2026-10-26, and a blank cell states nothing."""
+        out = []
+        for day in self.days:
+            for path in sorted(glob.glob(os.path.join(self.captures_dir, day, "Tepna_*_CLOCK.csv"))):
+                try:
+                    lines = pathlib.Path(path).read_text("utf-8", "replace").splitlines()
+                except OSError:  # an unreadable log states no shift, as one from before the column
+                    continue
+                rows = [ln.split(";") for ln in lines if not ln.startswith("#")]
+                head = rows[0] if rows else []
+                if "Phone timestamp" not in head or "capture_absorbed_sec" not in head:
+                    continue
+                k_t, k_a = head.index("Phone timestamp"), head.index("capture_absorbed_sec")
+                for cells in rows[1:]:
+                    if len(cells) != len(head):
+                        continue  # a torn row
+                    stamp, shift = _stamp(cells[k_t]), _num(cells[k_a])
+                    if stamp is not None and shift is not None and abs(shift) >= SHIFT_MIN_S:
+                        out.append(localstamp.floating_ms(stamp) / 1000.0)
+        return out
 
     def answer(self, day: str, start_s: float, end_s: float) -> tuple[int | None, str | None, str] | None:
         """`(minutes east, reason, word)` for a therapy `[start_s, end_s]` in UTC seconds, or None.
 
         None says that neither end has a witness, so the night keeps `host-zone-unstated`. The minutes are
         a number only when the two ends agree, and with them each start row and each vote between them, and
-        each row of the night's own folder. A value that differs is `clock-seam`. One witness alone proves
-        one instant, so it is `zone-one-end`. Two recorded offsets refuse here, before the vote."""
+        each row of the night's own folder. A value that differs is `clock-seam`, and so is a clock log
+        that says the stamps sat in an old zone. One witness alone proves one instant, so it is
+        `zone-one-end`. Two recorded offsets refuse here, before the vote."""
         after_s = end_s + WITNESS_AFTER_S
         before = [r for r in self.rows if start_s - WITNESS_REACH_S <= r[0] <= start_s]
         after = [r for r in self.rows if after_s <= r[0] <= end_s + WITNESS_REACH_S]
@@ -588,24 +641,32 @@ class OffsetArms:
             return None, "clock-seam", "offset-recorded"
         first = before[-1][1] if before else None
         last = after[0][1] if after else None
-        if first is not None and last is not None:
-            return first, None, "offset-recorded"
         word = "offset-recorded"
-        votes = (
-            self._vote(start_s - WITNESS_REACH_S, start_s) if first is None else None,
-            self._vote(after_s, end_s + WITNESS_REACH_S) if last is None else None,
-        )
-        if votes != (None, None):
-            word = "offset-voted"
-        first = votes[0] if first is None else first
-        last = votes[1] if last is None else last
-        if first is None and last is None:
-            return None
-        seen |= {m for m in (first, last, self._vote(start_s, after_s)) if m is not None}
-        if len(seen) > 1:
-            return None, "clock-seam", word
         if first is None or last is None:
-            return None, "zone-one-end", word
+            lo = lo if before else start_s - WITNESS_REACH_S
+            hi = hi if after else end_s + WITNESS_REACH_S
+            cast = self._cast(lo, hi)
+            votes = (
+                self._tally([f for t, f in cast if t <= start_s]) if first is None else None,
+                # A file keeps the offset that it opened with, so one that was open in the therapy says
+                # nothing about its end (Avocet, #21834).
+                self._tally([f for t, f in cast if t >= after_s and f["opened"] is not None and f["opened"] >= end_s])
+                if last is None
+                else None,
+            )
+            word = word if votes == (None, None) else "offset-voted"
+            first = votes[0] if first is None else first
+            last = votes[1] if last is None else last
+            if first is None and last is None:
+                return None
+            # ONE file that differs is evidence, because each voter has passed the remainder test. The
+            # majority would hide the minority of a zone change.
+            if len(seen | {f["east"] for _t, f in cast}) > 1:
+                return None, "clock-seam", "offset-voted"
+            if first is None or last is None:
+                return None, "zone-one-end", word
+        if any(lo <= t - first * 60.0 <= hi for t in self.shifts):
+            return None, "clock-seam", word
         return first, None, word
 
 
@@ -866,7 +927,9 @@ def _doc_written(night_dir: str, doc: dict) -> bool:
     return True
 
 
-def _documents(datalog: str, todo, clock_csv_path: str, captures_dir: str, journal_path: str, written: str):
+def _documents(
+    datalog: str, todo, clock_csv_path: str, captures_dir: str, journal_path: str, written: str, arms: OffsetArms
+):
     """Yield `(night, document or None)` for each `(night, names)` of `todo`, in order. All I/O, no write.
 
     `written` is the folder that takes the documents. The zone of the night before comes from there, so a
@@ -878,7 +941,6 @@ def _documents(datalog: str, todo, clock_csv_path: str, captures_dir: str, journ
             readings = onset_device_readings(anchors, witnessed_onsets_s(fh.read()))
     except OSError:
         return  # no detector or no journal: no zone has a measurement, and a consumer falls back (#9603 rung 3)
-    arms = OffsetArms(captures_dir)
     for n, names in todo:
         nd = os.path.join(datalog, n)
         spans = {name: edf_span_s(os.path.join(nd, name)) for name in names if _EDF.match(name)}
@@ -918,7 +980,8 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
         if not _companion_current(os.path.join(datalog, n), names, captures_dir)
     ]
     wrote = 0
-    for n, doc in _documents(datalog, todo, clock_csv_path, captures_dir, journal_path, datalog) if todo else ():
+    arms = OffsetArms(captures_dir)
+    for n, doc in _documents(datalog, todo, clock_csv_path, captures_dir, journal_path, datalog, arms) if todo else ():
         if doc is not None and _doc_written(os.path.join(datalog, n), doc):
             wrote += 1
     return wrote
@@ -965,7 +1028,8 @@ def main(argv: list[str] | None = None) -> int:
     os.makedirs(out)
     files = {n: names for n, names in _nights(cpap) if _NIGHT.match(n)}
     tally: collections.Counter[str] = collections.Counter()
-    for n, doc in _documents(cpap, files.items(), args.clock, captures, args.journal, out):
+    arms = OffsetArms(captures)
+    for n, doc in _documents(cpap, files.items(), args.clock, captures, args.journal, out, arms):
         if doc is None:
             tally["no document"] += 1
             continue
@@ -976,7 +1040,8 @@ def main(argv: list[str] | None = None) -> int:
         _write_doc(os.path.join(out, n), doc)
         zoned = doc["hostZoneMin"] is not None
         tally[f"zone {doc['hostZoneSource']}" if zoned else f"refused {doc['reason'] or doc['hostZoneReason']}"] += 1
-    print(json.dumps({"nights": len(files), **dict(sorted(tally.items()))}))
+    agree, differ = arms.control  # with a vote that is off, a refused night says nothing about its files
+    print(json.dumps({"nights": len(files), "control": [agree, differ], **dict(sorted(tally.items()))}))
     return 0
 
 
