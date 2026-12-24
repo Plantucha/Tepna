@@ -58360,10 +58360,10 @@
       ].forEach(function (c) {
         T.eq(c[0], pickOf(c[1], c[2]), JSON.stringify(c[3]));
       });
-      ['uV', 'mV', 'V', 'nV', 'UV', '\u00b5V', 'microvolt', 'microV', 'Volts'].forEach(function (u) {
+      ['uV', 'mV', 'V', 'nV', 'UV', '\u00b5V', '\u00c2\u00b5V', '\u00ce\u00bcV', 'uVolt', 'uvolts', 'mVolt', '\u00b5Volt', '\u00c2\u00b5Volts', 'microvolt', 'microV', 'Volts'].forEach(function (u) {
         T.eq('the unit ' + u + ' is a voltage', pickOf(['C3-A2'], [u]), JSON.stringify(['C3-A2', HDR, ['C3-A2'], null]));
       });
-      ['%', 'mmHg', 'bpm', 'degC', 'uV/s', 'kV2'].forEach(function (u) {
+      ['%', 'mmHg', 'bpm', 'degC', 'uV/s', 'kV2', 'kV', '\u00c2V', 'uVA'].forEach(function (u) {
         T.eq('the unit ' + u + ' is no voltage', pickOf(['C3-A2'], [u]), JSON.stringify(['eeg-label-not-voltage']));
       });
       T.eq('a named channel with a unit that is no voltage refuses', pickOf(['O2 Sat', 'EEG'], ['%', 'uV'], { channel: 'O2 Sat' }), JSON.stringify(['named-channel-not-voltage']));

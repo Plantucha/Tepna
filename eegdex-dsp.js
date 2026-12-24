@@ -1828,9 +1828,10 @@
   var EEG_WORD_RE = /\bEEG\b/i,
     OTHER_SIGNAL_RE = /ECG|EKG|EMG|EOG|\bLEG/i,
     /* One optional prefix sign before the `V`. The micro sign arrives as U+00B5, U+03BC, `u`, or the
-       replacement character of a reader that could not decode the byte. The header field holds 8
-       characters, so `microvolt` arrives as `microvol`. */
-    VOLT_UNIT_RE = /^(?:[munµμ?\uFFFD]?V|(?:micro|milli|nano)-?(?:V|vol(?:ts?)?)|volts?)$/i;
+       replacement character of a reader that could not decode the byte. The reader makes one character
+       of each byte, so a UTF-8 micro sign arrives as two: C2 B5, or CE BC for the Greek letter. The
+       header field holds 8 characters, so `microvolt` arrives as `microvol`. */
+    VOLT_UNIT_RE = /^(?:[munµμ?\uFFFD]|\u00C2\u00B5|\u00CE\u00BC|(?:micro|milli|nano)-?)?V(?:ol(?:ts?)?)?$/i;
   function eegUnitState(dim) {
     var u = dim == null ? '' : String(dim).trim();
     return u === '' ? 'not-stated' : VOLT_UNIT_RE.test(u) ? 'voltage' : 'not-voltage';
