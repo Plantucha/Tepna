@@ -536,6 +536,11 @@ window.evBadge = evBadge;
     if (xmx === xmn) xmx = xmn + 1;
     const sx = (x) => P.l + ((x - xmn) / (xmx - xmn)) * (W - P.l - P.r);
     const sy = (y) => H - P.b - ((y - ymn) / (ymx - ymn)) * (H - P.t - P.b);
+    /* Board #22887, K3 · THE TWO ENDS OF THE AXIS MUST NOT READ ALIKE. Each label had no decimal, so
+       a perfusion index from 0.8 to 1.3 % read "1" at the top and "1" at the bottom. A range under 5
+       gets one decimal and a range under 0.5 gets two. Two whole ends, such as the 0 and the 1 of
+       the motion index, stay whole. */
+    const yDec = Number.isInteger(ymn) && Number.isInteger(ymx) ? 0 : ymx - ymn >= 5 ? 0 : ymx - ymn >= 0.5 ? 1 : 2;
     const line = segs.map((s) => s.map((p, k) => (k ? 'L' : 'M') + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ')).join(' ');
     /* A one-point run has no area to fill, and its `M x base L x y L x base Z` would be a sliver. */
     const area = segs
@@ -559,8 +564,8 @@ window.evBadge = evBadge;
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
-    <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">${ymx.toFixed(0)}</text>
-    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">${ymn.toFixed(0)}</text>
+    <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">${ymx.toFixed(yDec)}</text>
+    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">${ymn.toFixed(yDec)}</text>
     ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="ui-monospace,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
