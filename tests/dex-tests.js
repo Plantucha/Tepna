@@ -77484,7 +77484,7 @@
           JSON.stringify(exportOf([Object.assign(parse(HEAD + VROW)[0], { _scoreReason: 'score-source-not-vendor' })])),
           JSON.stringify([[true, null, false]])
         );
-      }
+      } else T.ok('export · the builder is there, so the score reason legs ran', false, 'hrvBuildNodeExport is missing');
 
       /* The cross-night change, on both arms: the shared envelope and the legacy shape. */
       var xsrc = (env.sources || {})['hrvdex-cross.js'] || '',
