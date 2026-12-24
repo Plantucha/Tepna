@@ -411,10 +411,10 @@ export function heartbeatStages(realm, ecg, t0Ms, durSec) {
 }
 
 /* ── 6 · one recording ──────────────────────────────────────────────────────────────────────── */
-export function scoreRecording(voteRealm, ecgCtx, rec) {
+export function scoreRecording(voteRealm, ecgCtx, rec, vote = voteNight) {
   const id = rec.name;
   if (rec.refused) return { q1: { id, refused: rec.refused, table: null, cause: null }, q2: { id, refused: rec.refused }, road: null };
-  const v1 = voteNight(voteRealm, rec.input);
+  const v1 = vote(voteRealm, rec.input);
   const q1 = { id, refused: v1.refused, table: v1.refused ? null : tableOf(v1.rows, rec.reference), cause: v1.cause || null, rate: v1.rate ?? null };
   /* The road has its own catch: an error in the road keeps question 1 and gives question 2 the
      reason (Tern #22445, item 1). A road with no stage gives question 2 its reason too. */
@@ -425,9 +425,15 @@ export function scoreRecording(voteRealm, ecgCtx, rec) {
     road = { stages: null, reason: `the ECG road threw: ${(e && e.message) || e}` };
   }
   let q2 = { id, refused: v1.refused || (road.stages ? null : road.reason), rate: null, stageKappa: null, wakeShare: wakeShare(rec.reference) };
+  /* The second vote and the stage kappa belong to question 2, so they have their own catch: an
+     error here keeps question 1 (Tern #22490). */
   if (!v1.refused && road.stages) {
-    const v2 = voteNight(voteRealm, { ...rec.input, stages: road.stages });
-    q2 = { ...q2, refused: v2.refused || null, rate: v2.rate ?? null, stageKappa: stageKappa(road.stages, rec.reference).kappa };
+    try {
+      const v2 = vote(voteRealm, { ...rec.input, stages: road.stages });
+      q2 = { ...q2, refused: v2.refused || null, rate: v2.rate ?? null, stageKappa: stageKappa(road.stages, rec.reference).kappa };
+    } catch (e) {
+      q2 = { ...q2, refused: `question 2 threw: ${(e && e.message) || e}`, rate: null, stageKappa: null };
+    }
   }
   return { q1, q2, road };
 }
@@ -935,6 +941,16 @@ export async function selftest() {
       'road · an error in the road keeps question 1, and question 2 gets the reason',
       sr.q1.refused == null && sr.q1.table != null && /the ECG road threw: made-up road error/.test(sr.q2.refused || '') && sr.road.stages === null,
       JSON.stringify({ q1: sr.q1.refused, q2: sr.q2.refused })
+    );
+    const secondThrows = (realm, input) => {
+      if (input.stages) throw new Error('made-up second vote error');
+      return voteNight(realm, input);
+    };
+    const sv = scoreRecording(makeRealm(), ctx, { ...rec, name: tuneOne }, secondThrows);
+    ok(
+      'q2 · an error in the second vote keeps question 1 and its table, and question 2 gets the error',
+      sv.q1.refused == null && sv.q1.table != null && sv.road.stages?.length === 24 && /question 2 threw: made-up second vote error/.test(sv.q2.refused || '') && sv.q2.rate === null,
+      JSON.stringify({ q1: sv.q1.refused, q2: sv.q2.refused })
     );
     ok('road · an unknown unit refuses', /unit "mmHg"/.test(heartbeatStages(ctx, { ...rec.ecg, dim: 'mmHg' }, t0Ms, durSec).reason || ''));
     const big = heartbeatStages(ctx, { ...rec.ecg, data: rec.ecg.data.map((v, i) => (i === 50 ? 40000 : v)) }, t0Ms, durSec);
