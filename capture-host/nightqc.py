@@ -1002,7 +1002,9 @@ def pmd_negotiations(night_dir: str) -> dict:
         if len(p) < 9:
             continue  # a torn row is skipped, exactly as every sidecar reader does
         key = (p[1], p[3])
-        rec = out.setdefault(key, {"chosen": None, "offered": None, "starts": 0, "_seen": set(), "_menus": set()})
+        rec = out.setdefault(
+            key, {"chosen": None, "chosen_min": None, "offered": None, "starts": 0, "_seen": set(), "_menus": set()}
+        )
         rec["starts"] += 1
         # THE MENU IS A PROPERTY OF THE DEVICE, NOT OF THE OUTCOME, so it is read from every row —
         # a refused START still carries the settings block the device reported before refusing.
@@ -1020,6 +1022,9 @@ def pmd_negotiations(night_dir: str) -> dict:
             pass  # a blank or torn rate is an ABSENCE, not a zero
     for rec in out.values():
         rec["chosen"] = next(iter(rec["_seen"])) if len(rec["_seen"]) == 1 else None
+        # The LOWEST agreed rate, which starts that disagree still state. `chosen` cannot answer "did each
+        # start run above X", because it is None when no start ran and also when two starts differ.
+        rec["chosen_min"] = min(rec["_seen"], default=None)
         rec["offered"] = next(iter(rec["_menus"])) if len(rec["_menus"]) == 1 else None
         del rec["_seen"], rec["_menus"]
     return out
@@ -1036,17 +1041,18 @@ def sdk_mode_witnessed(night_dirs) -> set[str]:
 
     The witness is the rate the device AGREED TO in `PMDNEG.csv`, never the config. A device with no
     agreed PPG start, or with one start at or below 55 Hz, is not in the set, so its absent PPI still
-    reads as absent. Measured on the capture box 2026-11-08: the Sense started PPG at 176 Hz, served
+    reads as absent. The LOWEST rate of each folder decides: a folder whose starts differ gave no rate
+    here before, so one start at 55 Hz beside one at 176 Hz was dropped and the device stayed in the set. Measured on the capture box 2026-11-08: the Sense started PPG at 176 Hz, served
     no PPI, and the QC digest reported a FAIL for a stream the device does not serve in that mode."""
     rates: dict[str, set[int]] = {}
     for nd in night_dirs:
         for (dev, stream), rec in pmd_negotiations(nd).items():
-            if stream == "ppg" and rec["chosen"] is not None:
-                rates.setdefault(dev, set()).add(rec["chosen"])
+            if stream == "ppg" and rec["chosen_min"] is not None:
+                rates.setdefault(dev, set()).add(rec["chosen_min"])
     return {dev for dev, hz in rates.items() if min(hz) > VERITY_NORMAL_PPG_MAX_HZ}
 
 
-def rate_reality(night_dir: str, devices: list[dict]) -> list[dict]:
+def rate_reality(night_dir: str, devices: list[dict], *, only: frozenset[str] | None = None) -> list[dict]:
     """Per stream: the rate ASKED FOR against the rate the file actually carries.
 
     Exists because "ready for any Hz" is a property nothing else in this reporter checks. Coverage does
@@ -1073,10 +1079,14 @@ def rate_reality(night_dir: str, devices: list[dict]) -> list[dict]:
     unknown: an unmeasurable rate is not a pass, and a stream with no `sensor timestamp` column is not
     judged at all rather than judged wrong. A device with no configured rate is likewise unjudged,
     which is the correct answer for a sensor this suite has never seen.
+
+    `only` limits the read to those file names. `summarize` gives it for a pooled neighbour folder, whose
+    other files belong to another night. Each row names its `folder`, because two folders of one night
+    can hold two rates.
     """
     out: list = []
     try:
-        names = sorted(os.listdir(night_dir))
+        names = [n for n in sorted(os.listdir(night_dir)) if only is None or n in only]
     except OSError:
         return out
     negotiated = pmd_negotiations(night_dir)
@@ -1099,6 +1109,7 @@ def rate_reality(night_dir: str, devices: list[dict]) -> list[dict]:
                 {
                     "device": _rate_key(dev),
                     "stream": stream,
+                    "folder": os.path.basename(night_dir.rstrip("/")),
                     "requested_hz": want,
                     "measured_hz": None if got is None else round(got, 2),
                     "matches_config": ok,
@@ -1758,10 +1769,6 @@ def recover_writer_offset(night_dir: str, files: list[dict]) -> dict:
 
         Every vote is checked against `_OFFSET_MAX_ABS_SEC` BEFORE it is counted.
 
-        FLOOR, not ROUND, and the asymmetry is the point: `lag` is one-signed, so the true offset is at or
-        below `d` and flooring recovers it for any lag under a full bucket. Rounding would push a lag of
-        only 451 s into the next bucket and invent a zone 15 minutes away.
-
         PER NIGHT, not per corpus — the offset is a property of the BOX, but a box moves and DST steps it, so
         each night votes its own. A night spanning a DST transition holds files from both offsets, which is
         a genuine two-bucket night: the majority names the offset most of its files were written in and the
@@ -1976,10 +1983,10 @@ def artifact_start_s(path: str) -> float | None:
     file reports none (§∅), and the caller then falls back to the stamp and SAYS so."""
     try:
         with open(path + ".meta.json") as fh:
-            ev = json.load(fh).get("acquisition_evidence") or {}
+            ev = json.load(fh).get("acquisition_evidence")
     except (OSError, ValueError, AttributeError):
         return None
-    ms = ev.get("start_time_ms")
+    ms = ev.get("start_time_ms") if isinstance(ev, dict) else None
     return ms / 1000.0 if isinstance(ms, (int, float)) and not isinstance(ms, bool) else None
 
 
@@ -2009,6 +2016,8 @@ def scan_night(night_dir: str) -> list[dict]:
         out.append(
             {
                 "file": n,
+                # The folder this file was read from. A night that pools its neighbour holds files of two.
+                "dir": night_dir,
                 "stream": tag,
                 "rows": count_rows(path),
                 "bytes": st.st_size,
@@ -2642,7 +2651,7 @@ def device_stamp_constant(stamps, min_n: int = 200):
     return all(v == first for v in xs)
 
 
-def arrival_quality(night_dir: str) -> list[dict]:
+def arrival_quality(night_dir: str, *, only: frozenset[str] | None = None) -> list[dict]:
     """Per-device floor quality from the `*_PMDARRIVAL.csv` sidecars.
 
     `min(arrival - device)` is the offset estimator only where the distribution has a genuine lower
@@ -2686,12 +2695,16 @@ def arrival_quality(night_dir: str) -> list[dict]:
     ~923 ms — the per-connection inter-device offset `PAT-PACKET-ARRIVAL` §1 called unmeasurable.
 
     The ring is unaffected: its writer passes the same `_dur_ns` as both first and last.
+
+    `only` limits the read to those file names, as in `ppg2w_contact_quality`.
     """
     import csv as _csv
 
     out: list = []
     try:
-        names = [n for n in sorted(os.listdir(night_dir)) if n.endswith("_PMDARRIVAL.csv")]
+        names = [
+            n for n in sorted(os.listdir(night_dir)) if n.endswith("_PMDARRIVAL.csv") and (only is None or n in only)
+        ]
     except OSError:
         return out
     # ONE READ FOR THE WHOLE NIGHT, BEFORE THE FILES. The night can state two things, and the
@@ -3508,6 +3521,33 @@ def clip_regions(
     return out
 
 
+def constant_value(values, *, min_run: int = _CLIP_MIN_RUN, annotations=()):
+    """The ONE value that every real sample of a channel holds, or None when the channel is not constant.
+
+    A constant channel is not a rail: a rail needs a distribution that it is the end of, and one value has
+    none. `held` cannot name it either, because a held stream repeats a CHANGING record. Before this mark a
+    dead input passed the back-check with zero regions.
+
+    `annotations` are not samples, so a marker between the samples does not make a channel live. Fewer than
+    `min_run` real samples judge nothing.
+
+    NO COLUMN IS EXEMPT. The Verity `ambient` column is the candidate, and its own noise moves it: a spread of
+    34.66 to 35.16 counts inside one minute (`briefs/PPGDEX-ALGORITHM-DEEP-DIVE-2026-07-21-BRIEF.md`).
+    The columns that can rest at one value are no waveforms, and `_NON_WAVEFORM_COLUMNS` holds them."""
+    skip = frozenset(annotations)
+    first = None
+    n = 0
+    for v in values:
+        if v in skip:
+            continue
+        if first is None:
+            first = v
+        elif v != first:
+            return None
+        n += 1
+    return first if n >= min_run else None
+
+
 def class_b_runs(
     records=None,
     *,
@@ -3519,6 +3559,7 @@ def class_b_runs(
     emit=None,
 ) -> dict:
     """Class-B (QUALITY) signatures for one stream: `clip` regions, or a `held` mark, never both.
+    A channel that holds one value from end to end gets the mark `constant` and no `clip` region.
 
     Class A is ABSENCE — a value that was not measured, which must reach a consumer as null. Class B is
     a value that WAS measured and is untrustworthy: an input pinned at a rail carries no information
@@ -3577,7 +3618,7 @@ def class_b_runs(
         # Reported ONCE, as what it is. Emitting its runs would bury a real finding under thousands of
         # rows describing the device working as designed.
         emit(stream, None, 0, n_records, None, True, "held ratio=%.2f" % held["ratio"])
-        return {"stream": stream, "held": held, "rows": rows, "clips": {}, "n_records": n_records}
+        return {"stream": stream, "held": held, "rows": rows, "clips": {}, "constant": {}, "n_records": n_records}
     if columns is not None:
         wide = len(columns) > 1
         channels = columns
@@ -3586,15 +3627,29 @@ def class_b_runs(
         channels = list(zip(*records)) if wide else [records]
     last = n_records - 1
     clips = {}
+    constant = {}
     for c, col in enumerate(channels):
         name = "%s:ch%d" % (stream, c) if wide else stream
+        one = constant_value(col, min_run=min_run, annotations=annotations)
+        if one is not None:
+            clips[name] = 0
+            constant[name] = one
+            emit(name, one, 0, n_records, None if tick_ms is None else n_records * tick_ms, False, "constant")
+            continue
         found = clip_regions(col, min_run=min_run, annotations=annotations)
         clips[name] = len(found)
         for r in found:
             dur_ms = None if tick_ms is None else r["n_samples"] * tick_ms
             closed = (r["first_index"] + r["n_samples"] - 1) != last
             emit(name, r["rail"], r["first_index"], r["n_samples"], dur_ms, closed, "clip")
-    return {"stream": stream, "held": None, "rows": rows, "clips": clips, "n_records": n_records}
+    return {
+        "stream": stream,
+        "held": None,
+        "rows": rows,
+        "clips": clips,
+        "constant": constant,
+        "n_records": n_records,
+    }
 
 
 # The largest share of one channel that may sit at a rail before a file FAILS the back-check. It is the
@@ -3611,6 +3666,23 @@ def clip_count(block: dict) -> int:
     raw = block.get("clips")
     got: dict = raw if isinstance(raw, dict) else {}
     return sum(max(v, 0) for v in got.values() if type(v) is int)  # a bool is an int to isinstance
+
+
+def constant_channels(block: dict) -> list[str]:
+    """The channels of one class-B block that hold one value from end to end, each by its column name.
+
+    `chN` indexes `columns`. A block with no readable `columns` keeps the channel name. A block written
+    before the mark existed has no `constant` key and names nothing."""
+    raw = block.get("constant")
+    marks: dict = raw if isinstance(raw, dict) else {}
+    cols = block.get("columns")
+    names = cols if isinstance(cols, list) else []
+    out = []
+    for channel in marks:
+        _, _, at = str(channel).rpartition(":ch")
+        i = int(at) if at.isdecimal() else 0
+        out.append(str(names[i]) if i < len(names) else str(channel))
+    return out
 
 
 def clipped_share(block: dict) -> float | None:
@@ -4360,10 +4432,28 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
     optional_absent: list[str] = []
     not_served: list[str] = []
     _sdk_devices = sdk_mode_witnessed(searched)
+    # EVERY READER BELOW COVERS EVERY FOLDER THE JUDGED NIGHT SPANS. The streams pool the previous
+    # folder, but the rates, the arrival floors and the ring contact came from `night_dir` alone. On a
+    # night that began before midnight that is the folder with the morning's last files, or with none.
+    # This folder gives each of its files (`only=None`, as before). A pooled neighbour gives only the
+    # files that share a device and a start stamp with a judged file: its other files are another night's.
+    _judged_keys = {(writers.file_device_id(f["file"]), writers.file_stamp(f["file"])) for f in current}
+    _scopes: list[tuple[str, frozenset[str] | None]] = [(night_dir, None)]
+    for _dir in searched[1:]:
+        _names = os.listdir(_dir) if os.path.isdir(_dir) else []
+        _judged_names = (n for n in _names if (writers.file_device_id(n), writers.file_stamp(n)) in _judged_keys)
+        _scopes.append((_dir, frozenset(_judged_names)))
     # Read every stream's ACTUAL rate once, up front: the coverage loop below divides by it, and the
     # same rows are reported as `rates` so a mismatch against the config is visible on its own terms.
-    _rate_rows = rate_reality(night_dir, devices)
-    _measured_hz_of = {(r["device"], r["stream"]): r["measured_hz"] for r in _rate_rows if r.get("measured_hz")}
+    # KEYED BY FOLDER TOO. A device can agree to one rate before midnight and another after it, and one
+    # rate for the pair would divide half of the rows by a rate no sample of them was taken at.
+    _rate_rows: list[dict] = []
+    _measured_hz_of: dict[tuple[str, str, str], float] = {}
+    for _dir, _only in _scopes:
+        for _row in rate_reality(_dir, devices, only=_only):
+            _rate_rows.append(_row)
+            if _row["measured_hz"]:
+                _measured_hz_of[(_dir, _row["device"], _row["stream"])] = _row["measured_hz"]
     for d in devices:
         did = d.get("device_id")
         # Every id this device's files may carry — the current one plus any corrected-away
@@ -4509,10 +4599,18 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # §∅ requires that an unmeasured quantity not masquerade as a measured one, not that it be
             # thrown away. So the number stays and `coverage_basis` says where its rate came from.
             # `or` is still gone — it swallowed a genuine 0.0 — and `measured` wins whenever it exists.
-            hz = _measured_hz_of.get((_rate_key(d), s))
+            # EACH FILE'S ROWS AGAINST THE RATE OF ITS OWN FOLDER, summed as seconds of signal. The basis
+            # is "measured" only when each folder that gave rows has a measured rate.
             basis = "measured"
-            if hz is None:
-                hz, basis = _expected_hz(d, s), "expected"
+            _signal_s: float | None = 0.0
+            for _f in (f for f in _mine if f["rows"]):
+                hz = _measured_hz_of.get((_f["dir"], _rate_key(d), s))
+                if hz is None:
+                    hz, basis = _expected_hz(d, s), "expected"
+                if hz is None:
+                    _signal_s = None
+                    break
+                _signal_s += _f["rows"] / hz
             # 🔴 ROWS AND NO RATE IS NOT A SILENT OMISSION. `_expected_hz` answers None for a stream
             # whose device configures no rate when `_recognised_model` finds no marker, so this arm
             # covers every UNRECOGNISED model and not one device. Both writes below sat under
@@ -4527,7 +4625,7 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # The reason names BOTH halves, because either one alone sends the reader to the wrong
             # repair: a rate measured off the file settles it, and so does a reference rate for this
             # device. The arm sits AFTER `_EVENT_STREAMS`, which has its own reason and its own cause.
-            if hz is None:
+            if _signal_s is None:
                 # The DEVICE is structured beside this string in both consumers — the per-device entry
                 # carries `name` and the verdict object keys `<name>:<stream>` — so the reason names the
                 # defect alone. Interpolating the name here would also put an unnamed device's SERIAL
@@ -4538,15 +4636,15 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
                 continue
             _span, _sbasis = (dev_span, "device") if dev_span else (span, "session")
             if _span:
-                cov = round(rows / (hz * _span), 2)
+                cov = round(_signal_s / _span, 2)
                 coverage[s] = cov
                 coverage_basis[s] = basis
                 span_basis[s] = _sbasis
             # The session-span ratio is computed whenever the session span exists, INDEPENDENTLY of
             # whether the device's own span could be bounded — so the alert does not quietly depend on a
             # file carrying a device clock. `degraded` keys on this one, unchanged.
-            if hz and span:
-                scov = round(rows / (hz * span), 2)
+            if span:
+                scov = round(_signal_s / span, 2)
                 session_coverage[s] = scov
                 if scov < _DEGRADED_BELOW:
                     degraded.append(
@@ -4758,10 +4856,10 @@ def summarize(night_dir: str, devices: list[dict], wear: dict | None = None, wri
             # Reported, never folded into `ok`: a smeared floor is a defect of the OFFSET measurement, not of
             # the night's physiology, and conflating the two would make a perfectly good recording read as a
             # capture failure.
-            "arrival": arrival_quality(night_dir),
+            "arrival": [r for _dir, _only in _scopes for r in arrival_quality(_dir, only=_only)],
             # RING CONTACT from the raw 0x05 pair — the independent coupling vote (constants + validation
             # documented at ppg2w_contact). A session list, not a verdict; empty when never captured.
-            "ppg2w_contact": ppg2w_contact_quality(night_dir),
+            "ppg2w_contact": [r for _dir, _only in _scopes for r in ppg2w_contact_quality(_dir, only=_only)],
             # CLASS-B QUALITY — `clip` spans pinned at each stream's own observed rails, and a computed
             # `held` mark. Whole-night because the rail is not knowable until the night is complete.
             # Reported, never folded into `ok`: a clipped stretch is a defect of the SIGNAL, not of the
@@ -4990,6 +5088,7 @@ def qc_verdict(summary: dict, devices: list[dict], *, night_dir: str = "") -> di
                 f"from here: {', '.join(absent)}",
             )
         if checked == 0:
+            # Streams ARE declared here (`eligible` is not 0), so "no device is configured" was untrue.
             return _v.make(
                 gate=_QC_GATE,
                 status="NOT_RUN",
@@ -4997,7 +5096,8 @@ def qc_verdict(summary: dict, devices: list[dict], *, night_dir: str = "") -> di
                 criterion=_QC_CRITERION,
                 result=None,
                 evidence=ev,
-                reason="no device is configured — nothing was declared to judge",
+                reason="each configured stream belongs to an optional device or to one with no name — "
+                "nothing was required, so nothing was judged",
                 tool=_TOOL,
             )
         # Only the RECORDING devices' faults are judged; an absent device's streams are excluded above,
@@ -5076,8 +5176,22 @@ def qc_verdict(summary: dict, devices: list[dict], *, night_dir: str = "") -> di
         return _v.unknown(gate=_QC_GATE, criterion=_QC_CRITERION, evidence=ev, tool=_TOOL, exc=exc)
 
 
+def _backcheck_fault(row: dict) -> str:
+    """What fails one file of the back-check, in words. A file can hold a dead channel AND a long clip, so
+    each fault is named."""
+    if row["held"]:
+        return "held"
+    said = []
+    if row["constant_channels"]:
+        said.append(f"one value from end to end in {', '.join(row['constant_channels'])}")
+    if (row["clipped_share"] or 0) > CLIPPED_SHARE_MAX:
+        said.append(f"{row['clipped_share']:.2%} in {row['clip_regions']} clip region(s)")
+    return ", ".join(said)
+
+
 def backcheck_verdict(night_dir: str, summary: dict) -> dict:
-    """The `night-backcheck` verdict: no class-B file is held, and none is clipped over `CLIPPED_SHARE_MAX`.
+    """The `night-backcheck` verdict: no class-B file is held, none is clipped over `CLIPPED_SHARE_MAX`, and
+    no channel holds one value from end to end (`constant_value`).
 
     A clipped region under the limit does not fail the night. The result counts it and gives its share, for
     each file. A file with clipped regions and no readable share makes the verdict UNKNOWN, unless
@@ -5107,15 +5221,22 @@ def backcheck_verdict(night_dir: str, summary: dict) -> dict:
         blocks = [b for b in (summary.get("class_b") or []) if isinstance(b, dict)]
         checked = sum(1 for b in blocks if b.get("file") in eligible_files)
         pop = {"checked": checked, "eligible": len(eligible_files), "excluded": len(eligible_files) - checked}
-        per_file = {}
-        clips = held = 0
+        per_file: dict[str, dict[str, Any]] = {}
+        clips = held = constant = 0
         for b in blocks:
             c = clip_count(b)
             h = b.get("held") is not None
-            per_file[str(b.get("file"))] = {"clip_regions": c, "held": h, "clipped_share": clipped_share(b)}
+            k = constant_channels(b)
+            per_file[str(b.get("file"))] = {
+                "clip_regions": c,
+                "held": h,
+                "clipped_share": clipped_share(b),
+                "constant_channels": k,
+            }
             clips += c
             held += 1 if h else 0
-        result = {"clip_regions": clips, "held_streams": held, "files": per_file}
+            constant += len(k)
+        result = {"clip_regions": clips, "held_streams": held, "constant_channels": constant, "files": per_file}
         if not eligible_files:
             return _v.make(
                 gate=_BACKCHECK_GATE,
@@ -5139,7 +5260,9 @@ def backcheck_verdict(night_dir: str, summary: dict) -> dict:
                 reason=f"all {len(eligible_files)} class-B file(s) were skipped by the check "
                 "(unreadable, no waveform column, or under the minimum run) — nothing was examined",
             )
-        over = {f: v for f, v in per_file.items() if (v["clipped_share"] or 0) > CLIPPED_SHARE_MAX}
+        over = {
+            f: v for f, v in per_file.items() if v["constant_channels"] or (v["clipped_share"] or 0) > CLIPPED_SHARE_MAX
+        }
         unsized = {f: v for f, v in per_file.items() if v["clipped_share"] is None}
         if over:
             return _v.make(
@@ -5150,13 +5273,8 @@ def backcheck_verdict(night_dir: str, summary: dict) -> dict:
                 result=result,
                 evidence=ev,
                 tool=_TOOL,
-                reason=f"{len(over)} of {checked} file(s) held, or clipped over {CLIPPED_SHARE_MAX:.0%}: "
-                + "; ".join(
-                    f"{f}: held"
-                    if v["held"]
-                    else f"{f}: {v['clipped_share']:.2%} in {v['clip_regions']} clip region(s)"
-                    for f, v in over.items()
-                ),
+                reason=f"{len(over)} of {checked} file(s) held, constant, or clipped over {CLIPPED_SHARE_MAX:.0%}: "
+                + "; ".join(f"{f}: {_backcheck_fault(v)}" for f, v in over.items()),
             )
         if unsized:
             return _v.make(
@@ -5193,13 +5311,33 @@ def adapter_hci_verdict(night_dir: str, summary: dict, sniffer_timer=None) -> di
     The sniffer timer is read HERE, on the box, and injected into the pure rule — the verdict carries the
     sniffer's state so a reader of a PASS night learns that no radio sniffs and that this is D2's recorded
     decision (residue `2026-09-25-adapterhci-cannot-express-inert-sniffer`). An unread timer reads as
-    `unknown`, never as inert."""
+    `unknown`, never as inert.
+
+    🔴 A FLOATING WINDOW READS NO ROW. The rows carry instants. When the night recovered no writer offset, the
+    session bounds are civil time, and a window built from them lies hours from the night. It then found
+    no row and said that the watchdog did not run, or it judged the rows of other hours. A summary with no
+    `writer_offset` key is older than that field, and its bounds are read as they were."""
     import adapter_hci
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(night_dir)))
     night = os.path.basename(night_dir.rstrip("/"))
     sessions = [s for s in (summary.get("sessions") or []) if isinstance(s, dict)]
+    offset = summary.get("writer_offset")
     try:
+        if sessions and isinstance(offset, dict) and offset.get("offset_sec") is None:
+            import verdict as _v
+
+            return _v.make(
+                gate=adapter_hci.GATE,
+                status="UNKNOWN",
+                population={"checked": 0, "eligible": 0, "excluded": 0},
+                criterion=adapter_hci.CRITERION,
+                result=None,
+                evidence=[adapter_hci.TOOL, os.path.join(root, adapter_hci.FILE_NAME)],
+                tool=adapter_hci.TOOL,
+                reason="the night recovered no writer offset, so its window is civil time and selects no "
+                f"radio probe: {offset.get('reason') or 'no reason given'}",
+            )
         if not sessions:
             rows: list[dict] = []
         else:
@@ -5367,7 +5505,7 @@ def class_b_quality(*night_dirs: str, only=None, emit=None) -> list:
                         continue
                     try:
                         cols = [int(float(parts[i])) for i, _ in columns]
-                    except ValueError:
+                    except (ValueError, OverflowError):  # `inf` parses as a float and is no int
                         continue  # a torn row is expected at a live file's tail and a repeated
                         # mid-file header is a real rotation artifact; the spans are
                         # built from the rows that parsed, and `_CLIP_MIN_RUN` plus the
@@ -5483,6 +5621,7 @@ def qc_digest(summ) -> str | None:
     devs = summ.get("devices") or []
     parts: list[str] = []
     absent: list[str] = []
+    unmeasured: list[str] = []
     for d in devs:
         if not isinstance(d, dict):
             continue
@@ -5490,7 +5629,12 @@ def qc_digest(summ) -> str | None:
         cov = d.get("coverage") or {}
         vals = [v for v in cov.values() if isinstance(v, (int, float))]
         if not vals:
-            absent.append(name)
+            # ROWS WITH NO COVERAGE ARE NOT AN ABSENT DEVICE. A stream with no usable span has a coverage of
+            # None, and "no data" told the reader that the device never recorded. A row count of None is a
+            # file that nobody could read, which is not a zero either.
+            rows = d.get("streams")
+            some = isinstance(rows, dict) and any(n != 0 for n in rows.values())
+            (unmeasured if some else absent).append(name)
             continue
         lo = min(vals)
         hi = max(vals)
@@ -5549,9 +5693,11 @@ def qc_digest(summ) -> str | None:
                     seg_dev += f" ⚠±{gap:.0f}s"
             seg_dev += ")"
         parts.append(seg_dev)
-    if not parts and not absent:
+    if not parts and not absent and not unmeasured:
         return None
     seg = [", ".join(parts)] if parts else []
+    if unmeasured:
+        seg.append("coverage unknown: " + ", ".join(unmeasured))
     if absent:
         seg.append("no data: " + ", ".join(absent))
     missing = summ.get("missing") or []

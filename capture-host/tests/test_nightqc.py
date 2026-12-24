@@ -3568,9 +3568,9 @@ def test_the_night_window_and_arrival_are_computed_from_THIS_night(tmp_path, mon
         seen["nv"] = (cur, files, offset_sec)
         return {"ok": 1}
 
-    def _aq(d):
-        seen["aq"] = d
-        return {"ok": 2}
+    def _aq(d, *, only=None):
+        seen["aq"], seen["only"] = d, only
+        return [{"ok": 2}]
 
     monkeypatch.setattr(nightqc, "night_view", _nv)
     monkeypatch.setattr(nightqc, "arrival_quality", _aq)
@@ -3586,7 +3586,8 @@ def test_the_night_window_and_arrival_are_computed_from_THIS_night(tmp_path, mon
     # confident-block-computed-from-nothing this test guards, one frame deep.
     assert off == s["writer_offset"]["offset_sec"], (off, "the offset night_view is judged under is this night's")
     assert seen["aq"] == night, "arrival_quality must be asked about this night's directory"
-    assert s["night_window"] == {"ok": 1} and s["arrival"] == {"ok": 2}
+    assert s["night_window"] == {"ok": 1} and s["arrival"] == [{"ok": 2}]
+    assert seen["only"] is None, "the judged folder is asked for each of its files"
 
 
 def test_drift_is_reported_to_a_TENTH_of_a_second(tmp_path):
@@ -4142,14 +4143,21 @@ def test_a_held_stream_is_one_row_over_the_whole_file_from_both_readers():
     row = {"stream": "acc", "value": None, "first_index": 0, "n_samples": 600, "dur_ms": None, "closed": True}
     assert block["held"] is not None
     row["rule"] = "held ratio=%.2f" % block["held"]["ratio"]
-    assert block == {"stream": "acc", "held": block["held"], "rows": [row], "clips": {}, "n_records": 600}
+    assert block == {
+        "stream": "acc",
+        "held": block["held"],
+        "rows": [row],
+        "clips": {},
+        "constant": {},
+        "n_records": 600,
+    }
     assert nightqc.class_b_runs(columns=[array("q", c) for c in zip(*recs)], stream="acc") == block
 
 
 def test_a_clip_block_has_a_null_held_key_and_obeys_the_minimum_run():
     v = _stream_with_a_rail()  # the plateau is 30 samples
     block = nightqc.class_b_runs(v, stream="ppg", annotations=(_MK,), min_run=30)
-    assert set(block) == {"stream", "held", "rows", "clips", "n_records"} and block["held"] is None
+    assert set(block) == {"stream", "held", "rows", "clips", "constant", "n_records"} and block["held"] is None
     assert block["clips"] == {"ppg": 1}
     assert nightqc.class_b_runs(v, stream="ppg", annotations=(_MK,), min_run=31)["clips"] == {"ppg": 0}
 
@@ -4169,7 +4177,10 @@ def test_class_b_runs_columns_equals_records():
         columns=[array("q", col0), array("q", col1)], stream="ppg", tick_ms=8.0, annotations=(_MK,)
     )
     assert a == b and a["clips"] == {"ppg:ch0": 1, "ppg:ch1": 0}
-    assert [r["rule"] for r in a["rows"]] == ["clip"], "the fixture must actually fire, or this passes vacuously"
+    assert a["constant"] == {"ppg:ch1": 50}
+    assert [r["rule"] for r in a["rows"]] == ["clip", "constant"], (
+        "the fixture must actually fire, or this passes vacuously"
+    )
     # single channel: the name has no :chN, and both paths still agree
     one_r = nightqc.class_b_runs(col0, stream="ecg", annotations=(_MK,))
     one_c = nightqc.class_b_runs(columns=[array("q", col0)], stream="ecg", annotations=(_MK,))
