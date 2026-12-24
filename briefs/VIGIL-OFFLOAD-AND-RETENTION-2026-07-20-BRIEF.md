@@ -311,3 +311,15 @@ clean-up stops.
 - [ ] Remove the stale lock and pack the git store of the box. A deletion on the box is the owner's.
 - [x] Make the updater report a git lock that is older than one day. **MET 2026-12-22: `tepna-update.sh` warns after
       each fetch and names the lock. It removes nothing.**
+
+### The step of 2026-12-23: the derived tree
+
+The free space was 36.1 GiB on 2026-12-22 and 25.8 GiB on 2026-12-23 (vigil, `df`, read-only). The 31-day stitch tree
+grew from 34 GiB to 43 GiB in the same day. PR 8496 made the stitch read every file of a night, and the next run wrote
+the tree again. This is one step and not a daily rate, so the table above still gives the rates.
+
+Six tools share five inputs, and each tool wrote its own copy. A sampled hash (64 blocks of 64 KiB in each file) and an
+equal size show 46.3 GB in the output files and 13.5 GB of distinct content. Thus about 30 GiB is copies.
+
+- [x] Write each combined file once and link it into each tool folder (`stitch_31d.py`, 2026-12-23).
+- [ ] Confirm the free space on the box after the next stitch run with that code. The copies stay until that run.
