@@ -118882,6 +118882,9 @@
       T.eq('∅ · and its stamp reads null, never 0', b3.metrics.rmssd.droppedItems.tMs[0], null);
       T.eq('∅ · and its date reads null too', b3.metrics.rmssd.droppedItems.dates[0], null);
       T.eq('∅ · and the survivor-side undated count stays 0', b3.metrics.rmssd.undatedKept, 0);
+      var b4 = M.crossNightBlock([rec(0, null), rec(1, null), rec(2, null)]);
+      T.eq('∅ · no recording holds a value, so the count is 0', b4.metrics.rmssd.n, 0);
+      T.eq('∅ · and the order basis is null, never date (#24191 D4)', b4.metrics.rmssd.orderBasis, null);
     });
     /* Tern #23118 — one record length in one trend, and no generated recording beside real ones. */
     group('PulseDex cross rows — one record length per trend, and generated recordings leave', 'pulsedex-cross · pulsedex-dsp · absence', function (T) {
@@ -119084,6 +119087,10 @@
           T.eq(tag + ': a DROPPED recording with no stamp counts as undated', rn.droppedItems.undated, 1);
           T.eq(tag + ': its stamp reads null, never 0', rn.droppedItems.tMs[0], null);
           T.eq(tag + ': and its date reads null too', rn.droppedItems.dates[0], null);
+          /* ∅ #24191 D4 — no recording holds a value, so no axis ordered one. */
+          var rz = M.crossNightBlock([mk(0, null), mk(1, null), mk(2, null)]).metrics[id];
+          T.ok(tag + ': a metric that no recording holds still has a row', !!rz && rz.n === 0);
+          T.eq(tag + ': and its order basis is null, never date', rz && rz.orderBasis, null);
           if (arm !== 'envelope arm') return;
           /* THE CHANGE BLOCK NAMES WHAT IT COMPARED. The window is 14 days and the metric is present on
              days 0 to 8, so the two "halves" are days 0-3 and 5-8 and the second week is in neither. The

@@ -582,7 +582,7 @@
          A row that still holds a score beside an import field counts too. */
       if (m.id === 'hrvScore') row.importScoresExcluded = items.filter(_importScoreOut).length;
       row.undatedKept = undatedKept;
-      row.orderBasis = undatedKept ? 'arrival' : 'date';
+      row.orderBasis = row.n ? (undatedKept ? 'arrival' : 'date') : null; // no value, so no axis ordered one (#24191 D4)
     }
     return block;
   }
