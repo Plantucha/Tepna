@@ -3716,15 +3716,20 @@
     const hrOut = new Array(M);
     /** @param {ArrayLike<number> | undefined} mask @param {number} s */
     const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
+    /* C6 — THE START HAS NO BEAT BEFORE IT. A second up to the first kept beat reads the interval of
+       that beat. Where the filter removed each beat before it, that value is not a measurement. */
+    /** @param {number} s */
+    const unledStart = (s) => !!(marks && marks.removed && marks.removed[0] && s <= tt[0]);
     /** @param {number} s */
     const untrusted = (s) => {
       if (!marks) return false;
+      if (unledStart(s)) return true;
       const a = Math.max(0, s - 2),
         b = Math.min(M - 1, s + 2);
       let replaced = 0;
-      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u)) replaced++;
+      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
       if (replaced * 2 <= b - a + 1) return false;
-      for (let u = a; u <= b; u++) if (before(marks.removed, u)) return true;
+      for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
       for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) return true;
       return false;
     };
@@ -4830,7 +4835,8 @@
       /* C5, same frame: 1 where the second detector did not find the beat, or `buildNN` marked its
          interval `rangeBad`. Read with `nnCorr` by the heart-rate line in `detectCVHR`. */
       nnNoTrust = [],
-      /* Same frame: 1 where the confidence filter removed a beat between this beat and the one before. */
+      /* Same frame: 1 where the confidence filter removed a beat between this beat and the one before.
+         For the first kept beat: 1 where it removed each beat before it. */
       nnRemoved = [],
       /* Each dropout as `[from, to]` in seconds. It comes from the frame BEFORE the filter, because the
          filter often removes the first beat after a dropout, and the dropout then has no kept beat. */
@@ -4843,6 +4849,8 @@
       const secAbs = Math.floor(((rec.t0Ms || 0) + (peaks[i] / fs) * 1000) / 1000);
       const c = _conf.has(secAbs) ? _conf.get(secAbs) : 1;
       if (i > 0 && nnRes.spansGap && nnRes.spansGap[i]) dropoutSpans.push([nnRes.tt[i - 1], nnRes.tt[i]]);
+      // C6 — no beat for more than `GAP_S` at the start. A span leaves out its `from`, so -1 keeps second 0.
+      if (i === 0 && nnRes.tt[0] > GAP_S) dropoutSpans.push([-1, nnRes.tt[0]]);
       if (c >= 0.5) {
         nn.push(nnRes.nn[i]);
         tt.push(nnRes.tt[i]);
@@ -4858,7 +4866,7 @@
         // ∅ F1 — only raw beat 0 carries the copied slot; a later first survivor carries a real elapsed time
         nnNoInt.push(i === 0 ? 1 : 0);
         nnNoTrust.push(!matchB[i] || nnRes.rangeBad[i] ? 1 : 0);
-        nnRemoved.push(nn.length > 1 && i !== _lastKept + 1 ? 1 : 0);
+        nnRemoved.push(i !== _lastKept + 1 ? 1 : 0);
         _lastKept = i;
       } else if (secAbs !== _pSec) {
         artifactSec++;
