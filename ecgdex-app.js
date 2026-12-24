@@ -2699,6 +2699,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!files.length) return;
     // SELF-INGEST: a dropped ECGDex ganglior.node-export → review mode (a faithful VIEW of the stored
     // hrv/quality summary, no recompute); a foreign export shows the redirect message.
+    showPartGap('');
     try {
       if (typeof ecgClearReview === 'function') ecgClearReview();
     } catch (_ec) {}
@@ -2751,6 +2752,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         else mergeFileParts(parts).then(loader); // concatenated multi-part stream
       });
     });
+    showPartGap(DSP.partsAbsentText([].concat(...plan.ecgGroups, ...['rr', 'hr', 'acc'].map((k) => [].concat(...plan.companionLanes[k]))).map((f) => f.name)));
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
     if (plan.skipped.length) reportSkipped(plan.skipped, ecgGroups.length);
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
@@ -3099,14 +3101,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // returning a single File the existing loader can consume unchanged.
   function mergeFileParts(parts) {
     return Promise.all(parts.map((f) => f.text())).then((texts) => {
-      let text = texts[0];
-      for (let i = 1; i < texts.length; i++) {
-        const lines = texts[i].split(/\r?\n/);
-        lines.shift();
-        text += (text.endsWith('\n') ? '' : '\n') + lines.join('\n');
-      }
-      const pk = DSP.partKey && DSP.partKey(parts[0].name);
-      return new File([text], pk ? pk.base : parts[0].name, { type: 'text/plain' });
+      const m = DSP.mergeMultipart(parts.map((f, i) => ({ name: f.name, text: texts[i] })))[0];
+      return new File([m.text], m.name, { type: 'text/plain' });
     });
   }
   function _processQueue() {
@@ -3422,6 +3418,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   function clearAlertsExceptInfo() {
     ['aOK', 'aErr'].forEach((id) => $(id).classList.remove('show'));
+  }
+  /* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
+     after some seconds, and a new message replaces it. Text only: a file name is not trusted. */
+  function showPartGap(msg) {
+    let el = $('partGapLine');
+    if (!el) {
+      if (!msg) return;
+      el = document.createElement('div');
+      el.id = 'partGapLine';
+      el.setAttribute('role', 'status');
+      const anchor = $('aErr');
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
+      else document.body.appendChild(el);
+    }
+    el.className = msg ? 'alert alert-red show' : 'alert';
+    el.textContent = msg ? '⚠ ' + msg : '';
   }
   function showOK(m) {
     $('aOKmsg').textContent = m;

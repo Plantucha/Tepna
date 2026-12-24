@@ -55,6 +55,7 @@ const {
   triIdxNormApplies,
   lombScargle,
   mergeMultipart,
+  partsAbsentText,
   parseRRInput,
   PD_SYNTH_HEADER,
   pdExcludeRuns,
@@ -180,6 +181,7 @@ function loadRawFiles(fileList) {
     .then((list) => {
       // SELF-INGEST (PulseDex pass): a PulseDex ganglior.node-export among the dropped files → review mode
       // (a faithful VIEW of the export's stored HRV, no recompute); a foreign export shows the redirect msg.
+      showPartGap('');
       try {
         if (typeof pulseClearReview === 'function') pulseClearReview();
       } catch (_pc) {}
@@ -224,6 +226,7 @@ function loadRawFiles(fileList) {
         }
         return true;
       });
+      showPartGap(partsAbsentText(list.map((it) => it.name)));
       list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
       const _keysBefore = new Set(Object.keys(allRecordings));
       list.forEach((it) => {
@@ -1881,6 +1884,7 @@ function resetAll() {
   document.getElementById('aInfo').classList.add('show');
   document.getElementById('aOK').classList.remove('show');
   document.getElementById('aErr').classList.remove('show');
+  showPartGap('');
   document.getElementById('prog').classList.remove('show');
   document.getElementById('proc').textContent = '';
   lastResult = null;
@@ -1929,6 +1933,22 @@ function progress(pct, msg) {
 }
 function clearAlerts() {
   ['aInfo', 'aOK', 'aErr'].forEach((id) => document.getElementById(id).classList.remove('show'));
+}
+/* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
+   after some seconds, and a new message replaces it. Text only: a file name is not trusted. */
+function showPartGap(msg) {
+  let el = document.getElementById('partGapLine');
+  if (!el) {
+    if (!msg) return;
+    el = document.createElement('div');
+    el.id = 'partGapLine';
+    el.setAttribute('role', 'status');
+    const anchor = document.getElementById('aErr');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
+    else document.body.appendChild(el);
+  }
+  el.className = msg ? 'alert alert-red show' : 'alert';
+  el.textContent = msg ? '⚠ ' + msg : '';
 }
 function showOK(msg) {
   document.getElementById('aOKmsg').textContent = msg;

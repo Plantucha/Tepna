@@ -137606,7 +137606,7 @@
      PPGDSP/ECGDSP.mergeMultipart folds them into ONE stream (header from part 1,
      numeric part order). Both apps delegate here, so this exercises the REAL
      ingest path. Behavioral (modules loaded in both runners). */
-    group('Multi-part split-file concatenation (ingest §1/§2)', 'ppgdex-dsp · ecgdex-dsp', function (T) {
+    group('Multi-part split-file concatenation (ingest §1/§2)', 'ppgdex-dsp · ecgdex-dsp · pulsedex-dsp', function (T) {
       [
         ['PPGDSP', env.PPGDSP],
         ['ECGDSP', env.ECGDSP]
@@ -137656,6 +137656,63 @@
             .join(','),
           'a1,b1,b2,c2,100,101'
         );
+      });
+      /* THE ABSENT PART, AND THE PART WITH NO HEADER (row 2026-12-24-a-merged-multipart-file-hides-an-absent-part). */
+      [
+        ['PPGDSP', env.PPGDSP],
+        ['ECGDSP', env.ECGDSP],
+        ['PulseDex', env.PulseDex && env.PulseDex._bare]
+      ].forEach(function (pair) {
+        var nm = pair[0],
+          D = pair[1];
+        if (!(D && typeof D.mergeMultipart === 'function' && typeof D.partsAbsent === 'function')) {
+          T.ok(nm + '.partsAbsent present', false);
+          return;
+        }
+        var H = 'Phone timestamp;RR-interval [ms]';
+        var r = function (k, v) {
+          return '2026-06-17T23:30:0' + k + '.000;' + v;
+        };
+        var part = function (k, of, text) {
+          return { name: 'cap_RR_part0' + k + 'of0' + of + '.txt', text: text };
+        };
+        var fold = function (list) {
+          return D.mergeMultipart(list)[0];
+        };
+        var gap = fold([part(1, 5, H + '\n' + r(1, 801)), part(3, 5, H + '\n' + r(3, 803)), part(5, 5, H + '\n' + r(5, 805))]);
+        T.eq(nm + ' names the absent parts by number', gap.partsAbsent.join(','), '2,4');
+        T.eq(nm + ' an absent LAST part is named, though the text shows no hole', fold([part(1, 2, H + '\n' + r(1, 801))]).partsAbsent.join(','), '2');
+        var full = fold([part(2, 2, H + '\n' + r(2, 802)), part(1, 2, H + '\n' + r(1, 801))]);
+        T.eq(nm + ' CONTROL · a complete recording names none', full.partsAbsent.length, 0);
+        T.eq(nm + ' CONTROL · a repeated header is dropped', full.text, H + '\n' + r(1, 801) + '\n' + r(2, 802));
+        T.eq(
+          nm + ' a later part with no header keeps its first row',
+          fold([part(1, 2, H + '\n' + r(1, 801)), part(2, 2, r(2, 802) + '\n' + r(3, 803))]).text,
+          [H, r(1, 801), r(2, 802), r(3, 803)].join('\n')
+        );
+        T.eq(nm + ' bare intervals with no header keep each row', fold([part(1, 2, '801\n802'), part(2, 2, '803\n804')]).text, '801\n802\n803\n804');
+        T.eq(
+          nm + ' the page sentence names the file, the parts and the total',
+          D.partsAbsentText(['cap_RR_part01of05.txt', 'cap_RR_part03of05.txt', 'cap_RR_part05of05.txt', 'other_RR.txt']),
+          'cap_RR.txt is not complete: parts 2, 4 of 5 are not in this drop. The results leave out that time.'
+        );
+        T.eq(
+          nm + ' one absent part reads in the singular',
+          D.partsAbsentText(['cap_RR_part01of03.txt', 'cap_RR_part03of03.txt']),
+          'cap_RR.txt is not complete: part 2 of 3 is not in this drop. The results leave out that time.'
+        );
+        T.eq(
+          nm + ' ten numbers are the most that the sentence shows',
+          D.partsAbsentText(['cap_RR_part1of11.txt']),
+          'cap_RR.txt is not complete: parts 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 of 11 are not in this drop. The results leave out that time.'
+        );
+        T.eq(
+          nm + ' the rest is a count',
+          D.partsAbsentText(['cap_RR_part1of12.txt']),
+          'cap_RR.txt is not complete: parts 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 1 more of 12 are not in this drop. The results leave out that time.'
+        );
+        T.eq(nm + ' CONTROL · no sentence for complete or single files', D.partsAbsentText(['cap_RR_part01of01.txt', 'other_RR.txt']), '');
+        T.ok(nm + ' a huge total in a file name does not stop the page', D.partsAbsent(['cap_RR_part1of999999999.txt'])[0].absent.length < 10000);
       });
     });
 

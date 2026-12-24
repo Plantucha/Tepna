@@ -180,6 +180,7 @@ import { PPGUI } from './ppgdex-render.js';
         }
         // SELF-INGEST: a PpgDex OWN ganglior.node-export among the drop → review mode (a faithful VIEW of the
         // stored hrv/quality summary, no recompute). Foreign JSON falls through to the normal classify/skip path.
+        showPartGap('');
         try {
           if (typeof ppgClearReview === 'function') ppgClearReview();
         } catch (_pc) {}
@@ -199,6 +200,7 @@ import { PPGUI } from './ppgdex-render.js';
             }
           }
         }
+        showPartGap(DSP.partsAbsentText(parsed.map((p) => p.name)));
         parsed = DSP.mergeMultipart(parsed); // fold `…_partNNofMM.txt` into one stream per base
         // §1 (ECG-INGEST-FOLLOWUPS-III): the loadFiles ORCHESTRATION — classify → foreign/skip set-aside →
         // duplicate-session de-dupe → per-primary device-ELIGIBILITY — is now the shared, headless, NAME-only
@@ -1959,6 +1961,7 @@ import { PPGUI } from './ppgdex-render.js';
     if (window.PPGProfile) window.PPGProfile.hide();
     const srb = $('sidebarReadinessBadge');
     if (srb) srb.style.display = 'none';
+    showPartGap('');
     showOK('Cleared. Drop a Polar Sense PPG session to begin.');
   }
 
@@ -2003,6 +2006,22 @@ import { PPGUI } from './ppgdex-render.js';
       el.className = 'alert';
       el.textContent = '';
     }
+  }
+  /* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
+     after some seconds, and a new message replaces it. Text only: a file name is not trusted. */
+  function showPartGap(msg) {
+    let el = $('partGapLine');
+    if (!el) {
+      if (!msg) return;
+      el = document.createElement('div');
+      el.id = 'partGapLine';
+      el.setAttribute('role', 'status');
+      const anchor = $('alert');
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor.nextSibling);
+      else document.body.appendChild(el);
+    }
+    el.className = msg ? 'alert err show' : 'alert';
+    el.textContent = msg ? '⚠ ' + msg : '';
   }
   function showOK(msg) {
     const a = $('alert');
