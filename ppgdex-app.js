@@ -880,6 +880,19 @@ import { PPGUI } from './ppgdex-render.js';
     if (el) el.innerHTML = html;
   }
 
+  /* Board #22887, K1 and K2 · THE CAPTION OF A TREND NAMES WHAT ITS NUMBER IS. Both captions said
+     "median". `r.rmssd` is the value of the whole record, and `r.dispHr` is a median only when
+     `dispHrWindow` says so. With no pulse contact both are null, and the captions printed
+     "median null ms" and "median null bpm". The helper is pure, so `tests/dex-tests.js` cuts it out
+     of this source and runs it. */
+  function _pgTrendSub(r) {
+    const none = r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : 'no value';
+    return {
+      rmssd: r.rmssd == null ? none : 'whole record ' + r.rmssd + ' ms',
+      hr: r.dispHr == null ? none : (r.dispHrWindow === 'epochMedian5min' ? 'median ' : 'whole record ') + r.dispHr + ' bpm'
+    };
+  }
+
   function renderCharts(r) {
     const stepT = Math.max(1, Math.floor(r.nn.length / 1600));
     const tach = [];
@@ -906,12 +919,13 @@ import { PPGUI } from './ppgdex-render.js';
       `${evBadge('SD1')}SD1 ${pcv(r.sd1)} ms · ${evBadge('SD2')}SD2 ${pcv(r.sd2)} ms · ${evBadge('SD1/SD2')}SD1/SD2 ${pcv(r.sd1sd2)} · area ${pcArea} ms²` +
       (pcOk(r.sd1) && pcOk(r.sd2) ? '' : ` <span class="dim">· no Poincaré pair${pcNN.length < 3 ? ` — ${pcNN.length} pulse interval${pcNN.length === 1 ? '' : 's'}` : ''}</span>`);
     if (r.epochs.length >= 3) {
+      const tsub = _pgTrendSub(r);
       const rmPts = r.epochs.map((e) => ({ x: e.tMin, y: e.rmssd })),
         hrPts = r.epochs.map((e) => ({ x: e.tMin, y: e.hr }));
       $('trendBody').innerHTML =
-        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">median ${r.rmssd} ms</span></div>` +
+        `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">${tsub.rmssd}</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, med: r.rmssd, xfmt: (x) => (x / 60).toFixed(1) + 'h' }) +
-        `<div class="mini-h" style="margin-top:10px">${evBadge('Pulse HR')}Pulse rate per epoch <span class="mini-sub">median ${r.dispHr} bpm</span></div>` +
+        `<div class="mini-h" style="margin-top:10px">${evBadge('Pulse HR')}Pulse rate per epoch <span class="mini-sub">${tsub.hr}</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';

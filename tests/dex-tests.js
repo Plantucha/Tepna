@@ -89328,6 +89328,72 @@
        strong readiness score: no surface read the shape flag of the DSP, and nothing read the
        perfusion index. Every twin here is synthetic: 175 s of a 125 Hz
        single-channel pleth. */
+    /* Board #22887, K1 to K3 · the captions of the two trend charts and the labels of the y axis.
+       The caption helper is cut out of `ppgdex-app.js` and run. The chart is a pure string builder. */
+    group('PpgDex — a trend caption names its number, and the two ends of an axis read apart (#22887)', 'ppgdex-app · ppgdex-render · sources', function (T) {
+      var src = env.sources && env.sources['ppgdex-app.js'];
+      T.ok('ppgdex-app.js is readable in this lane', !!src, 'not in env.sources');
+      if (src) {
+        var head = '  function _pgTrendSub(r) {';
+        var a = src.indexOf(head);
+        var b = a >= 0 ? src.indexOf('\n  }\n', a) : -1;
+        var sub = null;
+        try {
+          sub = new Function(src.slice(a, b + 5) + '\nreturn _pgTrendSub;')();
+        } catch (_e) {
+          sub = null;
+        }
+        T.ok('the caption helper is sliceable and evaluates on its own', a >= 0 && b > a && typeof sub === 'function', 'the slice markers moved, or the helper reads module state');
+        if (typeof sub === 'function') {
+          T.eq(
+            'K1 · no pulse contact: both captions say so, and no "null" is printed',
+            JSON.stringify(sub({ hrvRefusal: 'no-pulse-contact', rmssd: null, dispHr: null, dispHrWindow: 'epochMedian5min' })),
+            '{"rmssd":"no pulse contact","hr":"no pulse contact"}'
+          );
+          T.eq('K1 · an absent value with no refusal borrows no reason', JSON.stringify(sub({ hrvRefusal: null, rmssd: null, dispHr: null })), '{"rmssd":"no value","hr":"no value"}');
+          T.eq(
+            'K2 · the rMSSD is the value of the whole record, and the rate of a long record is a median',
+            JSON.stringify(sub({ hrvRefusal: null, rmssd: 41.5, dispHr: 58, dispHrWindow: 'epochMedian5min' })),
+            '{"rmssd":"whole record 41.5 ms","hr":"median 58 bpm"}'
+          );
+          T.eq('K2 · the rate of a short record is the value of the whole record', sub({ hrvRefusal: null, rmssd: 41.5, dispHr: 58, dispHrWindow: 'wholeRecord' }).hr, 'whole record 58 bpm');
+          T.eq('a measured 0 is a value, not an absence', sub({ rmssd: 0, dispHr: 0, dispHrWindow: 'wholeRecord' }).rmssd, 'whole record 0 ms');
+        }
+        T.ok(
+          'the two captions read the helper, and no caption prints a raw field',
+          /\$\{tsub\.rmssd\}/.test(src) && /\$\{tsub\.hr\}/.test(src) && !/mini-sub">median \$\{r\./.test(src),
+          'a raw caption is back'
+        );
+      }
+      var U = env.PPGUI;
+      if (!U || typeof U.lineChart !== 'function') {
+        T.skip('env.PPGUI.lineChart available', 'render module not co-loaded in this runner');
+        return;
+      }
+      var ends = function (ys, opts) {
+        var svg = U.lineChart(
+          ys.map(function (y, i) {
+            return { x: i * 5, y: y };
+          }),
+          U.COLORS.green,
+          opts || { W: 300, H: 100 }
+        );
+        var m = svg.match(/text-anchor="end"[^>]*>([^<]*)</g) || [];
+        return m
+          .map(function (t) {
+            return t.replace(/^.*>([^<]*)<$/, '$1');
+          })
+          .join('|');
+      };
+      T.eq('K3 · a perfusion index from 0.8 to 1.3 reads 1.3 and 0.8, not 1 and 1', ends([0.8, 1.1, 1.3]), '1.3|0.8');
+      T.eq('K3 · a range under 0.5 gets two decimals', ends([0.52, 0.55, 0.58]), '0.58|0.52');
+      T.eq('K3 · a range of 5 or more keeps whole labels', ends([41.2, 44.6, 47.9]), '48|41');
+      T.eq('K3 · a range of 5 itself keeps whole labels', ends([41.25, 44, 46.25]), '46|41');
+      T.eq('K3 · a range just under 5 gets one decimal', ends([41, 43, 45.9]), '45.9|41.0');
+      T.eq('K3 · a range of 0.5 gets one decimal', ends([1, 1.25, 1.5]), '1.5|1.0');
+      T.eq('K3 · the two whole ends of the motion index stay whole', ends([0.2, 0.4, 0.3], { W: 300, H: 100, ymn: 0, ymx: 1 }), '1|0');
+    });
+
     /* Board #22887 · A RECORD WITH NO PULSE CONTACT PUBLISHES NO SPECTRUM AND NO BREATHING RATE. Tern
        read 13.62 br/min from 20 min of made-up noise: the rate and the rMSSD were refused, and the
        frequency block still spoke. Each record here is made up: noise with no pulse at 20 and at
