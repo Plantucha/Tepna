@@ -1833,6 +1833,8 @@
       baselines: [],
       peaks: [],
       ttp: [],
+      peakBeside: 0,
+      peakCut: 0,
       d2h: [],
       ret: []
     }));
@@ -1861,7 +1863,9 @@
           if (rel > 180) break;
           if (!_ana(c, i)) continue;
           if (rel < 0) base.push(c.gV[i]);
-          else seq.push({ rel, v: c.gV[i] });
+          /* `edge` = the cell before or after this one, inside the window, could not be read: a hole wider
+             than a bridge, or a cell that the grid took out. The curve may be higher there. */ else
+            seq.push({ rel, v: c.gV[i], edge: (rel > 0 && i > 0 && minAt(c.gT[i - 1]) >= at && !_ana(c, i - 1)) || (i + 1 < c.N && minAt(c.gT[i + 1]) - at <= 180 && !_ana(c, i + 1)) });
         }
         if (seq.length < 6 || base.length < 2) continue;
         seq.sort((a, b) => a.rel - b.rel);
@@ -1886,17 +1890,22 @@
           }
         }
         const ret = seq.some((s) => s.rel > ttp && s.v <= baseline + 15);
-        // a window that the record's end or a hole cuts did not see 3 h, so it cannot say "never returned"
+        // a window whose last reading is before +165 min did not see 3 h, so it cannot say "never returned"
         const reached = seq[seq.length - 1].rel >= 165;
         const pm = acc[mi];
         pm.baselines.push(baseline);
-        // a maximum on the last cell of a cut window is where the data stopped, not a peak
-        if (reached || ttp < seq[seq.length - 1].rel) {
+        /* A maximum where the data stop is not a peak: on the last cell of a window that the record cuts,
+           or on a cell beside a hole INSIDE the window. The end test alone let a hole from +20 to +100 min
+           publish +30 at 15 min for a true +90 at 45. A hole away from the maximum keeps the peak. */
+        const beside = seq.some((s) => s.v === peak && s.edge);
+        if (beside) pm.peakBeside++;
+        else if (reached || ttp < seq[seq.length - 1].rel) {
           pm.peaks.push(peak - baseline);
           pm.ttp.push(ttp);
-        }
+        } else pm.peakCut++;
         if (v2 != null) pm.d2h.push(v2 - baseline);
-        if (reached) pm.ret.push(ret ? 1 : 0);
+        // "returned" counts from the peak, so with the peak in a hole there is nothing to return from
+        if (reached && !beside) pm.ret.push(ret ? 1 : 0);
       }
     }
     const out = acc
@@ -1911,6 +1920,7 @@
         returnedOf: pm.ret.length,
         baseline: pm.baselines.length ? round(meanOf(pm.baselines), 0) : null,
         peakDelta: pm.peaks.length ? round(meanOf(pm.peaks), 0) : null,
+        peakReason: pm.peaks.length || !pm.baselines.length ? null : pm.peakBeside ? 'peak-beside-a-hole' : 'record-ends-before-the-peak',
         timeToPeakMin: pm.ttp.length ? round(meanOf(pm.ttp), 0) : null,
         delta2h: pm.d2h.length ? round(meanOf(pm.d2h), 0) : null,
         returnedPct: pm.ret.length ? round(meanOf(pm.ret) * 100, 0) : null
@@ -3241,7 +3251,10 @@
     /* GLU-L6 · meal markers from the log. The old form kept a time-of-day bin and dropped the dates, so a cake
        eaten once was scored on every day, a dinner of three foods was graded by one food, and a dinner at 18:50
        or 19:10 became two meals. Now: servings within MEAL_JOIN_MIN of the first one are ONE meal event, with
-       their carbohydrate summed; the 8 g floor reads the meal, not the food. Events then group into markers by
+       their carbohydrate summed; the 8 g floor reads the meal, not the food. A meal STARTS at a serving of 8 g
+       or more: a coffee with 1 g at 12:00 took the pasta of 12:44 and stamped it 44 min early. A smaller
+       serving adds its grams to the meal that holds it, or to one that starts up to 45 min after it. Small
+       servings with no such meal join each other from the first one, so 4 g and 5 g are 9 g. Events then group into markers by
        time of day, on a gap and a width limit, never on a fixed bin. `events` holds each event's own stamp.
        `carbsAvg` is per meal, `carbsTotal` over all of them, and `occurrences` names the divisor. */
     const MEAL_JOIN_MIN = 45,
@@ -3252,13 +3265,27 @@
     if (hasTime && servings.length) {
       servings.sort((x, y) => x.ms - y.ms);
       const joined = [];
-      for (const sv of servings) {
-        const ev = joined[joined.length - 1];
-        if (ev && sv.ms - ev.ms <= MEAL_JOIN_MIN * 60000) {
+      const joinMs = MEAL_JOIN_MIN * 60000;
+      const joinTo = (list, sv) => {
+        const ev = list[list.length - 1];
+        if (ev && sv.ms - ev.ms <= joinMs) {
           ev.carbs += sv.carbs;
           ev.n++;
-        } else joined.push({ ms: sv.ms, at: sv.minOfDay, carbs: sv.carbs, n: 1, label: sv.label });
+        } else list.push({ ms: sv.ms, at: sv.minOfDay, carbs: sv.carbs, n: 1, label: sv.label });
+      };
+      for (const sv of servings) if (sv.carbs >= MEAL_FLOOR_G) joinTo(joined, sv);
+      const small = [];
+      let k = 0;
+      for (const sv of servings) {
+        if (sv.carbs >= MEAL_FLOOR_G) continue;
+        while (k < joined.length && joined[k].ms + joinMs < sv.ms) k++;
+        const ev = joined[k]; // the first meal that has not ended; its window holds `sv`, or it starts later
+        if (ev && ev.ms - sv.ms <= joinMs) {
+          ev.carbs += sv.carbs;
+          ev.n++;
+        } else joinTo(small, sv);
       }
+      joined.push(...small);
       const events = joined.filter((ev) => ev.carbs >= MEAL_FLOOR_G).sort((x, y) => x.at - y.at || x.ms - y.ms);
       for (const ev of events) nServings += ev.n;
       // the day is a circle: open it at its widest empty stretch, so a snack near midnight stays one marker
@@ -3675,6 +3702,7 @@
               baselineMgdl: m.baseline,
               peakDeltaMgdl: m.peakDelta,
               timeToPeakMin: m.timeToPeakMin,
+              peakReason: m.peakReason == null ? null : m.peakReason,
               delta2hMgdl: m.delta2h,
               returnedToBaselinePct: m.returnedPct
             }))
@@ -4281,6 +4309,7 @@
               baselineMgdl: m.baseline,
               peakDeltaMgdl: m.peakDelta,
               timeToPeakMin: m.timeToPeakMin,
+              peakReason: m.peakReason == null ? null : m.peakReason,
               delta2hMgdl: m.delta2h,
               returnedToBaselinePct: m.returnedPct
             }))

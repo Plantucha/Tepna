@@ -130645,6 +130645,101 @@
       T.eq('L6 · a cake eaten once is scored on that one day', JSON.stringify([cake.label, cake.nDays, cake.peakDelta, cake.basis]), '["Cake",1,90,"log"]');
       var late = G.parseNutrition(['Date,Time,Group,Carbs (g)', row(1, '23:50', 'Snack', 20), row(3, '00:10', 'Snack', 20)].join('\n')).mealMarkers;
       T.eq('L6 · 23:50 and 00:10 are one snack at midnight', JSON.stringify(late.map((x) => [x.minOfDay, x.occurrences])), '[[0,2]]');
+      // ── Tern #22490 faults 3 and 4: the serving that starts a meal, and a peak beside a hole
+      var mealsOf = (rows) => {
+        var parsed = G.parseNutrition(['Date,Time,Group,Carbs (g)'].concat(rows.map((r) => '2026-05-06,' + r[0] + ',' + r[2] + ',' + r[1])).join('\n'));
+        return (parsed.mealMarkers || []).map((m) => [m.minOfDay, m.carbsTotal, m.label]);
+      };
+      T.eq(
+        'F3 control · pasta and bread are one meal',
+        JSON.stringify(
+          mealsOf([
+            ['12:44', 80, 'Pasta'],
+            ['12:50', 30, 'Bread']
+          ])
+        ),
+        '[[764,110,"Pasta"]]'
+      );
+      T.eq(
+        'F3 · 1 g before the pasta adds its gram and does not move the meal',
+        JSON.stringify(
+          mealsOf([
+            ['12:00', 1, 'Coffee'],
+            ['12:44', 80, 'Pasta'],
+            ['12:50', 30, 'Bread']
+          ])
+        ),
+        '[[764,111,"Pasta"]]'
+      );
+      T.eq(
+        'F3 · 7.9 g does not start a meal and 8 g does',
+        JSON.stringify([
+          mealsOf([
+            ['12:00', 7.9, 'A'],
+            ['12:40', 20, 'B']
+          ]),
+          mealsOf([
+            ['12:00', 8, 'A'],
+            ['12:40', 20, 'B']
+          ])
+        ]),
+        '[[[760,28,"B"]],[[720,28,"A"]]]'
+      );
+      T.eq(
+        'F3 · 45 min before counts and 46 min does not',
+        JSON.stringify([
+          mealsOf([
+            ['12:00', 5, 'A'],
+            ['12:45', 20, 'B']
+          ]),
+          mealsOf([
+            ['12:00', 5, 'A'],
+            ['12:46', 20, 'B']
+          ])
+        ]),
+        '[[[765,25,"B"]],[[766,20,"B"]]]'
+      );
+      T.eq(
+        'F3 · 4 g and 5 g with no larger serving stay one meal of 9 g',
+        JSON.stringify(
+          mealsOf([
+            ['12:00', 4, 'A'],
+            ['12:20', 5, 'B']
+          ])
+        ),
+        '[[720,9,"A"]]'
+      );
+      T.eq(
+        'F3 · a small serving inside a meal belongs to it, not to the next one',
+        JSON.stringify(
+          mealsOf([
+            ['12:00', 20, 'A'],
+            ['12:40', 5, 'B'],
+            ['13:10', 30, 'C']
+          ])
+        ),
+        '[[720,25,"A"],[790,30,"C"]]'
+      );
+      // a true peak of +90 at 45 min, back at the start value after 135 min
+      var curve = (x) => (x < 0 || x >= 135 ? 95 : x < 45 ? 95 + 2 * x : 185 - (x - 45));
+      var holedMeal = (a, b) => {
+        var r = G.analyze(
+          rec(3, 5, (m) => (m - 2160 >= a && m - 2160 <= b ? null : curve(m - 2160))),
+          null,
+          { mealMarkers: [{ label: 'x', category: 'medium', minOfDay: 720, events: [T0 + 2160 * M] }] }
+        );
+        var p = r.postprandial[0];
+        return [p.peakDelta, p.timeToPeakMin, p.peakOf, p.peakReason, p.returnedOf];
+      };
+      T.eq('F4 control · no hole gives the true peak', JSON.stringify(holedMeal(1, 0)), '[90,45,1,null,1]');
+      [
+        [20, 100],
+        [30, 60],
+        [10, 150]
+      ].forEach((h) => T.eq('F4 · a hole from ' + h[0] + ' to ' + h[1] + ' min holds the peak, so none is published', JSON.stringify(holedMeal(h[0], h[1])), '[null,null,0,"peak-beside-a-hole",0]'));
+      T.eq('F4 · a hole away from the peak keeps it', JSON.stringify(holedMeal(90, 120)), '[90,45,1,null,1]');
+      T.eq('F4 · one missed reading beside the peak is bridged, so the peak stays', JSON.stringify(holedMeal(50, 50)), '[90,45,1,null,1]');
+      T.eq('F4 · a hole before the meal is not a hole beside its peak', JSON.stringify(holedMeal(-25, -20)), '[90,45,1,null,1]');
       // ── L5: a word only above the 5 % critical r
       [
         [3, 0.99692],
