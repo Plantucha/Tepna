@@ -23,3 +23,4 @@ The daemon, `capture.py`:
 
 The offline converter, `rec_to_psl.py`: an uncompressed frame that ends inside a sample gives a warning. The
 stamp of that frame no longer moves to the sample before it.
+One limit stays: a cut that leaves exactly two bytes looks like the 2-byte trailer of the file, so it gives no warning.
