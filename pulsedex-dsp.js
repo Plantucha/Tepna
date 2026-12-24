@@ -1388,6 +1388,7 @@
   //      (Polar Flow / Welltory / Elite HRV style), one record per line, where
   //      the RR value is the last ';' / tab / comma-separated field.
   //   2) Free-form — space / newline / comma-separated RR values in ms.
+  // `_pdTable` decides between the two, and refuses a file whose columns it cannot name.
   // CLOCK-UNIFY: every stamp goes through parseTimestamp → floating wall-clock ms.
   // Returns { vals:[ms…], tsMs:[ms…]|null, t0Ms:Number|null, offsetMin:Number|null }.
   // A row with no parseable stamp yields NaN (never now()).
@@ -1396,7 +1397,19 @@
   // in the LAST column. Header label wins; else pick the column whose values sit
   // in the physiological interval band.
   function _pdIntervalColFromHeader(parts) {
-    const pats = [/pp[\s_\-]*interval/i, /rr[\s_\-]*interval/i, /nn[\s_\-]*interval/i, /\bppi\b/i, /\brri\b/i, /\bnni\b/i, /interval\s*\[?\s*ms/i, /^\s*rr\s*$/i, /^\s*pp\s*$/i];
+    const pats = [
+      /pp[\s_\-]*interval/i,
+      /rr[\s_\-]*interval/i,
+      /nn[\s_\-]*interval/i,
+      /\bppi\b/i,
+      /\brri\b/i,
+      /\bnni\b/i,
+      /interval\s*\[?\s*ms/i,
+      /^\s*rr\s*$/i,
+      /^\s*pp\s*$/i,
+      /\br-r\b/i,
+      /^\s*(?:rr|pp|nn)[\s_]*[([]?\s*ms\s*[)\]]?\s*$/i
+    ];
     for (const pat of pats) {
       for (let i = 0; i < parts.length; i++) {
         if (pat.test(parts[i] || '')) return i;
@@ -2065,6 +2078,53 @@
   /* The line that a generator writes above its rows. The parser reads the mark from this line only,
      never from a file name, so a renamed file keeps it and a real file with that name gets none. */
   const PD_SYNTH_HEADER = '# source: synthetic';
+  /* ── IS THE FILE A TABLE, AND WHICH CHARACTER SEPARATES ITS COLUMNS ─────────────────────────────
+     Only `;` and tab made a row delimited, so `2026-01-10 22:00:00,800` went to the bare-number road
+     and gave the "intervals" 2026, 22 and 800. A file is a table when two or more rows hold a stamp
+     beside a separator, or when a label row and the rows below it have the same number of cells.
+     `;` and tab come first, so a comma inside a `;` cell stays a decimal comma.
+     `split` is null for a file with no table. `why` then names columns that nobody can identify. */
+  const _PD_STAMP = /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}|^\s*"?\d{12,14}\b)/;
+  function _pdSplitSemi(l) {
+    return l.split(/[;\t]/);
+  }
+  function _pdSplitComma(l) {
+    const cells = l.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
+    while (cells.length > 1 && cells[cells.length - 1] === '') cells.pop(); // a comma at the end opens no column
+    return cells;
+  }
+  function _pdTable(nonEmpty) {
+    const body = nonEmpty.filter((l) => !/^\uFEFF?\s*#/.test(l));
+    const isLabel = (cells) => cells.length >= 2 && cells.every((c) => /[a-z]/i.test(c) && !/^\s*[-+]?\d/.test(c));
+    for (const [has, split] of /** @type {[RegExp, (l: string) => string[]][]} */ ([
+      [/[;\t]/, _pdSplitSemi],
+      [/,/, _pdSplitComma]
+    ])) {
+      const rows = body.filter((l) => has.test(l));
+      const cells = rows.map(split);
+      const at = cells.findIndex(isLabel);
+      const label = at >= 0 ? cells[at] : null;
+      const data = label ? cells.slice(at + 1) : cells;
+      const same = label ? data.filter((c) => c.length === label.length).length : 0;
+      const stamped = rows.filter((l) => _PD_STAMP.test(l)).length;
+      if (split === _pdSplitComma && label && stamped >= 2 && data.filter((c) => c.length > label.length).length * 2 > data.length)
+        return { split: null, why: 'the rows hold more cells than the header names, so a comma can be a separator or a decimal comma' };
+      if (stamped >= 2 || (same >= 2 && same * 2 > data.length)) return { split: split, why: null };
+    }
+    if (body.filter((l) => _PD_STAMP.test(l)).length >= 2) return { split: null, why: 'the rows hold a time stamp, and no separator divides the stamp from the interval' };
+    /* A plain list has intervals in each place. A column that holds something else (a heart rate, a
+       running time, the decimals of a decimal comma) makes the rows records, and no name says of what. */
+    const pairs = body.filter((l) => /,/.test(l)).map((l) => _pdSplitComma(l).map(Number));
+    const k = pairs.length ? pairs[0].length : 0;
+    if (pairs.length >= 2 && k >= 2 && pairs.every((c) => c.length === k && c.every(isFinite))) {
+      for (let c = 0; c < k; c++) {
+        const col = pairs.map((q) => q[c]).filter((v) => v > 0);
+        const off = col.filter((v) => v < PD_RR_MIN_MS || v > PD_RR_MAX_MS).length;
+        if (off * 2 > col.length) return { split: null, why: 'the rows hold ' + k + ' comma-separated numbers, and column ' + (c + 1) + ' holds no intervals (a comma can also be a decimal comma)' };
+      }
+    }
+    return { split: null, why: null };
+  }
   function parseRRInput(raw, opts) {
     opts = opts || {}; // back-compat: callers that pass nothing keep the historical default (DMY)
     const preferDMY = opts.preferDMY !== false; // vendor adapters pass preferDMY:false for MDY firmware (Coospo/Wahoo)
@@ -2082,8 +2142,8 @@
         .replace(/^\uFEFF/, '')
         .trim()
         .toLowerCase() === PD_SYNTH_HEADER;
-    // Delimited if ≥2 lines carry a ';' or tab AND a clock/ISO timestamp.
-    const delimHits = nonEmpty.filter((l) => /[;\t]/.test(l) && /(\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2})/.test(l)).length;
+    const table = _pdTable(nonEmpty);
+    const split = table.split;
     const vals = [];
     /** @type {number[]} PZ-1 — see `dropPending` below. */
     const removedBefore = [];
@@ -2109,8 +2169,8 @@
       nRowsSeen = 0,
       headerLine = null;
 
-    if (delimHits >= 2) {
-      const rows = nonEmpty.map((l) => l.split(/[;\t]/));
+    if (split) {
+      const rows = nonEmpty.map(split);
       // header = first row whose 2nd field isn't numeric (a label row)
       for (const p of rows) {
         if (p.length >= 2 && !isFinite(parseFloat((p[1] || '').replace(',', '.')))) {
@@ -2136,6 +2196,23 @@
         }
       }
 
+      /* WHICH COLUMN HOLDS THE STAMP — the first, unless another one does. The first was read always, so
+         a file with the interval before the stamp lost its start time with no word. A date and a clock
+         in two columns side by side are one stamp. */
+      const _data = rows.filter((p) => p !== headerLine && p.length >= 2);
+      let stampCol = 0;
+      for (let c = 0; c < (_data.length ? _data[0].length : 0); c++) {
+        if (c !== intervalCol && _data.filter((p) => _PD_STAMP.test(p[c] || '')).length * 2 > _data.length) {
+          stampCol = c;
+          break;
+        }
+      }
+      const stampOf = (/** @type {string[]} */ p) => {
+        const a = (p[stampCol] || '').trim(),
+          b = (p[stampCol + 1] || '').trim();
+        return stampCol + 1 !== intervalCol && !/:/.test(a) && /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}$/.test(a) && /^\d{1,2}:\d{2}/.test(b) ? a + ' ' + b : a;
+      };
+
       // CLOCK CONTRACT §3 — resolve the file's date order ONCE, before parsing any row (mirror of
       // oxydex-dsp.js). A row whose day-component > 12 PROVES the order and locks it for the whole file;
       // otherwise honor the caller's preferDMY. Deciding per-row would let an ambiguous MDY file be read
@@ -2144,7 +2221,7 @@
       for (const parts of rows) {
         if (parts === headerLine) continue;
         if (parts.length < 2) continue;
-        _stamps.push(parts[0].trim());
+        _stamps.push(stampOf(parts));
       }
       const _order = DexClock.resolveDMY(_stamps, preferDMY);
       // §1.1 — pass the contradiction through so the ambiguous slash shapes refuse instead of guessing
@@ -2185,7 +2262,7 @@
           dropPending = false;
         }
         vals.push(v);
-        const ts = parts[0].trim();
+        const ts = stampOf(parts);
         const p = parseTimestamp(ts, { dateAnchorMs, prevTMs, preferDMY: _tsOpts.preferDMY, dmyLocked: _tsOpts.dmyLocked, dmyContradictory: _tsOpts.dmyContradictory }); // floating wall-clock
         if (p) {
           tsMs.push(p.tMs);
@@ -2214,7 +2291,7 @@
        "intervals" 2026, -11, -1, 22, 0, 10. The year sits inside the 250–3000 ms band, so the usable
        count equalled the ROW count and ten rows passed as a beat series. A delimited file now never
        takes this road. It keeps its empty series, and the reason below says why. */
-    if (!vals.length && delimHits < 2) {
+    if (!split && !table.why) {
       // fallback: scrape bare RR numbers (no timestamps)
       const m = raw.match(/-?\d+(\.\d+)?/g);
       if (m)
@@ -2298,6 +2375,7 @@
         ' ms) over the ' +
         nRowsSeen +
         ' rows; the last column is not read in its place, and no beat series is built';
+    else if (table.why) reason = 'rr-columns-unidentified — ' + table.why + '; no number is read as an interval, and no beat series is built';
     else if (!vals.length && nZeroIn > 0)
       /* 169 F2 — the all-zero device stream, which used to read as "outside the physiological
          range" while its zeros sat in `vals` as members. The zeros are gone, so the count has to
@@ -2307,7 +2385,7 @@
       /* Two delimited rows at least reached the loop, and each one either gave a value, was blocked
          by the device, or had an unreadable cell. No value and no blocked row leaves the third. */
       reason = 'rr-column-empty — the header names the interval column, and none of the ' + nCellUnread + ' rows holds a readable value in it; no beat series is built';
-    else if (!vals.length) reason = headerLine || delimHits >= 2 ? 'columns present but no interval rows — the device logged no usable beats' : 'no numeric intervals found in the file';
+    else if (!vals.length) reason = headerLine || split ? 'columns present but no interval rows — the device logged no usable beats' : 'no numeric intervals found in the file';
     else if (nUsable === 0) reason = 'all ' + vals.length + ' values are outside the physiological range (e.g. an all-zero HR/PPI stream) — the device logged no usable beats';
     else if (!usable) reason = 'only ' + nUsable + ' usable interval' + (nUsable === 1 ? '' : 's') + ' found (need ≥10)';
     const _pdParsed = {
@@ -2334,10 +2412,10 @@
       blockerColumnAbsent: blockerCol < 0,
       /* A2 — the rows whose interval cell held no number, counted beside `nRaw`. null when no
          delimited row was read (the bare-number road, a refused column pick): nothing counted. */
-      nCellUnread: delimHits >= 2 && !colRefused ? nCellUnread : null,
+      nCellUnread: split && !colRefused ? nCellUnread : null,
       /* A1 — kept rows whose stamp did not parse, and the file line of the first one. null on the
          bare-number road, which has no stamp column to be absent. */
-      nStampAbsent: delimHits >= 2 ? nStampAbsent : null,
+      nStampAbsent: split ? nStampAbsent : null,
       stampAbsentLine: stampAbsentLine,
       /* 169 F2 — intervals the writer wrote as 0 ms or less, which this parser dropped. Additive,
          and it reads 0 on a clean file, because the loop ran over every row. */

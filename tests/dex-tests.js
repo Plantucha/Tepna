@@ -115608,6 +115608,163 @@
       }
     );
 
+    group('PulseDex · a comma-separated RR file is read by its columns, and an unknown column is refused', 'pulsedex-dsp · parser · absence · §∅', function (T) {
+      var P = env.PulseDex && env.PulseDex._bare;
+      T.ok('PulseDex parser co-loaded', !!(P && typeof P.parseRRInput === 'function'));
+      if (!(P && typeof P.parseRRInput === 'function')) return;
+      var N = 60;
+      var clock = function (i) {
+        return '22:' + String(Math.floor(i / 60)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0');
+      };
+      var rr = function (i) {
+        return 800 + (i % 40);
+      };
+      var file = function (head, row, n) {
+        var out = head ? [head] : [];
+        for (var i = 0; i < (n || N); i++) out.push(row(i));
+        return out.join('\n');
+      };
+      var T0 = Date.UTC(2026, 0, 10, 22, 0, 0);
+      var short = function (r) {
+        return JSON.stringify([r.usable, r.vals.length, r.vals[0], r.vals[1], r.t0Ms]);
+      };
+      var read = JSON.stringify([true, N, 800, 801, T0]),
+        noClock = JSON.stringify([true, N, 800, 801, null]);
+      var stampRow = function (sep) {
+        return function (i) {
+          return '2026-01-10 ' + clock(i) + sep + rr(i);
+        };
+      };
+      // the file that our Wahoo and COOSPO guides ask for: it gave 2026, 22 and 800 as intervals
+      T.eq('a date column and an RR column give one interval for each row', short(P.parseRRInput(file('Timestamp,RR(ms)', stampRow(',')))), read);
+      T.eq('CONTROL · the semicolon twin gives the same', short(P.parseRRInput(file('Timestamp;RR(ms)', stampRow(';')))), read);
+      T.eq('with no label row the column is found by its range', short(P.parseRRInput(file('', stampRow(',')))), read);
+      T.eq('two stamped rows are a table', P.parseRRInput(file('', stampRow(','), 2)).vals.join(), '800,801');
+      T.eq(
+        'cells in quotes are read',
+        short(
+          P.parseRRInput(
+            file('"Timestamp","RR(ms)"', function (i) {
+              return '"2026-01-10 ' + clock(i) + '","' + rr(i) + ',0"';
+            })
+          )
+        ),
+        read
+      );
+      T.eq(
+        'a comma at the end of each row opens no column',
+        short(
+          P.parseRRInput(
+            file('Timestamp,RR(ms)', function (i) {
+              return stampRow(',')(i) + ',';
+            })
+          )
+        ),
+        read
+      );
+      T.eq(
+        'a date column beside a clock column is one stamp',
+        short(
+          P.parseRRInput(
+            file('Date,Time,RR', function (i) {
+              return '2026-01-10,' + clock(i) + ',' + rr(i);
+            })
+          )
+        ),
+        read
+      );
+      T.eq(
+        'a heart rate column is not a column of intervals',
+        short(
+          P.parseRRInput(
+            file('HR,RR', function (i) {
+              return '75,' + rr(i);
+            })
+          )
+        ),
+        noClock
+      );
+      // the running time is itself inside the band here, so only the label can tell the two apart
+      T.eq(
+        'a running time in seconds inside the interval band is not read for RR(ms)',
+        short(
+          P.parseRRInput(
+            file('t,RR(ms)', function (i) {
+              return 700 + i * 0.8 + ',' + rr(i);
+            })
+          )
+        ),
+        noClock
+      );
+      T.eq(
+        'an interval column before the stamp keeps the start time (semicolon)',
+        short(
+          P.parseRRInput(
+            file('RR(ms);Timestamp', function (i) {
+              return rr(i) + ';2026-01-10 ' + clock(i);
+            })
+          )
+        ),
+        read
+      );
+      T.eq(
+        'a decimal comma in a semicolon file stays a decimal comma',
+        P.parseRRInput(
+          file('Timestamp;RR(ms)', function (i) {
+            return '2026-01-10 ' + clock(i) + ';' + rr(i) + ',5';
+          })
+        )
+          .vals.slice(0, 2)
+          .join(),
+        '800.5,801.5'
+      );
+      // refusals: no number of such a file is read as an interval
+      [
+        [
+          'a decimal comma in one column',
+          '',
+          function (i) {
+            return rr(i) + ',5';
+          }
+        ],
+        [
+          'a running time and an interval with no label',
+          '',
+          function (i) {
+            return i * 0.8 + ',' + rr(i);
+          }
+        ],
+        [
+          'an unquoted decimal comma beside a stamp',
+          'Timestamp,RR(ms)',
+          function (i) {
+            return '2026-01-10 ' + clock(i) + ',' + rr(i) + ',5';
+          }
+        ],
+        [
+          'a stamp and an interval with only a space between',
+          '',
+          function (i) {
+            return '2026-01-10 ' + clock(i) + ' ' + rr(i);
+          }
+        ]
+      ].forEach(function (c) {
+        var r = P.parseRRInput(file(c[1], c[2]));
+        T.ok(
+          'refused with a reason · ' + c[0],
+          r.usable === false && r.vals.length === 0 && r.tsMs === null && /^rr-columns-unidentified — /.test(String(r.reason)),
+          JSON.stringify([r.usable, r.vals.length, r.reason])
+        );
+      });
+      // a plain list stays a plain list
+      T.eq('CONTROL · a list on one line', P.parseRRInput('800, 810, 805').vals.join(), '800,810,805');
+      T.eq('CONTROL · a list on two lines of three', P.parseRRInput('800, 810, 805\n790, 795, 801').vals.join(), '800,810,805,790,795,801');
+      T.eq('CONTROL · one value in ten outside the band does not refuse a list', P.parseRRInput('800, 810\n790, 60\n805, 802\n801, 803\n800, 799').vals.length, 10);
+      T.eq('CONTROL · a title line with a comma above a list', P.parseRRInput('RR intervals (ms), chest strap\n800, 810, 805\n790, 795, 801').vals.join(), '800,810,805,790,795,801');
+      T.eq('CONTROL · two short lines in such a list make no table', P.parseRRInput('RR intervals (ms), chest strap\n800, 810, 805\n790, 795, 801\n802, 803, 804\n805, 806\n807, 808').vals.length, 13);
+      T.eq('CONTROL · one value on each line', P.parseRRInput('RR\n800\n810').vals.join(), '800,810');
+    });
+
     group('SEAM-SIDECAR-NODE-COVERAGE §6.1 — the OxyDex export states its seam-sidecar channel as UNKNOWN', 'oxydex-dsp · clock-contract · absence · §∅', function (T) {
       var O = env.OxyDex;
       T.ok('OxyDex namespace co-loaded (env.OxyDex.compute)', !!(O && typeof O.compute === 'function'));
