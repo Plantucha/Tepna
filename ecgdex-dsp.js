@@ -1518,7 +1518,9 @@
       // null, not 0, when no rail qualified: an unmeasured record is not an unsaturated one (§∅)
       samples: rails.absent ? null : railSamples
     };
-    return { sqi, rr, terms, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
+    /* `matchB[k]` is 1 where the second detector found beat k too. `terms` holds only its mean, and
+       the heart-rate line needs the mark of each beat (C5, see `detectCVHR`). */
+    return { sqi, rr, terms, matchB, ecgRail, flatSpans: ecgFlatSpans(int16, fs, EC_FLAT_MIN_SEC) };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -1865,6 +1867,9 @@
       nn,
       tt,
       corrected,
+      /* nn-aligned: 1 where the quality of beat k or the range of interval k was the reason to refuse
+         it, not its distance from the local median. */
+      rangeBad: _rb,
       /* nn-aligned: 1 where interval k straddles a >GAP_S dropout, i.e. real time passed with no
          signal between beat k-1 and beat k. Such an interval is a true elapsed time and NOT a
          beat-to-beat measurement, so every successive-difference statistic must skip the pair.
@@ -3455,7 +3460,25 @@
      exported series, events landing on them are not counted, and `coveredSec` is published.
      `spansGap` is OPTIONAL and LAST so every existing caller keeps working (§🧪); without it the
      mask is all-covered and behaviour is exactly as before. */
-  function detectCVHR(nn, tt, activeSec, spansGap) {
+  /* §∅ C5 — A LINE OF REPLACEMENTS IS NOT A MEASURED RATE (Tern #21773). `buildNN` replaces a bad
+     interval with the local median. That is correct for the interval statistics, but in noise the
+     heart-rate line then drew a rate that no beat supported. A second of `hrSeries` is `null`, with
+     the reason `untrusted-beats`, when BOTH hold over the five seconds that its mean reads:
+       A · a corrected interval supplies more than half of those seconds;
+       B · at least one beat or interval there has no trust (`noTrust`).
+     A alone would delete a real irregular rhythm, whose beats are clean and still corrected. Over
+     half is the arithmetic: the mean then holds more replacements than measurements.
+     A second that is HELD across beats that the confidence filter removed meets both: no interval
+     supplies it, and the filter removed those beats for lack of trust. In strong noise that is the
+     usual case, because the filter leaves no beat there and the line repeated the last value.
+     `marks` holds arrays aligned with `nn` (the kept beats). `removed[k]` speaks for the stretch
+     BEFORE beat k, so it is read at the next beat. `dropouts` holds `[from, to]` spans in seconds. `marks` is OPTIONAL and LAST:
+     without it `hrSeries` is as before. The band-pass keeps the held values, so events and index do
+     not move. */
+  /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
+      @param {{ corrected: ArrayLike<number>, noTrust: ArrayLike<number>,
+      dropouts?: number[][], removed?: ArrayLike<number> } | null} [marks] */
+  function detectCVHR(nn, tt, activeSec, spansGap, marks) {
     const N = nn.length;
     /* REFUSE (§2.6). `index: 0` IS the exported `cvhrIndex`, and 0 reads as "we looked for cyclic
        variation and there was none" — a clinically meaningful negative — when the truth is that
@@ -3490,10 +3513,12 @@
        count — which is the same shape buildNN chose for `spansGap` ("neither fill it better nor
        drop it; the raw value is the honest one — mark it"). */
     const covered = new Uint8Array(M);
+    const servedBy = new Int32Array(M); // the interval that `hr[s]` reads
     let j = 0;
     for (let s = 0; s < M; s++) {
       while (j < N - 1 && tt[j + 1] < s) j++;
       const k = Math.min(j, N - 1);
+      servedBy[s] = k;
       hr[s] = 60000 / nn[k];
       /* `spansGap` is nn-ALIGNED and marks the interval ENDING at beat k (buildNN:
          `if (times[k] - times[k-1] > GAP_S) spansGap[k] = 1`). Second `s` sits between beats j and
@@ -3689,7 +3714,35 @@
        mix held and measured samples. Nulling those too would widen every gap by 4 s on the display;
        the boundary contamination is bounded and named instead. */
     const hrOut = new Array(M);
-    for (let s = 0; s < M; s++) hrOut[s] = covered[s] ? sm[s] : null;
+    /** @param {ArrayLike<number> | undefined} mask @param {number} s */
+    const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
+    /** @param {number} s */
+    const untrusted = (s) => {
+      if (!marks) return false;
+      const a = Math.max(0, s - 2),
+        b = Math.min(M - 1, s + 2);
+      let replaced = 0;
+      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u)) replaced++;
+      if (replaced * 2 <= b - a + 1) return false;
+      for (let u = a; u <= b; u++) if (before(marks.removed, u)) return true;
+      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) return true;
+      return false;
+    };
+    /* Why each second is absent: spans for a reader of the series, counts for the two cards. A
+       dropout keeps its own cause where both apply. */
+    /** @type {{ from: number, to: number, reason: string }[]} */
+    const hrAbsent = [];
+    const hrAbsentSec = { dropout: 0, 'untrusted-beats': 0 };
+    for (let s = 0; s < M; s++) {
+      const lost = marks && marks.dropouts ? marks.dropouts.some((d) => s > d[0] && s <= d[1]) : !covered[s];
+      const why = lost ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
+      hrOut[s] = why ? null : sm[s];
+      if (!why) continue;
+      hrAbsentSec[why]++;
+      const last = hrAbsent[hrAbsent.length - 1];
+      if (last && last.reason === why && last.to === s - 1) last.to = s;
+      else hrAbsent.push({ from: s, to: s, reason: why });
+    }
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
        own tsc pin: an OPTIONAL property on this return blocks TypeScript's subtype reduction, so
        every refusal return above becomes a live union member and `.denomSec` stops existing. The
@@ -3703,7 +3756,9 @@
       denomSec,
       coveredSec,
       excludedSec,
-      reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null
+      reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
+      hrAbsent,
+      hrAbsentSec
     };
   }
 
@@ -4708,7 +4763,7 @@
       }
     }
     prog(46, 'Per-beat signal-quality scoring…');
-    const { sqi, rr, terms: sqiTerms, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
+    const { sqi, rr, terms: sqiTerms, matchB, ecgRail, flatSpans } = computeSQI(int16, fs, peaks, times, peaksB);
     prog(56, 'Gating + NN interpolation…');
     const nnRes = buildNN(times, rr, sqi);
     const _hrvConf = hrvConfidence(nnRes.analyzablePct, nnRes.correctionRate);
@@ -4771,7 +4826,15 @@
          reassuring value in that range. The per-beat terms keep the number; this mask is how the
          interval statistics refuse it, and it stays OUT of `nnSpansGap` so the dropout census
          (`nSpansGap`) keeps counting dropouts alone. */
-      nnNoInt = [];
+      nnNoInt = [],
+      /* C5, same frame: 1 where the second detector did not find the beat, or `buildNN` marked its
+         interval `rangeBad`. Read with `nnCorr` by the heart-rate line in `detectCVHR`. */
+      nnNoTrust = [],
+      /* Same frame: 1 where the confidence filter removed a beat between this beat and the one before. */
+      nnRemoved = [],
+      /* Each dropout as `[from, to]` in seconds. It comes from the frame BEFORE the filter, because the
+         filter often removes the first beat after a dropout, and the dropout then has no kept beat. */
+      dropoutSpans = [];
     let _lastKept = -1;
     let artifactSec = 0,
       _pSec = null;
@@ -4779,6 +4842,7 @@
       /* ∅ The base MIRRORS the map's — see the note at the `_t0c` reader below. */
       const secAbs = Math.floor(((rec.t0Ms || 0) + (peaks[i] / fs) * 1000) / 1000);
       const c = _conf.has(secAbs) ? _conf.get(secAbs) : 1;
+      if (i > 0 && nnRes.spansGap && nnRes.spansGap[i]) dropoutSpans.push([nnRes.tt[i - 1], nnRes.tt[i]]);
       if (c >= 0.5) {
         nn.push(nnRes.nn[i]);
         tt.push(nnRes.tt[i]);
@@ -4793,6 +4857,8 @@
         nnSpansGap.push(nn.length === 1 ? 0 : (nnRes.spansGap && nnRes.spansGap[i]) || i !== _lastKept + 1 ? 1 : 0);
         // ∅ F1 — only raw beat 0 carries the copied slot; a later first survivor carries a real elapsed time
         nnNoInt.push(i === 0 ? 1 : 0);
+        nnNoTrust.push(!matchB[i] || nnRes.rangeBad[i] ? 1 : 0);
+        nnRemoved.push(nn.length > 1 && i !== _lastKept + 1 ? 1 : 0);
         _lastKept = i;
       } else if (secAbs !== _pSec) {
         artifactSec++;
@@ -5466,7 +5532,7 @@
     // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
     /* §∅ — `nnRes.spansGap` was already on hand here and simply not passed; `epochEngine` takes
        the same mask a thousand lines up. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap);
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, nnRes.spansGap, { corrected: nnCorr, noTrust: nnNoTrust, dropouts: dropoutSpans, removed: nnRemoved });
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
        each refuse on their own; this carries the WHY. */
@@ -5979,6 +6045,8 @@
         hrSeries: cvhr.hrSeries,
         resSeries: cvhr.resSeries,
         denomSec: cvhr.denomSec,
+        // absent on a refusal: that series is empty, so it has no second to give a cause for
+        ...(cvhrRaw.hrAbsentSec ? { hrAbsent: cvhrRaw.hrAbsent, hrAbsentSec: cvhrRaw.hrAbsentSec } : {}),
         ...(cvhr.reason ? { reason: cvhr.reason } : {})
       },
       hrvStab,
