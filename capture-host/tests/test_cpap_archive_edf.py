@@ -233,7 +233,11 @@ def _add(tmp_path, signal, raw):
     """One more round in the store of `_run`, as a later pull commits it, and the next run of the tool."""
     ledger = tmp_path / "s" / "cpap_spool_ledger.jsonl"
     name = f"late{len(ledger.read_text().splitlines())}.bin"
-    ledger.write_text(ledger.read_text() + json.dumps({"file": name, "spool_type": signal}) + "\n")
+    ledger.write_text(
+        ledger.read_text()
+        + json.dumps({"committed_cursor": "2026-10-03T00:00:00Z", "round_seq": 0, "file": name, "spool_type": signal})
+        + "\n"
+    )
     if raw is not None:
         (tmp_path / "s" / "committed" / name).write_bytes(raw)
     return A.write_store(str(tmp_path / "s"), str(tmp_path / "out"))
@@ -298,7 +302,13 @@ def test_a_run_that_did_not_read_each_round_replaces_nothing(tmp_path):
     _run(tmp_path, [(FLOW, _signal(FLOW, NIGHT, 400))])
     old = _tree(tmp_path)
     ledger = tmp_path / "s" / "cpap_spool_ledger.jsonl"
-    ledger.write_text(ledger.read_text() + json.dumps({"file": "gone.bin", "spool_type": LEAK}) + "\n")
+    ledger.write_text(
+        ledger.read_text()
+        + json.dumps(
+            {"committed_cursor": "2026-10-03T00:00:00Z", "round_seq": 0, "file": "gone.bin", "spool_type": LEAK}
+        )
+        + "\n"
+    )
     # An unchanged file is no replacement, so it is reported as before.
     res = A.write_store(str(tmp_path / "s"), str(tmp_path / "out"))
     assert res["problems"] == ["gone.bin: the round file is absent"]

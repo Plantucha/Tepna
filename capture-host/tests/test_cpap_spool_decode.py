@@ -183,7 +183,12 @@ def _store(tmp_path, rounds):
         for name, raw, kind in rounds:
             if raw is not None:
                 (tmp_path / "committed" / name).write_bytes(raw)
-            fh.write(json.dumps({"file": name, "spool_type": kind}) + "\n")
+            fh.write(
+                json.dumps(
+                    {"committed_cursor": "2026-10-03T00:00:00Z", "round_seq": 0, "file": name, "spool_type": kind}
+                )
+                + "\n"
+            )
         fh.write("\n")
     return str(tmp_path)
 
@@ -321,9 +326,19 @@ def test_a_blank_ledger_line_is_skipped_and_the_scan_goes_on(tmp_path, capsys):
     (tmp_path / "committed" / "a.bin").write_bytes(_m(2, _record()))
     (tmp_path / "committed" / "b.bin").write_bytes(_m(2, _record()))
     with open(tmp_path / "cpap_spool_ledger.jsonl", "w", encoding="utf-8") as fh:
-        fh.write(json.dumps({"file": "a.bin", "spool_type": "Summary"}) + "\n")
+        fh.write(
+            json.dumps(
+                {"committed_cursor": "2026-10-03T00:00:00Z", "round_seq": 0, "file": "a.bin", "spool_type": "Summary"}
+            )
+            + "\n"
+        )
         fh.write("\n")
-        fh.write(json.dumps({"file": "b.bin", "spool_type": "Summary"}) + "\n")
+        fh.write(
+            json.dumps(
+                {"committed_cursor": "2026-10-03T00:00:00Z", "round_seq": 0, "file": "b.bin", "spool_type": "Summary"}
+            )
+            + "\n"
+        )
     assert D.main([str(tmp_path)]) == 0
     assert json.loads(capsys.readouterr().out.splitlines()[-1]) == {"rounds": 2, "problems": 0}
 
@@ -489,3 +504,159 @@ def test_a_truncated_field_names_the_field_and_the_bytes_that_remain(raw, msg):
     """The message is the evidence. A round that stops decoding has to say where and why."""
     with pytest.raises(D.TruncatedRound, match=re.escape(msg)):
         list(D.walk(raw))
+
+
+# ── board #22689 D1–D3 and D5, ruling #22702 ───────────────────────────────────────────────
+import cpap_spool  # noqa: E402
+
+_ROW = {"committed_cursor": "2026-10-03T00:00:00Z", "round_seq": 0, "spool_type": "Summary"}
+
+
+def _ledger(tmp_path, lines):
+    """A store with one good round `a.bin`, then the given raw ledger lines."""
+    (tmp_path / "committed").mkdir()
+    (tmp_path / "committed" / "a.bin").write_bytes(_m(2, _record()))
+    with open(tmp_path / "cpap_spool_ledger.jsonl", "wb") as fh:
+        fh.write(json.dumps({**_ROW, "file": "a.bin"}).encode() + b"\n")
+        for line in lines:
+            fh.write(line)
+    return str(tmp_path)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        b'{"ts": "2026-',  # a torn tail
+        b"42\n",
+        b'{"note": "by hand"}\n',
+        b'"committed_cursor round_seq"\n',
+        b'{"file": "\xff.bin", "committed_cursor": "c", "round_seq": 1}\n',  # no UTF-8 (D5)
+    ],
+)
+def test_a_ledger_line_that_is_no_committed_row_is_skipped_as_the_writer_skips_it(tmp_path, capsys, line):
+    """`iter_committed` had its own reader with no guard. Each of these lines raised here and was
+    skipped by `cpap_spool`, so the two did not agree on one file (D1)."""
+    root = _ledger(tmp_path, [line])
+    rows = list(D.iter_committed(root))
+    assert [r for r, _p in rows] == cpap_spool.committed_rows(cpap_spool.read_ledger(root))
+    assert [(r["file"], os.path.basename(p)) for r, p in rows] == [("a.bin", "a.bin")]
+    assert D.main([root]) == 0
+    assert json.loads(capsys.readouterr().out.splitlines()[-1]) == {"rounds": 1, "problems": 0}
+
+
+def test_the_round_after_a_garbage_line_is_still_read(tmp_path):
+    """The garbage line stays in the ledger. The rows after it must be read on each later run."""
+    (tmp_path / "x").mkdir()
+    root = _ledger(
+        tmp_path / "x", [b'{"ts": "2026-\n', json.dumps({**_ROW, "round_seq": 1, "file": "a.bin"}).encode() + b"\n"]
+    )
+    assert [r["round_seq"] for r, _p in D.iter_committed(root)] == [0, 1]
+
+
+@pytest.mark.parametrize("name", [7, None, "", ".", "..", "../../secret.bin", "sub/a.bin", "/etc/hostname"])
+def test_a_committed_row_whose_file_is_no_plain_base_name_has_no_path(tmp_path, capsys, name):
+    """A name with a directory part made the decoder read a file outside the store and report no
+    problem. The row is committed, so it is given with `path=None` and the caller reports it."""
+    (tmp_path / "secret.bin").write_bytes(_m(2, _record()))
+    (tmp_path / "s").mkdir()
+    root = _ledger(tmp_path / "s", [json.dumps({**_ROW, "round_seq": 1, "file": name}).encode() + b"\n"])
+    (tmp_path / "s" / "committed" / "sub").mkdir()
+    (tmp_path / "s" / "committed" / "sub" / "a.bin").write_bytes(_m(2, _record()))
+    rows = list(D.iter_committed(root))
+    assert [p is None for _r, p in rows] == [False, True]
+    assert D.main([root]) == 1
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert {"file": name, "error": "missing"} in lines
+    assert lines[-1] == {"rounds": 2, "problems": 1}
+
+
+def test_a_committed_row_with_no_file_key_is_reported_not_raised(tmp_path, capsys):
+    root = _ledger(tmp_path, [json.dumps({**_ROW, "round_seq": 1}).encode() + b"\n"])
+    assert D.main([root]) == 1
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert {"file": None, "error": "missing"} in lines
+
+
+def test_a_root_with_no_ledger_raises_and_names_the_ledger(tmp_path):
+    """A wrong root must not read as an empty store with no problem."""
+    with pytest.raises(FileNotFoundError) as e:
+        list(D.iter_committed(str(tmp_path)))
+    assert str(e.value) == os.path.join(str(tmp_path), "cpap_spool_ledger.jsonl")
+
+
+def _zz(v: int) -> int:
+    return (v << 1) ^ (v >> 63)
+
+
+_NOON = 1767268800000  # 2026-01-01T12:00:00Z
+
+
+@pytest.mark.parametrize(
+    "start,tz",
+    [
+        (1 << 62, 0),  # year 146140482
+        ((1 << 64) - 10**17, 0),  # year -3166904
+        (_NOON, 10**12),  # the sum is out of range
+        (_NOON, 1441),  # more than one day: no zone
+        (_NOON, -1441),
+        (253402300799000, 1440),  # 9999-12-31T23:59:59Z plus one day
+    ],
+)
+def test_a_start_or_a_zone_that_names_no_day_gives_None_and_main_counts_it(tmp_path, capsys, start, tz):
+    rec = D.decode_record(_f(2, start) + _f(4, _zz(tz)))
+    assert D.local_day(rec) is None
+    assert D.day_unresolved(rec) is True
+    (tmp_path / "committed").mkdir()
+    (tmp_path / "committed" / "a.bin").write_bytes(_m(2, _f(2, start) + _f(4, _zz(tz))) + _m(2, _record()))
+    (tmp_path / "cpap_spool_ledger.jsonl").write_text(json.dumps({**_ROW, "file": "a.bin"}) + "\n")
+    assert D.main([str(tmp_path)]) == 1
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines()]
+    assert lines[0]["day"] is None and lines[1]["day"] == "2026-10-03"  # the run goes on to the next record
+    assert lines[-1] == {"rounds": 1, "problems": 1}
+
+
+@pytest.mark.parametrize("tz,day", [(1440, "2026-01-02"), (-1440, "2025-12-31"), (0, "2026-01-01")])
+def test_a_zone_of_one_day_is_the_last_one_that_names_a_day(tz, day):
+    rec = D.decode_record(_f(2, _NOON) + _f(4, _zz(tz)))
+    assert D.local_day(rec) == day
+    assert D.day_unresolved(rec) is False
+
+
+@pytest.mark.parametrize("body", [b"", _f(2, _NOON), _f(4, 0)])
+def test_a_record_with_an_absent_start_or_zone_states_nothing_and_is_no_problem(tmp_path, capsys, body):
+    rec = D.decode_record(body)
+    assert D.local_day(rec) is None
+    assert D.day_unresolved(rec) is False
+    (tmp_path / "committed").mkdir()
+    (tmp_path / "committed" / "a.bin").write_bytes(_m(2, body))
+    (tmp_path / "cpap_spool_ledger.jsonl").write_text(json.dumps({**_ROW, "file": "a.bin"}) + "\n")
+    assert D.main([str(tmp_path)]) == 0
+
+
+def test_a_metric_field_given_two_times_keeps_the_last_and_reports_the_copy():
+    """A metric with two P50 values gave the second one and `unknown: []` (D3)."""
+    r = D.decode_record(_m(15, _f(2, 900) + _f(2, 1500)))
+    assert r["inspiratory_pressure_cmh2o"]["p50"] == 15.0
+    assert r["unknown"] == [{"field": "dup.15.2", "wire": 0, "bytes": 3}]
+    assert D.decode_round(_m(2, _m(15, _f(2, 900) + _f(2, 1500))))["unknown_bytes"] == 3
+
+
+def test_a_metric_with_each_field_one_time_reports_nothing():
+    r = D.decode_record(_m(15, _f(2, 900) + _f(3, 1500)))
+    assert r["unknown"] == []
+
+
+def test_a_session_field_given_two_times_keeps_the_last_and_reports_the_copy():
+    r = D.decode_record(_m(6, _m(1, _f(1, 1000) + _f(1, 2000) + _f(2, 30) + _f(2, 99))))
+    assert r["sessions"] == [{"start_ms": 2000, "duration_min": 99}]
+    assert r["unknown"] == [
+        {"field": "dup.6.1.1", "wire": 0, "bytes": 3},
+        {"field": "dup.6.1.2", "wire": 0, "bytes": 2},
+    ]
+
+
+def test_two_sessions_do_not_share_one_seen_set():
+    """Each session is its own message: the same field in the next session is no copy."""
+    r = D.decode_record(_m(6, _m(1, _f(1, 1000) + _f(2, 30)) + _m(1, _f(1, 2000) + _f(2, 40))))
+    assert r["sessions"] == [{"start_ms": 1000, "duration_min": 30}, {"start_ms": 2000, "duration_min": 40}]
+    assert r["unknown"] == []
