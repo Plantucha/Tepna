@@ -561,6 +561,17 @@
     throw new Error('signal-orchestrate: no compute path for signalType "' + st + '"');
   }
 
+  /* Why `emitNodeExport` gave no export, for the reader: `{ reason, detail }`, or null when the node does not
+     say. The emitters keep their null, because OverDex reads it. Only OxyDex names its refusal today
+     (`OxyDex.computeRefusal`); a node that adds one gets its line here. */
+  function exportRefusal(frame, host) {
+    var refused = _refusal(frame);
+    if (refused) return { reason: refused.reason, detail: null };
+    if (frame.signalType !== 'spo2') return null;
+    var node = (host || _oxyWin || {}).OxyDex;
+    return node && typeof node.computeRefusal === 'function' ? node.computeRefusal(frame) : null;
+  }
+
   // ── COMPANION PAIRING (ECG-PPG-FOLLOWUPS-HANDOFF §2(b)) ──────────────────────
   // A multi-stream node (ECGDex `*_ECG.txt`, PpgDex `*_PPG.txt`) is captured by Polar Sensor
   // Logger as a PRIMARY waveform + device sidecars (ECG: _RR/_HR/_ACC; PPG: _ACC/_GYRO/_MAGN/_PPI),
@@ -862,6 +873,7 @@
     emitAccNodeExport: emitAccNodeExport,
     pairMotionFrames: pairMotionFrames,
     emitNodeExport: emitNodeExport,
+    exportRefusal: exportRefusal,
     nodeExportSummary: nodeExportSummary,
     companionKinds: companionKinds,
     streamKind: streamKind,
