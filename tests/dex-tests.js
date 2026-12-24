@@ -107995,7 +107995,7 @@
         if (dsp)
           T.ok(
             'S2 · the caller hands the mask to the morphology analyzer, and the blanking runs beside it',
-            /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap, \{ blankSpans: rec\.blankingSpans \}\)/.test(dsp),
+            /ECGMorph\.analyze\(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes\.spansGap, \{\s*blankSpans: rec\.blankingSpans,\s*sqiType: _sqiTypeMorph\s*\}\)/.test(dsp),
             '∅ F2 (Tern batch 186) added the runs as an eighth argument, and the gap mask is still the seventh'
           );
 
