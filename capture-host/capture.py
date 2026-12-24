@@ -11117,7 +11117,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
                 _retention_block_warned = True
                 log.warning(
                     "storage: retention is HELD on %d night(s) past the %d-night policy because "
-                    "they were never mirrored to %s — fix the backup volume or disable archiving; "
+                    "no copy on %s can be confirmed — fix the backup volume or disable archiving; "
                     "the disk will fill otherwise: %s",
                     len(held),
                     keep_nights,
@@ -11189,7 +11189,7 @@ async def storage_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None
             rep["seals_gb"] = diskguard.as_gb(await asyncio.to_thread(diskguard.tree_bytes, _outbox))
             rep["retention_held_reason"] = (
                 (
-                    f"{len(held)} night(s) past the {keep_nights}-night policy are unmirrored "
+                    f"{len(held)} night(s) past the {keep_nights}-night policy have no confirmed copy "
                     f"({archive_dest} absent or failing) — a night is never deleted while it exists on one disk"
                 )
                 if held
@@ -12405,14 +12405,28 @@ async def _archive_transfer(
     confirms the remote already matches. That is the same line VIGIL-HARDENING-II §1.3 had to draw for
     the local mirror: "we ran a copy" is not "a second copy exists", and only the latter may release a
     night to the retention gate. An unverified push leaves the night unmarked, so it is retried next
-    cycle and retention keeps holding it — the safe direction."""
+    cycle and retention keeps holding it — the safe direction.
+
+    ONE NIGHT THAT FAILS DOES NOT STOP THE OTHERS. Until 2026-12-24 a single unreadable file ended the round,
+    so each later night and both subtrees had one copy for as long as that file stayed. Only a failure of the
+    LINK ends the round. `status.archive.failed` names each night and subtree that did not go."""
     # NOT diskguard.active_nights. That set is the protect-list for DESTRUCTIVE work and counts ANY
     # file, so one periodic writer inside a finished night parked its whole offload without bound
     # (measured 2026-10-29). A push is not destructive, and `copy_blocked_nights` asks the narrower
     # question a copy needs: is a DEVICE still appending.
     blocked = await asyncio.to_thread(nightarchive.copy_blocked_nights, captures, settle)
-    for night in await asyncio.to_thread(nightarchive.pending_nights, captures, blocked):
+    where = storage_targets.target_name(target)
+    failed: dict[str, str] = {}
+    STATUS.setdefault("archive", {})["failed"] = failed
+    await asyncio.to_thread(nightarchive.adopt_old_markers, captures, where)
+    for night in await asyncio.to_thread(nightarchive.pending_nights, captures, blocked, target=where):
         src = os.path.join(captures, night)
+        try:
+            before = await asyncio.to_thread(nightarchive._signatures, src, nightarchive._MARKER)
+        except OSError as e:
+            failed[night] = nightarchive._why(e)
+            log.warning("archive: %s cannot be read (%s) — going on with the next night", night, failed[night])
+            continue
         res = await storage_targets.push_night(src, target)
         STATUS.setdefault("archive", {}).update(
             {
@@ -12423,15 +12437,30 @@ async def _archive_transfer(
                 "detail": res["detail"],
             }
         )
-        if res["ok"] and res["verified"]:
-            open(os.path.join(src, nightarchive._MARKER), "w").close()
-            STATUS["archive"]["last"] = night
-            log.info("archive: pushed %s → %s (%s)", night, target.get("host"), res["detail"])
-        else:
+        if not (res["ok"] and res["verified"]):
+            failed[night] = res["detail"]
             log.warning(
                 "archive: %s NOT confirmed on %s — %s (night stays held)", night, target.get("host"), res["detail"]
             )
-            return  # a failing link will fail for every night; stop rather than hammer it
+            if res.get("link_failure"):
+                return  # a failing link will fail for every night; stop rather than hammer it
+            continue
+        # The same question as `archive_night`: does the night still read as it did BEFORE the push? A file
+        # that is written after the check and before the marker is older than the marker, so nothing else sees it.
+        try:
+            held_still = await asyncio.to_thread(nightarchive._signatures, src, nightarchive._MARKER) == before
+            if held_still:
+                nightarchive.write_marker(src, where)
+        except OSError as e:
+            failed[night] = nightarchive._why(e)
+            log.warning("archive: %s went out, but its marker did not go down (%s)", night, failed[night])
+            continue
+        if not held_still:
+            STATUS["archive"].update({"verified": False, "detail": "the night changed during the push; it goes again"})
+            log.info("archive: %s changed during the push — it goes again at the next poll", night)
+            continue
+        STATUS["archive"]["last"] = night
+        log.info("archive: pushed %s → %s (%s)", night, target.get("host"), res["detail"])
     # THE SUBTREES, the same way the mount form mirrors them (`nightarchive.mirror_subtree`): until
     # 2026-09-20 `include_subtrees` was honoured only by the mount form, so a box archiving by rsync
     # had exactly ONE copy of `stored/` (the onboard-flash pulls — the backup that exists BECAUSE the
@@ -12450,8 +12479,10 @@ async def _archive_transfer(
             "detail": res["detail"],
         }
         if not res["ok"]:
+            failed[name] = res["detail"]
             log.warning("archive: subtree %s NOT pushed to %s — %s", name, target.get("host"), res["detail"])
-            return
+            if res.get("link_failure"):
+                return
     # THE SEALS, last. They sit beside `captures` and not under it, so no list above reaches them, and a
     # seal outlives its night: once retention prunes the night, the outbox held the one copy of the seal.
     # They are ciphertext, and the raw nights they seal are on this remote already. Only the seals and their
@@ -13094,8 +13125,19 @@ async def archive_poller(cfg: dict, root: str):
             # stay inline "because it only stats the LOCAL captures dir" — but `_grew_since_marker`
             # walks every archived night's files, and local is not the same as cheap on an SD card
             # under a concurrent copy (§L3). Off the loop as well.
-            for night in await asyncio.to_thread(nightarchive.pending_nights, captures, blocked):
-                n = await asyncio.to_thread(nightarchive.archive_night, captures, night, dest)
+            # A night that has its marker goes again when the mirror does not hold it (a new backup disk).
+            failed: dict[str, str] = {}
+            STATUS["archive"]["failed"] = failed
+            await asyncio.to_thread(nightarchive.adopt_old_markers, captures, nightarchive.mount_target(dest))
+            for night in await asyncio.to_thread(nightarchive.pending_nights, captures, blocked, dest=dest):
+                try:
+                    n = await asyncio.to_thread(nightarchive.archive_night, captures, night, dest)
+                except OSError as e:  # one bad file holds its own night back and no other one
+                    failed[night] = nightarchive._why(e)
+                    log.warning("archive: %s NOT mirrored to %s — %s", night, dest, failed[night])
+                    if not await asyncio.to_thread(os.path.isdir, dest):
+                        break  # the disk went away, so no other night can go
+                    continue
                 log.info("archive: mirrored %s (%d file(s)) → %s", night, n, dest)
                 STATUS.setdefault("archive", {}).update({"last": night, "dest": dest})
             # THE APPEND-FOREVER TREES (audit F2). `stored/` is the onboard device-flash pulls — the
@@ -13105,10 +13147,24 @@ async def archive_poller(cfg: dict, root: str):
             # this was deferred for does not exist. Same to_thread reasoning as the night loop above.
             # These are NEVER pruned — see mirror_subtree's warning before changing that.
             for name in subtrees:
-                n = await asyncio.to_thread(nightarchive.mirror_subtree, captures, name, dest)
+                if not await asyncio.to_thread(os.path.isdir, dest):
+                    break  # never make the tree on the disk below a mount that went away
+                try:
+                    n = await asyncio.to_thread(nightarchive.mirror_subtree, captures, name, dest)
+                except OSError as e:
+                    failed[name] = nightarchive._why(e)
+                    log.warning("archive: subtree %s NOT mirrored to %s — %s", name, dest, failed[name])
+                    continue
                 if n:
                     log.info("archive: mirrored %d new file(s) from %s/ → %s", n, name, dest)
                     STATUS.setdefault("archive", {}).setdefault("subtrees", {})[name] = n
+            lost = nightarchive.mtime_lost(dest)
+            if lost and STATUS["archive"].get("mirror_keeps_mtime") is not False:
+                log.warning(
+                    "archive: %s does not keep the mtime of a file — a copy counts when it is not older than its source",
+                    dest,
+                )
+            STATUS["archive"]["mirror_keeps_mtime"] = not lost
         except Exception as e:  # offload is best-effort — never take capture down
             log.warning("archive failed: %r", e)
 

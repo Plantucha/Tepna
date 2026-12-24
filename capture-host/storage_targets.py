@@ -574,9 +574,16 @@ async def _run(argv: list[str], timeout: float) -> tuple[int, str]:
         return 1, repr(e)
 
 
+def target_name(target: dict) -> str:
+    """Which remote a night went to, for its marker: the host, the port and the folder, and no account."""
+    port = f":{target['port']}" if target.get("port") else ""
+    return f"{target['protocol']}://{target.get('host', '')}{port}/{target.get('share', '').strip('/')}"
+
+
 async def push_night(src: str, target: dict, timeout: float = 1800.0, *, only: tuple[str, ...] = ()) -> dict:
     """Mirror one night directory to a transfer target. Returns
-    {ok, verified, detail} — `verified` is only true when a follow-up --dry-run finds NOTHING left to
+    {ok, verified, detail}, and `link_failure` on a failure: true when the LINK failed, so the next night
+    would fail too, and false when this one night did. `verified` is only true when a follow-up --dry-run finds NOTHING left to
     transfer, i.e. the remote genuinely matches. That distinction is the same one VIGIL-HARDENING-II §1.3
     had to make for the local mirror: "we ran a copy" is not "a second copy exists", and only the latter
     may release a night to the retention gate."""
@@ -589,7 +596,12 @@ async def push_night(src: str, target: dict, timeout: float = 1800.0, *, only: t
         }
     rc, out = await _run(rsync_argv(src, target, only=only), timeout)
     if rc != 0:
-        return {"ok": False, "verified": False, "detail": out.strip()[-800:] or f"rsync exit {rc}"}
+        return {
+            "ok": False,
+            "verified": False,
+            "detail": out.strip()[-800:] or f"rsync exit {rc}",
+            "link_failure": rc in _LINK_FAILURE_RCS,
+        }
     if not target.get("verify", True):
         return {"ok": True, "verified": False, "detail": "copied (verification disabled)"}
     rc2, out2 = await _run(rsync_argv(src, target, dry_run=True, only=only), min(timeout, 300.0))
@@ -611,6 +623,7 @@ async def push_night(src: str, target: dict, timeout: float = 1800.0, *, only: t
         "verified": False,
         "detail": f"copied, but re-check still lists {len(pending)} item(s) — not confirmed: "
         + "; ".join(ln.strip() for ln in pending[:3]),
+        "link_failure": rc2 in _LINK_FAILURE_RCS,
     }
 
 
