@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "f7d3ee0c4b77",
-      "oxydex-dsp.js": "e72a971aa6ca"
+      "oxydex-dsp.js": "d7940b5b073f"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1067,11 +1067,18 @@
       "old": "879c3388c295",
       "new": "460fea8fce6e",
       "reason": "A stamp span under half of the beat sum now gives a null span with the reason stamp-span-under-beat-sum, and the duration falls back to the beat sum. The paper-scale rerun of 2026-12-24 on the synthetic cohort holds 233 / 239."
+    },
+    {
+      "date": "2026-12-24",
+      "file": "oxydex-dsp.js",
+      "old": "e72a971aa6ca",
+      "new": "d7940b5b073f",
+      "reason": "A desaturation event needs a fall before it and a rise after it (DESAT-SIDES): the fall within 60 s before it, the rise within 60 s after it. An event whose sample before it is absent (the record start, or a gap) needs no fall, and an event of 150 s or more may rise at any later sample. ODI-1 and dip3Count opt out. The paper-scale rerun of 2026-12-24, on the tree with this file, holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-24T03:11:18.546Z",
+  "measuredAt": "2026-12-24T08:51:44.807Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "1987c55ba"
+    "commit": "c7e0e8dee"
   }
 }
