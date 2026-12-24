@@ -287,6 +287,119 @@ export function readHypnogram(buf, { recordingStartMs = null } = {}) {
   return { refused: null, labels, labelStartMs, startFrom, emptySlots: gaps, otherTexts: Object.fromEntries(other) };
 }
 
+/* ── the COVISLEEP hypnogram: a CSV file ────────────────────────────────────────────────────── */
+/* The real files are CSV, not EDF+ (the tuning run of 2026-12-24 refused 19 of 19, board #22704).
+   The layout comes from the 19 tuning files (#22713, #22725): one header, 4 fields, LF, one row each
+   30 s. `Time` is `YYYY-MM-DD HH:MM:SS` in 13 files and `HH:MM:SS` in 6. The words are the map below
+   and the empty cell. The stamped text: "The time of the first label comes from the start time that
+   the hypnogram file gives." The `Time` of a row is that time. Two readings, for the ruling of Tern:
+   R-date: a time with no date takes the date of the EDF start; a time before the EDF start time goes
+   to the next day; each step back of the clock is a midnight. R-first: an empty cell is no label, so
+   the grid starts at the first row with a word. A first label outside the recording refuses. */
+export const CSV_HEADER = ',Time,Epoch ID,Sleep Stage';
+export const CSV_STAGE = new Map([
+  ['Wake', 'W'],
+  ['N1', 'N1'],
+  ['N2', 'N2'],
+  ['N3', 'N3'],
+  ['REM', 'R']
+]);
+const DAY_MS = 86400000;
+const CSV_DT = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/;
+const CSV_T = /^(\d{2}):(\d{2}):(\d{2})$/;
+const todOk = (h, m, s) => h <= 23 && m <= 59 && s <= 59;
+
+export function readHypnogramCsv(buf, { recordingStartMs = null, recordingEndMs = null } = {}) {
+  let text;
+  try {
+    text = typeof buf === 'string' ? buf : new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    return { refused: 'the hypnogram is not UTF-8 text' };
+  }
+  const lines = text.split('\n');
+  if (lines.length && lines[lines.length - 1] === '') lines.pop();
+  if (lines[0] !== CSV_HEADER) return { refused: `the hypnogram header is ${JSON.stringify(String(lines[0] ?? '').slice(0, 60))}, not ${JSON.stringify(CSV_HEADER)}` };
+  if (lines.length < 2) return { refused: 'the hypnogram has no row' };
+  if (!(Number.isFinite(recordingStartMs) && Number.isFinite(recordingEndMs))) return { refused: 'the recording gives no start and end, so no time of the hypnogram can be held against it' };
+  const ms = [];
+  const labels0 = [];
+  const unknown = new Set();
+  let form = null;
+  let day = 0;
+  let prevTod = null;
+  for (let k = 1; k < lines.length; k++) {
+    const c = lines[k].split(',');
+    if (c.length !== 4) return { refused: `the hypnogram row ${k} has ${c.length} fields, not 4` };
+    let m = CSV_DT.exec(c[1]);
+    let f = 'date+time';
+    if (!m) {
+      m = CSV_T.exec(c[1]);
+      f = 'time';
+    }
+    if (!m) return { refused: `the hypnogram row ${k} has the time ${JSON.stringify(c[1].slice(0, 30))}, in no known form` };
+    if (form != null && f !== form) return { refused: `the hypnogram mixes the time forms ${form} and ${f}` };
+    form = f;
+    let t;
+    if (f === 'date+time') {
+      const [Y, Mo, D, h, mi, s] = m.slice(1).map(Number);
+      t = Date.UTC(Y, Mo - 1, D, h, mi, s);
+      const back = new Date(t);
+      if (!todOk(h, mi, s) || back.getUTCFullYear() !== Y || back.getUTCMonth() !== Mo - 1 || back.getUTCDate() !== D)
+        return { refused: `the hypnogram row ${k} has the time ${JSON.stringify(c[1])}, which does not exist` };
+    } else {
+      const [h, mi, s] = m.slice(1).map(Number);
+      if (!todOk(h, mi, s)) return { refused: `the hypnogram row ${k} has the time ${JSON.stringify(c[1])}, which does not exist` };
+      const tod = (h * 3600 + mi * 60 + s) * 1000;
+      const anchor = Math.floor(recordingStartMs / DAY_MS) * DAY_MS;
+      if (prevTod == null)
+        day = anchor + tod < recordingStartMs ? 1 : 0; // R-date
+      else if (tod < prevTod) day++; // a midnight
+      prevTod = tod;
+      t = anchor + day * DAY_MS + tod;
+    }
+    const w = c[3];
+    if (w !== '' && !CSV_STAGE.has(w)) unknown.add(w);
+    ms.push(t);
+    labels0.push(w === '' ? null : CSV_STAGE.get(w));
+  }
+  /* A word that the map does not hold refuses the file (Tern #22158 R1), never an empty slot. */
+  if (unknown.size)
+    return {
+      refused: `the hypnogram holds a stage word that the reader does not know: ${[...unknown]
+        .slice(0, 8)
+        .map((t) => JSON.stringify(t))
+        .join(', ')}`
+    };
+  for (let k = 1; k < ms.length; k++) {
+    const d = (ms[k] - ms[k - 1]) / 1000;
+    if (!(d > 0) || !onGrid(d)) return { refused: `the hypnogram row ${k + 1} is ${d} s after the row before it, not a step of the 30 s grid` };
+  }
+  const first = labels0.findIndex((l) => l != null); // R-first
+  if (first < 0) return { refused: 'the hypnogram has no stage word' };
+  const labelStartMs = ms[first];
+  if (labelStartMs < recordingStartMs || labelStartMs > recordingEndMs)
+    return { refused: `the first label is ${(labelStartMs - recordingStartMs) / 1000} s from the start of the recording, outside the recording` };
+  const n = Math.round((ms[ms.length - 1] - labelStartMs) / (LABEL_SEC * 1000)) + 1;
+  const labels = new Array(n).fill(null);
+  const set = new Array(n).fill(false);
+  for (let k = first; k < ms.length; k++) {
+    const i = Math.round((ms[k] - labelStartMs) / (LABEL_SEC * 1000));
+    set[i] = true;
+    labels[i] = labels0[k];
+  }
+  const holeSlots = set.filter((v) => !v).length;
+  return {
+    refused: null,
+    labels,
+    labelStartMs,
+    startFrom: form === 'time' ? 'the Time column of the hypnogram, with the date of the EDF start' : 'the Time column of the hypnogram',
+    emptySlots: labels.filter((l) => l == null).length,
+    holeSlots,
+    rowsBeforeFirstLabel: first,
+    otherTexts: {}
+  };
+}
+
 /* ── one COVISLEEP recording, ready for the tool ────────────────────────────────────────────── */
 export function readCovisleepRecording(name, psgBuf, hypBuf, opts = {}) {
   const id = basename(String(name));
@@ -296,7 +409,10 @@ export function readCovisleepRecording(name, psgBuf, hypBuf, opts = {}) {
   if (hypBuf == null) return { ...out, refused: 'the recording has no hypnogram file' };
   const psg = readCovisleepPsg(psgBuf, opts);
   if (psg.refused) return { ...out, refused: psg.refused };
-  const hyp = readHypnogram(hypBuf, { recordingStartMs: psg.rows.length ? psg.rows[0].tsMs : null });
+  const hyp = readHypnogramCsv(hypBuf, {
+    recordingStartMs: psg.rows.length ? psg.rows[0].tsMs : null,
+    recordingEndMs: psg.rows.length ? psg.rows[psg.rows.length - 1].tsMs : null
+  });
   if (hyp.refused) return { ...out, refused: hyp.refused };
   const span = labelSpan(hyp.labelStartMs, hyp.labels.length);
   if (span.refused) return { ...out, refused: span.refused };
@@ -322,6 +438,8 @@ export function readCovisleepRecording(name, psgBuf, hypBuf, opts = {}) {
       truncated: psg.truncated,
       startFrom: hyp.startFrom,
       emptySlots: hyp.emptySlots,
+      holeSlots: hyp.holeSlots,
+      rowsBeforeFirstLabel: hyp.rowsBeforeFirstLabel,
       otherTexts: hyp.otherTexts,
       rowsInFile: psg.rows.length,
       rowsInSpan: acc.length,
@@ -413,12 +531,25 @@ export function writeHypnogram(stages, { startDate = '24.12.26', startTime = '22
   const text = keepTal(0) + stages.map((s) => tal(s.on, s.dur, s.text)).join('');
   return writeEdf({ startDate, startTime, recDur: 0, records: 1, plus: 'C', signals: [{ label: 'EDF Annotations', spr: Math.ceil(text.length / 2) + 1, tals: [text] }] });
 }
-const TEXT = { W: 'Sleep stage W', N2: 'Sleep stage 2', N1: 'Sleep stage 1', R: 'Sleep stage R' };
-export const hypFrom = (labels, startTime) =>
-  writeHypnogram(
-    labels.map((l, i) => ({ on: i * LABEL_SEC, dur: LABEL_SEC, text: TEXT[l] })),
-    { startTime }
-  );
+/* A made-up COVISLEEP hypnogram in the real layout (#22725): the CSV header, a row each 30 s from
+   `startTime` (`HH.MM.SS`) on the date `date`, and the time with its date or without it. A null label
+   is an empty cell. `lead` empty cells come before the first label. */
+const WORD = { W: 'Wake', N1: 'N1', N2: 'N2', N3: 'N3', R: 'REM' };
+export function hypCsv(labels, { startTime = '22.30.00', date = '2026-12-24', dated = true, lead = 0, epochId = 1 } = {}) {
+  const [h, mi, s] = startTime.split('.').map(Number);
+  const [Y, Mo, D] = date.split('-').map(Number);
+  const t0 = Date.UTC(Y, Mo - 1, D, h, mi, s) - lead * LABEL_SEC * 1000;
+  const p2 = (v) => String(v).padStart(2, '0');
+  const all = [...new Array(lead).fill(null), ...labels];
+  const rows = all.map((l, i) => {
+    const d = new Date(t0 + i * LABEL_SEC * 1000);
+    const tod = `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}:${p2(d.getUTCSeconds())}`;
+    const time = dated ? `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())} ${tod}` : tod;
+    return `${i + 1},${time},${epochId + i},${l == null ? '' : WORD[l]}`;
+  });
+  return Buffer.from(`${[CSV_HEADER, ...rows].join('\n')}\n`, 'utf8');
+}
+export const hypFrom = (labels, startTime) => hypCsv(labels, { startTime });
 
 /* A made-up COVISLEEP EDF from the rows of `madeUpNight`, with a lead of `leadSec` before them.
    `ecgValues(i, fs)` gives the ECG sample i, counted from the end of the lead, in the unit `ecgDim`. */
@@ -662,6 +793,60 @@ export function selftest() {
     '…and the span holds rows for 2 of its 3 hours',
     r.facts.spanShareWithRows === 1 && Math.abs(shifted.facts.spanShareWithRows - 2 / 3) < 1e-9,
     `${r.facts.spanShareWithRows} ${shifted.facts.spanShareWithRows}`
+  );
+
+  // 7b · the CSV hypnogram of the real layout (#22704, #22725)
+  const S0 = Date.UTC(2026, 11, 24, 22, 30, 0);
+  const bounds = { recordingStartMs: S0, recordingEndMs: S0 + 3 * 3600000 };
+  const csv = (txt) => readHypnogramCsv(Buffer.from(txt, 'utf8'), bounds);
+  const H = `${CSV_HEADER}\n`;
+  const dated = csv(`${H}1,2026-12-24 22:30:00,181,Wake\n2,2026-12-24 22:30:30,182,N1\n3,2026-12-24 22:31:00,183,N2\n4,2026-12-24 22:31:30,184,N3\n5,2026-12-24 22:32:00,185,REM\n`);
+  ok('csv · the five words read as W N1 N2 N3 R, from the Time column', dated.refused === null && dated.labels.join(' ') === 'W N1 N2 N3 R' && dated.labelStartMs === S0, dated.refused);
+  ok('csv · the source of the start is the Time column of the hypnogram', dated.startFrom === 'the Time column of the hypnogram');
+  const night2 = csv(`${H}1,23:59:30,1,Wake\n2,00:00:00,2,N2\n3,00:00:30,3,N2\n`);
+  ok(
+    'csv · a time with no date takes the date of the EDF start and rolls at midnight (R-date)',
+    night2.refused === null && night2.labelStartMs === Date.UTC(2026, 11, 24, 23, 59, 30) && night2.labels.length === 3 && /date of the EDF start/.test(night2.startFrom),
+    night2.refused
+  );
+  const S1 = Date.UTC(2026, 11, 24, 23, 50, 0);
+  const afterMidnight = readHypnogramCsv(Buffer.from(`${H}1,00:10:00,1,Wake\n2,00:10:30,2,N2\n`, 'utf8'), { recordingStartMs: S1, recordingEndMs: S1 + 3 * 3600000 });
+  ok(
+    'csv · a recording from 23:50 with a time-only first label at 00:10 puts the label on the next day (R-date)',
+    afterMidnight.refused === null && afterMidnight.labelStartMs === Date.UTC(2026, 11, 25, 0, 10, 0),
+    afterMidnight.refused
+  );
+  const before = csv(`${H}1,22:00:00,1,Wake\n`);
+  ok('csv · a time before the EDF start time goes to the next day, outside the recording, and refuses', /outside the recording/.test(before.refused || ''), before.refused);
+  const late = csv(`${H}1,2026-12-25 03:30:30,1,Wake\n`);
+  ok('csv · a dated first label after the end of the recording refuses', /outside the recording/.test(late.refused || ''), late.refused);
+  const leadCsv = csv(`${H}1,2026-12-24 22:29:00,1,\n2,2026-12-24 22:29:30,2,\n3,2026-12-24 22:30:00,3,Wake\n4,2026-12-24 22:30:30,4,\n5,2026-12-24 22:31:00,5,N2\n`);
+  ok(
+    'csv · an empty cell is no label: the grid starts at the first word, and a later empty cell is an empty slot (R-first)',
+    leadCsv.refused === null && leadCsv.labelStartMs === S0 && JSON.stringify(leadCsv.labels) === '["W",null,"N2"]' && leadCsv.rowsBeforeFirstLabel === 2 && leadCsv.emptySlots === 1,
+    JSON.stringify(leadCsv)
+  );
+  const hole = csv(`${H}1,2026-12-24 22:30:00,1,Wake\n2,2026-12-24 22:33:00,7,N2\n`);
+  ok(
+    'csv · a step of 180 s leaves 5 slots with no row, each one empty (as S9)',
+    hole.refused === null && hole.labels.length === 7 && hole.holeSlots === 5 && hole.emptySlots === 5 && hole.labels[6] === 'N2',
+    JSON.stringify(hole)
+  );
+  const unknownWord = csv(`${H}1,2026-12-24 22:30:00,1,Wake\n2,2026-12-24 22:30:30,2,Sleep stage 2\n`);
+  ok('csv · a word that the map does not hold refuses, and names the word', /does not know: "Sleep stage 2"/.test(unknownWord.refused || ''), unknownWord.refused);
+  ok('csv · a header that is not the real header refuses', /header is/.test(csv('Time,Sleep Stage\n2026-12-24 22:30:00,Wake\n').refused || ''));
+  ok('csv · a mix of the two time forms refuses', /mixes the time forms/.test(csv(`${H}1,2026-12-24 22:30:00,1,Wake\n2,22:30:30,2,Wake\n`).refused || ''));
+  ok('csv · a row with 5 fields refuses', /5 fields/.test(csv(`${H}1,2026-12-24 22:30:00,1,Wake,x\n`).refused || ''));
+  ok('csv · a step of 45 s refuses', /not a step of the 30 s grid/.test(csv(`${H}1,2026-12-24 22:30:00,1,Wake\n2,2026-12-24 22:30:45,2,Wake\n`).refused || ''));
+  ok('csv · a step back refuses', /not a step of the 30 s grid/.test(csv(`${H}1,2026-12-24 22:30:30,1,Wake\n2,2026-12-24 22:30:00,2,Wake\n`).refused || ''));
+  ok('csv · a time that does not exist refuses', /does not exist/.test(csv(`${H}1,2026-02-30 22:30:00,1,Wake\n`).refused || ''));
+  ok('csv · a file with only empty cells refuses', /no stage word/.test(csv(`${H}1,2026-12-24 22:30:00,1,\n`).refused || ''));
+  ok('csv · an EDF hypnogram is not the COVISLEEP layout and refuses', /header is/.test(readHypnogramCsv(writeHypnogram([{ on: 0, dur: 30, text: 'Sleep stage W' }]), bounds).refused || ''));
+  const undated = readCovisleepRecording('S2_PSG.edf', psgFrom(night), hypCsv(labels, { startTime: '22.30.00', dated: false }));
+  ok(
+    'csv · a recording with a time-only hypnogram reads the same reference as the dated one',
+    undated.refused === null && JSON.stringify(undated.reference) === JSON.stringify(r.reference),
+    undated.refused
   );
 
   // 8 · DualSleep

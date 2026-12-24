@@ -571,12 +571,14 @@ export async function run(
     rows.push(row);
     keep(row);
   }
+  let readCount = 0;
   for (const p of pairs) {
     const id = basename(p.psg);
     let s;
     try {
       const rec = readCovisleepRecording(id, readFile(join(archive, p.psg)), readFile(join(archive, p.hyp)), { ecgLabel });
       rec.name = id;
+      if (!rec.refused) readCount++;
       const f = rec.facts || {};
       log(
         `  ${id} ← ${p.hyp}: ${rec.refused ? `refused: ${rec.refused}` : `clock ${f.clock}, start from ${f.startFrom}, empty slots ${f.emptySlots}, first row to first label ${f.firstRowToFirstLabelSec} s, span share with rows ${f.spanShareWithRows}`}`
@@ -600,6 +602,8 @@ export async function run(
     rows.push(s);
     keep(s);
   }
+  /* Tern #22714: a run that read no recording could not look, and it exits 2, never 0. */
+  log(`read ${readCount} of ${rows.length} recordings${readCount === 0 ? ': the run could not look (exit 2)' : ''}`);
   const { q1, q2 } = scorePart(rows);
   log(`question 1 (${part}): ${q1.result}${part === 'tune' ? ' — the tuning part enters no gate' : ''}`);
   log(`question 2 (${part}): ${q2.result}, ${q2.n} of ${q2.eligible} recordings`);
@@ -611,8 +615,11 @@ export async function run(
     writeFileSync(join(runDir, 'test.verdict.json'), `${JSON.stringify(verdict, null, 2)}\n`, { flag: 'wx' });
     log(JSON.stringify(verdict));
   }
-  return { stopped: null, part, mark: mark.file, rowsFile, rows, q1, q2, verdict, dualsleep: DUALSLEEP };
+  return { stopped: null, part, mark: mark.file, rowsFile, rows, readCount, q1, q2, verdict, dualsleep: DUALSLEEP };
 }
+
+/* A stop, or a run that read no recording, could not look: exit 2. Else 0. */
+export const exitCodeOf = (out) => (out.stopped || out.readCount === 0 ? 2 : 0);
 
 /* ── selftest: made-up files only ───────────────────────────────────────────────────────────── */
 /* A made-up ECG in µV: a beat of 1 mV each second or so, with a slow and a fast change of the rate. */
@@ -785,7 +792,7 @@ export async function selftest() {
     /* a made-up archive of 93 names: real files only for the parts that a leg opens */
     const arch = join(tmp, 'arch');
     mkdirSync(join(arch, 'edfs'), { recursive: true });
-    mkdirSync(join(arch, 'hyp'), { recursive: true });
+    mkdirSync(join(arch, 'cleaned_csv'), { recursive: true });
     const names = [];
     names.push(...covisleepNames(''));
     const split = splitCovisleep(names);
@@ -802,7 +809,7 @@ export async function selftest() {
     const real = (n) => n === tuneOne || n === testOne;
     for (const n of names) {
       writeFileSync(join(arch, 'edfs', n), real(n) ? psgBuf : '');
-      if (n !== split.tuning[1]) writeFileSync(join(arch, 'hyp', n.replace('_PSG.edf', '_hypnogram.edf')), real(n) ? hypBuf : '');
+      if (n !== split.tuning[1]) writeFileSync(join(arch, 'cleaned_csv', n.replace('_PSG.edf', '_Hypnogramme.csv')), real(n) ? hypBuf : '');
     }
     const preStatement = join(tmp, 'pre.md');
     writeFileSync(preStatement, 'a made-up pre-statement\n');
@@ -877,7 +884,7 @@ export async function selftest() {
     ok('order · the mark is on disk before the first hypnogram opens', opened.length > 0 && opened.every((o) => o.markThere), JSON.stringify(opened.slice(0, 2)));
     ok(
       'order · only files of the tuning part open',
-      opened.every((o) => split.tuning.some((n) => o.f === n || o.f === n.replace('_PSG.edf', '_hypnogram.edf')))
+      opened.every((o) => split.tuning.some((n) => o.f === n || o.f === n.replace('_PSG.edf', '_Hypnogramme.csv')))
     );
     ok(
       'pair · the tuning recording with no hypnogram is refused before any open, and counted',
@@ -888,11 +895,31 @@ export async function selftest() {
       'print · the hash of each file in HASHED is printed, and the mark holds them',
       HASHED.every((t) => lines.some((l) => l.includes(`sha256 ${t} ${actual[t]}`))) && JSON.parse(readFileSync(r3.mark, 'utf8')).hashes['ecgdex-dsp.js'] === actual['ecgdex-dsp.js']
     );
+    ok('exit · a run that read a recording exits 0', r3.readCount === 1 && exitCodeOf(r3) === 0 && lines.some((l) => l === 'read 1 of 19 recordings'), String(r3.readCount));
+    /* Tern #22714: the real run of 2026-12-24 read 0 of 19 and exited 0. Each hypnogram here is empty. */
+    const archNone = join(tmp, 'arch-none');
+    mkdirSync(join(archNone, 'edfs'), { recursive: true });
+    mkdirSync(join(archNone, 'cleaned_csv'), { recursive: true });
+    for (const n of names) {
+      writeFileSync(join(archNone, 'edfs', n), real(n) ? psgBuf : '');
+      writeFileSync(join(archNone, 'cleaned_csv', n.replace('_PSG.edf', '_Hypnogramme.csv')), '');
+    }
+    const runNone = join(tmp, 'run-none');
+    mkdirSync(runNone, { recursive: true });
+    writeFileSync(join(runNone, 'GO-tune'), `GO tune ${preSha} ${noteSha}\n`);
+    const noneLines = [];
+    const rNone = await run('tune', { ...base0, archive: archNone, runDir: runNone, log: (s) => noneLines.push(s), ecgCtx: ctx });
+    ok(
+      'exit · a run that read no recording could not look, and exits 2',
+      rNone.stopped === null && rNone.readCount === 0 && exitCodeOf(rNone) === 2 && noneLines.some((l) => /^read 0 of 19 recordings: the run could not look/.test(l)),
+      `${rNone.stopped} ${rNone.readCount}`
+    );
+    ok('exit · a stop exits 2', exitCodeOf({ stopped: 'GO' }) === 2);
     const rowLines = readFileSync(r3.rowsFile, 'utf8').trim().split('\n');
     ok('rows · each row of the tuning run is on disk', rowLines.length === 19 && rowLines.some((l) => JSON.parse(l).road?.epochs === 24), `${rowLines.length}`);
     ok(
       'DualSleep · NOT_RUN, with its reason, and no file of it opens',
-      r3.dualsleep.status === 'NOT_RUN' && lines.some((l) => /^DualSleep: NOT_RUN/.test(l)) && !opened.some((o) => /\.csv$/i.test(o.f))
+      r3.dualsleep.status === 'NOT_RUN' && lines.some((l) => /^DualSleep: NOT_RUN/.test(l)) && !opened.some((o) => /PSG_\d+\.csv$/i.test(o.f))
     );
     const one = r3.rows.find((r) => r.q1.id === tuneOne);
     ok(
@@ -1047,5 +1074,5 @@ if (isCliEntry(import.meta.url)) {
     ecgLabel: opt('--ecg-label'),
     preStatement: opt('--pre') || PRE_STATEMENT
   });
-  process.exit(out.stopped ? 2 : 0);
+  process.exit(exitCodeOf(out));
 }
