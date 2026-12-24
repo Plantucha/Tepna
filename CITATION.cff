@@ -22,8 +22,8 @@ authors:
     given-names: Michal
     orcid: https://orcid.org/0009-0008-3501-3596
     # roles: Concept, Architecture, Algorithms, Implementation, Validation, UI/UX
-version: 3.14.0
-date-released: "2026-12-23"
+version: 4.0.0
+date-released: "2026-12-24"
 license: Apache-2.0
 repository-code: "https://github.com/Plantucha/Tepna"
 url: "https://tepna.net"

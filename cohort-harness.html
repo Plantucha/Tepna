@@ -18438,6 +18438,9 @@ const OxyDex = window.OxyDex;
   }
 
   // Beat times (seconds): real wall-clock if present, else cumulative RR.
+  // A stamp span under this share of the beat sum measures no envelope (see `spanReason`).
+  const PD_SPAN_MIN_SHARE = 0.5;
+
   function beatTimes(a, tsEpoch) {
     const t = new Array(a.length);
     if (tsEpoch && tsEpoch.length === a.length && isFinite(tsEpoch[0])) {
@@ -19128,7 +19131,7 @@ const OxyDex = window.OxyDex;
        is resolved by LABELLING rather than by deletion: `durationBasis` states which of the two a given
        `durationMin` is, and `spanMin`/`recordedMin` publish them separately and unambiguously. */
     const times = beatTimes(a, f.tsMs);
-    const durSec = times[N - 1] || (N * mean(a)) / 1000;
+    let durSec = times[N - 1] || (N * mean(a)) / 1000;
     /* §∅ PU-2 — TWO DIFFERENT QUESTIONS, WHICH ONE TEST USED TO ANSWER FOR BOTH.
        `timedAxis` CLAIMS that the beats sit on a clock, and it tested the first stamp and the last.
        An absent stamp anywhere between them passed, so the claim outran the evidence.
@@ -19149,7 +19152,17 @@ const OxyDex = window.OxyDex;
     let rrSumSec = 0;
     for (let i = 0; i < N; i++) rrSumSec += a[i] / 1000;
     // ENVELOPE — wall span. Unknowable without timestamps, so null, never estimated from the beats.
-    const spanSec = _axisEnds ? (f.tsMs[N - 1] - f.tsMs[0]) / 1000 : null;
+    /* A stamp axis holds each beat, so its span is at least the sum of the beats, less a drift of
+       parts per million. A gap makes the span longer, never shorter. A span under half of the beat
+       sum thus measures no envelope: a column that holds one time and moves its last stamp by 1 ms
+       gave `durMin` 0 with a coverage of 100 % and no reason. That record now reads as the column
+       with one constant time does: the length is the beat sum, the envelope and the coverage are
+       null, and `spanReason` names the cause (residue
+       2026-12-23-a-stamp-column-that-moves-1-ms-gives-a-pulsedex-record-of-0-min). */
+    const _stampSpan = _axisEnds ? (f.tsMs[N - 1] - f.tsMs[0]) / 1000 : null;
+    const spanReason = _stampSpan != null && !(_stampSpan >= PD_SPAN_MIN_SHARE * rrSumSec) ? 'stamp-span-under-beat-sum' : null;
+    const spanSec = spanReason ? null : _stampSpan;
+    if (spanReason) durSec = rrSumSec;
     // COVERAGE — data over envelope. Needs BOTH, so it is null exactly when the envelope is.
     const coverage = spanSec != null && spanSec > 0 ? +Math.min(100, (rrSumSec / spanSec) * 100).toFixed(1) : null;
 
@@ -19415,7 +19428,8 @@ const OxyDex = window.OxyDex;
       // The two, named apart (FOLLOWUPS-II §1). `durationBasis` says which one `durMin` equals.
       spanMin: spanSec != null ? +(spanSec / 60).toFixed(1) : null,
       recordedMin: +(rrSumSec / 60).toFixed(1),
-      durationBasis: _axisEnds ? 'envelope' : 'beat-sum',
+      durationBasis: _axisEnds && !spanReason ? 'envelope' : 'beat-sum',
+      spanReason,
       coverage,
       /* PZ-1 (257 F1) — `coverage` and `recordedMin` sum the CLEAN intervals, so a corrected beat
          counts as measured time. The value stays; the basis and the corrected seconds travel beside
@@ -19780,6 +19794,7 @@ const OxyDex = window.OxyDex;
         spanMin: r.spanMin ?? null,
         recordedMin: r.recordedMin ?? null,
         durationBasis: r.durationBasis ?? null,
+        spanReason: r.spanReason ?? null,
         mode: r.mode,
         modeLabel: r.modeLabel,
         longRecording: r.longRec,

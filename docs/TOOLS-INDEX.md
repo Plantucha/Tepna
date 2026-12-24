@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**429 tools** · 428 with a purpose line · **1 without**
+**430 tools** · 429 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -182,6 +182,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`measurement-walk.mjs`](../tools/measurement-walk.mjs) | WALK A MEASUREMENT BACK TO ITS RAW INPUT — the roadmap §3 backward walk-through, as a check. |
 | [`memory-program.mjs`](../tools/memory-program.mjs) | Reads the shared fleet memory directory (READ-ONLY) and asks the Anthropic Batch API to classify each file, so that a bird can consolidate the directory from a reviewed proposal. |
 | [`memory-supersession.mjs`](../tools/memory-supersession.mjs) | WHICH MEMORY LESSON LEADS WITH A RULING THE FLEET HAS ALREADY REPLACED (residue `2026-10-28-a-replaced-owner-ruling-ranks-first-from-the-memory-corpus`). |
+| [`merge-base.mjs`](../tools/merge-base.mjs) | The commit a branch is judged against, for a gate that takes `--base <ref>`. |
 | [`module-carriers.mjs`](../tools/module-carriers.mjs) | A FILE NAMED FOR ONE NODE CAN BE READ BY A SURFACE THAT HAS NOTHING TO DO WITH THAT NODE. |
 | [`motion-rho-vs-minrho.mjs`](../tools/motion-rho-vs-minrho.mjs) | is the shipped correlation proxy in the right range, on the right nights? |
 | [`mutate-ledger-merge.mjs`](../tools/mutate-ledger-merge.mjs) | mutate-ledger-merge — a git merge driver for the mutation ledgers. |

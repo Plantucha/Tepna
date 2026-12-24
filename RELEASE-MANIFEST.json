@@ -2498,6 +2498,33 @@
         "FIXTURE-VERIFICATION-GATE-2026-07-14-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "4.0.0",
+      "date": "2026-12-24",
+      "bump": "major",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "8e2cd8e0a2f7",
+        "OxyDex": "0235831089cc",
+        "PulseDex": "9bebebb9df04",
+        "GlucoDex": "d9a2aa46177b",
+        "PpgDex": "fa2ed8a617b8",
+        "HRVDex": "65e9d924e00f",
+        "CPAPDex": "eb8ec686a44d",
+        "Integrator": "fc7df5bf98a2",
+        "MotionDex": "6e077cb10380",
+        "EEGDex": "471dea0b0636"
+      },
+      "briefs": [
+        "FIXTURE-VERIFICATION-GATE-2026-07-14-BRIEF.md",
+        "TRIO-OUT-OF-GIT-2026-11-28-BRIEF.md",
+        "PHYSIONET-SOFTWARE-ORACLES-2026-10-04-BRIEF.md",
+        "DEX-EVIDENCE-STUDIES-2026-12-17-BRIEF.md",
+        "VIGIL-OFFLOAD-AND-RETENTION-2026-07-20-BRIEF.md",
+        "FUSION-REPORTS-2026-10-11-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
