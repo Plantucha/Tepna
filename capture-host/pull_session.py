@@ -51,6 +51,19 @@ async def _wait(q: asyncio.Queue, op: int, timeout: float = 20.0):
             return p
 
 
+# The FILE_START reply opens with the file size as a little-endian u32. A reply shorter than that holds
+# no size, and slicing it would read the bytes it has as a SMALLER number: a 2-byte reply of a 392-byte
+# file reads as 92 B, passes the plausibility band, and the pull then commits 92 bytes as the session.
+START_SIZE_BYTES = 4
+
+
+def _start_reply_size(meta: bytes) -> int | None:
+    """The size a FILE_START reply declares, or None when the reply is too short to hold one."""
+    if len(meta) < START_SIZE_BYTES:
+        return None
+    return int.from_bytes(meta[:START_SIZE_BYTES], "little")
+
+
 async def pull(
     address,
     out_dir,
@@ -171,6 +184,28 @@ async def _pull_once(
 
         async def send(frame):
             await client.write_gatt_char(oxyii.OXYII_WRITE, frame, response=False)
+
+        async def refuse_short_start(ts, meta, which):
+            """A START reply with no size: a FAILED row whose reported size is null, because the ring
+            reported none, then the file is closed and the next session is asked. A `.part` stays."""
+            print(
+                f"  ⚠ {which} reply holds {len(meta)} byte(s), too short for the "
+                f"{START_SIZE_BYTES}-byte size; skipping this session.",
+                flush=True,
+            )
+            oxy_inventory.append_row(
+                ledger_path,
+                oxy_inventory.make_row(
+                    device_id,
+                    ts,
+                    oxy_inventory.FAILED,
+                    reason=f"{which} reply too short: {len(meta)} of {START_SIZE_BYTES} size bytes",
+                    reported_size=None,
+                    failure="short_start_reply",
+                ),
+            )
+            await send(oxyii.file_end_frame())
+            await asyncio.sleep(0.3)
 
         # Auth + setup (mirror the live flow; file ops appear to require the session be opened).
         await send(oxyii.auth_frame(serial))
@@ -319,7 +354,9 @@ async def _pull_once(
                         oxy_inventory.COMMITTED,
                         reason="verified but never committed — commit recorded on restart",
                         size=disk_listing.get(ident),
-                        reported_size=disk_listing.get(ident),
+                        # What the RING reported, from the row that verified it. The disk size is not
+                        # that number; a history with no reported size gives null.
+                        reported_size=(oxy_inventory.current(rows).get(ident) or {}).get("reported_size"),
                         path=path,
                     ),
                 )
@@ -346,7 +383,10 @@ async def _pull_once(
             # a resume and keeps the decision fed by a measurement rather than by the file on disk.
             await send(oxyii.file_start_frame(ts, 0))
             meta = await _wait(q, oxyii.OP_FILE_START)
-            size = int.from_bytes(meta[:4], "little")
+            size = _start_reply_size(meta)
+            if size is None:
+                await refuse_short_start(ts, meta, "START")
+                continue
             print(f"  size = {size} bytes  (meta {meta[:16].hex()})", flush=True)
             if not (0 < size < 50_000_000):
                 # NOT "try a different --ftype": that argument is this frame's OFFSET, so every
@@ -390,12 +430,17 @@ async def _pull_once(
                 # the wrong place — the "right size, silently corrupt" failure §5 names.
                 await send(oxyii.file_start_frame(ts, plan.offset))
                 try:
-                    await _wait(q, oxyii.OP_FILE_START)
+                    reply = await _wait(q, oxyii.OP_FILE_START)
                 except asyncio.TimeoutError:
                     print(f"  ⚠ resume START at {plan.offset} got no reply — re-serving from 0.", flush=True)
                     plan = oxy_transfer.Resume(oxy_transfer.RESTART, 0, "resume START unanswered")
                     await send(oxyii.file_start_frame(ts, 0))
-                    await _wait(q, oxyii.OP_FILE_START)
+                    reply = await _wait(q, oxyii.OP_FILE_START)
+                # The second START is a reply like the first: one with no size is not an answer, so the
+                # session is refused here too, and the `.part` is kept for the next pass.
+                if _start_reply_size(reply) is None:
+                    await refuse_short_start(ts, reply, "resume START")
+                    continue
             if plan.mode == oxy_transfer.RESUME and 0 < plan.offset < size:
                 with open(part, "rb") as fh:
                     data += fh.read(plan.offset)
