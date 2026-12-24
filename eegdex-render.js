@@ -471,7 +471,7 @@
       '</div><p class="chart-note">' +
       esc(
         'A hatched column is an epoch with no class, and its hover carries the reason. ' +
-          (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class, and a tie reads as unscored. ' : '') +
+          (per > 1 ? 'Each column merges ' + per + ' epochs and draws their most common class. A tie with an unscored epoch reads as unscored. A tie of two classes takes the earlier one. ' : '') +
           'Four classes: wake, light, deep and REM. `light` is the one non-deep NREM class this model names, and it is neither N1 nor N2. ' +
           'Each column’s hover carries the deep score beside the class: the model’s own posterior for the deep class in that epoch, so a light epoch that came near deep says so. It inherits the stager’s grade like every other number from this series, it is not a depth measurement, and no heart signal enters it.'
       ) +
@@ -611,7 +611,7 @@
        and `Duration` are measured registry entries (EGB-1 F1), so each number carries its disc. */
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
-    out += row('Duration', summary.durSec == null ? '—' : num(summary.durSec / 60, 0) + ' min', tailNote(q));
+    out += row('Duration', summary.durSec == null ? '—' : summary.durSec < 120 ? num(summary.durSec, 0) + ' s' : num(summary.durSec / 60, 0) + ' min', tailNote(q));
     out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');
     for (i = 0; i < REFUSAL_ORDER.length; i++) {
       k = REFUSAL_ORDER[i];
@@ -674,7 +674,21 @@
     'signal-absent': 'every sample in the epoch is absent',
     'partial-hole': 'a hole inside an otherwise present epoch',
     'flat-signal': 'the epoch never moves, so it carries no spectrum',
-    'no-spectrum': 'the transform returned no power'
+    'no-spectrum': 'the transform returned no power',
+    'rail-run': 'the signal sits at the recorder limit for part of the epoch',
+    'flat-run': 'the signal holds one value for part of the epoch',
+    'clock-seam': 'the clock stepped back inside the epoch',
+    'mains-dominated': 'the mains tone holds most of the power, so the lead reads as open',
+    'ambiguous-posterior': 'the stage model named no class clearly enough',
+    'under-half-measured': 'the epoch measured half of the model inputs or fewer',
+    'no-measured-signal': 'the night gave the stage model no measured input',
+    'no-stage-model': 'no stage model read this record',
+    'stage-net-refused': 'the stage model refused this record',
+    'stage-model-refused': 'the stage model file is of a kind that this page does not evaluate',
+    'sample-rate-unsupported': 'the stage model cannot read this sample rate',
+    'bad-posterior-floor': 'the posterior floor is not a number between 0 and 1',
+    'not-in-given-series': 'the given stage series names no stage here',
+    unscorable: 'the engine gave no stage and no cause'
   };
   var ABSENCE_COLOR = {
     'no-samples': '#6F8096',
@@ -683,7 +697,21 @@
     'signal-absent': '#FF6B7A',
     'partial-hole': '#F0A860',
     'flat-signal': '#FFD166',
-    'no-spectrum': '#58A6FF'
+    'no-spectrum': '#58A6FF',
+    'rail-run': '#E0527F',
+    'flat-run': '#C9B037',
+    'clock-seam': '#FF8C42',
+    'mains-dominated': '#B5E853',
+    'ambiguous-posterior': '#E58BE0',
+    'under-half-measured': '#4FA3A5',
+    'no-measured-signal': '#A65E4E',
+    'no-stage-model': '#7C93E8',
+    'stage-net-refused': '#D9A5B3',
+    'stage-model-refused': '#9C6ADE',
+    'sample-rate-unsupported': '#6BBF7B',
+    'bad-posterior-floor': '#C0C7D1',
+    'not-in-given-series': '#5C7A99',
+    unscorable: '#B08968'
   };
 
   /* Equal-width epoch groups. `cols <= n` makes every group hold at least one epoch, so no figure
@@ -714,6 +742,17 @@
   }
 
   /* One subpath per contiguous run of finite points, so the line LIFTS across a gap. */
+  /* A point with no drawable neighbour makes a subpath of one point, and a stroke draws nothing for it.
+     The caller draws these as dots, so a measured group between two absent ones stays visible. */
+  function lonePoints(pts) {
+    var ok = function (p) {
+      return !!p && p.y != null && isFinite(p.y);
+    };
+    return pts.filter(function (p, i) {
+      return ok(p) && !ok(pts[i - 1]) && !ok(pts[i + 1]);
+    });
+  }
+
   function pathOf(pts) {
     var d = '',
       open = false,
@@ -1001,6 +1040,7 @@
     var series = {},
       ymx = 0,
       refusedCols = 0,
+      dots = 0,
       drawn = 0;
     for (j = 0; j < BAND_ORDER.length; j++) {
       k = BAND_ORDER[j];
@@ -1044,6 +1084,9 @@
       if (!d) continue;
       drawn++;
       body += '<path d="' + d + '" fill="none" stroke="' + BAND_COLOR[k] + '" stroke-width="1.3" stroke-linejoin="round" opacity=".92"/>';
+      var alone = lonePoints(pp);
+      if (j === 0) dots = alone.length;
+      for (i = 0; i < alone.length; i++) body += '<circle cx="' + alone[i].x.toFixed(1) + '" cy="' + alone[i].y.toFixed(1) + '" r="1.6" fill="' + BAND_COLOR[k] + '"/>';
       /* THE SERIES CARRIES THE BADGE (owner 2026-08-16). Each legend entry is a registry abbr, so
          the grade on the line is the grade the registry gave that band. */
       legend += '<span class="eg-lg">' + evBadge(BAND_LABEL[k]) + '<span class="eg-dot" style="background:' + BAND_COLOR[k] + '"></span>' + esc(BAND_LABEL[k] + ' · ' + BAND_EDGE[k]) + '</span>';
@@ -1057,7 +1100,7 @@
         drawn +
           ' of ' +
           BAND_ORDER.length +
-          ' bands drew a line, over ' +
+          ' bands are drawn, over ' +
           bks.length +
           ' groups of ' +
           (n / bks.length).toFixed(1) +
@@ -1069,7 +1112,9 @@
           refusedCols +
           ' of ' +
           bks.length +
-          ' groups), because a segment drawn across it would claim a share this night never measured.'
+          ' groups), because a segment drawn across it would claim a share this night never measured. A group that stands alone between two such groups is a dot (' +
+          dots +
+          ' per band).'
       ) +
       '</p>'
     );
@@ -1562,6 +1607,14 @@
     ['egSqTableCard', 'egSqTable', 'Signal-quality table', 'the per-channel census of the raw samples']
   ];
 
+  /* The stored view keeps `truncated` and the two record counts. The live page names a truncated night in
+     its status line, so the review names it too. `null` means that the export did not say. */
+  function reviewLossNote(v) {
+    if (!v || v.truncated !== true) return '';
+    var lost = v.numRecords != null && v.recordsRead != null ? v.numRecords - v.recordsRead : null;
+    return ' · the stored night is truncated' + (lost > 0 ? ', ' + lost + ' of ' + v.numRecords + ' records absent' : '');
+  }
+
   function renderReview(review) {
     var st = $('egStatus'),
       v = review && review.ok ? review.view : null,
@@ -1633,7 +1686,8 @@
         (v.channel || 'channel label absent') +
         ' · ' +
         (v.nEpochs == null ? '—' : v.nEpochs) +
-        ' epochs';
+        ' epochs' +
+        reviewLossNote(v);
     }
   }
 
@@ -1690,6 +1744,8 @@
     powerSub: powerSub,
     ARCH_ROWS: ARCH_ROWS,
     ABSENCE_WHY: ABSENCE_WHY,
+    ABSENCE_COLOR: ABSENCE_COLOR,
+    reviewLossNote: reviewLossNote,
     SPEC_LEVELS: SPEC_LEVELS,
     SPEC_COLS: SPEC_COLS,
     MAX_COLS: MAX_COLS
