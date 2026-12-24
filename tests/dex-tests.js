@@ -159390,6 +159390,35 @@
          this says so instead of pointing at a replacement. Showing L/min would be a new surface. */
     });
 
+    /* ── the SpO₂ altitude shift has a floor of 0 (Tern #23910, Lark #23865) ──
+       `upSpo2Adj` is sliced out of `oxydex-profile.js` with `upElevState` and RUN over a stated `UP`.
+       A slice that fails reds; it does not skip, because an unread source reads like a clean one. */
+    group('OxyDex profile — a negative elevation does not raise the SpO₂ norm', 'oxydex-profile · profile · known-answer · extract-and-run', function (T) {
+      var P = String((env.sources || {})['oxydex-profile.js'] || '');
+      var a = P.indexOf('function upElevState() {'),
+        b = a < 0 ? -1 : P.indexOf('\n}', P.indexOf('function upSpo2Adj() {', a));
+      var make = null;
+      if (a >= 0 && b > a) {
+        try {
+          make = new Function('UP', P.slice(a, b + 2) + '\nreturn upSpo2Adj;');
+        } catch (_e) {
+          make = null;
+        }
+      }
+      T.ok('upElevState and upSpo2Adj slice out of oxydex-profile.js and compile', typeof make === 'function', 'slice ' + a + '..' + b);
+      if (typeof make !== 'function') return;
+      function adj(elev) {
+        return make({ elevation: elev })();
+      }
+      T.eq('−400 m gives 0, not −1', adj(-400), 0);
+      T.eq('−1500 m gives 0', adj(-1500), 0);
+      T.eq('0 m gives 0', adj(0), 0);
+      T.eq('1000 m gives 2 (round(1.8))', adj(1000), 2);
+      T.eq('5000 m stays at the cap of 7', adj(5000), 7);
+      T.eq('an unmeasured elevation (null) gives 0', adj(null), 0);
+      T.eq('an unmeasured elevation (NaN) gives 0', adj(NaN), 0);
+    });
+
     /* ════ the two qrs worker gates must read the table PRODUCTION loads ════════════════════════
      Residue 2026-11-08-the-qrs-worker-gates-pass-with-ppgdex-dropped-from-scripts. Groups 21h and 21i
      below reconstruct the worker realm the WORKER-REALM-GATES §2 way: `new Function(workerSrc)` with
