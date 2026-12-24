@@ -52,7 +52,9 @@ class _FakeFs:
     async def get(self, path, timeout=0):
         self.fetched.append(path)
         if path in self.hangs:
-            await asyncio.sleep(3600)
+            # FINITE, and far past the bound of the test: a mirror with no bound then returns the file and the
+            # test fails. An endless sleep would leave that mutant undecided.
+            await asyncio.sleep(1.0)
         if path in self.errors:
             raise RuntimeError("PS-FTP error 106")
         return self.blobs[path]
@@ -116,7 +118,7 @@ def test_a_local_file_of_the_wrong_size_is_refetched(monkeypatch, tmp_path):
 
 def test_a_hanging_path_is_bounded_and_the_rest_still_arrive(monkeypatch, tmp_path):
     """Some paths never answer. One of them must not consume the window."""
-    monkeypatch.setattr(pm, "FILE_TIMEOUT", 0.05)
+    monkeypatch.setattr(pm, "FILE_TIMEOUT", 0.05 - 10)  # the outer bound is this value plus 10 s
     fs = _FakeFs(TREE, BLOBS, hangs={"/DEVICE.BPB"})
     _patch(monkeypatch, fs)
     res = _run(pm.mirror("AA:BB", str(tmp_path), redact=False))
