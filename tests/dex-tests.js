@@ -90141,6 +90141,45 @@
       }
     });
 
+    group('CPAPDex co-import — the CVHR index shows the hours it rests on', 'cpapdex-coimport · autonomicCorroboration · cpapdex-render', function (T) {
+      var CN = env.CpapCoimport,
+        CR2 = env.CpapRender || (typeof window !== 'undefined' ? window.CpapRender : null);
+      if (!CN || typeof CN.autonomicCorroboration !== 'function') {
+        T.skip('CpapCoimport reachable', 'cpapdex-coimport.js not co-loaded into env');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 0),
+        night = { t0Ms: T0, therapyHours: 8, metrics: { residualAHI: 10 }, sessions: [{ t0Ms: T0, events: [{ type: 'OA', tMs: T0 + 1800000 }] }] };
+      function withApnea(apnea) {
+        CN.reset();
+        CN.ingest({ schema: { node: 'ECGDex' }, recording: { startEpochMs: T0, durationMin: 480 }, hrv: { time: { rmssd: 42 } }, apnea: apnea, ganglior_events: [] }, 'ecg.json');
+        var aut = CN.autonomicCorroboration(night);
+        var card = CR2 && typeof CR2.crossNodeCard === 'function' ? CR2.crossNodeCard(night) : null;
+        CN.reset();
+        return { aut: aut, card: card };
+      }
+      var part = withApnea({ cvhrIndex: 12, cvhrEvents: 26, cvhrHours: 2.17 }),
+        short = withApnea({ cvhrIndex: 12, cvhrEvents: 6, cvhrHours: 0.54 }),
+        both = withApnea({ cvhrIndex: 12, cvhrEvents: 26, cvhrEventsOnCorrected: 20, cvhrHours: 2.17 }),
+        plain = withApnea({ cvhrIndex: 12, cvhrEvents: 96 }),
+        refused = withApnea({ cvhrIndex: null, reportable: false, suppressedReason: 'ambulatory', cvhrHours: 2.17 });
+      T.eq('the hours reach the corroboration record', part.aut && part.aut.cvhrHours, 2.17);
+      T.ok('an export with no hours adds no key', !!plain.aut && !('cvhrHours' in plain.aut));
+      T.ok('a refused index carries no hours', !!refused.aut && refused.aut.cvhrIndex === null && !('cvhrHours' in refused.aut));
+      ['2.17', '<img src=x>', 0, -1, NaN, Infinity, null].forEach(function (bad) {
+        var r = withApnea({ cvhrIndex: 12, cvhrEvents: 96, cvhrHours: bad });
+        T.ok('hours of ' + String(bad) + ' are absent', !!r.aut && !('cvhrHours' in r.aut) && (r.card === null || !/h in use|<img/.test(r.card)));
+      });
+      if (part.card === null) T.skip('the cross-node card renders', 'CpapRender not reachable');
+      else {
+        T.ok('the tile prints the hours beside the index', /not an apnea count · over 2\.2 h in use</.test(part.card), part.card);
+        T.ok('…with two decimals under one hour', /over 0\.54 h in use/.test(short.card), short.card);
+        T.ok('…and before the corrected-beat mark', /over 2\.2 h in use · 20 of 26 events mainly on corrected beats/.test(both.card), both.card);
+        T.ok('…and prints none when the export states none', /not an apnea count</.test(plain.card) && !/h in use/.test(plain.card), plain.card);
+        T.ok('…and none beside a refused index', /withheld: ambulatory/.test(refused.card) && !/h in use/.test(refused.card), refused.card);
+      }
+    });
+
     group('CPAPDex co-import CC-1/F3 — three SA2 oximetry refusals are three sentences', 'cpapdex-coimport · borrowedOximetry · cpapdex-render', function (T) {
       var CN = env.CpapCoimport,
         /* The browser lane does not put CpapRender in `env` (it renders inside iframe rigs), but

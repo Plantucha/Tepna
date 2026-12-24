@@ -1539,6 +1539,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
         '</div><div class="m-label">CVHR Index <span class="xn-tag">ECG</span></div><div class="m-sub">' +
         (aut.cvhrIndex != null
           ? 'cyclic-variation, not an apnea count' +
+            (aut.cvhrHours != null ? ' · over ' + fnum(aut.cvhrHours, aut.cvhrHours < 1 ? 2 : 1) + ' h in use' : '') +
             (aut.cvhrEventsOnCorrected > 0 ? ' · ' + aut.cvhrEventsOnCorrected + (aut.cvhrEvents != null ? ' of ' + aut.cvhrEvents : '') + ' events mainly on corrected beats' : '')
           : aut.cvhrReason
             ? esc('withheld: ' + aut.cvhrReason)

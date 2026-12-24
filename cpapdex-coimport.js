@@ -139,6 +139,11 @@
     return typeof v === 'number' && isFinite(v) && v >= 0 ? v : null;
   }
 
+  /* The hours that an index rests on, or null. An index over 0 h does not exist, so 0 is no basis. */
+  function _fileHours(v) {
+    return typeof v === 'number' && isFinite(v) && v > 0 ? v : null;
+  }
+
   /* ECGDex export = single node-export object, in either the 2.0 or the 2.1 shape. */
   function normalizeEcg(json) {
     if (!json || Array.isArray(json)) return [];
@@ -214,6 +219,9 @@
         /* How many of those events rest mainly on corrected beats. The key exists only when the export
            states a count, so an absent mark never reads as 0. */
         ...(_fileCount(ap.cvhrEventsOnCorrected) !== null ? { cvhrEventsOnCorrected: ap.cvhrEventsOnCorrected } : {}),
+        /* The hours in use behind the index: its denominator, and not the length of the night. The key
+           exists only when the export states it and the index is there. */
+        ...(ap.cvhrIndex != null && _fileHours(ap.cvhrHours) !== null ? { cvhrHours: ap.cvhrHours } : {}),
         surgeScreenRan: surgeScreenRan,
         surgeScreenReason: surgeScreenReason,
         /* estAHI / estAHIband / riskCategory are pinned null: ECGDex's `estimatedAHI` + `riskCategory`
@@ -485,6 +493,7 @@
       cvhrIndex: ecg.cvhrIndex,
       cvhrEvents: ecg.cvhrEvents,
       ...(ecg.cvhrEventsOnCorrected != null ? { cvhrEventsOnCorrected: ecg.cvhrEventsOnCorrected } : {}),
+      ...(ecg.cvhrHours != null ? { cvhrHours: ecg.cvhrHours } : {}),
       cvhrReason: ecg.cvhrReason != null ? ecg.cvhrReason : null,
       estAHI: ecg.estAHI,
       estAHIband: ecg.estAHIband,
