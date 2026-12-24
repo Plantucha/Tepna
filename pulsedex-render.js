@@ -122,7 +122,7 @@ function seamContextNote(r) {
         'The fragmentation indices, the two PRSA capacities, the triangular index, AMo50 and MxDMn read the whole series, so they refuse with it. ' +
           (r.repSurvives
             ? 'DFA α1 and SampEn stay, and so does the Baevsky SI: they read the representative 5-min window, which the window pass published.' +
-              (r.hrvReason === 'ectopic-run' ? '' : ' SDANN, the SDNN index and the breathing rate read every window, so they refuse.')
+              (r.hrvReason === 'ectopic-run' ? '' : ' SDANN, the SDNN index, the breathing rate and the periodic-breathing index read every window, so they refuse.')
             : 'DFA α1 and SampEn refuse too, and so does the Baevsky SI, because no 5-min window was adopted and the representative window IS the whole record.')
       );
   }
