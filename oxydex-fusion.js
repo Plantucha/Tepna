@@ -199,12 +199,12 @@ function oxyHeroBenchCard(n, ecg) {
     headVal = od4.rate;
     headUnit = '/hr';
     headLbl = 'ODI-4';
-    sev = od4.rate < 5 ? 'proj-good' : od4.rate < 15 ? 'proj-warn' : 'proj-bad';
+    sev = _oxyOdiInk(n, 'proj-good', 'proj-warn', 'proj-bad');
   } else {
     headVal = od3.rate;
     headUnit = '/hr';
     headLbl = 'ODI-3';
-    sev = od3.rate < 5 ? 'proj-good' : od3.rate < 15 ? 'proj-warn' : 'proj-bad';
+    sev = ''; // no published ODI-3 band exists (see renderSmartSummary), so it carries no colour
   }
   var vc = sev === 'proj-good' ? 'var(--green)' : sev === 'proj-warn' ? 'var(--amber)' : sev === 'proj-bad' ? 'var(--red)' : 'var(--text)';
   var _ev = function (l) {
@@ -950,7 +950,7 @@ function buildFullMetricsTable(n) {
     r('ODI-4', _oxyFmt(_oxyHeadOdi(n), 1), '/h', '<5', _oxyOdiInk(n, 'ok', 'warn', 'bad'), n.odi4.count == null ? 'events ≥4% drop: not counted' : n.odi4.count + ' events ≥4% drop');
   }
   if (n.odi3) {
-    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '<5', _oxySev(5, 15, n.odi3.rate, true), n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop');
+    r('ODI-3', _oxyFmt(n.odi3.rate, 1), '/h', '—', '', n.odi3.count == null ? 'events ≥3% drop: not counted' : n.odi3.count + ' events ≥3% drop');
   }
   if (n.hb) {
     /* A NOTE IS NOT A THRESHOLD (residue 2026-11-11). `n.hb` is the area under SpO₂ 94 %, which is

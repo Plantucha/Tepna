@@ -2839,9 +2839,7 @@ function nightRowInner(n) {
       nrChip(
         'ODI-3',
         nzv(n.odi3.rate, '/h'),
-        sev(n.odi3.rate, function (v) {
-          return v < 5 ? 'g' : v < 15 ? 'w' : 'r';
-        })
+        '' // ungraded, see renderSmartSummary
       )
     );
   /* §∅ — `null < 30` is TRUE, so an NSI nobody could compute would have rendered GREEN. */

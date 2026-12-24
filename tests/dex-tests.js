@@ -111372,7 +111372,7 @@
         var at = R.indexOf('\nfunction ' + name + '(');
         return at < 0 ? '' : R.slice(at, R.indexOf('\n}', at) + 2);
       };
-      var names = ['_oxyHeadOdi', '_oxyOdiBand', '_oxyOdiInk', 'nzv'];
+      var names = ['_oxyHeadOdi', '_oxyOdiBand', '_oxyOdiInk', 'nzv', 'sev'];
       T.ok(
         'NON-VACUITY · each function sliced',
         names.every(slice),
@@ -111428,8 +111428,59 @@
         var got = tile(tiles[1][0], { odi4: { rate: +r } });
         T.ok('the number in tile 2 has the ink of its tile at ' + r, !!got && got[1].indexOf('cv-' + want[r]) > 0, got && got[1]);
       });
+      /* ODI-3 has no published band, so each place shows it with no colour. */
+      [4, 10, 40].forEach(function (r) {
+        var night = { odi3: { rate: r, count: 3 } };
+        var row = tile(/\br\(\s*'ODI-3'/, night, FU),
+          chip = tile(/\bnrChip\(\s*'ODI-3'/, night);
+        T.ok('ODI-3 of ' + r + ' has no colour in the full table and no normal range', !!row && row[4] === '' && row[3] === '—', JSON.stringify(row));
+        T.ok('ODI-3 of ' + r + ' has no colour in the night row', !!chip && !chip[2], JSON.stringify(chip));
+      });
+      /* The headline of the apnea card, run as a whole. */
+      var cardAt = FU.indexOf('\nfunction oxyHeroBenchCard(');
+      var card = function (night) {
+        return new Function(
+          'n',
+          '_ev',
+          'evBadge',
+          'escHTML',
+          'MetricRegistry',
+          names.map(slice).join('\n') + fmt + FU.slice(cardAt, FU.indexOf('\n}', cardAt) + 2) + '\nreturn oxyHeroBenchCard(n, null);'
+        )(
+          night,
+          function () {
+            return '';
+          },
+          function () {
+            return '';
+          },
+          String,
+          null
+        );
+      };
+      var inkOf = function (night) {
+        var m = /proj-(good|warn|bad)/.exec(card(night));
+        return m ? m[1] : null;
+      };
+      Object.keys(want).forEach(function (r) {
+        T.eq('the card headline · an ODI-4 of ' + r + ' reads ' + want[r], inkOf({ odi4: { rate: +r } }), want[r]);
+      });
+      T.eq(
+        'the card headline · an ODI-3 of 4, 10 or 40 has no colour',
+        [4, 10, 40]
+          .map(function (r) {
+            return String(inkOf({ odi3: { rate: r } }));
+          })
+          .join(),
+        'null,null,null'
+      );
+      T.ok('…and the card does show that ODI-3', /ODI-3/.test(card({ odi3: { rate: 40 } })) && /40/.test(card({ odi3: { rate: 40 } })));
       /* The next copy: no code line grades `odi4.rate` with limits of its own. */
-      T.eq('no surface has its own ODI-4 limits', ((R + FU).match(/(sev|cv|_oxySev)\([^()\n]*\.odi4\.rate/g) || []).length, 0);
+      T.eq(
+        'no surface has its own ODI-4 or ODI-3 limits',
+        ((R + FU).match(/\bod(?:i?[34])\.rate\s*[<>]=?\s*\d|\bsev\(\w+\.odi[34]\.rate|\bcv\(\w+\.odi[34]\.rate,\s*\d|_oxySev\([^()\n]*\.odi[34]\.rate/g) || []).length,
+        0
+      );
     });
     group('∅ ECGDex detectCVHR — the beat floor returns a reason with its null index (255 I2)', 'ecgdex-dsp · absence · cvhr · reason · EZ-1', function (T) {
       var D = env.ECGDSP || env.EcgDsp;
