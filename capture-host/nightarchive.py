@@ -45,6 +45,30 @@ _MARKER = ".archived"
 _INELIGIBLE_SUBTREES = frozenset({"incoming"})
 
 
+def subtree_names(raw: object) -> tuple[list[str], list[str]]:
+    """`archive.include_subtrees` as (names to copy, entries refused). The one place that cleans the spelling.
+
+    The refusal of `incoming/` compared the name as the config wrote it, and rsync copies `incoming/` and
+    `./incoming` the same as `incoming`. So the name is reduced to its plain form first, and each later
+    reader compares that form. An entry that is not a folder BELOW `captures/` is refused as well: `.` is the
+    whole tree with `incoming/` in it, and `..` or `/x` is not a capture. A night has its own path, which
+    waits until the night is settled. An absent value (`null`) means no tree, and that is no fault."""
+    if raw is None:
+        return [], []
+    if not isinstance(raw, list):
+        return [], [repr(raw)]
+    names: list[str] = []
+    refused: list[str] = []
+    for entry in raw:
+        name = os.path.normpath(entry) if isinstance(entry, str) else "."
+        top = name.split("/", 1)[0]
+        if top in ("", ".", "..") or top in _INELIGIBLE_SUBTREES or diskguard._NIGHT_RE.match(top):
+            refused.append(repr(entry))
+        elif name not in names:
+            names.append(name)
+    return names, refused
+
+
 # The second name of a file while its copy runs. The good copy keeps its own name until the new one is whole.
 _PART = ".tepna-part"
 # rsync and FAT both round, so two mtimes this close are the same one.

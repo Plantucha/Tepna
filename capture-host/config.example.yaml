@@ -311,8 +311,8 @@ archive:
   #   cpap/    199 nights of harvested ResMed EDFs. Measured 534 MB, and the SD card in the machine is
   #            a de-facto second copy, so this one is the weaker case — drop it if space is tight.
   # For scale: ONE night is ~942 MB, so both together are ~0.4 % of a single night.
-  # `incoming/` (partial in-flight downloads) is refused in code and cannot be added here — a mirrored
-  # partial looks like data. Mirrored trees are still NEVER pruned; see nightarchive.mirror_subtree.
+  # `incoming/` (partial in-flight downloads) is refused in code and cannot be added here, in any spelling — a mirrored
+  # partial looks like data. The log names each entry that is refused. Mirrored trees are still NEVER pruned; see nightarchive.mirror_subtree.
   include_subtrees: [stored, cpap]
   # Copy the sealed nights (seal.outbox) to `<share>/outbox/` as well. Read on an rsync target, on a box that
   # seals. Only the seals and their records go: the patient card in the same folder holds the key, so it stays.

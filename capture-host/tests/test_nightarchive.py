@@ -3,6 +3,7 @@
 import os
 
 import nightarchive
+import pytest
 
 
 def _night(cap, name, files):
@@ -1151,3 +1152,41 @@ def test_a_custom_marker_is_excluded_from_the_copy_and_from_the_clean_pass_check
     assert not os.path.exists(os.path.join(dest, "2026-07-17", "custom.done"))
     with open(os.path.join(cap, "2026-07-17", "custom.done")) as fh:
         assert fh.read() == f"mount:{dest}", "the clean pass re-marks"
+
+
+def test_subtree_names_reduces_each_spelling_to_one_plain_name():
+    names, refused = nightarchive.subtree_names(["stored/", "./cpap", "stored", "cpap//2026", "incoming2"])
+    assert names == ["stored", "cpap", "cpap/2026", "incoming2"]
+    assert refused == []
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "incoming",
+        "incoming/",
+        "./incoming",
+        "incoming/part",
+        "stored/../incoming",
+        "",
+        ".",
+        "./",
+        "..",
+        "../outbox",
+        "/etc",
+        "//etc",
+        "2026-07-01/",
+        "./2026-07-01",
+        7,
+        None,
+    ],
+)
+def test_subtree_names_refuses_an_entry_that_is_no_tree_of_its_own_and_keeps_the_rest(entry):
+    """`.` is all of `captures/`, with `incoming/` in it. `/etc` and `..` are not captures at all."""
+    assert nightarchive.subtree_names([entry, "stored"]) == (["stored"], [repr(entry)])
+
+
+def test_subtree_names_of_a_value_that_is_no_list():
+    assert nightarchive.subtree_names(None) == ([], [])
+    assert nightarchive.subtree_names([]) == ([], [])
+    assert nightarchive.subtree_names("stored") == ([], ["'stored'"]), "a lone name is a config fault, so it is named"

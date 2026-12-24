@@ -826,6 +826,20 @@ def test_retention_is_held_on_unmirrored_nights_and_says_so_once(tmp_path, monke
     assert capture.diskguard.list_nights(str(cap)) == ["2026-07-01", "2026-07-02", "2026-07-03"]
 
 
+def test_the_storage_report_counts_a_tree_named_with_a_slash_as_copied(tmp_path, monkeypatch):
+    """The report compares folder names, so `stored/` in the config read as a tree with no copy."""
+    for tree in ("stored", "cpap"):
+        (tmp_path / "captures" / tree).mkdir(parents=True)
+        (tmp_path / "captures" / tree / "a.dat").write_bytes(b"x")
+    _stop_after(monkeypatch, 1)
+    cfg = {
+        "storage": {"keep_nights": 0, "poll_sec": 1},
+        "archive": {"enabled": True, "dest": str(tmp_path / "mirror"), "include_subtrees": ["./stored/"]},
+    }
+    _run(capture.storage_poller(cfg, str(tmp_path)))
+    assert [g["name"] for g in capture.STATUS["storage"]["uncovered"]] == ["cpap"]
+
+
 def test_the_disk_recovering_is_logged_once(tmp_path, monkeypatch, caplog):
     """The other edge. Without it the journal carries a "disk low" alert and never says it cleared, so
     an operator reading back has no way to know whether the box is still in trouble."""
