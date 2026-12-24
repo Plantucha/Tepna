@@ -38897,6 +38897,28 @@
         });
       }
       T.ok('and the window reads 15 breaths a minute', near(ecgRate([fromEcg], T0 + 120 * SEC).rate, 15, 0.3), JSON.stringify(ecgRate([fromEcg], T0 + 120 * SEC)));
+      /* A HOLE IN THE ROWS COVERS NOTHING (Tern #22613). The rows from 100 s to 130 s are gone, with no RUNS file. The
+         first beat after the hole has the hole as its interval, and that interval counted 31 s of cover. */
+      var ecgHoled = R.ecgBeats(
+        ecgText
+          .split('\n')
+          .filter(function (ln) {
+            var m = /^\d{4}-[^;]+;(\d+);/.exec(ln),
+              ms = m ? Number(m[1]) / 1e6 : -1;
+            return !(ms >= 100 * SEC && ms < 130 * SEC);
+          })
+          .join('\n')
+      );
+      var afterHole = ecgHoled.t.findIndex(function (t) {
+        return t >= T0 + 129 * SEC;
+      });
+      T.ok(
+        'the beat after a hole of 30 s covers nothing',
+        afterHole > 0 && ecgHoled.nn[afterHole] > 20000 && ecgHoled.gone[afterHole] === true,
+        JSON.stringify([afterHole, ecgHoled.nn[afterHole], ecgHoled.gone[afterHole]])
+      );
+      T.eq('…so a window that the hole half empties is off', ecgRate([ecgHoled], T0 + 90 * SEC).on, false);
+      T.ok('CONTROL · a window after the hole still reads 15 breaths a minute', near(ecgRate([ecgHoled], T0 + 180 * SEC).rate, 15, 0.3), JSON.stringify(ecgRate([ecgHoled], T0 + 180 * SEC)));
       var foot = [0];
       while (foot[foot.length - 1] < 301000) foot.push(foot[foot.length - 1] + 1000 + 50 * Math.sin((2 * Math.PI * foot[foot.length - 1]) / 4000));
       // `noise` is the noise of the sensor. Without it the trace is flat between two pulses, as a sensor that holds a value
