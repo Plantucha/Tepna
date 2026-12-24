@@ -489,7 +489,8 @@ def withdraw(
         if os.path.exists(record_path):
             with open(record_path, "rb") as fh:
                 kept = [ln.rstrip(b"\r\n") + b"\n" for ln in fh if ln.strip()]
-        kept.append(json.dumps(entry).encode("utf-8") + b"\n")
+        # `json.dumps` writes ASCII only, so the default codec of `encode` gives the same bytes.
+        kept.append(json.dumps(entry).encode() + b"\n")
         with open(tmp, "wb") as fh:
             fh.writelines(kept[-keep:])
         os.replace(tmp, record_path)

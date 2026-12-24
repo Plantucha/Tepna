@@ -762,3 +762,14 @@ def test_an_absent_temporary_file_is_removed_quietly(tmp_path):
     there.write_bytes(b"x")
     verdict._remove_quietly(str(there))
     assert not there.exists()
+
+
+def test_an_earlier_line_keeps_the_spaces_and_the_tab_before_its_newline(tmp_path):
+    """Only the line end is replaced. The function judges no earlier line, so each other byte of
+    the line stays, a space or a tab at its end included."""
+    path = _published(tmp_path, _ok(status="FAIL", reason="r"))
+    Path(_rec(tmp_path)).write_bytes(b'{"a": 1} \t\r\n{"b": 2}  \n')
+    assert verdict.withdraw(path, _rec(tmp_path), _ok(), reason="r")["recorded"] is True
+    lines = Path(_rec(tmp_path)).read_bytes().split(b"\n")
+    assert lines[:2] == [b'{"a": 1} \t', b'{"b": 2}  ']
+    assert len(lines) == 4 and lines[3] == b""
