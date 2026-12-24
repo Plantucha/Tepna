@@ -66230,6 +66230,9 @@
           return { signalQuality: null };
         },
         partKey: null,
+        respRateFewNote: function () {
+          return 'STUB FEW';
+        },
         analyze: function () {
           throw new Error('not used');
         },
