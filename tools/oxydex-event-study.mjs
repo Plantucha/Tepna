@@ -258,12 +258,18 @@ export function scoreRecord(ctx, rec, t0Ms = 0) {
   const dur = sp.length,
     mask = sleepMask(rec.stages, dur);
   let sleepSec = 0,
-    satSec = 0;
+    satSec = 0,
+    anySat = false;
   for (const [s, v] of sp.entries()) {
+    if (v != null) anySat = true;
     if (!mask[s]) continue;
     sleepSec++;
     if (v != null) satSec++;
   }
+  /* One refusal, three causes, three names (Tern #21876, item 4). Their sum is the count of the one
+     reason of note 1; the floor of 4 h and the range of 50 to 100 % do not move. */
+  if (!anySat) return { refused: 'no saturation sample from 50 to 100 % in the record' };
+  if (sleepSec < REF.MIN_SLEEP_SAT_SEC) return { refused: 'under 4 h of scored sleep' };
   if (satSec < REF.MIN_SLEEP_SAT_SEC) return { refused: 'under 4 h of valid saturation in scored sleep' };
   const hours = sleepSec / 3600,
     pb = rec.pb || [],
@@ -617,18 +623,24 @@ const CHALLENGE_TYPES = Object.freeze([
 ]);
 const typeOf = (table, name) => (table.find(([re]) => re.test(name)) || [])[1] || null;
 
-/** Pure: the scoring of a `challenge` record from its annotations. `(name` opens and `name)` closes. */
+/** Pure: the scoring of a `challenge` record from its annotations. `(name` opens and `name)` closes.
+    A label with no bracket is a stage. A stage outside the five ends the sleep, and `otherStages`
+    counts it (Tern #21876, item 2): before, the tool let the sleep run on past it. */
 export function challengeScoring(anns, fs) {
   const open = new Map(),
     events = [],
     pb = [],
     stages = [],
-    other = {};
+    other = {},
+    otherStages = {};
   for (const a of anns) {
     const aux = String(a.aux || '').trim(),
       sec = a.sample / fs;
     if (/^(W|N1|N2|N3|R)$/.test(aux)) stages.push({ startSec: sec, sleep: aux !== 'W' });
-    else if (aux.startsWith('(')) open.set(aux.slice(1), sec);
+    else if (aux && !aux.startsWith('(') && !aux.endsWith(')')) {
+      stages.push({ startSec: sec, sleep: false });
+      tally(otherStages, aux);
+    } else if (aux.startsWith('(')) open.set(aux.slice(1), sec);
     else if (aux.endsWith(')') && open.has(aux.slice(0, -1))) {
       const name = aux.slice(0, -1),
         type = typeOf(CHALLENGE_TYPES, name),
@@ -639,7 +651,7 @@ export function challengeScoring(anns, fs) {
       else tally(other, name);
     }
   }
-  return { events, pb, stages: stages.length ? stages : null, unclosed: open.size, other };
+  return { events, pb, stages: stages.length ? stages : null, unclosed: open.size, other, otherStages };
 }
 
 function* challengeRecords(dir) {
@@ -725,11 +737,21 @@ export function rmlScoring(text) {
     else if (type) events.push(e);
     else tally(other, a.Type || 'no type');
   }
-  const user = /<UserStaging>[\s\S]*?<\/UserStaging>/.exec(text),
-    stages = Array.from((user ? user[0] : text).matchAll(/<Stage\b([^>]*)>/g), (m) => attrs(m[1]))
+  /* A stage outside the five ends the sleep, and `otherStages` counts it (Tern #21876, item 2).
+     More than one staging block gives no single scoring, so the record is refused by name (item 3). */
+  const users = Array.from(text.matchAll(/<UserStaging>([\s\S]*?)<\/UserStaging>/g)),
+    blocks = users.reduce((n, u) => n + Array.from(u[1].matchAll(/<(\w*Staging)\b[^>]*>/g)).length, 0),
+    otherStages = {},
+    stages = Array.from((users.length ? users[0][0] : text).matchAll(/<Stage\b([^>]*)>/g), (m) => attrs(m[1]))
       .filter((a) => a.Type && Number.isFinite(Number(a.Start)))
-      .map((a) => ({ startSec: Number(a.Start), sleep: !/^(Wake|NotScored)$/i.test(a.Type) }));
-  return { events, pb, stages: stages.length ? stages : null, other };
+      .map((a) => {
+        const five = /^(Wake|NonREM1|NonREM2|NonREM3|REM)$/i.test(a.Type);
+        if (!five) tally(otherStages, a.Type);
+        return { startSec: Number(a.Start), sleep: five && !/^Wake$/i.test(a.Type) };
+      });
+  const out = { events, pb, stages: stages.length ? stages : null, other, otherStages };
+  if (users.length > 1 || blocks > 1) out.why = 'more than one staging block in UserStaging';
+  return out;
 }
 
 /** Pure: the hour files of each recording, in order. `complete` is false when an hour is absent. */
@@ -816,13 +838,18 @@ export function ucddbScoring(eventText, stageText, startOfDaySec) {
     else tally(other, m[4]);
     if (e.type !== 'pb' && /^(PB|CS)$/i.test(m[5])) pb.push({ type: 'pb', startSec: e.startSec, endSec: e.endSec });
   }
-  /* One digit for each 30 s: 0 wake, 1 REM, 2 to 5 the stages of sleep, 6 and above not scored. */
-  const stages = stageText
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => /^\d$/.test(l))
-    .map((l, i) => ({ startSec: i * REF.EPOCH_SEC, sleep: +l >= 1 && +l <= 5 }));
-  return { events, pb, stages: stages.length ? stages : null, other };
+  /* One digit for each 30 s: 0 wake, 1 REM, 2 to 5 the stages of sleep, 6 and above not scored.
+     A digit outside 0 to 5 is no sleep, and `otherStages` counts it (Tern #21876, item 2). */
+  const otherStages = {},
+    stages = stageText
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => /^\d$/.test(l))
+      .map((l, i) => {
+        if (+l > 5) tally(otherStages, 'stage ' + l);
+        return { startSec: i * REF.EPOCH_SEC, sleep: +l >= 1 && +l <= 5 };
+      });
+  return { events, pb, stages: stages.length ? stages : null, other, otherStages };
 }
 
 function* ucddbRecords(dir) {
@@ -853,7 +880,7 @@ export function readSets(roots, ctx, limit = Infinity, readers = READERS) {
   const out = {};
   for (const [set, dir] of Object.entries(roots)) {
     const before = snapshotEntries(dir, { list: listFiles }),
-      res = { found: 0, excluded: 0, rows: [], refused: {}, other: {}, sec: 0 },
+      res = { found: 0, excluded: 0, rows: [], refused: {}, other: {}, otherStages: {}, sec: 0 },
       t0 = Date.now();
     for (const rec of readers[set](dir)) {
       if (rec.excluded) {
@@ -866,6 +893,7 @@ export function readSets(roots, ctx, limit = Infinity, readers = READERS) {
       try {
         const loaded = rec.load();
         for (const [k, n] of Object.entries(loaded.other || {})) tally(res.other, k, n);
+        for (const [k, n] of Object.entries(loaded.otherStages || {})) tally(res.otherStages, k, n);
         row = scoreRecord(ctx, loaded);
       } catch (e) {
         row = { refused: 'error: ' + String((e && e.message) || e).slice(0, 60) };
@@ -1280,6 +1308,51 @@ export function selftest() {
     uc.events.length === 2 && uc.events[0].startSec === 590 && uc.events[1].type === 'obstructive' && uc.pb.length === 2 && uc.stages[2].sleep && !uc.stages[4].sleep,
     uc
   );
+  ok('a ucddb digit outside 0 to 5 is counted as a stage outside the five', uc.otherStages['stage 7'] === 1 && Object.keys(uc.otherStages).length === 1, uc.otherStages);
+
+  /* Tern #21876, items 1 to 3: the reader on made-up text. Each leg failed on the tool of note 1. */
+  const heaSig = (g) => {
+    try {
+      return parseHea('rec 2 200 1000\nrec.mat 16 ' + g + ' 16 0 0 0 0 SaO2\nrec.mat 16 100(0)/mV 16 0 0 0 0 ECG\n').signals[0];
+    } catch (e) {
+      return { threw: String(e.message) };
+    }
+  };
+  const g1 = heaSig('6.5535e+02(-32768)/%');
+  ok('1 · parseHea reads the gain 6.5535e+02(-32768)/% as 655.35 with the zero -32768', g1.gain === 655.35 && g1.zero === -32768, g1);
+  ok('1 · parseHea reads a capital E', heaSig('6.5535E2(0)/%').gain === 655.35, heaSig('6.5535E2(0)/%'));
+  ok('1 · a gain that parseHea cannot read in full is refused by name', heaSig('6.5x5(0)/%').threw === 'a gain that the tool cannot read in full', heaSig('6.5x5(0)/%'));
+  ok(
+    '1 · CONTROL · the gains 100(0)/%, 200/mV and 200 keep their value',
+    heaSig('100(0)/%').gain === 100 && heaSig('100(0)/%').zero === 0 && heaSig('200/mV').gain === 200 && heaSig('200').gain === 200,
+    [heaSig('100(0)/%'), heaSig('200/mV')]
+  );
+  const chX = challengeScoring(
+    [
+      { sample: 0, aux: 'W' },
+      { sample: 200, aux: 'N2' },
+      { sample: 400, aux: 'undefined' }
+    ],
+    1
+  );
+  ok(
+    '2 · a challenge label outside the five ends the sleep and is counted',
+    chX.stages.length === 3 && chX.stages[2].startSec === 400 && chX.stages[2].sleep === false && chX.otherStages.undefined === 1,
+    chX
+  );
+  ok('2 · CONTROL · the challenge record above counts no stage outside the five', Object.keys(ch.otherStages).length === 0, ch.otherStages);
+  const rmlStages = (t) =>
+    '<UserStaging><NeuroAdultAASMStaging><Stage Type="Wake" Start="0" /><Stage Type="NonREM2" Start="300" /><Stage Type="' + t + '" Start="600" /></NeuroAdultAASMStaging></UserStaging>';
+  const rX = rmlScoring(rmlStages('Artifact'));
+  ok('2 · an RML stage outside the five ends the sleep and is counted', rX.stages[2].sleep === false && rX.otherStages.Artifact === 1, rX);
+  const rR = rmlScoring(rmlStages('REM'));
+  ok('2 · CONTROL · an RML REM stays sleep and counts nothing', rR.stages[2].sleep === true && Object.keys(rR.otherStages).length === 0, rR);
+  const rTwo = rmlScoring(
+    '<UserStaging><NeuroAdultAASMStaging><Stage Type="Wake" Start="0" /><Stage Type="NonREM2" Start="300" /></NeuroAdultAASMStaging><NeuroAdultAASMStaging><Stage Type="NotScored" Start="0" /></NeuroAdultAASMStaging></UserStaging>'
+  );
+  ok('3 · two blocks in UserStaging refuse the record by name', rTwo.why === 'more than one staging block in UserStaging', rTwo.why);
+  ok('3 · CONTROL · one block in UserStaging refuses nothing', rR.why === undefined && rml.why === undefined, [rR.why, rml.why]);
+
   const jh = joinHours(['/d/a[002].edf', '/d/a[001].edf', '/d/b[001].edf', '/d/b[003].edf', '/d/c.edf']);
   ok('the hour files join in order, and an absent hour is seen', jh[0].complete && jh[0].files[0] === '/d/a[001].edf' && !jh[1].complete && jh[2].complete, jh);
 
@@ -1297,6 +1370,32 @@ export function selftest() {
   ok('planted dips: the reference burden equals the planted area within 1 %', near(row.ref.burden, night.area / 6, 0.01 * (night.area / 6)), [row.ref.burden, night.area / 6]);
   ok('planted dips: the reference share equals the planted share', row.ref.lateShare === 0.75, row.ref.lateShare);
   ok('planted dips: the shipped code answers each index of H and D', row.est.hypoxicBurden > 0 && row.est.odi4 > 0 && row.est.clusteringIdx != null, row.est);
+  /* Tern #21876, item 4: three causes of the one refusal of note 1, each by its own name. */
+  const flatAt = (h, v) => ({ data: new Float64Array(h * 3600).fill(v), fs: 1 }),
+    asleep = [{ startSec: 0, sleep: true }],
+    halfLow = flatAt(6, 95).data.map((v, i) => (i < 3 * 3600 ? 30 : v));
+  ok(
+    '4 · no sample from 50 to 100 % has its own reason',
+    scoreRecord(ctx, { spo2: flatAt(6, 30), pulse: null, events: [], pb: [], stages: asleep }).refused === 'no saturation sample from 50 to 100 % in the record'
+  );
+  ok(
+    '4 · under 4 h of scored sleep has its own reason',
+    scoreRecord(ctx, {
+      spo2: flatAt(6, 95),
+      pulse: null,
+      events: [],
+      pb: [],
+      stages: [
+        { startSec: 0, sleep: true },
+        { startSec: 3 * 3600, sleep: false }
+      ]
+    }).refused === 'under 4 h of scored sleep'
+  );
+  ok(
+    '4 · 6 h of sleep with 3 h of valid saturation keeps the reason of note 1',
+    scoreRecord(ctx, { spo2: { data: halfLow, fs: 1 }, pulse: null, events: [], pb: [], stages: asleep }).refused === 'under 4 h of valid saturation in scored sleep'
+  );
+  ok('4 · CONTROL · 6 h of sleep at 95 % is no refusal', scoreRecord(ctx, { spo2: flatAt(6, 95), pulse: null, events: [], pb: [], stages: asleep }).refused === undefined);
   const later = scoreRecord(ctx, rec, Date.UTC(2026, 0, 1, 22, 0, 0));
   ok('the shipped indices do not read the hour of the start', JSON.stringify(later.est) === JSON.stringify(row.est), later.est);
   ok(
@@ -1488,6 +1587,7 @@ function main(argv) {
           withScoredPeriodicBreathing: scored.filter((q) => q.scoredPb > 0).length,
           eventsWithNoBaseline: scored.reduce((t, q) => t + q.noBaseline, 0),
           scoredTypesNotUsed: r.other,
+          stageLabelsOutsideTheFive: r.otherStages,
           filesChanged: r.moved,
           seconds: Math.round(r.sec)
         }
