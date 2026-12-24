@@ -3,8 +3,8 @@
 #
 # THERAPY RAN AND NOTHING RECORDED IT — the notice that was missing on 2026-08-26.
 #
-# WHAT HAPPENED. The CPAP live stream is OPERATOR-INITIATED: `POST /api/cpap/stream` from the monitor
-# is the only thing that opens it, and there is no scheduled starter. So on 08-26 the machine ran a
+# WHAT HAPPENED. The CPAP live stream was OPERATOR-INITIATED: `POST /api/cpap/stream` from the monitor
+# was the only thing that opened it (`cpap.ble_stream.auto_start` came later, default OFF). So on 08-26 the machine ran a
 # full therapy session and `edf_dir` stayed empty, because nobody clicked. On 08-27 it was started at
 # 23:35:47 and STOPPED at 23:35:48 — a double-click or a toggle race — leaving a 7 KB, one-record
 # file for a six-hour session. Neither night produced a warning, a log line, or a QC row.
@@ -61,17 +61,16 @@ def _span(window_note):
     """` across <window>` for the detail line, or nothing when the caller did not say.
 
     ⚠️ THE WINDOW IS THE CALLER'S FACT, NOT THIS FUNCTION'S. `assess` receives two minute counts and
-    nothing about the span they were summed over, so a hardcoded "night +/- 1 day" here would be this
+    nothing about the span they were summed over, so a hardcoded "the night" here would be this
     module asserting something it cannot see — and would go on asserting it if a future caller passed
     a different window. The caller that computed the bounds supplies the words; absent them the
     sentence is unchanged and claims nothing, which is why the parameter is optional and last.
 
     Measured 2026-09-28, which is why this exists: the line read "the live stream covered 775 of 776
     therapy min (99.8 %)" beside a 6.75 h EDF. 776 min is 12.9 h — roughly two nights — and the
-    NUMBER WAS RIGHT. `capture.py` scopes both halves to the night +/- 1 day precisely so numerator
-    and denominator describe the same stretch, mirroring the EDF walk over DATALOG/<d-1|d0|d+1>.
-    Only the label claimed otherwise, and a reader comparing it against one night could not tell a
-    correct ratio from a broken counter.
+    NUMBER WAS RIGHT FOR ITS WINDOW, which was the night +/- 1 day at that time. The label hid that, and
+    the window hid more: a stream of the night before covered a night with none. `capture.py` now cuts
+    both halves at the noons of the night.
     """
     return f" across {window_note}" if window_note else ""
 
@@ -210,8 +209,7 @@ def assess(
             "stream_min": 0.0,
             "cover": 0.0,
             "detail": f"therapy ran {t:.0f} min and the live stream was never opened — nobody "
-            f"started it (POST /api/cpap/stream is the only way in; there is no "
-            f"scheduled starter)",
+            f"started it by hand (POST /api/cpap/stream), and auto-start left no attempt for this session",
         }
     if cover < float(min_cover):
         return {
@@ -276,8 +274,12 @@ def assess(
 _ABSENT_CLASSES = ("bleakdevicenotfounderror",)
 
 
-def unreachable_reason(text: str) -> "dict | None":
+def unreachable_reason(text: str, *, since_ms: float | None = None, until_ms: float | None = None) -> "dict | None":
     """`{n, classes, dominant, unanimous_absent}` over the journal's unreachable rows, or None. PURE.
+
+    `since_ms`/`until_ms` bound the rows as in `therapy_minutes`, half-open. A caller that explains ONE night
+    passes the window of that night: the journal is never rotated, so the failed polls of an earlier night
+    would otherwise outvote the reason of this one.
 
     `unanimous_absent` means every unreachable row blamed a device-not-found class — NECESSARY for a
     machine-off reading and, on its own, NOT SUFFICIENT (see above). It is published so a caller that
@@ -289,9 +291,11 @@ def unreachable_reason(text: str) -> "dict | None":
         if len(parts) < 9:
             continue
         try:
-            float(parts[0])
+            ms = float(parts[0])
         except ValueError:
             continue  # header or torn line
+        if (since_ms is not None and ms < since_ms) or (until_ms is not None and ms >= until_ms):
+            continue
         if parts[7].strip().lower() not in ("false", "0"):
             continue  # a reachable poll says nothing about why others failed
         n += 1
@@ -394,8 +398,13 @@ def therapy_minutes(
     return total / 60.0
 
 
-def stream_minutes(headers):
+def stream_minutes(headers, *, since_ms: float | None = None, until_ms: float | None = None):
     """Minutes of live stream from EDF headers — `[(n_records, seconds_per_record), ...]`. PURE.
+
+    WITH A WINDOW, each header also carries its start (`(n_records, seconds_per_record, start_ms)`), and
+    only the part of the recording inside `[since_ms, until_ms)` counts. A stream of the night before
+    must not cover a night with no stream. A header with no start cannot be placed, so it counts as
+    unreadable and never as minutes of this night.
 
     Returns 0.0 for an empty list, and that IS a measurement: `edf_dir` was read and held no EDF for
     this night. Distinct from `therapy_minutes`' None, which means the journal could not be read at
@@ -407,10 +416,24 @@ def stream_minutes(headers):
     readable = []
     for h in headers or []:
         try:
-            readable.append((float(h[0]), float(h[1])))
+            n, dur = float(h[0]), float(h[1])
+            span_s = n * dur if n > 0 and dur > 0 else 0.0
+            if since_ms is not None or until_ms is not None:
+                span_s = _inside_s(float(h[2]), span_s, since_ms, until_ms)
+            readable.append(span_s)
         except (TypeError, ValueError, IndexError):
             continue  # an unreadable EDF header contributes no minutes; #2004's `unreachable`
             # classification is what distinguishes "no data" from "machine was off"
     if headers and not readable:
         return None
-    return sum(n * dur for n, dur in readable if n > 0 and dur > 0) / 60.0
+    return sum(readable) / 60.0
+
+
+def _inside_s(start_ms: float, span_s: float, since_ms: float | None, until_ms: float | None) -> float:
+    """The seconds of `[start, start + span)` that lie inside `[since, until)`. PURE. Never below 0."""
+    a, b = start_ms, start_ms + span_s * 1000.0
+    if since_ms is not None:
+        a = max(a, since_ms)
+    if until_ms is not None:
+        b = min(b, until_ms)
+    return max(0.0, b - a) / 1000.0
