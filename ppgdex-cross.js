@@ -426,33 +426,51 @@
   // (evBadge reads metrics{}.evidence; an ungraded metric renders unbadged — a COVERAGE-MANDATE gap).
   // Tiers mirror the registry exactly: rMSSD/SDNN/ln rMSSD validated · Pulse HR/Perfusion Idx/Motion-rejected
   // measured · Aug. index emerging.
+  /* A LOW-CONFIDENCE SESSION DOES NOT ENTER THE BASELINE OF THE HRV METRICS (Tern, board #22613).
+     The DSP sets `hrvLowConfidence` when the whole-record HRV is not reliable, and the page takes the
+     grade away from that session. The fold still read its rMSSD: a 3 s session with the flag moved
+     the mean and became the subject of the z. The three HRV metrics read through `_ppgHrv`, which
+     answers null for such a session, so the engine drops it from the mean, the trend and the z. The
+     session stays in the list with its other values. `raw` keeps the value for the census:
+     `lowConfidenceHeld` counts the sessions that had a value and were held, and `droppedItems`
+     counts the sessions that had none. The pulse rate and the other metrics keep every session. */
+  function _ppgHeld(s) {
+    return !!s && s.hrvLowConfidence === true;
+  }
+  function _ppgHrv(key) {
+    return {
+      get: function (s) {
+        return _ppgHeld(s) ? null : s[key];
+      },
+      raw: function (s) {
+        return s[key];
+      }
+    };
+  }
   var PPG_DEFS = {
     rmssd: {
       good: 'up',
       label: 'rMSSD',
       unit: 'ms',
       evidence: 'validated',
-      get: function (s) {
-        return s.rmssd;
-      }
+      get: _ppgHrv('rmssd').get,
+      raw: _ppgHrv('rmssd').raw
     },
     sdnn: {
       good: 'up',
       label: 'SDNN',
       unit: 'ms',
       evidence: 'validated',
-      get: function (s) {
-        return s.sdnn;
-      }
+      get: _ppgHrv('sdnn').get,
+      raw: _ppgHrv('sdnn').raw
     },
     lnRMSSD: {
       good: 'up',
       label: 'ln rMSSD',
       unit: '',
       evidence: 'validated',
-      get: function (s) {
-        return s.lnRMSSD;
-      }
+      get: _ppgHrv('lnRMSSD').get,
+      raw: _ppgHrv('lnRMSSD').raw
     },
     hr: {
       good: 'down',
@@ -532,6 +550,7 @@
       var row = rows[id];
       if (!row || typeof row !== 'object') continue;
       var dropped = { n: 0, undated: 0, tMs: [], dates: [] };
+      var held = PPG_DEFS[id].raw ? { n: 0, reason: 'low-confidence-session', tMs: [], dates: [] } : null;
       var undatedKept = 0;
       var get = PPG_DEFS[id].get;
       for (var i = 0; i < items.length; i++) {
@@ -542,12 +561,22 @@
           if (t == null) undatedKept++;
           continue;
         }
+        /* A held session HAD a value: `get` gave none and `raw` gives one. It is not a dropped
+           item, and the two counts stay apart. */
+        var rv = held ? PPG_DEFS[id].raw(items[i]) : null;
+        if (held && typeof rv === 'number' && isFinite(rv)) {
+          held.n++;
+          held.tMs.push(t);
+          held.dates.push(_fmtDateUTC(t));
+          continue;
+        }
         dropped.n++;
         if (t == null) dropped.undated++;
         dropped.tMs.push(t);
         dropped.dates.push(_fmtDateUTC(t));
       }
       row.droppedItems = dropped;
+      if (held) row.lowConfidenceHeld = held;
       row.undatedKept = undatedKept;
       row.orderBasis = undatedKept ? 'arrival' : 'date';
     }
@@ -689,5 +718,5 @@
     var b = _ppgTimingCensus({}, items);
     return b && b.slopeTiming ? b.slopeTiming : null;
   }
-  global.PPGCross = { crossNight, timingCensus, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, PPG_DEFS };
+  global.PPGCross = { crossNight, timingCensus, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, PPG_DEFS, hrvHeld: _ppgHeld };
 })(window);

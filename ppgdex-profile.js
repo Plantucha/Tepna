@@ -454,11 +454,15 @@
          that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
          The tile and the bench card show the same decimal. */
       { v: r.dispSd, fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
+      /* "PULSE HR" IS THE RATE OF THIS RECORD. The cell read `rhrEff`, which is the resting rate that
+         the user entered when there is one: a record at 88 bpm printed 50 under "Pulse HR". The
+         grade compares with the expected RESTING rate, so it needs a record that may stand in for
+         one (`restingHold`). */
       {
-        v: r.rhrEff,
+        v: r.dispHr,
         fmt: (v) => v.toFixed(0),
         label: 'Pulse HR',
-        cls: (v) => (hold || r.rhrBasis === 'session-mean' || !r.ageEntered ? 'neutral' : v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad')
+        cls: (v) => (hold || restingHold(r) || !r.ageEntered ? 'neutral' : v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad')
       },
       { v: r.perfusionIndex, fmt: (v) => (v == null ? '—' : v.toFixed(1)), label: 'Perfusion %', cls: () => pb.sev }
     ];
@@ -468,19 +472,26 @@
       subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${s.cls(s.v)}">${s.fmt(s.v)}</div><div class="rs-label">${s.label}</div></div>`;
     });
     let chips = '';
-    if (r.epochs && r.epochs.length >= 4) {
+    /* ∅ AN EPOCH WITH NO rMSSD IS NOT AN EPOCH AT 0 ms. `median` sorts with a subtraction, so a null
+       sorted as 0 and a late third of absent epochs read "HRV declining" in red. An absent epoch
+       leaves its third before the median, and a third with no value gives no chip. The chip is a
+       grade of the rMSSD, so a record whose rMSSD is refused, held or low-confidence takes none. */
+    if (r.epochs && r.epochs.length >= 4 && !r.hrvRefusal && !hold && !r.hrvLowConfidence) {
       const w = r.epochs,
         t = Math.floor(w.length / 3);
-      const early = median(w.slice(0, t).map((x) => x.rmssd)),
-        late = median(w.slice(-t).map((x) => x.rmssd));
-      if (early > 0) {
+      const fin = (a) => a.map((x) => x.rmssd).filter((v) => Number.isFinite(v));
+      const early = median(fin(w.slice(0, t))),
+        late = median(fin(w.slice(-t)));
+      if (early > 0 && late != null) {
         const mom = late / early;
         const c = mom > 1.05 ? 'ok' : mom > 0.9 ? 'warn' : 'bad';
         const a = mom > 1.05 ? '↗' : mom > 0.9 ? '→' : '↘';
         chips += `<div class="readiness-zone-chip ${c}">${a} HRV ${mom > 1.05 ? 'recovering' : mom > 0.9 ? 'steady' : 'declining'}</div>`;
       }
     }
-    chips += `<div class="readiness-zone-chip ${pb.sev === 'neutral' && !pb.why ? 'warn' : pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
+    /* ∅ An absent index takes no colour: `perfusionBand` answers 'neutral' for it, and this line
+       turned that into the caution colour beside a dash. */
+    chips += `<div class="readiness-zone-chip ${pb.sev}">Perfusion · ${r.hrvRefusal === 'no-pulse-contact' ? 'no pulse contact' : pb.txt}</div>`;
     chips += `<div class="readiness-zone-chip ${pctClsDown(r.motionRejectedPct, 10, 30)}">${pctTxt(r.motionRejectedPct)} motion-rejected</div>`;
     chips += r.hrvRefusal
       ? `<div class="readiness-zone-chip bad">not analyzable · no pulse contact</div>`
@@ -560,7 +571,12 @@
     const st = (lbl, val, unit, cls, note) =>
       `<div class="proj-stat ps-${cls}"><span class="ps-label">${lbl}${eb(lbl)}${note ? ` <span style="opacity:.55">${note}</span>` : ''}</span><span class="ps-val">${val != null && !isNaN(val) ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
     const piBand = perfusionBand(pi, r.site);
-    const piSev = piBand.why ? 'neutral' : piBand.sev === 'ok' ? 'good' : piBand.sev === 'neutral' ? 'warn' : piBand.sev;
+    /* ∅ An absent index and an ungraded site keep 'neutral': the caution colour is for a weak index. */
+    const piSev = piBand.sev === 'ok' ? 'good' : piBand.sev;
+    /* ∅ AN ABSENT pNN50 IS NOT A BAD ONE: `null >= 15` and `null >= 3` are false, so the dash was red.
+       The share comes from the same successive differences as the rMSSD, so it takes no colour where
+       the rMSSD takes none (`axisHold`). */
+    const pnSev = axisHold || !Number.isFinite(pn) ? 'neutral' : pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
     host.innerHTML =
       `<div class="proj-card ${sevShown}">` +
       `<div class="proj-header"><span class="proj-icon">🩸</span><span class="proj-title">HRV Bench · PPI Time-Domain</span>` +
@@ -579,7 +595,7 @@
       f('SD2', 'Poincaré long-axis', sd2 != null ? sd2.toFixed(1) : null, 'ms', axisHold || sd2 == null ? 'neutral' : sd2 >= 40 ? 'good' : sd2 >= 25 ? 'warn' : 'bad') +
       `</div>` +
       `<div class="proj-extra">` +
-      st('pNN50', pn, '%', pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad') +
+      st('pNN50', pn, '%', pnSev) +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated HRV bench from optical PPI — RMSSD · SDNN · Poincaré SD1/SD2 · pNN50 (Task Force 1996; Schäfer 2013). ${r.ageEntered ? '' : 'Bench bands use a flat 30 ms because no age is entered. '}The reference-grade autonomic summary.</div>` +
@@ -698,6 +714,7 @@
     getProfile,
     personalize,
     renderHero,
+    renderHrvBench,
     perfusionBand,
     rateBad,
     restingHold,

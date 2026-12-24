@@ -1487,8 +1487,10 @@ import { PPGUI } from './ppgdex-render.js';
     card.style.display = 'block';
     const CN = window.PPGCross;
     const metrics = [
-      { k: 'rmssd', label: 'rMSSD', unit: 'ms', good: 'up', get: (s) => s.rmssd },
-      { k: 'sdnn', label: 'SDNN', unit: 'ms', good: 'up', get: (s) => s.sdnn },
+      /* A low-confidence session does not enter the baseline of the two HRV rows (board #22613). The
+         card and the export read ONE rule, `PPGCross.hrvHeld`, and the note below gives the count. */
+      { k: 'rmssd', label: 'rMSSD', unit: 'ms', good: 'up', get: (s) => (CN.hrvHeld(s) ? null : s.rmssd) },
+      { k: 'sdnn', label: 'SDNN', unit: 'ms', good: 'up', get: (s) => (CN.hrvHeld(s) ? null : s.sdnn) },
       { k: 'hr', label: 'Pulse HR', unit: 'bpm', good: 'down', get: (s) => s.dispHr },
       { k: 'pi', label: 'Perfusion', unit: '%', good: 'up', get: (s) => s.perfusionIndex },
       { k: 'ai', label: 'Aug. index', unit: '%', good: 'down', get: (s) => (s.morph ? s.morph.augmentationIndexPct : null) },
@@ -1521,8 +1523,8 @@ import { PPGUI } from './ppgdex-render.js';
       rows += `<tr>
       <td class="cn-metric fmt-m">${evBadge(m.label)}${m.label}<span class="dim"> ${m.unit}</span></td>
       <td class="cn-spark">${spark}</td>
-      <td class="mono">${st.mean}<span class="dim"> ±${st.sd}</span></td>
-      <td class="mono">${st.cv}%</td>
+      <td class="mono">${st.mean == null ? '—' : st.mean}<span class="dim">${st.sd == null ? '' : ' ±' + st.sd}</span></td>
+      <td class="mono">${st.cv == null ? '—' : st.cv + '%'}</td>
       <td class="mono">${st.slopePerDay == null ? '—' : (st.slopePerDay > 0 ? '+' : '') + st.slopePerDay}<span class="dim">/d</span></td>
       <td class="mono">${st.tau == null ? '—' : st.tau} <span class="dim">p${st.p == null ? '—' : st.p}</span></td>
       <td><span class="cn-trend ${trCol}">${st.trendLabel}</span></td>
@@ -1563,8 +1565,9 @@ import { PPGUI } from './ppgdex-render.js';
         : '';
     const _tcUnread = _tc && _tc.unknownSource ? ` · ${_tc.unknownSource} of ${_tc.items} sessions carry no timing verdict to read` : '';
     const _tcNote = _tc && _tc.basis ? ` · the slope rides each session's <b>host</b> stamp (<code>${_tc.basis}</code>)${_tcRefused}${_tcNoTb}${_tcUnread}` : '';
+    const _heldN = weightedList.filter((s) => CN.hrvHeld(s)).length;
     $('crossNightNote').innerHTML =
-      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}${_tcNote}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
+      `${list.length} sessions over ${_pgNightSpan(list)} · OLS slope vs date + non-parametric <b>Mann–Kendall</b> (τ, p) for short noisy series · personal-baseline <b>z-scores</b> · coverage-weighted by each session's analyzable %${unweighted ? ` · ${unweighted} of ${list.length} sessions left the weighted fit — no analyzable % was measured` : ''}${_heldN ? ` · <b>${_heldN} of ${weightedList.length}</b> sessions are low-confidence and are not in the rMSSD and SDNN rows` : ''}${_tcNote}. The same <code>crossNight()</code> engine powers ECGDex &amp; OxyDex trends.`;
   }
   function trendColor(label, good) {
     if (label === 'improving') return UI.COLORS.green;

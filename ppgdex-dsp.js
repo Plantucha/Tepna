@@ -12024,8 +12024,16 @@
         })(),
         ansReadinessScore: r.hrvScore,
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); null for node-export back-compat. */,
-        restingHR: r.rhrEff,
-        vo2maxEst: r.vo2adj,
+        /* A SESSION MEAN IS NOT A RESTING RATE IN THE EXPORT EITHER. `rhrHoldReason` is set when the
+           record may not stand in for a resting rate (under 5 min, low confidence, rate out of 40 to
+           100 bpm). The page says "session mean" then, and this block still wrote the mean as
+           `restingHR` and a VO2max over it: 3 s at 180 bpm gave 180 and 15.7. Both are null then, with
+           the reason beside them. In each other case the value keeps its basis word. */
+        restingHR: r.rhrHoldReason ? null : r.rhrEff,
+        restingHRBasis: r.rhrHoldReason ? null : r.rhrBasis == null ? null : r.rhrBasis,
+        restingHRReason: r.rhrHoldReason || null,
+        vo2maxEst: r.rhrHoldReason ? null : r.vo2adj,
+        vo2maxEstReason: r.rhrHoldReason ? 'no-resting-rate · ' + r.rhrHoldReason : null,
         expectedRmssd: r.expRmssd
       },
       apnea: r.longRec ? { screen: 'CVHR (PPI-derived bradycardia-rebound)', note: 'screen not diagnosis', index: null } : null,

@@ -65482,6 +65482,211 @@
       T.eq('REFUSAL · the limits of the old guide (85, 60) match no card', has('pctCls(r.analyzablePct, 85, 60)'), 0);
     });
 
+    /* THE PAGE AND THE FOLD READ ABSENCE AND A HOLD AS THE DSP GIVES THEM (Swift read units, board
+       #22590 and #22600; ruling Tern #22613). Each leg runs the real renderer, the real export
+       builder or the real fold on made-up input. */
+    group('PpgDex: the page and the fold keep an absent value and a held session out of a grade', 'ppgdex-profile · ppgdex-cross · ppgdex-dsp · absence · known-answer', function (T) {
+      var pfs = null,
+        pvm = null;
+      try {
+        pfs = require('fs');
+        pvm = require('vm');
+      } catch (_) {}
+      var D = env.PPGDSP,
+        PG = env.PPGCross;
+      if (!pfs || !pvm || !D || !PG) {
+        T.skip('the page and the fold', 'Node-lane only');
+        return;
+      }
+      var els = {};
+      var mk = function (id) {
+        return {
+          id: id,
+          innerHTML: '',
+          style: { setProperty: function () {} },
+          classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+          setAttribute: function () {},
+          appendChild: function () {},
+          dataset: {}
+        };
+      };
+      var sb = {
+        document: {
+          getElementById: function (id) {
+            if (!els[id]) els[id] = mk(id);
+            return els[id];
+          },
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          addEventListener: function () {},
+          createElement: mk
+        },
+        console: console
+      };
+      sb.window = sb;
+      pvm.createContext(sb);
+      ['ppgdex-registry.js', 'ppgdex-profile.js'].forEach(function (f) {
+        pvm.runInContext(pfs.readFileSync(require('path').resolve(f), 'utf8'), sb, { filename: f });
+      });
+      var base = function (over) {
+        var r = {
+          dispRm: 40,
+          dispSd: 60,
+          dispHr: 60,
+          rhrEff: 60,
+          dispPn: 20,
+          sd1: 28,
+          sd2: 60,
+          expRmssd: 39,
+          expRHR: 61,
+          ageEntered: true,
+          profile: { age: 42 },
+          perfusionIndex: 2.4,
+          site: 'finger',
+          hrvScore: 60,
+          durSec: 1800,
+          tier: 'short',
+          motionRejectedPct: 2,
+          analyzablePct: 95
+        };
+        for (var k in over) r[k] = over[k];
+        return r;
+      };
+      var hero = function (over) {
+        sb.PPGProfile.renderHero(base(over));
+        return els.heroWrap.innerHTML;
+      };
+      var bench = function (over) {
+        sb.PPGProfile.renderHrvBench(base(over));
+        return els.heroBenchPpg.innerHTML;
+      };
+      var stat = function (html, label) {
+        var m = new RegExp('proj-stat ps-(\\w+)"><span class="ps-label">' + label + '.*?<span class="ps-val">([^<]*)<').exec(html);
+        return m ? m[1] + ' ' + m[2] : 'no ' + label;
+      };
+
+      // F1 · pNN50 on the bench card
+      T.eq(
+        'pNN50 · CONTROL · 20 % is good, 5 % is warn, 1 % is bad',
+        [stat(bench({}), 'pNN50'), stat(bench({ dispPn: 5 }), 'pNN50'), stat(bench({ dispPn: 1 }), 'pNN50')],
+        ['good 20', 'warn 5', 'bad 1']
+      );
+      T.eq('pNN50 · an absent value prints a dash with no colour', stat(bench({ dispPn: null }), 'pNN50'), 'neutral —');
+      T.eq('pNN50 · a measured 0 % is a value, and it is bad', stat(bench({ dispPn: 0 }), 'pNN50'), 'bad 0');
+      T.eq('pNN50 · a low-confidence record keeps the value and takes no colour', stat(bench({ dispPn: 1, hrvLowConfidence: true }), 'pNN50'), 'neutral 1');
+      T.eq('pNN50 · a record under 5 min keeps the value and takes no colour', stat(bench({ dispPn: 1, tier: 'ultra-short' }), 'pNN50'), 'neutral 1');
+
+      // F5 · perfusion with no value
+      T.eq('Perfusion · CONTROL · 2.4 % is good and 1 % is warn on a finger', [stat(bench({}), 'Perfusion'), stat(bench({ perfusionIndex: 1 }), 'Perfusion')], ['good 2.4', 'warn 1.0']);
+      T.eq('Perfusion · an absent index prints a dash with no colour on the card', stat(bench({ perfusionIndex: null }), 'Perfusion'), 'neutral —');
+      var chipOf = function (html) {
+        var m = /readiness-zone-chip (\w+)">Perfusion · ([^<]*)</.exec(html);
+        return m ? m[1] + ' ' + m[2] : 'no chip';
+      };
+      T.eq('Perfusion · the hero chip of an absent index takes no colour', chipOf(hero({ perfusionIndex: null })), 'neutral —');
+      T.eq('Perfusion · CONTROL · the hero chip of a weak index is warn', chipOf(hero({ perfusionIndex: 1 })), 'warn weak');
+
+      // F2 · the momentum chip
+      var ep = function (vals) {
+        return vals.map(function (v) {
+          return { rmssd: v };
+        });
+      };
+      var mom = function (over) {
+        var m = /readiness-zone-chip (\w+)">. HRV (\w+)</.exec(hero(over));
+        return m ? m[1] + ' ' + m[2] : 'no chip';
+      };
+      T.eq('momentum · CONTROL · 40 then 20 ms reads declining', mom({ epochs: ep([40, 40, 30, 30, 20, 20]) }), 'bad declining');
+      T.eq('momentum · CONTROL · 20 then 40 ms reads recovering', mom({ epochs: ep([20, 20, 30, 30, 40, 40]) }), 'ok recovering');
+      T.eq('momentum · an absent epoch leaves its third: 40, 40 then null, 40 reads steady', mom({ epochs: ep([40, 40, 30, 30, null, 40]) }), 'warn steady');
+      T.eq('momentum · a late third with no value gives no chip', mom({ epochs: ep([40, 40, 30, 30, null, null]) }), 'no chip');
+      T.eq('momentum · a refused rMSSD gives no chip', mom({ epochs: ep([40, 40, 30, 30, 20, 20]), hrvRefusal: 'no-pulse-contact' }), 'no chip');
+      T.eq('momentum · a low-confidence record gives no chip', mom({ epochs: ep([40, 40, 30, 30, 20, 20]), hrvLowConfidence: true }), 'no chip');
+      T.eq('momentum · a record under 5 min gives no chip', mom({ epochs: ep([40, 40, 30, 30, 20, 20]), tier: 'ultra-short' }), 'no chip');
+
+      // F3 · the hero cell "Pulse HR"
+      var hrCell = function (over) {
+        var m = /rs-val (\w+)">([^<]*)<\/div><div class="rs-label">Pulse HR/.exec(hero(over));
+        return m ? m[1] + ' ' + m[2] : 'no cell';
+      };
+      T.eq('Pulse HR · the cell prints the rate of the record (88), not the entered resting rate (50)', hrCell({ dispHr: 88, rhrEff: 50, rhrBasis: 'profile' }), 'bad 88');
+      T.eq('Pulse HR · CONTROL · 60 bpm against an expected 61 is ok', hrCell({}), 'ok 60');
+      T.eq('Pulse HR · a low-confidence record keeps the rate and takes no colour', hrCell({ dispHr: 88, hrvLowConfidence: true }), 'neutral 88');
+      T.eq('Pulse HR · a rate out of 40 to 100 bpm takes no colour', hrCell({ dispHr: 130 }), 'neutral 130');
+      T.eq('Pulse HR · a record with no rate prints no cell', hrCell({ dispHr: null, rhrEff: 50 }), 'no cell');
+
+      // F4 · the export
+      var rec = { fname: '', nn: [800, 800, 800], events: [], epochs: [], t0Ms: 0, endEpochMs: 60000, durSec: 60, durMin: 1, fs: 55, nPulses: 3 };
+      var pz = function (over) {
+        var r = Object.assign({}, rec, { rhrEff: 180, vo2adj: 15.7, rhrBasis: 'session-mean', rhrHoldReason: 'record under 5 min' }, over || {});
+        var p = D.buildSummaryExport(r).personalization;
+        return [p.restingHR, p.restingHRBasis, p.restingHRReason, p.vo2maxEst, p.vo2maxEstReason];
+      };
+      T.eq('export · a held session mean is no resting rate, and no VO2max stands on it', pz(), [null, null, 'record under 5 min', null, 'no-resting-rate · record under 5 min']);
+      T.eq('export · CONTROL · a record that may stand in keeps both values and its basis', pz({ rhrEff: 58, vo2adj: 48.2, rhrBasis: 'record', rhrHoldReason: null }), [
+        58,
+        'record',
+        null,
+        48.2,
+        null
+      ]);
+      T.eq('export · CONTROL · an entered resting rate keeps both values', pz({ rhrEff: 50, vo2adj: 52.1, rhrBasis: 'profile', rhrHoldReason: null }), [50, 'profile', null, 52.1, null]);
+
+      // H2 · the fold
+      var day = 86400000,
+        t0 = Date.UTC(2026, 0, 1, 22);
+      var list = [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) {
+        return { t0Ms: t0 + i * day, analyzablePct: 90, rmssd: 40 + i, sdnn: 55 + i, lnRMSSD: 3 + i * 0.1, dispHr: 60 + i, perfusionIndex: 2, motionRejectedPct: 5 };
+      });
+      var bad = { t0Ms: t0 + 8 * day, analyzablePct: 90, rmssd: 400, sdnn: 300, lnRMSSD: 6, dispHr: 71, perfusionIndex: 2, motionRejectedPct: 5, hrvLowConfidence: true };
+      var fold = function (items) {
+        var b = PG.crossNightBlock(items);
+        var mt = function (id) {
+          var m = b.metrics[id];
+          return [m.n, m.central.mean, m.baseline.zLatest, m.lowConfidenceHeld ? m.lowConfidenceHeld.n : null, m.droppedItems.n];
+        };
+        return { rm: mt('rmssd'), sd: mt('sdnn'), ln: mt('lnRMSSD'), hr: mt('hr'), rows: b.series ? b.series.length : null, held: b.metrics.rmssd.lowConfidenceHeld };
+      };
+      var clean = fold(list),
+        withBad = fold(list.concat([bad]));
+      if (!env.CrossNightEnvelope) T.skip('fold · the envelope legs', 'CrossNightEnvelope not co-loaded');
+      else {
+        T.eq('fold · CONTROL · 8 clean sessions: n 8, mean 43.5, z 1.85, 0 held, 0 dropped', clean.rm, [8, 43.5, 1.85, 0, 0]);
+        T.eq('fold · a low-confidence 9th session leaves the rMSSD row as it was, and is counted as held', withBad.rm, [8, 43.5, 1.85, 1, 0]);
+        T.eq('fold · the SDNN row is the same', [withBad.sd[0], withBad.sd[1], withBad.sd[3], withBad.sd[4]], [8, clean.sd[1], 1, 0]);
+        T.eq('fold · the ln rMSSD row is the same', [withBad.ln[0], withBad.ln[1], withBad.ln[3], withBad.ln[4]], [8, clean.ln[1], 1, 0]);
+        T.eq('fold · the pulse rate keeps all 9 sessions, and has no held count', [withBad.hr[0], withBad.hr[3]], [9, null]);
+        T.eq('fold · the session stays in the list: 9 rows', withBad.rows, 9);
+        T.eq('fold · the held count names its reason and its date', [withBad.held.reason, withBad.held.dates], ['low-confidence-session', ['2026-01-09']]);
+        var noVal = fold(list.concat([Object.assign({}, bad, { rmssd: null })]));
+        T.eq('fold · a held session with no rMSSD is a dropped item, not a held one', [noVal.rm[3], noVal.rm[4]], [0, 1]);
+        var flagFalse = fold(list.concat([Object.assign({}, bad, { hrvLowConfidence: false })]));
+        T.eq('fold · CONTROL · the same 9th session without the flag enters: n 9', flagFalse.rm[0], 9);
+      }
+
+      // H1 · the two card cells
+      var appS = (env.sources && env.sources['ppgdex-app.js']) || '';
+      var st0 = PG.crossNight(
+        [
+          { x: 0, t: t0, v: -5, w: 1 },
+          { x: 1, t: t0 + day, v: 5, w: 1 }
+        ],
+        { good: 'down' }
+      );
+      T.eq('card · CONTROL · a series with a mean of 0 has no CV in the engine', [st0.mean, st0.cv], [0, null]);
+      T.ok('card · the CV cell prints a dash for an absent CV', appS.indexOf("${st.cv == null ? '—' : st.cv + '%'}") > 0, 'the guard on the CV cell is gone');
+      T.ok(
+        'card · the mean cell prints a dash, and no "±null"',
+        appS.indexOf("${st.mean == null ? '—' : st.mean}<span class=\"dim\">${st.sd == null ? '' : ' ±' + st.sd}</span>") > 0,
+        'the guard on the mean cell is gone'
+      );
+      T.eq('card · the two HRV rows of the card read the rule of the fold', (appS.match(/CN\.hrvHeld\(s\) \? null : s\.(rmssd|sdnn)/g) || []).length, 2);
+    });
+
     /* ── INSUFFICIENT INPUT REFUSES; IT DOES NOT REPORT ZERO (Clock Contract §2.6) ──────────────
        §2.6 says a missing stamp must be visible, never fabricated. The PARSER honours that. The
        statistical and spectral paths never inherited it: below their minimum-N guards they returned
@@ -186228,7 +186433,7 @@
         var profSite = _appSiteBinder(T, (env.sources || {})['ppgdex-profile.js'] || '');
         var hero = profSite('A5w · hero band', /const pb = (perfusionBand\([^;]*\));/, 'r,perfusionBand');
         var bench = profSite('A5w · bench band', /const piBand = (perfusionBand\([^;]*\));/, 'r,perfusionBand,pi');
-        var benchSev = profSite('A5w · bench class', /const piSev = (piBand\.why [^;]*);/, 'piBand');
+        var benchSev = profSite('A5w · bench class', /const piSev = (piBand\.sev [^;]*);/, 'piBand');
         T.eq(
           '🔴 A5w · the hero passes the site of the record',
           hero.one({ perfusionIndex: 0.3, site: 'wrist' }, bandOf).sev + '|' + hero.one({ perfusionIndex: 0.3, site: 'finger' }, bandOf).sev,
