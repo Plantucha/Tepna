@@ -187,6 +187,7 @@ import { CpapDsp } from './cpapdex-dsp.js';
        denominator that was never measured and a mask that was never on are four different facts. */
     'no-eve-lane': 'the recording carries no event channel, so no event was scored',
     'no-usage-hours': 'no mask-on hour was measured, so the rate has no denominator',
+    'csl-clock-absent-session-start-used': 'the Cheyne-Stokes file states no start time, so its spans are placed as if it started with the therapy file',
     'no-csl-lane': 'the recording carries no Cheyne-Stokes channel, so no periodic breathing was scored',
     'mask-on-runs-unknown': 'the mask-on runs carry no wall clock, so a scored span cannot be placed inside them',
     'no-mask-on-second': 'the pressure lane was measured and the mask was never on, so the share has no denominator',
@@ -1164,10 +1165,14 @@ import { CpapDsp } from './cpapdex-dsp.js';
   /* ∅ The tile subtitle carries the population the percentage scored, and names the node's
    own reason when it scored nothing. A bare "≥4 h nights" over a window holding unmeasured
    nights reads as though every loaded night had counted. */
+  function futureSub(lng) {
+    return lng.futureNights ? ' · ' + lng.futureNights + (lng.futureNights === 1 ? ' night' : ' nights') + ' dated in the future left out' : '';
+  }
   function complianceSub(lng) {
-    if (lng.compliancePct == null) return lng.complianceReason || 'not scored';
+    if (lng.compliancePct == null) return (lng.complianceReason || 'not scored') + futureSub(lng);
     var sub = '≥4 h on ' + lng.complianceQualifyingNights + ' of ' + lng.complianceNights + ' scored nights';
-    return lng.complianceCalendarNights == null ? sub : sub + ' · ' + lng.complianceRecordedNights + ' recorded of ' + lng.complianceCalendarNights + ' calendar nights';
+    if (lng.complianceCalendarNights != null) sub += ' · ' + lng.complianceRecordedNights + ' recorded of ' + lng.complianceCalendarNights + ' calendar nights';
+    return sub + futureSub(lng);
   }
   /* CPAP-L2 — NOT GREEN OVER A MONTH THAT IS MOSTLY MISSING. Three good nights in 30 days read a green
      100 %. Under 70 % of the calendar nights recorded, the share cannot support the 70 % line it is
@@ -1201,9 +1206,9 @@ import { CpapDsp } from './cpapdex-dsp.js';
     return k ? sub + ' · ' + k + (k === 1 ? ' night unweighed' : ' nights unweighed') : sub;
   }
 
-  function renderHistory(nights) {
+  function renderHistory(nights, nowMs) {
     if (!nights || nights.length < 2 || !D.buildLongitudinal) return '';
-    var lng = D.buildLongitudinal(nights);
+    var lng = D.buildLongitudinal(nights, nowMs);
     var cn = lng.crossNight;
     // headline KPIs
     var ut = lng.usageTrend7d,

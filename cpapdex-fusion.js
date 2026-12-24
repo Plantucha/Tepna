@@ -170,7 +170,12 @@
             node: 'CPAPDex',
             conf: 0.8,
             sqi: sqi2,
-            meta: { durSec: Math.round(sp.durSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
+            meta: {
+              durSec: Math.round(sp.durSec),
+              pct: s.metrics ? s.metrics.periodicBreathingPct : null,
+              source: 'device-scored',
+              ...(s.pbClockReason && sp.onsetSec != null ? { clockReason: s.pbClockReason } : {})
+            }
           },
           stPb
         )

@@ -956,8 +956,20 @@
      A night with no stamp has no place in a window: it is left out where any night is dated, and a
      list with no dated night is returned whole with a null calendar span. */
   var COMPLIANCE_WINDOW_D = 30;
-  function complianceWindow(nights) {
+  /* ONE STAMP FROM THE FUTURE MUST NOT OWN A WINDOW THAT ENDS AT THE LAST NIGHT. A device whose clock
+     was wrong wrote one night in 2036, and that night was then the whole month. This file reads no
+     computer time: the app gives `nowMs` (floating), and without it nothing leaves. One day of room
+     covers a device that is set to another zone. A night with no stamp makes no claim, so it stays. */
+  var FUTURE_SLACK_MS = 86400000;
+  function withoutFutureNights(nights, nowMs) {
+    if (typeof nowMs !== 'number' || !isFinite(nowMs)) return nights;
+    return nights.filter(function (n) {
+      return !(n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) && n.t0Ms > nowMs + FUTURE_SLACK_MS);
+    });
+  }
+  function complianceWindow(nights, nowMs) {
     var DAY = 86400000;
+    nights = withoutFutureNights(nights, nowMs);
     var day = function (n) {
       return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
     };
@@ -989,7 +1001,7 @@
      • crossNight       — ganglior.crossnight v1.0 block (CPAPCross, robust trends)
    crossNight math is CPAPCross.crossNightBlock (shared envelope shape + local
    crossNight engine) — null if that module isn't bundled (DSP stays standalone). */
-  function buildLongitudinal(nights) {
+  function buildLongitudinal(nights, nowMs) {
     if (!nights || !nights.length)
       return {
         compliancePct: null,
@@ -1006,6 +1018,11 @@
         modeEnvIqr: null,
         modeNights: 0
       };
+    /* Every reader below takes the LAST nights or their order, so a future stamp leaves them all.
+       `nights` keeps the loaded count and `futureNights` says how many of those left. */
+    var nLoaded = nights.length;
+    nights = withoutFutureNights(nights, nowMs);
+    var nFuture = nLoaded - nights.length;
     /* §∅ — MASK-ON HOURS AND THE RECORDING ENVELOPE ARE TWO QUANTITIES, and adherence scores the
      first. `therapyHours` sums each session's `durMin`, and the full-set constructor sets `durMin`
      from the WALL span (see the "WALL duration (for off-mask gap math)" comment below). So a night
@@ -1149,8 +1166,9 @@
       complianceQualifyingNights: qualifying,
       complianceCalendarNights: cw.calendarNights,
       complianceRecordedNights: cw.recordedNights,
-      complianceReason: scored ? null : 'no-usage-datum',
-      nights: nights.length,
+      complianceReason: scored ? null : nFuture && !nights.length ? 'future-stamp' : 'no-usage-datum',
+      nights: nLoaded,
+      futureNights: nFuture,
       usageTrend7d: usageTrend7d,
       usageTrend7dNights: fitDays.length,
       usageTrend7dSpanDays: usageTrend7dSpanDays,
@@ -1852,10 +1870,16 @@
      `isFinite` since the duration fix. `periodicBreathingSpans` is also an exported surface, so a
      hand-built annotation from any caller lands here. */
   /* An onset this reader can place, or `null`. A written 0 is a real onset at lights-out and stays 0. */
-  function pbOnsetSec(a) {
-    return a && a.onsetSec != null && isFinite(a.onsetSec) ? a.onsetSec : null;
+  /* AN ONSET COUNTS FROM THE START OF ITS OWN FILE, and the CSL file does not start with the therapy
+     file. With `sessionT0Ms` the stamp of the annotation gives the place on the therapy clock, as in
+     `eveEvents`. The index, the event and the open-marker end then read one clock. With no stamp the
+     onset stands as written, and the caller names that. An absent onset stays absent on both roads. */
+  function pbOnsetSec(a, sessionT0Ms) {
+    if (!a || a.onsetSec == null || !isFinite(a.onsetSec)) return null;
+    if (typeof sessionT0Ms === 'number' && isFinite(sessionT0Ms) && typeof a.tMs === 'number' && isFinite(a.tMs)) return (a.tMs - sessionT0Ms) / 1000;
+    return a.onsetSec;
   }
-  function periodicBreathingSpans(annotations, sessionDurSec) {
+  function periodicBreathingSpans(annotations, sessionDurSec, sessionT0Ms) {
     /* ∅ Tern batch 200 (244 M2) — `intervals` and `secUnplaced` are NEW FIELDS beside the five
        this reader always answered, so every caller that reads `sec` is unmoved. A share of the
        mask-on time needs the PLACE of each span and not only its length: a span the mask was off
@@ -1872,8 +1896,8 @@
     // Onset order is what makes pairing meaningful; EDF records are written in time order, but a
     // multi-record CSL is concatenated per data record and a caller may hand us a merged array.
     pb.sort(function (a, b) {
-      var ao = pbOnsetSec(a),
-        bo = pbOnsetSec(b);
+      var ao = pbOnsetSec(a, sessionT0Ms),
+        bo = pbOnsetSec(b, sessionT0Ms);
       // An onset we lack claims no place BEFORE one we have, and above all not ahead of a real Start.
       if (ao == null) return bo == null ? 0 : 1;
       if (bo == null) return -1;
@@ -1891,12 +1915,12 @@
       if (dur > 0) {
         out.sec += dur;
         out.spans++;
-        var o0 = pbOnsetSec(a);
+        var o0 = pbOnsetSec(a, sessionT0Ms);
         if (o0 == null) out.secUnplaced += dur;
         else out.intervals.push({ a: o0, b: o0 + dur });
         continue;
       }
-      var onset = pbOnsetSec(a);
+      var onset = pbOnsetSec(a, sessionT0Ms);
       if (onset == null) {
         out.onsetAbsent++; // placed nowhere on the session clock, so it pairs with nothing
         continue;
@@ -2105,7 +2129,15 @@
     var nEventsOffMaskOn = evePart.known ? evePart.outside.length : null;
     var nEventsUnplaced = evePart.known ? evePart.unplaced.length : null;
     // `durSec` (line above) is the session envelope — it closes a PB span the recording cut short.
-    var pbParts = periodicBreathingSpans(set.CSL && set.CSL.annotations, durSec);
+    var pbParts = periodicBreathingSpans(set.CSL && set.CSL.annotations, durSec, t0Ms);
+    /* A CSL span with no stamp of its own is read as if its file started with the therapy file. */
+    var pbClockReason =
+      pbParts.intervals.length &&
+      set.CSL.annotations.some(function (a) {
+        return (a.class === 'Cheyne-Stokes' || a.class === 'PeriodicBreathing') && pbOnsetSec(a) != null && !(typeof a.tMs === 'number' && isFinite(a.tMs));
+      })
+        ? 'csl-clock-absent-session-start-used'
+        : null;
     var pbSec = pbParts.sec;
     /* ∅ Tern batch 200 (244 M2) — the scored seconds the mask was actually on for. `maskOnSpans`
        above is this session's mask-on runs, so the clip and the event partition read one set. */
@@ -2343,6 +2375,7 @@
       pbMaskOnSec: pbOn.known ? pbOn.sec : null,
       pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
       pbSecUnplaced: pbParts.secUnplaced,
+      pbClockReason: pbClockReason,
       pbDenomSec: pbMaskOnSec == null ? null : +pbMaskOnSec.toFixed(3),
       pbObserved: pbObserved,
       // Leak (converted to L/min)
@@ -2497,6 +2530,7 @@
       pbSpans: pbParts.intervals.map(function (iv) {
         return { onsetSec: iv.a, durSec: iv.b - iv.a };
       }),
+      pbClockReason: pbClockReason,
       pbSecUnplaced: pbParts.secUnplaced,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
@@ -2534,6 +2568,7 @@
         pbMaskOnSec: pbOn.known ? pbOn.sec : null,
         pbDenomSec: pbMaskOnSec == null ? null : pbMaskOnSec,
         pbSecOffMaskOn: pbOn.known ? pbOn.offSec : null,
+        pbClockReason: pbClockReason,
         // The session's own token, so the night names the set it met instead of guessing one.
         pbPctReason: !pbObserved ? 'no-csl-lane' : !pbOn.known ? 'mask-on-runs-unknown' : pbMaskOnSec == null ? 'no-usage-hours' : !(pbMaskOnSec > 0) ? 'no-mask-on-second' : null,
         pbObserved: pbObserved,
@@ -2927,6 +2962,8 @@
     var leakTokens = {};
     // ∅ Tern batch 200 (244 M2) — the same token pool for the periodic-breathing share.
     var pbTokens = {};
+    /** @type {string | null} */
+    var pbClockReason = null;
     var pressNoFiniteSessions = 0;
     var pressLaneTokens = {};
     /* ∅ The EVE-scored denominator, separate from `totHours`, exactly as `pbDurSec` is separate
@@ -3051,6 +3088,7 @@
         pbDenomSec += p.pbDenomSec;
         pbOnSessions++;
         if (p.pbSecOffMaskOn != null) pbOffSec += p.pbSecOffMaskOn;
+        if (p.pbClockReason) pbClockReason = p.pbClockReason;
       } else pbTokens[p.pbPctReason || (p.pbObserved ? 'mask-on-runs-unknown' : 'no-csl-lane')] = 1;
       if (p.rrMaskOn) for (var a = 0; a < p.rrMaskOn.length; a++) RR.push(p.rrMaskOn[a]);
       if (p.tvMaskOn) for (var b = 0; b < p.tvMaskOn.length; b++) TV.push(p.tvMaskOn[b]);
@@ -3149,6 +3187,8 @@
       periodicBreathingPctReasonSet: pbOnSessions > 0 && pbDenomSec > 0 ? null : Object.keys(pbTokens).sort(),
       pbMaskOnHours: pbOnSessions ? +(pbDenomSec / 3600).toFixed(3) : null,
       pbSecOffMaskOn: pbOnSessions ? +pbOffSec.toFixed(3) : null,
+      // A share over spans whose file states no start time, placed as if it started with the therapy file.
+      pbClockReason: pbClockReason,
       pbMaskOnSessions: pbOnSessions,
       pbObservedHours: +(pbDurSec / 3600).toFixed(3),
       pbObservedSessions: pbSessions,

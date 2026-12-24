@@ -87154,6 +87154,29 @@
         T.eq('L2 · …and is not green', tile(c3), 'warn');
         T.eq('L2 · CONTROL · a full good month is green', tile(run60(2, 6)), 'good');
       }
+      /* Tern #22490 fault 2 — one night stamped 2036 owned the window that ends at the last night. */
+      var halfNights = nights(
+          Array.from({ length: 30 }, function (_, i) {
+            return [i, i % 2 ? 6 : 2];
+          })
+        ),
+        NOW = T0 + 30 * DAY,
+        bad36 = halfNights.concat(nights([[3650, 6]])),
+        lf = D.buildLongitudinal(bad36, NOW),
+        lh = D.buildLongitudinal(halfNights, NOW);
+      T.eq('F2 · a night dated in the future leaves the 30 days', [lf.compliancePct, lf.complianceNights, lf.complianceCalendarNights], [50, 30, 30]);
+      T.eq('F2 · …and is counted, beside the loaded nights', [lf.futureNights, lf.nights], [1, 31]);
+      T.eq('F2 · …and leaves the 7-day slope and its span', [lf.usageTrend7d, lf.usageTrend7dSpanDays], [lh.usageTrend7d, lh.usageTrend7dSpanDays]);
+      T.eq('F2 · the cross-night twin takes the same time', X.compliancePct(bad36, 4, NOW), 50);
+      T.eq('F2 · with no time given, nothing leaves', [D.buildLongitudinal(bad36).complianceNights, D.buildLongitudinal(bad36).futureNights], [1, 0]);
+      T.eq('F2 · a start up to one day after the given time stays', D.buildLongitudinal(halfNights, T0 + 28 * DAY).futureNights, 0);
+      T.eq('F2 · …and one millisecond more leaves', D.buildLongitudinal(halfNights, T0 + 28 * DAY - 1).futureNights, 1);
+      var allF = D.buildLongitudinal(nights([[3650, 6]]), NOW);
+      T.eq('F2 · when every night is in the future the share refuses and says why', [allF.compliancePct, allF.complianceReason, allF.futureNights], [null, 'future-stamp', 1]);
+      if (CR) {
+        T.ok('F2 · the tile prints the count', /30 calendar nights · 1 night dated in the future left out/.test(CR.renderHistory(bad36, NOW)));
+        T.ok('F2 · CONTROL · no count when no night left', !/dated in the future/.test(CR.renderHistory(halfNights, NOW)));
+      }
       T.eq(
         'L2 · a start before midnight and one after it are two nights, not three',
         D.complianceWindow([{ t0Ms: Date.UTC(2026, 5, 12, 23, 50) }, { t0Ms: Date.UTC(2026, 5, 14, 0, 10) }]).calendarNights,
@@ -87233,6 +87256,64 @@
         ),
         JSON.stringify([[null, 'no-event-offset', 300]])
       );
+
+      /* Tern #22490 fault 1 — an onset counts from the start of the CSL file, and that file does not
+         start with the therapy file. The event and the share both read the therapy clock. */
+      var cslAt = function (shiftSec, list) {
+        var set2 = set(
+          H4,
+          function () {
+            return 96;
+          },
+          {
+            csl: list.map(function (a) {
+              return Object.assign({ tMs: T0 + (shiftSec + a.onsetSec) * 1000 }, a);
+            })
+          }
+        );
+        var s = D.buildSessionFromEdf(set2);
+        var ev = F.cpapEvents({ sessions: [s] }).filter(function (e) {
+          return e.impulse === 'periodic_breathing';
+        });
+        return {
+          at: ev.map(function (e) {
+            return [(e.tMs - T0) / 1000, e.meta.durSec];
+          }),
+          reason: s.metrics.pbClockReason,
+          meta: ev[0] && ev[0].meta.clockReason,
+          on: s.metrics.pbMaskOnSec,
+          off: s.metrics.pbSecOffMaskOn,
+          pct: s.metrics.periodicBreathingPct
+        };
+      };
+      var SPAN = [{ class: 'Cheyne-Stokes', onsetSec: 50, durSec: 120 }],
+        early = cslAt(-40, SPAN),
+        late = cslAt(120, SPAN),
+        outside = cslAt(H4 + 600, SPAN),
+        openMark = cslAt(120, [{ class: 'Cheyne-Stokes', boundary: 'start', onsetSec: H4 - 620, durSec: 0 }]);
+      T.eq('F1 · a CSL file 40 s before the therapy file puts the span 40 s earlier', early.at, [[10, 120]]);
+      T.eq('F1 · a CSL file 120 s after it puts the span 120 s later', late.at, [[170, 120]]);
+      T.eq('F1 · …and the share still holds the whole span', [late.on, late.off, late.reason], [120, 0, null]);
+      T.eq('F1 · a span after the end of the session is off the mask, so its share is 0', [outside.on, outside.off, outside.pct], [0, 120, 0]);
+      T.eq('F1 · an open marker ends with the session, on the same clock', openMark.at, [[H4 - 500, 500]]);
+      var noClock = D.buildSessionFromEdf(
+          set(
+            H4,
+            function () {
+              return 96;
+            },
+            { csl: SPAN }
+          )
+        ),
+        noClockEv = F.cpapEvents({ sessions: [noClock] }).filter(function (e) {
+          return e.impulse === 'periodic_breathing';
+        })[0];
+      T.eq(
+        'F1 · with no clock in the CSL file the span keeps its written place and names the reason',
+        [(noClockEv.tMs - T0) / 1000, noClock.metrics.pbClockReason, noClockEv.meta.clockReason],
+        [50, 'csl-clock-absent-session-start-used', 'csl-clock-absent-session-start-used']
+      );
+      T.eq('F1 · CONTROL · a clocked span carries no reason on its event', late.meta, undefined);
 
       // L6 — a drift is not a step
       function cps(fn, n) {
