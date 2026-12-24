@@ -166623,6 +166623,50 @@
           timed && timed.spanMin != null && Math.abs(timed.spanMin * 60 - span) < 30 && timed.spanMin - timed.recordedMin > 10,
           'spanMin=' + (timed && timed.spanMin) + ' recordedMin=' + (timed && timed.recordedMin)
         );
+        /* Jay · residue 2026-12-23-a-stamp-column-that-moves-1-ms-gives-a-pulsedex-record-of-0-min.
+           A stamp column that holds one time and moves only its last stamp by 1 ms gave durMin 0 with a
+           coverage of 100 % and no reason. A span under half of the beat sum measures no envelope. */
+        var T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+          rr1200 = [],
+          flat = [],
+          i2;
+        for (i2 = 0; i2 < 1200; i2++) {
+          rr1200.push(1000);
+          flat.push(T0);
+        }
+        var moved = flat.slice();
+        moved[1199] = T0 + 1;
+        var m1 = P.computeResult({ vals: rr1200, tsMs: moved });
+        T.eq('a column of one time with the last stamp 1 ms later · spanReason names the cause', m1 && m1.spanReason, 'stamp-span-under-beat-sum');
+        T.eq('…durMin is the beat sum (20 min), not 0', m1 && m1.durMin, 20);
+        T.eq('…coverage is null, not 100', m1 && m1.coverage, null);
+        T.eq('…spanMin is null', m1 && m1.spanMin, null);
+        T.eq('…durationBasis says beat-sum', m1 && m1.durationBasis, 'beat-sum');
+        var f1 = P.computeResult({ vals: rr1200, tsMs: flat });
+        T.eq('a column of one time · the same reason, and the basis no longer says envelope', f1 && f1.spanReason + '/' + f1.durationBasis, 'stamp-span-under-beat-sum/beat-sum');
+        var half = [],
+          under = [];
+        for (i2 = 0; i2 < 1200; i2++) {
+          half.push(T0 + i2 * 501);
+          under.push(T0 + i2 * 499);
+        }
+        var h1 = P.computeResult({ vals: rr1200, tsMs: half });
+        T.eq('CONTROL · a span of 600.7 s, over half of the 1200 s beat sum, keeps its envelope', h1 && h1.spanReason + '/' + h1.durationBasis, 'null/envelope');
+        var u1 = P.computeResult({ vals: rr1200, tsMs: under });
+        T.eq('a span of 598.3 s, under half of the 1200 s beat sum, names the cause', u1 && u1.spanReason, 'stamp-span-under-beat-sum');
+        T.eq('CONTROL · the record with a 900 s hole has no span reason', timed && timed.spanReason, null);
+        T.eq('CONTROL · a record with no stamps has no span reason', untimed && untimed.spanReason, null);
+        var BX = P.pdBuildNodeExport || P.buildNodeExport;
+        T.ok('the PulseDex export builder is reachable', typeof BX === 'function');
+        var ex1 = typeof BX === 'function' ? BX(m1, { provenance: null, kernel: null }) : null;
+        var exRec = ex1 && (ex1.recording || {});
+        T.eq('the export carries the reason beside durationBasis', exRec && exRec.spanReason, 'stamp-span-under-beat-sum');
+        var ex0 = typeof BX === 'function' ? BX(timed, { provenance: null, kernel: null }) : null;
+        T.ok(
+          'CONTROL · the export of a sound record carries the key as null',
+          !!ex0 && ex0.recording && 'spanReason' in ex0.recording && ex0.recording.spanReason === null,
+          ex0 && JSON.stringify(ex0.recording && ex0.recording.spanReason)
+        );
       })();
 
       /* ── GlucoDex · 24 h of 5-min CGM cells, a 6 h sensor dropout, 24 h more ────────────────────── */
