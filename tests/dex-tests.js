@@ -80969,6 +80969,152 @@
        shipped model really answered over the simulator's night and picks a value strictly between
        the smallest and the largest. Both arms are then asserted non-empty, so neither the refusal
        nor the control can pass over an empty set. */
+    group('EEGDex render — a tie, a lone group, each absence reason, a short record and a truncated review say what they are (R1 to R5)', 'eegdex · charts · absence · review', function (T) {
+      var D = env.EEGDSP,
+        U = env.EEGUI;
+      if (!D || !U) {
+        T.skip('env.EEGDSP and env.EEGUI available', 'eegdex-dsp.js or eegdex-render.js is not executed by this lane');
+        return;
+      }
+      // R1
+      T.eq('R1 · a tie of two classes takes the earlier one', U.hypModal(['wake', 'deep'], 0, 2) + ' ' + U.hypModal(['deep', 'wake'], 0, 2), 'wake deep');
+      T.eq('R1 · a tie with an unscored epoch reads as unscored', U.hypModal(['wake', null], 0, 2), null);
+      var hy = [];
+      for (var i = 0; i < 960; i++) hy.push({ epoch: i, tMs: null, stage: i % 2 ? 'deep' : 'wake', conf: null, absentReason: null });
+      var hh = U.hypnoHtml({ epochSec: 30, nEpochs: 960, durSec: 28800, t0Ms: null, hypnogram: hy, quality: {} });
+      T.ok('R1 · the note states both rules', hh.indexOf('A tie with an unscored epoch reads as unscored. A tie of two classes takes the earlier one.') >= 0, 'note absent');
+      // R2
+      function bandsOf(n, absent) {
+        var ser = [];
+        for (var q = 0; q < n; q++) ser.push(absent(q) ? { rel: null, bins: null, reason: 'partial-hole' } : { rel: { delta: 0.5, theta: 0.2, alpha: 0.1, sigma: 0.05, beta: 0.1 }, bins: null });
+        return U.bandSeriesHtml({ t0Ms: null, spectra: { epochSec: 30, binHz: 1, ceilHz: 45, series: ser } });
+      }
+      function count(h, re) {
+        return (h.match(re) || []).length;
+      }
+      var lone = bandsOf(9, function (q) {
+          return q % 2 === 0;
+        }),
+        whole = bandsOf(9, function () {
+          return false;
+        }),
+        edge = bandsOf(5, function (q) {
+          return q === 1;
+        });
+      T.eq('R2 · four lone groups draw one dot in each of five bands', count(lone, /<circle /g), 20);
+      T.ok('R2 · the note counts the dots', lone.indexOf('(4 per band)') >= 0, 'count absent');
+      T.eq('R2 · a whole night draws no dot', count(whole, /<circle /g), 0);
+      T.eq('R2 · a lone first group is a dot, and the run after the hole is a line', count(edge, /<circle /g), 5);
+      // R3 · the reasons come from the engine, so a new one reds here
+      var fs = 100,
+        spe = 3000,
+        reasons = {},
+        k;
+      function add(r) {
+        if (r) reasons[r] = 1;
+      }
+      function sine(n, hz, amp) {
+        var x = new Float64Array(n);
+        for (var q = 0; q < n; q++) x[q] = amp * Math.sin((2 * Math.PI * hz * q) / fs) + 0.3 * Math.sin((2 * Math.PI * 3.1 * q) / fs);
+        return x;
+      }
+      function reasonsOf(rec, o) {
+        var a = D.analyze(rec, o || {});
+        (a.hypnogram || []).forEach(function (e) {
+          if (e.stage == null) add(e.absentReason);
+        });
+      }
+      var good = sine(4 * spe, 10, 20),
+        hole = good.slice(),
+        flat = good.slice(),
+        gone = good.slice();
+      hole[100] = NaN;
+      for (i = 0; i < spe; i++) {
+        flat[i] = 5;
+        gone[i] = NaN;
+      }
+      var part = good.slice();
+      for (i = 0; i < 1500; i++) part[i] = 5;
+      [good, hole, flat, gone, part].forEach(function (x) {
+        add(D.epochAbsence(x, 0, spe, fs, null));
+      });
+      add(D.epochAbsence(part, 0, spe, fs, { lo: -100, hi: 5 }));
+      add(D.epochAbsence(null, 0, spe, fs, null));
+      add(D.epochAbsence(good, 0, spe, 0, null));
+      add(D.epochAbsence(good, 0, 100, fs, null));
+      reasonsOf({ eeg: good, fs: fs });
+      reasonsOf({ eeg: good, fs: fs }, { stages: ['wake', null, 'deep', 'light'] });
+      reasonsOf({ eeg: good, fs: fs }, { minPosterior: 7 });
+      reasonsOf({ eeg: good, fs: fs }, { model: { schema: 'tepna.stage-net/1' } });
+      reasonsOf({ eeg: good, fs: fs }, { model: { schema: 'tepna.stage-formula/1' } });
+      reasonsOf({ eeg: sine(4 * 1920, 10, 20), fs: 64 }, { model: { schema: 'tepna.stage-net/1' } });
+      reasonsOf({
+        eeg: sine(4 * 7500, 50, 200).map(function (v, q) {
+          return 200 * Math.sin((2 * Math.PI * 50 * q) / 250);
+        }),
+        fs: 250
+      });
+      T.ok('R3 · the engine gave at least 14 reasons', Object.keys(reasons).length >= 14, Object.keys(reasons).sort().join(' '));
+      /* These need a whole night, a seam mark or an engine fault, so they are named here. */
+      ['clock-seam', 'ambiguous-posterior', 'under-half-measured', 'no-measured-signal', 'unscorable'].forEach(add);
+      var all = Object.keys(reasons),
+        seen = {};
+      T.eq(
+        'R3 · each reason has words',
+        all
+          .filter(function (r) {
+            return !U.ABSENCE_WHY[r];
+          })
+          .join(' '),
+        ''
+      );
+      T.eq(
+        'R3 · each reason has a colour',
+        all
+          .filter(function (r) {
+            return !U.ABSENCE_COLOR[r];
+          })
+          .join(' '),
+        ''
+      );
+      for (k in U.ABSENCE_COLOR) seen[U.ABSENCE_COLOR[k]] = 1;
+      T.eq('R3 · no two reasons share a colour', Object.keys(seen).length, Object.keys(U.ABSENCE_COLOR).length);
+      T.eq('R3 · the words and the colours name the same reasons', Object.keys(U.ABSENCE_WHY).sort().join(' '), Object.keys(U.ABSENCE_COLOR).sort().join(' '));
+      // R4
+      function dur(s) {
+        return (U.qualityHtml({ durSec: s, quality: {} }).match(/>(\d+ (?:s|min))</) || [])[1];
+      }
+      T.eq('R4 · a record under 2 min prints seconds', [29, 119, 120, 5400].map(dur).join(' | '), '29 s | 119 s | 2 min | 90 min');
+      // R5
+      T.eq(
+        'R5 · the review names a truncated night and its absent records',
+        U.reviewLossNote({ truncated: true, numRecords: 10, recordsRead: 7 }),
+        ' · the stored night is truncated, 3 of 10 records absent'
+      );
+      T.eq('R5 · with no record counts it claims no number', U.reviewLossNote({ truncated: true, numRecords: null, recordsRead: null }), ' · the stored night is truncated');
+      T.eq('R5 · a whole night, and one that did not say, add nothing', U.reviewLossNote({ truncated: false }) + U.reviewLossNote({ truncated: null }), '');
+      /* The whole review, over a stub page. The browser lane's own document accepts no stub. */
+      var g = U.renderReview.constructor('return this')(),
+        dsc = Object.getOwnPropertyDescriptor(g, 'document'),
+        els = {};
+      if (dsc && !dsc.writable && !dsc.set) {
+        T.skip('the review writes the note on a stubbed page', 'Node lane only — the browser runs the render in a window whose document accepts no stub');
+        return;
+      }
+      g.document = {
+        getElementById: function (id) {
+          return els[id] || (els[id] = { innerHTML: '', style: {}, textContent: '' });
+        }
+      };
+      try {
+        U.renderReview({ ok: true, view: { nEpochs: 2, truncated: true, numRecords: 10, recordsRead: 7, hypnogram: [] } });
+      } finally {
+        if (dsc) Object.defineProperty(g, 'document', dsc);
+        else delete g.document;
+      }
+      T.ok('R5 · the status line of the review carries the note', /2 epochs · the stored night is truncated, 3 of 10 records absent$/.test(els.egStatus.textContent), els.egStatus.textContent);
+    });
+
     group('EEGDex DXS-1a — a posterior under the floor refuses the stage and keeps the posterior', 'eegdex-dsp · absence · posterior-floor', function (T) {
       var D = env.EEGDSP;
       if (!D || typeof D.analyze !== 'function' || typeof D.genOvernight !== 'function' || !env.stageNet) {
