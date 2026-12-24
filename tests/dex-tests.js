@@ -161485,7 +161485,9 @@
         T.eq('CONTROL · a measured 0 is a reading and still yields a delta', kd(0, 10, 1), '-10.0');
         T.eq('CONTROL · a measured 0 on the night before yields one too', kd(10, 0, 0), '10');
       }
-      T.eq('all five delta cells route through kdelta', (src.match(/delta: prev \? kdelta\(/g) || []).length, 5);
+      T.eq('three delta cells call kdelta themselves', (src.match(/delta: prev \? kdelta\(/g) || []).length, 3);
+      T.eq('and the SDNN and rMSSD cells call it through hrvKindDelta (Tern #24342)', (src.match(/\.\.\.hrvKindDelta\(r, prev, '_(sdnn|rmssd)'\)/g) || []).length, 2);
+      T.ok('hrvKindDelta takes its figure from kdelta', /const delta = prev \? kdelta\(r\[key\], prev\[key\], 1\) : null;/.test(src));
       T.ok('no delta cell subtracts behind the prev guard alone', !/delta: prev \? \(r\._/.test(src), 'an unguarded subtraction is back');
 
       // row 64f6cbb7d28f — the pattern heatmap cell title
@@ -192214,6 +192216,32 @@
             /leave out 1 recording that a generator made\./.test(S7.run('hrvChartRowsText(hrvChartRows(__gen))')),
             S7.run('hrvChartRowsText(hrvChartRows(__gen))')
           );
+          /* Tern #24342: a tile shows a change of SDNN or rMSSD only between two rows of one class. */
+          var tile = function (label) {
+            var t = s7html('kpiStrip')
+              .split('<div class="kpi ')
+              .filter(function (x) {
+                return x.indexOf(label + '</div>') > 0;
+              })[0];
+            var m = /<div class="kpi-delta [a-z]+">([^<]*)</.exec(t || '');
+            return !t ? 'no tile' : m ? m[1] : 'none';
+          };
+          var tiles = function (modes, spans) {
+            var lines = modes.map(function (m, i) {
+              return ['2026-06-0' + (i + 1), '23:00:00', 40 + i, 60, 50, 60, 1000, 50 + 3 * i, 40 + 2 * i, 2000, 500, 700, 800, spans[i], m].join(',');
+            });
+            S7.sb.__csv = 'Date,Time,Stress,Energy,HRV,HR,Mean RR,SDNN,rMSSD,TP,HF,LF,VLF,Duration min,Recording mode\n' + lines.join('\n') + '\n';
+            S7.run('HRVDex._bare.parseCSV(__csv, { replace: true }); HRVDex.windowDays = 999; allRows = HRVDex.allRows;');
+            S7.doc.getElementById('measScope').value = 'all';
+            S7.run('allRows.forEach(function (r, i) { r._stress = 40 + i; }); rerender()'); // a node log carries no score
+            return [tile('SDNN'), tile('rMSSD'), tile('Stress')];
+          };
+          var other = 'previous recording is of a different kind';
+          T.eq('#24342 control · two rows of one class show the change', tiles(['spot', 'spot'], [480, 480]), ['↑ 3ms vs prev', '↑ 2ms vs prev', '↑ 1 vs prev']);
+          T.eq('#24342 · another statistic kind shows no change of SDNN or rMSSD, and says why', tiles(['spot', 'overnight'], [480, 480]), [other, other, '↑ 1 vs prev']);
+          T.eq('#24342 · another length class does the same', tiles(['spot', 'spot'], [5, 480]), [other, other, '↑ 1 vs prev']);
+          T.eq('#24342 · the tile does not go back to an older row of its class', tiles(['spot', 'overnight', 'spot'], [480, 480, 480]), [other, other, '↑ 1 vs prev']);
+          T.eq('#24342 control · one row has no change and no sentence', tiles(['spot'], [480]), ['none', 'none', 'none']);
           S7.doc.getElementById('measScope').value = '';
 
           /* Board #23873 N1: the 7-day stress sum covers the measured days only, so a day with no score

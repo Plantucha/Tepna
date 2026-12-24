@@ -13,7 +13,7 @@
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { smooth, getFilteredRows, computeCAMQ, camqSympMeasured, camqParaCount, _hrvUpdateExportHint } = window.HRVDex._bare;
+const { smooth, getFilteredRows, computeCAMQ, camqSympMeasured, camqParaCount, _hrvUpdateExportHint, _hrvIsAllNight, _hrvStatKind } = window.HRVDex._bare;
 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via HrvRegistry (hrvdex-registry.js). Zero-touch; safe no-op if the
@@ -734,6 +734,18 @@ function hrvCountNote(n, unit, of) {
   return Number.isFinite(n) ? ' (' + n + ' measured ' + unit + (n === 1 ? '' : 's') + ' of ' + of + ')' : ' (no count)';
 }
 
+/* SDNN and rMSSD have a change only between two rows of one length class and one statistic kind (Tern
+   #24342). A change across the two is a change of method. The tile then says why it shows none, and
+   never goes back to an older row, because its label says "vs prev". */
+const HRV_OTHER_KIND_NOTE = 'previous recording is of a different kind';
+function hrvSameClass(a, b) {
+  return _hrvIsAllNight(a) === _hrvIsAllNight(b) && _hrvStatKind(a) === _hrvStatKind(b);
+}
+function hrvKindDelta(r, prev, key) {
+  const delta = prev ? kdelta(r[key], prev[key], 1) : null;
+  return delta === null || hrvSameClass(r, prev) ? { delta } : { delta: null, noDelta: HRV_OTHER_KIND_NOTE };
+}
+
 function renderKPIs(rows) {
   const r = hrvCardRow(rows[rows.length - 1]);
   const prev = rows.length > 1 ? hrvCardRow(rows[rows.length - 2]) : null;
@@ -756,7 +768,7 @@ function renderKPIs(rows) {
       val: r._sdnn != null ? r._sdnn.toFixed(1) : undefined,
       sub: 'ms — ' + hrvRowDay(r),
       color: hrvTone('_sdnn', r._sdnn),
-      delta: prev ? kdelta(r._sdnn, prev._sdnn, 1) : null,
+      ...hrvKindDelta(r, prev, '_sdnn'),
       unit: 'ms'
     },
     {
@@ -764,7 +776,7 @@ function renderKPIs(rows) {
       val: r._rmssd != null ? r._rmssd.toFixed(1) : undefined,
       sub: 'ms — parasympathetic',
       color: hrvTone('_rmssd', r._rmssd),
-      delta: prev ? kdelta(r._rmssd, prev._rmssd, 1) : null,
+      ...hrvKindDelta(r, prev, '_rmssd'),
       unit: 'ms'
     },
     {
@@ -974,7 +986,7 @@ function renderKPIs(rows) {
         const cls = v === 0 ? 'neutral' : isGood ? 'up' : 'down';
         const arrow = v === 0 ? '→' : v > 0 ? '↑' : '↓';
         dHtml = `<div class="kpi-delta ${cls}">${arrow} ${Math.abs(v)}${k.unit} vs prev</div>`;
-      }
+      } else if (k.noDelta) dHtml = `<div class="kpi-delta neutral">${escapeHTML(k.noDelta)}</div>`;
       // 'neutral' = a real value with NO verdict, for a metric whose reference band does not apply
       // to this row (e.g. LF/HF on an all-night recording). It must render in the ordinary text
       // colour: the ternary below falls through to --red, so an ungraded value would otherwise
