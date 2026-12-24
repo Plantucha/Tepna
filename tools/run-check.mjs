@@ -117,6 +117,7 @@ export const STEPS = [
   'verify:residue-cite-delta',
   'verify:detector-advisory',
   'verify:bus-conf-provenance',
+  'verify:git-env-selftests',
   'verify:sidecar-census',
   'verify:defect-pins',
   'verify:survivor-ratchet',

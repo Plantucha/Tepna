@@ -47,6 +47,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findings as steFindings, readGlossary, scan as steScan } from './ste-lint.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
@@ -523,6 +524,8 @@ export function localStatus(failures) {
 }
 
 export function selftest() {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   const fail = [];
   let ran = 0;
   const ok = (c, w) => {

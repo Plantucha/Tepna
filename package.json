@@ -107,6 +107,7 @@
     "verify:paper-claim-markers": "node tools/paper-claim-markers.mjs --base origin/main",
     "verify:record-privacy": "node tools/record-privacy.mjs",
     "verify:bus-conf-provenance": "node tools/bus-conf-provenance.mjs --base origin/main",
+    "verify:git-env-selftests": "node tools/git-env-selftests.mjs",
     "verify:sidecar-census": "node tools/sidecar-census.mjs",
     "verify:defect-pins": "node tools/defect-pin-census.mjs",
     "verify:survivor-ratchet": "node tools/mutation-survivors.mjs ratchet --expect 0",

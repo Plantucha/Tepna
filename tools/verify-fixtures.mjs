@@ -61,6 +61,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { refuseUnknownArgvOrExit, isCliEntry } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 import { exitFor } from './verdict-exit.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 
@@ -265,6 +266,8 @@ export function bootstrapExempt(failLines, firstStamp, failing) {
    every gate rather than on the rare day someone adds a fixture. Placed before any corpus work so it
    needs neither the corpus nor the ledger. */
 if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
+  /* A caller can hold `GIT_DIR`, and `git init` below would then write to that repository (`git-env.mjs`). */
+  dropCallerGitEnv();
   const L = (names) => `  ✕ ${S31_LABEL} (a claim nothing in CI can re-run must record what DID)  — got [${names.map((n) => '"' + n + '"').join(',')}] · want []`;
   const OTHER = '  ✕ [GlucoDex equiv] compute() ≡ committed export  — 3 fields differ';
   const NEW = ['integrator_apnea_null_twins.node-export.json'];
@@ -405,7 +408,7 @@ if (process.argv.includes('--selftest') && isCliEntry(import.meta.url)) {
     for (const d of ['tools', 'tests', 'provenance', 'uploads']) fs.mkdirSync(path.join(tree, d));
     // the judge reading asks git for the checkout, so the stand-in tree is one
     execFileSync('git', ['init', '-q', tree]);
-    for (const f of ['tools/verify-fixtures.mjs', 'tools/regen-goldens-core.mjs', 'tools/write-root.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
+    for (const f of ['tools/verify-fixtures.mjs', 'tools/git-env.mjs', 'tools/regen-goldens-core.mjs', 'tools/write-root.mjs', 'tools/run-progress.mjs', 'tools/argv-guard.mjs', 'tools/verdict-exit.mjs', 'verdict.js', 'manifest-gate.js', 'MotionDex.html'])
       fs.copyFileSync(path.join(REPO, f), path.join(tree, f));
     const frag = path.join(tree, 'provenance', 'A.json');
     const runWith = (suite, fixtures) => {

@@ -6,6 +6,9 @@
 # `stale-file.yml`. The first form of this test held a copy of the step, so a fault of the step was a
 # fault of the copy, and the copy printed its verdicts and always exited 0 (2026-12-23).
 set -uo pipefail
+# A caller can hold GIT_DIR, and `git init` below would then write to that repository (tools/git-env.mjs).
+# shellcheck disable=SC2046 # one word for each name
+unset $(git rev-parse --local-env-vars)
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 D="$(mktemp -d)" || exit 1
 trap 'rm -rf "$D"' EXIT

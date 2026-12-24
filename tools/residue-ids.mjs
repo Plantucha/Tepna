@@ -57,6 +57,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { isCliEntry } from './argv-guard.mjs';
+import { dropCallerGitEnv } from './git-env.mjs';
 /* THE POINTER JUDGE HAS ONE HOME. `tools/residue-cite-drift.mjs` classifies a citation, and this
    reader borrows that judgement rather than keeping a second copy, so the two tools can never
    disagree about what `moved` means. */
@@ -1959,8 +1960,8 @@ const IS_CLI = isCliEntry(import.meta.url);
 if (IS_CLI && process.argv.includes('--selftest')) {
   /* THE SCRATCH REPOSITORIES BELOW ANSWER FOR THEMSELVES. A git hook exports `GIT_DIR`, and `git init` then
      writes to THAT repository: from a linked worktree it sets `core.bare = true` in the shared config, and
-     each checkout stops (board #21989). So no `GIT_*` variable of the caller stays in this run. */
-  for (const k of Object.keys(process.env)) if (k.startsWith('GIT_')) delete process.env[k];
+     each checkout stops (board #21989). So no variable of the caller that names a repository stays in this run. */
+  dropCallerGitEnv();
   let ran = 0; // incremented by the assertion helper itself — a count is computed, never typed
   const assert = (c, m) => {
     ran++;
@@ -2653,7 +2654,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const here = path.dirname(fileURLToPath(import.meta.url));
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'git-env.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
         copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const K = '2026-10-20-a-scratch-row';
@@ -2739,7 +2740,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
       const here = path.dirname(fileURLToPath(import.meta.url));
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'git-env.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
         copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
@@ -2801,7 +2802,7 @@ if (IS_CLI && process.argv.includes('--selftest')) {
     try {
       mkdirSync(path.join(scratch, 'tools'));
       mkdirSync(path.join(scratch, 'briefs'));
-      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
+      for (const f of ['residue-ids.mjs', 'argv-guard.mjs', 'git-env.mjs', 'residue-cite-drift.mjs', 'merge-base.mjs', 'regex-escape-core.mjs', 'verdict-exit.mjs', 'write-root.mjs'])
         copyFileSync(path.join(here, f), path.join(scratch, 'tools', f));
       copyFileSync(path.join(here, '..', 'verdict.js'), path.join(scratch, 'verdict.js'));
       const g = (...a) => execFileSync('git', ['-c', 'user.email=a@b.c', '-c', 'user.name=selftest', ...a], { cwd: scratch, encoding: 'utf8' });
