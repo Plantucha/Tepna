@@ -41,7 +41,7 @@
 <header class="rail">
   <div class="rail-in">
     <a class="brand" href="How It's Wired - the Dex Suite.html"><svg class="brandmark" viewBox="0 0 100 100" aria-hidden="true" style="width:17px;height:17px;flex:none;filter:drop-shadow(0 0 5px rgba(61,224,208,.4))"><defs><linearGradient id="tgrad" x1="14" y1="10" x2="86" y2="88" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3DE0D0"/><stop offset=".58" stop-color="#58A6FF"/><stop offset="1" stop-color="#A78BFA"/></linearGradient></defs><g fill="none" stroke="url(#tgrad)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></g></svg>How it's wired <small>Tepna</small></a>
-    <nav class="rail-nodes"><a href="How It's Wired - OxyDex.html">OxyDex</a><a href="How It's Wired - ECGDex.html">ECGDex</a><a href="How It's Wired - PulseDex.html">PulseDex</a><a href="How It's Wired - PpgDex.html">PpgDex</a><a href="How It's Wired - HRVDex.html">HRVDex</a><a href="How It's Wired - GlucoDex.html">GlucoDex</a><a href="How It's Wired - CPAPDex.html">CPAPDex</a><a href="How It's Wired - Integrator.html" style="color:var(--purple)">Integrator</a><a href="How It's Wired - SynthGen.html">SynthGen</a><a href="How It's Wired - Experiments.html">Experiments</a><a href="How It's Wired - Science Papers.html">Papers</a></nav>
+    <nav class="rail-nodes"><a href="How It's Wired - OxyDex.html">OxyDex</a><a href="How It's Wired - ECGDex.html">ECGDex</a><a href="How It's Wired - PulseDex.html">PulseDex</a><a href="How It's Wired - PpgDex.html">PpgDex</a><a href="How It's Wired - HRVDex.html">HRVDex</a><a href="How It's Wired - GlucoDex.html">GlucoDex</a><a href="How It's Wired - CPAPDex.html">CPAPDex</a><span class="tool-off">MotionDex</span><span class="tool-off">EEGDex</span><a href="How It's Wired - Integrator.html" style="color:var(--purple)">Integrator</a><a href="How It's Wired - SynthGen.html">SynthGen</a><a href="How It's Wired - Experiments.html">Experiments</a><a href="How It's Wired - Science Papers.html">Papers</a></nav>
   </div>
 </header>
 
@@ -66,7 +66,7 @@
   <section class="sec" style="border-top:none;">
     <div class="sec-num">THE NODES</div>
     <h2 class="sec-h">Nine receptors, one signal each</h2>
-    <p class="sec-d">A -Dex node is an afferent receptor: it senses exactly one physiological signal and emits events onto the Ganglior bus. Nodes never import each other — they meet only through the export contract, fused by the Integrator. Pick a node to see its wiring. Seven of the nine nodes have a wiring page; MotionDex and EEGDex have none.</p>
+    <p class="sec-d">A -Dex node is an afferent receptor: it senses exactly one physiological signal and emits events onto the Ganglior bus. Nodes never import each other — they meet only through the export contract, fused by the Integrator. Pick a node to see its wiring.</p>
     <div class="ngrid">
       <a class="ncard" href="How It's Wired - OxyDex.html">
         <div class="nc-top"><span class="nc-glyph">🩸</span><span class="nc-node">OxyDex</span></div>
@@ -117,6 +117,20 @@
         <p>CPAP therapy analyzer</p>
         <span class="nc-open">See how it's wired →</span>
       </a>
+      <span class="tool-off">
+        <div class="nc-top"><span class="nc-glyph">🧭</span><span class="nc-node">MotionDex</span></div>
+        <h3>Body motion</h3>
+        <div class="nc-dev">Polar H10 · Verity Sense accelerometer</div>
+        <p>Body position, activity and the breathing effort that moves the chest.</p>
+        <span class="nc-open">See how it's wired →</span>
+      </span>
+      <span class="tool-off">
+        <div class="nc-top"><span class="nc-glyph">⚡</span><span class="nc-node">EEGDex</span></div>
+        <h3>Brain waves</h3>
+        <div class="nc-dev">Muse headband EEG</div>
+        <p>Band powers, and a sleep stage for each 30-second epoch from a fitted model.</p>
+        <span class="nc-open">See how it's wired →</span>
+      </span>
       <a class="ncard integ" href="How It's Wired - Integrator.html">
         <div class="nc-top"><span class="nc-glyph">🧠</span><span class="nc-node">Integrator</span></div>
         <h3>The fusion layer</h3>

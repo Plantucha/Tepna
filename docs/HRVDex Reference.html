@@ -429,16 +429,16 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <div class="mg">
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">HRV Score</span><span class="mf">Autonomic-Readiness Composite</span></div><span class="mt tc">Core</span></div>
-  <p class="md">A 0&#x2013;100 readiness headline blending vagal HRV against your baseline.</p><div class="fb"><div class="fl">Method</div><div class="ft">blend of ln rMSSD, SDNN-Z and momentum</div></div><div class="no-norm-note">Internal &#x2014; directional, baseline-relative.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; HRVDex autonomic-readiness composite &#x2014; internal"></span></div>
+  <p class="md">A 0&#x2013;100 headline: the readiness score of the vendor. HRVDex reads it and does not compute it.</p><div class="fb"><div class="fl">Source</div><div class="ft">the Welltory file; an import from a node carries none</div></div><div class="no-norm-note">Directional only.</div>
+<span class="ev-corner ev-experimental" title="Experimental &#x2014; Vendor score, read from the Welltory file &#x2014; HRVDex does not compute it"></span></div>
 <div class="mc">
   <div class="mh"><div class="mi"><span class="ma">Stress</span><span class="mf">HRV-Derived Stress</span></div><span class="mt tc">Core</span></div>
-  <p class="md">An inverse-HRV stress estimate &#x2014; rises as variability falls.</p><div class="fb"><div class="fl">Method</div><div class="ft">inverse function of rMSSD / HF vs baseline</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; HRV-derived stress score &#x2014; composite"></span></div>
+  <p class="md">The stress score of the vendor. HRVDex reads it and does not compute it.</p><div class="fb"><div class="fl">Source</div><div class="ft">the Welltory file; an import from a node carries none</div></div><div class="no-norm-note">Directional only.</div>
+<span class="ev-corner ev-experimental" title="Experimental &#x2014; Vendor score, read from the Welltory file &#x2014; HRVDex does not compute it"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Energy</span><span class="mf">HRV-Derived Energy</span></div><span class="mt ta">Advanced</span></div>
-  <p class="md">A composite energy/activation estimate.</p><div class="fb"><div class="fl">Method</div><div class="ft">blend of HRV level, balance and recovery</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; HRV-derived energy score &#x2014; composite"></span></div>
+  <p class="md">The energy score of the vendor. HRVDex reads it and does not compute it.</p><div class="fb"><div class="fl">Source</div><div class="ft">the Welltory file; an import from a node carries none</div></div><div class="no-norm-note">Directional only.</div>
+<span class="ev-corner ev-experimental" title="Experimental &#x2014; Vendor score, read from the Welltory file &#x2014; HRVDex does not compute it"></span></div>
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">ANS Load</span><span class="mf">Autonomic Burden</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">A composite estimate of overall autonomic load.</p><div class="fb"><div class="fl">Method</div><div class="ft">from SI, LF/HF and HRV deficit vs baseline</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
@@ -453,8 +453,8 @@ body.light .mob-drawer-panel{background:#FFFFFF}
 <span class="ev-corner ev-experimental" title="Experimental &#x2014; Days with ARI&lt;0.9 over 14 d &#x2014; composite"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Coherence</span><span class="mf">HRV Coherence</span></div><span class="mt tr">Research</span></div>
-  <p class="md">A heart-rhythm coherence estimate (spectral peak sharpness around ~0.1 Hz).</p><div class="fb"><div class="fl">Method</div><div class="ft">peak-power / total-power around the coherence band</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
-<span class="ev-corner ev-experimental" title="Experimental &#x2014; HRV coherence &#x2014; internal composite"></span></div>
+  <p class="md">The coherence score of the vendor. HRVDex reads it and does not compute it.</p><div class="fb"><div class="fl">Source</div><div class="ft">the Welltory file; an import from a node carries none</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
+<span class="ev-corner ev-experimental" title="Experimental &#x2014; Vendor score, read from the Welltory file &#x2014; HRVDex does not compute it"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">EFC Index</span><span class="mf">Energy-Fatigue-Capacity</span></div><span class="mt tr">Research</span></div>
   <p class="md">A readiness blend of energy, fatigue and capacity.</p><div class="fb"><div class="fl">Method</div><div class="ft">weighted blend of Energy, fatigue and HRV capacity</div></div><div class="no-norm-note">Internal &#x2014; directional only.</div>
