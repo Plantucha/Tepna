@@ -468,7 +468,12 @@ import { PPGUI } from './ppgdex-render.js';
       ' pulses · ' +
       // #18394 — a refused or absent rate prints a dash, never "null bpm" (§∅).
       (Number.isFinite(r.dispHr) ? evBadge('Pulse HR') + r.dispHr + ' bpm · ' : 'pulse rate — · ') +
-      (window.PPGProfile.settleCut(r) ? window.PPGProfile.durText(r) : r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : (r.durSec / 60).toFixed(1) + ' min') +
+      // At a tier edge the length rounds DOWN, so a record under 90 min never reads "1.5 h" beside the tier `short`.
+      (window.PPGProfile.settleCut(r)
+        ? window.PPGProfile.durText(r)
+        : r.durSec >= 3600
+          ? window.PPGProfile.hoursText(r.durSec)
+          : window.PPGProfile.minOf(r.durSec, +(r.durSec / 60).toFixed(1)).toFixed(1) + ' min') +
       '<br>' +
       (r.hrvRefusal === 'no-pulse-contact'
         ? 'not analyzable — no pulse contact on the sensor'
@@ -1286,7 +1291,7 @@ import { PPGUI } from './ppgdex-render.js';
       ],
       /* The value is the analysed span. When the edge-settle floor cut the record, the note names the
          recorded span, so no reader takes 21.2 min for the length of a 30 min file. */
-      ['Duration', r.durMin, 'min', r.tier + (cut ? ' · ' + window.PPGProfile.durText(r) + ' (edge-settle cut)' : ''), us ? 'warn' : 'ok'],
+      ['Duration', window.PPGProfile.durMinText(r), 'min', r.tier + (cut ? ' · ' + window.PPGProfile.durText(r) + ' (edge-settle cut)' : ''), us ? 'warn' : 'ok'],
       ['Sample rate', r.fs, 'Hz', 'median ns delta'],
       /* F1 — THE REASON IS PUBLISHED, SO NO SURFACE INVENTS ITS OWN. `channelReason` now names a
          second refusal beside the unscored one: a rank whose column the beat vote refuses. A row
