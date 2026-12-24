@@ -873,7 +873,7 @@ _PHASE_ADEV_NAME = _NOISE[0][1]
 _PHASE_MDEV_NAMES = (_NOISE_MDEV[0][1], _NOISE_MDEV[1][1])
 
 
-def _unclassified(points, key):
+def _unclassified(points):
     """Why `classify` got no slope for a curve: `slope` needs 3 taus with a value above 0. The curve is
     short, or it is long enough and too many of its values are exactly 0 (a series with few levels:
     one that alternates 0, 1 has an ADEV of 0 at each tau above the first)."""
@@ -923,8 +923,8 @@ def identify(phase, tau0, adev_points=None, mdev_points=None):
         "phase_noise": resolved,
         "taus": {"adev": len(a), "mdev": len(md)},
         "reasons": {
-            "adev": None if a_cls else _unclassified(a, "adev"),
-            "mdev": None if m_cls else _unclassified(md, "mdev"),
+            "adev": None if a_cls else _unclassified(a),
+            "mdev": None if m_cls else _unclassified(md),
         },
     }
 
@@ -1078,7 +1078,7 @@ def stability(phase, tau0, tdev_tau=None, sample_times=None, gap_k=4.0):
         "classification": cls,
         # Why `classification` is None, and None when it is a record. The curve has 3 taus or more
         # here and not all are 0, so the one cause is too few taus ABOVE 0 for a slope.
-        "classification_reason": None if cls else _unclassified(pts, "adev"),
+        "classification_reason": None if cls else _unclassified(pts),
         # A SECOND, INDEPENDENT OPINION on the same question (Riley & Greenhall 2004). It fits no slope,
         # so it has no boundary to refuse near — where `classification` declines because the CI straddles
         # an edge, this still answers. Published beside rather than instead: see `noise_id`'s note on the

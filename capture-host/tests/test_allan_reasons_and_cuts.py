@@ -169,9 +169,9 @@ def test_identify_names_a_short_curve_and_a_curve_of_zeros_apart():
     got = allan.identify([], 1.0, short, zeros)
     assert got["adev"] is None and got["mdev"] is None
     assert got["reasons"] == {"adev": "fewer-than-3-taus", "mdev": "fewer-than-3-taus-above-zero"}
-    assert allan._unclassified([], "adev") == "fewer-than-3-taus"
-    assert allan._unclassified(zeros[:3], "mdev") == "fewer-than-3-taus-above-zero"
-    assert allan._unclassified(zeros[:2], "mdev") == "fewer-than-3-taus"
+    assert allan._unclassified([]) == "fewer-than-3-taus"
+    assert allan._unclassified(zeros[:3]) == "fewer-than-3-taus-above-zero"
+    assert allan._unclassified(zeros[:2]) == "fewer-than-3-taus"
 
 
 def test_control_a_clean_series_has_two_classifications_and_no_reason():
