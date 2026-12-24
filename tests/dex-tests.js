@@ -63418,6 +63418,47 @@
         var at = (U[fn](split).match(/>\d\d:\d\d:\d\d</g) || []).join(' ');
         T.eq('the axis of ' + fn + ' shows the time behind the hole', at, '>22:00:00< >22:00:30< >22:01:00< >11:02:00< >11:02:30< >11:03:00<');
       });
+      /* THE RASTER SCALES BY THE SAMPLES (Tern #24134). The same night with no hole in its duration must draw
+         the same picture: the stages and the events hold seconds of samples. */
+      function rasterOf(s, more) {
+        var o = {},
+          k;
+        for (k in s) o[k] = s[k];
+        o.spindles = {
+          spindles: [10, 95, 170].map(function (at) {
+            return { atSec: at, durSec: 1, stage: at < 90 ? 'light' : 'deep', peakRatio: 3 };
+          }),
+          population: {}
+        };
+        for (k in more || {}) o[k] = more[k];
+        return U.spindleRasterHtml(o);
+      }
+      var holed = rasterOf(split);
+      T.eq('a hole that is not filled moves no stage and no event of the raster', holed, rasterOf(split, { durSec: 180, clockSeams: null }));
+      T.ok(
+        'CONTROL · the raster draws the last stage up to the right edge',
+        (holed.match(/<path d="[^"]*"/g) || []).length >= 3 &&
+          Math.max.apply(
+            null,
+            (holed.match(/H[\d.]+/g) || ['H0']).map(function (h) {
+              return +h.slice(1);
+            })
+          ) > 600,
+        (holed.match(/<path d="[^"]*"/g) || []).join(' ').slice(0, 300)
+      );
+      /* 6 epochs are 180 s. With a tail of 20 s the last epoch ends at 180 of 200. */
+      function rightEdge(tailSec) {
+        return Math.max.apply(
+          null,
+          rasterOf(whole, { quality: { tailSec: tailSec } })
+            .match(/H[\d.]+/g)
+            .map(function (h) {
+              return +h.slice(1);
+            })
+        );
+      }
+      var leftEdge = +/<path d="M([\d.]+)/.exec(rasterOf(whole))[1];
+      T.approx('the tail that fills no epoch keeps its place in the scale', (rightEdge(20) - leftEdge) / (rightEdge(0) - leftEdge), 0.9, 0.001);
       T.ok('the sentence of the refused epoch is true for both', /step back/.test(U.ABSENCE_WHY['clock-seam']) && /hole/.test(U.ABSENCE_WHY['clock-seam']));
     });
 
