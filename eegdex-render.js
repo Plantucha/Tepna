@@ -1148,7 +1148,8 @@
       H = 170,
       ymx = 0,
       last = swaNumber(per, per.length - 1),
-      slots = Math.max(last + 1, (sw.population && sw.population.stretches) || 0), // an excluded stretch keeps an empty place
+      stretches = sw.population ? sw.population.stretches : null,
+      slots = stretches > last + 1 ? stretches : last + 1, // an excluded stretch keeps an empty place
       i,
       v;
     for (i = 0; i < per.length; i++) {
