@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9bebebb9df04" data-compute-hash="5faee0571d9a"><head>
+<html lang="en" data-manifest-hash="3fdf435a116b" data-compute-hash="5faee0571d9a"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6EDGirLpAVYeusYqnqNsKnWDA7y8BMdM9Cr/drpRKT8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JrEoG+MGhRnaRHoynPBftb4KYtemaAGZjafTQv9xVXE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MY4N4yYvjKO5H+nIZRDE+WrQcZl9XX0SVYVRtHXNdHc=' 'sha256-NMU9VqR07KWifuX0rge4kD7TJ2SU025SN8qWMhEwuR8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WpK+SiHVac2o9Sl+b9eqo9ir7dynLJUc8DoLPeeBSKU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dIJZs6OWUtr+NfHVJdAsM0lRmyNQM7c5tTMSyF2yqqg=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6EDGirLpAVYeusYqnqNsKnWDA7y8BMdM9Cr/drpRKT8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-BRincn415C8kDJmJYnV9WalCxNpeqqsLSR28epUsLPw=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-JrEoG+MGhRnaRHoynPBftb4KYtemaAGZjafTQv9xVXE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NMU9VqR07KWifuX0rge4kD7TJ2SU025SN8qWMhEwuR8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WpK+SiHVac2o9Sl+b9eqo9ir7dynLJUc8DoLPeeBSKU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dIJZs6OWUtr+NfHVJdAsM0lRmyNQM7c5tTMSyF2yqqg=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v4.0.0</title>
@@ -1887,6 +1887,7 @@ body.light #exportBar {
 .readiness-zone-chip.ok   { background: rgba(45,212,191,.10);  color: var(--status-ok);      border: 1px solid rgba(45,212,191,.2); }
 .readiness-zone-chip.warn { background: rgba(245,158,11,.08);  color: var(--status-caution); border: 1px solid rgba(245,158,11,.2); }
 .readiness-zone-chip.bad  { background: rgba(248,113,113,.08); color: var(--status-concern); border: 1px solid rgba(248,113,113,.2); }
+.readiness-zone-chip.neutral { background: rgba(148,163,184,.08); color: var(--text); border: 1px solid rgba(148,163,184,.2); }
 
 @keyframes heroEntrance {
   from { opacity: 0; transform: translateY(16px) scale(.97); }
@@ -14444,6 +14445,19 @@ const pxSpanTxt = (rws) => {
    night counted as several days. The fit now reads each row's own `tMs` in days. A row with no stamp,
    or with no finite lnRMSSD, leaves the fit. Under 4 placed rows, or over a span of 0, there is no
    slope, so the answer is null. The chip prints the count and the span beside its arrow. */
+/* JAY-HRV-3 — the rule of `slopeDirection` in hrvdex-dsp.js: 1 or −1 when |slope| / SE passes the
+   two-sided 5 % point of Student's t at n − 2 degrees of freedom, 0 when it does not, and null when
+   the table holds no point for the count. The window holds 14 rows at most. */
+const PX_T_975 = [12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179];
+const pxSlopeDirection = (pts, slope, mx, my, sxx) => {
+  const tCrit = PX_T_975[pts.length - 3];
+  if (tCrit === undefined || !Number.isFinite(slope)) return null;
+  // An absolute limit: it assumes values of size 1, such as ln(rMSSD).
+  if (Math.abs(slope) * Math.sqrt(sxx) < 1e-9) return 0;
+  const sse = pts.reduce((s, p) => s + (p.y - my - slope * (p.x - mx)) ** 2, 0);
+  const se = Math.sqrt(sse / (pts.length - 2) / sxx);
+  return Math.abs(slope) > tCrit * se ? Math.sign(slope) : 0;
+};
 const pxMomentum = (rws) => {
   const pts = [];
   for (const r of rws || []) {
@@ -14460,7 +14474,7 @@ const pxMomentum = (rws) => {
     de += (p.x - mx) ** 2;
   }
   if (!(de > 0)) return null;
-  return { slopePerDay: nu / de, n: pts.length, spanDays: pxSpanDays(pts) };
+  return { slopePerDay: nu / de, dir: pxSlopeDirection(pts, nu / de, mx, my, de), n: pts.length, spanDays: pxSpanDays(pts) };
 };
 
 /* ONE RATIO, ONE NAME (owner 2026-12-23, #19919). The hero called it "Recovery" and the tile "Recov
@@ -14521,10 +14535,9 @@ function renderHeroPx(r) {
   if (hist && hist.rows.length >= 4) {
     const mo = pxMomentum(hist.rows.slice(-14));
     if (mo) {
-      const mom = mo.slopePerDay;
-      const c = mom > 0.002 ? 'ok' : mom > -0.01 ? 'warn' : 'bad';
-      const a = mom > 0.002 ? '↗' : mom > -0.01 ? '→' : '↘';
-      const t = mom > 0.002 ? 'HRV trending up' : mom > -0.01 ? 'HRV holding steady' : 'HRV trending down';
+      const c = mo.dir === 1 ? 'ok' : mo.dir === -1 ? 'bad' : 'neutral';
+      const a = mo.dir === 1 ? '↗' : mo.dir === -1 ? '↘' : '→';
+      const t = mo.dir === 1 ? 'HRV trending up' : mo.dir === -1 ? 'HRV trending down' : 'No clear HRV trend';
       chips += `<div class="readiness-zone-chip ${c}">${a} ${t} · ${mo.n} meas/${mo.spanDays}d</div>`;
     }
     /* Measurements in the last 14 rows under 90 % of the mean of the whole log, over the span those rows
