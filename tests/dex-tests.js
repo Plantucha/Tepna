@@ -189752,6 +189752,27 @@
       T.eq('a quality of 0.57 is low', share(600, 0.57), 1);
       T.eq('a quality of 0.59 is not low', share(600, 0.59), 0);
       T.eq('∅ no beat with a quality: the share is absent, never 0', share(0, 0, true), null);
+      // beats 0-299 have a low quality; `lost` takes the quality of some beats away
+      var part = function (lost) {
+        var peaks = [],
+          sqi = [];
+        for (var i = 0; i < 600; i++) {
+          peaks.push(i * 130);
+          sqi.push(lost(i) ? NaN : i < 300 ? 0.3 : 0.9);
+        }
+        return D.lowQualityShare(peaks, sqi, 130, 0);
+      };
+      var fewer = part(function (i) {
+        return i < 300 && i % 3 > 0;
+      });
+      T.ok('∅ two in three low beats lose their quality: the share stays about one half', Math.abs(fewer - 0.5) < 0.05, fewer);
+      T.eq(
+        '∅ the good half has no quality: its windows are not in the count',
+        part(function (i) {
+          return i >= 300;
+        }),
+        1
+      );
       T.eq('∅ fewer than 20 beats: the share is absent', D.lowQualityShare([0, 130, 260], [0.3, 0.3, 0.3], 130, 0), null);
       T.eq('a share of one third has the mark', D.rateLineLowQuality(1 / 3), true);
       T.eq('…a share just below it does not', D.rateLineLowQuality(0.333), false);

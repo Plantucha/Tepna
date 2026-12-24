@@ -1924,16 +1924,18 @@
   // ════════════════════════════════════════════════════════════════════════
   /* The two limits of the low-quality note, our own choice, from made-up records only (Tern #22663). A window
      is low when its mean beat quality is below 0.58, and the note shows when a third of the windows are low.
-     With seeds not used for the choice, 45 of 45 noise records with over 1 % wrong seconds got the note, and
-     0 of 45 guard records did. A record with noise in 40 % also gets it while its line is still correct. */
+     The proof, 75 noise records of 900 s with seeds not used for the choice; bad is over 9 wrong seconds:
+       · the code before the trust-share rule of the rate line (main 74fa2dd8b): 45 of 45 bad records got it;
+       · with that rule, which keeps more seconds: 46 of 48. The two without it have 10 and 11 wrong seconds.
+     0 of 45 guard records got it in both. With noise in 40 % of the record, a mostly correct line also gets it. */
   const BC_LOW_QUALITY = 0.58;
   const BC_LOW_QUALITY_SHARE = 1 / 3;
   /* THE QUALITY CUE OF `beatConfidence` IS RELATIVE, SO IT CANNOT SEE A RECORD THAT IS NOISY IN MOST PARTS.
      It compares a window with the median of the record, and there the median is noise too. This share is
      absolute. It reads the same windows: each second from the first beat to the last, 30 s on each side,
-     with a beat that has no quality counted as 1. It stands outside `beatConfidence`, whose body is one text
+     and only the beats that have a quality. It stands outside `beatConfidence`, whose body is one text
      with the PpgDex copy, and the limit below was found on ECG only. */
-  /** Share of the windows with beats whose mean quality is low; null when no beat had a quality.
+  /** Share of the windows with a known quality whose mean is low; null when no beat had a quality.
    * @param {ArrayLike<number>} peaks @param {ArrayLike<number>|null} sqi @param {number} fs @param {number|null} [t0Ms] */
   function lowQualityShare(peaks, sqi, fs, t0Ms) {
     const n = peaks ? peaks.length : 0,
@@ -1947,16 +1949,12 @@
     // running sums: the beats and the quality before second i
     const cnt = new Float64Array(S + 1),
       sum = new Float64Array(S + 1);
-    let nSqi = 0;
     for (let k = 0; k < n; k++) {
       const s = secAt(k) - s0;
-      if (!(s >= 0 && s < S)) continue;
-      const has = Number.isFinite(sqi[k]);
-      if (has) nSqi++;
+      if (!(s >= 0 && s < S) || !Number.isFinite(sqi[k])) continue; // ∅ no quality is not a good quality
       cnt[s + 1]++;
-      sum[s + 1] += has ? sqi[k] : 1;
+      sum[s + 1] += sqi[k];
     }
-    if (!nSqi) return null;
     for (let i = 0; i < S; i++) {
       cnt[i + 1] += cnt[i];
       sum[i + 1] += sum[i];
