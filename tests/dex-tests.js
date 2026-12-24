@@ -170351,6 +170351,35 @@
         T.eq('…and no window goes to the slower-period gate', e.windowsSlower, 0);
       });
 
+      // Board #20264 finding 5 · a slow breath whose third harmonic leads read at three times its rate: 6 /min read 18.
+      function third(brpm, h) {
+        return function (t) {
+          return sine(brpm)(t) + h * sine(3 * brpm)(t);
+        };
+      }
+      var thirdSeen = 0;
+      [5, 6, 7, 8, 9].forEach(function (b) {
+        [0.5, 1, 1.5].forEach(function (h) {
+          var e = MD.respiratoryEffort(chest(600, 1, third(b, h)), T0, 600, 'mg');
+          thirdSeen += e.respRateReason === 'slower-period' ? 1 : 0;
+          T.eq(b + ' /min with a third harmonic of ' + h * 100 + ' % has no rate, not three times the rate', JSON.stringify([e.rateBrpm, e.nBreaths, e.respRateMethod]), '[null,null,null]');
+          T.ok('…and the reason is one of the two period refusals', e.respRateReason === 'slower-period' || e.respRateReason === 'no-periodicity', String(e.respRateReason));
+        });
+      });
+      T.ok('at least one of these needs the third-period test', thirdSeen > 0, thirdSeen + ' of 15');
+      var lead = MD.respiratoryEffort(chest(600, 1, third(6, 2)), T0, 600, 'mg');
+      T.eq('6 /min with a third harmonic of 200 % has no rate', JSON.stringify([lead.rateBrpm, lead.respRateReason]), '[null,"slower-period"]');
+      var old3 = MD.respiratoryRate(chest(600, 1, third(6, 1)), T0, 'mg', { periodMin: 0 });
+      T.approx('with the gates off, 6 /min reads 18: the defect that the third-period test removes', old3.medianBrpm, 18, 0.5);
+      // the cost side: a third harmonic in the band keeps its rate and loses no window to the test
+      [11, 14, 18, 22, 26].forEach(function (b) {
+        [0.5, 1].forEach(function (h) {
+          var e = MD.respiratoryRate(chest(600, 1, third(b, h)), T0, 'mg');
+          T.approx(b + ' /min with a third harmonic of ' + h * 100 + ' % keeps its rate', e.medianBrpm, b, 1);
+          T.eq('…and no window goes to the slower-period gate', e.windowsSlower, 0);
+        });
+      });
+
       // Board #19971 finding 2 · an estimator that ran and kept no window has no rate from zero crossings.
       // A recording of 60 s has one window, and the tracker abstains on it by confidence alone.
       // Noise can repeat by chance, so a rate of the tracker itself is allowed here. A zero-crossing rate is not.
