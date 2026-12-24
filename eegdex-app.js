@@ -402,9 +402,13 @@ import { EEGUI } from './eegdex-render.js';
         var frame = EEGDSP.ingestMuseRaw(texts);
         texts = null;
         var fr = frame && frame.frames,
-          seams = fr && fr.clockSeams ? fr.clockSeams.length : 0,
+          seams = (fr && fr.clockSeams) || [],
+          holes = seams.filter(function (s) {
+            return s.cause === 'hole-over-12h';
+          }).length,
           note = fr && fr.gapCount ? ' · ' + fr.gapCount + ' gap(s), ' + fr.lostRecords + ' records absent' + (fr.restarts ? ', ' + fr.restarts + ' reconnect(s)' : '') : '';
-        if (seams) note += ' · ' + seams + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
+        if (seams.length > holes) note += ' · ' + (seams.length - holes) + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
+        if (holes) note += ' · ' + holes + ' clock seam(s): a hole of more than 12 h, which is not filled';
         showFrame(frame, label, 'muse-unreadable', note, (copies.length ? ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies) : '') + ignored);
         return;
       }

@@ -59216,7 +59216,11 @@
          nothing marked the seam at all. A backward step is a DISCONTINUITY (owner ruling 2026-09-17):
          the frame lists the offset, it says it is not whole, and it still counts NO loss, because
          nothing was lost. `analyze` spends the list, and the group below measures that half. */
-      T.eq('∅ a backward host step is listed as a clock seam, never as a loss of zero', JSON.stringify(back.frames.clockSeams), JSON.stringify([{ firstSample: 1400, reason: 'clock-seam' }]));
+      T.eq(
+        '∅ a backward host step is listed as a clock seam, never as a loss of zero',
+        JSON.stringify(back.frames.clockSeams),
+        JSON.stringify([{ firstSample: 1400, reason: 'clock-seam', cause: 'host-clock-back', stepMs: -4992 }])
+      );
       T.eq('…and the frame stops calling itself whole', back.truncated, true);
       /* E1 (Ibis #23712, Tern #23727) · the list held 64 seams, and it is the list that refuses. */
       var EP = 3840, // the records of one 30 s epoch
@@ -59456,7 +59460,7 @@
       T.eq(
         'and the seam names its cause, its place and its length',
         JSON.stringify(far.frames.clockSeams),
-        JSON.stringify([{ firstSample: 900, reason: 'clock-seam', cause: 'hole-over-12h', holeSec: 46800 }])
+        JSON.stringify([{ firstSample: 900, reason: 'clock-seam', cause: 'hole-over-12h', stepMs: 46800016 }])
       );
       T.eq('the file says that it is not whole', far.truncated, true);
       var night = D.compute(read({ packets: 5200, cutAt: 2600, after: { restart: true, devNs: -9e11, hostMs: 13 * H } }), env.stageNet ? { model: env.stageNet } : {});
@@ -59469,6 +59473,124 @@
         ),
         JSON.stringify([false, true, false])
       );
+
+      /* G (Tern #24090, #24078) · THE PART BEHIND THE SEAM KEEPS ITS OWN START. The samples join there, so a
+         time from the epoch number alone put each later epoch 13 h early. Four EEG records per packet
+         give 1280 packets to an epoch, and the cut stands in epoch 2. */
+      var G = { per: 4, packets: 7680, cutAt: 3200 },
+        START = Date.UTC(2026, 0, 5, 22);
+      function nightOf(after, more) {
+        var o = { per: G.per, packets: G.packets, cutAt: G.cutAt, after: after },
+          k;
+        for (k in more || {}) o[k] = more[k];
+        return D.compute(read(o), { stages: ['light', 'light', 'light', 'deep', 'deep', 'deep'] });
+      }
+      /* The host time that the made-up file itself gives to the first record of an epoch, in seconds
+         from the start, against the time that the node publishes. */
+      function lateBy(s, hostMs) {
+        return s.hypnogram.map(function (e, k) {
+          return Math.round((e.tMs - START - k * 30000 - (k > 2 ? hostMs : 0)) / 100) / 10;
+        });
+      }
+      var away = { restart: true, devNs: -9e11, hostMs: 13 * H },
+        split = nightOf(away),
+        whole = nightOf(null);
+      T.eq('CONTROL · a night with no seam puts each epoch at its number', lateBy(whole, 0).join(' '), '0 0 0 0 0 0');
+      T.eq('each epoch behind a hole of 13 h has the host time of its samples', lateBy(split, 13 * H).join(' '), '0 0 0 0 0 0');
+      T.eq('a device clock that ran on gives the same times', lateBy(nightOf({ devNs: 13 * H * 1e6, hostMs: 13 * H, index0: 0, restart: true }), 13 * H).join(' '), '0 0 0 0 0 0');
+      T.eq('the duration runs from the first sample to the last', [whole.durSec, split.durSec].join(' '), '180 46980');
+      var shifted = D.compute(
+        {
+          samples: read(G).samples,
+          fs: 256,
+          t0Ms: START,
+          clockSeams: [1, 2].map(function (k) {
+            return { firstSample: k * 7680 + 100, reason: 'clock-seam', cause: 'hole-over-12h', stepMs: k * 1e6 };
+          })
+        },
+        { stages: ['light', 'light', 'light', 'deep', 'deep', 'deep'] }
+      );
+      T.eq(
+        'two holes add up, each from its own place',
+        shifted.hypnogram
+          .map(function (e, k) {
+            return (e.tMs - START - k * 30000) / 1e6;
+          })
+          .join(' '),
+        '0 0 1 3 3 3'
+      );
+
+      /* The rate correction is a function of the DEVICE time, and the hole is a part of that time. At one
+         part in a thousand, a hole of 1000 s moves the correction of the later epochs by 1 s. */
+      var rated = D.compute(
+        {
+          samples: read(G).samples,
+          fs: 256,
+          t0Ms: START,
+          devMs0: 0,
+          hostCorr: {
+            correctionAt: function (dev) {
+              return dev / 1000;
+            }
+          },
+          clockSeams: [{ firstSample: 7780, reason: 'clock-seam', cause: 'hole-over-12h', stepMs: 1e6 }]
+        },
+        { stages: ['light', 'light', 'light', 'deep', 'deep', 'deep'] }
+      );
+      T.eq(
+        'the rate correction reads the device time with the hole in it',
+        rated.hypnogram
+          .map(function (e, k) {
+            return e.tMs - START - k * 30000;
+          })
+          .join(' '),
+        '0 30 1001060 1001090 1001120 1001150'
+      );
+
+      /* A BACKWARD STEP MOVES NO EPOCH: two epochs would then hold one minute. It is named and measured. */
+      var back = nightOf({ restart: true, devNs: -9e11, hostMs: -H });
+      T.eq('a host clock that goes back moves no epoch', lateBy(back, 0).join(' '), '0 0 0 0 0 0');
+      T.eq('…and it adds no time to the duration', back.durSec, 180);
+      /* The step runs from the last record of one packet to the stamp of the next, so it is the plant and
+         the 3 records (23 ms) that the hole counts, or the 4 (32 ms) that the backward span holds. */
+      T.eq(
+        'the summary names both kinds by epoch, cause and size',
+        JSON.stringify([split.clockSeams, back.clockSeams]),
+        JSON.stringify([[{ epoch: 2, cause: 'hole-over-12h', stepMs: 13 * H + 23 }], [{ epoch: 2, cause: 'host-clock-back', stepMs: 32 - H }]])
+      );
+
+      /* The export carries them, and the reader of an own export gives them back to the page. */
+      var ex = D.buildNodeExport(split, {}),
+        rd = D.loadOwnExport(ex);
+      T.eq('the export carries the seams', JSON.stringify(ex.quality.clockSeams), JSON.stringify(split.clockSeams));
+      T.eq('…and its last event has the host time', ex.ganglior_events[ex.ganglior_events.length - 1].tMs - START, 13 * H + 90000 + 23);
+      T.ok('CONTROL · an export with one clean clock has no such field', !('clockSeams' in D.buildNodeExport(whole, {}).quality));
+      T.eq('…and the review reads them', rd.ok && JSON.stringify(rd.view.clockSeams), JSON.stringify(split.clockSeams));
+      var U = env.EEGUI;
+      if (!U || !U.qualityHtml) {
+        T.skip('env.EEGUI publishes qualityHtml', 'eegdex-render.js did not load in this lane');
+        return;
+      }
+      T.ok('the page names the hole and its size', /epoch 2: a hole of 13\.0 h is not filled/.test(U.qualityHtml(split)), U.qualityHtml(split).slice(-900));
+      T.ok('the page names the step back and its size', /epoch 2: the host clock goes back 60 min/.test(U.qualityHtml(back)) && !/hole/.test(U.qualityHtml(back)));
+      T.ok('CONTROL · a night with one clean clock names no seam', !/clock seams/.test(U.qualityHtml(whole)));
+      T.ok(
+        'five seams name three and count two',
+        /clock seams: 5 · (epoch \d: [^·]*· ){3}and 2 more/.test(
+          U.qualityHtml({
+            clockSeams: [0, 1, 2, 3, 4].map(function (k) {
+              return { epoch: k, cause: 'host-clock-back', stepMs: -1000 };
+            })
+          })
+        )
+      );
+      T.ok('a review of the export names the hole too', /a hole of 13\.0 h/.test(U.qualityHtml(rd.view)));
+      /* The ticks of a 6-epoch axis name epochs 0 to 5. */
+      ['absenceHtml', 'spindleRasterHtml', 'spectroHtml', 'bandSeriesHtml'].forEach(function (fn) {
+        var at = (U[fn](split).match(/>\d\d:\d\d:\d\d</g) || []).join(' ');
+        T.eq('the axis of ' + fn + ' shows the time behind the hole', at, '>22:00:00< >22:00:30< >22:01:00< >11:01:30< >11:02:00< >11:02:30<');
+      });
+      T.ok('the sentence of the refused epoch is true for both', /step back/.test(U.ABSENCE_WHY['clock-seam']) && /hole/.test(U.ABSENCE_WHY['clock-seam']));
     });
 
     group('Every raw-frame ingest refusal is named', 'eegdex · ingest · muse-refusals', function (T) {
@@ -60132,7 +60254,13 @@
       s.end('a_RAW.txt');
       s.end('b_RAW.txt');
       T.eq('two parts that overlap in part both stay', s.given.join(), 'T1,T2');
-      T.ok('…and the line counts the clock seam', / 1 clock seam\(s\)/.test(s.line()), s.line());
+      T.ok('…and the line counts the clock seam', / 1 clock seam\(s\): the host clock steps backward there/.test(s.line()) && !/12 h/.test(s.line()), s.line());
+      s = mk();
+      s.seams = [{ firstSample: 9, reason: 'clock-seam', cause: 'hole-over-12h', stepMs: 46800000 }];
+      s.drop(file('a_RAW.txt', 'T1'), file('b_RAW.txt', 'T2'));
+      s.end('a_RAW.txt');
+      s.end('b_RAW.txt');
+      T.ok('a hole of more than 12 h is not called a backward step (H, Tern #24090)', / 1 clock seam\(s\): a hole of more than 12 h/.test(s.line()) && !/backward/.test(s.line()), s.line());
     });
 
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a

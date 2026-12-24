@@ -597,6 +597,24 @@
   /* ── QUALITY, AND THE REFUSALS ───────────────────────────────────────────────────────────────
      The refusals LEAD nothing and trail nothing: they sit in the same table as the provenance, with
      one row each, because a refusal qualifies every figure above it. */
+  /* The breaks of the clock, for the row of the start time. The start holds for the first part only. */
+  function seamNote(seams) {
+    if (!seams || !seams.length) return '';
+    var said = seams.slice(0, 3).map(function (s) {
+      var size =
+        s.stepMs == null
+          ? 'an unknown time'
+          : Math.abs(s.stepMs) >= 5.4e6
+            ? num(Math.abs(s.stepMs) / 3.6e6, 1) + ' h'
+            : Math.abs(s.stepMs) >= 9e4
+              ? num(Math.abs(s.stepMs) / 6e4, 0) + ' min'
+              : num(Math.abs(s.stepMs) / 1000, 1) + ' s';
+      if (s.cause === 'hole-over-12h') return 'epoch ' + s.epoch + ': a hole of ' + size + ' is not filled, and the later epochs keep their own time';
+      return 'epoch ' + s.epoch + ': the host clock goes back ' + size + ', and the later epochs do not follow it';
+    });
+    return 'clock seams: ' + seams.length + ' · ' + said.join(' · ') + (seams.length > 3 ? ' · and ' + (seams.length - 3) + ' more' : '');
+  }
+
   function qualityHtml(summary) {
     if (!summary) return '<p class="eg-empty">Nothing analyzed.</p>';
     var q = summary.quality || {},
@@ -612,7 +630,7 @@
     out += row('Channel', summary.channel || 'channel label absent', [summary.source ? 'source ' + summary.source : '', channelRuleNote(summary)].filter(Boolean).join(' · '));
     out += row('Sample rate', summary.fs == null ? '—' : num(summary.fs, 0) + ' Hz', '');
     out += row('Duration', summary.durSec == null ? '—' : summary.durSec < 120 ? num(summary.durSec, 0) + ' s' : num(summary.durSec / 60, 0) + ' min', tailNote(q));
-    out += row('Start', clock(summary.t0Ms), summary.t0Reason || '');
+    out += row('Start', clock(summary.t0Ms), [summary.t0Reason, seamNote(summary.clockSeams)].filter(Boolean).join(' · '));
     for (i = 0; i < REFUSAL_ORDER.length; i++) {
       k = REFUSAL_ORDER[i];
       r = ref[k];
@@ -678,7 +696,7 @@
     'no-band-power': 'the epoch has a spectrum, and none of its power is in the five bands',
     'rail-run': 'the signal sits at the recorder limit for part of the epoch',
     'flat-run': 'the signal holds one value for part of the epoch',
-    'clock-seam': 'the clock stepped back inside the epoch',
+    'clock-seam': 'the clock breaks inside the epoch: a step back, or a hole of more than 12 h',
     'mains-dominated': 'the mains tone holds most of the power, so the lead reads as open',
     'ambiguous-posterior': 'the stage model named no class clearly enough',
     'under-half-measured': 'the epoch measured half of the model inputs or fewer',
@@ -780,7 +798,9 @@
 
   /* Six x labels along the epoch axis: a wall clock when the recording declared a start, else the
      elapsed hours. §🔒.5 — the clock comes from `clock()`, which owns the one formatter. */
-  function xTicks(H, n, epochSec, t0Ms) {
+  /* The label reads the time of the epoch that it names, because an epoch behind a long hole starts later than
+     its number says. A summary with no such time takes the number. */
+  function xTicks(H, n, epochSec, t0Ms, hyp) {
     var out = '',
       i,
       frac,
@@ -789,7 +809,7 @@
     for (i = 0; i <= 5; i++) {
       frac = i / 5;
       ep = Math.round(frac * (n > 1 ? n - 1 : 0));
-      lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(t0Ms + ep * (epochSec || 30) * 1000);
+      lab = t0Ms == null ? num((ep * (epochSec || 30)) / 3600, 1) + ' h' : clock(hyp && hyp[ep] && hyp[ep].tMs != null ? hyp[ep].tMs : t0Ms + ep * (epochSec || 30) * 1000);
       out += tx((CH.P.l + frac * (CH.W - CH.P.l - CH.P.r)).toFixed(1), H - 6, lab, 'middle');
     }
     return out;
@@ -868,7 +888,7 @@
       H = Math.round(P.t + nb * cellH + P.b),
       bks = buckets(n, SPEC_COLS),
       cw = (CH.W - P.l - P.r) / bks.length,
-      body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms),
+      body = frameOf(H, nb + ' Hz', '0 Hz') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
       absentCols = 0,
       partialCols = 0,
       mixedCols = 0,
@@ -1117,7 +1137,7 @@
     var sy = function (y) {
       return H - P.b - (y / ymx) * (H - P.t - P.b);
     };
-    var body = frameOf(H, num(ymx, 1) + ' %', '0 %') + xTicks(H, n, sp.epochSec, summary.t0Ms),
+    var body = frameOf(H, num(ymx, 1) + ' %', '0 %') + xTicks(H, n, sp.epochSec, summary.t0Ms, summary.hypnogram),
       legend = '';
     for (j = 0; j < BAND_ORDER.length; j++) {
       k = BAND_ORDER[j];
@@ -1325,7 +1345,7 @@
       sxSec = function (sec) {
         return P.l + (sec / dur) * span;
       };
-    var body = frameOf(H, 'wake', 'deep') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms);
+    var body = frameOf(H, 'wake', 'deep') + xTicks(H, hyp.length || 1, summary.epochSec, summary.t0Ms, hyp);
     /* The staircase is a STEP line and not a smoothed one: a stage holds for its whole epoch, and a
        slope between two epochs would draw a transition that took 30 s.
 
@@ -1481,7 +1501,7 @@
       run = i;
       cur = r;
     }
-    var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms);
+    var body = frameOf(H, '', '') + rects + xTicks(H, hyp.length, summary.epochSec, summary.t0Ms, hyp);
     var q = summary.quality || {};
     return (
       row('% Analyzable', pct(q.analyzablePct), analyzableSub(q, hyp.length - absent + ' of ' + hyp.length + ' epochs scored')) +
