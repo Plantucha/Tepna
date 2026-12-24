@@ -5,6 +5,7 @@
 import pytest
 from cpap_acq import FailureClass
 from oxy_lifecycle import (
+    HISTORY_KEEP,
     LEGAL_TRANSITIONS,
     InvalidTransition,
     OxyLifecycle,
@@ -34,6 +35,17 @@ def test_a_normal_night_walks_connect_to_live_to_pull_and_back():
     lc.to(OxyState.PULLING, "autopull started")
     lc.to(OxyState.CONNECTING, "resume live after pull")
     assert [t.new for t in lc.history][:3] == [OxyState.CONNECTING, OxyState.CONNECTED, OxyState.LIVE]
+
+
+def test_the_history_keeps_the_last_transitions_and_no_more():
+    """The tracker lives as long as the daemon, and each reconnect adds to the list."""
+    lc = _lc()
+    kept, seen = lc.history, []
+    for i in range(HISTORY_KEEP // 2 + 2):
+        seen += [lc.to(OxyState.CONNECTING, f"scan {i}"), lc.to(OxyState.DISCONNECTED, f"gone {i}")]
+        assert lc.history == seen[-HISTORY_KEEP:]
+    assert len(lc.history) == HISTORY_KEEP == 256 < len(seen)
+    assert lc.history is kept, "a reader that holds the list must see the later entries"
 
 
 def test_every_state_is_reachable_by_some_legal_edge():

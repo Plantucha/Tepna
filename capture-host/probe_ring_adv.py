@@ -154,8 +154,8 @@ def label_reader_for(initial: str, path: str | None) -> Callable[[], str]:
                     first = fh.readline().strip()
                 if first:
                     return first
-            except OSError:
-                pass  # label file absent/unreadable this instant → the initial label stands; not a failure
+            except (OSError, UnicodeDecodeError):
+                pass  # label file absent/unreadable/not UTF-8 this instant → the initial label stands; not a failure
         return initial
 
     return read

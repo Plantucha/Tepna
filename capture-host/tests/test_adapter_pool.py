@@ -151,6 +151,21 @@ def test_removal_is_case_insensitive_on_the_mac():
     assert moved == sorted(DEVS) and set(after.values()) == {AX}
 
 
+def test_a_map_stored_in_lower_case_names_the_same_radios():
+    """The stored map is the caller's, so its case is too. No device moves only because of the case."""
+    stored = {"H10": SENA.lower(), "O2Ring": AX.lower()}
+    both = [{"mac": SENA, "up": True}, {"mac": AX, "up": True}]
+    same = {"H10": SENA, "O2Ring": AX}
+    # Both on one radio: a plan that lost their homes would put one of them on the other radio.
+    crowded = {"H10": SENA.lower(), "O2Ring": SENA.lower()}
+    assert P.assign(["H10", "O2Ring"], [AX, SENA], crowded) == {"H10": SENA, "O2Ring": SENA}
+    assert P.apply_added(AX, both, ["H10", "O2Ring"], stored, []) == (same, [])
+    assert P.apply_removed(UB, both, ["H10", "O2Ring"], stored) == (same, [])
+    assert P.apply_removed(SENA, both[1:], ["H10", "O2Ring"], stored) == ({"H10": AX, "O2Ring": AX}, ["H10"])
+    assert P.rebalance_reason(stored, same) == "no device moved"
+    assert P.rebalance_reason({"H10": None}, {"H10": AX}) == f"H10: unassigned -> {AX}"
+
+
 # ── saying it out loud ─────────────────────────────────────────────────────────────────────────
 
 

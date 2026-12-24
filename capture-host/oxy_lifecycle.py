@@ -26,6 +26,17 @@ from enum import Enum
 from cpap_acq import FailureClass
 
 
+#: How many transitions a tracker keeps in memory. It lives as long as the daemon, so a list with no limit
+#: only grows. The caller writes each transition to its own file; this is the recent past, for a reader.
+HISTORY_KEEP = 256
+
+
+def _remember(history: list, t) -> None:
+    """Add `t` and drop the oldest entries past `HISTORY_KEEP`, in place."""
+    history.append(t)
+    del history[:-HISTORY_KEEP]
+
+
 class OxyState(Enum):
     """The states with a real `run_oxyii` counterpart. §25 liveness (CONNECTED_BUT_IDLE / DISCONNECTED /
     NOT_SEEN / PROTOCOL_STALLED) is expressed here as CONNECTED / DISCONNECTED / NOT_SEEN / INTERRUPTED."""
@@ -194,7 +205,7 @@ def _default_wall() -> str:
 
 @dataclass
 class OxyLifecycle:
-    """The live O2Ring lifecycle tracker. Current state + immutable history; every move validated against
+    """The live O2Ring lifecycle tracker. Current state + the recent history; every move validated against
     LEGAL_TRANSITIONS and stamped with injected clocks (deterministic tests, no hidden time dependency).
     `device_id` names the ring; `session_id` names the acquisition run — distinct concepts, both carried
     (charter R5)."""
@@ -225,7 +236,7 @@ class OxyLifecycle:
             failure=failure,
         )
         self.state = new
-        self.history.append(t)
+        _remember(self.history, t)
         return t
 
     def fail(self, failure: FailureClass, reason: str) -> Transition:
@@ -352,7 +363,7 @@ class OxyRecEngine:
             ),
         )
         self.state = new
-        self.history.append(t)
+        _remember(self.history, t)
         return t
 
     def observe_duration(self, duration) -> list:

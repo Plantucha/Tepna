@@ -299,6 +299,19 @@ def test_adding_a_test_file_changes_the_hash(tmp_path):
     assert mmeta.test_tree_hash(d) != before
 
 
+def test_a_fixture_moves_the_hash_and_a_directory_does_not(tmp_path):
+    """A test that reads a JSON file gives a new answer when the file changes, at any depth."""
+    d = _tests(tmp_path, {"test_x.py": "def test_x(): pass\n"})
+    before = mmeta.test_tree_hash(d)
+    (d / "data").mkdir()
+    assert mmeta.test_tree_hash(d) == before
+    fixture = d / "data" / "answers.json"
+    fixture.write_text('{"n": 1}', encoding="utf-8")
+    added = mmeta.test_tree_hash(d)
+    fixture.write_text('{"n": 2}', encoding="utf-8")
+    assert len({before, added, mmeta.test_tree_hash(d)}) == 3
+
+
 def test_pycache_is_ignored_by_the_hash(tmp_path):
     d = _tests(tmp_path, {"test_x.py": "def test_x(): pass\n"})
     before = mmeta.test_tree_hash(d)
@@ -372,6 +385,18 @@ def test_invalidation_of_an_unreadable_meta_does_not_raise(tmp_path):
     stamp = tmp_path / ".tests-hash"
     tests = _tests(tmp_path, {"test_a.py": "def test_a(): pass\n"})
     assert mmeta.refresh_caches_if_tests_changed(work, "oxy_transfer.py", tests, stamp) is True
+
+
+@pytest.mark.parametrize("name", ["mutmut-stats.json", "oxy_transfer.py.meta"])
+def test_a_cache_that_cannot_be_cleared_stops_the_run_and_leaves_no_stamp(tmp_path, name):
+    """A cache that stays holds the answer of the old tests. The stamp would then say that it matches the
+    new ones, and no later run would look again. A directory in its place is an error for any user."""
+    (tmp_path / "mutants" / name).mkdir(parents=True)
+    stamp = tmp_path / ".tests-hash"
+    tests = _tests(tmp_path, {"test_a.py": "def test_a(): pass\n"})
+    with pytest.raises(OSError):
+        mmeta.refresh_caches_if_tests_changed(tmp_path, "oxy_transfer.py", tests, stamp)
+    assert not stamp.exists()
 
 
 def test_invalidation_of_a_meta_without_a_dict_of_codes_is_a_noop_but_stamps(tmp_path):

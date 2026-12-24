@@ -144,6 +144,8 @@ def test_label_reader_prefers_the_files_first_line_and_falls_back(tmp_path):
     assert read() == "worn"  # empty first line → CLI label
     f.write_text("  removed-idle \nsecond line\n", encoding="utf-8")
     assert read() == "removed-idle"  # first line, stripped, re-read live
+    f.write_bytes(b"w\xffrn\n")
+    assert read() == "worn"  # not UTF-8 → CLI label, and the run goes on
 
 
 # ── sink ───────────────────────────────────────────────────────────────────────────────────────────────
