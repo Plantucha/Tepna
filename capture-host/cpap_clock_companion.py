@@ -105,7 +105,8 @@ DEVICE_ZONE_MIN = -240
 # one, with a constant zone that nobody measured. A companion with no `generation` is older than 1.
 # 2: the anchor window reaches past the end of the therapy (`_window_end`).
 # 3: a night with no zone name states its offset from its own files (`OffsetArms`).
-GENERATION = 3
+# 4: the control of the vote counts an offset that no zone has, and a new write keeps an old seam.
+GENERATION = 4
 # A civil zone is a multiple of 15 min (UTC+5:45 and UTC+12:45 are real), from UTC−12 to UTC+14.
 ZONE_GRID_MIN = 15
 ZONE_LO_MIN = -12 * 60
@@ -148,6 +149,10 @@ VOTE_REMAINDER_S = 60.0
 SHIFT_MIN_S = ZONE_GRID_MIN * 30.0
 # The words of `hostZoneSource` that say the zone is a fact of the night. `configured` is not one.
 ZONE_WORDS = ("stated", "carried", "offset-recorded", "offset-voted")
+# The words of a night that names no zone. Only such a night gets an arm.
+NO_NAME_WORDS = ("absent", "no-sidecar")
+# The reasons that say a witness is absent. `clock-seam` is not one: there the witnesses disagree.
+NO_WITNESS_WORDS = ("host-zone-unstated", "zone-one-end")
 # Two device offsets this near are one measurement (`_keep_zone`).
 KEEP_TOL_S = 1.0
 # What depends on the host zone, and so what a new document takes from the old one when the folder is gone.
@@ -494,13 +499,16 @@ def file_first_row_floating_s(path: str) -> float | None:
     return next((localstamp.floating_ms(t) / 1000.0 for t in stamps if t is not None), None)
 
 
-def file_voter(captures_dir: str, day: str, name: str) -> tuple[float, dict] | None:
-    """`(UTC second of the last row, file record)` for a file whose time can vote, or None.
+# What `file_times` reads of one file: the first row or None, the last row, the file time and the lag.
+FileTimes = tuple[float | None, float, float, float]
 
-    The file time minus the last row is `−offset + lag`, and a real offset is a whole number of quarter
-    hours. So the remainder IS the lag, and only a lag of 0 to `VOTE_REMAINDER_S` votes. The last row is
-    then the file time minus that lag, with no zone. `east` is the vote of this one file, and `opened` is
-    the UTC second of its first row, or None."""
+
+def file_times(captures_dir: str, day: str, name: str) -> FileTimes | None:
+    """`(first row or None, last row, file time, lag)` in seconds for a file whose time can speak, or None.
+
+    The two rows are floating stamps. The file time minus the last row is `−offset + lag`, and a real
+    offset is a whole number of quarter hours. So the remainder IS the lag, and only a lag of 0 to
+    `VOTE_REMAINDER_S` speaks."""
     parsed = nightqc.parse_capture_name(name)
     if not parsed or nightqc.is_sidecar(parsed[0]):
         return None
@@ -510,14 +518,32 @@ def file_voter(captures_dir: str, day: str, name: str) -> tuple[float, dict] | N
         return None  # no host stamp to hold the file time against
     mtime = os.stat(path).st_mtime
     lag = round(mtime - last, 3) % (ZONE_GRID_MIN * 60.0)  # to the millisecond: the stamps are no finer
-    if lag > VOTE_REMAINDER_S:
-        return None
+    return None if lag > VOTE_REMAINDER_S else (file_first_row_floating_s(path), last, mtime, lag)
+
+
+def file_voter(day: str, name: str, times: FileTimes) -> tuple[float, dict] | None:
+    """`(UTC second of the last row, file record)` for the `file_times` of a file, or None when no zone
+    has its offset.
+
+    The last row is the file time minus the lag, with no zone. `east` is the vote of this
+    one file, and `opened` is the UTC second of its first row, or None."""
+    first, last, mtime, lag = times
     east = east_min(round(last + lag - mtime))  # `lag` took the part under a second
     if east is None:
         return None  # copied a day or more later: no civil zone gives this difference
-    first = file_first_row_floating_s(path)
     opened = None if first is None else first - east * 60.0
     return mtime - lag, {"file": os.path.join(day, name), "rows": 1, "mtime": mtime, "east": east, "opened": opened}
+
+
+def _majority(easts: list[int]) -> int | None:
+    """The offset of more than half of these files, or None under the floor of the vote. PURE.
+
+    The floors are those of `nightqc.recover_writer_offset`. That function drops an offset that no zone
+    has before it counts, so it cannot say that a date shows one."""
+    east = max(easts, key=easts.count)
+    n = easts.count(east)
+    floor = nightqc._OFFSET_MIN_VOTERS_UNANIMOUS if n == len(easts) else nightqc._OFFSET_MIN_VOTERS
+    return east if len(easts) >= floor and 2 * n > len(easts) else None
 
 
 class OffsetArms:
@@ -549,36 +575,61 @@ class OffsetArms:
         return sorted(out)
 
     @functools.cached_property
-    def voters(self) -> list[tuple[float, dict]]:
-        """Each file whose time can vote, in the order of its last row."""
+    def times(self) -> list[tuple[str, str, FileTimes]]:
+        """`(date folder, name, file_times)` of each file whose time can speak. The one read of the files."""
         out = []
         for day in self.days:
             try:
                 names = os.listdir(os.path.join(self.captures_dir, day))
             except OSError:  # an unlistable folder has no voter
                 continue
-            out += [v for v in (file_voter(self.captures_dir, day, n) for n in names) if v is not None]
-        return sorted(out, key=lambda v: v[0])
+            out += [(day, n, t) for n in names if (t := file_times(self.captures_dir, day, n)) is not None]
+        return out
+
+    @functools.cached_property
+    def voters(self) -> list[tuple[float, dict]]:
+        """Each file whose time can vote, in the order of its last row."""
+        return sorted((v for v in (file_voter(*t) for t in self.times) if v is not None), key=lambda v: v[0])
 
     def _tally(self, files: list[dict]) -> int | None:
         """The offset that these files vote for, in minutes east, or None under the floor of the vote."""
         got = nightqc.recover_writer_offset(self.captures_dir, files)["offset_sec"]
         return None if got is None else east_min(-got)
 
+    def _recorded(self, first: float, last: float) -> int | None:
+        """The offset that the start rows prove for a file from its first to its last row, or None.
+
+        The rows of the file name no zone, so each recorded offset gives them another instant. With one
+        offset the start rows speak for it or against it: the last one before the file, each one in it, and
+        the first one after it. The proof is that all of them have this offset, and that no other offset has
+        one that speaks for it. Near a change two offsets can hold, and a file that ran across the change
+        keeps the offset that it opened with. Such a file is no control (Kestrel, #22150)."""
+        utc = [t for t, _m, _d in self.rows]
+        held = []
+        for m in sorted({m for _t, m, _d in self.rows}):
+            i, k = bisect.bisect_right(utc, first - m * 60.0), bisect.bisect_right(utc, last - m * 60.0)
+            seen = {row[1] for row in self.rows[max(i - 1, 0) : k + 1]}
+            if m in seen:
+                held.append((m, seen == {m} and 0 < i and k < len(utc)))
+        return held[0][0] if len(held) == 1 and held[0][1] else None
+
     @functools.cached_property
     def control(self) -> tuple[int, int]:
         """`(dates that agree, dates that differ)`: the vote against the recorded offset of this archive.
 
         One copy job can move every file time by the same amount, and then each date votes the same wrong
-        zone. Only a date with a recorded offset shows it. A file counts here when the start row before it
-        and the start row after it recorded one offset, so a date with a zone change is no control."""
-        times = [t for t, _m, _d in self.rows]
-        dates: dict[tuple[str, int], list[dict]] = collections.defaultdict(list)
-        for t, f in self.voters:
-            i = bisect.bisect_right(times, t)
-            if 0 < i < len(times) and self.rows[i - 1][1] == self.rows[i][1]:
-                dates[os.path.dirname(f["file"]), self.rows[i][1]].append(f)
-        held = [got == m for got, m in ((self._tally(fs), m) for (_d, m), fs in dates.items()) if got is not None]
+        zone. Only a date with a recorded offset shows it. A file counts here when the start rows prove its
+        offset (`_recorded`), so a file near a zone change is no control. A date whose files agree on an
+        offset that no zone has is a date that differs."""
+        dates: dict[tuple[str, int], list[int]] = collections.defaultdict(list)
+        for day, _name, (first, last, mtime, lag) in self.times:
+            # The instant comes from the rows of the file and a recorded offset. The file time cannot give
+            # it, because a copy that moved that time puts the file beside the wrong start rows.
+            m = None if first is None else self._recorded(first, last)
+            if m is not None:
+                # The plain difference, also when no zone has such an offset: a copy moved that file time.
+                dates[day, m].append(round((last + lag - mtime) / 60.0))
+        held = [got == m for got, m in ((_majority(fs), m) for (_d, m), fs in dates.items()) if got is not None]
         agree, differ = held.count(True), held.count(False)
         if differ or not agree:
             _log.warning(
@@ -857,7 +908,10 @@ def _companion_current(night_dir: str, names, captures_dir: str) -> bool:
     `GENERATION`. A higher one was written by a newer build and is left alone.
 
     A companion that found no start record (`no-sidecar`) is old as soon as the night names a zone. It
-    was written before `night_zone` could read the daemon that was already running."""
+    was written before `night_zone` could read the daemon that was already running.
+
+    A companion that found a witness at one end only (`zone-one-end`) is old while the capture folders of
+    its night and of the days after it still change (`_witness_later`)."""
     path = os.path.join(night_dir, FILENAME)
     if FILENAME not in names:
         return False
@@ -865,7 +919,8 @@ def _companion_current(night_dir: str, names, captures_dir: str) -> bool:
         with open(path, encoding="utf-8") as fh:
             doc = json.load(fh)
         count, source = doc.get("edfFiles"), doc.get("hostZoneSource")
-        generation = doc.get("generation")
+        generation, reason = doc.get("generation"), doc.get("hostZoneReason")
+        written = os.stat(path).st_mtime
     except (OSError, ValueError, AttributeError):
         return True
     if not isinstance(count, int) or isinstance(count, bool):
@@ -874,22 +929,46 @@ def _companion_current(night_dir: str, names, captures_dir: str) -> bool:
         return False
     if source == "no-sidecar" and host_zone_of(captures_dir, os.path.basename(night_dir))[0] is not None:
         return False
+    if reason == "zone-one-end" and _witness_later(captures_dir, os.path.basename(night_dir), written):
+        return False
     return len(edf_device_starts(names)) <= count
 
 
-def _keep_zone(night_dir: str, doc: dict) -> None:
+def _witness_later(captures_dir: str, night: str, written: float) -> bool:
+    """Did a file in the capture folders of `night` and of the days in reach change after `written`?
+
+    The witness after the therapy is a start row or a file, and it comes up to `WITNESS_REACH_S` later. The
+    therapy can end on the day after the night, so the reach is that day and the two after it. A folder
+    older than that takes no more files, so an old night is not written again at each harvest."""
+    m = _NIGHT.match(night)
+    if m is None:
+        return False
+    day = _dt.date(*(int(g) for g in m.groups()))
+    for k in range(4):
+        folder = os.path.join(captures_dir, (day + _dt.timedelta(days=k)).isoformat())
+        try:
+            if any(f.stat().st_mtime > written for f in os.scandir(folder)):
+                return True
+        except OSError:  # a day with no folder holds no witness
+            continue
+    return False
+
+
+def _keep_zone(night_dir: str, doc: dict, words=ZONE_WORDS) -> None:
     """Take the zone of the old companion into `doc`, for a night whose capture folder is gone. #21394.
 
     A new generation writes each companion again, and the box removes a capture folder after some weeks.
     The new document then has no `STARTS.csv` and no clock log to read. The old zone holds when it was a
-    fact of the night (`ZONE_WORDS`) and both documents measured one device offset."""
+    fact of the night (one of `words`) and both documents measured one device offset. An old `clock-seam`
+    holds in the same way: the night stays refused, and it keeps the true reason."""
     try:
         old = json.loads(pathlib.Path(night_dir, FILENAME).read_bytes())
         same = abs(old["offsetSec"] - doc["offsetSec"]) <= KEEP_TOL_S
         zone, word = old["hostZoneMin"], old["hostZoneSource"]
+        seam = old.get("hostZoneReason") == "clock-seam"
     except (OSError, ValueError, KeyError, TypeError):  # no old companion, or one that measured nothing
         return
-    if same and isinstance(zone, int) and not isinstance(zone, bool) and word in ZONE_WORDS:
+    if same and word in words and (seam or isinstance(zone, int) and not isinstance(zone, bool)):
         doc.update({k: old.get(k) for k in _ZONE_FIELDS})
 
 
@@ -957,10 +1036,14 @@ def _documents(
             host_zone_reason=hz_why,
             prior_zone_min=_prior_zone(written, sorted(os.listdir(written)), n),
             # A night that named two zones, or one that does not load, has answered: no arm overrules it.
-            offset_arm=functools.partial(arms.answer, day) if hz_why in ("absent", "no-sidecar") else None,
+            offset_arm=functools.partial(arms.answer, day) if hz_why in NO_NAME_WORDS else None,
         )
         if doc is not None and not os.path.isdir(os.path.join(captures_dir, day)):
             _keep_zone(nd, doc)
+        elif doc is not None and hz_why in NO_NAME_WORDS and doc["hostZoneReason"] in NO_WITNESS_WORDS:
+            # The night's own folder is there, and the folder of a witness can be gone. An old vote does not
+            # hold here, because the files of this folder can vote again.
+            _keep_zone(nd, doc, ("stated", "carried", "offset-recorded"))
         yield n, doc
 
 
@@ -969,7 +1052,8 @@ def write_companions(dest_root: str, clock_csv_path: str, captures_dir: str, jou
 
     All I/O. A night needs one when it holds none, or when it now holds more stamped EDFs than its
     companion counts (CC2): a part-copied night closed its window too early. It also needs one when its
-    companion found no start record and the night now names a zone, or when an older build wrote its
+    companion found no start record and the night now names a zone, when it found a witness at one end only
+    and the capture folders changed since, or when an older build wrote its
     companion (U26-2). Any other night that holds
     a companion is left alone, because a rerun would produce the same bytes. A night whose window is
     still open is skipped and written by a later harvest; a stale companion stays until then."""
