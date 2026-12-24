@@ -45,7 +45,7 @@ import {
    the right failure for a module whose exported surface other tools now depend on. */
 import { extractVerdicts as prExtractVerdicts, QUEUE_BRANCH_PREFIX as PC_QUEUE_BRANCH_PREFIX, queueBatch as pcQueueBatch } from '../tools/pr-compliance.mjs';
 import { decide as landDecide, requiredContexts as landRequired } from '../tools/land-pr.mjs';
-import { corpusSearch, diff as regenDiff, merge as regenMerge, ownedListing as regenOwnedListing } from '../tools/regen-goldens-core.mjs';
+import { corpusSearch, diff as regenDiff, merge as regenMerge, ownedListing as regenOwnedListing, stripVolatile as regenStripVolatile } from '../tools/regen-goldens-core.mjs';
 import { dropCallerGitEnv, withoutCallerGitEnv } from '../tools/git-env.mjs';
 import {
   classify as qdClassify,
@@ -893,6 +893,7 @@ function readSources() {
        per-node tool that re-hardcodes the path, which is exactly how the divergence arose. Listed in
        BOTH lanes — the browser lane fetches the same set or the scan reads nothing there. */
     'tools/regen-goldens-core.mjs',
+    'tools/gen-ecg-night-pair.mjs',
     'tools/regen-oxydex-goldens.mjs',
     'tools/regen-ecgdex-goldens.mjs',
     'tools/regen-ppgdex-goldens.mjs',
@@ -4269,6 +4270,7 @@ async function main() {
     regenOwnedListing: regenOwnedListing,
     regenMerge: regenMerge,
     regenDiff: regenDiff,
+    regenStripVolatile: regenStripVolatile,
     rebaseParseOwnedListing: rebaseParseOwnedListing,
     rebaseClassifyOwnedFixtures: rebaseClassifyOwnedFixtures,
     rebaseUnrestoredFrom: rebaseUnrestoredFrom,

@@ -111,6 +111,15 @@ export function merge(fresh, old, place) {
   return fresh;
 }
 
+/* A copy with no volatile key, for a tool that compares two whole exports and not field by field. */
+export function stripVolatile(o, place) {
+  if (Array.isArray(o)) return o.map((v, i) => stripVolatile(v, placeOf(i, v, place)));
+  if (!o || typeof o !== 'object') return o;
+  const out = {};
+  for (const k of Object.keys(o)) if (!isVolatile(k, place)) out[k] = stripVolatile(o[k], placeOf(k, o[k], place));
+  return out;
+}
+
 /* physiological diff (volatile excluded) — what actually MOVED */
 export function diff(a, b, p, out, place) {
   if (out.length > 30) return;

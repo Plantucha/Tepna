@@ -121830,8 +121830,9 @@
 
     group('Fixture regenerator — the file name in a ledger row is content, and the name of the input is not', 'tools · fixtures · regen-core', function (T) {
       var merge = env.regenMerge,
-        diff = env.regenDiff;
-      if (typeof merge !== 'function' || typeof diff !== 'function') {
+        diff = env.regenDiff,
+        strip = env.regenStripVolatile;
+      if (typeof merge !== 'function' || typeof diff !== 'function' || typeof strip !== 'function') {
         T.skip('the merge and the diff of the regenerator are wired into this lane', 'Node-lane only (an ESM import of tools/regen-goldens-core.mjs) — the browser lane SKIPs');
         return;
       }
@@ -121882,6 +121883,23 @@
       deepOld.source = { file: 'a' };
       T.eq('a file key below a ledger row names an input again', merge(doc([deep], 'x'), doc([deepOld], 'x')).signalQuality.sidecars[0].source.file, 'a');
       T.eq('…for the check too', moved(doc([deep], 'x'), doc([deepOld], 'x')).length, 0);
+
+      // The generator of the paired ECG night compares two whole exports (board #24342).
+      function same(a, b) {
+        return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+      }
+      T.ok('whole exports · a change of one ledger name is a difference', !same(renamed, old));
+      T.ok('CONTROL · another name of the input is no difference', same(other, old));
+      T.ok('…nor is another stamp in a ledger row', same(doc([stamped], 'x'), doc([was], 'x')));
+      T.ok('…nor is another input name below a ledger row', same(doc([deep], 'x'), doc([deepOld], 'x')));
+      T.eq('…and the copy keeps each name of the ledger', names(strip(old)), 'A=_A.txt B=_B.txt');
+      var pair = env.sources && env.sources['tools/gen-ecg-night-pair.mjs'];
+      T.ok(
+        'the generator compares with the rule of the core and holds no second copy',
+        /import \{ stripVolatile \} from '\.\/regen-goldens-core\.mjs'/.test(String(pair)) &&
+          /JSON\.stringify\(stripVolatile\(oldJson\)\) === JSON\.stringify\(stripVolatile\(exp\)\)/.test(String(pair)) &&
+          !/VOLATILE\b/.test(String(pair))
+      );
     });
 
     group('Rebase-safe — a regenerator-owned golden is GENERATED only when the rebuild can restore it (REBASE-SAFE)', 'tools · rebase-safe', function (T) {

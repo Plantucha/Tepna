@@ -38,7 +38,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
-import { VOLATILE } from './regen-goldens-core.mjs';
+import { stripVolatile } from './regen-goldens-core.mjs';
 import { makeStageNight } from '../ecgdex-stager.js';
 import { writeRootOrDie } from './write-root.mjs';
 
@@ -192,14 +192,8 @@ const exp = ECGDex.compute({ text: s.text }, { rich: true });
 if (!exp) throw new Error('ECGDex.compute returned nothing for the generated stream');
 
 /* Compare on the SAME projection the regen core diffs on: `generated` is a mint stamp, so a rerun
-   that moves nothing else must read as unchanged rather than churning a committed input. */
-const stripVolatile = (o) => {
-  if (Array.isArray(o)) return o.map(stripVolatile);
-  if (!o || typeof o !== 'object') return o;
-  const out = {};
-  for (const k of Object.keys(o)) if (!VOLATILE.has(k)) out[k] = stripVolatile(o[k]);
-  return out;
-};
+   that moves nothing else must read as unchanged rather than churning a committed input. The core
+   holds the one rule, and it counts the file name in a row of a `sidecars` ledger as content. */
 const oldText = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : null;
 const oldJson = oldText ? JSON.parse(oldText) : null;
 const same = oldJson ? JSON.stringify(stripVolatile(oldJson)) === JSON.stringify(stripVolatile(exp)) : false;
