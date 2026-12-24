@@ -915,6 +915,9 @@ body.light .topbar::after{ opacity:.25; }
     <div class="tab" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</div>
   </div>
 
+  <!-- Which rows the all-night charts draw. hrvPaintChartRowsNote fills it; hidden when no row is left out. -->
+  <p id="chartRowsNote" style="display:none;margin:6px 0;font-size:12px;color:var(--text2)"></p>
+
   <!-- OVERVIEW TAB -->
   <div class="tab-content active" id="tab-overview">
     <div class="chart-grid">

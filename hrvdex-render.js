@@ -184,6 +184,49 @@ function hrvNavTo(id, btn) {
   // switchTab() already scrolls the active content into view; don't override it.
 }
 
+/* ONE KIND OF RECORDING IN ONE CHART LINE (Tern #24321). A median of window SDNNs and the SDNN of a
+   whole record are different statistics, so a line through both shows a step with no change in the
+   person. The all-night charts draw the class that the trend block selects, by the same function.
+   The table, the tiles and the exports keep every row. The other two scopes mix readings by the
+   reader's own choice, so they stay as they are. */
+function hrvChartRows(rows) {
+  const cross = typeof window !== 'undefined' ? window.HRVCross : null;
+  const scope = document.getElementById('measScope');
+  if (!rows.length || !scope || scope.value !== 'allnight' || !cross || typeof cross.selectRows !== 'function') return { rows, kind: null, otherKind: 0, generated: 0 };
+  const sel = cross.selectRows(rows);
+  const why = [...sel.reasonOf.values()];
+  const generated = why.filter((w) => w === 'generated').length;
+  return { rows: sel.rows, kind: sel.summary.statKind, otherKind: why.length - generated, generated };
+}
+
+const HRV_CHART_KIND_WORDS = { 'whole-record': 'SDNN of the whole recording', 'window-median': 'median SDNN of short windows' };
+
+/* The words for the rows that the charts leave out, or '' when they draw every row. */
+function hrvChartRowsText(plot) {
+  if (!plot || !(plot.otherKind + plot.generated)) return '';
+  const recs = (n) => n + (n === 1 ? ' recording' : ' recordings');
+  const out = [];
+  if (plot.otherKind) out.push(recs(plot.otherKind) + ' with a different kind of SDNN');
+  if (plot.generated) out.push(recs(plot.generated) + ' that a generator made');
+  return (
+    'The charts draw ' +
+    recs(plot.rows.length) +
+    ' (' +
+    (HRV_CHART_KIND_WORDS[plot.kind] || 'the source does not state the kind of SDNN') +
+    '). They leave out ' +
+    out.join(' and ') +
+    '. The table shows every recording.'
+  );
+}
+
+function hrvPaintChartRowsNote(plot) {
+  const el = document.getElementById('chartRowsNote');
+  if (!el) return;
+  const text = hrvChartRowsText(plot);
+  el.innerHTML = text ? evBadge('SDNN') + ' ' + escapeHTML(text) : '';
+  el.style.display = text ? '' : 'none';
+}
+
 /* ===== MAIN RENDER ===== */
 function rerender() {
   const rows = getFilteredRows();
@@ -198,10 +241,12 @@ function rerender() {
   const kpiRows = hrvKpiRows(rows);
   renderKPIs(kpiRows);
   renderAlerts(kpiRows);
-  renderAllCharts(rows, sm);
+  const plot = hrvChartRows(rows);
+  hrvPaintChartRowsNote(plot);
+  renderAllCharts(plot.rows, sm);
   if (typeof renderCardiovascularResearch === 'function') {
     try {
-      renderCardiovascularResearch(rows);
+      renderCardiovascularResearch(plot.rows);
     } catch (e) {
       console.warn('Cardiovascular research render failed:', e);
     }
@@ -452,6 +497,11 @@ function hrvClearSurfaces(doc, reg) {
     }
     const srb = d.getElementById('sidebarReadinessBadge');
     if (srb) srb.style.display = 'none';
+    const rowsNote = d.getElementById('chartRowsNote');
+    if (rowsNote) {
+      rowsNote.innerHTML = '';
+      if (rowsNote.style) rowsNote.style.display = 'none';
+    }
   }
   return { cleared, destroyed: hrvDestroyCharts(reg) };
 }
@@ -1849,7 +1899,7 @@ function _patFillSelect(sel, defKey) {
 }
 
 function renderHistogram() {
-  const rows = getFilteredRows();
+  const rows = hrvChartRows(getFilteredRows()).rows;
   if (!rows.length) return;
   const sel = document.getElementById('histMetric');
   _patFillSelect(sel, '_rmssd');
@@ -1897,7 +1947,7 @@ function renderHistogram() {
 }
 
 function renderScatterExplorer() {
-  const rows = getFilteredRows();
+  const rows = hrvChartRows(getFilteredRows()).rows;
   if (!rows.length) return;
   const selX = document.getElementById('corrX'),
     selY = document.getElementById('corrY');
@@ -1968,7 +2018,7 @@ function renderScatterExplorer() {
 
 const PATTERN_WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 function renderWeekday() {
-  const rows = getFilteredRows();
+  const rows = hrvChartRows(getFilteredRows()).rows;
   if (!rows.length) return;
   const sel = document.getElementById('wdMetric');
   _patFillSelect(sel, '_rmssd');
@@ -2077,7 +2127,7 @@ function _patHeatHeader(key) {
 function renderHeatmap() {
   const el = document.getElementById('corrHeatmap');
   if (!el) return;
-  const rows = getFilteredRows();
+  const rows = hrvChartRows(getFilteredRows()).rows;
   if (!rows.length) {
     el.innerHTML = '';
     return;
@@ -2464,6 +2514,8 @@ Object.assign(window, {
   hrvHeroCss,
   hrvHeroNote,
   hrvRestingHrClass, // Shrike A6
+  hrvChartRows, // Tern #24321
+  hrvChartRowsText,
   hrvKpiRows, // Shrike A9; HS-1, Tern batch 152 F1
   hrvRowDay, // HS-1, Tern batch 152 F2
   hrvBaselineSub, // HS-1, Tern batch 144 R2

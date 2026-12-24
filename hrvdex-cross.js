@@ -23,7 +23,7 @@
    from `_spanMin` would turn an unknown length into a coverage number, so every item
    weighs 1 and `window.coverageWeighted` reads false. The flag says which it is.
 
-   Exposes window.HRVCross = { crossNight, crossNightBlock, ols, mannKendall,
+   Exposes window.HRVCross = { crossNight, crossNightBlock, selectRows, ols, mannKendall,
    bootstrapDeltaCI, METRICS, HRV_DEFS }.
    ═════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -630,5 +630,5 @@
     return _hrvDroppedCensus(out, all, sel);
   }
 
-  global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
+  global.HRVCross = { crossNight, MK_MIN_N, crossNightBlock, selectRows: _hrvSelectRows, ols, mannKendall, bootstrapDeltaCI, METRICS, HRV_DEFS };
 })(typeof window !== 'undefined' ? window : globalThis);

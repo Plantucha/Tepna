@@ -192087,7 +192087,7 @@
         };
         S7Chart.defaults = {};
         try {
-          S7 = realm(['clock.js', 'kernel-constants.js', 'hrvdex-registry.js', 'hrvdex-dsp.js', 'hrvdex-render.js'], {
+          S7 = realm(['dex-escape.js', 'clock.js', 'kernel-constants.js', 'hrvdex-registry.js', 'hrvdex-cross.js', 'hrvdex-dsp.js', 'hrvdex-render.js'], {
             __DEX_NAMESPACED__: true,
             charts: {},
             localStorage: {
@@ -192139,6 +192139,82 @@
             });
             return out;
           };
+
+          /* Tern #24321: one kind of SDNN in one all-night chart line, by the class rule of the trend.
+             Four whole recordings (SDNN 101 to 104) and two window medians (SDNN 41, 42) by hand. */
+          var kindLoad = function (modes, scope) {
+            var lines = modes.map(function (m, i) {
+              var sd = m === 'overnight' ? 41 + i : 101 + i;
+              return ['2026-06-0' + (i + 1), '23:00:00', 40, 60, 50, 60, 1000, sd, 40, 2000, 500, 700, 800, 480, m].join(',');
+            });
+            S7.sb.__csv = 'Date,Time,Stress,Energy,HRV,HR,Mean RR,SDNN,rMSSD,TP,HF,LF,VLF,Duration min,Recording mode\n' + lines.join('\n') + '\n';
+            S7.run('HRVDex._bare.parseCSV(__csv, { replace: true }); HRVDex.windowDays = 999; allRows = HRVDex.allRows;');
+            S7.doc.getElementById('measScope').value = scope;
+            S7.doc.getElementById('smoothRange').value = '0';
+            drawn.length = 0;
+            S7.run('rerender()');
+            var line = s7series('SDNN (ms)')[0];
+            return {
+              sdnn: line
+                ? line.data.filter(function (v) {
+                    return Number.isFinite(v);
+                  })
+                : null,
+              note: s7html('chartRowsNote'),
+              shown: S7.doc.getElementById('chartRowsNote').style.display,
+              pattern: S7.run('hrvChartRows(HRVDex._bare.getFilteredRows()).rows.length'),
+              table: S7.run('HRVDex._bare.getFilteredRows().length')
+            };
+          };
+          var ck = kindLoad(['spot', 'spot', 'spot', 'spot', 'overnight', 'overnight'], 'allnight');
+          T.eq('#24321 · the all-night SDNN line draws the whole recordings only', ck.sdnn, [101, 102, 103, 104]);
+          T.eq('#24321 · the pattern charts take the same rows', ck.pattern, 4);
+          T.eq('#24321 · the table scope keeps every row', ck.table, 6);
+          T.ok(
+            '#24321 · the note counts what is drawn, names its kind and counts what is left out',
+            /The charts draw 4 recordings \(SDNN of the whole recording\)\. They leave out 2 recordings with a different kind of SDNN\./.test(ck.note),
+            ck.note
+          );
+          T.eq('#24321 · and the note is visible', ck.shown, '');
+          S7.doc.getElementById('histMetric').value = '_sdnn';
+          drawn.length = 0;
+          S7.run('renderHistogram()');
+          var ckBars = drawn.length ? drawn[0].data.datasets[0] : null;
+          T.eq(
+            '#24321 · the histogram counts the same 4 recordings',
+            ckBars &&
+              ckBars.data.reduce(function (x, y) {
+                return x + y;
+              }, 0),
+            4
+          );
+          var ckSrc = String((env.sources || {})['hrvdex-render.js'] || '');
+          T.eq('#24321 · the four pattern charts take the chart rows', ckSrc.split('const rows = hrvChartRows(getFilteredRows()).rows;').length - 1, 4);
+          T.eq('#24321 · and only the page draw reads the full scope', ckSrc.split('const rows = getFilteredRows();').length - 1, 1);
+          T.ok('#24321 · the CAMQ chart takes them too', ckSrc.indexOf('renderCardiovascularResearch(plot.rows);') > 0);
+          ck = kindLoad(['spot', 'overnight', 'overnight', 'overnight'], 'allnight');
+          T.eq('#24321 · window medians win when they have more rows', ck.sdnn, [42, 43, 44]);
+          T.ok('#24321 · the note names the median and one recording left out', /draw 3 recordings \(median SDNN of short windows\)\. They leave out 1 recording with/.test(ck.note), ck.note);
+          ck = kindLoad(['spot', 'overnight'], 'allnight');
+          T.eq('#24321 · a tie goes to the whole recording, as in the trend', ck.sdnn, [101]);
+          ck = kindLoad(['spot', 'spot', 'spot'], 'allnight');
+          T.eq('#24321 control · one kind draws every row', ck.sdnn, [101, 102, 103]);
+          T.eq('#24321 control · with no note', [ck.note, ck.shown], ['', 'none']);
+          ck = kindLoad(['spot', 'overnight', 'overnight'], 'all');
+          T.eq('#24321 control · the scope of all measurements is the choice of the reader', [ck.sdnn, ck.note], [[101, 42, 43], '']);
+          kindLoad(['spot', 'spot', 'overnight'], 'allnight');
+          S7.run('hrvClearSurfaces()');
+          T.eq('#24321 · Clear removes the note', [s7html('chartRowsNote'), S7.doc.getElementById('chartRowsNote').style.display], ['', 'none']);
+          S7.sb.__gen = [
+            { _synthetic: true, _spanMin: 480, _date: new Date(0) },
+            { _spanMin: 480, _date: new Date(0) }
+          ];
+          T.ok(
+            '#24321 · a generated recording has its own words',
+            /leave out 1 recording that a generator made\./.test(S7.run('hrvChartRowsText(hrvChartRows(__gen))')),
+            S7.run('hrvChartRowsText(hrvChartRows(__gen))')
+          );
+          S7.doc.getElementById('measScope').value = '';
 
           /* Board #23873 N1: the 7-day stress sum covers the measured days only, so a day with no score
              lowers it. The card draws the day count beside the sum. */
