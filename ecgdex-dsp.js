@@ -1188,31 +1188,125 @@
   //  SUB-SAMPLE R-PEAK REFINEMENT — parabolic vertex on the band-passed signal.
   //  delta = 0.5*(a-c)/(a-2b+c);  t = (i+delta)/fs.  Recovers ~Ts/10 (~0.8 ms).
   // ════════════════════════════════════════════════════════════════════════
-  function refinePeaks(bp, peaks, fs) {
-    const times = new Float64Array(peaks.length);
-    const refIdx = new Float64Array(peaks.length);
-    for (let k = 0; k < peaks.length; k++) {
-      let i = peaks[k];
-      // snap to local max of |bp| in a tiny window (band-passed R is the dominant lobe)
-      const w = Math.round(0.04 * fs);
-      let bi = i,
-        bv = -Infinity;
-      for (let j = Math.max(1, i - w); j <= Math.min(bp.length - 2, i + w); j++) {
-        if (bp[j] > bv) {
-          bv = bp[j];
-          bi = j;
-        }
+  /* Row 2026-12-24-ecgdex-places-an-inverted-beat-off-its-peak (Tern #22983, #23085, #23093). Each
+     detector accepts a POSITIVE local maximum only, and the first pass below snaps to the largest `bp`
+     (not `|bp|`) in ±40 ms. An inverted beat then sits on a side lobe, 50–105 ms off its main lobe.
+     The second pass leaves each beat that matches the record's usual beat where the first pass put it:
+       1. the usual beat is the per-sample MEDIAN of ±100 ms segments at the first-pass places; a beat
+          with Pearson r ≥ EC_RP_MATCH_R to it does not move — so a deep S wave never pulls a usual
+          beat from R to S (the rejected `|bp|` rule);
+       2. a beat that does not match takes its best lag to the usual beat in ±100 ms when r ≥
+          EC_RP_MATCH_R there and the lag exceeds EC_RP_LAG_MS — this repairs the jump between the two
+          side lobes of an inverted lead without choosing a polarity, which the shape cannot give: the
+          band-pass is linear, so an inverted lead of shape X IS an upright lead of shape −X;
+       3. else, a beat whose negative lobe in ±100 ms of its detection is more than EC_RP_OPP_MARGIN
+          times its positive lobe takes the negative extremum.
+     Limits fixed by Tern #23093 before the count; on made-up ECG no noise level placed more beats
+     >15 ms off than the first pass alone. Known limit: an upright bigeminy at no noise — the median
+     beat is a mix that both shapes match — keeps the first-pass places. */
+  const EC_RP_MATCH_R = 0.6,
+    EC_RP_LAG_MS = 15,
+    EC_RP_OPP_MARGIN = 1.3,
+    EC_RP_WIN_SEC = 0.1;
+  function _rpVertex(bp, i) {
+    const a = bp[i - 1],
+      b = bp[i],
+      c = bp[i + 1],
+      den = a - 2 * b + c;
+    let delta = den !== 0 ? (0.5 * (a - c)) / den : 0;
+    if (!isFinite(delta) || Math.abs(delta) > 1) delta = 0;
+    return i + delta;
+  }
+  // index of the largest sg·bp in [lo, hi], clamped to [1, N-2]; the first of equal values wins;
+  // `init` when the clamped window is empty (the first pass keeps the detection, as it always did)
+  function _rpExt(bp, lo, hi, sg, init = lo) {
+    let bi = init,
+      bv = -Infinity;
+    const end = Math.min(bp.length - 2, hi);
+    for (let j = Math.max(1, lo); j <= end; j++) {
+      const v = sg * bp[j];
+      if (v > bv) {
+        bv = v;
+        bi = j;
       }
-      i = bi;
-      const a = bp[i - 1],
-        b = bp[i],
-        c = bp[i + 1],
-        den = a - 2 * b + c;
-      let delta = den !== 0 ? (0.5 * (a - c)) / den : 0;
-      if (!isFinite(delta) || Math.abs(delta) > 1) delta = 0;
-      refIdx[k] = i + delta;
-      times[k] = (i + delta) / fs;
     }
+    return [bi, bv];
+  }
+  function _rpSeg(bp, c, h) {
+    const o = new Float64Array(2 * h + 1),
+      last = bp.length - 1;
+    for (let j = -h; j <= h; j++) o[j + h] = bp[Math.min(last, Math.max(0, c + j))];
+    return o;
+  }
+  function _rpCorr(a, b) {
+    const n = a.length;
+    let ma = 0,
+      mb = 0;
+    for (let i = 0; i < n; i++) {
+      ma += a[i];
+      mb += b[i];
+    }
+    ma /= n;
+    mb /= n;
+    let x = 0,
+      y = 0,
+      z = 0;
+    for (let i = 0; i < n; i++) {
+      const da = a[i] - ma,
+        db = b[i] - mb;
+      x += da * db;
+      y += da * da;
+      z += db * db;
+    }
+    return x / Math.sqrt(y * z || 1);
+  }
+  function refinePeaks(bp, peaks, fs) {
+    const n = peaks.length;
+    const times = new Float64Array(n);
+    const refIdx = new Float64Array(n);
+    // first pass: the largest bp in ±40 ms, then the parabolic vertex
+    const w = Math.round(0.04 * fs);
+    for (let k = 0; k < n; k++) {
+      const i = peaks[k];
+      refIdx[k] = _rpVertex(bp, _rpExt(bp, i - w, i + w, 1, i)[0]);
+    }
+    if (n) {
+      const h = Math.round(EC_RP_WIN_SEC * fs),
+        snap = Math.round((EC_RP_LAG_MS / 1000) * fs),
+        segs = new Array(n);
+      for (let k = 0; k < n; k++) segs[k] = _rpSeg(bp, Math.round(refIdx[k]), h);
+      const T = new Float64Array(2 * h + 1),
+        col = new Float64Array(n);
+      for (let j = 0; j <= 2 * h; j++) {
+        for (let k = 0; k < n; k++) col[k] = segs[k][j];
+        col.sort();
+        T[j] = col[n >> 1];
+      }
+      const sgT = T[h] >= 0 ? 1 : -1;
+      for (let k = 0; k < n; k++) {
+        if (_rpCorr(segs[k], T) >= EC_RP_MATCH_R) continue;
+        const c0 = Math.round(refIdx[k]);
+        let bl = 0,
+          bc = -2;
+        for (let L = -h; L <= h; L++) {
+          const r = _rpCorr(_rpSeg(bp, c0 + L, h), T);
+          if (r > bc) {
+            bc = r;
+            bl = L;
+          }
+        }
+        if (bc >= EC_RP_MATCH_R && (Math.abs(bl) / fs) * 1000 > EC_RP_LAG_MS) {
+          const c = c0 + bl;
+          refIdx[k] = _rpVertex(bp, _rpExt(bp, c - snap, c + snap, sgT)[0]);
+          continue;
+        }
+        const c = peaks[k],
+          neg = _rpExt(bp, c - h, c + h, -1),
+          pos = _rpExt(bp, c - h, c + h, 1);
+        if (neg[1] > EC_RP_OPP_MARGIN * pos[1]) refIdx[k] = _rpVertex(bp, neg[0]);
+      }
+    }
+    for (let k = 0; k < n; k++) times[k] = refIdx[k] / fs;
     return { times, refIdx };
   }
 
