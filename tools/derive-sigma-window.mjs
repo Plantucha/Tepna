@@ -46,7 +46,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { readLinesBounded } from './read-lines-bounded.mjs';
-import { mergeEcg, mergePpg } from './trio-fold-merge.mjs';
+import { beatsOverUnmeasured, mergeEcg, mergePpg } from './trio-fold-merge.mjs';
 import { readRunsSidecar, validityLine } from './trio-fold-validity.mjs';
 import { exitFor } from './verdict-exit.mjs';
 
@@ -266,8 +266,16 @@ if (ecg.length) {
     nn = res.nn || [],
     t0 = res.t0Ms ?? rec.t0Ms; // tt = beat times (s), nn = NN (ms)
   refuseNoAnchor('ECG', t0);
+  /* ∅ A HOLE WITH NO LENGTH IS A DISCONTINUITY, so a beat that it reaches is refused, not written: its time
+     stands early by a length that nobody measured (owner ruling 2026-09-17; row
+     2026-12-23-no-reader-refuses-over-an-unmeasured-ecg-hole). The stretch ends at the end of its fragment,
+     and the next fragment starts at its own stamp, so the beats after it keep their rows. */
+  const over = beatsOverUnmeasured(rec, tt, nn);
+  if (over.spans == null) console.log('[ECG] unmeasured holes: the record does not say where they end — no beat refused for them');
+  else if (over.spans.length) console.log(`[ECG] ${over.refused} beat(s) REFUSED (${over.reason}) over ${over.spans.length} hole(s) with no finite length`);
   const beats = [];
   for (let i = 0; i < tt.length; i++) {
+    if (over.refuse[i]) continue;
     const hr = 60000 / nn[i];
     if (hr >= 30 && hr <= 220) beats.push({ tMs: t0 + tt[i] * 1000, hr, sqi: 1 });
   }

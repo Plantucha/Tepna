@@ -400,6 +400,58 @@ ok(/readRunsSidecar\(path, stream/.test(dsw), 'each part’s validity sidecar is
 ok(/const ecgSeam = !!\(rec\.clockResyncs && rec\.clockResyncs\.length\)/.test(dsw), 'the ECG leg reads the seams the production parse reports');
 ok(/ecgSeam \? null : ECGDSP\.beatConfidence\(/.test(dsw), 'and omits the `c` column across one, as the PPG leg beside it already did');
 
+/* A READER REFUSES THE BEATS THAT A HOLE WITH NO LENGTH REACHES (row
+   2026-12-23-no-reader-refuses-over-an-unmeasured-ecg-hole, Lark). One fragment of 10 s at 130 Hz holds a
+   measured hole at sample 100 (900 ms) and a hole with no length at sample 650. On the index clock the
+   stretch runs from 650/130 + 0.8923 s to 1300/130 + 0.8923 s: the measured hole adds its 900 ms less one
+   step to each sample after it. */
+{
+  ok(typeof Fold.unmeasuredSpansSec === 'function' && typeof Fold.beatsOverUnmeasured === 'function', 'the module exports unmeasuredSpansSec and beatsOverUnmeasured');
+  const r6 = (x) => Math.round(x * 1e6) / 1e6;
+  const dead = (900 - 1000 / FS) / 1000;
+  const m = mergeEcg(
+    [
+      ecg(0, 1300, {
+        gaps: [
+          { idx: 100, ms: 900 },
+          { idx: 650, ms: Number.NaN }
+        ]
+      })
+    ],
+    sink()
+  );
+  const sp = Fold.unmeasuredSpansSec(m);
+  same(
+    sp.map((s) => [r6(s.startSec), r6(s.endSec), s.axis]),
+    [[r6(5 + dead), r6(10 + dead), 'index']],
+    'the stretch is in seconds on the index clock, with the dead time of the measured hole before it'
+  );
+  const tt = [2, 5.5, 6, 10.85, 11.5, 12.5],
+    nn = [800, 800, 800, 800, 800, 800];
+  const o = Fold.beatsOverUnmeasured(m, tt, nn);
+  same(o.refuse, [false, false, true, true, true, false], 'a beat in the stretch, or whose interval reaches into it, is refused; a beat before it and one past it keep their rows');
+  eq(o.refused, 3, '…three of six');
+  eq(o.reason, 'unmeasured-gap', '…under its own reason, not a borrowed one');
+  // CONTROL: the same beats over a record that says it holds no such hole.
+  const clean = Fold.beatsOverUnmeasured({ ...m, unmeasuredGaps: [] }, tt, nn);
+  same([clean.refused, clean.refuse.some(Boolean)], [0, false], 'CONTROL · an empty list refuses no beat');
+  // One fragment with a length on each hole comes back as is, with no list: that says "none".
+  same(Fold.unmeasuredSpansSec(ecg(0, 1300, { gaps: [{ idx: 100, ms: 900 }] })), [], 'one fragment with a length on each hole reads as no hole');
+  // A record that did not pass the merge, with a hole of no length: the end of its stretch is unknown.
+  const raw = Fold.beatsOverUnmeasured(ecg(0, 1300, { gaps: [{ idx: 650, ms: Number.NaN }] }), tt, nn);
+  same([raw.spans, raw.refused, raw.refuse.some(Boolean)], [null, null, false], 'a record that does not say where its stretch ends gives null, never 0, and refuses no beat');
+  eq(Fold.unmeasuredSpansSec(null), null, 'no record → null');
+  // With a device counter, the stretch is on the counter's clock, as the DSP's beat times are.
+  const dev = Fold.unmeasuredSpansSec({ ...m, devMsAt: (i) => 1000 + i * 8 });
+  same(
+    dev.map((s) => [r6(s.startSec), r6(s.endSec), s.axis]),
+    [[r6((1000 + 650 * 8) / 1000), r6((1000 + 1299 * 8) / 1000), 'device-counter']],
+    'with a device counter the stretch reads the counter at its two ends'
+  );
+  ok(/import \{ beatsOverUnmeasured, mergeEcg, mergePpg \} from '\.\/trio-fold-merge\.mjs'/.test(dsw), 'derive-sigma-window imports the helper');
+  ok(/const over = beatsOverUnmeasured\(rec, tt, nn\);/.test(dsw) && /if \(over\.refuse\[i\]\) continue;/.test(dsw), '…and skips each beat that it refuses before the row is written');
+}
+
 if (fails.length) {
   console.error(`trio-fold-merge: ${fails.length} FAILED of ${pass + fails.length}`);
   for (const f of fails) console.error('  ✗ ' + f);

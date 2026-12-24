@@ -83,6 +83,60 @@ function oneFragment(rec, warn) {
   return { ...rec, gaps: rec.gaps.filter((g) => Number.isFinite(g.ms)), unmeasuredGaps: bad.map((g) => ({ idx: g.idx, endIdx: rec.int16.length })) };
 }
 
+/** THE STRETCH OF A HOLE WITH NO LENGTH, ON THE BEAT CLOCK OF THE DSP (row
+ *  2026-12-23-no-reader-refuses-over-an-unmeasured-ecg-hole). `unmeasuredGaps` names each stretch by sample
+ *  index. A reader of beat times needs it in seconds, on the clock that `ECGDSP.analyze` gave the beats:
+ *  - with a device counter (`rec.devMsAt`, finite at both ends), the counter's time;
+ *  - else the index clock: `i / fs`, plus `indexBaseSec`, plus the dead time of each measured gap at or
+ *    before `i` (`ms` minus one step), the fold of `ecgdex-dsp.js` (`beatAxis === 'index'`).
+ *  With no `unmeasuredGaps` list, `mergeEcg` returned one fragment as is, because each of its holes has a
+ *  length (`oneFragment`): that is an empty list. A record with no list and a hole with no length did not
+ *  pass the merge, so it does not say where the stretch ends: that is null, never an empty list. */
+export function unmeasuredSpansSec(rec) {
+  if (!rec) return null;
+  if (!Array.isArray(rec.unmeasuredGaps)) return (rec.gaps || []).every((g) => g && Number.isFinite(g.ms)) ? [] : null;
+  const fs = rec.fs;
+  const step = 1000 / fs;
+  const gaps = (rec.gaps || []).filter((g) => g && Number.isFinite(g.idx) && Number.isFinite(g.ms)).sort((a, b) => a.idx - b.idx);
+  const base = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
+  const onIndex = (i) => {
+    let dead = 0;
+    for (const g of gaps) {
+      if (g.idx > i) break;
+      dead += Math.max(0, g.ms - step) / 1000;
+    }
+    return i / fs + base + dead;
+  };
+  const dev = typeof rec.devMsAt === 'function' ? rec.devMsAt : null;
+  return rec.unmeasuredGaps.map((h) => {
+    const a = dev ? dev(h.idx) : null,
+      b = dev ? dev(h.endIdx - 1) : null;
+    if (Number.isFinite(a) && Number.isFinite(b)) return { startSec: a / 1000, endSec: b / 1000, axis: 'device-counter' };
+    return { startSec: onIndex(h.idx), endSec: onIndex(h.endIdx), axis: 'index' };
+  });
+}
+
+/** THE BEATS THAT A HOLE WITH NO LENGTH REACHES. Beat `k` spans `tt[k] - nn[k]/1000` to `tt[k]` (s). A beat
+ *  whose span touches a stretch of `unmeasuredSpansSec` stands early by an unknown length, or measures an
+ *  interval across the hole, so a reader refuses it with the reason `unmeasured-gap`. `refused` is null
+ *  when the record does not say, and `refuse[k]` is then false for every beat: an older record keeps its
+ *  beats, and the caller names the absence. */
+export function beatsOverUnmeasured(rec, tt, nn) {
+  const spans = unmeasuredSpansSec(rec);
+  const refuse = new Array(tt.length).fill(false);
+  if (spans == null) return { spans: null, refuse, refused: null, reason: 'unmeasured-gap' };
+  let refused = 0;
+  for (let k = 0; k < tt.length; k++) {
+    const end = tt[k],
+      start = Number.isFinite(nn[k]) ? end - nn[k] / 1000 : end;
+    if (spans.some((s) => end >= s.startSec && start < s.endSec)) {
+      refuse[k] = true;
+      refused++;
+    }
+  }
+  return { spans, refuse, refused, reason: 'unmeasured-gap' };
+}
+
 /** `opts.leaveOutOddRate` keeps the sessions on the longest one's time base and names the rest. Without it
  *  a rate disagreement throws, so a caller that cannot publish the annotation never loses a session in silence. */
 export function mergeEcg(recs, opts) {
