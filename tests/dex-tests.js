@@ -38313,8 +38313,8 @@
         T.ok('the page module, night-windows.js and resp-acc-analysis.js are wired into this lane', false, 'absent from env.sources, so nothing here would run');
         return;
       }
-      if (!env.CpapDsp || !env.MOTIONDSP) {
-        T.skip('CpapDsp.clockAlignment and MOTIONDSP.respiratoryRate', 'CPAPDex or MotionDex not co-loaded in this runner');
+      if (!env.CpapDsp || !env.MOTIONDSP || !env.ECGDSP || !env.PPGDSP) {
+        T.skip('CpapDsp.clockAlignment, MOTIONDSP.respiratoryRate and the two spectra', 'CPAPDex, MotionDex, ECGDex or PpgDex not co-loaded in this runner');
         return;
       }
       var els = {};
@@ -38329,6 +38329,8 @@
         CpapDsp: env.CpapDsp,
         CpapEdf: env.CpapEdf,
         MOTIONDSP: env.MOTIONDSP,
+        ECGDSP: env.ECGDSP,
+        PPGDSP: env.PPGDSP,
         Verdict: env.Verdict,
         MetricRegistry: {
           badge: function (tier) {
@@ -38570,7 +38572,7 @@
       [
         ['no flow file', R.analyse([], [companion()], [strap(brief)], 0), 'no-flow-file'],
         ['no clock file', R.analyse([flow(brief)], [], [strap(brief)], 0), 'no-cpap-clock'],
-        ['no strap', R.analyse([flow(brief)], [companion()], [], 0), 'no-strap-file'],
+        ['no strap', R.analyse([flow(brief)], [companion()], [], 0), 'no-signal-file'],
         ['a step in the seam file', R.analyse([flow(brief)], [companion()], [strap(brief)], 1), 'clock-seam'],
         ['a stamp that went back', R.analyse([flow(brief)], [companion()], [{ rows: strap(brief).rows, back: true }], 0), 'clock-seam'],
         [
@@ -38643,6 +38645,291 @@
       T.ok('and the page names what it left out', /the strap did not record/.test(els.tiles.innerHTML) && /under 4 breaths/.test(els.tiles.innerHTML), els.tiles.innerHTML);
       R.render(doc, same);
       T.ok('a steady night says that a close mean proves nothing', /A close mean alone proves nothing/.test(els.reading.innerHTML), els.reading.innerHTML);
+
+      // ── the two legs that come from beats ──
+      T.eq('the ECG', R.classify('Polar_H10_SN01_20260110220000_ECG.txt'), 'ecg');
+      T.eq('the pulse of the Verity Sense', R.classify('Polar_VeritySense_SN02_20260110220000_PPG.txt'), 'ppg');
+      T.eq('the pulse of the ring is none of them', R.classify('Wellue_O2Ring-S_SN03_20260110220000_PPG.txt'), null);
+      T.eq(
+        'each signal comes after its blank spans and its clock steps',
+        R.inOrder(
+          [
+            'Polar_VeritySense_A_1_PPG.txt',
+            'Polar_H10_A_1_ECG.txt',
+            'Polar_VeritySense_A_1_PPGSEAMS.txt',
+            'Polar_H10_A_1_ECGSEAMS.txt',
+            'Polar_VeritySense_A_1_PPGRUNS.txt',
+            'Polar_H10_A_1_ECGRUNS.txt'
+          ].map(function (n) {
+            return { name: n };
+          })
+        )
+          .map(function (f) {
+            return R.classify(f.name);
+          })
+          .join(' '),
+        'blanks blanks ecgSeams ppgSeams ecg ppg'
+      );
+      /* Beats near 50 a minute, slow enough that a floor of 60 beats would refuse each window. `kind` says what the
+         breath `p` moves: the height of the R peak, or the interval. */
+      function beats(p, kind, gone) {
+        var r = { t: [], nn: [], v: [], gone: [] },
+          sec = 0;
+        while (sec < p.length / FS - 2) {
+          var b = Math.sin(p[Math.floor(sec * FS)]),
+            nn = 1200 + (kind === 'ppg' ? 40 * b : 0);
+          sec += nn / SEC;
+          r.t.push(T0 + sec * SEC);
+          r.nn.push(nn);
+          r.v.push(kind === 'ppg' ? nn : 1000 + 90 * Math.sin(p[Math.min(p.length - 1, Math.floor(sec * FS))]));
+          r.gone.push(!!gone && gone(sec));
+        }
+        return { files: 1, seams: 0, runs: [r] };
+      }
+      function night(p, legs, chest) {
+        return R.analyse([flow(p)], [companion()], chest || [], 0, legs);
+      }
+      var trio = night(WAVE, { ecg: beats(WAVE, 'ecg'), ppg: beats(WAVE, 'ppg') }, [strap(WAVE)]);
+      T.eq(
+        'three legs, in order',
+        [trio]
+          .concat(trio.beside)
+          .map(function (l) {
+            return l.key;
+          })
+          .join(' '),
+        'strap ecg ppg'
+      );
+      T.eq('the strap leg is the same with the two others beside it', JSON.stringify([trio.agree, trio.change, trio.excluded]), JSON.stringify([own.agree, own.change, own.excluded]));
+      trio.beside.forEach(function (leg) {
+        T.ok(leg.key + ': the planted rate comes back at 50 beats a minute', leg.agree && leg.agree.mae < 0.6 && near(leg.agree.bias, 0, 0.3), JSON.stringify([leg.reason, leg.agree, leg.excluded]));
+        T.ok(leg.key + ': closer than at any other time of the night', leg.change && leg.change.resolved && leg.change.value < leg.change.chance, JSON.stringify(leg.change));
+        var at = {};
+        trio.windows.forEach(function (w) {
+          at[w.k] = w;
+        });
+        T.ok(
+          leg.key + ': its windows are the windows of the strap',
+          leg.windows.filter(function (w) {
+            return at[w.k];
+          }).length === trio.windows.length &&
+            leg.windows.every(function (w) {
+              return !at[w.k] || (at[w.k].tMs === w.tMs && at[w.k].flow === w.flow);
+            }),
+          JSON.stringify([leg.windows.length, trio.windows.length])
+        );
+      });
+      // each leg stands on its own signal
+      var mixed = night(WAVE, { ecg: beats(STEADY, 'ecg'), ppg: beats(WAVE, 'ppg') }, [strap(WAVE)]);
+      T.eq(
+        'an ECG that breathes at one rate fails alone',
+        [mixed]
+          .concat(mixed.beside)
+          .map(function (l) {
+            var v = R.verdictOf(l);
+            return v.gate + ' ' + v.status;
+          })
+          .join(', '),
+        'breathing-rate-night PASS, breathing-rate-night-ecg FAIL, breathing-rate-night-ppg PASS'
+      );
+      var alone = night(WAVE, { ecg: beats(WAVE, 'ecg') });
+      T.eq('no strap refuses the strap leg and no other', JSON.stringify([alone.reason, alone.beside[0].reason, alone.beside[1].reason]), '["no-signal-file",null,"no-signal-file"]');
+      T.ok('and the ECG leg answers on the grid from the mask-on time', alone.beside[0].agree.mae < 0.6 && alone.beside[0].windows[0].tMs === T0, JSON.stringify(alone.beside[0].agree));
+      var gap = night(WAVE, {
+        ecg: beats(WAVE, 'ecg', function (s) {
+          return s >= 7200 && s < 7800;
+        })
+      }).beside[0];
+      T.ok(
+        '10 min with no clean beat leave about 20 windows out under their own name',
+        gap.excluded['the-ecg-holds-too-few-clean-beats'] >= 17 && gap.excluded['the-ecg-holds-too-few-clean-beats'] <= 22,
+        JSON.stringify(gap.excluded)
+      );
+      T.ok('and the rest still agrees', gap.agree.mae < 0.6, JSON.stringify(gap.agree));
+      var thinned = beats(WAVE, 'ecg', function (s) {
+        return Math.floor(s) % 60 < 9;
+      });
+      T.eq(
+        'clean beats over 84 % of each window still give a rate',
+        R.beatRate(thinned.runs, T0 + 600 * SEC, function () {
+          return { respRate: 11 };
+        }).rate,
+        11
+      );
+      T.eq(
+        'and over 50 % they give none',
+        JSON.stringify(
+          R.beatRate(
+            beats(WAVE, 'ecg', function (s) {
+              return Math.floor(s) % 60 < 30;
+            }).runs,
+            T0 + 600 * SEC,
+            function () {
+              return { respRate: 11 };
+            }
+          )
+        ),
+        '{"on":false,"rate":null}'
+      );
+      T.eq(
+        'a spectrum with no peak is no rate, and never 0',
+        JSON.stringify(
+          R.beatRate(beats(WAVE, 'ecg').runs, T0 + 600 * SEC, function () {
+            return { respRate: null };
+          })
+        ),
+        '{"on":true,"rate":null}'
+      );
+      var late = beats(WAVE, 'ecg');
+      late.runs[0].t = late.runs[0].t.map(function (t) {
+        return t + 86400000;
+      });
+      var stepped = beats(WAVE, 'ppg');
+      stepped.seams = 1;
+      var odd = night(WAVE, { ecg: late, ppg: stepped }).beside;
+      T.eq('an ECG of another day, and a pulse with a clock step', JSON.stringify([odd[0].reason, odd[1].reason]), '["no-shared-time","clock-seam"]');
+      var rough = night(WAVE, {
+        ecg: beats(WAVE, 'ecg', function (s) {
+          return Math.floor(s) % 2 === 0;
+        })
+      }).beside[0];
+      T.eq(
+        'a sensor that recorded all night with half of its beats bad does not read as another time',
+        JSON.stringify([rough.reason, rough.eligible, rough.excluded]),
+        JSON.stringify(['too-few-windows', trio.beside[0].eligible, { 'the-ecg-holds-too-few-clean-beats': trio.beside[0].eligible }])
+      );
+      var mute = night(WAVE, { ecg: { files: 1, seams: 0, runs: [] } }).beside[0];
+      T.eq('an ECG file with no beat', mute.reason, 'no-beats');
+      [odd[0], odd[1], mute, alone.beside[1]].forEach(function (leg) {
+        T.ok(
+          leg.key + ' ' + leg.reason + ': a reason in words and no figure',
+          R.verdictOf(leg).status === 'NOT_RUN' && R.verdictOf(leg).reason.length > 30 && leg.agree === null && leg.change === null,
+          JSON.stringify(R.verdictOf(leg))
+        );
+      });
+      T.eq(
+        'no flow refuses all three',
+        R.analyse([], [companion()], [strap(brief)], 0, { ecg: beats(brief, 'ecg'), ppg: beats(brief, 'ppg') })
+          .beside.map(function (l) {
+            return l.reason;
+          })
+          .join(' '),
+        'no-flow-file no-flow-file'
+      );
+      R.render(doc, trio);
+      ['', 'Ecg', 'Ppg'].forEach(function (id) {
+        T.ok(
+          'section "' + id + '": tiles, two badged lines, hours and a verdict',
+          /br\/min apart/.test(els['tiles' + id].innerHTML) &&
+            (els['chart' + id].innerHTML.match(/<path /g) || []).length === 2 &&
+            (els['chartBadge' + id].innerHTML.match(/class="ev"/g) || []).length === 2 &&
+            (els['hours' + id].innerHTML.match(/<tr><td>/g) || []).length === HOURS &&
+            !/NaN|undefined|Infinity/.test(els['tiles' + id].innerHTML + els['chart' + id].innerHTML + els['hours' + id].innerHTML) &&
+            JSON.parse(els['verdict' + id].textContent).status === 'PASS',
+          els['tiles' + id].innerHTML
+        );
+      });
+      R.render(doc, alone);
+      T.ok(
+        'a leg with no file shows its reason and hides its chart',
+        /no optical pulse from the Verity Sense/.test(els.tilesPpg.innerHTML) && els.cChartPpg.hidden === true && els.cChartEcg.hidden === false,
+        els.tilesPpg.innerHTML
+      );
+
+      // ── the two files, from text: 5 min at 60 beats and 15 breaths a minute ──
+      function rows(head, hz, at) {
+        var out = [head];
+        for (var i = 0; i < 300 * hz; i++) {
+          var ms = (i / hz) * SEC;
+          out.push(new Date(T0 + ms).toISOString().slice(0, 23) + ';' + Math.round(ms * 1e6) + ';' + at(ms));
+        }
+        return out.join('\n') + '\n';
+      }
+      function hump(x, from, len, size) {
+        return x >= from && x < from + len ? size * Math.sin((Math.PI * (x - from)) / len) : 0;
+      }
+      // the same rows, where the host clock steps back by `ms` after 150 s
+      function stepBack(text, ms) {
+        return text.replace(/^\d{4}-[^;]+;(\d+);/gm, function (row, ns) {
+          var t = T0 + Number(ns) / 1e6;
+          return t < T0 + 150 * SEC ? row : new Date(t - ms).toISOString().slice(0, 23) + ';' + ns + ';';
+        });
+      }
+      var tallest = [];
+      var ecgText = rows('Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]', 130, function (ms) {
+        var beat = Math.floor(ms / 1000),
+          x = ms % 1000,
+          high = 950 + 120 * Math.sin((2 * Math.PI * beat) / 4);
+        var v = Math.round(hump(x, 0, 20, -120) + hump(x, 20, 30, high) + hump(x, 50, 40, -220) + hump(x, 220, 180, 180));
+        tallest[beat] = Math.max(tallest[beat] || 0, v);
+        return ms.toFixed(6) + ';' + v;
+      });
+      var fromEcg = R.ecgBeats(ecgText);
+      T.ok(
+        'each beat holds the height of its own R peak, at its own time',
+        fromEcg.t.length > 250 &&
+          fromEcg.t.every(function (t, i) {
+            var rel = t - T0;
+            return fromEcg.gone[i] || (fromEcg.v[i] === tallest[Math.floor(rel / 1000)] && Math.abs((rel % 1000) - 35) < 20);
+          }),
+        JSON.stringify([fromEcg.t.length, fromEcg.v.slice(0, 6), tallest.slice(0, 6)])
+      );
+      function ecgRate(runs, a) {
+        return R.beatRate(runs, a, function (t, v) {
+          return env.ECGDSP.lombScargle(v, t);
+        });
+      }
+      T.ok('and the window reads 15 breaths a minute', near(ecgRate([fromEcg], T0 + 120 * SEC).rate, 15, 0.3), JSON.stringify(ecgRate([fromEcg], T0 + 120 * SEC)));
+      var foot = [0];
+      while (foot[foot.length - 1] < 301000) foot.push(foot[foot.length - 1] + 1000 + 50 * Math.sin((2 * Math.PI * foot[foot.length - 1]) / 4000));
+      // `noise` is the noise of the sensor. Without it the trace is flat between two pulses, as a sensor that holds a value
+      function pulseText(noise) {
+        var next = 0,
+          seed = 1;
+        function shake() {
+          seed = (seed * 16807) % 2147483647;
+          return noise * (seed / 2147483647 - 0.5);
+        }
+        return rows('Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient', 55, function (ms) {
+          while (foot[next + 1] <= ms) next++;
+          var v = hump(ms - foot[next], 0, 250, 1);
+          return [400000 + 9000 * v + shake(), 378000 + 7400 * v + shake(), 601000 + 12500 * v + shake(), -130].map(Math.round).join(';');
+        });
+      }
+      var pulseRows = pulseText(60),
+        fromPpg = R.ppgBeats(pulseRows),
+        held = R.ppgBeats(pulseText(0));
+      T.ok(
+        'a trace that holds one value between pulses gives beats and no rate',
+        held.t.length > 250 && R.beatRate([held], T0 + 120 * SEC, env.PPGDSP.lombScargle).on === false,
+        JSON.stringify([held.t.length, R.beatRate([held], T0 + 120 * SEC, env.PPGDSP.lombScargle)])
+      );
+      var pulse = R.beatRate([fromPpg], T0 + 120 * SEC, function (t, v) {
+        return env.PPGDSP.lombScargle(t, v);
+      });
+      T.ok('a pulse that breathes in its intervals reads 15 a minute', near(pulse.rate, 15, 0.3), JSON.stringify([pulse, fromPpg.t.length]));
+      [
+        ['an ECG', R.ecgBeats, ecgText, 'ecg', 0],
+        ['a pulse', R.ppgBeats, pulseRows, 'ppg', 1]
+      ].forEach(function (c) {
+        function reasonAfter(ms) {
+          var legs = {};
+          legs[c[3]] = { files: 1, seams: 0, runs: [c[1](stepBack(c[2], ms))] };
+          return night(WAVE, legs).beside[c[4]].reason;
+        }
+        T.eq(
+          c[0] + ' file with no SEAMS file: a step back of 1 h or 6 s refuses, and one of 1 s or none does not',
+          [3600 * SEC, 6 * SEC, SEC, 0].map(reasonAfter).join(' '),
+          'clock-seam clock-seam too-few-windows too-few-windows'
+        );
+        var said = null;
+        try {
+          c[1]('Phone timestamp;sensor timestamp [ns]\n');
+        } catch (e) {
+          said = e.message;
+        }
+        T.ok(c[0] + ' file with a header alone is named as unreadable', typeof said === 'string' && said.length > 5, String(said));
+      });
     });
 
     /* ════ THE CLOCK PAGE — one night's device clocks against the host, EXECUTED on planted nights ════════
