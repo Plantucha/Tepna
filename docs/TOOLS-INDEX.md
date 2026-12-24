@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**428 tools** · 427 with a purpose line · **1 without**
+**429 tools** · 428 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -296,6 +296,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`pr-preflight.mjs`](../tools/pr-preflight.mjs) | the three gates a local `npm run check` cannot see, before the push. |
 | [`pr-walker.mjs`](../tools/pr-walker.mjs) | pr-walker — the landing pipeline runs ITSELF: every open PR is classified each pass and the walker takes the one action its state calls for, with nobody typing a number into a queue file. |
 | [`pre-statement-stamp.mjs`](../tools/pre-statement-stamp.mjs) | time stamps that a reader outside the fleet can check node tools/pre-statement-stamp.mjs stamp FILE... |
+| [`prist-score.mjs`](../tools/prist-score.mjs) | DO THE SPINDLE DETECTIONS OF EEGDex AGREE WITH THE SPINDLE MARKS OF SLEEP EXPERTS ON AN OPEN SET? |
 | [`probe-child-death-codes.mjs`](../tools/probe-child-death-codes.mjs) | WHAT A DYING CHILD ACTUALLY REPORTS — measured, not reasoned. |
 | [`probe-clock-equivalence.mjs`](../tools/probe-clock-equivalence.mjs) | IS A SURVIVING clock.js MUTANT A TEST GAP, OR IS IT UNKILLABLE? |
 | [`probe-coverage.mjs`](../tools/probe-coverage.mjs) | A BATTERY CAN ONLY CLASSIFY SURVIVORS INSIDE ITS FAMILIES' FUNCTIONS — AND NOTHING SAID SO. |

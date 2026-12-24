@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f8e284287eee" data-compute-hash="5b47a4c27204"><head>
+<html lang="en" data-manifest-hash="6e74a22bd57c" data-compute-hash="232847b044e8"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+nlRGV0ILVCtcnLDQysDJuqrJ4G0Lq+FDAMw0l9xkOE=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-5PKh6lQMkyqRPlA89VBSqxHApaxmojfIQ1EBet0oghQ=' 'sha256-7FzEAxE+o66ABWcmKxukZRBbC8f7OodS1z+ZSkNGR54=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-RrsR//tDBceSr5GgmL/qduKLV+U86gGXn5z1aRPV80o=' 'sha256-TQQvYaSbKxGUc++Ro47f+7Na1xNSjaVc8OUZDo4BNIk=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-gHIiXBVmzUhQHMEn4Wu8kvqB4i2ZC7cGa4GdMGt9Nl8=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+nlRGV0ILVCtcnLDQysDJuqrJ4G0Lq+FDAMw0l9xkOE=' 'sha256-/VJg0iL4BTIOQo1MBGNaCyjASkthShp7aMZCanB9k3A=' 'sha256-2eMHjDC6lRpGgfUmPq95gIJkwWWJ1GVteP9G8kd0pu4=' 'sha256-3NW+eLW4psJlC9Wyk27mgUNxiCtbVWZbNw3hq2jFh5Y=' 'sha256-4dUGyMiZVkRtg6/AHU8KBtVB8zvHWy8K10WfwqiHGbY=' 'sha256-7eOLTKNARcrK1ojdj7BPu3j1pK2izwr2edFoF+tS7Pk=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AD3FPEnNbPrelMQNPFm3CuL/hTQRCaoke4RbMAlDc6o=' 'sha256-BNhQn63nC97t6waNNxAC92Q2SRmZ7PPWePzrRJKw3C8=' 'sha256-CTtBs6ROg+ziKCwc/N2cQhHnJBDB8oSHxWKrWlP2qAs=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FmQG5rH/4/Ng1cQg1DRo/+6Xk1rX2bKZ4DfwcE1kPek=' 'sha256-G73E908mGzZSzGnycAfYtgzAkAHMoWN+0fdZLpQ+vSE=' 'sha256-Gk9PRJu1FgPlwykASvY1SbMj85cp+pa9BWf58pFy4Oc=' 'sha256-GwYE6+1mWHX34ZcJhUqS/URiC2YP/hrKaTG54eC/AI4=' 'sha256-H0mLfMsqm9eZMsAm/o29JXIpK/nAjOKRO+LOeoocnPc=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-IkoMy5gaSZB78svoNIZIL2ktLgpZKVC/niY+oBHTILk=' 'sha256-IqmiADFxwo1pCPdJYmDyIRWVPzBr12D1rPgcIcxKlnk=' 'sha256-K5FreR/1Ce5iCQc2Ugq9iH01YvwD80DyX1hOrlzIoCc=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-NUX3UpBDJbXxlyppY9TrYnphcbEMdofY/zByjqz4P/Q=' 'sha256-PHLy7h9W8UYlUdP6w67YZBmzr3uBtOAX5F8PRNz1nBk=' 'sha256-PkLNhWDHb6ll75JuBds38wTLGP25EnvGYs2J6axjpr4=' 'sha256-RrsR//tDBceSr5GgmL/qduKLV+U86gGXn5z1aRPV80o=' 'sha256-U0ou2VqYuJk5/h73bQkJo4UgkOC6uVmDRZF+41gqqhg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VPLmbXRWx0tuTXmvLND4BCLRWPvBtel33EATR8PrCLk=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-W8P0/Z7BrRaFGUUOAmDz/mfffKOs1ntKpsXTnCpOhMg=' 'sha256-WBfCKQudyslMa6/gPhCrrv5tHPEbEnsx57v1IHtiCXs=' 'sha256-XYx/BU84rglS/xEz6LNaWctrDjpSHK4L4jXyWNHeY+c=' 'sha256-cbuwK3KytWsVcpAxf+6hpk1vDYN18yAagRP/9/GAMSA=' 'sha256-e8170odGJFoMGeKcTjWRUs5iHkAOyFMpt6z2GWfyQ/w=' 'sha256-hXojRWhrR5VCe7U9e/JAHX4fDSXjwbbv/CICNRMSNKU=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-myKAorMEjU3reKGiR37Bw1XXL9TORRX2ro+hM/VAZVY=' 'sha256-oXE1mMweKqxud9x1EhispRYth47x2sGgD8ROL2A11R8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pAHB5y5Ayw/9ZxhcPou24Zc4PD02oxioHjIo8s7BiJE=' 'sha256-pRfsUPCUBMGjfijXMRxZZMYxjy+ADDj4ArtXAqUBq88=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-q5GJLlDxZx1ls779jIdfHXfaehbeTpAda+57VLFGp1w=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ=' 'sha256-xAEpbwn8xdwr5fnkm+D3Uiz0nIk2JSCYYQuAv20J3kM='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -20630,7 +20630,11 @@ __exports.OxyDex = window.OxyDex;
        weight is absent like an unmeasured coverage: `weightAbsent` true and `lowQuality` null. */
     const measuredAny = items.map((x) => !metricsDef.length || metricsDef.some((m) => _safe(m.get(x.it)) != null));
     const wAbsent = wRaw.map((w, i) => w == null || !isFinite(w) || !measuredAny[i]);
-    const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
+    /* The floor belongs to a node that weighs by coverage. When `coverageWeighted` is false no item
+       has a share, so an absent weight fits as 1 and only the flag marks it (#18925): five rows at
+       40 with a count and five at 80 without one gave a mean of 41.9 for a true 60. */
+    const absentW = coverageWeighted ? W_FLOOR : 1;
+    const weights = wRaw.map((w, i) => (wAbsent[i] ? absentW : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
     /* ── per-metric weight (Tern batch 77 A4) ──
@@ -20727,7 +20731,7 @@ __exports.OxyDex = window.OxyDex;
         const zSat = !!(M.baseline && M.baseline.zSaturated);
         const zTxt = zSat ? (z > 0 ? '≥ +' : '≤ −') + Math.abs(z) : (z > 0 ? '+' : '') + z;
         /* A2 — the baseline holds the PRIOR items, `n − 1`, never `n` (`baseline.window` says so). */
-        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-night baseline` });
+        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-${opts.unit || 'session'} baseline` });
       }
       if (M.change && M.change.significant)
         cand.push({
@@ -20946,8 +20950,9 @@ __exports.OxyDex = window.OxyDex;
       const mn = env.metrics[id].n;
       if (mn != null && env.window) E(mn <= env.window.count, `metric "${id}" n ${mn} > window.count ${env.window.count}`);
     });
+    const absentWant = env.window && env.window.coverageWeighted === false ? 1 : _round(W_FLOOR, 3);
     ser.forEach((it, i) => {
-      if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      if (it.weightAbsent === true) E(it.weight === absentWant, `series[${i}] weightAbsent but weight ${it.weight} ≠ ${absentWant === 1 ? 'the uniform weight' : 'W_FLOOR'} ${absentWant}`);
     });
     ser.forEach((it, i) => {
       (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
@@ -21517,7 +21522,8 @@ __exports.OxyDex = window.OxyDex;
            rule answered 1 for every row, so a row with no count weighed as one full reading. A row
            that states `_beats` keeps 1. A row that states none answers null, and the envelope marks
            it `weightAbsent` and keeps it in the population (reduced coverage annotates). The weights
-           still follow no coverage share, so `coverageWeighted` stays false. */
+           follow no coverage share, so `coverageWeighted` stays false, and the envelope then fits an
+           absent weight as 1 (#18925). */
         weightOf: (r) => (r && typeof r._beats === 'number' && isFinite(r._beats) ? 1 : null),
         coverageWeighted: false,
         crossNight: crossNight,
@@ -22948,16 +22954,23 @@ __exports.OxyDex = window.OxyDex;
      the morning reading of the same day: the same two readings gave a different 7-day mean when
      only their time of day changed. With `carries`, a day keeps its latest row that carries the
      reading, and falls back to its latest row when none does. So the DAY count is the same with
-     or without it, and a window read with no `carries` is unchanged. */
+     or without it, and a window read with no `carries` is unchanged.
+
+     ONE CLASS OF ROW IN ONE WINDOW (#18900). SDNN grows with the record length (Task Force 1996,
+     10.1161/01.CIR.93.5.1043), so an 8 h row and a 5-minute row are different measurement units.
+     A window anchored on a spot row holds spot rows, and one anchored on an all-night row holds
+     all-night rows. Each count beside a value then counts that class. */
   function _dayWindow(arr, i, days, carries) {
     const out = [];
     const anchor = arr[i] && isFinite(arr[i]._tMs) ? Math.floor(arr[i]._tMs / 86400000) : null;
     if (anchor == null) return out;
+    const allNight = _hrvIsAllNight(arr[i]);
     const kept = new Map();
     for (let j = i; j >= 0; j--) {
       const t = arr[j]._tMs;
       if (!isFinite(t)) continue;
       if (anchor - Math.floor(t / 86400000) > days - 1) break;
+      if (_hrvIsAllNight(arr[j]) !== allNight) continue;
       const k = utcDayKey(t);
       const slot = kept.get(k);
       if (!slot) {
@@ -22973,6 +22986,16 @@ __exports.OxyDex = window.OxyDex;
   }
   /* The readings the rolling pass takes, each stated ONCE: the window's tie-break and the filter
      that follows it must agree on what "carries a reading" means. */
+  /* The `days` calendar days BEFORE row `i`'s own day, each with a row that carries the reading. The
+     row's own day stays out, so a value is never inside the baseline that it is compared with. */
+  function _baselineDays(arr, i, days, carries) {
+    const own = arr[i] ? Math.floor(arr[i]._tMs / 86400000) : NaN;
+    return _dayWindow(arr, i, days + 1, carries).filter((x) => Math.floor(x._tMs / 86400000) < own && carries(x));
+  }
+  // Calendar days from the first stamp to the last, both counted (#18899): 08:00 to 21:00 the next day is 2.
+  function _calendarSpanDays(firstMs, lastMs) {
+    return Math.floor(lastMs / 86400000) - Math.floor(firstMs / 86400000) + 1;
+  }
   const _hasRmssd = (x) => x._rmssd > 0;
   const _hasSdnn = (x) => x._sdnn > 0;
   const _hasStress = (x) => Number.isFinite(x._stress);
@@ -23639,7 +23662,7 @@ __exports.OxyDex = window.OxyDex;
       if (pat && allRows && allRows.length) {
         const fmt = (ms) => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' });
         const pills = [
-          allRows.length + ' measurements over ' + (Math.round((allRows[allRows.length - 1]._tMs - allRows[0]._tMs) / 864e5) + 1) + ' days',
+          allRows.length + ' measurements over ' + _calendarSpanDays(allRows[0]._tMs, allRows[allRows.length - 1]._tMs) + ' days',
           fmt(allRows[0]._tMs) + ' – ' + fmt(allRows[allRows.length - 1]._tMs)
         ];
         // ANS-age auto-pill REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
@@ -23896,7 +23919,13 @@ __exports.OxyDex = window.OxyDex;
       // equivalent per-metric subsets — value-identical to _hasSubj since the six are all-or-none.
       const _hasSubj = r._stress > 0 && r._energy > 0 && r._focus > 0 && r._coherence > 0 && r._sns > 0 && r._psns > 0;
       // Time-domain
-      r.d_cv_calc = r._sdnn && r._meanRR ? (r._sdnn / r._meanRR) * 100 : NaN;
+      /* Both operands go through the unit guard that the other readers of `_meanRR` use (#18898): a
+         `Mean RR` in seconds gave a CV of 5682 %. An SDNN of 0 is absent here, as in
+         `_hasSdnn`, so it gives no CV. */
+      const _cvU = typeof DexUnits !== 'undefined' && DexUnits ? DexUnits : null;
+      const _cvRR = _cvU && _cvU.asSecondsRR ? _cvU.asSecondsRR(r._meanRR).valueS : r._meanRR / 1000;
+      const _cvSd = _cvU && _cvU.asSecondsDispersion ? _cvU.asSecondsDispersion(r._sdnn).valueS : r._sdnn / 1000;
+      r.d_cv_calc = r._sdnn > 0 && r._meanRR > 0 && _cvRR > 0 ? (_cvSd / _cvRR) * 100 : NaN;
       r.d_rmssd_sdnn = _all(r._rmssd, r._sdnn) && r._sdnn ? r._rmssd / r._sdnn : NaN;
       r.d_se_div = _hasSubj ? Math.abs(r._stress - r._energy) : NaN;
       r.d_lnrmssd = r._rmssd > 0 ? Math.log(r._rmssd) : NaN;
@@ -24198,7 +24227,11 @@ __exports.OxyDex = window.OxyDex;
         r.d_rmssd_delta_pct = NaN;
         return;
       }
-      const prev = arr[i - 1];
+      /* THE DAY BEFORE, NOT THE ROW BEFORE (#18896). A blank evening row hid the morning reading of
+         its own day. `_dayWindow` keeps the latest row of each day that carries an rMSSD, in the
+         class of row `i`. The first entry is the previous calendar day, or row `i`'s own day when
+         the previous day has no row; the day gap below refuses that second case. */
+      const prev = _dayWindow(arr, i, 2, _hasRmssd)[0] || arr[i - 1];
       /* §∅ — ONE LINE, TWO GUARDS, AND ONLY ONE OF THEM WORKED. `prev._rmssd > 0` correctly excludes
          an absent previous night (null > 0 is false). `!isNaN(r._rmssd)` does NOT exclude an absent
          CURRENT one: `isNaN(null)` is `isNaN(0)` — false — so null passed, and
@@ -24225,7 +24258,9 @@ __exports.OxyDex = window.OxyDex;
       // v2.9 date-keyed, SPAN-BOUNDED since the row cited in `_dayWindow`
       const _rmssd7rows = _dayWindow(arr, i, 7, _hasRmssd).filter((x) => !isNaN(x._rmssd) && x._rmssd > 0);
       const rmssd7 = _rmssd7rows.map((x) => x._rmssd);
-      const sdnn7 = _dayWindow(arr, i, 7, _hasSdnn)
+      /* The days BEFORE the row (#18897): a value inside its own sample of n has a z never below
+         -(n-1)/sqrt(n), so with 4 days the alert at -1.5 could not fire. */
+      const sdnn7 = _baselineDays(arr, i, 7, _hasSdnn)
         .map((x) => x._sdnn)
         .filter((v) => !isNaN(v) && v > 0); // Finding 1: symmetric w/ rmssd7 — drop null/≤0 (absent SDNN) so a fabricated 0 never biases meanSDNN7/stdSDNN7
       /* §∅ — `!isNaN(null)` is TRUE (null coerces to 0), so an ABSENT subjective Stress survived this
@@ -24250,14 +24285,21 @@ __exports.OxyDex = window.OxyDex;
       /* ∅ — the coverage gate counts MEASURED READINGS. It counted day-rows (`window7.length`), so
          four rows with one reading passed it: the 7-day mean WAS that one reading, the ratio was
          exactly 1.00, and the hero read a green light from a baseline of one. `d_rmssd7_n` is the
-         count behind this ratio and behind the two rolling columns below; it is null when the
+         count behind the two rolling columns below; it is null when the
          window holds no reading, never a 0 that stands for a covered window. */
       r.d_rmssd7_n = rmssd7.length ? rmssd7.length : null;
       /* HQ-1 (252 F2) — the window holds no beat count, so each row weighs the same in the mean. This
          count states how many of the measured rows stated one. It annotates and sets no floor: a
          Welltory row states none, and its mean is still the mean of its readings. Null with no row. */
       r.d_rmssd7_beats_n = rmssd7.length ? _rmssd7rows.filter((x) => typeof x._beats === 'number' && isFinite(x._beats)).length : null;
-      r.d_ari = r._rmssd > 0 && mean7rmssd > 0 && rmssd7.length >= 4 ? r._rmssd / mean7rmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
+      /* THE BASELINE IS THE DAYS BEFORE THE ROW (#18897). The row sat inside its own mean, so a drop
+         of 15 % needed 19 % to reach the alert. The baseline is the 7 calendar days before the row's
+         day. Three of them publish the index: with the row, that is the four measured days of the
+         former gate. `d_ari_n` counts them; `d_rmssd7_n` still counts the window that ends today. */
+      const rmssdBase = _baselineDays(arr, i, 7, _hasRmssd).map((x) => x._rmssd);
+      const meanBaseRmssd = mean(rmssdBase);
+      r.d_ari_n = rmssdBase.length ? rmssdBase.length : null;
+      r.d_ari = r._rmssd > 0 && meanBaseRmssd > 0 && rmssdBase.length >= 3 ? r._rmssd / meanBaseRmssd : NaN; // Finding 5: guard the row's OWN rMSSD (mirror d_sdnn_z) — a null numerator coerces to 0, rendering d_ari=0 RED and firing a false d_ari<0.85 "recovery collapse" alert on a no-reading night
       r.d_rmssd_rolling_ln = mean7lnrmssd;
       /* ∅ — A 7-DAY SUM OVER A PARTIAL WINDOW IS REDUCED COVERAGE, NOT A DISCONTINUITY, so the
          owner ruling of 2026-09-17 annotates here instead of refusing. One measured reading used to
@@ -24275,7 +24317,7 @@ __exports.OxyDex = window.OxyDex;
       const meanSDNN7 = sdnn7.length ? sdnn7.reduce((a, b) => a + b, 0) / sdnn7.length : NaN;
       const stdSDNN7 = sdnn7.length > 1 ? std(sdnn7) : NaN;
       r.d_sdnn_z = r._sdnn > 0 && stdSDNN7 > 0 ? (r._sdnn - meanSDNN7) / stdSDNN7 : NaN; // Finding 1: an absent-SDNN row has no z (guard the row's OWN value, not just the baseline)
-      // L3 (Tern batch 119) — the count of measured SDNN days behind the z, in the shape of `d_rmssd7_n`
+      // L3 (Tern batch 119) — the count of measured baseline SDNN days behind the z, in the shape of `d_rmssd7_n`
       r.d_sdnn7_n = sdnn7.length ? sdnn7.length : null;
 
       // Stress autocorrelation lag-1 (14-day window)
@@ -24437,8 +24479,10 @@ __exports.OxyDex = window.OxyDex;
     }
     if (windowDays < 999) {
       // Always anchor window to the last measurement in allRows (not morning-filtered subset)
-      const lastMs = allRows[allRows.length - 1]._tMs - (windowDays - 1) * 86400000;
-      rows = rows.filter((r) => r._tMs >= lastMs);
+      // The floor is a CALENDAR DAY, as in `_dayWindow` (#18895). An elapsed floor dropped the first day
+      // when the last reading came later in its day than the first one.
+      const floorDay = Math.floor(allRows[allRows.length - 1]._tMs / 86400000) - (windowDays - 1);
+      rows = rows.filter((r) => Math.floor(r._tMs / 86400000) >= floorDay);
     }
     return rows;
   }
@@ -24757,7 +24801,7 @@ __exports.OxyDex = window.OxyDex;
         columnsAbsent: (rows && /** @type {any} */ (rows).columnsAbsent) || null,
         firstTMs: t0,
         lastTMs: last ? last._tMs : null,
-        spanDays: t0 != null && last ? Math.round((last._tMs - t0) / 864e5) + 1 : null,
+        spanDays: t0 != null && last ? _calendarSpanDays(t0, last._tMs) : null,
         /* SPARSE COVERAGE (DEEP-AUDIT-III §6.2). HRVDex declared no key `adaptEnvelopeNode` reads
            (`endEpochMs`/`durationMin`/`durationMs`/`durationSec`/`durSec`), so its window collapsed to a
            POINT at t0Ms: a 29-day export overlapped nothing, rendered "Excluded (no temporal overlap)",
@@ -65135,6 +65179,35 @@ __exports.MotionDex = window.MotionDex;
     return +((n * sxy - sx * sy) / den).toFixed(3);
   }
 
+  /* CPAP-L2 — the nights of the last 30 CALENDAR nights, ending at the last loaded one. A night runs
+     noon to noon, so a start at 23:50 and one at 00:10 the next evening are two nights and not three.
+     A night with no stamp has no place in a window: it is left out where any night is dated, and a
+     list with no dated night is returned whole with a null calendar span. */
+  var COMPLIANCE_WINDOW_D = 30;
+  function complianceWindow(nights) {
+    var DAY = 86400000;
+    var day = function (n) {
+      return n && typeof n.t0Ms === 'number' && isFinite(n.t0Ms) ? Math.floor((n.t0Ms - DAY / 2) / DAY) : null;
+    };
+    var lastD = null,
+      firstD = null;
+    nights.forEach(function (n) {
+      var d = day(n);
+      if (d == null) return;
+      if (lastD == null || d > lastD) lastD = d;
+      if (firstD == null || d < firstD) firstD = d;
+    });
+    if (lastD == null || firstD == null) return { nights: nights, calendarNights: null, recordedNights: null };
+    var from = Math.max(firstD, lastD - COMPLIANCE_WINDOW_D + 1),
+      seen = {};
+    var inWin = nights.filter(function (n) {
+      var d = day(n);
+      if (d == null || d < from) return false;
+      seen[d] = true;
+      return true;
+    });
+    return { nights: inWin, calendarNights: lastD - from + 1, recordedNights: Object.keys(seen).length };
+  }
   /* Multi-night longitudinal roll-up (OxyDex-style). Accepts an array of night
    objects (buildNight outputs) OR lightweight {therapyHours} stubs (back-compat).
    Returns:
@@ -65186,10 +65259,15 @@ __exports.MotionDex = window.MotionDex;
      one night below the 4 h line. Reduced coverage ANNOTATES (CLAUDE.md §∅): the percentage
      publishes the population it scored, and it refuses with its own token when it scored
      nothing. `cpapdex-cross.js compliancePct` carries the same shape. */
-    var scored = nights.filter(function (n) {
+    /* CPAP-L2 — THE 30-DAY FIGURE READS 30 DAYS. It read every loaded night, so a good first month and
+       a good last month gave one number. A night with no file is not a night of zero hours, and this
+       node cannot tell it from a night nobody exported, so the ratio stays over the recorded nights
+       and the calendar span travels beside it. */
+    var cw = complianceWindow(nights);
+    var scored = cw.nights.filter(function (n) {
       return usageH(n) != null;
     }).length;
-    var qualifying = nights.filter(function (n) {
+    var qualifying = cw.nights.filter(function (n) {
       var h = usageH(n);
       return h != null && h >= 4;
     }).length;
@@ -65296,6 +65374,9 @@ __exports.MotionDex = window.MotionDex;
     return {
       compliancePct: compliancePct,
       complianceNights: scored,
+      complianceQualifyingNights: qualifying,
+      complianceCalendarNights: cw.calendarNights,
+      complianceRecordedNights: cw.recordedNights,
       complianceReason: scored ? null : 'no-usage-datum',
       nights: nights.length,
       usageTrend7d: usageTrend7d,
@@ -65526,14 +65607,43 @@ __exports.MotionDex = window.MotionDex;
    are detected with a trailing-baseline ODI-3 detector, then SELF-GATED before
    ODI: artifact desats are excluded and never emitted downstream.
    ════════════════════════════════════════════════════════════════════════ */
-  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 180, COVERAGE_FLOOR: 0.5 };
+  var OXI = { SPO2_MIN: 50, SPO2_MAX: 100, DROP: 3, MIN_DUR: 10, BASE_WIN: 300, BASE_PCT: 0.9, COVERAGE_FLOOR: 0.5 };
   function _spo2Valid(v) {
     return v != null && isFinite(v) && v >= OXI.SPO2_MIN && v <= OXI.SPO2_MAX;
+  }
+  /* CPAP-L1 — THE REFERENCE IS A ROBUST CEILING, NOT THE HIGHEST SAMPLE. The maximum of the trailing
+     window let ONE sample above the level set the reference for the whole window, and each later
+     sample at the normal level then read as a 3 % fall: 96 % with ±1 jitter and one 99 each 30 min
+     published ODI 11.75 over a night where nothing fell. The trailing p90 of 300 s is the ceiling
+     OxyDex already uses (`oxydex-util.js` computeCeilingBaselineArr). A dip sits in the low tail and
+     a short upward blip in the top tenth, so neither moves it. Missing samples take no part.
+     Returns one ceiling per index over the samples BEFORE it, `null` where the window holds none. */
+  function _spo2Ceiling(spo2) {
+    var n = spo2.length,
+      W = OXI.BASE_WIN,
+      out = new Array(n),
+      win = []; // the valid samples of the window, ascending
+    function at(v) {
+      var a = 0,
+        b = win.length;
+      while (a < b) {
+        var m = (a + b) >> 1;
+        if (win[m] < v) a = m + 1;
+        else b = m;
+      }
+      return a;
+    }
+    for (var i = 0; i < n; i++) {
+      if (i > 0 && _spo2Valid(spo2[i - 1])) win.splice(at(spo2[i - 1]), 0, spo2[i - 1]);
+      if (i > W && _spo2Valid(spo2[i - W - 1])) win.splice(at(spo2[i - W - 1]), 1);
+      out[i] = win.length ? win[Math.ceil(OXI.BASE_PCT * win.length) - 1] : null;
+    }
+    return out;
   }
   function detectDesats(spo2, drop, spanSec) {
     drop = drop || OXI.DROP;
     var n = spo2.length,
-      W = OXI.BASE_WIN,
+      ceil = _spo2Ceiling(spo2),
       events = [];
     var inEv = false,
       st = 0,
@@ -65586,20 +65696,14 @@ __exports.MotionDex = window.MotionDex;
         close(i);
         continue;
       } // missing breaks any event
-      var bmax = -Infinity,
-        lo = Math.max(0, i - W);
-      for (var j = lo; j < i; j++) {
-        var v = spo2[j];
-        if (_spo2Valid(v) && v > bmax) bmax = v;
-      }
-      if (bmax === -Infinity) bmax = spo2[i];
-      if (spo2[i] <= bmax - drop) {
+      var ref = ceil[i] == null ? spo2[i] : ceil[i]; // no sample before it: it is its own reference
+      if (spo2[i] <= ref - drop) {
         if (!inEv) {
           inEv = true;
           st = i;
           nad = spo2[i];
           nadIdx = i;
-          base = bmax;
+          base = ref;
         } else if (spo2[i] < nad) {
           nad = spo2[i];
           nadIdx = i;
@@ -65611,7 +65715,19 @@ __exports.MotionDex = window.MotionDex;
     close(n);
     return events;
   }
+  /* CPAP-L7 — THE LANE READS ITS OWN FILE'S CLOCK AND LENGTH. `durSec` is the THERAPY file's length:
+     a 2 h SA2 file beside a 4 h therapy file halved its ODI, and a desaturation was stamped from the
+     therapy start although the oximeter file states its own. `durSec` stays as the fallback for a
+     file that states no length, and `spanBasis` then says so. */
+  function _sa2SpanSec(sa2) {
+    var rec = sa2 && sa2.recDurSec,
+      nRec = sa2 && sa2.recordsRead;
+    return rec > 0 && isFinite(rec) && nRec > 0 && isFinite(nRec) ? rec * nRec : null;
+  }
   function oximetryLane(sa2, durSec) {
+    var ownSpan = _sa2SpanSec(sa2);
+    if (ownSpan != null) durSec = ownSpan;
+    var ownT0 = sa2 && sa2.clock && typeof sa2.clock.t0Ms === 'number' && isFinite(sa2.clock.t0Ms) ? sa2.clock.t0Ms : null;
     var spo2Ch = chan(sa2, 'SpO2'),
       pulseCh = chan(sa2, 'Pulse');
     /* API sweep F053 — no channel examined nothing, so its coverage is null. A channel that exists and
@@ -65687,6 +65803,10 @@ __exports.MotionDex = window.MotionDex;
       coverage: +coverage.toFixed(3),
       odi: hours > 0 ? +(real.length / hours).toFixed(2) : null,
       odiReason: spanOk ? null : 'no-session-duration',
+      // Which file each of the lane's two time facts came from; `t0Ms` is null when SA2 states none.
+      spanBasis: ownSpan != null ? 'sa2-file' : spanOk ? 'therapy-file' : null,
+      t0Ms: ownT0,
+      t0Reason: ownT0 == null ? 'sa2-clock-absent-session-start-used' : null,
       desatCount: real.length,
       artifactCount: artifactCount,
       // The lane's OWN denominators, so a night that pools several sessions can weight them
@@ -65729,8 +65849,26 @@ __exports.MotionDex = window.MotionDex;
     // running mean via prefix sums
     var breaths = 0,
       lastSign = 0,
-      inspSamp = 0,
-      expSamp = 0;
+      prevOnset = -1, // the last onset with no mask-off or non-finite sample since
+      ieRatios = [];
+    /* CPAP-L4 — I:E IS TIMED PER BREATH. The former ratio counted samples above +noise over samples
+       below −noise, so the slow end of an expiration sat inside the band and in NEITHER count: a true
+       0.50 read 0.68 to 0.89. One breath is one onset to the next. Its zero is its OWN mean flow,
+       because the ±4 s baseline does not span a whole number of breaths. Inspiration is the run above
+       that zero that holds the breath's peak, expiration is the rest, and the figure is the median. */
+    function timeBreath(from, to) {
+      var zero = (ps[to] - ps[from]) / (to - from) + noise / 10,
+        pk = from;
+      for (var q = from; q < to; q++) if (flow[q] > flow[pk]) pk = q;
+      if (!(flow[pk] > zero)) return;
+      var a0 = pk,
+        b0 = pk;
+      while (a0 > 0 && flow[a0 - 1] > zero) a0--;
+      while (b0 < to && flow[b0] > zero) b0++;
+      var ti = b0 - a0,
+        te = to - from - ti;
+      if (ti > 0 && te > 0) ieRatios.push(ti / te);
+    }
     /* ∅ A LANE'S LENGTH IS NOT A SAMPLE (Tern batch 111 A1). The guard above tests `data.length`,
        and the floor below averaged EVERY cell, so a lane whose cells are all NaN — what `readEDF`
        writes for an uncalibrated signal — gave a NaN floor, every comparison read false, and the
@@ -65773,11 +65911,13 @@ __exports.MotionDex = window.MotionDex;
         var mi = Math.min(mOn.length - 1, Math.floor(i * mRatio));
         if (!mOn[mi]) {
           lastSign = 0;
+          prevOnset = -1; // a cut breath has no measured length
           continue;
         }
       }
       if (!isFinite(flow[i])) {
         lastSign = 0;
+        prevOnset = -1;
         continue;
       }
       var lo = Math.max(0, i - W),
@@ -65785,19 +65925,20 @@ __exports.MotionDex = window.MotionDex;
       var nBase = pc[hi] - pc[lo];
       if (!nBase) {
         lastSign = 0;
+        prevOnset = -1;
         continue;
       }
       var base = (ps[hi] - ps[lo]) / nBase;
       var d = flow[i] - base;
       if (d > noise) {
-        inspSamp++;
         if (lastSign <= 0 && (lastCrossIdx < 0 || i - lastCrossIdx >= minBreathSamp)) {
           breaths++;
+          if (prevOnset >= 0) timeBreath(prevOnset, i);
+          prevOnset = i;
           lastCrossIdx = i;
         }
         lastSign = 1;
       } else if (d < -noise) {
-        expSamp++;
         lastSign = -1;
       }
     }
@@ -65826,7 +65967,7 @@ __exports.MotionDex = window.MotionDex;
         : onSec > 0
           ? null
           : 'mask never on — no measured time to divide by';
-    var ieRatio = expSamp > 0 ? +(inspSamp / expSamp).toFixed(2) : null;
+    var ieRatio = ieRatios.length ? +_p(ieRatios, 50).toFixed(2) : null;
     /* ∅ A DROPOUT ANNOTATES, IT DOES NOT REFUSE (the coverage ruling). A lane that holds finite
        cells still describes one stretch of flow, so the count stands and the covered share travels
        beside it. A fully finite lane carries no share, so its export does not move. */
@@ -65863,6 +66004,25 @@ __exports.MotionDex = window.MotionDex;
       default:
         return null; // Unclassified / timekeeping (leak / mask-off / clock TALs)
     }
+  }
+  /* ∅ JAY-CPAP-1 — A TEXT THAT THE CLASSIFIER DOES NOT KNOW IS COUNTED. It fell out of the events with
+     no trace, so a new device label read as a quiet night. "Recording starts" is the device's own
+     timekeeping text and is on each normal night, so it is not counted. No lane gives `null`. */
+  function unknownAnnotations(lanes) {
+    var seen = false,
+      n = 0,
+      texts = [];
+    lanes.forEach(function (list) {
+      if (!list) return;
+      seen = true;
+      list.forEach(function (a) {
+        var t = String((a && a.text) || '').trim();
+        if (!t || a.class !== 'Unclassified' || /^recording starts$/i.test(t)) return;
+        n++;
+        if (texts.indexOf(t) < 0) texts.push(t);
+      });
+    });
+    return { n: seen ? n : null, texts: texts.sort() };
   }
   // EVE annotations (absolute tMs) → session-relative events {type,timeSec,durSec,class}
   function eveEvents(annotations, sessionT0Ms) {
@@ -66158,6 +66318,7 @@ __exports.MotionDex = window.MotionDex;
 
     // ── events from EVE; PB span from CSL ──
     var eveAll = eveEvents(set.EVE && set.EVE.annotations, t0Ms);
+    var unknownAnn = unknownAnnotations([set.EVE && set.EVE.annotations, set.CSL && set.CSL.annotations]);
     /* The mask-on runs in wall-clock ms, hoisted here because the event partition below reads them
        and the session object republishes the same array. */
     var maskOnSpans = _cpMaskOnSpans(maskOn, fs, t0Ms);
@@ -66355,6 +66516,8 @@ __exports.MotionDex = window.MotionDex;
          the runs are unknown, because 0 outside an unknown set of runs is not "none". */
       nEventsOffMaskOn: nEventsOffMaskOn,
       nEventsUnplaced: nEventsUnplaced,
+      nAnnotationsUnknown: unknownAnn.n,
+      annotationsUnknownTexts: unknownAnn.texts,
       /* ∅ The reason a consumer reads beside the four nulls above. An absent lane, an
          unmeasured denominator and a scored set that sits entirely outside the mask-on runs are
          THREE different absences, so each names itself. */
@@ -66558,6 +66721,11 @@ __exports.MotionDex = window.MotionDex;
       oximetry: oxi,
       events: events,
       pbSec: pbSec,
+      // CPAP-L5 — WHERE each span sits, so the event writer stamps the span and not the session.
+      pbSpans: pbParts.intervals.map(function (iv) {
+        return { onsetSec: iv.a, durSec: iv.b - iv.a };
+      }),
+      pbSecUnplaced: pbParts.secUnplaced,
       sqi: sqi,
       /* ∅ Shrike 1920 A1 — a session with no EVE lane scored nothing, so it has no count. `events`
          reads [] there, and the row printed "0 events" for a night nobody scored. An EVE file
@@ -66585,6 +66753,8 @@ __exports.MotionDex = window.MotionDex;
         nRE: aCount('RE'),
         // Tern batch 191 S3 — the dropped count travels, so the night can state it too.
         nEventsOffMaskOn: nEventsOffMaskOn,
+        nAnnotationsUnknown: unknownAnn.n,
+        annotationsUnknownTexts: unknownAnn.texts,
         pbSec: pbSec,
         /* ∅ Tern batch 200 (244 M2) — the night recomputes the share, so both halves travel: the
            clipped numerator and the mask-on denominator the session divided by. `null` on either
@@ -67013,6 +67183,9 @@ __exports.MotionDex = window.MotionDex;
     var breathTokens = {};
     /* Tern batch 191 S3 — the night sums what the sessions dropped, and only over the sessions that
        could answer. No session with a known set of runs leaves the sum `null`, never 0. */
+    var annUnknown = 0,
+      annKnown = 0,
+      annTexts = [];
     var offMaskEvents = 0,
       offMaskKnown = 0;
     pools.forEach(function (p) {
@@ -67048,6 +67221,13 @@ __exports.MotionDex = window.MotionDex;
         }
       }
       if (p.eveObserved) eveLanes++;
+      if (p.nAnnotationsUnknown != null && isFinite(p.nAnnotationsUnknown)) {
+        annUnknown += p.nAnnotationsUnknown;
+        annKnown++;
+        (p.annotationsUnknownTexts || []).forEach(function (t) {
+          if (annTexts.indexOf(t) < 0) annTexts.push(t);
+        });
+      }
       if (p.nEventsOffMaskOn != null && isFinite(p.nEventsOffMaskOn)) {
         offMaskEvents += p.nEventsOffMaskOn;
         offMaskKnown++;
@@ -67165,6 +67345,8 @@ __exports.MotionDex = window.MotionDex;
          population that could place them. A night where no session knew its runs says so. */
       nEventsOffMaskOn: offMaskKnown ? offMaskEvents : null,
       nEventsOffMaskOnSessions: offMaskKnown,
+      nAnnotationsUnknown: annKnown ? annUnknown : null,
+      annotationsUnknownTexts: annTexts.sort(),
       /* ∅ Two different absences, each named. `eveLanes` counts the sessions that carried the
          lane at all, so a night that was scored over hours nobody measured never borrows the
          absent-lane reason. */
@@ -68623,6 +68805,7 @@ __exports.MotionDex = window.MotionDex;
     detectDesats: detectDesats,
     oximetryLane: oximetryLane,
     detectBreaths: detectBreaths,
+    complianceWindow: complianceWindow,
     eveEvents: eveEvents,
     eveClassToType: eveClassToType,
     periodicBreathingSec: periodicBreathingSec,
@@ -68832,9 +69015,14 @@ __exports.CPAPDex = window.CPAPDex;
         )
       );
     });
-    // ── periodic breathing (CSL spans) — one event marking the night's PB burden ──
-    if (s.pbSec && s.pbSec > 0) {
-      var stPb = _stampAt(s.t0Ms, 0);
+    /* ── periodic breathing (CSL) — CPAP-L5: ONE EVENT PER SPAN, STAMPED AT ITS ONSET. One event per
+       session carried the session start, and a consumer compares nodes by that stamp. Seconds the
+       device scored with no onset have a length and no place, so they leave as one unplaced event. */
+    var pbList = (s.pbSpans || []).slice();
+    var pbLoose = s.pbSpans ? s.pbSecUnplaced : s.pbSec;
+    if (pbLoose > 0) pbList.push({ onsetSec: null, durSec: pbLoose });
+    pbList.forEach(function (sp) {
+      var stPb = _stampAt(s.t0Ms, sp.onsetSec);
       out.push(
         _stamped(
           {
@@ -68844,18 +69032,21 @@ __exports.CPAPDex = window.CPAPDex;
             node: 'CPAPDex',
             conf: 0.8,
             sqi: sqi2,
-            meta: { totalSec: Math.round(s.pbSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
+            meta: { durSec: Math.round(sp.durSec), pct: s.metrics ? s.metrics.periodicBreathingPct : null, source: 'device-scored' }
           },
           stPb
         )
       );
-    }
+    });
     // ── SA2 desats (only the ones NOT self-gated as artifact) ──
     var oxi = s.oximetry;
     if (oxi && oxi.available && oxi.events) {
       oxi.events.forEach(function (d) {
         if (d.artifact) return; // §4.4 — never emit a squeeze
-        var stD = _stampAt(s.t0Ms, d.nadirIdx != null ? d.nadirIdx : d.startIdx); // 1 Hz, so the index is seconds
+        /* CPAP-L7 — the oximeter file's own start, and the ELAPSED second of the nadir. With no clock
+           in that file the session start stands in, and the lane's `t0Reason` says so. An event that
+           carries no `nadirSec` key at all is a hand-built 1 Hz one, whose index is its second. */
+        var stD = _stampAt(oxi.t0Ms != null ? oxi.t0Ms : s.t0Ms, d.nadirSec !== undefined ? d.nadirSec : d.nadirIdx != null ? d.nadirIdx : d.startIdx);
         out.push(
           _stamped(
             {
@@ -68896,6 +69087,21 @@ __exports.CPAPDex = window.CPAPDex;
     return out;
   }
 
+  /* CPAP-L3 — A RATIO OF TWO NEAR-ZERO RATES IS NOISE. One desaturation in 8 h over an AHI of 0 read
+     `odi-led` and warned of hypoxaemia; no event at all read "coherent obstructive picture". Both
+     rates under 5 per hour (the least AHI that is called abnormal) is `both-low`, and fewer than 10
+     events in all is `too-few-events`; neither is a warning. The counts are null when the caller has
+     only the rates. The ratio compares two RATES and no stamp, so the note says "agree in rate". */
+  var CONCORD_MIN_RATE = 5,
+    CONCORD_MIN_EVENTS = 10;
+  function ahiOdiVerdict(ahi, odi, nEvents) {
+    if (ahi < CONCORD_MIN_RATE && odi < CONCORD_MIN_RATE) return { verdict: 'both-low', note: 'both indices are low; no pattern to compare' };
+    if (nEvents != null && nEvents < CONCORD_MIN_EVENTS) return { verdict: 'too-few-events', note: 'only ' + nEvents + ' scored events and desaturations together; too few to compare the two rates' };
+    var ratio = odi > 0 ? ahi / odi : Infinity;
+    if (ratio >= 0.7 && ratio <= 1.5) return { verdict: 'concordant', note: 'scored apneas and desaturations agree in rate' };
+    if (ratio > 1.5) return { verdict: 'ahi-led', note: 'AHI exceeds ODI — events without deep desats (central / brief / well-oxygenated)' };
+    return { verdict: 'odi-led', note: 'desats exceed scored apneas — possible flow-limit / non-apneic hypoxemia, or a leak masking scoring' };
+  }
   /* ════════════════════════════════════════════════════════════════════════
    CROSS-METRICS — AHI↔ODI concordance + leak↔AHI ("treat the leak")
    ════════════════════════════════════════════════════════════════════════ */
@@ -68914,6 +69120,7 @@ __exports.CPAPDex = window.CPAPDex;
     });
     var odi = null,
       t90 = null,
+      nDesat = 0,
       oxiAvailable = oxiSessions.length > 0;
     if (oxiAvailable) {
       var desats = 0,
@@ -68931,6 +69138,7 @@ __exports.CPAPDex = window.CPAPDex;
           validSamp += o.validSamples;
         }
       });
+      nDesat = desats;
       if (oxiHours > 0) odi = +(desats / oxiHours).toFixed(2);
       if (validSamp > 0) t90 = +((below90 / validSamp) * 100).toFixed(2);
     }
@@ -68938,17 +69146,13 @@ __exports.CPAPDex = window.CPAPDex;
     var concordance = null,
       concordanceNote = null;
     if (oxiAvailable && ahi != null && odi != null) {
-      var ratio = odi > 0 ? ahi / odi : ahi > 0 ? Infinity : 1;
-      if (ratio >= 0.7 && ratio <= 1.5) {
-        concordance = 'concordant';
-        concordanceNote = 'scored apneas track desaturations — coherent obstructive picture';
-      } else if (ratio > 1.5) {
-        concordance = 'ahi-led';
-        concordanceNote = 'AHI exceeds ODI — events without deep desats (central / brief / well-oxygenated)';
-      } else {
-        concordance = 'odi-led';
-        concordanceNote = 'desats exceed scored apneas — possible flow-limit / non-apneic hypoxemia, or a leak masking scoring';
-      }
+      var nScored = null;
+      (night.sessions || []).forEach(function (s) {
+        if (s._pool && s._pool.eveObserved && s._pool.nApnea != null) nScored = nScored == null ? s._pool.nApnea : nScored + s._pool.nApnea;
+      });
+      var v = ahiOdiVerdict(ahi, odi, nScored == null ? null : nScored + nDesat);
+      concordance = v.verdict;
+      concordanceNote = v.note;
     } else if (!oxiAvailable) {
       concordanceNote = 'no oximeter this night — AHI stands on the airflow scoring alone';
     } else if (ahi == null) {
@@ -69168,6 +69372,9 @@ __exports.CPAPDex = window.CPAPDex;
              consumer's own warning there — do not read `artifactCount: 0` as "no artifacts" when
              the lane is absent — needs exactly this token to be readable. */
           pulseLane: o.pulseLane || null,
+          // CPAP-L7 — written only when a time fact did NOT come from the oximeter's own file.
+          ...(o.t0Reason ? { t0Reason: o.t0Reason } : {}),
+          ...(o.spanBasis === 'therapy-file' ? { spanBasis: o.spanBasis } : {}),
           selfGate: !o.available ? null : o.pulseLane === 'present' ? 'active' : 'ungated'
         };
       }),
@@ -69263,10 +69470,19 @@ __exports.CPAPDex = window.CPAPDex;
   /* ════════════════════════════════════════════════════════════════════════
    FULL METRICS TABLE — 6 columns, evidence badge leads the metric-name cell
    ════════════════════════════════════════════════════════════════════════ */
-  function _sev(good, warn, val, lowerBetter) {
-    if (val == null || !isFinite(val)) return '';
-    if (lowerBetter) return val <= good ? 'ok' : val <= warn ? 'warn' : 'bad';
-    return val >= good ? 'ok' : val >= warn ? 'warn' : 'bad';
+  /* The one band table lives in the registry: the same cut grades this table, the hero and the tiles. */
+  function _band(id, val) {
+    var R = global.CpapRegistry,
+      b = R && R.bandOf ? R.bandOf(id, val) : 'neutral';
+    return b === 'neutral' ? '' : b;
+  }
+  function _bandRange(id) {
+    var R = global.CpapRegistry;
+    return (R && R.normalOf && R.normalOf(id)) || '—';
+  }
+  function _bandFmt(id, v, dec) {
+    var R = global.CpapRegistry;
+    return R && R.fmtBand ? R.fmtBand(id, v, dec) : _fmt(v, dec);
   }
   function _fmt(v, dec) {
     if (v == null || v === '' || (typeof v === 'number' && !isFinite(v))) return '—';
@@ -69305,10 +69521,10 @@ __exports.CPAPDex = window.CPAPDex;
     r(
       'usageHours',
       'Usage Hours',
-      _fmt(usageH, 2),
+      _bandFmt('usageHours', usageH, 2),
       'hr',
-      '≥4',
-      _sev(4, 2, usageH),
+      _bandRange('usageHours'),
+      _band('usageHours', usageH),
       (usageH != null ? 'Total mask-on time across sessions' : 'mask-on unmeasured · ' + (night.usageReason || nm.usageReason || 'unstated')) +
         (night.therapyHours != null ? ' · ' + _fmt(night.therapyHours, 2) + ' h recorded' : '')
     );
@@ -69322,12 +69538,28 @@ __exports.CPAPDex = window.CPAPDex;
         : nm.usageHours != null && isFinite(nm.usageHours)
           ? _fmt(nm.usageHours, 2) + ' h mask-on'
           : 'scored span unstated';
-    r('residualAHI', 'Residual AHI', _fmt(nm.residualAHI, 2), '/hr', '<5', _sev(5, 15, nm.residualAHI, true), 'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan);
-    r('obstructiveIndex', 'Obstructive Index', _fmt(nm.obstructiveIndex, 2), '/hr', '<5', _sev(5, 15, nm.obstructiveIndex, true), 'OA / hr');
-    r('centralIndex', 'Central Apnea Index', _fmt(nm.centralIndex, 2), '/hr', '<5', _sev(5, 10, nm.centralIndex, true), 'CA / hr');
-    r('hypopneaIndex', 'Hypopnea Index', _fmt(nm.hypopneaIndex, 2), '/hr', '<5', _sev(5, 15, nm.hypopneaIndex, true), 'H / hr');
-    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '<5', _sev(5, 15, nm.reraIndex, true), 'Respiratory-effort arousals / hr');
-    r('periodicBreathingPct', 'Periodic Breathing', _fmt(nm.periodicBreathingPct, 2), '%', '<2', _sev(2, 10, nm.periodicBreathingPct, true), '% therapy in CSL Cheyne-Stokes/PB spans');
+    r(
+      'residualAHI',
+      'Residual AHI',
+      _bandFmt('residualAHI', nm.residualAHI, 2),
+      '/hr',
+      _bandRange('residualAHI'),
+      _band('residualAHI', nm.residualAHI),
+      'AirSense firmware-scored apneas+hypopneas / ' + _ahiSpan
+    );
+    r('obstructiveIndex', 'Obstructive Index', _bandFmt('obstructiveIndex', nm.obstructiveIndex, 2), '/hr', _bandRange('obstructiveIndex'), _band('obstructiveIndex', nm.obstructiveIndex), 'OA / hr');
+    r('centralIndex', 'Central Apnea Index', _bandFmt('centralIndex', nm.centralIndex, 2), '/hr', _bandRange('centralIndex'), _band('centralIndex', nm.centralIndex), 'CA / hr');
+    r('hypopneaIndex', 'Hypopnea Index', _bandFmt('hypopneaIndex', nm.hypopneaIndex, 2), '/hr', _bandRange('hypopneaIndex'), _band('hypopneaIndex', nm.hypopneaIndex), 'H / hr');
+    r('reraIndex', 'RERA Index', _fmt(nm.reraIndex, 2), '/hr', '—', '', 'Respiratory-effort arousals / hr');
+    r(
+      'periodicBreathingPct',
+      'Periodic Breathing',
+      _bandFmt('periodicBreathingPct', nm.periodicBreathingPct, 2),
+      '%',
+      _bandRange('periodicBreathingPct'),
+      _band('periodicBreathingPct', nm.periodicBreathingPct),
+      '% therapy in CSL Cheyne-Stokes/PB spans'
+    );
 
     sec('Pressure');
     // mode: the NIGHT-level, stability-guarded call (CPAP-REAL-CORPUS §F2) — null unless every
@@ -69348,8 +69580,8 @@ __exports.CPAPDex = window.CPAPDex;
     r('eprDelta', 'EPR Delta', _fmt(m.eprDelta, 1), 'cmH₂O', '—', '', 'Median expiratory pressure relief (session 1)');
 
     sec('Leak');
-    r('medianLeak', 'Median Leak', _fmt(nm.medianLeak, 1), 'L/min', '<24', _sev(12, 24, nm.medianLeak, true), 'P50 mask leak (L/s→L/min)');
-    r('p95Leak', '95th-%ile Leak', _fmt(nm.p95Leak, 1), 'L/min', '<24', _sev(18, 24, nm.p95Leak, true), 'P95 mask leak');
+    r('medianLeak', 'Median Leak', _bandFmt('medianLeak', nm.medianLeak, 1), 'L/min', _bandRange('medianLeak'), _band('medianLeak', nm.medianLeak), 'P50 mask leak (L/s→L/min)');
+    r('p95Leak', '95th-%ile Leak', _bandFmt('p95Leak', nm.p95Leak, 1), 'L/min', _bandRange('p95Leak'), _band('p95Leak', nm.p95Leak), 'P95 mask leak');
     /* Shrike 2059 A3 · the share divides leak cells, so the note names the span they cover. */
     var _leakSpan =
       nm.leakMaskOnHours != null && isFinite(nm.leakMaskOnHours)
@@ -69357,11 +69589,19 @@ __exports.CPAPDex = window.CPAPDex;
         : nm.leakMaskOnHoursReason
           ? ' · span unmeasured: ' + _fmt(nm.leakMaskOnHoursReason)
           : ' · span unstated';
-    r('largeLeakPct', 'Large Leak %', _fmt(nm.largeLeakPct, 2), '%', '<5', _sev(2, 5, nm.largeLeakPct, true), '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan);
+    r(
+      'largeLeakPct',
+      'Large Leak %',
+      _bandFmt('largeLeakPct', nm.largeLeakPct, 2),
+      '%',
+      _bandRange('largeLeakPct'),
+      _band('largeLeakPct', nm.largeLeakPct),
+      '% of the leak lane >24 L/min (ResMed validity)' + _leakSpan
+    );
     r('leakCV', 'Leak CV', _fmt(nm.leakCV, 1), '%', '—', '', 'Seal stability (SD/mean)');
 
     sec('Ventilation & Flow');
-    r('respRateMedian', 'Resp Rate', _fmt(m.respRateMedian, 1), '/min', '12–20', _sev(20, 24, m.respRateMedian, true), 'Device P50 respiratory rate');
+    r('respRateMedian', 'Resp Rate', _bandFmt('respRateMedian', m.respRateMedian, 1), '/min', _bandRange('respRateMedian'), _band('respRateMedian', m.respRateMedian), 'Device P50 respiratory rate');
     r('breathRate', 'Breath Rate (flow-derived)', _fmt(m.breathRate, 1), '/min', '12–20', '', 'Zero-crossing on 25 Hz flow — cross-checks device RR');
     r('ieRatio', 'I:E Ratio', _fmt(m.ieRatio, 2), '', '—', '', 'Inspiratory/expiratory flow-time ratio');
     r('tidVolMedian', 'Tidal Volume', _fmt(m.tidVolMedian, 2), 'L', '0.3–0.6', '', 'Device P50 tidal volume');
@@ -69374,23 +69614,23 @@ __exports.CPAPDex = window.CPAPDex;
       'Flow-Limited %',
       _fmt(m.flowLimitedPct, 1),
       '%',
-      '<10',
-      _sev(10, 25, m.flowLimitedPct, true),
+      '—',
+      '',
       m.flowLimitedPct == null && m.flowLimReason ? 'no share: ' + m.flowLimReason : '% therapy with flow-limitation >0.3'
     );
-    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '<5', _sev(5, 15, m.snorePct, true), m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
+    r('snorePct', 'Snore %', _fmt(m.snorePct, 1), '%', '—', '', m.snorePct == null && m.snoreReason ? 'no share: ' + m.snoreReason : '% therapy with snore index >0.2');
 
     // ── Oximetry QC lane (only when an oximeter was connected) ──
     if (cross && cross.oximetryAvailable) {
       sec('Oximetry QC Lane (SA2 · self-gated)');
-      r('odi', 'ODI (3%)', _fmt(cross.odi, 2), '/hr', '<5', _sev(5, 15, cross.odi, true), 'Self-gated desaturation index — squeeze artifacts excluded');
-      r('t90Pct', 'T90', _fmt(cross.t90, 2), '%', '<1', _sev(1, 5, cross.t90, true), '% valid SpO₂ below 90%');
+      r('odi', 'ODI (3%)', _bandFmt('odi', cross.odi, 2), '/hr', _bandRange('odi'), _band('odi', cross.odi), 'Self-gated desaturation index — squeeze artifacts excluded');
+      r('t90Pct', 'T90', _bandFmt('t90Pct', cross.t90, 2), '%', _bandRange('t90Pct'), _band('t90Pct', cross.t90), '% valid SpO₂ below 90%');
       var oxiS = (night.sessions || []).filter(function (s) {
         return s.oximetry && s.oximetry.available;
       })[0];
       if (oxiS) {
-        r('spo2Nadir', 'SpO₂ Nadir', _fmt(oxiS.oximetry.spo2Nadir), '%', '≥88', _sev(90, 85, oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
-        r('spo2Mean', 'Mean SpO₂', _fmt(oxiS.oximetry.spo2Mean, 1), '%', '≥94', _sev(94, 92, oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
+        r('spo2Nadir', 'SpO₂ Nadir', _bandFmt('spo2Nadir', oxiS.oximetry.spo2Nadir, 0), '%', _bandRange('spo2Nadir'), _band('spo2Nadir', oxiS.oximetry.spo2Nadir), 'Lowest valid SpO₂');
+        r('spo2Mean', 'Mean SpO₂', _bandFmt('spo2Mean', oxiS.oximetry.spo2Mean, 1), '%', _bandRange('spo2Mean'), _band('spo2Mean', oxiS.oximetry.spo2Mean), 'Mean valid SpO₂');
         r(null, 'Artifact desats', _fmt(oxiS.oximetry.artifactCount), '', '—', '', 'Self-gated out of ODI (perfusion/kinetics)');
       }
     } else {
@@ -69546,6 +69786,7 @@ __exports.CPAPDex = window.CPAPDex;
     LARGE_LEAK_LPM: LARGE_LEAK_LPM,
     fmtClockHMS: fmtClockHMS,
     cpapEvents: cpapEvents,
+    ahiOdiVerdict: ahiOdiVerdict,
     cpapCrossMetrics: cpapCrossMetrics,
     cpapBuildExport: cpapBuildExport,
     cpapBuildMultiNightExport: cpapBuildMultiNightExport,

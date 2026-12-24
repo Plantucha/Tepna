@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e19009eef18a" data-compute-hash="a93877084a39"><head>
+<html lang="en" data-manifest-hash="9b84cebae3e4" data-compute-hash="457ea2fd3699"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6EDGirLpAVYeusYqnqNsKnWDA7y8BMdM9Cr/drpRKT8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MY4N4yYvjKO5H+nIZRDE+WrQcZl9XX0SVYVRtHXNdHc=' 'sha256-NMU9VqR07KWifuX0rge4kD7TJ2SU025SN8qWMhEwuR8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WpK+SiHVac2o9Sl+b9eqo9ir7dynLJUc8DoLPeeBSKU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dIJZs6OWUtr+NfHVJdAsM0lRmyNQM7c5tTMSyF2yqqg=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kUmNnb0VvB4s6S1AhNrPbiByw7UCjcQpAHbngk3NUAk=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1nyibnEr/5RpuJUBiDOr5BCNFdLciCDGP1a/rdcQ3Eg=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5cxlMd7eVvHUvvxwcSPRTF/Ch5ga2TSym2p734ylWW0=' 'sha256-6EDGirLpAVYeusYqnqNsKnWDA7y8BMdM9Cr/drpRKT8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IBbmErtK2wLwXCoQvFcJseLVaTL9Jl0eEmEIm6wnuj4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-MY4N4yYvjKO5H+nIZRDE+WrQcZl9XX0SVYVRtHXNdHc=' 'sha256-NMU9VqR07KWifuX0rge4kD7TJ2SU025SN8qWMhEwuR8=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WpK+SiHVac2o9Sl+b9eqo9ir7dynLJUc8DoLPeeBSKU=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dIJZs6OWUtr+NfHVJdAsM0lRmyNQM7c5tTMSyF2yqqg=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pisMEzIuwMSNqRLff7pCbdGYrAlvVpw8D9ZHqSY0sUE=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v3.14.0</title>
@@ -15132,7 +15132,11 @@ Object.assign(window, {
        weight is absent like an unmeasured coverage: `weightAbsent` true and `lowQuality` null. */
     const measuredAny = items.map((x) => !metricsDef.length || metricsDef.some((m) => _safe(m.get(x.it)) != null));
     const wAbsent = wRaw.map((w, i) => w == null || !isFinite(w) || !measuredAny[i]);
-    const weights = wRaw.map((w, i) => (wAbsent[i] ? W_FLOOR : Math.max(W_FLOOR, Math.min(1, w))));
+    /* The floor belongs to a node that weighs by coverage. When `coverageWeighted` is false no item
+       has a share, so an absent weight fits as 1 and only the flag marks it (#18925): five rows at
+       40 with a count and five at 80 without one gave a mean of 41.9 for a true 60. */
+    const absentW = coverageWeighted ? W_FLOOR : 1;
+    const weights = wRaw.map((w, i) => (wAbsent[i] ? absentW : Math.max(W_FLOOR, Math.min(1, w))));
     const lowQ = weights.map((w, i) => (wAbsent[i] ? null : w * 100 < floor));
 
     /* ── per-metric weight (Tern batch 77 A4) ──
@@ -15229,7 +15233,7 @@ Object.assign(window, {
         const zSat = !!(M.baseline && M.baseline.zSaturated);
         const zTxt = zSat ? (z > 0 ? '≥ +' : '≤ −') + Math.abs(z) : (z > 0 ? '+' : '') + z;
         /* A2 — the baseline holds the PRIOR items, `n − 1`, never `n` (`baseline.window` says so). */
-        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-night baseline` });
+        cand.push({ score: Math.abs(z), txt: `${m.label} ${zTxt}σ vs your ${M.n - 1}-${opts.unit || 'session'} baseline` });
       }
       if (M.change && M.change.significant)
         cand.push({
@@ -15448,8 +15452,9 @@ Object.assign(window, {
       const mn = env.metrics[id].n;
       if (mn != null && env.window) E(mn <= env.window.count, `metric "${id}" n ${mn} > window.count ${env.window.count}`);
     });
+    const absentWant = env.window && env.window.coverageWeighted === false ? 1 : _round(W_FLOOR, 3);
     ser.forEach((it, i) => {
-      if (it.weightAbsent === true) E(it.weight === _round(W_FLOOR, 3), `series[${i}] weightAbsent but weight ${it.weight} ≠ W_FLOOR ${_round(W_FLOOR, 3)}`);
+      if (it.weightAbsent === true) E(it.weight === absentWant, `series[${i}] weightAbsent but weight ${it.weight} ≠ ${absentWant === 1 ? 'the uniform weight' : 'W_FLOOR'} ${absentWant}`);
     });
     ser.forEach((it, i) => {
       (Array.isArray(it.metricWeightAbsent) ? it.metricWeightAbsent : []).forEach((id) => {
