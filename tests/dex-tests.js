@@ -113452,6 +113452,11 @@
             T.eq(tag + ': CONTROL · two items with a source and ok true have no unread refusal', both.refusalUnread, 0);
             T.eq(tag + ': CONTROL · and the fit is qualified', both.basis, 'host-stamps-axis-qualified');
             T.eq(tag + ': CONTROL · a written refusal with a source is counted one time', M.timingCensus([{ t0Ms: D0, hostAxis: REF }]).axisRefused, 1);
+            /* An empty list read nothing (Tern #24912). MotionDex gave `host-stamps-axis-qualified` for it. */
+            var none = M.timingCensus([]);
+            T.eq(tag + ': an empty list has no basis', none.basis, null);
+            T.ok(tag + ': and it names why', /no item to read/.test(none.basisAbsentReason || ''), 'reason=' + none.basisAbsentReason);
+            T.eq(tag + ': CONTROL · a list with one qualified item has a basis and no absent reason', both.basisAbsentReason === undefined && both.basis !== null, true);
           }
         });
         // 6 · the engine region stayed out of it

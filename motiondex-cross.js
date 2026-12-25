@@ -651,8 +651,11 @@
       /* The fit's own qualification, in one token a card can print. `unqualified` says a
          contributor's axis refused OR carried no timebase, `partly-unread` says an item carried no
          verdict to read at all. */
-      basis: axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource || refusalUnread ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
+      /* ∅ An empty population read nothing, so it earns no qualification token (Tern #24912). The
+         PpgDex clone has this form since API sweep F087. */
+      basis: !items.length ? null : axisRefused || noTimebase ? 'host-stamps-axis-unqualified' : unknownSource || refusalUnread ? 'host-stamps-verdict-partly-unread' : 'host-stamps-axis-qualified'
     };
+    if (!items.length) block.slopeTiming.basisAbsentReason = 'no item to read, so the slope has no timing verdict';
     return block;
   }
   function crossNightBlock(list) {
