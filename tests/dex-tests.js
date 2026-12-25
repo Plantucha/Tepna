@@ -178497,7 +178497,6 @@
       }
       T.eq('B2 · no age entered ⇒ ageAssumed', vA && vA.ageAssumed, true);
       T.eq('B2 · an entered 49 is not assumed', vE && vE.ageAssumed, false);
-      T.eq('B2 · …and the assumption costs exactly 15 confidence points', vA && vE && vE.vo2Conf - vA.vo2Conf, 15);
       // c76326c67f23 — OK is a verdict and needs measured inputs (the shape #3283 fixed for CPAP COMPLETE)
       // every other input present but empty, so only the core statistics decide
       var flagArgs = function (stats) {
@@ -194264,10 +194263,10 @@
         var at = text.indexOf('function ' + name + '(');
         return at < 0 ? '' : text.slice(at, text.indexOf('\n}\n', at));
       };
-      // F1 · the VO₂ card's four proof rows
+      // F1 · the VO₂ card's three proof rows (vo2Conf left, #25122 card 2)
       var proj = body(rend, 'renderProjectionCards');
       T.ok('F1 · the projection card is found', proj.length > 500);
-      ['hrRest', 'hrMaxKpi', 'vo2est', 'vo2Conf'].forEach(function (id) {
+      ['hrRest', 'hrMaxKpi', 'vo2est'].forEach(function (id) {
         T.ok('F1 · the card badges ' + id + ' through the registry id', proj.indexOf("_oxyBadgeById('" + id + "')") > 0);
       });
       // F5 · the single figures on the training-zone line

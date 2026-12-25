@@ -753,6 +753,7 @@ select.prof-input { appearance:none; -webkit-appearance:none; cursor:pointer; ba
 .proj-val-good { color:var(--status-ok); }
 .proj-val-warn { color:var(--status-caution); }
 .proj-val-bad  { color:var(--status-concern); }
+.proj-note { font-size:10px; color:var(--text3); }
 .proj-unit { font-size:var(--fs-help); color:var(--text3); }
 .proj-range { font-size:var(--fs-help); color:var(--text2); background:var(--surface2); border-radius:10px; padding:6px 12px; }
 .proj-waterfall { background:var(--surface2); border-radius:12px; padding:var(--sp-3) var(--sp-4); display:flex; flex-direction:column; gap:var(--sp-1); }
@@ -763,9 +764,6 @@ select.prof-input { appearance:none; -webkit-appearance:none; cursor:pointer; ba
 .pf-pos { color:var(--status-ok); }
 .pf-neg { color:var(--status-concern); }
 .pf-neutral { color:var(--text2); }
-.proj-conf { height:4px; background:var(--surface2); border-radius:2px; overflow:hidden; }
-.proj-conf-bar { height:100%; background:linear-gradient(90deg,var(--blue),var(--green)); border-radius:2px; transition:width .5s; }
-.proj-conf-label { font-size:10px; color:var(--text3); }
 .proj-flags { display:flex; flex-wrap:wrap; gap:5px; }
 .proj-corr { font-size:11px; color:var(--blue); font-style:italic; }
 .proj-disclaimer { font-size:11px; color:var(--text3); background:rgba(255,200,50,.05); border:1px solid rgba(245,158,11,.15); border-radius:8px; padding:6px 10px; line-height:1.5; }
@@ -1173,7 +1171,7 @@ body.light .readiness-ansage .ra-break { background:rgba(0,0,0,.04); }
    .pf-pos/neg, .t-pct, .karv-val-*, .fpill.
    Legacy --green/--amber/--red remain ONLY for non-status uses:
    decorative accents, .error, .upload-hint, .spike-badge,
-   .sidebar-data-card, .data-pill, .proj-conf-bar gradient.     */
+   .sidebar-data-card, .data-pill.     */
 .m-val.good, .metric-val.good, .nr-stat span.g,
 .karv-val-good, .fpill.ok { color:var(--status-ok); }
 .m-val.warn, .metric-val.warn, .nr-stat span.w,

@@ -9928,15 +9928,6 @@
       vo2Pct = '—';
     }
 
-    // ── Step 7: Confidence score (0–100) ─────────────────────────
-    var conf = 60; // base
-    if (hrRest >= 40 && hrRest <= 65) conf += 15; // plausible resting HR
-    if (stillHR.length > 3600) conf += 10; // long recording
-    if (hrv.rmssd != null) conf += 10; // RMSSD available
-    if (dfa && dfa.alpha1 != null) conf += 5; // DFA available
-    if (ageAssumed) conf -= 15; // the age that sets HRmax was not entered
-    conf = Math.min(100, conf);
-
     // ── Step 8: SEE and range ─────────────────────────────────────
     // THE ±10.8 BAND IS OURS, NOT UTH'S (corrected 2026-11-29).
     // Uth-Sørensen 2004 reports a standard error of the estimate of 2.7 ml/kg/min against a
@@ -9957,7 +9948,6 @@
       vo2Category: vo2Category,
       vo2Pct: vo2Pct,
       vo2Assumed: vo2Assumed,
-      vo2Conf: conf,
       hrRest: hrRest,
       hrMax: hrMax,
       hrMaxSource: hrMaxSource,

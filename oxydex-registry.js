@@ -342,14 +342,6 @@
       cite: 'Resting pulse rate — a direct reading, same class as the registered Min HR / Max HR'
     },
     hrMaxKpi: { label: 'HR Max', unit: 'bpm', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Peak pulse rate — direct reading' },
-    vo2Conf: {
-      label: 'Confidence',
-      unit: '%',
-      goodDirection: 'up',
-      depth: 'advanced',
-      evidence: 'heuristic',
-      cite: 'Confidence attached to the VO₂ estimate — a self-assessment of another metric, not a measurement'
-    },
     dfaAlpha1: {
       label: 'DFA',
       unit: 'α1',
@@ -1281,7 +1273,6 @@
     'deep ~est': 'deepProxy',
     'hr rest': 'hrRest',
     'hr max': 'hrMaxKpi',
-    confidence: 'vo2Conf',
     dfa: 'dfaAlpha1',
     ssi: 'ssiIdx',
     cdi: 'cdiIdx',
