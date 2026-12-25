@@ -466,7 +466,7 @@ def test_no_polar_present_returns_none(tmp_path, monkeypatch):
 def test_a_node_with_no_uniq_still_matches(tmp_path, monkeypatch):
     _hidraw_tree(tmp_path, monkeypatch, {"hidraw0": "HID_ID=0003:00000DA4:00000008\n"})
     dev, uniq = probe.find_device()
-    assert dev.endswith("hidraw0") and uniq == ""
+    assert dev.endswith("hidraw0") and uniq is None, "an absent serial is null (RESIDUE four-small-checks)"
 
 
 def test_an_unreadable_uevent_is_skipped_rather_than_aborting_the_scan(tmp_path, monkeypatch):

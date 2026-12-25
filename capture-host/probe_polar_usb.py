@@ -180,10 +180,25 @@ IDLE_SIZE = 1  # a size<=1 reply is the device's filler, not an answer
 
 _HDR_FIRST = 5  # report id + size/flags + packet num + 2 RFC60 length bytes
 _HDR_REST = 3  # report id + size/flags + packet num
+MAX_PATH_BYTES = 55  # the size field is 6 bits and holds len + 8; at 55 the request also fills the report
+ENTRY_CAP = 40  # entries printed; `entry_count` carries the full number
 
 
-def find_device(vid: str = "0da4", pid: str = "0008") -> tuple[str, str] | None:
-    """(hidraw path, HID_UNIQ) for the first matching Polar, or None.
+def _hid_ids(hid_id: str) -> tuple[int, int] | None:
+    """(vendor, product) from a uevent `HID_ID=bus:vendor:product` value, or None when it has another
+    shape. The fields are numbers: as text, product `0008` is also found inside `00000080`."""
+    parts = hid_id.split(":")
+    if len(parts) != 3:
+        return None
+    try:
+        return int(parts[1], 16), int(parts[2], 16)
+    except ValueError:
+        return None
+
+
+def find_device(vid: str = "0da4", pid: str = "0008") -> tuple[str, str | None] | None:
+    """(hidraw path, HID_UNIQ) for the first matching Polar, or None. HID_UNIQ is None when the uevent
+    has no such line — an absent serial is not an empty one.
 
     Matches on the USB ids from the uevent rather than a fixed /dev/hidraw0 — the node number moves
     with enumeration order, and binding to it is how a probe silently talks to the wrong device."""
@@ -194,8 +209,8 @@ def find_device(vid: str = "0da4", pid: str = "0008") -> tuple[str, str] | None:
             continue  # a node that vanished mid-walk (hotplug) or exposes no uevent is not a
             # candidate; the caller reports finding nothing, which is the honest answer
         hid_id = next((l.split("=", 1)[1] for l in ue.splitlines() if l.startswith("HID_ID=")), "")
-        if vid.lower() in hid_id.lower() and pid.lower() in hid_id.lower():
-            uniq = next((l.split("=", 1)[1] for l in ue.splitlines() if l.startswith("HID_UNIQ=")), "")
+        if _hid_ids(hid_id) == (int(vid, 16), int(pid, 16)):
+            uniq = next((l.split("=", 1)[1] for l in ue.splitlines() if l.startswith("HID_UNIQ=")), None)
             return f"/dev/{os.path.basename(node)}", uniq
     return None
 
@@ -207,6 +222,8 @@ def build_request(path: str) -> bytes:
     `len + 4` and the size/flags byte is `(len + 8) << 2` (v800usb.cpp:439). A bare length is accepted
     and answered with nothing, so a wrong value looks exactly like an unsupported transport."""
     p = path.encode()
+    if len(p) > MAX_PATH_BYTES:
+        raise ValueError(f"path is {len(p)} bytes; one request holds at most {MAX_PATH_BYTES}")
     head = bytes([OUT_REPORT_ID, ((len(p) + 8) << 2) & 0xFF, 0x00, len(p) + 4, 0x00])
     return to_report(head + ps._encode_operation(ps.GET, path))
 
@@ -276,25 +293,36 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
 
     A read or a write that fails mid-reply returns the error WITH `bytes` and `head`, because on a pipe
     that answers once per re-enumeration the bytes that came before the failure cannot be asked for
-    again."""
+    again.
+
+    `foreign` counts reports whose id is not IN_REPORT_ID. They are no part of the reply, and they
+    count against `max_packets` so that a flood of them cannot run to the deadline unbounded.
+    `entry_count` is the full number of entries; `entries` shows at most ENTRY_CAP of them."""
+    try:
+        request = build_request(path)
+    except ValueError as e:
+        return {"ok": False, "error": str(e)}
     try:
         fd = os.open(dev, os.O_RDWR | os.O_NONBLOCK)
     except PermissionError:
         return {"ok": False, "error": "permission denied — install the udev rule"}
     except OSError as e:
         return {"ok": False, "error": f"cannot open {dev}: {e.strerror}"}
-    body, pkt_num, initial, idle, real, ended = bytearray(), 0, True, 0, 0, False
+    body, pkt_num, initial, idle, real, ended, foreign = bytearray(), 0, True, 0, 0, False, 0
     try:
         while select.select([fd], [], [], 0)[0]:  # drain anything stale
             _read_report(fd)
-        _write_report(fd, build_request(path))
+        _write_report(fd, request)
         deadline = time.monotonic() + window
-        while real + idle < max_packets and time.monotonic() < deadline:
+        while real + idle + foreign < max_packets and time.monotonic() < deadline:
             r, _, _ = select.select([fd], [], [], max(0.0, deadline - time.monotonic()))
             if not r:
                 break
             rep = _read_report(fd)
             if len(rep) < 2:
+                continue
+            if rep[0] != IN_REPORT_ID:
+                foreign += 1
                 continue
             if reply_size(rep) <= IDLE_SIZE and not reply_is_end(rep):
                 idle += 1
@@ -314,6 +342,7 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
                 "ok": False,
                 "idle": idle,
                 "real": 0,
+                "foreign": foreign,
                 "error": "device answered only 1-byte filler — the sync window is closed; "
                 "replug the dock (or re-enumerate as root) and retry immediately",
             }
@@ -333,8 +362,10 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
             "parsed": entries is not None,
             "idle": idle,
             "real": real,
+            "foreign": foreign,
             "bytes": len(body),
-            "entries": entries[:40] if entries is not None else None,
+            "entry_count": len(entries) if entries is not None else None,
+            "entries": entries[:ENTRY_CAP] if entries is not None else None,
             "head": None if entries else bytes(body)[:48].hex(),
         }
     except _PipeError as e:
@@ -344,6 +375,7 @@ def fetch(dev: str, path: str, window: float = 8.0, max_packets: int = 400) -> d
             "ended": ended,
             "idle": idle,
             "real": real,
+            "foreign": foreign,
             "bytes": len(body),
             "head": bytes(body)[:48].hex() if body else None,
         }
@@ -362,7 +394,7 @@ def verdict_of(result: dict) -> tuple[str, int]:
     A reply that never reached its END flag comes first: it names the cause, where "truncated" names
     only the symptom. The exit code is 0 when the device answered, whatever it said, and
     EXIT_NO_ANSWER when it did not — an error, or a result that carries no sign of a reply."""
-    n = len(result.get("entries") or [])
+    n = result.get("entry_count") or len(result.get("entries") or [])
     if "error" in result:
         return result["error"], EXIT_NO_ANSWER
     if result.get("ended") is False:
