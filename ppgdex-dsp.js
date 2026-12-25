@@ -8175,7 +8175,7 @@
     const perChannel = keepIdx.map((c) => perChannelAll[c]);
     /* ── CONSENSUS POLARITY (PPGDEX-ALGORITHM-DEEP-DIVE §6.2 / E-5) ────────────────────────────────
        `orient` decides each channel's polarity ALONE, from the sign of its derivative-skewness with a
-       hard threshold at zero. Three co-located photodiodes on one device share a polarity convention,
+       hard threshold at zero. The three LED pairs of one device feed one photodiode and share a polarity convention,
        so a channel whose skew sits near zero can flip against two confident siblings on noise.
 
        When that happens the consequence is silent and total: the inverted channel's "systolic peaks"
