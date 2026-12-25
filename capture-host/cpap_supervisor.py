@@ -96,6 +96,10 @@ class Observation:
     # classifier is the decision the recorded data exists to inform.
     leak: float | None = None
     leak_state: str | None = None
+    # The FGState word AS SERVED (`cpap_detect.raw_state`). `fg_state` is None both for a word this box
+    # does not know and for an item that never came, and those need opposite repairs. The core never
+    # reads this field; it rides to the journal, as `leak` does.
+    fg_raw: str | None = None
 
 
 @dataclass(frozen=True)
@@ -138,6 +142,7 @@ class Decision:
         # so appending cannot move a column any of them reads, and the file keeps one header.
         "leak",
         "leak_state",
+        "fg_raw",
     )
 
     def as_row(self) -> str:
@@ -157,6 +162,7 @@ class Decision:
             "baseline_use": ev.get("baseline_use"),
             "leak": ev.get("leak"),
             "leak_state": ev.get("leak_state"),
+            "fg_raw": ev.get("fg_raw"),
         }
         return ";".join("" if cells[f] is None else str(cells[f]) for f in self.ROW_FIELDS)
 
@@ -229,6 +235,7 @@ class CPAPSessionSupervisor:
                 "mask_pressure": obs.mask_pressure,
                 "leak": obs.leak,
                 "leak_state": obs.leak_state,
+                "fg_raw": obs.fg_raw,
                 "baseline_use": self._baseline_use,
                 "standby_since_ms": self._standby_since_ms,
             },

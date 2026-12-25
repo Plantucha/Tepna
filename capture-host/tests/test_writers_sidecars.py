@@ -1444,9 +1444,11 @@ def test_retiring_the_two_columns_broke_no_LINK_READER(tmp_path):
     assert list(lows["Polar H10"]) == [calendar.timegm((2026, 11, 30, 2, 0, 0)) * 1000]
 
     # link_distress: reads `link_epoch`, the column that took the pair's old index 5
-    adapter, rates = link_distress.night_rates(p.read_text())
+    adapter, _night, counts = link_distress.link_counts(p.read_text())
     assert adapter == "AA:BB:CC:DD:EE:FF"
-    assert rates == {}, "two rows is under MIN_SAMPLES, and that is a measurement it declines to give"
+    assert link_distress.rates_of([counts]) == {}, (
+        "two rows is under MIN_SAMPLES, and that is a measurement it declines to give"
+    )
 
 
 def test_nightqc_filters_on_the_SAME_list_the_note_prints():

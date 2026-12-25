@@ -25,6 +25,7 @@
 # instead of a "backup working" that quietly means "backup working for some of your data".
 from __future__ import annotations
 
+import contextlib
 import errno
 import os
 import shutil
@@ -42,6 +43,126 @@ _MARKER = ".archived"
 # partial is worse than no mirror, because it looks like data. A code-level refusal rather than a
 # default, so it cannot be configured away by someone listing "everything under captures/".
 _INELIGIBLE_SUBTREES = frozenset({"incoming"})
+
+
+def subtree_names(raw: object) -> tuple[list[str], list[str]]:
+    """`archive.include_subtrees` as (names to copy, entries refused). The one place that cleans the spelling.
+
+    The refusal of `incoming/` compared the name as the config wrote it, and rsync copies `incoming/` and
+    `./incoming` the same as `incoming`. So the name is reduced to its plain form first, and each later
+    reader compares that form. An entry that is not a folder BELOW `captures/` is refused as well: `.` is the
+    whole tree with `incoming/` in it, and `..` or `/x` is not a capture. A night has its own path, which
+    waits until the night is settled. An absent value (`null`) means no tree, and that is no fault."""
+    if raw is None:
+        return [], []
+    if not isinstance(raw, list):
+        return [], [repr(raw)]
+    names: list[str] = []
+    refused: list[str] = []
+    for entry in raw:
+        name = os.path.normpath(entry) if isinstance(entry, str) else "."
+        top = name.partition("/")[0]
+        if top in ("", ".", "..") or top in _INELIGIBLE_SUBTREES or diskguard._NIGHT_RE.match(top):
+            refused.append(repr(entry))
+        elif name not in names:
+            names.append(name)
+    return names, refused
+
+
+# The second name of a file while its copy runs. The good copy keeps its own name until the new one is whole.
+_PART = ".tepna-part"
+# rsync and FAT both round, so two mtimes this close are the same one.
+_MTIME_TOL_SEC = 2.0
+# Mirror roots where a copy READ BACK with a different mtime than the one just set. Some mounts do not keep
+# it. In memory only: after a restart, one copy finds it again, and until then the strict rule holds nights.
+_MTIME_LOST: set[str] = set()
+
+
+def mtime_lost(dest: str) -> bool:
+    """True when this process saw the mirror at `dest` drop the mtime of a copy."""
+    return dest in _MTIME_LOST
+
+
+def _same_copy(src: os.stat_result, dst: os.stat_result, lost: bool) -> bool:
+    """THE ONE RULE for "the mirror holds this file", for the copy and for the confirmer.
+
+    Same size AND same mtime. Size alone kept an old `PASS` on the mirror when the verdict turned to `FAIL`,
+    and then released the night. Where the mount does not keep the mtime, the copy carries the time of its
+    own write, so a copy that is not OLDER than its source holds it."""
+    if src.st_size != dst.st_size:
+        return False
+    newer = dst.st_mtime - src.st_mtime
+    return newer >= -_MTIME_TOL_SEC and (lost or newer <= _MTIME_TOL_SEC)
+
+
+def _copy_whole(sp: str, dp: str, src: os.stat_result, dest: str, _copy) -> None:
+    """Copy `sp` to a second name beside `dp`, give it the mtime of `src`, and only then take the name `dp`.
+    A read error in the middle leaves the copy that was there.
+
+    `src` is the state BEFORE the copy. A source that changes during the copy is then newer than its copy,
+    and the next pass takes it again."""
+    tmp = dp + _PART
+    try:
+        _copy(sp, tmp)
+        try:
+            os.utime(tmp, ns=(src.st_atime_ns, src.st_mtime_ns))
+        except OSError:
+            pass  # a mount that refuses it does not keep it, and the read-back on the next line says so
+        if abs(os.stat(tmp).st_mtime - src.st_mtime) > _MTIME_TOL_SEC:
+            _MTIME_LOST.add(dest)
+        os.replace(tmp, dp)
+    finally:
+        with contextlib.suppress(OSError):  # gone after the replace; a dead mount must not hide the real error
+            os.unlink(tmp)
+
+
+def _drop_parts(dst: str, rels: list[str]) -> None:
+    """Remove the second names that a stopped copy left under `dst`, and no file that the source holds."""
+    with contextlib.suppress(OSError):  # a rest that stays costs its bytes; it must not stop the copy
+        for rel in set(rel_files(dst)).difference(rels):
+            if rel.endswith(_PART):
+                os.unlink(os.path.join(dst, rel))
+
+
+def mount_target(dest: str) -> str:
+    """The name of a mounted mirror in a marker. `storage_targets.target_name` gives the transfer form."""
+    return f"mount:{dest}"
+
+
+def write_marker(night_dir: str, target: str, marker: str = _MARKER) -> None:
+    """Mark a night as copied to `target`. The name lets a night go again when the target changes."""
+    with open(os.path.join(night_dir, marker), "w", encoding="utf-8") as fh:
+        fh.write(target)
+
+
+def _names_other_target(night_dir: str, target: str, marker: str) -> bool:
+    """True when the marker names a target that is not `target`. A marker from before 2026-12-24 is empty and
+    counts for the target of today: without that, one deploy offers every night of the box again."""
+    try:
+        with open(os.path.join(night_dir, marker), encoding="utf-8", errors="replace") as fh:
+            return fh.read() not in ("", target)
+    except OSError:
+        return True  # a second offer costs a comparison, a wrong skip costs the copy
+
+
+def adopt_old_markers(captures_dir: str, target: str, marker: str = _MARKER) -> None:
+    """Write the target of today into each marker that names none, so the NEXT change of the target shows.
+
+    The mtime stays: `_grew_since_marker` compares the files with it, and a newer one would hide a file that
+    changed after its copy. So the text goes to a second file, which takes the old mtime and then the name.
+    That file is beside the nights, because a file inside one would be a file of the night."""
+    for n in diskguard.list_nights(captures_dir):
+        path, tmp = os.path.join(captures_dir, n, marker), os.path.join(captures_dir, f"{marker}.{n}{_PART}")
+        try:
+            st = os.stat(path)
+            if st.st_size:
+                continue
+            with open(tmp, "w", encoding="utf-8") as fh:
+                fh.write(target)
+            os.utime(tmp, ns=(st.st_atime_ns, st.st_mtime_ns))
+            os.replace(tmp, path)
+        except OSError:
+            continue  # no marker, or no write: an empty marker keeps counting for the target of today
 
 
 def rel_files(night_dir: str, marker: str = _MARKER) -> list[str]:
@@ -279,7 +400,26 @@ def _fresh_files(night_dir: str, since: float) -> list[str]:
     return out
 
 
-def pending_nights(captures_dir: str, active: "str | set[str]", marker: str = _MARKER) -> list[str]:
+def _may_refill(captures_dir: str, dest: str, _dev=lambda p: os.stat(p).st_dev) -> bool:
+    """May a night that HAS a marker go to `dest` again? Only when `dest` is on a disk of its own.
+
+    An unmounted backup disk leaves its mount point: an empty folder on the disk below. The poller sees a
+    folder there, and every old night would go to that disk and could fill it. So the file system of `dest`
+    must be neither that of the captures nor that of `/`."""
+    try:
+        return _dev(dest) not in (_dev(captures_dir), _dev(os.sep))
+    except OSError:
+        return False
+
+
+def pending_nights(
+    captures_dir: str,
+    active: "str | set[str]",
+    marker: str = _MARKER,
+    *,
+    target: str | None = None,
+    dest: str | None = None,
+) -> list[str]:
     """Completed night dirs that still need mirroring — every `YYYY-MM-DD` except the `active` ones
     (the nights still being written). `active` is a set of night names (from diskguard.active_nights) so
     a session that ran past midnight, leaving TWO in-progress date dirs, protects both; a bare string is
@@ -303,15 +443,24 @@ def pending_nights(captures_dir: str, active: "str | set[str]", marker: str = _M
     records that a copy was MADE, not that it still EXISTS" — and the identical argument was never
     applied to the source side: not that the source has not GROWN since."""
     skip = {active} if isinstance(active, str) else set(active)
-    out = []
+    out: list[str] = []
+    again: list[str] = []
+    look = dest is not None and _may_refill(captures_dir, dest)
     for n in diskguard.list_nights(captures_dir):
         if n in skip:
             continue  # still being written — not done yet
         nd = os.path.join(captures_dir, n)
-        if os.path.exists(os.path.join(nd, marker)) and not _grew_since_marker(nd, marker):
-            continue  # mirrored, and unchanged since
+        if not _grew_since_marker(nd, marker):  # a night with no marker counts as grown
+            # Mirrored, and unchanged since. BUT IS THE COPY WHERE WE COPY TO TODAY? A new backup disk is
+            # empty and a new target holds nothing, and the marker alone cannot say so.
+            if (target is not None and _names_other_target(nd, target, marker)) or (
+                look and dest is not None and not _mirror_matches(nd, os.path.join(dest, n), marker, mtime_lost(dest))
+            ):
+                again.append(n)
+            continue
         out.append(n)
-    return out
+    # A night with no copy anywhere goes before an old one, so a disk that fills up holds the new night.
+    return out + again
 
 
 def unarchived_nights(captures_dir: str, dest: str | None = None, marker: str = _MARKER) -> set[str]:
@@ -333,7 +482,7 @@ def unarchived_nights(captures_dir: str, dest: str | None = None, marker: str = 
     that `dest/<night>/` was there, which is satisfied by a mirror made when the night was half-written —
     the premature-archive case `pending_nights` now re-offers. Between the two, a night could be
     released to `prune_old_nights` while the local copy was the only COMPLETE one. Confirmation is now
-    per-file: every source file must exist at the destination at the same size.
+    per-file: every source file must exist at the destination at the same size and mtime.
 
     Deliberately fails SAFE throughout: a night whose marker or mirror cannot be read (permission, I/O
     error on a failing disk — precisely when this runs hot) is reported unconfirmed, so the doubt
@@ -350,20 +499,22 @@ def unarchived_nights(captures_dir: str, dest: str | None = None, marker: str = 
         try:
             if not os.path.exists(os.path.join(captures_dir, n, marker)):
                 out.add(n)
-            elif dest is not None and not _mirror_matches(os.path.join(captures_dir, n), os.path.join(dest, n), marker):
+            elif dest is not None and not _mirror_matches(
+                os.path.join(captures_dir, n), os.path.join(dest, n), marker, mtime_lost(dest)
+            ):
                 out.add(n)  # the copy is absent, or short of what the source holds
         except OSError:
             out.add(n)
     return out
 
 
-def _mirror_matches(src: str, dst: str, marker: str) -> bool:
-    """True only when every file under `src` — AT ANY DEPTH — exists under `dst` at the same size. Fails
+def _mirror_matches(src: str, dst: str, marker: str, lost: bool = False) -> bool:
+    """True only when every file under `src` — AT ANY DEPTH — is under `dst` by the rule of `_same_copy`. Fails
     SAFE (False) on anything it cannot read: an unconfirmed mirror must never license a delete.
 
-    Size parity rather than a content hash on purpose — this runs in the storage poller against nights
-    that are gigabytes, and the failure being guarded (a mirror that stopped early, or was made while
-    the night was still growing) shows up as missing or short files, not as equal-length corruption.
+    Size and mtime rather than a content hash on purpose — this runs in the storage poller against nights
+    that are gigabytes. A mirror that stopped early shows up as missing or short files, and a file that was
+    rewritten at the same length shows up by its mtime.
 
     Enumerates through `rel_files`, the same call `archive_night` copies from — so "what was confirmed"
     and "what was copied" are the same set by construction rather than by two functions happening to
@@ -372,16 +523,16 @@ def _mirror_matches(src: str, dst: str, marker: str) -> bool:
         if not os.path.isdir(dst):
             return False
         for rel in rel_files(src, marker):
-            if os.path.getsize(os.path.join(dst, rel)) != os.path.getsize(os.path.join(src, rel)):
+            if not _same_copy(os.stat(os.path.join(src, rel)), os.stat(os.path.join(dst, rel)), lost):
                 return False
     except OSError:
         return False
     return True
 
 
-def archive_night(captures_dir: str, night: str, dest: str, marker: str = _MARKER, _copy=shutil.copy2) -> int:
+def archive_night(captures_dir: str, night: str, dest: str, marker: str = _MARKER, _copy=shutil.copy) -> int:
     """Mirror one night's files to `dest/<night>/`, then drop the marker. Idempotent: a file already at the
-    destination with the same size is skipped, so a re-run after a partial copy only moves what differs.
+    destination with the same size and mtime is skipped, so a re-run after a partial copy only moves what differs.
     Returns the number of files actually copied. `_copy` is injectable for tests.
 
     The marker goes down only when the night still reads as this pass read it: the same files, each
@@ -398,18 +549,20 @@ def archive_night(captures_dir: str, night: str, dest: str, marker: str = _MARKE
     # `rel_files` (not a top-level listdir): a night is flat today, but the confirmer runs off this same
     # enumeration, so anything this loop declines to copy would otherwise be confirmed as mirrored
     # anyway — the F1 data-loss path. Copying at depth keeps the pair honest without a special case.
-    for rel in rel_files(src, marker):
+    rels = rel_files(src, marker)
+    _drop_parts(dst, rels)
+    for rel in rels:
         sp = os.path.join(src, rel)
         dp = os.path.join(dst, rel)
         st = os.stat(sp)
         seen[rel] = (st.st_size, st.st_mtime_ns)
-        if os.path.exists(dp) and os.path.getsize(dp) == st.st_size:
+        if os.path.exists(dp) and _same_copy(st, os.stat(dp), mtime_lost(dest)):
             continue  # already mirrored, unchanged — resume-safe
         os.makedirs(os.path.dirname(dp), exist_ok=True)
-        _copy(sp, dp)
+        _copy_whole(sp, dp, st, dest, _copy)
         copied += 1
     if _signatures(src, marker) == seen:
-        open(os.path.join(src, marker), "w").close()  # mark done so this night is not re-scanned
+        write_marker(src, mount_target(dest), marker)  # mark done so this night is not re-scanned
     return copied
 
 
@@ -427,13 +580,13 @@ def _signatures(night_dir: str, marker: str) -> dict[str, tuple[int, int] | None
     return out
 
 
-def mirror_subtree(captures_dir: str, name: str, dest: str, _copy=shutil.copy2) -> int:
+def mirror_subtree(captures_dir: str, name: str, dest: str, _copy=shutil.copy) -> int:
     """Mirror one APPEND-FOREVER subtree (`stored/`, `cpap/`) to `dest/<name>/`. Returns files copied.
 
     Why this is not `archive_night` (audit F2, landed 2026-08-01). A night has a finished state, which
     is what the `.archived` marker records and what `pending_nights` reasons about. These trees never
     finish: a pull lands whenever a device comes off the charger, a harvest whenever the CPAP card is
-    read. So there is no marker and no completion question — just a size-diffed mirror on every cycle,
+    read. So there is no marker and no completion question — just a size-and-mtime mirror on every cycle,
     which is idempotent and copies only what is new.
 
     ⚠️ MIRRORING IS NOT A LICENCE TO DELETE. These trees stay outside `diskguard`, permanently: every
@@ -451,12 +604,15 @@ def mirror_subtree(captures_dir: str, name: str, dest: str, _copy=shutil.copy2) 
         return 0  # not every box has every subtree
     dst = os.path.join(dest, name)
     copied = 0
-    for rel in rel_files(src, _MARKER):
+    rels = rel_files(src)
+    _drop_parts(dst, rels)
+    for rel in rels:
         sp, dp = os.path.join(src, rel), os.path.join(dst, rel)
-        if os.path.exists(dp) and os.path.getsize(dp) == os.path.getsize(sp):
+        st = os.stat(sp)
+        if os.path.exists(dp) and _same_copy(st, os.stat(dp), mtime_lost(dest)):
             continue
         os.makedirs(os.path.dirname(dp), exist_ok=True)
-        _copy(sp, dp)
+        _copy_whole(sp, dp, st, dest, _copy)
         copied += 1
     return copied
 

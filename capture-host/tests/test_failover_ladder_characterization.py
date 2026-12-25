@@ -84,7 +84,7 @@ def test_A_JAMMED_RADIO_STILL_CANNOT_PRODUCE_AN_ABSENCE_VERDICT():
 
 
 # ── F2 · the UNREACHABLE row's failure CLASS is written but not consumed ────────────────────────
-_FIELDS = 12  # Decision.ROW_FIELDS; [0]=host_ms [5]=trigger [7]=reachable [8]=fg_state
+_FIELDS = 12  # the first 12 of Decision.ROW_FIELDS; [0]=host_ms [5]=trigger [7]=reachable [8]=fg_state
 
 
 def _row(host_ms, *, reachable, fg="", trigger=""):
