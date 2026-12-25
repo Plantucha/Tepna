@@ -35,18 +35,21 @@
  */
 
 // THE WRITE-ROOT READING (brief WRITE-ROOT-ADOPTION-2026-11-03 §3, exempt arm). This gate writes no
-// product. Both `writeFileSync` calls sit in `selftest()`, which builds a two-changeset fixture repo
-// under `mkdtempSync(tmpdir())` and removes it. Nothing it writes lands under a checkout, so a wrong
+// product. Two `writeFileSync` calls sit in `selftest()`, which builds a two-changeset fixture repo
+// under `mkdtempSync(tmpdir())` and removes it. Two more sit in `stampsHold()`: they copy one stamped
+// text and its stamps from the head into a `mkdtempSync(tmpdir())` directory, for openssl to read,
+// and the function removes that directory. Nothing it writes lands under a checkout, so a wrong
 // checkout can lose no artifact here. Its reads keep their own reach.
 
 import { execFileSync, execSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findings as steFindings, readGlossary, scan as steScan } from './ste-lint.mjs';
 import { isCliEntry } from './argv-guard.mjs';
+import { checkText, FIXTURE_DIR as STAMP_FIXTURE_DIR, PINS as STAMP_PINS, resolveOpenssl, systemCaArgs } from './pre-statement-stamp.mjs';
 import { dropCallerGitEnv } from './git-env.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -384,13 +387,19 @@ export function checkCompliance({
       /* THE POPULATION, as for the body above (Finch #19288): a new file whose prose sits in table
          cells scored 0 findings over 0 lines. `checked` and `nonBlank` come from the caller's scan;
          an entry without them keeps the older rule. */
+      /* THE STAMPED TEXT (§stampsHold below): its bytes cannot change, so its findings stay and the
+         gate says so by name. The entry carries `stamp` only when the caller verified the stamps. */
+      if (d.stamp?.ok) {
+        advisories.push(`new file ${d.path} keeps ${d.findings.length} finding(s) of the writing rules: two stamps hold its bytes (${d.stamp.why}), so no edit can repair it`);
+        continue;
+      }
       if (d.checked === 0 && d.nonBlank > 0) failures.push(newDocUnread(d.path));
       if (!d.findings.length) continue;
       const named = d.findings
         .slice(0, 3)
         .map((x) => `line ${x.line} ${x.rule}: ${x.detail}`)
         .join('; ');
-      failures.push(`new file ${d.path} fails the writing rules — ${d.findings.length} finding(s) from tools/ste-lint.mjs: ${named}${d.findings.length > 3 ? '; …' : ''}`);
+      failures.push(`new file ${d.path} fails the writing rules — ${d.findings.length} finding(s) from tools/ste-lint.mjs: ${named}${d.findings.length > 3 ? '; …' : ''}${noExemption(d)}`);
     }
   }
 
@@ -730,6 +739,59 @@ export function selftest() {
   ok(has(checkCompliance({ body: good, files: null, newDocs: newBad }), 'new file briefs/X-2026-10-12-BRIEF.md'), 'a new doc with a finding is caught, by path');
   ok(has(checkCompliance({ body: good, files: null, newDocs: newBad }), 'line 4 passive'), '…and the failure names the line and the rule');
   ok(!checkCompliance({ body: good, files: null, newDocs: [{ path: 'a.md', findings: [] }] }).failures.length, 'CONTROL: a clean new doc passes');
+
+  /* THE STAMPED-TEXT EXEMPTION, over the committed synthetic stamps of the stamp tool. alpha and
+     gamma come from synthetic authority A, beta from B. Each case is a made-up head. */
+  {
+    const openssl = resolveOpenssl();
+    ok(Boolean(openssl), 'an openssl program is on this host (the stamped-text cases need one)');
+    const caArgs = ['-CAfile', join(STAMP_FIXTURE_DIR, 'synthetic-roots.pem')];
+    const A = 'Synthetic Authority A (not a real authority)';
+    const B = 'Synthetic Authority B (not a real authority)';
+    const pins = { alpha: A, beta: B, gamma: A };
+    const fx = (n) => readFileSync(join(STAMP_FIXTURE_DIR, n));
+    const headOf = (dir, stamps, text = fx('synthetic.txt')) => {
+      const blobs = { [`${dir}/t.md`]: text };
+      for (const st of stamps) blobs[`${dir}/t.md.${st}.tsr`] = fx(`synthetic.txt.${st}.tsr`);
+      return { read: (p) => blobs[p], list: () => Object.keys(blobs).map((k) => k.slice(dir.length + 1)), openssl, caArgs, pins };
+    };
+    const finding = [{ line: 4, rule: 'passive', detail: '"was written"' }];
+    const entry = (path, io) => withStamp({ path, findings: finding, checked: 3, nonBlank: 3 }, io);
+    const P = 'pre-statements/t.md';
+    const two = entry(P, headOf('pre-statements', ['alpha', 'beta']));
+    ok(two.stamp?.ok === true, 'two authorities sign the bytes: the stamps hold');
+    const exempt = checkCompliance({ body: good, files: null, newDocs: [two] });
+    ok(!exempt.failures.length, 'a stamped text with a finding is not a failure');
+    ok(exempt.advisories.length === 1 && exempt.advisories[0].includes(P) && exempt.advisories[0].includes('1 finding'), '…and the gate names the text and its finding count');
+    ok(!newDocFailures([two]).length, '…and the local run agrees');
+    for (const [label, e] of [
+      ['one stamp only', entry(P, headOf('pre-statements', ['alpha']))],
+      ['two stamps of ONE authority', entry(P, headOf('pre-statements', ['alpha', 'gamma']))],
+      ['no stamp', entry(P, headOf('pre-statements', []))],
+      ['one byte changed after the stamps', entry(P, headOf('pre-statements', ['alpha', 'beta'], Buffer.concat([fx('synthetic.txt'), Buffer.from('x')])))],
+      ['no openssl program', entry(P, { ...headOf('pre-statements', ['alpha', 'beta']), openssl: null })],
+      ['a real-authority pin over the synthetic stamps', entry(P, { ...headOf('pre-statements', ['alpha', 'beta']), pins: STAMP_PINS })]
+    ]) {
+      ok(e.stamp?.ok === false, `${label}: the stamps do not hold`);
+      const r = checkCompliance({ body: good, files: null, newDocs: [e] });
+      ok(has(r, `new file ${P} fails the writing rules`) && has(r, 'no stamped-text exemption: '), `${label}: the finding is a failure, and it says why no exemption held`);
+      ok(newDocFailures([e]).length === 1, `${label}: the local run fails too`);
+    }
+    const outside = entry('briefs/t.md', headOf('briefs', ['alpha', 'beta']));
+    ok(
+      outside.stamp === undefined && has(checkCompliance({ body: good, files: null, newDocs: [outside] }), 'new file briefs/t.md'),
+      'two good stamps in ANOTHER folder: no stamp is read and the finding fails'
+    );
+    /* A sub-folder. The head gives the text there and both stamps where the check looks for them, so only the path rule can refuse. */
+    const flat = headOf('pre-statements', ['alpha', 'beta']);
+    const sub = stampsHold('pre-statements/sub/t.md', { ...flat, read: (p) => flat.read(p.replace('/sub/', '/')) });
+    ok(sub.ok === false && sub.why.includes('not a text in pre-statements/'), 'a text in a sub-folder of pre-statements/ gets no exemption, by the path rule');
+    let calls = 0;
+    const cleanEntry = withStamp({ path: P, findings: [], checked: 3, nonBlank: 3 }, { read: () => (calls += 1), list: () => [] });
+    ok(cleanEntry.stamp === undefined && calls === 0, 'a clean text in pre-statements/ is not sent to the stamp check');
+    const tabled = withStamp({ path: P, findings: [], checked: 0, nonBlank: 2 }, headOf('pre-statements', ['alpha']));
+    ok(tabled.stamp?.ok === false && has(checkCompliance({ body: good, files: null, newDocs: [tabled] }), 'examined 0 lines'), 'an unread text with one stamp still fails as unread');
+  }
   ok(!checkCompliance({ body: good, files: null, newDocs: [] }).failures.length, 'CONTROL: a PR that adds no doc passes');
   ok(checkCompliance({ body: good, files: null, newDocs: [] }).checked.includes('new-doc-writing-rules'), '…and the check still says it ran');
   ok(!checkCompliance({ body: good, files: null }).checked.includes('new-doc-writing-rules'), 'newDocs not resolved ⇒ NOT evaluated, not passed');
@@ -932,6 +994,52 @@ export function newDocEntry(path, text, glossary) {
   return { path, findings: steFindings(text, glossary), checked: steScan(text).checked, nonBlank: text.split('\n').filter((l) => l.trim()).length };
 }
 
+/* THE STAMPED-TEXT EXEMPTION FROM CHECK 7 (Kestrel, board #26322; it waits for the owner's word).
+   A text in `pre-statements/` cannot change after its stamps: one changed byte makes each stamp
+   false. A finding in such a text has no repair, so the gate could only refuse the record of the
+   study for ever. The exemption is narrow. It holds only when the stamp tool verifies the stamps of
+   two pinned authorities over the bytes this PR adds. One stamp, two stamps of one authority, a
+   changed byte, a file in another folder and a host with no openssl all get no exemption, and the
+   failure names the reason. `tools/pre-statement-stamp.mjs stamp` refuses a new text with a
+   finding, so this path is for the texts that have their stamps already. */
+export const STAMPED_TEXT_RE = /^pre-statements\/[^/]+\.md$/;
+
+/**
+ * Do two stamps hold the bytes of this text? `read(path)` gives the bytes of a file of the head and
+ * `list()` the file names in `pre-statements/` there, so the check reads what the PR carries and
+ * never the working tree of the runner. The Bitcoin proof is not read: the rule is the two stamps.
+ *
+ * @returns {{ok: boolean, why: string}}
+ */
+export function stampsHold(path, { read, list, openssl = resolveOpenssl(), caArgs = systemCaArgs(), pins = STAMP_PINS }) {
+  if (!STAMPED_TEXT_RE.test(path)) return { ok: false, why: 'the file is not a text in pre-statements/' };
+  if (!openssl) return { ok: false, why: 'this host has no openssl program, so no stamp was read' };
+  const base = path.slice(path.lastIndexOf('/') + 1);
+  const tmp = mkdtempSync(join(tmpdir(), 'prc-stamp-'));
+  try {
+    writeFileSync(join(tmp, base), read(path));
+    for (const n of list()) if (!n.includes('/') && n.startsWith(`${base}.`) && n.endsWith('.tsr')) writeFileSync(join(tmp, n), read(`pre-statements/${n}`));
+    const row = checkText(join(tmp, base), { openssl, caArgs, pins });
+    const ok = row.outcome === 'ok' && row.authorities.length >= 2;
+    return { ok, why: ok ? row.authorities.join(' and ') : row.why.join('; ') || 'fewer than two authorities signed it' };
+  } catch (e) {
+    return { ok: false, why: `the stamps could not be read (${e instanceof Error ? e.message : String(e)})` };
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+/** A check-7 entry with its stamp reading. Only an entry that would FAIL in `pre-statements/` is read. */
+export function withStamp(entry, io) {
+  const fails = entry.findings.length > 0 || (entry.checked === 0 && entry.nonBlank > 0);
+  return fails && STAMPED_TEXT_RE.test(entry.path) ? { ...entry, stamp: stampsHold(entry.path, io) } : entry;
+}
+
+/** The words a failure adds when a text in `pre-statements/` got no exemption. */
+function noExemption(d) {
+  return d.stamp && !d.stamp.ok ? ` — no stamped-text exemption: ${d.stamp.why}` : '';
+}
+
 /* `git` with an ARGUMENT LIST, never a shell line. A path went into a shell string, so a quote in a
    name broke the call and a `$(…)` in a name would run (Rook #19342 F2). */
 function git(args, opts = {}) {
@@ -955,13 +1063,14 @@ export function changedFiles(base, head, opts = {}) {
 export function newDocFailures(docs) {
   const out = [];
   for (const d of docs) {
+    if (d.stamp?.ok) continue;
     if (d.checked === 0 && d.nonBlank > 0) out.push(newDocUnread(d.path));
     if (!d.findings.length) continue;
     const named = d.findings
       .slice(0, 3)
       .map((x) => `line ${x.line} ${x.rule}`)
       .join(', ');
-    out.push(`new file ${d.path} fails the writing rules — ${d.findings.length} finding(s) from tools/ste-lint.mjs: ${named}${d.findings.length > 3 ? '; …' : ''}`);
+    out.push(`new file ${d.path} fails the writing rules — ${d.findings.length} finding(s) from tools/ste-lint.mjs: ${named}${d.findings.length > 3 ? '; …' : ''}${noExemption(d)}`);
   }
   return out;
 }
@@ -969,7 +1078,7 @@ export function newDocFailures(docs) {
 /** The Markdown files a LOCAL branch adds against origin/main: committed (three dots), staged or
     unstaged, and untracked. Read from the working tree, which is what the next commit carries.
     `null` when origin/main is not there to diff against. */
-export function localNewDocs(run = sh, read = (p) => readFileSync(p, 'utf-8')) {
+export function localNewDocs(run = sh, read = (p) => readFileSync(p, 'utf-8'), stampIo = { read: (p) => readFileSync(p), list: () => readdirSync('pre-statements') }) {
   let paths;
   try {
     run('git rev-parse --verify --quiet origin/main');
@@ -991,7 +1100,7 @@ export function localNewDocs(run = sh, read = (p) => readFileSync(p, 'utf-8')) {
     } catch {
       continue; // added on the branch, then deleted in the tree: the next commit does not carry it
     }
-    out.push(newDocEntry(path, text, glossary));
+    out.push(withStamp(newDocEntry(path, text, glossary), stampIo));
   }
   return out;
 }
@@ -1115,7 +1224,15 @@ function main() {
   if (base && files && added) {
     try {
       const glossary = readGlossary();
-      newDocs = added.filter((f) => f.endsWith('.md')).map((path) => newDocEntry(path, git(['show', `${head}:${path}`]), glossary));
+      /* The stamps are read from the HEAD, as bytes: a `.tsr` is not text. */
+      const stampIo = {
+        read: (p) => git(['show', `${head}:${p}`], { encoding: 'buffer' }),
+        list: () =>
+          git(['ls-tree', '--name-only', '-z', `${head}:pre-statements`])
+            .split('\0')
+            .filter(Boolean)
+      };
+      newDocs = added.filter((f) => f.endsWith('.md')).map((path) => withStamp(newDocEntry(path, git(['show', `${head}:${path}`]), glossary), stampIo));
     } catch {
       newDocs = null;
     }

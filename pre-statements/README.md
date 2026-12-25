@@ -31,6 +31,16 @@ The first file stays as it is.
 Only the SHA-256 of the file leaves the machine. The two service stamps are complete at once. The Bitcoin
 proof is complete when a block holds it, some hours later. Then `upgrade` fetches the block proof.
 
+## The check before a stamp
+
+`stamp` reads a new text with the writing rules of `tools/ste-lint.mjs` before it sends a hash. A text with a
+finding gets no stamp and exit 2, and the tool names the lines. Repair the text, then stamp it. No edit can
+repair a text after its stamp.
+
+Some texts got their stamps before this check. The PR gate reads each new Markdown file with the same rules.
+It lets a text of this folder keep its findings only when the stamps of two authorities verify over its bytes.
+The gate names each such text in its output.
+
 ## The upgrade batch
 
 Run `node tools/pre-statement-stamp.mjs upgrade` once a day at most. It upgrades every pending `.ots` in this
