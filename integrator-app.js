@@ -291,6 +291,60 @@
     return out;
   }
 
+  /* ── A READBACK OF THE DEVICE'S OWN CLOCK (board #21065) ─────────────────────────────────────────
+     An `rtc-readback` finding has no partner node and no chance ratio, so the sentence of a pairwise
+     finding printed an empty list and `null×`. This line names the evidence that the finding has. */
+  function readbackLine(cs, f) {
+    var abs = Math.abs(f.offsetSec);
+    var moved = (cs.applied || []).some(function (a) {
+      return a.node === f.node && a.source === 'rtc-readback' && a.offsetSec === f.offsetSec;
+    });
+    var rest = (cs.notApplied || []).filter(function (n) {
+      return n.node === f.node && n.reason === 'no-readback-on-this-record';
+    }).length;
+    var fit = cs.fits && cs.fits[f.node];
+    return (
+      '⏱ ' +
+      f.node +
+      "'s internal clock is WRONG — its timestamps run " +
+      (abs >= 60 ? (abs / 60).toFixed(abs < 600 ? 1 : 0) + ' min' : Math.round(abs) + ' s') +
+      ' ' +
+      (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
+      ' the capture host. The readback of its own clock gave this shift. ' +
+      (moved ? 'Events were realigned by that amount before fusing.' : 'No events moved.') +
+      (rest ? ' ' + rest + ' other record' + (rest === 1 ? '' : 's') + ' of ' + f.node + (rest === 1 ? ' has no readback, so it' : ' have no readback, so they') + ' did not move.' : '') +
+      (moved && fit && fit.confident && fit.offsetSec != null ? ' As a check after that move, the fit finds ' + Math.round(fit.offsetSec) + ' s left.' : '') +
+      ' Set the device clock.'
+    );
+  }
+
+  /* A pairwise finding on a node whose own clock was read. The readback is the measurement, so this line
+     never says that the clock of the node is WRONG: it points the reader at the partners (#21125, V1). */
+  function heldByReadbackLine(cs, f, reason) {
+    var abs = Math.abs(f.offsetSec);
+    var rest = cs.notApplied.filter(function (n) {
+      return n.node === f.node && n.reason === 'no-readback-on-this-record';
+    }).length;
+    return (
+      '⏱ A comparison of events puts ' +
+      f.node +
+      ' ' +
+      (abs >= 60 ? (abs / 60).toFixed(abs < 600 ? 1 : 0) + ' min' : Math.round(abs) + ' s') +
+      ' ' +
+      (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
+      ' ' +
+      f.againstNodes.join(' + ') +
+      '. This finding was NOT applied, because the readback of its own clock ' +
+      (reason === 'readback-moved-this-node' ? 'already moved ' + f.node : 'agrees with the capture host') +
+      ' (evidence: ' +
+      f.peakOverFloor +
+      '× over chance). Compare the clock of ' +
+      f.againstNodes.join(' + ') +
+      ' with the capture host.' +
+      (rest ? ' ' + rest + ' other record' + (rest === 1 ? '' : 's') + ' of ' + f.node + (rest === 1 ? ' has' : ' have') + ' no readback, and did not move.' : '')
+    );
+  }
+
   function recompute() {
     FUSION = D.runFusion(RECS, { toleranceSec: TOL });
     _syncExportButtons();
@@ -312,10 +366,30 @@
     var cs = FUSION && FUSION.clockSkew;
     if (cs && cs.findings && cs.findings.length) {
       cs.findings.forEach(function (f) {
+        if (f.source === 'rtc-readback') {
+          warnAll.push(readbackLine(cs, f));
+          return;
+        }
         var mins = Math.abs(f.offsetSec) / 60;
         var held = (cs.notApplied || []).filter(function (n) {
-          return n.node === f.node && f.source !== 'rtc-readback';
+          return n.node === f.node && n.reason !== 'no-readback-on-this-record';
         })[0];
+        var byReadback = held && (held.reason === 'readback-moved-this-node' || held.reason === 'readback-found-this-clock-right');
+        /* The finding moved the records that nothing read. The records with a readback stayed. */
+        var partly =
+          byReadback &&
+          (cs.applied || []).some(function (a) {
+            return a.node === f.node && a.source !== 'rtc-readback';
+          });
+        var own = partly
+          ? cs.notApplied.filter(function (n) {
+              return n.node === f.node && n.reason !== 'no-readback-on-this-record';
+            }).length
+          : 0;
+        if (byReadback && !partly) {
+          warnAll.push(heldByReadbackLine(cs, f, held.reason));
+          return;
+        }
         warnAll.push(
           '⏱ ' +
             f.node +
@@ -325,14 +399,23 @@
             (f.offsetSec > 0 ? 'BEHIND' : 'AHEAD OF') +
             ' ' +
             f.againstNodes.join(' + ') +
-            (!held
+            (!held || partly
               ? '. Events were realigned by that amount before fusing'
               : held.reason === 'pooled-fit-refused'
                 ? '. This finding was NOT applied: the pooled fit chose ' + held.refusedNode + ' instead, a rate check refused that shift, and neither clock was moved'
                 : '. This finding was NOT applied, because the pooled fit moved ' + held.movedNode) +
             ' (evidence: ' +
             f.peakOverFloor +
-            '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.'
+            '× over chance). Fix the device clock — this correction is fitted from the data, not authoritative.' +
+            (own
+              ? ' ' +
+                own +
+                ' other record' +
+                (own === 1 ? '' : 's') +
+                ' of ' +
+                f.node +
+                (own === 1 ? ' has its own readback, so this finding did not move it.' : ' have their own readback, so this finding did not move them.')
+              : '')
         );
         /* WHICH SENSOR FOUND IT, AND WHAT EACH ONE SAID.
            The coarse finding above is scanned on a 30 s grid, so it cannot honestly be quoted finer
