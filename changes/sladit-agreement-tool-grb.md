@@ -1,0 +1,17 @@
+---
+bump: patch
+type: added
+nodes: [suite]
+brief: none
+---
+
+**A new tool compares each GlucoDex card with the R package iglu on one open CGM set.**
+
+- `tools/sladit-agreement.mjs` is the tool of the study "Sladit". A record is one calendar day of one person.
+- Each exact card gets its own status. The margin of each card, the floor of 202 readings and the minimum
+  of 100 checked days are constants of the tool. No flag changes them.
+- iglu runs as a separate R program. No line of iglu is in the repository.
+- The selftest uses made-up records only. It has a known-answer test for a cadence of 15 min, for a file
+  in mmol/L and for the "Low" and "High" cells, because no real file of the study tests them.
+- The tool refuses an output folder inside the repository, a source file that differs from the SHA-256
+  list of the publisher, and a file with no unit in its header.
