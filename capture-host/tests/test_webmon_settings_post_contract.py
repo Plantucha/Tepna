@@ -96,6 +96,32 @@ def test_posting_a_setting_at_its_current_value_changes_nothing(tmp_path):
     assert not os.path.exists(cfg_path)
 
 
+# ── a part of the body that is not an object ────────────────────────────────────────────────────────
+@pytest.mark.parametrize("bad", [["x"], [], "x", 0, False])
+@pytest.mark.parametrize("part", ["settings", "streams", "rates", "sdk_mode", "muse_preset"])
+def test_a_part_that_is_not_an_object_is_refused_before_the_first_change(tmp_path, part, bad):
+    """`.items()` raised on a list, and the caller read 500 for its own mistake. A good part beside the
+    bad one changes nothing: the whole request is refused."""
+    good = {} if part == "settings" else {"settings": {"watchdog.interval_sec": 91}}
+    status, body, cfg, cfg_path = _post_settings(tmp_path, {**good, part: bad})
+    assert status == 400 and body["error"] == f"{part} must be an object"
+    assert (cfg.get("watchdog") or {}).get("interval_sec") != 91
+    assert not os.path.exists(cfg_path)
+
+
+def test_a_part_that_is_null_is_the_same_as_an_absent_one(tmp_path):
+    parts = dict.fromkeys(("settings", "streams", "rates", "sdk_mode", "muse_preset"))
+    status, body, *_ = _post_settings(tmp_path, parts)
+    assert status == 200 and body["changed"] == []
+
+
+@pytest.mark.parametrize("bad", [["acc"], None, 26])
+def test_the_rates_of_one_device_must_be_an_object_too(tmp_path, bad):
+    status, body, _cfg, cfg_path = _post_settings(tmp_path, {"rates": {ADDR: bad}})
+    assert status == 400 and body["error"] == "the rates of a device must be an object"
+    assert not os.path.exists(cfg_path)
+
+
 # ── the rate floor, independent of any device menu ──────────────────────────────────────────────────
 @pytest.mark.parametrize("hz", [1, 10_000])
 def test_the_plausible_rate_range_includes_both_of_its_ends(tmp_path, hz):

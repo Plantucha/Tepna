@@ -54,9 +54,8 @@ def _dev(**kw):
         # `sense` ALONE — the other arm of the same OR, which "Verity Sense" alone cannot distinguish
         ("", "Sense armband", "Verity"),
         ("Verity Sense", "Polar Verity Sense", "Verity"),
-        # anything else is the ring
         ("O2Ring-S", "Ring", "O2Ring"),
-        ("", "", "O2Ring"),
+        ("", "o2ring 1234", "O2Ring"),
     ],
 )
 def test_the_device_model_selects_its_measured_cost_table(tmp_path, model, name, expect):
@@ -67,6 +66,19 @@ def test_the_device_model_selects_its_measured_cost_table(tmp_path, model, name,
     got = body["devices"][0]["bps"]
     expected = {k: v[0] for k, v in body["bps_by_model"][expect].items()}
     assert got == expected, f"model={model!r} name={name!r} must cost like a {expect}"
+
+
+def test_a_ring_that_only_its_vendor_names_keeps_the_ring_table(tmp_path):
+    """The ring advertises as `S8-AW …`, so a remembered one can hold its make in `vendor` alone."""
+    body = _settings(tmp_path, [_dev(vendor="Wellue", model="", name="S8-AW 1234")])
+    assert body["devices"][0]["bps_ref"] == body["bps_by_model"]["O2Ring"]
+
+
+@pytest.mark.parametrize("model,name,vendor", [("S", "Muse S", "Muse"), ("", "", "Polar"), ("S-Athena", "EEG", "Muse")])
+def test_a_model_that_nobody_measured_has_no_storage_cost(tmp_path, model, name, vendor):
+    """Each other device was called an O2Ring, so a Muse showed the storage cost of a ring."""
+    d = _settings(tmp_path, [_dev(model=model, name=name, vendor=vendor)])["devices"][0]
+    assert d["bps"] == {} and d["bps_ref"] == {}
 
 
 def test_the_cost_table_is_published_verbatim_with_its_reference_rates(tmp_path):

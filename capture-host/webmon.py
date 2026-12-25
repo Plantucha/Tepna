@@ -1437,16 +1437,19 @@ def make_app(
             return await polar_pause(address, _wrapped)
         return await _wrapped()
 
-    def _model_of(dev: dict) -> str:
-        blob = f"{dev.get('model', '')} {dev.get('name', '')}".lower()
-        return "H10" if "h10" in blob else ("Verity" if ("verity" in blob or "sense" in blob) else "O2Ring")
+    def _bps_table(dev: dict) -> dict:
+        """The measured byte rates of this model. EMPTY for a model that nobody measured: the old default
+        gave a Muse the storage cost of an O2Ring. The vendor counts too, because a ring that advertises
+        as `S8-AW …` names itself in no other field."""
+        model = _nightqc._recognised_model({**dev, "model": f"{dev.get('model', '')} {dev.get('vendor', '')}"})
+        return _BPS_BY_MODEL.get(model, {})
 
     def _bps_for(dev: dict) -> dict:
-        return {k: v[0] for k, v in _BPS_BY_MODEL[_model_of(dev)].items()}
+        return {k: v[0] for k, v in _bps_table(dev).items()}
 
     def _bps_ref(dev: dict) -> dict:
         """{stream: [bytes_per_sec, at_rate]} so the UI can scale cost by the selected rate."""
-        return {k: list(v) for k, v in _BPS_BY_MODEL[_model_of(dev)].items()}
+        return {k: list(v) for k, v in _bps_table(dev).items()}
 
     def _schedule(delay, verb, minutes):
         """Fire the helper AFTER the response has flushed.
@@ -1658,6 +1661,11 @@ def make_app(
             return _bad_body_response()
         changed, restart_needed, warnings = [], False, []
         try:
+            # EACH PART, BEFORE THE FIRST CHANGE. A list in the place of an object raised at `.items()`, and
+            # the caller read 500 for its own mistake.
+            for part in ("settings", "streams", "rates", "sdk_mode", "muse_preset"):
+                if body.get(part) is not None and not isinstance(body[part], dict):
+                    raise settings_schema.SettingsError(f"{part} must be an object")
             for key, val in (body.get("settings") or {}).items():
                 v = settings_schema.coerce(key, val)
                 if settings_schema.get_nested(cfg, key) != v:
@@ -1704,6 +1712,8 @@ def make_app(
                 dev = next((d for d in cfg.get("devices", []) if d.get("address") == addr), None)
                 if not dev:
                     raise settings_schema.SettingsError(f"unknown device {addr}")
+                if not isinstance(rates, dict):
+                    raise settings_schema.SettingsError("the rates of a device must be an object")
                 opts = status.get("devices", {}).get(dev.get("name"), {}).get("pmd_options") or {}
                 if opts:
                     dev["pmd_options_seen"] = {k: list(v) for k, v in opts.items()}

@@ -336,6 +336,8 @@ def test_an_ntfy_topic_is_published_at_the_root_so_the_body_is_not_shown_as_json
     p = {"title": "T", "message": "M"}
     assert alerts.ntfy_publish("https://ntfy.example/t", p) == ("https://ntfy.example/", {**p, "topic": "t"})
     assert alerts.ntfy_publish("https://h:8080/t/?auth=x", p) == ("https://h:8080/?auth=x", {**p, "topic": "t"})
+    # The field holds the topic, not its percent codes.
+    assert alerts.ntfy_publish("https://h/my%20topic", p) == ("https://h/", {**p, "topic": "my topic"})
     # Anything that is not one path segment is not an ntfy topic, so it posts unchanged.
     for url in ("https://hook", "https://hook/", "https://discord.example/api/webhooks/1/tok"):
         assert alerts.ntfy_publish(url, p) == (url, p), url

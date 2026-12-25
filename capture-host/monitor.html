@@ -4206,7 +4206,7 @@ function bpsFor(dev,k){
   return (r && at) ? base*(r/at) : base;
 }
 function updateSetTotal(){
-  let bps=0;
+  let bps=0, unknown=0;
   /* DOCUMENT-WIDE for the same reason the save collectors are (see `saveSettings`): the per-device
      controls render into `#remembered`, and `#setStreams` holds only a hint paragraph. Scoped here, this
      matched nothing and the total read a confident `~0 MB per 9 h night` — not a no-op, a WRONG number. */
@@ -4216,9 +4216,11 @@ function updateSetTotal(){
     const b = bpsFor(dev, el.dataset.stream);
     const cell = document.querySelector(`[data-mb="${el.dataset.addr}|${el.dataset.stream}"]`);
     if(cell) cell.textContent = b ? `~${mbNight(b)} MB/night` : '';
-    if(el.checked) bps += b;
+    if(el.checked){ bps += b; if(!b) unknown++; }
   });
-  $('#setTotal').textContent = `selected: ~${mbNight(bps)} MB per 9 h night (${(bps/1024).toFixed(1)} kB/s)`;
+  /* A stream with no measured cost is NAMED. A plain total would count it as 0 bytes. */
+  const more = unknown ? ` + ${unknown} stream${unknown>1?'s':''} with no measured cost` : '';
+  $('#setTotal').textContent = `selected: ~${mbNight(bps)} MB per 9 h night (${(bps/1024).toFixed(1)} kB/s)${more}`;
 }
 // Ring settings post IMMEDIATELY on change (not via the Save button): a device-state write with its own
 // read-back verdict is a different transaction from the config.yaml save, and folding it in would make

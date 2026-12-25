@@ -19,7 +19,7 @@ import math as _math
 from collections.abc import Iterable
 import time as _time
 import unicodedata as _unicodedata
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 _log = logging.getLogger("tepna-capture")
 
@@ -165,6 +165,7 @@ def ntfy_publish(url: str, payload: dict) -> tuple[str, dict]:
     every email copy showed the raw `{"title": …, "message": …}` (measured 2026-11-01: 29 of 31 vigil
     alerts arrived with no title). An ntfy topic URL is exactly one path segment (`/<topic>`), so that
     shape is published to the root with `topic` added and the query kept (ntfy's `?auth=` rides there).
+    The field holds the topic itself, so the percent codes of the path are decoded.
 
     Every other shape posts unchanged: a Discord, Slack or Home Assistant webhook has a deeper path (the
     path is where those services put the token), and a bare host has no topic to name."""
@@ -172,7 +173,7 @@ def ntfy_publish(url: str, payload: dict) -> tuple[str, dict]:
     seg = p.path.strip("/")
     if not seg or "/" in seg:
         return url, payload
-    return urlunsplit((p.scheme, p.netloc, "/", p.query, "")), {**payload, "topic": seg}
+    return urlunsplit((p.scheme, p.netloc, "/", p.query, "")), {**payload, "topic": unquote(seg)}
 
 
 def webhook_hint(url: str | None) -> str:
