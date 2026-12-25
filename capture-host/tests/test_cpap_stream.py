@@ -3829,6 +3829,7 @@ def test_a_start_DURING_A_STOP_is_refused_and_the_controller_is_busy(caplog):
             return w, r, slow_close
 
         c = CS.LiveStreamController(_ControllerBus(), connect, _creds, _idle_devices, pump=_idle_pump)
+        assert c._stopping is False, "a new controller has no stop in progress"
         await c.op("start")
         stop = asyncio.create_task(c.op("stop"))
         await asyncio.sleep(0.03)
@@ -3837,7 +3838,7 @@ def test_a_start_DURING_A_STOP_is_refused_and_the_controller_is_busy(caplog):
         assert r == {"ok": False, "error": "a stop is in progress — try again in a few seconds"}
         gate.set()
         assert (await stop)["ok"] is True
-        assert c._busy() is False
+        assert c._busy() is False and c._stopping is False
         assert (await c.op("start"))["streaming"] is True, "the next start runs"
         await c.op("stop")
 
