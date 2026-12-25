@@ -26,7 +26,7 @@
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "9b2280a2b304",
       "oxydex-profile.js": "050d92340ebf",
-      "oxydex-dsp.js": "6ed8636830e1"
+      "oxydex-dsp.js": "b2a7a5f4f940"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1095,11 +1095,18 @@
       "old": "f7d3ee0c4b77",
       "new": "050d92340ebf",
       "reason": "The elevation adjustment of the SpO2 norm has a floor of 0, so an elevation below sea level no longer raises the thresholds. Re-cut at paper scale after the rebase onto 484179253: 233 treatment and 239 flat, unchanged."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "oxydex-dsp.js",
+      "old": "6ed8636830e1",
+      "new": "b2a7a5f4f940",
+      "reason": "The desaturation self-gate applies the fall-rate test on a night with no pulse, and the fall rate is null when no sample pair is measured. The paper-scale rerun of 2026-12-25 on the synthetic cohort holds 233 / 239."
     }
   ],
-  "measuredAt": "2026-12-25T03:04:10.241Z",
+  "measuredAt": "2026-12-25T05:12:36.811Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "d7d66a0ba"
+    "commit": "91a2e8a22"
   }
 }
