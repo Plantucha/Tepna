@@ -139,7 +139,10 @@ function upElevState() {
 }
 function upSpo2Adj() {
   if (upElevState() === 'unmeasured') return 0; // not measured ⇒ nothing to adjust by
-  return Math.min(7, Math.round((UP.elevation / 1000) * 1.8));
+  /* Tern #23910 (Lark #23865) — the norm falls with altitude and never rises below sea level. An
+     elevation of −400 m rounded to −1 and moved every SpO₂ threshold UP by 1 %, a correction the
+     altitude rule does not make. The floor is 0, the sea-level answer. */
+  return Math.max(0, Math.min(7, Math.round((UP.elevation / 1000) * 1.8)));
 }
 
 // Human-readable disclosure of the SpO₂ altitude adjustment, rendered next to the
