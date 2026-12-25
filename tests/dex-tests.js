@@ -29703,9 +29703,10 @@
         T.skip('OxyDex._bare.detectDesatEvents reachable', 'not wired in this lane');
         return;
       }
-      // 10 healthy, 10 desat, 5 MISSING, 10 desat, 10 healthy
+      // 60 healthy, 10 desat, 5 MISSING, 10 desat, 10 healthy
       var spo2 = [];
-      for (var i = 0; i < 10; i++) spo2.push(97);
+      /* U3 (Tern #24493 §3): a gap in the first window needs 60 measured samples before it, or the index has no ceiling. The lead is 60 so this leg tests the gap, not the night start. */
+      for (var i = 0; i < 60; i++) spo2.push(97);
       for (var j = 0; j < 10; j++) spo2.push(90);
       for (var k = 0; k < 5; k++) spo2.push(null);
       for (var m = 0; m < 10; m++) spo2.push(90);
@@ -29749,7 +29750,8 @@
         return;
       }
       var spo2 = [];
-      for (var i = 0; i < 10; i++) spo2.push(97);
+      /* U3 (Tern #24493 §3): a gap in the first window needs 60 measured samples before it, or the index has no ceiling. The lead is 60 so this leg tests the gap, not the night start. */
+      for (var i = 0; i < 60; i++) spo2.push(97);
       for (var j = 0; j < 8; j++) spo2.push(90);
       for (var k = 0; k < 5; k++) spo2.push(null);
       for (var m = 0; m < 8; m++) spo2.push(90);
@@ -30471,14 +30473,15 @@
         return a;
       }
 
+      /* U3 (Tern #24493 §3): a gap in the first window needs 60 measured samples before it, or the index has no ceiling. The lead is 60 so this leg tests the gap, not the night start. */
       // Complete observation: no gaps → hasGap false, missingSec 0
-      var ev1 = run(seq([97, 10], [90, 12], [97, 10]));
+      var ev1 = run(seq([97, 60], [90, 12], [97, 10]));
       T.eq('complete: one event', ev1.length, 1);
       T.eq('complete: hasGap false', ev1.length ? ev1[0].hasGap : null, false);
       T.eq('complete: missingSec 0', ev1.length ? ev1[0].missingSec : null, 0);
 
       // Internal gap: retained with explicit indicator
-      var ev2 = run(seq([97, 10], [90, 6], [null, 4], [90, 6], [97, 10]));
+      var ev2 = run(seq([97, 60], [90, 6], [null, 4], [90, 6], [97, 10]));
       T.eq('internal gap: one event (retained)', ev2.length, 1);
       T.eq('internal gap: hasGap true', ev2.length ? ev2[0].hasGap : null, true);
       T.eq('internal gap: durationSec excludes gap', ev2.length ? ev2[0].durationSec : null, 12);
@@ -30489,29 +30492,29 @@
       T.eq('leading gap: hasGap false (gap outside event)', ev3.length ? ev3[0].hasGap : null, false);
 
       // Trailing gap: nulls after event end do not create hasGap
-      var ev4 = run(seq([97, 10], [90, 12], [97, 10], [null, 5]));
+      var ev4 = run(seq([97, 60], [90, 12], [97, 10], [null, 5]));
       T.eq('trailing gap: one event', ev4.length, 1);
       T.eq('trailing gap: hasGap false (gap outside event)', ev4.length ? ev4[0].hasGap : null, false);
 
       // Threshold: 12s span, 5 missing → 7s measured < 10s minSec → rejected
-      var ev5 = run(seq([97, 10], [90, 4], [null, 5], [90, 3], [97, 10]), 10);
+      var ev5 = run(seq([97, 60], [90, 4], [null, 5], [90, 3], [97, 10]), 10);
       T.eq('threshold gap: event rejected (7s measured < 10s minSec)', ev5.length, 0);
 
       // Threshold: 12s span, 2 missing → 10s measured ≥ 10s minSec → accepted with gap
-      var ev6 = run(seq([97, 10], [90, 5], [null, 2], [90, 5], [97, 10]), 10);
+      var ev6 = run(seq([97, 60], [90, 5], [null, 2], [90, 5], [97, 10]), 10);
       T.eq('threshold gap: event accepted (10s measured ≥ 10s minSec)', ev6.length, 1);
       T.eq('threshold gap: hasGap true', ev6.length ? ev6[0].hasGap : null, true);
 
       // Boundary: gap at event start (first 3 samples missing, then 9 measured)
       // The event starts at the first MEASURED sample; leading nulls are outside.
-      var ev7 = run(seq([97, 10], [null, 3], [90, 9], [97, 10]));
+      var ev7 = run(seq([97, 60], [null, 3], [90, 9], [97, 10]));
       T.eq('boundary gap (start): one event', ev7.length, 1);
       T.eq('boundary gap (start): hasGap false (gap before evStart)', ev7.length ? ev7[0].hasGap : null, false);
       T.eq('boundary gap (start): durationSec is 9 measured', ev7.length ? ev7[0].durationSec : null, 9);
 
       // Boundary: gap at event end (9 measured, then 3 missing before recovery)
       // The trailing nulls ARE inside the event (event hasn't closed yet).
-      var ev8 = run(seq([97, 10], [90, 9], [null, 3], [97, 10]));
+      var ev8 = run(seq([97, 60], [90, 9], [null, 3], [97, 10]));
       T.eq('boundary gap (end): one event', ev8.length, 1);
       T.eq('boundary gap (end): hasGap true', ev8.length ? ev8[0].hasGap : null, true);
     });
@@ -136941,15 +136944,17 @@
       if (ex.odi41ratio != null && n.odi1 && n.odi1.odi1Total) {
         T.eq('§5 · odi41ratio is count4/count1 (same clock cancels), not a cross-basis mix', ex.odi41ratio, +(o.count / n.odi1.odi1Total).toFixed(3));
       }
-      /* B3 (Tern batch 56) — ODI-1 divides by the MEASURED samples like ODI-3 and ODI-4. 120 rows, 60
-         of them absent, with one 3 % dip in the measured half. */
+      /* B3 (Tern batch 56) — ODI-1 divides by the MEASURED samples like ODI-3 and ODI-4. 180 rows: a lead of 60 measured
+         rows (U3, Tern #24493 §3: the ceiling needs 60 measured samples before a gap in the first window),
+         then 120 rows with 60 of them absent and one 3 % dip in the measured half. 120 rows are measured. */
       var b3rows = [];
+      for (var bl0 = 0; bl0 < 60; bl0++) b3rows.push({ spo2: 96 });
       for (var bi = 0; bi < 120; bi++) b3rows.push({ spo2: bi % 2 ? null : bi >= 40 && bi < 48 ? 92 : 96 });
       var b3 = (OD._bare || OD).computeODI1(b3rows, null);
       T.ok('B3 · the 60 absent rows still leave a computable ODI-1', !!b3 && b3.odi1Total >= 1, JSON.stringify(b3));
       if (b3) {
-        T.eq('B3 · ODI-1/hr divides by the 60 measured samples, not the 120 rows', b3.odi1Rate, +(b3.odi1Total / (60 / 3600)).toFixed(1));
-        T.ok('B3 control · the row basis would read half that rate', +(b3.odi1Total / (120 / 3600)).toFixed(1) !== b3.odi1Rate, 'bases agree');
+        T.eq('B3 · ODI-1/hr divides by the 120 measured samples, not the 180 rows', b3.odi1Rate, +(b3.odi1Total / (120 / 3600)).toFixed(1));
+        T.ok('B3 control · the row basis would read two thirds of that rate', +(b3.odi1Total / (180 / 3600)).toFixed(1) !== b3.odi1Rate, 'bases agree');
       }
       /* DEEP-AUDIT-II §2.1 — SBII AND desSev MUST SCORE THE ARTIFACT-GATED DESAT SET.
          `computeSBII` and `computeDesSev` each used to re-run `detectDesatEvents` themselves and never

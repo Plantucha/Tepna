@@ -24,7 +24,7 @@
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "2f0de1c7c5c7",
       "dex-escape.js": "f0d38619047a",
-      "oxydex-util.js": "9b2280a2b304",
+      "oxydex-util.js": "782b91ba8620",
       "oxydex-profile.js": "f7d3ee0c4b77",
       "oxydex-dsp.js": "d7940b5b073f"
     },
@@ -1081,11 +1081,18 @@
       "old": "460fea8fce6e",
       "new": "d67ac367532a",
       "reason": "The parser reads a synthetic mark from a source line above the rows, and the result and the export carry the mark only when it is present. No beat or metric step changed. The paper-scale rerun of 2026-12-24, on the tree with this file, holds 233 / 239."
+    },
+    {
+      "date": "2026-12-25",
+      "file": "oxydex-util.js",
+      "old": "9b2280a2b304",
+      "new": "782b91ba8620",
+      "reason": "Tern #24493 §3 U1-U3: a gap in the first ceiling window sets no ceiling below 60 measured samples, the full-window gap rule reads i >= WIN, and smoothVals keeps an absent index null. Re-cut at paper scale: 233 tx / 239 flat, unchanged."
     }
   ],
-  "measuredAt": "2026-12-24T15:37:45.656Z",
+  "measuredAt": "2026-12-25T01:36:29.158Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "1d7aafdc1"
+    "commit": "e24096363"
   }
 }
