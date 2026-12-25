@@ -57,6 +57,7 @@ DST="${TEPNA_ETC_SYSTEMD:-/etc/systemd/system}"
 WAIT="${TEPNA_SEAL_WAIT:-60}"
 GUARD_MIN=15
 UNIT=tepna-capture.service
+WORD='seal: (ARMED|REFUSED|OFF)'      # the three answers of seal_poller to one start
 
 SEAMED=0
 [ -n "${TEPNA_ETC_SYSTEMD:-}${TEPNA_SEAL_ROOT:-}${TEPNA_SEAL_CONFIG:-}${TEPNA_SEAL_CAPTURES:-}${TEPNA_SEAL_AUDIT_DIR:-}" ] && SEAMED=1
@@ -132,9 +133,24 @@ echo "  ✓ tepna-seal-audit.timer: $(systemctl is-enabled tepna-seal-audit.time
 
 say "5/6  ONE restart of $UNIT"
 if [ "$CHANGED" = 0 ] && [ "$FORCE_RESTART" = 0 ]; then
-  echo "  — the config was already on, so no restart. Pass --restart if the daemon has not read it yet."
-  echo "    Its last word on the seal: journalctl -u tepna-capture -o cat | grep 'seal: ' | tail -1"
-  exit 0
+  echo "  — the config was already on, so no restart."
+  # A CONFIG THAT IS ON IS NOT A DAEMON THAT IS ARMED. A first run whose restart failed leaves the config on,
+  # and the second run gave exit 0 here. So the answer comes from the RUNNING daemon: the log of this one
+  # start, its LAST word. A line of an earlier start says nothing about this one.
+  say "6/6  the last answer of the running daemon"
+  line=""
+  state="$(systemctl is-active "$UNIT" 2>/dev/null)"
+  run="$(systemctl show "$UNIT" -p InvocationID --value 2>/dev/null)"
+  if [ "$state" = active ] && [ -n "$run" ]; then
+    line=$(journalctl "_SYSTEMD_INVOCATION_ID=$run" -o cat --no-pager 2>/dev/null | grep -E "$WORD" | tail -1)
+  fi
+  case "$line" in
+    *"seal: ARMED"*) echo "  ✓ $line"; exit 0 ;;
+    *"seal: "*) echo "  ✗ $line"; echo "    Pass --restart if the config changed after this start."; exit 6 ;;
+    *)
+      echo "  ✗ UNCONFIRMED — $UNIT is '${state:-unknown}', and the log of its current start has no 'seal:' answer."
+      echo "    Pass --restart to restart it and read the answer."; exit 7 ;;
+  esac
 fi
 T0=$(date '+%Y-%m-%d %H:%M:%S')
 systemctl stop tepna-capture-deadman.timer 2>/dev/null || true
@@ -144,7 +160,7 @@ echo "  ✓ restarted at $T0 · $(systemctl is-active "$UNIT" 2>&1)"
 say "6/6  the daemon's own answer (up to ${WAIT} s)"
 line=""
 for _ in $(seq "$WAIT"); do
-  line=$(journalctl -u tepna-capture --since "$T0" -o cat --no-pager 2>/dev/null | grep -m1 -E 'seal: (ARMED|REFUSED|OFF)')
+  line=$(journalctl -u tepna-capture --since "$T0" -o cat --no-pager 2>/dev/null | grep -m1 -E "$WORD")
   [ -n "$line" ] && break
   sleep 1
 done

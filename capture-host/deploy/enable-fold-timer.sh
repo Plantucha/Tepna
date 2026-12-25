@@ -38,8 +38,9 @@
 # day's 10:00 has passed replays the missed firing IMMEDIATELY — a full-corpus fold in the evening,
 # running into the hours when the night's capture starts. The fence protects the recording, but the
 # brief asked for the daytime dead zone, so the default pre-dates the timer's own stamp file to now:
-# systemd then reads today as served and fires for the first time at tomorrow's 10:00. `--fold-now`
-# leaves the stamp alone and takes the catch-up deliberately.
+# systemd then reads today as served and fires for the first time at tomorrow's 10:00. A timer that was
+# disarmed has an old stamp, so it is written again. A timer that already runs keeps its own.
+# `--fold-now` leaves the stamp alone and takes the catch-up deliberately.
 #
 # Test seams (tests/test_fold_unit.py): TEPNA_ETC_SYSTEMD, TEPNA_FOLD_SYSTEMD_SRC, TEPNA_FOLD_STAMP,
 # TEPNA_FOLD_ROOT, TEPNA_FOLD_SRC, TEPNA_FOLD_NODE. Any one of them also stands in for root, so the
@@ -103,11 +104,13 @@ if [ "$NEED_RELOAD" = 1 ]; then systemctl daemon-reload && echo "  ✓ daemon-re
 say "3/5  the first-firing stamp"
 if [ "$FOLD_NOW" = 1 ]; then
   echo "  — skipped on --fold-now: the missed 10:00 replays as soon as the timer starts."
-elif [ -f "$STAMP" ]; then
-  echo "  ✓ $STAMP already exists (last trigger $(stat -c '%y' "$STAMP")) — left alone."
+elif systemctl is-active --quiet tepna-fold.timer; then
+  # A running timer starts nothing when it is enabled again, and its stamp is its record of the last fold.
+  echo "  ✓ the timer already runs — its stamp is left alone."
 else
   if ! mkdir -p "$(dirname "$STAMP")"; then echo "  ✗ could not create $(dirname "$STAMP")"; exit 4; fi
-  if ! : > "$STAMP"; then echo "  ✗ could not write $STAMP"; exit 4; fi
+  # `touch` also moves a stamp that exists: one from before the timer was disarmed would replay the fold now.
+  if ! touch "$STAMP"; then echo "  ✗ could not write $STAMP"; exit 4; fi
   chmod 0644 "$STAMP"
   if [ "$SEAMED" = 0 ]; then chown root:root "$STAMP"; fi
   echo "  ✓ wrote $STAMP — today reads as served, so the first fold is tomorrow at 10:00."
