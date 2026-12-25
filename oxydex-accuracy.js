@@ -329,6 +329,21 @@
         }
       }
     }
+    /* A refused event can carry the id of an event on the other side. That event then has its
+       counterpart, but no compare is possible, so it is not masked or invented. It goes to
+       uncomparedEvents with the reason counterpart-reversed (Tern #24903). */
+    var baseCounterpart = [];
+    var biasedCounterpart = [];
+    for (i = 0; i < baseEvents.length; i++) {
+      for (j = 0; j < biasedEvents.length; j++) {
+        var revA = reversedSpan(baseEvents[i]);
+        var revB = reversedSpan(biasedEvents[j]);
+        if (revA === revB || !hasId(baseEvents[i]) || !hasId(biasedEvents[j])) continue;
+        if (String(baseEvents[i].id) !== String(biasedEvents[j].id)) continue;
+        if (revA) biasedCounterpart[j] = true;
+        else baseCounterpart[i] = true;
+      }
+    }
     var matchedBase = [];
     for (i = 0; i < baseEvents.length; i++) matchedBiased[i] = baseHits[i] > 0;
     for (j = 0; j < biasedEvents.length; j++) matchedBase[j] = biasedHits[j] > 0;
@@ -341,12 +356,14 @@
     for (i = 0; i < baseEvents.length; i++) {
       if (matchedBiased[i]) continue;
       if (reversedSpan(baseEvents[i])) report.uncomparedEvents.push({ id: eventId(baseEvents[i], i), side: 'base', reason: 'reversed-span' });
+      else if (baseCounterpart[i]) report.uncomparedEvents.push({ id: eventId(baseEvents[i], i), side: 'base', reason: 'counterpart-reversed' });
       else if (hasId(baseEvents[i]) || hasInterval(baseEvents[i])) report.maskedEvents.push(eventId(baseEvents[i], i));
       else report.uncomparedEvents.push({ id: eventId(baseEvents[i], i), side: 'base' });
     }
     for (j = 0; j < biasedEvents.length; j++) {
       if (matchedBase[j]) continue;
       if (reversedSpan(biasedEvents[j])) report.uncomparedEvents.push({ id: eventId(biasedEvents[j], j), side: 'biased', reason: 'reversed-span' });
+      else if (biasedCounterpart[j]) report.uncomparedEvents.push({ id: eventId(biasedEvents[j], j), side: 'biased', reason: 'counterpart-reversed' });
       else if (hasId(biasedEvents[j]) || hasInterval(biasedEvents[j])) report.phantomEvents.push(eventId(biasedEvents[j], j));
       else report.uncomparedEvents.push({ id: eventId(biasedEvents[j], j), side: 'biased' });
     }
