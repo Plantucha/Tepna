@@ -2405,7 +2405,7 @@
     /* GXC-1 F2 (Shrike 308) · THE DAY ROW CARRIES THE RECORD'S DAYS OF WEAR.
        `glucodex-cross.js` reads `gmiDays` off each day row to raise the short-record GMI label
        (`GMI (under 14 d)`). No day row carried the field, so the label read a bare `GMI` on a
-       6-hour record and `gmiShortRecords` counted 0. The wear length is a RECORD fact, so every
+       6-hour record and the count of short rows counted 0. The wear length is a RECORD fact, so every
        row of one wear states the same number, which is what the label asks about. The record-level
        field keeps its own site; this is the same quantity, written where the cross layer reads it.
        §∅ — `null` when the cadence was never measured, because `activeMin` is `null` then. */

@@ -457,13 +457,15 @@
      `perDay` writes `tbr` as the sum of the two below-range bands and `tar` as the sum of the two
      above-range bands, which is what the registry grades as `timeBelow` and `timeAbove`. The ids
      below are the registry's, so the badge and the parity gate read one vocabulary. */
+  /* C3 · a null row is a row with no value. `t0Of`, `weightOf` and the census guard it, and the six
+     readers below now do also, so one null row does not stop the block. */
   const METRICS = [
-    { id: 'mean', label: 'Mean glucose', unit: 'mg/dL', goodDirection: 'down', evidence: 'measured', get: (r) => _v(r.mean) },
-    { id: 'gmi', label: 'GMI', unit: '%', goodDirection: 'down', evidence: 'validated', get: (r) => _v(r.gmi) },
-    { id: 'cv', label: 'CV', unit: '%', goodDirection: 'down', evidence: 'validated', get: (r) => _v(r.cv) },
-    { id: 'tir', label: 'Time in Range', unit: '%', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r.tir) },
-    { id: 'timeBelow', label: 'Time Below', unit: '%', goodDirection: 'down', evidence: 'validated', get: (r) => _v(r.tbr) },
-    { id: 'timeAbove', label: 'Time Above', unit: '%', goodDirection: 'down', evidence: 'validated', get: (r) => _v(r.tar) }
+    { id: 'mean', label: 'Mean glucose', unit: 'mg/dL', goodDirection: 'down', evidence: 'measured', get: (r) => _v(r && r.mean) },
+    { id: 'gmi', label: 'GMI', unit: '%', goodDirection: 'down', evidence: 'validated', get: (r) => _v(r && r.gmi) },
+    { id: 'cv', label: 'CV', unit: '%', goodDirection: 'down', evidence: 'validated', get: (r) => _v(r && r.cv) },
+    { id: 'tir', label: 'Time in Range', unit: '%', goodDirection: 'up', evidence: 'validated', get: (r) => _v(r && r.tir) },
+    { id: 'timeBelow', label: 'Time Below', unit: '%', goodDirection: 'down', evidence: 'validated', get: (r) => _v(r && r.tbr) },
+    { id: 'timeAbove', label: 'Time Above', unit: '%', goodDirection: 'down', evidence: 'validated', get: (r) => _v(r && r.tar) }
   ];
   // id-keyed projection of METRICS — the shape `registry-defs-parity` reads (it iterates Object.keys
   // and falls back to REG[defId] when idForLabel misses). Same objects, no second source of truth.
@@ -483,12 +485,28 @@
      under 14 days. The value and its registry grade stay (`validated`): the tier is a node fact, so it never moves
      with the window. The label rides beside the number. */
   const GMI_FULL_DAYS = 14;
+  /* C1, C2, C4 (Tern #24627 on the read #24615).
+     C4 · `gmiDays` takes the order of the series: dated rows by their stamp, undated rows last in
+     the order of arrival. That is the sort of `CrossNightEnvelope.build` and of the legacy path. The
+     list kept the order of arrival, so index i of the list and index i of the series named two days.
+     C1 · the count is a count of DAY ROWS, and its name now says so. `perDay` writes the wear of the
+     record on each of its day rows, so one record of 6 days counted 6 under the name of records.
+     C2 · a row with no wear length is not a row of 14 days or more. Its count stands beside the short
+     count, so a 0 there reads as a 0 over the rows that state their wear. The label does not change. */
+  function _gmiSeriesOrder(list) {
+    const key = (r) => (r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null);
+    return (list || [])
+      .map((r, i) => ({ r, i, k: key(r) }))
+      .sort((a, b) => (a.k === null ? 1 : 0) - (b.k === null ? 1 : 0) || (a.k !== null && b.k !== null ? a.k - b.k : 0) || a.i - b.i)
+      .map((x) => x.r);
+  }
   function _withGmiDays(block, list) {
     if (!block || !block.metrics || !block.metrics.gmi) return block;
-    const days = (list || []).map((r) => _v(r && r.gmiDays));
+    const days = _gmiSeriesOrder(list).map((r) => _v(r && r.gmiDays));
     const short = days.filter((d) => d != null && d < GMI_FULL_DAYS).length;
     block.metrics.gmi.gmiDays = days;
-    block.metrics.gmi.gmiShortRecords = short;
+    block.metrics.gmi.gmiShortDays = short;
+    block.metrics.gmi.gmiUnknownDays = days.filter((d) => d == null).length;
     block.metrics.gmi.gmiLabel = short > 0 ? 'GMI (under 14 d)' : 'GMI';
     return block;
   }

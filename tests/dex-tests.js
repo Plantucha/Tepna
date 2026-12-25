@@ -84157,7 +84157,7 @@
       T.ok('F2 · and that is under the 14-day consensus floor', six.daily[0].gmiDays < 14, String(six.daily[0].gmiDays));
       var sixB = X.crossNightBlock(six.daily);
       T.eq('F2 · the short-record GMI label now fires on the shipped road', sixB.metrics.gmi.gmiLabel, 'GMI (under 14 d)');
-      T.eq('F2 · and the short record is counted', sixB.metrics.gmi.gmiShortRecords, 1);
+      T.eq('F2 · and the short record is counted', sixB.metrics.gmi.gmiShortDays, 1);
       T.eq('F2 · and the days ride beside the number, never as a null', JSON.stringify(sixB.metrics.gmi.gmiDays), JSON.stringify([six.gmiDays]));
       /* CONTROL · a record whose cadence nobody measured writes a null, and the label does not
            read a null as a short record. */
@@ -84317,7 +84317,7 @@
       }
       var blk = X.crossNightBlock([item(6.0, 3, 1e12), item(6.2, 5, 2e12), item(6.1, 9, 3e12)]);
       var g = blk.metrics.gmi;
-      T.eq('the short records are counted', g.gmiShortRecords, 3);
+      T.eq('the short records are counted', g.gmiShortDays, 3);
       T.eq('the days of wear travel beside the trend', JSON.stringify(g.gmiDays), '[3,5,9]');
       T.eq('the short-record label prints under 14 days', g.gmiLabel, 'GMI (under 14 d)');
       T.eq(
@@ -84328,7 +84328,7 @@
         'validated'
       );
       var long = X.crossNightBlock([item(6.0, 14, 1e12), item(6.2, 20, 2e12)]).metrics.gmi;
-      T.eq('CONTROL · 14 days and over reads the plain label', [long.gmiShortRecords, long.gmiLabel].join('|'), '0|GMI');
+      T.eq('CONTROL · 14 days and over reads the plain label', [long.gmiShortDays, long.gmiLabel].join('|'), '0|GMI');
       var absent = X.crossNightBlock([item(6.0, null, 1e12), item(6.2, null, 2e12)]).metrics.gmi;
       T.eq('an absent day count is null, not 0, and no short label', JSON.stringify([absent.gmiDays, absent.gmiLabel]), '[[null,null],"GMI"]');
     });
@@ -195789,6 +195789,62 @@
       T.ok('A2 · it names the full CGM record as the glucose side', oneMin.indexOf('full CGM record') >= 0 && oneMin.indexOf('same night') === -1, oneMin);
       var whole = GU.alignedText(8 * 3600000, 8 * 3600000);
       T.ok('A2 · a full overlap says that the whole ECG is covered', whole.indexOf('covers the whole ECG recording (480 min)') >= 0 && whole.indexOf('full CGM record') >= 0, whole);
+    });
+
+    /* Tern #24627 on the read #24615 of glucodex-cross.js. The count of short GMI rows had the name
+       of a count of records, a row of unknown wear had no count, the list of wear lengths kept the
+       order of arrival beside a series in date order, and a null row stopped the block. */
+    group('GlucoDex cross — the GMI wear list follows the series, and its counts say what they count', 'glucodex-cross · crossnight · ∅', function (T) {
+      var GC = env.GluCross;
+      if (!(GC && typeof GC.crossNightBlock === 'function')) {
+        T.skip('env.GluCross.crossNightBlock', 'GluCross not wired in this runner');
+        return;
+      }
+      var D = 86400000,
+        T0 = Date.UTC(2026, 0, 1);
+      var day = function (i, o) {
+        var r = { startMs: T0 + i * D, mean: 100 + i, gmi: 5.7, cv: 20, tir: 80, tbr: 1, tar: 19, coveragePct: 95, gmiDays: 20 };
+        for (var k in o || {}) r[k] = o[k];
+        return r;
+      };
+      /* C4 · day 0 is the short record, and it arrives second. */
+      var g = GC.crossNightBlock([day(3), day(0, { gmiDays: 2 }), day(1), day(2)]).metrics.gmi;
+      T.eq('C4 · the wear list has the order of the dates', JSON.stringify(g.gmiDays), '[2,20,20,20]');
+      var u = GC.crossNightBlock([day(1), day(0, { startMs: null, gmiDays: 3 }), day(0, { gmiDays: 5 }), day(2)]).metrics.gmi;
+      T.eq('C4 · an undated row goes last, as in the series', JSON.stringify(u.gmiDays), '[5,20,20,3]');
+      /* C1 · one record of 6 days: six day rows, each with the wear of the record. */
+      var six = GC.crossNightBlock(
+        [0, 1, 2, 3, 4, 5].map(function (i) {
+          return day(i, { gmiDays: 6 });
+        })
+      ).metrics.gmi;
+      T.eq('C1 · six day rows of one short record count as 6 days', six.gmiShortDays, 6);
+      T.ok('C1 · no key calls that count a count of records', !('gmiShortRecords' in six), Object.keys(six).join(','));
+      /* C2 · unknown wear has its own count beside the short count. */
+      var unk = GC.crossNightBlock([day(0, { gmiDays: null }), day(1, { gmiDays: null }), day(2), day(3, { gmiDays: 2 })]).metrics.gmi;
+      T.eq('C2 · two rows of unknown wear are counted', unk.gmiUnknownDays, 2);
+      T.eq('C2 · and they are not in the short count', unk.gmiShortDays, 1);
+      T.eq('C2 · CONTROL · a list with every wear known counts 0 unknown', six.gmiUnknownDays, 0);
+      var allUnk = GC.crossNightBlock(
+        [0, 1, 2, 3].map(function (i) {
+          return day(i, { gmiDays: null });
+        })
+      ).metrics.gmi;
+      T.eq('C2 · four unknown rows: 0 short, 4 unknown, plain label', [allUnk.gmiShortDays, allUnk.gmiUnknownDays, allUnk.gmiLabel].join('|'), '0|4|GMI');
+      /* C3 · a null row is a row with no value. */
+      var withNull = null,
+        threw = null;
+      try {
+        withNull = GC.crossNightBlock([day(0), null, day(2), day(3)]);
+      } catch (e) {
+        threw = e && e.message;
+      }
+      T.ok('C3 · a null row does not stop the block', threw === null && !!withNull, String(threw));
+      if (withNull) {
+        T.eq('C3 · the three rows with a value are in the mean', withNull.metrics.mean.n, 3);
+        T.eq('C3 · the null row is in the census of dropped items', withNull.metrics.mean.droppedItems.n, 1);
+        T.eq('C3 · and its wear is unknown', withNull.metrics.gmi.gmiUnknownDays, 1);
+      }
     });
 
     group('OxyDex and PulseDex render BX-1 — each surfaced number carries its disc, and T90 names its measured span', 'oxydex-render · pulsedex-render · badges', function (T) {
