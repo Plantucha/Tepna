@@ -1874,6 +1874,30 @@
         (/.{20}(IR-risk|ir-band|rg-track|insulin-resistance).{20}/.exec(cardHtml) || [''])[0]
       );
 
+      /* F2 (board #25187) · a T-wave alternans over 47 µV draws its value, with no colour and no word. */
+      var twaHtml = function (uv) {
+        var fx = fusionFixture();
+        fx.cv = 40;
+        fx.mage = 80;
+        fx.dawn = riseDawn;
+        var ej = ecgJson(CGM0, { durSec: 3600 });
+        ej.morphology.twa = uv;
+        fx.fusion = cap.computeFusion(fx, ej);
+        cap.renderFusion(fx);
+        var all = Object.keys(els)
+          .map(function (k) {
+            return els[k].innerHTML;
+          })
+          .join(' ');
+        var m = /<div class="gang-pill"[^>]*><b>TWA [^<]*<\/b>[^<]*<\/div>/.exec(all);
+        return { pill: m ? m[0] : 'no TWA pill rendered', flag: fx.fusion.morph && fx.fusion.morph.twa ? fx.fusion.morph.twa.abnormal : 'no twa' };
+      };
+      var twaHigh = twaHtml(80),
+        twaLow = twaHtml(10);
+      T.eq('F2 · a TWA of 80 µV draws its value with no colour and no word', twaHigh.pill, '<div class="gang-pill"><b>TWA 80 µV</b></div>');
+      T.eq('F2 · a TWA of 10 µV draws the same plain pill', twaLow.pill, '<div class="gang-pill"><b>TWA 10 µV</b></div>');
+      T.eq('F2 CONTROL · the export flag stays for its readers', [twaHigh.flag, twaLow.flag], [true, false]);
+
       /* 10b · F1 · THE PAIR THE BAND PASSED. The ECG begins twelve hours after the CGM window ends. */
       var farJson = ecgJson(Date.UTC(2026, 5, 10, 20, 0, 0), { durSec: 3600 });
       var farStart = farJson.recording.startEpochMs;
