@@ -68,7 +68,7 @@ COVERED = {
     "tepna-m10-tune.sh": "test_gps_stratum1_sh.py",
     "deploy/enable-restart-control.sh": "test_deploy_installers_run.py",
     "deploy/fix-web-origin.sh": "test_shell_surface.py",
-    "deploy/flash-nrf52840-hci.sh": "test_shell_surface.py",
+    "deploy/flash-nrf52840-hci.sh": "test_flash_nrf52840_sh.py",
     "unwedge.sh": "test_shell_surface.py",
     "tools/relevance.sh": "test_relevance_filter.py",
 }

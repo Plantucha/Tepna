@@ -1053,6 +1053,10 @@ def test_no_test_executes_a_deploy_script_that_mutates_host_state_unguarded():
         "enable-metrics.sh",
         "fix-web-origin.sh",
         "unwedge.sh",
+        # 2026-12-24: the dongle flasher. It writes a DEVICE, not /etc, so the danger is a real dongle on the
+        # machine of the test. `Bench` replaces west, nrfutil, lsusb and hciconfig, moves HOME (the script
+        # puts $HOME/.local/bin first in PATH) and moves the folder of the by-id names. No systemctl, no ip.
+        "flash-nrf52840-hci.sh",
     }, (
         f"a test now executes {sorted(executed)} — confirm it cannot mutate real host state "
         f"(systemctl / udevadm / mount / ip / install into /etc) before adding it here"

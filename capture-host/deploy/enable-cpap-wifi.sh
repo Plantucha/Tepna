@@ -70,6 +70,12 @@ if [ -n "$IFACE" ] && { [[ "$IFACE" == */* || "$IFACE" == .* ]] || [ ! -d "$SYSN
   echo "✗ refusing: this box has no interface '$IFACE'. It has: $(ls -m "$SYSNET")"
   exit 1
 fi
+# The same test as wifi_ifaces: a wired port has no `wireless` directory, and a network file for it would take
+# that port away from networkd.
+if [ -n "$IFACE" ] && [ ! -d "$SYSNET/$IFACE/wireless" ]; then
+  echo "✗ refusing: '$IFACE' is no Wi-Fi interface. Wireless interfaces: $(wifi_ifaces | tr '\n' ' ')"
+  exit 1
+fi
 if [ -z "$IFACE" ]; then
   for c in $(wifi_ifaces); do
     [ "$c" = "$UP" ] && continue          # never auto-pick the lifeline

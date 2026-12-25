@@ -136,3 +136,14 @@ def test_the_host_reloads_are_gated_on_the_real_paths():
         assert cmd in body, f"{cmd} disappeared — update this test with the reload that replaced it"
         before = body.split(cmd)[0]
         assert gate in before, f"{cmd} must be gated on {gate} so a redirected run cannot touch the host"
+
+
+def test_it_refuses_a_wired_port(tmp_path):
+    """The port exists and is not the uplink, so both checks before this one pass it."""
+    for i, args in enumerate((("--iface", "eno2"), ("--iface", "eno2", "--check"))):
+        d = tmp_path / str(i)
+        (d / "sys-net" / "eno2").mkdir(parents=True)
+        r, sd, nd = _run(d, *args)
+        assert r.returncode == 1, args
+        assert "'eno2' is no Wi-Fi interface. Wireless interfaces: wlan0 wlp1s0" in r.stdout, args
+        assert not list(nd.iterdir()) and not list(sd.iterdir()), args
