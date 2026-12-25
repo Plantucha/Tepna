@@ -1772,6 +1772,18 @@
    },
    "note": "emits one tepna.verdict/1 for gate `prist-spindle-count`: the count of lines L1 (F1), L2 (recall), L3 (precision) and L5 (median ratio detections / marks) of the stamped Prist text that do not pass. The shipped `EEGDSP.detectSpindles` at the stamped digest reads each excerpt of the DREAMS Sleep Spindles Database; the reference is expert 1 and the lower ends are a delete-one jackknife with a fixed t table, all fixed in `pre-statements/2026-12-23-prist-spindle-count.md`, stamped before any read. Population = excerpts checked of the excerpts found; a refusal of the tool is NOT_RUN, fewer than 6 excerpts or 200 marks is UNDERPOWERED. The tool prints counts and statistics only, opens no closed file and writes no file but the one unpack into a new directory outside each repository. scope: internal."
   },
+  "tools/spindle-round2-score.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/spindle-round2-score.mjs",
+     "--verdict-sample"
+    ]
+   },
+   "note": "emits one tepna.verdict/1 for gate `prist-2-spindle-events`: the count of lines L1 (F1), L2 (recall), L3 (precision) and L5 (median ratio detections / marks) of the Prist 2 text that do not pass. `EEGFEAT.detectSpindles` (A7) reads each night of prefSLEEP-8, and the reference is the marks of expert AT in ten N2 segments of a night. Population = nights with a score of nights in the set. A text with no stamp is NOT_RUN; a moved digest, a refused file or a red self-test is UNKNOWN with no score; under 6 nights or under 200 marks is UNDERPOWERED. The tool reads and checks all files before a detector runs. scope: internal."
+  },
   "tools/effort-event-window.mjs": {
    "bin": "decides",
    "status": "adopted",

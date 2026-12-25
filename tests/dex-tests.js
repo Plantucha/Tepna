@@ -194663,6 +194663,41 @@
       }
     );
 
+    /* Ibis · Prist 2 — the scoring tool of the second spindle study. Its --selftest writes a made-up set
+       of 8 nights to a temporary folder and reads it back through the EDF reader and both detectors. */
+    group(
+      'Ibis · Prist 2 spindle study — the scoring tool proves its input path, its plants and its refusals on made-up files',
+      'tools · verdict · spindle-round2-score · eegdex-stage-features · known-answer',
+      function (T) {
+        var probe = env.probeToolArgv;
+        if (!probe) {
+          T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+          return;
+        }
+        var NAMES = [
+          'path: 8 made-up nights through files pass all four lines, 240 marks',
+          'path: delta is EEG R and the other seven are EEG L',
+          'plant: the detections as marks PASS with recall 1 and precision 1',
+          'plant: the same marks moved by 3 s FAIL L1, L2 and L3, and not L5',
+          'plant: 160 marks are UNDERPOWERED and give no line',
+          'result text: a PASS carries the sentence about a detector that an expert saw, and a FAIL does not',
+          'absence: one absent sample takes its segment from both sides, with a count',
+          'index: samples 1 to 256 are the time from 0 s to 1 s',
+          'edges: a piece of 0.2 s leaves, pieces of 0.3 s and 0.5 s stay cut',
+          'refusal: the unit null',
+          'refusal: no signal with the exact label',
+          'absolute limit: a signal of one fifth loses its marks to that limit only',
+          'stamp: a text with no stamp gives NOT_RUN and no score',
+          'files: the unpack refuses with no stamp, before it reads the archive'
+        ];
+        var r = probe('tools/spindle-round2-score.mjs', ['--selftest'], { timeoutMs: 300000 });
+        T.eq('tools/spindle-round2-score.mjs --selftest exits 0', r.status, 0);
+        for (var i = 0; i < NAMES.length; i++) {
+          T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+        }
+      }
+    );
+
     /* Tern batch 71 · GR-1 — a hole in the record is drawn as a hole (A1, A2, A3, A8). The AGP breaks its
        paths at an absent column and states each column's n; the scope draws a bridged cell thin, dashed
        and faint; the minimap shades each GAP_LONG run; the overlay lifts its pen at a gap and counts the
