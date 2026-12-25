@@ -29202,6 +29202,86 @@
       });
     });
 
+    group('ECGDex coupling over a hole — a window that touches a drawn cell has no vote', 'ecgdex-dsp · cardiorespCoupling · _cpc · Tern #25222 points 1 and 2', function (T) {
+      var D = env.ECGDSP,
+        H = 3600;
+      /* `hours` of beats near 60/min, one breath of 4 s in the interval and in the R amplitude. No beat
+         stands inside a hole. */
+      var run = function (hours, holes) {
+        var tt = [],
+          nn = [],
+          x = [],
+          ref = [],
+          ep = [],
+          seed = 7;
+        var rnd = function () {
+          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          return seed / 0x7fffffff - 0.5;
+        };
+        for (var t = 0; t < hours * H; ) {
+          var rr = 1000 + 40 * Math.sin((2 * Math.PI * t) / 4) + 6 * rnd(),
+            a = 1000 + 100 * Math.sin((2 * Math.PI * t) / 4 + 0.4) + 10 * rnd();
+          t += rr / 1000;
+          var out = holes.some(function (h) {
+            return t >= h[0] && t < h[1];
+          });
+          if (out) continue;
+          ref.push(x.length + 4);
+          for (var k = 0; k < 8; k++) x.push(k === 4 ? Math.round(a) : 0);
+          tt.push(t);
+          nn.push(rr);
+        }
+        for (var m = 0; m < hours * 60; m += 5) ep.push({ tMin: m });
+        return D.cardiorespCoupling(nn, tt, Int16Array.from(x), ref, 130, 15, ep);
+      };
+      var whole = run(4, []),
+        holed = run(4, [[1 * H, 3 * H]]);
+      T.eq('ANTI-VACUITY · 2 h of the 4 h grid are drawn', Math.round(holed.gridGapFrac * 100), 50);
+      T.eq('with no hole each window votes', [whole.cpc.windows, whole.cpc.windowsLeftOut, whole.crcWindowsLeftOut].join(' '), '55 0 0');
+      T.ok('a hole of 2 h leaves the high band share as it was', holed.cpc.hfcPct >= whole.cpc.hfcPct - 1, holed.cpc.hfcPct + ' against ' + whole.cpc.hfcPct);
+      T.ok('…and puts nothing in the very low band', holed.cpc.vlfcPct <= 1, holed.cpc.vlfcPct);
+      T.eq('…and the windows add up to the windows of the whole night', holed.cpc.windows + holed.cpc.windowsLeftOut, 55);
+      T.ok('…with a real count on each side', holed.cpc.windows >= 20 && holed.cpc.windowsLeftOut >= 20, holed.cpc.windows + ' and ' + holed.cpc.windowsLeftOut);
+      T.eq('…and names no reason', holed.cpc.reason, null);
+      T.ok('the phase lock is that of the measured windows', Math.abs(holed.crcPLV - whole.crcPLV) <= 0.01, holed.crcPLV + ' against ' + whole.crcPLV);
+      T.eq('its windows add up also', holed.crcWindows + holed.crcWindowsLeftOut, whole.crcWindows);
+      T.eq('an epoch inside the hole has no value, the other 24 have one', holed.epochCRC.length, 24);
+      T.ok(
+        'no epoch reads low because of the hole',
+        holed.epochCRC.every(function (e) {
+          return e.plv > 0.95;
+        }),
+        JSON.stringify(
+          holed.epochCRC.filter(function (e) {
+            return e.plv <= 0.95;
+          })
+        )
+      );
+
+      /* A dropout of 12 s in each 45 s leaves no window whole. */
+      var many = [];
+      for (var s = 45; s < H; s += 45) many.push([s, s + 12]);
+      var none = run(1, many);
+      T.eq('no window left: the shares are null', JSON.stringify([none.cpc.windows, none.cpc.hfcPct, none.cpc.lfcPct, none.cpc.vlfcPct]), '[0,null,null,null]');
+      T.eq('…and the reason names the hole', none.cpc.reason, 'each 512 s window touches a hole in the beat series');
+      T.eq('the phase lock and the coupling strength are null', none.crcPLV + ' ' + none.couplingStrength, 'null null');
+      T.eq('…and the reason names the hole', none.crcPLVReason, 'each 60 s coupling window touches a hole in the beat series — phase locking not computable');
+      T.eq(
+        'no curve comes from a window that has no vote',
+        none.phaseCurve.filter(function (v) {
+          return v != null;
+        }).length,
+        0
+      );
+      T.eq('a record too short for one window has no share block at all', run(0.1, []).cpc, null);
+
+      /* The counts reach the summary export. */
+      var r = D.analyze(D.genSynthetic({ durSec: 7200, scenario: 'osa' }), function () {}),
+        c = env.ECGDex.buildSummaryExport(r).cardiorespiratory;
+      T.eq('the summary carries the two counts', [c.crcWindows, c.crcWindowsLeftOut].join(' '), [r.crc.crcWindows, r.crc.crcWindowsLeftOut].join(' '));
+      T.ok('ANTI-VACUITY · with windows in them', c.crcWindows > 200, c.crcWindows);
+    });
+
     group('ECGDex ACC overlap — two spans that overlap are placed, and the axis ends at the last beat', 'ecgdex-dsp · Tern #25222 points 4 and 15 · the 2 s question', function (T) {
       var D = env.ECGDSP,
         FS = 25,
